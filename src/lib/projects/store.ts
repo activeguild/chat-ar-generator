@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { Ar360ConfigSchema, PANO_FILE } from '../ar360/config.ts';
+import { PANO_FILE, StoredAr360ConfigSchema } from '../ar360/config.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 
 /** API の経路で、送信の発言が会話のどこから入ったかと、その送信で答えた質問の ID */
@@ -65,7 +65,7 @@ const ProjectRecordSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   title: z.string().nullable(),
-  config: Ar360ConfigSchema.nullable(),
+  config: StoredAr360ConfigSchema.nullable(),
   publishedVersion: z.number().int().min(0),
   pendingQuestion: QuestionSchema.nullable(),
   timeline: z.array(TimelineItemSchema),

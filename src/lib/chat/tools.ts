@@ -41,8 +41,14 @@ export const TOOLS: BetaTool[] = [
     input_schema: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: 'ページのタイトル（1〜40 文字）' },
-        description: { type: 'string', description: '開始画面の説明文（0〜200 文字）' },
+        title: {
+          type: 'string',
+          description: 'ページのタイトル（1〜40 文字。ブラウザのタブと一覧に出る）',
+        },
+        description: {
+          type: 'string',
+          description: 'ページの説明文（0〜200 文字。ページの情報として埋め込み、LP には出さない）',
+        },
         background: {
           type: 'object',
           description:
@@ -73,18 +79,132 @@ export const TOOLS: BetaTool[] = [
         },
         objects: {
           type: 'array',
-          description: 'ユーザーの周りに等間隔で並べるオブジェクト（1〜12 個。先頭が正面）',
+          description: 'オブジェクト（1〜12 個）。並べ方は layout で決める',
           items: {
             type: 'object',
             properties: {
               shape: { type: 'string', enum: [...OBJECT_SHAPES] },
-              color,
-              label: { type: 'string', description: 'オブジェクトの上に出す名前（0〜12 文字）' },
+              color: { type: 'string', description: '#RRGGBB' },
+              label: {
+                type: 'string',
+                description: 'オブジェクトの上に出す名前（0〜12 文字）',
+              },
+              scale: { type: 'number', description: '大きさの倍率（0.2〜3、既定 1）' },
+              height: {
+                type: 'number',
+                description: '目の高さからの高さ m（-2〜5）。省略すると配置の型の既定',
+              },
+              azimuth: {
+                type: 'number',
+                description:
+                  '方角（度、0 以上 360 未満。0 が正面、90 が右）。layout が manual のときだけ必須、それ以外では書かない',
+              },
+              distance: {
+                type: 'number',
+                description:
+                  '距離 m（1〜20）。layout が manual のときだけ必須、それ以外では書かない',
+              },
             },
             required: ['shape', 'color', 'label'],
           },
         },
-        radius: { type: 'number', description: '配置の半径 m（2〜10、既定 5）' },
+        layout: {
+          type: 'object',
+          description:
+            '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+          properties: {
+            type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'manual'] },
+            distance: { type: 'number' },
+            width: { type: 'number' },
+            seed: { type: 'integer' },
+          },
+          required: ['type'],
+        },
+        lp: {
+          type: 'object',
+          description:
+            'LP（開始画面）。体験の雰囲気に合わせて提案し、ユーザーの確認を取ってから決める',
+          properties: {
+            layout: {
+              type: 'string',
+              enum: ['center', 'bottom', 'left'],
+              description: '文言とボタンの置き方（中央 / 下寄せ / 左寄せ）',
+            },
+            background: {
+              type: 'object',
+              description:
+                '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景をぼかして敷く）',
+              properties: {
+                type: { type: 'string', enum: ['solid', 'gradient', 'blurredPanorama'] },
+                color: { type: 'string', description: '#RRGGBB' },
+                from: { type: 'string', description: '#RRGGBB' },
+                to: { type: 'string', description: '#RRGGBB' },
+              },
+              required: ['type'],
+            },
+            textColor: { type: 'string', description: '文字の色 #RRGGBB' },
+            buttonColor: { type: 'string', description: 'ボタンの色 #RRGGBB' },
+            buttonTextColor: { type: 'string', description: 'ボタンの文字の色 #RRGGBB' },
+            heading: { type: 'string', description: '見出し（1〜40 文字）' },
+            body: { type: 'string', description: '本文（0〜200 文字）' },
+            button: {
+              type: 'string',
+              description: '開始ボタンの文言（1〜20 文字）。押すとセンサーとカメラの許可を求める',
+            },
+            showHowTo: {
+              type: 'boolean',
+              description: '許可とドラッグ操作の説明を出すか',
+            },
+          },
+          required: [
+            'layout',
+            'background',
+            'textColor',
+            'buttonColor',
+            'buttonTextColor',
+            'heading',
+            'body',
+            'button',
+            'showHowTo',
+          ],
+        },
+        ui: {
+          type: 'object',
+          description:
+            '体験中の画面の部品。none（出さない）/ top（上）/ bottom（下）。体験に要るものだけ出す。センサー・カメラが使えないときの案内は常に下に出る',
+          properties: {
+            compass: {
+              type: 'string',
+              enum: ['none', 'top', 'bottom'],
+              description: '方角の目盛り',
+            },
+            viewToggle: {
+              type: 'string',
+              enum: ['none', 'top', 'bottom'],
+              description: 'カメラと 360 度背景の切り替え',
+            },
+            sound: {
+              type: 'string',
+              enum: ['none', 'top', 'bottom'],
+              description: '音のオン・オフ。立体音響か花火が ON のときだけ出せる',
+            },
+            recenter: {
+              type: 'string',
+              enum: ['none', 'top', 'bottom'],
+              description: '中央に戻って正面をそろえるボタン',
+            },
+            counter: {
+              type: 'string',
+              enum: ['none', 'top', 'bottom'],
+              description: '見つけた数。見つけるゲームが ON のときだけ出せる',
+            },
+            reticle: {
+              type: 'boolean',
+              description: '画面中央の照準。見つけるゲームが ON のときだけ出せる',
+            },
+          },
+          required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
+        },
         features: {
           type: 'object',
           properties: {
@@ -99,7 +219,7 @@ export const TOOLS: BetaTool[] = [
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
         },
       },
-      required: ['title', 'description', 'background', 'objects', 'radius', 'features'],
+      required: ['title', 'description', 'background', 'objects', 'layout', 'features', 'lp', 'ui'],
     },
   },
 ];

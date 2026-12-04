@@ -19,7 +19,26 @@ const config: Ar360Config = {
   description: '',
   background: { type: 'image', file: 'pano.jpg' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
-  radius: 5,
+  layout: { type: 'ring', distance: 5 },
+  lp: {
+    layout: 'center',
+    background: { type: 'solid', color: '#FBF7EF' },
+    textColor: '#14213D',
+    buttonColor: '#F2A541',
+    buttonTextColor: '#14213D',
+    heading: 'LP の見出し',
+    body: 'LP の本文',
+    button: '始める',
+    showHowTo: true,
+  },
+  ui: {
+    compass: 'top',
+    viewToggle: 'bottom',
+    sound: 'none',
+    recenter: 'bottom',
+    counter: 'top',
+    reticle: true,
+  },
   features: { findGame: true, spatialAudio: false, fireworks: false, walking: false },
 };
 
@@ -355,7 +374,9 @@ describe('runClaudeCodeTurn', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const results: { text: string; isError: boolean; stop: boolean }[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool }) {
-      results.push(await callTool('set_ar_config', { ...config, radius: 1 }));
+      results.push(
+        await callTool('set_ar_config', { ...config, layout: { type: 'ring', distance: 0 } }),
+      );
       results.push(await callTool('set_ar_config', config));
       yield text('直します');
       yield success;
@@ -369,7 +390,11 @@ describe('runClaudeCodeTurn', () => {
       deps(sdk, { publish }),
     );
     expect(results).toEqual([
-      { text: '設定に誤りがあります:\nradius: 2 以上にしてください', isError: true, stop: false },
+      {
+        text: '設定に誤りがあります:\nlayout.distance: 1 以上にしてください',
+        isError: true,
+        stop: false,
+      },
       { text: '書き出せませんでした: disk', isError: true, stop: false },
     ]);
     expect(log).toHaveBeenCalledWith(new Error('disk'));
@@ -433,9 +458,10 @@ describe('runClaudeCodeTurn', () => {
     const { sdk } = fakeSdk(async function* ({ callTool, options }) {
       yield* reply();
       const signal = options.abortController.signal;
-      for (let i = 0; i < 4; i++) await callTool('set_ar_config', { radius: 1 });
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       aborted.push(signal.aborted);
-      await callTool('set_ar_config', { radius: 1 });
+      await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       aborted.push(signal.aborted);
       throw new Error('aborted');
     });
@@ -449,7 +475,8 @@ describe('runClaudeCodeTurn', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       yield* reply();
-      for (let i = 0; i < 4; i++) await callTool('set_ar_config', { radius: 1 });
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       throw new Error('spawn failed');
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
@@ -462,7 +489,15 @@ describe('runClaudeCodeTurn', () => {
   it('設定の誤りが複数あれば 1 行ずつ返す', async () => {
     const results: string[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool }) {
-      results.push((await callTool('set_ar_config', { ...config, radius: 1, objects: [] })).text);
+      results.push(
+        (
+          await callTool('set_ar_config', {
+            ...config,
+            layout: { type: 'ring', distance: 0 },
+            objects: [],
+          })
+        ).text,
+      );
       yield success;
     });
     await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
@@ -738,7 +773,8 @@ describe('runClaudeCodeTurn', () => {
 
     const tooMany = fakeSdk(async function* ({ callTool }) {
       yield text('作ります');
-      for (let i = 0; i < 5; i++) await callTool('set_ar_config', { radius: 1 });
+      for (let i = 0; i < 5; i++)
+        await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       yield success;
     });
     const gaveUp = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(tooMany.sdk));
@@ -748,7 +784,8 @@ describe('runClaudeCodeTurn', () => {
     // 4 回までの誤りなら、直せたものとして続ける
     const four = fakeSdk(async function* ({ callTool }) {
       yield text('作ります');
-      for (let i = 0; i < 4; i++) await callTool('set_ar_config', { radius: 1 });
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       yield success;
     });
     const kept = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(four.sdk));

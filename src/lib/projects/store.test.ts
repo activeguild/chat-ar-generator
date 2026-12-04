@@ -126,8 +126,27 @@ describe('createProjectStore', () => {
         description: '',
         background: { type: 'image', file: 'pano.jpg' },
         objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
-        radius: 5,
         features: { findGame: true, spatialAudio: false, fireworks: false, walking: false },
+        layout: { type: 'scatter', distance: 5, seed: 3 },
+        lp: {
+          layout: 'left',
+          background: { type: 'blurredPanorama' },
+          textColor: '#FFFFFF',
+          buttonColor: '#F2A541',
+          buttonTextColor: '#14213D',
+          heading: '夜の森',
+          body: '',
+          button: '始める',
+          showHowTo: false,
+        },
+        ui: {
+          compass: 'none',
+          viewToggle: 'top',
+          sound: 'none',
+          recenter: 'none',
+          counter: 'bottom',
+          reticle: false,
+        },
       },
       publishedVersion: 2,
       pendingQuestion: {
@@ -165,6 +184,27 @@ describe('createProjectStore', () => {
     };
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(full));
     expect(await store.get(p.id)).toEqual(full);
+  });
+
+  it('LP・UI・配置を選べるようにする前の設定は、今の形に読み替えて読む', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const legacyConfig = {
+      title: '夜の森',
+      description: '',
+      background: { type: 'image', file: 'pano.jpg' },
+      objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+      radius: 4,
+      features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
+    };
+    await writeFile(
+      join(root, 'data', 'projects', p.id, 'project.json'),
+      JSON.stringify({ ...p, config: legacyConfig }),
+    );
+    const loaded = await store.get(p.id);
+    expect(loaded?.config?.layout).toEqual({ type: 'ring', distance: 4 });
+    expect(loaded?.config?.lp.heading).toBe('夜の森');
+    expect(loaded?.config && 'radius' in loaded.config).toBe(false);
   });
 
   it.each([

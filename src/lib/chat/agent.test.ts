@@ -26,7 +26,26 @@ const config: Ar360Config = {
   description: '',
   background: { type: 'image', file: 'pano.jpg' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
-  radius: 5,
+  layout: { type: 'ring', distance: 5 },
+  lp: {
+    layout: 'center',
+    background: { type: 'solid', color: '#FBF7EF' },
+    textColor: '#14213D',
+    buttonColor: '#F2A541',
+    buttonTextColor: '#14213D',
+    heading: 'LP の見出し',
+    body: 'LP の本文',
+    button: '始める',
+    showHowTo: true,
+  },
+  ui: {
+    compass: 'top',
+    viewToggle: 'bottom',
+    sound: 'none',
+    recenter: 'bottom',
+    counter: 'top',
+    reticle: true,
+  },
   features: { findGame: true, spatialAudio: false, fireworks: false, walking: false },
 };
 
@@ -358,7 +377,10 @@ describe('runTurn', () => {
     const publish = vi.fn(async () => {});
     const { deps: d, calls } = deps(
       [
-        message([tool('toolu_c', 'set_ar_config', { ...config, radius: 20 })], 'tool_use'),
+        message(
+          [tool('toolu_c', 'set_ar_config', { ...config, layout: { type: 'ring', distance: 25 } })],
+          'tool_use',
+        ),
         message([text('直しました')]),
       ],
       publish,
@@ -369,7 +391,7 @@ describe('runTurn', () => {
       {
         type: 'tool_result',
         tool_use_id: 'toolu_c',
-        content: '設定に誤りがあります:\nradius: 10 以下にしてください',
+        content: '設定に誤りがあります:\nlayout.distance: 20 以下にしてください',
         is_error: true,
       },
     ]);
@@ -473,7 +495,8 @@ describe('runTurn', () => {
   });
 
   it(`検証エラーは ${4} 回まで直させ、5 回目で諦める`, async () => {
-    const bad = (id: string) => message([tool(id, 'set_ar_config', { radius: 1 })], 'tool_use');
+    const bad = (id: string) =>
+      message([tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } })], 'tool_use');
     const four = deps([bad('1'), bad('2'), bad('3'), bad('4'), message([text('直しました')])]);
     const ok = await runTurn(project(), { kind: 'start' }, four.deps);
     expect(ok.needsRetry).toBe(false);
@@ -911,7 +934,16 @@ describe('runTurn', () => {
 
   it('検証エラーが複数あれば 1 行ずつ返す', async () => {
     const { deps: d, calls } = deps([
-      message([tool('c', 'set_ar_config', { ...config, radius: 20, title: '' })], 'tool_use'),
+      message(
+        [
+          tool('c', 'set_ar_config', {
+            ...config,
+            layout: { type: 'ring', distance: 25 },
+            title: '',
+          }),
+        ],
+        'tool_use',
+      ),
       message([text('直します')]),
     ]);
     await runTurn(project(), { kind: 'start' }, d);
@@ -920,7 +952,7 @@ describe('runTurn', () => {
         type: 'tool_result',
         tool_use_id: 'c',
         content:
-          '設定に誤りがあります:\ntitle: 1 文字以上にしてください\nradius: 10 以下にしてください',
+          '設定に誤りがあります:\ntitle: 1 文字以上にしてください\nlayout.distance: 20 以下にしてください',
         is_error: true,
       },
     ]);

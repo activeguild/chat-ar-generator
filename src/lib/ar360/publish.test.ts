@@ -37,7 +37,26 @@ const procedural: Ar360Config = {
     gridLine: '#666666',
   },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
-  radius: 5,
+  layout: { type: 'ring', distance: 5 },
+  lp: {
+    layout: 'center',
+    background: { type: 'solid', color: '#FBF7EF' },
+    textColor: '#14213D',
+    buttonColor: '#F2A541',
+    buttonTextColor: '#14213D',
+    heading: 'LP の見出し',
+    body: 'LP の本文',
+    button: '始める',
+    showHowTo: true,
+  },
+  ui: {
+    compass: 'top',
+    viewToggle: 'bottom',
+    sound: 'bottom',
+    recenter: 'bottom',
+    counter: 'top',
+    reticle: true,
+  },
   features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
 };
 

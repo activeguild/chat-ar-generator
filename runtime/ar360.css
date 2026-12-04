@@ -1,4 +1,5 @@
-/* 360 度 AR の生成ページの見た目。activeguild/360ar の index.html から移したもの（生成ページは単体で動くため、アプリのデザイントークンとは独立） */
+/* 360 度 AR の生成ページの見た目（生成ページは単体で動くため、アプリのデザイントークンとは独立）。
+   LP の配色と UI の置き場所は設定で決まり、index.html が CSS 変数とクラスで指定する */
 :root {
   --ink: #14213d;
   --paper: #fbf7ef;
@@ -63,15 +64,26 @@ canvas#gl {
 }
 .hud {
   position: fixed;
-  top: 0;
   left: 0;
   right: 0;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 6px;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 0;
+  gap: 8px;
+  /* 部品の間の余白はタップを 3D の画面に通す */
   pointer-events: none;
+}
+.hud > * {
+  pointer-events: auto;
+}
+.hud-top {
+  top: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 0;
+}
+.hud-bottom {
+  bottom: 0;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
 }
 #tape {
   width: min(340px, 86vw);
@@ -85,18 +97,9 @@ canvas#gl {
   color: var(--paper);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
-.bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
-}
 .note {
+  /* 案内は 1 行を占め、ボタンとは並べない */
+  flex-basis: 100%;
   font-size: 0.85rem;
   color: var(--paper);
   background: var(--veil);
@@ -206,12 +209,31 @@ body.pano video {
   -webkit-overflow-scrolling: touch;
   padding: calc(env(safe-area-inset-top, 0px) + 20px) 22px
     calc(env(safe-area-inset-bottom, 0px) + 20px);
-  background: var(--bg);
+  background: var(--lp-bg);
+  color: var(--lp-text);
   z-index: 5;
 }
+#lpPano {
+  position: fixed;
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(14px) brightness(0.75);
+}
 .intro {
+  position: relative;
   max-width: 30rem;
   margin: auto;
+}
+.lp-bottom .intro {
+  margin: auto auto 0;
+}
+.lp-left .intro {
+  margin: auto auto auto 0;
+  text-align: left;
+}
+.lp-center .intro {
+  text-align: center;
 }
 .intro h1 {
   font-size: clamp(1.9rem, 8vw, 3.4rem);
@@ -222,7 +244,8 @@ body.pano video {
 .intro p {
   margin: 0 0 0.9em;
   line-height: 1.65;
-  color: var(--muted);
+  color: var(--lp-text);
+  opacity: 0.85;
   font-size: 0.95rem;
 }
 .ring {
@@ -232,8 +255,8 @@ body.pano video {
   margin-bottom: 14px;
 }
 #go {
-  background: var(--amber);
-  color: var(--ink);
+  background: var(--lp-button);
+  color: var(--lp-button-text);
   margin-top: 0.4em;
   width: 100%;
   max-width: 22rem;

@@ -121,6 +121,8 @@ function drawProceduralPano(bg) {
 
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
+  // 体験中の画面の部品は設定で出さないことがあるため、無い部品への操作は何もしない
+  const on = (id, type, fn) => $(id)?.addEventListener(type, fn);
   const note = $('note');
   const features = config.features;
   const total = config.objects.length;
@@ -175,16 +177,16 @@ export function startAr360(THREE, config) {
     document.body.classList.toggle('pano', m === 'pano');
     sky.visible = m === 'pano';
     grid.visible = m === 'cam' && !camOk;
-    $('mCam').setAttribute('aria-pressed', String(m === 'cam'));
-    $('mPano').setAttribute('aria-pressed', String(m === 'pano'));
+    $('mCam')?.setAttribute('aria-pressed', String(m === 'cam'));
+    $('mPano')?.setAttribute('aria-pressed', String(m === 'pano'));
     const video = $('cam');
     if (camOk) {
       if (m === 'pano') video.pause();
       else video.play().catch(() => {});
     }
   }
-  $('mCam').addEventListener('click', () => setBg('cam'));
-  $('mPano').addEventListener('click', () => setBg('pano'));
+  on('mCam', 'click', () => setBg('cam'));
+  on('mPano', 'click', () => setBg('pano'));
 
   function resize() {
     const w = window.innerWidth;
@@ -196,9 +198,8 @@ export function startAr360(THREE, config) {
   }
   window.addEventListener('resize', resize);
 
-  // ---------- オブジェクト配置（半径 R の円周上に等間隔） ----------
+  // ---------- オブジェクト配置（位置はサーバーが配置の型から決めて placements に入れる） ----------
   const items = [];
-  const step = 360 / total;
 
   function makeLabel(text) {
     const c = document.createElement('canvas');
@@ -228,10 +229,16 @@ export function startAr360(THREE, config) {
 
   function buildObjects() {
     config.objects.forEach((spec, i) => {
-      const deg = i * step;
+      const place = config.placements[i];
+      const deg = place.azimuth;
       const rad = deg * DEG;
       const holder = new THREE.Group();
-      holder.position.set(Math.sin(rad) * config.radius, 0, -Math.cos(rad) * config.radius);
+      holder.position.set(
+        Math.sin(rad) * place.distance,
+        place.height,
+        -Math.cos(rad) * place.distance,
+      );
+      holder.scale.setScalar(place.scale);
       const color = hexToInt(spec.color);
       const mat = new THREE.MeshStandardMaterial({
         color,
@@ -251,6 +258,7 @@ export function startAr360(THREE, config) {
       mesh.userData.index = i;
       items.push({
         deg,
+        baseY: place.height,
         color,
         holder,
         mesh,
@@ -318,7 +326,7 @@ export function startAr360(THREE, config) {
 
   // ---------- 歩いて近づく（歩数を数えて、向いている方へ進む） ----------
   const STEP_LEN = 0.6;
-  const MAX_DIST = config.radius + 4;
+  const MAX_DIST = Math.max(...config.placements.map((p) => p.distance)) + 4;
   const NEAR_FOUND = 1.6;
   function stepForward(len) {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -367,7 +375,7 @@ export function startAr360(THREE, config) {
     // 360度画像は遠くの景色なので、いつも自分を中心にする
     world.worldToLocal(sky.position.copy(camera.position));
   }
-  $('reset').addEventListener('click', resetFront);
+  on('reset', 'click', resetFront);
 
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
@@ -419,7 +427,8 @@ export function startAr360(THREE, config) {
     o.mesh.getWorldPosition(tmpV);
     sparks.spawn(tmpV, 70, 2.2, o.color, 1.0, 1.5);
     foundSound(o);
-    $('count').textContent = `見つけた ${foundCount} / ${total}`;
+    const count = $('count');
+    if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
       document.body.classList.add('complete');
@@ -540,7 +549,7 @@ export function startAr360(THREE, config) {
     } else L.setOrientation(fwd.x, fwd.y, fwd.z, upV.x, upV.y, upV.z);
   }
   if (useAudio) {
-    $('snd').addEventListener('click', () => {
+    on('snd', 'click', () => {
       soundOn = !soundOn;
       if (master) master.gain.value = soundOn ? 0.7 : 0;
       if (actx && soundOn) actx.resume();
@@ -697,10 +706,11 @@ export function startAr360(THREE, config) {
 
   // ---------- 目盛りテープ ----------
   const tape = $('tape');
-  const tg = tape.getContext('2d');
+  const tg = tape?.getContext('2d');
   let TW = 0;
   let TH = 0;
   function sizeTape() {
+    if (!tape) return;
     const r = tape.getBoundingClientRect();
     const d = Math.min(window.devicePixelRatio || 1, 2);
     TW = r.width;
@@ -711,6 +721,7 @@ export function startAr360(THREE, config) {
   }
   const TAPE_LABELS = { 0: '正面', 90: '右', 180: '後ろ', 270: '左' };
   function drawTape(heading) {
+    if (!tape) return;
     tg.clearRect(0, 0, TW, TH);
     const span = 60;
     const ppd = TW / (span * 2);
@@ -782,7 +793,7 @@ export function startAr360(THREE, config) {
       o.mesh.rotation.y += dt * (0.6 + o.spin);
       o.mesh.rotation.x += dt * 0.25;
       o.spin *= 0.94;
-      o.holder.position.y = reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15;
+      o.holder.position.y = o.baseY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
       if (o.bounce > 0) {
         o.bounce = Math.max(0, o.bounce - dt * 1.8);
         o.mesh.scale.setScalar(1 + 0.45 * Math.sin((1 - o.bounce) * Math.PI));
@@ -855,7 +866,8 @@ export function startAr360(THREE, config) {
     } catch (err) {
       console.warn(err);
       document.body.classList.add('nocam');
-      $('mCam').disabled = true;
+      const mCam = $('mCam');
+      if (mCam) mCam.disabled = true;
     }
     setBg(camOk ? 'cam' : 'pano');
 
@@ -873,6 +885,16 @@ export function startAr360(THREE, config) {
       note.textContent = msgs.join(' ');
     }, 1500);
     note.textContent = msgs.join(' ');
+  }
+
+  // LP の背景に 360 度背景をぼかして敷く（自動生成の背景は描いた絵を使う）
+  const lpPano = $('lpPano');
+  if (lpPano) {
+    const url =
+      config.background.type === 'image'
+        ? config.background.file
+        : drawProceduralPano(config.background).toDataURL('image/jpeg', 0.8);
+    lpPano.style.backgroundImage = `url("${url}")`;
   }
 
   buildObjects();
