@@ -96,7 +96,9 @@ $strip-width: 48px;
 }
 
 .collapse {
+  flex-shrink: 0;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 @media (max-width: #{$breakpoint-mobile - 1px}) {

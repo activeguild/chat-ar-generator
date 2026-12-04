@@ -92,3 +92,10 @@
   gap: rem($spacing-md);
   min-height: 0;
 }
+
+// 狭い画面で左右に並べると 1 つ 165px ほどになり、見出しが切れて部品が重なるので縦に並べる
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .frames {
+    flex-direction: column;
+  }
+}

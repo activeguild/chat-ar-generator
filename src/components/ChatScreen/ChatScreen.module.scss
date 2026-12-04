@@ -14,7 +14,10 @@
 }
 
 .title {
+  // たたむボタンを折り返さないので、長いタイトルはタイトルの側で折り返す
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: rem($font-size-xl);
   font-weight: $font-weight-bold;
 }
