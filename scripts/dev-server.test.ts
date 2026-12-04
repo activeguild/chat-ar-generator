@@ -5,6 +5,7 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LAN_STATUS_FILE, readLanStatus } from '../src/lib/server/lanStatus.ts';
 import { lanAddress } from '../src/lib/server/share.ts';
 import {
   CERT_FILES,
@@ -88,13 +89,14 @@ function fakeChild() {
 
 function fakeDeps(overrides: Partial<DevDeps> = {}) {
   const child = fakeChild();
-  const server = { listen: vi.fn(), close: vi.fn() };
+  const server = Object.assign(new EventEmitter(), { listen: vi.fn(), close: vi.fn() });
   const deps: DevDeps = {
     spawn: vi.fn(() => child as never),
     createLanServer: vi.fn(() => server as unknown as Server),
     waitForFiles: vi.fn(async () => true),
     lanAddress: vi.fn(() => '192.168.1.20'),
     log: vi.fn(),
+    writeStatus: vi.fn(),
     ...overrides,
   };
   return { deps, child, server };
@@ -105,22 +107,35 @@ describe('startDev', () => {
     const { deps, server } = fakeDeps();
     const started = await startDev([], dir, deps);
     expect(started).toBe(server);
+    const statusFile = join(dir, LAN_STATUS_FILE);
     expect(deps.spawn).toHaveBeenCalledWith('pnpm', nextArgs(false), {
       cwd: dir,
       stdio: 'inherit',
-      env: expect.objectContaining({ AR_LAN_PORT: '3001', AR_LAN_PROTOCOL: 'http' }),
+      env: expect.objectContaining({
+        AR_LAN_PORT: '3001',
+        AR_LAN_PROTOCOL: 'http',
+        AR_LAN_STATUS_FILE: statusFile,
+      }),
     });
+    expect(vi.mocked(deps.writeStatus).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(deps.spawn).mock.invocationCallOrder[0] as number,
+    );
+    expect(deps.writeStatus).toHaveBeenCalledWith(statusFile, { state: 'starting' });
     expect(deps.waitForFiles).not.toHaveBeenCalled();
     expect(deps.createLanServer).toHaveBeenCalledWith(false, dir);
     expect(server.listen).toHaveBeenCalledWith(3001, '0.0.0.0');
+    expect(deps.log).not.toHaveBeenCalled();
+    server.emit('listening');
+    expect(deps.writeStatus).toHaveBeenLastCalledWith(statusFile, { state: 'ready' });
     expect(deps.log).toHaveBeenCalledWith(
       '生成ページを LAN に公開しています: http://192.168.1.20:3001/ar/<ID>/',
     );
   });
 
   it('HTTPS: 証明書ができるのを待ってから HTTPS で開く。LAN のアドレスが無ければ localhost', async () => {
-    const { deps } = fakeDeps({ lanAddress: vi.fn(() => null) });
+    const { deps, server } = fakeDeps({ lanAddress: vi.fn(() => null) });
     await startDev(['--https'], dir, deps);
+    server.emit('listening');
     expect(deps.spawn).toHaveBeenCalledWith(
       'pnpm',
       nextArgs(true),
@@ -142,9 +157,27 @@ describe('startDev', () => {
     const { deps } = fakeDeps({ waitForFiles: vi.fn(async () => false) });
     expect(await startDev(['--https'], dir, deps)).toBeNull();
     expect(deps.createLanServer).not.toHaveBeenCalled();
+    expect(deps.writeStatus).toHaveBeenLastCalledWith(join(dir, LAN_STATUS_FILE), {
+      state: 'unavailable',
+      reason: 'cert',
+    });
     expect(deps.log).toHaveBeenCalledWith(
       '証明書ができなかったため、生成ページを LAN に公開できません',
     );
+  });
+
+  it('3001 番を開けなければ、開けない理由を書いて知らせる（開発サーバーは動かしたまま）', async () => {
+    const { deps, server, child } = fakeDeps();
+    await startDev([], dir, deps);
+    server.emit('error', Object.assign(new Error('listen EADDRINUSE'), { code: 'EADDRINUSE' }));
+    expect(deps.writeStatus).toHaveBeenLastCalledWith(join(dir, LAN_STATUS_FILE), {
+      state: 'unavailable',
+      reason: 'port',
+    });
+    expect(deps.log).toHaveBeenCalledWith(
+      '3001 番を使えなかったため、生成ページを LAN に公開できません（listen EADDRINUSE）',
+    );
+    expect(child.kill).not.toHaveBeenCalled();
   });
 
   it('開発サーバーが終わったら LAN のサーバーを閉じ、同じ終了コードにする', async () => {
@@ -219,6 +252,12 @@ describe('defaultDeps', () => {
     const response = await fetch(`http://127.0.0.1:${port}/ar/${id}/`);
     expect(await response.text()).toBe('ok');
     await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('状態はファイルに書く', async () => {
+    const file = join(dir, LAN_STATUS_FILE);
+    defaultDeps.writeStatus(file, { state: 'ready' });
+    expect(await readLanStatus(file)).toEqual({ state: 'ready' });
   });
 
   it('子プロセスの起動・待ち・ログをそのまま使う', async () => {

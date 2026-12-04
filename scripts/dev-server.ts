@@ -4,6 +4,7 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { join } from 'node:path';
 import { createArLanHandler } from '../src/lib/server/arLanServer.ts';
+import { LAN_STATUS_FILE, type LanStatus, writeLanStatus } from '../src/lib/server/lanStatus.ts';
 import { lanAddress } from '../src/lib/server/share.ts';
 
 export const NEXT_PORT = 3000;
@@ -49,6 +50,8 @@ export type DevDeps = {
   waitForFiles: (files: string[], timeoutMs: number) => Promise<boolean>;
   lanAddress: () => string | null;
   log: (message: string) => void;
+  /** チャット画面（別のプロセス）に、LAN に公開できているかを伝える */
+  writeStatus: (file: string, status: LanStatus) => void;
 };
 
 function createLanServer(https: boolean, cwd: string): Server {
@@ -70,6 +73,7 @@ export const defaultDeps: DevDeps = {
   waitForFiles,
   lanAddress,
   log: (message) => void process.stdout.write(`${message}\n`),
+  writeStatus: writeLanStatus,
 };
 
 /**
@@ -79,10 +83,18 @@ export const defaultDeps: DevDeps = {
 export async function startDev(argv: string[], cwd: string, deps: DevDeps = defaultDeps) {
   const https = argv.includes('--https');
   const protocol = https ? 'https' : 'http';
+  const statusFile = join(cwd, LAN_STATUS_FILE);
+  // 前回の起動の状態が残っていると、開けない URL を出してしまうので最初に書き直す
+  deps.writeStatus(statusFile, { state: 'starting' });
   const child = deps.spawn('pnpm', nextArgs(https), {
     cwd,
     stdio: 'inherit',
-    env: { ...process.env, AR_LAN_PORT: String(LAN_PORT), AR_LAN_PROTOCOL: protocol },
+    env: {
+      ...process.env,
+      AR_LAN_PORT: String(LAN_PORT),
+      AR_LAN_PROTOCOL: protocol,
+      AR_LAN_STATUS_FILE: statusFile,
+    },
   });
   const stop = () => child.kill('SIGINT');
   process.once('SIGINT', stop);
@@ -97,14 +109,25 @@ export async function startDev(argv: string[], cwd: string, deps: DevDeps = defa
   if (https) {
     const certs = [CERT_FILES.key, CERT_FILES.cert].map((file) => join(cwd, file));
     if (!(await deps.waitForFiles(certs, CERT_WAIT_MS))) {
+      deps.writeStatus(statusFile, { state: 'unavailable', reason: 'cert' });
       deps.log('証明書ができなかったため、生成ページを LAN に公開できません');
       return null;
     }
   }
   server = deps.createLanServer(https, cwd);
+  server.once('listening', () => {
+    deps.writeStatus(statusFile, { state: 'ready' });
+    deps.log(
+      `生成ページを LAN に公開しています: ${protocol}://${deps.lanAddress() ?? 'localhost'}:${LAN_PORT}/ar/<ID>/`,
+    );
+  });
+  // 3001 番が使われていても、チャット画面（開発サーバー）は動かし続ける
+  server.once('error', (error) => {
+    deps.writeStatus(statusFile, { state: 'unavailable', reason: 'port' });
+    deps.log(
+      `${LAN_PORT} 番を使えなかったため、生成ページを LAN に公開できません（${error.message}）`,
+    );
+  });
   server.listen(LAN_PORT, '0.0.0.0');
-  deps.log(
-    `生成ページを LAN に公開しています: ${protocol}://${deps.lanAddress() ?? 'localhost'}:${LAN_PORT}/ar/<ID>/`,
-  );
   return server;
 }

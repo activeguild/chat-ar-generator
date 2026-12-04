@@ -1,5 +1,8 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeLanStatus } from './lanStatus';
 
 const interfaces = vi.hoisted(() => ({ value: {} as Record<string, unknown[] | undefined> }));
 vi.mock('node:os', async (importOriginal) => ({
@@ -11,8 +14,19 @@ vi.mock('qrcode', () => ({ default: { toDataURL } }));
 
 const { lanAddress, shareInfo } = await import('./share');
 
-afterEach(() => {
+let statusFile: string;
+let dir: string;
+beforeEach(async () => {
+  const { tmpdir } = await vi.importActual<typeof import('node:os')>('node:os');
+  dir = await mkdtemp(join(tmpdir(), 'share-'));
+  statusFile = join(dir, 'lan-status.json');
+  toDataURL.mockClear();
+  vi.stubEnv('AR_LAN_STATUS_FILE', statusFile);
+  writeLanStatus(statusFile, { state: 'ready' });
+});
+afterEach(async () => {
   interfaces.value = {};
+  await rm(dir, { recursive: true, force: true });
 });
 
 const ipv4 = (address: string, internal = false) => ({ family: 'IPv4', address, internal });
@@ -40,6 +54,7 @@ describe('shareInfo', () => {
     vi.stubEnv('AR_LAN_PORT', '3001');
     vi.stubEnv('AR_LAN_PROTOCOL', 'https');
     expect(await shareInfo('abc')).toEqual({
+      status: 'ready',
       url: 'https://192.168.1.20:3001/ar/abc/',
       qr: 'data:image/png;base64,https://192.168.1.20:3001/ar/abc/',
       secure: true,
@@ -50,15 +65,45 @@ describe('shareInfo', () => {
     });
   });
 
-  it('HTTP は secure でない。LAN のアドレスが無ければ localhost', async () => {
+  it('HTTP は secure でない', async () => {
+    interfaces.value = { eth0: [ipv4('192.168.1.20')] };
     vi.stubEnv('AR_LAN_PORT', '3001');
     vi.stubEnv('AR_LAN_PROTOCOL', 'http');
     expect(await shareInfo('abc')).toMatchObject({
-      url: 'http://localhost:3001/ar/abc/',
+      status: 'ready',
+      url: 'http://192.168.1.20:3001/ar/abc/',
       secure: false,
     });
     vi.stubEnv('AR_LAN_PROTOCOL', '');
-    expect((await shareInfo('abc'))?.url).toBe('http://localhost:3001/ar/abc/');
+    expect(await shareInfo('abc')).toMatchObject({ url: 'http://192.168.1.20:3001/ar/abc/' });
+  });
+
+  it('LAN のアドレスが無ければ、URL と QR の代わりに理由を返す', async () => {
+    vi.stubEnv('AR_LAN_PORT', '3001');
+    expect(await shareInfo('abc')).toEqual({
+      status: 'unavailable',
+      reason: 'LAN のアドレスが見つかりません',
+    });
+    expect(toDataURL).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['port', '3001 番を使えませんでした'],
+    ['cert', '証明書を作れませんでした'],
+  ] as const)('LAN のサーバーを開けなかった（%s）ときは理由を返す', async (reason, text) => {
+    interfaces.value = { eth0: [ipv4('192.168.1.20')] };
+    vi.stubEnv('AR_LAN_PORT', '3001');
+    writeLanStatus(statusFile, { state: 'unavailable', reason });
+    expect(await shareInfo('abc')).toEqual({ status: 'unavailable', reason: text });
+  });
+
+  it('LAN のサーバーがまだ起動中なら null', async () => {
+    interfaces.value = { eth0: [ipv4('192.168.1.20')] };
+    vi.stubEnv('AR_LAN_PORT', '3001');
+    writeLanStatus(statusFile, { state: 'starting' });
+    expect(await shareInfo('abc')).toBeNull();
+    vi.stubEnv('AR_LAN_STATUS_FILE', '');
+    expect(await shareInfo('abc')).toBeNull();
   });
 
   it('LAN に公開するサーバーが無ければ null', async () => {

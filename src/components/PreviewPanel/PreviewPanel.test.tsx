@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PreviewPanel } from './PreviewPanel';
 
 const share = {
+  status: 'ready' as const,
   url: 'https://192.168.1.2:3000/ar/p1/',
   qr: 'data:image/png;base64,AA',
   secure: true,
@@ -45,5 +46,28 @@ describe('PreviewPanel', () => {
     expect(note).toHaveTextContent(
       'スマホのカメラとセンサーを使うには pnpm dev:https で起動してください',
     );
+  });
+
+  it('LAN に公開できていなければ、理由を出して URL と QR は出さない（書き出す前でも）', () => {
+    for (const version of [0, 2]) {
+      const { unmount } = render(
+        <PreviewPanel
+          projectId="p1"
+          version={version}
+          share={{ status: 'unavailable', reason: '3001 番を使えませんでした' }}
+        />,
+      );
+      expect(
+        screen.getByText('生成ページを LAN に公開できていません（3001 番を使えませんでした）'),
+      ).toHaveClass('note');
+      expect(screen.queryByRole('img')).toBeNull();
+      expect(screen.queryByText('スマホで開く')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('公開できているときは理由を出さない', () => {
+    render(<PreviewPanel projectId="p1" version={1} share={share} />);
+    expect(screen.queryByText(/公開できていません/)).toBeNull();
   });
 });

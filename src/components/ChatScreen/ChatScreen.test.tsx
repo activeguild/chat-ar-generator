@@ -90,7 +90,12 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const share = { url: 'https://10.0.0.2:3000/ar/p1/', qr: 'data:image/png;base64,AA', secure: true };
+const share = {
+  status: 'ready' as const,
+  url: 'https://10.0.0.2:3000/ar/p1/',
+  qr: 'data:image/png;base64,AA',
+  secure: true,
+};
 
 beforeEach(() => {
   answerText.value = '';

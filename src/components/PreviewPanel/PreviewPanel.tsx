@@ -22,7 +22,10 @@ export function PreviewPanel({ projectId, version, share }: Props) {
           allow="camera; gyroscope; accelerometer; magnetometer; autoplay"
         />
       )}
-      {version > 0 && share !== null && (
+      {share?.status === 'unavailable' && (
+        <p className={styles.note}>生成ページを LAN に公開できていません（{share.reason}）</p>
+      )}
+      {version > 0 && share?.status === 'ready' && (
         <div className={styles.share}>
           {/* biome-ignore lint/performance/noImgElement: QR は data URL の画像で、next/image の最適化は要らない */}
           <img

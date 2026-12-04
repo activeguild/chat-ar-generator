@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { Ar360ConfigSchema } from '../ar360/config';
+import { Ar360ConfigSchema } from '../ar360/config.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 
 /** サーバーだけが持つプロジェクト。Claude に毎回送る会話（history）を含む */
