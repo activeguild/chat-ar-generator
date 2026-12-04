@@ -13,6 +13,11 @@
   align-items: baseline;
 }
 
+.back {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .title {
   // たたむボタンを折り返さないので、長いタイトルはタイトルの側で折り返す
   min-width: 0;
@@ -45,6 +50,8 @@
   padding: rem($spacing-sm) rem($spacing-md);
   border-radius: rem($radius-card);
   white-space: pre-wrap;
+  // 空白のない長い文（URL や JSON）でも吹き出しからはみ出さないようにする（チャットは 280px まで狭められる）
+  overflow-wrap: anywhere;
 }
 
 .user {

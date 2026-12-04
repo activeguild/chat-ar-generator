@@ -270,7 +270,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       chat={(collapseButton) => (
         <section className={styles.chat} aria-label="チャット">
           <header className={styles.header}>
-            <Link href="/">← 一覧</Link>
+            <Link className={styles.back} href="/">
+              ← 一覧
+            </Link>
             <h1 className={styles.title}>{project.title ?? '無題'}</h1>
             {collapseButton}
           </header>

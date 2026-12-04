@@ -145,6 +145,7 @@ describe('ChatScreen', () => {
     );
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByRole('heading', { name: '夜の森' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← 一覧' })).toHaveClass('back');
     expect(screen.getByText('夜')).toHaveClass('bubble', 'user');
     expect(screen.getByText('時間帯は？')).toHaveClass('questionText');
     expect(screen.getByText('時間帯は？').parentElement).toHaveClass('bubble', 'assistant');
