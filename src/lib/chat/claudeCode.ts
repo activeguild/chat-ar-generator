@@ -14,7 +14,7 @@ import {
   TurnInputError,
   uploadMessage,
   uploadNotice,
-  withLatestPano,
+  missingPano,
 } from './agent';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
@@ -177,7 +177,9 @@ export async function runClaudeCodeTurn(
     async (args) => {
       const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
-      const config = withLatestPano(parsed.config, record.pano);
+      const config = parsed.config;
+      const missing = missingPano(config, record.uploads);
+      if (missing !== null) return configError(missing);
       try {
         await deps.publish(config);
       } catch (cause) {

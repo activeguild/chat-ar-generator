@@ -46,10 +46,10 @@ export const TOOLS: BetaTool[] = [
         background: {
           type: 'object',
           description:
-            '背景。自動生成なら type "procedural"、ユーザーがアップロードした 360 度画像なら type "image" と file（"pano.jpg" か "pano.png"。アップロード時に伝えられた名前）だけ',
+            '背景。自動生成なら type "procedural"、ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "pano-1.jpg"）だけ',
           properties: {
             type: { type: 'string', enum: ['procedural', 'image'] },
-            file: { type: 'string', enum: ['pano.jpg', 'pano.png'] },
+            file: { type: 'string', pattern: '^pano(-[1-9][0-9]*)?\\.(jpg|png)$' },
             sky: {
               type: 'object',
               description: '空のグラデーション（上・中・地平線）',

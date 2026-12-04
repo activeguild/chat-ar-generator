@@ -43,7 +43,7 @@ describe('createProjectStore', () => {
       history: [],
       timeline: [],
       needsRetry: false,
-      pano: null,
+      uploads: [],
       backend: 'claude-code',
       sessionId: null,
       retryPrompt: null,
@@ -147,16 +147,42 @@ describe('createProjectStore', () => {
         { kind: 'error', text: 'd' },
       ],
       needsRetry: true,
-      pano: { file: 'pano.jpg', width: 4096, height: 2048 },
+      uploads: [
+        { file: 'pano-1.jpg', width: 4096, height: 2048 },
+        { file: 'pano-2.png', width: 8192, height: 4096 },
+      ],
       sessionId: 'session-1',
       retryPrompt: '森',
     };
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(full));
     expect(await store.get(p.id)).toEqual(full);
-    const png = { ...full, pano: { file: 'pano.png', width: 8192, height: 4096 } };
-    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(png));
-    expect((await store.get(p.id))?.pano).toEqual(png.pano);
   });
+
+  it.each([
+    ['pano.jpg', [{ file: 'pano.jpg', width: 4096, height: 2048 }]],
+    ['pano.png', [{ file: 'pano.png', width: 8192, height: 4096 }]],
+  ])('別名で保存する前のプロジェクトの画像（%s）は、アップロードの 1 枚目として読む', async (_file, uploads) => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const { uploads: _u, ...old } = p;
+    const legacy = { ...old, pano: uploads[0] };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(legacy));
+    expect((await store.get(p.id))?.uploads).toEqual(uploads);
+    const none = { ...old, pano: null };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(none));
+    expect((await store.get(p.id))?.uploads).toEqual([]);
+  });
+
+  it.each(['../x.jpg', 'pano.gif', 'pano-0.jpg', 'a/pano-1.jpg'])(
+    'アップロードの名前が %s のものは読み込めない',
+    async (file) => {
+      const store = createProjectStore(root);
+      const p = await store.create('api');
+      const broken = { ...p, uploads: [{ file, width: 2, height: 1 }] };
+      await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(broken));
+      await expect(store.get(p.id)).rejects.toBeInstanceOf(ProjectUnreadableError);
+    },
+  );
 
   it('保存すると updatedAt を更新する', async () => {
     vi.useFakeTimers();
@@ -286,7 +312,7 @@ describe('toData', () => {
       pendingQuestion: null,
       timeline: [],
       needsRetry: false,
-      pano: null,
+      uploads: [],
       backend: 'api',
     });
   });

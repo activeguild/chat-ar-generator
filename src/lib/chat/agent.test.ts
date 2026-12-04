@@ -34,7 +34,8 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     history: [],
     timeline: [],
     needsRetry: false,
-    pano: null,
+    // 設定の例が指す画像は、アップロード済みにしておく
+    uploads: [{ file: 'pano.jpg', width: 4096, height: 2048 }],
     backend: 'api',
     sessionId: null,
     retryPrompt: null,
@@ -358,17 +359,41 @@ describe('runTurn', () => {
     expect(result.needsRetry).toBe(false);
   });
 
-  it('画像の背景のファイル名は、最新のアップロードの種類に合わせて書き出す', async () => {
+  it('画像の背景は、設定で指した画像で書き出す（後からアップロードした画像に変えない）', async () => {
     const publish = vi.fn(async () => {});
+    const chosen = { ...config, background: { type: 'image', file: 'pano-1.jpg' } };
     const { deps: d } = deps(
-      [message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'), message([text('はい')])],
+      [message([tool('toolu_c', 'set_ar_config', chosen)], 'tool_use'), message([text('はい')])],
       publish,
     );
-    const base = project({ pano: { file: 'pano.png', width: 4096, height: 2048 } });
+    const base = project({
+      uploads: [
+        { file: 'pano-1.jpg', width: 4096, height: 2048 },
+        { file: 'pano-2.png', width: 4096, height: 2048 },
+      ],
+    });
     const result = await runTurn(base, { kind: 'start' }, d);
-    const fixed = { ...config, background: { type: 'image', file: 'pano.png' } };
-    expect(publish).toHaveBeenCalledWith(fixed);
-    expect(result.config).toEqual(fixed);
+    expect(publish).toHaveBeenCalledWith(chosen);
+    expect(result.config).toEqual(chosen);
+  });
+
+  it('アップロードされていない画像を指した設定は書き出さず、誤りとして返す', async () => {
+    const publish = vi.fn(async () => {});
+    const { deps: d, calls } = deps(
+      [message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'), message([text('了解')])],
+      publish,
+    );
+    const result = await runTurn(project({ uploads: [] }), { kind: 'start' }, d);
+    expect(publish).not.toHaveBeenCalled();
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_c',
+        content: '設定に誤りがあります:\n背景の画像 pano.jpg はアップロードされていません',
+        is_error: true,
+      },
+    ]);
+    expect(result.config).toBeNull();
   });
 
   it('自動生成の背景はアップロードがあってもそのまま書き出す', async () => {
@@ -390,7 +415,7 @@ describe('runTurn', () => {
       [message([tool('c', 'set_ar_config', procedural)], 'tool_use'), message([text('はい')])],
       publish,
     );
-    const base = project({ pano: { file: 'pano.png', width: 2, height: 1 } });
+    const base = project({ uploads: [{ file: 'pano-1.png', width: 2, height: 1 }] });
     await runTurn(base, { kind: 'start' }, d);
     expect(publish).toHaveBeenCalledWith(procedural);
   });

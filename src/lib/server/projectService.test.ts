@@ -19,7 +19,7 @@ import {
 const config: Ar360Config = {
   title: '夜の森',
   description: '',
-  background: { type: 'image', file: 'pano.png' },
+  background: { type: 'image', file: 'pano-1.png' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
   radius: 5,
   features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
@@ -214,26 +214,62 @@ describe('projectService', () => {
     const image = png(4096, 2048);
     const result = await service.upload(id, image);
     expect(result.ok && result.value.warning).toBeNull();
-    expect(result.ok && result.value.project.pano).toEqual({
-      file: 'pano.png',
-      width: 4096,
-      height: 2048,
-    });
+    expect(result.ok && result.value.project.uploads).toEqual([
+      { file: 'pano-1.png', width: 4096, height: 2048 },
+    ]);
     expect(result.ok && result.value.project.publishedVersion).toBe(1);
     expect(result.ok && result.value.project.timeline).toContainEqual({
       kind: 'notice',
       text: '360 度画像（4096×2048）をアップロードしました',
     });
-    expect(await readFile(join(root, 'data', 'projects', id, 'assets', 'pano.png'))).toEqual(image);
+    expect(await readFile(join(root, 'data', 'projects', id, 'assets', 'pano-1.png'))).toEqual(
+      image,
+    );
     expect((await readdir(service.outputDir(id))).sort()).toEqual([
       'ar360.css',
       'ar360.js',
       'index.html',
-      'pano.png',
+      'pano-1.png',
       'three.core.js',
       'three.module.js',
     ]);
-    expect(await readFile(join(service.outputDir(id), 'pano.png'))).toEqual(image);
+    expect(await readFile(join(service.outputDir(id), 'pano-1.png'))).toEqual(image);
+  });
+
+  it('次にアップロードした画像は別の名前で保存し、断れば前の画像のまま書き出す', async () => {
+    const { id } = await service.create();
+    await service.send(id, { kind: 'start' });
+    const first = png(4096, 2048);
+    createMessage.mockResolvedValueOnce(
+      reply([{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: config }], 'tool_use'),
+    );
+    await service.upload(id, first);
+    const second = png(2048, 1024);
+    const result = await service.upload(id, second);
+    expect(result.ok && result.value.project.uploads.map((u) => u.file)).toEqual([
+      'pano-1.png',
+      'pano-2.png',
+    ]);
+    expect(await readFile(join(root, 'data', 'projects', id, 'assets', 'pano-1.png'))).toEqual(
+      first,
+    );
+    // 色だけを変えて書き出し直しても、背景は設定で指した 1 枚目のまま
+    createMessage.mockResolvedValueOnce(
+      reply(
+        [
+          {
+            type: 'tool_use',
+            id: 'd',
+            name: 'set_ar_config',
+            input: { ...config, objects: [{ shape: 'box', color: '#000000', label: '' }] },
+          },
+        ],
+        'tool_use',
+      ),
+    );
+    await service.send(id, { kind: 'text', text: '元の画像のままで、色は黒に' });
+    expect(await readdir(service.outputDir(id))).not.toContain('pano-2.png');
+    expect(await readFile(join(service.outputDir(id), 'pano-1.png'))).toEqual(first);
   });
 
   it('幅か高さのどちらかが 0 の画像は受け付けない', async () => {
@@ -260,15 +296,13 @@ describe('projectService', () => {
     expect((await service.upload(id, png(8192, 4096))).ok).toBe(true);
   });
 
-  it('JPEG は pano.jpg として保存する', async () => {
+  it('JPEG は pano-<番号>.jpg として保存する', async () => {
     const { id } = await service.create();
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x02]);
     const result = await service.upload(id, jpeg);
-    expect(result.ok && result.value.project.pano).toEqual({
-      file: 'pano.jpg',
-      width: 2,
-      height: 1,
-    });
+    expect(result.ok && result.value.project.uploads).toEqual([
+      { file: 'pano-1.jpg', width: 2, height: 1 },
+    ]);
   });
 
   it('画像が無いまま画像の背景にすると、書き出さずに Claude へエラーを返す', async () => {
@@ -281,7 +315,9 @@ describe('projectService', () => {
     const result = await service.send(id, { kind: 'start' });
     expect(result.ok && result.value.publishedVersion).toBe(0);
     expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
-      content: [{ content: '書き出せませんでした: 360 度画像がまだアップロードされていません' }],
+      content: [
+        { content: '設定に誤りがあります:\n背景の画像 pano-1.png はアップロードされていません' },
+      ],
     });
   });
 

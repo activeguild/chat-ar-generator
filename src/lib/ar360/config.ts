@@ -27,9 +27,11 @@ const ProceduralBackground = z
   })
   .strict();
 
-// 生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない）
+/** アップロードした 360 度画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
+export const PANO_FILE = /^pano(-[1-9][0-9]*)?\.(jpg|png)$/;
+
 const ImageBackground = z
-  .object({ type: z.literal('image'), file: z.enum(['pano.jpg', 'pano.png']) })
+  .object({ type: z.literal('image'), file: z.string().regex(PANO_FILE) })
   .strict();
 
 export const Ar360ConfigSchema = z

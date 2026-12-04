@@ -125,10 +125,12 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   record.history.push({ role: 'user', content: blocks });
 }
 
-/** 画像の背景は、アップロードし直して種類（JPEG / PNG）が変わっていても最新の画像を指すようにする */
-export function withLatestPano(config: Ar360Config, pano: PanoImage | null): Ar360Config {
-  if (config.background.type !== 'image' || pano === null) return config;
-  return { ...config, background: { type: 'image', file: pano.file } };
+/** 画像の背景がアップロードされていない画像を指していれば、Claude に返す誤りの文。問題なければ null */
+export function missingPano(config: Ar360Config, uploads: PanoImage[]): string | null {
+  if (config.background.type !== 'image') return null;
+  const { file } = config.background;
+  if (uploads.some((u) => u.file === file)) return null;
+  return `設定に誤りがあります:\n背景の画像 ${file} はアップロードされていません`;
 }
 
 type ToolOutcome = { result: BetaToolResultBlockParam; configError: boolean };
@@ -145,7 +147,9 @@ async function runTool(
   if (block.name === SET_AR_CONFIG) {
     const parsed = parseAr360Config(block.input);
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
-    const config = withLatestPano(parsed.config, record.pano);
+    const config = parsed.config;
+    const missing = missingPano(config, record.uploads);
+    if (missing !== null) return fail(missing, true);
     try {
       await deps.publish(config);
     } catch (error) {

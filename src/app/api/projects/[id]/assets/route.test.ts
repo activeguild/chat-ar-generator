@@ -35,7 +35,7 @@ describe('POST /api/projects/<ID>/assets', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.warning).toBe('横:縦が 2:1 ではないため、ゆがんで見える場合があります');
-    expect(body.project.pano).toEqual({ file: 'pano.png', width: 300, height: 200 });
+    expect(body.project.uploads).toEqual([{ file: 'pano-1.png', width: 300, height: 200 }]);
   });
 
   it('ファイルが無い・フォームでない・画像でないときは 400', async () => {

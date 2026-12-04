@@ -45,7 +45,8 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     history: [],
     timeline: [],
     needsRetry: false,
-    pano: null,
+    // 設定の例が指す画像は、アップロード済みにしておく
+    uploads: [{ file: 'pano.jpg', width: 4096, height: 2048 }],
     backend: 'claude-code',
     sessionId: null,
     retryPrompt: null,
@@ -301,20 +302,41 @@ describe('runClaudeCodeTurn', () => {
     expect(plain.calls[0]?.prompt.startsWith('ユーザーが 360 度画像')).toBe(true);
   });
 
-  it('設定を検証して書き出す。画像の背景は最新のアップロードに合わせる', async () => {
+  it('アップロードされていない画像を指した設定は書き出さず、誤りとして返す', async () => {
     const results: { text: string; isError: boolean; stop: boolean }[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       results.push(await callTool('set_ar_config', config));
       yield success;
     });
     const publish = vi.fn(async () => {});
-    const pano = { file: 'pano.png' as const, width: 2, height: 1 };
+    await runClaudeCodeTurn(project({ uploads: [] }), { kind: 'start' }, deps(sdk, { publish }));
+    expect(publish).not.toHaveBeenCalled();
+    expect(results).toEqual([
+      {
+        text: '設定に誤りがあります:\n背景の画像 pano.jpg はアップロードされていません',
+        isError: true,
+        stop: false,
+      },
+    ]);
+  });
+
+  it('設定を検証して書き出す。画像の背景は設定で指した画像のまま', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(await callTool('set_ar_config', config));
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const uploads = [
+      { file: 'pano.jpg', width: 2, height: 1 },
+      { file: 'pano-2.png', width: 2, height: 1 },
+    ];
     const result = await runClaudeCodeTurn(
-      project({ sessionId: 's1', pano }),
+      project({ sessionId: 's1', uploads }),
       { kind: 'text', text: '作って' },
       deps(sdk, { publish }),
     );
-    const published = { ...config, background: { type: 'image', file: 'pano.png' } };
+    const published = config;
     expect(publish).toHaveBeenCalledWith(published);
     expect(results[0]).toEqual({
       text: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',

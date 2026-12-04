@@ -66,7 +66,7 @@ function project(overrides: Partial<ProjectView> = {}): ProjectView {
     pendingQuestion: null,
     timeline: [],
     needsRetry: false,
-    pano: null,
+    uploads: [],
     backend: 'api',
     waiting: false,
     blockedReason: null,
@@ -285,7 +285,7 @@ describe('ChatScreen', () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     vi.mocked(uploadPano).mockResolvedValue({
       project: project({
-        pano: { file: 'pano.png', width: 300, height: 200 },
+        uploads: [{ file: 'pano-1.png', width: 300, height: 200 }],
         timeline: [{ kind: 'notice', text: 'アップロードしました' }],
       }),
       warning: '横:縦が 2:1 ではないため、ゆがんで見える場合があります',

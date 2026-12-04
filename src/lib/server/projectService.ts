@@ -102,14 +102,17 @@ export function createProjectService(options: ServiceOptions) {
   /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
-    const pano = record.pano === null ? null : store.assetPath(id, record.pano.file);
+    // 画像の背景は、Claude が設定で指した画像（アップロード済みかはエージェントが確かめる）を使う
     const publish = (config: Ar360Config) =>
       publishAr360({
         config,
         outputDir: store.outputDir(id),
         runtimeDir: options.runtimeDir,
         threeDir: options.threeDir,
-        pano,
+        pano:
+          config.background.type === 'image'
+            ? store.assetPath(id, config.background.file)
+            : null,
       });
     let next: ProjectRecord;
     if (record.backend === 'api') {
@@ -172,13 +175,15 @@ export function createProjectService(options: ServiceOptions) {
         if (info.width > MAX_PANO_WIDTH || info.height > MAX_PANO_HEIGHT) {
           return { ok: false, status: 400, error: SERVICE_MESSAGES.tooLarge };
         }
+        // アップロードごとに別の名前で保存する（断った画像で、前に決めた背景を上書きしない）
         const pano: PanoImage = {
-          file: info.type === 'png' ? 'pano.png' : 'pano.jpg',
+          file: `pano-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
           width: info.width,
           height: info.height,
         };
         await store.writeAsset(id, pano.file, data);
-        const project = await advance({ ...record, pano }, { kind: 'upload', pano });
+        const uploads = [...record.uploads, pano];
+        const project = await advance({ ...record, uploads }, { kind: 'upload', pano });
         const warning = info.width === info.height * 2 ? null : SERVICE_MESSAGES.notPanorama;
         return { ok: true, value: { project, warning } };
       });

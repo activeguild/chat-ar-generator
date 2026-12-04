@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { Ar360ConfigSchema } from '../ar360/config.ts';
+import { Ar360ConfigSchema, PANO_FILE } from '../ar360/config.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 
 /** サーバーだけが持つプロジェクト。Claude に毎回送る会話（history）を含む */
@@ -46,6 +46,12 @@ const MessageSchema = z
   })
   .passthrough();
 
+const PanoSchema = z.object({
+  file: z.string().regex(PANO_FILE),
+  width: z.number(),
+  height: z.number(),
+});
+
 const ProjectRecordSchema = z.object({
   id: z.string(),
   createdAt: z.string(),
@@ -56,9 +62,9 @@ const ProjectRecordSchema = z.object({
   pendingQuestion: QuestionSchema.nullable(),
   timeline: z.array(TimelineItemSchema),
   needsRetry: z.boolean(),
-  pano: z
-    .object({ file: z.enum(['pano.jpg', 'pano.png']), width: z.number(), height: z.number() })
-    .nullable(),
+  uploads: z.array(PanoSchema).optional(),
+  // アップロードを別名で保存する前に作ったプロジェクトは、最後の 1 枚だけを pano に持つ
+  pano: PanoSchema.nullable().optional(),
   // 経路を記録する前に作ったプロジェクトは API の経路で作ったもの
   backend: z.enum(['api', 'claude-code']).default('api'),
   history: z.array(MessageSchema),
@@ -128,7 +134,8 @@ export function createProjectStore(root: string) {
     }
     const parsed = ProjectRecordSchema.safeParse(json);
     if (!parsed.success) throw unreadable(parsed.error);
-    return parsed.data as ProjectRecord;
+    const { pano, uploads, ...rest } = parsed.data;
+    return { ...rest, uploads: uploads ?? (pano ? [pano] : []) } as ProjectRecord;
   }
 
   return {
@@ -149,7 +156,7 @@ export function createProjectStore(root: string) {
         history: [],
         timeline: [],
         needsRetry: false,
-        pano: null,
+        uploads: [],
         backend,
         sessionId: null,
         retryPrompt: null,

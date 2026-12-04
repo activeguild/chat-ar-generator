@@ -17,7 +17,8 @@ export type TimelineItem =
   | { kind: 'notice'; text: string }
   | { kind: 'error'; text: string };
 
-export type PanoImage = { file: 'pano.jpg' | 'pano.png'; width: number; height: number };
+/** アップロードした 360 度画像。file は `pano-<番号>.jpg` / `.png`（以前に作ったものは `pano.jpg` / `pano.png`） */
+export type PanoImage = { file: string; width: number; height: number };
 
 /** Claude とのやりとりの経路。api = Anthropic API、claude-code = 手元の Claude Code（開発者本人のローカル開発専用） */
 export type ClaudeBackend = 'api' | 'claude-code';
@@ -33,7 +34,8 @@ export type ProjectData = {
   pendingQuestion: Question | null;
   timeline: TimelineItem[];
   needsRetry: boolean;
-  pano: PanoImage | null;
+  /** アップロードした画像（古い順）。背景に使うのは、Claude が設定で名前を指した画像だけ */
+  uploads: PanoImage[];
   /** このプロジェクトを作った経路。別の経路では会話を続けられない */
   backend: ClaudeBackend;
 };
