@@ -1,0 +1,17 @@
+import type { UploadResponse } from '../../../../../lib/projects/requests';
+import { errorResponse, resultResponse } from '../../../../../lib/server/http';
+import { projectService, SERVICE_MESSAGES } from '../../../../../lib/server/instance';
+
+export const dynamic = 'force-dynamic';
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  const { id } = await params;
+  const form = await request.formData().catch(() => null);
+  const file = form?.get('file');
+  if (!(file instanceof File)) return errorResponse(400, SERVICE_MESSAGES.badImage);
+  const data = Buffer.from(await file.arrayBuffer());
+  return resultResponse(await projectService().upload(id, data), (value): UploadResponse => value);
+}

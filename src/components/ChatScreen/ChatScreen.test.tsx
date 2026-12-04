@@ -1,0 +1,337 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchProject, fetchShare, sendMessage, uploadPano } from '../../lib/api/projects';
+import type { ProjectView, Question } from '../../lib/projects/types';
+import { BAD_IMAGE, ChatScreen, MAX_UPLOAD_BYTES } from './ChatScreen';
+
+vi.mock('../../lib/api/projects', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchProject: vi.fn(),
+  fetchShare: vi.fn(),
+  sendMessage: vi.fn(),
+  uploadPano: vi.fn(),
+}));
+
+// A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
+vi.mock('../QuestionCard/QuestionCard', () => ({
+  QuestionCard: ({
+    question,
+    disabled,
+    onAnswer,
+  }: {
+    question: Question;
+    disabled: boolean;
+    onAnswer: (a: object) => void;
+  }) => (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onAnswer({ questionId: question.id, choices: ['night'], text: '' })}
+    >
+      {`質問カード:${question.text}`}
+    </button>
+  ),
+}));
+
+const { ApiError } =
+  await vi.importActual<typeof import('../../lib/api/projects')>('../../lib/api/projects');
+
+const question: Question = {
+  id: 'toolu_1',
+  text: '時間帯は？',
+  options: [{ label: '夜', value: 'night' }],
+  multiple: false,
+  allowText: true,
+};
+
+function project(overrides: Partial<ProjectView> = {}): ProjectView {
+  return {
+    id: 'p1',
+    createdAt: '2026-12-04T00:00:00.000Z',
+    updatedAt: '2026-12-04T00:00:00.000Z',
+    title: null,
+    config: null,
+    publishedVersion: 0,
+    pendingQuestion: null,
+    timeline: [],
+    needsRetry: false,
+    pano: null,
+    ...overrides,
+  };
+}
+
+const started = project({
+  timeline: [
+    { kind: 'assistant', text: 'こんにちは' },
+    { kind: 'question', question, answer: null },
+  ],
+  pendingQuestion: question,
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+const share = { url: 'https://10.0.0.2:3000/ar/p1/', qr: 'data:image/png;base64,AA', secure: true };
+
+beforeEach(() => {
+  vi.mocked(fetchProject).mockReset();
+  vi.mocked(sendMessage).mockReset();
+  vi.mocked(uploadPano).mockReset();
+  vi.mocked(fetchShare).mockReset().mockResolvedValue(share);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('ChatScreen', () => {
+  it('作った直後のプロジェクトは会話を始め、返答が来るまで待ち状態にする', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(project());
+    const reply = deferred<ProjectView>();
+    vi.mocked(sendMessage).mockReturnValue(reply.promise);
+    render(<ChatScreen projectId="p1" />);
+    expect(screen.getByText('読み込み中…')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
+    expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'start' });
+    expect(screen.getByRole('button', { name: '360 度画像を添付' })).toBeDisabled();
+    expect(screen.getByRole('heading', { name: '無題' })).toBeInTheDocument();
+    expect(screen.getByText('設定が決まると、ここにプレビューが出ます')).toBeInTheDocument();
+
+    reply.resolve(started);
+    expect(await screen.findByText('こんにちは')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '質問カード:時間帯は？' })).toBeEnabled();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('始まっているプロジェクトは続きを表示し、送り直さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({
+        title: '夜の森',
+        publishedVersion: 2,
+        timeline: [
+          { kind: 'user', text: '夜' },
+          { kind: 'question', question: { ...question, id: 'old' }, answer: '夜' },
+          {
+            kind: 'question',
+            question: { ...question, id: 'skipped', text: '飛ばした質問' },
+            answer: null,
+          },
+          { kind: 'notice', text: '360 度画像（4096×2048）をアップロードしました' },
+          { kind: 'error', text: '前のエラー' },
+        ],
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByRole('heading', { name: '夜の森' })).toBeInTheDocument();
+    expect(screen.getByText('夜')).toHaveClass('user');
+    expect(screen.getByText('時間帯は？')).toHaveClass('questionText');
+    expect(screen.getByText('飛ばした質問').nextSibling).toHaveTextContent(
+      '（答えずに先へ進みました）',
+    );
+    expect(screen.getAllByText('（答えずに先へ進みました）')).toHaveLength(1);
+    expect(screen.getByText('360 度画像（4096×2048）をアップロードしました')).toHaveClass('notice');
+    expect(screen.getByText('前のエラー')).toHaveClass('timelineError');
+    expect(screen.getByTitle('AR のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
+    expect(await screen.findByRole('link', { name: share.url })).toBeInTheDocument();
+    expect(fetchShare).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
+  });
+
+  it('質問に答える', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockResolvedValue(
+      project({ timeline: [{ kind: 'user', text: '夜を選んだ' }] }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    await userEvent.click(await screen.findByRole('button', { name: '質問カード:時間帯は？' }));
+    expect(sendMessage).toHaveBeenCalledWith('p1', {
+      kind: 'answer',
+      questionId: 'toolu_1',
+      choices: ['night'],
+      text: '',
+    });
+    expect(await screen.findByText('夜を選んだ')).toBeInTheDocument();
+  });
+
+  it('書いて送る。空なら送れない。成功したら入力を消す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    const submit = screen.getByRole('button', { name: '送信' });
+    expect(submit).toBeDisabled();
+    await userEvent.type(input, '   ');
+    expect(submit).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, ' 森の中にしたい ');
+    await userEvent.click(submit);
+    expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'text', text: '森の中にしたい' });
+    await waitFor(() => expect(input).toHaveValue(''));
+  });
+
+  it('空白だけで送信しても何もしない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, '  ');
+    input.closest('form')?.requestSubmit();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('送信の失敗は文言を出し、待ち状態から抜け、入力を残す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('前の返答を待っています');
+    expect(input).toHaveValue('こんにちは');
+    expect(screen.getByRole('button', { name: '送信' })).toBeEnabled();
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('Error 以外の失敗は通信失敗の文言にする', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockRejectedValue('boom');
+    render(<ChatScreen projectId="p1" />);
+    await userEvent.click(await screen.findByRole('button', { name: '質問カード:時間帯は？' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '通信に失敗しました。もう一度お試しください',
+    );
+  });
+
+  it('Claude の返答が失敗していれば再送できる', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({ needsRetry: true, timeline: [{ kind: 'error', text: '受け取れませんでした' }] }),
+    );
+    vi.mocked(sendMessage).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    await userEvent.click(await screen.findByRole('button', { name: '再送' }));
+    expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'retry' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: '再送' })).toBeNull());
+  });
+
+  it('360 度画像を送り、注意があれば出す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(uploadPano).mockResolvedValue({
+      project: project({
+        pano: { file: 'pano.png', width: 300, height: 200 },
+        timeline: [{ kind: 'notice', text: 'アップロードしました' }],
+      }),
+      warning: '横:縦が 2:1 ではないため、ゆがんで見える場合があります',
+    });
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('360 度画像');
+    const click = vi.spyOn(input, 'click');
+    await userEvent.click(screen.getByRole('button', { name: '360 度画像を添付' }));
+    expect(click).toHaveBeenCalled();
+    const file = new File(['png'], 'pano.png', { type: 'image/png' });
+    await userEvent.upload(input, file);
+    expect(uploadPano).toHaveBeenCalledWith('p1', file);
+    expect(
+      await screen.findByText('横:縦が 2:1 ではないため、ゆがんで見える場合があります'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('アップロードしました')).toBeInTheDocument();
+    expect(input).toHaveValue('');
+  });
+
+  it('注意が無ければ出さない。次の送信で前の注意を消す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(uploadPano)
+      .mockResolvedValueOnce({ project: started, warning: '注意' })
+      .mockResolvedValueOnce({ project: started, warning: null });
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('360 度画像');
+    await userEvent.upload(input, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByText('注意')).toBeInTheDocument();
+    await userEvent.upload(input, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(uploadPano).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('注意')).toBeNull());
+  });
+
+  it('JPEG / PNG でないか 10 MB を超える画像は送らずに文言を出す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('360 度画像');
+    await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
+      applyAccept: false,
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
+    expect(BAD_IMAGE).toBe('JPEG か PNG の 10 MB 以下の画像を選んでください');
+
+    const big = new File(['a'], 'big.png', { type: 'image/png' });
+    Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+    await userEvent.upload(input, big);
+    const exact = new File(['a'], 'ok.png', { type: 'image/png' });
+    Object.defineProperty(exact, 'size', { value: MAX_UPLOAD_BYTES });
+    vi.mocked(uploadPano).mockResolvedValue({ project: started, warning: null });
+    expect(uploadPano).not.toHaveBeenCalled();
+    await userEvent.upload(input, exact);
+    expect(uploadPano).toHaveBeenCalledWith('p1', exact);
+    expect(MAX_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
+  });
+
+  it('ファイルを選ばずに閉じたら何もしない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('360 度画像');
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(uploadPano).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('無いプロジェクトは案内とトップへのリンク', async () => {
+    vi.mocked(fetchProject).mockRejectedValue(new ApiError('プロジェクトが見つかりません', 404));
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('プロジェクトが見つかりません')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'トップへ戻る' })).toHaveAttribute('href', '/');
+  });
+
+  it('読み込みの失敗は文言を出す', async () => {
+    vi.mocked(fetchProject).mockRejectedValue(
+      new ApiError('通信に失敗しました。もう一度お試しください', 500),
+    );
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '通信に失敗しました。もう一度お試しください',
+    );
+  });
+
+  it('アンマウントで読み込みを中断し、中断の失敗は出さない', async () => {
+    let signal: AbortSignal | undefined;
+    vi.mocked(fetchProject).mockImplementation((_id, s) => {
+      signal = s;
+      return new Promise((_resolve, reject) =>
+        s?.addEventListener('abort', () => reject(new Error('aborted'))),
+      );
+    });
+    vi.mocked(fetchShare).mockImplementation(
+      (_id, s) =>
+        new Promise((_resolve, reject) =>
+          s?.addEventListener('abort', () => reject(new Error('aborted'))),
+        ),
+    );
+    const { unmount } = render(<ChatScreen projectId="p1" />);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('共有情報の取得の失敗はログだけ残す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({ publishedVersion: 1, timeline: [{ kind: 'user', text: 'a' }] }),
+    );
+    const cause = new Error('share failed');
+    vi.mocked(fetchShare).mockRejectedValue(cause);
+    render(<ChatScreen projectId="p1" />);
+    await waitFor(() => expect(console.error).toHaveBeenCalledWith(cause));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('スマホで開く')).toBeNull();
+  });
+});

@@ -24,6 +24,7 @@
 | `src/components/` | 部品（`<Name>/` に `.tsx`・`.module.scss`・`.test.tsx`）                                                       |
 | `src/lib/`        | 画面と API の両方が使う型・関数（`api/` に画面からの API 呼び出し）                                            |
 | `src/styles/`     | `_variables.scss` にデザイントークン                                                                           |
+| `runtime/`        | 生成ページに入れる JavaScript と CSS（素の three.js）。ブラウザでしか動かないため単体テストのカバレッジの対象外。変えたら QA でブラウザ（Playwright）の画面操作で確かめる |
 | `test/`           | テストの共通セットアップ（`setup.ts`）                                                                         |
 | `scripts/`        | 検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）                          |
 | `lint/`           | Biome のプラグイン（`new Function` の検出）                                                                    |
@@ -39,6 +40,7 @@
 | コマンド                           | 内容                                                                   |
 | ---------------------------------- | ---------------------------------------------------------------------- |
 | `pnpm dev`                         | 開発サーバー（`next dev`、http://localhost:3000）                      |
+| `pnpm dev:https`                   | HTTPS で LAN に公開する開発サーバー（スマホでカメラ・センサーを確かめる）  |
 | `pnpm lint` / `pnpm lint:fix`      | Biome（+ `lint/*.grit`）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                   | `tsc --noEmit`                                                         |
 | `pnpm test` / `pnpm test:coverage` | Vitest。`test:coverage` は 100% 未満で失敗する                         |

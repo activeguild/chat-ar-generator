@@ -1,6 +1,6 @@
 # design.md
 
-ar-studio の UI デザイン仕様。UI を作る・直すときは、この文書とトークンの値だけを使う。
+chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、この文書とトークンの値だけを使う。
 
 **いまは雛形**。デザインが決まったら、各章を埋め、`src/styles/_variables.scss` のトークンを差し替える。
 
@@ -49,6 +49,10 @@ ar-studio の UI デザイン仕様。UI を作る・直すときは、この文
 | コンポーネント | 場所                          | 状態                                   |
 | -------------- | ----------------------------- | -------------------------------------- |
 | Button         | `src/components/Button/`      | 雛形。`primary` / `secondary` の 2 種類 |
+| ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」 |
+| ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる） |
+| QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま |
+| PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード |
 
 ## 7. 振る舞いのパターン
 

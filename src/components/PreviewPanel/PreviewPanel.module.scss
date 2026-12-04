@@ -1,0 +1,63 @@
+@use "../../styles/variables" as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-md);
+  min-height: 0;
+}
+
+.placeholder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: rem(320px);
+  margin: 0;
+  border: 1px dashed $color-gray-200;
+  border-radius: rem($radius-card);
+  color: $color-gray-600;
+}
+
+.frame {
+  flex: 1;
+  width: 100%;
+  min-height: rem(320px);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-black;
+}
+
+.share {
+  display: flex;
+  gap: rem($spacing-md);
+  align-items: center;
+  padding: rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+}
+
+.qr {
+  flex-shrink: 0;
+}
+
+.shareText {
+  min-width: 0;
+}
+
+.label {
+  margin: 0;
+  font-weight: $font-weight-bold;
+}
+
+.url {
+  color: $color-primary;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: rem($spacing-xs) 0 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}

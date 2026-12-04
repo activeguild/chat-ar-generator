@@ -13,7 +13,7 @@ describe('RootLayout', () => {
     expect(html).toBe('<html lang="ja"><head></head><body><p>本文</p></body></html>');
   });
 
-  it('タイトルは ar-studio', () => {
-    expect(metadata).toEqual({ title: 'ar-studio' });
+  it('タイトルは chat-ar-generator', () => {
+    expect(metadata).toEqual({ title: 'chat-ar-generator' });
   });
 });

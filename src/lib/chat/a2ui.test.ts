@@ -1,0 +1,144 @@
+import { MessageProcessor } from '@a2ui/web_core';
+import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
+import { describe, expect, it } from 'vitest';
+import type { Question } from '../projects/types';
+import { answerFromAction, buildQuestionMessages, formatAnswer, surfaceIdFor } from './a2ui';
+
+const question: Question = {
+  id: 'toolu_01',
+  text: '背景の時間帯は？',
+  options: [
+    { label: '夜', value: 'night' },
+    { label: '夕方', value: 'dusk' },
+  ],
+  multiple: false,
+  allowText: true,
+};
+
+describe('buildQuestionMessages', () => {
+  it('A2UI v1.0 の basic カタログで処理できる', () => {
+    const processor = new MessageProcessor([basicCatalog]);
+    expect(() => processor.processMessages(buildQuestionMessages(question))).not.toThrow();
+    const surface = processor.model.getSurface(surfaceIdFor(question));
+    expect(surface?.catalog.id).toBe(basicCatalog.id);
+    expect(surface?.dataModel.get('/')).toEqual({ choices: [], text: '' });
+  });
+
+  it('質問文・選択肢・自由記述欄・送信ボタンを並べる', () => {
+    const [, update] = buildQuestionMessages(question);
+    expect(update).toEqual({
+      version: '1.0',
+      updateComponents: {
+        surfaceId: 'q-toolu_01',
+        components: [
+          { id: 'root', component: 'Column', children: ['text', 'choices', 'free', 'submit'] },
+          { id: 'text', component: 'Text', text: '背景の時間帯は？' },
+          {
+            id: 'choices',
+            component: 'ChoicePicker',
+            variant: 'mutuallyExclusive',
+            displayStyle: 'chips',
+            options: [
+              { label: '夜', value: 'night' },
+              { label: '夕方', value: 'dusk' },
+            ],
+            value: { '@path': '/choices' },
+          },
+          {
+            id: 'free',
+            component: 'TextField',
+            label: '自由に書く（任意）',
+            variant: 'longText',
+            value: { '@path': '/text' },
+          },
+          { id: 'submitLabel', component: 'Text', text: '送信' },
+          {
+            id: 'submit',
+            component: 'Button',
+            child: 'submitLabel',
+            variant: 'primary',
+            action: {
+              event: {
+                name: 'answer',
+                context: {
+                  questionId: 'toolu_01',
+                  choices: { '@path': '/choices' },
+                  text: { '@path': '/text' },
+                },
+              },
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it('複数選択なら multipleSelection、選択肢が無ければ選択欄を出さない', () => {
+    const multi = buildQuestionMessages({ ...question, multiple: true })[1];
+    expect(JSON.stringify(multi)).toContain('"variant":"multipleSelection"');
+    const noOptions = buildQuestionMessages({ ...question, options: [] })[1];
+    expect(JSON.stringify(noOptions)).toContain('"children":["text","free","submit"]');
+  });
+
+  it('自由記述を許さないなら記述欄を出さない', () => {
+    const update = buildQuestionMessages({ ...question, allowText: false })[1];
+    expect(JSON.stringify(update)).toContain('"children":["text","choices","submit"]');
+    expect(JSON.stringify(update)).not.toContain('TextField');
+  });
+
+  it('サーフェスを作り、データの初期値を入れる', () => {
+    const [create, , data] = buildQuestionMessages(question);
+    expect(create).toEqual({
+      version: '1.0',
+      createSurface: { surfaceId: 'q-toolu_01', catalogId: basicCatalog.id },
+    });
+    expect(data).toEqual({
+      version: '1.0',
+      updateDataModel: { surfaceId: 'q-toolu_01', path: '/', value: { choices: [], text: '' } },
+    });
+  });
+});
+
+describe('answerFromAction', () => {
+  it('送信のアクションから回答を取り出す', () => {
+    expect(
+      answerFromAction({
+        name: 'answer',
+        context: { questionId: 'toolu_01', choices: ['night'], text: ' 星も ' },
+      }),
+    ).toEqual({ questionId: 'toolu_01', choices: ['night'], text: '星も' });
+  });
+
+  it('他のアクション・形の崩れた値は null', () => {
+    expect(answerFromAction({ name: 'other', context: { questionId: 'a' } })).toBeNull();
+    expect(answerFromAction({ name: 'answer', context: {} })).toBeNull();
+    expect(answerFromAction({ name: 'answer', context: { questionId: 1 } })).toBeNull();
+  });
+
+  it('選択と記述が欠けていても空として扱う', () => {
+    expect(
+      answerFromAction({ name: 'answer', context: { questionId: 'q', choices: [1, 'a'] } }),
+    ).toEqual({ questionId: 'q', choices: ['a'], text: '' });
+    expect(
+      answerFromAction({ name: 'answer', context: { questionId: 'q', choices: 'a', text: 3 } }),
+    ).toEqual({ questionId: 'q', choices: [], text: '' });
+  });
+});
+
+describe('formatAnswer', () => {
+  it('選んだ選択肢のラベルと記述をつなぐ', () => {
+    expect(formatAnswer(question, { choices: ['night', 'dusk'], text: '星も' })).toBe(
+      '夜、夕方 / 星も',
+    );
+    expect(formatAnswer(question, { choices: ['night'], text: '' })).toBe('夜');
+    expect(formatAnswer(question, { choices: [], text: '森の中' })).toBe('森の中');
+  });
+
+  it('知らない値はそのまま使う', () => {
+    expect(formatAnswer(question, { choices: ['x'], text: '' })).toBe('x');
+  });
+
+  it('何も無ければ null', () => {
+    expect(formatAnswer(question, { choices: [], text: '' })).toBeNull();
+  });
+});

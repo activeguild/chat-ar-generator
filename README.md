@@ -34,11 +34,31 @@
 
 ```bash
 pnpm install
-pnpm dev                # http://localhost:3000
 ```
+
+```bash
+pnpm dev
+```
+
+http://localhost:3000 を開き、「新しい AR を作る」を押すと Claude がヒアリングを始める。質問に答えていくと、右側に生成した 360 度 AR ページのプレビューが出る（PC ではドラッグで見回せる）。
+
+スマホで確かめるときは、同じ LAN につないで HTTPS で起動する（カメラと傾きセンサーは HTTPS でないと使えない）。チャット画面に出る URL か QR コードを開く。自己署名の証明書なので、最初にブラウザの警告を進める。
+
+```bash
+pnpm dev:https
+```
+
+### 作れるもの（いまは 360 度 AR だけ）
+
+- 背景: 方向性から自動生成（空・星・太陽や月・山並み・地面）、またはアップロードした 360 度画像（JPEG / PNG、10 MB 以下、横:縦 2:1）
+- オブジェクト: three.js の基本形状 9 種類・色・ラベル。ユーザーの周りに等間隔に並ぶ
+- 機能（それぞれ ON/OFF）: 見つけるゲーム / 立体音響 / 花火 / 歩いて近づく
+
+生成したページは `output/<プロジェクト ID>/` に書き出され、そのフォルダだけで動く（three.js も同じフォルダに入る）。仕様は `docs/specs/ar360-chat-generator.md`。
 
 | コマンド                               | 内容                                                                                            |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm dev:https`                       | HTTPS で LAN に公開する開発サーバー（スマホの確認用。自己署名の証明書）                         |
 | `pnpm lint` / `pnpm lint:fix`          | Biome（lint + format + 独自プラグイン）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                       | 型チェック                                                                                      |
 | `pnpm test` / `pnpm test:coverage`     | テスト。`test:coverage` はカバレッジ 100% 未満で失敗                                            |
@@ -53,6 +73,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・ar360.css）。素の three.js で動く中核技術
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 mutators/        mutator のプラグイン

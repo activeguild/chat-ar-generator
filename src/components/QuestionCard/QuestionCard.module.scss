@@ -1,0 +1,16 @@
+@use "../../styles/variables" as *;
+
+.card {
+  padding: rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+
+  &[inert] {
+    opacity: 0.5;
+  }
+}
+
+.text {
+  white-space: pre-wrap;
+}

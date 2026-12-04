@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.scss';
 
 export const metadata: Metadata = {
-  title: 'ar-studio',
+  title: 'chat-ar-generator',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

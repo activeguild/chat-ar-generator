@@ -1,0 +1,215 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import type { Ar360Config } from '../ar360/config';
+import type { AgentDeps } from '../chat/agent';
+import {
+  createProjectService,
+  defaultPaths,
+  MAX_UPLOAD_BYTES,
+  type ProjectService,
+  SERVICE_MESSAGES,
+} from './projectService';
+
+const config: Ar360Config = {
+  title: '夜の森',
+  description: '',
+  background: { type: 'image', file: 'pano.png' },
+  objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+  radius: 5,
+  features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
+};
+
+const reply = (content: unknown[], stop_reason = 'end_turn') =>
+  ({ content, stop_reason }) as unknown as BetaMessage;
+
+function png(width: number, height: number, size = 33): Buffer {
+  const data = Buffer.alloc(size);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+  data.write('IHDR', 12, 'ascii');
+  data.writeUInt32BE(width, 16);
+  data.writeUInt32BE(height, 20);
+  return data;
+}
+
+let root: string;
+let service: ProjectService;
+let createMessage: Mock<AgentDeps['createMessage']>;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'service-'));
+  createMessage = vi.fn<AgentDeps['createMessage']>(async () =>
+    reply([{ type: 'text', text: 'はい' }]),
+  );
+  const paths = defaultPaths(process.cwd());
+  service = createProjectService({ ...paths, root, createMessage });
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+describe('defaultPaths', () => {
+  it('ランタイムと three.js の置き場所', () => {
+    expect(defaultPaths('/app')).toEqual({
+      root: '/app',
+      runtimeDir: '/app/runtime',
+      threeDir: '/app/node_modules/three/build',
+    });
+  });
+});
+
+describe('projectService', () => {
+  it('作って、一覧と 1 件を返す', async () => {
+    const created = await service.create();
+    expect(created).toMatchObject({ title: null, timeline: [], publishedVersion: 0 });
+    expect(created).not.toHaveProperty('history');
+    expect(await service.list()).toEqual([
+      { id: created.id, title: null, updatedAt: created.updatedAt },
+    ]);
+    expect(await service.get(created.id)).toEqual({ ok: true, value: created });
+  });
+
+  it('無いプロジェクトは 404', async () => {
+    const missing = { ok: false, status: 404, error: 'プロジェクトが見つかりません' };
+    expect(SERVICE_MESSAGES.notFound).toBe('プロジェクトが見つかりません');
+    expect(await service.get('00000000-0000-4000-8000-000000000000')).toEqual(missing);
+    expect(await service.get('../etc')).toEqual(missing);
+    expect(await service.send('00000000-0000-4000-8000-000000000000', { kind: 'start' })).toEqual(
+      missing,
+    );
+    expect(await service.upload('00000000-0000-4000-8000-000000000000', png(2, 1))).toEqual(
+      missing,
+    );
+  });
+
+  it('会話を進めて保存する', async () => {
+    const { id } = await service.create();
+    const result = await service.send(id, { kind: 'start' });
+    expect(result.ok && result.value.timeline).toEqual([{ kind: 'assistant', text: 'はい' }]);
+    const saved = await service.get(id);
+    expect(saved.ok && saved.value.timeline).toEqual([{ kind: 'assistant', text: 'はい' }]);
+  });
+
+  it('状態に合わない入力は 400 で理由を返す', async () => {
+    const { id } = await service.create();
+    expect(await service.send(id, { kind: 'retry' })).toEqual({
+      ok: false,
+      status: 400,
+      error: 'やり直す返答はありません',
+    });
+  });
+
+  it('返答を待っているあいだの依頼は 409。終われば受け付ける', async () => {
+    const { id } = await service.create();
+    let release = () => {};
+    createMessage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(reply([{ type: 'text', text: '1' }]));
+        }),
+    );
+    const first = service.send(id, { kind: 'start' });
+    await vi.waitFor(() => expect(createMessage).toHaveBeenCalled());
+    expect(await service.send(id, { kind: 'text', text: 'a' })).toEqual({
+      ok: false,
+      status: 409,
+      error: '前の返答を待っています',
+    });
+    expect(await service.upload(id, png(2, 1))).toMatchObject({ status: 409 });
+    const other = await service.create();
+    expect((await service.send(other.id, { kind: 'start' })).ok).toBe(true);
+    release();
+    expect((await first).ok).toBe(true);
+    expect((await service.send(id, { kind: 'text', text: 'a' })).ok).toBe(true);
+  });
+
+  it('保存に失敗した例外は投げ、ロックは外す', async () => {
+    const { id } = await service.create();
+    await mkdir(join(root, 'data', 'projects', id, 'project.json.tmp'));
+    await expect(service.send(id, { kind: 'start' })).rejects.toThrow();
+    await rm(join(root, 'data', 'projects', id, 'project.json.tmp'), { recursive: true });
+    expect((await service.send(id, { kind: 'start' })).ok).toBe(true);
+  });
+
+  it('画像を保存して Claude に伝え、その画像で書き出せる', async () => {
+    const { id } = await service.create();
+    await service.send(id, { kind: 'start' });
+    createMessage.mockResolvedValueOnce(
+      reply([{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: config }], 'tool_use'),
+    );
+    const image = png(4096, 2048);
+    const result = await service.upload(id, image);
+    expect(result.ok && result.value.warning).toBeNull();
+    expect(result.ok && result.value.project.pano).toEqual({
+      file: 'pano.png',
+      width: 4096,
+      height: 2048,
+    });
+    expect(result.ok && result.value.project.publishedVersion).toBe(1);
+    expect(result.ok && result.value.project.timeline).toContainEqual({
+      kind: 'notice',
+      text: '360 度画像（4096×2048）をアップロードしました',
+    });
+    expect(await readFile(join(root, 'data', 'projects', id, 'assets', 'pano.png'))).toEqual(image);
+    expect((await readdir(service.outputDir(id))).sort()).toEqual([
+      'ar360.css',
+      'ar360.js',
+      'index.html',
+      'pano.png',
+      'three.core.js',
+      'three.module.js',
+    ]);
+    expect(await readFile(join(service.outputDir(id), 'pano.png'))).toEqual(image);
+  });
+
+  it('JPEG は pano.jpg として保存する', async () => {
+    const { id } = await service.create();
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x02]);
+    const result = await service.upload(id, jpeg);
+    expect(result.ok && result.value.project.pano).toEqual({
+      file: 'pano.jpg',
+      width: 2,
+      height: 1,
+    });
+  });
+
+  it('画像が無いまま画像の背景にすると、書き出さずに Claude へエラーを返す', async () => {
+    const { id } = await service.create();
+    createMessage
+      .mockResolvedValueOnce(
+        reply([{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: config }], 'tool_use'),
+      )
+      .mockResolvedValueOnce(reply([{ type: 'text', text: '先に画像を' }]));
+    const result = await service.send(id, { kind: 'start' });
+    expect(result.ok && result.value.publishedVersion).toBe(0);
+    expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
+      content: [{ content: '書き出せませんでした: 360 度画像がまだアップロードされていません' }],
+    });
+  });
+
+  it('2:1 でない画像は保存し、注意を返す', async () => {
+    const { id } = await service.create();
+    const result = await service.upload(id, png(4000, 2001));
+    expect(result.ok && result.value.warning).toBe(
+      '横:縦が 2:1 ではないため、ゆがんで見える場合があります',
+    );
+  });
+
+  it('JPEG / PNG でないか 10 MB を超える画像は保存しない', async () => {
+    const { id } = await service.create();
+    const bad = {
+      ok: false,
+      status: 400,
+      error: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
+    };
+    expect(await service.upload(id, Buffer.from('GIF89a'))).toEqual(bad);
+    expect(await service.upload(id, png(2, 1, MAX_UPLOAD_BYTES + 1))).toEqual(bad);
+    expect(MAX_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
+    await expect(readdir(join(root, 'data', 'projects', id, 'assets'))).rejects.toThrow();
+    expect((await service.upload(id, png(2, 1, MAX_UPLOAD_BYTES))).ok).toBe(true);
+  });
+});

@@ -1,0 +1,541 @@
+import { AuthenticationError, CredentialsError, InternalServerError } from '@anthropic-ai/sdk';
+import type {
+  BetaContentBlock,
+  BetaMessage,
+  MessageCreateParamsNonStreaming as BetaMessageCreateParamsNonStreaming,
+} from '@anthropic-ai/sdk/resources/beta';
+import { describe, expect, it, vi } from 'vitest';
+import type { Ar360Config } from '../ar360/config';
+import type { ProjectRecord } from '../projects/store';
+import { type AgentDeps, MESSAGES, MODEL, runTurn, TurnInputError } from './agent';
+import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { TOOLS } from './tools';
+
+const config: Ar360Config = {
+  title: '夜の森',
+  description: '',
+  background: { type: 'image', file: 'pano.jpg' },
+  objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+  radius: 5,
+  features: { findGame: true, spatialAudio: false, fireworks: false, walking: false },
+};
+
+function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
+  return {
+    id: '00000000-0000-4000-8000-000000000000',
+    createdAt: '2026-12-04T00:00:00.000Z',
+    updatedAt: '2026-12-04T00:00:00.000Z',
+    title: null,
+    config: null,
+    publishedVersion: 0,
+    pendingQuestion: null,
+    pendingToolUseId: null,
+    pendingToolResults: [],
+    history: [],
+    timeline: [],
+    needsRetry: false,
+    pano: null,
+    ...overrides,
+  };
+}
+
+function message(
+  content: BetaContentBlock[],
+  stop_reason: BetaMessage['stop_reason'] = 'end_turn',
+): BetaMessage {
+  return {
+    id: 'msg',
+    type: 'message',
+    role: 'assistant',
+    model: MODEL,
+    content,
+    stop_reason,
+  } as BetaMessage;
+}
+
+const text = (t: string) => ({ type: 'text', text: t, citations: null }) as BetaContentBlock;
+const tool = (id: string, name: string, input: unknown) =>
+  ({ type: 'tool_use', id, name, input }) as BetaContentBlock;
+const thinking = { type: 'thinking', thinking: '考え中', signature: 'sig' } as BetaContentBlock;
+
+const ask = (id: string) =>
+  tool(id, 'ask_user', {
+    text: '時間帯は？',
+    options: [
+      { label: '夜', value: 'night' },
+      { label: '朝', value: 'morning' },
+    ],
+    multiple: false,
+    allowText: true,
+  });
+
+function deps(responses: (BetaMessage | Error)[], publish = vi.fn(async () => {})) {
+  const calls: BetaMessageCreateParamsNonStreaming[] = [];
+  const createMessage = vi.fn(async (params: BetaMessageCreateParamsNonStreaming) => {
+    calls.push(structuredClone(params));
+    const next = responses.shift();
+    if (next === undefined) throw new Error('no more responses');
+    if (next instanceof Error) throw next;
+    return next;
+  });
+  return { deps: { createMessage, publish } satisfies AgentDeps, calls, publish };
+}
+
+const questionedProject = () =>
+  project({
+    history: [
+      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+      { role: 'assistant', content: [ask('toolu_q') as never] },
+    ],
+    pendingToolUseId: 'toolu_q',
+    pendingToolResults: [{ type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' }],
+    pendingQuestion: {
+      id: 'toolu_q',
+      text: '時間帯は？',
+      options: [
+        { label: '夜', value: 'night' },
+        { label: '朝', value: 'morning' },
+      ],
+      multiple: false,
+      allowText: true,
+    },
+    timeline: [
+      {
+        kind: 'question',
+        question: {
+          id: 'toolu_q',
+          text: '時間帯は？',
+          options: [
+            { label: '夜', value: 'night' },
+            { label: '朝', value: 'morning' },
+          ],
+          multiple: false,
+          allowText: true,
+        },
+        answer: null,
+      },
+    ],
+  });
+
+describe('runTurn', () => {
+  it('開始すると最初の依頼を送り、質問を保留して返答を終える', async () => {
+    const { deps: d, calls } = deps([
+      message([thinking, text(' こんにちは '), ask('toolu_1')], 'tool_use'),
+    ]);
+    const original = project();
+    const result = await runTurn(original, { kind: 'start' }, d);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      system: SYSTEM_PROMPT,
+      tools: TOOLS,
+      messages: [{ role: 'user', content: [{ type: 'text', text: START_MESSAGE }] }],
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'medium' },
+      cache_control: { type: 'ephemeral' },
+    });
+    expect(result.history).toEqual([
+      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+      { role: 'assistant', content: [thinking, text(' こんにちは '), ask('toolu_1')] },
+    ]);
+    const question = {
+      id: 'toolu_1',
+      text: '時間帯は？',
+      options: [
+        { label: '夜', value: 'night' },
+        { label: '朝', value: 'morning' },
+      ],
+      multiple: false,
+      allowText: true,
+    };
+    expect(result.pendingQuestion).toEqual(question);
+    expect(result.pendingToolUseId).toBe('toolu_1');
+    expect(result.pendingToolResults).toEqual([]);
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: 'こんにちは' },
+      { kind: 'question', question, answer: null },
+    ]);
+    expect(result.needsRetry).toBe(false);
+    expect(original.history).toEqual([]);
+  });
+
+  it('会話が始まっていれば開始できない', async () => {
+    const { deps: d } = deps([]);
+    await expect(runTurn(questionedProject(), { kind: 'start' }, d)).rejects.toThrow(
+      new TurnInputError('会話はもう始まっています'),
+    );
+  });
+
+  it('回答は保留していた他の結果と一緒に tool_result として返す', async () => {
+    const { deps: d, calls } = deps([message([text('いいですね')])]);
+    const result = await runTurn(
+      questionedProject(),
+      { kind: 'answer', questionId: 'toolu_q', choices: ['night'], text: '星も' },
+      d,
+    );
+    expect(calls[0]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: '夜 / 星も' },
+      ],
+    });
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.pendingToolUseId).toBeNull();
+    expect(result.pendingToolResults).toEqual([]);
+    expect(result.timeline.slice(0, 1)).toMatchObject([{ kind: 'question', answer: '夜 / 星も' }]);
+    expect(result.timeline.slice(1)).toEqual([
+      { kind: 'user', text: '夜 / 星も' },
+      { kind: 'assistant', text: 'いいですね' },
+    ]);
+  });
+
+  it('別の質問への回答・空の回答は受け付けない', async () => {
+    const {
+      deps: d,
+      deps: { createMessage },
+    } = deps([]);
+    await expect(
+      runTurn(questionedProject(), { kind: 'answer', questionId: 'x', choices: [], text: 'a' }, d),
+    ).rejects.toThrow(new TurnInputError('この質問にはもう答えられません'));
+    await expect(
+      runTurn(project(), { kind: 'answer', questionId: 'toolu_q', choices: [], text: 'a' }, d),
+    ).rejects.toThrow(TurnInputError);
+    await expect(
+      runTurn(
+        questionedProject(),
+        { kind: 'answer', questionId: 'toolu_q', choices: [], text: '' },
+        d,
+      ),
+    ).rejects.toThrow(new TurnInputError('選択肢を選ぶか、自由に書いてください'));
+    expect(createMessage).not.toHaveBeenCalled();
+  });
+
+  it('質問が出ているときの書き込みは、その質問への答えになる', async () => {
+    const { deps: d, calls } = deps([message([text('森ですね')])]);
+    const result = await runTurn(
+      questionedProject(),
+      { kind: 'text', text: ' 森の中にしたい ' },
+      d,
+    );
+    expect(calls[0]?.messages.at(-1)?.content).toEqual([
+      { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+      { type: 'tool_result', tool_use_id: 'toolu_q', content: '森の中にしたい' },
+    ]);
+    expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: '森の中にしたい' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '森の中にしたい' });
+  });
+
+  it('質問が無いときの書き込みはそのまま送る。空は受け付けない', async () => {
+    const base = project({
+      history: [
+        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+        { role: 'assistant', content: [{ type: 'text', text: 'どうぞ' }] },
+      ],
+    });
+    const { deps: d, calls } = deps([message([text('了解')])]);
+    const result = await runTurn(base, { kind: 'text', text: '色を変えて' }, d);
+    expect(calls[0]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: '色を変えて' }],
+    });
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '色を変えて' },
+      { kind: 'assistant', text: '了解' },
+    ]);
+    await expect(runTurn(base, { kind: 'text', text: '  ' }, d)).rejects.toThrow(
+      new TurnInputError('メッセージが空です'),
+    );
+  });
+
+  it('アップロードを伝える。質問が出ていれば答えずに次へ進んだことにする', async () => {
+    const pano = { file: 'pano.png' as const, width: 4096, height: 2048 };
+    const { deps: d, calls } = deps([message([text('受け取りました')])]);
+    const result = await runTurn(questionedProject(), { kind: 'upload', pano }, d);
+    expect(calls[0]?.messages.at(-1)?.content).toEqual([
+      { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_q',
+        content: '（ユーザーはこの質問には答えず、次のメッセージを送りました）',
+      },
+      {
+        type: 'text',
+        text: 'ユーザーが 360 度画像をアップロードしました（ファイル名 pano.png、4096×2048）。背景に使う場合は background を { "type": "image", "file": "pano.png" } にしてください。',
+      },
+    ]);
+    expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: null });
+    expect(result.timeline[1]).toEqual({
+      kind: 'notice',
+      text: '360 度画像（4096×2048）をアップロードしました',
+    });
+    expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('アップロードは質問が無ければ文だけを送る', async () => {
+    const base = project({
+      history: [
+        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+        { role: 'assistant', content: [{ type: 'text', text: 'どうぞ' }] },
+      ],
+    });
+    const { deps: d, calls } = deps([message([text('はい')])]);
+    await runTurn(base, { kind: 'upload', pano: { file: 'pano.jpg', width: 2, height: 1 } }, d);
+    expect(calls[0]?.messages.at(-1)?.content).toHaveLength(1);
+  });
+
+  it('設定を検証して書き出し、結果を返して続きの返答を受け取る', async () => {
+    const publish = vi.fn(async () => {});
+    const { deps: d, calls } = deps(
+      [
+        message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+        message([text('できました')]),
+      ],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(publish).toHaveBeenCalledWith(config);
+    expect(calls[1]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_c',
+          content: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
+        },
+      ],
+    });
+    expect(result.config).toEqual(config);
+    expect(result.title).toBe('夜の森');
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できました' }]);
+    expect(result.history).toHaveLength(4);
+  });
+
+  it('設定と質問が同じ返答にあれば、設定の結果は回答と一緒に返すため保留する', async () => {
+    const { deps: d } = deps([
+      message([tool('toolu_c', 'set_ar_config', config), ask('toolu_a')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.pendingToolUseId).toBe('toolu_a');
+    expect(result.pendingToolResults).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_c',
+        content: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
+      },
+    ]);
+    expect(result.history).toHaveLength(2);
+  });
+
+  it('検証エラーは内容を返して直させる', async () => {
+    const publish = vi.fn(async () => {});
+    const { deps: d, calls } = deps(
+      [
+        message([tool('toolu_c', 'set_ar_config', { ...config, radius: 20 })], 'tool_use'),
+        message([text('直しました')]),
+      ],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(publish).not.toHaveBeenCalled();
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_c',
+        content: '設定に誤りがあります:\nradius: 10 以下にしてください',
+        is_error: true,
+      },
+    ]);
+    expect(result.publishedVersion).toBe(0);
+    expect(result.needsRetry).toBe(false);
+  });
+
+  it('書き出しの失敗もエラーとして返す', async () => {
+    const publish = vi.fn(async () => {
+      throw new Error('360 度画像がまだアップロードされていません');
+    });
+    const { deps: d, calls } = deps(
+      [message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'), message([text('了解')])],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_c',
+        content: '書き出せませんでした: 360 度画像がまだアップロードされていません',
+        is_error: true,
+      },
+    ]);
+    expect(result.config).toBeNull();
+  });
+
+  it('Error 以外の失敗もそのまま文字にする', async () => {
+    const publish = vi.fn(async () => {
+      throw 'disk';
+    });
+    const { deps: d, calls } = deps(
+      [message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'), message([text('了解')])],
+      publish,
+    );
+    await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages.at(-1)?.content).toMatchObject([
+      { content: '書き出せませんでした: disk' },
+    ]);
+  });
+
+  it(`検証エラーは ${4} 回まで直させ、5 回目で諦める`, async () => {
+    const bad = (id: string) => message([tool(id, 'set_ar_config', { radius: 1 })], 'tool_use');
+    const four = deps([bad('1'), bad('2'), bad('3'), bad('4'), message([text('直しました')])]);
+    const ok = await runTurn(project(), { kind: 'start' }, four.deps);
+    expect(ok.needsRetry).toBe(false);
+    expect(four.calls).toHaveLength(5);
+
+    const five = deps([bad('1'), bad('2'), bad('3'), bad('4'), bad('5')]);
+    const failed = await runTurn(project(), { kind: 'start' }, five.deps);
+    expect(five.calls).toHaveLength(5);
+    expect(failed.needsRetry).toBe(true);
+    expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(MESSAGES.config).toBe('AR の設定を作れませんでした。もう一度送ってください');
+    expect(failed.history.at(-1)?.role).toBe('user');
+  });
+
+  it('形の崩れた質問・2 つ目の質問・知らないツールはエラーとして返す', async () => {
+    const { deps: d, calls } = deps([
+      message([tool('t1', 'ask_user', { text: '' }), tool('t2', 'paint', {})], 'tool_use'),
+      message([ask('t3'), ask('t4')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't1',
+        is_error: true,
+        content:
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。',
+      },
+      {
+        type: 'tool_result',
+        tool_use_id: 't2',
+        content: '知らないツールです: paint',
+        is_error: true,
+      },
+    ]);
+    expect(result.pendingQuestion?.id).toBe('t3');
+    expect(result.pendingToolResults).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 't4',
+        is_error: true,
+        content: '1 回の返答で出せる質問は 1 つだけです。',
+      },
+    ]);
+    expect(result.timeline.filter((t) => t.kind === 'question')).toHaveLength(1);
+  });
+
+  it('認証情報が無い・認証に失敗したときは設定方法を伝え、再送できるようにする', async () => {
+    for (const error of [
+      new CredentialsError('none'),
+      new AuthenticationError(401, undefined, 'bad', new Headers()),
+    ]) {
+      const { deps: d } = deps([error]);
+      const result = await runTurn(project(), { kind: 'start' }, d);
+      expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.credentials }]);
+      expect(result.needsRetry).toBe(true);
+      expect(result.history).toEqual([
+        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+      ]);
+    }
+    expect(MESSAGES.credentials).toBe(
+      'Claude API の認証情報が設定されていません。`ant auth login` を実行するか `.env.local` に `ANTHROPIC_API_KEY` を設定してください',
+    );
+  });
+
+  it('その他の失敗は再送を促す', async () => {
+    const { deps: d } = deps([new InternalServerError(500, undefined, 'x', new Headers())]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.failed }]);
+    expect(MESSAGES.failed).toBe('Claude からの返答を受け取れませんでした。もう一度送ってください');
+    expect(result.needsRetry).toBe(true);
+  });
+
+  it('再送は会話をそのまま送り直す。やり直すものが無ければ受け付けない', async () => {
+    const failed = project({
+      history: [{ role: 'user', content: [{ type: 'text', text: START_MESSAGE }] }],
+      needsRetry: true,
+    });
+    const { deps: d, calls } = deps([message([text('こんにちは')])]);
+    const result = await runTurn(failed, { kind: 'retry' }, d);
+    expect(calls[0]?.messages).toEqual(failed.history);
+    expect(result.needsRetry).toBe(false);
+    await expect(runTurn(project(), { kind: 'retry' }, d)).rejects.toThrow(
+      new TurnInputError('やり直す返答はありません'),
+    );
+  });
+
+  it('失敗の後に別の発言を送ると、失敗した発言にまとめて送る', async () => {
+    const failed = project({
+      history: [{ role: 'user', content: [{ type: 'text', text: START_MESSAGE }] }],
+      needsRetry: true,
+    });
+    const { deps: d, calls } = deps([message([text('はい')])]);
+    await runTurn(failed, { kind: 'text', text: '夜がいい' }, d);
+    expect(calls[0]?.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: START_MESSAGE },
+          { type: 'text', text: '夜がいい' },
+        ],
+      },
+    ]);
+  });
+
+  it('文字列だけの発言の後ろには、まとめずに新しい発言として足す', async () => {
+    const base = project({ history: [{ role: 'user', content: '前の発言' }], needsRetry: true });
+    const { deps: d, calls } = deps([message([text('はい')])]);
+    await runTurn(base, { kind: 'text', text: '次' }, d);
+    expect(calls[0]?.messages).toEqual([
+      { role: 'user', content: '前の発言' },
+      { role: 'user', content: [{ type: 'text', text: '次' }] },
+    ]);
+  });
+
+  it('途中で切れた返答は会話に入れず、再送を促す', async () => {
+    const { deps: d } = deps([message([text('途中')], 'max_tokens')]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.history).toHaveLength(1);
+    expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.failed }]);
+    expect(result.needsRetry).toBe(true);
+  });
+
+  it('断られたら理由を伝えて終える（再送は出さない）', async () => {
+    const { deps: d } = deps([message([], 'refusal')]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.refusal }]);
+    expect(MESSAGES.refusal).toBe('この依頼には応えられませんでした。内容を変えて送ってください');
+    expect(result.needsRetry).toBe(false);
+    expect(result.history).toHaveLength(2);
+  });
+
+  it('空白だけの文は吹き出しにしない', async () => {
+    const { deps: d } = deps([message([text('  '), text('はい')])]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'はい' }]);
+  });
+
+  it('ツールを呼び続けるときは 10 回で打ち切る', async () => {
+    const loop = Array.from({ length: 10 }, (_, i) =>
+      message([tool(`c${i}`, 'set_ar_config', config)], 'tool_use'),
+    );
+    const { deps: d, calls } = deps(loop);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls).toHaveLength(10);
+    expect(result.publishedVersion).toBe(10);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(result.needsRetry).toBe(true);
+  });
+});

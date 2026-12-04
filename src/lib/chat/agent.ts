@@ -1,0 +1,253 @@
+import { AuthenticationError, CredentialsError } from '@anthropic-ai/sdk';
+import type {
+  BetaContentBlockParam,
+  BetaMessage,
+  MessageCreateParamsNonStreaming as BetaMessageCreateParamsNonStreaming,
+  BetaToolResultBlockParam,
+  BetaToolUseBlock,
+} from '@anthropic-ai/sdk/resources/beta';
+import { type Ar360Config, parseAr360Config } from '../ar360/config';
+import type { ProjectRecord } from '../projects/store';
+import type { PanoImage, Question } from '../projects/types';
+import { formatAnswer } from './a2ui';
+import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
+
+export const MODEL = 'claude-opus-5-5';
+export const MAX_CONFIG_ERRORS = 4;
+export const MAX_CALLS_PER_TURN = 10;
+
+export const MESSAGES = {
+  credentials:
+    'Claude API の認証情報が設定されていません。`ant auth login` を実行するか `.env.local` に `ANTHROPIC_API_KEY` を設定してください',
+  failed: 'Claude からの返答を受け取れませんでした。もう一度送ってください',
+  config: 'AR の設定を作れませんでした。もう一度送ってください',
+  refusal: 'この依頼には応えられませんでした。内容を変えて送ってください',
+} as const;
+
+export type TurnInput =
+  | { kind: 'start' }
+  | { kind: 'text'; text: string }
+  | { kind: 'answer'; questionId: string; choices: string[]; text: string }
+  | { kind: 'upload'; pano: PanoImage }
+  | { kind: 'retry' };
+
+export type AgentDeps = {
+  createMessage: (params: BetaMessageCreateParamsNonStreaming) => Promise<BetaMessage>;
+  publish: (config: Ar360Config) => Promise<void>;
+};
+
+/** 入力がいまの会話の状態と合わない（画面からは送れない形）。route が 400 にする */
+export class TurnInputError extends Error {}
+
+const UNANSWERED = '（ユーザーはこの質問には答えず、次のメッセージを送りました）';
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** 保留中の質問の答え（と同じ返答の他のツールの結果）を先頭に付けて、ユーザーのメッセージの中身にする */
+function takePending(record: ProjectRecord, answer: string): BetaContentBlockParam[] {
+  if (record.pendingToolUseId === null) return [];
+  const blocks: BetaContentBlockParam[] = [
+    ...record.pendingToolResults,
+    { type: 'tool_result', tool_use_id: record.pendingToolUseId, content: answer },
+  ];
+  const item = record.timeline.findLast((t) => t.kind === 'question');
+  if (item?.kind === 'question' && answer !== UNANSWERED) item.answer = answer;
+  record.pendingQuestion = null;
+  record.pendingToolUseId = null;
+  record.pendingToolResults = [];
+  return blocks;
+}
+
+function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockParam[] {
+  switch (input.kind) {
+    case 'start':
+      if (record.history.length > 0) throw new TurnInputError('会話はもう始まっています');
+      return [{ type: 'text', text: START_MESSAGE }];
+    case 'text': {
+      const text = input.text.trim();
+      if (text.length === 0) throw new TurnInputError('メッセージが空です');
+      record.timeline.push({ kind: 'user', text });
+      // 質問が出ているときの自由な書き込みは、その質問への答えとして渡す
+      if (record.pendingToolUseId !== null) return takePending(record, text);
+      return [{ type: 'text', text }];
+    }
+    case 'answer': {
+      const question = record.pendingQuestion;
+      if (question === null || question.id !== input.questionId) {
+        throw new TurnInputError('この質問にはもう答えられません');
+      }
+      const answer = formatAnswer(question, input);
+      if (answer === null) throw new TurnInputError('選択肢を選ぶか、自由に書いてください');
+      record.timeline.push({ kind: 'user', text: answer });
+      return takePending(record, answer);
+    }
+    case 'upload': {
+      const { file, width, height } = input.pano;
+      record.timeline.push({
+        kind: 'notice',
+        text: `360 度画像（${width}×${height}）をアップロードしました`,
+      });
+      return [
+        ...takePending(record, UNANSWERED),
+        {
+          type: 'text',
+          text: `ユーザーが 360 度画像をアップロードしました（ファイル名 ${file}、${width}×${height}）。背景に使う場合は background を { "type": "image", "file": "${file}" } にしてください。`,
+        },
+      ];
+    }
+    case 'retry':
+      if (!record.needsRetry) throw new TurnInputError('やり直す返答はありません');
+      return [];
+  }
+}
+
+/** 前の送信が失敗して会話がユーザーの発言で終わっているときは、続けて送った内容をそこへまとめる */
+function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
+  if (blocks.length === 0) return;
+  const last = record.history.at(-1);
+  if (last?.role === 'user' && Array.isArray(last.content)) {
+    last.content.push(...blocks);
+    return;
+  }
+  record.history.push({ role: 'user', content: blocks });
+}
+
+type ToolOutcome = { result: BetaToolResultBlockParam; configError: boolean };
+
+async function runTool(
+  record: ProjectRecord,
+  block: BetaToolUseBlock,
+  deps: AgentDeps,
+): Promise<ToolOutcome> {
+  const fail = (content: string, configError = false): ToolOutcome => ({
+    result: { type: 'tool_result', tool_use_id: block.id, content, is_error: true },
+    configError,
+  });
+  if (block.name === SET_AR_CONFIG) {
+    const parsed = parseAr360Config(block.input);
+    if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
+    try {
+      await deps.publish(parsed.config);
+    } catch (error) {
+      console.error(error);
+      return fail(`書き出せませんでした: ${errorMessage(error)}`, true);
+    }
+    record.config = parsed.config;
+    record.title = parsed.config.title;
+    record.publishedVersion += 1;
+    return {
+      result: {
+        type: 'tool_result',
+        tool_use_id: block.id,
+        content: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。`,
+      },
+      configError: false,
+    };
+  }
+  return fail(`知らないツールです: ${block.name}`);
+}
+
+function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreaming {
+  return {
+    model: MODEL,
+    max_tokens: 16000,
+    system: SYSTEM_PROMPT,
+    tools: TOOLS,
+    messages: record.history,
+    thinking: { type: 'adaptive' },
+    output_config: { effort: 'medium' },
+    cache_control: { type: 'ephemeral' },
+  };
+}
+
+function failTurn(record: ProjectRecord, text: string): ProjectRecord {
+  record.timeline.push({ kind: 'error', text });
+  record.needsRetry = true;
+  return record;
+}
+
+/**
+ * ユーザーの入力を 1 つ受け取り、Claude が質問を出すか返答を終えるまで会話を進める。
+ * 渡したプロジェクトは変えず、進めた後のプロジェクトを返す（保存は呼び出し側）
+ */
+export async function runTurn(
+  original: ProjectRecord,
+  input: TurnInput,
+  deps: AgentDeps,
+): Promise<ProjectRecord> {
+  const record = structuredClone(original);
+  appendUser(record, userBlocks(record, input));
+  record.needsRetry = false;
+
+  let configErrors = 0;
+  for (let call = 0; call < MAX_CALLS_PER_TURN; call++) {
+    let response: BetaMessage;
+    try {
+      response = await deps.createMessage(requestParams(record));
+    } catch (error) {
+      console.error(error);
+      const noCredentials =
+        error instanceof CredentialsError || error instanceof AuthenticationError;
+      return failTurn(record, noCredentials ? MESSAGES.credentials : MESSAGES.failed);
+    }
+    // 途中で切れた返答はツールの呼び出しが壊れているので、会話に入れずにやり直してもらう
+    if (response.stop_reason === 'max_tokens') return failTurn(record, MESSAGES.failed);
+
+    // 思考のブロックも含めて、返答の中身をそのまま会話に残す（次の依頼で一緒に送る必要がある）
+    record.history.push({
+      role: 'assistant',
+      content: response.content as BetaContentBlockParam[],
+    });
+    const text = response.content
+      .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
+      .filter((t) => t.length > 0)
+      .join('\n');
+    if (text.length > 0) record.timeline.push({ kind: 'assistant', text });
+    if (response.stop_reason === 'refusal') {
+      record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
+      return record;
+    }
+
+    const results: BetaToolResultBlockParam[] = [];
+    let questionId: string | null = null;
+    for (const block of response.content) {
+      if (block.type !== 'tool_use') continue;
+      if (block.name === ASK_USER) {
+        const question: Question | null =
+          questionId === null ? parseQuestion(block.id, block.input) : null;
+        if (question === null) {
+          results.push({
+            type: 'tool_result',
+            tool_use_id: block.id,
+            is_error: true,
+            content:
+              questionId === null
+                ? '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。'
+                : '1 回の返答で出せる質問は 1 つだけです。',
+          });
+          continue;
+        }
+        questionId = question.id;
+        record.pendingQuestion = question;
+        record.timeline.push({ kind: 'question', question, answer: null });
+        continue;
+      }
+      const outcome = await runTool(record, block, deps);
+      results.push(outcome.result);
+      if (outcome.configError) configErrors += 1;
+    }
+
+    if (questionId !== null) {
+      record.pendingToolUseId = questionId;
+      record.pendingToolResults = results;
+      return record;
+    }
+    if (results.length === 0) return record;
+    record.history.push({ role: 'user', content: results });
+    if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
+  }
+  return failTurn(record, MESSAGES.failed);
+}

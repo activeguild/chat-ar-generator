@@ -1,0 +1,98 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useContext } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import type { Question } from '../../lib/projects/types';
+import { QuestionCard } from './QuestionCard';
+
+// A2UI の部品は Lit の Shadow DOM で非同期に描かれ jsdom では操作できない。サーフェスを受け取る部分だけ差し替え、
+// 送信ボタンのアクションはサーフェス自身の dispatchAction で起こす（画面での操作は QA で確かめる）
+vi.mock('@a2ui/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@a2ui/react')>();
+  return {
+    ...actual,
+    A2uiSurface: ({
+      surface,
+    }: {
+      surface: { id: string; dispatchAction: (p: unknown, id: string) => Promise<void> };
+    }) => {
+      const Markdown = useContext(actual.MarkdownComponentContext);
+      const send = (context: object) =>
+        void surface.dispatchAction({ event: { name: 'answer', context } }, 'submit');
+      return (
+        <div data-surface={surface.id}>
+          {Markdown && <Markdown markdown={'<b>時間帯は？</b>'} />}
+          <button
+            type="button"
+            onClick={() => send({ questionId: 'toolu_1', choices: ['night'], text: ' 星 ' })}
+          >
+            送信
+          </button>
+          <button type="button" onClick={() => send({ questionId: 1 })}>
+            壊れた送信
+          </button>
+        </div>
+      );
+    },
+  };
+});
+
+const question: Question = {
+  id: 'toolu_1',
+  text: '時間帯は？',
+  options: [{ label: '夜', value: 'night' }],
+  multiple: false,
+  allowText: true,
+};
+
+describe('QuestionCard', () => {
+  it('質問のサーフェスを描き、文は HTML にせず文字で出す', () => {
+    const { container } = render(
+      <QuestionCard question={question} disabled={false} onAnswer={vi.fn()} />,
+    );
+    const region = screen.getByRole('region', { name: 'Claude からの質問' });
+    expect(region).toHaveAttribute('aria-busy', 'false');
+    expect(region).not.toHaveAttribute('inert');
+    expect(container.querySelector('[data-surface="q-toolu_1"]')).not.toBeNull();
+    expect(screen.getByText('<b>時間帯は？</b>')).toHaveClass('text');
+    expect(container.querySelector('b')).toBeNull();
+  });
+
+  it('送信ボタンの回答を渡す', async () => {
+    const onAnswer = vi.fn();
+    render(<QuestionCard question={question} disabled={false} onAnswer={onAnswer} />);
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    await vi.waitFor(() =>
+      expect(onAnswer).toHaveBeenCalledWith({
+        questionId: 'toolu_1',
+        choices: ['night'],
+        text: '星',
+      }),
+    );
+  });
+
+  it('形の崩れたアクションは無視する', async () => {
+    const onAnswer = vi.fn();
+    render(<QuestionCard question={question} disabled={false} onAnswer={onAnswer} />);
+    await userEvent.click(screen.getByRole('button', { name: '壊れた送信' }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('返答待ちのあいだは操作できず、送信しても渡さない', async () => {
+    const onAnswer = vi.fn();
+    const { rerender } = render(<QuestionCard question={question} disabled onAnswer={onAnswer} />);
+    const region = screen.getByRole('region', { name: 'Claude からの質問', hidden: true });
+    expect(region).toHaveAttribute('aria-busy', 'true');
+    expect(region).toHaveAttribute('inert');
+    screen.getByRole('button', { name: '送信', hidden: true }).click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    const latest = vi.fn();
+    rerender(<QuestionCard question={question} disabled={false} onAnswer={latest} />);
+    screen.getByRole('button', { name: '送信' }).click();
+    await vi.waitFor(() => expect(latest).toHaveBeenCalledTimes(1));
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+});
