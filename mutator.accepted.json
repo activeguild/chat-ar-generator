@@ -10,5 +10,9 @@
   "bffoee5ki8": {
     "reason": "状態ファイルを読めないときの早期 return。空にしても value は undefined のまま末尾の return { state: 'starting' } に落ち、戻り値は同じになるので観測できない",
     "where": "src/lib/server/lanStatus.ts:32:11 { return { state: 'starting' }; } -> {}"
+  },
+  "1k3xj7ocrwe": {
+    "reason": "request.url が無いときの既定値。new URL('', base) と new URL('/', base) の pathname はどちらも '/' で、どの入力でも結果が同じ（等価）。手元では時間切れで検出扱いになることがあるが、テストが落とすわけではない",
+    "where": "src/lib/server/arLanServer.ts:11:45 '/' -> ''"
   }
 }
