@@ -607,13 +607,18 @@ describe('runTurn', () => {
     ]);
   });
 
-  it('文字列だけの発言の後ろには、まとめずに新しい発言として足す', async () => {
+  it('文字列だけの発言の後ろには、ブロックの配列にそろえてからまとめて足す', async () => {
     const base = project({ history: [{ role: 'user', content: '前の発言' }], needsRetry: true });
     const { deps: d, calls } = deps([message([text('はい')])]);
     await runTurn(base, { kind: 'text', text: '次' }, d);
     expect(calls[0]?.messages).toEqual([
-      { role: 'user', content: '前の発言' },
-      { role: 'user', content: [{ type: 'text', text: '次' }] },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: '前の発言' },
+          { type: 'text', text: '次' },
+        ],
+      },
     ]);
   });
 
@@ -841,23 +846,22 @@ describe('runTurn', () => {
     });
   });
 
-  it('文字列の発言で終わった失敗を再送しても、中身の無い発言は足さない', async () => {
-    const { deps: d, calls } = deps([message([text('了解')])]);
-    await runTurn(
-      project({ history: [{ role: 'user', content: '前の発言' }], needsRetry: true }),
+  it('文字列で保存された発言で終わった失敗を再送して断られても、その発言を外す', async () => {
+    const { deps: d, calls } = deps([message([], 'refusal')]);
+    const refused = await runTurn(
+      project({
+        ...greeted(),
+        history: [...greeted().history, { role: 'user', content: '古い形のだめな依頼' }],
+        needsRetry: true,
+      }),
       { kind: 'retry' },
       d,
     );
-    expect(calls[0]?.messages).toEqual([{ role: 'user', content: '前の発言' }]);
-  });
-
-  it('前の送信が文字列の発言で終わっていても、断られたときにその発言は外さない', async () => {
-    const earlier = project({
-      history: [{ role: 'user', content: '前の発言' }],
+    expect(calls[0]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: '古い形のだめな依頼' }],
     });
-    const { deps: d } = deps([message([], 'refusal')]);
-    const refused = await runTurn(earlier, { kind: 'text', text: 'だめな依頼' }, d);
-    expect(refused.history).toEqual([{ role: 'user', content: '前の発言' }]);
+    expect(refused.history).toEqual(greeted().history);
   });
 
   it('書き出しの後に中身の無い返答が来ても、空の返答は会話に残さない', async () => {

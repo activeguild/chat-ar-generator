@@ -123,12 +123,12 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
 /** 前の送信が失敗して会話がユーザーの発言で終わっているときは、続けて送った内容をそこへまとめる */
 function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
   const last = record.history.at(-1);
-  if (last?.role === 'user' && Array.isArray(last.content)) {
+  if (last?.role === 'user') {
+    // 文字列で保存された発言も、ブロックの配列にそろえてからまとめる（断られたときに外す処理も配列を前提にする）
+    if (typeof last.content === 'string') last.content = [{ type: 'text', text: last.content }];
     last.content.push(...blocks);
     return;
   }
-  // 再送では足す中身が無い（中身の無い発言は API が受け付けない）
-  if (blocks.length === 0) return;
   record.history.push({ role: 'user', content: blocks });
 }
 
@@ -204,7 +204,7 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
     if (message.role !== 'user') continue;
-    // 範囲は配列の発言にまとめて入れた位置から始まり、その後も配列でしか足していない
+    // 範囲の発言は appendUser がブロックの配列にそろえている
     const content = (message.content as BetaContentBlockParam[]).flatMap(
       (block): BetaContentBlockParam[] => {
         if (block.type === 'text') return ours.has(block.text) ? [block] : [];
@@ -244,9 +244,8 @@ export async function runTurn(
   const record = structuredClone(original);
   // 失敗した送信の続き（再送や、続けて送った発言）は、同じ送信として最初の位置を使い続ける
   if (!(record.needsRetry && record.sendStart)) {
-    // appendUser と同じ決まりで、この送信の発言が前の発言にまとめて入るかを決める
-    const last = record.history.at(-1);
-    const merged = last?.role === 'user' && Array.isArray(last.content);
+    // 会話が発言で終わっていれば、この送信の発言はそこへまとめて入る（appendUser）
+    const merged = record.history.at(-1)?.role === 'user';
     const from = merged ? record.history.length - 1 : record.history.length;
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }

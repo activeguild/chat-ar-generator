@@ -140,7 +140,7 @@ PR と `main` への push で `.github/workflows/ci.yml` が動く。
 
 | 脆弱性 | 対象 | 除外する理由 | 外す条件 |
 | --- | --- | --- | --- |
-| GHSA-mrhx-c7xc-m3w5（high） | zod < 4.6.6 | チャットの質問カードに使う A2UI（0.17.0）が zod 3 の内部を前提にしており、zod 4 では送信ボタンが動かない。内容は、上限つきの巨大な配列を検証させるとメモリを使い果たすもの。A2UI が検証するのはサーバーが組み立てた質問だけで、API の入力は localhost からしか受け付けず、本文の大きさ（11 MB）と配列の件数・文字数を先に制限している | A2UI が zod 4 に対応したら、zod を上げてこの除外を外す（`.github/dependabot.yml` の zod の ignore も外す） |
+| GHSA-mrhx-c7xc-m3w5（high） | zod < 4.6.6 | チャットの質問カードに使う A2UI（0.17.0）が zod 3 の内部を前提にしており、zod 4 では送信ボタンが動かない。内容は、上限つきの巨大な配列を検証させるとメモリを使い果たすもの。zod は A2UI のほか、API の入力の検証（`src/lib/projects/requests.ts`）と Anthropic の SDK でも使う。A2UI が検証するのはサーバーが組み立てた質問だけで、外から入る値が届くのは API だけ。API は同じマシンのこのアプリの画面からの依頼しか受け付けない（Host と Origin の検査、開発サーバーは localhost だけで待ち受け）ため、他人が巨大な本文を送り込む経路が無い | A2UI が zod 4 に対応したら、zod を上げてこの除外を外す（`.github/dependabot.yml` の zod の ignore も外す） |
 
 ### 開発の流れ
 
