@@ -48,7 +48,6 @@ describe('createProjectStore', () => {
       sessionId: null,
       retryPrompt: null,
       sendStart: null,
-      configNotice: false,
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -102,19 +101,39 @@ describe('createProjectStore', () => {
     expect(error).toBeInstanceOf(ProjectUnreadableError);
   });
 
-  it('経路と会話の ID が無い古いプロジェクトは API の経路・会話の ID なしとして読む', async () => {
+  it.each(['backend', 'sessionId', 'retryPrompt', 'sendStart', 'uploads'])(
+    '%s が無いプロジェクトは読み込めない',
+    async (field) => {
+      const store = createProjectStore(root);
+      const p = await store.create('claude-code');
+      const { [field as keyof typeof p]: _drop, ...missing } = p;
+      await writeFile(
+        join(root, 'data', 'projects', p.id, 'project.json'),
+        JSON.stringify(missing),
+      );
+      expect(await store.get(p.id).catch((e: unknown) => e)).toBeInstanceOf(ProjectUnreadableError);
+    },
+  );
+
+  it('LP・UI・配置の無い設定（radius を持つ形）や、文字列の発言を持つプロジェクトは読み込めない', async () => {
     const store = createProjectStore(root);
-    const p = await store.create('claude-code');
-    const { backend: _b, sessionId: _s, retryPrompt: _p, sendStart: _t, ...old } = p;
-    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
-    expect(await store.get(p.id)).toEqual({
-      ...p,
-      backend: 'api',
-      sessionId: null,
-      retryPrompt: null,
-      sendStart: null,
-      configNotice: false,
-    });
+    const p = await store.create('api');
+    const oldConfig = {
+      title: '夜の森',
+      description: '',
+      background: { type: 'image', file: 'pano-1.jpg' },
+      objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+      radius: 4,
+      features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
+    };
+    const file = join(root, 'data', 'projects', p.id, 'project.json');
+    await writeFile(file, JSON.stringify({ ...p, config: oldConfig }));
+    expect(await store.get(p.id).catch((e: unknown) => e)).toBeInstanceOf(ProjectUnreadableError);
+    await writeFile(
+      file,
+      JSON.stringify({ ...p, history: [{ role: 'user', content: 'こんにちは' }] }),
+    );
+    expect(await store.get(p.id).catch((e: unknown) => e)).toBeInstanceOf(ProjectUnreadableError);
   });
 
   it('設定・質問・画像・会話の入ったプロジェクトも読み戻せる', async () => {
@@ -126,7 +145,7 @@ describe('createProjectStore', () => {
       config: {
         title: '夜の森',
         description: '',
-        background: { type: 'image', file: 'pano.jpg' },
+        background: { type: 'image', file: 'pano-1.jpg' },
         objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
         features: { findGame: true, spatialAudio: false, fireworks: false, walking: false },
         layout: { type: 'scatter', distance: 5, seed: 3 },
@@ -161,7 +180,7 @@ describe('createProjectStore', () => {
       pendingToolUseId: 'q',
       pendingToolResults: [{ type: 'tool_result', tool_use_id: 'c', content: 'ok' }],
       history: [
-        { role: 'user', content: 'こんにちは' },
+        { role: 'user', content: [{ type: 'text', text: 'こんにちは' }] },
         { role: 'assistant', content: [{ type: 'text', text: 'はい' }] },
       ],
       timeline: [
@@ -188,52 +207,7 @@ describe('createProjectStore', () => {
     expect(await store.get(p.id)).toEqual(full);
   });
 
-  it('LP・UI・配置を選べるようにする前の設定は、今の形に読み替えて読む', async () => {
-    const store = createProjectStore(root);
-    const p = await store.create('api');
-    const legacyConfig = {
-      title: '夜の森',
-      description: '',
-      background: { type: 'image', file: 'pano.jpg' },
-      objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
-      radius: 4,
-      features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
-    };
-    await writeFile(
-      join(root, 'data', 'projects', p.id, 'project.json'),
-      JSON.stringify({ ...p, config: legacyConfig }),
-    );
-    const loaded = await store.get(p.id);
-    expect(loaded?.config?.layout).toEqual({ type: 'ring', distance: 4 });
-    expect(loaded?.config?.lp.heading).toBe('夜の森');
-    expect(loaded?.config && 'radius' in loaded.config).toBe(false);
-    // 読み替えたことを次の送信で Claude に伝える
-    expect(loaded?.configNotice).toBe(true);
-    if (loaded) await store.save(loaded);
-    expect((await store.get(p.id))?.configNotice).toBe(true);
-    if (loaded) await store.save({ ...loaded, configNotice: false });
-    expect((await store.get(p.id))?.configNotice).toBe(false);
-  });
-
-  it.each([
-    ['pano.jpg', [{ file: 'pano.jpg', width: 4096, height: 2048 }]],
-    ['pano.png', [{ file: 'pano.png', width: 8192, height: 4096 }]],
-  ])(
-    '別名で保存する前のプロジェクトの画像（%s）は、アップロードの 1 枚目として読む',
-    async (_file, uploads) => {
-      const store = createProjectStore(root);
-      const p = await store.create('api');
-      const { uploads: _u, ...old } = p;
-      const legacy = { ...old, pano: uploads[0] };
-      await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(legacy));
-      expect((await store.get(p.id))?.uploads).toEqual(uploads);
-      const none = { ...old, pano: null };
-      await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(none));
-      expect((await store.get(p.id))?.uploads).toEqual([]);
-    },
-  );
-
-  it.each(['../x.jpg', 'pano.gif', 'pano-0.jpg', 'a/pano-1.jpg'])(
+  it.each(['../x.jpg', 'pano.jpg', 'pano.gif', 'pano-0.jpg', 'a/pano-1.jpg'])(
     'アップロードの名前が %s のものは読み込めない',
     async (file) => {
       const store = createProjectStore(root);

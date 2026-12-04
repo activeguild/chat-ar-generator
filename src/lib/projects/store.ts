@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { PANO_FILE, StoredAr360ConfigSchema } from '../ar360/config.ts';
+import { Ar360ConfigSchema, PANO_FILE } from '../ar360/config.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 
 /** API の経路で、送信の発言が会話のどこから入ったかと、その送信で答えた質問の ID */
@@ -24,8 +24,6 @@ export type ProjectRecord = ProjectData & {
    * 断られたときに外す範囲に使う
    */
   sendStart: SendStart | null;
-  /** 以前の形の設定を読み替えた。次の送信で、読み替えた設定を Claude に伝える */
-  configNotice: boolean;
 };
 
 const QuestionSchema = z.object({
@@ -52,7 +50,7 @@ const TimelineItemSchema = z.discriminatedUnion('kind', [
 const MessageSchema = z
   .object({
     role: z.enum(['user', 'assistant']),
-    content: z.union([z.string(), z.array(z.object({ type: z.string() }).passthrough())]),
+    content: z.array(z.object({ type: z.string() }).passthrough()),
   })
   .passthrough();
 
@@ -67,28 +65,23 @@ const ProjectRecordSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   title: z.string().nullable(),
-  config: StoredAr360ConfigSchema.nullable(),
+  config: Ar360ConfigSchema.nullable(),
   publishedVersion: z.number().int().min(0),
   pendingQuestion: QuestionSchema.nullable(),
   timeline: z.array(TimelineItemSchema),
   needsRetry: z.boolean(),
-  uploads: z.array(PanoSchema).optional(),
-  // アップロードを別名で保存する前に作ったプロジェクトは、最後の 1 枚だけを pano に持つ
-  pano: PanoSchema.nullable().optional(),
-  // 経路を記録する前に作ったプロジェクトは API の経路で作ったもの
-  backend: z.enum(['api', 'claude-code']).default('api'),
+  uploads: z.array(PanoSchema),
+  backend: z.enum(['api', 'claude-code']),
   history: z.array(MessageSchema),
   pendingToolResults: z.array(
     z.object({ type: z.literal('tool_result'), tool_use_id: z.string() }).passthrough(),
   ),
   pendingToolUseId: z.string().nullable(),
-  sessionId: z.string().nullable().default(null),
-  retryPrompt: z.string().nullable().default(null),
+  sessionId: z.string().nullable(),
+  retryPrompt: z.string().nullable(),
   sendStart: z
     .object({ from: z.number().int().min(0), answerId: z.string().nullable() })
-    .nullable()
-    .default(null),
-  configNotice: z.boolean().default(false),
+    .nullable(),
 });
 
 /** project.json が JSON として壊れている、または形が違う */
@@ -109,7 +102,6 @@ export function toData(record: ProjectRecord): ProjectData {
     sessionId: _s,
     retryPrompt: _p,
     sendStart: _t,
-    configNotice: _c,
     ...view
   } = record;
   return view;
@@ -151,14 +143,7 @@ export function createProjectStore(root: string) {
     }
     const parsed = ProjectRecordSchema.safeParse(json);
     if (!parsed.success) throw unreadable(parsed.error);
-    const { pano, uploads, ...rest } = parsed.data;
-    // radius を持つ設定は、LP・UI・配置を選べるようにする前の形（読み替えたことを Claude に伝える）
-    const legacy = typeof (json as { config?: { radius?: unknown } }).config?.radius === 'number';
-    return {
-      ...rest,
-      configNotice: rest.configNotice || legacy,
-      uploads: uploads ?? (pano ? [pano] : []),
-    } as ProjectRecord;
+    return parsed.data as ProjectRecord;
   }
 
   return {
@@ -184,7 +169,6 @@ export function createProjectStore(root: string) {
         sessionId: null,
         retryPrompt: null,
         sendStart: null,
-        configNotice: false,
       };
       await write(record);
       return record;

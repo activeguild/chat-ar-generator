@@ -10,7 +10,7 @@ Agent SDK の `tool()` は zod のオブジェクトの shape を受け取る。
 
 ## 学び
 
-`Ar360ConfigSchema` は shape を持つ `z.object` のまま保ち、項目をまたいだ決まりは `parseAr360Config` の中でスキーマの検証の後に確かめる（どちらの経路も `parseAr360Config` を通るので、決まりは 1 か所で済む）。以前の形の設定の読み替え（transform）も、保存用の `StoredAr360ConfigSchema` に分けて、ツールのスキーマには付けない
+`Ar360ConfigSchema` は shape を持つ `z.object` のまま保ち、項目をまたいだ決まりは `parseAr360Config` の中でスキーマの検証の後に確かめる（どちらの経路も `parseAr360Config` を通るので、決まりは 1 か所で済む）
 
 ## 昇格先
 

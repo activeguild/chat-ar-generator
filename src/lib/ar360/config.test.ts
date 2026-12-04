@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type Ar360Config,
-  OBJECT_SHAPES,
-  parseAr360Config,
-  StoredAr360ConfigSchema,
-  upgradeLegacyConfig,
-} from './config';
+import { type Ar360Config, OBJECT_SHAPES, parseAr360Config } from './config';
 
 const valid: Ar360Config = {
   title: '夜の森で探そう',
@@ -53,7 +47,7 @@ describe('parseAr360Config', () => {
   });
 
   it('アップロードした画像の背景を受け付ける', () => {
-    const config = { ...valid, background: { type: 'image', file: 'pano.jpg' } };
+    const config = { ...valid, background: { type: 'image', file: 'pano-1.jpg' } };
     expect(parseAr360Config(config)).toEqual({ ok: true, config });
   });
 
@@ -104,7 +98,7 @@ describe('parseAr360Config', () => {
     ['種 -1', { layout: { type: 'scatter', distance: 5, seed: -1 } }, false],
     ['種 1.5', { layout: { type: 'scatter', distance: 5, seed: 1.5 } }, false],
     ['知らない配置の型', { layout: { type: 'grid', distance: 5 } }, false],
-    ['以前の radius', { radius: 5 }, false],
+    ['知らない項目 radius', { radius: 5 }, false],
     ['LP の型 bottom', { lp: { ...valid.lp, layout: 'bottom' } }, true],
     ['LP の型 left', { lp: { ...valid.lp, layout: 'left' } }, true],
     ['LP の型 right', { lp: { ...valid.lp, layout: 'right' } }, false],
@@ -188,10 +182,18 @@ describe('parseAr360Config', () => {
 
   it('画像の背景のファイル名はアップロードした画像の名前だけ', () => {
     const bg = (file: string) => ({ ...valid, background: { type: 'image', file } });
-    for (const file of ['pano.png', 'pano.jpg', 'pano-1.jpg', 'pano-12.png']) {
+    for (const file of ['pano-1.jpg', 'pano-12.png']) {
       expect(parseAr360Config(bg(file)).ok).toBe(true);
     }
-    for (const file of ['pano-0.jpg', 'pano-1x.jpg', 'pano-1.jpg.exe', 'xpano.jpg', 'pano.gif']) {
+    for (const file of [
+      'pano.jpg',
+      'pano.png',
+      'pano-0.jpg',
+      'pano-1x.jpg',
+      'pano-1.jpg.exe',
+      'xpano.jpg',
+      'pano-1.gif',
+    ]) {
       expect(parseAr360Config(bg(file)).ok).toBe(false);
     }
     expect(parseAr360Config(bg('../secret.jpg')).ok).toBe(false);
@@ -343,95 +345,5 @@ describe('parseAr360Config', () => {
       features: { ...valid.features, findGame: false },
     });
     expect(r).toEqual({ ok: false, errors: ['title: 1 文字以上にしてください'] });
-  });
-});
-
-describe('以前の形の設定', () => {
-  const legacy = {
-    title: '夜の森',
-    description: '光を探そう',
-    background: valid.background,
-    objects: [{ shape: 'box' as const, color: '#FFFFFF', label: 'a' }],
-    radius: 7,
-    features: { findGame: true, spatialAudio: false, fireworks: true, walking: false },
-  };
-
-  it('ぐるり一周・元の半径、中央の LP、今までと同じ UI の位置に読み替える', () => {
-    expect(StoredAr360ConfigSchema.parse(legacy)).toEqual({
-      title: '夜の森',
-      description: '光を探そう',
-      background: valid.background,
-      objects: [{ shape: 'box', color: '#FFFFFF', label: 'a' }],
-      features: legacy.features,
-      layout: { type: 'ring', distance: 7 },
-      lp: {
-        layout: 'center',
-        background: { type: 'solid', color: '#FBF7EF' },
-        textColor: '#14213D',
-        buttonColor: '#F2A541',
-        buttonTextColor: '#14213D',
-        heading: '夜の森',
-        body: '光を探そう',
-        button: 'カメラとセンサーを使って始める',
-        showHowTo: true,
-      },
-      ui: {
-        compass: 'top',
-        viewToggle: 'bottom',
-        sound: 'bottom',
-        recenter: 'bottom',
-        counter: 'top',
-        reticle: true,
-      },
-    });
-  });
-
-  it('読み替えた設定は今の検証も通る', () => {
-    for (const features of [
-      { findGame: false, spatialAudio: false, fireworks: false, walking: false },
-      { findGame: true, spatialAudio: true, fireworks: false, walking: true },
-    ]) {
-      const upgraded = upgradeLegacyConfig({ ...legacy, features });
-      expect(parseAr360Config(upgraded)).toEqual({ ok: true, config: upgraded });
-    }
-    const quiet = upgradeLegacyConfig({
-      ...legacy,
-      features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
-    });
-    expect(quiet.ui).toMatchObject({ sound: 'none', counter: 'none', reticle: false });
-    const loud = upgradeLegacyConfig({
-      ...legacy,
-      features: { findGame: false, spatialAudio: true, fireworks: false, walking: false },
-    });
-    expect(loud.ui.sound).toBe('bottom');
-  });
-
-  it('オブジェクトが複数ある以前の設定も読む（1〜12 個）', () => {
-    const many = (n: number) =>
-      StoredAr360ConfigSchema.safeParse({
-        ...legacy,
-        objects: Array.from({ length: n }, () => legacy.objects[0]),
-      }).success;
-    expect(many(1)).toBe(true);
-    expect(many(12)).toBe(true);
-    expect(many(0)).toBe(false);
-    expect(many(13)).toBe(false);
-  });
-
-  it('今の形の設定はそのまま読む', () => {
-    expect(StoredAr360ConfigSchema.parse(valid)).toEqual(valid);
-  });
-
-  it('どちらの形でもない設定は読まない', () => {
-    expect(StoredAr360ConfigSchema.safeParse({ ...legacy, radius: 1 }).success).toBe(false);
-    expect(StoredAr360ConfigSchema.safeParse({ ...legacy, layout: valid.layout }).success).toBe(
-      false,
-    );
-    expect(
-      StoredAr360ConfigSchema.safeParse({
-        ...legacy,
-        objects: [{ shape: 'box', color: '#FFFFFF', label: 'a', scale: 2 }],
-      }).success,
-    ).toBe(false);
   });
 });

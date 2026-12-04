@@ -5,7 +5,6 @@ import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { formatAnswer } from './a2ui';
 import {
-  configNoticeMessage,
   MAX_CALLS_PER_TURN,
   MAX_CONFIG_ERRORS,
   MESSAGES,
@@ -141,11 +140,7 @@ export async function runClaudeCodeTurn(
   deps: ClaudeCodeDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
-  let prompt = promptFor(record, input);
-  if (record.configNotice) {
-    prompt = `${prompt}\n\n${configNoticeMessage(record.config as Ar360Config)}`;
-    record.configNotice = false;
-  }
+  const prompt = promptFor(record, input);
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;

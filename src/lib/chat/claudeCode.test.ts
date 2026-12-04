@@ -3,14 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
-import {
-  configNoticeMessage,
-  MAX_CALLS_PER_TURN,
-  MESSAGES,
-  MODEL,
-  type TurnInput,
-  TurnInputError,
-} from './agent';
+import { MAX_CALLS_PER_TURN, MESSAGES, MODEL, type TurnInput, TurnInputError } from './agent';
 import {
   CLAUDE_CODE_MESSAGES,
   CLAUDE_CODE_PROMPT,
@@ -24,7 +17,7 @@ import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 const config: Ar360Config = {
   title: '夜の森',
   description: '',
-  background: { type: 'image', file: 'pano.jpg' },
+  background: { type: 'image', file: 'pano-1.jpg' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
   layout: { type: 'ring', distance: 5 },
   lp: {
@@ -72,12 +65,11 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     timeline: [],
     needsRetry: false,
     // 設定の例が指す画像は、アップロード済みにしておく
-    uploads: [{ file: 'pano.jpg', width: 4096, height: 2048 }],
+    uploads: [{ file: 'pano-1.jpg', width: 4096, height: 2048 }],
     backend: 'claude-code',
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
-    configNotice: false,
     ...overrides,
   };
 }
@@ -295,20 +287,6 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingToolUseId).toBeNull();
   });
 
-  it('以前の形の設定を読み替えたプロジェクトは、次の送信で今の設定を添える（画面には出さない）', async () => {
-    const { sdk, calls } = fakeSdk(() => reply(text('はい'), success));
-    const base = { ...asked, config, configNotice: true };
-    const result = await runClaudeCodeTurn(base, { kind: 'text', text: '森' }, deps(sdk));
-    expect(calls[0]?.prompt).toBe(
-      `質問「時間帯は？」への回答: 森\n\n${configNoticeMessage(config)}`,
-    );
-    expect(result.configNotice).toBe(false);
-    expect(result.timeline.at(-2)).toEqual({ kind: 'user', text: '森' });
-    const again = await runClaudeCodeTurn(result, { kind: 'text', text: '次' }, deps(sdk));
-    expect(calls[1]?.prompt).toBe('次');
-    expect(again.configNotice).toBe(false);
-  });
-
   it('質問が出ているときの書き込みは、その質問への回答として送る', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('はい'), success));
     const result = await runClaudeCodeTurn(asked, { kind: 'text', text: '  森  ' }, deps(sdk));
@@ -328,10 +306,10 @@ describe('runClaudeCodeTurn', () => {
 
   it('質問に答えずに画像を送ったら、答えなかったことと画像を伝える', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('はい'), success));
-    const pano = { file: 'pano.png', width: 4096, height: 2048 };
+    const pano = { file: 'pano-2.png', width: 4096, height: 2048 };
     const result = await runClaudeCodeTurn(asked, { kind: 'upload', pano }, deps(sdk));
     expect(calls[0]?.prompt).toBe(
-      '（ユーザーは質問「時間帯は？」には答えず、次のメッセージを送りました）\nユーザーが 360 度画像をアップロードしました（ファイル名 pano.png、4096×2048）。背景に使う場合は background を { "type": "image", "file": "pano.png" } にしてください。',
+      '（ユーザーは質問「時間帯は？」には答えず、次のメッセージを送りました）\nユーザーが 360 度画像をアップロードしました（ファイル名 pano-2.png、4096×2048）。背景に使う場合は background を { "type": "image", "file": "pano-2.png" } にしてください。',
     );
     expect(result.timeline).toEqual([
       { kind: 'question', question, answer: null },
@@ -359,7 +337,7 @@ describe('runClaudeCodeTurn', () => {
     expect(publish).not.toHaveBeenCalled();
     expect(results).toEqual([
       {
-        text: '設定に誤りがあります:\n背景の画像 pano.jpg はアップロードされていません',
+        text: '設定に誤りがあります:\n背景の画像 pano-1.jpg はアップロードされていません',
         isError: true,
         stop: false,
       },
@@ -374,7 +352,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const publish = vi.fn(async () => {});
     const uploads = [
-      { file: 'pano.jpg', width: 2, height: 1 },
+      { file: 'pano-1.jpg', width: 2, height: 1 },
       { file: 'pano-2.png', width: 2, height: 1 },
     ];
     const result = await runClaudeCodeTurn(

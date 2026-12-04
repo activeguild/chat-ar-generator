@@ -17,7 +17,7 @@ export type TimelineItem =
   | { kind: 'notice'; text: string }
   | { kind: 'error'; text: string };
 
-/** アップロードした 360 度画像。file は `pano-<番号>.jpg` / `.png`（以前に作ったものは `pano.jpg` / `pano.png`） */
+/** アップロードした 360 度画像。file は `pano-<番号>.jpg` / `.png` */
 export type PanoImage = { file: string; width: number; height: number };
 
 /** Claude とのやりとりの経路。api = Anthropic API、claude-code = 手元の Claude Code（開発者本人のローカル開発専用） */

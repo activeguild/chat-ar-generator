@@ -6,7 +6,7 @@ import { renderAr360Page } from './page';
 const config: Ar360Config = {
   title: '夜の森で探そう',
   description: '周りに隠れた光を見つけよう',
-  background: { type: 'image', file: 'pano.jpg' },
+  background: { type: 'image', file: 'pano-1.jpg' },
   objects: [
     { shape: 'box', color: '#FF0000', label: 'A' },
     { shape: 'cone', color: '#00FF00', label: 'B' },

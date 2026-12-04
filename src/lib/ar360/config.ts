@@ -28,7 +28,7 @@ const ProceduralBackground = z
   .strict();
 
 /** アップロードした 360 度画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
-export const PANO_FILE = /^pano(-[1-9][0-9]*)?\.(jpg|png)$/;
+export const PANO_FILE = /^pano-[1-9][0-9]*\.(jpg|png)$/;
 
 const ImageBackground = z
   .object({ type: z.literal('image'), file: z.string().regex(PANO_FILE) })
@@ -181,53 +181,3 @@ export function parseAr360Config(value: unknown): ParseResult {
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config: result.data };
 }
-
-// LP・UI・配置を選べるようにする前に保存した設定。読み込むときに今の形へ読み替える
-const LegacyAr360ConfigSchema = Ar360ConfigSchema.omit({ layout: true, lp: true, ui: true })
-  .extend({
-    objects: z
-      .array(
-        z
-          .object({ shape: z.enum(OBJECT_SHAPES), color: Color, label: z.string().max(12) })
-          .strict(),
-      )
-      .min(1)
-      .max(12),
-    radius: z.number().min(2).max(10),
-  })
-  .strict();
-
-/** 以前の設定を、そのときの見た目（中央の LP・ぐるり一周・同じ UI の位置）の今の形に読み替える */
-export function upgradeLegacyConfig(legacy: z.infer<typeof LegacyAr360ConfigSchema>): Ar360Config {
-  const { radius, ...rest } = legacy;
-  const { findGame, spatialAudio, fireworks } = legacy.features;
-  return {
-    ...rest,
-    layout: { type: 'ring', distance: radius },
-    lp: {
-      layout: 'center',
-      background: { type: 'solid', color: '#FBF7EF' },
-      textColor: '#14213D',
-      buttonColor: '#F2A541',
-      buttonTextColor: '#14213D',
-      heading: legacy.title,
-      body: legacy.description,
-      button: 'カメラとセンサーを使って始める',
-      showHowTo: true,
-    },
-    ui: {
-      compass: 'top',
-      viewToggle: 'bottom',
-      sound: spatialAudio || fireworks ? 'bottom' : 'none',
-      recenter: 'bottom',
-      counter: findGame ? 'top' : 'none',
-      reticle: findGame,
-    },
-  };
-}
-
-/** project.json に保存した設定。以前の形でも読める */
-export const StoredAr360ConfigSchema = z.union([
-  Ar360ConfigSchema,
-  LegacyAr360ConfigSchema.transform(upgradeLegacyConfig),
-]);

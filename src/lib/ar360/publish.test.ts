@@ -80,14 +80,20 @@ describe('publishAr360', () => {
     const outputDir = join(root, 'output', 'p1');
     const panoPath = join(root, 'upload.png');
     await writeFile(panoPath, 'png');
-    const config: Ar360Config = { ...procedural, background: { type: 'image', file: 'pano.png' } };
+    const config: Ar360Config = {
+      ...procedural,
+      background: { type: 'image', file: 'pano-2.png' },
+    };
     await publishAr360({ config, outputDir, ...sources, pano: panoPath });
-    expect(await readFile(join(outputDir, 'pano.png'), 'utf8')).toBe('png');
+    expect(await readFile(join(outputDir, 'pano-2.png'), 'utf8')).toBe('png');
   });
 
   it('画像の背景なのに画像が無ければ書き出さない', async () => {
     const outputDir = join(root, 'output', 'p1');
-    const config: Ar360Config = { ...procedural, background: { type: 'image', file: 'pano.jpg' } };
+    const config: Ar360Config = {
+      ...procedural,
+      background: { type: 'image', file: 'pano-1.jpg' },
+    };
     await expect(publishAr360({ config, outputDir, ...sources, pano: null })).rejects.toThrow(
       '360 度画像がまだアップロードされていません',
     );
@@ -97,10 +103,10 @@ describe('publishAr360', () => {
     const outputDir = join(root, 'output', 'p1');
     const panoPath = join(root, 'upload.jpg');
     await writeFile(panoPath, 'jpg');
-    const image: Ar360Config = { ...procedural, background: { type: 'image', file: 'pano.jpg' } };
+    const image: Ar360Config = { ...procedural, background: { type: 'image', file: 'pano-1.jpg' } };
     await publishAr360({ config: image, outputDir, ...sources, pano: panoPath });
     await publishAr360({ config: procedural, outputDir, ...sources, pano: panoPath });
-    expect(await readdir(outputDir)).not.toContain('pano.jpg');
+    expect(await readdir(outputDir)).not.toContain('pano-1.jpg');
     expect(await readdir(join(root, 'output'))).toEqual(['p1']);
   });
 

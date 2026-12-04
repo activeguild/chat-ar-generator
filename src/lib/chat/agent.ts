@@ -60,14 +60,6 @@ export function uploadMessage(pano: PanoImage): string {
   return `ユーザーが 360 度画像をアップロードしました（ファイル名 ${file}、${width}×${height}）。背景に使う場合は background を { "type": "image", "file": "${file}" } にしてください。`;
 }
 
-const CONFIG_NOTICE =
-  '設定の形が新しくなりました（並べ方・LP・体験中の画面の部品を選べるようになりました）。いまの設定は次のとおりです。ユーザーが変えたい所以外は、この値のまま set_ar_config を呼んでください。';
-
-/** 以前の形の設定を読み替えたプロジェクトで、次の送信に添える知らせ（会話の履歴にある設定は以前の形のため） */
-export function configNoticeMessage(config: Ar360Config): string {
-  return `${CONFIG_NOTICE}\n${JSON.stringify(config)}`;
-}
-
 /** タイムラインに出す、アップロードしたことの知らせ */
 export function uploadNotice(pano: PanoImage): string {
   return `360 度画像（${pano.width}×${pano.height}）をアップロードしました`;
@@ -130,22 +122,18 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
 
 /**
  * この送信の発言をまとめて入れる、会話の最後のユーザーの発言（まとめないなら undefined）。
- * ブロックの配列の発言（失敗した送信や、断られた後に残したツールの結果）にはいつもまとめる。文字列で保存された発言には、
- * 再送を待っている（その発言の送信が失敗した）ときだけまとめ、それ以外は前の送信の発言として残す（断られたときに一緒に外さない）
+ * 失敗した送信の発言や、断られた後に残したツールの結果に続けて送ると、API は同じ役の発言の連続を受け付けないためまとめる
  */
 function mergeTarget(record: ProjectRecord) {
   const last = record.history.at(-1);
-  if (last?.role !== 'user') return undefined;
-  return Array.isArray(last.content) || record.needsRetry ? last : undefined;
+  return last?.role === 'user' ? last : undefined;
 }
 
 /** この送信の発言を会話に足す。まとめる先（mergeTarget）があればそこへ、無ければ新しい発言として足す */
 function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
   const last = mergeTarget(record);
   if (last) {
-    // 文字列で保存された発言も、ブロックの配列にそろえてからまとめる（断られたときに外す処理も配列を前提にする）
-    if (typeof last.content === 'string') last.content = [{ type: 'text', text: last.content }];
-    last.content.push(...blocks);
+    (last.content as BetaContentBlockParam[]).push(...blocks);
     return;
   }
   // 再送では足す中身が無い（中身の無い発言は API が受け付けない）
@@ -225,12 +213,10 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
     if (message.role !== 'user') continue;
-    // 範囲の発言は appendUser がブロックの配列にそろえている
+    // 発言はいつもブロックの配列で保存している
     const content = (message.content as BetaContentBlockParam[]).flatMap(
       (block): BetaContentBlockParam[] => {
-        if (block.type === 'text') {
-          return ours.has(block.text) || block.text.startsWith(CONFIG_NOTICE) ? [block] : [];
-        }
+        if (block.type === 'text') return ours.has(block.text) ? [block] : [];
         if (block.type === 'tool_result' && block.tool_use_id === answerId) {
           return [{ ...block, content: UNANSWERED }];
         }
@@ -272,12 +258,7 @@ export async function runTurn(
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
   const start = record.sendStart;
-  const blocks = userBlocks(record, input);
-  if (record.configNotice) {
-    blocks.push({ type: 'text', text: configNoticeMessage(record.config as Ar360Config) });
-    record.configNotice = false;
-  }
-  appendUser(record, blocks);
+  appendUser(record, userBlocks(record, input));
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;

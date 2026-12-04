@@ -9,7 +9,6 @@ import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import {
   type AgentDeps,
-  configNoticeMessage,
   MESSAGES,
   MODEL,
   runTurn,
@@ -25,7 +24,7 @@ import { TOOLS } from './tools';
 const config: Ar360Config = {
   title: '夜の森',
   description: '',
-  background: { type: 'image', file: 'pano.jpg' },
+  background: { type: 'image', file: 'pano-1.jpg' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
   layout: { type: 'ring', distance: 5 },
   lp: {
@@ -65,12 +64,11 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     timeline: [],
     needsRetry: false,
     // 設定の例が指す画像は、アップロード済みにしておく
-    uploads: [{ file: 'pano.jpg', width: 4096, height: 2048 }],
+    uploads: [{ file: 'pano-1.jpg', width: 4096, height: 2048 }],
     backend: 'api',
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
-    configNotice: false,
     ...overrides,
   };
 }
@@ -295,63 +293,8 @@ describe('runTurn', () => {
     );
   });
 
-  it('以前の形の設定を読み替えたプロジェクトは、次の送信で今の設定を添える（画面には出さない）', async () => {
-    const base = project({
-      config,
-      configNotice: true,
-      history: [
-        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
-        { role: 'assistant', content: [{ type: 'text', text: 'どうぞ' }] },
-      ],
-    });
-    const { deps: d, calls } = deps([message([text('了解')]), message([text('はい')])]);
-    const result = await runTurn(base, { kind: 'text', text: '色を変えて' }, d);
-    expect(calls[0]?.messages.at(-1)).toEqual({
-      role: 'user',
-      content: [
-        { type: 'text', text: '色を変えて' },
-        { type: 'text', text: configNoticeMessage(config) },
-      ],
-    });
-    expect(result.configNotice).toBe(false);
-    expect(result.timeline).toEqual([
-      { kind: 'user', text: '色を変えて' },
-      { kind: 'assistant', text: '了解' },
-    ]);
-    // 伝えるのは 1 回だけ
-    await runTurn(result, { kind: 'text', text: '次' }, d);
-    expect(calls[1]?.messages.at(-1)).toEqual({
-      role: 'user',
-      content: [{ type: 'text', text: '次' }],
-    });
-  });
-
-  it('今の設定の知らせは JSON の設定と、変える所以外はそのまま使う指示', () => {
-    expect(configNoticeMessage(config)).toBe(
-      `設定の形が新しくなりました（並べ方・LP・体験中の画面の部品を選べるようになりました）。いまの設定は次のとおりです。ユーザーが変えたい所以外は、この値のまま set_ar_config を呼んでください。\n${JSON.stringify(config)}`,
-    );
-  });
-
-  it('断られても、今の設定の知らせは会話に残す', async () => {
-    const base = project({
-      config,
-      configNotice: true,
-      history: [
-        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
-        { role: 'assistant', content: [{ type: 'text', text: 'どうぞ' }] },
-      ],
-    });
-    const { deps: d } = deps([message([], 'refusal')]);
-    const result = await runTurn(base, { kind: 'text', text: '色を変えて' }, d);
-    expect(result.history.at(-1)).toEqual({
-      role: 'user',
-      content: [{ type: 'text', text: configNoticeMessage(config) }],
-    });
-    expect(result.configNotice).toBe(false);
-  });
-
   it('アップロードを伝える。質問が出ていれば答えずに次へ進んだことにする', async () => {
-    const pano = { file: 'pano.png' as const, width: 4096, height: 2048 };
+    const pano = { file: 'pano-2.png' as const, width: 4096, height: 2048 };
     const { deps: d, calls } = deps([message([text('受け取りました')])]);
     const result = await runTurn(questionedProject(), { kind: 'upload', pano }, d);
     expect(calls[0]?.messages.at(-1)?.content).toEqual([
@@ -363,7 +306,7 @@ describe('runTurn', () => {
       },
       {
         type: 'text',
-        text: 'ユーザーが 360 度画像をアップロードしました（ファイル名 pano.png、4096×2048）。背景に使う場合は background を { "type": "image", "file": "pano.png" } にしてください。',
+        text: 'ユーザーが 360 度画像をアップロードしました（ファイル名 pano-2.png、4096×2048）。背景に使う場合は background を { "type": "image", "file": "pano-2.png" } にしてください。',
       },
     ]);
     expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: null });
@@ -382,7 +325,7 @@ describe('runTurn', () => {
       ],
     });
     const { deps: d, calls } = deps([message([text('はい')])]);
-    await runTurn(base, { kind: 'upload', pano: { file: 'pano.jpg', width: 2, height: 1 } }, d);
+    await runTurn(base, { kind: 'upload', pano: { file: 'pano-1.jpg', width: 2, height: 1 } }, d);
     expect(calls[0]?.messages.at(-1)?.content).toHaveLength(1);
   });
 
@@ -486,7 +429,7 @@ describe('runTurn', () => {
       {
         type: 'tool_result',
         tool_use_id: 'toolu_c',
-        content: '設定に誤りがあります:\n背景の画像 pano.jpg はアップロードされていません',
+        content: '設定に誤りがあります:\n背景の画像 pano-1.jpg はアップロードされていません',
         is_error: true,
       },
     ]);
@@ -682,21 +625,6 @@ describe('runTurn', () => {
         content: [
           { type: 'text', text: START_MESSAGE },
           { type: 'text', text: '夜がいい' },
-        ],
-      },
-    ]);
-  });
-
-  it('文字列だけの発言の後ろには、ブロックの配列にそろえてからまとめて足す', async () => {
-    const base = project({ history: [{ role: 'user', content: '前の発言' }], needsRetry: true });
-    const { deps: d, calls } = deps([message([text('はい')])]);
-    await runTurn(base, { kind: 'text', text: '次' }, d);
-    expect(calls[0]?.messages).toEqual([
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: '前の発言' },
-          { type: 'text', text: '次' },
         ],
       },
     ]);
@@ -926,43 +854,10 @@ describe('runTurn', () => {
     });
   });
 
-  it('前の送信が文字列の発言で終わっていても、断られたときにその発言は外さない', async () => {
-    const { deps: d, calls } = deps([message([], 'refusal')]);
-    const refused = await runTurn(
-      project({ history: [{ role: 'user', content: '前の発言' }] }),
-      { kind: 'text', text: 'だめな依頼' },
-      d,
-    );
-    // 再送を待っていない文字列の発言にはまとめず、新しい発言として足す
-    expect(calls[0]?.messages).toEqual([
-      { role: 'user', content: '前の発言' },
-      { role: 'user', content: [{ type: 'text', text: 'だめな依頼' }] },
-    ]);
-    expect(refused.history).toEqual([{ role: 'user', content: '前の発言' }]);
-  });
-
   it('再送を待っている会話が Claude の返答で終わっていても、中身の無い発言は足さない', async () => {
     const { deps: d, calls } = deps([message([text('了解')])]);
     await runTurn(project({ ...greeted(), needsRetry: true }), { kind: 'retry' }, d);
     expect(calls[0]?.messages).toEqual(greeted().history);
-  });
-
-  it('文字列で保存された発言で終わった失敗を再送して断られても、その発言を外す', async () => {
-    const { deps: d, calls } = deps([message([], 'refusal')]);
-    const refused = await runTurn(
-      project({
-        ...greeted(),
-        history: [...greeted().history, { role: 'user', content: '古い形のだめな依頼' }],
-        needsRetry: true,
-      }),
-      { kind: 'retry' },
-      d,
-    );
-    expect(calls[0]?.messages.at(-1)).toEqual({
-      role: 'user',
-      content: [{ type: 'text', text: '古い形のだめな依頼' }],
-    });
-    expect(refused.history).toEqual(greeted().history);
   });
 
   it('書き出しの後に中身の無い返答が来ても、空の返答は会話に残さない', async () => {
