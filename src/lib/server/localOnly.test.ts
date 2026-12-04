@@ -32,6 +32,7 @@ describe('isLocalRequest', () => {
       { host: 'localhost:3000', origin: 'http://localhost:3000.evil.example' },
     ],
     ['Origin のスキームが違う', { host: 'localhost:3000', origin: 'ftp://localhost:3000' }],
+    ['Origin の前に余計な文字', { host: 'localhost:3000', origin: 'xhttp://localhost:3000' }],
   ])('%s は断る', (_label, entries) => {
     expect(isLocalRequest(headers(entries))).toBe(false);
   });

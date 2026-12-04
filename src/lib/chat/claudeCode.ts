@@ -75,7 +75,8 @@ function closeQuestion(record: ProjectRecord, answer: string | null): Question |
   const question = record.pendingQuestion;
   if (question === null) return null;
   const item = record.timeline.findLast((t) => t.kind === 'question');
-  if (item?.kind === 'question' && answer !== null) item.answer = answer;
+  // 保留中の質問の answer は null なので、回答しなかったときはそのまま null が残る
+  if (item?.kind === 'question') item.answer = answer;
   record.pendingQuestion = null;
   record.pendingToolUseId = null;
   return question;

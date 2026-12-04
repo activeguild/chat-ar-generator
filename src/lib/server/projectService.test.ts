@@ -337,5 +337,9 @@ describe('projectService', () => {
       await readFile(join(root, 'data', 'projects', id, 'project.json'), 'utf8'),
     );
     expect(saved.sessionId).toBe('session-1');
+    // フォルダがもうあっても、次の返答を進められる
+    const second = await cc.send(id, { kind: 'text', text: '夜' });
+    expect(second.ok && second.value.timeline.at(1)).toEqual({ kind: 'user', text: '夜' });
+    expect(query).toHaveBeenCalledTimes(2);
   });
 });

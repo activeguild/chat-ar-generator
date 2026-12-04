@@ -435,6 +435,16 @@ describe('ChatScreen', () => {
     vi.useRealTimers();
   });
 
+  it('返答待ちでないプロジェクトは取り直さない', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+    expect(fetchProject).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it('取り直しの失敗はログに残して、また取り直す。離れたら止める', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const cause = new Error('poll failed');

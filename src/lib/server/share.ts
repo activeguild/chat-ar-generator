@@ -22,9 +22,8 @@ export async function shareInfo(id: string): Promise<ShareInfo | null> {
   const port = process.env.AR_LAN_PORT;
   const statusFile = process.env.AR_LAN_STATUS_FILE;
   const protocol = process.env.AR_LAN_PROTOCOL === 'https' ? 'https' : 'http';
-  if (port === undefined || port === '' || statusFile === undefined || statusFile === '') {
-    return null;
-  }
+  // 状態ファイルが空の名前なら読めず「起動中」になり、null を返す
+  if (port === undefined || port === '' || statusFile === undefined) return null;
   const status = await readLanStatus(statusFile);
   if (status.state === 'starting') return null;
   if (status.state === 'unavailable') {

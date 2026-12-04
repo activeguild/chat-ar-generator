@@ -34,7 +34,7 @@ export async function publishAr360(input: PublishInput): Promise<void> {
       await copyFile(pano as string, join(staging, config.background.file));
     }
   } catch (error) {
-    await rm(staging, { recursive: true, force: true });
+    await rm(staging, { recursive: true });
     throw error;
   }
   await rm(outputDir, { recursive: true, force: true });

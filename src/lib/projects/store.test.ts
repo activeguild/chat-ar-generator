@@ -78,6 +78,7 @@ describe('createProjectStore', () => {
     ['updatedAt が無い', 'updatedAt'],
     ['timeline の形が違う', 'timeline'],
     ['経路が知らない値', 'backend'],
+    ['会話のブロックに type が無い', 'history'],
   ])('JSON としては読めるが形が違う（%s）ものも読み込めない', async (_label, broken) => {
     const store = createProjectStore(root);
     const p = await store.create('api');
@@ -86,6 +87,7 @@ describe('createProjectStore', () => {
     if (broken === 'updatedAt') delete record.updatedAt;
     if (broken === 'timeline') record.timeline = [{ kind: 'user' }];
     if (broken === 'backend') record.backend = 'other';
+    if (broken === 'history') record.history = [{ role: 'user', content: [{ text: 'x' }] }];
     if (typeof broken === 'string') value = record;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(value));
     const error = await store.get(p.id).catch((e: unknown) => e);
@@ -151,6 +153,9 @@ describe('createProjectStore', () => {
     };
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(full));
     expect(await store.get(p.id)).toEqual(full);
+    const png = { ...full, pano: { file: 'pano.png', width: 8192, height: 4096 } };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(png));
+    expect((await store.get(p.id))?.pano).toEqual(png.pano);
   });
 
   it('保存すると updatedAt を更新する', async () => {

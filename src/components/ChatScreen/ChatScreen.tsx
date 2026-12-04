@@ -138,8 +138,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       timer = setTimeout(async () => {
         try {
           const latest = await fetchProject(projectId, controller.signal);
-          // まだ待っているなら次も取り直す（終われば waiting が変わり、この effect ごと片付く）
-          if (latest.waiting) poll();
+          // 次も取り直す。終われば waiting が変わり、この effect の片付けがタイマーを止める
+          poll();
           setProject(latest);
         } catch (cause) {
           if (controller.signal.aborted) return;
