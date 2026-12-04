@@ -77,14 +77,31 @@ export function answerFromAction(action: {
   };
 }
 
-/** 回答を人が読める 1 行にする（チャットの吹き出しと Claude への返答に使う） */
+export const ANSWER_MESSAGES = {
+  shape: '回答の形が正しくありません',
+  empty: '選択肢を選ぶか、自由に書いてください',
+} as const;
+
+export type FormattedAnswer = { ok: true; text: string } | { ok: false; error: string };
+
+/**
+ * 回答を人が読める 1 行にする（チャットの吹き出しと Claude への返答に使う）。
+ * 画面からは送れない形（質問に無い選択肢・単一選択への複数の選択・自由記述できない質問への記述）は断る
+ */
 export function formatAnswer(
   question: Question,
   answer: Pick<Answer, 'choices' | 'text'>,
-): string | null {
-  const labels = answer.choices.map(
-    (value) => question.options.find((o) => o.value === value)?.label ?? value,
-  );
-  const parts = [labels.join('、'), answer.text].filter((p) => p.length > 0);
-  return parts.length > 0 ? parts.join(' / ') : null;
+): FormattedAnswer {
+  const text = answer.text.trim();
+  const options = answer.choices.map((value) => question.options.find((o) => o.value === value));
+  const shapeError =
+    options.some((o) => o === undefined) ||
+    new Set(answer.choices).size !== answer.choices.length ||
+    (!question.multiple && answer.choices.length > 1) ||
+    (!question.allowText && text.length > 0);
+  if (shapeError) return { ok: false, error: ANSWER_MESSAGES.shape };
+  const labels = options.map((o) => o?.label).join('、');
+  const parts = [labels, text].filter((p) => p.length > 0);
+  if (parts.length === 0) return { ok: false, error: ANSWER_MESSAGES.empty };
+  return { ok: true, text: parts.join(' / ') };
 }

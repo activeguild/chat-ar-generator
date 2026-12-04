@@ -216,6 +216,13 @@ describe('runTurn', () => {
         d,
       ),
     ).rejects.toThrow(new TurnInputError('選択肢を選ぶか、自由に書いてください'));
+    await expect(
+      runTurn(
+        questionedProject(),
+        { kind: 'answer', questionId: 'toolu_q', choices: ['unknown'], text: '' },
+        d,
+      ),
+    ).rejects.toThrow(new TurnInputError('回答の形が正しくありません'));
     expect(createMessage).not.toHaveBeenCalled();
   });
 

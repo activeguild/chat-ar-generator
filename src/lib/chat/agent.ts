@@ -98,8 +98,9 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       if (question === null || question.id !== input.questionId) {
         throw new TurnInputError('この質問にはもう答えられません');
       }
-      const answer = formatAnswer(question, input);
-      if (answer === null) throw new TurnInputError('選択肢を選ぶか、自由に書いてください');
+      const formatted = formatAnswer(question, input);
+      if (!formatted.ok) throw new TurnInputError(formatted.error);
+      const answer = formatted.text;
       record.timeline.push({ kind: 'user', text: answer });
       return takePending(record, answer);
     }

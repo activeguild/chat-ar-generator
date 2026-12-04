@@ -2,7 +2,13 @@ import { MessageProcessor } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { describe, expect, it } from 'vitest';
 import type { Question } from '../projects/types';
-import { answerFromAction, buildQuestionMessages, formatAnswer, surfaceIdFor } from './a2ui';
+import {
+  ANSWER_MESSAGES,
+  answerFromAction,
+  buildQuestionMessages,
+  formatAnswer,
+  surfaceIdFor,
+} from './a2ui';
 
 const question: Question = {
   id: 'toolu_01',
@@ -126,19 +132,39 @@ describe('answerFromAction', () => {
 });
 
 describe('formatAnswer', () => {
+  const multiple = { ...question, multiple: true };
+  const ok = (text: string) => ({ ok: true, text });
+  const shape = { ok: false, error: '回答の形が正しくありません' };
+
   it('選んだ選択肢のラベルと記述をつなぐ', () => {
-    expect(formatAnswer(question, { choices: ['night', 'dusk'], text: '星も' })).toBe(
-      '夜、夕方 / 星も',
+    expect(formatAnswer(multiple, { choices: ['night', 'dusk'], text: '星も' })).toEqual(
+      ok('夜、夕方 / 星も'),
     );
-    expect(formatAnswer(question, { choices: ['night'], text: '' })).toBe('夜');
-    expect(formatAnswer(question, { choices: [], text: '森の中' })).toBe('森の中');
+    expect(formatAnswer(question, { choices: ['night'], text: '' })).toEqual(ok('夜'));
+    expect(formatAnswer(question, { choices: [], text: ' 森の中 ' })).toEqual(ok('森の中'));
   });
 
-  it('知らない値はそのまま使う', () => {
-    expect(formatAnswer(question, { choices: ['x'], text: '' })).toBe('x');
+  it.each([
+    ['質問に無い選択肢', question, ['x']],
+    ['単一選択に 2 つ', question, ['night', 'dusk']],
+    ['同じ選択肢を 2 回', multiple, ['night', 'night']],
+  ])('%s は形の誤り', (_label, q, choices) => {
+    expect(formatAnswer(q, { choices, text: '' })).toEqual(shape);
   });
 
-  it('何も無ければ null', () => {
-    expect(formatAnswer(question, { choices: [], text: '' })).toBeNull();
+  it('自由記述できない質問への記述は形の誤り（空白だけなら記述なしとみなす）', () => {
+    const noText = { ...question, allowText: false };
+    expect(formatAnswer(noText, { choices: ['night'], text: '星' })).toEqual(shape);
+    expect(formatAnswer(noText, { choices: ['night'], text: '  ' })).toEqual(ok('夜'));
+  });
+
+  it('何も選ばず、記述が無いか空白だけなら断る', () => {
+    const empty = { ok: false, error: '選択肢を選ぶか、自由に書いてください' };
+    expect(ANSWER_MESSAGES).toEqual({
+      shape: '回答の形が正しくありません',
+      empty: '選択肢を選ぶか、自由に書いてください',
+    });
+    expect(formatAnswer(question, { choices: [], text: '' })).toEqual(empty);
+    expect(formatAnswer(question, { choices: [], text: ' \n ' })).toEqual(empty);
   });
 });

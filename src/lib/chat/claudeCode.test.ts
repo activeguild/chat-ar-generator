@@ -640,6 +640,12 @@ describe('runClaudeCodeTurn', () => {
       { kind: 'answer', questionId: 'q1', choices: [], text: '' },
       '選択肢を選ぶか、自由に書いてください',
     ],
+    [
+      '質問に無い選択肢',
+      asked,
+      { kind: 'answer', questionId: 'q1', choices: ['noon'], text: '' },
+      '回答の形が正しくありません',
+    ],
     ['やり直す返答が無い', project(), { kind: 'retry' }, 'やり直す返答はありません'],
     [
       '再送する内容が無い',
