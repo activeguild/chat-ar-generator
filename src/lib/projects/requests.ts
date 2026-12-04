@@ -10,8 +10,10 @@ const MessageRequestSchema = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('answer'),
       questionId: z.string().max(200),
-      choices: z.array(z.string().max(40)).max(8),
-      text: z.string().max(2000),
+      // 質問に無い選択肢・長すぎる記述は、質問と照らして「回答の形」の誤りとして返す（formatAnswer）。
+      // ここでは極端に大きい本文だけを断る
+      choices: z.array(z.string().max(1000)).max(100),
+      text: z.string().max(100_000),
     })
     .strict(),
 ]);

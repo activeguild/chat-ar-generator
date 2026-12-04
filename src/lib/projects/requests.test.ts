@@ -21,11 +21,13 @@ describe('parseMessageRequest', () => {
     const answer = { kind: 'answer', questionId: 'q', choices: [], text: '' };
     expect(parseMessageRequest({ ...answer, questionId: 'q'.repeat(201) })).toBeNull();
     expect(parseMessageRequest({ ...answer, questionId: 'q'.repeat(200) })).not.toBeNull();
-    expect(parseMessageRequest({ ...answer, choices: Array(9).fill('a') })).toBeNull();
-    expect(parseMessageRequest({ ...answer, choices: Array(8).fill('a') })).not.toBeNull();
-    expect(parseMessageRequest({ ...answer, choices: ['a'.repeat(41)] })).toBeNull();
-    expect(parseMessageRequest({ ...answer, choices: ['a'.repeat(40)] })).not.toBeNull();
-    expect(parseMessageRequest({ ...answer, text: 'a'.repeat(2001) })).toBeNull();
+    // 質問の選択肢・記述の上限は formatAnswer が「回答の形」として見る。ここは極端に大きい本文だけを断る
+    expect(parseMessageRequest({ ...answer, choices: Array(101).fill('a') })).toBeNull();
+    expect(parseMessageRequest({ ...answer, choices: Array(100).fill('a') })).not.toBeNull();
+    expect(parseMessageRequest({ ...answer, choices: ['a'.repeat(1001)] })).toBeNull();
+    expect(parseMessageRequest({ ...answer, choices: ['a'.repeat(1000)] })).not.toBeNull();
+    expect(parseMessageRequest({ ...answer, text: 'a'.repeat(100_001) })).toBeNull();
+    expect(parseMessageRequest({ ...answer, text: 'a'.repeat(100_000) })).not.toBeNull();
     expect(parseMessageRequest(null)).toBeNull();
   });
 });

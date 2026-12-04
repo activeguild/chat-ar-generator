@@ -7,6 +7,7 @@ import {
   answerFromAction,
   buildQuestionMessages,
   formatAnswer,
+  MAX_ANSWER_TEXT,
   surfaceIdFor,
 } from './a2ui';
 
@@ -158,11 +159,30 @@ describe('formatAnswer', () => {
     expect(formatAnswer(noText, { choices: ['night'], text: '  ' })).toEqual(ok('夜'));
   });
 
+  it('記述は前後の空白を除いて 2000 文字まで', () => {
+    const tooLong = { ok: false, error: '2000 文字以内で書いてください' };
+    expect(MAX_ANSWER_TEXT).toBe(2000);
+    expect(formatAnswer(question, { choices: [], text: 'あ'.repeat(2000) })).toEqual(
+      ok('あ'.repeat(2000)),
+    );
+    expect(formatAnswer(question, { choices: [], text: ` ${'あ'.repeat(2000)} ` })).toEqual(
+      ok('あ'.repeat(2000)),
+    );
+    expect(formatAnswer(question, { choices: [], text: 'あ'.repeat(2001) })).toEqual(tooLong);
+  });
+
+  it('41 文字以上・9 個以上の選択肢も、質問に無い選択肢として形の誤り', () => {
+    const many = Array.from({ length: 9 }, (_, i) => `v${i}`);
+    expect(formatAnswer(multiple, { choices: ['x'.repeat(41)], text: '' })).toEqual(shape);
+    expect(formatAnswer(multiple, { choices: many, text: '' })).toEqual(shape);
+  });
+
   it('何も選ばず、記述が無いか空白だけなら断る', () => {
     const empty = { ok: false, error: '選択肢を選ぶか、自由に書いてください' };
     expect(ANSWER_MESSAGES).toEqual({
       shape: '回答の形が正しくありません',
       empty: '選択肢を選ぶか、自由に書いてください',
+      tooLong: '2000 文字以内で書いてください',
     });
     expect(formatAnswer(question, { choices: [], text: '' })).toEqual(empty);
     expect(formatAnswer(question, { choices: [], text: ' \n ' })).toEqual(empty);

@@ -9,7 +9,7 @@ import {
   sendMessage,
   uploadPano,
 } from '../../lib/api/projects';
-import type { Answer } from '../../lib/chat/a2ui';
+import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT } from '../../lib/chat/a2ui';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type { ProjectView, TimelineItem } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
@@ -19,8 +19,8 @@ import styles from './ChatScreen.module.scss';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const BAD_IMAGE = 'JPEG か PNG の 10 MB 以下の画像を選んでください';
-export const MAX_TEXT_LENGTH = 2000;
-export const TEXT_TOO_LONG = '2000 文字以内で書いてください';
+export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
+export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
 export const POLL_INTERVAL_MS = 2000;
 
@@ -91,15 +91,16 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         await work();
       } catch (cause) {
         console.error(cause);
-        // 前に送った依頼をサーバーがまだ処理している（画面の通信が先に打ち切られたなど）なら、待ち状態に戻す
-        if (cause instanceof ApiError && cause.status === 409) {
+        // 画面がサーバーの状態とずれている（前の依頼がまだ処理中・別のタブで質問に答えた）ので取り直す。
+        // まだ処理中なら待ち状態に戻し、そうでなければ最新の会話の上に文言を出す
+        if (cause instanceof ApiError && (cause.status === 409 || cause.status === 400)) {
           const latest = await fetchProject(projectId).catch((refetch: unknown) => {
             console.error(refetch);
             return null;
           });
-          if (latest?.waiting) {
+          if (latest !== null) {
             setProject(latest);
-            return;
+            if (latest.waiting) return;
           }
         }
         setError(messageOf(cause));
@@ -220,7 +221,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     // 同じファイルを選び直しても change が起きるよう、選択を空に戻す
     input.value = '';
     if (file === undefined) return;
-    if (file.size > MAX_UPLOAD_BYTES || !['image/jpeg', 'image/png'].includes(file.type)) {
+    // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
+    const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
+    if (file.size > MAX_UPLOAD_BYTES || knownBad) {
       setError(BAD_IMAGE);
       return;
     }

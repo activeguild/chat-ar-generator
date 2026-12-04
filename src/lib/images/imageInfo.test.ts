@@ -40,6 +40,33 @@ describe('imageInfo', () => {
     expect(imageInfo(withExif)).toEqual({ type: 'jpeg', width: 800, height: 400 });
   });
 
+  it('マーカーの前の埋め草（0xFF）を読み飛ばす', () => {
+    const j = jpeg(800, 400);
+    const padded = Buffer.concat([
+      j.subarray(0, 2),
+      Buffer.from([0xff, 0xff, 0xff]),
+      j.subarray(2),
+    ]);
+    expect(imageInfo(padded)).toEqual({ type: 'jpeg', width: 800, height: 400 });
+  });
+
+  it.each([0x01, 0xd0, 0xd7])('長さを持たないマーカー（0x%s）を読み飛ばす', (marker) => {
+    const j = jpeg(800, 400);
+    const standalone = Buffer.concat([
+      j.subarray(0, 2),
+      Buffer.from([0xff, marker]),
+      j.subarray(2),
+    ]);
+    expect(imageInfo(standalone)).toEqual({ type: 'jpeg', width: 800, height: 400 });
+  });
+
+  it.each([0x02, 0xcf - 0x10, 0xd8])('長さを持つマーカー（0x%s）は長さで読み飛ばす', (marker) => {
+    const j = jpeg(800, 400);
+    const segment = Buffer.from([0xff, marker, 0x00, 0x04, 0xff, 0xd0]);
+    const withSegment = Buffer.concat([j.subarray(0, 2), segment, j.subarray(2)]);
+    expect(imageInfo(withSegment)).toEqual({ type: 'jpeg', width: 800, height: 400 });
+  });
+
   it('DHT（0xC4）・JPG（0xC8）・DAC（0xCC）は SOF ではない', () => {
     for (const marker of [0xc4, 0xc8, 0xcc]) {
       const notSof = jpeg(10, 10, marker);

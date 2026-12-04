@@ -686,6 +686,32 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
   });
 
+  it('打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない', async () => {
+    const timedOut = fakeSdk(async function* ({ options }) {
+      yield text('途中まで');
+      await new Promise((resolve) =>
+        options.abortController.signal.addEventListener('abort', resolve),
+      );
+      yield success;
+    });
+    const late = await runClaudeCodeTurn(
+      project(),
+      { kind: 'start' },
+      deps(timedOut.sdk, { turnTimeoutMs: 10 }),
+    );
+    expect(late.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(late.needsRetry).toBe(true);
+
+    const tooMany = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      for (let i = 0; i < 5; i++) await callTool('set_ar_config', { radius: 1 });
+      yield success;
+    });
+    const gaveUp = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(tooMany.sdk));
+    expect(gaveUp.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(gaveUp.needsRetry).toBe(true);
+  });
+
   it('既定の打ち切りは 120 秒', async () => {
     vi.useFakeTimers();
     let signal: AbortSignal | undefined;

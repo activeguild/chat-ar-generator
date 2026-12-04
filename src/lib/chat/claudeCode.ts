@@ -273,6 +273,9 @@ export async function runClaudeCodeTurn(
   } finally {
     clearTimeout(timer);
   }
+  // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
+  if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
+  if (timedOut) return failTurn(record, MESSAGES.failed);
   if (authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
   if (refused) {
     record.timeline.push({ kind: 'error', text: MESSAGES.refusal });

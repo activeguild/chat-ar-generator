@@ -18,6 +18,16 @@ function jpegInfo(data: Buffer): ImageInfo | null {
   while (offset + 9 <= data.length) {
     if (data[offset] !== 0xff) return null;
     const marker = data[offset + 1] as number;
+    // マーカーの前の 0xFF は埋め草として何個でも入れてよい
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    // TEM（01）と RST0〜7（D0〜D7）は長さを持たない
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2;
+      continue;
+    }
     const length = data.readUInt16BE(offset + 2);
     if (isStartOfFrame(marker)) {
       return {

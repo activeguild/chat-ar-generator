@@ -259,14 +259,32 @@ describe('ChatScreen', () => {
     expect(console.error).toHaveBeenCalledWith(cause);
   });
 
-  it('409 以外の失敗では取り直さない', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
+  it('別のタブで答えた質問に答えたら（400）、文言を出して最新の会話を取り直す', async () => {
+    const next = project({
+      timeline: [
+        { kind: 'question', question, answer: '夜' },
+        { kind: 'assistant', text: '次はオブジェクトです' },
+      ],
+    });
+    vi.mocked(fetchProject).mockResolvedValueOnce(started).mockResolvedValueOnce(next);
     vi.mocked(sendMessage).mockRejectedValue(new ApiError('この質問にはもう答えられません', 400));
     render(<ChatScreen projectId="p1" />);
     const input = await screen.findByLabelText('メッセージ');
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('この質問にはもう答えられません');
+    expect(screen.getByText('次はオブジェクトです')).toBeVisible();
+    expect(fetchProject).toHaveBeenCalledTimes(2);
+  });
+
+  it('400・409 以外の失敗では取り直さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockRejectedValue(new ApiError('通信に失敗しました', 500));
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('通信に失敗しました');
     expect(fetchProject).toHaveBeenCalledTimes(1);
   });
 
@@ -355,6 +373,17 @@ describe('ChatScreen', () => {
     await userEvent.upload(input, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
     await waitFor(() => expect(uploadPano).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText('注意')).toBeNull());
+  });
+
+  it('種類が分からないファイル（type が空）は送り、サーバーの判定に任せる', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(uploadPano).mockResolvedValue({ project: started, warning: null });
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('360 度画像');
+    const unknown = new File(['a'], 'pano', { type: '' });
+    await userEvent.upload(input, unknown, { applyAccept: false });
+    await waitFor(() => expect(uploadPano).toHaveBeenCalledWith('p1', unknown));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('JPEG / PNG でないか 10 MB を超える画像は送らずに文言を出す', async () => {

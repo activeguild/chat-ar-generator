@@ -357,6 +357,19 @@ describe('projectService', () => {
     expect((await service.upload(id, png(8192, 4096))).ok).toBe(true);
   });
 
+  it('Claude への依頼が失敗しても、アップロードの記録は残り、次は別の名前で保存する', async () => {
+    const { id } = await service.create();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    createMessage.mockRejectedValueOnce(new Error('down'));
+    const first = await service.upload(id, png(4096, 2048));
+    expect(first.ok && first.value.project.needsRetry).toBe(true);
+    const second = await service.upload(id, png(2048, 1024));
+    expect(second.ok && second.value.project.uploads.map((u) => u.file)).toEqual([
+      'pano-1.png',
+      'pano-2.png',
+    ]);
+  });
+
   it('JPEG は pano-<番号>.jpg として保存する', async () => {
     const { id } = await service.create();
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x02]);

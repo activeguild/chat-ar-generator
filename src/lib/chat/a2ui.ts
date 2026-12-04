@@ -77,9 +77,13 @@ export function answerFromAction(action: {
   };
 }
 
+/** 質問の自由記述の上限（画面の記述欄も同じ） */
+export const MAX_ANSWER_TEXT = 2000;
+
 export const ANSWER_MESSAGES = {
   shape: '回答の形が正しくありません',
   empty: '選択肢を選ぶか、自由に書いてください',
+  tooLong: '2000 文字以内で書いてください',
 } as const;
 
 export type FormattedAnswer = { ok: true; text: string } | { ok: false; error: string };
@@ -93,6 +97,7 @@ export function formatAnswer(
   answer: Pick<Answer, 'choices' | 'text'>,
 ): FormattedAnswer {
   const text = answer.text.trim();
+  if (text.length > MAX_ANSWER_TEXT) return { ok: false, error: ANSWER_MESSAGES.tooLong };
   const options = answer.choices.map((value) => question.options.find((o) => o.value === value));
   const shapeError =
     options.some((o) => o === undefined) ||
