@@ -15,6 +15,7 @@ import type { ProjectView, TimelineItem } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
+import { SplitLayout } from '../SplitLayout/SplitLayout';
 import styles from './ChatScreen.module.scss';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -265,79 +266,88 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const thinking = busy || project.waiting;
   const locked = thinking || project.blockedReason !== null;
   return (
-    <div className={styles.screen}>
-      <section className={styles.chat} aria-label="チャット">
-        <header className={styles.header}>
-          <Link href="/">← 一覧</Link>
-          <h1 className={styles.title}>{project.title ?? '無題'}</h1>
-        </header>
-        <ol className={styles.timeline}>
-          {project.timeline.map((item, index) => (
-            // 会話は後ろに足すだけで並びは変わらない
-            // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
-            <li key={index} className={styles.entry}>
-              {item.kind === 'question' && pending?.id === item.question.id ? (
-                <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
-              ) : (
-                <TimelineEntry item={item} />
-              )}
-            </li>
-          ))}
-        </ol>
-        {project.blockedReason !== null && (
-          <p className={styles.blocked}>{project.blockedReason}</p>
-        )}
-        {thinking && (
-          <p className={styles.status} role="status">
-            Claude が考えています…
-          </p>
-        )}
-        {error !== null && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        {warning !== null && <p className={styles.warning}>{warning}</p>}
-        {project.needsRetry && (
-          <Button
-            variant="secondary"
-            disabled={locked}
-            onClick={() => void send({ kind: 'retry' })}
-          >
-            再送
-          </Button>
-        )}
-        <form className={styles.composer} onSubmit={onSubmit}>
-          <label className={styles.label} htmlFor="composer">
-            メッセージ
-          </label>
-          <textarea
-            id="composer"
-            className={styles.input}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            rows={3}
-            maxLength={MAX_TEXT_LENGTH}
-          />
-          <div className={styles.actions}>
-            <input
-              ref={fileRef}
-              className={styles.file}
-              type="file"
-              accept="image/jpeg,image/png"
-              aria-label="360 度画像"
-              onChange={(event) => onFile(event.target)}
+    <SplitLayout
+      chat={(collapseButton) => (
+        <section className={styles.chat} aria-label="チャット">
+          <header className={styles.header}>
+            <Link href="/">← 一覧</Link>
+            <h1 className={styles.title}>{project.title ?? '無題'}</h1>
+            {collapseButton}
+          </header>
+          <ol className={styles.timeline}>
+            {project.timeline.map((item, index) => (
+              // 会話は後ろに足すだけで並びは変わらない
+              // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
+              <li key={index} className={styles.entry}>
+                {item.kind === 'question' && pending?.id === item.question.id ? (
+                  <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
+                ) : (
+                  <TimelineEntry item={item} />
+                )}
+              </li>
+            ))}
+          </ol>
+          {project.blockedReason !== null && (
+            <p className={styles.blocked}>{project.blockedReason}</p>
+          )}
+          {thinking && (
+            <p className={styles.status} role="status">
+              Claude が考えています…
+            </p>
+          )}
+          {error !== null && (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+          {warning !== null && <p className={styles.warning}>{warning}</p>}
+          {project.needsRetry && (
+            <Button
+              variant="secondary"
+              disabled={locked}
+              onClick={() => void send({ kind: 'retry' })}
+            >
+              再送
+            </Button>
+          )}
+          <form className={styles.composer} onSubmit={onSubmit}>
+            <label className={styles.label} htmlFor="composer">
+              メッセージ
+            </label>
+            <textarea
+              id="composer"
+              className={styles.input}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              rows={3}
+              maxLength={MAX_TEXT_LENGTH}
             />
-            <Button variant="secondary" disabled={locked} onClick={() => fileRef.current?.click()}>
-              360 度画像を添付
-            </Button>
-            <Button type="submit" disabled={locked || draft.trim().length === 0}>
-              送信
-            </Button>
-          </div>
-        </form>
-      </section>
-      <PreviewPanel projectId={project.id} version={project.publishedVersion} share={share} />
-    </div>
+            <div className={styles.actions}>
+              <input
+                ref={fileRef}
+                className={styles.file}
+                type="file"
+                accept="image/jpeg,image/png"
+                aria-label="360 度画像"
+                onChange={(event) => onFile(event.target)}
+              />
+              <Button
+                variant="secondary"
+                disabled={locked}
+                onClick={() => fileRef.current?.click()}
+              >
+                360 度画像を添付
+              </Button>
+              <Button type="submit" disabled={locked || draft.trim().length === 0}>
+                送信
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
+      preview={
+        <PreviewPanel projectId={project.id} version={project.publishedVersion} share={share} />
+      }
+    />
   );
 }

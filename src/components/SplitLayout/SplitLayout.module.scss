@@ -1,0 +1,118 @@
+@use "../../styles/variables" as *;
+
+$divider-width: $spacing-lg;
+$strip-width: 48px;
+
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) rem($divider-width) minmax(0, 1fr);
+  height: 100dvh;
+  padding: rem($spacing-lg);
+}
+
+// 保存した幅が画面に収まらないときも、チャット 280px・プレビュー 320px を残す範囲に詰める
+.resized {
+  grid-template-columns:
+    clamp(rem(280px), var(--chat-width), calc(100% - #{rem(320px)} - #{rem($divider-width)}))
+    rem($divider-width)
+    minmax(0, 1fr);
+}
+
+.collapsed {
+  grid-template-columns: rem($strip-width) minmax(0, 1fr);
+  column-gap: rem($spacing-md);
+}
+
+.chatPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+
+  > * {
+    flex: 1;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.previewPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+
+  > * {
+    flex: 1;
+  }
+}
+
+.divider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background: $color-gray-200;
+    content: "";
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    width: 3px;
+    background: $color-primary;
+    transform: translateX(-1px);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.strip {
+  display: flex;
+  justify-content: center;
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: rem($strip-width);
+  height: rem($strip-width);
+  padding: 0;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  color: $color-primary;
+  cursor: pointer;
+}
+
+.collapse {
+  margin-left: auto;
+}
+
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .screen,
+  .resized,
+  .collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: rem($spacing-lg);
+    height: auto;
+  }
+
+  .divider {
+    display: none;
+  }
+
+  .strip {
+    justify-content: flex-start;
+  }
+}

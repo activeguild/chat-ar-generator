@@ -1,13 +1,5 @@
 @use "../../styles/variables" as *;
 
-.screen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: rem($spacing-lg);
-  height: 100dvh;
-  padding: rem($spacing-lg);
-}
-
 .chat {
   display: flex;
   flex-direction: column;
@@ -120,11 +112,4 @@
 
 .file {
   display: none;
-}
-
-@media (max-width: #{$breakpoint-mobile - 1px}) {
-  .screen {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
 }
