@@ -581,7 +581,11 @@ export function startAr360(THREE, config) {
   }
   const DOT = dotTexture();
   function particleSystem(max, size, gravity) {
+    // 使っていない粒は遠くに置く。原点のままだと、後ろに歩いて原点がカメラの直前に来たとき、
+    // 色が黒（加算で見えない）でも距離で大きくなった粒が画面いっぱいに何千個も描かれて描画が止まる
+    const PARK_Y = -1000;
     const pos = new Float32Array(max * 3);
+    for (let i = 0; i < max; i++) pos[i * 3 + 1] = PARK_Y;
     const col = new Float32Array(max * 3);
     const vel = new Float32Array(max * 3);
     const base = new Float32Array(max * 3);
@@ -645,6 +649,11 @@ export function startAr360(THREE, config) {
           col[j] = base[j] * f;
           col[j + 1] = base[j + 1] * f;
           col[j + 2] = base[j + 2] * f;
+          if (life[i] <= 0) {
+            pos[j] = 0;
+            pos[j + 1] = PARK_Y;
+            pos[j + 2] = 0;
+          }
         }
         geo.attributes.position.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;
