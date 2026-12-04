@@ -27,7 +27,6 @@ function spread(count: number, width: number): number[] {
   return Array.from({ length: count }, (_, i) => wrap(-width / 2 + (i * width) / (count - 1)));
 }
 
-/** 配置の型とオブジェクトごとの上書きから、各オブジェクトの位置（方角は正面 0・右回りの度）を決める */
 // 置いた方角から minGap 未満の範囲を除いた「空いている方角」の中で、u（0〜1）の位置を返す。
 // 置ける幅の合計は 360 − 置いた数 × 2 × minGap なので、minGap = 180 ÷ 個数 なら最後の 1 個まで必ず空きがある
 export function pickFreeAzimuth(placed: number[], minGap: number, u: number): number {
@@ -49,6 +48,7 @@ export function pickFreeAzimuth(placed: number[], minGap: number, u: number): nu
   return wrap(chosen.start + Math.min(t, chosen.length));
 }
 
+/** 配置の型とオブジェクトごとの上書きから、各オブジェクトの位置（方角は正面 0・右回りの度）を決める */
 export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[] {
   const n = objects.length;
   let base: Omit<Placement, 'scale'>[];
