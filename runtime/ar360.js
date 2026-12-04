@@ -919,6 +919,23 @@ export function startAr360(THREE, config) {
   }
 
   buildObjects();
+
+  // チャット画面の「体験画面」のプレビューは LP を飛ばし、カメラ・センサーの許可を求めずに
+  // 360 度背景とドラッグで始める（PC のプレビューで許可のダイアログを出さないため）
+  if (new URLSearchParams(window.location.search).get('mode') === 'experience') {
+    document.body.classList.add('nocam');
+    const mCam = $('mCam');
+    if (mCam) mCam.disabled = true;
+    mode = 'drag';
+    // 音は利用者の操作の後でないと鳴らせないため、最初に触れたときに準備する
+    window.addEventListener('pointerdown', initAudio, { once: true });
+    setBg('pano');
+    $('start').style.display = 'none';
+    resize();
+    loop();
+    return;
+  }
+
   $('go').addEventListener('click', start);
   // ページの HTML では押せない状態で出し、three.js とこのスクリプトを読み終えてから押せるようにする
   $('go').disabled = false;

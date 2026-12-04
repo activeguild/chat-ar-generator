@@ -21,7 +21,7 @@
 
 .frame {
   flex: 1;
-  width: 100%;
+  min-width: 0;
   min-height: rem(320px);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);
@@ -60,4 +60,35 @@
   margin: rem($spacing-xs) 0 0;
   color: $color-gray-600;
   font-size: rem($font-size-sm);
+}
+
+.switch {
+  display: flex;
+  gap: rem($spacing-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.switchButton {
+  padding: rem($spacing-xs) rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  color: $color-gray-600;
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    background: $color-primary;
+    color: $color-white;
+  }
+}
+
+.frames {
+  display: flex;
+  flex: 1;
+  gap: rem($spacing-md);
+  min-height: 0;
 }

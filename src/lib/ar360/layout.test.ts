@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ar360Config } from './config';
-import { placeObjects } from './layout';
+import { type Placement, pickFreeAzimuth, placeObjects } from './layout';
 
 type Obj = Ar360Config['objects'][number];
 const objs = (n: number, extra: Partial<Obj> = {}): Obj[] =>
@@ -45,6 +45,65 @@ describe('placeObjects', () => {
     // 偏っていない（12 個が同じ場所に固まらない）
     expect(new Set(a.map((p) => Math.floor(p.azimuth / 90))).size).toBeGreaterThan(1);
     expect(new Set(a.map((p) => p.height)).size).toBe(12);
+  });
+
+  it('ばらばらは、どの 2 つも方角で 180÷個数 度以上離す', () => {
+    const gap = (a: number, b: number) => {
+      const d = Math.abs(a - b) % 360;
+      return Math.min(d, 360 - d);
+    };
+    let closest = 360;
+    for (let n = 2; n <= 12; n++) {
+      for (let seed = 0; seed < 200; seed++) {
+        const a = placeObjects(objs(n), { type: 'scatter', distance: 5, seed });
+        const az = a.map((p) => p.azimuth);
+        for (let i = 0; i < n; i++) {
+          const ai = az[i] as number;
+          expect(ai).toBeGreaterThanOrEqual(0);
+          expect(ai).toBeLessThan(360);
+          for (let j = i + 1; j < n; j++) {
+            const g = gap(ai, az[j] as number);
+            expect(g).toBeGreaterThanOrEqual(180 / n - 1e-9);
+            closest = Math.min(closest, g - 180 / n);
+          }
+        }
+      }
+    }
+    // 空いている方角の端まで使う（離しすぎていない）
+    expect(closest).toBeLessThan(0.5);
+  });
+
+  it('ばらばらの 2 個目は 1 個目から 90 度以上離れた半周のどこかに置く（種ごとに違う）', () => {
+    const second = new Set<number>();
+    for (let seed = 0; seed < 50; seed++) {
+      const [a, b] = placeObjects(objs(2), { type: 'scatter', distance: 5, seed }) as [
+        Placement,
+        Placement,
+      ];
+      const d = (((b.azimuth - a.azimuth) % 360) + 360) % 360;
+      expect(d).toBeGreaterThanOrEqual(90);
+      expect(d).toBeLessThanOrEqual(270);
+      second.add(Math.floor((d - 90) / 45));
+    }
+    expect([...second].sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it('空いている方角は、離れた範囲を順につないだ中で u の位置を選ぶ', () => {
+    // 0 度と 180 度から 45 度ずつ離すと、45〜135 度と 225〜315 度が空く
+    expect(pickFreeAzimuth([180, 0], 45, 0)).toBe(45);
+    expect(pickFreeAzimuth([180, 0], 45, 0.25)).toBe(90);
+    // ちょうど真ん中は 2 つ目の範囲の始まり
+    expect(pickFreeAzimuth([180, 0], 45, 0.5)).toBe(225);
+    expect(pickFreeAzimuth([180, 0], 45, 0.75)).toBe(270);
+    // 最後の範囲は 360 度をまたいでもよい
+    expect(pickFreeAzimuth([300], 90, 0)).toBe(30);
+    expect(pickFreeAzimuth([300], 90, 0.5)).toBe(120);
+    expect(pickFreeAzimuth([], 30, 0.5)).toBe(180);
+  });
+
+  it('空きが無ければ（幅 0 の範囲しか残らないとき）一周の中から選ぶ', () => {
+    expect(pickFreeAzimuth([0, 180], 90, 0.5)).toBe(180);
+    expect(pickFreeAzimuth([0, 180], 90, 0.25)).toBe(90);
   });
 
   it('ばらばらの値は種 0 でも決まった数列から出す', () => {

@@ -3,10 +3,6 @@
     "reason": "Host ヘッダが無いときの既定値。LOCAL_HOSTS には空文字も 'Stryker was here!' も入っていないので、どちらでも false になり観測できない",
     "where": "src/lib/server/localOnly.ts:9:47 '' -> 'Stryker was here!'"
   },
-  "1k3xj7ocrwe": {
-    "reason": "request.url が無いときの既定値。new URL('', base) と new URL('/', base) の pathname はどちらも '/' で、どの入力でも結果が同じ（等価）。手元では時間切れで検出扱いになることがあるが、テストが落とすわけではない",
-    "where": "src/lib/server/arLanServer.ts:11:45 '/' -> ''"
-  },
   "9f62kfqd90": {
     "reason": "Bash 以外の操作に割り当てるスクリプト名の一覧。空でなくても、中身が検証のスクリプト名（lint / typecheck / test:coverage / check）と一致しない限り判定は変わらない。ミュータントの値は固定の文字列なので、どの入力でも観測できない",
     "where": ".claude/hooks/require-verification.ts:113:9 [] -> [\"Stryker was here!\"]"

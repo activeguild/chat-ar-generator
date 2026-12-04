@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PreviewPanel } from './PreviewPanel';
 
@@ -10,22 +11,62 @@ const share = {
 };
 
 describe('PreviewPanel', () => {
-  it('書き出す前は案内を出し、iframe も共有も出さない', () => {
+  it('書き出す前は案内を出し、iframe も切り替えも共有も出さない', () => {
     render(<PreviewPanel projectId="p1" version={0} share={share} />);
     expect(screen.getByText('設定が決まると、ここにプレビューが出ます')).toBeInTheDocument();
-    expect(screen.queryByTitle('AR のプレビュー')).toBeNull();
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'プレビューの切り替え' })).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
   });
 
-  it('書き出した版のページを iframe で出す', () => {
+  it('既定は「両方」で、左に LP・右に体験画面を出す', () => {
     render(<PreviewPanel projectId="p1" version={3} share={null} />);
-    const frame = screen.getByTitle('AR のプレビュー');
-    expect(frame).toHaveAttribute('src', '/ar/p1/?v=3');
-    expect(frame).toHaveAttribute(
-      'allow',
-      'camera; gyroscope; accelerometer; magnetometer; autoplay',
-    );
+    const group = screen.getByRole('group', { name: 'プレビューの切り替え' });
+    const buttons = [...group.querySelectorAll('button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['LP', '体験画面', '両方']);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(buttons.map((b) => b.type)).toEqual(['button', 'button', 'button']);
+    const frames = [...document.querySelectorAll('iframe')];
+    expect(frames.map((f) => [f.title, f.getAttribute('src')])).toEqual([
+      ['LP のプレビュー', '/ar/p1/?v=3'],
+      ['体験画面のプレビュー', '/ar/p1/?v=3&mode=experience'],
+    ]);
+    for (const f of frames) {
+      expect(f).toHaveAttribute(
+        'allow',
+        'camera; gyroscope; accelerometer; magnetometer; autoplay',
+      );
+      expect(f).toHaveClass('frame');
+    }
+    expect(frames[0]?.parentElement).toHaveClass('frames');
     expect(screen.queryByText('スマホで開く')).toBeNull();
+  });
+
+  it('切り替えで片方だけを出し、書き出し直しても選んだ方のまま読み直す', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<PreviewPanel projectId="p1" version={1} share={null} />);
+    await user.click(screen.getByRole('button', { name: '体験画面' }));
+    expect(screen.getByRole('button', { name: '体験画面' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '両方' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTitle('LP のプレビュー')).toBeNull();
+    const first = screen.getByTitle('体験画面のプレビュー');
+    expect(first).toHaveAttribute('src', '/ar/p1/?v=1&mode=experience');
+
+    rerender(<PreviewPanel projectId="p1" version={2} share={null} />);
+    const reloaded = screen.getByTitle('体験画面のプレビュー');
+    expect(reloaded).toHaveAttribute('src', '/ar/p1/?v=2&mode=experience');
+    expect(reloaded).not.toBe(first);
+    expect(screen.queryByTitle('LP のプレビュー')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'LP' }));
+    expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
+    expect(screen.queryByTitle('体験画面のプレビュー')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '両方' }));
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
   });
 
   it('スマホで開く URL と QR を出す。HTTPS なら注意は出さない', () => {

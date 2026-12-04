@@ -154,7 +154,7 @@ describe('ChatScreen', () => {
     expect(screen.getAllByText('（答えずに先へ進みました）')).toHaveLength(1);
     expect(screen.getByText('360 度画像（4096×2048）をアップロードしました')).toHaveClass('notice');
     expect(screen.getByText('前のエラー')).toHaveClass('timelineError');
-    expect(screen.getByTitle('AR のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
+    expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
     expect(await screen.findByRole('link', { name: share.url })).toBeInTheDocument();
     expect(fetchShare).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
     expect(sendMessage).not.toHaveBeenCalled();
@@ -173,7 +173,7 @@ describe('ChatScreen', () => {
   it('文を出さずに書き出しだけで始まったプロジェクトも、開始を送り直さない', async () => {
     vi.mocked(fetchProject).mockResolvedValue(project({ publishedVersion: 1, timeline: [] }));
     render(<ChatScreen projectId="p1" />);
-    expect(await screen.findByTitle('AR のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=1');
+    expect(await screen.findByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=1');
     expect(sendMessage).not.toHaveBeenCalled();
   });
 

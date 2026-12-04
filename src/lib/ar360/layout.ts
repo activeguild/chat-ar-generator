@@ -28,6 +28,27 @@ function spread(count: number, width: number): number[] {
 }
 
 /** 配置の型とオブジェクトごとの上書きから、各オブジェクトの位置（方角は正面 0・右回りの度）を決める */
+// 置いた方角から minGap 未満の範囲を除いた「空いている方角」の中で、u（0〜1）の位置を返す。
+// 置ける幅の合計は 360 − 置いた数 × 2 × minGap なので、minGap = 180 ÷ 個数 なら最後の 1 個まで必ず空きがある
+export function pickFreeAzimuth(placed: number[], minGap: number, u: number): number {
+  const sorted = [...placed].sort((a, b) => a - b);
+  const segments = sorted
+    .map((a, i) => {
+      const b = sorted[i + 1] ?? (sorted[0] as number) + 360;
+      return { start: a + minGap, length: b - a - 2 * minGap };
+    })
+    .filter((s) => s.length > 0);
+  if (segments.length === 0) return u * 360;
+  let t = u * segments.reduce((sum, s) => sum + s.length, 0);
+  let chosen = segments[0] as (typeof segments)[number];
+  for (const s of segments) {
+    chosen = s;
+    if (t < s.length) break;
+    t -= s.length;
+  }
+  return wrap(chosen.start + Math.min(t, chosen.length));
+}
+
 export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[] {
   const n = objects.length;
   let base: Omit<Placement, 'scale'>[];
@@ -47,11 +68,16 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
     }
     case 'scatter': {
       const next = random(layout.seed);
-      base = objects.map(() => ({
-        azimuth: next() * 360,
-        distance: layout.distance * (0.6 + next() * 0.8),
-        height: -0.5 + next() * 2,
-      }));
+      const placed: number[] = [];
+      base = objects.map(() => {
+        const azimuth = pickFreeAzimuth(placed, 180 / n, next());
+        placed.push(azimuth);
+        return {
+          azimuth,
+          distance: layout.distance * (0.6 + next() * 0.8),
+          height: -0.5 + next() * 2,
+        };
+      });
       break;
     }
     case 'manual':
