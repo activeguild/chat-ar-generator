@@ -719,6 +719,63 @@ describe('runTurn', () => {
     expect(refused.history).toEqual(greeted().history);
   });
 
+  it('ツールを呼んだ後に失敗した送信を再送して断られても、最初の発言まで外す', async () => {
+    const { deps: d } = deps([
+      message([text('設定します'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      new Error('timeout'),
+      message([], 'refusal'),
+    ]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await runTurn(greeted(), { kind: 'text', text: 'だめな依頼' }, d);
+    expect(failed.needsRetry).toBe(true);
+    const refused = await runTurn(failed, { kind: 'retry' }, d);
+    expect(JSON.stringify(refused.history)).not.toContain('だめな依頼');
+    // Claude がこの送信の中で書いた文は残す
+    expect(refused.history[3]).toEqual({
+      role: 'assistant',
+      content: [text('設定します'), tool('toolu_c', 'set_ar_config', config)],
+    });
+    expect(refused.history[2]).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: WITHDRAWN }],
+    });
+  });
+
+  it('質問への答えの送信が失敗し、再送して断られても、答えを「答えなかった」に置き換える', async () => {
+    const { deps: d } = deps([
+      message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      new Error('timeout'),
+      message([], 'refusal'),
+    ]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await runTurn(questionedProject(), { kind: 'text', text: 'だめな答え' }, d);
+    const refused = await runTurn(failed, { kind: 'retry' }, d);
+    expect(JSON.stringify(refused.history)).not.toContain('だめな答え');
+    expect(refused.history[2]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: UNANSWERED },
+      ],
+    });
+    // 画面の質問も「答えずに先へ進んだ」に戻す
+    expect(refused.timeline.find((t) => t.kind === 'question')).toMatchObject({ answer: null });
+  });
+
+  it('文字列で保存された発言が範囲にあっても、断られたときに外せる', async () => {
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(
+      project({
+        ...greeted(),
+        history: [...greeted().history, { role: 'user', content: '古い形のだめな依頼' }],
+        needsRetry: true,
+      }),
+      { kind: 'retry' },
+      d,
+    );
+    expect(refused.history).toEqual(greeted().history);
+  });
+
   it('書き出しの後に中身の無い返答が来ても、空の返答は会話に残さない', async () => {
     const { deps: d, calls } = deps([
       message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'),

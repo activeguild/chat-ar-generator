@@ -127,6 +127,8 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
     last.content.push(...blocks);
     return;
   }
+  // 再送では足す中身が無い（中身の無い発言は API が受け付けない）
+  if (blocks.length === 0) return;
   record.history.push({ role: 'user', content: blocks });
 }
 
@@ -189,29 +191,53 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
   };
 }
 
+type HistoryMessage = ProjectRecord['history'][number];
+
+/**
+ * いまの送信（前に失敗した送信を再送している場合はその送信）が始まった位置と、答えた質問の ID。
+ * 送信は、Claude が返答を終えた（ツールを呼ばずに終えた、または質問を出した）発言の直後から始まる
+ */
+function currentSend(history: HistoryMessage[]): { from: number; answerId: string | null } {
+  for (let index = history.length - 1; index >= 0; index--) {
+    const message = history[index] as HistoryMessage;
+    if (message.role !== 'assistant' || typeof message.content === 'string') continue;
+    const tools = message.content.filter((block) => block.type === 'tool_use');
+    const question = tools.find((block) => block.name === ASK_USER);
+    if (tools.length === 0 || question !== undefined) {
+      return { from: index + 1, answerId: question?.id ?? null };
+    }
+  }
+  return { from: 0, answerId: null };
+}
+
 /**
  * 断られた返答と、それを招いた発言を会話から外す。残すと次の依頼も同じ文脈で断られる。
- * `from` はこの送信の発言が入った位置（前に失敗した送信の発言とまとめた場合はその位置）。
- * こちらが作った文（開始・アップロードの知らせ）とツールの結果は残し、質問への答えは「答えなかった」に置き換える
+ * こちらが作った文（開始・アップロードの知らせ）とツールの結果は残し、質問への答えは「答えなかった」に置き換える。
+ * Claude がこの送信の中でツールを呼んだ発言は残すので、その前の発言は消さずに「取り消した」印に置き換える
  */
-function dropRefused(record: ProjectRecord, from: number, answerId: string | null, kept: boolean) {
+function dropRefused(record: ProjectRecord, kept: boolean): void {
   if (kept) record.history.pop();
+  const { from, answerId } = currentSend(record.history);
   const ours = new Set([START_MESSAGE, ...record.uploads.map(uploadMessage)]);
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
     if (message.role !== 'user') continue;
-    // この送信で足したユーザーの発言は、appendUser と tool_result のどちらも配列で入れている
-    const content = (message.content as BetaContentBlockParam[]).flatMap(
-      (block): BetaContentBlockParam[] => {
-        if (block.type === 'text') return ours.has(block.text) ? [block] : [];
-        if (block.type === 'tool_result' && block.tool_use_id === answerId) {
-          return [{ ...block, content: UNANSWERED }];
-        }
-        return [block];
-      },
-    );
+    const blocks: BetaContentBlockParam[] =
+      typeof message.content === 'string'
+        ? [{ type: 'text', text: message.content }]
+        : message.content;
+    const content = blocks.flatMap((block): BetaContentBlockParam[] => {
+      if (block.type === 'text') return ours.has(block.text) ? [block] : [];
+      if (block.type === 'tool_result' && block.tool_use_id === answerId) {
+        return [{ ...block, content: UNANSWERED }];
+      }
+      return [block];
+    });
     message.content = content.length > 0 ? content : [withdrawn];
   }
+  // 画面の質問も、答えずに先へ進んだものとして表示する
+  const item = record.timeline.findLast((t) => t.kind === 'question' && t.question.id === answerId);
+  if (item?.kind === 'question') item.answer = null;
   // 最後が取り消した発言だけなら、返答を待つ発言として残す意味は無い
   const last = record.history.at(-1);
   if (last?.role === 'user' && JSON.stringify(last.content) === JSON.stringify([withdrawn])) {
@@ -235,10 +261,6 @@ export async function runTurn(
   deps: AgentDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
-  // 断られたときに外す範囲。前の送信が失敗して発言で終わっていれば、そこへまとめて送る
-  const from =
-    record.history.at(-1)?.role === 'user' ? record.history.length - 1 : record.history.length;
-  const answerId = record.pendingToolUseId;
   appendUser(record, userBlocks(record, input));
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
@@ -279,7 +301,7 @@ export async function runTurn(
       wrote = true;
     }
     if (response.stop_reason === 'refusal') {
-      dropRefused(record, from, answerId, kept);
+      dropRefused(record, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
       return record;
     }
