@@ -121,9 +121,9 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
 }
 
 /**
- * この送信の発言を、会話の最後のユーザーの発言にまとめて入れるか。ブロックの配列の発言（失敗した送信や、断られた後に残した
- * ツールの結果）にはまとめる。文字列で保存された発言は、再送を待っている（その発言の送信が失敗した）ときだけまとめ、
- * それ以外は前の送信の発言として残す（断られたときに一緒に外さない）
+ * この送信の発言をまとめて入れる、会話の最後のユーザーの発言（まとめないなら undefined）。
+ * ブロックの配列の発言（失敗した送信や、断られた後に残したツールの結果）にはいつもまとめる。文字列で保存された発言には、
+ * 再送を待っている（その発言の送信が失敗した）ときだけまとめ、それ以外は前の送信の発言として残す（断られたときに一緒に外さない）
  */
 function mergeTarget(record: ProjectRecord) {
   const last = record.history.at(-1);
@@ -131,7 +131,7 @@ function mergeTarget(record: ProjectRecord) {
   return Array.isArray(last.content) || record.needsRetry ? last : undefined;
 }
 
-/** 前の送信が失敗して会話がユーザーの発言で終わっているときは、続けて送った内容をそこへまとめる */
+/** この送信の発言を会話に足す。まとめる先（mergeTarget）があればそこへ、無ければ新しい発言として足す */
 function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
   const last = mergeTarget(record);
   if (last) {

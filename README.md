@@ -140,7 +140,7 @@ PR と `main` への push で `.github/workflows/ci.yml` が動く。
 
 | 脆弱性 | 対象 | 除外する理由 | 外す条件 |
 | --- | --- | --- | --- |
-| GHSA-mrhx-c7xc-m3w5（high） | zod < 4.6.6 | チャットの質問カードに使う A2UI（0.17.0）が zod 3 の内部を前提にしており、zod 4 では送信ボタンが動かない。内容は、上限つきの巨大な配列を検証させるとメモリを使い果たすもの。zod で検証する値は、A2UI の質問（サーバーが組み立てる）、API の入力（`src/lib/projects/requests.ts`）、Claude のツールの入力（`src/lib/chat/tools.ts`・`src/lib/ar360/config.ts`。大きさは Claude の返答の上限 max_tokens で決まる）、`project.json`（`src/lib/projects/store.ts`。このアプリが書く）。このうち他人が値を選べるのは API だけで、API は同じマシンのこのアプリの画面からの依頼しか受け付けない（Host と Origin の検査、開発サーバーは localhost だけで待ち受け）。本文は 11 MB まで（`next.config.ts`）、配列の件数と文字数も検証で上限を付けている | A2UI が zod 4 に対応したら、zod を上げてこの除外を外す（`.github/dependabot.yml` の zod の ignore も外す） |
+| GHSA-mrhx-c7xc-m3w5（high） | zod < 4.6.6 | チャットの質問カードに使う A2UI（0.17.0）が zod 3 の内部を前提にしており、zod 4 では送信ボタンが動かない。内容は、上限つきの巨大な配列を検証させるとメモリを使い果たすもの。zod で検証する値は、A2UI の質問（サーバーが組み立てる）、API の入力（`src/lib/projects/requests.ts`）、Claude のツールの入力（`src/lib/chat/tools.ts`・`src/lib/ar360/config.ts`。大きさは Claude の返答の上限 max_tokens で決まる）、`project.json`（`src/lib/projects/store.ts`。このアプリが書く）。このうち他人が値を選べるのは API だけで、API は同じマシンのこのアプリの画面からの依頼しか受け付けない（Host と Origin の検査、開発サーバーは localhost だけで待ち受け）。入力の大きさを抑えているのは本文の上限 11 MB（`next.config.ts`）だけ（配列の件数の上限はこの脆弱性の対象そのものなので、対策にはならない） | A2UI が zod 4 に対応したら、zod を上げてこの除外を外す（`.github/dependabot.yml` の zod の ignore も外す） |
 
 ### 開発の流れ
 
