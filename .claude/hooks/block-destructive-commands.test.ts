@@ -31,6 +31,8 @@ describe('block-destructive-commands', () => {
       ['git push origin main', 'main への直接 push'],
       ['git push origin master', 'master への直接 push'],
       ['git push origin HEAD:main', 'main への直接 push'],
+      ['git push origin "main"', 'main への直接 push'],
+      ["git push origin 'HEAD:main'", 'main への直接 push'],
       ['git push origin feat:refs/heads/main', 'main への直接 push'],
       ['git push origin refs/heads/main', 'main への直接 push'],
       ['git push -u origin feat main', 'main への直接 push'],

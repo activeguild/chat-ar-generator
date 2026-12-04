@@ -3,10 +3,6 @@
     "reason": "Host ヘッダが無いときの既定値。LOCAL_HOSTS には空文字も 'Stryker was here!' も入っていないので、どちらでも false になり観測できない",
     "where": "src/lib/server/localOnly.ts:9:47 '' -> 'Stryker was here!'"
   },
-  "201y0x2guvv": {
-    "reason": "本文を JSON として読めなかったときの値。parseMessageRequest は null も undefined もオブジェクトでないとして null を返し、どちらも 400 になるので観測できない",
-    "where": "src/app/api/projects/[id]/messages/route.ts:12:70 null -> undefined"
-  },
   "9f62kfqd90": {
     "reason": "Bash 以外の操作に割り当てるスクリプト名の一覧。空でなくても、中身が検証のスクリプト名（lint / typecheck / test:coverage / check）と一致しない限り判定は変わらない。ミュータントの値は固定の文字列なので、どの入力でも観測できない",
     "where": ".claude/hooks/require-verification.ts:113:9 [] -> [\"Stryker was here!\"]"
@@ -14,9 +10,5 @@
   "bffoee5ki8": {
     "reason": "状態ファイルを読めないときの早期 return。空にしても value は undefined のまま末尾の return { state: 'starting' } に落ち、戻り値は同じになるので観測できない",
     "where": "src/lib/server/lanStatus.ts:32:11 { return { state: 'starting' }; } -> {}"
-  },
-  "ds57cps3r5": {
-    "reason": "フォームとして読めなかったときの値。null でも undefined でも form?.get は undefined になり、File でないとして 400 を返すので観測できない",
-    "where": "src/app/api/projects/[id]/assets/route.ts:12:53 null -> undefined"
   }
 }

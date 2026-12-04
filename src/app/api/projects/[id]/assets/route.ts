@@ -9,7 +9,10 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id } = await params;
-  const form = await request.formData().catch(() => null);
+  const form = await request.formData().catch((cause: unknown) => {
+    console.error(cause);
+    return null;
+  });
   const file = form?.get('file');
   if (!(file instanceof File)) return errorResponse(400, SERVICE_MESSAGES.badImage);
   const data = Buffer.from(await file.arrayBuffer());

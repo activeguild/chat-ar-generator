@@ -161,6 +161,13 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
   });
 
+  it('文を出さずに書き出しだけで始まったプロジェクトも、開始を送り直さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(project({ publishedVersion: 1, timeline: [] }));
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByTitle('AR のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=1');
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('質問に答える', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     vi.mocked(sendMessage).mockResolvedValue(

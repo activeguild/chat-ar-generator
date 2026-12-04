@@ -42,7 +42,10 @@ async function request<T>(
     console.error(error);
     throw new ApiError(NETWORK_ERROR, null);
   }
-  const body: unknown = await response.json().catch(() => null);
+  const body: unknown = await response.json().catch((cause: unknown) => {
+    console.error(cause);
+    return null;
+  });
   if (response.ok && body !== null) return body as T;
   const message = (body as { error?: unknown } | null)?.error;
   throw new ApiError(typeof message === 'string' ? message : NETWORK_ERROR, response.status);

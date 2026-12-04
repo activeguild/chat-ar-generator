@@ -9,7 +9,12 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id } = await params;
-  const input = parseMessageRequest(await request.json().catch(() => null));
+  const input = parseMessageRequest(
+    await request.json().catch((cause: unknown) => {
+      console.error(cause);
+      return null;
+    }),
+  );
   if (input === null) return errorResponse(400, '送信の形が正しくありません');
   return resultResponse(
     await projectService().send(id, input),

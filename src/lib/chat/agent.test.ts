@@ -620,7 +620,64 @@ describe('runTurn', () => {
     expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.refusal }]);
     expect(MESSAGES.refusal).toBe('この依頼には応えられませんでした。内容を変えて送ってください');
     expect(result.needsRetry).toBe(false);
-    expect(result.history).toHaveLength(2);
+    // 断られた返答と、それを招いた発言は会話から外す（残すと次の依頼も断られるか、空の返答で 400 になる）
+    expect(result.history).toEqual([]);
+  });
+
+  it('断られた後に送った発言は、断られた依頼を含めずに送る', async () => {
+    const { deps: d, calls } = deps([message([], 'refusal'), message([text('了解')])]);
+    const asked = await runTurn(questionedProject(), { kind: 'text', text: 'だめな依頼' }, d);
+    // 質問への答え（tool_result）は ask_user と対で必要なので残し、文だけ外す
+    expect(asked.history.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: 'だめな依頼' },
+      ],
+    });
+    const second = await runTurn(asked, { kind: 'text', text: '別の依頼' }, d);
+    expect(calls[1]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: 'だめな依頼' },
+        { type: 'text', text: '別の依頼' },
+      ],
+    });
+    expect(second.timeline.at(-1)).toEqual({ kind: 'assistant', text: '了解' });
+
+    const fresh = await runTurn(
+      project({
+        history: [
+          { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+          { role: 'assistant', content: [text('こんにちは') as never] },
+        ],
+      }),
+      { kind: 'text', text: 'だめな依頼' },
+      deps([message([text('できません')], 'refusal')]).deps,
+    );
+    expect(fresh.history).toEqual([
+      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+      { role: 'assistant', content: [text('こんにちは')] },
+    ]);
+  });
+
+  it('書き出しの後に中身の無い返答が来ても、空の返答は会話に残さない', async () => {
+    const { deps: d, calls } = deps([
+      message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      message([]),
+      message([text('了解')]),
+    ]);
+    const first = await runTurn(project(), { kind: 'start' }, d);
+    expect(first.publishedVersion).toBe(1);
+    expect(first.needsRetry).toBe(false);
+    expect(first.history.some((m) => Array.isArray(m.content) && m.content.length === 0)).toBe(
+      false,
+    );
+    await runTurn(first, { kind: 'text', text: '次へ' }, d);
+    expect(calls[2]?.messages.some((m) => Array.isArray(m.content) && m.content.length === 0)).toBe(
+      false,
+    );
   });
 
   it('複数の文は改行でつないで 1 つの吹き出しにする', async () => {
@@ -710,6 +767,15 @@ describe('runTurn', () => {
     ]);
     expect(retried.timeline.at(-1)).toEqual({ kind: 'assistant', text: 'こんにちは' });
     expect(retried.needsRetry).toBe(false);
+  });
+
+  it('思考だけの返答で終わったときも、その返答を会話から外して再送を促す', async () => {
+    const { deps: d } = deps([message([thinking])]);
+    const failed = await runTurn(project(), { kind: 'start' }, d);
+    expect(failed.needsRetry).toBe(true);
+    expect(failed.history).toEqual([
+      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+    ]);
   });
 
   it('書き出しだけで終わった返答は成功として扱う', async () => {

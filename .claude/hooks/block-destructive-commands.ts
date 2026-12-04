@@ -166,10 +166,10 @@ export function findViolation(
   const command = toolInput(input).command;
   if (typeof command !== 'string') return null;
 
-  const pushReason = pushViolation(command, getBranch);
+  const normalized = normalize(command);
+  const pushReason = pushViolation(normalized, getBranch);
   if (pushReason) return pushReason;
 
-  const normalized = normalize(command);
   const rule = RULES.find(({ pattern }) => pattern.test(normalized));
   return rule ? rule.reason : vercelViolation(normalized);
 }

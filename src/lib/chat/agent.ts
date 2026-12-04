@@ -187,6 +187,18 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
   };
 }
 
+/**
+ * 断られた返答と、それを招いた発言を会話から外す。残すと次の依頼も同じ文脈で断られる。
+ * ツールの結果は直前の呼び出しと対で要るので残し、文（ユーザーの発言）だけを外す
+ */
+function dropRefused(record: ProjectRecord, kept: boolean): void {
+  if (kept) record.history.pop();
+  // この回の依頼の直前には必ずユーザーの発言（appendUser か tool_result の配列）を足している
+  const last = record.history.at(-1) as { role: 'user'; content: BetaContentBlockParam[] };
+  last.content = last.content.filter((block) => block.type === 'tool_result');
+  if (last.content.length === 0) record.history.pop();
+}
+
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -225,11 +237,15 @@ export async function runTurn(
     // 途中で切れた返答はツールの呼び出しが壊れているので、会話に入れずにやり直してもらう
     if (response.stop_reason === 'max_tokens') return failTurn(record, MESSAGES.failed);
 
-    // 思考のブロックも含めて、返答の中身をそのまま会話に残す（次の依頼で一緒に送る必要がある）
-    record.history.push({
-      role: 'assistant',
-      content: response.content as BetaContentBlockParam[],
-    });
+    // 思考のブロックも含めて、返答の中身をそのまま会話に残す（次の依頼で一緒に送る必要がある）。
+    // 中身の無い返答は API が受け付けないので残さない
+    const kept = response.content.length > 0;
+    if (kept) {
+      record.history.push({
+        role: 'assistant',
+        content: response.content as BetaContentBlockParam[],
+      });
+    }
     const text = response.content
       .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
       .filter((t) => t.length > 0)
@@ -239,6 +255,7 @@ export async function runTurn(
       wrote = true;
     }
     if (response.stop_reason === 'refusal') {
+      dropRefused(record, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
       return record;
     }
@@ -280,7 +297,7 @@ export async function runTurn(
     if (results.length === 0) {
       if (wrote || record.publishedVersion > publishedBefore) return record;
       // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする
-      record.history.pop();
+      if (kept) record.history.pop();
       return failTurn(record, MESSAGES.failed);
     }
     record.history.push({ role: 'user', content: results });

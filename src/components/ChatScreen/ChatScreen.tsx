@@ -38,6 +38,7 @@ const messageOf = (error: unknown) =>
 function shouldStart(project: ProjectView): boolean {
   return (
     project.timeline.length === 0 &&
+    project.publishedVersion === 0 &&
     project.pendingQuestion === null &&
     !project.needsRetry &&
     !project.waiting &&

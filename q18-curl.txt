@@ -1,0 +1,7 @@
+--- create (CLAUDE_BACKEND=claude-code, pnpm start)
+backend api id a198ac0f-ce9b-444c-9fa4-d16a04d3e32d
+--- LAN 3000
+000 Failed to connect to 192.0.2.2 port 3000 after 0 ms: Couldn't connect to server
+000 Failed to connect to 192.0.2.2 port 3000 after 0 ms: Couldn't connect to server
+--- health
+{"status":"ok","environment":"local","version":"local"}
