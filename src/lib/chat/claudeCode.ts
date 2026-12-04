@@ -251,6 +251,10 @@ export async function runClaudeCodeTurn(
         if (message.error !== undefined) {
           if (AUTH_ERRORS.has(message.error)) authFailed = true;
           else failed = true;
+          // エラーの返答の文は SDK が作る英語の説明（例 "Failed to authenticate. API Error: 401"）で、
+          // Claude の発言ではない。原因はログに残し、画面には定型の案内だけを出す
+          console.error(message.message.content);
+          continue;
         }
         const text = message.message.content
           .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))

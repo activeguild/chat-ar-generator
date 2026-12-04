@@ -535,6 +535,25 @@ describe('runClaudeCodeTurn', () => {
     expect(result.retryPrompt).toBe(START_MESSAGE);
   });
 
+  it('エラーの返答に入っている SDK の英語の説明は、Claude の発言として出さない', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { sdk } = fakeSdk(() =>
+      reply({
+        type: 'assistant',
+        session_id: 's1',
+        error: 'authentication_failed',
+        message: {
+          content: [{ type: 'text', text: 'Failed to authenticate. API Error: 401 stub failure' }],
+        },
+      }),
+    );
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(result.timeline).toEqual([{ kind: 'error', text: CLAUDE_CODE_MESSAGES.credentials }]);
+    expect(log).toHaveBeenCalledWith([
+      { type: 'text', text: 'Failed to authenticate. API Error: 401 stub failure' },
+    ]);
+  });
+
   it('Claude Code を起動できないときも、ログインの案内を出して再送を促す', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const cause = new Error('spawn failed');
@@ -592,6 +611,7 @@ describe('runClaudeCodeTurn', () => {
     );
     const fourth = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(errorWithText.sdk));
     expect(fourth.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(fourth.timeline.some((item) => item.kind === 'assistant')).toBe(false);
     expect(fourth.needsRetry).toBe(true);
 
     const resultAfterText = fakeSdk(() =>
