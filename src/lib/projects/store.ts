@@ -14,6 +14,8 @@ export type ProjectRecord = ProjectData & {
   pendingToolUseId: string | null;
   /** Claude Code の経路で続ける会話の ID（Claude Code が会話を保存している） */
   sessionId: string | null;
+  /** Claude Code の経路で、失敗したときに「再送」で送り直す内容 */
+  retryPrompt: string | null;
 };
 
 const QuestionSchema = z.object({
@@ -65,6 +67,7 @@ const ProjectRecordSchema = z.object({
   ),
   pendingToolUseId: z.string().nullable(),
   sessionId: z.string().nullable().default(null),
+  retryPrompt: z.string().nullable().default(null),
 });
 
 /** project.json が JSON として壊れている、または形が違う */
@@ -83,6 +86,7 @@ export function toData(record: ProjectRecord): ProjectData {
     pendingToolResults: _r,
     pendingToolUseId: _u,
     sessionId: _s,
+    retryPrompt: _p,
     ...view
   } = record;
   return view;
@@ -148,6 +152,7 @@ export function createProjectStore(root: string) {
         pano: null,
         backend,
         sessionId: null,
+        retryPrompt: null,
       };
       await write(record);
       return record;

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import type { Ar360Config } from '../ar360/config';
 import type { AgentDeps } from '../chat/agent';
 import { createProjectStore } from '../projects/store';
@@ -46,7 +47,13 @@ beforeEach(async () => {
     reply([{ type: 'text', text: 'はい' }]),
   );
   const paths = defaultPaths(process.cwd());
-  service = createProjectService({ ...paths, root, createMessage, backend: 'api' });
+  service = createProjectService({
+    ...paths,
+    root,
+    createMessage,
+    claudeCodeSdk: fakeClaudeCodeSdk().sdk,
+    backend: 'api',
+  });
 });
 
 afterEach(async () => {
@@ -157,6 +164,7 @@ describe('projectService', () => {
       ...defaultPaths(process.cwd()),
       root,
       createMessage,
+      claudeCodeSdk: fakeClaudeCodeSdk().sdk,
       backend: 'claude-code',
     });
     const made = await cc.create();
@@ -297,5 +305,37 @@ describe('projectService', () => {
     expect(MAX_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
     await expect(readdir(join(root, 'data', 'projects', id, 'assets'))).rejects.toThrow();
     expect((await service.upload(id, png(2, 1, MAX_UPLOAD_BYTES))).ok).toBe(true);
+  });
+
+  it('Claude Code の経路のプロジェクトは Claude Code で会話を進め、専用のフォルダで動かす', async () => {
+    const { sdk, query } = fakeClaudeCodeSdk([
+      { type: 'system', subtype: 'init', session_id: 'session-1' },
+      {
+        type: 'assistant',
+        session_id: 'session-1',
+        message: { content: [{ type: 'text', text: 'Claude Code です' }] },
+      },
+      { type: 'result', subtype: 'success', session_id: 'session-1', is_error: false },
+    ]);
+    const cc = createProjectService({
+      ...defaultPaths(process.cwd()),
+      root,
+      createMessage,
+      claudeCodeSdk: sdk,
+      backend: 'claude-code',
+    });
+    const { id } = await cc.create();
+    const result = await cc.send(id, { kind: 'start' });
+    expect(result.ok && result.value.timeline).toEqual([
+      { kind: 'assistant', text: 'Claude Code です' },
+    ]);
+    expect(createMessage).not.toHaveBeenCalled();
+    const workDir = join(root, 'data', 'claude-code');
+    expect(query.mock.calls[0]?.[0].options.cwd).toBe(workDir);
+    expect((await readdir(join(root, 'data'))).sort()).toEqual(['claude-code', 'projects']);
+    const saved = JSON.parse(
+      await readFile(join(root, 'data', 'projects', id, 'project.json'), 'utf8'),
+    );
+    expect(saved.sessionId).toBe('session-1');
   });
 });

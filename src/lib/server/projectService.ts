@@ -1,6 +1,9 @@
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Ar360Config } from '../ar360/config';
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
+import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import { imageInfo } from '../images/imageInfo';
 import {
   createProjectStore,
@@ -35,7 +38,10 @@ export type ServiceOptions = {
   root: string;
   runtimeDir: string;
   threeDir: string;
+  /** API の経路で Claude に依頼する */
   createMessage: AgentDeps['createMessage'];
+  /** Claude Code の経路で使う Agent SDK */
+  claudeCodeSdk: ClaudeCodeSdk;
   /** いま使う経路。プロジェクトはこの経路で作り、別の経路で作ったものは続けられない */
   backend: ClaudeBackend;
 };
@@ -97,17 +103,27 @@ export function createProjectService(options: ServiceOptions) {
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
     const pano = record.pano === null ? null : store.assetPath(id, record.pano.file);
-    const next = await runTurn(record, input, {
-      createMessage: options.createMessage,
-      publish: (config) =>
-        publishAr360({
-          config,
-          outputDir: store.outputDir(id),
-          runtimeDir: options.runtimeDir,
-          threeDir: options.threeDir,
-          pano,
-        }),
-    });
+    const publish = (config: Ar360Config) =>
+      publishAr360({
+        config,
+        outputDir: store.outputDir(id),
+        runtimeDir: options.runtimeDir,
+        threeDir: options.threeDir,
+        pano,
+      });
+    let next: ProjectRecord;
+    if (record.backend === 'api') {
+      next = await runTurn(record, input, { createMessage: options.createMessage, publish });
+    } else {
+      // Claude Code はこのフォルダに結びつけて会話を保存する（続きの resume にも同じフォルダが要る）
+      const workDir = join(options.root, 'data', 'claude-code');
+      await mkdir(workDir, { recursive: true });
+      next = await runClaudeCodeTurn(record, input, {
+        sdk: options.claudeCodeSdk,
+        publish,
+        workDir,
+      });
+    }
     const saved = await store.save(next);
     // 返したあとでロックが外れる。返す内容は「返答を待っていない」状態にする
     return { ...toView(saved), waiting: false };

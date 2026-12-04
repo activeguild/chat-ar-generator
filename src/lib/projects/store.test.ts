@@ -46,6 +46,7 @@ describe('createProjectStore', () => {
       pano: null,
       backend: 'claude-code',
       sessionId: null,
+      retryPrompt: null,
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -94,9 +95,14 @@ describe('createProjectStore', () => {
   it('経路と会話の ID が無い古いプロジェクトは API の経路・会話の ID なしとして読む', async () => {
     const store = createProjectStore(root);
     const p = await store.create('claude-code');
-    const { backend: _b, sessionId: _s, ...old } = p;
+    const { backend: _b, sessionId: _s, retryPrompt: _p, ...old } = p;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
-    expect(await store.get(p.id)).toEqual({ ...p, backend: 'api', sessionId: null });
+    expect(await store.get(p.id)).toEqual({
+      ...p,
+      backend: 'api',
+      sessionId: null,
+      retryPrompt: null,
+    });
   });
 
   it('設定・質問・画像・会話の入ったプロジェクトも読み戻せる', async () => {
@@ -141,6 +147,7 @@ describe('createProjectStore', () => {
       needsRetry: true,
       pano: { file: 'pano.jpg', width: 4096, height: 2048 },
       sessionId: 'session-1',
+      retryPrompt: '森',
     };
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(full));
     expect(await store.get(p.id)).toEqual(full);
@@ -263,6 +270,7 @@ describe('toData', () => {
     expect(view).not.toHaveProperty('pendingToolResults');
     expect(view).not.toHaveProperty('pendingToolUseId');
     expect(view).not.toHaveProperty('sessionId');
+    expect(view).not.toHaveProperty('retryPrompt');
     expect(view).toEqual({
       id: p.id,
       createdAt: p.createdAt,

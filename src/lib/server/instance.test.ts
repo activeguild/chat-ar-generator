@@ -19,9 +19,24 @@ vi.mock('@anthropic-ai/sdk', async (importOriginal) => ({
   },
 }));
 
+const query = vi.fn(() =>
+  (async function* () {
+    yield {
+      type: 'assistant',
+      session_id: 's1',
+      message: { content: [{ type: 'text', text: 'Claude Code です' }] },
+    };
+  })(),
+);
+vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
+  query,
+  tool: (name: string) => ({ name }),
+  createSdkMcpServer: (options: object) => options,
+}));
+
 const root = await mkdtemp(join(tmpdir(), 'instance-'));
 vi.spyOn(process, 'cwd').mockReturnValue(root);
-const { CLAUDE_TIMEOUT_MS, projectService } = await import('./instance');
+const { CLAUDE_TIMEOUT_MS, createDefaultService, projectService } = await import('./instance');
 
 afterAll(async () => {
   await rm(root, { recursive: true, force: true });
@@ -34,8 +49,9 @@ describe('projectService', () => {
   });
 
   it('Claude への依頼は 120 秒で打ち切るクライアントで送る', async () => {
-    const service = projectService();
+    const service = createDefaultService(root, { NODE_ENV: 'development', CLAUDE_BACKEND: 'api' });
     const created = await service.create();
+    expect(created.backend).toBe('api');
     const result = await service.send(created.id, { kind: 'start' });
     expect(result.ok && result.value.timeline).toEqual([{ kind: 'assistant', text: 'こんにちは' }]);
     expect(constructed).toEqual([{ timeout: 120_000, maxRetries: 1 }]);
@@ -44,5 +60,24 @@ describe('projectService', () => {
     expect(create.mock.calls[0]?.[0]).toMatchObject({ model: 'claude-opus-5-5' });
     // 送信全体の締め切りの signal を SDK に渡し、締め切りで依頼そのものを止める
     expect(create.mock.calls[0]?.[1]).toEqual({ signal: expect.any(AbortSignal) });
+  });
+
+  it('開発サーバーでは Claude Code の経路で動かす', async () => {
+    const service = createDefaultService(root, { NODE_ENV: 'development' });
+    const created = await service.create();
+    expect(created.backend).toBe('claude-code');
+    const result = await service.send(created.id, { kind: 'start' });
+    expect(result.ok && result.value.timeline).toEqual([
+      { kind: 'assistant', text: 'Claude Code です' },
+    ]);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('本番のビルドでは API の経路', async () => {
+    const service = createDefaultService(root, {
+      NODE_ENV: 'production',
+      CLAUDE_BACKEND: 'claude-code',
+    });
+    expect((await service.create()).backend).toBe('api');
   });
 });

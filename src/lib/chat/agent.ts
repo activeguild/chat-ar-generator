@@ -50,6 +50,17 @@ export class TurnInputError extends Error {}
 
 const UNANSWERED = '（ユーザーはこの質問には答えず、次のメッセージを送りました）';
 
+/** 360 度画像をアップロードしたことを Claude に伝える文（API と Claude Code の両方の経路で使う） */
+export function uploadMessage(pano: PanoImage): string {
+  const { file, width, height } = pano;
+  return `ユーザーが 360 度画像をアップロードしました（ファイル名 ${file}、${width}×${height}）。背景に使う場合は background を { "type": "image", "file": "${file}" } にしてください。`;
+}
+
+/** タイムラインに出す、アップロードしたことの知らせ */
+export function uploadNotice(pano: PanoImage): string {
+  return `360 度画像（${pano.width}×${pano.height}）をアップロードしました`;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -92,20 +103,12 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       record.timeline.push({ kind: 'user', text: answer });
       return takePending(record, answer);
     }
-    case 'upload': {
-      const { file, width, height } = input.pano;
-      record.timeline.push({
-        kind: 'notice',
-        text: `360 度画像（${width}×${height}）をアップロードしました`,
-      });
+    case 'upload':
+      record.timeline.push({ kind: 'notice', text: uploadNotice(input.pano) });
       return [
         ...takePending(record, UNANSWERED),
-        {
-          type: 'text',
-          text: `ユーザーが 360 度画像をアップロードしました（ファイル名 ${file}、${width}×${height}）。背景に使う場合は background を { "type": "image", "file": "${file}" } にしてください。`,
-        },
+        { type: 'text', text: uploadMessage(input.pano) },
       ];
-    }
     case 'retry':
       if (!record.needsRetry) throw new TurnInputError('やり直す返答はありません');
       return [];
@@ -123,7 +126,7 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
 }
 
 /** 画像の背景は、アップロードし直して種類（JPEG / PNG）が変わっていても最新の画像を指すようにする */
-function withLatestPano(config: Ar360Config, pano: PanoImage | null): Ar360Config {
+export function withLatestPano(config: Ar360Config, pano: PanoImage | null): Ar360Config {
   if (config.background.type !== 'image' || pano === null) return config;
   return { ...config, background: { type: 'image', file: pano.file } };
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
 import { vi } from 'vitest';
 import { createProjectService, defaultPaths } from '../src/lib/server/projectService';
+import { fakeClaudeCodeSdk } from './fakeClaudeCodeSdk';
 
 export const reply = (content: unknown[], stop_reason = 'end_turn') =>
   ({ content, stop_reason }) as unknown as BetaMessage;
@@ -16,6 +17,7 @@ export async function makeService() {
     ...defaultPaths(process.cwd()),
     root,
     createMessage,
+    claudeCodeSdk: fakeClaudeCodeSdk().sdk,
     backend: 'api',
   });
   return {

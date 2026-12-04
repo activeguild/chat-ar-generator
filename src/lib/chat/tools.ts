@@ -104,7 +104,7 @@ export const TOOLS: BetaTool[] = [
   },
 ];
 
-const QuestionInput = z.object({
+export const QuestionInput = z.object({
   text: z.string().min(1).max(200),
   options: z
     .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))

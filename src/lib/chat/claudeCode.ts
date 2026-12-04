@@ -1,0 +1,265 @@
+import { randomUUID } from 'node:crypto';
+import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
+import { type Ar360Config, Ar360ConfigSchema, parseAr360Config } from '../ar360/config';
+import type { ProjectRecord } from '../projects/store';
+import type { Question } from '../projects/types';
+import { formatAnswer } from './a2ui';
+import {
+  MAX_CALLS_PER_TURN,
+  MAX_CONFIG_ERRORS,
+  MESSAGES,
+  MODEL,
+  TURN_TIMEOUT_MS,
+  type TurnInput,
+  TurnInputError,
+  uploadMessage,
+  uploadNotice,
+  withLatestPano,
+} from './agent';
+import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
+
+/**
+ * 手元にインストールした Claude Code（ログイン中のアカウント）を通して会話を進める経路。
+ * 開発者本人のローカル開発専用（claude.ai のログインを他人向けの製品で使わせることは認められていない）
+ */
+export type ClaudeCodeSdk = Pick<typeof ClaudeAgentSdk, 'query' | 'tool' | 'createSdkMcpServer'>;
+
+export type ClaudeCodeDeps = {
+  sdk: ClaudeCodeSdk;
+  publish: (config: Ar360Config) => Promise<void>;
+  /** Claude Code を動かすフォルダ。会話はこのフォルダに結びついて保存され、resume でも同じフォルダが要る */
+  workDir: string;
+  /** Claude Code に渡す環境変数（既定は process.env） */
+  env?: Record<string, string | undefined>;
+  /** テストで短くするためのもの。既定は TURN_TIMEOUT_MS */
+  turnTimeoutMs?: number;
+};
+
+const SERVER = 'ar';
+
+export const CLAUDE_CODE_TOOLS = {
+  askUser: `mcp__${SERVER}__${ASK_USER}`,
+  setArConfig: `mcp__${SERVER}__${SET_AR_CONFIG}`,
+} as const;
+
+export const CLAUDE_CODE_PROMPT = `${SYSTEM_PROMPT}
+
+## この環境の道具
+- ask_user と set_ar_config 以外の道具（ファイルの読み書き・コマンドの実行・Web の取得など）は使えません
+- ask_user を呼んだら、その返答はそこで終わります。ユーザーの回答は次のメッセージで届きます。1 回の返答で ask_user は 1 回だけ、最後に呼んでください`;
+
+export const CLAUDE_CODE_MESSAGES = {
+  credentials:
+    'Claude Code を使えませんでした。ターミナルで `claude` を実行してログインしてから、再送してください',
+} as const;
+
+const ASKED = '質問を画面に出しました。ユーザーの回答は次のメッセージで届きます。';
+const BAD_QUESTION =
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。';
+const ONE_QUESTION = '1 回の返答で出せる質問は 1 つだけです。';
+// ログインしていない・認証が切れたときに Claude Code が出す文（https://code.claude.com/docs/en/errors.md）
+const NOT_LOGGED_IN = /not logged in|please run \/login|invalid api key|authentication/i;
+const AUTH_ERRORS = new Set(['authentication_failed', 'oauth_org_not_allowed']);
+
+type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
+const ok = (text: string): ToolResult => ({ content: [{ type: 'text', text }] });
+const error = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
+
+function answerPrompt(question: Question, answer: string): string {
+  return `質問「${question.text}」への回答: ${answer}`;
+}
+
+/** 保留中の質問への回答を記録して、質問を閉じる。回答しなかったときは answer を null のままにする */
+function closeQuestion(record: ProjectRecord, answer: string | null): Question | null {
+  const question = record.pendingQuestion;
+  if (question === null) return null;
+  const item = record.timeline.findLast((t) => t.kind === 'question');
+  if (item?.kind === 'question' && answer !== null) item.answer = answer;
+  record.pendingQuestion = null;
+  record.pendingToolUseId = null;
+  return question;
+}
+
+/** 入力をタイムラインに記録し、Claude Code に送る文を返す */
+function promptFor(record: ProjectRecord, input: TurnInput): string {
+  switch (input.kind) {
+    case 'start':
+      if (record.sessionId !== null) throw new TurnInputError('会話はもう始まっています');
+      return START_MESSAGE;
+    case 'text': {
+      const text = input.text.trim();
+      if (text.length === 0) throw new TurnInputError('メッセージが空です');
+      record.timeline.push({ kind: 'user', text });
+      const question = closeQuestion(record, text);
+      return question === null ? text : answerPrompt(question, text);
+    }
+    case 'answer': {
+      const question = record.pendingQuestion;
+      if (question === null || question.id !== input.questionId) {
+        throw new TurnInputError('この質問にはもう答えられません');
+      }
+      const answer = formatAnswer(question, input);
+      if (answer === null) throw new TurnInputError('選択肢を選ぶか、自由に書いてください');
+      record.timeline.push({ kind: 'user', text: answer });
+      closeQuestion(record, answer);
+      return answerPrompt(question, answer);
+    }
+    case 'upload': {
+      record.timeline.push({ kind: 'notice', text: uploadNotice(input.pano) });
+      const skipped = closeQuestion(record, null);
+      const note =
+        skipped === null
+          ? ''
+          : `（ユーザーは質問「${skipped.text}」には答えず、次のメッセージを送りました）\n`;
+      return `${note}${uploadMessage(input.pano)}`;
+    }
+    case 'retry':
+      if (!record.needsRetry || record.retryPrompt === null) {
+        throw new TurnInputError('やり直す返答はありません');
+      }
+      return record.retryPrompt;
+  }
+}
+
+function failTurn(record: ProjectRecord, text: string): ProjectRecord {
+  record.timeline.push({ kind: 'error', text });
+  record.needsRetry = true;
+  return record;
+}
+
+/**
+ * ユーザーの入力を 1 つ受け取り、Claude Code が質問を出すか返答を終えるまで会話を進める。
+ * 渡したプロジェクトは変えず、進めた後のプロジェクトを返す（保存は呼び出し側）
+ */
+export async function runClaudeCodeTurn(
+  original: ProjectRecord,
+  input: TurnInput,
+  deps: ClaudeCodeDeps,
+): Promise<ProjectRecord> {
+  const record = structuredClone(original);
+  const prompt = promptFor(record, input);
+  record.retryPrompt = prompt;
+  record.needsRetry = false;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
+  let asked = false;
+  let configErrors = 0;
+
+  const askUser = deps.sdk.tool(
+    ASK_USER,
+    TOOLS[0]?.description as string,
+    QuestionInput.shape,
+    async (args) => {
+      if (asked) return error(ONE_QUESTION);
+      const question = parseQuestion(randomUUID(), args);
+      if (question === null) return error(BAD_QUESTION);
+      asked = true;
+      record.pendingQuestion = question;
+      record.pendingToolUseId = question.id;
+      record.timeline.push({ kind: 'question', question, answer: null });
+      return ok(ASKED);
+    },
+  );
+
+  const configError = (text: string): ToolResult => {
+    configErrors += 1;
+    // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
+    if (configErrors > MAX_CONFIG_ERRORS) controller.abort();
+    return error(text);
+  };
+  const setArConfig = deps.sdk.tool(
+    SET_AR_CONFIG,
+    TOOLS[1]?.description as string,
+    Ar360ConfigSchema.shape,
+    async (args) => {
+      const parsed = parseAr360Config(args);
+      if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
+      const config = withLatestPano(parsed.config, record.pano);
+      try {
+        await deps.publish(config);
+      } catch (cause) {
+        console.error(cause);
+        return configError(
+          `書き出せませんでした: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      }
+      record.config = config;
+      record.title = config.title;
+      record.publishedVersion += 1;
+      return ok(
+        `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。`,
+      );
+    },
+  );
+
+  let authFailed = false;
+  let failed = false;
+  try {
+    const messages = deps.sdk.query({
+      prompt,
+      options: {
+        model: MODEL,
+        systemPrompt: CLAUDE_CODE_PROMPT,
+        thinking: { type: 'adaptive' },
+        effort: 'medium',
+        maxTurns: MAX_CALLS_PER_TURN,
+        // 組み込みの道具（ファイル・コマンド・Web）は使わせず、質問と設定の書き出しだけにする
+        tools: [],
+        allowedTools: [CLAUDE_CODE_TOOLS.askUser, CLAUDE_CODE_TOOLS.setArConfig],
+        permissionMode: 'dontAsk',
+        // このリポジトリの CLAUDE.md・設定・スキルを読み込ませない
+        settingSources: [],
+        mcpServers: {
+          [SERVER]: deps.sdk.createSdkMcpServer({ name: SERVER, tools: [askUser, setArConfig] }),
+        },
+        hooks: {
+          // 質問を出したら返答をそこで終え、ユーザーの回答を待つ
+          PostToolUse: [
+            {
+              matcher: CLAUDE_CODE_TOOLS.askUser,
+              hooks: [async () => (asked ? { continue: false } : {})],
+            },
+          ],
+        },
+        persistSession: true,
+        resume: record.sessionId ?? undefined,
+        cwd: deps.workDir,
+        // ログインしているアカウントで動かす（.env.local の API キーを Claude Code に使わせない）
+        env: { ...(deps.env ?? process.env), ANTHROPIC_API_KEY: undefined },
+        abortController: controller,
+      },
+    });
+    for await (const message of messages) {
+      if ('session_id' in message && typeof message.session_id === 'string') {
+        record.sessionId = message.session_id;
+      }
+      if (message.type === 'assistant') {
+        if (message.error !== undefined) {
+          if (AUTH_ERRORS.has(message.error)) authFailed = true;
+          else failed = true;
+        }
+        const text = message.message.content
+          .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
+          .filter((t) => t.length > 0)
+          .join('\n');
+        if (text.length > 0) record.timeline.push({ kind: 'assistant', text });
+      }
+      if (message.type === 'result' && message.subtype !== 'success') failed = true;
+    }
+  } catch (cause) {
+    console.error(cause);
+    if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
+    const text = cause instanceof Error ? cause.message : String(cause);
+    return failTurn(
+      record,
+      NOT_LOGGED_IN.test(text) ? CLAUDE_CODE_MESSAGES.credentials : MESSAGES.failed,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  if (authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
+  if (failed && !asked) return failTurn(record, MESSAGES.failed);
+  return record;
+}
