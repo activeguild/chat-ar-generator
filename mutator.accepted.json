@@ -1,0 +1,6 @@
+{
+  "9f62kfqd90": {
+    "reason": "Bash 以外の操作に割り当てるスクリプト名の一覧。空でなくても、中身が検証のスクリプト名（lint / typecheck / test:coverage / check）と一致しない限り判定は変わらない。ミュータントの値は固定の文字列なので、どの入力でも観測できない",
+    "where": ".claude/hooks/require-verification.ts:113:9 [] -> [\"Stryker was here!\"]"
+  }
+}

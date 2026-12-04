@@ -19,3 +19,91 @@
 - モーションセンサー・カメラなど、ユーザー操作が必要な許可を考慮する
 - まずはシンプルに始め、ローカルで検証を重ねる
 - 開発のハーネスは `activeguild/ar-studio` をベースにする
+
+## 開発
+
+### 必要なもの
+
+- Node.js 24 以上（`.node-version`）
+- pnpm（`package.json` の `packageManager` のバージョン。`corepack enable` で揃う）
+- Anthropic API の認証情報。次のどちらか
+  - `ant auth login`（Claude Console にブラウザでサインインする）
+  - `.env.local` に `ANTHROPIC_API_KEY` を書く（コミットしない）
+
+### 開発コマンド
+
+```bash
+pnpm install
+pnpm dev                # http://localhost:3000
+```
+
+| コマンド                               | 内容                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm lint` / `pnpm lint:fix`          | Biome（lint + format + 独自プラグイン）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
+| `pnpm typecheck`                       | 型チェック                                                                                      |
+| `pnpm test` / `pnpm test:coverage`     | テスト。`test:coverage` はカバレッジ 100% 未満で失敗                                            |
+| `pnpm mutation:diff` / `pnpm mutation` | ミューテーションテスト（`origin/main` との差分 / 全体）。生存 1 件で失敗。レポートは `.mutator/report/index.html` |
+| `pnpm build`                           | 本番ビルド（`next build`）                                                                      |
+| `pnpm check`                           | lint → typecheck → test:coverage → build                                                        |
+
+### 構成
+
+```
+src/app/         App Router（ページ・レイアウト・Route Handler の /api/*）
+src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
+src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
+src/styles/      _variables.scss がデザイントークン
+scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
+lint/            Biome のプラグイン（new Function の検出）
+mutators/        mutator のプラグイン
+design.md        UI デザイン仕様（いまは雛形）
+docs/specs/      機能要望から確定した仕様書（機能ごとに 1 ファイル。作り方は docs/specs/README.md）
+docs/learnings/  開発中の学び・気づき（1 件 1 ファイル。書き方は docs/learnings/README.md）
+CLAUDE.md        開発ルールと開発の流れ（AI エージェントも人も読む）
+.claude/         ルール・スキル・サブエージェント・フック（フックもテスト対象）
+data/            プロジェクトとチャットの履歴（ローカルに生成。コミットしない）
+output/          生成した AR ページ（ローカルに生成。コミットしない）
+```
+
+DB・外部ストレージ・エラー監視はまだ入れていない。デプロイもまだせず、ローカルで検証する。入れるときは `/spec` で決めてから足す。
+
+### 環境変数
+
+| 名前                | 用途                                                                    | 設定する場所                                      |
+| ------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
+| `ANTHROPIC_API_KEY` | サーバー側から Anthropic API を呼ぶためのキー（画面には渡さない）        | `.env.local`（`ant auth login` を使うなら不要）   |
+| `APP_ENVIRONMENT`   | `/api/health` の `environment`。ビルド時に埋め込む（未指定なら `local`） | 手元は不要                                        |
+| `APP_VERSION`       | `/api/health` の `version`（コミット SHA）。ビルド時に埋め込む（未指定なら `local`） | 手元は不要                           |
+
+実行時に使う環境変数を足したら、この表に名前と用途を書き、`.env.local`（コミットしない）に値を入れる。値はここに書かない。
+
+### ブランチと PR
+
+- ブランチは `main` だけ。作業ブランチから `main` 向けに PR を作る
+- `main` へのマージは人が行う（Claude はマージしない）
+
+### 品質ゲート（CI）
+
+PR と `main` への push で `.github/workflows/ci.yml` が動く。
+
+| ジョブ   | 内容                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| check    | lint / 型 / テスト（カバレッジ 100%）/ ビルド                                                     |
+| mutation | [mutator](https://github.com/mizchi/mutator)。PR は差分、push は全体。生存ミュータント 1 件で失敗 |
+| security | `pnpm audit`（high 以上）、gitleaks（秘密情報の検出）                                             |
+| sast     | Semgrep                                                                                           |
+
+### 依存の更新
+
+- Dependabot が毎週月曜 09:00（日本時間）に、`main` 向けの更新 PR を作る。公開から 7 日経ったバージョンだけを取り込む
+- CI が緑で、本番用の依存はローカルで動作を確かめてから、人がマージする。メジャー更新はリリースノートを確認する
+- 上げられない更新は `.github/dependabot.yml` の `ignore` に入れ、項目の直前のコメントに理由と「見直し: YYYY-MM-DD」を書く（`pnpm lint` が見直し日の無い項目を落とす）
+
+### 開発の流れ
+
+1. 失敗するテストを書いてから実装する
+2. `pnpm check` と `pnpm mutation:diff` を通す
+3. QA チェックリストを作り、ローカルで実行する。見つかったバグは直し、チェックリストを最初から流し直す
+4. 実行結果つきのチェックリストを本文に入れて `main` 向けの PR を作る
+
+Claude Code では `/create-pr` が 2〜4 をまとめて行う（`/qa-plan`・`/qa-run` を単独で呼ぶこともできる）。詳細は `CLAUDE.md`。

@@ -1,0 +1,3 @@
+`new Function($args)` as $call where {
+  register_diagnostic(span=$call, message="new Function は文字列をコードとして実行します（eval と同じ）。使わないでください。", severity="error")
+}

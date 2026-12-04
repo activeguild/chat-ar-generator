@@ -1,0 +1,31 @@
+@use "../../styles/variables" as *;
+
+.list {
+  margin: 0 0 rem($spacing-lg);
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  padding: rem($spacing-sm) 0;
+  border-bottom: 1px solid $color-gray-200;
+}
+
+.label {
+  color: $color-gray-600;
+}
+
+.value {
+  margin: 0;
+}
+
+.message {
+  margin: 0 0 rem($spacing-lg);
+  color: $color-gray-600;
+}
+
+.error {
+  margin: 0 0 rem($spacing-lg);
+  color: $color-error;
+}

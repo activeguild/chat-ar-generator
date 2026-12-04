@@ -1,0 +1,38 @@
+---
+paths: "src/**/*.{tsx,scss}"
+---
+
+# Frontend ルール
+
+次は lint が検査するので、ここには書かない（`pnpm lint` で落ちる）:
+class コンポーネント、`any`、`interface`、型 import の区別、hooks の依存配列、`new Promise(async ...)`、
+待たれていない Promise、`dangerouslySetInnerHTML`、色の直書き（`.scss` / `.tsx`）。
+
+## コンポーネント設計
+
+- 部品は `src/components/<Name>/` に `<Name>.tsx` / `<Name>.module.scss` / `<Name>.test.tsx` をまとめて置く
+- コンポーネント・hooks・型・関数の**名前や責務を変えたら、内包する要素（関数名・props 名・引数名）も新しい責務に合わせて見直す**。名前がずれていても型は通るので機械的には検出されない（例: `imageUtils` を `mediaUtils` に広げたら `resizeImage` → `resize`）
+- **親が子の内部状態・DOM を `requestAnimationFrame` / `setInterval` / `MutationObserver` でポーリング・監視するのは禁止**。更新のタイミングと競合して古いデータを掴む。代わりに、コールバック props（`onReady(data)`）・状態のリフトアップ・Context・`useImperativeHandle` を使う
+- 複数箇所から使われる共有コンポーネントの `.module.scss` を、1画面の見た目のために直接書き換えない。`className` を受け取って呼び出し側のクラスを合成する。利用箇所の洗い出しは相対 import も拾える形で grep する（`grep -rn "import.*Foo"`）
+
+## TypeScript
+
+- API のレスポンス型は `src/lib/` に置き、Route Handler とクライアントの両方から参照する（片方だけ変えるとコンパイルで落ちるようにする）
+
+## スタイリング
+
+- 必ず `design.md` に従う。色・フォントサイズ・余白・角丸は `src/styles/_variables.scss` のトークンを使い、長さは `rem()` で包む
+- 固定のスタイルは CSS Modules（`.module.scss`）に書く。インライン `style` は実行時に決まる動的な値だけ
+- `select` の既定の矢印を消すときは `appearance: none` と `-webkit-appearance: none` をセットで書く（Safari / iOS WebView）
+- Grid / Flex の中間コンテナに `min-height: 0`（または `min-width: 0`）が無いと、`max-height` などの制約が子に伝わらない。`1fr` の行が縮まないときはここを疑う
+
+## 日付・タイムゾーン
+
+- 期限切れなどの判定をブラウザのローカル時刻（`new Date()` 同士の比較）で行わない。サーバー側で判定した結果をフラグで返し、クライアントは表示だけを担う
+
+## 非同期処理とエラーハンドリング
+
+- `catch` は必ずエラーを受け取り、`console.error` などに渡す。引数を受け取らずに定型のエラー表示だけ出すと、原因が完全に消える
+- 通信を始める UI は、失敗・タイムアウト時に**待ち状態から必ず抜ける**こと（スピナーや disabled が残らない）。完了を待つ処理では、API のエラーが「失敗」ではなく「終わらない」として現れる。この種の不具合はまず HTTP ステータスを疑う
+- コンポーネントのアンマウント・再実行で不要になった通信は `AbortController` で中断し、中断による失敗を画面に出さない
+- 巨大なコンポーネントの中のエラー処理は、純粋な関数に切り出してそれを単体テストする

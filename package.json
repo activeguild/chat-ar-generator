@@ -1,0 +1,57 @@
+{
+  "name": "chat-ar-generator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.6",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint": "pnpm lint:tokens; tokens=$?; pnpm lint:suppressions; suppressions=$?; pnpm lint:specs; specs=$?; pnpm lint:dependabot; dependabot=$?; pnpm lint:learnings; learnings=$?; pnpm lint:biome && exit $((tokens + suppressions + specs + dependabot + learnings))",
+    "lint:biome": "biome check .",
+    "lint:tokens": "node scripts/check-design-tokens.ts",
+    "lint:suppressions": "node scripts/check-suppressions.ts",
+    "lint:specs": "node scripts/check-specs.ts",
+    "lint:dependabot": "node scripts/check-dependabot.ts",
+    "lint:learnings": "node scripts/check-learnings.ts",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "mutation": "mutator",
+    "mutation:diff": "mutator --since origin/main",
+    "audit": "pnpm audit --audit-level high",
+    "check": "pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build"
+  },
+  "dependencies": {
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@mizchi/mutator": "^0.4.3",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "5.1.1",
+    "jsdom": "^31.0.1",
+    "sass": "^1.108.2",
+    "typescript": "^7.0.2",
+    "vitest": "5.1.1",
+    "yaml": "^2.9.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

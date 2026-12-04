@@ -1,0 +1,47 @@
+# 運用（マージの条件・担当・脆弱性の扱い）は README の「依存の更新」。main へのマージは人が行う。
+# 上げられない更新は ignore に入れ、項目の直前のコメントに理由と「見直し: YYYY-MM-DD」を書く（lint:dependabot が検査する）
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: main
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    # 公開直後のバージョンは悪意のある・不安定なものが混ざりうるため、7 日待ってから取り込む
+    cooldown:
+      default-days: 7
+    # 依存は最初に一致したグループに入る。どれにも入らないメジャー更新は依存ごとの PR になる
+    groups:
+      # vitest と @vitest/coverage-v8 は同一バージョンでないと動かないため、必ず同じ PR で上げる
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
+      # ビルドに直結するため、ローカルで動作を確かめてからマージする
+      next:
+        patterns: ["next", "@next/*"]
+      # react と react-dom・型定義は peer 依存でバージョンが揃わないと CI が落ちるため、メジャーも同じ PR で上げる
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      # 開発用は CI だけで、本番用はローカルで動作を確かめてからマージするため、PR を分ける。
+      # 0.x の依存はマイナー更新でも壊れうる（人の判断待ちになる）ので、グループを止めないよう外して単独の PR にする。
+      # 1.0 以上になったら exclude-patterns から消す
+      development:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+        exclude-patterns: ["@mizchi/mutator"]
+      production:
+        dependency-type: production
+        update-types: ["minor", "patch"]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: main
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    # 公開直後のバージョンは悪意のある・不安定なものが混ざりうるため、7 日待ってから取り込む
+    cooldown:
+      default-days: 7

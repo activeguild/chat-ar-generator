@@ -1,0 +1,28 @@
+@use "../styles/variables" as *;
+
+.page {
+  display: flex;
+  justify-content: center;
+  padding: rem($spacing-xl);
+}
+
+.card {
+  width: 100%;
+  max-width: rem(600px);
+  padding: rem($spacing-lg) rem($spacing-xl);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+}
+
+.title {
+  margin: 0 0 rem($spacing-lg);
+  font-size: rem($font-size-xl);
+  font-weight: $font-weight-bold;
+}
+
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .page {
+    padding: rem($spacing-lg);
+  }
+}
