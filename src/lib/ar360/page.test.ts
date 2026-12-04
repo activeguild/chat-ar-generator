@@ -194,6 +194,33 @@ describe('renderAr360Page の体験中の UI', () => {
   });
 });
 
+describe('renderAr360Page の HTML', () => {
+  it('部品は 1 行ずつ置き、出さない部品・空の本文の場所には何も残さない', () => {
+    const on = renderAr360Page(config);
+    expect(on).toContain(
+      '<div class="hud hud-top">\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count" id="count">見つけた 0 / 3</div>\n</div>',
+    );
+    expect(on).toContain('<div id="reticle" aria-hidden="true"><svg');
+    expect(on).toContain('</svg></div>\n<div id="done">');
+    const off = renderAr360Page({
+      ...config,
+      features: NO_FEATURES,
+      ui: NO_UI,
+      ...lp({ body: '', showHowTo: false }),
+    });
+    expect(off).toContain('<div class="hud hud-top">\n</div>');
+    expect(off).toContain('<div id="reticle" aria-hidden="true" hidden><svg');
+    expect(off).toContain('</svg></div>\n\n<div id="start"');
+    expect(off).toContain(
+      'style="--lp-bg: #FBF7EF; --lp-text: #14213D; --lp-button: #F2A541; --lp-button-text: #14213D">\n  <div class="intro">',
+    );
+    expect(off).toContain('</h1>\n    <button id="go"');
+    expect(renderAr360Page({ ...config, ...lp({ showHowTo: false }) })).toContain(
+      '<p class="lead">LP の本文</p>\n    <button id="go"',
+    );
+  });
+});
+
 describe('renderAr360Page の読み込み', () => {
   it('three.js とランタイムを同じフォルダから読み、設定と配置を埋め込む', () => {
     const html = renderAr360Page(config);

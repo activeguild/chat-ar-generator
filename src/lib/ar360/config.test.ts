@@ -406,6 +406,18 @@ describe('以前の形の設定', () => {
     expect(loud.ui.sound).toBe('bottom');
   });
 
+  it('オブジェクトが複数ある以前の設定も読む（1〜12 個）', () => {
+    const many = (n: number) =>
+      StoredAr360ConfigSchema.safeParse({
+        ...legacy,
+        objects: Array.from({ length: n }, () => legacy.objects[0]),
+      }).success;
+    expect(many(1)).toBe(true);
+    expect(many(12)).toBe(true);
+    expect(many(0)).toBe(false);
+    expect(many(13)).toBe(false);
+  });
+
   it('今の形の設定はそのまま読む', () => {
     expect(StoredAr360ConfigSchema.parse(valid)).toEqual(valid);
   });
