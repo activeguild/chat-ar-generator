@@ -7,7 +7,7 @@ import type {
   BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta';
 import { type Ar360Config, parseAr360Config } from '../ar360/config';
-import type { ProjectRecord } from '../projects/store';
+import type { ProjectRecord, SendStart } from '../projects/store';
 import type { PanoImage, Question } from '../projects/types';
 import { formatAnswer } from './a2ui';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
@@ -197,25 +197,23 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
  * Claude がこの送信の中でツールを呼んだ発言は残すので、その前の発言は消さずに「取り消した」印に置き換える。
  * 範囲は送信の始まりに保存した位置で決める（会話の形から推し量ると、前の送信まで外してしまうことがある）
  */
-function dropRefused(record: ProjectRecord, kept: boolean): void {
+function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): void {
   if (kept) record.history.pop();
-  // runTurn が送る前に必ず決めている
-  const { from, answerId } = record.sendStart as NonNullable<ProjectRecord['sendStart']>;
+  const { from, answerId } = start;
   const ours = new Set([START_MESSAGE, ...record.uploads.map(uploadMessage)]);
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
     if (message.role !== 'user') continue;
-    const blocks: BetaContentBlockParam[] =
-      typeof message.content === 'string'
-        ? [{ type: 'text', text: message.content }]
-        : message.content;
-    const content = blocks.flatMap((block): BetaContentBlockParam[] => {
-      if (block.type === 'text') return ours.has(block.text) ? [block] : [];
-      if (block.type === 'tool_result' && block.tool_use_id === answerId) {
-        return [{ ...block, content: UNANSWERED }];
-      }
-      return [block];
-    });
+    // 範囲は配列の発言にまとめて入れた位置から始まり、その後も配列でしか足していない
+    const content = (message.content as BetaContentBlockParam[]).flatMap(
+      (block): BetaContentBlockParam[] => {
+        if (block.type === 'text') return ours.has(block.text) ? [block] : [];
+        if (block.type === 'tool_result' && block.tool_use_id === answerId) {
+          return [{ ...block, content: UNANSWERED }];
+        }
+        return [block];
+      },
+    );
     message.content = content.length > 0 ? content : [withdrawn];
   }
   // 画面の質問も、答えずに先へ進んだものとして表示する
@@ -246,11 +244,13 @@ export async function runTurn(
   const record = structuredClone(original);
   // 失敗した送信の続き（再送や、続けて送った発言）は、同じ送信として最初の位置を使い続ける
   if (!(record.needsRetry && record.sendStart)) {
-    // 会話が発言で終わっていれば、この送信の発言はそこへまとめて入る
-    const from =
-      record.history.at(-1)?.role === 'user' ? record.history.length - 1 : record.history.length;
+    // appendUser と同じ決まりで、この送信の発言が前の発言にまとめて入るかを決める
+    const last = record.history.at(-1);
+    const merged = last?.role === 'user' && Array.isArray(last.content);
+    const from = merged ? record.history.length - 1 : record.history.length;
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
+  const start = record.sendStart;
   appendUser(record, userBlocks(record, input));
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
@@ -291,7 +291,7 @@ export async function runTurn(
       wrote = true;
     }
     if (response.stop_reason === 'refusal') {
-      dropRefused(record, kept);
+      dropRefused(record, start, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
       return record;
     }

@@ -80,6 +80,9 @@ describe('createProjectStore', () => {
     ['timeline の形が違う', 'timeline'],
     ['経路が知らない値', 'backend'],
     ['会話のブロックに type が無い', 'history'],
+    ['送信の始まりが負', 'sendStart-negative'],
+    ['送信の始まりが整数でない', 'sendStart-fraction'],
+    ['答えた質問の ID が文字列でない', 'sendStart-answer'],
   ])('JSON としては読めるが形が違う（%s）ものも読み込めない', async (_label, broken) => {
     const store = createProjectStore(root);
     const p = await store.create('api');
@@ -89,6 +92,9 @@ describe('createProjectStore', () => {
     if (broken === 'timeline') record.timeline = [{ kind: 'user' }];
     if (broken === 'backend') record.backend = 'other';
     if (broken === 'history') record.history = [{ role: 'user', content: [{ text: 'x' }] }];
+    if (broken === 'sendStart-negative') record.sendStart = { from: -1, answerId: null };
+    if (broken === 'sendStart-fraction') record.sendStart = { from: 1.5, answerId: null };
+    if (broken === 'sendStart-answer') record.sendStart = { from: 0, answerId: 3 };
     if (typeof broken === 'string') value = record;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(value));
     const error = await store.get(p.id).catch((e: unknown) => e);

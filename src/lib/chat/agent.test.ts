@@ -49,6 +49,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     backend: 'api',
     sessionId: null,
     retryPrompt: null,
+    sendStart: null,
     ...overrides,
   };
 }
@@ -680,6 +681,7 @@ describe('runTurn', () => {
     const sent = JSON.stringify(calls[2]?.messages);
     expect(sent).not.toContain('だめな依頼');
     expect(sent).toContain('別の依頼');
+    expect(WITHDRAWN).toBe('（ユーザーはこの発言を取り消しました）');
   });
 
   it('質問への答えが断られたら、答えを「答えなかった」に置き換える（ツールの結果の対は保つ）', async () => {
@@ -798,22 +800,42 @@ describe('runTurn', () => {
   it('送信の始まりは project に保存し、再送でもその位置から外す', async () => {
     const { deps: d } = deps([new Error('timeout')]);
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const failed = await runTurn(questionedProject(), { kind: 'text', text: '答え' }, d);
+    const failed = await runTurn(questionedProject(), { kind: 'text', text: 'だめな答え' }, d);
     expect(failed.sendStart).toEqual({ from: 2, answerId: 'toolu_q' });
+    // 失敗の後に続けて送った発言も同じ送信として、最初の位置を使い続ける
+    const { deps: more } = deps([new Error('timeout'), message([], 'refusal')]);
+    const again = await runTurn(failed, { kind: 'text', text: '続きのだめな依頼' }, more);
+    expect(again.sendStart).toEqual({ from: 2, answerId: 'toolu_q' });
+    const refused = await runTurn(again, { kind: 'retry' }, more);
+    const sent = JSON.stringify(refused.history);
+    expect(sent).not.toContain('だめな答え');
+    expect(sent).not.toContain('続きのだめな依頼');
+    expect(refused.history.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: UNANSWERED },
+      ],
+    });
   });
 
-  it('文字列で保存された発言が範囲にあっても、断られたときに外せる', async () => {
-    const { deps: d } = deps([message([], 'refusal')]);
-    const refused = await runTurn(
-      project({
-        ...greeted(),
-        history: [...greeted().history, { role: 'user', content: '古い形のだめな依頼' }],
-        needsRetry: true,
-      }),
+  it('文字列の発言で終わった失敗を再送しても、中身の無い発言は足さない', async () => {
+    const { deps: d, calls } = deps([message([text('了解')])]);
+    await runTurn(
+      project({ history: [{ role: 'user', content: '前の発言' }], needsRetry: true }),
       { kind: 'retry' },
       d,
     );
-    expect(refused.history).toEqual(greeted().history);
+    expect(calls[0]?.messages).toEqual([{ role: 'user', content: '前の発言' }]);
+  });
+
+  it('前の送信が文字列の発言で終わっていても、断られたときにその発言は外さない', async () => {
+    const earlier = project({
+      history: [{ role: 'user', content: '前の発言' }],
+    });
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(earlier, { kind: 'text', text: 'だめな依頼' }, d);
+    expect(refused.history).toEqual([{ role: 'user', content: '前の発言' }]);
   });
 
   it('書き出しの後に中身の無い返答が来ても、空の返答は会話に残さない', async () => {

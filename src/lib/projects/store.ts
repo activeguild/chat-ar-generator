@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { Ar360ConfigSchema, PANO_FILE } from '../ar360/config.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 
+/** API の経路で、送信の発言が会話のどこから入ったかと、その送信で答えた質問の ID */
+export type SendStart = { from: number; answerId: string | null };
+
 /** サーバーだけが持つプロジェクト。Claude に毎回送る会話（history）を含む */
 export type ProjectRecord = ProjectData & {
   history: BetaMessageParam[];
@@ -20,7 +23,7 @@ export type ProjectRecord = ProjectData & {
    * API の経路で、いまの送信（失敗して再送を待っている送信を含む）の発言が会話のどこから入ったかと、答えた質問の ID。
    * 断られたときに外す範囲に使う
    */
-  sendStart?: { from: number; answerId: string | null } | null;
+  sendStart: SendStart | null;
 };
 
 const QuestionSchema = z.object({

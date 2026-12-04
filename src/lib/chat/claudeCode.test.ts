@@ -50,6 +50,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     backend: 'claude-code',
     sessionId: null,
     retryPrompt: null,
+    sendStart: null,
     ...overrides,
   };
 }
