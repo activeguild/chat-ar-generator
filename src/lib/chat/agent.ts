@@ -191,33 +191,16 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
   };
 }
 
-type HistoryMessage = ProjectRecord['history'][number];
-
-/**
- * いまの送信（前に失敗した送信を再送している場合はその送信）が始まった位置と、答えた質問の ID。
- * 送信は、Claude が返答を終えた（ツールを呼ばずに終えた、または質問を出した）発言の直後から始まる
- */
-function currentSend(history: HistoryMessage[]): { from: number; answerId: string | null } {
-  for (let index = history.length - 1; index >= 0; index--) {
-    const message = history[index] as HistoryMessage;
-    if (message.role !== 'assistant' || typeof message.content === 'string') continue;
-    const tools = message.content.filter((block) => block.type === 'tool_use');
-    const question = tools.find((block) => block.name === ASK_USER);
-    if (tools.length === 0 || question !== undefined) {
-      return { from: index + 1, answerId: question?.id ?? null };
-    }
-  }
-  return { from: 0, answerId: null };
-}
-
 /**
  * 断られた返答と、それを招いた発言を会話から外す。残すと次の依頼も同じ文脈で断られる。
  * こちらが作った文（開始・アップロードの知らせ）とツールの結果は残し、質問への答えは「答えなかった」に置き換える。
- * Claude がこの送信の中でツールを呼んだ発言は残すので、その前の発言は消さずに「取り消した」印に置き換える
+ * Claude がこの送信の中でツールを呼んだ発言は残すので、その前の発言は消さずに「取り消した」印に置き換える。
+ * 範囲は送信の始まりに保存した位置で決める（会話の形から推し量ると、前の送信まで外してしまうことがある）
  */
 function dropRefused(record: ProjectRecord, kept: boolean): void {
   if (kept) record.history.pop();
-  const { from, answerId } = currentSend(record.history);
+  // runTurn が送る前に必ず決めている
+  const { from, answerId } = record.sendStart as NonNullable<ProjectRecord['sendStart']>;
   const ours = new Set([START_MESSAGE, ...record.uploads.map(uploadMessage)]);
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
@@ -261,6 +244,13 @@ export async function runTurn(
   deps: AgentDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
+  // 失敗した送信の続き（再送や、続けて送った発言）は、同じ送信として最初の位置を使い続ける
+  if (!(record.needsRetry && record.sendStart)) {
+    // 会話が発言で終わっていれば、この送信の発言はそこへまとめて入る
+    const from =
+      record.history.at(-1)?.role === 'user' ? record.history.length - 1 : record.history.length;
+    record.sendStart = { from, answerId: record.pendingToolUseId };
+  }
   appendUser(record, userBlocks(record, input));
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;

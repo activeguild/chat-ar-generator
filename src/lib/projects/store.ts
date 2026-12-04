@@ -16,6 +16,11 @@ export type ProjectRecord = ProjectData & {
   sessionId: string | null;
   /** Claude Code の経路で、失敗したときに「再送」で送り直す内容 */
   retryPrompt: string | null;
+  /**
+   * API の経路で、いまの送信（失敗して再送を待っている送信を含む）の発言が会話のどこから入ったかと、答えた質問の ID。
+   * 断られたときに外す範囲に使う
+   */
+  sendStart?: { from: number; answerId: string | null } | null;
 };
 
 const QuestionSchema = z.object({
@@ -74,6 +79,10 @@ const ProjectRecordSchema = z.object({
   pendingToolUseId: z.string().nullable(),
   sessionId: z.string().nullable().default(null),
   retryPrompt: z.string().nullable().default(null),
+  sendStart: z
+    .object({ from: z.number().int().min(0), answerId: z.string().nullable() })
+    .nullable()
+    .default(null),
 });
 
 /** project.json が JSON として壊れている、または形が違う */
@@ -93,6 +102,7 @@ export function toData(record: ProjectRecord): ProjectData {
     pendingToolUseId: _u,
     sessionId: _s,
     retryPrompt: _p,
+    sendStart: _t,
     ...view
   } = record;
   return view;
@@ -160,6 +170,7 @@ export function createProjectStore(root: string) {
         backend,
         sessionId: null,
         retryPrompt: null,
+        sendStart: null,
       };
       await write(record);
       return record;

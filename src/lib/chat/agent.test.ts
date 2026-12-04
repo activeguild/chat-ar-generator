@@ -762,6 +762,46 @@ describe('runTurn', () => {
     expect(refused.timeline.find((t) => t.kind === 'question')).toMatchObject({ answer: null });
   });
 
+  it('前の送信が書き出しで終わっていても、断られたときにその送信の発言は外さない', async () => {
+    const { deps: d } = deps([
+      message([text('設定します'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      message([]),
+      message([], 'refusal'),
+    ]);
+    const done = await runTurn(greeted(), { kind: 'text', text: '夜にして' }, d);
+    expect(done.needsRetry).toBe(false);
+    const refused = await runTurn(done, { kind: 'text', text: 'だめな依頼' }, d);
+    const sent = JSON.stringify(refused.history);
+    expect(sent).toContain('夜にして');
+    expect(sent).not.toContain('だめな依頼');
+    expect(refused.history.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'toolu_c', content: expect.any(String) }],
+    });
+  });
+
+  it('同じ送信の中で形の誤った質問を出した後に断られても、発言を外し、誤りの結果は変えない', async () => {
+    const { deps: d } = deps([
+      message([tool('toolu_bad', 'ask_user', { text: '' })], 'tool_use'),
+      message([], 'refusal'),
+    ]);
+    const refused = await runTurn(greeted(), { kind: 'text', text: 'だめな依頼' }, d);
+    expect(JSON.stringify(refused.history)).not.toContain('だめな依頼');
+    expect(refused.history.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        expect.objectContaining({ type: 'tool_result', tool_use_id: 'toolu_bad', is_error: true }),
+      ],
+    });
+  });
+
+  it('送信の始まりは project に保存し、再送でもその位置から外す', async () => {
+    const { deps: d } = deps([new Error('timeout')]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await runTurn(questionedProject(), { kind: 'text', text: '答え' }, d);
+    expect(failed.sendStart).toEqual({ from: 2, answerId: 'toolu_q' });
+  });
+
   it('文字列で保存された発言が範囲にあっても、断られたときに外せる', async () => {
     const { deps: d } = deps([message([], 'refusal')]);
     const refused = await runTurn(

@@ -47,6 +47,7 @@ describe('createProjectStore', () => {
       backend: 'claude-code',
       sessionId: null,
       retryPrompt: null,
+      sendStart: null,
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -97,13 +98,14 @@ describe('createProjectStore', () => {
   it('経路と会話の ID が無い古いプロジェクトは API の経路・会話の ID なしとして読む', async () => {
     const store = createProjectStore(root);
     const p = await store.create('claude-code');
-    const { backend: _b, sessionId: _s, retryPrompt: _p, ...old } = p;
+    const { backend: _b, sessionId: _s, retryPrompt: _p, sendStart: _t, ...old } = p;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
     expect(await store.get(p.id)).toEqual({
       ...p,
       backend: 'api',
       sessionId: null,
       retryPrompt: null,
+      sendStart: null,
     });
   });
 
@@ -153,6 +155,7 @@ describe('createProjectStore', () => {
       ],
       sessionId: 'session-1',
       retryPrompt: '森',
+      sendStart: { from: 1, answerId: 'toolu_q' },
     };
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(full));
     expect(await store.get(p.id)).toEqual(full);
@@ -299,12 +302,17 @@ describe('toData', () => {
   it('Claude に送る会話の生データを外す', async () => {
     const store = createProjectStore(root);
     const p = await store.create('api');
-    const view = toData({ ...p, history: [{ role: 'user', content: 'x' }] });
+    const view = toData({
+      ...p,
+      history: [{ role: 'user', content: 'x' }],
+      sendStart: { from: 0, answerId: null },
+    });
     expect(view).not.toHaveProperty('history');
     expect(view).not.toHaveProperty('pendingToolResults');
     expect(view).not.toHaveProperty('pendingToolUseId');
     expect(view).not.toHaveProperty('sessionId');
     expect(view).not.toHaveProperty('retryPrompt');
+    expect(view).not.toHaveProperty('sendStart');
     expect(view).toEqual({
       id: p.id,
       createdAt: p.createdAt,
