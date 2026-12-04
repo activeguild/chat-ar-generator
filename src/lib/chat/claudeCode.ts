@@ -9,12 +9,12 @@ import {
   MAX_CONFIG_ERRORS,
   MESSAGES,
   MODEL,
+  missingPano,
   TURN_TIMEOUT_MS,
   type TurnInput,
   TurnInputError,
   uploadMessage,
   uploadNotice,
-  missingPano,
 } from './agent';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
@@ -28,6 +28,8 @@ export type ClaudeCodeSdk = Pick<typeof ClaudeAgentSdk, 'query' | 'tool' | 'crea
 export type ClaudeCodeDeps = {
   sdk: ClaudeCodeSdk;
   publish: (config: Ar360Config) => Promise<void>;
+  /** Claude Code に送る前に、発言を入れたプロジェクトを保存する（サーバーが止まっても発言が残り、再送できる） */
+  checkpoint?: (record: ProjectRecord) => Promise<void>;
   /** Claude Code を動かすフォルダ。会話はこのフォルダに結びついて保存され、resume でも同じフォルダが要る */
   workDir: string;
   /** Claude Code に渡す環境変数（既定は process.env） */
@@ -58,8 +60,6 @@ const ASKED = '質問を画面に出しました。ユーザーの回答は次�
 const BAD_QUESTION =
   '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。';
 const ONE_QUESTION = '1 回の返答で出せる質問は 1 つだけです。';
-// ログインしていない・認証が切れたときに Claude Code が出す文（https://code.claude.com/docs/en/errors.md）
-const NOT_LOGGED_IN = /not logged in|please run \/login|invalid api key|authentication/i;
 const AUTH_ERRORS = new Set(['authentication_failed', 'oauth_org_not_allowed']);
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -142,10 +142,16 @@ export async function runClaudeCodeTurn(
   const record = structuredClone(original);
   const prompt = promptFor(record, input);
   record.retryPrompt = prompt;
+  await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
+  const publishedBefore = record.publishedVersion;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let asked = false;
   let configErrors = 0;
 
@@ -200,6 +206,8 @@ export async function runClaudeCodeTurn(
 
   let authFailed = false;
   let failed = false;
+  let refused = false;
+  let wrote = false;
   try {
     const messages = deps.sdk.query({
       prompt,
@@ -248,22 +256,33 @@ export async function runClaudeCodeTurn(
           .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
           .filter((t) => t.length > 0)
           .join('\n');
-        if (text.length > 0) record.timeline.push({ kind: 'assistant', text });
+        if (text.length > 0) {
+          record.timeline.push({ kind: 'assistant', text });
+          wrote = true;
+        }
+        if (message.message.stop_reason === 'refusal') refused = true;
       }
       if (message.type === 'result' && message.subtype !== 'success') failed = true;
     }
   } catch (cause) {
     console.error(cause);
     if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
-    const text = cause instanceof Error ? cause.message : String(cause);
-    return failTurn(
-      record,
-      NOT_LOGGED_IN.test(text) ? CLAUDE_CODE_MESSAGES.credentials : MESSAGES.failed,
-    );
+    if (timedOut) return failTurn(record, MESSAGES.failed);
+    // 時間切れ以外で投げられるのは、Claude Code を起動できない・ログインしていないとき
+    return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
   } finally {
     clearTimeout(timer);
   }
   if (authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
-  if (failed && !asked) return failTurn(record, MESSAGES.failed);
+  if (refused) {
+    record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
+    return record;
+  }
+  if (asked) return record;
+  if (failed) return failTurn(record, MESSAGES.failed);
+  // 文も質問も書き出しも無いまま終わった
+  if (!wrote && record.publishedVersion === publishedBefore) {
+    return failTurn(record, MESSAGES.failed);
+  }
   return record;
 }

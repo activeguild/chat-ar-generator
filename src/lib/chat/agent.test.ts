@@ -691,6 +691,48 @@ describe('runTurn', () => {
     expect(createMessage.mock.calls[0]?.[1]).toBe(timeout.mock.results[0]?.value);
   });
 
+  it('文も質問も書き出しも無いまま終わったら、空の返答を会話から外して再送を促す', async () => {
+    const { deps: d, calls } = deps([message([]), message([text('こんにちは')])]);
+    const failed = await runTurn(project(), { kind: 'start' }, d);
+    expect(failed.timeline).toEqual([{ kind: 'error', text: MESSAGES.failed }]);
+    expect(failed.needsRetry).toBe(true);
+    expect(failed.history).toEqual([
+      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+    ]);
+    const retried = await runTurn(failed, { kind: 'retry' }, d);
+    expect(calls[1]?.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+    ]);
+    expect(retried.timeline.at(-1)).toEqual({ kind: 'assistant', text: 'こんにちは' });
+    expect(retried.needsRetry).toBe(false);
+  });
+
+  it('書き出しだけで終わった返答は成功として扱う', async () => {
+    const { deps: d } = deps([
+      message([tool('c', 'set_ar_config', config)], 'tool_use'),
+      message([]),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.needsRetry).toBe(false);
+  });
+
+  it('Claude に送る前に、発言を入れて再送できる状態で保存する', async () => {
+    const saved: ProjectRecord[] = [];
+    const { deps: d } = deps([message([text('はい')])]);
+    const checkpoint = async (r: ProjectRecord) => {
+      saved.push(structuredClone(r));
+    };
+    const result = await runTurn(project(), { kind: 'text', text: '森' }, { ...d, checkpoint });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      needsRetry: true,
+      timeline: [{ kind: 'user', text: '森' }],
+      history: [{ role: 'user', content: [{ type: 'text', text: '森' }] }],
+    });
+    expect(result.needsRetry).toBe(false);
+  });
+
   it('ツールを呼び続けるときは 10 回で打ち切る', async () => {
     const loop = Array.from({ length: 10 }, (_, i) =>
       message([tool(`c${i}`, 'set_ar_config', config)], 'tool_use'),

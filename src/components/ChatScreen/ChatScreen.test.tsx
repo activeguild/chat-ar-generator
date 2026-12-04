@@ -232,6 +232,44 @@ describe('ChatScreen', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it('409 を受けて、サーバーがまだ前の依頼を処理していれば待ち状態に戻す', async () => {
+    vi.mocked(fetchProject)
+      .mockResolvedValueOnce(started)
+      .mockResolvedValueOnce(project({ ...started, waiting: true }));
+    vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: '送信' })).toBeDisabled();
+    expect(fetchProject).toHaveBeenLastCalledWith('p1');
+  });
+
+  it('409 の後の取り直しにも失敗したら、元の文言を出す', async () => {
+    const cause = new Error('refetch failed');
+    vi.mocked(fetchProject).mockResolvedValueOnce(started).mockRejectedValueOnce(cause);
+    vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('前の返答を待っています');
+    expect(console.error).toHaveBeenCalledWith(cause);
+  });
+
+  it('409 以外の失敗では取り直さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockRejectedValue(new ApiError('この質問にはもう答えられません', 400));
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('この質問にはもう答えられません');
+    expect(fetchProject).toHaveBeenCalledTimes(1);
+  });
+
   it('Error 以外の失敗は通信失敗の文言にする', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     vi.mocked(sendMessage).mockRejectedValue('boom');

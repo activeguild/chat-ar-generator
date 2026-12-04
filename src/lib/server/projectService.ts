@@ -110,13 +110,18 @@ export function createProjectService(options: ServiceOptions) {
         runtimeDir: options.runtimeDir,
         threeDir: options.threeDir,
         pano:
-          config.background.type === 'image'
-            ? store.assetPath(id, config.background.file)
-            : null,
+          config.background.type === 'image' ? store.assetPath(id, config.background.file) : null,
       });
+    const checkpoint = async (r: ProjectRecord) => {
+      await store.save(r);
+    };
     let next: ProjectRecord;
     if (record.backend === 'api') {
-      next = await runTurn(record, input, { createMessage: options.createMessage, publish });
+      next = await runTurn(record, input, {
+        createMessage: options.createMessage,
+        publish,
+        checkpoint,
+      });
     } else {
       // Claude Code はこのフォルダに結びつけて会話を保存する（続きの resume にも同じフォルダが要る）
       const workDir = join(options.root, 'data', 'claude-code');
@@ -124,6 +129,7 @@ export function createProjectService(options: ServiceOptions) {
       next = await runClaudeCodeTurn(record, input, {
         sdk: options.claudeCodeSdk,
         publish,
+        checkpoint,
         workDir,
       });
     }

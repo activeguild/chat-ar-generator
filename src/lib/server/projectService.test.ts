@@ -147,6 +147,33 @@ describe('projectService', () => {
     expect(await service.get(id)).toMatchObject({ ok: true, value: { waiting: false } });
   });
 
+  it('返答を待つ前に発言を保存し、サーバーが止まった後は再送でやり直せる', async () => {
+    const { id } = await service.create();
+    await service.send(id, { kind: 'start' });
+    createMessage.mockImplementationOnce(() => new Promise(() => {}));
+    void service.send(id, { kind: 'text', text: '夜の森' });
+    await vi.waitFor(() => expect(createMessage).toHaveBeenCalledTimes(2));
+    // 止まった後に起動し直したサーバー（返答待ちの記録は残らない）
+    const restarted = createProjectService({
+      ...defaultPaths(process.cwd()),
+      root,
+      createMessage,
+      claudeCodeSdk: fakeClaudeCodeSdk().sdk,
+      backend: 'api',
+    });
+    const reopened = await restarted.get(id);
+    expect(reopened).toMatchObject({ ok: true, value: { waiting: false, needsRetry: true } });
+    expect(reopened.ok && reopened.value.timeline.at(-1)).toEqual({ kind: 'user', text: '夜の森' });
+    const retried = await restarted.send(id, { kind: 'retry' });
+    expect(retried.ok && retried.value.needsRetry).toBe(false);
+    // 依頼の引数は会話の配列をそのまま持つ（返答の後で伸びる）ので、ユーザーの発言の最後を見る
+    const sent = createMessage.mock.calls[2]?.[0].messages.filter((m) => m.role === 'user');
+    expect(sent?.at(-1)).toEqual({ role: 'user', content: [{ type: 'text', text: '夜の森' }] });
+    expect(retried.ok && retried.value.timeline.filter((t) => t.kind === 'user')).toEqual([
+      { kind: 'user', text: '夜の森' },
+    ]);
+  });
+
   it('別の経路で作ったプロジェクトは表示できるが、続けられない', async () => {
     const other = await createProjectStore(root).create('claude-code');
     const reason =

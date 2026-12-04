@@ -43,6 +43,8 @@ export type AgentDeps = {
   /** テストで短くするためのもの。既定は TURN_TIMEOUT_MS */
   turnTimeoutMs?: number;
   publish: (config: Ar360Config) => Promise<void>;
+  /** Claude に送る前に、発言を入れたプロジェクトを保存する（サーバーが止まっても発言が残り、再送できる） */
+  checkpoint?: (record: ProjectRecord) => Promise<void>;
 };
 
 /** 入力がいまの会話の状態と合わない（画面からは送れない形）。route が 400 にする */
@@ -202,7 +204,10 @@ export async function runTurn(
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
   appendUser(record, userBlocks(record, input));
+  await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
+  const publishedBefore = record.publishedVersion;
+  let wrote = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let configErrors = 0;
@@ -229,7 +234,10 @@ export async function runTurn(
       .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
       .filter((t) => t.length > 0)
       .join('\n');
-    if (text.length > 0) record.timeline.push({ kind: 'assistant', text });
+    if (text.length > 0) {
+      record.timeline.push({ kind: 'assistant', text });
+      wrote = true;
+    }
     if (response.stop_reason === 'refusal') {
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
       return record;
@@ -269,7 +277,12 @@ export async function runTurn(
       record.pendingToolResults = results;
       return record;
     }
-    if (results.length === 0) return record;
+    if (results.length === 0) {
+      if (wrote || record.publishedVersion > publishedBefore) return record;
+      // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする
+      record.history.pop();
+      return failTurn(record, MESSAGES.failed);
+    }
     record.history.push({ role: 'user', content: results });
     if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
   }

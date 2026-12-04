@@ -161,17 +161,20 @@ describe('createProjectStore', () => {
   it.each([
     ['pano.jpg', [{ file: 'pano.jpg', width: 4096, height: 2048 }]],
     ['pano.png', [{ file: 'pano.png', width: 8192, height: 4096 }]],
-  ])('別名で保存する前のプロジェクトの画像（%s）は、アップロードの 1 枚目として読む', async (_file, uploads) => {
-    const store = createProjectStore(root);
-    const p = await store.create('api');
-    const { uploads: _u, ...old } = p;
-    const legacy = { ...old, pano: uploads[0] };
-    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(legacy));
-    expect((await store.get(p.id))?.uploads).toEqual(uploads);
-    const none = { ...old, pano: null };
-    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(none));
-    expect((await store.get(p.id))?.uploads).toEqual([]);
-  });
+  ])(
+    '別名で保存する前のプロジェクトの画像（%s）は、アップロードの 1 枚目として読む',
+    async (_file, uploads) => {
+      const store = createProjectStore(root);
+      const p = await store.create('api');
+      const { uploads: _u, ...old } = p;
+      const legacy = { ...old, pano: uploads[0] };
+      await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(legacy));
+      expect((await store.get(p.id))?.uploads).toEqual(uploads);
+      const none = { ...old, pano: null };
+      await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(none));
+      expect((await store.get(p.id))?.uploads).toEqual([]);
+    },
+  );
 
   it.each(['../x.jpg', 'pano.gif', 'pano-0.jpg', 'a/pano-1.jpg'])(
     'アップロードの名前が %s のものは読み込めない',

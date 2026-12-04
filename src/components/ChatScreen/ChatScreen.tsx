@@ -80,22 +80,36 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
   const inFlight = useRef(false);
 
-  const run = useCallback(async (work: () => Promise<void>) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError(null);
-    setWarning(null);
-    try {
-      await work();
-    } catch (cause) {
-      console.error(cause);
-      setError(messageOf(cause));
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
-  }, []);
+  const run = useCallback(
+    async (work: () => Promise<void>) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      setBusy(true);
+      setError(null);
+      setWarning(null);
+      try {
+        await work();
+      } catch (cause) {
+        console.error(cause);
+        // 前に送った依頼をサーバーがまだ処理している（画面の通信が先に打ち切られたなど）なら、待ち状態に戻す
+        if (cause instanceof ApiError && cause.status === 409) {
+          const latest = await fetchProject(projectId).catch((refetch: unknown) => {
+            console.error(refetch);
+            return null;
+          });
+          if (latest?.waiting) {
+            setProject(latest);
+            return;
+          }
+        }
+        setError(messageOf(cause));
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    },
+    [projectId, setProject],
+  );
 
   const send = useCallback(
     (message: MessageRequest) =>
