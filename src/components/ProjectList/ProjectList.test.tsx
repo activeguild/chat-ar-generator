@@ -35,7 +35,8 @@ describe('ProjectList', () => {
     ]);
     const time = links[0]?.nextSibling as HTMLElement;
     expect(time).toHaveAttribute('dateTime', '2026-12-04T03:00:00.000Z');
-    expect(time.textContent).toContain('2026');
+    // 日付と時刻（分まで）を出す。時差があっても日付は 3 日か 4 日
+    expect(time.textContent).toMatch(/^2026\/12\/0[34] \d{1,2}:\d{2}$/);
     expect(screen.queryByText('読み込み中…')).toBeNull();
   });
 
@@ -43,6 +44,8 @@ describe('ProjectList', () => {
     vi.mocked(fetchProjects).mockResolvedValue([]);
     render(<ProjectList />);
     expect(await screen.findByText('まだプロジェクトはありません')).toBeInTheDocument();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByText('読み込み中…')).toBeNull();
   });
 
   it('一覧の失敗は文言を出す', async () => {
@@ -63,7 +66,10 @@ describe('ProjectList', () => {
         ),
     );
     const { unmount } = render(<ProjectList />);
+    const signal = vi.mocked(fetchProjects).mock.calls[0]?.[0];
+    expect(signal?.aborted).toBe(false);
     unmount();
+    expect(signal?.aborted).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(console.error).not.toHaveBeenCalled();
   });
@@ -77,6 +83,15 @@ describe('ProjectList', () => {
     expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
     resolve({ id: 'new' } as ProjectView);
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
+  });
+
+  it('作り直すときは前のエラーを消す', async () => {
+    vi.mocked(fetchProjects).mockRejectedValue(new Error('一覧を読めませんでした'));
+    vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
+    render(<ProjectList />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('一覧を読めませんでした');
+    await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('作成の失敗は文言を出して押せる状態に戻す', async () => {

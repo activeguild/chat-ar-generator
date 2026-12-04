@@ -111,7 +111,7 @@ describe('ChatScreen', () => {
     expect(screen.getByText('設定が決まると、ここにプレビューが出ます')).toBeInTheDocument();
 
     reply.resolve(started);
-    expect(await screen.findByText('こんにちは')).toBeInTheDocument();
+    expect(await screen.findByText('こんにちは')).toHaveClass('bubble', 'assistant');
     expect(screen.getByRole('button', { name: '質問カード:時間帯は？' })).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -136,8 +136,9 @@ describe('ChatScreen', () => {
     );
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByRole('heading', { name: '夜の森' })).toBeInTheDocument();
-    expect(screen.getByText('夜')).toHaveClass('user');
+    expect(screen.getByText('夜')).toHaveClass('bubble', 'user');
     expect(screen.getByText('時間帯は？')).toHaveClass('questionText');
+    expect(screen.getByText('時間帯は？').parentElement).toHaveClass('bubble', 'assistant');
     expect(screen.getByText('飛ばした質問').nextSibling).toHaveTextContent(
       '（答えずに先へ進みました）',
     );
@@ -230,6 +231,34 @@ describe('ChatScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '通信に失敗しました。もう一度お試しください',
     );
+  });
+
+  it('会話が空でも質問が出ていれば始め直さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(project({ pendingQuestion: question }));
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByLabelText('メッセージ')).toBeInTheDocument();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('次の送信を始めたら、前のエラーと注意を消す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(uploadPano).mockResolvedValue({ project: started, warning: '注意' });
+    vi.mocked(sendMessage)
+      .mockRejectedValueOnce(new Error('前の失敗'))
+      .mockReturnValueOnce(new Promise(() => {}));
+    const { container } = render(<ChatScreen projectId="p1" />);
+    const file = await screen.findByLabelText('360 度画像');
+    expect(container.querySelector('.warning')).toBeNull();
+    await userEvent.upload(file, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByText('注意')).toHaveClass('warning');
+    const input = screen.getByLabelText('メッセージ');
+    await userEvent.type(input, 'a');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('前の失敗');
+    expect(screen.queryByText('注意')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '質問カード:時間帯は？' }));
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('Claude の返答が失敗していれば再送できる', async () => {

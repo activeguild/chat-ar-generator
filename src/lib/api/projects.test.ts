@@ -59,8 +59,10 @@ describe('projects API', () => {
     const file = new File(['x'], 'a.png');
     await expect(uploadPano('p1', file)).resolves.toEqual({ project, warning: null });
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/assets');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
     const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
     expect(body.get('file')).toBeInstanceOf(File);
+    expect((body.get('file') as File).name).toBe('a.png');
   });
 
   it('失敗は API の文言とステータスを持つエラーにする', async () => {

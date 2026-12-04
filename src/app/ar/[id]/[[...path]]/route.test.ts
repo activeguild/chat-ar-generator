@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET } from './route';
+import { dynamic, GET } from './route';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const get = (path: string) => GET(new Request(`http://localhost:3000${path}`));
@@ -18,6 +18,10 @@ beforeEach(async () => {
 afterEach(() => rm(root, { recursive: true, force: true }));
 
 describe('GET /ar/<ID>/...', () => {
+  it('状態に依存するので、毎回応答を作る（ビルド時に固定しない）', () => {
+    expect(dynamic).toBe('force-dynamic');
+  });
+
   it('作業フォルダの output/<ID>/ のファイルを返し、キャッシュさせない', async () => {
     const response = await get(`/ar/${ID}/`);
     expect(response.status).toBe(200);

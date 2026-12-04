@@ -13,7 +13,7 @@ vi.mock('../../../../../lib/server/share', () => ({
   }),
 }));
 
-const { GET } = await import('./route');
+const { GET, dynamic } = await import('./route');
 const get = (id: string) =>
   GET(new Request('http://localhost:3000/api/projects/x/share'), {
     params: Promise.resolve({ id }),
@@ -25,6 +25,10 @@ beforeEach(async () => {
 afterEach(() => h.fixture?.cleanup());
 
 describe('GET /api/projects/<ID>/share', () => {
+  it('状態に依存するので、毎回応答を作る（ビルド時に固定しない）', () => {
+    expect(dynamic).toBe('force-dynamic');
+  });
+
   it('プロジェクトの共有先を返す', async () => {
     const { id } = await fx().service.create();
     const response = await get(id);

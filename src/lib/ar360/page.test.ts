@@ -104,4 +104,37 @@ describe('renderAr360Page', () => {
     expect(doc.getElementById('reset')?.textContent).toBe('中央に戻って正面をそろえる');
     expect(doc.getElementById('cam')?.hasAttribute('playsinline')).toBe(true);
   });
+
+  it('タイトルと説明文の記号は文字参照にする', () => {
+    const html = renderAr360Page({ ...config, title: `A & "B" 'C' <D>`, description: `x & 'y'` });
+    expect(html).toContain('<title>A &amp; &quot;B&quot; &#39;C&#39; &lt;D&gt;</title>');
+    expect(html).toContain('<p class="lead">x &amp; &#39;y&#39;</p>');
+  });
+
+  it('操作の説明の全文', () => {
+    const allOn = parse(renderAr360Page(config)).querySelector('.intro .small')?.textContent;
+    expect(allOn).toBe(
+      'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。画面中央の照準で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグで見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。',
+    );
+    const features = { findGame: false, spatialAudio: false, fireworks: false, walking: false };
+    const allOff = parse(renderAr360Page({ ...config, features })).querySelector('.intro .small');
+    expect(allOff?.textContent).toBe(
+      'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。パソコンや、センサーが使えない環境ではドラッグで見回せます。',
+    );
+  });
+
+  it('OFF の部品・空の説明文の場所には何も残さない', () => {
+    const features = { findGame: false, spatialAudio: false, fireworks: false, walking: false };
+    const html = renderAr360Page({ ...config, description: '', features });
+    expect(html).toContain('<canvas id="tape" aria-label="向きの目盛り"></canvas>\n</div>');
+    expect(html).toContain('    </div>\n  </div>\n  <button id="reset"');
+    expect(html).toContain('</svg></div>\n\n<div id="start">');
+    expect(html).toContain('</h1>\n    <p class="small">');
+  });
+
+  it('見つけるゲームが ON なら照準は隠さない', () => {
+    const html = renderAr360Page(config);
+    expect(html).toContain('<div id="reticle" aria-hidden="true"><svg');
+    expect(parse(html).getElementById('reticle')?.hasAttribute('hidden')).toBe(false);
+  });
 });

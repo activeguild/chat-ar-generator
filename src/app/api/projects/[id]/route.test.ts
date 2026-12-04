@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({ fixture: null as Awaited<ReturnType<typeof makeSer
 const fx = () => h.fixture as NonNullable<typeof h.fixture>;
 vi.mock('../../../../lib/server/instance', () => ({ projectService: () => h.fixture?.service }));
 
-const { GET } = await import('./route');
+const { GET, dynamic } = await import('./route');
 const call = (id: string) => GET(new Request('http://x'), { params: Promise.resolve({ id }) });
 
 beforeEach(async () => {
@@ -15,6 +15,10 @@ beforeEach(async () => {
 afterEach(() => h.fixture?.cleanup());
 
 describe('GET /api/projects/<ID>', () => {
+  it('状態に依存するので、毎回応答を作る（ビルド時に固定しない）', () => {
+    expect(dynamic).toBe('force-dynamic');
+  });
+
   it('プロジェクトを返す', async () => {
     const created = await fx().service.create();
     const response = await call(created.id);

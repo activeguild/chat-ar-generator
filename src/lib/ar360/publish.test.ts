@@ -91,8 +91,17 @@ describe('publishAr360', () => {
     await rm(join(sources.threeDir, 'three.core.js'));
     await expect(
       publishAr360({ config: { ...procedural, title: 'new' }, outputDir, ...sources, pano: null }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'ENOENT', path: join(sources.threeDir, 'three.core.js') });
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
+    expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+
+  it('前回の書き出しが途中で残した作業フォルダがあっても、それを捨てて書き出す', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    await mkdir(join(`${outputDir}.tmp`, 'old'), { recursive: true });
+    await writeFile(join(`${outputDir}.tmp`, 'old', 'stale.txt'), 'x');
+    await publishAr360({ config: procedural, outputDir, ...sources, pano: null });
+    expect(await readdir(outputDir)).not.toContain('old');
     expect(await readdir(join(root, 'output'))).toEqual(['p1']);
   });
 });
