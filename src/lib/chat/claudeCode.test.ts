@@ -710,6 +710,16 @@ describe('runClaudeCodeTurn', () => {
     const gaveUp = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(tooMany.sdk));
     expect(gaveUp.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
     expect(gaveUp.needsRetry).toBe(true);
+
+    // 4 回までの誤りなら、直せたものとして続ける
+    const four = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      for (let i = 0; i < 4; i++) await callTool('set_ar_config', { radius: 1 });
+      yield success;
+    });
+    const kept = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(four.sdk));
+    expect(kept.needsRetry).toBe(false);
+    expect(kept.timeline).toEqual([{ kind: 'assistant', text: '作ります' }]);
   });
 
   it('既定の打ち切りは 120 秒', async () => {
