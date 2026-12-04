@@ -120,15 +120,28 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
   }
 }
 
+/**
+ * この送信の発言を、会話の最後のユーザーの発言にまとめて入れるか。ブロックの配列の発言（失敗した送信や、断られた後に残した
+ * ツールの結果）にはまとめる。文字列で保存された発言は、再送を待っている（その発言の送信が失敗した）ときだけまとめ、
+ * それ以外は前の送信の発言として残す（断られたときに一緒に外さない）
+ */
+function mergeTarget(record: ProjectRecord) {
+  const last = record.history.at(-1);
+  if (last?.role !== 'user') return undefined;
+  return Array.isArray(last.content) || record.needsRetry ? last : undefined;
+}
+
 /** 前の送信が失敗して会話がユーザーの発言で終わっているときは、続けて送った内容をそこへまとめる */
 function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
-  const last = record.history.at(-1);
-  if (last?.role === 'user') {
+  const last = mergeTarget(record);
+  if (last) {
     // 文字列で保存された発言も、ブロックの配列にそろえてからまとめる（断られたときに外す処理も配列を前提にする）
     if (typeof last.content === 'string') last.content = [{ type: 'text', text: last.content }];
     last.content.push(...blocks);
     return;
   }
+  // 再送では足す中身が無い（中身の無い発言は API が受け付けない）
+  if (blocks.length === 0) return;
   record.history.push({ role: 'user', content: blocks });
 }
 
@@ -244,9 +257,8 @@ export async function runTurn(
   const record = structuredClone(original);
   // 失敗した送信の続き（再送や、続けて送った発言）は、同じ送信として最初の位置を使い続ける
   if (!(record.needsRetry && record.sendStart)) {
-    // 会話が発言で終わっていれば、この送信の発言はそこへまとめて入る（appendUser）
-    const merged = record.history.at(-1)?.role === 'user';
-    const from = merged ? record.history.length - 1 : record.history.length;
+    // appendUser と同じ決まりで、この送信の発言が前の発言にまとめて入るかを決める
+    const from = mergeTarget(record) ? record.history.length - 1 : record.history.length;
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
   const start = record.sendStart;

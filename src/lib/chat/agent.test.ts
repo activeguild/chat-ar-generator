@@ -846,6 +846,27 @@ describe('runTurn', () => {
     });
   });
 
+  it('前の送信が文字列の発言で終わっていても、断られたときにその発言は外さない', async () => {
+    const { deps: d, calls } = deps([message([], 'refusal')]);
+    const refused = await runTurn(
+      project({ history: [{ role: 'user', content: '前の発言' }] }),
+      { kind: 'text', text: 'だめな依頼' },
+      d,
+    );
+    // 再送を待っていない文字列の発言にはまとめず、新しい発言として足す
+    expect(calls[0]?.messages).toEqual([
+      { role: 'user', content: '前の発言' },
+      { role: 'user', content: [{ type: 'text', text: 'だめな依頼' }] },
+    ]);
+    expect(refused.history).toEqual([{ role: 'user', content: '前の発言' }]);
+  });
+
+  it('再送を待っている会話が Claude の返答で終わっていても、中身の無い発言は足さない', async () => {
+    const { deps: d, calls } = deps([message([text('了解')])]);
+    await runTurn(project({ ...greeted(), needsRetry: true }), { kind: 'retry' }, d);
+    expect(calls[0]?.messages).toEqual(greeted().history);
+  });
+
   it('文字列で保存された発言で終わった失敗を再送して断られても、その発言を外す', async () => {
     const { deps: d, calls } = deps([message([], 'refusal')]);
     const refused = await runTurn(
