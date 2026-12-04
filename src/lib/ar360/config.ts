@@ -1,4 +1,4 @@
-import { type ZodErrorMap, ZodIssueCode, z } from 'zod';
+import { z } from 'zod';
 
 export const OBJECT_SHAPES = [
   'torusKnot',
@@ -67,25 +67,26 @@ export type ParseResult = { ok: true; config: Ar360Config } | { ok: false; error
 // 上限・下限の単位。数値は単位なし（12 個以下 / 40 文字以下 / 10 以下）
 const UNITS: Record<string, string> = { array: '個', string: '文字' };
 
-const errorMap: ZodErrorMap = (issue, ctx) => {
-  if (issue.code === ZodIssueCode.invalid_type) {
-    if (issue.received === 'undefined') return { message: '必須です' };
-    if (issue.expected === 'object') return { message: 'オブジェクトにしてください' };
-    return { message: `${issue.expected} にしてください` };
+// 返さなかった（undefined の）ものは zod の既定の文になる
+const errorMap: z.core.$ZodErrorMap = (issue) => {
+  if (issue.code === 'invalid_type') {
+    if (issue.input === undefined) return '必須です';
+    if (issue.expected === 'object') return 'オブジェクトにしてください';
+    return `${issue.expected} にしてください`;
   }
-  if (issue.code === ZodIssueCode.too_big) {
+  if (issue.code === 'too_big') {
     const direction = issue.inclusive ? '以下' : '未満';
-    return { message: `${issue.maximum} ${UNITS[issue.type] ?? ''}${direction}にしてください` };
+    return `${issue.maximum} ${UNITS[issue.origin] ?? ''}${direction}にしてください`;
   }
-  if (issue.code === ZodIssueCode.too_small) {
+  if (issue.code === 'too_small') {
     // 下限はどれも「以上」（より大きい、という下限の項目は無い）
-    return { message: `${issue.minimum} ${UNITS[issue.type] ?? ''}以上にしてください` };
+    return `${issue.minimum} ${UNITS[issue.origin] ?? ''}以上にしてください`;
   }
-  return { message: ctx.defaultError };
+  return undefined;
 };
 
 export function parseAr360Config(value: unknown): ParseResult {
-  const result = Ar360ConfigSchema.safeParse(value, { errorMap });
+  const result = Ar360ConfigSchema.safeParse(value, { error: errorMap });
   if (result.success) return { ok: true, config: result.data };
   return {
     ok: false,

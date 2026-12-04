@@ -46,6 +46,10 @@ describe('projectService', () => {
   it('作業フォルダの data/・output/ を使うサービスを 1 つだけ作る', () => {
     expect(projectService()).toBe(projectService());
     expect(projectService().outputDir('x')).toBe(join(root, 'output', 'x'));
+    // 別のアプリのモジュールと取り違えないよう、このアプリの名前のキーで置く
+    const key = Symbol.for('chat-ar-generator.projectService');
+    expect((globalThis as Record<symbol, unknown>)[key]).toBe(projectService());
+    expect((globalThis as Record<symbol, unknown>)[Symbol.for('')]).toBeUndefined();
   });
 
   // 読み込み時の振る舞い（モジュールを読み直しても同じサービスを使う）を確かめるため、読み直す
