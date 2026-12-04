@@ -1,6 +1,6 @@
 import { networkInterfaces } from 'node:os';
 import QRCode from 'qrcode';
-import type { ShareResponse } from '../projects/requests';
+import type { ShareInfo } from '../projects/requests';
 
 /** スマホから届く LAN の IPv4 アドレス。無ければ null */
 export function lanAddress(): string | null {
@@ -12,15 +12,18 @@ export function lanAddress(): string | null {
   return null;
 }
 
-/** 生成ページの LAN の URL と QR コード。プロトコルとポートはこのリクエストと同じにする */
-export async function shareInfo(requestUrl: string, id: string): Promise<ShareResponse> {
-  const request = new URL(requestUrl);
-  const host = lanAddress() ?? request.hostname;
-  const port = request.port === '' ? '' : `:${request.port}`;
-  const url = `${request.protocol}//${host}${port}/ar/${id}/`;
+/**
+ * 生成ページを LAN から開く URL と QR コード。LAN に公開するサーバー（scripts/dev.ts が起動し、
+ * AR_LAN_PORT / AR_LAN_PROTOCOL を渡す）が無ければ null
+ */
+export async function shareInfo(id: string): Promise<ShareInfo | null> {
+  const port = process.env.AR_LAN_PORT;
+  const protocol = process.env.AR_LAN_PROTOCOL === 'https' ? 'https' : 'http';
+  if (port === undefined || port === '') return null;
+  const url = `${protocol}://${lanAddress() ?? 'localhost'}:${port}/ar/${id}/`;
   return {
     url,
     qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }),
-    secure: request.protocol === 'https:',
+    secure: protocol === 'https',
   };
 }

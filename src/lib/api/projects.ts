@@ -2,14 +2,15 @@ import type {
   MessageRequest,
   ProjectListResponse,
   ProjectResponse,
+  ShareInfo,
   ShareResponse,
   UploadResponse,
 } from '../projects/requests';
 import type { ProjectSummary, ProjectView } from '../projects/types';
 
 export const REQUEST_TIMEOUT_MS = 15_000;
-// Claude の返答（最大 120 秒、1 回まで再試行）と書き出しを待つ
-export const TURN_TIMEOUT_MS = 300_000;
+// サーバーは 1 回の送信を 120 秒で打ち切って結果を返す。その応答を待てるよう少し長くする
+export const TURN_TIMEOUT_MS = 150_000;
 export const NETWORK_ERROR = '通信に失敗しました。もう一度お試しください';
 
 /** API が返した文言（あれば）を持つエラー。画面はこの message をそのまま出してよい */
@@ -96,6 +97,12 @@ export function uploadPano(id: string, file: File): Promise<UploadResponse> {
   );
 }
 
-export function fetchShare(id: string, signal?: AbortSignal): Promise<ShareResponse> {
-  return request<ShareResponse>(`/api/projects/${id}/share`, {}, REQUEST_TIMEOUT_MS, signal);
+export async function fetchShare(id: string, signal?: AbortSignal): Promise<ShareInfo | null> {
+  const body = await request<ShareResponse>(
+    `/api/projects/${id}/share`,
+    {},
+    REQUEST_TIMEOUT_MS,
+    signal,
+  );
+  return body.share;
 }

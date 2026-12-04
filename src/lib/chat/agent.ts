@@ -16,6 +16,8 @@ import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 export const MODEL = 'claude-opus-5-5';
 export const MAX_CONFIG_ERRORS = 4;
 export const MAX_CALLS_PER_TURN = 10;
+/** 1 回の送信の処理全体（Claude への依頼の再試行・ツールの呼び出しを含む）の上限 */
+export const TURN_TIMEOUT_MS = 120_000;
 
 export const MESSAGES = {
   credentials:
@@ -33,7 +35,13 @@ export type TurnInput =
   | { kind: 'retry' };
 
 export type AgentDeps = {
-  createMessage: (params: BetaMessageCreateParamsNonStreaming) => Promise<BetaMessage>;
+  /** signal が中断されたら依頼を打ち切る */
+  createMessage: (
+    params: BetaMessageCreateParamsNonStreaming,
+    signal: AbortSignal,
+  ) => Promise<BetaMessage>;
+  /** テストで短くするためのもの。既定は TURN_TIMEOUT_MS */
+  turnTimeoutMs?: number;
   publish: (config: Ar360Config) => Promise<void>;
 };
 
@@ -115,6 +123,12 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   record.history.push({ role: 'user', content: blocks });
 }
 
+/** 画像の背景は、アップロードし直して種類（JPEG / PNG）が変わっていても最新の画像を指すようにする */
+function withLatestPano(config: Ar360Config, pano: PanoImage | null): Ar360Config {
+  if (config.background.type !== 'image' || pano === null) return config;
+  return { ...config, background: { type: 'image', file: pano.file } };
+}
+
 type ToolOutcome = { result: BetaToolResultBlockParam; configError: boolean };
 
 async function runTool(
@@ -129,14 +143,15 @@ async function runTool(
   if (block.name === SET_AR_CONFIG) {
     const parsed = parseAr360Config(block.input);
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
+    const config = withLatestPano(parsed.config, record.pano);
     try {
-      await deps.publish(parsed.config);
+      await deps.publish(config);
     } catch (error) {
       console.error(error);
       return fail(`書き出せませんでした: ${errorMessage(error)}`, true);
     }
-    record.config = parsed.config;
-    record.title = parsed.config.title;
+    record.config = config;
+    record.title = config.title;
     record.publishedVersion += 1;
     return {
       result: {
@@ -182,11 +197,13 @@ export async function runTurn(
   appendUser(record, userBlocks(record, input));
   record.needsRetry = false;
 
+  const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let configErrors = 0;
   for (let call = 0; call < MAX_CALLS_PER_TURN; call++) {
+    if (deadline.aborted) return failTurn(record, MESSAGES.failed);
     let response: BetaMessage;
     try {
-      response = await deps.createMessage(requestParams(record));
+      response = await deps.createMessage(requestParams(record), deadline);
     } catch (error) {
       console.error(error);
       const noCredentials =

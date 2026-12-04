@@ -139,6 +139,27 @@ describe('parseAr360Config', () => {
     expect(errors(bg({ stars: -1 }))).toEqual(['background.stars: 0 以上にしてください']);
   });
 
+  it('数・文字数・型・色の誤りをそれぞれの文で返す', () => {
+    const errors = (patch: object) => {
+      const result = parseAr360Config({ ...valid, ...patch });
+      return result.ok ? [] : result.errors;
+    };
+    expect(errors({ objects: [] })).toEqual(['objects: 1 個以上にしてください']);
+    expect(errors({ title: '' })).toEqual(['title: 1 文字以上にしてください']);
+    expect(errors({ title: 'あ'.repeat(41) })).toEqual(['title: 40 文字以下にしてください']);
+    expect(errors({ title: 1 })).toEqual(['title: string にしてください']);
+    const sky = (top: string) => ({
+      background: {
+        ...valid.background,
+        sky: { ...(valid.background as { sky: object }).sky, top },
+      },
+    });
+    expect(errors(sky('red'))).toEqual(['background.sky.top: #RRGGBB の形にしてください']);
+    expect(errors(sky('x#FFFFFF'))).toHaveLength(1);
+    expect(errors(sky('#FFFFFFx'))).toHaveLength(1);
+    expect(errors(sky('#fFa012'))).toEqual([]);
+  });
+
   it('オブジェクトでない値は受け付けない', () => {
     const result = parseAr360Config('x');
     expect(result).toEqual({ ok: false, errors: ['(全体): オブジェクトにしてください'] });

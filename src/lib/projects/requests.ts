@@ -28,10 +28,12 @@ export type ErrorResponse = { error: string };
 export type ProjectListResponse = { projects: ProjectSummary[] };
 export type ProjectResponse = { project: ProjectView };
 export type UploadResponse = { project: ProjectView; warning: string | null };
-export type ShareResponse = {
+export type ShareInfo = {
   url: string;
   /** QR コードの PNG（data URL） */
   qr: string;
   /** HTTP のときは false（スマホではカメラとセンサーが使えない） */
   secure: boolean;
 };
+/** LAN に公開するサーバーが動いていない（`next dev` を直接起動したなど）ときは share が null */
+export type ShareResponse = { share: ShareInfo | null };

@@ -74,3 +74,36 @@ describe('imageInfo', () => {
     expect(imageInfo(png(10, 10).subarray(0, 20))).toBeNull();
   });
 });
+
+describe('imageInfo の境界', () => {
+  it('IHDR の大きさまでちょうど 24 バイトの PNG も読む', () => {
+    expect(imageInfo(png(4, 2).subarray(0, 24))).toEqual({ type: 'png', width: 4, height: 2 });
+  });
+
+  it('0xC0 より小さいマーカーは SOF ではない', () => {
+    const below = Buffer.from([0xff, 0xbf, 0x00, 0x07, 0x08, 0x00, 0x07, 0x00, 0x09]);
+    const j = jpeg(30, 20);
+    expect(imageInfo(Buffer.concat([j.subarray(0, 2), below, j.subarray(2)]))).toEqual({
+      type: 'jpeg',
+      width: 30,
+      height: 20,
+    });
+  });
+
+  it('セグメントの頭が 0xFF でなければ null', () => {
+    expect(
+      imageInfo(Buffer.from([0xff, 0xd8, 0x00, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x02])),
+    ).toBeNull();
+  });
+
+  it('JPEG の印（FF D8）は 2 バイトとも要る', () => {
+    const rest = [0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x02];
+    expect(imageInfo(Buffer.from([0x00, 0xd8, ...rest]))).toBeNull();
+    expect(imageInfo(Buffer.from([0xff, 0x00, ...rest]))).toBeNull();
+    expect(imageInfo(Buffer.from([0xff, 0xd8, ...rest]))).toEqual({
+      type: 'jpeg',
+      width: 2,
+      height: 1,
+    });
+  });
+});

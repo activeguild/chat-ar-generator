@@ -89,7 +89,15 @@ export function createProjectStore(root: string) {
         if (isMissing(error)) return [];
         throw error;
       }
-      const records = await Promise.all(names.filter(isProjectId).map(get));
+      // 壊れた 1 件のために一覧ごと見られなくならないよう、読めないものはログに出して外す
+      const records = await Promise.all(
+        names.filter(isProjectId).map((id) =>
+          get(id).catch((error: unknown) => {
+            console.error(`project ${id} could not be read`, error);
+            return null;
+          }),
+        ),
+      );
       return records
         .filter((r): r is ProjectRecord => r !== null)
         .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))

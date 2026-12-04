@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchProject, fetchShare, sendMessage, uploadPano } from '../../lib/api/projects';
 import type { ProjectView, Question } from '../../lib/projects/types';
-import { BAD_IMAGE, ChatScreen, MAX_UPLOAD_BYTES } from './ChatScreen';
+import {
+  BAD_IMAGE,
+  ChatScreen,
+  MAX_TEXT_LENGTH,
+  MAX_UPLOAD_BYTES,
+  TEXT_TOO_LONG,
+} from './ChatScreen';
 
 vi.mock('../../lib/api/projects', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -14,6 +20,7 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
 }));
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
+const answerText = vi.hoisted(() => ({ value: '' }));
 vi.mock('../QuestionCard/QuestionCard', () => ({
   QuestionCard: ({
     question,
@@ -27,7 +34,9 @@ vi.mock('../QuestionCard/QuestionCard', () => ({
     <button
       type="button"
       disabled={disabled}
-      onClick={() => onAnswer({ questionId: question.id, choices: ['night'], text: '' })}
+      onClick={() =>
+        onAnswer({ questionId: question.id, choices: ['night'], text: answerText.value })
+      }
     >
       {`質問カード:${question.text}`}
     </button>
@@ -80,6 +89,7 @@ function deferred<T>() {
 const share = { url: 'https://10.0.0.2:3000/ar/p1/', qr: 'data:image/png;base64,AA', secure: true };
 
 beforeEach(() => {
+  answerText.value = '';
   vi.mocked(fetchProject).mockReset();
   vi.mocked(sendMessage).mockReset();
   vi.mocked(uploadPano).mockReset();
@@ -155,6 +165,23 @@ describe('ChatScreen', () => {
       text: '',
     });
     expect(await screen.findByText('夜を選んだ')).toBeInTheDocument();
+  });
+
+  it('質問の記述が 2000 文字を超えたら送らずに文言を出す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const card = await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+    answerText.value = 'あ'.repeat(2001);
+    await userEvent.click(card);
+    expect(await screen.findByRole('alert')).toHaveTextContent('2000 文字以内で書いてください');
+    expect(sendMessage).not.toHaveBeenCalled();
+    answerText.value = 'あ'.repeat(2000);
+    await userEvent.click(card);
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(MAX_TEXT_LENGTH).toBe(2000);
+    expect(TEXT_TOO_LONG).toBe('2000 文字以内で書いてください');
+    expect(screen.getByLabelText('メッセージ')).toHaveAttribute('maxLength', '2000');
   });
 
   it('書いて送る。空なら送れない。成功したら入力を消す', async () => {

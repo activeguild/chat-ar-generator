@@ -62,28 +62,22 @@ export type Ar360Config = z.infer<typeof Ar360ConfigSchema>;
 export type ParseResult = { ok: true; config: Ar360Config } | { ok: false; errors: string[] };
 
 // Claude に直させるための文。どの項目をどう直せばよいかが分かるように日本語で返す
+// 上限・下限の単位。数値は単位なし（12 個以下 / 40 文字以下 / 10 以下）
+const UNITS: Record<string, string> = { array: '個', string: '文字' };
+
 const errorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.invalid_type) {
     if (issue.received === 'undefined') return { message: '必須です' };
     if (issue.expected === 'object') return { message: 'オブジェクトにしてください' };
+    return { message: `${issue.expected} にしてください` };
   }
-  if (issue.code === ZodIssueCode.too_big && issue.type === 'array') {
-    return { message: `${issue.maximum} 個以下にしてください` };
+  if (issue.code === ZodIssueCode.too_big) {
+    const direction = issue.inclusive ? '以下' : '未満';
+    return { message: `${issue.maximum} ${UNITS[issue.type] ?? ''}${direction}にしてください` };
   }
-  if (issue.code === ZodIssueCode.too_small && issue.type === 'array') {
-    return { message: `${issue.minimum} 個以上にしてください` };
-  }
-  if (issue.code === ZodIssueCode.too_big && issue.type === 'string') {
-    return { message: `${issue.maximum} 文字以下にしてください` };
-  }
-  if (issue.code === ZodIssueCode.too_small && issue.type === 'string') {
-    return { message: `${issue.minimum} 文字以上にしてください` };
-  }
-  if (issue.code === ZodIssueCode.too_big && issue.type === 'number') {
-    return { message: `${issue.maximum} ${issue.inclusive ? '以下' : '未満'}にしてください` };
-  }
-  if (issue.code === ZodIssueCode.too_small && issue.type === 'number') {
-    return { message: `${issue.minimum} 以上にしてください` };
+  if (issue.code === ZodIssueCode.too_small) {
+    // 下限はどれも「以上」（より大きい、という下限の項目は無い）
+    return { message: `${issue.minimum} ${UNITS[issue.type] ?? ''}以上にしてください` };
   }
   return { message: ctx.defaultError };
 };

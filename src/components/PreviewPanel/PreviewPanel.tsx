@@ -1,11 +1,11 @@
-import type { ShareResponse } from '../../lib/projects/requests';
+import type { ShareInfo } from '../../lib/projects/requests';
 import styles from './PreviewPanel.module.scss';
 
 type Props = {
   projectId: string;
   /** 書き出した回数。0 ならまだページが無い。変わるとプレビューを読み直す */
   version: number;
-  share: ShareResponse | null;
+  share: ShareInfo | null;
 };
 
 export function PreviewPanel({ projectId, version, share }: Props) {

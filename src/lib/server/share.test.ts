@@ -6,6 +6,8 @@ vi.mock('node:os', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   networkInterfaces: () => interfaces.value,
 }));
+const toDataURL = vi.hoisted(() => vi.fn(async (url: string) => `data:image/png;base64,${url}`));
+vi.mock('qrcode', () => ({ default: { toDataURL } }));
 
 const { lanAddress, shareInfo } = await import('./share');
 
@@ -33,17 +35,36 @@ describe('lanAddress', () => {
 });
 
 describe('shareInfo', () => {
-  it('LAN のアドレスと同じプロトコル・ポートで URL と QR を作る', async () => {
+  it('LAN に公開するサーバーのプロトコル・ポートで URL と QR を作る', async () => {
     interfaces.value = { eth0: [ipv4('192.168.1.20')] };
-    const info = await shareInfo('https://localhost:3000/api/projects/x/share', 'abc');
-    expect(info.url).toBe('https://192.168.1.20:3000/ar/abc/');
-    expect(info.secure).toBe(true);
-    expect(info.qr).toMatch(/^data:image\/png;base64,/);
+    vi.stubEnv('AR_LAN_PORT', '3001');
+    vi.stubEnv('AR_LAN_PROTOCOL', 'https');
+    expect(await shareInfo('abc')).toEqual({
+      url: 'https://192.168.1.20:3001/ar/abc/',
+      qr: 'data:image/png;base64,https://192.168.1.20:3001/ar/abc/',
+      secure: true,
+    });
+    expect(toDataURL).toHaveBeenCalledWith('https://192.168.1.20:3001/ar/abc/', {
+      margin: 1,
+      width: 240,
+    });
   });
 
-  it('LAN のアドレスが無ければリクエストのホストを使う。HTTP は secure でない', async () => {
-    const info = await shareInfo('http://example.test/api/projects/x/share', 'abc');
-    expect(info.url).toBe('http://example.test/ar/abc/');
-    expect(info.secure).toBe(false);
+  it('HTTP は secure でない。LAN のアドレスが無ければ localhost', async () => {
+    vi.stubEnv('AR_LAN_PORT', '3001');
+    vi.stubEnv('AR_LAN_PROTOCOL', 'http');
+    expect(await shareInfo('abc')).toMatchObject({
+      url: 'http://localhost:3001/ar/abc/',
+      secure: false,
+    });
+    vi.stubEnv('AR_LAN_PROTOCOL', '');
+    expect((await shareInfo('abc'))?.url).toBe('http://localhost:3001/ar/abc/');
+  });
+
+  it('LAN に公開するサーバーが無ければ null', async () => {
+    vi.stubEnv('AR_LAN_PORT', '');
+    expect(await shareInfo('abc')).toBeNull();
+    delete process.env.AR_LAN_PORT;
+    expect(await shareInfo('abc')).toBeNull();
   });
 });

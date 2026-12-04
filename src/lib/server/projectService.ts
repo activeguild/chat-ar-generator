@@ -97,10 +97,12 @@ export function createProjectService(options: ServiceOptions) {
       data: Buffer,
     ): Promise<ServiceResult<{ project: ProjectView; warning: string | null }>> {
       return locked(id, async () => {
-        const info = data.length <= MAX_UPLOAD_BYTES ? imageInfo(data) : null;
-        if (info === null) return { ok: false, status: 400, error: SERVICE_MESSAGES.badImage };
         const record = await store.get(id);
         if (record === null) return notFound;
+        const info = data.length <= MAX_UPLOAD_BYTES ? imageInfo(data) : null;
+        if (info === null || info.width === 0 || info.height === 0) {
+          return { ok: false, status: 400, error: SERVICE_MESSAGES.badImage };
+        }
         const pano: PanoImage = {
           file: info.type === 'png' ? 'pano.png' : 'pano.jpg',
           width: info.width,

@@ -39,7 +39,7 @@ describe('projects API', () => {
     expect(get.mock.calls[0]?.[0]).toBe('/api/projects/p1');
 
     const share = { url: 'u', qr: 'q', secure: true };
-    const shareMock = stubFetch(Response.json(share));
+    const shareMock = stubFetch(Response.json({ share }));
     await expect(fetchShare('p1')).resolves.toEqual(share);
     expect(shareMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/share');
   });
@@ -107,9 +107,9 @@ describe('projects API', () => {
     await sendMessage('p1', { kind: 'start' });
     stubFetch(Response.json({ project, warning: null }));
     await uploadPano('p1', new File(['x'], 'a.png'));
-    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([15_000, 300_000, 300_000]);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([15_000, 150_000, 150_000]);
     expect(REQUEST_TIMEOUT_MS).toBe(15_000);
-    expect(TURN_TIMEOUT_MS).toBe(300_000);
+    expect(TURN_TIMEOUT_MS).toBe(150_000);
   });
 
   it('呼び出し側の signal とタイムアウトを合わせて渡す', async () => {

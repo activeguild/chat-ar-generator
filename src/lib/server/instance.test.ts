@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-const create = vi.fn(async (_params: unknown) => ({
+const create = vi.fn(async (_params: unknown, _options: unknown) => ({
   content: [{ type: 'text', text: 'こんにちは' }],
   stop_reason: 'end_turn',
 }));
@@ -42,5 +42,7 @@ describe('projectService', () => {
     expect(CLAUDE_TIMEOUT_MS).toBe(120_000);
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0]?.[0]).toMatchObject({ model: 'claude-opus-5-5' });
+    // 送信全体の締め切りの signal を SDK に渡し、締め切りで依頼そのものを止める
+    expect(create.mock.calls[0]?.[1]).toEqual({ signal: expect.any(AbortSignal) });
   });
 });

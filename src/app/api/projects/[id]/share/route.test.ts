@@ -6,8 +6,8 @@ const h = vi.hoisted(() => ({ fixture: null as Awaited<ReturnType<typeof makeSer
 const fx = () => h.fixture as NonNullable<typeof h.fixture>;
 vi.mock('../../../../../lib/server/instance', () => ({ projectService: () => h.fixture?.service }));
 vi.mock('../../../../../lib/server/share', () => ({
-  shareInfo: async (url: string, id: string) => ({
-    url: `${url}|${id}`,
+  shareInfo: async (id: string) => ({
+    url: `lan|${id}`,
     qr: 'data:',
     secure: false,
   }),
@@ -25,14 +25,12 @@ beforeEach(async () => {
 afterEach(() => h.fixture?.cleanup());
 
 describe('GET /api/projects/<ID>/share', () => {
-  it('リクエストの URL から共有先を作る', async () => {
+  it('プロジェクトの共有先を返す', async () => {
     const { id } = await fx().service.create();
     const response = await get(id);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      url: `http://localhost:3000/api/projects/x/share|${id}`,
-      qr: 'data:',
-      secure: false,
+      share: { url: `lan|${id}`, qr: 'data:', secure: false },
     });
   });
 

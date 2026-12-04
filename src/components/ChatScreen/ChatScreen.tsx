@@ -10,7 +10,7 @@ import {
   uploadPano,
 } from '../../lib/api/projects';
 import type { Answer } from '../../lib/chat/a2ui';
-import type { MessageRequest, ShareResponse } from '../../lib/projects/requests';
+import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type { ProjectView, TimelineItem } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
@@ -19,6 +19,8 @@ import styles from './ChatScreen.module.scss';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const BAD_IMAGE = 'JPEG か PNG の 10 MB 以下の画像を選んでください';
+export const MAX_TEXT_LENGTH = 2000;
+export const TEXT_TOO_LONG = '2000 文字以内で書いてください';
 
 type Load =
   | { phase: 'loading' }
@@ -60,7 +62,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     (project: ProjectView) => setLoad({ phase: 'ready', project }),
     [],
   );
-  const [share, setShare] = useState<ShareResponse | null>(null);
+  const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -123,7 +125,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     });
   };
 
-  const onAnswer = (answer: Answer) => void send({ kind: 'answer', ...answer });
+  const onAnswer = (answer: Answer) => {
+    // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
+    if (answer.text.length > MAX_TEXT_LENGTH) {
+      setError(TEXT_TOO_LONG);
+      return;
+    }
+    void send({ kind: 'answer', ...answer });
+  };
 
   const onFile = (input: HTMLInputElement) => {
     const file = input.files?.[0];
@@ -206,7 +215,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             rows={3}
-            maxLength={2000}
+            maxLength={MAX_TEXT_LENGTH}
           />
           <div className={styles.actions}>
             <input

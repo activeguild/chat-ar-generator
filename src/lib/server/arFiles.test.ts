@@ -1,0 +1,79 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readArFile } from './arFiles';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'ar-files-'));
+  await mkdir(join(root, ID));
+  for (const [name, body] of [
+    ['index.html', '<p>ar</p>'],
+    ['ar360.js', 'js'],
+    ['ar360.css', 'css'],
+    ['pano.png', 'png'],
+    ['pano.jpg', 'jpg'],
+    ['notes.txt', 'txt'],
+  ]) {
+    await writeFile(join(root, ID, name as string), body as string);
+  }
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+describe('readArFile', () => {
+  it('/ar/<ID>/ は index.html', async () => {
+    expect(await readArFile(root, `/ar/${ID}/`)).toEqual({
+      kind: 'file',
+      type: 'text/html; charset=utf-8',
+      body: Buffer.from('<p>ar</p>'),
+    });
+  });
+
+  it('/ar/<ID> は末尾に / を付けた場所へ移す', async () => {
+    expect(await readArFile(root, `/ar/${ID}`)).toEqual({
+      kind: 'redirect',
+      location: `/ar/${ID}/`,
+    });
+  });
+
+  it.each([
+    ['ar360.js', 'text/javascript; charset=utf-8', 'js'],
+    ['ar360.css', 'text/css; charset=utf-8', 'css'],
+    ['pano.png', 'image/png', 'png'],
+    ['pano.jpg', 'image/jpeg', 'jpg'],
+    ['index.html', 'text/html; charset=utf-8', '<p>ar</p>'],
+  ])('%s を種類つきで返す', async (name, type, body) => {
+    expect(await readArFile(root, `/ar/${ID}/${name}`)).toEqual({
+      kind: 'file',
+      type,
+      body: Buffer.from(body),
+    });
+  });
+
+  it.each([
+    ['/ar の外', '/api/projects'],
+    ['/ar だけ', '/ar/'],
+    ['ID でない', '/ar/abc/index.html'],
+    ['ID でない（末尾の / なし）', '/ar/abc'],
+    ['無いファイル', `/ar/${ID}/three.core.js`],
+    ['無いプロジェクト', '/ar/22222222-2222-4222-8222-222222222222/'],
+    ['知らない種類', `/ar/${ID}/notes.txt`],
+    ['フォルダの外', `/ar/${ID}/..`],
+    ['エンコードしたフォルダの外', `/ar/${ID}/..%2Fpackage.json`],
+    ['下の階層', `/ar/${ID}/a/index.html`],
+    ['大文字', `/ar/${ID}/INDEX.html`],
+    ['拡張子なし', `/ar/${ID}/index`],
+    ['前に余計な文字', `/x/ar/${ID}/`],
+  ])('%s は notFound', async (_label, pathname) => {
+    expect(await readArFile(root, pathname)).toEqual({ kind: 'notFound' });
+  });
+
+  it('読めないとき（ENOENT 以外）は投げる', async () => {
+    await mkdir(join(root, ID, 'broken.js'));
+    await expect(readArFile(root, `/ar/${ID}/broken.js`)).rejects.toThrow(/EISDIR/);
+  });
+});

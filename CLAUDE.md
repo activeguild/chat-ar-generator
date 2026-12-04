@@ -39,8 +39,8 @@
 
 | コマンド                           | 内容                                                                   |
 | ---------------------------------- | ---------------------------------------------------------------------- |
-| `pnpm dev`                         | 開発サーバー（`next dev`、http://localhost:3000）                      |
-| `pnpm dev:https`                   | HTTPS で LAN に公開する開発サーバー（スマホでカメラ・センサーを確かめる）  |
+| `pnpm dev`                         | 開発サーバー（http://localhost:3000、localhost だけ）と、生成ページだけを LAN の 3001 番に出すサーバー（`scripts/dev.ts`） |
+| `pnpm dev:https`                   | `pnpm dev` の HTTPS 版（スマホでカメラ・センサーを確かめる）            |
 | `pnpm lint` / `pnpm lint:fix`      | Biome（+ `lint/*.grit`）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                   | `tsc --noEmit`                                                         |
 | `pnpm test` / `pnpm test:coverage` | Vitest。`test:coverage` は 100% 未満で失敗する                         |

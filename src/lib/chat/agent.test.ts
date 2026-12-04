@@ -7,7 +7,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
-import { type AgentDeps, MESSAGES, MODEL, runTurn, TurnInputError } from './agent';
+import { type AgentDeps, MESSAGES, MODEL, runTurn, TURN_TIMEOUT_MS, TurnInputError } from './agent';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { TOOLS } from './tools';
 
@@ -71,13 +71,15 @@ const ask = (id: string) =>
 
 function deps(responses: (BetaMessage | Error)[], publish = vi.fn(async () => {})) {
   const calls: BetaMessageCreateParamsNonStreaming[] = [];
-  const createMessage = vi.fn(async (params: BetaMessageCreateParamsNonStreaming) => {
-    calls.push(structuredClone(params));
-    const next = responses.shift();
-    if (next === undefined) throw new Error('no more responses');
-    if (next instanceof Error) throw next;
-    return next;
-  });
+  const createMessage = vi.fn(
+    async (params: BetaMessageCreateParamsNonStreaming, _signal?: AbortSignal) => {
+      calls.push(structuredClone(params));
+      const next = responses.shift();
+      if (next === undefined) throw new Error('no more responses');
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  );
   return { deps: { createMessage, publish } satisfies AgentDeps, calls, publish };
 }
 
@@ -353,6 +355,43 @@ describe('runTurn', () => {
     expect(result.needsRetry).toBe(false);
   });
 
+  it('画像の背景のファイル名は、最新のアップロードの種類に合わせて書き出す', async () => {
+    const publish = vi.fn(async () => {});
+    const { deps: d } = deps(
+      [message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'), message([text('はい')])],
+      publish,
+    );
+    const base = project({ pano: { file: 'pano.png', width: 4096, height: 2048 } });
+    const result = await runTurn(base, { kind: 'start' }, d);
+    const fixed = { ...config, background: { type: 'image', file: 'pano.png' } };
+    expect(publish).toHaveBeenCalledWith(fixed);
+    expect(result.config).toEqual(fixed);
+  });
+
+  it('自動生成の背景はアップロードがあってもそのまま書き出す', async () => {
+    const publish = vi.fn(async () => {});
+    const procedural = {
+      ...config,
+      background: {
+        type: 'procedural',
+        sky: { top: '#000000', middle: '#111111', horizon: '#222222' },
+        stars: 0,
+        celestial: 'none',
+        celestialAzimuth: 0,
+        mountains: { far: '#333333', near: '#444444' },
+        ground: '#555555',
+        gridLine: '#666666',
+      },
+    };
+    const { deps: d } = deps(
+      [message([tool('c', 'set_ar_config', procedural)], 'tool_use'), message([text('はい')])],
+      publish,
+    );
+    const base = project({ pano: { file: 'pano.png', width: 2, height: 1 } });
+    await runTurn(base, { kind: 'start' }, d);
+    expect(publish).toHaveBeenCalledWith(procedural);
+  });
+
   it('書き出しの失敗もエラーとして返す', async () => {
     const publish = vi.fn(async () => {
       throw new Error('360 度画像がまだアップロードされていません');
@@ -521,10 +560,77 @@ describe('runTurn', () => {
     expect(result.history).toHaveLength(2);
   });
 
+  it('複数の文は改行でつないで 1 つの吹き出しにする', async () => {
+    const { deps: d } = deps([message([text('一つ目'), thinking, text('二つ目')])]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: '一つ目\n二つ目' }]);
+  });
+
+  it('検証エラーが複数あれば 1 行ずつ返す', async () => {
+    const { deps: d, calls } = deps([
+      message([tool('c', 'set_ar_config', { ...config, radius: 20, title: '' })], 'tool_use'),
+      message([text('直します')]),
+    ]);
+    await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages[2]?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'c',
+        content:
+          '設定に誤りがあります:\ntitle: 1 文字以上にしてください\nradius: 10 以下にしてください',
+        is_error: true,
+      },
+    ]);
+  });
+
   it('空白だけの文は吹き出しにしない', async () => {
     const { deps: d } = deps([message([text('  '), text('はい')])]);
     const result = await runTurn(project(), { kind: 'start' }, d);
     expect(result.timeline).toEqual([{ kind: 'assistant', text: 'はい' }]);
+  });
+
+  it('1 回の送信の処理全体を時間で打ち切り、再送できるようにする', async () => {
+    const signals: AbortSignal[] = [];
+    const createMessage = vi.fn(
+      (_params: unknown, signal: AbortSignal) =>
+        new Promise<BetaMessage>((_resolve, reject) => {
+          signals.push(signal);
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+    );
+    const result = await runTurn(
+      project(),
+      { kind: 'start' },
+      { createMessage, publish: vi.fn(), turnTimeoutMs: 30 },
+    );
+    expect(signals[0]?.aborted).toBe(true);
+    expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.failed }]);
+    expect(result.needsRetry).toBe(true);
+  });
+
+  it('時間を過ぎていたら次の依頼を送らない', async () => {
+    const publish = vi.fn(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+    const { deps: d, calls } = deps(
+      [message([tool('c', 'set_ar_config', config)], 'tool_use'), message([text('はい')])],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, { ...d, turnTimeoutMs: 30 });
+    expect(calls).toHaveLength(1);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(result.needsRetry).toBe(true);
+  });
+
+  it('既定では 120 秒で打ち切る signal を渡す', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const {
+      deps: d,
+      deps: { createMessage },
+    } = deps([message([text('はい')])]);
+    await runTurn(project(), { kind: 'start' }, d);
+    expect(timeout).toHaveBeenCalledWith(120_000);
+    expect(TURN_TIMEOUT_MS).toBe(120_000);
+    expect(createMessage.mock.calls[0]?.[1]).toBe(timeout.mock.results[0]?.value);
   });
 
   it('ツールを呼び続けるときは 10 回で打ち切る', async () => {

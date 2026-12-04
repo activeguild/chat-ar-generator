@@ -94,8 +94,49 @@ describe('createProjectStore', () => {
     ]);
   });
 
+  it('一覧の並びはフォルダの順ではなく更新日時で決める', async () => {
+    const { mkdir } = await import('node:fs/promises');
+    const store = createProjectStore(root);
+    const base = await store.create();
+    const older = '00000000-0000-4000-8000-000000000000';
+    const newer = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    for (const [id, updatedAt] of [
+      [older, '2026-12-01T00:00:00.000Z'],
+      [newer, '2026-12-09T00:00:00.000Z'],
+    ] as const) {
+      await mkdir(join(root, 'data', 'projects', id));
+      await writeFile(
+        join(root, 'data', 'projects', id, 'project.json'),
+        JSON.stringify({ ...base, id, updatedAt }),
+      );
+    }
+    const ids = (await store.list()).map((p) => p.id);
+    expect(ids[0]).toBe(newer);
+    expect(ids.at(-1)).toBe(older);
+  });
+
+  it('ID でない値ではフォルダの外を読まない', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create();
+    expect(await store.get(`../projects/${p.id}`)).toBeNull();
+  });
+
   it('プロジェクトが 1 件も無ければ一覧は空', async () => {
     expect(await createProjectStore(root).list()).toEqual([]);
+  });
+
+  it('壊れた project.json は一覧から外してログに出し、他は返す', async () => {
+    const { writeFile } = await import('node:fs/promises');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = createProjectStore(root);
+    const good = await store.create();
+    const broken = await store.create();
+    await writeFile(join(root, 'data', 'projects', broken.id, 'project.json'), '{');
+    expect((await store.list()).map((p) => p.id)).toEqual([good.id]);
+    expect(log).toHaveBeenCalledWith(
+      `project ${broken.id} could not be read`,
+      expect.any(SyntaxError),
+    );
   });
 
   it('一覧のフォルダを読めないとき（無い以外）は投げる', async () => {
@@ -120,6 +161,9 @@ describe('createProjectStore', () => {
     expect(path).toBe(join(root, 'data', 'projects', p.id, 'assets', 'pano.jpg'));
     expect(await readFile(path, 'utf8')).toBe('abc');
     expect(store.assetPath(p.id, 'pano.jpg')).toBe(path);
+    // 2 回目（assets がもうある）も書ける
+    await store.writeAsset(p.id, 'pano.jpg', Buffer.from('def'));
+    expect(await readFile(path, 'utf8')).toBe('def');
   });
 
   it('生成ページのフォルダは output/<ID>', () => {

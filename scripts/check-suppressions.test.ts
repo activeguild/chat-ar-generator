@@ -92,6 +92,8 @@ describe('check-suppressions', () => {
     it('.test. を名前に含むだけのソースは対象', () => {
       expect(findSuppressions('src/a.test.helper.ts', '/* v8 ignore next */')).toHaveLength(1);
       expect(findSuppressions('src/atestxts.ts', '/* v8 ignore next */')).toHaveLength(1);
+      // .test.ts で終わらないものはテストではない
+      expect(findSuppressions('src/a.test.tsx.scss', '/* v8 ignore next */')).toHaveLength(1);
     });
   });
 
