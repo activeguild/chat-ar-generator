@@ -13,7 +13,7 @@
 ## 方針
 
 - チャット UI は A2UI（https://a2ui.org/）を使う
-- ユーザーと Claude は API 経由でやりとりする
+- ユーザーと Claude は API 経由でやりとりする（開発サーバーでは、開発者本人の手元の Claude Code を使える）
 - 各 AR プロジェクトの技術を、Web ページに読み込める JavaScript に変換する（中核技術）
 - 出力する Web ページは単体で動作する（アセットは別）
 - モーションセンサー・カメラなど、ユーザー操作が必要な許可を考慮する
@@ -26,9 +26,10 @@
 
 - Node.js 24 以上（`.node-version`）
 - pnpm（`package.json` の `packageManager` のバージョン。`corepack enable` で揃う）
-- Anthropic API の認証情報。次のどちらか
-  - `ant auth login`（Claude Console にブラウザでサインインする）
-  - `.env.local` に `ANTHROPIC_API_KEY` を書く（コミットしない）
+- Claude を呼ぶ手段。開発サーバー（`pnpm dev` / `pnpm dev:https`）と本番のビルドで経路が違う
+  - 開発サーバー（既定）: 手元にインストールした Claude Code。ターミナルで `claude` を実行してログインしておく。**開発者本人のローカル開発専用**（claude.ai のログインを他人向けのサービスで使わせることは認められていない）。Claude Code の組み込みの道具（ファイル・コマンド・Web）とこのリポジトリの CLAUDE.md は使わせない
+  - 本番のビルド（`pnpm build` → `next start`）と `CLAUDE_BACKEND=api`: Anthropic API。`ant auth login`（Claude Console にブラウザでサインインする）、または `.env.local` に `ANTHROPIC_API_KEY`（コミットしない）
+  - プロジェクトは作った経路を覚えていて、別の経路では見るだけになる（理由が画面に出る）
 
 ### 開発コマンド
 
@@ -95,6 +96,8 @@ DB・外部ストレージ・エラー監視はまだ入れていない。デプ
 | 名前                | 用途                                                                    | 設定する場所                                      |
 | ------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
 | `ANTHROPIC_API_KEY` | サーバー側から Anthropic API を呼ぶためのキー（画面には渡さない）        | `.env.local`（`ant auth login` を使うなら不要）   |
+| `CLAUDE_BACKEND`    | 開発サーバーで使う経路。`api` で Anthropic API、それ以外・未指定は Claude Code。本番のビルドでは無視して常に API | `.env.local`（任意） |
+| `AR_LAN_PORT` / `AR_LAN_PROTOCOL` / `AR_LAN_STATUS_FILE` | 生成ページを LAN に出すサーバーのポート・プロトコル・状態ファイル。`pnpm dev` が自動で渡す | 設定しない |
 | `APP_ENVIRONMENT`   | `/api/health` の `environment`。ビルド時に埋め込む（未指定なら `local`） | 手元は不要                                        |
 | `APP_VERSION`       | `/api/health` の `version`（コミット SHA）。ビルド時に埋め込む（未指定なら `local`） | 手元は不要                           |
 
