@@ -1,6 +1,18 @@
 {
+  "1k3xj7ocrwe": {
+    "reason": "request.url が無いときの既定値。new URL('', 基準) も new URL('/', 基準) も pathname は '/' になり、どちらも 404 を返すので観測できない",
+    "where": "src/lib/server/arLanServer.ts:11:45 '/' -> ''"
+  },
+  "201y0x2guvv": {
+    "reason": "本文を JSON として読めなかったときの値。parseMessageRequest は null も undefined もオブジェクトでないとして null を返し、どちらも 400 になるので観測できない",
+    "where": "src/app/api/projects/[id]/messages/route.ts:12:70 null -> undefined"
+  },
   "9f62kfqd90": {
     "reason": "Bash 以外の操作に割り当てるスクリプト名の一覧。空でなくても、中身が検証のスクリプト名（lint / typecheck / test:coverage / check）と一致しない限り判定は変わらない。ミュータントの値は固定の文字列なので、どの入力でも観測できない",
     "where": ".claude/hooks/require-verification.ts:113:9 [] -> [\"Stryker was here!\"]"
+  },
+  "ds57cps3r5": {
+    "reason": "フォームとして読めなかったときの値。null でも undefined でも form?.get は undefined になり、File でないとして 400 を返すので観測できない",
+    "where": "src/app/api/projects/[id]/assets/route.ts:12:53 null -> undefined"
   }
 }
