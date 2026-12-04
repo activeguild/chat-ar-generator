@@ -160,12 +160,14 @@ export function startAr360(THREE, config) {
     skyMat.needsUpdate = true;
     if (old && old !== tex) old.dispose();
   }
+  let proceduralCanvas = null;
   if (config.background.type === 'image') {
     new THREE.TextureLoader().load(config.background.file, setPanoTexture, undefined, () => {
       note.textContent = '360度画像を読み込めませんでした。';
     });
   } else {
-    setPanoTexture(new THREE.CanvasTexture(drawProceduralPano(config.background)));
+    proceduralCanvas = drawProceduralPano(config.background);
+    setPanoTexture(new THREE.CanvasTexture(proceduralCanvas));
   }
   const sky = new THREE.Mesh(skyGeo, skyMat);
   sky.rotation.y = -Math.PI / 2; // 画像の中央が「正面」に来るように回す
@@ -238,7 +240,6 @@ export function startAr360(THREE, config) {
         place.height,
         -Math.cos(rad) * place.distance,
       );
-      holder.scale.setScalar(place.scale);
       const color = hexToInt(spec.color);
       const mat = new THREE.MeshStandardMaterial({
         color,
@@ -248,10 +249,14 @@ export function startAr360(THREE, config) {
         emissiveIntensity: 0.15,
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
-      holder.add(mesh);
+      // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
+      const body = new THREE.Group();
+      body.scale.setScalar(place.scale);
+      body.add(mesh);
+      holder.add(body);
       if (spec.label) {
         const label = makeLabel(spec.label);
-        label.position.y = 1.0;
+        label.position.y = 0.5 + 0.5 * place.scale;
         holder.add(label);
       }
       world.add(holder);
@@ -267,7 +272,7 @@ export function startAr360(THREE, config) {
         spin: 0,
         bounce: 0,
         found: false,
-        armed: false,
+        startDist: Math.hypot(place.distance, place.height),
         freq: SCALE[i % SCALE.length],
         nextChime: 1.5 + i * 0.35,
         panner: null,
@@ -329,6 +334,7 @@ export function startAr360(THREE, config) {
   const STEP_LEN = 0.6;
   const MAX_DIST = Math.max(...config.placements.map((p) => p.distance)) + 4;
   const NEAR_FOUND = 1.6;
+  const APPROACH = 0.3; // 上下に揺れる分（0.15 m）より大きく近づいたときだけ「近づいた」とする
   function stepForward(len) {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     fwd.y = 0;
@@ -802,13 +808,13 @@ export function startAr360(THREE, config) {
     }
     scene.updateMatrixWorld();
     if (features.findGame) {
-      // 近づいて見つけるのは歩けるときだけ。最初から近くにある物は、一度離れてから近づいたときに見つけたにする
+      // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
+      // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
         for (const o of items) {
           if (o.found) continue;
-          const near = o.mesh.getWorldPosition(tmpV).distanceTo(camera.position) < NEAR_FOUND;
-          if (near && o.armed) markFound(o);
-          else if (!near) o.armed = true;
+          const d = o.mesh.getWorldPosition(tmpV).distanceTo(camera.position);
+          if (d < NEAR_FOUND && d < o.startDist - APPROACH) markFound(o);
         }
       }
       updateGaze(dt);
@@ -899,7 +905,7 @@ export function startAr360(THREE, config) {
     const url =
       config.background.type === 'image'
         ? config.background.file
-        : drawProceduralPano(config.background).toDataURL('image/jpeg', 0.8);
+        : proceduralCanvas.toDataURL('image/jpeg', 0.8);
     lpPano.style.backgroundImage = `url("${url}")`;
   }
 

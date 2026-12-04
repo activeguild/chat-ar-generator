@@ -88,6 +88,9 @@ canvas#gl {
   background: var(--veil);
 }
 .count {
+  /* 目盛りと同じ領域に置いたときも、横に並べず次の行に出す */
+  flex-basis: 100%;
+  text-align: center;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--paper);
