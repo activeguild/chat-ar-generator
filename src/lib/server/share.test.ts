@@ -97,11 +97,17 @@ describe('shareInfo', () => {
     expect(await shareInfo('abc')).toEqual({ status: 'unavailable', reason: text });
   });
 
-  it('LAN のサーバーがまだ起動中なら null', async () => {
+  it('LAN のサーバーがまだ起動中なら starting', async () => {
     interfaces.value = { eth0: [ipv4('192.168.1.20')] };
     vi.stubEnv('AR_LAN_PORT', '3001');
     writeLanStatus(statusFile, { state: 'starting' });
-    expect(await shareInfo('abc')).toBeNull();
+    expect(await shareInfo('abc')).toEqual({ status: 'starting' });
+  });
+
+  it('状態ファイルの指定が空なら、LAN のサーバーは無いものとして null', async () => {
+    interfaces.value = { eth0: [ipv4('192.168.1.20')] };
+    vi.stubEnv('AR_LAN_PORT', '3001');
+    writeLanStatus(statusFile, { state: 'ready' });
     vi.stubEnv('AR_LAN_STATUS_FILE', '');
     expect(await shareInfo('abc')).toBeNull();
   });

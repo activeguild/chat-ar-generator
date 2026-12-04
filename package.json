@@ -11,7 +11,7 @@
     "dev": "node scripts/dev.ts",
     "dev:https": "node scripts/dev.ts --https",
     "build": "next build",
-    "start": "next start",
+    "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "lint": "pnpm lint:tokens; tokens=$?; pnpm lint:suppressions; suppressions=$?; pnpm lint:specs; specs=$?; pnpm lint:dependabot; dependabot=$?; pnpm lint:learnings; learnings=$?; pnpm lint:biome && exit $((tokens + suppressions + specs + dependabot + learnings))",
     "lint:biome": "biome check .",

@@ -48,6 +48,14 @@ describe('projectService', () => {
     expect(projectService().outputDir('x')).toBe(join(root, 'output', 'x'));
   });
 
+  // 読み込み時の振る舞い（モジュールを読み直しても同じサービスを使う）を確かめるため、読み直す
+  it('モジュールを読み直しても（開発サーバーの再読み込み）、同じサービスを使う', async () => {
+    const first = projectService();
+    vi.resetModules();
+    const reloaded = await import('./instance');
+    expect(reloaded.projectService()).toBe(first);
+  });
+
   it('Claude への依頼は 120 秒で打ち切るクライアントで送る', async () => {
     const service = createDefaultService(root, { NODE_ENV: 'development', CLAUDE_BACKEND: 'api' });
     const created = await service.create();

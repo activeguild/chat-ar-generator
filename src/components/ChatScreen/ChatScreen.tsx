@@ -170,6 +170,32 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     };
   }, [waiting, projectId, setProject]);
 
+  // LAN に公開するサーバーが起動中なら、公開できるまで（または失敗が分かるまで）取り直す
+  const sharing = share?.status === 'starting';
+  useEffect(() => {
+    if (!sharing) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(async () => {
+        try {
+          const latest = await fetchShare(projectId, controller.signal);
+          poll();
+          setShare(latest);
+        } catch (cause) {
+          if (controller.signal.aborted) return;
+          console.error(cause);
+          poll();
+        }
+      }, POLL_INTERVAL_MS);
+    };
+    poll();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [sharing, projectId]);
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim();

@@ -24,10 +24,14 @@ export function createDefaultService(
   });
 }
 
-let service: ProjectService | null = null;
+// 開発サーバーはルートごと・再読み込みのたびにモジュールを読み直すことがあるため、モジュールの変数ではなく
+// globalThis に置く（返答待ちのロックが別のインスタンスに分かれると、二重に送れてしまう）
+const SERVICE = Symbol.for('chat-ar-generator.projectService');
+type ServiceHolder = { [SERVICE]?: ProjectService };
 
 /** サーバーで 1 つだけ使うサービス（返答待ちのロックをリクエストをまたいで共有するため） */
 export function projectService(): ProjectService {
-  service ??= createDefaultService(process.cwd(), process.env);
-  return service;
+  const holder = globalThis as ServiceHolder;
+  holder[SERVICE] ??= createDefaultService(process.cwd(), process.env);
+  return holder[SERVICE];
 }

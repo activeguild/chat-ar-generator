@@ -66,6 +66,16 @@ describe('PreviewPanel', () => {
     }
   });
 
+  it('LAN のサーバーが起動中なら、書き出した後だけ準備中と出す', () => {
+    const starting = { status: 'starting' } as const;
+    const { unmount } = render(<PreviewPanel projectId="p1" version={1} share={starting} />);
+    expect(screen.getByText('生成ページを LAN に公開する準備をしています')).toHaveClass('note');
+    expect(screen.queryByRole('img')).toBeNull();
+    unmount();
+    render(<PreviewPanel projectId="p1" version={0} share={starting} />);
+    expect(screen.queryByText(/準備をしています/)).toBeNull();
+  });
+
   it('公開できているときは理由を出さない', () => {
     render(<PreviewPanel projectId="p1" version={1} share={share} />);
     expect(screen.queryByText(/公開できていません/)).toBeNull();

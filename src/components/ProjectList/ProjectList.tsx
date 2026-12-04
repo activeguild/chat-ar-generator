@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createProject, fetchProjects } from '../../lib/api/projects';
 import type { ProjectSummary } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
@@ -34,7 +34,11 @@ export function ProjectList() {
     return () => controller.abort();
   }, []);
 
+  // 画面の再描画（ボタンの disabled）より先に 2 回目の押下が来ても、作るのは 1 件にする
+  const inFlight = useRef(false);
   const create = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setCreating(true);
     setError(null);
     try {
@@ -43,6 +47,7 @@ export function ProjectList() {
     } catch (cause) {
       console.error(cause);
       setError(messageOf(cause));
+      inFlight.current = false;
       setCreating(false);
     }
   };

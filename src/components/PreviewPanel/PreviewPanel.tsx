@@ -22,6 +22,9 @@ export function PreviewPanel({ projectId, version, share }: Props) {
           allow="camera; gyroscope; accelerometer; magnetometer; autoplay"
         />
       )}
+      {version > 0 && share?.status === 'starting' && (
+        <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
+      )}
       {share?.status === 'unavailable' && (
         <p className={styles.note}>生成ページを LAN に公開できていません（{share.reason}）</p>
       )}

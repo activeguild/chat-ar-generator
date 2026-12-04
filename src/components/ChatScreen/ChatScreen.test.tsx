@@ -438,6 +438,61 @@ describe('ChatScreen', () => {
     expect(screen.queryByText('スマホで開く')).toBeNull();
   });
 
+  it('LAN のサーバーが起動中なら、公開できるまで 2 秒ごとに共有情報を取り直す', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({ publishedVersion: 1, timeline: [{ kind: 'user', text: 'a' }] }),
+    );
+    const cause = new Error('share failed');
+    vi.mocked(fetchShare)
+      .mockReset()
+      .mockResolvedValueOnce({ status: 'starting' })
+      .mockRejectedValueOnce(cause)
+      .mockResolvedValueOnce({ status: 'starting' })
+      .mockResolvedValueOnce(share);
+    const { unmount } = render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('生成ページを LAN に公開する準備をしています')).toBeVisible();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 500);
+    expect(fetchShare).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(500);
+    await waitFor(() => expect(console.error).toHaveBeenCalledWith(cause));
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    await waitFor(() => expect(fetchShare).toHaveBeenCalledTimes(3));
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(await screen.findByText('スマホで開く')).toBeVisible();
+    expect(screen.queryByText(/準備をしています/)).toBeNull();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+    expect(fetchShare).toHaveBeenCalledTimes(4);
+    expect(fetchShare).toHaveBeenLastCalledWith('p1', expect.any(AbortSignal));
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('起動中のまま画面を離れたら取り直しを止める', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(fetchShare)
+      .mockReset()
+      .mockResolvedValueOnce({ status: 'starting' })
+      .mockImplementation(
+        (_id, s) =>
+          new Promise((_resolve, reject) =>
+            s?.addEventListener('abort', () => reject(new Error('aborted'))),
+          ),
+      );
+    const { unmount } = render(<ChatScreen projectId="p1" />);
+    await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    await waitFor(() => expect(fetchShare).toHaveBeenCalledTimes(2));
+    const signal = vi.mocked(fetchShare).mock.calls[1]?.[1];
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+    expect(fetchShare).toHaveBeenCalledTimes(2);
+    expect(console.error).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
   it('読み込めないプロジェクトは案内とトップへのリンク', async () => {
     vi.mocked(fetchProject).mockRejectedValue(
       new ApiError('このプロジェクトは読み込めません', 422),

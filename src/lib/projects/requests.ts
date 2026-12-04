@@ -37,7 +37,9 @@ export type ShareInfo =
       /** HTTP のときは false（スマホではカメラとセンサーが使えない） */
       secure: boolean;
     }
+  /** LAN に公開するサーバーが起動中（`pnpm dev:https` の証明書を作っているなど）。画面は取り直す */
+  | { status: 'starting' }
   /** LAN に公開できていない。スマホから開けない URL は出さない */
   | { status: 'unavailable'; reason: string };
-/** LAN に公開するサーバーが動いていない（`next dev` を直接起動した・起動中など）ときは share が null */
+/** LAN に公開するサーバーが無い（`next dev` を直接起動した・`pnpm start` など）ときは share が null */
 export type ShareResponse = { share: ShareInfo | null };

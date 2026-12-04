@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject, fetchProjects } from '../../lib/api/projects';
@@ -88,6 +88,18 @@ describe('ProjectList', () => {
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
   });
 
+  it('再描画の前に 2 回押されても、作るのは 1 回だけ', async () => {
+    vi.mocked(fetchProjects).mockResolvedValue([]);
+    vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
+    render(<ProjectList />);
+    const button = screen.getByRole('button', { name: '新しい AR を作る' });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    expect(createProject).toHaveBeenCalledTimes(1);
+  });
+
   it('作り直すときは前のエラーを消す', async () => {
     vi.mocked(fetchProjects).mockRejectedValue(new Error('一覧を読めませんでした'));
     vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
@@ -107,5 +119,7 @@ describe('ProjectList', () => {
     );
     expect(screen.getByRole('button', { name: '新しい AR を作る' })).toBeEnabled();
     expect(push).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
+    expect(createProject).toHaveBeenCalledTimes(2);
   });
 });

@@ -263,6 +263,40 @@ describe('projectService', () => {
     expect(await readFile(join(service.outputDir(id), 'pano-1.png'))).toEqual(image);
   });
 
+  it('自動生成の背景は画像なしで書き出す', async () => {
+    const { id } = await service.create();
+    const procedural = {
+      ...config,
+      background: {
+        type: 'procedural',
+        sky: { top: '#000000', middle: '#111111', horizon: '#222222' },
+        stars: 0,
+        celestial: 'none',
+        celestialAzimuth: 0,
+        mountains: { far: '#333333', near: '#444444' },
+        ground: '#555555',
+        gridLine: '#666666',
+      },
+    };
+    createMessage
+      .mockResolvedValueOnce(
+        reply(
+          [{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: procedural }],
+          'tool_use',
+        ),
+      )
+      .mockResolvedValueOnce(reply([{ type: 'text', text: 'できました' }]));
+    const result = await service.send(id, { kind: 'start' });
+    expect(result.ok && result.value.publishedVersion).toBe(1);
+    expect((await readdir(service.outputDir(id))).sort()).toEqual([
+      'ar360.css',
+      'ar360.js',
+      'index.html',
+      'three.core.js',
+      'three.module.js',
+    ]);
+  });
+
   it('次にアップロードした画像は別の名前で保存し、断れば前の画像のまま書き出す', async () => {
     const { id } = await service.create();
     await service.send(id, { kind: 'start' });
