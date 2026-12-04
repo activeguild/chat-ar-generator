@@ -44,6 +44,8 @@ describe('chatLayout', () => {
       '',
       '{',
       'null',
+      '5',
+      '"text"',
       '[]',
       '{"collapsed":"yes","chatWidth":420}',
       '{"collapsed":true,"chatWidth":"420"}',

@@ -18,8 +18,8 @@ export function parseChatLayout(raw: string | null): ChatLayout {
   } catch {
     return DEFAULT_CHAT_LAYOUT;
   }
-  if (typeof value !== 'object' || value === null) return DEFAULT_CHAT_LAYOUT;
-  const { collapsed, chatWidth } = value as Record<string, unknown>;
+  // 数値や文字列でも項目を取り出すと undefined になり、下の検査で既定に落ちる
+  const { collapsed, chatWidth } = (value ?? {}) as Record<string, unknown>;
   if (typeof collapsed !== 'boolean') return DEFAULT_CHAT_LAYOUT;
   if (chatWidth === null) return { collapsed, chatWidth: null };
   if (typeof chatWidth !== 'number' || !Number.isFinite(chatWidth) || chatWidth <= 0) {
