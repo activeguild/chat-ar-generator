@@ -7,7 +7,17 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
-import { type AgentDeps, MESSAGES, MODEL, runTurn, TURN_TIMEOUT_MS, TurnInputError } from './agent';
+import {
+  type AgentDeps,
+  MESSAGES,
+  MODEL,
+  runTurn,
+  TURN_TIMEOUT_MS,
+  TurnInputError,
+  UNANSWERED,
+  uploadMessage,
+  WITHDRAWN,
+} from './agent';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { TOOLS } from './tools';
 
@@ -620,46 +630,93 @@ describe('runTurn', () => {
     expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.refusal }]);
     expect(MESSAGES.refusal).toBe('この依頼には応えられませんでした。内容を変えて送ってください');
     expect(result.needsRetry).toBe(false);
-    // 断られた返答と、それを招いた発言は会話から外す（残すと次の依頼も断られるか、空の返答で 400 になる）
-    expect(result.history).toEqual([]);
+    // 開始の依頼はこちらが作った文なので残す（会話は始まったものとして扱う）
+    expect(result.history).toEqual([
+      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+    ]);
+    await expect(runTurn(result, { kind: 'start' }, d)).rejects.toThrow('会話はもう始まっています');
   });
 
-  it('断られた後に送った発言は、断られた依頼を含めずに送る', async () => {
-    const { deps: d, calls } = deps([message([], 'refusal'), message([text('了解')])]);
-    const asked = await runTurn(questionedProject(), { kind: 'text', text: 'だめな依頼' }, d);
-    // 質問への答え（tool_result）は ask_user と対で必要なので残し、文だけ外す
-    expect(asked.history.at(-1)).toEqual({
-      role: 'user',
-      content: [
-        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
-        { type: 'tool_result', tool_use_id: 'toolu_q', content: 'だめな依頼' },
+  const greeted = () =>
+    project({
+      history: [
+        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+        { role: 'assistant', content: [text('こんにちは') as never] },
       ],
     });
-    const second = await runTurn(asked, { kind: 'text', text: '別の依頼' }, d);
+
+  it('断られた発言と返答は会話から外し、次の発言には含めない', async () => {
+    const { deps: d, calls } = deps([
+      message([text('できません')], 'refusal'),
+      message([text('了解')]),
+    ]);
+    const refused = await runTurn(greeted(), { kind: 'text', text: 'だめな依頼' }, d);
+    expect(refused.history).toEqual(greeted().history);
+    const next = await runTurn(refused, { kind: 'text', text: '別の依頼' }, d);
     expect(calls[1]?.messages.at(-1)).toEqual({
       role: 'user',
+      content: [{ type: 'text', text: '別の依頼' }],
+    });
+    expect(next.timeline.at(-1)).toEqual({ kind: 'assistant', text: '了解' });
+  });
+
+  it('同じ送信の中でツールを呼んだ後に断られても、断られた発言は取り消した印に置き換える', async () => {
+    const { deps: d, calls } = deps([
+      message([tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      message([], 'refusal'),
+      message([text('了解')]),
+    ]);
+    const refused = await runTurn(greeted(), { kind: 'text', text: 'だめな依頼' }, d);
+    expect(refused.publishedVersion).toBe(1);
+    expect(refused.history.slice(2)).toEqual([
+      { role: 'user', content: [{ type: 'text', text: WITHDRAWN }] },
+      { role: 'assistant', content: [tool('toolu_c', 'set_ar_config', config)] },
+      {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_c', content: expect.any(String) }],
+      },
+    ]);
+    await runTurn(refused, { kind: 'text', text: '別の依頼' }, d);
+    const sent = JSON.stringify(calls[2]?.messages);
+    expect(sent).not.toContain('だめな依頼');
+    expect(sent).toContain('別の依頼');
+  });
+
+  it('質問への答えが断られたら、答えを「答えなかった」に置き換える（ツールの結果の対は保つ）', async () => {
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(questionedProject(), { kind: 'text', text: 'だめな答え' }, d);
+    expect(refused.history.at(-1)).toEqual({
+      role: 'user',
       content: [
         { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
-        { type: 'tool_result', tool_use_id: 'toolu_q', content: 'だめな依頼' },
-        { type: 'text', text: '別の依頼' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: UNANSWERED },
       ],
     });
-    expect(second.timeline.at(-1)).toEqual({ kind: 'assistant', text: '了解' });
+    expect(JSON.stringify(refused.history)).not.toContain('だめな答え');
+  });
 
-    const fresh = await runTurn(
-      project({
-        history: [
-          { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
-          { role: 'assistant', content: [text('こんにちは') as never] },
-        ],
-      }),
-      { kind: 'text', text: 'だめな依頼' },
-      deps([message([text('できません')], 'refusal')]).deps,
-    );
-    expect(fresh.history).toEqual([
-      { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
-      { role: 'assistant', content: [text('こんにちは')] },
-    ]);
+  it('アップロードを伝えた後に断られても、アップロードを伝える文は残す', async () => {
+    const pano = { file: 'pano-1.png' as const, width: 4096, height: 2048 };
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn({ ...greeted(), uploads: [pano] }, { kind: 'upload', pano }, d);
+    expect(refused.history.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: uploadMessage(pano) }],
+    });
+  });
+
+  it('前に失敗した送信の発言も、断られたら一緒に外す', async () => {
+    const failed = project({
+      ...greeted(),
+      history: [
+        ...greeted().history,
+        { role: 'user', content: [{ type: 'text', text: '前のだめな依頼' }] },
+      ],
+      needsRetry: true,
+    });
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(failed, { kind: 'retry' }, d);
+    expect(refused.history).toEqual(greeted().history);
   });
 
   it('書き出しの後に中身の無い返答が来ても、空の返答は会話に残さない', async () => {

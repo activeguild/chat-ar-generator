@@ -98,7 +98,7 @@ function pushArgs(words: string[]): string[] | null {
 }
 
 function pushViolation(command: string, getBranch: () => string): string | null {
-  for (const segment of command.split(/&&|\|\||;|\n/)) {
+  for (const segment of command.split(/&&|\|\|?|;|\n|\(|\)|`|\$\(/)) {
     const args = pushArgs(segment.trim().split(/\s+/));
     if (!args) continue;
 

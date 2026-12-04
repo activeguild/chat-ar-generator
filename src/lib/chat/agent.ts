@@ -50,7 +50,9 @@ export type AgentDeps = {
 /** 入力がいまの会話の状態と合わない（画面からは送れない形）。route が 400 にする */
 export class TurnInputError extends Error {}
 
-const UNANSWERED = '（ユーザーはこの質問には答えず、次のメッセージを送りました）';
+export const UNANSWERED = '（ユーザーはこの質問には答えず、次のメッセージを送りました）';
+/** 断られた発言の代わりに会話に置く文（ツールの呼び出しの前にあった発言は、消すと会話の形が崩れる） */
+export const WITHDRAWN = '（ユーザーはこの発言を取り消しました）';
 
 /** 360 度画像をアップロードしたことを Claude に伝える文（API と Claude Code の両方の経路で使う） */
 export function uploadMessage(pano: PanoImage): string {
@@ -189,14 +191,32 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
 
 /**
  * 断られた返答と、それを招いた発言を会話から外す。残すと次の依頼も同じ文脈で断られる。
- * ツールの結果は直前の呼び出しと対で要るので残し、文（ユーザーの発言）だけを外す
+ * `from` はこの送信の発言が入った位置（前に失敗した送信の発言とまとめた場合はその位置）。
+ * こちらが作った文（開始・アップロードの知らせ）とツールの結果は残し、質問への答えは「答えなかった」に置き換える
  */
-function dropRefused(record: ProjectRecord, kept: boolean): void {
+function dropRefused(record: ProjectRecord, from: number, answerId: string | null, kept: boolean) {
   if (kept) record.history.pop();
-  // この回の依頼の直前には必ずユーザーの発言（appendUser か tool_result の配列）を足している
-  const last = record.history.at(-1) as { role: 'user'; content: BetaContentBlockParam[] };
-  last.content = last.content.filter((block) => block.type === 'tool_result');
-  if (last.content.length === 0) record.history.pop();
+  const ours = new Set([START_MESSAGE, ...record.uploads.map(uploadMessage)]);
+  const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
+  for (const message of record.history.slice(from)) {
+    if (message.role !== 'user') continue;
+    // この送信で足したユーザーの発言は、appendUser と tool_result のどちらも配列で入れている
+    const content = (message.content as BetaContentBlockParam[]).flatMap(
+      (block): BetaContentBlockParam[] => {
+        if (block.type === 'text') return ours.has(block.text) ? [block] : [];
+        if (block.type === 'tool_result' && block.tool_use_id === answerId) {
+          return [{ ...block, content: UNANSWERED }];
+        }
+        return [block];
+      },
+    );
+    message.content = content.length > 0 ? content : [withdrawn];
+  }
+  // 最後が取り消した発言だけなら、返答を待つ発言として残す意味は無い
+  const last = record.history.at(-1);
+  if (last?.role === 'user' && JSON.stringify(last.content) === JSON.stringify([withdrawn])) {
+    record.history.pop();
+  }
 }
 
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
@@ -215,6 +235,10 @@ export async function runTurn(
   deps: AgentDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
+  // 断られたときに外す範囲。前の送信が失敗して発言で終わっていれば、そこへまとめて送る
+  const from =
+    record.history.at(-1)?.role === 'user' ? record.history.length - 1 : record.history.length;
+  const answerId = record.pendingToolUseId;
   appendUser(record, userBlocks(record, input));
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
@@ -255,7 +279,7 @@ export async function runTurn(
       wrote = true;
     }
     if (response.stop_reason === 'refusal') {
-      dropRefused(record, kept);
+      dropRefused(record, from, answerId, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
       return record;
     }
