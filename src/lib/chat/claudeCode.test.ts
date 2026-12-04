@@ -612,6 +612,19 @@ describe('runClaudeCodeTurn', () => {
     const fourth = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(errorWithText.sdk));
     expect(fourth.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
     expect(fourth.timeline.some((item) => item.kind === 'assistant')).toBe(false);
+
+    // 前の返答で文が出ていても、後から失敗が届いたら再送を促す
+    const errorAfterText = fakeSdk(() =>
+      reply(text('途中'), {
+        type: 'assistant',
+        session_id: 's1',
+        error: 'server_error',
+        message: { content: [] },
+      }),
+    );
+    const late = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(errorAfterText.sdk));
+    expect(late.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(late.needsRetry).toBe(true);
     expect(fourth.needsRetry).toBe(true);
 
     const resultAfterText = fakeSdk(() =>
