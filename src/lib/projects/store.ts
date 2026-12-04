@@ -24,6 +24,8 @@ export type ProjectRecord = ProjectData & {
    * 断られたときに外す範囲に使う
    */
   sendStart: SendStart | null;
+  /** 以前の形の設定を読み替えた。次の送信で、読み替えた設定を Claude に伝える */
+  configNotice: boolean;
 };
 
 const QuestionSchema = z.object({
@@ -86,6 +88,7 @@ const ProjectRecordSchema = z.object({
     .object({ from: z.number().int().min(0), answerId: z.string().nullable() })
     .nullable()
     .default(null),
+  configNotice: z.boolean().default(false),
 });
 
 /** project.json が JSON として壊れている、または形が違う */
@@ -106,6 +109,7 @@ export function toData(record: ProjectRecord): ProjectData {
     sessionId: _s,
     retryPrompt: _p,
     sendStart: _t,
+    configNotice: _c,
     ...view
   } = record;
   return view;
@@ -148,7 +152,13 @@ export function createProjectStore(root: string) {
     const parsed = ProjectRecordSchema.safeParse(json);
     if (!parsed.success) throw unreadable(parsed.error);
     const { pano, uploads, ...rest } = parsed.data;
-    return { ...rest, uploads: uploads ?? (pano ? [pano] : []) } as ProjectRecord;
+    // radius を持つ設定は、LP・UI・配置を選べるようにする前の形（読み替えたことを Claude に伝える）
+    const legacy = typeof (json as { config?: { radius?: unknown } }).config?.radius === 'number';
+    return {
+      ...rest,
+      configNotice: rest.configNotice || legacy,
+      uploads: uploads ?? (pano ? [pano] : []),
+    } as ProjectRecord;
   }
 
   return {
@@ -174,6 +184,7 @@ export function createProjectStore(root: string) {
         sessionId: null,
         retryPrompt: null,
         sendStart: null,
+        configNotice: false,
       };
       await write(record);
       return record;

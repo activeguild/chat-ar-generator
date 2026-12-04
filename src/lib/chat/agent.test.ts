@@ -9,6 +9,7 @@ import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import {
   type AgentDeps,
+  configNoticeMessage,
   MESSAGES,
   MODEL,
   runTurn,
@@ -69,6 +70,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
+    configNotice: false,
     ...overrides,
   };
 }
@@ -291,6 +293,61 @@ describe('runTurn', () => {
     await expect(runTurn(base, { kind: 'text', text: '  ' }, d)).rejects.toThrow(
       new TurnInputError('メッセージが空です'),
     );
+  });
+
+  it('以前の形の設定を読み替えたプロジェクトは、次の送信で今の設定を添える（画面には出さない）', async () => {
+    const base = project({
+      config,
+      configNotice: true,
+      history: [
+        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+        { role: 'assistant', content: [{ type: 'text', text: 'どうぞ' }] },
+      ],
+    });
+    const { deps: d, calls } = deps([message([text('了解')]), message([text('はい')])]);
+    const result = await runTurn(base, { kind: 'text', text: '色を変えて' }, d);
+    expect(calls[0]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: '色を変えて' },
+        { type: 'text', text: configNoticeMessage(config) },
+      ],
+    });
+    expect(result.configNotice).toBe(false);
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '色を変えて' },
+      { kind: 'assistant', text: '了解' },
+    ]);
+    // 伝えるのは 1 回だけ
+    await runTurn(result, { kind: 'text', text: '次' }, d);
+    expect(calls[1]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: '次' }],
+    });
+  });
+
+  it('今の設定の知らせは JSON の設定と、変える所以外はそのまま使う指示', () => {
+    expect(configNoticeMessage(config)).toBe(
+      `設定の形が新しくなりました（並べ方・LP・体験中の画面の部品を選べるようになりました）。いまの設定は次のとおりです。ユーザーが変えたい所以外は、この値のまま set_ar_config を呼んでください。\n${JSON.stringify(config)}`,
+    );
+  });
+
+  it('断られても、今の設定の知らせは会話に残す', async () => {
+    const base = project({
+      config,
+      configNotice: true,
+      history: [
+        { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+        { role: 'assistant', content: [{ type: 'text', text: 'どうぞ' }] },
+      ],
+    });
+    const { deps: d } = deps([message([], 'refusal')]);
+    const result = await runTurn(base, { kind: 'text', text: '色を変えて' }, d);
+    expect(result.history.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: configNoticeMessage(config) }],
+    });
+    expect(result.configNotice).toBe(false);
   });
 
   it('アップロードを伝える。質問が出ていれば答えずに次へ進んだことにする', async () => {

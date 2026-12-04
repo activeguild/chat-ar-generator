@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
-import { MAX_CALLS_PER_TURN, MESSAGES, MODEL, type TurnInput, TurnInputError } from './agent';
+import {
+  configNoticeMessage,
+  MAX_CALLS_PER_TURN,
+  MESSAGES,
+  MODEL,
+  type TurnInput,
+  TurnInputError,
+} from './agent';
 import {
   CLAUDE_CODE_MESSAGES,
   CLAUDE_CODE_PROMPT,
@@ -70,6 +77,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
+    configNotice: false,
     ...overrides,
   };
 }
@@ -285,6 +293,20 @@ describe('runClaudeCodeTurn', () => {
     ]);
     expect(result.pendingQuestion).toBeNull();
     expect(result.pendingToolUseId).toBeNull();
+  });
+
+  it('以前の形の設定を読み替えたプロジェクトは、次の送信で今の設定を添える（画面には出さない）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('はい'), success));
+    const base = { ...asked, config, configNotice: true };
+    const result = await runClaudeCodeTurn(base, { kind: 'text', text: '森' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(
+      `質問「時間帯は？」への回答: 森\n\n${configNoticeMessage(config)}`,
+    );
+    expect(result.configNotice).toBe(false);
+    expect(result.timeline.at(-2)).toEqual({ kind: 'user', text: '森' });
+    const again = await runClaudeCodeTurn(result, { kind: 'text', text: '次' }, deps(sdk));
+    expect(calls[1]?.prompt).toBe('次');
+    expect(again.configNotice).toBe(false);
   });
 
   it('質問が出ているときの書き込みは、その質問への回答として送る', async () => {

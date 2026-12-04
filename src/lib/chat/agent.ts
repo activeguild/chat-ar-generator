@@ -60,6 +60,14 @@ export function uploadMessage(pano: PanoImage): string {
   return `ユーザーが 360 度画像をアップロードしました（ファイル名 ${file}、${width}×${height}）。背景に使う場合は background を { "type": "image", "file": "${file}" } にしてください。`;
 }
 
+const CONFIG_NOTICE =
+  '設定の形が新しくなりました（並べ方・LP・体験中の画面の部品を選べるようになりました）。いまの設定は次のとおりです。ユーザーが変えたい所以外は、この値のまま set_ar_config を呼んでください。';
+
+/** 以前の形の設定を読み替えたプロジェクトで、次の送信に添える知らせ（会話の履歴にある設定は以前の形のため） */
+export function configNoticeMessage(config: Ar360Config): string {
+  return `${CONFIG_NOTICE}\n${JSON.stringify(config)}`;
+}
+
 /** タイムラインに出す、アップロードしたことの知らせ */
 export function uploadNotice(pano: PanoImage): string {
   return `360 度画像（${pano.width}×${pano.height}）をアップロードしました`;
@@ -220,7 +228,9 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
     // 範囲の発言は appendUser がブロックの配列にそろえている
     const content = (message.content as BetaContentBlockParam[]).flatMap(
       (block): BetaContentBlockParam[] => {
-        if (block.type === 'text') return ours.has(block.text) ? [block] : [];
+        if (block.type === 'text') {
+          return ours.has(block.text) || block.text.startsWith(CONFIG_NOTICE) ? [block] : [];
+        }
         if (block.type === 'tool_result' && block.tool_use_id === answerId) {
           return [{ ...block, content: UNANSWERED }];
         }
@@ -262,7 +272,12 @@ export async function runTurn(
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
   const start = record.sendStart;
-  appendUser(record, userBlocks(record, input));
+  const blocks = userBlocks(record, input);
+  if (record.configNotice) {
+    blocks.push({ type: 'text', text: configNoticeMessage(record.config as Ar360Config) });
+    record.configNotice = false;
+  }
+  appendUser(record, blocks);
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;

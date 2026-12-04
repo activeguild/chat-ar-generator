@@ -71,11 +71,7 @@ canvas#gl {
   justify-content: center;
   align-items: center;
   gap: 8px;
-  /* 部品の間の余白はタップを 3D の画面に通す */
   pointer-events: none;
-}
-.hud > * {
-  pointer-events: auto;
 }
 .hud-top {
   top: 0;
@@ -113,6 +109,8 @@ canvas#gl {
   display: none;
 }
 button {
+  /* 部品の領域（.hud）はタップを通すため、押せる部品だけ受ける（目盛り・件数・案内の上から始めたドラッグでも見回せるように） */
+  pointer-events: auto;
   font: inherit;
   font-weight: 700;
   border: 0;

@@ -18,10 +18,13 @@ function embedJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-function howToText(features: Ar360Config['features']): string {
+function howToText(config: Ar360Config): string {
+  const { features } = config;
   const parts = ['カメラと傾きセンサーの許可を求められたら「許可」を選んでください。'];
   if (features.findGame) {
-    parts.push('画面中央の照準で見つめ続けるか、タップすると「見つけた」になります。');
+    // 照準を出さなくても、見つめる判定は画面の中央で働く
+    const where = config.ui.reticle ? '画面中央の照準' : '画面の中央';
+    parts.push(`${where}で見つめ続けるか、タップすると「見つけた」になります。`);
   }
   parts.push(
     features.walking
@@ -98,7 +101,7 @@ ${features.findGame ? `<div id="done"><span>${total}つ全部見つけました<
 <div id="start" class="lp lp-${lp.layout}" style="${lpStyle}">
 ${lp.background.type === 'blurredPanorama' ? '  <div id="lpPano" aria-hidden="true"></div>\n' : ''}  <div class="intro">
     <h1>${escapeHtml(lp.heading)}</h1>
-${lp.body ? `    <p class="lead">${escapeHtml(lp.body)}</p>\n` : ''}${lp.showHowTo ? `    <p class="small">${howToText(features)}</p>\n` : ''}    <button id="go" type="button" disabled>${escapeHtml(lp.button)}</button>
+${lp.body ? `    <p class="lead">${escapeHtml(lp.body)}</p>\n` : ''}${lp.showHowTo ? `    <p class="small">${howToText(config)}</p>\n` : ''}    <button id="go" type="button" disabled>${escapeHtml(lp.button)}</button>
   </div>
 </div>
 

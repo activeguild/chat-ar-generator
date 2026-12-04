@@ -267,6 +267,7 @@ export function startAr360(THREE, config) {
         spin: 0,
         bounce: 0,
         found: false,
+        armed: false,
         freq: SCALE[i % SCALE.length],
         nextChime: 1.5 + i * 0.35,
         panner: null,
@@ -801,9 +802,14 @@ export function startAr360(THREE, config) {
     }
     scene.updateMatrixWorld();
     if (features.findGame) {
-      for (const o of items) {
-        if (!o.found && o.mesh.getWorldPosition(tmpV).distanceTo(camera.position) < NEAR_FOUND)
-          markFound(o);
+      // 近づいて見つけるのは歩けるときだけ。最初から近くにある物は、一度離れてから近づいたときに見つけたにする
+      if (features.walking) {
+        for (const o of items) {
+          if (o.found) continue;
+          const near = o.mesh.getWorldPosition(tmpV).distanceTo(camera.position) < NEAR_FOUND;
+          if (near && o.armed) markFound(o);
+          else if (!near) o.armed = true;
+        }
       }
       updateGaze(dt);
     }

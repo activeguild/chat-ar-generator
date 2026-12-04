@@ -122,6 +122,12 @@ describe('renderAr360Page の LP', () => {
     );
   });
 
+  it('照準を出さないときの操作説明は照準に触れない（見つめる判定は残る）', () => {
+    expect(render(ui({ reticle: false })).querySelector('#start .small')?.textContent).toBe(
+      'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。画面の中央で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグで見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。',
+    );
+  });
+
   it('文言の HTML は実行せず、記号は文字参照にする', () => {
     const html = renderAr360Page({
       ...config,

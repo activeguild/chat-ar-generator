@@ -48,6 +48,7 @@ describe('createProjectStore', () => {
       sessionId: null,
       retryPrompt: null,
       sendStart: null,
+      configNotice: false,
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -112,6 +113,7 @@ describe('createProjectStore', () => {
       sessionId: null,
       retryPrompt: null,
       sendStart: null,
+      configNotice: false,
     });
   });
 
@@ -205,6 +207,12 @@ describe('createProjectStore', () => {
     expect(loaded?.config?.layout).toEqual({ type: 'ring', distance: 4 });
     expect(loaded?.config?.lp.heading).toBe('夜の森');
     expect(loaded?.config && 'radius' in loaded.config).toBe(false);
+    // 読み替えたことを次の送信で Claude に伝える
+    expect(loaded?.configNotice).toBe(true);
+    if (loaded) await store.save(loaded);
+    expect((await store.get(p.id))?.configNotice).toBe(true);
+    if (loaded) await store.save({ ...loaded, configNotice: false });
+    expect((await store.get(p.id))?.configNotice).toBe(false);
   });
 
   it.each([
