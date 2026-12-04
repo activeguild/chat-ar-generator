@@ -71,6 +71,7 @@ describe('createArLanHandler', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const response = await fetchRaw(`/ar/${ID}/broken.js`);
     expect(response.status).toBe(500);
+    expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await response.text()).toBe('Internal Server Error');
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ code: 'EISDIR' }));
   });
@@ -82,5 +83,17 @@ describe('createArLanHandler', () => {
     await handler({} as never, { writeHead } as never);
     expect(writeHead).toHaveBeenCalledWith(404, { 'content-type': 'text/plain; charset=utf-8' });
     expect(end).toHaveBeenCalledWith('Not Found');
+  });
+
+  it('HEAD は本文を渡さない', async () => {
+    const handler = createArLanHandler(root);
+    const end = vi.fn();
+    const writeHead = vi.fn();
+    await handler({ method: 'HEAD', url: `/ar/${ID}/` } as never, { writeHead, end } as never);
+    expect(writeHead).toHaveBeenCalledWith(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+    });
+    expect(end).toHaveBeenCalledWith(undefined);
   });
 });

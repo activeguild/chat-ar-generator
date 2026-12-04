@@ -106,4 +106,11 @@ describe('imageInfo の境界', () => {
       height: 1,
     });
   });
+
+  it('SOF の大きさの最後のバイトまであれば読み、1 バイト足りなければ null', () => {
+    const sof = [0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x02];
+    expect(imageInfo(Buffer.from(sof))).toEqual({ type: 'jpeg', width: 2, height: 1 });
+    expect(imageInfo(Buffer.from(sof.slice(0, -1)))).toBeNull();
+    expect(imageInfo(Buffer.from([0xff, 0xd8, 0xff]))).toBeNull();
+  });
 });

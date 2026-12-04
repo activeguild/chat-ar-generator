@@ -14,12 +14,12 @@ function isStartOfFrame(marker: number): boolean {
 
 function jpegInfo(data: Buffer): ImageInfo | null {
   let offset = 2;
-  while (offset + 4 <= data.length) {
+  // 大きさは SOF の 5〜8 バイト目にある。残りがそれより短ければ、どのセグメントでも読めない
+  while (offset + 9 <= data.length) {
     if (data[offset] !== 0xff) return null;
     const marker = data[offset + 1] as number;
     const length = data.readUInt16BE(offset + 2);
     if (isStartOfFrame(marker)) {
-      if (offset + 9 > data.length) return null;
       return {
         type: 'jpeg',
         height: data.readUInt16BE(offset + 5),

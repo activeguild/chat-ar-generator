@@ -18,6 +18,8 @@ beforeEach(async () => {
     ['pano.png', 'png'],
     ['pano.jpg', 'jpg'],
     ['notes.txt', 'txt'],
+    ['three.module.js', 'module'],
+    ['a.b-c.js', 'x'],
   ]) {
     await writeFile(join(root, ID, name as string), body as string);
   }
@@ -46,6 +48,7 @@ describe('readArFile', () => {
     ['pano.png', 'image/png', 'png'],
     ['pano.jpg', 'image/jpeg', 'jpg'],
     ['index.html', 'text/html; charset=utf-8', '<p>ar</p>'],
+    ['three.module.js', 'text/javascript; charset=utf-8', 'module'],
   ])('%s を種類つきで返す', async (name, type, body) => {
     expect(await readArFile(root, `/ar/${ID}/${name}`)).toEqual({
       kind: 'file',
@@ -67,6 +70,7 @@ describe('readArFile', () => {
     ['下の階層', `/ar/${ID}/a/index.html`],
     ['大文字', `/ar/${ID}/INDEX.html`],
     ['拡張子なし', `/ar/${ID}/index`],
+    ['名前の途中に使えない文字', `/ar/${ID}/a.b-c.js`],
     ['前に余計な文字', `/x/ar/${ID}/`],
   ])('%s は notFound', async (_label, pathname) => {
     expect(await readArFile(root, pathname)).toEqual({ kind: 'notFound' });

@@ -114,7 +114,6 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
 
 /** 前の送信が失敗して会話がユーザーの発言で終わっているときは、続けて送った内容をそこへまとめる */
 function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): void {
-  if (blocks.length === 0) return;
   const last = record.history.at(-1);
   if (last?.role === 'user' && Array.isArray(last.content)) {
     last.content.push(...blocks);

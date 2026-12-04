@@ -442,6 +442,29 @@ describe('runTurn', () => {
     expect(failed.history.at(-1)?.role).toBe('user');
   });
 
+  it('書き出しの失敗は設定の誤りとして数え、知らないツールは数えない', async () => {
+    const publish = vi.fn(async () => {
+      throw new Error('disk');
+    });
+    const good = (id: string) => message([tool(id, 'set_ar_config', config)], 'tool_use');
+    const failing = deps([good('1'), good('2'), good('3'), good('4'), good('5')], publish);
+    const failed = await runTurn(project(), { kind: 'start' }, failing.deps);
+    expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+
+    const unknown = (id: string) => message([tool(id, 'paint', {})], 'tool_use');
+    const many = deps([
+      unknown('1'),
+      unknown('2'),
+      unknown('3'),
+      unknown('4'),
+      unknown('5'),
+      message([text('了解')]),
+    ]);
+    const ok = await runTurn(project(), { kind: 'start' }, many.deps);
+    expect(ok.needsRetry).toBe(false);
+    expect(many.calls).toHaveLength(6);
+  });
+
   it('形の崩れた質問・2 つ目の質問・知らないツールはエラーとして返す', async () => {
     const { deps: d, calls } = deps([
       message([tool('t1', 'ask_user', { text: '' }), tool('t2', 'paint', {})], 'tool_use'),

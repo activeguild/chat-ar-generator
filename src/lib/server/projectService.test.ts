@@ -166,6 +166,21 @@ describe('projectService', () => {
     expect(await readFile(join(service.outputDir(id), 'pano.png'))).toEqual(image);
   });
 
+  it('幅か高さのどちらかが 0 の画像は受け付けない', async () => {
+    const { id } = await service.create();
+    for (const [w, h] of [
+      [0, 1],
+      [1, 0],
+    ] as const) {
+      expect(await service.upload(id, png(w, h))).toEqual({
+        ok: false,
+        status: 400,
+        error: SERVICE_MESSAGES.badImage,
+      });
+    }
+    expect((await service.upload(id, png(1, 1))).ok).toBe(true);
+  });
+
   it('JPEG は pano.jpg として保存する', async () => {
     const { id } = await service.create();
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x02]);

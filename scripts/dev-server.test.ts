@@ -67,6 +67,12 @@ describe('waitForFiles', () => {
     expect(await waitForFiles([file], 2000, 10)).toBe(true);
   });
 
+  it('時間が 0 なら待たずに false', async () => {
+    const started = Date.now();
+    expect(await waitForFiles([join(dir, 'none')], 0, 5000)).toBe(false);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('時間内にそろわなければ false', async () => {
     const started = Date.now();
     expect(await waitForFiles([join(dir, 'none')], 50, 10)).toBe(false);
