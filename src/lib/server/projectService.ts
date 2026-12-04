@@ -2,21 +2,33 @@ import { join } from 'node:path';
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { imageInfo } from '../images/imageInfo';
-import { createProjectStore, type ProjectRecord, toView } from '../projects/store';
-import type { PanoImage, ProjectView } from '../projects/types';
+import {
+  createProjectStore,
+  type ProjectRecord,
+  ProjectUnreadableError,
+  toData,
+} from '../projects/store';
+import type { ClaudeBackend, PanoImage, ProjectView } from '../projects/types';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+// スマホの WebGL のテクスチャの大きさの上限（端末により 4096〜8192）に収まるようにする
+export const MAX_PANO_WIDTH = 8192;
+export const MAX_PANO_HEIGHT = 4096;
+
+const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
 export const SERVICE_MESSAGES = {
   notFound: 'プロジェクトが見つかりません',
   busy: '前の返答を待っています',
   badImage: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
   notPanorama: '横:縦が 2:1 ではないため、ゆがんで見える場合があります',
+  tooLarge: '画像は 8192×4096 画素以下にしてください',
+  unreadable: 'このプロジェクトは読み込めません',
 } as const;
 
 export type ServiceResult<T> =
   | { ok: true; value: T }
-  | { ok: false; status: 400 | 404 | 409; error: string };
+  | { ok: false; status: 400 | 404 | 409 | 422; error: string };
 
 export type ServiceOptions = {
   /** data/ と output/ を置くフォルダ */
@@ -24,6 +36,8 @@ export type ServiceOptions = {
   runtimeDir: string;
   threeDir: string;
   createMessage: AgentDeps['createMessage'];
+  /** いま使う経路。プロジェクトはこの経路で作り、別の経路で作ったものは続けられない */
+  backend: ClaudeBackend;
 };
 
 export function createProjectService(options: ServiceOptions) {
@@ -46,6 +60,39 @@ export function createProjectService(options: ServiceOptions) {
 
   const notFound = { ok: false, status: 404, error: SERVICE_MESSAGES.notFound } as const;
 
+  function blockedReason(record: ProjectRecord): string | null {
+    if (record.backend === options.backend) return null;
+    return `このプロジェクトは ${BACKEND_LABELS[record.backend]} で作ったため、いまの設定（${BACKEND_LABELS[options.backend]}）では続けられません`;
+  }
+
+  function toView(record: ProjectRecord): ProjectView {
+    return {
+      ...toData(record),
+      waiting: busy.has(record.id),
+      blockedReason: blockedReason(record),
+    };
+  }
+
+  /** プロジェクトを読む。無ければ 404、読み込めなければ 422（ログに残す） */
+  async function load(id: string): Promise<ServiceResult<ProjectRecord>> {
+    try {
+      const record = await store.get(id);
+      return record === null ? notFound : { ok: true, value: record };
+    } catch (error) {
+      if (!(error instanceof ProjectUnreadableError)) throw error;
+      console.error(error);
+      return { ok: false, status: 422, error: SERVICE_MESSAGES.unreadable };
+    }
+  }
+
+  /** 会話を進められるプロジェクトを読む（返答待ちのロックの中で呼ぶ） */
+  async function loadForTurn(id: string): Promise<ServiceResult<ProjectRecord>> {
+    const loaded = await load(id);
+    if (!loaded.ok) return loaded;
+    const reason = blockedReason(loaded.value);
+    return reason === null ? loaded : { ok: false, status: 409, error: reason };
+  }
+
   /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
@@ -61,27 +108,29 @@ export function createProjectService(options: ServiceOptions) {
           pano,
         }),
     });
-    return toView(await store.save(next));
+    const saved = await store.save(next);
+    // 返したあとでロックが外れる。返す内容は「返答を待っていない」状態にする
+    return { ...toView(saved), waiting: false };
   }
 
   return {
     async create(): Promise<ProjectView> {
-      return toView(await store.create());
+      return toView(await store.create(options.backend));
     },
 
     list: () => store.list(),
 
     async get(id: string): Promise<ServiceResult<ProjectView>> {
-      const record = await store.get(id);
-      return record === null ? notFound : { ok: true, value: toView(record) };
+      const loaded = await load(id);
+      return loaded.ok ? { ok: true, value: toView(loaded.value) } : loaded;
     },
 
     send(id: string, input: TurnInput): Promise<ServiceResult<ProjectView>> {
       return locked(id, async () => {
-        const record = await store.get(id);
-        if (record === null) return notFound;
+        const loaded = await loadForTurn(id);
+        if (!loaded.ok) return loaded;
         try {
-          return { ok: true, value: await advance(record, input) };
+          return { ok: true, value: await advance(loaded.value, input) };
         } catch (error) {
           if (error instanceof TurnInputError) {
             return { ok: false, status: 400, error: error.message };
@@ -97,11 +146,15 @@ export function createProjectService(options: ServiceOptions) {
       data: Buffer,
     ): Promise<ServiceResult<{ project: ProjectView; warning: string | null }>> {
       return locked(id, async () => {
-        const record = await store.get(id);
-        if (record === null) return notFound;
+        const loaded = await loadForTurn(id);
+        if (!loaded.ok) return loaded;
+        const record = loaded.value;
         const info = data.length <= MAX_UPLOAD_BYTES ? imageInfo(data) : null;
         if (info === null || info.width === 0 || info.height === 0) {
           return { ok: false, status: 400, error: SERVICE_MESSAGES.badImage };
+        }
+        if (info.width > MAX_PANO_WIDTH || info.height > MAX_PANO_HEIGHT) {
+          return { ok: false, status: 400, error: SERVICE_MESSAGES.tooLarge };
         }
         const pano: PanoImage = {
           file: info.type === 'png' ? 'pano.png' : 'pano.jpg',

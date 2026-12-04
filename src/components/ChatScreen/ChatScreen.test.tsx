@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchProject, fetchShare, sendMessage, uploadPano } from '../../lib/api/projects';
@@ -8,6 +8,7 @@ import {
   ChatScreen,
   MAX_TEXT_LENGTH,
   MAX_UPLOAD_BYTES,
+  POLL_INTERVAL_MS,
   TEXT_TOO_LONG,
 } from './ChatScreen';
 
@@ -66,6 +67,9 @@ function project(overrides: Partial<ProjectView> = {}): ProjectView {
     timeline: [],
     needsRetry: false,
     pano: null,
+    backend: 'api',
+    waiting: false,
+    blockedReason: null,
     ...overrides,
   };
 }
@@ -389,5 +393,141 @@ describe('ChatScreen', () => {
     await waitFor(() => expect(console.error).toHaveBeenCalledWith(cause));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('スマホで開く')).toBeNull();
+  });
+
+  it('読み込めないプロジェクトは案内とトップへのリンク', async () => {
+    vi.mocked(fetchProject).mockRejectedValue(
+      new ApiError('このプロジェクトは読み込めません', 422),
+    );
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('このプロジェクトは読み込めません')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'トップへ戻る' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('返答待ちのプロジェクトを開き直したら、待ち状態を出して終わるまで取り直す', async () => {
+    expect(POLL_INTERVAL_MS).toBe(2000);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject)
+      .mockResolvedValueOnce(project({ waiting: true }))
+      .mockResolvedValueOnce(project({ waiting: true }))
+      .mockResolvedValueOnce(started);
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
+    expect(screen.getByRole('button', { name: '360 度画像を添付' })).toBeDisabled();
+    expect(sendMessage).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 500);
+    expect(fetchProject).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(500);
+    await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(await screen.findByRole('button', { name: '質問カード:時間帯は？' })).toBeEnabled();
+    expect(screen.queryByRole('status')).toBeNull();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    expect(fetchProject).toHaveBeenCalledTimes(3);
+    expect(sendMessage).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('取り直しの失敗はログに残して、また取り直す。離れたら止める', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const cause = new Error('poll failed');
+    vi.mocked(fetchProject)
+      .mockResolvedValueOnce(project({ waiting: true }))
+      .mockRejectedValueOnce(cause)
+      .mockResolvedValue(project({ waiting: true }));
+    const { unmount } = render(<ChatScreen projectId="p1" />);
+    await screen.findByRole('status');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    await waitFor(() => expect(console.error).toHaveBeenCalledWith(cause));
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(3));
+    expect(fetchProject).toHaveBeenLastCalledWith('p1', expect.any(AbortSignal));
+    const signal = vi.mocked(fetchProject).mock.calls[2]?.[1];
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+    expect(fetchProject).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('alert')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('別の経路で作ったプロジェクトは理由を出し、送信・添付・再送・回答をさせない', async () => {
+    const reason =
+      'このプロジェクトは Claude Code で作ったため、いまの設定（API）では続けられません';
+    vi.mocked(fetchProject).mockResolvedValue({
+      ...started,
+      needsRetry: true,
+      blockedReason: reason,
+    });
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText(reason)).toHaveClass('blocked');
+    expect(screen.getByRole('button', { name: '360 度画像を添付' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '再送' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '質問カード:時間帯は？' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('メッセージ'), 'a');
+    expect(screen.getByRole('button', { name: '送信' })).toBeDisabled();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('作った直後でも、別の経路のプロジェクトなら会話を始めない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(project({ blockedReason: '続けられません' }));
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('続けられません')).toBeInTheDocument();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('続けられるプロジェクトには理由を出さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    const { container } = render(<ChatScreen projectId="p1" />);
+    await screen.findByLabelText('メッセージ');
+    expect(container.querySelector('.blocked')).toBeNull();
+  });
+
+  it('送信を続けて 2 回押しても、送るのは 1 回で、返答が来るまで待ち状態のまま', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    const reply = deferred<ProjectView>();
+    vi.mocked(sendMessage).mockReturnValue(reply.promise);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    fireEvent.change(input, { target: { value: 'a' } });
+    const form = input.closest('form') as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    reply.resolve(started);
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    fireEvent.change(input, { target: { value: 'b' } });
+    fireEvent.submit(form);
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('読み込みの ApiError 以外の失敗も文言を出す', async () => {
+    vi.mocked(fetchProject).mockRejectedValue(new Error('ネットワークが切れました'));
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('ネットワークが切れました');
+  });
+
+  it('取り直しの途中で離れたら、中断の失敗は出さない', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject)
+      .mockResolvedValueOnce(project({ waiting: true }))
+      .mockImplementation(
+        (_id, s) =>
+          new Promise((_resolve, reject) =>
+            s?.addEventListener('abort', () => reject(new Error('aborted'))),
+          ),
+      );
+    const { unmount } = render(<ChatScreen projectId="p1" />);
+    await screen.findByRole('status');
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+    unmount();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    expect(console.error).not.toHaveBeenCalled();
+    expect(fetchProject).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });

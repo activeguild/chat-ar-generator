@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createProjectStore, isProjectId, toView } from './store';
+import { createProjectStore, isProjectId, ProjectUnreadableError, toData } from './store';
 
 let root: string;
 beforeEach(async () => {
@@ -28,7 +28,7 @@ describe('createProjectStore', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-04T01:00:00.000Z'));
     const store = createProjectStore(root);
-    const created = await store.create();
+    const created = await store.create('claude-code');
     expect(isProjectId(created.id)).toBe(true);
     expect(created).toEqual({
       id: created.id,
@@ -44,6 +44,8 @@ describe('createProjectStore', () => {
       timeline: [],
       needsRetry: false,
       pano: null,
+      backend: 'claude-code',
+      sessionId: null,
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -59,18 +61,96 @@ describe('createProjectStore', () => {
     expect(await store.get('../x')).toBeNull();
   });
 
-  it('壊れた project.json は例外にする（黙って作り直さない）', async () => {
+  it('壊れた project.json は読み込めない例外にする（黙って作り直さない）', async () => {
     const store = createProjectStore(root);
-    const p = await store.create();
+    const p = await store.create('api');
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), '{');
-    await expect(store.get(p.id)).rejects.toThrow(SyntaxError);
+    const error = await store.get(p.id).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProjectUnreadableError);
+    expect(error).toMatchObject({ message: `project ${p.id} could not be read` });
+    expect((error as Error).cause).toBeInstanceOf(SyntaxError);
+  });
+
+  it.each([
+    ['配列', []],
+    ['空のオブジェクト', {}],
+    ['updatedAt が無い', 'updatedAt'],
+    ['timeline の形が違う', 'timeline'],
+    ['経路が知らない値', 'backend'],
+  ])('JSON としては読めるが形が違う（%s）ものも読み込めない', async (_label, broken) => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const record: Record<string, unknown> = { ...p };
+    let value: unknown = broken;
+    if (broken === 'updatedAt') delete record.updatedAt;
+    if (broken === 'timeline') record.timeline = [{ kind: 'user' }];
+    if (broken === 'backend') record.backend = 'other';
+    if (typeof broken === 'string') value = record;
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(value));
+    const error = await store.get(p.id).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProjectUnreadableError);
+  });
+
+  it('経路と会話の ID が無い古いプロジェクトは API の経路・会話の ID なしとして読む', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('claude-code');
+    const { backend: _b, sessionId: _s, ...old } = p;
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    expect(await store.get(p.id)).toEqual({ ...p, backend: 'api', sessionId: null });
+  });
+
+  it('設定・質問・画像・会話の入ったプロジェクトも読み戻せる', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const full = {
+      ...p,
+      title: '夜の森',
+      config: {
+        title: '夜の森',
+        description: '',
+        background: { type: 'image', file: 'pano.jpg' },
+        objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+        radius: 5,
+        features: { findGame: true, spatialAudio: false, fireworks: false, walking: false },
+      },
+      publishedVersion: 2,
+      pendingQuestion: {
+        id: 'q',
+        text: '？',
+        options: [{ label: '夜', value: 'night' }],
+        multiple: false,
+        allowText: true,
+      },
+      pendingToolUseId: 'q',
+      pendingToolResults: [{ type: 'tool_result', tool_use_id: 'c', content: 'ok' }],
+      history: [
+        { role: 'user', content: 'こんにちは' },
+        { role: 'assistant', content: [{ type: 'text', text: 'はい' }] },
+      ],
+      timeline: [
+        { kind: 'user', text: 'a' },
+        { kind: 'assistant', text: 'b' },
+        {
+          kind: 'question',
+          question: { id: 'q', text: '？', options: [], multiple: true, allowText: true },
+          answer: null,
+        },
+        { kind: 'notice', text: 'c' },
+        { kind: 'error', text: 'd' },
+      ],
+      needsRetry: true,
+      pano: { file: 'pano.jpg', width: 4096, height: 2048 },
+      sessionId: 'session-1',
+    };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(full));
+    expect(await store.get(p.id)).toEqual(full);
   });
 
   it('保存すると updatedAt を更新する', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-04T01:00:00.000Z'));
     const store = createProjectStore(root);
-    const p = await store.create();
+    const p = await store.create('api');
     vi.setSystemTime(new Date('2026-12-04T02:00:00.000Z'));
     const saved = await store.save({ ...p, title: '森' });
     expect(saved.updatedAt).toBe('2026-12-04T02:00:00.000Z');
@@ -82,9 +162,9 @@ describe('createProjectStore', () => {
     vi.useFakeTimers();
     const store = createProjectStore(root);
     vi.setSystemTime(new Date('2026-12-04T01:00:00.000Z'));
-    const a = await store.create();
+    const a = await store.create('api');
     vi.setSystemTime(new Date('2026-12-04T02:00:00.000Z'));
-    const b = await store.create();
+    const b = await store.create('api');
     vi.setSystemTime(new Date('2026-12-04T03:00:00.000Z'));
     await store.save({ ...a, title: 'A' });
     vi.useRealTimers();
@@ -97,7 +177,7 @@ describe('createProjectStore', () => {
   it('一覧の並びはフォルダの順ではなく更新日時で決める', async () => {
     const { mkdir } = await import('node:fs/promises');
     const store = createProjectStore(root);
-    const base = await store.create();
+    const base = await store.create('api');
     const older = '00000000-0000-4000-8000-000000000000';
     const newer = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
     for (const [id, updatedAt] of [
@@ -117,7 +197,7 @@ describe('createProjectStore', () => {
 
   it('ID でない値ではフォルダの外を読まない', async () => {
     const store = createProjectStore(root);
-    const p = await store.create();
+    const p = await store.create('api');
     expect(await store.get(`../projects/${p.id}`)).toBeNull();
   });
 
@@ -129,14 +209,14 @@ describe('createProjectStore', () => {
     const { writeFile } = await import('node:fs/promises');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const store = createProjectStore(root);
-    const good = await store.create();
-    const broken = await store.create();
+    const good = await store.create('api');
+    const broken = await store.create('api');
     await writeFile(join(root, 'data', 'projects', broken.id, 'project.json'), '{');
     expect((await store.list()).map((p) => p.id)).toEqual([good.id]);
-    expect(log).toHaveBeenCalledWith(
-      `project ${broken.id} could not be read`,
-      expect.any(SyntaxError),
-    );
+    expect(log).toHaveBeenCalledWith(expect.any(ProjectUnreadableError));
+    const shaped = await store.create('api');
+    await writeFile(join(root, 'data', 'projects', shaped.id, 'project.json'), '[]');
+    expect((await store.list()).map((p) => p.id)).toEqual([good.id]);
   });
 
   it('一覧のフォルダを読めないとき（無い以外）は投げる', async () => {
@@ -148,7 +228,7 @@ describe('createProjectStore', () => {
 
   it('ID でないフォルダは一覧に入れない', async () => {
     const store = createProjectStore(root);
-    await store.create();
+    await store.create('api');
     const { mkdir } = await import('node:fs/promises');
     await mkdir(join(root, 'data', 'projects', 'tmp'), { recursive: true });
     expect(await store.list()).toHaveLength(1);
@@ -156,7 +236,7 @@ describe('createProjectStore', () => {
 
   it('アセットはプロジェクトのフォルダに書き、パスを返す', async () => {
     const store = createProjectStore(root);
-    const p = await store.create();
+    const p = await store.create('api');
     const path = await store.writeAsset(p.id, 'pano.jpg', Buffer.from('abc'));
     expect(path).toBe(join(root, 'data', 'projects', p.id, 'assets', 'pano.jpg'));
     expect(await readFile(path, 'utf8')).toBe('abc');
@@ -174,14 +254,15 @@ describe('createProjectStore', () => {
   });
 });
 
-describe('toView', () => {
+describe('toData', () => {
   it('Claude に送る会話の生データを外す', async () => {
     const store = createProjectStore(root);
-    const p = await store.create();
-    const view = toView({ ...p, history: [{ role: 'user', content: 'x' }] });
+    const p = await store.create('api');
+    const view = toData({ ...p, history: [{ role: 'user', content: 'x' }] });
     expect(view).not.toHaveProperty('history');
     expect(view).not.toHaveProperty('pendingToolResults');
     expect(view).not.toHaveProperty('pendingToolUseId');
+    expect(view).not.toHaveProperty('sessionId');
     expect(view).toEqual({
       id: p.id,
       createdAt: p.createdAt,
@@ -193,6 +274,7 @@ describe('toView', () => {
       timeline: [],
       needsRetry: false,
       pano: null,
+      backend: 'api',
     });
   });
 });

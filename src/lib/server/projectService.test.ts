@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { AgentDeps } from '../chat/agent';
+import { createProjectStore } from '../projects/store';
 import {
   createProjectService,
   defaultPaths,
@@ -45,7 +46,7 @@ beforeEach(async () => {
     reply([{ type: 'text', text: 'はい' }]),
   );
   const paths = defaultPaths(process.cwd());
-  service = createProjectService({ ...paths, root, createMessage });
+  service = createProjectService({ ...paths, root, createMessage, backend: 'api' });
 });
 
 afterEach(async () => {
@@ -65,7 +66,14 @@ describe('defaultPaths', () => {
 describe('projectService', () => {
   it('作って、一覧と 1 件を返す', async () => {
     const created = await service.create();
-    expect(created).toMatchObject({ title: null, timeline: [], publishedVersion: 0 });
+    expect(created).toMatchObject({
+      title: null,
+      timeline: [],
+      publishedVersion: 0,
+      backend: 'api',
+      waiting: false,
+      blockedReason: null,
+    });
     expect(created).not.toHaveProperty('history');
     expect(await service.list()).toEqual([
       { id: created.id, title: null, updatedAt: created.updatedAt },
@@ -90,8 +98,11 @@ describe('projectService', () => {
     const { id } = await service.create();
     const result = await service.send(id, { kind: 'start' });
     expect(result.ok && result.value.timeline).toEqual([{ kind: 'assistant', text: 'はい' }]);
+    expect(result.ok && result.value.waiting).toBe(false);
     const saved = await service.get(id);
     expect(saved.ok && saved.value.timeline).toEqual([{ kind: 'assistant', text: 'はい' }]);
+    const uploaded = await service.upload(id, png(2, 1));
+    expect(uploaded.ok && uploaded.value.project.waiting).toBe(false);
   });
 
   it('状態に合わない入力は 400 で理由を返す', async () => {
@@ -114,6 +125,7 @@ describe('projectService', () => {
     );
     const first = service.send(id, { kind: 'start' });
     await vi.waitFor(() => expect(createMessage).toHaveBeenCalled());
+    expect(await service.get(id)).toMatchObject({ ok: true, value: { waiting: true } });
     expect(await service.send(id, { kind: 'text', text: 'a' })).toEqual({
       ok: false,
       status: 409,
@@ -125,6 +137,56 @@ describe('projectService', () => {
     release();
     expect((await first).ok).toBe(true);
     expect((await service.send(id, { kind: 'text', text: 'a' })).ok).toBe(true);
+    expect(await service.get(id)).toMatchObject({ ok: true, value: { waiting: false } });
+  });
+
+  it('別の経路で作ったプロジェクトは表示できるが、続けられない', async () => {
+    const other = await createProjectStore(root).create('claude-code');
+    const reason =
+      'このプロジェクトは Claude Code で作ったため、いまの設定（API）では続けられません';
+    expect(await service.get(other.id)).toMatchObject({
+      ok: true,
+      value: { backend: 'claude-code', blockedReason: reason },
+    });
+    const blocked = { ok: false, status: 409, error: reason };
+    expect(await service.send(other.id, { kind: 'start' })).toEqual(blocked);
+    expect(await service.upload(other.id, png(2, 1))).toEqual(blocked);
+    expect(createMessage).not.toHaveBeenCalled();
+
+    const cc = createProjectService({
+      ...defaultPaths(process.cwd()),
+      root,
+      createMessage,
+      backend: 'claude-code',
+    });
+    const made = await cc.create();
+    expect(made).toMatchObject({ backend: 'claude-code', blockedReason: null });
+    expect(await cc.get((await service.create()).id)).toMatchObject({
+      value: {
+        blockedReason:
+          'このプロジェクトは API で作ったため、いまの設定（Claude Code）では続けられません',
+      },
+    });
+  });
+
+  it('読み込めないプロジェクトは 422「このプロジェクトは読み込めません」。ログに残す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { id } = await service.create();
+    await writeFile(join(root, 'data', 'projects', id, 'project.json'), '[]');
+    const unreadable = { ok: false, status: 422, error: 'このプロジェクトは読み込めません' };
+    expect(SERVICE_MESSAGES.unreadable).toBe('このプロジェクトは読み込めません');
+    expect(await service.get(id)).toEqual(unreadable);
+    expect(await service.send(id, { kind: 'start' })).toEqual(unreadable);
+    expect(await service.upload(id, png(2, 1))).toEqual(unreadable);
+    expect(log).toHaveBeenCalledTimes(3);
+    expect(createMessage).not.toHaveBeenCalled();
+  });
+
+  it('読み込み時のそれ以外の失敗は投げる', async () => {
+    const { id } = await service.create();
+    await rm(join(root, 'data', 'projects', id, 'project.json'));
+    await mkdir(join(root, 'data', 'projects', id, 'project.json'));
+    await expect(service.get(id)).rejects.toThrow(/EISDIR/);
   });
 
   it('保存に失敗した例外は投げ、ロックは外す', async () => {
@@ -179,6 +241,15 @@ describe('projectService', () => {
       });
     }
     expect((await service.upload(id, png(1, 1))).ok).toBe(true);
+  });
+
+  it('画素数は幅 8192・高さ 4096 まで', async () => {
+    const { id } = await service.create();
+    const tooLarge = { ok: false, status: 400, error: '画像は 8192×4096 画素以下にしてください' };
+    expect(SERVICE_MESSAGES.tooLarge).toBe('画像は 8192×4096 画素以下にしてください');
+    expect(await service.upload(id, png(8193, 4096))).toEqual(tooLarge);
+    expect(await service.upload(id, png(8192, 4097))).toEqual(tooLarge);
+    expect((await service.upload(id, png(8192, 4096))).ok).toBe(true);
   });
 
   it('JPEG は pano.jpg として保存する', async () => {

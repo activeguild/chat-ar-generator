@@ -2,15 +2,73 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
-import type { ProjectSummary, ProjectView } from './types';
+import { z } from 'zod';
+import { Ar360ConfigSchema } from '../ar360/config';
+import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 
 /** サーバーだけが持つプロジェクト。Claude に毎回送る会話（history）を含む */
-export type ProjectRecord = ProjectView & {
+export type ProjectRecord = ProjectData & {
   history: BetaMessageParam[];
   /** 質問への回答と一緒に返す、同じ返答の中の他のツールの結果 */
   pendingToolResults: BetaToolResultBlockParam[];
   pendingToolUseId: string | null;
+  /** Claude Code の経路で続ける会話の ID（Claude Code が会話を保存している） */
+  sessionId: string | null;
 };
+
+const QuestionSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  options: z.array(z.object({ label: z.string(), value: z.string() })),
+  multiple: z.boolean(),
+  allowText: z.boolean(),
+});
+
+const TimelineItemSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('user'), text: z.string() }),
+  z.object({ kind: z.literal('assistant'), text: z.string() }),
+  z.object({
+    kind: z.literal('question'),
+    question: QuestionSchema,
+    answer: z.string().nullable(),
+  }),
+  z.object({ kind: z.literal('notice'), text: z.string() }),
+  z.object({ kind: z.literal('error'), text: z.string() }),
+]);
+
+// 会話の中身（Claude の返答のブロック）は API の形のまま保存するので、外側の形だけを確かめる
+const MessageSchema = z
+  .object({
+    role: z.enum(['user', 'assistant']),
+    content: z.union([z.string(), z.array(z.object({ type: z.string() }).passthrough())]),
+  })
+  .passthrough();
+
+const ProjectRecordSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  title: z.string().nullable(),
+  config: Ar360ConfigSchema.nullable(),
+  publishedVersion: z.number().int().min(0),
+  pendingQuestion: QuestionSchema.nullable(),
+  timeline: z.array(TimelineItemSchema),
+  needsRetry: z.boolean(),
+  pano: z
+    .object({ file: z.enum(['pano.jpg', 'pano.png']), width: z.number(), height: z.number() })
+    .nullable(),
+  // 経路を記録する前に作ったプロジェクトは API の経路で作ったもの
+  backend: z.enum(['api', 'claude-code']).default('api'),
+  history: z.array(MessageSchema),
+  pendingToolResults: z.array(
+    z.object({ type: z.literal('tool_result'), tool_use_id: z.string() }).passthrough(),
+  ),
+  pendingToolUseId: z.string().nullable(),
+  sessionId: z.string().nullable().default(null),
+});
+
+/** project.json が JSON として壊れている、または形が違う */
+export class ProjectUnreadableError extends Error {}
 
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -19,8 +77,14 @@ export function isProjectId(value: string): boolean {
   return ID_PATTERN.test(value);
 }
 
-export function toView(record: ProjectRecord): ProjectView {
-  const { history: _h, pendingToolResults: _r, pendingToolUseId: _u, ...view } = record;
+export function toData(record: ProjectRecord): ProjectData {
+  const {
+    history: _h,
+    pendingToolResults: _r,
+    pendingToolUseId: _u,
+    sessionId: _s,
+    ...view
+  } = record;
   return view;
 }
 
@@ -43,18 +107,30 @@ export function createProjectStore(root: string) {
 
   async function get(id: string): Promise<ProjectRecord | null> {
     if (!isProjectId(id)) return null;
+    let text: string;
     try {
-      return JSON.parse(await readFile(projectFile(id), 'utf8')) as ProjectRecord;
+      text = await readFile(projectFile(id), 'utf8');
     } catch (error) {
       if (isMissing(error)) return null;
       throw error;
     }
+    const unreadable = (cause: unknown) =>
+      new ProjectUnreadableError(`project ${id} could not be read`, { cause });
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch (error) {
+      throw unreadable(error);
+    }
+    const parsed = ProjectRecordSchema.safeParse(json);
+    if (!parsed.success) throw unreadable(parsed.error);
+    return parsed.data as ProjectRecord;
   }
 
   return {
     get,
 
-    async create(): Promise<ProjectRecord> {
+    async create(backend: ClaudeBackend): Promise<ProjectRecord> {
       const now = new Date().toISOString();
       const record: ProjectRecord = {
         id: randomUUID(),
@@ -70,6 +146,8 @@ export function createProjectStore(root: string) {
         timeline: [],
         needsRetry: false,
         pano: null,
+        backend,
+        sessionId: null,
       };
       await write(record);
       return record;
@@ -93,7 +171,7 @@ export function createProjectStore(root: string) {
       const records = await Promise.all(
         names.map((id) =>
           get(id).catch((error: unknown) => {
-            console.error(`project ${id} could not be read`, error);
+            console.error(error);
             return null;
           }),
         ),

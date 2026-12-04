@@ -19,6 +19,8 @@ export function ProjectList() {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 取得の失敗を「0 件」と見分ける（失敗したのに「まだプロジェクトはありません」と出さない）
+  const [listFailed, setListFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -27,7 +29,7 @@ export function ProjectList() {
       if (controller.signal.aborted) return;
       console.error(cause);
       setError(messageOf(cause));
-      setProjects([]);
+      setListFailed(true);
     });
     return () => controller.abort();
   }, []);
@@ -55,7 +57,7 @@ export function ProjectList() {
           {error}
         </p>
       )}
-      {projects === null && <p className={styles.message}>読み込み中…</p>}
+      {projects === null && !listFailed && <p className={styles.message}>読み込み中…</p>}
       {projects?.length === 0 && <p className={styles.message}>まだプロジェクトはありません</p>}
       {projects !== null && projects.length > 0 && (
         <ul className={styles.items}>

@@ -56,6 +56,9 @@ describe('ProjectList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '通信に失敗しました。もう一度お試しください',
     );
+    expect(screen.queryByText('まだプロジェクトはありません')).toBeNull();
+    expect(screen.queryByText('読み込み中…')).toBeNull();
+    expect(screen.getByRole('button', { name: '新しい AR を作る' })).toBeEnabled();
   });
 
   it('アンマウントによる中断は出さない', async () => {

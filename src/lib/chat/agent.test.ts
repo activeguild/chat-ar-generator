@@ -35,6 +35,8 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     timeline: [],
     needsRetry: false,
     pano: null,
+    backend: 'api',
+    sessionId: null,
     ...overrides,
   };
 }

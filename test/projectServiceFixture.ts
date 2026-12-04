@@ -12,7 +12,12 @@ export const reply = (content: unknown[], stop_reason = 'end_turn') =>
 export async function makeService() {
   const root = await mkdtemp(join(tmpdir(), 'route-'));
   const createMessage = vi.fn(async (_params: unknown) => reply([{ type: 'text', text: 'はい' }]));
-  const service = createProjectService({ ...defaultPaths(process.cwd()), root, createMessage });
+  const service = createProjectService({
+    ...defaultPaths(process.cwd()),
+    root,
+    createMessage,
+    backend: 'api',
+  });
   return {
     root,
     service,

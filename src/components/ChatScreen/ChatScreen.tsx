@@ -21,19 +21,28 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const BAD_IMAGE = 'JPEG か PNG の 10 MB 以下の画像を選んでください';
 export const MAX_TEXT_LENGTH = 2000;
 export const TEXT_TOO_LONG = '2000 文字以内で書いてください';
+/** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
+export const POLL_INTERVAL_MS = 2000;
 
 type Load =
   | { phase: 'loading' }
   | { phase: 'missing' }
+  | { phase: 'unreadable' }
   | { phase: 'failed'; message: string }
   | { phase: 'ready'; project: ProjectView };
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : '通信に失敗しました。もう一度お試しください';
 
-/** まだ一度も Claude に送っていない（作った直後の）プロジェクト */
-function notStarted(project: ProjectView): boolean {
-  return project.timeline.length === 0 && project.pendingQuestion === null && !project.needsRetry;
+/** まだ一度も Claude に送っていない（作った直後の）、続けられるプロジェクト */
+function shouldStart(project: ProjectView): boolean {
+  return (
+    project.timeline.length === 0 &&
+    project.pendingQuestion === null &&
+    !project.needsRetry &&
+    !project.waiting &&
+    project.blockedReason === null
+  );
 }
 
 function TimelineEntry({ item }: { item: TimelineItem }) {
@@ -68,8 +77,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [warning, setWarning] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
+  const inFlight = useRef(false);
 
   const run = useCallback(async (work: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     setWarning(null);
@@ -79,6 +92,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       console.error(cause);
       setError(messageOf(cause));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }, []);
@@ -97,16 +111,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       try {
         const loaded = await fetchProject(projectId, controller.signal);
         setProject(loaded);
-        if (notStarted(loaded)) void send({ kind: 'start' });
+        if (shouldStart(loaded)) void send({ kind: 'start' });
       } catch (cause) {
         // 中断はアンマウント・再実行によるもので、表示を上書きしてはいけない
         if (controller.signal.aborted) return;
         console.error(cause);
-        setLoad(
-          cause instanceof ApiError && cause.status === 404
-            ? { phase: 'missing' }
-            : { phase: 'failed', message: messageOf(cause) },
-        );
+        const status = cause instanceof ApiError ? cause.status : null;
+        if (status === 404) setLoad({ phase: 'missing' });
+        else if (status === 422) setLoad({ phase: 'unreadable' });
+        else setLoad({ phase: 'failed', message: messageOf(cause) });
       }
     })();
     fetchShare(projectId, controller.signal).then(setShare, (cause: unknown) => {
@@ -114,6 +127,34 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     });
     return () => controller.abort();
   }, [projectId, send, setProject]);
+
+  // 別のタブや開き直す前に送った依頼をサーバーが処理している間は、終わるまで取り直す
+  const waiting = load.phase === 'ready' && load.project.waiting;
+  useEffect(() => {
+    if (!waiting) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(async () => {
+        try {
+          const latest = await fetchProject(projectId, controller.signal);
+          // まだ待っているなら次も取り直す（終われば waiting が変わり、この effect ごと片付く）
+          if (latest.waiting) poll();
+          setProject(latest);
+        } catch (cause) {
+          if (controller.signal.aborted) return;
+          console.error(cause);
+          // 一時的な失敗で画面を止めないよう、待ち状態のまま取り直す
+          poll();
+        }
+      }, POLL_INTERVAL_MS);
+    };
+    poll();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [waiting, projectId, setProject]);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -159,6 +200,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       </div>
     );
   }
+  if (load.phase === 'unreadable') {
+    return (
+      <div className={styles.status}>
+        <p>このプロジェクトは読み込めません</p>
+        <Link href="/">トップへ戻る</Link>
+      </div>
+    );
+  }
   if (load.phase === 'failed') {
     return (
       <p className={styles.status} role="alert">
@@ -169,6 +218,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   const { project } = load;
   const pending = project.pendingQuestion;
+  const thinking = busy || project.waiting;
+  const locked = thinking || project.blockedReason !== null;
   return (
     <div className={styles.screen}>
       <section className={styles.chat} aria-label="チャット">
@@ -182,14 +233,17 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
             <li key={index} className={styles.entry}>
               {item.kind === 'question' && pending?.id === item.question.id ? (
-                <QuestionCard question={pending} disabled={busy} onAnswer={onAnswer} />
+                <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
               ) : (
                 <TimelineEntry item={item} />
               )}
             </li>
           ))}
         </ol>
-        {busy && (
+        {project.blockedReason !== null && (
+          <p className={styles.blocked}>{project.blockedReason}</p>
+        )}
+        {thinking && (
           <p className={styles.status} role="status">
             Claude が考えています…
           </p>
@@ -201,7 +255,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         )}
         {warning !== null && <p className={styles.warning}>{warning}</p>}
         {project.needsRetry && (
-          <Button variant="secondary" disabled={busy} onClick={() => void send({ kind: 'retry' })}>
+          <Button
+            variant="secondary"
+            disabled={locked}
+            onClick={() => void send({ kind: 'retry' })}
+          >
             再送
           </Button>
         )}
@@ -226,10 +284,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               aria-label="360 度画像"
               onChange={(event) => onFile(event.target)}
             />
-            <Button variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <Button variant="secondary" disabled={locked} onClick={() => fileRef.current?.click()}>
               360 度画像を添付
             </Button>
-            <Button type="submit" disabled={busy || draft.trim().length === 0}>
+            <Button type="submit" disabled={locked || draft.trim().length === 0}>
               送信
             </Button>
           </div>

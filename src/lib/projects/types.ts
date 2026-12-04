@@ -19,8 +19,11 @@ export type TimelineItem =
 
 export type PanoImage = { file: 'pano.jpg' | 'pano.png'; width: number; height: number };
 
-/** 画面に返すプロジェクト。Claude に送る会話の生データ（history）は含めない */
-export type ProjectView = {
+/** Claude とのやりとりの経路。api = Anthropic API、claude-code = 手元の Claude Code（開発者本人のローカル開発専用） */
+export type ClaudeBackend = 'api' | 'claude-code';
+
+/** 保存するプロジェクトのうち、画面に返してよい部分。Claude に送る会話の生データ（history）は含めない */
+export type ProjectData = {
   id: string;
   createdAt: string;
   updatedAt: string;
@@ -31,6 +34,16 @@ export type ProjectView = {
   timeline: TimelineItem[];
   needsRetry: boolean;
   pano: PanoImage | null;
+  /** このプロジェクトを作った経路。別の経路では会話を続けられない */
+  backend: ClaudeBackend;
+};
+
+/** 画面に返すプロジェクト。保存した内容に、サーバーがその時点の状態から決める項目を足したもの */
+export type ProjectView = ProjectData & {
+  /** Claude の返答を待っている（別のタブ・開き直す前に送った依頼を処理中） */
+  waiting: boolean;
+  /** 続けられない理由（別の経路で作ったプロジェクト）。続けられるなら null */
+  blockedReason: string | null;
 };
 
 export type ProjectSummary = Pick<ProjectView, 'id' | 'title' | 'updatedAt'>;
