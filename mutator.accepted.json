@@ -1,4 +1,12 @@
 {
+  "14losm0bzmz": {
+    "reason": "Host ヘッダが無いときの既定値。LOCAL_HOSTS には空文字も 'Stryker was here!' も入っていないので、どちらでも false になり観測できない",
+    "where": "src/lib/server/localOnly.ts:9:47 '' -> 'Stryker was here!'"
+  },
+  "1f5gbuix8h8": {
+    "reason": "globalThis に置くサービスの鍵の名前。Symbol.for は同じ文字列なら読み直しても同じシンボルを返すので、空文字でも 1 つのサービスを共有する振る舞いは変わらず観測できない",
+    "where": "src/lib/server/instance.ts:29:28 'chat-ar-generator.projectService' -> ''"
+  },
   "1k3xj7ocrwe": {
     "reason": "request.url が無いときの既定値。new URL('', 基準) も new URL('/', 基準) も pathname は '/' になり、どちらも 404 を返すので観測できない",
     "where": "src/lib/server/arLanServer.ts:11:45 '/' -> ''"
@@ -10,6 +18,10 @@
   "9f62kfqd90": {
     "reason": "Bash 以外の操作に割り当てるスクリプト名の一覧。空でなくても、中身が検証のスクリプト名（lint / typecheck / test:coverage / check）と一致しない限り判定は変わらない。ミュータントの値は固定の文字列なので、どの入力でも観測できない",
     "where": ".claude/hooks/require-verification.ts:113:9 [] -> [\"Stryker was here!\"]"
+  },
+  "bffoee5ki8": {
+    "reason": "状態ファイルを読めないときの早期 return。空にしても value は undefined のまま末尾の return { state: 'starting' } に落ち、戻り値は同じになるので観測できない",
+    "where": "src/lib/server/lanStatus.ts:32:11 { return { state: 'starting' }; } -> {}"
   },
   "ds57cps3r5": {
     "reason": "フォームとして読めなかったときの値。null でも undefined でも form?.get は undefined になり、File でないとして 400 を返すので観測できない",

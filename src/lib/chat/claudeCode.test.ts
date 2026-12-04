@@ -580,6 +580,30 @@ describe('runClaudeCodeTurn', () => {
     );
     const third = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(assistantError.sdk));
     expect(third.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+
+    // 文が出ていても、途中で失敗した返答は再送を促す
+    const errorWithText = fakeSdk(() =>
+      reply({
+        type: 'assistant',
+        session_id: 's1',
+        error: 'server_error',
+        message: { content: [{ type: 'text', text: '途中' }] },
+      }),
+    );
+    const fourth = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(errorWithText.sdk));
+    expect(fourth.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(fourth.needsRetry).toBe(true);
+
+    const resultAfterText = fakeSdk(() =>
+      reply(text('途中'), {
+        type: 'result',
+        subtype: 'error_during_execution',
+        session_id: 's1',
+        is_error: true,
+      }),
+    );
+    const fifth = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(resultAfterText.sdk));
+    expect(fifth.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
   });
 
   it('文も質問も書き出しも無いまま終わったら「受け取れませんでした」と再送', async () => {

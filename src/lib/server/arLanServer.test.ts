@@ -85,6 +85,15 @@ describe('createArLanHandler', () => {
     expect(end).toHaveBeenCalledWith('Not Found');
   });
 
+  it('method が無い要求は GET として扱う', async () => {
+    const handler = createArLanHandler(root);
+    const end = vi.fn();
+    const writeHead = vi.fn();
+    await handler({ url: `/ar/${ID}/` } as never, { writeHead, end } as never);
+    expect(writeHead).toHaveBeenCalledWith(200, expect.anything());
+    expect(end).toHaveBeenCalledWith(expect.any(Buffer));
+  });
+
   it('HEAD は本文を渡さない', async () => {
     const handler = createArLanHandler(root);
     const end = vi.fn();

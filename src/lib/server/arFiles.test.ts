@@ -17,6 +17,7 @@ beforeEach(async () => {
     ['ar360.css', 'css'],
     ['pano.png', 'png'],
     ['pano.jpg', 'jpg'],
+    ['pano-12.png', 'png12'],
     ['notes.txt', 'txt'],
     ['three.module.js', 'module'],
     ['a.b-c.js', 'x'],
@@ -32,6 +33,14 @@ describe('readArFile', () => {
       kind: 'file',
       type: 'text/html; charset=utf-8',
       body: Buffer.from('<p>ar</p>'),
+    });
+  });
+
+  it('アップロードした画像（pano-<番号>.png）を返す', async () => {
+    expect(await readArFile(root, `/ar/${ID}/pano-12.png`)).toEqual({
+      kind: 'file',
+      type: 'image/png',
+      body: Buffer.from('png12'),
     });
   });
 
@@ -72,6 +81,9 @@ describe('readArFile', () => {
     ['拡張子なし', `/ar/${ID}/index`],
     ['名前の途中に使えない文字', `/ar/${ID}/a.b-c.js`],
     ['前に余計な文字', `/x/ar/${ID}/`],
+    ['フォルダの下のファイル', `/ar/${ID}/pano.png/x`],
+    ['- で始まる名前', `/ar/${ID}/-pano.png`],
+    ['- が続く名前', `/ar/${ID}/pano--1.png`],
   ])('%s は notFound', async (_label, pathname) => {
     expect(await readArFile(root, pathname)).toEqual({ kind: 'notFound' });
   });

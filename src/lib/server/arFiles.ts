@@ -11,7 +11,8 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 // フォルダの外（../ など）を指せないよう、書き出すファイルの名前の形だけを通す
-const FILE_NAME = /^[a-z0-9]+(\.[a-z0-9]+)+$/;
+// 名前の部分には - を使える（アップロードした画像は pano-1.png のように番号を付ける）
+const FILE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+)+$/;
 const AR_PATH = /^\/ar\/([^/]+)(\/[^/]*)?$/;
 
 export type ArFile =

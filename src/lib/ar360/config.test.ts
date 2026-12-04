@@ -102,9 +102,14 @@ describe('parseAr360Config', () => {
     expect(parseAr360Config({ ...valid, background }).ok).toBe(ok);
   });
 
-  it('画像の背景のファイル名は pano.jpg / pano.png だけ', () => {
+  it('画像の背景のファイル名はアップロードした画像の名前だけ', () => {
     const bg = (file: string) => ({ ...valid, background: { type: 'image', file } });
-    expect(parseAr360Config(bg('pano.png')).ok).toBe(true);
+    for (const file of ['pano.png', 'pano.jpg', 'pano-1.jpg', 'pano-12.png']) {
+      expect(parseAr360Config(bg(file)).ok).toBe(true);
+    }
+    for (const file of ['pano-0.jpg', 'pano-1x.jpg', 'pano-1.jpg.exe', 'xpano.jpg', 'pano.gif']) {
+      expect(parseAr360Config(bg(file)).ok).toBe(false);
+    }
     expect(parseAr360Config(bg('../secret.jpg')).ok).toBe(false);
     expect(parseAr360Config(bg('https://example.com/a.jpg')).ok).toBe(false);
   });

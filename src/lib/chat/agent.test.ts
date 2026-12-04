@@ -486,6 +486,11 @@ describe('runTurn', () => {
     const failed = await runTurn(project(), { kind: 'start' }, failing.deps);
     expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
 
+    // アップロードされていない画像を指したのも、設定の誤りとして数える
+    const missing = deps([good('1'), good('2'), good('3'), good('4'), good('5')]);
+    const noImage = await runTurn(project({ uploads: [] }), { kind: 'start' }, missing.deps);
+    expect(noImage.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+
     const unknown = (id: string) => message([tool(id, 'paint', {})], 'tool_use');
     const many = deps([
       unknown('1'),
