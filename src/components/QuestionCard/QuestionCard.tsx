@@ -1,6 +1,6 @@
 'use client';
 
-import { A2uiSurface, MarkdownComponentContext, type ReactCatalogComponent } from '@a2ui/react';
+import { A2uiSurface, MarkdownComponentContext } from '@a2ui/react';
 import { MessageProcessor } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { useEffect, useRef, useState } from 'react';
@@ -34,7 +34,7 @@ export function QuestionCard({ question, disabled, onAnswer }: Props) {
   });
 
   const [surface] = useState(() => {
-    const processor = new MessageProcessor<ReactCatalogComponent>([basicCatalog], (action) => {
+    const processor = new MessageProcessor([basicCatalog], (action) => {
       const answer = answerFromAction(action);
       if (answer === null || latest.current.disabled) return;
       latest.current.onAnswer(answer);

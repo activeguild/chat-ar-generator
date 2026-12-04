@@ -34,6 +34,11 @@ updates:
       production:
         dependency-type: production
         update-types: ["minor", "patch"]
+    ignore:
+      # A2UI（@a2ui/web_core・@a2ui/react 0.17.0）は zod 3 の内部を前提にしており、zod 4 では質問カードの送信が動かない。
+      # A2UI が zod 4 に対応したら上げ、package.json の pnpm.auditConfig の除外も外す（README「依存の監査の除外」）。見直し: 2027-01-04
+      - dependency-name: "zod"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: main
