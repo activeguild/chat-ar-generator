@@ -161,6 +161,15 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
   });
 
+  it('開始が断られたプロジェクト（会話はエラーだけ）も、開始を送り直さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({ timeline: [{ kind: 'error', text: '断られました' }] }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('断られました')).toBeInTheDocument();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('文を出さずに書き出しだけで始まったプロジェクトも、開始を送り直さない', async () => {
     vi.mocked(fetchProject).mockResolvedValue(project({ publishedVersion: 1, timeline: [] }));
     render(<ChatScreen projectId="p1" />);

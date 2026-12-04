@@ -764,6 +764,28 @@ describe('runTurn', () => {
     expect(refused.timeline.find((t) => t.kind === 'question')).toMatchObject({ answer: null });
   });
 
+  it('質問に答えていない発言が断られても、前に答えた質問の答えは消さない', async () => {
+    const answered = project({
+      ...greeted(),
+      timeline: [
+        {
+          kind: 'question',
+          question: {
+            id: 'toolu_old',
+            text: '時間帯は？',
+            options: [],
+            multiple: false,
+            allowText: true,
+          },
+          answer: '夜',
+        },
+      ],
+    });
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(answered, { kind: 'text', text: 'だめな依頼' }, d);
+    expect(refused.timeline[0]).toMatchObject({ kind: 'question', answer: '夜' });
+  });
+
   it('前の送信が書き出しで終わっていても、断られたときにその送信の発言は外さない', async () => {
     const { deps: d } = deps([
       message([text('設定します'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
