@@ -8,6 +8,8 @@ export type Question = {
   options: QuestionOption[];
   multiple: boolean;
   allowText: boolean;
+  /** 画像のアップロードのカードとして出す（選択肢は「画像を使わない」だけ） */
+  image: boolean;
 };
 
 export type TimelineItem =
@@ -17,8 +19,8 @@ export type TimelineItem =
   | { kind: 'notice'; text: string }
   | { kind: 'error'; text: string };
 
-/** アップロードした 360 度画像。file は `pano-<番号>.jpg` / `.png` */
-export type PanoImage = { file: string; width: number; height: number };
+/** アップロードした画像。file は `image-<番号>.jpg` / `.png`、bytes はファイルの大きさ */
+export type UploadedImage = { file: string; width: number; height: number; bytes: number };
 
 /** Claude とのやりとりの経路。api = Anthropic API、claude-code = 手元の Claude Code（開発者本人のローカル開発専用） */
 export type ClaudeBackend = 'api' | 'claude-code';
@@ -34,8 +36,8 @@ export type ProjectData = {
   pendingQuestion: Question | null;
   timeline: TimelineItem[];
   needsRetry: boolean;
-  /** アップロードした画像（古い順）。背景に使うのは、Claude が設定で名前を指した画像だけ */
-  uploads: PanoImage[];
+  /** アップロードした画像（古い順）。使うのは、Claude が設定で名前を指した画像だけ */
+  uploads: UploadedImage[];
   /** このプロジェクトを作った経路。別の経路では会話を続けられない */
   backend: ClaudeBackend;
 };

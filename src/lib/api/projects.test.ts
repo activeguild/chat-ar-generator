@@ -9,7 +9,7 @@ import {
   REQUEST_TIMEOUT_MS,
   sendMessage,
   TURN_TIMEOUT_MS,
-  uploadPano,
+  uploadImage,
 } from './projects';
 
 function stubFetch(response: Response | Error | DOMException) {
@@ -54,15 +54,21 @@ describe('projects API', () => {
     expect(init?.body).toBe('{"kind":"text","text":"a"}');
   });
 
-  it('画像はフォームの file で送る', async () => {
-    const fetchMock = stubFetch(Response.json({ project, warning: null }));
+  it('画像はフォームの file で送る。画像のカードからなら questionId も付ける', async () => {
+    const fetchMock = stubFetch(Response.json({ project }));
     const file = new File(['x'], 'a.png');
-    await expect(uploadPano('p1', file)).resolves.toEqual({ project, warning: null });
+    await expect(uploadImage('p1', file, null)).resolves.toEqual(project);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/assets');
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
     const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
     expect(body.get('file')).toBeInstanceOf(File);
     expect((body.get('file') as File).name).toBe('a.png');
+    expect(body.has('questionId')).toBe(false);
+
+    const card = stubFetch(Response.json({ project }));
+    await uploadImage('p1', file, 'toolu_1');
+    const sent = card.mock.calls[0]?.[1]?.body as FormData;
+    expect(sent.get('questionId')).toBe('toolu_1');
   });
 
   it('失敗は API の文言とステータスを持つエラーにする', async () => {
@@ -107,8 +113,8 @@ describe('projects API', () => {
     await fetchProjects();
     stubFetch(Response.json({ project }));
     await sendMessage('p1', { kind: 'start' });
-    stubFetch(Response.json({ project, warning: null }));
-    await uploadPano('p1', new File(['x'], 'a.png'));
+    stubFetch(Response.json({ project }));
+    await uploadImage('p1', new File(['x'], 'a.png'), null);
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([15_000, 150_000, 150_000]);
     expect(REQUEST_TIMEOUT_MS).toBe(15_000);
     expect(TURN_TIMEOUT_MS).toBe(150_000);

@@ -7,8 +7,9 @@ import type {
   BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta';
 import { type Ar360Config, parseAr360Config } from '../ar360/config';
+import { checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { ProjectRecord, SendStart } from '../projects/store';
-import type { PanoImage, Question } from '../projects/types';
+import type { Question, UploadedImage } from '../projects/types';
 import { formatAnswer } from './a2ui';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
@@ -31,7 +32,8 @@ export type TurnInput =
   | { kind: 'start' }
   | { kind: 'text'; text: string }
   | { kind: 'answer'; questionId: string; choices: string[]; text: string }
-  | { kind: 'upload'; pano: PanoImage }
+  /** questionId は画像のカードから送ったときの質問の ID。チャット欄の「画像を添付」からなら null */
+  | { kind: 'upload'; image: UploadedImage; questionId: string | null }
   | { kind: 'retry' };
 
 export type AgentDeps = {
@@ -54,30 +56,69 @@ export const UNANSWERED = '（ユーザーはこの質問には答えず、次�
 /** 断られた発言の代わりに会話に置く文（ツールの呼び出しの前にあった発言は、消すと会話の形が崩れる） */
 export const WITHDRAWN = '（ユーザーはこの発言を取り消しました）';
 
-/** 360 度画像をアップロードしたことを Claude に伝える文（API と Claude Code の両方の経路で使う） */
-export function uploadMessage(pano: PanoImage): string {
-  const { file, width, height } = pano;
-  return `ユーザーが 360 度画像をアップロードしました（ファイル名 ${file}、${width}×${height}）。背景に使う場合は background を { "type": "image", "file": "${file}" } にしてください。`;
+const MB = 1024 * 1024;
+
+function formatBytes(bytes: number): string {
+  return bytes < MB ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / MB).toFixed(1)} MB`;
 }
 
-/** タイムラインに出す、アップロードしたことの知らせ */
-export function uploadNotice(pano: PanoImage): string {
-  return `360 度画像（${pano.width}×${pano.height}）をアップロードしました`;
+/** チャット欄からアップロードしたことを Claude に伝える文（API と Claude Code の両方の経路で使う）。用途は Claude が聞く */
+export function uploadMessage(image: UploadedImage): string {
+  const { file, width, height } = image;
+  const shape =
+    width === height * 2
+      ? '横:縦が 2:1 なので 360 度背景に使えます。'
+      : '横:縦が 2:1 ではないので、360 度背景にするとゆがみます。';
+  const lp = withinLimits(image, LP_IMAGE_LIMITS)
+    ? ''
+    : 'この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP には使えません。';
+  return `ユーザーがチャット欄から画像をアップロードしました（ファイル名 ${file}、${width}×${height}、${formatBytes(image.bytes)}）。${shape}用途（360 度背景にするか・LP に使うか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "${file}" }、LP なら lp の image・logo の部品や背景の file に "${file}" を指定します。${lp}`;
+}
+
+/** タイムラインに出す、チャット欄からアップロードしたことの知らせ */
+export function uploadNotice(image: UploadedImage): string {
+  return `画像（${image.width}×${image.height}）をアップロードしました`;
+}
+
+/** 画像のカードからアップロードしたときの、Claude への回答 */
+export function uploadAnswer(image: UploadedImage): string {
+  return `画像がアップロードされました（ファイル名 ${image.file}、${image.width}×${image.height}）。この質問の用途に、file に "${image.file}" を指定して使ってください。`;
+}
+
+/** 画像のカードからアップロードしたときの、吹き出しと質問の回答に出す文 */
+export function uploadBubble(image: UploadedImage): string {
+  return `画像をアップロードしました（${image.width}×${image.height}）`;
+}
+
+/** 画像のカードからのアップロードが、いま出ている画像のカードへの回答かを確かめる */
+export function imageQuestionFor(record: ProjectRecord, questionId: string): Question {
+  const question = record.pendingQuestion;
+  if (question === null || question.id !== questionId || !question.image) {
+    throw new TurnInputError('この質問にはもう答えられません');
+  }
+  return question;
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** 保留中の質問の答え（と同じ返答の他のツールの結果）を先頭に付けて、ユーザーのメッセージの中身にする */
-function takePending(record: ProjectRecord, answer: string): BetaContentBlockParam[] {
+/**
+ * 保留中の質問の答え（と同じ返答の他のツールの結果）を先頭に付けて、ユーザーのメッセージの中身にする。
+ * shown は画面の質問に出す回答（Claude に渡す文と違うとき）
+ */
+function takePending(
+  record: ProjectRecord,
+  answer: string,
+  shown = answer,
+): BetaContentBlockParam[] {
   if (record.pendingToolUseId === null) return [];
   const blocks: BetaContentBlockParam[] = [
     ...record.pendingToolResults,
     { type: 'tool_result', tool_use_id: record.pendingToolUseId, content: answer },
   ];
   const item = record.timeline.findLast((t) => t.kind === 'question');
-  if (item?.kind === 'question' && answer !== UNANSWERED) item.answer = answer;
+  if (item?.kind === 'question' && answer !== UNANSWERED) item.answer = shown;
   record.pendingQuestion = null;
   record.pendingToolUseId = null;
   record.pendingToolResults = [];
@@ -108,12 +149,17 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       record.timeline.push({ kind: 'user', text: answer });
       return takePending(record, answer);
     }
-    case 'upload':
-      record.timeline.push({ kind: 'notice', text: uploadNotice(input.pano) });
-      return [
-        ...takePending(record, UNANSWERED),
-        { type: 'text', text: uploadMessage(input.pano) },
-      ];
+    case 'upload': {
+      const { image, questionId } = input;
+      if (questionId !== null) {
+        imageQuestionFor(record, questionId);
+        const bubble = uploadBubble(image);
+        record.timeline.push({ kind: 'user', text: bubble });
+        return takePending(record, uploadAnswer(image), bubble);
+      }
+      record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
+      return [...takePending(record, UNANSWERED), { type: 'text', text: uploadMessage(image) }];
+    }
     case 'retry':
       if (!record.needsRetry) throw new TurnInputError('やり直す返答はありません');
       return [];
@@ -141,12 +187,10 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   record.history.push({ role: 'user', content: blocks });
 }
 
-/** 画像の背景がアップロードされていない画像を指していれば、Claude に返す誤りの文。問題なければ null */
-export function missingPano(config: Ar360Config, uploads: PanoImage[]): string | null {
-  if (config.background.type !== 'image') return null;
-  const { file } = config.background;
-  if (uploads.some((u) => u.file === file)) return null;
-  return `設定に誤りがあります:\n背景の画像 ${file} はアップロードされていません`;
+/** 設定が指す画像に誤り（未アップロード・LP の上限超え）があれば、Claude に返す誤りの文。問題なければ null */
+export function imageError(config: Ar360Config, uploads: UploadedImage[]): string | null {
+  const errors = checkImages(config, uploads);
+  return errors.length === 0 ? null : `設定に誤りがあります:\n${errors.join('\n')}`;
 }
 
 type ToolOutcome = { result: BetaToolResultBlockParam; configError: boolean };
@@ -164,7 +208,7 @@ async function runTool(
     const parsed = parseAr360Config(block.input);
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
     const config = parsed.config;
-    const missing = missingPano(config, record.uploads);
+    const missing = imageError(config, record.uploads);
     if (missing !== null) return fail(missing, true);
     try {
       await deps.publish(config);

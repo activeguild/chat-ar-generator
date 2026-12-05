@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Ar360Config } from './config';
+import type { Ar360Config, LpBlock } from './config';
 import { placeObjects } from './layout';
 import { renderAr360Page } from './page';
 
@@ -14,15 +14,20 @@ const config: Ar360Config = {
   ],
   layout: { type: 'ring', distance: 5 },
   lp: {
-    layout: 'center',
+    align: 'center',
+    verticalPosition: 'center',
     background: { type: 'solid', color: '#FBF7EF' },
     textColor: '#14213D',
     buttonColor: '#F2A541',
     buttonTextColor: '#14213D',
-    heading: 'LP の見出し',
-    body: 'LP の本文',
-    button: '始める',
-    showHowTo: true,
+    font: 'gothic',
+    buttonRadius: 'rounded',
+    blocks: [
+      { type: 'heading', text: 'LP の見出し', size: 'large' },
+      { type: 'text', text: 'LP の本文' },
+      { type: 'howTo' },
+      { type: 'button', text: '始める' },
+    ],
   },
   ui: {
     compass: 'top',
@@ -53,27 +58,99 @@ const ids = (el: Element | null | undefined) =>
   Array.from(el?.querySelectorAll('[id]') ?? []).map((e) => e.id);
 
 describe('renderAr360Page の LP', () => {
-  it('見出し・本文・ボタンの文言は LP の設定から出し、ページのタイトルと説明文は head に入れる', () => {
-    const doc = render();
+  const blocks = (...items: LpBlock[]) => lp({ blocks: items });
+  const intro = (doc: Document) =>
+    Array.from(doc.querySelector('#start .intro')?.children ?? []).map((e) =>
+      [e.tagName.toLowerCase(), ...e.classList].join('.'),
+    );
+
+  it('部品を設定の順に並べ、ページのタイトルと説明文は head に入れる', () => {
+    const doc = render(
+      blocks(
+        { type: 'logo', file: 'image-3.png', alt: 'ロゴ' },
+        { type: 'heading', text: '夜の宝探し', size: 'large' },
+        { type: 'text', text: '星を 5 つ探そう' },
+        { type: 'list', items: ['1 つめ', '2 つめ'] },
+        { type: 'spacer', size: 'medium' },
+        { type: 'button', text: '探しに行く' },
+        { type: 'heading', text: '注意', size: 'small' },
+        { type: 'howTo' },
+      ),
+    );
     expect(doc.title).toBe('夜の森で探そう');
     expect(doc.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
       '周りに隠れた光を見つけよう',
     );
-    expect(doc.querySelector('#start h1')?.textContent).toBe('LP の見出し');
-    expect(doc.querySelector('#start .lead')?.textContent).toBe('LP の本文');
-    expect(doc.getElementById('go')?.textContent).toBe('始める');
+    expect(intro(doc)).toEqual([
+      'img.lp-logo',
+      'h1.lp-h-large',
+      'p.lead',
+      'ul.lp-list',
+      'div.lp-spacer.lp-spacer-medium',
+      'button',
+      'h2.lp-h-small',
+      'p.small',
+    ]);
+    expect(doc.querySelector('#start h1')?.textContent).toBe('夜の宝探し');
+    expect(doc.querySelector('#start h2')?.textContent).toBe('注意');
+    expect(doc.querySelector('#start .lead')?.textContent).toBe('星を 5 つ探そう');
+    expect(
+      Array.from(doc.querySelectorAll('#start .lp-list li')).map((li) => li.textContent),
+    ).toEqual(['1 つめ', '2 つめ']);
+    expect(doc.querySelector('.lp-spacer')?.getAttribute('aria-hidden')).toBe('true');
+    expect(doc.getElementById('go')?.textContent).toBe('探しに行く');
     // スクリプトを読み終えるまでは押せない（押しても何も起きないため）
     expect(doc.getElementById('go')).toHaveProperty('disabled', true);
   });
 
-  it('本文が空なら本文の段落を出さない', () => {
-    expect(render(lp({ body: '' })).querySelector('#start .lead')).toBeNull();
+  it('見出しの大きさはクラスで、最初の見出しだけ h1 にする', () => {
+    const doc = render(
+      blocks(
+        { type: 'heading', text: 'a', size: 'medium' },
+        { type: 'heading', text: 'b', size: 'large' },
+        { type: 'button', text: '始める' },
+      ),
+    );
+    expect(intro(doc)).toEqual(['h1.lp-h-medium', 'h2.lp-h-large', 'button']);
   });
 
-  it.each(['center', 'bottom', 'left'] as const)(
-    'レイアウトの型 %s をクラスで指定する',
-    (layout) => {
-      expect(render(lp({ layout })).getElementById('start')?.className).toBe(`lp lp-${layout}`);
+  it('画像とロゴは同じフォルダの画像を読み、幅・角丸・代わりの文を付ける', () => {
+    const doc = render(
+      blocks(
+        { type: 'image', file: 'image-2.jpg', width: 'full', rounded: true, alt: '夜の森' },
+        { type: 'image', file: 'image-4.png', width: 'small', rounded: false, alt: '' },
+        { type: 'logo', file: 'image-3.png', alt: '' },
+        { type: 'button', text: '始める' },
+      ),
+    );
+    const imgs = Array.from(doc.querySelectorAll('#start img'));
+    expect(imgs.map((i) => [i.getAttribute('src'), i.className, i.getAttribute('alt')])).toEqual([
+      ['./image-2.jpg', 'lp-image lp-image-full lp-rounded', '夜の森'],
+      ['./image-4.png', 'lp-image lp-image-small', ''],
+      ['./image-3.png', 'lp-logo', ''],
+    ]);
+    expect(
+      render(
+        blocks(
+          { type: 'image', file: 'image-2.jpg', width: 'medium', rounded: false, alt: '' },
+          { type: 'button', text: 'a' },
+        ),
+      ).querySelector('#start img')?.className,
+    ).toBe('lp-image lp-image-medium');
+  });
+
+  it.each([
+    ['left', 'top', 'gothic', 'square'],
+    ['center', 'center', 'mincho', 'rounded'],
+    ['center', 'bottom', 'rounded', 'pill'],
+  ] as const)(
+    '揃え %s・縦 %s・書体 %s・ボタンの角 %s をクラスで指定する',
+    (align, v, font, radius) => {
+      expect(
+        render(lp({ align, verticalPosition: v, font, buttonRadius: radius })).getElementById(
+          'start',
+        )?.className,
+      ).toBe(`lp lp-align-${align} lp-v-${v} lp-font-${font} lp-btn-${radius}`);
     },
   );
 
@@ -99,6 +176,7 @@ describe('renderAr360Page の LP', () => {
       '--lp-bg: linear-gradient(#102040, #406080);',
     );
     expect(doc.getElementById('lpPano')).toBeNull();
+    expect(doc.getElementById('lpImage')).toBeNull();
   });
 
   it('360 度背景をぼかして敷くときは、ぼかす下地を置く', () => {
@@ -110,8 +188,20 @@ describe('renderAr360Page の LP', () => {
     expect(render().getElementById('lpPano')).toBeNull();
   });
 
-  it('操作説明を出すかを選べ、出すときは ON の機能に合わせる', () => {
-    expect(render(lp({ showHowTo: false })).querySelector('#start .small')).toBeNull();
+  it('アップロードした画像の背景は、画像と暗くする度合いを下地に指定する', () => {
+    const doc = render(lp({ background: { type: 'image', file: 'image-5.jpg', dim: 0.4 } }));
+    expect(doc.getElementById('start')?.getAttribute('style')).toContain('--lp-bg: #000000;');
+    const image = doc.getElementById('lpImage');
+    expect(image?.parentElement?.id).toBe('start');
+    expect(image?.getAttribute('aria-hidden')).toBe('true');
+    expect(image?.getAttribute('style')).toBe(
+      'background-image: url("./image-5.jpg"); --lp-dim: 0.4',
+    );
+    expect(doc.getElementById('lpPano')).toBeNull();
+    expect(render().getElementById('lpImage')).toBeNull();
+  });
+
+  it('操作説明は ON の機能に合わせる', () => {
     expect(render().querySelector('#start .small')?.textContent).toBe(
       'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。画面中央の照準で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグで見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。',
     );
@@ -120,6 +210,7 @@ describe('renderAr360Page の LP', () => {
     ).toBe(
       'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。パソコンや、センサーが使えない環境ではドラッグで見回せます。',
     );
+    expect(render(blocks({ type: 'button', text: 'a' })).querySelector('#start .small')).toBeNull();
   });
 
   it('照準を出さないときの操作説明は照準に触れない（見つめる判定は残る）', () => {
@@ -133,13 +224,24 @@ describe('renderAr360Page の LP', () => {
       ...config,
       title: `A & "B" 'C' <D>`,
       description: `x & 'y'`,
-      ...lp({ heading: '<img src=x onerror=alert(1)>', body: '<b>b</b>', button: '<i>go</i>' }),
+      ...blocks(
+        { type: 'heading', text: '<img src=x onerror=alert(1)>', size: 'large' },
+        { type: 'text', text: '<b>b</b>' },
+        { type: 'list', items: ['<u>u</u>'] },
+        { type: 'image', file: 'image-1.png', width: 'full', rounded: false, alt: '"><b>' },
+        { type: 'logo', file: 'image-2.png', alt: `'<i>` },
+        { type: 'button', text: '<i>go</i>' },
+      ),
     });
     expect(html).toContain('<title>A &amp; &quot;B&quot; &#39;C&#39; &lt;D&gt;</title>');
     expect(html).toContain('<meta name="description" content="x &amp; &#39;y&#39;">');
+    expect(html).toContain('alt="&quot;&gt;&lt;b&gt;"');
     const doc = parse(html);
-    expect(doc.querySelector('img, b, i')).toBeNull();
+    expect(doc.querySelector('b, i, u')).toBeNull();
+    expect(doc.querySelectorAll('img')).toHaveLength(2);
     expect(doc.querySelector('#start h1')?.textContent).toBe('<img src=x onerror=alert(1)>');
+    expect(doc.querySelector('#start .lp-list li')?.textContent).toBe('<u>u</u>');
+    expect(doc.querySelector('.lp-logo')?.getAttribute('alt')).toBe(`'<i>`);
     expect(doc.getElementById('go')?.textContent).toBe('<i>go</i>');
   });
 });
@@ -212,17 +314,16 @@ describe('renderAr360Page の HTML', () => {
       ...config,
       features: NO_FEATURES,
       ui: NO_UI,
-      ...lp({ body: '', showHowTo: false }),
+      ...lp({ blocks: [{ type: 'button', text: '始める' }] }),
     });
     expect(off).toContain('<div class="hud hud-top">\n</div>');
     expect(off).toContain('<div id="reticle" aria-hidden="true" hidden><svg');
     expect(off).toContain('</svg></div>\n\n<div id="start"');
     expect(off).toContain(
-      'style="--lp-bg: #FBF7EF; --lp-text: #14213D; --lp-button: #F2A541; --lp-button-text: #14213D">\n  <div class="intro">',
+      'style="--lp-bg: #FBF7EF; --lp-text: #14213D; --lp-button: #F2A541; --lp-button-text: #14213D">\n  <div class="intro">\n    <button id="go" type="button" disabled>始める</button>\n  </div>\n</div>',
     );
-    expect(off).toContain('</h1>\n    <button id="go"');
-    expect(renderAr360Page({ ...config, ...lp({ showHowTo: false }) })).toContain(
-      '<p class="lead">LP の本文</p>\n    <button id="go"',
+    expect(on).toContain(
+      '<div class="intro">\n    <h1 class="lp-h-large">LP の見出し</h1>\n    <p class="lead">LP の本文</p>\n    <p class="small">',
     );
   });
 });

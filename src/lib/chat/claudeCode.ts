@@ -5,14 +5,17 @@ import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { formatAnswer } from './a2ui';
 import {
+  imageError,
+  imageQuestionFor,
   MAX_CALLS_PER_TURN,
   MAX_CONFIG_ERRORS,
   MESSAGES,
   MODEL,
-  missingPano,
   TURN_TIMEOUT_MS,
   type TurnInput,
   TurnInputError,
+  uploadAnswer,
+  uploadBubble,
   uploadMessage,
   uploadNotice,
 } from './agent';
@@ -108,13 +111,21 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       return answerPrompt(question, answer);
     }
     case 'upload': {
-      record.timeline.push({ kind: 'notice', text: uploadNotice(input.pano) });
+      const { image, questionId } = input;
+      if (questionId !== null) {
+        const question = imageQuestionFor(record, questionId);
+        const bubble = uploadBubble(image);
+        record.timeline.push({ kind: 'user', text: bubble });
+        closeQuestion(record, bubble);
+        return answerPrompt(question, uploadAnswer(image));
+      }
+      record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       const skipped = closeQuestion(record, null);
       const note =
         skipped === null
           ? ''
           : `（ユーザーは質問「${skipped.text}」には答えず、次のメッセージを送りました）\n`;
-      return `${note}${uploadMessage(input.pano)}`;
+      return `${note}${uploadMessage(image)}`;
     }
     case 'retry':
       if (!record.needsRetry || record.retryPrompt === null) {
@@ -185,7 +196,7 @@ export async function runClaudeCodeTurn(
       const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
       const config = parsed.config;
-      const missing = missingPano(config, record.uploads);
+      const missing = imageError(config, record.uploads);
       if (missing !== null) return configError(missing);
       try {
         await deps.publish(config);

@@ -29,7 +29,7 @@ export function parseMessageRequest(value: unknown): Exclude<TurnInput, { kind: 
 export type ErrorResponse = { error: string };
 export type ProjectListResponse = { projects: ProjectSummary[] };
 export type ProjectResponse = { project: ProjectView };
-export type UploadResponse = { project: ProjectView; warning: string | null };
+export type UploadResponse = { project: ProjectView };
 export type ShareInfo =
   | {
       status: 'ready';

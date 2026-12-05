@@ -3,6 +3,9 @@ import type { Question } from '../projects/types';
 // @a2ui/web_core の basic カタログ（v1.0）の ID。画面側は同じカタログで描画する
 export const BASIC_CATALOG_ID = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 
+/** 画像のカードの選択肢。答えると formatAnswer がこのラベルを回答にする */
+export const SKIP_IMAGE = { label: '画像を使わない', value: 'skip' } as const;
+
 export const surfaceIdFor = (question: Question) => `q-${question.id}`;
 
 type Component = { id: string; component: string; [key: string]: unknown };

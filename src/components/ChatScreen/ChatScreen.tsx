@@ -7,19 +7,24 @@ import {
   fetchProject,
   fetchShare,
   sendMessage,
-  uploadPano,
+  uploadImage,
 } from '../../lib/api/projects';
-import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT } from '../../lib/chat/a2ui';
+import { LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../../lib/ar360/images';
+import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type { ProjectView, TimelineItem } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
+import { ImageCard } from '../ImageCard/ImageCard';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import styles from './ChatScreen.module.scss';
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
 export const BAD_IMAGE = 'JPEG か PNG の 10 MB 以下の画像を選んでください';
+export const MAX_LP_IMAGE_BYTES = LP_IMAGE_LIMITS.bytes;
+export const LP_BAD_IMAGE =
+  'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください';
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
@@ -76,7 +81,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
@@ -88,7 +92,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       inFlight.current = true;
       setBusy(true);
       setError(null);
-      setWarning(null);
       try {
         await work();
       } catch (cause) {
@@ -218,22 +221,25 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     void send({ kind: 'answer', ...answer });
   };
 
+  /** 画像を送る。questionId は画像のカードから送るときの質問の ID（LP の上限で確かめる） */
+  const upload = (file: File, questionId: string | null) => {
+    const card = questionId !== null;
+    // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
+    const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
+    if (file.size > (card ? MAX_LP_IMAGE_BYTES : MAX_UPLOAD_BYTES) || knownBad) {
+      setError(card ? LP_BAD_IMAGE : BAD_IMAGE);
+      return;
+    }
+    void run(async () => {
+      setProject(await uploadImage(projectId, file, questionId));
+    });
+  };
+
   const onFile = (input: HTMLInputElement) => {
     const file = input.files?.[0];
     // 同じファイルを選び直しても change が起きるよう、選択を空に戻す
     input.value = '';
-    if (file === undefined) return;
-    // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
-    const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
-    if (file.size > MAX_UPLOAD_BYTES || knownBad) {
-      setError(BAD_IMAGE);
-      return;
-    }
-    void run(async () => {
-      const result = await uploadPano(projectId, file);
-      setProject(result.project);
-      setWarning(result.warning);
-    });
+    if (file !== undefined) upload(file, null);
   };
 
   if (load.phase === 'loading') return <p className={styles.status}>読み込み中…</p>;
@@ -282,7 +288,23 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
               <li key={index} className={styles.entry}>
                 {item.kind === 'question' && pending?.id === item.question.id ? (
-                  <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
+                  pending.image ? (
+                    <ImageCard
+                      question={pending}
+                      disabled={locked}
+                      onFile={(file) => upload(file, pending.id)}
+                      onSkip={() =>
+                        void send({
+                          kind: 'answer',
+                          questionId: pending.id,
+                          choices: [SKIP_IMAGE.value],
+                          text: '',
+                        })
+                      }
+                    />
+                  ) : (
+                    <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
+                  )
                 ) : (
                   <TimelineEntry item={item} />
                 )}
@@ -302,7 +324,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               {error}
             </p>
           )}
-          {warning !== null && <p className={styles.warning}>{warning}</p>}
           {project.needsRetry && (
             <Button
               variant="secondary"
@@ -330,7 +351,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 className={styles.file}
                 type="file"
                 accept="image/jpeg,image/png"
-                aria-label="360 度画像"
+                aria-label="添付する画像"
                 onChange={(event) => onFile(event.target)}
               />
               <Button
@@ -338,7 +359,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 disabled={locked}
                 onClick={() => fileRef.current?.click()}
               >
-                360 度画像を添付
+                画像を添付
               </Button>
               <Button type="submit" disabled={locked || draft.trim().length === 0}>
                 送信

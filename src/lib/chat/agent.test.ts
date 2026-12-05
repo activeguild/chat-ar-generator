@@ -7,6 +7,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
+import type { Question } from '../projects/types';
 import {
   type AgentDeps,
   MESSAGES,
@@ -24,19 +25,24 @@ import { TOOLS } from './tools';
 const config: Ar360Config = {
   title: '夜の森',
   description: '',
-  background: { type: 'image', file: 'pano-1.jpg' },
+  background: { type: 'image', file: 'image-1.jpg' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
   layout: { type: 'ring', distance: 5 },
   lp: {
-    layout: 'center',
+    align: 'center',
+    verticalPosition: 'center',
     background: { type: 'solid', color: '#FBF7EF' },
     textColor: '#14213D',
     buttonColor: '#F2A541',
     buttonTextColor: '#14213D',
-    heading: 'LP の見出し',
-    body: 'LP の本文',
-    button: '始める',
-    showHowTo: true,
+    font: 'gothic',
+    buttonRadius: 'rounded',
+    blocks: [
+      { type: 'heading', text: 'LP の見出し', size: 'large' },
+      { type: 'text', text: 'LP の本文' },
+      { type: 'howTo' },
+      { type: 'button', text: '始める' },
+    ],
   },
   ui: {
     compass: 'top',
@@ -64,7 +70,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     timeline: [],
     needsRetry: false,
     // 設定の例が指す画像は、アップロード済みにしておく
-    uploads: [{ file: 'pano-1.jpg', width: 4096, height: 2048 }],
+    uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 }],
     backend: 'api',
     sessionId: null,
     retryPrompt: null,
@@ -134,6 +140,7 @@ const questionedProject = () =>
       ],
       multiple: false,
       allowText: true,
+      image: false,
     },
     timeline: [
       {
@@ -147,6 +154,7 @@ const questionedProject = () =>
           ],
           multiple: false,
           allowText: true,
+          image: false,
         },
         answer: null,
       },
@@ -185,6 +193,7 @@ describe('runTurn', () => {
       ],
       multiple: false,
       allowText: true,
+      image: false,
     };
     expect(result.pendingQuestion).toEqual(question);
     expect(result.pendingToolUseId).toBe('toolu_1');
@@ -293,10 +302,14 @@ describe('runTurn', () => {
     );
   });
 
-  it('アップロードを伝える。質問が出ていれば答えずに次へ進んだことにする', async () => {
-    const pano = { file: 'pano-2.png' as const, width: 4096, height: 2048 };
+  it('チャット欄からのアップロードを伝える。質問が出ていれば答えずに次へ進んだことにする', async () => {
+    const image = { file: 'image-2.png', width: 4096, height: 2048, bytes: 3 * 1024 * 1024 };
     const { deps: d, calls } = deps([message([text('受け取りました')])]);
-    const result = await runTurn(questionedProject(), { kind: 'upload', pano }, d);
+    const result = await runTurn(
+      questionedProject(),
+      { kind: 'upload', image, questionId: null },
+      d,
+    );
     expect(calls[0]?.messages.at(-1)?.content).toEqual([
       { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
       {
@@ -306,15 +319,40 @@ describe('runTurn', () => {
       },
       {
         type: 'text',
-        text: 'ユーザーが 360 度画像をアップロードしました（ファイル名 pano-2.png、4096×2048）。背景に使う場合は background を { "type": "image", "file": "pano-2.png" } にしてください。',
+        text: 'ユーザーがチャット欄から画像をアップロードしました（ファイル名 image-2.png、4096×2048、3.0 MB）。横:縦が 2:1 なので 360 度背景に使えます。用途（360 度背景にするか・LP に使うか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "image-2.png" }、LP なら lp の image・logo の部品や背景の file に "image-2.png" を指定します。',
       },
     ]);
     expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: null });
     expect(result.timeline[1]).toEqual({
       kind: 'notice',
-      text: '360 度画像（4096×2048）をアップロードしました',
+      text: '画像（4096×2048）をアップロードしました',
     });
     expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('チャット欄からの画像が 2:1 でない・LP の上限を超えるときはそれも伝える', () => {
+    expect(
+      uploadMessage({ file: 'image-3.jpg', width: 1200, height: 800, bytes: 200 * 1024 }),
+    ).toBe(
+      'ユーザーがチャット欄から画像をアップロードしました（ファイル名 image-3.jpg、1200×800、200 KB）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。用途（360 度背景にするか・LP に使うか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "image-3.jpg" }、LP なら lp の image・logo の部品や背景の file に "image-3.jpg" を指定します。',
+    );
+    expect(
+      uploadMessage({ file: 'image-4.jpg', width: 8192, height: 4096, bytes: 6 * 1024 * 1024 }),
+    ).toContain(
+      '"image-4.jpg" を指定します。この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP には使えません。',
+    );
+    expect(uploadMessage({ file: 'image-5.jpg', width: 2, height: 1, bytes: 1023 })).toContain(
+      '2×1、1 KB）',
+    );
+    expect(uploadMessage({ file: 'image-5.jpg', width: 2, height: 1, bytes: 1025 })).toContain(
+      '2×1、2 KB）',
+    );
+    expect(
+      uploadMessage({ file: 'image-5.jpg', width: 2, height: 1, bytes: 1024 * 1024 }),
+    ).toContain('2×1、1.0 MB）');
+    expect(
+      uploadMessage({ file: 'image-5.jpg', width: 2, height: 1, bytes: 1024 * 1024 - 1 }),
+    ).toContain('2×1、1024 KB）');
   });
 
   it('アップロードは質問が無ければ文だけを送る', async () => {
@@ -325,8 +363,65 @@ describe('runTurn', () => {
       ],
     });
     const { deps: d, calls } = deps([message([text('はい')])]);
-    await runTurn(base, { kind: 'upload', pano: { file: 'pano-1.jpg', width: 2, height: 1 } }, d);
+    await runTurn(
+      base,
+      {
+        kind: 'upload',
+        image: { file: 'image-1.jpg', width: 2, height: 1, bytes: 1 },
+        questionId: null,
+      },
+      d,
+    );
     expect(calls[0]?.messages.at(-1)?.content).toHaveLength(1);
+  });
+
+  it('画像のカードからのアップロードは、その質問への回答として渡す', async () => {
+    const card = {
+      id: 'toolu_q',
+      text: 'ロゴを選んでください',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const image = { file: 'image-2.png', width: 512, height: 512, bytes: 40_000 };
+    const { deps: d, calls } = deps([message([text('ロゴにしました')])]);
+    const result = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
+    expect(calls[0]?.messages.at(-1)?.content).toEqual([
+      { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_q',
+        content:
+          '画像がアップロードされました（ファイル名 image-2.png、512×512）。この質問の用途に、file に "image-2.png" を指定して使ってください。',
+      },
+    ]);
+    expect(result.timeline).toEqual([
+      { kind: 'question', question: card, answer: '画像をアップロードしました（512×512）' },
+      { kind: 'user', text: '画像をアップロードしました（512×512）' },
+      { kind: 'assistant', text: 'ロゴにしました' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('画像のカードでない質問・もう閉じた質問へのアップロードは受け付けない', async () => {
+    const image = { file: 'image-2.png', width: 512, height: 512, bytes: 40_000 };
+    const { deps: d } = deps([]);
+    const error = new TurnInputError('この質問にはもう答えられません');
+    await expect(
+      runTurn(questionedProject(), { kind: 'upload', image, questionId: 'toolu_q' }, d),
+    ).rejects.toThrow(error);
+    await expect(
+      runTurn(project(), { kind: 'upload', image, questionId: 'toolu_q' }, d),
+    ).rejects.toThrow(error);
+    const card = questionedProject();
+    card.pendingQuestion = { ...(card.pendingQuestion as Question), image: true };
+    await expect(
+      runTurn(card, { kind: 'upload', image, questionId: 'toolu_old' }, d),
+    ).rejects.toThrow(error);
   });
 
   it('設定を検証して書き出し、結果を返して続きの返答を受け取る', async () => {
@@ -401,15 +496,15 @@ describe('runTurn', () => {
 
   it('画像の背景は、設定で指した画像で書き出す（後からアップロードした画像に変えない）', async () => {
     const publish = vi.fn(async () => {});
-    const chosen = { ...config, background: { type: 'image', file: 'pano-1.jpg' } };
+    const chosen = { ...config, background: { type: 'image', file: 'image-1.jpg' } };
     const { deps: d } = deps(
       [message([tool('toolu_c', 'set_ar_config', chosen)], 'tool_use'), message([text('はい')])],
       publish,
     );
     const base = project({
       uploads: [
-        { file: 'pano-1.jpg', width: 4096, height: 2048 },
-        { file: 'pano-2.png', width: 4096, height: 2048 },
+        { file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 },
+        { file: 'image-2.png', width: 4096, height: 2048, bytes: 1_000_000 },
       ],
     });
     const result = await runTurn(base, { kind: 'start' }, d);
@@ -429,7 +524,42 @@ describe('runTurn', () => {
       {
         type: 'tool_result',
         tool_use_id: 'toolu_c',
-        content: '設定に誤りがあります:\n背景の画像 pano-1.jpg はアップロードされていません',
+        content: '設定に誤りがあります:\n背景の画像 image-1.jpg はアップロードされていません',
+        is_error: true,
+      },
+    ]);
+    expect(result.config).toBeNull();
+  });
+
+  it('LP の画像も、アップロード済みで LP の上限に収まっているかを確かめる', async () => {
+    const withLogo = {
+      ...config,
+      lp: {
+        ...config.lp,
+        blocks: [
+          { type: 'logo', file: 'image-2.png', alt: '' },
+          { type: 'image', file: 'image-3.jpg', width: 'full', rounded: false, alt: '' },
+          ...config.lp.blocks,
+        ],
+      },
+    };
+    const { deps: d, calls } = deps([
+      message([tool('toolu_c', 'set_ar_config', withLogo)], 'tool_use'),
+      message([text('了解')]),
+    ]);
+    const base = project({
+      uploads: [
+        { file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 },
+        { file: 'image-2.png', width: 8192, height: 4096, bytes: 1_000_000 },
+      ],
+    });
+    const result = await runTurn(base, { kind: 'start' }, d);
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_c',
+        content:
+          '設定に誤りがあります:\nLP の画像 image-2.png は 5 MB 以下・4096×4096 画素以下にしてください（この画像は 8192×4096・1.0 MB）\nLP の画像 image-3.jpg はアップロードされていません',
         is_error: true,
       },
     ]);
@@ -455,7 +585,9 @@ describe('runTurn', () => {
       [message([tool('c', 'set_ar_config', procedural)], 'tool_use'), message([text('はい')])],
       publish,
     );
-    const base = project({ uploads: [{ file: 'pano-1.png', width: 2, height: 1 }] });
+    const base = project({
+      uploads: [{ file: 'image-1.png', width: 2, height: 1, bytes: 1_000_000 }],
+    });
     await runTurn(base, { kind: 'start' }, d);
     expect(publish).toHaveBeenCalledWith(procedural);
   });
@@ -711,12 +843,16 @@ describe('runTurn', () => {
   });
 
   it('アップロードを伝えた後に断られても、アップロードを伝える文は残す', async () => {
-    const pano = { file: 'pano-1.png' as const, width: 4096, height: 2048 };
+    const image = { file: 'image-1.png', width: 4096, height: 2048, bytes: 1_000_000 };
     const { deps: d } = deps([message([], 'refusal')]);
-    const refused = await runTurn({ ...greeted(), uploads: [pano] }, { kind: 'upload', pano }, d);
+    const refused = await runTurn(
+      { ...greeted(), uploads: [image] },
+      { kind: 'upload', image, questionId: null },
+      d,
+    );
     expect(refused.history.at(-1)).toEqual({
       role: 'user',
-      content: [{ type: 'text', text: uploadMessage(pano) }],
+      content: [{ type: 'text', text: uploadMessage(image) }],
     });
   });
 
@@ -789,6 +925,7 @@ describe('runTurn', () => {
             options: [],
             multiple: false,
             allowText: true,
+            image: false,
           },
           answer: '夜',
         },

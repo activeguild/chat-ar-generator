@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
-import { MAX_CALLS_PER_TURN, MESSAGES, MODEL, type TurnInput, TurnInputError } from './agent';
+import {
+  MAX_CALLS_PER_TURN,
+  MESSAGES,
+  MODEL,
+  type TurnInput,
+  TurnInputError,
+  uploadMessage,
+} from './agent';
 import {
   CLAUDE_CODE_MESSAGES,
   CLAUDE_CODE_PROMPT,
@@ -17,19 +24,24 @@ import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 const config: Ar360Config = {
   title: '夜の森',
   description: '',
-  background: { type: 'image', file: 'pano-1.jpg' },
+  background: { type: 'image', file: 'image-1.jpg' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
   layout: { type: 'ring', distance: 5 },
   lp: {
-    layout: 'center',
+    align: 'center',
+    verticalPosition: 'center',
     background: { type: 'solid', color: '#FBF7EF' },
     textColor: '#14213D',
     buttonColor: '#F2A541',
     buttonTextColor: '#14213D',
-    heading: 'LP の見出し',
-    body: 'LP の本文',
-    button: '始める',
-    showHowTo: true,
+    font: 'gothic',
+    buttonRadius: 'rounded',
+    blocks: [
+      { type: 'heading', text: 'LP の見出し', size: 'large' },
+      { type: 'text', text: 'LP の本文' },
+      { type: 'howTo' },
+      { type: 'button', text: '始める' },
+    ],
   },
   ui: {
     compass: 'top',
@@ -48,6 +60,7 @@ const question: Question = {
   options: [{ label: '夜', value: 'night' }],
   multiple: false,
   allowText: true,
+  image: false,
 };
 
 function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
@@ -65,7 +78,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     timeline: [],
     needsRetry: false,
     // 設定の例が指す画像は、アップロード済みにしておく
-    uploads: [{ file: 'pano-1.jpg', width: 4096, height: 2048 }],
+    uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1 }],
     backend: 'claude-code',
     sessionId: null,
     retryPrompt: null,
@@ -306,24 +319,54 @@ describe('runClaudeCodeTurn', () => {
 
   it('質問に答えずに画像を送ったら、答えなかったことと画像を伝える', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('はい'), success));
-    const pano = { file: 'pano-2.png', width: 4096, height: 2048 };
-    const result = await runClaudeCodeTurn(asked, { kind: 'upload', pano }, deps(sdk));
+    const image = { file: 'image-2.png', width: 4096, height: 2048, bytes: 3 * 1024 * 1024 };
+    const upload = { kind: 'upload', image, questionId: null } as const;
+    const result = await runClaudeCodeTurn(asked, upload, deps(sdk));
     expect(calls[0]?.prompt).toBe(
-      '（ユーザーは質問「時間帯は？」には答えず、次のメッセージを送りました）\nユーザーが 360 度画像をアップロードしました（ファイル名 pano-2.png、4096×2048）。背景に使う場合は background を { "type": "image", "file": "pano-2.png" } にしてください。',
+      `（ユーザーは質問「時間帯は？」には答えず、次のメッセージを送りました）\n${uploadMessage(image)}`,
     );
     expect(result.timeline).toEqual([
       { kind: 'question', question, answer: null },
-      { kind: 'notice', text: '360 度画像（4096×2048）をアップロードしました' },
+      { kind: 'notice', text: '画像（4096×2048）をアップロードしました' },
       { kind: 'assistant', text: 'はい' },
     ]);
     expect(result.pendingQuestion).toBeNull();
     const plain = fakeSdk(() => reply(success));
-    await runClaudeCodeTurn(
-      project({ sessionId: 's1' }),
-      { kind: 'upload', pano },
-      deps(plain.sdk),
+    await runClaudeCodeTurn(project({ sessionId: 's1' }), upload, deps(plain.sdk));
+    expect(plain.calls[0]?.prompt).toBe(uploadMessage(image));
+  });
+
+  it('画像のカードからのアップロードは、その質問への回答として送る', async () => {
+    const card: Question = {
+      ...question,
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      allowText: false,
+      image: true,
+    };
+    const cardAsked = {
+      ...asked,
+      pendingQuestion: card,
+      timeline: [{ kind: 'question' as const, question: card, answer: null }],
+    };
+    const { sdk, calls } = fakeSdk(() => reply(text('ロゴにしました'), success));
+    const image = { file: 'image-2.png', width: 512, height: 512, bytes: 40_000 };
+    const result = await runClaudeCodeTurn(
+      cardAsked,
+      { kind: 'upload', image, questionId: 'q1' },
+      deps(sdk),
     );
-    expect(plain.calls[0]?.prompt.startsWith('ユーザーが 360 度画像')).toBe(true);
+    expect(calls[0]?.prompt).toBe(
+      '質問「時間帯は？」への回答: 画像がアップロードされました（ファイル名 image-2.png、512×512）。この質問の用途に、file に "image-2.png" を指定して使ってください。',
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question: card, answer: '画像をアップロードしました（512×512）' },
+      { kind: 'user', text: '画像をアップロードしました（512×512）' },
+      { kind: 'assistant', text: 'ロゴにしました' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
+    await expect(
+      runClaudeCodeTurn(asked, { kind: 'upload', image, questionId: 'q1' }, deps(sdk)),
+    ).rejects.toThrow(new TurnInputError('この質問にはもう答えられません'));
   });
 
   it('アップロードされていない画像を指した設定は書き出さず、誤りとして返す', async () => {
@@ -337,7 +380,7 @@ describe('runClaudeCodeTurn', () => {
     expect(publish).not.toHaveBeenCalled();
     expect(results).toEqual([
       {
-        text: '設定に誤りがあります:\n背景の画像 pano-1.jpg はアップロードされていません',
+        text: '設定に誤りがあります:\n背景の画像 image-1.jpg はアップロードされていません',
         isError: true,
         stop: false,
       },
@@ -352,8 +395,8 @@ describe('runClaudeCodeTurn', () => {
     });
     const publish = vi.fn(async () => {});
     const uploads = [
-      { file: 'pano-1.jpg', width: 2, height: 1 },
-      { file: 'pano-2.png', width: 2, height: 1 },
+      { file: 'image-1.jpg', width: 2, height: 1, bytes: 1 },
+      { file: 'image-2.png', width: 2, height: 1, bytes: 1 },
     ];
     const result = await runClaudeCodeTurn(
       project({ sessionId: 's1', uploads }),

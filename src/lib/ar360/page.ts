@@ -1,4 +1,4 @@
-import type { Ar360Config } from './config';
+import type { Ar360Config, LpBlock } from './config';
 import { placeObjects } from './layout';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -58,7 +58,52 @@ function lpBackground(background: Ar360Config['lp']['background']): string {
   if (background.type === 'solid') return background.color;
   if (background.type === 'gradient')
     return `linear-gradient(${background.from}, ${background.to})`;
+  // 画像を敷く背景は、画像を読み込むまでの下地
   return '#000000';
+}
+
+// 画像の背景の下地。ファイル名は検証で image-<番号>.jpg / .png に限っているので、url() にそのまま入れてよい
+function lpBackdrop(background: Ar360Config['lp']['background']): string {
+  if (background.type === 'blurredPanorama')
+    return '  <div id="lpPano" aria-hidden="true"></div>\n';
+  if (background.type === 'image') {
+    return `  <div id="lpImage" aria-hidden="true" style="background-image: url(&quot;./${background.file}&quot;); --lp-dim: ${background.dim}"></div>\n`;
+  }
+  return '';
+}
+
+function blockHtml(block: LpBlock, config: Ar360Config, headingTag: 'h1' | 'h2'): string {
+  switch (block.type) {
+    case 'image': {
+      const classes = [
+        'lp-image',
+        `lp-image-${block.width}`,
+        ...(block.rounded ? ['lp-rounded'] : []),
+      ];
+      return `<img class="${classes.join(' ')}" src="./${block.file}" alt="${escapeHtml(block.alt)}">`;
+    }
+    case 'logo':
+      return `<img class="lp-logo" src="./${block.file}" alt="${escapeHtml(block.alt)}">`;
+    case 'heading':
+      return `<${headingTag} class="lp-h-${block.size}">${escapeHtml(block.text)}</${headingTag}>`;
+    case 'text':
+      return `<p class="lead">${escapeHtml(block.text)}</p>`;
+    case 'list':
+      return `<ul class="lp-list">${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+    case 'button':
+      return `<button id="go" type="button" disabled>${escapeHtml(block.text)}</button>`;
+    case 'howTo':
+      return `<p class="small">${howToText(config)}</p>`;
+    case 'spacer':
+      return `<div class="lp-spacer lp-spacer-${block.size}" aria-hidden="true"></div>`;
+  }
+}
+
+function lpBlocks(config: Ar360Config): string[] {
+  const { blocks } = config.lp;
+  // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
+  const first = blocks.findIndex((b) => b.type === 'heading');
+  return blocks.map((block, i) => blockHtml(block, config, i === first ? 'h1' : 'h2'));
 }
 
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
@@ -73,6 +118,13 @@ export function renderAr360Page(config: Ar360Config): string {
     `--lp-button: ${lp.buttonColor}`,
     `--lp-button-text: ${lp.buttonTextColor}`,
   ].join('; ');
+  const lpClass = [
+    'lp',
+    `lp-align-${lp.align}`,
+    `lp-v-${lp.verticalPosition}`,
+    `lp-font-${lp.font}`,
+    `lp-btn-${lp.buttonRadius}`,
+  ].join(' ');
   const runtimeConfig = { ...config, placements: placeObjects(config.objects, config.layout) };
 
   return `<!DOCTYPE html>
@@ -98,11 +150,11 @@ ${indent(['<div class="note" id="note" role="status"></div>', ...uiParts(config,
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? `<div id="done"><span>${total}つ全部見つけました</span></div>\n` : ''}
-<div id="start" class="lp lp-${lp.layout}" style="${lpStyle}">
-${lp.background.type === 'blurredPanorama' ? '  <div id="lpPano" aria-hidden="true"></div>\n' : ''}  <div class="intro">
-    <h1>${escapeHtml(lp.heading)}</h1>
-${lp.body ? `    <p class="lead">${escapeHtml(lp.body)}</p>\n` : ''}${lp.showHowTo ? `    <p class="small">${howToText(config)}</p>\n` : ''}    <button id="go" type="button" disabled>${escapeHtml(lp.button)}</button>
-  </div>
+<div id="start" class="${lpClass}" style="${lpStyle}">
+${lpBackdrop(lp.background)}  <div class="intro">
+${lpBlocks(config)
+  .map((l) => `    ${l}\n`)
+  .join('')}  </div>
 </div>
 
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>

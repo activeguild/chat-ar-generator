@@ -27,12 +27,14 @@ const ProceduralBackground = z
   })
   .strict();
 
-/** アップロードした 360 度画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
-export const PANO_FILE = /^pano-[1-9][0-9]*\.(jpg|png)$/;
+/** アップロードした画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
+export const IMAGE_FILE = /^image-[1-9][0-9]*\.(jpg|png)$/;
 
-const ImageBackground = z
-  .object({ type: z.literal('image'), file: z.string().regex(PANO_FILE) })
-  .strict();
+const ImageFile = z
+  .string()
+  .regex(IMAGE_FILE, 'アップロードした画像の名前（例 image-1.jpg）にしてください');
+
+const ImageBackground = z.object({ type: z.literal('image'), file: ImageFile }).strict();
 
 const Position = z.enum(['none', 'top', 'bottom']);
 
@@ -60,7 +62,33 @@ const LpBackground = z.discriminatedUnion('type', [
   z.object({ type: z.literal('solid'), color: Color }).strict(),
   z.object({ type: z.literal('gradient'), from: Color, to: Color }).strict(),
   z.object({ type: z.literal('blurredPanorama') }).strict(),
+  z.object({ type: z.literal('image'), file: ImageFile, dim: z.number().min(0).max(0.8) }).strict(),
 ]);
+
+const Size = z.enum(['small', 'medium', 'large']);
+
+const LpBlock = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('image'),
+      file: ImageFile,
+      width: z.enum(['small', 'medium', 'full']),
+      rounded: z.boolean(),
+      alt: z.string().max(60),
+    })
+    .strict(),
+  z.object({ type: z.literal('logo'), file: ImageFile, alt: z.string().max(60) }).strict(),
+  z.object({ type: z.literal('heading'), text: z.string().min(1).max(40), size: Size }).strict(),
+  z.object({ type: z.literal('text'), text: z.string().min(1).max(300) }).strict(),
+  z
+    .object({ type: z.literal('list'), items: z.array(z.string().min(1).max(60)).min(1).max(6) })
+    .strict(),
+  z.object({ type: z.literal('button'), text: z.string().min(1).max(20) }).strict(),
+  z.object({ type: z.literal('howTo') }).strict(),
+  z.object({ type: z.literal('spacer'), size: Size }).strict(),
+]);
+
+export type LpBlock = z.infer<typeof LpBlock>;
 
 export const Ar360ConfigSchema = z
   .object({
@@ -94,15 +122,15 @@ export const Ar360ConfigSchema = z
       .strict(),
     lp: z
       .object({
-        layout: z.enum(['center', 'bottom', 'left']),
+        align: z.enum(['left', 'center']),
+        verticalPosition: z.enum(['top', 'center', 'bottom']),
         background: LpBackground,
         textColor: Color,
         buttonColor: Color,
         buttonTextColor: Color,
-        heading: z.string().min(1).max(40),
-        body: z.string().max(200),
-        button: z.string().min(1).max(20),
-        showHowTo: z.boolean(),
+        font: z.enum(['gothic', 'mincho', 'rounded']),
+        buttonRadius: z.enum(['square', 'rounded', 'pill']),
+        blocks: z.array(LpBlock).min(1).max(12),
       })
       .strict(),
     ui: z
@@ -157,6 +185,10 @@ function crossCheck(config: Ar360Config): string[] {
       errors.push(`objects.${i}: 方角と距離は配置が manual のときだけ書けます`);
     }
   });
+  // 開始ボタンが許可を求める（R10）ので、無いと体験を始められず、2 つあると押す場所が分からない
+  if (config.lp.blocks.filter((b) => b.type === 'button').length !== 1) {
+    errors.push('lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください');
+  }
   const { features, ui } = config;
   if (ui.sound !== 'none' && !features.spatialAudio && !features.fireworks) {
     errors.push('ui.sound: 音のボタンは立体音響か花火を ON にしたときだけ出せます');

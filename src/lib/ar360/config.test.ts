@@ -17,15 +17,20 @@ const valid: Ar360Config = {
   objects: [{ shape: 'torusKnot', color: '#F2A541', label: '正面' }],
   layout: { type: 'ring', distance: 5 },
   lp: {
-    layout: 'center',
+    align: 'center',
+    verticalPosition: 'center',
     background: { type: 'solid', color: '#FBF7EF' },
     textColor: '#14213D',
     buttonColor: '#F2A541',
     buttonTextColor: '#14213D',
-    heading: 'LP の見出し',
-    body: 'LP の本文',
-    button: '始める',
-    showHowTo: true,
+    font: 'gothic',
+    buttonRadius: 'rounded',
+    blocks: [
+      { type: 'heading', text: 'LP の見出し', size: 'large' },
+      { type: 'text', text: 'LP の本文' },
+      { type: 'howTo' },
+      { type: 'button', text: '始める' },
+    ],
   },
   ui: {
     compass: 'top',
@@ -47,7 +52,7 @@ describe('parseAr360Config', () => {
   });
 
   it('アップロードした画像の背景を受け付ける', () => {
-    const config = { ...valid, background: { type: 'image', file: 'pano-1.jpg' } };
+    const config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
     expect(parseAr360Config(config)).toEqual({ ok: true, config });
   });
 
@@ -99,29 +104,6 @@ describe('parseAr360Config', () => {
     ['種 1.5', { layout: { type: 'scatter', distance: 5, seed: 1.5 } }, false],
     ['知らない配置の型', { layout: { type: 'grid', distance: 5 } }, false],
     ['知らない項目 radius', { radius: 5 }, false],
-    ['LP の型 bottom', { lp: { ...valid.lp, layout: 'bottom' } }, true],
-    ['LP の型 left', { lp: { ...valid.lp, layout: 'left' } }, true],
-    ['LP の型 right', { lp: { ...valid.lp, layout: 'right' } }, false],
-    [
-      'LP のグラデーション',
-      { lp: { ...valid.lp, background: { type: 'gradient', from: '#102040', to: '#406080' } } },
-      true,
-    ],
-    [
-      'LP のグラデーションの色が 1 つ',
-      { lp: { ...valid.lp, background: { type: 'gradient', from: '#102040' } } },
-      false,
-    ],
-    ['LP の背景をぼかす', { lp: { ...valid.lp, background: { type: 'blurredPanorama' } } }, true],
-    ['LP の文字色が red', { lp: { ...valid.lp, textColor: 'red' } }, false],
-    ['LP の見出し 40 文字', { lp: { ...valid.lp, heading: 'あ'.repeat(40) } }, true],
-    ['LP の見出し 41 文字', { lp: { ...valid.lp, heading: 'あ'.repeat(41) } }, false],
-    ['LP の見出し 0 文字', { lp: { ...valid.lp, heading: '' } }, false],
-    ['LP の本文 200 文字', { lp: { ...valid.lp, body: 'あ'.repeat(200) } }, true],
-    ['LP の本文 201 文字', { lp: { ...valid.lp, body: 'あ'.repeat(201) } }, false],
-    ['ボタン 20 文字', { lp: { ...valid.lp, button: 'あ'.repeat(20) } }, true],
-    ['ボタン 21 文字', { lp: { ...valid.lp, button: 'あ'.repeat(21) } }, false],
-    ['ボタン 0 文字', { lp: { ...valid.lp, button: '' } }, false],
     [
       'UI をすべて出さない',
       {
@@ -182,17 +164,18 @@ describe('parseAr360Config', () => {
 
   it('画像の背景のファイル名はアップロードした画像の名前だけ', () => {
     const bg = (file: string) => ({ ...valid, background: { type: 'image', file } });
-    for (const file of ['pano-1.jpg', 'pano-12.png']) {
+    for (const file of ['image-1.jpg', 'image-12.png']) {
       expect(parseAr360Config(bg(file)).ok).toBe(true);
     }
     for (const file of [
-      'pano.jpg',
-      'pano.png',
-      'pano-0.jpg',
-      'pano-1x.jpg',
-      'pano-1.jpg.exe',
-      'xpano.jpg',
-      'pano-1.gif',
+      'image.jpg',
+      'image.png',
+      'image-0.jpg',
+      'image-1x.jpg',
+      'image-1.jpg.exe',
+      'ximage-1.jpg',
+      'image-1.gif',
+      'pano-1.jpg',
     ]) {
       expect(parseAr360Config(bg(file)).ok).toBe(false);
     }
@@ -345,5 +328,132 @@ describe('parseAr360Config', () => {
       features: { ...valid.features, findGame: false },
     });
     expect(r).toEqual({ ok: false, errors: ['title: 1 文字以上にしてください'] });
+  });
+
+  describe('LP', () => {
+    const lp = (patch: object) => ({ ...valid, lp: { ...valid.lp, ...patch } });
+    const blocks = (...extra: object[]) =>
+      lp({ blocks: [...extra, { type: 'button', text: '始める' }] });
+    const errors = (config: object) => {
+      const r = parseAr360Config(config);
+      return r.ok ? [] : r.errors;
+    };
+
+    it.each([
+      ['左揃え', { align: 'left' }, true],
+      ['右揃え', { align: 'right' }, false],
+      ['縦の位置 上', { verticalPosition: 'top' }, true],
+      ['縦の位置 下', { verticalPosition: 'bottom' }, true],
+      ['縦の位置 左', { verticalPosition: 'left' }, false],
+      ['明朝', { font: 'mincho' }, true],
+      ['丸ゴシック', { font: 'rounded' }, true],
+      ['知らない書体', { font: 'serif' }, false],
+      ['ボタンの角 四角', { buttonRadius: 'square' }, true],
+      ['ボタンの角 丸', { buttonRadius: 'pill' }, true],
+      ['ボタンの角 不明', { buttonRadius: 'round' }, false],
+      [
+        'グラデーション',
+        { background: { type: 'gradient', from: '#102040', to: '#406080' } },
+        true,
+      ],
+      ['グラデーションの色が 1 つ', { background: { type: 'gradient', from: '#102040' } }, false],
+      ['360 度背景をぼかす', { background: { type: 'blurredPanorama' } }, true],
+      ['画像 暗さ 0', { background: { type: 'image', file: 'image-1.png', dim: 0 } }, true],
+      ['画像 暗さ 0.8', { background: { type: 'image', file: 'image-1.png', dim: 0.8 } }, true],
+      ['画像 暗さ 0.81', { background: { type: 'image', file: 'image-1.png', dim: 0.81 } }, false],
+      ['画像 暗さ -0.1', { background: { type: 'image', file: 'image-1.png', dim: -0.1 } }, false],
+      ['画像 暗さなし', { background: { type: 'image', file: 'image-1.png' } }, false],
+      [
+        '画像 名前が URL',
+        { background: { type: 'image', file: 'https://x/a.png', dim: 0 } },
+        false,
+      ],
+      ['文字色が red', { textColor: 'red' }, false],
+      ['知らない項目', { heading: '見出し' }, false],
+    ])('%s', (_name, patch, ok) => {
+      expect(parseAr360Config(lp(patch)).ok).toBe(ok);
+    });
+
+    it.each([
+      ['見出し 1 文字', { type: 'heading', text: 'a', size: 'medium' }, true],
+      ['見出し 40 文字', { type: 'heading', text: 'あ'.repeat(40), size: 'small' }, true],
+      ['見出し 41 文字', { type: 'heading', text: 'あ'.repeat(41), size: 'large' }, false],
+      ['見出し 0 文字', { type: 'heading', text: '', size: 'large' }, false],
+      ['見出しの大きさ不明', { type: 'heading', text: 'a', size: 'huge' }, false],
+      ['文 300 文字', { type: 'text', text: 'あ'.repeat(300) }, true],
+      ['文 301 文字', { type: 'text', text: 'あ'.repeat(301) }, false],
+      ['文 0 文字', { type: 'text', text: '' }, false],
+      ['箇条書き 1 行', { type: 'list', items: ['a'] }, true],
+      ['箇条書き 6 行', { type: 'list', items: Array(6).fill('あ'.repeat(60)) }, true],
+      ['箇条書き 7 行', { type: 'list', items: Array(7).fill('a') }, false],
+      ['箇条書き 0 行', { type: 'list', items: [] }, false],
+      ['箇条書き 61 文字', { type: 'list', items: ['あ'.repeat(61)] }, false],
+      ['箇条書き 空の行', { type: 'list', items: [''] }, false],
+      ['操作説明', { type: 'howTo' }, true],
+      ['余白 小', { type: 'spacer', size: 'small' }, true],
+      ['余白 大', { type: 'spacer', size: 'large' }, true],
+      ['余白 不明', { type: 'spacer', size: 'xl' }, false],
+      [
+        '画像',
+        { type: 'image', file: 'image-2.jpg', width: 'full', rounded: true, alt: 'あ'.repeat(60) },
+        true,
+      ],
+      [
+        '画像 幅 中',
+        { type: 'image', file: 'image-2.jpg', width: 'medium', rounded: false, alt: '' },
+        true,
+      ],
+      [
+        '画像 幅 小',
+        { type: 'image', file: 'image-2.jpg', width: 'small', rounded: false, alt: '' },
+        true,
+      ],
+      [
+        '画像 幅 不明',
+        { type: 'image', file: 'image-2.jpg', width: 'half', rounded: false, alt: '' },
+        false,
+      ],
+      [
+        '画像 代わりの文 61 文字',
+        { type: 'image', file: 'image-2.jpg', width: 'full', rounded: true, alt: 'あ'.repeat(61) },
+        false,
+      ],
+      [
+        '画像 名前が不正',
+        { type: 'image', file: 'a.jpg', width: 'full', rounded: true, alt: '' },
+        false,
+      ],
+      ['ロゴ', { type: 'logo', file: 'image-3.png', alt: 'ロゴ' }, true],
+      ['ロゴ 名前が不正', { type: 'logo', file: '../a.png', alt: '' }, false],
+      ['知らない部品', { type: 'video', file: 'image-1.png' }, false],
+      ['部品の知らない項目', { type: 'howTo', text: 'x' }, false],
+    ])('部品: %s', (_name, block, ok) => {
+      expect(parseAr360Config(blocks(block)).ok).toBe(ok);
+    });
+
+    it('部品は 1〜12 個', () => {
+      const n = (count: number) => blocks(...Array(count - 1).fill({ type: 'howTo' }));
+      expect(parseAr360Config(n(1)).ok).toBe(true);
+      expect(parseAr360Config(n(12)).ok).toBe(true);
+      expect(errors(n(13))).toEqual(['lp.blocks: 12 個以下にしてください']);
+      expect(errors(lp({ blocks: [] }))).toEqual(['lp.blocks: 1 個以上にしてください']);
+    });
+
+    it('開始ボタンはちょうど 1 つ', () => {
+      const message = 'lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください';
+      expect(errors(lp({ blocks: [{ type: 'howTo' }] }))).toEqual([message]);
+      expect(errors(blocks({ type: 'button', text: 'もう 1 つ' }))).toEqual([message]);
+      expect(errors(blocks({ type: 'button', text: 'a' }, { type: 'button', text: 'b' }))).toEqual([
+        message,
+      ]);
+    });
+
+    it.each([
+      ['20 文字', 'あ'.repeat(20), true],
+      ['21 文字', 'あ'.repeat(21), false],
+      ['0 文字', '', false],
+    ])('開始ボタンの文言 %s', (_name, text, ok) => {
+      expect(parseAr360Config(lp({ blocks: [{ type: 'button', text }] })).ok).toBe(ok);
+    });
   });
 });

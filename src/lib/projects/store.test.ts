@@ -145,20 +145,24 @@ describe('createProjectStore', () => {
       config: {
         title: '夜の森',
         description: '',
-        background: { type: 'image', file: 'pano-1.jpg' },
+        background: { type: 'image', file: 'image-1.jpg' },
         objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
         features: { findGame: true, spatialAudio: false, fireworks: false, walking: false },
         layout: { type: 'scatter', distance: 5, seed: 3 },
         lp: {
-          layout: 'left',
-          background: { type: 'blurredPanorama' },
+          align: 'left',
+          verticalPosition: 'bottom',
+          background: { type: 'image', file: 'image-2.png', dim: 0.4 },
           textColor: '#FFFFFF',
           buttonColor: '#F2A541',
           buttonTextColor: '#14213D',
-          heading: '夜の森',
-          body: '',
-          button: '始める',
-          showHowTo: false,
+          font: 'mincho',
+          buttonRadius: 'pill',
+          blocks: [
+            { type: 'logo', file: 'image-2.png', alt: 'ロゴ' },
+            { type: 'heading', text: '夜の森', size: 'large' },
+            { type: 'button', text: '始める' },
+          ],
         },
         ui: {
           compass: 'none',
@@ -176,6 +180,7 @@ describe('createProjectStore', () => {
         options: [{ label: '夜', value: 'night' }],
         multiple: false,
         allowText: true,
+        image: false,
       },
       pendingToolUseId: 'q',
       pendingToolResults: [{ type: 'tool_result', tool_use_id: 'c', content: 'ok' }],
@@ -188,7 +193,14 @@ describe('createProjectStore', () => {
         { kind: 'assistant', text: 'b' },
         {
           kind: 'question',
-          question: { id: 'q', text: '？', options: [], multiple: true, allowText: true },
+          question: {
+            id: 'q',
+            text: '？',
+            options: [{ label: '画像を使わない', value: 'skip' }],
+            multiple: false,
+            allowText: false,
+            image: true,
+          },
           answer: null,
         },
         { kind: 'notice', text: 'c' },
@@ -196,8 +208,8 @@ describe('createProjectStore', () => {
       ],
       needsRetry: true,
       uploads: [
-        { file: 'pano-1.jpg', width: 4096, height: 2048 },
-        { file: 'pano-2.png', width: 8192, height: 4096 },
+        { file: 'image-1.jpg', width: 4096, height: 2048, bytes: 3_000_000 },
+        { file: 'image-2.png', width: 512, height: 512, bytes: 40_000 },
       ],
       sessionId: 'session-1',
       retryPrompt: '森',
@@ -207,16 +219,33 @@ describe('createProjectStore', () => {
     expect(await store.get(p.id)).toEqual(full);
   });
 
-  it.each(['../x.jpg', 'pano.jpg', 'pano.gif', 'pano-0.jpg', 'a/pano-1.jpg'])(
+  it.each(['../x.jpg', 'image.jpg', 'image.gif', 'image-0.jpg', 'a/image-1.jpg', 'pano-1.jpg'])(
     'アップロードの名前が %s のものは読み込めない',
     async (file) => {
       const store = createProjectStore(root);
       const p = await store.create('api');
-      const broken = { ...p, uploads: [{ file, width: 2, height: 1 }] };
+      const broken = { ...p, uploads: [{ file, width: 2, height: 1, bytes: 1 }] };
       await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(broken));
       await expect(store.get(p.id)).rejects.toBeInstanceOf(ProjectUnreadableError);
     },
   );
+
+  it('前の形（大きさの無い画像・画像のカードの印の無い質問・固定の LP）のプロジェクトは読み込めない', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const file = join(root, 'data', 'projects', p.id, 'project.json');
+    const olds = [
+      { ...p, uploads: [{ file: 'image-1.jpg', width: 2, height: 1 }] },
+      {
+        ...p,
+        pendingQuestion: { id: 'q', text: '？', options: [], multiple: false, allowText: true },
+      },
+    ];
+    for (const old of olds) {
+      await writeFile(file, JSON.stringify(old));
+      await expect(store.get(p.id)).rejects.toBeInstanceOf(ProjectUnreadableError);
+    }
+  });
 
   it('保存すると updatedAt を更新する', async () => {
     vi.useFakeTimers();
@@ -309,12 +338,12 @@ describe('createProjectStore', () => {
   it('アセットはプロジェクトのフォルダに書き、パスを返す', async () => {
     const store = createProjectStore(root);
     const p = await store.create('api');
-    const path = await store.writeAsset(p.id, 'pano.jpg', Buffer.from('abc'));
-    expect(path).toBe(join(root, 'data', 'projects', p.id, 'assets', 'pano.jpg'));
+    const path = await store.writeAsset(p.id, 'image-1.jpg', Buffer.from('abc'));
+    expect(path).toBe(join(root, 'data', 'projects', p.id, 'assets', 'image-1.jpg'));
     expect(await readFile(path, 'utf8')).toBe('abc');
-    expect(store.assetPath(p.id, 'pano.jpg')).toBe(path);
+    expect(store.assetPath(p.id, 'image-1.jpg')).toBe(path);
     // 2 回目（assets がもうある）も書ける
-    await store.writeAsset(p.id, 'pano.jpg', Buffer.from('def'));
+    await store.writeAsset(p.id, 'image-1.jpg', Buffer.from('def'));
     expect(await readFile(path, 'utf8')).toBe('def');
   });
 

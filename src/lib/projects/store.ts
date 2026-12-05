@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { Ar360ConfigSchema, PANO_FILE } from '../ar360/config.ts';
+import { Ar360ConfigSchema, IMAGE_FILE } from '../ar360/config.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 
 /** API の経路で、送信の発言が会話のどこから入ったかと、その送信で答えた質問の ID */
@@ -32,6 +32,7 @@ const QuestionSchema = z.object({
   options: z.array(z.object({ label: z.string(), value: z.string() })),
   multiple: z.boolean(),
   allowText: z.boolean(),
+  image: z.boolean(),
 });
 
 const TimelineItemSchema = z.discriminatedUnion('kind', [
@@ -54,10 +55,11 @@ const MessageSchema = z
   })
   .passthrough();
 
-const PanoSchema = z.object({
-  file: z.string().regex(PANO_FILE),
+const UploadedImageSchema = z.object({
+  file: z.string().regex(IMAGE_FILE),
   width: z.number(),
   height: z.number(),
+  bytes: z.number(),
 });
 
 const ProjectRecordSchema = z.object({
@@ -70,7 +72,7 @@ const ProjectRecordSchema = z.object({
   pendingQuestion: QuestionSchema.nullable(),
   timeline: z.array(TimelineItemSchema),
   needsRetry: z.boolean(),
-  uploads: z.array(PanoSchema),
+  uploads: z.array(UploadedImageSchema),
   backend: z.enum(['api', 'claude-code']),
   history: z.array(MessageSchema),
   pendingToolResults: z.array(

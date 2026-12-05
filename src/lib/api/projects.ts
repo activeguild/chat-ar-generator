@@ -90,14 +90,21 @@ export async function sendMessage(id: string, message: MessageRequest): Promise<
   return body.project;
 }
 
-export function uploadPano(id: string, file: File): Promise<UploadResponse> {
+/** 画像を送る。questionId は画像のカードから送るときの質問の ID（チャット欄の「画像を添付」からなら null） */
+export async function uploadImage(
+  id: string,
+  file: File,
+  questionId: string | null,
+): Promise<ProjectView> {
   const form = new FormData();
   form.append('file', file);
-  return request<UploadResponse>(
+  if (questionId !== null) form.append('questionId', questionId);
+  const body = await request<UploadResponse>(
     `/api/projects/${id}/assets`,
     { method: 'POST', body: form },
     TURN_TIMEOUT_MS,
   );
+  return body.project;
 }
 
 export async function fetchShare(id: string, signal?: AbortSignal): Promise<ShareInfo | null> {

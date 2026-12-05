@@ -13,9 +13,10 @@ const { POST, dynamic } = await import('./route');
 const upload = (id: string, body: BodyInit) =>
   POST(new Request('http://x', { method: 'POST', body }), { params: Promise.resolve({ id }) });
 
-function form(file: Blob | string): FormData {
+function form(file: Blob | string, questionId?: string | Blob): FormData {
   const data = new FormData();
   data.append('file', file);
+  if (questionId !== undefined) data.append('questionId', questionId);
   return data;
 }
 
@@ -29,13 +30,27 @@ describe('POST /api/projects/<ID>/assets', () => {
     expect(dynamic).toBe('force-dynamic');
   });
 
-  it('画像を保存し、注意とプロジェクトを返す', async () => {
+  it('画像を保存し、プロジェクトを返す', async () => {
     const { id } = await fx().service.create();
-    const response = await upload(id, form(new File([new Uint8Array(png(300, 200))], 'pano.png')));
+    const data = png(300, 200);
+    const response = await upload(id, form(new File([new Uint8Array(data)], 'pano.png')));
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.warning).toBe('横:縦が 2:1 ではないため、ゆがんで見える場合があります');
-    expect(body.project.uploads).toEqual([{ file: 'pano-1.png', width: 300, height: 200 }]);
+    expect(Object.keys(body)).toEqual(['project']);
+    expect(body.project.uploads).toEqual([
+      { file: 'image-1.png', width: 300, height: 200, bytes: data.length },
+    ]);
+  });
+
+  it('questionId を付けると画像のカードへの回答として扱い、出ていない質問なら 400', async () => {
+    const { id } = await fx().service.create();
+    const file = () => new File([new Uint8Array(png(300, 200))], 'a.png');
+    const response = await upload(id, form(file(), 'toolu_none'));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'この質問にはもう答えられません' });
+    // 文字でない questionId は付いていないものとして扱う
+    const ok = await upload(id, form(file(), new Blob(['toolu_none'])));
+    expect(ok.status).toBe(200);
   });
 
   it('ファイルが無い・フォームでない・画像でないときは 400', async () => {

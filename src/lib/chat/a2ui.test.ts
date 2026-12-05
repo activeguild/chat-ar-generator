@@ -8,6 +8,7 @@ import {
   buildQuestionMessages,
   formatAnswer,
   MAX_ANSWER_TEXT,
+  SKIP_IMAGE,
   surfaceIdFor,
 } from './a2ui';
 
@@ -20,6 +21,7 @@ const question: Question = {
   ],
   multiple: false,
   allowText: true,
+  image: false,
 };
 
 describe('buildQuestionMessages', () => {
@@ -186,5 +188,21 @@ describe('formatAnswer', () => {
     });
     expect(formatAnswer(question, { choices: [], text: '' })).toEqual(empty);
     expect(formatAnswer(question, { choices: [], text: ' \n ' })).toEqual(empty);
+  });
+});
+
+describe('画像のカード', () => {
+  it('「画像を使わない」を選ぶと、そのラベルを回答にする', () => {
+    expect(SKIP_IMAGE).toEqual({ label: '画像を使わない', value: 'skip' });
+    const card: Question = {
+      ...question,
+      options: [{ ...SKIP_IMAGE }],
+      allowText: false,
+      image: true,
+    };
+    expect(formatAnswer(card, { choices: ['skip'], text: '' })).toEqual({
+      ok: true,
+      text: '画像を使わない',
+    });
   });
 });

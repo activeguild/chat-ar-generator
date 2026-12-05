@@ -43,6 +43,7 @@ const question: Question = {
   options: [{ label: '夜', value: 'night' }],
   multiple: false,
   allowText: true,
+  image: false,
 };
 
 describe('QuestionCard', () => {

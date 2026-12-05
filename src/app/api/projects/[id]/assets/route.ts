@@ -15,6 +15,11 @@ export async function POST(
   });
   const file = form?.get('file');
   if (!(file instanceof File)) return errorResponse(400, SERVICE_MESSAGES.badImage);
+  const question = form?.get('questionId');
+  const questionId = typeof question === 'string' ? question : null;
   const data = Buffer.from(await file.arrayBuffer());
-  return resultResponse(await projectService().upload(id, data), (value): UploadResponse => value);
+  return resultResponse(
+    await projectService().upload(id, data, questionId),
+    (value): UploadResponse => value,
+  );
 }

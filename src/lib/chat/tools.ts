@@ -2,6 +2,7 @@ import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { OBJECT_SHAPES } from '../ar360/config';
 import type { Question } from '../projects/types';
+import { SKIP_IMAGE } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
 
@@ -12,7 +13,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: ASK_USER,
     description:
-      'ユーザーに質問を 1 つ出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
+      'ユーザーに質問を 1 つ出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
     input_schema: {
       type: 'object',
       properties: {
@@ -29,6 +30,11 @@ export const TOOLS: BetaTool[] = [
         },
         multiple: { type: 'boolean', description: '複数選択できるか' },
         allowText: { type: 'boolean', description: '自由記述欄を出すか' },
+        image: {
+          type: 'boolean',
+          description:
+            '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする',
+        },
       },
       required: ['text', 'options', 'multiple', 'allowText'],
       additionalProperties: false,
@@ -52,10 +58,10 @@ export const TOOLS: BetaTool[] = [
         background: {
           type: 'object',
           description:
-            '背景。自動生成なら type "procedural"、ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "pano-1.jpg"）だけ',
+            '背景。自動生成なら type "procedural"、ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ',
           properties: {
             type: { type: 'string', enum: ['procedural', 'image'] },
-            file: { type: 'string', pattern: '^pano(-[1-9][0-9]*)?\\.(jpg|png)$' },
+            file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
             sky: {
               type: 'object',
               description: '空のグラデーション（上・中・地平線）',
@@ -123,49 +129,86 @@ export const TOOLS: BetaTool[] = [
         lp: {
           type: 'object',
           description:
-            'LP（開始画面）。体験の雰囲気に合わせて提案し、ユーザーの確認を取ってから決める',
+            'LP（開始画面）。部品（blocks）を上から順に並べて組む。体験の雰囲気に合わせて提案し、ユーザーの確認を取ってから決める',
           properties: {
-            layout: {
+            align: {
               type: 'string',
-              enum: ['center', 'bottom', 'left'],
-              description: '文言とボタンの置き方（中央 / 下寄せ / 左寄せ）',
+              enum: ['left', 'center'],
+              description: '文字の揃え（左 / 中央）',
+            },
+            verticalPosition: {
+              type: 'string',
+              enum: ['top', 'center', 'bottom'],
+              description: '部品のまとまりを置く縦の位置（上 / 中央 / 下）',
             },
             background: {
               type: 'object',
               description:
-                '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景をぼかして敷く）',
+                '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする）',
               properties: {
-                type: { type: 'string', enum: ['solid', 'gradient', 'blurredPanorama'] },
+                type: { type: 'string', enum: ['solid', 'gradient', 'blurredPanorama', 'image'] },
                 color: { type: 'string', description: '#RRGGBB' },
                 from: { type: 'string', description: '#RRGGBB' },
                 to: { type: 'string', description: '#RRGGBB' },
+                file: {
+                  type: 'string',
+                  description: 'アップロードした画像の名前（例 "image-2.jpg"）',
+                },
+                dim: {
+                  type: 'number',
+                  description: '画像を暗くする度合い（0〜0.8。文字を読みやすくする）',
+                },
               },
               required: ['type'],
             },
             textColor: { type: 'string', description: '文字の色 #RRGGBB' },
             buttonColor: { type: 'string', description: 'ボタンの色 #RRGGBB' },
             buttonTextColor: { type: 'string', description: 'ボタンの文字の色 #RRGGBB' },
-            heading: { type: 'string', description: '見出し（1〜40 文字）' },
-            body: { type: 'string', description: '本文（0〜200 文字）' },
-            button: {
+            font: {
               type: 'string',
-              description: '開始ボタンの文言（1〜20 文字）。押すとセンサーとカメラの許可を求める',
+              enum: ['gothic', 'mincho', 'rounded'],
+              description: '書体（ゴシック / 明朝 / 丸ゴシック。端末に入っているものを使う）',
             },
-            showHowTo: {
-              type: 'boolean',
-              description: '許可とドラッグ操作の説明を出すか',
+            buttonRadius: {
+              type: 'string',
+              enum: ['square', 'rounded', 'pill'],
+              description: 'ボタンの角（四角 / 角丸 / 丸）',
+            },
+            blocks: {
+              type: 'array',
+              description:
+                '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとセンサーとカメラの許可を求める',
+              items: {
+                type: 'object',
+                description:
+                  'image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可とドラッグ操作の説明）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['image', 'logo', 'heading', 'text', 'list', 'button', 'howTo', 'spacer'],
+                  },
+                  text: { type: 'string' },
+                  size: { type: 'string', enum: ['small', 'medium', 'large'] },
+                  items: { type: 'array', items: { type: 'string' } },
+                  file: { type: 'string' },
+                  width: { type: 'string', enum: ['small', 'medium', 'full'] },
+                  rounded: { type: 'boolean', description: '角を丸くするか' },
+                  alt: { type: 'string', description: '画像の代わりの文（読み上げ用）' },
+                },
+                required: ['type'],
+              },
             },
           },
           required: [
-            'layout',
+            'align',
+            'verticalPosition',
             'background',
             'textColor',
             'buttonColor',
             'buttonTextColor',
-            'heading',
-            'body',
-            'button',
-            'showHowTo',
+            'font',
+            'buttonRadius',
+            'blocks',
           ],
         },
         ui: {
@@ -231,13 +274,17 @@ export const QuestionInput = z.object({
     .max(8),
   multiple: z.boolean(),
   allowText: z.boolean(),
+  image: z.boolean().optional(),
 });
 
-/** ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない */
+/** ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く） */
 export function parseQuestion(id: string, input: unknown): Question | null {
   const result = QuestionInput.safeParse(input);
   if (!result.success) return null;
-  const { text, options, multiple, allowText } = result.data;
+  const { text, options, multiple, allowText, image } = result.data;
+  if (image === true) {
+    return { id, text, options: [{ ...SKIP_IMAGE }], multiple: false, allowText: false, image };
+  }
   if (options.length === 0 && !allowText) return null;
-  return { id, text, options, multiple, allowText };
+  return { id, text, options, multiple, allowText, image: false };
 }

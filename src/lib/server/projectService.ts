@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Ar360Config } from '../ar360/config';
+import { type ImageLimits, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../ar360/images';
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
@@ -11,12 +12,7 @@ import {
   ProjectUnreadableError,
   toData,
 } from '../projects/store';
-import type { ClaudeBackend, PanoImage, ProjectView } from '../projects/types';
-
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-// スマホの WebGL のテクスチャの大きさの上限（端末により 4096〜8192）に収まるようにする
-export const MAX_PANO_WIDTH = 8192;
-export const MAX_PANO_HEIGHT = 4096;
+import type { ClaudeBackend, ProjectView, UploadedImage } from '../projects/types';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -24,8 +20,9 @@ export const SERVICE_MESSAGES = {
   notFound: 'プロジェクトが見つかりません',
   busy: '前の返答を待っています',
   badImage: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
-  notPanorama: '横:縦が 2:1 ではないため、ゆがんで見える場合があります',
   tooLarge: '画像は 8192×4096 画素以下にしてください',
+  lpImage: 'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
+  staleQuestion: 'この質問にはもう答えられません',
   unreadable: 'このプロジェクトは読み込めません',
 } as const;
 
@@ -109,8 +106,7 @@ export function createProjectService(options: ServiceOptions) {
         outputDir: store.outputDir(id),
         runtimeDir: options.runtimeDir,
         threeDir: options.threeDir,
-        pano:
-          config.background.type === 'image' ? store.assetPath(id, config.background.file) : null,
+        assetPath: (file) => store.assetPath(id, file),
       });
     const checkpoint = async (r: ProjectRecord) => {
       await store.save(r);
@@ -165,33 +161,50 @@ export function createProjectService(options: ServiceOptions) {
       });
     },
 
-    /** 360 度画像を保存し、Claude に伝える。2:1 でなければ保存したうえで warning を返す */
+    /**
+     * 画像を保存し、Claude に伝える。questionId は画像のカードから送ったときの質問の ID（LP の上限で受け付ける）。
+     * チャット欄の「画像を添付」からなら null（360 度背景の上限で受け付け、用途は Claude が聞く）
+     */
     upload(
       id: string,
       data: Buffer,
-    ): Promise<ServiceResult<{ project: ProjectView; warning: string | null }>> {
+      questionId: string | null = null,
+    ): Promise<ServiceResult<{ project: ProjectView }>> {
       return locked(id, async () => {
         const loaded = await loadForTurn(id);
         if (!loaded.ok) return loaded;
         const record = loaded.value;
-        const info = data.length <= MAX_UPLOAD_BYTES ? imageInfo(data) : null;
+        // 古いタブのカードから送られた画像は、保存する前に断る（使われない画像を残さない）
+        if (questionId !== null) {
+          const question = record.pendingQuestion;
+          if (question === null || question.id !== questionId || !question.image) {
+            return { ok: false, status: 400, error: SERVICE_MESSAGES.staleQuestion };
+          }
+        }
+        const card = questionId !== null;
+        const limits: ImageLimits = card ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
+        const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
+        const info = data.length <= limits.bytes ? imageInfo(data) : null;
         if (info === null || info.width === 0 || info.height === 0) {
-          return { ok: false, status: 400, error: SERVICE_MESSAGES.badImage };
+          return reject(card ? SERVICE_MESSAGES.lpImage : SERVICE_MESSAGES.badImage);
         }
-        if (info.width > MAX_PANO_WIDTH || info.height > MAX_PANO_HEIGHT) {
-          return { ok: false, status: 400, error: SERVICE_MESSAGES.tooLarge };
+        if (info.width > limits.width || info.height > limits.height) {
+          return reject(card ? SERVICE_MESSAGES.lpImage : SERVICE_MESSAGES.tooLarge);
         }
-        // アップロードごとに別の名前で保存する（断った画像で、前に決めた背景を上書きしない）
-        const pano: PanoImage = {
-          file: `pano-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
+        // アップロードごとに別の名前で保存する（断った画像で、前に決めた画像を上書きしない）
+        const image: UploadedImage = {
+          file: `image-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
           width: info.width,
           height: info.height,
+          bytes: data.length,
         };
-        await store.writeAsset(id, pano.file, data);
-        const uploads = [...record.uploads, pano];
-        const project = await advance({ ...record, uploads }, { kind: 'upload', pano });
-        const warning = info.width === info.height * 2 ? null : SERVICE_MESSAGES.notPanorama;
-        return { ok: true, value: { project, warning } };
+        await store.writeAsset(id, image.file, data);
+        const uploads = [...record.uploads, image];
+        const project = await advance(
+          { ...record, uploads },
+          { kind: 'upload', image, questionId },
+        );
+        return { ok: true, value: { project } };
       });
     },
 
