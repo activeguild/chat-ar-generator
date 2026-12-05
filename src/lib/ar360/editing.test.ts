@@ -11,13 +11,19 @@ import {
   moveBlock,
   moveObject,
   newBlock,
+  normalizeAngle,
+  objectPosition,
+  placeObjectAt,
   removeBlock,
   removeObject,
   sameConfig,
+  setBlockItems,
+  setBlockText,
   setLayoutType,
   switchBackground,
   switchLpBackground,
   toManual,
+  transformObject,
 } from './editing';
 import { placeObjects } from './layout';
 
@@ -391,5 +397,117 @@ describe('sameConfig', () => {
     expect(sameConfig(undefined, undefined)).toBe(true);
     expect(sameConfig(undefined, 'undefined')).toBe(false);
     expect(sameConfig('x', 'x')).toBe(true);
+  });
+});
+
+describe('objectPosition / placeObjectAt', () => {
+  it('X・Y・Z は体験する人が原点、方角 0 は Z が負・方角 90 は X が正', () => {
+    // ring・距離 6・4 個 → 0, 90, 180, 270 度
+    expect(objectPosition(config, 0)).toEqual({ x: 0, y: 0, z: -6 });
+    expect(objectPosition(config, 1)).toEqual({ x: 6, y: 1, z: 0 });
+    expect(objectPosition(config, 2)).toEqual({ x: 0, y: 0, z: 6 });
+    expect(objectPosition(config, 3)).toEqual({ x: -6, y: 0, z: 0 });
+    expect(Object.is(objectPosition(config, 1).z, -0)).toBe(false);
+  });
+
+  it('X・Y・Z へ置くと、方角・距離・高さに直して「個別に指定」にする（他は見えている位置のまま）', () => {
+    const moved = placeObjectAt(config, 1, { x: 3, y: 1, z: -4 });
+    expect(moved.layout).toEqual({ type: 'manual' });
+    expect(moved.objects[1]).toMatchObject({ azimuth: 36.9, distance: 5, height: 1 });
+    expect(objectPosition(moved, 1)).toEqual({ x: 3, y: 1, z: -4 });
+    expect(moved.objects[0]).toMatchObject({ azimuth: 0, distance: 6 });
+    expect(placeObjectAt(config, 0, { x: -3, y: 0, z: 0 }).objects[0]).toMatchObject({
+      azimuth: 270,
+      distance: 3,
+    });
+    expect(placeObjectAt(config, 0, { x: 0, y: 0, z: 2 }).objects[0]).toMatchObject({
+      azimuth: 180,
+    });
+  });
+
+  it('距離は 1〜20 m、高さは −2〜5 m の内側で止める（真上は正面 1 m）', () => {
+    expect(placeObjectAt(config, 0, { x: 0.5, y: 9, z: 0 }).objects[0]).toMatchObject({
+      azimuth: 90,
+      distance: 1,
+      height: 5,
+    });
+    expect(placeObjectAt(config, 0, { x: 0, y: -9, z: -30 }).objects[0]).toMatchObject({
+      azimuth: 0,
+      distance: 20,
+      height: -2,
+    });
+    expect(placeObjectAt(config, 0, { x: 0, y: 0, z: 0 }).objects[0]).toMatchObject({
+      azimuth: 0,
+      distance: 1,
+    });
+    expect(placeObjectAt(config, 0, { x: 0.04, y: 1.04, z: -5.06 }).objects[0]).toMatchObject({
+      distance: 5.1,
+      height: 1,
+    });
+  });
+});
+
+describe('normalizeAngle / transformObject', () => {
+  it('角度は −180〜180 度・1 度に丸める（180 はそのまま、−180 は −180）', () => {
+    expect(
+      [0, 90.4, 179.6, 180, 181, 270, 360, 540, -180, -181, -90.6, -360].map(normalizeAngle),
+    ).toEqual([0, 90, 180, 180, -179, -90, 0, 180, -180, 179, -91, 0]);
+  });
+
+  it('向きと大きさを変える（大きさは 0.2〜3 倍・0.01 に丸める）。他のオブジェクトは変えない', () => {
+    const turned = transformObject(config, 1, { rotation: { x: 10.4, y: 270, z: -45 } });
+    expect(turned.objects[1]).toEqual({
+      ...config.objects[1],
+      rotation: { x: 10, y: -90, z: -45 },
+    });
+    expect(turned.objects[0]).toBe(config.objects[0]);
+    expect(transformObject(config, 0, { scale: 1.234 }).objects[0]?.scale).toBe(1.23);
+    expect(transformObject(config, 0, { scale: 9 }).objects[0]?.scale).toBe(3);
+    expect(transformObject(config, 0, { scale: 0.01 }).objects[0]?.scale).toBe(0.2);
+    expect(transformObject(config, 0, {}).objects[0]).toEqual(config.objects[0]);
+    expect(transformObject(config, 0, { scale: 2 }).objects[0]).not.toHaveProperty('rotation');
+  });
+});
+
+describe('setBlockText / setBlockItems', () => {
+  const lp = (config: Ar360Config) => config.lp.blocks;
+  const withList: Ar360Config = {
+    ...config,
+    lp: {
+      ...config.lp,
+      blocks: [
+        ...config.lp.blocks,
+        { type: 'list', items: ['一', '二'] },
+        { type: 'spacer', size: 'small' },
+      ],
+    },
+  };
+
+  it('見出し・文・開始ボタンの文字を書き換え、他の部品と元の設定は変えない', () => {
+    const heading = setBlockText(withList, 0, '星の森');
+    expect(lp(heading)[0]).toEqual({ type: 'heading', text: '星の森', size: 'large' });
+    expect(lp(heading).slice(1)).toEqual(lp(withList).slice(1));
+    expect(lp(withList)[0]).toEqual({ type: 'heading', text: '見出し', size: 'large' });
+    expect(lp(setBlockText(withList, 1, '一行目\n二行目'))[1]).toEqual({
+      type: 'text',
+      text: '一行目\n二行目',
+    });
+    expect(lp(setBlockText(withList, 2, '開始'))[2]).toEqual({ type: 'button', text: '開始' });
+  });
+
+  it('文字の無い部品・範囲外の番号では同じ設定を返す', () => {
+    expect(setBlockText(withList, 3, 'x')).toBe(withList);
+    expect(setBlockText(withList, 4, 'x')).toBe(withList);
+    expect(setBlockText(withList, 5, 'x')).toBe(withList);
+    expect(setBlockText(withList, -1, 'x')).toBe(withList);
+  });
+
+  it('箇条書きの行を書き換え、箇条書きでなければ同じ設定を返す', () => {
+    const next = setBlockItems(withList, 3, ['いち', 'に']);
+    expect(lp(next)[3]).toEqual({ type: 'list', items: ['いち', 'に'] });
+    expect(lp(next).slice(0, 3)).toEqual(lp(withList).slice(0, 3));
+    expect(lp(next)[4]).toEqual(lp(withList)[4]);
+    expect(setBlockItems(withList, 0, ['x'])).toBe(withList);
+    expect(setBlockItems(withList, 9, ['x'])).toBe(withList);
   });
 });

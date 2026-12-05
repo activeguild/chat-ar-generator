@@ -133,6 +133,109 @@ export function startAr360(THREE, config) {
     // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
     window.parent.postMessage({ source: 'ar360-editor', ...message }, window.origin);
   }
+  // チャット画面の LP の編集（キャンバス）。部品を押して選び、選んだ部品の文字はその場で書き換え、
+  // 左のつまみをドラッグして並べ替える。変更はチャット画面に知らせるだけで、ページは組み直さない
+  function startLpEditor() {
+    const intro = document.querySelector('#start .intro');
+    const parts = intro ? Array.from(intro.children) : [];
+    const index = editor.selected ?? -1;
+    const part = parts[index];
+    // 押せない状態のボタンはクリックが届かないので、押せるようにしておく（体験は始めない）
+    $('go').disabled = false;
+    document.addEventListener(
+      'click',
+      (e) => {
+        // 書き換え中の文字を押したときはカーソルを置くだけ（開始ボタンでも体験は始めない）
+        e.stopPropagation();
+        if (e.target instanceof Element && e.target.closest('[contenteditable]')) return;
+        e.preventDefault();
+        const hit = parts.findIndex((el) => el.contains(e.target));
+        tellEditor({ type: 'select', index: hit < 0 ? null : hit });
+      },
+      true,
+    );
+    if (part === undefined) return;
+    part.classList.add('editing-selected');
+
+    // 文字を書き換えられる部品: 見出し・文・開始ボタンはその要素、箇条書きは各行
+    const multiline = part.matches('p.lead');
+    const list = part.matches('ul.lp-list');
+    const editable = part.matches('h1, h2, h3, p.lead, #go')
+      ? [part]
+      : list
+        ? Array.from(part.children)
+        : [];
+    for (const el of editable) {
+      el.contentEditable = 'plaintext-only';
+      el.spellcheck = false;
+      el.addEventListener('input', () => {
+        if (list) tellEditor({ type: 'items', index, items: editable.map((li) => li.textContent) });
+        else tellEditor({ type: 'text', index, text: el.textContent });
+      });
+      el.addEventListener('keydown', (e) => {
+        // 改行できるのは文だけ（箇条書きの行は設定欄で足す）
+        if (e.key === 'Enter' && !multiline) {
+          e.preventDefault();
+          el.blur();
+        }
+        // 開始ボタンの上で空白を打っても押したことにしない
+        if (e.key === ' ') e.stopPropagation();
+      });
+    }
+    if (editor.focus && editable[0]) {
+      const el = editable[0];
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    // 並べ替えのつまみ。ドラッグすると入る場所に線を出し、離したら知らせる
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    grip.className = 'editing-grip';
+    grip.setAttribute('aria-label', 'ドラッグして並べ替え');
+    grip.textContent = '⋮⋮';
+    part.append(grip);
+    const line = document.createElement('div');
+    line.className = 'editing-drop';
+    document.body.append(line);
+    let slot = null;
+    function slotAt(y) {
+      const k = parts.findIndex((el) => {
+        const r = el.getBoundingClientRect();
+        return y < r.top + r.height / 2;
+      });
+      return k < 0 ? parts.length : k;
+    }
+    function showLine(k) {
+      const ref = parts[Math.min(k, parts.length - 1)].getBoundingClientRect();
+      const y = k < parts.length ? ref.top - 4 : ref.bottom + 4;
+      const box = intro.getBoundingClientRect();
+      line.style.cssText = `display:block;top:${y}px;left:${box.left}px;width:${box.width}px`;
+    }
+    grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      slot = slotAt(e.clientY);
+      showLine(slot);
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (slot === null) return;
+      slot = slotAt(e.clientY);
+      showLine(slot);
+    });
+    grip.addEventListener('pointerup', () => {
+      if (slot === null) return;
+      const to = slot > index ? slot - 1 : slot;
+      slot = null;
+      line.style.display = 'none';
+      if (to !== index) tellEditor({ type: 'reorder', from: index, to });
+    });
+  }
 
   // ---------- 3D の基本 ----------
   const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
@@ -259,6 +362,9 @@ export function startAr360(THREE, config) {
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
       const body = new THREE.Group();
       body.scale.setScalar(place.scale);
+      // 向き（度）。自転するときはこの向きから回る
+      const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
+      body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
       body.add(mesh);
       holder.add(body);
       if (spec.label) {
@@ -277,6 +383,7 @@ export function startAr360(THREE, config) {
         mesh,
         mat,
         phase: i * 0.8,
+        rotates: spec.spin !== false,
         spin: 0,
         bounce: 0,
         found: false,
@@ -861,8 +968,10 @@ export function startAr360(THREE, config) {
     updateWalk(dt);
 
     for (const o of items) {
-      o.mesh.rotation.y += dt * (0.6 + o.spin);
-      o.mesh.rotation.x += dt * 0.25;
+      if (o.rotates) {
+        o.mesh.rotation.y += dt * (0.6 + o.spin);
+        o.mesh.rotation.x += dt * 0.25;
+      }
       o.spin *= 0.94;
       o.holder.position.y = o.baseY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
       if (o.bounce > 0) {
@@ -977,23 +1086,7 @@ export function startAr360(THREE, config) {
   buildObjects();
 
   if (editor?.mode === 'lp') {
-    // LP の部品を押したら、その部品を選ぶ（開始ボタンも選ぶだけで、体験は始めない）
-    const intro = document.querySelector('#start .intro');
-    const parts = intro ? Array.from(intro.children) : [];
-    parts[editor.selected ?? -1]?.classList.add('editing-selected');
-    intro?.addEventListener(
-      'click',
-      (e) => {
-        const index = parts.findIndex((el) => el.contains(e.target));
-        if (index < 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        tellEditor({ type: 'select', index });
-      },
-      true,
-    );
-    // 押せない状態のボタンはクリックが届かないので、押せるようにしておく（体験は始めない）
-    $('go').disabled = false;
+    startLpEditor();
     return;
   }
 

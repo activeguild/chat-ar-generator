@@ -148,6 +148,28 @@ export function moveBlock(config: Ar360Config, from: number, to: number): Ar360C
   return withBlocks(config, blocks);
 }
 
+/** キャンバスで書き換えた文字を、見出し・文・開始ボタンの部品に入れる。それ以外の部品なら変えない */
+export function setBlockText(config: Ar360Config, index: number, text: string): Ar360Config {
+  const block = config.lp.blocks[index];
+  if (block?.type !== 'heading' && block?.type !== 'text' && block?.type !== 'button') {
+    return config;
+  }
+  return withBlocks(
+    config,
+    config.lp.blocks.map((b, i) => (i === index ? { ...block, text } : b)),
+  );
+}
+
+/** キャンバスで書き換えた箇条書きの各行を入れる。箇条書きでなければ変えない */
+export function setBlockItems(config: Ar360Config, index: number, items: string[]): Ar360Config {
+  const block = config.lp.blocks[index];
+  if (block?.type !== 'list') return config;
+  return withBlocks(
+    config,
+    config.lp.blocks.map((b, i) => (i === index ? { ...block, items } : b)),
+  );
+}
+
 /** 部品を消す。開始ボタン（体験を始められなくなる）と、最後の 1 つは消さない */
 export function removeBlock(config: Ar360Config, index: number): Ar360Config {
   const { blocks } = config.lp;
@@ -247,4 +269,78 @@ function stableJson(value: unknown): string {
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? 'undefined';
+}
+
+export type Vector3 = { x: number; y: number; z: number };
+
+const MIN_HEIGHT = -2;
+const MAX_HEIGHT = 5;
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+/**
+ * オブジェクトのいまの位置を X・Y・Z（m、体験する人が原点。X は右・Y は上・Z は手前が正）で返す。
+ * 方角 0（正面）は Z が負（生成ページの three.js と同じ向き）
+ */
+export function objectPosition(config: Ar360Config, index: number): Vector3 {
+  const place = placeObjects(config.objects, config.layout)[index] as ReturnType<
+    typeof placeObjects
+  >[number];
+  const rad = (place.azimuth * Math.PI) / 180;
+  return {
+    x: round1(Math.sin(rad) * place.distance) + 0,
+    y: place.height,
+    z: round1(-Math.cos(rad) * place.distance) + 0,
+  };
+}
+
+/**
+ * オブジェクトを X・Y・Z の位置へ置く（型の並べ方なら先に「個別に指定」にする）。
+ * 体験する人からの距離は 1〜20 m、高さは −2〜5 m の内側で止め、方角・距離・高さは 0.1 に丸める
+ */
+export function placeObjectAt(config: Ar360Config, index: number, at: Vector3): Ar360Config {
+  const manual = toManual(config);
+  const horizontal = Math.hypot(at.x, at.z);
+  const azimuth = horizontal === 0 ? 0 : (Math.atan2(at.x, -at.z) * 180) / Math.PI;
+  const placed = {
+    azimuth: roundAzimuth((azimuth + 360) % 360),
+    distance: round1(clamp(horizontal, MIN_DISTANCE, MAX_DISTANCE)),
+    height: round1(clamp(at.y, MIN_HEIGHT, MAX_HEIGHT)),
+  };
+  return {
+    ...manual,
+    objects: manual.objects.map((o, i) => (i === index ? { ...o, ...placed } : o)),
+  };
+}
+
+/** 角度を −180〜180 度に収め、1 度に丸める */
+export function normalizeAngle(deg: number): number {
+  const wrapped = ((((Math.round(deg) + 180) % 360) + 360) % 360) - 180;
+  return wrapped === -180 && deg > 0 ? 180 : wrapped;
+}
+
+/** 向き（度）と大きさを変える。向きは −180〜180 度に収めて 1 度に、大きさは 0.2〜3 倍に止めて 0.01 に丸める */
+export function transformObject(
+  config: Ar360Config,
+  index: number,
+  change: { rotation?: Vector3; scale?: number },
+): Ar360Config {
+  return {
+    ...config,
+    objects: config.objects.map((o, i) => {
+      if (i !== index) return o;
+      const next = { ...o };
+      if (change.rotation !== undefined) {
+        next.rotation = {
+          x: normalizeAngle(change.rotation.x),
+          y: normalizeAngle(change.rotation.y),
+          z: normalizeAngle(change.rotation.z),
+        };
+      }
+      if (change.scale !== undefined) {
+        next.scale = Math.round(clamp(change.scale, 0.2, 3) * 100) / 100;
+      }
+      return next;
+    }),
+  };
 }

@@ -6,7 +6,13 @@ import { editConfig, editUploads } from '../../../test/editConfig';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { DEFAULT_SKY, draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
-import { SceneEditPanel, SHAPE_NAMES } from './SceneEditPanel';
+import {
+  SceneHierarchy,
+  type SceneSection,
+  type SceneSelection,
+  SHAPE_NAMES,
+} from '../SceneHierarchy/SceneHierarchy';
+import { SceneInspector } from './SceneInspector';
 
 let latest: Ar360Config = editConfig;
 
@@ -15,177 +21,128 @@ function Harness({
   uploads = editUploads,
   original = initial.background,
   onUpload = vi.fn(),
-  startSelected = null,
+  start = null,
 }: {
   initial?: Ar360Config;
   uploads?: UploadedImage[];
   original?: Ar360Config['background'] | null;
   onUpload?: (file: File) => Promise<UploadedImage>;
-  startSelected?: number | null;
+  start?: SceneSelection | null;
 }) {
   const [config, setConfig] = useState(initial);
-  const [selected, setSelected] = useState<number | null>(startSelected);
+  const [selection, setSelection] = useState<SceneSelection | null>(start);
   latest = config;
   return (
-    <SceneEditPanel
-      config={config}
-      uploads={uploads}
-      errors={draftErrors(config, uploads)}
-      originalBackground={original}
-      selected={selected}
-      onSelect={setSelected}
-      onChange={setConfig}
-      onUpload={onUpload}
-    />
+    <>
+      <SceneHierarchy
+        config={config}
+        selection={selection}
+        onSelect={setSelection}
+        onChange={setConfig}
+      />
+      <SceneInspector
+        config={config}
+        uploads={uploads}
+        errors={draftErrors(config, uploads)}
+        originalBackground={original}
+        selection={selection}
+        onChange={setConfig}
+        onUpload={onUpload}
+      />
+    </>
   );
 }
 
-const objectsGroup = () => screen.getByRole('group', { name: 'オブジェクト' });
-const objectNames = () =>
-  within(objectsGroup())
-    .getAllByRole('listitem')
-    .map((li) => li.textContent);
 const optionTexts = (el: HTMLElement) =>
   [...el.querySelectorAll('option')].map((o) => o.textContent);
+const object = (index: number): SceneSelection => ({ kind: 'object', index });
+const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
 
-describe('SceneEditPanel', () => {
-  it('オブジェクトの一覧（ラベルが無ければ形の名前）と案内', () => {
-    render(<Harness />);
-    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D']);
-    expect(objectsGroup()).toHaveTextContent(
-      'プレビューで押して選び、ドラッグで方角と高さを動かせます',
-    );
-    expect(Object.keys(SHAPE_NAMES)).toEqual([
-      'torusKnot',
-      'icosahedron',
-      'octahedron',
-      'torus',
-      'dodecahedron',
-      'cone',
-      'box',
-      'sphere',
-      'tetrahedron',
-    ]);
-  });
-
-  it('選んだオブジェクトの形・色・ラベル・大きさ・高さを直す。型の並べ方では方角・距離は出さない', async () => {
-    render(<Harness />);
-    expect(screen.getByRole('button', { name: '選んだものを削除' })).toBeDisabled();
-    const second = screen.getByRole('button', { name: '2. 円すい' });
-    await userEvent.click(second);
-    expect(second).toHaveAttribute('aria-pressed', 'true');
+describe('SceneInspector', () => {
+  it('選んだオブジェクトの形・色・ラベル・大きさを直す', async () => {
+    render(<Harness start={object(1)} />);
     const group = screen.getByRole('group', { name: '2. 円すい' });
     expect(optionTexts(within(group).getByLabelText('形'))).toEqual(Object.values(SHAPE_NAMES));
     await userEvent.selectOptions(within(group).getByLabelText('形'), 'torus');
     fireEvent.change(
       within(screen.getByRole('group', { name: '2. ドーナツ' })).getByLabelText('色'),
-      {
-        target: { value: '#00AA88' },
-      },
+      { target: { value: '#00AA88' } },
     );
-    const scale = screen.getByLabelText('大きさ（0.2〜3）');
+    const scale = screen.getByLabelText('大きさ（0.2〜3 倍）');
     expect(scale).toHaveValue(2);
+    fireEvent.change(scale, { target: { value: '3.5' } });
+    expect(scale).toHaveAccessibleDescription('3 以下にしてください');
     fireEvent.change(scale, { target: { value: '1.5' } });
-    const height = screen.getByLabelText('高さ（-2〜5 m）');
-    expect(height).toHaveValue(1);
-    fireEvent.change(height, { target: { value: '6' } });
-    expect(height).toHaveAccessibleDescription('5 以下にしてください');
     await userEvent.type(screen.getByLabelText('ラベル（12 文字まで）'), '星');
     expect(latest.objects[1]).toEqual({
       shape: 'torus',
       color: '#00AA88',
       label: '星',
       scale: 1.5,
-      height: 6,
+      height: 1,
     });
     expect(latest.objects[0]).toEqual(editConfig.objects[0]);
-    expect(screen.queryByLabelText('方角（0〜359.9 度）')).toBeNull();
-    expect(screen.getByText(/方角と距離は並べ方で決まります/)).toBeInTheDocument();
+    expect(latest.layout).toEqual(editConfig.layout);
   });
 
-  it('大きさ・高さが無いオブジェクトは 1 と 0 を出す', async () => {
-    render(<Harness startSelected={0} />);
-    expect(screen.getByLabelText('大きさ（0.2〜3）')).toHaveValue(1);
-    expect(screen.getByLabelText('高さ（-2〜5 m）')).toHaveValue(0);
+  it('位置は X・Y・Z（m）で出し、直すと「個別に指定」になって方角・距離・高さに直る', async () => {
+    // ring・距離 6・4 個: 2 つ目は右（方角 90 度）、高さ 1
+    render(<Harness start={object(1)} />);
+    const x = screen.getByLabelText('X（右が +）');
+    const y = screen.getByLabelText('Y（上が +）');
+    const z = screen.getByLabelText('Z（手前が +）');
+    expect([x, y, z].map((el) => (el as HTMLInputElement).valueAsNumber)).toEqual([6, 1, 0]);
+    expect(screen.getByText(/体験する人が原点/)).toBeInTheDocument();
+    fireEvent.change(x, { target: { value: '3' } });
+    expect(latest.layout).toEqual({ type: 'manual' });
+    expect(latest.objects[1]).toMatchObject({ azimuth: 90, distance: 3, height: 1 });
+    fireEvent.change(z, { target: { value: '-4' } });
+    expect(latest.objects[1]).toMatchObject({ azimuth: 36.9, distance: 5 });
+    fireEvent.change(y, { target: { value: '9' } });
+    expect(latest.objects[1]).toMatchObject({ height: 5 });
+    expect(y).toHaveValue(5);
+    // 1 m より近くは 1 m で止まる
+    fireEvent.change(z, { target: { value: '0' } });
+    fireEvent.change(x, { target: { value: '0.5' } });
+    expect(latest.objects[1]).toMatchObject({ azimuth: 90, distance: 1 });
+    // 空にした途中では動かさない
+    const before = latest;
+    fireEvent.change(x, { target: { value: '' } });
+    expect(latest).toBe(before);
+    // 他のオブジェクトは見えていた位置のまま
+    expect(latest.objects[0]).toMatchObject({ azimuth: 0, distance: 6 });
+    expect(latest.objects[2]).toMatchObject({ azimuth: 180, distance: 6 });
   });
 
-  it('「個別に指定」では方角・距離を直せる（無い値は 0 と 5 を出す）', async () => {
-    const manual: Ar360Config = {
-      ...editConfig,
-      layout: { type: 'manual' },
-      objects: [
-        { shape: 'box', color: '#FFFFFF', label: '', azimuth: 30, distance: 4 },
-        { shape: 'box', color: '#FFFFFF', label: '' },
-      ],
-    };
-    render(<Harness initial={manual} startSelected={0} />);
-    const azimuth = screen.getByLabelText('方角（0〜359.9 度）');
-    expect(azimuth).toHaveValue(30);
-    fireEvent.change(azimuth, { target: { value: '45.5' } });
-    fireEvent.change(screen.getByLabelText('距離（1〜20 m）'), { target: { value: '21' } });
-    expect(latest.objects[0]).toMatchObject({ azimuth: 45.5, distance: 21 });
-    expect(screen.getByLabelText('距離（1〜20 m）')).toHaveAccessibleDescription(
-      '20 以下にしてください',
-    );
-    fireEvent.change(screen.getByLabelText('距離（1〜20 m）'), { target: { value: '4' } });
-    await userEvent.click(screen.getByRole('button', { name: '2. 立方体' }));
-    expect(screen.getByLabelText('方角（0〜359.9 度）')).toHaveValue(0);
-    expect(screen.getByLabelText('距離（1〜20 m）')).toHaveValue(5);
-    expect(screen.getByLabelText('方角（0〜359.9 度）')).toHaveAccessibleDescription(
-      '配置が manual のときは必須です',
-    );
+  it('向き（度）と自転。向きは -180〜180 度に収まり、空にした途中では変えない', async () => {
+    render(<Harness start={object(0)} />);
+    const ry = screen.getByLabelText('Y の向き');
+    expect(ry).toHaveValue(0);
+    fireEvent.change(ry, { target: { value: '90' } });
+    fireEvent.change(screen.getByLabelText('X の向き'), { target: { value: '200' } });
+    fireEvent.change(screen.getByLabelText('Z の向き'), { target: { value: '-30' } });
+    expect(latest.objects[0]).toMatchObject({ rotation: { x: -160, y: 90, z: -30 } });
+    const before = latest;
+    fireEvent.change(ry, { target: { value: '' } });
+    expect(latest).toBe(before);
+    const spin = screen.getByRole('checkbox', { name: '自転する' });
+    expect(spin).toBeChecked();
+    await userEvent.click(spin);
+    expect(latest.objects[0]).toMatchObject({ spin: false });
+    expect(spin).not.toBeChecked();
+    await userEvent.click(spin);
+    expect(latest.objects[0]).toMatchObject({ spin: true });
   });
 
-  it('足すと最後に入って選ばれ、12 個で押せない。削除は選んだものを消し、1 個なら押せない', async () => {
-    render(<Harness />);
-    const add = screen.getByRole('button', { name: 'オブジェクトを足す' });
-    await userEvent.click(add);
-    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', '5. 球']);
-    expect(screen.getByRole('button', { name: '5. 球' })).toHaveAttribute('aria-pressed', 'true');
-    for (let i = 0; i < 7; i += 1) await userEvent.click(add);
-    expect(latest.objects).toHaveLength(12);
-    expect(add).toBeDisabled();
-
-    await userEvent.click(screen.getByRole('button', { name: '12. 球' }));
-    const remove = screen.getByRole('button', { name: '選んだものを削除' });
-    await userEvent.click(remove);
-    expect(latest.objects).toHaveLength(11);
-    expect(screen.getByRole('button', { name: '11. 球' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(screen.getByRole('button', { name: '1. A' }));
-    await userEvent.click(remove);
-    expect(objectNames().slice(0, 2)).toEqual(['1. 円すい', '2. C']);
-    expect(screen.getByRole('button', { name: '1. 円すい' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+  it('大きさが無いオブジェクトは 1 を出す。範囲外の番号なら何も出さない', () => {
+    const { unmount } = render(<Harness start={object(0)} />);
+    expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(1);
+    unmount();
+    const { container } = render(<Harness start={object(9)} />);
+    expect(container.querySelector('fieldset')).toBeNull();
   });
-
-  it('足す物の距離は選んでいる物と同じ', async () => {
-    const manual: Ar360Config = {
-      ...editConfig,
-      layout: { type: 'manual' },
-      objects: [
-        { shape: 'box', color: '#FFFFFF', label: '', azimuth: 0, distance: 3 },
-        { shape: 'box', color: '#FFFFFF', label: '', azimuth: 90, distance: 9 },
-      ],
-    };
-    render(<Harness initial={manual} startSelected={1} />);
-    await userEvent.click(screen.getByRole('button', { name: 'オブジェクトを足す' }));
-    expect(latest.objects[2]).toMatchObject({ azimuth: 0, distance: 9, height: 0 });
-  });
-
-  it('1 個のときは削除を押せない', () => {
-    render(
-      <Harness
-        initial={{ ...editConfig, objects: [editConfig.objects[0] as never] }}
-        startSelected={0}
-      />,
-    );
-    expect(screen.getByRole('button', { name: '選んだものを削除' })).toBeDisabled();
-  });
-
   it('並べ方: 型を選び直し、型ごとの項目を直す', async () => {
-    render(<Harness />);
+    render(<Harness start={section('layout')} />);
     const group = screen.getByRole('group', { name: '並べ方' });
     const kind = within(group).getByLabelText('並べ方');
     expect(optionTexts(kind)).toEqual([
@@ -218,7 +175,7 @@ describe('SceneEditPanel', () => {
   });
 
   it('背景: 画像を選び直す・自動生成へ切り替えて空や山を直す', async () => {
-    render(<Harness />);
+    render(<Harness start={section('background')} />);
     const group = screen.getByRole('group', { name: '背景' });
     const kind = within(group).getByLabelText('背景');
     expect(optionTexts(kind)).toEqual(['自動生成（空と山並み）', '360 度画像']);
@@ -271,7 +228,15 @@ describe('SceneEditPanel', () => {
   it('画像が 1 枚も無ければ、画像の背景はアップロードしてから切り替わる', async () => {
     const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 9, height: 9, bytes: 1 }));
     const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} uploads={[]} original={null} onUpload={onUpload} />);
+    render(
+      <Harness
+        initial={sky}
+        uploads={[]}
+        original={null}
+        onUpload={onUpload}
+        start={section('background')}
+      />,
+    );
     const group = screen.getByRole('group', { name: '背景' });
     const kind = within(group).getByLabelText('背景');
     await userEvent.selectOptions(kind, 'image');
@@ -290,13 +255,15 @@ describe('SceneEditPanel', () => {
   });
 
   it('機能と体験中の UI。組み合わせの決まりに合わないときは理由を出す', async () => {
-    render(<Harness />);
-    const features = screen.getByRole('group', { name: '機能' });
+    render(<Harness start={section('features')} />);
+    const features = () => screen.getByRole('group', { name: '機能' });
     expect(
-      within(features)
+      within(features())
         .getAllByRole('checkbox')
         .map((c) => c.closest('label')?.textContent),
     ).toEqual(['見つけるゲーム', '立体音響', '花火', '歩いて近づく']);
+    await userEvent.click(screen.getByRole('button', { name: '体験中の UI' }));
+    expect(screen.queryByRole('group', { name: '機能' })).toBeNull();
     const ui = screen.getByRole('group', { name: '体験中の UI' });
     expect(
       ['目盛り', '背景の切り替え', '音のボタン', '正面をそろえる', '見つけた数'].map((label) =>
@@ -311,15 +278,20 @@ describe('SceneEditPanel', () => {
     expect(
       within(ui).getByText('見つけた数・照準は見つけるゲームを ON にしたときだけ出せます'),
     ).toHaveClass('error');
-    await userEvent.click(within(features).getByRole('checkbox', { name: '花火' }));
-    await userEvent.click(within(features).getByRole('checkbox', { name: '見つけるゲーム' }));
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    await userEvent.click(within(features()).getByRole('checkbox', { name: '花火' }));
+    await userEvent.click(within(features()).getByRole('checkbox', { name: '見つけるゲーム' }));
+    await userEvent.click(screen.getByRole('button', { name: '体験中の UI' }));
     for (const [label, value] of [
       ['目盛り', 'top'],
       ['背景の切り替え', 'bottom'],
       ['正面をそろえる', 'top'],
       ['見つけた数', 'bottom'],
     ] as const) {
-      await userEvent.selectOptions(within(ui).getByLabelText(label), value);
+      await userEvent.selectOptions(
+        within(screen.getByRole('group', { name: '体験中の UI' })).getByLabelText(label),
+        value,
+      );
     }
     expect(latest.features).toEqual({
       findGame: true,
@@ -336,6 +308,6 @@ describe('SceneEditPanel', () => {
       reticle: true,
     });
     expect(draftErrors(latest, editUploads)).toEqual([]);
-    expect(within(ui).queryByText(/だけ出せます/)).toBeNull();
+    expect(screen.queryByText(/だけ出せます/)).toBeNull();
   });
 });

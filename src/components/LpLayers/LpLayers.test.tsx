@@ -1,0 +1,282 @@
+import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { editConfig, editUploads } from '../../../test/editConfig';
+import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
+import { draftErrors } from '../../lib/ar360/editing';
+import type { UploadedImage } from '../../lib/projects/types';
+import { LpInspector } from '../LpInspector/LpInspector';
+import { BLOCK_NAMES, LpLayers } from './LpLayers';
+
+let latest: Ar360Config = editConfig;
+let latestSelected: number | null = null;
+
+function Harness({
+  initial = editConfig,
+  uploads = editUploads,
+  onUpload = vi.fn(),
+  startSelected = null,
+}: {
+  initial?: Ar360Config;
+  uploads?: UploadedImage[];
+  onUpload?: (file: File) => Promise<UploadedImage>;
+  startSelected?: number | null;
+}) {
+  const [config, setConfig] = useState(initial);
+  const [selected, setSelected] = useState<number | null>(startSelected);
+  latest = config;
+  latestSelected = selected;
+  const errors = draftErrors(config, uploads);
+  return (
+    <>
+      <LpLayers
+        config={config}
+        uploads={uploads}
+        errors={errors}
+        selected={selected}
+        onSelect={setSelected}
+        onChange={setConfig}
+        onUpload={onUpload}
+      />
+      <LpInspector
+        config={config}
+        uploads={uploads}
+        errors={errors}
+        selected={selected}
+        onChange={setConfig}
+        onUpload={onUpload}
+      />
+    </>
+  );
+}
+
+const withBlocks = (blocks: LpBlock[]): Ar360Config => ({
+  ...editConfig,
+  lp: { ...editConfig.lp, blocks },
+});
+const blockList = () =>
+  within(
+    within(screen.getByRole('navigation', { name: '部品の一覧' })).getByRole('list'),
+  ).getAllByRole('listitem');
+// jsdom には DragEvent が無く、fireEvent の clientY が捨てられるので、作ったイベントに足す
+const dragOver = (el: HTMLElement, clientY: number) => {
+  const event = createEvent.dragOver(el);
+  Object.defineProperty(event, 'clientY', { value: clientY });
+  fireEvent(el, event);
+};
+const names = () => blockList().map((li) => li.querySelector('button')?.textContent);
+
+describe('LpLayers', () => {
+  it('部品の一覧（文言があれば先頭を添える）と名前', () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'heading', text: '見出し', size: 'large' },
+          { type: 'list', items: ['一', '二'] },
+          { type: 'list', items: [] as unknown as string[] },
+          { type: 'logo', file: 'image-2.png', alt: '' },
+          { type: 'howTo' },
+          { type: 'button', text: '始める' },
+        ])}
+      />,
+    );
+    expect(names()).toEqual([
+      '見出し: 見出し',
+      '箇条書き: 一',
+      '箇条書き: ',
+      'ロゴ: image-2.png',
+      '操作説明',
+      '開始ボタン: 始める',
+    ]);
+    expect(BLOCK_NAMES).toEqual({
+      heading: '見出し',
+      text: '文',
+      list: '箇条書き',
+      image: '画像',
+      logo: 'ロゴ',
+      button: '開始ボタン',
+      howTo: '操作説明',
+      spacer: '余白',
+    });
+  });
+
+  it('並べ替え（端は押せない）と削除（開始ボタンは消せない）。選択は動いた先・消した場所を追う', async () => {
+    render(<Harness />);
+    expect(screen.getByRole('button', { name: '1 番目を上へ' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '3 番目を下へ' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '3 番目を削除' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '1 番目を削除' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: '1 番目を下へ' }));
+    expect(names()).toEqual(['文: 本文', '見出し: 夜の森', '開始ボタン: 始める']);
+    expect(screen.getByRole('group', { name: '2 番目: 見出し' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '2 番目を上へ' }));
+    expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '開始ボタン: 始める']);
+    expect(screen.getByRole('group', { name: '1 番目: 見出し' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '2 番目を削除' }));
+    expect(names()).toEqual(['見出し: 夜の森', '開始ボタン: 始める']);
+    expect(screen.getByRole('group', { name: '2 番目: 開始ボタン' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '1 番目を削除' }));
+    expect(names()).toEqual(['開始ボタン: 始める']);
+    expect(screen.getByRole('group', { name: '1 番目: 開始ボタン' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1 番目を下へ' })).toBeDisabled();
+  });
+
+  it('12 個のときは、使える画像が無い画像の部品でもアップロードの欄を出さず足せない', async () => {
+    const twelve = withBlocks([
+      ...Array(11).fill({ type: 'howTo' }),
+      { type: 'button', text: '始める' },
+    ] as LpBlock[]);
+    render(<Harness initial={twelve} uploads={[editUploads[0] as UploadedImage]} />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logo');
+    expect(screen.queryByLabelText('足す画像をアップロード')).toBeNull();
+    expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
+  });
+
+  it('最後の 1 つは消せない（開始ボタンでなくても）。開始ボタンが無ければ理由を出す', () => {
+    render(<Harness initial={withBlocks([{ type: 'howTo' }])} />);
+    expect(screen.getByRole('button', { name: '1 番目を削除' })).toBeDisabled();
+    expect(
+      screen.getByText('開始ボタン（type "button"）はちょうど 1 つ置いてください'),
+    ).toHaveClass('error');
+  });
+
+  it('部品を足す: 開始ボタンの前に入り、足した部品を選ぶ。12 個なら押せない', async () => {
+    render(<Harness />);
+    const kind = screen.getByLabelText('足す部品');
+    expect([...kind.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      '見出し',
+      '文',
+      '箇条書き',
+      '画像',
+      'ロゴ',
+      '操作説明',
+      '余白',
+    ]);
+    expect(kind).toHaveValue('text');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '文: 文', '開始ボタン: 始める']);
+    expect(screen.getByRole('group', { name: '3 番目: 文' })).toBeInTheDocument();
+    await userEvent.selectOptions(kind, 'image');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(latest.lp.blocks[3]).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+      width: 'medium',
+      rounded: false,
+      alt: '',
+    });
+    for (let i = 0; i < 7; i += 1) {
+      await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    }
+    expect(latest.lp.blocks).toHaveLength(12);
+    expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
+  });
+
+  it('LP に使える画像が無いときは、画像・ロゴの部品はアップロードしてから足す', async () => {
+    const onUpload = vi.fn(async () => ({ file: 'image-3.png', width: 9, height: 9, bytes: 1 }));
+    const big = [editUploads[0] as UploadedImage];
+    render(<Harness uploads={big} onUpload={onUpload} />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logo');
+    expect(screen.queryByRole('button', { name: '部品を足す' })).toBeNull();
+    await userEvent.upload(
+      screen.getByLabelText('足す画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    await vi.waitFor(() =>
+      expect(latest.lp.blocks[2]).toEqual({ type: 'logo', file: 'image-3.png', alt: '' }),
+    );
+    expect(screen.getByRole('group', { name: '3 番目: ロゴ' })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'image');
+    await userEvent.upload(
+      screen.getByLabelText('足す画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    await vi.waitFor(() =>
+      expect(latest.lp.blocks[3]).toEqual({
+        type: 'image',
+        file: 'image-3.png',
+        width: 'medium',
+        rounded: false,
+        alt: '',
+      }),
+    );
+  });
+
+  it('「ページ全体」で選択を外す（右に全体の見た目が出る）', async () => {
+    render(<Harness startSelected={0} />);
+    const whole = screen.getByRole('button', { name: 'ページ全体' });
+    expect(whole).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('group', { name: '全体の見た目' })).toBeNull();
+    await userEvent.click(whole);
+    expect(whole).toHaveAttribute('aria-pressed', 'true');
+    expect(latestSelected).toBeNull();
+    expect(screen.getByRole('group', { name: '全体の見た目' })).toBeInTheDocument();
+  });
+
+  it('一覧でドラッグして並べ替える（落とす場所に線が出る）。動かした部品を選ぶ', () => {
+    render(<Harness />);
+    const rows = blockList();
+    const box = { top: 100, height: 40 } as DOMRect;
+    for (const row of rows) vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(box);
+    const setData = vi.fn();
+    const transfer = { setData, effectAllowed: 'none' };
+    fireEvent.dragStart(rows[0] as HTMLElement, { dataTransfer: transfer });
+    expect(setData).toHaveBeenCalledWith('text/plain', '0');
+    expect(transfer.effectAllowed).toBe('move');
+    // 3 番目（開始ボタン）の下半分 = 末尾
+    dragOver(rows[2] as HTMLElement, 130);
+    expect(rows[2]).toHaveAttribute('data-drop', 'after');
+    // 3 番目の上半分 = 開始ボタンの前
+    dragOver(rows[2] as HTMLElement, 110);
+    expect(rows[2]).toHaveAttribute('data-drop', 'before');
+    expect(rows[0]).not.toHaveAttribute('data-drop');
+    fireEvent.drop(rows[2] as HTMLElement);
+    expect(names()).toEqual(['文: 本文', '見出し: 夜の森', '開始ボタン: 始める']);
+    expect(latestSelected).toBe(1);
+    for (const row of blockList()) expect(row).not.toHaveAttribute('data-drop');
+    // 上へ: 3 番目（開始ボタン）を 1 番目の前へ
+    const moved = blockList();
+    for (const row of moved) vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(box);
+    fireEvent.dragStart(moved[2] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    dragOver(moved[0] as HTMLElement, 110);
+    fireEvent.drop(moved[0] as HTMLElement);
+    expect(names()).toEqual(['開始ボタン: 始める', '文: 本文', '見出し: 夜の森']);
+    expect(latestSelected).toBe(0);
+  });
+
+  it('末尾へのドラッグ・同じ場所へのドラッグ・ドラッグしていないときの dragover', () => {
+    render(<Harness />);
+    const rows = blockList();
+    const box = { top: 100, height: 40 } as DOMRect;
+    for (const row of rows) vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(box);
+    // ドラッグを始めていなければ線を出さない
+    dragOver(rows[1] as HTMLElement, 110);
+    expect(rows[1]).not.toHaveAttribute('data-drop');
+    fireEvent.dragStart(rows[0] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    dragOver(rows[2] as HTMLElement, 130);
+    fireEvent.drop(rows[2] as HTMLElement);
+    expect(names()).toEqual(['文: 本文', '開始ボタン: 始める', '見出し: 夜の森']);
+    expect(latestSelected).toBe(2);
+    // 自分のすぐ下（同じ位置）に落としても変わらない
+    const again = blockList();
+    for (const row of again) vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(box);
+    fireEvent.dragStart(again[0] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    dragOver(again[1] as HTMLElement, 110);
+    fireEvent.drop(again[1] as HTMLElement);
+    expect(names()).toEqual(['文: 本文', '開始ボタン: 始める', '見出し: 夜の森']);
+    expect(latestSelected).toBe(2);
+    // 落とさずにやめたら線は消える
+    fireEvent.dragStart(again[0] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    dragOver(again[1] as HTMLElement, 130);
+    expect(again[1]).not.toHaveAttribute('data-drop');
+    expect(again[2]).toHaveAttribute('data-drop', 'before');
+    fireEvent.dragEnd(again[0] as HTMLElement);
+    for (const row of blockList()) expect(row).not.toHaveAttribute('data-drop');
+    // ドラッグしていないとき・落とす場所が決まる前に落としても何もしない
+    fireEvent.drop(again[1] as HTMLElement);
+    fireEvent.dragStart(again[0] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    fireEvent.drop(again[1] as HTMLElement);
+    expect(names()).toEqual(['文: 本文', '開始ボタン: 始める', '見出し: 夜の森']);
+  });
+});

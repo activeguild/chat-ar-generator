@@ -62,19 +62,12 @@
   padding: rem($spacing-md);
 }
 
-.preview {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
-  background: $color-black;
-}
-
-.panel {
+.side {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: rem($spacing-md);
-  width: rem(360px);
+  width: rem(300px);
   min-height: 0;
   overflow-y: auto;
 }

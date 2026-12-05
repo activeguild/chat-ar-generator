@@ -1,0 +1,220 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import type { Ar360Config } from '../../lib/ar360/config';
+import type { SceneSelection } from '../SceneHierarchy/SceneHierarchy';
+import { SceneView } from './SceneView';
+
+let latest: Ar360Config = editConfig;
+let latestSelection: SceneSelection | null = null;
+let selectOutside: (selection: SceneSelection | null) => void = () => {};
+
+function Harness() {
+  const [config, setConfig] = useState(editConfig);
+  const [selection, setSelection] = useState<SceneSelection | null>(null);
+  latest = config;
+  latestSelection = selection;
+  selectOutside = setSelection;
+  return (
+    <SceneView
+      projectId="p1"
+      config={config}
+      selection={selection}
+      onSelect={setSelection}
+      onChange={setConfig}
+    />
+  );
+}
+
+const frame = () => document.querySelector('iframe') as HTMLIFrameElement;
+/** 3D ビューのページに埋め込んだ最初の状態 */
+function embedded() {
+  const html = frame().getAttribute('srcdoc') as string;
+  const json = /<script type="application\/json" id="editor-state">(.*?)<\/script>/.exec(html)?.[1];
+  return JSON.parse(json as string);
+}
+/** 体験の視点のページの設定 */
+function experience() {
+  const html = frame().getAttribute('srcdoc') as string;
+  const json = /<script type="application\/json" id="ar-config">(.*?)<\/script>/.exec(html)?.[1];
+  return JSON.parse(json as string);
+}
+function post(
+  data: unknown,
+  source: Window | null = frame().contentWindow,
+  origin = window.location.origin,
+) {
+  act(() => {
+    window.dispatchEvent(new MessageEvent('message', { data, source, origin }));
+  });
+}
+const from = (message: object) => ({ source: 'ar360-editor', ...message });
+/** 3D ビューへ送った状態 */
+function sentStates(spy: ReturnType<typeof vi.fn>) {
+  return spy.mock.calls.map(([message, origin]) => {
+    expect(origin).toBe(window.location.origin);
+    expect(message).toMatchObject({ source: 'ar360-editor-host', type: 'state' });
+    return (message as { state: Record<string, unknown> }).state;
+  });
+}
+function spyFrame() {
+  const spy = vi.fn();
+  vi.spyOn(frame().contentWindow as Window, 'postMessage').mockImplementation(spy);
+  return spy;
+}
+
+describe('SceneView', () => {
+  it('グリッドの 3D ビューを開く（最初の状態をページに埋め込む）。操作と視点のボタン', () => {
+    render(<Harness />);
+    expect(frame().title).toBe('3D ビュー');
+    expect(frame()).toHaveClass('frame');
+    expect(embedded()).toMatchObject({
+      objects: editConfig.objects,
+      selected: null,
+      mode: 'translate',
+    });
+    expect(embedded().placements).toHaveLength(4);
+    const tools = screen.getByRole('group', { name: '操作' });
+    expect(
+      within(tools)
+        .getAllByRole('button')
+        .map((b) => [b.textContent, b.title]),
+    ).toEqual([
+      ['移動', '移動（W）'],
+      ['向き', '向き（E）'],
+      ['大きさ', '大きさ（R）'],
+    ]);
+    expect(within(tools).getByRole('button', { name: '移動' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const views = screen.getByRole('group', { name: '視点' });
+    expect(within(views).getByRole('button', { name: 'グリッド' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(views).getByRole('button', { name: '体験の視点' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('準備ができたら状態を送り、選択・操作・設定が変わるたびに送り直す（ページは組み直さない）', async () => {
+    render(<Harness />);
+    const doc = frame().getAttribute('srcdoc');
+    const spy = spyFrame();
+    expect(spy).not.toHaveBeenCalled();
+    post(from({ type: 'ready' }));
+    expect(sentStates(spy).at(-1)).toMatchObject({ selected: null, mode: 'translate' });
+    act(() => selectOutside({ kind: 'object', index: 2 }));
+    expect(sentStates(spy).at(-1)).toMatchObject({ selected: 2 });
+    await userEvent.click(screen.getByRole('button', { name: '向き' }));
+    expect(sentStates(spy).at(-1)).toMatchObject({ selected: 2, mode: 'rotate' });
+    expect(screen.getByRole('button', { name: '向き' })).toHaveAttribute('aria-pressed', 'true');
+    // シーンの項目を選んでいるときは、オブジェクトは選ばれていない
+    act(() => selectOutside({ kind: 'section', section: 'ui' }));
+    expect(sentStates(spy).at(-1)).toMatchObject({ selected: null });
+    const count = spy.mock.calls.length;
+    // 同じ状態なら送らない
+    act(() => selectOutside({ kind: 'section', section: 'features' }));
+    expect(spy.mock.calls.length).toBe(count);
+    expect(frame().getAttribute('srcdoc')).toBe(doc);
+  });
+
+  it('3D ビューで選ぶ・外す・キーで操作を変える・動かす', () => {
+    render(<Harness />);
+    post(from({ type: 'select', index: 1 }));
+    expect(latestSelection).toEqual({ kind: 'object', index: 1 });
+    post(from({ type: 'select', index: null }));
+    expect(latestSelection).toBeNull();
+    post(from({ type: 'mode', mode: 'scale' }));
+    expect(screen.getByRole('button', { name: '大きさ' })).toHaveAttribute('aria-pressed', 'true');
+    post(from({ type: 'mode', mode: 'fly' }));
+    expect(screen.getByRole('button', { name: '大きさ' })).toHaveAttribute('aria-pressed', 'true');
+    post(
+      from({
+        type: 'transform',
+        index: 2,
+        position: { x: 0, y: 1.5, z: 4 },
+        rotation: { x: 0, y: 45, z: 0 },
+        scale: 1.25,
+      }),
+    );
+    expect(latest.layout).toEqual({ type: 'manual' });
+    expect(latest.objects[2]).toMatchObject({
+      azimuth: 180,
+      distance: 4,
+      height: 1.5,
+      rotation: { x: 0, y: 45, z: 0 },
+      scale: 1.25,
+    });
+    expect(latestSelection).toEqual({ kind: 'object', index: 2 });
+  });
+
+  it('形の違う知らせ・3D ビュー以外からの知らせは無視する', () => {
+    render(<Harness />);
+    const transform = {
+      type: 'transform',
+      index: 0,
+      position: { x: 1, y: 0, z: -3 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: 1,
+    };
+    post(from(transform), window);
+    post(from(transform), null);
+    post(from(transform), frame().contentWindow, 'https://evil.example');
+    post({ ...transform, source: 'other' });
+    post(null);
+    post(from({ ...transform, index: 4 }));
+    post(from({ ...transform, position: { x: 1, y: 0 } }));
+    post(from({ ...transform, position: null }));
+    post(from({ ...transform, rotation: { x: 0, y: '0', z: 0 } }));
+    post(from({ ...transform, scale: Number.NaN }));
+    post(from({ type: 'move', index: 0, azimuth: Number.POSITIVE_INFINITY, height: 0 }));
+    post(from({ type: 'move', index: 0, azimuth: 10, height: '1' }));
+    post(from({ type: 'move', index: 9, azimuth: 10, height: 1 }));
+    post(from({ type: 'select', index: 4 }));
+    post(from({ type: 'select', index: '1' }));
+    post(from({ type: 'unknown' }));
+    expect(latest).toBe(editConfig);
+    expect(latestSelection).toBeNull();
+  });
+
+  it('体験の視点に切り替えると、中心から見回すページを出し、ドラッグで方角と高さを動かす', async () => {
+    render(<Harness />);
+    act(() => selectOutside({ kind: 'object', index: 1 }));
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    expect(frame().title).toBe('体験の視点');
+    expect(frame().getAttribute('srcdoc')).toContain('<base href="/ar/p1/">');
+    expect(experience().editor).toEqual({ mode: 'scene', view: null, selected: 1, focus: false });
+    for (const tool of within(screen.getByRole('group', { name: '操作' })).getAllByRole('button')) {
+      expect(tool).toBeDisabled();
+    }
+    // 選択だけ変わったときは組み直さない
+    const doc = frame().getAttribute('srcdoc');
+    post(from({ type: 'select', index: 3 }));
+    expect(latestSelection).toEqual({ kind: 'object', index: 3 });
+    expect(frame().getAttribute('srcdoc')).toBe(doc);
+    post(from({ type: 'move', index: 3, azimuth: 200.04, height: 1.5 }));
+    expect(latest.objects[3]).toMatchObject({ azimuth: 200, height: 1.5, distance: 6 });
+    expect(experience().objects[3]).toMatchObject({ azimuth: 200 });
+    expect(experience().editor.selected).toBe(3);
+    // グリッドに戻すと、準備ができるまで状態を送らない
+    await userEvent.click(screen.getByRole('button', { name: 'グリッド' }));
+    expect(frame().title).toBe('3D ビュー');
+    const spy = spyFrame();
+    act(() => selectOutside({ kind: 'object', index: 0 }));
+    expect(spy).not.toHaveBeenCalled();
+    post(from({ type: 'ready' }));
+    expect(sentStates(spy).at(-1)).toMatchObject({ selected: 0 });
+  });
+
+  it('外したら知らせを聞くのをやめる', () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = render(<Harness />);
+    unmount();
+    expect(remove).toHaveBeenCalledWith('message', expect.any(Function));
+  });
+});

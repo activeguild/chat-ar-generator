@@ -6,7 +6,8 @@ import { editConfig, editUploads } from '../../../test/editConfig';
 import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
-import { BLOCK_NAMES, LpEditPanel } from './LpEditPanel';
+import { LpLayers } from '../LpLayers/LpLayers';
+import { LpInspector } from './LpInspector';
 
 let latest: Ar360Config = editConfig;
 
@@ -24,16 +25,27 @@ function Harness({
   const [config, setConfig] = useState(initial);
   const [selected, setSelected] = useState<number | null>(startSelected);
   latest = config;
+  const errors = draftErrors(config, uploads);
   return (
-    <LpEditPanel
-      config={config}
-      uploads={uploads}
-      errors={draftErrors(config, uploads)}
-      selected={selected}
-      onSelect={setSelected}
-      onChange={setConfig}
-      onUpload={onUpload}
-    />
+    <>
+      <LpLayers
+        config={config}
+        uploads={uploads}
+        errors={errors}
+        selected={selected}
+        onSelect={setSelected}
+        onChange={setConfig}
+        onUpload={onUpload}
+      />
+      <LpInspector
+        config={config}
+        uploads={uploads}
+        errors={errors}
+        selected={selected}
+        onChange={setConfig}
+        onUpload={onUpload}
+      />
+    </>
   );
 }
 
@@ -42,43 +54,11 @@ const withBlocks = (blocks: LpBlock[]): Ar360Config => ({
   lp: { ...editConfig.lp, blocks },
 });
 const blockList = () =>
-  within(screen.getByRole('group', { name: '部品' })).getAllByRole('listitem');
-const names = () => blockList().map((li) => li.querySelector('button')?.textContent);
+  within(
+    within(screen.getByRole('navigation', { name: '部品の一覧' })).getByRole('list'),
+  ).getAllByRole('listitem');
 
-describe('LpEditPanel', () => {
-  it('部品の一覧（文言があれば先頭を添える）と名前', () => {
-    render(
-      <Harness
-        initial={withBlocks([
-          { type: 'heading', text: '見出し', size: 'large' },
-          { type: 'list', items: ['一', '二'] },
-          { type: 'list', items: [] as unknown as string[] },
-          { type: 'logo', file: 'image-2.png', alt: '' },
-          { type: 'howTo' },
-          { type: 'button', text: '始める' },
-        ])}
-      />,
-    );
-    expect(names()).toEqual([
-      '見出し: 見出し',
-      '箇条書き: 一',
-      '箇条書き: ',
-      'ロゴ: image-2.png',
-      '操作説明',
-      '開始ボタン: 始める',
-    ]);
-    expect(BLOCK_NAMES).toEqual({
-      heading: '見出し',
-      text: '文',
-      list: '箇条書き',
-      image: '画像',
-      logo: 'ロゴ',
-      button: '開始ボタン',
-      howTo: '操作説明',
-      spacer: '余白',
-    });
-  });
-
+describe('LpInspector', () => {
   it('部品を選んで文言を直す。誤りは欄の横に出る', async () => {
     render(<Harness />);
     const heading = screen.getByRole('button', { name: '見出し: 夜の森' });
@@ -178,108 +158,6 @@ describe('LpEditPanel', () => {
     const button = within(group).getByLabelText('文言（20 文字まで）');
     await userEvent.type(button, '！');
     expect(latest.lp.blocks[6]).toEqual({ type: 'button', text: '始める！' });
-  });
-
-  it('並べ替え（端は押せない）と削除（開始ボタンは消せない）。選択は動いた先・消した場所を追う', async () => {
-    render(<Harness />);
-    expect(screen.getByRole('button', { name: '1 番目を上へ' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '3 番目を下へ' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '3 番目を削除' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '1 番目を削除' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: '1 番目を下へ' }));
-    expect(names()).toEqual(['文: 本文', '見出し: 夜の森', '開始ボタン: 始める']);
-    expect(screen.getByRole('group', { name: '2 番目: 見出し' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '2 番目を上へ' }));
-    expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '開始ボタン: 始める']);
-    expect(screen.getByRole('group', { name: '1 番目: 見出し' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '2 番目を削除' }));
-    expect(names()).toEqual(['見出し: 夜の森', '開始ボタン: 始める']);
-    expect(screen.getByRole('group', { name: '2 番目: 開始ボタン' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '1 番目を削除' }));
-    expect(names()).toEqual(['開始ボタン: 始める']);
-    expect(screen.getByRole('group', { name: '1 番目: 開始ボタン' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '1 番目を下へ' })).toBeDisabled();
-  });
-
-  it('12 個のときは、使える画像が無い画像の部品でもアップロードの欄を出さず足せない', async () => {
-    const twelve = withBlocks([
-      ...Array(11).fill({ type: 'howTo' }),
-      { type: 'button', text: '始める' },
-    ] as LpBlock[]);
-    render(<Harness initial={twelve} uploads={[editUploads[0] as UploadedImage]} />);
-    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logo');
-    expect(screen.queryByLabelText('足す画像をアップロード')).toBeNull();
-    expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
-  });
-
-  it('最後の 1 つは消せない（開始ボタンでなくても）。開始ボタンが無ければ理由を出す', () => {
-    render(<Harness initial={withBlocks([{ type: 'howTo' }])} />);
-    expect(screen.getByRole('button', { name: '1 番目を削除' })).toBeDisabled();
-    expect(
-      screen.getByText('開始ボタン（type "button"）はちょうど 1 つ置いてください'),
-    ).toHaveClass('error');
-  });
-
-  it('部品を足す: 開始ボタンの前に入り、足した部品を選ぶ。12 個なら押せない', async () => {
-    render(<Harness />);
-    const kind = screen.getByLabelText('足す部品');
-    expect([...kind.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
-      '見出し',
-      '文',
-      '箇条書き',
-      '画像',
-      'ロゴ',
-      '操作説明',
-      '余白',
-    ]);
-    expect(kind).toHaveValue('text');
-    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
-    expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '文: 文', '開始ボタン: 始める']);
-    expect(screen.getByRole('group', { name: '3 番目: 文' })).toBeInTheDocument();
-    await userEvent.selectOptions(kind, 'image');
-    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
-    expect(latest.lp.blocks[3]).toEqual({
-      type: 'image',
-      file: 'image-2.png',
-      width: 'medium',
-      rounded: false,
-      alt: '',
-    });
-    for (let i = 0; i < 7; i += 1) {
-      await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
-    }
-    expect(latest.lp.blocks).toHaveLength(12);
-    expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
-  });
-
-  it('LP に使える画像が無いときは、画像・ロゴの部品はアップロードしてから足す', async () => {
-    const onUpload = vi.fn(async () => ({ file: 'image-3.png', width: 9, height: 9, bytes: 1 }));
-    const big = [editUploads[0] as UploadedImage];
-    render(<Harness uploads={big} onUpload={onUpload} />);
-    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logo');
-    expect(screen.queryByRole('button', { name: '部品を足す' })).toBeNull();
-    await userEvent.upload(
-      screen.getByLabelText('足す画像をアップロード'),
-      new File(['x'], 'a.png', { type: 'image/png' }),
-    );
-    await vi.waitFor(() =>
-      expect(latest.lp.blocks[2]).toEqual({ type: 'logo', file: 'image-3.png', alt: '' }),
-    );
-    expect(screen.getByRole('group', { name: '3 番目: ロゴ' })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'image');
-    await userEvent.upload(
-      screen.getByLabelText('足す画像をアップロード'),
-      new File(['x'], 'a.png', { type: 'image/png' }),
-    );
-    await vi.waitFor(() =>
-      expect(latest.lp.blocks[3]).toEqual({
-        type: 'image',
-        file: 'image-3.png',
-        width: 'medium',
-        rounded: false,
-        alt: '',
-      }),
-    );
   });
 
   it('全体の見た目: 揃え・縦の位置・色・書体・ボタンの角', async () => {

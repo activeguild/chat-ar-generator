@@ -24,7 +24,7 @@
 | `src/components/` | 部品（`<Name>/` に `.tsx`・`.module.scss`・`.test.tsx`）                                                       |
 | `src/lib/`        | 画面と API の両方が使う型・関数（`api/` に画面からの API 呼び出し）                                            |
 | `src/styles/`     | `_variables.scss` にデザイントークン                                                                           |
-| `runtime/`        | 生成ページに入れる JavaScript と CSS（素の three.js）。ブラウザでしか動かないため単体テストのカバレッジの対象外。変えたら QA でブラウザ（Playwright）の画面操作で確かめる |
+| `runtime/`        | 生成ページに入れる JavaScript と CSS（素の three.js）と、編集画面の 3D ビュー（`scene-editor.js`。`/editor/` で配る）。ブラウザでしか動かないため単体テストのカバレッジの対象外。変えたら QA でブラウザ（Playwright）の画面操作で確かめる |
 | `test/`           | テストの共通セットアップ（`setup.ts`）                                                                         |
 | `scripts/`        | 検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）                          |
 | `lint/`           | Biome のプラグイン（`new Function` の検出）                                                                    |

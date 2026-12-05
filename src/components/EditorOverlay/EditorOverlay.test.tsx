@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,43 +26,46 @@ function setup(overrides: Partial<Props> = {}) {
 }
 
 const frame = () => document.querySelector('iframe') as HTMLIFrameElement;
-/** プレビューに渡している設定（srcdoc の中の JSON） */
+/** キャンバスに渡している設定（srcdoc の中の JSON） */
 function shown() {
   const html = frame().getAttribute('srcdoc') as string;
   const json = /<script type="application\/json" id="ar-config">(.*?)<\/script>/.exec(html)?.[1];
   return JSON.parse(json as string);
 }
-function post(
-  data: unknown,
-  source: Window | null = frame().contentWindow,
-  origin = window.location.origin,
-) {
+function post(data: unknown) {
   act(() => {
-    window.dispatchEvent(new MessageEvent('message', { data, source, origin }));
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { source: 'ar360-editor', ...(data as object) },
+        source: frame().contentWindow,
+        origin: window.location.origin,
+      }),
+    );
   });
 }
-const from = (message: object) => ({ source: 'ar360-editor', ...message });
 
 describe('EditorOverlay', () => {
-  it('画面いっぱいの編集画面: 見出し、左にプレビュー（編集中の設定）、右に LP のパネル', () => {
+  it('LP: 画面いっぱいに、左に部品の一覧・中央にキャンバス・右に全体の見た目', () => {
     stubMatchMedia(true);
     setup();
     const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
     expect(dialog).toHaveClass('overlay');
     expect(dialog).not.toHaveAttribute('hidden');
     expect(within(dialog).getByRole('heading', { name: 'LP の編集' })).toBeInTheDocument();
-    expect(frame().title).toBe('LP の編集のプレビュー');
-    const html = frame().getAttribute('srcdoc') as string;
-    expect(html).toContain('<base href="/ar/p1/">');
-    expect(shown().editor).toEqual({ mode: 'lp', view: null, selected: null });
-    expect(shown().title).toBe('夜の森');
-    expect(screen.getByRole('group', { name: '部品' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'オブジェクト' })).toBeNull();
+    const nav = screen.getByRole('navigation', { name: '部品の一覧' });
+    expect(nav.parentElement).toHaveClass('side');
+    expect(frame().title).toBe('LP のキャンバス');
+    expect(frame().getAttribute('srcdoc')).toContain('<base href="/ar/p1/">');
+    expect(shown().editor).toEqual({ mode: 'lp', view: null, selected: null, focus: false });
+    const look = screen.getByRole('group', { name: '全体の見た目' });
+    expect(look.parentElement).toHaveClass('side');
+    expect(look.parentElement).not.toBe(nav.parentElement);
+    expect(screen.queryByRole('navigation', { name: '一覧' })).toBeNull();
     expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
     expect(screen.queryByText('確定する前に直してください')).toBeNull();
   });
 
-  it('直すとプレビューが変わり、確定で編集中の設定を渡す', async () => {
+  it('LP: 一覧で選んで右で直すとキャンバスが変わり、確定で編集中の設定を渡す', async () => {
     stubMatchMedia(true);
     const { props } = setup();
     await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
@@ -71,7 +74,6 @@ describe('EditorOverlay', () => {
     await userEvent.clear(text);
     await userEvent.type(text, '星の森');
     expect(shown().lp.blocks[0].text).toBe('星の森');
-    expect(shown().editor.selected).toBe(0);
     const confirm = screen.getByRole('button', { name: '確定' });
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);
@@ -87,14 +89,35 @@ describe('EditorOverlay', () => {
     });
   });
 
-  it('誤りがあれば一覧で示し、確定を押せない', async () => {
+  it('LP: キャンバスで書き換えた文字も確定に入る', async () => {
+    stubMatchMedia(true);
+    const { props } = setup();
+    post({ type: 'select', index: 0 });
+    post({ type: 'text', index: 0, text: '星の森' });
+    expect(screen.getByLabelText('文言（40 文字まで）')).toHaveValue('星の森');
+    await userEvent.click(screen.getByRole('button', { name: '確定' }));
+    expect(props.onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lp: expect.objectContaining({
+          blocks: [
+            { type: 'heading', text: '星の森', size: 'large' },
+            ...editConfig.lp.blocks.slice(1),
+          ],
+        }),
+      }),
+    );
+  });
+
+  it('誤りがあれば右の列に一覧で示し、確定を押せない', async () => {
     stubMatchMedia(true);
     setup();
     await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
     await userEvent.clear(screen.getByLabelText('文言（40 文字まで）'));
     expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
-    expect(screen.getByText('確定する前に直してください').parentElement).toHaveTextContent(
-      'lp.blocks.0.text: 1 文字以上にしてください',
+    const errors = screen.getByText('確定する前に直してください').parentElement as HTMLElement;
+    expect(errors).toHaveTextContent('lp.blocks.0.text: 1 文字以上にしてください');
+    expect(errors.parentElement).toContainElement(
+      screen.getByRole('group', { name: '1 番目: 見出し' }),
     );
   });
 
@@ -147,97 +170,44 @@ describe('EditorOverlay', () => {
     expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();
   });
 
-  it('LP のプレビューで部品を押すと、その部品を選んでプレビューにも示す', () => {
+  it('3D: 左にヒエラルキー・中央に 3D ビュー・右にインスペクター。ビューで選ぶと右に出る', async () => {
     stubMatchMedia(true);
-    setup();
-    post(from({ type: 'select', index: 1 }));
-    expect(screen.getByRole('group', { name: '2 番目: 文' })).toBeInTheDocument();
-    expect(shown().editor.selected).toBe(1);
-    // 3D の操作は LP では受け取らない
-    post(from({ type: 'move', index: 0, azimuth: 10, height: 1 }));
-    expect(shown().objects).toEqual(editConfig.objects);
-  });
-
-  it('プレビュー以外からの知らせ・形の違う知らせは無視する', () => {
-    stubMatchMedia(true);
-    setup();
-    post(from({ type: 'select', index: 1 }), window);
-    post(from({ type: 'select', index: 1 }), null);
-    post(from({ type: 'select', index: 1 }), frame().contentWindow, 'https://evil.example');
-    post({ source: 'other', type: 'select', index: 1 });
-    post(null);
-    post(from({ type: 'select', index: 3 }));
-    post(from({ type: 'select', index: -1 }));
-    post(from({ type: 'select', index: 0.5 }));
-    post(from({ type: 'select', index: '1' }));
-    post(from({ type: 'unknown', index: 1 }));
-    expect(screen.queryByRole('group', { name: /番目/ })).toBeNull();
-    expect(shown().editor.selected).toBeNull();
-  });
-
-  it('3D: プレビューで選ぶとパネルで選び（プレビューは読み直さない）、ドラッグで動かす。見ていた向きは次の読み直しで使う', async () => {
-    stubMatchMedia(true);
-    setup({ target: 'scene' });
+    const { props } = setup({ target: 'scene' });
     expect(screen.getByRole('dialog', { name: '3D の編集' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'オブジェクト' })).toBeInTheDocument();
-    expect(shown().editor).toEqual({ mode: 'scene', view: null, selected: null });
-    const before = frame().getAttribute('srcdoc');
-    post(from({ type: 'select', index: 1 }));
+    expect(screen.getByRole('navigation', { name: '一覧' }).parentElement).toHaveClass('side');
+    expect(frame().title).toBe('3D ビュー');
+    expect(
+      screen.getByText('左の一覧か 3D ビューで、直すものを選んでください').parentElement,
+    ).toHaveClass('side');
+    post({ type: 'select', index: 1 });
     expect(screen.getByRole('button', { name: '2. 円すい' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(frame().getAttribute('srcdoc')).toBe(before);
-    post(from({ type: 'view', yaw: 30, pitch: -10 }));
-    expect(frame().getAttribute('srcdoc')).toBe(before);
-    post(from({ type: 'move', index: 2, azimuth: 200.04, height: 1.5 }));
-    expect(shown().layout).toEqual({ type: 'manual' });
-    expect(shown().objects[2]).toMatchObject({ azimuth: 200, height: 1.5, distance: 6 });
-    expect(shown().editor).toEqual({ mode: 'scene', view: { yaw: 30, pitch: -10 }, selected: 2 });
-    expect(screen.getByRole('button', { name: '3. C' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();
-    // パネルで選んだときはプレビューにも示す
-    await userEvent.click(screen.getByRole('button', { name: '1. A' }));
-    expect(shown().editor.selected).toBe(0);
-    // パネルで直したときは、それまでにプレビューで選んだものを示す
-    post(from({ type: 'select', index: 3 }));
-    fireEvent.change(screen.getByLabelText('色'), { target: { value: '#123456' } });
-    expect(shown().editor.selected).toBe(3);
-  });
-
-  it('3D: 形の違う動かす・向きの知らせは無視する', () => {
-    stubMatchMedia(true);
-    setup({ target: 'scene' });
-    post(from({ type: 'move', index: 9, azimuth: 10, height: 1 }));
-    post(from({ type: 'move', index: 0, azimuth: Number.NaN, height: 1 }));
-    post(from({ type: 'move', index: 0, azimuth: 10, height: '1' }));
-    post(from({ type: 'move', index: 0, azimuth: 10, height: Number.POSITIVE_INFINITY }));
-    expect(shown().layout).toEqual(editConfig.layout);
-    post(from({ type: 'view', yaw: '30', pitch: 0 }));
-    post(from({ type: 'view', yaw: 30, pitch: null }));
-    post(from({ type: 'select', index: 0 }));
-    fireEvent.change(screen.getByLabelText('色'), { target: { value: '#123456' } });
-    expect(shown().editor.view).toBeNull();
-    post(from({ type: 'select', index: 4 }));
-    expect(screen.getByRole('button', { name: '1. A' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('group', { name: '2. 円すい' })).toBeInTheDocument();
+    post({
+      type: 'transform',
+      index: 1,
+      position: { x: 3, y: 1, z: 0 },
+      rotation: { x: 0, y: 90, z: 0 },
+      scale: 2,
+    });
+    expect(screen.getByLabelText('X（右が +）')).toHaveValue(3);
+    await userEvent.click(screen.getByRole('button', { name: '確定' }));
+    expect(props.onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ layout: { type: 'manual' } }),
+    );
   });
 
   it('画像のアップロードは渡された関数で送る', async () => {
     stubMatchMedia(true);
     const onUpload = vi.fn(async () => editUploads[1] as never);
     setup({ target: 'scene', onUpload });
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
     await userEvent.upload(
       screen.getByLabelText('360 度画像をアップロード'),
       new File(['x'], 'a.png', { type: 'image/png' }),
     );
     expect(onUpload).toHaveBeenCalledWith(expect.any(File), 'background');
-  });
-
-  it('閉じたら知らせを聞くのをやめる', () => {
-    stubMatchMedia(true);
-    const remove = vi.spyOn(window, 'removeEventListener');
-    const { unmount } = setup();
-    unmount();
-    expect(remove).toHaveBeenCalledWith('message', expect.any(Function));
   });
 });

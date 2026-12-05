@@ -110,6 +110,21 @@ export const TOOLS: BetaTool[] = [
                 description:
                   '距離 m（1〜20）。layout が manual のときだけ必須、それ以外では書かない',
               },
+              rotation: {
+                type: 'object',
+                description:
+                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る',
+                properties: {
+                  x: { type: 'number' },
+                  y: { type: 'number' },
+                  z: { type: 'number' },
+                },
+                required: ['x', 'y', 'z'],
+              },
+              spin: {
+                type: 'boolean',
+                description: '自転するか（既定 true）。false ならその向きで止まる',
+              },
             },
             required: ['shape', 'color', 'label'],
           },

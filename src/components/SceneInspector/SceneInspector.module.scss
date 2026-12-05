@@ -1,0 +1,25 @@
+@use "../../styles/variables" as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-md);
+}
+
+.vector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: rem($spacing-sm);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.error {
+  margin: 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}

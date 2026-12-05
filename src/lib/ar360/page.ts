@@ -114,8 +114,10 @@ export type PageEditor = {
   mode: 'lp' | 'scene';
   /** 3D のプレビューで見ていた向き（組み立て直しても同じ向きから始める） */
   view: { yaw: number; pitch: number } | null;
-  /** 選んでいるオブジェクトの番号 */
+  /** 選んでいるオブジェクト（LP なら部品）の番号 */
   selected: number | null;
+  /** LP: 選んだ部品の文字にすぐ入力できるようにする（キャンバスで押して選んだとき） */
+  focus?: boolean;
 };
 
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
@@ -144,7 +146,12 @@ export function renderAr360Page(config: Ar360Config, editor?: PageEditor): strin
       : {
           ...config,
           placements,
-          editor: { mode: editor.mode, view: editor.view, selected: editor.selected },
+          editor: {
+            mode: editor.mode,
+            view: editor.view,
+            selected: editor.selected,
+            focus: editor.focus ?? false,
+          },
         };
   const base = editor === undefined ? '' : `<base href="${escapeHtml(editor.base)}">\n`;
 

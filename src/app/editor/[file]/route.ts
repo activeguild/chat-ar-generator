@@ -1,0 +1,38 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+export const dynamic = 'force-dynamic';
+
+/** 3D の編集画面（チャット画面の中）が読むファイル。決まった名前だけを、決まった場所から返す */
+const FILES: Record<string, string[]> = {
+  'scene-editor.js': ['runtime', 'scene-editor.js'],
+  'three.module.js': ['node_modules', 'three', 'build', 'three.module.js'],
+  'three.core.js': ['node_modules', 'three', 'build', 'three.core.js'],
+  'OrbitControls.js': ['node_modules', 'three', 'examples', 'jsm', 'controls', 'OrbitControls.js'],
+  'TransformControls.js': [
+    'node_modules',
+    'three',
+    'examples',
+    'jsm',
+    'controls',
+    'TransformControls.js',
+  ],
+};
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ file: string }> },
+): Promise<Response> {
+  const { file } = await params;
+  const path = Object.hasOwn(FILES, file) ? FILES[file] : undefined;
+  if (path === undefined) {
+    return new Response('Not Found', {
+      status: 404,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
+  }
+  const body = await readFile(join(process.cwd(), ...path));
+  return new Response(new Uint8Array(body), {
+    headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}

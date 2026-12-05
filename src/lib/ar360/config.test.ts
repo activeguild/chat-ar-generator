@@ -138,6 +138,13 @@ describe('parseAr360Config', () => {
     ['色が #RGB', { color: '#FFF' }, false],
     ['色が名前', { color: 'red' }, false],
     ['色が小文字の 16 進', { color: '#a1b2c3' }, true],
+    ['向き ±180', { rotation: { x: -180, y: 180, z: 0 } }, true],
+    ['向き 180.1', { rotation: { x: 0, y: 180.1, z: 0 } }, false],
+    ['向き -180.1', { rotation: { x: 0, y: 0, z: -180.1 } }, false],
+    ['向き x が無い', { rotation: { y: 0, z: 0 } }, false],
+    ['向きに余計な項目', { rotation: { x: 0, y: 0, z: 0, w: 0 } }, false],
+    ['自転しない', { spin: false }, true],
+    ['自転が文字', { spin: 'no' }, false],
   ])('オブジェクトの%s', (_name, patch, ok) => {
     const objects = [{ ...valid.objects[0], ...patch }];
     expect(parseAr360Config({ ...valid, objects }).ok).toBe(ok);

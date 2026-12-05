@@ -401,3 +401,44 @@ body.complete #done {
 .intro > * {
   cursor: default;
 }
+
+/* LP の編集: 書き換えられる文字・並べ替えのつまみ・入る場所の線 */
+.editing-selected {
+  position: relative;
+}
+
+.editing-selected [contenteditable],
+.editing-selected[contenteditable] {
+  cursor: text;
+  outline: none;
+}
+
+p.lead[contenteditable] {
+  white-space: pre-wrap;
+}
+
+.editing-grip {
+  position: absolute;
+  top: 50%;
+  left: -36px;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #2e6be5;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #2e6be5;
+  font-size: 14px;
+  line-height: 1;
+  cursor: grab;
+  transform: translateY(-50%);
+  touch-action: none;
+}
+
+.editing-drop {
+  position: fixed;
+  display: none;
+  height: 3px;
+  background: #2e6be5;
+  pointer-events: none;
+}

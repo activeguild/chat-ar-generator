@@ -1,0 +1,64 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dynamic, GET } from './route';
+
+const get = (file: string) =>
+  GET(new Request(`http://localhost:3000/editor/${file}`), {
+    params: Promise.resolve({ file }),
+  });
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'editor-route-'));
+  const build = join(root, 'node_modules', 'three', 'build');
+  const controls = join(root, 'node_modules', 'three', 'examples', 'jsm', 'controls');
+  await mkdir(join(root, 'runtime'), { recursive: true });
+  await mkdir(build, { recursive: true });
+  await mkdir(controls, { recursive: true });
+  await writeFile(join(root, 'runtime', 'scene-editor.js'), '// editor');
+  await writeFile(join(build, 'three.module.js'), '// three');
+  await writeFile(join(build, 'three.core.js'), '// core');
+  await writeFile(join(controls, 'OrbitControls.js'), '// orbit');
+  await writeFile(join(controls, 'TransformControls.js'), '// transform');
+  vi.spyOn(process, 'cwd').mockReturnValue(root);
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+describe('GET /editor/<ファイル>', () => {
+  it('開発中に書き換わるので毎回応答を作る', () => {
+    expect(dynamic).toBe('force-dynamic');
+  });
+
+  it('3D の編集画面のスクリプトと three.js・操作の部品を返す', async () => {
+    for (const [file, body] of [
+      ['scene-editor.js', '// editor'],
+      ['three.module.js', '// three'],
+      ['three.core.js', '// core'],
+      ['OrbitControls.js', '// orbit'],
+      ['TransformControls.js', '// transform'],
+    ]) {
+      const response = await get(file as string);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(await response.text()).toBe(body);
+    }
+  });
+
+  it('決まったファイル以外は 404', async () => {
+    for (const file of ['ar360.js', '..%2Fpackage.json', 'three.module', 'constructor']) {
+      const response = await get(file);
+      expect(response.status).toBe(404);
+      expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      expect(await response.text()).toBe('Not Found');
+    }
+  });
+
+  it('読み込みの失敗は投げる', async () => {
+    await rm(join(root, 'runtime', 'scene-editor.js'));
+    await expect(get('scene-editor.js')).rejects.toThrow(/ENOENT/);
+  });
+});

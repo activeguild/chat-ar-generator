@@ -368,7 +368,16 @@ describe('renderAr360Page の編集用', () => {
     expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/p1/');
     expect(html.indexOf('<base href="/ar/p1/">')).toBeLessThan(html.indexOf('./ar360.css'));
     const json = JSON.parse(doc.getElementById('ar-config')?.textContent ?? '');
-    expect(json.editor).toEqual({ mode: 'scene', view: { yaw: 30, pitch: -10 }, selected: 1 });
+    expect(json.editor).toEqual({
+      mode: 'scene',
+      view: { yaw: 30, pitch: -10 },
+      selected: 1,
+      focus: false,
+    });
+    const focused = parse(renderAr360Page(config, { ...editor, mode: 'lp', focus: true }));
+    expect(JSON.parse(focused.getElementById('ar-config')?.textContent ?? '').editor.focus).toBe(
+      true,
+    );
     expect(json.placements).toEqual(placeObjects(config.objects, config.layout));
   });
 

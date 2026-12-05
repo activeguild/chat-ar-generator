@@ -106,6 +106,15 @@ export const Ar360ConfigSchema = z
             height: z.number().min(-2).max(5).optional(),
             azimuth: z.number().min(0).lt(360).optional(),
             distance: z.number().min(1).max(20).optional(),
+            rotation: z
+              .object({
+                x: z.number().min(-180).max(180),
+                y: z.number().min(-180).max(180),
+                z: z.number().min(-180).max(180),
+              })
+              .strict()
+              .optional(),
+            spin: z.boolean().optional(),
           })
           .strict(),
       )

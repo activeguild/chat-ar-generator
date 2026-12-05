@@ -1,16 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
-import { draftErrors, moveObject, sameConfig } from '../../lib/ar360/editing';
-import { renderAr360Page } from '../../lib/ar360/page';
+import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { UploadedImage } from '../../lib/projects/types';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import type { ImagePurpose } from '../ImagePicker/ImagePicker';
-import { LpEditPanel } from '../LpEditPanel/LpEditPanel';
-import { SceneEditPanel } from '../SceneEditPanel/SceneEditPanel';
+import { LpCanvas } from '../LpCanvas/LpCanvas';
+import { LpInspector } from '../LpInspector/LpInspector';
+import { LpLayers } from '../LpLayers/LpLayers';
+import { SceneHierarchy, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
+import { SceneInspector } from '../SceneInspector/SceneInspector';
+import { SceneView } from '../SceneView/SceneView';
 import styles from './EditorOverlay.module.scss';
 
 export const NARROW_MESSAGE = '編集は幅 768px 以上の画面で使えます';
@@ -30,15 +33,9 @@ type Props = {
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
 
-type View = { yaw: number; pitch: number };
-
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
-const isIndex = (value: unknown, length: number): value is number =>
-  Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
-const isNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value);
-
+/** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
   projectId,
   target,
@@ -53,62 +50,14 @@ export function EditorOverlay({
   const wide = useWideScreen();
   const [original] = useState(config);
   const [draft, setDraft] = useState(config);
-  const [selected, setSelected] = useState<number | null>(null);
-  // プレビューに出す選択。3D のプレビューで選んだときは、プレビューを読み直さない（ドラッグを途切れさせない）
-  const [shownSelected, setShownSelected] = useState<number | null>(null);
+  const [block, setBlock] = useState<number | null>(null);
+  const [scene, setScene] = useState<SceneSelection | null>(null);
   const [asking, setAsking] = useState(false);
-  const view = useRef<View | null>(null);
-  const frame = useRef<HTMLIFrameElement>(null);
 
   const errors = useMemo(() => draftErrors(draft, uploads), [draft, uploads]);
   const changed = !sameConfig(draft, original);
-
-  const change = (next: Ar360Config) => {
-    setDraft(next);
-    setShownSelected(selected);
-  };
-  const select = (index: number) => {
-    setSelected(index);
-    setShownSelected(index);
-  };
-
-  const srcDoc = useMemo(
-    () =>
-      renderAr360Page(draft, {
-        base: `/ar/${projectId}/`,
-        mode: target,
-        view: view.current,
-        selected: shownSelected,
-      }),
-    [draft, projectId, target, shownSelected],
-  );
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.source === null || event.source !== frame.current?.contentWindow) return;
-      if (event.origin !== window.location.origin) return;
-      const data = event.data as Record<string, unknown> | null;
-      if (data?.source !== 'ar360-editor') return;
-      if (data.type === 'select') {
-        const length = target === 'lp' ? draft.lp.blocks.length : draft.objects.length;
-        if (!isIndex(data.index, length)) return;
-        setSelected(data.index);
-        if (target === 'lp') setShownSelected(data.index);
-      } else if (data.type === 'move' && target === 'scene') {
-        const { index, azimuth, height } = data;
-        if (!isIndex(index, draft.objects.length) || !isNumber(azimuth) || !isNumber(height)) {
-          return;
-        }
-        setDraft(moveObject(draft, index, azimuth, height));
-        setSelected(index);
-        setShownSelected(index);
-      } else if (data.type === 'view' && isNumber(data.yaw) && isNumber(data.pitch)) {
-        view.current = { yaw: data.yaw, pitch: data.pitch };
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [draft, target]);
+  // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
+  const change = useCallback((next: Ar360Config) => setDraft(next), []);
 
   const close = () => {
     if (changed) setAsking(true);
@@ -146,31 +95,60 @@ export function EditorOverlay({
       )}
       {wide ? (
         <div className={styles.body}>
-          <iframe
-            ref={frame}
-            className={styles.preview}
-            title={`${TITLES[target]}のプレビュー`}
-            srcDoc={srcDoc}
-          />
-          <div className={styles.panel}>
+          <div className={styles.side}>
             {target === 'lp' ? (
-              <LpEditPanel
+              <LpLayers
                 config={draft}
                 uploads={uploads}
                 errors={errors}
-                selected={selected}
-                onSelect={select}
+                selected={block}
+                onSelect={setBlock}
                 onChange={change}
                 onUpload={onUpload}
               />
             ) : (
-              <SceneEditPanel
+              <SceneHierarchy
+                config={draft}
+                selection={scene}
+                onSelect={setScene}
+                onChange={change}
+              />
+            )}
+          </div>
+          {target === 'lp' ? (
+            <LpCanvas
+              projectId={projectId}
+              config={draft}
+              selected={block}
+              onSelect={setBlock}
+              onChange={change}
+            />
+          ) : (
+            <SceneView
+              projectId={projectId}
+              config={draft}
+              selection={scene}
+              onSelect={setScene}
+              onChange={change}
+            />
+          )}
+          <div className={styles.side}>
+            {target === 'lp' ? (
+              <LpInspector
+                config={draft}
+                uploads={uploads}
+                errors={errors}
+                selected={block}
+                onChange={change}
+                onUpload={onUpload}
+              />
+            ) : (
+              <SceneInspector
                 config={draft}
                 uploads={uploads}
                 errors={errors}
                 originalBackground={original.background}
-                selected={selected}
-                onSelect={select}
+                selection={scene}
                 onChange={change}
                 onUpload={onUpload}
               />
