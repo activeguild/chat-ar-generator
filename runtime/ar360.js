@@ -214,7 +214,8 @@ export function startAr360(THREE, config) {
     function placeGrip() {
       const r = part.getBoundingClientRect();
       grip.style.top = `${r.top + r.height / 2}px`;
-      grip.style.left = `${r.left - 36}px`;
+      // 部品が左端まで広がっているときは、画面の外に切れないよう左端に寄せる（部品に少し重なる）
+      grip.style.left = `${Math.max(2, r.left - 36)}px`;
     }
     placeGrip();
     window.addEventListener('resize', placeGrip);

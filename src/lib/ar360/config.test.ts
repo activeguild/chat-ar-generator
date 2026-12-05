@@ -233,6 +233,13 @@ describe('parseAr360Config', () => {
     expect(errors({ title: '' })).toEqual(['title: 1 文字以上にしてください']);
     expect(errors({ title: 'あ'.repeat(41) })).toEqual(['title: 40 文字以下にしてください']);
     expect(errors({ title: 1 })).toEqual(['title: string にしてください']);
+    // 編集画面で数の欄を空にしたとき（NaN）も、数を求めていると分かる文にする
+    expect(errors({ layout: { type: 'ring', distance: Number.NaN } })).toEqual([
+      'layout.distance: 数にしてください',
+    ]);
+    expect(errors({ layout: { type: 'ring', distance: '5' } })).toEqual([
+      'layout.distance: 数にしてください',
+    ]);
     const sky = (top: string) => ({
       background: {
         ...valid.background,

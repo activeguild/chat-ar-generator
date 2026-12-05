@@ -167,6 +167,7 @@ const errorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.invalid_type) {
     if (issue.received === 'undefined') return { message: '必須です' };
     if (issue.expected === 'object') return { message: 'オブジェクトにしてください' };
+    if (issue.expected === 'number') return { message: '数にしてください' };
     return { message: `${issue.expected} にしてください` };
   }
   if (issue.code === ZodIssueCode.too_big) {
