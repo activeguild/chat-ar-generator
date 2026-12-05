@@ -63,6 +63,9 @@ describe('PreviewPanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'LP' }));
     expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
+    const lp = screen.getByTitle('LP のプレビュー');
+    rerender(<PreviewPanel projectId="p1" version={3} share={null} />);
+    expect(screen.getByTitle('LP のプレビュー')).not.toBe(lp);
     expect(screen.queryByTitle('体験画面のプレビュー')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: '両方' }));

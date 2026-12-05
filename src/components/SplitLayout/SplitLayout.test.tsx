@@ -215,6 +215,29 @@ describe('SplitLayout', () => {
     unmount();
   });
 
+  it('保存した状態を読む前に既定の状態で上書きしない。開いたときにフォーカスを動かさない', () => {
+    setWidths(420, 600);
+    window.localStorage.setItem(CHAT_LAYOUT_KEY, '{"collapsed":true,"chatWidth":420}');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    renderLayout();
+    expect(setItem.mock.calls.map(([, value]) => JSON.parse(value))).toEqual([
+      { collapsed: true, chatWidth: 420 },
+    ]);
+    expect(screen.getByRole('button', { name: 'チャットを開く' })).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('枠のクラスは状態に合うものだけを付ける', () => {
+    setWidths(500, 500);
+    const { container } = renderLayout();
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toBe('screen');
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft' });
+    expect(root.className).toBe('screen resized');
+    fireEvent.click(screen.getByRole('button', { name: 'チャットをたたむ' }));
+    expect(root.className).toBe('screen collapsed');
+  });
+
   it('枠の幅が変わったら境目の値を測り直す', () => {
     setWidths(500, 500);
     renderLayout();

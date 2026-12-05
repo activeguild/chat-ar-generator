@@ -56,6 +56,10 @@
 - CI（`.github/workflows/ci.yml`）は PR と `main` への push で動く
 - Dependabot の更新 PR も `main` 向けに作られ、人がマージする（README の「依存の更新」）
 
+## ユーザーとのやりとり
+
+- ユーザーへの返信（チャットの文・質問・報告）は必ず日本語で書く。ユーザーは英語を読めない。コード・コマンド・識別子はそのままでよい
+
 ## 開発ルール
 
 @.claude/rules/frontend.md
