@@ -122,3 +122,8 @@
 .file {
   display: none;
 }
+
+// 編集画面を出している間に inert を付けるための入れ物。レイアウトには関わらない
+.page {
+  display: contents;
+}

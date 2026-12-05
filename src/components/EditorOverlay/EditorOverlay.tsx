@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
-import { draftErrors, moveObject } from '../../lib/ar360/editing';
+import { draftErrors, moveObject, sameConfig } from '../../lib/ar360/editing';
 import { renderAr360Page } from '../../lib/ar360/page';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { UploadedImage } from '../../lib/projects/types';
@@ -61,7 +61,7 @@ export function EditorOverlay({
   const frame = useRef<HTMLIFrameElement>(null);
 
   const errors = useMemo(() => draftErrors(draft, uploads), [draft, uploads]);
-  const changed = JSON.stringify(draft) !== JSON.stringify(original);
+  const changed = !sameConfig(draft, original);
 
   const change = (next: Ar360Config) => {
     setDraft(next);

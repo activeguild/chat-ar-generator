@@ -111,7 +111,7 @@ export function SceneEditPanel({
     onChange({ ...config, background: { ...(background as Procedural), ...patch } });
 
   const add = () => {
-    onChange(addObject(config));
+    onChange(addObject(config, selected));
     onSelect(objects.length);
   };
   const remove = (index: number) => {

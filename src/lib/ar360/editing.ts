@@ -13,7 +13,13 @@ type ObjectSpec = Ar360Config['objects'][number];
 /** 方角を 0.1 度に丸める（360 に丸まったら 0） */
 const roundAzimuth = (deg: number) => (Math.round(deg * 10) / 10) % 360;
 
-/** いま見えている位置のまま、並べ方を「個別に指定」にする */
+const MIN_DISTANCE = 1;
+const MAX_DISTANCE = 20;
+
+/**
+ * いま見えている位置のまま、並べ方を「個別に指定」にする。
+ * 「ばらばら」は距離の 0.6〜1.4 倍に置くので、「個別に指定」の範囲（1〜20 m）へ詰める
+ */
 export function toManual(config: Ar360Config): Ar360Config {
   if (config.layout.type === 'manual') return config;
   const placements = placeObjects(config.objects, config.layout);
@@ -25,7 +31,7 @@ export function toManual(config: Ar360Config): Ar360Config {
       return {
         ...object,
         azimuth: roundAzimuth(place.azimuth),
-        distance: place.distance,
+        distance: Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, place.distance)),
         height: place.height,
       };
     }),
@@ -70,14 +76,23 @@ export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Confi
   };
 }
 
-export function addObject(config: Ar360Config): Ar360Config {
+/**
+ * オブジェクトを正面（方角 0・高さ 0）に足す。型の並べ方なら、先に見えている位置のまま「個別に指定」にする
+ * （型のまま足すと全体が並べ直され、置いてある物が動く）。距離は選んでいる物（無ければ 1 つ目）と同じ
+ */
+export function addObject(config: Ar360Config, selected: number | null = null): Ar360Config {
   if (config.objects.length >= MAX_OBJECTS) return config;
-  const object: ObjectSpec = { shape: 'sphere', color: '#F2A541', label: '' };
-  const placed: ObjectSpec =
-    config.layout.type === 'manual'
-      ? { ...object, azimuth: 0, distance: currentDistance(config), height: 0 }
-      : object;
-  return { ...config, objects: [...config.objects, placed] };
+  const manual = toManual(config);
+  const near = (selected === null ? undefined : manual.objects[selected]) ?? manual.objects[0];
+  const object: ObjectSpec = {
+    shape: 'sphere',
+    color: '#F2A541',
+    label: '',
+    azimuth: 0,
+    distance: near?.distance ?? DEFAULT_DISTANCE,
+    height: 0,
+  };
+  return { ...manual, objects: [...manual.objects, object] };
 }
 
 export function removeObject(config: Ar360Config, index: number): Ar360Config {
@@ -216,4 +231,20 @@ export function switchLpBackground(
     background = backgrounds[type];
   }
   return { ...config, lp: { ...config.lp, background } };
+}
+
+/** キーの順に関わらず同じ値か（編集で項目を書き足すと、キーの並びが保存した設定と変わる） */
+export function sameConfig(a: unknown, b: unknown): boolean {
+  return stableJson(a) === stableJson(b);
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([x], [y]) => (x < y ? -1 : 1));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'undefined';
 }

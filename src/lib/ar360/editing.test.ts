@@ -13,6 +13,7 @@ import {
   newBlock,
   removeBlock,
   removeObject,
+  sameConfig,
   setLayoutType,
   switchBackground,
   switchLpBackground,
@@ -89,6 +90,20 @@ describe('toManual', () => {
     expect(toManual(manual)).toBe(manual);
   });
 
+  it('「ばらばら」の距離が 1〜20 m を外れていたら、その範囲へ詰める', () => {
+    for (const distance of [1, 20]) {
+      const scatter = { ...config, layout: { type: 'scatter', distance, seed: 7 } } as Ar360Config;
+      const placed = placeObjects(scatter.objects, scatter.layout).map((p) => p.distance);
+      const manual = toManual(scatter);
+      expect(manual.objects.map((o) => o.distance)).toEqual(
+        placed.map((d) => Math.min(20, Math.max(1, d))),
+      );
+      // 範囲を外れる物が実際にある（詰めることを確かめられる入力になっている）
+      expect(placed.some((d) => d < 1 || d > 20)).toBe(true);
+      expect(parseAr360Config(manual).ok).toBe(true);
+    }
+  });
+
   it('方角は 0.1 度に丸め、360 にはしない', () => {
     const odd = toManual({ ...config, layout: { type: 'arc', distance: 5, width: 359.99 } });
     for (const o of odd.objects) {
@@ -146,12 +161,12 @@ describe('setLayoutType', () => {
 });
 
 describe('addObject / removeObject', () => {
-  it('足すオブジェクトは最後に入り、「個別に指定」なら正面（方角 0・高さ 0・最初のものと同じ距離）に置く', () => {
+  it('型の並べ方なら見えている位置のまま「個別に指定」にして、正面（方角 0・高さ 0）に足す。置いてある物は動かない', () => {
     const added = addObject(config);
+    expect(added.layout).toEqual({ type: 'manual' });
     expect(added.objects).toHaveLength(5);
-    expect(added.objects[4]).toEqual({ shape: 'sphere', color: '#F2A541', label: '' });
-    const manual = addObject(moveObject(config, 0, 30, 0));
-    expect(manual.objects[4]).toEqual({
+    expect(added.objects.slice(0, 4)).toEqual(toManual(config).objects);
+    expect(added.objects[4]).toEqual({
       shape: 'sphere',
       color: '#F2A541',
       label: '',
@@ -159,6 +174,24 @@ describe('addObject / removeObject', () => {
       distance: 6,
       height: 0,
     });
+  });
+
+  it('距離は選んでいる物と同じ。選んでいない・選んだ番号が無ければ 1 つ目、それも無ければ 5 m', () => {
+    const manual = {
+      ...toManual(config),
+      objects: toManual(config).objects.map((o, i) => ({ ...o, distance: i + 2 })),
+    };
+    expect(addObject(manual, 2).objects[4]?.distance).toBe(4);
+    expect(addObject(manual, null).objects[4]?.distance).toBe(2);
+    expect(addObject(manual, 9).objects[4]?.distance).toBe(2);
+    expect(addObject(manual).objects[4]?.distance).toBe(2);
+    const empty = { ...manual, objects: [] } as Ar360Config;
+    expect(addObject(empty).objects[0]?.distance).toBe(5);
+    const noDistance = {
+      ...manual,
+      objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+    } as Ar360Config;
+    expect(addObject(noDistance).objects[1]?.distance).toBe(5);
   });
 
   it('上限の 12 個・下限の 1 個を超えない', () => {
@@ -340,5 +373,23 @@ describe('switchLpBackground', () => {
       dim: 0.3,
     });
     expect(switchLpBackground(config, 'image', [small[1] as never])).toBeNull();
+  });
+});
+
+describe('sameConfig', () => {
+  it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
+    expect(
+      sameConfig({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }),
+    ).toBe(true);
+    expect(sameConfig({ a: 1, x: undefined }, { a: 1 })).toBe(true);
+    expect(sameConfig({ a: 1 }, { a: 2 })).toBe(false);
+    expect(sameConfig({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
+    expect(sameConfig({ a: [1] }, { a: { 0: 1 } })).toBe(false);
+    expect(sameConfig({ a: null }, { a: {} })).toBe(false);
+    expect(sameConfig({ ab: 1 }, { a: 1, b: undefined })).toBe(false);
+    expect(sameConfig({ b: 1, a: 2 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameConfig(undefined, undefined)).toBe(true);
+    expect(sameConfig(undefined, 'undefined')).toBe(false);
+    expect(sameConfig('x', 'x')).toBe(true);
   });
 });

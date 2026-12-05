@@ -378,6 +378,18 @@ describe('renderAr360Page の編集用', () => {
     expect(doc.querySelectorAll('script')).toHaveLength(2);
   });
 
+  it('編集用でも、利用者の文言のタグは文字として出す（チャット画面と同じオリジンで開くため）', () => {
+    const attack = '</script><img src=x onerror="alert(1)">';
+    const evil = {
+      ...config,
+      lp: { ...config.lp, blocks: [{ type: 'text' as const, text: attack }, ...config.lp.blocks] },
+    };
+    const doc = parse(renderAr360Page(evil, editor));
+    expect(doc.querySelectorAll('script')).toHaveLength(2);
+    expect(doc.querySelector('img[onerror]')).toBeNull();
+    expect(doc.body.textContent).toContain(attack);
+  });
+
   it('編集用でなければ base も editor も無い', () => {
     const html = renderAr360Page(config);
     expect(html).not.toContain('<base');

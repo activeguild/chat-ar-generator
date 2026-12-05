@@ -12,6 +12,7 @@ import {
   uploadImage,
 } from '../../lib/api/projects';
 import type { Ar360Config } from '../../lib/ar360/config';
+import { sameConfig } from '../../lib/ar360/editing';
 import { IMAGE_MESSAGES, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import type { EditTarget } from '../../lib/chat/edit';
@@ -270,14 +271,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     } catch (cause) {
       console.error(cause);
       const message = messageOf(cause);
-      // 400・409 は保存されていない。それ以外（通信の途切れなど）は保存されたかを確かめる
-      if (!(cause instanceof ApiError && (cause.status === 400 || cause.status === 409))) {
-        const latest = await fetchProject(projectId).catch((refetch: unknown) => {
-          console.error(refetch);
-          return null;
-        });
-        if (latest !== null && latest.publishedVersion > baseVersion) {
-          setProject(latest);
+      // 取り直して画面を最新にする（閉じて開き直すと新しい設定から始まる）。
+      // 通信が途切れただけで自分の編集がそのまま保存されていたら、閉じてチャットに文言を出す
+      const latest = await fetchProject(projectId).catch((refetch: unknown) => {
+        console.error(refetch);
+        return null;
+      });
+      if (latest !== null) {
+        setProject(latest);
+        if (latest.publishedVersion === baseVersion + 1 && sameConfig(latest.config, config)) {
           setEditing(null);
           setError(message);
           return;
@@ -335,131 +337,137 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const thinking = busy || project.waiting;
   const locked = thinking || project.blockedReason !== null;
   const { config, publishedVersion } = project;
+  // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
+  const editorShown = editing !== null && !editHidden;
   return (
-    <SplitLayout
-      chat={(collapseButton) => (
-        <section className={styles.chat} aria-label="チャット">
-          <header className={styles.header}>
-            <Link className={styles.back} href="/">
-              ← 一覧
-            </Link>
-            <h1 className={styles.title}>{project.title ?? '無題'}</h1>
-            {collapseButton}
-          </header>
-          <UsageSummary usage={project.usage} backend={project.backend} />
-          <ol className={styles.timeline}>
-            {project.timeline.map((item, index) => (
-              // 会話は後ろに足すだけで並びは変わらない
-              // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
-              <li key={index} className={styles.entry}>
-                {item.kind === 'question' && pending?.id === item.question.id ? (
-                  pending.image ? (
-                    <ImageCard
-                      question={pending}
-                      disabled={locked}
-                      onFile={(file) => upload(file, pending.id)}
-                      onSkip={() =>
-                        void send({
-                          kind: 'answer',
-                          questionId: pending.id,
-                          choices: [SKIP_IMAGE.value],
-                          text: '',
-                        })
-                      }
-                    />
-                  ) : (
-                    <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
-                  )
-                ) : (
-                  <TimelineEntry item={item} />
-                )}
-              </li>
-            ))}
-          </ol>
-          {project.blockedReason !== null && (
-            <p className={styles.blocked}>{project.blockedReason}</p>
+    <>
+      <div className={styles.page} inert={editorShown}>
+        <SplitLayout
+          chat={(collapseButton) => (
+            <section className={styles.chat} aria-label="チャット">
+              <header className={styles.header}>
+                <Link className={styles.back} href="/">
+                  ← 一覧
+                </Link>
+                <h1 className={styles.title}>{project.title ?? '無題'}</h1>
+                {collapseButton}
+              </header>
+              <UsageSummary usage={project.usage} backend={project.backend} />
+              <ol className={styles.timeline}>
+                {project.timeline.map((item, index) => (
+                  // 会話は後ろに足すだけで並びは変わらない
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
+                  <li key={index} className={styles.entry}>
+                    {item.kind === 'question' && pending?.id === item.question.id ? (
+                      pending.image ? (
+                        <ImageCard
+                          question={pending}
+                          disabled={locked}
+                          onFile={(file) => upload(file, pending.id)}
+                          onSkip={() =>
+                            void send({
+                              kind: 'answer',
+                              questionId: pending.id,
+                              choices: [SKIP_IMAGE.value],
+                              text: '',
+                            })
+                          }
+                        />
+                      ) : (
+                        <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
+                      )
+                    ) : (
+                      <TimelineEntry item={item} />
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {project.blockedReason !== null && (
+                <p className={styles.blocked}>{project.blockedReason}</p>
+              )}
+              {thinking && (
+                <p className={styles.status} role="status">
+                  Claude が考えています…
+                </p>
+              )}
+              {error !== null && (
+                <p className={styles.error} role="alert">
+                  {error}
+                </p>
+              )}
+              {project.needsRetry && (
+                <Button
+                  variant="secondary"
+                  disabled={locked}
+                  onClick={() => void send({ kind: 'retry' })}
+                >
+                  再送
+                </Button>
+              )}
+              <form className={styles.composer} onSubmit={onSubmit}>
+                <label className={styles.label} htmlFor="composer">
+                  メッセージ
+                </label>
+                <textarea
+                  id="composer"
+                  className={styles.input}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  rows={3}
+                  maxLength={MAX_TEXT_LENGTH}
+                />
+                <div className={styles.actions}>
+                  <input
+                    ref={fileRef}
+                    className={styles.file}
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    aria-label="添付する画像"
+                    onChange={(event) => onFile(event.target)}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={locked}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    画像を添付
+                  </Button>
+                  <Button type="submit" disabled={locked || draft.trim().length === 0}>
+                    送信
+                  </Button>
+                </div>
+              </form>
+            </section>
           )}
-          {thinking && (
-            <p className={styles.status} role="status">
-              Claude が考えています…
-            </p>
-          )}
-          {error !== null && (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          )}
-          {project.needsRetry && (
-            <Button
-              variant="secondary"
-              disabled={locked}
-              onClick={() => void send({ kind: 'retry' })}
-            >
-              再送
-            </Button>
-          )}
-          <form className={styles.composer} onSubmit={onSubmit}>
-            <label className={styles.label} htmlFor="composer">
-              メッセージ
-            </label>
-            <textarea
-              id="composer"
-              className={styles.input}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              rows={3}
-              maxLength={MAX_TEXT_LENGTH}
-            />
-            <div className={styles.actions}>
-              <input
-                ref={fileRef}
-                className={styles.file}
-                type="file"
-                accept="image/jpeg,image/png"
-                aria-label="添付する画像"
-                onChange={(event) => onFile(event.target)}
-              />
-              <Button
-                variant="secondary"
-                disabled={locked}
-                onClick={() => fileRef.current?.click()}
-              >
-                画像を添付
-              </Button>
-              <Button type="submit" disabled={locked || draft.trim().length === 0}>
-                送信
-              </Button>
-            </div>
-          </form>
-        </section>
-      )}
-      preview={
-        <>
-          <PreviewPanel
-            projectId={project.id}
-            version={project.publishedVersion}
-            share={share}
-            onEdit={
-              config !== null ? (target) => openEditor(target, publishedVersion, config) : undefined
-            }
-            editDisabled={locked}
-          />
-          {editing !== null && (
-            <EditorOverlay
-              key={editing.target}
+          preview={
+            <PreviewPanel
               projectId={project.id}
-              target={editing.target}
-              config={editing.config}
-              uploads={project.uploads}
-              hidden={editHidden}
-              error={editError}
-              onClose={() => setEditing(null)}
-              onConfirm={(config) => void confirmEditor(editing.target, config, editing.version)}
-              onUpload={addEditorImage}
+              version={project.publishedVersion}
+              share={share}
+              onEdit={
+                config !== null
+                  ? (target) => openEditor(target, publishedVersion, config)
+                  : undefined
+              }
+              editDisabled={locked}
             />
-          )}
-        </>
-      }
-    />
+          }
+        />
+      </div>
+      {editing !== null && (
+        <EditorOverlay
+          key={editing.target}
+          projectId={project.id}
+          target={editing.target}
+          config={editing.config}
+          uploads={project.uploads}
+          hidden={editHidden}
+          error={editError}
+          onClose={() => setEditing(null)}
+          onConfirm={(config) => void confirmEditor(editing.target, config, editing.version)}
+          onUpload={addEditorImage}
+        />
+      )}
+    </>
   );
 }

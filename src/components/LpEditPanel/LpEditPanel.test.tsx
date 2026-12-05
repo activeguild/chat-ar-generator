@@ -201,6 +201,17 @@ describe('LpEditPanel', () => {
     expect(screen.getByRole('button', { name: '1 番目を下へ' })).toBeDisabled();
   });
 
+  it('12 個のときは、使える画像が無い画像の部品でもアップロードの欄を出さず足せない', async () => {
+    const twelve = withBlocks([
+      ...Array(11).fill({ type: 'howTo' }),
+      { type: 'button', text: '始める' },
+    ] as LpBlock[]);
+    render(<Harness initial={twelve} uploads={[editUploads[0] as UploadedImage]} />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logo');
+    expect(screen.queryByLabelText('足す画像をアップロード')).toBeNull();
+    expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
+  });
+
   it('最後の 1 つは消せない（開始ボタンでなくても）。開始ボタンが無ければ理由を出す', () => {
     render(<Harness initial={withBlocks([{ type: 'howTo' }])} />);
     expect(screen.getByRole('button', { name: '1 番目を削除' })).toBeDisabled();

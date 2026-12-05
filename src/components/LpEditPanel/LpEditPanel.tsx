@@ -172,7 +172,7 @@ export function LpEditPanel({
             options={NEW_TYPES.map((t) => ({ value: t, label: BLOCK_NAMES[t] }))}
             onChange={setNewType}
           />
-          {addable === null ? (
+          {addable === null && blocks.length < MAX_BLOCKS ? (
             <ImagePicker
               label="足す画像"
               purpose="lp"
@@ -190,8 +190,9 @@ export function LpEditPanel({
           ) : (
             <Button
               variant="secondary"
-              disabled={blocks.length >= MAX_BLOCKS}
-              onClick={() => add(addable)}
+              // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
+              disabled={addable === null || blocks.length >= MAX_BLOCKS}
+              onClick={() => add(addable as LpBlock)}
             >
               部品を足す
             </Button>

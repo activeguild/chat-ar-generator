@@ -399,6 +399,12 @@ describe('projectService', () => {
         ?.content as { text: string }[];
       expect(resent.at(-1)?.text).toContain('3D を手で編集し、確定しました');
       expect(retried.ok && retried.value.needsRetry).toBe(false);
+      // 再送は知らせを送り直すだけで、書き出し直さない
+      expect(retried.ok && retried.value.publishedVersion).toBe(2);
+      expect(result.ok && result.value.timeline.at(-1)).toEqual({
+        kind: 'error',
+        text: 'Claude からの返答を受け取れませんでした。もう一度送ってください',
+      });
     });
 
     it('編集を始めた版が古ければ 409 で保存しない', async () => {

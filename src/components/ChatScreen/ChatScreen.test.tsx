@@ -815,7 +815,12 @@ describe('ChatScreen', () => {
       vi.mocked(confirmEdit).mockReturnValue(reply.promise);
       await openLp();
       expect(screen.getByRole('dialog', { name: 'LP の編集' })).toBeInTheDocument();
+      // 後ろのチャットとプレビューは操作できない（確定中に隠したら戻す）
+      const page = document.querySelector('.page') as HTMLElement;
+      expect(page).toContainElement(screen.getByLabelText('メッセージ'));
+      expect(page).toHaveAttribute('inert');
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(page).not.toHaveAttribute('inert');
       expect(confirmEdit).toHaveBeenCalledWith('p1', {
         target: 'lp',
         baseVersion: 2,
@@ -826,6 +831,7 @@ describe('ChatScreen', () => {
       expect(screen.getByRole('button', { name: 'LP を編集' })).toBeDisabled();
       reply.resolve(confirmed);
       expect(await screen.findByText('受け取りました')).toBeInTheDocument();
+      expect(page).not.toHaveAttribute('inert');
       expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
       expect(screen.getByText('LP を手で編集しました')).toHaveClass('bubble', 'user');
       expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=3');
@@ -843,23 +849,62 @@ describe('ChatScreen', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('断られたら（409・400）編集中の内容のまま出し直して文言を出す', async () => {
+    it('断られたら（409・400）編集中の内容のまま出し直して文言を出し、画面は最新に取り直す（開き直すと新しい設定から）', async () => {
       const stale = '編集中に設定が変わりました。開き直してください';
       vi.mocked(confirmEdit)
         .mockRejectedValueOnce(new ApiError(stale, 409))
         .mockRejectedValueOnce(new ApiError('設定に誤りがあります', 400));
       await openLp();
+      const other = project({
+        ...published,
+        config: { ...editConfig, lp: { ...editConfig.lp, font: 'mincho' } },
+        publishedVersion: 3,
+      });
+      vi.mocked(fetchProject).mockResolvedValue(other);
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
       const dialog = await screen.findByRole('dialog', { name: 'LP の編集' });
       expect(within(dialog).getByRole('alert')).toHaveTextContent(stale);
       expect(screen.getByLabelText('揃え')).toHaveValue('left');
-      expect(fetchProject).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText('書体')).toHaveValue('gothic');
+      expect(fetchProject).toHaveBeenCalledTimes(2);
+      expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=3');
       expect(screen.queryByRole('status')).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
       await waitFor(() =>
         expect(within(dialog).getByRole('alert')).toHaveTextContent('設定に誤りがあります'),
       );
-      expect(console.error).toHaveBeenCalled();
+      // 捨てて開き直すと、取り直した設定と版から始まる
+      await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+      await userEvent.click(screen.getByRole('button', { name: '捨てる' }));
+      await userEvent.click(screen.getByRole('button', { name: 'LP を編集' }));
+      expect(screen.getByLabelText('書体')).toHaveValue('mincho');
+      expect(screen.getByLabelText('揃え')).toHaveValue('center');
+      await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+      vi.mocked(confirmEdit).mockResolvedValueOnce(confirmed);
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(vi.mocked(confirmEdit).mock.calls[2]?.[1].baseVersion).toBe(3);
+    });
+
+    it('通信が途切れて、別のタブの書き出しで版が上がっていた（自分の編集ではない）ときは編集画面に文言を出す', async () => {
+      vi.mocked(confirmEdit).mockRejectedValueOnce(new Error('途切れ'));
+      await openLp();
+      // 版は 1 つ上がったが、設定は自分の編集と違う
+      vi.mocked(fetchProject).mockResolvedValueOnce(
+        project({ ...published, publishedVersion: 3, config: editConfig }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      const dialog = await screen.findByRole('dialog', { name: 'LP の編集' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('途切れ');
+      expect(screen.getByLabelText('揃え')).toHaveValue('left');
+    });
+
+    it('通信が途切れて、版が 2 つ以上上がっていたときも閉じない', async () => {
+      vi.mocked(confirmEdit).mockRejectedValueOnce(new Error('途切れ'));
+      await openLp();
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...confirmed, publishedVersion: 4 });
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      const dialog = await screen.findByRole('dialog', { name: 'LP の編集' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('途切れ');
     });
 
     it('通信が途切れても保存されていれば閉じてチャットに文言を出す', async () => {

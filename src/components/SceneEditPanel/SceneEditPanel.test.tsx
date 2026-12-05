@@ -160,6 +160,20 @@ describe('SceneEditPanel', () => {
     );
   });
 
+  it('足す物の距離は選んでいる物と同じ', async () => {
+    const manual: Ar360Config = {
+      ...editConfig,
+      layout: { type: 'manual' },
+      objects: [
+        { shape: 'box', color: '#FFFFFF', label: '', azimuth: 0, distance: 3 },
+        { shape: 'box', color: '#FFFFFF', label: '', azimuth: 90, distance: 9 },
+      ],
+    };
+    render(<Harness initial={manual} startSelected={1} />);
+    await userEvent.click(screen.getByRole('button', { name: 'オブジェクトを足す' }));
+    expect(latest.objects[2]).toMatchObject({ azimuth: 0, distance: 9, height: 0 });
+  });
+
   it('1 個のときは削除を押せない', () => {
     render(
       <Harness
