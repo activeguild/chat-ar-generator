@@ -35,6 +35,10 @@ export function addUsage(a: Usage, b: Usage): Usage {
   return Object.fromEntries(KEYS.map((k) => [k, a[k] + b[k]])) as Usage;
 }
 
+export function isZeroUsage(usage: Usage): boolean {
+  return KEYS.every((k) => usage[k] === 0);
+}
+
 /** Messages API の返答の usage */
 export type ApiUsage = {
   input_tokens: number;

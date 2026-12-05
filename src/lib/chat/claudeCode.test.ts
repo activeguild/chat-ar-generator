@@ -245,6 +245,32 @@ describe('使用量', () => {
     expect(reset.sessionUsage).toEqual(tokens(10, 20, 30, 40));
   });
 
+  it('累計が 0 の result（起動時のエラーなど）は無視し、前回の累計を残す（次の送信で二重に足さない）', async () => {
+    const zero = fakeSdk(() =>
+      reply({
+        type: 'result',
+        modelUsage: {},
+        subtype: 'error_during_execution',
+        session_id: 's1',
+        is_error: true,
+      }),
+    );
+    const before = project({
+      sessionId: 's1',
+      usage: tokens(100, 0, 0, 0),
+      sessionUsage: tokens(100, 0, 0, 0),
+    });
+    const failed = await runClaudeCodeTurn(before, { kind: 'text', text: '森' }, deps(zero.sdk));
+    expect(failed.usage).toEqual(tokens(100, 0, 0, 0));
+    expect(failed.sessionUsage).toEqual(tokens(100, 0, 0, 0));
+
+    const next = fakeSdk(() =>
+      reply(init, text('はい'), { ...success, modelUsage: modelUsage(130, 0, 0, 0) }),
+    );
+    const resumed = await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(next.sdk));
+    expect(resumed.usage).toEqual(tokens(130, 0, 0, 0));
+  });
+
   it('失敗の result の使用量も足す。result が来なければ何も足さない', async () => {
     const failed = fakeSdk(() =>
       reply({

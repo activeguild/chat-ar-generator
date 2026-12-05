@@ -3,6 +3,7 @@ import {
   addUsage,
   costUsd,
   EMPTY_USAGE,
+  isZeroUsage,
   usageFromApi,
   usageFromModelUsage,
   usageSince,
@@ -44,6 +45,17 @@ describe('addUsage', () => {
     expect(addUsage(usage(1, 2, 3, 4, 5), usage(10, 20, 30, 40, 50))).toEqual(
       usage(11, 22, 33, 44, 55),
     );
+  });
+});
+
+describe('isZeroUsage', () => {
+  it('すべての区分が 0 のときだけ true', () => {
+    expect(isZeroUsage(EMPTY_USAGE)).toBe(true);
+    expect(isZeroUsage(usage(1, 0, 0, 0, 0))).toBe(false);
+    expect(isZeroUsage(usage(0, 1, 0, 0, 0))).toBe(false);
+    expect(isZeroUsage(usage(0, 0, 1, 0, 0))).toBe(false);
+    expect(isZeroUsage(usage(0, 0, 0, 1, 0))).toBe(false);
+    expect(isZeroUsage(usage(0, 0, 0, 0, 1))).toBe(false);
   });
 });
 
