@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
+  addImage,
   confirmEdit,
   createProject,
   fetchProject,
@@ -83,6 +84,21 @@ describe('projects API', () => {
     await uploadImage('p1', file, 'toolu_1');
     const sent = card.mock.calls[0]?.[1]?.body as FormData;
     expect(sent.get('questionId')).toBe('toolu_1');
+  });
+
+  it('編集画面から画像を足す: 使い道を付けて images へ送り、プロジェクトと画像を返す', async () => {
+    const image = { file: 'image-1.png', width: 2, height: 1, bytes: 33 };
+    const fetchMock = stubFetch(Response.json({ project, image }));
+    const file = new File(['x'], 'a.png');
+    await expect(addImage('p1', file, 'lp')).resolves.toEqual({ project, image });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/images');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+    const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+    expect((body.get('file') as File).name).toBe('a.png');
+    expect(body.get('purpose')).toBe('lp');
+    const bg = stubFetch(Response.json({ project, image }));
+    await addImage('p1', file, 'background');
+    expect((bg.mock.calls[0]?.[1]?.body as FormData).get('purpose')).toBe('background');
   });
 
   it('失敗は API の文言とステータスを持つエラーにする', async () => {

@@ -1,5 +1,6 @@
 import type {
   EditRequestBody,
+  ImageResponse,
   MessageRequest,
   ProjectListResponse,
   ProjectResponse,
@@ -116,6 +117,22 @@ export async function uploadImage(
     TURN_TIMEOUT_MS,
   );
   return body.project;
+}
+
+/** 編集画面から画像を足す（Claude には送らない）。purpose で上限が変わる（lp = LP の画像、background = 360 度背景） */
+export async function addImage(
+  id: string,
+  file: File,
+  purpose: 'lp' | 'background',
+): Promise<ImageResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('purpose', purpose);
+  return request<ImageResponse>(
+    `/api/projects/${id}/images`,
+    { method: 'POST', body: form },
+    REQUEST_TIMEOUT_MS,
+  );
 }
 
 export async function fetchShare(id: string, signal?: AbortSignal): Promise<ShareInfo | null> {

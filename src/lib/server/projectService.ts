@@ -29,6 +29,9 @@ export const SERVICE_MESSAGES = {
   staleEdit: '編集中に設定が変わりました。開き直してください',
 } as const;
 
+/** 画像の使い道。lp = LP の画像（5 MB・4096×4096 まで）、background = 360 度背景（10 MB・8192×4096 まで） */
+export type ImagePurpose = 'lp' | 'background';
+
 /** 編集画面の「確定」。baseVersion は編集を始めたときの書き出しの版、config は未検証の設定 */
 export type EditRequest = { target: EditTarget; baseVersion: number; config: unknown };
 
@@ -114,6 +117,35 @@ export function createProjectService(options: ServiceOptions) {
       });
   }
 
+  /**
+   * 画像を検証して、アップロードごとに別の名前で保存する（断った画像で、前に決めた画像を上書きしない）。
+   * purpose は使い道の上限: lp = LP の画像、background = 360 度背景（チャット欄の「画像を添付」も）
+   */
+  async function saveImage(
+    record: ProjectRecord,
+    data: Buffer,
+    purpose: ImagePurpose,
+  ): Promise<ServiceResult<{ image: UploadedImage; uploads: UploadedImage[] }>> {
+    const lp = purpose === 'lp';
+    const limits: ImageLimits = lp ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
+    const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
+    const info = data.length <= limits.bytes ? imageInfo(data) : null;
+    if (info === null || info.width === 0 || info.height === 0) {
+      return reject(lp ? SERVICE_MESSAGES.lpImage : SERVICE_MESSAGES.badImage);
+    }
+    if (info.width > limits.width || info.height > limits.height) {
+      return reject(lp ? SERVICE_MESSAGES.lpImage : SERVICE_MESSAGES.tooLarge);
+    }
+    const image: UploadedImage = {
+      file: `image-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
+      width: info.width,
+      height: info.height,
+      bytes: data.length,
+    };
+    await store.writeAsset(record.id, image.file, data);
+    return { ok: true, value: { image, uploads: [...record.uploads, image] } };
+  }
+
   /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
@@ -191,30 +223,32 @@ export function createProjectService(options: ServiceOptions) {
             return { ok: false, status: 400, error: SERVICE_MESSAGES.staleQuestion };
           }
         }
-        const card = questionId !== null;
-        const limits: ImageLimits = card ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
-        const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
-        const info = data.length <= limits.bytes ? imageInfo(data) : null;
-        if (info === null || info.width === 0 || info.height === 0) {
-          return reject(card ? SERVICE_MESSAGES.lpImage : SERVICE_MESSAGES.badImage);
-        }
-        if (info.width > limits.width || info.height > limits.height) {
-          return reject(card ? SERVICE_MESSAGES.lpImage : SERVICE_MESSAGES.tooLarge);
-        }
-        // アップロードごとに別の名前で保存する（断った画像で、前に決めた画像を上書きしない）
-        const image: UploadedImage = {
-          file: `image-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
-          width: info.width,
-          height: info.height,
-          bytes: data.length,
-        };
-        await store.writeAsset(id, image.file, data);
-        const uploads = [...record.uploads, image];
+        const saved = await saveImage(record, data, questionId !== null ? 'lp' : 'background');
+        if (!saved.ok) return saved;
+        const { image, uploads } = saved.value;
         const project = await advance(
           { ...record, uploads },
           { kind: 'upload', image, questionId },
         );
         return { ok: true, value: { project } };
+      });
+    },
+
+    /** 編集画面から画像を足す。Claude には送らない（使うかどうかは編集の確定で決まる） */
+    addImage(
+      id: string,
+      data: Buffer,
+      purpose: ImagePurpose,
+    ): Promise<ServiceResult<{ project: ProjectView; image: UploadedImage }>> {
+      return locked(id, async () => {
+        const loaded = await loadForTurn(id);
+        if (!loaded.ok) return loaded;
+        const saved = await saveImage(loaded.value, data, purpose);
+        if (!saved.ok) return saved;
+        const record = await store.save({ ...loaded.value, uploads: saved.value.uploads });
+        // 返したあとでロックが外れる。返す内容は「返答を待っていない」状態にする
+        const project = { ...toView(record), waiting: false };
+        return { ok: true, value: { project, image: saved.value.image } };
       });
     },
 

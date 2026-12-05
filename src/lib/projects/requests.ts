@@ -3,7 +3,7 @@ import type { Ar360Config } from '../ar360/config';
 import type { TurnInput } from '../chat/agent';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
 import type { EditRequest } from '../server/projectService';
-import type { ProjectSummary, ProjectView } from './types';
+import type { ProjectSummary, ProjectView, UploadedImage } from './types';
 
 const MessageRequestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('start') }).strict(),
@@ -52,6 +52,8 @@ export type ErrorResponse = { error: string };
 export type ProjectListResponse = { projects: ProjectSummary[] };
 export type ProjectResponse = { project: ProjectView };
 export type UploadResponse = { project: ProjectView };
+/** POST /api/projects/<ID>/images の応答（編集画面から足した画像） */
+export type ImageResponse = { project: ProjectView; image: UploadedImage };
 export type ShareInfo =
   | {
       status: 'ready';

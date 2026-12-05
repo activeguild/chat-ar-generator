@@ -280,6 +280,77 @@ describe('projectService', () => {
     return id;
   }
 
+  describe('addImage（編集画面から画像を足す）', () => {
+    it('画像を保存して返し、Claude には送らない（会話も版も変えない）', async () => {
+      const { id } = await service.create();
+      await service.upload(id, png(4096, 2048), null);
+      createMessage.mockClear();
+      const before = await service.get(id);
+      const data = png(800, 600);
+      const result = await service.addImage(id, data, 'lp');
+      const image = { file: 'image-2.png', width: 800, height: 600, bytes: data.length };
+      expect(result.ok).toBe(true);
+      expect(result.ok && result.value.image).toEqual(image);
+      const project = result.ok ? result.value.project : null;
+      expect(project?.uploads.at(-1)).toEqual(image);
+      expect(project?.waiting).toBe(false);
+      expect(project?.timeline).toEqual(before.ok && before.value.timeline);
+      expect(project?.publishedVersion).toBe(0);
+      expect(createMessage).not.toHaveBeenCalled();
+      expect(await readFile(join(root, 'data', 'projects', id, 'assets', 'image-2.png'))).toEqual(
+        data,
+      );
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.uploads).toEqual(project?.uploads);
+    });
+
+    it('使い道ごとの上限で断り、断った画像は保存しない', async () => {
+      const { id } = await service.create();
+      const lpError = { ok: false, status: 400, error: SERVICE_MESSAGES.lpImage };
+      expect(await service.addImage(id, png(4097, 100), 'lp')).toEqual(lpError);
+      expect((await service.addImage(id, png(4096, 4096), 'lp')).ok).toBe(true);
+      const tooLarge = { ok: false, status: 400, error: SERVICE_MESSAGES.tooLarge };
+      expect(await service.addImage(id, png(8193, 4096), 'background')).toEqual(tooLarge);
+      const bad = { ok: false, status: 400, error: SERVICE_MESSAGES.badImage };
+      expect(await service.addImage(id, Buffer.from('GIF89a'), 'background')).toEqual(bad);
+      const ok = await service.addImage(id, png(8192, 4096), 'background');
+      expect(ok.ok && ok.value.image.file).toBe('image-2.png');
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.uploads.map((u) => u.file)).toEqual([
+        'image-1.png',
+        'image-2.png',
+      ]);
+    });
+
+    it('無い・続けられない・返答待ちのプロジェクトには足さない', async () => {
+      expect(
+        await service.addImage('00000000-0000-4000-8000-000000000000', png(2, 1), 'lp'),
+      ).toMatchObject({ ok: false, status: 404 });
+      const other = await createProjectStore(root).create('claude-code');
+      expect(await service.addImage(other.id, png(2, 1), 'lp')).toMatchObject({
+        ok: false,
+        status: 409,
+      });
+      const { id } = await service.create();
+      let release = () => {};
+      createMessage.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(reply([{ type: 'text', text: '1' }]));
+          }),
+      );
+      const first = service.send(id, { kind: 'start' });
+      await vi.waitFor(() => expect(createMessage).toHaveBeenCalled());
+      expect(await service.addImage(id, png(2, 1), 'lp')).toEqual({
+        ok: false,
+        status: 409,
+        error: '前の返答を待っています',
+      });
+      release();
+      await first;
+    });
+  });
+
   describe('edit（手で編集して確定）', () => {
     const edited: Ar360Config = {
       ...config,
