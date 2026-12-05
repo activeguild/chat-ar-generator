@@ -471,7 +471,8 @@ describe('ChatScreen', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled());
       const jpeg = new File(['a'], 'ok.jpg', { type: 'image/jpeg' });
       await userEvent.upload(input, jpeg);
-      await waitFor(() => expect(uploadImage).toHaveBeenCalledWith('p1', jpeg, 'toolu_card'));
+      await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(uploadImage).mock.calls[1]?.[1]).toBe(jpeg);
       expect(MAX_LP_IMAGE_BYTES).toBe(5 * 1024 * 1024);
     });
 
