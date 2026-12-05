@@ -246,7 +246,8 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
 
 /**
  * 断られた返答と、それを招いた発言を会話から外す。残すと次の依頼も同じ文脈で断られる。
- * こちらが作った文（開始・アップロードの知らせ）とツールの結果は残し、質問への答えは「答えなかった」に置き換える。
+ * こちらが作った文（開始・アップロードの知らせ）とツールの結果は残し、質問への答えは「答えなかった」に置き換える
+ * （画像のカードから送った画像は保存済みで用途も決まっているので、答えのまま残す）。
  * Claude がこの送信の中でツールを呼んだ発言は残すので、その前の発言は消さずに「取り消した」印に置き換える。
  * 範囲は送信の始まりに保存した位置で決める（会話の形から推し量ると、前の送信まで外してしまうことがある）
  */
@@ -254,6 +255,9 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   if (kept) record.history.pop();
   const { from, answerId } = start;
   const ours = new Set([START_MESSAGE, ...record.uploads.map(uploadMessage)]);
+  // 画像のカードへのアップロードは、画像が保存済みで用途も決まっているので、答えとして残す
+  const uploaded = new Set<unknown>(record.uploads.map(uploadAnswer));
+  let keptAnswer = false;
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
     if (message.role !== 'user') continue;
@@ -262,6 +266,10 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
       (block): BetaContentBlockParam[] => {
         if (block.type === 'text') return ours.has(block.text) ? [block] : [];
         if (block.type === 'tool_result' && block.tool_use_id === answerId) {
+          if (uploaded.has(block.content)) {
+            keptAnswer = true;
+            return [block];
+          }
           return [{ ...block, content: UNANSWERED }];
         }
         return [block];
@@ -271,7 +279,7 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   }
   // 画面の質問も、答えずに先へ進んだものとして表示する
   const item = record.timeline.findLast((t) => t.kind === 'question' && t.question.id === answerId);
-  if (item?.kind === 'question') item.answer = null;
+  if (item?.kind === 'question' && !keptAnswer) item.answer = null;
   // 最後が取り消した発言だけなら、返答を待つ発言として残す意味は無い
   const last = record.history.at(-1);
   if (last?.role === 'user' && JSON.stringify(last.content) === JSON.stringify([withdrawn])) {

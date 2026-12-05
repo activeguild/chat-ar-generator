@@ -16,6 +16,7 @@ import {
   TURN_TIMEOUT_MS,
   TurnInputError,
   UNANSWERED,
+  uploadAnswer,
   uploadMessage,
   WITHDRAWN,
 } from './agent';
@@ -853,6 +854,36 @@ describe('runTurn', () => {
     expect(refused.history.at(-1)).toEqual({
       role: 'user',
       content: [{ type: 'text', text: uploadMessage(image) }],
+    });
+  });
+
+  it('画像のカードへのアップロードの後に断られても、アップロードした画像の回答は残す', async () => {
+    const card: Question = {
+      id: 'toolu_q',
+      text: 'ロゴを選んでください',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const image = { file: 'image-1.png', width: 512, height: 512, bytes: 40_000 };
+    base.uploads = [image];
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
+    expect(refused.history.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: uploadAnswer(image) },
+      ],
+    });
+    expect(refused.timeline[0]).toEqual({
+      kind: 'question',
+      question: card,
+      answer: '画像をアップロードしました（512×512）',
     });
   });
 
