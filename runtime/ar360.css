@@ -407,9 +407,13 @@ body.complete #done {
   position: relative;
 }
 
+/* 書き換え中も選んだ枠（.editing-selected の outline）は残す */
 .editing-selected [contenteditable],
 .editing-selected[contenteditable] {
   cursor: text;
+}
+
+.editing-selected [contenteditable]:focus {
   outline: none;
 }
 
@@ -418,9 +422,8 @@ p.lead[contenteditable] {
 }
 
 .editing-grip {
-  position: absolute;
-  top: 50%;
-  left: -36px;
+  position: fixed;
+  z-index: 10;
   width: 24px;
   height: 32px;
   padding: 0;
@@ -437,6 +440,7 @@ p.lead[contenteditable] {
 
 .editing-drop {
   position: fixed;
+  z-index: 10;
   display: none;
   height: 3px;
   background: #2e6be5;

@@ -19,6 +19,8 @@ beforeEach(async () => {
   await mkdir(build, { recursive: true });
   await mkdir(controls, { recursive: true });
   await writeFile(join(root, 'runtime', 'scene-editor.js'), '// editor');
+  await writeFile(join(root, 'runtime', 'ar360.js'), '// runtime');
+  await writeFile(join(root, 'runtime', 'ar360.css'), '/* css */');
   await writeFile(join(build, 'three.module.js'), '// three');
   await writeFile(join(build, 'three.core.js'), '// core');
   await writeFile(join(controls, 'OrbitControls.js'), '// orbit');
@@ -35,6 +37,7 @@ describe('GET /editor/<ファイル>', () => {
   it('3D の編集画面のスクリプトと three.js・操作の部品を返す', async () => {
     for (const [file, body] of [
       ['scene-editor.js', '// editor'],
+      ['ar360.js', '// runtime'],
       ['three.module.js', '// three'],
       ['three.core.js', '// core'],
       ['OrbitControls.js', '// orbit'],
@@ -48,8 +51,22 @@ describe('GET /editor/<ファイル>', () => {
     }
   });
 
+  it('編集画面のプレビューが読む、いまのランタイムの CSS を返す', async () => {
+    const response = await get('ar360.css');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/css; charset=utf-8');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).toBe('/* css */');
+  });
+
   it('決まったファイル以外は 404', async () => {
-    for (const file of ['ar360.js', '..%2Fpackage.json', 'three.module', 'constructor']) {
+    for (const file of [
+      'index.html',
+      'ar360',
+      '..%2Fpackage.json',
+      'three.module',
+      'constructor',
+    ]) {
       const response = await get(file);
       expect(response.status).toBe(404);
       expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');

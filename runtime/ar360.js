@@ -149,6 +149,8 @@ export function startAr360(THREE, config) {
         e.stopPropagation();
         if (e.target instanceof Element && e.target.closest('[contenteditable]')) return;
         e.preventDefault();
+        // つまみ（部品の外に置いている）を押しても選択は外さない
+        if (e.target instanceof Element && e.target.closest('.editing-grip')) return;
         const hit = parts.findIndex((el) => el.contains(e.target));
         tellEditor({ type: 'select', index: hit < 0 ? null : hit });
       },
@@ -199,7 +201,17 @@ export function startAr360(THREE, config) {
     grip.className = 'editing-grip';
     grip.setAttribute('aria-label', 'ドラッグして並べ替え');
     grip.textContent = '⋮⋮';
-    part.append(grip);
+    // 部品そのものが書き換えられる要素のこともあるので、文字に混ざらないよう部品の外（body）に置く
+    document.body.append(grip);
+    function placeGrip() {
+      const r = part.getBoundingClientRect();
+      grip.style.top = `${r.top + r.height / 2}px`;
+      grip.style.left = `${r.left - 36}px`;
+    }
+    placeGrip();
+    window.addEventListener('resize', placeGrip);
+    window.addEventListener('scroll', placeGrip, true);
+    part.addEventListener('input', placeGrip);
     const line = document.createElement('div');
     line.className = 'editing-drop';
     document.body.append(line);

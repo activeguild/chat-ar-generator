@@ -154,6 +154,8 @@ export function renderAr360Page(config: Ar360Config, editor?: PageEditor): strin
           },
         };
   const base = editor === undefined ? '' : `<base href="${escapeHtml(editor.base)}">\n`;
+  // 編集中は、ランタイムと three.js を書き出した時点の写しではなくいまのものから読む（画像は base から）
+  const code = editor === undefined ? './' : '/editor/';
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -162,7 +164,7 @@ export function renderAr360Page(config: Ar360Config, editor?: PageEditor): strin
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
-<link rel="stylesheet" href="./ar360.css">
+<link rel="stylesheet" href="${code}ar360.css">
 </head>
 <body>
 <div id="bg"></div>
@@ -187,8 +189,8 @@ ${lpBlocks(config)
 
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
-import * as THREE from './three.module.js';
-import { startAr360 } from './ar360.js';
+import * as THREE from '${code}three.module.js';
+import { startAr360 } from '${code}ar360.js';
 startAr360(THREE, JSON.parse(document.getElementById('ar-config').textContent));
 </script>
 </body>

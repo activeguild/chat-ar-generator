@@ -366,7 +366,12 @@ describe('renderAr360Page の編集用', () => {
     const html = renderAr360Page(config, editor);
     const doc = parse(html);
     expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/p1/');
-    expect(html.indexOf('<base href="/ar/p1/">')).toBeLessThan(html.indexOf('./ar360.css'));
+    // 画像はプロジェクトから、ランタイムと three.js は書き出した時点の写しではなくいまのものを読む
+    expect(html).toContain('<link rel="stylesheet" href="/editor/ar360.css">');
+    expect(html).toContain("import * as THREE from '/editor/three.module.js';");
+    expect(html).toContain("import { startAr360 } from '/editor/ar360.js';");
+    expect(html).not.toContain('./ar360');
+    expect(html).not.toContain('./three');
     const json = JSON.parse(doc.getElementById('ar-config')?.textContent ?? '');
     expect(json.editor).toEqual({
       mode: 'scene',
