@@ -153,6 +153,41 @@ describe('SceneView', () => {
     expect(latestSelection).toEqual({ kind: 'object', index: 2 });
   });
 
+  it('動かしていない値は変えない: 押しただけなら設定はそのまま、向き・大きさだけなら並べ方は型のまま', () => {
+    render(<Harness />);
+    // ring・距離 6: 2 つ目は右（X 6・Z 0）、高さ 1、大きさ 2
+    const still = {
+      type: 'transform',
+      index: 1,
+      position: { x: 6.02, y: 1, z: -0.01 },
+      rotation: { x: 0, y: 0.2, z: 0 },
+      scale: 2.001,
+    };
+    post(from(still));
+    expect(latest).toBe(editConfig);
+    expect(latestSelection).toEqual({ kind: 'object', index: 1 });
+    post(from({ ...still, rotation: { x: 0, y: 90, z: 0 } }));
+    expect(latest.layout).toEqual(editConfig.layout);
+    expect(latest.objects[1]).toEqual({
+      ...editConfig.objects[1],
+      rotation: { x: 0, y: 90, z: 0 },
+    });
+    post(from({ ...still, rotation: { x: 0, y: 90, z: 0 }, scale: 1.5 }));
+    expect(latest.layout).toEqual(editConfig.layout);
+    expect(latest.objects[1]).toMatchObject({ scale: 1.5, rotation: { x: 0, y: 90, z: 0 } });
+    // 位置が 0.05 m 以上変わったときだけ「個別に指定」にする
+    post(
+      from({
+        ...still,
+        position: { x: 6, y: 1.1, z: 0 },
+        rotation: { x: 0, y: 90, z: 0 },
+        scale: 1.5,
+      }),
+    );
+    expect(latest.layout).toEqual({ type: 'manual' });
+    expect(latest.objects[1]).toMatchObject({ height: 1.1, distance: 6, azimuth: 90 });
+  });
+
   it('形の違う知らせ・3D ビュー以外からの知らせは無視する', () => {
     render(<Harness />);
     const transform = {
@@ -197,8 +232,12 @@ describe('SceneView', () => {
     post(from({ type: 'select', index: 3 }));
     expect(latestSelection).toEqual({ kind: 'object', index: 3 });
     expect(frame().getAttribute('srcdoc')).toBe(doc);
+    // 見回した向きは、組み直したページでも使う（設定が変わるたびに正面へ戻さない）
+    post(from({ type: 'view', yaw: 90, pitch: -10 }));
+    post(from({ type: 'view', yaw: '30', pitch: 0 }));
     post(from({ type: 'move', index: 3, azimuth: 200.04, height: 1.5 }));
     expect(latest.objects[3]).toMatchObject({ azimuth: 200, height: 1.5, distance: 6 });
+    expect(experience().editor.view).toEqual({ yaw: 90, pitch: -10 });
     expect(experience().objects[3]).toMatchObject({ azimuth: 200 });
     expect(experience().editor.selected).toBe(3);
     // グリッドに戻すと、準備ができるまで状態を送らない

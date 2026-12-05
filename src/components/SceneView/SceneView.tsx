@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
-import { moveObject, placeObjectAt, transformObject } from '../../lib/ar360/editing';
+import {
+  moveObject,
+  normalizeAngle,
+  objectPosition,
+  placeObjectAt,
+  transformObject,
+} from '../../lib/ar360/editing';
 import { renderAr360Page } from '../../lib/ar360/page';
 import {
   type GizmoMode,
@@ -52,13 +58,15 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
   // 選択だけが変わったときは組み直さない（そのページで押して選んだ直後にドラッグが途切れるため）
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  // 体験の視点で見回していた向き（組み直したページでも同じ向きから見る）
+  const lookRef = useRef<{ yaw: number; pitch: number } | null>(null);
   const experienceDoc = useMemo(
     () =>
       view === 'experience'
         ? renderAr360Page(config, {
             base: `/ar/${projectId}/`,
             mode: 'scene',
-            view: null,
+            view: lookRef.current,
             selected: selectedRef.current,
           })
         : '',
@@ -92,9 +100,28 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
         const { index, position, rotation, scale } = data;
         if (!isIndex(index, count) || !isVector(position) || !isVector(rotation)) return;
         if (!isNumber(scale)) return;
-        const placed = placeObjectAt(config, index, position);
-        onChange(transformObject(placed, index, { rotation, scale }));
+        // 押しただけ・向きや大きさだけを変えたときに、並べ方を「個別に指定」にしたり値を足したりしない
+        let next = config;
+        const now = objectPosition(config, index);
+        if (
+          Math.max(...(['x', 'y', 'z'] as const).map((a) => Math.abs(now[a] - position[a]))) >= 0.05
+        ) {
+          next = placeObjectAt(next, index, position);
+        }
+        const object = config.objects[index] as Ar360Config['objects'][number];
+        const turned = object.rotation ?? { x: 0, y: 0, z: 0 };
+        if ((['x', 'y', 'z'] as const).some((a) => normalizeAngle(rotation[a]) !== turned[a])) {
+          next = transformObject(next, index, { rotation });
+        }
+        if (Math.abs(scale - (object.scale ?? 1)) >= 0.005) {
+          next = transformObject(next, index, { scale });
+        }
+        if (next !== config) onChange(next);
         onSelect({ kind: 'object', index });
+      } else if (data.type === 'view') {
+        if (isNumber(data.yaw) && isNumber(data.pitch)) {
+          lookRef.current = { yaw: data.yaw, pitch: data.pitch };
+        }
       } else if (data.type === 'move') {
         // 体験の視点でドラッグした（方角と高さ）
         const { index, azimuth, height } = data;

@@ -175,6 +175,8 @@ export function startAr360(THREE, config) {
         else tellEditor({ type: 'text', index, text: el.textContent });
       });
       el.addEventListener('keydown', (e) => {
+        // 日本語入力の変換を確定する Enter（Safari は key が Enter のまま来る）では入力を終えない
+        if (e.isComposing || e.keyCode === 229) return;
         // 改行できるのは文だけ（箇条書きの行は設定欄で足す）
         if (e.key === 'Enter' && !multiline) {
           e.preventDefault();
