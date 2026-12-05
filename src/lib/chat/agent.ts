@@ -10,6 +10,7 @@ import { type Ar360Config, parseAr360Config } from '../ar360/config';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
+import { addUsage, usageFromApi } from '../projects/usage';
 import { formatAnswer } from './a2ui';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
@@ -329,6 +330,8 @@ export async function runTurn(
         error instanceof CredentialsError || error instanceof AuthenticationError;
       return failTurn(record, noCredentials ? MESSAGES.credentials : MESSAGES.failed);
     }
+    // 断られた・途中で切れた返答も料金はかかるので、受け取った返答はすべて足す
+    record.usage = addUsage(record.usage, usageFromApi(response.usage));
     // 途中で切れた返答はツールの呼び出しが壊れているので、会話に入れずにやり直してもらう
     if (response.stop_reason === 'max_tokens') return failTurn(record, MESSAGES.failed);
 

@@ -22,6 +22,18 @@ export type TimelineItem =
 /** アップロードした画像。file は `image-<番号>.jpg` / `.png`、bytes はファイルの大きさ */
 export type UploadedImage = { file: string; width: number; height: number; bytes: number };
 
+/**
+ * Claude を呼んだ分のトークン数（このプロジェクトの合計）。cacheWriteTokens は 1 時間のものを含む書き込みの全体で、
+ * cacheWrite1hTokens はそのうち 1 時間のもの（値段が違うため分けて持つ）
+ */
+export type Usage = {
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  cacheWrite1hTokens: number;
+  outputTokens: number;
+};
+
 /** Claude とのやりとりの経路。api = Anthropic API、claude-code = 手元の Claude Code（開発者本人のローカル開発専用） */
 export type ClaudeBackend = 'api' | 'claude-code';
 
@@ -40,6 +52,7 @@ export type ProjectData = {
   uploads: UploadedImage[];
   /** このプロジェクトを作った経路。別の経路では会話を続けられない */
   backend: ClaudeBackend;
+  usage: Usage;
 };
 
 /** 画面に返すプロジェクト。保存した内容に、サーバーがその時点の状態から決める項目を足したもの */

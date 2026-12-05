@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchProject, fetchShare, sendMessage, uploadImage } from '../../lib/api/projects';
 import type { ProjectView, Question } from '../../lib/projects/types';
+import { EMPTY_USAGE } from '../../lib/projects/usage';
 import {
   BAD_IMAGE,
   ChatScreen,
@@ -71,6 +72,7 @@ function project(overrides: Partial<ProjectView> = {}): ProjectView {
     needsRetry: false,
     uploads: [],
     backend: 'api',
+    usage: EMPTY_USAGE,
     waiting: false,
     blockedReason: null,
     ...overrides,
@@ -228,6 +230,31 @@ describe('ChatScreen', () => {
     await userEvent.click(submit);
     expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'text', text: '森の中にしたい' });
     await waitFor(() => expect(input).toHaveValue(''));
+  });
+
+  it('Claude の使用量の合計を出し、返答で増えた値に置き換える', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({
+        ...started,
+        backend: 'claude-code',
+        usage: { ...EMPTY_USAGE, inputTokens: 1_000_000 },
+      }),
+    );
+    vi.mocked(sendMessage).mockResolvedValue(
+      project({
+        ...started,
+        usage: { ...EMPTY_USAGE, inputTokens: 1_000_000, outputTokens: 50_000 },
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    const box = await screen.findByRole('region', { name: 'Claude の使用量' });
+    expect(box).toHaveTextContent('Claude の使用量 $4.00');
+    expect(box).toHaveTextContent('API で払った場合の目安です');
+    await userEvent.type(screen.getByLabelText('メッセージ'), '森');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    await waitFor(() => expect(box).toHaveTextContent('Claude の使用量 $5.00'));
+    expect(box).toHaveTextContent('出力50,000 トークン');
+    expect(box).not.toHaveTextContent('目安');
   });
 
   it('空白だけで送信しても何もしない', async () => {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
+import { EMPTY_USAGE } from '../projects/usage';
 import {
   MAX_CALLS_PER_TURN,
   MESSAGES,
@@ -80,7 +81,9 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     // 設定の例が指す画像は、アップロード済みにしておく
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1 }],
     backend: 'claude-code',
+    usage: EMPTY_USAGE,
     sessionId: null,
+    sessionUsage: null,
     retryPrompt: null,
     sendStart: null,
     ...overrides,
@@ -132,7 +135,13 @@ const text = (value: string) => ({
   session_id: 's1',
   message: { content: [{ type: 'text', text: value }] },
 });
-const success = { type: 'result', subtype: 'success', session_id: 's1', is_error: false };
+const success = {
+  type: 'result',
+  modelUsage: {},
+  subtype: 'success',
+  session_id: 's1',
+  is_error: false,
+};
 
 function fakeSdk(script: (ctx: Context) => AsyncGenerator<unknown>) {
   const calls: { prompt: string; options: Options }[] = [];
@@ -183,6 +192,83 @@ function deps(sdk: ClaudeCodeSdk, overrides: Partial<ClaudeCodeDeps> = {}): Clau
 async function* reply(...messages: unknown[]) {
   for (const m of messages) yield m;
 }
+
+const modelUsage = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({
+  'claude-opus-5-5': {
+    inputTokens: input,
+    outputTokens: output,
+    cacheReadInputTokens: cacheRead,
+    cacheCreationInputTokens: cacheWrite,
+    cacheCreationEphemeral1hInputTokens: 1,
+    webSearchRequests: 0,
+    costUSD: 999,
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+  },
+});
+const tokens = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({
+  inputTokens: input,
+  cacheReadTokens: cacheRead,
+  cacheWriteTokens: cacheWrite,
+  cacheWrite1hTokens: 1,
+  outputTokens: output,
+});
+
+describe('使用量', () => {
+  it('result の会話全体の累計から、前回の累計より増えた分をプロジェクトの合計に足し、累計を覚える', async () => {
+    const { sdk } = fakeSdk(() =>
+      reply(init, text('はい'), { ...success, modelUsage: modelUsage(150, 2500, 400, 70) }),
+    );
+    const before = project({
+      sessionId: 's1',
+      usage: tokens(1000, 1000, 1000, 1000),
+      sessionUsage: tokens(100, 2000, 300, 50),
+    });
+    const result = await runClaudeCodeTurn(before, { kind: 'text', text: '森' }, deps(sdk));
+    expect(result.usage).toEqual({ ...tokens(1050, 1500, 1100, 1020), cacheWrite1hTokens: 1 });
+    expect(result.sessionUsage).toEqual(tokens(150, 2500, 400, 70));
+    expect(before.sessionUsage).toEqual(tokens(100, 2000, 300, 50));
+  });
+
+  it('前回の累計が無い・累計が前回より減った（引き継がれなかった）ときは、累計の全部を足す', async () => {
+    const { sdk } = fakeSdk(() =>
+      reply(init, text('はい'), { ...success, modelUsage: modelUsage(10, 20, 30, 40) }),
+    );
+    const fresh = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(fresh.usage).toEqual(tokens(10, 20, 30, 40));
+    const reset = await runClaudeCodeTurn(
+      project({ sessionId: 's1', usage: tokens(5, 5, 5, 5), sessionUsage: tokens(100, 0, 0, 0) }),
+      { kind: 'text', text: '森' },
+      deps(sdk),
+    );
+    expect(reset.usage).toEqual({ ...tokens(15, 25, 35, 45), cacheWrite1hTokens: 2 });
+    expect(reset.sessionUsage).toEqual(tokens(10, 20, 30, 40));
+  });
+
+  it('失敗の result の使用量も足す。result が来なければ何も足さない', async () => {
+    const failed = fakeSdk(() =>
+      reply({
+        type: 'result',
+        modelUsage: modelUsage(3, 0, 0, 4),
+        subtype: 'error_max_turns',
+        session_id: 's1',
+        is_error: true,
+      }),
+    );
+    const first = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(failed.sdk));
+    expect(first.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(first.usage).toEqual(tokens(3, 0, 0, 4));
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const thrown = fakeSdk(async function* () {
+      yield init;
+      throw new Error('spawn failed');
+    });
+    const second = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(thrown.sdk));
+    expect(second.usage).toEqual(EMPTY_USAGE);
+    expect(second.sessionUsage).toBeNull();
+  });
+});
 
 describe('runClaudeCodeTurn', () => {
   it('会話を始め、組み込みの道具と設定ファイルを使わせずに Claude Code を呼ぶ', async () => {
@@ -603,7 +689,13 @@ describe('runClaudeCodeTurn', () => {
     const { sdk } = fakeSdk(async function* () {
       if (how === 'throw') throw new Error(detail);
       yield { type: 'assistant', session_id: 's1', error: detail, message: { content: [] } };
-      yield { type: 'result', subtype: 'success', session_id: 's1', is_error: true };
+      yield {
+        type: 'result',
+        modelUsage: {},
+        subtype: 'success',
+        session_id: 's1',
+        is_error: true,
+      };
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(result.needsRetry).toBe(true);
@@ -662,7 +754,13 @@ describe('runClaudeCodeTurn', () => {
 
   it('それ以外の失敗は「受け取れませんでした」と再送', async () => {
     const failed = fakeSdk(() =>
-      reply({ type: 'result', subtype: 'error_max_turns', session_id: 's1', is_error: true }),
+      reply({
+        type: 'result',
+        modelUsage: {},
+        subtype: 'error_max_turns',
+        session_id: 's1',
+        is_error: true,
+      }),
     );
     const second = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(failed.sdk));
     expect(second.needsRetry).toBe(true);
@@ -709,6 +807,7 @@ describe('runClaudeCodeTurn', () => {
     const resultAfterText = fakeSdk(() =>
       reply(text('途中'), {
         type: 'result',
+        modelUsage: {},
         subtype: 'error_during_execution',
         session_id: 's1',
         is_error: true,
@@ -742,7 +841,7 @@ describe('runClaudeCodeTurn', () => {
           session_id: 's1',
           message: { content: [], stop_reason: 'refusal' },
         },
-        { type: 'result', subtype: 'success', session_id: 's1', is_error: false },
+        { type: 'result', modelUsage: {}, subtype: 'success', session_id: 's1', is_error: false },
       ),
     );
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
@@ -774,7 +873,13 @@ describe('runClaudeCodeTurn', () => {
   it('質問を出して止めた返答は、結果がエラーでも成功として扱う', async () => {
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       await callTool('ask_user', question);
-      yield { type: 'result', subtype: 'error_during_execution', session_id: 's1', is_error: true };
+      yield {
+        type: 'result',
+        modelUsage: {},
+        subtype: 'error_during_execution',
+        session_id: 's1',
+        is_error: true,
+      };
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(result.needsRetry).toBe(false);

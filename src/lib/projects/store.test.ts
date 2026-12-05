@@ -45,7 +45,15 @@ describe('createProjectStore', () => {
       needsRetry: false,
       uploads: [],
       backend: 'claude-code',
+      usage: {
+        inputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        cacheWrite1hTokens: 0,
+        outputTokens: 0,
+      },
       sessionId: null,
+      sessionUsage: null,
       retryPrompt: null,
       sendStart: null,
     });
@@ -83,6 +91,10 @@ describe('createProjectStore', () => {
     ['送信の始まりが負', 'sendStart-negative'],
     ['送信の始まりが整数でない', 'sendStart-fraction'],
     ['答えた質問の ID が文字列でない', 'sendStart-answer'],
+    ['使用量が負', 'usage-negative'],
+    ['使用量が整数でない', 'usage-fraction'],
+    ['使用量の区分が足りない', 'usage-missing'],
+    ['Claude Code の累計の形が違う', 'sessionUsage'],
   ])('JSON としては読めるが形が違う（%s）ものも読み込めない', async (_label, broken) => {
     const store = createProjectStore(root);
     const p = await store.create('api');
@@ -95,6 +107,13 @@ describe('createProjectStore', () => {
     if (broken === 'sendStart-negative') record.sendStart = { from: -1, answerId: null };
     if (broken === 'sendStart-fraction') record.sendStart = { from: 1.5, answerId: null };
     if (broken === 'sendStart-answer') record.sendStart = { from: 0, answerId: 3 };
+    if (broken === 'usage-negative') record.usage = { ...p.usage, outputTokens: -1 };
+    if (broken === 'usage-fraction') record.usage = { ...p.usage, inputTokens: 1.5 };
+    if (broken === 'usage-missing') {
+      const { cacheWrite1hTokens: _c, ...rest } = p.usage;
+      record.usage = rest;
+    }
+    if (broken === 'sessionUsage') record.sessionUsage = { inputTokens: 1 };
     if (typeof broken === 'string') value = record;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(value));
     const error = await store.get(p.id).catch((e: unknown) => e);
@@ -211,7 +230,21 @@ describe('createProjectStore', () => {
         { file: 'image-1.jpg', width: 4096, height: 2048, bytes: 3_000_000 },
         { file: 'image-2.png', width: 512, height: 512, bytes: 40_000 },
       ],
+      usage: {
+        inputTokens: 1,
+        cacheReadTokens: 2,
+        cacheWriteTokens: 3,
+        cacheWrite1hTokens: 1,
+        outputTokens: 5,
+      },
       sessionId: 'session-1',
+      sessionUsage: {
+        inputTokens: 6,
+        cacheReadTokens: 7,
+        cacheWriteTokens: 8,
+        cacheWrite1hTokens: 0,
+        outputTokens: 9,
+      },
       retryPrompt: '森',
       sendStart: { from: 1, answerId: 'toolu_q' },
     };
@@ -245,6 +278,14 @@ describe('createProjectStore', () => {
       await writeFile(file, JSON.stringify(old));
       await expect(store.get(p.id)).rejects.toBeInstanceOf(ProjectUnreadableError);
     }
+  });
+
+  it('使用量の無い（この機能より前に作った）プロジェクトは、使用量 0・累計なしとして読み込む', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('claude-code');
+    const { usage: _u, sessionUsage: _s, ...old } = p;
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    expect(await store.get(p.id)).toEqual(p);
   });
 
   it('保存すると updatedAt を更新する', async () => {
@@ -370,6 +411,7 @@ describe('toData', () => {
     expect(view).not.toHaveProperty('sessionId');
     expect(view).not.toHaveProperty('retryPrompt');
     expect(view).not.toHaveProperty('sendStart');
+    expect(view).not.toHaveProperty('sessionUsage');
     expect(view).toEqual({
       id: p.id,
       createdAt: p.createdAt,
@@ -382,6 +424,7 @@ describe('toData', () => {
       needsRetry: false,
       uploads: [],
       backend: 'api',
+      usage: p.usage,
     });
   });
 });

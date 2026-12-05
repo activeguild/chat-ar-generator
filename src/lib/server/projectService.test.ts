@@ -50,7 +50,11 @@ const config: Ar360Config = {
 };
 
 const reply = (content: unknown[], stop_reason = 'end_turn') =>
-  ({ content, stop_reason }) as unknown as BetaMessage;
+  ({
+    content,
+    stop_reason,
+    usage: { input_tokens: 100, output_tokens: 10 },
+  }) as unknown as BetaMessage;
 
 function png(width: number, height: number, size = 33): Buffer {
   const data = Buffer.alloc(size);
@@ -132,6 +136,14 @@ describe('projectService', () => {
     expect(result.ok && result.value.waiting).toBe(false);
     const saved = await service.get(id);
     expect(saved.ok && saved.value.timeline).toEqual([{ kind: 'assistant', text: 'はい' }]);
+    // 使用量も保存し、開き直しても残る
+    expect(saved.ok && saved.value.usage).toEqual({
+      inputTokens: 100,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: 10,
+    });
     const uploaded = await service.upload(id, png(2, 1));
     expect(uploaded.ok && uploaded.value.project.waiting).toBe(false);
   });
@@ -546,7 +558,13 @@ describe('projectService', () => {
         session_id: 'session-1',
         message: { content: [{ type: 'text', text: 'Claude Code です' }] },
       },
-      { type: 'result', subtype: 'success', session_id: 'session-1', is_error: false },
+      {
+        type: 'result',
+        modelUsage: {},
+        subtype: 'success',
+        session_id: 'session-1',
+        is_error: false,
+      },
     ]);
     const cc = createProjectService({
       ...defaultPaths(process.cwd()),

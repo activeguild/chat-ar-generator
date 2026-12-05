@@ -7,7 +7,11 @@ import { createProjectService, defaultPaths } from '../src/lib/server/projectSer
 import { fakeClaudeCodeSdk } from './fakeClaudeCodeSdk';
 
 export const reply = (content: unknown[], stop_reason = 'end_turn') =>
-  ({ content, stop_reason }) as unknown as BetaMessage;
+  ({
+    content,
+    stop_reason,
+    usage: { input_tokens: 100, output_tokens: 10 },
+  }) as unknown as BetaMessage;
 
 /** 一時フォルダに data/・output/ を置くサービス。Claude への依頼は createMessage で差し替える */
 export async function makeService() {

@@ -18,6 +18,7 @@ import { ImageCard } from '../ImageCard/ImageCard';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
+import { UsageSummary } from '../UsageSummary/UsageSummary';
 import styles from './ChatScreen.module.scss';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
@@ -282,6 +283,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             <h1 className={styles.title}>{project.title ?? '無題'}</h1>
             {collapseButton}
           </header>
+          <UsageSummary usage={project.usage} backend={project.backend} />
           <ol className={styles.timeline}>
             {project.timeline.map((item, index) => (
               // 会話は後ろに足すだけで並びは変わらない

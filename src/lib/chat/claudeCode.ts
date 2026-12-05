@@ -3,6 +3,7 @@ import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
 import { type Ar360Config, Ar360ConfigSchema, parseAr360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
+import { addUsage, usageFromModelUsage, usageSince } from '../projects/usage';
 import { formatAnswer } from './a2ui';
 import {
   imageError,
@@ -277,7 +278,13 @@ export async function runClaudeCodeTurn(
         }
         if (message.message.stop_reason === 'refusal') refused = true;
       }
-      if (message.type === 'result' && message.subtype !== 'success') failed = true;
+      if (message.type === 'result') {
+        // modelUsage は会話全体の累計（引き継いだ会話の前の送信の分を含む）なので、前回より増えた分だけを足す
+        const total = usageFromModelUsage(message.modelUsage);
+        record.usage = addUsage(record.usage, usageSince(total, record.sessionUsage));
+        record.sessionUsage = total;
+        if (message.subtype !== 'success') failed = true;
+      }
     }
   } catch (cause) {
     console.error(cause);

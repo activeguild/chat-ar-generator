@@ -1,0 +1,35 @@
+@use "../../styles/variables" as *;
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.total,
+.note {
+  margin: 0;
+}
+
+.total strong {
+  color: $color-black;
+  font-weight: $font-weight-bold;
+}
+
+.breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-xs) rem($spacing-md);
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  gap: rem($spacing-xs);
+
+  dd {
+    margin: 0;
+  }
+}

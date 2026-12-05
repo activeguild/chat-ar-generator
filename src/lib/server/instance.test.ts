@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 const create = vi.fn(async (_params: unknown, _options: unknown) => ({
   content: [{ type: 'text', text: 'こんにちは' }],
   stop_reason: 'end_turn',
+  usage: { input_tokens: 1, output_tokens: 1 },
 }));
 const constructed: unknown[] = [];
 vi.mock('@anthropic-ai/sdk', async (importOriginal) => ({

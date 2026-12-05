@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
+import { EMPTY_USAGE } from '../projects/usage';
 import {
   type AgentDeps,
   MESSAGES,
@@ -73,16 +74,28 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     // 設定の例が指す画像は、アップロード済みにしておく
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 }],
     backend: 'api',
+    usage: EMPTY_USAGE,
     sessionId: null,
+    sessionUsage: null,
     retryPrompt: null,
     sendStart: null,
     ...overrides,
   };
 }
 
+const usageOf = (input: number, cacheRead: number, cacheWrite: number, output: number) =>
+  ({
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_input_tokens: cacheRead,
+    cache_creation_input_tokens: cacheWrite,
+    cache_creation: { ephemeral_5m_input_tokens: cacheWrite, ephemeral_1h_input_tokens: 0 },
+  }) as BetaMessage['usage'];
+
 function message(
   content: BetaContentBlock[],
   stop_reason: BetaMessage['stop_reason'] = 'end_turn',
+  usage = usageOf(10, 20, 30, 40),
 ): BetaMessage {
   return {
     id: 'msg',
@@ -91,6 +104,7 @@ function message(
     model: MODEL,
     content,
     stop_reason,
+    usage,
   } as BetaMessage;
 }
 
@@ -761,6 +775,78 @@ describe('runTurn', () => {
         ],
       },
     ]);
+  });
+
+  it('Claude を呼ぶたびに返答の使用量をプロジェクトの合計に足す', async () => {
+    const { deps: d } = deps([
+      message([tool('c1', 'set_ar_config', config)], 'tool_use', usageOf(100, 2000, 300, 50)),
+      message([text('できました')], 'end_turn', {
+        ...usageOf(7, 8, 9, 10),
+        cache_creation: { ephemeral_5m_input_tokens: 4, ephemeral_1h_input_tokens: 5 },
+      } as BetaMessage['usage']),
+    ]);
+    const before = project({
+      usage: {
+        inputTokens: 1,
+        cacheReadTokens: 1,
+        cacheWriteTokens: 1,
+        cacheWrite1hTokens: 1,
+        outputTokens: 1,
+      },
+    });
+    const result = await runTurn(before, { kind: 'text', text: '作って' }, d);
+    expect(result.usage).toEqual({
+      inputTokens: 108,
+      cacheReadTokens: 2009,
+      cacheWriteTokens: 310,
+      cacheWrite1hTokens: 6,
+      outputTokens: 61,
+    });
+    expect(before.usage.inputTokens).toBe(1);
+  });
+
+  it('途中で切れた・断られた・検証エラーで打ち切った返答の使用量も足す。返答が無かった呼び出しは足さない', async () => {
+    const cut = await runTurn(
+      project(),
+      { kind: 'start' },
+      deps([message([text('途中')], 'max_tokens', usageOf(1, 2, 3, 4))]).deps,
+    );
+    expect(cut.usage).toEqual({
+      ...EMPTY_USAGE,
+      inputTokens: 1,
+      cacheReadTokens: 2,
+      cacheWriteTokens: 3,
+      outputTokens: 4,
+    });
+
+    const refused = await runTurn(
+      project(),
+      { kind: 'start' },
+      deps([message([], 'refusal', usageOf(5, 6, 7, 8))]).deps,
+    );
+    expect(refused.usage).toEqual({
+      ...EMPTY_USAGE,
+      inputTokens: 5,
+      cacheReadTokens: 6,
+      cacheWriteTokens: 7,
+      outputTokens: 8,
+    });
+
+    const bad = { ...config, title: '' };
+    const gaveUp = await runTurn(
+      project(),
+      { kind: 'start' },
+      deps(
+        Array.from({ length: 5 }, () =>
+          message([tool('c', 'set_ar_config', bad)], 'tool_use', usageOf(1, 0, 0, 1)),
+        ),
+      ).deps,
+    );
+    expect(gaveUp.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(gaveUp.usage).toEqual({ ...EMPTY_USAGE, inputTokens: 5, outputTokens: 5 });
+
+    const failed = await runTurn(project(), { kind: 'start' }, deps([new Error('network')]).deps);
+    expect(failed.usage).toEqual(EMPTY_USAGE);
   });
 
   it('途中で切れた返答は会話に入れず、再送を促す', async () => {
