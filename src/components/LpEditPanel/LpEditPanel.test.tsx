@@ -121,7 +121,7 @@ describe('LpEditPanel', () => {
     const open = async (index: number) => {
       await userEvent.click(blockList()[index]?.querySelector('button') as HTMLElement);
       return screen.getByRole('group', {
-        name: new RegExp(`^${index + 1} 番目`),
+        name: (name) => name.startsWith(`${index + 1} 番目`),
       });
     };
     let group = await open(0);
