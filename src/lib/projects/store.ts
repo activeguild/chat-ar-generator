@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { Ar360ConfigSchema, IMAGE_FILE } from '../ar360/config.ts';
-import type { ClaudeBackend, ProjectData, ProjectSummary, Usage } from './types';
+import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 import { EMPTY_USAGE } from './usage.ts';
 
 /** API の経路で、送信の発言が会話のどこから入ったかと、その送信で答えた質問の ID */
@@ -18,8 +18,6 @@ export type ProjectRecord = ProjectData & {
   pendingToolUseId: string | null;
   /** Claude Code の経路で続ける会話の ID（Claude Code が会話を保存している） */
   sessionId: string | null;
-  /** Claude Code の経路で、前回の返答の時点の会話全体の使用量の累計（次の送信ではこれより増えた分を足す） */
-  sessionUsage: Usage | null;
   /** Claude Code の経路で、失敗したときに「再送」で送り直す内容 */
   retryPrompt: string | null;
   /**
@@ -94,7 +92,6 @@ const ProjectRecordSchema = z.object({
   ),
   pendingToolUseId: z.string().nullable(),
   sessionId: z.string().nullable(),
-  sessionUsage: UsageSchema.nullable().default(null),
   retryPrompt: z.string().nullable(),
   sendStart: z
     .object({ from: z.number().int().min(0), answerId: z.string().nullable() })
@@ -117,7 +114,6 @@ export function toData(record: ProjectRecord): ProjectData {
     pendingToolResults: _r,
     pendingToolUseId: _u,
     sessionId: _s,
-    sessionUsage: _su,
     retryPrompt: _p,
     sendStart: _t,
     ...view
@@ -186,7 +182,6 @@ export function createProjectStore(root: string) {
         backend,
         usage: EMPTY_USAGE,
         sessionId: null,
-        sessionUsage: null,
         retryPrompt: null,
         sendStart: null,
       };

@@ -76,7 +76,6 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     backend: 'api',
     usage: EMPTY_USAGE,
     sessionId: null,
-    sessionUsage: null,
     retryPrompt: null,
     sendStart: null,
     ...overrides,

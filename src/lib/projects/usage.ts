@@ -35,10 +35,6 @@ export function addUsage(a: Usage, b: Usage): Usage {
   return Object.fromEntries(KEYS.map((k) => [k, a[k] + b[k]])) as Usage;
 }
 
-export function isZeroUsage(usage: Usage): boolean {
-  return KEYS.every((k) => usage[k] === 0);
-}
-
 /** Messages API の返答の usage */
 export type ApiUsage = {
   input_tokens: number;
@@ -61,35 +57,7 @@ export function usageFromApi(raw: ApiUsage): Usage {
   };
 }
 
-/** Agent SDK の result の modelUsage（モデルごとの累計） */
-export type ModelUsageLike = {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadInputTokens: number;
-  cacheCreationInputTokens: number;
-  cacheCreationEphemeral1hInputTokens?: number;
-};
-
-export function usageFromModelUsage(models: Record<string, ModelUsageLike>): Usage {
-  return Object.values(models).reduce<Usage>(
-    (sum, m) =>
-      addUsage(sum, {
-        inputTokens: m.inputTokens,
-        cacheReadTokens: m.cacheReadInputTokens,
-        cacheWriteTokens: m.cacheCreationInputTokens,
-        cacheWrite1hTokens: m.cacheCreationEphemeral1hInputTokens ?? 0,
-        outputTokens: m.outputTokens,
-      }),
-    EMPTY_USAGE,
-  );
-}
-
-/**
- * Claude Code の会話の累計 current のうち、前回の累計 previous より後に増えた分。
- * 会話を引き継ぐと累計も引き継がれるが、引き継がれずに 0 から数え直すこともあるので、
- * どれかが減っていたら数え直したものとして全部を返す
- */
-export function usageSince(current: Usage, previous: Usage | null): Usage {
-  if (previous === null || KEYS.some((k) => current[k] < previous[k])) return current;
-  return Object.fromEntries(KEYS.map((k) => [k, current[k] - previous[k]])) as Usage;
+/** 区分ごとに大きい方。Claude Code は 1 回の返答をブロックごとのメッセージに分けて送り、それぞれに usage が付くため */
+export function maxUsage(a: Usage, b: Usage): Usage {
+  return Object.fromEntries(KEYS.map((k) => [k, Math.max(a[k], b[k])])) as Usage;
 }

@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
 import { type Ar360Config, Ar360ConfigSchema, parseAr360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
-import type { Question } from '../projects/types';
-import { addUsage, isZeroUsage, usageFromModelUsage, usageSince } from '../projects/usage';
+import type { Question, Usage } from '../projects/types';
+import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
 import { formatAnswer } from './a2ui';
 import {
   imageError,
@@ -220,6 +220,9 @@ export async function runClaudeCodeTurn(
   let failed = false;
   let refused = false;
   let wrote = false;
+  // 返答（API の呼び出し）ごとの使用量。result の累計は会話の引き継ぎや打ち切りで当てにならないので、
+  // 受け取った返答を 1 回ずつ数える
+  const calls = new Map<string, Usage>();
   try {
     const messages = deps.sdk.query({
       prompt,
@@ -268,6 +271,9 @@ export async function runClaudeCodeTurn(
           console.error(message.message.content);
           continue;
         }
+        // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
+        const { id, usage } = message.message;
+        calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
         const text = message.message.content
           .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
           .filter((t) => t.length > 0)
@@ -278,17 +284,7 @@ export async function runClaudeCodeTurn(
         }
         if (message.message.stop_reason === 'refusal') refused = true;
       }
-      if (message.type === 'result') {
-        // modelUsage は会話全体の累計（引き継いだ会話の前の送信の分を含む）なので、前回より増えた分だけを足す
-        // 起動時のエラーなどの result は累計が 0 のことがあり、前回の累計を 0 で上書きすると
-        // 次の送信で引き継いだ前の分を二重に足すので無視する
-        const total = usageFromModelUsage(message.modelUsage);
-        if (!isZeroUsage(total)) {
-          record.usage = addUsage(record.usage, usageSince(total, record.sessionUsage));
-          record.sessionUsage = total;
-        }
-        if (message.subtype !== 'success') failed = true;
-      }
+      if (message.type === 'result' && message.subtype !== 'success') failed = true;
     }
   } catch (cause) {
     console.error(cause);
@@ -298,6 +294,8 @@ export async function runClaudeCodeTurn(
     return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
   } finally {
     clearTimeout(timer);
+    // 失敗・打ち切りで返る場合も、受け取った返答の分は料金がかかっているので足す
+    for (const usage of calls.values()) record.usage = addUsage(record.usage, usage);
   }
   // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
   if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);

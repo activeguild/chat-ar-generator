@@ -25,7 +25,11 @@ const query = vi.fn(() =>
     yield {
       type: 'assistant',
       session_id: 's1',
-      message: { content: [{ type: 'text', text: 'Claude Code です' }] },
+      message: {
+        id: 'msg',
+        usage: { input_tokens: 0, output_tokens: 0 },
+        content: [{ type: 'text', text: 'Claude Code です' }],
+      },
     };
   })(),
 );

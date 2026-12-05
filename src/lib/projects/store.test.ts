@@ -53,7 +53,6 @@ describe('createProjectStore', () => {
         outputTokens: 0,
       },
       sessionId: null,
-      sessionUsage: null,
       retryPrompt: null,
       sendStart: null,
     });
@@ -94,7 +93,6 @@ describe('createProjectStore', () => {
     ['使用量が負', 'usage-negative'],
     ['使用量が整数でない', 'usage-fraction'],
     ['使用量の区分が足りない', 'usage-missing'],
-    ['Claude Code の累計の形が違う', 'sessionUsage'],
   ])('JSON としては読めるが形が違う（%s）ものも読み込めない', async (_label, broken) => {
     const store = createProjectStore(root);
     const p = await store.create('api');
@@ -113,7 +111,6 @@ describe('createProjectStore', () => {
       const { cacheWrite1hTokens: _c, ...rest } = p.usage;
       record.usage = rest;
     }
-    if (broken === 'sessionUsage') record.sessionUsage = { inputTokens: 1 };
     if (typeof broken === 'string') value = record;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(value));
     const error = await store.get(p.id).catch((e: unknown) => e);
@@ -238,13 +235,6 @@ describe('createProjectStore', () => {
         outputTokens: 5,
       },
       sessionId: 'session-1',
-      sessionUsage: {
-        inputTokens: 6,
-        cacheReadTokens: 7,
-        cacheWriteTokens: 8,
-        cacheWrite1hTokens: 0,
-        outputTokens: 9,
-      },
       retryPrompt: '森',
       sendStart: { from: 1, answerId: 'toolu_q' },
     };
@@ -280,10 +270,10 @@ describe('createProjectStore', () => {
     }
   });
 
-  it('使用量の無い（この機能より前に作った）プロジェクトは、使用量 0・累計なしとして読み込む', async () => {
+  it('使用量の無い（この機能より前に作った）プロジェクトは、使用量 0 として読み込む', async () => {
     const store = createProjectStore(root);
     const p = await store.create('claude-code');
-    const { usage: _u, sessionUsage: _s, ...old } = p;
+    const { usage: _u, ...old } = p;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
     expect(await store.get(p.id)).toEqual(p);
   });
@@ -411,7 +401,6 @@ describe('toData', () => {
     expect(view).not.toHaveProperty('sessionId');
     expect(view).not.toHaveProperty('retryPrompt');
     expect(view).not.toHaveProperty('sendStart');
-    expect(view).not.toHaveProperty('sessionUsage');
     expect(view).toEqual({
       id: p.id,
       createdAt: p.createdAt,

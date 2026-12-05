@@ -2,9 +2,10 @@ import type { ClaudeBackend, Usage } from '../../lib/projects/types';
 import { costUsd } from '../../lib/projects/usage';
 import styles from './UsageSummary.module.scss';
 
-/** 1 ドル未満は 1 回の送信の差が見えるよう小数 3 桁にする */
+/** 1 ドル未満は 1 回の送信の差が見えるよう小数 3 桁にする。桁数は丸めた後の値で決める（0.9996 は $1.00） */
 export function formatUsd(value: number): string {
-  return `$${value.toFixed(value < 1 ? 3 : 2)}`;
+  const rounded = Number(value.toFixed(3));
+  return `$${value.toFixed(rounded < 1 ? 3 : 2)}`;
 }
 
 const tokens = (value: number) => `${value.toLocaleString('en-US')} トークン`;

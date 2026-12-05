@@ -83,7 +83,6 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     backend: 'claude-code',
     usage: EMPTY_USAGE,
     sessionId: null,
-    sessionUsage: null,
     retryPrompt: null,
     sendStart: null,
     ...overrides,
@@ -133,7 +132,11 @@ const init = { type: 'system', subtype: 'init', session_id: 's1' };
 const text = (value: string) => ({
   type: 'assistant',
   session_id: 's1',
-  message: { content: [{ type: 'text', text: value }] },
+  message: {
+    id: 'msg',
+    usage: { input_tokens: 0, output_tokens: 0 },
+    content: [{ type: 'text', text: value }],
+  },
 });
 const success = {
   type: 'result',
@@ -193,106 +196,98 @@ async function* reply(...messages: unknown[]) {
   for (const m of messages) yield m;
 }
 
-const modelUsage = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({
-  'claude-opus-5-5': {
-    inputTokens: input,
-    outputTokens: output,
-    cacheReadInputTokens: cacheRead,
-    cacheCreationInputTokens: cacheWrite,
-    cacheCreationEphemeral1hInputTokens: 1,
-    webSearchRequests: 0,
-    costUSD: 999,
-    contextWindow: 1_000_000,
-    maxOutputTokens: 128_000,
-  },
+const apiUsage = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({
+  input_tokens: input,
+  output_tokens: output,
+  cache_read_input_tokens: cacheRead,
+  cache_creation_input_tokens: cacheWrite,
+  cache_creation: { ephemeral_5m_input_tokens: cacheWrite, ephemeral_1h_input_tokens: 0 },
+});
+/** 1 回の返答（id）のうちの 1 ブロック。SDK はブロックごとにメッセージを分け、どれにも同じ返答の usage を付ける */
+const block = (id: string, usage: ReturnType<typeof apiUsage>, content: unknown[] = []) => ({
+  type: 'assistant',
+  session_id: 's1',
+  message: { id, usage, content },
 });
 const tokens = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({
   inputTokens: input,
   cacheReadTokens: cacheRead,
   cacheWriteTokens: cacheWrite,
-  cacheWrite1hTokens: 1,
+  cacheWrite1hTokens: 0,
   outputTokens: output,
 });
 
 describe('使用量', () => {
-  it('result の会話全体の累計から、前回の累計より増えた分をプロジェクトの合計に足し、累計を覚える', async () => {
+  it('受け取った返答ごとに usage を 1 回ずつ足す（同じ返答のブロックは二重に数えない）', async () => {
     const { sdk } = fakeSdk(() =>
-      reply(init, text('はい'), { ...success, modelUsage: modelUsage(150, 2500, 400, 70) }),
+      reply(
+        init,
+        block('m1', apiUsage(100, 2000, 300, 10), [{ type: 'thinking', thinking: '…' }]),
+        block('m1', apiUsage(100, 2000, 300, 50), [{ type: 'text', text: 'はい' }]),
+        block('m2', apiUsage(7, 8, 9, 10), [{ type: 'text', text: 'どうぞ' }]),
+        success,
+      ),
     );
-    const before = project({
-      sessionId: 's1',
-      usage: tokens(1000, 1000, 1000, 1000),
-      sessionUsage: tokens(100, 2000, 300, 50),
-    });
+    const before = project({ sessionId: 's1', usage: tokens(1, 1, 1, 1) });
     const result = await runClaudeCodeTurn(before, { kind: 'text', text: '森' }, deps(sdk));
-    expect(result.usage).toEqual({ ...tokens(1050, 1500, 1100, 1020), cacheWrite1hTokens: 1 });
-    expect(result.sessionUsage).toEqual(tokens(150, 2500, 400, 70));
-    expect(before.sessionUsage).toEqual(tokens(100, 2000, 300, 50));
+    expect(result.usage).toEqual(tokens(108, 2009, 310, 61));
+    expect(before.usage).toEqual(tokens(1, 1, 1, 1));
   });
 
-  it('前回の累計が無い・累計が前回より減った（引き継がれなかった）ときは、累計の全部を足す', async () => {
+  it('1 時間のキャッシュの書き込みも分けて足す', async () => {
     const { sdk } = fakeSdk(() =>
-      reply(init, text('はい'), { ...success, modelUsage: modelUsage(10, 20, 30, 40) }),
+      reply(
+        block(
+          'm1',
+          {
+            ...apiUsage(1, 0, 10, 1),
+            cache_creation: { ephemeral_5m_input_tokens: 4, ephemeral_1h_input_tokens: 6 },
+          },
+          [{ type: 'text', text: 'はい' }],
+        ),
+        success,
+      ),
     );
-    const fresh = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-    expect(fresh.usage).toEqual(tokens(10, 20, 30, 40));
-    const reset = await runClaudeCodeTurn(
-      project({ sessionId: 's1', usage: tokens(5, 5, 5, 5), sessionUsage: tokens(100, 0, 0, 0) }),
-      { kind: 'text', text: '森' },
-      deps(sdk),
-    );
-    expect(reset.usage).toEqual({ ...tokens(15, 25, 35, 45), cacheWrite1hTokens: 2 });
-    expect(reset.sessionUsage).toEqual(tokens(10, 20, 30, 40));
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(result.usage).toEqual({ ...tokens(1, 0, 10, 1), cacheWrite1hTokens: 6 });
   });
 
-  it('累計が 0 の result（起動時のエラーなど）は無視し、前回の累計を残す（次の送信で二重に足さない）', async () => {
-    const zero = fakeSdk(() =>
-      reply({
-        type: 'result',
-        modelUsage: {},
-        subtype: 'error_during_execution',
-        session_id: 's1',
-        is_error: true,
-      }),
-    );
-    const before = project({
-      sessionId: 's1',
-      usage: tokens(100, 0, 0, 0),
-      sessionUsage: tokens(100, 0, 0, 0),
-    });
-    const failed = await runClaudeCodeTurn(before, { kind: 'text', text: '森' }, deps(zero.sdk));
-    expect(failed.usage).toEqual(tokens(100, 0, 0, 0));
-    expect(failed.sessionUsage).toEqual(tokens(100, 0, 0, 0));
-
-    const next = fakeSdk(() =>
-      reply(init, text('はい'), { ...success, modelUsage: modelUsage(130, 0, 0, 0) }),
-    );
-    const resumed = await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(next.sdk));
-    expect(resumed.usage).toEqual(tokens(130, 0, 0, 0));
-  });
-
-  it('失敗の result の使用量も足す。result が来なければ何も足さない', async () => {
-    const failed = fakeSdk(() =>
-      reply({
-        type: 'result',
-        modelUsage: modelUsage(3, 0, 0, 4),
-        subtype: 'error_max_turns',
-        session_id: 's1',
-        is_error: true,
-      }),
-    );
-    const first = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(failed.sdk));
-    expect(first.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
-    expect(first.usage).toEqual(tokens(3, 0, 0, 4));
-
+  it('result が来ない打ち切り（設定の誤りの上限・時間切れ）や例外でも、受け取った返答の分は足す', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const thrown = fakeSdk(async function* () {
-      yield init;
-      throw new Error('spawn failed');
+    const { sdk } = fakeSdk(async function* () {
+      yield block('m1', apiUsage(3, 0, 0, 4), [{ type: 'text', text: '作ります' }]);
+      throw new Error('aborted');
     });
-    const second = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(thrown.sdk));
-    expect(second.usage).toEqual(EMPTY_USAGE);
-    expect(second.sessionUsage).toBeNull();
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(result.needsRetry).toBe(true);
+    expect(result.usage).toEqual(tokens(3, 0, 0, 4));
+
+    const quiet = fakeSdk(() => reply(block('m1', apiUsage(5, 0, 0, 6))));
+    const ended = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(quiet.sdk));
+    expect(ended.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    expect(ended.usage).toEqual(tokens(5, 0, 0, 6));
+  });
+
+  it('エラーの返答（SDK が作るもの）と result の累計は足さない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { sdk } = fakeSdk(() =>
+      reply(
+        { ...block('m1', apiUsage(9, 9, 9, 9)), error: 'server_error' },
+        {
+          ...success,
+          modelUsage: {
+            'claude-opus-5-5': {
+              inputTokens: 500,
+              outputTokens: 500,
+              cacheReadInputTokens: 500,
+              cacheCreationInputTokens: 500,
+            },
+          },
+        },
+      ),
+    );
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(result.usage).toEqual(EMPTY_USAGE);
   });
 });
 
@@ -580,6 +575,8 @@ describe('runClaudeCodeTurn', () => {
           type: 'assistant',
           session_id: 's2',
           message: {
+            id: 'msg',
+            usage: { input_tokens: 0, output_tokens: 0 },
             content: [
               { type: 'thinking', thinking: '考え中' },
               { type: 'text', text: '  ' },
@@ -667,6 +664,8 @@ describe('runClaudeCodeTurn', () => {
           type: 'assistant',
           session_id: 's1',
           message: {
+            id: 'msg',
+            usage: { input_tokens: 0, output_tokens: 0 },
             content: [
               { type: 'text', text: '一行目' },
               { type: 'text', text: '二行目' },
@@ -714,7 +713,12 @@ describe('runClaudeCodeTurn', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { sdk } = fakeSdk(async function* () {
       if (how === 'throw') throw new Error(detail);
-      yield { type: 'assistant', session_id: 's1', error: detail, message: { content: [] } };
+      yield {
+        type: 'assistant',
+        session_id: 's1',
+        error: detail,
+        message: { id: 'msg', usage: { input_tokens: 0, output_tokens: 0 }, content: [] },
+      };
       yield {
         type: 'result',
         modelUsage: {},
@@ -740,6 +744,8 @@ describe('runClaudeCodeTurn', () => {
         session_id: 's1',
         error: 'authentication_failed',
         message: {
+          id: 'msg',
+          usage: { input_tokens: 0, output_tokens: 0 },
           content: [{ type: 'text', text: 'Failed to authenticate. API Error: 401 stub failure' }],
         },
       }),
@@ -797,7 +803,7 @@ describe('runClaudeCodeTurn', () => {
         type: 'assistant',
         session_id: 's1',
         error: 'server_error',
-        message: { content: [] },
+        message: { id: 'msg', usage: { input_tokens: 0, output_tokens: 0 }, content: [] },
       }),
     );
     const third = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(assistantError.sdk));
@@ -809,7 +815,11 @@ describe('runClaudeCodeTurn', () => {
         type: 'assistant',
         session_id: 's1',
         error: 'server_error',
-        message: { content: [{ type: 'text', text: '途中' }] },
+        message: {
+          id: 'msg',
+          usage: { input_tokens: 0, output_tokens: 0 },
+          content: [{ type: 'text', text: '途中' }],
+        },
       }),
     );
     const fourth = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(errorWithText.sdk));
@@ -822,7 +832,7 @@ describe('runClaudeCodeTurn', () => {
         type: 'assistant',
         session_id: 's1',
         error: 'server_error',
-        message: { content: [] },
+        message: { id: 'msg', usage: { input_tokens: 0, output_tokens: 0 }, content: [] },
       }),
     );
     const late = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(errorAfterText.sdk));
@@ -865,7 +875,12 @@ describe('runClaudeCodeTurn', () => {
         {
           type: 'assistant',
           session_id: 's1',
-          message: { content: [], stop_reason: 'refusal' },
+          message: {
+            id: 'msg',
+            usage: { input_tokens: 0, output_tokens: 0 },
+            content: [],
+            stop_reason: 'refusal',
+          },
         },
         { type: 'result', modelUsage: {}, subtype: 'success', session_id: 's1', is_error: false },
       ),

@@ -51,6 +51,7 @@ describe('formatUsd', () => {
     expect(formatUsd(0)).toBe('$0.000');
     expect(formatUsd(0.0123)).toBe('$0.012');
     expect(formatUsd(0.9994)).toBe('$0.999');
+    expect(formatUsd(0.9996)).toBe('$1.00');
     expect(formatUsd(1)).toBe('$1.00');
     expect(formatUsd(12.345)).toBe('$12.35');
   });
