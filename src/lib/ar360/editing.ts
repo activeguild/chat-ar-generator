@@ -150,12 +150,70 @@ export function draftErrors(config: Ar360Config, uploads: UploadedImage[]): stri
   return checkImages(parsed.config, uploads);
 }
 
-/** path の項目（とその下の項目）の誤りの理由だけを返す */
-export function errorsFor(errors: string[], path: string): string[] {
+/** path の項目（exact でなければ、その下の項目も）の誤りの理由だけを返す */
+export function errorsFor(errors: string[], path: string, exact = false): string[] {
   return errors.flatMap((error) => {
     const at = error.indexOf(': ');
     const key = error.slice(0, at);
-    if (key !== path && !key.startsWith(`${path}.`)) return [];
+    if (key !== path && (exact || !key.startsWith(`${path}.`))) return [];
     return [error.slice(at + 2)];
   });
+}
+
+type Background = Ar360Config['background'];
+type LpBackground = Ar360Config['lp']['background'];
+
+/** 自動生成の背景へ切り替えたときの既定（夜空と山並み） */
+export const DEFAULT_SKY: Extract<Background, { type: 'procedural' }> = {
+  type: 'procedural',
+  sky: { top: '#0B1026', middle: '#1B2A4A', horizon: '#3A506B' },
+  stars: 300,
+  celestial: 'moon',
+  celestialAzimuth: 0,
+  mountains: { far: '#2A3550', near: '#141B2D' },
+  ground: '#0E1320',
+  gridLine: '#2E6BE5',
+};
+
+/**
+ * 360 度背景の種類を切り替える。前の設定（original）が同じ種類ならそれに戻し、
+ * 画像はいちばん新しいアップロードを使う（無ければ切り替えられないので null）
+ */
+export function switchBackground(
+  config: Ar360Config,
+  type: Background['type'],
+  uploads: UploadedImage[],
+  original: Background | null,
+): Ar360Config | null {
+  if (config.background.type === type) return config;
+  if (type === 'procedural') {
+    return { ...config, background: original?.type === 'procedural' ? original : DEFAULT_SKY };
+  }
+  if (original?.type === 'image') return { ...config, background: original };
+  const image = uploads.at(-1);
+  if (image === undefined) return null;
+  return { ...config, background: { type: 'image', file: image.file } };
+}
+
+/** LP の背景の種類を切り替える。画像は LP の上限に収まる最新のアップロードを使う（無ければ null） */
+export function switchLpBackground(
+  config: Ar360Config,
+  type: LpBackground['type'],
+  uploads: UploadedImage[],
+): Ar360Config | null {
+  if (config.lp.background.type === type) return config;
+  const backgrounds: Record<Exclude<LpBackground['type'], 'image'>, LpBackground> = {
+    solid: { type: 'solid', color: '#FBF7EF' },
+    gradient: { type: 'gradient', from: '#14213D', to: '#3A506B' },
+    blurredPanorama: { type: 'blurredPanorama' },
+  };
+  let background: LpBackground;
+  if (type === 'image') {
+    const image = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS));
+    if (image === undefined) return null;
+    background = { type: 'image', file: image.file, dim: 0.3 };
+  } else {
+    background = backgrounds[type];
+  }
+  return { ...config, lp: { ...config.lp, background } };
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Ar360Config } from './config';
+import { type Ar360Config, parseAr360Config } from './config';
 import {
   addBlock,
   addObject,
+  DEFAULT_SKY,
   draftErrors,
   errorsFor,
   MAX_BLOCKS,
@@ -13,6 +14,8 @@ import {
   removeBlock,
   removeObject,
   setLayoutType,
+  switchBackground,
+  switchLpBackground,
   toManual,
 } from './editing';
 import { placeObjects } from './layout';
@@ -133,6 +136,12 @@ describe('setLayoutType', () => {
       objects: [{ shape: 'box', color: '#FFFFFF', label: '', azimuth: 0, distance: 3 }],
     } as Ar360Config;
     expect(setLayoutType(noDistance, 'ring').layout).toEqual({ type: 'ring', distance: 3 });
+    // 距離の書かれていない（誤りのある）設定からは既定の 5 m
+    const missing = { ...noDistance, objects: [{ shape: 'box', color: '#FFFFFF', label: '' }] };
+    expect(setLayoutType(missing as Ar360Config, 'front').layout).toEqual({
+      type: 'front',
+      distance: 5,
+    });
   });
 });
 
@@ -264,5 +273,72 @@ describe('draftErrors / errorsFor', () => {
     ]);
     expect(errorsFor(errors, 'title')).toEqual(['1 文字以上にしてください']);
     expect(errorsFor(errors, 'tit')).toEqual([]);
+    // exact ならその項目そのものの誤りだけ
+    expect(errorsFor(errors, 'lp.blocks', true)).toEqual([
+      '開始ボタン（type "button"）はちょうど 1 つ置いてください',
+    ]);
+    expect(errorsFor(errors, 'title', true)).toEqual(['1 文字以上にしてください']);
+  });
+});
+
+describe('switchBackground', () => {
+  it('同じ種類ならそのまま', () => {
+    expect(switchBackground(config, 'image', uploads, null)).toBe(config);
+  });
+
+  it('自動生成へは、前の設定が自動生成ならそれ、そうでなければ既定の夜空', () => {
+    expect(switchBackground(config, 'procedural', uploads, null)?.background).toEqual(DEFAULT_SKY);
+    const mine = { ...DEFAULT_SKY, stars: 10 };
+    expect(switchBackground(config, 'procedural', uploads, mine)?.background).toBe(mine);
+    expect(switchBackground(config, 'procedural', uploads, config.background)?.background).toEqual(
+      DEFAULT_SKY,
+    );
+    expect(parseAr360Config({ ...config, background: DEFAULT_SKY }).ok).toBe(true);
+  });
+
+  it('画像へは、前の設定が画像ならそれ、そうでなければ最新のアップロード（無ければ null）', () => {
+    const sky = { ...config, background: DEFAULT_SKY };
+    const two = [...uploads, { file: 'image-2.png', width: 8192, height: 4096, bytes: 1 }];
+    expect(switchBackground(sky, 'image', two, null)?.background).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+    });
+    expect(switchBackground(sky, 'image', two, config.background)?.background).toBe(
+      config.background,
+    );
+    expect(switchBackground(sky, 'image', two, DEFAULT_SKY)?.background).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+    });
+    expect(switchBackground(sky, 'image', [], null)).toBeNull();
+  });
+});
+
+describe('switchLpBackground', () => {
+  it('種類ごとの既定。同じ種類ならそのまま', () => {
+    expect(switchLpBackground(config, 'solid', uploads)).toBe(config);
+    expect(switchLpBackground(config, 'gradient', uploads)?.lp.background).toEqual({
+      type: 'gradient',
+      from: '#14213D',
+      to: '#3A506B',
+    });
+    expect(switchLpBackground(config, 'blurredPanorama', uploads)?.lp.background).toEqual({
+      type: 'blurredPanorama',
+    });
+    const blurred = switchLpBackground(config, 'blurredPanorama', uploads) as Ar360Config;
+    expect(switchLpBackground(blurred, 'solid', uploads)?.lp).toEqual(config.lp);
+  });
+
+  it('画像は LP の上限に収まる最新のアップロード（無ければ null）', () => {
+    const small = [
+      { file: 'image-2.png', width: 512, height: 512, bytes: 1000 },
+      { file: 'image-3.jpg', width: 8192, height: 4096, bytes: 9_000_000 },
+    ];
+    expect(switchLpBackground(config, 'image', small)?.lp.background).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+      dim: 0.3,
+    });
+    expect(switchLpBackground(config, 'image', [small[1] as never])).toBeNull();
   });
 });

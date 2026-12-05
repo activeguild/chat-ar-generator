@@ -19,6 +19,32 @@
   color: $color-gray-600;
 }
 
+.frameBox {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.pencil {
+  position: absolute;
+  top: rem($spacing-sm);
+  right: rem($spacing-sm);
+  width: rem(36px);
+  height: rem(36px);
+  border: 1px solid $color-gray-200;
+  border-radius: 50%;
+  background: $color-white;
+  color: $color-black;
+  font-size: rem($font-size-xl);
+  cursor: pointer;
+
+  &:disabled {
+    color: $color-gray-200;
+    cursor: default;
+  }
+}
+
 .frame {
   flex: 1;
   min-width: 0;

@@ -98,7 +98,8 @@ describe('projects API', () => {
     expect(body.get('purpose')).toBe('lp');
     const bg = stubFetch(Response.json({ project, image }));
     await addImage('p1', file, 'background');
-    expect((bg.mock.calls[0]?.[1]?.body as FormData).get('purpose')).toBe('background');
+    const sent = bg.mock.calls[0]?.[1]?.body as FormData;
+    expect(sent.get('purpose')).toBe('background');
   });
 
   it('失敗は API の文言とステータスを持つエラーにする', async () => {

@@ -1,7 +1,16 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchProject, fetchShare, sendMessage, uploadImage } from '../../lib/api/projects';
+import { editConfig, editUploads } from '../../../test/editConfig';
+import { stubMatchMedia } from '../../../test/matchMedia';
+import {
+  addImage,
+  confirmEdit,
+  fetchProject,
+  fetchShare,
+  sendMessage,
+  uploadImage,
+} from '../../lib/api/projects';
 import type { ProjectView, Question } from '../../lib/projects/types';
 import { EMPTY_USAGE } from '../../lib/projects/usage';
 import {
@@ -21,6 +30,8 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   fetchShare: vi.fn(),
   sendMessage: vi.fn(),
   uploadImage: vi.fn(),
+  confirmEdit: vi.fn(),
+  addImage: vi.fn(),
 }));
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
@@ -107,6 +118,8 @@ beforeEach(() => {
   vi.mocked(fetchProject).mockReset();
   vi.mocked(sendMessage).mockReset();
   vi.mocked(uploadImage).mockReset();
+  vi.mocked(confirmEdit).mockReset();
+  vi.mocked(addImage).mockReset();
   vi.mocked(fetchShare).mockReset().mockResolvedValue(share);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -768,5 +781,161 @@ describe('ChatScreen', () => {
     expect(console.error).not.toHaveBeenCalled();
     expect(fetchProject).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
+  });
+
+  describe('手で編集する', () => {
+    const published = project({
+      title: '夜の森',
+      config: editConfig,
+      publishedVersion: 2,
+      uploads: editUploads,
+      timeline: [{ kind: 'assistant', text: 'できました' }],
+    });
+    const confirmed = project({
+      ...published,
+      config: { ...editConfig, lp: { ...editConfig.lp, align: 'left' } },
+      publishedVersion: 3,
+      timeline: [
+        { kind: 'assistant', text: 'できました' },
+        { kind: 'user', text: 'LP を手で編集しました' },
+        { kind: 'assistant', text: '受け取りました' },
+      ],
+    });
+
+    async function openLp(initial = published) {
+      stubMatchMedia(true);
+      vi.mocked(fetchProject).mockResolvedValue(initial);
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: 'LP を編集' }));
+      await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    }
+
+    it('鉛筆で開き、確定すると編集画面を隠して返答を待ち、終われば閉じて会話と版を出す', async () => {
+      const reply = deferred<ProjectView>();
+      vi.mocked(confirmEdit).mockReturnValue(reply.promise);
+      await openLp();
+      expect(screen.getByRole('dialog', { name: 'LP の編集' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(confirmEdit).toHaveBeenCalledWith('p1', {
+        target: 'lp',
+        baseVersion: 2,
+        config: confirmed.config,
+      });
+      expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('hidden');
+      expect(screen.getByRole('status')).toHaveTextContent('Claude が考えています…');
+      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeDisabled();
+      reply.resolve(confirmed);
+      expect(await screen.findByText('受け取りました')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+      expect(screen.getByText('LP を手で編集しました')).toHaveClass('bubble', 'user');
+      expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=3');
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('3D の鉛筆で 3D の編集画面を開き、閉じるで閉じる', async () => {
+      stubMatchMedia(true);
+      vi.mocked(fetchProject).mockResolvedValue(published);
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: '3D を編集' }));
+      expect(screen.getByRole('dialog', { name: '3D の編集' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('断られたら（409・400）編集中の内容のまま出し直して文言を出す', async () => {
+      const stale = '編集中に設定が変わりました。開き直してください';
+      vi.mocked(confirmEdit)
+        .mockRejectedValueOnce(new ApiError(stale, 409))
+        .mockRejectedValueOnce(new ApiError('設定に誤りがあります', 400));
+      await openLp();
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      const dialog = await screen.findByRole('dialog', { name: 'LP の編集' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(stale);
+      expect(screen.getByLabelText('揃え')).toHaveValue('left');
+      expect(fetchProject).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('status')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      await waitFor(() =>
+        expect(within(dialog).getByRole('alert')).toHaveTextContent('設定に誤りがあります'),
+      );
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it('通信が途切れても保存されていれば閉じてチャットに文言を出す', async () => {
+      vi.mocked(confirmEdit).mockRejectedValueOnce(new Error('通信が途切れました'));
+      await openLp();
+      vi.mocked(fetchProject).mockResolvedValueOnce(confirmed);
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('通信が途切れました');
+      expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+      expect(screen.getByText('受け取りました')).toBeInTheDocument();
+    });
+
+    it('保存されていない（版が同じ）・確かめられないときは編集画面に文言を出す', async () => {
+      vi.mocked(confirmEdit)
+        .mockRejectedValueOnce(new Error('途切れ 1'))
+        .mockRejectedValueOnce(new Error('途切れ 2'));
+      await openLp();
+      vi.mocked(fetchProject).mockResolvedValueOnce(published);
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      const dialog = await screen.findByRole('dialog', { name: 'LP の編集' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('途切れ 1');
+      vi.mocked(fetchProject).mockRejectedValueOnce(new Error('取れない'));
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('途切れ 2'));
+      expect(confirmEdit).toHaveBeenCalledTimes(2);
+    });
+
+    it('他の送信の返答を待っている間は確定を送らない', async () => {
+      const reply = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      await openLp();
+      const input = screen.getByLabelText('メッセージ');
+      fireEvent.change(input, { target: { value: 'a' } });
+      fireEvent.submit(input.closest('form') as HTMLFormElement);
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(confirmEdit).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: 'LP の編集' })).not.toHaveAttribute('hidden');
+      reply.resolve(published);
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    });
+
+    it('編集画面から足した画像はプロジェクトに入り、確定は開いたときの版で送る', async () => {
+      const added = { file: 'image-3.png', width: 64, height: 64, bytes: 10 };
+      vi.mocked(addImage).mockResolvedValue({
+        project: { ...published, publishedVersion: 5, uploads: [...editUploads, added] },
+        image: added,
+      });
+      vi.mocked(confirmEdit).mockResolvedValue(confirmed);
+      await openLp();
+      await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
+      await userEvent.upload(
+        screen.getByLabelText('背景の画像をアップロード'),
+        new File(['x'], 'a.png', { type: 'image/png' }),
+      );
+      expect(addImage).toHaveBeenCalledWith('p1', expect.any(File), 'lp');
+      await waitFor(() => expect(screen.getByLabelText('背景の画像')).toHaveValue('image-3.png'));
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(vi.mocked(confirmEdit).mock.calls[0]?.[1]).toMatchObject({
+        baseVersion: 2,
+        config: { lp: { background: { type: 'image', file: 'image-3.png', dim: 0.3 } } },
+      });
+    });
+
+    it('書き出す前・設定が無いときは鉛筆を出さず、続けられないプロジェクトでは押せない', async () => {
+      stubMatchMedia(true);
+      vi.mocked(fetchProject).mockResolvedValue(
+        project({ ...published, config: null, timeline: [{ kind: 'assistant', text: 'x' }] }),
+      );
+      const { unmount } = render(<ChatScreen projectId="p1" />);
+      await screen.findByText('x');
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+      unmount();
+      vi.mocked(fetchProject).mockResolvedValue({ ...published, blockedReason: '続けられません' });
+      render(<ChatScreen projectId="p1" />);
+      expect(await screen.findByRole('button', { name: 'LP を編集' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: '3D を編集' })).toBeDisabled();
+    });
   });
 });

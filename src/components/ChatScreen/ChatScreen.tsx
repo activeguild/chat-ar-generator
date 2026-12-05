@@ -4,17 +4,23 @@ import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
+  addImage,
+  confirmEdit,
   fetchProject,
   fetchShare,
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
-import { LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../../lib/ar360/images';
+import type { Ar360Config } from '../../lib/ar360/config';
+import { IMAGE_MESSAGES, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
+import type { EditTarget } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
-import type { ProjectView, TimelineItem } from '../../lib/projects/types';
+import type { ProjectView, TimelineItem, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
+import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { ImageCard } from '../ImageCard/ImageCard';
+import type { ImagePurpose } from '../ImagePicker/ImagePicker';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
@@ -22,10 +28,9 @@ import { UsageSummary } from '../UsageSummary/UsageSummary';
 import styles from './ChatScreen.module.scss';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
-export const BAD_IMAGE = 'JPEG か PNG の 10 MB 以下の画像を選んでください';
+export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
 export const MAX_LP_IMAGE_BYTES = LP_IMAGE_LIMITS.bytes;
-export const LP_BAD_IMAGE =
-  'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください';
+export const LP_BAD_IMAGE = IMAGE_MESSAGES.lpImage;
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
@@ -84,6 +89,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
+  // version は開いたときの書き出しの版（確定のときに、その間に設定が変わっていないかをサーバーが確かめる）
+  const [editing, setEditing] = useState<{
+    target: EditTarget;
+    version: number;
+    config: Ar360Config;
+  } | null>(null);
+  const [editHidden, setEditHidden] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
   const inFlight = useRef(false);
 
@@ -236,6 +250,54 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     });
   };
 
+  const openEditor = (target: EditTarget, version: number, config: Ar360Config) => {
+    setEditing({ target, version, config });
+    setEditHidden(false);
+    setEditError(null);
+  };
+
+  /** 編集画面の「確定」。保存・書き出しと Claude の返答が終わるまで編集画面を隠し、チャットで待つ */
+  const confirmEditor = async (target: EditTarget, config: Ar360Config, baseVersion: number) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    setEditError(null);
+    setEditHidden(true);
+    try {
+      setProject(await confirmEdit(projectId, { target, baseVersion, config }));
+      setEditing(null);
+    } catch (cause) {
+      console.error(cause);
+      const message = messageOf(cause);
+      // 400・409 は保存されていない。それ以外（通信の途切れなど）は保存されたかを確かめる
+      if (!(cause instanceof ApiError && (cause.status === 400 || cause.status === 409))) {
+        const latest = await fetchProject(projectId).catch((refetch: unknown) => {
+          console.error(refetch);
+          return null;
+        });
+        if (latest !== null && latest.publishedVersion > baseVersion) {
+          setProject(latest);
+          setEditing(null);
+          setError(message);
+          return;
+        }
+      }
+      setEditError(message);
+      setEditHidden(false);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  /** 編集画面から画像を足す（Claude には送らない） */
+  const addEditorImage = async (file: File, purpose: ImagePurpose): Promise<UploadedImage> => {
+    const added = await addImage(projectId, file, purpose);
+    setProject(added.project);
+    return added.image;
+  };
+
   const onFile = (input: HTMLInputElement) => {
     const file = input.files?.[0];
     // 同じファイルを選び直しても change が起きるよう、選択を空に戻す
@@ -272,6 +334,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const pending = project.pendingQuestion;
   const thinking = busy || project.waiting;
   const locked = thinking || project.blockedReason !== null;
+  const { config, publishedVersion } = project;
   return (
     <SplitLayout
       chat={(collapseButton) => (
@@ -371,7 +434,31 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         </section>
       )}
       preview={
-        <PreviewPanel projectId={project.id} version={project.publishedVersion} share={share} />
+        <>
+          <PreviewPanel
+            projectId={project.id}
+            version={project.publishedVersion}
+            share={share}
+            onEdit={
+              config !== null ? (target) => openEditor(target, publishedVersion, config) : undefined
+            }
+            editDisabled={locked}
+          />
+          {editing !== null && (
+            <EditorOverlay
+              key={editing.target}
+              projectId={project.id}
+              target={editing.target}
+              config={editing.config}
+              uploads={project.uploads}
+              hidden={editHidden}
+              error={editError}
+              onClose={() => setEditing(null)}
+              onConfirm={(config) => void confirmEditor(editing.target, config, editing.version)}
+              onUpload={addEditorImage}
+            />
+          )}
+        </>
       }
     />
   );

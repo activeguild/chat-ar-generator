@@ -1,0 +1,75 @@
+@use "../../styles/variables" as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-md);
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block {
+  display: flex;
+  gap: rem($spacing-xs);
+  align-items: center;
+}
+
+.blockName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: rem($spacing-xs) rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    color: $color-primary;
+  }
+}
+
+.icon {
+  width: rem(32px);
+  height: rem(32px);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    color: $color-gray-200;
+    cursor: default;
+  }
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.error {
+  margin: 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}

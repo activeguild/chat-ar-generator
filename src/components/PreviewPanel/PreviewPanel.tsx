@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
+import { useWideScreen } from '../../lib/useWideScreen';
 import styles from './PreviewPanel.module.scss';
 
 type Props = {
@@ -7,6 +9,10 @@ type Props = {
   /** 書き出した回数。0 ならまだページが無い。変わるとプレビューを読み直す */
   version: number;
   share: ShareInfo | null;
+  /** 鉛筆のボタンで編集画面を開く。渡さなければ鉛筆を出さない */
+  onEdit?: (target: EditTarget) => void;
+  /** 鉛筆を押せない（返答待ち・続けられないプロジェクト） */
+  editDisabled?: boolean;
 };
 
 type View = 'lp' | 'experience' | 'both';
@@ -19,8 +25,24 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
-export function PreviewPanel({ projectId, version, share }: Props) {
+export function PreviewPanel({ projectId, version, share, onEdit, editDisabled = false }: Props) {
   const [view, setView] = useState<View>('both');
+  const wide = useWideScreen();
+  // 幅 768px 未満（スマホ）では編集しない
+  const pencil = (target: EditTarget, label: string) =>
+    onEdit !== undefined &&
+    wide && (
+      <button
+        type="button"
+        className={styles.pencil}
+        aria-label={label}
+        title={label}
+        disabled={editDisabled}
+        onClick={() => onEdit(target)}
+      >
+        ✎
+      </button>
+    );
   const src = `/ar/${projectId}/?v=${version}`;
   return (
     <section className={styles.panel} aria-label="プレビュー">
@@ -43,22 +65,28 @@ export function PreviewPanel({ projectId, version, share }: Props) {
           </fieldset>
           <div className={styles.frames}>
             {view !== 'experience' && (
-              <iframe
-                key={`lp-${version}`}
-                className={styles.frame}
-                title="LP のプレビュー"
-                src={src}
-                allow={ALLOW}
-              />
+              <div className={styles.frameBox}>
+                <iframe
+                  key={`lp-${version}`}
+                  className={styles.frame}
+                  title="LP のプレビュー"
+                  src={src}
+                  allow={ALLOW}
+                />
+                {pencil('lp', 'LP を編集')}
+              </div>
             )}
             {view !== 'lp' && (
-              <iframe
-                key={`experience-${version}`}
-                className={styles.frame}
-                title="体験画面のプレビュー"
-                src={`${src}&mode=experience`}
-                allow={ALLOW}
-              />
+              <div className={styles.frameBox}>
+                <iframe
+                  key={`experience-${version}`}
+                  className={styles.frame}
+                  title="体験画面のプレビュー"
+                  src={`${src}&mode=experience`}
+                  allow={ALLOW}
+                />
+                {pencil('scene', '3D を編集')}
+              </div>
             )}
           </div>
         </>

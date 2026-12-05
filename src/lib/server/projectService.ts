@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Ar360Config, parseAr360Config } from '../ar360/config';
-import { type ImageLimits, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../ar360/images';
+import { IMAGE_MESSAGES, type ImageLimits, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../ar360/images';
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, imageError, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
@@ -20,9 +20,9 @@ const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code
 export const SERVICE_MESSAGES = {
   notFound: 'プロジェクトが見つかりません',
   busy: '前の返答を待っています',
-  badImage: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
+  badImage: IMAGE_MESSAGES.badImage,
   tooLarge: '画像は 8192×4096 画素以下にしてください',
-  lpImage: 'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
+  lpImage: IMAGE_MESSAGES.lpImage,
   staleQuestion: 'この質問にはもう答えられません',
   unreadable: 'このプロジェクトは読み込めません',
   notPublished: 'まだ設定を書き出していません',

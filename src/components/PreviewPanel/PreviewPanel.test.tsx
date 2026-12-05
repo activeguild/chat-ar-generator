@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { stubMatchMedia } from '../../../test/matchMedia';
 import { PreviewPanel } from './PreviewPanel';
 
 const share = {
@@ -38,7 +39,8 @@ describe('PreviewPanel', () => {
       );
       expect(f).toHaveClass('frame');
     }
-    expect(frames[0]?.parentElement).toHaveClass('frames');
+    expect(frames[0]?.parentElement).toHaveClass('frameBox');
+    expect(frames[0]?.parentElement?.parentElement).toHaveClass('frames');
     expect(screen.queryByText('スマホで開く')).toBeNull();
   });
 
@@ -123,5 +125,58 @@ describe('PreviewPanel', () => {
   it('公開できているときは理由を出さない', () => {
     render(<PreviewPanel projectId="p1" version={1} share={share} />);
     expect(screen.queryByText(/公開できていません/)).toBeNull();
+  });
+
+  describe('鉛筆のボタン', () => {
+    it('LP と体験画面の右上に出し、押すとそれぞれの編集を開く', async () => {
+      stubMatchMedia(true);
+      const onEdit = vi.fn();
+      render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={onEdit} />);
+      const lp = screen.getByRole('button', { name: 'LP を編集' });
+      const scene = screen.getByRole('button', { name: '3D を編集' });
+      expect(lp).toHaveClass('pencil');
+      expect(lp.parentElement?.querySelector('iframe')?.title).toBe('LP のプレビュー');
+      expect(scene.parentElement?.querySelector('iframe')?.title).toBe('体験画面のプレビュー');
+      expect(lp).toHaveAttribute('type', 'button');
+      expect(lp).toHaveAttribute('title', 'LP を編集');
+      expect(lp).toBeEnabled();
+      await userEvent.click(lp);
+      expect(onEdit).toHaveBeenLastCalledWith('lp');
+      await userEvent.click(scene);
+      expect(onEdit).toHaveBeenLastCalledWith('scene');
+    });
+
+    it('出ている方にだけ出す', async () => {
+      stubMatchMedia(true);
+      render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={() => {}} />);
+      await userEvent.click(screen.getByRole('button', { name: 'LP' }));
+      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '3D を編集' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: '体験画面' }));
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+      expect(screen.getByRole('button', { name: '3D を編集' })).toBeInTheDocument();
+    });
+
+    it('押せないときは disabled', () => {
+      stubMatchMedia(true);
+      const onEdit = vi.fn();
+      render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={onEdit} editDisabled />);
+      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: '3D を編集' })).toBeDisabled();
+    });
+
+    it('幅 768px 未満・編集できない（onEdit なし）・書き出す前は出さない', () => {
+      const media = stubMatchMedia(false);
+      const { rerender } = render(
+        <PreviewPanel projectId="p1" version={2} share={null} onEdit={() => {}} />,
+      );
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+      media.set(true);
+      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeInTheDocument();
+      rerender(<PreviewPanel projectId="p1" version={2} share={null} />);
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+      rerender(<PreviewPanel projectId="p1" version={0} share={null} onEdit={() => {}} />);
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+    });
   });
 });

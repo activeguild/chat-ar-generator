@@ -10,6 +10,12 @@ export const UPLOAD_LIMITS: ImageLimits = { bytes: 10 * MB, width: 8192, height:
 /** LP に使う画像の上限（LP は体験の前に開くので、重い画像で始まりを遅らせない） */
 export const LP_IMAGE_LIMITS: ImageLimits = { bytes: 5 * MB, width: 4096, height: 4096 };
 
+/** 送る前に画面で断るときの文言（サーバーが断るときと同じ） */
+export const IMAGE_MESSAGES = {
+  badImage: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
+  lpImage: 'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
+} as const;
+
 export function withinLimits(image: UploadedImage, limits: ImageLimits): boolean {
   return (
     image.bytes <= limits.bytes && image.width <= limits.width && image.height <= limits.height
