@@ -1,10 +1,11 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Ar360Config } from '../ar360/config';
+import { type Ar360Config, parseAr360Config } from '../ar360/config';
 import { type ImageLimits, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../ar360/images';
 import { publishAr360 } from '../ar360/publish';
-import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
+import { type AgentDeps, imageError, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
+import type { EditTarget } from '../chat/edit';
 import { imageInfo } from '../images/imageInfo';
 import {
   createProjectStore,
@@ -24,7 +25,12 @@ export const SERVICE_MESSAGES = {
   lpImage: 'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
   staleQuestion: 'この質問にはもう答えられません',
   unreadable: 'このプロジェクトは読み込めません',
+  notPublished: 'まだ設定を書き出していません',
+  staleEdit: '編集中に設定が変わりました。開き直してください',
 } as const;
+
+/** 編集画面の「確定」。baseVersion は編集を始めたときの書き出しの版、config は未検証の設定 */
+export type EditRequest = { target: EditTarget; baseVersion: number; config: unknown };
 
 export type ServiceResult<T> =
   | { ok: true; value: T }
@@ -96,11 +102,9 @@ export function createProjectService(options: ServiceOptions) {
     return reason === null ? loaded : { ok: false, status: 409, error: reason };
   }
 
-  /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
-  async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
-    const id = record.id;
-    // 画像の背景は、Claude が設定で指した画像（アップロード済みかはエージェントが確かめる）を使う
-    const publish = (config: Ar360Config) =>
+  /** 設定を output/<ID>/ に書き出す。設定が指す画像（アップロード済みかは呼び出し側が確かめる）を一緒に置く */
+  function publisher(id: string) {
+    return (config: Ar360Config) =>
       publishAr360({
         config,
         outputDir: store.outputDir(id),
@@ -108,6 +112,12 @@ export function createProjectService(options: ServiceOptions) {
         threeDir: options.threeDir,
         assetPath: (file) => store.assetPath(id, file),
       });
+  }
+
+  /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
+  async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
+    const id = record.id;
+    const publish = publisher(id);
     const checkpoint = async (r: ProjectRecord) => {
       await store.save(r);
     };
@@ -205,6 +215,36 @@ export function createProjectService(options: ServiceOptions) {
           { kind: 'upload', image, questionId },
         );
         return { ok: true, value: { project } };
+      });
+    },
+
+    /**
+     * 編集画面で手で直した設定を確定する。検証して書き出し・保存してから、Claude に知らせる
+     * （Claude の呼び出しが失敗しても、編集は書き出し済みのまま残り、知らせは再送できる）
+     */
+    edit(id: string, request: EditRequest): Promise<ServiceResult<ProjectView>> {
+      return locked(id, async () => {
+        const loaded = await loadForTurn(id);
+        if (!loaded.ok) return loaded;
+        const record = loaded.value;
+        const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
+        if (record.config === null) return reject(SERVICE_MESSAGES.notPublished);
+        // 開いている間に別のタブで Claude が書き出し直していたら、古い設定で上書きしない
+        if (request.baseVersion !== record.publishedVersion) {
+          return { ok: false, status: 409, error: SERVICE_MESSAGES.staleEdit };
+        }
+        const parsed = parseAr360Config(request.config);
+        if (!parsed.ok) return reject(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
+        const config = parsed.config;
+        const missing = imageError(config, record.uploads);
+        if (missing !== null) return reject(missing);
+        await publisher(id)(config);
+        const version = record.publishedVersion + 1;
+        const project = await advance(
+          { ...record, config, title: config.title, publishedVersion: version },
+          { kind: 'edit', target: request.target, before: record.config, config, version },
+        );
+        return { ok: true, value: project };
       });
     },
 

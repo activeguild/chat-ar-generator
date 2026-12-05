@@ -268,6 +268,145 @@ describe('projectService', () => {
     expect((await service.send(id, { kind: 'start' })).ok).toBe(true);
   });
 
+  /** 画像をアップロードして config で書き出したプロジェクト（版 1） */
+  async function published() {
+    const { id } = await service.create();
+    await service.send(id, { kind: 'start' });
+    createMessage.mockResolvedValueOnce(
+      reply([{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: config }], 'tool_use'),
+    );
+    await service.upload(id, png(4096, 2048), null);
+    createMessage.mockClear();
+    return id;
+  }
+
+  describe('edit（手で編集して確定）', () => {
+    const edited: Ar360Config = {
+      ...config,
+      title: '星の森',
+      lp: { ...config.lp, textColor: '#FFFFFF' },
+    };
+
+    it('検証して書き出し、版を上げて保存し、Claude に知らせて返答を受け取る', async () => {
+      const id = await published();
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: '受け取りました' }]));
+      const result = await service.edit(id, { target: 'lp', baseVersion: 1, config: edited });
+      expect(result.ok).toBe(true);
+      const project = result.ok ? result.value : null;
+      expect(project?.config).toEqual(edited);
+      expect(project?.title).toBe('星の森');
+      expect(project?.publishedVersion).toBe(2);
+      expect(project?.waiting).toBe(false);
+      expect(project?.timeline.slice(-2)).toEqual([
+        { kind: 'user', text: 'LP を手で編集しました' },
+        { kind: 'assistant', text: '受け取りました' },
+      ]);
+      // 依頼の引数は会話の配列そのもの（後から返答が足される）なので、最後のユーザーの発言を見る
+      const sent = createMessage.mock.calls[0]?.[0].messages.findLast((m) => m.role === 'user')
+        ?.content as { text: string }[];
+      expect(sent.at(-1)?.text).toContain('変わった項目: title、lp.textColor');
+      expect(sent.at(-1)?.text).toContain('（バージョン 2）');
+      expect(await readFile(join(service.outputDir(id), 'index.html'), 'utf8')).toContain(
+        '<title>星の森</title>',
+      );
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.config).toEqual(edited);
+    });
+
+    it('Claude の呼び出しが失敗しても、編集は保存・書き出し済みのまま再送できる', async () => {
+      const id = await published();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      createMessage.mockRejectedValueOnce(new Error('network'));
+      const result = await service.edit(id, { target: 'scene', baseVersion: 1, config: edited });
+      expect(result.ok && result.value.needsRetry).toBe(true);
+      expect(result.ok && result.value.publishedVersion).toBe(2);
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.config).toEqual(edited);
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: 'はい' }]));
+      const retried = await service.send(id, { kind: 'retry' });
+      const resent = createMessage.mock.calls[1]?.[0].messages.findLast((m) => m.role === 'user')
+        ?.content as { text: string }[];
+      expect(resent.at(-1)?.text).toContain('3D を手で編集し、確定しました');
+      expect(retried.ok && retried.value.needsRetry).toBe(false);
+    });
+
+    it('編集を始めた版が古ければ 409 で保存しない', async () => {
+      const id = await published();
+      expect(SERVICE_MESSAGES.staleEdit).toBe('編集中に設定が変わりました。開き直してください');
+      for (const baseVersion of [0, 2]) {
+        expect(await service.edit(id, { target: 'lp', baseVersion, config: edited })).toEqual({
+          ok: false,
+          status: 409,
+          error: SERVICE_MESSAGES.staleEdit,
+        });
+      }
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.config).toEqual(config);
+      expect(createMessage).not.toHaveBeenCalled();
+    });
+
+    it('まだ書き出していなければ 400', async () => {
+      const { id } = await service.create();
+      expect(await service.edit(id, { target: 'lp', baseVersion: 0, config })).toEqual({
+        ok: false,
+        status: 400,
+        error: 'まだ設定を書き出していません',
+      });
+    });
+
+    it('設定の誤り・アップロードしていない画像は 400 で理由を返し、保存しない', async () => {
+      const id = await published();
+      const bad = await service.edit(id, {
+        target: 'lp',
+        baseVersion: 1,
+        config: { ...config, title: '' },
+      });
+      expect(bad.ok).toBe(false);
+      expect(!bad.ok && bad.status).toBe(400);
+      expect(!bad.ok && bad.error).toMatch(/^設定に誤りがあります:\ntitle: /);
+      const missing = await service.edit(id, {
+        target: 'scene',
+        baseVersion: 1,
+        config: { ...config, background: { type: 'image', file: 'image-9.png' } },
+      });
+      expect(missing).toEqual({
+        ok: false,
+        status: 400,
+        error: '設定に誤りがあります:\n背景の画像 image-9.png はアップロードされていません',
+      });
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.publishedVersion).toBe(1);
+      expect(createMessage).not.toHaveBeenCalled();
+    });
+
+    it('無いプロジェクトは 404。返答待ちのあいだは 409', async () => {
+      expect(
+        await service.edit('00000000-0000-4000-8000-000000000000', {
+          target: 'lp',
+          baseVersion: 1,
+          config,
+        }),
+      ).toMatchObject({ ok: false, status: 404 });
+      const id = await published();
+      let release = () => {};
+      createMessage.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(reply([{ type: 'text', text: 'はい' }]));
+          }),
+      );
+      const pending = service.send(id, { kind: 'text', text: '森' });
+      await vi.waitFor(() => expect(createMessage).toHaveBeenCalled());
+      expect(await service.edit(id, { target: 'lp', baseVersion: 1, config: edited })).toEqual({
+        ok: false,
+        status: 409,
+        error: SERVICE_MESSAGES.busy,
+      });
+      release();
+      await pending;
+    });
+  });
+
   it('画像を保存して Claude に伝え、その画像で書き出せる', async () => {
     const { id } = await service.create();
     await service.send(id, { kind: 'start' });

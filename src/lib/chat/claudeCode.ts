@@ -20,6 +20,7 @@ import {
   uploadMessage,
   uploadNotice,
 } from './agent';
+import { editBubble, editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
 
@@ -86,6 +87,14 @@ function closeQuestion(record: ProjectRecord, answer: string | null): Question |
   return question;
 }
 
+/** 出ている質問を答えずに閉じ、そのことを Claude に伝える前置き（質問が無ければ空） */
+function skipNote(record: ProjectRecord): string {
+  const skipped = closeQuestion(record, null);
+  return skipped === null
+    ? ''
+    : `（ユーザーは質問「${skipped.text}」には答えず、次のメッセージを送りました）\n`;
+}
+
 /** 入力をタイムラインに記録し、Claude Code に送る文を返す */
 function promptFor(record: ProjectRecord, input: TurnInput): string {
   switch (input.kind) {
@@ -121,13 +130,11 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
         return answerPrompt(question, uploadAnswer(image));
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
-      const skipped = closeQuestion(record, null);
-      const note =
-        skipped === null
-          ? ''
-          : `（ユーザーは質問「${skipped.text}」には答えず、次のメッセージを送りました）\n`;
-      return `${note}${uploadMessage(image)}`;
+      return `${skipNote(record)}${uploadMessage(image)}`;
     }
+    case 'edit':
+      record.timeline.push({ kind: 'user', text: editBubble(input.target) });
+      return `${skipNote(record)}${editMessage(input.target, input.before, input.config, input.version)}`;
     case 'retry':
       if (!record.needsRetry || record.retryPrompt === null) {
         throw new TurnInputError('やり直す返答はありません');

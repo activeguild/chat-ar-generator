@@ -1,5 +1,8 @@
 import { z } from 'zod';
+import type { Ar360Config } from '../ar360/config';
 import type { TurnInput } from '../chat/agent';
+import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
+import type { EditRequest } from '../server/projectService';
 import type { ProjectSummary, ProjectView } from './types';
 
 const MessageRequestSchema = z.discriminatedUnion('kind', [
@@ -24,6 +27,25 @@ export type MessageRequest = z.infer<typeof MessageRequestSchema>;
 export function parseMessageRequest(value: unknown): Exclude<TurnInput, { kind: 'upload' }> | null {
   const result = MessageRequestSchema.safeParse(value);
   return result.success ? result.data : null;
+}
+
+const EditRequestSchema = z
+  .object({
+    target: z.enum(EDIT_TARGETS),
+    baseVersion: z.number().int().min(0),
+    // 設定の中身はサービスが設定の検証で確かめ、誤りを項目ごとに返す
+    config: z.unknown(),
+  })
+  .strict();
+
+/** POST /api/projects/<ID>/edit の本文（編集画面の「確定」） */
+export type EditRequestBody = { target: EditTarget; baseVersion: number; config: Ar360Config };
+
+export function parseEditRequest(value: unknown): EditRequest | null {
+  const result = EditRequestSchema.safeParse(value);
+  if (!result.success) return null;
+  const { target, baseVersion, config } = result.data;
+  return { target, baseVersion, config };
 }
 
 export type ErrorResponse = { error: string };

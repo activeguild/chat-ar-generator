@@ -21,6 +21,7 @@ import {
   uploadMessage,
   WITHDRAWN,
 } from './agent';
+import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { TOOLS } from './tools';
 
@@ -926,6 +927,55 @@ describe('runTurn', () => {
       ],
     });
     expect(JSON.stringify(refused.history)).not.toContain('だめな答え');
+  });
+
+  it('手で編集した知らせを送る。質問が出ていれば答えずに次へ進んだことにする', async () => {
+    const edited = { ...config, title: '星の森' };
+    const { deps: d, calls } = deps([message([text('受け取りました')])]);
+    const result = await runTurn(
+      { ...questionedProject(), config, publishedVersion: 2 },
+      { kind: 'edit', target: 'lp', before: config, config: edited, version: 2 },
+      d,
+    );
+    expect(calls[0]?.messages.at(-1)?.content).toEqual([
+      { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+      { type: 'tool_result', tool_use_id: 'toolu_q', content: UNANSWERED },
+      { type: 'text', text: editMessage('lp', config, edited, 2) },
+    ]);
+    expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: null });
+    expect(result.timeline.slice(1)).toEqual([
+      { kind: 'user', text: 'LP を手で編集しました' },
+      { kind: 'assistant', text: '受け取りました' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.needsRetry).toBe(false);
+  });
+
+  it('手で編集した知らせは、質問が無ければ文だけを送る', async () => {
+    const { deps: d, calls } = deps([message([text('はい')])]);
+    await runTurn(
+      greeted(),
+      { kind: 'edit', target: 'scene', before: null, config, version: 1 },
+      d,
+    );
+    expect(calls[0]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: editMessage('scene', null, config, 1) }],
+    });
+  });
+
+  it('手で編集した知らせの後に断られても、知らせの文は残す（設定は書き出し済みの事実のため）', async () => {
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(
+      greeted(),
+      { kind: 'edit', target: 'lp', before: null, config, version: 1 },
+      d,
+    );
+    expect(refused.history.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'text', text: editMessage('lp', null, config, 1) }],
+    });
+    expect(refused.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.refusal });
   });
 
   it('アップロードを伝えた後に断られても、アップロードを伝える文は残す', async () => {

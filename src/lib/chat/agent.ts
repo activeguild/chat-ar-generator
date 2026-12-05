@@ -12,6 +12,7 @@ import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { formatAnswer } from './a2ui';
+import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
@@ -35,6 +36,14 @@ export type TurnInput =
   | { kind: 'answer'; questionId: string; choices: string[]; text: string }
   /** questionId は画像のカードから送ったときの質問の ID。チャット欄の「画像を添付」からなら null */
   | { kind: 'upload'; image: UploadedImage; questionId: string | null }
+  /** 編集画面で手で編集して確定した。設定は書き出し済みで、version はその版。before は編集前の設定 */
+  | {
+      kind: 'edit';
+      target: EditTarget;
+      before: Ar360Config | null;
+      config: Ar360Config;
+      version: number;
+    }
   | { kind: 'retry' };
 
 export type AgentDeps = {
@@ -161,6 +170,11 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return [...takePending(record, UNANSWERED), { type: 'text', text: uploadMessage(image) }];
     }
+    case 'edit': {
+      record.timeline.push({ kind: 'user', text: editBubble(input.target) });
+      const text = editMessage(input.target, input.before, input.config, input.version);
+      return [...takePending(record, UNANSWERED), { type: 'text', text }];
+    }
     case 'retry':
       if (!record.needsRetry) throw new TurnInputError('やり直す返答はありません');
       return [];
@@ -265,7 +279,10 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
     // 発言はいつもブロックの配列で保存している
     const content = (message.content as BetaContentBlockParam[]).flatMap(
       (block): BetaContentBlockParam[] => {
-        if (block.type === 'text') return ours.has(block.text) ? [block] : [];
+        // 手で編集した知らせも、書き出し済みの事実を伝えるこちらの文なので残す
+        if (block.type === 'text') {
+          return ours.has(block.text) || isEditMessage(block.text) ? [block] : [];
+        }
         if (block.type === 'tool_result' && block.tool_use_id === answerId) {
           if (uploaded.has(block.content)) {
             keptAnswer = true;

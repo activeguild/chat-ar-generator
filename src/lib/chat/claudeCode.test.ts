@@ -20,6 +20,7 @@ import {
   type ClaudeCodeSdk,
   runClaudeCodeTurn,
 } from './claudeCode';
+import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 
 const config: Ar360Config = {
@@ -441,6 +442,38 @@ describe('runClaudeCodeTurn', () => {
     const plain = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project({ sessionId: 's1' }), upload, deps(plain.sdk));
     expect(plain.calls[0]?.prompt).toBe(uploadMessage(image));
+  });
+
+  it('手で編集した知らせを送る。質問が出ていれば答えなかったことも伝える', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('受け取りました'), success));
+    const edited = { ...config, title: '星の森' };
+    const edit = {
+      kind: 'edit',
+      target: 'scene',
+      before: config,
+      config: edited,
+      version: 3,
+    } as const;
+    const result = await runClaudeCodeTurn(
+      { ...asked, config: edited, publishedVersion: 3 },
+      edit,
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(
+      `（ユーザーは質問「時間帯は？」には答えず、次のメッセージを送りました）\n${editMessage('scene', config, edited, 3)}`,
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question, answer: null },
+      { kind: 'user', text: '3D を手で編集しました' },
+      { kind: 'assistant', text: '受け取りました' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.needsRetry).toBe(false);
+    expect(result.retryPrompt).toBe(calls[0]?.prompt);
+
+    const plain = fakeSdk(() => reply(text('はい'), success));
+    await runClaudeCodeTurn(project({ sessionId: 's1' }), edit, deps(plain.sdk));
+    expect(plain.calls[0]?.prompt).toBe(editMessage('scene', config, edited, 3));
   });
 
   it('画像のカードからのアップロードは、その質問への回答として送る', async () => {

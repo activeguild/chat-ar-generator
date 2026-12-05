@@ -1,4 +1,5 @@
 import type {
+  EditRequestBody,
   MessageRequest,
   ProjectListResponse,
   ProjectResponse,
@@ -85,6 +86,16 @@ export async function sendMessage(id: string, message: MessageRequest): Promise<
   const body = await request<ProjectResponse>(
     `/api/projects/${id}/messages`,
     json(message),
+    TURN_TIMEOUT_MS,
+  );
+  return body.project;
+}
+
+/** 編集画面の「確定」。手で直した設定を書き出し、Claude にも知らせる（Claude の返答まで待つ） */
+export async function confirmEdit(id: string, edit: EditRequestBody): Promise<ProjectView> {
+  const body = await request<ProjectResponse>(
+    `/api/projects/${id}/edit`,
+    json(edit),
     TURN_TIMEOUT_MS,
   );
   return body.project;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMessageRequest } from './requests';
+import { parseEditRequest, parseMessageRequest } from './requests';
 
 describe('parseMessageRequest', () => {
   it('開始・再送・書き込み・回答を受け付ける', () => {
@@ -29,5 +29,30 @@ describe('parseMessageRequest', () => {
     expect(parseMessageRequest({ ...answer, text: 'a'.repeat(100_001) })).toBeNull();
     expect(parseMessageRequest({ ...answer, text: 'a'.repeat(100_000) })).not.toBeNull();
     expect(parseMessageRequest(null)).toBeNull();
+  });
+});
+
+describe('parseEditRequest', () => {
+  it('対象・版・設定を受け付ける（設定の中身はここでは見ない）', () => {
+    expect(parseEditRequest({ target: 'lp', baseVersion: 0, config: { x: 1 } })).toEqual({
+      target: 'lp',
+      baseVersion: 0,
+      config: { x: 1 },
+    });
+    expect(parseEditRequest({ target: 'scene', baseVersion: 3, config: null })).toEqual({
+      target: 'scene',
+      baseVersion: 3,
+      config: null,
+    });
+  });
+
+  it('知らない対象・負や小数の版・余分な項目は null', () => {
+    expect(parseEditRequest({ target: 'ui', baseVersion: 1, config: {} })).toBeNull();
+    expect(parseEditRequest({ target: 'lp', baseVersion: -1, config: {} })).toBeNull();
+    expect(parseEditRequest({ target: 'lp', baseVersion: 1.5, config: {} })).toBeNull();
+    expect(parseEditRequest({ target: 'lp', baseVersion: '1', config: {} })).toBeNull();
+    expect(parseEditRequest({ target: 'lp', baseVersion: 1, config: {}, x: 1 })).toBeNull();
+    expect(parseEditRequest({ baseVersion: 1, config: {} })).toBeNull();
+    expect(parseEditRequest(null)).toBeNull();
   });
 });

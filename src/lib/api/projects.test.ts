@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
+  confirmEdit,
   createProject,
   fetchProject,
   fetchProjects,
@@ -52,6 +53,19 @@ describe('projects API', () => {
     expect(init?.method).toBe('POST');
     expect(init?.headers).toEqual({ 'content-type': 'application/json' });
     expect(init?.body).toBe('{"kind":"text","text":"a"}');
+  });
+
+  it('確定は edit に JSON で送り、Claude の返答まで待つ', async () => {
+    const fetchMock = stubFetch(Response.json({ project }));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const edit = { target: 'lp', baseVersion: 2, config: { title: 'a' } } as never;
+    await expect(confirmEdit('p1', edit)).resolves.toEqual(project);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/edit');
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toEqual({ 'content-type': 'application/json' });
+    expect(init?.body).toBe('{"target":"lp","baseVersion":2,"config":{"title":"a"}}');
+    expect(timeout).toHaveBeenCalledWith(TURN_TIMEOUT_MS);
   });
 
   it('画像はフォームの file で送る。画像のカードからなら questionId も付ける', async () => {
