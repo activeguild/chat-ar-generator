@@ -182,8 +182,14 @@ export function startAr360(THREE, config) {
           e.preventDefault();
           el.blur();
         }
-        // 開始ボタンの上で空白を打っても押したことにしない
-        if (e.key === ' ') e.stopPropagation();
+        // 開始ボタンの上で空白を打っても押したことにしない。ボタンは空白を押下として扱い文字を入れないので、自分で入れる
+        if (e.key === ' ') {
+          e.stopPropagation();
+          if (el.matches('button')) {
+            e.preventDefault();
+            document.execCommand('insertText', false, ' ');
+          }
+        }
       });
     }
     if (editor.focus && editable[0]) {

@@ -291,6 +291,10 @@ body.pano video {
   opacity: 0.85;
   font-size: 0.95rem;
 }
+/* 文の改行（設定の \n）をそのまま改行として出す */
+.intro p.lead {
+  white-space: pre-line;
+}
 .lp-list {
   padding-left: 1.3em;
   text-align: left;
@@ -415,10 +419,6 @@ body.complete #done {
 
 .editing-selected [contenteditable]:focus {
   outline: none;
-}
-
-p.lead[contenteditable] {
-  white-space: pre-wrap;
 }
 
 .editing-grip {

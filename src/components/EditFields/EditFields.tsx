@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import styles from './EditFields.module.scss';
 
 type FieldProps = { label: string; errors?: string[] };
@@ -79,6 +79,9 @@ export function NumberField({
   max: number;
   step: number;
 }) {
+  // 打ちかけの文字。空や「-」だけの途中（値は ''）を親が捨てても、欄を元の値へ戻さない。
+  // 数として読めるものは親の値（範囲で止めたもの）を出す
+  const [empty, setEmpty] = useState(false);
   return (
     <Field {...field}>
       {(id, describedBy) => (
@@ -89,10 +92,14 @@ export function NumberField({
           min={min}
           max={max}
           step={step}
-          value={Number.isNaN(value) ? '' : value}
+          value={empty || Number.isNaN(value) ? '' : value}
           aria-invalid={describedBy !== undefined}
           aria-describedby={describedBy}
-          onChange={(e) => onChange(e.target.value === '' ? Number.NaN : Number(e.target.value))}
+          onChange={(e) => {
+            setEmpty(e.target.value === '');
+            onChange(e.target.value === '' ? Number.NaN : Number(e.target.value));
+          }}
+          onBlur={() => setEmpty(false)}
         />
       )}
     </Field>

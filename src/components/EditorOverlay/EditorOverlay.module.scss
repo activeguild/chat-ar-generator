@@ -67,7 +67,8 @@
   flex: none;
   flex-direction: column;
   gap: rem($spacing-md);
-  width: rem(300px);
+  // 768px 前後でも中央のキャンバスが潰れないよう、狭い画面では細くする
+  width: min(rem(300px), 22vw);
   min-height: 0;
   overflow-y: auto;
 }

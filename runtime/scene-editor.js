@@ -46,7 +46,8 @@ sun.position.set(5, 10, 4);
 scene.add(sun);
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
-camera.position.set(9, 9, 12);
+// 半径 20 m の円が入るくらい引いて見下ろす（寄るのはホイールで）
+camera.position.set(16, 26, 36);
 
 // 床（目の高さから EYE_HEIGHT 下）のグリッドと、距離の下限・上限の円
 const floorY = -EYE_HEIGHT;

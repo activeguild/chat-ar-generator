@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CheckField,
@@ -75,6 +76,47 @@ describe('NumberField', () => {
     expect(input).toHaveValue(null);
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription('数にしてください');
+  });
+});
+
+// 空・「-」だけの途中の値を捨て、範囲で止める親（3D の位置の欄と同じ使い方）
+function Clamped() {
+  const [value, setValue] = useState(5);
+  return (
+    <NumberField
+      label="Z"
+      value={value}
+      min={-20}
+      max={20}
+      step={0.1}
+      onChange={(v) => {
+        if (!Number.isNaN(v)) setValue(Math.min(v, 20));
+      }}
+    />
+  );
+}
+
+describe('NumberField の打ちかけの値', () => {
+  it('空にした途中は元の値へ戻さず、続けて打った値を渡す。外れたら親の値を出す', () => {
+    render(<Clamped />);
+    const input = screen.getByLabelText('Z');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input).toHaveValue(null);
+    fireEvent.change(input, { target: { value: '-4' } });
+    expect(input).toHaveValue(-4);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue(-4);
+  });
+
+  it('親が値を変えたら（範囲で止めた）、その値を出す', () => {
+    render(<Clamped />);
+    const input = screen.getByLabelText('Z');
+    fireEvent.change(input, { target: { value: '30' } });
+    expect(input).toHaveValue(20);
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(input).toHaveValue(7);
   });
 });
 
