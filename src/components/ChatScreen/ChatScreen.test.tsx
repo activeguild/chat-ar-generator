@@ -449,7 +449,7 @@ describe('ChatScreen', () => {
 
     it('LP の画像に使えない種類・5 MB を超える画像は送らずに文言を出す（カードは残す）', async () => {
       vi.mocked(fetchProject).mockResolvedValue(asked);
-      vi.mocked(uploadImage).mockResolvedValue(started);
+      vi.mocked(uploadImage).mockResolvedValue(asked);
       render(<ChatScreen projectId="p1" />);
       const input = await screen.findByLabelText('依頼された画像');
       await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
@@ -468,6 +468,10 @@ describe('ChatScreen', () => {
       Object.defineProperty(exact, 'size', { value: MAX_LP_IMAGE_BYTES });
       await userEvent.upload(input, exact);
       expect(uploadImage).toHaveBeenCalledWith('p1', exact, 'toolu_card');
+      await waitFor(() => expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled());
+      const jpeg = new File(['a'], 'ok.jpg', { type: 'image/jpeg' });
+      await userEvent.upload(input, jpeg);
+      await waitFor(() => expect(uploadImage).toHaveBeenCalledWith('p1', jpeg, 'toolu_card'));
       expect(MAX_LP_IMAGE_BYTES).toBe(5 * 1024 * 1024);
     });
 

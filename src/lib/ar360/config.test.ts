@@ -439,6 +439,12 @@ describe('parseAr360Config', () => {
       expect(errors(lp({ blocks: [] }))).toEqual(['lp.blocks: 1 個以上にしてください']);
     });
 
+    it('画像の名前が違うときは、アップロードした画像の名前にするよう返す', () => {
+      expect(errors(lp({ background: { type: 'image', file: 'a.jpg', dim: 0 } }))).toEqual([
+        'lp.background.file: アップロードした画像の名前（例 image-1.jpg）にしてください',
+      ]);
+    });
+
     it('開始ボタンはちょうど 1 つ', () => {
       const message = 'lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください';
       expect(errors(lp({ blocks: [{ type: 'howTo' }] }))).toEqual([message]);

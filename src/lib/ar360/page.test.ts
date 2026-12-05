@@ -97,6 +97,9 @@ describe('renderAr360Page の LP', () => {
     expect(
       Array.from(doc.querySelectorAll('#start .lp-list li')).map((li) => li.textContent),
     ).toEqual(['1 つめ', '2 つめ']);
+    expect(doc.querySelector('#start .lp-list')?.outerHTML).toBe(
+      '<ul class="lp-list"><li>1 つめ</li><li>2 つめ</li></ul>',
+    );
     expect(doc.querySelector('.lp-spacer')?.getAttribute('aria-hidden')).toBe('true');
     expect(doc.getElementById('go')?.textContent).toBe('探しに行く');
     // スクリプトを読み終えるまでは押せない（押しても何も起きないため）
