@@ -126,6 +126,12 @@ export function startAr360(THREE, config) {
   const note = $('note');
   const features = config.features;
   const total = config.objects.length;
+  // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
+  const editor = config.editor ?? null;
+  // 編集画面へ、選んだ部品・動かしたオブジェクト・見ていた向きを知らせる
+  function tellEditor(message) {
+    window.parent.postMessage({ source: 'ar360-editor', ...message }, '*');
+  }
 
   // ---------- 3D の基本 ----------
   const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
@@ -263,6 +269,7 @@ export function startAr360(THREE, config) {
       mesh.userData.index = i;
       items.push({
         deg,
+        editAzimuth: deg,
         baseY: place.height,
         color,
         holder,
@@ -388,11 +395,18 @@ export function startAr360(THREE, config) {
   const gl = $('gl');
   let down = null;
   gl.addEventListener('pointerdown', (e) => {
-    down = { x: e.clientX, y: e.clientY, yaw, pitch };
+    // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
+    const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
+    down = { x: e.clientX, y: e.clientY, yaw, pitch, item: picked };
+    if (picked !== null) selectItem(picked, true);
     gl.setPointerCapture(e.pointerId);
   });
   gl.addEventListener('pointermove', (e) => {
     if (!down || mode !== 'drag') return;
+    if (down.item !== null) {
+      dragItem(down.item, e.clientX, e.clientY);
+      return;
+    }
     const k = 0.25 * DEG;
     yaw = down.yaw - (e.clientX - down.x) * k;
     pitch = Math.max(-80 * DEG, Math.min(80 * DEG, down.pitch - (e.clientY - down.y) * k));
@@ -400,15 +414,55 @@ export function startAr360(THREE, config) {
   gl.addEventListener('pointerup', (e) => {
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    const item = down.item;
     down = null;
+    if (editor) {
+      if (item !== null && moved >= 4) {
+        const o = items[item];
+        tellEditor({ type: 'move', index: item, azimuth: o.editAzimuth, height: o.baseY });
+      } else if (item === null && moved >= 4) {
+        tellEditor({ type: 'view', yaw: yaw / DEG, pitch: pitch / DEG });
+      }
+      return;
+    }
     if (moved < 8) tap(e.clientX, e.clientY);
   });
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  function tap(x, y) {
+  function rayAt(x, y) {
     ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+  }
+  function pick(x, y) {
+    rayAt(x, y);
+    const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
+    return hit ? hit.object.userData.index : null;
+  }
+  // 指の先の方角へ、同じ水平の距離のまま動かす（高さは見上げ・見下ろしの角度から決める）
+  function dragItem(index, x, y) {
+    rayAt(x, y);
+    const d = ray.ray.direction;
+    const horizontal = Math.hypot(d.x, d.z);
+    if (horizontal < 0.05) return;
+    const o = items[index];
+    const dist = config.placements[index].distance;
+    const az = (((Math.atan2(d.x, -d.z) / DEG) % 360) + 360) % 360;
+    o.editAzimuth = Math.round(az * 10) / 10;
+    o.baseY = Math.round(Math.max(-2, Math.min(5, (d.y / horizontal) * dist)) * 10) / 10;
+    const rad = o.editAzimuth * DEG;
+    o.holder.position.x = Math.sin(rad) * dist;
+    o.holder.position.z = -Math.cos(rad) * dist;
+  }
+  function selectItem(index, notify) {
+    items.forEach((o, i) => {
+      o.mat.emissiveIntensity = i === index ? 0.6 : 0.15;
+    });
+    if (notify) tellEditor({ type: 'select', index });
+  }
+
+  function tap(x, y) {
+    rayAt(x, y);
     const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
     if (!hit) {
       const d = ray.ray.direction;
@@ -816,7 +870,8 @@ export function startAr360(THREE, config) {
       }
     }
     scene.updateMatrixWorld();
-    if (features.findGame) {
+    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）
+    if (features.findGame && !editor) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
@@ -920,9 +975,38 @@ export function startAr360(THREE, config) {
 
   buildObjects();
 
+  if (editor?.mode === 'lp') {
+    // LP の部品を押したら、その部品を選ぶ（開始ボタンも選ぶだけで、体験は始めない）
+    const intro = document.querySelector('#start .intro');
+    const parts = intro ? Array.from(intro.children) : [];
+    parts[editor.selected ?? -1]?.classList.add('editing-selected');
+    intro?.addEventListener(
+      'click',
+      (e) => {
+        const index = parts.findIndex((el) => el.contains(e.target));
+        if (index < 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        tellEditor({ type: 'select', index });
+      },
+      true,
+    );
+    // 押せない状態のボタンはクリックが届かないので、押せるようにしておく（体験は始めない）
+    $('go').disabled = false;
+    return;
+  }
+
   // チャット画面の「体験画面」のプレビューは LP を飛ばし、カメラ・センサーの許可を求めずに
   // 360 度背景とドラッグで始める（PC のプレビューで許可のダイアログを出さないため）
-  if (new URLSearchParams(window.location.search).get('mode') === 'experience') {
+  if (
+    editor?.mode === 'scene' ||
+    new URLSearchParams(window.location.search).get('mode') === 'experience'
+  ) {
+    if (editor?.view) {
+      yaw = editor.view.yaw * DEG;
+      pitch = editor.view.pitch * DEG;
+    }
+    if (editor?.selected != null) selectItem(editor.selected, false);
     document.body.classList.add('nocam');
     const mCam = $('mCam');
     if (mCam) mCam.disabled = true;

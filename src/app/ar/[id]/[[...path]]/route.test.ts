@@ -42,4 +42,31 @@ describe('GET /ar/<ID>/...', () => {
     expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await response.text()).toBe('Not Found');
   });
+
+  it('書き出していないアップロード画像は、プロジェクトのアセットから返す（編集画面のプレビュー用）', async () => {
+    const assets = join(root, 'data', 'projects', ID, 'assets');
+    await mkdir(assets, { recursive: true });
+    await writeFile(join(assets, 'image-2.png'), 'png-from-assets');
+    await writeFile(join(root, 'output', ID, 'image-1.png'), 'png-from-output');
+    await writeFile(join(assets, 'image-1.png'), 'old');
+    const fromAssets = await get(`/ar/${ID}/image-2.png`);
+    expect(fromAssets.status).toBe(200);
+    expect(fromAssets.headers.get('content-type')).toBe('image/png');
+    expect(await fromAssets.text()).toBe('png-from-assets');
+    // 書き出したものがあればそちら
+    expect(await (await get(`/ar/${ID}/image-1.png`)).text()).toBe('png-from-output');
+    // 画像の名前でないもの・無い画像は 404
+    await writeFile(join(assets, 'ar360.js'), 'x');
+    expect((await get(`/ar/${ID}/ar360.js`)).status).toBe(404);
+    expect((await get(`/ar/${ID}/image-3.jpg`)).status).toBe(404);
+    await writeFile(join(assets, 'image-4.jpg'), 'jpg');
+    expect((await get(`/ar/${ID}/image-4.jpg`)).headers.get('content-type')).toBe('image/jpeg');
+    // ID でないフォルダは読まない
+    expect((await get('/ar/x/image-2.png')).status).toBe(404);
+  });
+
+  it('アセットを読めないとき（無い以外）は投げる', async () => {
+    await mkdir(join(root, 'data', 'projects', ID, 'assets', 'image-5.png'), { recursive: true });
+    await expect(get(`/ar/${ID}/image-5.png`)).rejects.toThrow();
+  });
 });

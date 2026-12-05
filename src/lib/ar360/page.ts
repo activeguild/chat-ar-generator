@@ -106,8 +106,20 @@ function lpBlocks(config: Ar360Config): string[] {
   return blocks.map((block, i) => blockHtml(block, config, i === first ? 'h1' : 'h2'));
 }
 
+/** 編集画面のプレビューで組み立てるときの指定（書き出すページには付けない） */
+export type PageEditor = {
+  /** ランタイム・three.js・画像を読む場所（例 /ar/<ID>/）。srcdoc で表示するので相対では読めない */
+  base: string;
+  /** lp = LP の部品を押して選ぶ、scene = 体験画面でオブジェクトを選んで動かす */
+  mode: 'lp' | 'scene';
+  /** 3D のプレビューで見ていた向き（組み立て直しても同じ向きから始める） */
+  view: { yaw: number; pitch: number } | null;
+  /** 選んでいるオブジェクトの番号 */
+  selected: number | null;
+};
+
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
-export function renderAr360Page(config: Ar360Config): string {
+export function renderAr360Page(config: Ar360Config, editor?: PageEditor): string {
   const { features, lp } = config;
   const total = config.objects.length;
   const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
@@ -125,14 +137,23 @@ export function renderAr360Page(config: Ar360Config): string {
     `lp-font-${lp.font}`,
     `lp-btn-${lp.buttonRadius}`,
   ].join(' ');
-  const runtimeConfig = { ...config, placements: placeObjects(config.objects, config.layout) };
+  const placements = placeObjects(config.objects, config.layout);
+  const runtimeConfig =
+    editor === undefined
+      ? { ...config, placements }
+      : {
+          ...config,
+          placements,
+          editor: { mode: editor.mode, view: editor.view, selected: editor.selected },
+        };
+  const base = editor === undefined ? '' : `<base href="${escapeHtml(editor.base)}">\n`;
 
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${escapeHtml(config.title)}</title>
+${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
 <link rel="stylesheet" href="./ar360.css">
 </head>

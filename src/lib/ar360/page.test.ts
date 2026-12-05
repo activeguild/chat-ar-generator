@@ -353,3 +353,35 @@ describe('renderAr360Page の読み込み', () => {
     expect(JSON.parse(json).description).toBe('</script><script>alert(1)</script>');
   });
 });
+
+describe('renderAr360Page の編集用', () => {
+  const editor = {
+    base: '/ar/p1/',
+    mode: 'scene' as const,
+    view: { yaw: 30, pitch: -10 },
+    selected: 1,
+  };
+
+  it('ファイルを読む場所を base で指定し、編集の指定を設定に入れる', () => {
+    const html = renderAr360Page(config, editor);
+    const doc = parse(html);
+    expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/p1/');
+    expect(html.indexOf('<base href="/ar/p1/">')).toBeLessThan(html.indexOf('./ar360.css'));
+    const json = JSON.parse(doc.getElementById('ar-config')?.textContent ?? '');
+    expect(json.editor).toEqual({ mode: 'scene', view: { yaw: 30, pitch: -10 }, selected: 1 });
+    expect(json.placements).toEqual(placeObjects(config.objects, config.layout));
+  });
+
+  it('base の記号は属性の外に出ない', () => {
+    const doc = parse(renderAr360Page(config, { ...editor, base: '/ar/"><script>x</script>/' }));
+    expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/"><script>x</script>/');
+    expect(doc.querySelectorAll('script')).toHaveLength(2);
+  });
+
+  it('編集用でなければ base も editor も無い', () => {
+    const html = renderAr360Page(config);
+    expect(html).not.toContain('<base');
+    const json = JSON.parse(parse(html).getElementById('ar-config')?.textContent ?? '');
+    expect(json).not.toHaveProperty('editor');
+  });
+});

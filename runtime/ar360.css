@@ -391,3 +391,13 @@ body.complete #done {
     }
   }
 }
+
+/* チャット画面の編集画面で選んでいる LP の部品 */
+.editing-selected {
+  outline: 3px dashed #2e6be5;
+  outline-offset: 4px;
+}
+
+.intro > * {
+  cursor: default;
+}
