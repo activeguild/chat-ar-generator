@@ -32,9 +32,13 @@ function shown() {
   const json = /<script type="application\/json" id="ar-config">(.*?)<\/script>/.exec(html)?.[1];
   return JSON.parse(json as string);
 }
-function post(data: unknown, source: Window | null = frame().contentWindow) {
+function post(
+  data: unknown,
+  source: Window | null = frame().contentWindow,
+  origin = window.location.origin,
+) {
   act(() => {
-    window.dispatchEvent(new MessageEvent('message', { data, source }));
+    window.dispatchEvent(new MessageEvent('message', { data, source, origin }));
   });
 }
 const from = (message: object) => ({ source: 'ar360-editor', ...message });
@@ -159,6 +163,7 @@ describe('EditorOverlay', () => {
     setup();
     post(from({ type: 'select', index: 1 }), window);
     post(from({ type: 'select', index: 1 }), null);
+    post(from({ type: 'select', index: 1 }), frame().contentWindow, 'https://evil.example');
     post({ source: 'other', type: 'select', index: 1 });
     post(null);
     post(from({ type: 'select', index: 3 }));

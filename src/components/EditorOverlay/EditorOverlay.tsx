@@ -86,6 +86,7 @@ export function EditorOverlay({
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source === null || event.source !== frame.current?.contentWindow) return;
+      if (event.origin !== window.location.origin) return;
       const data = event.data as Record<string, unknown> | null;
       if (data?.source !== 'ar360-editor') return;
       if (data.type === 'select') {

@@ -130,7 +130,8 @@ export function startAr360(THREE, config) {
   const editor = config.editor ?? null;
   // 編集画面へ、選んだ部品・動かしたオブジェクト・見ていた向きを知らせる
   function tellEditor(message) {
-    window.parent.postMessage({ source: 'ar360-editor', ...message }, '*');
+    // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
+    window.parent.postMessage({ source: 'ar360-editor', ...message }, window.origin);
   }
 
   // ---------- 3D の基本 ----------
