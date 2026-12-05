@@ -63,6 +63,9 @@ describe('EditorOverlay', () => {
     expect(screen.queryByRole('navigation', { name: '一覧' })).toBeNull();
     expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
     expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    // 開いた直後は、捨てるかの確認も断られた文言も出さない
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('LP: 一覧で選んで右で直すとキャンバスが変わり、確定で編集中の設定を渡す', async () => {

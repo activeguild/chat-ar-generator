@@ -227,6 +227,11 @@ describe('LpLayers', () => {
     // 3 番目（開始ボタン）の下半分 = 末尾
     dragOver(rows[2] as HTMLElement, 130);
     expect(rows[2]).toHaveAttribute('data-drop', 'after');
+    expect(rows[0]).not.toHaveAttribute('data-drop');
+    expect(rows[1]).not.toHaveAttribute('data-drop');
+    // ちょうど真ん中は下半分（その部品の後ろ）
+    dragOver(rows[2] as HTMLElement, 120);
+    expect(rows[2]).toHaveAttribute('data-drop', 'after');
     // 3 番目の上半分 = 開始ボタンの前
     dragOver(rows[2] as HTMLElement, 110);
     expect(rows[2]).toHaveAttribute('data-drop', 'before');
@@ -273,10 +278,75 @@ describe('LpLayers', () => {
     expect(again[2]).toHaveAttribute('data-drop', 'before');
     fireEvent.dragEnd(again[0] as HTMLElement);
     for (const row of blockList()) expect(row).not.toHaveAttribute('data-drop');
+    // やめた後は、ドラッグしていないので線を出さない
+    dragOver(again[1] as HTMLElement, 110);
+    expect(again[1]).not.toHaveAttribute('data-drop');
     // ドラッグしていないとき・落とす場所が決まる前に落としても何もしない
     fireEvent.drop(again[1] as HTMLElement);
     fireEvent.dragStart(again[0] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
     fireEvent.drop(again[1] as HTMLElement);
     expect(names()).toEqual(['文: 本文', '開始ボタン: 始める', '見出し: 夜の森']);
+  });
+
+  it('ドラッグ中の dragover は既定の動作を止め、落とせるようにする', () => {
+    render(<Harness />);
+    const rows = blockList();
+    const box = { top: 100, height: 40 } as DOMRect;
+    for (const row of rows) vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(box);
+    fireEvent.dragStart(rows[0] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    const event = createEvent.dragOver(rows[1] as HTMLElement);
+    Object.defineProperty(event, 'clientY', { value: 110 });
+    fireEvent(rows[1] as HTMLElement, event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('自分の場所（自分の上半分）に落としても変わらない。落とした後はドラッグしていない', () => {
+    render(<Harness />);
+    const rows = blockList();
+    const box = { top: 100, height: 40 } as DOMRect;
+    for (const row of rows) vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(box);
+    fireEvent.dragStart(rows[1] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    dragOver(rows[1] as HTMLElement, 110);
+    fireEvent.drop(rows[1] as HTMLElement);
+    expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '開始ボタン: 始める']);
+    expect(latestSelected).toBeNull();
+    dragOver(rows[0] as HTMLElement, 110);
+    expect(rows[0]).not.toHaveAttribute('data-drop');
+  });
+
+  it('消したら、同じ番号（最後の部品なら新しい最後）の部品を選ぶ', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'heading', text: '見出し', size: 'large' },
+          { type: 'button', text: '始める' },
+          { type: 'text', text: '本文' },
+        ])}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '3 番目を削除' }));
+    expect(names()).toEqual(['見出し: 見出し', '開始ボタン: 始める']);
+    expect(latestSelected).toBe(1);
+    expect(screen.getByRole('group', { name: '2 番目: 開始ボタン' })).toBeInTheDocument();
+  });
+
+  it('3 つのうち最初を消したら、新しい最初の部品を選ぶ', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: '1 番目を削除' }));
+    expect(names()).toEqual(['文: 本文', '開始ボタン: 始める']);
+    expect(latestSelected).toBe(0);
+  });
+
+  it('部品ごとの誤りは一覧に出さない（並びの誤りだけを出す）', () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'text', text: '' },
+          { type: 'button', text: '始める' },
+        ])}
+      />,
+    );
+    const nav = screen.getByRole('navigation', { name: '部品の一覧' });
+    expect(within(nav).queryByText('1 文字以上にしてください')).toBeNull();
   });
 });

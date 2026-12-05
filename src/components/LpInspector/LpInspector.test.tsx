@@ -257,4 +257,81 @@ describe('LpInspector', () => {
     render(<Harness startSelected={9} />);
     expect(screen.queryByRole('group', { name: /番目/ })).toBeNull();
   });
+
+  it('部品の欄の選択肢と、文言・代わりの文の誤り（それぞれの欄の説明に出す）', async () => {
+    const longAlt = 'あ'.repeat(61);
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'heading', text: '見出し', size: 'large' },
+          { type: 'text', text: '文' },
+          { type: 'list', items: ['一', '二'] },
+          { type: 'button', text: '始める' },
+          { type: 'image', file: 'image-2.png', width: 'medium', rounded: false, alt: longAlt },
+          { type: 'logo', file: 'image-2.png', alt: longAlt },
+          { type: 'spacer', size: 'medium' },
+        ])}
+      />,
+    );
+    const open = async (index: number) => {
+      await userEvent.click(blockList()[index]?.querySelector('button') as HTMLElement);
+      return screen.getByRole('group', {
+        name: (name) => name.startsWith(`${index + 1} 番目`),
+      });
+    };
+    const optionTexts = (el: HTMLElement) =>
+      [...el.querySelectorAll('option')].map((o) => o.textContent);
+
+    let group = await open(0);
+    expect(optionTexts(within(group).getByLabelText('大きさ'))).toEqual(['小', '中', '大']);
+
+    group = await open(1);
+    const text = within(group).getByLabelText('文言（300 文字まで）');
+    fireEvent.change(text, { target: { value: '' } });
+    expect(text).toHaveAccessibleDescription('1 文字以上にしてください');
+
+    group = await open(2);
+    expect(within(group).getByLabelText('項目（1 行に 1 つ、6 つ・各 60 文字まで）')).toHaveValue(
+      '一\n二',
+    );
+
+    group = await open(3);
+    const button = within(group).getByLabelText('文言（20 文字まで）');
+    fireEvent.change(button, { target: { value: '' } });
+    expect(button).toHaveAccessibleDescription('1 文字以上にしてください');
+
+    group = await open(4);
+    expect(optionTexts(within(group).getByLabelText('幅'))).toEqual(['小', '中', 'いっぱい']);
+    expect(within(group).getByLabelText('代わりの文（60 文字まで）')).toHaveAccessibleDescription(
+      '60 文字以下にしてください',
+    );
+
+    group = await open(5);
+    expect(within(group).getByLabelText('代わりの文（60 文字まで）')).toHaveAccessibleDescription(
+      '60 文字以下にしてください',
+    );
+
+    group = await open(6);
+    expect(optionTexts(within(group).getByLabelText('大きさ'))).toEqual(['小', '中', '大']);
+  });
+
+  it('全体の見た目の色の誤りは、その欄の説明に出す。背景の種類の欄は、いまの種類を出す', async () => {
+    render(<Harness />);
+    const look = screen.getByRole('group', { name: '全体の見た目' });
+    const kind = within(look).getByLabelText('背景');
+    expect(kind).toHaveValue('solid');
+    expect(within(look).queryByLabelText('背景の画像')).toBeNull();
+    for (const label of ['背景の色', '文字の色', 'ボタンの色']) {
+      const field = within(look).getByLabelText(label);
+      fireEvent.change(field, { target: { value: 'x' } });
+      expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
+    }
+    await userEvent.selectOptions(kind, 'gradient');
+    expect(kind).toHaveValue('gradient');
+    for (const label of ['上の色', '下の色']) {
+      const field = within(look).getByLabelText(label);
+      fireEvent.change(field, { target: { value: 'x' } });
+      expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
+    }
+  });
 });

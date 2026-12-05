@@ -879,10 +879,64 @@ describe('ChatScreen', () => {
       await userEvent.click(screen.getByRole('button', { name: 'LP を編集' }));
       expect(screen.getByLabelText('書体')).toHaveValue('mincho');
       expect(screen.getByLabelText('揃え')).toHaveValue('center');
+      // 開き直した編集画面には、前の断られた文言を出さない
+      expect(
+        within(screen.getByRole('dialog', { name: 'LP の編集' })).queryByRole('alert'),
+      ).toBeNull();
       await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
       vi.mocked(confirmEdit).mockResolvedValueOnce(confirmed);
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
       expect(vi.mocked(confirmEdit).mock.calls[2]?.[1].baseVersion).toBe(3);
+    });
+
+    it('編集画面を開く前は後ろを操作でき、確定を送るとチャットに出ていた文言を消す', async () => {
+      const reply = deferred<ProjectView>();
+      vi.mocked(confirmEdit).mockReturnValue(reply.promise);
+      stubMatchMedia(true);
+      vi.mocked(fetchProject).mockResolvedValue(published);
+      render(<ChatScreen projectId="p1" />);
+      const input = await screen.findByLabelText('添付する画像');
+      const page = document.querySelector('.page') as HTMLElement;
+      expect(page).not.toHaveAttribute('inert');
+      await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
+        applyAccept: false,
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      await userEvent.click(screen.getByRole('button', { name: 'LP を編集' }));
+      await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      reply.resolve(confirmed);
+      expect(await screen.findByText('受け取りました')).toBeInTheDocument();
+    });
+
+    it('確定の返答を待っている間は、チャットからの送信も送らない', async () => {
+      const reply = deferred<ProjectView>();
+      vi.mocked(confirmEdit).mockReturnValue(reply.promise);
+      await openLp();
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      const input = screen.getByLabelText('メッセージ');
+      fireEvent.change(input, { target: { value: 'a' } });
+      fireEvent.submit(input.closest('form') as HTMLFormElement);
+      expect(sendMessage).not.toHaveBeenCalled();
+      reply.resolve(confirmed);
+      expect(await screen.findByText('受け取りました')).toBeInTheDocument();
+    });
+
+    it('断られた後に確定を送り直すと、返答を待つ間に前の文言を残さない', async () => {
+      const reply = deferred<ProjectView>();
+      vi.mocked(confirmEdit)
+        .mockRejectedValueOnce(new ApiError('設定に誤りがあります', 400))
+        .mockReturnValueOnce(reply.promise);
+      await openLp();
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      const dialog = await screen.findByRole('dialog', { name: 'LP の編集' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('設定に誤りがあります');
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(dialog).toHaveAttribute('hidden');
+      expect(dialog).not.toHaveTextContent('設定に誤りがあります');
+      reply.resolve(confirmed);
+      expect(await screen.findByText('受け取りました')).toBeInTheDocument();
     });
 
     it('通信が途切れて、別のタブの書き出しで版が上がっていた（自分の編集ではない）ときは編集画面に文言を出す', async () => {

@@ -63,6 +63,13 @@ describe('GET /ar/<ID>/...', () => {
     expect((await get(`/ar/${ID}/image-4.jpg`)).headers.get('content-type')).toBe('image/jpeg');
     // ID でないフォルダは読まない
     expect((await get('/ar/x/image-2.png')).status).toBe(404);
+    // 番号が 2 桁以上の画像も返す
+    await writeFile(join(assets, 'image-12.png'), 'png-12');
+    expect(await (await get(`/ar/${ID}/image-12.png`)).text()).toBe('png-12');
+    // /ar/<ID>/ の外や、画像の名前の後ろに続きがあるパスは読まない
+    expect((await get(`/x/ar/${ID}/image-2.png`)).status).toBe(404);
+    expect((await get(`/ar/${ID}/image-2.png.txt`)).status).toBe(404);
+    expect((await get(`/ar/${ID}/image-2.pngx`)).status).toBe(404);
   });
 
   it('アセットを読めないとき（無い以外）は投げる', async () => {

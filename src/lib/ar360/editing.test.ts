@@ -350,6 +350,11 @@ describe('switchBackground', () => {
       file: 'image-2.png',
     });
     expect(switchBackground(sky, 'image', [], null)).toBeNull();
+    const three = [...two, { file: 'image-3.jpg', width: 4096, height: 2048, bytes: 1 }];
+    expect(switchBackground(sky, 'image', three, null)?.background).toEqual({
+      type: 'image',
+      file: 'image-3.jpg',
+    });
   });
 });
 
@@ -397,6 +402,9 @@ describe('sameConfig', () => {
     expect(sameConfig(undefined, undefined)).toBe(true);
     expect(sameConfig(undefined, 'undefined')).toBe(false);
     expect(sameConfig('x', 'x')).toBe(true);
+    // 配列の要素の区切り・undefined の要素も区別する
+    expect(sameConfig({ a: [1, 2] }, { a: [12] })).toBe(false);
+    expect(sameConfig({ a: [undefined] }, { a: [] })).toBe(false);
   });
 });
 
@@ -408,6 +416,9 @@ describe('objectPosition / placeObjectAt', () => {
     expect(objectPosition(config, 2)).toEqual({ x: 0, y: 0, z: 6 });
     expect(objectPosition(config, 3)).toEqual({ x: -6, y: 0, z: 0 });
     expect(Object.is(objectPosition(config, 1).z, -0)).toBe(false);
+    // 正面のわずかに左（X が −0.05 未満に丸まらない）でも X は −0 にしない
+    const nearFront = placeObjectAt(config, 0, { x: -0.01, y: 0, z: -6 });
+    expect(Object.is(objectPosition(nearFront, 0).x, 0)).toBe(true);
   });
 
   it('X・Y・Z へ置くと、方角・距離・高さに直して「個別に指定」にする（他は見えている位置のまま）', () => {

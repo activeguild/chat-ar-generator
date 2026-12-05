@@ -407,6 +407,7 @@ describe('renderAr360Page の編集用', () => {
   it('編集用でなければ base も editor も無い', () => {
     const html = renderAr360Page(config);
     expect(html).not.toContain('<base');
+    expect(html).toMatch(/viewport-fit=cover">\n<title>/);
     const json = JSON.parse(parse(html).getElementById('ar-config')?.textContent ?? '');
     expect(json).not.toHaveProperty('editor');
   });

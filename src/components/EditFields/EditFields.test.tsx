@@ -20,6 +20,8 @@ describe('TextField', () => {
     expect(input).toHaveValue('あ');
     expect(input).toHaveAttribute('aria-invalid', 'false');
     expect(input).not.toHaveAttribute('aria-describedby');
+    // 誤りが無いときは、誤りの欄そのものを出さない
+    expect(document.querySelector('.error')).toBeNull();
     await userEvent.type(input, 'い');
     expect(onChange).toHaveBeenLastCalledWith('あい');
     rerender(

@@ -310,4 +310,150 @@ describe('SceneInspector', () => {
     expect(draftErrors(latest, editUploads)).toEqual([]);
     expect(screen.queryByText(/だけ出せます/)).toBeNull();
   });
+
+  it('オブジェクトの色・ラベルの誤りは、その欄の説明に出す', () => {
+    render(<Harness start={object(0)} />);
+    const color = screen.getByLabelText('色');
+    fireEvent.change(color, { target: { value: 'red' } });
+    expect(color).toHaveAccessibleDescription('#RRGGBB の形にしてください');
+    const label = screen.getByLabelText('ラベル（12 文字まで）');
+    fireEvent.change(label, { target: { value: 'あいうえおかきくけこさしす' } });
+    expect(label).toHaveAccessibleDescription('12 文字以下にしてください');
+  });
+
+  it('位置の欄の範囲は、Y が −2〜5 m・X と Z が −20〜20 m。誤りは X・Z に距離、Y に高さの理由を出す', () => {
+    const far: Ar360Config = {
+      ...editConfig,
+      layout: { type: 'manual' },
+      objects: editConfig.objects.map((o, i) =>
+        i === 1
+          ? { ...o, azimuth: 90, distance: 30, height: 9 }
+          : { ...o, azimuth: 0, distance: 6 },
+      ),
+    };
+    render(<Harness initial={far} start={object(1)} />);
+    const x = screen.getByLabelText('X（右が +）');
+    const y = screen.getByLabelText('Y（上が +）');
+    const z = screen.getByLabelText('Z（手前が +）');
+    expect([x, y, z].map((el) => [el.getAttribute('min'), el.getAttribute('max')])).toEqual([
+      ['-20', '20'],
+      ['-2', '5'],
+      ['-20', '20'],
+    ]);
+    expect(x).toHaveAccessibleDescription('20 以下にしてください');
+    expect(z).toHaveAccessibleDescription('20 以下にしてください');
+    expect(y).toHaveAccessibleDescription('5 以下にしてください');
+  });
+
+  it('向きの欄は −180〜180 度。範囲外の向きは、その軸の欄に理由を出す', () => {
+    const turned: Ar360Config = {
+      ...editConfig,
+      objects: editConfig.objects.map((o, i) =>
+        i === 0 ? { ...o, rotation: { x: 0, y: 200, z: 0 } } : o,
+      ),
+    };
+    render(<Harness initial={turned} start={object(0)} />);
+    const ry = screen.getByLabelText('Y の向き');
+    expect(ry).toHaveAttribute('min', '-180');
+    expect(ry).toHaveAttribute('max', '180');
+    expect(ry).toHaveAccessibleDescription('180 以下にしてください');
+    expect(screen.getByLabelText('X の向き')).not.toHaveAccessibleDescription();
+  });
+
+  it('並べ方の距離・広がり・種の誤りは、その欄の説明に出す。他の項目のまとまりは出さない', async () => {
+    render(<Harness start={section('layout')} />);
+    expect(screen.queryByRole('group', { name: '背景' })).toBeNull();
+    expect(screen.queryByRole('group', { name: '体験中の UI' })).toBeNull();
+    const group = screen.getByRole('group', { name: '並べ方' });
+    const distance = within(group).getByLabelText('距離（1〜20 m）');
+    fireEvent.change(distance, { target: { value: '30' } });
+    expect(distance).toHaveAccessibleDescription('20 以下にしてください');
+    fireEvent.change(distance, { target: { value: '8' } });
+    await userEvent.selectOptions(within(group).getByLabelText('並べ方'), 'arc');
+    const width = within(group).getByLabelText('広がり（30〜330 度）');
+    fireEvent.change(width, { target: { value: '400' } });
+    expect(width).toHaveAccessibleDescription('330 以下にしてください');
+    await userEvent.selectOptions(within(group).getByLabelText('並べ方'), 'scatter');
+    const seed = within(group).getByLabelText('ばらつきの種（0〜999999）');
+    fireEvent.change(seed, { target: { value: '-1' } });
+    expect(seed).toHaveAccessibleDescription('0 以上にしてください');
+  });
+
+  it('自動生成の背景の色・方角の誤りは、その欄の説明に出す。並べ方のまとまりは出さない', () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    render(<Harness initial={sky} start={section('background')} />);
+    expect(screen.queryByRole('group', { name: '並べ方' })).toBeNull();
+    const group = screen.getByRole('group', { name: '背景' });
+    expect(within(group).getByLabelText('背景')).toHaveValue('procedural');
+    for (const label of [
+      '空の上',
+      '空の中ほど',
+      '地平線',
+      '遠くの山',
+      '近くの山',
+      '地面',
+      '地面の線',
+    ]) {
+      const field = within(group).getByLabelText(label);
+      fireEvent.change(field, { target: { value: 'x' } });
+      expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
+    }
+    const azimuth = within(group).getByLabelText('太陽・月の方角（0〜359 度）');
+    fireEvent.change(azimuth, { target: { value: '400' } });
+    expect(azimuth).toHaveAccessibleDescription('360 未満にしてください');
+  });
+
+  it('自動生成へ切り替えると、背景の種類の欄も自動生成になる', async () => {
+    render(<Harness start={section('background')} />);
+    const kind = within(screen.getByRole('group', { name: '背景' })).getByLabelText('背景');
+    await userEvent.selectOptions(kind, 'procedural');
+    expect(kind).toHaveValue('procedural');
+  });
+
+  it('アップロードした画像を選んだ後に外から自動生成の背景に戻ったら、自動生成の項目を出す', async () => {
+    const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 9, height: 9, bytes: 1 }));
+    const onChange = vi.fn();
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    const props = {
+      uploads: [] as UploadedImage[],
+      errors: [],
+      originalBackground: null,
+      selection: section('background'),
+      onChange,
+      onUpload,
+    };
+    const { rerender } = render(<SceneInspector config={sky} {...props} />);
+    await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
+    await userEvent.upload(
+      screen.getByLabelText('360 度画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    await vi.waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...sky,
+        background: { type: 'image', file: 'image-1.png' },
+      }),
+    );
+    rerender(<SceneInspector config={sky} {...props} />);
+    expect(screen.getByLabelText('背景')).toHaveValue('procedural');
+    expect(screen.getByLabelText('空の上')).toBeInTheDocument();
+  });
+
+  it('体験中の UI: 「出さない」に戻せる。各欄の理由は、まとめの理由として繰り返さない。機能のまとまりは出さない', async () => {
+    render(<Harness start={section('ui')} />);
+    expect(screen.queryByRole('group', { name: '機能' })).toBeNull();
+    const ui = screen.getByRole('group', { name: '体験中の UI' });
+    const sound = within(ui).getByLabelText('音のボタン');
+    expect([...sound.querySelectorAll('option')].map((o) => o.value)).toEqual([
+      'none',
+      'top',
+      'bottom',
+    ]);
+    await userEvent.selectOptions(sound, 'top');
+    expect(
+      within(ui).getAllByText('音のボタンは立体音響か花火を ON にしたときだけ出せます'),
+    ).toHaveLength(1);
+    await userEvent.selectOptions(sound, 'none');
+    expect(latest.ui.sound).toBe('none');
+  });
 });

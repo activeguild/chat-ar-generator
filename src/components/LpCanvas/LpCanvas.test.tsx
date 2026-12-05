@@ -105,6 +105,9 @@ describe('LpCanvas', () => {
     post(from({ type: 'items', index: 0, items: ['いち', 'に'] }));
     expect(latest.lp.blocks[0]).toEqual({ type: 'list', items: ['いち', 'に'] });
     expect(srcDoc()).toBe(before);
+    // 文字でない行が混ざっていたら書き換えない
+    post(from({ type: 'items', index: 0, items: ['さん', 3] }));
+    expect(latest.lp.blocks[0]).toEqual({ type: 'list', items: ['いち', 'に'] });
   });
 
   it('つまみで並べ替えると、順番を変えて動かした部品を選び、組み直す', () => {
@@ -141,6 +144,7 @@ describe('LpCanvas', () => {
     post(from({ type: 'reorder', from: -1, to: 0 }));
     post(from({ type: 'move', index: 0, azimuth: 10, height: 1 }));
     post(from({ type: 'unknown', index: 1 }));
+    post(from({ type: 'unknown', from: 2, to: 0 }));
     expect(latest).toBe(editConfig);
     expect(latestSelected).toBeNull();
     expect(srcDoc()).toBe(before);

@@ -113,6 +113,8 @@ describe('SceneView', () => {
     await userEvent.click(screen.getByRole('button', { name: '向き' }));
     expect(sentStates(spy).at(-1)).toMatchObject({ selected: 2, mode: 'rotate' });
     expect(screen.getByRole('button', { name: '向き' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '移動' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: '大きさ' })).toHaveAttribute('aria-pressed', 'false');
     // シーンの項目を選んでいるときは、オブジェクトは選ばれていない
     act(() => selectOutside({ kind: 'section', section: 'ui' }));
     expect(sentStates(spy).at(-1)).toMatchObject({ selected: null });
@@ -129,6 +131,11 @@ describe('SceneView', () => {
     expect(latestSelection).toEqual({ kind: 'object', index: 1 });
     post(from({ type: 'select', index: null }));
     expect(latestSelection).toBeNull();
+    post(from({ type: 'select', index: 0 }));
+    expect(latestSelection).toEqual({ kind: 'object', index: 0 });
+    post(from({ type: 'select', index: -1 }));
+    expect(latestSelection).toEqual({ kind: 'object', index: 0 });
+    post(from({ type: 'select', index: null }));
     post(from({ type: 'mode', mode: 'scale' }));
     expect(screen.getByRole('button', { name: '大きさ' })).toHaveAttribute('aria-pressed', 'true');
     post(from({ type: 'mode', mode: 'fly' }));
@@ -188,6 +195,45 @@ describe('SceneView', () => {
     expect(latest.objects[1]).toMatchObject({ height: 1.1, distance: 6, azimuth: 90 });
   });
 
+  it('位置がちょうど 0.05 m 変わったら「個別に指定」にする', () => {
+    render(<Harness />);
+    post(
+      from({
+        type: 'transform',
+        index: 1,
+        position: { x: 6, y: 1, z: 0.05 },
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: 2,
+      }),
+    );
+    expect(latest.layout).toEqual({ type: 'manual' });
+  });
+
+  it('押しただけなら変更を知らせない（選択だけ知らせる）', () => {
+    const onChange = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <SceneView
+        projectId="p1"
+        config={editConfig}
+        selection={null}
+        onSelect={onSelect}
+        onChange={onChange}
+      />,
+    );
+    post(
+      from({
+        type: 'transform',
+        index: 1,
+        position: { x: 6, y: 1, z: 0 },
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: 2,
+      }),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith({ kind: 'object', index: 1 });
+  });
+
   it('形の違う知らせ・3D ビュー以外からの知らせは無視する', () => {
     render(<Harness />);
     const transform = {
@@ -213,6 +259,7 @@ describe('SceneView', () => {
     post(from({ type: 'select', index: 4 }));
     post(from({ type: 'select', index: '1' }));
     post(from({ type: 'unknown' }));
+    post(from({ type: 'unknown', index: 0, azimuth: 10, height: 1 }));
     expect(latest).toBe(editConfig);
     expect(latestSelection).toBeNull();
   });
@@ -222,6 +269,18 @@ describe('SceneView', () => {
     act(() => selectOutside({ kind: 'object', index: 1 }));
     await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
     expect(frame().title).toBe('体験の視点');
+    expect(screen.getByRole('button', { name: '体験の視点' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'グリッド' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    // 体験の視点のページが準備できても、3D ビュー向けの状態は送らない
+    const experienceSpy = spyFrame();
+    post(from({ type: 'ready' }));
+    expect(experienceSpy).not.toHaveBeenCalled();
     expect(frame().getAttribute('srcdoc')).toContain('<base href="/ar/p1/">');
     expect(experience().editor).toEqual({ mode: 'scene', view: null, selected: 1, focus: false });
     for (const tool of within(screen.getByRole('group', { name: '操作' })).getAllByRole('button')) {

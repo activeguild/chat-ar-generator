@@ -46,6 +46,11 @@ describe('changedKeys', () => {
       ),
     ).toEqual(['lp.background']);
   });
+
+  it('null とオブジェクトの入れ替わりは 1 段深くせず、その項目の名前で返す', () => {
+    expect(changedKeys({ a: null }, { a: { b: 1 } })).toEqual(['a']);
+    expect(changedKeys({ a: { b: 1 } }, { a: null })).toEqual(['a']);
+  });
 });
 
 describe('editBubble', () => {

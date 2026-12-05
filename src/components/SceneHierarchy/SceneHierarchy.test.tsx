@@ -94,6 +94,36 @@ describe('SceneHierarchy', () => {
     ).toBeInTheDocument();
   });
 
+  it('ラベルが無いオブジェクトは、形ごとの日本語の名前で並べる', () => {
+    const shapes = [
+      'torusKnot',
+      'icosahedron',
+      'octahedron',
+      'torus',
+      'dodecahedron',
+      'cone',
+      'box',
+      'sphere',
+      'tetrahedron',
+    ] as const;
+    const config: Ar360Config = {
+      ...editConfig,
+      objects: shapes.map((shape) => ({ shape, color: '#FFFFFF', label: '' })),
+    };
+    render(<Harness initial={config} />);
+    expect(objectNames()).toEqual([
+      '1. 結び目',
+      '2. 二十面体',
+      '3. 八面体',
+      '4. ドーナツ',
+      '5. 十二面体',
+      '6. 円すい',
+      '7. 立方体',
+      '8. 球',
+      '9. 四面体',
+    ]);
+  });
+
   it('オブジェクトとシーンの項目を選ぶ（選んだものだけ押された状態になる）', async () => {
     render(<Harness />);
     const second = screen.getByRole('button', { name: '2. 円すい' });
