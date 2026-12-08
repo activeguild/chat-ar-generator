@@ -104,7 +104,10 @@ describe('requiredFromTranscript', () => {
 
   it('サブエージェント（isSidechain）の編集も数える', () => {
     expect(
-      requiredFromTranscript(edit('src/a.ts').replace('{', '{"isSidechain":true,'), PROJECT),
+      requiredFromTranscript(
+        toolUse('Edit', { file_path: 'src/a.ts' }, { isSidechain: true }),
+        PROJECT,
+      ),
     ).toEqual(ALL);
   });
 
