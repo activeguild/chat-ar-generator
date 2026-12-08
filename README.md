@@ -86,6 +86,8 @@ Claude の使用量: チャット画面の見出しの下に、そのプロジ�
 | `pnpm mutation:diff` / `pnpm mutation` | ミューテーションテスト（`origin/main` との差分 / 全体）。生存 1 件で失敗。レポートは `.mutator/report/index.html` |
 | `pnpm build`                           | 本番ビルド（`next build`）                                                                      |
 | `pnpm check`                           | lint → typecheck → test:coverage → build                                                        |
+| `pnpm verify [script...]`              | lint / typecheck / test:coverage / build を 1 つずつ実行し、終了コードと作業ツリーの指紋を `.claude/verification/` に記録（Claude Code の完了前検証が根拠にする） |
+| `pnpm qa:install` / `pnpm qa:check`    | QA 用の Chromium のインストール（初回・Playwright の更新後）と、Playwright・Chromium・対象 URL の確認 |
 
 ### 構成
 

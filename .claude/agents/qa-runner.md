@@ -32,7 +32,7 @@ URL が渡されていない・ローカル（`localhost` / `127.0.0.1`）でな
 
 # 道具
 
-- **Playwright**: Node のスクリプトを証拠の保存先に書いて実行する（`import { chromium } from 'playwright'`）。Bash のヒアドキュメントで作ってよい。Playwright はプロジェクトの依存ではないので、`node -e "require('playwright')"` が失敗する環境では `npx -y playwright@latest install chromium` の要否を呼び出し元に報告して止まる
+- **Playwright**: プロジェクトの devDependency（`package.json` で固定したバージョン）を使う。最初に `pnpm qa:check <対象の URL>` を実行し、playwright の import・Chromium の起動・対象への到達を確かめる。失敗したら `pnpm install --frozen-lockfile` と `pnpm qa:install`（Chromium のインストール）の要否を呼び出し元に報告して止まる（`npx playwright@latest` など、固定していないバージョンを使わない）。Node のスクリプトを証拠の保存先に書いて、プロジェクトのディレクトリから `node` で実行する（`import { chromium } from 'playwright'`）。Bash のヒアドキュメントで作ってよい
 - **API**: `curl -s -i`
 - **失敗の再現**: 通信の失敗・遅延・エラー応答・想定外の本文は Playwright の `page.route()` で作る（例: `/api/health` を 500 にする、応答を遅らせる、abort する）。ブラウザの中で応答を差し替えるだけなので、アプリのコードは変えない
 - **見た目**: スクリーンショットを撮って Read で開き、`design.md` の値（色・余白・サイズ）と照らす。モバイル幅（375px）とデスクトップ幅（1280px）の両方で撮る
@@ -77,3 +77,8 @@ URL が渡されていない・ローカル（`localhost` / `127.0.0.1`）でな
 
 - 実行したコマンド・SQL（項目ごと）と、後始末の結果
 ```
+
+# 報告の共通フォーマット
+
+最後に、`.claude/rules/subagent-report.md` の「子が報告する項目」を、上の報告に続けて**すべて**書く（実行していないものを成功と書かない。終了コードを添える）。
+親はこの報告をそのまま成功にせず、差分と検証コマンドで裏を取る。

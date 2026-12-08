@@ -1,4 +1,9 @@
-// PreToolUse(Bash): 取り返しのつかないコマンドを止める。exit 2 + stderr でブロックされる
+// PreToolUse(Bash): 取り返しのつかないコマンドを止める。exit 2 + stderr でブロックされる。
+//
+// これはセキュリティ境界ではなく、うっかりを止める安全網。シェルの文法（変数展開・エイリアス・eval・スクリプト経由・
+// base64 など）を文字列の検査で完全に解釈することはできない。境界は settings.json の permissions（deny / ask）と
+// sandbox（書き込み先・ネットワークの制限）が担い、このフックはそれと併用する。
+// フック自体が動かないときは settings.json のラッパーが exit 2 にして Bash を止める（危険な操作を通さない）
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { toolInput } from './tool-input.ts';
@@ -63,11 +68,6 @@ const RULES: Rule[] = [
     reason:
       'git reset --hard は禁止されています。変更を退避するなら git stash、ファイルを戻すなら git checkout -- <file> を使ってください。',
   },
-  {
-    pattern: /\brm\s+-[a-zA-Z]*r[a-zA-Z]*\s+(\/|~\/?|\.\/?|\*)(\s|$)/,
-    reason:
-      'ルート・ホーム・カレントの rm -r は禁止されています。消すディレクトリを名前で指定してください（例: rm -rf dist）。',
-  },
   // 改行・`(`・`$(`・バッククォートの後、`time` / `env` / `xargs` の引数、絶対パスで呼ぶ形も止める。
   // `visudo`・`/etc/sudoers`・`sudo-logs` のように、単語の一部になっているものは通す
   {
@@ -76,6 +76,37 @@ const RULES: Rule[] = [
       'sudo は禁止されています。この環境では不要です。文字列を探したいだけなら Grep ツールを使ってください。',
   },
 ];
+
+const RM_REASON =
+  'ルート・ホーム・カレントの rm -r は禁止されています。消すディレクトリを名前で指定してください（例: rm -rf dist）。';
+// -r の後ろに英字以外が続くものは rm の不正なオプション（rm 自体が失敗する）なので数えない
+// rm の前に置ける、コマンドを起動するだけの語（`sudo rm`・`FOO=1 rm`・`xargs rm`・`sh -c rm`）。
+// それ以外（`git rm -r --cached .` の git など）が先頭なら、その rm は別のコマンドの引数なので対象にしない
+const RM_LAUNCHERS = new Set(['sudo', 'env', 'time', 'nohup', 'xargs', 'command', 'exec', 'nice']);
+const SHELLS = new Set(['sh', 'bash', 'zsh']);
+const RM_TARGETS = new Set(['/', '/*', '~', '~/', '~/*', '.', './', './*', '*']);
+
+// 再帰の指定を、`-rf` / `-fr` / `-r -f` / `-R` / `--recursive` のどの書き方でも見つける。
+// 複合コマンド（&& ; | ( ) $() バッククォート 改行）の各部分を別々に見る
+function rmViolation(command: string): string | null {
+  for (const segment of command.split(/&&|\|\|?|;|\n|\(|\)|`|\$\(/)) {
+    const words = [...segment.matchAll(/\S+/g)].map((match) => match[0]);
+    const at = words.findIndex(
+      (word, index) =>
+        !ENV_ASSIGNMENT.test(word) &&
+        !RM_LAUNCHERS.has(word) &&
+        !SHELLS.has(word) &&
+        !(word === '-c' && SHELLS.has(String(words[index - 1]))),
+    );
+    const [command, ...args] = words.slice(at);
+    if (command !== 'rm' && !command?.endsWith('/rm')) continue;
+    const recursive = args.some(
+      (arg) => arg === '--recursive' || /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(arg),
+    );
+    if (recursive && args.some((arg) => RM_TARGETS.has(arg))) return RM_REASON;
+  }
+  return null;
+}
 
 export function currentBranch(): string {
   try {
@@ -169,6 +200,9 @@ export function findViolation(
   const normalized = normalize(command);
   const pushReason = pushViolation(normalized, getBranch);
   if (pushReason) return pushReason;
+
+  const rmReason = rmViolation(normalized);
+  if (rmReason) return rmReason;
 
   const rule = RULES.find(({ pattern }) => pattern.test(normalized));
   return rule ? rule.reason : vercelViolation(normalized);
