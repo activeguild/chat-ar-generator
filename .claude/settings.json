@@ -1,5 +1,11 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(pnpm qa:check)",
+      "Bash(pnpm qa:check http://localhost:3000)",
+      "Bash(node tmp/*/qa-run/*)",
+      "Bash(curl -s http://localhost:3000/api/health)"
+    ],
     "deny": [
       "Bash(sudo *)",
       "Bash(git reset --hard *)",
