@@ -238,12 +238,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>, locked: boolean) => {
-    // 日本語の変換の確定（isComposing）には Enter が使われるので、そのときは送らない
-    if (
-      event.key !== 'Enter' ||
-      !(event.metaKey || event.ctrlKey) ||
-      event.nativeEvent.isComposing
-    ) {
+    // 日本語の変換の確定には Enter が使われるので、そのときは送らない。
+    // Safari は確定の Enter を、変換が終わった後に isComposing なし・keyCode 229 で送る
+    const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || composing) {
       return;
     }
     event.preventDefault();

@@ -6,10 +6,7 @@
 }
 
 .details {
-  display: flex;
-  flex-direction: column;
-  gap: rem($spacing-xs);
-
+  // <details> に display: flex を付けると、古い Chrome・Safari では効かないので、間隔は子の margin で取る
   &[open] > .summary {
     margin-bottom: rem($spacing-xs);
   }
@@ -27,7 +24,7 @@
 }
 
 .note {
-  margin: 0;
+  margin: 0 0 rem($spacing-xs);
 }
 
 .breakdown {

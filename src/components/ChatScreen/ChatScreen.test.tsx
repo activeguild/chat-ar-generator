@@ -353,6 +353,16 @@ describe('ChatScreen', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
+  it('Safari は変換を確定する Enter を isComposing なしの keyCode 229 で送るので、これも送らない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'もり');
+    expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true, keyCode: 229 })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: 'Enter', metaKey: true, keyCode: 229 })).toBe(true);
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('日本語の変換中の Ctrl + Enter は送らない', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     render(<ChatScreen projectId="p1" />);

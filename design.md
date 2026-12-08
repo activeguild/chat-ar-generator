@@ -87,4 +87,5 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 - Do: 新しい操作できる要素には、`globals.scss` の `:focus-visible` を消さずに使う
 - Don't: `.scss` / `.tsx` に色の生値を書く
 - Don't: 不透明度（opacity）で無効や強弱を表す（無効は専用トークン、強弱は Button の 3 段）。例外は、待ち状態の質問カード（`QuestionCard` の `[inert]`）。A2UI の中身に色のトークンを渡せないので、カード全体を薄くしている
+- Don't: `outline: none` を個別に付ける。例外は分割バー（`SplitLayout` の `.divider`）で、リングの代わりに 3px の藍の線を出す
 - Don't: 黒の塗りのボタンを作る（主役は primary、補助は secondary、控えめは ghost）
