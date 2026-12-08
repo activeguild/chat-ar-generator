@@ -12,9 +12,16 @@
   height: rem($size-avatar);
   border: 1px solid $color-gray-200;
   border-radius: 50%;
-  background: $color-white;
-  // キャラクターシートの白い背景のまま、顔が円の中央に来るように切り抜く
-  object-fit: cover;
+  // キャラクターシートの白い背景のまま、顔が円の中央に来るように切り抜く（画像が読めなくても白い円が残る）
+  background: $color-white center / cover no-repeat;
+}
+
+.normal {
+  background-image: url("/character/normal.png");
+}
+
+.thinking {
+  background-image: url("/character/thinking.png");
 }
 
 .content {

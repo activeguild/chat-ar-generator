@@ -49,7 +49,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 - 余白: `$spacing-xs`（4）/ `sm`（8）/ `md`（12）/ `lg`（16）/ `xl`（24）/ `2xl`（40）
 - 角丸: `$radius-button`（8）/ `$radius-card`（12）。丸いボタンは 50%、切り替えのボタンは `$size-touch`
 - 操作の大きさ: `$size-touch`（44px。ボタン・鉛筆・切り替えの高さの最小）
-- アイコン: `$size-avatar`（32px。チャットの Bot のキャラクターの丸いアイコン）
+- アイコン: `$size-avatar`（32px。チャットの Bot のキャラクターの丸いアイコン。装飾なので CSS の背景画像で出す）
 - フォーカス: `$focus-ring-width`（2px）/ `$focus-ring-offset`（2px）。`globals.scss` の `:focus-visible` が全体に効く。個別に `outline: none` にしない
 - 影: `$shadow-card`（カード・吹き出しの浮き。淡い 2 段）
 

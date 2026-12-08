@@ -10,16 +10,17 @@ describe('BotMessage', () => {
       </BotMessage>,
     );
 
-    const icon = container.querySelector('img');
-    expect(icon).toHaveAttribute('src', '/character/normal.png');
-    expect(icon).toHaveAttribute('alt', '');
-    expect(icon).toHaveAttribute('width', '32');
-    expect(icon).toHaveAttribute('height', '32');
-    expect(icon).toHaveClass('avatar');
-    expect(container.firstElementChild).toHaveClass('row');
+    const row = container.firstElementChild;
+    expect(row).toHaveClass('row');
+    const icon = row?.firstElementChild;
+    expect(icon?.tagName).toBe('SPAN');
+    expect(icon?.className).toBe('avatar normal');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(icon).toBeEmptyDOMElement();
     expect(icon?.nextElementSibling).toHaveClass('content');
     expect(icon?.nextElementSibling).toContainElement(screen.getByText('こんにちは'));
-    expect(screen.queryByRole('img')).toBeNull();
+    // 画像が読めないときに、ブラウザが壊れた画像のマークを描かないよう <img> を使わない
+    expect(container.querySelector('img')).toBeNull();
   });
 
   it('考え中の表情を指定すると、考え中のアイコンを出す', () => {
@@ -29,6 +30,6 @@ describe('BotMessage', () => {
       </BotMessage>,
     );
 
-    expect(container.querySelector('img')).toHaveAttribute('src', '/character/thinking.png');
+    expect(container.firstElementChild?.firstElementChild?.className).toBe('avatar thinking');
   });
 });
