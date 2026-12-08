@@ -190,7 +190,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
         options={[
           { value: 'square', label: '四角' },
           { value: 'rounded', label: '角丸' },
-          { value: 'pill', label: '丸い' },
+          { value: 'pill', label: '丸' },
         ]}
         onChange={(buttonRadius) => setLp({ buttonRadius })}
       />

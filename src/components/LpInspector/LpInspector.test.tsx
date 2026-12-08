@@ -199,7 +199,7 @@ describe('LpInspector', () => {
       [...within(look).getByLabelText('ボタンの角').querySelectorAll('option')].map(
         (o) => o.textContent,
       ),
-    ).toEqual(['四角', '角丸', '丸い']);
+    ).toEqual(['四角', '角丸', '丸']);
   });
 
   it('背景: 単色・グラデーション・ぼかし・画像を切り替えて、それぞれの項目を直す', async () => {
