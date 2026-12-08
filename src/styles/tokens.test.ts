@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(new URL('./_variables.scss', import.meta.url), 'utf8');
 
 const color = (name: string): string => {
-  const match = new RegExp(`^\\$${name}: (#[0-9a-f]{6});`, 'm').exec(source);
-  const value = match?.[1];
+  const line = source.split('\n').find((l) => l.startsWith(`$${name}: `));
+  const value = /^\S+: (#[0-9a-f]{6});$/.exec(line ?? '')?.[1];
   if (value === undefined) throw new Error(`トークン $${name} が _variables.scss にない`);
   return value;
 };
