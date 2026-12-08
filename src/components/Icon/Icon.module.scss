@@ -1,0 +1,30 @@
+@use "../../styles/variables" as *;
+
+.icon {
+  flex: none;
+}
+
+.md {
+  width: rem($size-icon);
+  height: rem($size-icon);
+}
+
+.sm {
+  width: rem($size-icon-sm);
+  height: rem($size-icon-sm);
+}
+
+// 待ち状態を示す唯一の動き。視差効果を減らす設定のときは止める
+.spin {
+  animation: spin 1s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

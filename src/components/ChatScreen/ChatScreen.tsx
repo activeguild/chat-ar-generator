@@ -28,6 +28,7 @@ import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type { ProjectView, TimelineItem, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
+import { Icon } from '../Icon/Icon';
 import { ImageCard } from '../ImageCard/ImageCard';
 import type { ImagePurpose } from '../ImagePicker/ImagePicker';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
@@ -346,7 +347,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   }
   if (load.phase === 'failed') {
     return (
-      <p className={styles.status} role="alert">
+      <p className={styles.error} role="alert">
+        <Icon name="alert" />
         {load.message}
       </p>
     );
@@ -367,7 +369,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             <section className={styles.chat} aria-label="チャット">
               <header className={styles.header}>
                 <Link className={styles.back} href="/">
-                  ← 一覧
+                  <Icon name="arrow-left" size="sm" />
+                  一覧
                 </Link>
                 <h1 className={styles.title}>{project.title ?? '無題'}</h1>
                 {collapseButton}
@@ -407,17 +410,20 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               )}
               {thinking && (
                 <p className={styles.status} role="status">
+                  <Icon name="spinner" />
                   Claude が考えています…
                 </p>
               )}
               {error !== null && (
                 <p className={styles.error} role="alert">
+                  <Icon name="alert" />
                   {error}
                 </p>
               )}
               {project.needsRetry && (
                 <Button
                   variant="secondary"
+                  icon="refresh"
                   disabled={locked}
                   onClick={() => void send({ kind: 'retry' })}
                 >
@@ -453,12 +459,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   />
                   <Button
                     variant="secondary"
+                    icon="image"
+                    aria-label="画像を添付"
+                    title="画像を添付"
                     disabled={locked}
                     onClick={() => fileRef.current?.click()}
-                  >
-                    画像を添付
-                  </Button>
-                  <Button type="submit" disabled={locked || draft.trim().length === 0}>
+                  />
+                  <Button type="submit" icon="send" disabled={locked || draft.trim().length === 0}>
                     送信
                   </Button>
                 </div>

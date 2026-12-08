@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createProject, fetchProjects } from '../../lib/api/projects';
 import type { ProjectSummary } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
+import { Icon } from '../Icon/Icon';
 import styles from './ProjectList.module.scss';
 
 const messageOf = (error: unknown) =>
@@ -54,11 +55,16 @@ export function ProjectList() {
 
   return (
     <div className={styles.list}>
-      <Button onClick={() => void create()} disabled={creating}>
+      <Button
+        icon={creating ? 'spinner' : 'plus'}
+        onClick={() => void create()}
+        disabled={creating}
+      >
         {creating ? '作成中…' : '新しい AR を作る'}
       </Button>
       {error !== null && (
         <p className={styles.error} role="alert">
+          <Icon name="alert" />
           {error}
         </p>
       )}

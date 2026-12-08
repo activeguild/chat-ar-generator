@@ -7,6 +7,7 @@ import type { EditTarget } from '../../lib/chat/edit';
 import type { UploadedImage } from '../../lib/projects/types';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
+import { Icon } from '../Icon/Icon';
 import type { ImagePurpose } from '../ImagePicker/ImagePicker';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
 import { LpInspector } from '../LpInspector/LpInspector';
@@ -82,11 +83,17 @@ export function EditorOverlay({
       <header className={styles.header}>
         <h2 className={styles.title}>{TITLES[target]}</h2>
         <div className={styles.actions}>
-          <Button variant="secondary" disabled={uploading} onClick={close}>
-            閉じる
-          </Button>
+          <Button
+            variant="secondary"
+            icon="close"
+            aria-label="閉じる"
+            title="閉じる"
+            disabled={uploading}
+            onClick={close}
+          />
           {wide && (
             <Button
+              icon="check"
               disabled={uploading || !changed || errors.length > 0}
               onClick={() => onConfirm(draft)}
             >
@@ -106,6 +113,7 @@ export function EditorOverlay({
       )}
       {error !== null && (
         <p className={styles.error} role="alert">
+          <Icon name="alert" />
           {error}
         </p>
       )}
@@ -113,6 +121,7 @@ export function EditorOverlay({
         <div className={styles.body}>
           {uploading && (
             <p className={styles.uploading} role="status">
+              <Icon name="spinner" />
               画像をアップロードしています…
             </p>
           )}

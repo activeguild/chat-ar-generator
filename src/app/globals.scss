@@ -6,10 +6,19 @@
   box-sizing: border-box;
 }
 
+html {
+  // ネイティブの入力部品・スクロールバーも暗くする
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
-  background: $color-gray-100;
-  color: $color-black;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgba($color-accent-2, 0.12), transparent),
+    radial-gradient(50rem 30rem at -10% 110%, rgba($color-accent, 0.1), transparent),
+    $color-bg;
+  background-attachment: fixed;
+  color: $color-text;
   font-family: $font-family;
   font-size: rem($font-size-base);
   font-weight: $font-weight-normal;
@@ -18,16 +27,16 @@ body {
 }
 
 a {
-  color: $color-primary;
+  color: $color-accent;
   text-underline-offset: rem(3px);
 
   &:hover {
-    color: $color-primary-strong;
+    color: $color-accent-strong;
   }
 }
 
 // 操作できる要素すべてに、キーボードのフォーカスを見せる（個別に消さない）
 :focus-visible {
-  outline: $focus-ring-width solid $color-primary;
+  outline: $focus-ring-width solid $color-accent;
   outline-offset: rem($focus-ring-offset);
 }

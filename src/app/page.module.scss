@@ -10,10 +10,11 @@
   width: 100%;
   max-width: rem(640px);
   padding: rem($spacing-xl) rem($spacing-xl) rem($spacing-xl);
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border;
   border-radius: rem($radius-card);
-  background: $color-white;
-  box-shadow: $shadow-card;
+  background: $glass-bg;
+  box-shadow: $shadow-card, $glow-accent-2;
+  backdrop-filter: blur($glass-blur);
 }
 
 .title {
@@ -25,7 +26,7 @@
 
 .intro {
   margin: 0 0 rem($spacing-xl);
-  color: $color-gray-600;
+  color: $color-text-muted;
   font-size: rem($font-size-lg);
 }
 

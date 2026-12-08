@@ -33,7 +33,7 @@ export function ImageCard({ question, disabled, onFile, onSkip }: Props) {
         }}
       />
       <div className={styles.actions}>
-        <Button disabled={disabled} onClick={() => fileRef.current?.click()}>
+        <Button icon="image" disabled={disabled} onClick={() => fileRef.current?.click()}>
           画像を選ぶ
         </Button>
         <Button variant="secondary" disabled={disabled} onClick={onSkip}>

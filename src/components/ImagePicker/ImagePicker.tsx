@@ -7,6 +7,7 @@ import {
 } from '../../lib/ar360/images';
 import type { UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
+import { Icon } from '../Icon/Icon';
 import styles from './ImagePicker.module.scss';
 
 export type ImagePurpose = 'lp' | 'background';
@@ -90,6 +91,7 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
       </div>
       {error !== null && (
         <p className={styles.error} role="alert">
+          <Icon name="alert" size="sm" />
           {error}
         </p>
       )}

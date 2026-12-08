@@ -1,5 +1,6 @@
 import type { Ar360Config } from '../../lib/ar360/config';
 import { addObject, MAX_OBJECTS, removeObject } from '../../lib/ar360/editing';
+import { Icon } from '../Icon/Icon';
 import styles from './SceneHierarchy.module.scss';
 
 type ObjectSpec = Ar360Config['objects'][number];
@@ -65,7 +66,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           disabled={objects.length >= MAX_OBJECTS}
           onClick={add}
         >
-          ＋
+          <Icon name="plus" />
         </button>
         <button
           type="button"
@@ -75,7 +76,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           disabled={selectedObject === null || objects.length <= 1}
           onClick={() => remove(selectedObject as number)}
         >
-          −
+          <Icon name="trash" />
         </button>
       </div>
       <ul className={styles.list}>

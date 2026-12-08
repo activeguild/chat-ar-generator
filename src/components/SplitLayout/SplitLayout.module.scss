@@ -60,14 +60,15 @@ $strip-width: 48px;
     bottom: 0;
     left: 50%;
     width: 1px;
-    background: $color-gray-200;
+    background: $color-border-strong;
     content: "";
   }
 
   &:hover::after,
   &:focus-visible::after {
     width: 3px;
-    background: $color-primary;
+    background: $color-accent;
+    box-shadow: $glow-accent;
     transform: translateX(-1px);
   }
 
@@ -88,11 +89,11 @@ $strip-width: 48px;
   width: rem($strip-width);
   height: rem($strip-width);
   padding: 0;
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border-strong;
   border-radius: rem($radius-card);
-  background: $color-white;
+  background: $glass-bg;
   box-shadow: $shadow-card;
-  color: $color-primary;
+  color: $color-accent;
   cursor: pointer;
 }
 

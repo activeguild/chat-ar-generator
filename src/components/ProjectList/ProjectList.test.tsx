@@ -84,8 +84,12 @@ describe('ProjectList', () => {
     let resolve!: (p: ProjectView) => void;
     vi.mocked(createProject).mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ProjectList />);
-    await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
-    expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
+    const idle = screen.getByRole('button', { name: '新しい AR を作る' });
+    expect(idle.querySelector('svg')?.getAttribute('class')).not.toContain('spin');
+    await userEvent.click(idle);
+    const creating = screen.getByRole('button', { name: '作成中…' });
+    expect(creating).toBeDisabled();
+    expect(creating.querySelector('svg')?.getAttribute('class')).toContain('spin');
     resolve({ id: 'new' } as ProjectView);
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
   });

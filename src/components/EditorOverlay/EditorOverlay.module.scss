@@ -6,7 +6,7 @@
   z-index: 10;
   display: flex;
   flex-direction: column;
-  background: $color-gray-100;
+  background: $color-bg;
 
   &[hidden] {
     display: none;
@@ -19,8 +19,8 @@
   align-items: center;
   justify-content: space-between;
   padding: rem($spacing-md) rem($spacing-lg);
-  border-bottom: 1px solid $color-gray-200;
-  background: $color-white;
+  border-bottom: 1px solid $color-border;
+  background: $color-surface;
 }
 
 .title {
@@ -38,8 +38,8 @@
   gap: rem($spacing-sm);
   align-items: center;
   padding: rem($spacing-md) rem($spacing-lg);
-  border-bottom: 1px solid $color-gray-200;
-  background: $color-white;
+  border-bottom: 1px solid $color-border;
+  background: $color-surface;
 }
 
 .confirmText {
@@ -49,6 +49,9 @@
 }
 
 .error {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
   margin: 0;
   padding: rem($spacing-sm) rem($spacing-lg);
   color: $color-error;
@@ -75,10 +78,11 @@
   inset: 0;
   z-index: 1;
   display: flex;
+  gap: rem($spacing-sm);
   align-items: center;
   justify-content: center;
   margin: 0;
-  background: rgba($color-white, 0.7);
+  background: $glass-bg;
   font-weight: $font-weight-bold;
 }
 
@@ -97,7 +101,7 @@
   padding: rem($spacing-md);
   border: 1px solid $color-error;
   border-radius: rem($radius-card);
-  background: $color-white;
+  background: $color-surface;
   color: $color-error;
   font-size: rem($font-size-sm);
 }
@@ -115,6 +119,6 @@
 .narrow {
   margin: auto;
   padding: rem($spacing-lg);
-  color: $color-gray-600;
+  color: $color-text-muted;
   text-align: center;
 }

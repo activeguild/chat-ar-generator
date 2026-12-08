@@ -16,9 +16,11 @@
   justify-content: center;
   min-height: rem(320px);
   padding: rem($spacing-xl);
+  border: 1px solid $color-border;
   border-radius: rem($radius-card);
   background: $color-stage;
-  color: $color-white;
+  box-shadow: $glow-accent-2;
+  color: $color-text;
   text-align: center;
 }
 
@@ -46,20 +48,15 @@
   right: rem($spacing-sm);
   width: rem($size-touch);
   height: rem($size-touch);
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border-strong;
   border-radius: 50%;
-  background: $color-white;
-  color: $color-black;
+  background: $color-surface;
+  color: $color-text;
   font-size: rem($font-size-xl);
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: $color-gray-100;
-  }
-
-  // 暗いステージの上では藍のリングが見分けにくいので白にする
-  &:focus-visible {
-    outline-color: $color-white;
+    background: $color-surface-raised;
   }
 
   &:disabled {
@@ -74,9 +71,10 @@
   flex: 1;
   min-width: 0;
   min-height: rem(320px);
-  border: 0;
+  border: 1px solid $color-border;
   border-radius: rem($radius-card);
   background: $color-stage;
+  box-shadow: $glow-accent-2;
 }
 
 .share {
@@ -84,10 +82,11 @@
   gap: rem($spacing-md);
   align-items: center;
   padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border;
   border-radius: rem($radius-card);
-  background: $color-white;
+  background: $glass-bg;
   box-shadow: $shadow-card;
+  backdrop-filter: blur($glass-blur);
 }
 
 .qr {
@@ -109,7 +108,7 @@
 
 .note {
   margin: rem($spacing-xs) 0 0;
-  color: $color-gray-600;
+  color: $color-text-muted;
   font-size: rem($font-size-sm);
 }
 
@@ -124,17 +123,17 @@
 .switchButton {
   min-height: rem($size-touch);
   padding: rem($spacing-xs) rem($spacing-lg);
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border-strong;
   border-radius: rem($size-touch);
-  background: $color-white;
-  color: $color-gray-600;
+  background: $color-surface;
+  color: $color-text-muted;
   font: inherit;
   cursor: pointer;
 
   &[aria-pressed="true"] {
-    border-color: $color-primary;
-    background: $color-primary;
-    color: $color-white;
+    border-color: $color-accent;
+    background: $color-accent;
+    color: $color-on-accent;
   }
 }
 

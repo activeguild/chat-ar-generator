@@ -3,19 +3,23 @@
 @use "sass:math";
 
 // color
-$color-primary: #3b3fd8;
-$color-primary-strong: #2f33c4;
-$color-white: #ffffff;
-$color-gray-100: #f4f5f9;
-$color-gray-200: #dfe2ec;
-$color-gray-600: #565b6e;
-$color-black: #14161f;
-$color-stage: #0e1020;
-$color-stage-text: #c9cdf7;
-$color-disabled-bg: #e4e6ee;
-$color-disabled-text: #5f6477;
-$color-success: #0a6b4a;
-$color-error: #b3261e;
+$color-bg: #070a14;
+$color-surface: #0e1426;
+$color-surface-raised: #172040;
+$color-border: #26304f;
+$color-border-strong: #5f70a8;
+$color-text: #e8edff;
+$color-text-muted: #a3aed0;
+$color-accent: #22d3ee;
+$color-accent-strong: #67e8f9;
+$color-accent-2: #a78bfa;
+$color-on-accent: #04121a;
+$color-stage: #02040a;
+$color-stage-text: #b9c4ee;
+$color-disabled-bg: #1a2240;
+$color-disabled-text: #8f9bc2;
+$color-success: #4ade9a;
+$color-error: #ff8a9a;
 
 // typography
 $font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
@@ -45,11 +49,22 @@ $radius-card: 12px;
 $size-touch: 44px;
 $focus-ring-width: 2px;
 $focus-ring-offset: 2px;
+$size-icon: 20px;
+$size-icon-sm: 16px;
 
-// shadow
+// shadow（静的な発光。アニメーションさせない）
 $shadow-card:
-  0 1px 2px rgba(20, 22, 31, 0.06),
-  0 4px 16px rgba(20, 22, 31, 0.06);
+  0 1px 2px rgba(0, 0, 0, 0.4),
+  0 8px 32px rgba(0, 0, 0, 0.45);
+$glow-accent:
+  0 0 0 1px rgba(34, 211, 238, 0.35),
+  0 0 16px rgba(34, 211, 238, 0.35);
+$glow-accent-strong:
+  0 0 0 1px rgba(103, 232, 249, 0.6),
+  0 0 24px rgba(34, 211, 238, 0.55);
+$glow-accent-2: 0 0 16px rgba(167, 139, 250, 0.35);
+$glass-bg: rgba(14, 20, 38, 0.72);
+$glass-blur: 12px;
 
 // breakpoint
 $breakpoint-mobile: 768px;

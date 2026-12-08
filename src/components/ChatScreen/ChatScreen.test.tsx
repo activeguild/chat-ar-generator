@@ -131,9 +131,16 @@ describe('ChatScreen', () => {
     vi.mocked(sendMessage).mockReturnValue(reply.promise);
     render(<ChatScreen projectId="p1" />);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
-    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Claude が考えています…');
+    expect(status.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'start' });
-    expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
+    const attach = screen.getByRole('button', { name: '画像を添付' });
+    expect(attach).toBeDisabled();
+    expect(attach).toHaveAttribute('title', '画像を添付');
+    expect(attach.querySelector('svg')).not.toBeNull();
+    expect(attach).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: '送信' }).querySelector('svg')).not.toBeNull();
     expect(screen.getByRole('heading', { name: '無題' })).toBeInTheDocument();
     expect(screen.getByText('設定が決まると、ここにプレビューが出ます')).toBeInTheDocument();
 
@@ -163,7 +170,9 @@ describe('ChatScreen', () => {
     );
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByRole('heading', { name: '夜の森' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← 一覧' })).toHaveClass('back');
+    const back = screen.getByRole('link', { name: '一覧' });
+    expect(back).toHaveClass('back');
+    expect(back.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('夜')).toHaveClass('bubble', 'user');
     expect(screen.getByText('時間帯は？')).toHaveClass('questionText');
     expect(screen.getByText('時間帯は？').parentElement).toHaveClass('bubble', 'assistant');
@@ -438,7 +447,9 @@ describe('ChatScreen', () => {
     const input = await screen.findByLabelText('メッセージ');
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('通信に失敗しました');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('通信に失敗しました');
+    expect(alert.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(fetchProject).toHaveBeenCalledTimes(1);
   });
 
@@ -480,7 +491,9 @@ describe('ChatScreen', () => {
     );
     vi.mocked(sendMessage).mockResolvedValue(started);
     render(<ChatScreen projectId="p1" />);
-    await userEvent.click(await screen.findByRole('button', { name: '再送' }));
+    const retry = await screen.findByRole('button', { name: '再送' });
+    expect(retry.querySelector('svg')).not.toBeNull();
+    await userEvent.click(retry);
     expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'retry' });
     await waitFor(() => expect(screen.queryByRole('button', { name: '再送' })).toBeNull());
   });

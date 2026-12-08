@@ -28,33 +28,52 @@ const contrast = (a: string, b: string) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-// 仕様書 ui-refresh.md の R2。文字色と、その文字が載り得る背景色の組
-const PAIRS: [text: string, background: string][] = [
-  ['color-black', 'color-white'],
-  ['color-black', 'color-gray-100'],
-  ['color-gray-600', 'color-white'],
-  ['color-gray-600', 'color-gray-100'],
-  ['color-gray-600', 'color-disabled-bg'],
-  ['color-error', 'color-white'],
-  ['color-error', 'color-gray-100'],
-  ['color-primary', 'color-white'],
-  ['color-primary', 'color-gray-100'],
-  ['color-white', 'color-primary'],
-  ['color-white', 'color-primary-strong'],
-  ['color-white', 'color-error'],
-  ['color-primary-strong', 'color-gray-100'],
-  ['color-gray-600', 'color-gray-200'],
-  ['color-black', 'color-gray-200'],
-  ['color-success', 'color-white'],
-  ['color-success', 'color-gray-100'],
-  ['color-white', 'color-stage'],
+// 仕様書 futuristic-ui.md の R6。文字色と、その文字が載り得る背景色の組（4.5:1）
+const TEXT_PAIRS: [text: string, background: string][] = [
+  ['color-text', 'color-bg'],
+  ['color-text', 'color-surface'],
+  ['color-text', 'color-surface-raised'],
+  ['color-text-muted', 'color-bg'],
+  ['color-text-muted', 'color-surface'],
+  ['color-text-muted', 'color-surface-raised'],
+  ['color-accent', 'color-bg'],
+  ['color-accent', 'color-surface'],
+  ['color-accent', 'color-surface-raised'],
+  ['color-accent-strong', 'color-surface'],
+  ['color-accent-2', 'color-surface'],
+  ['color-accent-2', 'color-surface-raised'],
+  ['color-on-accent', 'color-accent'],
+  ['color-on-accent', 'color-accent-strong'],
+  ['color-error', 'color-bg'],
+  ['color-error', 'color-surface'],
+  ['color-error', 'color-surface-raised'],
+  ['color-success', 'color-surface'],
+  ['color-text', 'color-stage'],
   ['color-stage-text', 'color-stage'],
   ['color-disabled-text', 'color-disabled-bg'],
 ];
 
+// アイコン・操作できる要素の枠線・フォーカスのリングと、それが載る背景色の組（3:1）
+const NON_TEXT_PAIRS: [part: string, background: string][] = [
+  ['color-border-strong', 'color-bg'],
+  ['color-border-strong', 'color-surface'],
+  ['color-border-strong', 'color-surface-raised'],
+  ['color-accent', 'color-bg'],
+  ['color-accent', 'color-surface'],
+  ['color-accent', 'color-surface-raised'],
+  ['color-accent', 'color-stage'],
+  ['color-accent-2', 'color-surface'],
+  ['color-error', 'color-surface'],
+  ['color-success', 'color-surface'],
+];
+
 describe('デザイントークンのコントラスト比', () => {
-  it.each(PAIRS)('%s on %s は 4.5:1 以上', (text, background) => {
+  it.each(TEXT_PAIRS)('文字 %s on %s は 4.5:1 以上', (text, background) => {
     expect(contrast(color(text), color(background))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(NON_TEXT_PAIRS)('アイコン・枠線・リング %s on %s は 3:1 以上', (part, background) => {
+    expect(contrast(color(part), color(background))).toBeGreaterThanOrEqual(3);
   });
 
   it('計算式は WCAG の値と一致する（黒と白は 21:1、同じ色は 1:1）', () => {

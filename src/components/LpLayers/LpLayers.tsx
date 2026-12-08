@@ -12,6 +12,7 @@ import {
 import type { UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
+import { Icon } from '../Icon/Icon';
 import { ImagePicker, type ImagePurpose } from '../ImagePicker/ImagePicker';
 import styles from './LpLayers.module.scss';
 
@@ -153,28 +154,31 @@ export function LpLayers({
               type="button"
               className={styles.icon}
               aria-label={`${i + 1} 番目を上へ`}
+              title={`${i + 1} 番目を上へ`}
               disabled={i === 0}
               onClick={() => move(i, i - 1)}
             >
-              ↑
+              <Icon name="arrow-up" />
             </button>
             <button
               type="button"
               className={styles.icon}
               aria-label={`${i + 1} 番目を下へ`}
+              title={`${i + 1} 番目を下へ`}
               disabled={i === blocks.length - 1}
               onClick={() => move(i, i + 1)}
             >
-              ↓
+              <Icon name="arrow-down" />
             </button>
             <button
               type="button"
               className={styles.icon}
               aria-label={`${i + 1} 番目を削除`}
+              title={`${i + 1} 番目を削除`}
               disabled={block.type === 'button' || blocks.length <= 1}
               onClick={() => remove(i)}
             >
-              ×
+              <Icon name="trash" />
             </button>
           </li>
         ))}
@@ -209,6 +213,7 @@ export function LpLayers({
         ) : (
           <Button
             variant="secondary"
+            icon="plus"
             // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
             disabled={addable === null || blocks.length >= MAX_BLOCKS}
             onClick={() => add(addable as LpBlock)}

@@ -26,17 +26,17 @@
 
 .tool {
   padding: rem($spacing-xs) rem($spacing-md);
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border-strong;
   border-radius: rem($radius-button);
-  background: $color-white;
-  color: $color-gray-600;
+  background: $color-surface;
+  color: $color-text-muted;
   font: inherit;
   cursor: pointer;
 
   &[aria-pressed="true"] {
-    border-color: $color-primary;
-    background: $color-primary;
-    color: $color-white;
+    border-color: $color-accent;
+    background: $color-accent;
+    color: $color-on-accent;
   }
 
   &:disabled {
@@ -48,7 +48,7 @@
 .frame {
   flex: 1;
   min-height: 0;
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border;
   border-radius: rem($radius-card);
-  background: $color-black;
+  background: $color-stage;
 }

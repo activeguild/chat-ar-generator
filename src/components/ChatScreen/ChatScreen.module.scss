@@ -14,6 +14,9 @@
 }
 
 .back {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   flex-shrink: 0;
   font-weight: $font-weight-bold;
   text-decoration: none;
@@ -63,14 +66,14 @@
 
 .user {
   align-self: flex-end;
-  background: $color-primary;
-  color: $color-white;
+  background: $color-accent;
+  color: $color-on-accent;
 }
 
 .assistant {
   align-self: flex-start;
-  border: 1px solid $color-gray-200;
-  background: $color-white;
+  border: 1px solid $color-border;
+  background: $glass-bg;
   box-shadow: $shadow-card;
 }
 
@@ -81,7 +84,7 @@
 .meta,
 .notice {
   margin: 0;
-  color: $color-gray-600;
+  color: $color-text-muted;
   font-size: rem($font-size-sm);
 }
 
@@ -89,16 +92,30 @@
   align-self: center;
 }
 
-.timelineError,
-.error {
+.timelineError {
   margin: 0;
   color: $color-error;
 }
 
-.blocked,
+.error,
 .status {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
   margin: 0;
-  color: $color-gray-600;
+}
+
+.error {
+  color: $color-error;
+}
+
+.status {
+  color: $color-text-muted;
+}
+
+.blocked {
+  margin: 0;
+  color: $color-text-muted;
 }
 
 .composer {
@@ -110,30 +127,31 @@
 .label {
   font-size: rem($font-size-sm);
   font-weight: $font-weight-bold;
-  color: $color-gray-600;
+  color: $color-text-muted;
 }
 
 .input {
   width: 100%;
   padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border-strong;
   border-radius: rem($radius-button);
-  background: $color-white;
+  background: $color-surface-raised;
+  color: $color-text;
   font: inherit;
   resize: vertical;
 
   &::placeholder {
-    color: $color-gray-600;
+    color: $color-text-muted;
   }
 
   &:focus-visible {
-    border-color: $color-primary;
+    border-color: $color-accent;
   }
 }
 
 .hint {
   margin: 0;
-  color: $color-gray-600;
+  color: $color-text-muted;
   font-size: rem($font-size-sm);
   text-align: right;
 }

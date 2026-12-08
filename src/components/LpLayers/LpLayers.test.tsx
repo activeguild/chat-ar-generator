@@ -103,6 +103,19 @@ describe('LpLayers', () => {
 
   it('並べ替え（端は押せない）と削除（開始ボタンは消せない）。選択は動いた先・消した場所を追う', async () => {
     render(<Harness />);
+    // アイコンだけのボタンは、ホバーの説明（title）も名前と同じ文言にする
+    expect(screen.getByRole('button', { name: '2 番目を上へ' })).toHaveAttribute(
+      'title',
+      '2 番目を上へ',
+    );
+    expect(screen.getByRole('button', { name: '2 番目を下へ' })).toHaveAttribute(
+      'title',
+      '2 番目を下へ',
+    );
+    expect(screen.getByRole('button', { name: '2 番目を削除' })).toHaveAttribute(
+      'title',
+      '2 番目を削除',
+    );
     expect(screen.getByRole('button', { name: '1 番目を上へ' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '3 番目を下へ' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '3 番目を削除' })).toBeDisabled();

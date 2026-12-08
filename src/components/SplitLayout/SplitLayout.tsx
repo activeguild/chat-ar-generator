@@ -20,6 +20,7 @@ import {
   saveChatLayout,
 } from '../../lib/ui/chatLayout';
 import { Button } from '../Button/Button';
+import { Icon } from '../Icon/Icon';
 import styles from './SplitLayout.module.scss';
 
 type Props = {
@@ -144,15 +145,7 @@ export function SplitLayout({ chat, preview }: Props) {
             title="チャットを開く"
             onClick={() => setCollapsed(false)}
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
-              <path
-                d="M4 5h16v11H9l-5 4z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="chevron-right" />
           </button>
         </div>
       )}
@@ -161,11 +154,12 @@ export function SplitLayout({ chat, preview }: Props) {
           <Button
             ref={collapseRef}
             variant="ghost"
+            icon="chevron-left"
+            aria-label="チャットをたたむ"
+            title="チャットをたたむ"
             className={styles.collapse}
             onClick={() => setCollapsed(true)}
-          >
-            チャットをたたむ
-          </Button>,
+          />,
         )}
       </div>
       {!layout.collapsed && (

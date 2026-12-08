@@ -8,7 +8,7 @@
 
 .title {
   margin: rem($spacing-sm) 0 0;
-  color: $color-gray-600;
+  color: $color-text-muted;
   font-size: rem($font-size-sm);
   font-weight: $font-weight-bold;
 }
@@ -30,16 +30,16 @@
   border-bottom: 2px solid transparent;
 
   &[data-drop="before"] {
-    border-top-color: $color-primary;
+    border-top-color: $color-accent;
   }
 
   &[data-drop="after"] {
-    border-bottom-color: $color-primary;
+    border-bottom-color: $color-accent;
   }
 }
 
 .grip {
-  color: $color-gray-600;
+  color: $color-text-muted;
   cursor: grab;
 }
 
@@ -58,28 +58,33 @@
   cursor: pointer;
 
   &:hover {
-    background: $color-gray-100;
+    background: $color-bg;
   }
 
   &[aria-pressed="true"] {
-    border-color: $color-primary;
-    background: $color-white;
-    color: $color-primary;
+    border-color: $color-accent;
+    background: $color-surface;
+    color: $color-accent;
   }
 }
 
 .icon {
   flex: none;
-  width: rem(28px);
-  height: rem(28px);
-  border: 1px solid $color-gray-200;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: rem($size-touch);
+  height: rem($size-touch);
+  padding: 0;
+  border: 1px solid $color-border-strong;
   border-radius: rem($radius-button);
-  background: $color-white;
+  background: $color-surface;
+  color: $color-text;
   font: inherit;
   cursor: pointer;
 
   &:disabled {
-    color: $color-gray-200;
+    color: $color-border-strong;
     cursor: default;
   }
 }

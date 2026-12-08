@@ -45,4 +45,37 @@ describe('Button', () => {
     await userEvent.click(screen.getByRole('button', { name: '実行' }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it('icon を渡すと、文字の前に装飾のアイコンが付く', () => {
+    render(<Button icon="send">送信</Button>);
+
+    const button = screen.getByRole('button', { name: '送信' });
+    expect(button.className).toBe('button primary');
+    const svg = button.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg?.getAttribute('aria-hidden')).toBe('true');
+    expect(button.firstElementChild).toBe(svg);
+    expect(button).toHaveTextContent('送信');
+  });
+
+  it('icon だけ（子なし）のときは iconOnly のクラスが付き、aria-label と title が名前になる', () => {
+    render(<Button icon="image" variant="secondary" aria-label="画像を添付" title="画像を添付" />);
+
+    const button = screen.getByRole('button', { name: '画像を添付' });
+    expect(button.className).toBe('button secondary iconOnly');
+    expect(button).toHaveAttribute('title', '画像を添付');
+    expect(button.querySelector('svg')).not.toBeNull();
+  });
+
+  it('icon も子も無いときは iconOnly にならない', () => {
+    render(<Button aria-label="空" />);
+
+    expect(screen.getByRole('button', { name: '空' }).className).toBe('button primary');
+  });
+
+  it('icon を渡さなければ svg は出ない', () => {
+    render(<Button>保存</Button>);
+
+    expect(screen.getByRole('button', { name: '保存' }).querySelector('svg')).toBeNull();
+  });
 });

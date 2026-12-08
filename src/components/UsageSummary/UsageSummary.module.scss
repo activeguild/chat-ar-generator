@@ -1,7 +1,7 @@
 @use "../../styles/variables" as *;
 
 .usage {
-  color: $color-gray-600;
+  color: $color-text-muted;
   font-size: rem($font-size-sm);
 }
 
@@ -18,7 +18,7 @@
   cursor: pointer;
 
   strong {
-    color: $color-black;
+    color: $color-text;
     font-weight: $font-weight-bold;
   }
 }

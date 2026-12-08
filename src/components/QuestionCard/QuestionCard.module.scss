@@ -2,19 +2,34 @@
 
 .card {
   padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
+  border: 1px solid $color-border;
   border-radius: rem($radius-card);
-  background: $color-white;
+  background: $color-surface;
   box-shadow: $shadow-card;
 
   // A2UI が公開しているカスタムプロパティだけで、色と形をトークンに合わせる（A2UI の内部のクラスは上書きしない）
-  --a2ui-color-primary: #{$color-primary};
-  --a2ui-color-primary-hover: #{$color-primary-strong};
-  --a2ui-color-on-primary: #{$color-white};
-  --a2ui-color-border: #{$color-gray-200};
+  --a2ui-color-primary: #{$color-accent};
+  --a2ui-color-primary-hover: #{$color-accent-strong};
+  --a2ui-color-on-primary: #{$color-on-accent};
+  --a2ui-color-border: #{$color-border-strong};
+  --a2ui-color-surface: #{$color-surface};
+  --a2ui-color-on-surface: #{$color-text};
+  --a2ui-color-background: #{$color-surface};
+  --a2ui-color-on-background: #{$color-text};
+  --a2ui-color-input: #{$color-surface-raised};
+  --a2ui-color-on-input: #{$color-text};
+  --a2ui-color-secondary: #{$color-surface-raised};
+  --a2ui-color-on-secondary: #{$color-text};
+  --a2ui-text-color: #{$color-text};
+  --a2ui-textfield-color-border-focus: #{$color-accent};
+  --a2ui-textfield-color-error: #{$color-error};
+  --a2ui-choicepicker-chip-background: #{$color-surface-raised};
+  --a2ui-choicepicker-label-color: #{$color-text};
   --a2ui-button-border-radius: #{rem($radius-button)};
   --a2ui-choicepicker-chip-border-radius: #{rem($size-touch)};
-  --a2ui-choicepicker-chip-background-selected: #{$color-primary};
+  --a2ui-choicepicker-chip-background-selected: #{$color-accent};
+  --a2ui-choicepicker-chip-border: 1px solid #{$color-border-strong};
+  --a2ui-textfield-border: 1px solid #{$color-border-strong};
   // タッチしやすい大きさ（$size-touch = 44px）に届くように余白を足す。実測で、チップは 12px、ボタンは枠線 1px ぶん多く要る
   --a2ui-button-padding: #{rem($spacing-md + 1px)} #{rem($spacing-lg)};
   --a2ui-choicepicker-chip-padding: #{rem($spacing-md)} #{rem($spacing-lg)};

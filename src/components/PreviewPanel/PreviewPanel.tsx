@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
 import { useWideScreen } from '../../lib/useWideScreen';
+import { Icon } from '../Icon/Icon';
 import styles from './PreviewPanel.module.scss';
 
 type Props = {
@@ -40,7 +41,7 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
         disabled={editDisabled}
         onClick={() => onEdit(target)}
       >
-        ✎
+        <Icon name="pencil" />
       </button>
     );
   const src = `/ar/${projectId}/?v=${version}`;
