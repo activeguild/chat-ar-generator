@@ -10,12 +10,18 @@
 .header {
   display: flex;
   gap: rem($spacing-md);
-  align-items: baseline;
+  align-items: center;
 }
 
 .back {
   flex-shrink: 0;
+  font-weight: $font-weight-bold;
+  text-decoration: none;
   white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .title {
@@ -25,6 +31,7 @@
   overflow-wrap: anywhere;
   font-size: rem($font-size-xl);
   font-weight: $font-weight-bold;
+  line-height: $line-height-tight;
 }
 
 .timeline {
@@ -64,6 +71,7 @@
   align-self: flex-start;
   border: 1px solid $color-gray-200;
   background: $color-white;
+  box-shadow: $shadow-card;
 }
 
 .questionText {
@@ -101,16 +109,33 @@
 
 .label {
   font-size: rem($font-size-sm);
+  font-weight: $font-weight-bold;
   color: $color-gray-600;
 }
 
 .input {
   width: 100%;
-  padding: rem($spacing-sm);
+  padding: rem($spacing-md);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-button);
+  background: $color-white;
   font: inherit;
   resize: vertical;
+
+  &::placeholder {
+    color: $color-gray-600;
+  }
+
+  &:focus-visible {
+    border-color: $color-primary;
+  }
+}
+
+.hint {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+  text-align: right;
 }
 
 .actions {

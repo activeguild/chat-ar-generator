@@ -15,5 +15,10 @@ describe('トップページ', () => {
     expect(heading).toHaveClass('title', { exact: true });
     expect(heading.parentElement).toHaveClass('card', { exact: true });
     expect(heading.parentElement).toContainElement(screen.getByText('一覧'));
+    const intro = screen.getByText(
+      '360 度写真を用意して、質問に答えていくだけで、スマホで見られる AR ページができます。',
+    );
+    expect(intro).toHaveClass('intro', { exact: true });
+    expect(heading.nextElementSibling).toBe(intro);
   });
 });

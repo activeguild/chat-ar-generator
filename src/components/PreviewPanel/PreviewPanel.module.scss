@@ -10,13 +10,27 @@
 .placeholder {
   display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: rem($spacing-sm);
   align-items: center;
   justify-content: center;
   min-height: rem(320px);
-  margin: 0;
-  border: 1px dashed $color-gray-200;
+  padding: rem($spacing-xl);
   border-radius: rem($radius-card);
-  color: $color-gray-600;
+  background: $color-stage;
+  color: $color-white;
+  text-align: center;
+}
+
+.placeholderTitle {
+  margin: 0;
+  font-size: rem($font-size-lg);
+  font-weight: $font-weight-bold;
+}
+
+.placeholderNote {
+  margin: 0;
+  color: $color-stage-text;
 }
 
 .frameBox {
@@ -30,8 +44,8 @@
   position: absolute;
   top: rem($spacing-sm);
   right: rem($spacing-sm);
-  width: rem(36px);
-  height: rem(36px);
+  width: rem($size-touch);
+  height: rem($size-touch);
   border: 1px solid $color-gray-200;
   border-radius: 50%;
   background: $color-white;
@@ -39,8 +53,19 @@
   font-size: rem($font-size-xl);
   cursor: pointer;
 
+  &:hover:not(:disabled) {
+    background: $color-gray-100;
+  }
+
+  // 暗いステージの上では藍のリングが見分けにくいので白にする
+  &:focus-visible {
+    outline-color: $color-white;
+  }
+
   &:disabled {
-    color: $color-gray-200;
+    border-color: transparent;
+    background: $color-disabled-bg;
+    color: $color-disabled-text;
     cursor: default;
   }
 }
@@ -49,9 +74,9 @@
   flex: 1;
   min-width: 0;
   min-height: rem(320px);
-  border: 1px solid $color-gray-200;
+  border: 0;
   border-radius: rem($radius-card);
-  background: $color-black;
+  background: $color-stage;
 }
 
 .share {
@@ -62,6 +87,7 @@
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);
   background: $color-white;
+  box-shadow: $shadow-card;
 }
 
 .qr {
@@ -78,7 +104,6 @@
 }
 
 .url {
-  color: $color-primary;
   overflow-wrap: anywhere;
 }
 
@@ -97,9 +122,10 @@
 }
 
 .switchButton {
-  padding: rem($spacing-xs) rem($spacing-md);
+  min-height: rem($size-touch);
+  padding: rem($spacing-xs) rem($spacing-lg);
   border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
+  border-radius: rem($size-touch);
   background: $color-white;
   color: $color-gray-600;
   font: inherit;

@@ -3,7 +3,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: rem($spacing-md);
+  gap: rem($spacing-lg);
   align-items: flex-start;
 }
 
@@ -17,15 +17,27 @@
 .item {
   display: flex;
   gap: rem($spacing-md);
+  align-items: baseline;
   justify-content: space-between;
-  padding: rem($spacing-sm) 0;
+  padding: rem($spacing-md) rem($spacing-sm);
   border-bottom: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font-size: rem($font-size-lg);
+
+  &:hover {
+    background: $color-gray-100;
+  }
 }
 
 .date,
 .message {
   margin: 0;
   color: $color-gray-600;
+}
+
+.date {
+  flex-shrink: 0;
+  font-size: rem($font-size-sm);
 }
 
 .error {

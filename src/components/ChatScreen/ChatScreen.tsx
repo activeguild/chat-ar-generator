@@ -1,7 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   ApiError,
   addImage,
@@ -89,6 +97,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const hintId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
   // version は開いたときの書き出しの版（確定のときに、その間に設定が変わっていないかをサーバーが確かめる）
@@ -226,6 +235,17 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setProject(await sendMessage(projectId, { kind: 'text', text }));
       setDraft('');
     });
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>, locked: boolean) => {
+    // 日本語の変換の確定には Enter が使われるので、そのときは送らない。
+    // Safari は確定の Enter を、変換が終わった後に isComposing なし・keyCode 229 で送る
+    const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || composing) {
+      return;
+    }
+    event.preventDefault();
+    if (!locked) event.currentTarget.form?.requestSubmit();
   };
 
   const onAnswer = (answer: Answer) => {
@@ -413,9 +433,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   className={styles.input}
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => onKeyDown(event, locked)}
+                  placeholder="例: 渋谷の夜景の 360 度写真で、見上げると星が出る AR を作りたい"
+                  aria-describedby={hintId}
                   rows={3}
                   maxLength={MAX_TEXT_LENGTH}
                 />
+                <p id={hintId} className={styles.hint}>
+                  Cmd / Ctrl + Enter で送信
+                </p>
                 <div className={styles.actions}>
                   <input
                     ref={fileRef}

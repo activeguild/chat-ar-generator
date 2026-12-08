@@ -14,4 +14,20 @@ body {
   font-size: rem($font-size-base);
   font-weight: $font-weight-normal;
   line-height: $line-height-base;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: $color-primary;
+  text-underline-offset: rem(3px);
+
+  &:hover {
+    color: $color-primary-strong;
+  }
+}
+
+// 操作できる要素すべてに、キーボードのフォーカスを見せる（個別に消さない）
+:focus-visible {
+  outline: $focus-ring-width solid $color-primary;
+  outline-offset: rem($focus-ring-offset);
 }

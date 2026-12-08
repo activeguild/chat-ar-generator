@@ -31,6 +31,10 @@
     "reason": "等価: type=color の欄は #rrggbb の形でない値を #000000 に直す（値の消毒）。先頭に余計な文字がある値を正しいとみなしても、見本は黒のまま",
     "where": "src/components/EditFields/EditFields.tsx:115:17 /^#[0-9A-Fa-f]{6}$/ -> /#[0-9A-Fa-f]{6}$/"
   },
+  "1m0guxlon46": {
+    "reason": "等価: editHidden は editing が null の間は使われず（editorShown も EditorOverlay も editing が要る）、編集画面を開く openEditor が必ず false に戻すので、初期値は観測できない",
+    "where": "src/components/ChatScreen/ChatScreen.tsx:109:48 false -> true"
+  },
   "1ner6w4czvf": {
     "reason": "等価: type=number の欄は数として読めない値を空に直す（値の消毒）ので、空にした値が '' でも別の文字列でも欄は空になる",
     "where": "src/components/EditFields/EditFields.tsx:95:49 '' -> 'Stryker was here!'"
@@ -46,10 +50,6 @@
   "22ava939mnp": {
     "reason": "等価: Number.isFinite は文字列などを数に直さず数以外で false を返すので、typeof の確かめを外しても isNumber の結果は変わらない",
     "where": "src/components/SceneView/SceneView.tsx:38:3 typeof value === 'number' -> true"
-  },
-  "2775qnpgxpv": {
-    "reason": "等価: editHidden は editing が null の間は使われず（editorShown も EditorOverlay も editing が要る）、編集画面を開く openEditor が必ず false に戻すので、初期値は観測できない",
-    "where": "src/components/ChatScreen/ChatScreen.tsx:100:48 false -> true"
   },
   "2abc1tt8a68": {
     "reason": "等価: type=color の欄は #rrggbb の形でない値を #000000 に直す（値の消毒）。末尾に余計な文字がある値を正しいとみなしても、見本は黒のまま",

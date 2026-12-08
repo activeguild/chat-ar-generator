@@ -160,7 +160,7 @@ export function SplitLayout({ chat, preview }: Props) {
         {chat(
           <Button
             ref={collapseRef}
-            variant="secondary"
+            variant="ghost"
             className={styles.collapse}
             onClick={() => setCollapsed(true)}
           >
