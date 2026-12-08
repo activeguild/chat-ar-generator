@@ -106,6 +106,7 @@ describe('ImagePicker', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
     );
+    expect(screen.getByRole('alert').querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     await userEvent.upload(input(), fileOf(10, 'image/gif', 'a.gif'), { applyAccept: false });
     expect(onUpload).not.toHaveBeenCalled();
     await userEvent.upload(input(), fileOf(10, 'image/jpeg', 'a.jpg'));

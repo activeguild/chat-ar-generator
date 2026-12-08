@@ -145,6 +145,12 @@ describe('SceneHierarchy', () => {
     const add = screen.getByRole('button', { name: 'オブジェクトを足す' });
     const remove = screen.getByRole('button', { name: '選んだオブジェクトを削除' });
     expect(remove).toBeDisabled();
+    for (const button of [add, remove]) {
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(button).toHaveTextContent('');
+    }
+    expect(add).toHaveAttribute('title', 'オブジェクトを足す');
+    expect(remove).toHaveAttribute('title', '選んだオブジェクトを削除');
     await userEvent.click(add);
     expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', '5. 球']);
     expect(screen.getByRole('button', { name: '5. 球' })).toHaveAttribute('aria-pressed', 'true');

@@ -140,6 +140,8 @@ describe('PreviewPanel', () => {
       expect(scene.parentElement?.querySelector('iframe')?.title).toBe('体験画面のプレビュー');
       expect(lp).toHaveAttribute('type', 'button');
       expect(lp).toHaveAttribute('title', 'LP を編集');
+      expect(lp.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(lp).toHaveTextContent('');
       expect(lp).toBeEnabled();
       await userEvent.click(lp);
       expect(onEdit).toHaveBeenLastCalledWith('lp');

@@ -26,6 +26,10 @@ describe('ImageCard', () => {
     const card = screen.getByRole('region', { name: 'Claude からの画像の依頼' });
     expect(card).toHaveTextContent('LP に載せるロゴを選んでください');
     expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: '画像を選ぶ' }).querySelector('svg[aria-hidden="true"]'),
+    ).not.toBeNull();
+    expect(screen.getByRole('button', { name: '画像を使わない' }).querySelector('svg')).toBeNull();
     expect(screen.getByRole('button', { name: '画像を使わない' })).toBeEnabled();
     expect(screen.getByLabelText('依頼された画像')).toHaveAttribute(
       'accept',

@@ -39,4 +39,5 @@ a {
 :focus-visible {
   outline: $focus-ring-width solid $color-accent;
   outline-offset: rem($focus-ring-offset);
+  box-shadow: $glow-accent;
 }

@@ -62,6 +62,13 @@ describe('EditorOverlay', () => {
     expect(look.parentElement).not.toBe(nav.parentElement);
     expect(screen.queryByRole('navigation', { name: '一覧' })).toBeNull();
     expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: '確定' }).querySelector('svg[aria-hidden="true"]'),
+    ).not.toBeNull();
+    const close = screen.getByRole('button', { name: '閉じる' });
+    expect(close).toHaveAttribute('title', '閉じる');
+    expect(close.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(close).toHaveTextContent('');
     expect(screen.queryByText('確定する前に直してください')).toBeNull();
     // 開いた直後は、捨てるかの確認も断られた文言も出さない
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -156,6 +163,7 @@ describe('EditorOverlay', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '編集中に設定が変わりました。開き直してください',
     );
+    expect(screen.getByRole('alert').querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('幅 768px 未満では案内を出し、編集中の内容は残して幅を戻すと続けられる', async () => {
@@ -230,6 +238,7 @@ describe('EditorOverlay', () => {
       new File(['x'], 'a.png', { type: 'image/png' }),
     );
     expect(screen.getByRole('status')).toHaveTextContent('画像をアップロードしています…');
+    expect(screen.getByRole('status').querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     const body = screen.getByRole('status').parentElement as HTMLElement;
     expect(body.querySelector('[inert]')).not.toBeNull();
     expect(screen.getByRole('button', { name: '閉じる' })).toBeDisabled();
