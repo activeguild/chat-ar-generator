@@ -51,6 +51,31 @@ jobs:
           path: .mutator/report/
           include-hidden-files: true
 
+  protected-files:
+    name: Protected files (harness / quality gate)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # base との差分を取るため
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      # 判定のスクリプトも保護対象なので、PR 側のものを信用せず、ベースのブランチのものを取り出して実行する
+      # （ベースにまだ無い最初の PR だけ、PR 側のものを使う）
+      - name: Check protected files
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HARNESS_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'harness-change-approved') }}
+        run: |
+          guard="$RUNNER_TEMP/guard"
+          mkdir -p "$guard/scripts" "$guard/.claude/hooks"
+          for file in scripts/check-protected-changes.ts .claude/hooks/protected-paths.ts; do
+            git show "origin/${BASE_REF}:${file}" > "$guard/${file}" 2>/dev/null || cp "${file}" "$guard/${file}"
+          done
+          git diff --name-only "origin/${BASE_REF}...HEAD" | node "$guard/scripts/check-protected-changes.ts"
+
   security:
     name: Security (audit / secrets)
     runs-on: ubuntu-latest

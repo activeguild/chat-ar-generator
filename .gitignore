@@ -6,6 +6,7 @@ next-env.d.ts
 coverage/
 .mutator/
 tmp/
+.claude/verification/
 data/
 output/
 .env

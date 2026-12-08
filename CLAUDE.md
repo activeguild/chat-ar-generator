@@ -29,7 +29,7 @@
 | `scripts/`        | 検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）                          |
 | `lint/`           | Biome のプラグイン（`new Function` の検出）                                                                    |
 | `mutators/`       | mutator のプラグイン                                                                                           |
-| `.claude/hooks/`  | Claude Code のフック（破壊的コマンドの停止、品質ゲートの設定変更の確認、検証せずに終えるのを止める）           |
+| `.claude/hooks/`  | Claude Code のフック（破壊的コマンドの停止、品質ゲートの設定変更の確認（保護対象は `protected-paths.ts` に一元化）、検証の実行記録（`run-verified.ts`）が無いまま終えるのを止める） |
 | `design.md`       | UI デザイン仕様（いまは雛形）。UI を触るときは必ず読む                                                         |
 | `docs/specs/`     | 機能要望から確定した仕様書（機能ごとに 1 ファイル。形は `README.md`、`pnpm lint` が検査する）                  |
 | `docs/learnings/` | 開発中の学び・気づき（1 件 1 ファイル。いつ書くか・昇格のしかたは `README.md`、形は `pnpm lint` が検査する）  |
@@ -46,6 +46,8 @@
 | `pnpm test` / `pnpm test:coverage` | Vitest。`test:coverage` は 100% 未満で失敗する                         |
 | `pnpm mutation:diff`               | `origin/main`（PR の向き先）との差分だけミューテーションテスト（生存 1 件で失敗） |
 | `pnpm mutation`                    | 全体のミューテーションテスト                                           |
+| `pnpm verify [script...]`          | lint / typecheck / test:coverage / build を 1 つずつ実行し、終了コードと作業ツリーの指紋を記録する（Stop フックが根拠にするのはこの記録だけ。`.claude/verification/`、gitignore 済み） |
+| `pnpm qa:install` / `pnpm qa:check [url]` | QA 用の Chromium のインストールと、Playwright・Chromium・対象 URL への到達の確認 |
 | `pnpm build`                       | 本番ビルド（`next build`。環境名とコミット SHA は `APP_ENVIRONMENT` / `APP_VERSION` で埋め込む） |
 
 ## ブランチと検証
@@ -67,6 +69,7 @@
 @.claude/rules/testing.md
 @.claude/rules/security.md
 @.claude/rules/comments.md
+@.claude/rules/subagent-report.md
 
 CI・ワークフローを触るときは `.claude/rules/ci.md` も読む。
 
@@ -89,7 +92,7 @@ CI・ワークフローを触るときは `.claude/rules/ci.md` も読む。
 
 0. **仕様**: 機能要望（機能の追加・振る舞いの変更）を受けたら、**頼まれなくても** `/spec` を実行する。不明点はユーザーに質問し、答えが出るまで実装に入らない。確定した仕様は `docs/specs/<name>.md` に残し、実装と同じ PR に入れる
 1. **実装**: 失敗するテストを先に書いてから実装する
-2. **検証**: `verify-completion` スキル（lint / typecheck / カバレッジ 100% / 差分の生存ミュータント 0 / build）
+2. **検証**: `verify-completion` スキル（`pnpm verify` で lint / typecheck / カバレッジ 100% / build を実行・記録し、差分の生存ミュータント 0 を確かめる）。サブエージェントの報告は裏を取る（`.claude/rules/subagent-report.md`）
 3. **QA**: `/create-pr` が次を回す
    1. `/qa-plan` で QA チェックリストを作る（仕様から期待値を決め、その後で差分を見る）
    2. `/qa-run` でチェックリストを実際の画面・API で実行する

@@ -3,598 +3,418 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  invokedScripts,
-  missingChecks as missingChecksIn,
+  failureDecision,
   requiredChecks,
+  requiredFromTranscript,
+  run,
   stopDecision,
+  unverified,
 } from './require-verification.ts';
+import { type RunRecord, readRecords } from './verification-record.ts';
 
 vi.mock('node:fs');
+vi.mock('./verification-record.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./verification-record.ts')>()),
+  readRecords: vi.fn(),
+}));
 
-const ALL_CHECKS = ['pnpm lint', 'pnpm typecheck', 'pnpm test:coverage'];
 const PROJECT = '/repo';
+const TREE = 'tree-now';
+const ALL = ['lint', 'typecheck', 'test:coverage'];
 
-const toolUse = (name: string, input: Record<string, unknown>) =>
+const toolUse = (name: string, input: Record<string, unknown>, extra: object = {}) =>
   JSON.stringify({
     type: 'assistant',
     message: { role: 'assistant', content: [{ type: 'tool_use', name, input }] },
+    ...extra,
   });
 const edit = (filePath: string, name = 'Edit') => toolUse(name, { file_path: filePath });
-const bash = (command: string) => toolUse('Bash', { command });
 const transcript = (...lines: string[]) => lines.join('\n');
-const missingChecks = (text: string) => missingChecksIn(text, PROJECT);
 
-describe('require-verification', () => {
-  describe('invokedScripts', () => {
-    it.each([
-      ['ls', []],
-      ['pnpm check src', []],
-      ['echo "pnpm lint"', []],
-      [
-        'pnpm lint && pnpm run typecheck; pnpm test:coverage 2>&1 | tail',
-        ['lint', 'typecheck', 'test:coverage'],
-      ],
-    ])('%s → %j', (command, expected) => {
-      expect(invokedScripts(command)).toEqual(expected);
-    });
+const rec = (script: string, overrides: Partial<RunRecord> = {}): RunRecord => ({
+  script,
+  command: `pnpm run ${script}`,
+  startedAt: 's',
+  completedAt: 'c',
+  exitCode: 0,
+  status: 'passed',
+  treeHash: TREE,
+  ...overrides,
+});
+const allPassed = () => ALL.map((script) => rec(script));
+
+describe('requiredChecks', () => {
+  const use = (name: unknown, input: Record<string, unknown>) => ({ name, input });
+
+  it.each([
+    ['編集のツールでない', use('Read', { file_path: 'src/a.ts' })],
+    ['Bash', use('Bash', { command: 'sed -i s/a/b/ src/a.ts' })],
+    ['ツール名が文字列でない', use(1, { file_path: 'src/a.ts' })],
+    ['編集先が無い', use('Edit', {})],
+    ['編集先が文字列でない', use('Edit', { file_path: 1 })],
+    ['プロジェクトの外', use('Edit', { file_path: '/tmp/a.ts' })],
+    ['プロジェクトの親', use('Edit', { file_path: '/a.ts' })],
+    ['プロジェクトそのもの', use('Edit', { file_path: '/repo' })],
+    ['仕様書以外の Markdown', use('Edit', { file_path: 'docs/a.md' })],
+    ['worktree の中の仕様書', use('Edit', { file_path: '.claude/worktrees/x/docs/specs/a.md' })],
+  ])('%s ときは何も求めない', (_, toolUse) => {
+    expect(requiredChecks(toolUse, PROJECT)).toEqual([]);
   });
 
-  describe('requiredChecks', () => {
-    const use = (name: unknown, input: Record<string, unknown>) => ({ name, input });
+  it.each(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])(
+    '%s のコードの編集には 3 つ求める',
+    (name) => {
+      expect(requiredChecks(use(name, { file_path: 'src/a.ts' }), PROJECT)).toEqual(ALL);
+    },
+  );
 
-    it.each([
-      ['編集のツールでない', use('Read', { file_path: 'src/a.ts' })],
-      ['ツール名が文字列でない', use(1, { file_path: 'src/a.ts' })],
-      ['編集先が無い', use('Edit', {})],
-      ['プロジェクトの外', use('Edit', { file_path: '/tmp/a.ts' })],
-      ['仕様書以外の Markdown', use('Edit', { file_path: 'docs/a.md' })],
-    ])('%s ときは何も求めない', (_, toolUse) => {
-      expect(requiredChecks(toolUse, PROJECT)).toEqual([]);
-    });
-
-    it('コードの編集には 3 つ、仕様書の編集には lint を求める', () => {
-      expect(requiredChecks(use('Write', { file_path: 'src/a.ts' }), PROJECT)).toEqual([
-        'lint',
-        'typecheck',
-        'test:coverage',
-      ]);
-      expect(requiredChecks(use('Write', { file_path: 'docs/specs/a.md' }), PROJECT)).toEqual([
-        'lint',
-      ]);
-    });
+  it('NotebookEdit は notebook_path を見る', () => {
+    expect(
+      requiredChecks(use('NotebookEdit', { notebook_path: '/repo/n.ipynb' }), PROJECT),
+    ).toEqual(ALL);
   });
 
-  describe('missingChecks', () => {
-    it('コードを編集していなければ何も求めない', () => {
-      expect(missingChecks(transcript(bash('ls'), edit('docs/a.md')))).toEqual([]);
-    });
+  it.each(['docs/specs/a.md', 'docs/learnings/a.markdown', '/repo/docs/specs/B.MD'])(
+    '仕様書・学び（%s）の編集には lint だけ求める',
+    (path) => {
+      expect(requiredChecks(use('Edit', { file_path: path }), PROJECT)).toEqual(['lint']);
+    },
+  );
 
-    it('空の transcript では何も求めない', () => {
-      expect(missingChecks('')).toEqual([]);
-    });
+  it('プロジェクトの外の「..」を含むパスは外とみなす', () => {
+    expect(requiredChecks(use('Edit', { file_path: '../x/a.ts' }), PROJECT)).toEqual([]);
+    expect(requiredChecks(use('Edit', { file_path: '..a/x.ts' }), PROJECT)).toEqual(ALL);
+  });
+});
 
-    it.each(['Edit', 'Write', 'MultiEdit'])(
-      '%s でコードを編集して検証していなければ 3 つとも求める',
-      (name) => {
-        expect(missingChecks(edit('/repo/src/a.ts', name))).toEqual(ALL_CHECKS);
-      },
+describe('requiredFromTranscript', () => {
+  it('編集が無ければ空', () => {
+    expect(requiredFromTranscript(transcript(toolUse('Bash', { command: 'ls' })), PROJECT)).toEqual(
+      [],
     );
-
-    it('NotebookEdit は notebook_path で編集先を見る', () => {
-      expect(missingChecks(toolUse('NotebookEdit', { notebook_path: '/repo/a.ipynb' }))).toEqual(
-        ALL_CHECKS,
-      );
-    });
-
-    it.each([
-      'src/a.tsx',
-      '.claude/settings.json',
-      'public/robots.txt',
-      'README.mdx',
-      'md',
-      '/repo/src/a.ts',
-      '..foo.ts',
-      '/repo/..env.ts',
-    ])('プロジェクトの中の Markdown 以外（%s）は編集として数える', (filePath) => {
-      expect(missingChecks(edit(filePath))).toEqual(ALL_CHECKS);
-    });
-
-    it.each([
-      'docs/specs/a.md',
-      '/repo/docs/specs/sub/b.MD',
-      'docs/specs/c.markdown',
-      'docs/learnings/2026-11-22-a.md',
-      '/repo/docs/learnings/sub/b.md',
-    ])('lint が形を検査する Markdown（%s）の編集には pnpm lint だけを求める', (filePath) => {
-      expect(missingChecks(edit(filePath))).toEqual(['pnpm lint']);
-    });
-
-    it.each(['pnpm lint', 'pnpm check'])(
-      '仕様書・学びの編集の後に %s を実行すれば何も求めない',
-      (command) => {
-        expect(missingChecks(transcript(edit('docs/specs/a.md'), bash(command)))).toEqual([]);
-        expect(
-          missingChecks(transcript(edit('docs/learnings/2026-11-22-a.md'), bash(command))),
-        ).toEqual([]);
-      },
-    );
-
-    it('コードを編集した後に仕様書を編集したら、lint は仕様書の後、残りはコードの後で判定する', () => {
-      expect(
-        missingChecks(
-          transcript(
-            edit('src/a.ts'),
-            bash('pnpm typecheck'),
-            edit('docs/specs/a.md'),
-            bash('pnpm lint'),
-          ),
-        ),
-      ).toEqual(['pnpm test:coverage']);
-    });
-
-    it('検証の後に仕様書を編集したら、pnpm lint だけを求め直す', () => {
-      expect(
-        missingChecks(transcript(edit('src/a.ts'), bash('pnpm check'), edit('docs/specs/a.md'))),
-      ).toEqual(['pnpm lint']);
-    });
-
-    it.each([
-      'docs/specs.md',
-      'docs/specsx/a.md',
-      'other/docs/specs/a.md',
-      '/tmp/docs/specs/a.md',
-      'docs/learnings.md',
-      'docs/learningsx/a.md',
-      'other/docs/learnings/a.md',
-    ])('仕様書・学びの場所の外（%s）の Markdown は数えない', (filePath) => {
-      expect(missingChecks(edit(filePath))).toEqual([]);
-    });
-
-    it.each([
-      'docs/a.md',
-      'CLAUDE.MD',
-      '.claude/skills/x/SKILL.md',
-      'docs/a.markdown',
-      'B.MARKDOWN',
-    ])('Markdown（%s）の編集は数えない', (filePath) => {
-      expect(missingChecks(edit(filePath))).toEqual([]);
-    });
-
-    it.each([
-      '/tmp/scratch/a.ts',
-      '/repository/src/a.ts',
-      '/repo',
-      '../other/a.ts',
-      '..',
-      '/repo/..',
-    ])('プロジェクトの外（%s）の編集は数えない', (filePath) => {
-      expect(missingChecks(edit(filePath))).toEqual([]);
-    });
-
-    it('file_path が文字列でない編集は数えない', () => {
-      expect(missingChecks(toolUse('Edit', { file_path: 1 }))).toEqual([]);
-    });
-
-    it('編集の後に 3 つとも実行していれば何も求めない', () => {
-      expect(
-        missingChecks(
-          transcript(
-            edit('src/a.ts'),
-            bash('pnpm lint'),
-            bash('pnpm typecheck 2>&1 | tail'),
-            bash('pnpm test:coverage'),
-          ),
-        ),
-      ).toEqual([]);
-    });
-
-    it('1 つのコマンドにまとめて実行してもよい', () => {
-      expect(
-        missingChecks(
-          transcript(edit('src/a.ts'), bash('pnpm lint; pnpm typecheck && pnpm test:coverage')),
-        ),
-      ).toEqual([]);
-    });
-
-    it.each(['pnpm check', 'pnpm run check', 'cd /repo && pnpm check 2>&1 | tail -20'])(
-      '%s は 3 つとも実行したものとして扱う',
-      (command) => {
-        expect(missingChecks(transcript(edit('src/a.ts'), bash(command)))).toEqual([]);
-      },
-    );
-
-    it.each([
-      'pnpm  check',
-      'pnpm run  check',
-      'pnpm  lint && pnpm  typecheck && pnpm  test:coverage',
-      'pnpm run  lint && pnpm run  typecheck && pnpm run  test:coverage',
-    ])('空白が続いても数える（%s）', (command) => {
-      expect(missingChecks(transcript(edit('src/a.ts'), bash(command)))).toEqual([]);
-    });
-
-    // サブエージェントの操作を transcript に書く版がある。別の作業の編集・検証を、メインの作業のものとして数えない
-    it('サブエージェントの行（isSidechain: true）の編集・検証は数えない', () => {
-      const sidechain = (line: string) =>
-        JSON.stringify({ ...JSON.parse(line), isSidechain: true });
-
-      expect(missingChecks(sidechain(edit('src/a.ts')))).toEqual([]);
-      expect(missingChecks(transcript(edit('src/a.ts'), sidechain(bash('pnpm check'))))).toEqual(
-        ALL_CHECKS,
-      );
-      expect(
-        missingChecks(
-          transcript(
-            edit('src/a.ts'),
-            JSON.stringify({ ...JSON.parse(bash('pnpm check')), isSidechain: false }),
-          ),
-        ),
-      ).toEqual([]);
-    });
-
-    it('null のブロックがあっても、同じメッセージの他の tool_use は読む', () => {
-      const line = JSON.stringify({
-        message: {
-          content: [null, { type: 'tool_use', name: 'Edit', input: { file_path: 'src/a.ts' } }],
-        },
-      });
-      expect(missingChecks(line)).toEqual(ALL_CHECKS);
-    });
-
-    it('tool_use 以外のブロックは、名前と入力があっても数えない', () => {
-      const line = JSON.stringify({
-        message: {
-          content: [{ type: 'tool_result', name: 'Edit', input: { file_path: 'src/a.ts' } }],
-        },
-      });
-      expect(missingChecks(line)).toEqual([]);
-    });
-
-    it('pnpm run <name> の形も数える', () => {
-      expect(
-        missingChecks(
-          transcript(
-            edit('src/a.ts'),
-            bash('pnpm run lint && pnpm run typecheck && pnpm run test:coverage'),
-          ),
-        ),
-      ).toEqual([]);
-    });
-
-    it.each([
-      'CI=1 pnpm check',
-      'NODE_ENV=test FORCE_COLOR=0 pnpm check',
-      'CI=1  pnpm check',
-      'pnpm check < /dev/null',
-      'pnpm check <  /dev/null',
-      'pnpm check > /tmp/check.log 2>&1',
-      'pnpm check 2>&1 | tail -20',
-      'git status\npnpm check',
-      'false || pnpm check',
-      'echo "a; b" && pnpm check',
-      'echo a#b && pnpm check',
-      'pnpm check # 全部まとめて',
-      'pnpm check &>/tmp/check.log',
-      'pnpm check &>> /tmp/check.log',
-      'cat <<< "x" && pnpm check',
-      'pnpm\\\ncheck',
-      'pnpm check <<EOF\ny\nEOF',
-      'pnpm \\\n  check',
-      'git log --oneline | head -3 # 確認\npnpm check',
-    ])('コマンドとして呼び出した pnpm check を数える（%s）', (command) => {
-      expect(missingChecks(transcript(edit('src/a.ts'), bash(command)))).toEqual([]);
-    });
-
-    it.each([
-      'git commit -m "pnpm check を実行済み"',
-      "git commit -m 'x; pnpm check'",
-      "git commit -m 'x; pnpm check; y'",
-      'git commit -m "x; pnpm check; y"',
-      'pnpm check ""',
-      'grep -n "pnpm check" CLAUDE.md',
-      'echo pnpm check',
-      'pnpm check:foo',
-      'pnpm check --help',
-      'pnpm check src',
-      '# pnpm check',
-      'ls # run lint; pnpm check',
-      'ls #; pnpm check',
-      "cat > scripts/verify.sh <<'EOF'\npnpm check\nEOF",
-      'cat > a.sh <<EOF\npnpm check\nEOF',
-      'cat <<-"END" > a.sh\n\tpnpm check\n\tEND',
-      'cat <<EOF > a.sh\nx\npnpm check',
-      'cat > a.sh <<EOF\nEOFX\npnpm check\nEOF',
-      'cat > a.sh <<EOF\nx\nEOF  \npnpm check\nEOF',
-      'cat > a.sh <<EOF\nx\n\tEOF\npnpm check',
-      'cat > a.sh <<-EOF\nx\n  EOF\npnpm check',
-      'cat > a.sh <<-EOF\n\tEOFX\npnpm check\n\tEOF',
-      "cat > a.sh <<'EOF'\nx\nEOF\npnpm check",
-      'cat > a.sh <<EOF\nx\nEOF\ncat > b.sh <<EOF\ny\nEOF\npnpm check',
-      'cat > a.sh <<EOF && pnpm check\nx\nEOF',
-      'cat > a.sh <<-EOF && pnpm check\n\tx\n\tEOF',
-      'cat > a.sh <<-EOF\nx\nEOF\npnpm check',
-      'cat > a.sh <<-EOF\n\t\tx\n\t\tEOF\npnpm check',
-      "cat > a.sh <<-'EOF'\n\tx\n\tEOF\npnpm check",
-      'cat > v.sh <<\\EOF\npnpm check\nEOF',
-      "cat > scripts/verify.sh <<'END-VERIFY'\npnpm check\nEND-VERIFY",
-      'cat > a.sh <<"EOF.sh"\npnpm check\nEOF.sh',
-      'echo foo \\\npnpm check',
-      'echo "a \\"; pnpm check; echo \\""',
-    ])('呼び出しでない・引数を付けた pnpm check は数えない（%s）', (command) => {
-      expect(missingChecks(transcript(edit('src/a.ts'), bash(command)))).toEqual(ALL_CHECKS);
-    });
-
-    it.each([
-      ['pnpm test:coverage src/a.test.ts', 'pnpm test:coverage'],
-      ['pnpm typecheck --watch', 'pnpm typecheck'],
-      ['pnpm lint src', 'pnpm lint'],
-      ['pnpm typecheck:x', 'pnpm typecheck'],
-      ['pnpm test:coverage:x', 'pnpm test:coverage'],
-    ])('%s は対象を絞る・別のスクリプトなので %s の代わりにならない', (command, expected) => {
-      expect(missingChecks(transcript(edit('src/a.ts'), bash(command)))).toContain(expected);
-    });
-
-    it('足りないものだけを返す', () => {
-      expect(missingChecks(transcript(edit('src/a.ts'), bash('pnpm lint')))).toEqual([
-        'pnpm typecheck',
-        'pnpm test:coverage',
-      ]);
-    });
-
-    it.each([
-      ['pnpm lint:fix', 'pnpm lint'],
-      ['pnpm lint:biome', 'pnpm lint'],
-      ['pnpm test', 'pnpm test:coverage'],
-      ['pnpm vitest run --coverage', 'pnpm test:coverage'],
-      ['pnpm checkout', 'pnpm lint'],
-      ['echo pnpm-lint', 'pnpm lint'],
-    ])('%s は %s の代わりにならない', (command, expected) => {
-      expect(missingChecks(transcript(edit('src/a.ts'), bash(command)))).toContain(expected);
-    });
-
-    it('最後の編集より前の検証は数えない', () => {
-      expect(
-        missingChecks(transcript(edit('src/a.ts'), bash('pnpm check'), edit('src/b.ts'))),
-      ).toEqual(ALL_CHECKS);
-    });
-
-    it('編集と検証が同じメッセージにあるときは、並びの順で判定する', () => {
-      const line = JSON.stringify({
-        type: 'assistant',
-        message: {
-          content: [
-            { type: 'tool_use', name: 'Bash', input: { command: 'pnpm check' } },
-            { type: 'tool_use', name: 'Edit', input: { file_path: 'src/a.ts' } },
-          ],
-        },
-      });
-      expect(missingChecks(line)).toEqual(ALL_CHECKS);
-    });
-
-    it.each([1, ['pnpm check']])(
-      'Bash の command が文字列でなければ検証として数えない（%j）',
-      (command) => {
-        expect(missingChecks(transcript(edit('src/a.ts'), toolUse('Bash', { command })))).toEqual(
-          ALL_CHECKS,
-        );
-      },
-    );
-
-    it('Bash 以外のツールに書かれたコマンドは検証として数えない', () => {
-      expect(
-        missingChecks(transcript(edit('src/a.ts'), toolUse('Grep', { command: 'pnpm check' }))),
-      ).toEqual(ALL_CHECKS);
-    });
-
-    it('JSON として読めない行・tool_use 以外の行・形の違う行は読み飛ばす', () => {
-      expect(
-        missingChecks(
-          transcript(
-            edit('src/a.ts'),
-            '{not json',
-            'null',
-            JSON.stringify({ type: 'user', message: { content: 'pnpm check' } }),
-            JSON.stringify({ message: { content: [null, { type: 'text', text: 'pnpm check' }] } }),
-            JSON.stringify({ message: { content: [{ type: 'tool_use', name: 'Bash' }] } }),
-            JSON.stringify({ message: null }),
-          ),
-        ),
-      ).toEqual(ALL_CHECKS);
-    });
+    expect(requiredFromTranscript('', PROJECT)).toEqual([]);
   });
 
-  describe('stopDecision', () => {
-    const hookInput = (fields: Record<string, unknown>) => JSON.stringify(fields);
-
-    beforeEach(() => {
-      vi.mocked(readFileSync).mockReset();
-    });
-
-    it('検証が足りなければ block し、足りないコマンドと終わり方を返す', () => {
-      vi.mocked(readFileSync).mockReturnValue(transcript(edit('src/a.ts'), bash('pnpm lint')));
-
-      const decision = stopDecision(hookInput({ transcript_path: '/t.jsonl' }), PROJECT);
-
-      expect(readFileSync).toHaveBeenCalledWith('/t.jsonl', 'utf8');
-      expect(decision).toEqual({
-        decision: 'block',
-        reason:
-          '【完了前検証】このセッションでコードや仕様書を編集した後に、次の検証をまだ実行していません: pnpm typecheck, pnpm test:coverage。verify-completion スキルの手順で実行し、結果を確かめてから終えてください。失敗した場合や実行できない理由がある場合は、その結果・理由をユーザーに伝えて終えてください。',
-      });
-    });
-
-    it('検証が足りていれば止めない', () => {
-      vi.mocked(readFileSync).mockReturnValue(transcript(edit('src/a.ts'), bash('pnpm check')));
-
-      expect(stopDecision(hookInput({ transcript_path: '/t.jsonl' }), PROJECT)).toBeNull();
-    });
-
-    it('プロジェクトのディレクトリが渡されなければ、入力の cwd を使う', () => {
-      vi.mocked(readFileSync).mockReturnValue(edit('/work/src/a.ts'));
-
-      expect(
-        stopDecision(hookInput({ transcript_path: '/t.jsonl', cwd: '/work' }), undefined),
-      ).toEqual({
-        decision: 'block',
-        reason: expect.stringContaining(
-          'まだ実行していません: pnpm lint, pnpm typecheck, pnpm test:coverage。',
-        ),
-      });
-      expect(
-        stopDecision(hookInput({ transcript_path: '/t.jsonl', cwd: '/other' }), undefined),
-      ).toBeNull();
-    });
-
-    it('プロジェクトのディレクトリが渡されれば、入力の cwd より優先する', () => {
-      vi.mocked(readFileSync).mockReturnValue(edit('/repo/src/a.ts'));
-
-      expect(
-        stopDecision(hookInput({ transcript_path: '/t.jsonl', cwd: '/repo/src' }), PROJECT),
-      ).toEqual({
-        decision: 'block',
-        reason: expect.stringContaining(
-          'まだ実行していません: pnpm lint, pnpm typecheck, pnpm test:coverage。',
-        ),
-      });
-      expect(
-        stopDecision(hookInput({ transcript_path: '/t.jsonl', cwd: '/repo' }), '/elsewhere'),
-      ).toBeNull();
-    });
-
-    it('プロジェクトのディレクトリも cwd も分からなければ、判定できないとして例外にする', () => {
-      vi.mocked(readFileSync).mockReturnValue(edit('/repo/src/a.ts'));
-
-      expect(() =>
-        stopDecision(hookInput({ transcript_path: '/t.jsonl', cwd: 1 }), undefined),
-      ).toThrow('Stop フックの入力に transcript_path か cwd がありません');
-      expect(readFileSync).not.toHaveBeenCalled();
-    });
-
-    // 2 回目も止めると、Claude が終われなくなる
-    it('stop_hook_active が true なら transcript を読まずに止めない', () => {
-      vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
-
-      expect(
-        stopDecision(hookInput({ transcript_path: '/t.jsonl', stop_hook_active: true }), PROJECT),
-      ).toBeNull();
-      expect(readFileSync).not.toHaveBeenCalled();
-    });
-
-    it('stop_hook_active が true 以外なら判定する', () => {
-      vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
-
-      expect(
-        stopDecision(hookInput({ transcript_path: '/t.jsonl', stop_hook_active: false }), PROJECT),
-      ).toEqual({
-        decision: 'block',
-        reason: expect.stringContaining(
-          'まだ実行していません: pnpm lint, pnpm typecheck, pnpm test:coverage。',
-        ),
-      });
-    });
-
-    it.each([
-      ['入力が JSON でない', '{'],
-      ['入力が null', 'null'],
-      ['transcript_path が無い', hookInput({})],
-      ['transcript_path が文字列でない', hookInput({ transcript_path: 1 })],
-    ])('%s ときは判定できないとして例外にする', (_, raw) => {
-      vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
-
-      expect(() => stopDecision(raw, PROJECT)).toThrow();
-      expect(readFileSync).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ['入力が null', 'null', 'Stop フックの入力が JSON のオブジェクトではありません'],
-      [
-        'transcript_path が無い',
-        hookInput({}),
-        'Stop フックの入力に transcript_path か cwd がありません',
-      ],
-    ])('%s ときの例外は、何が足りないかを書く', (_, raw, message) => {
-      expect(() => stopDecision(raw, PROJECT)).toThrow(message);
-    });
-
-    it('transcript を読めないときは、その例外を呼び出し元へ伝える', () => {
-      vi.mocked(readFileSync).mockImplementation(() => {
-        throw new Error('ENOENT');
-      });
-
-      expect(() => stopDecision(hookInput({ transcript_path: '/missing.jsonl' }), PROJECT)).toThrow(
-        'ENOENT',
-      );
-    });
+  it('編集の種類を合わせて、検証の順に返す', () => {
+    expect(
+      requiredFromTranscript(transcript(edit('src/a.ts'), edit('docs/specs/a.md')), PROJECT),
+    ).toEqual(ALL);
+    expect(requiredFromTranscript(edit('docs/specs/a.md'), PROJECT)).toEqual(['lint']);
   });
 
-  describe('読み込み時', () => {
-    // ファイル先頭の静的な import でもトップレベルの処理が走り、モックした fs では exitCode が 1 になる
-    beforeEach(() => {
-      process.exitCode = undefined;
-    });
+  it('サブエージェント（isSidechain）の編集も数える', () => {
+    expect(
+      requiredFromTranscript(edit('src/a.ts').replace('{', '{"isSidechain":true,'), PROJECT),
+    ).toEqual(ALL);
+  });
 
-    afterEach(() => {
-      vi.unstubAllEnvs();
-      process.exitCode = undefined;
-    });
+  it('空行・content が配列でない行・tool_use でないブロックは読み飛ばす', () => {
+    const lines = [
+      '',
+      '   ',
+      JSON.stringify({ message: { content: 'text' } }),
+      JSON.stringify({ message: 'x' }),
+      JSON.stringify('x'),
+      JSON.stringify({
+        message: { content: [null, { type: 'text' }, { type: 'tool_use', name: 'Edit' }] },
+      }),
+      edit('src/a.ts'),
+    ];
+    expect(requiredFromTranscript(lines.join('\n'), PROJECT)).toEqual(ALL);
+  });
 
-    async function load(stdin: string, transcriptText: string) {
-      vi.resetModules();
-      vi.stubEnv('CLAUDE_PROJECT_DIR', PROJECT);
-      vi.mocked(readFileSync).mockImplementation((path) => (path === 0 ? stdin : transcriptText));
-      const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-      await import('./require-verification.ts');
-      return write;
-    }
+  it('JSON として読めない行があれば例外（解析できないものを「編集なし」にしない）', () => {
+    expect(() => requiredFromTranscript(transcript('{broken', edit('src/a.ts')), PROJECT)).toThrow(
+      'transcript に JSON として読めない行があります',
+    );
+  });
+});
 
-    it('止めるときは判定を JSON で stdout に出す', async () => {
-      const write = await load(
-        JSON.stringify({ transcript_path: '/t.jsonl' }),
-        edit('/repo/src/a.ts'),
-      );
+describe('unverified', () => {
+  it('必要な検証がすべて今の指紋で成功していれば空', () => {
+    expect(unverified(ALL, allPassed(), TREE)).toEqual([]);
+  });
 
-      expect(write).toHaveBeenCalledTimes(1);
-      expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({ decision: 'block' });
-    });
+  it('必要でない検証の失敗は見ない', () => {
+    expect(
+      unverified(['lint'], [rec('lint'), rec('build', { status: 'failed', exitCode: 1 })], TREE),
+    ).toEqual([]);
+  });
 
-    it('止めないときは何も出さない', async () => {
-      const write = await load(JSON.stringify({ transcript_path: '/t.jsonl' }), bash('ls'));
+  it.each([
+    [[], 'pnpm lint: 実行した記録がありません'],
+    [[rec('lint', { status: 'failed', exitCode: 3 })], 'pnpm lint: 失敗しました（終了コード 3）'],
+    [[rec('lint', { status: 'timeout', exitCode: null })], 'pnpm lint: タイムアウトしました'],
+    [
+      [rec('lint', { status: 'error', exitCode: null })],
+      'pnpm lint: 結果を確認できませんでした（終了コード不明・実行中に作業ツリーが変わった等）',
+    ],
+    [
+      [rec('lint', { treeHash: 'old' })],
+      'pnpm lint: 最後の変更より後に成功した記録がありません（直近の結果: passed。変更後に再検証が必要です）',
+    ],
+  ])('成功でないものは理由つきで返す（%#）', (records, message) => {
+    expect(unverified(['lint'], records, TREE)).toEqual([message]);
+  });
+});
 
-      expect(write).not.toHaveBeenCalled();
-      expect(process.exitCode).toBeUndefined();
-    });
+describe('stopDecision', () => {
+  const hookInput = (fields: Record<string, unknown>) => JSON.stringify(fields);
+  const fingerprint = () => TREE;
 
-    // exit 0 の stderr は Claude Code に表示されない。exit 1（止めないエラー）にして、検査が外れたことを見せる
-    it.each([
-      [
-        'stdin を読めない',
-        () => {
-          throw new Error('EAGAIN');
-        },
-        'EAGAIN',
-      ],
-      [
-        'transcript を読めない',
-        (path: unknown) => {
-          if (path === 0) return JSON.stringify({ transcript_path: '/t.jsonl' });
+  beforeEach(() => {
+    vi.mocked(readFileSync).mockReset();
+    vi.mocked(readRecords).mockReset();
+    vi.mocked(readRecords).mockReturnValue([]);
+  });
+
+  it('編集して検証の記録が無ければ block し、理由・`pnpm verify`・報告だけでは足りないことを返す', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
+
+    const decision = stopDecision(hookInput({ transcript_path: '/t.jsonl' }), PROJECT, fingerprint);
+
+    expect(readFileSync).toHaveBeenCalledWith('/t.jsonl', 'utf8');
+    expect(readRecords).toHaveBeenCalledWith(PROJECT);
+    expect(decision?.decision).toBe('block');
+    expect(decision?.reason).toBe(
+      '【完了前検証】このセッションでコードや仕様書を編集しましたが、いまの状態で成功した検証の記録がありません。\n' +
+        'pnpm lint: 実行した記録がありません\npnpm typecheck: 実行した記録がありません\npnpm test:coverage: 実行した記録がありません\n' +
+        '検証は `pnpm verify`（verify-completion スキル）で実行してください。実行した結果だけが記録され、コマンドを呼んだだけ・サブエージェントの報告だけでは検証済みになりません。失敗した場合や実行できない理由がある場合は、その結果・理由をユーザーに伝えて終えてください。',
+    );
+  });
+
+  it('文字列だけ検証コマンドがあっても（false && pnpm check）、記録が無ければ止める', () => {
+    vi.mocked(readFileSync).mockReturnValue(
+      transcript(edit('src/a.ts'), toolUse('Bash', { command: 'false && pnpm check' })),
+    );
+    expect(stopDecision(hookInput({ transcript_path: '/t' }), PROJECT, fingerprint)?.decision).toBe(
+      'block',
+    );
+  });
+
+  it('失敗した検証は、終了コードつきで止める', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
+    vi.mocked(readRecords).mockReturnValue([
+      rec('lint'),
+      rec('typecheck', { status: 'failed', exitCode: 2 }),
+      rec('test:coverage'),
+    ]);
+
+    const reason = stopDecision(hookInput({ transcript_path: '/t' }), PROJECT, fingerprint)?.reason;
+
+    expect(reason).toContain('pnpm typecheck: 失敗しました（終了コード 2）');
+    expect(reason).not.toContain('pnpm lint:');
+  });
+
+  it('検証の後にファイルが変われば（指紋が違えば）再検証を求める', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
+    vi.mocked(readRecords).mockReturnValue(allPassed());
+
+    expect(
+      stopDecision(hookInput({ transcript_path: '/t' }), PROJECT, () => 'changed')?.reason,
+    ).toContain('変更後に再検証が必要です');
+  });
+
+  it('すべて今の指紋で成功していれば止めない', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
+    vi.mocked(readRecords).mockReturnValue(allPassed());
+
+    expect(stopDecision(hookInput({ transcript_path: '/t' }), PROJECT, fingerprint)).toBeNull();
+  });
+
+  it('編集が無ければ、記録も指紋も見ずに止めない', () => {
+    vi.mocked(readFileSync).mockReturnValue(toolUse('Bash', { command: 'ls' }));
+    const spy = vi.fn(fingerprint);
+
+    expect(stopDecision(hookInput({ transcript_path: '/t' }), PROJECT, spy)).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+    expect(readRecords).not.toHaveBeenCalled();
+  });
+
+  it('stop_hook_active のときは何も読まずに止めない（終われなくなるため）', () => {
+    expect(
+      stopDecision(
+        hookInput({ transcript_path: '/t', stop_hook_active: true }),
+        PROJECT,
+        fingerprint,
+      ),
+    ).toBeNull();
+    expect(readFileSync).not.toHaveBeenCalled();
+  });
+
+  it('プロジェクトのディレクトリが渡されなければ、入力の cwd を使う', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('/work/src/a.ts'));
+    const spy = vi.fn(fingerprint);
+
+    expect(
+      stopDecision(hookInput({ transcript_path: '/t', cwd: '/work' }), undefined, spy)?.decision,
+    ).toBe('block');
+    expect(spy).toHaveBeenCalledWith('/work');
+    expect(readRecords).toHaveBeenCalledWith('/work');
+  });
+
+  it('CLAUDE_PROJECT_DIR があれば cwd より優先する', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('/repo/src/a.ts'));
+    expect(
+      stopDecision(hookInput({ transcript_path: '/t', cwd: '/work' }), PROJECT, fingerprint)
+        ?.decision,
+    ).toBe('block');
+  });
+
+  it.each([
+    ['配列', '[]', PROJECT, 'transcript_path か cwd がありません'],
+    ['null', 'null', PROJECT, 'JSON のオブジェクトではありません'],
+    ['transcript_path が無い', '{"cwd":"/w"}', undefined, 'transcript_path か cwd がありません'],
+    [
+      'transcript_path が文字列でない',
+      '{"transcript_path":1}',
+      PROJECT,
+      'transcript_path か cwd がありません',
+    ],
+    [
+      'cwd も project dir も無い',
+      '{"transcript_path":"/t"}',
+      undefined,
+      'transcript_path か cwd がありません',
+    ],
+    ['JSON でない', 'x', PROJECT, 'JSON'],
+  ])('入力が不正（%s）なら例外にする', (_, raw, dir, message) => {
+    expect(() => stopDecision(raw, dir, fingerprint)).toThrow(message);
+  });
+
+  it.each([
+    [
+      'transcript を読めない',
+      () =>
+        vi.mocked(readFileSync).mockImplementation(() => {
           throw new Error('ENOENT');
-        },
-        'ENOENT',
-      ],
-    ])('%s ときは止めずに、理由を stderr に出して exit 1 にする', async (_, read, message) => {
-      vi.resetModules();
-      vi.stubEnv('CLAUDE_PROJECT_DIR', PROJECT);
-      vi.mocked(readFileSync).mockImplementation((path) => read(path));
-      const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        }),
+      'ENOENT',
+    ],
+    [
+      '記録が壊れている',
+      () => {
+        vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
+        vi.mocked(readRecords).mockImplementation(() => {
+          throw new Error('壊れた記録');
+        });
+      },
+      '壊れた記録',
+    ],
+  ])('%s ときは例外にする', (_, setup, message) => {
+    setup();
+    expect(() => stopDecision(hookInput({ transcript_path: '/t' }), PROJECT, fingerprint)).toThrow(
+      message,
+    );
+  });
 
-      await import('./require-verification.ts');
+  it('指紋が取れないときは例外にする（成功とみなさない）', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('src/a.ts'));
+    expect(() =>
+      stopDecision(hookInput({ transcript_path: '/t' }), PROJECT, () => {
+        throw new Error('no git');
+      }),
+    ).toThrow('no git');
+  });
+});
 
-      expect(write).not.toHaveBeenCalled();
-      expect(process.exitCode).toBe(1);
-      expect(error).toHaveBeenCalledWith(
-        '完了前検証のフックが判定できませんでした（止めません）:',
-        expect.objectContaining({ message }),
-      );
+describe('failureDecision / run', () => {
+  beforeEach(() => {
+    vi.mocked(readFileSync).mockReset();
+    vi.mocked(readRecords).mockReset();
+    vi.mocked(readRecords).mockReturnValue([]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('障害の判定は、検証の失敗と区別できる見出しと理由を持つ', () => {
+    const decision = failureDecision(new Error('boom'));
+    expect(decision.decision).toBe('block');
+    expect(decision.reason).toContain('【Stop フック障害】');
+    expect(decision.reason).toContain('検証が失敗したのではありません）: boom');
+    expect(decision.reason).not.toContain('【完了前検証】');
+    expect(failureDecision('text').reason).toContain(': text');
+  });
+
+  it('判定できなければ障害として block する（通さない）', () => {
+    vi.mocked(readFileSync).mockImplementation(() => {
+      throw new Error('ENOENT');
     });
+    const out = JSON.parse(run(JSON.stringify({ transcript_path: '/t' }), PROJECT));
+    expect(out.decision).toBe('block');
+    expect(out.reason).toContain('【Stop フック障害】');
+    expect(console.error).toHaveBeenCalledWith(
+      '完了前検証のフックが判定できませんでした:',
+      expect.objectContaining({ message: 'ENOENT' }),
+    );
+  });
+
+  it('入力が JSON でなくても障害として block する', () => {
+    expect(JSON.parse(run('not json', PROJECT)).reason).toContain('【Stop フック障害】');
+  });
+
+  it('stop_hook_active のときは、記録や transcript を読めなくても止めない（終われなくなるため）', () => {
+    vi.mocked(readFileSync).mockImplementation(() => {
+      throw new Error('ENOENT');
+    });
+    expect(run(JSON.stringify({ transcript_path: '/t', stop_hook_active: true }), PROJECT)).toBe(
+      '',
+    );
+  });
+
+  it('障害でなければ判定を JSON で返し、止めないときは空', () => {
+    vi.mocked(readFileSync).mockReturnValue(edit('/repo/src/a.ts'));
+    expect(
+      JSON.parse(run(JSON.stringify({ transcript_path: '/t' }), PROJECT, () => TREE)),
+    ).toMatchObject({
+      decision: 'block',
+      reason: expect.stringContaining('【完了前検証】'),
+    });
+    vi.mocked(readFileSync).mockReturnValue('');
+    expect(run(JSON.stringify({ transcript_path: '/t' }), PROJECT)).toBe('');
+  });
+});
+
+describe('読み込み時', () => {
+  beforeEach(() => {
+    vi.mocked(readFileSync).mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  async function load(read: (path: unknown) => string) {
+    vi.resetModules();
+    vi.stubEnv('CLAUDE_PROJECT_DIR', PROJECT);
+    vi.mocked(readFileSync).mockImplementation((path) => read(path));
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await import('./require-verification.ts');
+    return { write, error };
+  }
+
+  it('判定を stdout に出す（stdin の読み込みは fd 0）', async () => {
+    const { write } = await load((path) =>
+      path === 0 ? JSON.stringify({ transcript_path: '/t' }) : edit('/repo/src/a.ts'),
+    );
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({ decision: 'block' });
+  });
+
+  it('止めないときは何も出さない', async () => {
+    const { write } = await load((path) =>
+      path === 0 ? JSON.stringify({ transcript_path: '/t' }) : '',
+    );
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('stdin を読めないときも、障害として block する', async () => {
+    const { write, error } = await load(() => {
+      throw new Error('EAGAIN');
+    });
+    expect(JSON.parse(String(write.mock.calls[0]?.[0])).reason).toContain('【Stop フック障害】');
+    expect(error).toHaveBeenCalledWith(
+      '完了前検証のフックが stdin を読めませんでした:',
+      expect.objectContaining({ message: 'EAGAIN' }),
+    );
   });
 });

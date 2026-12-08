@@ -30,12 +30,15 @@ NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 
 ```bash
 git fetch origin main      # mutation:diff の基準（PR の向き先）を最新にする
-pnpm check                 # lint / typecheck / test:coverage / build
+pnpm verify                # lint / typecheck / test:coverage / build を 1 つずつ実行し、終了コードと作業ツリーの指紋を記録する
 pnpm mutation:diff         # 生存ミュータント 1 件で失敗する
 ```
 
+- 検証は **`pnpm verify`** で実行する。実行結果（終了コード・時刻・作業ツリーの指紋）が `.claude/verification/runs.jsonl` に残り、Stop フックはこの記録だけを根拠にする。`pnpm check` や `pnpm lint` を直接実行しても記録されず、完了前検証は「未実行」のまま止まる
+- 1 つが失敗しても残りを実行する（失敗を全部見てから直す）。個別に流すときは `pnpm verify lint` のように指定する
+- 記録は最後の変更より後のものだけが有効。検証の後に 1 バイトでも変えたら（仕様書・学びの Markdown を含む）、`pnpm verify` をやり直す
+- サブエージェントの「検証しました」は証拠にならない（`.claude/rules/subagent-report.md`）。親が `pnpm verify` を実行する
 - 中身は `package.json` の `check` / `mutation:diff` を見る（ここに個別のコマンドを並べない）
-- `pnpm check` は最初に落ちた段階で止まる。落ちたら、残りの段階（`pnpm typecheck` / `pnpm test:coverage` / `pnpm build`）も個別に流して、失敗を全部見てから直す
 - 生存ミュータントが出たら `mutation-test-loop` スキルで潰す（テストを足す。等価なものだけ理由付きで accept）。スキルの `<base>` は、このリポジトリでは `origin/main`
 - 設定ファイルを変えてゲートを通さない（カバレッジの除外、lint ルールの無効化、mutator の対象外の追加）
 
@@ -53,7 +56,7 @@ pnpm mutation:diff         # 生存ミュータント 1 件で失敗する
 
 ## チェックリスト
 
-- [ ] 上のコマンドを**今**実行し、すべて exit 0 だった
+- [ ] `pnpm verify` を**今**実行し、すべて passed（exit 0）だった。他のコマンドも exit 0 だった
 - [ ] カバレッジ 100%、差分の生存ミュータント 0
 - [ ] 受入基準を1項目ずつ確認し、すべて満たしている
 - [ ] 頼まれていない変更が含まれていない
