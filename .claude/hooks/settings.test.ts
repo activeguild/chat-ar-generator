@@ -142,9 +142,17 @@ describe('.claude/settings.json の permissions と sandbox（保護が無効化
     expect(settings.permissions?.allow).toEqual([
       'Bash(pnpm qa:check)',
       'Bash(pnpm qa:check http://localhost:3000)',
-      'Bash(node tmp/*)',
-      'Bash(curl -s http://localhost:3000/*)',
+      'Bash(node tmp/*/qa-run/*)',
+      'Bash(curl -s http://localhost:3000/api/health)',
     ]);
+  });
+
+  it('allow の curl は固定の URL だけ（* だと -X POST や別の URL も通り、実際の API を呼べてしまう）', () => {
+    const curlRules = (settings.permissions?.allow ?? []).filter((rule) =>
+      rule.startsWith('Bash(curl'),
+    );
+    expect(curlRules).not.toEqual([]);
+    expect(curlRules.filter((rule) => rule.includes('*'))).toEqual([]);
   });
 
   it('sandbox が有効で、サンドボックス外への逃げ道（allowUnsandboxedCommands）が無い', () => {
