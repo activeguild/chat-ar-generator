@@ -24,3 +24,4 @@
 | ------ | ---- | ---- |
 | [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る | 確定 |
 | [ui-refresh.md](./ui-refresh.md) | UI の刷新（ビジュアルテーマと主要画面） | 確定 |
+| [futuristic-ui.md](./futuristic-ui.md) | 近未来的な UI への統一とアイコン化（全面ダーク + ネオン） | 確定 |
