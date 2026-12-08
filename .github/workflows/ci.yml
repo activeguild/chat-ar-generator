@@ -43,7 +43,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # PR では差分のミュータントだけ、push（main）では全体を実行する。
       # 生存が 1 件でもあれば失敗（mutator.config.ts の failOnSurvived）
-      - uses: mizchi/mutator@88061bac60addc0ff1ced3741ea9683a9bc04089 # v0.4.3
+      - uses: mizchi/mutator@049b162962d9dfb12a0d7730e32a9f560dd3e5d4 # v0.5.5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
