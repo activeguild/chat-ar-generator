@@ -1,0 +1,199 @@
+import type { Ar360Config, LpBlock } from './config';
+import { placeObjects } from './layout';
+
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string);
+}
+
+// <script> の中に置く JSON。`</script>` や `<!--` で抜け出せないよう、< を < にする
+function embedJson(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+function howToText(config: Ar360Config): string {
+  const { features } = config;
+  const parts = ['カメラと傾きセンサーの許可を求められたら「許可」を選んでください。'];
+  if (features.findGame) {
+    // 照準を出さなくても、見つめる判定は画面の中央で働く
+    const where = config.ui.reticle ? '画面中央の照準' : '画面の中央';
+    parts.push(`${where}で見つめ続けるか、タップすると「見つけた」になります。`);
+  }
+  parts.push(
+    features.walking
+      ? 'パソコンや、センサーが使えない環境ではドラッグで見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。'
+      : 'パソコンや、センサーが使えない環境ではドラッグで見回せます。',
+  );
+  return parts.join('');
+}
+
+type Ui = Ar360Config['ui'];
+type Slot = 'top' | 'bottom';
+
+// 上・下それぞれの中での並び順（設定では場所だけを選ぶ）
+function uiParts(config: Ar360Config, slot: Slot): string[] {
+  const { ui } = config;
+  const total = config.objects.length;
+  const parts: [Ui[keyof Ui], string][] = [
+    [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
+    [ui.counter, `<div class="count" id="count">見つけた 0 / ${total}</div>`],
+    [
+      ui.viewToggle,
+      '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="true">カメラ</button><button id="mPano" type="button" aria-pressed="false">360度画像</button></div>',
+    ],
+    [ui.sound, '<button id="snd" type="button" aria-pressed="true">音あり</button>'],
+    [ui.recenter, '<button id="reset" type="button">中央に戻って正面をそろえる</button>'],
+  ];
+  return parts.filter(([at]) => at === slot).map(([, html]) => html);
+}
+
+function lpBackground(background: Ar360Config['lp']['background']): string {
+  if (background.type === 'solid') return background.color;
+  if (background.type === 'gradient')
+    return `linear-gradient(${background.from}, ${background.to})`;
+  // 画像を敷く背景は、画像を読み込むまでの下地
+  return '#000000';
+}
+
+// 画像の背景の下地。ファイル名は検証で image-<番号>.jpg / .png に限っているので、url() にそのまま入れてよい
+function lpBackdrop(background: Ar360Config['lp']['background']): string {
+  if (background.type === 'blurredPanorama')
+    return '  <div id="lpPano" aria-hidden="true"></div>\n';
+  if (background.type === 'image') {
+    return `  <div id="lpImage" aria-hidden="true" style="background-image: url(&quot;./${background.file}&quot;); --lp-dim: ${background.dim}"></div>\n`;
+  }
+  return '';
+}
+
+function blockHtml(block: LpBlock, config: Ar360Config, headingTag: 'h1' | 'h2'): string {
+  switch (block.type) {
+    case 'image': {
+      const classes = [
+        'lp-image',
+        `lp-image-${block.width}`,
+        ...(block.rounded ? ['lp-rounded'] : []),
+      ];
+      return `<img class="${classes.join(' ')}" src="./${block.file}" alt="${escapeHtml(block.alt)}">`;
+    }
+    case 'logo':
+      return `<img class="lp-logo" src="./${block.file}" alt="${escapeHtml(block.alt)}">`;
+    case 'heading':
+      return `<${headingTag} class="lp-h-${block.size}">${escapeHtml(block.text)}</${headingTag}>`;
+    case 'text':
+      return `<p class="lead">${escapeHtml(block.text)}</p>`;
+    case 'list':
+      return `<ul class="lp-list">${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+    case 'button':
+      return `<button id="go" type="button" disabled>${escapeHtml(block.text)}</button>`;
+    case 'howTo':
+      return `<p class="small">${howToText(config)}</p>`;
+    case 'spacer':
+      return `<div class="lp-spacer lp-spacer-${block.size}" aria-hidden="true"></div>`;
+  }
+}
+
+function lpBlocks(config: Ar360Config): string[] {
+  const { blocks } = config.lp;
+  // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
+  const first = blocks.findIndex((b) => b.type === 'heading');
+  return blocks.map((block, i) => blockHtml(block, config, i === first ? 'h1' : 'h2'));
+}
+
+/** 編集画面のプレビューで組み立てるときの指定（書き出すページには付けない） */
+export type PageEditor = {
+  /** ランタイム・three.js・画像を読む場所（例 /ar/<ID>/）。srcdoc で表示するので相対では読めない */
+  base: string;
+  /** lp = LP の部品を押して選ぶ、scene = 体験画面でオブジェクトを選んで動かす */
+  mode: 'lp' | 'scene';
+  /** 3D のプレビューで見ていた向き（組み立て直しても同じ向きから始める） */
+  view: { yaw: number; pitch: number } | null;
+  /** 選んでいるオブジェクト（LP なら部品）の番号 */
+  selected: number | null;
+  /** LP: 選んだ部品の文字にすぐ入力できるようにする（キャンバスで押して選んだとき） */
+  focus?: boolean;
+};
+
+/** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
+export function renderAr360Page(config: Ar360Config, editor?: PageEditor): string {
+  const { features, lp } = config;
+  const total = config.objects.length;
+  const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
+  // 色は検証で #RRGGBB に限っているので、style 属性にそのまま入れてよい
+  const lpStyle = [
+    `--lp-bg: ${lpBackground(lp.background)}`,
+    `--lp-text: ${lp.textColor}`,
+    `--lp-button: ${lp.buttonColor}`,
+    `--lp-button-text: ${lp.buttonTextColor}`,
+  ].join('; ');
+  const lpClass = [
+    'lp',
+    `lp-align-${lp.align}`,
+    `lp-v-${lp.verticalPosition}`,
+    `lp-font-${lp.font}`,
+    `lp-btn-${lp.buttonRadius}`,
+  ].join(' ');
+  const placements = placeObjects(config.objects, config.layout);
+  const runtimeConfig =
+    editor === undefined
+      ? { ...config, placements }
+      : {
+          ...config,
+          placements,
+          editor: {
+            mode: editor.mode,
+            view: editor.view,
+            selected: editor.selected,
+            focus: editor.focus ?? false,
+          },
+        };
+  const base = editor === undefined ? '' : `<base href="${escapeHtml(editor.base)}">\n`;
+  // 編集中は、ランタイムと three.js を書き出した時点の写しではなくいまのものから読む（画像は base から）
+  const code = editor === undefined ? './' : '/editor/';
+
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+${base}<title>${escapeHtml(config.title)}</title>
+<meta name="description" content="${escapeHtml(config.description)}">
+<link rel="stylesheet" href="${code}ar360.css">
+</head>
+<body>
+<div id="bg"></div>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="gl"></canvas>
+
+<div class="hud hud-top">
+${indent(uiParts(config, 'top'))}</div>
+<div class="hud hud-bottom">
+${indent(['<div class="note" id="note" role="status"></div>', ...uiParts(config, 'bottom')])}</div>
+
+<div id="reticle" aria-hidden="true"${config.ui.reticle ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
+  <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
+</svg></div>
+${features.findGame ? `<div id="done"><span>${total}つ全部見つけました</span></div>\n` : ''}
+<div id="start" class="${lpClass}" style="${lpStyle}">
+${lpBackdrop(lp.background)}  <div class="intro">
+${lpBlocks(config)
+  .map((l) => `    ${l}\n`)
+  .join('')}  </div>
+</div>
+
+<script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
+<script type="module">
+import * as THREE from '${code}three.module.js';
+import { startAr360 } from '${code}ar360.js';
+startAr360(THREE, JSON.parse(document.getElementById('ar-config').textContent));
+</script>
+</body>
+</html>
+`;
+}

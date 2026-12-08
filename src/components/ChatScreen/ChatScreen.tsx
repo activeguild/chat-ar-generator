@@ -1,0 +1,473 @@
+'use client';
+
+import Link from 'next/link';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ApiError,
+  addImage,
+  confirmEdit,
+  fetchProject,
+  fetchShare,
+  sendMessage,
+  uploadImage,
+} from '../../lib/api/projects';
+import type { Ar360Config } from '../../lib/ar360/config';
+import { sameConfig } from '../../lib/ar360/editing';
+import { IMAGE_MESSAGES, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../../lib/ar360/images';
+import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
+import type { EditTarget } from '../../lib/chat/edit';
+import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
+import type { ProjectView, TimelineItem, UploadedImage } from '../../lib/projects/types';
+import { Button } from '../Button/Button';
+import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
+import { ImageCard } from '../ImageCard/ImageCard';
+import type { ImagePurpose } from '../ImagePicker/ImagePicker';
+import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
+import { QuestionCard } from '../QuestionCard/QuestionCard';
+import { SplitLayout } from '../SplitLayout/SplitLayout';
+import { UsageSummary } from '../UsageSummary/UsageSummary';
+import styles from './ChatScreen.module.scss';
+
+export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
+export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
+export const MAX_LP_IMAGE_BYTES = LP_IMAGE_LIMITS.bytes;
+export const LP_BAD_IMAGE = IMAGE_MESSAGES.lpImage;
+export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
+export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
+/** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
+export const POLL_INTERVAL_MS = 2000;
+
+type Load =
+  | { phase: 'loading' }
+  | { phase: 'missing' }
+  | { phase: 'unreadable' }
+  | { phase: 'failed'; message: string }
+  | { phase: 'ready'; project: ProjectView };
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : '通信に失敗しました。もう一度お試しください';
+
+/** まだ一度も Claude に送っていない（作った直後の）、続けられるプロジェクト */
+function shouldStart(project: ProjectView): boolean {
+  return (
+    project.timeline.length === 0 &&
+    project.publishedVersion === 0 &&
+    project.pendingQuestion === null &&
+    !project.needsRetry &&
+    !project.waiting &&
+    project.blockedReason === null
+  );
+}
+
+function TimelineEntry({ item }: { item: TimelineItem }) {
+  switch (item.kind) {
+    case 'user':
+      return <p className={`${styles.bubble} ${styles.user}`}>{item.text}</p>;
+    case 'assistant':
+      return <p className={`${styles.bubble} ${styles.assistant}`}>{item.text}</p>;
+    case 'question':
+      return (
+        <div className={`${styles.bubble} ${styles.assistant}`}>
+          <p className={styles.questionText}>{item.question.text}</p>
+          {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
+        </div>
+      );
+    case 'notice':
+      return <p className={styles.notice}>{item.text}</p>;
+    case 'error':
+      return <p className={styles.timelineError}>{item.text}</p>;
+  }
+}
+
+export function ChatScreen({ projectId }: { projectId: string }) {
+  const [load, setLoad] = useState<Load>({ phase: 'loading' });
+  const setProject = useCallback(
+    (project: ProjectView) => setLoad({ phase: 'ready', project }),
+    [],
+  );
+  const [share, setShare] = useState<ShareInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
+  // version は開いたときの書き出しの版（確定のときに、その間に設定が変わっていないかをサーバーが確かめる）
+  const [editing, setEditing] = useState<{
+    target: EditTarget;
+    version: number;
+    config: Ar360Config;
+  } | null>(null);
+  const [editHidden, setEditHidden] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
+  const inFlight = useRef(false);
+
+  const run = useCallback(
+    async (work: () => Promise<void>) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        await work();
+      } catch (cause) {
+        console.error(cause);
+        // 画面がサーバーの状態とずれている（前の依頼がまだ処理中・別のタブで質問に答えた）ので取り直す。
+        // まだ処理中なら待ち状態に戻し、そうでなければ最新の会話の上に文言を出す
+        if (cause instanceof ApiError && (cause.status === 409 || cause.status === 400)) {
+          const latest = await fetchProject(projectId).catch((refetch: unknown) => {
+            console.error(refetch);
+            return null;
+          });
+          if (latest !== null) {
+            setProject(latest);
+            if (latest.waiting) return;
+          }
+        }
+        setError(messageOf(cause));
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    },
+    [projectId, setProject],
+  );
+
+  const send = useCallback(
+    (message: MessageRequest) =>
+      run(async () => {
+        setProject(await sendMessage(projectId, message));
+      }),
+    [projectId, run, setProject],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const loaded = await fetchProject(projectId, controller.signal);
+        setProject(loaded);
+        if (shouldStart(loaded)) void send({ kind: 'start' });
+      } catch (cause) {
+        // 中断はアンマウント・再実行によるもので、表示を上書きしてはいけない
+        if (controller.signal.aborted) return;
+        console.error(cause);
+        const status = cause instanceof ApiError ? cause.status : null;
+        if (status === 404) setLoad({ phase: 'missing' });
+        else if (status === 422) setLoad({ phase: 'unreadable' });
+        else setLoad({ phase: 'failed', message: messageOf(cause) });
+      }
+    })();
+    fetchShare(projectId, controller.signal).then(setShare, (cause: unknown) => {
+      if (!controller.signal.aborted) console.error(cause);
+    });
+    return () => controller.abort();
+  }, [projectId, send, setProject]);
+
+  // 別のタブや開き直す前に送った依頼をサーバーが処理している間は、終わるまで取り直す
+  const waiting = load.phase === 'ready' && load.project.waiting;
+  useEffect(() => {
+    if (!waiting) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(async () => {
+        try {
+          const latest = await fetchProject(projectId, controller.signal);
+          // 次も取り直す。終われば waiting が変わり、この effect の片付けがタイマーを止める
+          poll();
+          setProject(latest);
+        } catch (cause) {
+          if (controller.signal.aborted) return;
+          console.error(cause);
+          // 一時的な失敗で画面を止めないよう、待ち状態のまま取り直す
+          poll();
+        }
+      }, POLL_INTERVAL_MS);
+    };
+    poll();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [waiting, projectId, setProject]);
+
+  // LAN に公開するサーバーが起動中なら、公開できるまで（または失敗が分かるまで）取り直す
+  const sharing = share?.status === 'starting';
+  useEffect(() => {
+    if (!sharing) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(async () => {
+        try {
+          const latest = await fetchShare(projectId, controller.signal);
+          poll();
+          setShare(latest);
+        } catch (cause) {
+          if (controller.signal.aborted) return;
+          console.error(cause);
+          poll();
+        }
+      }, POLL_INTERVAL_MS);
+    };
+    poll();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [sharing, projectId]);
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = draft.trim();
+    if (text.length === 0) return;
+    void run(async () => {
+      setProject(await sendMessage(projectId, { kind: 'text', text }));
+      setDraft('');
+    });
+  };
+
+  const onAnswer = (answer: Answer) => {
+    // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
+    if (answer.text.length > MAX_TEXT_LENGTH) {
+      setError(TEXT_TOO_LONG);
+      return;
+    }
+    void send({ kind: 'answer', ...answer });
+  };
+
+  /** 画像を送る。questionId は画像のカードから送るときの質問の ID（LP の上限で確かめる） */
+  const upload = (file: File, questionId: string | null) => {
+    const card = questionId !== null;
+    // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
+    const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
+    if (file.size > (card ? MAX_LP_IMAGE_BYTES : MAX_UPLOAD_BYTES) || knownBad) {
+      setError(card ? LP_BAD_IMAGE : BAD_IMAGE);
+      return;
+    }
+    void run(async () => {
+      setProject(await uploadImage(projectId, file, questionId));
+    });
+  };
+
+  const openEditor = (target: EditTarget, version: number, config: Ar360Config) => {
+    setEditing({ target, version, config });
+    setEditHidden(false);
+    setEditError(null);
+  };
+
+  /** 編集画面の「確定」。保存・書き出しと Claude の返答が終わるまで編集画面を隠し、チャットで待つ */
+  const confirmEditor = async (target: EditTarget, config: Ar360Config, baseVersion: number) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    setEditError(null);
+    setEditHidden(true);
+    try {
+      setProject(await confirmEdit(projectId, { target, baseVersion, config }));
+      setEditing(null);
+    } catch (cause) {
+      console.error(cause);
+      const message = messageOf(cause);
+      // 取り直して画面を最新にする（閉じて開き直すと新しい設定から始まる）。
+      // 通信が途切れただけで自分の編集がそのまま保存されていたら、閉じてチャットに文言を出す
+      const latest = await fetchProject(projectId).catch((refetch: unknown) => {
+        console.error(refetch);
+        return null;
+      });
+      if (latest !== null) {
+        setProject(latest);
+        if (latest.publishedVersion === baseVersion + 1 && sameConfig(latest.config, config)) {
+          setEditing(null);
+          setError(message);
+          return;
+        }
+      }
+      setEditError(message);
+      setEditHidden(false);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  /** 編集画面から画像を足す（Claude には送らない） */
+  const addEditorImage = async (file: File, purpose: ImagePurpose): Promise<UploadedImage> => {
+    const added = await addImage(projectId, file, purpose);
+    setProject(added.project);
+    return added.image;
+  };
+
+  const onFile = (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    // 同じファイルを選び直しても change が起きるよう、選択を空に戻す
+    input.value = '';
+    if (file !== undefined) upload(file, null);
+  };
+
+  if (load.phase === 'loading') return <p className={styles.status}>読み込み中…</p>;
+  if (load.phase === 'missing') {
+    return (
+      <div className={styles.status}>
+        <p>プロジェクトが見つかりません</p>
+        <Link href="/">トップへ戻る</Link>
+      </div>
+    );
+  }
+  if (load.phase === 'unreadable') {
+    return (
+      <div className={styles.status}>
+        <p>このプロジェクトは読み込めません</p>
+        <Link href="/">トップへ戻る</Link>
+      </div>
+    );
+  }
+  if (load.phase === 'failed') {
+    return (
+      <p className={styles.status} role="alert">
+        {load.message}
+      </p>
+    );
+  }
+
+  const { project } = load;
+  const pending = project.pendingQuestion;
+  const thinking = busy || project.waiting;
+  const locked = thinking || project.blockedReason !== null;
+  const { config, publishedVersion } = project;
+  // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
+  const editorShown = editing !== null && !editHidden;
+  return (
+    <>
+      <div className={styles.page} inert={editorShown}>
+        <SplitLayout
+          chat={(collapseButton) => (
+            <section className={styles.chat} aria-label="チャット">
+              <header className={styles.header}>
+                <Link className={styles.back} href="/">
+                  ← 一覧
+                </Link>
+                <h1 className={styles.title}>{project.title ?? '無題'}</h1>
+                {collapseButton}
+              </header>
+              <UsageSummary usage={project.usage} backend={project.backend} />
+              <ol className={styles.timeline}>
+                {project.timeline.map((item, index) => (
+                  // 会話は後ろに足すだけで並びは変わらない
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
+                  <li key={index} className={styles.entry}>
+                    {item.kind === 'question' && pending?.id === item.question.id ? (
+                      pending.image ? (
+                        <ImageCard
+                          question={pending}
+                          disabled={locked}
+                          onFile={(file) => upload(file, pending.id)}
+                          onSkip={() =>
+                            void send({
+                              kind: 'answer',
+                              questionId: pending.id,
+                              choices: [SKIP_IMAGE.value],
+                              text: '',
+                            })
+                          }
+                        />
+                      ) : (
+                        <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
+                      )
+                    ) : (
+                      <TimelineEntry item={item} />
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {project.blockedReason !== null && (
+                <p className={styles.blocked}>{project.blockedReason}</p>
+              )}
+              {thinking && (
+                <p className={styles.status} role="status">
+                  Claude が考えています…
+                </p>
+              )}
+              {error !== null && (
+                <p className={styles.error} role="alert">
+                  {error}
+                </p>
+              )}
+              {project.needsRetry && (
+                <Button
+                  variant="secondary"
+                  disabled={locked}
+                  onClick={() => void send({ kind: 'retry' })}
+                >
+                  再送
+                </Button>
+              )}
+              <form className={styles.composer} onSubmit={onSubmit}>
+                <label className={styles.label} htmlFor="composer">
+                  メッセージ
+                </label>
+                <textarea
+                  id="composer"
+                  className={styles.input}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  rows={3}
+                  maxLength={MAX_TEXT_LENGTH}
+                />
+                <div className={styles.actions}>
+                  <input
+                    ref={fileRef}
+                    className={styles.file}
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    aria-label="添付する画像"
+                    onChange={(event) => onFile(event.target)}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={locked}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    画像を添付
+                  </Button>
+                  <Button type="submit" disabled={locked || draft.trim().length === 0}>
+                    送信
+                  </Button>
+                </div>
+              </form>
+            </section>
+          )}
+          preview={
+            <PreviewPanel
+              projectId={project.id}
+              version={project.publishedVersion}
+              share={share}
+              onEdit={
+                config !== null
+                  ? (target) => openEditor(target, publishedVersion, config)
+                  : undefined
+              }
+              editDisabled={locked}
+            />
+          }
+        />
+      </div>
+      {editing !== null && (
+        <EditorOverlay
+          key={editing.target}
+          projectId={project.id}
+          target={editing.target}
+          config={editing.config}
+          uploads={project.uploads}
+          hidden={editHidden}
+          error={editError}
+          onClose={() => setEditing(null)}
+          onConfirm={(config) => void confirmEditor(editing.target, config, editing.version)}
+          onUpload={addEditorImage}
+        />
+      )}
+    </>
+  );
+}

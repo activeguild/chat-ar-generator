@@ -1,0 +1,198 @@
+import { type ReactNode, useId, useState } from 'react';
+import styles from './EditFields.module.scss';
+
+type FieldProps = { label: string; errors?: string[] };
+
+function Errors({ id, errors }: { id: string; errors: string[] }) {
+  if (errors.length === 0) return null;
+  return (
+    <p id={id} className={styles.error}>
+      {errors.join(' / ')}
+    </p>
+  );
+}
+
+function Field({
+  label,
+  errors = [],
+  children,
+}: FieldProps & { children: (id: string, describedBy: string | undefined) => ReactNode }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div className={styles.field}>
+      <label className={styles.label} htmlFor={id}>
+        {label}
+      </label>
+      {children(id, errors.length > 0 ? errorId : undefined)}
+      <Errors id={errorId} errors={errors} />
+    </div>
+  );
+}
+
+export function TextField({
+  value,
+  onChange,
+  multiline = false,
+  ...field
+}: FieldProps & { value: string; onChange: (value: string) => void; multiline?: boolean }) {
+  return (
+    <Field {...field}>
+      {(id, describedBy) =>
+        multiline ? (
+          <textarea
+            id={id}
+            className={styles.input}
+            rows={4}
+            value={value}
+            aria-invalid={describedBy !== undefined}
+            aria-describedby={describedBy}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        ) : (
+          <input
+            id={id}
+            className={styles.input}
+            value={value}
+            aria-invalid={describedBy !== undefined}
+            aria-describedby={describedBy}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        )
+      }
+    </Field>
+  );
+}
+
+/** 数値の入力。空にしたときは NaN を渡す（設定の検証が「数にしてください」と返す） */
+export function NumberField({
+  value,
+  onChange,
+  min,
+  max,
+  step,
+  ...field
+}: FieldProps & {
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  step: number;
+}) {
+  // 打ちかけの文字。空や「-」だけの途中（値は ''）を親が捨てても、欄を元の値へ戻さない。
+  // 数として読めるものは親の値（範囲で止めたもの）を出す
+  const [empty, setEmpty] = useState(false);
+  return (
+    <Field {...field}>
+      {(id, describedBy) => (
+        <input
+          id={id}
+          className={styles.input}
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          value={empty || Number.isNaN(value) ? '' : value}
+          aria-invalid={describedBy !== undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => {
+            setEmpty(e.target.value === '');
+            onChange(e.target.value === '' ? Number.NaN : Number(e.target.value));
+          }}
+          onBlur={() => setEmpty(false)}
+        />
+      )}
+    </Field>
+  );
+}
+
+/** 色。見本から選ぶか、#RRGGBB を書く */
+export function ColorField({
+  value,
+  onChange,
+  ...field
+}: FieldProps & { value: string; onChange: (value: string) => void }) {
+  const valid = /^#[0-9A-Fa-f]{6}$/.test(value);
+  return (
+    <Field {...field}>
+      {(id, describedBy) => (
+        <div className={styles.color}>
+          <input
+            className={styles.swatch}
+            type="color"
+            aria-label={`${field.label}の見本`}
+            value={valid ? value.toLowerCase() : ''}
+            onChange={(e) => onChange(e.target.value.toUpperCase())}
+          />
+          <input
+            id={id}
+            className={styles.input}
+            value={value}
+            aria-invalid={describedBy !== undefined}
+            aria-describedby={describedBy}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </div>
+      )}
+    </Field>
+  );
+}
+
+export function SelectField<T extends string>({
+  value,
+  onChange,
+  options,
+  ...field
+}: FieldProps & {
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly { value: T; label: string }[];
+}) {
+  return (
+    <Field {...field}>
+      {(id, describedBy) => (
+        <select
+          id={id}
+          className={styles.select}
+          value={value}
+          aria-invalid={describedBy !== undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value as T)}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+export function CheckField({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className={styles.check}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+/** パネルの見出しつきのまとまり */
+export function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className={styles.group}>
+      <legend className={styles.legend}>{title}</legend>
+      {children}
+    </fieldset>
+  );
+}

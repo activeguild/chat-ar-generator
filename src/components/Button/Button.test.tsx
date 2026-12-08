@@ -1,0 +1,42 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { Button } from './Button';
+
+describe('Button', () => {
+  it('既定では primary の button として描画される', () => {
+    render(<Button>保存</Button>);
+
+    const button = screen.getByRole('button', { name: '保存' });
+    expect(button).toHaveAttribute('type', 'button');
+    expect(button.className).toBe('button primary');
+  });
+
+  it('variant / type / className の指定がそのまま反映される', () => {
+    render(
+      <Button variant="secondary" type="submit" className="extra">
+        送信
+      </Button>,
+    );
+
+    const button = screen.getByRole('button', { name: '送信' });
+    expect(button).toHaveAttribute('type', 'submit');
+    expect(button.className).toBe('button secondary extra');
+  });
+
+  it('クリックで onClick が呼ばれ、disabled では呼ばれない', async () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<Button onClick={onClick}>実行</Button>);
+
+    await userEvent.click(screen.getByRole('button', { name: '実行' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <Button onClick={onClick} disabled>
+        実行
+      </Button>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '実行' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});

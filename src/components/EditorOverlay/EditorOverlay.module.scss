@@ -1,0 +1,120 @@
+@use "../../styles/variables" as *;
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: $color-gray-100;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.header {
+  display: flex;
+  gap: rem($spacing-md);
+  align-items: center;
+  justify-content: space-between;
+  padding: rem($spacing-md) rem($spacing-lg);
+  border-bottom: 1px solid $color-gray-200;
+  background: $color-white;
+}
+
+.title {
+  margin: 0;
+  font-size: rem($font-size-xl);
+}
+
+.actions {
+  display: flex;
+  gap: rem($spacing-sm);
+}
+
+.confirm {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+  padding: rem($spacing-md) rem($spacing-lg);
+  border-bottom: 1px solid $color-gray-200;
+  background: $color-white;
+}
+
+.confirmText {
+  flex: 1;
+  margin: 0;
+  font-weight: $font-weight-bold;
+}
+
+.error {
+  margin: 0;
+  padding: rem($spacing-sm) rem($spacing-lg);
+  color: $color-error;
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: rem($spacing-md);
+}
+
+.columns {
+  display: flex;
+  flex: 1;
+  gap: rem($spacing-md);
+  min-width: 0;
+  min-height: 0;
+}
+
+.uploading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  background: rgba($color-white, 0.7);
+  font-weight: $font-weight-bold;
+}
+
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: rem($spacing-md);
+  // 768px 前後でも中央のキャンバスが潰れないよう、狭い画面では細くする
+  width: min(rem(300px), 22vw);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.errors {
+  padding: rem($spacing-md);
+  border: 1px solid $color-error;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}
+
+.errorsTitle {
+  margin: 0;
+  font-weight: $font-weight-bold;
+}
+
+.errorList {
+  margin: rem($spacing-xs) 0 0;
+  padding-left: rem($spacing-lg);
+}
+
+.narrow {
+  margin: auto;
+  padding: rem($spacing-lg);
+  color: $color-gray-600;
+  text-align: center;
+}

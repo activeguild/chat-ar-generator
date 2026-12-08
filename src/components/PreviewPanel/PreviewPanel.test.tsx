@@ -1,0 +1,182 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { stubMatchMedia } from '../../../test/matchMedia';
+import { PreviewPanel } from './PreviewPanel';
+
+const share = {
+  status: 'ready' as const,
+  url: 'https://192.168.1.2:3000/ar/p1/',
+  qr: 'data:image/png;base64,AA',
+  secure: true,
+};
+
+describe('PreviewPanel', () => {
+  it('書き出す前は案内を出し、iframe も切り替えも共有も出さない', () => {
+    render(<PreviewPanel projectId="p1" version={0} share={share} />);
+    expect(screen.getByText('設定が決まると、ここにプレビューが出ます')).toBeInTheDocument();
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'プレビューの切り替え' })).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('既定は「両方」で、左に LP・右に体験画面を出す', () => {
+    render(<PreviewPanel projectId="p1" version={3} share={null} />);
+    const group = screen.getByRole('group', { name: 'プレビューの切り替え' });
+    const buttons = [...group.querySelectorAll('button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['LP', '体験画面', '両方']);
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(buttons.map((b) => b.type)).toEqual(['button', 'button', 'button']);
+    const frames = [...document.querySelectorAll('iframe')];
+    expect(frames.map((f) => [f.title, f.getAttribute('src')])).toEqual([
+      ['LP のプレビュー', '/ar/p1/?v=3'],
+      ['体験画面のプレビュー', '/ar/p1/?v=3&mode=experience'],
+    ]);
+    for (const f of frames) {
+      expect(f).toHaveAttribute(
+        'allow',
+        'camera; gyroscope; accelerometer; magnetometer; autoplay',
+      );
+      expect(f).toHaveClass('frame');
+    }
+    expect(frames[0]?.parentElement).toHaveClass('frameBox');
+    expect(frames[0]?.parentElement?.parentElement).toHaveClass('frames');
+    expect(screen.queryByText('スマホで開く')).toBeNull();
+  });
+
+  it('切り替えで片方だけを出し、書き出し直しても選んだ方のまま読み直す', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<PreviewPanel projectId="p1" version={1} share={null} />);
+    await user.click(screen.getByRole('button', { name: '体験画面' }));
+    expect(screen.getByRole('button', { name: '体験画面' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '両方' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTitle('LP のプレビュー')).toBeNull();
+    const first = screen.getByTitle('体験画面のプレビュー');
+    expect(first).toHaveAttribute('src', '/ar/p1/?v=1&mode=experience');
+
+    rerender(<PreviewPanel projectId="p1" version={2} share={null} />);
+    const reloaded = screen.getByTitle('体験画面のプレビュー');
+    expect(reloaded).toHaveAttribute('src', '/ar/p1/?v=2&mode=experience');
+    expect(reloaded).not.toBe(first);
+    expect(screen.queryByTitle('LP のプレビュー')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'LP' }));
+    expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
+    const lp = screen.getByTitle('LP のプレビュー');
+    rerender(<PreviewPanel projectId="p1" version={3} share={null} />);
+    expect(screen.getByTitle('LP のプレビュー')).not.toBe(lp);
+    expect(screen.queryByTitle('体験画面のプレビュー')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '両方' }));
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+  });
+
+  it('スマホで開く URL と QR を出す。HTTPS なら注意は出さない', () => {
+    render(<PreviewPanel projectId="p1" version={1} share={share} />);
+    expect(screen.getByRole('img', { name: 'スマホで開く QR コード' })).toHaveAttribute(
+      'src',
+      share.qr,
+    );
+    const link = screen.getByRole('link', { name: share.url });
+    expect(link).toHaveAttribute('href', share.url);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.queryByText(/pnpm dev:https/)).toBeNull();
+  });
+
+  it('HTTP なら HTTPS で起動するよう案内する', () => {
+    render(<PreviewPanel projectId="p1" version={1} share={{ ...share, secure: false }} />);
+    const note = screen.getByText('pnpm dev:https').closest('p');
+    expect(note).toHaveTextContent(
+      'スマホのカメラとセンサーを使うには pnpm dev:https で起動してください',
+    );
+  });
+
+  it('LAN に公開できていなければ、理由を出して URL と QR は出さない（書き出す前でも）', () => {
+    for (const version of [0, 2]) {
+      const { unmount } = render(
+        <PreviewPanel
+          projectId="p1"
+          version={version}
+          share={{ status: 'unavailable', reason: '3001 番を使えませんでした' }}
+        />,
+      );
+      expect(
+        screen.getByText('生成ページを LAN に公開できていません（3001 番を使えませんでした）'),
+      ).toHaveClass('note');
+      expect(screen.queryByRole('img')).toBeNull();
+      expect(screen.queryByText('スマホで開く')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('LAN のサーバーが起動中なら、書き出した後だけ準備中と出す', () => {
+    const starting = { status: 'starting' } as const;
+    const { unmount } = render(<PreviewPanel projectId="p1" version={1} share={starting} />);
+    expect(screen.getByText('生成ページを LAN に公開する準備をしています')).toHaveClass('note');
+    expect(screen.queryByRole('img')).toBeNull();
+    unmount();
+    render(<PreviewPanel projectId="p1" version={0} share={starting} />);
+    expect(screen.queryByText(/準備をしています/)).toBeNull();
+  });
+
+  it('公開できているときは理由を出さない', () => {
+    render(<PreviewPanel projectId="p1" version={1} share={share} />);
+    expect(screen.queryByText(/公開できていません/)).toBeNull();
+  });
+
+  describe('鉛筆のボタン', () => {
+    it('LP と体験画面の右上に出し、押すとそれぞれの編集を開く', async () => {
+      stubMatchMedia(true);
+      const onEdit = vi.fn();
+      render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={onEdit} />);
+      const lp = screen.getByRole('button', { name: 'LP を編集' });
+      const scene = screen.getByRole('button', { name: '3D を編集' });
+      expect(lp).toHaveClass('pencil');
+      expect(lp.parentElement?.querySelector('iframe')?.title).toBe('LP のプレビュー');
+      expect(scene.parentElement?.querySelector('iframe')?.title).toBe('体験画面のプレビュー');
+      expect(lp).toHaveAttribute('type', 'button');
+      expect(lp).toHaveAttribute('title', 'LP を編集');
+      expect(lp).toBeEnabled();
+      await userEvent.click(lp);
+      expect(onEdit).toHaveBeenLastCalledWith('lp');
+      await userEvent.click(scene);
+      expect(onEdit).toHaveBeenLastCalledWith('scene');
+    });
+
+    it('出ている方にだけ出す', async () => {
+      stubMatchMedia(true);
+      render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={() => {}} />);
+      await userEvent.click(screen.getByRole('button', { name: 'LP' }));
+      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '3D を編集' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: '体験画面' }));
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+      expect(screen.getByRole('button', { name: '3D を編集' })).toBeInTheDocument();
+    });
+
+    it('押せないときは disabled', () => {
+      stubMatchMedia(true);
+      const onEdit = vi.fn();
+      render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={onEdit} editDisabled />);
+      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: '3D を編集' })).toBeDisabled();
+    });
+
+    it('幅 768px 未満・編集できない（onEdit なし）・書き出す前は出さない', () => {
+      const media = stubMatchMedia(false);
+      const { rerender } = render(
+        <PreviewPanel projectId="p1" version={2} share={null} onEdit={() => {}} />,
+      );
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+      media.set(true);
+      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeInTheDocument();
+      rerender(<PreviewPanel projectId="p1" version={2} share={null} />);
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+      rerender(<PreviewPanel projectId="p1" version={0} share={null} onEdit={() => {}} />);
+      expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
+    });
+  });
+});

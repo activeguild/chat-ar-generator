@@ -1,0 +1,54 @@
+@use "../../styles/variables" as *;
+
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  min-width: 0;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-md);
+  justify-content: space-between;
+}
+
+.group {
+  display: flex;
+  gap: rem($spacing-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tool {
+  padding: rem($spacing-xs) rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-gray-600;
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    background: $color-primary;
+    color: $color-white;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.frame {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-black;
+}

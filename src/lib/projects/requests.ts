@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import type { Ar360Config } from '../ar360/config';
+import type { TurnInput } from '../chat/agent';
+import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
+import type { EditRequest } from '../server/projectService';
+import type { ProjectSummary, ProjectView, UploadedImage } from './types';
+
+const MessageRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('start') }).strict(),
+  z.object({ kind: z.literal('retry') }).strict(),
+  z.object({ kind: z.literal('text'), text: z.string().max(2000) }).strict(),
+  z
+    .object({
+      kind: z.literal('answer'),
+      questionId: z.string().max(200),
+      // 質問に無い選択肢・長すぎる記述は、質問と照らして「回答の形」の誤りとして返す（formatAnswer）。
+      // ここでは極端に大きい本文だけを断る
+      choices: z.array(z.string().max(1000)).max(100),
+      text: z.string().max(100_000),
+    })
+    .strict(),
+]);
+
+/** POST /api/projects/<ID>/messages の本文。アップロードは別の API から入る */
+export type MessageRequest = z.infer<typeof MessageRequestSchema>;
+
+export function parseMessageRequest(value: unknown): Exclude<TurnInput, { kind: 'upload' }> | null {
+  const result = MessageRequestSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
+
+const EditRequestSchema = z
+  .object({
+    target: z.enum(EDIT_TARGETS),
+    baseVersion: z.number().int().min(0),
+    // 設定の中身はサービスが設定の検証で確かめ、誤りを項目ごとに返す
+    config: z.unknown(),
+  })
+  .strict();
+
+/** POST /api/projects/<ID>/edit の本文（編集画面の「確定」） */
+export type EditRequestBody = { target: EditTarget; baseVersion: number; config: Ar360Config };
+
+export function parseEditRequest(value: unknown): EditRequest | null {
+  const result = EditRequestSchema.safeParse(value);
+  if (!result.success) return null;
+  const { target, baseVersion, config } = result.data;
+  return { target, baseVersion, config };
+}
+
+export type ErrorResponse = { error: string };
+export type ProjectListResponse = { projects: ProjectSummary[] };
+export type ProjectResponse = { project: ProjectView };
+export type UploadResponse = { project: ProjectView };
+/** POST /api/projects/<ID>/images の応答（編集画面から足した画像） */
+export type ImageResponse = { project: ProjectView; image: UploadedImage };
+export type ShareInfo =
+  | {
+      status: 'ready';
+      url: string;
+      /** QR コードの PNG（data URL） */
+      qr: string;
+      /** HTTP のときは false（スマホではカメラとセンサーが使えない） */
+      secure: boolean;
+    }
+  /** LAN に公開するサーバーが起動中（`pnpm dev:https` の証明書を作っているなど）。画面は取り直す */
+  | { status: 'starting' }
+  /** LAN に公開できていない。スマホから開けない URL は出さない */
+  | { status: 'unavailable'; reason: string };
+/** LAN に公開するサーバーが無い（`next dev` を直接起動した・`pnpm start` など）ときは share が null */
+export type ShareResponse = { share: ShareInfo | null };

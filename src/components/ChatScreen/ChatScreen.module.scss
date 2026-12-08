@@ -1,0 +1,129 @@
+@use "../../styles/variables" as *;
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  gap: rem($spacing-md);
+  align-items: baseline;
+}
+
+.back {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.title {
+  // たたむボタンを折り返さないので、長いタイトルはタイトルの側で折り返す
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: rem($font-size-xl);
+  font-weight: $font-weight-bold;
+}
+
+.timeline {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+}
+
+.bubble {
+  max-width: 85%;
+  margin: 0;
+  padding: rem($spacing-sm) rem($spacing-md);
+  border-radius: rem($radius-card);
+  white-space: pre-wrap;
+  // 空白のない長い文（URL や JSON）でも吹き出しからはみ出さないようにする（チャットは 280px まで狭められる）
+  overflow-wrap: anywhere;
+}
+
+.user {
+  align-self: flex-end;
+  background: $color-primary;
+  color: $color-white;
+}
+
+.assistant {
+  align-self: flex-start;
+  border: 1px solid $color-gray-200;
+  background: $color-white;
+}
+
+.questionText {
+  margin: 0;
+}
+
+.meta,
+.notice {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.notice {
+  align-self: center;
+}
+
+.timelineError,
+.error {
+  margin: 0;
+  color: $color-error;
+}
+
+.blocked,
+.status {
+  margin: 0;
+  color: $color-gray-600;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+}
+
+.label {
+  font-size: rem($font-size-sm);
+  color: $color-gray-600;
+}
+
+.input {
+  width: 100%;
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font: inherit;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  gap: rem($spacing-sm);
+  justify-content: flex-end;
+}
+
+.file {
+  display: none;
+}
+
+// 編集画面を出している間に inert を付けるための入れ物。レイアウトには関わらない
+.page {
+  display: contents;
+}

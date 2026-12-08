@@ -1,0 +1,169 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Ar360Config } from './config';
+import { publishAr360 } from './publish';
+
+let root: string;
+let sources: { runtimeDir: string; threeDir: string };
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'publish-'));
+  sources = { runtimeDir: join(root, 'runtime'), threeDir: join(root, 'three') };
+  await mkdir(sources.runtimeDir);
+  await mkdir(sources.threeDir);
+  await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
+  await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
+  await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
+  await writeFile(join(sources.threeDir, 'three.core.js'), 'core');
+});
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+const procedural: Ar360Config = {
+  title: 't',
+  description: '',
+  background: {
+    type: 'procedural',
+    sky: { top: '#000000', middle: '#111111', horizon: '#222222' },
+    stars: 0,
+    celestial: 'none',
+    celestialAzimuth: 0,
+    mountains: { far: '#333333', near: '#444444' },
+    ground: '#555555',
+    gridLine: '#666666',
+  },
+  objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+  layout: { type: 'ring', distance: 5 },
+  lp: {
+    align: 'center',
+    verticalPosition: 'center',
+    background: { type: 'solid', color: '#FBF7EF' },
+    textColor: '#14213D',
+    buttonColor: '#F2A541',
+    buttonTextColor: '#14213D',
+    font: 'gothic',
+    buttonRadius: 'rounded',
+    blocks: [
+      { type: 'heading', text: 'LP の見出し', size: 'large' },
+      { type: 'text', text: 'LP の本文' },
+      { type: 'howTo' },
+      { type: 'button', text: '始める' },
+    ],
+  },
+  ui: {
+    compass: 'top',
+    viewToggle: 'bottom',
+    sound: 'bottom',
+    recenter: 'bottom',
+    counter: 'top',
+    reticle: true,
+  },
+  features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
+};
+
+const noAssets = (file: string): string => {
+  throw new Error(`使わないはずの画像 ${file}`);
+};
+
+describe('publishAr360', () => {
+  it('index.html・ランタイム・three.js をフォルダに書き出す', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    expect((await readdir(outputDir)).sort()).toEqual([
+      'ar360.css',
+      'ar360.js',
+      'index.html',
+      'three.core.js',
+      'three.module.js',
+    ]);
+    expect(await readFile(join(outputDir, 'ar360.js'), 'utf8')).toBe('runtime');
+    expect(await readFile(join(outputDir, 'three.core.js'), 'utf8')).toBe('core');
+    expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
+  });
+
+  it('設定が指す画像（背景・LP）を、アップロードした場所から設定のファイル名で置く', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    const assets = join(root, 'assets');
+    await mkdir(assets, { recursive: true });
+    for (const name of ['image-1.png', 'image-2.jpg', 'image-3.png', 'image-4.png']) {
+      await writeFile(join(assets, name), name);
+    }
+    const config: Ar360Config = {
+      ...procedural,
+      background: { type: 'image', file: 'image-1.png' },
+      lp: {
+        ...procedural.lp,
+        background: { type: 'image', file: 'image-2.jpg', dim: 0.2 },
+        blocks: [
+          { type: 'logo', file: 'image-3.png', alt: '' },
+          { type: 'button', text: '始める' },
+        ],
+      },
+    };
+    await publishAr360({ config, outputDir, ...sources, assetPath: (f) => join(assets, f) });
+    const files = await readdir(outputDir);
+    expect(files.filter((f) => f.startsWith('image-')).sort()).toEqual([
+      'image-1.png',
+      'image-2.jpg',
+      'image-3.png',
+    ]);
+    expect(await readFile(join(outputDir, 'image-3.png'), 'utf8')).toBe('image-3.png');
+  });
+
+  it('書き出し直すと前の内容（使わなくなった画像）を残さない', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    const panoPath = join(root, 'upload.jpg');
+    await writeFile(panoPath, 'jpg');
+    const image: Ar360Config = {
+      ...procedural,
+      background: { type: 'image', file: 'image-1.jpg' },
+    };
+    await publishAr360({ config: image, outputDir, ...sources, assetPath: () => panoPath });
+    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: () => panoPath });
+    expect(await readdir(outputDir)).not.toContain('image-1.jpg');
+    expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+
+  it('設定が指す画像が無ければ例外にし、前のページを残す', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    const config: Ar360Config = {
+      ...procedural,
+      background: { type: 'image', file: 'image-9.jpg' },
+    };
+    await expect(
+      publishAr360({ config, outputDir, ...sources, assetPath: (f) => join(root, f) }),
+    ).rejects.toMatchObject({ code: 'ENOENT', path: join(root, 'image-9.jpg') });
+    expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
+    expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+
+  it('材料が無いときは例外にし、前のページを残す', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    await rm(join(sources.threeDir, 'three.core.js'));
+    await expect(
+      publishAr360({
+        config: { ...procedural, title: 'new' },
+        outputDir,
+        ...sources,
+        assetPath: noAssets,
+      }),
+    ).rejects.toMatchObject({ code: 'ENOENT', path: join(sources.threeDir, 'three.core.js') });
+    expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
+    expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+
+  it('前回の書き出しが途中で残した作業フォルダがあっても、それを捨てて書き出す', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    await mkdir(join(`${outputDir}.tmp`, 'old'), { recursive: true });
+    await writeFile(join(`${outputDir}.tmp`, 'old', 'stale.txt'), 'x');
+    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    expect(await readdir(outputDir)).not.toContain('old');
+    expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+});

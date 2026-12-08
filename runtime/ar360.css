@@ -1,0 +1,448 @@
+/* 360 度 AR の生成ページの見た目（生成ページは単体で動くため、アプリのデザイントークンとは独立）。
+   LP の配色と UI の置き場所は設定で決まり、index.html が CSS 変数とクラスで指定する */
+:root {
+  --ink: #14213d;
+  --paper: #fbf7ef;
+  --amber: #f2a541;
+  --teal: #2ec4b6;
+  --veil: rgba(20, 33, 61, 0.72);
+  --bg: #fbf7ef;
+  --text: #14213d;
+  --muted: #4a5670;
+  box-sizing: border-box;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14213d;
+    --text: #fbf7ef;
+    --muted: #b9c2d6;
+  }
+}
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+html {
+  height: 100%;
+}
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#bg {
+  position: fixed;
+  inset: 0;
+  background: #0e1830;
+}
+body.nocam #bg {
+  background: linear-gradient(#1e3a6b 0%, #3c6e9f 55%, #9cc3d5 100%);
+}
+video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+body.nocam video {
+  display: none;
+}
+canvas#gl {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  display: block;
+}
+.hud {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.hud-top {
+  top: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 0;
+}
+.hud-bottom {
+  bottom: 0;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
+}
+#tape {
+  width: min(340px, 86vw);
+  height: 46px;
+  border-radius: 10px;
+  background: var(--veil);
+}
+.count {
+  /* 目盛りと同じ領域に置いたときも、横に並べず次の行に出す */
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--paper);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.note {
+  /* 案内は 1 行を占め、ボタンとは並べない */
+  flex-basis: 100%;
+  font-size: 0.85rem;
+  color: var(--paper);
+  background: var(--veil);
+  padding: 6px 12px;
+  border-radius: 8px;
+  max-width: 90vw;
+  text-align: center;
+  line-height: 1.5;
+}
+.note:empty {
+  display: none;
+}
+button {
+  /* 部品の領域（.hud）はタップを通すため、押せる部品だけ受ける（目盛り・件数・案内の上から始めたドラッグでも見回せるように） */
+  pointer-events: auto;
+  font: inherit;
+  font-weight: 700;
+  border: 0;
+  cursor: pointer;
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-size: 1rem;
+}
+button:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+#reset {
+  background: var(--paper);
+  color: var(--ink);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+.seg {
+  display: flex;
+  background: var(--veil);
+  border-radius: 999px;
+  padding: 4px;
+}
+.seg button {
+  background: transparent;
+  color: var(--paper);
+  padding: 8px 16px;
+  font-size: 0.95rem;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--teal);
+  color: var(--ink);
+}
+.seg button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+#snd {
+  background: var(--veil);
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1px rgba(251, 247, 239, 0.5);
+  padding: 10px 18px;
+  font-size: 0.95rem;
+}
+#reticle {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  pointer-events: none;
+  transition: transform 0.2s;
+}
+#reticle[hidden] {
+  display: none;
+}
+#reticle.on {
+  transform: scale(1.25);
+}
+#reticle circle {
+  fill: none;
+  stroke-width: 3;
+}
+#reticle .track {
+  stroke: rgba(251, 247, 239, 0.45);
+}
+#reticle .prog {
+  stroke: var(--amber);
+  stroke-linecap: round;
+  stroke-dasharray: 100.53;
+  stroke-dashoffset: 100.53;
+  transform: rotate(-90deg);
+  transform-origin: 24px 24px;
+}
+#reticle .dot {
+  fill: var(--paper);
+  stroke: none;
+}
+body.pano video {
+  visibility: hidden;
+}
+#start {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(env(safe-area-inset-top, 0px) + 20px) 22px
+    calc(env(safe-area-inset-bottom, 0px) + 20px);
+  background: var(--lp-bg);
+  color: var(--lp-text);
+  z-index: 5;
+}
+#lpPano {
+  position: fixed;
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(14px) brightness(0.75);
+}
+#lpImage {
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+/* 文字を読みやすくするため、画像の上に黒を --lp-dim の濃さで重ねる */
+#lpImage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--lp-dim));
+}
+.intro {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 30rem;
+  margin: auto;
+}
+/* 縦の位置（部品のまとまりを上・中央・下のどこに置くか） */
+.lp-v-top .intro {
+  margin: 0 auto auto;
+}
+.lp-v-bottom .intro {
+  margin: auto auto 0;
+}
+.lp-align-left .intro {
+  align-items: flex-start;
+  text-align: left;
+}
+.lp-align-center .intro {
+  align-items: center;
+  text-align: center;
+}
+/* 書体は端末に入っているものを使う（ページは外部の CDN に依存しないため、フォントを読み込まない） */
+.lp-font-gothic {
+  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+}
+.lp-font-mincho {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+}
+.lp-font-rounded {
+  font-family:
+    "Hiragino Maru Gothic ProN", "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Sans", sans-serif;
+}
+.intro h1,
+.intro h2 {
+  margin: 0 0 0.5em;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.lp-h-large {
+  font-size: clamp(1.9rem, 8vw, 3.4rem);
+}
+.lp-h-medium {
+  font-size: clamp(1.4rem, 6vw, 2.2rem);
+}
+.lp-h-small {
+  font-size: 1.15rem;
+}
+.intro p,
+.lp-list {
+  margin: 0 0 0.9em;
+  line-height: 1.65;
+  color: var(--lp-text);
+  opacity: 0.85;
+  font-size: 0.95rem;
+}
+/* 文の改行（設定の \n）をそのまま改行として出す */
+.intro p.lead {
+  white-space: pre-line;
+}
+.lp-list {
+  padding-left: 1.3em;
+  text-align: left;
+}
+.lp-image {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  margin: 0 0 0.9em;
+}
+.lp-image-small {
+  width: 40%;
+}
+.lp-image-medium {
+  width: 70%;
+}
+.lp-image-full {
+  width: 100%;
+}
+.lp-rounded {
+  border-radius: 16px;
+}
+.lp-logo {
+  display: block;
+  width: auto;
+  max-width: 60%;
+  max-height: 64px;
+  margin: 0 0 1em;
+}
+.lp-spacer-small {
+  height: 12px;
+}
+.lp-spacer-medium {
+  height: 28px;
+}
+.lp-spacer-large {
+  height: 56px;
+}
+.ring {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 14px;
+}
+#go {
+  background: var(--lp-button);
+  color: var(--lp-button-text);
+  margin-top: 0.4em;
+  width: 100%;
+  max-width: 22rem;
+}
+#go:disabled {
+  opacity: 0.5;
+}
+.lp-btn-square #go {
+  border-radius: 0;
+}
+.lp-btn-rounded #go {
+  border-radius: 12px;
+}
+.lp-btn-pill #go {
+  border-radius: 999px;
+}
+.intro .small {
+  font-size: 0.85rem;
+}
+#done {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+#done span {
+  background: var(--amber);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 1.3rem;
+  padding: 14px 24px;
+  border-radius: 14px;
+}
+body.complete #done {
+  display: flex;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body.complete #done span {
+    animation: pop 0.5s ease-out;
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+}
+
+/* チャット画面の編集画面で選んでいる LP の部品 */
+.editing-selected {
+  outline: 3px dashed #2e6be5;
+  outline-offset: 4px;
+}
+
+.intro > * {
+  cursor: default;
+}
+
+/* LP の編集: 書き換えられる文字・並べ替えのつまみ・入る場所の線 */
+.editing-selected {
+  position: relative;
+}
+
+/* 書き換え中も選んだ枠（.editing-selected の outline）は残す */
+.editing-selected [contenteditable],
+.editing-selected[contenteditable] {
+  cursor: text;
+}
+
+.editing-selected [contenteditable]:focus {
+  outline: none;
+}
+
+.editing-grip {
+  position: fixed;
+  z-index: 10;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #2e6be5;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #2e6be5;
+  font-size: 14px;
+  line-height: 1;
+  cursor: grab;
+  transform: translateY(-50%);
+  touch-action: none;
+}
+
+.editing-drop {
+  position: fixed;
+  z-index: 10;
+  display: none;
+  height: 3px;
+  background: #2e6be5;
+  pointer-events: none;
+}

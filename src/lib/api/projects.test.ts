@@ -1,0 +1,163 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ApiError,
+  addImage,
+  confirmEdit,
+  createProject,
+  fetchProject,
+  fetchProjects,
+  fetchShare,
+  NETWORK_ERROR,
+  REQUEST_TIMEOUT_MS,
+  sendMessage,
+  TURN_TIMEOUT_MS,
+  uploadImage,
+} from './projects';
+
+function stubFetch(response: Response | Error | DOMException) {
+  const fetchMock = vi.fn<typeof fetch>();
+  if (response instanceof Response) fetchMock.mockResolvedValue(response);
+  else fetchMock.mockRejectedValue(response);
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+const project = { id: 'p1', timeline: [] };
+
+describe('projects API', () => {
+  it('一覧・作成・取得・共有のパスとメソッド', async () => {
+    const fetchMock = stubFetch(Response.json({ projects: [{ id: 'p1' }] }));
+    await expect(fetchProjects()).resolves.toEqual([{ id: 'p1' }]);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects');
+
+    stubFetch(Response.json({ project }));
+    const created = vi.mocked(fetch);
+    await expect(createProject()).resolves.toEqual(project);
+    expect(created.mock.calls[0]?.[0]).toBe('/api/projects');
+    expect(created.mock.calls[0]?.[1]?.method).toBe('POST');
+
+    const get = stubFetch(Response.json({ project }));
+    await expect(fetchProject('p1')).resolves.toEqual(project);
+    expect(get.mock.calls[0]?.[0]).toBe('/api/projects/p1');
+
+    const share = { url: 'u', qr: 'q', secure: true };
+    const shareMock = stubFetch(Response.json({ share }));
+    await expect(fetchShare('p1')).resolves.toEqual(share);
+    expect(shareMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/share');
+  });
+
+  it('メッセージは JSON で送る', async () => {
+    const fetchMock = stubFetch(Response.json({ project }));
+    await expect(sendMessage('p1', { kind: 'text', text: 'a' })).resolves.toEqual(project);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/messages');
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toEqual({ 'content-type': 'application/json' });
+    expect(init?.body).toBe('{"kind":"text","text":"a"}');
+  });
+
+  it('確定は edit に JSON で送り、Claude の返答まで待つ', async () => {
+    const fetchMock = stubFetch(Response.json({ project }));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const edit = { target: 'lp', baseVersion: 2, config: { title: 'a' } } as never;
+    await expect(confirmEdit('p1', edit)).resolves.toEqual(project);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/edit');
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toEqual({ 'content-type': 'application/json' });
+    expect(init?.body).toBe('{"target":"lp","baseVersion":2,"config":{"title":"a"}}');
+    expect(timeout).toHaveBeenCalledWith(TURN_TIMEOUT_MS);
+  });
+
+  it('画像はフォームの file で送る。画像のカードからなら questionId も付ける', async () => {
+    const fetchMock = stubFetch(Response.json({ project }));
+    const file = new File(['x'], 'a.png');
+    await expect(uploadImage('p1', file, null)).resolves.toEqual(project);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/assets');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+    const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+    expect(body.get('file')).toBeInstanceOf(File);
+    expect((body.get('file') as File).name).toBe('a.png');
+    expect(body.has('questionId')).toBe(false);
+
+    const card = stubFetch(Response.json({ project }));
+    await uploadImage('p1', file, 'toolu_1');
+    const sent = card.mock.calls[0]?.[1]?.body as FormData;
+    expect(sent.get('questionId')).toBe('toolu_1');
+  });
+
+  it('編集画面から画像を足す: 使い道を付けて images へ送り、プロジェクトと画像を返す', async () => {
+    const image = { file: 'image-1.png', width: 2, height: 1, bytes: 33 };
+    const fetchMock = stubFetch(Response.json({ project, image }));
+    const file = new File(['x'], 'a.png');
+    await expect(addImage('p1', file, 'lp')).resolves.toEqual({ project, image });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/images');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+    const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+    expect((body.get('file') as File).name).toBe('a.png');
+    expect(body.get('purpose')).toBe('lp');
+    const bg = stubFetch(Response.json({ project, image }));
+    await addImage('p1', file, 'background');
+    const sent = bg.mock.calls[0]?.[1]?.body as FormData;
+    expect(sent.get('purpose')).toBe('background');
+  });
+
+  it('失敗は API の文言とステータスを持つエラーにする', async () => {
+    stubFetch(Response.json({ error: '前の返答を待っています' }, { status: 409 }));
+    const error = await sendMessage('p1', { kind: 'start' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ message: '前の返答を待っています', status: 409 });
+  });
+
+  it('文言の無い失敗・JSON でない応答は通信失敗の文言にする', async () => {
+    stubFetch(new Response('oops', { status: 500 }));
+    await expect(fetchProjects()).rejects.toMatchObject({ message: NETWORK_ERROR, status: 500 });
+    stubFetch(Response.json({ error: 1 }, { status: 502 }));
+    await expect(fetchProjects()).rejects.toMatchObject({ message: NETWORK_ERROR, status: 502 });
+    stubFetch(new Response('not json'));
+    await expect(fetchProjects()).rejects.toMatchObject({ message: NETWORK_ERROR, status: 200 });
+    expect(NETWORK_ERROR).toBe('通信に失敗しました。もう一度お試しください');
+  });
+
+  it('通信できないときは通信失敗の文言にしてログに残す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new TypeError('Failed to fetch');
+    stubFetch(cause);
+    await expect(fetchProject('p1')).rejects.toMatchObject({
+      message: NETWORK_ERROR,
+      status: null,
+    });
+    expect(log).toHaveBeenCalledWith(cause);
+  });
+
+  it('呼び出し側の中断はそのまま投げる', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const cause = new DOMException('aborted', 'AbortError');
+    stubFetch(cause);
+    await expect(fetchProject('p1', controller.signal)).rejects.toBe(cause);
+  });
+
+  it('時間で打ち切る。返答を待つ依頼は長めにする', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    stubFetch(Response.json({ projects: [] }));
+    await fetchProjects();
+    stubFetch(Response.json({ project }));
+    await sendMessage('p1', { kind: 'start' });
+    stubFetch(Response.json({ project }));
+    await uploadImage('p1', new File(['x'], 'a.png'), null);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([15_000, 150_000, 150_000]);
+    expect(REQUEST_TIMEOUT_MS).toBe(15_000);
+    expect(TURN_TIMEOUT_MS).toBe(150_000);
+  });
+
+  it('呼び出し側の signal とタイムアウトを合わせて渡す', async () => {
+    const fetchMock = stubFetch(Response.json({ projects: [] }));
+    const controller = new AbortController();
+    await fetchProjects(controller.signal);
+    const signal = fetchMock.mock.calls[0]?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    controller.abort();
+    expect(signal?.aborted).toBe(true);
+  });
+});

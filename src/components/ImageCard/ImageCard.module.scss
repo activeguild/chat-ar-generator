@@ -1,0 +1,30 @@
+@use "../../styles/variables" as *;
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  padding: rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+
+  &[aria-busy="true"] {
+    opacity: 0.5;
+  }
+}
+
+.text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.file {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+}

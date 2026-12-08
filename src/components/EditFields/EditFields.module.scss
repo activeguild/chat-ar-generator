@@ -1,0 +1,75 @@
+@use "../../styles/variables" as *;
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+}
+
+.legend {
+  padding: 0 rem($spacing-xs);
+  font-weight: $font-weight-bold;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+}
+
+.label {
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.input,
+.select {
+  width: 100%;
+  min-width: 0;
+  padding: rem($spacing-xs) rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font: inherit;
+
+  &[aria-invalid="true"] {
+    border-color: $color-error;
+  }
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: $color-white;
+}
+
+.color {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+}
+
+.swatch {
+  flex-shrink: 0;
+  width: rem(32px);
+  height: rem(32px);
+  padding: 0;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: none;
+}
+
+.check {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+}
+
+.error {
+  margin: 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}

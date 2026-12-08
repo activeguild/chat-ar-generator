@@ -1,0 +1,127 @@
+@use "../../styles/variables" as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-md);
+  min-height: 0;
+}
+
+.placeholder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: rem(320px);
+  margin: 0;
+  border: 1px dashed $color-gray-200;
+  border-radius: rem($radius-card);
+  color: $color-gray-600;
+}
+
+.frameBox {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.pencil {
+  position: absolute;
+  top: rem($spacing-sm);
+  right: rem($spacing-sm);
+  width: rem(36px);
+  height: rem(36px);
+  border: 1px solid $color-gray-200;
+  border-radius: 50%;
+  background: $color-white;
+  color: $color-black;
+  font-size: rem($font-size-xl);
+  cursor: pointer;
+
+  &:disabled {
+    color: $color-gray-200;
+    cursor: default;
+  }
+}
+
+.frame {
+  flex: 1;
+  min-width: 0;
+  min-height: rem(320px);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-black;
+}
+
+.share {
+  display: flex;
+  gap: rem($spacing-md);
+  align-items: center;
+  padding: rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+}
+
+.qr {
+  flex-shrink: 0;
+}
+
+.shareText {
+  min-width: 0;
+}
+
+.label {
+  margin: 0;
+  font-weight: $font-weight-bold;
+}
+
+.url {
+  color: $color-primary;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: rem($spacing-xs) 0 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.switch {
+  display: flex;
+  gap: rem($spacing-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.switchButton {
+  padding: rem($spacing-xs) rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  color: $color-gray-600;
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    background: $color-primary;
+    color: $color-white;
+  }
+}
+
+.frames {
+  display: flex;
+  flex: 1;
+  gap: rem($spacing-md);
+  min-height: 0;
+}
+
+// 狭い画面で左右に並べると 1 つ 165px ほどになり、見出しが切れて部品が重なるので縦に並べる
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .frames {
+    flex-direction: column;
+  }
+}

@@ -1,0 +1,98 @@
+@use "../../styles/variables" as *;
+
+.layers {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+}
+
+.title {
+  margin: rem($spacing-sm) 0 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+  font-weight: $font-weight-bold;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block {
+  display: flex;
+  gap: rem($spacing-xs);
+  align-items: center;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+
+  &[data-drop="before"] {
+    border-top-color: $color-primary;
+  }
+
+  &[data-drop="after"] {
+    border-bottom-color: $color-primary;
+  }
+}
+
+.grip {
+  color: $color-gray-600;
+  cursor: grab;
+}
+
+.item {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: rem($spacing-xs) rem($spacing-sm);
+  border: 1px solid transparent;
+  border-radius: rem($radius-button);
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: $color-gray-100;
+  }
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    background: $color-white;
+    color: $color-primary;
+  }
+}
+
+.icon {
+  flex: none;
+  width: rem(28px);
+  height: rem(28px);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    color: $color-gray-200;
+    cursor: default;
+  }
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  margin-top: rem($spacing-sm);
+}
+
+.error {
+  margin: 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}

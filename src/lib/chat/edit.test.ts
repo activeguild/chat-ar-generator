@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { changedKeys, EDIT_TARGETS, editBubble, editMessage, isEditMessage } from './edit';
+
+describe('changedKeys', () => {
+  it('変わった項目を、オブジェクトは 1 段深く、配列や値はその名前で返す（設定の項目の順）', () => {
+    const before = {
+      title: 'a',
+      objects: [{ c: 1 }],
+      lp: { align: 'left', blocks: [1], textColor: '#000000' },
+      ui: { compass: 'none' },
+    };
+    const after = {
+      title: 'b',
+      objects: [{ c: 1 }],
+      lp: { align: 'left', blocks: [1, 2], textColor: '#FFFFFF' },
+      ui: { compass: 'none' },
+    };
+    expect(changedKeys(before, after)).toEqual(['title', 'lp.blocks', 'lp.textColor']);
+  });
+
+  it('片方にしか無い項目・型の変わった項目も変わったものとする', () => {
+    expect(
+      changedKeys(
+        { a: 1, background: { type: 'image', file: 'x' } },
+        { b: 2, background: 'z', layout: { type: 'manual' } },
+      ),
+    ).toEqual(['a', 'background', 'b', 'layout']);
+    expect(
+      changedKeys({ layout: { type: 'ring', distance: 5 } }, { layout: { type: 'manual' } }),
+    ).toEqual(['layout.type', 'layout.distance']);
+  });
+
+  it('変わっていなければ空。前が無い（null）なら全部', () => {
+    expect(changedKeys({ a: { b: 1 } }, { a: { b: 1 } })).toEqual([]);
+    expect(changedKeys(null, { a: 1, b: { c: 2 } })).toEqual(['a', 'b']);
+  });
+
+  it('配列とオブジェクトは 1 段深くしない（配列同士は丸ごと比べる）', () => {
+    expect(changedKeys({ a: [1, { x: 1 }] }, { a: [1, { x: 2 }] })).toEqual(['a']);
+    expect(changedKeys({ a: [1] }, { a: { 0: 1 } })).toEqual(['a']);
+    // 2 段目より深い変更は 2 段目の名前でまとめる
+    expect(
+      changedKeys(
+        { lp: { background: { type: 'image', dim: 0 } } },
+        { lp: { background: { type: 'solid', dim: 1 } } },
+      ),
+    ).toEqual(['lp.background']);
+  });
+
+  it('null とオブジェクトの入れ替わりは 1 段深くせず、その項目の名前で返す', () => {
+    expect(changedKeys({ a: null }, { a: { b: 1 } })).toEqual(['a']);
+    expect(changedKeys({ a: { b: 1 } }, { a: null })).toEqual(['a']);
+  });
+});
+
+describe('editBubble', () => {
+  it('吹き出しの文', () => {
+    expect(editBubble('lp')).toBe('LP を手で編集しました');
+    expect(editBubble('scene')).toBe('3D を手で編集しました');
+    expect(EDIT_TARGETS).toEqual(['lp', 'scene']);
+  });
+});
+
+describe('editMessage', () => {
+  it('どこを手で編集したか・書き出しの版・変わった項目・いまの設定を Claude に伝える', () => {
+    const before = { title: 'a', lp: { align: 'left' } };
+    const after = { title: 'a', lp: { align: 'center' } };
+    expect(editMessage('lp', before as never, after as never, 3)).toBe(
+      'ユーザーが編集画面で LP を手で編集し、確定しました。書き出しは済んでいます（バージョン 3）。変わった項目: lp.align\n' +
+        'いまの設定:\n{"title":"a","lp":{"align":"center"}}\n' +
+        'これからはこの設定を元に変えてください（set_ar_config では、手で直した項目もこのとおりに書いてください）。編集を受け取ったことを短く伝えてください。',
+    );
+    expect(editMessage('scene', after as never, after as never, 1)).toContain(
+      '編集画面で 3D を手で編集し、確定しました。書き出しは済んでいます（バージョン 1）。変わった項目: なし\n',
+    );
+  });
+});
+
+describe('isEditMessage', () => {
+  it('editMessage の文だけを見分ける', () => {
+    expect(isEditMessage(editMessage('lp', null, {} as never, 1))).toBe(true);
+    expect(isEditMessage(' ユーザーが編集画面で LP を')).toBe(false);
+    expect(isEditMessage('ユーザーが編集画面でLP')).toBe(false);
+    expect(isEditMessage('LP を直して')).toBe(false);
+  });
+});

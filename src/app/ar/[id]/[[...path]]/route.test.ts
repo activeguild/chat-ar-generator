@@ -1,0 +1,79 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dynamic, GET } from './route';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const get = (path: string) => GET(new Request(`http://localhost:3000${path}`));
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'ar-route-'));
+  await mkdir(join(root, 'output', ID), { recursive: true });
+  await writeFile(join(root, 'output', ID, 'index.html'), '<p>ar</p>');
+  vi.spyOn(process, 'cwd').mockReturnValue(root);
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+describe('GET /ar/<ID>/...', () => {
+  it('状態に依存するので、毎回応答を作る（ビルド時に固定しない）', () => {
+    expect(dynamic).toBe('force-dynamic');
+  });
+
+  it('作業フォルダの output/<ID>/ のファイルを返し、キャッシュさせない', async () => {
+    const response = await get(`/ar/${ID}/`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).toBe('<p>ar</p>');
+  });
+
+  it('/ar/<ID> は 308 で末尾に / を付けた URL へ移す', async () => {
+    const response = await get(`/ar/${ID}`);
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(`http://localhost:3000/ar/${ID}/`);
+  });
+
+  it('無いものは 404 の文字', async () => {
+    const response = await get(`/ar/${ID}/ar360.js`);
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(await response.text()).toBe('Not Found');
+  });
+
+  it('書き出していないアップロード画像は、プロジェクトのアセットから返す（編集画面のプレビュー用）', async () => {
+    const assets = join(root, 'data', 'projects', ID, 'assets');
+    await mkdir(assets, { recursive: true });
+    await writeFile(join(assets, 'image-2.png'), 'png-from-assets');
+    await writeFile(join(root, 'output', ID, 'image-1.png'), 'png-from-output');
+    await writeFile(join(assets, 'image-1.png'), 'old');
+    const fromAssets = await get(`/ar/${ID}/image-2.png`);
+    expect(fromAssets.status).toBe(200);
+    expect(fromAssets.headers.get('content-type')).toBe('image/png');
+    expect(await fromAssets.text()).toBe('png-from-assets');
+    // 書き出したものがあればそちら
+    expect(await (await get(`/ar/${ID}/image-1.png`)).text()).toBe('png-from-output');
+    // 画像の名前でないもの・無い画像は 404
+    await writeFile(join(assets, 'ar360.js'), 'x');
+    expect((await get(`/ar/${ID}/ar360.js`)).status).toBe(404);
+    expect((await get(`/ar/${ID}/image-3.jpg`)).status).toBe(404);
+    await writeFile(join(assets, 'image-4.jpg'), 'jpg');
+    expect((await get(`/ar/${ID}/image-4.jpg`)).headers.get('content-type')).toBe('image/jpeg');
+    // ID でないフォルダは読まない
+    expect((await get('/ar/x/image-2.png')).status).toBe(404);
+    // 番号が 2 桁以上の画像も返す
+    await writeFile(join(assets, 'image-12.png'), 'png-12');
+    expect(await (await get(`/ar/${ID}/image-12.png`)).text()).toBe('png-12');
+    // /ar/<ID>/ の外や、画像の名前の後ろに続きがあるパスは読まない
+    expect((await get(`/x/ar/${ID}/image-2.png`)).status).toBe(404);
+    expect((await get(`/ar/${ID}/image-2.png.txt`)).status).toBe(404);
+    expect((await get(`/ar/${ID}/image-2.pngx`)).status).toBe(404);
+  });
+
+  it('アセットを読めないとき（無い以外）は投げる', async () => {
+    await mkdir(join(root, 'data', 'projects', ID, 'assets', 'image-5.png'), { recursive: true });
+    await expect(get(`/ar/${ID}/image-5.png`)).rejects.toThrow();
+  });
+});

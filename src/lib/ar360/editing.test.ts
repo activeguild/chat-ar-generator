@@ -1,0 +1,524 @@
+import { describe, expect, it } from 'vitest';
+import { type Ar360Config, parseAr360Config } from './config';
+import {
+  addBlock,
+  addObject,
+  DEFAULT_SKY,
+  draftErrors,
+  errorsFor,
+  MAX_BLOCKS,
+  MAX_OBJECTS,
+  moveBlock,
+  moveObject,
+  newBlock,
+  normalizeAngle,
+  objectPosition,
+  placeObjectAt,
+  removeBlock,
+  removeObject,
+  sameConfig,
+  setBlockItems,
+  setBlockText,
+  setLayoutType,
+  switchBackground,
+  switchLpBackground,
+  toManual,
+  transformObject,
+} from './editing';
+import { placeObjects } from './layout';
+
+const config: Ar360Config = {
+  title: '夜の森',
+  description: '',
+  background: { type: 'image', file: 'image-1.jpg' },
+  objects: [
+    { shape: 'box', color: '#FF0000', label: 'A' },
+    { shape: 'cone', color: '#00FF00', label: 'B', height: 1, scale: 2 },
+    { shape: 'sphere', color: '#0000FF', label: '' },
+    { shape: 'torus', color: '#FFFFFF', label: '' },
+  ],
+  layout: { type: 'ring', distance: 6 },
+  lp: {
+    align: 'center',
+    verticalPosition: 'center',
+    background: { type: 'solid', color: '#FBF7EF' },
+    textColor: '#14213D',
+    buttonColor: '#F2A541',
+    buttonTextColor: '#14213D',
+    font: 'gothic',
+    buttonRadius: 'rounded',
+    blocks: [
+      { type: 'heading', text: '見出し', size: 'large' },
+      { type: 'text', text: '本文' },
+      { type: 'button', text: '始める' },
+    ],
+  },
+  ui: {
+    compass: 'none',
+    viewToggle: 'none',
+    sound: 'none',
+    recenter: 'none',
+    counter: 'none',
+    reticle: false,
+  },
+  features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
+};
+
+const uploads = [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 3_000_000 }];
+
+describe('toManual', () => {
+  it('いま見えている位置のまま「個別に指定」にする（大きさ・高さは残す）', () => {
+    const manual = toManual(config);
+    expect(manual.layout).toEqual({ type: 'manual' });
+    const before = placeObjects(config.objects, config.layout);
+    expect(placeObjects(manual.objects, manual.layout)).toEqual(before);
+    expect(manual.objects[1]).toEqual({
+      shape: 'cone',
+      color: '#00FF00',
+      label: 'B',
+      height: 1,
+      scale: 2,
+      azimuth: 90,
+      distance: 6,
+    });
+    expect(manual.objects[0]).toEqual({
+      shape: 'box',
+      color: '#FF0000',
+      label: 'A',
+      height: 0,
+      azimuth: 0,
+      distance: 6,
+    });
+  });
+
+  it('すでに「個別に指定」ならそのまま', () => {
+    const manual = toManual(config);
+    expect(toManual(manual)).toBe(manual);
+  });
+
+  it('「ばらばら」の距離が 1〜20 m を外れていたら、その範囲へ詰める', () => {
+    for (const distance of [1, 20]) {
+      const scatter = { ...config, layout: { type: 'scatter', distance, seed: 7 } } as Ar360Config;
+      const placed = placeObjects(scatter.objects, scatter.layout).map((p) => p.distance);
+      const manual = toManual(scatter);
+      expect(manual.objects.map((o) => o.distance)).toEqual(
+        placed.map((d) => Math.min(20, Math.max(1, d))),
+      );
+      // 範囲を外れる物が実際にある（詰めることを確かめられる入力になっている）
+      expect(placed.some((d) => d < 1 || d > 20)).toBe(true);
+      expect(parseAr360Config(manual).ok).toBe(true);
+    }
+  });
+
+  it('方角は 0.1 度に丸め、360 にはしない', () => {
+    const odd = toManual({ ...config, layout: { type: 'arc', distance: 5, width: 359.99 } });
+    for (const o of odd.objects) {
+      expect(o.azimuth).toBeGreaterThanOrEqual(0);
+      expect(o.azimuth).toBeLessThan(360);
+      expect(Math.round((o.azimuth as number) * 10)).toBe((o.azimuth as number) * 10);
+    }
+  });
+});
+
+describe('moveObject', () => {
+  it('型の並べ方なら「個別に指定」に切り替えてから、そのオブジェクトだけを動かす', () => {
+    const moved = moveObject(config, 1, 120.5, 2.5);
+    expect(moved.layout).toEqual({ type: 'manual' });
+    expect(moved.objects[1]).toMatchObject({ azimuth: 120.5, height: 2.5, distance: 6 });
+    expect(moved.objects[0]).toMatchObject({ azimuth: 0, height: 0, distance: 6 });
+    expect(moved.objects[2]).toMatchObject({ azimuth: 180 });
+    expect(config.layout.type).toBe('ring');
+  });
+});
+
+describe('setLayoutType', () => {
+  it('「個別に指定」へは見えている位置のまま', () => {
+    expect(setLayoutType(config, 'manual')).toEqual(toManual(config));
+  });
+
+  it('型へ戻すと方角・距離の上書きを消し、距離は前の型か最初のオブジェクトの距離、型ごとの既定を入れる', () => {
+    const manual = moveObject(config, 0, 10, 1);
+    expect(setLayoutType(manual, 'arc').layout).toEqual({ type: 'arc', distance: 6, width: 120 });
+    expect(setLayoutType(manual, 'arc').objects[0]).toEqual({
+      shape: 'box',
+      color: '#FF0000',
+      label: 'A',
+      height: 1,
+    });
+    expect(setLayoutType(config, 'front').layout).toEqual({ type: 'front', distance: 6 });
+    expect(setLayoutType(config, 'scatter').layout).toEqual({
+      type: 'scatter',
+      distance: 6,
+      seed: 1,
+    });
+    expect(setLayoutType(config, 'ring').layout).toEqual({ type: 'ring', distance: 6 });
+    const noDistance = {
+      ...toManual(config),
+      objects: [{ shape: 'box', color: '#FFFFFF', label: '', azimuth: 0, distance: 3 }],
+    } as Ar360Config;
+    expect(setLayoutType(noDistance, 'ring').layout).toEqual({ type: 'ring', distance: 3 });
+    // 距離の書かれていない（誤りのある）設定からは既定の 5 m
+    const missing = { ...noDistance, objects: [{ shape: 'box', color: '#FFFFFF', label: '' }] };
+    expect(setLayoutType(missing as Ar360Config, 'front').layout).toEqual({
+      type: 'front',
+      distance: 5,
+    });
+  });
+});
+
+describe('addObject / removeObject', () => {
+  it('型の並べ方なら見えている位置のまま「個別に指定」にして、正面（方角 0・高さ 0）に足す。置いてある物は動かない', () => {
+    const added = addObject(config);
+    expect(added.layout).toEqual({ type: 'manual' });
+    expect(added.objects).toHaveLength(5);
+    expect(added.objects.slice(0, 4)).toEqual(toManual(config).objects);
+    expect(added.objects[4]).toEqual({
+      shape: 'sphere',
+      color: '#F2A541',
+      label: '',
+      azimuth: 0,
+      distance: 6,
+      height: 0,
+    });
+  });
+
+  it('距離は選んでいる物と同じ。選んでいない・選んだ番号が無ければ 1 つ目、それも無ければ 5 m', () => {
+    const manual = {
+      ...toManual(config),
+      objects: toManual(config).objects.map((o, i) => ({ ...o, distance: i + 2 })),
+    };
+    expect(addObject(manual, 2).objects[4]?.distance).toBe(4);
+    expect(addObject(manual, null).objects[4]?.distance).toBe(2);
+    expect(addObject(manual, 9).objects[4]?.distance).toBe(2);
+    expect(addObject(manual).objects[4]?.distance).toBe(2);
+    const empty = { ...manual, objects: [] } as Ar360Config;
+    expect(addObject(empty).objects[0]?.distance).toBe(5);
+    const noDistance = {
+      ...manual,
+      objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+    } as Ar360Config;
+    expect(addObject(noDistance).objects[1]?.distance).toBe(5);
+  });
+
+  it('上限の 12 個・下限の 1 個を超えない', () => {
+    expect(MAX_OBJECTS).toBe(12);
+    const full = { ...config, objects: Array(12).fill(config.objects[0]) } as Ar360Config;
+    expect(addObject(full)).toBe(full);
+    const one = { ...config, objects: [config.objects[0]] } as Ar360Config;
+    expect(removeObject(one, 0)).toBe(one);
+    expect(removeObject(config, 1).objects.map((o) => o.label)).toEqual(['A', '', '']);
+  });
+});
+
+describe('LP の部品', () => {
+  it('新しい部品の中身', () => {
+    expect(newBlock('heading', uploads)).toEqual({
+      type: 'heading',
+      text: '見出し',
+      size: 'medium',
+    });
+    expect(newBlock('text', uploads)).toEqual({ type: 'text', text: '文' });
+    expect(newBlock('list', uploads)).toEqual({ type: 'list', items: ['項目'] });
+    expect(newBlock('howTo', uploads)).toEqual({ type: 'howTo' });
+    expect(newBlock('spacer', uploads)).toEqual({ type: 'spacer', size: 'medium' });
+    const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
+    // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
+    expect(newBlock('image', small)).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+      width: 'medium',
+      rounded: false,
+      alt: '',
+    });
+    expect(newBlock('logo', small)).toEqual({ type: 'logo', file: 'image-2.png', alt: '' });
+    // 360 度背景の大きな画像（LP の上限を超える）しか無ければ作れない
+    const big = [{ file: 'image-1.jpg', width: 8192, height: 4096, bytes: 9_000_000 }];
+    expect(newBlock('image', big)).toBeNull();
+    expect(newBlock('image', [...small, ...big])).toMatchObject({ file: 'image-2.png' });
+    expect(newBlock('logo', [])).toBeNull();
+  });
+
+  it('足す部品は開始ボタンの前に入る。上限の 12 個は超えない', () => {
+    const added = addBlock(config, { type: 'text', text: '足した' });
+    expect(added.lp.blocks.map((b) => b.type)).toEqual(['heading', 'text', 'text', 'button']);
+    expect(added.lp.blocks[2]).toEqual({ type: 'text', text: '足した' });
+    expect(MAX_BLOCKS).toBe(12);
+    const full = {
+      ...config,
+      lp: { ...config.lp, blocks: Array(12).fill({ type: 'howTo' }) },
+    } as Ar360Config;
+    expect(addBlock(full, { type: 'howTo' })).toBe(full);
+    const noButton = {
+      ...config,
+      lp: { ...config.lp, blocks: [{ type: 'howTo' }] },
+    } as Ar360Config;
+    expect(addBlock(noButton, { type: 'text', text: 'x' }).lp.blocks).toEqual([
+      { type: 'howTo' },
+      { type: 'text', text: 'x' },
+    ]);
+  });
+
+  it('並べ替えと削除（範囲外は何もしない、開始ボタンは消さない、最後の 1 つは消さない）', () => {
+    expect(moveBlock(config, 0, 1).lp.blocks.map((b) => b.type)).toEqual([
+      'text',
+      'heading',
+      'button',
+    ]);
+    expect(moveBlock(config, 2, 0).lp.blocks.map((b) => b.type)).toEqual([
+      'button',
+      'heading',
+      'text',
+    ]);
+    expect(moveBlock(config, 0, -1)).toBe(config);
+    expect(moveBlock(config, 2, 3)).toBe(config);
+    expect(removeBlock(config, 1).lp.blocks.map((b) => b.type)).toEqual(['heading', 'button']);
+    expect(removeBlock(config, 2)).toBe(config);
+    const only = { ...config, lp: { ...config.lp, blocks: [{ type: 'howTo' }] } } as Ar360Config;
+    expect(removeBlock(only, 0)).toBe(only);
+  });
+});
+
+describe('draftErrors / errorsFor', () => {
+  it('設定の誤りと画像の誤りを合わせて返す', () => {
+    expect(draftErrors(config, uploads)).toEqual([]);
+    const bad = {
+      ...config,
+      title: '',
+      lp: { ...config.lp, blocks: [{ type: 'logo', file: 'image-9.png', alt: '' }] },
+    } as Ar360Config;
+    expect(draftErrors(bad, uploads)).toEqual(['title: 1 文字以上にしてください']);
+    const missing = {
+      ...config,
+      background: { type: 'image', file: 'image-9.png' },
+    } as Ar360Config;
+    expect(draftErrors(missing, uploads)).toEqual([
+      '背景の画像 image-9.png はアップロードされていません',
+    ]);
+  });
+
+  it('項目の誤りだけを、その項目の名前（とその下）で引く', () => {
+    const errors = [
+      'title: 1 文字以上にしてください',
+      'lp.blocks.0.text: 40 文字以下にしてください',
+      'lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください',
+      'lp.blocks.10.text: x',
+    ];
+    expect(errorsFor(errors, 'lp.blocks.0')).toEqual(['40 文字以下にしてください']);
+    expect(errorsFor(errors, 'lp.blocks.1')).toEqual([]);
+    expect(errorsFor(errors, 'lp.blocks')).toEqual([
+      '40 文字以下にしてください',
+      '開始ボタン（type "button"）はちょうど 1 つ置いてください',
+      'x',
+    ]);
+    expect(errorsFor(errors, 'title')).toEqual(['1 文字以上にしてください']);
+    expect(errorsFor(errors, 'tit')).toEqual([]);
+    // exact ならその項目そのものの誤りだけ
+    expect(errorsFor(errors, 'lp.blocks', true)).toEqual([
+      '開始ボタン（type "button"）はちょうど 1 つ置いてください',
+    ]);
+    expect(errorsFor(errors, 'title', true)).toEqual(['1 文字以上にしてください']);
+  });
+});
+
+describe('switchBackground', () => {
+  it('同じ種類ならそのまま', () => {
+    expect(switchBackground(config, 'image', uploads, null)).toBe(config);
+  });
+
+  it('自動生成へは、前の設定が自動生成ならそれ、そうでなければ既定の夜空', () => {
+    expect(switchBackground(config, 'procedural', uploads, null)?.background).toEqual(DEFAULT_SKY);
+    const mine = { ...DEFAULT_SKY, stars: 10 };
+    expect(switchBackground(config, 'procedural', uploads, mine)?.background).toBe(mine);
+    expect(switchBackground(config, 'procedural', uploads, config.background)?.background).toEqual(
+      DEFAULT_SKY,
+    );
+    expect(parseAr360Config({ ...config, background: DEFAULT_SKY }).ok).toBe(true);
+  });
+
+  it('画像へは、前の設定が画像ならそれ、そうでなければ最新のアップロード（無ければ null）', () => {
+    const sky = { ...config, background: DEFAULT_SKY };
+    const two = [...uploads, { file: 'image-2.png', width: 8192, height: 4096, bytes: 1 }];
+    expect(switchBackground(sky, 'image', two, null)?.background).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+    });
+    expect(switchBackground(sky, 'image', two, config.background)?.background).toBe(
+      config.background,
+    );
+    expect(switchBackground(sky, 'image', two, DEFAULT_SKY)?.background).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+    });
+    expect(switchBackground(sky, 'image', [], null)).toBeNull();
+    const three = [...two, { file: 'image-3.jpg', width: 4096, height: 2048, bytes: 1 }];
+    expect(switchBackground(sky, 'image', three, null)?.background).toEqual({
+      type: 'image',
+      file: 'image-3.jpg',
+    });
+  });
+});
+
+describe('switchLpBackground', () => {
+  it('種類ごとの既定。同じ種類ならそのまま', () => {
+    expect(switchLpBackground(config, 'solid', uploads)).toBe(config);
+    expect(switchLpBackground(config, 'gradient', uploads)?.lp.background).toEqual({
+      type: 'gradient',
+      from: '#14213D',
+      to: '#3A506B',
+    });
+    expect(switchLpBackground(config, 'blurredPanorama', uploads)?.lp.background).toEqual({
+      type: 'blurredPanorama',
+    });
+    const blurred = switchLpBackground(config, 'blurredPanorama', uploads) as Ar360Config;
+    expect(switchLpBackground(blurred, 'solid', uploads)?.lp).toEqual(config.lp);
+  });
+
+  it('画像は LP の上限に収まる最新のアップロード（無ければ null）', () => {
+    const small = [
+      { file: 'image-2.png', width: 512, height: 512, bytes: 1000 },
+      { file: 'image-3.jpg', width: 8192, height: 4096, bytes: 9_000_000 },
+    ];
+    expect(switchLpBackground(config, 'image', small)?.lp.background).toEqual({
+      type: 'image',
+      file: 'image-2.png',
+      dim: 0.3,
+    });
+    expect(switchLpBackground(config, 'image', [small[1] as never])).toBeNull();
+  });
+});
+
+describe('sameConfig', () => {
+  it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
+    expect(
+      sameConfig({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }),
+    ).toBe(true);
+    expect(sameConfig({ a: 1, x: undefined }, { a: 1 })).toBe(true);
+    expect(sameConfig({ a: 1 }, { a: 2 })).toBe(false);
+    expect(sameConfig({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
+    expect(sameConfig({ a: [1] }, { a: { 0: 1 } })).toBe(false);
+    expect(sameConfig({ a: null }, { a: {} })).toBe(false);
+    expect(sameConfig({ ab: 1 }, { a: 1, b: undefined })).toBe(false);
+    expect(sameConfig({ b: 1, a: 2 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameConfig(undefined, undefined)).toBe(true);
+    expect(sameConfig(undefined, 'undefined')).toBe(false);
+    expect(sameConfig('x', 'x')).toBe(true);
+    // 配列の要素の区切り・undefined の要素も区別する
+    expect(sameConfig({ a: [1, 2] }, { a: [12] })).toBe(false);
+    expect(sameConfig({ a: [undefined] }, { a: [] })).toBe(false);
+  });
+});
+
+describe('objectPosition / placeObjectAt', () => {
+  it('X・Y・Z は体験する人が原点、方角 0 は Z が負・方角 90 は X が正', () => {
+    // ring・距離 6・4 個 → 0, 90, 180, 270 度
+    expect(objectPosition(config, 0)).toEqual({ x: 0, y: 0, z: -6 });
+    expect(objectPosition(config, 1)).toEqual({ x: 6, y: 1, z: 0 });
+    expect(objectPosition(config, 2)).toEqual({ x: 0, y: 0, z: 6 });
+    expect(objectPosition(config, 3)).toEqual({ x: -6, y: 0, z: 0 });
+    expect(Object.is(objectPosition(config, 1).z, -0)).toBe(false);
+    // 正面のわずかに左（X が −0.05 未満に丸まらない）でも X は −0 にしない
+    const nearFront = placeObjectAt(config, 0, { x: -0.01, y: 0, z: -6 });
+    expect(Object.is(objectPosition(nearFront, 0).x, 0)).toBe(true);
+  });
+
+  it('X・Y・Z へ置くと、方角・距離・高さに直して「個別に指定」にする（他は見えている位置のまま）', () => {
+    const moved = placeObjectAt(config, 1, { x: 3, y: 1, z: -4 });
+    expect(moved.layout).toEqual({ type: 'manual' });
+    expect(moved.objects[1]).toMatchObject({ azimuth: 36.9, distance: 5, height: 1 });
+    expect(objectPosition(moved, 1)).toEqual({ x: 3, y: 1, z: -4 });
+    expect(moved.objects[0]).toMatchObject({ azimuth: 0, distance: 6 });
+    expect(placeObjectAt(config, 0, { x: -3, y: 0, z: 0 }).objects[0]).toMatchObject({
+      azimuth: 270,
+      distance: 3,
+    });
+    expect(placeObjectAt(config, 0, { x: 0, y: 0, z: 2 }).objects[0]).toMatchObject({
+      azimuth: 180,
+    });
+  });
+
+  it('距離は 1〜20 m、高さは −2〜5 m の内側で止める（真上は正面 1 m）', () => {
+    expect(placeObjectAt(config, 0, { x: 0.5, y: 9, z: 0 }).objects[0]).toMatchObject({
+      azimuth: 90,
+      distance: 1,
+      height: 5,
+    });
+    expect(placeObjectAt(config, 0, { x: 0, y: -9, z: -30 }).objects[0]).toMatchObject({
+      azimuth: 0,
+      distance: 20,
+      height: -2,
+    });
+    expect(placeObjectAt(config, 0, { x: 0, y: 0, z: 0 }).objects[0]).toMatchObject({
+      azimuth: 0,
+      distance: 1,
+    });
+    expect(placeObjectAt(config, 0, { x: 0.04, y: 1.04, z: -5.06 }).objects[0]).toMatchObject({
+      distance: 5.1,
+      height: 1,
+    });
+  });
+});
+
+describe('normalizeAngle / transformObject', () => {
+  it('角度は −180〜180 度・1 度に丸める（180 はそのまま、−180 は −180）', () => {
+    expect(
+      [0, 90.4, 179.6, 180, 181, 270, 360, 540, -180, -181, -90.6, -360].map(normalizeAngle),
+    ).toEqual([0, 90, 180, 180, -179, -90, 0, 180, -180, 179, -91, 0]);
+  });
+
+  it('向きと大きさを変える（大きさは 0.2〜3 倍・0.01 に丸める）。他のオブジェクトは変えない', () => {
+    const turned = transformObject(config, 1, { rotation: { x: 10.4, y: 270, z: -45 } });
+    expect(turned.objects[1]).toEqual({
+      ...config.objects[1],
+      rotation: { x: 10, y: -90, z: -45 },
+    });
+    expect(turned.objects[0]).toBe(config.objects[0]);
+    expect(transformObject(config, 0, { scale: 1.234 }).objects[0]?.scale).toBe(1.23);
+    expect(transformObject(config, 0, { scale: 9 }).objects[0]?.scale).toBe(3);
+    expect(transformObject(config, 0, { scale: 0.01 }).objects[0]?.scale).toBe(0.2);
+    expect(transformObject(config, 0, {}).objects[0]).toEqual(config.objects[0]);
+    expect(transformObject(config, 0, { scale: 2 }).objects[0]).not.toHaveProperty('rotation');
+  });
+});
+
+describe('setBlockText / setBlockItems', () => {
+  const lp = (config: Ar360Config) => config.lp.blocks;
+  const withList: Ar360Config = {
+    ...config,
+    lp: {
+      ...config.lp,
+      blocks: [
+        ...config.lp.blocks,
+        { type: 'list', items: ['一', '二'] },
+        { type: 'spacer', size: 'small' },
+      ],
+    },
+  };
+
+  it('見出し・文・開始ボタンの文字を書き換え、他の部品と元の設定は変えない', () => {
+    const heading = setBlockText(withList, 0, '星の森');
+    expect(lp(heading)[0]).toEqual({ type: 'heading', text: '星の森', size: 'large' });
+    expect(lp(heading).slice(1)).toEqual(lp(withList).slice(1));
+    expect(lp(withList)[0]).toEqual({ type: 'heading', text: '見出し', size: 'large' });
+    expect(lp(setBlockText(withList, 1, '一行目\n二行目'))[1]).toEqual({
+      type: 'text',
+      text: '一行目\n二行目',
+    });
+    expect(lp(setBlockText(withList, 2, '開始'))[2]).toEqual({ type: 'button', text: '開始' });
+  });
+
+  it('文字の無い部品・範囲外の番号では同じ設定を返す', () => {
+    expect(setBlockText(withList, 3, 'x')).toBe(withList);
+    expect(setBlockText(withList, 4, 'x')).toBe(withList);
+    expect(setBlockText(withList, 5, 'x')).toBe(withList);
+    expect(setBlockText(withList, -1, 'x')).toBe(withList);
+  });
+
+  it('箇条書きの行を書き換え、箇条書きでなければ同じ設定を返す', () => {
+    const next = setBlockItems(withList, 3, ['いち', 'に']);
+    expect(lp(next)[3]).toEqual({ type: 'list', items: ['いち', 'に'] });
+    expect(lp(next).slice(0, 3)).toEqual(lp(withList).slice(0, 3));
+    expect(lp(next)[4]).toEqual(lp(withList)[4]);
+    expect(setBlockItems(withList, 0, ['x'])).toBe(withList);
+    expect(setBlockItems(withList, 9, ['x'])).toBe(withList);
+  });
+});

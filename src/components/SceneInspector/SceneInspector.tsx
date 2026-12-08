@@ -1,0 +1,417 @@
+import { useState } from 'react';
+import { type Ar360Config, OBJECT_SHAPES } from '../../lib/ar360/config';
+import {
+  errorsFor,
+  objectPosition,
+  placeObjectAt,
+  setLayoutType,
+  switchBackground,
+  transformObject,
+  type Vector3,
+} from '../../lib/ar360/editing';
+import type { UploadedImage } from '../../lib/projects/types';
+import {
+  CheckField,
+  ColorField,
+  FieldGroup,
+  NumberField,
+  SelectField,
+  TextField,
+} from '../EditFields/EditFields';
+import { ImagePicker, type ImagePurpose } from '../ImagePicker/ImagePicker';
+import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
+import styles from './SceneInspector.module.scss';
+
+type Props = {
+  config: Ar360Config;
+  uploads: UploadedImage[];
+  /** 編集中の設定の誤り（draftErrors） */
+  errors: string[];
+  /** 編集を始めたときの背景（種類を切り替えて戻したときに元の値へ戻す） */
+  originalBackground: Ar360Config['background'] | null;
+  selection: SceneSelection | null;
+  onChange: (config: Ar360Config) => void;
+  onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+};
+
+type ObjectSpec = Ar360Config['objects'][number];
+type Layout = Ar360Config['layout'];
+type Background = Ar360Config['background'];
+type Procedural = Extract<Background, { type: 'procedural' }>;
+
+const LAYOUTS = [
+  { value: 'ring', label: 'ぐるり一周' },
+  { value: 'arc', label: '正面に弧' },
+  { value: 'front', label: '正面に集める' },
+  { value: 'scatter', label: 'ばらばら' },
+  { value: 'manual', label: '個別に指定' },
+] as const;
+
+const POSITIONS = [
+  { value: 'none', label: '出さない' },
+  { value: 'top', label: '上' },
+  { value: 'bottom', label: '下' },
+] as const;
+
+const UI_ITEMS = [
+  { key: 'compass', label: '目盛り' },
+  { key: 'viewToggle', label: '背景の切り替え' },
+  { key: 'sound', label: '音のボタン' },
+  { key: 'recenter', label: '正面をそろえる' },
+  { key: 'counter', label: '見つけた数' },
+] as const;
+
+const FEATURES = [
+  { key: 'findGame', label: '見つけるゲーム' },
+  { key: 'spatialAudio', label: '立体音響' },
+  { key: 'fireworks', label: '花火' },
+  { key: 'walking', label: '歩いて近づく' },
+] as const;
+
+const AXES = ['x', 'y', 'z'] as const;
+const POSITION_LABELS: Record<(typeof AXES)[number], string> = {
+  x: 'X（右が +）',
+  y: 'Y（上が +）',
+  z: 'Z（手前が +）',
+};
+
+/** 3D の編集画面の右の設定（インスペクター）。左の一覧か 3D ビューで選んだものの項目を出す */
+export function SceneInspector({
+  config,
+  uploads,
+  errors,
+  originalBackground,
+  selection,
+  onChange,
+  onUpload,
+}: Props) {
+  // 画像の背景に切り替えたいが、画像がまだ無い（アップロードを待つ）
+  const [wantImageBackground, setWantImageBackground] = useState(false);
+  const errorsAt = (path: string) => errorsFor(errors, path);
+  const { objects, layout, background } = config;
+
+  const setLayout = (patch: Partial<Layout>) =>
+    onChange({ ...config, layout: { ...layout, ...patch } as Layout });
+  const setSky = (patch: Partial<Procedural>) =>
+    onChange({ ...config, background: { ...(background as Procedural), ...patch } });
+  const setBackgroundType = (type: Background['type']) => {
+    const next = switchBackground(config, type, uploads, originalBackground);
+    setWantImageBackground(next === null);
+    if (next !== null) onChange(next);
+  };
+
+  if (selection === null) {
+    return <p className={styles.note}>左の一覧か 3D ビューで、直すものを選んでください</p>;
+  }
+  if (selection.kind === 'object') {
+    const index = selection.index;
+    const current = objects[index];
+    if (current === undefined) return null;
+    return (
+      <ObjectFields
+        config={config}
+        index={index}
+        object={current}
+        errorsAt={errorsAt}
+        onChange={onChange}
+      />
+    );
+  }
+  return (
+    <div className={styles.panel}>
+      {selection.section === 'layout' && (
+        <FieldGroup title="並べ方">
+          <SelectField
+            label="並べ方"
+            value={layout.type}
+            options={LAYOUTS}
+            onChange={(type) => onChange(setLayoutType(config, type))}
+          />
+          {layout.type !== 'manual' && (
+            <NumberField
+              label="距離（1〜20 m）"
+              value={layout.distance}
+              min={1}
+              max={20}
+              step={0.1}
+              errors={errorsAt('layout.distance')}
+              onChange={(distance) => setLayout({ distance })}
+            />
+          )}
+          {layout.type === 'arc' && (
+            <NumberField
+              label="広がり（30〜330 度）"
+              value={layout.width}
+              min={30}
+              max={330}
+              step={1}
+              errors={errorsAt('layout.width')}
+              onChange={(width) => setLayout({ width })}
+            />
+          )}
+          {layout.type === 'scatter' && (
+            <NumberField
+              label="ばらつきの種（0〜999999）"
+              value={layout.seed}
+              min={0}
+              max={999999}
+              step={1}
+              errors={errorsAt('layout.seed')}
+              onChange={(seed) => setLayout({ seed })}
+            />
+          )}
+        </FieldGroup>
+      )}
+      {selection.section === 'background' && (
+        <FieldGroup title="背景">
+          <SelectField
+            label="背景"
+            value={wantImageBackground ? 'image' : background.type}
+            options={[
+              { value: 'procedural', label: '自動生成（空と山並み）' },
+              { value: 'image', label: '360 度画像' },
+            ]}
+            onChange={setBackgroundType}
+          />
+          {(wantImageBackground || background.type === 'image') && (
+            <ImagePicker
+              label="360 度画像"
+              purpose="background"
+              uploads={uploads}
+              value={background.type === 'image' ? background.file : null}
+              onUpload={onUpload}
+              onChange={(file) => {
+                setWantImageBackground(false);
+                onChange({ ...config, background: { type: 'image', file } });
+              }}
+            />
+          )}
+          {background.type === 'procedural' && !wantImageBackground && (
+            <>
+              <ColorField
+                label="空の上"
+                value={background.sky.top}
+                errors={errorsAt('background.sky.top')}
+                onChange={(top) => setSky({ sky: { ...background.sky, top } })}
+              />
+              <ColorField
+                label="空の中ほど"
+                value={background.sky.middle}
+                errors={errorsAt('background.sky.middle')}
+                onChange={(middle) => setSky({ sky: { ...background.sky, middle } })}
+              />
+              <ColorField
+                label="地平線"
+                value={background.sky.horizon}
+                errors={errorsAt('background.sky.horizon')}
+                onChange={(horizon) => setSky({ sky: { ...background.sky, horizon } })}
+              />
+              <NumberField
+                label="星の数（0〜800）"
+                value={background.stars}
+                min={0}
+                max={800}
+                step={10}
+                errors={errorsAt('background.stars')}
+                onChange={(stars) => setSky({ stars })}
+              />
+              <SelectField
+                label="太陽・月"
+                value={background.celestial}
+                options={[
+                  { value: 'sun', label: '太陽' },
+                  { value: 'moon', label: '月' },
+                  { value: 'none', label: '出さない' },
+                ]}
+                onChange={(celestial) => setSky({ celestial })}
+              />
+              <NumberField
+                label="太陽・月の方角（0〜359 度）"
+                value={background.celestialAzimuth}
+                min={0}
+                max={359}
+                step={1}
+                errors={errorsAt('background.celestialAzimuth')}
+                onChange={(celestialAzimuth) => setSky({ celestialAzimuth })}
+              />
+              <ColorField
+                label="遠くの山"
+                value={background.mountains.far}
+                errors={errorsAt('background.mountains.far')}
+                onChange={(far) => setSky({ mountains: { ...background.mountains, far } })}
+              />
+              <ColorField
+                label="近くの山"
+                value={background.mountains.near}
+                errors={errorsAt('background.mountains.near')}
+                onChange={(near) => setSky({ mountains: { ...background.mountains, near } })}
+              />
+              <ColorField
+                label="地面"
+                value={background.ground}
+                errors={errorsAt('background.ground')}
+                onChange={(ground) => setSky({ ground })}
+              />
+              <ColorField
+                label="地面の線"
+                value={background.gridLine}
+                errors={errorsAt('background.gridLine')}
+                onChange={(gridLine) => setSky({ gridLine })}
+              />
+            </>
+          )}
+        </FieldGroup>
+      )}
+      {selection.section === 'features' && (
+        <FieldGroup title="機能">
+          {FEATURES.map((f) => (
+            <CheckField
+              key={f.key}
+              label={f.label}
+              checked={config.features[f.key]}
+              onChange={(on) =>
+                onChange({ ...config, features: { ...config.features, [f.key]: on } })
+              }
+            />
+          ))}
+        </FieldGroup>
+      )}
+      {selection.section === 'ui' && (
+        <FieldGroup title="体験中の UI">
+          {UI_ITEMS.map((u) => (
+            <SelectField
+              key={u.key}
+              label={u.label}
+              value={config.ui[u.key]}
+              options={POSITIONS}
+              errors={errorsFor(errors, `ui.${u.key}`)}
+              onChange={(position) =>
+                onChange({ ...config, ui: { ...config.ui, [u.key]: position } })
+              }
+            />
+          ))}
+          <CheckField
+            label="照準を出す"
+            checked={config.ui.reticle}
+            onChange={(reticle) => onChange({ ...config, ui: { ...config.ui, reticle } })}
+          />
+          {errorsFor(errors, 'ui', true).map((e) => (
+            <p key={e} className={styles.error}>
+              {e}
+            </p>
+          ))}
+        </FieldGroup>
+      )}
+    </div>
+  );
+}
+
+/** 選んだオブジェクトの項目。位置は X・Y・Z（m）で見せ、方角・距離・高さに直して保存する */
+function ObjectFields({
+  config,
+  index,
+  object,
+  errorsAt,
+  onChange,
+}: {
+  config: Ar360Config;
+  index: number;
+  object: ObjectSpec;
+  errorsAt: (path: string) => string[];
+  onChange: (config: Ar360Config) => void;
+}) {
+  const setObject = (patch: Partial<ObjectSpec>) =>
+    onChange({
+      ...config,
+      objects: config.objects.map((o, i) => (i === index ? { ...o, ...patch } : o)),
+    });
+  const position = objectPosition(config, index);
+  const rotation: Vector3 = object.rotation ?? { x: 0, y: 0, z: 0 };
+  const path = `objects.${index}`;
+  return (
+    <div className={styles.panel}>
+      <FieldGroup title={objectName(object, index)}>
+        <SelectField
+          label="形"
+          value={object.shape}
+          options={OBJECT_SHAPES.map((s) => ({ value: s, label: SHAPE_NAMES[s] }))}
+          onChange={(shape) => setObject({ shape })}
+        />
+        <ColorField
+          label="色"
+          value={object.color}
+          errors={errorsAt(`${path}.color`)}
+          onChange={(color) => setObject({ color })}
+        />
+        <TextField
+          label="ラベル（12 文字まで）"
+          value={object.label}
+          errors={errorsAt(`${path}.label`)}
+          onChange={(label) => setObject({ label })}
+        />
+      </FieldGroup>
+      <FieldGroup title="位置（m）">
+        <p className={styles.note}>
+          体験する人が原点。距離は 1〜20 m、高さは −2〜5 m の内側で止まります
+        </p>
+        <div className={styles.vector}>
+          {AXES.map((axis) => (
+            <NumberField
+              key={axis}
+              label={POSITION_LABELS[axis]}
+              value={position[axis]}
+              min={axis === 'y' ? -2 : -20}
+              max={axis === 'y' ? 5 : 20}
+              step={0.1}
+              errors={errorsAt(`${path}.${axis === 'y' ? 'height' : 'distance'}`)}
+              // 空にした途中の値では動かさない（ほかの軸まで崩れるため）。入れ直した値で動かす
+              onChange={(value) => {
+                if (!Number.isNaN(value)) {
+                  onChange(placeObjectAt(config, index, { ...position, [axis]: value }));
+                }
+              }}
+            />
+          ))}
+        </div>
+      </FieldGroup>
+      <FieldGroup title="向き（度）">
+        <div className={styles.vector}>
+          {AXES.map((axis) => (
+            <NumberField
+              key={axis}
+              label={`${axis.toUpperCase()} の向き`}
+              value={rotation[axis]}
+              min={-180}
+              max={180}
+              step={1}
+              errors={errorsAt(`${path}.rotation.${axis}`)}
+              onChange={(value) => {
+                if (!Number.isNaN(value)) {
+                  onChange(
+                    transformObject(config, index, { rotation: { ...rotation, [axis]: value } }),
+                  );
+                }
+              }}
+            />
+          ))}
+        </div>
+        <CheckField
+          label="自転する"
+          checked={object.spin !== false}
+          onChange={(spin) => setObject({ spin })}
+        />
+      </FieldGroup>
+      <FieldGroup title="大きさ">
+        <NumberField
+          label="大きさ（0.2〜3 倍）"
+          value={object.scale ?? 1}
+          min={0.2}
+          max={3}
+          step={0.1}
+          errors={errorsAt(`${path}.scale`)}
+          onChange={(scale) => setObject({ scale })}
+        />
+      </FieldGroup>
+    </div>
+  );
+}

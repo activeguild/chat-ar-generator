@@ -1,0 +1,40 @@
+// design.md のトークン定義。色・サイズの生値を書いてよいのはこのファイルだけ。
+// 値は雛形の仮置き。ar-studio のデザインが決まったら design.md と一緒に差し替える
+@use "sass:math";
+
+// color
+$color-primary: #2e6be5;
+$color-white: #fff;
+$color-gray-100: #f5f6f7;
+$color-gray-200: #e6eaf2;
+$color-gray-600: #737780;
+$color-black: #17181a;
+$color-success: #038151;
+$color-error: #ff4a53;
+
+// typography
+$font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+$font-size-sm: 12px;
+$font-size-base: 14px;
+$font-size-xl: 20px;
+$font-weight-normal: 400;
+$font-weight-bold: 700;
+$line-height-base: 1.5;
+
+// spacing
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 12px;
+$spacing-lg: 16px;
+$spacing-xl: 24px;
+
+// radius
+$radius-button: 4px;
+$radius-card: 8px;
+
+// breakpoint
+$breakpoint-mobile: 768px;
+
+@function rem($px) {
+  @return math.div($px, 16px) * 1rem;
+}

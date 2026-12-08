@@ -1,0 +1,34 @@
+@use "../../styles/variables" as *;
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: rem($spacing-xs);
+  padding: rem($spacing-sm) rem($spacing-md);
+  border: none;
+  border-radius: rem($radius-button);
+  font-family: inherit;
+  font-size: rem($font-size-base);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    opacity: 0.75;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.primary {
+  background: $color-primary;
+  color: $color-white;
+}
+
+.secondary {
+  background: $color-black;
+  color: $color-white;
+}

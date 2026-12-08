@@ -1,0 +1,66 @@
+import type { Ar360Config } from '../ar360/config';
+
+export type QuestionOption = { label: string; value: string };
+
+export type Question = {
+  id: string;
+  text: string;
+  options: QuestionOption[];
+  multiple: boolean;
+  allowText: boolean;
+  /** 画像のアップロードのカードとして出す（選択肢は「画像を使わない」だけ） */
+  image: boolean;
+};
+
+export type TimelineItem =
+  | { kind: 'user'; text: string }
+  | { kind: 'assistant'; text: string }
+  | { kind: 'question'; question: Question; answer: string | null }
+  | { kind: 'notice'; text: string }
+  | { kind: 'error'; text: string };
+
+/** アップロードした画像。file は `image-<番号>.jpg` / `.png`、bytes はファイルの大きさ */
+export type UploadedImage = { file: string; width: number; height: number; bytes: number };
+
+/**
+ * Claude を呼んだ分のトークン数（このプロジェクトの合計）。cacheWriteTokens は 1 時間のものを含む書き込みの全体で、
+ * cacheWrite1hTokens はそのうち 1 時間のもの（値段が違うため分けて持つ）
+ */
+export type Usage = {
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  cacheWrite1hTokens: number;
+  outputTokens: number;
+};
+
+/** Claude とのやりとりの経路。api = Anthropic API、claude-code = 手元の Claude Code（開発者本人のローカル開発専用） */
+export type ClaudeBackend = 'api' | 'claude-code';
+
+/** 保存するプロジェクトのうち、画面に返してよい部分。Claude に送る会話の生データ（history）は含めない */
+export type ProjectData = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  title: string | null;
+  config: Ar360Config | null;
+  publishedVersion: number;
+  pendingQuestion: Question | null;
+  timeline: TimelineItem[];
+  needsRetry: boolean;
+  /** アップロードした画像（古い順）。使うのは、Claude が設定で名前を指した画像だけ */
+  uploads: UploadedImage[];
+  /** このプロジェクトを作った経路。別の経路では会話を続けられない */
+  backend: ClaudeBackend;
+  usage: Usage;
+};
+
+/** 画面に返すプロジェクト。保存した内容に、サーバーがその時点の状態から決める項目を足したもの */
+export type ProjectView = ProjectData & {
+  /** Claude の返答を待っている（別のタブ・開き直す前に送った依頼を処理中） */
+  waiting: boolean;
+  /** 続けられない理由（別の経路で作ったプロジェクト）。続けられるなら null */
+  blockedReason: string | null;
+};
+
+export type ProjectSummary = Pick<ProjectView, 'id' | 'title' | 'updatedAt'>;
