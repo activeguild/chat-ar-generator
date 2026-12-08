@@ -95,6 +95,11 @@ $strip-width: 48px;
   box-shadow: $shadow-card;
   color: $color-accent;
   cursor: pointer;
+
+  // 自前の box-shadow が共通の :focus-visible の発光を上書きするので、影を重ねて残す
+  &:focus-visible {
+    box-shadow: $shadow-card, $glow-accent;
+  }
 }
 
 .collapse {
