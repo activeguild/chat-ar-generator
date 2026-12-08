@@ -25,7 +25,7 @@ export const TURN_TIMEOUT_MS = 120_000;
 export const MESSAGES = {
   credentials:
     'Claude API の認証情報が設定されていません。`ant auth login` を実行するか `.env.local` に `ANTHROPIC_API_KEY` を設定してください',
-  failed: 'Claude からの返答を受け取れませんでした。もう一度送ってください',
+  failed: '返答を受け取れませんでした。もう一度送ってください',
   config: 'AR の設定を作れませんでした。もう一度送ってください',
   refusal: 'この依頼には応えられませんでした。内容を変えて送ってください',
 } as const;

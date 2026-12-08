@@ -49,6 +49,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 - 余白: `$spacing-xs`（4）/ `sm`（8）/ `md`（12）/ `lg`（16）/ `xl`（24）/ `2xl`（40）
 - 角丸: `$radius-button`（8）/ `$radius-card`（12）。丸いボタンは 50%、切り替えのボタンは `$size-touch`
 - 操作の大きさ: `$size-touch`（44px。ボタン・鉛筆・切り替えの高さの最小）
+- アイコン: `$size-avatar`（32px。チャットの Bot のキャラクターの丸いアイコン）
 - フォーカス: `$focus-ring-width`（2px）/ `$focus-ring-offset`（2px）。`globals.scss` の `:focus-visible` が全体に効く。個別に `outline: none` にしない
 - 影: `$shadow-card`（カード・吹き出しの浮き。淡い 2 段）
 
@@ -66,6 +67,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」。0 件のときは次の一歩を書く                         |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる）。入力欄に例とショートカットの案内を出す        |
 | UsageSummary   | `src/components/UsageSummary/` | 料金の 1 行だけを常に見せ、内訳と注記は `<details>` で開いたときだけ見せる                        |
+| BotMessage     | `src/components/BotMessage/`  | Bot の発言（吹き出し・質問カード・画像の依頼カード・考えています…）の左にキャラクターの丸いアイコンを付ける。表情は `normal`（通常）/ `thinking`（考えています…の間）。画像は `public/character/`。アイコンは装飾なので読み上げない（経緯は `docs/specs/bot-character.md`） |
 | QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の公開しているカスタムプロパティ（`--a2ui-*`）で色と角丸だけをトークンに合わせ、内部のクラスは上書きしない        |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe（暗いステージ）と、スマホで開く URL・QR コード。空の状態は説明を出す           |
 

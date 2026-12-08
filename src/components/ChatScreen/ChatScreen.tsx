@@ -26,6 +26,7 @@ import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../..
 import type { EditTarget } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type { ProjectView, TimelineItem, UploadedImage } from '../../lib/projects/types';
+import { BotMessage } from '../BotMessage/BotMessage';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { ImageCard } from '../ImageCard/ImageCard';
@@ -72,13 +73,19 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
     case 'user':
       return <p className={`${styles.bubble} ${styles.user}`}>{item.text}</p>;
     case 'assistant':
-      return <p className={`${styles.bubble} ${styles.assistant}`}>{item.text}</p>;
+      return (
+        <BotMessage>
+          <p className={`${styles.bubble} ${styles.assistant}`}>{item.text}</p>
+        </BotMessage>
+      );
     case 'question':
       return (
-        <div className={`${styles.bubble} ${styles.assistant}`}>
-          <p className={styles.questionText}>{item.question.text}</p>
-          {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
-        </div>
+        <BotMessage>
+          <div className={`${styles.bubble} ${styles.assistant}`}>
+            <p className={styles.questionText}>{item.question.text}</p>
+            {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
+          </div>
+        </BotMessage>
       );
     case 'notice':
       return <p className={styles.notice}>{item.text}</p>;
@@ -379,23 +386,25 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
                   <li key={index} className={styles.entry}>
                     {item.kind === 'question' && pending?.id === item.question.id ? (
-                      pending.image ? (
-                        <ImageCard
-                          question={pending}
-                          disabled={locked}
-                          onFile={(file) => upload(file, pending.id)}
-                          onSkip={() =>
-                            void send({
-                              kind: 'answer',
-                              questionId: pending.id,
-                              choices: [SKIP_IMAGE.value],
-                              text: '',
-                            })
-                          }
-                        />
-                      ) : (
-                        <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
-                      )
+                      <BotMessage>
+                        {pending.image ? (
+                          <ImageCard
+                            question={pending}
+                            disabled={locked}
+                            onFile={(file) => upload(file, pending.id)}
+                            onSkip={() =>
+                              void send({
+                                kind: 'answer',
+                                questionId: pending.id,
+                                choices: [SKIP_IMAGE.value],
+                                text: '',
+                              })
+                            }
+                          />
+                        ) : (
+                          <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
+                        )}
+                      </BotMessage>
                     ) : (
                       <TimelineEntry item={item} />
                     )}
@@ -406,9 +415,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 <p className={styles.blocked}>{project.blockedReason}</p>
               )}
               {thinking && (
-                <p className={styles.status} role="status">
-                  Claude が考えています…
-                </p>
+                <BotMessage mood="thinking">
+                  <p className={styles.status} role="status">
+                    考えています…
+                  </p>
+                </BotMessage>
               )}
               {error !== null && (
                 <p className={styles.error} role="alert">

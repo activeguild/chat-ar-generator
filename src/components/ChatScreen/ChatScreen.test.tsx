@@ -124,6 +124,11 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
+/** 要素が入っている会話の行（または待ち状態）に出ている、キャラクターのアイコンの画像 */
+const avatarOf = (element: HTMLElement) =>
+  (element.closest('li') ?? element.closest('.row'))?.querySelector('img')?.getAttribute('src') ??
+  null;
+
 describe('ChatScreen', () => {
   it('作った直後のプロジェクトは会話を始め、返答が来るまで待ち状態にする', async () => {
     vi.mocked(fetchProject).mockResolvedValue(project());
@@ -131,7 +136,8 @@ describe('ChatScreen', () => {
     vi.mocked(sendMessage).mockReturnValue(reply.promise);
     render(<ChatScreen projectId="p1" />);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
-    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
+    expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
+    expect(avatarOf(screen.getByRole('status'))).toBe('/character/thinking.png');
     expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'start' });
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
     expect(screen.getByRole('heading', { name: '無題' })).toBeInTheDocument();
@@ -139,6 +145,10 @@ describe('ChatScreen', () => {
 
     reply.resolve(started);
     expect(await screen.findByText('こんにちは')).toHaveClass('bubble', 'assistant');
+    expect(avatarOf(screen.getByText('こんにちは'))).toBe('/character/normal.png');
+    expect(avatarOf(screen.getByRole('button', { name: '質問カード:時間帯は？' }))).toBe(
+      '/character/normal.png',
+    );
     expect(screen.getByRole('button', { name: '質問カード:時間帯は？' })).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -173,6 +183,11 @@ describe('ChatScreen', () => {
     expect(screen.getAllByText('（答えずに先へ進みました）')).toHaveLength(1);
     expect(screen.getByText('360 度画像（4096×2048）をアップロードしました')).toHaveClass('notice');
     expect(screen.getByText('前のエラー')).toHaveClass('timelineError');
+    expect(avatarOf(screen.getByText('時間帯は？'))).toBe('/character/normal.png');
+    expect(avatarOf(screen.getByText('飛ばした質問'))).toBe('/character/normal.png');
+    expect(avatarOf(screen.getByText('夜'))).toBeNull();
+    expect(avatarOf(screen.getByText('360 度画像（4096×2048）をアップロードしました'))).toBeNull();
+    expect(avatarOf(screen.getByText('前のエラー'))).toBeNull();
     expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
     expect(await screen.findByRole('link', { name: share.url })).toBeInTheDocument();
     expect(fetchShare).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
@@ -395,7 +410,7 @@ describe('ChatScreen', () => {
     const input = await screen.findByLabelText('メッセージ');
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
+    expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: '送信' })).toBeDisabled();
     expect(fetchProject).toHaveBeenLastCalledWith('p1');
@@ -556,16 +571,17 @@ describe('ChatScreen', () => {
       vi.mocked(fetchProject).mockResolvedValue(asked);
       vi.mocked(uploadImage).mockResolvedValue(started);
       render(<ChatScreen projectId="p1" />);
-      expect(
-        await screen.findByRole('region', { name: 'Claude からの画像の依頼' }),
-      ).toHaveTextContent('LP に載せるロゴを選んでください');
+      expect(await screen.findByRole('region', { name: '画像の依頼' })).toHaveTextContent(
+        'LP に載せるロゴを選んでください',
+      );
+      expect(avatarOf(screen.getByRole('region', { name: '画像の依頼' }))).toBe(
+        '/character/normal.png',
+      );
       expect(screen.queryByRole('button', { name: /質問カード/ })).toBeNull();
       const file = new File(['png'], 'logo.png', { type: 'image/png' });
       await userEvent.upload(screen.getByLabelText('依頼された画像'), file);
       expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card');
-      await waitFor(() =>
-        expect(screen.queryByRole('region', { name: 'Claude からの画像の依頼' })).toBeNull(),
-      );
+      await waitFor(() => expect(screen.queryByRole('region', { name: '画像の依頼' })).toBeNull());
     });
 
     it('「画像を使わない」は選択肢の回答として送る', async () => {
@@ -597,7 +613,7 @@ describe('ChatScreen', () => {
       Object.defineProperty(big, 'size', { value: MAX_LP_IMAGE_BYTES + 1 });
       await userEvent.upload(input, big);
       expect(uploadImage).not.toHaveBeenCalled();
-      expect(screen.getByRole('region', { name: 'Claude からの画像の依頼' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
       const exact = new File(['a'], 'ok.png', { type: 'image/png' });
       Object.defineProperty(exact, 'size', { value: MAX_LP_IMAGE_BYTES });
       await userEvent.upload(input, exact);
@@ -749,7 +765,7 @@ describe('ChatScreen', () => {
       .mockResolvedValueOnce(project({ waiting: true }))
       .mockResolvedValueOnce(started);
     render(<ChatScreen projectId="p1" />);
-    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
+    expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
     expect(sendMessage).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 500);
@@ -921,7 +937,7 @@ describe('ChatScreen', () => {
         config: confirmed.config,
       });
       expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('hidden');
-      expect(screen.getByRole('status')).toHaveTextContent('Claude が考えています…');
+      expect(screen.getByRole('status')).toHaveTextContent('考えています…');
       expect(screen.getByRole('button', { name: 'LP を編集' })).toBeDisabled();
       reply.resolve(confirmed);
       expect(await screen.findByText('受け取りました')).toBeInTheDocument();

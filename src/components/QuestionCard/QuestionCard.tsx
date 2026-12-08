@@ -47,12 +47,7 @@ export function QuestionCard({ question, disabled, onAnswer }: Props) {
   });
 
   return (
-    <section
-      className={styles.card}
-      aria-label="Claude からの質問"
-      aria-busy={disabled}
-      inert={disabled}
-    >
+    <section className={styles.card} aria-label="質問" aria-busy={disabled} inert={disabled}>
       <MarkdownComponentContext.Provider value={PlainText}>
         <A2uiSurface surface={surface} />
       </MarkdownComponentContext.Provider>
