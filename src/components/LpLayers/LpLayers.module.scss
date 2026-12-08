@@ -51,6 +51,7 @@
   border: 1px solid transparent;
   border-radius: rem($radius-button);
   background: none;
+  color: $color-text;
   font: inherit;
   text-align: left;
   text-overflow: ellipsis;
@@ -58,7 +59,7 @@
   cursor: pointer;
 
   &:hover {
-    background: $color-bg;
+    background: $color-surface-raised;
   }
 
   &[aria-pressed="true"] {
@@ -84,7 +85,8 @@
   cursor: pointer;
 
   &:disabled {
-    color: $color-border-strong;
+    background: $color-disabled-bg;
+    color: $color-disabled-text;
     cursor: default;
   }
 }

@@ -2,7 +2,7 @@
 
 - 状態: 確定
 - 依頼: 2026-12-08・ユーザーの依頼
-- 関連 PR: 実装の PR に記入する
+- 関連 PR: [activeguild/chat-ar-generator#5](https://github.com/activeguild/chat-ar-generator/pull/5)
 
 ## 背景・目的
 
@@ -78,3 +78,4 @@ UI の刷新（`ui-refresh.md`）で、読みやすさと迷いにくさは整�
 ## 変更履歴
 
 - 2026-12-08 作成
+- 2026-12-08 QA・コードレビューを受け、決定 #11〜#16 を追記（activeguild/chat-ar-generator#5）

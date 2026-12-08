@@ -74,6 +74,8 @@ $strip-width: 48px;
 
   &:focus-visible {
     outline: none;
+    // 共通の :focus-visible の発光が帯全体に出ないようにする（線は ::after が担う）
+    box-shadow: none;
   }
 }
 
