@@ -138,6 +138,15 @@ describe('.claude/settings.json の permissions と sandbox（保護が無効化
     expect(allow.filter((rule) => /^(Bash|Edit|Write)(\(\*\*?\))?$/.test(rule))).toEqual([]);
   });
 
+  it('allow は、QA の実行（/qa-run）に要るコマンドだけ。増やすときは人が確かめる', () => {
+    expect(settings.permissions?.allow).toEqual([
+      'Bash(pnpm qa:check)',
+      'Bash(pnpm qa:check http://localhost:3000)',
+      'Bash(node tmp/*)',
+      'Bash(curl -s http://localhost:3000/*)',
+    ]);
+  });
+
   it('sandbox が有効で、サンドボックス外への逃げ道（allowUnsandboxedCommands）が無い', () => {
     expect(settings.sandbox?.enabled).toBe(true);
     expect(settings.sandbox?.allowUnsandboxedCommands).toBe(false);
