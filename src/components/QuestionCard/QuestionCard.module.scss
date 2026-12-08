@@ -15,6 +15,10 @@
   --a2ui-button-border-radius: #{rem($radius-button)};
   --a2ui-choicepicker-chip-border-radius: #{rem($size-touch)};
   --a2ui-choicepicker-chip-background-selected: #{$color-primary};
+  // タッチしやすい大きさ（$size-touch = 44px）に届くように余白を足す。実測で、チップは 12px、ボタンは枠線 1px ぶん多く要る
+  --a2ui-button-padding: #{rem($spacing-md + 1px)} #{rem($spacing-lg)};
+  --a2ui-choicepicker-chip-padding: #{rem($spacing-md)} #{rem($spacing-lg)};
+  --a2ui-choicepicker-chip-font-size: #{rem($font-size-base)};
 
   &[inert] {
     opacity: 0.5;
