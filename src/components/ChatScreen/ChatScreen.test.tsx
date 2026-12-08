@@ -396,6 +396,7 @@ describe('ChatScreen', () => {
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('前の返答を待っています');
+    expect(avatarOf(screen.getByRole('alert'))).toBeNull();
     expect(input).toHaveValue('こんにちは');
     expect(screen.getByRole('button', { name: '送信' })).toBeEnabled();
     expect(console.error).toHaveBeenCalled();
@@ -411,6 +412,11 @@ describe('ChatScreen', () => {
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
     expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
+    expect(avatarOf(screen.getByRole('status'))).toBe('/character/thinking.png');
+    // 待ちの間も、他の Bot の発言（回答待ちの質問カード）は通常の表情のまま
+    expect(avatarOf(screen.getByRole('button', { name: '質問カード:時間帯は？' }))).toBe(
+      '/character/normal.png',
+    );
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: '送信' })).toBeDisabled();
     expect(fetchProject).toHaveBeenLastCalledWith('p1');
@@ -766,6 +772,7 @@ describe('ChatScreen', () => {
       .mockResolvedValueOnce(started);
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
+    expect(avatarOf(screen.getByRole('status'))).toBe('/character/thinking.png');
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
     expect(sendMessage).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 500);
@@ -825,6 +832,7 @@ describe('ChatScreen', () => {
     });
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByText(reason)).toHaveClass('blocked');
+    expect(avatarOf(screen.getByText(reason))).toBeNull();
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '再送' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '質問カード:時間帯は？' })).toBeDisabled();
