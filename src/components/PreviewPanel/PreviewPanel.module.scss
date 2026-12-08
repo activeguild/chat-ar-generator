@@ -57,6 +57,11 @@
     background: $color-gray-100;
   }
 
+  // 暗いステージの上では藍のリングが見分けにくいので白にする
+  &:focus-visible {
+    outline-color: $color-white;
+  }
+
   &:disabled {
     border-color: transparent;
     background: $color-disabled-bg;
