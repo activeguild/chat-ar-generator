@@ -19,6 +19,10 @@
     "reason": "等価: 表示中の iframe の contentWindow は null にならないので、source が null の知らせは次の source !== contentWindow で必ず弾かれる",
     "where": "src/components/SceneView/SceneView.tsx:87:11 event.source === null -> false"
   },
+  "1k3xj7ocrwe": {
+    "reason": "request.url が無いときの既定値。new URL('', base) と new URL('/', base) の pathname はどちらも '/' で、どの入力でも結果が同じ（等価）。手元では時間切れで検出扱いになることがあるが、テストが落とすわけではない",
+    "where": "src/lib/server/arLanServer.ts:11:45 '/' -> ''"
+  },
   "1klyg7j8ltt": {
     "reason": "等価: グリッドの視点では experienceDoc を使わない（iframe には gridDoc を渡す）。組んでも捨てるだけで画面・知らせに出ない",
     "where": "src/components/SceneView/SceneView.tsx:65:7 view === 'experience' -> true"
