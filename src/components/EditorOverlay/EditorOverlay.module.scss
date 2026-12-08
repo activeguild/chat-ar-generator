@@ -55,11 +55,31 @@
 }
 
 .body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: rem($spacing-md);
+}
+
+.columns {
   display: flex;
   flex: 1;
   gap: rem($spacing-md);
+  min-width: 0;
   min-height: 0;
-  padding: rem($spacing-md);
+}
+
+.uploading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  background: rgba($color-white, 0.7);
+  font-weight: $font-weight-bold;
 }
 
 .side {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -43,7 +43,6 @@ function Harness({
         errors={errors}
         selected={selected}
         onChange={setConfig}
-        onUpdate={setConfig}
         onUpload={onUpload}
       />
     </>
@@ -334,54 +333,5 @@ describe('LpInspector', () => {
       fireEvent.change(field, { target: { value: 'x' } });
       expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
     }
-  });
-});
-
-describe('アップロードを待つ間に別の部品を選んだとき', () => {
-  it('終わったら、その画像の部品（並べ替えた後の場所）に入れ、待つ間の編集も残す', async () => {
-    const image = {
-      type: 'image',
-      file: 'image-1.png',
-      width: 'full',
-      rounded: false,
-      alt: '',
-    } as const;
-    let finish = (_: UploadedImage) => {};
-    const onUpload = vi.fn(
-      () =>
-        new Promise<UploadedImage>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const uploads = [
-      { file: 'image-1.png', width: 10, height: 10, bytes: 10 },
-      { file: 'image-2.png', width: 10, height: 10, bytes: 10 },
-    ];
-    render(
-      <Harness
-        initial={withBlocks([
-          ...editConfig.lp.blocks.slice(0, 2),
-          image,
-          editConfig.lp.blocks[2] as LpBlock,
-        ])}
-        uploads={uploads}
-        onUpload={onUpload}
-        startSelected={2}
-      />,
-    );
-    const file = new File(['x'], 'a.png', { type: 'image/png' });
-    await userEvent.upload(screen.getByLabelText('画像をアップロード'), file);
-    // 見出しを選んで書き換え、画像の部品を先頭へ動かす
-    await userEvent.click(
-      within(blockList()[0] as HTMLElement).getByRole('button', { name: /見出し/ }),
-    );
-    fireEvent.change(screen.getByLabelText('文言（40 文字まで）'), {
-      target: { value: '待ち中の変更' },
-    });
-    await userEvent.click(screen.getByRole('button', { name: '3 番目を上へ' }));
-    await userEvent.click(screen.getByRole('button', { name: '2 番目を上へ' }));
-    await act(async () => finish({ file: 'image-2.png', width: 10, height: 10, bytes: 10 }));
-    expect(latest.lp.blocks[0]).toEqual({ ...image, file: 'image-2.png' });
-    expect(latest.lp.blocks[1]).toMatchObject({ type: 'heading', text: '待ち中の変更' });
   });
 });

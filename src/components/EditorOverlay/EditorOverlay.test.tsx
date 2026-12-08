@@ -213,4 +213,52 @@ describe('EditorOverlay', () => {
     );
     expect(onUpload).toHaveBeenCalledWith(expect.any(File), 'background');
   });
+
+  it('アップロードを待つ間は「画像をアップロードしています…」を出し、編集・確定・閉じるをできなくする', async () => {
+    stubMatchMedia(true);
+    let finish = (_: unknown) => {};
+    const onUpload = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }) as never,
+    );
+    const { props } = setup({ target: 'scene', onUpload });
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    await userEvent.upload(
+      screen.getByLabelText('360 度画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('画像をアップロードしています…');
+    const body = screen.getByRole('status').parentElement as HTMLElement;
+    expect(body.querySelector('[inert]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: '閉じる' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+
+    await act(async () => finish({ file: 'image-2.png', width: 8192, height: 4096, bytes: 10 }));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(document.querySelector('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: '閉じる' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: '確定' }));
+    expect(props.onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ background: { type: 'image', file: 'image-2.png' } }),
+    );
+  });
+
+  it('アップロードに失敗しても待ちの表示を消し、編集を続けられる', async () => {
+    stubMatchMedia(true);
+    const onUpload = vi.fn(async () => {
+      throw new Error('保存できませんでした');
+    });
+    setup({ target: 'scene', onUpload });
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    await userEvent.upload(
+      screen.getByLabelText('360 度画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    expect(await screen.findByText('保存できませんでした')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(document.querySelector('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: '閉じる' })).toBeEnabled();
+  });
 });

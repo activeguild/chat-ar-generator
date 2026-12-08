@@ -89,46 +89,6 @@ describe('ImagePicker', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('送っている間に設定が変わったら、終わったときは最新の onChange で知らせる。消えていたら onUploadedAway で知らせる', async () => {
-    let finish = (_: unknown) => {};
-    const onUpload = vi.fn(
-      () =>
-        new Promise<(typeof uploads)[number]>((resolve) => {
-          finish = resolve as never;
-        }),
-    );
-    const before = vi.fn();
-    const after = vi.fn();
-    const awayBefore = vi.fn();
-    const awayAfter = vi.fn();
-    const picker = (onChange: (file: string) => void, onUploadedAway = awayBefore) => (
-      <ImagePicker
-        label="ロゴ"
-        purpose="lp"
-        uploads={[]}
-        value={null}
-        onChange={onChange}
-        onUpload={onUpload}
-        onUploadedAway={onUploadedAway}
-      />
-    );
-    const { rerender, unmount } = render(picker(before));
-    await userEvent.upload(screen.getByLabelText('ロゴをアップロード'), fileOf(10));
-    rerender(picker(after, awayAfter));
-    finish({ file: 'image-4.png', width: 2, height: 1, bytes: 33 });
-    await screen.findByRole('button', { name: '新しくアップロード' });
-    expect(before).not.toHaveBeenCalled();
-    expect(after).toHaveBeenCalledWith('image-4.png');
-
-    await userEvent.upload(screen.getByLabelText('ロゴをアップロード'), fileOf(10));
-    unmount();
-    finish({ file: 'image-5.png', width: 2, height: 1, bytes: 33 });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(after).toHaveBeenCalledTimes(1);
-    expect(awayBefore).not.toHaveBeenCalled();
-    expect(awayAfter).toHaveBeenCalledExactlyOnceWith('image-5.png');
-  });
-
   it('上限を超える・JPEG/PNG でないファイルは送らずに断る（種類が分からなければ送る）', async () => {
     const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 1, height: 1, bytes: 1 }));
     const { rerender } = render(

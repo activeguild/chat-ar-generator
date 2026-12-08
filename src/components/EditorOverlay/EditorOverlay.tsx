@@ -53,6 +53,19 @@ export function EditorOverlay({
   const [block, setBlock] = useState<number | null>(null);
   const [scene, setScene] = useState<SceneSelection | null>(null);
   const [asking, setAsking] = useState(false);
+  // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
+  const [uploading, setUploading] = useState(false);
+  const upload = useCallback(
+    async (file: File, purpose: ImagePurpose) => {
+      setUploading(true);
+      try {
+        return await onUpload(file, purpose);
+      } finally {
+        setUploading(false);
+      }
+    },
+    [onUpload],
+  );
 
   const errors = useMemo(() => draftErrors(draft, uploads), [draft, uploads]);
   const changed = !sameConfig(draft, original);
@@ -69,11 +82,14 @@ export function EditorOverlay({
       <header className={styles.header}>
         <h2 className={styles.title}>{TITLES[target]}</h2>
         <div className={styles.actions}>
-          <Button variant="secondary" onClick={close}>
+          <Button variant="secondary" disabled={uploading} onClick={close}>
             閉じる
           </Button>
           {wide && (
-            <Button disabled={!changed || errors.length > 0} onClick={() => onConfirm(draft)}>
+            <Button
+              disabled={uploading || !changed || errors.length > 0}
+              onClick={() => onConfirm(draft)}
+            >
               確定
             </Button>
           )}
@@ -95,75 +111,81 @@ export function EditorOverlay({
       )}
       {wide ? (
         <div className={styles.body}>
-          <div className={styles.side}>
+          {uploading && (
+            <p className={styles.uploading} role="status">
+              画像をアップロードしています…
+            </p>
+          )}
+          <div className={styles.columns} inert={uploading}>
+            <div className={styles.side}>
+              {target === 'lp' ? (
+                <LpLayers
+                  config={draft}
+                  uploads={uploads}
+                  errors={errors}
+                  selected={block}
+                  onSelect={setBlock}
+                  onChange={change}
+                  onUpload={upload}
+                />
+              ) : (
+                <SceneHierarchy
+                  config={draft}
+                  selection={scene}
+                  onSelect={setScene}
+                  onChange={change}
+                />
+              )}
+            </div>
             {target === 'lp' ? (
-              <LpLayers
+              <LpCanvas
+                projectId={projectId}
                 config={draft}
-                uploads={uploads}
-                errors={errors}
                 selected={block}
                 onSelect={setBlock}
                 onChange={change}
-                onUpload={onUpload}
               />
             ) : (
-              <SceneHierarchy
+              <SceneView
+                projectId={projectId}
                 config={draft}
                 selection={scene}
                 onSelect={setScene}
                 onChange={change}
               />
             )}
-          </div>
-          {target === 'lp' ? (
-            <LpCanvas
-              projectId={projectId}
-              config={draft}
-              selected={block}
-              onSelect={setBlock}
-              onChange={change}
-            />
-          ) : (
-            <SceneView
-              projectId={projectId}
-              config={draft}
-              selection={scene}
-              onSelect={setScene}
-              onChange={change}
-            />
-          )}
-          <div className={styles.side}>
-            {target === 'lp' ? (
-              <LpInspector
-                config={draft}
-                uploads={uploads}
-                errors={errors}
-                selected={block}
-                onChange={change}
-                onUpdate={setDraft}
-                onUpload={onUpload}
-              />
-            ) : (
-              <SceneInspector
-                config={draft}
-                uploads={uploads}
-                errors={errors}
-                originalBackground={original.background}
-                selection={scene}
-                onChange={change}
-                onUpload={onUpload}
-              />
-            )}
-            {errors.length > 0 && (
-              <div className={styles.errors}>
-                <p className={styles.errorsTitle}>確定する前に直してください</p>
-                <ul className={styles.errorList}>
-                  {errors.map((e) => (
-                    <li key={e}>{e}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <div className={styles.side}>
+              {target === 'lp' ? (
+                <LpInspector
+                  config={draft}
+                  uploads={uploads}
+                  errors={errors}
+                  selected={block}
+                  onChange={change}
+                  onUpload={upload}
+                />
+              ) : (
+                <SceneInspector
+                  config={draft}
+                  uploads={uploads}
+                  errors={errors}
+                  originalBackground={original.background}
+                  selection={scene}
+                  onChange={change}
+                  onUpload={upload}
+                />
+              )}
+              {errors.length > 0 && (
+                <div className={styles.errors}>
+                  <p className={styles.errorsTitle}>確定する前に直してください</p>
+                  <ul className={styles.errorList}>
+                    {errors.map((e) => (
+                      <li key={e}>{e}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       ) : (
