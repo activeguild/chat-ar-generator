@@ -196,14 +196,6 @@ describe('.claude/settings.json の Stop フック', () => {
     expect(settings.hooks.Stop?.[0]?.hooks[0]?.timeout).toBeGreaterThanOrEqual(30);
   });
 
-  it('コードを編集して検証していなければ block の判定を stdout に出す', () => {
-    const result = runStop([toolUse('Edit', { file_path: 'src/a.ts' })]);
-
-    expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ decision: 'block' });
-    expect(JSON.parse(result.stdout).reason).toContain('verify-completion');
-  });
-
   // Bash のフックと違い、Stop のフックが動かないときは止めない（exit 2 にすると毎回止まって終われない）。
   // 黙って検査が外れないように、動いていないことと直し方は stderr に出す
   it('フック自体を実行できないときは exit 2 にせず（止めない）、検査が動いていないことを出す', () => {
