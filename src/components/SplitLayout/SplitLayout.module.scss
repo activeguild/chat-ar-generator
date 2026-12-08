@@ -121,6 +121,12 @@ $strip-width: 48px;
     display: none;
   }
 
+  // 縦並びでは、たたむ・開くは上下の動きになるので、左右の矢印を 90 度回して上下にする
+  .collapse svg,
+  .open svg {
+    transform: rotate(90deg);
+  }
+
   .strip {
     justify-content: flex-start;
   }
