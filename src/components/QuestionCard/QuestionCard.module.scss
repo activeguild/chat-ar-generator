@@ -5,6 +5,16 @@
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);
   background: $color-white;
+  box-shadow: $shadow-card;
+
+  // A2UI が公開しているカスタムプロパティだけで、色と形をトークンに合わせる（A2UI の内部のクラスは上書きしない）
+  --a2ui-color-primary: #{$color-primary};
+  --a2ui-color-primary-hover: #{$color-primary-strong};
+  --a2ui-color-on-primary: #{$color-white};
+  --a2ui-color-border: #{$color-gray-200};
+  --a2ui-button-border-radius: #{rem($radius-button)};
+  --a2ui-choicepicker-chip-border-radius: #{rem($size-touch)};
+  --a2ui-choicepicker-chip-background-selected: #{$color-primary};
 
   &[inert] {
     opacity: 0.5;

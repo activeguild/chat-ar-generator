@@ -1,25 +1,33 @@
 // design.md のトークン定義。色・サイズの生値を書いてよいのはこのファイルだけ。
-// 値は雛形の仮置き。ar-studio のデザインが決まったら design.md と一緒に差し替える
+// 値の根拠（テーマ・コントラスト比）は design.md。文字と背景の組は tokens.test.ts が 4.5:1 以上を検査する
 @use "sass:math";
 
 // color
-$color-primary: #2e6be5;
-$color-white: #fff;
-$color-gray-100: #f5f6f7;
-$color-gray-200: #e6eaf2;
-$color-gray-600: #737780;
-$color-black: #17181a;
-$color-success: #038151;
-$color-error: #ff4a53;
+$color-primary: #3b3fd8;
+$color-primary-strong: #2f33c4;
+$color-white: #ffffff;
+$color-gray-100: #f4f5f9;
+$color-gray-200: #dfe2ec;
+$color-gray-600: #565b6e;
+$color-black: #14161f;
+$color-stage: #0e1020;
+$color-stage-text: #c9cdf7;
+$color-disabled-bg: #e4e6ee;
+$color-disabled-text: #5f6477;
+$color-success: #0a6b4a;
+$color-error: #b3261e;
 
 // typography
-$font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+$font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
 $font-size-sm: 12px;
 $font-size-base: 14px;
+$font-size-lg: 16px;
 $font-size-xl: 20px;
+$font-size-2xl: 28px;
 $font-weight-normal: 400;
 $font-weight-bold: 700;
-$line-height-base: 1.5;
+$line-height-base: 1.6;
+$line-height-tight: 1.3;
 
 // spacing
 $spacing-xs: 4px;
@@ -27,10 +35,21 @@ $spacing-sm: 8px;
 $spacing-md: 12px;
 $spacing-lg: 16px;
 $spacing-xl: 24px;
+$spacing-2xl: 40px;
 
 // radius
-$radius-button: 4px;
-$radius-card: 8px;
+$radius-button: 8px;
+$radius-card: 12px;
+
+// size
+$size-touch: 44px;
+$focus-ring-width: 2px;
+$focus-ring-offset: 2px;
+
+// shadow
+$shadow-card:
+  0 1px 2px rgba(20, 22, 31, 0.06),
+  0 4px 16px rgba(20, 22, 31, 0.06);
 
 // breakpoint
 $breakpoint-mobile: 768px;

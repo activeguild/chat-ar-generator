@@ -1,21 +1,33 @@
 @use "../../styles/variables" as *;
 
 .usage {
-  display: flex;
-  flex-direction: column;
-  gap: rem($spacing-xs);
   color: $color-gray-600;
   font-size: rem($font-size-sm);
 }
 
-.total,
-.note {
-  margin: 0;
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+
+  &[open] > .summary {
+    margin-bottom: rem($spacing-xs);
+  }
 }
 
-.total strong {
-  color: $color-black;
-  font-weight: $font-weight-bold;
+.summary {
+  width: fit-content;
+  padding: rem($spacing-xs) 0;
+  cursor: pointer;
+
+  strong {
+    color: $color-black;
+    font-weight: $font-weight-bold;
+  }
+}
+
+.note {
+  margin: 0;
 }
 
 .breakdown {

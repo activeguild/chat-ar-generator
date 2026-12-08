@@ -5,20 +5,27 @@
   align-items: center;
   justify-content: center;
   gap: rem($spacing-xs);
-  padding: rem($spacing-sm) rem($spacing-md);
-  border: none;
+  min-height: rem($size-touch);
+  padding: rem($spacing-sm) rem($spacing-lg);
+  border: 1px solid transparent;
   border-radius: rem($radius-button);
   font-family: inherit;
   font-size: rem($font-size-base);
   font-weight: $font-weight-bold;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 
-  &:hover:not(:disabled) {
-    opacity: 0.75;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 
   &:disabled {
-    opacity: 0.3;
+    border-color: transparent;
+    background: $color-disabled-bg;
+    color: $color-disabled-text;
     cursor: not-allowed;
   }
 }
@@ -26,9 +33,33 @@
 .primary {
   background: $color-primary;
   color: $color-white;
+
+  &:hover:not(:disabled) {
+    background: $color-primary-strong;
+  }
 }
 
 .secondary {
-  background: $color-black;
-  color: $color-white;
+  border-color: $color-primary;
+  background: $color-white;
+  color: $color-primary;
+
+  &:hover:not(:disabled) {
+    background: $color-gray-100;
+    color: $color-primary-strong;
+  }
+}
+
+.ghost {
+  background: transparent;
+  color: $color-gray-600;
+
+  &:hover:not(:disabled) {
+    background: $color-gray-200;
+    color: $color-black;
+  }
+
+  &:disabled {
+    background: transparent;
+  }
 }

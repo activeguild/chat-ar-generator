@@ -43,7 +43,9 @@ describe('ProjectList', () => {
   it('0 件なら案内を出す', async () => {
     vi.mocked(fetchProjects).mockResolvedValue([]);
     render(<ProjectList />);
-    expect(await screen.findByText('まだプロジェクトはありません')).toBeInTheDocument();
+    expect(
+      await screen.findByText('まだプロジェクトはありません。「新しい AR を作る」から始めましょう'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('list')).toBeNull();
     expect(screen.queryByText('読み込み中…')).toBeNull();
   });
@@ -56,7 +58,7 @@ describe('ProjectList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '通信に失敗しました。もう一度お試しください',
     );
-    expect(screen.queryByText('まだプロジェクトはありません')).toBeNull();
+    expect(screen.queryByText(/まだプロジェクトはありません/)).toBeNull();
     expect(screen.queryByText('読み込み中…')).toBeNull();
     expect(screen.getByRole('button', { name: '新しい AR を作る' })).toBeEnabled();
   });

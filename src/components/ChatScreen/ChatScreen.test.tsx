@@ -279,6 +279,90 @@ describe('ChatScreen', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
+  it('入力欄に例と送信のショートカットの案内を出す', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    expect(input).toHaveAttribute(
+      'placeholder',
+      '例: 渋谷の夜景の 360 度写真で、見上げると星が出る AR を作りたい',
+    );
+    const hint = screen.getByText('Cmd / Ctrl + Enter で送信');
+    expect(input).toHaveAttribute('aria-describedby', hint.id);
+  });
+
+  it.each([
+    ['Ctrl', '{Control>}{Enter}{/Control}'],
+    ['Cmd', '{Meta>}{Enter}{/Meta}'],
+  ])('%s + Enter で送信できる', async (_name, keys) => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, '森の中にしたい');
+    await userEvent.keyboard(keys);
+    expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'text', text: '森の中にしたい' });
+    await waitFor(() => expect(input).toHaveValue(''));
+  });
+
+  it('Enter だけでは送らず、改行になる', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, '一行目{Enter}二行目');
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(input).toHaveValue('一行目\n二行目');
+  });
+
+  it('空のときは Ctrl + Enter でも送らない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, '  ');
+    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('待ち状態では Ctrl + Enter でも送らない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(project({ ...started, waiting: true }));
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(input).toHaveValue('こんにちは');
+  });
+
+  it('Ctrl / Cmd と Enter 以外のキーの組み合わせは何もしない（ブラウザの既定の動きを止めない）', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    // fireEvent は、既定の動きが止められていなければ true を返す
+    expect(fireEvent.keyDown(input, { key: 'a', ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl + Enter は、送れないときも改行を入れさせない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(project({ ...started, waiting: true }));
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'こんにちは');
+    expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })).toBe(false);
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('日本語の変換中の Ctrl + Enter は送らない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    render(<ChatScreen projectId="p1" />);
+    const input = await screen.findByLabelText('メッセージ');
+    await userEvent.type(input, 'もり');
+    // 変換の確定に使われるキーなので、既定の動きも止めない
+    expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true, isComposing: true })).toBe(true);
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('送信の失敗は文言を出し、待ち状態から抜け、入力を残す', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
