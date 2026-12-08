@@ -131,6 +131,19 @@ function withBlocks(config: Ar360Config, blocks: LpBlock[]): Ar360Config {
   return { ...config, lp: { ...config.lp, blocks } };
 }
 
+/**
+ * 画像・ロゴの部品の画像を変える。部品は場所ではなく同じものかで探す
+ * （アップロードを待つ間に並べ替えられても、その部品に入れる）。見つからなければ変えない
+ */
+export function setBlockFile(config: Ar360Config, block: LpBlock, file: string): Ar360Config {
+  const index = config.lp.blocks.indexOf(block);
+  if (index < 0 || (block.type !== 'image' && block.type !== 'logo')) return config;
+  return withBlocks(
+    config,
+    config.lp.blocks.map((b, i) => (i === index ? { ...block, file } : b)),
+  );
+}
+
 /** 部品を開始ボタンの前（ボタンが無ければ最後）に足す */
 export function addBlock(config: Ar360Config, block: LpBlock): Ar360Config {
   const { blocks } = config.lp;

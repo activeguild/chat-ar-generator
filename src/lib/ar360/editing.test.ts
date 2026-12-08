@@ -17,6 +17,7 @@ import {
   removeBlock,
   removeObject,
   sameConfig,
+  setBlockFile,
   setBlockItems,
   setBlockText,
   setLayoutType,
@@ -520,5 +521,25 @@ describe('setBlockText / setBlockItems', () => {
     expect(lp(next)[4]).toEqual(lp(withList)[4]);
     expect(setBlockItems(withList, 0, ['x'])).toBe(withList);
     expect(setBlockItems(withList, 9, ['x'])).toBe(withList);
+  });
+});
+
+describe('setBlockFile', () => {
+  const image = {
+    type: 'image',
+    file: 'image-1.png',
+    width: 'full',
+    rounded: false,
+    alt: '',
+  } as const;
+  const heading = { type: 'heading', text: '見出し', size: 'large' } as const;
+  it('同じ部品（並べ替えた後でも）の画像だけを変える。見つからなければ変えない', () => {
+    const config = { lp: { blocks: [heading, image] } } as unknown as Ar360Config;
+    const next = setBlockFile(config, image, 'image-2.png');
+    expect(next.lp.blocks).toEqual([heading, { ...image, file: 'image-2.png' }]);
+    expect(config.lp.blocks[1]).toBe(image);
+    const other = { ...image };
+    expect(setBlockFile(config, other, 'image-3.png')).toBe(config);
+    expect(setBlockFile(config, heading as never, 'image-3.png')).toBe(config);
   });
 });

@@ -45,6 +45,7 @@ function Harness({
         errors={errors}
         selected={selected}
         onChange={setConfig}
+        onUpdate={setConfig}
         onUpload={onUpload}
       />
     </>

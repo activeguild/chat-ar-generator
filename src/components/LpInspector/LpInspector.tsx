@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
-import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
+import { errorsFor, setBlockFile, switchLpBackground } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
 import {
   CheckField,
@@ -22,6 +22,8 @@ type Props = {
   /** 選んでいる部品。null なら全体の見た目を出す */
   selected: number | null;
   onChange: (config: Ar360Config) => void;
+  /** 最新の設定から作り直す（アップロードを待つ間に設定が変わったとき） */
+  onUpdate: (update: (config: Ar360Config) => Ar360Config) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
 
@@ -40,7 +42,15 @@ const BACKGROUNDS = [
 ] as const;
 
 /** LP の編集画面の右の設定。選んだ部品の設定、何も選んでいなければ全体の見た目 */
-export function LpInspector({ config, uploads, errors, selected, onChange, onUpload }: Props) {
+export function LpInspector({
+  config,
+  uploads,
+  errors,
+  selected,
+  onChange,
+  onUpdate,
+  onUpload,
+}: Props) {
   // 画像の背景に切り替えたいが、使える画像がまだ無い（アップロードを待つ）
   const [wantImageBackground, setWantImageBackground] = useState(false);
   const errorsAt = (path: string) => errorsFor(errors, path);
@@ -58,6 +68,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
           onChange={(block) =>
             setLp({ blocks: lp.blocks.map((b, i) => (i === selected ? block : b)) })
           }
+          onUploadedAway={(file) => onUpdate((latest) => setBlockFile(latest, current, file))}
           onUpload={onUpload}
         />
       </FieldGroup>
@@ -203,12 +214,14 @@ function BlockFields({
   errors,
   uploads,
   onChange,
+  onUploadedAway,
   onUpload,
 }: {
   block: LpBlock;
   errors: (key: string) => string[];
   uploads: UploadedImage[];
   onChange: (block: LpBlock) => void;
+  onUploadedAway: (file: string) => void;
   onUpload: Props['onUpload'];
 }) {
   switch (block.type) {
@@ -268,6 +281,7 @@ function BlockFields({
             value={block.file}
             onUpload={onUpload}
             onChange={(file) => onChange({ ...block, file })}
+            onUploadedAway={onUploadedAway}
           />
           <SelectField
             label="幅"
@@ -302,6 +316,7 @@ function BlockFields({
             value={block.file}
             onUpload={onUpload}
             onChange={(file) => onChange({ ...block, file })}
+            onUploadedAway={onUploadedAway}
           />
           <TextField
             label="代わりの文（60 文字まで）"

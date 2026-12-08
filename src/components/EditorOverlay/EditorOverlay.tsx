@@ -140,6 +140,7 @@ export function EditorOverlay({
                 errors={errors}
                 selected={block}
                 onChange={change}
+                onUpdate={setDraft}
                 onUpload={onUpload}
               />
             ) : (

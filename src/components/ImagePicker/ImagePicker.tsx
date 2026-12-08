@@ -18,25 +18,37 @@ type Props = {
   /** 選んでいる画像の名前。無ければ null */
   value: string | null;
   onChange: (file: string) => void;
+  /** アップロードが終わる前にこの欄が消えた（別の部品を選んだなど）ときに、保存した画像を知らせる */
+  onUploadedAway?: (file: string) => void;
   /** 新しい画像を送って保存する。失敗したら投げる（文言をそのまま出す） */
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
 
 /** アップロード済みの画像から選ぶか、その場で新しくアップロードする */
-export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload }: Props) {
+export function ImagePicker({
+  label,
+  purpose,
+  uploads,
+  value,
+  onChange,
+  onUploadedAway,
+  onUpload,
+}: Props) {
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 送っている間にも編集は続くので、終わったときは最新の設定から作られた onChange で知らせる。
-  // 部品が消えていたら（別の部品を選んだなど）知らせない（古い設定で上書きしてしまう）
+  // 欄が消えていたら onChange は呼ばない（消えた時点の設定で上書きしてしまう）。代わりに onUploadedAway で知らせる
   const latest = useRef<((file: string) => void) | null>(onChange);
+  const away = useRef(onUploadedAway);
   useEffect(() => {
     latest.current = onChange;
+    away.current = onUploadedAway;
     return () => {
       latest.current = null;
     };
-  }, [onChange]);
+  }, [onChange, onUploadedAway]);
   const limits = purpose === 'lp' ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
   const message = purpose === 'lp' ? IMAGE_MESSAGES.lpImage : IMAGE_MESSAGES.badImage;
   const choices = uploads.filter((u) => withinLimits(u, limits));
@@ -52,7 +64,8 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
     setError(null);
     try {
       const image = await onUpload(file, purpose);
-      latest.current?.(image.file);
+      if (latest.current === null) away.current?.(image.file);
+      else latest.current(image.file);
     } catch (cause) {
       console.error(cause);
       setError(cause instanceof Error ? cause.message : message);
