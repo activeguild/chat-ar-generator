@@ -147,8 +147,8 @@ describe('SceneInspector', () => {
     const kind = within(group).getByLabelText('並べ方');
     expect(optionTexts(kind)).toEqual([
       'ぐるり一周',
-      '前方に弧',
-      '正面に並べる',
+      '正面に弧',
+      '正面に集める',
       'ばらばら',
       '個別に指定',
     ]);

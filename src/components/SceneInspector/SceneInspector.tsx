@@ -41,8 +41,8 @@ type Procedural = Extract<Background, { type: 'procedural' }>;
 
 const LAYOUTS = [
   { value: 'ring', label: 'ぐるり一周' },
-  { value: 'arc', label: '前方に弧' },
-  { value: 'front', label: '正面に並べる' },
+  { value: 'arc', label: '正面に弧' },
+  { value: 'front', label: '正面に集める' },
   { value: 'scatter', label: 'ばらばら' },
   { value: 'manual', label: '個別に指定' },
 ] as const;
