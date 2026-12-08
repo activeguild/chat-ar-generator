@@ -19,6 +19,26 @@ describe('protected-paths', () => {
     expect(isProtectedPath(path)).toBe(true);
   });
 
+  it.each([
+    'pnpm-lock.yaml.bak',
+    'my.node-version',
+    '.node-versions',
+    'XCODEOWNERS',
+    'CODEOWNERS.md',
+    '.github/workflowsx/a.yml',
+    '.github/CODEOWNERS.md',
+    '.github/dependabot.yml.bak',
+    '.claude/hooksx/a.ts',
+    '.claude/rulesx/a.md',
+    '.claude/agentsx/a.md',
+    '.claude/skillsx/a.md',
+    '.claude/verificationx/a',
+    '.claude/settings.jsonx',
+    '.claude/settings.localx.json',
+  ])('%s は保護対象でない（境界）', (path) => {
+    expect(isProtectedPath(path)).toBe(false);
+  });
+
   it.each(['src/a.ts', 'README.md', '.github/pull_request_template.md'])(
     '%s は保護対象でない',
     (path) => {

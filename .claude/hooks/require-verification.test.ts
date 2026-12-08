@@ -123,6 +123,13 @@ describe('requiredFromTranscript', () => {
     expect(requiredFromTranscript(lines.join('\n'), PROJECT)).toEqual(ALL);
   });
 
+  it('type が tool_use でないブロックは、name と input が編集の形でも数えない', () => {
+    const block = { type: 'text', name: 'Edit', input: { file_path: 'src/a.ts' } };
+    expect(
+      requiredFromTranscript(JSON.stringify({ message: { content: [block] } }), PROJECT),
+    ).toEqual([]);
+  });
+
   it('JSON として読めない行があれば例外（解析できないものを「編集なし」にしない）', () => {
     expect(() => requiredFromTranscript(transcript('{broken', edit('src/a.ts')), PROJECT)).toThrow(
       'transcript に JSON として読めない行があります',

@@ -35,10 +35,9 @@ export type Verdict =
   | { ok: false; reason: 'stale'; lastStatus: RunStatus };
 
 const STATUSES: readonly unknown[] = ['passed', 'failed', 'timeout', 'error'];
-const MAX_LIST_BYTES = 256 * 1024 * 1024;
 
 function isRunRecord(value: unknown): value is RunRecord {
-  if (typeof value !== 'object' || value === null) return false;
+  if (value === null) return false;
   const record = value as Record<string, unknown>;
   return (
     typeof record.script === 'string' &&
@@ -58,11 +57,10 @@ export function treeFingerprint(dir: string): string {
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     {
       cwd: dir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer: MAX_LIST_BYTES,
+      maxBuffer: Number.MAX_SAFE_INTEGER,
     },
   );
-  const files = [...new Set(listed.toString('utf8').split('\0').filter(Boolean))].sort();
+  const files = listed.toString('utf8').split('\0').filter(Boolean).sort();
   const hash = createHash('sha256');
   for (const file of files) {
     hash.update(`${file}\0`);

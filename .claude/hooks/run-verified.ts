@@ -37,7 +37,7 @@ export function verifyOne(script: string, dir: string, deps: Deps): RunRecord {
   const before = safeFingerprint(dir, deps.fingerprint);
   const result = deps.run(script);
   const after = safeFingerprint(dir, deps.fingerprint);
-  const treeHash = before !== null && before === after ? before : null;
+  const treeHash = before === after ? before : null;
 
   let status: RunRecord['status'];
   if (result.error && (result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {

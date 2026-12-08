@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -75,6 +76,23 @@ describe('treeFingerprint', () => {
     expect(treeFingerprint(dir)).not.toBe(first);
   });
 
+  // アルゴリズムを仕様として固定する: パス昇順に「パス NUL 内容 NUL」を連ねた sha256。読めないファイルは内容の代わりに <unreadable>
+  it('指紋は、パス昇順のパスと内容（読めなければ <unreadable>）から作った sha256 と一致する', () => {
+    initRepo();
+    writeFileSync(join(dir, 'b.ts'), 'bb');
+    git('add', 'b.ts');
+    writeFileSync(join(dir, '0-untracked.ts'), 'u');
+    rmSync(join(dir, 'b.ts'));
+
+    const expected = createHash('sha256');
+    expected.update('.gitignore\0ignored/\n\0');
+    expected.update('0-untracked.ts\0u\0');
+    expected.update('a.ts\0a\0');
+    expected.update('b.ts\0<unreadable>\0');
+
+    expect(treeFingerprint(dir)).toBe(expected.digest('hex'));
+  });
+
   it('追跡しているファイルを消しても例外にせず、指紋は変わる', () => {
     initRepo();
     const first = treeFingerprint(dir);
@@ -125,7 +143,7 @@ describe('appendRecord / readRecords', () => {
       join(dir, '.claude/verification/runs.jsonl'),
       `${JSON.stringify(record())}\nnot json\n`,
     );
-    expect(() => readRecords(dir)).toThrow('2 件目を JSON として読めません');
+    expect(() => readRecords(dir)).toThrow('検証の記録の 2 件目を JSON として読めません');
   });
 
   it.each([
@@ -141,8 +159,16 @@ describe('appendRecord / readRecords', () => {
   ])('形が正しくない行（%s）は例外にする', (_, line) => {
     mkdirSync(join(dir, '.claude/verification'), { recursive: true });
     writeFileSync(join(dir, '.claude/verification/runs.jsonl'), `${line}\n`);
-    expect(() => readRecords(dir)).toThrow('1 件目の形が正しくありません');
+    expect(() => readRecords(dir)).toThrow('検証の記録の 1 件目の形が正しくありません');
   });
+
+  it.each(['passed', 'failed', 'timeout', 'error'] as const)(
+    'status が %s の記録は読める',
+    (status) => {
+      appendRecord(dir, record({ status }));
+      expect(readRecords(dir)).toHaveLength(1);
+    },
+  );
 
   it('exitCode と treeHash が null の記録は読める', () => {
     appendRecord(dir, record({ exitCode: null, status: 'error', treeHash: null }));
@@ -202,6 +228,14 @@ describe('judge', () => {
     expect(judge([record({ exitCode: null })], 'lint', 'h1')).toEqual({
       ok: false,
       reason: 'error',
+    });
+  });
+
+  it('status が failed なら、終了コードが 0 でも成功にしない', () => {
+    expect(judge([record({ status: 'failed', exitCode: 0 })], 'lint', 'h1')).toEqual({
+      ok: false,
+      reason: 'failed',
+      exitCode: 0,
     });
   });
 

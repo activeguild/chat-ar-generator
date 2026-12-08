@@ -13,7 +13,7 @@ import { toolInput } from './tool-input.ts';
 export const ASK_REASON =
   '品質ゲートの設定ファイルです。テストやゲートを通すための変更ではないことを確認してください。';
 
-const TOKEN_SEPARATOR = /[\s;&|<>()'"`=,]+/;
+const TOKEN_SEPARATOR = /[\s;&|<>()'"`=,]/;
 const SEGMENT_SEPARATOR = /&&|\|\|?|;|\n/;
 const READ_ONLY_COMMANDS = new Set([
   'cat',
@@ -42,19 +42,17 @@ const READ_ONLY_GIT = new Set([
 ]);
 // 出力先が /dev/null や fd の付け替え（2>&1）のものは書き込みではない
 const WRITING_REDIRECT = /(?<![<\d&])\d*>>?(?!&|\s*\/dev\/null)/;
-const ENV_ASSIGNMENT = /^\w+=/;
 
+// 先頭の環境変数の代入（FOO=1 cat x）は読み取り専用とみなさない（確認を挟む側に倒す）
 function isReadOnlySegment(segment: string): boolean {
   if (WRITING_REDIRECT.test(segment)) return false;
-  const words = segment
-    .trim()
-    .split(/\s+/)
-    .filter((word) => !ENV_ASSIGNMENT.test(word));
+  const words = segment.match(/\S+/g) ?? [];
   const [command, subcommand] = words;
   if (command === undefined) return true;
   if (command === 'git') return READ_ONLY_GIT.has(String(subcommand));
-  if (command === 'sed')
+  if (command === 'sed') {
     return !words.some((word) => /^-[a-zA-Z]*i/.test(word) || word === '--in-place');
+  }
   return READ_ONLY_COMMANDS.has(command);
 }
 

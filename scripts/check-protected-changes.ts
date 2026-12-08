@@ -10,7 +10,7 @@ export function protectedChanges(changedFiles: string): string[] {
   return changedFiles
     .split('\n')
     .map((line) => line.trim())
-    .filter((file) => file !== '' && isProtectedPath(file));
+    .filter((file) => isProtectedPath(file));
 }
 
 /** 失敗のときは理由を、通るときは null を返す */

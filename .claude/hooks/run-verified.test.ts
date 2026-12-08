@@ -143,7 +143,13 @@ describe('main', () => {
   it('引数なしは全スクリプトを順に実行し、すべて成功なら 0', () => {
     const run = vi.fn<Run>(ok);
     expect(main([], dir, deps(run))).toBe(0);
-    expect(run.mock.calls.map(([script]) => script)).toEqual(VERIFY_SCRIPTS);
+    expect(run.mock.calls.map(([script]) => script)).toEqual([
+      'lint',
+      'typecheck',
+      'test:coverage',
+      'build',
+    ]);
+    expect(VERIFY_SCRIPTS).toEqual(['lint', 'typecheck', 'test:coverage', 'build']);
     expect(readRecords(dir)).toHaveLength(VERIFY_SCRIPTS.length);
   });
 

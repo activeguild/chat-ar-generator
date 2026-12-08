@@ -79,13 +79,14 @@ const RULES: Rule[] = [
 
 const RM_REASON =
   'ルート・ホーム・カレントの rm -r は禁止されています。消すディレクトリを名前で指定してください（例: rm -rf dist）。';
+// -r の後ろに英字以外が続くものは rm の不正なオプション（rm 自体が失敗する）なので数えない
 const RM_TARGETS = new Set(['/', '/*', '~', '~/', '~/*', '.', './', './*', '*']);
 
 // 再帰の指定を、`-rf` / `-fr` / `-r -f` / `-R` / `--recursive` のどの書き方でも見つける。
 // 複合コマンド（&& ; | ( ) $() バッククォート 改行）の各部分を別々に見る
 function rmViolation(command: string): string | null {
   for (const segment of command.split(/&&|\|\|?|;|\n|\(|\)|`|\$\(/)) {
-    const words = segment.trim().split(/\s+/);
+    const words = segment.match(/\S+/g) ?? [];
     const at = words.findIndex((word) => word === 'rm' || word.endsWith('/rm'));
     if (at === -1) continue;
     const args = words.slice(at + 1);
