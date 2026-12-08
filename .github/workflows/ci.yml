@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # protected-files は承認ラベルの付け外しでも判定し直す（既定の種類にはラベルの変更が含まれない）
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
 
