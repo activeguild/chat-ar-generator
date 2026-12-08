@@ -61,7 +61,8 @@ export function bashTouchesProtected(command: string): boolean {
   const mentions = command.split(TOKEN_SEPARATOR).some((token) => isProtectedPath(token));
   if (!mentions) return false;
   // パイプの先に tee があるなど、区切りで分けると見えなくなるものを先に見る
-  return !command.replace(/\\\n/g, ' ').split(SEGMENT_SEPARATOR).every(isReadOnlySegment);
+  // シェルは行継続（\ + 改行）を空白を入れずに取り除く
+  return !command.replace(/\\\n/g, '').split(SEGMENT_SEPARATOR).every(isReadOnlySegment);
 }
 
 /** フックの入力（JSON 文字列）を受け取り、確認を挟むべき操作かを返す */

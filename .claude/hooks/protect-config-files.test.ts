@@ -118,6 +118,7 @@ describe('protect-config-files', () => {
       'echo {} 1> package.json',
       'echo x>mutator.config.ts',
       'echo x > scripts/check.ts',
+      'cat\\\nbiome.json',
       'FOO=1 cat biome.json',
       'A=biome.json',
       'sed -ni s/a/b/ biome.json',

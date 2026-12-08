@@ -86,7 +86,7 @@ const RM_TARGETS = new Set(['/', '/*', '~', '~/', '~/*', '.', './', './*', '*'])
 // 複合コマンド（&& ; | ( ) $() バッククォート 改行）の各部分を別々に見る
 function rmViolation(command: string): string | null {
   for (const segment of command.split(/&&|\|\|?|;|\n|\(|\)|`|\$\(/)) {
-    const words = segment.match(/\S+/g) ?? [];
+    const words = [...segment.matchAll(/\S+/g)].map((match) => match[0]);
     const at = words.findIndex((word) => word === 'rm' || word.endsWith('/rm'));
     if (at === -1) continue;
     const args = words.slice(at + 1);
