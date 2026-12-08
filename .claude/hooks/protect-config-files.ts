@@ -51,7 +51,7 @@ function isReadOnlySegment(segment: string): boolean {
   if (command === undefined) return true;
   if (command === 'git') return READ_ONLY_GIT.has(String(subcommand));
   if (command === 'sed') {
-    return !words.some((word) => /^-[a-zA-Z]*i/.test(word) || word === '--in-place');
+    return !words.some((word) => /^-[a-zA-Z]*i/.test(word) || word.startsWith('--i'));
   }
   return READ_ONLY_COMMANDS.has(command);
 }

@@ -15,6 +15,8 @@ describe('protected-paths', () => {
     '.claude/hooks/run-verified.ts',
     '.github/workflows/ci.yml',
     'mutators/a.ts',
+    'CLAUDE.md',
+    'docs/CLAUDE.md',
   ])('%s は保護対象', (path) => {
     expect(isProtectedPath(path)).toBe(true);
   });
@@ -25,6 +27,8 @@ describe('protected-paths', () => {
     '.node-versions',
     'XCODEOWNERS',
     'CODEOWNERS.md',
+    'MYCLAUDE.md',
+    'CLAUDE.md.bak',
     '.github/workflowsx/a.yml',
     '.github/CODEOWNERS.md',
     '.github/dependabot.yml.bak',

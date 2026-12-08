@@ -17,6 +17,7 @@ export const PROTECTED_PATHS: RegExp[] = [
   /(^|\/)lint\//,
   /(^|\/)\.github\/(workflows(\/|$)|CODEOWNERS$|dependabot\.yml$)/,
   /(^|\/)CODEOWNERS$/,
+  /(^|\/)CLAUDE\.md$/,
   /(^|\/)\.claude\/(settings(\.local)?\.json$|(hooks|agents|skills|rules|verification)(\/|$))/,
 ];
 

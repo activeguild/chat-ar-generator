@@ -51,7 +51,13 @@
       ]
     },
     "network": {
-      "allowedDomains": ["registry.npmjs.org", "github.com", "api.github.com", "api.anthropic.com"]
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "github.com",
+        "api.github.com",
+        "api.anthropic.com",
+        "cdn.playwright.dev"
+      ]
     }
   },
   "hooks": {

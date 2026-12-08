@@ -80,6 +80,10 @@ const RULES: Rule[] = [
 const RM_REASON =
   'ルート・ホーム・カレントの rm -r は禁止されています。消すディレクトリを名前で指定してください（例: rm -rf dist）。';
 // -r の後ろに英字以外が続くものは rm の不正なオプション（rm 自体が失敗する）なので数えない
+// rm の前に置ける、コマンドを起動するだけの語（`sudo rm`・`FOO=1 rm`・`xargs rm`・`sh -c rm`）。
+// それ以外（`git rm -r --cached .` の git など）が先頭なら、その rm は別のコマンドの引数なので対象にしない
+const RM_LAUNCHERS = new Set(['sudo', 'env', 'time', 'nohup', 'xargs', 'command', 'exec', 'nice']);
+const SHELLS = new Set(['sh', 'bash', 'zsh']);
 const RM_TARGETS = new Set(['/', '/*', '~', '~/', '~/*', '.', './', './*', '*']);
 
 // 再帰の指定を、`-rf` / `-fr` / `-r -f` / `-R` / `--recursive` のどの書き方でも見つける。
@@ -87,9 +91,15 @@ const RM_TARGETS = new Set(['/', '/*', '~', '~/', '~/*', '.', './', './*', '*'])
 function rmViolation(command: string): string | null {
   for (const segment of command.split(/&&|\|\|?|;|\n|\(|\)|`|\$\(/)) {
     const words = [...segment.matchAll(/\S+/g)].map((match) => match[0]);
-    const at = words.findIndex((word) => word === 'rm' || word.endsWith('/rm'));
-    if (at === -1) continue;
-    const args = words.slice(at + 1);
+    const at = words.findIndex(
+      (word, index) =>
+        !ENV_ASSIGNMENT.test(word) &&
+        !RM_LAUNCHERS.has(word) &&
+        !SHELLS.has(word) &&
+        !(word === '-c' && SHELLS.has(String(words[index - 1]))),
+    );
+    const [command, ...args] = words.slice(at);
+    if (command !== 'rm' && !command?.endsWith('/rm')) continue;
     const recursive = args.some(
       (arg) => arg === '--recursive' || /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(arg),
     );
