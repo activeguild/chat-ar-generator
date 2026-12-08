@@ -110,7 +110,11 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
         }
         const object = config.objects[index] as Ar360Config['objects'][number];
         const turned = object.rotation ?? { x: 0, y: 0, z: 0 };
-        if ((['x', 'y', 'z'] as const).some((a) => normalizeAngle(rotation[a]) !== turned[a])) {
+        if (
+          (['x', 'y', 'z'] as const).some(
+            (a) => normalizeAngle(rotation[a]) !== normalizeAngle(turned[a]),
+          )
+        ) {
           next = transformObject(next, index, { rotation });
         }
         if (Math.abs(scale - (object.scale ?? 1)) >= 0.005) {

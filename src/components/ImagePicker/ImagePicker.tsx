@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   IMAGE_MESSAGES,
   LP_IMAGE_LIMITS,
@@ -28,6 +28,15 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 送っている間にも編集は続くので、終わったときは最新の設定から作られた onChange で知らせる。
+  // 部品が消えていたら（別の部品を選んだなど）知らせない（古い設定で上書きしてしまう）
+  const latest = useRef<((file: string) => void) | null>(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+    return () => {
+      latest.current = null;
+    };
+  }, [onChange]);
   const limits = purpose === 'lp' ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
   const message = purpose === 'lp' ? IMAGE_MESSAGES.lpImage : IMAGE_MESSAGES.badImage;
   const choices = uploads.filter((u) => withinLimits(u, limits));
@@ -43,7 +52,7 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
     setError(null);
     try {
       const image = await onUpload(file, purpose);
-      onChange(image.file);
+      latest.current?.(image.file);
     } catch (cause) {
       console.error(cause);
       setError(cause instanceof Error ? cause.message : message);

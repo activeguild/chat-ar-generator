@@ -58,7 +58,8 @@ export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Pr
         if (data.index === null) {
           onSelect(null);
         } else if (isIndex(data.index, count)) {
-          focusNext.current = true;
+          // 選んでいるものをもう一度押したときは組み直さないので、次の組み直しまで残さない
+          focusNext.current = data.index !== selected;
           onSelect(data.index);
         }
       } else if (data.type === 'text') {
@@ -77,7 +78,7 @@ export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Pr
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [config, onChange, onSelect]);
+  }, [config, selected, onChange, onSelect]);
 
   return <iframe ref={frame} className={styles.canvas} title="LP のキャンバス" srcDoc={srcDoc} />;
 }

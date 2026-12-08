@@ -501,7 +501,8 @@ export function startAr360(THREE, config) {
   }
 
   const keys = {};
-  if (features.walking) {
+  // 編集画面では歩かない（W・E・R は 3D ビューの道具の切り替えで、カメラが原点から離れるとドラッグの向きがずれる）
+  if (features.walking && !editor) {
     window.addEventListener('keydown', (e) => {
       keys[e.key.toLowerCase()] = true;
     });
@@ -575,7 +576,8 @@ export function startAr360(THREE, config) {
     const horizontal = Math.hypot(d.x, d.z);
     if (horizontal < 0.05) return;
     const o = items[index];
-    const dist = config.placements[index].distance;
+    // 保存するときの距離（1〜20 m に収める）で高さを決める。ばらばらの並べ方は 1 m より近いことがある
+    const dist = Math.max(1, Math.min(20, config.placements[index].distance));
     const az = (((Math.atan2(d.x, -d.z) / DEG) % 360) + 360) % 360;
     o.editAzimuth = Math.round(az * 10) / 10;
     o.baseY = Math.round(Math.max(-2, Math.min(5, (d.y / horizontal) * dist)) * 10) / 10;

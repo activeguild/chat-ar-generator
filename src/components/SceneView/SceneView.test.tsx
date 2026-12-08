@@ -234,6 +234,32 @@ describe('SceneView', () => {
     expect(onSelect).toHaveBeenCalledWith({ kind: 'object', index: 1 });
   });
 
+  it('端数のある向き（22.5 度）のものを押しただけでも、変更を知らせない', () => {
+    const onChange = vi.fn();
+    const objects = editConfig.objects.map((o, i) =>
+      i === 1 ? { ...o, rotation: { x: 22.5, y: 0, z: 0 } } : o,
+    );
+    render(
+      <SceneView
+        projectId="p1"
+        config={{ ...editConfig, objects }}
+        selection={null}
+        onSelect={vi.fn()}
+        onChange={onChange}
+      />,
+    );
+    post(
+      from({
+        type: 'transform',
+        index: 1,
+        position: { x: 6, y: 1, z: 0 },
+        rotation: { x: 22.5, y: 0, z: 0 },
+        scale: 2,
+      }),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('形の違う知らせ・3D ビュー以外からの知らせは無視する', () => {
     render(<Harness />);
     const transform = {

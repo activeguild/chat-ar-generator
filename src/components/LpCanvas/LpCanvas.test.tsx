@@ -69,6 +69,15 @@ describe('LpCanvas', () => {
     expect(shown().editor).toMatchObject({ selected: 2, focus: false });
   });
 
+  it('選んでいる部品をもう一度押しても、あとで右の設定を変えたときに入力位置を奪わない', () => {
+    render(<Harness />);
+    post(from({ type: 'select', index: 1 }));
+    post(from({ type: 'select', index: 1 }));
+    act(() => setOutside({ ...latest, lp: { ...latest.lp, align: 'left' } }));
+    expect(shown().lp.align).toBe('left');
+    expect(shown().editor).toMatchObject({ selected: 1, focus: false });
+  });
+
   it('キャンバスで書き換えた文字は設定に入れるが、ページは組み直さない（入力位置を保つ）', () => {
     render(<Harness />);
     post(from({ type: 'select', index: 0 }));
