@@ -82,7 +82,8 @@ const COMMANDS = new Map<string, Check>([
   ['which', PLAIN],
   ['grep', PLAIN],
   ['diff', PLAIN],
-  ['rg', noLongOption(['--pre'])],
+  // --pre と --hostname-bin は、指定した実行ファイルを起動する
+  ['rg', noLongOption(['--pre', '--hostname-bin'])],
   ['find', (args) => args.every((arg) => !FIND_ACTIONS.has(arg))],
   ['sort', all(noShortOption('o'), noLongOption(['--output', '--compress-program']))],
   [
@@ -100,8 +101,9 @@ const UNSAFE = new Set(['$', '`', '(', ')', '{', '}', '<']);
 const BLANK = new Set([' ', '\t']);
 // 二重引用符の中で、\ が取り除かれる文字（それ以外の前の \ はそのまま残る）
 const DOUBLE_QUOTE_ESCAPABLE = new Set(['$', '`', '"', '\\', '\n']);
-// リダイレクトの行き先。シェルのメタ文字の手前までが 1 語（`/dev/null'x'` は `/dev/nullx` という名前）
-const TARGET = /[^\s;&|<>()]*/y;
+// リダイレクトの行き先。シェルのメタ文字の手前までが 1 語（`/dev/null'x'` は `/dev/nullx` という名前）。
+// 語を区切る空白は空白・タブ・改行だけ（JS の \s は NBSP・\f なども含むが、bash ではそれらは名前の一部）
+const TARGET = /[^ \t\n;&|<>()]*/y;
 const DIGITS = /^\d+$/;
 
 /** コマンドを、語に分けたコマンドの並びにする。読み取りと確かめられない形なら null */
@@ -111,6 +113,8 @@ function split(command: string): string[][] | null {
   let word = '';
   let inWord = false;
   let quoted = false;
+  // |・&&・|| の後ろにはコマンドが要る（末尾に置くとシェルの構文エラー）
+  let pending = false;
 
   const endWord = (keep = true) => {
     if (inWord && keep) words.push(word);
@@ -124,6 +128,7 @@ function split(command: string): string[][] | null {
     if (words.length === 0) return allowEmpty;
     commands.push(words);
     words = [];
+    pending = false;
     return true;
   };
   let i = 0;
@@ -173,6 +178,7 @@ function split(command: string): string[][] | null {
       const doubled = command[i + 1] === c;
       if (c === '&' && !doubled) return null;
       if (!endCommand(false)) return null;
+      pending = true;
       i += doubled ? 2 : 1;
     } else if (c === '>') {
       // `2>&1` の 2 は語ではなく、リダイレクトする fd
@@ -194,7 +200,7 @@ function split(command: string): string[][] | null {
       i++;
     }
   }
-  if (!endCommand(true) || commands.length === 0) return null;
+  if (!endCommand(true) || pending || commands.length === 0) return null;
   return commands;
 }
 

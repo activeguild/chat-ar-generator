@@ -128,6 +128,18 @@ describe('isReadOnlyCommand', () => {
       'git grep -nO vi x -- .claude',
       'git grep --open-files-in-pager=vi x -- .claude',
       'git grep --open x -- .claude',
+      'rg --hostname-bin=.claude/hooks/x.sh x .claude',
+      'rg --hostname-bin .claude/hooks/x.sh x .claude',
+      'rg --hostname x .claude',
+      // 引用符で崩しても、シェルは引用符を取り除いてから渡す
+      "find .claude '-delete'",
+      'find .claude -del""ete',
+      "sort '-o' .claude/settings.json x",
+      'git log --out""put=.claude/settings.json',
+      'git grep -Ovi x -- .claude',
+      'git grep --ope vi x -- .claude',
+      'sed -n "$p" CLAUDE.md',
+      "sed -n '/x/p' CLAUDE.md",
     ])('書き込み・外部コマンドの起動ができるオプション（%s）は読み取りとみなさない', (command) => {
       expect(isReadOnlyCommand(command)).toBe(false);
     });
@@ -176,6 +188,9 @@ describe('isReadOnlyCommand', () => {
       "git log ':!docs/specs/x.md'",
       'cat x#y',
       'cat CLAUDE.md|wc -l',
+      // | の後ろの改行は、次の行に続く
+      'cat CLAUDE.md |\n  wc -l',
+      'cat CLAUDE.md &&\n\nls',
       "''cat CLAUDE.md",
       // 二重引用符の中の \ は、$ ` " \ 改行の前でだけ取り除かれる
       'sed -n "\\$p" CLAUDE.md',
@@ -202,6 +217,11 @@ describe('isReadOnlyCommand', () => {
       '| cat CLAUDE.md',
       '&& cat CLAUDE.md',
       'cat CLAUDE.md && && ls',
+      // 末尾の | ・ && ・ || の後ろも空のコマンド
+      'cat CLAUDE.md |',
+      'cat CLAUDE.md && ',
+      'cat CLAUDE.md ||\n',
+      'cat CLAUDE.md | ; ls',
       'cat CLAUDE.md &',
       'cat CLAUDE.md & ls',
       '',
@@ -282,6 +302,18 @@ describe('isReadOnlyCommand', () => {
       'cat CLAUDE.md >/dev/null"x"',
       'cat CLAUDE.md >/dev/null\\x',
       'cat CLAUDE.md >/dev/null$x',
+      // bash の語の区切りは空白・タブ・改行だけ。NBSP・\f・\v・\r は名前の一部になる
+      'cat CLAUDE.md >&1\u00a0foo',
+      'cat CLAUDE.md >/dev/null\u00a0x',
+      'cat CLAUDE.md >&2\fx',
+      'cat CLAUDE.md >/dev/null\vx',
+      'cat CLAUDE.md >/dev/null\rx',
+      'cat CLAUDE.md >/dev/null\u3000x',
+      // 引用符の読み方を誤ると、本物の > を見落とす
+      "cat \\' > CLAUDE.md \\'",
+      `echo '"' > CLAUDE.md '"'`,
+      `echo "'" > CLAUDE.md "'"`,
+      'echo "a\\\\" > CLAUDE.md "b"',
       'cat < CLAUDE.md',
       'cat <<EOF',
       'cat <(ls)',
