@@ -2,7 +2,7 @@
 
 - 状態: 確定
 - 依頼: 2026-12-09・ユーザーの依頼
-- 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/8（R1: resolve-base と mutation:diff）、本 PR（R1 の文書側・R4〜R6）。R2・R3（stack-order）は[stack-order の PR]（親の PR の上に積んだ子 PR）
+- 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/8（R1: resolve-base と mutation:diff）、本 PR（R1 の文書側・R4〜R6）。R2・R3（stack-order）はhttps://github.com/activeguild/chat-ar-generator/pull/10（親の PR #9 の上に積んだ子 PR）
 
 ## 背景・目的
 

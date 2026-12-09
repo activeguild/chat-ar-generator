@@ -89,9 +89,11 @@ describe('checkStackOrder', () => {
     expect(reason).toContain('循環');
   });
 
-  it('base の PR が開いていないときも（親がマージ済みで base が残っているなど）失敗する', async () => {
+  it('base の PR が開いていないとき（親がマージ済みで base が残っているなど）は、親をマージするよう案内せず、base の付け替えを案内して失敗する', async () => {
     const reason = await checkStackOrder('gone', lookupOf({}));
-    expect(reason).toContain('base が main ではありません（gone）');
+    expect(reason).toContain('base の gone を head にする開いた PR がありません');
+    expect(reason).toContain('base を main に付け替えてください');
+    expect(reason).not.toContain('先に main へマージ');
   });
 });
 
@@ -141,7 +143,11 @@ describe('run', () => {
   });
 
   it('base が main でなければ、理由を出して 1', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => [] }));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => [{ base: { ref: 'main' } }],
+    }));
     const err = vi.fn();
     const code = await run({ ...env, BASE_REF: 'a' }, fetchMock as unknown as typeof fetch, err);
     expect(code).toBe(1);
@@ -221,12 +227,17 @@ describe('CI のワークフロー（仕様 R2・R3）', () => {
   });
 
   it('GitHub の API を読むための権限だけを足す（pull-requests: read）', () => {
-    expect(ci).toMatch(
-      /stack-order:[\s\S]*?permissions:\n\s+contents: read\n\s+pull-requests: read/,
-    );
+    const job = ci.slice(ci.indexOf('  stack-order:'), ci.indexOf('  security:'));
+    expect(job).toMatch(/permissions:\n\s+contents: read\n\s+pull-requests: read/);
   });
 
   it('base の付け替え（edited）でも判定し直す', () => {
     expect(ci).toMatch(/types: \[[^\]]*\bedited\b[^\]]*\]/);
+  });
+
+  it('ラベル・本文の編集の実行は、コードの実行とは別の concurrency グループにする（実行中の品質ゲートをキャンセルしない）', () => {
+    expect(ci).toContain(
+      `contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'meta' || 'code'`,
+    );
   });
 });

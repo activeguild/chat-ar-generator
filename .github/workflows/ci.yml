@@ -12,7 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # ラベル・本文の編集（stack-order と protected-files だけを回す実行）が、実行中の品質ゲートをキャンセルしないよう、グループを分ける
+  group: ci-${{ github.ref }}-${{ contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'meta' || 'code' }}
   # PR は最新のコミットだけ見ればよい。main は全コミットで全体のミューテーションを完走させる
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

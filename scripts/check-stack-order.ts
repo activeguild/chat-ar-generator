@@ -33,6 +33,9 @@ export async function explainNonMain(
   lookup: ParentLookup,
   main = 'main',
 ): Promise<string> {
+  if ((await lookup(base)) === null) {
+    return `base の ${base} を head にする開いた PR がありません。親が既にマージ済みか、存在しないブランチです。base を ${main} に付け替えてください`;
+  }
   const { depth, cycle } = await stackDepth(base, lookup, main);
   if (cycle)
     return `base の連鎖が循環しています（${base} から辿り直せません）。base を見直してください`;
