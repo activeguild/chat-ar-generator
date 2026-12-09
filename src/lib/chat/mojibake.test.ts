@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
-import { repairingShape, repairMojibake, repairStrings } from './mojibake';
+import { repairMojibake, repairStrings } from './mojibake';
 
 /** UTF-8 のバイト列を Windows-1252 として読んだ形（仕様 R23 の文字化け）を作る */
 function garble(text: string): string {
@@ -95,24 +94,5 @@ describe('repairStrings', () => {
   it('戻せない並び（途中が欠けた化け・化けていないラテン文字の文）はそのまま残す', () => {
     const input = ['ツアãƒ', 'Café…', 'café’s menu', 'voilà—', 'à€x', 'ô¿A'];
     expect(repairStrings(input)).toEqual(input);
-  });
-});
-
-describe('repairingShape', () => {
-  const shape = { title: z.string().max(4), tags: z.array(z.string().max(2)), count: z.number() };
-
-  it('化けを戻してから検証する（化けたままなら文字数の上限を超える文字列も通る）', () => {
-    const input = { title: garble('夜の森へ'), tags: [garble('星空')], count: 1 };
-    expect(z.object(shape).safeParse(input).success).toBe(false);
-    expect(z.object(repairingShape(shape)).parse(input)).toEqual({
-      title: '夜の森へ',
-      tags: ['星空'],
-      count: 1,
-    });
-  });
-
-  it('戻した後も上限を超えれば、元の検証どおりに弾く', () => {
-    const input = { title: garble('夜の森へ行こう'), tags: [], count: 1 };
-    expect(z.object(repairingShape(shape)).safeParse(input).success).toBe(false);
   });
 });

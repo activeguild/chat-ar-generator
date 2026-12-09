@@ -292,6 +292,14 @@ export const QuestionInput = z.object({
   image: z.boolean().optional(),
 });
 
+/** ask_user の誤りを Claude に返す文（API・Claude Code のどちらの経路も同じ文にする） */
+export const QUESTION_ERRORS = {
+  // parseQuestion が確かめる決まりをすべて書く。どれを破ったかは伝えないので、書いていない決まりは Claude が直せない
+  badQuestion:
+    '質問の形が正しくありません。text（1〜200 文字）・options（選択肢の配列。8 個まで、自由記述だけなら []。label と value はそれぞれ 1〜40 文字）・multiple と allowText（true か false）は必須で、image は省略するか true か false にします。image が true でなければ、選択肢か自由記述のどちらかが必要です。',
+  oneQuestion: '1 回の返答で出せる質問は 1 つだけです。',
+} as const;
+
 /** ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く） */
 export function parseQuestion(id: string, input: unknown): Question | null {
   const result = QuestionInput.safeParse(input);
