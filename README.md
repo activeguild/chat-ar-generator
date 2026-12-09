@@ -83,7 +83,7 @@ Claude の使用量: チャット画面の見出しの下に、そのプロジ�
 | `pnpm lint` / `pnpm lint:fix`          | Biome（lint + format + 独自プラグイン）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                       | 型チェック                                                                                      |
 | `pnpm test` / `pnpm test:coverage`     | テスト。`test:coverage` はカバレッジ 100% 未満で失敗                                            |
-| `pnpm mutation:diff` / `pnpm mutation` | ミューテーションテスト（`origin/main` との差分 / 全体）。生存 1 件で失敗。レポートは `.mutator/report/index.html` |
+| `pnpm mutation:diff` / `pnpm mutation` | ミューテーションテスト（比較の基準との差分 / 全体。基準は積み上げの子 PR なら親のブランチ、それ以外は `origin/main`）。生存 1 件で失敗。レポートは `.mutator/report/index.html` |
 | `pnpm build`                           | 本番ビルド（`next build`）                                                                      |
 | `pnpm check`                           | lint → typecheck → test:coverage → build                                                        |
 | `pnpm verify [script...]`              | lint / typecheck / test:coverage / build を 1 つずつ実行し、終了コードと作業ツリーの指紋を `.claude/verification/` に記録（Claude Code の完了前検証が根拠にする） |
@@ -125,7 +125,7 @@ DB・外部ストレージ・エラー監視はまだ入れていない。デプ
 
 ### ブランチと PR
 
-- ブランチは `main` だけ。作業ブランチから `main` 向けに PR を作る
+- 長く残るブランチは `main` だけ。作業ブランチから `main` 向けに PR を作る。PR は「検証できる 1 単位」で切り、積み上げる子 PR は親の作業ブランチ向けに作る（最大 3 段、マージは下から順に人が行う。手順は `.claude/skills/create-pr/SKILL.md` の「積み上げ PR」）
 - `main` へのマージは人が行う（Claude はマージしない）
 
 ### 品質ゲート（CI）

@@ -39,7 +39,7 @@ pnpm mutation:diff         # 生存ミュータント 1 件で失敗する
 - 記録は最後の変更より後のものだけが有効。検証の後に 1 バイトでも変えたら（仕様書・学びの Markdown を含む）、`pnpm verify` をやり直す
 - サブエージェントの「検証しました」は証拠にならない（`.claude/rules/subagent-report.md`）。親が `pnpm verify` を実行する
 - 中身は `package.json` の `check` / `mutation:diff` を見る（ここに個別のコマンドを並べない）
-- 生存ミュータントが出たら `mutation-test-loop` スキルで潰す（テストを足す。等価なものだけ理由付きで accept）。スキルの `<base>` は、このリポジトリでは `origin/main`
+- 生存ミュータントが出たら `mutation-test-loop` スキルで潰す（テストを足す。等価なものだけ理由付きで accept）。スキルの `<base>` は、このリポジトリでは `node scripts/resolve-base.ts` の出力（積み上げの子 PR なら親のブランチ、そうでなければ `origin/main`）
 - 設定ファイルを変えてゲートを通さない（カバレッジの除外、lint ルールの無効化、mutator の対象外の追加）
 
 ## 受入基準の確認

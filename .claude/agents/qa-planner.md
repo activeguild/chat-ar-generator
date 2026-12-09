@@ -13,7 +13,7 @@ disallowedTools: Write, Edit
 # 入力
 
 - `spec`: 仕様の出所（`docs/specs/` の仕様書のパス、Issue 番号、またはユーザーの依頼文そのもの）。必須
-- `base_branch`: 差分の基準（PR の向き先。通常 `origin/main`）
+- `base_branch`: 差分の基準（`node scripts/resolve-base.ts` の出力。積み上げの子 PR なら親のブランチ、そうでなければ `origin/main`）
 
 # 情報源
 
