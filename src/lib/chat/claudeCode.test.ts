@@ -451,6 +451,82 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingQuestion).toBeNull();
   });
 
+  it('enum の誤りと中の未知の項目は API の経路と同じ zod の文で返し、最上位の未知の項目は取り除いて書き出す', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(
+        await callTool('set_ar_config', {
+          ...config,
+          objects: [{ shape: 'pyramid', color: '#FFFFFF', label: '' }],
+          layout: { type: 'ring', distance: 5, foo: 1 },
+        }),
+      );
+      results.push(await callTool('set_ar_config', { ...config, topExtra: 1 }));
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    expect(results).toEqual([
+      {
+        text:
+          "設定に誤りがあります:\nobjects.0.shape: Invalid enum value. Expected 'torusKnot' | 'icosahedron' | 'octahedron' | 'torus' | 'dodecahedron' | 'cone' | 'box' | 'sphere' | 'tetrahedron', received 'pyramid'\n" +
+          "layout: Unrecognized key(s) in object: 'foo'",
+        isError: true,
+        stop: false,
+      },
+      {
+        text: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
+        isError: false,
+        stop: false,
+      },
+    ]);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith(config);
+    expect(result.publishedVersion).toBe(1);
+  });
+
+  it('文字化けを戻しても上限を超える設定は、戻した文字で誤りを返し、回数に数える', async () => {
+    const aborted: boolean[] = [];
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool, options }) {
+      yield* reply();
+      for (let i = 0; i < 5; i++) {
+        results.push(
+          await callTool('set_ar_config', { ...config, title: garble('森'.repeat(41)) }),
+        );
+        aborted.push(options.abortController.signal.aborted);
+      }
+      throw new Error('aborted');
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(results[0]).toEqual({
+      text: '設定に誤りがあります:\ntitle: 40 文字以下にしてください',
+      isError: true,
+      stop: false,
+    });
+    expect(aborted).toEqual([false, false, false, false, true]);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+  });
+
+  it('ask_user の誤りは設定の誤りの回数に数えない', async () => {
+    const aborted: boolean[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool, options }) {
+      yield* reply();
+      const signal = options.abortController.signal;
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      for (let i = 0; i < 3; i++)
+        await callTool('ask_user', { ...question, text: 'あ'.repeat(201) });
+      aborted.push(signal.aborted);
+      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      aborted.push(signal.aborted);
+      throw new Error('aborted');
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(aborted).toEqual([false, true]);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+  });
+
   it('Claude から届いた質問・設定・発言の文字化けは、SDK の検証の前に元の文字に戻す', async () => {
     // どれも化けたままなら上限（タイトル 40・選択肢 40・質問 200 文字）を超え、戻せば収まる長さ
     const title = 'プラネタリウム展示ツアー体験会へようこそ';

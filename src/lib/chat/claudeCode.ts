@@ -24,7 +24,14 @@ import { editBubble, editMessage } from './edit';
 import { repairMojibake } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { lenientShape } from './sdkShape';
-import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
+import {
+  ASK_USER,
+  parseQuestion,
+  QUESTION_ERRORS,
+  QuestionInput,
+  SET_AR_CONFIG,
+  TOOLS,
+} from './tools';
 
 /**
  * 手元にインストールした Claude Code（ログイン中のアカウント）を通して会話を進める経路。
@@ -64,9 +71,6 @@ export const CLAUDE_CODE_MESSAGES = {
 } as const;
 
 const ASKED = '質問を画面に出しました。ユーザーの回答は次のメッセージで届きます。';
-const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。';
-const ONE_QUESTION = '1 回の返答で出せる質問は 1 つだけです。';
 const AUTH_ERRORS = new Set(['authentication_failed', 'oauth_org_not_allowed']);
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -182,9 +186,9 @@ export async function runClaudeCodeTurn(
     // SDK の検証では弾かず、文字化けだけ戻してハンドラに渡す（検証は API の経路と同じ parseQuestion）
     lenientShape(QuestionInput.shape),
     async (args) => {
-      if (asked) return error(ONE_QUESTION);
+      if (asked) return error(QUESTION_ERRORS.oneQuestion);
       const question = parseQuestion(randomUUID(), args);
-      if (question === null) return error(BAD_QUESTION);
+      if (question === null) return error(QUESTION_ERRORS.badQuestion);
       asked = true;
       record.pendingQuestion = question;
       record.pendingToolUseId = question.id;
