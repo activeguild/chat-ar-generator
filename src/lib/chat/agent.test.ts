@@ -758,6 +758,34 @@ describe('runTurn', () => {
     });
   });
 
+  it('文字数の上限は戻した後の長さで見る（タイトル 40 文字は通り、41 文字は誤りとして返す）', async () => {
+    const publish = vi.fn(async () => {});
+    const title40 = 'ツ'.repeat(40);
+    const { deps: d, calls } = deps(
+      [
+        message(
+          [tool('c', 'set_ar_config', { ...config, title: garble(`${title40}ツ`) })],
+          'tool_use',
+        ),
+        message([tool('c', 'set_ar_config', { ...config, title: garble(title40) })], 'tool_use'),
+        message([text('できました')]),
+      ],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'c',
+        is_error: true,
+        content: '設定に誤りがあります:\ntitle: 40 文字以下にしてください',
+      },
+    ]);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith({ ...config, title: title40 });
+    expect(result.title).toBe(title40);
+  });
+
   it('戻せない並び（途中が欠けた化け・ラテン文字の文）はエラーにせず、そのまま受け付ける', async () => {
     const publish = vi.fn(async () => {});
     const { deps: d } = deps(

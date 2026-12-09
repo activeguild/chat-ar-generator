@@ -36,6 +36,17 @@ describe('repairMojibake', () => {
     }
   });
 
+  it('戻せる化けと戻せない並びが混じれば、戻せる部分だけ戻す', () => {
+    expect(repairMojibake('ãƒ„ã‚¢ãƒ')).toBe('ツアãƒ');
+    expect(repairMojibake(`${garble('ツアー')} voilà—`)).toBe('ツアー voilà—');
+  });
+
+  it('戻すのは Windows-1252 として 1 回読んだ形だけ（二重の化け・ISO-8859-1 の形は対象外）', () => {
+    expect(repairMojibake(garble(garble('ツアー')))).toBe(garble('ツアー'));
+    // ISO-8859-1 として読んだ「ツ」（E3 83 84 → ã と C1 制御文字 2 つ）
+    expect(repairMojibake('ã\u0083\u0084')).toBe('ã\u0083\u0084');
+  });
+
   it('途中が欠けた化けは戻さずに残す', () => {
     expect(repairMojibake('ツアãƒ')).toBe('ツアãƒ');
     expect(repairMojibake('ãƒX')).toBe('ãƒX');
