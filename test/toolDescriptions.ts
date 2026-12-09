@@ -46,7 +46,7 @@ export function describedNodes(root: SchemaNode): [string, string | undefined][]
 
 /**
  * Claude Code の経路の引数の定義（tools/list の inputSchema）の項目ごとの説明が、API の経路の
- * ツールの定義と同じ項目に同じ文で付いていることを確かめる（仕様の決定 101〜103）
+ * ツールの定義と同じ項目に同じ文で付いていることを確かめる（仕様の決定 108〜110）
  */
 export function expectSameDescriptions(listed: unknown, api: unknown) {
   const expected = new Map(describedNodes(api as SchemaNode));

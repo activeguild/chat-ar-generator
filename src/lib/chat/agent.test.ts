@@ -511,6 +511,35 @@ describe('runTurn', () => {
     expect(result.needsRetry).toBe(false);
   });
 
+  it('enum の誤り・中と最上位の未知の項目も日本語の文で返す（Claude Code の経路と同じ文）', async () => {
+    const { deps: d, calls } = deps([
+      message(
+        [
+          tool('toolu_c', 'set_ar_config', {
+            ...config,
+            objects: [{ shape: 'pyramid', color: '#FFFFFF', label: '' }],
+            layout: { type: 'ring', distance: 5, foo: 1 },
+            topExtra: 1,
+          }),
+        ],
+        'tool_use',
+      ),
+      message([text('直しました')]),
+    ]);
+    await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_c',
+        content:
+          '設定に誤りがあります:\nobjects.0.shape: torusKnot / icosahedron / octahedron / torus / dodecahedron / cone / box / sphere / tetrahedron のどれかにしてください\n' +
+          'layout: 使えない項目があります: foo\n' +
+          '(全体): 使えない項目があります: topExtra',
+        is_error: true,
+      },
+    ]);
+  });
+
   it('画像の背景は、設定で指した画像で書き出す（後からアップロードした画像に変えない）', async () => {
     const publish = vi.fn(async () => {});
     const chosen = { ...config, background: { type: 'image', file: 'image-1.jpg' } };

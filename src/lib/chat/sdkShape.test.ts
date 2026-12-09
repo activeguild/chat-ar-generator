@@ -72,7 +72,7 @@ describe('lenientShape', () => {
     });
   });
 
-  it('Claude に見える引数の定義の項目ごとの説明は、API の経路（TOOLS）と同じ項目に同じ文（仕様の決定 101〜103）', async () => {
+  it('Claude に見える引数の定義の項目ごとの説明は、API の経路（TOOLS）と同じ項目に同じ文（仕様の決定 108〜110）', async () => {
     const listed = await (
       await serve({
         ask_user: lenientShape(QuestionInput.shape),
