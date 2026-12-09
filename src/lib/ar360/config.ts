@@ -1,4 +1,5 @@
 import { type ZodErrorMap, ZodIssueCode, z } from 'zod';
+import { CONFIG_DESCRIPTIONS as D } from './configDescriptions.ts';
 
 export const OBJECT_SHAPES = [
   'torusKnot',
@@ -14,16 +15,25 @@ export const OBJECT_SHAPES = [
 
 const Color = z.string().regex(/^#[0-9A-Fa-f]{6}$/, '#RRGGBB の形にしてください');
 
+/** 説明の無い色の項目に付ける説明 */
+const hexColor = () => Color.describe(D.hex);
+
 const ProceduralBackground = z
   .object({
     type: z.literal('procedural'),
-    sky: z.object({ top: Color, middle: Color, horizon: Color }).strict(),
-    stars: z.number().int().min(0).max(800),
+    sky: z
+      .object({ top: hexColor(), middle: hexColor(), horizon: hexColor() })
+      .strict()
+      .describe(D.background.sky),
+    stars: z.number().int().min(0).max(800).describe(D.background.stars),
     celestial: z.enum(['sun', 'moon', 'none']),
-    celestialAzimuth: z.number().min(0).lt(360),
-    mountains: z.object({ far: Color, near: Color }).strict(),
-    ground: Color,
-    gridLine: Color,
+    celestialAzimuth: z.number().min(0).lt(360).describe(D.background.celestialAzimuth),
+    mountains: z
+      .object({ far: hexColor(), near: hexColor() })
+      .strict()
+      .describe(D.background.mountains),
+    ground: Color.describe(D.background.ground),
+    gridLine: Color.describe(D.background.gridLine),
   })
   .strict();
 
@@ -38,74 +48,94 @@ const ImageBackground = z.object({ type: z.literal('image'), file: ImageFile }).
 
 const Position = z.enum(['none', 'top', 'bottom']);
 
-const Layout = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('ring'), distance: z.number().min(1).max(20) }).strict(),
-  z
-    .object({
-      type: z.literal('arc'),
-      distance: z.number().min(1).max(20),
-      width: z.number().min(30).max(330),
-    })
-    .strict(),
-  z.object({ type: z.literal('front'), distance: z.number().min(1).max(20) }).strict(),
-  z
-    .object({
-      type: z.literal('scatter'),
-      distance: z.number().min(1).max(20),
-      seed: z.number().int().min(0).max(999999),
-    })
-    .strict(),
-  z.object({ type: z.literal('manual') }).strict(),
-]);
+const Layout = z
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('ring'), distance: z.number().min(1).max(20) }).strict(),
+    z
+      .object({
+        type: z.literal('arc'),
+        distance: z.number().min(1).max(20),
+        width: z.number().min(30).max(330),
+      })
+      .strict(),
+    z.object({ type: z.literal('front'), distance: z.number().min(1).max(20) }).strict(),
+    z
+      .object({
+        type: z.literal('scatter'),
+        distance: z.number().min(1).max(20),
+        seed: z.number().int().min(0).max(999999),
+      })
+      .strict(),
+    z.object({ type: z.literal('manual') }).strict(),
+  ])
+  .describe(D.layout);
 
-const LpBackground = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('solid'), color: Color }).strict(),
-  z.object({ type: z.literal('gradient'), from: Color, to: Color }).strict(),
-  z.object({ type: z.literal('blurredPanorama') }).strict(),
-  z.object({ type: z.literal('image'), file: ImageFile, dim: z.number().min(0).max(0.8) }).strict(),
-]);
+const LpBackground = z
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('solid'), color: hexColor() }).strict(),
+    z.object({ type: z.literal('gradient'), from: hexColor(), to: hexColor() }).strict(),
+    z.object({ type: z.literal('blurredPanorama') }).strict(),
+    z
+      .object({
+        type: z.literal('image'),
+        file: ImageFile.describe(D.lp.background.file),
+        dim: z.number().min(0).max(0.8).describe(D.lp.background.dim),
+      })
+      .strict(),
+  ])
+  .describe(D.lp.background.self);
 
 const Size = z.enum(['small', 'medium', 'large']);
 
-const LpBlock = z.discriminatedUnion('type', [
-  z
-    .object({
-      type: z.literal('image'),
-      file: ImageFile,
-      width: z.enum(['small', 'medium', 'full']),
-      rounded: z.boolean(),
-      alt: z.string().max(60),
-    })
-    .strict(),
-  z.object({ type: z.literal('logo'), file: ImageFile, alt: z.string().max(60) }).strict(),
-  z.object({ type: z.literal('heading'), text: z.string().min(1).max(40), size: Size }).strict(),
-  z.object({ type: z.literal('text'), text: z.string().min(1).max(300) }).strict(),
-  z
-    .object({ type: z.literal('list'), items: z.array(z.string().min(1).max(60)).min(1).max(6) })
-    .strict(),
-  z.object({ type: z.literal('button'), text: z.string().min(1).max(20) }).strict(),
-  z.object({ type: z.literal('howTo') }).strict(),
-  z.object({ type: z.literal('spacer'), size: Size }).strict(),
-]);
+const LpBlock = z
+  .discriminatedUnion('type', [
+    z
+      .object({
+        type: z.literal('image'),
+        file: ImageFile,
+        width: z.enum(['small', 'medium', 'full']),
+        rounded: z.boolean().describe(D.lp.rounded),
+        alt: z.string().max(60).describe(D.lp.alt),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('logo'),
+        file: ImageFile,
+        alt: z.string().max(60).describe(D.lp.alt),
+      })
+      .strict(),
+    z.object({ type: z.literal('heading'), text: z.string().min(1).max(40), size: Size }).strict(),
+    z.object({ type: z.literal('text'), text: z.string().min(1).max(300) }).strict(),
+    z
+      .object({ type: z.literal('list'), items: z.array(z.string().min(1).max(60)).min(1).max(6) })
+      .strict(),
+    z.object({ type: z.literal('button'), text: z.string().min(1).max(20) }).strict(),
+    z.object({ type: z.literal('howTo') }).strict(),
+    z.object({ type: z.literal('spacer'), size: Size }).strict(),
+  ])
+  .describe(D.lp.block);
 
 export type LpBlock = z.infer<typeof LpBlock>;
 
 export const Ar360ConfigSchema = z
   .object({
-    title: z.string().min(1).max(40),
-    description: z.string().max(200),
-    background: z.discriminatedUnion('type', [ProceduralBackground, ImageBackground]),
+    title: z.string().min(1).max(40).describe(D.title),
+    description: z.string().max(200).describe(D.description),
+    background: z
+      .discriminatedUnion('type', [ProceduralBackground, ImageBackground])
+      .describe(D.background.self),
     objects: z
       .array(
         z
           .object({
             shape: z.enum(OBJECT_SHAPES),
-            color: Color,
-            label: z.string().max(12),
-            scale: z.number().min(0.2).max(3).optional(),
-            height: z.number().min(-2).max(5).optional(),
-            azimuth: z.number().min(0).lt(360).optional(),
-            distance: z.number().min(1).max(20).optional(),
+            color: hexColor(),
+            label: z.string().max(12).describe(D.objects.label),
+            scale: z.number().min(0.2).max(3).optional().describe(D.objects.scale),
+            height: z.number().min(-2).max(5).optional().describe(D.objects.height),
+            azimuth: z.number().min(0).lt(360).optional().describe(D.objects.azimuth),
+            distance: z.number().min(1).max(20).optional().describe(D.objects.distance),
             rotation: z
               .object({
                 x: z.number().min(-180).max(180),
@@ -113,45 +143,49 @@ export const Ar360ConfigSchema = z
                 z: z.number().min(-180).max(180),
               })
               .strict()
-              .optional(),
-            spin: z.boolean().optional(),
+              .optional()
+              .describe(D.objects.rotation),
+            spin: z.boolean().optional().describe(D.objects.spin),
           })
           .strict(),
       )
       .min(1)
-      .max(12),
+      .max(12)
+      .describe(D.objects.self),
     layout: Layout,
     features: z
       .object({
-        findGame: z.boolean(),
-        spatialAudio: z.boolean(),
-        fireworks: z.boolean(),
-        walking: z.boolean(),
+        findGame: z.boolean().describe(D.features.findGame),
+        spatialAudio: z.boolean().describe(D.features.spatialAudio),
+        fireworks: z.boolean().describe(D.features.fireworks),
+        walking: z.boolean().describe(D.features.walking),
       })
       .strict(),
     lp: z
       .object({
-        align: z.enum(['left', 'center']),
-        verticalPosition: z.enum(['top', 'center', 'bottom']),
+        align: z.enum(['left', 'center']).describe(D.lp.align),
+        verticalPosition: z.enum(['top', 'center', 'bottom']).describe(D.lp.verticalPosition),
         background: LpBackground,
-        textColor: Color,
-        buttonColor: Color,
-        buttonTextColor: Color,
-        font: z.enum(['gothic', 'mincho', 'rounded']),
-        buttonRadius: z.enum(['square', 'rounded', 'pill']),
-        blocks: z.array(LpBlock).min(1).max(12),
+        textColor: Color.describe(D.lp.textColor),
+        buttonColor: Color.describe(D.lp.buttonColor),
+        buttonTextColor: Color.describe(D.lp.buttonTextColor),
+        font: z.enum(['gothic', 'mincho', 'rounded']).describe(D.lp.font),
+        buttonRadius: z.enum(['square', 'rounded', 'pill']).describe(D.lp.buttonRadius),
+        blocks: z.array(LpBlock).min(1).max(12).describe(D.lp.blocks),
       })
-      .strict(),
+      .strict()
+      .describe(D.lp.self),
     ui: z
       .object({
-        compass: Position,
-        viewToggle: Position,
-        sound: Position,
-        recenter: Position,
-        counter: Position,
-        reticle: z.boolean(),
+        compass: Position.describe(D.ui.compass),
+        viewToggle: Position.describe(D.ui.viewToggle),
+        sound: Position.describe(D.ui.sound),
+        recenter: Position.describe(D.ui.recenter),
+        counter: Position.describe(D.ui.counter),
+        reticle: z.boolean().describe(D.ui.reticle),
       })
-      .strict(),
+      .strict()
+      .describe(D.ui.self),
   })
   .strict();
 

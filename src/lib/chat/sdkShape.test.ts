@@ -1,11 +1,17 @@
 // @vitest-environment node
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { connectSdkMcpServer } from '../../../test/sdkMcpClient';
+import {
+  describedNodes,
+  expectSameDescriptions,
+  type SchemaNode,
+} from '../../../test/toolDescriptions';
 import { Ar360ConfigSchema, OBJECT_SHAPES } from '../ar360/config';
+import { CONFIG_DESCRIPTIONS } from '../ar360/configDescriptions';
 import { lenientShape } from './sdkShape';
-import { QuestionInput } from './tools';
+import { QuestionInput, TOOLS } from './tools';
 
 const garble = (t: string) => new TextDecoder('windows-1252').decode(new TextEncoder().encode(t));
 
@@ -64,6 +70,90 @@ describe('lenientShape', () => {
         },
       },
     });
+  });
+
+  it('Claude に見える引数の定義の項目ごとの説明は、API の経路（TOOLS）と同じ項目に同じ文（仕様の決定 108〜110）', async () => {
+    const listed = await (
+      await serve({
+        ask_user: lenientShape(QuestionInput.shape),
+        set_ar_config: lenientShape(Ar360ConfigSchema.shape),
+      })
+    ).client.listTools();
+    expectSameDescriptions(listed[0]?.inputSchema, TOOLS[0]?.input_schema);
+    expectSameDescriptions(listed[1]?.inputSchema, TOOLS[1]?.input_schema);
+    const config = listed[1]?.inputSchema as SchemaNode;
+    expect(describedNodes(config).filter(([path]) => path === 'lp.blocks[].alt')).toEqual([
+      ['lp.blocks[].alt', '画像の代わりの文（読み上げ用）'],
+      ['lp.blocks[].alt', '画像の代わりの文（読み上げ用）'],
+    ]);
+    expect(describedNodes(config)).toContainEqual([
+      'objects[].azimuth',
+      '方角（度、0 以上 360 未満。0 が正面、90 が右）。layout が manual のときだけ必須、それ以外では書かない',
+    ]);
+    expect(describedNodes(listed[0]?.inputSchema as SchemaNode)).toContainEqual([
+      'text',
+      '質問文（200 文字以内）',
+    ]);
+  });
+
+  it('種類ごとの形そのものに説明を付けると、API の経路に無い説明として見つかる', async () => {
+    const extra = {
+      ...Ar360ConfigSchema.shape,
+      layout: z
+        .discriminatedUnion('type', [z.object({ type: z.literal('manual') }).describe('手で置く')])
+        .describe(CONFIG_DESCRIPTIONS.layout),
+    };
+    const listed = await (await serve({ set_ar_config: lenientShape(extra) })).client.listTools();
+    expect(describedNodes(listed[0]?.inputSchema as SchemaNode)).toContainEqual([
+      'layout<形>',
+      '手で置く',
+    ]);
+    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow(
+      /API の経路と違う説明/,
+    );
+  });
+
+  it('API の経路で説明のある項目の説明が無いと、足りない説明として見つかる', async () => {
+    const undescribed = { ...Ar360ConfigSchema.shape, title: z.string().min(1).max(40) };
+    const withoutTitle = Object.fromEntries(
+      Object.entries(Ar360ConfigSchema.shape).filter(([key]) => key !== 'title'),
+    );
+    const listed = await (
+      await serve({
+        undescribed: lenientShape(undescribed),
+        withoutTitle: lenientShape(withoutTitle),
+      })
+    ).client.listTools();
+    // 項目はあるが説明が無い
+    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow(
+      /API の経路と違う説明/,
+    );
+    // 項目そのものが無い
+    expect(() => expectSameDescriptions(listed[1]?.inputSchema, TOOLS[1]?.input_schema)).toThrow(
+      /API の経路にあって Claude Code の経路に無い説明/,
+    );
+  });
+
+  it('説明を比べる道具は、oneOf / allOf の形と、$ref の隣の説明・エスケープも読む', () => {
+    const schema: SchemaNode = {
+      properties: {
+        'a/b': { description: '元', properties: {} },
+        ref: { $ref: '#/properties/a~1b', description: '隣' },
+        plain: { $ref: '#/properties/a~1b' },
+        one: { description: '外', oneOf: [{ description: '形' }] },
+        all: { allOf: [{ properties: { x: { description: '中' } } }] },
+      },
+    };
+    expect(describedNodes(schema)).toEqual([
+      ['a/b', '元'],
+      ['ref', '隣'],
+      ['plain', '元'],
+      ['one', '外'],
+      ['one<形>', '形'],
+      ['all', undefined],
+      ['all<形>', undefined],
+      ['all.x', '中'],
+    ]);
   });
 
   it('上限・範囲・型・enum の誤りも、必須の項目が無くても、SDK では弾かずにハンドラへそのまま渡す', async () => {
