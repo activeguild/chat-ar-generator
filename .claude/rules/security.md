@@ -16,9 +16,9 @@
 
 ## Claude Code のハーネスの保護（多層防御）
 
-- フック（`.claude/hooks/`）は文字列の検査で、**セキュリティ境界ではない**。Bash の書き換え（`sed -i`・リダイレクト・`tee`・python / node）や破壊的コマンドを完全には検出できない。境界は次の層で作る
+- フック（`.claude/hooks/`）は文字列の検査で、**セキュリティ境界ではない**。破壊的コマンドを完全には検出できない。境界は次の層で作る
   1. `.claude/settings.json` の `permissions`（`deny` / `ask`。`allow` は QA の実行（`/qa-run`）に要る数件だけで、`*` で範囲を広げない。固定は `settings.test.ts`）と `sandbox`（Bash の書き込み先・ネットワークの制限）。`.claude/hooks/settings.test.ts` が、これらが無効化されていないことを固定する
-  2. フック: `protect-config-files.ts`（保護対象の Edit / Write は確認を挟む。Bash は見ない（書き込みは sandbox が止め、承認は CI の `protected-files`）。一覧は `protected-paths.ts` だけで管理）、`block-destructive-commands.ts`（破壊的コマンドの停止）、`require-verification.ts`（検証の実行記録が無いまま終えるのを止める）
+  2. フック: `protect-config-files.ts`（保護対象の Edit / Write は確認を挟む。Bash は見ない。保護対象への Bash の書き込みはローカルでは止めず、CI の `protected-files` で人が承認する。一覧は `protected-paths.ts` だけで管理）、`block-destructive-commands.ts`（破壊的コマンドの停止）、`require-verification.ts`（検証の実行記録が無いまま終えるのを止める）
   3. CI の `protected-files` ジョブ（保護対象の差分は人がラベルで承認するまで落とす）、ブランチ保護、CODEOWNERS
 - 保護対象の設定を変える必要があるときは、確認を人に求めて承認を得てから変える。承認を取れないときは変えずに報告する
 - フックが動かないときの扱い: Bash のフックは exit 2 で Bash を止める（危険な操作を通さない）。Stop のフックは終われなくならないよう、node が起動できない場合だけ止めずに警告し、判定できなかった場合は【Stop フック障害】として 1 回止める

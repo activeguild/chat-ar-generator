@@ -1,5 +1,5 @@
 // CI: 品質ゲート・ハーネスを決めるファイル（.claude/hooks/protected-paths.ts）が PR の差分に含まれるとき、人の承認が無ければ落とす。
-// フック（Edit / Write / Bash の確認）は Bash の書き換えを完全には検出できないため、最後の砦として差分で見る。
+// フックは Edit / Write にだけ確認を挟み、Bash の書き換えは見ないため、最後の砦として差分で見る。
 // 承認は、PR に付ける `harness-change-approved` ラベル（ワークフローが環境変数 HARNESS_CHANGE_APPROVED=true にして渡す）。
 // 使い方: git diff --name-only <base>...HEAD | node scripts/check-protected-changes.ts
 import { readFileSync } from 'node:fs';

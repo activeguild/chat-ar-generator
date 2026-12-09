@@ -106,7 +106,7 @@ describe('protect-config-files', () => {
     });
   });
 
-  // 保護対象への Bash の書き込みは sandbox の denyWrite が止め、変更の承認は CI の protected-files（PR のラベル）で人が行う
+  // 保護対象への Bash の書き込みは、CI の protected-files（PR のラベル）で人が承認する
   describe('Bash', () => {
     it.each([
       "sed -i 's/a/b/' biome.json",

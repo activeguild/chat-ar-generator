@@ -86,7 +86,7 @@ describe('.claude/settings.json の保護フック', () => {
       env: env(dir),
     });
 
-  // Bash は対象外（保護対象への Bash の書き込みは sandbox の denyWrite が止め、承認は CI の protected-files で人が行う）
+  // Bash は対象外。保護対象への Bash の書き込みは、CI の protected-files（PR のラベル）で人が承認する
   it('Edit / Write / MultiEdit / NotebookEdit で protect-config-files を実行し、Bash では実行しない', () => {
     const matchers = protectEntries.flatMap((entry) => entry.matcher.split('|')).sort();
     expect(matchers).toEqual(['Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
@@ -103,20 +103,9 @@ describe('.claude/settings.json の保護フック', () => {
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
     expect(runProtect({ file_path: 'src/a.ts' }).stdout).toBe('');
-    expect(runProtect({ command: "sed -i 's/a/b/' biome.json" }).stdout).toBe('');
-  });
-
-  it('保護対象への Bash の書き込みは sandbox が止める（denyWrite に保護対象がある）', () => {
-    expect(settings.sandbox?.enabled).toBe(true);
-    expect(settings.sandbox?.allowUnsandboxedCommands).toBe(false);
-    expect(settings.sandbox?.filesystem?.denyWrite).toEqual(
-      expect.arrayContaining([
-        './.claude/settings.json',
-        './.claude/hooks',
-        './biome.json',
-        './scripts',
-      ]),
-    );
+    const bash = runProtect({ command: "sed -i 's/a/b/' biome.json" });
+    expect(bash.status).toBe(0);
+    expect(bash.stdout).toBe('');
   });
 });
 

@@ -2,7 +2,8 @@
 // テストやゲートを通すために設定を緩める変更が、気づかれずに入るのを防ぐ。
 //
 // Bash は見ない。コマンドの文字列からは書き込みかどうかを正確に判定できず、読むだけ・実行するだけのコマンドにも確認が頻繁に出ていた。
-// 保護対象への Bash の書き込みは settings.json の sandbox（denyWrite）が止め、変更の承認は CI の protected-files（PR のラベル）で人が行う
+// 保護対象への Bash の書き込みは、CI の protected-files（PR の harness-change-approved ラベル）で人が承認する。
+// sandbox の denyWrite は、実行環境（Linux では bubblewrap）が無いと効かず、保護対象の一部しか覆っていないので頼らない
 import { readFileSync } from 'node:fs';
 import { isProtectedPath } from './protected-paths.ts';
 import { toolInput } from './tool-input.ts';

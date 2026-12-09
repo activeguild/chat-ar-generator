@@ -14,7 +14,7 @@
 
 - R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない
 - R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す
-- R3: 保護対象への Bash の書き込みは、`settings.json` の sandbox（`denyWrite`）で止まったままにする
+- R3: 保護対象への Bash の書き込みはローカルでは止めない。保護対象を含む PR は、CI の `protected-files` ジョブが `harness-change-approved` ラベルが付くまで落とす（既存の仕組みのまま）
 
 ## 受入基準
 
@@ -22,12 +22,14 @@
 - R1 異常: 【前提】保護フックを Bash の入力で直接起動する 【操作】`{"tool_input":{"command":"sed -i s/a/b/ biome.json"}}` を渡す 【期待】stdout は空、exit 0
 - R2 正常: 【前提】保護フックが有効 【操作】Edit で `biome.json` を変更しようとする 【期待】`permissionDecision: ask` と理由「品質ゲートの設定ファイルです…」が出る
 - R2 異常: 【前提】保護フックが有効 【操作】Edit で `src/a.ts` を変更しようとする 【期待】何も出さない
-- R3 正常: 【前提】`settings.json` 【操作】sandbox の設定を読む 【期待】`enabled: true`・`allowUnsandboxedCommands: false`・`denyWrite` に `./.claude/settings.json`・`./.claude/hooks`・`./biome.json`・`./scripts` などがある
+- R3 正常: 【前提】PR の差分に `.claude/hooks/protect-config-files.ts` が含まれ、`harness-change-approved` ラベルが付いている 【操作】CI の `protected-files` ジョブが動く 【期待】成功する
+- R3 異常: 【前提】同じ差分で、ラベルが付いていない 【操作】CI の `protected-files` ジョブが動く 【期待】失敗し、保護対象のファイル名を出す
 
 ## やらないこと
 
 - Edit / Write での確認（フックと `settings.json` の `ask` の `Edit(...)`）は外さない
 - `settings.json` の `ask` の `sed -i` / `perl -i` / `tee` は外さない
+- sandbox の設定（`denyWrite` の範囲や、実行環境の bubblewrap の導入）は変えない
 - 破壊的コマンドのフック（`block-destructive-commands.ts`）・CI の `protected-files` ジョブは変えない
 
 ## 決定事項
@@ -36,6 +38,7 @@
 | --- | ---- | ---- | -------------- |
 | 1   | 確認をどこまで外すか（Bash だけ / Edit・Write も / `sed -i` などの `ask` も） | Bash の確認だけ外す | ユーザー・2026-12-09 |
 | 2   | Bash の判定のコード（`bashTouchesProtected`）を残すか | 消す（使われないコードを残さない。必要になれば git の履歴から戻せる） | Claude が決定（未使用コードはカバレッジ・ミューテーションの対象を無駄に増やす）・2026-12-09 |
+| 3   | この環境では sandbox が動いておらず（bubblewrap が無い）、Bash の確認を外すと保護対象への Bash の書き込みをローカルで止めるものが無くなる。それでも外すか | 外す。保護対象の変更は CI の `protected-files` とラベルで人が承認する | ユーザー・2026-12-09 |
 
 ## 未決事項
 
