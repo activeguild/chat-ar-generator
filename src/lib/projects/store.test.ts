@@ -313,8 +313,8 @@ describe('createProjectStore', () => {
     const older = '00000000-0000-4000-8000-000000000000';
     const newer = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
     for (const [id, updatedAt] of [
-      [older, '2026-12-01T00:00:00.000Z'],
-      [newer, '2026-12-09T00:00:00.000Z'],
+      [older, '2000-01-01T00:00:00.000Z'],
+      [newer, '2099-01-01T00:00:00.000Z'],
     ] as const) {
       await mkdir(join(root, 'data', 'projects', id));
       await writeFile(
