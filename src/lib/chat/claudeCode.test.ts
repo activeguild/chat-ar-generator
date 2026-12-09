@@ -604,6 +604,29 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
   });
 
+  it('打ち切っても、この送信で出していない質問（前の送信の質問）は取り下げない', async () => {
+    // 質問を出した後に時間切れになり、再送した場合
+    const pending = project({
+      sessionId: 's1',
+      pendingQuestion: question,
+      pendingToolUseId: 'q1',
+      timeline: [{ kind: 'question', question, answer: null }],
+      needsRetry: true,
+      retryPrompt: '夜にしたい',
+    });
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield* reply();
+      for (let i = 0; i < 5; i++)
+        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      throw new Error('aborted');
+    });
+    const result = await runClaudeCodeTurn(pending, { kind: 'retry' }, deps(sdk));
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(result.pendingQuestion).toEqual(question);
+    expect(result.pendingToolUseId).toBe('q1');
+    expect(result.timeline.at(0)).toEqual({ kind: 'question', question, answer: null });
+  });
+
   it('正しい書き出しの後に 5 回目の誤りが来たら、書き出しは残して打ち切る', async () => {
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       yield* reply();

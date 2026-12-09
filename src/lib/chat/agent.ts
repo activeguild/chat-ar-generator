@@ -390,8 +390,6 @@ export async function runTurn(
 
     const results: BetaToolResultBlockParam[] = [];
     let questionId: string | null = null;
-    // 質問の結果は回答と一緒に後から返すので、打ち切ったときにだけ、この位置に結果を入れる
-    let questionAt = -1;
     // 誤りが上限を超えたら、その時点で打ち切ったときに出す文言（Claude Code の経路と同じく返答の途中で止める）
     let gaveUp: string | null = null;
     for (const block of response.content) {
@@ -429,7 +427,6 @@ export async function runTurn(
           continue;
         }
         questionId = question.id;
-        questionAt = results.length;
         record.pendingQuestion = question;
         record.timeline.push({ kind: 'question', question, answer: null });
         continue;
@@ -440,7 +437,11 @@ export async function runTurn(
     }
     if (gaveUp !== null) {
       if (questionId !== null) {
-        results.splice(questionAt, 0, {
+        // 質問の結果は回答と一緒に後から返すので、打ち切ったときにだけ、呼び出しの順の位置に入れる
+        const at = response.content
+          .filter((b) => b.type === 'tool_use')
+          .findIndex((b) => b.id === questionId);
+        results.splice(at, 0, {
           type: 'tool_result',
           tool_use_id: questionId,
           is_error: true,
