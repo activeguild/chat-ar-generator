@@ -2,7 +2,7 @@
 
 - 状態: 確定
 - 依頼: 2026-12-09・ユーザーの依頼
-- 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/8（R1: resolve-base と mutation:diff）、本 PR（R1 の文書側・R4〜R6）。R2・R3（stack-order）は次の PR
+- 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/8（R1: resolve-base と mutation:diff）、本 PR（R1 の文書側・R4〜R6）。R2・R3（stack-order）はhttps://github.com/activeguild/chat-ar-generator/pull/10（親の PR #9 の上に積んだ子 PR）
 
 ## 背景・目的
 
@@ -60,3 +60,4 @@ PR を機能単位ではなく「単独で検証できる範囲」で小さく�
 
 - 2026-12-09 作成
 - 2026-12-09 R1 の文書側・R4〜R6 を実装（スキル・CLAUDE.md・README）
+- 2026-12-09 R2・R3 を実装（CI の stack-order ジョブ）

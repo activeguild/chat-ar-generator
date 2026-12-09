@@ -7,12 +7,13 @@
 | check    | `pnpm lint` / `typecheck` / `test:coverage` / `build`       | lint・型エラー、テスト失敗、カバレッジ 100% 未満 |
 | mutation | mutator（PR は差分、`main` への push は全体）               | 生存ミュータントが 1 件以上                      |
 | protected-files | PR の差分に保護対象（`.claude/hooks/protected-paths.ts`）が含まれるか（PR のみ） | 含まれていて `harness-change-approved` ラベルが無い |
+| stack-order | 積み上げ PR のマージ順と段数（`scripts/check-stack-order.ts`。PR のみ） | base が `main` でない、積み上げが 4 段以上、base の連鎖が循環している、API で判定できない |
 | security | `pnpm audit --audit-level high`、gitleaks                   | high 以上の脆弱性、秘密情報の検出                |
 | sast     | Semgrep（`p/default` `p/typescript` `p/react` `p/secrets`） | 指摘が 1 件以上                                  |
 
 ゲートを通すために、閾値・ルール・対象範囲を緩めない。
 
-`protected-files` ジョブは、品質ゲート・ハーネスの設定の変更に人の承認を挟む最後の砦（フックは Bash の書き換えを完全には検出できない）。判定のスクリプトはベースのブランチのものを使う。ブランチ保護（必須チェックに追加）と CODEOWNERS（オーナーは人が決める）はリポジトリの設定なので、Claude は変えずにユーザーへ依頼する。
+`protected-files` ジョブは、品質ゲート・ハーネスの設定の変更に人の承認を挟む最後の砦（フックは Bash の書き換えを完全には検出できない）。判定のスクリプトはベースのブランチのものを使う。`stack-order` も、判定のスクリプトはベースのブランチのものを使う。積み上げの子 PR は、親が `main` にマージされて base を付け替えるまで `stack-order` が赤い（想定どおり。親より先に子を `main` へ入れる事故を止める）。ブランチ保護（`protected-files` と `stack-order` を必須チェックに追加）と CODEOWNERS（オーナーは人が決める）はリポジトリの設定なので、Claude は変えずにユーザーへ依頼する。
 
 `pnpm lint` は Biome・色の直書き検査・ゲート回避コメントの検査・仕様書の検査・Dependabot の見直し日の検査・学びの検査を**すべて必ず実行**し、どれかが失敗すれば失敗する。`a && b` でつなぐと、a が落ちたときに b のメッセージが出ず、原因が1つ隠れる。
 
