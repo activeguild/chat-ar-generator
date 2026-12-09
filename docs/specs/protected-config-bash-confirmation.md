@@ -13,10 +13,10 @@
 ## 要件
 
 - R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない。ただし R4 のパスを含むコマンドは除く
-- R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す
+- R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す。パスに `//`・`/./`・`x/..` を挟んでも同じファイルとして判定する
 - R3: 保護対象への Bash の書き込みはローカルでは止めない。保護対象を含む PR は、CI の `protected-files` ジョブが `harness-change-approved` ラベルが付くまで落とす（既存の仕組みのまま）
-- R4: コミット前から効く保護対象（`.claude/hooks/` 配下・`.claude/settings.json`・`.claude/settings.local.json`・`.claude/verification/` 配下）は、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す。これらは Bash で書き換えるとコミットしなくても今のセッションで効き、戻せば PR の差分にも出ない（`verification` は gitignore 済みでそもそも出ない）ため、CI のラベルでは承認しきれない。シェルが同じパスとして解釈する書き方（引用符・バックスラッシュを挟む、`//`・`/./` を挟む）も検出する
-- R5: 保護対象の判定（Edit / Write の判定と、R4 の判定）は大文字・小文字を区別しない（macOS など、区別しないファイルシステムでは同じファイルを指す）
+- R4: コミット前から効く保護対象（`.claude/hooks/` 配下・`.claude/settings.json`・`.claude/settings.local.json`・`.claude/verification/` 配下）は、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す。これらは Bash で書き換えるとコミットしなくても今のセッションで効き、戻せば PR の差分にも出ない（`verification` は gitignore 済みでそもそも出ない）ため、CI のラベルでは承認しきれない。シェルが同じパスとして解釈する書き方（引用符（`$'…'`・`$"…"` を含む）・バックスラッシュ・行継続を挟む、`//`・`/./`・`x/..` を挟む）も検出する。`.claude` ディレクトリそのもの（`rm -rf .claude`・`mv .claude …`・`cd .claude`）も対象にする
+- R5: 保護対象の判定（Edit / Write の判定と、R4 の判定）は大文字・小文字を区別しない（macOS など、区別しないファイルシステムでは同じファイルを指す）。一覧を共有する CI の `protected-files` の判定も同じく区別しなくなる
 
 ## 受入基準
 
@@ -31,6 +31,10 @@
 - R4 正常（フック・settings.json）: 【前提】保護フックが有効 【操作】Bash で `git add .claude/hooks/protect-config-files.ts`、`git checkout -- .claude/settings.json`、`node -e "import('./.claude/hooks/verification-record.ts')"` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R4 正常（書き方の違い）: 【前提】保護フックが有効 【操作】Bash で `echo {} > .claude/'settings.local.json'`、`echo {} > .claude/settings\.local.json`、`echo x >> .claude//verification/runs.jsonl`、`echo x >> ./.claude/./verification/runs.jsonl` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R4 異常（似た名前）: 【前提】保護フックが有効 【操作】Bash で `cat x.claude/hooks/a.ts`、`cat .claude/rules/security.md` を実行しようとする 【期待】何も出さない
+- R4 正常（行継続・`$'…'`・`..`）: 【前提】保護フックが有効 【操作】Bash で `echo {} > .claude/sett\<改行>ings.json`、`echo {} > .claude/$'settings.json'`、`echo {} > .claude/rules/../settings.json` を実行しようとする 【期待】`permissionDecision: ask` が出る
+- R4 正常（`.claude` そのもの）: 【前提】保護フックが有効 【操作】Bash で `rm -rf .claude`、`mv .claude /tmp/x` を実行しようとする 【期待】`permissionDecision: ask` が出る
+- R4 異常（`..` で外に出る）: 【前提】保護フックが有効 【操作】Bash で `cat .claude/hooks/../rules/a.md`、`ls .claudex` を実行しようとする 【期待】何も出さない
+- R2 正常（表記の揺れ）: 【前提】保護フックが有効 【操作】Edit で `/repo/.claude//settings.json`、`/repo/.claude/rules/../settings.json` を変更しようとする 【期待】`permissionDecision: ask` が出る
 - R5 正常: 【前提】保護フックが有効 【操作】Edit で `Biome.json`・`.CLAUDE/Settings.json` を変更しようとする／Bash で `echo {} > .claude/SETTINGS.local.json`・`echo x > .CLAUDE/hooks/a.ts` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R5 異常: 【前提】保護フックが有効 【操作】Edit で `CLAUDE.md.bak`・`XCODEOWNERS` を変更しようとする 【期待】何も出さない（大文字・小文字を無視しても一致しない）
 
@@ -39,7 +43,7 @@
 - Edit / Write での確認（フックと `settings.json` の `ask` の `Edit(...)`）は外さない
 - `settings.json` の `ask` の `sed -i` / `perl -i` / `tee` は外さない
 - sandbox の設定（`denyWrite` の範囲や、実行環境の bubblewrap の導入）は変えない
-- R4 で、パスを文字列に出さない書き方（glob・ブレース展開でパスを分ける・`cd .claude && ...`・変数）は検出しない（文字列の検査の限界として受け入れる）
+- R4 で、パスを文字列に出さない書き方（glob・変数・ブレース展開で名前の途中を分ける）は検出しない（文字列の検査の限界として受け入れる）
 - `.claude/settings.local.json` を `.gitignore` に足すことはしない
 - 破壊的コマンドのフック（`block-destructive-commands.ts`）・CI の `protected-files` ジョブは変えない
 
@@ -55,6 +59,10 @@
 | 6   | コードレビューの指摘: `.claude/hooks/` と `.claude/settings.json` も、Bash で書き換えるとコミットせずに今のセッションで効き、戻せば PR に出ない。Bash で確認を出す対象に入れるか | 入れる | ユーザー・2026-12-09 |
 | 7   | 引用符・バックスラッシュ・`//`・`/./` を挟んだパスをどう扱うか | 判定の前にコマンドから引用符・バックスラッシュを除き、`//`・`/./` を `/` にまとめてから判定する | Claude が決定（シェルが同じパスとして解釈する書き方で、すり抜けを防ぐ）・2026-12-09 |
 | 8   | 大文字・小文字を変えるだけで保護対象をすり抜けられる（macOS など）。この PR で直すか | 直す。保護対象の判定はすべて大文字・小文字を区別しない | ユーザーの依頼・2026-12-09 |
+| 9   | QA の指摘: `$'…'`・`$"…"` の引用符と、`..` を挟んだパスもすり抜ける。検出するか | 両方とも検出する（`$` を除き、`x/..` をまとめてから判定する） | ユーザー・2026-12-09 |
+| 10  | QA の指摘: `rm -rf .claude`・`mv .claude …` はフックと settings.json をまとめて無効にするが、確認が出ない。`.claude` そのものも R4 の対象にするか | 対象にする（`cd .claude`・`ls .claude` にも確認が出る） | ユーザー・2026-12-09 |
+| 11  | QA の指摘: Edit / Write のパスに `//`・`/./`・`..` を挟むと確認が出ない。Edit 側も正規化するか | する | ユーザー・2026-12-09 |
+| 12  | QA の指摘: 行継続（`\` と改行）でパスを分けるとすり抜ける | R4 の「バックスラッシュを挟む書き方」に当たるので直す | Claude が決定（仕様どおりにする修正）・2026-12-09 |
 
 ## 未決事項
 
@@ -64,3 +72,4 @@
 
 - 2026-12-09 作成
 - 2026-12-09 コードレビューを受けて R4 の対象を広げ、R5 を追加（決定事項 6〜8）
+- 2026-12-09 QA を受けて R2・R4 の表記の揺れと `.claude` そのものを足す（決定事項 9〜12）

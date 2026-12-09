@@ -26,7 +26,20 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     expect(isProtectedPath(path)).toBe(true);
   });
 
+  // .claude ディレクトリそのもの（消す・退避すると、フックと settings.json がまとめて効かなくなる）。
+  // ディレクトリは Edit / Write の対象にも CI の差分にもならないので、isProtectedPath には入れない
+  it.each(['.claude', '.claude/', '/repo/.claude', '.CLAUDE'])(
+    '%s（ディレクトリ）は対象',
+    (path) => {
+      expect(isBashGuardedPath(path)).toBe(true);
+    },
+  );
+
   it.each([
+    '.claudex',
+    'x.claude',
+    '.claude.bak',
+    '.claude/rules',
     '.claude/settings.local.json.bak',
     '.claude/settings.local.jsonx',
     '.claude/settings.json.bak',

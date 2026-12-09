@@ -23,8 +23,10 @@ export const PROTECTED_PATHS: RegExp[] = [
 ];
 
 // 保護対象のうち、Bash で書き換えるとコミットしなくても今のセッションで効き、戻せば PR の差分にも出ないもの。
-// CI のラベルでは承認しきれないので、Bash でも確認を挟む（verification は gitignore 済みで、そもそも PR に出ない）
-const BASH_GUARDED_PATH = /(^|\/)\.claude\/(settings(\.local)?\.json$|(hooks|verification)(\/|$))/i;
+// CI のラベルでは承認しきれないので、Bash でも確認を挟む（verification は gitignore 済みで、そもそも PR に出ない）。
+// .claude ディレクトリそのものも入れる（消す・退避すると、フックと settings.json がまとめて効かなくなる）
+const BASH_GUARDED_PATH =
+  /(^|\/)\.claude(\/?$|\/(settings(\.local)?\.json$|(hooks|verification)(\/|$)))/i;
 
 export function isBashGuardedPath(path: string): boolean {
   return BASH_GUARDED_PATH.test(path);

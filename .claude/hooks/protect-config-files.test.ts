@@ -48,6 +48,12 @@ describe('protect-config-files', () => {
       '/repo/.github/dependabot.yml',
       '/repo/pnpm-lock.yaml',
       '/repo/.node-version',
+      // シェル・ファイルシステムが同じファイルとして扱う書き方
+      '/repo/.claude//settings.json',
+      '/repo/.claude/./settings.json',
+      '/repo/.claude/rules/../settings.json',
+      '/repo/src/a/b/../../../biome.json',
+      '/repo/.Claude/Hooks/a.ts',
     ])('%s は確認を挟む', (filePath) => {
       expect(isProtected(input(filePath))).toBe(true);
     });
@@ -85,6 +91,8 @@ describe('protect-config-files', () => {
       '/repo/my-pnpm-lock.yaml',
       '/repo/.node-versions',
       '/repo/docs/CODEOWNERS.md',
+      '/repo/scripts/../src/a.ts',
+      '/repo/.claude/hooks/../../src/a.ts',
     ])('%s は確認なしで通す', (filePath) => {
       expect(isProtected(input(filePath))).toBe(false);
     });
@@ -123,6 +131,11 @@ describe('protect-config-files', () => {
       "cat 'a b'",
       'pnpm verify',
       '',
+      // .. で保護対象の外に出る（.. の直前が 1 文字だけでも、名前の一部でもない）
+      'cat .claude/hooks/../rules/a.md',
+      'cat .claude/hooksy/..hooks/a.ts',
+      'ls .claudex',
+      'cat x.claude',
     ])('コミット前から効く保護対象を含まないコマンド（%s）は確認を挟まない', (command) => {
       expect(isProtected(bash(command))).toBe(false);
     });
@@ -163,6 +176,20 @@ describe('protect-config-files', () => {
       // 大文字・小文字を区別しないファイルシステムでは同じファイル
       'echo {} > .claude/SETTINGS.local.json',
       'echo x > .CLAUDE/hooks/a.ts',
+      // 行継続（\ と改行）でパスを分けても、シェルは 1 つのパスとして扱う
+      'echo {} > .claude/sett\\\nings.json',
+      // $'…' と $"…" も、シェルは引用符として取り除く
+      "echo {} > .claude/$'settings.json'",
+      'echo {} > .claude/$"settings.local.json"',
+      // .. を挟んでも同じファイル
+      'echo {} > .claude/rules/../settings.json',
+      'echo x > .claude/agents/../hooks/a.ts',
+      'echo x > .claude/a/b/../../hooks/a.ts',
+      'cd .claude/rules/..',
+      // .claude ディレクトリそのものを消す・退避する・そこへ移る
+      'rm -rf .claude',
+      'mv .claude /tmp/x',
+      'cd .claude/ && ls',
     ])('コミット前から効く保護対象のパスを含むコマンド（%s）は確認を挟む', (command) => {
       expect(isProtected(bash(command))).toBe(true);
     });
