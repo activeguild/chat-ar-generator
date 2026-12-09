@@ -310,6 +310,14 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   }
 }
 
+/** 誤りの上限で打ち切った返答が出していた質問を取り下げる（打ち切りの文言と質問のカードを同時に出さない） */
+export function withdrawQuestion(record: ProjectRecord): void {
+  const id = record.pendingQuestion?.id;
+  record.timeline = record.timeline.filter((t) => !(t.kind === 'question' && t.question.id === id));
+  record.pendingQuestion = null;
+  record.pendingToolUseId = null;
+}
+
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -382,6 +390,8 @@ export async function runTurn(
 
     const results: BetaToolResultBlockParam[] = [];
     let questionId: string | null = null;
+    // 質問の結果は回答と一緒に後から返すので、打ち切ったときにだけ、この位置に結果を入れる
+    let questionAt = -1;
     // 誤りが上限を超えたら、その時点で打ち切ったときに出す文言（Claude Code の経路と同じく返答の途中で止める）
     let gaveUp: string | null = null;
     for (const block of response.content) {
@@ -419,6 +429,7 @@ export async function runTurn(
           continue;
         }
         questionId = question.id;
+        questionAt = results.length;
         record.pendingQuestion = question;
         record.timeline.push({ kind: 'question', question, answer: null });
         continue;
@@ -428,6 +439,15 @@ export async function runTurn(
       if (outcome.configError && ++configErrors > MAX_CONFIG_ERRORS) gaveUp = MESSAGES.config;
     }
     if (gaveUp !== null) {
+      if (questionId !== null) {
+        results.splice(questionAt, 0, {
+          type: 'tool_result',
+          tool_use_id: questionId,
+          is_error: true,
+          content: TOOL_SKIPPED,
+        });
+        withdrawQuestion(record);
+      }
       record.history.push({ role: 'user', content: results });
       return failTurn(record, gaveUp);
     }

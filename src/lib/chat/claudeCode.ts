@@ -12,6 +12,7 @@ import {
   MAX_CONFIG_ERRORS,
   MESSAGES,
   MODEL,
+  TOOL_SKIPPED,
   TURN_TIMEOUT_MS,
   type TurnInput,
   TurnInputError,
@@ -19,6 +20,7 @@ import {
   uploadBubble,
   uploadMessage,
   uploadNotice,
+  withdrawQuestion,
 } from './agent';
 import { editBubble, editMessage } from './edit';
 import { repairMojibake } from './mojibake';
@@ -186,6 +188,7 @@ export async function runClaudeCodeTurn(
     // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
     if (configErrors > MAX_CONFIG_ERRORS) {
       gaveUp = giveUpWith;
+      if (asked) withdrawQuestion(record);
       controller.abort();
     }
     return error(text);
@@ -197,6 +200,7 @@ export async function runClaudeCodeTurn(
     // SDK の検証では弾かず、文字化けだけ戻してハンドラに渡す（検証は API の経路と同じ parseQuestion）
     lenientShape(QuestionInput.shape),
     async (args) => {
+      if (gaveUp !== null) return error(TOOL_SKIPPED);
       if (asked) return error(QUESTION_ERRORS.oneQuestion);
       const question = parseQuestion(randomUUID(), args);
       if (question === null) return countError(QUESTION_ERRORS.badQuestion, MESSAGES.question);
@@ -214,6 +218,7 @@ export async function runClaudeCodeTurn(
     TOOLS[1]?.description as string,
     lenientShape(Ar360ConfigSchema.shape),
     async (args) => {
+      if (gaveUp !== null) return error(TOOL_SKIPPED);
       const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
       const config = parsed.config;

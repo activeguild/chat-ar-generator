@@ -10,6 +10,7 @@ import {
   MAX_CALLS_PER_TURN,
   MESSAGES,
   MODEL,
+  TOOL_SKIPPED,
   type TurnInput,
   TurnInputError,
   uploadMessage,
@@ -410,38 +411,35 @@ describe('runClaudeCodeTurn', () => {
   });
 
   it('上限・範囲・型の誤りも SDK で弾かず、API の経路と同じ日本語の文言で返す', async () => {
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      results.push(
-        await callTool('set_ar_config', {
-          ...config,
-          title: 'あ'.repeat(41),
-          objects: 'x',
-          layout: { type: 'ring', distance: 25 },
-        }),
-      );
-      results.push(await callTool('ask_user', { ...question, text: 'あ'.repeat(201) }));
-      results.push(
-        await callTool('ask_user', {
+    const inputs: ['set_ar_config' | 'ask_user', unknown][] = [
+      [
+        'set_ar_config',
+        { ...config, title: 'あ'.repeat(41), objects: 'x', layout: { type: 'ring', distance: 25 } },
+      ],
+      ['ask_user', { ...question, text: 'あ'.repeat(201) }],
+      [
+        'ask_user',
+        {
           ...question,
           options: Array.from({ length: 9 }, (_, i) => ({ label: `l${i}`, value: `v${i}` })),
-        }),
-      );
-      results.push(await callTool('ask_user', { ...question, multiple: 'yes' }));
-      results.push(
-        await callTool('ask_user', {
-          ...question,
-          options: [{ label: 'あ'.repeat(41), value: 'a' }],
-        }),
-      );
-      results.push(
-        await callTool('ask_user', { text: 'お名前は？', multiple: false, allowText: true }),
-      );
-      results.push(await callTool('ask_user', { ...question, image: 'yes' }));
-      yield success;
-    });
+        },
+      ],
+      ['ask_user', { ...question, multiple: 'yes' }],
+      ['ask_user', { ...question, options: [{ label: 'あ'.repeat(41), value: 'a' }] }],
+      ['ask_user', { text: 'お名前は？', multiple: false, allowText: true }],
+      ['ask_user', { ...question, image: 'yes' }],
+    ];
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
     const publish = vi.fn(async () => {});
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    // 1 つずつ別の送信で確かめる（同じ送信で 5 回を超えると打ち切るため）
+    for (const [name, input] of inputs) {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        results.push(await callTool(name, input));
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+      expect(result.pendingQuestion).toBeNull();
+    }
     const badQuestion = {
       text: '質問の形が正しくありません。text（1〜200 文字）・options（選択肢の配列。8 個まで、自由記述だけなら []。label と value はそれぞれ 1〜40 文字）・multiple と allowText（true か false）は必須で、image は省略するか true か false にします。image が true でなければ、選択肢か自由記述のどちらかが必要です。',
       isError: true,
@@ -461,7 +459,6 @@ describe('runClaudeCodeTurn', () => {
       badQuestion,
     ]);
     expect(publish).not.toHaveBeenCalled();
-    expect(result.pendingQuestion).toBeNull();
   });
 
   it('enum の誤りと中の未知の項目は API の経路と同じ zod の文で返し、最上位の未知の項目は取り除いて書き出す', async () => {
@@ -559,6 +556,69 @@ describe('runClaudeCodeTurn', () => {
     ]);
     expect(lastConfig.aborted).toEqual([false, false, false, false, true]);
     expect(lastConfig.result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+  });
+
+  it('打ち切った後に呼ばれたツールは何も実行せず、文言は 5 回目の誤りの種類のまま', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield* reply();
+      for (let i = 0; i < 5; i++)
+        await callTool('ask_user', { ...question, text: 'あ'.repeat(201) });
+      // SDK が打ち切りの後もツールを呼んだ場合（正しい設定・正しい質問・誤った設定）
+      results.push(await callTool('set_ar_config', config));
+      results.push(await callTool('ask_user', question));
+      results.push(await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) }));
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    const skipped = { text: TOOL_SKIPPED, isError: true };
+    expect(results).toEqual([
+      { ...skipped, stop: false },
+      { ...skipped, stop: false },
+      { ...skipped, stop: false },
+    ]);
+    expect(publish).not.toHaveBeenCalled();
+    expect(result.publishedVersion).toBe(0);
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.timeline.some((t) => t.kind === 'question')).toBe(false);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.question });
+  });
+
+  it('正しい質問の後に 5 回目の誤りが来たら、質問を取り下げて打ち切る', async () => {
+    const before = project({ timeline: [{ kind: 'assistant', text: '前の発言' }] });
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield* reply();
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      await callTool('ask_user', question);
+      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      throw new Error('aborted');
+    });
+    const result = await runClaudeCodeTurn(before, { kind: 'start' }, deps(sdk));
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.pendingToolUseId).toBeNull();
+    expect(result.timeline.some((t) => t.kind === 'question')).toBe(false);
+    expect(result.timeline.at(0)).toEqual({ kind: 'assistant', text: '前の発言' });
+    expect(result.needsRetry).toBe(true);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+  });
+
+  it('正しい書き出しの後に 5 回目の誤りが来たら、書き出しは残して打ち切る', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield* reply();
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      await callTool('set_ar_config', config);
+      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      throw new Error('aborted');
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.config).toEqual(config);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
   });
 
   it('誤りが 4 回までなら、続く正しい質問は打ち切らずに出す。2 つ目の質問の誤りは数えない', async () => {
