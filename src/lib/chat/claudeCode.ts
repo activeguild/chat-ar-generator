@@ -151,6 +151,10 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
   }
 }
 
+/** 取り下げた質問を Claude に伝える前置き。Claude Code の会話には「質問を画面に出した」と残っているため */
+export const WITHDRAWN_NOTE = (text: string) =>
+  `（直前に出した質問「${text}」は、誤りが上限に達したため画面に出さずに取り下げました。ユーザーはこの質問を見ていません）\n`;
+
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -167,7 +171,11 @@ export async function runClaudeCodeTurn(
   deps: ClaudeCodeDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
-  const prompt = promptFor(record, input);
+  const body = promptFor(record, input);
+  // 再送で送り直す文にも含め、届かずに失敗しても次の再送で伝わるようにする
+  const prompt =
+    record.withdrawnQuestion === null ? body : `${WITHDRAWN_NOTE(record.withdrawnQuestion)}${body}`;
+  record.withdrawnQuestion = null;
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
@@ -188,7 +196,11 @@ export async function runClaudeCodeTurn(
     // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
     if (configErrors > MAX_CONFIG_ERRORS) {
       gaveUp = giveUpWith;
-      if (asked) withdrawQuestion(record);
+      if (asked) {
+        // asked なら、この返答で出した質問が保留中になっている
+        record.withdrawnQuestion = (record.pendingQuestion as Question).text;
+        withdrawQuestion(record);
+      }
       controller.abort();
     }
     return error(text);

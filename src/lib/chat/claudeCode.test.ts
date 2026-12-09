@@ -22,6 +22,7 @@ import {
   type ClaudeCodeDeps,
   type ClaudeCodeSdk,
   runClaudeCodeTurn,
+  WITHDRAWN_NOTE,
 } from './claudeCode';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
@@ -90,6 +91,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
+    withdrawnQuestion: null,
     ...overrides,
   };
 }
@@ -604,6 +606,45 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
   });
 
+  it('取り下げた質問は、次に送る文（再送・発言）の先頭で Claude に伝え、一度伝えたら繰り返さない', async () => {
+    const { sdk: givingUp } = fakeSdk(async function* ({ callTool }) {
+      yield* reply({ type: 'system', session_id: 's1' });
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      await callTool('ask_user', question);
+      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      throw new Error('aborted');
+    });
+    const failed = await runClaudeCodeTurn(
+      project({ sessionId: 's1' }),
+      { kind: 'text', text: '夜にしたい' },
+      deps(givingUp),
+    );
+    expect(failed.withdrawnQuestion).toBe('時間帯は？');
+    const note =
+      '（直前に出した質問「時間帯は？」は、誤りが上限に達したため画面に出さずに取り下げました。ユーザーはこの質問を見ていません）\n';
+    expect(WITHDRAWN_NOTE('時間帯は？')).toBe(note);
+
+    const sent = async (before: ProjectRecord, input: TurnInput) => {
+      const { sdk, calls } = fakeSdk(async function* () {
+        yield* reply(block('m', apiUsage(1, 0, 0, 1), [{ type: 'text', text: '了解' }]));
+        yield success;
+      });
+      const after = await runClaudeCodeTurn(before, input, deps(sdk));
+      return { prompt: calls[0]?.prompt, after };
+    };
+    const retried = await sent(failed, { kind: 'retry' });
+    expect(retried.prompt).toBe(`${note}夜にしたい`);
+    expect(retried.after.withdrawnQuestion).toBeNull();
+    expect(retried.after.retryPrompt).toBe(`${note}夜にしたい`);
+
+    const typed = await sent(failed, { kind: 'text', text: '朝にして' });
+    expect(typed.prompt).toBe(`${note}朝にして`);
+
+    const next = await sent(retried.after, { kind: 'text', text: '色は青' });
+    expect(next.prompt).toBe('色は青');
+  });
+
   it('打ち切っても、この送信で出していない質問（前の送信の質問）は取り下げない', async () => {
     // 質問を出した後に時間切れになり、再送した場合
     const pending = project({
@@ -622,6 +663,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(pending, { kind: 'retry' }, deps(sdk));
     expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(result.withdrawnQuestion).toBeNull();
     expect(result.pendingQuestion).toEqual(question);
     expect(result.pendingToolUseId).toBe('q1');
     expect(result.timeline.at(0)).toEqual({ kind: 'question', question, answer: null });

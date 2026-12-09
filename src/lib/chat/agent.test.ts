@@ -80,6 +80,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
+    withdrawnQuestion: null,
     ...overrides,
   };
 }
