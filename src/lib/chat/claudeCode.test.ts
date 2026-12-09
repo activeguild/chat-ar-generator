@@ -498,6 +498,55 @@ describe('runClaudeCodeTurn', () => {
     expect(result.publishedVersion).toBe(1);
   });
 
+  it('type の誤り・型の誤り・選択肢に文字列でない値も、SDK を通ったあと API の経路と同じ日本語の文で返す', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(
+        await callTool('set_ar_config', {
+          ...config,
+          title: 3,
+          objects: [{ shape: null, color: '#FFFFFF', label: '', spin: 'yes' }],
+          layout: { type: 'spiral', distance: 5 },
+          features: { ...config.features, walking: 'yes' },
+          ui: { ...config.ui, compass: 1 },
+        }),
+      );
+      results.push(
+        await callTool('set_ar_config', {
+          ...config,
+          layout: { distance: 5 },
+          background: { type: 'image', file: 'image-1.jpg', extra: 1 },
+          lp: { ...config.lp, blocks: 'x' },
+        }),
+      );
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    expect(results).toEqual([
+      {
+        text:
+          '設定に誤りがあります:\ntitle: 文字列にしてください\n' +
+          'objects.0.shape: torusKnot / icosahedron / octahedron / torus / dodecahedron / cone / box / sphere / tetrahedron のどれかにしてください\n' +
+          'objects.0.spin: true か false にしてください\n' +
+          'layout.type: ring / arc / front / scatter / manual のどれかにしてください\n' +
+          'features.walking: true か false にしてください\n' +
+          'ui.compass: none / top / bottom のどれかにしてください',
+        isError: true,
+        stop: false,
+      },
+      {
+        text:
+          '設定に誤りがあります:\nbackground: 使えない項目があります: extra\n' +
+          'layout.type: ring / arc / front / scatter / manual のどれかにしてください\n' +
+          'lp.blocks: 配列にしてください',
+        isError: true,
+        stop: false,
+      },
+    ]);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it('文字化けを戻しても上限を超える設定は、戻した文字で誤りを返し、回数に数える', async () => {
     const aborted: boolean[] = [];
     const results: { text: string; isError: boolean; stop: boolean }[] = [];

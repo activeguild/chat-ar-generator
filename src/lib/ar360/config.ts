@@ -171,6 +171,10 @@ const TYPE_MESSAGES: Record<string, string> = {
   array: '配列にしてください',
 };
 
+// 選択肢の項目に文字列でない値（数・null など）が来ると、zod は enum の誤りではなく型の誤りを出し、
+// expected に選択肢を「'a' | 'b'」の形でつないで渡す。この形のときは enum の誤りと同じ文にする
+const ENUM_EXPECTED = /^'[^']*'(?: \| '[^']*')*$/;
+
 const oneOf = (options: readonly unknown[]) =>
   `${options.map(String).join(' / ')} のどれかにしてください`;
 
@@ -180,6 +184,9 @@ export const configErrorMap: ZodErrorMap = (issue, ctx) => {
     if (issue.received === 'undefined') return { message: '必須です' };
     if (issue.expected === 'object') return { message: 'オブジェクトにしてください' };
     if (issue.expected === 'number') return { message: '数にしてください' };
+    if (ENUM_EXPECTED.test(issue.expected)) {
+      return { message: oneOf(issue.expected.split(' | ').map((value) => value.slice(1, -1))) };
+    }
     return { message: TYPE_MESSAGES[issue.expected] ?? `${issue.expected} にしてください` };
   }
   if (issue.code === ZodIssueCode.too_big) {

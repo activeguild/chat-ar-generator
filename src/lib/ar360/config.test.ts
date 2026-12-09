@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ZodIssueCode } from 'zod';
+import { ZodIssueCode, type ZodParsedType } from 'zod';
 import { type Ar360Config, configErrorMap, OBJECT_SHAPES, parseAr360Config } from './config';
 
 const valid: Ar360Config = {
@@ -273,6 +273,26 @@ describe('parseAr360Config', () => {
     ]);
   });
 
+  it('選択肢の項目に文字列でない値が来ても、選べる値を全部並べて返す（抜けたときは必須）', () => {
+    const errors = (patch: object) => {
+      const result = parseAr360Config({ ...valid, ...patch });
+      return result.ok ? [] : result.errors;
+    };
+    const shapes =
+      'objects.0.shape: torusKnot / icosahedron / octahedron / torus / dodecahedron / cone / box / sphere / tetrahedron のどれかにしてください';
+    expect(errors({ objects: [{ shape: 5, color: '#FFFFFF', label: '' }] })).toEqual([shapes]);
+    expect(errors({ objects: [{ shape: null, color: '#FFFFFF', label: '' }] })).toEqual([shapes]);
+    expect(errors({ background: { ...valid.background, celestial: true } })).toEqual([
+      'background.celestial: sun / moon / none のどれかにしてください',
+    ]);
+    expect(errors({ ui: { ...valid.ui, compass: 1 } })).toEqual([
+      'ui.compass: none / top / bottom のどれかにしてください',
+    ]);
+    expect(errors({ objects: [{ color: '#FFFFFF', label: '' }] })).toEqual([
+      'objects.0.shape: 必須です',
+    ]);
+  });
+
   it('type の誤り・抜けは、選べる type を全部並べて返す', () => {
     const errors = (patch: object) => {
       const result = parseAr360Config({ ...valid, ...patch });
@@ -283,6 +303,14 @@ describe('parseAr360Config', () => {
     expect(errors({ layout: { distance: 5 } })).toEqual([message]);
     expect(errors({ background: { type: 'video' } })).toEqual([
       'background.type: procedural / image のどれかにしてください',
+    ]);
+    expect(errors({ layout: { type: 5, distance: 5 } })).toEqual([message]);
+    expect(errors({ layout: { type: null, distance: 5 } })).toEqual([message]);
+    expect(errors({ lp: { ...valid.lp, background: { color: '#FFFFFF' } } })).toEqual([
+      'lp.background.type: solid / gradient / blurredPanorama / image のどれかにしてください',
+    ]);
+    expect(errors({ lp: { ...valid.lp, blocks: [{ type: 'video' }] } })).toEqual([
+      'lp.blocks.0.type: image / logo / heading / text / list / button / howTo / spacer のどれかにしてください',
     ]);
   });
 
@@ -311,6 +339,20 @@ describe('parseAr360Config', () => {
         ctx,
       ),
     ).toEqual({ message: 'bigint にしてください' });
+    // 選択肢の並び（'a' | 'b'）は expected の全体がその形のときだけ。前後に別の文字があれば型の名前として返す
+    const typeError = (expected: string) =>
+      configErrorMap(
+        {
+          code: ZodIssueCode.invalid_type,
+          expected: expected as ZodParsedType,
+          received: 'number',
+          path: [],
+        },
+        ctx,
+      );
+    expect(typeError("'a' | 'b'")).toEqual({ message: 'a / b のどれかにしてください' });
+    expect(typeError("x 'a'")).toEqual({ message: "x 'a' にしてください" });
+    expect(typeError("'a' x")).toEqual({ message: "'a' x にしてください" });
   });
 
   it('オブジェクトでない値は受け付けない', () => {
