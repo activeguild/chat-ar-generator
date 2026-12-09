@@ -86,7 +86,7 @@ describe('.claude/settings.json の保護フック', () => {
       env: env(dir),
     });
 
-  // Bash も登録する（CI で承認できない保護対象への書き込みだけを確認するため）
+  // Bash も登録する（コミット前から効く保護対象への書き込みだけを確認するため）
   it('Edit / Write / MultiEdit / NotebookEdit と Bash のすべてで protect-config-files を実行する', () => {
     const matchers = protectEntries.flatMap((entry) => entry.matcher.split('|')).sort();
     expect(matchers).toEqual(['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
@@ -98,7 +98,7 @@ describe('.claude/settings.json の保護フック', () => {
     expect(result.stderr).toContain('フックを実行できません');
   });
 
-  it('保護対象の Edit と、CI で承認できない保護対象に触れる Bash で ask を返し、それ以外には何も返さない', () => {
+  it('保護対象の Edit と、コミット前から効く保護対象に触れる Bash で ask を返し、それ以外には何も返さない', () => {
     for (const input of [
       { file_path: 'biome.json' },
       { command: 'echo {} > .claude/settings.local.json' },

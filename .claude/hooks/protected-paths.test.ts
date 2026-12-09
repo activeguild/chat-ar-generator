@@ -1,33 +1,50 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { isLocalOnlyProtectedPath, isProtectedPath, PROTECTED_PATHS } from './protected-paths.ts';
+import { isBashGuardedPath, isProtectedPath, PROTECTED_PATHS } from './protected-paths.ts';
 
-describe('isLocalOnlyProtectedPath（PR の差分に出ず、CI で承認できない保護対象）', () => {
+describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミット前から効き、CI で承認しきれない）', () => {
   it.each([
     '.claude/settings.local.json',
     '/repo/.claude/settings.local.json',
+    '.claude/settings.json',
+    '/repo/.claude/settings.json',
     '.claude/verification',
     '.claude/verification/',
     '.claude/verification/runs.jsonl',
     '/repo/.claude/verification/runs.jsonl',
+    '.claude/hooks',
+    '.claude/hooks/',
+    '.claude/hooks/require-verification.ts',
+    '/repo/.claude/hooks/verification-record.ts',
+    '.claude/SETTINGS.local.json',
+    '.CLAUDE/Settings.Json',
+    '.Claude/Verification/runs.jsonl',
+    '.claude/HOOKS/a.ts',
   ])('%s は対象', (path) => {
-    expect(isLocalOnlyProtectedPath(path)).toBe(true);
+    expect(isBashGuardedPath(path)).toBe(true);
     expect(isProtectedPath(path)).toBe(true);
   });
 
   it.each([
-    '.claude/settings.json',
     '.claude/settings.local.json.bak',
     '.claude/settings.local.jsonx',
+    '.claude/settings.json.bak',
+    '.claude/settingsx.json',
     '.claude/verificationx/a',
+    '.claude/hooksx/a.ts',
     'x.claude/verification/a',
     'x.claude/settings.local.json',
-    '.claude/hooks/a.ts',
+    'x.claude/hooks/a.ts',
+    '.claude/rules/security.md',
+    '.claude/skills/a/SKILL.md',
     'settings.local.json',
     'verification/runs.jsonl',
+    'hooks/a.ts',
+    'scripts/a.ts',
+    'package.json',
   ])('%s は対象外', (path) => {
-    expect(isLocalOnlyProtectedPath(path)).toBe(false);
+    expect(isBashGuardedPath(path)).toBe(false);
   });
 });
 
@@ -46,6 +63,30 @@ describe('protected-paths', () => {
     'CLAUDE.md',
     'docs/CLAUDE.md',
   ])('%s は保護対象', (path) => {
+    expect(isProtectedPath(path)).toBe(true);
+  });
+
+  // macOS など大文字・小文字を区別しないファイルシステムでは、大文字・小文字だけ違うパスが同じファイルを指す
+  it.each([
+    'VITEST.config.ts',
+    'Biome.json',
+    'Mutator.Config.ts',
+    'MUTATOR.accepted.json',
+    'TSConfig.json',
+    'Package.json',
+    'PNPM-lock.yaml',
+    'Next.Config.ts',
+    'Vercel.json',
+    '.Node-Version',
+    'Mutators/a.ts',
+    'SCRIPTS/a.ts',
+    'Lint/a.grit',
+    '.GitHub/Workflows/ci.yml',
+    '.github/codeowners',
+    'codeowners',
+    'claude.md',
+    '.CLAUDE/Settings.json',
+  ])('%s（大文字・小文字だけ違う）も保護対象', (path) => {
     expect(isProtectedPath(path)).toBe(true);
   });
 
