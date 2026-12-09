@@ -25,6 +25,11 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     '.claude/skills/a/SKILL.md',
     '.claude/agents/qa-runner.md',
     '.Claude/Rules',
+    // CLAUDE.md も、書き換えた時点で次の呼び出しから効き、戻せば PR に出ない
+    'CLAUDE.md',
+    '/repo/CLAUDE.md',
+    '.claude/CLAUDE.md',
+    'docs/claude.md',
   ])('%s は対象', (path) => {
     expect(isBashGuardedPath(path)).toBe(true);
     expect(isProtectedPath(path)).toBe(true);
@@ -42,6 +47,11 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     '.claude/?ooks',
     '.claude/[h]ooks',
     '/repo/.Claude/*/a.ts',
+    // bash の extglob（@(…)・!(…)・+(…)）と zsh の ^x も、配下をまとめて指しうる
+    '.claude/@',
+    '.claude/!',
+    '.claude/+',
+    '.claude/^x',
   ])('%s（ディレクトリ）は対象', (path) => {
     expect(isBashGuardedPath(path)).toBe(true);
   });
@@ -71,6 +81,10 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     '.claude/h*',
     '.claude/a?',
     'x.claude/*',
+    '.claude/a@',
+    '.claude/a!',
+    'MYCLAUDE.md',
+    'CLAUDE.md.bak',
   ])('%s は対象外', (path) => {
     expect(isBashGuardedPath(path)).toBe(false);
   });

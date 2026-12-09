@@ -204,6 +204,9 @@ describe('protect-config-files', () => {
       'cat .claude/rules/security.md',
       'echo x > .claude/skills/verify-completion/SKILL.md',
       'echo x > .claude/agents/qa-runner.md',
+      // CLAUDE.md も、書き換えた時点で次の呼び出しから効く
+      "echo 'x' >> CLAUDE.md",
+      'sed -i s/a/b/ .claude/CLAUDE.md',
     ])('コミット前から効く保護対象のパスを含むコマンド（%s）は確認を挟む', (command) => {
       expect(isProtected(bash(command))).toBe(true);
     });
@@ -255,6 +258,10 @@ describe('protect-config-files', () => {
       'rm -rf .claude/?ooks',
       'rm -rf .claude/[h]ooks',
       'rm -rf .claude/*/a.ts',
+      'rm -rf .claude/!(x)',
+      'rm -rf .claude/@(hooks|rules)',
+      'rm -rf .claude/+(h)ooks',
+      'rm -rf .claude/^x',
     ])(
       '.claude/ の直後の段が glob のコマンド（%s）は、.claude そのものとして確認を挟む',
       (command) => {

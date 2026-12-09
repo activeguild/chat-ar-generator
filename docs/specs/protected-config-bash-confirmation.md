@@ -15,7 +15,7 @@
 - R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない。ただし R4 のパスを含むコマンドは除く
 - R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す。パスに `//`・`/./`・`x/..` を挟んでも同じファイルとして判定する
 - R3: 保護対象への Bash の書き込みはローカルでは止めない。保護対象を含む PR は、CI の `protected-files` ジョブが `harness-change-approved` ラベルが付くまで落とす（既存の仕組みのまま）
-- R4: `.claude` 配下の保護対象すべて（`.claude/settings.json`・`.claude/settings.local.json`・`.claude/hooks/`・`.claude/agents/`・`.claude/skills/`・`.claude/rules/`・`.claude/verification/` 配下）と `.claude` そのものは、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す。これらは Bash で書き換えるとコミットしなくても今のセッションで効き、戻せば PR の差分にも出ない（`verification` は gitignore 済みでそもそも出ない）ため、CI のラベルでは承認しきれない。シェルが同じパスとして解釈する書き方（引用符（`$'…'`・`$"…"` を含む）・`$'\x73'` のような `$'…'` の中のエスケープ・バックスラッシュ・行継続を挟む、`//`・`/./`・`x/..`・末尾の `/.` を挟む）も検出する。`.claude` ディレクトリそのもの（`rm -rf .claude`・`mv .claude …`・`cd .claude`）と、`.claude/` の直後の段が glob（`*`・`?`・`[`）で始まるもの（`rm -rf .claude/*`）も対象にする。短いオプションの直後に空白なしで続けたパス（`curl -o.claude/settings.json`・`git -C.claude`）も検出する。区切りの無い長いトークンや、文字に戻せない `$'…'` のエスケープ（`$'\U110000'`）を含むコマンドでも、フックは時間切れ・例外にならずに判定する
+- R4: `.claude` 配下の保護対象すべて（`.claude/settings.json`・`.claude/settings.local.json`・`.claude/hooks/`・`.claude/agents/`・`.claude/skills/`・`.claude/rules/`・`.claude/verification/` 配下）、どの階層の `CLAUDE.md`（`.claude/CLAUDE.md` を含む）と `.claude` そのものは、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す。これらは Bash で書き換えるとコミットしなくても今のセッションで効き、戻せば PR の差分にも出ない（`verification` は gitignore 済みでそもそも出ない）ため、CI のラベルでは承認しきれない。シェルが同じパスとして解釈する書き方（引用符（`$'…'`・`$"…"` を含む）・`$'\x73'` のような `$'…'` の中のエスケープ・バックスラッシュ・行継続を挟む、`//`・`/./`・`x/..`・末尾の `/.` を挟む）も検出する。`.claude` ディレクトリそのもの（`rm -rf .claude`・`mv .claude …`・`cd .claude`）と、`.claude/` の直後の段が glob（`*`・`?`・`[`、bash の extglob の `@`・`!`・`+`、zsh の `^`）で始まるもの（`rm -rf .claude/*`・`rm -rf .claude/!(x)`）も対象にする。短いオプションの直後に空白なしで続けたパス（`curl -o.claude/settings.json`・`git -C.claude`）も検出する。区切りの無い長いトークンや、文字に戻せない `$'…'` のエスケープ（`$'\U110000'`）を含むコマンドでも、フックは時間切れ・例外にならずに判定する
 - R5: 保護対象の判定（Edit / Write の判定と、R4 の判定）は大文字・小文字を区別しない（macOS など、区別しないファイルシステムでは同じファイルを指す）。一覧を共有する CI の `protected-files` の判定も同じく区別しなくなる（CI はベースのブランチの判定を使うので、`main` にマージした後の PR から効く）
 
 ## 受入基準
@@ -36,6 +36,7 @@
 - R4 正常（末尾の `/.`・`$'…'` の中のエスケープ・skills・agents・rules）: 【前提】保護フックが有効 【操作】Bash で `cd .claude/.`、`echo {} > .claude/$'\x73'ettings.json`、`cat .claude/rules/security.md`、`echo x > .claude/agents/qa-runner.md` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R4 異常（`..` で外に出る）: 【前提】保護フックが有効 【操作】Bash で `cat .claude/hooks/../../src/a.md`、`ls .claudex` を実行しようとする 【期待】何も出さない
 - R4 正常（`.claude/*`・短いオプション）: 【前提】保護フックが有効 【操作】Bash で `rm -rf .claude/*`、`curl -o.claude/settings.json http://example.com`、`git -C.claude status` を実行しようとする 【期待】`permissionDecision: ask` が出る
+- R4 正常（CLAUDE.md・extglob）: 【前提】保護フックが有効 【操作】Bash で `echo x >> CLAUDE.md`、`sed -i s/a/b/ .claude/CLAUDE.md`、`rm -rf .claude/!(x)` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R4 異常（名前の途中の glob・短いオプションでない）: 【前提】保護フックが有効 【操作】Bash で `ls .claude/h*`（決定事項 5）、`cat foo/-x.claude/settings.json` を実行しようとする 【期待】何も出さない
 - R1・R4 異常（フックが止まらない）: 【前提】保護フックを Bash の入力で直接起動する 【操作】`echo AAAA…(200,000 字) ; rm -rf .claude` と、`echo $'\U00110000'` を渡す 【期待】前者は 1 秒未満で `permissionDecision: ask`、後者は stdout が空で exit 0
 - R2 正常（表記の揺れ）: 【前提】保護フックが有効 【操作】Edit で `/repo/.claude//settings.json`、`/repo/.claude/rules/../settings.json` を変更しようとする 【期待】`permissionDecision: ask` が出る
@@ -74,6 +75,8 @@
 | 17  | QA の指摘: `curl -o.claude/settings.json`・`git -C.claude` のように、短いオプションの直後に続けたパスが検出されない | 検出する（`-` と英字 1 文字で始まるトークンは、その 2 文字を外した残りも判定する） | ユーザー・2026-12-09 |
 | 18  | QA の指摘: スクリプトファイル経由・`git apply` などの間接の経路が、やらないことに書かれていない | やらないことに書く（決定事項 5 と同じ理由で検出しない） | Claude が決定（文書の補足）・2026-12-09 |
 | 19  | QA の指摘: R5 の CI への効果は、CI がベースのブランチの判定を使うので、マージ後の PR から | R5 に書き足す | Claude が決定（文書の補足）・2026-12-09 |
+| 20  | コードレビュー 3 周目の指摘: `CLAUDE.md` も Bash で書き換えるとコミットせずに効き、戻せば PR に出ない。`package.json`（`"type": "module"` でフックの読み込みが決まる）も含め、Bash で確認を出す対象に足すか | `CLAUDE.md`（どの階層も）だけ足す。`package.json` は `pnpm add` などで頻繁に触るので CI のラベルで承認する | ユーザー・2026-12-09 |
+| 21  | コードレビュー 3 周目の指摘: bash の extglob（`.claude/!(x)`・`@(…)`・`+(…)`）と zsh の `^x` も `.claude` 配下をまとめて指す | 決定事項 16 と同じく `.claude` そのものとして確認を出す | Claude が決定（決定事項 16 と同じ扱い）・2026-12-09 |
 
 ## 未決事項
 
@@ -86,3 +89,4 @@
 - 2026-12-09 QA を受けて R2・R4 の表記の揺れと `.claude` そのものを足す（決定事項 9〜12）
 - 2026-12-09 コードレビュー 2 周目を受けて R4 の対象を `.claude` 配下の保護対象すべてに広げ、末尾の `/.` と `$'…'` の中のエスケープを足す（決定事項 13・14）
 - 2026-12-09 QA を受けて、長いトークン・文字に戻せないエスケープでフックが止まらないようにし、`.claude/*` と短いオプションの直後のパスを足す（決定事項 15〜19）
+- 2026-12-09 コードレビュー 3 周目を受けて、R4 に CLAUDE.md と extglob を足す（決定事項 20・21）

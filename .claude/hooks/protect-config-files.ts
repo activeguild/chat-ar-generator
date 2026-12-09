@@ -1,7 +1,7 @@
 // PreToolUse(Edit|Write|MultiEdit|NotebookEdit|Bash): 品質ゲート・ハーネスを決めるファイル（protected-paths.ts）の変更は、ユーザーの確認を挟む。
 // テストやゲートを通すために設定を緩める変更が、気づかれずに入るのを防ぐ。
 //
-// Bash は、.claude 配下の保護対象（isBashGuardedPath: フック・settings・skills・agents・rules・検証の記録）と .claude そのものの
+// Bash は、ハーネス（isBashGuardedPath: .claude 配下のフック・settings・skills・agents・rules・検証の記録、CLAUDE.md、.claude そのもの）の
 // パスがコマンドに現れるときだけ確認する。それ以外の保護対象への Bash の書き込みは、CI の protected-files
 // （PR の harness-change-approved ラベル）で人が承認する。コマンドの文字列からは書き込みかどうかを正確に判定できないため。
 // 文字列の検査なので、パスを文字列に出さない書き方（名前の途中の glob・変数・ブレース展開で名前の途中を分ける、
