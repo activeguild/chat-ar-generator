@@ -16,7 +16,8 @@
 // - Bash（sed・リダイレクトなど）での編集の検出。編集として数えるのは Edit / Write / MultiEdit / NotebookEdit だけ
 //   （ただし指紋は Bash での変更でも変わるので、編集を 1 つでも数えた後は、Bash の変更も含めて再検証を求める）
 // - プロジェクトの外の編集と、仕様書・学び以外の Markdown の編集。gitignore された作業用ファイル（tmp/ など）の変更は指紋に入らない
-// - mutation:diff。verify-completion と CI に任せる。build は `pnpm verify` が実行・記録するが、Stop では求めない
+// - mutation:diff。verify-completion と /create-pr の Step 9（Ready の前）に任せる。CI では PR の差分を動かさず、全体を隔週で動かすだけ
+//   （docs/specs/ci-minutes-reduction.md）。build は `pnpm verify` が実行・記録するが、Stop では求めない
 // - 記録の偽造。記録は同じ権限のファイルで、.claude/verification/ の編集は確認を挟むが、最終的な根拠は CI
 // - 巻き戻し（rewind）で捨てた会話の編集。transcript に残るので、捨てた側の編集も数える
 

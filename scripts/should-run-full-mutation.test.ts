@@ -284,27 +284,18 @@ describe('ci.yml（仕様 R1・R5・R6）', () => {
   });
 
   it('ジョブを全部拾えている（後から足したジョブは、下の条件を決めるまでここで落ちる）', () => {
-    expect(jobNames).toEqual([
-      'check',
-      'mutation',
-      'protected-files',
-      'stack-order',
-      'security',
-      'sast',
-    ]);
+    expect(jobNames).toEqual(['check', 'protected-files', 'stack-order', 'security', 'sast']);
   });
 
   it.each(['check', 'security', 'sast'])(
-    'R1・R5: %s はドラフトの PR では動かず、main への push では動く',
+    'R5: %s はドラフトの PR では動かず、main への push では動く',
     (name) => {
       expect(condition(name)).toBe(`!github.event.pull_request.draft && ${notMeta}`);
     },
   );
 
-  it('R1・R5: Mutation test は PR だけで、ドラフトでは動かない', () => {
-    expect(condition('mutation')).toBe(
-      `github.event_name == 'pull_request' && !github.event.pull_request.draft && ${notMeta}`,
-    );
+  it('R1: ci.yml ではミューテーションテストを動かさない（PR の差分はローカル、全体は mutation-full.yml）', () => {
+    expect(ci).not.toMatch(/mutator|pnpm mutation/);
   });
 
   it.each(['protected-files', 'stack-order'])('R5: %s はドラフトの PR では動かない', (name) => {
@@ -342,7 +333,7 @@ describe('mutation-full.yml（仕様 R2〜R4）', () => {
     expect(mutationJob).toContain('timeout-minutes: 120\n');
   });
 
-  it('全体は mutator の action で動かす（main のキャッシュを残し、PR が復元する）', () => {
+  it('全体は mutator の action で動かす（定期実行・手動実行では action が全体を実行する）', () => {
     expect(mutationJob).toMatch(/\n {6}- uses: mizchi\/mutator@[0-9a-f]{40} # v/);
   });
 });
