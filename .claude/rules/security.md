@@ -18,9 +18,10 @@
 
 - フック（`.claude/hooks/`）は文字列の検査で、**セキュリティ境界ではない**。破壊的コマンドを完全には検出できない。境界は次の層で作る
   1. `.claude/settings.json` の `permissions`（`deny` / `ask`。`allow` は QA の実行（`/qa-run`）に要る数件だけで、`*` で範囲を広げない。固定は `settings.test.ts`）と `sandbox`（Bash の書き込み先・ネットワークの制限。実行環境（Linux では bubblewrap）が無いと効かない）。`.claude/hooks/settings.test.ts` が、これらが無効化されていないことを固定する
-  2. フック: `protect-config-files.ts`（保護対象の Edit / Write は確認を挟む。Bash は、コミット前から効く保護対象（フック・`settings.json`・`settings.local.json`・検証の記録と、`.claude` そのもの）のパスを含むときだけ確認する（引用符・行継続・`//`・`..` を挟んだ書き方と、大文字・小文字の違いも同じパスとして見る）。それ以外の保護対象への Bash の書き込みはローカルでは止めず、CI の `protected-files` で人が承認する。一覧は `protected-paths.ts` だけで管理）、`block-destructive-commands.ts`（破壊的コマンドの停止）、`require-verification.ts`（検証の実行記録が無いまま終えるのを止める）
+  2. フック: `protect-config-files.ts`（保護対象の Edit / Write は確認を挟む。Bash は、`.claude` 配下の保護対象（フック・`settings.json`・`settings.local.json`・skills・agents・rules・検証の記録）と `.claude` そのもののパスを含むときだけ確認する（引用符・`$'…'` の中のエスケープ・行継続・`//`・`..`・末尾の `/.` を挟んだ書き方と、大文字・小文字の違いも同じパスとして見る）。それ以外の保護対象への Bash の書き込みはローカルでは止めず、CI の `protected-files` で人が承認する。一覧は `protected-paths.ts` だけで管理）、`block-destructive-commands.ts`（破壊的コマンドの停止）、`require-verification.ts`（検証の実行記録が無いまま終えるのを止める）
   3. CI の `protected-files` ジョブ（保護対象の差分は人がラベルで承認するまで落とす）、ブランチ保護、CODEOWNERS
 - 保護対象の設定を変える必要があるときは、確認を人に求めて承認を得てから変える。承認を取れないときは変えずに報告する
 - フックが動かないときの扱い: Bash のフックは exit 2 で Bash を止める（危険な操作を通さない）。Stop のフックは終われなくならないよう、node が起動できない場合だけ止めずに警告し、判定できなかった場合は【Stop フック障害】として 1 回止める
 - 検証の実行記録（`.claude/verification/`）は同じ権限のファイルで偽造できる。最終的な根拠は CI
+- フック本体とフックが import するファイル（`protected-paths.ts`・`tool-input.ts` など）は、どの瞬間も読み込める状態を保つ。壊れるとフックが exit 2 で Edit / Write / Bash をすべて止め、それを直す操作も止まる（クラウドのセッションでは人も直せない）。編集は Edit を分けずにファイルごとに 1 回の Write で全文を書き（定数は使う前に宣言し、export 名は変えない。変えるときは別名を残す手順を踏む）、書いた直後に Bash が通ることを確かめる
 

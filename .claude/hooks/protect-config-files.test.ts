@@ -124,7 +124,6 @@ describe('protect-config-files', () => {
       'echo x > scripts/check.ts',
       'node scripts/rewrite.ts',
       'git add scripts/check-protected-changes.ts package.json',
-      'cat .claude/rules/security.md',
       'ls .claude/verificationx',
       'cat .claude/settings.local.json.bak',
       'cat x.claude/hooks/a.ts',
@@ -132,7 +131,7 @@ describe('protect-config-files', () => {
       'pnpm verify',
       '',
       // .. で保護対象の外に出る（.. の直前が 1 文字だけでも、名前の一部でもない）
-      'cat .claude/hooks/../rules/a.md',
+      'cat .claude/hooks/../../src/a.md',
       'cat .claude/hooksy/..hooks/a.ts',
       'ls .claudex',
       'cat x.claude',
@@ -190,6 +189,21 @@ describe('protect-config-files', () => {
       'rm -rf .claude',
       'mv .claude /tmp/x',
       'cd .claude/ && ls',
+      // 末尾の /. も、そのディレクトリ自身
+      'cd .claude/.',
+      'cp -r /tmp/x/. .claude/.',
+      'mv .claude/rules/../. /tmp',
+      // $'…' の中のエスケープは、シェルが文字に戻す
+      "echo {} > .claude/$'\\x73'ettings.json",
+      "echo {} > .claude/$'\\163'ettings.local.json",
+      "echo {} > .claude/$'\\u0073'ettings.json",
+      "echo {} > .claude/$'\\U00000073'ettings.json",
+      "echo {} > .claude/$'\\s'ettings.json",
+      "echo x > .claude/$'h\\x6f\\x6f'ks/a.ts",
+      // skills・agents・rules も、書き換えた時点で次の呼び出しから効く
+      'cat .claude/rules/security.md',
+      'echo x > .claude/skills/verify-completion/SKILL.md',
+      'echo x > .claude/agents/qa-runner.md',
     ])('コミット前から効く保護対象のパスを含むコマンド（%s）は確認を挟む', (command) => {
       expect(isProtected(bash(command))).toBe(true);
     });

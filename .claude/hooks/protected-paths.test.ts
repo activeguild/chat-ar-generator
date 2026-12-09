@@ -21,6 +21,10 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     '.CLAUDE/Settings.Json',
     '.Claude/Verification/runs.jsonl',
     '.claude/HOOKS/a.ts',
+    '.claude/rules/security.md',
+    '.claude/skills/a/SKILL.md',
+    '.claude/agents/qa-runner.md',
+    '.Claude/Rules',
   ])('%s は対象', (path) => {
     expect(isBashGuardedPath(path)).toBe(true);
     expect(isProtectedPath(path)).toBe(true);
@@ -39,7 +43,9 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     '.claudex',
     'x.claude',
     '.claude.bak',
-    '.claude/rules',
+    '.claude/rulesx',
+    '.claude/skillsx/a.md',
+    '.claude/agentsx/a.md',
     '.claude/settings.local.json.bak',
     '.claude/settings.local.jsonx',
     '.claude/settings.json.bak',
@@ -49,8 +55,6 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     'x.claude/verification/a',
     'x.claude/settings.local.json',
     'x.claude/hooks/a.ts',
-    '.claude/rules/security.md',
-    '.claude/skills/a/SKILL.md',
     'settings.local.json',
     'verification/runs.jsonl',
     'hooks/a.ts',
