@@ -111,6 +111,38 @@ describe('lenientShape', () => {
     expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow();
   });
 
+  it('API の経路で説明のある項目の説明が無いと、足りない説明として見つかる', async () => {
+    const missing = { ...Ar360ConfigSchema.shape, title: z.string().min(1).max(40) };
+    const listed = await (await serve({ set_ar_config: lenientShape(missing) })).client.listTools();
+    expect(describedNodes(listed[0]?.inputSchema as SchemaNode)).toContainEqual([
+      'title',
+      undefined,
+    ]);
+    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow();
+  });
+
+  it('説明を比べる道具は、oneOf / allOf の形と、$ref の隣の説明・エスケープも読む', () => {
+    const schema: SchemaNode = {
+      properties: {
+        'a/b': { description: '元', properties: {} },
+        ref: { $ref: '#/properties/a~1b', description: '隣' },
+        plain: { $ref: '#/properties/a~1b' },
+        one: { description: '外', oneOf: [{ description: '形' }] },
+        all: { allOf: [{ properties: { x: { description: '中' } } }] },
+      },
+    };
+    expect(describedNodes(schema)).toEqual([
+      ['a/b', '元'],
+      ['ref', '隣'],
+      ['plain', '元'],
+      ['one', '外'],
+      ['one<形>', '形'],
+      ['all', undefined],
+      ['all<形>', undefined],
+      ['all.x', '中'],
+    ]);
+  });
+
   it('上限・範囲・型・enum の誤りも、必須の項目が無くても、SDK では弾かずにハンドラへそのまま渡す', async () => {
     const { client, received } = await serve({
       ask_user: lenientShape(QuestionInput.shape),
