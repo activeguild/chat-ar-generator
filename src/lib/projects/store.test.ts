@@ -312,11 +312,13 @@ describe('createProjectStore', () => {
     const base = await store.create('api');
     const older = '00000000-0000-4000-8000-000000000000';
     const newer = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    // 作ったプロジェクトの更新日時（いまの時刻）も固定する。固定しないと、日付が進んだ日に newer より新しくなる
     for (const [id, updatedAt] of [
       [older, '2026-12-01T00:00:00.000Z'],
+      [base.id, '2026-12-05T00:00:00.000Z'],
       [newer, '2026-12-09T00:00:00.000Z'],
     ] as const) {
-      await mkdir(join(root, 'data', 'projects', id));
+      await mkdir(join(root, 'data', 'projects', id), { recursive: true });
       await writeFile(
         join(root, 'data', 'projects', id, 'project.json'),
         JSON.stringify({ ...base, id, updatedAt }),
