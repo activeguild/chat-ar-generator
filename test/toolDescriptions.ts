@@ -52,9 +52,14 @@ export function expectSameDescriptions(listed: unknown, api: unknown) {
   const expected = new Map(describedNodes(api as SchemaNode));
   const actual = describedNodes(listed as SchemaNode);
   // 形の中に何度出てくる項目にも、API の経路と同じ説明が付く（API の経路で説明の無い項目には付かない）
-  expect(actual).toEqual(actual.map(([path]) => [path, expected.get(path)]));
+  expect(
+    actual.filter(([path, text]) => text !== expected.get(path)),
+    'API の経路と違う説明',
+  ).toEqual([]);
   // API の経路で説明のある項目は、すべて Claude Code の経路にもある
-  const described = (nodes: [string, string | undefined][]) =>
-    new Set(nodes.filter(([, text]) => text !== undefined).map(([path]) => path));
-  expect(described(actual)).toEqual(described([...expected]));
+  const described = new Set(actual.filter(([, text]) => text !== undefined).map(([path]) => path));
+  expect(
+    [...expected].filter(([path, text]) => text !== undefined && !described.has(path)),
+    'API の経路にあって Claude Code の経路に無い説明',
+  ).toEqual([]);
 }

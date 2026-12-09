@@ -108,17 +108,30 @@ describe('lenientShape', () => {
       'layout<形>',
       '手で置く',
     ]);
-    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow();
+    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow(
+      /API の経路と違う説明/,
+    );
   });
 
   it('API の経路で説明のある項目の説明が無いと、足りない説明として見つかる', async () => {
-    const missing = { ...Ar360ConfigSchema.shape, title: z.string().min(1).max(40) };
-    const listed = await (await serve({ set_ar_config: lenientShape(missing) })).client.listTools();
-    expect(describedNodes(listed[0]?.inputSchema as SchemaNode)).toContainEqual([
-      'title',
-      undefined,
-    ]);
-    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow();
+    const undescribed = { ...Ar360ConfigSchema.shape, title: z.string().min(1).max(40) };
+    const withoutTitle = Object.fromEntries(
+      Object.entries(Ar360ConfigSchema.shape).filter(([key]) => key !== 'title'),
+    );
+    const listed = await (
+      await serve({
+        undescribed: lenientShape(undescribed),
+        withoutTitle: lenientShape(withoutTitle),
+      })
+    ).client.listTools();
+    // 項目はあるが説明が無い
+    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow(
+      /API の経路と違う説明/,
+    );
+    // 項目そのものが無い
+    expect(() => expectSameDescriptions(listed[1]?.inputSchema, TOOLS[1]?.input_schema)).toThrow(
+      /API の経路にあって Claude Code の経路に無い説明/,
+    );
   });
 
   it('説明を比べる道具は、oneOf / allOf の形と、$ref の隣の説明・エスケープも読む', () => {
