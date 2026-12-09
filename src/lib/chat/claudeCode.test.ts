@@ -21,6 +21,7 @@ import {
   runClaudeCodeTurn,
 } from './claudeCode';
 import { editMessage } from './edit';
+import { MOJIBAKE_ERROR } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 
 const config: Ar360Config = {
@@ -129,6 +130,8 @@ type Context = {
   ) => Promise<{ text: string; isError: boolean; stop: boolean }>;
 };
 
+/** UTF-8 のバイト列を Windows-1252 として読んだ形（仕様 R23 の文字化け）を作る */
+const garble = (t: string) => new TextDecoder('windows-1252').decode(new TextEncoder().encode(t));
 const init = { type: 'system', subtype: 'init', session_id: 's1' };
 const text = (value: string) => ({
   type: 'assistant',
@@ -388,6 +391,60 @@ describe('runClaudeCodeTurn', () => {
       stop: false,
     });
     expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('Claude から届いた質問・設定・発言の文字化けは元の文字に戻す', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield init;
+      results.push(await callTool('set_ar_config', { ...config, title: garble('夜の森') }));
+      yield text(garble('できました'));
+      results.push(
+        await callTool('ask_user', {
+          text: garble('タイトルは？'),
+          options: [{ label: garble('科学館ARツアー'), value: 'a' }],
+          multiple: false,
+          allowText: true,
+        }),
+      );
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    expect(results.map((r) => r.isError)).toEqual([false, false]);
+    expect(publish).toHaveBeenCalledWith(config);
+    expect(result.title).toBe('夜の森');
+    const pending = result.pendingQuestion as Question;
+    expect(pending).toEqual({
+      id: pending.id,
+      text: 'タイトルは？',
+      options: [{ label: '科学館ARツアー', value: 'a' }],
+      multiple: false,
+      allowText: true,
+      image: false,
+    });
+    expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できました' });
+  });
+
+  it('戻せない文字化けが残る質問・設定はエラーで返して出し直させる（設定の誤りとして数える）', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield init;
+      results.push(
+        await callTool('ask_user', { ...question, options: [{ label: 'ツアãƒ', value: 'a' }] }),
+      );
+      for (let i = 0; i < 5; i++) {
+        results.push(await callTool('set_ar_config', { ...config, title: 'ãƒ' }));
+      }
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    expect(results[0]).toEqual({ text: MOJIBAKE_ERROR, isError: true, stop: false });
+    expect(results[1]).toEqual({ text: MOJIBAKE_ERROR, isError: true, stop: false });
+    expect(publish).not.toHaveBeenCalled();
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
   });
 
   it('質問への回答は、同じ会話に続けて送る', async () => {

@@ -13,6 +13,7 @@ import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { formatAnswer } from './a2ui';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
+import { MOJIBAKE_ERROR, repairInput, repairMojibake } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
@@ -220,7 +221,9 @@ async function runTool(
     configError,
   });
   if (block.name === SET_AR_CONFIG) {
-    const parsed = parseAr360Config(block.input);
+    const input = repairInput(block.input);
+    if (!input.ok) return fail(MOJIBAKE_ERROR, true);
+    const parsed = parseAr360Config(input.value);
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
     const config = parsed.config;
     const missing = imageError(config, record.uploads);
@@ -362,7 +365,7 @@ export async function runTurn(
       });
     }
     const text = response.content
-      .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
+      .flatMap((b) => (b.type === 'text' ? [repairMojibake(b.text).trim()] : []))
       .filter((t) => t.length > 0)
       .join('\n');
     if (text.length > 0) {
@@ -380,8 +383,18 @@ export async function runTurn(
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       if (block.name === ASK_USER) {
+        const input = repairInput(block.input);
+        if (!input.ok) {
+          results.push({
+            type: 'tool_result',
+            tool_use_id: block.id,
+            is_error: true,
+            content: MOJIBAKE_ERROR,
+          });
+          continue;
+        }
         const question: Question | null =
-          questionId === null ? parseQuestion(block.id, block.input) : null;
+          questionId === null ? parseQuestion(block.id, input.value) : null;
         if (question === null) {
           results.push({
             type: 'tool_result',

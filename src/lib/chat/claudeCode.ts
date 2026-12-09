@@ -21,6 +21,7 @@ import {
   uploadNotice,
 } from './agent';
 import { editBubble, editMessage } from './edit';
+import { MOJIBAKE_ERROR, repairInput, repairMojibake } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
 
@@ -180,7 +181,9 @@ export async function runClaudeCodeTurn(
     QuestionInput.shape,
     async (args) => {
       if (asked) return error(ONE_QUESTION);
-      const question = parseQuestion(randomUUID(), args);
+      const input = repairInput(args);
+      if (!input.ok) return error(MOJIBAKE_ERROR);
+      const question = parseQuestion(randomUUID(), input.value);
       if (question === null) return error(BAD_QUESTION);
       asked = true;
       record.pendingQuestion = question;
@@ -201,7 +204,9 @@ export async function runClaudeCodeTurn(
     TOOLS[1]?.description as string,
     Ar360ConfigSchema.shape,
     async (args) => {
-      const parsed = parseAr360Config(args);
+      const input = repairInput(args);
+      if (!input.ok) return configError(MOJIBAKE_ERROR);
+      const parsed = parseAr360Config(input.value);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
       const config = parsed.config;
       const missing = imageError(config, record.uploads);
@@ -282,7 +287,7 @@ export async function runClaudeCodeTurn(
         const { id, usage } = message.message;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
         const text = message.message.content
-          .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
+          .flatMap((b) => (b.type === 'text' ? [repairMojibake(b.text).trim()] : []))
           .filter((t) => t.length > 0)
           .join('\n');
         if (text.length > 0) {
