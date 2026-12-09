@@ -13,7 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: mutation-full
+  # GitHub は 1 つのグループに待ちの実行を 1 つしか持たず、新しい待ちが古い待ちを消す。
+  # 定期実行が手動実行に押し出されて消えないよう、イベントと ref でグループを分ける
+  group: mutation-full-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

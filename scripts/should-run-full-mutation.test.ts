@@ -361,9 +361,10 @@ describe('mutation-full.yml（仕様 R2〜R4）', () => {
     expect(mutationJob).toMatch(/\n {10}name: mutation-report\n {10}path: \.mutator\/report\/\n/);
   });
 
-  it('実行中の全体（最長 75 分）を、後から来た実行がキャンセルしない', () => {
-    expect(full).toMatch(
-      /\nconcurrency:\n {2}group: mutation-full\n {2}cancel-in-progress: false\n/,
+  it('実行中の全体（最長 75 分）をキャンセルせず、定期実行は手動実行と別のグループで待つ（待ち行列から押し出されない）', () => {
+    const block = full.slice(full.indexOf('\nconcurrency:\n'), full.indexOf('\njobs:\n'));
+    expect(block).toContain(
+      `\n  group: mutation-full-\${{ github.event_name }}-\${{ github.ref }}\n  cancel-in-progress: false\n`,
     );
   });
 });

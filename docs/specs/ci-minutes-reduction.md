@@ -70,7 +70,7 @@ private リポジトリの GitHub Actions の分数が、月の上限に近づ�
 | 13  | ローカルの `pnpm mutation:diff` を `pnpm verify` の記録（Stop フックの根拠）に入れるか | 今回は入れない（別のタスクにする） | ユーザー・2026-12-09 |
 | 14  | ローカルと全体実行で mutator のバージョンが違うと、判定が食い違わないか | 食い違わない。action は `node_modules/.bin/mutator`（`pnpm install` したローカルと同じ版）を使う | Claude が確認（action の定義を読んだ）・2026-12-09 |
 | 15  | Dependabot の PR・人が手で作る PR は差分のミューテーションが走らないが、どうするか | 隔週の全体実行で拾う。必要ならマージ後に手動で全体を実行する | ユーザー・2026-12-09 |
-| 16  | Ready の PR をドラフトに戻したとき | ドラフトに戻した時点（`converted_to_draft`）で実行中の CI はキャンセルされ（同じ PR の concurrency。新しい実行は全ジョブ skipped）、ドラフトの push では動かない。再び Ready にすると全ジョブが動く（コードレビューで、push しないとキャンセルされないと指摘され、`converted_to_draft` を足した） | ユーザー・2026-12-09 |
+| 16  | Ready の PR をドラフトに戻したとき | ドラフトに戻した時点（`converted_to_draft`）で、実行中の品質ゲート（check・security・sast などの code グループ）はキャンセルされ（新しい実行は全ジョブ skipped）。ラベル・本文の編集で動いた protected-files・stack-order（meta グループ、各 1 分ほど）は打ち切らない、ドラフトの push では動かない。再び Ready にすると全ジョブが動く（コードレビューで、push しないとキャンセルされないと指摘され、`converted_to_draft` を足した） | ユーザー・2026-12-09 |
 | 17  | `main` 以外のブランチを選んで全体を手動実行したとき | 動かす。その成功は「`main` で全体が成功した記録」には数えない（`branch=main` で絞る） | ユーザー・2026-12-09 |
 
 ## 未決事項
