@@ -130,7 +130,7 @@ describe('protect-config-files', () => {
       'cp x .claude/verificationx',
       'cp x .claude/settings.local.json.bak',
       'cp x x.claude/hooks/a.ts',
-      "cat 'a b'",
+      "cp 'a b' x",
       'pnpm verify',
       '',
       // .. で保護対象の外に出る（.. の直前が 1 文字だけでも、名前の一部でもない）
