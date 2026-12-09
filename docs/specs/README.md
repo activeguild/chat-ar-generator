@@ -27,3 +27,4 @@
 | [stacked-pr-workflow.md](./stacked-pr-workflow.md) | 検証できる単位で PR を積み上げる運用 | 確定 |
 | [bot-character.md](./bot-character.md) | Bot のキャラクターアイコンと、Bot の文言から「Claude」を外す | 確定 |
 | [protected-config-bash-confirmation.md](./protected-config-bash-confirmation.md) | 保護対象の確認を Bash では出さない | 確定 |
+| [ci-minutes-reduction.md](./ci-minutes-reduction.md) | CI の実行時間を減らす（ミューテーションは PR ではローカル・全体は隔週、ドラフト PR では CI を動かさない） | 確定 |

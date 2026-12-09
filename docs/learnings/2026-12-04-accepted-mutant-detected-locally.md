@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-不要: mutator の出力の読み方の問題で、静的チェックでは判定できない。CI が必ず落とすので取り残されることもない
+済: `.claude/skills/create-pr/SKILL.md`

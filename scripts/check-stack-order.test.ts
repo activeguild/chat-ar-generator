@@ -232,7 +232,7 @@ describe('CI のワークフロー（仕様 R2・R3）', () => {
   });
 
   it('base の付け替え（edited）でも判定し直す', () => {
-    expect(ci).toMatch(/types: \[[^\]]*\bedited\b[^\]]*\]/);
+    expect(ci).toMatch(/types:\s*\[[^\]]*\bedited\b[^\]]*\]/);
   });
 
   it('ラベル・本文の編集の実行は、コードの実行とは別の concurrency グループにする（実行中の品質ゲートをキャンセルしない）', () => {

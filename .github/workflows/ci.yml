@@ -4,7 +4,21 @@ on:
   pull_request:
     # ラベルの付け外しでは protected-files だけを回す（他のジョブは if で外している）。protected-files は承認ラベルの付け外しでも判定し直す（既定の種類にはラベルの変更が含まれない）
     # edited は base の付け替え（stack-order の判定し直し）のため。タイトルや本文の編集でも届くので、stack-order 以外のジョブは外している
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+    # GitHub Actions の分数を抑えるため、ドラフトの PR ではどのジョブも動かさず、Ready にしたとき（ready_for_review）に全ジョブを動かす
+    # （仕様: docs/specs/ci-minutes-reduction.md。ドラフトはマージできないので、判定は Ready の時点で足りる）
+    # converted_to_draft は、Ready で実行中の品質ゲート（code グループ）を打ち切るため（新しい実行は全ジョブ skipped）。
+    # ラベル・本文の編集で動いた meta グループの実行（protected-files・stack-order、各 1 分ほど）は打ち切らない
+    types:
+      [
+        opened,
+        synchronize,
+        reopened,
+        labeled,
+        unlabeled,
+        edited,
+        ready_for_review,
+        converted_to_draft,
+      ]
   push:
     branches: [main]
 
@@ -14,13 +28,13 @@ permissions:
 concurrency:
   # ラベル・本文の編集（stack-order と protected-files だけを回す実行）が、実行中の品質ゲートをキャンセルしないよう、グループを分ける
   group: ci-${{ github.ref }}-${{ contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'meta' || 'code' }}
-  # PR は最新のコミットだけ見ればよい。main は全コミットで全体のミューテーションを完走させる
+  # PR は最新のコミットだけ見ればよい。main は全コミットで完走させる
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     name: Lint / Typecheck / Test (coverage 100%) / Build
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
+    if: ${{ !github.event.pull_request.draft && github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,31 +49,9 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm build
 
-  mutation:
-    name: Mutation test
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # PR では差分のミュータントだけ、push（main）では全体を実行する。
-      # 生存が 1 件でもあれば失敗（mutator.config.ts の failOnSurvived）
-      - uses: mizchi/mutator@049b162962d9dfb12a0d7730e32a9f560dd3e5d4 # v0.5.5
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: mutation-report
-          path: .mutator/report/
-          include-hidden-files: true
-
   protected-files:
     name: Protected files (harness / quality gate)
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,7 +81,7 @@ jobs:
 
   stack-order:
     name: Stack order (stacked PR)
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     # 親の PR（head が base と同じ名前の、開いている PR）を探すために、PR の一覧を読む
     permissions:
@@ -120,7 +112,7 @@ jobs:
 
   security:
     name: Security (audit / secrets)
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
+    if: ${{ !github.event.pull_request.draft && github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,7 +136,7 @@ jobs:
 
   sast:
     name: SAST (Semgrep)
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
+    if: ${{ !github.event.pull_request.draft && github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
     runs-on: ubuntu-latest
     container:
       image: semgrep/semgrep:1.186.0

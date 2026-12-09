@@ -55,7 +55,7 @@
 - 長く残るブランチは `main` だけ（`staging` も stg 環境も無い）。PR は作業ブランチから `main` 向けに作る。「検証できる 1 単位」ごとに PR を切り、積み上げる子 PR だけは親の作業ブランチ向けに作る（最大 3 段。手順と基準は `/create-pr` の「積み上げ PR」、仕様は `docs/specs/stacked-pr-workflow.md`）
 - `main` へのマージは人が行う。Claude はマージしない
 - 検証はローカル（`pnpm dev` の開発サーバー）で行う。デプロイの仕組みはまだ無い
-- CI（`.github/workflows/ci.yml`）は PR と `main` への push で動く
+- CI（`.github/workflows/ci.yml`）は PR と `main` への push で動く。**ドラフトの PR では動かず、Ready にしたときに動く**。PR の差分のミューテーションテストは CI に無く、Ready の前にローカルで `pnpm mutation:diff` を実行する。全体のミューテーションテストは `.github/workflows/mutation-full.yml` が 2 週間に 1 回動かす（仕様は `docs/specs/ci-minutes-reduction.md`）
 - Dependabot の更新 PR も `main` 向けに作られ、人がマージする（README の「依存の更新」）
 
 ## ユーザーとのやりとり
@@ -100,7 +100,7 @@ CI・ワークフローを触るときは `.claude/rules/ci.md` も読む。
    4. 直したら 2 の検証をやり直し、**チェックリストを最初から全項目流し直す**。NG が 0 になるまで繰り返す
 4. **PR**: 実行結果つきのチェックリストを本文に貼って、`main` 向け（子 PR は親のブランチ向け）のドラフト PR を作る。PR は「検証できる 1 単位」（単独で lint・型・カバレッジ 100%・生存ミュータント 0 を満たし、目的が 1 つ）で切り、子 PR でも 3・5 を省略しない
 5. **コードレビュー**: PR を作ったら `/code-review` を実行する（`/create-pr` の Step 7）。重大な指摘（`important`）は 3 と同じ原則で直し、0 になるまで流し直す。0 になるまでドラフトを外さない
-6. **報告**: CI が通り、コードレビューの重大な指摘が 0 になったら、ドラフトを外してユーザーに報告する（`/create-pr` の Step 9）。`main` へのマージは人が行う
+6. **Ready と報告**: ドラフトの PR では CI が動かない（GitHub Actions の分数を抑えるため。`docs/specs/ci-minutes-reduction.md`）。重大な指摘が 0 で、ローカルの `pnpm verify` と `pnpm mutation:diff` が通ったらドラフトを外し（Ready）、CI を動かす。CI が落ちたら Ready のまま直す。CI がすべて通ったらユーザーに報告する（`/create-pr` の Step 9）。`main` へのマージは人が行う
 
 作業の中で分かったこと（根本原因・QA の NG・レビューの `important`・3 回の失敗など）は、**頼まれなくても** `docs/learnings/` に 1 件足す。いつ書くか・どの PR に入れるか・昇格のしかたは `docs/learnings/README.md`。
 
