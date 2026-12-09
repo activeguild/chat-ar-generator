@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
@@ -21,7 +22,6 @@ import {
   runClaudeCodeTurn,
 } from './claudeCode';
 import { editMessage } from './edit';
-import { MOJIBAKE_ERROR } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 
 const config: Ar360Config = {
@@ -101,7 +101,7 @@ const asked = project({
 type FakeTool = {
   name: string;
   description: string;
-  shape: Record<string, unknown>;
+  shape: z.ZodRawShape;
   handler: (
     input: unknown,
     extra: unknown,
@@ -169,7 +169,10 @@ function fakeSdk(script: (ctx: Context) => AsyncGenerator<unknown>) {
       calls.push({ prompt, options });
       const callTool = async (name: string, input: unknown) => {
         const tool = options.mcpServers.ar.tools.find((t) => t.name === name) as FakeTool;
-        const result = await tool.handler(input, {});
+        // 本物の SDK と同じく、ハンドラの前に shape で検証し、検証を通った値（変換後）を渡す。
+        // shape で弾かれる入力は、ハンドラの中の検証を確かめるためにそのまま渡す
+        const parsed = z.object(tool.shape).safeParse(input);
+        const result = await tool.handler(parsed.success ? parsed.data : input, {});
         let stop = false;
         for (const matcher of options.hooks.PostToolUse) {
           if (!new RegExp(`^${matcher.matcher}$`).test(`mcp__ar__${name}`)) continue;
@@ -393,16 +396,20 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingQuestion).toBeNull();
   });
 
-  it('Claude から届いた質問・設定・発言の文字化けは元の文字に戻す', async () => {
+  it('Claude から届いた質問・設定・発言の文字化けは、SDK の検証の前に元の文字に戻す', async () => {
+    // どれも化けたままなら上限（タイトル 40・選択肢 40・質問 200 文字）を超え、戻せば収まる長さ
+    const title = 'プラネタリウム展示ツアー体験会へようこそ';
+    const label = 'プラネタリウム展示ツアー体験会';
+    const asking = 'どれにしますか'.repeat(10);
     const results: { text: string; isError: boolean; stop: boolean }[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       yield init;
-      results.push(await callTool('set_ar_config', { ...config, title: garble('夜の森') }));
+      results.push(await callTool('set_ar_config', { ...config, title: garble(title) }));
       yield text(garble('できました'));
       results.push(
         await callTool('ask_user', {
-          text: garble('タイトルは？'),
-          options: [{ label: garble('科学館ARツアー'), value: 'a' }],
+          text: garble(asking),
+          options: [{ label: garble(label), value: 'a' }],
           multiple: false,
           allowText: true,
         }),
@@ -412,13 +419,13 @@ describe('runClaudeCodeTurn', () => {
     const publish = vi.fn(async () => {});
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
     expect(results.map((r) => r.isError)).toEqual([false, false]);
-    expect(publish).toHaveBeenCalledWith(config);
-    expect(result.title).toBe('夜の森');
+    expect(publish).toHaveBeenCalledWith({ ...config, title });
+    expect(result.title).toBe(title);
     const pending = result.pendingQuestion as Question;
     expect(pending).toEqual({
       id: pending.id,
-      text: 'タイトルは？',
-      options: [{ label: '科学館ARツアー', value: 'a' }],
+      text: asking,
+      options: [{ label, value: 'a' }],
       multiple: false,
       allowText: true,
       image: false,
@@ -426,25 +433,28 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できました' });
   });
 
-  it('戻せない文字化けが残る質問・設定はエラーで返して出し直させる（設定の誤りとして数える）', async () => {
+  it('戻せない並び（途中が欠けた化け・ラテン文字の文）はエラーにせず、そのまま受け付ける', async () => {
     const results: { text: string; isError: boolean; stop: boolean }[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       yield init;
+      yield text('できましたãƒ');
+      results.push(await callTool('set_ar_config', { ...config, title: 'voilà—' }));
       results.push(
-        await callTool('ask_user', { ...question, options: [{ label: 'ツアãƒ', value: 'a' }] }),
+        await callTool('ask_user', {
+          ...question,
+          text: 'Café… にしますか？',
+          options: [{ label: 'ツアãƒ', value: 'a' }],
+        }),
       );
-      for (let i = 0; i < 5; i++) {
-        results.push(await callTool('set_ar_config', { ...config, title: 'ãƒ' }));
-      }
       yield success;
     });
     const publish = vi.fn(async () => {});
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-    expect(results[0]).toEqual({ text: MOJIBAKE_ERROR, isError: true, stop: false });
-    expect(results[1]).toEqual({ text: MOJIBAKE_ERROR, isError: true, stop: false });
-    expect(publish).not.toHaveBeenCalled();
-    expect(result.pendingQuestion).toBeNull();
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(results.map((r) => r.isError)).toEqual([false, false]);
+    expect(publish).toHaveBeenCalledWith({ ...config, title: 'voilà—' });
+    expect(result.pendingQuestion?.text).toBe('Café… にしますか？');
+    expect(result.pendingQuestion?.options).toEqual([{ label: 'ツアãƒ', value: 'a' }]);
+    expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できましたãƒ' });
   });
 
   it('質問への回答は、同じ会話に続けて送る', async () => {

@@ -1,11 +1,12 @@
+import { z } from 'zod';
+
 /**
  * Claude から届く文字列に、UTF-8 の文字を Windows-1252 として読んだ形の文字化け（「ツアー」→「ãƒ„ã‚¢ãƒ¼」）が
- * 混じることがある（アプリの外、Claude Code かモデルの側で起きる）。アプリの入口で元の文字に戻す
+ * 混じることがある（アプリの外、Claude Code かモデルの側で起きる）。アプリの入口で元の文字に戻す。
+ * 戻せない並び（途中が欠けたもの・化けていない文字列）はそのまま残す（正しいラテン文字の文と区別できないため）
  */
 
-export const MOJIBAKE_ERROR = '文字化けした文字が含まれています。正しい文字で出し直してください。';
-
-// UTF-8 に現れるのは 0xF4 まで（0xF5〜0xFF は使われないので、化けの始まりにも数えない）
+// UTF-8 に現れるのは 0xF4 まで（0xF5〜0xFF は使われない）
 const BYTE_OF = new Map<string | undefined, number>();
 {
   const cp1252 = new TextDecoder('windows-1252');
@@ -40,33 +41,25 @@ export function repairMojibake(text: string): string {
   return repaired;
 }
 
-// 2 バイトの始まり（0xC2〜0xDF）は続きが 1 つあれば必ず戻せるので、残り得るのは 3・4 バイトの始まりだけ
-const isLead = (byte: number | undefined) => byte !== undefined && byte >= 0xe0;
-const isContinuation = (byte: number | undefined) => byte !== undefined && byte <= 0xbf;
-
-/** 戻した後も化けの始まりと続きの組が残っているか（途中が欠けていて戻せなかった） */
-function hasBrokenMojibake(text: string): boolean {
-  const bytes = Array.from(text, (c) => BYTE_OF.get(c));
-  return bytes.some((byte, i) => isLead(byte) && isContinuation(bytes[i + 1]));
+/** 値の中の文字列をすべて戻す（入れ子の配列・オブジェクトも。文字列以外はそのまま） */
+export function repairStrings(value: unknown): unknown {
+  if (typeof value === 'string') return repairMojibake(value);
+  if (Array.isArray(value)) return value.map(repairStrings);
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, repairStrings(item)]),
+    );
+  }
+  return value;
 }
 
-type RepairResult = { ok: true; value: unknown } | { ok: false };
-
-/** ツールの引数の文字列をすべて戻す。戻せない化けが残れば ok: false（Claude に出し直させる） */
-export function repairInput(input: unknown): RepairResult {
-  let broken = false;
-  const walk = (value: unknown): unknown => {
-    if (typeof value === 'string') {
-      const repaired = repairMojibake(value);
-      if (hasBrokenMojibake(repaired)) broken = true;
-      return repaired;
-    }
-    if (Array.isArray(value)) return value.map(walk);
-    if (typeof value === 'object' && value !== null) {
-      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item)]));
-    }
-    return value;
-  };
-  const value = walk(input);
-  return broken ? { ok: false } : { ok: true, value };
+/**
+ * Agent SDK のツールに渡す shape の各項目を、文字化けを戻してから検証するようにする。
+ * SDK はハンドラを呼ぶ前にこの shape で引数を検証するため、そのままだと化けて長くなった文字列
+ * （1 文字が 3 文字になる）が文字数の上限で弾かれ、ハンドラで戻す前に落ちる
+ */
+export function repairingShape(shape: z.ZodRawShape): z.ZodRawShape {
+  return Object.fromEntries(
+    Object.entries(shape).map(([key, schema]) => [key, z.preprocess(repairStrings, schema)]),
+  );
 }

@@ -13,7 +13,7 @@ import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { formatAnswer } from './a2ui';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
-import { MOJIBAKE_ERROR, repairInput, repairMojibake } from './mojibake';
+import { repairMojibake, repairStrings } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
@@ -221,9 +221,7 @@ async function runTool(
     configError,
   });
   if (block.name === SET_AR_CONFIG) {
-    const input = repairInput(block.input);
-    if (!input.ok) return fail(MOJIBAKE_ERROR, true);
-    const parsed = parseAr360Config(input.value);
+    const parsed = parseAr360Config(repairStrings(block.input));
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
     const config = parsed.config;
     const missing = imageError(config, record.uploads);
@@ -383,18 +381,8 @@ export async function runTurn(
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       if (block.name === ASK_USER) {
-        const input = repairInput(block.input);
-        if (!input.ok) {
-          results.push({
-            type: 'tool_result',
-            tool_use_id: block.id,
-            is_error: true,
-            content: MOJIBAKE_ERROR,
-          });
-          continue;
-        }
         const question: Question | null =
-          questionId === null ? parseQuestion(block.id, input.value) : null;
+          questionId === null ? parseQuestion(block.id, repairStrings(block.input)) : null;
         if (question === null) {
           results.push({
             type: 'tool_result',

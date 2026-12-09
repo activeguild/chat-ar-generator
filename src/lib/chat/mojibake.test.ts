@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MOJIBAKE_ERROR, repairInput, repairMojibake } from './mojibake';
+import { z } from 'zod';
+import { repairingShape, repairMojibake, repairStrings } from './mojibake';
 
 /** UTF-8 のバイト列を Windows-1252 として読んだ形（仕様 R23 の文字化け）を作る */
 function garble(text: string): string {
@@ -24,6 +25,9 @@ describe('repairMojibake', () => {
   it('2 バイト・4 バイトの文字も戻す', () => {
     expect(repairMojibake(garble('é°ñ'))).toBe('é°ñ');
     expect(repairMojibake(garble('🎆と🌕'))).toBe('🎆と🌕');
+    // UTF-8 の最後の範囲（先頭のバイトが 0xF4）
+    const last = String.fromCodePoint(0x10fffd);
+    expect(repairMojibake(garble(last))).toBe(last);
   });
 
   it('化けていない文字列は変えない', () => {
@@ -38,7 +42,7 @@ describe('repairMojibake', () => {
   });
 });
 
-describe('repairInput', () => {
+describe('repairStrings', () => {
   it('入れ子の文字列をすべて戻し、文字列以外はそのまま残す', () => {
     const input = {
       text: garble('タイトルはどれ？'),
@@ -47,37 +51,36 @@ describe('repairInput', () => {
       count: 3,
       empty: null,
     };
-    expect(repairInput(input)).toEqual({
-      ok: true,
-      value: {
-        text: 'タイトルはどれ？',
-        options: [{ label: '科学館ARツアー', value: 'a' }],
-        multiple: false,
-        count: 3,
-        empty: null,
-      },
+    expect(repairStrings(input)).toEqual({
+      text: 'タイトルはどれ？',
+      options: [{ label: '科学館ARツアー', value: 'a' }],
+      multiple: false,
+      count: 3,
+      empty: null,
     });
   });
 
-  it('戻した後に化けが残る（途中が欠けている）なら失敗にする', () => {
-    expect(repairInput({ options: [{ label: 'ツアãƒ' }] })).toEqual({ ok: false });
-    expect(repairInput(['Ã©', 'ã‚'])).toEqual({ ok: false });
+  it('戻せない並び（途中が欠けた化け・化けていないラテン文字の文）はそのまま残す', () => {
+    const input = ['ツアãƒ', 'Café…', 'café’s menu', 'voilà—', 'à€x', 'ô¿A'];
+    expect(repairStrings(input)).toEqual(input);
+  });
+});
+
+describe('repairingShape', () => {
+  const shape = { title: z.string().max(4), tags: z.array(z.string().max(2)), count: z.number() };
+
+  it('化けを戻してから検証する（化けたままなら文字数の上限を超える文字列も通る）', () => {
+    const input = { title: garble('夜の森へ'), tags: [garble('星空')], count: 1 };
+    expect(z.object(shape).safeParse(input).success).toBe(false);
+    expect(z.object(repairingShape(shape)).parse(input)).toEqual({
+      title: '夜の森へ',
+      tags: ['星空'],
+      count: 1,
+    });
   });
 
-  it('3・4 バイトの始まりの文字（0xE0〜0xF4）と続きの文字（0x80〜0xBF）の組だけを残った化けとみなす', () => {
-    // À は 0xC0・Á は 0xC1（始まりにならない）、õ は 0xF5（同じ）、À の後の A・À は続きにならない
-    for (const text of ['Á€', 'õ€', 'À€', 'éA', 'éÀ', 'é', '€é']) {
-      expect(repairInput(text)).toEqual({ ok: true, value: text });
-    }
-    // à は 0xE0 / ô は 0xF4 / ¿ は 0xBF / € は 0x80（どれも組として不完全なまま残る）
-    for (const text of ['à€x', 'ô¿A', 'ã€x', 'é€']) {
-      expect(repairInput(text)).toEqual({ ok: false });
-    }
-  });
-
-  it('出し直しを求める文言', () => {
-    expect(MOJIBAKE_ERROR).toBe(
-      '文字化けした文字が含まれています。正しい文字で出し直してください。',
-    );
+  it('戻した後も上限を超えれば、元の検証どおりに弾く', () => {
+    const input = { title: garble('夜の森へ行こう'), tags: [], count: 1 };
+    expect(z.object(repairingShape(shape)).safeParse(input).success).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ import {
   uploadNotice,
 } from './agent';
 import { editBubble, editMessage } from './edit';
-import { MOJIBAKE_ERROR, repairInput, repairMojibake } from './mojibake';
+import { repairingShape, repairMojibake } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
 
@@ -178,12 +178,11 @@ export async function runClaudeCodeTurn(
   const askUser = deps.sdk.tool(
     ASK_USER,
     TOOLS[0]?.description as string,
-    QuestionInput.shape,
+    // 文字化けは SDK の検証（shape）の中で戻すので、ハンドラには戻した値が届く
+    repairingShape(QuestionInput.shape),
     async (args) => {
       if (asked) return error(ONE_QUESTION);
-      const input = repairInput(args);
-      if (!input.ok) return error(MOJIBAKE_ERROR);
-      const question = parseQuestion(randomUUID(), input.value);
+      const question = parseQuestion(randomUUID(), args);
       if (question === null) return error(BAD_QUESTION);
       asked = true;
       record.pendingQuestion = question;
@@ -202,11 +201,9 @@ export async function runClaudeCodeTurn(
   const setArConfig = deps.sdk.tool(
     SET_AR_CONFIG,
     TOOLS[1]?.description as string,
-    Ar360ConfigSchema.shape,
+    repairingShape(Ar360ConfigSchema.shape),
     async (args) => {
-      const input = repairInput(args);
-      if (!input.ok) return configError(MOJIBAKE_ERROR);
-      const parsed = parseAr360Config(input.value);
+      const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
       const config = parsed.config;
       const missing = imageError(config, record.uploads);

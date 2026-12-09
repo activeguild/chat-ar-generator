@@ -22,7 +22,6 @@ import {
   WITHDRAWN,
 } from './agent';
 import { editMessage } from './edit';
-import { MOJIBAKE_ERROR } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { TOOLS } from './tools';
 
@@ -722,28 +721,32 @@ describe('runTurn', () => {
     expect(result.timeline.filter((t) => t.kind === 'question')).toHaveLength(1);
   });
 
-  it('Claude から届いた質問・設定・発言の文字化けは元の文字に戻す（会話の記録は届いたまま）', async () => {
+  it('Claude から届いた質問・設定・発言の文字化けは、元の文字に戻してから検証する（会話の記録は届いたまま）', async () => {
     const publish = vi.fn(async () => {});
+    // どれも化けたままなら上限（タイトル 40・選択肢 40・質問 200 文字）を超え、戻せば収まる長さ
+    const title = 'プラネタリウム展示ツアー体験会へようこそ';
+    const label = 'プラネタリウム展示ツアー体験会';
+    const question = 'どれにしますか'.repeat(10);
     const garbledAsk = tool('t1', 'ask_user', {
-      text: garble('タイトルは？'),
-      options: [{ label: garble('科学館ARツアー'), value: 'a' }],
+      text: garble(question),
+      options: [{ label: garble(label), value: 'a' }],
       multiple: false,
       allowText: true,
     });
     const { deps: d } = deps(
       [
-        message([tool('c', 'set_ar_config', { ...config, title: garble('夜の森') })], 'tool_use'),
+        message([tool('c', 'set_ar_config', { ...config, title: garble(title) })], 'tool_use'),
         message([text(garble('できました')), garbledAsk], 'tool_use'),
       ],
       publish,
     );
     const result = await runTurn(project(), { kind: 'start' }, d);
-    expect(publish).toHaveBeenCalledWith(config);
-    expect(result.title).toBe('夜の森');
+    expect(publish).toHaveBeenCalledWith({ ...config, title });
+    expect(result.title).toBe(title);
     expect(result.pendingQuestion).toEqual({
       id: 't1',
-      text: 'タイトルは？',
-      options: [{ label: '科学館ARツアー', value: 'a' }],
+      text: question,
+      options: [{ label, value: 'a' }],
       multiple: false,
       allowText: true,
       image: false,
@@ -755,36 +758,31 @@ describe('runTurn', () => {
     });
   });
 
-  it('戻せない文字化けが残る質問・設定はエラーにして出し直させる（設定の誤りとして数える）', async () => {
+  it('戻せない並び（途中が欠けた化け・ラテン文字の文）はエラーにせず、そのまま受け付ける', async () => {
     const publish = vi.fn(async () => {});
-    const { deps: d, calls } = deps(
+    const { deps: d } = deps(
       [
         message(
           [
+            text('できましたãƒ'),
+            tool('c', 'set_ar_config', { ...config, title: 'voilà—' }),
             tool('t1', 'ask_user', {
-              text: 'タイトルは？',
+              text: 'Café… にしますか？',
               options: [{ label: 'ツアãƒ', value: 'a' }],
               multiple: false,
               allowText: false,
             }),
-            tool('c', 'set_ar_config', { ...config, title: '夜の森ãƒ' }),
           ],
           'tool_use',
-        ),
-        ...Array.from({ length: 4 }, () =>
-          message([tool('c', 'set_ar_config', { ...config, title: 'ãƒ' })], 'tool_use'),
         ),
       ],
       publish,
     );
     const result = await runTurn(project(), { kind: 'start' }, d);
-    expect(calls[1]?.messages.at(-1)?.content).toEqual([
-      { type: 'tool_result', tool_use_id: 't1', is_error: true, content: MOJIBAKE_ERROR },
-      { type: 'tool_result', tool_use_id: 'c', is_error: true, content: MOJIBAKE_ERROR },
-    ]);
-    expect(publish).not.toHaveBeenCalled();
-    expect(result.pendingQuestion).toBeNull();
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(publish).toHaveBeenCalledWith({ ...config, title: 'voilà—' });
+    expect(result.pendingQuestion?.text).toBe('Café… にしますか？');
+    expect(result.pendingQuestion?.options).toEqual([{ label: 'ツアãƒ', value: 'a' }]);
+    expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できましたãƒ' });
   });
 
   it('認証情報が無い・認証に失敗したときは設定方法を伝え、再送できるようにする', async () => {
