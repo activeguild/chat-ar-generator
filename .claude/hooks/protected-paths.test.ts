@@ -1,7 +1,35 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { isProtectedPath, PROTECTED_PATHS } from './protected-paths.ts';
+import { isLocalOnlyProtectedPath, isProtectedPath, PROTECTED_PATHS } from './protected-paths.ts';
+
+describe('isLocalOnlyProtectedPath（PR の差分に出ず、CI で承認できない保護対象）', () => {
+  it.each([
+    '.claude/settings.local.json',
+    '/repo/.claude/settings.local.json',
+    '.claude/verification',
+    '.claude/verification/',
+    '.claude/verification/runs.jsonl',
+    '/repo/.claude/verification/runs.jsonl',
+  ])('%s は対象', (path) => {
+    expect(isLocalOnlyProtectedPath(path)).toBe(true);
+    expect(isProtectedPath(path)).toBe(true);
+  });
+
+  it.each([
+    '.claude/settings.json',
+    '.claude/settings.local.json.bak',
+    '.claude/settings.local.jsonx',
+    '.claude/verificationx/a',
+    'x.claude/verification/a',
+    'x.claude/settings.local.json',
+    '.claude/hooks/a.ts',
+    'settings.local.json',
+    'verification/runs.jsonl',
+  ])('%s は対象外', (path) => {
+    expect(isLocalOnlyProtectedPath(path)).toBe(false);
+  });
+});
 
 describe('protected-paths', () => {
   it('一覧は正規表現の配列で、1 件以上ある', () => {

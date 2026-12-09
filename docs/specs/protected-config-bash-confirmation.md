@@ -12,18 +12,21 @@
 
 ## 要件
 
-- R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない
+- R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない。ただし R4 のパスを含むコマンドは除く
 - R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す
 - R3: 保護対象への Bash の書き込みはローカルでは止めない。保護対象を含む PR は、CI の `protected-files` ジョブが `harness-change-approved` ラベルが付くまで落とす（既存の仕組みのまま）
+- R4: PR の差分に出ないため CI で承認できない保護対象（`.claude/verification/` 配下と `.claude/settings.local.json`）は、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す
 
 ## 受入基準
 
-- R1 正常: 【前提】保護フックが有効 【操作】Bash で `node scripts/rewrite.ts`・`git add .claude/hooks/protect-config-files.ts`・`sed -i 's/a/b/' biome.json` を実行しようとする 【期待】保護フックは何も出さない（Bash のフックとして登録されていない）
+- R1 正常: 【前提】保護フックが有効 【操作】Bash で `node scripts/rewrite.ts`・`git add .claude/hooks/protect-config-files.ts`・`sed -i 's/a/b/' biome.json` を実行しようとする 【期待】保護フックは何も出さない
 - R1 異常: 【前提】保護フックを Bash の入力で直接起動する 【操作】`{"tool_input":{"command":"sed -i s/a/b/ biome.json"}}` を渡す 【期待】stdout は空、exit 0
 - R2 正常: 【前提】保護フックが有効 【操作】Edit で `biome.json` を変更しようとする 【期待】`permissionDecision: ask` と理由「品質ゲートの設定ファイルです…」が出る
 - R2 異常: 【前提】保護フックが有効 【操作】Edit で `src/a.ts` を変更しようとする 【期待】何も出さない
 - R3 正常: 【前提】PR の差分に `.claude/hooks/protect-config-files.ts` が含まれ、`harness-change-approved` ラベルが付いている 【操作】CI の `protected-files` ジョブが動く 【期待】成功する
 - R3 異常: 【前提】同じ差分で、ラベルが付いていない 【操作】CI の `protected-files` ジョブが動く 【期待】失敗し、保護対象のファイル名を出す
+- R4 正常: 【前提】保護フックが有効 【操作】Bash で `echo x >> .claude/verification/runs.jsonl`、`echo {} > .claude/settings.local.json` を実行しようとする 【期待】`permissionDecision: ask` が出る
+- R4 異常: 【前提】保護フックが有効 【操作】Bash で `cat .claude/settings.local.json.bak`、`ls .claude/verificationx`、`pnpm verify` を実行しようとする 【期待】何も出さない（パスが一致しない・パスを含まない）
 
 ## やらないこと
 
@@ -39,6 +42,7 @@
 | 1   | 確認をどこまで外すか（Bash だけ / Edit・Write も / `sed -i` などの `ask` も） | Bash の確認だけ外す | ユーザー・2026-12-09 |
 | 2   | Bash の判定のコード（`bashTouchesProtected`）を残すか | 消す（使われないコードを残さない。必要になれば git の履歴から戻せる） | Claude が決定（未使用コードはカバレッジ・ミューテーションの対象を無駄に増やす）・2026-12-09 |
 | 3   | この環境では sandbox が動いておらず（bubblewrap が無い）、Bash の確認を外すと保護対象への Bash の書き込みをローカルで止めるものが無くなる。それでも外すか | 外す。保護対象の変更は CI の `protected-files` とラベルで人が承認する | ユーザー・2026-12-09 |
+| 4   | PR の差分に出ず CI で止められない `.claude/verification/` と `.claude/settings.local.json` への Bash の書き込みをどう扱うか | この 2 つだけ Bash でも確認を出す | ユーザー・2026-12-09 |
 
 ## 未決事項
 

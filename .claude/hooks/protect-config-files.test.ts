@@ -108,13 +108,44 @@ describe('protect-config-files', () => {
 
   // 保護対象への Bash の書き込みは、CI の protected-files（PR のラベル）で人が承認する
   describe('Bash', () => {
+    const bash = (command: unknown) => JSON.stringify({ tool_input: { command } });
+
     it.each([
       "sed -i 's/a/b/' biome.json",
       'echo x > scripts/check.ts',
       'node scripts/rewrite.ts',
       'git add .claude/hooks/protect-config-files.ts',
-    ])('保護対象のパスを含むコマンド（%s）でも確認を挟まない', (command) => {
-      expect(isProtected(JSON.stringify({ tool_input: { command } }))).toBe(false);
+      'cat .claude/settings.json',
+      'ls .claude/verificationx',
+      'cat .claude/settings.local.json.bak',
+      'pnpm verify',
+      '',
+    ])('CI で承認できる保護対象や、保護対象でないコマンド（%s）は確認を挟まない', (command) => {
+      expect(isProtected(bash(command))).toBe(false);
+    });
+
+    it.each([
+      'echo x >> .claude/verification/runs.jsonl',
+      'rm -rf .claude/verification',
+      "echo '{}' > .claude/settings.local.json",
+      'cat a|tee .claude/settings.local.json',
+      'cp a "$PWD/.claude/settings.local.json"',
+      "node -e \"require('fs').writeFileSync('.claude/settings.local.json','{}')\"",
+      'cat .claude/verification/runs.jsonl',
+      'A=.claude/settings.local.json',
+      'x;cat .claude/settings.local.json',
+      'x&cat .claude/settings.local.json',
+      'x<.claude/settings.local.json',
+      '(cat .claude/settings.local.json)',
+      'echo `cat .claude/settings.local.json`',
+      'f(a,.claude/settings.local.json)',
+      'echo\t.claude/settings.local.json',
+    ])('CI で承認できない保護対象のパスを含むコマンド（%s）は確認を挟む', (command) => {
+      expect(isProtected(bash(command))).toBe(true);
+    });
+
+    it('command が文字列でなければ通す', () => {
+      expect(isProtected(bash(['rm .claude/settings.local.json']))).toBe(false);
     });
   });
 
@@ -136,7 +167,19 @@ describe('protect-config-files', () => {
       expect(ASK_REASON).toContain('品質ゲートの設定ファイル');
     });
 
-    it('Bash のコマンドには何も出さない', async () => {
+    it('Bash で CI に載らない保護対象に触れるときは ask を出す', async () => {
+      const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+      await load(
+        JSON.stringify({ tool_input: { command: 'echo {} > .claude/settings.local.json' } }),
+      );
+
+      expect(
+        JSON.parse(String(stdout.mock.calls[0]?.[0])).hookSpecificOutput.permissionDecision,
+      ).toBe('ask');
+    });
+
+    it('Bash で CI に載る保護対象に触れるときは何も出さない', async () => {
       const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
 
       await load(JSON.stringify({ tool_input: { command: 'sed -i s/a/b/ biome.json' } }));

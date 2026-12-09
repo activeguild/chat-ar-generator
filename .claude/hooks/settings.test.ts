@@ -86,10 +86,10 @@ describe('.claude/settings.json の保護フック', () => {
       env: env(dir),
     });
 
-  // Bash は対象外。保護対象への Bash の書き込みは、CI の protected-files（PR のラベル）で人が承認する
-  it('Edit / Write / MultiEdit / NotebookEdit で protect-config-files を実行し、Bash では実行しない', () => {
+  // Bash も登録する（CI で承認できない保護対象への書き込みだけを確認するため）
+  it('Edit / Write / MultiEdit / NotebookEdit と Bash のすべてで protect-config-files を実行する', () => {
     const matchers = protectEntries.flatMap((entry) => entry.matcher.split('|')).sort();
-    expect(matchers).toEqual(['Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
+    expect(matchers).toEqual(['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
   });
 
   it('保護フックが動かないとき（node の起動失敗など）は、確認なしで通さず止める（exit 2）', () => {
@@ -98,10 +98,15 @@ describe('.claude/settings.json の保護フック', () => {
     expect(result.stderr).toContain('フックを実行できません');
   });
 
-  it('保護対象の Edit で ask を返し、保護対象でないファイルと Bash のコマンドには何も返さない', () => {
-    const result = runProtect({ file_path: 'biome.json' });
-    expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
+  it('保護対象の Edit と、CI で承認できない保護対象に触れる Bash で ask を返し、それ以外には何も返さない', () => {
+    for (const input of [
+      { file_path: 'biome.json' },
+      { command: 'echo {} > .claude/settings.local.json' },
+    ]) {
+      const result = runProtect(input);
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
+    }
     expect(runProtect({ file_path: 'src/a.ts' }).stdout).toBe('');
     const bash = runProtect({ command: "sed -i 's/a/b/' biome.json" });
     expect(bash.status).toBe(0);
