@@ -119,6 +119,9 @@ describe('protect-config-files', () => {
   describe('Bash', () => {
     const bash = (command: unknown) => JSON.stringify({ tool_input: { command } });
 
+    // このブロックの「確認を挟まない」ケースは、読み取りだけのコマンド（cat・ls など）にすると
+    // 「Bash の読み取りだけのコマンド」の判定で必ず通り、パスの判定を確かめなくなる。書き込むコマンド（cp）で書く
+
     it.each([
       "sed -i 's/a/b/' biome.json",
       'echo x > scripts/check.ts',
@@ -288,8 +291,6 @@ describe('protect-config-files', () => {
     });
   });
 
-  // 上の「確認を挟まない」ケースは、読み取りだけのコマンド（cat・ls など）にすると下の R6 で必ず通り、
-  // パスの判定を確かめなくなる。書き込むコマンド（cp）で書く
   // 読み取りだけのコマンドは、コミット前から効く保護対象のパスを含んでも確認を挟まない（仕様書の R6）
   describe('Bash の読み取りだけのコマンド', () => {
     const bash = (command: string) => JSON.stringify({ tool_input: { command } });

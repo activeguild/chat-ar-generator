@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { isReadOnlyCommand } from './read-only-command.ts';
 
 describe('isReadOnlyCommand', () => {
-  describe('Issue #23 の例', () => {
+  describe('実際に確認が出て作業が止まったコマンドの例', () => {
     it.each([
       'cat .claude/skills/create-pr/SKILL.md',
       'git show origin/main:.claude/hooks/protected-paths.ts | head -80',
@@ -108,6 +108,11 @@ describe('isReadOnlyCommand', () => {
       'sort --out=.claude/settings.json x',
       'sort --compress-program=sh x',
       'sort --compress=sh x',
+      // -T は、指定したディレクトリに一時ファイルを書く
+      'sort -T .claude/hooks x',
+      'sort -nT .claude/hooks x',
+      'sort --temporary-directory=.claude/hooks x',
+      'sort --temp=.claude/hooks x',
       "sed -n '1w .claude/x' CLAUDE.md",
       "sed -n '1e rm x' CLAUDE.md",
       'sed -n 1p -i CLAUDE.md',
@@ -152,6 +157,7 @@ describe('isReadOnlyCommand', () => {
       // 禁止のオプションの先頭部分でない
       'git log --oneline -- CLAUDE.md',
       'sort --numeric-sort x',
+      'sort -t, -k2 x',
       // git grep 以外の O・sort 以外の o
       'git log -O x -- CLAUDE.md',
       'grep -o x CLAUDE.md',

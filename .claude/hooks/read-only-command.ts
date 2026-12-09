@@ -85,7 +85,15 @@ const COMMANDS = new Map<string, Check>([
   // --pre と --hostname-bin は、指定した実行ファイルを起動する
   ['rg', noLongOption(['--pre', '--hostname-bin'])],
   ['find', (args) => args.every((arg) => !FIND_ACTIONS.has(arg))],
-  ['sort', all(noShortOption('o'), noLongOption(['--output', '--compress-program']))],
+  // -o は出力先、-T は一時ファイルの置き場所に書く。--compress-program は指定したコマンドを起動する
+  [
+    'sort',
+    all(
+      noShortOption('o'),
+      noShortOption('T'),
+      noLongOption(['--output', '--compress-program', '--temporary-directory']),
+    ),
+  ],
   [
     'sed',
     ([flag, script, ...files]) =>
