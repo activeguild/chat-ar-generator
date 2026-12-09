@@ -6,10 +6,11 @@
 // .claude 配下の保護対象（ハーネス）と .claude そのものは、Bash で書き換えるとコミットしなくても今のセッションで効き、
 // 戻せば PR の差分にも出ないので、CI のラベルでは承認しきれない。Bash でも確認を挟む（isBashGuardedPath）。
 // .claude そのもの（消す・退避すると、フックと settings.json がまとめて効かなくなる）は、
-// Edit / Write の対象にも CI の差分にもならないので PROTECTED_PATHS には入れない
+// Edit / Write の対象にも CI の差分にもならないので PROTECTED_PATHS には入れない。
+// 直後の段が glob（`.claude/*`・`.claude/?ooks`・`.claude/[h]ooks`）のものも、配下をまとめて指しうるので .claude そのものと同じに扱う
 const CLAUDE_HARNESS_PATH =
   /(^|\/)\.claude\/(settings(\.local)?\.json$|(hooks|agents|skills|rules|verification)(\/|$))/i;
-const CLAUDE_DIR = /(^|\/)\.claude\/?$/i;
+const CLAUDE_DIR = /(^|\/)\.claude(\/?$|\/[*?[])/i;
 
 export const PROTECTED_PATHS: RegExp[] = [
   /(^|\/)vitest\.config\.ts$/i,

@@ -32,12 +32,19 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
 
   // .claude ディレクトリそのもの（消す・退避すると、フックと settings.json がまとめて効かなくなる）。
   // ディレクトリは Edit / Write の対象にも CI の差分にもならないので、isProtectedPath には入れない
-  it.each(['.claude', '.claude/', '/repo/.claude', '.CLAUDE'])(
-    '%s（ディレクトリ）は対象',
-    (path) => {
-      expect(isBashGuardedPath(path)).toBe(true);
-    },
-  );
+  // 直後の段が glob（*・?・[）なら、.claude 配下をまとめて指しうるので .claude そのものと同じに扱う
+  it.each([
+    '.claude',
+    '.claude/',
+    '/repo/.claude',
+    '.CLAUDE',
+    '.claude/*',
+    '.claude/?ooks',
+    '.claude/[h]ooks',
+    '/repo/.Claude/*/a.ts',
+  ])('%s（ディレクトリ）は対象', (path) => {
+    expect(isBashGuardedPath(path)).toBe(true);
+  });
 
   it.each([
     '.claudex',
@@ -60,6 +67,10 @@ describe('isBashGuardedPath（Bash でも確認を挟む保護対象。コミッ
     'hooks/a.ts',
     'scripts/a.ts',
     'package.json',
+    // 名前の途中の glob は対象外（決定事項 5）
+    '.claude/h*',
+    '.claude/a?',
+    'x.claude/*',
   ])('%s は対象外', (path) => {
     expect(isBashGuardedPath(path)).toBe(false);
   });

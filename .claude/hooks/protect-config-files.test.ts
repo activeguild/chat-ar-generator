@@ -211,6 +211,74 @@ describe('protect-config-files', () => {
     it('command が文字列でなければ通す', () => {
       expect(isProtected(bash(['rm .claude/settings.local.json']))).toBe(false);
     });
+
+    // コードポイントの上限（0x10FFFF）を超える値は文字に戻せない。例外でフックが止まらず、ほかの判定は続ける
+    it.each(["echo $'\\U0010FFFF'", "echo $'\\U00110000'", "echo $'\\UFFFFFFFF'"])(
+      '文字に戻せない値も含むコマンド（%s）は、例外を投げずに確認なしで通す',
+      (command) => {
+        expect(isProtected(bash(command))).toBe(false);
+      },
+    );
+
+    it("文字に戻せない値の後ろにある保護対象のパスも検出する（$'\\U00110000'; rm -rf .claude）", () => {
+      expect(isProtected(bash("echo $'\\U00110000'; rm -rf .claude"))).toBe(true);
+    });
+
+    // フックの timeout は 5 秒。base64 の塊のような、区切りの無い長いトークンで時間切れにならない
+    it.each([
+      `echo ${'A'.repeat(200_000)} ; rm -rf .claude`,
+      `cat ${'a/../'.repeat(40_000)}.claude/settings.json`,
+    ])('長いトークンを含むコマンドも 1 秒未満で判定する（%#）', (command) => {
+      const started = performance.now();
+      expect(isProtected(bash(command))).toBe(true);
+      expect(performance.now() - started).toBeLessThan(1000);
+    });
+
+    it.each(['cd .claude/..', 'cat ../src/a.ts'])(
+      '.. で .claude の外に出るコマンド（%s）は確認を挟まない',
+      (command) => {
+        expect(isProtected(bash(command))).toBe(false);
+      },
+    );
+
+    it.each([
+      'echo x > .claude/hooks/..x/a.ts',
+      'echo x > .claude/hooks/.x',
+      'cat ../.claude/settings.json',
+    ])('. や .. で始まる名前・先頭の ..（%s）は、保護対象の中として確認を挟む', (command) => {
+      expect(isProtected(bash(command))).toBe(true);
+    });
+
+    it.each([
+      'rm -rf .claude/*',
+      'mv .claude/* /tmp/x',
+      'rm -rf .claude/?ooks',
+      'rm -rf .claude/[h]ooks',
+      'rm -rf .claude/*/a.ts',
+    ])(
+      '.claude/ の直後の段が glob のコマンド（%s）は、.claude そのものとして確認を挟む',
+      (command) => {
+        expect(isProtected(bash(command))).toBe(true);
+      },
+    );
+
+    it.each([
+      'curl -o.claude/settings.json http://example.com',
+      'git -C.claude status',
+      'tar -xf a.tar -C.claude/hooks',
+      'sort -o.CLAUDE/rules/a.md a',
+    ])('短いオプションの直後に続けたパス（%s）も確認を挟む', (command) => {
+      expect(isProtected(bash(command))).toBe(true);
+    });
+
+    it.each([
+      'cat foo/-x.claude/settings.json',
+      'cat --.claude/settings.json',
+      'cat -1.claude/settings.json',
+      'cat -ox.claude/settings.json',
+    ])('短いオプション（- と英字 1 文字）でないもの（%s）は外さない', (command) => {
+      expect(isProtected(bash(command))).toBe(false);
+    });
   });
 
   describe('フックとしての実行', () => {

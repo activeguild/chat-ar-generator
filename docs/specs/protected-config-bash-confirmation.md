@@ -15,8 +15,8 @@
 - R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない。ただし R4 のパスを含むコマンドは除く
 - R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す。パスに `//`・`/./`・`x/..` を挟んでも同じファイルとして判定する
 - R3: 保護対象への Bash の書き込みはローカルでは止めない。保護対象を含む PR は、CI の `protected-files` ジョブが `harness-change-approved` ラベルが付くまで落とす（既存の仕組みのまま）
-- R4: `.claude` 配下の保護対象すべて（`.claude/settings.json`・`.claude/settings.local.json`・`.claude/hooks/`・`.claude/agents/`・`.claude/skills/`・`.claude/rules/`・`.claude/verification/` 配下）と `.claude` そのものは、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す。これらは Bash で書き換えるとコミットしなくても今のセッションで効き、戻せば PR の差分にも出ない（`verification` は gitignore 済みでそもそも出ない）ため、CI のラベルでは承認しきれない。シェルが同じパスとして解釈する書き方（引用符（`$'…'`・`$"…"` を含む）・`$'\x73'` のような `$'…'` の中のエスケープ・バックスラッシュ・行継続を挟む、`//`・`/./`・`x/..`・末尾の `/.` を挟む）も検出する。`.claude` ディレクトリそのもの（`rm -rf .claude`・`mv .claude …`・`cd .claude`）も対象にする
-- R5: 保護対象の判定（Edit / Write の判定と、R4 の判定）は大文字・小文字を区別しない（macOS など、区別しないファイルシステムでは同じファイルを指す）。一覧を共有する CI の `protected-files` の判定も同じく区別しなくなる
+- R4: `.claude` 配下の保護対象すべて（`.claude/settings.json`・`.claude/settings.local.json`・`.claude/hooks/`・`.claude/agents/`・`.claude/skills/`・`.claude/rules/`・`.claude/verification/` 配下）と `.claude` そのものは、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す。これらは Bash で書き換えるとコミットしなくても今のセッションで効き、戻せば PR の差分にも出ない（`verification` は gitignore 済みでそもそも出ない）ため、CI のラベルでは承認しきれない。シェルが同じパスとして解釈する書き方（引用符（`$'…'`・`$"…"` を含む）・`$'\x73'` のような `$'…'` の中のエスケープ・バックスラッシュ・行継続を挟む、`//`・`/./`・`x/..`・末尾の `/.` を挟む）も検出する。`.claude` ディレクトリそのもの（`rm -rf .claude`・`mv .claude …`・`cd .claude`）と、`.claude/` の直後の段が glob（`*`・`?`・`[`）で始まるもの（`rm -rf .claude/*`）も対象にする。短いオプションの直後に空白なしで続けたパス（`curl -o.claude/settings.json`・`git -C.claude`）も検出する。区切りの無い長いトークンや、文字に戻せない `$'…'` のエスケープ（`$'\U110000'`）を含むコマンドでも、フックは時間切れ・例外にならずに判定する
+- R5: 保護対象の判定（Edit / Write の判定と、R4 の判定）は大文字・小文字を区別しない（macOS など、区別しないファイルシステムでは同じファイルを指す）。一覧を共有する CI の `protected-files` の判定も同じく区別しなくなる（CI はベースのブランチの判定を使うので、`main` にマージした後の PR から効く）
 
 ## 受入基準
 
@@ -35,6 +35,9 @@
 - R4 正常（`.claude` そのもの）: 【前提】保護フックが有効 【操作】Bash で `rm -rf .claude`、`mv .claude /tmp/x` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R4 正常（末尾の `/.`・`$'…'` の中のエスケープ・skills・agents・rules）: 【前提】保護フックが有効 【操作】Bash で `cd .claude/.`、`echo {} > .claude/$'\x73'ettings.json`、`cat .claude/rules/security.md`、`echo x > .claude/agents/qa-runner.md` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R4 異常（`..` で外に出る）: 【前提】保護フックが有効 【操作】Bash で `cat .claude/hooks/../../src/a.md`、`ls .claudex` を実行しようとする 【期待】何も出さない
+- R4 正常（`.claude/*`・短いオプション）: 【前提】保護フックが有効 【操作】Bash で `rm -rf .claude/*`、`curl -o.claude/settings.json http://example.com`、`git -C.claude status` を実行しようとする 【期待】`permissionDecision: ask` が出る
+- R4 異常（名前の途中の glob・短いオプションでない）: 【前提】保護フックが有効 【操作】Bash で `ls .claude/h*`（決定事項 5）、`cat foo/-x.claude/settings.json` を実行しようとする 【期待】何も出さない
+- R1・R4 異常（フックが止まらない）: 【前提】保護フックを Bash の入力で直接起動する 【操作】`echo AAAA…(200,000 字) ; rm -rf .claude` と、`echo $'\U00110000'` を渡す 【期待】前者は 1 秒未満で `permissionDecision: ask`、後者は stdout が空で exit 0
 - R2 正常（表記の揺れ）: 【前提】保護フックが有効 【操作】Edit で `/repo/.claude//settings.json`、`/repo/.claude/rules/../settings.json` を変更しようとする 【期待】`permissionDecision: ask` が出る
 - R5 正常: 【前提】保護フックが有効 【操作】Edit で `Biome.json`・`.CLAUDE/Settings.json` を変更しようとする／Bash で `echo {} > .claude/SETTINGS.local.json`・`echo x > .CLAUDE/hooks/a.ts` を実行しようとする 【期待】`permissionDecision: ask` が出る
 - R5 異常: 【前提】保護フックが有効 【操作】Edit で `CLAUDE.md.bak`・`XCODEOWNERS` を変更しようとする 【期待】何も出さない（大文字・小文字を無視しても一致しない）
@@ -44,7 +47,7 @@
 - Edit / Write での確認（フックと `settings.json` の `ask` の `Edit(...)`）は外さない
 - `settings.json` の `ask` の `sed -i` / `perl -i` / `tee` は外さない
 - sandbox の設定（`denyWrite` の範囲や、実行環境の bubblewrap の導入）は変えない
-- R4 で、パスを文字列に出さない書き方（glob・変数・ブレース展開で名前の途中を分ける）は検出しない（文字列の検査の限界として受け入れる）
+- R4 で、パスを文字列に出さない書き方（名前の途中の glob・変数・ブレース展開で名前の途中を分ける）と、間接の経路（書き換えるスクリプトをファイルに書いてから実行する、`git apply`・`patch`・`git checkout <ブランチ>`・`git stash pop` で `.claude` 配下をまとめて変える）は検出しない（文字列の検査の限界として受け入れる）
 - `.claude/settings.local.json` を `.gitignore` に足すことはしない
 - 破壊的コマンドのフック（`block-destructive-commands.ts`）・CI の `protected-files` ジョブは変えない
 
@@ -66,6 +69,11 @@
 | 12  | QA の指摘: 行継続（`\` と改行）でパスを分けるとすり抜ける | R4 の「バックスラッシュを挟む書き方」に当たるので直す | Claude が決定（仕様どおりにする修正）・2026-12-09 |
 | 13  | コードレビューの指摘: 末尾の `/.`（`cd .claude/.`）と `$'…'` の中のエスケープ（`$'\x73'ettings.json`）でもすり抜ける | 両方とも検出する | Claude が決定（R4 どおりにする修正）・2026-12-09 |
 | 14  | コードレビューの指摘: `.claude/skills/`・`.claude/agents/`・`.claude/rules/` も、Bash で書き換えるとコミットせずに次の呼び出しから効き、戻せば PR に出ない。Bash で確認を出す対象に入れるか | 入れる（`.claude` 配下の保護対象すべてを対象にする） | ユーザー・2026-12-09 |
+| 15  | QA の指摘: 区切りの無い長いトークン（80,000 字）でフックが timeout の 5 秒を超え、`$'\U110000'` で例外を投げて Bash が止まる | 段に分けて 1 回で畳む正規化にし、0x10FFFF を超える値は文字に戻さず残す | Claude が決定（R1・R4 どおりにする修正）・2026-12-09 |
+| 16  | QA の指摘: `rm -rf .claude/*` は hooks・settings.json・rules をまとめて消すが、確認が出ない | `.claude/` の直後の段が glob で始まるものも `.claude` そのものとして確認を出す（名前の途中の glob は決定事項 5 のとおり対象外） | ユーザー・2026-12-09 |
+| 17  | QA の指摘: `curl -o.claude/settings.json`・`git -C.claude` のように、短いオプションの直後に続けたパスが検出されない | 検出する（`-` と英字 1 文字で始まるトークンは、その 2 文字を外した残りも判定する） | ユーザー・2026-12-09 |
+| 18  | QA の指摘: スクリプトファイル経由・`git apply` などの間接の経路が、やらないことに書かれていない | やらないことに書く（決定事項 5 と同じ理由で検出しない） | Claude が決定（文書の補足）・2026-12-09 |
+| 19  | QA の指摘: R5 の CI への効果は、CI がベースのブランチの判定を使うので、マージ後の PR から | R5 に書き足す | Claude が決定（文書の補足）・2026-12-09 |
 
 ## 未決事項
 
@@ -77,3 +85,4 @@
 - 2026-12-09 コードレビューを受けて R4 の対象を広げ、R5 を追加（決定事項 6〜8）
 - 2026-12-09 QA を受けて R2・R4 の表記の揺れと `.claude` そのものを足す（決定事項 9〜12）
 - 2026-12-09 コードレビュー 2 周目を受けて R4 の対象を `.claude` 配下の保護対象すべてに広げ、末尾の `/.` と `$'…'` の中のエスケープを足す（決定事項 13・14）
+- 2026-12-09 QA を受けて、長いトークン・文字に戻せないエスケープでフックが止まらないようにし、`.claude/*` と短いオプションの直後のパスを足す（決定事項 15〜19）

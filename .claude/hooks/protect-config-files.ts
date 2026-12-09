@@ -4,7 +4,8 @@
 // Bash は、.claude 配下の保護対象（isBashGuardedPath: フック・settings・skills・agents・rules・検証の記録）と .claude そのものの
 // パスがコマンドに現れるときだけ確認する。それ以外の保護対象への Bash の書き込みは、CI の protected-files
 // （PR の harness-change-approved ラベル）で人が承認する。コマンドの文字列からは書き込みかどうかを正確に判定できないため。
-// 文字列の検査なので、パスを文字列に出さない書き方（glob・変数・ブレース展開で名前の途中を分ける）は検出できない。
+// 文字列の検査なので、パスを文字列に出さない書き方（名前の途中の glob・変数・ブレース展開で名前の途中を分ける、
+// 書き換えるスクリプトをファイルに書いてから実行する、git apply などでまとめて書き換える）は検出できない。
 // sandbox の denyWrite は、実行環境（Linux では bubblewrap）が無いと効かず、保護対象の一部しか覆っていないので頼らない
 import { readFileSync } from 'node:fs';
 import { isBashGuardedPath, isProtectedPath } from './protected-paths.ts';
@@ -14,18 +15,21 @@ export const ASK_REASON =
   '品質ゲートの設定ファイルです。テストやゲートを通すための変更ではないことを確認してください。';
 
 const TOKEN_SEPARATOR = /[\s;&|<>()`=,:{}]/;
+const MAX_CODE_POINT = 0x10ffff;
+// `curl -o.claude/settings.json`・`git -C.claude` のように、短いオプションの直後に空白なしでパスを続ける書き方
+const SHORT_OPTION = /^-[a-z]/i;
 
-// ファイルシステムは `//` と `/./` を 1 つの `/` と、`x/..` を無いものと同じに扱う。
-// `.claude//verification` や `.claude/rules/../settings.json` を、そのままの形で比べると見落とす
+// ファイルシステムは `//`・`/./`・末尾の `/.` を 1 つの `/` と、`x/..` を無いものと同じに扱う。
+// `.claude//verification` や `.claude/rules/../settings.json` を、そのままの形で比べると見落とす。
+// 正規表現の置換を繰り返すと、区切りの無い長いトークン（base64 の塊など）で時間が 2 乗に増え、フックの timeout を超える。
+// 段に分けて 1 回で畳む
 function normalizePath(path: string): string {
-  // 末尾の `/.` もそのディレクトリ自身（`cp -r x/. .claude/.`）
-  let current = path.replace(/\/(\.?\/)+/g, '/').replace(/\/\.$/, '');
-  // `a/b/../../` のように重なると 1 回の置換では消えきらないので、変わらなくなるまで繰り返す
-  for (;;) {
-    const next = current.replace(/[^/]+\/\.\.(\/|$)/, '');
-    if (next === current) return current;
-    current = next;
+  const segments: string[] = [];
+  for (const segment of path.split('/')) {
+    if (segment === '..') segments.pop();
+    else if (segment !== '' && segment !== '.') segments.push(segment);
   }
+  return segments.join('/');
 }
 
 // `$'…'` の中のエスケープ（`\x73`・`\163`・`\u0073`・`\U00000073`）は、シェルが文字に戻してから使う
@@ -38,10 +42,12 @@ function decodeAnsiC(command: string): string {
   );
 }
 
-function decodeEscape(_escape: string, code: string): string {
-  return /^[0-7]/.test(code)
-    ? String.fromCodePoint(Number.parseInt(code, 8))
-    : String.fromCodePoint(Number.parseInt(code.slice(1), 16));
+// 0x10FFFF を超える値は文字に戻せない（String.fromCodePoint が例外を投げ、フックごと止まる）ので、書かれたまま残す
+function decodeEscape(sequence: string, code: string): string {
+  const codePoint = /^[0-7]/.test(code)
+    ? Number.parseInt(code, 8)
+    : Number.parseInt(code.slice(1), 16);
+  return codePoint > MAX_CODE_POINT ? sequence : String.fromCodePoint(codePoint);
 }
 
 // シェルは行継続（`\` と改行）・引用符（`$'…'` `$"…"` を含む）・バックスラッシュを取り除く。
@@ -51,7 +57,10 @@ function unquote(command: string): string {
 }
 
 function isBashGuardedToken(token: string): boolean {
-  return isBashGuardedPath(normalizePath(token));
+  return (
+    isBashGuardedPath(normalizePath(token)) ||
+    isBashGuardedPath(normalizePath(token.replace(SHORT_OPTION, '')))
+  );
 }
 
 /** フックの入力（JSON 文字列）を受け取り、確認を挟むべき操作かを返す */
