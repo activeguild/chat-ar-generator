@@ -3,7 +3,7 @@ name: Mutation (full)
 # 全体のミューテーションテスト（仕様: docs/specs/ci-minutes-reduction.md）。
 # GitHub Actions の分数を抑えるため、main への push では動かさず、2 週間に 1 回と手動で動かす。
 # cron は隔週を書けないので毎週起動し、decide ジョブ（scripts/should-run-full-mutation.ts）が
-# 偶数週か・全体のジョブが最後に成功したコミットから main が変わったかを判定する
+# 偶数週か・今の main のコミットで全体のジョブが成功した記録が無いかを判定する
 on:
   schedule:
     - cron: "0 18 * * 0" # 月曜 3:00 日本時間
@@ -20,7 +20,7 @@ jobs:
   decide:
     name: Decide
     runs-on: ubuntu-latest
-    # 全体のジョブが最後に成功した実行を、実行の履歴から探す
+    # 今の main のコミットで全体のジョブが成功した実行を、実行の履歴から探す
     permissions:
       contents: read
       actions: read

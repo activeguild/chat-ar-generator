@@ -6,7 +6,18 @@ on:
     # edited は base の付け替え（stack-order の判定し直し）のため。タイトルや本文の編集でも届くので、stack-order 以外のジョブは外している
     # GitHub Actions の分数を抑えるため、ドラフトの PR ではどのジョブも動かさず、Ready にしたとき（ready_for_review）に全ジョブを動かす
     # （仕様: docs/specs/ci-minutes-reduction.md。ドラフトはマージできないので、判定は Ready の時点で足りる）
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited, ready_for_review]
+    # converted_to_draft は、Ready で実行中の CI を同じ concurrency グループで打ち切るため（新しい実行は全ジョブ skipped）
+    types:
+      [
+        opened,
+        synchronize,
+        reopened,
+        labeled,
+        unlabeled,
+        edited,
+        ready_for_review,
+        converted_to_draft,
+      ]
   push:
     branches: [main]
 

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   decide,
   FULL_JOB_NAME,
-  fetchLastTestedSha,
+  fetchTested,
   isEvenWeek,
   run,
   slotStart,
@@ -45,44 +45,56 @@ describe('isEvenWeek（1970-01-05 の月曜から数えた週の番号が偶数�
 });
 
 describe('decide（仕様 R2〜R4）', () => {
-  it.each([
-    ['2026-12-21T03:00:00', 'aaa'],
-    ['2027-01-04T03:00:00', 'aaa'],
-    ['2026-12-21T09:00:00', null],
-  ])('偶数週（%s）で、最後に成功したコミット（%s）と main が違えば動かす', (at, tested) => {
-    expect(decide('schedule', jst(at), 'bbb', tested)).toEqual({
-      run: true,
-      reason:
-        '偶数週で、全体のミューテーションテストが最後に成功したコミットから main が変わっているため実行します',
-    });
-  });
+  /** 履歴を読む関数。呼ばれたかを見られるようにする */
+  const history = (tested: boolean) => vi.fn(async () => tested);
 
-  it.each([['2026-12-14T03:00:00'], ['2026-12-28T03:00:00']])('奇数週（%s）は動かさない', (at) => {
-    expect(decide('schedule', jst(at), 'bbb', 'aaa')).toEqual({
+  it.each([['2026-12-21T03:00:00'], ['2027-01-04T03:00:00'], ['2026-12-21T09:00:00']])(
+    '偶数週（%s）で、今の main で全体が成功した記録が無ければ動かす',
+    async (at) => {
+      const isTested = history(false);
+      expect(await decide('schedule', jst(at), isTested)).toEqual({
+        run: true,
+        reason:
+          '偶数週で、今の main のコミットで全体のミューテーションテストが成功した記録が無いため実行します',
+      });
+      expect(isTested).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([['2026-12-14T03:00:00'], ['2026-12-28T03:00:00']])(
+    '奇数週（%s）は、履歴を読まずに動かさない',
+    async (at) => {
+      const isTested = history(false);
+      expect(await decide('schedule', jst(at), isTested)).toEqual({
+        run: false,
+        reason: '奇数週なので実行しません（2 週間に 1 回）',
+      });
+      expect(isTested).not.toHaveBeenCalled();
+    },
+  );
+
+  it('今の main で全体が成功した記録があれば動かさない', async () => {
+    expect(await decide('schedule', jst('2026-12-21T03:00:00'), history(true))).toEqual({
       run: false,
-      reason: '奇数週なので実行しません（2 週間に 1 回）',
+      reason: '今の main のコミットで全体のミューテーションテストが成功済みなので実行しません',
     });
   });
 
-  it('最後に成功したコミットと main が同じなら動かさない', () => {
-    expect(decide('schedule', jst('2026-12-21T03:00:00'), 'bbb', 'bbb')).toEqual({
-      run: false,
-      reason:
-        '全体のミューテーションテストが最後に成功したコミットから main が変わっていないため実行しません',
-    });
-  });
-
-  it('手動の実行は、奇数週でも変更が無くても動かす', () => {
-    expect(decide('workflow_dispatch', jst('2026-12-14T03:00:00'), 'bbb', 'bbb')).toEqual({
+  it('手動の実行は、奇数週でも成功済みでも、履歴を読まずに動かす', async () => {
+    const isTested = history(true);
+    expect(await decide('workflow_dispatch', jst('2026-12-14T03:00:00'), isTested)).toEqual({
       run: true,
       reason: '手動の実行なので実行します',
     });
+    expect(isTested).not.toHaveBeenCalled();
   });
 
-  it('想定していないイベントは例外にする', () => {
-    expect(() => decide('push', jst('2026-12-21T03:00:00'), 'bbb', null)).toThrow(
+  it('想定していないイベントは、履歴を読まずに例外にする', async () => {
+    const isTested = history(false);
+    await expect(decide('push', jst('2026-12-21T03:00:00'), isTested)).rejects.toThrow(
       '想定していないイベントです: push',
     );
+    expect(isTested).not.toHaveBeenCalled();
   });
 });
 
@@ -95,66 +107,69 @@ const fakeFetch = (routes: Record<string, unknown>) =>
   );
 
 const API = 'https://api.github.com/repos/o/r';
-const RUNS = `${API}/actions/workflows/mutation-full.yml/runs?branch=main&status=success&per_page=20`;
+/** sha の main での成功した実行の一覧（GitHub の API の URL） */
+const runsOf = (sha: string) =>
+  `${API}/actions/workflows/mutation-full.yml/runs?branch=main&status=success&head_sha=${sha}&per_page=100`;
 const jobsOf = (conclusion: string) => ({
   jobs: [
     { name: 'Decide', conclusion: 'success' },
     { name: FULL_JOB_NAME, conclusion },
   ],
 });
+const options = {
+  headers: { Authorization: 'Bearer tok', Accept: 'application/vnd.github+json' },
+  signal: expect.any(AbortSignal),
+};
 
-describe('fetchLastTestedSha（仕様 R3）', () => {
-  it('main で成功した実行を新しい順に見て、全体のジョブが成功した最初のコミットを返す', async () => {
+describe('fetchTested（仕様 R3）', () => {
+  it('その SHA の main での成功した実行のうち、全体のジョブが成功したものがあれば true', async () => {
     const fetchFn = fakeFetch({
-      [RUNS]: {
-        workflow_runs: [
-          { id: 3, head_sha: 'ccc' },
-          { id: 2, head_sha: 'bbb' },
-          { id: 1, head_sha: 'aaa' },
-        ],
-      },
+      [runsOf('bbb')]: { workflow_runs: [{ id: 3 }, { id: 2 }, { id: 1 }] },
       [`${API}/actions/runs/3/jobs?per_page=100`]: jobsOf('skipped'),
       [`${API}/actions/runs/2/jobs?per_page=100`]: jobsOf('success'),
       [`${API}/actions/runs/1/jobs?per_page=100`]: jobsOf('success'),
     });
-    expect(await fetchLastTestedSha('o/r', 'tok', fetchFn as unknown as typeof fetch)).toBe('bbb');
-    expect(fetchFn).toHaveBeenCalledTimes(3);
-    expect(fetchFn.mock.calls[0]).toEqual([
-      RUNS,
-      {
-        headers: { Authorization: 'Bearer tok', Accept: 'application/vnd.github+json' },
-        signal: expect.any(AbortSignal),
-      },
-    ]);
-    expect(fetchFn.mock.calls[1]).toEqual([
-      `${API}/actions/runs/3/jobs?per_page=100`,
-      {
-        headers: { Authorization: 'Bearer tok', Accept: 'application/vnd.github+json' },
-        signal: expect.any(AbortSignal),
-      },
+    expect(await fetchTested('o/r', 'tok', 'bbb', fetchFn as unknown as typeof fetch)).toBe(true);
+    expect(fetchFn.mock.calls).toEqual([
+      [runsOf('bbb'), options],
+      [`${API}/actions/runs/3/jobs?per_page=100`, options],
+      [`${API}/actions/runs/2/jobs?per_page=100`, options],
     ]);
   });
 
-  it('全体のジョブが成功した実行が無ければ null', async () => {
+  it('判定で飛ばした実行（全体が skipped）しか無ければ false', async () => {
     const fetchFn = fakeFetch({
-      [RUNS]: { workflow_runs: [{ id: 3, head_sha: 'ccc' }] },
+      [runsOf('bbb')]: { workflow_runs: [{ id: 3 }] },
+      [`${API}/actions/runs/3/jobs?per_page=100`]: jobsOf('skipped'),
+    });
+    expect(await fetchTested('o/r', 'tok', 'bbb', fetchFn as unknown as typeof fetch)).toBe(false);
+  });
+
+  it('全体のジョブが無い実行しか無ければ false', async () => {
+    const fetchFn = fakeFetch({
+      [runsOf('bbb')]: { workflow_runs: [{ id: 3 }] },
       [`${API}/actions/runs/3/jobs?per_page=100`]: {
         jobs: [{ name: 'Decide', conclusion: 'success' }],
       },
     });
-    expect(await fetchLastTestedSha('o/r', 'tok', fetchFn as unknown as typeof fetch)).toBeNull();
+    expect(await fetchTested('o/r', 'tok', 'bbb', fetchFn as unknown as typeof fetch)).toBe(false);
+  });
+
+  it('実行の一覧が空なら false', async () => {
+    const fetchFn = fakeFetch({ [runsOf('bbb')]: { workflow_runs: [] } });
+    expect(await fetchTested('o/r', 'tok', 'bbb', fetchFn as unknown as typeof fetch)).toBe(false);
   });
 
   it('実行の一覧が取れなければ例外にする', async () => {
     await expect(
-      fetchLastTestedSha('o/r', 'tok', fakeFetch({}) as unknown as typeof fetch),
+      fetchTested('o/r', 'tok', 'bbb', fakeFetch({}) as unknown as typeof fetch),
     ).rejects.toThrow('GitHub の API が 404 を返しました');
   });
 
   it('ジョブの一覧が取れなければ例外にする', async () => {
-    const fetchFn = fakeFetch({ [RUNS]: { workflow_runs: [{ id: 3, head_sha: 'ccc' }] } });
+    const fetchFn = fakeFetch({ [runsOf('bbb')]: { workflow_runs: [{ id: 3 }] } });
     await expect(
-      fetchLastTestedSha('o/r', 'tok', fetchFn as unknown as typeof fetch),
+      fetchTested('o/r', 'tok', 'bbb', fetchFn as unknown as typeof fetch),
     ).rejects.toThrow('GitHub の API が 404 を返しました');
   });
 });
@@ -168,27 +183,27 @@ describe('run', () => {
     GITHUB_TOKEN: 'tok',
     GITHUB_OUTPUT: '/out',
   };
-  const tested = (sha: string) =>
+  const history = (conclusion: string) =>
     fakeFetch({
-      [RUNS]: { workflow_runs: [{ id: 1, head_sha: sha }] },
-      [`${API}/actions/runs/1/jobs?per_page=100`]: jobsOf('success'),
+      [runsOf('bbb')]: { workflow_runs: [{ id: 1 }] },
+      [`${API}/actions/runs/1/jobs?per_page=100`]: jobsOf(conclusion),
     }) as unknown as typeof fetch;
 
   it('判定を GITHUB_OUTPUT に run=true で書き、理由をログに出して 0 を返す', async () => {
     const write = vi.fn();
     const log = vi.fn();
-    expect(await run(env, now, tested('aaa'), write, log)).toBe(0);
+    expect(await run(env, now, history('skipped'), write, log)).toBe(0);
     expect(write.mock.calls).toEqual([['/out', 'run=true\n']]);
     expect(log.mock.calls).toEqual([
       [
-        '偶数週で、全体のミューテーションテストが最後に成功したコミットから main が変わっているため実行します',
+        '偶数週で、今の main のコミットで全体のミューテーションテストが成功した記録が無いため実行します',
       ],
     ]);
   });
 
-  it('動かさないときは run=false', async () => {
+  it('CURRENT_SHA の記録を見て、成功済みなら run=false', async () => {
     const write = vi.fn();
-    expect(await run(env, now, tested('bbb'), write, vi.fn())).toBe(0);
+    expect(await run(env, now, history('success'), write, vi.fn())).toBe(0);
     expect(write.mock.calls).toEqual([['/out', 'run=false\n']]);
   });
 
@@ -280,7 +295,12 @@ describe('ci.yml（仕様 R1・R5・R6）', () => {
     "github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited'";
 
   it('R6: Ready にしたとき（ready_for_review）に動く', () => {
-    expect(ci).toMatch(/types: \[[^\]]*\bready_for_review\b[^\]]*\]/);
+    expect(ci).toMatch(/types:\s*\[[^\]]*\bready_for_review\b[^\]]*\]/);
+  });
+
+  it('決定事項 16: ドラフトに戻したとき（converted_to_draft）も起動し、実行中の Ready の CI を同じグループでキャンセルする', () => {
+    expect(ci).toMatch(/types:\s*\[[^\]]*\bconverted_to_draft\b[^\]]*\]/);
+    expect(ci).toContain(`cancel-in-progress: \${{ github.event_name == 'pull_request' }}`);
   });
 
   it('ジョブを全部拾えている（後から足したジョブは、下の条件を決めるまでここで落ちる）', () => {

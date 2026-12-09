@@ -96,7 +96,8 @@ PR を作ったら `/code-review` を実行する（ドラフトのあいだは 
 PR を作ったら、そこで終わりにしない。**CI がすべて成功し、チェックリストのローカルで実行する項目が NG 0・未確認 0 で、Step 7 の `important` が 0 になるまで**進める。
 
 1. **ローカルで最終検証する**: ドラフトの PR では CI が動いていないので、Ready にする直前に `git fetch origin main` → `pnpm verify` → `pnpm mutation:diff` を実行し、どれも exit 0 であることを見る（Step 7 の後にコードを変えていなくても実行し直す）。落ちたら Step 8 で直す
-2. **ローカルで実行する項目が NG 0 で、Step 7 の `important` が 0 で、1 が通ったら、ドラフトを外す**（`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review` / `gh pr ready {pr}`）。ここで初めて CI が動く
+   - PR の差分のミューテーションテストは CI では動かないので、ここが PR ごとの唯一のゲートになる。`mutation:diff` が「accepted, but detected now」と出しても、それが RuntimeError・Timeout（手元の遅さで時間切れになったもの）なら受け入れを外さない。外すのは、テストがそのミュータントを落とす（Killed）ことを確かめたときだけ（`docs/learnings/2026-12-04-accepted-mutant-detected-locally.md`。CI の速い環境では生き残り、隔週の全体実行まで気づけない）
+2. **ローカルで実行する項目が NG 0 で、Step 7 の `important` が 0 で、1 が通ったら、ドラフトを外す**（`gh pr ready {pr}`。GraphQL が使えない Claude Code のクラウドのセッションでは、そのセッションのプロキシが用意する `gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`）。ここで初めて CI が動く
 3. CI の結果は、PR の購読（`subscribe_pr_activity`）の通知か、`get_check_runs` / `gh pr checks {pr}` で待つ。実行中に「CI が通ったら言ってください」と止まらない
 4. CI が失敗したら Step 8 で直し（Ready のまま）、通った時点で続ける
 5. CI がすべて成功したら（積み上げの子 PR は、親が `main` にマージされるまで赤い stack-order を除いてすべて成功したら。報告にその旨を書く）、PR の URL・QA の結果・レビューの結果・`人が実行` の項目をユーザーに報告して終える。**`main` へのマージは人が行う**（Claude はマージしない）
