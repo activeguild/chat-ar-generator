@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
     # ラベルの付け外しでは protected-files だけを回す（他のジョブは if で外している）。protected-files は承認ラベルの付け外しでも判定し直す（既定の種類にはラベルの変更が含まれない）
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # edited は base の付け替え（stack-order の判定し直し）のため。タイトルや本文の編集でも届くので、stack-order 以外のジョブは外している
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
   push:
     branches: [main]
 
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   check:
     name: Lint / Typecheck / Test (coverage 100%) / Build
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +36,7 @@ jobs:
 
   mutation:
     name: Mutation test
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,9 +86,40 @@ jobs:
           done
           git diff --name-only "origin/${BASE_REF}...HEAD" | node "$guard/scripts/check-protected-changes.ts"
 
+  stack-order:
+    name: Stack order (stacked PR)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    # 親の PR（head が base と同じ名前の、開いている PR）を探すために、PR の一覧を読む
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # ベースのブランチのスクリプトを取り出すため
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      # 判定のスクリプトも保護対象なので、PR 側のものを信用せず、ベースのブランチのものを取り出して実行する
+      # （ベースにまだ無い最初の PR だけ、PR 側のものを使う）
+      - name: Check stack order
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          guard="$RUNNER_TEMP/guard"
+          mkdir -p "$guard/scripts"
+          if git cat-file -e "origin/${BASE_REF}:scripts/check-stack-order.ts" 2>/dev/null; then
+            git show "origin/${BASE_REF}:scripts/check-stack-order.ts" > "$guard/scripts/check-stack-order.ts"
+          else
+            cp scripts/check-stack-order.ts "$guard/scripts/check-stack-order.ts"
+          fi
+          node "$guard/scripts/check-stack-order.ts"
+
   security:
     name: Security (audit / secrets)
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,7 +143,7 @@ jobs:
 
   sast:
     name: SAST (Semgrep)
-    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+    if: ${{ github.event.action != 'labeled' && github.event.action != 'unlabeled' && github.event.action != 'edited' }}
     runs-on: ubuntu-latest
     container:
       image: semgrep/semgrep:1.186.0
