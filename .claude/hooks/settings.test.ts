@@ -341,9 +341,19 @@ describe('検証の実行記録と Stop フックの結合', () => {
     writeFileSync(join(repo, 'src/a.ts'), 'export const a = 2;\n');
 
     expect(blocked(stop([editLine('src/a.ts')]))?.reason).toContain('変更後に再検証が必要です');
+  });
 
-    expect(verify().status).toBe(0);
-    expect(stop([editLine('src/a.ts')]).stdout).toBe('');
+  // 判定はスクリプトごとに独立しているので lint だけで確かめる。pnpm の起動は 1 回 0.3〜0.6 秒かかり、
+  // 全部の検証を 2 回（8 回起動）にすると、全体実行で Vitest の既定のタイムアウト（5 秒）を超える
+  it('変更の後に検証し直せば、止めない', () => {
+    expect(verify('lint').status).toBe(0);
+    writeFileSync(join(repo, 'src/a.ts'), 'export const a = 2;\n');
+    expect(blocked(stop([editLine('docs/specs/a.md')]))?.reason).toContain(
+      '変更後に再検証が必要です',
+    );
+
+    expect(verify('lint').status).toBe(0);
+    expect(stop([editLine('docs/specs/a.md')]).stdout).toBe('');
   });
 
   it('Bash での変更（sed など）でも、検証の後に変われば再検証を求める', () => {
