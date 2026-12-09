@@ -1,0 +1,33 @@
+@use "../../styles/variables" as *;
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: rem($spacing-sm);
+}
+
+.avatar {
+  flex: none;
+  width: rem($size-avatar);
+  height: rem($size-avatar);
+  border: 1px solid $color-gray-200;
+  border-radius: 50%;
+  // キャラクターシートの白い背景のまま、顔が円の中央に来るように切り抜く（画像が読めなくても白い円が残る）
+  background: $color-white center / cover no-repeat;
+}
+
+.normal {
+  background-image: url("/character/normal.png");
+}
+
+.thinking {
+  background-image: url("/character/thinking.png");
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  // 長い文の折り返し（overflow-wrap: anywhere）が効くよう、中身の幅で行を押し広げない
+  min-width: 0;
+}

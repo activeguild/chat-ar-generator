@@ -403,7 +403,7 @@ describe('projectService', () => {
       expect(retried.ok && retried.value.publishedVersion).toBe(2);
       expect(result.ok && result.value.timeline.at(-1)).toEqual({
         kind: 'error',
-        text: 'Claude からの返答を受け取れませんでした。もう一度送ってください',
+        text: '返答を受け取れませんでした。もう一度送ってください',
       });
     });
 

@@ -6,6 +6,9 @@
   border-radius: rem($radius-card);
   background: $color-white;
   box-shadow: $shadow-card;
+  // A2UI の選択肢は空白の無い英数字の連続を途中で折り返さず、狭いチャットでカードからはみ出す。
+  // overflow-wrap は子へ引き継がれるので、A2UI の内部のクラスを上書きせずにカードで指定する
+  overflow-wrap: anywhere;
 
   // A2UI が公開しているカスタムプロパティだけで、色と形をトークンに合わせる（A2UI の内部のクラスは上書きしない）
   --a2ui-color-primary: #{$color-primary};
