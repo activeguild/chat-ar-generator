@@ -72,7 +72,7 @@ describe('lenientShape', () => {
     });
   });
 
-  it('Claude に見える引数の定義の項目ごとの説明は、API の経路（TOOLS）と同じ項目に同じ文（仕様の決定 100・101）', async () => {
+  it('Claude に見える引数の定義の項目ごとの説明は、API の経路（TOOLS）と同じ項目に同じ文（仕様の決定 101〜103）', async () => {
     const listed = await (
       await serve({
         ask_user: lenientShape(QuestionInput.shape),
@@ -198,7 +198,7 @@ describe('lenientShape', () => {
     ]);
   });
 
-  it('最上位の未知の項目は、SDK が取り除いてからハンドラに渡す（仕様の決定 97）', async () => {
+  it('最上位の未知の項目は、SDK が取り除いてからハンドラに渡す（仕様の決定 98）', async () => {
     const { client, received } = await serve({ ask_user: lenientShape(QuestionInput.shape) });
     await client.callTool('ask_user', { text: '質問', extra: 1 });
     expect(received).toEqual([{ text: '質問' }]);

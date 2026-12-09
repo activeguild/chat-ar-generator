@@ -408,7 +408,7 @@ describe('runClaudeCodeTurn', () => {
         layout: { anyOf: expect.arrayContaining([expect.objectContaining({ type: 'object' })]) },
       },
     });
-    // 項目ごとの説明も、実際に登録した道具で API の経路と同じ（仕様の決定 100・101）
+    // 項目ごとの説明も、実際に登録した道具で API の経路と同じ（仕様の決定 101〜103）
     expectSameDescriptions(tools[0]?.inputSchema, TOOLS[0]?.input_schema);
     expectSameDescriptions(tools[1]?.inputSchema, TOOLS[1]?.input_schema);
   });
@@ -858,7 +858,7 @@ describe('runClaudeCodeTurn', () => {
     const { sdk } = fakeSdk(async function* ({ callTool, options }) {
       yield* reply();
       const signal = options.abortController.signal;
-      // どれも SDK に渡す shape のままなら SDK が弾き、回数に入らなかった誤り（上限・範囲・型・enum・必須）
+      // 上限・範囲・型・enum の誤りは、どれも R6 の回数に入る
       const wrong = [
         { ...config, title: 'あ'.repeat(41) },
         { ...config, layout: { type: 'ring', distance: 25 } },
