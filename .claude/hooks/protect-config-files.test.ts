@@ -119,22 +119,25 @@ describe('protect-config-files', () => {
   describe('Bash', () => {
     const bash = (command: unknown) => JSON.stringify({ tool_input: { command } });
 
+    // このブロックの「確認を挟まない」ケースは、読み取りだけのコマンド（cat・ls など）にすると
+    // 「Bash の読み取りだけのコマンド」の判定で必ず通り、パスの判定を確かめなくなる。書き込むコマンド（cp）で書く
+
     it.each([
       "sed -i 's/a/b/' biome.json",
       'echo x > scripts/check.ts',
       'node scripts/rewrite.ts',
       'git add scripts/check-protected-changes.ts package.json',
-      'ls .claude/verificationx',
-      'cat .claude/settings.local.json.bak',
-      'cat x.claude/hooks/a.ts',
-      "cat 'a b'",
+      'cp x .claude/verificationx',
+      'cp x .claude/settings.local.json.bak',
+      'cp x x.claude/hooks/a.ts',
+      "cp 'a b' x",
       'pnpm verify',
       '',
       // .. で保護対象の外に出る（.. の直前が 1 文字だけでも、名前の一部でもない）
-      'cat .claude/hooks/../../src/a.md',
-      'cat .claude/hooksy/..hooks/a.ts',
-      'ls .claudex',
-      'cat x.claude',
+      'cp x .claude/hooks/../../src/a.md',
+      'cp x .claude/hooksy/..hooks/a.ts',
+      'cp x .claudex',
+      'cp x x.claude',
     ])('コミット前から効く保護対象を含まないコマンド（%s）は確認を挟まない', (command) => {
       expect(isProtected(bash(command))).toBe(false);
     });
@@ -142,16 +145,16 @@ describe('protect-config-files', () => {
     it.each([
       'echo x >> .claude/verification/runs.jsonl',
       'rm -rf .claude/verification',
-      'cat .claude/verification/runs.jsonl',
+      'cp .claude/verification/runs.jsonl /tmp/x',
       'git add .claude/hooks/protect-config-files.ts',
       'cat > .claude/hooks/require-verification.ts',
       'node -e "import(\'./.claude/hooks/verification-record.ts\')"',
       'git checkout -- .claude/settings.json',
       'cp /tmp/x "$PWD/.claude/settings.local.json"',
       // 区切り文字の直後にパスを置く（区切りから外すと 1 語につながり、検出できなくなる）
-      'echo x .claude/settings.local.json',
-      'echo\t.claude/settings.local.json',
-      'echo\n.claude/settings.local.json',
+      'cp x .claude/settings.local.json',
+      'cp\t.claude/settings.local.json',
+      'cp\n.claude/settings.local.json',
       'x;.claude/settings.local.json',
       'x&.claude/settings.local.json',
       'x|.claude/settings.local.json',
@@ -201,7 +204,7 @@ describe('protect-config-files', () => {
       "echo {} > .claude/$'\\s'ettings.json",
       "echo x > .claude/$'h\\x6f\\x6f'ks/a.ts",
       // skills・agents・rules も、書き換えた時点で次の呼び出しから効く
-      'cat .claude/rules/security.md',
+      'cp .claude/rules/security.md /tmp/x',
       'echo x > .claude/skills/verify-completion/SKILL.md',
       'echo x > .claude/agents/qa-runner.md',
       // CLAUDE.md も、書き換えた時点で次の呼び出しから効く
@@ -230,14 +233,14 @@ describe('protect-config-files', () => {
     // フックの timeout は 5 秒。base64 の塊のような、区切りの無い長いトークンで時間切れにならない
     it.each([
       `echo ${'A'.repeat(200_000)} ; rm -rf .claude`,
-      `cat ${'a/../'.repeat(40_000)}.claude/settings.json`,
+      `cp ${'a/../'.repeat(40_000)}.claude/settings.json /tmp/x`,
     ])('長いトークンを含むコマンドも 1 秒未満で判定する（%#）', (command) => {
       const started = performance.now();
       expect(isProtected(bash(command))).toBe(true);
       expect(performance.now() - started).toBeLessThan(1000);
     });
 
-    it.each(['cd .claude/..', 'cat ../src/a.ts'])(
+    it.each(['cd .claude/..', 'cp x ../src/a.ts'])(
       '.. で .claude の外に出るコマンド（%s）は確認を挟まない',
       (command) => {
         expect(isProtected(bash(command))).toBe(false);
@@ -247,7 +250,7 @@ describe('protect-config-files', () => {
     it.each([
       'echo x > .claude/hooks/..x/a.ts',
       'echo x > .claude/hooks/.x',
-      'cat ../.claude/settings.json',
+      'cp ../.claude/settings.json /tmp/x',
     ])('. や .. で始まる名前・先頭の ..（%s）は、保護対象の中として確認を挟む', (command) => {
       expect(isProtected(bash(command))).toBe(true);
     });
@@ -279,12 +282,60 @@ describe('protect-config-files', () => {
     });
 
     it.each([
-      'cat foo/-x.claude/settings.json',
-      'cat --.claude/settings.json',
-      'cat -1.claude/settings.json',
-      'cat -ox.claude/settings.json',
+      'cp x foo/-x.claude/settings.json',
+      'cp x --.claude/settings.json',
+      'cp x -1.claude/settings.json',
+      'cp x -ox.claude/settings.json',
     ])('短いオプション（- と英字 1 文字）でないもの（%s）は外さない', (command) => {
       expect(isProtected(bash(command))).toBe(false);
+    });
+  });
+
+  // 読み取りだけのコマンドは、コミット前から効く保護対象のパスを含んでも確認を挟まない（仕様書の R6）
+  describe('Bash の読み取りだけのコマンド', () => {
+    const bash = (command: string) => JSON.stringify({ tool_input: { command } });
+
+    it.each([
+      'cat .claude/skills/create-pr/SKILL.md',
+      'git show origin/main:.claude/hooks/protected-paths.ts | head -80',
+      'git grep -n -E "draft" origin/main -- .claude/skills/create-pr .claude/rules CLAUDE.md',
+      'ls .claude && cat CLAUDE.md || pwd',
+      "sed -n '1,80p' .claude/hooks/protected-paths.ts",
+      'grep -rn ask .claude/settings.json 2>/dev/null',
+      "find .claude -name '*.md'",
+      'git --no-pager log --oneline -- .claude/hooks',
+      'which x 2>&1; cat .claude/rules/security.md',
+    ])('%s は確認を挟まない', (command) => {
+      expect(isProtected(bash(command))).toBe(false);
+    });
+
+    it.each([
+      'cat CLAUDE.md > /tmp/x',
+      'echo x >> CLAUDE.md',
+      'cat .claude/settings.json | tee .claude/settings.json',
+      "sed -n '1w .claude/x' CLAUDE.md",
+      'find .claude -delete',
+      'sort -o .claude/settings.json .claude/settings.json',
+      'git log --output=.claude/settings.json',
+      'git log --out=.claude/settings.json',
+      'git grep -O vi x -- .claude',
+      'rg --pre sh x .claude',
+      'cp CLAUDE.md /tmp/x',
+      'cat $(echo CLAUDE.md)',
+      'cat "$F" CLAUDE.md',
+      'FOO=1 cat CLAUDE.md',
+      'cat CLAUDE.md &',
+      'cat CLAUDE.md; rm -rf .claude',
+      'git -c core.pager=sh log -- CLAUDE.md',
+      'git -C .claude log',
+      'cat < CLAUDE.md',
+      'node .claude/hooks/x.ts',
+    ])('書き込む・確かめられないコマンド（%s）は確認を挟む', (command) => {
+      expect(isProtected(bash(command))).toBe(true);
+    });
+
+    it('コミット前から効く保護対象を含まなければ、読み取りかどうかに関係なく確認を挟まない', () => {
+      expect(isProtected(bash('cp src/a.ts src/b.ts'))).toBe(false);
     });
   });
 

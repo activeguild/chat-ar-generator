@@ -6,9 +6,11 @@
 // （PR の harness-change-approved ラベル）で人が承認する。コマンドの文字列からは書き込みかどうかを正確に判定できないため。
 // 文字列の検査なので、パスを文字列に出さない書き方（名前の途中の glob・変数・ブレース展開で名前の途中を分ける、
 // 書き換えるスクリプトをファイルに書いてから実行する、git apply などでまとめて書き換える）は検出できない。
+// コマンド全体が読み取りだけ（read-only-command.ts の許可リスト）なら、ハーネスのパスを含んでも確認しない。
 // sandbox の denyWrite は、実行環境（Linux では bubblewrap）が無いと効かず、保護対象の一部しか覆っていないので頼らない
 import { readFileSync } from 'node:fs';
 import { isBashGuardedPath, isProtectedPath } from './protected-paths.ts';
+import { isReadOnlyCommand } from './read-only-command.ts';
 import { toolInput } from './tool-input.ts';
 
 export const ASK_REASON =
@@ -69,7 +71,9 @@ export function isProtected(input: string): boolean {
   const path = file_path ?? notebook_path;
   if (typeof path === 'string') return isProtectedPath(normalizePath(path));
   return (
-    typeof command === 'string' && unquote(command).split(TOKEN_SEPARATOR).some(isBashGuardedToken)
+    typeof command === 'string' &&
+    unquote(command).split(TOKEN_SEPARATOR).some(isBashGuardedToken) &&
+    !isReadOnlyCommand(command)
   );
 }
 

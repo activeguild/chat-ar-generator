@@ -4,7 +4,7 @@
 // 大文字・小文字は区別しない（macOS など、区別しないファイルシステムでは同じファイルを指す）
 
 // .claude 配下の保護対象（ハーネス）・CLAUDE.md・.claude そのものは、Bash で書き換えるとコミットしなくても今のセッションで効き、
-// 戻せば PR の差分にも出ないので、CI のラベルでは承認しきれない。Bash でも確認を挟む（isBashGuardedPath）。
+// 戻せば PR の差分にも出ないので、CI のラベルでは承認しきれない。Bash でも確認を挟む（isBashGuardedPath。読み取りだけのコマンドは除く: read-only-command.ts）。
 // .claude そのもの（消す・退避すると、フックと settings.json がまとめて効かなくなる）は、
 // Edit / Write の対象にも CI の差分にもならないので PROTECTED_PATHS には入れない。
 // 直後の段が glob（`.claude/*`・`.claude/?ooks`・`.claude/[h]ooks`、bash の extglob `.claude/!(x)`・`@(…)`・`+(…)`、zsh の `^x`）のものも、
