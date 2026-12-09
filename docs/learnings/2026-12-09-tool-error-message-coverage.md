@@ -16,4 +16,4 @@ ask_user の誤りは「どの決まりを破ったか」を返さない共通�
 
 ## 昇格先
 
-済: `src/lib/chat/tools.ts`
+済: `src/lib/chat/tools.ts`、`src/lib/chat/tools.test.ts`

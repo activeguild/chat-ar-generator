@@ -18,6 +18,7 @@ export function lenientShape(shape: z.ZodRawShape): z.ZodRawShape {
       );
       // .catch は undefined も通すので、そのままだと tools/list で必須の項目が任意になる。
       // 引数の定義を作るとき（zod-to-json-schema）の必須の判定だけ、元の schema に合わせる
+      // （MCP の SDK の変換が isOptional を見なくなったら、sdkShape.test.ts の tools/list の比較が落ちる）
       return [key, Object.assign(lenient, { isOptional: () => schema.isOptional() })];
     }),
   );
