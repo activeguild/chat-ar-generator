@@ -1,10 +1,21 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { OBJECT_SHAPES } from '../ar360/config';
+import { CONFIG_DESCRIPTIONS as D } from '../ar360/configDescriptions';
 import type { Question } from '../projects/types';
 import { SKIP_IMAGE } from './a2ui';
 
-const color = { type: 'string', description: '#RRGGBB' };
+const color = { type: 'string', description: D.hex };
+
+/** ask_user の引数の項目ごとの説明（TOOLS と QuestionInput の .describe() の両方が使う） */
+const QUESTION_DESCRIPTIONS = {
+  text: '質問文（200 文字以内）',
+  options: '選択肢（0〜8 個）。value は英数字の短い識別子',
+  multiple: '複数選択できるか',
+  allowText: '自由記述欄を出すか',
+  image:
+    '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする',
+} as const;
 
 export const ASK_USER = 'ask_user';
 export const SET_AR_CONFIG = 'set_ar_config';
@@ -17,10 +28,10 @@ export const TOOLS: BetaTool[] = [
     input_schema: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: '質問文（200 文字以内）' },
+        text: { type: 'string', description: QUESTION_DESCRIPTIONS.text },
         options: {
           type: 'array',
-          description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+          description: QUESTION_DESCRIPTIONS.options,
           items: {
             type: 'object',
             properties: { label: { type: 'string' }, value: { type: 'string' } },
@@ -28,13 +39,9 @@ export const TOOLS: BetaTool[] = [
             additionalProperties: false,
           },
         },
-        multiple: { type: 'boolean', description: '複数選択できるか' },
-        allowText: { type: 'boolean', description: '自由記述欄を出すか' },
-        image: {
-          type: 'boolean',
-          description:
-            '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする',
-        },
+        multiple: { type: 'boolean', description: QUESTION_DESCRIPTIONS.multiple },
+        allowText: { type: 'boolean', description: QUESTION_DESCRIPTIONS.allowText },
+        image: { type: 'boolean', description: QUESTION_DESCRIPTIONS.image },
       },
       required: ['text', 'options', 'multiple', 'allowText'],
       additionalProperties: false,
@@ -49,71 +56,67 @@ export const TOOLS: BetaTool[] = [
       properties: {
         title: {
           type: 'string',
-          description: 'ページのタイトル（1〜40 文字。ブラウザのタブと一覧に出る）',
+          description: D.title,
         },
         description: {
           type: 'string',
-          description: 'ページの説明文（0〜200 文字。ページの情報として埋め込み、LP には出さない）',
+          description: D.description,
         },
         background: {
           type: 'object',
-          description:
-            '背景。自動生成なら type "procedural"、ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ',
+          description: D.background.self,
           properties: {
             type: { type: 'string', enum: ['procedural', 'image'] },
             file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
             sky: {
               type: 'object',
-              description: '空のグラデーション（上・中・地平線）',
+              description: D.background.sky,
               properties: { top: color, middle: color, horizon: color },
             },
-            stars: { type: 'integer', description: '星の数（0〜800）' },
+            stars: { type: 'integer', description: D.background.stars },
             celestial: { type: 'string', enum: ['sun', 'moon', 'none'] },
             celestialAzimuth: {
               type: 'number',
-              description: '太陽や月の方角（度、0 以上 360 未満。0 が正面、90 が右）',
+              description: D.background.celestialAzimuth,
             },
             mountains: {
               type: 'object',
-              description: '山並みの色（奥・手前）',
+              description: D.background.mountains,
               properties: { far: color, near: color },
             },
-            ground: { ...color, description: '地面の色 #RRGGBB' },
-            gridLine: { ...color, description: '地面の線の色 #RRGGBB' },
+            ground: { ...color, description: D.background.ground },
+            gridLine: { ...color, description: D.background.gridLine },
           },
           required: ['type'],
         },
         objects: {
           type: 'array',
-          description: 'オブジェクト（1〜12 個）。並べ方は layout で決める',
+          description: D.objects.self,
           items: {
             type: 'object',
             properties: {
               shape: { type: 'string', enum: [...OBJECT_SHAPES] },
-              color: { type: 'string', description: '#RRGGBB' },
+              color: color,
               label: {
                 type: 'string',
-                description: 'オブジェクトの上に出す名前（0〜12 文字）',
+                description: D.objects.label,
               },
-              scale: { type: 'number', description: '大きさの倍率（0.2〜3、既定 1）' },
+              scale: { type: 'number', description: D.objects.scale },
               height: {
                 type: 'number',
-                description: '目の高さからの高さ m（-2〜5）。省略すると配置の型の既定',
+                description: D.objects.height,
               },
               azimuth: {
                 type: 'number',
-                description:
-                  '方角（度、0 以上 360 未満。0 が正面、90 が右）。layout が manual のときだけ必須、それ以外では書かない',
+                description: D.objects.azimuth,
               },
               distance: {
                 type: 'number',
-                description:
-                  '距離 m（1〜20）。layout が manual のときだけ必須、それ以外では書かない',
+                description: D.objects.distance,
               },
               rotation: {
                 type: 'object',
-                description:
-                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る',
+                description: D.objects.rotation,
                 properties: {
                   x: { type: 'number' },
                   y: { type: 'number' },
@@ -123,7 +126,7 @@ export const TOOLS: BetaTool[] = [
               },
               spin: {
                 type: 'boolean',
-                description: '自転するか（既定 true）。false ならその向きで止まる',
+                description: D.objects.spin,
               },
             },
             required: ['shape', 'color', 'label'],
@@ -131,8 +134,7 @@ export const TOOLS: BetaTool[] = [
         },
         layout: {
           type: 'object',
-          description:
-            '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+          description: D.layout,
           properties: {
             type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'manual'] },
             distance: { type: 'number' },
@@ -143,60 +145,56 @@ export const TOOLS: BetaTool[] = [
         },
         lp: {
           type: 'object',
-          description:
-            'LP（開始画面）。部品（blocks）を上から順に並べて組む。体験の雰囲気に合わせて提案し、ユーザーの確認を取ってから決める',
+          description: D.lp.self,
           properties: {
             align: {
               type: 'string',
               enum: ['left', 'center'],
-              description: '文字の揃え（左 / 中央）',
+              description: D.lp.align,
             },
             verticalPosition: {
               type: 'string',
               enum: ['top', 'center', 'bottom'],
-              description: '部品のまとまりを置く縦の位置（上 / 中央 / 下）',
+              description: D.lp.verticalPosition,
             },
             background: {
               type: 'object',
-              description:
-                '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
+              description: D.lp.background.self,
               properties: {
                 type: { type: 'string', enum: ['solid', 'gradient', 'blurredPanorama', 'image'] },
-                color: { type: 'string', description: '#RRGGBB' },
-                from: { type: 'string', description: '#RRGGBB' },
-                to: { type: 'string', description: '#RRGGBB' },
+                color: color,
+                from: color,
+                to: color,
                 file: {
                   type: 'string',
-                  description: 'アップロードした画像の名前（例 "image-2.jpg"）',
+                  description: D.lp.background.file,
                 },
                 dim: {
                   type: 'number',
-                  description: '画像を暗くする度合い（0〜0.8。文字を読みやすくする）',
+                  description: D.lp.background.dim,
                 },
               },
               required: ['type'],
             },
-            textColor: { type: 'string', description: '文字の色 #RRGGBB' },
-            buttonColor: { type: 'string', description: 'ボタンの色 #RRGGBB' },
-            buttonTextColor: { type: 'string', description: 'ボタンの文字の色 #RRGGBB' },
+            textColor: { type: 'string', description: D.lp.textColor },
+            buttonColor: { type: 'string', description: D.lp.buttonColor },
+            buttonTextColor: { type: 'string', description: D.lp.buttonTextColor },
             font: {
               type: 'string',
               enum: ['gothic', 'mincho', 'rounded'],
-              description: '書体（ゴシック / 明朝 / 丸ゴシック。端末に入っているものを使う）',
+              description: D.lp.font,
             },
             buttonRadius: {
               type: 'string',
               enum: ['square', 'rounded', 'pill'],
-              description: 'ボタンの角（四角 / 角丸 / 丸）',
+              description: D.lp.buttonRadius,
             },
             blocks: {
               type: 'array',
-              description:
-                '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとセンサーとカメラの許可を求める',
+              description: D.lp.blocks,
               items: {
                 type: 'object',
-                description:
-                  '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可とドラッグ操作の説明）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                description: D.lp.block,
                 properties: {
                   type: {
                     type: 'string',
@@ -207,8 +205,8 @@ export const TOOLS: BetaTool[] = [
                   items: { type: 'array', items: { type: 'string' } },
                   file: { type: 'string' },
                   width: { type: 'string', enum: ['small', 'medium', 'full'] },
-                  rounded: { type: 'boolean', description: '角を丸くするか' },
-                  alt: { type: 'string', description: '画像の代わりの文（読み上げ用）' },
+                  rounded: { type: 'boolean', description: D.lp.rounded },
+                  alt: { type: 'string', description: D.lp.alt },
                 },
                 required: ['type'],
               },
@@ -228,37 +226,36 @@ export const TOOLS: BetaTool[] = [
         },
         ui: {
           type: 'object',
-          description:
-            '体験中の画面の部品。none（出さない）/ top（上）/ bottom（下）。体験に要るものだけ出す。センサー・カメラが使えないときの案内は常に下に出る',
+          description: D.ui.self,
           properties: {
             compass: {
               type: 'string',
               enum: ['none', 'top', 'bottom'],
-              description: '方角の目盛り',
+              description: D.ui.compass,
             },
             viewToggle: {
               type: 'string',
               enum: ['none', 'top', 'bottom'],
-              description: 'カメラと 360 度背景の切り替え',
+              description: D.ui.viewToggle,
             },
             sound: {
               type: 'string',
               enum: ['none', 'top', 'bottom'],
-              description: '音のオン・オフ。立体音響か花火が ON のときだけ出せる',
+              description: D.ui.sound,
             },
             recenter: {
               type: 'string',
               enum: ['none', 'top', 'bottom'],
-              description: '中央に戻って正面をそろえるボタン',
+              description: D.ui.recenter,
             },
             counter: {
               type: 'string',
               enum: ['none', 'top', 'bottom'],
-              description: '見つけた数。見つけるゲームが ON のときだけ出せる',
+              description: D.ui.counter,
             },
             reticle: {
               type: 'boolean',
-              description: '画面中央の照準。見つけるゲームが ON のときだけ出せる',
+              description: D.ui.reticle,
             },
           },
           required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
@@ -268,11 +265,11 @@ export const TOOLS: BetaTool[] = [
           properties: {
             findGame: {
               type: 'boolean',
-              description: '見つけるゲーム（見つめる・タップ・近づく）',
+              description: D.features.findGame,
             },
-            spatialAudio: { type: 'boolean', description: '見つけていないものが鳴る立体音響' },
-            fireworks: { type: 'boolean', description: '空をタップすると花火、全部見つけると連発' },
-            walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
+            spatialAudio: { type: 'boolean', description: D.features.spatialAudio },
+            fireworks: { type: 'boolean', description: D.features.fireworks },
+            walking: { type: 'boolean', description: D.features.walking },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
         },
@@ -283,13 +280,14 @@ export const TOOLS: BetaTool[] = [
 ];
 
 export const QuestionInput = z.object({
-  text: z.string().min(1).max(200),
+  text: z.string().min(1).max(200).describe(QUESTION_DESCRIPTIONS.text),
   options: z
     .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))
-    .max(8),
-  multiple: z.boolean(),
-  allowText: z.boolean(),
-  image: z.boolean().optional(),
+    .max(8)
+    .describe(QUESTION_DESCRIPTIONS.options),
+  multiple: z.boolean().describe(QUESTION_DESCRIPTIONS.multiple),
+  allowText: z.boolean().describe(QUESTION_DESCRIPTIONS.allowText),
+  image: z.boolean().optional().describe(QUESTION_DESCRIPTIONS.image),
 });
 
 /** ask_user の誤りを Claude に返す文（API・Claude Code のどちらの経路も同じ文にする） */
