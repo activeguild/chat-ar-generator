@@ -68,7 +68,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる）。入力欄に例とショートカットの案内を出す        |
 | UsageSummary   | `src/components/UsageSummary/` | 料金の 1 行だけを常に見せ、内訳と注記は `<details>` で開いたときだけ見せる                        |
 | BotMessage     | `src/components/BotMessage/`  | Bot の発言（吹き出し・質問カード・画像の依頼カード・考えています…）の左にキャラクターの丸いアイコンを付ける。表情は `normal`（通常）/ `thinking`（考えています…の間）。画像は `public/character/`。アイコンは装飾なので読み上げない（経緯は `docs/specs/bot-character.md`） |
-| QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の公開しているカスタムプロパティ（`--a2ui-*`）で色と角丸だけをトークンに合わせ、内部のクラスは上書きしない        |
+| QuestionCard   | `src/components/QuestionCard/` | Bot の質問を A2UI（basic カタログ v1.0）で描く。A2UI の公開しているカスタムプロパティ（`--a2ui-*`）で色と角丸だけをトークンに合わせ、内部のクラスは上書きしない        |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe（暗いステージ）と、スマホで開く URL・QR コード。空の状態は説明を出す           |
 
 ## 7. 振る舞いのパターン
