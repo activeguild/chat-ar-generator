@@ -172,11 +172,11 @@ export async function runClaudeCodeTurn(
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
   const body = promptFor(record, input);
-  // 再送で送り直す文にも含め、届かずに失敗しても次の再送で伝わるようにする
+  // 取り下げた質問の知らせは、Claude Code に届くまで記録に残し、届かずに失敗したら次の送信（再送・発言など）で伝える。
+  // 再送で送り直す文には含めない（届いた知らせを二度送らない）
   const prompt =
     record.withdrawnQuestion === null ? body : `${WITHDRAWN_NOTE(record.withdrawnQuestion)}${body}`;
-  record.withdrawnQuestion = null;
-  record.retryPrompt = prompt;
+  record.retryPrompt = body;
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;
@@ -295,7 +295,13 @@ export async function runClaudeCodeTurn(
         abortController: controller,
       },
     });
+    let delivered = false;
     for await (const message of messages) {
+      // 最初のメッセージが届いたら、送った文（知らせを含む）は Claude Code の会話に入っている
+      if (!delivered) {
+        delivered = true;
+        record.withdrawnQuestion = null;
+      }
       if ('session_id' in message && typeof message.session_id === 'string') {
         record.sessionId = message.session_id;
       }

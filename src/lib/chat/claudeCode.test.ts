@@ -636,13 +636,58 @@ describe('runClaudeCodeTurn', () => {
     const retried = await sent(failed, { kind: 'retry' });
     expect(retried.prompt).toBe(`${note}夜にしたい`);
     expect(retried.after.withdrawnQuestion).toBeNull();
-    expect(retried.after.retryPrompt).toBe(`${note}夜にしたい`);
+    // 再送で送り直す文には含めない（届いた知らせを二度送らない）
+    expect(retried.after.retryPrompt).toBe('夜にしたい');
 
     const typed = await sent(failed, { kind: 'text', text: '朝にして' });
     expect(typed.prompt).toBe(`${note}朝にして`);
 
     const next = await sent(retried.after, { kind: 'text', text: '色は青' });
     expect(next.prompt).toBe('色は青');
+  });
+
+  it('取り下げた質問の知らせが Claude Code に届く前に失敗したら、記録を残して次の送信で伝える', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const withdrawn = project({ sessionId: 's1', withdrawnQuestion: '時間帯は？' });
+    const { sdk: notStarted } = fakeSdk(async function* () {
+      yield* reply();
+      throw new Error('Claude Code を起動できない');
+    });
+    const failed = await runClaudeCodeTurn(
+      withdrawn,
+      { kind: 'text', text: '朝にして' },
+      deps(notStarted),
+    );
+    expect(failed.needsRetry).toBe(true);
+    expect(failed.withdrawnQuestion).toBe('時間帯は？');
+    expect(failed.retryPrompt).toBe('朝にして');
+
+    const { sdk, calls } = fakeSdk(async function* () {
+      yield* reply(block('m', apiUsage(1, 0, 0, 1), [{ type: 'text', text: '了解' }]));
+      yield success;
+    });
+    const next = await runClaudeCodeTurn(failed, { kind: 'text', text: '夜景にして' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(`${WITHDRAWN_NOTE('時間帯は？')}夜景にして`);
+    expect(next.withdrawnQuestion).toBeNull();
+  });
+
+  it('知らせが届いた後に、その送信でまた質問を取り下げたら、新しい質問だけを記録する', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield* reply({ type: 'system', session_id: 's1' });
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      await callTool('ask_user', { ...question, text: '色は？' });
+      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
+      // 打ち切った後にも SDK からメッセージが届く場合
+      yield block('m', apiUsage(1, 0, 0, 1));
+      throw new Error('aborted');
+    });
+    const result = await runClaudeCodeTurn(
+      project({ sessionId: 's1', withdrawnQuestion: '時間帯は？' }),
+      { kind: 'text', text: '朝にして' },
+      deps(sdk),
+    );
+    expect(result.withdrawnQuestion).toBe('色は？');
   });
 
   it('打ち切っても、この送信で出していない質問（前の送信の質問）は取り下げない', async () => {
