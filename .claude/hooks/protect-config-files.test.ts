@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
-import { bashTouchesProtected, isProtected } from './protect-config-files.ts';
+import { isProtected } from './protect-config-files.ts';
 
 vi.mock('node:fs');
 
@@ -106,99 +106,15 @@ describe('protect-config-files', () => {
     });
   });
 
-  describe('Bash 経由の変更', () => {
-    const bash = (command: unknown) => JSON.stringify({ tool_input: { command } });
-
+  // 保護対象への Bash の書き込みは sandbox の denyWrite が止め、変更の承認は CI の protected-files（PR のラベル）で人が行う
+  describe('Bash', () => {
     it.each([
       "sed -i 's/a/b/' biome.json",
-      "sed -i.bak 's/a/b/' package.json",
-      "sed --in-place 's/a/b/' tsconfig.json",
-      'cat > biome.json',
-      'cat x >> vitest.config.ts',
-      'echo {} 1> package.json',
-      'echo x>mutator.config.ts',
       'echo x > scripts/check.ts',
-      'cat\\\nbiome.json',
-      'sed -n\\\ni s/a/b/ biome.json',
-      'FOO=1 cat biome.json',
-      'A=biome.json',
-      'sed -ni s/a/b/ biome.json',
-      'sed --in-place=.bak s/a/b/ biome.json',
-      'sed --in s/a/b/ scripts/x.ts',
-      'sed --i s/a/b/ package.json',
-      'cp a\\\nbiome.json',
-      'cat a | tee mutator.accepted.json',
-      'tee scripts/a.ts < a',
-      'cp /tmp/x biome.json',
-      'mv /tmp/x scripts/a.ts',
-      'rm .claude/hooks/require-verification.ts',
-      'rm -rf .github/workflows',
-      'git checkout main -- package.json',
-      'git restore biome.json',
-      "python3 -c \"open('package.json','w').write('{}')\"",
-      "node -e \"require('fs').writeFileSync('biome.json','{}')\"",
       'node scripts/rewrite.ts',
-      'python3 scripts/rewrite.py',
-      'echo ok && sed -i s/a/b/ lint/x.grit',
-      'ls; rm lint/x.grit',
-      'FOO=1 cp a scripts/x.ts',
-      'cat biome.json > out.txt; cp a mutators/x.ts',
-      'cat a\\\nb > scripts/x.ts',
-      'sed -i s/a/b/ "$PWD/.claude/settings.json"',
-      'echo x >> .claude/verification/runs.jsonl',
-    ])('保護対象を書き換える（%s）は確認を挟む', (command) => {
-      expect(bashTouchesProtected(command)).toBe(true);
-      expect(isProtected(bash(command))).toBe(true);
-    });
-
-    it.each([
-      'cat biome.json',
-      'cat package.json | head -5',
-      'ls scripts/',
-      'grep -rn foo scripts/ lint/',
-      'rg foo .claude/hooks',
-      'head -n 3 tsconfig.json && tail -n 3 package.json',
-      'wc -l scripts/a.ts',
-      'diff biome.json /tmp/x',
-      'stat .claude/settings.json',
-      'git diff origin/main -- package.json',
-      'git log --oneline -- scripts/',
-      'git show HEAD:biome.json',
-      'git status',
-      'git ls-files scripts',
-      'sed -n 1,5p biome.json',
-      'sed -e s/a/b/ package.json',
-      'cat biome.json 2>&1',
-      'cat biome.json 2>/dev/null',
-      'cat biome.json > /dev/null',
-      'file biome.json',
-      'less biome.json',
-      'test -f biome.json',
-      '[ -f biome.json ]',
-      'git show HEAD -- biome.json',
-      'git status -- biome.json',
-      'git blame biome.json',
-      'git ls-files biome.json',
-      'git check-ignore biome.json',
-      'sed -n s/a-i/b/p biome.json',
-      'cat biome.json;',
-      'cat biome.json >/dev/null',
-      'cat biome.json < /dev/null',
-      'echo biome.json',
-      '',
-      'pnpm test',
-      'pnpm lint:fix',
-      'sed -i s/a/b/ src/app/page.tsx',
-      'cp a src/x.ts',
-      'echo x > src/a.ts',
-      'rm -rf .next',
-      'node -e "1"',
-    ])('読み取り専用、または保護対象に触れない（%s）なら通す', (command) => {
-      expect(bashTouchesProtected(command)).toBe(false);
-    });
-
-    it('command が文字列でなければ通す', () => {
-      expect(isProtected(bash(['sed -i x biome.json']))).toBe(false);
+      'git add .claude/hooks/protect-config-files.ts',
+    ])('保護対象のパスを含むコマンド（%s）でも確認を挟まない', (command) => {
+      expect(isProtected(JSON.stringify({ tool_input: { command } }))).toBe(false);
     });
   });
 
@@ -220,14 +136,12 @@ describe('protect-config-files', () => {
       expect(ASK_REASON).toContain('品質ゲートの設定ファイル');
     });
 
-    it('Bash で保護対象を書き換えるときも ask を出す', async () => {
+    it('Bash のコマンドには何も出さない', async () => {
       const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
 
       await load(JSON.stringify({ tool_input: { command: 'sed -i s/a/b/ biome.json' } }));
 
-      expect(
-        JSON.parse(String(stdout.mock.calls[0]?.[0])).hookSpecificOutput.permissionDecision,
-      ).toBe('ask');
+      expect(stdout).not.toHaveBeenCalled();
     });
 
     it('保護対象でなければ何も出さない', async () => {

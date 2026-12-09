@@ -86,9 +86,10 @@ describe('.claude/settings.json の保護フック', () => {
       env: env(dir),
     });
 
-  it('Edit / Write / MultiEdit / NotebookEdit と Bash のすべてで protect-config-files を実行する', () => {
+  // Bash は対象外（保護対象への Bash の書き込みは sandbox の denyWrite が止め、承認は CI の protected-files で人が行う）
+  it('Edit / Write / MultiEdit / NotebookEdit で protect-config-files を実行し、Bash では実行しない', () => {
     const matchers = protectEntries.flatMap((entry) => entry.matcher.split('|')).sort();
-    expect(matchers).toEqual(['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
+    expect(matchers).toEqual(['Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
   });
 
   it('保護フックが動かないとき（node の起動失敗など）は、確認なしで通さず止める（exit 2）', () => {
@@ -97,14 +98,25 @@ describe('.claude/settings.json の保護フック', () => {
     expect(result.stderr).toContain('フックを実行できません');
   });
 
-  it('保護対象の変更（Edit も Bash も）で ask を返し、そうでなければ何も返さない', () => {
-    for (const input of [{ file_path: 'biome.json' }, { command: "sed -i 's/a/b/' biome.json" }]) {
-      const result = runProtect(input);
-      expect(result.status).toBe(0);
-      expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
-    }
+  it('保護対象の Edit で ask を返し、保護対象でないファイルと Bash のコマンドには何も返さない', () => {
+    const result = runProtect({ file_path: 'biome.json' });
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
     expect(runProtect({ file_path: 'src/a.ts' }).stdout).toBe('');
-    expect(runProtect({ command: 'pnpm test' }).stdout).toBe('');
+    expect(runProtect({ command: "sed -i 's/a/b/' biome.json" }).stdout).toBe('');
+  });
+
+  it('保護対象への Bash の書き込みは sandbox が止める（denyWrite に保護対象がある）', () => {
+    expect(settings.sandbox?.enabled).toBe(true);
+    expect(settings.sandbox?.allowUnsandboxedCommands).toBe(false);
+    expect(settings.sandbox?.filesystem?.denyWrite).toEqual(
+      expect.arrayContaining([
+        './.claude/settings.json',
+        './.claude/hooks',
+        './biome.json',
+        './scripts',
+      ]),
+    );
   });
 });
 

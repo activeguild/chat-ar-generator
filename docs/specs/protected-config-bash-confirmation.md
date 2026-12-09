@@ -1,0 +1,46 @@
+# 保護対象の確認を Bash では出さない
+
+- 状態: 確定
+- 依頼: 2026-12-09・ユーザーの依頼
+- 関連 PR: （PR 作成後に記入）
+
+## 背景・目的
+
+`protect-config-files.ts` のフックは、Bash のコマンドに保護対象のパス（`scripts/`・`.claude/`・`package.json` など）が出てきて、読み取り専用と判定できないと確認を出していた。`node scripts/x.ts`・`git add .claude/...`・`pnpm exec vitest run scripts/...` のように、書き込まないコマンドにも確認が頻繁に出て作業が止まる。保護対象の変更は、最終的に人が PR に `harness-change-approved` ラベルを付けて承認するので、Bash のコマンドごとの確認は要らない。
+
+> フック PreToolUse:Bash がコマンドの確認を求めています。が頻繁に表示されるが、harness-change-approved　を最終的に人間がつけるしようになっているので、個別にコマンドを確認する必要はないです
+
+## 要件
+
+- R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない
+- R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す
+- R3: 保護対象への Bash の書き込みは、`settings.json` の sandbox（`denyWrite`）で止まったままにする
+
+## 受入基準
+
+- R1 正常: 【前提】保護フックが有効 【操作】Bash で `node scripts/rewrite.ts`・`git add .claude/hooks/protect-config-files.ts`・`sed -i 's/a/b/' biome.json` を実行しようとする 【期待】保護フックは何も出さない（Bash のフックとして登録されていない）
+- R1 異常: 【前提】保護フックを Bash の入力で直接起動する 【操作】`{"tool_input":{"command":"sed -i s/a/b/ biome.json"}}` を渡す 【期待】stdout は空、exit 0
+- R2 正常: 【前提】保護フックが有効 【操作】Edit で `biome.json` を変更しようとする 【期待】`permissionDecision: ask` と理由「品質ゲートの設定ファイルです…」が出る
+- R2 異常: 【前提】保護フックが有効 【操作】Edit で `src/a.ts` を変更しようとする 【期待】何も出さない
+- R3 正常: 【前提】`settings.json` 【操作】sandbox の設定を読む 【期待】`enabled: true`・`allowUnsandboxedCommands: false`・`denyWrite` に `./.claude/settings.json`・`./.claude/hooks`・`./biome.json`・`./scripts` などがある
+
+## やらないこと
+
+- Edit / Write での確認（フックと `settings.json` の `ask` の `Edit(...)`）は外さない
+- `settings.json` の `ask` の `sed -i` / `perl -i` / `tee` は外さない
+- 破壊的コマンドのフック（`block-destructive-commands.ts`）・CI の `protected-files` ジョブは変えない
+
+## 決定事項
+
+| #   | 質問 | 回答 | 決めた人・日付 |
+| --- | ---- | ---- | -------------- |
+| 1   | 確認をどこまで外すか（Bash だけ / Edit・Write も / `sed -i` などの `ask` も） | Bash の確認だけ外す | ユーザー・2026-12-09 |
+| 2   | Bash の判定のコード（`bashTouchesProtected`）を残すか | 消す（使われないコードを残さない。必要になれば git の履歴から戻せる） | Claude が決定（未使用コードはカバレッジ・ミューテーションの対象を無駄に増やす）・2026-12-09 |
+
+## 未決事項
+
+なし
+
+## 変更履歴
+
+- 2026-12-09 作成

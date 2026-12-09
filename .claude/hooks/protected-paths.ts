@@ -1,5 +1,5 @@
 // 品質ゲート・ハーネスを決めるファイルの一覧（一元管理）。
-// protect-config-files.ts（Edit / Write / Bash の確認）と scripts/check-protected-changes.ts（CI の差分チェック）が同じ一覧を使う。
+// protect-config-files.ts（Edit / Write の確認）と scripts/check-protected-changes.ts（CI の差分チェック）が同じ一覧を使う。
 // 足す・外すはここだけ。変更は CODEOWNERS のレビューと、CI の保護対象チェック（PR のラベル）で人の承認を挟む
 export const PROTECTED_PATHS: RegExp[] = [
   /(^|\/)vitest\.config\.ts$/,
