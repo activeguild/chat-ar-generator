@@ -139,7 +139,7 @@ PR と `main` への push で `.github/workflows/ci.yml` が動く。GitHub Acti
 | security | `pnpm audit`（high 以上）、gitleaks（秘密情報の検出）                                             |
 | sast     | Semgrep                                                                                           |
 
-全体のミューテーションテストは `.github/workflows/mutation-full.yml` が、2 週間に 1 回（偶数週の月曜 3:00 日本時間。前回の枠より後に `main` へのコミットが無ければ飛ばす）と、Actions の画面からの手動実行で動かす。`main` への push では動かさない。
+全体のミューテーションテストは `.github/workflows/mutation-full.yml` が、2 週間に 1 回（偶数週の月曜 3:00 日本時間。全体が最後に成功したコミットから `main` が変わっていなければ飛ばす。上限 120 分）と、Actions の画面からの手動実行で動かす。`main` への push では動かさない。
 
 ### 依存の更新
 

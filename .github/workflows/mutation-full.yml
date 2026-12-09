@@ -2,8 +2,8 @@ name: Mutation (full)
 
 # 全体のミューテーションテスト（仕様: docs/specs/ci-minutes-reduction.md）。
 # GitHub Actions の分数を抑えるため、main への push では動かさず、2 週間に 1 回と手動で動かす。
-# cron は隔週を書けないので毎週起動し、偶数週か・前回の枠より後に main へのコミットがあるかを
-# scripts/should-run-full-mutation.ts で判定する（判定だけなら 1 分で終わる）
+# cron は隔週を書けないので毎週起動し、decide ジョブ（scripts/should-run-full-mutation.ts）が
+# 偶数週か・全体のジョブが最後に成功したコミットから main が変わったかを判定する
 on:
   schedule:
     - cron: "0 18 * * 0" # 月曜 3:00 日本時間
@@ -17,9 +17,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mutation-full:
-    name: Mutation test (full)
+  decide:
+    name: Decide
     runs-on: ubuntu-latest
+    # 全体のジョブが最後に成功した実行を、実行の履歴から探す
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Decide
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CURRENT_SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/should-run-full-mutation.ts
+
+  # 判定のジョブと分けるのは、「判定で飛ばした回」と「全体が通った回」を履歴で区別するため
+  # （1 つのジョブにすると、どちらもジョブの成功として残る）
+  mutation:
+    name: Mutation test (full)
+    needs: decide
+    if: ${{ needs.decide.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    # これまでの最長は 75 分。止まったときに分数を使い切らないよう上限を付ける
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -27,18 +55,13 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - name: Decide
-        id: decide
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: LAST_COMMIT_AT="$(git log -1 --format=%ct HEAD)" node scripts/should-run-full-mutation.ts
-      - if: ${{ steps.decide.outputs.run == 'true' }}
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+      # pull_request 以外では action が全体を実行し、キャッシュを main の分として保存する
+      # （PR の Mutation test は base の main のキャッシュを復元する）。
       # 生存が 1 件でもあれば失敗（mutator.config.ts の failOnSurvived）
-      - if: ${{ steps.decide.outputs.run == 'true' }}
-        run: pnpm mutation
+      - uses: mizchi/mutator@049b162962d9dfb12a0d7730e32a9f560dd3e5d4 # v0.5.5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ steps.decide.outputs.run == 'true' && !cancelled() }}
+        if: ${{ !cancelled() }}
         with:
           name: mutation-report
           path: .mutator/report/

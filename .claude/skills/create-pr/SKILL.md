@@ -99,7 +99,7 @@ PR を作ったら、そこで終わりにしない。**CI がすべて成功し
 2. **ローカルで実行する項目が NG 0 で、Step 7 の `important` が 0 で、1 が通ったら、ドラフトを外す**（`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review` / `gh pr ready {pr}`）。ここで初めて CI が動く
 3. CI の結果は、PR の購読（`subscribe_pr_activity`）の通知か、`get_check_runs` / `gh pr checks {pr}` で待つ。実行中に「CI が通ったら言ってください」と止まらない
 4. CI が失敗したら Step 8 で直し（Ready のまま）、通った時点で続ける
-5. CI がすべて成功したら、PR の URL・QA の結果・レビューの結果・`人が実行` の項目をユーザーに報告して終える。**`main` へのマージは人が行う**（Claude はマージしない）
+5. CI がすべて成功したら（積み上げの子 PR は、親が `main` にマージされるまで赤い stack-order を除いてすべて成功したら。報告にその旨を書く）、PR の URL・QA の結果・レビューの結果・`人が実行` の項目をユーザーに報告して終える。**`main` へのマージは人が行う**（Claude はマージしない）
 
 ## 積み上げ PR（stacked PR）
 
