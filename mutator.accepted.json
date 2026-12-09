@@ -43,6 +43,10 @@
     "reason": "等価: wrapped が -180 になる角度（±180 付近）で deg が 0 になることはないので、> と >= で結果が変わらない",
     "where": "src/lib/ar360/editing.ts:319:30 deg > 0 -> deg >= 0"
   },
+  "1wxz0rge23g": {
+    "reason": "ちょうど 0x10FFFF のとき、文字 U+10FFFF か文字列 U0010FFFF（バックスラッシュは unquote が除く）かの違いだけ。どちらもパスの区切りや保護対象の名前にならず、判定は変わらない。0x110000 以上は例外を避けるテストで固定している",
+    "where": ".claude/hooks/protect-config-files.ts:47:10 codePoint > MAX_CODE_POINT -> codePoint >= MAX_CODE_POINT"
+  },
   "1ynsap964ex": {
     "reason": "等価: Object.entries のキーは重複しないので比較関数に同じキーが渡らず、< と <= で並びが変わらない",
     "where": "src/lib/ar360/editing.ts:268:28 x < y -> x <= y"
@@ -90,6 +94,10 @@
   "mw5qm64jh0": {
     "reason": "等価: 表示中の iframe の contentWindow は null にならないので、source が null の知らせは次の source !== contentWindow で必ず弾かれる",
     "where": "src/components/LpCanvas/LpCanvas.tsx:52:11 event.source === null -> false"
+  },
+  "rucbp740af": {
+    "reason": "normalizePath の結果の先頭に段が 1 つ増えるだけ。保護対象の正規表現はすべて (^|/) で段の境目に一致するので、先頭の段の有無で判定は変わらない（先頭の .. で取り除かれても同じ）",
+    "where": ".claude/hooks/protect-config-files.ts:24:30 [] -> [\"Stryker was here!\"]"
   },
   "vkk79mna9p": {
     "reason": "等価: value が null のときは先頭に value='' の「選んでください」があり、選択肢に無い値を渡しても React は先頭の選択肢を選ぶので、表示と選択は同じ",
