@@ -960,7 +960,7 @@ describe('runClaudeCodeTurn', () => {
     const { sdk } = fakeSdk(async function* ({ callTool, options }) {
       yield* reply();
       const signal = options.abortController.signal;
-      // どれも SDK に渡す shape のままなら SDK が弾き、回数に入らなかった誤り（上限・範囲・型・enum・必須）
+      // 上限・範囲・型・enum の誤りは、どれも R6 の回数に入る
       const wrong = [
         { ...config, title: 'あ'.repeat(41) },
         { ...config, layout: { type: 'ring', distance: 25 } },

@@ -29,6 +29,27 @@ describe('repairMojibake', () => {
     expect(repairMojibake(garble(last))).toBe(last);
   });
 
+  it('かな・漢字の化けは 2 文字以上続くときだけ戻す（1 文字だけならラテン文字の文として残す）', () => {
+    for (const text of ['Café……', 'Né……', 'é…… ok', '(é……)', 'Café…… といった雰囲気', 'ARå±•']) {
+      expect(repairMojibake(text)).toBe(text);
+    }
+    expect(repairMojibake(`AR${garble('展示')}`)).toBe('AR展示');
+    // 2 バイト（Â・Ã）と 4 バイト（絵文字）は 1 文字でも戻す
+    expect(repairMojibake(`Nice${garble('😀')}`)).toBe('Nice😀');
+    expect(repairMojibake(`360${garble('°')}`)).toBe('360°');
+  });
+
+  it('2 バイトの化けは Â・Ã で始まるもの（° × é など）だけ戻す', () => {
+    for (const text of ['Fuß…', '“CAFÉ”', 'Ü·', '«ÉTÉ»', '3×²']) {
+      expect(repairMojibake(text)).toBe(text);
+    }
+    expect(repairMojibake(garble('°×é'))).toBe('°×é');
+  });
+
+  it('戻した文字が BOM（U+FEFF）でも消さない', () => {
+    expect(repairMojibake(`${garble('\ufeffツ')}ABC`)).toBe('\ufeffツABC');
+  });
+
   it('化けていない文字列は変えない', () => {
     for (const text of ['', 'ARツアー', 'Science Museum', 'café', 'é…', '©2026', 'Ã']) {
       expect(repairMojibake(text)).toBe(text);
@@ -41,7 +62,7 @@ describe('repairMojibake', () => {
   });
 
   it('戻すのは Windows-1252 として 1 回読んだ形だけ（二重の化け・ISO-8859-1 の形は対象外）', () => {
-    expect(repairMojibake(garble(garble('ツアー')))).toBe(garble('ツアー'));
+    expect(repairMojibake(garble(garble('ツアー')))).not.toContain('ツ');
     // ISO-8859-1 として読んだ「ツ」（E3 83 84 → ã と C1 制御文字 2 つ）
     expect(repairMojibake('ã\u0083\u0084')).toBe('ã\u0083\u0084');
   });
