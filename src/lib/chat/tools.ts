@@ -294,8 +294,9 @@ export const QuestionInput = z.object({
 
 /** ask_user の誤りを Claude に返す文（API・Claude Code のどちらの経路も同じ文にする） */
 export const QUESTION_ERRORS = {
+  // parseQuestion が確かめる決まりをすべて書く。どれを破ったかは伝えないので、書いていない決まりは Claude が直せない
   badQuestion:
-    '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。',
+    '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value はそれぞれ 1〜40 文字）、multiple と allowText は true か false、選択肢か自由記述のどちらかが必要です。',
   oneQuestion: '1 回の返答で出せる質問は 1 つだけです。',
 } as const;
 

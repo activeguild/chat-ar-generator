@@ -27,7 +27,10 @@ export async function connectSdkMcpServer(server: ReturnType<typeof createSdkMcp
     start: async () => {},
     close: async () => {},
     send: async (message) => {
-      if (message.id !== undefined) pending.get(message.id)?.(message);
+      // サーバーから始まる要求（method を持つ）は、こちらの要求への応答ではないので無視する
+      if (message.method === undefined && message.id !== undefined) {
+        pending.get(message.id)?.(message);
+      }
     },
   };
   await (server.instance as unknown as { connect: (t: Transport) => Promise<void> }).connect(

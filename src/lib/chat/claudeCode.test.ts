@@ -378,7 +378,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value はそれぞれ 1〜40 文字）、multiple と allowText は true か false、選択肢か自由記述のどちらかが必要です。',
       isError: true,
       stop: false,
     });
@@ -428,12 +428,18 @@ describe('runClaudeCodeTurn', () => {
         }),
       );
       results.push(await callTool('ask_user', { ...question, multiple: 'yes' }));
+      results.push(
+        await callTool('ask_user', {
+          ...question,
+          options: [{ label: 'あ'.repeat(41), value: 'a' }],
+        }),
+      );
       yield success;
     });
     const publish = vi.fn(async () => {});
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
     const badQuestion = {
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value はそれぞれ 1〜40 文字）、multiple と allowText は true か false、選択肢か自由記述のどちらかが必要です。',
       isError: true,
       stop: false,
     };
@@ -443,6 +449,7 @@ describe('runClaudeCodeTurn', () => {
         isError: true,
         stop: false,
       },
+      badQuestion,
       badQuestion,
       badQuestion,
       badQuestion,
