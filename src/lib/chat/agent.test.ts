@@ -14,6 +14,7 @@ import {
   MESSAGES,
   MODEL,
   runTurn,
+  TOOL_SKIPPED,
   TURN_TIMEOUT_MS,
   TurnInputError,
   UNANSWERED,
@@ -79,6 +80,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
+    withdrawnQuestion: null,
     ...overrides,
   };
 }
@@ -687,6 +689,172 @@ describe('runTurn', () => {
     expect(failed.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
     expect(MESSAGES.config).toBe('AR の設定を作れませんでした。もう一度送ってください');
     expect(failed.history.at(-1)?.role).toBe('user');
+  });
+
+  it('5 回目の誤りで返答の途中で打ち切り、同じ返答の残りのツールは実行しない', async () => {
+    const wrong = (id: string) =>
+      tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } });
+    const {
+      deps: d,
+      calls,
+      publish,
+    } = deps([
+      message(
+        [
+          wrong('1'),
+          wrong('2'),
+          wrong('3'),
+          wrong('4'),
+          wrong('5'),
+          tool('6', 'set_ar_config', config),
+          ask('7'),
+        ],
+        'tool_use',
+      ),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls).toHaveLength(1);
+    expect(publish).not.toHaveBeenCalled();
+    expect(result.publishedVersion).toBe(0);
+    expect(result.config).toBeNull();
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.needsRetry).toBe(true);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    // 実行しなかった呼び出しにも結果を返したことにして、次に送る会話を壊さない
+    const results = result.history.at(-1)?.content as { tool_use_id: string; content: string }[];
+    expect(results.map((r) => r.tool_use_id)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+    expect(results.slice(5)).toEqual([
+      { type: 'tool_result', tool_use_id: '6', is_error: true, content: TOOL_SKIPPED },
+      { type: 'tool_result', tool_use_id: '7', is_error: true, content: TOOL_SKIPPED },
+    ]);
+    expect(TOOL_SKIPPED).toBe('誤りが上限に達したため実行しませんでした');
+  });
+
+  it('ask_user の形の誤りも設定の誤りと合わせて数え、5 回目が質問なら質問の文言で打ち切る', async () => {
+    const badAsk = (id: string) => tool(id, 'ask_user', { text: 'あ'.repeat(201) });
+    const wrong = (id: string) =>
+      tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } });
+    const turn = (blocks: BetaContentBlock[]) => message(blocks, 'tool_use');
+
+    const questions = deps([1, 2, 3, 4, 5].map((i) => turn([badAsk(`${i}`)])));
+    const q = await runTurn(project(), { kind: 'start' }, questions.deps);
+    expect(questions.calls).toHaveLength(5);
+    expect(q.needsRetry).toBe(true);
+    expect(q.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.question });
+    expect(MESSAGES.question).toBe('質問を作れませんでした。もう一度送ってください');
+
+    const lastQuestion = deps([
+      turn([wrong('1'), wrong('2'), wrong('3'), wrong('4'), badAsk('5'), wrong('6')]),
+    ]);
+    const lq = await runTurn(project(), { kind: 'start' }, lastQuestion.deps);
+    expect(lq.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.question });
+
+    const lastConfig = deps([
+      turn([badAsk('1'), badAsk('2')]),
+      turn([badAsk('3'), badAsk('4'), wrong('5'), badAsk('6')]),
+    ]);
+    const lc = await runTurn(project(), { kind: 'start' }, lastConfig.deps);
+    expect(lastConfig.calls).toHaveLength(2);
+    expect(lc.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+  });
+
+  it('誤りが 4 回までなら、続く正しい質問・設定は打ち切らずに受け付ける', async () => {
+    const badAsk = (id: string) => tool(id, 'ask_user', { text: 'あ'.repeat(201) });
+    const wrong = (id: string) =>
+      tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } });
+    const asking = deps([
+      message([wrong('1'), badAsk('2'), wrong('3'), badAsk('4'), ask('5')], 'tool_use'),
+    ]);
+    const asked = await runTurn(project(), { kind: 'start' }, asking.deps);
+    expect(asked.needsRetry).toBe(false);
+    expect(asked.pendingQuestion?.id).toBe('5');
+
+    const writing = deps([
+      message([badAsk('1'), badAsk('2'), badAsk('3'), badAsk('4')], 'tool_use'),
+      message([tool('5', 'set_ar_config', config)], 'tool_use'),
+      message([text('書き出しました')]),
+    ]);
+    const wrote = await runTurn(project(), { kind: 'start' }, writing.deps);
+    expect(wrote.needsRetry).toBe(false);
+    expect(wrote.publishedVersion).toBe(1);
+  });
+
+  it('正しい質問の後に 5 回目の誤りが来たら、質問を取り下げて打ち切り、会話を壊さない', async () => {
+    const wrong = (id: string) =>
+      tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } });
+    const before = project({ timeline: [{ kind: 'assistant', text: '前の発言' }] });
+    const { deps: d } = deps([
+      message([wrong('1'), wrong('2'), wrong('3'), wrong('4'), ask('q'), wrong('5')], 'tool_use'),
+    ]);
+    const result = await runTurn(before, { kind: 'start' }, d);
+    expect(result.pendingQuestion).toBeNull();
+    expect(result.pendingToolUseId).toBeNull();
+    expect(result.pendingToolResults).toEqual([]);
+    expect(result.timeline.some((t) => t.kind === 'question')).toBe(false);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(result.timeline.at(0)).toEqual({ kind: 'assistant', text: '前の発言' });
+    expect(result.needsRetry).toBe(true);
+    // 会話の中のすべての tool_use に、呼び出しの順で結果がある
+    const results = result.history.at(-1)?.content as { tool_use_id: string }[];
+    expect(results.map((r) => r.tool_use_id)).toEqual(['1', '2', '3', '4', 'q', '5']);
+    expect(results[4]).toEqual({
+      type: 'tool_result',
+      tool_use_id: 'q',
+      is_error: true,
+      content: TOOL_SKIPPED,
+    });
+  });
+
+  it('打ち切った後の再送では、誤りを 0 から数え直す', async () => {
+    const bad = (id: string) =>
+      message([tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } })], 'tool_use');
+    const first = deps([bad('1'), bad('2'), bad('3'), bad('4'), bad('5')]);
+    const failed = await runTurn(project(), { kind: 'start' }, first.deps);
+    expect(failed.needsRetry).toBe(true);
+
+    const again = deps([
+      bad('6'),
+      bad('7'),
+      bad('8'),
+      bad('9'),
+      message([tool('10', 'set_ar_config', config)], 'tool_use'),
+      message([text('書き出しました')]),
+    ]);
+    const retried = await runTurn(failed, { kind: 'retry' }, again.deps);
+    expect(retried.needsRetry).toBe(false);
+    expect(retried.publishedVersion).toBe(1);
+  });
+
+  it('正しい書き出しの後に 5 回目の誤りが来たら、書き出しは残して打ち切る', async () => {
+    const wrong = (id: string) =>
+      tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } });
+    const { deps: d, publish } = deps([
+      message([wrong('1'), wrong('2'), wrong('3'), wrong('4')], 'tool_use'),
+      message([tool('5', 'set_ar_config', config), wrong('6')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.config).toEqual(config);
+    expect(result.needsRetry).toBe(true);
+    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+  });
+
+  it('1 回の返答で 2 つ目の質問を出した誤りは数えない', async () => {
+    const wrong = (id: string) =>
+      tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } });
+    const { deps: d } = deps([
+      message([wrong('1'), wrong('2'), wrong('3'), wrong('4'), ask('5'), ask('6')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.needsRetry).toBe(false);
+    expect(result.pendingQuestion?.id).toBe('5');
+    expect(result.pendingToolResults.at(-1)).toEqual({
+      type: 'tool_result',
+      tool_use_id: '6',
+      is_error: true,
+      content: '1 回の返答で出せる質問は 1 つだけです。',
+    });
   });
 
   it('書き出しの失敗は設定の誤りとして数え、知らないツールは数えない', async () => {

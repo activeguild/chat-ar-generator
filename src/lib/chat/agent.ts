@@ -18,7 +18,8 @@ import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, QUESTION_ERRORS, SET_AR_CONFIG, TOOLS } from './tools';
 
 export const MODEL = 'claude-opus-5-5';
-export const MAX_CONFIG_ERRORS = 4;
+/** 1 回の送信で Claude に返して直させる、set_ar_config と ask_user の形の誤りの合計の上限（R6） */
+export const MAX_TOOL_ERRORS = 4;
 export const MAX_CALLS_PER_TURN = 10;
 /** 1 回の送信の処理全体（Claude への依頼の再試行・ツールの呼び出しを含む）の上限 */
 export const TURN_TIMEOUT_MS = 120_000;
@@ -28,8 +29,12 @@ export const MESSAGES = {
     'Claude API の認証情報が設定されていません。`ant auth login` を実行するか `.env.local` に `ANTHROPIC_API_KEY` を設定してください',
   failed: '返答を受け取れませんでした。もう一度送ってください',
   config: 'AR の設定を作れませんでした。もう一度送ってください',
+  question: '質問を作れませんでした。もう一度送ってください',
   refusal: 'この依頼には応えられませんでした。内容を変えて送ってください',
 } as const;
+
+/** 誤りが上限に達して打ち切った返答で、実行しなかったツールの呼び出しに返す結果 */
+export const TOOL_SKIPPED = '誤りが上限に達したため実行しませんでした';
 
 export type TurnInput =
   | { kind: 'start' }
@@ -306,6 +311,14 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   }
 }
 
+/** 誤りの上限で打ち切った返答が出していた質問を取り下げる（打ち切りの文言と質問のカードを同時に出さない） */
+export function withdrawQuestion(record: ProjectRecord): void {
+  const id = record.pendingQuestion?.id;
+  record.timeline = record.timeline.filter((t) => !(t.kind === 'question' && t.question.id === id));
+  record.pendingQuestion = null;
+  record.pendingToolUseId = null;
+}
+
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -336,7 +349,7 @@ export async function runTurn(
   let wrote = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
-  let configErrors = 0;
+  let toolErrors = 0;
   for (let call = 0; call < MAX_CALLS_PER_TURN; call++) {
     if (deadline.aborted) return failTurn(record, MESSAGES.failed);
     let response: BetaMessage;
@@ -378,19 +391,40 @@ export async function runTurn(
 
     const results: BetaToolResultBlockParam[] = [];
     let questionId: string | null = null;
+    // 誤りが上限を超えたら、その時点で打ち切ったときに出す文言（Claude Code の経路と同じく返答の途中で止める）
+    let gaveUp: string | null = null;
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
+      if (gaveUp !== null) {
+        // 会話の中の tool_use にはすべて結果が要る（欠けると次の依頼を API が受け付けない）
+        results.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          is_error: true,
+          content: TOOL_SKIPPED,
+        });
+        continue;
+      }
       if (block.name === ASK_USER) {
-        const question: Question | null =
-          questionId === null ? parseQuestion(block.id, repairStrings(block.input)) : null;
+        if (questionId !== null) {
+          // 1 つ目の質問で返答は終わるので、回数には数えない
+          results.push({
+            type: 'tool_result',
+            tool_use_id: block.id,
+            is_error: true,
+            content: QUESTION_ERRORS.oneQuestion,
+          });
+          continue;
+        }
+        const question = parseQuestion(block.id, repairStrings(block.input));
         if (question === null) {
           results.push({
             type: 'tool_result',
             tool_use_id: block.id,
             is_error: true,
-            content:
-              questionId === null ? QUESTION_ERRORS.badQuestion : QUESTION_ERRORS.oneQuestion,
+            content: QUESTION_ERRORS.badQuestion,
           });
+          if (++toolErrors > MAX_TOOL_ERRORS) gaveUp = MESSAGES.question;
           continue;
         }
         questionId = question.id;
@@ -400,7 +434,24 @@ export async function runTurn(
       }
       const outcome = await runTool(record, block, deps);
       results.push(outcome.result);
-      if (outcome.configError) configErrors += 1;
+      if (outcome.configError && ++toolErrors > MAX_TOOL_ERRORS) gaveUp = MESSAGES.config;
+    }
+    if (gaveUp !== null) {
+      if (questionId !== null) {
+        // 質問の結果は回答と一緒に後から返すので、打ち切ったときにだけ、呼び出しの順の位置に入れる
+        const at = response.content
+          .filter((b) => b.type === 'tool_use')
+          .findIndex((b) => b.id === questionId);
+        results.splice(at, 0, {
+          type: 'tool_result',
+          tool_use_id: questionId,
+          is_error: true,
+          content: TOOL_SKIPPED,
+        });
+        withdrawQuestion(record);
+      }
+      record.history.push({ role: 'user', content: results });
+      return failTurn(record, gaveUp);
     }
 
     if (questionId !== null) {
@@ -415,7 +466,6 @@ export async function runTurn(
       return failTurn(record, MESSAGES.failed);
     }
     record.history.push({ role: 'user', content: results });
-    if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
   }
   return failTurn(record, MESSAGES.failed);
 }

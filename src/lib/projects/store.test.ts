@@ -55,6 +55,7 @@ describe('createProjectStore', () => {
       sessionId: null,
       retryPrompt: null,
       sendStart: null,
+      withdrawnQuestion: null,
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -278,6 +279,17 @@ describe('createProjectStore', () => {
     expect(await store.get(p.id)).toEqual(p);
   });
 
+  it('取り下げた質問の記録が無い（この機能より前に作った）プロジェクトは、記録なしとして読み込む', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('claude-code');
+    const { withdrawnQuestion: _w, ...old } = p;
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    expect(await store.get(p.id)).toEqual({ ...p, withdrawnQuestion: null });
+    const saved = await store.save({ ...p, withdrawnQuestion: '時間帯は？' });
+    expect((await store.get(p.id))?.withdrawnQuestion).toBe('時間帯は？');
+    expect(saved.withdrawnQuestion).toBe('時間帯は？');
+  });
+
   it('保存すると updatedAt を更新する', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-04T01:00:00.000Z'));
@@ -396,8 +408,10 @@ describe('toData', () => {
       ...p,
       history: [{ role: 'user', content: 'x' }],
       sendStart: { from: 0, answerId: null },
+      withdrawnQuestion: '時間帯は？',
     });
     expect(view).not.toHaveProperty('history');
+    expect(view).not.toHaveProperty('withdrawnQuestion');
     expect(view).not.toHaveProperty('pendingToolResults');
     expect(view).not.toHaveProperty('pendingToolUseId');
     expect(view).not.toHaveProperty('sessionId');
