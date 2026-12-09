@@ -21,7 +21,8 @@ export const PROTECTED_PATHS: RegExp[] = [
   /(^|\/)\.claude\/(settings(\.local)?\.json$|(hooks|agents|skills|rules|verification)(\/|$))/,
 ];
 
-// 保護対象のうち、PR の差分に出ないもの（gitignore 済み・ローカルだけで効く）。CI で承認できないので、Bash でも確認を挟む
+// 保護対象のうち、CI で承認できないもの。verification は gitignore 済みで PR の差分に出ず、settings.local.json はコミットしなくてもローカルで効く。
+// Bash でも確認を挟む
 const LOCAL_ONLY_PROTECTED_PATH = /(^|\/)\.claude\/(settings\.local\.json$|verification(\/|$))/;
 
 export function isLocalOnlyProtectedPath(path: string): boolean {

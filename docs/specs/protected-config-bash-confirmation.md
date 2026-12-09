@@ -15,7 +15,7 @@
 - R1: `protect-config-files.ts` は Bash のコマンドに確認（`permissionDecision: ask`）を出さない。ただし R4 のパスを含むコマンドは除く
 - R2: 保護対象のファイルを Edit / Write / MultiEdit / NotebookEdit で変更するときは、これまでどおり確認を出す
 - R3: 保護対象への Bash の書き込みはローカルでは止めない。保護対象を含む PR は、CI の `protected-files` ジョブが `harness-change-approved` ラベルが付くまで落とす（既存の仕組みのまま）
-- R4: PR の差分に出ないため CI で承認できない保護対象（`.claude/verification/` 配下と `.claude/settings.local.json`）は、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す
+- R4: CI で承認できない保護対象（gitignore 済みで PR の差分に出ない `.claude/verification/` 配下と、コミットしなくてもローカルで効く `.claude/settings.local.json`）は、Bash のコマンドにそのパスが含まれるとき確認を出す。読むだけのコマンド（`cat` など）でも出す
 
 ## 受入基準
 
@@ -33,6 +33,8 @@
 - Edit / Write での確認（フックと `settings.json` の `ask` の `Edit(...)`）は外さない
 - `settings.json` の `ask` の `sed -i` / `perl -i` / `tee` は外さない
 - sandbox の設定（`denyWrite` の範囲や、実行環境の bubblewrap の導入）は変えない
+- R4 で、パスを文字列に出さない書き方（glob・ブレース展開でパスを分ける・`cd .claude && ...`・変数）は検出しない（文字列の検査の限界として受け入れる）
+- `.claude/settings.local.json` を `.gitignore` に足すことはしない
 - 破壊的コマンドのフック（`block-destructive-commands.ts`）・CI の `protected-files` ジョブは変えない
 
 ## 決定事項
@@ -42,7 +44,8 @@
 | 1   | 確認をどこまで外すか（Bash だけ / Edit・Write も / `sed -i` などの `ask` も） | Bash の確認だけ外す | ユーザー・2026-12-09 |
 | 2   | Bash の判定のコード（`bashTouchesProtected`）を残すか | 消す（使われないコードを残さない。必要になれば git の履歴から戻せる） | Claude が決定（未使用コードはカバレッジ・ミューテーションの対象を無駄に増やす）・2026-12-09 |
 | 3   | この環境では sandbox が動いておらず（bubblewrap が無い）、Bash の確認を外すと保護対象への Bash の書き込みをローカルで止めるものが無くなる。それでも外すか | 外す。保護対象の変更は CI の `protected-files` とラベルで人が承認する | ユーザー・2026-12-09 |
-| 4   | PR の差分に出ず CI で止められない `.claude/verification/` と `.claude/settings.local.json` への Bash の書き込みをどう扱うか | この 2 つだけ Bash でも確認を出す | ユーザー・2026-12-09 |
+| 4   | CI で止められない `.claude/verification/` と `.claude/settings.local.json` への Bash の書き込みをどう扱うか | この 2 つだけ Bash でも確認を出す | ユーザー・2026-12-09 |
+| 5   | R4 でパスを文字列に出さない書き方（glob・`cd`）まで検出するか | しない。検出の範囲を広げると誤検出が増え、頻繁な確認という元の問題に戻る | Claude が決定（依頼の目的は確認を減らすこと）・2026-12-09 |
 
 ## 未決事項
 

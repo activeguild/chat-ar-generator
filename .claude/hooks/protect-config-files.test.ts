@@ -140,6 +140,8 @@ describe('protect-config-files', () => {
       'echo `cat .claude/settings.local.json`',
       'f(a,.claude/settings.local.json)',
       'echo\t.claude/settings.local.json',
+      'docker run -v .claude/settings.local.json:/x img',
+      'cp a {.claude/settings.local.json}',
     ])('CI で承認できない保護対象のパスを含むコマンド（%s）は確認を挟む', (command) => {
       expect(isProtected(bash(command))).toBe(true);
     });
