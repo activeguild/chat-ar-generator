@@ -108,6 +108,8 @@ function message(
   } as BetaMessage;
 }
 
+/** UTF-8 のバイト列を Windows-1252 として読んだ形（仕様 R23 の文字化け）を作る */
+const garble = (t: string) => new TextDecoder('windows-1252').decode(new TextEncoder().encode(t));
 const text = (t: string) => ({ type: 'text', text: t, citations: null }) as BetaContentBlock;
 const tool = (id: string, name: string, input: unknown) =>
   ({ type: 'tool_use', id, name, input }) as BetaContentBlock;
@@ -717,6 +719,98 @@ describe('runTurn', () => {
       },
     ]);
     expect(result.timeline.filter((t) => t.kind === 'question')).toHaveLength(1);
+  });
+
+  it('Claude から届いた質問・設定・発言の文字化けは、元の文字に戻してから検証する（会話の記録は届いたまま）', async () => {
+    const publish = vi.fn(async () => {});
+    // どれも化けたままなら上限（タイトル 40・選択肢 40・質問 200 文字）を超え、戻せば収まる長さ
+    const title = 'プラネタリウム展示ツアー体験会へようこそ';
+    const label = 'プラネタリウム展示ツアー体験会';
+    const question = 'どれにしますか'.repeat(10);
+    const garbledAsk = tool('t1', 'ask_user', {
+      text: garble(question),
+      options: [{ label: garble(label), value: 'a' }],
+      multiple: false,
+      allowText: true,
+    });
+    const { deps: d } = deps(
+      [
+        message([tool('c', 'set_ar_config', { ...config, title: garble(title) })], 'tool_use'),
+        message([text(garble('できました')), garbledAsk], 'tool_use'),
+      ],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(publish).toHaveBeenCalledWith({ ...config, title });
+    expect(result.title).toBe(title);
+    expect(result.pendingQuestion).toEqual({
+      id: 't1',
+      text: question,
+      options: [{ label, value: 'a' }],
+      multiple: false,
+      allowText: true,
+      image: false,
+    });
+    expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できました' });
+    expect(result.history.at(-1)).toEqual({
+      role: 'assistant',
+      content: [text(garble('できました')), garbledAsk],
+    });
+  });
+
+  it('文字数の上限は戻した後の長さで見る（タイトル 40 文字は通り、41 文字は誤りとして返す）', async () => {
+    const publish = vi.fn(async () => {});
+    const title40 = 'ツ'.repeat(40);
+    const { deps: d, calls } = deps(
+      [
+        message(
+          [tool('c', 'set_ar_config', { ...config, title: garble(`${title40}ツ`) })],
+          'tool_use',
+        ),
+        message([tool('c', 'set_ar_config', { ...config, title: garble(title40) })], 'tool_use'),
+        message([text('できました')]),
+      ],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'c',
+        is_error: true,
+        content: '設定に誤りがあります:\ntitle: 40 文字以下にしてください',
+      },
+    ]);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith({ ...config, title: title40 });
+    expect(result.title).toBe(title40);
+  });
+
+  it('戻せない並び（途中が欠けた化け・ラテン文字の文）はエラーにせず、そのまま受け付ける', async () => {
+    const publish = vi.fn(async () => {});
+    const { deps: d } = deps(
+      [
+        message(
+          [
+            text('できましたãƒ'),
+            tool('c', 'set_ar_config', { ...config, title: 'voilà—' }),
+            tool('t1', 'ask_user', {
+              text: 'Café… にしますか？',
+              options: [{ label: 'ツアãƒ', value: 'a' }],
+              multiple: false,
+              allowText: false,
+            }),
+          ],
+          'tool_use',
+        ),
+      ],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(publish).toHaveBeenCalledWith({ ...config, title: 'voilà—' });
+    expect(result.pendingQuestion?.text).toBe('Café… にしますか？');
+    expect(result.pendingQuestion?.options).toEqual([{ label: 'ツアãƒ', value: 'a' }]);
+    expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できましたãƒ' });
   });
 
   it('認証情報が無い・認証に失敗したときは設定方法を伝え、再送できるようにする', async () => {
