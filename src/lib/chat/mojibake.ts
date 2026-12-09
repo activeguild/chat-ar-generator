@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /**
  * Claude から届く文字列に、UTF-8 の文字を Windows-1252 として読んだ形の文字化け（「ツアー」→「ãƒ„ã‚¢ãƒ¼」）が
  * 混じることがある（アプリの外、Claude Code かモデルの側で起きる）。アプリの入口で元の文字に戻す。
@@ -51,15 +49,4 @@ export function repairStrings(value: unknown): unknown {
     );
   }
   return value;
-}
-
-/**
- * Agent SDK のツールに渡す shape の各項目を、文字化けを戻してから検証するようにする。
- * SDK はハンドラを呼ぶ前にこの shape で引数を検証するため、そのままだと化けて長くなった文字列
- * （1 文字が 3 文字になる）が文字数の上限で弾かれ、ハンドラで戻す前に落ちる
- */
-export function repairingShape(shape: z.ZodRawShape): z.ZodRawShape {
-  return Object.fromEntries(
-    Object.entries(shape).map(([key, schema]) => [key, z.preprocess(repairStrings, schema)]),
-  );
 }

@@ -1,6 +1,7 @@
 // @vitest-environment node
+import * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import { connectSdkMcpServer } from '../../../test/sdkMcpClient';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
@@ -23,6 +24,7 @@ import {
 } from './claudeCode';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { TOOLS } from './tools';
 
 const config: Ar360Config = {
   title: '夜の森',
@@ -98,20 +100,8 @@ const asked = project({
   timeline: [{ kind: 'question', question, answer: null }],
 });
 
-type FakeTool = {
-  name: string;
-  description: string;
-  shape: z.ZodRawShape;
-  handler: (
-    input: unknown,
-    extra: unknown,
-  ) => Promise<{
-    content: { type: string; text: string }[];
-    isError?: boolean;
-  }>;
-};
 type Options = Record<string, unknown> & {
-  mcpServers: { ar: { tools: FakeTool[] } };
+  mcpServers: { ar: ReturnType<typeof ClaudeAgentSdk.createSdkMcpServer> };
   hooks: {
     PostToolUse: {
       matcher: string;
@@ -128,6 +118,8 @@ type Context = {
     name: string,
     input: unknown,
   ) => Promise<{ text: string; isError: boolean; stop: boolean }>;
+  /** Claude Code が Claude に見せる道具の一覧（MCP の tools/list） */
+  listTools: () => ReturnType<Awaited<ReturnType<typeof connectSdkMcpServer>>['listTools']>;
 };
 
 /** UTF-8 のバイト列を Windows-1252 として読んだ形（仕様 R23 の文字化け）を作る */
@@ -150,29 +142,21 @@ const success = {
   is_error: false,
 };
 
+/**
+ * Agent SDK の代わり。query だけを偽物にし、ツールと MCP サーバーは本物の SDK で作る。
+ * callTool は Claude Code と同じく MCP サーバーにツールの呼び出しを送るので、SDK が shape で
+ * 弾いた入力はハンドラを呼ばずに isError で返る（本物と同じ）
+ */
 function fakeSdk(script: (ctx: Context) => AsyncGenerator<unknown>) {
   const calls: { prompt: string; options: Options }[] = [];
   const sdk = {
-    tool: (
-      name: string,
-      description: string,
-      shape: Record<string, unknown>,
-      handler: unknown,
-    ) => ({
-      name,
-      description,
-      shape,
-      handler,
-    }),
-    createSdkMcpServer: (o: { name: string; tools: FakeTool[] }) => ({ type: 'sdk', ...o }),
+    tool: ClaudeAgentSdk.tool,
+    createSdkMcpServer: ClaudeAgentSdk.createSdkMcpServer,
     query: ({ prompt, options }: { prompt: string; options: Options }) => {
       calls.push({ prompt, options });
+      const client = connectSdkMcpServer(options.mcpServers.ar);
       const callTool = async (name: string, input: unknown) => {
-        const tool = options.mcpServers.ar.tools.find((t) => t.name === name) as FakeTool;
-        // 本物の SDK と同じく、ハンドラの前に shape で検証し、検証を通った値（変換後）を渡す。
-        // shape で弾かれる入力は、ハンドラの中の検証を確かめるためにそのまま渡す
-        const parsed = z.object(tool.shape).safeParse(input);
-        const result = await tool.handler(parsed.success ? parsed.data : input, {});
+        const result = await (await client).callTool(name, input);
         let stop = false;
         for (const matcher of options.hooks.PostToolUse) {
           if (!new RegExp(`^${matcher.matcher}$`).test(`mcp__ar__${name}`)) continue;
@@ -189,7 +173,12 @@ function fakeSdk(script: (ctx: Context) => AsyncGenerator<unknown>) {
           stop,
         };
       };
-      return script({ prompt, options, callTool });
+      return script({
+        prompt,
+        options,
+        callTool,
+        listTools: async () => (await client).listTools(),
+      });
     },
   } as unknown as ClaudeCodeSdk;
   return { sdk, calls };
@@ -325,7 +314,7 @@ describe('runClaudeCodeTurn', () => {
     });
     expect(options.resume).toBeUndefined();
     expect(options.abortController).toBeInstanceOf(AbortController);
-    expect(options.mcpServers.ar.tools.map((t) => t.name)).toEqual(['ask_user', 'set_ar_config']);
+    expect(options.mcpServers.ar).toMatchObject({ type: 'sdk', name: 'ar' });
     expect(options.hooks.PostToolUse).toEqual([
       { matcher: CLAUDE_CODE_TOOLS.askUser, hooks: [expect.any(Function)] },
     ]);
@@ -393,6 +382,72 @@ describe('runClaudeCodeTurn', () => {
       isError: true,
       stop: false,
     });
+    expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('Claude に見せる道具は ask_user と set_ar_config で、説明は API の経路と同じ、引数の定義は型・enum・必須・上限を持つ', async () => {
+    let tools: Awaited<ReturnType<Context['listTools']>> = [];
+    const { sdk } = fakeSdk(async function* ({ listTools }) {
+      tools = await listTools();
+      yield success;
+    });
+    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(tools.map((t) => [t.name, t.description])).toEqual([
+      ['ask_user', TOOLS[0]?.description],
+      ['set_ar_config', TOOLS[1]?.description],
+    ]);
+    expect(tools[0]?.inputSchema).toMatchObject({
+      required: ['text', 'options', 'multiple', 'allowText'],
+      properties: { text: { type: 'string', maxLength: 200 }, options: { maxItems: 8 } },
+    });
+    expect(tools[1]?.inputSchema).toMatchObject({
+      required: ['title', 'description', 'background', 'objects', 'layout', 'features', 'lp', 'ui'],
+      properties: {
+        title: { type: 'string', maxLength: 40 },
+        layout: { anyOf: expect.arrayContaining([expect.objectContaining({ type: 'object' })]) },
+      },
+    });
+  });
+
+  it('上限・範囲・型の誤りも SDK で弾かず、API の経路と同じ日本語の文言で返す', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(
+        await callTool('set_ar_config', {
+          ...config,
+          title: 'あ'.repeat(41),
+          objects: 'x',
+          layout: { type: 'ring', distance: 25 },
+        }),
+      );
+      results.push(await callTool('ask_user', { ...question, text: 'あ'.repeat(201) }));
+      results.push(
+        await callTool('ask_user', {
+          ...question,
+          options: Array.from({ length: 9 }, (_, i) => ({ label: `l${i}`, value: `v${i}` })),
+        }),
+      );
+      results.push(await callTool('ask_user', { ...question, multiple: 'yes' }));
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
+    const badQuestion = {
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。',
+      isError: true,
+      stop: false,
+    };
+    expect(results).toEqual([
+      {
+        text: '設定に誤りがあります:\ntitle: 40 文字以下にしてください\nobjects: array にしてください\nlayout.distance: 20 以下にしてください',
+        isError: true,
+        stop: false,
+      },
+      badQuestion,
+      badQuestion,
+      badQuestion,
+    ]);
+    expect(publish).not.toHaveBeenCalled();
     expect(result.pendingQuestion).toBeNull();
   });
 
@@ -710,8 +765,14 @@ describe('runClaudeCodeTurn', () => {
     const { sdk } = fakeSdk(async function* ({ callTool, options }) {
       yield* reply();
       const signal = options.abortController.signal;
-      for (let i = 0; i < 4; i++)
-        await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
+      // どれも SDK に渡す shape のままなら SDK が弾き、回数に入らなかった誤り（上限・範囲・型・enum・必須）
+      const wrong = [
+        { ...config, title: 'あ'.repeat(41) },
+        { ...config, layout: { type: 'ring', distance: 25 } },
+        { ...config, objects: [{ shape: 'pyramid', color: '#FFFFFF', label: '' }] },
+        { ...config, objects: 'x' },
+      ];
+      for (const input of wrong) await callTool('set_ar_config', input);
       aborted.push(signal.aborted);
       await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       aborted.push(signal.aborted);

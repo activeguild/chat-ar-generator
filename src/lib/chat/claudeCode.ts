@@ -21,8 +21,9 @@ import {
   uploadNotice,
 } from './agent';
 import { editBubble, editMessage } from './edit';
-import { repairingShape, repairMojibake } from './mojibake';
+import { repairMojibake } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { lenientShape } from './sdkShape';
 import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
 
 /**
@@ -178,8 +179,8 @@ export async function runClaudeCodeTurn(
   const askUser = deps.sdk.tool(
     ASK_USER,
     TOOLS[0]?.description as string,
-    // 文字化けは SDK の検証（shape）の中で戻すので、ハンドラには戻した値が届く
-    repairingShape(QuestionInput.shape),
+    // SDK の検証では弾かず、文字化けだけ戻してハンドラに渡す（検証は API の経路と同じ parseQuestion）
+    lenientShape(QuestionInput.shape),
     async (args) => {
       if (asked) return error(ONE_QUESTION);
       const question = parseQuestion(randomUUID(), args);
@@ -201,7 +202,7 @@ export async function runClaudeCodeTurn(
   const setArConfig = deps.sdk.tool(
     SET_AR_CONFIG,
     TOOLS[1]?.description as string,
-    repairingShape(Ar360ConfigSchema.shape),
+    lenientShape(Ar360ConfigSchema.shape),
     async (args) => {
       const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
