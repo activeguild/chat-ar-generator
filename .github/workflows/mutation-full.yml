@@ -6,7 +6,8 @@ name: Mutation (full)
 # 偶数週か・今の main のコミットで全体のジョブが成功した記録が無いかを判定する
 on:
   schedule:
-    - cron: "0 18 * * 0" # 月曜 3:00 日本時間
+    # 月曜 3:17 日本時間。週の境目（3:00）より後に起動し、毎時 0 分（GitHub が混雑時に遅らせ・落としやすい）を避ける
+    - cron: "17 18 * * 0"
   workflow_dispatch:
 
 permissions:

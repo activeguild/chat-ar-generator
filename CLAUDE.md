@@ -55,7 +55,7 @@
 - 長く残るブランチは `main` だけ（`staging` も stg 環境も無い）。PR は作業ブランチから `main` 向けに作る。「検証できる 1 単位」ごとに PR を切り、積み上げる子 PR だけは親の作業ブランチ向けに作る（最大 3 段。手順と基準は `/create-pr` の「積み上げ PR」、仕様は `docs/specs/stacked-pr-workflow.md`）
 - `main` へのマージは人が行う。Claude はマージしない
 - 検証はローカル（`pnpm dev` の開発サーバー）で行う。デプロイの仕組みはまだ無い
-- CI（`.github/workflows/ci.yml`）は PR と `main` への push で動く
+- CI（`.github/workflows/ci.yml`）は PR と `main` への push で動く。**ドラフトの PR では動かず、Ready にしたときに動く**。PR の差分のミューテーションテストは CI に無く、Ready の前にローカルで `pnpm mutation:diff` を実行する。全体のミューテーションテストは `.github/workflows/mutation-full.yml` が 2 週間に 1 回動かす（仕様は `docs/specs/ci-minutes-reduction.md`）
 - Dependabot の更新 PR も `main` 向けに作られ、人がマージする（README の「依存の更新」）
 
 ## ユーザーとのやりとり

@@ -1,6 +1,6 @@
 // CI: 全体のミューテーションテスト（.github/workflows/mutation-full.yml）を、この回に動かすかを決める
 // （仕様: docs/specs/ci-minutes-reduction.md の R2〜R4）。
-// GitHub の cron は隔週を書けないので、毎週月曜 3:00 日本時間に起動し、ここで偶数週か・変更があるかを見る。
+// GitHub の cron は隔週を書けないので、毎週月曜 3:17 日本時間に起動し（週の境目の 3:00 より後）、ここで偶数週か・変更があるかを見る。
 // 使い方（環境変数）: EVENT_NAME（github.event_name）・CURRENT_SHA（github.sha）・GITHUB_REPOSITORY・GITHUB_TOKEN・GITHUB_OUTPUT
 import { appendFileSync } from 'node:fs';
 

@@ -330,8 +330,8 @@ describe('mutation-full.yml（仕様 R2〜R4）', () => {
   const decideJob = full.slice(full.indexOf('\n  decide:\n'), full.indexOf('\n  mutation:\n'));
   const mutationJob = full.slice(full.indexOf('\n  mutation:\n'));
 
-  it('R2: 毎週月曜 3:00 日本時間（日曜 18:00 UTC）に起動する', () => {
-    expect(full).toContain('- cron: "0 18 * * 0"');
+  it('R2: 毎週月曜 3:17 日本時間（日曜 18:17 UTC）に起動する（週の境目の 3:00 より後で、毎時 0 分の混雑を避ける）', () => {
+    expect(full).toContain('- cron: "17 18 * * 0"');
   });
 
   it('R4: 手動でも実行できる', () => {
