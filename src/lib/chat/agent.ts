@@ -28,8 +28,12 @@ export const MESSAGES = {
     'Claude API の認証情報が設定されていません。`ant auth login` を実行するか `.env.local` に `ANTHROPIC_API_KEY` を設定してください',
   failed: '返答を受け取れませんでした。もう一度送ってください',
   config: 'AR の設定を作れませんでした。もう一度送ってください',
+  question: '質問を作れませんでした。もう一度送ってください',
   refusal: 'この依頼には応えられませんでした。内容を変えて送ってください',
 } as const;
+
+/** 誤りが上限に達して打ち切った返答で、実行しなかったツールの呼び出しに返す結果 */
+export const TOOL_SKIPPED = '誤りが上限に達したため実行しませんでした';
 
 export type TurnInput =
   | { kind: 'start' }
@@ -378,19 +382,40 @@ export async function runTurn(
 
     const results: BetaToolResultBlockParam[] = [];
     let questionId: string | null = null;
+    // 誤りが上限を超えたら、その時点で打ち切ったときに出す文言（Claude Code の経路と同じく返答の途中で止める）
+    let gaveUp: string | null = null;
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
+      if (gaveUp !== null) {
+        // 会話の中の tool_use にはすべて結果が要る（欠けると次の依頼を API が受け付けない）
+        results.push({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          is_error: true,
+          content: TOOL_SKIPPED,
+        });
+        continue;
+      }
       if (block.name === ASK_USER) {
-        const question: Question | null =
-          questionId === null ? parseQuestion(block.id, repairStrings(block.input)) : null;
+        if (questionId !== null) {
+          // 1 つ目の質問で返答は終わるので、回数には数えない
+          results.push({
+            type: 'tool_result',
+            tool_use_id: block.id,
+            is_error: true,
+            content: QUESTION_ERRORS.oneQuestion,
+          });
+          continue;
+        }
+        const question = parseQuestion(block.id, repairStrings(block.input));
         if (question === null) {
           results.push({
             type: 'tool_result',
             tool_use_id: block.id,
             is_error: true,
-            content:
-              questionId === null ? QUESTION_ERRORS.badQuestion : QUESTION_ERRORS.oneQuestion,
+            content: QUESTION_ERRORS.badQuestion,
           });
+          if (++configErrors > MAX_CONFIG_ERRORS) gaveUp = MESSAGES.question;
           continue;
         }
         questionId = question.id;
@@ -400,7 +425,11 @@ export async function runTurn(
       }
       const outcome = await runTool(record, block, deps);
       results.push(outcome.result);
-      if (outcome.configError) configErrors += 1;
+      if (outcome.configError && ++configErrors > MAX_CONFIG_ERRORS) gaveUp = MESSAGES.config;
+    }
+    if (gaveUp !== null) {
+      record.history.push({ role: 'user', content: results });
+      return failTurn(record, gaveUp);
     }
 
     if (questionId !== null) {
@@ -415,7 +444,6 @@ export async function runTurn(
       return failTurn(record, MESSAGES.failed);
     }
     record.history.push({ role: 'user', content: results });
-    if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
   }
   return failTurn(record, MESSAGES.failed);
 }

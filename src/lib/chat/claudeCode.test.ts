@@ -521,23 +521,69 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
   });
 
-  it('ask_user の誤りは設定の誤りの回数に数えない', async () => {
+  it('ask_user の形の誤りも設定の誤りと合わせて数え、5 回目が質問なら質問の文言で打ち切る', async () => {
+    const badConfig = { ...config, title: 'あ'.repeat(41) };
+    const badQuestion = { ...question, text: 'あ'.repeat(201) };
+    const run = async (inputs: ['set_ar_config' | 'ask_user', unknown][]) => {
+      const aborted: boolean[] = [];
+      const { sdk } = fakeSdk(async function* ({ callTool, options }) {
+        yield* reply();
+        for (const [name, input] of inputs) {
+          await callTool(name, input);
+          aborted.push(options.abortController.signal.aborted);
+        }
+        if (options.abortController.signal.aborted) throw new Error('aborted');
+        yield success;
+      });
+      return { result: await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk)), aborted };
+    };
+
+    const questions = await run(Array.from({ length: 5 }, () => ['ask_user', badQuestion]));
+    expect(questions.aborted).toEqual([false, false, false, false, true]);
+    expect(questions.result.needsRetry).toBe(true);
+    expect(questions.result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.question });
+
+    const lastQuestion = await run([
+      ...Array.from({ length: 4 }, (): ['set_ar_config', unknown] => ['set_ar_config', badConfig]),
+      ['ask_user', badQuestion],
+    ]);
+    expect(lastQuestion.aborted).toEqual([false, false, false, false, true]);
+    expect(lastQuestion.result.timeline.at(-1)).toEqual({
+      kind: 'error',
+      text: MESSAGES.question,
+    });
+
+    const lastConfig = await run([
+      ...Array.from({ length: 4 }, (): ['ask_user', unknown] => ['ask_user', badQuestion]),
+      ['set_ar_config', badConfig],
+    ]);
+    expect(lastConfig.aborted).toEqual([false, false, false, false, true]);
+    expect(lastConfig.result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+  });
+
+  it('誤りが 4 回までなら、続く正しい質問は打ち切らずに出す。2 つ目の質問の誤りは数えない', async () => {
     const aborted: boolean[] = [];
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool, options }) {
       yield* reply();
-      const signal = options.abortController.signal;
-      for (let i = 0; i < 4; i++)
+      for (let i = 0; i < 2; i++) {
         await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      for (let i = 0; i < 3; i++)
         await callTool('ask_user', { ...question, text: 'あ'.repeat(201) });
-      aborted.push(signal.aborted);
-      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      aborted.push(signal.aborted);
-      throw new Error('aborted');
+      }
+      results.push(await callTool('ask_user', question));
+      results.push(await callTool('ask_user', question));
+      aborted.push(options.abortController.signal.aborted);
+      yield success;
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-    expect(aborted).toEqual([false, true]);
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
+    expect(aborted).toEqual([false]);
+    expect(results[1]).toEqual({
+      text: '1 回の返答で出せる質問は 1 つだけです。',
+      isError: true,
+      stop: true,
+    });
+    expect(result.needsRetry).toBe(false);
+    expect(result.pendingQuestion?.text).toBe(question.text);
   });
 
   it('Claude から届いた質問・設定・発言の文字化けは、SDK の検証の前に元の文字に戻す', async () => {

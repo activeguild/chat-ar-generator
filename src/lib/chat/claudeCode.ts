@@ -178,7 +178,18 @@ export async function runClaudeCodeTurn(
     controller.abort();
   }, deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let asked = false;
+  // set_ar_config と ask_user の形の誤りを合わせて数える。上限を超えたら、そのときの文言で打ち切る
   let configErrors = 0;
+  let gaveUp: string | null = null;
+  const countError = (text: string, giveUpWith: string): ToolResult => {
+    configErrors += 1;
+    // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
+    if (configErrors > MAX_CONFIG_ERRORS) {
+      gaveUp = giveUpWith;
+      controller.abort();
+    }
+    return error(text);
+  };
 
   const askUser = deps.sdk.tool(
     ASK_USER,
@@ -188,7 +199,7 @@ export async function runClaudeCodeTurn(
     async (args) => {
       if (asked) return error(QUESTION_ERRORS.oneQuestion);
       const question = parseQuestion(randomUUID(), args);
-      if (question === null) return error(QUESTION_ERRORS.badQuestion);
+      if (question === null) return countError(QUESTION_ERRORS.badQuestion, MESSAGES.question);
       asked = true;
       record.pendingQuestion = question;
       record.pendingToolUseId = question.id;
@@ -197,12 +208,7 @@ export async function runClaudeCodeTurn(
     },
   );
 
-  const configError = (text: string): ToolResult => {
-    configErrors += 1;
-    // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
-    if (configErrors > MAX_CONFIG_ERRORS) controller.abort();
-    return error(text);
-  };
+  const configError = (text: string): ToolResult => countError(text, MESSAGES.config);
   const setArConfig = deps.sdk.tool(
     SET_AR_CONFIG,
     TOOLS[1]?.description as string,
@@ -302,7 +308,7 @@ export async function runClaudeCodeTurn(
     }
   } catch (cause) {
     console.error(cause);
-    if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
+    if (gaveUp !== null) return failTurn(record, gaveUp);
     if (timedOut) return failTurn(record, MESSAGES.failed);
     // 時間切れ以外で投げられるのは、Claude Code を起動できない・ログインしていないとき
     return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
@@ -312,7 +318,7 @@ export async function runClaudeCodeTurn(
     for (const usage of calls.values()) record.usage = addUsage(record.usage, usage);
   }
   // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
-  if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
+  if (gaveUp !== null) return failTurn(record, gaveUp);
   if (timedOut) return failTurn(record, MESSAGES.failed);
   if (authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
   if (refused) {
