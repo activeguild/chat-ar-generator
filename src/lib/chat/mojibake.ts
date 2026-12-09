@@ -13,20 +13,35 @@ const BYTE_OF = new Map<string | undefined, number>();
   for (let byte = 0x80; byte <= 0xf4; byte++) BYTE_OF.set(cp1252.decode(Uint8Array.of(byte)), byte);
 }
 
-const utf8 = new TextDecoder('utf-8', { fatal: true });
+// 失敗を例外にせず U+FFFD に置き換える。BOM（U+FEFF）も 1 文字として残す
+const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
+
+// 2 バイトの化けは、Â・Ã で始まるもの（° × é などの化け）だけを戻す。それ以外（«ÉTÉ» の É» など）は
+// 正しいラテン文字の並びと区別できず、日本語の文で 2 バイトの化けが出るのはほぼこの 2 つのため
+const TWO_BYTE_LEADS = new Set([0xc2, 0xc3]);
+
+type Decoded = { text: string; length: number };
 
 /** start から始まる化けを 1 文字分戻す（戻せなければ undefined）。UTF-8 の 1 文字は 2〜4 バイト */
-function decodeAt(chars: string[], start: number): { text: string; length: number } | undefined {
+function decodeAt(chars: string[], start: number): Decoded | undefined {
   for (let length = 2; length <= 4; length++) {
     const bytes = Array.from({ length }, (_, k) => BYTE_OF.get(chars[start + k]));
     if (bytes.includes(undefined)) return undefined;
-    try {
-      return { text: utf8.decode(Uint8Array.from(bytes as number[])), length };
-    } catch {
-      // この長さでは UTF-8 にならない。1 バイト長くして試す
-    }
+    const text = utf8.decode(Uint8Array.from(bytes as number[]));
+    if (text.includes('\ufffd')) continue;
+    return length === 2 && !TWO_BYTE_LEADS.has(bytes[0] as number) ? undefined : { text, length };
   }
   return undefined;
+}
+
+/**
+ * 英小文字の直後の、1 文字だけの 3・4 バイトの化けは、正しいラテン文字の文（「Café……」の é…… など）とみなす。
+ * バイトの並びは同じで（é…… は「酅」になる）、よく使う漢字にも同じ並びになるものが多く、前後で見分けるしかない
+ */
+function looksLatin(previous: string | undefined, decoded: Decoded[]): boolean {
+  return (
+    decoded.length === 1 && (decoded[0] as Decoded).length >= 3 && /^[a-z]$/.test(previous ?? '')
+  );
 }
 
 export function repairMojibake(text: string): string {
@@ -34,9 +49,20 @@ export function repairMojibake(text: string): string {
   let repaired = '';
   let i = 0;
   while (i < chars.length) {
-    const decoded = decodeAt(chars, i);
-    repaired += decoded?.text ?? chars[i];
-    i += decoded?.length ?? 1;
+    const start = i;
+    const decoded: Decoded[] = [];
+    for (let next = decodeAt(chars, i); next !== undefined; next = decodeAt(chars, i)) {
+      decoded.push(next);
+      i += next.length;
+    }
+    if (decoded.length === 0) {
+      repaired += chars[i];
+      i += 1;
+    } else if (looksLatin(chars[start - 1], decoded)) {
+      repaired += chars.slice(start, i).join('');
+    } else {
+      repaired += decoded.map((d) => d.text).join('');
+    }
   }
   return repaired;
 }
