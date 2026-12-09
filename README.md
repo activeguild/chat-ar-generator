@@ -130,14 +130,16 @@ DB・外部ストレージ・エラー監視はまだ入れていない。デプ
 
 ### 品質ゲート（CI）
 
-PR と `main` への push で `.github/workflows/ci.yml` が動く。
+PR と `main` への push で `.github/workflows/ci.yml` が動く。GitHub Actions の分数を抑えるため、**ドラフトの PR ではどのジョブも動かず**、Ready にしたときに全ジョブが動く（仕様は `docs/specs/ci-minutes-reduction.md`）。ドラフトのあいだは、ローカルで `pnpm verify` と `pnpm mutation:diff` を通してから Ready にする。
 
 | ジョブ   | 内容                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------- |
 | check    | lint / 型 / テスト（カバレッジ 100%）/ ビルド                                                     |
-| mutation | [mutator](https://github.com/mizchi/mutator)。PR は差分、push は全体。生存ミュータント 1 件で失敗 |
+| mutation | [mutator](https://github.com/mizchi/mutator)。PR の差分だけ。生存ミュータント 1 件で失敗 |
 | security | `pnpm audit`（high 以上）、gitleaks（秘密情報の検出）                                             |
 | sast     | Semgrep                                                                                           |
+
+全体のミューテーションテストは `.github/workflows/mutation-full.yml` が、2 週間に 1 回（偶数週の月曜 3:00 日本時間。前回の枠より後に `main` へのコミットが無ければ飛ばす）と、Actions の画面からの手動実行で動かす。`main` への push では動かさない。
 
 ### 依存の更新
 

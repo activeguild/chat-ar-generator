@@ -1,0 +1,45 @@
+name: Mutation (full)
+
+# 全体のミューテーションテスト（仕様: docs/specs/ci-minutes-reduction.md）。
+# GitHub Actions の分数を抑えるため、main への push では動かさず、2 週間に 1 回と手動で動かす。
+# cron は隔週を書けないので毎週起動し、偶数週か・前回の枠より後に main へのコミットがあるかを
+# scripts/should-run-full-mutation.ts で判定する（判定だけなら 1 分で終わる）
+on:
+  schedule:
+    - cron: "0 18 * * 0" # 月曜 3:00 日本時間
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-full
+  cancel-in-progress: false
+
+jobs:
+  mutation-full:
+    name: Mutation test (full)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Decide
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: LAST_COMMIT_AT="$(git log -1 --format=%ct HEAD)" node scripts/should-run-full-mutation.ts
+      - if: ${{ steps.decide.outputs.run == 'true' }}
+        run: pnpm install --frozen-lockfile
+      # 生存が 1 件でもあれば失敗（mutator.config.ts の failOnSurvived）
+      - if: ${{ steps.decide.outputs.run == 'true' }}
+        run: pnpm mutation
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.decide.outputs.run == 'true' && !cancelled() }}
+        with:
+          name: mutation-report
+          path: .mutator/report/
+          include-hidden-files: true

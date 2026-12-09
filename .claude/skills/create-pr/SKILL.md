@@ -13,8 +13,10 @@ PR を作ることは「QA まで終わっている」ことを意味する。�
 検証 → QA チェックリスト作成 → QA 実行 ─┬─ NG あり → 根本原因 → テスト追加 → 修正 ─┐
   ↑                                      │                                          │
   └──────────────────────────────────────┼──────────────────────────────────────────┘
-                                         └─ NG 0 → コミット → push → ドラフト PR → コードレビュー（重大な指摘 0 まで）→ CI 成功 → ユーザーに報告（main へのマージは人）
+                                         └─ NG 0 → コミット → push → ドラフト PR → コードレビュー（重大な指摘 0 まで）→ ローカルで最終検証 → Ready（ここで CI が動く）→ CI 成功 → ユーザーに報告（main へのマージは人）
 ```
+
+**ドラフトの PR では CI が動かない**（GitHub Actions の分数を抑えるため。仕様は `docs/specs/ci-minutes-reduction.md`）。ドラフトのあいだの根拠はローカルの検証だけなので、Ready にする前に必ず `pnpm verify` と `pnpm mutation:diff` を実行し直す。
 
 `{branch_dir}` はブランチ名の `/` を `-` に置換したもの。作業ファイルは `tmp/{branch_dir}/`（gitignore 済み）に置く。
 
@@ -71,7 +73,7 @@ PR の向き先（base）は、通常は `main`。積み上げの子 PR は親�
 
 ## Step 7. コードレビュー
 
-PR を作ったら、CI を待つあいだに `/code-review` を実行する（対象は PR の差分。レベルは `high`）。QA は「仕様どおりに動くか」、レビューは「コードとして正しいか・ルールを守っているか」を見る。どちらかで代えない。
+PR を作ったら `/code-review` を実行する（ドラフトのあいだは CI が動かないので、CI は待たない）（対象は PR の差分。レベルは `high`）。QA は「仕様どおりに動くか」、レビューは「コードとして正しいか・ルールを守っているか」を見る。どちらかで代えない。
 
 - 指摘は GitHub に投稿しない（`--comment` を付けない）。結果は PR 本文の「コードレビュー」に書く
 - `/code-review` が使えない環境では、Agent ツールで新しいサブエージェント（`general-purpose`）にレビューさせる。渡すのは PR の差分の範囲（`git diff <base>...HEAD`。`<base>` は `node scripts/resolve-base.ts` の出力）と `CLAUDE.md`・`.claude/rules/` を読むことだけにし、実装の説明や「ここは大丈夫」は渡さない。指摘は `important` / `nit` / `pre_existing` に分けて返させる
@@ -87,15 +89,17 @@ PR を作ったら、CI を待つあいだに `/code-review` を実行する（�
 ## Step 8. PR 後
 
 - CI の失敗・人のレビュー指摘でコードを直したら、Step 1 からやり直し、PR 本文のチェックリストを最新の結果で更新する。コードを変えたら Step 7 のレビューも流し直す
+- Ready にした後に CI が落ちたときも、**ドラフトに戻さずに** Ready のまま直して push する（Ready の PR への push では CI が動く）
 
-## Step 9. CI が通ったらユーザーに報告する
+## Step 9. ローカルで最終検証して Ready にし、CI が通ったらユーザーに報告する
 
 PR を作ったら、そこで終わりにしない。**CI がすべて成功し、チェックリストのローカルで実行する項目が NG 0・未確認 0 で、Step 7 の `important` が 0 になるまで**進める。
 
-- CI の結果は、PR の購読（`subscribe_pr_activity`）の通知か、`get_check_runs` / `gh pr checks {pr}` で待つ。実行中に「CI が通ったら言ってください」と止まらない
-- CI が失敗したら Step 8 で直し、通った時点で続ける
-- **CI がすべて成功し、ローカルで実行する項目が NG 0 で、Step 7 の `important` が 0 なら、ドラフトを外す**（`update_pull_request` の `draft: false` / `gh pr ready {pr}`）
-- ドラフトを外したら、PR の URL・QA の結果・レビューの結果・`人が実行` の項目をユーザーに報告して終える。**`main` へのマージは人が行う**（Claude はマージしない）
+1. **ローカルで最終検証する**: ドラフトの PR では CI が動いていないので、Ready にする直前に `git fetch origin main` → `pnpm verify` → `pnpm mutation:diff` を実行し、どれも exit 0 であることを見る（Step 7 の後にコードを変えていなくても実行し直す）。落ちたら Step 8 で直す
+2. **ローカルで実行する項目が NG 0 で、Step 7 の `important` が 0 で、1 が通ったら、ドラフトを外す**（`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review` / `gh pr ready {pr}`）。ここで初めて CI が動く
+3. CI の結果は、PR の購読（`subscribe_pr_activity`）の通知か、`get_check_runs` / `gh pr checks {pr}` で待つ。実行中に「CI が通ったら言ってください」と止まらない
+4. CI が失敗したら Step 8 で直し（Ready のまま）、通った時点で続ける
+5. CI がすべて成功したら、PR の URL・QA の結果・レビューの結果・`人が実行` の項目をユーザーに報告して終える。**`main` へのマージは人が行う**（Claude はマージしない）
 
 ## 積み上げ PR（stacked PR）
 
