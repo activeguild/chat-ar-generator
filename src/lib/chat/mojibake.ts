@@ -35,13 +35,11 @@ function decodeAt(chars: string[], start: number): Decoded | undefined {
 }
 
 /**
- * 英小文字の直後の、1 文字だけの 3・4 バイトの化けは、正しいラテン文字の文（「Café……」の é…… など）とみなす。
- * バイトの並びは同じで（é…… は「酅」になる）、よく使う漢字にも同じ並びになるものが多く、前後で見分けるしかない
+ * 1 文字だけの 3 バイトの化け（かな・漢字）は、正しいラテン文字の文（「Café……」の é…… など）とみなして戻さない。
+ * バイトの並びが同じで（é…… は「酅」になる）、よく使う漢字にも同じ並びになるものが多く、区別できないため
  */
-function looksLatin(previous: string | undefined, decoded: Decoded[]): boolean {
-  return (
-    decoded.length === 1 && (decoded[0] as Decoded).length >= 3 && /^[a-z]$/.test(previous ?? '')
-  );
+function looksLatin(decoded: Decoded[]): boolean {
+  return decoded.length === 1 && (decoded[0] as Decoded).length === 3;
 }
 
 export function repairMojibake(text: string): string {
@@ -58,7 +56,7 @@ export function repairMojibake(text: string): string {
     if (decoded.length === 0) {
       repaired += chars[i];
       i += 1;
-    } else if (looksLatin(chars[start - 1], decoded)) {
+    } else if (looksLatin(decoded)) {
       repaired += chars.slice(start, i).join('');
     } else {
       repaired += decoded.map((d) => d.text).join('');
@@ -84,8 +82,10 @@ export function repairStrings(value: unknown): unknown {
  * SDK はハンドラを呼ぶ前にこの shape で引数を検証するため、そのままだと化けて長くなった文字列
  * （1 文字が 3 文字になる）が文字数の上限で弾かれ、ハンドラで戻す前に落ちる
  */
-export function repairingShape(shape: z.ZodRawShape): z.ZodRawShape {
+export function repairingShape<T extends z.ZodRawShape>(
+  shape: T,
+): { [K in keyof T]: z.ZodEffects<T[K]> } {
   return Object.fromEntries(
     Object.entries(shape).map(([key, schema]) => [key, z.preprocess(repairStrings, schema)]),
-  );
+  ) as { [K in keyof T]: z.ZodEffects<T[K]> };
 }

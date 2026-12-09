@@ -30,13 +30,14 @@ describe('repairMojibake', () => {
     expect(repairMojibake(garble(last))).toBe(last);
   });
 
-  it('英小文字の直後の 1 文字だけの化けに見える並びは、ラテン文字の文として残す', () => {
-    for (const text of ['Café……', 'Café…… といった雰囲気', 'Webå±•']) {
+  it('かな・漢字の化けは 2 文字以上続くときだけ戻す（1 文字だけならラテン文字の文として残す）', () => {
+    for (const text of ['Café……', 'Né……', 'é…… ok', '(é……)', 'Café…… といった雰囲気', 'ARå±•']) {
       expect(repairMojibake(text)).toBe(text);
     }
-    // 英大文字・数字の直後や、2 文字以上続く化けは戻す
-    expect(repairMojibake('ARå±•')).toBe('AR展');
-    expect(repairMojibake(`web${garble('体験')}`)).toBe('web体験');
+    expect(repairMojibake(`AR${garble('展示')}`)).toBe('AR展示');
+    // 2 バイト（Â・Ã）と 4 バイト（絵文字）は 1 文字でも戻す
+    expect(repairMojibake(`Nice${garble('😀')}`)).toBe('Nice😀');
+    expect(repairMojibake(`360${garble('°')}`)).toBe('360°');
   });
 
   it('2 バイトの化けは Â・Ã で始まるもの（° × é など）だけ戻す', () => {
@@ -47,7 +48,7 @@ describe('repairMojibake', () => {
   });
 
   it('戻した文字が BOM（U+FEFF）でも消さない', () => {
-    expect(repairMojibake(`${garble('\ufeff')}ABC`)).toBe('\ufeffABC');
+    expect(repairMojibake(`${garble('\ufeffツ')}ABC`)).toBe('\ufeffツABC');
   });
 
   it('化けていない文字列は変えない', () => {
