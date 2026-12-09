@@ -56,9 +56,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # pull_request 以外では action が全体を実行し、キャッシュを main の分として保存する
-      # （PR の Mutation test は base の main のキャッシュを復元する）。
-      # 生存が 1 件でもあれば失敗（mutator.config.ts の failOnSurvived）
+      # pull_request 以外のイベントでは、action は --since を付けずに全体を実行する（since を渡さないこと）。
+      # 実行するのは node_modules/.bin/mutator（ローカルと同じ版）。生存が 1 件でもあれば失敗（mutator.config.ts の failOnSurvived）
       - uses: mizchi/mutator@049b162962d9dfb12a0d7730e32a9f560dd3e5d4 # v0.5.5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

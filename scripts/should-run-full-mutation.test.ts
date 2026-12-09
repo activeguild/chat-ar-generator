@@ -333,7 +333,17 @@ describe('mutation-full.yml（仕様 R2〜R4）', () => {
     expect(mutationJob).toContain('timeout-minutes: 120\n');
   });
 
-  it('全体は mutator の action で動かす（定期実行・手動実行では action が全体を実行する）', () => {
-    expect(mutationJob).toMatch(/\n {6}- uses: mizchi\/mutator@[0-9a-f]{40} # v/);
+  it('全体は mutator の action で動かし、差分に切り替える入力（since など）を渡さない（R8）', () => {
+    expect(mutationJob).toMatch(/\n {6}- uses: mizchi\/mutator@[0-9a-f]{40} # v[^\n]*\n {6}- /);
+  });
+
+  it('全体の結果（レポート）を artifact に残す', () => {
+    expect(mutationJob).toMatch(/\n {10}name: mutation-report\n {10}path: \.mutator\/report\/\n/);
+  });
+
+  it('実行中の全体（最長 75 分）を、後から来た実行がキャンセルしない', () => {
+    expect(full).toMatch(
+      /\nconcurrency:\n {2}group: mutation-full\n {2}cancel-in-progress: false\n/,
+    );
   });
 });
