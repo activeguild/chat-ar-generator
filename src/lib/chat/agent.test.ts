@@ -741,7 +741,7 @@ describe('runTurn', () => {
     const { deps: d } = deps([new InternalServerError(500, undefined, 'x', new Headers())]);
     const result = await runTurn(project(), { kind: 'start' }, d);
     expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.failed }]);
-    expect(MESSAGES.failed).toBe('Claude からの返答を受け取れませんでした。もう一度送ってください');
+    expect(MESSAGES.failed).toBe('返答を受け取れませんでした。もう一度送ってください');
     expect(result.needsRetry).toBe(true);
   });
 
