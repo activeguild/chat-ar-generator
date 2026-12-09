@@ -449,7 +449,7 @@ describe('runClaudeCodeTurn', () => {
     };
     expect(results).toEqual([
       {
-        text: '設定に誤りがあります:\ntitle: 40 文字以下にしてください\nobjects: array にしてください\nlayout.distance: 20 以下にしてください',
+        text: '設定に誤りがあります:\ntitle: 40 文字以下にしてください\nobjects: 配列にしてください\nlayout.distance: 20 以下にしてください',
         isError: true,
         stop: false,
       },
@@ -464,7 +464,7 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingQuestion).toBeNull();
   });
 
-  it('enum の誤りと中の未知の項目は API の経路と同じ zod の文で返し、最上位の未知の項目は取り除いて書き出す', async () => {
+  it('enum の誤りと中の未知の項目は API の経路と同じ日本語の文で返し、最上位の未知の項目は取り除いて書き出す', async () => {
     const results: { text: string; isError: boolean; stop: boolean }[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       results.push(
@@ -482,8 +482,8 @@ describe('runClaudeCodeTurn', () => {
     expect(results).toEqual([
       {
         text:
-          "設定に誤りがあります:\nobjects.0.shape: Invalid enum value. Expected 'torusKnot' | 'icosahedron' | 'octahedron' | 'torus' | 'dodecahedron' | 'cone' | 'box' | 'sphere' | 'tetrahedron', received 'pyramid'\n" +
-          "layout: Unrecognized key(s) in object: 'foo'",
+          '設定に誤りがあります:\nobjects.0.shape: torusKnot / icosahedron / octahedron / torus / dodecahedron / cone / box / sphere / tetrahedron のどれかにしてください\n' +
+          'layout: 使えない項目があります: foo',
         isError: true,
         stop: false,
       },

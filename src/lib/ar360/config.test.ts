@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Ar360Config, OBJECT_SHAPES, parseAr360Config } from './config';
+import { ZodIssueCode } from 'zod';
+import { type Ar360Config, configErrorMap, OBJECT_SHAPES, parseAr360Config } from './config';
 
 const valid: Ar360Config = {
   title: '夜の森で探そう',
@@ -232,7 +233,14 @@ describe('parseAr360Config', () => {
     expect(errors({ objects: [] })).toEqual(['objects: 1 個以上にしてください']);
     expect(errors({ title: '' })).toEqual(['title: 1 文字以上にしてください']);
     expect(errors({ title: 'あ'.repeat(41) })).toEqual(['title: 40 文字以下にしてください']);
-    expect(errors({ title: 1 })).toEqual(['title: string にしてください']);
+    expect(errors({ title: 1 })).toEqual(['title: 文字列にしてください']);
+    expect(errors({ background: { ...valid.background, stars: 1.5 } })).toEqual([
+      'background.stars: 整数にしてください',
+    ]);
+    expect(errors({ features: { ...valid.features, walking: 'yes' } })).toEqual([
+      'features.walking: true か false にしてください',
+    ]);
+    expect(errors({ objects: 'x' })).toEqual(['objects: 配列にしてください']);
     // 編集画面で数の欄を空にしたとき（NaN）も、数を求めていると分かる文にする
     expect(errors({ layout: { type: 'ring', distance: Number.NaN } })).toEqual([
       'layout.distance: 数にしてください',
@@ -250,6 +258,59 @@ describe('parseAr360Config', () => {
     expect(errors(sky('x#FFFFFF'))).toHaveLength(1);
     expect(errors(sky('#FFFFFFx'))).toHaveLength(1);
     expect(errors(sky('#fFa012'))).toEqual([]);
+  });
+
+  it('選択肢の誤りは、選べる値を全部並べて返す', () => {
+    const errors = (patch: object) => {
+      const result = parseAr360Config({ ...valid, ...patch });
+      return result.ok ? [] : result.errors;
+    };
+    expect(errors({ objects: [{ shape: 'pyramid', color: '#FFFFFF', label: '' }] })).toEqual([
+      'objects.0.shape: torusKnot / icosahedron / octahedron / torus / dodecahedron / cone / box / sphere / tetrahedron のどれかにしてください',
+    ]);
+    expect(errors({ background: { ...valid.background, celestial: 'star' } })).toEqual([
+      'background.celestial: sun / moon / none のどれかにしてください',
+    ]);
+  });
+
+  it('type の誤り・抜けは、選べる type を全部並べて返す', () => {
+    const errors = (patch: object) => {
+      const result = parseAr360Config({ ...valid, ...patch });
+      return result.ok ? [] : result.errors;
+    };
+    const message = 'layout.type: ring / arc / front / scatter / manual のどれかにしてください';
+    expect(errors({ layout: { type: 'spiral', distance: 5 } })).toEqual([message]);
+    expect(errors({ layout: { distance: 5 } })).toEqual([message]);
+    expect(errors({ background: { type: 'video' } })).toEqual([
+      'background.type: procedural / image のどれかにしてください',
+    ]);
+  });
+
+  it('使えない項目は、項目の名前を並べて返す', () => {
+    const errors = (patch: object) => {
+      const result = parseAr360Config({ ...valid, ...patch });
+      return result.ok ? [] : result.errors;
+    };
+    expect(
+      errors({ objects: [{ shape: 'box', color: '#FFFFFF', label: '', foo: 1, bar: 2 }] }),
+    ).toEqual(['objects.0: 使えない項目があります: foo, bar']);
+    expect(errors({ layout: { type: 'ring', distance: 5, foo: 1 } })).toEqual([
+      'layout: 使えない項目があります: foo',
+    ]);
+    expect(errors({ extra: 1 })).toEqual(['(全体): 使えない項目があります: extra']);
+  });
+
+  it('この設定の形では起きない誤りは、zod の既定の文・型の名前のまま返す', () => {
+    const ctx = { defaultError: 'Invalid date', data: undefined };
+    expect(configErrorMap({ code: ZodIssueCode.invalid_date, path: [] }, ctx)).toEqual({
+      message: 'Invalid date',
+    });
+    expect(
+      configErrorMap(
+        { code: ZodIssueCode.invalid_type, expected: 'bigint', received: 'string', path: [] },
+        ctx,
+      ),
+    ).toEqual({ message: 'bigint にしてください' });
   });
 
   it('オブジェクトでない値は受け付けない', () => {

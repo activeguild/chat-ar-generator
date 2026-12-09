@@ -163,12 +163,24 @@ export type ParseResult = { ok: true; config: Ar360Config } | { ok: false; error
 // 上限・下限の単位。数値は単位なし（12 個以下 / 40 文字以下 / 10 以下）
 const UNITS: Record<string, string> = { array: '個', string: '文字' };
 
-const errorMap: ZodErrorMap = (issue, ctx) => {
+// object・number は個別の文を返すので、ここには入れない
+const TYPE_MESSAGES: Record<string, string> = {
+  string: '文字列にしてください',
+  integer: '整数にしてください',
+  boolean: 'true か false にしてください',
+  array: '配列にしてください',
+};
+
+const oneOf = (options: readonly unknown[]) =>
+  `${options.map(String).join(' / ')} のどれかにしてください`;
+
+/** 起きない種類（日付・倍数など）は zod の既定の文のまま返す。設定の形を変えて起きるようになったら訳す */
+export const configErrorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.invalid_type) {
     if (issue.received === 'undefined') return { message: '必須です' };
     if (issue.expected === 'object') return { message: 'オブジェクトにしてください' };
     if (issue.expected === 'number') return { message: '数にしてください' };
-    return { message: `${issue.expected} にしてください` };
+    return { message: TYPE_MESSAGES[issue.expected] ?? `${issue.expected} にしてください` };
   }
   if (issue.code === ZodIssueCode.too_big) {
     const direction = issue.inclusive ? '以下' : '未満';
@@ -177,6 +189,14 @@ const errorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.too_small) {
     // 下限はどれも「以上」（より大きい、という下限の項目は無い）
     return { message: `${issue.minimum} ${UNITS[issue.type] ?? ''}以上にしてください` };
+  }
+  if (issue.code === ZodIssueCode.invalid_enum_value) return { message: oneOf(issue.options) };
+  // 送った type の値は zod が渡さない。Claude は送った値を知っているので、選べる値だけを返す
+  if (issue.code === ZodIssueCode.invalid_union_discriminator) {
+    return { message: oneOf(issue.options) };
+  }
+  if (issue.code === ZodIssueCode.unrecognized_keys) {
+    return { message: `使えない項目があります: ${issue.keys.join(', ')}` };
   }
   return { message: ctx.defaultError };
 };
@@ -210,7 +230,7 @@ function crossCheck(config: Ar360Config): string[] {
 }
 
 export function parseAr360Config(value: unknown): ParseResult {
-  const result = Ar360ConfigSchema.safeParse(value, { errorMap });
+  const result = Ar360ConfigSchema.safeParse(value, { errorMap: configErrorMap });
   if (!result.success) {
     return {
       ok: false,
