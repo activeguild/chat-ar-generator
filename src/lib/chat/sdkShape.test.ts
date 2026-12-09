@@ -1,9 +1,15 @@
 // @vitest-environment node
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { connectSdkMcpServer } from '../../../test/sdkMcpClient';
+import {
+  describedNodes,
+  expectSameDescriptions,
+  type SchemaNode,
+} from '../../../test/toolDescriptions';
 import { Ar360ConfigSchema, OBJECT_SHAPES } from '../ar360/config';
+import { CONFIG_DESCRIPTIONS } from '../ar360/configDescriptions';
 import { lenientShape } from './sdkShape';
 import { QuestionInput, TOOLS } from './tools';
 
@@ -22,46 +28,6 @@ async function serve(shapes: Record<string, z.ZodRawShape>) {
     ),
   });
   return { client: await connectSdkMcpServer(server), received };
-}
-
-type SchemaNode = {
-  description?: string;
-  properties?: Record<string, SchemaNode>;
-  items?: SchemaNode;
-  anyOf?: SchemaNode[];
-  $ref?: string;
-};
-
-/**
- * 引数の定義のすべての項目を [項目の位置, 説明] で並べる。配列の要素は「[]」、種類ごとの形（anyOf）は
- * 同じ位置として数える（API の経路は形を分けずに 1 つの object で書くため）。$ref はたどる
- */
-function describedNodes(root: SchemaNode): [string, string | undefined][] {
-  const resolve = (node: SchemaNode): SchemaNode =>
-    node.$ref === undefined
-      ? node
-      : resolve(
-          node.$ref
-            .split('/')
-            .slice(1)
-            .reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], root) as SchemaNode,
-        );
-  const walk = (raw: SchemaNode, path: string): [string, string | undefined][] => {
-    const node = resolve(raw);
-    return [
-      ...(node.anyOf === undefined
-        ? [[path, node.description] as [string, string | undefined]]
-        : []),
-      ...(node.anyOf ?? []).flatMap((variant) =>
-        walk({ ...variant, description: node.description }, path),
-      ),
-      ...Object.entries(node.properties ?? {}).flatMap(([key, child]) =>
-        walk(child, path === '' ? key : `${path}.${key}`),
-      ),
-      ...(node.items === undefined ? [] : walk(node.items, `${path}[]`)),
-    ];
-  };
-  return walk(root, '');
 }
 
 const shapes = { ask_user: QuestionInput.shape, set_ar_config: Ar360ConfigSchema.shape };
@@ -113,18 +79,8 @@ describe('lenientShape', () => {
         set_ar_config: lenientShape(Ar360ConfigSchema.shape),
       })
     ).client.listTools();
-    for (const [index, tool] of listed.entries()) {
-      const expected = new Map(
-        describedNodes(TOOLS[index]?.input_schema as SchemaNode).filter(([path]) => path !== ''),
-      );
-      const actual = describedNodes(tool.inputSchema as SchemaNode).filter(([path]) => path !== '');
-      // 種類ごとの形のどれに出てくる項目にも、API の経路と同じ説明が付く（無い項目には付かない）
-      expect(actual).toEqual(actual.map(([path]) => [path, expected.get(path)]));
-      // API の経路で説明のある項目は、すべて Claude Code の経路にもある
-      const described = (nodes: [string, string | undefined][]) =>
-        new Set(nodes.filter(([, text]) => text !== undefined).map(([path]) => path));
-      expect(described(actual)).toEqual(described([...expected]));
-    }
+    expectSameDescriptions(listed[0]?.inputSchema, TOOLS[0]?.input_schema);
+    expectSameDescriptions(listed[1]?.inputSchema, TOOLS[1]?.input_schema);
     const config = listed[1]?.inputSchema as SchemaNode;
     expect(describedNodes(config).filter(([path]) => path === 'lp.blocks[].alt')).toEqual([
       ['lp.blocks[].alt', '画像の代わりの文（読み上げ用）'],
@@ -138,6 +94,21 @@ describe('lenientShape', () => {
       'text',
       '質問文（200 文字以内）',
     ]);
+  });
+
+  it('種類ごとの形そのものに説明を付けると、API の経路に無い説明として見つかる', async () => {
+    const extra = {
+      ...Ar360ConfigSchema.shape,
+      layout: z
+        .discriminatedUnion('type', [z.object({ type: z.literal('manual') }).describe('手で置く')])
+        .describe(CONFIG_DESCRIPTIONS.layout),
+    };
+    const listed = await (await serve({ set_ar_config: lenientShape(extra) })).client.listTools();
+    expect(describedNodes(listed[0]?.inputSchema as SchemaNode)).toContainEqual([
+      'layout<形>',
+      '手で置く',
+    ]);
+    expect(() => expectSameDescriptions(listed[0]?.inputSchema, TOOLS[1]?.input_schema)).toThrow();
   });
 
   it('上限・範囲・型・enum の誤りも、必須の項目が無くても、SDK では弾かずにハンドラへそのまま渡す', async () => {

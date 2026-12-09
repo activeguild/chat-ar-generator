@@ -1,0 +1,54 @@
+import { expect } from 'vitest';
+
+export type SchemaNode = {
+  description?: string;
+  properties?: Record<string, SchemaNode>;
+  items?: SchemaNode;
+  anyOf?: SchemaNode[];
+  $ref?: string;
+};
+
+/**
+ * 引数の定義のすべての項目を [項目の位置, 説明] で並べる。配列の要素は「[]」で表す。
+ * 種類ごとの形（anyOf）は項目の説明を外側の 1 か所で数え、形そのものは「<形>」の位置として並べる
+ * （API の経路は形を分けずに 1 つの object で書くので、形そのものに説明があれば余分な説明になる）。
+ * 形の中の項目は、形を分けない位置として数える。$ref はたどる
+ */
+export function describedNodes(root: SchemaNode): [string, string | undefined][] {
+  const resolve = (node: SchemaNode): SchemaNode =>
+    node.$ref === undefined
+      ? node
+      : resolve(
+          node.$ref
+            .split('/')
+            .slice(1)
+            .reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], root) as SchemaNode,
+        );
+  const walk = (raw: SchemaNode, path: string, self = path): [string, string | undefined][] => {
+    const node = resolve(raw);
+    return [
+      [self, node.description],
+      ...(node.anyOf ?? []).flatMap((variant) => walk(variant, path, `${path}<形>`)),
+      ...Object.entries(node.properties ?? {}).flatMap(([key, child]) =>
+        walk(child, path === '' ? key : `${path}.${key}`),
+      ),
+      ...(node.items === undefined ? [] : walk(node.items, `${path}[]`)),
+    ];
+  };
+  return walk(root, '').filter(([path]) => path !== '');
+}
+
+/**
+ * Claude Code の経路の引数の定義（tools/list の inputSchema）の項目ごとの説明が、API の経路の
+ * ツールの定義と同じ項目に同じ文で付いていることを確かめる（仕様の決定 100・101）
+ */
+export function expectSameDescriptions(listed: unknown, api: unknown) {
+  const expected = new Map(describedNodes(api as SchemaNode));
+  const actual = describedNodes(listed as SchemaNode);
+  // 形の中に何度出てくる項目にも、API の経路と同じ説明が付く（API の経路で説明の無い項目には付かない）
+  expect(actual).toEqual(actual.map(([path]) => [path, expected.get(path)]));
+  // API の経路で説明のある項目は、すべて Claude Code の経路にもある
+  const described = (nodes: [string, string | undefined][]) =>
+    new Set(nodes.filter(([, text]) => text !== undefined).map(([path]) => path));
+  expect(described(actual)).toEqual(described([...expected]));
+}

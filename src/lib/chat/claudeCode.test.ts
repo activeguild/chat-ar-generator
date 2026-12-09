@@ -2,6 +2,7 @@
 import * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { connectSdkMcpServer } from '../../../test/sdkMcpClient';
+import { expectSameDescriptions } from '../../../test/toolDescriptions';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
@@ -385,7 +386,7 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingQuestion).toBeNull();
   });
 
-  it('Claude に見せる道具は ask_user と set_ar_config で、説明は API の経路と同じ、引数の定義は型・enum・必須・上限を持つ', async () => {
+  it('Claude に見せる道具は ask_user と set_ar_config で、道具と項目ごとの説明は API の経路と同じ、引数の定義は型・enum・必須・上限を持つ', async () => {
     let tools: Awaited<ReturnType<Context['listTools']>> = [];
     const { sdk } = fakeSdk(async function* ({ listTools }) {
       tools = await listTools();
@@ -407,6 +408,9 @@ describe('runClaudeCodeTurn', () => {
         layout: { anyOf: expect.arrayContaining([expect.objectContaining({ type: 'object' })]) },
       },
     });
+    // 項目ごとの説明も、実際に登録した道具で API の経路と同じ（仕様の決定 100・101）
+    expectSameDescriptions(tools[0]?.inputSchema, TOOLS[0]?.input_schema);
+    expectSameDescriptions(tools[1]?.inputSchema, TOOLS[1]?.input_schema);
   });
 
   it('上限・範囲・型の誤りも SDK で弾かず、API の経路と同じ日本語の文言で返す', async () => {
