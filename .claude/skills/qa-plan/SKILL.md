@@ -63,7 +63,7 @@ P0 【前提】/api/health が 500 を返す（page.route() で差し替え） �
 ## 手順
 
 1. 仕様の出所を決める。`docs/specs/` に仕様書があれば**そのパス**（`/spec` が作る。Issue 番号もあれば併せて）。無ければ Issue 番号、それも無ければ**ユーザーの依頼文をそのまま**（要約しない。要約すると実装者の解釈が混ざる）
-2. Agent ツールで `subagent_type: qa-planner` を起動し、`spec` と `base_branch`（PR の向き先。通常 `origin/main`）を渡す。**実装の説明や「ここは大丈夫」という情報は渡さない**
+2. Agent ツールで `subagent_type: qa-planner` を起動し、`spec` と `base_branch`（PR の比較の基準。`node scripts/resolve-base.ts` の出力。積み上げの子 PR なら親のブランチ、そうでなければ `origin/main`）を渡す。**実装の説明や「ここは大丈夫」という情報は渡さない**
 3. 返ってきたチェックリストを `tmp/{branch_dir}/qa-checklist.md` に書き出す（`{branch_dir}` はブランチ名の `/` を `-` に置換したもの）
 
 ## チェックリストの形

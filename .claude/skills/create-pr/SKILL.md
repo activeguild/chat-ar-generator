@@ -60,7 +60,7 @@ NG が 0 になるまで繰り返す。
 
 ## Step 6. ドラフト PR を作る
 
-PR の向き先（base）は `main`。`.github/pull_request_template.md` の見出しに沿って本文を書く。
+PR の向き先（base）は、通常は `main`。積み上げの子 PR は親のブランチ（「積み上げ PR」の節）。`node scripts/resolve-base.ts` が出すものと一致させる。`.github/pull_request_template.md` の見出しに沿って本文を書く。
 
 - **仕様書**: この PR で作った・更新した `docs/specs/` の仕様書へのリンク。機能要望でない PR は「なし（{理由}）」
 
@@ -74,7 +74,7 @@ PR の向き先（base）は `main`。`.github/pull_request_template.md` の見�
 PR を作ったら、CI を待つあいだに `/code-review` を実行する（対象は PR の差分。レベルは `high`）。QA は「仕様どおりに動くか」、レビューは「コードとして正しいか・ルールを守っているか」を見る。どちらかで代えない。
 
 - 指摘は GitHub に投稿しない（`--comment` を付けない）。結果は PR 本文の「コードレビュー」に書く
-- `/code-review` が使えない環境では、Agent ツールで新しいサブエージェント（`general-purpose`）にレビューさせる。渡すのは PR の差分の範囲（`git diff origin/main...HEAD`）と `CLAUDE.md`・`.claude/rules/` を読むことだけにし、実装の説明や「ここは大丈夫」は渡さない。指摘は `important` / `nit` / `pre_existing` に分けて返させる
+- `/code-review` が使えない環境では、Agent ツールで新しいサブエージェント（`general-purpose`）にレビューさせる。渡すのは PR の差分の範囲（`git diff <base>...HEAD`。`<base>` は `node scripts/resolve-base.ts` の出力）と `CLAUDE.md`・`.claude/rules/` を読むことだけにし、実装の説明や「ここは大丈夫」は渡さない。指摘は `important` / `nit` / `pre_existing` に分けて返させる
 - 指摘の扱い
   - `important`（この PR が入れた・悪化させたバグ）: **必ず直す**。Step 4 と同じ原則（根本原因 → 再現するテストを先に書く → 直す → 学びを残す → Step 1 の検証 → QA を全項目流し直す）
   - `nit`: 直すか、直さない理由を PR 本文に書く
@@ -96,6 +96,31 @@ PR を作ったら、そこで終わりにしない。**CI がすべて成功し
 - CI が失敗したら Step 8 で直し、通った時点で続ける
 - **CI がすべて成功し、ローカルで実行する項目が NG 0 で、Step 7 の `important` が 0 なら、ドラフトを外す**（`update_pull_request` の `draft: false` / `gh pr ready {pr}`）
 - ドラフトを外したら、PR の URL・QA の結果・レビューの結果・`人が実行` の項目をユーザーに報告して終える。**`main` へのマージは人が行う**（Claude はマージしない）
+
+## 積み上げ PR（stacked PR）
+
+PR は機能単位ではなく「**検証できる 1 単位**」で切る。単位の基準は次の 3 つで、行数の上限は設けない。
+
+1. その PR だけで lint・型・カバレッジ 100%・差分の生存ミュータント 0 を満たす（`pnpm verify` と `pnpm mutation:diff` が通る）
+2. PR の目的が 1 つで説明できる
+3. 振る舞い（画面・API）が変わるなら、その PR に QA の項目がある
+
+親 PR の上に子 PR を積むときの決まり（仕様は `docs/specs/stacked-pr-workflow.md`）:
+
+- **段数は最大 3 段**（`main` の上に最大 3 つ）。4 段目は作らず、先に下の PR のマージを待つ
+- 子のブランチは親のブランチから作り、親を記録する: `git config branch.<子>.stackParent <親>`。以降、`pnpm mutation:diff`・レビューの差分・QA の `base_branch` は `node scripts/resolve-base.ts` が出す親を基準にする（親の変更を子の差分に混ぜない）。記録した親が見つからないと、`origin/main` に落とさず失敗する
+- 子 PR の base は親のブランチにする（`main` にしない）。本文の冒頭に、親 PR へのリンクと「親がマージされるまでマージしない」と書く
+- **子 PR でも QA（Step 2〜4）とコードレビュー（Step 7）を省略しない**。base が親でも、`/qa-plan`・`/qa-run`・`/code-review` はその PR の差分に対して毎回流す
+- マージは**下から順**に人が行う。親より先に子を `main` へマージしない（base が親のブランチのまま `main` に入ると、親の変更が混ざる）
+
+親が `main` にマージされたら、子を次の順で付け替える（自分の作業ブランチだけに行う。他人のブランチに履歴の書き換えをしない）。
+
+1. `git fetch origin main`
+2. 子を `main` の上に載せ直す: `git rebase --onto origin/main <旧い親のブランチ> <子>`（squash マージだと親のコミットが `main` に別の SHA で入っているため、`--onto` で子の分だけを載せる）
+3. PR の base を `main` に付け替える: `gh api -X PATCH repos/{owner}/{repo}/pulls/{n} -f base=main`
+4. `git push --force-with-lease`（`--force` は使わない）
+5. `git config --unset branch.<子>.stackParent`（親の記録を消す。孫がいれば、孫の親を子の新しい親に付け替える）
+6. Step 1 の検証（`pnpm verify`）をやり直す。載せ直すと作業ツリーの指紋が変わり、古い検証結果は無効になる。QA も、載せ直しで衝突を直した場合は全項目を流し直す
 
 ## やってはいけないこと
 

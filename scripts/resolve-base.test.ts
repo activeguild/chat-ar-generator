@@ -167,3 +167,33 @@ describe('package.json の mutation:diff', () => {
     );
   });
 });
+
+describe('スキルと文書が base の解決に resolve-base を使う（積み上げ PR の仕様 R1・R4・R6）', () => {
+  const read = (path: string) => readFileSync(path, 'utf8');
+
+  it.each([
+    '.claude/skills/create-pr/SKILL.md',
+    '.claude/skills/qa-plan/SKILL.md',
+    '.claude/skills/verify-completion/SKILL.md',
+  ])('%s は比較の基準を resolve-base から取り、origin/main を直接書かない', (path) => {
+    const text = read(path);
+    expect(text).toContain('scripts/resolve-base.ts');
+    expect(text).not.toContain('origin/main...HEAD');
+  });
+
+  it('/create-pr に、親のマージ後の付け替え手順と、子 PR でも QA・レビューを省略しないことがある', () => {
+    const text = read('.claude/skills/create-pr/SKILL.md');
+    expect(text).toContain('git rebase --onto origin/main');
+    expect(text).toContain('-f base=main');
+    expect(text).toContain('git push --force-with-lease');
+    expect(text).toContain('pnpm verify');
+    expect(text).toContain('子 PR でも QA');
+    expect(text).toContain('最大 3 段');
+  });
+
+  it('CLAUDE.md に、検証できる 1 単位の基準と、子 PR でも QA・レビューを省略しないことがある', () => {
+    const text = read('CLAUDE.md');
+    expect(text).toContain('検証できる 1 単位');
+    expect(text).toContain('子 PR でも 3・5 を省略しない');
+  });
+});

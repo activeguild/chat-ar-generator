@@ -44,7 +44,7 @@
 | `pnpm lint` / `pnpm lint:fix`      | Biome（+ `lint/*.grit`）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                   | `tsc --noEmit`                                                         |
 | `pnpm test` / `pnpm test:coverage` | Vitest。`test:coverage` は 100% 未満で失敗する                         |
-| `pnpm mutation:diff`               | `origin/main`（PR の向き先）との差分だけミューテーションテスト（生存 1 件で失敗） |
+| `pnpm mutation:diff`               | 比較の基準（`scripts/resolve-base.ts`。積み上げの子 PR は親のブランチ、それ以外は `origin/main`）との差分だけミューテーションテスト（生存 1 件で失敗） |
 | `pnpm mutation`                    | 全体のミューテーションテスト                                           |
 | `pnpm verify [script...]`          | lint / typecheck / test:coverage / build を 1 つずつ実行し、終了コードと作業ツリーの指紋を記録する（Stop フックが根拠にするのはこの記録だけ。`.claude/verification/`、gitignore 済み） |
 | `pnpm qa:install` / `pnpm qa:check [url]` | QA 用の Chromium のインストールと、Playwright・Chromium・対象 URL への到達の確認 |
@@ -52,7 +52,7 @@
 
 ## ブランチと検証
 
-- ブランチは `main` だけ（`staging` も stg 環境も無い）。PR は作業ブランチから `main` 向けに作る
+- 長く残るブランチは `main` だけ（`staging` も stg 環境も無い）。PR は作業ブランチから `main` 向けに作る。「検証できる 1 単位」ごとに PR を切り、積み上げる子 PR だけは親の作業ブランチ向けに作る（最大 3 段。手順と基準は `/create-pr` の「積み上げ PR」、仕様は `docs/specs/stacked-pr-workflow.md`）
 - `main` へのマージは人が行う。Claude はマージしない
 - 検証はローカル（`pnpm dev` の開発サーバー）で行う。デプロイの仕組みはまだ無い
 - CI（`.github/workflows/ci.yml`）は PR と `main` への push で動く
@@ -98,7 +98,7 @@ CI・ワークフローを触るときは `.claude/rules/ci.md` も読む。
    2. `/qa-run` でチェックリストを実際の画面・API で実行する
    3. NG（バグ）は**必ず直す**。根本原因を調べ、再現するテストを足してから直す
    4. 直したら 2 の検証をやり直し、**チェックリストを最初から全項目流し直す**。NG が 0 になるまで繰り返す
-4. **PR**: 実行結果つきのチェックリストを本文に貼って、`main` 向けのドラフト PR を作る
+4. **PR**: 実行結果つきのチェックリストを本文に貼って、`main` 向け（子 PR は親のブランチ向け）のドラフト PR を作る。PR は「検証できる 1 単位」（単独で lint・型・カバレッジ 100%・生存ミュータント 0 を満たし、目的が 1 つ）で切り、子 PR でも 3・5 を省略しない
 5. **コードレビュー**: PR を作ったら `/code-review` を実行する（`/create-pr` の Step 7）。重大な指摘（`important`）は 3 と同じ原則で直し、0 になるまで流し直す。0 になるまでドラフトを外さない
 6. **報告**: CI が通り、コードレビューの重大な指摘が 0 になったら、ドラフトを外してユーザーに報告する（`/create-pr` の Step 9）。`main` へのマージは人が行う
 
