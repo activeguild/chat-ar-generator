@@ -113,8 +113,8 @@ function split(command: string): string[][] | null {
   let word = '';
   let inWord = false;
   let quoted = false;
-  // |・&&・|| の後ろにはコマンドが要る（末尾に置くとシェルの構文エラー）
-  let pending = false;
+  // まだコマンドが要るか。空の入力と、|・&&・|| の後ろ（末尾に置くとシェルの構文エラー）
+  let pending = true;
 
   const endWord = (keep = true) => {
     if (inWord && keep) words.push(word);
@@ -200,7 +200,7 @@ function split(command: string): string[][] | null {
       i++;
     }
   }
-  if (!endCommand(true) || pending || commands.length === 0) return null;
+  if (!endCommand(true) || pending) return null;
   return commands;
 }
 
