@@ -9,7 +9,7 @@ import {
   imageError,
   imageQuestionFor,
   MAX_CALLS_PER_TURN,
-  MAX_CONFIG_ERRORS,
+  MAX_TOOL_ERRORS,
   MESSAGES,
   MODEL,
   TOOL_SKIPPED,
@@ -189,12 +189,12 @@ export async function runClaudeCodeTurn(
   }, deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let asked = false;
   // set_ar_config と ask_user の形の誤りを合わせて数える。上限を超えたら、そのときの文言で打ち切る
-  let configErrors = 0;
+  let toolErrors = 0;
   let gaveUp: string | null = null;
   const countError = (text: string, giveUpWith: string): ToolResult => {
-    configErrors += 1;
+    toolErrors += 1;
     // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
-    if (configErrors > MAX_CONFIG_ERRORS) {
+    if (toolErrors > MAX_TOOL_ERRORS) {
       gaveUp = giveUpWith;
       if (asked) {
         // asked なら、この返答で出した質問が保留中になっている
@@ -297,11 +297,6 @@ export async function runClaudeCodeTurn(
     });
     let delivered = false;
     for await (const message of messages) {
-      // 最初のメッセージが届いたら、送った文（知らせを含む）は Claude Code の会話に入っている
-      if (!delivered) {
-        delivered = true;
-        record.withdrawnQuestion = null;
-      }
       if ('session_id' in message && typeof message.session_id === 'string') {
         record.sessionId = message.session_id;
       }
@@ -313,6 +308,12 @@ export async function runClaudeCodeTurn(
           // Claude の発言ではない。原因はログに残し、画面には定型の案内だけを出す
           console.error(message.message.content);
           continue;
+        }
+        // Claude の返答が届いたら、送った文（取り下げた質問の知らせを含む）は Claude が読んでいる。
+        // 会話の始まり（system）やエラーの返答だけでは、文が会話に入ったか分からないので消さない
+        if (!delivered) {
+          delivered = true;
+          record.withdrawnQuestion = null;
         }
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;

@@ -18,7 +18,8 @@ import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, QUESTION_ERRORS, SET_AR_CONFIG, TOOLS } from './tools';
 
 export const MODEL = 'claude-opus-5-5';
-export const MAX_CONFIG_ERRORS = 4;
+/** 1 回の送信で Claude に返して直させる、set_ar_config と ask_user の形の誤りの合計の上限（R6） */
+export const MAX_TOOL_ERRORS = 4;
 export const MAX_CALLS_PER_TURN = 10;
 /** 1 回の送信の処理全体（Claude への依頼の再試行・ツールの呼び出しを含む）の上限 */
 export const TURN_TIMEOUT_MS = 120_000;
@@ -348,7 +349,7 @@ export async function runTurn(
   let wrote = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
-  let configErrors = 0;
+  let toolErrors = 0;
   for (let call = 0; call < MAX_CALLS_PER_TURN; call++) {
     if (deadline.aborted) return failTurn(record, MESSAGES.failed);
     let response: BetaMessage;
@@ -423,7 +424,7 @@ export async function runTurn(
             is_error: true,
             content: QUESTION_ERRORS.badQuestion,
           });
-          if (++configErrors > MAX_CONFIG_ERRORS) gaveUp = MESSAGES.question;
+          if (++toolErrors > MAX_TOOL_ERRORS) gaveUp = MESSAGES.question;
           continue;
         }
         questionId = question.id;
@@ -433,7 +434,7 @@ export async function runTurn(
       }
       const outcome = await runTool(record, block, deps);
       results.push(outcome.result);
-      if (outcome.configError && ++configErrors > MAX_CONFIG_ERRORS) gaveUp = MESSAGES.config;
+      if (outcome.configError && ++toolErrors > MAX_TOOL_ERRORS) gaveUp = MESSAGES.config;
     }
     if (gaveUp !== null) {
       if (questionId !== null) {

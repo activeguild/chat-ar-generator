@@ -662,6 +662,29 @@ describe('runClaudeCodeTurn', () => {
     expect(failed.withdrawnQuestion).toBe('時間帯は？');
     expect(failed.retryPrompt).toBe('朝にして');
 
+    // 会話の始まり（system）やエラーの返答を受け取っただけでは、届いたとみなさない
+    const { sdk: loggedOut } = fakeSdk(() =>
+      reply(
+        { type: 'system', session_id: 's1' },
+        {
+          type: 'assistant',
+          session_id: 's1',
+          error: 'authentication_failed',
+          message: { id: 'e', usage: { input_tokens: 0, output_tokens: 0 }, content: [] },
+        },
+      ),
+    );
+    const unauthorized = await runClaudeCodeTurn(
+      withdrawn,
+      { kind: 'text', text: '朝にして' },
+      deps(loggedOut),
+    );
+    expect(unauthorized.timeline.at(-1)).toEqual({
+      kind: 'error',
+      text: CLAUDE_CODE_MESSAGES.credentials,
+    });
+    expect(unauthorized.withdrawnQuestion).toBe('時間帯は？');
+
     const { sdk, calls } = fakeSdk(async function* () {
       yield* reply(block('m', apiUsage(1, 0, 0, 1), [{ type: 'text', text: '了解' }]));
       yield success;
@@ -673,7 +696,8 @@ describe('runClaudeCodeTurn', () => {
 
   it('知らせが届いた後に、その送信でまた質問を取り下げたら、新しい質問だけを記録する', async () => {
     const { sdk } = fakeSdk(async function* ({ callTool }) {
-      yield* reply({ type: 'system', session_id: 's1' });
+      // 知らせを含む文への返答が届いた後で、また質問を取り下げる
+      yield* reply(block('m', apiUsage(1, 0, 0, 1)));
       for (let i = 0; i < 4; i++)
         await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
       await callTool('ask_user', { ...question, text: '色は？' });
