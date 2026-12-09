@@ -60,7 +60,7 @@ NG が 0 になるまで繰り返す。
 
 ## Step 6. ドラフト PR を作る
 
-PR の向き先（base）は、通常は `main`。積み上げの子 PR は親のブランチ（「積み上げ PR」の節）。`node scripts/resolve-base.ts` が出すものと一致させる。`.github/pull_request_template.md` の見出しに沿って本文を書く。
+PR の向き先（base）は、通常は `main`。積み上げの子 PR は親のブランチ（「積み上げ PR」の節）。`node scripts/resolve-base.ts` が出す基準に対応させる（`origin/main` なら base は `main`。親のブランチ名ならその名前）。`.github/pull_request_template.md` の見出しに沿って本文を書く。
 
 - **仕様書**: この PR で作った・更新した `docs/specs/` の仕様書へのリンク。機能要望でない PR は「なし（{理由}）」
 
@@ -111,16 +111,18 @@ PR は機能単位ではなく「**検証できる 1 単位**」で切る。単�
 - 子のブランチは親のブランチから作り、親を記録する: `git config branch.<子>.stackParent <親>`。以降、`pnpm mutation:diff`・レビューの差分・QA の `base_branch` は `node scripts/resolve-base.ts` が出す親を基準にする（親の変更を子の差分に混ぜない）。記録した親が見つからないと、`origin/main` に落とさず失敗する
 - 子 PR の base は親のブランチにする（`main` にしない）。本文の冒頭に、親 PR へのリンクと「親がマージされるまでマージしない」と書く
 - **子 PR でも QA（Step 2〜4）とコードレビュー（Step 7）を省略しない**。base が親でも、`/qa-plan`・`/qa-run`・`/code-review` はその PR の差分に対して毎回流す
-- マージは**下から順**に人が行う。親より先に子を `main` へマージしない（base が親のブランチのまま `main` に入ると、親の変更が混ざる）
+- マージは**下から順**に人が行う（段数とマージ順を機械的に止める CI の `stack-order` はまだ無い。入るまでは、マージする人が確かめる）。親より先に子を `main` へマージしない（base が親のブランチのまま `main` に入ると、親の変更が混ざる）
 
-親が `main` にマージされたら、子を次の順で付け替える（自分の作業ブランチだけに行う。他人のブランチに履歴の書き換えをしない）。
+親が `main` にマージされたら、子を次の順で付け替える（自分の作業ブランチだけに行う。他人のブランチに履歴の書き換えをしない）。孫がいるときは、**下の段から順に**同じ手順を繰り返す。
 
-1. `git fetch origin main`
-2. 子を `main` の上に載せ直す: `git rebase --onto origin/main <旧い親のブランチ> <子>`（squash マージだと親のコミットが `main` に別の SHA で入っているため、`--onto` で子の分だけを載せる）
-3. PR の base を `main` に付け替える: `gh api -X PATCH repos/{owner}/{repo}/pulls/{n} -f base=main`
-4. `git push --force-with-lease`（`--force` は使わない）
-5. `git config --unset branch.<子>.stackParent`（親の記録を消す。孫がいれば、孫の親を子の新しい親に付け替える）
-6. Step 1 の検証（`pnpm verify`）をやり直す。載せ直すと作業ツリーの指紋が変わり、古い検証結果は無効になる。QA も、載せ直しで衝突を直した場合は全項目を流し直す
+1. **親のブランチが消える前に**、子が載っている親のコミットを控える: `old=$(git merge-base <子> origin/<親>)`（親は squash マージ後にブランチごと消されることが多い。控えるのは SHA なので、あとでブランチが無くても使える）。孫がいるなら、子の載せ直し前の先頭も控える: `old_child=$(git rev-parse <子>)`
+2. `git fetch origin main`
+3. 子を `main` の上に載せ直す: `git rebase --onto origin/main "$old" <子>`（squash マージだと親のコミットは `main` に別の SHA で入っているため、`--onto` で子の分だけを載せる）
+4. PR の base を `main` に付け替える（base の指定は `origin/` を付けないブランチ名）: `gh api -X PATCH repos/{owner}/{repo}/pulls/{n} -f base=main`
+5. `git push --force-with-lease`（`--force` は使わない）
+6. `git config --unset branch.<子>.stackParent`（子の親の記録を消す）
+7. 孫は、孫の親（`stackParent`）を子のまま変えずに、子の新しい履歴の上へ載せ直す: `git rebase --onto <子> "$old_child" <孫>` → `git push --force-with-lease`。孫の PR の base も子のブランチのまま
+8. Step 1 の検証（`pnpm verify`）を、載せ直した PR ごとにやり直す。載せ直すと作業ツリーの指紋が変わり、古い検証結果は無効になる。QA も、載せ直しで衝突を直した場合は全項目を流し直す
 
 ## やってはいけないこと
 

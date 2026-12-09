@@ -175,15 +175,18 @@ describe('スキルと文書が base の解決に resolve-base を使う（積�
     '.claude/skills/create-pr/SKILL.md',
     '.claude/skills/qa-plan/SKILL.md',
     '.claude/skills/verify-completion/SKILL.md',
-  ])('%s は比較の基準を resolve-base から取り、origin/main を直接書かない', (path) => {
+    '.claude/agents/qa-planner.md',
+  ])('%s は比較の基準を resolve-base から取る', (path) => {
     const text = read(path);
     expect(text).toContain('scripts/resolve-base.ts');
-    expect(text).not.toContain('origin/main...HEAD');
+    expect(text).not.toMatch(/通常 `origin\/main`/);
   });
 
   it('/create-pr に、親のマージ後の付け替え手順と、子 PR でも QA・レビューを省略しないことがある', () => {
     const text = read('.claude/skills/create-pr/SKILL.md');
-    expect(text).toContain('git rebase --onto origin/main');
+    expect(text).toContain('git rebase --onto origin/main "$old"');
+    expect(text).toContain('git merge-base <子> origin/<親>');
+    expect(text).toContain('git rebase --onto <子> "$old_child" <孫>');
     expect(text).toContain('-f base=main');
     expect(text).toContain('git push --force-with-lease');
     expect(text).toContain('pnpm verify');
