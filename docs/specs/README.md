@@ -24,4 +24,5 @@
 | ------ | ---- | ---- |
 | [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る | 確定 |
 | [ui-refresh.md](./ui-refresh.md) | UI の刷新（ビジュアルテーマと主要画面） | 確定 |
+| [stacked-pr-workflow.md](./stacked-pr-workflow.md) | 検証できる単位で PR を積み上げる運用 | 確定 |
 | [bot-character.md](./bot-character.md) | Bot のキャラクターアイコンと、Bot の文言から「Claude」を外す | 確定 |

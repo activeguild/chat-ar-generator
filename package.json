@@ -24,7 +24,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "mutation": "mutator",
-    "mutation:diff": "mutator --since origin/main",
+    "mutation:diff": "base=$(node scripts/resolve-base.ts) && mutator --since \"$base\"",
     "audit": "pnpm audit --audit-level high",
     "qa:install": "playwright install chromium",
     "qa:check": "node scripts/check-qa-env.ts",
