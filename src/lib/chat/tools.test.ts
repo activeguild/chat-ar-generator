@@ -71,7 +71,8 @@ describe('TOOLS', () => {
                 properties: {
                   label: {
                     type: 'string',
-                    description: '見出し（20 文字以内。回答の行の頭に付く）',
+                    description:
+                      '見出し（20 文字以内。改行とコロンは使わない。回答の行の頭に付く）',
                   },
                   text: { type: 'string', description: '質問文（200 文字以内）' },
                   options: {
@@ -402,6 +403,13 @@ describe('prompt', () => {
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',
     );
     expect(SYSTEM_PROMPT).toContain('その後は ask_user で 1 つずつ確かめる');
+    // 機能は最初のカードで聞いたので、後からは聞き直さず調整だけにする
+    expect(SYSTEM_PROMPT).toContain(
+      '- 体験の機能は最初のカードの答えで決め、聞き直さない。体験の目的に合わせて足す・外すほうがよいときだけ提案する',
+    );
+    expect(SYSTEM_PROMPT).not.toContain(
+      '- 体験の機能（見つけるゲーム・立体音響・花火・歩いて近づく）。全部を順に聞かず',
+    );
     expect(SYSTEM_PROMPT).toContain('「お任せ」');
     expect(SYSTEM_PROMPT).not.toContain('ask_user で 1 つずつヒアリングする');
   });
@@ -410,7 +418,6 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain(
       'LP のデザイン、オブジェクトの並べ方、体験中の画面の部品は決まった形が無く、ユーザーの体験の目的に合わせて一から提案して決めます。',
     );
-    expect(SYSTEM_PROMPT).toContain('全部を順に聞かず、体験の目的に合うものだけ提案する');
     expect(SYSTEM_PROMPT).toContain('体験に要るものだけ出す');
     expect(SYSTEM_PROMPT).not.toContain('ぐるっと囲むように');
     expect(START_MESSAGE).toBe('360 度 AR のページを作りたいです。ヒアリングを始めてください。');
@@ -559,6 +566,29 @@ describe('parseQuestion', () => {
       expect(parseQuestion('t', withFirst({ options: nine }))).toBeNull();
       expect(parseQuestion('t', withFirst({ options: nine.slice(1) }))).not.toBeNull();
       expect(parseQuestion('t', withFirst({ multiple: 'yes' }))).toBeNull();
+    });
+
+    it('見出しは前後の空白を除いて受け付け、空白だけ・改行・コロンを含むものは null', () => {
+      const withFirst = (p: object) => ({
+        ...bundle,
+        questions: [{ ...part('a'), ...p }, part('b')],
+      });
+      expect(parseQuestion('t', withFirst({ label: ' 用途 ' }))?.parts?.[0]?.label).toBe('用途');
+      for (const label of [' ', '　', '用途\n雰囲気', '用途\r雰囲気', '用途:', '用途：']) {
+        expect(parseQuestion('t', withFirst({ label }))).toBeNull();
+      }
+      // 前後の空白を除いて同じなら重複
+      expect(
+        parseQuestion('t', { ...bundle, questions: [part('用途'), part('用途 ')] }),
+      ).toBeNull();
+    });
+
+    it('質問文が空白だけなら null', () => {
+      const withFirst = (p: object) => ({
+        ...bundle,
+        questions: [{ ...part('a'), ...p }, part('b')],
+      });
+      expect(parseQuestion('t', withFirst({ text: '  ' }))).toBeNull();
     });
 
     it('同じ見出しの質問を含むなら null', () => {

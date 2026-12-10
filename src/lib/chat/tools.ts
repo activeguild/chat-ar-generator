@@ -1,6 +1,7 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { OBJECT_SHAPES } from '../ar360/config';
+import { validLabels } from '../projects/questionLabels';
 import type { Question, QuestionPart } from '../projects/types';
 import { SKIP_IMAGE } from './a2ui';
 
@@ -10,7 +11,7 @@ const color = { type: 'string', description: '#RRGGBB' };
 const PART_DESCRIPTIONS = {
   questions:
     'まとめた質問（2〜4 個、見出しは重ねない）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
-  label: '見出し（20 文字以内。回答の行の頭に付く）',
+  label: '見出し（20 文字以内。改行とコロンは使わない。回答の行の頭に付く）',
   text: '質問文（200 文字以内）',
   options: '選択肢（0〜8 個）。value は英数字の短い識別子',
   multiple: '複数選択できるか',
@@ -328,7 +329,7 @@ export const QuestionInput = z.object({
     .array(
       z.object({
         label: z.string().min(1).max(20).describe(PART_DESCRIPTIONS.label),
-        text: z.string().min(1).max(200).describe(PART_DESCRIPTIONS.text),
+        text: z.string().trim().min(1).max(200).describe(PART_DESCRIPTIONS.text),
         options: OptionsInput.describe(PART_DESCRIPTIONS.options),
         multiple: z.boolean().describe(PART_DESCRIPTIONS.multiple),
         allowText: z.boolean().describe(PART_DESCRIPTIONS.allowText),
@@ -353,10 +354,10 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   const { text, options, multiple, allowText, image, questions } = result.data;
   if (questions !== undefined) {
     const plain = options.length === 0 && !multiple && !allowText && image !== true;
-    const distinct = new Set(questions.map((q) => q.label)).size === questions.length;
-    if (!plain || !distinct || !questions.every(answerable)) return null;
-    const parts = questions.map(({ label, text, options, multiple, allowText }) => ({
-      label,
+    const labels = questions.map((q) => q.label.trim());
+    if (!plain || !validLabels(labels) || !questions.every(answerable)) return null;
+    const parts = questions.map(({ text, options, multiple, allowText }, i) => ({
+      label: labels[i] as string,
       text,
       options,
       multiple,

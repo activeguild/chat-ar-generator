@@ -86,7 +86,7 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
           <div className={`${styles.bubble} ${styles.assistant}`}>
             <p className={styles.questionText}>{item.question.text}</p>
             {item.question.parts !== undefined && (
-              <p className={styles.meta}>{item.question.parts.map((p) => p.label).join('・')}</p>
+              <p className={styles.meta}>{item.question.parts.map((p) => p.label).join(' / ')}</p>
             )}
             {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
           </div>

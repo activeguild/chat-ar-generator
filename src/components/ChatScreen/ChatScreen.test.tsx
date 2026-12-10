@@ -344,7 +344,7 @@ describe('ChatScreen', () => {
       render(<ChatScreen projectId="p1" />);
       const lead = await screen.findByText('まず土台を教えてください');
       expect(lead).toHaveClass('questionText');
-      expect(lead.nextSibling).toHaveTextContent('用途・雰囲気');
+      expect(lead.nextSibling).toHaveTextContent('用途 / 雰囲気');
       expect(lead.nextSibling).toHaveClass('meta');
       expect(screen.queryByText('（答えずに先へ進みました）')).toBeNull();
       const bubble = screen.getByText(
@@ -359,7 +359,7 @@ describe('ChatScreen', () => {
       );
       render(<ChatScreen projectId="p1" />);
       const lead = await screen.findByText('まず土台を教えてください');
-      expect(lead.nextSibling).toHaveTextContent('用途・雰囲気');
+      expect(lead.nextSibling).toHaveTextContent('用途 / 雰囲気');
       expect(lead.nextSibling?.nextSibling).toHaveTextContent('（答えずに先へ進みました）');
     });
 

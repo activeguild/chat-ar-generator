@@ -282,6 +282,9 @@ describe('createProjectStore', () => {
       [{ ...first, label: '' }, second],
       [{ ...first, label: 'あ'.repeat(21) }, second],
       [first, { ...second, label: '用途' }],
+      [{ ...first, label: ' ' }, second],
+      [{ ...first, label: '用途\n雰囲気' }, second],
+      [{ ...first, label: '用途:' }, second],
     ];
     for (const parts of brokenParts) {
       for (const broken of [
