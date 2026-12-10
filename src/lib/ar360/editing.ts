@@ -261,7 +261,7 @@ export function sameConfig(a: unknown, b: unknown): boolean {
 }
 
 /** 周囲の演出の「なし」は、設定に無いのと同じ意味（決定 108）。比べる前に取り除く */
-function withoutNoAmbient(value: unknown): unknown {
+export function withoutNoAmbient(value: unknown): unknown {
   const config = value as { features?: { ambient?: { type?: unknown } } } | null;
   if (config?.features?.ambient?.type !== 'none') return value;
   return { ...config, features: { ...config.features, ambient: undefined } };

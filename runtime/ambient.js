@@ -50,8 +50,9 @@ function dotTexture(THREE) {
 /**
  * 周囲の演出を作る。type が none（または設定が無い）ときは null を返す。
  * 返したもの: object（シーンに足す）、update(dt, center)（毎フレーム呼ぶ。center は体験する人の位置）、dispose()
+ * reduceMotion が true（端末の「視差効果を減らす」）なら、粒は置くだけで動かさない
  */
-export function createAmbient(THREE, ambient) {
+export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   if (!ambient || ambient.type === 'none' || !COUNTS[ambient.type]) return null;
   const { type } = ambient;
   const count = COUNTS[type][ambient.amount] ?? COUNTS[type].normal;
@@ -115,8 +116,9 @@ export function createAmbient(THREE, ambient) {
     return {
       object: group,
       update(dt, center) {
-        time += dt;
         if (center) group.position.copy(center);
+        if (reduceMotion && time > 0) return;
+        time += dt;
         for (let i = 0; i < count; i++) {
           const j = i * 3;
           home[j + 1] -= fall[i] * dt;
@@ -161,8 +163,9 @@ export function createAmbient(THREE, ambient) {
   return {
     object: group,
     update(dt, center) {
-      time += dt;
       if (center) group.position.copy(center);
+      if (reduceMotion && time > 0) return;
+      time += dt;
       for (let i = 0; i < count; i++) {
         const j = i * 3;
         home[j + 1] -= fall[i] * dt;

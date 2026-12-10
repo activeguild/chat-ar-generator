@@ -327,7 +327,7 @@ describe('TOOLS', () => {
                 ambient: {
                   type: 'object',
                   description:
-                    '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。花火とは併用できる',
+                    '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。none のときは colors と amount を書かない。花火とは併用できる',
                   properties: {
                     type: {
                       type: 'string',

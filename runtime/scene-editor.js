@@ -310,9 +310,12 @@ window.addEventListener('keydown', (e) => {
 // 周囲の演出。設定が変わったときだけ作り直す（選択や移動のたびに作り直すと粒が最初からになる）
 let ambient = null;
 let ambientKey = '';
+const HEX = /^#[0-9A-Fa-f]{6}$/;
 function buildAmbient() {
   const key = JSON.stringify(state.ambient ?? null);
   if (key === ambientKey) return;
+  // 色を打っている途中（#FF など）は作り直さない（打つたびに粒が最初からになり、three.js も警告する）
+  if (state.ambient?.colors?.some((c) => !HEX.test(c))) return;
   ambientKey = key;
   if (ambient) {
     scene.remove(ambient.object);
