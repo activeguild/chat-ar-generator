@@ -553,6 +553,135 @@ describe('runClaudeCodeTurn', () => {
     expect(result).toMatchObject({ config: published, title: '夜の森', publishedVersion: 1 });
   });
 
+  it('書き出した回は、その回の最後の発言にだけ印を付ける', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      await callTool('set_ar_config', config);
+      yield text('できました');
+      yield success;
+    });
+    const before = project({ sessionId: 's1', timeline: [{ kind: 'assistant', text: '前の回' }] });
+    const result = await runClaudeCodeTurn(before, { kind: 'text', text: '作って' }, deps(sdk));
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '前の回' },
+      { kind: 'user', text: '作って' },
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'assistant', text: 'できました', published: true },
+    ]);
+  });
+
+  it('書き出した後に質問を出して止めた回は、質問に印を付ける', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      await callTool('set_ar_config', config);
+      yield text('できました');
+      await callTool('ask_user', question);
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: 'できました' },
+      {
+        kind: 'question',
+        question: result.pendingQuestion,
+        answer: null,
+        published: true,
+      },
+    ]);
+  });
+
+  it('書き出した後に断られた・時間を過ぎた・設定の誤りが上限を超えた回は印を付けない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const refused = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      await callTool('set_ar_config', config);
+      yield {
+        type: 'assistant',
+        session_id: 's1',
+        message: {
+          id: 'msg2',
+          usage: { input_tokens: 0, output_tokens: 0 },
+          content: [{ type: 'text', text: 'やめます' }],
+          stop_reason: 'refusal',
+        },
+      };
+      yield success;
+    });
+    const timedOut = fakeSdk(async function* ({ callTool, options }) {
+      yield text('作ります');
+      await callTool('set_ar_config', config);
+      const signal = options.abortController.signal;
+      await new Promise((resolve) => signal.addEventListener('abort', resolve));
+      yield text('途中まで');
+      yield success;
+    });
+    const gaveUp = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      await callTool('set_ar_config', config);
+      for (let i = 0; i < 5; i++) {
+        await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
+      }
+      yield text('直しました');
+      yield success;
+    });
+    for (const { sdk } of [refused, timedOut, gaveUp]) {
+      const result = await runClaudeCodeTurn(
+        project(),
+        { kind: 'start' },
+        deps(sdk, { turnTimeoutMs: 30 }),
+      );
+      expect(result.publishedVersion).toBe(1);
+      expect(result.timeline.some((item) => 'published' in item)).toBe(false);
+    }
+  });
+
+  it('手で編集した回は、AI が書き出し直したときだけ印を付ける', async () => {
+    const edit = { kind: 'edit', target: 'scene', before: config, config, version: 1 } as const;
+    const plain = fakeSdk(() => reply(init, text('受け取りました'), success));
+    const handOnly = await runClaudeCodeTurn(
+      project({ config, publishedVersion: 1 }),
+      edit,
+      deps(plain.sdk),
+    );
+    expect(handOnly.timeline.at(-1)).toEqual({ kind: 'assistant', text: '受け取りました' });
+    const republished = fakeSdk(async function* ({ callTool }) {
+      await callTool('set_ar_config', config);
+      yield text('色を整えました');
+      yield success;
+    });
+    const byAi = await runClaudeCodeTurn(
+      project({ config, publishedVersion: 1 }),
+      edit,
+      deps(republished.sdk),
+    );
+    expect(byAi.publishedVersion).toBe(2);
+    expect(byAi.timeline.at(-1)).toEqual({
+      kind: 'assistant',
+      text: '色を整えました',
+      published: true,
+    });
+  });
+
+  it('書き出さなかった回・書き出し済みで始まった回（手の編集）・失敗した回は印を付けない', async () => {
+    const plain = fakeSdk(() => reply(init, text('了解'), success));
+    const edited = await runClaudeCodeTurn(
+      project({ publishedVersion: 2 }),
+      { kind: 'start' },
+      deps(plain.sdk),
+    );
+    expect(edited.timeline).toEqual([{ kind: 'assistant', text: '了解' }]);
+    const broken = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      await callTool('set_ar_config', config);
+      yield { ...success, subtype: 'error_during_execution' };
+    });
+    const failed = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(broken.sdk));
+    expect(failed.publishedVersion).toBe(1);
+    expect(failed.timeline).toEqual([
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'error', text: MESSAGES.failed },
+    ]);
+  });
+
   it('設定の誤りと書き出しの失敗はエラーで返す', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const results: { text: string; isError: boolean; stop: boolean }[] = [];

@@ -14,6 +14,7 @@ import { addUsage, usageFromApi } from '../projects/usage';
 import { formatAnswer } from './a2ui';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { markPublished } from './published';
 import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
 export const MODEL = 'claude-opus-5-5';
@@ -332,6 +333,14 @@ export async function runTurn(
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;
+  const timelineFrom = record.timeline.length;
+  // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
+  const succeed = () => {
+    if (record.publishedVersion > publishedBefore) {
+      record.timeline = markPublished(record.timeline, timelineFrom);
+    }
+    return record;
+  };
   let wrote = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
@@ -407,10 +416,10 @@ export async function runTurn(
     if (questionId !== null) {
       record.pendingToolUseId = questionId;
       record.pendingToolResults = results;
-      return record;
+      return succeed();
     }
     if (results.length === 0) {
-      if (wrote || record.publishedVersion > publishedBefore) return record;
+      if (wrote || record.publishedVersion > publishedBefore) return succeed();
       // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする
       if (kept) record.history.pop();
       return failTurn(record, MESSAGES.failed);

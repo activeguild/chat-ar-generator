@@ -22,6 +22,7 @@ import {
 } from './agent';
 import { editBubble, editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { markPublished } from './published';
 import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
 
 /**
@@ -164,6 +165,14 @@ export async function runClaudeCodeTurn(
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;
+  const timelineFrom = record.timeline.length;
+  // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
+  const succeed = () => {
+    if (record.publishedVersion > publishedBefore) {
+      record.timeline = markPublished(record.timeline, timelineFrom);
+    }
+    return record;
+  };
 
   const controller = new AbortController();
   let timedOut = false;
@@ -312,11 +321,11 @@ export async function runClaudeCodeTurn(
     record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
     return record;
   }
-  if (asked) return record;
+  if (asked) return succeed();
   if (failed) return failTurn(record, MESSAGES.failed);
   // 文も質問も書き出しも無いまま終わった
   if (!wrote && record.publishedVersion === publishedBefore) {
     return failTurn(record, MESSAGES.failed);
   }
-  return record;
+  return succeed();
 }

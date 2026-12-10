@@ -44,6 +44,25 @@
   flex-direction: column;
 }
 
+// AI の発言の行。アイコンと発言の縦の中央をそろえる。
+// 行はチャット欄の幅いっぱいに取る（行を中身の幅に縮めると、カードが広がれず、吹き出しの max-width も縮んだ行に対して効いて早く折り返す）。
+// 吹き出しは伸ばさないので、中身の幅のまま左に寄る
+.speaker {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+}
+
+// 質問のカードは行の残りの幅を使う
+.card {
+  flex: 1;
+  min-width: 0;
+}
+
+.thinking {
+  color: $color-gray-600;
+}
+
 .bubble {
   max-width: 85%;
   margin: 0;
@@ -61,7 +80,8 @@
 }
 
 .assistant {
-  align-self: flex-start;
+  // AI の吹き出しは必ずアイコンの行（.speaker）の中にある。行の中で縦の中央にそろえる
+  align-self: center;
   border: 1px solid $color-gray-200;
   background: $color-white;
 }

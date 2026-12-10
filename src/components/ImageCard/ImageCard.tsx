@@ -17,7 +17,7 @@ type Props = {
 export function ImageCard({ question, disabled, onFile, onSkip }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <section className={styles.card} aria-label="Claude からの画像の依頼" aria-busy={disabled}>
+    <section className={styles.card} aria-label="画像の依頼" aria-busy={disabled}>
       <p className={styles.text}>{question.text}</p>
       <input
         ref={fileRef}

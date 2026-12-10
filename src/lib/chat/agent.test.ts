@@ -463,8 +463,107 @@ describe('runTurn', () => {
     expect(result.config).toEqual(config);
     expect(result.title).toBe('夜の森');
     expect(result.publishedVersion).toBe(1);
-    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できました' }]);
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できました', published: true }]);
     expect(result.history).toHaveLength(4);
+  });
+
+  it('書き出した回は、その回の最後の発言にだけ印を付ける（前の回の発言には付けない）', async () => {
+    const { deps: d } = deps([
+      message([text('作ります'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      message([text('できました'), ask('toolu_q2')], 'tool_use'),
+    ]);
+    const before = project({ timeline: [{ kind: 'assistant', text: '前の回' }] });
+    const result = await runTurn(before, { kind: 'text', text: '作って' }, d);
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '前の回' },
+      { kind: 'user', text: '作って' },
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'assistant', text: 'できました' },
+      {
+        kind: 'question',
+        question: expect.objectContaining({ id: 'toolu_q2' }),
+        answer: null,
+        published: true,
+      },
+    ]);
+  });
+
+  it('書き出さなかった回・すでに書き出し済みで始まった回（手の編集）は印を付けない', async () => {
+    const { deps: d } = deps([message([text('了解')])]);
+    const result = await runTurn(project({ publishedVersion: 3 }), { kind: 'start' }, d);
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: '了解' }]);
+  });
+
+  it.each([
+    ['断られた', () => message([text('やめます')], 'refusal')],
+    ['途中で切れた', () => message([text('途中')], 'max_tokens')],
+    ['設定の誤りが上限を超えた', null],
+  ] as const)('書き出した後に%s回は印を付けない', async (_label, last) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bad = (id: string) =>
+      message([tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } })], 'tool_use');
+    const tail = last === null ? ['1', '2', '3', '4', '5'].map(bad) : [last()];
+    const { deps: d } = deps([
+      message([text('作ります'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      ...tail,
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline.some((item) => 'published' in item)).toBe(false);
+  });
+
+  it('書き出した後に時間を過ぎた回は印を付けない', async () => {
+    const publish = vi.fn(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+    const { deps: d } = deps(
+      [message([text('作ります'), tool('c', 'set_ar_config', config)], 'tool_use')],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, { ...d, turnTimeoutMs: 30 });
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'error', text: MESSAGES.failed },
+    ]);
+  });
+
+  it('手で編集しただけの回（AI は書き出さない）は印を付けない', async () => {
+    const { deps: d } = deps([message([text('受け取りました')])]);
+    const edit = { kind: 'edit', target: 'lp', before: config, config, version: 2 } as const;
+    const result = await runTurn(project({ config, publishedVersion: 2 }), edit, d);
+    expect(result.publishedVersion).toBe(2);
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: 'LP を手で編集しました' },
+      { kind: 'assistant', text: '受け取りました' },
+    ]);
+  });
+
+  it('手で編集した回でも、AI がその回の中で書き出し直したら印を付ける', async () => {
+    const { deps: d } = deps([
+      message([tool('c', 'set_ar_config', config)], 'tool_use'),
+      message([text('色を整えました')]),
+    ]);
+    const edit = { kind: 'edit', target: 'scene', before: config, config, version: 1 } as const;
+    const result = await runTurn(project({ config, publishedVersion: 1 }), edit, d);
+    expect(result.publishedVersion).toBe(2);
+    expect(result.timeline.at(-1)).toEqual({
+      kind: 'assistant',
+      text: '色を整えました',
+      published: true,
+    });
+  });
+
+  it('書き出した後に失敗して終わった回は印を付けない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { deps: d } = deps([
+      message([text('作ります'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      new Error('500'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'error', text: MESSAGES.failed },
+    ]);
   });
 
   it('設定と質問が同じ返答にあれば、設定の結果は回答と一緒に返すため保留する', async () => {

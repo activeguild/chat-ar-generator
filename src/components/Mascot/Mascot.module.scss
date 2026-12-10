@@ -1,0 +1,16 @@
+@use "../../styles/variables" as *;
+
+.mascot {
+  display: block;
+  flex-shrink: 0;
+  width: rem($size-mascot);
+  height: rem($size-mascot);
+  box-sizing: border-box;
+  // 丸で切れないよう、キャラクターを丸の内側に収める
+  padding: rem($spacing-xs);
+  border: 1px solid $color-gray-200;
+  border-radius: 50%;
+  // ページの背景（$color-gray-100）と見分けられるよう、AI の吹き出しと同じ白い地にする
+  background: $color-white;
+  object-fit: contain;
+}

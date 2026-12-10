@@ -38,11 +38,16 @@ const QuestionSchema = z.object({
 
 const TimelineItemSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('user'), text: z.string() }),
-  z.object({ kind: z.literal('assistant'), text: z.string() }),
+  z.object({
+    kind: z.literal('assistant'),
+    text: z.string(),
+    published: z.literal(true).optional(),
+  }),
   z.object({
     kind: z.literal('question'),
     question: QuestionSchema,
     answer: z.string().nullable(),
+    published: z.literal(true).optional(),
   }),
   z.object({ kind: z.literal('notice'), text: z.string() }),
   z.object({ kind: z.literal('error'), text: z.string() }),
