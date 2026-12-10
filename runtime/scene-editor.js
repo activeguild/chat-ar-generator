@@ -345,10 +345,13 @@ resize();
 build();
 buildAmbient();
 
-const clock = new THREE.Clock();
+// THREE.Clock は three 0.187 で非推奨になり、作るたびに警告を出すため performance.now() で測る
+let last = performance.now();
 renderer.setAnimationLoop(() => {
+  const now = performance.now();
   // タブが裏にあった間の時間で粒が一気に動かないよう、1 フレームの進みを抑える
-  ambient?.update(Math.min(clock.getDelta(), 0.05));
+  ambient?.update(Math.min((now - last) / 1000, 0.05));
+  last = now;
   orbit.update();
   renderer.render(scene, camera);
 });
