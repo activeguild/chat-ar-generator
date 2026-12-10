@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
   addImage,
@@ -22,6 +22,7 @@ import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { ImageCard } from '../ImageCard/ImageCard';
 import type { ImagePurpose } from '../ImagePicker/ImagePicker';
+import { Mascot } from '../Mascot/Mascot';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
@@ -59,18 +60,34 @@ function shouldStart(project: ProjectView): boolean {
   );
 }
 
+/** AI の発言の行。左にマスコット、右に発言。AR ページを書き出した回の発言はウィンクにする */
+function Speaker({ published, children }: { published?: true; children: ReactNode }) {
+  return (
+    <div className={styles.speaker}>
+      <Mascot expression={published ? 'wink' : 'normal'} />
+      {children}
+    </div>
+  );
+}
+
 function TimelineEntry({ item }: { item: TimelineItem }) {
   switch (item.kind) {
     case 'user':
       return <p className={`${styles.bubble} ${styles.user}`}>{item.text}</p>;
     case 'assistant':
-      return <p className={`${styles.bubble} ${styles.assistant}`}>{item.text}</p>;
+      return (
+        <Speaker published={item.published}>
+          <p className={`${styles.bubble} ${styles.assistant}`}>{item.text}</p>
+        </Speaker>
+      );
     case 'question':
       return (
-        <div className={`${styles.bubble} ${styles.assistant}`}>
-          <p className={styles.questionText}>{item.question.text}</p>
-          {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
-        </div>
+        <Speaker published={item.published}>
+          <div className={`${styles.bubble} ${styles.assistant}`}>
+            <p className={styles.questionText}>{item.question.text}</p>
+            {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
+          </div>
+        </Speaker>
       );
     case 'notice':
       return <p className={styles.notice}>{item.text}</p>;
@@ -359,23 +376,31 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
                   <li key={index} className={styles.entry}>
                     {item.kind === 'question' && pending?.id === item.question.id ? (
-                      pending.image ? (
-                        <ImageCard
-                          question={pending}
-                          disabled={locked}
-                          onFile={(file) => upload(file, pending.id)}
-                          onSkip={() =>
-                            void send({
-                              kind: 'answer',
-                              questionId: pending.id,
-                              choices: [SKIP_IMAGE.value],
-                              text: '',
-                            })
-                          }
-                        />
-                      ) : (
-                        <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
-                      )
+                      <Speaker published={item.published}>
+                        <div className={styles.card}>
+                          {pending.image ? (
+                            <ImageCard
+                              question={pending}
+                              disabled={locked}
+                              onFile={(file) => upload(file, pending.id)}
+                              onSkip={() =>
+                                void send({
+                                  kind: 'answer',
+                                  questionId: pending.id,
+                                  choices: [SKIP_IMAGE.value],
+                                  text: '',
+                                })
+                              }
+                            />
+                          ) : (
+                            <QuestionCard
+                              question={pending}
+                              disabled={locked}
+                              onAnswer={onAnswer}
+                            />
+                          )}
+                        </div>
+                      </Speaker>
                     ) : (
                       <TimelineEntry item={item} />
                     )}
@@ -386,9 +411,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 <p className={styles.blocked}>{project.blockedReason}</p>
               )}
               {thinking && (
-                <p className={styles.status} role="status">
-                  Claude が考えています…
-                </p>
+                <div className={`${styles.speaker} ${styles.thinking}`} role="status">
+                  <Mascot expression="thinking" />
+                  <span>考えています…</span>
+                </div>
               )}
               {error !== null && (
                 <p className={styles.error} role="alert">

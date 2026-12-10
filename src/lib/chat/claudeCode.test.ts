@@ -553,6 +553,63 @@ describe('runClaudeCodeTurn', () => {
     expect(result).toMatchObject({ config: published, title: '夜の森', publishedVersion: 1 });
   });
 
+  it('書き出した回は、その回の最後の発言にだけ印を付ける', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      await callTool('set_ar_config', config);
+      yield text('できました');
+      yield success;
+    });
+    const before = project({ sessionId: 's1', timeline: [{ kind: 'assistant', text: '前の回' }] });
+    const result = await runClaudeCodeTurn(before, { kind: 'text', text: '作って' }, deps(sdk));
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '前の回' },
+      { kind: 'user', text: '作って' },
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'assistant', text: 'できました', published: true },
+    ]);
+  });
+
+  it('書き出した後に質問を出して止めた回は、質問に印を付ける', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      await callTool('set_ar_config', config);
+      yield text('できました');
+      await callTool('ask_user', question);
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: 'できました' },
+      {
+        kind: 'question',
+        question: result.pendingQuestion,
+        answer: null,
+        published: true,
+      },
+    ]);
+  });
+
+  it('書き出さなかった回・書き出し済みで始まった回（手の編集）・失敗した回は印を付けない', async () => {
+    const plain = fakeSdk(() => reply(init, text('了解'), success));
+    const edited = await runClaudeCodeTurn(
+      project({ publishedVersion: 2 }),
+      { kind: 'start' },
+      deps(plain.sdk),
+    );
+    expect(edited.timeline).toEqual([{ kind: 'assistant', text: '了解' }]);
+    const broken = fakeSdk(async function* ({ callTool }) {
+      yield text('作ります');
+      await callTool('set_ar_config', config);
+      yield { ...success, subtype: 'error_during_execution' };
+    });
+    const failed = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(broken.sdk));
+    expect(failed.publishedVersion).toBe(1);
+    expect(failed.timeline).toEqual([
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'error', text: MESSAGES.failed },
+    ]);
+  });
+
   it('設定の誤りと書き出しの失敗はエラーで返す', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const results: { text: string; isError: boolean; stop: boolean }[] = [];

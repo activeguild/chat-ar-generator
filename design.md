@@ -38,7 +38,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 
 ## 4. 寸法のトークン
 
-雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-xl`、角丸 `$radius-button` / `$radius-card`。
+雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-xl`、角丸 `$radius-button` / `$radius-card`、マスコットのアイコン `$size-mascot`。
 
 ## 5. レイアウト
 
@@ -52,6 +52,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」 |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる） |
 | QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま |
+| Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード |
 
 ## 7. 振る舞いのパターン

@@ -463,8 +463,49 @@ describe('runTurn', () => {
     expect(result.config).toEqual(config);
     expect(result.title).toBe('夜の森');
     expect(result.publishedVersion).toBe(1);
-    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できました' }]);
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できました', published: true }]);
     expect(result.history).toHaveLength(4);
+  });
+
+  it('書き出した回は、その回の最後の発言にだけ印を付ける（前の回の発言には付けない）', async () => {
+    const { deps: d } = deps([
+      message([text('作ります'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      message([text('できました'), ask('toolu_q2')], 'tool_use'),
+    ]);
+    const before = project({ timeline: [{ kind: 'assistant', text: '前の回' }] });
+    const result = await runTurn(before, { kind: 'text', text: '作って' }, d);
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '前の回' },
+      { kind: 'user', text: '作って' },
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'assistant', text: 'できました' },
+      {
+        kind: 'question',
+        question: expect.objectContaining({ id: 'toolu_q2' }),
+        answer: null,
+        published: true,
+      },
+    ]);
+  });
+
+  it('書き出さなかった回・すでに書き出し済みで始まった回（手の編集）は印を付けない', async () => {
+    const { deps: d } = deps([message([text('了解')])]);
+    const result = await runTurn(project({ publishedVersion: 3 }), { kind: 'start' }, d);
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: '了解' }]);
+  });
+
+  it('書き出した後に失敗して終わった回は印を付けない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { deps: d } = deps([
+      message([text('作ります'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      new Error('500'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'error', text: MESSAGES.failed },
+    ]);
   });
 
   it('設定と質問が同じ返答にあれば、設定の結果は回答と一緒に返すため保留する', async () => {

@@ -1,0 +1,10 @@
+@use "../../styles/variables" as *;
+
+.mascot {
+  flex-shrink: 0;
+  width: rem($size-mascot);
+  height: rem($size-mascot);
+  border-radius: 50%;
+  background: $color-gray-100;
+  object-fit: contain;
+}

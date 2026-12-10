@@ -14,8 +14,9 @@ export type Question = {
 
 export type TimelineItem =
   | { kind: 'user'; text: string }
-  | { kind: 'assistant'; text: string }
-  | { kind: 'question'; question: Question; answer: string | null }
+  // published: AI が AR ページを書き出した回の、AI の最後の発言（チャット画面でウィンクの表情にする）
+  | { kind: 'assistant'; text: string; published?: true }
+  | { kind: 'question'; question: Question; answer: string | null; published?: true }
   | { kind: 'notice'; text: string }
   | { kind: 'error'; text: string };
 

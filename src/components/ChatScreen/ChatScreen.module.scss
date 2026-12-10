@@ -44,6 +44,26 @@
   flex-direction: column;
 }
 
+// AI の発言の行。アイコンと発言の縦の中央をそろえる
+.speaker {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+  // 吹き出しは中身の幅に縮めたいので、行は左に寄せて広げない
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+// 質問のカードは行の残りの幅を使う
+.card {
+  flex: 1;
+  min-width: 0;
+}
+
+.thinking {
+  color: $color-gray-600;
+}
+
 .bubble {
   max-width: 85%;
   margin: 0;
