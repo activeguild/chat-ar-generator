@@ -55,6 +55,18 @@ function expand() {
   resize.fire();
 }
 
+/** 今ある最後の項目（これから足す項目の前）の下端を、会話の欄の下端から rest だけ下に置く（jsdom にはレイアウトが無い） */
+function oldItemsEndBelowBy(rest: number) {
+  const items = list().children;
+  const last = items[items.length - 1] as HTMLElement;
+  vi.spyOn(list(), 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 100, box.clientHeight),
+  );
+  vi.spyOn(last, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, box.clientHeight + rest - 20, 100, 20),
+  );
+}
+
 /** 項目を足す。足した後の高さは scrollHeight */
 function add(rerender: (ui: ReactElement) => void, count: number, scrollHeight: number) {
   box.scrollHeight = scrollHeight;
@@ -121,6 +133,41 @@ describe('useFollowLatest', () => {
       scrolledTo(400);
       add(rerender, 31, 1200);
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
+    });
+
+    it('質問に答えてカードが縮み、同時に項目が足されて位置が上へ丸められても、張り付いたまま追従する', () => {
+      const { rerender } = render(<List count={30} />);
+      // カードが縮んで中身が 1000 → 900 になり、位置が 700 から 600 に丸められた（scroll はまだ届いていない）。
+      // 足された返答が下に見えていて、前からあった項目の下端は欄の下端より 40px 上
+      box.scrollTop = 600;
+      oldItemsEndBelowBy(-40);
+      add(rerender, 31, 900);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 900, behavior: 'smooth' });
+    });
+
+    it('なめらかに送っている途中に 80px より上へ戻したら、こちらから始めた送りを止める', () => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1500);
+      // ホイールが送りの始まりと重なり、ブラウザが送りを続けようとしている
+      scrolledTo(400);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 400, behavior: 'instant' });
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('なめらかに送っている途中に上へ戻し、その scroll が届く前に次の項目が足されたら、送りを止めて動かさない', () => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1500);
+      box.scrollTop = 400;
+      oldItemsEndBelowBy(800);
+      add(rerender, 4, 1800);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 400, behavior: 'instant' });
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('送っていないときに上へ戻しても、止めるための scrollTo は呼ばない', () => {
+      render(<List count={30} />);
+      scrolledTo(200);
+      expect(scrollTo).not.toHaveBeenCalled();
     });
 
     it('項目が足されたら、一番下までなめらかに送る', () => {
@@ -273,8 +320,9 @@ describe('useFollowLatest', () => {
 
     it('上へ戻した scroll が届く前に項目が足されても（同じフレーム）、動かさない', () => {
       const { rerender } = render(<List count={30} />);
-      // 位置は変わったが、scroll はまだ届いていない
+      // 位置は変わったが、scroll はまだ届いていない。前からあった項目は一番下まで 500px
       box.scrollTop = 200;
+      oldItemsEndBelowBy(500);
       add(rerender, 31, 1200);
       expect(scrollTo).not.toHaveBeenCalled();
       expect(box.scrollTop).toBe(200);
@@ -285,31 +333,35 @@ describe('useFollowLatest', () => {
       expect(box.scrollTop).toBe(200);
     });
 
-    it(`${NEAR_BOTTOM_PX}px 以内だけ上へ戻した scroll が届く前に項目が足されたら、追従する`, () => {
+    it.each([
+      [NEAR_BOTTOM_PX, '追従する', true],
+      [NEAR_BOTTOM_PX + 1, '動かさない', false],
+    ])(
+      '上へ戻した scroll が届く前に項目が足されたとき、前からあった項目が一番下まで %ipx なら%s',
+      (rest, _, follows) => {
+        const { rerender } = render(<List count={30} />);
+        box.scrollTop = 700 - rest;
+        oldItemsEndBelowBy(rest);
+        add(rerender, 31, 1200);
+        if (follows) {
+          expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
+          // 遅れて届いた scroll（位置は変わらない）で外れず、次の項目にも追従する
+          fireEvent.scroll(list());
+          add(rerender, 32, 1400);
+          expect(scrollTo).toHaveBeenLastCalledWith({ top: 1400, behavior: 'smooth' });
+        } else {
+          expect(scrollTo).not.toHaveBeenCalled();
+        }
+      },
+    );
+
+    it('下へ戻した scroll が届く前に項目が足されても、前からあった項目が一番下付近なら張り付き直して追従する', () => {
       const { rerender } = render(<List count={30} />);
-      // 一番下（700）からちょうど 80px 上。足された項目の分は数えない
-      box.scrollTop = 620;
+      scrolledTo(200);
+      box.scrollTop = 650;
+      oldItemsEndBelowBy(50);
       add(rerender, 31, 1200);
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
-      // 遅れて届いた scroll（位置は 620 のまま）で外れず、次の項目にも追従する
-      fireEvent.scroll(list());
-      add(rerender, 32, 1400);
-      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1400, behavior: 'smooth' });
-    });
-
-    it('一番下から 50px 上にいて、さらに 40px 上へ戻した scroll が届く前に項目が足されたら、動かさない', () => {
-      const { rerender } = render(<List count={30} />);
-      scrolledTo(650);
-      box.scrollTop = 610;
-      add(rerender, 31, 1200);
-      expect(scrollTo).not.toHaveBeenCalled();
-    });
-
-    it(`${NEAR_BOTTOM_PX + 1}px 上へ戻した scroll が届く前に項目が足されたら、動かさない`, () => {
-      const { rerender } = render(<List count={30} />);
-      box.scrollTop = 619;
-      add(rerender, 31, 1200);
-      expect(scrollTo).not.toHaveBeenCalled();
     });
 
     it('会話の欄の大きさや中身が変わっても動かさない', () => {
@@ -328,7 +380,8 @@ describe('useFollowLatest', () => {
       add(rerender, 4, 1800);
       box.scrollHeight = 2000;
       resize.fire();
-      expect(scrollTo).toHaveBeenCalledTimes(1);
+      // 送り（1 回目）と、それを止めた 2 回目だけ
+      expect(scrollTo).toHaveBeenCalledTimes(2);
       expect(box.scrollTop).toBe(400);
     });
 
@@ -391,17 +444,6 @@ describe('useFollowLatest', () => {
       expand();
       expect(box.scrollTop).toBe(700);
       expect(scrollTo).not.toHaveBeenCalled();
-      add(rerender, 31, 1200);
-      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
-    });
-
-    it('開き直して一番下を出した後は、そこから 80px 以内の上向きを、届く前に項目が足されても追従する', () => {
-      const { rerender } = render(<List count={30} />);
-      // 一番下から 500px 上で外れてからたたむ
-      scrolledTo(200);
-      collapse();
-      expand();
-      box.scrollTop = 690;
       add(rerender, 31, 1200);
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
     });

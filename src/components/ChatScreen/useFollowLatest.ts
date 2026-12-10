@@ -32,8 +32,6 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
   const pinned = useRef(true);
   // 前に見た scrollTop。こちらから送った位置もここに入れ、上向きか下向きかを比べる
   const lastTop = useRef(0);
-  // lastTop のときの一番下までの残り
-  const lastRest = useRef(0);
   // 項目が足されて、一番下へなめらかに送っている途中
   const animating = useRef(false);
   const observer = useRef<ResizeObserver | null>(null);
@@ -45,7 +43,6 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
     } else {
       el.scrollTop = el.scrollHeight;
       lastTop.current = el.scrollTop;
-      lastRest.current = restOf(el);
     }
   }, []);
 
@@ -57,15 +54,17 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
     const top = el.scrollTop;
     const rest = restOf(el);
     if (top < lastTop.current) {
-      // 上へ戻されると、ブラウザはなめらかな送りをやめる
+      if (rest > NEAR_BOTTOM_PX) {
+        pinned.current = false;
+        // ユーザーの操作が送りの始まりと重なると、ブラウザは送りをやめずに一番下まで続けることがある
+        if (animating.current) el.scrollTo({ top, behavior: 'instant' });
+      }
       animating.current = false;
-      if (rest > NEAR_BOTTOM_PX) pinned.current = false;
     } else if (top > lastTop.current && rest <= NEAR_BOTTOM_PX) {
       pinned.current = true;
     }
     if (rest <= 1) animating.current = false;
     lastTop.current = top;
-    lastRest.current = rest;
   }, []);
 
   // 送りが止まった（送り先に着いた・ユーザーが途中で止めた）。scrollend の無いブラウザでは、onScroll の上向き・一番下で下ろす
@@ -106,11 +105,14 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
       observer.current?.observe(item);
     }
     const top = el.scrollTop;
-    if (top < lastTop.current) {
-      // 上へ戻した scroll がまだ届いていない（同じフレームで項目が足された）。残りは足された項目を除いて測る
+    const before = shown.current === null ? undefined : el.children[shown.current - 1];
+    if (before !== undefined && top !== lastTop.current) {
+      // 位置が変わったのに scroll がまだ届いていない（ユーザーの操作と同じフレームで項目が足された・
+      // 答えたカードが縮んで位置が丸められた）。前からあった最後の項目の下端で、足された項目を除いた残りを測る
+      const rest = before.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+      pinned.current = rest <= NEAR_BOTTOM_PX;
+      if (!pinned.current && animating.current) el.scrollTo({ top, behavior: 'instant' });
       animating.current = false;
-      if (lastRest.current + lastTop.current - top > NEAR_BOTTOM_PX) pinned.current = false;
-      lastRest.current += lastTop.current - top;
       lastTop.current = top;
     }
     if (shown.current === null) {
