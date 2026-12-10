@@ -311,6 +311,29 @@ describe('SceneInspector', () => {
     expect(screen.queryByText(/だけ出せます/)).toBeNull();
   });
 
+  it('「色を足す」は、打っている途中の色ではなく最後の正しい色（無ければ既定の色）を写す', async () => {
+    render(<Harness start={section('features')} />);
+    const features = () => screen.getByRole('group', { name: '機能' });
+    await userEvent.selectOptions(within(features()).getByLabelText('周囲の演出'), 'petals');
+    await userEvent.clear(within(features()).getByLabelText('色 2'));
+    await userEvent.type(within(features()).getByLabelText('色 2'), '#FF');
+    await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
+    expect(latest.features.ambient?.type !== 'none' && latest.features.ambient?.colors).toEqual([
+      '#FFB7C5',
+      '#FF',
+      '#FFB7C5',
+    ]);
+
+    await userEvent.click(within(features()).getByRole('button', { name: '色 3 を消す' }));
+    await userEvent.click(within(features()).getByRole('button', { name: '色 1 を消す' }));
+    // 残った 1 色が打っている途中なら、その種類の既定の色を足す
+    await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
+    expect(latest.features.ambient?.type !== 'none' && latest.features.ambient?.colors).toEqual([
+      '#FF',
+      '#FFB7C5',
+    ]);
+  });
+
   it('周囲の演出の種類・色・量を変えられる（R24）', async () => {
     render(<Harness start={section('features')} />);
     const features = () => screen.getByRole('group', { name: '機能' });

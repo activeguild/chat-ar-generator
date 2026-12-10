@@ -68,6 +68,24 @@ function spyFrame() {
 }
 
 describe('SceneView', () => {
+  it('3D ビューにも、周囲の演出の色のうち打っている途中のものを外して送る（量などの変更はすぐ映る）', () => {
+    render(<Harness />);
+    const spy = spyFrame();
+    post(from({ type: 'ready' }));
+    act(() =>
+      changeOutside({
+        ...editConfig,
+        features: {
+          ...editConfig.features,
+          ambient: { type: 'snow', colors: ['#FFFFFF', '#FF'], amount: 'many' },
+        },
+      }),
+    );
+    expect(sentStates(spy).at(-1)).toMatchObject({
+      ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'many' },
+    });
+  });
+
   it('体験の視点は、周囲の演出の色を打っている途中（#RRGGBB でない）には組み直さない', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));

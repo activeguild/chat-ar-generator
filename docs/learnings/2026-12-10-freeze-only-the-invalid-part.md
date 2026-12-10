@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-検討中: 1 件目
+済: `.claude/rules/frontend.md`

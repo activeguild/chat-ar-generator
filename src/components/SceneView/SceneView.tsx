@@ -52,7 +52,9 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
   const [ready, setReady] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const selected = selection?.kind === 'object' ? selection.index : null;
-  const state = sceneEditorState(config, selected, mode);
+  // 周囲の演出の色を打っている途中（#FF など）は、その色を外して見せる（three.js が色の警告を出すため）
+  const preview = previewConfig(config);
+  const state = sceneEditorState(preview, selected, mode);
   // グリッドのページは開いたときに 1 度だけ組み、以後は状態を送って描き直させる（視点を保つ）
   const [gridDoc] = useState(() => renderSceneEditorPage(state));
   // 体験の視点は、切り替えたとき・設定が変わったときに組み直す。
@@ -61,9 +63,8 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
   selectedRef.current = selected;
   // 体験の視点で見回していた向き（組み直したページでも同じ向きから見る）
   const lookRef = useRef<{ yaw: number; pitch: number } | null>(null);
-  // 周囲の演出の色を打っている途中（#FF など）は、その色を外して見せる（three.js が色の警告を出すため）。
   // 打つたびに組み直さないよう、見せる設定の中身が変わったときだけ組み直す
-  const shownJson = JSON.stringify(previewConfig(config));
+  const shownJson = JSON.stringify(preview);
   const shown = useMemo(() => JSON.parse(shownJson) as Ar360Config, [shownJson]);
   const experienceDoc = useMemo(
     () =>

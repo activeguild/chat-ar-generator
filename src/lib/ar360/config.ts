@@ -12,7 +12,7 @@ export const OBJECT_SHAPES = [
   'tetrahedron',
 ] as const;
 
-/** 色の形（#RRGGBB）。runtime/scene-editor.js にも同じ形の検査がある */
+/** 色の形（#RRGGBB） */
 export const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 const Color = z.string().regex(HEX_COLOR, '#RRGGBB の形にしてください');
 

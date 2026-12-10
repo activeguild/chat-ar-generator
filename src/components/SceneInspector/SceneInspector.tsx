@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Ar360Config, OBJECT_SHAPES } from '../../lib/ar360/config';
+import { type Ar360Config, HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
 import {
   errorsFor,
   objectPosition,
@@ -9,7 +9,7 @@ import {
   transformObject,
   type Vector3,
 } from '../../lib/ar360/editing';
-import { ambientOf } from '../../lib/ar360/presets';
+import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
 import type { UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import {
@@ -379,7 +379,12 @@ function AmbientFields({
             onClick={() =>
               setAmbient({
                 ...ambient,
-                colors: [...ambient.colors, ambient.colors[ambient.colors.length - 1] as string],
+                // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
+                colors: [
+                  ...ambient.colors,
+                  ambient.colors.findLast((c) => HEX_COLOR.test(c)) ??
+                    (AMBIENT_DEFAULT_COLORS[ambient.type][0] as string),
+                ],
               })
             }
           >
