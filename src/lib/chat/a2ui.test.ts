@@ -270,6 +270,17 @@ describe('まとめた質問', () => {
     ],
   };
 
+  it('まとめた質問には、選択肢の値がプリセットと同じでも元にした事例を添えない（提案は次の質問でする。決定 126）', () => {
+    const withPresetValues: Question = {
+      ...bundle,
+      parts: [
+        part('用途', { options: [{ label: '季節のイベント', value: 'seasonal' }] }),
+        part('雰囲気'),
+      ],
+    };
+    expect(JSON.stringify(buildQuestionMessages(withPresetValues))).not.toContain('元にした事例');
+  });
+
   it('前置き・質問ごとの見出し・質問文・選択肢・記述欄・送信ボタン 1 つを並べる', () => {
     const [, update] = buildQuestionMessages(bundle);
     expect(update).toEqual({

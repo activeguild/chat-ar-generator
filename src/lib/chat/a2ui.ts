@@ -16,6 +16,7 @@ function answerFields(
   q: Pick<QuestionPart, 'options' | 'multiple' | 'allowText'>,
   suffix: string,
   path: string,
+  withExamples: boolean,
 ): Component[] {
   const parts: Component[] = [];
   if (q.options.length > 0) {
@@ -29,8 +30,11 @@ function answerFields(
     });
   }
   // プリセットを選ぶ質問には、元にした事例をこちらで添える。Claude の文（200 文字・選択肢 40 文字）に
-  // 任せると、返答によって事例が付いたり付かなかったりするため
-  const presets = q.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value));
+  // 任せると、返答によって事例が付いたり付かなかったりするため。
+  // まとめた質問には添えない（プリセットはその答えを見て次の 1 問で提案する。用途の選択肢の値が偶然同じでも出さない）
+  const presets = withExamples
+    ? q.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value))
+    : [];
   if (presets.length > 0) {
     parts.push({
       id: `examples${suffix}`,
@@ -59,7 +63,7 @@ function bundleComponents(parts: QuestionPart[]): { ids: string[]; components: C
       ids.push(`divider${i}`);
       components.push({ id: `divider${i}`, component: 'Divider' });
     }
-    const fields = answerFields(part, `${i}`, `/parts/${i}`);
+    const fields = answerFields(part, `${i}`, `/parts/${i}`, false);
     ids.push(`part${i}`);
     components.push(
       {
@@ -88,7 +92,7 @@ export function buildQuestionMessages(question: Question) {
     context = { questionId: question.id, parts: { '@path': '/parts' } };
     data = { parts: parts.map(() => ({ choices: [], text: '' })) };
   } else {
-    const fields = answerFields(question, '', '');
+    const fields = answerFields(question, '', '', true);
     body = { ids: fields.map((f) => f.id), components: fields };
     context = {
       questionId: question.id,
