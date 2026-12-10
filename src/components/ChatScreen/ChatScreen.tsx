@@ -158,6 +158,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [editError, setEditError] = useState<string | null>(null);
   // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
   const inFlight = useRef(false);
+  // 画面を離れたら、応答が届かなかった送信の取り直しをやめる（開いている間の印）
+  const mounted = useRef(new AbortController());
+  useEffect(() => {
+    const controller = new AbortController();
+    mounted.current = controller;
+    return () => controller.abort();
+  }, []);
 
   /**
    * 送信を 1 つだけ走らせる。送れた（応答が届かなくても、取り直してサーバーが受け付けていたと分かった）なら true。
@@ -170,16 +177,18 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setBusy(true);
       setError(null);
       const sent = shown.current;
+      const { signal } = mounted.current;
       try {
         await work();
         return true;
       } catch (cause) {
         console.error(cause);
         const refetch = () =>
-          fetchProject(projectId).catch((failed: unknown) => {
+          fetchProject(projectId, signal).catch((failed: unknown) => {
             console.error(failed);
             return null;
           });
+        if (signal.aborted) return false;
         if (notAnswered(cause)) {
           // サーバーは処理を続けて保存していることがある。送り直すと二重になりかねないので、取り直して確かめる。
           // 切れたのが送った直後だと、サーバーがまだ受け取り終えていないことがあるので、届いていなければ 1 回だけ待って確かめ直す
@@ -187,6 +196,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           if (latest !== null && !accepted(latest, sent)) {
             setProject(latest);
             await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+            if (signal.aborted) return false;
             latest = await refetch();
           }
           if (latest !== null) {

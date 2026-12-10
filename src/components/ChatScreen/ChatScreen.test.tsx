@@ -480,7 +480,7 @@ describe('ChatScreen', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: '送信' })).toBeDisabled();
-    expect(fetchProject).toHaveBeenLastCalledWith('p1');
+    expect(fetchProject).toHaveBeenLastCalledWith('p1', expect.any(AbortSignal));
   });
 
   it('409 の後の取り直しにも失敗したら、元の文言を出す', async () => {
@@ -569,7 +569,7 @@ describe('ChatScreen', () => {
       const input = await submit();
       expect(await screen.findByText('赤くしました')).toBeVisible();
       expect(fetchProject).toHaveBeenCalledTimes(2);
-      expect(fetchProject).toHaveBeenLastCalledWith('p1');
+      expect(fetchProject).toHaveBeenLastCalledWith('p1', expect.any(AbortSignal));
       expect(sendMessage).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.queryByRole('status')).toBeNull();
@@ -890,6 +890,33 @@ describe('ChatScreen', () => {
         expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
         expect(screen.queryByRole('alert')).toBeNull();
       });
+    });
+
+    it('返答を待つ間に画面を離れたら、時間切れになっても取り直さない', async () => {
+      const reply = deferred<ProjectView>();
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      const { unmount } = render(<ChatScreen projectId="p1" />);
+      await submit();
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      unmount();
+      const rejected = Promise.reject(timedOut());
+      rejected.catch(() => {});
+      reply.resolve(rejected as unknown as ProjectView);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(fetchProject).toHaveBeenCalledTimes(1);
+    });
+
+    it('2 秒待つ間に画面を離れたら、2 回目の取り直しはしない', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      vi.mocked(sendMessage).mockRejectedValue(timedOut());
+      const { unmount } = render(<ChatScreen projectId="p1" />);
+      await submit();
+      await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+      unmount();
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+      expect(fetchProject).toHaveBeenCalledTimes(2);
     });
 
     it('409 で取り直して処理中でも、欄の文は残す（自分の発言が届いたとは限らない）', async () => {
