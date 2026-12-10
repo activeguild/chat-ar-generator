@@ -6,7 +6,7 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta';
-import { type Ar360Config, parseAr360Config } from '../ar360/config';
+import { type Ar360Config, keepOmitted, parseAr360Config } from '../ar360/config';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
@@ -223,7 +223,7 @@ async function runTool(
   if (block.name === SET_AR_CONFIG) {
     const parsed = parseAr360Config(block.input);
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
-    const config = parsed.config;
+    const config = keepOmitted(record.config, parsed.config);
     const missing = imageError(config, record.uploads);
     if (missing !== null) return fail(missing, true);
     try {

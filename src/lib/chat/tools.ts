@@ -284,7 +284,12 @@ export const TOOLS: BetaTool[] = [
                   description:
                     'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
                 },
-                colors: { type: 'array', items: { type: 'string' } },
+                colors: {
+                  type: 'array',
+                  items: { type: 'string', description: '#RRGGBB' },
+                  minItems: 1,
+                  maxItems: 3,
+                },
                 amount: { type: 'string', enum: [...AMBIENT_AMOUNTS] },
               },
               required: ['type'],

@@ -341,6 +341,12 @@ describe('SceneInspector', () => {
     });
     await userEvent.selectOptions(within(features()).getByLabelText('量'), 'many');
     await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
+    // 足した色は直前の色を写したもの（決定 105）
+    expect(latest.features.ambient).toEqual({
+      type: 'sparkle',
+      colors: ['#FFF4C2', '#9FE7FF', '#9FE7FF'],
+      amount: 'many',
+    });
     expect(within(features()).getByRole('button', { name: '色を足す' })).toBeDisabled();
     const third = within(features()).getByLabelText('色 3');
     await userEvent.clear(third);

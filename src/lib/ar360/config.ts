@@ -246,3 +246,20 @@ export function parseAr360Config(value: unknown): ParseResult {
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config: result.data };
 }
+
+/**
+ * Claude が書き出した設定で、プリセットの記録と周囲の演出を省いていたら前の値を残す（決定 107）。
+ * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
+ * 演出を消すときは type "none" を明示させる
+ */
+export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar360Config {
+  if (previous === null) return next;
+  let kept = next;
+  if (kept.preset === undefined && previous.preset !== undefined) {
+    kept = { ...kept, preset: previous.preset };
+  }
+  if (kept.features.ambient === undefined && previous.features.ambient !== undefined) {
+    kept = { ...kept, features: { ...kept.features, ambient: previous.features.ambient } };
+  }
+  return kept;
+}

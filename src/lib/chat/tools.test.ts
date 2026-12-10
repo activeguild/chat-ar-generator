@@ -335,7 +335,12 @@ describe('TOOLS', () => {
                       description:
                         'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
                     },
-                    colors: { type: 'array', items: { type: 'string' } },
+                    colors: {
+                      type: 'array',
+                      items: { type: 'string', description: '#RRGGBB' },
+                      minItems: 1,
+                      maxItems: 3,
+                    },
                     amount: { type: 'string', enum: ['few', 'normal', 'many'] },
                   },
                   required: ['type'],
@@ -374,6 +379,15 @@ describe('prompt', () => {
       '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
     );
     expect(SYSTEM_PROMPT).toContain(presetGuide());
+    // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 99・106・107）
+    expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
+    expect(SYSTEM_PROMPT).toContain(
+      'preset と features.ambient を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" } を書く',
+    );
+    // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 109）
+    expect(SYSTEM_PROMPT).toContain(
+      '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
+    );
     expect(SYSTEM_PROMPT).toContain('周囲の演出（雪・桜・紙吹雪・きらめきから 1 つ）');
   });
 

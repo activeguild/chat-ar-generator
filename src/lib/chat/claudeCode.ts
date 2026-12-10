@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
-import { type Ar360Config, Ar360ConfigSchema, parseAr360Config } from '../ar360/config';
+import {
+  type Ar360Config,
+  Ar360ConfigSchema,
+  keepOmitted,
+  parseAr360Config,
+} from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
@@ -212,7 +217,7 @@ export async function runClaudeCodeTurn(
     async (args) => {
       const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
-      const config = parsed.config;
+      const config = keepOmitted(record.config, parsed.config);
       const missing = imageError(config, record.uploads);
       if (missing !== null) return configError(missing);
       try {

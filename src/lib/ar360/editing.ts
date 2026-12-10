@@ -257,7 +257,14 @@ export function switchLpBackground(
 
 /** キーの順に関わらず同じ値か（編集で項目を書き足すと、キーの並びが保存した設定と変わる） */
 export function sameConfig(a: unknown, b: unknown): boolean {
-  return stableJson(a) === stableJson(b);
+  return stableJson(withoutNoAmbient(a)) === stableJson(withoutNoAmbient(b));
+}
+
+/** 周囲の演出の「なし」は、設定に無いのと同じ意味（決定 108）。比べる前に取り除く */
+function withoutNoAmbient(value: unknown): unknown {
+  const config = value as { features?: { ambient?: { type?: unknown } } } | null;
+  if (config?.features?.ambient?.type !== 'none') return value;
+  return { ...config, features: { ...config.features, ambient: undefined } };
 }
 
 function stableJson(value: unknown): string {

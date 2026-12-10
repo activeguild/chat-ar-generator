@@ -18,6 +18,12 @@ describe('changedKeys', () => {
     expect(changedKeys(before, after)).toEqual(['title', 'lp.blocks', 'lp.textColor']);
   });
 
+  it('周囲の演出だけを変えたら features.ambient（R24）', () => {
+    const before = { features: { findGame: false } };
+    const after = { features: { findGame: false, ambient: { type: 'snow' } } };
+    expect(changedKeys(before, after)).toEqual(['features.ambient']);
+  });
+
   it('片方にしか無い項目・型の変わった項目も変わったものとする', () => {
     expect(
       changedKeys(

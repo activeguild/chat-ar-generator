@@ -388,6 +388,24 @@ describe('switchLpBackground', () => {
 });
 
 describe('sameConfig', () => {
+  it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 108）', () => {
+    const none = {
+      ...config,
+      features: { ...config.features, ambient: { type: 'none' as const } },
+    };
+    const snow = {
+      ...config,
+      features: {
+        ...config.features,
+        ambient: { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const },
+      },
+    };
+    expect(sameConfig(config, none)).toBe(true);
+    expect(sameConfig(none, config)).toBe(true);
+    expect(sameConfig(config, snow)).toBe(false);
+    expect(sameConfig(none, snow)).toBe(false);
+  });
+
   it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
     expect(
       sameConfig({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }),

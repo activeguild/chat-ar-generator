@@ -467,6 +467,28 @@ describe('runTurn', () => {
     expect(result.history).toHaveLength(4);
   });
 
+  it('プリセットと周囲の演出を省いた設定は、前の値を引き継いで書き出す（決定 107）', async () => {
+    const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+    const before: Ar360Config = {
+      ...config,
+      preset: 'treasureHunt',
+      features: { ...config.features, ambient: snow },
+    };
+    const publish = vi.fn(async () => {});
+    const renamed = { ...config, title: '冬まつり' };
+    const { deps: d } = deps(
+      [
+        message([tool('toolu_c', 'set_ar_config', renamed)], 'tool_use'),
+        message([text('できました')]),
+      ],
+      publish,
+    );
+    const result = await runTurn(project({ config: before }), { kind: 'text', text: '直して' }, d);
+    const expected = { ...before, title: '冬まつり' };
+    expect(publish).toHaveBeenCalledWith(expected);
+    expect(result.config).toEqual(expected);
+  });
+
   it('書き出した回は、その回の最後の発言にだけ印を付ける（前の回の発言には付けない）', async () => {
     const { deps: d } = deps([
       message([text('作ります'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),

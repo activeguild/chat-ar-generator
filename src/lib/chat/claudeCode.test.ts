@@ -553,6 +553,42 @@ describe('runClaudeCodeTurn', () => {
     expect(result).toMatchObject({ config: published, title: '夜の森', publishedVersion: 1 });
   });
 
+  it('プリセットと周囲の演出を受け付け、省いたときは前の値を引き継ぐ（決定 107）', async () => {
+    const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+    const results: { text: string; isError: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(
+        await callTool('set_ar_config', {
+          ...config,
+          preset: 'seasonal',
+          features: { ...config.features, ambient: snow },
+        }),
+      );
+      results.push(await callTool('set_ar_config', { ...config, title: '冬まつり' }));
+      results.push(await callTool('set_ar_config', { ...config, preset: 'portal' }));
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(
+      project({
+        sessionId: 's1',
+        uploads: [{ file: 'image-1.jpg', width: 2, height: 1, bytes: 1 }],
+      }),
+      { kind: 'text', text: '作って' },
+      deps(sdk, { publish }),
+    );
+    const expected = {
+      ...config,
+      title: '冬まつり',
+      preset: 'seasonal',
+      features: { ...config.features, ambient: snow },
+    };
+    expect(publish).toHaveBeenLastCalledWith(expected);
+    expect(result.config).toEqual(expected);
+    expect(results.map((r) => r.isError)).toEqual([false, false, true]);
+    expect(results[2]?.text).toMatch(/^設定に誤りがあります:\npreset: /);
+  });
+
   it('書き出した回は、その回の最後の発言にだけ印を付ける', async () => {
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       yield text('作ります');
