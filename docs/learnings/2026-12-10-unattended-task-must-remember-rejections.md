@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-不要: 定期タスクの手順は preset-research だけで、手順（`.claude/skills/preset-research/SKILL.md`）にすでに入れた
+済: `.claude/skills/preset-research/SKILL.md`・`.claude/skills/image-tracking-research/SKILL.md`（定期タスクの手順に、取り込まずに閉じた PR を読む手順を入れた。定期タスクを足すときは、この 2 つの手順を写して始める）
