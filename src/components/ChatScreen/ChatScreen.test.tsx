@@ -35,7 +35,7 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
 }));
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
-const answerText = vi.hoisted(() => ({ value: '' }));
+const answerText = vi.hoisted(() => ({ value: '', parts: undefined as object[] | undefined }));
 vi.mock('../QuestionCard/QuestionCard', () => ({
   QuestionCard: ({
     question,
@@ -50,7 +50,11 @@ vi.mock('../QuestionCard/QuestionCard', () => ({
       type="button"
       disabled={disabled}
       onClick={() =>
-        onAnswer({ questionId: question.id, choices: ['night'], text: answerText.value })
+        onAnswer(
+          answerText.parts === undefined
+            ? { questionId: question.id, choices: ['night'], text: answerText.value }
+            : { questionId: question.id, choices: [], text: '', parts: answerText.parts },
+        )
       }
     >
       {`質問カード:${question.text}`}
@@ -312,6 +316,93 @@ describe('ChatScreen', () => {
     expect(MAX_TEXT_LENGTH).toBe(2000);
     expect(TEXT_TOO_LONG).toBe('2000 文字以内で書いてください');
     expect(screen.getByLabelText('メッセージ')).toHaveAttribute('maxLength', '2000');
+  });
+
+  describe('まとめた質問', () => {
+    const bundle: Question = {
+      id: 'toolu_b',
+      text: 'まず土台を教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        { label: '用途', text: '用途は？', options: [], multiple: false, allowText: true },
+        { label: '雰囲気', text: '雰囲気は？', options: [], multiple: false, allowText: true },
+      ],
+    };
+
+    it('答えた後の会話には前置きの文と質問の見出しを出し、回答は行ごとの吹き出しにする', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(
+        project({
+          timeline: [
+            { kind: 'question', question: bundle, answer: '用途: 宝探し\n雰囲気: お任せ' },
+            { kind: 'user', text: '用途: 宝探し\n雰囲気: お任せ' },
+          ],
+        }),
+      );
+      render(<ChatScreen projectId="p1" />);
+      const lead = await screen.findByText('まず土台を教えてください');
+      expect(lead).toHaveClass('questionText');
+      expect(lead.nextSibling).toHaveTextContent('用途 / 雰囲気');
+      expect(lead.nextSibling).toHaveClass('meta');
+      expect(screen.queryByText('（答えずに先へ進みました）')).toBeNull();
+      const bubble = screen.getByText(
+        (_, el) => el?.textContent === '用途: 宝探し\n雰囲気: お任せ' && el.tagName === 'P',
+      );
+      expect(bubble).toHaveClass('bubble', 'user');
+    });
+
+    it('答えずに先へ進んだら、見出しの後にそのことを出す', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(
+        project({ timeline: [{ kind: 'question', question: bundle, answer: null }] }),
+      );
+      render(<ChatScreen projectId="p1" />);
+      const lead = await screen.findByText('まず土台を教えてください');
+      expect(lead.nextSibling).toHaveTextContent('用途 / 雰囲気');
+      expect(lead.nextSibling?.nextSibling).toHaveTextContent('（答えずに先へ進みました）');
+    });
+
+    it('質問ごとの回答を送り、どれかの記述が 2000 文字を超えたら送らない', async () => {
+      const asked = project({
+        timeline: [{ kind: 'question', question: bundle, answer: null }],
+        pendingQuestion: bundle,
+      });
+      vi.mocked(fetchProject).mockResolvedValue(asked);
+      vi.mocked(sendMessage).mockResolvedValue(asked);
+      render(<ChatScreen projectId="p1" />);
+      const card = await screen.findByRole('button', {
+        name: '質問カード:まず土台を教えてください',
+      });
+      answerText.parts = [
+        { choices: [], text: '' },
+        { choices: [], text: 'あ'.repeat(2001) },
+      ];
+      try {
+        await userEvent.click(card);
+        expect(await screen.findByRole('alert')).toHaveTextContent('2000 文字以内で書いてください');
+        expect(sendMessage).not.toHaveBeenCalled();
+        answerText.parts = [
+          { choices: [], text: '' },
+          { choices: [], text: 'あ'.repeat(2000) },
+        ];
+        await userEvent.click(card);
+        await waitFor(() =>
+          expect(sendMessage).toHaveBeenCalledWith('p1', {
+            kind: 'answer',
+            questionId: 'toolu_b',
+            choices: [],
+            text: '',
+            parts: [
+              { choices: [], text: '' },
+              { choices: [], text: 'あ'.repeat(2000) },
+            ],
+          }),
+        );
+      } finally {
+        answerText.parts = undefined;
+      }
+    });
   });
 
   it('書いて送る。空なら送れない。成功したら入力を消す', async () => {

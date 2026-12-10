@@ -334,7 +334,7 @@ describe('SceneInspector', () => {
     ]);
   });
 
-  it('周囲の演出の種類・色・量を変えられる（R24）', async () => {
+  it('周囲の演出の種類・色・量を変えられる（R25）', async () => {
     render(<Harness start={section('features')} />);
     const features = () => screen.getByRole('group', { name: '機能' });
     const kind = () => within(features()).getByLabelText('周囲の演出');
@@ -364,7 +364,7 @@ describe('SceneInspector', () => {
     });
     await userEvent.selectOptions(within(features()).getByLabelText('量'), 'many');
     await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
-    // 足した色は直前の色を写したもの（決定 105）
+    // 足した色は直前の色を写したもの（決定 119）
     expect(latest.features.ambient).toEqual({
       type: 'sparkle',
       colors: ['#FFF4C2', '#9FE7FF', '#9FE7FF'],

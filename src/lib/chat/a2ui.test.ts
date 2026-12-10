@@ -1,8 +1,8 @@
-import { MessageProcessor } from '@a2ui/web_core';
+import { DataContext, MessageProcessor } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../ar360/presets';
-import type { Question } from '../projects/types';
+import type { Question, QuestionPart } from '../projects/types';
 import {
   ANSWER_MESSAGES,
   answerFromAction,
@@ -90,7 +90,7 @@ describe('buildQuestionMessages', () => {
     expect(JSON.stringify(noOptions)).toContain('"children":["text","free","submit"]');
   });
 
-  it('プリセットの選択肢には、元にした事例を選択肢の下に添える（R23）', () => {
+  it('プリセットの選択肢には、元にした事例を選択肢の下に添える（R24）', () => {
     const presets: Question = {
       ...question,
       text: '出発点を選んでください',
@@ -240,6 +240,334 @@ describe('画像のカード', () => {
     expect(formatAnswer(card, { choices: ['skip'], text: '' })).toEqual({
       ok: true,
       text: '画像を使わない',
+    });
+  });
+});
+
+describe('まとめた質問', () => {
+  const part = (label: string, extra: Partial<QuestionPart> = {}): QuestionPart => ({
+    label,
+    text: `${label}は？`,
+    options: [
+      { label: '夜', value: 'night' },
+      { label: '夕方', value: 'dusk' },
+    ],
+    multiple: false,
+    allowText: true,
+    ...extra,
+  });
+  const bundle: Question = {
+    id: 'toolu_02',
+    text: 'まず土台を教えてください',
+    options: [],
+    multiple: false,
+    allowText: false,
+    image: false,
+    parts: [
+      part('用途'),
+      part('雰囲気', { allowText: false }),
+      part('機能', { multiple: true, options: [] }),
+    ],
+  };
+
+  it('前置き・質問ごとの見出し・質問文・選択肢・記述欄・送信ボタン 1 つを並べる', () => {
+    const [, update] = buildQuestionMessages(bundle);
+    expect(update).toEqual({
+      version: '1.0',
+      updateComponents: {
+        surfaceId: 'q-toolu_02',
+        components: [
+          {
+            id: 'root',
+            component: 'Column',
+            children: ['text', 'part0', 'divider1', 'part1', 'divider2', 'part2', 'submit'],
+          },
+          { id: 'text', component: 'Text', text: 'まず土台を教えてください' },
+          { id: 'part0', component: 'Column', children: ['label0', 'text0', 'choices0', 'free0'] },
+          { id: 'label0', component: 'Text', variant: 'caption', text: '用途' },
+          { id: 'text0', component: 'Text', text: '用途は？' },
+          {
+            id: 'choices0',
+            component: 'ChoicePicker',
+            variant: 'mutuallyExclusive',
+            displayStyle: 'chips',
+            options: [
+              { label: '夜', value: 'night' },
+              { label: '夕方', value: 'dusk' },
+            ],
+            value: { '@path': '/parts/0/choices' },
+          },
+          {
+            id: 'free0',
+            component: 'TextField',
+            label: '自由に書く（任意）',
+            variant: 'longText',
+            value: { '@path': '/parts/0/text' },
+          },
+          { id: 'divider1', component: 'Divider' },
+          { id: 'part1', component: 'Column', children: ['label1', 'text1', 'choices1'] },
+          { id: 'label1', component: 'Text', variant: 'caption', text: '雰囲気' },
+          { id: 'text1', component: 'Text', text: '雰囲気は？' },
+          {
+            id: 'choices1',
+            component: 'ChoicePicker',
+            variant: 'mutuallyExclusive',
+            displayStyle: 'chips',
+            options: [
+              { label: '夜', value: 'night' },
+              { label: '夕方', value: 'dusk' },
+            ],
+            value: { '@path': '/parts/1/choices' },
+          },
+          { id: 'divider2', component: 'Divider' },
+          { id: 'part2', component: 'Column', children: ['label2', 'text2', 'free2'] },
+          { id: 'label2', component: 'Text', variant: 'caption', text: '機能' },
+          { id: 'text2', component: 'Text', text: '機能は？' },
+          {
+            id: 'free2',
+            component: 'TextField',
+            label: '自由に書く（任意）',
+            variant: 'longText',
+            value: { '@path': '/parts/2/text' },
+          },
+          { id: 'submitLabel', component: 'Text', text: '送信' },
+          {
+            id: 'submit',
+            component: 'Button',
+            child: 'submitLabel',
+            variant: 'primary',
+            action: {
+              event: {
+                name: 'answer',
+                context: { questionId: 'toolu_02', parts: { '@path': '/parts' } },
+              },
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it('複数選択の質問は multipleSelection', () => {
+    const multi = buildQuestionMessages({
+      ...bundle,
+      parts: [part('a', { multiple: true }), part('b')],
+    });
+    expect(JSON.stringify(multi[1])).toContain(
+      '"id":"choices0","component":"ChoicePicker","variant":"multipleSelection"',
+    );
+    expect(JSON.stringify(multi[1])).toContain(
+      '"id":"choices1","component":"ChoicePicker","variant":"mutuallyExclusive"',
+    );
+  });
+
+  it('A2UI で処理でき、質問ごとの空の回答をデータの初期値にする', () => {
+    const processor = new MessageProcessor([basicCatalog]);
+    expect(() => processor.processMessages(buildQuestionMessages(bundle))).not.toThrow();
+    const surface = processor.model.getSurface(surfaceIdFor(bundle));
+    expect(surface?.dataModel.get('/')).toEqual({
+      parts: [
+        { choices: [], text: '' },
+        { choices: [], text: '' },
+        { choices: [], text: '' },
+      ],
+    });
+  });
+
+  it('本物の A2UI で、質問ごとの欄に入れた値が送信のアクションで質問ごとの回答として届く', async () => {
+    const processor = new MessageProcessor([basicCatalog]);
+    const messages = buildQuestionMessages(bundle);
+    processor.processMessages(messages);
+    const surface = processor.model.getSurface(surfaceIdFor(bundle));
+    if (surface === undefined) throw new Error('surface がない');
+    surface.dataModel.set('/parts/0/choices', ['night']);
+    surface.dataModel.set('/parts/0/text', '子ども向け');
+    surface.dataModel.set('/parts/2/text', '花火');
+    const submit = messages[1]?.updateComponents?.components.find(
+      (c) => c.id === 'submit',
+    ) as unknown as {
+      action: Parameters<DataContext['resolveAction']>[0];
+    };
+    const resolved = (await new DataContext(surface, '/').resolveAction(submit.action, {
+      userActivation: true,
+    })) as { event: { name: string; context: Record<string, unknown> } };
+    const answer = answerFromAction(resolved.event);
+    expect(answer).toEqual({
+      questionId: 'toolu_02',
+      choices: [],
+      text: '',
+      parts: [
+        { choices: ['night'], text: '子ども向け' },
+        { choices: [], text: '' },
+        { choices: [], text: '花火' },
+      ],
+    });
+    expect(formatAnswer(bundle, answer as NonNullable<typeof answer>)).toEqual({
+      ok: true,
+      text: '用途: 夜 / 子ども向け\n雰囲気: お任せ\n機能: 花火',
+    });
+  });
+
+  it('送信のアクションから質問ごとの回答を取り出す（形の崩れた値は空として扱う）', () => {
+    expect(
+      answerFromAction({
+        name: 'answer',
+        context: {
+          questionId: 'toolu_02',
+          parts: [{ choices: ['night', 2], text: ' 子ども向け ' }, { choices: 'x', text: 1 }, null],
+        },
+      }),
+    ).toEqual({
+      questionId: 'toolu_02',
+      choices: [],
+      text: '',
+      parts: [
+        { choices: ['night'], text: '子ども向け' },
+        { choices: [], text: '' },
+        { choices: [], text: '' },
+      ],
+    });
+  });
+
+  describe('formatAnswer', () => {
+    const empty = { choices: [], text: '' };
+    const shape = { ok: false, error: '回答の形が正しくありません' };
+
+    it('質問ごとに「見出し: 答え」の行にし、空欄は「お任せ」にする', () => {
+      expect(
+        formatAnswer(bundle, {
+          choices: [],
+          text: '',
+          parts: [
+            { choices: ['night'], text: '子ども向け' },
+            empty,
+            { choices: [], text: '見つけるゲームと花火' },
+          ],
+        }),
+      ).toEqual({
+        ok: true,
+        text: '用途: 夜 / 子ども向け\n雰囲気: お任せ\n機能: 見つけるゲームと花火',
+      });
+      const multi = { ...bundle, parts: [part('機能', { multiple: true }), part('b')] };
+      expect(
+        formatAnswer(multi, {
+          choices: [],
+          text: '',
+          parts: [{ choices: ['night', 'dusk'], text: '' }, empty],
+        }),
+      ).toEqual({ ok: true, text: '機能: 夜、夕方\nb: お任せ' });
+    });
+
+    it('全部空欄（空白だけを含む）なら断る', () => {
+      expect(
+        formatAnswer(bundle, {
+          choices: [],
+          text: '',
+          parts: [empty, { choices: [], text: '  ' }, empty],
+        }),
+      ).toEqual({ ok: false, error: '選択肢を選ぶか、自由に書いてください' });
+    });
+
+    it.each([
+      ['回答の数が足りない', { choices: [], text: '', parts: [empty, empty] }],
+      ['回答の数が多い', { choices: [], text: '', parts: [empty, empty, empty, empty] }],
+      ['parts が無い', { choices: ['night'], text: '' }],
+      [
+        '外側に選択がある',
+        { choices: ['night'], text: '', parts: [{ choices: ['night'], text: '' }, empty, empty] },
+      ],
+      [
+        '外側に記述がある',
+        { choices: [], text: 'あ', parts: [{ choices: ['night'], text: '' }, empty, empty] },
+      ],
+      [
+        '質問に無い選択肢',
+        { choices: [], text: '', parts: [{ choices: ['x'], text: '' }, empty, empty] },
+      ],
+      [
+        '単一選択に 2 つ',
+        { choices: [], text: '', parts: [{ choices: ['night', 'dusk'], text: '' }, empty, empty] },
+      ],
+      [
+        '自由記述できない質問への記述',
+        { choices: [], text: '', parts: [empty, { choices: [], text: '森' }, empty] },
+      ],
+    ])('%s は形の誤り', (_label, answer) => {
+      expect(formatAnswer(bundle, answer)).toEqual(shape);
+    });
+
+    it('どれかの記述が 2001 文字以上なら断る（2000 文字までは受け付ける）', () => {
+      const withText = (text: string) => ({
+        choices: [],
+        text: '',
+        parts: [{ choices: [], text }, empty, empty],
+      });
+      expect(formatAnswer(bundle, withText('あ'.repeat(2000)))).toEqual({
+        ok: true,
+        text: `用途: ${'あ'.repeat(2000)}\n雰囲気: お任せ\n機能: お任せ`,
+      });
+      expect(formatAnswer(bundle, withText('あ'.repeat(2001)))).toEqual({
+        ok: false,
+        error: '2000 文字以内で書いてください',
+      });
+    });
+
+    it('記述の改行（と続く空白）は空白 1 つにして、質問ごとに 1 行にする', () => {
+      expect(
+        formatAnswer(bundle, {
+          choices: [],
+          text: '',
+          parts: [{ choices: ['night'], text: '子ども向け\n  屋外\r\n\n夜' }, empty, empty],
+        }),
+      ).toEqual({ ok: true, text: '用途: 夜 / 子ども向け 屋外 夜\n雰囲気: お任せ\n機能: お任せ' });
+    });
+
+    it('記述の長さは改行を空白にする前の長さで数える', () => {
+      // 改行を除くと 2000 文字以内でも、送った記述が 2001 文字以上なら断る
+      const text = `${'あ'.repeat(1000)}${'\n'.repeat(100)}${'い'.repeat(901)}`;
+      expect(text.length).toBe(2001);
+      expect(
+        formatAnswer(bundle, {
+          choices: [],
+          text: '',
+          parts: [{ choices: [], text }, empty, empty],
+        }),
+      ).toEqual({
+        ok: false,
+        error: '2000 文字以内で書いてください',
+      });
+    });
+
+    it('選択肢の文言に改行があっても、質問ごとに 1 行にする', () => {
+      const tricky = {
+        ...bundle,
+        parts: [
+          part('用途', { options: [{ label: '夜\n雰囲気: 明るい', value: 'night' }] }),
+          part('雰囲気'),
+        ],
+      };
+      expect(
+        formatAnswer(tricky, {
+          choices: [],
+          text: '',
+          parts: [{ choices: ['night'], text: '' }, empty],
+        }),
+      ).toEqual({ ok: true, text: '用途: 夜 雰囲気: 明るい\n雰囲気: お任せ' });
+    });
+
+    it('1 つの質問で同じ選択肢を 2 回送ると形の誤り', () => {
+      const multi = { ...bundle, parts: [part('a', { multiple: true }), part('b')] };
+      expect(
+        formatAnswer(multi, {
+          choices: [],
+          text: '',
+          parts: [{ choices: ['night', 'night'], text: '' }, empty],
+        }),
+      ).toEqual(shape);
+    });
+
+    it('1 問の質問にまとめた形の回答を送ると形の誤り', () => {
+      expect(formatAnswer(question, { choices: ['night'], text: '', parts: [] })).toEqual(shape);
     });
   });
 });

@@ -83,7 +83,9 @@ const ok = (text: string): ToolResult => ({ content: [{ type: 'text', text }] })
 const error = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
 
 function answerPrompt(question: Question, answer: string): string {
-  return `質問「${question.text}」への回答: ${answer}`;
+  // まとめた質問の回答は「見出し: 答え」の行の並びなので、前置きの後で改行する
+  const separator = question.parts === undefined ? ' ' : '\n';
+  return `質問「${question.text}」への回答:${separator}${answer}`;
 }
 
 /** 保留中の質問への回答を記録して、質問を閉じる。回答しなかったときは answer を null のままにする */

@@ -16,7 +16,7 @@ describe('sceneEditorState', () => {
     });
   });
 
-  it('周囲の演出は設定のものを渡す（R24）', () => {
+  it('周囲の演出は設定のものを渡す（R25）', () => {
     const ambient = { type: 'petals' as const, colors: ['#FFB7C5'], amount: 'many' as const };
     const config = { ...editConfig, features: { ...editConfig.features, ambient } };
     expect(sceneEditorState(config, null, 'translate').ambient).toEqual(ambient);

@@ -422,7 +422,7 @@ describe('previewConfig', () => {
 });
 
 describe('sameConfig', () => {
-  it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 108）', () => {
+  it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 122）', () => {
     const none = {
       ...config,
       features: { ...config.features, ambient: { type: 'none' as const } },

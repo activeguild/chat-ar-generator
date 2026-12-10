@@ -10,7 +10,7 @@ export type SceneEditorState = {
   placements: ReturnType<typeof placeObjects>;
   selected: number | null;
   mode: GizmoMode;
-  /** 周囲の演出（R24）。3D ビューでも粒を動かす */
+  /** 周囲の演出（R25）。3D ビューでも粒を動かす */
   ambient: NonNullable<Ar360Config['features']['ambient']>;
 };
 

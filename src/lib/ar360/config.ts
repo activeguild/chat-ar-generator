@@ -92,11 +92,11 @@ const LpBlock = z.discriminatedUnion('type', [
 
 export type LpBlock = z.infer<typeof LpBlock>;
 
-/** プリセット（設定一式の出発点。R23）。中身は presets.ts */
+/** プリセット（設定一式の出発点。R24）。中身は presets.ts */
 export const PRESET_IDS = ['showcase', 'treasureHunt', 'seasonal', 'celebration'] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
 
-/** 周囲の演出（パーティクル。R24） */
+/** 周囲の演出（パーティクル。R25） */
 export const AMBIENT_TYPES = ['snow', 'petals', 'confetti', 'sparkle'] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 
@@ -250,7 +250,7 @@ export function parseAr360Config(value: unknown): ParseResult {
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録と周囲の演出を省いていたら前の値を残す（決定 107）。
+ * Claude が書き出した設定で、プリセットの記録と周囲の演出を省いていたら前の値を残す（決定 121）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */

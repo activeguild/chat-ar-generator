@@ -23,7 +23,7 @@ import {
 } from './agent';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { TOOLS } from './tools';
+import { BAD_QUESTION, TOOLS } from './tools';
 
 const config: Ar360Config = {
   title: '夜の森',
@@ -252,6 +252,101 @@ describe('runTurn', () => {
     ]);
   });
 
+  it('まとめた質問への回答は、質問ごとの「見出し: 答え」の行で返す', async () => {
+    const bundle: Question = {
+      id: 'toolu_q',
+      text: 'まず土台を教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        {
+          label: '用途',
+          text: '用途は？',
+          options: [{ label: 'イベント', value: 'event' }],
+          multiple: false,
+          allowText: true,
+        },
+        { label: '雰囲気', text: '雰囲気は？', options: [], multiple: false, allowText: true },
+      ],
+    };
+    const base = questionedProject();
+    const bundled = project({
+      ...base,
+      pendingQuestion: bundle,
+      timeline: [{ kind: 'question', question: bundle, answer: null }],
+    });
+    const { deps: d, calls } = deps([message([text('いいですね')])]);
+    const result = await runTurn(
+      bundled,
+      {
+        kind: 'answer',
+        questionId: 'toolu_q',
+        choices: [],
+        text: '',
+        parts: [
+          { choices: ['event'], text: '子ども向け' },
+          { choices: [], text: '' },
+        ],
+      },
+      d,
+    );
+    const answer = '用途: イベント / 子ども向け\n雰囲気: お任せ';
+    expect(calls[0]?.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: answer },
+      ],
+    });
+    expect(result.timeline).toEqual([
+      { kind: 'question', question: bundle, answer },
+      { kind: 'user', text: answer },
+      { kind: 'assistant', text: 'いいですね' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('まとめた質問への全部空欄・形の違う回答は受け付けない', async () => {
+    const bundle: Question = {
+      id: 'toolu_q',
+      text: '前置き',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        { label: 'a', text: 'a？', options: [], multiple: false, allowText: true },
+        { label: 'b', text: 'b？', options: [], multiple: false, allowText: true },
+      ],
+    };
+    const bundled = project({ ...questionedProject(), pendingQuestion: bundle });
+    const {
+      deps: d,
+      deps: { createMessage },
+    } = deps([]);
+    const empty = { choices: [], text: '' };
+    await expect(
+      runTurn(
+        bundled,
+        { kind: 'answer', questionId: 'toolu_q', ...empty, parts: [empty, empty] },
+        d,
+      ),
+    ).rejects.toThrow(new TurnInputError('選択肢を選ぶか、自由に書いてください'));
+    await expect(
+      runTurn(bundled, { kind: 'answer', questionId: 'toolu_q', ...empty, parts: [empty] }, d),
+    ).rejects.toThrow(new TurnInputError('回答の形が正しくありません'));
+    await expect(
+      runTurn(
+        questionedProject(),
+        { kind: 'answer', questionId: 'toolu_q', choices: ['night'], text: '', parts: [] },
+        d,
+      ),
+    ).rejects.toThrow(new TurnInputError('回答の形が正しくありません'));
+    expect(createMessage).not.toHaveBeenCalled();
+  });
+
   it('別の質問への回答・空の回答は受け付けない', async () => {
     const {
       deps: d,
@@ -467,7 +562,7 @@ describe('runTurn', () => {
     expect(result.history).toHaveLength(4);
   });
 
-  it('プリセットと周囲の演出を省いた設定は、前の値を引き継いで書き出す（決定 107）', async () => {
+  it('プリセットと周囲の演出を省いた設定は、前の値を引き継いで書き出す（決定 121）', async () => {
     const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
     const before: Ar360Config = {
       ...config,
@@ -807,6 +902,43 @@ describe('runTurn', () => {
     expect(many.calls).toHaveLength(6);
   });
 
+  it('ask_user の questions からまとめた質問を出し、形の誤り（1 個・見出しの重複）は出し直させる', async () => {
+    const part = (label: string) => ({
+      label,
+      text: `${label}は？`,
+      options: [],
+      multiple: false,
+      allowText: true,
+    });
+    const head = { text: '土台を教えてください', options: [], multiple: false, allowText: false };
+    const { deps: d, calls } = deps([
+      message([tool('t1', 'ask_user', { ...head, questions: [part('用途')] })], 'tool_use'),
+      message([tool('t2', 'ask_user', { ...head, questions: [part('a'), part('a')] })], 'tool_use'),
+      message(
+        [tool('t3', 'ask_user', { ...head, questions: [part('用途'), part('機能')] })],
+        'tool_use',
+      ),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    for (const [call, id] of [
+      [calls[1], 't1'],
+      [calls[2], 't2'],
+    ] as const) {
+      expect(call?.messages.at(-1)?.content).toEqual([
+        { type: 'tool_result', tool_use_id: id, is_error: true, content: BAD_QUESTION },
+      ]);
+    }
+    const question = {
+      id: 't3',
+      ...head,
+      image: false,
+      parts: [part('用途'), part('機能')],
+    };
+    expect(result.pendingQuestion).toEqual(question);
+    expect(result.pendingToolUseId).toBe('t3');
+    expect(result.timeline).toEqual([{ kind: 'question', question, answer: null }]);
+  });
+
   it('形の崩れた質問・2 つ目の質問・知らないツールはエラーとして返す', async () => {
     const { deps: d, calls } = deps([
       message([tool('t1', 'ask_user', { text: '' }), tool('t2', 'paint', {})], 'tool_use'),
@@ -819,7 +951,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
       },
       {
         type: 'tool_result',

@@ -478,7 +478,7 @@ describe('parseAr360Config', () => {
   });
 });
 
-describe('プリセット（R23）', () => {
+describe('プリセット（R24）', () => {
   it.each(['showcase', 'treasureHunt', 'seasonal', 'celebration'])('%s を受け付ける', (preset) => {
     const result = parseAr360Config({ ...valid, preset });
     expect(result).toEqual({ ok: true, config: { ...valid, preset } });
@@ -496,7 +496,7 @@ describe('プリセット（R23）', () => {
   });
 });
 
-describe('周囲の演出（R24）', () => {
+describe('周囲の演出（R25）', () => {
   const withAmbient = (ambient: unknown) => ({
     ...valid,
     features: { ...valid.features, ambient },

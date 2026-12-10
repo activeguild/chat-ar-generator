@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import type { z } from 'zod';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
@@ -22,6 +23,7 @@ import {
 } from './claudeCode';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { BAD_QUESTION, TOOLS } from './tools';
 
 const config: Ar360Config = {
   title: '夜の森',
@@ -383,7 +385,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
       isError: true,
       stop: false,
     });
@@ -406,6 +408,146 @@ describe('runClaudeCodeTurn', () => {
     ]);
     expect(result.pendingQuestion).toBeNull();
     expect(result.pendingToolUseId).toBeNull();
+  });
+
+  it('ask_user の questions からまとめた質問を出し、形の誤り（見出しの重複）は出し直させる', async () => {
+    const part = (label: string) => ({
+      label,
+      text: `${label}は？`,
+      options: [],
+      multiple: false,
+      allowText: true,
+    });
+    const head = { text: '土台を教えてください', options: [], multiple: false, allowText: false };
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(await callTool('ask_user', { ...head, questions: [part('a'), part('a')] }));
+      results.push(
+        await callTool('ask_user', { ...head, questions: [part('用途'), part('機能')] }),
+      );
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(results[0]).toEqual({ text: BAD_QUESTION, isError: true, stop: false });
+    expect(results[1]?.isError).toBe(false);
+    const pending = result.pendingQuestion as Question;
+    expect(pending).toEqual({
+      id: pending.id,
+      ...head,
+      image: false,
+      parts: [part('用途'), part('機能')],
+    });
+  });
+
+  it('ask_user の道具の形に、API の経路と同じまとめた質問の項目ごとの説明を付ける', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(success));
+    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    const askUser = calls[0]?.options.mcpServers.ar.tools.find((t) => t.name === 'ask_user');
+    const questions = askUser?.shape.questions as z.ZodOptional<
+      z.ZodArray<z.ZodObject<Record<string, z.ZodTypeAny>>>
+    >;
+    const schema = TOOLS[0]?.input_schema as unknown as {
+      properties: {
+        questions: {
+          description: string;
+          items: { properties: Record<string, { description: string }> };
+        };
+      };
+    };
+    expect(questions.description).toBe(schema.properties.questions.description);
+    const items = questions.unwrap().element.shape;
+    for (const key of ['label', 'text', 'options', 'multiple', 'allowText']) {
+      expect(items[key]?.description).toBe(
+        schema.properties.questions.items.properties[key]?.description,
+      );
+    }
+  });
+
+  it('まとめた質問が出ているときの書き込み・添付は、そのまとめた質問への回答・答えずに進んだことになる', async () => {
+    const bundle: Question = {
+      id: 'q1',
+      text: '土台を教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        { label: 'a', text: 'a？', options: [], multiple: false, allowText: true },
+        { label: 'b', text: 'b？', options: [], multiple: false, allowText: true },
+      ],
+    };
+    const bundled = {
+      ...asked,
+      pendingQuestion: bundle,
+      timeline: [{ kind: 'question' as const, question: bundle, answer: null }],
+    };
+    const first = fakeSdk(() => reply(text('はい'), success));
+    await runClaudeCodeTurn(bundled, { kind: 'text', text: '森で宝探し' }, deps(first.sdk));
+    expect(first.calls[0]?.prompt).toBe('質問「土台を教えてください」への回答:\n森で宝探し');
+    const second = fakeSdk(() => reply(text('はい'), success));
+    const result = await runClaudeCodeTurn(
+      bundled,
+      {
+        kind: 'upload',
+        image: { file: 'image-2.jpg', width: 4096, height: 2048, bytes: 1 },
+        questionId: null,
+      },
+      deps(second.sdk),
+    );
+    expect(
+      second.calls[0]?.prompt.startsWith(
+        '（ユーザーは質問「土台を教えてください」には答えず、次のメッセージを送りました）\n',
+      ),
+    ).toBe(true);
+    expect(result.timeline[0]).toEqual({ kind: 'question', question: bundle, answer: null });
+  });
+
+  it('まとめた質問への回答は、前置きの後に質問ごとの行で送る', async () => {
+    const bundle: Question = {
+      id: 'q1',
+      text: 'まず土台を教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        {
+          label: '用途',
+          text: '用途は？',
+          options: [{ label: 'イベント', value: 'event' }],
+          multiple: false,
+          allowText: false,
+        },
+        { label: '機能', text: '機能は？', options: [], multiple: false, allowText: true },
+      ],
+    };
+    const { sdk, calls } = fakeSdk(() => reply(text('いいですね'), success));
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: bundle,
+        timeline: [{ kind: 'question', question: bundle, answer: null }],
+      },
+      {
+        kind: 'answer',
+        questionId: 'q1',
+        choices: [],
+        text: '',
+        parts: [
+          { choices: ['event'], text: '' },
+          { choices: [], text: '花火' },
+        ],
+      },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(
+      '質問「まず土台を教えてください」への回答:\n用途: イベント\n機能: 花火',
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question: bundle, answer: '用途: イベント\n機能: 花火' },
+      { kind: 'user', text: '用途: イベント\n機能: 花火' },
+      { kind: 'assistant', text: 'いいですね' },
+    ]);
   });
 
   it('質問が出ているときの書き込みは、その質問への回答として送る', async () => {
@@ -553,7 +695,7 @@ describe('runClaudeCodeTurn', () => {
     expect(result).toMatchObject({ config: published, title: '夜の森', publishedVersion: 1 });
   });
 
-  it('プリセットと周囲の演出を受け付け、省いたときは前の値を引き継ぐ（決定 107）', async () => {
+  it('プリセットと周囲の演出を受け付け、省いたときは前の値を引き継ぐ（決定 121）', async () => {
     const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
     const results: { text: string; isError: boolean }[] = [];
     const { sdk } = fakeSdk(async function* ({ callTool }) {

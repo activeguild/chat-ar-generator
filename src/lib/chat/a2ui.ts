@@ -1,5 +1,5 @@
 import { PRESETS } from '../ar360/presets';
-import type { Question } from '../projects/types';
+import type { Question, QuestionPart } from '../projects/types';
 
 // @a2ui/web_core の basic カタログ（v1.0）の ID。画面側は同じカタログで描画する
 export const BASIC_CATALOG_ID = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
@@ -11,84 +11,138 @@ export const surfaceIdFor = (question: Question) => `q-${question.id}`;
 
 type Component = { id: string; component: string; [key: string]: unknown };
 
-/** 質問を A2UI v1.0 のメッセージ（サーフェスの作成・部品・データ）にする */
-export function buildQuestionMessages(question: Question) {
-  const surfaceId = surfaceIdFor(question);
-  const parts: Component[] = [{ id: 'text', component: 'Text', text: question.text }];
-  if (question.options.length > 0) {
+/** 選択肢と自由記述欄。path はデータモデルの中で回答を入れる場所 */
+function answerFields(
+  q: Pick<QuestionPart, 'options' | 'multiple' | 'allowText'>,
+  suffix: string,
+  path: string,
+): Component[] {
+  const parts: Component[] = [];
+  if (q.options.length > 0) {
     parts.push({
-      id: 'choices',
+      id: `choices${suffix}`,
       component: 'ChoicePicker',
-      variant: question.multiple ? 'multipleSelection' : 'mutuallyExclusive',
+      variant: q.multiple ? 'multipleSelection' : 'mutuallyExclusive',
       displayStyle: 'chips',
-      options: question.options,
-      value: { '@path': '/choices' },
+      options: q.options,
+      value: { '@path': `${path}/choices` },
     });
   }
   // プリセットを選ぶ質問には、元にした事例をこちらで添える。Claude の文（200 文字・選択肢 40 文字）に
   // 任せると、返答によって事例が付いたり付かなかったりするため
-  const presets = question.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value));
+  const presets = q.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value));
   if (presets.length > 0) {
     parts.push({
-      id: 'examples',
+      id: `examples${suffix}`,
       component: 'Text',
       text: ['元にした事例', ...presets.map((p) => `- ${p.label}: ${p.examples}`)].join('\n'),
     });
   }
-  if (question.allowText) {
+  if (q.allowText) {
     parts.push({
-      id: 'free',
+      id: `free${suffix}`,
       component: 'TextField',
       label: '自由に書く（任意）',
       variant: 'longText',
-      value: { '@path': '/text' },
+      value: { '@path': `${path}/text` },
     });
   }
+  return parts;
+}
+
+/** まとめた質問の部品。質問ごとに見出し・質問文・回答欄を 1 つの列にし、区切り線を挟む */
+function bundleComponents(parts: QuestionPart[]): { ids: string[]; components: Component[] } {
+  const ids: string[] = [];
+  const components: Component[] = [];
+  parts.forEach((part, i) => {
+    if (i > 0) {
+      ids.push(`divider${i}`);
+      components.push({ id: `divider${i}`, component: 'Divider' });
+    }
+    const fields = answerFields(part, `${i}`, `/parts/${i}`);
+    ids.push(`part${i}`);
+    components.push(
+      {
+        id: `part${i}`,
+        component: 'Column',
+        children: [`label${i}`, `text${i}`, ...fields.map((f) => f.id)],
+      },
+      { id: `label${i}`, component: 'Text', variant: 'caption', text: part.label },
+      { id: `text${i}`, component: 'Text', text: part.text },
+      ...fields,
+    );
+  });
+  return { ids, components };
+}
+
+/** 質問を A2UI v1.0 のメッセージ（サーフェスの作成・部品・データ）にする */
+export function buildQuestionMessages(question: Question) {
+  const surfaceId = surfaceIdFor(question);
+  const lead: Component = { id: 'text', component: 'Text', text: question.text };
+  const { parts } = question;
+  let body: { ids: string[]; components: Component[] };
+  let context: Record<string, unknown>;
+  let data: Record<string, unknown>;
+  if (parts !== undefined) {
+    body = bundleComponents(parts);
+    context = { questionId: question.id, parts: { '@path': '/parts' } };
+    data = { parts: parts.map(() => ({ choices: [], text: '' })) };
+  } else {
+    const fields = answerFields(question, '', '');
+    body = { ids: fields.map((f) => f.id), components: fields };
+    context = {
+      questionId: question.id,
+      choices: { '@path': '/choices' },
+      text: { '@path': '/text' },
+    };
+    data = { choices: [], text: '' };
+  }
   const components: Component[] = [
-    { id: 'root', component: 'Column', children: [...parts.map((p) => p.id), 'submit'] },
-    ...parts,
+    { id: 'root', component: 'Column', children: ['text', ...body.ids, 'submit'] },
+    lead,
+    ...body.components,
     { id: 'submitLabel', component: 'Text', text: '送信' },
     {
       id: 'submit',
       component: 'Button',
       child: 'submitLabel',
       variant: 'primary',
-      action: {
-        event: {
-          name: 'answer',
-          context: {
-            questionId: question.id,
-            choices: { '@path': '/choices' },
-            text: { '@path': '/text' },
-          },
-        },
-      },
+      action: { event: { name: 'answer', context } },
     },
   ];
   return [
     { version: '1.0' as const, createSurface: { surfaceId, catalogId: BASIC_CATALOG_ID } },
     { version: '1.0' as const, updateComponents: { surfaceId, components } },
-    {
-      version: '1.0' as const,
-      updateDataModel: { surfaceId, path: '/', value: { choices: [], text: '' } },
-    },
+    { version: '1.0' as const, updateDataModel: { surfaceId, path: '/', value: data } },
   ];
 }
 
-export type Answer = { questionId: string; choices: string[]; text: string };
+export type AnswerPart = { choices: string[]; text: string };
+/** parts はまとめた質問への、質問ごとの回答（1 問の質問では無い） */
+export type Answer = { questionId: string; choices: string[]; text: string; parts?: AnswerPart[] };
+
+function answerPartFrom(value: unknown): AnswerPart {
+  const { choices, text } = (typeof value === 'object' && value !== null ? value : {}) as Record<
+    string,
+    unknown
+  >;
+  return {
+    choices: Array.isArray(choices) ? choices.filter((c) => typeof c === 'string') : [],
+    text: typeof text === 'string' ? text.trim() : '',
+  };
+}
 
 /** A2UI の送信ボタンのアクションから回答を取り出す */
 export function answerFromAction(action: {
   name: string;
   context: Record<string, unknown>;
 }): Answer | null {
-  const { questionId, choices, text } = action.context;
+  const { questionId, parts } = action.context;
   if (action.name !== 'answer' || typeof questionId !== 'string') return null;
-  return {
-    questionId,
-    choices: Array.isArray(choices) ? choices.filter((c) => typeof c === 'string') : [],
-    text: typeof text === 'string' ? text.trim() : '',
-  };
+  if (Array.isArray(parts)) {
+    return { questionId, choices: [], text: '', parts: parts.map(answerPartFrom) };
+  }
+  return { questionId, ...answerPartFrom(action.context) };
 }
 
 /** 質問の自由記述の上限（画面の記述欄も同じ） */
@@ -102,13 +156,13 @@ export const ANSWER_MESSAGES = {
 
 export type FormattedAnswer = { ok: true; text: string } | { ok: false; error: string };
 
-/**
- * 回答を人が読める 1 行にする（チャットの吹き出しと Claude への返答に使う）。
- * 画面からは送れない形（質問に無い選択肢・単一選択への複数の選択・自由記述できない質問への記述）は断る
- */
-export function formatAnswer(
-  question: Question,
-  answer: Pick<Answer, 'choices' | 'text'>,
+/** まとめた質問の空欄の回答。Claude にもこの文で渡し、案を任せる */
+export const LEFT_TO_CLAUDE = 'お任せ';
+
+/** 1 つの質問への回答を 1 行にする。何も答えていなければ空文字を返す（断るかどうかは呼び出し側が決める） */
+function formatPart(
+  question: Pick<QuestionPart, 'options' | 'multiple' | 'allowText'>,
+  answer: AnswerPart,
 ): FormattedAnswer {
   const text = answer.text.trim();
   if (text.length > MAX_ANSWER_TEXT) return { ok: false, error: ANSWER_MESSAGES.tooLong };
@@ -120,7 +174,47 @@ export function formatAnswer(
     (!question.allowText && text.length > 0);
   if (shapeError) return { ok: false, error: ANSWER_MESSAGES.shape };
   const labels = options.map((o) => o?.label).join('、');
-  const parts = [labels, text].filter((p) => p.length > 0);
-  if (parts.length === 0) return { ok: false, error: ANSWER_MESSAGES.empty };
-  return { ok: true, text: parts.join(' / ') };
+  return { ok: true, text: [labels, text].filter((p) => p.length > 0).join(' / ') };
+}
+
+/** まとめた質問への回答を「見出し: 答え」の行にする。空欄は「お任せ」、全部空欄なら断る */
+function formatBundle(
+  parts: QuestionPart[],
+  answer: Pick<Answer, 'choices' | 'text' | 'parts'>,
+): FormattedAnswer {
+  const given = answer.parts;
+  if (
+    given === undefined ||
+    given.length !== parts.length ||
+    answer.choices.length > 0 ||
+    answer.text.length > 0
+  ) {
+    return { ok: false, error: ANSWER_MESSAGES.shape };
+  }
+  const texts: string[] = [];
+  for (const [i, part] of parts.entries()) {
+    const result = formatPart(part, given[i] as AnswerPart);
+    if (!result.ok) return result;
+    // 1 つの質問の答えは 1 行にする（記述や選択肢の文言の改行を残すと、続きの行がどの質問の答えか分からなくなる）。
+    // 長さの上限は送られた記述で見るため、formatPart の後で置き換える
+    texts.push(result.text.replace(/\s*[\r\n]+\s*/g, ' '));
+  }
+  if (texts.every((t) => t.length === 0)) return { ok: false, error: ANSWER_MESSAGES.empty };
+  const lines = parts.map((part, i) => `${part.label}: ${texts[i] || LEFT_TO_CLAUDE}`);
+  return { ok: true, text: lines.join('\n') };
+}
+
+/**
+ * 回答を人が読める形にする（チャットの吹き出しと Claude への返答に使う）。1 問の質問は 1 行、まとめた質問は質問ごとに 1 行。
+ * 画面からは送れない形（質問に無い選択肢・単一選択への複数の選択・自由記述できない質問への記述・質問の数と合わない回答）は断る
+ */
+export function formatAnswer(
+  question: Question,
+  answer: Pick<Answer, 'choices' | 'text' | 'parts'>,
+): FormattedAnswer {
+  if (question.parts !== undefined) return formatBundle(question.parts, answer);
+  if (answer.parts !== undefined) return { ok: false, error: ANSWER_MESSAGES.shape };
+  const result = formatPart(question, answer);
+  if (result.ok && result.text.length === 0) return { ok: false, error: ANSWER_MESSAGES.empty };
+  return result;
 }

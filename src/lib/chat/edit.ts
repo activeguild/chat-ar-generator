@@ -27,7 +27,7 @@ export function changedKeys(
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
 ): string[] {
-  // 周囲の演出の「なし」は設定に無いのと同じ（決定 108）。変わったと伝えない
+  // 周囲の演出の「なし」は設定に無いのと同じ（決定 122）。変わったと伝えない
   const prev = (withoutNoAmbient(before) ?? {}) as Record<string, unknown>;
   const next = withoutNoAmbient(after) as Record<string, unknown>;
   return differing(prev, next).flatMap((key) => {

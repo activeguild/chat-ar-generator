@@ -325,7 +325,7 @@ export function SceneInspector({
   );
 }
 
-/** 周囲の演出（R24）。種類を変えると、その種類の既定の色・量「ふつう」から始める */
+/** 周囲の演出（R25）。種類を変えると、その種類の既定の色・量「ふつう」から始める */
 function AmbientFields({
   config,
   errorsAt,

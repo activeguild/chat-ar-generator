@@ -11,7 +11,7 @@ import { checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
-import { formatAnswer } from './a2ui';
+import { type AnswerPart, formatAnswer } from './a2ui';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -34,7 +34,8 @@ export const MESSAGES = {
 export type TurnInput =
   | { kind: 'start' }
   | { kind: 'text'; text: string }
-  | { kind: 'answer'; questionId: string; choices: string[]; text: string }
+  /** parts はまとめた質問への、質問ごとの回答 */
+  | { kind: 'answer'; questionId: string; choices: string[]; text: string; parts?: AnswerPart[] }
   /** questionId は画像のカードから送ったときの質問の ID。チャット欄の「画像を添付」からなら null */
   | { kind: 'upload'; image: UploadedImage; questionId: string | null }
   /** 編集画面で手で編集して確定した。設定は書き出し済みで、version はその版。before は編集前の設定 */
