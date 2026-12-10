@@ -271,6 +271,47 @@ describe('useFollowLatest', () => {
       },
     );
 
+    it('上へ戻した scroll が届く前に項目が足されても（同じフレーム）、動かさない', () => {
+      const { rerender } = render(<List count={30} />);
+      // 位置は変わったが、scroll はまだ届いていない
+      box.scrollTop = 200;
+      add(rerender, 31, 1200);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(box.scrollTop).toBe(200);
+      // 遅れて届いた scroll でも、その後の項目でも動かさない
+      fireEvent.scroll(list());
+      add(rerender, 32, 1400);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(box.scrollTop).toBe(200);
+    });
+
+    it(`${NEAR_BOTTOM_PX}px 以内だけ上へ戻した scroll が届く前に項目が足されたら、追従する`, () => {
+      const { rerender } = render(<List count={30} />);
+      // 一番下（700）からちょうど 80px 上。足された項目の分は数えない
+      box.scrollTop = 620;
+      add(rerender, 31, 1200);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
+      // 遅れて届いた scroll（位置は 620 のまま）で外れず、次の項目にも追従する
+      fireEvent.scroll(list());
+      add(rerender, 32, 1400);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1400, behavior: 'smooth' });
+    });
+
+    it('一番下から 50px 上にいて、さらに 40px 上へ戻した scroll が届く前に項目が足されたら、動かさない', () => {
+      const { rerender } = render(<List count={30} />);
+      scrolledTo(650);
+      box.scrollTop = 610;
+      add(rerender, 31, 1200);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it(`${NEAR_BOTTOM_PX + 1}px 上へ戻した scroll が届く前に項目が足されたら、動かさない`, () => {
+      const { rerender } = render(<List count={30} />);
+      box.scrollTop = 619;
+      add(rerender, 31, 1200);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
     it('会話の欄の大きさや中身が変わっても動かさない', () => {
       render(<List count={30} />);
       scrolledTo(200);
@@ -350,6 +391,17 @@ describe('useFollowLatest', () => {
       expand();
       expect(box.scrollTop).toBe(700);
       expect(scrollTo).not.toHaveBeenCalled();
+      add(rerender, 31, 1200);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
+    });
+
+    it('開き直して一番下を出した後は、そこから 80px 以内の上向きを、届く前に項目が足されても追従する', () => {
+      const { rerender } = render(<List count={30} />);
+      // 一番下から 500px 上で外れてからたたむ
+      scrolledTo(200);
+      collapse();
+      expand();
+      box.scrollTop = 690;
       add(rerender, 31, 1200);
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
     });
