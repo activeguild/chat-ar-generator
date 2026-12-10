@@ -28,6 +28,7 @@ import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
 import styles from './ChatScreen.module.scss';
+import { useFollowLatest } from './useFollowLatest';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
 export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
@@ -101,6 +102,9 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
 
 export function ChatScreen({ projectId }: { projectId: string }) {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
+  const timeline = useFollowLatest<HTMLOListElement>(
+    load.phase === 'ready' ? load.project.timeline.length : null,
+  );
   const setProject = useCallback(
     (project: ProjectView) => setLoad({ phase: 'ready', project }),
     [],
@@ -374,7 +378,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 {collapseButton}
               </header>
               <UsageSummary usage={project.usage} backend={project.backend} />
-              <ol className={styles.timeline}>
+              <ol {...timeline} className={styles.timeline} aria-label="会話">
                 {project.timeline.map((item, index) => (
                   // 会話は後ろに足すだけで並びは変わらない
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
