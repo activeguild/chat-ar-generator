@@ -12,7 +12,7 @@ import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer } from './a2ui';
-import { assistantText } from './assistantText';
+import { assistantText, withHiddenReply } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -339,12 +339,14 @@ export async function runTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
+    record.timeline = withHiddenReply(record.timeline, timelineFrom, hidden);
     if (record.publishedVersion > publishedBefore) {
       record.timeline = markPublished(record.timeline, timelineFrom);
     }
     return record;
   };
   let wrote = false;
+  let hidden = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let configErrors = 0;
@@ -373,9 +375,10 @@ export async function runTurn(
         content: response.content as BetaContentBlockParam[],
       });
     }
-    const { said, shown } = assistantText(response.content);
+    const { said, hidden: hid, shown } = assistantText(response.content);
     if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
     if (said) wrote = true;
+    if (hid) hidden = true;
     if (response.stop_reason === 'refusal') {
       dropRefused(record, start, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });

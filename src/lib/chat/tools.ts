@@ -76,7 +76,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
     input_schema: {
       type: 'object',
       properties: {

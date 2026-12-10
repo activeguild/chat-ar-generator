@@ -1,19 +1,46 @@
+import type { TimelineItem } from '../projects/types';
+
 /** かな・カタカナ・漢字 */
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 
+/** 隠した返答しか無かった回に、吹き出しの代わりに出す文 */
+export const HIDDEN_REPLY = '（返答を表示できませんでした。もう一度送ってください）';
+
 /**
- * Claude の返答の文。said は文を書いたか（ターンの成否はこちらで見る）、shown はチャットの吹き出しに出す文。
- * 日本語（かな・漢字）を含まない行は出さない。Claude はツールを呼ぶ前に「Next: layout.」のような
- * 英語の段取りのメモを書くことがあり、プロンプトで止めても止まらなかった。ユーザーは英語を読めないので、
- * 画面に出す前に除く（決定 130）。Claude の会話の記録（history・セッション）には残す
+ * Claude の返答の文。said は文を書いたか（ターンの成否はこちらで見る）、shown はチャットの吹き出しに出す文、
+ * hidden は隠した塊があったか。日本語（かな・漢字）を 1 文字も含まない塊（text ブロック）は出さない。
+ * Claude はツールを呼ぶ前に「Next: layout.」のような英語の段取りのメモを 1 つの塊で書くことがあり、
+ * プロンプトで止めても止まらなかった（決定 130）。日本語を含む塊は、改行・英語の単語（タイトル案など）も
+ * そのまま出す。Claude の会話の記録（history・セッション）には手を入れない
  */
 export function assistantText(blocks: readonly { type: string; text?: string }[]): {
   said: boolean;
+  hidden: boolean;
   shown: string;
 } {
-  const lines = blocks
-    .flatMap((b) => (b.type === 'text' ? (b.text ?? '').split('\n') : []))
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  return { said: lines.length > 0, shown: lines.filter((l) => JAPANESE.test(l)).join('\n') };
+  const texts = blocks
+    .flatMap((b) => (b.type === 'text' ? [(b.text ?? '').trim()] : []))
+    .filter((t) => t.length > 0);
+  const shown = texts.filter((t) => JAPANESE.test(t));
+  return {
+    said: texts.length > 0,
+    hidden: shown.length < texts.length,
+    shown: shown.join('\n'),
+  };
+}
+
+/**
+ * 隠した返答があり、この回（from 以降）に吹き出しも質問も無ければ、決まった文を足す。
+ * 何も出ないと、ユーザーには答えが来たのか分からない（書き出しの印を付ける先も無くなる）
+ */
+export function withHiddenReply(
+  timeline: TimelineItem[],
+  from: number,
+  hidden: boolean,
+): TimelineItem[] {
+  if (!hidden) return timeline;
+  const replied = timeline
+    .slice(from)
+    .some((item) => item.kind === 'assistant' || item.kind === 'question');
+  return replied ? timeline : [...timeline, { kind: 'assistant', text: HIDDEN_REPLY }];
 }

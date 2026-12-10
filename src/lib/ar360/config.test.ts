@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type Ar360Config, keptNotice, OBJECT_SHAPES, parseAr360Config } from './config';
+import {
+  type Ar360Config,
+  keepOmitted,
+  keptNotice,
+  OBJECT_SHAPES,
+  parseAr360Config,
+} from './config';
 
 const valid: Ar360Config = {
   title: '夜の森で探そう',
@@ -515,6 +521,22 @@ describe('keptNotice', () => {
     expect(keptNotice(withAmbient(configWith({}), snow), valid as Ar360Config)).toBe(
       'features.ambient（snow）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。',
     );
+  });
+
+  it('プリセットを変えた書き出しでは、書き忘れた周囲の演出を引き継がない（決定 131）', () => {
+    const seasonalSnow = withAmbient(configWith({ preset: 'seasonal' }), snow);
+    const celebration = configWith({ preset: 'celebration' });
+    expect(keepOmitted(seasonalSnow, celebration)).toEqual(celebration);
+    expect(keptNotice(seasonalSnow, celebration)).toBe('');
+    // preset の無い設定は showcase から始めたものとみなす（決定 120）
+    const oldSnow = withAmbient(configWith({}), snow);
+    expect(keepOmitted(oldSnow, celebration)).toEqual(celebration);
+    expect(keepOmitted(oldSnow, configWith({ preset: 'showcase' }))).toEqual(
+      withAmbient(configWith({ preset: 'showcase' }), snow),
+    );
+    // 同じプリセットのまま・preset も書き忘れたときは引き継ぐ
+    expect(keepOmitted(seasonalSnow, configWith({ preset: 'seasonal' }))).toEqual(seasonalSnow);
+    expect(keepOmitted(seasonalSnow, valid as Ar360Config)).toEqual(seasonalSnow);
   });
 
   it('引き継ぐものが無いときは空文字', () => {

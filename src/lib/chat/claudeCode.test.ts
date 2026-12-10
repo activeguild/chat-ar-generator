@@ -13,6 +13,7 @@ import {
   TurnInputError,
   uploadMessage,
 } from './agent';
+import { HIDDEN_REPLY } from './assistantText';
 import {
   CLAUDE_CODE_MESSAGES,
   CLAUDE_CODE_PROMPT,
@@ -418,6 +419,7 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline).toEqual([
       { kind: 'question', question, answer: '夜' },
       { kind: 'user', text: '夜' },
+      { kind: 'assistant', text: HIDDEN_REPLY },
     ]);
   });
 

@@ -22,7 +22,8 @@ export type Preset = {
   /** 元にした、世の中で運用された 360 度 AR の事例 */
   examples: string;
   features: Ar360Config['features'];
-  layout: 'ring' | 'scatter' | 'front';
+  // 型は設定のスキーマから取る（並べ方の名前を変えたら、ここで型エラーになる）
+  layout: Extract<Ar360Config['layout']['type'], 'ring' | 'scatter' | 'front'>;
   ui: Ar360Config['ui'];
   /** 初期値のほかに Claude に伝えること */
   note?: string;

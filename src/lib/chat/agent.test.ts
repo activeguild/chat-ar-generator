@@ -21,6 +21,7 @@ import {
   uploadMessage,
   WITHDRAWN,
 } from './agent';
+import { HIDDEN_REPLY } from './assistantText';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -405,7 +406,11 @@ describe('runTurn', () => {
   it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
     const { deps: d } = deps([message([text('Sure, done.')])]);
     const result = await runTurn(project(), { kind: 'text', text: '進めて' }, d);
-    expect(result.timeline).toEqual([{ kind: 'user', text: '進めて' }]);
+    // 何も出ないと分からないので、決まった文を出す
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '進めて' },
+      { kind: 'assistant', text: HIDDEN_REPLY },
+    ]);
     expect(result.history.at(-1)).toEqual({ role: 'assistant', content: [text('Sure, done.')] });
   });
 

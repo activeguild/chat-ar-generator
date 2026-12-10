@@ -254,14 +254,28 @@ export function parseAr360Config(value: unknown): ParseResult {
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
+/**
+ * 書き忘れた周囲の演出を前から引き継ぐか。プリセットを変えた書き出しでは引き継がない
+ * （前のプリセットの演出が新しいプリセットに紛れ込むため。決定 131）。preset の無い設定は showcase とみなす
+ */
+function carriedAmbient(
+  previous: Ar360Config,
+  next: Ar360Config,
+): Ar360Config['features']['ambient'] {
+  if (next.features.ambient !== undefined) return undefined;
+  const samePreset = next.preset === undefined || next.preset === (previous.preset ?? 'showcase');
+  return samePreset ? previous.features.ambient : undefined;
+}
+
 export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar360Config {
   if (previous === null) return next;
   let kept = next;
   if (kept.preset === undefined && previous.preset !== undefined) {
     kept = { ...kept, preset: previous.preset };
   }
-  if (kept.features.ambient === undefined && previous.features.ambient !== undefined) {
-    kept = { ...kept, features: { ...kept.features, ambient: previous.features.ambient } };
+  const ambient = carriedAmbient(previous, next);
+  if (ambient !== undefined) {
+    kept = { ...kept, features: { ...kept.features, ambient } };
   }
   return kept;
 }
@@ -276,10 +290,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (next.preset === undefined && previous.preset !== undefined) {
     kept.push(`preset（${previous.preset}）`);
   }
-  const ambient = previous.features.ambient;
+  const ambient = carriedAmbient(previous, next);
   // 前が「なし」なら、引き継いでも何も出ていないので伝えない（決定 122）
-  const ambientKept =
-    next.features.ambient === undefined && ambient !== undefined && ambient.type !== 'none';
+  const ambientKept = ambient !== undefined && ambient.type !== 'none';
   if (ambientKept) kept.push(`features.ambient（${ambient.type}）`);
   if (kept.length === 0) return '';
   const howToRemove = ambientKept

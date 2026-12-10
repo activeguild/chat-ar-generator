@@ -10,7 +10,7 @@ LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタ�
 
 ## プリセット
 世の中で運用された 360 度 AR の事例を元にした、設定の出発点です。値は set_ar_config の preset に入れます。選んだ後もどの機能も ON/OFF してよく、プリセットに縛られません。
-preset の無い設定は showcase から始めたものとして扱う。preset と features.ambient を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" } を書く。
+preset の無い設定は showcase から始めたものとして扱う。preset と features.ambient を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。
 ${presetGuide()}
 
 ## 進め方
