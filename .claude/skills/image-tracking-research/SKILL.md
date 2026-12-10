@@ -52,11 +52,12 @@ user-invocable: true
 
 ## 4. PR を作る（仕様の R6）
 
-1. `pnpm lint` を実行して通ることを確かめる（文書だけの変更なので、typecheck・テスト・ビルドは CI に任せてよい）
-2. 1 回の変更を 1 つのコミットにまとめて push し、`main` 向けのドラフト PR を作る。タイトルは「【画像トラッキング事例】{日付} の事例 {件数} 件」。本文は `.github/pull_request_template.md` の見出しに沿って書く
+1. `verify-completion` スキルのコマンド（`pnpm lint`・`pnpm typecheck`・`pnpm test:coverage`・`pnpm build`）をすべて実行し、通ることを確かめる
+2. 1 回の実行の変更は 1 つの PR にまとめる（コードレビューで直した分は、同じ PR に新しいコミットで足す。履歴を書き換えない）。push し、`main` 向けのドラフト PR を作る。タイトルは「【画像トラッキング事例】{日付} の事例 {件数} 件」。本文は `.github/pull_request_template.md` の見出しに沿って書く
    - やったこと: 足した事例の一覧（事例名・会社・出典の URL）
    - 仕様書: `docs/specs/image-tracking-research.md`
    - レビューしてほしいポイント / 不安な箇所: 「確認してほしいこと」（画像トラッキングか分かりにくかった事例など）
    - QA チェックリスト: 「Tier none: 事例集（文書）だけの変更で、アプリの挙動は変わらない」
 3. `/code-review` を実行し、重大な指摘（`important`）が 0 になるまで直す
-4. CI が通り、重大な指摘が 0 になったら、ドラフトを外す（`gh api -X POST repos/activeguild/chat-ar-generator/pulls/{番号}/ccr/ready_for_review`）。`main` への取り込みは人が行う
+4. CI の結果を待つ。`subscribe_pr_activity` で PR を見守り、CI の結果の知らせを待つ（使えなければ `gh api 'repos/activeguild/chat-ar-generator/commits/{head の SHA}/check-runs'` で、すべて `completed` になるまで数分おきに見る）。CI が落ちたら根本原因を直して push し直す。**CI の結果を見ずに終えない**（ドラフトのまま残すと、次の週から 1 の 3 で毎回止まる）
+5. CI が通り、重大な指摘が 0 になったら、ドラフトを外す（このクラウドのセッションでは `gh api -X POST repos/activeguild/chat-ar-generator/pulls/{番号}/ccr/ready_for_review`。使えない環境では `gh pr ready {番号}`）。`main` への取り込みは人が行う。外せなかったときは、最後の返答にそのことと理由を書く
