@@ -80,7 +80,8 @@
 }
 
 .assistant {
-  align-self: flex-start;
+  // AI の吹き出しは必ずアイコンの行（.speaker）の中にある。行の中で縦の中央にそろえる
+  align-self: center;
   border: 1px solid $color-gray-200;
   background: $color-white;
 }

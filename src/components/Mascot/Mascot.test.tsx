@@ -13,6 +13,7 @@ describe('Mascot', () => {
     // next/image は読み込みの失敗を拾うために src を付け直すので、絶対 URL になる
     expect(new URL(img.src).pathname).toBe(src);
     expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveAttribute('loading', 'eager');
     expect(img).toHaveAttribute('data-expression', expression);
     expect(img.className).toBe('mascot');
   });

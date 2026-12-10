@@ -26,6 +26,8 @@ export function Mascot({ expression, className }: Props) {
       height={72}
       // 小さな固定の画像で、変換するほどの効果がない（public の PNG をそのまま配る）
       unoptimized
+      // 待ち状態の表示は出たときに表情が見えていてほしいので、遅延読み込みにしない
+      loading="eager"
       data-expression={expression}
       onError={() => setFailed(expression)}
     />
