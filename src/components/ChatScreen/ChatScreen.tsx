@@ -61,19 +61,34 @@ function shouldStart(project: ProjectView): boolean {
   );
 }
 
+/** 送信の時点で画面に出ていたプロジェクトのうち、受け付けたかの判定に使うもの */
+type Sent = Pick<ProjectView, 'updatedAt'> & { timeline: number; uploads: number };
+
+type Accepted = (latest: ProjectView, sent: Sent) => boolean;
+
 /**
- * 応答が届かなかった送信を、サーバーが受け付けていたか（処理中か、送信の後に会話が増えた）。
- * 処理中がどの依頼かは見分けられないので、処理中なら受け付けたとみなす
+ * 応答が届かなかった送信を、サーバーが受け付けていたか。サーバーは Claude を呼ぶ前に受け付けた送信を途中保存するので、
+ * その送信でしか変わらない印を取り直した内容で見る（会話の長さは、別のタブの会話でも増えるので使わない）
  */
-function grewSince(latest: ProjectView, before: number): boolean {
-  return latest.waiting || latest.timeline.length > before;
+function acceptedFor(message: MessageRequest): Accepted {
+  switch (message.kind) {
+    case 'start':
+      return (latest) => !shouldStart(latest);
+    case 'text':
+      return (latest, sent) =>
+        latest.timeline
+          .slice(sent.timeline)
+          .some((item) => item.kind === 'user' && item.text === message.text);
+    case 'answer':
+      return answered(message.questionId);
+    case 'retry':
+      return (latest, sent) => latest.updatedAt !== sent.updatedAt;
+  }
 }
 
-/** メッセージ欄から送った文を受け付けていたか。会話は別のタブの分でも増えるので、自分の発言があるかで見る */
-function said(text: string) {
-  return (latest: ProjectView, before: number) =>
-    latest.waiting ||
-    latest.timeline.slice(before).some((item) => item.kind === 'user' && item.text === text);
+/** 質問への答え（画像のカードからの画像も）を受け付けていたか。受け付けた時点で、その質問は回答待ちでなくなる */
+function answered(questionId: string): Accepted {
+  return (latest) => latest.pendingQuestion?.id !== questionId;
 }
 
 /** AI の発言の行。左にマスコット、右に発言。AR ページを書き出した回の発言はウィンクにする */
@@ -117,10 +132,14 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
 
 export function ChatScreen({ projectId }: { projectId: string }) {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
-  // 送信の時点の会話の長さ。送信の関数の依存に load を入れると、開いたときの読み込みの effect がやり直しになるので ref で持つ
-  const shownLength = useRef(0);
+  // 送信の時点の画面の内容。送信の関数の依存に load を入れると、開いたときの読み込みの effect がやり直しになるので ref で持つ
+  const shown = useRef<Sent>({ updatedAt: '', timeline: 0, uploads: 0 });
   const setProject = useCallback((project: ProjectView) => {
-    shownLength.current = project.timeline.length;
+    shown.current = {
+      updatedAt: project.updatedAt,
+      timeline: project.timeline.length,
+      uploads: project.uploads.length,
+    };
     setLoad({ phase: 'ready', project });
   }, []);
   const [share, setShare] = useState<ShareInfo | null>(null);
@@ -142,38 +161,46 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   /**
    * 送信を 1 つだけ走らせる。送れた（応答が届かなくても、取り直してサーバーが受け付けていたと分かった）なら true。
-   * accepted は、取り直した内容と送信前の会話の長さから、この送信をサーバーが受け付けていたかを判定する
+   * accepted は、応答が届かなかったときに、取り直した内容と送信の時点の画面からこの送信を受け付けていたかを判定する
    */
   const run = useCallback(
-    async (
-      work: () => Promise<void>,
-      accepted: (latest: ProjectView, before: number) => boolean = grewSince,
-    ): Promise<boolean> => {
+    async (work: () => Promise<void>, accepted: Accepted): Promise<boolean> => {
       if (inFlight.current) return false;
       inFlight.current = true;
       setBusy(true);
       setError(null);
-      const before = shownLength.current;
+      const sent = shown.current;
       try {
         await work();
         return true;
       } catch (cause) {
         console.error(cause);
-        // 画面がサーバーの状態とずれているので取り直す。409・400 は前の依頼がまだ処理中・別のタブで質問に答えた。
-        // 応答が届かなかったときは、サーバーが処理を続けて保存していることがある
-        const unanswered = notAnswered(cause);
-        const status = cause instanceof ApiError ? cause.status : null;
-        if (unanswered || status === 409 || status === 400) {
-          const latest = await fetchProject(projectId).catch((refetch: unknown) => {
-            console.error(refetch);
+        const refetch = () =>
+          fetchProject(projectId).catch((failed: unknown) => {
+            console.error(failed);
             return null;
           });
+        if (notAnswered(cause)) {
+          // サーバーは処理を続けて保存していることがある。送り直すと二重になりかねないので、取り直して確かめる。
+          // 切れたのが送った直後だと、サーバーがまだ受け取り終えていないことがあるので、届いていなければ 1 回だけ待って確かめ直す
+          let latest = await refetch();
+          if (latest !== null && !accepted(latest, sent)) {
+            setProject(latest);
+            await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+            latest = await refetch();
+          }
           if (latest !== null) {
             setProject(latest);
-            // 応答が届かなかっただけで受け付けられていたなら、取り直した会話（処理中なら待ち状態）が結果なので文言は出さない。
-            // 受け付けられていなくても、送り直すと二重になりかねないので送り直さない
-            if (unanswered && accepted(latest, before)) return true;
-            if (!unanswered && latest.waiting) return false;
+            // 受け付けていれば、取り直した会話（処理中なら待ち状態）が結果なので文言は出さない
+            if (accepted(latest, sent)) return true;
+          }
+        } else if (cause instanceof ApiError && (cause.status === 409 || cause.status === 400)) {
+          // 画面がサーバーの状態とずれている（前の依頼がまだ処理中・別のタブで質問に答えた）ので取り直す。
+          // まだ処理中なら待ち状態に戻し、そうでなければ最新の会話の上に文言を出す
+          const latest = await refetch();
+          if (latest !== null) {
+            setProject(latest);
+            if (latest.waiting) return false;
           }
         }
         setError(messageOf(cause));
@@ -190,7 +217,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     (message: MessageRequest) =>
       run(async () => {
         setProject(await sendMessage(projectId, message));
-      }),
+      }, acceptedFor(message)),
     [projectId, run, setProject],
   );
 
@@ -277,11 +304,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     if (text.length === 0) return;
     void (async () => {
       // 受け付けられていたら欄を空にする（残すと同じ文を二重に送りやすい）
-      if (
-        await run(() => sendMessage(projectId, { kind: 'text', text }).then(setProject), said(text))
-      ) {
-        setDraft('');
-      }
+      if (await send({ kind: 'text', text })) setDraft('');
     })();
   };
 
@@ -304,9 +327,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setError(card ? LP_BAD_IMAGE : BAD_IMAGE);
       return;
     }
-    void run(async () => {
-      setProject(await uploadImage(projectId, file, questionId));
-    });
+    void run(
+      async () => {
+        setProject(await uploadImage(projectId, file, questionId));
+      },
+      card ? answered(questionId) : (latest, sent) => latest.uploads.length > sent.uploads,
+    );
   };
 
   const openEditor = (target: EditTarget, version: number, config: Ar360Config) => {
