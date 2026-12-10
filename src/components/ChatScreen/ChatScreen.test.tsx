@@ -599,16 +599,89 @@ describe('ChatScreen', () => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('取り直した会話が送信前と同じで処理中でもなければ（届いていない）、エラーは出さずに欄の文を残す', async () => {
+    it('取り直した会話が送信前と同じで処理中でもなければ（届いていない）、通信失敗の文言を出して欄の文を残す', async () => {
       vi.mocked(fetchProject).mockResolvedValue(started);
       vi.mocked(sendMessage).mockRejectedValue(timedOut());
       render(<ChatScreen projectId="p1" />);
       const input = await submit();
-      await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(screen.getByRole('button', { name: '送信' })).toBeEnabled());
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^通信に失敗しました。もう一度お試しください$/,
+      );
+      expect(fetchProject).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: '送信' })).toBeEnabled();
       expect(input).toHaveValue('赤くして');
-      expect(screen.queryByRole('alert')).toBeNull();
       expect(sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('別のタブの会話で増えただけで自分の発言が無ければ（届いていない）、最新を出したうえで通信失敗の文言を出して欄の文を残す', async () => {
+      const other = project({
+        timeline: [
+          ...started.timeline,
+          { kind: 'user', text: '緑にして' },
+          { kind: 'assistant', text: '緑にしました' },
+        ],
+      });
+      vi.mocked(fetchProject).mockResolvedValueOnce(started).mockResolvedValueOnce(other);
+      vi.mocked(sendMessage).mockRejectedValue(timedOut());
+      render(<ChatScreen projectId="p1" />);
+      const input = await submit('青くして');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^通信に失敗しました。もう一度お試しください$/,
+      );
+      expect(screen.getByText('緑にしました')).toBeVisible();
+      expect(input).toHaveValue('青くして');
+    });
+
+    it('同じ文の発言が送信前からあっても、送信の後に増えた中に無ければ受け付けていない扱いにする', async () => {
+      const before = project({
+        timeline: [{ kind: 'user', text: '青くして' }, ...started.timeline],
+        pendingQuestion: question,
+      });
+      const other = project({
+        timeline: [...before.timeline, { kind: 'assistant', text: '別のタブの返答' }],
+      });
+      vi.mocked(fetchProject).mockResolvedValueOnce(before).mockResolvedValueOnce(other);
+      vi.mocked(sendMessage).mockRejectedValue(timedOut());
+      render(<ChatScreen projectId="p1" />);
+      const input = await submit('青くして');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^通信に失敗しました。もう一度お試しください$/,
+      );
+      expect(input).toHaveValue('青くして');
+    });
+
+    it.each([
+      ['質問への回答', '質問カード:時間帯は？', sendMessage],
+      ['再送', '再送', sendMessage],
+    ] as const)(
+      '%sが届いていなければ、通信失敗の文言を出してボタンを戻す',
+      async (_, name, api) => {
+        const shown = project({ ...started, needsRetry: true });
+        vi.mocked(fetchProject).mockResolvedValue(shown);
+        vi.mocked(api).mockRejectedValue(timedOut());
+        render(<ChatScreen projectId="p1" />);
+        await userEvent.click(await screen.findByRole('button', { name }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          /^通信に失敗しました。もう一度お試しください$/,
+        );
+        expect(screen.getByRole('button', { name })).toBeEnabled();
+        expect(fetchProject).toHaveBeenCalledTimes(2);
+        expect(api).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('「画像を添付」の画像が届いていなければ、通信失敗の文言を出す', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      vi.mocked(uploadImage).mockRejectedValue(timedOut());
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByLabelText('メッセージ');
+      const file = new File(['png'], 'sky.png', { type: 'image/png' });
+      await userEvent.upload(screen.getByLabelText('添付する画像'), file);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^通信に失敗しました。もう一度お試しください$/,
+      );
+      expect(screen.getByRole('button', { name: '画像を添付' })).toBeEnabled();
+      expect(uploadImage).toHaveBeenCalledTimes(1);
     });
 
     it('取り直しにも失敗したら、通信失敗の文言を出して待ち状態を抜け、欄の文を残す（取り直しは繰り返さない）', async () => {
@@ -681,7 +754,12 @@ describe('ChatScreen', () => {
         timeline: [{ kind: 'error', text: 'Claude の応答がありませんでした' }],
         needsRetry: true,
       });
-      const done = project({ timeline: [{ kind: 'assistant', text: 'こんにちは' }] });
+      const done = project({
+        timeline: [
+          { kind: 'error', text: 'Claude の応答がありませんでした' },
+          { kind: 'assistant', text: 'こんにちは' },
+        ],
+      });
       vi.mocked(fetchProject).mockResolvedValueOnce(retry).mockResolvedValueOnce(done);
       vi.mocked(sendMessage).mockRejectedValue(timedOut());
       render(<ChatScreen projectId="p1" />);

@@ -8,7 +8,6 @@ import {
   confirmEdit,
   fetchProject,
   fetchShare,
-  NETWORK_ERROR,
   notAnswered,
   sendMessage,
   uploadImage,
@@ -62,6 +61,21 @@ function shouldStart(project: ProjectView): boolean {
   );
 }
 
+/**
+ * 応答が届かなかった送信を、サーバーが受け付けていたか（処理中か、送信の後に会話が増えた）。
+ * 処理中がどの依頼かは見分けられないので、処理中なら受け付けたとみなす
+ */
+function grewSince(latest: ProjectView, before: number): boolean {
+  return latest.waiting || latest.timeline.length > before;
+}
+
+/** メッセージ欄から送った文を受け付けていたか。会話は別のタブの分でも増えるので、自分の発言があるかで見る */
+function said(text: string) {
+  return (latest: ProjectView, before: number) =>
+    latest.waiting ||
+    latest.timeline.slice(before).some((item) => item.kind === 'user' && item.text === text);
+}
+
 /** AI の発言の行。左にマスコット、右に発言。AR ページを書き出した回の発言はウィンクにする */
 function Speaker({ published, children }: { published?: true; children: ReactNode }) {
   return (
@@ -103,10 +117,12 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
 
 export function ChatScreen({ projectId }: { projectId: string }) {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
-  const setProject = useCallback(
-    (project: ProjectView) => setLoad({ phase: 'ready', project }),
-    [],
-  );
+  // 送信の時点の会話の長さ。送信の関数の依存に load を入れると、開いたときの読み込みの effect がやり直しになるので ref で持つ
+  const shownLength = useRef(0);
+  const setProject = useCallback((project: ProjectView) => {
+    shownLength.current = project.timeline.length;
+    setLoad({ phase: 'ready', project });
+  }, []);
   const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,16 +141,22 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const inFlight = useRef(false);
 
   /**
-   * 送信を 1 つだけ走らせる。recovered は、時間切れ・通信断の後に取り直せたとき、取り直した内容で呼ぶ
+   * 送信を 1 つだけ走らせる。送れた（応答が届かなくても、取り直してサーバーが受け付けていたと分かった）なら true。
+   * accepted は、取り直した内容と送信前の会話の長さから、この送信をサーバーが受け付けていたかを判定する
    */
   const run = useCallback(
-    async (work: () => Promise<void>, recovered?: (latest: ProjectView) => void) => {
-      if (inFlight.current) return;
+    async (
+      work: () => Promise<void>,
+      accepted: (latest: ProjectView, before: number) => boolean = grewSince,
+    ): Promise<boolean> => {
+      if (inFlight.current) return false;
       inFlight.current = true;
       setBusy(true);
       setError(null);
+      const before = shownLength.current;
       try {
         await work();
+        return true;
       } catch (cause) {
         console.error(cause);
         // 画面がサーバーの状態とずれているので取り直す。409・400 は前の依頼がまだ処理中・別のタブで質問に答えた。
@@ -148,16 +170,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           });
           if (latest !== null) {
             setProject(latest);
-            // 応答が届かなかっただけなら、取り直した会話（処理中なら待ち状態）が結果なので文言は出さない。
-            // 送り直すと二重になるので送り直さない
-            if (unanswered) {
-              recovered?.(latest);
-              return;
-            }
-            if (latest.waiting) return;
+            // 応答が届かなかっただけで受け付けられていたなら、取り直した会話（処理中なら待ち状態）が結果なので文言は出さない。
+            // 受け付けられていなくても、送り直すと二重になりかねないので送り直さない
+            if (unanswered && accepted(latest, before)) return true;
+            if (!unanswered && latest.waiting) return false;
           }
         }
         setError(messageOf(cause));
+        return false;
       } finally {
         inFlight.current = false;
         setBusy(false);
@@ -167,10 +187,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   );
 
   const send = useCallback(
-    (message: MessageRequest, recovered?: (latest: ProjectView) => void) =>
+    (message: MessageRequest) =>
       run(async () => {
         setProject(await sendMessage(projectId, message));
-      }, recovered),
+      }),
     [projectId, run, setProject],
   );
 
@@ -180,12 +200,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       try {
         const loaded = await fetchProject(projectId, controller.signal);
         setProject(loaded);
-        // 取り直してもまだ始まっていなければ、最初の送信は届いていない（開き直すと始まる）
-        if (shouldStart(loaded)) {
-          void send({ kind: 'start' }, (latest) => {
-            if (shouldStart(latest)) setError(NETWORK_ERROR);
-          });
-        }
+        if (shouldStart(loaded)) void send({ kind: 'start' });
       } catch (cause) {
         // 中断はアンマウント・再実行によるもので、表示を上書きしてはいけない
         if (controller.signal.aborted) return;
@@ -255,6 +270,20 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       controller.abort();
     };
   }, [sharing, projectId]);
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = draft.trim();
+    if (text.length === 0) return;
+    void (async () => {
+      // 受け付けられていたら欄を空にする（残すと同じ文を二重に送りやすい）
+      if (
+        await run(() => sendMessage(projectId, { kind: 'text', text }).then(setProject), said(text))
+      ) {
+        setDraft('');
+      }
+    })();
+  };
 
   const onAnswer = (answer: Answer) => {
     // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
@@ -362,22 +391,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   }
 
   const { project } = load;
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const text = draft.trim();
-    if (text.length === 0) return;
-    const before = project.timeline.length;
-    void run(
-      async () => {
-        setProject(await sendMessage(projectId, { kind: 'text', text }));
-        setDraft('');
-      },
-      // 処理中か会話が増えていれば、サーバーはこの発言を受け付けている。欄に残すと同じ文を二重に送りやすい
-      (latest) => {
-        if (latest.waiting || latest.timeline.length > before) setDraft('');
-      },
-    );
-  };
   const pending = project.pendingQuestion;
   const thinking = busy || project.waiting;
   const locked = thinking || project.blockedReason !== null;
