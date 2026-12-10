@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import { stubScrollBox } from '../../../test/scrollBox';
 import {
   addImage,
   confirmEdit,
@@ -117,7 +118,11 @@ const share = {
   secure: true,
 };
 
+// 会話の欄のスクロール（jsdom には scrollTo も高さも無い）
+let scroll: ReturnType<typeof stubScrollBox>;
+
 beforeEach(() => {
+  scroll = stubScrollBox({ scrollHeight: 1000, clientHeight: 300 });
   answerText.value = '';
   vi.mocked(fetchProject).mockReset();
   vi.mocked(sendMessage).mockReset();
@@ -127,6 +132,8 @@ beforeEach(() => {
   vi.mocked(fetchShare).mockReset().mockResolvedValue(share);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
+afterEach(() => scroll.restore());
 
 describe('ChatScreen', () => {
   const expressions = (item: HTMLElement) =>
@@ -267,6 +274,31 @@ describe('ChatScreen', () => {
     expect(fetchShare).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
     expect(sendMessage).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
+  });
+
+  it('会話のあるプロジェクトを開くと、会話の欄の一番下を出し、足された返答に追従する', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    vi.mocked(sendMessage).mockResolvedValue(
+      project({
+        timeline: [
+          ...started.timeline,
+          { kind: 'user', text: 'こんばんは' },
+          { kind: 'assistant', text: 'どうも' },
+        ],
+        pendingQuestion: question,
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    const timeline = await screen.findByRole('list', { name: '会話' });
+    expect(within(timeline).getByText('質問カード:時間帯は？')).toBeInTheDocument();
+    expect(scroll.box.scrollTop).toBe(1000);
+    expect(scroll.scrollTo).not.toHaveBeenCalled();
+
+    scroll.box.scrollHeight = 1400;
+    await userEvent.type(screen.getByLabelText('メッセージ'), 'こんばんは');
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    await screen.findByText('どうも');
+    expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1400, behavior: 'smooth' });
   });
 
   it('開始が断られたプロジェクト（会話はエラーだけ）も、開始を送り直さない', async () => {

@@ -28,6 +28,7 @@ import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
 import styles from './ChatScreen.module.scss';
+import { useFollowLatest } from './useFollowLatest';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
 export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
@@ -119,6 +120,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   } | null>(null);
   const [editHidden, setEditHidden] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const timeline = useFollowLatest<HTMLOListElement>(
+    load.phase === 'ready' ? load.project.timeline.length : null,
+  );
   // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
   const inFlight = useRef(false);
 
@@ -374,7 +378,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 {collapseButton}
               </header>
               <UsageSummary usage={project.usage} backend={project.backend} />
-              <ol className={styles.timeline}>
+              <ol
+                ref={timeline.ref}
+                className={styles.timeline}
+                aria-label="会話"
+                onScroll={timeline.onScroll}
+              >
                 {project.timeline.map((item, index) => (
                   // 会話は後ろに足すだけで並びは変わらない
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
