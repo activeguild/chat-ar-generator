@@ -8,6 +8,8 @@ import {
   confirmEdit,
   fetchProject,
   fetchShare,
+  NETWORK_ERROR,
+  notAnswered,
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
@@ -135,10 +137,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         await work();
       } catch (cause) {
         console.error(cause);
-        // 画面がサーバーの状態とずれているので取り直す。409・400 は前の依頼がまだ処理中・別のタブで質問に答えた、
-        // status が null は応答が届かなかった（画面側の時間切れ・通信断で、サーバーは処理を続けて保存していることがある）
-        const status = cause instanceof ApiError ? cause.status : undefined;
-        if (status === null || status === 409 || status === 400) {
+        // 画面がサーバーの状態とずれているので取り直す。409・400 は前の依頼がまだ処理中・別のタブで質問に答えた。
+        // 応答が届かなかったときは、サーバーが処理を続けて保存していることがある
+        const unanswered = notAnswered(cause);
+        const status = cause instanceof ApiError ? cause.status : null;
+        if (unanswered || status === 409 || status === 400) {
           const latest = await fetchProject(projectId).catch((refetch: unknown) => {
             console.error(refetch);
             return null;
@@ -147,7 +150,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             setProject(latest);
             // 応答が届かなかっただけなら、取り直した会話（処理中なら待ち状態）が結果なので文言は出さない。
             // 送り直すと二重になるので送り直さない
-            if (status === null) {
+            if (unanswered) {
               recovered?.(latest);
               return;
             }
@@ -164,10 +167,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   );
 
   const send = useCallback(
-    (message: MessageRequest) =>
+    (message: MessageRequest, recovered?: (latest: ProjectView) => void) =>
       run(async () => {
         setProject(await sendMessage(projectId, message));
-      }),
+      }, recovered),
     [projectId, run, setProject],
   );
 
@@ -177,7 +180,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       try {
         const loaded = await fetchProject(projectId, controller.signal);
         setProject(loaded);
-        if (shouldStart(loaded)) void send({ kind: 'start' });
+        // 取り直してもまだ始まっていなければ、最初の送信は届いていない（開き直すと始まる）
+        if (shouldStart(loaded)) {
+          void send({ kind: 'start' }, (latest) => {
+            if (shouldStart(latest)) setError(NETWORK_ERROR);
+          });
+        }
       } catch (cause) {
         // 中断はアンマウント・再実行によるもので、表示を上書きしてはいけない
         if (controller.signal.aborted) return;

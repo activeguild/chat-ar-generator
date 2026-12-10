@@ -8,6 +8,7 @@ import {
   fetchProjects,
   fetchShare,
   NETWORK_ERROR,
+  notAnswered,
   REQUEST_TIMEOUT_MS,
   sendMessage,
   TURN_TIMEOUT_MS,
@@ -117,6 +118,18 @@ describe('projects API', () => {
     stubFetch(new Response('not json'));
     await expect(fetchProjects()).rejects.toMatchObject({ message: NETWORK_ERROR, status: 200 });
     expect(NETWORK_ERROR).toBe('通信に失敗しました。もう一度お試しください');
+  });
+
+  it('応答が届かない失敗（status が null）と、成功なのに本文が読めない失敗だけを「応答が届かない」とする', () => {
+    expect(notAnswered(new ApiError(NETWORK_ERROR, null))).toBe(true);
+    expect(notAnswered(new ApiError(NETWORK_ERROR, 200))).toBe(true);
+    expect(notAnswered(new ApiError(NETWORK_ERROR, 299))).toBe(true);
+    expect(notAnswered(new ApiError(NETWORK_ERROR, 199))).toBe(false);
+    expect(notAnswered(new ApiError(NETWORK_ERROR, 300))).toBe(false);
+    expect(notAnswered(new ApiError('前の返答を待っています', 409))).toBe(false);
+    expect(notAnswered(new ApiError(NETWORK_ERROR, 500))).toBe(false);
+    expect(notAnswered(new Error(NETWORK_ERROR))).toBe(false);
+    expect(notAnswered(undefined)).toBe(false);
   });
 
   it('通信できないときは通信失敗の文言にしてログに残す', async () => {

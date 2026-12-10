@@ -25,6 +25,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 応答が届かなかった失敗（時間切れ・通信断）と、成功（2xx）なのに本文が読めなかった失敗。
+ * どちらもサーバーは処理を続けて（または終えて）保存していることがあるので、結果は取り直して確かめる
+ */
+export function notAnswered(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return error.status === null || (error.status >= 200 && error.status < 300);
+}
+
 async function request<T>(
   path: string,
   init: RequestInit,

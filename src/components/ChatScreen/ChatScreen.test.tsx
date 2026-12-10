@@ -515,13 +515,14 @@ describe('ChatScreen', () => {
 
   it('400・409 以外の失敗では取り直さない', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
-    vi.mocked(sendMessage).mockRejectedValue(new ApiError('通信に失敗しました', 500));
+    vi.mocked(sendMessage).mockRejectedValue(new ApiError('サーバーで問題が起きました', 500));
     render(<ChatScreen projectId="p1" />);
     const input = await screen.findByLabelText('メッセージ');
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('通信に失敗しました');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^サーバーで問題が起きました$/);
     expect(fetchProject).toHaveBeenCalledTimes(1);
+    expect(input).toHaveValue('こんにちは');
   });
 
   describe('時間切れ・通信断の後の取り直し', () => {
@@ -645,6 +646,7 @@ describe('ChatScreen', () => {
       expect(await screen.findByText('夜にしました')).toBeVisible();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(fetchProject).toHaveBeenCalledTimes(2);
     });
 
     it('画像の送信が通信断でも取り直して最新を出し、送り直さない', async () => {
@@ -659,7 +661,73 @@ describe('ChatScreen', () => {
       await userEvent.upload(screen.getByLabelText('添付する画像'), file);
       expect(await screen.findByText('画像をアップロードしました')).toBeVisible();
       expect(uploadImage).toHaveBeenCalledTimes(1);
+      expect(fetchProject).toHaveBeenCalledTimes(2);
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('成功なのに本文が読めない失敗も取り直して最新を出し、エラーは出さない', async () => {
+      vi.mocked(fetchProject).mockResolvedValueOnce(started).mockResolvedValueOnce(sent);
+      vi.mocked(sendMessage).mockRejectedValue(new ApiError(NETWORK_ERROR, 200));
+      render(<ChatScreen projectId="p1" />);
+      const input = await submit();
+      expect(await screen.findByText('赤くしました')).toBeVisible();
+      expect(fetchProject).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(input).toHaveValue('');
+    });
+
+    it('「再送」が時間切れでも取り直して最新を出し、送り直さない', async () => {
+      const retry = project({
+        timeline: [{ kind: 'error', text: 'Claude の応答がありませんでした' }],
+        needsRetry: true,
+      });
+      const done = project({ timeline: [{ kind: 'assistant', text: 'こんにちは' }] });
+      vi.mocked(fetchProject).mockResolvedValueOnce(retry).mockResolvedValueOnce(done);
+      vi.mocked(sendMessage).mockRejectedValue(timedOut());
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: '再送' }));
+      expect(await screen.findByText('こんにちは')).toBeVisible();
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'retry' });
+      expect(fetchProject).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    describe('開いた直後の最初の送信', () => {
+      it('時間切れでも取り直して、保存された最初の返答を出す', async () => {
+        vi.mocked(fetchProject).mockResolvedValueOnce(project()).mockResolvedValueOnce(started);
+        vi.mocked(sendMessage).mockRejectedValue(timedOut());
+        render(<ChatScreen projectId="p1" />);
+        expect(await screen.findByText('こんにちは')).toBeVisible();
+        expect(sendMessage).toHaveBeenCalledTimes(1);
+        expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'start' });
+        expect(fetchProject).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it('取り直しても会話が空なら（届いていない）、送り直さずに通信失敗の文言を出す', async () => {
+        vi.mocked(fetchProject).mockResolvedValue(project());
+        vi.mocked(sendMessage).mockRejectedValue(timedOut());
+        render(<ChatScreen projectId="p1" />);
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          /^通信に失敗しました。もう一度お試しください$/,
+        );
+        expect(fetchProject).toHaveBeenCalledTimes(2);
+        expect(sendMessage).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('status')).toBeNull();
+      });
+
+      it('取り直すと処理中なら、エラーは出さずに「考えています…」で待つ', async () => {
+        vi.mocked(fetchProject)
+          .mockResolvedValueOnce(project())
+          .mockResolvedValueOnce(project({ waiting: true }));
+        vi.mocked(sendMessage).mockRejectedValue(timedOut());
+        render(<ChatScreen projectId="p1" />);
+        await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+        expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
     });
 
     it('409 で取り直して処理中でも、欄の文は残す（自分の発言が届いたとは限らない）', async () => {
@@ -682,6 +750,7 @@ describe('ChatScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '通信に失敗しました。もう一度お試しください',
     );
+    expect(fetchProject).toHaveBeenCalledTimes(1);
   });
 
   it('会話が空でも質問が出ていれば始め直さない', async () => {
@@ -796,6 +865,31 @@ describe('ChatScreen', () => {
       await userEvent.upload(screen.getByLabelText('依頼された画像'), file);
       expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card');
       await waitFor(() => expect(screen.queryByRole('region', { name: '画像の依頼' })).toBeNull());
+    });
+
+    it('カードからの画像の送信が通信断でも、取り直して最新を出し、送り直さない', async () => {
+      vi.mocked(fetchProject).mockResolvedValueOnce(asked).mockResolvedValueOnce(started);
+      vi.mocked(uploadImage).mockRejectedValue(new ApiError(NETWORK_ERROR, null));
+      render(<ChatScreen projectId="p1" />);
+      const file = new File(['png'], 'logo.png', { type: 'image/png' });
+      await userEvent.upload(await screen.findByLabelText('依頼された画像'), file);
+      await waitFor(() => expect(screen.queryByRole('region', { name: '画像の依頼' })).toBeNull());
+      expect(screen.getByText('こんにちは')).toBeVisible();
+      expect(uploadImage).toHaveBeenCalledTimes(1);
+      expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card');
+      expect(fetchProject).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('「画像を使わない」が時間切れでも、取り直して最新を出し、送り直さない', async () => {
+      vi.mocked(fetchProject).mockResolvedValueOnce(asked).mockResolvedValueOnce(started);
+      vi.mocked(sendMessage).mockRejectedValue(new ApiError(NETWORK_ERROR, null));
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: '画像を使わない' }));
+      expect(await screen.findByText('こんにちは')).toBeVisible();
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(fetchProject).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('「画像を使わない」は選択肢の回答として送る', async () => {
