@@ -5,7 +5,6 @@
 | ジョブ   | 内容                                                        | 落ちる条件                                       |
 | -------- | ----------------------------------------------------------- | ------------------------------------------------ |
 | check    | `pnpm lint` / `typecheck` / `test:coverage` / `build`       | lint・型エラー、テスト失敗、カバレッジ 100% 未満 |
-| mutation | mutator（PR は差分、`main` への push は全体）               | 生存ミュータントが 1 件以上                      |
 | security | `pnpm audit --audit-level high`、gitleaks                   | high 以上の脆弱性、秘密情報の検出                |
 | sast     | Semgrep（`p/default` `p/typescript` `p/react` `p/secrets`） | 指摘が 1 件以上                                  |
 
@@ -22,7 +21,6 @@
 
 - `vitest` と `@vitest/coverage-v8` は**同一バージョンに固定**する（`^` を付けない）。片方だけ上がると内部 API の不一致で `TypeError` になる。Dependabot も同じ PR で上げる設定にしてある
 - pnpm のバージョンは `package.json` の `packageManager` が基準（CI の `pnpm/action-setup` はここを読む）。Node は `.node-version`
-- mutator は Node 24 以上が必要
 - `pnpm install` で postinstall を実行してよいパッケージは `package.json` の `pnpm.onlyBuiltDependencies` に列挙する。追加するときは理由を PR に書く
 
 ## GitHub Actions

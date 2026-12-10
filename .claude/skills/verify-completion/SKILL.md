@@ -1,6 +1,6 @@
 ---
 name: verify-completion
-description: Use when about to claim work is complete, before committing or creating PRs. 完了報告の前に、テスト・リンター・ミューテーションテストを実行して新鮮な証拠を確認する。
+description: Use when about to claim work is complete, before committing or creating PRs. 完了報告の前に、テスト・リンター・ビルドを実行して新鮮な証拠を確認する。
 user-invocable: false
 allowed-tools: Read Grep Glob Bash
 ---
@@ -29,15 +29,12 @@ NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 ## 実行するコマンド
 
 ```bash
-git fetch origin main      # mutation:diff の基準（PR の向き先）を最新にする
 pnpm check                 # lint / typecheck / test:coverage / build
-pnpm mutation:diff         # 生存ミュータント 1 件で失敗する
 ```
 
-- 中身は `package.json` の `check` / `mutation:diff` を見る（ここに個別のコマンドを並べない）
+- 中身は `package.json` の `check` を見る（ここに個別のコマンドを並べない）
 - `pnpm check` は最初に落ちた段階で止まる。落ちたら、残りの段階（`pnpm typecheck` / `pnpm test:coverage` / `pnpm build`）も個別に流して、失敗を全部見てから直す
-- 生存ミュータントが出たら `mutation-test-loop` スキルで潰す（テストを足す。等価なものだけ理由付きで accept）。スキルの `<base>` は、このリポジトリでは `origin/main`
-- 設定ファイルを変えてゲートを通さない（カバレッジの除外、lint ルールの無効化、mutator の対象外の追加）
+- 設定ファイルを変えてゲートを通さない（カバレッジの除外、lint ルールの無効化）
 
 ## 受入基準の確認
 
@@ -54,6 +51,6 @@ pnpm mutation:diff         # 生存ミュータント 1 件で失敗する
 ## チェックリスト
 
 - [ ] 上のコマンドを**今**実行し、すべて exit 0 だった
-- [ ] カバレッジ 100%、差分の生存ミュータント 0
+- [ ] カバレッジ 100%
 - [ ] 受入基準を1項目ずつ確認し、すべて満たしている
 - [ ] 頼まれていない変更が含まれていない

@@ -25,12 +25,9 @@ updates:
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
       # 開発用は CI だけで、本番用はローカルで動作を確かめてからマージするため、PR を分ける。
-      # 0.x の依存はマイナー更新でも壊れうる（人の判断待ちになる）ので、グループを止めないよう外して単独の PR にする。
-      # 1.0 以上になったら exclude-patterns から消す
       development:
         dependency-type: development
         update-types: ["minor", "patch"]
-        exclude-patterns: ["@mizchi/mutator"]
       production:
         dependency-type: production
         update-types: ["minor", "patch"]

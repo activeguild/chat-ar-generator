@@ -6,14 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findSuppressions, main, ROOTS } from './check-suppressions.ts';
 
 const COVERAGE = 'カバレッジの除外コメントは禁止です。テストを書いてください';
-const MUTATION =
-  'ミューテーションテストの無効化コメントは禁止です。テストを足すか、等価なら mutator accept を使ってください';
 const TYPES = '型チェックの無効化コメントは禁止です。型を直してください';
 const ISSUE = 'Issue 番号はコミットメッセージと PR に書き、コードのコメントには残しません';
 
 describe('check-suppressions', () => {
   it('検査対象はアプリ本体と開発用コード', () => {
-    expect(ROOTS).toEqual(['src', 'scripts', 'mutators', '.claude/hooks']);
+    expect(ROOTS).toEqual(['src', 'scripts', '.claude/hooks']);
   });
 
   describe('findSuppressions', () => {
@@ -22,9 +20,6 @@ describe('check-suppressions', () => {
       ['/* v8  ignore start */', COVERAGE],
       ['/* c8 ignore next 3 */', COVERAGE],
       ['// istanbul ignore next', COVERAGE],
-      ['// mutator-disable-next-line StringLiteral: 面倒', MUTATION],
-      ['// Stryker disable all', MUTATION],
-      ['// Stryker  disable next-line all', MUTATION],
       ['// @ts-expect-error 型が合わない', TYPES],
       ['// @ts-nocheck', TYPES],
       ['// Fix #123: ボタンの色を修正', ISSUE],
@@ -46,10 +41,6 @@ describe('check-suppressions', () => {
       '// v8 が ignore する',
       '// av8 ignore',
       '// v8 ignored',
-      '// mutator-disabled',
-      '// xmutator-disable',
-      '// Strykerdisable',
-      '// Stryker disabled',
       '// @ts-expect-errors',
       '// @ts-nocheckx',
       "document.querySelector('#123');",

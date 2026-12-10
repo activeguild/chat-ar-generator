@@ -71,7 +71,7 @@ PR の向き先（base）は `main`。`.github/pull_request_template.md` の見�
 
 ## Step 7. コードレビュー
 
-PR を作ったら、CI を待つあいだに `/code-review` を実行する（対象は PR の差分。レベルは `high`）。QA は「仕様どおりに動くか」、レビューは「コードとして正しいか・ルールを守っているか」を見る。どちらかで代えない。
+PR を作ったら、ユーザーに確かめずに、CI を待つあいだに `/code-review` を実行する（対象は PR の差分。レベルは `high`）。PR を作るコマンド（`gh pr create`・`gh api .../pulls` への POST・GitHub MCP の `create_pull_request`）の後は、フック（`.claude/hooks/review-after-pr.ts`）も実行を促す。QA は「仕様どおりに動くか」、レビューは「コードとして正しいか・ルールを守っているか」を見る。どちらかで代えない。
 
 - 指摘は GitHub に投稿しない（`--comment` を付けない）。結果は PR 本文の「コードレビュー」に書く
 - `/code-review` が使えない環境では、Agent ツールで新しいサブエージェント（`general-purpose`）にレビューさせる。渡すのは PR の差分の範囲（`git diff origin/main...HEAD`）と `CLAUDE.md`・`.claude/rules/` を読むことだけにし、実装の説明や「ここは大丈夫」は渡さない。指摘は `important` / `nit` / `pre_existing` に分けて返させる
@@ -101,4 +101,4 @@ PR を作ったら、そこで終わりにしない。**CI がすべて成功し
 
 - QA を実行せずに PR を作る
 - NG を「既知の問題」として残したまま PR を作る（直すのが原則。直さないと決めるのはユーザー）
-- テスト・lint・カバレッジ・mutator の設定を変えてゲートを通す
+- テスト・lint・カバレッジの設定を変えてゲートを通す

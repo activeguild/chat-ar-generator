@@ -2,17 +2,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const ROOTS = ['src', 'scripts', 'mutators', '.claude/hooks'];
+export const ROOTS = ['src', 'scripts', '.claude/hooks'];
 
 const RULES: { pattern: RegExp; reason: string }[] = [
   {
     pattern: /\b(?:v8|c8|istanbul)\s+ignore\b/,
     reason: 'カバレッジの除外コメントは禁止です。テストを書いてください',
-  },
-  {
-    pattern: /\bmutator-disable\b|\bStryker\s+disable\b/,
-    reason:
-      'ミューテーションテストの無効化コメントは禁止です。テストを足すか、等価なら mutator accept を使ってください',
   },
   {
     pattern: /@ts-(?:expect-error|nocheck)\b/,

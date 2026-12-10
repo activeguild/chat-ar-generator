@@ -3,10 +3,10 @@
 ## 原則
 
 - **テストは必ず書く。カバレッジは常に 100%**（lines / functions / branches / statements）。`pnpm test:coverage` が閾値で落ちる
-- カバレッジは「実行された」ことしか示さない。期待値を検証できているかは mutator が確かめる。**差分の生存ミュータントは 0** にする（`pnpm mutation:diff`）
-- カバレッジ・ミューテーション・型チェックを無効化するコメント（`v8 ignore`、`mutator-disable`、`@ts-expect-error` など）と、`it.skip` / `it.only` は lint が落とす。`coverage.exclude` への追加など、テストを通すための設定変更もしない。どうしても実行できない行があるときはユーザーに相談する
+- カバレッジは「実行された」ことしか示さない。期待値まで検証できているかは、テストを書く人がアサーションで担保する
+- カバレッジ・型チェックを無効化するコメント（`v8 ignore`、`@ts-expect-error` など）と、`it.skip` / `it.only` は lint が落とす。`coverage.exclude` への追加など、テストを通すための設定変更もしない。どうしても実行できない行があるときはユーザーに相談する
 - テストは実装と同じディレクトリに `*.test.ts(x)` で置く
-- 対象はアプリ本体（`src/`）だけではない。品質ゲートを支える開発用コード（`scripts/`・`mutators/`・`.claude/hooks/`）も、同じくカバレッジ 100%・生存ミュータント 0 の対象。安全装置にテストが無いと、抜け穴があっても気づけない
+- 対象はアプリ本体（`src/`）だけではない。品質ゲートを支える開発用コード（`scripts/`・`.claude/hooks/`）も、同じくカバレッジ 100% の対象。安全装置にテストが無いと、抜け穴があっても気づけない
 
 ## 書き方
 
@@ -14,6 +14,8 @@
 - 非同期の関数は、成功だけでなく**失敗時の挙動**も必ず書く。例外を伝播させる関数は reject が呼び出し元へ届くことを、握りつぶす関数はその戻り値とログを固定する
 - ステータスコードだけ・存在確認だけのアサーションにしない。本文・表示内容・呼び出しの引数まで見る
 - 境界は両側を見る（ちょうど / +1 / -1）
+- 期待値に使う入力は、狙った分岐を本当に通るか確かめる（「sudo を含む別の単語」のつもりで `pseudo` と書いても `sudo` は含まれない）。実装を手で壊してテストが落ちるかを見るのが確実
+- `try { ... } catch { return null; }` のように失敗を握りつぶす関数は、失敗時の戻り値を呼び出し側が区別できる値にし、その値をテストで固定する（`.claude/hooks/tool-input.ts` は `{}` を返す）
 
 ## React（Vitest + Testing Library + jsdom）
 
@@ -31,13 +33,3 @@
 - `layout.tsx` のように `<html>` を返すものは、`react-dom/server` の `renderToStaticMarkup` で文字列にして確かめる（`render` は `<div>` の中に描画するため）
 - 非同期の Server Component（`async function Page()`）は Testing Library で描画できない。データを取る処理を関数に切り出して単体テストし、表示は QA で確かめる
 - `next/navigation` などのフックを使う部品は、`vi.mock('next/navigation', ...)` で差し替える
-
-## ミューテーションテスト（mutator）
-
-- 生存ミュータントは「テストが弱い」という指摘。**アサーションか入力を足して kill する**のが基本（手順は `mutation-test-loop` スキル）
-- どの入力でも観測できない等価ミュータントだけ、`pnpm exec mutator accept <key> --reason "<理由>"` で受け入れる。`mutator.accepted.json` はコミットする。「テストを書くのが面倒」は理由にならない
-- React hooks の依存配列は `mutators/react-hook-deps.ts` で対象外にしている（過不足は Biome の `useExhaustiveDependencies` が検査する）
-- ログ出力だけのコード（`console.*`）は mutator が自動で対象外にする
-- **テストの中で `vi.resetModules()` + 動的 import を使ってモジュールを読み直すと、トップレベルの定数（正規表現・Set など）のミュータントが検出されない**ことがある。関数のテストは通常の import で書き、読み直しは「読み込み時の副作用」を確かめるテストだけに使う
-- `try { ... } catch { return null; }` の `catch` は「空にしても結果が同じ」等価ミュータントになりやすい。失敗時の戻り値を、呼び出し側が区別できる値にする（`.claude/hooks/tool-input.ts` は `{}` を返し、空にすると呼び出し側が落ちる）
-- 期待値に使う入力は、狙った分岐を本当に通るか確かめる（「sudo を含む別の単語」のつもりで `pseudo` と書いても `sudo` は含まれない）。生存ミュータントを手で適用してテストが落ちるかを見るのが確実

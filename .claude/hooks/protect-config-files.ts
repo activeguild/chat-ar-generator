@@ -6,13 +6,10 @@ import { toolInput } from './tool-input.ts';
 const PROTECTED = [
   /(^|\/)vitest\.config\.ts$/,
   /(^|\/)biome\.json$/,
-  /(^|\/)mutator\.config\.ts$/,
-  /(^|\/)mutator\.accepted\.json$/,
   /(^|\/)tsconfig\.json$/,
   /(^|\/)package\.json$/,
   /(^|\/)next\.config\.ts$/,
   /(^|\/)vercel\.json$/,
-  /(^|\/)mutators\//,
   /(^|\/)scripts\//,
   /(^|\/)lint\//,
   /(^|\/)\.github\/workflows\//,

@@ -50,5 +50,4 @@
 
 - [ ] `pnpm lint` / `pnpm typecheck`
 - [ ] `pnpm test:coverage`（カバレッジ 100%）
-- [ ] `pnpm mutation:diff`（生存ミュータント 0）
 - [ ] `pnpm build`

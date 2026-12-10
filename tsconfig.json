@@ -30,7 +30,6 @@
     "src",
     "test",
     "scripts",
-    "mutators",
     ".claude/hooks",
     "*.ts",
     "next-env.d.ts",

@@ -12,7 +12,7 @@
 - 生成する AR ページ: three.js（単体で動く Web ページとして出力する）
 - データ: ローカルのフォルダ（`data/` にプロジェクトと履歴、`output/` に生成した AR ページ。どちらもコミットしない）。DB・外部ストレージ・エラー監視は未導入（入れるときは `/spec` で決める）
 - デプロイ: まだしない（ローカルで検証する）
-- 品質: Biome（lint + format）/ Vitest（カバレッジ 100%）/ mutator（ミューテーションテスト）/ gitleaks / Semgrep / pnpm audit
+- 品質: Biome（lint + format）/ Vitest（カバレッジ 100%）/ gitleaks / Semgrep / pnpm audit
 
 構成（予定）: チャット画面（A2UI）→ Route Handler → Anthropic API → AR ページを `output/` に生成。具体的な形は機能ごとに `/spec` で決める。
 
@@ -28,8 +28,7 @@
 | `test/`           | テストの共通セットアップ（`setup.ts`）                                                                         |
 | `scripts/`        | 検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）                          |
 | `lint/`           | Biome のプラグイン（`new Function` の検出）                                                                    |
-| `mutators/`       | mutator のプラグイン                                                                                           |
-| `.claude/hooks/`  | Claude Code のフック（破壊的コマンドの停止、品質ゲートの設定変更の確認、検証せずに終えるのを止める）           |
+| `.claude/hooks/`  | Claude Code のフック（破壊的コマンドの停止、品質ゲートの設定変更の確認、検証せずに終えるのを止める、PR を作ったらコードレビューを促す） |
 | `design.md`       | UI デザイン仕様（いまは雛形）。UI を触るときは必ず読む                                                         |
 | `docs/specs/`     | 機能要望から確定した仕様書（機能ごとに 1 ファイル。形は `README.md`、`pnpm lint` が検査する）                  |
 | `docs/learnings/` | 開発中の学び・気づき（1 件 1 ファイル。いつ書くか・昇格のしかたは `README.md`、形は `pnpm lint` が検査する）  |
@@ -44,8 +43,6 @@
 | `pnpm lint` / `pnpm lint:fix`      | Biome（+ `lint/*.grit`）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                   | `tsc --noEmit`                                                         |
 | `pnpm test` / `pnpm test:coverage` | Vitest。`test:coverage` は 100% 未満で失敗する                         |
-| `pnpm mutation:diff`               | `origin/main`（PR の向き先）との差分だけミューテーションテスト（生存 1 件で失敗） |
-| `pnpm mutation`                    | 全体のミューテーションテスト                                           |
 | `pnpm build`                       | 本番ビルド（`next build`。環境名とコミット SHA は `APP_ENVIRONMENT` / `APP_VERSION` で埋め込む） |
 
 ## ブランチと検証
@@ -89,14 +86,14 @@ CI・ワークフローを触るときは `.claude/rules/ci.md` も読む。
 
 0. **仕様**: 機能要望（機能の追加・振る舞いの変更）を受けたら、**頼まれなくても** `/spec` を実行する。不明点はユーザーに質問し、答えが出るまで実装に入らない。確定した仕様は `docs/specs/<name>.md` に残し、実装と同じ PR に入れる
 1. **実装**: 失敗するテストを先に書いてから実装する
-2. **検証**: `verify-completion` スキル（lint / typecheck / カバレッジ 100% / 差分の生存ミュータント 0 / build）
+2. **検証**: `verify-completion` スキル（lint / typecheck / カバレッジ 100% / build）
 3. **QA**: `/create-pr` が次を回す
    1. `/qa-plan` で QA チェックリストを作る（仕様から期待値を決め、その後で差分を見る）
    2. `/qa-run` でチェックリストを実際の画面・API で実行する
    3. NG（バグ）は**必ず直す**。根本原因を調べ、再現するテストを足してから直す
    4. 直したら 2 の検証をやり直し、**チェックリストを最初から全項目流し直す**。NG が 0 になるまで繰り返す
 4. **PR**: 実行結果つきのチェックリストを本文に貼って、`main` 向けのドラフト PR を作る
-5. **コードレビュー**: PR を作ったら `/code-review` を実行する（`/create-pr` の Step 7）。重大な指摘（`important`）は 3 と同じ原則で直し、0 になるまで流し直す。0 になるまでドラフトを外さない
+5. **コードレビュー**: PR を作ったら、ユーザーに確かめずに `/code-review` を実行する（`/create-pr` の Step 7。`/create-pr` を通さずに作ったときも、フックが促す）。重大な指摘（`important`）は 3 と同じ原則で直し、0 になるまで流し直す。0 になるまでドラフトを外さない
 6. **報告**: CI が通り、コードレビューの重大な指摘が 0 になったら、ドラフトを外してユーザーに報告する（`/create-pr` の Step 9）。`main` へのマージは人が行う
 
 作業の中で分かったこと（根本原因・QA の NG・レビューの `important`・3 回の失敗など）は、**頼まれなくても** `docs/learnings/` に 1 件足す。いつ書くか・どの PR に入れるか・昇格のしかたは `docs/learnings/README.md`。
@@ -109,7 +106,7 @@ PR を作る = 3 まで終わっている、という状態を保つ。QA を飛
 - **NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST** — テストを書いてから実装する
 - **NO FIXES WITHOUT ROOT-CAUSE INVESTIGATION** — 根本原因を特定してから直す（`systematic-debugging` スキル）
 - **NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE** — テスト・リンターを今実行した結果を見てから完了と言う
-- **NO CONFIG CHANGES TO PASS TESTS** — テストやゲートを通すために設定（カバレッジ閾値・lint ルール・mutator の対象など）を変えない
+- **NO CONFIG CHANGES TO PASS TESTS** — テストやゲートを通すために設定（カバレッジ閾値・lint ルールなど）を変えない
 - **STOP AFTER 3 FAILED ATTEMPTS** — 同じやり方で3回失敗したら、設計から見直してユーザーに相談する
 
 ## 禁止事項
