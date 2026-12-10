@@ -20,6 +20,7 @@
   1. `.claude/settings.json` の `permissions`（`deny` / `ask`。`allow` は QA の実行（`/qa-run`）に要る数件だけで、`*` で範囲を広げない。固定は `settings.test.ts`）と `sandbox`（Bash の書き込み先・ネットワークの制限。実行環境（Linux では bubblewrap）が無いと効かない）。`.claude/hooks/settings.test.ts` が、これらが無効化されていないことを固定する
   2. フック: `protect-config-files.ts`（保護対象の Edit / Write は確認を挟む。Bash は、`.claude` 配下の保護対象（フック・`settings.json`・`settings.local.json`・skills・agents・rules・検証の記録）・`CLAUDE.md`・`.claude` そのもののパスを含むときだけ確認する（引用符・`$'…'` の中のエスケープ・行継続・`//`・`..`・末尾の `/.` を挟んだ書き方、`.claude/*`、短いオプションの直後に続けたパスと、大文字・小文字の違いも同じパスとして見る）。ただし、コマンド全体が読み取りだけ（`read-only-command.ts` の許可リストのコマンドをつないだだけで、ファイルへのリダイレクト・展開が無い）なら確認しない。それ以外の保護対象への Bash の書き込みはローカルでは止めず、CI の `protected-files` で人が承認する。一覧は `protected-paths.ts` だけで管理）、`block-destructive-commands.ts`（破壊的コマンドの停止）、`require-verification.ts`（検証の実行記録が無いまま終えるのを止める）
   3. CI の `protected-files` ジョブ（保護対象の差分は人がラベルで承認するまで落とす）、ブランチ保護、CODEOWNERS
+- 保護対象（`.claude` 配下・`CLAUDE.md`）を読むだけのときは、Read / Grep を使う。Bash で読むなら `read-only-command.ts` の許可リストのコマンドだけをつなぐ（`cd`・`nproc` など許可リストの外のコマンドを 1 つでも混ぜると、全体が読み取りと判定されず、人に確認が出て作業が止まる）
 - 保護対象の設定を変える必要があるときは、確認を人に求めて承認を得てから変える。承認を取れないときは変えずに報告する
 - フックが動かないときの扱い: Bash のフックは exit 2 で Bash を止める（危険な操作を通さない）。Stop のフックは終われなくならないよう、node が起動できない場合だけ止めずに警告し、判定できなかった場合は【Stop フック障害】として 1 回止める
 - 検証の実行記録（`.claude/verification/`）は同じ権限のファイルで偽造できる。最終的な根拠は CI
