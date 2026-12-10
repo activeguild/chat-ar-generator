@@ -350,7 +350,7 @@ function AmbientFields({
         <>
           {ambient.colors.map((color, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-            <div key={i}>
+            <div key={i} className={styles.ambientColor}>
               <ColorField
                 label={`色 ${i + 1}`}
                 value={color}
