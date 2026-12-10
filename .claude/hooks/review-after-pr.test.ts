@@ -34,6 +34,15 @@ describe('review-after-pr', () => {
       'gh api -XPOST repos/o/r/pulls',
       'gh api repos/o/r/pulls -X post',
       'gh api repos/o/r/pulls -f title=x --jq .html_url',
+      'GH_REPO=o/r gh pr create',
+      'A=1 B=2 gh pr create',
+      'env GH_REPO=o/r gh pr create',
+      'command gh pr create',
+      '(gh pr create)',
+      'gh -R o/r pr create',
+      'gh --repo o/r pr create',
+      'gh --repo=o/r pr create',
+      'gh -R o/r --repo=o/r api repos/o/r/pulls -f title=x',
     ])('%s は PR の作成とみなす', (command) => {
       expect(createsPullRequest(bash(command))).toBe(true);
     });
@@ -58,6 +67,14 @@ describe('review-after-pr', () => {
       'gh apix repos/o/r/pulls -f title=x',
       'xgh api repos/o/r/pulls -f title=x',
       'gh api repos/o/r/pulls -fx',
+      'gh pr create --help',
+      'gh pr create -h',
+      'gh api repos/o/r/pulls -f title=x --help',
+      "cat <<'EOF' > a.sh\ngh pr create\nEOF",
+      'X=1 echo gh pr create',
+      'env',
+      'gh -R',
+      'gh --repo',
     ])('%s は PR の作成とみなさない', (command) => {
       expect(createsPullRequest(bash(command))).toBe(false);
     });

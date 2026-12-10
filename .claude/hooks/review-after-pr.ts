@@ -24,15 +24,36 @@ function createsByGhApi(tokens: string[]): boolean {
   return given === undefined ? tokens.some((token) => BODY_FLAGS.has(token)) : given === 'POST';
 }
 
+const PREFIXES = new Set(['env', 'command']);
+const REPO_FLAGS = new Set(['-R', '--repo']);
+const HELP_FLAGS = new Set(['--help', '-h']);
+
+/** `VAR=値`・env・command の前置きと、gh の直後の -R / --repo を読み飛ばし、gh のサブコマンド以降を返す */
+function ghArgs(tokens: string[]): string[] | undefined {
+  let start = 0;
+  while (/^\w+=/.test(tokens[start] ?? '') || PREFIXES.has(tokens[start] ?? '')) start += 1;
+  if (tokens[start] !== 'gh') return undefined;
+  let rest = tokens.slice(start + 1);
+  for (let head = rest[0]; head !== undefined; head = rest[0]) {
+    if (REPO_FLAGS.has(head)) rest = rest.slice(2);
+    else if (head.startsWith('--repo=')) rest = rest.slice(1);
+    else break;
+  }
+  return rest;
+}
+
 function createsByCommand(command: string): boolean {
-  return command.split(/&&|\|\||[;|\n]/).some((segment) => {
+  // heredoc の本文は実行されるコマンドではないので、<< より後ろは見ない
+  const [executed = ''] = command.split('<<');
+  return executed.split(/&&|\|\||[;|\n()]/).some((segment) => {
     const tokens = segment
       .trim()
       .split(/\s+/)
       .map((token) => token.replace(/^['"]|['"]$/g, ''));
-    if (tokens[0] !== 'gh') return false;
-    if (tokens[1] === 'pr') return tokens[2] === 'create';
-    return tokens[1] === 'api' && createsByGhApi(tokens);
+    const args = ghArgs(tokens);
+    if (args === undefined || args.some((token) => HELP_FLAGS.has(token))) return false;
+    if (args[0] === 'pr') return args[1] === 'create';
+    return args[0] === 'api' && createsByGhApi(args);
   });
 }
 
