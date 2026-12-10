@@ -485,6 +485,39 @@ describe('まとめた質問', () => {
       ).toEqual({ ok: true, text: '用途: 夜 / 子ども向け 屋外 夜\n雰囲気: お任せ\n機能: お任せ' });
     });
 
+    it('記述の長さは改行を空白にする前の長さで数える', () => {
+      // 改行を除くと 2000 文字以内でも、送った記述が 2001 文字以上なら断る
+      const text = `${'あ'.repeat(1000)}${'\n'.repeat(100)}${'い'.repeat(901)}`;
+      expect(text.length).toBe(2001);
+      expect(
+        formatAnswer(bundle, {
+          choices: [],
+          text: '',
+          parts: [{ choices: [], text }, empty, empty],
+        }),
+      ).toEqual({
+        ok: false,
+        error: '2000 文字以内で書いてください',
+      });
+    });
+
+    it('選択肢の文言に改行があっても、質問ごとに 1 行にする', () => {
+      const tricky = {
+        ...bundle,
+        parts: [
+          part('用途', { options: [{ label: '夜\n雰囲気: 明るい', value: 'night' }] }),
+          part('雰囲気'),
+        ],
+      };
+      expect(
+        formatAnswer(tricky, {
+          choices: [],
+          text: '',
+          parts: [{ choices: ['night'], text: '' }, empty],
+        }),
+      ).toEqual({ ok: true, text: '用途: 夜 雰囲気: 明るい\n雰囲気: お任せ' });
+    });
+
     it('1 つの質問で同じ選択肢を 2 回送ると形の誤り', () => {
       const multi = { ...bundle, parts: [part('a', { multiple: true }), part('b')] };
       expect(

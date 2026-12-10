@@ -545,8 +545,12 @@ describe('parseQuestion', () => {
     it('質問は 2〜4 個', () => {
       const parts = ['a', 'b', 'c', 'd', 'e'].map(part);
       expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 1) })).toBeNull();
-      expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 2) })).not.toBeNull();
-      expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 4) })).not.toBeNull();
+      expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 2) })?.parts).toEqual(
+        parts.slice(0, 2),
+      );
+      expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 4) })?.parts).toEqual(
+        parts.slice(0, 4),
+      );
       expect(parseQuestion('t', { ...bundle, questions: parts })).toBeNull();
       expect(parseQuestion('t', { ...bundle, questions: [] })).toBeNull();
     });
@@ -558,13 +562,19 @@ describe('parseQuestion', () => {
       });
       expect(parseQuestion('t', withFirst({ label: '' }))).toBeNull();
       expect(parseQuestion('t', withFirst({ label: 'あ'.repeat(21) }))).toBeNull();
-      expect(parseQuestion('t', withFirst({ label: 'あ'.repeat(20) }))).not.toBeNull();
+      expect(parseQuestion('t', withFirst({ label: 'あ'.repeat(20) }))?.parts?.[0]?.label).toBe(
+        'あ'.repeat(20),
+      );
       expect(parseQuestion('t', withFirst({ text: '' }))).toBeNull();
       expect(parseQuestion('t', withFirst({ text: 'あ'.repeat(201) }))).toBeNull();
-      expect(parseQuestion('t', withFirst({ text: 'あ'.repeat(200) }))).not.toBeNull();
+      expect(parseQuestion('t', withFirst({ text: 'あ'.repeat(200) }))?.parts?.[0]?.text).toBe(
+        'あ'.repeat(200),
+      );
       const nine = Array.from({ length: 9 }, (_, i) => ({ label: `${i}`, value: `${i}` }));
       expect(parseQuestion('t', withFirst({ options: nine }))).toBeNull();
-      expect(parseQuestion('t', withFirst({ options: nine.slice(1) }))).not.toBeNull();
+      expect(
+        parseQuestion('t', withFirst({ options: nine.slice(1) }))?.parts?.[0]?.options,
+      ).toEqual(nine.slice(1));
       expect(parseQuestion('t', withFirst({ multiple: 'yes' }))).toBeNull();
     });
 
@@ -581,6 +591,10 @@ describe('parseQuestion', () => {
       expect(
         parseQuestion('t', { ...bundle, questions: [part('用途'), part('用途 ')] }),
       ).toBeNull();
+    });
+
+    it('前置きの文が空白だけなら null', () => {
+      expect(parseQuestion('t', { ...bundle, text: '  ' })).toBeNull();
     });
 
     it('質問文が空白だけなら null', () => {
@@ -602,8 +616,9 @@ describe('parseQuestion', () => {
       const dead = { ...part('a'), options: [], allowText: false };
       expect(parseQuestion('t', { ...bundle, questions: [dead, part('b')] })).toBeNull();
       expect(
-        parseQuestion('t', { ...bundle, questions: [{ ...dead, allowText: true }, part('b')] }),
-      ).not.toBeNull();
+        parseQuestion('t', { ...bundle, questions: [{ ...dead, allowText: true }, part('b')] })
+          ?.parts?.[0],
+      ).toEqual({ ...dead, allowText: true });
     });
 
     it('前置きに選択肢・複数選択・自由記述を付けたもの、画像のカードと一緒のものは null', () => {

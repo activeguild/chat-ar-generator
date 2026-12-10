@@ -353,7 +353,8 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   if (!result.success) return null;
   const { text, options, multiple, allowText, image, questions } = result.data;
   if (questions !== undefined) {
-    const plain = options.length === 0 && !multiple && !allowText && image !== true;
+    const plain =
+      text.trim().length > 0 && options.length === 0 && !multiple && !allowText && image !== true;
     const labels = questions.map((q) => q.label.trim());
     if (!plain || !validLabels(labels) || !questions.every(answerable)) return null;
     const parts = questions.map(({ text, options, multiple, allowText }, i) => ({

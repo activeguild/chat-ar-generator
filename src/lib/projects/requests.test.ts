@@ -50,7 +50,10 @@ describe('parseMessageRequest', () => {
     const part = { choices: [], text: '' };
     // 質問の数との食い違いは formatAnswer が「回答の形」として見る
     expect(parseMessageRequest({ ...answer, parts: Array(11).fill(part) })).toBeNull();
-    expect(parseMessageRequest({ ...answer, parts: Array(10).fill(part) })).not.toBeNull();
+    expect(parseMessageRequest({ ...answer, parts: Array(10).fill(part) })).toEqual({
+      ...answer,
+      parts: Array(10).fill(part),
+    });
     expect(
       parseMessageRequest({ ...answer, parts: [{ ...part, choices: Array(101).fill('a') }] }),
     ).toBeNull();
@@ -62,7 +65,7 @@ describe('parseMessageRequest', () => {
     ).toBeNull();
     expect(
       parseMessageRequest({ ...answer, parts: [{ ...part, text: 'a'.repeat(100_000) }] }),
-    ).not.toBeNull();
+    ).toEqual({ ...answer, parts: [{ ...part, text: 'a'.repeat(100_000) }] });
     expect(parseMessageRequest({ ...answer, parts: [{ ...part, extra: 1 }] })).toBeNull();
     expect(parseMessageRequest({ ...answer, parts: [{ choices: [] }] })).toBeNull();
   });

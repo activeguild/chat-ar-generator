@@ -182,11 +182,11 @@ function formatBundle(
   }
   const texts: string[] = [];
   for (const [i, part] of parts.entries()) {
-    const { choices, text } = given[i] as AnswerPart;
-    // 1 つの質問の答えは 1 行にする（改行を残すと、続きの行がどの質問の答えか分からなくなる）
-    const result = formatPart(part, { choices, text: text.replace(/\s*[\r\n]+\s*/g, ' ') });
+    const result = formatPart(part, given[i] as AnswerPart);
     if (!result.ok) return result;
-    texts.push(result.text);
+    // 1 つの質問の答えは 1 行にする（記述や選択肢の文言の改行を残すと、続きの行がどの質問の答えか分からなくなる）。
+    // 長さの上限は送られた記述で見るため、formatPart の後で置き換える
+    texts.push(result.text.replace(/\s*[\r\n]+\s*/g, ' '));
   }
   if (texts.every((t) => t.length === 0)) return { ok: false, error: ANSWER_MESSAGES.empty };
   const lines = parts.map((part, i) => `${part.label}: ${texts[i] || LEFT_TO_CLAUDE}`);
