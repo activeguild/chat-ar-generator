@@ -13,10 +13,11 @@ const restOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight - el.scrol
 // display: none（たたんだチャット）の要素は箱を持たない。高さ 0 だけでは、ウィンドウが低くて潰れたときと区別できない
 const isHidden = (el: HTMLElement) => el.getClientRects().length === 0;
 
-// 張り付いている間は位置をこちらで決めるので、ブラウザの scroll anchoring を止める（止めないと、項目が足されたときに
-// ブラウザが先に一番下へ動かし、なめらかに送れない）。外れている間は、上の項目が伸びても見えている項目を保つために使う
+// 張り付いている間は data-pinned を付ける。呼び出し側の CSS は、欄がスクロールする幅でだけ、これで scroll anchoring を
+// 止める（止めないと、項目が足されたときにブラウザが先に一番下へ動かし、なめらかに送れない）。
+// 外れている間は、上の項目が伸びても見えている項目を保つために anchoring を使う
 const anchorUnlessPinned = (el: HTMLElement, pinned: boolean) => {
-  el.style.overflowAnchor = pinned ? 'none' : '';
+  el.toggleAttribute('data-pinned', pinned);
 };
 
 /** 会話の欄に付ける props */
@@ -109,7 +110,13 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
   // 描画の前に位置を決める（開いた直後に一番上が一瞬見えないように）
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el === null || count === null) return;
+    if (el === null || count === null) {
+      // 会話の欄が消えたら、次に出たときは開いたときとして扱う
+      shown.current = null;
+      pinned.current = true;
+      animating.current = false;
+      return;
+    }
     for (const item of Array.from(el.children).slice(shown.current ?? 0)) {
       observer.current?.observe(item);
     }
@@ -118,11 +125,17 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
     if (before !== undefined && top !== lastTop.current) {
       // 位置が変わったのに scroll がまだ届いていない（ユーザーの操作と同じフレームで項目が足された・
       // 答えたカードが縮んで位置が丸められた）。前からあった最後の項目の下端で、足された項目を除いた残りを測る
+      // onScroll と同じく、外すのは上へ動いたときだけ（下へは、こちらの送りが進んだだけのこともある）
       const rest = before.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
-      pinned.current = rest <= NEAR_BOTTOM_PX;
-      anchorUnlessPinned(el, pinned.current);
-      if (!pinned.current && animating.current) el.scrollTo({ top, behavior: 'instant' });
-      animating.current = false;
+      if (top < lastTop.current && rest > NEAR_BOTTOM_PX) {
+        pinned.current = false;
+        anchorUnlessPinned(el, false);
+        if (animating.current) el.scrollTo({ top, behavior: 'instant' });
+        animating.current = false;
+      } else if (rest <= NEAR_BOTTOM_PX) {
+        pinned.current = true;
+        anchorUnlessPinned(el, true);
+      }
       lastTop.current = top;
     }
     if (shown.current === null) {

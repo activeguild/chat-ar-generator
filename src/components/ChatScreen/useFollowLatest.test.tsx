@@ -90,6 +90,33 @@ describe('useFollowLatest', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
+    it('会話の欄が一度消えて（読み込み直し・別のプロジェクト）また出たら、開いたときと同じく一番下を瞬時に出す', () => {
+      const { rerender } = render(<List count={30} />);
+      // なめらかに送っている途中に、上へ戻して外れた
+      add(rerender, 31, 1200);
+      scrolledTo(200);
+      rerender(<List count={null} />);
+      box.scrollHeight = 1000;
+      rerender(<List count={5} />);
+      expect(box.scrollTop).toBe(700);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(list()).toHaveAttribute('data-pinned');
+      expect(resize.observed).toEqual(expect.arrayContaining(Array.from(list().children)));
+      // 張り付いているので、次の項目に追従する
+      add(rerender, 6, 1200);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1200, behavior: 'smooth' });
+    });
+
+    it('なめらかに送っている途中に会話の欄が消えて、また出たときも、一番下を瞬時に出す', () => {
+      const { rerender } = render(<List count={30} />);
+      add(rerender, 31, 1200);
+      rerender(<List count={null} />);
+      box.scrollHeight = 1000;
+      rerender(<List count={5} />);
+      expect(box.scrollTop).toBe(700);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
     it('ResizeObserver の無い環境でも、開いたら一番下を出し、足された項目に追従する', () => {
       vi.stubGlobal('ResizeObserver', undefined);
       const { rerender, unmount } = render(<List count={30} />);
@@ -109,24 +136,24 @@ describe('useFollowLatest', () => {
   });
 
   describe('張り付いている間', () => {
-    it('張り付いている間だけブラウザの scroll anchoring を止め、外れたら戻し、張り付き直したら止める', () => {
+    it('張り付いている間だけ会話の欄に data-pinned を付け（scroll anchoring を止めるため）、外れたら外し、張り付き直したら付ける', () => {
       render(<List count={30} />);
-      expect(list().style.overflowAnchor).toBe('none');
+      expect(list()).toHaveAttribute('data-pinned');
       scrolledTo(200);
-      expect(list().style.overflowAnchor).toBe('');
+      expect(list()).not.toHaveAttribute('data-pinned');
       scrolledTo(650);
-      expect(list().style.overflowAnchor).toBe('none');
+      expect(list()).toHaveAttribute('data-pinned');
     });
 
-    it('scroll が届く前に項目が足されて外れたとき・たたんで開き直して張り付いたときも、scroll anchoring を切り替える', () => {
+    it('scroll が届く前に項目が足されて外れたとき・たたんで開き直して張り付いたときも、data-pinned を切り替える', () => {
       const { rerender } = render(<List count={30} />);
       box.scrollTop = 200;
       oldItemsEndBelowBy(500);
       add(rerender, 31, 1200);
-      expect(list().style.overflowAnchor).toBe('');
+      expect(list()).not.toHaveAttribute('data-pinned');
       collapse();
       expand();
-      expect(list().style.overflowAnchor).toBe('none');
+      expect(list()).toHaveAttribute('data-pinned');
     });
 
     it('会話の欄の大きさが変わったら（保存した幅に戻る・待ち表示で縮む など）、一番下へ瞬時に置き直す', () => {
@@ -274,6 +301,18 @@ describe('useFollowLatest', () => {
         expect(box.scrollTop).toBe(1100);
         expect(scrollTo).toHaveBeenCalledTimes(1);
       }
+    });
+
+    it('なめらかに送っている途中で、その scroll が届く前に次の項目が足されても（下向き）、外れずに送り続ける', () => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1500);
+      // こちらの送りで位置は 750 まで進んだが、scroll はまだ届いていない。前からあった項目は一番下まで 450px
+      box.scrollTop = 750;
+      oldItemsEndBelowBy(450);
+      add(rerender, 4, 1800);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1800, behavior: 'smooth' });
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(list()).toHaveAttribute('data-pinned');
     });
 
     it('送っている途中に次の項目が足されても、張り付いたまま追従する', () => {
