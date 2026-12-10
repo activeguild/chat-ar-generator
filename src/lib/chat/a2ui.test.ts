@@ -97,7 +97,6 @@ describe('buildQuestionMessages', () => {
       options: [
         { label: '季節の風景：雪が舞う冬の景色', value: 'seasonal' },
         { label: '宝探し：会場で隠れたものを探す', value: 'treasureHunt' },
-        { label: 'ほかの形で', value: 'other' },
       ],
     };
     const update = buildQuestionMessages(presets)[1] as {
@@ -120,6 +119,17 @@ describe('buildQuestionMessages', () => {
       component: 'Text',
       text: `元にした事例\n- 季節の風景: ${seasonal?.examples}\n- 宝探し: ${hunt?.examples}`,
     });
+  });
+
+  it('プリセットでない選択肢が混ざった質問には、元にした事例を添えない（提案の質問ではないため。決定 125）', () => {
+    const mixed: Question = {
+      ...question,
+      options: [
+        { label: '紙吹雪と花火（お祝いの形）', value: 'celebration' },
+        { label: '紙吹雪だけ', value: 'confettiOnly' },
+      ],
+    };
+    expect(JSON.stringify(buildQuestionMessages(mixed))).not.toContain('元にした事例');
   });
 
   it('プリセットの選択肢が無ければ事例を出さない', () => {

@@ -31,11 +31,10 @@ function answerFields(
   }
   // プリセットを選ぶ質問には、元にした事例をこちらで添える。Claude の文（200 文字・選択肢 40 文字）に
   // 任せると、返答によって事例が付いたり付かなかったりするため。
-  // まとめた質問には添えない（プリセットはその答えを見て次の 1 問で提案する。用途の選択肢の値が偶然同じでも出さない）
-  const presets = withExamples
-    ? q.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value))
-    : [];
-  if (presets.length > 0) {
+  // 提案の質問は選択肢がすべてプリセット。まとめた質問や、プリセットでない選択肢が混ざった質問には
+  // 添えない（値が偶然プリセットと同じでも、提案ではない質問に事例が出ると紛らわしい）
+  const presets = q.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value));
+  if (withExamples && presets.length > 0 && presets.length === q.options.length) {
     parts.push({
       id: `examples${suffix}`,
       component: 'Text',
