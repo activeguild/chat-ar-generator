@@ -276,29 +276,130 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
   });
 
-  it('会話のあるプロジェクトを開くと、会話の欄の一番下を出し、足された返答に追従する', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    vi.mocked(sendMessage).mockResolvedValue(
-      project({
-        timeline: [
-          ...started.timeline,
-          { kind: 'user', text: 'こんばんは' },
-          { kind: 'assistant', text: 'どうも' },
-        ],
-        pendingQuestion: question,
-      }),
-    );
-    render(<ChatScreen projectId="p1" />);
-    const timeline = await screen.findByRole('list', { name: '会話' });
-    expect(within(timeline).getByText('質問カード:時間帯は？')).toBeInTheDocument();
-    expect(scroll.box.scrollTop).toBe(1000);
-    expect(scroll.scrollTo).not.toHaveBeenCalled();
+  describe('会話の欄のスクロール', () => {
+    const replied = project({
+      timeline: [
+        ...started.timeline,
+        { kind: 'user', text: 'こんばんは' },
+        { kind: 'assistant', text: 'どうも' },
+      ],
+      pendingQuestion: question,
+    });
+    const timeline = () => screen.getByRole('list', { name: '会話' });
+    /** 会話の欄をユーザーがスクロールする */
+    const userScrollTo = (top: number) => {
+      scroll.box.scrollTop = top;
+      fireEvent.scroll(timeline());
+    };
+    const sendText = async (text: string) => {
+      await userEvent.type(screen.getByLabelText('メッセージ'), text);
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    };
 
-    scroll.box.scrollHeight = 1400;
-    await userEvent.type(screen.getByLabelText('メッセージ'), 'こんばんは');
-    await userEvent.click(screen.getByRole('button', { name: '送信' }));
-    await screen.findByText('どうも');
-    expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1400, behavior: 'smooth' });
+    it('会話のあるプロジェクトを開くと、会話の欄の一番下を瞬時に出し、足された返答になめらかに追従する', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      // 返答の 2 項目が足されると高さが 1400 になる
+      vi.mocked(sendMessage).mockImplementation(async () => {
+        scroll.box.scrollHeight = 1400;
+        return replied;
+      });
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+      expect(scroll.box.scrollTop).toBe(1000);
+      expect(scroll.scrollTo).not.toHaveBeenCalled();
+
+      await sendText('こんばんは');
+      await screen.findByText('どうも');
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1400, behavior: 'smooth' });
+      expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline());
+    });
+
+    it('送信を始めた時点で一番下付近なら、「考えています…」で会話の欄が縮んでも返答に追従する', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      const reply = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+      // 一番下から 50px 上
+      userScrollTo(650);
+      await sendText('こんばんは');
+      expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
+      // 会話の欄が縮み、残りが 100px になった
+      scroll.box.clientHeight = 250;
+      reply.resolve(replied);
+      await screen.findByText('どうも');
+      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('上を読んでいる間に送信しても、表示位置を動かさない', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      vi.mocked(sendMessage).mockResolvedValue(replied);
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+      userScrollTo(200);
+      await sendText('こんばんは');
+      await screen.findByText('どうも');
+      expect(scroll.scrollTo).not.toHaveBeenCalled();
+      expect(scroll.box.scrollTop).toBe(200);
+    });
+
+    it('送信が失敗して会話にエラーの項目が足されたときも、一番下へ送る', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      vi.mocked(sendMessage).mockResolvedValue(
+        project({
+          timeline: [...started.timeline, { kind: 'error', text: '返答を受け取れませんでした' }],
+          needsRetry: true,
+        }),
+      );
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+      await sendText('こんばんは');
+      await screen.findByText('返答を受け取れませんでした');
+      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('処理中の取り直しで足された項目は、足される直前の位置で追従するかを決める', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const waitingProject = project({ ...started, waiting: true });
+      vi.mocked(fetchProject)
+        .mockResolvedValueOnce(waitingProject)
+        // 項目数が変わらない取り直し
+        .mockResolvedValueOnce(waitingProject)
+        .mockResolvedValueOnce(
+          project({
+            ...waitingProject,
+            timeline: [...started.timeline, { kind: 'notice', text: '1 つ目' }],
+          }),
+        )
+        .mockResolvedValueOnce(
+          project({
+            ...started,
+            timeline: [
+              ...started.timeline,
+              { kind: 'notice', text: '1 つ目' },
+              { kind: 'notice', text: '2 つ目' },
+            ],
+          }),
+        );
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('status');
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+      expect(scroll.scrollTo).not.toHaveBeenCalled();
+
+      // 一番下を見ている
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await screen.findByText('1 つ目');
+      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+
+      // 一番下に着いた後、上を読む
+      userScrollTo(700);
+      userScrollTo(200);
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await screen.findByText('2 つ目');
+      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
   });
 
   it('開始が断られたプロジェクト（会話はエラーだけ）も、開始を送り直さない', async () => {

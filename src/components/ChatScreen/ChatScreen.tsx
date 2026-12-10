@@ -102,9 +102,17 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
 
 export function ChatScreen({ projectId }: { projectId: string }) {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
+  const timeline = useFollowLatest<HTMLOListElement>(
+    load.phase === 'ready' ? load.project.timeline.length : null,
+  );
+  const { snapshot, hold, release } = timeline;
+  // 項目が足されたら追従するかを、描き変える前の位置で決める
   const setProject = useCallback(
-    (project: ProjectView) => setLoad({ phase: 'ready', project }),
-    [],
+    (project: ProjectView) => {
+      snapshot();
+      setLoad({ phase: 'ready', project });
+    },
+    [snapshot],
   );
   const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -120,9 +128,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   } | null>(null);
   const [editHidden, setEditHidden] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
-  const timeline = useFollowLatest<HTMLOListElement>(
-    load.phase === 'ready' ? load.project.timeline.length : null,
-  );
   // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
   const inFlight = useRef(false);
 
@@ -130,6 +135,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     async (work: () => Promise<void>) => {
       if (inFlight.current) return;
       inFlight.current = true;
+      // 「考えています…」が出て会話の欄が縮む前の位置で、返答に追従するかを決める
+      hold();
       setBusy(true);
       setError(null);
       try {
@@ -151,10 +158,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         setError(messageOf(cause));
       } finally {
         inFlight.current = false;
+        release();
         setBusy(false);
       }
     },
-    [projectId, setProject],
+    [projectId, setProject, hold, release],
   );
 
   const send = useCallback(
@@ -286,6 +294,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const confirmEditor = async (target: EditTarget, config: Ar360Config, baseVersion: number) => {
     if (inFlight.current) return;
     inFlight.current = true;
+    hold();
     setBusy(true);
     setError(null);
     setEditError(null);
@@ -314,6 +323,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setEditHidden(false);
     } finally {
       inFlight.current = false;
+      release();
       setBusy(false);
     }
   };
