@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { Ar360ConfigSchema, IMAGE_FILE } from '../ar360/config.ts';
+import { validLabels } from './questionLabels.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 import { EMPTY_USAGE } from './usage.ts';
 
@@ -27,13 +28,33 @@ export type ProjectRecord = ProjectData & {
   sendStart: SendStart | null;
 };
 
+const OptionsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
+
 const QuestionSchema = z.object({
   id: z.string(),
   text: z.string(),
-  options: z.array(z.object({ label: z.string(), value: z.string() })),
+  options: OptionsSchema,
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean(),
+  // Claude から受け付けるときと同じ形（2〜4 個・見出し 1〜20 文字で、改行・コロンを含まず重ならない）。外れたものは答えられないカードになる
+  parts: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(20),
+        text: z.string(),
+        options: OptionsSchema,
+        multiple: z.boolean(),
+        allowText: z.boolean(),
+      }),
+    )
+    .min(2)
+    .max(4)
+    .refine(
+      (parts) =>
+        parts.every((p) => p.label === p.label.trim()) && validLabels(parts.map((p) => p.label)),
+    )
+    .optional(),
 });
 
 const TimelineItemSchema = z.discriminatedUnion('kind', [

@@ -40,7 +40,7 @@ describe('TOOLS', () => {
       {
         name: 'ask_user',
         description:
-          'ユーザーに質問を 1 つ出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
+          'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
         input_schema: {
           type: 'object',
           properties: {
@@ -60,7 +60,37 @@ describe('TOOLS', () => {
             image: {
               type: 'boolean',
               description:
-                '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする',
+                '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+            },
+            questions: {
+              type: 'array',
+              description:
+                'まとめた質問（2〜4 個、見出しは重ねない）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
+              items: {
+                type: 'object',
+                properties: {
+                  label: {
+                    type: 'string',
+                    description:
+                      '見出し（20 文字以内。改行とコロンは使わない。回答の行の頭に付く）',
+                  },
+                  text: { type: 'string', description: '質問文（200 文字以内）' },
+                  options: {
+                    type: 'array',
+                    description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+                    items: {
+                      type: 'object',
+                      properties: { label: { type: 'string' }, value: { type: 'string' } },
+                      required: ['label', 'value'],
+                      additionalProperties: false,
+                    },
+                  },
+                  multiple: { type: 'boolean', description: '複数選択できるか' },
+                  allowText: { type: 'boolean', description: '自由記述欄を出すか' },
+                },
+                required: ['label', 'text', 'options', 'multiple', 'allowText'],
+                additionalProperties: false,
+              },
             },
           },
           required: ['text', 'options', 'multiple', 'allowText'],
@@ -351,15 +381,43 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain('「画像を添付」');
     expect(SYSTEM_PROMPT).not.toContain('360 度画像を添付');
     expect(SYSTEM_PROMPT).toContain(
-      '3. 背景・オブジェクト・並べ方・LP・体験中の画面は、それぞれ**方向性を言葉で提案し',
+      '4. 背景・オブジェクト・並べ方・LP・体験中の画面は、それぞれ**方向性を言葉で提案し',
     );
+  });
+
+  it('最初は土台をまとめた質問で聞き、その後は 1 問ずつ聞かせる', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '最初の ask_user は、questions で次の 4 問をちょうど 1 問ずつ、この見出しでまとめて聞く（分けたり、別の項目に差し替えたりしない）',
+    );
+    expect(SYSTEM_PROMPT).toContain('- 見出し「用途」: どんな体験にしたいか（用途・テーマ）');
+    expect(SYSTEM_PROMPT).toContain(
+      '- 見出し「雰囲気」: 背景の方向性（雰囲気・時間帯・色）。雰囲気と背景は 1 問にまとめる',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく）。複数選択にする',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',
+    );
+    expect(SYSTEM_PROMPT).toContain('その後は ask_user で 1 つずつ確かめる');
+    // 機能は最初のカードで聞いたので、後からは聞き直さず調整だけにする
+    expect(SYSTEM_PROMPT).toContain(
+      '- 体験の機能は最初のカードの答えで決め、聞き直さない。体験の目的に合わせて足す・外すほうがよいときだけ提案する',
+    );
+    expect(SYSTEM_PROMPT).not.toContain(
+      '- 体験の機能（見つけるゲーム・立体音響・花火・歩いて近づく）。全部を順に聞かず',
+    );
+    expect(SYSTEM_PROMPT).toContain('「お任せ」');
+    expect(SYSTEM_PROMPT).not.toContain('ask_user で 1 つずつヒアリングする');
   });
 
   it('LP・並べ方・画面の部品は決まった形を押しつけず、体験の目的から提案させる', () => {
     expect(SYSTEM_PROMPT).toContain(
       'LP のデザイン、オブジェクトの並べ方、体験中の画面の部品は決まった形が無く、ユーザーの体験の目的に合わせて一から提案して決めます。',
     );
-    expect(SYSTEM_PROMPT).toContain('全部を順に聞かず、体験の目的に合うものだけ提案する');
     expect(SYSTEM_PROMPT).toContain('体験に要るものだけ出す');
     expect(SYSTEM_PROMPT).not.toContain('ぐるっと囲むように');
     expect(START_MESSAGE).toBe('360 度 AR のページを作りたいです。ヒアリングを始めてください。');
@@ -450,5 +508,124 @@ describe('parseQuestion', () => {
     ).not.toBeNull();
     expect(parseQuestion('t', { ...input, multiple: 'no' })).toBeNull();
     expect(parseQuestion('t', null)).toBeNull();
+  });
+  describe('まとめた質問', () => {
+    const part = (label: string) => ({
+      label,
+      text: `${label}は？`,
+      options: [{ label: '夜', value: 'night' }],
+      multiple: false,
+      allowText: true,
+    });
+    const bundle = {
+      text: 'まず土台を教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      questions: [part('用途'), part('雰囲気')],
+    };
+
+    it('questions を渡すと、前置きの文と質問の並びを持つ質問にする', () => {
+      expect(parseQuestion('t', bundle)).toEqual({
+        id: 't',
+        text: 'まず土台を教えてください',
+        options: [],
+        multiple: false,
+        allowText: false,
+        image: false,
+        parts: [part('用途'), part('雰囲気')],
+      });
+      expect(parseQuestion('t', { ...bundle, image: false })?.parts).toHaveLength(2);
+    });
+
+    it('1 問の質問には parts を付けない', () => {
+      expect(parseQuestion('t', input)).not.toHaveProperty('parts');
+    });
+
+    it('質問は 2〜4 個', () => {
+      const parts = ['a', 'b', 'c', 'd', 'e'].map(part);
+      expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 1) })).toBeNull();
+      expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 2) })?.parts).toEqual(
+        parts.slice(0, 2),
+      );
+      expect(parseQuestion('t', { ...bundle, questions: parts.slice(0, 4) })?.parts).toEqual(
+        parts.slice(0, 4),
+      );
+      expect(parseQuestion('t', { ...bundle, questions: parts })).toBeNull();
+      expect(parseQuestion('t', { ...bundle, questions: [] })).toBeNull();
+    });
+
+    it('見出しは 1〜20 文字、質問文は 1〜200 文字、選択肢は 8 個まで', () => {
+      const withFirst = (p: object) => ({
+        ...bundle,
+        questions: [{ ...part('a'), ...p }, part('b')],
+      });
+      expect(parseQuestion('t', withFirst({ label: '' }))).toBeNull();
+      expect(parseQuestion('t', withFirst({ label: 'あ'.repeat(21) }))).toBeNull();
+      expect(parseQuestion('t', withFirst({ label: 'あ'.repeat(20) }))?.parts?.[0]?.label).toBe(
+        'あ'.repeat(20),
+      );
+      expect(parseQuestion('t', withFirst({ text: '' }))).toBeNull();
+      expect(parseQuestion('t', withFirst({ text: 'あ'.repeat(201) }))).toBeNull();
+      expect(parseQuestion('t', withFirst({ text: 'あ'.repeat(200) }))?.parts?.[0]?.text).toBe(
+        'あ'.repeat(200),
+      );
+      const nine = Array.from({ length: 9 }, (_, i) => ({ label: `${i}`, value: `${i}` }));
+      expect(parseQuestion('t', withFirst({ options: nine }))).toBeNull();
+      expect(
+        parseQuestion('t', withFirst({ options: nine.slice(1) }))?.parts?.[0]?.options,
+      ).toEqual(nine.slice(1));
+      expect(parseQuestion('t', withFirst({ multiple: 'yes' }))).toBeNull();
+    });
+
+    it('見出しは前後の空白を除いて受け付け、空白だけ・改行・コロンを含むものは null', () => {
+      const withFirst = (p: object) => ({
+        ...bundle,
+        questions: [{ ...part('a'), ...p }, part('b')],
+      });
+      expect(parseQuestion('t', withFirst({ label: ' 用途 ' }))?.parts?.[0]?.label).toBe('用途');
+      for (const label of [' ', '　', '用途\n雰囲気', '用途\r雰囲気', '用途:', '用途：']) {
+        expect(parseQuestion('t', withFirst({ label }))).toBeNull();
+      }
+      // 前後の空白を除いて同じなら重複
+      expect(
+        parseQuestion('t', { ...bundle, questions: [part('用途'), part('用途 ')] }),
+      ).toBeNull();
+    });
+
+    it('前置きの文が空白だけなら null', () => {
+      expect(parseQuestion('t', { ...bundle, text: '  ' })).toBeNull();
+    });
+
+    it('質問文が空白だけなら null', () => {
+      const withFirst = (p: object) => ({
+        ...bundle,
+        questions: [{ ...part('a'), ...p }, part('b')],
+      });
+      expect(parseQuestion('t', withFirst({ text: '  ' }))).toBeNull();
+    });
+
+    it('同じ見出しの質問を含むなら null', () => {
+      expect(parseQuestion('t', { ...bundle, questions: [part('用途'), part('用途')] })).toBeNull();
+      expect(
+        parseQuestion('t', { ...bundle, questions: [part('用途'), part('雰囲気'), part('用途')] }),
+      ).toBeNull();
+    });
+
+    it('選択肢も自由記述も無い質問を含むなら null', () => {
+      const dead = { ...part('a'), options: [], allowText: false };
+      expect(parseQuestion('t', { ...bundle, questions: [dead, part('b')] })).toBeNull();
+      expect(
+        parseQuestion('t', { ...bundle, questions: [{ ...dead, allowText: true }, part('b')] })
+          ?.parts?.[0],
+      ).toEqual({ ...dead, allowText: true });
+    });
+
+    it('前置きに選択肢・複数選択・自由記述を付けたもの、画像のカードと一緒のものは null', () => {
+      expect(parseQuestion('t', { ...bundle, options: input.options })).toBeNull();
+      expect(parseQuestion('t', { ...bundle, multiple: true })).toBeNull();
+      expect(parseQuestion('t', { ...bundle, allowText: true })).toBeNull();
+      expect(parseQuestion('t', { ...bundle, image: true })).toBeNull();
+    });
   });
 });

@@ -2,14 +2,26 @@ import type { Ar360Config } from '../ar360/config';
 
 export type QuestionOption = { label: string; value: string };
 
+/** まとめた質問の 1 つ。label は回答の行の頭に付く見出し */
+export type QuestionPart = {
+  label: string;
+  text: string;
+  options: QuestionOption[];
+  multiple: boolean;
+  allowText: boolean;
+};
+
 export type Question = {
   id: string;
+  /** まとめた質問（parts がある）では前置きの文 */
   text: string;
   options: QuestionOption[];
   multiple: boolean;
   allowText: boolean;
   /** 画像のアップロードのカードとして出す（選択肢は「画像を使わない」だけ） */
   image: boolean;
+  /** まとめた質問（2〜4 個）。このときは options が空で、multiple・allowText・image は false */
+  parts?: QuestionPart[];
 };
 
 export type TimelineItem =

@@ -85,6 +85,9 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
         <Speaker published={item.published}>
           <div className={`${styles.bubble} ${styles.assistant}`}>
             <p className={styles.questionText}>{item.question.text}</p>
+            {item.question.parts !== undefined && (
+              <p className={styles.meta}>{item.question.parts.map((p) => p.label).join(' / ')}</p>
+            )}
             {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
           </div>
         </Speaker>
@@ -247,7 +250,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   const onAnswer = (answer: Answer) => {
     // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
-    if (answer.text.length > MAX_TEXT_LENGTH) {
+    const texts = [answer.text, ...(answer.parts ?? []).map((p) => p.text)];
+    if (texts.some((t) => t.length > MAX_TEXT_LENGTH)) {
       setError(TEXT_TOO_LONG);
       return;
     }

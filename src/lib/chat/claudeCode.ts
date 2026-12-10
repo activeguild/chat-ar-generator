@@ -23,7 +23,14 @@ import {
 import { editBubble, editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
-import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
+import {
+  ASK_USER,
+  BAD_QUESTION,
+  parseQuestion,
+  QuestionInput,
+  SET_AR_CONFIG,
+  TOOLS,
+} from './tools';
 
 /**
  * 手元にインストールした Claude Code（ログイン中のアカウント）を通して会話を進める経路。
@@ -63,8 +70,6 @@ export const CLAUDE_CODE_MESSAGES = {
 } as const;
 
 const ASKED = '質問を画面に出しました。ユーザーの回答は次のメッセージで届きます。';
-const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。';
 const ONE_QUESTION = '1 回の返答で出せる質問は 1 つだけです。';
 const AUTH_ERRORS = new Set(['authentication_failed', 'oauth_org_not_allowed']);
 
@@ -73,7 +78,9 @@ const ok = (text: string): ToolResult => ({ content: [{ type: 'text', text }] })
 const error = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
 
 function answerPrompt(question: Question, answer: string): string {
-  return `質問「${question.text}」への回答: ${answer}`;
+  // まとめた質問の回答は「見出し: 答え」の行の並びなので、前置きの後で改行する
+  const separator = question.parts === undefined ? ' ' : '\n';
+  return `質問「${question.text}」への回答:${separator}${answer}`;
 }
 
 /** 保留中の質問への回答を記録して、質問を閉じる。回答しなかったときは answer を null のままにする */

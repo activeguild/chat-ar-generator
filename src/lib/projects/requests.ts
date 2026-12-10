@@ -17,6 +17,18 @@ const MessageRequestSchema = z.discriminatedUnion('kind', [
       // ここでは極端に大きい本文だけを断る
       choices: z.array(z.string().max(1000)).max(100),
       text: z.string().max(100_000),
+      // まとめた質問への質問ごとの回答。質問の数との食い違いも formatAnswer が見る
+      parts: z
+        .array(
+          z
+            .object({
+              choices: z.array(z.string().max(1000)).max(100),
+              text: z.string().max(100_000),
+            })
+            .strict(),
+        )
+        .max(10)
+        .optional(),
     })
     .strict(),
 ]);

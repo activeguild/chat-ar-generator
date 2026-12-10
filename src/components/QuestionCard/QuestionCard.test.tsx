@@ -28,6 +28,14 @@ vi.mock('@a2ui/react', async (importOriginal) => {
           >
             送信
           </button>
+          <button
+            type="button"
+            onClick={() =>
+              send({ questionId: 'toolu_1', parts: [{ choices: ['night'], text: ' 森 ' }] })
+            }
+          >
+            まとめて送信
+          </button>
           <button type="button" onClick={() => send({ questionId: 1 })}>
             壊れた送信
           </button>
@@ -68,6 +76,20 @@ describe('QuestionCard', () => {
         questionId: 'toolu_1',
         choices: ['night'],
         text: '星',
+      }),
+    );
+  });
+
+  it('まとめた質問では、質問ごとの回答を渡す', async () => {
+    const onAnswer = vi.fn();
+    render(<QuestionCard question={question} disabled={false} onAnswer={onAnswer} />);
+    await userEvent.click(screen.getByRole('button', { name: 'まとめて送信' }));
+    await vi.waitFor(() =>
+      expect(onAnswer).toHaveBeenCalledWith({
+        questionId: 'toolu_1',
+        choices: [],
+        text: '',
+        parts: [{ choices: ['night'], text: '森' }],
       }),
     );
   });
