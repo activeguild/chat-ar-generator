@@ -290,8 +290,9 @@ describe('ChatScreen', () => {
       pendingQuestion: question,
     });
     const timeline = () => screen.getByRole('list', { name: '会話' });
-    /** 会話の欄をユーザーがスクロールする */
+    /** 会話の欄をユーザーがホイールでスクロールする */
     const userScrollTo = (top: number) => {
+      fireEvent.wheel(timeline());
       scroll.box.scrollTop = top;
       fireEvent.scroll(timeline());
     };
@@ -318,7 +319,7 @@ describe('ChatScreen', () => {
       expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline());
     });
 
-    it('送信を始めた時点で一番下付近なら、「考えています…」で会話の欄が縮んでも返答に追従する', async () => {
+    it('一番下付近（50px 上）で送信したら、「考えています…」で会話の欄が縮んでも返答に追従する', async () => {
       vi.mocked(fetchProject).mockResolvedValue(started);
       const reply = deferred<ProjectView>();
       vi.mocked(sendMessage).mockReturnValue(reply.promise);
@@ -362,6 +363,21 @@ describe('ChatScreen', () => {
       expect(scroll.box.scrollTop).toBe(200);
     });
 
+    it('返答を待っている間に上へ戻しても、返答の前に一番下へ戻ったら追従する', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      const reply = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+      await sendText('こんばんは');
+      await screen.findByRole('status');
+      userScrollTo(200);
+      userScrollTo(700);
+      reply.resolve(replied);
+      await screen.findByText('どうも');
+      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+    });
+
     it('送信が失敗して会話にエラーの項目が足されたときも、一番下へ送る', async () => {
       vi.mocked(fetchProject).mockResolvedValue(started);
       vi.mocked(sendMessage).mockResolvedValue(
@@ -377,7 +393,7 @@ describe('ChatScreen', () => {
       expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
     });
 
-    it('送信が処理中で断られて待ちに切り替わったら、後から届いた返答は届く直前の位置で測る', async () => {
+    it('送信が処理中で断られて待ちに切り替わった後、上へ戻して読んでいたら、取り直しで届いた返答で動かさない', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       vi.mocked(fetchProject)
         .mockResolvedValueOnce(started)
@@ -403,7 +419,7 @@ describe('ChatScreen', () => {
       vi.useRealTimers();
     });
 
-    it('処理中の取り直しで足された項目は、足される直前の位置で追従するかを決める', async () => {
+    it('処理中の取り直しで足された項目は、一番下にいれば追従し、上へ戻していたら動かさない', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const waitingProject = project({ ...started, waiting: true });
       vi.mocked(fetchProject)
@@ -1191,13 +1207,14 @@ describe('ChatScreen', () => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('確定を始めた時点の位置で、返答に追従するかを決める', async () => {
+    it('一番下付近で確定したら、返答に追従する', async () => {
       const reply = deferred<ProjectView>();
       vi.mocked(confirmEdit).mockReturnValue(reply.promise);
       await openLp();
       // 編集画面の後ろ（inert）にある会話の欄。一番下から 50px 上
       const timeline = document.querySelector('ol[aria-label="会話"]') as HTMLElement;
       scroll.box.scrollTop = 650;
+      fireEvent.wheel(timeline);
       fireEvent.scroll(timeline);
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
       expect(screen.getByRole('status')).toBeInTheDocument();
@@ -1210,12 +1227,13 @@ describe('ChatScreen', () => {
       expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline);
     });
 
-    it('上を読んでいる間に確定しても、表示位置を動かさない。確定の後は届く直前の位置で測る', async () => {
+    it('上を読んでいる間に確定しても、表示位置を動かさない。一番下へ戻ったら次の項目に追従する', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       vi.mocked(confirmEdit).mockResolvedValue(project({ ...confirmed, waiting: true }));
       await openLp();
       const timeline = document.querySelector('ol[aria-label="会話"]') as HTMLElement;
       scroll.box.scrollTop = 200;
+      fireEvent.wheel(timeline);
       fireEvent.scroll(timeline);
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
       await screen.findByText('受け取りました');
@@ -1228,6 +1246,7 @@ describe('ChatScreen', () => {
         }),
       );
       scroll.box.scrollTop = 700;
+      fireEvent.wheel(timeline);
       fireEvent.scroll(timeline);
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       await screen.findByText('書き出しました');

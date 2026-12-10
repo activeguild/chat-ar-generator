@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMatchMedia } from '../../../test/matchMedia';
@@ -10,7 +10,6 @@ let scroll: ReturnType<typeof stubScrollBox>;
 let box: ReturnType<typeof stubScrollBox>['box'];
 let scrollTo: ReturnType<typeof stubScrollBox>['scrollTo'];
 let resize: ReturnType<typeof stubResizeObserver>;
-let api: ReturnType<typeof useFollowLatest<HTMLOListElement>>;
 
 beforeEach(() => {
   scroll = stubScrollBox({ scrollHeight: 1000, clientHeight: 300 });
@@ -22,10 +21,10 @@ beforeEach(() => {
 afterEach(() => scroll.restore());
 
 function List({ count }: { count: number | null }) {
-  api = useFollowLatest<HTMLOListElement>(count);
+  const listProps = useFollowLatest<HTMLOListElement>(count);
   if (count === null) return <p>読み込み中</p>;
   return (
-    <ol ref={api.ref} onScroll={api.onScroll} aria-label="会話">
+    <ol {...listProps} aria-label="会話">
       {Array.from({ length: count }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: テスト用の並びの変わらない項目
         <li key={i}>{i}</li>
@@ -34,24 +33,25 @@ function List({ count }: { count: number | null }) {
   );
 }
 
-/** ユーザーのスクロールを起こす（位置を変えてから scroll を送る） */
-function userScrollTo(top: number) {
+const list = () => screen.getByRole('list', { name: '会話' });
+
+/** ユーザーがホイールでスクロールする（操作の後に位置が変わり、scroll が起きる） */
+function wheelTo(top: number) {
+  fireEvent.wheel(list());
   box.scrollTop = top;
-  fireEvent.scroll(screen.getByRole('list', { name: '会話' }));
+  fireEvent.scroll(list());
 }
 
-/** 画面と同じく、更新の直前に位置を測ってから項目を足す。足した後の高さは scrollHeight */
+/** ユーザーの操作なしにスクロールが起きる（ブラウザが位置を丸めた・なめらかに送っている途中 など） */
+function scrolledTo(top: number) {
+  box.scrollTop = top;
+  fireEvent.scroll(list());
+}
+
+/** 項目を足す。足した後の高さは scrollHeight */
 function add(rerender: (ui: ReactElement) => void, count: number, scrollHeight: number) {
-  api.snapshot();
   box.scrollHeight = scrollHeight;
   rerender(<List count={count} />);
-}
-
-/** 開いて一番下に置いた後、上へスクロールして「開いた直後」を終える */
-function openThenScrollUp(top: number) {
-  const view = render(<List count={30} />);
-  userScrollTo(top);
-  return view;
 }
 
 describe('useFollowLatest', () => {
@@ -70,175 +70,97 @@ describe('useFollowLatest', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it('上へスクロールする前は、会話の欄の大きさが変わっても一番下に置き直す', () => {
+    it('ResizeObserver の無い環境でも、開いたら一番下を出し、足された項目に追従する', () => {
+      vi.stubGlobal('ResizeObserver', undefined);
+      const { rerender, unmount } = render(<List count={30} />);
+      expect(box.scrollTop).toBe(1000);
+      add(rerender, 31, 1200);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
+      unmount();
+    });
+
+    it('会話の欄と各項目（後から足された項目も）を監視し、閉じたら監視をやめる', () => {
+      const { rerender, unmount } = render(<List count={2} />);
+      add(rerender, 3, 1200);
+      expect(resize.observed).toEqual([list(), ...Array.from(list().children)]);
+      unmount();
+      expect(resize.disconnect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('張り付いている間', () => {
+    it('会話の欄の大きさが変わったら（保存した幅に戻る・待ち表示で縮む など）、一番下へ瞬時に置き直す', () => {
       render(<List count={30} />);
-      // 保存したチャットの幅に戻って折り返しが増えた
       box.scrollHeight = 1600;
       resize.fire();
       expect(box.scrollTop).toBe(1600);
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it('広がって一番下の位置が上がった（scrollTop が戻された）だけでは、開いた直後を終えない', () => {
+    it(`ユーザーが一番下から ${NEAR_BOTTOM_PX}px 以内まで上へ戻しても、張り付いたまま`, () => {
       render(<List count={30} />);
-      box.scrollHeight = 800;
-      // ブラウザが scrollTop を収まる位置（800 - 300）に戻し、scroll が起きる
-      userScrollTo(500);
+      // 一番下（700）からちょうど 80px 上
+      wheelTo(620);
       box.scrollHeight = 1200;
       resize.fire();
       expect(box.scrollTop).toBe(1200);
     });
 
-    it('上へスクロールした後は、大きさが変わっても置き直さない', () => {
-      openThenScrollUp(200);
-      box.scrollHeight = 1600;
-      resize.fire();
-      expect(box.scrollTop).toBe(200);
-    });
-
-    it('項目が足された後は、大きさが変わっても置き直さない', () => {
-      const { rerender } = render(<List count={30} />);
-      add(rerender, 31, 1000);
-      box.scrollTop = 200;
-      resize.fire();
-      expect(box.scrollTop).toBe(200);
-    });
-
-    it('ResizeObserver の無い環境でも、開いたら一番下を出す', () => {
-      vi.stubGlobal('ResizeObserver', undefined);
-      const { unmount } = render(<List count={30} />);
-      expect(box.scrollTop).toBe(1000);
-      unmount();
-    });
-
-    it('会話の欄の外枠が変わらず、開いたときにある項目の中身だけが伸びたときも置き直す', () => {
+    it('ユーザーの操作が無いスクロール（たたんで位置が一番上に戻る など）では、張り付きは外れない', () => {
       render(<List count={30} />);
-      // 最後の項目の画像やカードの描画が遅れて、中身だけが伸びた
-      box.scrollHeight = 1200;
-      resize.fire();
-      expect(box.scrollTop).toBe(1200);
-    });
-
-    it('会話の欄と、開いたときにある項目を監視し、閉じたら監視をやめる', () => {
-      const { unmount } = render(<List count={30} />);
-      const list = screen.getByRole('list', { name: '会話' });
-      expect(resize.observed).toEqual([list, ...Array.from(list.children)]);
-      unmount();
-      expect(resize.disconnect).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('たたんでいたチャットを開いたとき', () => {
-    it('隠れていた会話の欄が見えたら、一番下を瞬時に出す', () => {
-      openThenScrollUp(200);
-      box.clientHeight = 0;
-      resize.fire();
-      // 隠れている間に位置が一番上に戻る
-      box.scrollTop = 0;
-      box.clientHeight = 300;
-      resize.fire();
-      expect(box.scrollTop).toBe(1000);
-      expect(scrollTo).not.toHaveBeenCalled();
-    });
-
-    it('たたんだ状態で開いたプロジェクトも、チャットを開いたら一番下を出す', () => {
-      box.clientHeight = 0;
-      render(<List count={30} />);
-      userScrollTo(0);
-      box.clientHeight = 300;
+      scrolledTo(0);
       resize.fire();
       expect(box.scrollTop).toBe(1000);
     });
-  });
 
-  describe('項目が足されたとき', () => {
-    it('一番下を見ていたら、一番下までなめらかに送る', () => {
+    it('項目が足されたら、一番下までなめらかに送る', () => {
       const { rerender } = render(<List count={2} />);
       add(rerender, 3, 1200);
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
     });
 
-    it(`足される直前に一番下から ${NEAR_BOTTOM_PX}px 以内なら追従し、それより上なら動かさない`, () => {
-      const { rerender } = openThenScrollUp(200);
-      // 残り = 1000 - 300 - 620 = 80（ちょうど）。スクロールの記録ではなく、測った時点の位置で決まる
-      box.scrollTop = 620;
-      add(rerender, 31, 1000);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-      // 一番下（700）に着いた後、上へ戻して残り 81 にする
-      userScrollTo(700);
-      userScrollTo(619);
-      add(rerender, 32, 1000);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-    });
-
-    it('スクロールしていなくても、狭めて一番下まで 300px 残っていたら動かさない', () => {
-      const { rerender } = render(<List count={30} />);
-      // 一番下（700）にいたが、折り返しが増えて scrollHeight が 1300 になった
-      box.scrollHeight = 1300;
-      box.scrollTop = 700;
-      add(rerender, 31, 1400);
-      expect(scrollTo).not.toHaveBeenCalled();
-    });
-
-    it('上を読んでいたら動かさない', () => {
-      const { rerender } = openThenScrollUp(200);
-      add(rerender, 31, 1200);
-      expect(scrollTo).not.toHaveBeenCalled();
-    });
-
-    it('項目数が変わらない更新ではスクロールしない', () => {
+    it('なめらかに送っている途中に中身が伸びたら、新しい一番下まで送り続ける', () => {
       const { rerender } = render(<List count={2} />);
-      add(rerender, 2, 1000);
-      expect(scrollTo).not.toHaveBeenCalled();
+      add(rerender, 3, 1200);
+      // 送っている途中（ユーザーの操作ではない）。送り先に届く前に、足したカードが描画されて伸びた
+      scrolledTo(600);
+      box.scrollHeight = 1500;
+      resize.fire();
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 1500, behavior: 'smooth' });
+      expect(box.scrollTop).toBe(600);
     });
 
-    it('なめらかに送っている途中に次が足されたら、送り先にいるとみなして追従する', () => {
+    it('送り終えた後に中身が伸びたら、瞬時に置き直す', () => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1200);
+      // 一番下（1200 - 300）に着いた
+      scrolledTo(900);
+      box.scrollHeight = 1500;
+      resize.fire();
+      expect(box.scrollTop).toBe(1500);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('送っている途中に次の項目が足されても、張り付いたまま追従する', () => {
       const { rerender } = render(<List count={2} />);
       add(rerender, 3, 1500);
-      // 送り先は 1500 - 300 = 1200。まだ途中（1100）
-      userScrollTo(1100);
+      // 送っている途中で、一番下まで 600px ある
+      scrolledTo(600);
       add(rerender, 4, 1800);
       expect(scrollTo).toHaveBeenLastCalledWith({ top: 1800, behavior: 'smooth' });
       expect(scrollTo).toHaveBeenCalledTimes(2);
     });
 
-    it('送っている途中でユーザーが上へ戻したら、送り先にいるとはみなさない', () => {
-      const { rerender } = render(<List count={2} />);
-      add(rerender, 3, 1500);
-      userScrollTo(1100);
-      userScrollTo(400);
-      add(rerender, 4, 1800);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-    });
-
-    it('送っている途中に会話の欄が広がり、送り先まで届かずに止まったら、送り先を忘れる', () => {
-      const { rerender } = render(<List count={2} />);
-      add(rerender, 3, 1500);
-      // 送り先は 1200。「考えています…」が消えて会話の欄が 350px に広がり、一番下は 1150 になった
-      box.clientHeight = 350;
-      userScrollTo(1150);
-      // 狭めて折り返しが増え、実際は一番下まで 100px（1600 - 350 - 1150）残っている
-      box.scrollHeight = 1600;
-      add(rerender, 4, 1700);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-    });
-
-    it('送り先に着いた後は、その時の位置で測る', () => {
-      const { rerender } = render(<List count={2} />);
-      add(rerender, 3, 1500);
-      userScrollTo(1200);
-      // 着いた後に、スクロールの記録なしで上にいる（測るのは実際の位置）
-      box.scrollTop = 200;
-      add(rerender, 4, 1800);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-    });
-
-    it('動きを減らす設定のときは、なめらかにせず送る', () => {
+    it('動きを減らす設定のときは、項目が足されてもなめらかにせず送る', () => {
       const media = stubMatchMedia(true);
       const { rerender } = render(<List count={2} />);
       add(rerender, 3, 1000);
       expect(media.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'auto' });
+      // なめらかに送っていないので、その後に伸びたら瞬時に置き直す
+      box.scrollHeight = 1300;
+      resize.fire();
+      expect(box.scrollTop).toBe(1300);
     });
 
     it('matchMedia の無い環境では、なめらかに送る', () => {
@@ -249,65 +171,92 @@ describe('useFollowLatest', () => {
     });
   });
 
-  describe('自分の操作で足されたとき', () => {
-    it('操作を始めた時点で一番下付近なら、その後に会話の欄が縮んでいても追従する', () => {
-      const { rerender } = openThenScrollUp(650);
-      act(() => api.hold());
-      // 「考えています…」が出て会話の欄が縮み、残りが 50 → 100 になった
-      box.clientHeight = 250;
-      add(rerender, 31, 1200);
-      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
+  describe('ユーザーが上へ戻して張り付きが外れている間', () => {
+    it.each([
+      ['ホイール', (el: HTMLElement) => fireEvent.wheel(el)],
+      ['タッチ', (el: HTMLElement) => fireEvent.touchMove(el)],
+      ['キー', (el: HTMLElement) => fireEvent.keyDown(el, { key: 'PageUp' })],
+      ['スクロールバー', (el: HTMLElement) => fireEvent.pointerDown(el)],
+    ])(
+      `%s で一番下から ${NEAR_BOTTOM_PX + 1}px 上へ戻したら外れ、項目が足されても動かさない`,
+      (_, input) => {
+        const { rerender } = render(<List count={30} />);
+        input(list());
+        // 一番下（700）から 81px 上
+        scrolledTo(619);
+        add(rerender, 31, 1200);
+        expect(scrollTo).not.toHaveBeenCalled();
+        expect(box.scrollTop).toBe(619);
+      },
+    );
+
+    it('会話の欄の大きさや中身が変わっても動かさない', () => {
+      render(<List count={30} />);
+      wheelTo(200);
+      box.scrollHeight = 1600;
+      resize.fire();
+      expect(box.scrollTop).toBe(200);
     });
 
-    it('操作を始めた時点で上を読んでいたら、その後に一番下付近になっていても動かさない', () => {
-      const { rerender } = openThenScrollUp(200);
-      act(() => api.hold());
-      box.scrollTop = 700;
-      add(rerender, 31, 1200);
-      expect(scrollTo).not.toHaveBeenCalled();
+    it('なめらかに送っている途中にユーザーが上へ戻したら外れる', () => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1500);
+      scrolledTo(900);
+      wheelTo(400);
+      add(rerender, 4, 1800);
+      box.scrollHeight = 2000;
+      resize.fire();
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(box.scrollTop).toBe(400);
     });
 
-    it('操作を始めた時点で一番下付近でも、待っている間に自分で上へ戻したら追従しない', () => {
-      const { rerender } = openThenScrollUp(650);
-      act(() => api.hold());
-      userScrollTo(200);
-      add(rerender, 31, 1200);
-      expect(scrollTo).not.toHaveBeenCalled();
-    });
-
-    it('待っている間の上向きのスクロールが一番下から 80px 以内なら、追従を続ける', () => {
+    it('自分で一番下付近まで戻ったら張り付き直し、次の項目に追従する', () => {
       const { rerender } = render(<List count={30} />);
-      act(() => api.hold());
-      // 一番下（700）から 80px 上（ちょうど）
-      userScrollTo(620);
+      wheelTo(200);
+      wheelTo(650);
       add(rerender, 31, 1200);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-    });
-
-    it('操作が終わった後は、足される直前の位置で測る', () => {
-      const { rerender } = openThenScrollUp(200);
-      act(() => {
-        api.hold();
-        api.release();
-      });
-      box.scrollTop = 700;
-      add(rerender, 31, 1200);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-    });
-
-    it('会話の欄が出る前に始めた操作（作った直後の開始）は、足された項目に追従する', () => {
-      const { rerender } = render(<List count={null} />);
-      act(() => api.hold());
-      rerender(<List count={0} />);
-      box.scrollTop = 0;
-      add(rerender, 2, 1200);
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
     });
 
-    it('会話の欄が出る前に測っても、開いたら一番下を出す', () => {
-      const { rerender } = render(<List count={null} />);
-      api.snapshot();
-      rerender(<List count={2} />);
+    it('操作の後のスクロールでも、一番下付近でなければ張り付き直さない', () => {
+      const { rerender } = render(<List count={30} />);
+      wheelTo(200);
+      // 操作なしに位置が変わった（中身が縮んで丸められた など）が、まだ一番下から遠い
+      scrolledTo(300);
+      add(rerender, 31, 1200);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('項目数が変わらない更新ではスクロールしない', () => {
+      const { rerender } = render(<List count={30} />);
+      wheelTo(200);
+      rerender(<List count={30} />);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(box.scrollTop).toBe(200);
+    });
+  });
+
+  describe('たたんでいたチャットを開いたとき', () => {
+    it('張り付きが外れていても、隠れていた会話の欄が見えたら一番下を瞬時に出し、張り付き直す', () => {
+      const { rerender } = render(<List count={30} />);
+      wheelTo(200);
+      box.clientHeight = 0;
+      resize.fire();
+      box.scrollTop = 0;
+      box.clientHeight = 300;
+      resize.fire();
+      expect(box.scrollTop).toBe(1000);
+      expect(scrollTo).not.toHaveBeenCalled();
+      add(rerender, 31, 1200);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1200, behavior: 'smooth' });
+    });
+
+    it('たたんだ状態で開いたプロジェクトも、チャットを開いたら一番下を出す', () => {
+      box.clientHeight = 0;
+      render(<List count={30} />);
+      box.scrollTop = 0;
+      box.clientHeight = 300;
+      resize.fire();
       expect(box.scrollTop).toBe(1000);
     });
   });

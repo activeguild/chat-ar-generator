@@ -1,13 +1,6 @@
-import {
-  type RefObject,
-  type UIEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import { type RefObject, useCallback, useLayoutEffect, useRef } from 'react';
 
-/** 一番下までの残りがこの幅以内なら「一番下を見ている」とみなし、新しい項目に追従する */
+/** 一番下までの残りがこの幅以内なら「一番下を見ている」とみなし、一番下に張り付く */
 export const NEAR_BOTTOM_PX = 80;
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -15,111 +8,108 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const prefersReducedMotion = () =>
   typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 
-const bottomOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight;
+const restOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight - el.scrollTop;
 
-type FollowLatest<T> = {
+/** 会話の欄に付ける props。ref とスクロール・ユーザーの操作の受け口 */
+type ListProps<T> = {
   ref: RefObject<T | null>;
-  onScroll: (event: UIEvent<T>) => void;
-  /** 項目が増えうる更新の直前に呼ぶ。今の位置（操作中なら操作を始めた時点の位置）で、足された項目に追従するかを決める */
-  snapshot: () => void;
-  /** 自分の操作を始めたときに呼ぶ。release まで、追従するかをこの時点の位置で決める（その間に自分で上へ戻したら追従しない） */
-  hold: () => void;
-  release: () => void;
+  onScroll: () => void;
+  onWheel: () => void;
+  onTouchMove: () => void;
+  onKeyDown: () => void;
+  onPointerDown: () => void;
 };
 
 /**
- * スクロールする会話の欄を、開いたときは一番下に置き、一番下付近を見ている間は足された項目に追従させる。
- * count は項目の数（会話の欄がまだ無いときは null）。ref と onScroll を会話の欄に付ける
+ * スクロールする会話の欄を、一番下に張り付かせる。開いたときは張り付いていて、
+ * ユーザーが自分で一番下から 80px より上へ戻したら外れ、80px 以内に戻ったら張り付き直す。
+ * 張り付いている間は、項目が足されたらなめらかに、それ以外で中身や欄の大きさが変わったら瞬時に一番下へ送る。
+ * count は項目の数（会話の欄がまだ無いときは null）
  */
-export function useFollowLatest<T extends HTMLElement>(count: number | null): FollowLatest<T> {
+export function useFollowLatest<T extends HTMLElement>(count: number | null): ListProps<T> {
   const ref = useRef<T>(null);
   const shown = useRef<number | null>(null);
-  // 開いた後、ユーザーが上へスクロールするか項目が足されるまでの間
-  const opening = useRef(false);
-  // なめらかに送っている途中の送り先（scrollTop）
-  const target = useRef<number | null>(null);
-  const lastTop = useRef(0);
-  const held = useRef<boolean | null>(null);
-  const follow = useRef(true);
+  const pinned = useRef(true);
+  // 直前のスクロールがユーザーの操作によるものか。こちらから送るときに下ろす
+  const byUser = useRef(false);
+  // 項目が足されて、一番下へなめらかに送っている途中
+  const animating = useRef(false);
+  const observer = useRef<ResizeObserver | null>(null);
 
-  const toBottom = useCallback((el: HTMLElement) => {
-    el.scrollTop = el.scrollHeight;
-    lastTop.current = el.scrollTop;
+  const snap = useCallback((el: HTMLElement) => {
+    byUser.current = false;
+    if (animating.current) {
+      // 途中で止めると送り先が古いままになるので、伸びた後の一番下へ送り直す
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
   }, []);
 
-  // 会話の欄が出る前（作った直後の開始）は、出たときに一番下を出すので、一番下にいる扱い
-  const nearBottom = useCallback(() => {
+  const onUserInput = useCallback(() => {
+    byUser.current = true;
+    // ユーザーが動かすとブラウザはなめらかな送りをやめる
+    animating.current = false;
+  }, []);
+
+  const onScroll = useCallback(() => {
+    const el = ref.current as T;
+    const rest = restOf(el);
+    if (animating.current && rest <= 1) animating.current = false;
+    // 送っている途中・ブラウザが位置を丸めた・たたんで位置が戻った、といった操作によらないスクロールでは変えない
+    if (byUser.current) pinned.current = rest <= NEAR_BOTTOM_PX;
+  }, []);
+
+  // 欄の大きさ（待ち表示・幅・ウィンドウ・たたみ）と、各項目の大きさ（遅れて描画されるカード・画像）の変化を受ける。
+  // 項目は ChatScreen が描く li そのもので、中の部品の状態は見ていない（高さが変わったことだけを使う）
+  const listed = count !== null;
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (el === null) return true;
-    const top = Math.max(el.scrollTop, target.current ?? 0);
-    return bottomOf(el) - top <= NEAR_BOTTOM_PX;
-  }, []);
-
-  const snapshot = useCallback(() => {
-    follow.current = held.current ?? nearBottom();
-  }, [nearBottom]);
-  const hold = useCallback(() => {
-    held.current = nearBottom();
-  }, [nearBottom]);
-  const release = useCallback(() => {
-    held.current = null;
-  }, []);
-
-  const onScroll = useCallback((event: UIEvent<T>) => {
-    const el = event.currentTarget;
-    const top = el.scrollTop;
-    const up = top < lastTop.current;
-    // 送っている途中に上へ戻されたら、ブラウザは送るのをやめている。
-    // 会話の欄が広がって（「考えています…」が消える など）送り先まで届かなくなったら、届く一番下で着いたとみなす
-    if (target.current !== null && (up || top >= Math.min(target.current, bottomOf(el)) - 1)) {
-      target.current = null;
-    }
-    // 中身が縮んで scrollTop が戻されただけ（一番下のまま）なら、開いた直後を続ける
-    if (up && bottomOf(el) - top > NEAR_BOTTOM_PX) {
-      opening.current = false;
-      // 返答を待っている間に自分で上へ戻して読んでいたら、操作を始めた時点の判定より優先する
-      if (held.current !== null) held.current = false;
-    }
-    lastTop.current = top;
-  }, []);
+    if (!listed || el === null || typeof ResizeObserver === 'undefined') return;
+    let height = el.clientHeight;
+    const watcher = new ResizeObserver(() => {
+      const shownAgain = height === 0 && el.clientHeight > 0;
+      height = el.clientHeight;
+      if (shownAgain) {
+        // たたんでいたチャットを開いたら、張り付きが外れていても一番下から出す
+        pinned.current = true;
+        animating.current = false;
+      }
+      if (pinned.current) snap(el);
+    });
+    watcher.observe(el);
+    observer.current = watcher;
+    return () => {
+      watcher.disconnect();
+      observer.current = null;
+    };
+  }, [listed, snap]);
 
   // 描画の前に位置を決める（開いた直後に一番上が一瞬見えないように）
   useLayoutEffect(() => {
     const el = ref.current;
     if (el === null || count === null) return;
+    for (const item of Array.from(el.children).slice(shown.current ?? 0)) {
+      observer.current?.observe(item);
+    }
     if (shown.current === null) {
-      toBottom(el);
-      opening.current = true;
-    } else {
+      snap(el);
+    } else if (pinned.current) {
       // count が変わったときだけ動く。会話は後ろに足すだけで減らないので、ここは項目が足されたとき
-      opening.current = false;
-      if (follow.current) {
-        const reduced = prefersReducedMotion();
-        target.current = reduced ? null : bottomOf(el);
-        el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' });
-      }
+      byUser.current = false;
+      const reduced = prefersReducedMotion();
+      animating.current = !reduced;
+      el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' });
     }
     shown.current = count;
-  }, [count, toBottom]);
+  }, [count, snap]);
 
-  // 開いた直後に画面の組み立て（保存した幅に戻る など）で大きさが変わったとき、
-  // たたんでいたチャットを開いたとき（隠れている間は高さが 0）に、一番下に置き直す。
-  // 外枠が変わらずに中身だけが伸びる（画像・カードの描画が遅れる）こともあるので、開いたときにある項目も見る。
-  // 後から足された項目は見ない（足されたら開いた直後ではなくなる）
-  const listed = count !== null;
-  useEffect(() => {
-    const el = ref.current;
-    if (!listed || el === null || typeof ResizeObserver === 'undefined') return;
-    let height = el.clientHeight;
-    const observer = new ResizeObserver(() => {
-      const shownAgain = height === 0 && el.clientHeight > 0;
-      height = el.clientHeight;
-      if (opening.current || shownAgain) toBottom(el);
-    });
-    observer.observe(el);
-    for (const item of Array.from(el.children)) observer.observe(item);
-    return () => observer.disconnect();
-  }, [listed, toBottom]);
-
-  return { ref, onScroll, snapshot, hold, release };
+  return {
+    ref,
+    onScroll,
+    onWheel: onUserInput,
+    onTouchMove: onUserInput,
+    onKeyDown: onUserInput,
+    onPointerDown: onUserInput,
+  };
 }

@@ -105,14 +105,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const timeline = useFollowLatest<HTMLOListElement>(
     load.phase === 'ready' ? load.project.timeline.length : null,
   );
-  const { snapshot, hold, release } = timeline;
-  // 項目が足されたら追従するかを、描き変える前の位置で決める
   const setProject = useCallback(
-    (project: ProjectView) => {
-      snapshot();
-      setLoad({ phase: 'ready', project });
-    },
-    [snapshot],
+    (project: ProjectView) => setLoad({ phase: 'ready', project }),
+    [],
   );
   const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,8 +130,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     async (work: () => Promise<void>) => {
       if (inFlight.current) return;
       inFlight.current = true;
-      // 「考えています…」が出て会話の欄が縮む前の位置で、返答に追従するかを決める
-      hold();
       setBusy(true);
       setError(null);
       try {
@@ -158,11 +151,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         setError(messageOf(cause));
       } finally {
         inFlight.current = false;
-        release();
         setBusy(false);
       }
     },
-    [projectId, setProject, hold, release],
+    [projectId, setProject],
   );
 
   const send = useCallback(
@@ -294,7 +286,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const confirmEditor = async (target: EditTarget, config: Ar360Config, baseVersion: number) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    hold();
     setBusy(true);
     setError(null);
     setEditError(null);
@@ -323,7 +314,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setEditHidden(false);
     } finally {
       inFlight.current = false;
-      release();
       setBusy(false);
     }
   };
@@ -388,12 +378,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 {collapseButton}
               </header>
               <UsageSummary usage={project.usage} backend={project.backend} />
-              <ol
-                ref={timeline.ref}
-                className={styles.timeline}
-                aria-label="会話"
-                onScroll={timeline.onScroll}
-              >
+              <ol {...timeline} className={styles.timeline} aria-label="会話">
                 {project.timeline.map((item, index) => (
                   // 会話は後ろに足すだけで並びは変わらない
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
