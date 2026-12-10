@@ -526,6 +526,17 @@ describe('runTurn', () => {
     ]);
   });
 
+  it('手で編集しただけの回（AI は書き出さない）は印を付けない', async () => {
+    const { deps: d } = deps([message([text('受け取りました')])]);
+    const edit = { kind: 'edit', target: 'lp', before: config, config, version: 2 } as const;
+    const result = await runTurn(project({ config, publishedVersion: 2 }), edit, d);
+    expect(result.publishedVersion).toBe(2);
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: 'LP を手で編集しました' },
+      { kind: 'assistant', text: '受け取りました' },
+    ]);
+  });
+
   it('手で編集した回でも、AI がその回の中で書き出し直したら印を付ける', async () => {
     const { deps: d } = deps([
       message([tool('c', 'set_ar_config', config)], 'tool_use'),
