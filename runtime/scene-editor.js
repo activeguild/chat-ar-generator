@@ -310,6 +310,7 @@ window.addEventListener('keydown', (e) => {
 // 周囲の演出。設定が変わったときだけ作り直す（選択や移動のたびに作り直すと粒が最初からになる）
 let ambient = null;
 let ambientKey = '';
+// src/lib/ar360/config.ts の HEX_COLOR と同じ形（このファイルはブラウザで直接読むため import できない）
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 function buildAmbient() {
   const key = JSON.stringify(state.ambient ?? null);

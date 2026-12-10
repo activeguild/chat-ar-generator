@@ -82,7 +82,20 @@ describe('SceneView', () => {
     const doc = frame().getAttribute('srcdoc');
     expect(experience().features.ambient.colors).toEqual(['#FFFFFF']);
     act(() => changeOutside(withColor('#00')));
-    expect(frame().getAttribute('srcdoc')).toBe(doc);
+    // 打っている途中の色は見せない（粒は消える）
+    expect(experience().features.ambient).toEqual({ type: 'none' });
+    const typing = frame().getAttribute('srcdoc');
+    expect(typing).not.toBe(doc);
+    act(() => changeOutside(withColor('#00A')));
+    expect(frame().getAttribute('srcdoc')).toBe(typing);
+    // 打っている途中でも、ほかの編集はすぐ映る
+    act(() =>
+      changeOutside({
+        ...withColor('#00AA'),
+        features: { ...withColor('#00AA').features, fireworks: true },
+      }),
+    );
+    expect(experience().features.fireworks).toBe(true);
     act(() => changeOutside(withColor('#00AA00')));
     expect(experience().features.ambient.colors).toEqual(['#00AA00']);
   });

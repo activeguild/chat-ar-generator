@@ -14,6 +14,7 @@ import {
   normalizeAngle,
   objectPosition,
   placeObjectAt,
+  previewConfig,
   removeBlock,
   removeObject,
   sameConfig,
@@ -384,6 +385,39 @@ describe('switchLpBackground', () => {
       dim: 0.3,
     });
     expect(switchLpBackground(config, 'image', [small[1] as never])).toBeNull();
+  });
+});
+
+describe('previewConfig', () => {
+  const ambient = (colors: string[]) => ({
+    ...config,
+    features: {
+      ...config.features,
+      ambient: { type: 'confetti' as const, colors, amount: 'few' as const },
+    },
+  });
+
+  it('周囲の演出の色が #RRGGBB でないもの（打っている途中）は外して見せる', () => {
+    expect(previewConfig(ambient(['#FF0000', '#00', '#0000FF'])).features.ambient).toEqual({
+      type: 'confetti',
+      colors: ['#FF0000', '#0000FF'],
+      amount: 'few',
+    });
+  });
+
+  it('見せられる色が 1 つも無ければ、演出は なし で見せる', () => {
+    expect(previewConfig(ambient(['', '#G'])).features.ambient).toEqual({ type: 'none' });
+  });
+
+  it('色がすべて正しい・演出が無い・なし のときは、そのまま返す', () => {
+    const valid = ambient(['#FF0000']);
+    expect(previewConfig(valid)).toBe(valid);
+    expect(previewConfig(config)).toBe(config);
+    const none = {
+      ...config,
+      features: { ...config.features, ambient: { type: 'none' as const } },
+    };
+    expect(previewConfig(none)).toBe(none);
   });
 });
 
