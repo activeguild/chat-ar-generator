@@ -494,6 +494,53 @@ describe('runTurn', () => {
     expect(result.timeline).toEqual([{ kind: 'assistant', text: '了解' }]);
   });
 
+  it.each([
+    ['断られた', () => message([text('やめます')], 'refusal')],
+    ['途中で切れた', () => message([text('途中')], 'max_tokens')],
+    ['設定の誤りが上限を超えた', null],
+  ] as const)('書き出した後に%s回は印を付けない', async (_label, last) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bad = (id: string) =>
+      message([tool(id, 'set_ar_config', { layout: { type: 'ring', distance: 0 } })], 'tool_use');
+    const tail = last === null ? ['1', '2', '3', '4', '5'].map(bad) : [last()];
+    const { deps: d } = deps([
+      message([text('作ります'), tool('toolu_c', 'set_ar_config', config)], 'tool_use'),
+      ...tail,
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline.some((item) => 'published' in item)).toBe(false);
+  });
+
+  it('書き出した後に時間を過ぎた回は印を付けない', async () => {
+    const publish = vi.fn(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+    const { deps: d } = deps(
+      [message([text('作ります'), tool('c', 'set_ar_config', config)], 'tool_use')],
+      publish,
+    );
+    const result = await runTurn(project(), { kind: 'start' }, { ...d, turnTimeoutMs: 30 });
+    expect(result.publishedVersion).toBe(1);
+    expect(result.timeline).toEqual([
+      { kind: 'assistant', text: '作ります' },
+      { kind: 'error', text: MESSAGES.failed },
+    ]);
+  });
+
+  it('手で編集した回でも、AI がその回の中で書き出し直したら印を付ける', async () => {
+    const { deps: d } = deps([
+      message([tool('c', 'set_ar_config', config)], 'tool_use'),
+      message([text('色を整えました')]),
+    ]);
+    const edit = { kind: 'edit', target: 'scene', before: config, config, version: 1 } as const;
+    const result = await runTurn(project({ config, publishedVersion: 1 }), edit, d);
+    expect(result.publishedVersion).toBe(2);
+    expect(result.timeline.at(-1)).toEqual({
+      kind: 'assistant',
+      text: '色を整えました',
+      published: true,
+    });
+  });
+
   it('書き出した後に失敗して終わった回は印を付けない', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { deps: d } = deps([

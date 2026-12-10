@@ -184,9 +184,20 @@ describe('ChatScreen', () => {
         pendingQuestion: imageQuestion,
       }),
     );
-    render(<ChatScreen projectId="p1" />);
+    const { unmount: unmount2 } = render(<ChatScreen projectId="p1" />);
     const imageCard = await screen.findByRole('region', { name: '画像の依頼' });
     expect(expressions(imageCard.closest('li') as HTMLElement)).toEqual(['normal']);
+    unmount2();
+
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({
+        timeline: [{ kind: 'question', question: imageQuestion, answer: null, published: true }],
+        pendingQuestion: imageQuestion,
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    const winking = await screen.findByRole('region', { name: '画像の依頼' });
+    expect(expressions(winking.closest('li') as HTMLElement)).toEqual(['wink']);
   });
 
   it('返答を待っている間は、考え中のマスコットと「考えています…」を並べて出す', async () => {
