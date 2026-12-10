@@ -109,6 +109,26 @@ describe('useFollowLatest', () => {
   });
 
   describe('張り付いている間', () => {
+    it('張り付いている間だけブラウザの scroll anchoring を止め、外れたら戻し、張り付き直したら止める', () => {
+      render(<List count={30} />);
+      expect(list().style.overflowAnchor).toBe('none');
+      scrolledTo(200);
+      expect(list().style.overflowAnchor).toBe('');
+      scrolledTo(650);
+      expect(list().style.overflowAnchor).toBe('none');
+    });
+
+    it('scroll が届く前に項目が足されて外れたとき・たたんで開き直して張り付いたときも、scroll anchoring を切り替える', () => {
+      const { rerender } = render(<List count={30} />);
+      box.scrollTop = 200;
+      oldItemsEndBelowBy(500);
+      add(rerender, 31, 1200);
+      expect(list().style.overflowAnchor).toBe('');
+      collapse();
+      expand();
+      expect(list().style.overflowAnchor).toBe('none');
+    });
+
     it('会話の欄の大きさが変わったら（保存した幅に戻る・待ち表示で縮む など）、一番下へ瞬時に置き直す', () => {
       render(<List count={30} />);
       box.scrollHeight = 1600;

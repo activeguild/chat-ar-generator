@@ -13,6 +13,12 @@ const restOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight - el.scrol
 // display: none（たたんだチャット）の要素は箱を持たない。高さ 0 だけでは、ウィンドウが低くて潰れたときと区別できない
 const isHidden = (el: HTMLElement) => el.getClientRects().length === 0;
 
+// 張り付いている間は位置をこちらで決めるので、ブラウザの scroll anchoring を止める（止めないと、項目が足されたときに
+// ブラウザが先に一番下へ動かし、なめらかに送れない）。外れている間は、上の項目が伸びても見えている項目を保つために使う
+const anchorUnlessPinned = (el: HTMLElement, pinned: boolean) => {
+  el.style.overflowAnchor = pinned ? 'none' : '';
+};
+
 /** 会話の欄に付ける props */
 type ListProps<T> = {
   ref: RefObject<T | null>;
@@ -56,12 +62,14 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
     if (top < lastTop.current) {
       if (rest > NEAR_BOTTOM_PX) {
         pinned.current = false;
+        anchorUnlessPinned(el, false);
         // ユーザーの操作が送りの始まりと重なると、ブラウザは送りをやめずに一番下まで続けることがある
         if (animating.current) el.scrollTo({ top, behavior: 'instant' });
       }
       animating.current = false;
     } else if (top > lastTop.current && rest <= NEAR_BOTTOM_PX) {
       pinned.current = true;
+      anchorUnlessPinned(el, true);
     }
     if (rest <= 1) animating.current = false;
     lastTop.current = top;
@@ -85,6 +93,7 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
       if (shownAgain) {
         // たたんでいたチャットを開いたら、張り付きが外れていても一番下から出す
         pinned.current = true;
+        anchorUnlessPinned(el, true);
         animating.current = false;
       }
       if (pinned.current) snap(el);
@@ -111,11 +120,13 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
       // 答えたカードが縮んで位置が丸められた）。前からあった最後の項目の下端で、足された項目を除いた残りを測る
       const rest = before.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
       pinned.current = rest <= NEAR_BOTTOM_PX;
+      anchorUnlessPinned(el, pinned.current);
       if (!pinned.current && animating.current) el.scrollTo({ top, behavior: 'instant' });
       animating.current = false;
       lastTop.current = top;
     }
     if (shown.current === null) {
+      anchorUnlessPinned(el, true);
       snap(el);
     } else if (pinned.current) {
       // count が変わったときだけ動く。会話は後ろに足すだけで減らないので、ここは項目が足されたとき

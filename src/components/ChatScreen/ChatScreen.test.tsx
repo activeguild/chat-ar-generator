@@ -1226,7 +1226,7 @@ describe('ChatScreen', () => {
       vi.mocked(confirmEdit).mockReturnValue(reply.promise);
       await openLp();
       // 編集画面の後ろ（inert）にある会話の欄。一番下から 50px 上
-      const timeline = document.querySelector('ol[aria-label="会話"]') as HTMLElement;
+      const timeline = screen.getByRole('list', { name: '会話', hidden: true });
       scroll.box.scrollTop = 650;
       fireEvent.wheel(timeline);
       fireEvent.scroll(timeline);
@@ -1245,7 +1245,7 @@ describe('ChatScreen', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       vi.mocked(confirmEdit).mockResolvedValue(project({ ...confirmed, waiting: true }));
       await openLp();
-      const timeline = document.querySelector('ol[aria-label="会話"]') as HTMLElement;
+      const timeline = screen.getByRole('list', { name: '会話', hidden: true });
       scroll.box.scrollTop = 200;
       fireEvent.wheel(timeline);
       fireEvent.scroll(timeline);
