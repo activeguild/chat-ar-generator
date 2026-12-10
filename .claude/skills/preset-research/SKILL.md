@@ -14,20 +14,26 @@ user-invocable: true
 
 ## 1. 始める前に
 
+一覧の `gh api` は 1 ページ 100 件まで。結果が 100 件あったら `page=2`、`page=3`…と、空になるまで読む（`--paginate` は黙って 1 ページで止まることがある）。
+
 1. リポジトリ `activeguild/chat-ar-generator` が無ければ、`add_repo`（push の権限）で足して clone する
 2. `git fetch origin main` し、`origin/main` から作業ブランチ（このセッションに指定されたブランチ）を作る
 3. 開いている PR のうち、タイトルが「【プリセット調査】」で始まるものを探す。あれば**ここで終える**（仕様の R9）
    ```bash
-   gh api 'repos/activeguild/chat-ar-generator/pulls?state=open&per_page=100' --jq '.[] | select(.title | startswith("【プリセット調査】")) | .html_url'
+   gh api 'repos/activeguild/chat-ar-generator/pulls?state=open&per_page=100&page=1' --jq '.[] | select(.title | startswith("【プリセット調査】")) | .html_url'
    ```
-4. `src/lib/ar360/presets.ts`・`src/lib/ar360/config.ts`（`OBJECT_SHAPES`・`AMBIENT_TYPES`・`features`・`ui` のスキーマ）・`docs/specs/ar360-chat-generator.md` の R24・R25 を読み、いまのプリセットと部品を把握する
+4. 人が取り込まずに閉じた「【プリセット調査】」の PR と、「対応しない」で閉じた「【プリセット候補】」の課題を集め、その中のプリセット（id・元にした事例）を「出さないもの」として控える（仕様の R13。以降の手順で同じものを足さない・課題にしない）
+   ```bash
+   gh api 'repos/activeguild/chat-ar-generator/pulls?state=closed&per_page=100&page=1' --jq '.[] | select(.merged_at == null) | select(.title | startswith("【プリセット調査】")) | [.number, .title] | @tsv'
+   ```
+5. `src/lib/ar360/presets.ts`・`src/lib/ar360/config.ts`（`OBJECT_SHAPES`・`AMBIENT_TYPES`・`features`・`ui` のスキーマ）・`docs/specs/ar360-chat-generator.md` の R24・R25 を読み、いまのプリセットと部品を把握する
 
 ## 2. 閉じられた候補の課題を拾う（仕様の R6）
 
 タイトルが「【プリセット候補】」で始まる、閉じた課題を探す。
 
 ```bash
-gh api 'repos/activeguild/chat-ar-generator/issues?state=closed&per_page=100' --jq '.[] | select(.pull_request == null) | select(.title | startswith("【プリセット候補】")) | [.number, .state_reason, .title] | @tsv'
+gh api 'repos/activeguild/chat-ar-generator/issues?state=closed&per_page=100&page=1' --jq '.[] | select(.pull_request == null) | select(.title | startswith("【プリセット候補】")) | [.number, .state_reason, .title] | @tsv'
 ```
 
 次の 3 つを**すべて**満たす課題だけを、足すプリセットにする（新しい事例より先。合わせて最大 2 つ）。
@@ -50,13 +56,13 @@ gh api 'repos/activeguild/chat-ar-generator/issues?state=closed&per_page=100' --
 
 ## 4. 型を見分ける（仕様の R3・決定 13）
 
-事例ごとに、いまのプリセットと**合う目的**と**初期値**（機能・並べ方の型・体験中の画面・周囲の演出）を見比べる。
+事例ごとに、いまのプリセットと**初期値**（機能・並べ方の型・体験中の画面・周囲の演出）を見比べる。1 の 4 で控えた「出さないもの」と同じ事例・プリセットは使わない。
 
 | 見比べた結果                                         | すること                                                    |
 | ---------------------------------------------------- | ----------------------------------------------------------- |
-| どちらもいまのプリセットのどれかと同じ               | そのプリセットの `examples` に事例を追記する（PR に入れる）  |
-| 新しい型で、いまの部品だけで作れる                   | 新しいプリセットにする（5 へ）                              |
-| 新しい型だが、要るもの（形・演出・機能・画面の部品）が無い | プリセットは足さず、課題にする（6 へ）                  |
+| 初期値がいまのプリセットのどれかと同じ               | そのプリセットの `examples` に事例を追記する（PR に入れる。合う目的が違えば PR の「確認してほしいこと」に書く） |
+| 初期値が新しく、いまの部品だけで作れる                 | 新しいプリセットにする（5 へ）                              |
+| 初期値が新しいが、要るもの（形・演出・機能・画面の部品）が無い | プリセットは足さず、課題にする（6 へ）                  |
 
 新しいプリセットは、課題から拾ったもの（2）と合わせて**最大 2 つ**。超えた分は今回は足さない（次の週以降に見つかれば足す）。
 
@@ -68,7 +74,7 @@ gh api 'repos/activeguild/chat-ar-generator/issues?state=closed&per_page=100' --
 
 | 触る場所 | 内容 |
 | -------- | ---- |
-| `src/lib/ar360/presets.test.ts` | 名前の一覧のテストに足す。新しいプリセットの初期値のテスト（「宝探し: …」と同じ形）を足す |
+| `src/lib/ar360/presets.test.ts` | 名前の一覧のテスト（`プリセットを設定の値と同じ順で持つ`）に足す。新しいプリセットの初期値のテスト（「宝探し: …」と同じ形）を足す |
 | `src/lib/ar360/config.ts` | `PRESET_IDS` の末尾に id を足す（英小文字始まりの camelCase） |
 | `src/lib/ar360/presets.ts` | `PRESETS` の末尾に足す。`label`（短い日本語）・`purpose`・`examples`（運用した会社・施設名と事例の名前。URL は書かない）・`features`・`layout`・`ui`・必要なら `note` |
 | `docs/specs/ar360-chat-generator.md` | R24 のプリセットの一覧、受入基準（R24 正常に 1 行）、決定事項に 1 行（回答の末尾に「Claude が決定（定期調査。preset-research.md による）」）、変更履歴 |
@@ -83,7 +89,7 @@ gh api 'repos/activeguild/chat-ar-generator/issues?state=closed&per_page=100' --
 開いている課題に同じものが足りない課題があれば、そこにコメントで事例を書き足す（新しく作らない）。
 
 ```bash
-gh api 'repos/activeguild/chat-ar-generator/issues?state=open&per_page=100' --jq '.[] | select(.pull_request == null) | select(.title | startswith("【プリセット候補】")) | [.number, .title] | @tsv'
+gh api 'repos/activeguild/chat-ar-generator/issues?state=open&per_page=100&page=1' --jq '.[] | select(.pull_request == null) | select(.title | startswith("【プリセット候補】")) | [.number, .title] | @tsv'
 ```
 
 無ければ作る。タイトルは「【プリセット候補】{足りないもの}が要る（{プリセット名の案}）」。本文は次の形（日本語）。

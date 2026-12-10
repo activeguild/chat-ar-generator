@@ -55,7 +55,7 @@ const preset = (id: string) => {
 };
 
 describe('PRESETS', () => {
-  it('この PR の 4 つを、設定の値と同じ順で持つ', () => {
+  it('プリセットを設定の値と同じ順で持つ', () => {
     expect(PRESETS.map((p) => p.id)).toEqual([...PRESET_IDS]);
     expect(PRESETS.map((p) => p.label)).toEqual([
       'オブジェクトを飾る',
