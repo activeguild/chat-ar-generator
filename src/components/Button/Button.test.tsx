@@ -24,12 +24,6 @@ describe('Button', () => {
     expect(button.className).toBe('button secondary extra');
   });
 
-  it('variant に ghost を渡すと ghost のクラスが付く', () => {
-    render(<Button variant="ghost">閉じる</Button>);
-
-    expect(screen.getByRole('button', { name: '閉じる' }).className).toBe('button ghost');
-  });
-
   it('クリックで onClick が呼ばれ、disabled では呼ばれない', async () => {
     const onClick = vi.fn();
     const { rerender } = render(<Button onClick={onClick}>実行</Button>);

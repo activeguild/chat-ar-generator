@@ -84,7 +84,6 @@ describe('SplitLayout', () => {
     expect(divider).toHaveAttribute('aria-valuenow', '500');
     expect(divider).toHaveClass('divider');
     expect(screen.getByRole('button', { name: 'チャットをたたむ' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'チャットをたたむ' })).toHaveClass('ghost');
     expect(screen.queryByRole('button', { name: 'チャットを開く' })).toBeNull();
     expect(screen.getByText('プレビューの中身').parentElement).toHaveClass('previewPane');
     expect(screen.getByRole('region', { name: 'チャット' }).parentElement).toHaveClass('chatPane');

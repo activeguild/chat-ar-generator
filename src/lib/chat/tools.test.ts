@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import {
-  ASK_USER,
-  parseQuestion,
-  QUESTION_ERRORS,
-  QuestionInput,
-  SET_AR_CONFIG,
-  TOOLS,
-} from './tools';
+import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
 describe('TOOLS', () => {
   it('質問と設定の 2 つのツールを出す', () => {
@@ -457,13 +450,5 @@ describe('parseQuestion', () => {
     ).not.toBeNull();
     expect(parseQuestion('t', { ...input, multiple: 'no' })).toBeNull();
     expect(parseQuestion('t', null)).toBeNull();
-  });
-});
-
-describe('QUESTION_ERRORS', () => {
-  it('ask_user の誤りの文は、入力のすべての項目と、選択肢の label・value に触れる（どれを破ったかは伝えないため）', () => {
-    const keys = [...Object.keys(QuestionInput.shape), 'label', 'value'];
-    expect(keys).toEqual(['text', 'options', 'multiple', 'allowText', 'image', 'label', 'value']);
-    for (const key of keys) expect(QUESTION_ERRORS.badQuestion).toContain(key);
   });
 });

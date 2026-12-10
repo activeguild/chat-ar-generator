@@ -1,15 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
   addImage,
@@ -26,7 +18,6 @@ import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../..
 import type { EditTarget } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type { ProjectView, TimelineItem, UploadedImage } from '../../lib/projects/types';
-import { BotMessage } from '../BotMessage/BotMessage';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { ImageCard } from '../ImageCard/ImageCard';
@@ -73,19 +64,13 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
     case 'user':
       return <p className={`${styles.bubble} ${styles.user}`}>{item.text}</p>;
     case 'assistant':
-      return (
-        <BotMessage>
-          <p className={`${styles.bubble} ${styles.assistant}`}>{item.text}</p>
-        </BotMessage>
-      );
+      return <p className={`${styles.bubble} ${styles.assistant}`}>{item.text}</p>;
     case 'question':
       return (
-        <BotMessage>
-          <div className={`${styles.bubble} ${styles.assistant}`}>
-            <p className={styles.questionText}>{item.question.text}</p>
-            {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
-          </div>
-        </BotMessage>
+        <div className={`${styles.bubble} ${styles.assistant}`}>
+          <p className={styles.questionText}>{item.question.text}</p>
+          {item.answer === null && <p className={styles.meta}>（答えずに先へ進みました）</p>}
+        </div>
       );
     case 'notice':
       return <p className={styles.notice}>{item.text}</p>;
@@ -104,7 +89,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const hintId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
   // version は開いたときの書き出しの版（確定のときに、その間に設定が変わっていないかをサーバーが確かめる）
@@ -244,17 +228,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     });
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>, locked: boolean) => {
-    // 日本語の変換の確定には Enter が使われるので、そのときは送らない。
-    // Safari は確定の Enter を、変換が終わった後に isComposing なし・keyCode 229 で送る
-    const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
-    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || composing) {
-      return;
-    }
-    event.preventDefault();
-    if (!locked) event.currentTarget.form?.requestSubmit();
-  };
-
   const onAnswer = (answer: Answer) => {
     // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
     if (answer.text.length > MAX_TEXT_LENGTH) {
@@ -386,25 +359,23 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
                   <li key={index} className={styles.entry}>
                     {item.kind === 'question' && pending?.id === item.question.id ? (
-                      <BotMessage>
-                        {pending.image ? (
-                          <ImageCard
-                            question={pending}
-                            disabled={locked}
-                            onFile={(file) => upload(file, pending.id)}
-                            onSkip={() =>
-                              void send({
-                                kind: 'answer',
-                                questionId: pending.id,
-                                choices: [SKIP_IMAGE.value],
-                                text: '',
-                              })
-                            }
-                          />
-                        ) : (
-                          <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
-                        )}
-                      </BotMessage>
+                      pending.image ? (
+                        <ImageCard
+                          question={pending}
+                          disabled={locked}
+                          onFile={(file) => upload(file, pending.id)}
+                          onSkip={() =>
+                            void send({
+                              kind: 'answer',
+                              questionId: pending.id,
+                              choices: [SKIP_IMAGE.value],
+                              text: '',
+                            })
+                          }
+                        />
+                      ) : (
+                        <QuestionCard question={pending} disabled={locked} onAnswer={onAnswer} />
+                      )
                     ) : (
                       <TimelineEntry item={item} />
                     )}
@@ -415,11 +386,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 <p className={styles.blocked}>{project.blockedReason}</p>
               )}
               {thinking && (
-                <BotMessage mood="thinking">
-                  <p className={styles.status} role="status">
-                    考えています…
-                  </p>
-                </BotMessage>
+                <p className={styles.status} role="status">
+                  Claude が考えています…
+                </p>
               )}
               {error !== null && (
                 <p className={styles.error} role="alert">
@@ -444,15 +413,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   className={styles.input}
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={(event) => onKeyDown(event, locked)}
-                  placeholder="例: 渋谷の夜景の 360 度写真で、見上げると星が出る AR を作りたい"
-                  aria-describedby={hintId}
                   rows={3}
                   maxLength={MAX_TEXT_LENGTH}
                 />
-                <p id={hintId} className={styles.hint}>
-                  Cmd / Ctrl + Enter で送信
-                </p>
                 <div className={styles.actions}>
                   <input
                     ref={fileRef}

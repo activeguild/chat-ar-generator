@@ -8,8 +8,6 @@
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);
   background: $color-white;
-  // 左にアイコンが付いて狭くなるので、空白の無い長い依頼文（URL など）も途中で折り返す
-  overflow-wrap: anywhere;
 
   &[aria-busy="true"] {
     opacity: 0.5;

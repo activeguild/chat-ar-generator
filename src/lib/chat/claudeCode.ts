@@ -9,10 +9,9 @@ import {
   imageError,
   imageQuestionFor,
   MAX_CALLS_PER_TURN,
-  MAX_TOOL_ERRORS,
+  MAX_CONFIG_ERRORS,
   MESSAGES,
   MODEL,
-  TOOL_SKIPPED,
   TURN_TIMEOUT_MS,
   type TurnInput,
   TurnInputError,
@@ -20,20 +19,10 @@ import {
   uploadBubble,
   uploadMessage,
   uploadNotice,
-  withdrawQuestion,
 } from './agent';
 import { editBubble, editMessage } from './edit';
-import { repairMojibake } from './mojibake';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { lenientShape } from './sdkShape';
-import {
-  ASK_USER,
-  parseQuestion,
-  QUESTION_ERRORS,
-  QuestionInput,
-  SET_AR_CONFIG,
-  TOOLS,
-} from './tools';
+import { ASK_USER, parseQuestion, QuestionInput, SET_AR_CONFIG, TOOLS } from './tools';
 
 /**
  * 手元にインストールした Claude Code（ログイン中のアカウント）を通して会話を進める経路。
@@ -73,6 +62,9 @@ export const CLAUDE_CODE_MESSAGES = {
 } as const;
 
 const ASKED = '質問を画面に出しました。ユーザーの回答は次のメッセージで届きます。';
+const BAD_QUESTION =
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。';
+const ONE_QUESTION = '1 回の返答で出せる質問は 1 つだけです。';
 const AUTH_ERRORS = new Set(['authentication_failed', 'oauth_org_not_allowed']);
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -151,10 +143,6 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
   }
 }
 
-/** 取り下げた質問を Claude に伝える前置き。Claude Code の会話には「質問を画面に出した」と残っているため */
-export const WITHDRAWN_NOTE = (text: string) =>
-  `（直前に出した質問「${text}」は、誤りが上限に達したため画面に出さずに取り下げました。ユーザーはこの質問を見ていません）\n`;
-
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -171,12 +159,8 @@ export async function runClaudeCodeTurn(
   deps: ClaudeCodeDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
-  const body = promptFor(record, input);
-  // 取り下げた質問の知らせは、Claude Code に届くまで記録に残し、届かずに失敗したら次の送信（再送・発言など）で伝える。
-  // 再送で送り直す文には含めない（届いた知らせを二度送らない）
-  const prompt =
-    record.withdrawnQuestion === null ? body : `${WITHDRAWN_NOTE(record.withdrawnQuestion)}${body}`;
-  record.retryPrompt = body;
+  const prompt = promptFor(record, input);
+  record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;
@@ -188,34 +172,16 @@ export async function runClaudeCodeTurn(
     controller.abort();
   }, deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let asked = false;
-  // set_ar_config と ask_user の形の誤りを合わせて数える。上限を超えたら、そのときの文言で打ち切る
-  let toolErrors = 0;
-  let gaveUp: string | null = null;
-  const countError = (text: string, giveUpWith: string): ToolResult => {
-    toolErrors += 1;
-    // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
-    if (toolErrors > MAX_TOOL_ERRORS) {
-      gaveUp = giveUpWith;
-      if (asked) {
-        // asked なら、この返答で出した質問が保留中になっている
-        record.withdrawnQuestion = (record.pendingQuestion as Question).text;
-        withdrawQuestion(record);
-      }
-      controller.abort();
-    }
-    return error(text);
-  };
+  let configErrors = 0;
 
   const askUser = deps.sdk.tool(
     ASK_USER,
     TOOLS[0]?.description as string,
-    // SDK の検証では弾かず、文字化けだけ戻してハンドラに渡す（検証は API の経路と同じ parseQuestion）
-    lenientShape(QuestionInput.shape),
+    QuestionInput.shape,
     async (args) => {
-      if (gaveUp !== null) return error(TOOL_SKIPPED);
-      if (asked) return error(QUESTION_ERRORS.oneQuestion);
+      if (asked) return error(ONE_QUESTION);
       const question = parseQuestion(randomUUID(), args);
-      if (question === null) return countError(QUESTION_ERRORS.badQuestion, MESSAGES.question);
+      if (question === null) return error(BAD_QUESTION);
       asked = true;
       record.pendingQuestion = question;
       record.pendingToolUseId = question.id;
@@ -224,13 +190,17 @@ export async function runClaudeCodeTurn(
     },
   );
 
-  const configError = (text: string): ToolResult => countError(text, MESSAGES.config);
+  const configError = (text: string): ToolResult => {
+    configErrors += 1;
+    // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
+    if (configErrors > MAX_CONFIG_ERRORS) controller.abort();
+    return error(text);
+  };
   const setArConfig = deps.sdk.tool(
     SET_AR_CONFIG,
     TOOLS[1]?.description as string,
-    lenientShape(Ar360ConfigSchema.shape),
+    Ar360ConfigSchema.shape,
     async (args) => {
-      if (gaveUp !== null) return error(TOOL_SKIPPED);
       const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
       const config = parsed.config;
@@ -295,7 +265,6 @@ export async function runClaudeCodeTurn(
         abortController: controller,
       },
     });
-    let delivered = false;
     for await (const message of messages) {
       if ('session_id' in message && typeof message.session_id === 'string') {
         record.sessionId = message.session_id;
@@ -309,17 +278,11 @@ export async function runClaudeCodeTurn(
           console.error(message.message.content);
           continue;
         }
-        // Claude の返答が届いたら、送った文（取り下げた質問の知らせを含む）は Claude が読んでいる。
-        // 会話の始まり（system）やエラーの返答だけでは、文が会話に入ったか分からないので消さない
-        if (!delivered) {
-          delivered = true;
-          record.withdrawnQuestion = null;
-        }
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
         const text = message.message.content
-          .flatMap((b) => (b.type === 'text' ? [repairMojibake(b.text).trim()] : []))
+          .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
           .filter((t) => t.length > 0)
           .join('\n');
         if (text.length > 0) {
@@ -332,7 +295,7 @@ export async function runClaudeCodeTurn(
     }
   } catch (cause) {
     console.error(cause);
-    if (gaveUp !== null) return failTurn(record, gaveUp);
+    if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
     if (timedOut) return failTurn(record, MESSAGES.failed);
     // 時間切れ以外で投げられるのは、Claude Code を起動できない・ログインしていないとき
     return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
@@ -342,7 +305,7 @@ export async function runClaudeCodeTurn(
     for (const usage of calls.values()) record.usage = addUsage(record.usage, usage);
   }
   // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
-  if (gaveUp !== null) return failTurn(record, gaveUp);
+  if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
   if (timedOut) return failTurn(record, MESSAGES.failed);
   if (authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
   if (refused) {

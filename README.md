@@ -83,11 +83,9 @@ Claude の使用量: チャット画面の見出しの下に、そのプロジ�
 | `pnpm lint` / `pnpm lint:fix`          | Biome（lint + format + 独自プラグイン）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                       | 型チェック                                                                                      |
 | `pnpm test` / `pnpm test:coverage`     | テスト。`test:coverage` はカバレッジ 100% 未満で失敗                                            |
-| `pnpm mutation:diff` / `pnpm mutation` | ミューテーションテスト（比較の基準との差分 / 全体。基準は積み上げの子 PR なら親のブランチ、それ以外は `origin/main`）。生存 1 件で失敗。レポートは `.mutator/report/index.html` |
+| `pnpm mutation:diff` / `pnpm mutation` | ミューテーションテスト（`origin/main` との差分 / 全体）。生存 1 件で失敗。レポートは `.mutator/report/index.html` |
 | `pnpm build`                           | 本番ビルド（`next build`）                                                                      |
 | `pnpm check`                           | lint → typecheck → test:coverage → build                                                        |
-| `pnpm verify [script...]`              | lint / typecheck / test:coverage / build を 1 つずつ実行し、終了コードと作業ツリーの指紋を `.claude/verification/` に記録（Claude Code の完了前検証が根拠にする） |
-| `pnpm qa:install` / `pnpm qa:check`    | QA 用の Chromium のインストール（初回・Playwright の更新後）と、Playwright・Chromium・対象 URL の確認 |
 
 ### 構成
 
@@ -125,20 +123,19 @@ DB・外部ストレージ・エラー監視はまだ入れていない。デプ
 
 ### ブランチと PR
 
-- 長く残るブランチは `main` だけ。作業ブランチから `main` 向けに PR を作る。PR は「検証できる 1 単位」で切り、積み上げる子 PR は親の作業ブランチ向けに作る（最大 3 段、マージは下から順に人が行う。手順は `.claude/skills/create-pr/SKILL.md` の「積み上げ PR」）
+- ブランチは `main` だけ。作業ブランチから `main` 向けに PR を作る
 - `main` へのマージは人が行う（Claude はマージしない）
 
 ### 品質ゲート（CI）
 
-PR と `main` への push で `.github/workflows/ci.yml` が動く。GitHub Actions の分数を抑えるため、**ドラフトの PR ではどのジョブも動かず**、Ready にしたときに全ジョブが動く（仕様は `docs/specs/ci-minutes-reduction.md`）。ドラフトのあいだは、ローカルで `pnpm verify` と `pnpm mutation:diff` を通してから Ready にする。
+PR と `main` への push で `.github/workflows/ci.yml` が動く。
 
 | ジョブ   | 内容                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------- |
 | check    | lint / 型 / テスト（カバレッジ 100%）/ ビルド                                                     |
+| mutation | [mutator](https://github.com/mizchi/mutator)。PR は差分、push は全体。生存ミュータント 1 件で失敗 |
 | security | `pnpm audit`（high 以上）、gitleaks（秘密情報の検出）                                             |
 | sast     | Semgrep                                                                                           |
-
-[mutator](https://github.com/mizchi/mutator) のミューテーションテストは、PR の差分の分（`pnpm mutation:diff`）は CI では動かさず、Ready にする前にローカルで実行する。全体のミューテーションテストは `.github/workflows/mutation-full.yml` が、2 週間に 1 回（偶数週の月曜 3:17 頃 日本時間。今の `main` のコミットで全体が成功した記録があれば飛ばす。上限 120 分）と、Actions の画面からの手動実行で動かす。`main` への push では動かさない。
 
 ### 依存の更新
 

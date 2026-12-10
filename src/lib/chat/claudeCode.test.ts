@@ -1,8 +1,5 @@
 // @vitest-environment node
-import * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { connectSdkMcpServer } from '../../../test/sdkMcpClient';
-import { expectSameDescriptions } from '../../../test/toolDescriptions';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
@@ -11,7 +8,6 @@ import {
   MAX_CALLS_PER_TURN,
   MESSAGES,
   MODEL,
-  TOOL_SKIPPED,
   type TurnInput,
   TurnInputError,
   uploadMessage,
@@ -23,11 +19,9 @@ import {
   type ClaudeCodeDeps,
   type ClaudeCodeSdk,
   runClaudeCodeTurn,
-  WITHDRAWN_NOTE,
 } from './claudeCode';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { TOOLS } from './tools';
 
 const config: Ar360Config = {
   title: '夜の森',
@@ -92,7 +86,6 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     sessionId: null,
     retryPrompt: null,
     sendStart: null,
-    withdrawnQuestion: null,
     ...overrides,
   };
 }
@@ -104,8 +97,20 @@ const asked = project({
   timeline: [{ kind: 'question', question, answer: null }],
 });
 
+type FakeTool = {
+  name: string;
+  description: string;
+  shape: Record<string, unknown>;
+  handler: (
+    input: unknown,
+    extra: unknown,
+  ) => Promise<{
+    content: { type: string; text: string }[];
+    isError?: boolean;
+  }>;
+};
 type Options = Record<string, unknown> & {
-  mcpServers: { ar: ReturnType<typeof ClaudeAgentSdk.createSdkMcpServer> };
+  mcpServers: { ar: { tools: FakeTool[] } };
   hooks: {
     PostToolUse: {
       matcher: string;
@@ -122,12 +127,8 @@ type Context = {
     name: string,
     input: unknown,
   ) => Promise<{ text: string; isError: boolean; stop: boolean }>;
-  /** Claude Code が Claude に見せる道具の一覧（MCP の tools/list） */
-  listTools: () => ReturnType<Awaited<ReturnType<typeof connectSdkMcpServer>>['listTools']>;
 };
 
-/** UTF-8 のバイト列を Windows-1252 として読んだ形（仕様 R23 の文字化け）を作る */
-const garble = (t: string) => new TextDecoder('windows-1252').decode(new TextEncoder().encode(t));
 const init = { type: 'system', subtype: 'init', session_id: 's1' };
 const text = (value: string) => ({
   type: 'assistant',
@@ -146,21 +147,26 @@ const success = {
   is_error: false,
 };
 
-/**
- * Agent SDK の代わり。query だけを偽物にし、ツールと MCP サーバーは本物の SDK で作る。
- * callTool は Claude Code と同じく MCP サーバーにツールの呼び出しを送るので、SDK が shape で
- * 弾いた入力はハンドラを呼ばずに isError で返る（本物と同じ）
- */
 function fakeSdk(script: (ctx: Context) => AsyncGenerator<unknown>) {
   const calls: { prompt: string; options: Options }[] = [];
   const sdk = {
-    tool: ClaudeAgentSdk.tool,
-    createSdkMcpServer: ClaudeAgentSdk.createSdkMcpServer,
+    tool: (
+      name: string,
+      description: string,
+      shape: Record<string, unknown>,
+      handler: unknown,
+    ) => ({
+      name,
+      description,
+      shape,
+      handler,
+    }),
+    createSdkMcpServer: (o: { name: string; tools: FakeTool[] }) => ({ type: 'sdk', ...o }),
     query: ({ prompt, options }: { prompt: string; options: Options }) => {
       calls.push({ prompt, options });
-      const client = connectSdkMcpServer(options.mcpServers.ar);
       const callTool = async (name: string, input: unknown) => {
-        const result = await (await client).callTool(name, input);
+        const tool = options.mcpServers.ar.tools.find((t) => t.name === name) as FakeTool;
+        const result = await tool.handler(input, {});
         let stop = false;
         for (const matcher of options.hooks.PostToolUse) {
           if (!new RegExp(`^${matcher.matcher}$`).test(`mcp__ar__${name}`)) continue;
@@ -177,12 +183,7 @@ function fakeSdk(script: (ctx: Context) => AsyncGenerator<unknown>) {
           stop,
         };
       };
-      return script({
-        prompt,
-        options,
-        callTool,
-        listTools: async () => (await client).listTools(),
-      });
+      return script({ prompt, options, callTool });
     },
   } as unknown as ClaudeCodeSdk;
   return { sdk, calls };
@@ -318,7 +319,7 @@ describe('runClaudeCodeTurn', () => {
     });
     expect(options.resume).toBeUndefined();
     expect(options.abortController).toBeInstanceOf(AbortController);
-    expect(options.mcpServers.ar).toMatchObject({ type: 'sdk', name: 'ar' });
+    expect(options.mcpServers.ar.tools.map((t) => t.name)).toEqual(['ask_user', 'set_ar_config']);
     expect(options.hooks.PostToolUse).toEqual([
       { matcher: CLAUDE_CODE_TOOLS.askUser, hooks: [expect.any(Function)] },
     ]);
@@ -382,516 +383,11 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text（1〜200 文字）・options（選択肢の配列。8 個まで、自由記述だけなら []。label と value はそれぞれ 1〜40 文字）・multiple と allowText（true か false）は必須で、image は省略するか true か false にします。image が true でなければ、選択肢か自由記述のどちらかが必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。',
       isError: true,
       stop: false,
     });
     expect(result.pendingQuestion).toBeNull();
-  });
-
-  it('Claude に見せる道具は ask_user と set_ar_config で、道具と項目ごとの説明は API の経路と同じ、引数の定義は型・enum・必須・上限を持つ', async () => {
-    let tools: Awaited<ReturnType<Context['listTools']>> = [];
-    const { sdk } = fakeSdk(async function* ({ listTools }) {
-      tools = await listTools();
-      yield success;
-    });
-    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-    expect(tools.map((t) => [t.name, t.description])).toEqual([
-      ['ask_user', TOOLS[0]?.description],
-      ['set_ar_config', TOOLS[1]?.description],
-    ]);
-    expect(tools[0]?.inputSchema).toMatchObject({
-      required: ['text', 'options', 'multiple', 'allowText'],
-      properties: { text: { type: 'string', maxLength: 200 }, options: { maxItems: 8 } },
-    });
-    expect(tools[1]?.inputSchema).toMatchObject({
-      required: ['title', 'description', 'background', 'objects', 'layout', 'features', 'lp', 'ui'],
-      properties: {
-        title: { type: 'string', maxLength: 40 },
-        layout: { anyOf: expect.arrayContaining([expect.objectContaining({ type: 'object' })]) },
-      },
-    });
-    // 項目ごとの説明も、実際に登録した道具で API の経路と同じ（仕様の決定 108〜110）
-    expectSameDescriptions(tools[0]?.inputSchema, TOOLS[0]?.input_schema);
-    expectSameDescriptions(tools[1]?.inputSchema, TOOLS[1]?.input_schema);
-  });
-
-  it('上限・範囲・型の誤りも SDK で弾かず、API の経路と同じ日本語の文言で返す', async () => {
-    const inputs: ['set_ar_config' | 'ask_user', unknown][] = [
-      [
-        'set_ar_config',
-        { ...config, title: 'あ'.repeat(41), objects: 'x', layout: { type: 'ring', distance: 25 } },
-      ],
-      ['ask_user', { ...question, text: 'あ'.repeat(201) }],
-      [
-        'ask_user',
-        {
-          ...question,
-          options: Array.from({ length: 9 }, (_, i) => ({ label: `l${i}`, value: `v${i}` })),
-        },
-      ],
-      ['ask_user', { ...question, multiple: 'yes' }],
-      ['ask_user', { ...question, options: [{ label: 'あ'.repeat(41), value: 'a' }] }],
-      ['ask_user', { text: 'お名前は？', multiple: false, allowText: true }],
-      ['ask_user', { ...question, image: 'yes' }],
-    ];
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const publish = vi.fn(async () => {});
-    // 1 つずつ別の送信で確かめる（同じ送信で 5 回を超えると打ち切るため）
-    for (const [name, input] of inputs) {
-      const { sdk } = fakeSdk(async function* ({ callTool }) {
-        results.push(await callTool(name, input));
-        yield success;
-      });
-      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-      expect(result.pendingQuestion).toBeNull();
-    }
-    const badQuestion = {
-      text: '質問の形が正しくありません。text（1〜200 文字）・options（選択肢の配列。8 個まで、自由記述だけなら []。label と value はそれぞれ 1〜40 文字）・multiple と allowText（true か false）は必須で、image は省略するか true か false にします。image が true でなければ、選択肢か自由記述のどちらかが必要です。',
-      isError: true,
-      stop: false,
-    };
-    expect(results).toEqual([
-      {
-        text: '設定に誤りがあります:\ntitle: 40 文字以下にしてください\nobjects: 配列にしてください\nlayout.distance: 20 以下にしてください',
-        isError: true,
-        stop: false,
-      },
-      badQuestion,
-      badQuestion,
-      badQuestion,
-      badQuestion,
-      badQuestion,
-      badQuestion,
-    ]);
-    expect(publish).not.toHaveBeenCalled();
-  });
-
-  it('enum の誤りと中の未知の項目は API の経路と同じ日本語の文で返し、最上位の未知の項目は取り除いて書き出す', async () => {
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      results.push(
-        await callTool('set_ar_config', {
-          ...config,
-          objects: [{ shape: 'pyramid', color: '#FFFFFF', label: '' }],
-          layout: { type: 'ring', distance: 5, foo: 1 },
-        }),
-      );
-      results.push(await callTool('set_ar_config', { ...config, topExtra: 1 }));
-      yield success;
-    });
-    const publish = vi.fn(async () => {});
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-    expect(results).toEqual([
-      {
-        text:
-          '設定に誤りがあります:\nobjects.0.shape: torusKnot / icosahedron / octahedron / torus / dodecahedron / cone / box / sphere / tetrahedron のどれかにしてください\n' +
-          'layout: 使えない項目があります: foo',
-        isError: true,
-        stop: false,
-      },
-      {
-        text: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
-        isError: false,
-        stop: false,
-      },
-    ]);
-    expect(publish).toHaveBeenCalledTimes(1);
-    expect(publish).toHaveBeenCalledWith(config);
-    expect(result.publishedVersion).toBe(1);
-  });
-
-  it('type の誤り・型の誤り・選択肢に文字列でない値も、SDK を通ったあと API の経路と同じ日本語の文で返す', async () => {
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      results.push(
-        await callTool('set_ar_config', {
-          ...config,
-          title: 3,
-          objects: [{ shape: null, color: '#FFFFFF', label: '', spin: 'yes' }],
-          layout: { type: 'spiral', distance: 5 },
-          features: { ...config.features, walking: 'yes' },
-          ui: { ...config.ui, compass: 1 },
-        }),
-      );
-      results.push(
-        await callTool('set_ar_config', {
-          ...config,
-          layout: { distance: 5 },
-          background: { type: 'image', file: 'image-1.jpg', extra: 1 },
-          lp: { ...config.lp, blocks: 'x' },
-        }),
-      );
-      yield success;
-    });
-    const publish = vi.fn(async () => {});
-    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-    expect(results).toEqual([
-      {
-        text:
-          '設定に誤りがあります:\ntitle: 文字列にしてください\n' +
-          'objects.0.shape: torusKnot / icosahedron / octahedron / torus / dodecahedron / cone / box / sphere / tetrahedron のどれかにしてください\n' +
-          'objects.0.spin: true か false にしてください\n' +
-          'layout.type: ring / arc / front / scatter / manual のどれかにしてください\n' +
-          'features.walking: true か false にしてください\n' +
-          'ui.compass: none / top / bottom のどれかにしてください',
-        isError: true,
-        stop: false,
-      },
-      {
-        text:
-          '設定に誤りがあります:\nbackground: 使えない項目があります: extra\n' +
-          'layout.type: ring / arc / front / scatter / manual のどれかにしてください\n' +
-          'lp.blocks: 配列にしてください',
-        isError: true,
-        stop: false,
-      },
-    ]);
-    expect(publish).not.toHaveBeenCalled();
-  });
-
-  it('文字化けを戻しても上限を超える設定は、戻した文字で誤りを返し、回数に数える', async () => {
-    const aborted: boolean[] = [];
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool, options }) {
-      yield* reply();
-      for (let i = 0; i < 5; i++) {
-        results.push(
-          await callTool('set_ar_config', { ...config, title: garble('森'.repeat(41)) }),
-        );
-        aborted.push(options.abortController.signal.aborted);
-      }
-      throw new Error('aborted');
-    });
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-    expect(results[0]).toEqual({
-      text: '設定に誤りがあります:\ntitle: 40 文字以下にしてください',
-      isError: true,
-      stop: false,
-    });
-    expect(aborted).toEqual([false, false, false, false, true]);
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
-  });
-
-  it('ask_user の形の誤りも設定の誤りと合わせて数え、5 回目が質問なら質問の文言で打ち切る', async () => {
-    const badConfig = { ...config, title: 'あ'.repeat(41) };
-    const badQuestion = { ...question, text: 'あ'.repeat(201) };
-    const run = async (inputs: ['set_ar_config' | 'ask_user', unknown][]) => {
-      const aborted: boolean[] = [];
-      const { sdk } = fakeSdk(async function* ({ callTool, options }) {
-        yield* reply();
-        for (const [name, input] of inputs) {
-          await callTool(name, input);
-          aborted.push(options.abortController.signal.aborted);
-        }
-        if (options.abortController.signal.aborted) throw new Error('aborted');
-        yield success;
-      });
-      return { result: await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk)), aborted };
-    };
-
-    const questions = await run(Array.from({ length: 5 }, () => ['ask_user', badQuestion]));
-    expect(questions.aborted).toEqual([false, false, false, false, true]);
-    expect(questions.result.needsRetry).toBe(true);
-    expect(questions.result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.question });
-
-    const lastQuestion = await run([
-      ...Array.from({ length: 4 }, (): ['set_ar_config', unknown] => ['set_ar_config', badConfig]),
-      ['ask_user', badQuestion],
-    ]);
-    expect(lastQuestion.aborted).toEqual([false, false, false, false, true]);
-    expect(lastQuestion.result.timeline.at(-1)).toEqual({
-      kind: 'error',
-      text: MESSAGES.question,
-    });
-
-    const lastConfig = await run([
-      ...Array.from({ length: 4 }, (): ['ask_user', unknown] => ['ask_user', badQuestion]),
-      ['set_ar_config', badConfig],
-    ]);
-    expect(lastConfig.aborted).toEqual([false, false, false, false, true]);
-    expect(lastConfig.result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
-  });
-
-  it('打ち切った後に呼ばれたツールは何も実行せず、文言は 5 回目の誤りの種類のまま', async () => {
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      yield* reply();
-      for (let i = 0; i < 5; i++)
-        await callTool('ask_user', { ...question, text: 'あ'.repeat(201) });
-      // SDK が打ち切りの後もツールを呼んだ場合（正しい設定・正しい質問・誤った設定）
-      results.push(await callTool('set_ar_config', config));
-      results.push(await callTool('ask_user', question));
-      results.push(await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) }));
-      yield success;
-    });
-    const publish = vi.fn(async () => {});
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-    const skipped = { text: TOOL_SKIPPED, isError: true };
-    expect(results).toEqual([
-      { ...skipped, stop: false },
-      { ...skipped, stop: false },
-      { ...skipped, stop: false },
-    ]);
-    expect(publish).not.toHaveBeenCalled();
-    expect(result.publishedVersion).toBe(0);
-    expect(result.pendingQuestion).toBeNull();
-    expect(result.timeline.some((t) => t.kind === 'question')).toBe(false);
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.question });
-  });
-
-  it('正しい質問の後に 5 回目の誤りが来たら、質問を取り下げて打ち切る', async () => {
-    const before = project({ timeline: [{ kind: 'assistant', text: '前の発言' }] });
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      yield* reply();
-      for (let i = 0; i < 4; i++)
-        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      await callTool('ask_user', question);
-      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      throw new Error('aborted');
-    });
-    const result = await runClaudeCodeTurn(before, { kind: 'start' }, deps(sdk));
-    expect(result.pendingQuestion).toBeNull();
-    expect(result.pendingToolUseId).toBeNull();
-    expect(result.timeline.some((t) => t.kind === 'question')).toBe(false);
-    expect(result.timeline.at(0)).toEqual({ kind: 'assistant', text: '前の発言' });
-    expect(result.needsRetry).toBe(true);
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
-  });
-
-  it('取り下げた質問は、次に送る文（再送・発言）の先頭で Claude に伝え、一度伝えたら繰り返さない', async () => {
-    const { sdk: givingUp } = fakeSdk(async function* ({ callTool }) {
-      yield* reply({ type: 'system', session_id: 's1' });
-      for (let i = 0; i < 4; i++)
-        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      await callTool('ask_user', question);
-      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      throw new Error('aborted');
-    });
-    const failed = await runClaudeCodeTurn(
-      project({ sessionId: 's1' }),
-      { kind: 'text', text: '夜にしたい' },
-      deps(givingUp),
-    );
-    expect(failed.withdrawnQuestion).toBe('時間帯は？');
-    const note =
-      '（直前に出した質問「時間帯は？」は、誤りが上限に達したため画面に出さずに取り下げました。ユーザーはこの質問を見ていません）\n';
-    expect(WITHDRAWN_NOTE('時間帯は？')).toBe(note);
-
-    const sent = async (before: ProjectRecord, input: TurnInput) => {
-      const { sdk, calls } = fakeSdk(async function* () {
-        yield* reply(block('m', apiUsage(1, 0, 0, 1), [{ type: 'text', text: '了解' }]));
-        yield success;
-      });
-      const after = await runClaudeCodeTurn(before, input, deps(sdk));
-      return { prompt: calls[0]?.prompt, after };
-    };
-    const retried = await sent(failed, { kind: 'retry' });
-    expect(retried.prompt).toBe(`${note}夜にしたい`);
-    expect(retried.after.withdrawnQuestion).toBeNull();
-    // 再送で送り直す文には含めない（届いた知らせを二度送らない）
-    expect(retried.after.retryPrompt).toBe('夜にしたい');
-
-    const typed = await sent(failed, { kind: 'text', text: '朝にして' });
-    expect(typed.prompt).toBe(`${note}朝にして`);
-
-    const next = await sent(retried.after, { kind: 'text', text: '色は青' });
-    expect(next.prompt).toBe('色は青');
-  });
-
-  it('取り下げた質問の知らせが Claude Code に届く前に失敗したら、記録を残して次の送信で伝える', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const withdrawn = project({ sessionId: 's1', withdrawnQuestion: '時間帯は？' });
-    const { sdk: notStarted } = fakeSdk(async function* () {
-      yield* reply();
-      throw new Error('Claude Code を起動できない');
-    });
-    const failed = await runClaudeCodeTurn(
-      withdrawn,
-      { kind: 'text', text: '朝にして' },
-      deps(notStarted),
-    );
-    expect(failed.needsRetry).toBe(true);
-    expect(failed.withdrawnQuestion).toBe('時間帯は？');
-    expect(failed.retryPrompt).toBe('朝にして');
-
-    // 会話の始まり（system）やエラーの返答を受け取っただけでは、届いたとみなさない
-    const { sdk: loggedOut } = fakeSdk(() =>
-      reply(
-        { type: 'system', session_id: 's1' },
-        {
-          type: 'assistant',
-          session_id: 's1',
-          error: 'authentication_failed',
-          message: { id: 'e', usage: { input_tokens: 0, output_tokens: 0 }, content: [] },
-        },
-      ),
-    );
-    const unauthorized = await runClaudeCodeTurn(
-      withdrawn,
-      { kind: 'text', text: '朝にして' },
-      deps(loggedOut),
-    );
-    expect(unauthorized.timeline.at(-1)).toEqual({
-      kind: 'error',
-      text: CLAUDE_CODE_MESSAGES.credentials,
-    });
-    expect(unauthorized.withdrawnQuestion).toBe('時間帯は？');
-
-    const { sdk, calls } = fakeSdk(async function* () {
-      yield* reply(block('m', apiUsage(1, 0, 0, 1), [{ type: 'text', text: '了解' }]));
-      yield success;
-    });
-    const next = await runClaudeCodeTurn(failed, { kind: 'text', text: '夜景にして' }, deps(sdk));
-    expect(calls[0]?.prompt).toBe(`${WITHDRAWN_NOTE('時間帯は？')}夜景にして`);
-    expect(next.withdrawnQuestion).toBeNull();
-  });
-
-  it('知らせが届いた後に、その送信でまた質問を取り下げたら、新しい質問だけを記録する', async () => {
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      // 知らせを含む文への返答が届いた後で、また質問を取り下げる
-      yield* reply(block('m', apiUsage(1, 0, 0, 1)));
-      for (let i = 0; i < 4; i++)
-        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      await callTool('ask_user', { ...question, text: '色は？' });
-      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      // 打ち切った後にも SDK からメッセージが届く場合
-      yield block('m', apiUsage(1, 0, 0, 1));
-      throw new Error('aborted');
-    });
-    const result = await runClaudeCodeTurn(
-      project({ sessionId: 's1', withdrawnQuestion: '時間帯は？' }),
-      { kind: 'text', text: '朝にして' },
-      deps(sdk),
-    );
-    expect(result.withdrawnQuestion).toBe('色は？');
-  });
-
-  it('打ち切っても、この送信で出していない質問（前の送信の質問）は取り下げない', async () => {
-    // 質問を出した後に時間切れになり、再送した場合
-    const pending = project({
-      sessionId: 's1',
-      pendingQuestion: question,
-      pendingToolUseId: 'q1',
-      timeline: [{ kind: 'question', question, answer: null }],
-      needsRetry: true,
-      retryPrompt: '夜にしたい',
-    });
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      yield* reply();
-      for (let i = 0; i < 5; i++)
-        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      throw new Error('aborted');
-    });
-    const result = await runClaudeCodeTurn(pending, { kind: 'retry' }, deps(sdk));
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
-    expect(result.withdrawnQuestion).toBeNull();
-    expect(result.pendingQuestion).toEqual(question);
-    expect(result.pendingToolUseId).toBe('q1');
-    expect(result.timeline.at(0)).toEqual({ kind: 'question', question, answer: null });
-  });
-
-  it('正しい書き出しの後に 5 回目の誤りが来たら、書き出しは残して打ち切る', async () => {
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      yield* reply();
-      for (let i = 0; i < 4; i++)
-        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      await callTool('set_ar_config', config);
-      await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-      throw new Error('aborted');
-    });
-    const publish = vi.fn(async () => {});
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-    expect(publish).toHaveBeenCalledTimes(1);
-    expect(result.publishedVersion).toBe(1);
-    expect(result.config).toEqual(config);
-    expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.config });
-  });
-
-  it('誤りが 4 回までなら、続く正しい質問は打ち切らずに出す。2 つ目の質問の誤りは数えない', async () => {
-    const aborted: boolean[] = [];
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool, options }) {
-      yield* reply();
-      for (let i = 0; i < 2; i++) {
-        await callTool('set_ar_config', { ...config, title: 'あ'.repeat(41) });
-        await callTool('ask_user', { ...question, text: 'あ'.repeat(201) });
-      }
-      results.push(await callTool('ask_user', question));
-      results.push(await callTool('ask_user', question));
-      aborted.push(options.abortController.signal.aborted);
-      yield success;
-    });
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-    expect(aborted).toEqual([false]);
-    expect(results[1]).toEqual({
-      text: '1 回の返答で出せる質問は 1 つだけです。',
-      isError: true,
-      stop: true,
-    });
-    expect(result.needsRetry).toBe(false);
-    expect(result.pendingQuestion?.text).toBe(question.text);
-  });
-
-  it('Claude から届いた質問・設定・発言の文字化けは、SDK の検証の前に元の文字に戻す', async () => {
-    // どれも化けたままなら上限（タイトル 40・選択肢 40・質問 200 文字）を超え、戻せば収まる長さ
-    const title = 'プラネタリウム展示ツアー体験会へようこそ';
-    const label = 'プラネタリウム展示ツアー体験会';
-    const asking = 'どれにしますか'.repeat(10);
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      yield init;
-      results.push(await callTool('set_ar_config', { ...config, title: garble(title) }));
-      yield text(garble('できました'));
-      results.push(
-        await callTool('ask_user', {
-          text: garble(asking),
-          options: [{ label: garble(label), value: 'a' }],
-          multiple: false,
-          allowText: true,
-        }),
-      );
-      yield success;
-    });
-    const publish = vi.fn(async () => {});
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-    expect(results.map((r) => r.isError)).toEqual([false, false]);
-    expect(publish).toHaveBeenCalledWith({ ...config, title });
-    expect(result.title).toBe(title);
-    const pending = result.pendingQuestion as Question;
-    expect(pending).toEqual({
-      id: pending.id,
-      text: asking,
-      options: [{ label, value: 'a' }],
-      multiple: false,
-      allowText: true,
-      image: false,
-    });
-    expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できました' });
-  });
-
-  it('戻せない並び（途中が欠けた化け・ラテン文字の文）はエラーにせず、そのまま受け付ける', async () => {
-    const results: { text: string; isError: boolean; stop: boolean }[] = [];
-    const { sdk } = fakeSdk(async function* ({ callTool }) {
-      yield init;
-      yield text('できましたãƒ');
-      results.push(await callTool('set_ar_config', { ...config, title: 'voilà—' }));
-      results.push(
-        await callTool('ask_user', {
-          ...question,
-          text: 'Café… にしますか？',
-          options: [{ label: 'ツアãƒ', value: 'a' }],
-        }),
-      );
-      yield success;
-    });
-    const publish = vi.fn(async () => {});
-    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk, { publish }));
-    expect(results.map((r) => r.isError)).toEqual([false, false]);
-    expect(publish).toHaveBeenCalledWith({ ...config, title: 'voilà—' });
-    expect(result.pendingQuestion?.text).toBe('Café… にしますか？');
-    expect(result.pendingQuestion?.options).toEqual([{ label: 'ツアãƒ', value: 'a' }]);
-    expect(result.timeline[0]).toEqual({ kind: 'assistant', text: 'できましたãƒ' });
   });
 
   it('質問への回答は、同じ会話に続けて送る', async () => {
@@ -1147,14 +643,8 @@ describe('runClaudeCodeTurn', () => {
     const { sdk } = fakeSdk(async function* ({ callTool, options }) {
       yield* reply();
       const signal = options.abortController.signal;
-      // 上限・範囲・型・enum の誤りは、どれも R6 の回数に入る
-      const wrong = [
-        { ...config, title: 'あ'.repeat(41) },
-        { ...config, layout: { type: 'ring', distance: 25 } },
-        { ...config, objects: [{ shape: 'pyramid', color: '#FFFFFF', label: '' }] },
-        { ...config, objects: 'x' },
-      ];
-      for (const input of wrong) await callTool('set_ar_config', input);
+      for (let i = 0; i < 4; i++)
+        await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       aborted.push(signal.aborted);
       await callTool('set_ar_config', { layout: { type: 'ring', distance: 0 } });
       aborted.push(signal.aborted);

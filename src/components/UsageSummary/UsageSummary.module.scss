@@ -1,30 +1,21 @@
 @use "../../styles/variables" as *;
 
 .usage {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
   color: $color-gray-600;
   font-size: rem($font-size-sm);
 }
 
-.details {
-  // <details> に display: flex を付けると、古い Chrome・Safari では効かないので、間隔は子の margin で取る
-  &[open] > .summary {
-    margin-bottom: rem($spacing-xs);
-  }
-}
-
-.summary {
-  width: fit-content;
-  padding: rem($spacing-xs) 0;
-  cursor: pointer;
-
-  strong {
-    color: $color-black;
-    font-weight: $font-weight-bold;
-  }
-}
-
+.total,
 .note {
-  margin: 0 0 rem($spacing-xs);
+  margin: 0;
+}
+
+.total strong {
+  color: $color-black;
+  font-weight: $font-weight-bold;
 }
 
 .breakdown {

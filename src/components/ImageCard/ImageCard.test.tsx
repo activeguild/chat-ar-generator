@@ -23,7 +23,7 @@ function setup(disabled = false) {
 describe('ImageCard', () => {
   it('依頼の文と「画像を選ぶ」「画像を使わない」を出す', () => {
     setup();
-    const card = screen.getByRole('region', { name: '画像の依頼' });
+    const card = screen.getByRole('region', { name: 'Claude からの画像の依頼' });
     expect(card).toHaveTextContent('LP に載せるロゴを選んでください');
     expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '画像を使わない' })).toBeEnabled();
@@ -61,6 +61,9 @@ describe('ImageCard', () => {
     setup(true);
     expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '画像を使わない' })).toBeDisabled();
-    expect(screen.getByRole('region', { name: '画像の依頼' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('region', { name: 'Claude からの画像の依頼' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
   });
 });

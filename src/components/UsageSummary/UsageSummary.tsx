@@ -21,25 +21,23 @@ export function UsageSummary({ usage, backend }: Props) {
   ];
   return (
     <section className={styles.usage} aria-label="Claude の使用量">
-      <details className={styles.details}>
-        <summary className={styles.summary}>
-          Claude の使用量 <strong>{formatUsd(costUsd(usage))}</strong>
-        </summary>
-        {backend === 'claude-code' && (
-          <p className={styles.note}>
-            API で払った場合の目安です。Claude Code
-            のログインで動いているため、実際の請求ではありません
-          </p>
-        )}
-        <dl className={styles.breakdown}>
-          {rows.map(([label, value]) => (
-            <div key={label} className={styles.row}>
-              <dt>{label}</dt>
-              <dd>{tokens(value)}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+      <p className={styles.total}>
+        Claude の使用量 <strong>{formatUsd(costUsd(usage))}</strong>
+      </p>
+      {backend === 'claude-code' && (
+        <p className={styles.note}>
+          API で払った場合の目安です。Claude Code
+          のログインで動いているため、実際の請求ではありません
+        </p>
+      )}
+      <dl className={styles.breakdown}>
+        {rows.map(([label, value]) => (
+          <div key={label} className={styles.row}>
+            <dt>{label}</dt>
+            <dd>{tokens(value)}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
