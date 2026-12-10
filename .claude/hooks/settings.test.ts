@@ -9,7 +9,11 @@ type HookEntry = { matcher: string; hooks: { command: string }[] };
 
 const projectDir = resolve(import.meta.dirname, '../..');
 const settings = JSON.parse(readFileSync(resolve(projectDir, '.claude/settings.json'), 'utf8')) as {
-  hooks: { PreToolUse: HookEntry[]; Stop?: { hooks: { command: string }[] }[] };
+  hooks: {
+    PreToolUse: HookEntry[];
+    PostToolUse?: HookEntry[];
+    Stop?: { hooks: { command: string }[] }[];
+  };
 };
 
 const bashHook = settings.hooks.PreToolUse.find((entry) => entry.matcher === 'Bash');
@@ -122,5 +126,58 @@ describe('.claude/settings.json の Stop フック', () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe('');
+  });
+});
+
+describe('.claude/settings.json の PostToolUse フック', () => {
+  const entry = settings.hooks.PostToolUse?.find((hook) =>
+    hook.hooks[0]?.command.includes('review-after-pr.ts'),
+  );
+  const postCommand = entry?.hooks[0]?.command ?? '';
+  const matcher = new RegExp(`^(?:${entry?.matcher ?? ''})$`);
+
+  function runPost(stdin: string, dir = projectDir) {
+    return spawnSync('sh', ['-c', postCommand], {
+      input: stdin,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: dir,
+        PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ''}`,
+      },
+    });
+  }
+
+  it.each(['Bash', 'mcp__github__create_pull_request'])(
+    '%s の後に review-after-pr を動かす',
+    (name) => {
+      expect(matcher.test(name)).toBe(true);
+    },
+  );
+
+  it.each(['Edit', 'mcp__github__update_pull_request'])('%s の後には動かさない', (name) => {
+    expect(matcher.test(name)).toBe(false);
+  });
+
+  it('PR を作ったら /code-review を促す文脈を stdout に出す', () => {
+    const result = runPost(
+      JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'gh pr create' } }),
+    );
+
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout).hookSpecificOutput.additionalContext).toContain(
+      '/code-review high',
+    );
+  });
+
+  // 実行済みのツールは取り消せないので、フックが動かなくても止めない（exit 2 にしない）。動いていないことは stderr に出す
+  it('フック自体を実行できないときは exit 2 にせず、レビューの促しが動いていないことを出す', () => {
+    const result = runPost('{}', '/nonexistent-project-dir');
+
+    expect(result.status).not.toBe(0);
+    expect(result.status).not.toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('PR 作成後のレビューを促すフックが失敗しました');
+    expect(result.stderr).toContain('/code-review');
   });
 });

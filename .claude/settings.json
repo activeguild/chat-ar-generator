@@ -22,6 +22,18 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|mcp__.+__create_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-after-pr.ts\" || { echo 'PR 作成後のレビューを促すフックが失敗しました（止めません）。PR を作ったなら /code-review を実行してください。node が起動しないときは Node 24（.node-version）で動かしてください。' >&2; exit 1; }",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
