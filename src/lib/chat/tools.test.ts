@@ -65,7 +65,7 @@ describe('TOOLS', () => {
             questions: {
               type: 'array',
               description:
-                'まとめた質問（2〜4 個）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
+                'まとめた質問（2〜4 個、見出しは重ねない）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
               items: {
                 type: 'object',
                 properties: {
@@ -549,6 +549,13 @@ describe('parseQuestion', () => {
       expect(parseQuestion('t', withFirst({ options: nine }))).toBeNull();
       expect(parseQuestion('t', withFirst({ options: nine.slice(1) }))).not.toBeNull();
       expect(parseQuestion('t', withFirst({ multiple: 'yes' }))).toBeNull();
+    });
+
+    it('同じ見出しの質問を含むなら null', () => {
+      expect(parseQuestion('t', { ...bundle, questions: [part('用途'), part('用途')] })).toBeNull();
+      expect(
+        parseQuestion('t', { ...bundle, questions: [part('用途'), part('雰囲気'), part('用途')] }),
+      ).toBeNull();
     });
 
     it('選択肢も自由記述も無い質問を含むなら null', () => {

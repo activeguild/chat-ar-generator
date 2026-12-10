@@ -36,16 +36,20 @@ const QuestionSchema = z.object({
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean(),
+  // Claude から受け付けるときと同じ形（2〜4 個・見出し 1〜20 文字で重ならない）。外れたものは答えられないカードになる
   parts: z
     .array(
       z.object({
-        label: z.string(),
+        label: z.string().min(1).max(20),
         text: z.string(),
         options: OptionsSchema,
         multiple: z.boolean(),
         allowText: z.boolean(),
       }),
     )
+    .min(2)
+    .max(4)
+    .refine((parts) => new Set(parts.map((p) => p.label)).size === parts.length)
     .optional(),
 });
 

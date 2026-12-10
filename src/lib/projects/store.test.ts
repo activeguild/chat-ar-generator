@@ -273,9 +273,35 @@ describe('createProjectStore', () => {
     };
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(saved));
     expect(await store.get(p.id)).toEqual(saved);
-    const broken = { ...saved, pendingQuestion: { ...bundle, parts: [{ label: '用途' }] } };
-    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(broken));
-    await expect(store.get(p.id)).rejects.toBeInstanceOf(ProjectUnreadableError);
+    const [first, second] = bundle.parts;
+    const brokenParts = [
+      [{ label: '用途' }],
+      [],
+      [first],
+      [first, second, first, second, first].map((q, i) => ({ ...q, label: `${i}` })),
+      [{ ...first, label: '' }, second],
+      [{ ...first, label: 'あ'.repeat(21) }, second],
+      [first, { ...second, label: '用途' }],
+    ];
+    for (const parts of brokenParts) {
+      for (const broken of [
+        { ...saved, pendingQuestion: { ...bundle, parts } },
+        {
+          ...saved,
+          timeline: [{ kind: 'question', question: { ...bundle, parts }, answer: null }],
+        },
+      ]) {
+        await writeFile(
+          join(root, 'data', 'projects', p.id, 'project.json'),
+          JSON.stringify(broken),
+        );
+        await expect(store.get(p.id)).rejects.toBeInstanceOf(ProjectUnreadableError);
+      }
+    }
+    const four = [first, second, first, second].map((q, i) => ({ ...q, label: `${i}` }));
+    const ok = { ...saved, pendingQuestion: { ...bundle, parts: four } };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(ok));
+    expect(await store.get(p.id)).toEqual(ok);
   });
 
   it.each(['../x.jpg', 'image.jpg', 'image.gif', 'image-0.jpg', 'a/image-1.jpg', 'pano-1.jpg'])(

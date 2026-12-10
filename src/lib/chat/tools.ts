@@ -6,9 +6,20 @@ import { SKIP_IMAGE } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
 
+// まとめた質問の説明。API の経路（JSON Schema）と Claude Code の経路（zod の describe）で同じ文を使う
+const PART_DESCRIPTIONS = {
+  questions:
+    'まとめた質問（2〜4 個、見出しは重ねない）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
+  label: '見出し（20 文字以内。回答の行の頭に付く）',
+  text: '質問文（200 文字以内）',
+  options: '選択肢（0〜8 個）。value は英数字の短い識別子',
+  multiple: '複数選択できるか',
+  allowText: '自由記述欄を出すか',
+};
+
 const OPTIONS_SCHEMA = {
   type: 'array',
-  description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+  description: PART_DESCRIPTIONS.options,
   items: {
     type: 'object',
     properties: { label: { type: 'string' }, value: { type: 'string' } },
@@ -20,7 +31,7 @@ const OPTIONS_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字にし、text の側には選択肢・複数選択・自由記述・画像を付けません。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。';
 export const SET_AR_CONFIG = 'set_ar_config';
 
 export const TOOLS: BetaTool[] = [
@@ -42,16 +53,15 @@ export const TOOLS: BetaTool[] = [
         },
         questions: {
           type: 'array',
-          description:
-            'まとめた質問（2〜4 個）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
+          description: PART_DESCRIPTIONS.questions,
           items: {
             type: 'object',
             properties: {
-              label: { type: 'string', description: '見出し（20 文字以内。回答の行の頭に付く）' },
-              text: { type: 'string', description: '質問文（200 文字以内）' },
+              label: { type: 'string', description: PART_DESCRIPTIONS.label },
+              text: { type: 'string', description: PART_DESCRIPTIONS.text },
               options: OPTIONS_SCHEMA,
-              multiple: { type: 'boolean', description: '複数選択できるか' },
-              allowText: { type: 'boolean', description: '自由記述欄を出すか' },
+              multiple: { type: 'boolean', description: PART_DESCRIPTIONS.multiple },
+              allowText: { type: 'boolean', description: PART_DESCRIPTIONS.allowText },
             },
             required: ['label', 'text', 'options', 'multiple', 'allowText'],
             additionalProperties: false,
@@ -317,16 +327,17 @@ export const QuestionInput = z.object({
   questions: z
     .array(
       z.object({
-        label: z.string().min(1).max(20),
-        text: z.string().min(1).max(200),
-        options: OptionsInput,
-        multiple: z.boolean(),
-        allowText: z.boolean(),
+        label: z.string().min(1).max(20).describe(PART_DESCRIPTIONS.label),
+        text: z.string().min(1).max(200).describe(PART_DESCRIPTIONS.text),
+        options: OptionsInput.describe(PART_DESCRIPTIONS.options),
+        multiple: z.boolean().describe(PART_DESCRIPTIONS.multiple),
+        allowText: z.boolean().describe(PART_DESCRIPTIONS.allowText),
       }),
     )
     .min(2)
     .max(4)
-    .optional(),
+    .optional()
+    .describe(PART_DESCRIPTIONS.questions),
 });
 
 const answerable = (q: Pick<QuestionPart, 'options' | 'allowText'>) =>
@@ -342,7 +353,8 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   const { text, options, multiple, allowText, image, questions } = result.data;
   if (questions !== undefined) {
     const plain = options.length === 0 && !multiple && !allowText && image !== true;
-    if (!plain || !questions.every(answerable)) return null;
+    const distinct = new Set(questions.map((q) => q.label)).size === questions.length;
+    if (!plain || !distinct || !questions.every(answerable)) return null;
     const parts = questions.map(({ label, text, options, multiple, allowText }) => ({
       label,
       text,

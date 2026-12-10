@@ -182,7 +182,9 @@ function formatBundle(
   }
   const texts: string[] = [];
   for (const [i, part] of parts.entries()) {
-    const result = formatPart(part, given[i] as AnswerPart);
+    const { choices, text } = given[i] as AnswerPart;
+    // 1 つの質問の答えは 1 行にする（改行を残すと、続きの行がどの質問の答えか分からなくなる）
+    const result = formatPart(part, { choices, text: text.replace(/\s*[\r\n]+\s*/g, ' ') });
     if (!result.ok) return result;
     texts.push(result.text);
   }

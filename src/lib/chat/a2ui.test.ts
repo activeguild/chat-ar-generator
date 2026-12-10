@@ -1,4 +1,4 @@
-import { MessageProcessor } from '@a2ui/web_core';
+import { DataContext, MessageProcessor } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { describe, expect, it } from 'vitest';
 import type { Question, QuestionPart } from '../projects/types';
@@ -337,6 +337,40 @@ describe('まとめた質問', () => {
     });
   });
 
+  it('本物の A2UI で、質問ごとの欄に入れた値が送信のアクションで質問ごとの回答として届く', async () => {
+    const processor = new MessageProcessor([basicCatalog]);
+    const messages = buildQuestionMessages(bundle);
+    processor.processMessages(messages);
+    const surface = processor.model.getSurface(surfaceIdFor(bundle));
+    if (surface === undefined) throw new Error('surface がない');
+    surface.dataModel.set('/parts/0/choices', ['night']);
+    surface.dataModel.set('/parts/0/text', '子ども向け');
+    surface.dataModel.set('/parts/2/text', '花火');
+    const submit = messages[1]?.updateComponents?.components.find(
+      (c) => c.id === 'submit',
+    ) as unknown as {
+      action: Parameters<DataContext['resolveAction']>[0];
+    };
+    const resolved = (await new DataContext(surface, '/').resolveAction(submit.action, {
+      userActivation: true,
+    })) as { event: { name: string; context: Record<string, unknown> } };
+    const answer = answerFromAction(resolved.event);
+    expect(answer).toEqual({
+      questionId: 'toolu_02',
+      choices: [],
+      text: '',
+      parts: [
+        { choices: ['night'], text: '子ども向け' },
+        { choices: [], text: '' },
+        { choices: [], text: '花火' },
+      ],
+    });
+    expect(formatAnswer(bundle, answer as NonNullable<typeof answer>)).toEqual({
+      ok: true,
+      text: '用途: 夜 / 子ども向け\n雰囲気: お任せ\n機能: 花火',
+    });
+  });
+
   it('送信のアクションから質問ごとの回答を取り出す（形の崩れた値は空として扱う）', () => {
     expect(
       answerFromAction({
@@ -439,6 +473,27 @@ describe('まとめた質問', () => {
         ok: false,
         error: '2000 文字以内で書いてください',
       });
+    });
+
+    it('記述の改行（と続く空白）は空白 1 つにして、質問ごとに 1 行にする', () => {
+      expect(
+        formatAnswer(bundle, {
+          choices: [],
+          text: '',
+          parts: [{ choices: ['night'], text: '子ども向け\n  屋外\r\n\n夜' }, empty, empty],
+        }),
+      ).toEqual({ ok: true, text: '用途: 夜 / 子ども向け 屋外 夜\n雰囲気: お任せ\n機能: お任せ' });
+    });
+
+    it('1 つの質問で同じ選択肢を 2 回送ると形の誤り', () => {
+      const multi = { ...bundle, parts: [part('a', { multiple: true }), part('b')] };
+      expect(
+        formatAnswer(multi, {
+          choices: [],
+          text: '',
+          parts: [{ choices: ['night', 'night'], text: '' }, empty],
+        }),
+      ).toEqual(shape);
     });
 
     it('1 問の質問にまとめた形の回答を送ると形の誤り', () => {

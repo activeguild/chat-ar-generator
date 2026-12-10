@@ -23,7 +23,7 @@ import {
 } from './agent';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { TOOLS } from './tools';
+import { BAD_QUESTION, TOOLS } from './tools';
 
 const config: Ar360Config = {
   title: '夜の森',
@@ -880,6 +880,43 @@ describe('runTurn', () => {
     expect(many.calls).toHaveLength(6);
   });
 
+  it('ask_user の questions からまとめた質問を出し、形の誤り（1 個・見出しの重複）は出し直させる', async () => {
+    const part = (label: string) => ({
+      label,
+      text: `${label}は？`,
+      options: [],
+      multiple: false,
+      allowText: true,
+    });
+    const head = { text: '土台を教えてください', options: [], multiple: false, allowText: false };
+    const { deps: d, calls } = deps([
+      message([tool('t1', 'ask_user', { ...head, questions: [part('用途')] })], 'tool_use'),
+      message([tool('t2', 'ask_user', { ...head, questions: [part('a'), part('a')] })], 'tool_use'),
+      message(
+        [tool('t3', 'ask_user', { ...head, questions: [part('用途'), part('機能')] })],
+        'tool_use',
+      ),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    for (const [call, id] of [
+      [calls[1], 't1'],
+      [calls[2], 't2'],
+    ] as const) {
+      expect(call?.messages.at(-1)?.content).toEqual([
+        { type: 'tool_result', tool_use_id: id, is_error: true, content: BAD_QUESTION },
+      ]);
+    }
+    const question = {
+      id: 't3',
+      ...head,
+      image: false,
+      parts: [part('用途'), part('機能')],
+    };
+    expect(result.pendingQuestion).toEqual(question);
+    expect(result.pendingToolUseId).toBe('t3');
+    expect(result.timeline).toEqual([{ kind: 'question', question, answer: null }]);
+  });
+
   it('形の崩れた質問・2 つ目の質問・知らないツールはエラーとして返す', async () => {
     const { deps: d, calls } = deps([
       message([tool('t1', 'ask_user', { text: '' }), tool('t2', 'paint', {})], 'tool_use'),
@@ -892,7 +929,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字にし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
       },
       {
         type: 'tool_result',
