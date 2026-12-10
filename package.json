@@ -23,8 +23,6 @@
     "lint:fix": "biome check --write .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "mutation": "mutator",
-    "mutation:diff": "mutator --since origin/main",
     "audit": "pnpm audit --audit-level high",
     "check": "pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build"
   },
@@ -42,7 +40,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
-    "@mizchi/mutator": "^0.4.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",

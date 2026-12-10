@@ -8,7 +8,7 @@
 // - 検証の成否。失敗した結果を報告して終えるのは正しい終わり方なので、実行したかだけを見る。
 //   tool_result を見ないので、拒否・中断されて実行されなかった Edit やコマンドも「実行した」と数える
 // - サブエージェントの編集・検証。別の transcript に残るので見えない。同じ transcript に書かれた行（isSidechain）は読み飛ばす
-// - mutation:diff と build。verify-completion と CI に任せる
+// - build。verify-completion と CI に任せる
 // - 実行されなかった呼び出し。`false && pnpm check` や、閉じていない引用符でシェルが拒否したコマンドの中の pnpm check も数える
 // - `pnpm -C <dir> check`・`pnpm -s check` などオプションを挟んだ呼び出しと、`timeout 900 pnpm check`・`time`・`env`・`nice`・
 //   `(pnpm check)`・`pnpm check &` など前後に別の文法がある呼び出し（数えずに止める側に倒れる）

@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 // テスト・カバレッジの対象。アプリ本体に加えて、品質ゲートを支える開発用スクリプトも含める
-const SOURCES = ['src', 'scripts', 'mutators', '.claude/hooks'];
+const SOURCES = ['src', 'scripts', '.claude/hooks'];
 
 export default defineConfig({
   plugins: [react()],

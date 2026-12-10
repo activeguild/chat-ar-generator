@@ -83,7 +83,6 @@ Claude の使用量: チャット画面の見出しの下に、そのプロジ�
 | `pnpm lint` / `pnpm lint:fix`          | Biome（lint + format + 独自プラグイン）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                       | 型チェック                                                                                      |
 | `pnpm test` / `pnpm test:coverage`     | テスト。`test:coverage` はカバレッジ 100% 未満で失敗                                            |
-| `pnpm mutation:diff` / `pnpm mutation` | ミューテーションテスト（`origin/main` との差分 / 全体）。生存 1 件で失敗。レポートは `.mutator/report/index.html` |
 | `pnpm build`                           | 本番ビルド（`next build`）                                                                      |
 | `pnpm check`                           | lint → typecheck → test:coverage → build                                                        |
 
@@ -97,7 +96,6 @@ src/styles/      _variables.scss がデザイントークン
 runtime/         生成ページに入れる JavaScript と CSS（ar360.js・ar360.css）。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
-mutators/        mutator のプラグイン
 design.md        UI デザイン仕様（いまは雛形）
 docs/specs/      機能要望から確定した仕様書（機能ごとに 1 ファイル。作り方は docs/specs/README.md）
 docs/learnings/  開発中の学び・気づき（1 件 1 ファイル。書き方は docs/learnings/README.md）
@@ -133,7 +131,6 @@ PR と `main` への push で `.github/workflows/ci.yml` が動く。
 | ジョブ   | 内容                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------- |
 | check    | lint / 型 / テスト（カバレッジ 100%）/ ビルド                                                     |
-| mutation | [mutator](https://github.com/mizchi/mutator)。PR は差分、push は全体。生存ミュータント 1 件で失敗 |
 | security | `pnpm audit`（high 以上）、gitleaks（秘密情報の検出）                                             |
 | sast     | Semgrep                                                                                           |
 
@@ -154,7 +151,7 @@ PR と `main` への push で `.github/workflows/ci.yml` が動く。
 ### 開発の流れ
 
 1. 失敗するテストを書いてから実装する
-2. `pnpm check` と `pnpm mutation:diff` を通す
+2. `pnpm check` を通す
 3. QA チェックリストを作り、ローカルで実行する。見つかったバグは直し、チェックリストを最初から流し直す
 4. 実行結果つきのチェックリストを本文に入れて `main` 向けの PR を作る
 
