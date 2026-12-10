@@ -386,7 +386,17 @@ describe('prompt', () => {
 
   it('最初は土台をまとめた質問で聞き、その後は 1 問ずつ聞かせる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '最初の ask_user は、土台（用途・テーマ / 雰囲気・背景の方向性 / オブジェクトのイメージ / 欲しい機能）を questions でまとめて聞く',
+      '最初の ask_user は、questions で次の 4 問をちょうど 1 問ずつ、この見出しでまとめて聞く（分けたり、別の項目に差し替えたりしない）',
+    );
+    expect(SYSTEM_PROMPT).toContain('- 見出し「用途」: どんな体験にしたいか（用途・テーマ）');
+    expect(SYSTEM_PROMPT).toContain(
+      '- 見出し「雰囲気」: 背景の方向性（雰囲気・時間帯・色）。雰囲気と背景は 1 問にまとめる',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく）。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',
