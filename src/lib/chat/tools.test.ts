@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
+import { ASK_USER, BAD_QUESTION, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
 describe('TOOLS', () => {
   it('質問と設定の 2 つのツールを出す', () => {
@@ -48,7 +48,7 @@ describe('TOOLS', () => {
             text: { type: 'string', description: '質問文（200 文字以内）' },
             options: {
               type: 'array',
-              description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+              description: '選択肢（0〜8 個）。label は 1〜40 文字、value は英数字の短い識別子',
               items: {
                 type: 'object',
                 properties: { label: { type: 'string' }, value: { type: 'string' } },
@@ -71,7 +71,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -370,6 +370,22 @@ describe('TOOLS', () => {
   });
 });
 
+describe('BAD_QUESTION', () => {
+  it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
+    expect(BAD_QUESTION).toBe(
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。',
+    );
+    const label = (n: number) => ({
+      text: '？',
+      options: [{ label: 'あ'.repeat(n), value: 'a' }],
+      multiple: false,
+      allowText: false,
+    });
+    expect(parseQuestion('q', label(40))).not.toBeNull();
+    expect(parseQuestion('q', label(41))).toBeNull();
+  });
+});
+
 describe('prompt', () => {
   it('最初に目的を聞いてプリセットを提案させ、途中で変えるときは決めた設定を残させる（R23）', () => {
     expect(SYSTEM_PROMPT).toContain(
@@ -379,7 +395,7 @@ describe('prompt', () => {
       '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '選択肢の value はプリセットの値（showcase など）、label は「プリセット名：合う理由」にする（元にした事例は画面が選択肢の下に添える）',
+      '選択肢の value はプリセットの値（showcase など）、label は「プリセット名：合う理由」を 40 文字以内にする（元にした事例は画面が選択肢の下に添える）',
     );
     expect(SYSTEM_PROMPT).toContain(
       '返答・質問・選択肢は必ず日本語で書く（ユーザーは英語を読めない）',

@@ -32,6 +32,14 @@ const MODES: { value: GizmoMode; label: string; key: string }[] = [
   { value: 'scale', label: '大きさ', key: 'R' },
 ];
 
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+const ambientColorsValid = (config: Ar360Config) => {
+  const ambient = config.features.ambient;
+  return (
+    ambient === undefined || ambient.type === 'none' || ambient.colors.every((c) => HEX.test(c))
+  );
+};
+
 const isIndex = (value: unknown, length: number): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
 const isNumber = (value: unknown): value is number =>
@@ -60,17 +68,22 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
   selectedRef.current = selected;
   // 体験の視点で見回していた向き（組み直したページでも同じ向きから見る）
   const lookRef = useRef<{ yaw: number; pitch: number } | null>(null);
+  // 周囲の演出の色を打っている途中（#FF など）は、前の設定のまま見せる
+  // （打つたびに組み直すと粒が最初からになり、three.js も色の警告を出す）
+  const shownRef = useRef(config);
+  if (ambientColorsValid(config)) shownRef.current = config;
+  const shown = shownRef.current;
   const experienceDoc = useMemo(
     () =>
       view === 'experience'
-        ? renderAr360Page(config, {
+        ? renderAr360Page(shown, {
             base: `/ar/${projectId}/`,
             mode: 'scene',
             view: lookRef.current,
             selected: selectedRef.current,
           })
         : '',
-    [view, config, projectId],
+    [view, shown, projectId],
   );
 
   const stateJson = JSON.stringify(state);

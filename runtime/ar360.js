@@ -126,6 +126,8 @@ export function startAr360(THREE, config) {
   const on = (id, type, fn) => $(id)?.addEventListener(type, fn);
   const note = $('note');
   const features = config.features;
+  // 端末の「視差効果を減らす」。オブジェクトの揺れと周囲の演出の動きを止める
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const total = config.objects.length;
   // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
   const editor = config.editor ?? null;
@@ -847,9 +849,7 @@ export function startAr360(THREE, config) {
     };
   }
   // 周囲の演出（雪・桜・紙吹雪・きらめき）。体験する人に付いて動く
-  const ambient = createAmbient(THREE, features.ambient, {
-    reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  });
+  const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
   if (ambient) scene.add(ambient.object);
   const fireworks = particleSystem(5000, 1.1, 2.2);
   const sparks = particleSystem(1200, 0.16, 1.2);
@@ -977,7 +977,6 @@ export function startAr360(THREE, config) {
   // ---------- 描画ループ ----------
   let last = performance.now();
   let elapsed = 0;
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function loop() {
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.05);

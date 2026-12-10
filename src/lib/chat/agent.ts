@@ -15,7 +15,7 @@ import { formatAnswer } from './a2ui';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
-import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
+import { ASK_USER, BAD_QUESTION, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
 export const MODEL = 'claude-opus-5-5';
 export const MAX_CONFIG_ERRORS = 4;
@@ -396,10 +396,7 @@ export async function runTurn(
             type: 'tool_result',
             tool_use_id: block.id,
             is_error: true,
-            content:
-              questionId === null
-                ? '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。'
-                : '1 回の返答で出せる質問は 1 つだけです。',
+            content: questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。',
           });
           continue;
         }

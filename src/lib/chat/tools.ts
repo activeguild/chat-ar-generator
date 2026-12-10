@@ -20,7 +20,7 @@ export const TOOLS: BetaTool[] = [
         text: { type: 'string', description: '質問文（200 文字以内）' },
         options: {
           type: 'array',
-          description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+          description: '選択肢（0〜8 個）。label は 1〜40 文字、value は英数字の短い識別子',
           items: {
             type: 'object',
             properties: { label: { type: 'string' }, value: { type: 'string' } },
@@ -43,7 +43,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -307,6 +307,10 @@ export const TOOLS: BetaTool[] = [
     },
   },
 ];
+
+/** ask_user の形が崩れていたときに Claude へ返す文（直せるよう、上限をすべて書く） */
+export const BAD_QUESTION =
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。';
 
 export const QuestionInput = z.object({
   text: z.string().min(1).max(200),
