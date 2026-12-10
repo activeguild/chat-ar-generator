@@ -133,7 +133,11 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-afterEach(() => scroll.restore());
+afterEach(() => {
+  scroll.restore();
+  // 途中で落ちたテストの偽の時計を、後のテストに持ち越さない
+  vi.useRealTimers();
+});
 
 describe('ChatScreen', () => {
   const expressions = (item: HTMLElement) =>

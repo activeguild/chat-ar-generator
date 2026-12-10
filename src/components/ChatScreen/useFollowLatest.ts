@@ -99,7 +99,9 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Fo
   }, [count, toBottom]);
 
   // 開いた直後に画面の組み立て（保存した幅に戻る など）で大きさが変わったとき、
-  // たたんでいたチャットを開いたとき（隠れている間は高さが 0）に、一番下に置き直す
+  // たたんでいたチャットを開いたとき（隠れている間は高さが 0）に、一番下に置き直す。
+  // 外枠が変わらずに中身だけが伸びる（画像・カードの描画が遅れる）こともあるので、開いたときにある項目も見る。
+  // 後から足された項目は見ない（足されたら開いた直後ではなくなる）
   const listed = count !== null;
   useEffect(() => {
     const el = ref.current;
@@ -111,6 +113,7 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Fo
       if (opening.current || shownAgain) toBottom(el);
     });
     observer.observe(el);
+    for (const item of Array.from(el.children)) observer.observe(item);
     return () => observer.disconnect();
   }, [listed, toBottom]);
 

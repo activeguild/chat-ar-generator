@@ -111,9 +111,18 @@ describe('useFollowLatest', () => {
       unmount();
     });
 
-    it('会話の欄を監視し、閉じたら監視をやめる', () => {
+    it('会話の欄の外枠が変わらず、開いたときにある項目の中身だけが伸びたときも置き直す', () => {
+      render(<List count={30} />);
+      // 最後の項目の画像やカードの描画が遅れて、中身だけが伸びた
+      box.scrollHeight = 1200;
+      resize.fire();
+      expect(box.scrollTop).toBe(1200);
+    });
+
+    it('会話の欄と、開いたときにある項目を監視し、閉じたら監視をやめる', () => {
       const { unmount } = render(<List count={30} />);
-      expect(resize.observed).toEqual([screen.getByRole('list', { name: '会話' })]);
+      const list = screen.getByRole('list', { name: '会話' });
+      expect(resize.observed).toEqual([list, ...Array.from(list.children)]);
       unmount();
       expect(resize.disconnect).toHaveBeenCalledTimes(1);
     });
