@@ -414,6 +414,18 @@ describe('useFollowLatest', () => {
       },
     );
 
+    it('外れている間に、位置が上へ動いて（答えたカードが縮んで丸められた など）同じフレームで項目が足されても、張り付き直さない', () => {
+      const { rerender } = render(<List count={30} />);
+      // 一番下から 100px 上で外れている
+      scrolledTo(600);
+      // カードが縮んで位置が 550 に丸められ、前からあった項目の下端は欄の下端より 40px 上になった
+      box.scrollTop = 550;
+      oldItemsEndBelowBy(-40);
+      add(rerender, 31, 900);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(list()).not.toHaveAttribute('data-pinned');
+    });
+
     it('下へ戻した scroll が届く前に項目が足されても、前からあった項目が一番下付近なら張り付き直して追従する', () => {
       const { rerender } = render(<List count={30} />);
       scrolledTo(200);
