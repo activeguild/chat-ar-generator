@@ -122,8 +122,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 画面の再描画（ボタンの disabled）より先に 2 回目の送信が来ても、送るのは 1 回にする
   const inFlight = useRef(false);
 
+  /**
+   * 送信を 1 つだけ走らせる。recovered は、時間切れ・通信断の後に取り直せたとき、取り直した内容で呼ぶ
+   */
   const run = useCallback(
-    async (work: () => Promise<void>) => {
+    async (work: () => Promise<void>, recovered?: (latest: ProjectView) => void) => {
       if (inFlight.current) return;
       inFlight.current = true;
       setBusy(true);
@@ -132,15 +135,22 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         await work();
       } catch (cause) {
         console.error(cause);
-        // 画面がサーバーの状態とずれている（前の依頼がまだ処理中・別のタブで質問に答えた）ので取り直す。
-        // まだ処理中なら待ち状態に戻し、そうでなければ最新の会話の上に文言を出す
-        if (cause instanceof ApiError && (cause.status === 409 || cause.status === 400)) {
+        // 画面がサーバーの状態とずれているので取り直す。409・400 は前の依頼がまだ処理中・別のタブで質問に答えた、
+        // status が null は応答が届かなかった（画面側の時間切れ・通信断で、サーバーは処理を続けて保存していることがある）
+        const status = cause instanceof ApiError ? cause.status : undefined;
+        if (status === null || status === 409 || status === 400) {
           const latest = await fetchProject(projectId).catch((refetch: unknown) => {
             console.error(refetch);
             return null;
           });
           if (latest !== null) {
             setProject(latest);
+            // 応答が届かなかっただけなら、取り直した会話（処理中なら待ち状態）が結果なので文言は出さない。
+            // 送り直すと二重になるので送り直さない
+            if (status === null) {
+              recovered?.(latest);
+              return;
+            }
             if (latest.waiting) return;
           }
         }
@@ -237,16 +247,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       controller.abort();
     };
   }, [sharing, projectId]);
-
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const text = draft.trim();
-    if (text.length === 0) return;
-    void run(async () => {
-      setProject(await sendMessage(projectId, { kind: 'text', text }));
-      setDraft('');
-    });
-  };
 
   const onAnswer = (answer: Answer) => {
     // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
@@ -354,6 +354,22 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   }
 
   const { project } = load;
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = draft.trim();
+    if (text.length === 0) return;
+    const before = project.timeline.length;
+    void run(
+      async () => {
+        setProject(await sendMessage(projectId, { kind: 'text', text }));
+        setDraft('');
+      },
+      // 処理中か会話が増えていれば、サーバーはこの発言を受け付けている。欄に残すと同じ文を二重に送りやすい
+      (latest) => {
+        if (latest.waiting || latest.timeline.length > before) setDraft('');
+      },
+    );
+  };
   const pending = project.pendingQuestion;
   const thinking = busy || project.waiting;
   const locked = thinking || project.blockedReason !== null;
