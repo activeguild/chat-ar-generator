@@ -12,7 +12,7 @@ import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer } from './a2ui';
-import { shownAssistantText } from './assistantText';
+import { assistantText } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -373,11 +373,9 @@ export async function runTurn(
         content: response.content as BetaContentBlockParam[],
       });
     }
-    const text = shownAssistantText(response.content);
-    if (text.length > 0) {
-      record.timeline.push({ kind: 'assistant', text });
-      wrote = true;
-    }
+    const { said, shown } = assistantText(response.content);
+    if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
+    if (said) wrote = true;
     if (response.stop_reason === 'refusal') {
       dropRefused(record, start, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });

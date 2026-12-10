@@ -26,7 +26,7 @@ import {
   uploadMessage,
   uploadNotice,
 } from './agent';
-import { shownAssistantText } from './assistantText';
+import { assistantText } from './assistantText';
 import { editBubble, editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -305,11 +305,9 @@ export async function runClaudeCodeTurn(
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
-        const text = shownAssistantText(message.message.content);
-        if (text.length > 0) {
-          record.timeline.push({ kind: 'assistant', text });
-          wrote = true;
-        }
+        const { said, shown } = assistantText(message.message.content);
+        if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
+        if (said) wrote = true;
         if (message.message.stop_reason === 'refusal') refused = true;
       }
       if (message.type === 'result' && message.subtype !== 'success') failed = true;

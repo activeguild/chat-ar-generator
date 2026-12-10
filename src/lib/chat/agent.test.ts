@@ -402,6 +402,13 @@ describe('runTurn', () => {
     ]);
   });
 
+  it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
+    const { deps: d } = deps([message([text('Sure, done.')])]);
+    const result = await runTurn(project(), { kind: 'text', text: '進めて' }, d);
+    expect(result.timeline).toEqual([{ kind: 'user', text: '進めて' }]);
+    expect(result.history.at(-1)).toEqual({ role: 'assistant', content: [text('Sure, done.')] });
+  });
+
   it('質問が無いときの書き込みはそのまま送る。空は受け付けない', async () => {
     const base = project({
       history: [

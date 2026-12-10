@@ -408,6 +408,19 @@ describe('runClaudeCodeTurn', () => {
     ]);
   });
 
+  it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
+    const { sdk } = fakeSdk(() => reply(text('Sure, done.'), success));
+    const result = await runClaudeCodeTurn(
+      asked,
+      { kind: 'answer', questionId: 'q1', choices: ['night'], text: '' },
+      deps(sdk),
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question, answer: '夜' },
+      { kind: 'user', text: '夜' },
+    ]);
+  });
+
   it('質問への回答は、同じ会話に続けて送る', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('いいですね'), success));
     const result = await runClaudeCodeTurn(
