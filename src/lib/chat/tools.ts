@@ -1,39 +1,61 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { OBJECT_SHAPES } from '../ar360/config';
-import type { Question } from '../projects/types';
+import type { Question, QuestionPart } from '../projects/types';
 import { SKIP_IMAGE } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
 
+const OPTIONS_SCHEMA = {
+  type: 'array',
+  description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+  items: {
+    type: 'object',
+    properties: { label: { type: 'string' }, value: { type: 'string' } },
+    required: ['label', 'value'],
+    additionalProperties: false,
+  },
+};
+
 export const ASK_USER = 'ask_user';
+/** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
+export const BAD_QUESTION =
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字にし、text の側には選択肢・複数選択・自由記述・画像を付けません。';
 export const SET_AR_CONFIG = 'set_ar_config';
 
 export const TOOLS: BetaTool[] = [
   {
     name: ASK_USER,
     description:
-      'ユーザーに質問を 1 つ出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
+      'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
     input_schema: {
       type: 'object',
       properties: {
         text: { type: 'string', description: '質問文（200 文字以内）' },
-        options: {
-          type: 'array',
-          description: '選択肢（0〜8 個）。value は英数字の短い識別子',
-          items: {
-            type: 'object',
-            properties: { label: { type: 'string' }, value: { type: 'string' } },
-            required: ['label', 'value'],
-            additionalProperties: false,
-          },
-        },
+        options: OPTIONS_SCHEMA,
         multiple: { type: 'boolean', description: '複数選択できるか' },
         allowText: { type: 'boolean', description: '自由記述欄を出すか' },
         image: {
           type: 'boolean',
           description:
-            '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする',
+            '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+        },
+        questions: {
+          type: 'array',
+          description:
+            'まとめた質問（2〜4 個）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string', description: '見出し（20 文字以内。回答の行の頭に付く）' },
+              text: { type: 'string', description: '質問文（200 文字以内）' },
+              options: OPTIONS_SCHEMA,
+              multiple: { type: 'boolean', description: '複数選択できるか' },
+              allowText: { type: 'boolean', description: '自由記述欄を出すか' },
+            },
+            required: ['label', 'text', 'options', 'multiple', 'allowText'],
+            additionalProperties: false,
+          },
         },
       },
       required: ['text', 'options', 'multiple', 'allowText'],
@@ -282,24 +304,57 @@ export const TOOLS: BetaTool[] = [
   },
 ];
 
+const OptionsInput = z
+  .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))
+  .max(8);
+
 export const QuestionInput = z.object({
   text: z.string().min(1).max(200),
-  options: z
-    .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))
-    .max(8),
+  options: OptionsInput,
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean().optional(),
+  questions: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(20),
+        text: z.string().min(1).max(200),
+        options: OptionsInput,
+        multiple: z.boolean(),
+        allowText: z.boolean(),
+      }),
+    )
+    .min(2)
+    .max(4)
+    .optional(),
 });
 
-/** ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く） */
+const answerable = (q: Pick<QuestionPart, 'options' | 'allowText'>) =>
+  q.options.length > 0 || q.allowText;
+
+/**
+ * ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く）。
+ * まとめた質問の前置きに選択肢などが付いていたら、どちらに答えるのか分からないので受け付けない
+ */
 export function parseQuestion(id: string, input: unknown): Question | null {
   const result = QuestionInput.safeParse(input);
   if (!result.success) return null;
-  const { text, options, multiple, allowText, image } = result.data;
+  const { text, options, multiple, allowText, image, questions } = result.data;
+  if (questions !== undefined) {
+    const plain = options.length === 0 && !multiple && !allowText && image !== true;
+    if (!plain || !questions.every(answerable)) return null;
+    const parts = questions.map(({ label, text, options, multiple, allowText }) => ({
+      label,
+      text,
+      options,
+      multiple,
+      allowText,
+    }));
+    return { id, text, options: [], multiple: false, allowText: false, image: false, parts };
+  }
   if (image === true) {
     return { id, text, options: [{ ...SKIP_IMAGE }], multiple: false, allowText: false, image };
   }
-  if (options.length === 0 && !allowText) return null;
+  if (!answerable({ options, allowText })) return null;
   return { id, text, options, multiple, allowText, image: false };
 }

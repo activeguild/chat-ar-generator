@@ -383,7 +383,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字にし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
       isError: true,
       stop: false,
     });
@@ -406,6 +406,54 @@ describe('runClaudeCodeTurn', () => {
     ]);
     expect(result.pendingQuestion).toBeNull();
     expect(result.pendingToolUseId).toBeNull();
+  });
+
+  it('まとめた質問への回答は、前置きの後に質問ごとの行で送る', async () => {
+    const bundle: Question = {
+      id: 'q1',
+      text: 'まず土台を教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        {
+          label: '用途',
+          text: '用途は？',
+          options: [{ label: 'イベント', value: 'event' }],
+          multiple: false,
+          allowText: false,
+        },
+        { label: '機能', text: '機能は？', options: [], multiple: false, allowText: true },
+      ],
+    };
+    const { sdk, calls } = fakeSdk(() => reply(text('いいですね'), success));
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: bundle,
+        timeline: [{ kind: 'question', question: bundle, answer: null }],
+      },
+      {
+        kind: 'answer',
+        questionId: 'q1',
+        choices: [],
+        text: '',
+        parts: [
+          { choices: ['event'], text: '' },
+          { choices: [], text: '花火' },
+        ],
+      },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(
+      '質問「まず土台を教えてください」への回答:\n用途: イベント\n機能: 花火',
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question: bundle, answer: '用途: イベント\n機能: 花火' },
+      { kind: 'user', text: '用途: イベント\n機能: 花火' },
+      { kind: 'assistant', text: 'いいですね' },
+    ]);
   });
 
   it('質問が出ているときの書き込みは、その質問への回答として送る', async () => {

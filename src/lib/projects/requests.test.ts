@@ -30,6 +30,42 @@ describe('parseMessageRequest', () => {
     expect(parseMessageRequest({ ...answer, text: 'a'.repeat(100_000) })).not.toBeNull();
     expect(parseMessageRequest(null)).toBeNull();
   });
+
+  it('まとめた質問への回答（質問ごとの選択と記述）を受け付ける', () => {
+    const answer = {
+      kind: 'answer',
+      questionId: 'q',
+      choices: [],
+      text: '',
+      parts: [
+        { choices: ['a'], text: '' },
+        { choices: [], text: '森' },
+      ],
+    };
+    expect(parseMessageRequest(answer)).toEqual(answer);
+  });
+
+  it('まとめた質問への回答の、極端に大きい本文・余分な項目は null', () => {
+    const answer = { kind: 'answer', questionId: 'q', choices: [], text: '' };
+    const part = { choices: [], text: '' };
+    // 質問の数との食い違いは formatAnswer が「回答の形」として見る
+    expect(parseMessageRequest({ ...answer, parts: Array(11).fill(part) })).toBeNull();
+    expect(parseMessageRequest({ ...answer, parts: Array(10).fill(part) })).not.toBeNull();
+    expect(
+      parseMessageRequest({ ...answer, parts: [{ ...part, choices: Array(101).fill('a') }] }),
+    ).toBeNull();
+    expect(
+      parseMessageRequest({ ...answer, parts: [{ ...part, choices: ['a'.repeat(1001)] }] }),
+    ).toBeNull();
+    expect(
+      parseMessageRequest({ ...answer, parts: [{ ...part, text: 'a'.repeat(100_001) }] }),
+    ).toBeNull();
+    expect(
+      parseMessageRequest({ ...answer, parts: [{ ...part, text: 'a'.repeat(100_000) }] }),
+    ).not.toBeNull();
+    expect(parseMessageRequest({ ...answer, parts: [{ ...part, extra: 1 }] })).toBeNull();
+    expect(parseMessageRequest({ ...answer, parts: [{ choices: [] }] })).toBeNull();
+  });
 });
 
 describe('parseEditRequest', () => {

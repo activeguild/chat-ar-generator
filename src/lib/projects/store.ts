@@ -27,13 +27,26 @@ export type ProjectRecord = ProjectData & {
   sendStart: SendStart | null;
 };
 
+const OptionsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
+
 const QuestionSchema = z.object({
   id: z.string(),
   text: z.string(),
-  options: z.array(z.object({ label: z.string(), value: z.string() })),
+  options: OptionsSchema,
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean(),
+  parts: z
+    .array(
+      z.object({
+        label: z.string(),
+        text: z.string(),
+        options: OptionsSchema,
+        multiple: z.boolean(),
+        allowText: z.boolean(),
+      }),
+    )
+    .optional(),
 });
 
 const TimelineItemSchema = z.discriminatedUnion('kind', [

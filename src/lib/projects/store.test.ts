@@ -244,6 +244,40 @@ describe('createProjectStore', () => {
     expect(await store.get(p.id)).toEqual(full);
   });
 
+  it('まとめた質問（質問ごとの見出し・選択肢）を、出ている質問と会話の両方で読み戻せる', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const bundle = {
+      id: 'q',
+      text: 'まず土台を教えてください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: false,
+      parts: [
+        {
+          label: '用途',
+          text: '用途は？',
+          options: [{ label: 'イベント', value: 'event' }],
+          multiple: false,
+          allowText: true,
+        },
+        { label: '機能', text: '機能は？', options: [], multiple: true, allowText: true },
+      ],
+    };
+    const saved = {
+      ...p,
+      pendingQuestion: bundle,
+      pendingToolUseId: 'q',
+      timeline: [{ kind: 'question', question: bundle, answer: null }],
+    };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(saved));
+    expect(await store.get(p.id)).toEqual(saved);
+    const broken = { ...saved, pendingQuestion: { ...bundle, parts: [{ label: '用途' }] } };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(broken));
+    await expect(store.get(p.id)).rejects.toBeInstanceOf(ProjectUnreadableError);
+  });
+
   it.each(['../x.jpg', 'image.jpg', 'image.gif', 'image-0.jpg', 'a/image-1.jpg', 'pano-1.jpg'])(
     'アップロードの名前が %s のものは読み込めない',
     async (file) => {
