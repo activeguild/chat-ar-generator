@@ -11,6 +11,7 @@ const FILES: Record<string, string[]> = {
   'scene-editor.js': ['runtime', 'scene-editor.js'],
   'ar360.js': ['runtime', 'ar360.js'],
   'ar360.css': ['runtime', 'ar360.css'],
+  'ambient.js': ['runtime', 'ambient.js'],
   'three.module.js': ['node_modules', 'three', 'build', 'three.module.js'],
   'three.core.js': ['node_modules', 'three', 'build', 'three.core.js'],
   'OrbitControls.js': ['node_modules', 'three', 'examples', 'jsm', 'controls', 'OrbitControls.js'],

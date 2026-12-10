@@ -13,6 +13,7 @@ class コンポーネント、`any`、`interface`、型 import の区別、hooks
 - 部品は `src/components/<Name>/` に `<Name>.tsx` / `<Name>.module.scss` / `<Name>.test.tsx` をまとめて置く
 - コンポーネント・hooks・型・関数の**名前や責務を変えたら、内包する要素（関数名・props 名・引数名）も新しい責務に合わせて見直す**。名前がずれていても型は通るので機械的には検出されない（例: `imageUtils` を `mediaUtils` に広げたら `resizeImage` → `resize`）
 - **親が子の内部状態・DOM を `requestAnimationFrame` / `setInterval` / `MutationObserver` でポーリング・監視するのは禁止**。更新のタイミングと競合して古いデータを掴む。代わりに、コールバック props（`onReady(data)`）・状態のリフトアップ・Context・`useImperativeHandle` を使う
+- 入力途中の値（`#FF` のような正しくない色など）を見せないときは、正しくない部分だけを外した「見せる用の値」を純粋な関数で 1 つ作り、その値を表示する**すべての経路**（プレビュー・iframe へ送る状態など）で使う。設定全体を古いまま止めたり、経路ごとに別の判定を書いたりすると、ほかの編集まで映らなくなる
 - 複数箇所から使われる共有コンポーネントの `.module.scss` を、1画面の見た目のために直接書き換えない。`className` を受け取って呼び出し側のクラスを合成する。利用箇所の洗い出しは相対 import も拾える形で grep する（`grep -rn "import.*Foo"`）
 
 ## TypeScript

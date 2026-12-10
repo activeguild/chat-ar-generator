@@ -1,5 +1,5 @@
 import type { UploadedImage } from '../projects/types';
-import { type Ar360Config, type LpBlock, parseAr360Config } from './config';
+import { type Ar360Config, HEX_COLOR, type LpBlock, parseAr360Config } from './config';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
 import { placeObjects } from './layout';
 
@@ -257,7 +257,32 @@ export function switchLpBackground(
 
 /** キーの順に関わらず同じ値か（編集で項目を書き足すと、キーの並びが保存した設定と変わる） */
 export function sameConfig(a: unknown, b: unknown): boolean {
-  return stableJson(a) === stableJson(b);
+  return stableJson(withoutNoAmbient(a)) === stableJson(withoutNoAmbient(b));
+}
+
+/**
+ * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
+ * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
+ */
+export function previewConfig(config: Ar360Config): Ar360Config {
+  const ambient = config.features.ambient;
+  if (ambient === undefined || ambient.type === 'none') return config;
+  const colors = ambient.colors.filter((c) => HEX_COLOR.test(c));
+  if (colors.length === ambient.colors.length) return config;
+  return {
+    ...config,
+    features: {
+      ...config.features,
+      ambient: colors.length === 0 ? { type: 'none' } : { ...ambient, colors },
+    },
+  };
+}
+
+/** 周囲の演出の「なし」は、設定に無いのと同じ意味（決定 122）。比べる前に取り除く */
+export function withoutNoAmbient(value: unknown): unknown {
+  const config = value as { features?: { ambient?: { type?: unknown } } } | null;
+  if (config?.features?.ambient?.type !== 'none') return value;
+  return { ...config, features: { ...config.features, ambient: undefined } };
 }
 
 function stableJson(value: unknown): string {

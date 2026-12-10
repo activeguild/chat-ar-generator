@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
+import { presetGuide } from '../ar360/presets';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
+import { ASK_USER, BAD_QUESTION, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
 describe('TOOLS', () => {
   it('質問と設定の 2 つのツールを出す', () => {
@@ -47,7 +48,7 @@ describe('TOOLS', () => {
             text: { type: 'string', description: '質問文（200 文字以内）' },
             options: {
               type: 'array',
-              description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+              description: '選択肢（0〜8 個）。label は 1〜40 文字、value は英数字の短い識別子',
               items: {
                 type: 'object',
                 properties: { label: { type: 'string' }, value: { type: 'string' } },
@@ -77,7 +78,8 @@ describe('TOOLS', () => {
                   text: { type: 'string', description: '質問文（200 文字以内）' },
                   options: {
                     type: 'array',
-                    description: '選択肢（0〜8 個）。value は英数字の短い識別子',
+                    description:
+                      '選択肢（0〜8 個）。label は 1〜40 文字、value は英数字の短い識別子',
                     items: {
                       type: 'object',
                       properties: { label: { type: 'string' }, value: { type: 'string' } },
@@ -100,7 +102,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -353,8 +355,34 @@ describe('TOOLS', () => {
                   description: '空をタップすると花火、全部見つけると連発',
                 },
                 walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
+                ambient: {
+                  type: 'object',
+                  description:
+                    '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。none のときは colors と amount を書かない。花火とは併用できる',
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['none', 'snow', 'petals', 'confetti', 'sparkle'],
+                      description:
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
+                    },
+                    colors: {
+                      type: 'array',
+                      items: { type: 'string', description: '#RRGGBB' },
+                      minItems: 1,
+                      maxItems: 3,
+                    },
+                    amount: { type: 'string', enum: ['few', 'normal', 'many'] },
+                  },
+                  required: ['type'],
+                },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
+            },
+            preset: {
+              type: 'string',
+              enum: ['showcase', 'treasureHunt', 'seasonal', 'celebration'],
+              description: 'どのプリセットから始めたか（ユーザーが選んだもの）',
             },
           },
           required: [
@@ -373,7 +401,61 @@ describe('TOOLS', () => {
   });
 });
 
+describe('BAD_QUESTION', () => {
+  it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
+    expect(BAD_QUESTION).toBe(
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+    );
+    const label = (n: number) => ({
+      text: '？',
+      options: [{ label: 'あ'.repeat(n), value: 'a' }],
+      multiple: false,
+      allowText: false,
+    });
+    expect(parseQuestion('q', label(40))).not.toBeNull();
+    expect(parseQuestion('q', label(41))).toBeNull();
+  });
+});
+
 describe('prompt', () => {
+  it('まとめた質問の答えからプリセットを提案させ、途中で変えるときは決めた設定を残させる（R24）', () => {
+    // まとめた質問のカードの後に、プリセットを選択肢で提案する（決定 126）
+    expect(SYSTEM_PROMPT).toContain(
+      '2. 次の ask_user で、カードの答え（特に用途）に合うプリセットを 1〜3 個、合う理由を添えて選択肢で提案する（questions は使わない）',
+    );
+    // 機能はまとめた質問の答えを優先する（決定 127）
+    expect(SYSTEM_PROMPT).toContain(
+      '3. 選ばれたプリセットの初期値（機能・並べ方の型・体験中の画面）から始め、カードの答えで上書きする。機能はカードで選んだ答えを優先し、「お任せ」のときだけプリセットの機能を使う。体験中の画面は選んだ機能で出せる部品だけにする（見つけるゲームが OFF なら見つけた数・照準を、立体音響と花火が OFF なら音のボタンを出さない）。',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '選択肢の value はプリセットの値（showcase など）、label は「プリセット名：合う理由」を 40 文字以内にする（元にした事例は画面が選択肢の下に添える）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '返答・質問・選択肢は必ず日本語で書く（ユーザーは英語を読めない）。ツールを呼ぶ前の短い文や段取りのメモ（Next: など）も英語で書かない',
+    );
+    // プリセットの値は提案の質問の選択肢だけに使う（画面は選択肢がすべてプリセットのときだけ事例を添える）
+    expect(SYSTEM_PROMPT).toContain(
+      'この質問の選択肢はプリセットだけにし、ほかの形の希望は自由記述で受ける。プリセットの値（showcase など）は、この質問以外の選択肢の value に使わない',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '頼まれていない項目（タイトル・説明文など）は変えない。プリセットを変えるときの確認の質問文には、変わる所と残る所を書く',
+    );
+    expect(SYSTEM_PROMPT).toContain(presetGuide());
+    // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
+    expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
+    expect(SYSTEM_PROMPT).toContain(
+      'preset と features.ambient を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）',
+    );
+    // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
+    expect(SYSTEM_PROMPT).toContain(
+      '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
+    );
+    expect(SYSTEM_PROMPT).toContain('周囲の演出（雪・桜・紙吹雪・きらめきから 1 つ）');
+  });
+
   it('アセットの方向性をプレビューで確認してから進めるよう指示する', () => {
     expect(SYSTEM_PROMPT).toContain(
       '方向性を言葉で提案し、set_ar_config で書き出してプレビューを見てもらい',
@@ -381,7 +463,7 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain('「画像を添付」');
     expect(SYSTEM_PROMPT).not.toContain('360 度画像を添付');
     expect(SYSTEM_PROMPT).toContain(
-      '4. 背景・オブジェクト・並べ方・LP・体験中の画面は、それぞれ**方向性を言葉で提案し',
+      '5. 背景・オブジェクト・並べ方・LP・体験中の画面は、それぞれ**方向性を言葉で提案し',
     );
   });
 
@@ -397,7 +479,7 @@ describe('prompt', () => {
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく）。複数選択にする',
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめきから 1 つ））。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',
@@ -405,7 +487,7 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain('その後は ask_user で 1 つずつ確かめる');
     // 機能は最初のカードで聞いたので、後からは聞き直さず調整だけにする
     expect(SYSTEM_PROMPT).toContain(
-      '- 体験の機能は最初のカードの答えで決め、聞き直さない。体験の目的に合わせて足す・外すほうがよいときだけ提案する',
+      '- 体験の機能は最初のカードの答えとプリセットで決め、聞き直さない。体験の目的に合わせて足す・外すほうがよいときだけ提案する',
     );
     expect(SYSTEM_PROMPT).not.toContain(
       '- 体験の機能（見つけるゲーム・立体音響・花火・歩いて近づく）。全部を順に聞かず',

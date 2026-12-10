@@ -22,6 +22,6 @@
 
 | 仕様書 | 機能 | 状態 |
 | ------ | ---- | ---- |
-| [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る | 確定 |
+| [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出を含む） | 確定 |
 | [chat-mascot.md](./chat-mascot.md) | チャット画面にマスコットを出す | 確定 |
 | [chat-scroll-to-latest.md](./chat-scroll-to-latest.md) | チャットを開いたら最新の発言を出す | 確定 |

@@ -1,6 +1,7 @@
 // 360 度 AR のランタイム。activeguild/360ar の index.html を、設定（JSON）で組み立てられる形にしたもの。
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
+import { createAmbient } from './ambient.js';
 
 const DEG = Math.PI / 180;
 
@@ -125,6 +126,8 @@ export function startAr360(THREE, config) {
   const on = (id, type, fn) => $(id)?.addEventListener(type, fn);
   const note = $('note');
   const features = config.features;
+  // 端末の「視差効果を減らす」。オブジェクトの揺れと周囲の演出の動きを止める
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const total = config.objects.length;
   // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
   const editor = config.editor ?? null;
@@ -845,6 +848,9 @@ export function startAr360(THREE, config) {
       },
     };
   }
+  // 周囲の演出（雪・桜・紙吹雪・きらめき）。体験する人に付いて動く
+  const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
+  if (ambient) scene.add(ambient.object);
   const fireworks = particleSystem(5000, 1.1, 2.2);
   const sparks = particleSystem(1200, 0.16, 1.2);
   const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
@@ -971,7 +977,6 @@ export function startAr360(THREE, config) {
   // ---------- 描画ループ ----------
   let last = performance.now();
   let elapsed = 0;
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function loop() {
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.05);
@@ -1016,6 +1021,7 @@ export function startAr360(THREE, config) {
       }
       updateGaze(dt);
     }
+    ambient?.update(dt, camera.position);
     fireworks.update(dt);
     sparks.update(dt);
     if (actx && soundOn) {

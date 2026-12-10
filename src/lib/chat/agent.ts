@@ -6,12 +6,13 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta';
-import { type Ar360Config, parseAr360Config } from '../ar360/config';
+import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer } from './a2ui';
+import { assistantText, withHiddenReply } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -224,7 +225,8 @@ async function runTool(
   if (block.name === SET_AR_CONFIG) {
     const parsed = parseAr360Config(block.input);
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
-    const config = parsed.config;
+    const config = keepOmitted(record.config, parsed.config);
+    const notice = keptNotice(record.config, parsed.config);
     const missing = imageError(config, record.uploads);
     if (missing !== null) return fail(missing, true);
     try {
@@ -240,7 +242,7 @@ async function runTool(
       result: {
         type: 'tool_result',
         tool_use_id: block.id,
-        content: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。`,
+        content: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}`,
       },
       configError: false,
     };
@@ -337,12 +339,19 @@ export async function runTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
+    record.timeline = withHiddenReply(
+      record.timeline,
+      timelineFrom,
+      hidden,
+      record.publishedVersion > publishedBefore,
+    );
     if (record.publishedVersion > publishedBefore) {
       record.timeline = markPublished(record.timeline, timelineFrom);
     }
     return record;
   };
   let wrote = false;
+  let hidden = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let configErrors = 0;
@@ -371,14 +380,10 @@ export async function runTurn(
         content: response.content as BetaContentBlockParam[],
       });
     }
-    const text = response.content
-      .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
-      .filter((t) => t.length > 0)
-      .join('\n');
-    if (text.length > 0) {
-      record.timeline.push({ kind: 'assistant', text });
-      wrote = true;
-    }
+    const { said, hidden: hid, shown } = assistantText(response.content);
+    if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
+    if (said) wrote = true;
+    if (hid) hidden = true;
     if (response.stop_reason === 'refusal') {
       dropRefused(record, start, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });

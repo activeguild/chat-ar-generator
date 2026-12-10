@@ -12,7 +12,9 @@ export const OBJECT_SHAPES = [
   'tetrahedron',
 ] as const;
 
-const Color = z.string().regex(/^#[0-9A-Fa-f]{6}$/, '#RRGGBB の形にしてください');
+/** 色の形（#RRGGBB） */
+export const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+const Color = z.string().regex(HEX_COLOR, '#RRGGBB の形にしてください');
 
 const ProceduralBackground = z
   .object({
@@ -90,8 +92,30 @@ const LpBlock = z.discriminatedUnion('type', [
 
 export type LpBlock = z.infer<typeof LpBlock>;
 
+/** プリセット（設定一式の出発点。R24）。中身は presets.ts */
+export const PRESET_IDS = ['showcase', 'treasureHunt', 'seasonal', 'celebration'] as const;
+export type PresetId = (typeof PRESET_IDS)[number];
+
+/** 周囲の演出（パーティクル。R25） */
+export const AMBIENT_TYPES = ['snow', 'petals', 'confetti', 'sparkle'] as const;
+export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
+
+const Ambient = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('none') }).strict(),
+  z
+    .object({
+      type: z.enum(AMBIENT_TYPES),
+      colors: z.array(Color).min(1).max(3),
+      amount: z.enum(AMBIENT_AMOUNTS),
+    })
+    .strict(),
+]);
+
+export type Ambient = z.infer<typeof Ambient>;
+
 export const Ar360ConfigSchema = z
   .object({
+    preset: z.enum(PRESET_IDS).optional(),
     title: z.string().min(1).max(40),
     description: z.string().max(200),
     background: z.discriminatedUnion('type', [ProceduralBackground, ImageBackground]),
@@ -127,6 +151,7 @@ export const Ar360ConfigSchema = z
         spatialAudio: z.boolean(),
         fireworks: z.boolean(),
         walking: z.boolean(),
+        ambient: Ambient.optional(),
       })
       .strict(),
     lp: z
@@ -222,4 +247,65 @@ export function parseAr360Config(value: unknown): ParseResult {
   const errors = crossCheck(result.data);
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config: result.data };
+}
+
+/**
+ * 書き忘れた周囲の演出を前から引き継ぐか。プリセットを変えた書き出しでは引き継がない
+ * （前のプリセットの演出が新しいプリセットに紛れ込むため。決定 131）。preset の無い設定は showcase とみなす
+ */
+function carriedAmbient(
+  previous: Ar360Config,
+  next: Ar360Config,
+): Ar360Config['features']['ambient'] {
+  if (next.features.ambient !== undefined) return undefined;
+  const samePreset = next.preset === undefined || next.preset === (previous.preset ?? 'showcase');
+  return samePreset ? previous.features.ambient : undefined;
+}
+
+/**
+ * Claude が書き出した設定で、プリセットの記録と周囲の演出を省いていたら前の値を残す（決定 121）。
+ * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
+ * 演出を消すときは type "none" を明示させる
+ */
+export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar360Config {
+  if (previous === null) return next;
+  let kept = next;
+  if (kept.preset === undefined && previous.preset !== undefined) {
+    kept = { ...kept, preset: previous.preset };
+  }
+  const ambient = carriedAmbient(previous, next);
+  if (ambient !== undefined) {
+    kept = { ...kept, features: { ...kept.features, ambient } };
+  }
+  return kept;
+}
+
+/**
+ * keepOmitted で前の値を引き継いだ項目を、Claude に返す文にする（引き継いだものが無ければ空文字）。
+ * 伝えないと、演出を消したつもりの Claude が「消しました」と返し、プレビューには残る
+ */
+export function keptNotice(previous: Ar360Config | null, next: Ar360Config): string {
+  if (previous === null) return '';
+  const kept: string[] = [];
+  if (next.preset === undefined && previous.preset !== undefined) {
+    kept.push(`preset（${previous.preset}）`);
+  }
+  const ambient = carriedAmbient(previous, next);
+  // 前が「なし」なら、引き継いでも何も出ていないので伝えない（決定 122）
+  const ambientKept = ambient !== undefined && ambient.type !== 'none';
+  if (ambientKept) kept.push(`features.ambient（${ambient.type}）`);
+  const before = previous.features.ambient;
+  // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
+  const dropped =
+    ambient === undefined &&
+    next.features.ambient === undefined &&
+    before !== undefined &&
+    before.type !== 'none'
+      ? `preset を変えたので、書かれていなかった features.ambient（${before.type}）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。`
+      : '';
+  if (kept.length === 0) return dropped;
+  const howToRemove = ambientKept
+    ? '周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。'
+    : '';
+  return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

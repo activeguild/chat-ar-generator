@@ -1,11 +1,12 @@
 // チャット画面の「3D の編集」の中央の 3D ビュー（床のグリッドを外から見る）。生成ページには入れない。
 // チャット画面とは postMessage でやりとりする:
-//   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode } }
+//   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient } }
 //   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode', ... }
 // 位置は体験する人が原点（X は右・Y は上・Z は手前が正）。高さ 0 が目の高さ。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { TransformControls } from 'three/addons/TransformControls.js';
+import { createAmbient } from './ambient.js';
 
 const DEG = Math.PI / 180;
 const EYE_HEIGHT = 1.6;
@@ -306,12 +307,30 @@ window.addEventListener('keydown', (e) => {
   tell({ type: 'mode', mode });
 });
 
+// 周囲の演出。設定が変わったときだけ作り直す（選択や移動のたびに作り直すと粒が最初からになる）
+let ambient = null;
+let ambientKey = '';
+function buildAmbient() {
+  const key = JSON.stringify(state.ambient ?? null);
+  if (key === ambientKey) return;
+  ambientKey = key;
+  if (ambient) {
+    scene.remove(ambient.object);
+    ambient.dispose();
+  }
+  ambient = createAmbient(THREE, state.ambient, {
+    reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
+  if (ambient) scene.add(ambient.object);
+}
+
 window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== window.origin) return;
   const data = event.data;
   if (data?.source !== 'ar360-editor-host' || data.type !== 'state') return;
   state = data.state;
   build();
+  buildAmbient();
 });
 
 function resize() {
@@ -324,8 +343,15 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 build();
+buildAmbient();
 
+// THREE.Clock は three 0.187 で非推奨になり、作るたびに警告を出すため performance.now() で測る
+let last = performance.now();
 renderer.setAnimationLoop(() => {
+  const now = performance.now();
+  // タブが裏にあった間の時間で粒が一気に動かないよう、1 フレームの進みを抑える
+  ambient?.update(Math.min((now - last) / 1000, 0.05));
+  last = now;
   orbit.update();
   renderer.render(scene, camera);
 });

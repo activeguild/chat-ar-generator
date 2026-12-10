@@ -1,4 +1,5 @@
 import type { Ar360Config } from '../ar360/config';
+import { withoutNoAmbient } from '../ar360/editing';
 
 /** 手で編集する対象。lp = LP（開始画面）、scene = 3D（体験画面） */
 export const EDIT_TARGETS = ['lp', 'scene'] as const;
@@ -26,10 +27,12 @@ export function changedKeys(
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
 ): string[] {
-  const prev = before ?? {};
-  return differing(prev, after).flatMap((key) => {
+  // 周囲の演出の「なし」は設定に無いのと同じ（決定 122）。変わったと伝えない
+  const prev = (withoutNoAmbient(before) ?? {}) as Record<string, unknown>;
+  const next = withoutNoAmbient(after) as Record<string, unknown>;
+  return differing(prev, next).flatMap((key) => {
     const a = prev[key];
-    const b = after[key];
+    const b = next[key];
     if (!isPlainObject(a) || !isPlainObject(b)) return [key];
     return differing(a, b).map((sub) => `${key}.${sub}`);
   });

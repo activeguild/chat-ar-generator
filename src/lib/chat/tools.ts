@@ -1,6 +1,6 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { OBJECT_SHAPES } from '../ar360/config';
+import { AMBIENT_AMOUNTS, AMBIENT_TYPES, OBJECT_SHAPES, PRESET_IDS } from '../ar360/config';
 import { validLabels } from '../projects/questionLabels';
 import type { Question, QuestionPart } from '../projects/types';
 import { SKIP_IMAGE } from './a2ui';
@@ -13,7 +13,7 @@ const PART_DESCRIPTIONS = {
     'まとめた質問（2〜4 個、見出しは重ねない）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
   label: '見出し（20 文字以内。改行とコロンは使わない。回答の行の頭に付く）',
   text: '質問文（200 文字以内）',
-  options: '選択肢（0〜8 個）。value は英数字の短い識別子',
+  options: '選択肢（0〜8 個）。label は 1〜40 文字、value は英数字の短い識別子',
   multiple: '複数選択できるか',
   allowText: '自由記述欄を出すか',
 };
@@ -32,7 +32,7 @@ const OPTIONS_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。';
 export const SET_AR_CONFIG = 'set_ar_config';
 
 export const TOOLS: BetaTool[] = [
@@ -76,7 +76,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -306,8 +306,34 @@ export const TOOLS: BetaTool[] = [
             spatialAudio: { type: 'boolean', description: '見つけていないものが鳴る立体音響' },
             fireworks: { type: 'boolean', description: '空をタップすると花火、全部見つけると連発' },
             walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
+            ambient: {
+              type: 'object',
+              description:
+                '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。none のときは colors と amount を書かない。花火とは併用できる',
+              properties: {
+                type: {
+                  type: 'string',
+                  enum: ['none', ...AMBIENT_TYPES],
+                  description:
+                    'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
+                },
+                colors: {
+                  type: 'array',
+                  items: { type: 'string', description: '#RRGGBB' },
+                  minItems: 1,
+                  maxItems: 3,
+                },
+                amount: { type: 'string', enum: [...AMBIENT_AMOUNTS] },
+              },
+              required: ['type'],
+            },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
+        },
+        preset: {
+          type: 'string',
+          enum: [...PRESET_IDS],
+          description: 'どのプリセットから始めたか（ユーザーが選んだもの）',
         },
       },
       required: ['title', 'description', 'background', 'objects', 'layout', 'features', 'lp', 'ui'],

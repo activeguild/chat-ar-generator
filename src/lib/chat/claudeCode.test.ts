@@ -13,6 +13,7 @@ import {
   TurnInputError,
   uploadMessage,
 } from './agent';
+import { HIDDEN_REPLY } from './assistantText';
 import {
   CLAUDE_CODE_MESSAGES,
   CLAUDE_CODE_PROMPT,
@@ -385,11 +386,41 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
       isError: true,
       stop: false,
     });
     expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('日本語を含まない発言（英語の段取りのメモ）は画面に出さない（決定 130）', async () => {
+    const { sdk } = fakeSdk(() =>
+      reply(text('Next: layout question.'), text('いいですね'), text('Next: LP design.'), success),
+    );
+    const result = await runClaudeCodeTurn(
+      asked,
+      { kind: 'answer', questionId: 'q1', choices: ['night'], text: '' },
+      deps(sdk),
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question, answer: '夜' },
+      { kind: 'user', text: '夜' },
+      { kind: 'assistant', text: 'いいですね' },
+    ]);
+  });
+
+  it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
+    const { sdk } = fakeSdk(() => reply(text('Sure, done.'), success));
+    const result = await runClaudeCodeTurn(
+      asked,
+      { kind: 'answer', questionId: 'q1', choices: ['night'], text: '' },
+      deps(sdk),
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question, answer: '夜' },
+      { kind: 'user', text: '夜' },
+      { kind: 'assistant', text: HIDDEN_REPLY },
+    ]);
   });
 
   it('質問への回答は、同じ会話に続けて送る', async () => {
@@ -693,6 +724,46 @@ describe('runClaudeCodeTurn', () => {
       stop: false,
     });
     expect(result).toMatchObject({ config: published, title: '夜の森', publishedVersion: 1 });
+  });
+
+  it('プリセットと周囲の演出を受け付け、省いたときは前の値を引き継ぐ（決定 121）', async () => {
+    const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+    const results: { text: string; isError: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(
+        await callTool('set_ar_config', {
+          ...config,
+          preset: 'seasonal',
+          features: { ...config.features, ambient: snow },
+        }),
+      );
+      results.push(await callTool('set_ar_config', { ...config, title: '冬まつり' }));
+      results.push(await callTool('set_ar_config', { ...config, preset: 'portal' }));
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(
+      project({
+        sessionId: 's1',
+        uploads: [{ file: 'image-1.jpg', width: 2, height: 1, bytes: 1 }],
+      }),
+      { kind: 'text', text: '作って' },
+      deps(sdk, { publish }),
+    );
+    const expected = {
+      ...config,
+      title: '冬まつり',
+      preset: 'seasonal',
+      features: { ...config.features, ambient: snow },
+    };
+    expect(publish).toHaveBeenLastCalledWith(expected);
+    expect(result.config).toEqual(expected);
+    expect(results.map((r) => r.isError)).toEqual([false, false, true]);
+    // 引き継いだことを Claude に伝える
+    expect(results[1]?.text).toBe(
+      '書き出しました（バージョン 2）。ユーザーの画面のプレビューが更新されました。preset（seasonal）と features.ambient（snow）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。',
+    );
+    expect(results[2]?.text).toMatch(/^設定に誤りがあります:\npreset: /);
   });
 
   it('書き出した回は、その回の最後の発言にだけ印を付ける', async () => {

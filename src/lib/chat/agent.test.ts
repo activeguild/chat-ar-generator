@@ -21,6 +21,7 @@ import {
   uploadMessage,
   WITHDRAWN,
 } from './agent';
+import { HIDDEN_REPLY } from './assistantText';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -390,6 +391,29 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '森の中にしたい' });
   });
 
+  it('日本語を含まない発言（英語の段取りのメモ）は画面に出さない（決定 130）', async () => {
+    const { deps: d } = deps([
+      message([text('Next: layout.'), text('並べ方を決めましょう')], 'tool_use'),
+      message([text('Next: LP design.')]),
+    ]);
+    const result = await runTurn(project(), { kind: 'text', text: '進めて' }, d);
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '進めて' },
+      { kind: 'assistant', text: '並べ方を決めましょう' },
+    ]);
+  });
+
+  it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
+    const { deps: d } = deps([message([text('Sure, done.')])]);
+    const result = await runTurn(project(), { kind: 'text', text: '進めて' }, d);
+    // 何も出ないと分からないので、決まった文を出す
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '進めて' },
+      { kind: 'assistant', text: HIDDEN_REPLY },
+    ]);
+    expect(result.history.at(-1)).toEqual({ role: 'assistant', content: [text('Sure, done.')] });
+  });
+
   it('質問が無いときの書き込みはそのまま送る。空は受け付けない', async () => {
     const base = project({
       history: [
@@ -560,6 +584,32 @@ describe('runTurn', () => {
     expect(result.publishedVersion).toBe(1);
     expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できました', published: true }]);
     expect(result.history).toHaveLength(4);
+  });
+
+  it('プリセットと周囲の演出を省いた設定は、前の値を引き継いで書き出す（決定 121）', async () => {
+    const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+    const before: Ar360Config = {
+      ...config,
+      preset: 'treasureHunt',
+      features: { ...config.features, ambient: snow },
+    };
+    const publish = vi.fn(async () => {});
+    const renamed = { ...config, title: '冬まつり' };
+    const { deps: d } = deps(
+      [
+        message([tool('toolu_c', 'set_ar_config', renamed)], 'tool_use'),
+        message([text('できました')]),
+      ],
+      publish,
+    );
+    const result = await runTurn(project({ config: before }), { kind: 'text', text: '直して' }, d);
+    const expected = { ...before, title: '冬まつり' };
+    expect(publish).toHaveBeenCalledWith(expected);
+    expect(result.config).toEqual(expected);
+    // 引き継いだことを Claude に伝える
+    expect(JSON.stringify(result.history)).toContain(
+      'ユーザーの画面のプレビューが更新されました。preset（treasureHunt）と features.ambient（snow）は書かれていなかったので、前の値を残しました。',
+    );
   });
 
   it('書き出した回は、その回の最後の発言にだけ印を付ける（前の回の発言には付けない）', async () => {
@@ -929,7 +979,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
       },
       {
         type: 'tool_result',
