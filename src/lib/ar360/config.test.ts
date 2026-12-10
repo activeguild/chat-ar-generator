@@ -527,7 +527,14 @@ describe('keptNotice', () => {
     const seasonalSnow = withAmbient(configWith({ preset: 'seasonal' }), snow);
     const celebration = configWith({ preset: 'celebration' });
     expect(keepOmitted(seasonalSnow, celebration)).toEqual(celebration);
-    expect(keptNotice(seasonalSnow, celebration)).toBe('');
+    // 消えたことを Claude に伝える（残すつもりなら書き直せるように）
+    expect(keptNotice(seasonalSnow, celebration)).toBe(
+      'preset を変えたので、書かれていなかった features.ambient（snow）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。',
+    );
+    // 前が「なし」なら伝えない
+    expect(
+      keptNotice(withAmbient(configWith({ preset: 'seasonal' }), { type: 'none' }), celebration),
+    ).toBe('');
     // preset の無い設定は showcase から始めたものとみなす（決定 120）
     const oldSnow = withAmbient(configWith({}), snow);
     expect(keepOmitted(oldSnow, celebration)).toEqual(celebration);

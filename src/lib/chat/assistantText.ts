@@ -5,6 +5,8 @@ const JAPANESE = /[぀-ヿ㐀-鿿]/;
 
 /** 隠した返答しか無かった回に、吹き出しの代わりに出す文 */
 export const HIDDEN_REPLY = '（返答を表示できませんでした。もう一度送ってください）';
+/** 同じく、書き出した回に出す文（書き出しは済んでいるので送り直しは促さない） */
+export const HIDDEN_REPLY_PUBLISHED = 'プレビューを更新しました（返答の文は表示できませんでした）';
 
 /**
  * Claude の返答の文。said は文を書いたか（ターンの成否はこちらで見る）、shown はチャットの吹き出しに出す文、
@@ -37,10 +39,15 @@ export function withHiddenReply(
   timeline: TimelineItem[],
   from: number,
   hidden: boolean,
+  published: boolean,
 ): TimelineItem[] {
   if (!hidden) return timeline;
   const replied = timeline
     .slice(from)
     .some((item) => item.kind === 'assistant' || item.kind === 'question');
-  return replied ? timeline : [...timeline, { kind: 'assistant', text: HIDDEN_REPLY }];
+  if (replied) return timeline;
+  return [
+    ...timeline,
+    { kind: 'assistant', text: published ? HIDDEN_REPLY_PUBLISHED : HIDDEN_REPLY },
+  ];
 }

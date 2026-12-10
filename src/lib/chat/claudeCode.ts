@@ -182,7 +182,12 @@ export async function runClaudeCodeTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
-    record.timeline = withHiddenReply(record.timeline, timelineFrom, hidden);
+    record.timeline = withHiddenReply(
+      record.timeline,
+      timelineFrom,
+      hidden,
+      record.publishedVersion > publishedBefore,
+    );
     if (record.publishedVersion > publishedBefore) {
       record.timeline = markPublished(record.timeline, timelineFrom);
     }

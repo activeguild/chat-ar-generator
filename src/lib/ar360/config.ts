@@ -250,11 +250,6 @@ export function parseAr360Config(value: unknown): ParseResult {
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録と周囲の演出を省いていたら前の値を残す（決定 121）。
- * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
- * 演出を消すときは type "none" を明示させる
- */
-/**
  * 書き忘れた周囲の演出を前から引き継ぐか。プリセットを変えた書き出しでは引き継がない
  * （前のプリセットの演出が新しいプリセットに紛れ込むため。決定 131）。preset の無い設定は showcase とみなす
  */
@@ -267,6 +262,11 @@ function carriedAmbient(
   return samePreset ? previous.features.ambient : undefined;
 }
 
+/**
+ * Claude が書き出した設定で、プリセットの記録と周囲の演出を省いていたら前の値を残す（決定 121）。
+ * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
+ * 演出を消すときは type "none" を明示させる
+ */
 export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar360Config {
   if (previous === null) return next;
   let kept = next;
@@ -294,9 +294,18 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   // 前が「なし」なら、引き継いでも何も出ていないので伝えない（決定 122）
   const ambientKept = ambient !== undefined && ambient.type !== 'none';
   if (ambientKept) kept.push(`features.ambient（${ambient.type}）`);
-  if (kept.length === 0) return '';
+  const before = previous.features.ambient;
+  // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
+  const dropped =
+    ambient === undefined &&
+    next.features.ambient === undefined &&
+    before !== undefined &&
+    before.type !== 'none'
+      ? `preset を変えたので、書かれていなかった features.ambient（${before.type}）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。`
+      : '';
+  if (kept.length === 0) return dropped;
   const howToRemove = ambientKept
     ? '周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。'
     : '';
-  return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}`;
+  return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

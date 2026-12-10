@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../projects/types';
-import { assistantText, HIDDEN_REPLY, withHiddenReply } from './assistantText';
+import {
+  assistantText,
+  HIDDEN_REPLY,
+  HIDDEN_REPLY_PUBLISHED,
+  withHiddenReply,
+} from './assistantText';
 
 describe('assistantText', () => {
   it('日本語（かな・漢字）を 1 文字も含まない塊だけを隠し、ほかは改行・英語の単語もそのまま出す（決定 130）', () => {
@@ -48,8 +53,18 @@ describe('withHiddenReply', () => {
   const fallback: TimelineItem = { kind: 'assistant', text: HIDDEN_REPLY };
 
   it('隠した返答があり、この回に吹き出しも質問も無ければ、決まった文を足す', () => {
-    expect(withHiddenReply([user], 0, true)).toEqual([user, fallback]);
+    expect(withHiddenReply([user], 0, true, false)).toEqual([user, fallback]);
     expect(HIDDEN_REPLY).toBe('（返答を表示できませんでした。もう一度送ってください）');
+  });
+
+  it('この回に書き出していれば、送り直しを促さず、プレビューを更新したと伝える', () => {
+    expect(withHiddenReply([user], 0, true, true)).toEqual([
+      user,
+      { kind: 'assistant', text: HIDDEN_REPLY_PUBLISHED },
+    ]);
+    expect(HIDDEN_REPLY_PUBLISHED).toBe(
+      'プレビューを更新しました（返答の文は表示できませんでした）',
+    );
   });
 
   it('この回に吹き出しか質問があれば・隠していなければ、そのまま返す', () => {
@@ -67,10 +82,10 @@ describe('withHiddenReply', () => {
       },
       answer: null,
     } as TimelineItem;
-    expect(withHiddenReply([user, said], 0, true)).toEqual([user, said]);
-    expect(withHiddenReply([user, asked], 0, true)).toEqual([user, asked]);
-    expect(withHiddenReply([user], 0, false)).toEqual([user]);
+    expect(withHiddenReply([user, said], 0, true, false)).toEqual([user, said]);
+    expect(withHiddenReply([user, asked], 0, true, false)).toEqual([user, asked]);
+    expect(withHiddenReply([user], 0, false, false)).toEqual([user]);
     // 前の回の吹き出しは数えない
-    expect(withHiddenReply([before, user], 1, true)).toEqual([before, user, fallback]);
+    expect(withHiddenReply([before, user], 1, true, false)).toEqual([before, user, fallback]);
   });
 });
