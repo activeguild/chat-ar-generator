@@ -311,6 +311,79 @@ describe('SceneInspector', () => {
     expect(screen.queryByText(/だけ出せます/)).toBeNull();
   });
 
+  it('周囲の演出の種類・色・量を変えられる（R24）', async () => {
+    render(<Harness start={section('features')} />);
+    const features = () => screen.getByRole('group', { name: '機能' });
+    const kind = () => within(features()).getByLabelText('周囲の演出');
+    expect(optionTexts(kind())).toEqual(['なし', '雪', '桜', '紙吹雪', 'きらめき']);
+    // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
+    expect(kind()).toHaveValue('none');
+    expect(within(features()).queryByLabelText('量')).toBeNull();
+    expect(within(features()).queryByLabelText('色 1')).toBeNull();
+
+    await userEvent.selectOptions(kind(), 'snow');
+    expect(latest.features.ambient).toEqual({
+      type: 'snow',
+      colors: ['#FFFFFF'],
+      amount: 'normal',
+    });
+    expect(optionTexts(within(features()).getByLabelText('量'))).toEqual([
+      '少なめ',
+      'ふつう',
+      '多め',
+    ]);
+    // 種類を変えると、その種類の既定の色になる
+    await userEvent.selectOptions(kind(), 'sparkle');
+    expect(latest.features.ambient).toEqual({
+      type: 'sparkle',
+      colors: ['#FFF4C2', '#9FE7FF'],
+      amount: 'normal',
+    });
+    await userEvent.selectOptions(within(features()).getByLabelText('量'), 'many');
+    await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
+    expect(within(features()).getByRole('button', { name: '色を足す' })).toBeDisabled();
+    const third = within(features()).getByLabelText('色 3');
+    await userEvent.clear(third);
+    await userEvent.type(third, '#0000FF');
+    expect(latest.features.ambient).toEqual({
+      type: 'sparkle',
+      colors: ['#FFF4C2', '#9FE7FF', '#0000FF'],
+      amount: 'many',
+    });
+    await userEvent.click(within(features()).getByRole('button', { name: '色 1 を消す' }));
+    await userEvent.click(within(features()).getByRole('button', { name: '色 1 を消す' }));
+    expect(latest.features.ambient).toEqual({
+      type: 'sparkle',
+      colors: ['#0000FF'],
+      amount: 'many',
+    });
+    // 1 色のときは消せない
+    expect(within(features()).getByRole('button', { name: '色 1 を消す' })).toBeDisabled();
+    expect(draftErrors(latest, editUploads)).toEqual([]);
+
+    await userEvent.selectOptions(kind(), 'none');
+    expect(latest.features.ambient).toEqual({ type: 'none' });
+    expect(within(features()).queryByLabelText('量')).toBeNull();
+  });
+
+  it('周囲の演出の色の誤りは、その欄の説明に出す', async () => {
+    const snow: Ar360Config = {
+      ...editConfig,
+      features: {
+        ...editConfig.features,
+        ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
+      },
+    };
+    render(<Harness initial={snow} start={section('features')} />);
+    const color = within(screen.getByRole('group', { name: '機能' })).getByLabelText('色 1');
+    await userEvent.clear(color);
+    await userEvent.type(color, '#GGGGGG');
+    expect(color).toHaveAccessibleDescription('#RRGGBB の形にしてください');
+    expect(draftErrors(latest, editUploads)).toEqual([
+      'features.ambient.colors.0: #RRGGBB の形にしてください',
+    ]);
+  });
+
   it('オブジェクトの色・ラベルの誤りは、その欄の説明に出す', () => {
     render(<Harness start={object(0)} />);
     const color = screen.getByLabelText('色');

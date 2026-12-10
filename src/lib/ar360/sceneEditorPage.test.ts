@@ -6,13 +6,20 @@ import { renderSceneEditorPage, sceneEditorState } from './sceneEditorPage';
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
 
 describe('sceneEditorState', () => {
-  it('オブジェクト・置く位置・選択・操作の種類', () => {
+  it('オブジェクト・置く位置・選択・操作の種類・周囲の演出', () => {
     expect(sceneEditorState(editConfig, 2, 'rotate')).toEqual({
       objects: editConfig.objects,
       placements: placeObjects(editConfig.objects, editConfig.layout),
       selected: 2,
       mode: 'rotate',
+      ambient: { type: 'none' },
     });
+  });
+
+  it('周囲の演出は設定のものを渡す（R24）', () => {
+    const ambient = { type: 'petals' as const, colors: ['#FFB7C5'], amount: 'many' as const };
+    const config = { ...editConfig, features: { ...editConfig.features, ambient } };
+    expect(sceneEditorState(config, null, 'translate').ambient).toEqual(ambient);
   });
 });
 

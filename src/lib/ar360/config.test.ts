@@ -477,3 +477,84 @@ describe('parseAr360Config', () => {
     });
   });
 });
+
+describe('プリセット（R23）', () => {
+  it.each(['showcase', 'treasureHunt', 'seasonal', 'celebration'])('%s を受け付ける', (preset) => {
+    const result = parseAr360Config({ ...valid, preset });
+    expect(result).toEqual({ ok: true, config: { ...valid, preset } });
+  });
+
+  it('無い設定も受け付ける（既存のプロジェクト）', () => {
+    const result = parseAr360Config(valid);
+    expect(result.ok && result.config.preset).toBeUndefined();
+  });
+
+  it('定義の無いプリセットは断る', () => {
+    const result = parseAr360Config({ ...valid, preset: 'portal' });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors[0]).toMatch(/^preset: /);
+  });
+});
+
+describe('周囲の演出（R24）', () => {
+  const withAmbient = (ambient: unknown) => ({
+    ...valid,
+    features: { ...valid.features, ambient },
+  });
+
+  it.each(['snow', 'petals', 'confetti', 'sparkle'])('種類 %s を受け付ける', (type) => {
+    const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
+    expect(parseAr360Config(withAmbient(ambient))).toEqual({
+      ok: true,
+      config: withAmbient(ambient),
+    });
+  });
+
+  it('「なし」は色と量を持たない', () => {
+    expect(parseAr360Config(withAmbient({ type: 'none' })).ok).toBe(true);
+    expect(
+      parseAr360Config(withAmbient({ type: 'none', colors: ['#FFFFFF'], amount: 'few' })).ok,
+    ).toBe(false);
+  });
+
+  it('無い設定も受け付ける（既存のプロジェクト）', () => {
+    const result = parseAr360Config(valid);
+    expect(result.ok && result.config.features.ambient).toBeUndefined();
+  });
+
+  it.each(['few', 'normal', 'many'])('量 %s を受け付ける', (amount) => {
+    expect(parseAr360Config(withAmbient({ type: 'snow', colors: ['#FFFFFF'], amount })).ok).toBe(
+      true,
+    );
+  });
+
+  it('色は 1〜3 色', () => {
+    const colors = (n: number) =>
+      withAmbient({ type: 'confetti', colors: Array(n).fill('#FF0000'), amount: 'normal' });
+    expect(parseAr360Config(colors(1)).ok).toBe(true);
+    expect(parseAr360Config(colors(3)).ok).toBe(true);
+    expect(parseAr360Config(colors(0))).toEqual({
+      ok: false,
+      errors: ['features.ambient.colors: 1 個以上にしてください'],
+    });
+    expect(parseAr360Config(colors(4))).toEqual({
+      ok: false,
+      errors: ['features.ambient.colors: 3 個以下にしてください'],
+    });
+  });
+
+  it('色は #RRGGBB', () => {
+    expect(
+      parseAr360Config(withAmbient({ type: 'snow', colors: ['#GGGGGG'], amount: 'few' })),
+    ).toEqual({ ok: false, errors: ['features.ambient.colors.0: #RRGGBB の形にしてください'] });
+  });
+
+  it.each([
+    ['種類', { type: 'rain', colors: ['#FFFFFF'], amount: 'few' }],
+    ['量', { type: 'snow', colors: ['#FFFFFF'], amount: 'lots' }],
+  ])('定義の無い%sは断る', (_name, ambient) => {
+    const result = parseAr360Config(withAmbient(ambient));
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors[0]).toMatch(/^features\.ambient/);
+  });
+});

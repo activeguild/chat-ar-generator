@@ -21,6 +21,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'scene-editor.js'), '// editor');
   await writeFile(join(root, 'runtime', 'ar360.js'), '// runtime');
   await writeFile(join(root, 'runtime', 'ar360.css'), '/* css */');
+  await writeFile(join(root, 'runtime', 'ambient.js'), '// ambient');
   await writeFile(join(build, 'three.module.js'), '// three');
   await writeFile(join(build, 'three.core.js'), '// core');
   await writeFile(join(controls, 'OrbitControls.js'), '// orbit');
@@ -38,6 +39,7 @@ describe('GET /editor/<ファイル>', () => {
     for (const [file, body] of [
       ['scene-editor.js', '// editor'],
       ['ar360.js', '// runtime'],
+      ['ambient.js', '// ambient'],
       ['three.module.js', '// three'],
       ['three.core.js', '// core'],
       ['OrbitControls.js', '// orbit'],

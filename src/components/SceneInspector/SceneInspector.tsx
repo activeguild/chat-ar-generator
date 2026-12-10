@@ -9,7 +9,9 @@ import {
   transformObject,
   type Vector3,
 } from '../../lib/ar360/editing';
+import { ambientOf } from '../../lib/ar360/presets';
 import type { UploadedImage } from '../../lib/projects/types';
+import { Button } from '../Button/Button';
 import {
   CheckField,
   ColorField,
@@ -67,6 +69,22 @@ const FEATURES = [
   { key: 'fireworks', label: '花火' },
   { key: 'walking', label: '歩いて近づく' },
 ] as const;
+
+const AMBIENTS = [
+  { value: 'none', label: 'なし' },
+  { value: 'snow', label: '雪' },
+  { value: 'petals', label: '桜' },
+  { value: 'confetti', label: '紙吹雪' },
+  { value: 'sparkle', label: 'きらめき' },
+] as const;
+
+const AMOUNTS = [
+  { value: 'few', label: '少なめ' },
+  { value: 'normal', label: 'ふつう' },
+  { value: 'many', label: '多め' },
+] as const;
+
+const MAX_AMBIENT_COLORS = 3;
 
 const AXES = ['x', 'y', 'z'] as const;
 const POSITION_LABELS: Record<(typeof AXES)[number], string> = {
@@ -274,6 +292,7 @@ export function SceneInspector({
               }
             />
           ))}
+          <AmbientFields config={config} errorsAt={errorsAt} onChange={onChange} />
         </FieldGroup>
       )}
       {selection.section === 'ui' && (
@@ -303,6 +322,78 @@ export function SceneInspector({
         </FieldGroup>
       )}
     </div>
+  );
+}
+
+/** 周囲の演出（R24）。種類を変えると、その種類の既定の色・量「ふつう」から始める */
+function AmbientFields({
+  config,
+  errorsAt,
+  onChange,
+}: {
+  config: Ar360Config;
+  errorsAt: (path: string) => string[];
+  onChange: (config: Ar360Config) => void;
+}) {
+  const ambient = config.features.ambient ?? { type: 'none' as const };
+  const setAmbient = (next: NonNullable<Ar360Config['features']['ambient']>) =>
+    onChange({ ...config, features: { ...config.features, ambient: next } });
+  return (
+    <>
+      <SelectField
+        label="周囲の演出"
+        value={ambient.type}
+        options={AMBIENTS}
+        onChange={(type) => setAmbient(type === 'none' ? { type } : ambientOf(type))}
+      />
+      {ambient.type !== 'none' && (
+        <>
+          {ambient.colors.map((color, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+            <div key={i}>
+              <ColorField
+                label={`色 ${i + 1}`}
+                value={color}
+                errors={errorsAt(`features.ambient.colors.${i}`)}
+                onChange={(value) =>
+                  setAmbient({
+                    ...ambient,
+                    colors: ambient.colors.map((c, j) => (j === i ? value : c)),
+                  })
+                }
+              />
+              <Button
+                variant="secondary"
+                disabled={ambient.colors.length <= 1}
+                onClick={() =>
+                  setAmbient({ ...ambient, colors: ambient.colors.filter((_, j) => j !== i) })
+                }
+              >
+                色 {i + 1} を消す
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="secondary"
+            disabled={ambient.colors.length >= MAX_AMBIENT_COLORS}
+            onClick={() =>
+              setAmbient({
+                ...ambient,
+                colors: [...ambient.colors, ambient.colors[ambient.colors.length - 1] as string],
+              })
+            }
+          >
+            色を足す
+          </Button>
+          <SelectField
+            label="量"
+            value={ambient.amount}
+            options={AMOUNTS}
+            onChange={(amount) => setAmbient({ ...ambient, amount })}
+          />
+        </>
+      )}
+    </>
   );
 }
 

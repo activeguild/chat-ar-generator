@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
+import { presetGuide } from '../ar360/presets';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { ASK_USER, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
 
@@ -323,8 +324,29 @@ describe('TOOLS', () => {
                   description: '空をタップすると花火、全部見つけると連発',
                 },
                 walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
+                ambient: {
+                  type: 'object',
+                  description:
+                    '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。花火とは併用できる',
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['none', 'snow', 'petals', 'confetti', 'sparkle'],
+                      description:
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
+                    },
+                    colors: { type: 'array', items: { type: 'string' } },
+                    amount: { type: 'string', enum: ['few', 'normal', 'many'] },
+                  },
+                  required: ['type'],
+                },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
+            },
+            preset: {
+              type: 'string',
+              enum: ['showcase', 'treasureHunt', 'seasonal', 'celebration'],
+              description: 'どのプリセットから始めたか（ユーザーが選んだもの）',
             },
           },
           required: [
@@ -344,6 +366,17 @@ describe('TOOLS', () => {
 });
 
 describe('prompt', () => {
+  it('最初に目的を聞いてプリセットを提案させ、途中で変えるときは決めた設定を残させる（R23）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '最初に体験の目的を聞き、合うプリセットを 1〜3 個、合う理由と元にした事例を添えて ask_user の選択肢で提案する',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
+    );
+    expect(SYSTEM_PROMPT).toContain(presetGuide());
+    expect(SYSTEM_PROMPT).toContain('周囲の演出（雪・桜・紙吹雪・きらめきから 1 つ）');
+  });
+
   it('アセットの方向性をプレビューで確認してから進めるよう指示する', () => {
     expect(SYSTEM_PROMPT).toContain(
       '方向性を言葉で提案し、set_ar_config で書き出してプレビューを見てもらい',

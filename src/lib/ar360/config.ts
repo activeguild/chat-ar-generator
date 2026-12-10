@@ -90,8 +90,30 @@ const LpBlock = z.discriminatedUnion('type', [
 
 export type LpBlock = z.infer<typeof LpBlock>;
 
+/** プリセット（設定一式の出発点。R23）。中身は presets.ts */
+export const PRESET_IDS = ['showcase', 'treasureHunt', 'seasonal', 'celebration'] as const;
+export type PresetId = (typeof PRESET_IDS)[number];
+
+/** 周囲の演出（パーティクル。R24） */
+export const AMBIENT_TYPES = ['snow', 'petals', 'confetti', 'sparkle'] as const;
+export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
+
+const Ambient = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('none') }).strict(),
+  z
+    .object({
+      type: z.enum(AMBIENT_TYPES),
+      colors: z.array(Color).min(1).max(3),
+      amount: z.enum(AMBIENT_AMOUNTS),
+    })
+    .strict(),
+]);
+
+export type Ambient = z.infer<typeof Ambient>;
+
 export const Ar360ConfigSchema = z
   .object({
+    preset: z.enum(PRESET_IDS).optional(),
     title: z.string().min(1).max(40),
     description: z.string().max(200),
     background: z.discriminatedUnion('type', [ProceduralBackground, ImageBackground]),
@@ -127,6 +149,7 @@ export const Ar360ConfigSchema = z
         spatialAudio: z.boolean(),
         fireworks: z.boolean(),
         walking: z.boolean(),
+        ambient: Ambient.optional(),
       })
       .strict(),
     lp: z

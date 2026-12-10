@@ -1,6 +1,6 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { OBJECT_SHAPES } from '../ar360/config';
+import { AMBIENT_AMOUNTS, AMBIENT_TYPES, OBJECT_SHAPES, PRESET_IDS } from '../ar360/config';
 import type { Question } from '../projects/types';
 import { SKIP_IMAGE } from './a2ui';
 
@@ -273,8 +273,29 @@ export const TOOLS: BetaTool[] = [
             spatialAudio: { type: 'boolean', description: '見つけていないものが鳴る立体音響' },
             fireworks: { type: 'boolean', description: '空をタップすると花火、全部見つけると連発' },
             walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
+            ambient: {
+              type: 'object',
+              description:
+                '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。花火とは併用できる',
+              properties: {
+                type: {
+                  type: 'string',
+                  enum: ['none', ...AMBIENT_TYPES],
+                  description:
+                    'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
+                },
+                colors: { type: 'array', items: { type: 'string' } },
+                amount: { type: 'string', enum: [...AMBIENT_AMOUNTS] },
+              },
+              required: ['type'],
+            },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
+        },
+        preset: {
+          type: 'string',
+          enum: [...PRESET_IDS],
+          description: 'どのプリセットから始めたか（ユーザーが選んだもの）',
         },
       },
       required: ['title', 'description', 'background', 'objects', 'layout', 'features', 'lp', 'ui'],
