@@ -523,6 +523,10 @@ describe('keptNotice', () => {
     expect(keptNotice(configWith({}), valid as Ar360Config)).toBe('');
     expect(keptNotice(previous, previous)).toBe('');
     expect(keptNotice(previous, withAmbient(previous, { type: 'none' }))).toBe('');
+    // 前の演出が「なし」なら、引き継いでも何も出ていないので伝えない（決定 122）
+    expect(keptNotice(withAmbient(configWith({}), { type: 'none' }), valid as Ar360Config)).toBe(
+      '',
+    );
   });
 });
 

@@ -277,7 +277,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     kept.push(`preset（${previous.preset}）`);
   }
   const ambient = previous.features.ambient;
-  const ambientKept = next.features.ambient === undefined && ambient !== undefined;
+  // 前が「なし」なら、引き継いでも何も出ていないので伝えない（決定 122）
+  const ambientKept =
+    next.features.ambient === undefined && ambient !== undefined && ambient.type !== 'none';
   if (ambientKept) kept.push(`features.ambient（${ambient.type}）`);
   if (kept.length === 0) return '';
   const howToRemove = ambientKept
