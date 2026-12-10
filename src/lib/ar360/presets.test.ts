@@ -55,7 +55,7 @@ const preset = (id: string) => {
 };
 
 describe('PRESETS', () => {
-  it('この PR の 4 つを、設定の値と同じ順で持つ', () => {
+  it('プリセットを設定の値と同じ順で持つ', () => {
     expect(PRESETS.map((p) => p.id)).toEqual([...PRESET_IDS]);
     expect(PRESETS.map((p) => p.label)).toEqual([
       'オブジェクトを飾る',
@@ -68,6 +68,12 @@ describe('PRESETS', () => {
   it.each(PRESET_IDS)('%s は合う目的と元にした事例を持つ', (id) => {
     expect(preset(id).purpose.length).toBeGreaterThan(0);
     expect(preset(id).examples.length).toBeGreaterThan(0);
+  });
+
+  // 新しい型かどうかを初期値で見分ける（docs/specs/preset-research.md の R12）
+  it('どの 2 つのプリセットも、初期値（機能・並べ方の型・体験中の画面）が同じではない', () => {
+    const initials = PRESETS.map((p) => JSON.stringify([p.features, p.layout, p.ui]));
+    expect(new Set(initials).size).toBe(PRESETS.length);
   });
 
   it.each(PRESET_IDS)('%s の初期値を当てた設定は検証を通る', (id) => {
