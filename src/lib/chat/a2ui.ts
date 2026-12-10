@@ -1,3 +1,4 @@
+import { PRESETS } from '../ar360/presets';
 import type { Question } from '../projects/types';
 
 // @a2ui/web_core の basic カタログ（v1.0）の ID。画面側は同じカタログで描画する
@@ -22,6 +23,16 @@ export function buildQuestionMessages(question: Question) {
       displayStyle: 'chips',
       options: question.options,
       value: { '@path': '/choices' },
+    });
+  }
+  // プリセットを選ぶ質問には、元にした事例をこちらで添える。Claude の文（200 文字・選択肢 40 文字）に
+  // 任せると、返答によって事例が付いたり付かなかったりするため
+  const presets = question.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value));
+  if (presets.length > 0) {
+    parts.push({
+      id: 'examples',
+      component: 'Text',
+      text: ['元にした事例', ...presets.map((p) => `- ${p.label}: ${p.examples}`)].join('\n'),
     });
   }
   if (question.allowText) {

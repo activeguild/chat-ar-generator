@@ -1,6 +1,7 @@
 import { MessageProcessor } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { describe, expect, it } from 'vitest';
+import { PRESETS } from '../ar360/presets';
 import type { Question } from '../projects/types';
 import {
   ANSWER_MESSAGES,
@@ -87,6 +88,42 @@ describe('buildQuestionMessages', () => {
     expect(JSON.stringify(multi)).toContain('"variant":"multipleSelection"');
     const noOptions = buildQuestionMessages({ ...question, options: [] })[1];
     expect(JSON.stringify(noOptions)).toContain('"children":["text","free","submit"]');
+  });
+
+  it('プリセットの選択肢には、元にした事例を選択肢の下に添える（R23）', () => {
+    const presets: Question = {
+      ...question,
+      text: '出発点を選んでください',
+      options: [
+        { label: '季節の風景：雪が舞う冬の景色', value: 'seasonal' },
+        { label: '宝探し：会場で隠れたものを探す', value: 'treasureHunt' },
+        { label: 'ほかの形で', value: 'other' },
+      ],
+    };
+    const update = buildQuestionMessages(presets)[1] as {
+      updateComponents: {
+        components: { id: string; component: string; text?: string; children?: string[] }[];
+      };
+    };
+    const { components } = update.updateComponents;
+    expect(components.find((c) => c.id === 'root')?.children).toEqual([
+      'text',
+      'choices',
+      'examples',
+      'free',
+      'submit',
+    ]);
+    const seasonal = PRESETS.find((p) => p.id === 'seasonal');
+    const hunt = PRESETS.find((p) => p.id === 'treasureHunt');
+    expect(components.find((c) => c.id === 'examples')).toEqual({
+      id: 'examples',
+      component: 'Text',
+      text: `元にした事例\n- 季節の風景: ${seasonal?.examples}\n- 宝探し: ${hunt?.examples}`,
+    });
+  });
+
+  it('プリセットの選択肢が無ければ事例を出さない', () => {
+    expect(JSON.stringify(buildQuestionMessages(question)[1])).not.toContain('元にした事例');
   });
 
   it('自由記述を許さないなら記述欄を出さない', () => {

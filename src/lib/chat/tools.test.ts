@@ -378,6 +378,15 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain(
       '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
     );
+    expect(SYSTEM_PROMPT).toContain(
+      '選択肢の value はプリセットの値（showcase など）、label は「プリセット名：合う理由」にする（元にした事例は画面が選択肢の下に添える）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '返答・質問・選択肢は必ず日本語で書く（ユーザーは英語を読めない）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '頼まれていない項目（タイトル・説明文など）は変えない。プリセットを変えるときの確認の質問文には、変わる所と残る所を書く',
+    );
     expect(SYSTEM_PROMPT).toContain(presetGuide());
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 99・106・107）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
