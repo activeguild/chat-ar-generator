@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-検討中: 1 件目。Claude に決まった値を言い換えさせている所がほかにもあれば、`.claude/rules/api.md` に「Claude の文に必須の情報を写させない」として足す
+済: `.claude/rules/api.md`

@@ -390,6 +390,18 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '森の中にしたい' });
   });
 
+  it('日本語を含まない発言（英語の段取りのメモ）は画面に出さない（決定 130）', async () => {
+    const { deps: d } = deps([
+      message([text('Next: layout.'), text('並べ方を決めましょう')], 'tool_use'),
+      message([text('Next: LP design.')]),
+    ]);
+    const result = await runTurn(project(), { kind: 'text', text: '進めて' }, d);
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '進めて' },
+      { kind: 'assistant', text: '並べ方を決めましょう' },
+    ]);
+  });
+
   it('質問が無いときの書き込みはそのまま送る。空は受け付けない', async () => {
     const base = project({
       history: [

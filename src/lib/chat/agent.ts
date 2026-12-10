@@ -12,6 +12,7 @@ import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer } from './a2ui';
+import { shownAssistantText } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -372,10 +373,7 @@ export async function runTurn(
         content: response.content as BetaContentBlockParam[],
       });
     }
-    const text = response.content
-      .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
-      .filter((t) => t.length > 0)
-      .join('\n');
+    const text = shownAssistantText(response.content);
     if (text.length > 0) {
       record.timeline.push({ kind: 'assistant', text });
       wrote = true;

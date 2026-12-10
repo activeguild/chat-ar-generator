@@ -392,6 +392,22 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingQuestion).toBeNull();
   });
 
+  it('日本語を含まない発言（英語の段取りのメモ）は画面に出さない（決定 130）', async () => {
+    const { sdk } = fakeSdk(() =>
+      reply(text('Next: layout question.'), text('いいですね'), text('Next: LP design.'), success),
+    );
+    const result = await runClaudeCodeTurn(
+      asked,
+      { kind: 'answer', questionId: 'q1', choices: ['night'], text: '' },
+      deps(sdk),
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question, answer: '夜' },
+      { kind: 'user', text: '夜' },
+      { kind: 'assistant', text: 'いいですね' },
+    ]);
+  });
+
   it('質問への回答は、同じ会話に続けて送る', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('いいですね'), success));
     const result = await runClaudeCodeTurn(

@@ -26,6 +26,7 @@ import {
   uploadMessage,
   uploadNotice,
 } from './agent';
+import { shownAssistantText } from './assistantText';
 import { editBubble, editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -304,10 +305,7 @@ export async function runClaudeCodeTurn(
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
-        const text = message.message.content
-          .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
-          .filter((t) => t.length > 0)
-          .join('\n');
+        const text = shownAssistantText(message.message.content);
         if (text.length > 0) {
           record.timeline.push({ kind: 'assistant', text });
           wrote = true;
