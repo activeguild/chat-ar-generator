@@ -349,9 +349,9 @@ describe('SceneInspector', () => {
     });
     expect(within(features()).getByRole('button', { name: '色を足す' })).toBeDisabled();
     // 色の欄と「消す」は 1 色ずつ、間を空けるまとまりに入れる
-    expect(within(features()).getByRole('button', { name: '色 2 を消す' }).parentElement).toHaveClass(
-      'ambientColor',
-    );
+    expect(
+      within(features()).getByRole('button', { name: '色 2 を消す' }).parentElement,
+    ).toHaveClass('ambientColor');
     const third = within(features()).getByLabelText('色 3');
     await userEvent.clear(third);
     await userEvent.type(third, '#0000FF');
