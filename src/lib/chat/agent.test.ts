@@ -582,6 +582,10 @@ describe('runTurn', () => {
     const expected = { ...before, title: '冬まつり' };
     expect(publish).toHaveBeenCalledWith(expected);
     expect(result.config).toEqual(expected);
+    // 引き継いだことを Claude に伝える
+    expect(JSON.stringify(result.history)).toContain(
+      'ユーザーの画面のプレビューが更新されました。preset（treasureHunt）と features.ambient（snow）は書かれていなかったので、前の値を残しました。',
+    );
   });
 
   it('書き出した回は、その回の最後の発言にだけ印を付ける（前の回の発言には付けない）', async () => {

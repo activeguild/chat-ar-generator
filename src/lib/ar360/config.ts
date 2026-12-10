@@ -265,3 +265,23 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   return kept;
 }
+
+/**
+ * keepOmitted で前の値を引き継いだ項目を、Claude に返す文にする（引き継いだものが無ければ空文字）。
+ * 伝えないと、演出を消したつもりの Claude が「消しました」と返し、プレビューには残る
+ */
+export function keptNotice(previous: Ar360Config | null, next: Ar360Config): string {
+  if (previous === null) return '';
+  const kept: string[] = [];
+  if (next.preset === undefined && previous.preset !== undefined) {
+    kept.push(`preset（${previous.preset}）`);
+  }
+  const ambient = previous.features.ambient;
+  const ambientKept = next.features.ambient === undefined && ambient !== undefined;
+  if (ambientKept) kept.push(`features.ambient（${ambient.type}）`);
+  if (kept.length === 0) return '';
+  const howToRemove = ambientKept
+    ? '周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。'
+    : '';
+  return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}`;
+}

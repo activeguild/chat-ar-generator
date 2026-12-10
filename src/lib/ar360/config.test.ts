@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Ar360Config, OBJECT_SHAPES, parseAr360Config } from './config';
+import { type Ar360Config, keptNotice, OBJECT_SHAPES, parseAr360Config } from './config';
 
 const valid: Ar360Config = {
   title: '夜の森で探そう',
@@ -493,6 +493,36 @@ describe('プリセット（R24）', () => {
     const result = parseAr360Config({ ...valid, preset: 'portal' });
     expect(result.ok).toBe(false);
     expect(!result.ok && result.errors[0]).toMatch(/^preset: /);
+  });
+});
+
+describe('keptNotice', () => {
+  const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+  const configWith = (extra: Partial<Ar360Config>) => ({ ...(valid as Ar360Config), ...extra });
+  const withAmbient = (config: Ar360Config, ambient: Ar360Config['features']['ambient']) => ({
+    ...config,
+    features: { ...config.features, ambient },
+  });
+
+  it('前の値を引き継いだ項目を Claude に伝える（消したつもりで残るのを防ぐ。決定 121）', () => {
+    const previous = withAmbient(configWith({ preset: 'treasureHunt' }), snow);
+    expect(keptNotice(previous, valid as Ar360Config)).toBe(
+      'preset（treasureHunt）と features.ambient（snow）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。',
+    );
+    expect(keptNotice(configWith({ preset: 'seasonal' }), valid as Ar360Config)).toBe(
+      'preset（seasonal）は書かれていなかったので、前の値を残しました。',
+    );
+    expect(keptNotice(withAmbient(configWith({}), snow), valid as Ar360Config)).toBe(
+      'features.ambient（snow）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。',
+    );
+  });
+
+  it('引き継ぐものが無いときは空文字', () => {
+    const previous = withAmbient(configWith({ preset: 'treasureHunt' }), snow);
+    expect(keptNotice(null, valid as Ar360Config)).toBe('');
+    expect(keptNotice(configWith({}), valid as Ar360Config)).toBe('');
+    expect(keptNotice(previous, previous)).toBe('');
+    expect(keptNotice(previous, withAmbient(previous, { type: 'none' }))).toBe('');
   });
 });
 

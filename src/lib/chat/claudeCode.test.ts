@@ -728,6 +728,10 @@ describe('runClaudeCodeTurn', () => {
     expect(publish).toHaveBeenLastCalledWith(expected);
     expect(result.config).toEqual(expected);
     expect(results.map((r) => r.isError)).toEqual([false, false, true]);
+    // 引き継いだことを Claude に伝える
+    expect(results[1]?.text).toBe(
+      '書き出しました（バージョン 2）。ユーザーの画面のプレビューが更新されました。preset（seasonal）と features.ambient（snow）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。',
+    );
     expect(results[2]?.text).toMatch(/^設定に誤りがあります:\npreset: /);
   });
 
