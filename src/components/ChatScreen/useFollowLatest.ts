@@ -10,19 +10,15 @@ const prefersReducedMotion = () =>
 
 const restOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight - el.scrollTop;
 
-/** 会話の欄に付ける props。ref とスクロール・ユーザーの操作の受け口 */
+/** 会話の欄に付ける props */
 type ListProps<T> = {
   ref: RefObject<T | null>;
   onScroll: () => void;
-  onWheel: () => void;
-  onTouchMove: () => void;
-  onKeyDown: () => void;
-  onPointerDown: () => void;
 };
 
 /**
  * スクロールする会話の欄を、一番下に張り付かせる。開いたときは張り付いていて、
- * ユーザーが自分で一番下から 80px より上へ戻したら外れ、80px 以内に戻ったら張り付き直す。
+ * 上へスクロールして一番下から 80px より上になったら外れ、下へスクロールして 80px 以内に来たら張り付き直す。
  * 張り付いている間は、項目が足されたらなめらかに、それ以外で中身や欄の大きさが変わったら瞬時に一番下へ送る。
  * count は項目の数（会話の欄がまだ無いときは null）
  */
@@ -30,34 +26,38 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
   const ref = useRef<T>(null);
   const shown = useRef<number | null>(null);
   const pinned = useRef(true);
-  // 直前のスクロールがユーザーの操作によるものか。こちらから送るときに下ろす
-  const byUser = useRef(false);
+  // 前に見た scrollTop。こちらから送った位置もここに入れ、上向きか下向きかを比べる
+  const lastTop = useRef(0);
   // 項目が足されて、一番下へなめらかに送っている途中
   const animating = useRef(false);
   const observer = useRef<ResizeObserver | null>(null);
 
   const snap = useCallback((el: HTMLElement) => {
-    byUser.current = false;
     if (animating.current) {
       // 途中で止めると送り先が古いままになるので、伸びた後の一番下へ送り直す
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     } else {
       el.scrollTop = el.scrollHeight;
+      lastTop.current = el.scrollTop;
     }
   }, []);
 
-  const onUserInput = useCallback(() => {
-    byUser.current = true;
-    // ユーザーが動かすとブラウザはなめらかな送りをやめる
-    animating.current = false;
-  }, []);
-
+  // こちらから送るスクロールはいつも下向き。上向きのスクロールは、操作の種類（ホイール・キー・スクロールバー・
+  // フォーカスの移動・ページ内検索）によらずユーザーのものとみなす。欄が広がってブラウザが位置を上へ丸めた
+  // ときは一番下にいるので外さず、外れているときに丸められて一番下に来ても、下へ動いていないので張り付き直さない
   const onScroll = useCallback(() => {
     const el = ref.current as T;
+    const top = el.scrollTop;
     const rest = restOf(el);
-    if (animating.current && rest <= 1) animating.current = false;
-    // 送っている途中・ブラウザが位置を丸めた・たたんで位置が戻った、といった操作によらないスクロールでは変えない
-    if (byUser.current) pinned.current = rest <= NEAR_BOTTOM_PX;
+    if (top < lastTop.current) {
+      // 上へ戻されると、ブラウザはなめらかな送りをやめる
+      animating.current = false;
+      if (rest > NEAR_BOTTOM_PX) pinned.current = false;
+    } else if (rest <= NEAR_BOTTOM_PX) {
+      pinned.current = true;
+    }
+    if (rest <= 1) animating.current = false;
+    lastTop.current = top;
   }, []);
 
   // 欄の大きさ（待ち表示・幅・ウィンドウ・たたみ）と、各項目の大きさ（遅れて描画されるカード・画像）の変化を受ける。
@@ -96,20 +96,13 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
       snap(el);
     } else if (pinned.current) {
       // count が変わったときだけ動く。会話は後ろに足すだけで減らないので、ここは項目が足されたとき
-      byUser.current = false;
       const reduced = prefersReducedMotion();
-      animating.current = !reduced;
+      // 欄に収まっていて動く先が無いときは scroll が起きず、送り終えたことを知れない
+      animating.current = !reduced && restOf(el) > 1;
       el.scrollTo({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' });
     }
     shown.current = count;
   }, [count, snap]);
 
-  return {
-    ref,
-    onScroll,
-    onWheel: onUserInput,
-    onTouchMove: onUserInput,
-    onKeyDown: onUserInput,
-    onPointerDown: onUserInput,
-  };
+  return { ref, onScroll };
 }

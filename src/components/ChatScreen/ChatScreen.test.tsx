@@ -310,12 +310,26 @@ describe('ChatScreen', () => {
       });
       render(<ChatScreen projectId="p1" />);
       await screen.findByRole('button', { name: '質問カード:時間帯は？' });
-      expect(scroll.box.scrollTop).toBe(1000);
+      // 欄の高さ 300・中身 1000 の一番下
+      expect(scroll.box.scrollTop).toBe(700);
       expect(scroll.scrollTo).not.toHaveBeenCalled();
 
       await sendText('こんばんは');
       await screen.findByText('どうも');
       expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1400, behavior: 'smooth' });
+      expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline());
+    });
+
+    it('会話の無いプロジェクトを開いて最初の発言が足されたら、一番下へ送る', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(project());
+      const reply = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      render(<ChatScreen projectId="p1" />);
+      expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
+      expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'start' });
+      reply.resolve(started);
+      await screen.findByText('こんにちは');
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'smooth' });
       expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline());
     });
 

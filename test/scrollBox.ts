@@ -4,7 +4,8 @@ const KEYS = ['scrollHeight', 'clientHeight', 'scrollTop', 'scrollTo'] as const;
 
 /**
  * 要素の高さとスクロールの API を差し替える（jsdom はレイアウトを計算せず、scrollTo も無い）。
- * すべての要素が同じ box を共有するので、スクロールする要素が 1 つの画面で使う。戻すには restore を呼ぶ
+ * すべての要素が同じ box を共有するので、スクロールする要素が 1 つの画面で使う。戻すには restore を呼ぶ。
+ * scrollTop に入れた値は、ブラウザと同じく 0〜(scrollHeight - clientHeight) に丸める
  */
 export function stubScrollBox(initial: { scrollHeight: number; clientHeight: number }) {
   const box = { ...initial, scrollTop: 0 };
@@ -19,7 +20,7 @@ export function stubScrollBox(initial: { scrollHeight: number; clientHeight: num
       configurable: true,
       get: () => box.scrollTop,
       set: (value: number) => {
-        box.scrollTop = value;
+        box.scrollTop = Math.max(0, Math.min(value, box.scrollHeight - box.clientHeight));
       },
     },
     scrollTo: { configurable: true, value: scrollTo },
