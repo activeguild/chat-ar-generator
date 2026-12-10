@@ -70,6 +70,12 @@ describe('PRESETS', () => {
     expect(preset(id).examples.length).toBeGreaterThan(0);
   });
 
+  // 新しい型かどうかを初期値で見分ける（docs/specs/preset-research.md の R12）
+  it('どの 2 つのプリセットも、初期値（機能・並べ方の型・体験中の画面）が同じではない', () => {
+    const initials = PRESETS.map((p) => JSON.stringify([p.features, p.layout, p.ui]));
+    expect(new Set(initials).size).toBe(PRESETS.length);
+  });
+
   it.each(PRESET_IDS)('%s の初期値を当てた設定は検証を通る', (id) => {
     const result = parseAr360Config(applyPreset(base, id));
     expect(result.ok).toBe(true);
