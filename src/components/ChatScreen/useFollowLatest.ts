@@ -69,8 +69,11 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Fo
     const el = event.currentTarget;
     const top = el.scrollTop;
     const up = top < lastTop.current;
-    // 送っている途中に上へ戻されたら、ブラウザは送るのをやめている
-    if (target.current !== null && (up || top >= target.current - 1)) target.current = null;
+    // 送っている途中に上へ戻されたら、ブラウザは送るのをやめている。
+    // 会話の欄が広がって（「考えています…」が消える など）送り先まで届かなくなったら、届く一番下で着いたとみなす
+    if (target.current !== null && (up || top >= Math.min(target.current, bottomOf(el)) - 1)) {
+      target.current = null;
+    }
     // 中身が縮んで scrollTop が戻されただけ（一番下のまま）なら、開いた直後を続ける
     if (up && bottomOf(el) - top > NEAR_BOTTOM_PX) opening.current = false;
     lastTop.current = top;

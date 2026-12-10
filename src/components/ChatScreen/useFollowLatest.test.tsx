@@ -202,6 +202,18 @@ describe('useFollowLatest', () => {
       expect(scrollTo).toHaveBeenCalledTimes(1);
     });
 
+    it('送っている途中に会話の欄が広がり、送り先まで届かずに止まったら、送り先を忘れる', () => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1500);
+      // 送り先は 1200。「考えています…」が消えて会話の欄が 350px に広がり、一番下は 1150 になった
+      box.clientHeight = 350;
+      userScrollTo(1150);
+      // 狭めて折り返しが増え、実際は一番下まで 100px（1600 - 350 - 1150）残っている
+      box.scrollHeight = 1600;
+      add(rerender, 4, 1700);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
     it('送り先に着いた後は、その時の位置で測る', () => {
       const { rerender } = render(<List count={2} />);
       add(rerender, 3, 1500);

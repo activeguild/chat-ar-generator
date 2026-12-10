@@ -358,6 +358,32 @@ describe('ChatScreen', () => {
       expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
     });
 
+    it('送信が処理中で断られて待ちに切り替わったら、後から届いた返答は届く直前の位置で測る', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(fetchProject)
+        .mockResolvedValueOnce(started)
+        // 断られた後の取り直し: 前の依頼がまだ処理中
+        .mockResolvedValueOnce(project({ ...started, waiting: true }))
+        .mockResolvedValueOnce(
+          project({
+            ...started,
+            timeline: [...started.timeline, { kind: 'assistant', text: '前の返答' }],
+          }),
+        );
+      vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+      // 送信を始めた時点は一番下
+      await sendText('こんばんは');
+      await screen.findByRole('status');
+      // 待っている間に上を読む
+      userScrollTo(200);
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await screen.findByText('前の返答');
+      expect(scroll.scrollTo).not.toHaveBeenCalled();
+      vi.useRealTimers();
+    });
+
     it('処理中の取り直しで足された項目は、足される直前の位置で追従するかを決める', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const waitingProject = project({ ...started, waiting: true });
@@ -1144,6 +1170,50 @@ describe('ChatScreen', () => {
       expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=3');
       expect(screen.queryByRole('status')).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('確定を始めた時点の位置で、返答に追従するかを決める', async () => {
+      const reply = deferred<ProjectView>();
+      vi.mocked(confirmEdit).mockReturnValue(reply.promise);
+      await openLp();
+      // 編集画面の後ろ（inert）にある会話の欄。一番下から 50px 上
+      const timeline = document.querySelector('ol[aria-label="会話"]') as HTMLElement;
+      scroll.box.scrollTop = 650;
+      fireEvent.scroll(timeline);
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      // 「考えています…」で会話の欄が縮み、残りが 100px になった
+      scroll.box.clientHeight = 250;
+      reply.resolve(confirmed);
+      await screen.findByText('受け取りました');
+      // 動きを減らす設定（stubMatchMedia(true) はどの問い合わせにも一致する）
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'auto' });
+      expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline);
+    });
+
+    it('上を読んでいる間に確定しても、表示位置を動かさない。確定の後は届く直前の位置で測る', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(confirmEdit).mockResolvedValue(project({ ...confirmed, waiting: true }));
+      await openLp();
+      const timeline = document.querySelector('ol[aria-label="会話"]') as HTMLElement;
+      scroll.box.scrollTop = 200;
+      fireEvent.scroll(timeline);
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      await screen.findByText('受け取りました');
+      expect(scroll.scrollTo).not.toHaveBeenCalled();
+      // 確定が終わった後、一番下へ戻ってから取り直しで項目が足される
+      vi.mocked(fetchProject).mockResolvedValue(
+        project({
+          ...confirmed,
+          timeline: [...confirmed.timeline, { kind: 'notice', text: '書き出しました' }],
+        }),
+      );
+      scroll.box.scrollTop = 700;
+      fireEvent.scroll(timeline);
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await screen.findByText('書き出しました');
+      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
     });
 
     it('3D の鉛筆で 3D の編集画面を開き、閉じるで閉じる', async () => {
