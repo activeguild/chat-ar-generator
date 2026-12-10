@@ -51,7 +51,7 @@ describe('QuestionCard', () => {
     const { container } = render(
       <QuestionCard question={question} disabled={false} onAnswer={vi.fn()} />,
     );
-    const region = screen.getByRole('region', { name: '質問' });
+    const region = screen.getByRole('region', { name: 'Claude からの質問' });
     expect(region).toHaveAttribute('aria-busy', 'false');
     expect(region).not.toHaveAttribute('inert');
     expect(container.querySelector('[data-surface="q-toolu_1"]')).not.toBeNull();
@@ -83,7 +83,7 @@ describe('QuestionCard', () => {
   it('返答待ちのあいだは操作できず、送信しても渡さない', async () => {
     const onAnswer = vi.fn();
     const { rerender } = render(<QuestionCard question={question} disabled onAnswer={onAnswer} />);
-    const region = screen.getByRole('region', { name: '質問', hidden: true });
+    const region = screen.getByRole('region', { name: 'Claude からの質問', hidden: true });
     expect(region).toHaveAttribute('aria-busy', 'true');
     expect(region).toHaveAttribute('inert');
     screen.getByRole('button', { name: '送信', hidden: true }).click();

@@ -63,11 +63,7 @@ export function ProjectList() {
         </p>
       )}
       {projects === null && !listFailed && <p className={styles.message}>読み込み中…</p>}
-      {projects?.length === 0 && (
-        <p className={styles.message}>
-          まだプロジェクトはありません。「新しい AR を作る」から始めましょう
-        </p>
-      )}
+      {projects?.length === 0 && <p className={styles.message}>まだプロジェクトはありません</p>}
       {projects !== null && projects.length > 0 && (
         <ul className={styles.items}>
           {projects.map((project) => (

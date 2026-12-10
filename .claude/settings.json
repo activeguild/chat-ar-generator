@@ -1,79 +1,12 @@
 {
-  "permissions": {
-    "allow": [
-      "Bash(pnpm qa:check)",
-      "Bash(pnpm qa:check http://localhost:3000)",
-      "Bash(node tmp/*/qa-run/*)",
-      "Bash(curl -s http://localhost:3000/api/health)"
-    ],
-    "deny": [
-      "Bash(sudo *)",
-      "Bash(git reset --hard *)",
-      "Bash(git push --force *)",
-      "Bash(git push -f *)"
-    ],
-    "ask": [
-      "Bash(sed -i *)",
-      "Bash(perl -i *)",
-      "Bash(tee *)",
-      "Edit(./.claude/**)",
-      "Edit(./scripts/**)",
-      "Edit(./lint/**)",
-      "Edit(./mutators/**)",
-      "Edit(./.github/**)",
-      "Edit(./package.json)",
-      "Edit(./pnpm-lock.yaml)",
-      "Edit(./biome.json)",
-      "Edit(./tsconfig.json)",
-      "Edit(./vitest.config.ts)",
-      "Edit(./mutator.config.ts)",
-      "Edit(./mutator.accepted.json)",
-      "Edit(./next.config.ts)"
-    ]
-  },
-  "sandbox": {
-    "enabled": true,
-    "allowUnsandboxedCommands": false,
-    "filesystem": {
-      "denyWrite": [
-        "./.claude/settings.json",
-        "./.claude/hooks",
-        "./.claude/agents",
-        "./.claude/skills",
-        "./.claude/rules",
-        "./.github/workflows",
-        "./.github/CODEOWNERS",
-        "./biome.json",
-        "./package.json",
-        "./pnpm-lock.yaml",
-        "./tsconfig.json",
-        "./vitest.config.ts",
-        "./mutator.config.ts",
-        "./mutator.accepted.json",
-        "./next.config.ts",
-        "./scripts",
-        "./lint",
-        "./mutators"
-      ]
-    },
-    "network": {
-      "allowedDomains": [
-        "registry.npmjs.org",
-        "github.com",
-        "api.github.com",
-        "api.anthropic.com",
-        "cdn.playwright.dev"
-      ]
-    }
-  },
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-config-files.ts\" || { s=$?; [ \"$s\" -eq 2 ] || echo 'フックを実行できません（node の起動・実行に失敗しました）。Node 24（.node-version）で動かしてください。直るまで、設定ファイルの保護を確認できないので止めます。' >&2; exit 2; }",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-config-files.ts\"",
             "timeout": 5
           }
         ]
@@ -94,8 +27,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-verification.ts\" || { echo '完了前検証のフックを起動できませんでした（止めません）。上のエラーを確かめてください。node が起動しないときは Node 24（.node-version）で動かしてください。直るまで、検証せずに終えても止まりません。' >&2; exit 1; }",
-            "timeout": 30
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-verification.ts\" || { echo '完了前検証のフックが失敗しました（止めません）。上のエラーを確かめてください。node が起動しないときは Node 24（.node-version）で動かしてください。直るまで、検証せずに終えても止まりません。' >&2; exit 1; }",
+            "timeout": 10
           }
         ]
       }

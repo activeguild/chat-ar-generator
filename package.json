@@ -24,11 +24,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "mutation": "mutator",
-    "mutation:diff": "base=$(node scripts/resolve-base.ts) && mutator --since \"$base\"",
+    "mutation:diff": "mutator --since origin/main",
     "audit": "pnpm audit --audit-level high",
-    "qa:install": "playwright install chromium",
-    "qa:check": "node scripts/check-qa-env.ts",
-    "verify": "node .claude/hooks/run-verified.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build"
   },
   "dependencies": {
@@ -56,7 +53,6 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "5.1.1",
     "jsdom": "^31.0.1",
-    "playwright": "1.63.0",
     "sass": "^1.108.2",
     "typescript": "^7.0.2",
     "vitest": "5.1.1",

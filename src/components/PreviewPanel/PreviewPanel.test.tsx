@@ -15,7 +15,6 @@ describe('PreviewPanel', () => {
   it('書き出す前は案内を出し、iframe も切り替えも共有も出さない', () => {
     render(<PreviewPanel projectId="p1" version={0} share={share} />);
     expect(screen.getByText('設定が決まると、ここにプレビューが出ます')).toBeInTheDocument();
-    expect(screen.getByText('LP と、スマホで見る体験画面の 2 つが並びます')).toBeInTheDocument();
     expect(document.querySelector('iframe')).toBeNull();
     expect(screen.queryByRole('group', { name: 'プレビューの切り替え' })).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();

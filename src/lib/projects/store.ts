@@ -25,11 +25,6 @@ export type ProjectRecord = ProjectData & {
    * 断られたときに外す範囲に使う
    */
   sendStart: SendStart | null;
-  /**
-   * Claude Code の経路で、誤りの上限で打ち切ったときに取り下げた質問の文。Claude Code の会話には
-   * 「質問を出した」と残っているので、次に送る文で取り下げたことを伝える
-   */
-  withdrawnQuestion: string | null;
 };
 
 const QuestionSchema = z.object({
@@ -101,8 +96,6 @@ const ProjectRecordSchema = z.object({
   sendStart: z
     .object({ from: z.number().int().min(0), answerId: z.string().nullable() })
     .nullable(),
-  // この機能より前に作ったプロジェクトは持たないので、取り下げた質問なしとして読み込む
-  withdrawnQuestion: z.string().nullable().default(null),
 });
 
 /** project.json が JSON として壊れている、または形が違う */
@@ -123,7 +116,6 @@ export function toData(record: ProjectRecord): ProjectData {
     sessionId: _s,
     retryPrompt: _p,
     sendStart: _t,
-    withdrawnQuestion: _w,
     ...view
   } = record;
   return view;
@@ -192,7 +184,6 @@ export function createProjectStore(root: string) {
         sessionId: null,
         retryPrompt: null,
         sendStart: null,
-        withdrawnQuestion: null,
       };
       await write(record);
       return record;

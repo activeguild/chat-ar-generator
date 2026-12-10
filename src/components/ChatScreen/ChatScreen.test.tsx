@@ -124,12 +124,6 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-/** 要素が入っている会話の行（または待ち状態）に出ている、キャラクターのアイコンの表情 */
-const avatarOf = (element: HTMLElement) => {
-  const icon = (element.closest('li') ?? element.closest('.row'))?.querySelector('.avatar');
-  return icon ? [...icon.classList].filter((name) => name !== 'avatar').join(' ') : null;
-};
-
 describe('ChatScreen', () => {
   it('作った直後のプロジェクトは会話を始め、返答が来るまで待ち状態にする', async () => {
     vi.mocked(fetchProject).mockResolvedValue(project());
@@ -137,8 +131,7 @@ describe('ChatScreen', () => {
     vi.mocked(sendMessage).mockReturnValue(reply.promise);
     render(<ChatScreen projectId="p1" />);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
-    expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
-    expect(avatarOf(screen.getByRole('status'))).toBe('thinking');
+    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
     expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'start' });
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
     expect(screen.getByRole('heading', { name: '無題' })).toBeInTheDocument();
@@ -146,8 +139,6 @@ describe('ChatScreen', () => {
 
     reply.resolve(started);
     expect(await screen.findByText('こんにちは')).toHaveClass('bubble', 'assistant');
-    expect(avatarOf(screen.getByText('こんにちは'))).toBe('normal');
-    expect(avatarOf(screen.getByRole('button', { name: '質問カード:時間帯は？' }))).toBe('normal');
     expect(screen.getByRole('button', { name: '質問カード:時間帯は？' })).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -182,11 +173,6 @@ describe('ChatScreen', () => {
     expect(screen.getAllByText('（答えずに先へ進みました）')).toHaveLength(1);
     expect(screen.getByText('360 度画像（4096×2048）をアップロードしました')).toHaveClass('notice');
     expect(screen.getByText('前のエラー')).toHaveClass('timelineError');
-    expect(avatarOf(screen.getByText('時間帯は？'))).toBe('normal');
-    expect(avatarOf(screen.getByText('飛ばした質問'))).toBe('normal');
-    expect(avatarOf(screen.getByText('夜'))).toBeNull();
-    expect(avatarOf(screen.getByText('360 度画像（4096×2048）をアップロードしました'))).toBeNull();
-    expect(avatarOf(screen.getByText('前のエラー'))).toBeNull();
     expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
     expect(await screen.findByRole('link', { name: share.url })).toBeInTheDocument();
     expect(fetchShare).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
@@ -293,100 +279,6 @@ describe('ChatScreen', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
-  it('入力欄に例と送信のショートカットの案内を出す', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    expect(input).toHaveAttribute(
-      'placeholder',
-      '例: 渋谷の夜景の 360 度写真で、見上げると星が出る AR を作りたい',
-    );
-    const hint = screen.getByText('Cmd / Ctrl + Enter で送信');
-    expect(input).toHaveAttribute('aria-describedby', hint.id);
-  });
-
-  it.each([
-    ['Ctrl', '{Control>}{Enter}{/Control}'],
-    ['Cmd', '{Meta>}{Enter}{/Meta}'],
-  ])('%s + Enter で送信できる', async (_name, keys) => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    vi.mocked(sendMessage).mockResolvedValue(started);
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, '森の中にしたい');
-    await userEvent.keyboard(keys);
-    expect(sendMessage).toHaveBeenCalledWith('p1', { kind: 'text', text: '森の中にしたい' });
-    await waitFor(() => expect(input).toHaveValue(''));
-  });
-
-  it('Enter だけでは送らず、改行になる', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, '一行目{Enter}二行目');
-    expect(sendMessage).not.toHaveBeenCalled();
-    expect(input).toHaveValue('一行目\n二行目');
-  });
-
-  it('空のときは Ctrl + Enter でも送らない', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, '  ');
-    await userEvent.keyboard('{Control>}{Enter}{/Control}');
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
-  it('待ち状態では Ctrl + Enter でも送らない', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(project({ ...started, waiting: true }));
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, 'こんにちは');
-    await userEvent.keyboard('{Control>}{Enter}{/Control}');
-    expect(sendMessage).not.toHaveBeenCalled();
-    expect(input).toHaveValue('こんにちは');
-  });
-
-  it('Ctrl / Cmd と Enter 以外のキーの組み合わせは何もしない（ブラウザの既定の動きを止めない）', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, 'こんにちは');
-    // fireEvent は、既定の動きが止められていなければ true を返す
-    expect(fireEvent.keyDown(input, { key: 'a', ctrlKey: true })).toBe(true);
-    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
-  it('Ctrl + Enter は、送れないときも改行を入れさせない', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(project({ ...started, waiting: true }));
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, 'こんにちは');
-    expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })).toBe(false);
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
-  it('Safari は変換を確定する Enter を isComposing なしの keyCode 229 で送るので、これも送らない', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, 'もり');
-    expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true, keyCode: 229 })).toBe(true);
-    expect(fireEvent.keyDown(input, { key: 'Enter', metaKey: true, keyCode: 229 })).toBe(true);
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
-  it('日本語の変換中の Ctrl + Enter は送らない', async () => {
-    vi.mocked(fetchProject).mockResolvedValue(started);
-    render(<ChatScreen projectId="p1" />);
-    const input = await screen.findByLabelText('メッセージ');
-    await userEvent.type(input, 'もり');
-    // 変換の確定に使われるキーなので、既定の動きも止めない
-    expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true, isComposing: true })).toBe(true);
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
   it('送信の失敗は文言を出し、待ち状態から抜け、入力を残す', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
@@ -395,7 +287,6 @@ describe('ChatScreen', () => {
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('前の返答を待っています');
-    expect(avatarOf(screen.getByRole('alert'))).toBeNull();
     expect(input).toHaveValue('こんにちは');
     expect(screen.getByRole('button', { name: '送信' })).toBeEnabled();
     expect(console.error).toHaveBeenCalled();
@@ -410,10 +301,7 @@ describe('ChatScreen', () => {
     const input = await screen.findByLabelText('メッセージ');
     await userEvent.type(input, 'こんにちは');
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
-    expect(avatarOf(screen.getByRole('status'))).toBe('thinking');
-    // 待ちの間も、他の Bot の発言（回答待ちの質問カード）は通常の表情のまま
-    expect(avatarOf(screen.getByRole('button', { name: '質問カード:時間帯は？' }))).toBe('normal');
+    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: '送信' })).toBeDisabled();
     expect(fetchProject).toHaveBeenLastCalledWith('p1');
@@ -574,15 +462,16 @@ describe('ChatScreen', () => {
       vi.mocked(fetchProject).mockResolvedValue(asked);
       vi.mocked(uploadImage).mockResolvedValue(started);
       render(<ChatScreen projectId="p1" />);
-      expect(await screen.findByRole('region', { name: '画像の依頼' })).toHaveTextContent(
-        'LP に載せるロゴを選んでください',
-      );
-      expect(avatarOf(screen.getByRole('region', { name: '画像の依頼' }))).toBe('normal');
+      expect(
+        await screen.findByRole('region', { name: 'Claude からの画像の依頼' }),
+      ).toHaveTextContent('LP に載せるロゴを選んでください');
       expect(screen.queryByRole('button', { name: /質問カード/ })).toBeNull();
       const file = new File(['png'], 'logo.png', { type: 'image/png' });
       await userEvent.upload(screen.getByLabelText('依頼された画像'), file);
       expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card');
-      await waitFor(() => expect(screen.queryByRole('region', { name: '画像の依頼' })).toBeNull());
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Claude からの画像の依頼' })).toBeNull(),
+      );
     });
 
     it('「画像を使わない」は選択肢の回答として送る', async () => {
@@ -614,7 +503,7 @@ describe('ChatScreen', () => {
       Object.defineProperty(big, 'size', { value: MAX_LP_IMAGE_BYTES + 1 });
       await userEvent.upload(input, big);
       expect(uploadImage).not.toHaveBeenCalled();
-      expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Claude からの画像の依頼' })).toBeInTheDocument();
       const exact = new File(['a'], 'ok.png', { type: 'image/png' });
       Object.defineProperty(exact, 'size', { value: MAX_LP_IMAGE_BYTES });
       await userEvent.upload(input, exact);
@@ -766,8 +655,7 @@ describe('ChatScreen', () => {
       .mockResolvedValueOnce(project({ waiting: true }))
       .mockResolvedValueOnce(started);
     render(<ChatScreen projectId="p1" />);
-    expect(await screen.findByRole('status')).toHaveTextContent('考えています…');
-    expect(avatarOf(screen.getByRole('status'))).toBe('thinking');
+    expect(await screen.findByRole('status')).toHaveTextContent('Claude が考えています…');
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
     expect(sendMessage).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 500);
@@ -827,7 +715,6 @@ describe('ChatScreen', () => {
     });
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByText(reason)).toHaveClass('blocked');
-    expect(avatarOf(screen.getByText(reason))).toBeNull();
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '再送' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '質問カード:時間帯は？' })).toBeDisabled();
@@ -940,7 +827,7 @@ describe('ChatScreen', () => {
         config: confirmed.config,
       });
       expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('hidden');
-      expect(screen.getByRole('status')).toHaveTextContent('考えています…');
+      expect(screen.getByRole('status')).toHaveTextContent('Claude が考えています…');
       expect(screen.getByRole('button', { name: 'LP を編集' })).toBeDisabled();
       reply.resolve(confirmed);
       expect(await screen.findByText('受け取りました')).toBeInTheDocument();

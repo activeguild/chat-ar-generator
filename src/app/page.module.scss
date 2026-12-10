@@ -3,42 +3,26 @@
 .page {
   display: flex;
   justify-content: center;
-  padding: rem($spacing-2xl) rem($spacing-xl);
+  padding: rem($spacing-xl);
 }
 
 .card {
   width: 100%;
-  max-width: rem(640px);
-  padding: rem($spacing-xl) rem($spacing-xl) rem($spacing-xl);
+  max-width: rem(600px);
+  padding: rem($spacing-lg) rem($spacing-xl);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);
   background: $color-white;
-  box-shadow: $shadow-card;
 }
 
 .title {
-  margin: 0 0 rem($spacing-sm);
-  font-size: rem($font-size-2xl);
+  margin: 0 0 rem($spacing-lg);
+  font-size: rem($font-size-xl);
   font-weight: $font-weight-bold;
-  line-height: $line-height-tight;
-}
-
-.intro {
-  margin: 0 0 rem($spacing-xl);
-  color: $color-gray-600;
-  font-size: rem($font-size-lg);
 }
 
 @media (max-width: #{$breakpoint-mobile - 1px}) {
   .page {
     padding: rem($spacing-lg);
-  }
-
-  .card {
-    padding: rem($spacing-lg);
-  }
-
-  .title {
-    font-size: rem($font-size-xl);
   }
 }

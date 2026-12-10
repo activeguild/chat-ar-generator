@@ -47,10 +47,7 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
   return (
     <section className={styles.panel} aria-label="プレビュー">
       {version === 0 ? (
-        <div className={styles.placeholder}>
-          <p className={styles.placeholderTitle}>設定が決まると、ここにプレビューが出ます</p>
-          <p className={styles.placeholderNote}>LP と、スマホで見る体験画面の 2 つが並びます</p>
-        </div>
+        <p className={styles.placeholder}>設定が決まると、ここにプレビューが出ます</p>
       ) : (
         <>
           <fieldset className={styles.switch} aria-label="プレビューの切り替え">

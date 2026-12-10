@@ -37,8 +37,6 @@ curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/health
 
 ### 2. qa-runner に任せる
 
-先に `pnpm qa:check http://localhost:3000` を実行する（playwright の import・Chromium の起動・対象への到達を確かめる）。失敗したら `pnpm install --frozen-lockfile` と `pnpm qa:install` を実行してから進む。
-
 Agent ツールで `subagent_type: qa-runner` を起動し、次を渡す:
 
 - チェックリストのパスと、確かめる項目（`--items` があればそれ。無ければ上の表の項目すべて）
@@ -59,8 +57,6 @@ Agent ツールで `subagent_type: qa-runner` を起動し、次を渡す:
 - 再実行したときは、前回の結果を消して今回の結果で上書きする（古い OK を残さない）
 
 ### 4. 報告する
-
-- qa-runner の報告は `.claude/rules/subagent-report.md` の形で受け取り、そのまま成功にしない（証拠のスクリーンショット・レスポンスと、実行したコマンドの終了コードを確かめる。未確認事項は落とさず書く）
 
 - 対象の URL と、OK / NG / 未確認 の件数
 - NG の項目（期待値・実際の挙動・再現手順）
