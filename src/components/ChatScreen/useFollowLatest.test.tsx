@@ -41,6 +41,20 @@ function scrolledTo(top: number) {
   fireEvent.scroll(list());
 }
 
+/** チャットをたたむ（SplitLayout が hidden にし、会話の欄の箱が無くなる） */
+function collapse() {
+  box.hidden = true;
+  box.clientHeight = 0;
+  resize.fire();
+}
+
+/** たたんでいたチャットを開く */
+function expand() {
+  box.hidden = false;
+  box.clientHeight = 300;
+  resize.fire();
+}
+
 /** 項目を足す。足した後の高さは scrollHeight */
 function add(rerender: (ui: ReactElement) => void, count: number, scrollHeight: number) {
   box.scrollHeight = scrollHeight;
@@ -147,6 +161,52 @@ describe('useFollowLatest', () => {
       resize.fire();
       expect(box.scrollTop).toBe(1200);
       expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('なめらかに送っている途中にユーザーが下向きに止めて送りが終わったら、その後の変化は瞬時に置き直す', () => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1200);
+      // 一番下（900）の 60px 手前で、トラックパッドの下向きの操作で送りが止まった
+      scrolledTo(840);
+      fireEvent(list(), new Event('scrollend'));
+      box.scrollHeight = 1500;
+      resize.fire();
+      expect(box.scrollTop).toBe(1200);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [1, '送り終えたとみなし、瞬時に置き直す'],
+      [2, 'まだ送っている途中とみなし、なめらかに送り直す'],
+    ])('一番下まで %ipx のところで scroll が来たら、その後の変化では%s', (rest) => {
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1200);
+      scrolledTo(900 - rest);
+      box.scrollHeight = 1500;
+      resize.fire();
+      if (rest === 1) {
+        expect(box.scrollTop).toBe(1200);
+        expect(scrollTo).toHaveBeenCalledTimes(1);
+      } else {
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 1500, behavior: 'smooth' });
+      }
+    });
+
+    it.each([
+      [1, '動く先が無いとみなし、その後の変化では瞬時に置き直す', false],
+      [2, 'なめらかに送り始め、その後の変化でもなめらかに送り直す', true],
+    ])('項目が足されたときに一番下まで %ipx なら、%s', (rest, _, animates) => {
+      // 足した後の中身 1000 + rest、欄 300、位置 700（一番下まで rest）
+      const { rerender } = render(<List count={2} />);
+      add(rerender, 3, 1000 + rest);
+      box.scrollHeight = 1400;
+      resize.fire();
+      if (animates) {
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 1400, behavior: 'smooth' });
+      } else {
+        expect(box.scrollTop).toBe(1100);
+        expect(scrollTo).toHaveBeenCalledTimes(1);
+      }
     });
 
     it('送っている途中に次の項目が足されても、張り付いたまま追従する', () => {
@@ -258,6 +318,17 @@ describe('useFollowLatest', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
+    it('位置が変わらない scroll（横のスクロール など）では、一番下付近になっていても張り付き直さない', () => {
+      const { rerender } = render(<List count={30} />);
+      // 一番下から 100px 上
+      scrolledTo(600);
+      // 待ち表示が消えて欄が 60px 広がり、一番下まで 40px になった（位置は変わらない）
+      box.clientHeight = 360;
+      scrolledTo(600);
+      add(rerender, 31, 1200);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
     it('項目数が変わらない更新ではスクロールしない', () => {
       const { rerender } = render(<List count={30} />);
       scrolledTo(200);
@@ -274,11 +345,9 @@ describe('useFollowLatest', () => {
     ])('%s、隠れていた会話の欄が見えたら一番下を瞬時に出し、張り付き直す', (_, top) => {
       const { rerender } = render(<List count={30} />);
       scrolledTo(top);
-      box.clientHeight = 0;
-      resize.fire();
+      collapse();
       scrolledTo(0);
-      box.clientHeight = 300;
-      resize.fire();
+      expand();
       expect(box.scrollTop).toBe(700);
       expect(scrollTo).not.toHaveBeenCalled();
       add(rerender, 31, 1200);
@@ -286,11 +355,23 @@ describe('useFollowLatest', () => {
     });
 
     it('たたんだ状態で開いたプロジェクトも、チャットを開いたら一番下を出す', () => {
+      box.hidden = true;
       box.clientHeight = 0;
       render(<List count={30} />);
+      expand();
+      expect(box.scrollTop).toBe(700);
+    });
+
+    it('たたんでいなくても、ウィンドウが低くて欄の高さが 0 まで潰れたときは、広がっても張り付き直さない', () => {
+      const { rerender } = render(<List count={30} />);
+      scrolledTo(200);
+      box.clientHeight = 0;
+      resize.fire();
       box.clientHeight = 300;
       resize.fire();
-      expect(box.scrollTop).toBe(700);
+      expect(box.scrollTop).toBe(200);
+      add(rerender, 31, 1200);
+      expect(scrollTo).not.toHaveBeenCalled();
     });
   });
 });

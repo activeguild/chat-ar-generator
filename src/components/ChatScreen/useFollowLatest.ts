@@ -10,10 +10,14 @@ const prefersReducedMotion = () =>
 
 const restOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight - el.scrollTop;
 
+// display: none（たたんだチャット）の要素は箱を持たない。高さ 0 だけでは、ウィンドウが低くて潰れたときと区別できない
+const isHidden = (el: HTMLElement) => el.getClientRects().length === 0;
+
 /** 会話の欄に付ける props */
 type ListProps<T> = {
   ref: RefObject<T | null>;
   onScroll: () => void;
+  onScrollEnd: () => void;
 };
 
 /**
@@ -53,11 +57,16 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
       // 上へ戻されると、ブラウザはなめらかな送りをやめる
       animating.current = false;
       if (rest > NEAR_BOTTOM_PX) pinned.current = false;
-    } else if (rest <= NEAR_BOTTOM_PX) {
+    } else if (top > lastTop.current && rest <= NEAR_BOTTOM_PX) {
       pinned.current = true;
     }
     if (rest <= 1) animating.current = false;
     lastTop.current = top;
+  }, []);
+
+  // 送りが止まった（送り先に着いた・ユーザーが途中で止めた）。scrollend の無いブラウザでは、onScroll の上向き・一番下で下ろす
+  const onScrollEnd = useCallback(() => {
+    animating.current = false;
   }, []);
 
   // 欄の大きさ（待ち表示・幅・ウィンドウ・たたみ）と、各項目の大きさ（遅れて描画されるカード・画像）の変化を受ける。
@@ -66,10 +75,10 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
   useLayoutEffect(() => {
     const el = ref.current;
     if (!listed || el === null || typeof ResizeObserver === 'undefined') return;
-    let height = el.clientHeight;
+    let hidden = isHidden(el);
     const watcher = new ResizeObserver(() => {
-      const shownAgain = height === 0 && el.clientHeight > 0;
-      height = el.clientHeight;
+      const shownAgain = hidden && !isHidden(el);
+      hidden = isHidden(el);
       if (shownAgain) {
         // たたんでいたチャットを開いたら、張り付きが外れていても一番下から出す
         pinned.current = true;
@@ -104,5 +113,5 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Li
     shown.current = count;
   }, [count, snap]);
 
-  return { ref, onScroll };
+  return { ref, onScroll, onScrollEnd };
 }

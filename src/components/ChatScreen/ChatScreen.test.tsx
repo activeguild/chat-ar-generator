@@ -347,7 +347,7 @@ describe('ChatScreen', () => {
       scroll.box.clientHeight = 250;
       reply.resolve(replied);
       await screen.findByText('どうも');
-      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'smooth' });
     });
 
     it('上を読んでいる間に送信しても、表示位置を動かさない', async () => {
@@ -389,7 +389,7 @@ describe('ChatScreen', () => {
       userScrollTo(700);
       reply.resolve(replied);
       await screen.findByText('どうも');
-      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'smooth' });
     });
 
     it('送信が失敗して会話にエラーの項目が足されたときも、一番下へ送る', async () => {
@@ -404,7 +404,7 @@ describe('ChatScreen', () => {
       await screen.findByRole('button', { name: '質問カード:時間帯は？' });
       await sendText('こんばんは');
       await screen.findByText('返答を受け取れませんでした');
-      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'smooth' });
     });
 
     it('送信が処理中で断られて待ちに切り替わった後、上へ戻して読んでいたら、取り直しで届いた返答で動かさない', async () => {
@@ -465,14 +465,14 @@ describe('ChatScreen', () => {
       // 一番下を見ている
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       await screen.findByText('1 つ目');
-      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'smooth' });
 
       // 一番下に着いた後、上を読む
       userScrollTo(700);
       userScrollTo(200);
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       await screen.findByText('2 つ目');
-      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'smooth' });
       vi.useRealTimers();
     });
   });
@@ -1264,7 +1264,8 @@ describe('ChatScreen', () => {
       fireEvent.scroll(timeline);
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       await screen.findByText('書き出しました');
-      expect(scroll.scrollTo).toHaveBeenCalledTimes(1);
+      // 動きを減らす設定（stubMatchMedia(true) はどの問い合わせにも一致する）
+      expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1000, behavior: 'auto' });
       vi.useRealTimers();
     });
 
