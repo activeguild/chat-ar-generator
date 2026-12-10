@@ -267,6 +267,23 @@ describe('useFollowLatest', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
+    it('操作を始めた時点で一番下付近でも、待っている間に自分で上へ戻したら追従しない', () => {
+      const { rerender } = openThenScrollUp(650);
+      act(() => api.hold());
+      userScrollTo(200);
+      add(rerender, 31, 1200);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('待っている間の上向きのスクロールが一番下から 80px 以内なら、追従を続ける', () => {
+      const { rerender } = render(<List count={30} />);
+      act(() => api.hold());
+      // 一番下（700）から 80px 上（ちょうど）
+      userScrollTo(620);
+      add(rerender, 31, 1200);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
     it('操作が終わった後は、足される直前の位置で測る', () => {
       const { rerender } = openThenScrollUp(200);
       act(() => {

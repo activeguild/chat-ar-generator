@@ -22,7 +22,7 @@ type FollowLatest<T> = {
   onScroll: (event: UIEvent<T>) => void;
   /** 項目が増えうる更新の直前に呼ぶ。今の位置（操作中なら操作を始めた時点の位置）で、足された項目に追従するかを決める */
   snapshot: () => void;
-  /** 自分の操作を始めたときに呼ぶ。release まで、追従するかをこの時点の位置で決める */
+  /** 自分の操作を始めたときに呼ぶ。release まで、追従するかをこの時点の位置で決める（その間に自分で上へ戻したら追従しない） */
   hold: () => void;
   release: () => void;
 };
@@ -75,7 +75,11 @@ export function useFollowLatest<T extends HTMLElement>(count: number | null): Fo
       target.current = null;
     }
     // 中身が縮んで scrollTop が戻されただけ（一番下のまま）なら、開いた直後を続ける
-    if (up && bottomOf(el) - top > NEAR_BOTTOM_PX) opening.current = false;
+    if (up && bottomOf(el) - top > NEAR_BOTTOM_PX) {
+      opening.current = false;
+      // 返答を待っている間に自分で上へ戻して読んでいたら、操作を始めた時点の判定より優先する
+      if (held.current !== null) held.current = false;
+    }
     lastTop.current = top;
   }, []);
 

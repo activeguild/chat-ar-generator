@@ -347,6 +347,21 @@ describe('ChatScreen', () => {
       expect(scroll.box.scrollTop).toBe(200);
     });
 
+    it('返答を待っている間に上へ戻して履歴を読んでいたら、返答で引き戻さない', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(started);
+      const reply = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByRole('button', { name: '質問カード:時間帯は？' });
+      await sendText('こんばんは');
+      await screen.findByRole('status');
+      userScrollTo(200);
+      reply.resolve(replied);
+      await screen.findByText('どうも');
+      expect(scroll.scrollTo).not.toHaveBeenCalled();
+      expect(scroll.box.scrollTop).toBe(200);
+    });
+
     it('送信が失敗して会話にエラーの項目が足されたときも、一番下へ送る', async () => {
       vi.mocked(fetchProject).mockResolvedValue(started);
       vi.mocked(sendMessage).mockResolvedValue(
