@@ -122,10 +122,17 @@ function sortKeys(value: unknown): unknown {
 
 /**
  * 新しい型かどうかを見分けるための初期値（機能・並べ方の型・体験中の画面）の表し方。
- * キーの順に左右されず、周囲の演出が無いものは「なし」とみなす（R25）
+ * キーの順・色の大文字と小文字に左右されず、周囲の演出が無いものは「なし」とみなす（R25）
  */
 export function initialKey(p: Preset): string {
-  const features = { ...p.features, ambient: p.features.ambient ?? { type: 'none' } };
+  const ambient = p.features.ambient ?? { type: 'none' };
+  const features = {
+    ...p.features,
+    ambient:
+      ambient.type === 'none'
+        ? ambient
+        : { ...ambient, colors: ambient.colors.map((c) => c.toUpperCase()) },
+  };
   return JSON.stringify(sortKeys([features, p.layout, p.ui]));
 }
 

@@ -179,6 +179,33 @@ describe('initialKey', () => {
     );
   });
 
+  it('周囲の演出の色の大文字・小文字の違いは同じとみなす', () => {
+    const lower: Preset = {
+      ...celebration,
+      features: {
+        ...celebration.features,
+        ambient: { type: 'confetti', colors: ['#ff4a53', '#4a8fff', '#ffd23f'], amount: 'normal' },
+      },
+    };
+    expect(initialKey(lower)).toBe(initialKey(celebration));
+  });
+
+  it('周囲の演出の種類・色・量だけが違っても別とみなす', () => {
+    const withAmbient = (ambient: NonNullable<Preset['features']['ambient']>): Preset => ({
+      ...celebration,
+      features: { ...celebration.features, ambient },
+    });
+    expect(initialKey(withAmbient(ambientOf('snow')))).not.toBe(initialKey(celebration));
+    expect(
+      initialKey(
+        withAmbient({ type: 'confetti', colors: AMBIENT_DEFAULT_COLORS.confetti, amount: 'many' }),
+      ),
+    ).not.toBe(initialKey(celebration));
+    expect(
+      initialKey(withAmbient({ type: 'confetti', colors: ['#000000'], amount: 'normal' })),
+    ).not.toBe(initialKey(celebration));
+  });
+
   it('合う目的・元にした事例・note の違いは見ない', () => {
     expect(
       initialKey({ ...celebration, purpose: '別の目的', examples: '別の事例', note: undefined }),
