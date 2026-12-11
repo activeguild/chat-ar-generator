@@ -41,3 +41,22 @@ export function stubScrollBox(initial: { scrollHeight: number; clientHeight: num
     },
   };
 }
+
+/**
+ * 会話の欄（ol）の項目（li）の位置を差し替える。どの項目も高さ itemHeight で上から順に並び、
+ * n 番目（0 始まり）の項目の先頭は、欄の上端から n * itemHeight - scrollTop の位置にある（jsdom にはレイアウトが無い）
+ */
+export function stubItemRects(
+  box: { scrollTop: number; clientHeight: number },
+  itemHeight: number,
+) {
+  vi.spyOn(HTMLOListElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(0, 50, 100, box.clientHeight),
+  );
+  vi.spyOn(HTMLLIElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLLIElement,
+  ) {
+    const index = Array.from(this.parentElement?.children ?? []).indexOf(this);
+    return new DOMRect(0, 50 + index * itemHeight - box.scrollTop, 100, itemHeight);
+  });
+}

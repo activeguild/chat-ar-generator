@@ -747,7 +747,8 @@ describe('projectService', () => {
           },
         ],
       });
-      expect(await readFile(join(assets(id), 'image-1.png'))).toEqual(photo);
+      // toEqual は Buffer を 1 バイトずつ比べ、数 MB で数秒かかる（全体で流すと既定の 5 秒を超える）
+      expect((await readFile(join(assets(id), 'image-1.png'))).equals(photo)).toBe(true);
     });
 
     it('360 度背景のカードでも、背景の上限を超える画像は保存しない', async () => {
@@ -766,7 +767,7 @@ describe('projectService', () => {
       expect(result.ok && result.value.project.uploads).toEqual([
         { file: 'image-1.png', width: 8192, height: 4096, bytes: edge.length },
       ]);
-      expect(await readFile(join(assets(id), 'image-1.png'))).toEqual(edge);
+      expect((await readFile(join(assets(id), 'image-1.png'))).equals(edge)).toBe(true);
       expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
         content: [
           {

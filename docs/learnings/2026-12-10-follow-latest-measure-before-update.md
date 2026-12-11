@@ -38,4 +38,4 @@
 
 ## 昇格先
 
-不要: スクロールの追従は `src/components/ChatScreen/useFollowLatest.ts` の 1 か所にまとめ、テストで固定した。同じ判断が別の画面で要るようになったら、そのフックを使い回す
+不要: スクロールの追従は 1 つのフックにまとめ、テストで固定した。2026-12-11 に一番下への張り付きはやめ、新しい発言の頭を 1 回だけ見せる useRevealLatest に置き換えた（docs/specs/chat-scroll-to-latest.md の決定事項 18〜30）
