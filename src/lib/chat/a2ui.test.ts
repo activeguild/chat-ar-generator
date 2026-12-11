@@ -90,7 +90,7 @@ describe('buildQuestionMessages', () => {
     expect(JSON.stringify(noOptions)).toContain('"children":["text","free","submit"]');
   });
 
-  it('プリセットの選択肢には、元にした事例を選択肢の下に添える（R24）', () => {
+  it('プリセットの選択肢だけの質問でも、元にした事例を添えない（R24・決定 133）', () => {
     const presets: Question = {
       ...question,
       text: '出発点を選んでください',
@@ -100,40 +100,19 @@ describe('buildQuestionMessages', () => {
       ],
     };
     const update = buildQuestionMessages(presets)[1] as {
-      updateComponents: {
-        components: { id: string; component: string; text?: string; children?: string[] }[];
-      };
+      updateComponents: { components: { id: string; children?: string[] }[] };
     };
     const { components } = update.updateComponents;
     expect(components.find((c) => c.id === 'root')?.children).toEqual([
       'text',
       'choices',
-      'examples',
       'free',
       'submit',
     ]);
+    expect(JSON.stringify(update)).not.toContain('元にした事例');
     const seasonal = PRESETS.find((p) => p.id === 'seasonal');
-    const hunt = PRESETS.find((p) => p.id === 'treasureHunt');
-    expect(components.find((c) => c.id === 'examples')).toEqual({
-      id: 'examples',
-      component: 'Text',
-      text: `元にした事例\n- 季節の風景: ${seasonal?.examples}\n- 宝探し: ${hunt?.examples}`,
-    });
-  });
-
-  it('プリセットでない選択肢が混ざった質問には、元にした事例を添えない（提案の質問ではないため。決定 125）', () => {
-    const mixed: Question = {
-      ...question,
-      options: [
-        { label: '紙吹雪と花火（お祝いの形）', value: 'celebration' },
-        { label: '紙吹雪だけ', value: 'confettiOnly' },
-      ],
-    };
-    expect(JSON.stringify(buildQuestionMessages(mixed))).not.toContain('元にした事例');
-  });
-
-  it('プリセットの選択肢が無ければ事例を出さない', () => {
-    expect(JSON.stringify(buildQuestionMessages(question)[1])).not.toContain('元にした事例');
+    expect(seasonal?.examples).toEqual(expect.any(String));
+    expect(JSON.stringify(update)).not.toContain(String(seasonal?.examples));
   });
 
   it('自由記述を許さないなら記述欄を出さない', () => {
@@ -280,7 +259,7 @@ describe('まとめた質問', () => {
     ],
   };
 
-  it('まとめた質問には、選択肢の値がプリセットと同じでも元にした事例を添えない（提案は次の質問でする。決定 126）', () => {
+  it('まとめた質問にも、元にした事例を添えない（決定 133）', () => {
     const withPresetValues: Question = {
       ...bundle,
       parts: [
@@ -288,7 +267,11 @@ describe('まとめた質問', () => {
         part('雰囲気'),
       ],
     };
-    expect(JSON.stringify(buildQuestionMessages(withPresetValues))).not.toContain('元にした事例');
+    const json = JSON.stringify(buildQuestionMessages(withPresetValues));
+    expect(json).not.toContain('元にした事例');
+    const seasonal = PRESETS.find((p) => p.id === 'seasonal');
+    expect(seasonal?.examples).toEqual(expect.any(String));
+    expect(json).not.toContain(String(seasonal?.examples));
   });
 
   it('前置き・質問ごとの見出し・質問文・選択肢・記述欄・送信ボタン 1 つを並べる', () => {

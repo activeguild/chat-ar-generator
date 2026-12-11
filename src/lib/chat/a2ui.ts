@@ -1,4 +1,3 @@
-import { PRESETS } from '../ar360/presets';
 import type { Question, QuestionPart } from '../projects/types';
 
 // @a2ui/web_core の basic カタログ（v1.0）の ID。画面側は同じカタログで描画する
@@ -16,7 +15,6 @@ function answerFields(
   q: Pick<QuestionPart, 'options' | 'multiple' | 'allowText'>,
   suffix: string,
   path: string,
-  withExamples: boolean,
 ): Component[] {
   const parts: Component[] = [];
   if (q.options.length > 0) {
@@ -27,18 +25,6 @@ function answerFields(
       displayStyle: 'chips',
       options: q.options,
       value: { '@path': `${path}/choices` },
-    });
-  }
-  // プリセットを選ぶ質問には、元にした事例をこちらで添える。Claude の文（200 文字・選択肢 40 文字）に
-  // 任せると、返答によって事例が付いたり付かなかったりするため。
-  // 提案の質問は選択肢がすべてプリセット。まとめた質問や、プリセットでない選択肢が混ざった質問には
-  // 添えない（値が偶然プリセットと同じでも、提案ではない質問に事例が出ると紛らわしい）
-  const presets = q.options.flatMap((o) => PRESETS.filter((p) => p.id === o.value));
-  if (withExamples && presets.length > 0 && presets.length === q.options.length) {
-    parts.push({
-      id: `examples${suffix}`,
-      component: 'Text',
-      text: ['元にした事例', ...presets.map((p) => `- ${p.label}: ${p.examples}`)].join('\n'),
     });
   }
   if (q.allowText) {
@@ -62,7 +48,7 @@ function bundleComponents(parts: QuestionPart[]): { ids: string[]; components: C
       ids.push(`divider${i}`);
       components.push({ id: `divider${i}`, component: 'Divider' });
     }
-    const fields = answerFields(part, `${i}`, `/parts/${i}`, false);
+    const fields = answerFields(part, `${i}`, `/parts/${i}`);
     ids.push(`part${i}`);
     components.push(
       {
@@ -91,7 +77,7 @@ export function buildQuestionMessages(question: Question) {
     context = { questionId: question.id, parts: { '@path': '/parts' } };
     data = { parts: parts.map(() => ({ choices: [], text: '' })) };
   } else {
-    const fields = answerFields(question, '', '', true);
+    const fields = answerFields(question, '', '');
     body = { ids: fields.map((f) => f.id), components: fields };
     context = {
       questionId: question.id,
