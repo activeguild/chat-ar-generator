@@ -51,7 +51,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | Button         | `src/components/Button/`      | 雛形。`primary` / `secondary` の 2 種類 |
 | ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」 |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる） |
-| QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま |
+| QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま。ただし選択肢のチップは、間隔を `$spacing-sm`、選択していないチップの hover を背景 `$color-gray-100`・枠線 `$color-primary` にする（`docs/specs/choice-chip-style.md`） |
 | Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード |
 
