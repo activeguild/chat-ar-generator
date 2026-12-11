@@ -108,6 +108,24 @@ export const PRESETS: Preset[] = [
     ui: { ...NO_UI, sound: 'bottom' },
     note: '空をタップすると花火が上がる',
   },
+  {
+    id: 'virtualVisit',
+    label: 'その場所に入る',
+    purpose:
+      'イベント会場・名所・店内など、その場所の 360 度の景色に入って見回してもらう。中継・観光・施設の紹介・空間の世界観を伝える展示',
+    examples:
+      "360 度の景色に入って見回す WebAR のポータル（Verizon の Macy's Thanksgiving Day Parade、Moooi の A Life Extraordinary など）",
+    features: {
+      findGame: false,
+      spatialAudio: false,
+      fireworks: false,
+      walking: false,
+      ambient: { type: 'none' },
+    },
+    layout: 'front',
+    ui: { ...NO_UI },
+    note: '背景は、その場所の 360 度画像のアップロード（画像のアップロードのカード）を勧める。画像が無いときは場所の雰囲気に合う空の背景にする。オブジェクトは見どころの目印として 1〜3 個に抑える',
+  },
 ];
 
 /** Claude に渡すプリセットの説明（システムプロンプトに入れる） */

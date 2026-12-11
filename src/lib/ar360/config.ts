@@ -93,7 +93,13 @@ const LpBlock = z.discriminatedUnion('type', [
 export type LpBlock = z.infer<typeof LpBlock>;
 
 /** プリセット（設定一式の出発点。R24）。中身は presets.ts */
-export const PRESET_IDS = ['showcase', 'treasureHunt', 'seasonal', 'celebration'] as const;
+export const PRESET_IDS = [
+  'showcase',
+  'treasureHunt',
+  'seasonal',
+  'celebration',
+  'virtualVisit',
+] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
 
 /** 周囲の演出（パーティクル。R25） */
