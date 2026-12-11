@@ -1,9 +1,9 @@
 // PostToolUse(Bash / GitHub MCP): PR を作った直後に、/code-review の実行を促す文脈を Claude に渡す。
-// /create-pr を通さずに PR を作ったときや、PR の前のレビューの後にコードを変えたときも、レビューが抜けないようにするため
+// /create-pr を通さずに PR を作ったときも、最後の確認のレビューが抜けないようにするため
 import { readFileSync } from 'node:fs';
 
 export const REVIEW_MESSAGE =
-  'PR を作りました。CLAUDE.md の開発の流れ 6 のとおり、PR を作る前にコードレビューをしていない、または最後の `/code-review` の後にコードを変えた場合は、ユーザーに確かめずに `/code-review high`（対象はこの PR の差分）を実行してください。重大な指摘（important）は直して push し、0 になるまで流し直してください。0 になるまでドラフトを外さないでください。';
+  'PR を作りました。CLAUDE.md の開発の流れ「PR 後のコードレビュー」のとおり、最後の確認として、ユーザーに確かめずに `/code-review high`（対象はこの PR の差分）を 1 回実行してください。重大な指摘（important）が出たら直して push し、0 になるまで流し直してください。0 になるまでドラフトを外さないでください。';
 
 const PULLS_ENDPOINT = /^\/?repos\/[^/]+\/[^/]+\/pulls$/;
 // gh api は本文のフィールドがあると、-X を省いても POST で送る
