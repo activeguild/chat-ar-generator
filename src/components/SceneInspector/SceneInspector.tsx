@@ -10,7 +10,7 @@ import {
   type Vector3,
 } from '../../lib/ar360/editing';
 import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
-import type { UploadedImage } from '../../lib/projects/types';
+import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import {
   CheckField,
@@ -20,7 +20,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
-import { ImagePicker, type ImagePurpose } from '../ImagePicker/ImagePicker';
+import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import styles from './SceneInspector.module.scss';
 

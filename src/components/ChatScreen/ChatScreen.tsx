@@ -22,11 +22,16 @@ import {
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
-import type { ProjectView, Question, TimelineItem, UploadedImage } from '../../lib/projects/types';
+import type {
+  ImagePurpose,
+  ProjectView,
+  Question,
+  TimelineItem,
+  UploadedImage,
+} from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { ImageCard } from '../ImageCard/ImageCard';
-import type { ImagePurpose } from '../ImagePicker/ImagePicker';
 import { Mascot } from '../Mascot/Mascot';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';

@@ -35,9 +35,6 @@ export const SERVICE_MESSAGES = {
   staleEdit: '編集中に設定が変わりました。開き直してください',
 } as const;
 
-/** 画像の使い道。lp = LP の画像（5 MB・4096×4096 まで）、background = 360 度背景（10 MB・8192×4096 まで） */
-export type { ImagePurpose };
-
 /** 編集画面の「確定」。baseVersion は編集を始めたときの書き出しの版、config は未検証の設定 */
 export type EditRequest = { target: EditTarget; baseVersion: number; config: unknown };
 

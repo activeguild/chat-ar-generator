@@ -7,7 +7,7 @@ import { SKIP_IMAGE } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
 
-// まとめた質問の説明。API の経路（JSON Schema）と Claude Code の経路（zod の describe）で同じ文を使う
+// 画像のカードの用途と、まとめた質問の説明。API の経路（JSON Schema）と Claude Code の経路（zod の describe）で同じ文を使う
 const PURPOSE_DESCRIPTION =
   '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）';
 

@@ -11,7 +11,7 @@ export type QuestionPart = {
   allowText: boolean;
 };
 
-/** 画像の使い道: lp = LP の画像・ロゴ・背景、background = 360 度背景（上限が違う） */
+/** 画像の使い道: lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 まで）、background = 360 度背景（10 MB・8192×4096 まで） */
 export type ImagePurpose = 'lp' | 'background';
 
 export type Question = {
