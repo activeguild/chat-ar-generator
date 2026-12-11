@@ -139,7 +139,7 @@ describe('review-after-pr', () => {
 
   it('促す内容は、PR の後の最後の確認として /code-review を high で 1 回流し、important は修正の差分のレビューと QA を経て直すこと', () => {
     expect(REVIEW_MESSAGE).toBe(
-      'PR を作りました。CLAUDE.md の開発の流れ「PR 後のコードレビュー」のとおり、最後の確認として、ユーザーに確かめずに `/code-review high`（対象はこの PR の差分）を 1 回実行してください。重大な指摘（important）が出たら直し、検証 → 修正の差分だけのレビュー（`/code-review high {修正前の SHA}..HEAD`。important が 0 になるまで）→ 直した所に関係する QA 項目と P0 → push の順に進めてください。important が 0 になるまでドラフトを外さないでください。',
+      'PR を作りました。CLAUDE.md の開発の流れ「PR 後のコードレビュー」のとおり、最後の確認として、ユーザーに確かめずに `/code-review high`（対象はこの PR の差分）を 1 回実行してください。重大な指摘（important）が出たら、直す前の HEAD の SHA を控えてから直し、検証 → コミット → 修正の差分だけのレビュー（`/code-review high {控えた SHA}..HEAD`。important が 0 になるまで）→ QA チェックリストがあれば直した所に関係する項目と P0 → push の順に進めてください。important が 0 になるまでドラフトを外さないでください。',
     );
   });
 });
