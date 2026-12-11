@@ -52,6 +52,9 @@
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);
   background: $color-black;
+  // アプリの :root はライトに固定している（globals.scss）。iframe の中の prefers-color-scheme を親の color-scheme に
+  // 合わせるブラウザ（CSS Color Adjust）でも、生成ページが本物と同じく OS の配色で出るようにする
+  color-scheme: light dark;
 }
 
 .share {

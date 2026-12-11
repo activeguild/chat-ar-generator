@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Question } from '../../lib/projects/types';
 import { QuestionCard } from './QuestionCard';
 
-// A2UI の部品は Lit の Shadow DOM で非同期に描かれ jsdom では操作できない。サーフェスを受け取る部分だけ差し替え、
+// A2UI の部品は Lit で非同期に描かれ jsdom では操作できない。サーフェスを受け取る部分だけ差し替え、
 // 送信ボタンのアクションはサーフェス自身の dispatchAction で起こす（画面での操作は QA で確かめる）
 vi.mock('@a2ui/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@a2ui/react')>();
