@@ -39,14 +39,6 @@
   list-style: none;
 }
 
-// 張り付いている間は useFollowLatest が位置を決めるので、ブラウザの scroll anchoring を止める。
-// モバイル幅では欄ではなくページ全体がスクロールするので、anchoring をそのまま使う
-@media (min-width: $breakpoint-mobile) {
-  .timeline[data-pinned] {
-    overflow-anchor: none;
-  }
-}
-
 .entry {
   display: flex;
   flex-direction: column;

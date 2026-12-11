@@ -1,0 +1,239 @@
+import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMatchMedia } from '../../../test/matchMedia';
+import { stubResizeObserver } from '../../../test/resizeObserver';
+import { stubItemRects, stubScrollBox } from '../../../test/scrollBox';
+import { useRevealLatest } from './useRevealLatest';
+
+// 項目はどれも高さ ITEM。n 番目（0 始まり）の項目の先頭は、中身の上から n * ITEM（jsdom にはレイアウトが無い）
+const ITEM = 100;
+
+let scroll: ReturnType<typeof stubScrollBox>;
+let box: ReturnType<typeof stubScrollBox>['box'];
+let scrollTo: ReturnType<typeof stubScrollBox>['scrollTo'];
+let resize: ReturnType<typeof stubResizeObserver>;
+
+beforeEach(() => {
+  scroll = stubScrollBox({ scrollHeight: 1000, clientHeight: 300 });
+  ({ box, scrollTo } = scroll);
+  resize = stubResizeObserver();
+  stubMatchMedia(false);
+  stubItemRects(box, ITEM);
+});
+
+afterEach(() => scroll.restore());
+
+/** mine は各項目が自分の発言か。null は読み込み中（会話の欄が無い） */
+function List({ mine }: { mine: readonly boolean[] | null }) {
+  const ref = useRevealLatest<HTMLOListElement>(mine);
+  if (mine === null) return <p>読み込み中</p>;
+  return (
+    <ol ref={ref} aria-label="会話">
+      {mine.map((m, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: テスト用の並びの変わらない項目
+        <li key={i}>{m ? '自分' : 'AI'}</li>
+      ))}
+    </ol>
+  );
+}
+
+/** AI の発言を n 項目 */
+const ai = (n: number) => Array.from({ length: n }, () => false);
+
+/** チャットをたたむ（SplitLayout が hidden にし、会話の欄の箱が無くなる） */
+function collapse() {
+  box.hidden = true;
+  box.clientHeight = 0;
+  resize.fire();
+}
+
+/** たたんでいたチャットを開く */
+function expand() {
+  box.hidden = false;
+  box.clientHeight = 300;
+  resize.fire();
+}
+
+describe('useRevealLatest', () => {
+  // 欄の高さ 300。10 項目（中身 1000）なら最後の項目の先頭は 900 だが、一番下の 700 で止まる
+  describe('開いたとき', () => {
+    it('最後の項目の先頭へ、アニメーションせずに送る（送り先が一番下より下なら一番下）', () => {
+      render(<List mine={ai(10)} />);
+      expect(box.scrollTop).toBe(700);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('最後の項目が欄より長いときは、一番下ではなく最後の項目の先頭を出す', () => {
+      // 最後の項目（9 番目、先頭 900）の下に 800 続く
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      expect(box.scrollTop).toBe(900);
+    });
+
+    it('会話が 0 項目なら何もしない', () => {
+      render(<List mine={[]} />);
+      expect(box.scrollTop).toBe(0);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('読み込み中（会話の欄が無い）の間は何もせず、出たときに最後の項目の先頭を出す', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={null} />);
+      expect(box.scrollTop).toBe(0);
+      rerender(<List mine={ai(10)} />);
+      expect(box.scrollTop).toBe(900);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('会話の欄が一度消えてまた出たら、開いたときと同じく最後の項目の先頭を瞬時に出す', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(10)} />);
+      box.scrollTop = 0;
+      rerender(<List mine={null} />);
+      rerender(<List mine={ai(5)} />);
+      expect(box.scrollTop).toBe(400);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('項目が減っていたら（別の会話に変わった）、開いたときと同じく最後の項目の先頭を瞬時に出す', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(10)} />);
+      rerender(<List mine={ai(5)} />);
+      expect(box.scrollTop).toBe(400);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('項目が足されたとき', () => {
+    it('足された最初の AI 側の項目の先頭へ、なめらかに 1 回だけ送る（自分の発言は飛ばす）', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      // 自分の発言（5）と AI の返答 2 項目（6・7）
+      rerender(<List mine={[...ai(5), true, false, false]} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 600, behavior: 'smooth' });
+      expect(scrollTo.mock.contexts[0]).toBe(screen.getByRole('list', { name: '会話' }));
+    });
+
+    it('上を読んでいても送る', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      box.scrollTop = 0;
+      rerender(<List mine={ai(6)} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 500, behavior: 'smooth' });
+    });
+
+    it('足された項目がすべて自分の発言なら、その最初の項目の先頭へ送る', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={[...ai(5), true, true]} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 500, behavior: 'smooth' });
+    });
+
+    it('前からある自分の発言は AI 側の項目を探す範囲に入れない', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={[false, true]} />);
+      rerender(<List mine={[false, true, false]} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 200, behavior: 'smooth' });
+    });
+
+    it('会話が 0 項目から最初の発言が足されたら、その先頭へ送る', () => {
+      const { rerender } = render(<List mine={[]} />);
+      rerender(<List mine={ai(1)} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' });
+    });
+
+    it('動きを減らす設定では、なめらかにせず送る', () => {
+      stubMatchMedia(true);
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 500, behavior: 'auto' });
+    });
+
+    it('送っている途中にまた足されたら、新しく足された分の先頭へ送り直す', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      // 途中（500 へ向かって 450 まで来た）
+      box.scrollTop = 450;
+      rerender(<List mine={ai(7)} />);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 600, behavior: 'smooth' });
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('項目の数が変わらない描画し直しでは動かさない', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      box.scrollTop = 100;
+      rerender(<List mine={ai(5)} />);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(box.scrollTop).toBe(100);
+    });
+  });
+
+  describe('張り付かない', () => {
+    it('中身が伸びたり欄の大きさが変わったりしても、こちらから動かさない', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      box.scrollTop = 500;
+      box.scrollHeight = 2400;
+      box.clientHeight = 250;
+      resize.fire();
+      expect(box.scrollTop).toBe(500);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('たたんだチャットを開いたとき', () => {
+    it('たたんで開き直したら、最後の項目の先頭を瞬時に出す', () => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      box.scrollTop = 0;
+      collapse();
+      expect(box.scrollTop).toBe(0);
+      expand();
+      expect(box.scrollTop).toBe(900);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('たたんだ状態で開いたプロジェクトも、チャットを開いたら最後の項目の先頭を出す', () => {
+      box.scrollHeight = 1800;
+      box.hidden = true;
+      box.clientHeight = 0;
+      render(<List mine={ai(10)} />);
+      box.scrollTop = 0;
+      expand();
+      expect(box.scrollTop).toBe(900);
+    });
+
+    it('たたんだまま会話が 0 項目で開いても何もしない', () => {
+      box.hidden = true;
+      render(<List mine={[]} />);
+      expand();
+      expect(box.scrollTop).toBe(0);
+    });
+
+    it('会話の欄を監視し、閉じたら監視をやめる', () => {
+      const { unmount } = render(<List mine={ai(2)} />);
+      expect(resize.observed).toEqual([screen.getByRole('list', { name: '会話' })]);
+      unmount();
+      expect(resize.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('読み込み中は監視しない', () => {
+      render(<List mine={null} />);
+      expect(resize.observed).toEqual([]);
+    });
+
+    it('ResizeObserver の無い環境でも、開いたら最後の項目の先頭を出し、足された項目へ送る', () => {
+      vi.stubGlobal('ResizeObserver', undefined);
+      box.scrollHeight = 1800;
+      const { rerender, unmount } = render(<List mine={ai(5)} />);
+      expect(box.scrollTop).toBe(400);
+      rerender(<List mine={ai(6)} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 500, behavior: 'smooth' });
+      unmount();
+    });
+  });
+});

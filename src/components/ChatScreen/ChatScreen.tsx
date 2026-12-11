@@ -39,7 +39,7 @@ import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
 import styles from './ChatScreen.module.scss';
-import { useFollowLatest } from './useFollowLatest';
+import { useRevealLatest } from './useRevealLatest';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
 export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
@@ -143,8 +143,8 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
 
 export function ChatScreen({ projectId }: { projectId: string }) {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
-  const timeline = useFollowLatest<HTMLOListElement>(
-    load.phase === 'ready' ? load.project.timeline.length : null,
+  const timeline = useRevealLatest<HTMLOListElement>(
+    load.phase === 'ready' ? load.project.timeline.map((item) => item.kind === 'user') : null,
   );
   // 送信の時点の画面の内容。送信の関数の依存に load を入れると、開いたときの読み込みの effect がやり直しになるので ref で持つ
   const shown = useRef<Sent>({ updatedAt: '', timeline: 0, uploads: 0 });
@@ -461,7 +461,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 {collapseButton}
               </header>
               <UsageSummary usage={project.usage} backend={project.backend} />
-              <ol {...timeline} className={styles.timeline} aria-label="会話">
+              <ol ref={timeline} className={styles.timeline} aria-label="会話">
                 {project.timeline.map((item, index) => (
                   // 会話は後ろに足すだけで並びは変わらない
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
