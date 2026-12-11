@@ -17,15 +17,19 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 
 未定。
 
+- ダークモードには対応しない。OS がダークモードでもライトの配色で出す（`src/app/globals.scss` の `:root` で `color-scheme: light`）。A2UI は `:root` に `color-scheme: light dark` を付けるので、これを外すと A2UI の文字と入力欄が暗くなる
+- ただし iframe（プレビュー・編集画面の生成ページ）は `color-scheme: light dark` にして、生成ページを本物と同じく OS の配色で出す（`src/app/globals.scss`）。親の color-scheme を iframe の中の `prefers-color-scheme` に反映するブラウザがあるため
+- A2UI の部品の今の見た目（余白・色）は、A2UI のテーマの変数で決まり、ソースの `var()` の最後の既定値とは違う。案を出す前に画面で測る（例: 選択肢のチップの A2UI の既定は、間隔 2px・内側の余白 上下 4px・左右 8px・背景 薄い灰。このアプリでは間隔だけを `$spacing-sm` に変えている）
+
 ## 2. カラーパレットと役割
 
 雛形の仮置き（`src/styles/_variables.scss`）。
 
 | トークン          | 用途                         |
 | ----------------- | ---------------------------- |
-| `$color-primary`  | プライマリアクション         |
+| `$color-primary`  | プライマリアクション、選択肢のチップの hover の枠線 |
 | `$color-white`    | カードの背景、ボタンの文字   |
-| `$color-gray-100` | ページの背景                 |
+| `$color-gray-100` | ページの背景、選択肢のチップの hover の背景 |
 | `$color-gray-200` | 区切り線、カードの枠         |
 | `$color-gray-600` | 補足の文字、ラベル           |
 | `$color-black`    | 本文の文字                   |
@@ -51,7 +55,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | Button         | `src/components/Button/`      | 雛形。`primary` / `secondary` の 2 種類 |
 | ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」 |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる） |
-| QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま |
+| QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま。ただし選択肢のチップは、間隔を `$spacing-sm`、選択していないチップの hover を背景 `$color-gray-100`・枠線 `$color-primary` にする（`docs/specs/choice-chip-style.md`） |
 | Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード |
 

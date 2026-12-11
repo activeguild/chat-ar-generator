@@ -14,3 +14,18 @@
 .text {
   white-space: pre-wrap;
 }
+
+// A2UI のチップは Shadow DOM を使わずに描かれるので、ここから A2UI のクラスを指定できる。
+// 間隔の CSS 変数（--a2ui-choicepicker-gap）は見出しとの間も変えてしまうため、チップの並びだけを指定する
+.card :global(.a2ui-chips-group) {
+  gap: rem($spacing-sm);
+}
+
+// タッチ端末ではタップの後に hover の色が残り、選んだのか分かりにくくなるため、hover できる端末だけに付ける。
+// 返答待ち（inert）の間は、hover が残るブラウザがあっても色を変えない
+@media (hover: hover) {
+  .card:not([inert]) :global(.a2ui-chip:not(.a2ui-chip-selected):hover) {
+    border-color: $color-primary;
+    background-color: $color-gray-100;
+  }
+}

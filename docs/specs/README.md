@@ -26,5 +26,6 @@
 | [chat-mascot.md](./chat-mascot.md) | チャット画面にマスコットを出す | 確定 |
 | [chat-send-timeout-recovery.md](./chat-send-timeout-recovery.md) | 送信が時間切れになった後もサーバーが保存した返答を出す | 確定 |
 | [chat-scroll-to-latest.md](./chat-scroll-to-latest.md) | チャットで最新の発言の頭を出す | 確定 |
+| [choice-chip-style.md](./choice-chip-style.md) | 質問の選択肢（チップ）の間隔と hover の色 | 確定 |
 | [preset-research.md](./preset-research.md) | 360 度 AR の事例を毎週調べてプリセットを足す（定期タスク） | 確定 |
 | [image-tracking-research.md](./image-tracking-research.md) | 画像トラッキングの AR の事例を毎週集める（定期タスク） | 確定 |
