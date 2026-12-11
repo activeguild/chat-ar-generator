@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-済: `CLAUDE.md`（開発の流れ 3）・`.claude/skills/create-pr/SKILL.md`（Step 4・Step 7）・`.claude/skills/qa-run/SKILL.md`
+済: `CLAUDE.md`（開発の流れ 4・6）・`.claude/skills/create-pr/SKILL.md`（Step 5・Step 8）・`.claude/skills/qa-run/SKILL.md`
