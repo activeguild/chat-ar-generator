@@ -53,7 +53,7 @@ export const TOOLS: BetaTool[] = [
         image: {
           type: 'boolean',
           description:
-            '画像のアップロードのカードにするか（LP の画像・ロゴ・背景や 360 度背景に使う画像が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+            '画像のアップロードのカードにするか（LP の画像・ロゴ・LP の背景や 360 度背景に使う画像が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
         },
         purpose: {
           type: 'string',
