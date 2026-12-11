@@ -5,11 +5,11 @@ import {
   UPLOAD_LIMITS,
   withinLimits,
 } from '../../lib/ar360/images';
-import type { UploadedImage } from '../../lib/projects/types';
+import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import styles from './ImagePicker.module.scss';
 
-export type ImagePurpose = 'lp' | 'background';
+export type { ImagePurpose };
 
 type Props = {
   label: string;

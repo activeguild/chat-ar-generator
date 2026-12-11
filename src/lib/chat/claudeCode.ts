@@ -7,6 +7,7 @@ import {
   keptNotice,
   parseAr360Config,
 } from '../ar360/config';
+import { cardPurpose } from '../ar360/images';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
@@ -142,7 +143,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
         const bubble = uploadBubble(image);
         record.timeline.push({ kind: 'user', text: bubble });
         closeQuestion(record, bubble);
-        return answerPrompt(question, uploadAnswer(image));
+        return answerPrompt(question, uploadAnswer(image, cardPurpose(question)));
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return `${skipNote(record)}${uploadMessage(image)}`;

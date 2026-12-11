@@ -41,7 +41,7 @@ describe('TOOLS', () => {
       {
         name: 'ask_user',
         description:
-          'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
+          'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる（purpose で用途を決める）。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
         input_schema: {
           type: 'object',
           properties: {
@@ -61,7 +61,13 @@ describe('TOOLS', () => {
             image: {
               type: 'boolean',
               description:
-                '画像のアップロードのカードにするか（LP の画像・ロゴ・背景に使う画像が要るとき）。true のときは options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+                '画像のアップロードのカードにするか（LP の画像・ロゴ・背景や 360 度背景に使う画像が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+            },
+            purpose: {
+              type: 'string',
+              enum: ['lp', 'background'],
+              description:
+                '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）',
             },
             questions: {
               type: 'array',
@@ -404,7 +410,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -512,7 +518,13 @@ describe('prompt の LP と画像', () => {
       'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白）を好きな順に並べて組みます',
     );
     expect(SYSTEM_PROMPT).toContain(
-      'LP に画像・ロゴ・背景の画像を使うときは、ask_user を image: true で呼んで画像のアップロードのカードを出す',
+      'LP に画像・ロゴ・背景の画像を使うときは、ask_user を image: true・purpose: "lp" で呼んで画像のアップロードのカードを出す',
+    );
+  });
+
+  it('360 度背景の写真を頼むときは、背景の用途のカードで頼ませる', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '360 度背景にする写真（360 度カメラで撮った写真など）を頼むときは、ask_user を image: true・purpose: "background" で呼ぶ',
     );
   });
 
@@ -550,8 +562,9 @@ describe('parseQuestion', () => {
       multiple: false,
       allowText: false,
       image: true,
+      purpose: 'lp',
     };
-    const base = { text: card.text, image: true };
+    const base = { text: card.text, image: true, purpose: 'lp' };
     expect(parseQuestion('t', { ...base, options: [], multiple: false, allowText: false })).toEqual(
       card,
     );
@@ -562,6 +575,30 @@ describe('parseQuestion', () => {
     expect(
       parseQuestion('t', { ...base, options: [], multiple: false, allowText: false, image: 'yes' }),
     ).toBeNull();
+  });
+
+  it('画像のカードは用途（lp / background）を必ず持つ', () => {
+    const base = {
+      text: '360 度の写真を選んでください',
+      options: [],
+      multiple: false,
+      allowText: false,
+    };
+    expect(parseQuestion('t', { ...base, image: true, purpose: 'background' })).toEqual({
+      id: 't',
+      ...base,
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      image: true,
+      purpose: 'background',
+    });
+    expect(parseQuestion('t', { ...base, image: true })).toBeNull();
+    expect(parseQuestion('t', { ...base, image: true, purpose: 'logo' })).toBeNull();
+    // 画像のカードでない質問の用途は使わない
+    expect(parseQuestion('t', { ...input, purpose: 'background' })).toEqual({
+      id: 't',
+      ...input,
+      image: false,
+    });
   });
 
   it('選択肢が無くても自由記述があればよい', () => {
@@ -708,6 +745,7 @@ describe('parseQuestion', () => {
       expect(parseQuestion('t', { ...bundle, multiple: true })).toBeNull();
       expect(parseQuestion('t', { ...bundle, allowText: true })).toBeNull();
       expect(parseQuestion('t', { ...bundle, image: true })).toBeNull();
+      expect(parseQuestion('t', { ...bundle, image: true, purpose: 'lp' })).toBeNull();
     });
   });
 });

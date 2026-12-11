@@ -216,6 +216,7 @@ describe('createProjectStore', () => {
             multiple: false,
             allowText: false,
             image: true,
+            purpose: 'background',
           },
           answer: null,
           published: true,
