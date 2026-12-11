@@ -114,11 +114,8 @@ export function useRevealLatest<T extends HTMLElement>(
     // instant の scrollTo で止めると、まだ反映されていないホイールの移動まで打ち消すことがある。
     // ホイールを受け止め、送りを止めるのと同時にホイールの分だけこちらで動かす
     const wheeledWhileAnimating = (event: WheelEvent) => {
-      // 拡大縮小・横のホイールは操作ではないので、見せる先は保ったまま送りだけ止める
-      if (!isVerticalWheel(event)) {
-        stop();
-        return;
-      }
+      // 拡大縮小・横のホイールは操作ではない。送りも止めない（止めると返答の先頭まで届かない）
+      if (!isVerticalWheel(event)) return;
       event.preventDefault();
       const unit = [1, WHEEL_LINE_PX, el.clientHeight][event.deltaMode] as number;
       const top = el.scrollTop + event.deltaY * unit;
@@ -149,13 +146,10 @@ export function useRevealLatest<T extends HTMLElement>(
     const lateRender = () =>
       revealedAt.current !== 0 && performance.now() - revealedAt.current <= LATE_RENDER_MS;
 
-    const stop = () => {
+    const release = () => {
       // Chromium は、こちらが始めたなめらかな送りを、ユーザーの操作では止めない
       if (animating.current) el.scrollTo({ top: el.scrollTop, behavior: 'instant' });
       setAnimating(false);
-    };
-    const release = () => {
-      stop();
       target.current = null;
     };
     const arrived = () => {
