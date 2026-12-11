@@ -8,6 +8,7 @@ import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import type { Ar360Config } from '../ar360/config';
 import { UPLOAD_LIMITS } from '../ar360/images';
 import type { AgentDeps } from '../chat/agent';
+import { BAD_QUESTION } from '../chat/tools';
 import { createProjectStore } from '../projects/store';
 import {
   createProjectService,
@@ -757,6 +758,7 @@ describe('projectService', () => {
       expect(await service.upload(id, png(100, 4097), 'toolu_card')).toEqual(large);
       expect(await service.upload(id, png(2, 1, 10 * 1024 * 1024 + 1), 'toolu_card')).toEqual(bad);
       expect(await service.upload(id, Buffer.from('GIF89a'), 'toolu_card')).toEqual(bad);
+      expect(await service.upload(id, png(0, 1), 'toolu_card')).toEqual(bad);
       await expect(readdir(assets(id))).rejects.toThrow();
       createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: 'はい' }]));
       expect((await service.upload(id, png(8192, 4096, 10 * 1024 * 1024), 'toolu_card')).ok).toBe(
@@ -784,7 +786,19 @@ describe('projectService', () => {
       const result = await service.send(id, { kind: 'start' });
       expect(result.ok && result.value.pendingQuestion).toBeNull();
       expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
-        content: [{ type: 'tool_result', tool_use_id: 'toolu_card', is_error: true }],
+        content: [
+          { type: 'tool_result', tool_use_id: 'toolu_card', is_error: true, content: BAD_QUESTION },
+        ],
+      });
+    });
+
+    it('出ている画像のカードの用途は、読み直しても画面に返す', async () => {
+      const id = await asked('background');
+      const got = await service.get(id);
+      expect(got.ok && got.value.pendingQuestion?.purpose).toBe('background');
+      expect(got.ok && got.value.timeline.at(-1)).toMatchObject({
+        kind: 'question',
+        question: { purpose: 'background' },
       });
     });
 

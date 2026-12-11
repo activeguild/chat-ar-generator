@@ -524,7 +524,7 @@ describe('prompt の LP と画像', () => {
 
   it('360 度背景の写真を頼むときは、背景の用途のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '360 度背景にする写真（360 度カメラで撮った写真など）を頼むときは、ask_user を image: true・purpose: "background" で呼ぶ',
+      '360 度背景にする写真（360 度カメラで撮った写真など）を頼むときは、ask_user を image: true・purpose: "background" で呼ぶ。回答で横:縦が 2:1 と伝えられたら、聞き直さずにそのまま背景に使ってよい。2:1 でないと伝えられたら、ゆがむことを伝えて使うかを確かめ、同意を得るまで set_ar_config で使わない',
     );
   });
 

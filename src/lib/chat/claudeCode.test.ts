@@ -470,6 +470,26 @@ describe('runClaudeCodeTurn', () => {
     });
   });
 
+  it('ask_user の画像のカードに用途が無ければ出さず、出し直させる', async () => {
+    const card = {
+      text: '360 度の写真を選んでください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(await callTool('ask_user', card));
+      results.push(await callTool('ask_user', { ...card, purpose: 'background' }));
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(results[0]).toEqual({ text: BAD_QUESTION, isError: true, stop: false });
+    expect(results[1]?.isError).toBe(false);
+    expect(result.pendingQuestion).toMatchObject({ image: true, purpose: 'background' });
+  });
+
   it('ask_user の道具の形に、API の経路と同じまとめた質問の項目ごとの説明を付ける', async () => {
     const { sdk, calls } = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));

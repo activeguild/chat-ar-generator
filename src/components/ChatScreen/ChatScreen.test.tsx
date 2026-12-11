@@ -921,6 +921,7 @@ describe('ChatScreen', () => {
       });
       expect(uploadImage).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
       const photo = new File(['a'], 'photo.jpg', { type: 'image/jpeg' });
       Object.defineProperty(photo, 'size', { value: MAX_UPLOAD_BYTES });
       await userEvent.upload(input, photo);

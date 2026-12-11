@@ -563,10 +563,16 @@ describe('runTurn', () => {
       content:
         '画像がアップロードされました（ファイル名 image-2.jpg、5376×2688）。横:縦が 2:1 なので 360 度背景に使えます。この質問の用途に、file に "image-2.jpg" を指定して使ってください。',
     });
-    expect(result.timeline).toContainEqual({
-      kind: 'user',
-      text: '画像をアップロードしました（5376×2688）',
-    });
+    // 2:1 かどうかは Claude にだけ伝え、画面には吹き出し 1 つだけを足す
+    expect(result.timeline).toEqual([
+      {
+        kind: 'question',
+        question: card,
+        answer: '画像をアップロードしました（5376×2688）',
+      },
+      { kind: 'user', text: '画像をアップロードしました（5376×2688）' },
+      { kind: 'assistant', text: '背景にしました' },
+    ]);
   });
 
   it('カードの回答の文は用途で変わる（LP は 2:1 かどうかを書かない）', () => {
