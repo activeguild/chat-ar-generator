@@ -5,6 +5,12 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const prefersReducedMotion = () =>
   typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 
+const maxTopOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight;
+
+// 項目が足されて送り始めてからこの間に中身が伸びたら、続きもなめらかに送る。質問カード（A2UI）は、足された描画の後に
+// 中身が入って伸びる。送り先がその時点の一番下より下だと、ブラウザは一番下で送りを止めるので、伸びた分を瞬時に跳ばないようにする
+export const LATE_RENDER_MS = 1000;
+
 // display: none（たたんだチャット）の要素は箱を持たない。高さ 0 だけでは、ウィンドウが低くて潰れたときと区別できない
 const isHidden = (el: HTMLElement) => el.getClientRects().length === 0;
 
@@ -35,9 +41,10 @@ export function useRevealLatest<T extends HTMLElement>(
   const shown = useRef<number | null>(null);
   // 見せる先の項目の位置。ユーザーが操作したら null
   const target = useRef<number | null>(null);
-  // なめらかに送り始めて、まだ見せる先の先頭に着いていない。送り先が一番下より下だと、ブラウザは送り先をその時点の一番下に
-  // 切り詰めて止まる。足された項目の中身が後から描画されて伸びたら、その続きもなめらかに送るため、止まっただけでは下ろさない
+  // なめらかに送っている途中
   const animating = useRef(false);
+  // 項目が足されてなめらかに送り始めた時刻（Date.now()）。開いたとき・瞬時に送ったときは 0
+  const revealedAt = useRef(0);
   const observer = useRef<ResizeObserver | null>(null);
   // 見せる先の先頭を上端へ置く関数。会話の欄があるときだけある
   const placeRef = useRef<((behavior: Placing) => void) | null>(null);
@@ -57,6 +64,9 @@ export function useRevealLatest<T extends HTMLElement>(
     };
     placeRef.current = place;
 
+    const lateRender = () =>
+      revealedAt.current !== 0 && Date.now() - revealedAt.current <= LATE_RENDER_MS;
+
     const release = () => {
       // Chromium は、こちらが始めたなめらかな送りを、ユーザーのホイールでは止めない
       if (animating.current) el.scrollTo({ top: el.scrollTop, behavior: 'instant' });
@@ -65,7 +75,8 @@ export function useRevealLatest<T extends HTMLElement>(
     };
     const arrived = () => {
       if (target.current === null) return;
-      if (Math.abs(el.scrollTop - headOf(el, target.current)) <= 1) animating.current = false;
+      const top = Math.min(headOf(el, target.current), maxTopOf(el));
+      if (Math.abs(el.scrollTop - top) <= 1) animating.current = false;
     };
     for (const input of POINTER_INPUTS) el.addEventListener(input, release, { passive: true });
     document.addEventListener('keydown', release);
@@ -84,8 +95,9 @@ export function useRevealLatest<T extends HTMLElement>(
               // たたんでいたチャットを開いたら、手放していても最後の項目を見せる
               target.current = el.children.length === 0 ? null : el.children.length - 1;
               animating.current = false;
+              revealedAt.current = 0;
             }
-            place(animating.current ? 'smooth' : 'set');
+            place(animating.current || lateRender() ? 'smooth' : 'set');
           });
     watcher?.observe(el);
     observer.current = watcher;
@@ -108,22 +120,29 @@ export function useRevealLatest<T extends HTMLElement>(
       shown.current = null;
       target.current = null;
       animating.current = false;
+      revealedAt.current = 0;
       return;
     }
     const before = shown.current;
     if (before === mine.length) return;
     shown.current = mine.length;
     for (const item of Array.from(el.children).slice(before ?? 0)) observer.current?.observe(item);
-    if (mine.length === 0) return;
+    if (mine.length === 0) {
+      target.current = null;
+      return;
+    }
     // 会話は後ろに足すだけで減らない。減ったのは別の会話に変わったときなので、開いたときとして扱う
     if (before === null || mine.length < before) {
       target.current = mine.length - 1;
+      revealedAt.current = 0;
       placeRef.current?.('set');
       return;
     }
     const reply = mine.findIndex((isMine, index) => index >= before && !isMine);
     target.current = reply === -1 ? before : reply;
-    placeRef.current?.(prefersReducedMotion() ? 'auto' : 'smooth');
+    const reduced = prefersReducedMotion();
+    revealedAt.current = reduced ? 0 : Date.now();
+    placeRef.current?.(reduced ? 'auto' : 'smooth');
   }, [mine]);
 
   return ref;

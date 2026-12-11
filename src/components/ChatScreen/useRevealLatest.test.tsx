@@ -95,6 +95,16 @@ describe('useRevealLatest', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
+    it('会話が 0 項目に減っても、その後の大きさの変化・スクロールで例外にならない', () => {
+      const { rerender } = render(<List mine={ai(10)} />);
+      rerender(<List mine={[]} />);
+      box.scrollHeight = 300;
+      resize.fire();
+      fireEvent.scroll(screen.getByRole('list', { name: '会話' }));
+      expect(box.scrollTop).toBe(700);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
     it('項目が減っていたら（別の会話に変わった）、開いたときと同じく最後の項目の先頭を瞬時に出す', () => {
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(10)} />);
@@ -214,11 +224,14 @@ describe('useRevealLatest', () => {
     });
 
     it('見せる先の先頭に着いて送り終えた（scrollend）後に中身が伸びたら、瞬時に置き直す', () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(8)} />);
       box.scrollTop = 500;
       fireEvent(list(), new Event('scrollend'));
+      // 足されてから 1 秒を過ぎた
+      now.mockReturnValue(11_001);
       grow(2400);
       expect(box.scrollTop).toBe(500);
       expect(scrollTo).toHaveBeenCalledTimes(1);
@@ -236,6 +249,7 @@ describe('useRevealLatest', () => {
     });
 
     it('scrollend の無いブラウザでも、送り先に着いたら送り終えたとみなす', () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(6)} />);
@@ -243,6 +257,8 @@ describe('useRevealLatest', () => {
       fireEvent.scroll(list());
       box.scrollTop = 500;
       fireEvent.scroll(list());
+      // 足されてから 1 秒を過ぎた
+      now.mockReturnValue(11_001);
       grow(2400);
       expect(scrollTo).toHaveBeenCalledTimes(1);
       expect(box.scrollTop).toBe(500);
@@ -260,6 +276,35 @@ describe('useRevealLatest', () => {
       expect(scrollTo).toHaveBeenCalledTimes(2);
       expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: 'smooth' });
       expect(box.scrollTop).toBe(700);
+    });
+
+    it('送り先が一番下より下で一番下に着いた後、1 秒を過ぎた変化では瞬時に置き直し、操作しても送りを止める呼び出しはしない', () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      const { rerender } = render(<List mine={ai(8)} />);
+      // 短い返答。送り先 800 は一番下 700 より下
+      rerender(<List mine={ai(9)} />);
+      box.scrollTop = 700;
+      fireEvent.scroll(list());
+      fireEvent(list(), new Event('scrollend'));
+      now.mockReturnValue(11_001);
+      // 境の線を動かして欄が縮む
+      box.clientHeight = 250;
+      resize.fire();
+      expect(box.scrollTop).toBe(750);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      fireEvent.wheel(list());
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('足されてからちょうど 1 秒の変化までは、続きもなめらかに送る', () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      const { rerender } = render(<List mine={ai(8)} />);
+      rerender(<List mine={ai(9)} />);
+      box.scrollTop = 700;
+      fireEvent.scroll(list());
+      now.mockReturnValue(11_000);
+      grow(1800);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: 'smooth' });
     });
 
     it('動きを減らす設定では送り終えた扱いにし、伸びたら瞬時に置き直す', () => {
