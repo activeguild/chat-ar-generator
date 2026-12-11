@@ -1,5 +1,11 @@
 @use "../styles/variables" as *;
 
+:root {
+  // アプリはダークモードに対応していない。A2UI は最初に部品を出したとき :root に color-scheme: light dark を
+  // 付け（:where() なので詳細度 0）、OS がダークモードだと A2UI の文字と入力欄・スクロールバーだけが暗い配色になる
+  color-scheme: light;
+}
+
 *,
 *::before,
 *::after {

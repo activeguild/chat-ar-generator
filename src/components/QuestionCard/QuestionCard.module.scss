@@ -5,9 +5,6 @@
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);
   background: $color-white;
-  // A2UI の部品は OS のダークモードに合わせて文字を明るくする（light-dark()）が、カードの背景は常に白なので、
-  // ライトに固定しないと見出しや hover したチップの文字が白い背景に溶けて読めなくなる
-  color-scheme: light;
 
   &[inert] {
     opacity: 0.5;
