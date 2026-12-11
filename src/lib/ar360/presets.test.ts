@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { type Ar360Config, PRESET_IDS, type PresetId, parseAr360Config } from './config';
-import { AMBIENT_DEFAULT_COLORS, ambientOf, PRESETS, presetGuide } from './presets';
+import {
+  AMBIENT_DEFAULT_COLORS,
+  ambientOf,
+  initialKey,
+  PRESETS,
+  type Preset,
+  presetGuide,
+} from './presets';
 
 const base: Ar360Config = {
   title: '展示会',
@@ -73,8 +80,12 @@ describe('PRESETS', () => {
 
   // 新しい型かどうかを初期値で見分ける（docs/specs/preset-research.md の R12）
   it('どの 2 つのプリセットも、初期値（機能・並べ方の型・体験中の画面）が同じではない', () => {
-    const initials = PRESETS.map((p) => JSON.stringify([p.features, p.layout, p.ui]));
+    const initials = PRESETS.map(initialKey);
     expect(new Set(initials).size).toBe(PRESETS.length);
+  });
+
+  it.each(PRESET_IDS)('%s の元にした事例に URL を書かない（画面にそのまま出る）', (id) => {
+    expect(preset(id).examples).not.toMatch(/https?:|www\./);
   });
 
   it.each(PRESET_IDS)('%s の初期値を当てた設定は検証を通る', (id) => {
@@ -144,6 +155,59 @@ describe('PRESETS', () => {
   });
 });
 
+describe('initialKey', () => {
+  const celebration = preset('celebration');
+
+  it('キーの順だけが違う初期値を同じとみなす', () => {
+    const reordered: Preset = {
+      ...celebration,
+      id: 'showcase',
+      features: {
+        ambient: {
+          amount: 'normal',
+          colors: [...AMBIENT_DEFAULT_COLORS.confetti],
+          type: 'confetti',
+        },
+        walking: false,
+        fireworks: true,
+        spatialAudio: true,
+        findGame: false,
+      },
+      ui: {
+        reticle: false,
+        counter: 'none',
+        recenter: 'bottom',
+        sound: 'bottom',
+        viewToggle: 'bottom',
+        compass: 'none',
+      },
+    };
+    expect(initialKey(reordered)).toBe(initialKey(celebration));
+  });
+
+  it('周囲の演出を省いた初期値を「なし」と同じとみなす', () => {
+    const showcase = preset('showcase');
+    const { ambient: _omitted, ...withoutAmbient } = showcase.features;
+    expect(initialKey({ ...showcase, features: withoutAmbient })).toBe(initialKey(showcase));
+  });
+
+  it('機能・並べ方の型・体験中の画面のどれかが違えば別とみなす', () => {
+    expect(initialKey({ ...celebration, layout: 'front' })).not.toBe(initialKey(celebration));
+    expect(
+      initialKey({ ...celebration, features: { ...celebration.features, walking: true } }),
+    ).not.toBe(initialKey(celebration));
+    expect(initialKey({ ...celebration, ui: { ...celebration.ui, compass: 'top' } })).not.toBe(
+      initialKey(celebration),
+    );
+  });
+
+  it('合う目的・元にした事例・note の違いは見ない', () => {
+    expect(
+      initialKey({ ...celebration, purpose: '別の目的', examples: '別の事例', note: undefined }),
+    ).toBe(initialKey(celebration));
+  });
+});
+
 describe('AMBIENT_DEFAULT_COLORS', () => {
   it('種類ごとに 1〜3 色の既定の色を持つ', () => {
     expect(AMBIENT_DEFAULT_COLORS).toEqual({
@@ -172,7 +236,10 @@ describe('presetGuide', () => {
       expect(guide).toContain(p.purpose);
       expect(guide).toContain(p.examples);
     }
+    for (const p of PRESETS) {
+      if (p.note !== undefined) expect(guide).toContain(p.note);
+    }
     expect(guide).toContain('季節を聞き、冬は snow・春は petals・それ以外は sparkle');
-    expect(guide).toContain('その場所の 360 度画像のアップロード');
+    expect(guide).toContain('チャット欄の横の「画像を添付」から送ってもらう');
   });
 });
