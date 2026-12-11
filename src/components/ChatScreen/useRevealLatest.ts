@@ -21,11 +21,29 @@ function headOf(el: HTMLElement, index: number): number {
 }
 
 // ユーザーが自分で動かした印。中身が伸びたときのブラウザの位置の調整（scroll anchoring）と、ユーザーのスクロールは
-// scroll イベントでは区別できないので、入力で判定する。キーは欄の外にフォーカスがあっても欄を動かすので、document で受ける
+// scroll イベントでは区別できないので、入力で判定する
 const POINTER_INPUTS = ['wheel', 'touchstart', 'pointerdown'] as const;
 
 /** smooth: なめらかに送る（途中ならその先を送り直す）・auto: scrollTo で瞬時に・set: scrollTop で瞬時に */
 type Placing = 'smooth' | 'auto' | 'set';
+
+// 欄の外にフォーカスがあってもページや欄をスクロールするキー。キーは document で受ける
+const SCROLL_KEYS = new Set([' ', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+
+/** 文字を入力している要素か。そこで押したキーは入力で、スクロールではない（次のメッセージを打ち始めても送りを止めない） */
+function isTyping(target: EventTarget | undefined): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof Element &&
+      target.closest('[contenteditable=""], [contenteditable="true"]') !== null)
+  );
+}
+
+/** スクロールのキーか。Shadow DOM（質問カード）の中の入力欄は、composedPath で元の要素を見る */
+const isScrollKey = (event: KeyboardEvent) =>
+  SCROLL_KEYS.has(event.key) && !isTyping(event.composedPath()[0]);
 
 /**
  * スクロールする会話の欄で、新しい発言の先頭を見せる（一番下には張り付かない）。
@@ -61,6 +79,8 @@ export function useRevealLatest<T extends HTMLElement>(
       animating.current = behavior === 'smooth';
       if (behavior === 'set') el.scrollTop = top;
       else el.scrollTo({ top, behavior });
+      // 動く先が無い（会話が欄に収まっている・もう着いている）と scroll も scrollend も起きず、送り終えたことを知れない
+      arrived();
     };
     placeRef.current = place;
 
@@ -79,7 +99,10 @@ export function useRevealLatest<T extends HTMLElement>(
       if (Math.abs(el.scrollTop - top) <= 1) animating.current = false;
     };
     for (const input of POINTER_INPUTS) el.addEventListener(input, release, { passive: true });
-    document.addEventListener('keydown', release);
+    const keyed = (event: KeyboardEvent) => {
+      if (isScrollKey(event)) release();
+    };
+    document.addEventListener('keydown', keyed);
     // scrollend の無いブラウザでは、送り先に着いたことを scroll で知る
     el.addEventListener('scroll', arrived, { passive: true });
     el.addEventListener('scrollend', arrived);
@@ -103,7 +126,7 @@ export function useRevealLatest<T extends HTMLElement>(
     observer.current = watcher;
     return () => {
       for (const input of POINTER_INPUTS) el.removeEventListener(input, release);
-      document.removeEventListener('keydown', release);
+      document.removeEventListener('keydown', keyed);
       el.removeEventListener('scroll', arrived);
       el.removeEventListener('scrollend', arrived);
       watcher?.disconnect();

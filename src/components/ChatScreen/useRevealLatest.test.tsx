@@ -321,7 +321,8 @@ describe('useRevealLatest', () => {
       ['ホイール', () => fireEvent.wheel(list())],
       ['タッチ', () => fireEvent.touchStart(list())],
       ['クリック（スクロールバー）', () => fireEvent.pointerDown(list())],
-      ['キー', () => fireEvent.keyDown(document.body, { key: 'PageUp' })],
+      ['スクロールのキー（PageUp）', () => fireEvent.keyDown(document.body, { key: 'PageUp' })],
+      ['スクロールのキー（Space）', () => fireEvent.keyDown(document.body, { key: ' ' })],
     ])('%s で操作したら見せる先を手放し、その後は中身が伸びても動かさない', (_, operate) => {
       box.scrollHeight = 1800;
       render(<List mine={ai(10)} />);
@@ -332,6 +333,65 @@ describe('useRevealLatest', () => {
       resize.fire();
       expect(box.scrollTop).toBe(300);
       expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['文字のキー', 'a', () => document.body],
+      ['入力欄での Space', ' ', () => document.body.appendChild(document.createElement('input'))],
+      [
+        'テキストエリアでの PageUp',
+        'PageUp',
+        () => document.body.appendChild(document.createElement('textarea')),
+      ],
+      [
+        '編集できる要素での ArrowUp',
+        'ArrowUp',
+        () => {
+          const div = document.body.appendChild(document.createElement('div'));
+          div.setAttribute('contenteditable', 'true');
+          return div;
+        },
+      ],
+    ])('%s は操作とみなさず、なめらかな送りを止めない', (_, key, at) => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      box.scrollTop = 450;
+      fireEvent.keyDown(at(), { key });
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      // 見せる先を保っている
+      fireEvent(list(), new Event('scrollend'));
+      grow(2400);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
+    });
+
+    it('Shadow DOM の中の入力欄で打ったキーも、入力として扱う', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      const host = document.body.appendChild(document.createElement('div'));
+      const input = host
+        .attachShadow({ mode: 'open' })
+        .appendChild(document.createElement('input'));
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }),
+      );
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('位置が動かない送り（会話が欄に収まっている）は、送り終えたとみなす', () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      box.scrollHeight = 300;
+      const { rerender } = render(<List mine={[]} />);
+      rerender(<List mine={ai(1)} />);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'smooth' });
+      now.mockReturnValue(11_001);
+      box.clientHeight = 250;
+      box.scrollHeight = 350;
+      resize.fire();
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      fireEvent.wheel(list());
+      expect(scrollTo).toHaveBeenCalledTimes(1);
     });
 
     it('なめらかに送っている途中に操作したら、その場で送りを止める', () => {
