@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 
 export const REVIEW_MESSAGE =
-  'PR を作りました。CLAUDE.md の開発の流れ「PR 後のコードレビュー」のとおり、最後の確認として、ユーザーに確かめずに `/code-review high`（対象はこの PR の差分）を 1 回実行してください。重大な指摘（important）が出たら直して push し、0 になるまで流し直してください。0 になるまでドラフトを外さないでください。';
+  'PR を作りました。CLAUDE.md の開発の流れ「PR 後のコードレビュー」のとおり、最後の確認として、ユーザーに確かめずに `/code-review high`（対象はこの PR の差分）を 1 回実行してください。重大な指摘（important）が出たら直し、検証 → 修正の差分だけのレビュー（`/code-review high {修正前の SHA}..HEAD`。important が 0 になるまで）→ 直した所に関係する QA 項目と P0 → push の順に進めてください。important が 0 になるまでドラフトを外さないでください。';
 
 const PULLS_ENDPOINT = /^\/?repos\/[^/]+\/[^/]+\/pulls$/;
 // gh api は本文のフィールドがあると、-X を省いても POST で送る
