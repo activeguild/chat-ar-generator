@@ -111,7 +111,8 @@ describe('buildQuestionMessages', () => {
     ]);
     expect(JSON.stringify(update)).not.toContain('元にした事例');
     const seasonal = PRESETS.find((p) => p.id === 'seasonal');
-    expect(JSON.stringify(update)).not.toContain(seasonal?.examples);
+    expect(seasonal?.examples).toEqual(expect.any(String));
+    expect(JSON.stringify(update)).not.toContain(String(seasonal?.examples));
   });
 
   it('自由記述を許さないなら記述欄を出さない', () => {
