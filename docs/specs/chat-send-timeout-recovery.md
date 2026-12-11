@@ -1,7 +1,7 @@
 # 送信が時間切れになった後も、サーバーが保存した返答を出す
 
 - 状態: 確定
-- 依頼: 2026-12-10・ユーザーの依頼（チャットの最新への送りの QA で見つかり、範囲外にした件。その仕様書 `chat-scroll-to-latest.md` は別ブランチ `claude/friendly-pasteur-218gqh` にあり、まだ main に入っていない。その決定事項 13）
+- 依頼: 2026-12-10・ユーザーの依頼（チャットの最新への送りの QA で見つかり、範囲外にした件。[`chat-scroll-to-latest.md`](./chat-scroll-to-latest.md) の決定事項 13）
 - 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/37
 
 ## 背景・目的
