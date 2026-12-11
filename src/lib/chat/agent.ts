@@ -96,10 +96,17 @@ export function uploadNotice(image: UploadedImage): string {
   return `画像（${image.width}×${image.height}）をアップロードしました`;
 }
 
-/** 画像のカードからアップロードしたときの、Claude への回答。360 度背景のカードでは 2:1 かどうかも伝える */
+/**
+ * 画像のカードからアップロードしたときの、Claude への回答。360 度背景のカードでは 2:1 かどうかも伝え、
+ * 2:1 でなければ同意を得るまで使わせない（「ゆがむ」と伝えた直後に「使って」と指示すると、指示のほうに従われる）
+ */
 export function uploadAnswer(image: UploadedImage, purpose: ImagePurpose): string {
-  const shape = purpose === 'background' ? shapeNote(image) : '';
-  return `画像がアップロードされました（ファイル名 ${image.file}、${image.width}×${image.height}）。${shape}この質問の用途に、file に "${image.file}" を指定して使ってください。`;
+  const { file, width, height } = image;
+  const head = `画像がアップロードされました（ファイル名 ${file}、${width}×${height}）。`;
+  const use = `この質問の用途に、file に "${file}" を指定して使ってください。`;
+  if (purpose === 'lp') return `${head}${use}`;
+  if (width === height * 2) return `${head}${shapeNote(image)}${use}`;
+  return `${head}${shapeNote(image)}ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "${file}" を指定してください（同意の前は set_ar_config で使わない）。`;
 }
 
 /** 画像のカードからアップロードしたときの、吹き出しと質問の回答に出す文 */

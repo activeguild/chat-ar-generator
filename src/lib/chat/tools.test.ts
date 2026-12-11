@@ -67,7 +67,7 @@ describe('TOOLS', () => {
               type: 'string',
               enum: ['lp', 'background'],
               description:
-                '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）',
+                '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）',
             },
             questions: {
               type: 'array',
@@ -518,7 +518,7 @@ describe('prompt の LP と画像', () => {
       'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白）を好きな順に並べて組みます',
     );
     expect(SYSTEM_PROMPT).toContain(
-      'LP に画像・ロゴ・背景の画像を使うときは、ask_user を image: true・purpose: "lp" で呼んで画像のアップロードのカードを出す',
+      'LP に画像・ロゴ・LP の背景の画像を使うときは、ask_user を image: true・purpose: "lp" で呼んで画像のアップロードのカードを出す',
     );
   });
 

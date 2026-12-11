@@ -8,6 +8,9 @@ import { SKIP_IMAGE } from './a2ui';
 const color = { type: 'string', description: '#RRGGBB' };
 
 // まとめた質問の説明。API の経路（JSON Schema）と Claude Code の経路（zod の describe）で同じ文を使う
+const PURPOSE_DESCRIPTION =
+  '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）';
+
 const PART_DESCRIPTIONS = {
   questions:
     'まとめた質問（2〜4 個、見出しは重ねない）。使うときは text を前置きの文にし、options を空、multiple と allowText を false にする。各質問は選択肢か自由記述のどちらかが要る',
@@ -55,8 +58,7 @@ export const TOOLS: BetaTool[] = [
         purpose: {
           type: 'string',
           enum: ['lp', 'background'],
-          description:
-            '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）',
+          description: PURPOSE_DESCRIPTION,
         },
         questions: {
           type: 'array',
@@ -357,7 +359,7 @@ export const QuestionInput = z.object({
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean().optional(),
-  purpose: z.enum(['lp', 'background']).optional(),
+  purpose: z.enum(['lp', 'background']).optional().describe(PURPOSE_DESCRIPTION),
   questions: z
     .array(
       z.object({

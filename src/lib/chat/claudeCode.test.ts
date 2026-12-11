@@ -490,7 +490,7 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingQuestion).toMatchObject({ image: true, purpose: 'background' });
   });
 
-  it('ask_user の道具の形に、API の経路と同じまとめた質問の項目ごとの説明を付ける', async () => {
+  it('ask_user の道具の形に、API の経路と同じ画像の用途・まとめた質問の項目ごとの説明を付ける', async () => {
     const { sdk, calls } = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     const askUser = calls[0]?.options.mcpServers.ar.tools.find((t) => t.name === 'ask_user');
@@ -506,6 +506,9 @@ describe('runClaudeCodeTurn', () => {
       };
     };
     expect(questions.description).toBe(schema.properties.questions.description);
+    const purpose = schema as unknown as { properties: { purpose: { description: string } } };
+    const shape = askUser?.shape as Record<string, z.ZodTypeAny>;
+    expect(shape.purpose?.description).toBe(purpose.properties.purpose.description);
     const items = questions.unwrap().element.shape;
     for (const key of ['label', 'text', 'options', 'multiple', 'allowText']) {
       expect(items[key]?.description).toBe(
@@ -719,7 +722,7 @@ describe('runClaudeCodeTurn', () => {
     const image = { file: 'image-2.jpg', width: 4000, height: 3000, bytes: 6 * 1024 * 1024 };
     await runClaudeCodeTurn(cardAsked, { kind: 'upload', image, questionId: 'q1' }, deps(sdk));
     expect(calls[0]?.prompt).toBe(
-      '質問「時間帯は？」への回答: 画像がアップロードされました（ファイル名 image-2.jpg、4000×3000）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。この質問の用途に、file に "image-2.jpg" を指定して使ってください。',
+      '質問「時間帯は？」への回答: 画像がアップロードされました（ファイル名 image-2.jpg、4000×3000）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "image-2.jpg" を指定してください（同意の前は set_ar_config で使わない）。',
     );
   });
 

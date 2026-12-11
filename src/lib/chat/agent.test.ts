@@ -578,7 +578,7 @@ describe('runTurn', () => {
   it('カードの回答の文は用途で変わる（LP は 2:1 かどうかを書かない）', () => {
     const wide = { file: 'image-3.jpg', width: 4000, height: 3000, bytes: 1000 };
     expect(uploadAnswer(wide, 'background')).toBe(
-      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。この質問の用途に、file に "image-3.jpg" を指定して使ってください。',
+      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "image-3.jpg" を指定してください（同意の前は set_ar_config で使わない）。',
     );
     expect(uploadAnswer({ ...wide, width: 4001, height: 2000 }, 'background')).toContain(
       '2:1 ではない',
