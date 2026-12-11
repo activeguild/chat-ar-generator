@@ -207,6 +207,16 @@ describe('useRevealLatest', () => {
       expect(box.scrollTop).toBe(900);
     });
 
+    it('たたんでいる間に項目が足されても、開いたら最後の項目の先頭を瞬時に出す', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      collapse();
+      rerender(<List mine={[...ai(5), true, false, false]} />);
+      expand();
+      // 最後の項目（7 番目）の先頭
+      expect(box.scrollTop).toBe(700);
+    });
+
     it('たたんだまま会話が 0 項目で開いても何もしない', () => {
       box.hidden = true;
       render(<List mine={[]} />);
