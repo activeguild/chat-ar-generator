@@ -1,7 +1,13 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Ar360Config, parseAr360Config } from '../ar360/config';
-import { IMAGE_MESSAGES, type ImageLimits, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../ar360/images';
+import {
+  cardPurpose,
+  IMAGE_MESSAGES,
+  type ImageLimits,
+  LP_IMAGE_LIMITS,
+  UPLOAD_LIMITS,
+} from '../ar360/images';
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, imageError, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
@@ -13,7 +19,7 @@ import {
   ProjectUnreadableError,
   toData,
 } from '../projects/store';
-import type { ClaudeBackend, ProjectView, UploadedImage } from '../projects/types';
+import type { ClaudeBackend, ImagePurpose, ProjectView, UploadedImage } from '../projects/types';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -28,9 +34,6 @@ export const SERVICE_MESSAGES = {
   notPublished: 'まだ設定を書き出していません',
   staleEdit: '編集中に設定が変わりました。開き直してください',
 } as const;
-
-/** 画像の使い道。lp = LP の画像（5 MB・4096×4096 まで）、background = 360 度背景（10 MB・8192×4096 まで） */
-export type ImagePurpose = 'lp' | 'background';
 
 /** 編集画面の「確定」。baseVersion は編集を始めたときの書き出しの版、config は未検証の設定 */
 export type EditRequest = { target: EditTarget; baseVersion: number; config: unknown };
@@ -204,7 +207,7 @@ export function createProjectService(options: ServiceOptions) {
     },
 
     /**
-     * 画像を保存し、Claude に伝える。questionId は画像のカードから送ったときの質問の ID（LP の上限で受け付ける）。
+     * 画像を保存し、Claude に伝える。questionId は画像のカードから送ったときの質問の ID（カードの用途の上限で受け付ける）。
      * チャット欄の「画像を添付」からなら null（360 度背景の上限で受け付け、用途は Claude が聞く）
      */
     upload(
@@ -216,14 +219,16 @@ export function createProjectService(options: ServiceOptions) {
         const loaded = await loadForTurn(id);
         if (!loaded.ok) return loaded;
         const record = loaded.value;
+        let purpose: ImagePurpose = 'background';
         // 古いタブのカードから送られた画像は、保存する前に断る（使われない画像を残さない）
         if (questionId !== null) {
           const question = record.pendingQuestion;
           if (question === null || question.id !== questionId || !question.image) {
             return { ok: false, status: 400, error: SERVICE_MESSAGES.staleQuestion };
           }
+          purpose = cardPurpose(question);
         }
-        const saved = await saveImage(record, data, questionId !== null ? 'lp' : 'background');
+        const saved = await saveImage(record, data, purpose);
         if (!saved.ok) return saved;
         const { image, uploads } = saved.value;
         const project = await advance(

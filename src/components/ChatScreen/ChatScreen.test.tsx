@@ -898,6 +898,36 @@ describe('ChatScreen', () => {
       expect(MAX_LP_IMAGE_BYTES).toBe(5 * 1024 * 1024);
     });
 
+    it('360 度背景のカードは背景の上限（10 MB）で確かめ、LP の上限を超える画像も送る', async () => {
+      const background: Question = {
+        ...card,
+        text: '360 度の写真を選んでください',
+        purpose: 'background',
+      };
+      const backgroundAsked = project({
+        pendingQuestion: background,
+        timeline: [{ kind: 'question', question: background, answer: null }],
+      });
+      vi.mocked(fetchProject).mockResolvedValue(backgroundAsked);
+      vi.mocked(uploadImage).mockResolvedValue(backgroundAsked);
+      render(<ChatScreen projectId="p1" />);
+      const input = await screen.findByLabelText('依頼された画像');
+      const big = new File(['a'], 'big.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+      await userEvent.upload(input, big);
+      expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
+        applyAccept: false,
+      });
+      expect(uploadImage).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
+      const photo = new File(['a'], 'photo.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(photo, 'size', { value: MAX_UPLOAD_BYTES });
+      await userEvent.upload(input, photo);
+      expect(uploadImage).toHaveBeenCalledWith('p1', photo, 'toolu_card');
+    });
+
     it('返答待ちのあいだはカードを押せない', async () => {
       vi.mocked(fetchProject).mockResolvedValue({ ...asked, waiting: true });
       render(<ChatScreen projectId="p1" />);

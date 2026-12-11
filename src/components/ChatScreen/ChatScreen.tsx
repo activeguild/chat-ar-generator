@@ -13,15 +13,25 @@ import {
 } from '../../lib/api/projects';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { sameConfig } from '../../lib/ar360/editing';
-import { IMAGE_MESSAGES, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../../lib/ar360/images';
+import {
+  cardPurpose,
+  IMAGE_MESSAGES,
+  LP_IMAGE_LIMITS,
+  UPLOAD_LIMITS,
+} from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
-import type { ProjectView, TimelineItem, UploadedImage } from '../../lib/projects/types';
+import type {
+  ImagePurpose,
+  ProjectView,
+  Question,
+  TimelineItem,
+  UploadedImage,
+} from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { ImageCard } from '../ImageCard/ImageCard';
-import type { ImagePurpose } from '../ImagePicker/ImagePicker';
 import { Mascot } from '../Mascot/Mascot';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
@@ -262,17 +272,17 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     void send({ kind: 'answer', ...answer });
   };
 
-  /** 画像を送る。questionId は画像のカードから送るときの質問の ID（LP の上限で確かめる） */
-  const upload = (file: File, questionId: string | null) => {
-    const card = questionId !== null;
+  /** 画像を送る。card は画像のカードから送るときの質問（カードの用途の上限で確かめる）。チャット欄からなら null */
+  const upload = (file: File, card: Question | null) => {
+    const lp = card !== null && cardPurpose(card) === 'lp';
     // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
     const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
-    if (file.size > (card ? MAX_LP_IMAGE_BYTES : MAX_UPLOAD_BYTES) || knownBad) {
-      setError(card ? LP_BAD_IMAGE : BAD_IMAGE);
+    if (file.size > (lp ? MAX_LP_IMAGE_BYTES : MAX_UPLOAD_BYTES) || knownBad) {
+      setError(lp ? LP_BAD_IMAGE : BAD_IMAGE);
       return;
     }
     void run(async () => {
-      setProject(await uploadImage(projectId, file, questionId));
+      setProject(await uploadImage(projectId, file, card?.id ?? null));
     });
   };
 
@@ -390,7 +400,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                             <ImageCard
                               question={pending}
                               disabled={locked}
-                              onFile={(file) => upload(file, pending.id)}
+                              onFile={(file) => upload(file, pending)}
                               onSkip={() =>
                                 void send({
                                   kind: 'answer',

@@ -37,6 +37,7 @@ const QuestionSchema = z.object({
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean(),
+  purpose: z.enum(['lp', 'background']).optional(),
   // Claude から受け付けるときと同じ形（2〜4 個・見出し 1〜20 文字で、改行・コロンを含まず重ならない）。外れたものは答えられないカードになる
   parts: z
     .array(

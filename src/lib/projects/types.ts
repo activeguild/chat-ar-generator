@@ -11,6 +11,9 @@ export type QuestionPart = {
   allowText: boolean;
 };
 
+/** 画像の使い道: lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 まで）、background = 360 度背景（10 MB・8192×4096 まで） */
+export type ImagePurpose = 'lp' | 'background';
+
 export type Question = {
   id: string;
   /** まとめた質問（parts がある）では前置きの文 */
@@ -20,6 +23,8 @@ export type Question = {
   allowText: boolean;
   /** 画像のアップロードのカードとして出す（選択肢は「画像を使わない」だけ） */
   image: boolean;
+  /** 画像のカードの用途。無いもの（用途を持つ前に保存したカード）は LP として扱う */
+  purpose?: ImagePurpose;
   /** まとめた質問（2〜4 個）。このときは options が空で、multiple・allowText・image は false */
   parts?: QuestionPart[];
 };

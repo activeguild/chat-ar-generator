@@ -1,7 +1,7 @@
 import type { ImageResponse } from '../../../../../lib/projects/requests';
+import type { ImagePurpose } from '../../../../../lib/projects/types';
 import { errorResponse, resultResponse } from '../../../../../lib/server/http';
 import { projectService } from '../../../../../lib/server/instance';
-import type { ImagePurpose } from '../../../../../lib/server/projectService';
 
 export const dynamic = 'force-dynamic';
 

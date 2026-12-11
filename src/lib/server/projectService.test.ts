@@ -8,6 +8,7 @@ import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import type { Ar360Config } from '../ar360/config';
 import { UPLOAD_LIMITS } from '../ar360/images';
 import type { AgentDeps } from '../chat/agent';
+import { BAD_QUESTION } from '../chat/tools';
 import { createProjectStore } from '../projects/store';
 import {
   createProjectService,
@@ -660,12 +661,12 @@ describe('projectService', () => {
   });
 
   describe('画像のカードからのアップロード', () => {
-    const card = (questionId = 'toolu_card') =>
+    const card = (purpose: 'lp' | 'background' = 'lp') =>
       reply(
         [
           {
             type: 'tool_use',
-            id: questionId,
+            id: 'toolu_card',
             name: 'ask_user',
             input: {
               text: 'ロゴを選んでください',
@@ -673,6 +674,7 @@ describe('projectService', () => {
               multiple: false,
               allowText: false,
               image: true,
+              purpose,
             },
           },
         ],
@@ -685,9 +687,9 @@ describe('projectService', () => {
     };
     const assets = (id: string) => join(root, 'data', 'projects', id, 'assets');
 
-    async function asked(): Promise<string> {
+    async function asked(purpose: 'lp' | 'background' = 'lp'): Promise<string> {
       const { id } = await service.create();
-      createMessage.mockResolvedValueOnce(card());
+      createMessage.mockResolvedValueOnce(card(purpose));
       await service.send(id, { kind: 'start' });
       return id;
     }
@@ -726,6 +728,91 @@ describe('projectService', () => {
       expect((await service.upload(id, png(4096, 4096, 5 * 1024 * 1024), 'toolu_card')).ok).toBe(
         true,
       );
+    });
+
+    it('360 度背景のカードは背景の上限（10 MB・8192×4096）で受け付け、2:1 かどうかを伝える', async () => {
+      const id = await asked('background');
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: '背景にしました' }]));
+      const photo = png(5376, 2688, 6 * 1024 * 1024);
+      const result = await service.upload(id, photo, 'toolu_card');
+      expect(result.ok && result.value.project.uploads).toEqual([
+        { file: 'image-1.png', width: 5376, height: 2688, bytes: photo.length },
+      ]);
+      expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 'toolu_card',
+            content: expect.stringContaining('横:縦が 2:1 なので 360 度背景に使えます。'),
+          },
+        ],
+      });
+      expect(await readFile(join(assets(id), 'image-1.png'))).toEqual(photo);
+    });
+
+    it('360 度背景のカードでも、背景の上限を超える画像は保存しない', async () => {
+      const id = await asked('background');
+      const bad = { ok: false, status: 400, error: SERVICE_MESSAGES.badImage };
+      const large = { ok: false, status: 400, error: '画像は 8192×4096 画素以下にしてください' };
+      expect(await service.upload(id, png(8193, 100), 'toolu_card')).toEqual(large);
+      expect(await service.upload(id, png(100, 4097), 'toolu_card')).toEqual(large);
+      expect(await service.upload(id, png(2, 1, 10 * 1024 * 1024 + 1), 'toolu_card')).toEqual(bad);
+      expect(await service.upload(id, Buffer.from('GIF89a'), 'toolu_card')).toEqual(bad);
+      expect(await service.upload(id, png(0, 1), 'toolu_card')).toEqual(bad);
+      await expect(readdir(assets(id))).rejects.toThrow();
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: 'はい' }]));
+      const edge = png(8192, 4096, 10 * 1024 * 1024);
+      const result = await service.upload(id, edge, 'toolu_card');
+      expect(result.ok && result.value.project.uploads).toEqual([
+        { file: 'image-1.png', width: 8192, height: 4096, bytes: edge.length },
+      ]);
+      expect(await readFile(join(assets(id), 'image-1.png'))).toEqual(edge);
+      expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 'toolu_card',
+            content:
+              '画像がアップロードされました（ファイル名 image-1.png、8192×4096）。横:縦が 2:1 なので 360 度背景に使えます。この質問の用途に、file に "image-1.png" を指定して使ってください。',
+          },
+        ],
+      });
+    });
+
+    it('用途の無い画像のカード（前に保存したもの）は LP の上限で受け付ける', async () => {
+      const id = await asked();
+      const file = join(root, 'data', 'projects', id, 'project.json');
+      const saved = JSON.parse(await readFile(file, 'utf8'));
+      delete saved.pendingQuestion.purpose;
+      await writeFile(file, JSON.stringify(saved));
+      expect(await service.upload(id, png(5376, 2688), 'toolu_card')).toEqual(lpError);
+    });
+
+    it('用途を書かない画像のカードは出さず、質問の形の誤りとして Claude に返す', async () => {
+      const { id } = await service.create();
+      const missing = card();
+      const input = (missing.content[0] as { input: Record<string, unknown> }).input;
+      delete input.purpose;
+      createMessage
+        .mockResolvedValueOnce(missing)
+        .mockResolvedValueOnce(reply([{ type: 'text', text: '直します' }]));
+      const result = await service.send(id, { kind: 'start' });
+      expect(result.ok && result.value.pendingQuestion).toBeNull();
+      expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
+        content: [
+          { type: 'tool_result', tool_use_id: 'toolu_card', is_error: true, content: BAD_QUESTION },
+        ],
+      });
+    });
+
+    it('出ている画像のカードの用途は、読み直しても画面に返す', async () => {
+      const id = await asked('background');
+      const got = await service.get(id);
+      expect(got.ok && got.value.pendingQuestion?.purpose).toBe('background');
+      expect(got.ok && got.value.timeline.at(-1)).toMatchObject({
+        kind: 'question',
+        question: { purpose: 'background' },
+      });
     });
 
     it('出ていない・画像のカードでない質問への画像は、保存せずに断る', async () => {

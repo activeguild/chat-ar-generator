@@ -541,6 +541,56 @@ describe('runTurn', () => {
     expect(result.pendingQuestion).toBeNull();
   });
 
+  it('360 度背景のカードからのアップロードは、横:縦が 2:1 かどうかも回答で伝える', async () => {
+    const card: Question = {
+      id: 'toolu_q',
+      text: '360 度カメラで撮った写真を選んでください',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+      purpose: 'background',
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const image = { file: 'image-2.jpg', width: 5376, height: 2688, bytes: 6 * 1024 * 1024 };
+    const { deps: d, calls } = deps([message([text('背景にしました')])]);
+    const result = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
+    expect(calls[0]?.messages.at(-1)?.content).toContainEqual({
+      type: 'tool_result',
+      tool_use_id: 'toolu_q',
+      content:
+        '画像がアップロードされました（ファイル名 image-2.jpg、5376×2688）。横:縦が 2:1 なので 360 度背景に使えます。この質問の用途に、file に "image-2.jpg" を指定して使ってください。',
+    });
+    // 2:1 かどうかは Claude にだけ伝え、画面には吹き出し 1 つだけを足す
+    expect(result.timeline).toEqual([
+      {
+        kind: 'question',
+        question: card,
+        answer: '画像をアップロードしました（5376×2688）',
+      },
+      { kind: 'user', text: '画像をアップロードしました（5376×2688）' },
+      { kind: 'assistant', text: '背景にしました' },
+    ]);
+  });
+
+  it('カードの回答の文は用途で変わる（LP は 2:1 かどうかを書かない）', () => {
+    const wide = { file: 'image-3.jpg', width: 4000, height: 3000, bytes: 1000 };
+    expect(uploadAnswer(wide, 'background')).toBe(
+      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "image-3.jpg" を指定してください（同意の前は set_ar_config で使わない）。',
+    );
+    expect(uploadAnswer({ ...wide, width: 4001, height: 2000 }, 'background')).toContain(
+      '2:1 ではない',
+    );
+    expect(uploadAnswer({ ...wide, width: 4000, height: 2000 }, 'background')).toContain(
+      '2:1 なので',
+    );
+    expect(uploadAnswer(wide, 'lp')).toBe(
+      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。この質問の用途に、file に "image-3.jpg" を指定して使ってください。',
+    );
+  });
+
   it('画像のカードでない質問・もう閉じた質問へのアップロードは受け付けない', async () => {
     const image = { file: 'image-2.png', width: 512, height: 512, bytes: 40_000 };
     const { deps: d } = deps([]);
@@ -979,7 +1029,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。',
       },
       {
         type: 'tool_result',
@@ -1293,13 +1343,37 @@ describe('runTurn', () => {
       role: 'user',
       content: [
         { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
-        { type: 'tool_result', tool_use_id: 'toolu_q', content: uploadAnswer(image) },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: uploadAnswer(image, 'lp') },
       ],
     });
     expect(refused.timeline[0]).toEqual({
       kind: 'question',
       question: card,
       answer: '画像をアップロードしました（512×512）',
+    });
+  });
+
+  it('360 度背景のカードへのアップロードの後に断られても、回答は残す', async () => {
+    const card: Question = {
+      id: 'toolu_q',
+      text: '360 度カメラで撮った写真を選んでください',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+      purpose: 'background',
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const image = { file: 'image-1.jpg', width: 5376, height: 2688, bytes: 6 * 1024 * 1024 };
+    base.uploads = [image];
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
+    expect(refused.history.at(-1)?.content).toContainEqual({
+      type: 'tool_result',
+      tool_use_id: 'toolu_q',
+      content: uploadAnswer(image, 'background'),
     });
   });
 

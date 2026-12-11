@@ -386,7 +386,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。',
       isError: true,
       stop: false,
     });
@@ -470,7 +470,37 @@ describe('runClaudeCodeTurn', () => {
     });
   });
 
-  it('ask_user の道具の形に、API の経路と同じまとめた質問の項目ごとの説明を付ける', async () => {
+  it('ask_user の画像のカードに用途が無ければ出さず、出し直させる', async () => {
+    const card = {
+      text: '360 度の写真を選んでください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(await callTool('ask_user', card));
+      results.push(await callTool('ask_user', { ...card, purpose: 'background' }));
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(results[0]).toEqual({ text: BAD_QUESTION, isError: true, stop: false });
+    expect(results[1]).toEqual({
+      text: '質問を画面に出しました。ユーザーの回答は次のメッセージで届きます。',
+      isError: false,
+      stop: true,
+    });
+    const pending = result.pendingQuestion as Question;
+    expect(pending).toEqual({
+      id: pending.id,
+      ...card,
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      purpose: 'background',
+    });
+  });
+
+  it('ask_user の道具の形に、API の経路と同じ画像の用途・まとめた質問の項目ごとの説明を付ける', async () => {
     const { sdk, calls } = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     const askUser = calls[0]?.options.mcpServers.ar.tools.find((t) => t.name === 'ask_user');
@@ -486,6 +516,9 @@ describe('runClaudeCodeTurn', () => {
       };
     };
     expect(questions.description).toBe(schema.properties.questions.description);
+    const purpose = schema as unknown as { properties: { purpose: { description: string } } };
+    const shape = askUser?.shape as Record<string, z.ZodTypeAny>;
+    expect(shape.purpose?.description).toBe(purpose.properties.purpose.description);
     const items = questions.unwrap().element.shape;
     for (const key of ['label', 'text', 'options', 'multiple', 'allowText']) {
       expect(items[key]?.description).toBe(
@@ -680,6 +713,27 @@ describe('runClaudeCodeTurn', () => {
     await expect(
       runClaudeCodeTurn(asked, { kind: 'upload', image, questionId: 'q1' }, deps(sdk)),
     ).rejects.toThrow(new TurnInputError('この質問にはもう答えられません'));
+  });
+
+  it('360 度背景のカードからのアップロードは、横:縦が 2:1 かどうかも回答で送る', async () => {
+    const card: Question = {
+      ...question,
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      allowText: false,
+      image: true,
+      purpose: 'background',
+    };
+    const cardAsked = {
+      ...asked,
+      pendingQuestion: card,
+      timeline: [{ kind: 'question' as const, question: card, answer: null }],
+    };
+    const { sdk, calls } = fakeSdk(() => reply(text('背景にしました'), success));
+    const image = { file: 'image-2.jpg', width: 4000, height: 3000, bytes: 6 * 1024 * 1024 };
+    await runClaudeCodeTurn(cardAsked, { kind: 'upload', image, questionId: 'q1' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(
+      '質問「時間帯は？」への回答: 画像がアップロードされました（ファイル名 image-2.jpg、4000×3000）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "image-2.jpg" を指定してください（同意の前は set_ar_config で使わない）。',
+    );
   });
 
   it('アップロードされていない画像を指した設定は書き出さず、誤りとして返す', async () => {
