@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import { stubResizeObserver } from '../../../test/resizeObserver';
@@ -171,17 +171,150 @@ describe('useRevealLatest', () => {
     });
   });
 
-  describe('張り付かない', () => {
-    it('中身が伸びたり欄の大きさが変わったりしても、こちらから動かさない', () => {
+  describe('見せる先の先頭を上端に保つ', () => {
+    const list = () => screen.getByRole('list', { name: '会話' });
+    /** 中身が伸びた（遅れて描画されるカード・折り返しの増加） */
+    function grow(scrollHeight: number) {
+      box.scrollHeight = scrollHeight;
+      resize.fire();
+    }
+
+    it('開いたときに一番下で止まっていても、中身が伸びたら最後の項目の先頭へ置き直す', () => {
+      render(<List mine={ai(10)} />);
+      expect(box.scrollTop).toBe(700);
+      grow(1800);
+      expect(box.scrollTop).toBe(900);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('欄の大きさが変わっても、見せる先の先頭へ置き直す', () => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      box.scrollTop = 850;
+      box.clientHeight = 250;
+      resize.fire();
+      expect(box.scrollTop).toBe(900);
+    });
+
+    it('会話の欄と各項目（後から足された項目も）の大きさを監視する', () => {
+      const { rerender } = render(<List mine={ai(2)} />);
+      rerender(<List mine={ai(3)} />);
+      expect(resize.observed).toEqual([list(), ...Array.from(list().children)]);
+    });
+
+    it('なめらかに送っている途中に中身が伸びたら、新しい位置へなめらかに送り直す', () => {
+      box.scrollHeight = 1000;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(8)} />);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
+      box.scrollTop = 600;
+      grow(1800);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
+    });
+
+    it('送り終えた（scrollend）後に中身が伸びたら、瞬時に置き直す', () => {
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(8)} />);
+      // 一番下（700）で止まった
+      box.scrollTop = 700;
+      fireEvent(list(), new Event('scrollend'));
+      grow(1800);
+      expect(box.scrollTop).toBe(500);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('scrollend の無いブラウザでも、送り先に着いたら送り終えたとみなす', () => {
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(6)} />);
+      box.scrollTop = 450;
+      fireEvent.scroll(list());
       box.scrollTop = 500;
-      box.scrollHeight = 2400;
-      box.clientHeight = 250;
-      resize.fire();
+      fireEvent.scroll(list());
+      grow(2400);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(box.scrollTop).toBe(500);
+    });
+
+    it('送り先が一番下より下なら、一番下に着いたときに送り終えたとみなす', () => {
+      const { rerender } = render(<List mine={ai(8)} />);
+      // 送り先は 8 番目の先頭 800。一番下は 700
+      rerender(<List mine={ai(9)} />);
+      box.scrollTop = 700;
+      fireEvent.scroll(list());
+      grow(1800);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(box.scrollTop).toBe(800);
+    });
+
+    it('動きを減らす設定では送り終えた扱いにし、伸びたら瞬時に置き直す', () => {
+      stubMatchMedia(true);
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(8)} />);
+      box.scrollTop = 700;
+      grow(1800);
       expect(box.scrollTop).toBe(500);
       expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['ホイール', () => fireEvent.wheel(list())],
+      ['タッチ', () => fireEvent.touchStart(list())],
+      ['クリック（スクロールバー）', () => fireEvent.pointerDown(list())],
+      ['キー', () => fireEvent.keyDown(document.body, { key: 'PageUp' })],
+    ])('%s で操作したら見せる先を手放し、その後は中身が伸びても動かさない', (_, operate) => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      operate();
+      box.scrollTop = 300;
+      grow(2400);
+      box.clientHeight = 250;
+      resize.fire();
+      expect(box.scrollTop).toBe(300);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('なめらかに送っている途中に操作したら、その場で送りを止める', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      box.scrollTop = 450;
+      fireEvent.wheel(list());
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 450, behavior: 'instant' });
+      expect(scrollTo.mock.contexts[1]).toBe(list());
+    });
+
+    it('送り終えた後に操作しても、送りを止める呼び出しはしない', () => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      fireEvent.wheel(list());
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('手放した後に項目が足されたら、その先頭を新しい見せる先にする', () => {
+      const { rerender } = render(<List mine={ai(5)} />);
+      fireEvent.wheel(list());
+      rerender(<List mine={ai(8)} />);
+      box.scrollTop = 700;
+      fireEvent(list(), new Event('scrollend'));
+      grow(1800);
+      expect(box.scrollTop).toBe(500);
+    });
+
+    it('たたんでいる間は置き直さない', () => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      box.scrollTop = 0;
+      collapse();
+      expect(box.scrollTop).toBe(0);
+    });
+
+    it('閉じたら操作の監視をやめる', () => {
+      const remove = vi.spyOn(document, 'removeEventListener');
+      const { unmount } = render(<List mine={ai(2)} />);
+      unmount();
+      expect(remove).toHaveBeenCalledWith('keydown', expect.any(Function));
     });
   });
 
@@ -224,9 +357,8 @@ describe('useRevealLatest', () => {
       expect(box.scrollTop).toBe(0);
     });
 
-    it('会話の欄を監視し、閉じたら監視をやめる', () => {
+    it('閉じたら大きさの監視をやめる', () => {
       const { unmount } = render(<List mine={ai(2)} />);
-      expect(resize.observed).toEqual([screen.getByRole('list', { name: '会話' })]);
       unmount();
       expect(resize.disconnect).toHaveBeenCalledTimes(1);
     });

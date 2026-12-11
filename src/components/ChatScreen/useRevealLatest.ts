@@ -8,44 +8,101 @@ const prefersReducedMotion = () =>
 // display: none（たたんだチャット）の要素は箱を持たない。高さ 0 だけでは、ウィンドウが低くて潰れたときと区別できない
 const isHidden = (el: HTMLElement) => el.getClientRects().length === 0;
 
-/** 会話の欄の index 番目の項目の先頭が、欄の上端に来る scrollTop。項目が無ければ null */
-function headOf(el: HTMLElement, index: number): number | null {
-  const item = el.children[index];
-  if (item === undefined) return null;
+const maxTopOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight;
+
+/** 会話の欄の index 番目の項目の先頭が、欄の上端に来る scrollTop */
+function headOf(el: HTMLElement, index: number): number {
+  const item = el.children[index] as Element;
   return el.scrollTop + item.getBoundingClientRect().top - el.getBoundingClientRect().top;
 }
 
-/** 開いたとき: 最後の項目の先頭を、アニメーションせずに出す。送り先が一番下より下なら、ブラウザが一番下に丸める */
-function showLast(el: HTMLElement) {
-  const top = headOf(el, el.children.length - 1);
-  if (top !== null) el.scrollTop = top;
-}
+// ユーザーが自分で動かした印。中身が伸びたときのブラウザの位置の調整（scroll anchoring）と、ユーザーのスクロールは
+// scroll イベントでは区別できないので、入力で判定する。キーは欄の外にフォーカスがあっても欄を動かすので、document で受ける
+const POINTER_INPUTS = ['wheel', 'touchstart', 'pointerdown'] as const;
+
+/** smooth: なめらかに送る（途中ならその先を送り直す）・auto: scrollTo で瞬時に・set: scrollTop で瞬時に */
+type Placing = 'smooth' | 'auto' | 'set';
 
 /**
- * スクロールする会話の欄で、新しい発言の先頭を 1 回だけ見せる（一番下には張り付かない）。
- * 開いたとき・たたんだチャットを開いたときは、最後の項目の先頭を瞬時に出す。
- * 項目が足されたら、足された最初の AI 側の項目（すべて自分の発言ならその最初）の先頭へなめらかに送る。
- * その後に中身や欄の大きさが変わっても、こちらからは動かさない。
- * mine は各項目が自分の発言か（会話の欄がまだ無いときは null）
+ * スクロールする会話の欄で、新しい発言の先頭を見せる（一番下には張り付かない）。
+ * 開いたとき・たたんだチャットを開いたときは最後の項目、項目が足されたら足された最初の AI 側の項目
+ * （すべて自分の発言ならその最初）を「見せる先」にし、その先頭を欄の上端へ送る（開いたときは瞬時、足されたときはなめらか）。
+ * 見せる先は、ユーザーが自分で操作するまで上端に保つ（遅れて描画されるカード・幅の変化で中身が伸びても置き直す）。
+ * 操作したら手放し、その後はこちらから動かさない。mine は各項目が自分の発言か（会話の欄がまだ無いときは null）
  */
 export function useRevealLatest<T extends HTMLElement>(
   mine: readonly boolean[] | null,
 ): RefObject<T | null> {
   const ref = useRef<T>(null);
   const shown = useRef<number | null>(null);
+  // 見せる先の項目の位置。ユーザーが操作したら null
+  const target = useRef<number | null>(null);
+  // なめらかに送っている途中
+  const animating = useRef(false);
+  const observer = useRef<ResizeObserver | null>(null);
+  // 見せる先の先頭を上端へ置く関数。会話の欄があるときだけある
+  const placeRef = useRef<((behavior: Placing) => void) | null>(null);
 
   const listed = mine !== null;
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!listed || el === null || typeof ResizeObserver === 'undefined') return;
+    if (!listed || el === null) return;
+
+    // 見せる先の先頭を上端へ置く。なめらかに送っている途中なら、新しい位置へ送り直す
+    const place = (behavior: Placing) => {
+      if (target.current === null || isHidden(el)) return;
+      const top = headOf(el, target.current);
+      animating.current = behavior === 'smooth';
+      if (behavior === 'set') el.scrollTop = top;
+      else el.scrollTo({ top, behavior });
+    };
+    placeRef.current = place;
+
+    const release = () => {
+      // Chromium は、こちらが始めたなめらかな送りを、ユーザーのホイールでは止めない
+      if (animating.current) el.scrollTo({ top: el.scrollTop, behavior: 'instant' });
+      animating.current = false;
+      target.current = null;
+    };
+    const arrived = () => {
+      if (target.current === null) return;
+      const top = Math.min(headOf(el, target.current), maxTopOf(el));
+      if (Math.abs(el.scrollTop - top) <= 1) animating.current = false;
+    };
+    const ended = () => {
+      animating.current = false;
+    };
+    for (const input of POINTER_INPUTS) el.addEventListener(input, release, { passive: true });
+    document.addEventListener('keydown', release);
+    // scrollend の無いブラウザでは、送り先に着いたことを scroll で知る
+    el.addEventListener('scroll', arrived, { passive: true });
+    el.addEventListener('scrollend', ended);
+
     let hidden = isHidden(el);
-    const watcher = new ResizeObserver(() => {
-      const shownAgain = hidden && !isHidden(el);
-      hidden = isHidden(el);
-      if (shownAgain) showLast(el);
-    });
-    watcher.observe(el);
-    return () => watcher.disconnect();
+    const watcher =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            const shownAgain = hidden && !isHidden(el);
+            hidden = isHidden(el);
+            if (shownAgain) {
+              // たたんでいたチャットを開いたら、手放していても最後の項目を見せる
+              target.current = el.children.length === 0 ? null : el.children.length - 1;
+              animating.current = false;
+            }
+            place(animating.current ? 'smooth' : 'set');
+          });
+    watcher?.observe(el);
+    observer.current = watcher;
+    return () => {
+      for (const input of POINTER_INPUTS) el.removeEventListener(input, release);
+      document.removeEventListener('keydown', release);
+      el.removeEventListener('scroll', arrived);
+      el.removeEventListener('scrollend', ended);
+      watcher?.disconnect();
+      observer.current = null;
+      placeRef.current = null;
+    };
   }, [listed]);
 
   // 描画の前に位置を決める（開いた直後に一番上が一瞬見えないように）
@@ -54,20 +111,24 @@ export function useRevealLatest<T extends HTMLElement>(
     if (el === null || mine === null) {
       // 会話の欄が消えたら、次に出たときは開いたときとして扱う
       shown.current = null;
+      target.current = null;
+      animating.current = false;
       return;
     }
     const before = shown.current;
     if (before === mine.length) return;
     shown.current = mine.length;
+    for (const item of Array.from(el.children).slice(before ?? 0)) observer.current?.observe(item);
+    if (mine.length === 0) return;
     // 会話は後ろに足すだけで減らない。減ったのは別の会話に変わったときなので、開いたときとして扱う
     if (before === null || mine.length < before) {
-      showLast(el);
+      target.current = mine.length - 1;
+      placeRef.current?.('set');
       return;
     }
     const reply = mine.findIndex((isMine, index) => index >= before && !isMine);
-    const top = headOf(el, reply === -1 ? before : reply) as number;
-    // なめらかに送っている途中でも、新しい送り先で置き換わる
-    el.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    target.current = reply === -1 ? before : reply;
+    placeRef.current?.(prefersReducedMotion() ? 'auto' : 'smooth');
   }, [mine]);
 
   return ref;
