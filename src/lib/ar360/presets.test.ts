@@ -83,9 +83,12 @@ describe('PRESETS', () => {
     expect(new Set(initials).size).toBe(PRESETS.length);
   });
 
-  it.each(PRESET_IDS)('%s の元にした事例に URL を書かない（画面にそのまま出る）', (id) => {
-    expect(preset(id).examples).not.toMatch(/https?:|www\./);
-  });
+  it.each(PRESET_IDS)(
+    '%s の元にした事例に URL を書かない（Claude に渡すため、文に写されるおそれがある）',
+    (id) => {
+      expect(preset(id).examples).not.toMatch(/https?:|www\./);
+    },
+  );
 
   it.each(PRESET_IDS)('%s の初期値を当てた設定は検証を通る', (id) => {
     const result = parseAr360Config(applyPreset(base, id));
