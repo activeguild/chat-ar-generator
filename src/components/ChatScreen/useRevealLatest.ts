@@ -8,8 +8,6 @@ const prefersReducedMotion = () =>
 // display: none（たたんだチャット）の要素は箱を持たない。高さ 0 だけでは、ウィンドウが低くて潰れたときと区別できない
 const isHidden = (el: HTMLElement) => el.getClientRects().length === 0;
 
-const maxTopOf = (el: HTMLElement) => el.scrollHeight - el.clientHeight;
-
 /** 会話の欄の index 番目の項目の先頭が、欄の上端に来る scrollTop */
 function headOf(el: HTMLElement, index: number): number {
   const item = el.children[index] as Element;
@@ -37,7 +35,8 @@ export function useRevealLatest<T extends HTMLElement>(
   const shown = useRef<number | null>(null);
   // 見せる先の項目の位置。ユーザーが操作したら null
   const target = useRef<number | null>(null);
-  // なめらかに送っている途中
+  // なめらかに送り始めて、まだ見せる先の先頭に着いていない。送り先が一番下より下だと、ブラウザは送り先をその時点の一番下に
+  // 切り詰めて止まる。足された項目の中身が後から描画されて伸びたら、その続きもなめらかに送るため、止まっただけでは下ろさない
   const animating = useRef(false);
   const observer = useRef<ResizeObserver | null>(null);
   // 見せる先の先頭を上端へ置く関数。会話の欄があるときだけある
@@ -66,17 +65,13 @@ export function useRevealLatest<T extends HTMLElement>(
     };
     const arrived = () => {
       if (target.current === null) return;
-      const top = Math.min(headOf(el, target.current), maxTopOf(el));
-      if (Math.abs(el.scrollTop - top) <= 1) animating.current = false;
-    };
-    const ended = () => {
-      animating.current = false;
+      if (Math.abs(el.scrollTop - headOf(el, target.current)) <= 1) animating.current = false;
     };
     for (const input of POINTER_INPUTS) el.addEventListener(input, release, { passive: true });
     document.addEventListener('keydown', release);
     // scrollend の無いブラウザでは、送り先に着いたことを scroll で知る
     el.addEventListener('scroll', arrived, { passive: true });
-    el.addEventListener('scrollend', ended);
+    el.addEventListener('scrollend', arrived);
 
     let hidden = isHidden(el);
     const watcher =
@@ -98,7 +93,7 @@ export function useRevealLatest<T extends HTMLElement>(
       for (const input of POINTER_INPUTS) el.removeEventListener(input, release);
       document.removeEventListener('keydown', release);
       el.removeEventListener('scroll', arrived);
-      el.removeEventListener('scrollend', ended);
+      el.removeEventListener('scrollend', arrived);
       watcher?.disconnect();
       observer.current = null;
       placeRef.current = null;

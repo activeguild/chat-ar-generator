@@ -213,15 +213,26 @@ describe('useRevealLatest', () => {
       expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
     });
 
-    it('送り終えた（scrollend）後に中身が伸びたら、瞬時に置き直す', () => {
+    it('見せる先の先頭に着いて送り終えた（scrollend）後に中身が伸びたら、瞬時に置き直す', () => {
+      box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(8)} />);
-      // 一番下（700）で止まった
-      box.scrollTop = 700;
+      box.scrollTop = 500;
       fireEvent(list(), new Event('scrollend'));
-      grow(1800);
+      grow(2400);
       expect(box.scrollTop).toBe(500);
       expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('先頭に着く前に送りが止まった（scrollend）だけなら、中身が伸びたらなめらかに送り直す', () => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(8)} />);
+      box.scrollTop = 450;
+      fireEvent(list(), new Event('scrollend'));
+      grow(2400);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
     });
 
     it('scrollend の無いブラウザでも、送り先に着いたら送り終えたとみなす', () => {
@@ -237,15 +248,18 @@ describe('useRevealLatest', () => {
       expect(box.scrollTop).toBe(500);
     });
 
-    it('送り先が一番下より下なら、一番下に着いたときに送り終えたとみなす', () => {
+    it('送り先が一番下より下で一番下に着いても、中身が伸びたら見せる先の先頭までなめらかに送り続ける', () => {
       const { rerender } = render(<List mine={ai(8)} />);
-      // 送り先は 8 番目の先頭 800。一番下は 700
+      // 送り先は 8 番目の先頭 800。中身がまだ短く、ブラウザは一番下の 700 で送りを止める
       rerender(<List mine={ai(9)} />);
       box.scrollTop = 700;
       fireEvent.scroll(list());
+      fireEvent(list(), new Event('scrollend'));
+      // 足された項目の中身が後から描画されて伸びる
       grow(1800);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-      expect(box.scrollTop).toBe(800);
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: 'smooth' });
+      expect(box.scrollTop).toBe(700);
     });
 
     it('動きを減らす設定では送り終えた扱いにし、伸びたら瞬時に置き直す', () => {
@@ -296,7 +310,7 @@ describe('useRevealLatest', () => {
       const { rerender } = render(<List mine={ai(5)} />);
       fireEvent.wheel(list());
       rerender(<List mine={ai(8)} />);
-      box.scrollTop = 700;
+      box.scrollTop = 500;
       fireEvent(list(), new Event('scrollend'));
       grow(1800);
       expect(box.scrollTop).toBe(500);
