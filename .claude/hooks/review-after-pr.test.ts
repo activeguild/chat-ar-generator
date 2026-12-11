@@ -137,9 +137,9 @@ describe('review-after-pr', () => {
     });
   });
 
-  it('促す内容は、/code-review を high で実行し important が 0 になるまで直すこと', () => {
+  it('促す内容は、PR の前のレビューの後にコードを変えていれば /code-review を high で流し、important が 0 になるまで直すこと', () => {
     expect(REVIEW_MESSAGE).toBe(
-      'PR を作りました。CLAUDE.md の開発の流れ 5 のとおり、ユーザーに確かめずに続けて `/code-review high`（対象はこの PR の差分）を実行してください。重大な指摘（important）は直して push し、0 になるまで流し直してください。0 になるまでドラフトを外さないでください。',
+      'PR を作りました。CLAUDE.md の開発の流れ 6 のとおり、PR を作る前にコードレビューをしていない、または最後の `/code-review` の後にコードを変えた場合は、ユーザーに確かめずに `/code-review high`（対象はこの PR の差分）を実行してください。重大な指摘（important）は直して push し、0 になるまで流し直してください。0 になるまでドラフトを外さないでください。',
     );
   });
 });
