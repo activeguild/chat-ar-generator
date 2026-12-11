@@ -399,9 +399,34 @@ describe('useRevealLatest', () => {
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(6)} />);
       box.scrollTop = 450;
-      fireEvent.wheel(list());
+      fireEvent.touchStart(list());
       expect(scrollTo).toHaveBeenLastCalledWith({ top: 450, behavior: 'instant' });
       expect(scrollTo.mock.contexts[1]).toBe(list());
+    });
+
+    it.each([
+      ['ピクセル', 0, -300, 150],
+      ['行', 1, -3, 330],
+      ['ページ', 2, -1, 150],
+    ])(
+      'なめらかに送っている途中のホイール（%s単位）は、ブラウザに任せずに受け止め、送りを止めてホイールの分だけ動かす',
+      (_, deltaMode, deltaY, top) => {
+        box.scrollHeight = 1800;
+        const { rerender } = render(<List mine={ai(5)} />);
+        rerender(<List mine={ai(6)} />);
+        box.scrollTop = 450;
+        // fireEvent は、preventDefault されたら false を返す
+        expect(fireEvent.wheel(list(), { deltaY, deltaMode })).toBe(false);
+        expect(scrollTo).toHaveBeenCalledTimes(2);
+        expect(scrollTo).toHaveBeenLastCalledWith({ top, behavior: 'instant' });
+      },
+    );
+
+    it('送り終えた後のホイールは、ブラウザに任せる', () => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      expect(fireEvent.wheel(list(), { deltaY: -300 })).toBe(true);
+      expect(scrollTo).not.toHaveBeenCalled();
     });
 
     it('送り終えた後に操作しても、送りを止める呼び出しはしない', () => {

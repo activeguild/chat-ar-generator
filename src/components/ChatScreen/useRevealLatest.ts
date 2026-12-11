@@ -22,7 +22,10 @@ function headOf(el: HTMLElement, index: number): number {
 
 // ユーザーが自分で動かした印。中身が伸びたときのブラウザの位置の調整（scroll anchoring）と、ユーザーのスクロールは
 // scroll イベントでは区別できないので、入力で判定する
-const POINTER_INPUTS = ['wheel', 'touchstart', 'pointerdown'] as const;
+const POINTER_INPUTS = ['touchstart', 'pointerdown'] as const;
+
+// WheelEvent.deltaMode が行単位（DOM_DELTA_LINE）のときの 1 行の高さ。ブラウザごとに違うので、おおよその値
+const WHEEL_LINE_PX = 40;
 
 /** smooth: なめらかに送る（途中ならその先を送り直す）・auto: scrollTo で瞬時に・set: scrollTop で瞬時に */
 type Placing = 'smooth' | 'auto' | 'set';
@@ -99,6 +102,21 @@ export function useRevealLatest<T extends HTMLElement>(
       if (Math.abs(el.scrollTop - top) <= 1) animating.current = false;
     };
     for (const input of POINTER_INPUTS) el.addEventListener(input, release, { passive: true });
+    // なめらかに送っている途中のホイールは、ブラウザに任せない。Chromium はこちらの送りをホイールで止めず、
+    // release の instant の scrollTo で止めると、まだ反映されていないホイールの移動まで打ち消すことがある（QA で約 3 割）。
+    // ホイールを受け止め、送りを止めるのと同時にホイールの分だけこちらで動かす
+    const wheeled = (event: WheelEvent) => {
+      if (!animating.current) {
+        release();
+        return;
+      }
+      event.preventDefault();
+      const unit = [1, WHEEL_LINE_PX, el.clientHeight][event.deltaMode] as number;
+      animating.current = false;
+      target.current = null;
+      el.scrollTo({ top: el.scrollTop + event.deltaY * unit, behavior: 'instant' });
+    };
+    el.addEventListener('wheel', wheeled, { passive: false });
     const keyed = (event: KeyboardEvent) => {
       if (isScrollKey(event)) release();
     };
@@ -126,6 +144,7 @@ export function useRevealLatest<T extends HTMLElement>(
     observer.current = watcher;
     return () => {
       for (const input of POINTER_INPUTS) el.removeEventListener(input, release);
+      el.removeEventListener('wheel', wheeled);
       document.removeEventListener('keydown', keyed);
       el.removeEventListener('scroll', arrived);
       el.removeEventListener('scrollend', arrived);
