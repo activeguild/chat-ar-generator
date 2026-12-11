@@ -761,9 +761,22 @@ describe('projectService', () => {
       expect(await service.upload(id, png(0, 1), 'toolu_card')).toEqual(bad);
       await expect(readdir(assets(id))).rejects.toThrow();
       createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: 'はい' }]));
-      expect((await service.upload(id, png(8192, 4096, 10 * 1024 * 1024), 'toolu_card')).ok).toBe(
-        true,
-      );
+      const edge = png(8192, 4096, 10 * 1024 * 1024);
+      const result = await service.upload(id, edge, 'toolu_card');
+      expect(result.ok && result.value.project.uploads).toEqual([
+        { file: 'image-1.png', width: 8192, height: 4096, bytes: edge.length },
+      ]);
+      expect(await readFile(join(assets(id), 'image-1.png'))).toEqual(edge);
+      expect(createMessage.mock.calls[1]?.[0].messages[2]).toMatchObject({
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 'toolu_card',
+            content:
+              '画像がアップロードされました（ファイル名 image-1.png、8192×4096）。横:縦が 2:1 なので 360 度背景に使えます。この質問の用途に、file に "image-1.png" を指定して使ってください。',
+          },
+        ],
+      });
     });
 
     it('用途の無い画像のカード（前に保存したもの）は LP の上限で受け付ける', async () => {

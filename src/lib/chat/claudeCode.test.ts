@@ -486,8 +486,18 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({ text: BAD_QUESTION, isError: true, stop: false });
-    expect(results[1]?.isError).toBe(false);
-    expect(result.pendingQuestion).toMatchObject({ image: true, purpose: 'background' });
+    expect(results[1]).toEqual({
+      text: '質問を画面に出しました。ユーザーの回答は次のメッセージで届きます。',
+      isError: false,
+      stop: true,
+    });
+    const pending = result.pendingQuestion as Question;
+    expect(pending).toEqual({
+      id: pending.id,
+      ...card,
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      purpose: 'background',
+    });
   });
 
   it('ask_user の道具の形に、API の経路と同じ画像の用途・まとめた質問の項目ごとの説明を付ける', async () => {
