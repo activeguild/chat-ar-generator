@@ -267,7 +267,11 @@ describe('まとめた質問', () => {
         part('雰囲気'),
       ],
     };
-    expect(JSON.stringify(buildQuestionMessages(withPresetValues))).not.toContain('元にした事例');
+    const json = JSON.stringify(buildQuestionMessages(withPresetValues));
+    expect(json).not.toContain('元にした事例');
+    const seasonal = PRESETS.find((p) => p.id === 'seasonal');
+    expect(seasonal?.examples).toEqual(expect.any(String));
+    expect(json).not.toContain(String(seasonal?.examples));
   });
 
   it('前置き・質問ごとの見出し・質問文・選択肢・記述欄・送信ボタン 1 つを並べる', () => {
