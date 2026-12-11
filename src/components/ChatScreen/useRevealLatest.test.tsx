@@ -393,6 +393,35 @@ describe('useRevealLatest', () => {
       expect(box.scrollTop).toBe(900);
     });
 
+    it.each([
+      [
+        'Shadow DOM（質問カード）の中のボタンでの PageDown',
+        'PageDown',
+        (item: Element) => {
+          const host = item.appendChild(document.createElement('div'));
+          return host.attachShadow({ mode: 'open' }).appendChild(document.createElement('button'));
+        },
+      ],
+      [
+        '会話の欄の中のチェックボックスでの PageUp',
+        'PageUp',
+        (item: Element) => {
+          const check = item.appendChild(document.createElement('input'));
+          check.type = 'checkbox';
+          return check;
+        },
+      ],
+    ])('%s は会話の欄を動かすので、見せる先を手放す', (_, key, at) => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      at(list().children[0] as Element).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, composed: true }),
+      );
+      box.scrollTop = 300;
+      grow(2400);
+      expect(box.scrollTop).toBe(300);
+    });
+
     it('Shadow DOM の中の入力欄で打ったキーも、入力として扱う', () => {
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
@@ -454,12 +483,16 @@ describe('useRevealLatest', () => {
       ['Ctrl を押したホイール（拡大縮小）', { deltaY: -300, ctrlKey: true }],
       ['横のホイール', { deltaX: 300, deltaY: 10 }],
     ])('なめらかに送っている途中の%sは、ブラウザに任せ、送りだけ止める', (_, init) => {
+      vi.spyOn(performance, 'now').mockReturnValue(10_000);
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(6)} />);
       box.scrollTop = 450;
       expect(fireEvent.wheel(list(), init)).toBe(true);
       expect(scrollTo).toHaveBeenLastCalledWith({ top: 450, behavior: 'instant' });
+      // 操作ではないので見せる先は保ち、中身が伸びたら送り直す
+      grow(2400);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
     });
 
     it.each([

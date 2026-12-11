@@ -33,10 +33,26 @@ type Placing = 'smooth' | 'auto' | 'set';
 // 欄の外にフォーカスがあってもページや欄をスクロールするキー。キーは document で受ける
 const SCROLL_KEYS = new Set([' ', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
+// 文字を打つ input の type。チェックボックス・ラジオ・ボタンなどでの PageUp などは欄をスクロールする
+const TEXT_INPUT_TYPES = new Set([
+  'text',
+  'search',
+  'email',
+  'url',
+  'tel',
+  'password',
+  'number',
+  'date',
+  'datetime-local',
+  'month',
+  'week',
+  'time',
+]);
+
 /** 文字を入力している要素か。そこで押したキーは入力で、スクロールではない（次のメッセージを打ち始めても送りを止めない） */
 function isTyping(target: EventTarget | undefined): boolean {
   return (
-    target instanceof HTMLInputElement ||
+    (target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type)) ||
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement ||
     (target instanceof Element &&
@@ -51,13 +67,15 @@ function isTyping(target: EventTarget | undefined): boolean {
  * 欄の外のボタンでの Space などは欄を動かさない。Shadow DOM（質問カード）の中は、composedPath で元の要素を見る
  */
 function scrollsList(event: KeyboardEvent, el: HTMLElement): boolean {
-  const origin = event.composedPath()[0];
+  const path = event.composedPath();
+  const origin = path[0];
   if (!SCROLL_KEYS.has(event.key) || isTyping(origin)) return false;
   return (
     origin === document.body ||
     origin === document.documentElement ||
     origin === document ||
-    (origin instanceof Node && el.contains(origin))
+    // contains は Shadow DOM の中を見ないので、イベントの経路に欄があるかで見る
+    path.includes(el)
   );
 }
 
@@ -96,8 +114,9 @@ export function useRevealLatest<T extends HTMLElement>(
     // instant の scrollTo で止めると、まだ反映されていないホイールの移動まで打ち消すことがある。
     // ホイールを受け止め、送りを止めるのと同時にホイールの分だけこちらで動かす
     const wheeledWhileAnimating = (event: WheelEvent) => {
+      // 拡大縮小・横のホイールは操作ではないので、見せる先は保ったまま送りだけ止める
       if (!isVerticalWheel(event)) {
-        release();
+        stop();
         return;
       }
       event.preventDefault();
@@ -130,10 +149,13 @@ export function useRevealLatest<T extends HTMLElement>(
     const lateRender = () =>
       revealedAt.current !== 0 && performance.now() - revealedAt.current <= LATE_RENDER_MS;
 
-    const release = () => {
+    const stop = () => {
       // Chromium は、こちらが始めたなめらかな送りを、ユーザーの操作では止めない
       if (animating.current) el.scrollTo({ top: el.scrollTop, behavior: 'instant' });
       setAnimating(false);
+    };
+    const release = () => {
+      stop();
       target.current = null;
     };
     const arrived = () => {
