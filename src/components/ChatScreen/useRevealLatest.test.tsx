@@ -224,7 +224,7 @@ describe('useRevealLatest', () => {
     });
 
     it('見せる先の先頭に着いて送り終えた（scrollend）後に中身が伸びたら、瞬時に置き直す', () => {
-      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(8)} />);
@@ -249,7 +249,7 @@ describe('useRevealLatest', () => {
     });
 
     it('scrollend の無いブラウザでも、送り先に着いたら送り終えたとみなす', () => {
-      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
       rerender(<List mine={ai(6)} />);
@@ -279,7 +279,7 @@ describe('useRevealLatest', () => {
     });
 
     it('送り先が一番下より下で一番下に着いた後、1 秒を過ぎた変化では瞬時に置き直し、操作しても送りを止める呼び出しはしない', () => {
-      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
       const { rerender } = render(<List mine={ai(8)} />);
       // 短い返答。送り先 800 は一番下 700 より下
       rerender(<List mine={ai(9)} />);
@@ -297,7 +297,7 @@ describe('useRevealLatest', () => {
     });
 
     it('足されてからちょうど 1 秒の変化までは、続きもなめらかに送る', () => {
-      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
       const { rerender } = render(<List mine={ai(8)} />);
       rerender(<List mine={ai(9)} />);
       box.scrollTop = 700;
@@ -318,11 +318,15 @@ describe('useRevealLatest', () => {
     });
 
     it.each([
-      ['ホイール', () => fireEvent.wheel(list())],
+      ['ホイール', () => fireEvent.wheel(list(), { deltaY: -100 })],
       ['タッチ', () => fireEvent.touchStart(list())],
       ['クリック（スクロールバー）', () => fireEvent.pointerDown(list())],
       ['スクロールのキー（PageUp）', () => fireEvent.keyDown(document.body, { key: 'PageUp' })],
       ['スクロールのキー（Space）', () => fireEvent.keyDown(document.body, { key: ' ' })],
+      [
+        '会話の欄の中でのスクロールのキー',
+        () => fireEvent.keyDown(list().children[0] as Element, { key: 'ArrowUp' }),
+      ],
     ])('%s で操作したら見せる先を手放し、その後は中身が伸びても動かさない', (_, operate) => {
       box.scrollHeight = 1800;
       render(<List mine={ai(10)} />);
@@ -365,6 +369,30 @@ describe('useRevealLatest', () => {
       expect(scrollTo).toHaveBeenLastCalledWith({ top: 500, behavior: 'smooth' });
     });
 
+    it.each([
+      [
+        '欄の外のボタンでの Space',
+        ' ',
+        () => document.body.appendChild(document.createElement('button')),
+      ],
+      [
+        'plaintext-only の編集できる要素での Space',
+        ' ',
+        () => {
+          const div = document.body.appendChild(document.createElement('div'));
+          div.setAttribute('contenteditable', 'plaintext-only');
+          return div;
+        },
+      ],
+    ])('%s は会話の欄を動かさないので、見せる先を手放さない', (_, key, at) => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      fireEvent.keyDown(at(), { key });
+      box.scrollTop = 0;
+      grow(2400);
+      expect(box.scrollTop).toBe(900);
+    });
+
     it('Shadow DOM の中の入力欄で打ったキーも、入力として扱う', () => {
       box.scrollHeight = 1800;
       const { rerender } = render(<List mine={ai(5)} />);
@@ -380,7 +408,7 @@ describe('useRevealLatest', () => {
     });
 
     it('位置が動かない送り（会話が欄に収まっている）は、送り終えたとみなす', () => {
-      const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+      const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
       box.scrollHeight = 300;
       const { rerender } = render(<List mine={[]} />);
       rerender(<List mine={ai(1)} />);
@@ -421,6 +449,62 @@ describe('useRevealLatest', () => {
         expect(scrollTo).toHaveBeenLastCalledWith({ top, behavior: 'instant' });
       },
     );
+
+    it.each([
+      ['Ctrl を押したホイール（拡大縮小）', { deltaY: -300, ctrlKey: true }],
+      ['横のホイール', { deltaX: 300, deltaY: 10 }],
+    ])('なめらかに送っている途中の%sは、ブラウザに任せ、送りだけ止める', (_, init) => {
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      box.scrollTop = 450;
+      expect(fireEvent.wheel(list(), init)).toBe(true);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 450, behavior: 'instant' });
+    });
+
+    it.each([
+      ['Ctrl を押したホイール（拡大縮小）', { deltaY: -300, ctrlKey: true }],
+      ['縦に動かないホイール', { deltaX: 300, deltaY: 0 }],
+    ])('送り終えた後の%sでは、見せる先を手放さない', (_, init) => {
+      box.scrollHeight = 1800;
+      render(<List mine={ai(10)} />);
+      fireEvent.wheel(list(), init);
+      box.scrollTop = 0;
+      grow(2400);
+      expect(box.scrollTop).toBe(900);
+    });
+
+    it('ホイールを止める（passive でない）リスナーは、なめらかに送っている間だけ付ける', () => {
+      const add = vi.spyOn(HTMLElement.prototype, 'addEventListener');
+      const remove = vi.spyOn(HTMLElement.prototype, 'removeEventListener');
+      const blocking = () =>
+        add.mock.calls.filter(
+          ([type, , options]) => type === 'wheel' && options instanceof Object && !options.passive,
+        );
+      box.scrollHeight = 1800;
+      const { rerender } = render(<List mine={ai(5)} />);
+      expect(blocking()).toEqual([]);
+      rerender(<List mine={ai(6)} />);
+      expect(blocking()).toHaveLength(1);
+      const [, listener] = blocking()[0] as [string, EventListener];
+      box.scrollTop = 500;
+      fireEvent.scroll(list());
+      expect(remove).toHaveBeenCalledWith('wheel', listener);
+      // 着いた後に中身が伸びても（1 秒の間はなめらかに送り直す）、もう一度付ける
+      grow(2400);
+      expect(blocking()).toHaveLength(2);
+    });
+
+    it('閉じたら、送っている途中のホイールのリスナーも外す', () => {
+      const remove = vi.spyOn(HTMLElement.prototype, 'removeEventListener');
+      box.scrollHeight = 1800;
+      const { rerender, unmount } = render(<List mine={ai(5)} />);
+      rerender(<List mine={ai(6)} />);
+      unmount();
+      expect(remove.mock.calls.filter(([type]) => type === 'wheel').length).toBeGreaterThanOrEqual(
+        2,
+      );
+    });
 
     it('送り終えた後のホイールは、ブラウザに任せる', () => {
       box.scrollHeight = 1800;

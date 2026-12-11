@@ -40,13 +40,30 @@ function isTyping(target: EventTarget | undefined): boolean {
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement ||
     (target instanceof Element &&
-      target.closest('[contenteditable=""], [contenteditable="true"]') !== null)
+      target.closest(
+        '[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]',
+      ) !== null)
   );
 }
 
-/** スクロールのキーか。Shadow DOM（質問カード）の中の入力欄は、composedPath で元の要素を見る */
-const isScrollKey = (event: KeyboardEvent) =>
-  SCROLL_KEYS.has(event.key) && !isTyping(event.composedPath()[0]);
+/**
+ * 会話の欄をスクロールするキーか。欄の中か、どこにもフォーカスが無い（body）ときのスクロールのキーだけ。
+ * 欄の外のボタンでの Space などは欄を動かさない。Shadow DOM（質問カード）の中は、composedPath で元の要素を見る
+ */
+function scrollsList(event: KeyboardEvent, el: HTMLElement): boolean {
+  const origin = event.composedPath()[0];
+  if (!SCROLL_KEYS.has(event.key) || isTyping(origin)) return false;
+  return (
+    origin === document.body ||
+    origin === document.documentElement ||
+    origin === document ||
+    (origin instanceof Node && el.contains(origin))
+  );
+}
+
+/** Ctrl＋ホイール（拡大縮小・トラックパッドのピンチ）でも、横のホイールでもない、縦のスクロールか */
+const isVerticalWheel = (event: WheelEvent) =>
+  !event.ctrlKey && event.deltaY !== 0 && Math.abs(event.deltaY) >= Math.abs(event.deltaX);
 
 /**
  * スクロールする会話の欄で、新しい発言の先頭を見せる（一番下には張り付かない）。
@@ -64,7 +81,7 @@ export function useRevealLatest<T extends HTMLElement>(
   const target = useRef<number | null>(null);
   // なめらかに送っている途中
   const animating = useRef(false);
-  // 項目が足されてなめらかに送り始めた時刻（Date.now()）。開いたとき・瞬時に送ったときは 0
+  // 項目が足されてなめらかに送り始めた時刻（performance.now()）。開いたとき・瞬時に送ったときは 0
   const revealedAt = useRef(0);
   const observer = useRef<ResizeObserver | null>(null);
   // 見せる先の先頭を上端へ置く関数。会話の欄があるときだけある
@@ -75,11 +92,34 @@ export function useRevealLatest<T extends HTMLElement>(
     const el = ref.current;
     if (!listed || el === null) return;
 
+    // なめらかに送っている途中のホイールは、ブラウザに任せない。Chromium はこちらの送りをホイールで止めず、
+    // instant の scrollTo で止めると、まだ反映されていないホイールの移動まで打ち消すことがある。
+    // ホイールを受け止め、送りを止めるのと同時にホイールの分だけこちらで動かす
+    const wheeledWhileAnimating = (event: WheelEvent) => {
+      if (!isVerticalWheel(event)) {
+        release();
+        return;
+      }
+      event.preventDefault();
+      const unit = [1, WHEEL_LINE_PX, el.clientHeight][event.deltaMode] as number;
+      const top = el.scrollTop + event.deltaY * unit;
+      setAnimating(false);
+      target.current = null;
+      el.scrollTo({ top, behavior: 'instant' });
+    };
+    // ホイールを止められる（passive でない）リスナーは、ブラウザがスクロールを別のスレッドで進められなくなるので、送っている間だけ付ける
+    const setAnimating = (on: boolean) => {
+      if (on === animating.current) return;
+      animating.current = on;
+      if (on) el.addEventListener('wheel', wheeledWhileAnimating, { passive: false });
+      else el.removeEventListener('wheel', wheeledWhileAnimating);
+    };
+
     // 見せる先の先頭を上端へ置く。なめらかに送っている途中なら、新しい位置へ送り直す
     const place = (behavior: Placing) => {
       if (target.current === null || isHidden(el)) return;
       const top = headOf(el, target.current);
-      animating.current = behavior === 'smooth';
+      setAnimating(behavior === 'smooth');
       if (behavior === 'set') el.scrollTop = top;
       else el.scrollTo({ top, behavior });
       // 動く先が無い（会話が欄に収まっている・もう着いている）と scroll も scrollend も起きず、送り終えたことを知れない
@@ -88,37 +128,26 @@ export function useRevealLatest<T extends HTMLElement>(
     placeRef.current = place;
 
     const lateRender = () =>
-      revealedAt.current !== 0 && Date.now() - revealedAt.current <= LATE_RENDER_MS;
+      revealedAt.current !== 0 && performance.now() - revealedAt.current <= LATE_RENDER_MS;
 
     const release = () => {
-      // Chromium は、こちらが始めたなめらかな送りを、ユーザーのホイールでは止めない
+      // Chromium は、こちらが始めたなめらかな送りを、ユーザーの操作では止めない
       if (animating.current) el.scrollTo({ top: el.scrollTop, behavior: 'instant' });
-      animating.current = false;
+      setAnimating(false);
       target.current = null;
     };
     const arrived = () => {
       if (target.current === null) return;
       const top = Math.min(headOf(el, target.current), maxTopOf(el));
-      if (Math.abs(el.scrollTop - top) <= 1) animating.current = false;
+      if (Math.abs(el.scrollTop - top) <= 1) setAnimating(false);
     };
     for (const input of POINTER_INPUTS) el.addEventListener(input, release, { passive: true });
-    // なめらかに送っている途中のホイールは、ブラウザに任せない。Chromium はこちらの送りをホイールで止めず、
-    // release の instant の scrollTo で止めると、まだ反映されていないホイールの移動まで打ち消すことがある（QA で約 3 割）。
-    // ホイールを受け止め、送りを止めるのと同時にホイールの分だけこちらで動かす
     const wheeled = (event: WheelEvent) => {
-      if (!animating.current) {
-        release();
-        return;
-      }
-      event.preventDefault();
-      const unit = [1, WHEEL_LINE_PX, el.clientHeight][event.deltaMode] as number;
-      animating.current = false;
-      target.current = null;
-      el.scrollTo({ top: el.scrollTop + event.deltaY * unit, behavior: 'instant' });
+      if (!animating.current && isVerticalWheel(event)) release();
     };
-    el.addEventListener('wheel', wheeled, { passive: false });
+    el.addEventListener('wheel', wheeled, { passive: true });
     const keyed = (event: KeyboardEvent) => {
-      if (isScrollKey(event)) release();
+      if (scrollsList(event, el)) release();
     };
     document.addEventListener('keydown', keyed);
     // scrollend の無いブラウザでは、送り先に着いたことを scroll で知る
@@ -135,7 +164,7 @@ export function useRevealLatest<T extends HTMLElement>(
             if (shownAgain) {
               // たたんでいたチャットを開いたら、手放していても最後の項目を見せる
               target.current = el.children.length === 0 ? null : el.children.length - 1;
-              animating.current = false;
+              setAnimating(false);
               revealedAt.current = 0;
             }
             place(animating.current || lateRender() ? 'smooth' : 'set');
@@ -145,6 +174,7 @@ export function useRevealLatest<T extends HTMLElement>(
     return () => {
       for (const input of POINTER_INPUTS) el.removeEventListener(input, release);
       el.removeEventListener('wheel', wheeled);
+      setAnimating(false);
       document.removeEventListener('keydown', keyed);
       el.removeEventListener('scroll', arrived);
       el.removeEventListener('scrollend', arrived);
@@ -161,7 +191,6 @@ export function useRevealLatest<T extends HTMLElement>(
       // 会話の欄が消えたら、次に出たときは開いたときとして扱う
       shown.current = null;
       target.current = null;
-      animating.current = false;
       revealedAt.current = 0;
       return;
     }
@@ -183,7 +212,7 @@ export function useRevealLatest<T extends HTMLElement>(
     const reply = mine.findIndex((isMine, index) => index >= before && !isMine);
     target.current = reply === -1 ? before : reply;
     const reduced = prefersReducedMotion();
-    revealedAt.current = reduced ? 0 : Date.now();
+    revealedAt.current = reduced ? 0 : performance.now();
     placeRef.current?.(reduced ? 'auto' : 'smooth');
   }, [mine]);
 
