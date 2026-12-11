@@ -10,7 +10,7 @@ A2UI は最初に部品を出したときにページ全体のスタイルを差
 
 ## 学び
 
-A2UI のようにページ全体へスタイルを差し込むライブラリは、部品の外の見た目も変える。アプリ側で `:root` の `color-scheme` を明示しておく（`src/app/globals.scss`）。A2UI の見た目を変えたときの QA では、ライトに加えて `colorScheme: 'dark'` でも見る。
+A2UI のようにページ全体へスタイルを差し込むライブラリは、部品の外の見た目も変える。アプリ側で `:root` の `color-scheme` を明示しておく（`src/app/globals.scss`）。ただし親の `color-scheme` を iframe の中の `prefers-color-scheme` に反映するブラウザ（CSS Color Adjust。Chromium は反映せず OS に従う）があるので、`:root` を固定するときは、OS の配色に従わせたい iframe に `color-scheme: light dark` を付ける（PR のレビューで、プレビューと編集画面の iframe が漏れていると 2 回指摘された）。A2UI の見た目を変えたときの QA では、ライトに加えて `colorScheme: 'dark'` でも見る。
 
 ## 昇格先
 

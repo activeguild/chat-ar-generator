@@ -6,6 +6,12 @@
   color-scheme: light;
 }
 
+// アプリの iframe はすべて生成ページ（prefers-color-scheme で配色を変える）を出す。iframe の中の prefers-color-scheme を
+// 親の color-scheme に合わせるブラウザ（CSS Color Adjust）でも、上の固定に巻き込まず、本物と同じく OS の配色で出す
+iframe {
+  color-scheme: light dark;
+}
+
 *,
 *::before,
 *::after {
