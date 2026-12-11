@@ -110,6 +110,32 @@ export const PRESETS: Preset[] = [
   },
 ];
 
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => [k, sortKeys(v)]),
+  );
+}
+
+/**
+ * 新しい型かどうかを見分けるための初期値（機能・並べ方の型・体験中の画面）の表し方。
+ * キーの順・色の大文字と小文字に左右されず、周囲の演出が無いものは「なし」とみなす（R25）
+ */
+export function initialKey(p: Preset): string {
+  const ambient = p.features.ambient ?? { type: 'none' };
+  const features = {
+    ...p.features,
+    ambient:
+      ambient.type === 'none'
+        ? ambient
+        : { ...ambient, colors: ambient.colors.map((c) => c.toUpperCase()) },
+  };
+  return JSON.stringify(sortKeys([features, p.layout, p.ui]));
+}
+
 /** Claude に渡すプリセットの説明（システムプロンプトに入れる） */
 export function presetGuide(): string {
   return PRESETS.map((p) =>
