@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
-import { type Ar360Config, Ar360ConfigSchema, parseAr360Config } from '../ar360/config';
+import {
+  type Ar360Config,
+  Ar360ConfigSchema,
+  keepOmitted,
+  keptNotice,
+  parseAr360Config,
+} from '../ar360/config';
+import { cardPurpose } from '../ar360/images';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
@@ -20,6 +27,7 @@ import {
   uploadMessage,
   uploadNotice,
 } from './agent';
+import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -135,7 +143,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
         const bubble = uploadBubble(image);
         record.timeline.push({ kind: 'user', text: bubble });
         closeQuestion(record, bubble);
-        return answerPrompt(question, uploadAnswer(image));
+        return answerPrompt(question, uploadAnswer(image, cardPurpose(question)));
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return `${skipNote(record)}${uploadMessage(image)}`;
@@ -175,6 +183,12 @@ export async function runClaudeCodeTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
+    record.timeline = withHiddenReply(
+      record.timeline,
+      timelineFrom,
+      hidden,
+      record.publishedVersion > publishedBefore,
+    );
     if (record.publishedVersion > publishedBefore) {
       record.timeline = markPublished(record.timeline, timelineFrom);
     }
@@ -219,7 +233,8 @@ export async function runClaudeCodeTurn(
     async (args) => {
       const parsed = parseAr360Config(args);
       if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
-      const config = parsed.config;
+      const config = keepOmitted(record.config, parsed.config);
+      const notice = keptNotice(record.config, parsed.config);
       const missing = imageError(config, record.uploads);
       if (missing !== null) return configError(missing);
       try {
@@ -234,7 +249,7 @@ export async function runClaudeCodeTurn(
       record.title = config.title;
       record.publishedVersion += 1;
       return ok(
-        `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。`,
+        `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}`,
       );
     },
   );
@@ -243,6 +258,7 @@ export async function runClaudeCodeTurn(
   let failed = false;
   let refused = false;
   let wrote = false;
+  let hidden = false;
   // 返答（API の呼び出し）ごとの使用量。result の累計は会話の引き継ぎや打ち切りで当てにならないので、
   // 受け取った返答を 1 回ずつ数える
   const calls = new Map<string, Usage>();
@@ -297,14 +313,10 @@ export async function runClaudeCodeTurn(
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
-        const text = message.message.content
-          .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
-          .filter((t) => t.length > 0)
-          .join('\n');
-        if (text.length > 0) {
-          record.timeline.push({ kind: 'assistant', text });
-          wrote = true;
-        }
+        const { said, hidden: hid, shown } = assistantText(message.message.content);
+        if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
+        if (said) wrote = true;
+        if (hid) hidden = true;
         if (message.message.stop_reason === 'refusal') refused = true;
       }
       if (message.type === 'result' && message.subtype !== 'success') failed = true;

@@ -14,6 +14,7 @@ import {
   normalizeAngle,
   objectPosition,
   placeObjectAt,
+  previewConfig,
   removeBlock,
   removeObject,
   sameConfig,
@@ -387,7 +388,58 @@ describe('switchLpBackground', () => {
   });
 });
 
+describe('previewConfig', () => {
+  const ambient = (colors: string[]) => ({
+    ...config,
+    features: {
+      ...config.features,
+      ambient: { type: 'confetti' as const, colors, amount: 'few' as const },
+    },
+  });
+
+  it('周囲の演出の色が #RRGGBB でないもの（打っている途中）は外して見せる', () => {
+    expect(previewConfig(ambient(['#FF0000', '#00', '#0000FF'])).features.ambient).toEqual({
+      type: 'confetti',
+      colors: ['#FF0000', '#0000FF'],
+      amount: 'few',
+    });
+  });
+
+  it('見せられる色が 1 つも無ければ、演出は なし で見せる', () => {
+    expect(previewConfig(ambient(['', '#G'])).features.ambient).toEqual({ type: 'none' });
+  });
+
+  it('色がすべて正しい・演出が無い・なし のときは、そのまま返す', () => {
+    const valid = ambient(['#FF0000']);
+    expect(previewConfig(valid)).toBe(valid);
+    expect(previewConfig(config)).toBe(config);
+    const none = {
+      ...config,
+      features: { ...config.features, ambient: { type: 'none' as const } },
+    };
+    expect(previewConfig(none)).toBe(none);
+  });
+});
+
 describe('sameConfig', () => {
+  it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 122）', () => {
+    const none = {
+      ...config,
+      features: { ...config.features, ambient: { type: 'none' as const } },
+    };
+    const snow = {
+      ...config,
+      features: {
+        ...config.features,
+        ambient: { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const },
+      },
+    };
+    expect(sameConfig(config, none)).toBe(true);
+    expect(sameConfig(none, config)).toBe(true);
+    expect(sameConfig(config, snow)).toBe(false);
+    expect(sameConfig(none, snow)).toBe(false);
+  });
+
   it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
     expect(
       sameConfig({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }),

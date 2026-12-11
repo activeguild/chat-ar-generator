@@ -16,6 +16,7 @@ beforeEach(async () => {
   await mkdir(sources.threeDir);
   await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
   await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
+  await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(join(sources.threeDir, 'three.core.js'), 'core');
 });
@@ -74,6 +75,7 @@ describe('publishAr360', () => {
     const outputDir = join(root, 'output', 'p1');
     await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
     expect((await readdir(outputDir)).sort()).toEqual([
+      'ambient.js',
       'ar360.css',
       'ar360.js',
       'index.html',
@@ -81,6 +83,8 @@ describe('publishAr360', () => {
       'three.module.js',
     ]);
     expect(await readFile(join(outputDir, 'ar360.js'), 'utf8')).toBe('runtime');
+    // ar360.js が同じフォルダから読む周囲の演出
+    expect(await readFile(join(outputDir, 'ambient.js'), 'utf8')).toBe('ambient');
     expect(await readFile(join(outputDir, 'three.core.js'), 'utf8')).toBe('core');
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
   });

@@ -9,10 +9,10 @@ import {
   newBlock,
   removeBlock,
 } from '../../lib/ar360/editing';
-import type { UploadedImage } from '../../lib/projects/types';
+import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
-import { ImagePicker, type ImagePurpose } from '../ImagePicker/ImagePicker';
+import { ImagePicker } from '../ImagePicker/ImagePicker';
 import styles from './LpLayers.module.scss';
 
 type Props = {

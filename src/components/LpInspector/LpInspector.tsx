@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
-import type { UploadedImage } from '../../lib/projects/types';
+import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import {
   CheckField,
   ColorField,
@@ -10,7 +10,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
-import { ImagePicker, type ImagePurpose } from '../ImagePicker/ImagePicker';
+import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import styles from './LpInspector.module.scss';
 

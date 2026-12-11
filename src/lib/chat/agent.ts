@@ -6,12 +6,13 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta';
-import { type Ar360Config, parseAr360Config } from '../ar360/config';
-import { checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
+import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
+import { cardPurpose, checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { ProjectRecord, SendStart } from '../projects/store';
-import type { Question, UploadedImage } from '../projects/types';
+import type { ImagePurpose, Question, UploadedImage } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer } from './a2ui';
+import { assistantText, withHiddenReply } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -74,13 +75,16 @@ function formatBytes(bytes: number): string {
   return bytes < MB ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / MB).toFixed(1)} MB`;
 }
 
+function shapeNote({ width, height }: UploadedImage): string {
+  return width === height * 2
+    ? '横:縦が 2:1 なので 360 度背景に使えます。'
+    : '横:縦が 2:1 ではないので、360 度背景にするとゆがみます。';
+}
+
 /** チャット欄からアップロードしたことを Claude に伝える文（API と Claude Code の両方の経路で使う）。用途は Claude が聞く */
 export function uploadMessage(image: UploadedImage): string {
   const { file, width, height } = image;
-  const shape =
-    width === height * 2
-      ? '横:縦が 2:1 なので 360 度背景に使えます。'
-      : '横:縦が 2:1 ではないので、360 度背景にするとゆがみます。';
+  const shape = shapeNote(image);
   const lp = withinLimits(image, LP_IMAGE_LIMITS)
     ? ''
     : 'この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP には使えません。';
@@ -92,9 +96,17 @@ export function uploadNotice(image: UploadedImage): string {
   return `画像（${image.width}×${image.height}）をアップロードしました`;
 }
 
-/** 画像のカードからアップロードしたときの、Claude への回答 */
-export function uploadAnswer(image: UploadedImage): string {
-  return `画像がアップロードされました（ファイル名 ${image.file}、${image.width}×${image.height}）。この質問の用途に、file に "${image.file}" を指定して使ってください。`;
+/**
+ * 画像のカードからアップロードしたときの、Claude への回答。360 度背景のカードでは 2:1 かどうかも伝え、
+ * 2:1 でなければ同意を得るまで使わせない（「ゆがむ」と伝えた直後に「使って」と指示すると、指示のほうに従われる）
+ */
+export function uploadAnswer(image: UploadedImage, purpose: ImagePurpose): string {
+  const { file, width, height } = image;
+  const head = `画像がアップロードされました（ファイル名 ${file}、${width}×${height}）。`;
+  const use = `この質問の用途に、file に "${file}" を指定して使ってください。`;
+  if (purpose === 'lp') return `${head}${use}`;
+  if (width === height * 2) return `${head}${shapeNote(image)}${use}`;
+  return `${head}${shapeNote(image)}ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "${file}" を指定してください（同意の前は set_ar_config で使わない）。`;
 }
 
 /** 画像のカードからアップロードしたときの、吹き出しと質問の回答に出す文 */
@@ -164,10 +176,10 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
     case 'upload': {
       const { image, questionId } = input;
       if (questionId !== null) {
-        imageQuestionFor(record, questionId);
+        const question = imageQuestionFor(record, questionId);
         const bubble = uploadBubble(image);
         record.timeline.push({ kind: 'user', text: bubble });
-        return takePending(record, uploadAnswer(image), bubble);
+        return takePending(record, uploadAnswer(image, cardPurpose(question)), bubble);
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return [...takePending(record, UNANSWERED), { type: 'text', text: uploadMessage(image) }];
@@ -224,7 +236,8 @@ async function runTool(
   if (block.name === SET_AR_CONFIG) {
     const parsed = parseAr360Config(block.input);
     if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
-    const config = parsed.config;
+    const config = keepOmitted(record.config, parsed.config);
+    const notice = keptNotice(record.config, parsed.config);
     const missing = imageError(config, record.uploads);
     if (missing !== null) return fail(missing, true);
     try {
@@ -240,7 +253,7 @@ async function runTool(
       result: {
         type: 'tool_result',
         tool_use_id: block.id,
-        content: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。`,
+        content: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}`,
       },
       configError: false,
     };
@@ -273,7 +286,9 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
   const { from, answerId } = start;
   const ours = new Set([START_MESSAGE, ...record.uploads.map(uploadMessage)]);
   // 画像のカードへのアップロードは、画像が保存済みで用途も決まっているので、答えとして残す
-  const uploaded = new Set<unknown>(record.uploads.map(uploadAnswer));
+  const uploaded = new Set<unknown>(
+    record.uploads.flatMap((u) => [uploadAnswer(u, 'lp'), uploadAnswer(u, 'background')]),
+  );
   let keptAnswer = false;
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
@@ -337,12 +352,19 @@ export async function runTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
+    record.timeline = withHiddenReply(
+      record.timeline,
+      timelineFrom,
+      hidden,
+      record.publishedVersion > publishedBefore,
+    );
     if (record.publishedVersion > publishedBefore) {
       record.timeline = markPublished(record.timeline, timelineFrom);
     }
     return record;
   };
   let wrote = false;
+  let hidden = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let configErrors = 0;
@@ -371,14 +393,10 @@ export async function runTurn(
         content: response.content as BetaContentBlockParam[],
       });
     }
-    const text = response.content
-      .flatMap((b) => (b.type === 'text' ? [b.text.trim()] : []))
-      .filter((t) => t.length > 0)
-      .join('\n');
-    if (text.length > 0) {
-      record.timeline.push({ kind: 'assistant', text });
-      wrote = true;
-    }
+    const { said, hidden: hid, shown } = assistantText(response.content);
+    if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
+    if (said) wrote = true;
+    if (hid) hidden = true;
     if (response.stop_reason === 'refusal') {
       dropRefused(record, start, kept);
       record.timeline.push({ kind: 'error', text: MESSAGES.refusal });

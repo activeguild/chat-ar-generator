@@ -1,6 +1,7 @@
 import { DataContext, MessageProcessor } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { describe, expect, it } from 'vitest';
+import { PRESETS } from '../ar360/presets';
 import type { Question, QuestionPart } from '../projects/types';
 import {
   ANSWER_MESSAGES,
@@ -87,6 +88,52 @@ describe('buildQuestionMessages', () => {
     expect(JSON.stringify(multi)).toContain('"variant":"multipleSelection"');
     const noOptions = buildQuestionMessages({ ...question, options: [] })[1];
     expect(JSON.stringify(noOptions)).toContain('"children":["text","free","submit"]');
+  });
+
+  it('プリセットの選択肢には、元にした事例を選択肢の下に添える（R24）', () => {
+    const presets: Question = {
+      ...question,
+      text: '出発点を選んでください',
+      options: [
+        { label: '季節の風景：雪が舞う冬の景色', value: 'seasonal' },
+        { label: '宝探し：会場で隠れたものを探す', value: 'treasureHunt' },
+      ],
+    };
+    const update = buildQuestionMessages(presets)[1] as {
+      updateComponents: {
+        components: { id: string; component: string; text?: string; children?: string[] }[];
+      };
+    };
+    const { components } = update.updateComponents;
+    expect(components.find((c) => c.id === 'root')?.children).toEqual([
+      'text',
+      'choices',
+      'examples',
+      'free',
+      'submit',
+    ]);
+    const seasonal = PRESETS.find((p) => p.id === 'seasonal');
+    const hunt = PRESETS.find((p) => p.id === 'treasureHunt');
+    expect(components.find((c) => c.id === 'examples')).toEqual({
+      id: 'examples',
+      component: 'Text',
+      text: `元にした事例\n- 季節の風景: ${seasonal?.examples}\n- 宝探し: ${hunt?.examples}`,
+    });
+  });
+
+  it('プリセットでない選択肢が混ざった質問には、元にした事例を添えない（提案の質問ではないため。決定 125）', () => {
+    const mixed: Question = {
+      ...question,
+      options: [
+        { label: '紙吹雪と花火（お祝いの形）', value: 'celebration' },
+        { label: '紙吹雪だけ', value: 'confettiOnly' },
+      ],
+    };
+    expect(JSON.stringify(buildQuestionMessages(mixed))).not.toContain('元にした事例');
+  });
+
+  it('プリセットの選択肢が無ければ事例を出さない', () => {
+    expect(JSON.stringify(buildQuestionMessages(question)[1])).not.toContain('元にした事例');
   });
 
   it('自由記述を許さないなら記述欄を出さない', () => {
@@ -232,6 +279,17 @@ describe('まとめた質問', () => {
       part('機能', { multiple: true, options: [] }),
     ],
   };
+
+  it('まとめた質問には、選択肢の値がプリセットと同じでも元にした事例を添えない（提案は次の質問でする。決定 126）', () => {
+    const withPresetValues: Question = {
+      ...bundle,
+      parts: [
+        part('用途', { options: [{ label: '季節のイベント', value: 'seasonal' }] }),
+        part('雰囲気'),
+      ],
+    };
+    expect(JSON.stringify(buildQuestionMessages(withPresetValues))).not.toContain('元にした事例');
+  });
 
   it('前置き・質問ごとの見出し・質問文・選択肢・記述欄・送信ボタン 1 つを並べる', () => {
     const [, update] = buildQuestionMessages(bundle);

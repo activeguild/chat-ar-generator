@@ -1,4 +1,4 @@
-import type { UploadedImage } from '../projects/types';
+import type { ImagePurpose, Question, UploadedImage } from '../projects/types';
 import type { Ar360Config } from './config';
 
 export type ImageLimits = { bytes: number; width: number; height: number };
@@ -15,6 +15,11 @@ export const IMAGE_MESSAGES = {
   badImage: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
   lpImage: 'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
 } as const;
+
+/** 画像のカードの用途。用途を持つ前に保存したカードは LP の上限で受け付けていたので LP とみなす */
+export function cardPurpose(question: Question): ImagePurpose {
+  return question.purpose ?? 'lp';
+}
 
 export function withinLimits(image: UploadedImage, limits: ImageLimits): boolean {
   return (

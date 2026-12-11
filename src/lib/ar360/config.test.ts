@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type Ar360Config, OBJECT_SHAPES, parseAr360Config } from './config';
+import {
+  type Ar360Config,
+  keepOmitted,
+  keptNotice,
+  OBJECT_SHAPES,
+  parseAr360Config,
+} from './config';
 
 const valid: Ar360Config = {
   title: '夜の森で探そう',
@@ -475,5 +481,143 @@ describe('parseAr360Config', () => {
     ])('開始ボタンの文言 %s', (_name, text, ok) => {
       expect(parseAr360Config(lp({ blocks: [{ type: 'button', text }] })).ok).toBe(ok);
     });
+  });
+});
+
+describe('プリセット（R24）', () => {
+  it.each(['showcase', 'treasureHunt', 'seasonal', 'celebration'])('%s を受け付ける', (preset) => {
+    const result = parseAr360Config({ ...valid, preset });
+    expect(result).toEqual({ ok: true, config: { ...valid, preset } });
+  });
+
+  it('無い設定も受け付ける（既存のプロジェクト）', () => {
+    const result = parseAr360Config(valid);
+    expect(result.ok && result.config.preset).toBeUndefined();
+  });
+
+  it('定義の無いプリセットは断る', () => {
+    const result = parseAr360Config({ ...valid, preset: 'portal' });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors[0]).toMatch(/^preset: /);
+  });
+});
+
+describe('keptNotice', () => {
+  const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+  const configWith = (extra: Partial<Ar360Config>) => ({ ...(valid as Ar360Config), ...extra });
+  const withAmbient = (config: Ar360Config, ambient: Ar360Config['features']['ambient']) => ({
+    ...config,
+    features: { ...config.features, ambient },
+  });
+
+  it('前の値を引き継いだ項目を Claude に伝える（消したつもりで残るのを防ぐ。決定 121）', () => {
+    const previous = withAmbient(configWith({ preset: 'treasureHunt' }), snow);
+    expect(keptNotice(previous, valid as Ar360Config)).toBe(
+      'preset（treasureHunt）と features.ambient（snow）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。',
+    );
+    expect(keptNotice(configWith({ preset: 'seasonal' }), valid as Ar360Config)).toBe(
+      'preset（seasonal）は書かれていなかったので、前の値を残しました。',
+    );
+    expect(keptNotice(withAmbient(configWith({}), snow), valid as Ar360Config)).toBe(
+      'features.ambient（snow）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。',
+    );
+  });
+
+  it('プリセットを変えた書き出しでは、書き忘れた周囲の演出を引き継がない（決定 131）', () => {
+    const seasonalSnow = withAmbient(configWith({ preset: 'seasonal' }), snow);
+    const celebration = configWith({ preset: 'celebration' });
+    expect(keepOmitted(seasonalSnow, celebration)).toEqual(celebration);
+    // 消えたことを Claude に伝える（残すつもりなら書き直せるように）
+    expect(keptNotice(seasonalSnow, celebration)).toBe(
+      'preset を変えたので、書かれていなかった features.ambient（snow）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。',
+    );
+    // 前が「なし」なら伝えない
+    expect(
+      keptNotice(withAmbient(configWith({ preset: 'seasonal' }), { type: 'none' }), celebration),
+    ).toBe('');
+    // preset の無い設定は showcase から始めたものとみなす（決定 120）
+    const oldSnow = withAmbient(configWith({}), snow);
+    expect(keepOmitted(oldSnow, celebration)).toEqual(celebration);
+    expect(keepOmitted(oldSnow, configWith({ preset: 'showcase' }))).toEqual(
+      withAmbient(configWith({ preset: 'showcase' }), snow),
+    );
+    // 同じプリセットのまま・preset も書き忘れたときは引き継ぐ
+    expect(keepOmitted(seasonalSnow, configWith({ preset: 'seasonal' }))).toEqual(seasonalSnow);
+    expect(keepOmitted(seasonalSnow, valid as Ar360Config)).toEqual(seasonalSnow);
+  });
+
+  it('引き継ぐものが無いときは空文字', () => {
+    const previous = withAmbient(configWith({ preset: 'treasureHunt' }), snow);
+    expect(keptNotice(null, valid as Ar360Config)).toBe('');
+    expect(keptNotice(configWith({}), valid as Ar360Config)).toBe('');
+    expect(keptNotice(previous, previous)).toBe('');
+    expect(keptNotice(previous, withAmbient(previous, { type: 'none' }))).toBe('');
+    // 前の演出が「なし」なら、引き継いでも何も出ていないので伝えない（決定 122）
+    expect(keptNotice(withAmbient(configWith({}), { type: 'none' }), valid as Ar360Config)).toBe(
+      '',
+    );
+  });
+});
+
+describe('周囲の演出（R25）', () => {
+  const withAmbient = (ambient: unknown) => ({
+    ...valid,
+    features: { ...valid.features, ambient },
+  });
+
+  it.each(['snow', 'petals', 'confetti', 'sparkle'])('種類 %s を受け付ける', (type) => {
+    const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
+    expect(parseAr360Config(withAmbient(ambient))).toEqual({
+      ok: true,
+      config: withAmbient(ambient),
+    });
+  });
+
+  it('「なし」は色と量を持たない', () => {
+    expect(parseAr360Config(withAmbient({ type: 'none' })).ok).toBe(true);
+    expect(
+      parseAr360Config(withAmbient({ type: 'none', colors: ['#FFFFFF'], amount: 'few' })).ok,
+    ).toBe(false);
+  });
+
+  it('無い設定も受け付ける（既存のプロジェクト）', () => {
+    const result = parseAr360Config(valid);
+    expect(result.ok && result.config.features.ambient).toBeUndefined();
+  });
+
+  it.each(['few', 'normal', 'many'])('量 %s を受け付ける', (amount) => {
+    expect(parseAr360Config(withAmbient({ type: 'snow', colors: ['#FFFFFF'], amount })).ok).toBe(
+      true,
+    );
+  });
+
+  it('色は 1〜3 色', () => {
+    const colors = (n: number) =>
+      withAmbient({ type: 'confetti', colors: Array(n).fill('#FF0000'), amount: 'normal' });
+    expect(parseAr360Config(colors(1)).ok).toBe(true);
+    expect(parseAr360Config(colors(3)).ok).toBe(true);
+    expect(parseAr360Config(colors(0))).toEqual({
+      ok: false,
+      errors: ['features.ambient.colors: 1 個以上にしてください'],
+    });
+    expect(parseAr360Config(colors(4))).toEqual({
+      ok: false,
+      errors: ['features.ambient.colors: 3 個以下にしてください'],
+    });
+  });
+
+  it('色は #RRGGBB', () => {
+    expect(
+      parseAr360Config(withAmbient({ type: 'snow', colors: ['#GGGGGG'], amount: 'few' })),
+    ).toEqual({ ok: false, errors: ['features.ambient.colors.0: #RRGGBB の形にしてください'] });
+  });
+
+  it.each([
+    ['種類', { type: 'rain', colors: ['#FFFFFF'], amount: 'few' }],
+    ['量', { type: 'snow', colors: ['#FFFFFF'], amount: 'lots' }],
+  ])('定義の無い%sは断る', (_name, ambient) => {
+    const result = parseAr360Config(withAmbient(ambient));
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors[0]).toMatch(/^features\.ambient/);
   });
 });

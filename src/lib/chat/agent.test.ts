@@ -21,6 +21,7 @@ import {
   uploadMessage,
   WITHDRAWN,
 } from './agent';
+import { HIDDEN_REPLY } from './assistantText';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -390,6 +391,29 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '森の中にしたい' });
   });
 
+  it('日本語を含まない発言（英語の段取りのメモ）は画面に出さない（決定 130）', async () => {
+    const { deps: d } = deps([
+      message([text('Next: layout.'), text('並べ方を決めましょう')], 'tool_use'),
+      message([text('Next: LP design.')]),
+    ]);
+    const result = await runTurn(project(), { kind: 'text', text: '進めて' }, d);
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '進めて' },
+      { kind: 'assistant', text: '並べ方を決めましょう' },
+    ]);
+  });
+
+  it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
+    const { deps: d } = deps([message([text('Sure, done.')])]);
+    const result = await runTurn(project(), { kind: 'text', text: '進めて' }, d);
+    // 何も出ないと分からないので、決まった文を出す
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '進めて' },
+      { kind: 'assistant', text: HIDDEN_REPLY },
+    ]);
+    expect(result.history.at(-1)).toEqual({ role: 'assistant', content: [text('Sure, done.')] });
+  });
+
   it('質問が無いときの書き込みはそのまま送る。空は受け付けない', async () => {
     const base = project({
       history: [
@@ -517,6 +541,56 @@ describe('runTurn', () => {
     expect(result.pendingQuestion).toBeNull();
   });
 
+  it('360 度背景のカードからのアップロードは、横:縦が 2:1 かどうかも回答で伝える', async () => {
+    const card: Question = {
+      id: 'toolu_q',
+      text: '360 度カメラで撮った写真を選んでください',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+      purpose: 'background',
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const image = { file: 'image-2.jpg', width: 5376, height: 2688, bytes: 6 * 1024 * 1024 };
+    const { deps: d, calls } = deps([message([text('背景にしました')])]);
+    const result = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
+    expect(calls[0]?.messages.at(-1)?.content).toContainEqual({
+      type: 'tool_result',
+      tool_use_id: 'toolu_q',
+      content:
+        '画像がアップロードされました（ファイル名 image-2.jpg、5376×2688）。横:縦が 2:1 なので 360 度背景に使えます。この質問の用途に、file に "image-2.jpg" を指定して使ってください。',
+    });
+    // 2:1 かどうかは Claude にだけ伝え、画面には吹き出し 1 つだけを足す
+    expect(result.timeline).toEqual([
+      {
+        kind: 'question',
+        question: card,
+        answer: '画像をアップロードしました（5376×2688）',
+      },
+      { kind: 'user', text: '画像をアップロードしました（5376×2688）' },
+      { kind: 'assistant', text: '背景にしました' },
+    ]);
+  });
+
+  it('カードの回答の文は用途で変わる（LP は 2:1 かどうかを書かない）', () => {
+    const wide = { file: 'image-3.jpg', width: 4000, height: 3000, bytes: 1000 };
+    expect(uploadAnswer(wide, 'background')).toBe(
+      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。横:縦が 2:1 ではないので、360 度背景にするとゆがみます。ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "image-3.jpg" を指定してください（同意の前は set_ar_config で使わない）。',
+    );
+    expect(uploadAnswer({ ...wide, width: 4001, height: 2000 }, 'background')).toContain(
+      '2:1 ではない',
+    );
+    expect(uploadAnswer({ ...wide, width: 4000, height: 2000 }, 'background')).toContain(
+      '2:1 なので',
+    );
+    expect(uploadAnswer(wide, 'lp')).toBe(
+      '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。この質問の用途に、file に "image-3.jpg" を指定して使ってください。',
+    );
+  });
+
   it('画像のカードでない質問・もう閉じた質問へのアップロードは受け付けない', async () => {
     const image = { file: 'image-2.png', width: 512, height: 512, bytes: 40_000 };
     const { deps: d } = deps([]);
@@ -560,6 +634,32 @@ describe('runTurn', () => {
     expect(result.publishedVersion).toBe(1);
     expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できました', published: true }]);
     expect(result.history).toHaveLength(4);
+  });
+
+  it('プリセットと周囲の演出を省いた設定は、前の値を引き継いで書き出す（決定 121）', async () => {
+    const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+    const before: Ar360Config = {
+      ...config,
+      preset: 'treasureHunt',
+      features: { ...config.features, ambient: snow },
+    };
+    const publish = vi.fn(async () => {});
+    const renamed = { ...config, title: '冬まつり' };
+    const { deps: d } = deps(
+      [
+        message([tool('toolu_c', 'set_ar_config', renamed)], 'tool_use'),
+        message([text('できました')]),
+      ],
+      publish,
+    );
+    const result = await runTurn(project({ config: before }), { kind: 'text', text: '直して' }, d);
+    const expected = { ...before, title: '冬まつり' };
+    expect(publish).toHaveBeenCalledWith(expected);
+    expect(result.config).toEqual(expected);
+    // 引き継いだことを Claude に伝える
+    expect(JSON.stringify(result.history)).toContain(
+      'ユーザーの画面のプレビューが更新されました。preset（treasureHunt）と features.ambient（snow）は書かれていなかったので、前の値を残しました。',
+    );
   });
 
   it('書き出した回は、その回の最後の発言にだけ印を付ける（前の回の発言には付けない）', async () => {
@@ -929,7 +1029,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。',
       },
       {
         type: 'tool_result',
@@ -1243,13 +1343,37 @@ describe('runTurn', () => {
       role: 'user',
       content: [
         { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
-        { type: 'tool_result', tool_use_id: 'toolu_q', content: uploadAnswer(image) },
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: uploadAnswer(image, 'lp') },
       ],
     });
     expect(refused.timeline[0]).toEqual({
       kind: 'question',
       question: card,
       answer: '画像をアップロードしました（512×512）',
+    });
+  });
+
+  it('360 度背景のカードへのアップロードの後に断られても、回答は残す', async () => {
+    const card: Question = {
+      id: 'toolu_q',
+      text: '360 度カメラで撮った写真を選んでください',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+      purpose: 'background',
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const image = { file: 'image-1.jpg', width: 5376, height: 2688, bytes: 6 * 1024 * 1024 };
+    base.uploads = [image];
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
+    expect(refused.history.at(-1)?.content).toContainEqual({
+      type: 'tool_result',
+      tool_use_id: 'toolu_q',
+      content: uploadAnswer(image, 'background'),
     });
   });
 

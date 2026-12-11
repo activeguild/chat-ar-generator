@@ -216,6 +216,7 @@ describe('createProjectStore', () => {
             multiple: false,
             allowText: false,
             image: true,
+            purpose: 'background',
           },
           answer: null,
           published: true,
@@ -327,6 +328,19 @@ describe('createProjectStore', () => {
       {
         ...p,
         pendingQuestion: { id: 'q', text: '？', options: [], multiple: false, allowText: true },
+      },
+      // 画像のカードの用途が想定外の値なら、ほかの壊れた値と同じく読み込まない
+      {
+        ...p,
+        pendingQuestion: {
+          id: 'q',
+          text: '？',
+          options: [{ label: '画像を使わない', value: 'skip' }],
+          multiple: false,
+          allowText: false,
+          image: true,
+          purpose: 'logo',
+        },
       },
     ];
     for (const old of olds) {

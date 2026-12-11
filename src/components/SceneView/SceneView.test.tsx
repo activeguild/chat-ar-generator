@@ -10,6 +10,7 @@ import { SceneView } from './SceneView';
 let latest: Ar360Config = editConfig;
 let latestSelection: SceneSelection | null = null;
 let selectOutside: (selection: SceneSelection | null) => void = () => {};
+let changeOutside: (config: Ar360Config) => void = () => {};
 
 function Harness() {
   const [config, setConfig] = useState(editConfig);
@@ -17,6 +18,7 @@ function Harness() {
   latest = config;
   latestSelection = selection;
   selectOutside = setSelection;
+  changeOutside = setConfig;
   return (
     <SceneView
       projectId="p1"
@@ -66,6 +68,56 @@ function spyFrame() {
 }
 
 describe('SceneView', () => {
+  it('3D ビューにも、周囲の演出の色のうち打っている途中のものを外して送る（量などの変更はすぐ映る）', () => {
+    render(<Harness />);
+    const spy = spyFrame();
+    post(from({ type: 'ready' }));
+    act(() =>
+      changeOutside({
+        ...editConfig,
+        features: {
+          ...editConfig.features,
+          ambient: { type: 'snow', colors: ['#FFFFFF', '#FF'], amount: 'many' },
+        },
+      }),
+    );
+    expect(sentStates(spy).at(-1)).toMatchObject({
+      ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'many' },
+    });
+  });
+
+  it('体験の視点は、周囲の演出の色を打っている途中（#RRGGBB でない）には組み直さない', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    const withColor = (color: string): Ar360Config => ({
+      ...editConfig,
+      features: {
+        ...editConfig.features,
+        ambient: { type: 'snow', colors: [color], amount: 'normal' },
+      },
+    });
+    act(() => changeOutside(withColor('#FFFFFF')));
+    const doc = frame().getAttribute('srcdoc');
+    expect(experience().features.ambient.colors).toEqual(['#FFFFFF']);
+    act(() => changeOutside(withColor('#00')));
+    // 打っている途中の色は見せない（粒は消える）
+    expect(experience().features.ambient).toEqual({ type: 'none' });
+    const typing = frame().getAttribute('srcdoc');
+    expect(typing).not.toBe(doc);
+    act(() => changeOutside(withColor('#00A')));
+    expect(frame().getAttribute('srcdoc')).toBe(typing);
+    // 打っている途中でも、ほかの編集はすぐ映る
+    act(() =>
+      changeOutside({
+        ...withColor('#00AA'),
+        features: { ...withColor('#00AA').features, fireworks: true },
+      }),
+    );
+    expect(experience().features.fireworks).toBe(true);
+    act(() => changeOutside(withColor('#00AA00')));
+    expect(experience().features.ambient.colors).toEqual(['#00AA00']);
+  });
+
   it('グリッドの 3D ビューを開く（最初の状態をページに埋め込む）。操作と視点のボタン', () => {
     render(<Harness />);
     expect(frame().title).toBe('3D ビュー');

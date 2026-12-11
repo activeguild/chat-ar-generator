@@ -7,7 +7,7 @@ import { renderAr360Page } from './page';
 export type PublishInput = {
   config: Ar360Config;
   outputDir: string;
-  /** ar360.js / ar360.css のあるフォルダ */
+  /** ar360.js / ar360.css / ambient.js のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ（three.module.js が three.core.js を読む） */
   threeDir: string;
@@ -26,6 +26,7 @@ export async function publishAr360(input: PublishInput): Promise<void> {
     await writeFile(join(staging, 'index.html'), renderAr360Page(config));
     await copyFile(join(runtimeDir, 'ar360.js'), join(staging, 'ar360.js'));
     await copyFile(join(runtimeDir, 'ar360.css'), join(staging, 'ar360.css'));
+    await copyFile(join(runtimeDir, 'ambient.js'), join(staging, 'ambient.js'));
     await copyFile(join(threeDir, 'three.module.js'), join(staging, 'three.module.js'));
     await copyFile(join(threeDir, 'three.core.js'), join(staging, 'three.core.js'));
     for (const file of imageFiles(config)) {

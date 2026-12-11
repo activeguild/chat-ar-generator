@@ -14,21 +14,32 @@ import {
 } from '../../lib/api/projects';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { sameConfig } from '../../lib/ar360/editing';
-import { IMAGE_MESSAGES, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../../lib/ar360/images';
+import {
+  cardPurpose,
+  IMAGE_MESSAGES,
+  LP_IMAGE_LIMITS,
+  UPLOAD_LIMITS,
+} from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
-import type { ProjectView, TimelineItem, UploadedImage } from '../../lib/projects/types';
+import type {
+  ImagePurpose,
+  ProjectView,
+  Question,
+  TimelineItem,
+  UploadedImage,
+} from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { ImageCard } from '../ImageCard/ImageCard';
-import type { ImagePurpose } from '../ImagePicker/ImagePicker';
 import { Mascot } from '../Mascot/Mascot';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
 import styles from './ChatScreen.module.scss';
+import { useFollowLatest } from './useFollowLatest';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
 export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
@@ -132,6 +143,9 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
 
 export function ChatScreen({ projectId }: { projectId: string }) {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
+  const timeline = useFollowLatest<HTMLOListElement>(
+    load.phase === 'ready' ? load.project.timeline.length : null,
+  );
   // 送信の時点の画面の内容。送信の関数の依存に load を入れると、開いたときの読み込みの effect がやり直しになるので ref で持つ
   const shown = useRef<Sent>({ updatedAt: '', timeline: 0, uploads: 0 });
   const setProject = useCallback((project: ProjectView) => {
@@ -328,20 +342,20 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     void send({ kind: 'answer', ...answer });
   };
 
-  /** 画像を送る。questionId は画像のカードから送るときの質問の ID（LP の上限で確かめる） */
-  const upload = (file: File, questionId: string | null) => {
-    const card = questionId !== null;
+  /** 画像を送る。card は画像のカードから送るときの質問（カードの用途の上限で確かめる）。チャット欄からなら null */
+  const upload = (file: File, card: Question | null) => {
+    const lp = card !== null && cardPurpose(card) === 'lp';
     // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
     const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
-    if (file.size > (card ? MAX_LP_IMAGE_BYTES : MAX_UPLOAD_BYTES) || knownBad) {
-      setError(card ? LP_BAD_IMAGE : BAD_IMAGE);
+    if (file.size > (lp ? MAX_LP_IMAGE_BYTES : MAX_UPLOAD_BYTES) || knownBad) {
+      setError(lp ? LP_BAD_IMAGE : BAD_IMAGE);
       return;
     }
     void run(
       async () => {
-        setProject(await uploadImage(projectId, file, questionId));
+        setProject(await uploadImage(projectId, file, card?.id ?? null));
       },
-      card ? answered(questionId) : (latest, sent) => latest.uploads.length > sent.uploads,
+      card ? answered(card.id) : (latest, sent) => latest.uploads.length > sent.uploads,
     );
   };
 
@@ -447,7 +461,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 {collapseButton}
               </header>
               <UsageSummary usage={project.usage} backend={project.backend} />
-              <ol className={styles.timeline}>
+              <ol {...timeline} className={styles.timeline} aria-label="会話">
                 {project.timeline.map((item, index) => (
                   // 会話は後ろに足すだけで並びは変わらない
                   // biome-ignore lint/suspicious/noArrayIndexKey: 項目に ID が無く、順序が変わらないため
@@ -459,7 +473,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                             <ImageCard
                               question={pending}
                               disabled={locked}
-                              onFile={(file) => upload(file, pending.id)}
+                              onFile={(file) => upload(file, pending)}
                               onSkip={() =>
                                 void send({
                                   kind: 'answer',

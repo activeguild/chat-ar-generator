@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useState } from 'react';
+import { HEX_COLOR } from '../../lib/ar360/config';
 import styles from './EditFields.module.scss';
 
 type FieldProps = { label: string; errors?: string[] };
@@ -112,7 +113,7 @@ export function ColorField({
   onChange,
   ...field
 }: FieldProps & { value: string; onChange: (value: string) => void }) {
-  const valid = /^#[0-9A-Fa-f]{6}$/.test(value);
+  const valid = HEX_COLOR.test(value);
   return (
     <Field {...field}>
       {(id, describedBy) => (

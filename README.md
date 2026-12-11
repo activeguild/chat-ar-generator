@@ -93,7 +93,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・ar360.css）。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・ambient.js・ar360.css）。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（いまは雛形）
@@ -152,7 +152,7 @@ PR と `main` への push で `.github/workflows/ci.yml` が動く。
 
 1. 失敗するテストを書いてから実装する
 2. `pnpm check` を通す
-3. QA チェックリストを作り、ローカルで実行する。見つかったバグは直し、チェックリストを最初から流し直す
+3. QA チェックリストを作り、ローカルで実行する。見つかったバグは直し、直した所に関係する項目と P0 の項目を流し直す。PR を作る前に全項目を 1 回流す（最後に全項目を流した後にコードを変えていなければ要らない）
 4. 実行結果つきのチェックリストを本文に入れて `main` 向けの PR を作る
 
 Claude Code では `/create-pr` が 2〜4 をまとめて行う（`/qa-plan`・`/qa-run` を単独で呼ぶこともできる）。詳細は `CLAUDE.md`。

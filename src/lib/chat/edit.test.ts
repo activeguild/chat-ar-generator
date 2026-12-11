@@ -18,6 +18,19 @@ describe('changedKeys', () => {
     expect(changedKeys(before, after)).toEqual(['title', 'lp.blocks', 'lp.textColor']);
   });
 
+  it('周囲の演出だけを変えたら features.ambient（R25）', () => {
+    const before = { features: { findGame: false } };
+    const after = { features: { findGame: false, ambient: { type: 'snow' } } };
+    expect(changedKeys(before, after)).toEqual(['features.ambient']);
+  });
+
+  it('周囲の演出を なし に戻しただけなら、変わったものとしない（決定 122）', () => {
+    const before = { title: 'a', features: { findGame: false } };
+    const after = { title: 'b', features: { findGame: false, ambient: { type: 'none' } } };
+    expect(changedKeys(before, after)).toEqual(['title']);
+    expect(changedKeys(after, before)).toEqual(['title']);
+  });
+
   it('片方にしか無い項目・型の変わった項目も変わったものとする', () => {
     expect(
       changedKeys(
