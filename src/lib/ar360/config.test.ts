@@ -485,13 +485,10 @@ describe('parseAr360Config', () => {
 });
 
 describe('プリセット（R24）', () => {
-  it.each(['showcase', 'treasureHunt', 'seasonal', 'celebration', 'virtualVisit'])(
-    '%s を受け付ける',
-    (preset) => {
-      const result = parseAr360Config({ ...valid, preset });
-      expect(result).toEqual({ ok: true, config: { ...valid, preset } });
-    },
-  );
+  it.each(['showcase', 'treasureHunt', 'seasonal', 'celebration'])('%s を受け付ける', (preset) => {
+    const result = parseAr360Config({ ...valid, preset });
+    expect(result).toEqual({ ok: true, config: { ...valid, preset } });
+  });
 
   it('無い設定も受け付ける（既存のプロジェクト）', () => {
     const result = parseAr360Config(valid);

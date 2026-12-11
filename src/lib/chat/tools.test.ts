@@ -381,7 +381,7 @@ describe('TOOLS', () => {
             },
             preset: {
               type: 'string',
-              enum: ['showcase', 'treasureHunt', 'seasonal', 'celebration', 'virtualVisit'],
+              enum: ['showcase', 'treasureHunt', 'seasonal', 'celebration'],
               description: 'どのプリセットから始めたか（ユーザーが選んだもの）',
             },
           },

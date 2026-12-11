@@ -69,7 +69,6 @@ describe('PRESETS', () => {
       '宝探し',
       '季節の風景',
       'お祝い',
-      'その場所に入る',
     ]);
   });
 
@@ -131,27 +130,6 @@ describe('PRESETS', () => {
       ambient: { type: 'confetti', colors: AMBIENT_DEFAULT_COLORS.confetti, amount: 'normal' },
     });
     expect(next.ui.sound).not.toBe('none');
-  });
-
-  it('その場所に入る: 機能はすべて OFF・正面に並べる・体験中の画面は表示の切り替えと正面に戻すだけ', () => {
-    const next = applyPreset(base, 'virtualVisit');
-    expect(next.preset).toBe('virtualVisit');
-    expect(next.features).toEqual({
-      findGame: false,
-      spatialAudio: false,
-      fireworks: false,
-      walking: false,
-      ambient: { type: 'none' },
-    });
-    expect(next.layout).toEqual({ type: 'front', distance: 5 });
-    expect(next.ui).toEqual({
-      compass: 'none',
-      viewToggle: 'bottom',
-      sound: 'none',
-      recenter: 'bottom',
-      counter: 'none',
-      reticle: false,
-    });
   });
 });
 
@@ -240,6 +218,5 @@ describe('presetGuide', () => {
       if (p.note !== undefined) expect(guide).toContain(p.note);
     }
     expect(guide).toContain('季節を聞き、冬は snow・春は petals・それ以外は sparkle');
-    expect(guide).toContain('チャット欄の横の「画像を添付」から送ってもらう');
   });
 });

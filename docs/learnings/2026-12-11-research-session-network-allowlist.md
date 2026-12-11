@@ -2,7 +2,7 @@
 
 ## 起きたこと
 
-360 度 AR の事例の定期調査（`docs/specs/preset-research.md`）で、出典を読もうとした ascii.jp・lqd.jp・www.vodafone.co.uk・www.adsoftheworld.com・www.retaildive.com が、どれも `getaddrinfo ENOTFOUND` で読めなかった。検索（WebSearch）は結果を返すが、その抜粋だけでは事例を使えない（手順の「出典のページを読んで中身を確かめる」）。読めたのは info.nianticspatial.com（8th Wall のブログ）などに限られ、日本の事例はほとんど確かめられなかった。
+360 度 AR の事例の定期調査（`docs/specs/preset-research.md`）で、出典を読もうとした ascii.jp・lqd.jp・www.vodafone.co.uk・www.adsoftheworld.com・www.retaildive.com が、どれも `getaddrinfo ENOTFOUND` で読めなかった（activeguild/chat-ar-generator#43）。検索（WebSearch）は結果を返すが、その抜粋だけでは事例を使えない（手順の「出典のページを読んで中身を確かめる」）。読めたのは info.nianticspatial.com（8th Wall のブログ）などに限られ、日本の事例はほとんど確かめられなかった。
 
 ## 原因
 
