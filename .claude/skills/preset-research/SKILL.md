@@ -126,7 +126,7 @@ gh api 'repos/activeguild/chat-ar-generator/issues?state=open&per_page=100&page=
 | 足りないもの | 触る場所 |
 | ------------ | -------- |
 | オブジェクトの形 | `src/lib/ar360/config.ts` の `OBJECT_SHAPES`、`runtime/ar360.js` と `runtime/scene-editor.js` の形を作る関数、`src/components/SceneHierarchy/SceneHierarchy.tsx` の形の名前、それぞれのテスト。既存の形（`tetrahedron` など）を grep して同じ場所に足す |
-| 周囲の演出の種類 | `src/lib/ar360/config.ts` の `AMBIENT_TYPES`、`src/lib/ar360/presets.ts` の `AMBIENT_DEFAULT_COLORS`、`runtime/ambient.js`、`src/components/SceneInspector/SceneInspector.tsx` の選択肢、`src/lib/chat/tools.ts` の説明。既存の種類（`petals` など）を grep して同じ場所に足す |
+| 周囲の演出の種類 | `src/lib/ar360/config.ts` の `AMBIENT_TYPES`、`src/lib/ar360/presets.ts` の `AMBIENT_DEFAULT_COLORS`、`runtime/ambient.js`、`src/components/SceneHierarchy/SceneHierarchy.tsx` の `AMBIENT_NAMES`（一覧の行と右の欄の選択肢の両方に使う）、`src/lib/chat/tools.ts` の説明。既存の種類（`petals` など）を grep して同じ場所に足す |
 | 機能・体験中の画面の部品 | 新しい仕組みなので `/spec` で仕様を決めてから足す（`docs/specs/ar360-chat-generator.md`） |
 
 足すかどうか・どう足すかは人が決める。定期タスクは足りないものを自分で作らない。
