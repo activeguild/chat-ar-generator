@@ -67,3 +67,8 @@
     color: $color-primary;
   }
 }
+
+// 一覧の幅が狭い（768px で約 170px）と種類が切れて読めないため、省略せずに折り返す
+.wrap {
+  white-space: normal;
+}

@@ -110,7 +110,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
         <li>
           <button
             type="button"
-            className={styles.item}
+            className={`${styles.item} ${styles.wrap}`}
             aria-pressed={selection?.kind === 'ambient'}
             onClick={() => onSelect({ kind: 'ambient' })}
           >

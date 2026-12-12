@@ -196,6 +196,9 @@ describe('SceneHierarchy', () => {
     });
     const row = () => screen.getByRole('button', { name: /^パーティクル/ });
     expect(row()).toHaveAttribute('aria-pressed', 'false');
+    // 種類が読めるよう、一覧が狭くても省略せずに折り返す（オブジェクトの行は省略する）
+    expect(row()).toHaveClass('item', 'wrap');
+    expect(screen.getByRole('button', { name: '1. A' })).not.toHaveClass('wrap');
     await userEvent.click(row());
     expect(latestSelection).toEqual({ kind: 'ambient' });
     expect(row()).toHaveAttribute('aria-pressed', 'true');
