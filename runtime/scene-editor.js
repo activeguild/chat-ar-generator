@@ -262,6 +262,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     orbit.enabled = false;
     if (index !== state.selected) {
       state.selected = index;
+      state.ambientSelected = false;
       highlight();
       attachGizmo();
       tell({ type: 'select', index });
@@ -300,8 +301,9 @@ window.addEventListener('pointerup', (e) => {
 
 // 粒は画面上で数 px しかなく、桜・紙吹雪の板は回って横を向くので、三角形との交差では当たらない。
 // 粒ごとに画面上の位置と見た目の半径を出し、押した所との距離で当たりを決める。
-// 遠い粒にも当てられるよう見た目より HIT_MARGIN_PX だけ広げるが、広げすぎると雪の多い所で空いた所を押せなくなる
-const HIT_MARGIN_PX = 1;
+// 初期の視点では粒が 2〜3 px しかないので、見た目より HIT_MARGIN_PX だけ広げる（決定 141）。
+// 雪が多いと空いた所のクリックでもパーティクルが選ばれやすくなるが、選びやすさを優先した
+const HIT_MARGIN_PX = 6;
 function hitsAmbient(e) {
   if (ambient === null) return false;
   const rect = renderer.domElement.getBoundingClientRect();
