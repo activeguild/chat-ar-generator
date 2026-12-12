@@ -8,6 +8,7 @@ import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
 import { SceneInspector } from '../SceneInspector/SceneInspector';
 import {
+  AMBIENT_NAMES,
   SceneHierarchy,
   type SceneSection,
   type SceneSelection,
@@ -67,7 +68,7 @@ const section = (name: SceneSection): SceneSelection => ({ kind: 'section', sect
 describe('SceneHierarchy', () => {
   it('オブジェクトの一覧（ラベルが無ければ形の名前）とシーンの項目', () => {
     render(<Harness />);
-    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D']);
+    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', 'パーティクル（なし）']);
     expect(Object.keys(SHAPE_NAMES)).toEqual([
       'torusKnot',
       'icosahedron',
@@ -121,6 +122,7 @@ describe('SceneHierarchy', () => {
       '7. 立方体',
       '8. 球',
       '9. 四面体',
+      'パーティクル（なし）',
     ]);
   });
 
@@ -146,7 +148,14 @@ describe('SceneHierarchy', () => {
     const remove = screen.getByRole('button', { name: '選んだオブジェクトを削除' });
     expect(remove).toBeDisabled();
     await userEvent.click(add);
-    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', '5. 球']);
+    expect(objectNames()).toEqual([
+      '1. A',
+      '2. 円すい',
+      '3. C',
+      '4. D',
+      '5. 球',
+      'パーティクル（なし）',
+    ]);
     expect(screen.getByRole('button', { name: '5. 球' })).toHaveAttribute('aria-pressed', 'true');
     for (let i = 0; i < 7; i += 1) await userEvent.click(add);
     expect(latest.objects).toHaveLength(12);
@@ -166,6 +175,48 @@ describe('SceneHierarchy', () => {
     // シーンの項目を選んでいるときは削除できない
     await userEvent.click(screen.getByRole('button', { name: '機能' }));
     expect(remove).toBeDisabled();
+  });
+
+  it('オブジェクトの一覧の最後に、いまの種類を添えたパーティクルの行を常に出す（R25・決定 137〜138）', async () => {
+    const snow: Ar360Config = {
+      ...editConfig,
+      features: {
+        ...editConfig.features,
+        ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'normal' },
+      },
+    };
+    render(<Harness initial={snow} />);
+    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', 'パーティクル（雪）']);
+    expect(AMBIENT_NAMES).toEqual({
+      none: 'なし',
+      snow: '雪',
+      petals: '桜',
+      confetti: '紙吹雪',
+      sparkle: 'きらめき',
+    });
+    const row = () => screen.getByRole('button', { name: /^パーティクル/ });
+    expect(row()).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(row());
+    expect(latestSelection).toEqual({ kind: 'ambient' });
+    expect(row()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '1. A' })).toHaveAttribute('aria-pressed', 'false');
+    const group = screen.getByRole('group', { name: 'パーティクル' });
+    await userEvent.selectOptions(within(group).getByLabelText('種類'), 'sparkle');
+    await userEvent.selectOptions(within(group).getByLabelText('量'), 'many');
+    expect(latest.features.ambient).toEqual({
+      type: 'sparkle',
+      colors: ['#FFF4C2', '#9FE7FF'],
+      amount: 'many',
+    });
+    expect(row()).toHaveTextContent('パーティクル（きらめき）');
+
+    // 選んでいる間は削除できず、足すとオブジェクトが入って、パーティクルの行は最後のまま
+    expect(screen.getByRole('button', { name: '選んだオブジェクトを削除' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'オブジェクトを足す' }));
+    expect(latest.objects).toHaveLength(5);
+    expect(latest.objects[4]).toMatchObject({ distance: 6 });
+    expect(objectNames().at(-1)).toBe('パーティクル（きらめき）');
+    expect(latestSelection).toEqual(object(4));
   });
 
   it('足す物の距離は選んでいる物と同じ', async () => {

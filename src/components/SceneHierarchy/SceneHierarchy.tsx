@@ -10,7 +10,11 @@ export type SceneSection = 'layout' | 'background' | 'features' | 'ui';
 /** 3D の編集画面で選んでいるもの */
 export type SceneSelection =
   | { kind: 'object'; index: number }
-  | { kind: 'section'; section: SceneSection };
+  | { kind: 'section'; section: SceneSection }
+  /** 周囲の演出（パーティクル。R25） */
+  | { kind: 'ambient' };
+
+type AmbientType = NonNullable<Ar360Config['features']['ambient']>['type'];
 
 export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   torusKnot: '結び目',
@@ -31,6 +35,14 @@ export const SECTION_NAMES: Record<SceneSection, string> = {
   ui: '体験中の UI',
 };
 
+export const AMBIENT_NAMES: Record<AmbientType, string> = {
+  none: 'なし',
+  snow: '雪',
+  petals: '桜',
+  confetti: '紙吹雪',
+  sparkle: 'きらめき',
+};
+
 export const objectName = (o: ObjectSpec, i: number) =>
   `${i + 1}. ${o.label === '' ? SHAPE_NAMES[o.shape] : o.label}`;
 
@@ -44,6 +56,7 @@ type Props = {
 /** 3D の編集画面の左の一覧（ヒエラルキー）。オブジェクトと、シーンの設定のまとまり */
 export function SceneHierarchy({ config, selection, onSelect, onChange }: Props) {
   const { objects } = config;
+  const ambientType = config.features.ambient?.type ?? 'none';
   const selectedObject = selection?.kind === 'object' ? selection.index : null;
   const add = () => {
     onChange(addObject(config, selectedObject));
@@ -93,6 +106,17 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
             </button>
           </li>
         ))}
+        {/* 見つけやすいように、無いときも出す（決定 138） */}
+        <li>
+          <button
+            type="button"
+            className={styles.item}
+            aria-pressed={selection?.kind === 'ambient'}
+            onClick={() => onSelect({ kind: 'ambient' })}
+          >
+            {`パーティクル（${AMBIENT_NAMES[ambientType]}）`}
+          </button>
+        </li>
       </ul>
       <h3 className={styles.title}>シーン</h3>
       <ul className={styles.list}>

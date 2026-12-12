@@ -57,6 +57,7 @@ const optionTexts = (el: HTMLElement) =>
   [...el.querySelectorAll('option')].map((o) => o.textContent);
 const object = (index: number): SceneSelection => ({ kind: 'object', index });
 const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
+const ambient: SceneSelection = { kind: 'ambient' };
 
 describe('SceneInspector', () => {
   it('選んだオブジェクトの形・色・ラベル・大きさを直す', async () => {
@@ -262,6 +263,9 @@ describe('SceneInspector', () => {
         .getAllByRole('checkbox')
         .map((c) => c.closest('label')?.textContent),
     ).toEqual(['見つけるゲーム', '立体音響', '花火', '歩いて近づく']);
+    // パーティクルはオブジェクトの一覧から選ぶ（決定 137）
+    expect(within(features()).queryByLabelText('種類')).toBeNull();
+    expect(within(features()).queryByLabelText('周囲の演出')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '体験中の UI' }));
     expect(screen.queryByRole('group', { name: '機能' })).toBeNull();
     const ui = screen.getByRole('group', { name: '体験中の UI' });
@@ -312,9 +316,9 @@ describe('SceneInspector', () => {
   });
 
   it('「色を足す」は、打っている途中の色ではなく最後の正しい色（無ければ既定の色）を写す', async () => {
-    render(<Harness start={section('features')} />);
-    const features = () => screen.getByRole('group', { name: '機能' });
-    await userEvent.selectOptions(within(features()).getByLabelText('周囲の演出'), 'petals');
+    render(<Harness start={ambient} />);
+    const features = () => screen.getByRole('group', { name: 'パーティクル' });
+    await userEvent.selectOptions(within(features()).getByLabelText('種類'), 'petals');
     await userEvent.clear(within(features()).getByLabelText('色 2'));
     await userEvent.type(within(features()).getByLabelText('色 2'), '#FF');
     await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
@@ -335,9 +339,11 @@ describe('SceneInspector', () => {
   });
 
   it('周囲の演出の種類・色・量を変えられる（R25）', async () => {
-    render(<Harness start={section('features')} />);
-    const features = () => screen.getByRole('group', { name: '機能' });
-    const kind = () => within(features()).getByLabelText('周囲の演出');
+    render(<Harness start={ambient} />);
+    const features = () => screen.getByRole('group', { name: 'パーティクル' });
+    const kind = () => within(features()).getByLabelText('種類');
+    // パーティクルの設定だけを出す
+    expect(screen.getAllByRole('group')).toHaveLength(1);
     expect(optionTexts(kind())).toEqual(['なし', '雪', '桜', '紙吹雪', 'きらめき']);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');
@@ -407,8 +413,10 @@ describe('SceneInspector', () => {
         ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
       },
     };
-    render(<Harness initial={snow} start={section('features')} />);
-    const color = within(screen.getByRole('group', { name: '機能' })).getByLabelText('色 1');
+    render(<Harness initial={snow} start={ambient} />);
+    const color = within(screen.getByRole('group', { name: 'パーティクル' })).getByLabelText(
+      '色 1',
+    );
     await userEvent.clear(color);
     await userEvent.type(color, '#GGGGGG');
     expect(color).toHaveAccessibleDescription('#RRGGBB の形にしてください');

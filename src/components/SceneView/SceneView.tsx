@@ -98,7 +98,8 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
       if (data.type === 'ready') {
         setReady(true);
       } else if (data.type === 'select') {
-        if (data.index === null) onSelect(null);
+        if (data.target === 'ambient') onSelect({ kind: 'ambient' });
+        else if (data.index === null) onSelect(null);
         else if (isIndex(data.index, count)) onSelect({ kind: 'object', index: data.index });
       } else if (data.type === 'mode') {
         if (MODES.some((m) => m.value === data.mode)) setMode(data.mode as GizmoMode);

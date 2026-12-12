@@ -282,14 +282,32 @@ window.addEventListener('pointerup', (e) => {
   press = null;
   orbit.enabled = true;
   if (index !== null && moved) sendTransform(index);
-  // 何も無いところを押して、ほとんど動かさずに離したら選択を外す（回り込みのドラッグでは外さない）
-  if (index === null && Math.hypot(e.clientX - x, e.clientY - y) < 4 && state.selected !== null) {
+  // オブジェクトの無いところを押して、ほとんど動かさずに離したとき（回り込みのドラッグでは何もしない）。
+  // 粒に当たればパーティクルを選び、当たらなければ選択を外す。オブジェクトは押した時点で選んでいるので、重なればオブジェクトが勝つ
+  if (index !== null || Math.hypot(e.clientX - x, e.clientY - y) >= 4) return;
+  const onAmbient = hitsAmbient(e);
+  if (state.selected !== null) {
     state.selected = null;
     highlight();
     attachGizmo();
-    tell({ type: 'select', index: null });
+    if (!onAmbient) tell({ type: 'select', index: null });
   }
+  if (onAmbient) tell({ type: 'select', target: 'ambient' });
 });
+
+// 粒は小さいので、点（雪・きらめき）は見た目の大きさほどの幅で当たりにする
+const POINT_HIT = 0.2;
+function hitsAmbient(e) {
+  if (ambient === null) return false;
+  rayAt(e);
+  ray.params.Points.threshold = POINT_HIT;
+  // 粒は毎フレーム動くので、最初の判定で作った外接球のままだと外れた粒に当たらない
+  ambient.object.traverse((o) => {
+    if (o.isInstancedMesh) o.boundingSphere = null;
+    else if (o.isPoints) o.geometry.boundingSphere = null;
+  });
+  return ray.intersectObject(ambient.object, true).length > 0;
+}
 
 function highlight() {
   items.forEach((o, i) => {
