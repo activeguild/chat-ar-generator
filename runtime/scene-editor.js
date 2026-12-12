@@ -2,6 +2,7 @@
 // チャット画面とは postMessage でやりとりする:
 //   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient } }
 //   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode', ... }
+//            select は { index: 番号 | null }（オブジェクト・選択を外す）か { target: 'ambient' }（パーティクル）
 // 位置は体験する人が原点（X は右・Y は上・Z は手前が正）。高さ 0 が目の高さ。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
@@ -290,23 +291,58 @@ window.addEventListener('pointerup', (e) => {
     state.selected = null;
     highlight();
     attachGizmo();
-    if (!onAmbient) tell({ type: 'select', index: null });
   }
-  if (onAmbient) tell({ type: 'select', target: 'ambient' });
+  // パーティクルを選んでいるときは state.selected が null なので、外すときは選択に関係なく送る
+  tell(onAmbient ? { type: 'select', target: 'ambient' } : { type: 'select', index: null });
 });
 
-// 粒は小さいので、点（雪・きらめき）は見た目の大きさほどの幅で当たりにする
-const POINT_HIT = 0.2;
+// 粒は画面上で数 px しかなく、桜・紙吹雪の板は回って横を向くので、三角形との交差では当たらない。
+// 粒ごとに画面上の位置と見た目の半径を出し、押した所との距離で当たりを決める（小さすぎる粒は MIN_HIT_PX まで広げる）
+const MIN_HIT_PX = 4;
 function hitsAmbient(e) {
   if (ambient === null) return false;
-  rayAt(e);
-  ray.params.Points.threshold = POINT_HIT;
-  // 粒は毎フレーム動くので、最初の判定で作った外接球のままだと外れた粒に当たらない
+  const rect = renderer.domElement.getBoundingClientRect();
+  const px = e.clientX - rect.left;
+  const py = e.clientY - rect.top;
+  const halfH = rect.height / 2;
+  const tanHalf = Math.tan((camera.fov / 2) * DEG);
+  const local = new THREE.Vector3();
+  const world = new THREE.Vector3();
+  const view = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  // 1 m 先の 1 m が何 px になるか（点は PointsMaterial の size が画面の高さの半分を基準にした px）
+  const hitAt = (radiusPerDepth, object) => {
+    world.copy(local).applyMatrix4(object.matrixWorld);
+    view.copy(world).applyMatrix4(camera.matrixWorldInverse);
+    const depth = -view.z;
+    if (depth <= camera.near) return false;
+    world.project(camera);
+    const sx = ((world.x + 1) / 2) * rect.width;
+    const sy = ((1 - world.y) / 2) * rect.height;
+    const radius = Math.max(MIN_HIT_PX, radiusPerDepth / depth);
+    return Math.hypot(sx - px, sy - py) <= radius;
+  };
+  let hit = false;
   ambient.object.traverse((o) => {
-    if (o.isInstancedMesh) o.boundingSphere = null;
-    else if (o.isPoints) o.geometry.boundingSphere = null;
+    if (hit) return;
+    if (o.isPoints) {
+      const pos = o.geometry.attributes.position;
+      const perDepth = (o.material.size / 2) * halfH;
+      for (let i = 0; i < pos.count && !hit; i++) {
+        local.fromBufferAttribute(pos, i);
+        hit = hitAt(perDepth, o);
+      }
+    } else if (o.isInstancedMesh) {
+      if (o.geometry.boundingSphere === null) o.geometry.computeBoundingSphere();
+      const perDepth = (o.geometry.boundingSphere.radius * halfH) / tanHalf;
+      for (let i = 0; i < o.count && !hit; i++) {
+        o.getMatrixAt(i, matrix);
+        local.setFromMatrixPosition(matrix);
+        hit = hitAt(perDepth, o);
+      }
+    }
   });
-  return ray.intersectObject(ambient.object, true).length > 0;
+  return hit;
 }
 
 function highlight() {

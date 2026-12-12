@@ -317,21 +317,21 @@ describe('SceneInspector', () => {
 
   it('「色を足す」は、打っている途中の色ではなく最後の正しい色（無ければ既定の色）を写す', async () => {
     render(<Harness start={ambient} />);
-    const features = () => screen.getByRole('group', { name: 'パーティクル' });
-    await userEvent.selectOptions(within(features()).getByLabelText('種類'), 'petals');
-    await userEvent.clear(within(features()).getByLabelText('色 2'));
-    await userEvent.type(within(features()).getByLabelText('色 2'), '#FF');
-    await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
+    const particles = () => screen.getByRole('group', { name: 'パーティクル' });
+    await userEvent.selectOptions(within(particles()).getByLabelText('種類'), 'petals');
+    await userEvent.clear(within(particles()).getByLabelText('色 2'));
+    await userEvent.type(within(particles()).getByLabelText('色 2'), '#FF');
+    await userEvent.click(within(particles()).getByRole('button', { name: '色を足す' }));
     expect(latest.features.ambient?.type !== 'none' && latest.features.ambient?.colors).toEqual([
       '#FFB7C5',
       '#FF',
       '#FFB7C5',
     ]);
 
-    await userEvent.click(within(features()).getByRole('button', { name: '色 3 を消す' }));
-    await userEvent.click(within(features()).getByRole('button', { name: '色 1 を消す' }));
+    await userEvent.click(within(particles()).getByRole('button', { name: '色 3 を消す' }));
+    await userEvent.click(within(particles()).getByRole('button', { name: '色 1 を消す' }));
     // 残った 1 色が打っている途中なら、その種類の既定の色を足す
-    await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
+    await userEvent.click(within(particles()).getByRole('button', { name: '色を足す' }));
     expect(latest.features.ambient?.type !== 'none' && latest.features.ambient?.colors).toEqual([
       '#FF',
       '#FFB7C5',
@@ -340,15 +340,15 @@ describe('SceneInspector', () => {
 
   it('周囲の演出の種類・色・量を変えられる（R25）', async () => {
     render(<Harness start={ambient} />);
-    const features = () => screen.getByRole('group', { name: 'パーティクル' });
-    const kind = () => within(features()).getByLabelText('種類');
+    const particles = () => screen.getByRole('group', { name: 'パーティクル' });
+    const kind = () => within(particles()).getByLabelText('種類');
     // パーティクルの設定だけを出す
     expect(screen.getAllByRole('group')).toHaveLength(1);
     expect(optionTexts(kind())).toEqual(['なし', '雪', '桜', '紙吹雪', 'きらめき']);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');
-    expect(within(features()).queryByLabelText('量')).toBeNull();
-    expect(within(features()).queryByLabelText('色 1')).toBeNull();
+    expect(within(particles()).queryByLabelText('量')).toBeNull();
+    expect(within(particles()).queryByLabelText('色 1')).toBeNull();
 
     await userEvent.selectOptions(kind(), 'snow');
     expect(latest.features.ambient).toEqual({
@@ -356,7 +356,7 @@ describe('SceneInspector', () => {
       colors: ['#FFFFFF'],
       amount: 'normal',
     });
-    expect(optionTexts(within(features()).getByLabelText('量'))).toEqual([
+    expect(optionTexts(within(particles()).getByLabelText('量'))).toEqual([
       '少なめ',
       'ふつう',
       '多め',
@@ -368,20 +368,20 @@ describe('SceneInspector', () => {
       colors: ['#FFF4C2', '#9FE7FF'],
       amount: 'normal',
     });
-    await userEvent.selectOptions(within(features()).getByLabelText('量'), 'many');
-    await userEvent.click(within(features()).getByRole('button', { name: '色を足す' }));
+    await userEvent.selectOptions(within(particles()).getByLabelText('量'), 'many');
+    await userEvent.click(within(particles()).getByRole('button', { name: '色を足す' }));
     // 足した色は直前の色を写したもの（決定 119）
     expect(latest.features.ambient).toEqual({
       type: 'sparkle',
       colors: ['#FFF4C2', '#9FE7FF', '#9FE7FF'],
       amount: 'many',
     });
-    expect(within(features()).getByRole('button', { name: '色を足す' })).toBeDisabled();
+    expect(within(particles()).getByRole('button', { name: '色を足す' })).toBeDisabled();
     // 色の欄と「消す」は 1 色ずつ、間を空けるまとまりに入れる
     expect(
-      within(features()).getByRole('button', { name: '色 2 を消す' }).parentElement,
+      within(particles()).getByRole('button', { name: '色 2 を消す' }).parentElement,
     ).toHaveClass('ambientColor');
-    const third = within(features()).getByLabelText('色 3');
+    const third = within(particles()).getByLabelText('色 3');
     await userEvent.clear(third);
     await userEvent.type(third, '#0000FF');
     expect(latest.features.ambient).toEqual({
@@ -389,20 +389,20 @@ describe('SceneInspector', () => {
       colors: ['#FFF4C2', '#9FE7FF', '#0000FF'],
       amount: 'many',
     });
-    await userEvent.click(within(features()).getByRole('button', { name: '色 1 を消す' }));
-    await userEvent.click(within(features()).getByRole('button', { name: '色 1 を消す' }));
+    await userEvent.click(within(particles()).getByRole('button', { name: '色 1 を消す' }));
+    await userEvent.click(within(particles()).getByRole('button', { name: '色 1 を消す' }));
     expect(latest.features.ambient).toEqual({
       type: 'sparkle',
       colors: ['#0000FF'],
       amount: 'many',
     });
     // 1 色のときは消せない
-    expect(within(features()).getByRole('button', { name: '色 1 を消す' })).toBeDisabled();
+    expect(within(particles()).getByRole('button', { name: '色 1 を消す' })).toBeDisabled();
     expect(draftErrors(latest, editUploads)).toEqual([]);
 
     await userEvent.selectOptions(kind(), 'none');
     expect(latest.features.ambient).toEqual({ type: 'none' });
-    expect(within(features()).queryByLabelText('量')).toBeNull();
+    expect(within(particles()).queryByLabelText('量')).toBeNull();
   });
 
   it('周囲の演出の色の誤りは、その欄の説明に出す', async () => {
