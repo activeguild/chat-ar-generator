@@ -114,7 +114,8 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
             aria-pressed={selection?.kind === 'ambient'}
             onClick={() => onSelect({ kind: 'ambient' })}
           >
-            {`パーティクル（${AMBIENT_NAMES[ambientType]}）`}
+            パーティクル
+            <span className={styles.nowrap}>{`（${AMBIENT_NAMES[ambientType]}）`}</span>
           </button>
         </li>
       </ul>
