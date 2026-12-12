@@ -195,7 +195,9 @@ describe('SceneView', () => {
     // 粒をクリックしたらパーティクルを選ぶ（決定 139）
     post(from({ type: 'select', target: 'ambient' }));
     expect(latestSelection).toEqual({ kind: 'ambient' });
+    // パーティクルを選んでいても、空いた所のクリックで外れる
     post(from({ type: 'select', index: null }));
+    expect(latestSelection).toBeNull();
     post(from({ type: 'mode', mode: 'scale' }));
     expect(screen.getByRole('button', { name: '大きさ' })).toHaveAttribute('aria-pressed', 'true');
     post(from({ type: 'mode', mode: 'fly' }));
