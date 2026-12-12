@@ -67,3 +67,13 @@
     color: $color-primary;
   }
 }
+
+// 一覧の幅が狭い（768px で約 170px）と種類が切れて読めないため、省略せずに折り返す。
+// 種類の途中では折り返さない（日本語はどの字の間でも折り返すため）
+.wrap {
+  white-space: normal;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
