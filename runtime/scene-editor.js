@@ -1,6 +1,6 @@
 // チャット画面の「3D の編集」の中央の 3D ビュー（床のグリッドを外から見る）。生成ページには入れない。
 // チャット画面とは postMessage でやりとりする:
-//   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient } }
+//   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambientSelected, ambient } }
 //   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode', ... }
 //            select は { index: 番号 | null }（オブジェクト・選択を外す）か { target: 'ambient' }（パーティクル）
 // 位置は体験する人が原点（X は右・Y は上・Z は手前が正）。高さ 0 が目の高さ。
@@ -236,7 +236,8 @@ gizmo.addEventListener('mouseUp', () => {
   if (state.selected !== null) sendTransform(state.selected);
 });
 
-// オブジェクトを押して選ぶ。そのままドラッグすると床と平行に滑らせる。何も無いところを押すと選択を外す
+// オブジェクトを押して選ぶ。そのままドラッグすると床と平行に滑らせる。
+// 何も無いところを押すと、粒に当たればパーティクルを選び、当たらなければ選択を外す
 const pointer = new THREE.Vector2();
 const ray = new THREE.Raycaster();
 let press = null;
@@ -254,7 +255,9 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   rayAt(e);
   const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
   const index = hit ? hit.object.userData.index : null;
-  press = { x: e.clientX, y: e.clientY, index, moved: false };
+  // 粒は動き続けるので、狙った瞬間（押したとき）の位置で当たりを見る
+  const onAmbient = index === null && hitsAmbient(e);
+  press = { x: e.clientX, y: e.clientY, index, onAmbient, moved: false };
   if (index !== null) {
     orbit.enabled = false;
     if (index !== state.selected) {
@@ -279,26 +282,26 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('pointerup', (e) => {
   if (press === null) return;
-  const { index, moved, x, y } = press;
+  const { index, onAmbient, moved, x, y } = press;
   press = null;
   orbit.enabled = true;
   if (index !== null && moved) sendTransform(index);
   // オブジェクトの無いところを押して、ほとんど動かさずに離したとき（回り込みのドラッグでは何もしない）。
   // 粒に当たればパーティクルを選び、当たらなければ選択を外す。オブジェクトは押した時点で選んでいるので、重なればオブジェクトが勝つ
   if (index !== null || Math.hypot(e.clientX - x, e.clientY - y) >= 4) return;
-  const onAmbient = hitsAmbient(e);
-  if (state.selected !== null) {
-    state.selected = null;
-    highlight();
-    attachGizmo();
-  }
-  // パーティクルを選んでいるときは state.selected が null なので、外すときは選択に関係なく送る
+  // シーンの項目（背景など）を選んでいるときは、空いた所のクリックで外さない
+  if (!onAmbient && state.selected === null && !state.ambientSelected) return;
+  state.selected = null;
+  state.ambientSelected = onAmbient;
+  highlight();
+  attachGizmo();
   tell(onAmbient ? { type: 'select', target: 'ambient' } : { type: 'select', index: null });
 });
 
 // 粒は画面上で数 px しかなく、桜・紙吹雪の板は回って横を向くので、三角形との交差では当たらない。
-// 粒ごとに画面上の位置と見た目の半径を出し、押した所との距離で当たりを決める（小さすぎる粒は MIN_HIT_PX まで広げる）
-const MIN_HIT_PX = 4;
+// 粒ごとに画面上の位置と見た目の半径を出し、押した所との距離で当たりを決める。
+// 遠い粒にも当てられるよう見た目より HIT_MARGIN_PX だけ広げるが、広げすぎると雪の多い所で空いた所を押せなくなる
+const HIT_MARGIN_PX = 1;
 function hitsAmbient(e) {
   if (ambient === null) return false;
   const rect = renderer.domElement.getBoundingClientRect();
@@ -319,7 +322,7 @@ function hitsAmbient(e) {
     world.project(camera);
     const sx = ((world.x + 1) / 2) * rect.width;
     const sy = ((1 - world.y) / 2) * rect.height;
-    const radius = Math.max(MIN_HIT_PX, radiusPerDepth / depth);
+    const radius = radiusPerDepth / depth + HIT_MARGIN_PX;
     return Math.hypot(sx - px, sy - py) <= radius;
   };
   let hit = false;

@@ -10,6 +10,8 @@ export type SceneEditorState = {
   placements: ReturnType<typeof placeObjects>;
   selected: number | null;
   mode: GizmoMode;
+  /** パーティクルを選んでいるか（3D ビューの空いた所のクリックで外せるように） */
+  ambientSelected: boolean;
   /** 周囲の演出（R25）。3D ビューでも粒を動かす */
   ambient: NonNullable<Ar360Config['features']['ambient']>;
 };
@@ -18,12 +20,14 @@ export function sceneEditorState(
   config: Ar360Config,
   selected: number | null,
   mode: GizmoMode,
+  ambientSelected = false,
 ): SceneEditorState {
   return {
     objects: config.objects,
     placements: placeObjects(config.objects, config.layout),
     selected,
     mode,
+    ambientSelected,
     ambient: config.features.ambient ?? { type: 'none' },
   };
 }

@@ -54,7 +54,7 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
   const selected = selection?.kind === 'object' ? selection.index : null;
   // 周囲の演出の色を打っている途中（#FF など）は、その色を外して見せる（three.js が色の警告を出すため）
   const preview = previewConfig(config);
-  const state = sceneEditorState(preview, selected, mode);
+  const state = sceneEditorState(preview, selected, mode, selection?.kind === 'ambient');
   // グリッドのページは開いたときに 1 度だけ組み、以後は状態を送って描き直させる（視点を保つ）
   const [gridDoc] = useState(() => renderSceneEditorPage(state));
   // 体験の視点は、切り替えたとき・設定が変わったときに組み直す。

@@ -53,7 +53,7 @@ type Props = {
   onChange: (config: Ar360Config) => void;
 };
 
-/** 3D の編集画面の左の一覧（ヒエラルキー）。オブジェクトと、シーンの設定のまとまり */
+/** 3D の編集画面の左の一覧（ヒエラルキー）。オブジェクトとパーティクル、シーンの設定のまとまり */
 export function SceneHierarchy({ config, selection, onSelect, onChange }: Props) {
   const { objects } = config;
   const ambientType = config.features.ambient?.type ?? 'none';
