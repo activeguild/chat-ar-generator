@@ -14,7 +14,7 @@ export type SceneSelection =
   /** 周囲の演出（パーティクル。R25） */
   | { kind: 'ambient' };
 
-type AmbientType = NonNullable<Ar360Config['features']['ambient']>['type'];
+type AmbientKind = NonNullable<Ar360Config['features']['ambient']>['type'];
 
 export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   torusKnot: '結び目',
@@ -35,7 +35,7 @@ export const SECTION_NAMES: Record<SceneSection, string> = {
   ui: '体験中の UI',
 };
 
-export const AMBIENT_NAMES: Record<AmbientType, string> = {
+export const AMBIENT_NAMES: Record<AmbientKind, string> = {
   none: 'なし',
   snow: '雪',
   petals: '桜',

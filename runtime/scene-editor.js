@@ -250,8 +250,8 @@ function rayAt(e) {
   ray.setFromCamera(pointer, camera);
 }
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  // ギズモの矢印・輪を掴んでいるときは TransformControls に任せる
-  if (gizmo.axis !== null) return;
+  // ギズモの矢印・輪を掴んでいるときは TransformControls に任せる。右・中ボタンは視点の移動・ズームに任せる
+  if (gizmo.axis !== null || e.button !== 0) return;
   rayAt(e);
   const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
   const index = hit ? hit.object.userData.index : null;
