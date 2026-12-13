@@ -29,3 +29,4 @@
 | [choice-chip-style.md](./choice-chip-style.md) | 質問の選択肢（チップ）の間隔と hover の色 | 確定 |
 | [preset-research.md](./preset-research.md) | 360 度 AR の事例を毎週調べてプリセットを足す（定期タスク） | 確定 |
 | [image-tracking-research.md](./image-tracking-research.md) | 画像トラッキングの AR の事例を毎週集める（定期タスク） | 確定 |
+| [image-tracking-ar.md](./image-tracking-ar.md) | チャットで画像トラッキングの AR ページを作る（プリセット 4 つ・種類はヒアリングで判断） | 確定 |
