@@ -21,7 +21,12 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
-import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
+import {
+  AMBIENT_NAMES,
+  objectName,
+  type SceneSelection,
+  SHAPE_NAMES,
+} from '../SceneHierarchy/SceneHierarchy';
 import styles from './SceneInspector.module.scss';
 
 type Props = {
@@ -70,13 +75,10 @@ const FEATURES = [
   { key: 'walking', label: '歩いて近づく' },
 ] as const;
 
-const AMBIENTS = [
-  { value: 'none', label: 'なし' },
-  { value: 'snow', label: '雪' },
-  { value: 'petals', label: '桜' },
-  { value: 'confetti', label: '紙吹雪' },
-  { value: 'sparkle', label: 'きらめき' },
-] as const;
+const AMBIENTS = Object.entries(AMBIENT_NAMES).map(([value, label]) => ({
+  value: value as keyof typeof AMBIENT_NAMES,
+  label,
+}));
 
 const AMOUNTS = [
   { value: 'few', label: '少なめ' },
@@ -133,6 +135,15 @@ export function SceneInspector({
         errorsAt={errorsAt}
         onChange={onChange}
       />
+    );
+  }
+  if (selection.kind === 'ambient') {
+    return (
+      <div className={styles.panel}>
+        <FieldGroup title="パーティクル">
+          <AmbientFields config={config} errorsAt={errorsAt} onChange={onChange} />
+        </FieldGroup>
+      </div>
     );
   }
   return (
@@ -292,7 +303,6 @@ export function SceneInspector({
               }
             />
           ))}
-          <AmbientFields config={config} errorsAt={errorsAt} onChange={onChange} />
         </FieldGroup>
       )}
       {selection.section === 'ui' && (
@@ -341,7 +351,7 @@ function AmbientFields({
   return (
     <>
       <SelectField
-        label="周囲の演出"
+        label="種類"
         value={ambient.type}
         options={AMBIENTS}
         onChange={(type) => setAmbient(type === 'none' ? { type } : ambientOf(type))}

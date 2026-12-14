@@ -174,6 +174,11 @@ describe('SceneView', () => {
     // 同じ状態なら送らない
     act(() => selectOutside({ kind: 'section', section: 'features' }));
     expect(spy.mock.calls.length).toBe(count);
+    // パーティクルを選んだら、オブジェクトは選ばずに、選んでいることだけを伝える（粒の見た目は変えない。決定 139）
+    act(() => selectOutside({ kind: 'ambient' }));
+    expect(sentStates(spy).at(-1)).toMatchObject({ selected: null, ambientSelected: true });
+    act(() => selectOutside({ kind: 'object', index: 1 }));
+    expect(sentStates(spy).at(-1)).toMatchObject({ selected: 1, ambientSelected: false });
     expect(frame().getAttribute('srcdoc')).toBe(doc);
   });
 
@@ -187,7 +192,12 @@ describe('SceneView', () => {
     expect(latestSelection).toEqual({ kind: 'object', index: 0 });
     post(from({ type: 'select', index: -1 }));
     expect(latestSelection).toEqual({ kind: 'object', index: 0 });
+    // 粒をクリックしたらパーティクルを選ぶ（決定 139）
+    post(from({ type: 'select', target: 'ambient' }));
+    expect(latestSelection).toEqual({ kind: 'ambient' });
+    // パーティクルを選んでいても、空いた所のクリックで外れる
     post(from({ type: 'select', index: null }));
+    expect(latestSelection).toBeNull();
     post(from({ type: 'mode', mode: 'scale' }));
     expect(screen.getByRole('button', { name: '大きさ' })).toHaveAttribute('aria-pressed', 'true');
     post(from({ type: 'mode', mode: 'fly' }));

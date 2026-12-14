@@ -12,8 +12,10 @@ describe('sceneEditorState', () => {
       placements: placeObjects(editConfig.objects, editConfig.layout),
       selected: 2,
       mode: 'rotate',
+      ambientSelected: false,
       ambient: { type: 'none' },
     });
+    expect(sceneEditorState(editConfig, null, 'translate', true).ambientSelected).toBe(true);
   });
 
   it('周囲の演出は設定のものを渡す（R25）', () => {
