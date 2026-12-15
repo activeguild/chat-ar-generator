@@ -1142,8 +1142,9 @@ void main() {
           ],
         },
       ]);
-      // 既定ではスマホ・ヘッドセットだけで動く。PC のカメラでも、かざして確かめられるようにする
-      XR8.run({ canvas: $('xr'), allowedDevices: XR8.XrConfig.device().ANY });
+      // エンジンはスマホ・ヘッドセットだけで動く（PC では、このエンジンが外せない位置の追跡が使えず断られ、
+      // onException から「使えません」を出す）
+      XR8.run({ canvas: $('xr') });
     } catch (err) {
       console.error(err);
       showError(MESSAGES.unsupported);
