@@ -17,4 +17,4 @@
 
 ## 昇格先
 
-済: `vendor/8thwall/README.md`（更新のしかたに、中のライブラリを lockfile で確かめて `8thwall-LICENSES.txt` も合わせることを書いた。第三者のファイルの同梱はまれで、元の作者とライブラリの洗い出しには判断が要るため、静的な検査にはしない）
+済: `vendor/8thwall/README.md`（更新のしかたに、中のライブラリを lockfile で確かめてライセンスのファイルも合わせることを書いた（`vendor/8thwall/8thwall-LICENSES.txt`）。第三者のファイルの同梱はまれで、元の作者とライブラリの洗い出しには判断が要るため、静的な検査にはしない）
