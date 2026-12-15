@@ -186,8 +186,14 @@ export function startImageTracking(THREE, config) {
     media.push(audio);
     return audio;
   }
+  // 動画の後に出す部品を出す処理（setupAfterVideo が入れる）
+  let revealAfterVideo = null;
   function play(el) {
-    el.play().catch((err) => console.warn(err));
+    el.play().catch((err) => {
+      console.warn(err);
+      // 動画を流せないと ended が来ない。動画の後に出すリンクなどが出ないままにならないよう、すぐに出す
+      if (el === videoPart?.media) revealAfterVideo?.();
+    });
   }
   $('snd')?.addEventListener('click', () => {
     soundOn = !soundOn;
@@ -800,7 +806,10 @@ void main() {
     if (!videoPart) return;
     const waiting = parts.filter((p) => p.waiting);
     if (waiting.length === 0) return;
+    let revealed = false;
     const reveal = () => {
+      if (revealed) return;
+      revealed = true;
       for (const part of waiting) {
         part.waiting = false;
         const el = part.media;
@@ -821,6 +830,9 @@ void main() {
         { once: true },
       );
     } else videoPart.media.addEventListener('ended', reveal, { once: true });
+    // 動画を読めない・流せないときは ended が来ないので、そのときも出す
+    videoPart.media.addEventListener('error', reveal, { once: true });
+    revealAfterVideo = reveal;
   }
 
   // ---------- 毎フレーム ----------
@@ -863,7 +875,13 @@ void main() {
   }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
+  // プレビューで回り込むドラッグを離したときにも click が来る。ドラッグだったらリンクを開かない
+  let dragged = false;
   $('gl').addEventListener('click', (e) => {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
     if (!anchor.visible) return;
     const r = e.currentTarget.getBoundingClientRect();
     pointer.set(
@@ -989,12 +1007,16 @@ void main() {
     place();
     const gl = $('gl');
     let drag = null;
+    let moved = 0;
     gl.addEventListener('pointerdown', (e) => {
       drag = { x: e.clientX, y: e.clientY };
+      moved = 0;
+      dragged = false;
       gl.setPointerCapture(e.pointerId);
     });
     gl.addEventListener('pointermove', (e) => {
       if (!drag) return;
+      moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
       azimuth -= (e.clientX - drag.x) * 0.008;
       elevation = Math.min(85 * DEG, Math.max(8 * DEG, elevation + (e.clientY - drag.y) * 0.006));
       drag = { x: e.clientX, y: e.clientY };
@@ -1002,6 +1024,8 @@ void main() {
     });
     gl.addEventListener('pointerup', () => {
       drag = null;
+      // 指の小さな揺れはタップとして扱う
+      dragged = moved > 6;
     });
     gl.addEventListener(
       'wheel',
