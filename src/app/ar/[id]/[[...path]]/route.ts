@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createProjectStore, isProjectId } from '../../../../lib/projects/store';
-import { type ArFile, readArFile } from '../../../../lib/server/arFiles';
+import { type ArFile, fileResponse, readArFile } from '../../../../lib/server/arFiles';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,8 +37,6 @@ export async function GET(request: Request): Promise<Response> {
       headers: { 'content-type': 'text/plain; charset=utf-8' },
     });
   }
-  // 設定を変えるたびに中身が変わるので、古いページを使わせない
-  return new Response(new Uint8Array(file.body), {
-    headers: { 'content-type': file.type, 'cache-control': 'no-store' },
-  });
+  const { status, headers, body } = fileResponse(file, request.headers.get('range'));
+  return new Response(status === 416 ? null : new Uint8Array(body), { status, headers });
 }

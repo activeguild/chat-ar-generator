@@ -1,0 +1,135 @@
+import { describe, expect, it, vi } from 'vitest';
+import { editConfig, editUploads } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import { projectRecord } from '../../../test/projectRecord';
+import type { ArConfig } from '../ar/config';
+import type { Ar360Config } from '../ar360/config';
+import type { UploadedImage, UploadedMedia } from '../projects/types';
+import { configError, setConfig } from './setConfig';
+import { SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
+
+const target: UploadedImage = {
+  file: 'image-1.jpg',
+  width: 1200,
+  height: 1600,
+  bytes: 1000,
+  target: { features: 900 },
+};
+const video: UploadedMedia = { file: 'video-1.mp4', kind: 'video', bytes: 1000, seconds: 30 };
+const said = { kind: 'user', text: 'リンクは https://example.com/product です' } as const;
+const { arType: _, ...itInput } = itConfig;
+const itRecord = () => projectRecord({ uploads: [target], media: [video], timeline: [said] });
+
+describe('setConfig（set_image_tracking_config）', () => {
+  it('確かめて arType を付けて書き出し、設定・題名・版を進める', async () => {
+    const record = itRecord();
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const outcome = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itInput, publish);
+    expect(outcome).toEqual({
+      ok: true,
+      text: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
+    });
+    expect(publish).toHaveBeenCalledWith(itConfig);
+    expect(record.config).toEqual(itConfig);
+    expect(record.title).toBe('新商品のポスター');
+    expect(record.publishedVersion).toBe(1);
+  });
+
+  it('形の誤り・素材の誤り・ユーザーが書いていない URL を返し、書き出さない', async () => {
+    const publish = vi.fn(async () => {});
+    const record = itRecord();
+    const bad = await setConfig(
+      record,
+      SET_IMAGE_TRACKING_CONFIG,
+      { ...itInput, parts: [] },
+      publish,
+    );
+    expect(bad.ok).toBe(false);
+    expect(bad.text).toMatch(/^設定に誤りがあります:\nparts/);
+    const noVideo = await setConfig(
+      { ...itRecord(), media: [], timeline: [] },
+      SET_IMAGE_TRACKING_CONFIG,
+      itInput,
+      publish,
+    );
+    expect(noVideo).toEqual({
+      ok: false,
+      text: '設定に誤りがあります:\nリンクの URL はユーザーが書いたものだけを使えます（https://example.com/product はユーザーの発言にありません。ユーザーに URL を聞き、書かれたとおりに使ってください）\n動画 video-1.mp4 はアップロードされていません',
+    });
+    expect(publish).not.toHaveBeenCalled();
+    expect(record.publishedVersion).toBe(0);
+  });
+
+  it('オブジェクトでない入力も誤りとして返す', async () => {
+    const outcome = await setConfig(itRecord(), SET_IMAGE_TRACKING_CONFIG, null, vi.fn());
+    expect(outcome.ok).toBe(false);
+  });
+
+  it('書き出しに失敗したら理由を返し、版を進めない', async () => {
+    const record = itRecord();
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const outcome = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itInput, async () => {
+      throw new Error('disk full');
+    });
+    expect(outcome).toEqual({ ok: false, text: '書き出せませんでした: disk full' });
+    expect(spy).toHaveBeenCalled();
+    expect(record.config).toBeNull();
+    const other = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itInput, async () => {
+      throw 'x';
+    });
+    expect(other).toEqual({ ok: false, text: '書き出せませんでした: x' });
+  });
+});
+
+describe('setConfig（set_ar_config）', () => {
+  const withAmbient: Ar360Config = {
+    ...editConfig,
+    arType: 'ar360',
+    features: {
+      ...editConfig.features,
+      ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
+    },
+  };
+
+  it('arType に ar360 を付け、省いた項目は前の 360 度の設定から引き継いで知らせる', async () => {
+    const record = projectRecord({
+      uploads: editUploads,
+      config: withAmbient,
+      publishedVersion: 2,
+    });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const outcome = await setConfig(record, SET_AR_CONFIG, editConfig, publish);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.text).toContain('バージョン 3');
+    expect(outcome.text).toContain(
+      'features.ambient（snow）は書かれていなかったので、前の値を残しました',
+    );
+    expect(publish).toHaveBeenCalledWith(withAmbient);
+  });
+
+  it('画像トラッキングから切り替えたときは引き継がない', async () => {
+    const record = projectRecord({ uploads: editUploads, config: itConfig });
+    const outcome = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});
+    expect(outcome).toEqual({
+      ok: true,
+      text: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
+    });
+    expect(record.config).toEqual({ ...editConfig, arType: 'ar360' });
+  });
+
+  it('形の誤り・アップロードされていない画像を返す', async () => {
+    const record = projectRecord();
+    const bad = await setConfig(record, SET_AR_CONFIG, { ...editConfig, objects: [] }, vi.fn());
+    expect(bad.ok).toBe(false);
+    const missing = await setConfig(record, SET_AR_CONFIG, editConfig, vi.fn());
+    expect(missing.ok).toBe(false);
+    expect(missing.text).toContain('はアップロードされていません');
+  });
+});
+
+describe('configError', () => {
+  it('問題が無ければ null', () => {
+    expect(configError(editConfig, projectRecord({ uploads: editUploads }))).toBeNull();
+    expect(configError(itConfig, itRecord())).toBeNull();
+  });
+});

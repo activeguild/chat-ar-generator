@@ -1,5 +1,5 @@
-import type { ImagePurpose, Question, UploadedImage } from '../projects/types';
-import type { Ar360Config } from './config';
+import type { Question, UploadedImage, UploadPurpose } from '../projects/types';
+import type { Ar360Config, Lp } from './config';
 
 export type ImageLimits = { bytes: number; width: number; height: number };
 
@@ -16,8 +16,8 @@ export const IMAGE_MESSAGES = {
   lpImage: 'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
 } as const;
 
-/** 画像のカードの用途。用途を持つ前に保存したカードは LP の上限で受け付けていたので LP とみなす */
-export function cardPurpose(question: Question): ImagePurpose {
+/** アップロードのカードの用途。用途を持つ前に保存したカードは LP の上限で受け付けていたので LP とみなす */
+export function cardPurpose(question: Question): UploadPurpose {
   return question.purpose ?? 'lp';
 }
 
@@ -27,8 +27,8 @@ export function withinLimits(image: UploadedImage, limits: ImageLimits): boolean
   );
 }
 
-function lpFiles(config: Ar360Config): string[] {
-  const { lp } = config;
+/** LP が指す画像の名前（重なることがある） */
+export function lpFiles(lp: Lp): string[] {
   const files = lp.background.type === 'image' ? [lp.background.file] : [];
   for (const block of lp.blocks) {
     if (block.type === 'image' || block.type === 'logo') files.push(block.file);
@@ -39,7 +39,7 @@ function lpFiles(config: Ar360Config): string[] {
 /** 設定が指す画像の名前（重ねない）。書き出すページのフォルダにはこれだけを入れる */
 export function imageFiles(config: Ar360Config): string[] {
   const background = config.background.type === 'image' ? [config.background.file] : [];
-  return [...new Set([...background, ...lpFiles(config)])];
+  return [...new Set([...background, ...lpFiles(config.lp)])];
 }
 
 /** 設定が指す画像がアップロード済みで、用途の上限に収まっているかを確かめ、Claude に返す誤りの文を並べる */
@@ -49,14 +49,28 @@ export function checkImages(config: Ar360Config, uploads: UploadedImage[]): stri
   if (config.background.type === 'image' && find(config.background.file) === undefined) {
     errors.push(`背景の画像 ${config.background.file} はアップロードされていません`);
   }
-  for (const file of new Set(lpFiles(config))) {
-    const image = find(file);
+  errors.push(...smallImageErrors(lpFiles(config.lp), uploads, 'LP の画像'));
+  return errors;
+}
+
+/**
+ * LP の上限（5 MB・4096×4096）で使う画像が、アップロード済みで上限に収まっているかを確かめる。
+ * what は誤りの文の頭に付ける呼び名（例「LP の画像」）
+ */
+export function smallImageErrors(
+  files: string[],
+  uploads: UploadedImage[],
+  what: string,
+): string[] {
+  const errors: string[] = [];
+  for (const file of new Set(files)) {
+    const image = uploads.find((u) => u.file === file);
     if (image === undefined) {
-      errors.push(`LP の画像 ${file} はアップロードされていません`);
+      errors.push(`${what} ${file} はアップロードされていません`);
     } else if (!withinLimits(image, LP_IMAGE_LIMITS)) {
       const size = `${image.width}×${image.height}・${(image.bytes / MB).toFixed(1)} MB`;
       errors.push(
-        `LP の画像 ${file} は 5 MB 以下・4096×4096 画素以下にしてください（この画像は ${size}）`,
+        `${what} ${file} は 5 MB 以下・4096×4096 画素以下にしてください（この画像は ${size}）`,
       );
     }
   }

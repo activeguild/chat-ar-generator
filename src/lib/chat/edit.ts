@@ -1,4 +1,4 @@
-import type { Ar360Config } from '../ar360/config';
+import { type ArConfig, isImageTracking } from '../ar/config';
 import { withoutNoAmbient } from '../ar360/editing';
 
 /** 手で編集する対象。lp = LP（開始画面）、scene = 3D（体験画面） */
@@ -48,15 +48,16 @@ export function isEditMessage(text: string): boolean {
 /** 手で編集して確定したことを Claude に伝える文（API と Claude Code の両方の経路で使う） */
 export function editMessage(
   target: EditTarget,
-  before: Ar360Config | null,
-  after: Ar360Config,
+  before: ArConfig | null,
+  after: ArConfig,
   version: number,
 ): string {
   const changed = changedKeys(before, after);
+  const tool = isImageTracking(after) ? 'set_image_tracking_config' : 'set_ar_config';
   return (
     `${MESSAGE_START}${LABELS[target]} を手で編集し、確定しました。書き出しは済んでいます（バージョン ${version}）。` +
     `変わった項目: ${changed.length === 0 ? 'なし' : changed.join('、')}\n` +
     `いまの設定:\n${JSON.stringify(after)}\n` +
-    'これからはこの設定を元に変えてください（set_ar_config では、手で直した項目もこのとおりに書いてください）。編集を受け取ったことを短く伝えてください。'
+    `これからはこの設定を元に変えてください（${tool} では、手で直した項目もこのとおりに書いてください）。編集を受け取ったことを短く伝えてください。`
   );
 }

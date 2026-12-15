@@ -1,12 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
+import {
+  APPEARS,
+  IMAGE_TRACKING_PRESET_IDS,
+  ImageTrackingConfigSchema,
+  PART_TYPES,
+} from '../imageTracking/config';
+import { imageTrackingPresetGuide } from '../imageTracking/presets';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { ASK_USER, BAD_QUESTION, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
+import {
+  ASK_USER,
+  BAD_QUESTION,
+  ImageTrackingInput,
+  parseQuestion,
+  SET_AR_CONFIG,
+  SET_IMAGE_TRACKING_CONFIG,
+  TOOLS,
+} from './tools';
 
 describe('TOOLS', () => {
-  it('質問と設定の 2 つのツールを出す', () => {
-    expect(TOOLS.map((t) => t.name)).toEqual([ASK_USER, SET_AR_CONFIG]);
+  it('質問と、360 度・画像トラッキングの設定の 3 つのツールを出す', () => {
+    expect(TOOLS.map((t) => t.name)).toEqual([ASK_USER, SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG]);
+    expect(SET_IMAGE_TRACKING_CONFIG).toBe('set_image_tracking_config');
     expect(ASK_USER).toBe('ask_user');
     expect(SET_AR_CONFIG).toBe('set_ar_config');
   });
@@ -35,13 +51,56 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('set_image_tracking_config の形は検証の範囲（項目・部品の種類・形・プリセット）と合っている', () => {
+    const tool = TOOLS[2];
+    expect(tool?.description).toContain('画像トラッキング');
+    expect(tool?.description).toContain('ユーザーの確認を取ってから呼ぶ');
+    const schema = tool?.input_schema as {
+      required: string[];
+      properties: Record<
+        string,
+        {
+          enum?: string[];
+          items?: {
+            properties: Record<string, { enum?: string[] }>;
+            required: string[];
+            description: string;
+          };
+        }
+      >;
+    };
+    // arType はサーバーが付けるので、Claude には書かせない
+    const fields = Object.keys(ImageTrackingConfigSchema.shape).filter((k) => k !== 'arType');
+    expect(schema.required.sort()).toEqual(fields.sort());
+    expect(Object.keys(schema.properties).sort()).toEqual(fields.sort());
+    expect(schema.properties.preset?.enum).toEqual([...IMAGE_TRACKING_PRESET_IDS]);
+    const part = schema.properties.parts?.items;
+    expect(part?.properties.type?.enum).toEqual([...PART_TYPES]);
+    expect(part?.properties.shape?.enum).toEqual([...OBJECT_SHAPES]);
+    expect(part?.properties.appear?.enum).toEqual([...APPEARS]);
+    expect(part?.required).toEqual(['type', 'x', 'y', 'z', 'size', 'tilt', 'appear']);
+    // URL を作らせない（R7）
+    expect(part?.description).toContain(
+      'ユーザーがこの会話で書いた https:// の URL をそのまま使う',
+    );
+    // LP は 360 度と同じ部品で組む
+    const props = (n: number) =>
+      (TOOLS[n]?.input_schema.properties ?? {}) as Record<string, unknown>;
+    expect(props(2).lp).toBe(props(1).lp);
+  });
+
+  it('Claude Code の経路の入力は arType を持たない', () => {
+    expect(Object.keys(ImageTrackingInput.shape)).not.toContain('arType');
+    expect(Object.keys(ImageTrackingInput.shape)).toContain('parts');
+  });
+
   // Claude に渡すツールの定義そのもの。説明文の範囲（文字数・個数・数値）は設定の検証と同じにする
   it('ツールの定義（説明文・範囲・必須項目）が仕様どおり', () => {
-    expect(TOOLS).toEqual([
+    expect(TOOLS.slice(0, 2)).toEqual([
       {
         name: 'ask_user',
         description:
-          'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる（purpose で用途を決める）。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
+          'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、アップロードのカード（「画像を選ぶ」と「画像を使わない」。動画・声のカードでは「動画を選ぶ」「動画を使わない」などになる）になり、回答はアップロードしたファイルの名前か「〜を使わない」で返ってくる（purpose で用途を決める）。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
         input_schema: {
           type: 'object',
           properties: {
@@ -61,13 +120,13 @@ describe('TOOLS', () => {
             image: {
               type: 'boolean',
               description:
-                '画像のアップロードのカードにするか（LP の画像・ロゴ・LP の背景や 360 度背景に使う画像が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+                'アップロードのカードにするか（LP の画像・ロゴ・LP の背景・360 度背景・かざす画像・部品の画像・動画・声が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
             },
             purpose: {
               type: 'string',
-              enum: ['lp', 'background'],
+              enum: ['lp', 'background', 'target', 'video', 'audio'],
               description:
-                '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）',
+                'アップロードのカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景と、画像トラッキングの部品の画像・透過 PNG のキャラクター（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）、target = 画像トラッキングのかざす画像（JPEG・PNG の 10 MB まで、短辺 480 画素以上・長辺 640〜4096 画素。回答で模様の少なさの注意が返ることがある）、video = 動画（映像が H.264 の MP4、50 MB・60 秒まで。グリーンバックのキャラクターの動画も）、audio = 声（MP3、5 MB・60 秒まで）',
             },
             questions: {
               type: 'array',
@@ -232,7 +291,7 @@ describe('TOOLS', () => {
                 background: {
                   type: 'object',
                   description:
-                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
+                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
                   properties: {
                     type: {
                       type: 'string',
@@ -268,11 +327,11 @@ describe('TOOLS', () => {
                 blocks: {
                   type: 'array',
                   description:
-                    '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとセンサーとカメラの許可を求める',
+                    '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとカメラ（360 度ではセンサーも）の許可を求める',
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可とドラッグ操作の説明）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -410,7 +469,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -427,7 +486,7 @@ describe('prompt', () => {
   it('まとめた質問の答えからプリセットを提案させ、途中で変えるときは決めた設定を残させる（R24）', () => {
     // まとめた質問のカードの後に、プリセットを選択肢で提案する（決定 126）
     expect(SYSTEM_PROMPT).toContain(
-      '2. 次の ask_user で、カードの答え（特に用途）に合うプリセットを 1〜3 個、合う理由を添えて選択肢で提案する（questions は使わない）',
+      '2. 次の ask_user で、カードの答え（特に用途）に合うプリセットを、360 度と画像トラッキングの両方の中から 1〜3 個、合う理由を添えて選択肢で提案する（questions は使わない）',
     );
     // 機能はまとめた質問の答えを優先する（決定 127）
     expect(SYSTEM_PROMPT).toContain(
@@ -437,11 +496,11 @@ describe('prompt', () => {
       '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '選択肢の value はプリセットの値（showcase など）、label は「プリセット名：合う理由」を 40 文字以内にする。この質問の選択肢',
+      '選択肢の value はプリセットの値（showcase・moviePoster など）、label は「プリセット名（360 度 / 画像トラッキング）：合う理由」を 40 文字以内にする。この質問の選択肢',
     );
     // 元にした事例の名前は、どの文にも書かない。聞かれても出さない（決定 133〜135）
     expect(SYSTEM_PROMPT).toContain(
-      '- プリセットの元にした事例に出てくる固有名詞（会社・施設・サービス・イベント・キャンペーンの名前）は、合うプリセットを選ぶ手がかりにだけ使い、ユーザーに見える文のどこにも自分から書かない。チャットの返答・質問・選択肢と、set_ar_config で書くすべての文言（タイトル・説明文・オブジェクトの名前・LP の文言・画像の代わりの文など。生成したページに出る）が対象で、最初の提案・途中でプリセットを変えるとき・プリセットを紹介するときも同じ（「〇〇のキャンペーンのように」と書かない）。何を参考にしたかを聞かれても名前は出さず、「世の中で運用された事例を元にした型」とだけ答える。ユーザーが自分で書いた名前（自分の会社・施設名など）は、そのまま使ってよい',
+      '- プリセットの元にした事例に出てくる固有名詞（会社・施設・サービス・イベント・キャンペーンの名前）は、合うプリセットを選ぶ手がかりにだけ使い、ユーザーに見える文のどこにも自分から書かない。チャットの返答・質問・選択肢と、set_ar_config・set_image_tracking_config で書くすべての文言（タイトル・説明文・オブジェクトの名前・LP の文言・画像の代わりの文・部品の文字など。生成したページに出る）が対象で、最初の提案・途中でプリセットを変えるとき・プリセットを紹介するときも同じ（「〇〇のキャンペーンのように」と書かない）。何を参考にしたかを聞かれても名前は出さず、「世の中で運用された事例を元にした型」とだけ答える。ユーザーが自分で書いた名前（自分の会社・施設名など）は、そのまま使ってよい',
     );
     expect(SYSTEM_PROMPT).not.toContain('提案の文・選択肢では触れない');
     expect(SYSTEM_PROMPT).toContain(
@@ -513,7 +572,46 @@ describe('prompt', () => {
     );
     expect(SYSTEM_PROMPT).toContain('体験に要るものだけ出す');
     expect(SYSTEM_PROMPT).not.toContain('ぐるっと囲むように');
-    expect(START_MESSAGE).toBe('360 度 AR のページを作りたいです。ヒアリングを始めてください。');
+    // AR の種類はヒアリングの答えから決めるので、開始の文では種類を決めない（R1）
+    expect(START_MESSAGE).toBe('AR のページを作りたいです。ヒアリングを始めてください。');
+  });
+});
+
+describe('prompt の画像トラッキング', () => {
+  it('種類はヒアリングから決め、両方のプリセットから提案させる（R1）', () => {
+    expect(SYSTEM_PROMPT).toContain('ユーザーに「AR の種類はどれにしますか」とは聞きません');
+    expect(SYSTEM_PROMPT).toContain(
+      '360 度と画像トラッキングの両方の中から 1〜3 個、合う理由を添えて選択肢で提案する',
+    );
+    expect(SYSTEM_PROMPT).toContain(imageTrackingPresetGuide());
+    expect(SYSTEM_PROMPT).toContain(
+      '何に使うか（例: 貼るポスターがある・商品のパッケージに載せたい・周りを見回してほしい）',
+    );
+  });
+
+  it('最初にかざす画像を頼み、素材は用途のカードで頼ませる（R4・R5・R8）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '最初に ask_user を image: true・purpose: "target" で呼び、かざす画像を頼む',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '別の画像にするか、このまま使ってスマホで確かめるかを選択肢で聞く',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '動画（動画の部品・グリーンバックで撮ったキャラクター）は purpose: "video"、声は purpose: "audio"',
+    );
+  });
+
+  it('URL を作らせない（R7）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'URL を作ったり、推し量ったり、書き換えたりしない。https:// で始まるものだけで、合わせて 3 個まで',
+    );
+  });
+
+  it('種類を変えるときは、引き継ぐもの・使わなくなるものを伝えて確認させる（R2）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベル・周囲の演出・花火）と、使わなくなるもの',
+    );
+    expect(SYSTEM_PROMPT).toContain('ask_user で確認を取ってから、新しい種類のツールで書き出す');
   });
 });
 
@@ -580,6 +678,26 @@ describe('parseQuestion', () => {
     expect(
       parseQuestion('t', { ...base, options: [], multiple: false, allowText: false, image: 'yes' }),
     ).toBeNull();
+  });
+
+  it('動画・声のカードの「使わない」は用途に合わせた文にする', () => {
+    const base = {
+      text: '動画を送ってください',
+      options: [],
+      multiple: false,
+      allowText: false,
+      image: true,
+    };
+    expect(parseQuestion('q', { ...base, purpose: 'video' })?.options).toEqual([
+      { label: '動画を使わない', value: 'skip' },
+    ]);
+    expect(parseQuestion('q', { ...base, purpose: 'audio' })?.options).toEqual([
+      { label: '声を使わない', value: 'skip' },
+    ]);
+    expect(parseQuestion('q', { ...base, purpose: 'target' })).toMatchObject({
+      purpose: 'target',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+    });
   });
 
   it('画像のカードは用途（lp / background）を必ず持つ', () => {

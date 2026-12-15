@@ -87,6 +87,13 @@ describe('editMessage', () => {
       '編集画面で 3D を手で編集し、確定しました。書き出しは済んでいます（バージョン 1）。変わった項目: なし\n',
     );
   });
+
+  it('画像トラッキングの設定なら、画像トラッキングの書き出しのツールで書くよう伝える', () => {
+    const after = { arType: 'imageTracking', title: 'b' };
+    expect(editMessage('lp', null, after as never, 2)).toContain(
+      '（set_image_tracking_config では、手で直した項目もこのとおりに書いてください）',
+    );
+  });
 });
 
 describe('isEditMessage', () => {

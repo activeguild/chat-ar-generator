@@ -1,0 +1,239 @@
+import { z } from 'zod';
+import {
+  Ambient,
+  Color,
+  errorMap,
+  ImageFile,
+  issueMessages,
+  LpSchema,
+  lpErrors,
+  OBJECT_SHAPES,
+  Position,
+} from '../ar360/config.ts';
+
+/** アップロードした動画・声の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
+export const VIDEO_FILE = /^video-[1-9][0-9]*\.mp4$/;
+export const AUDIO_FILE = /^audio-[1-9][0-9]*\.mp3$/;
+
+const VideoFile = z
+  .string()
+  .regex(VIDEO_FILE, 'アップロードした動画の名前（例 video-1.mp4）にしてください');
+const AudioFile = z
+  .string()
+  .regex(AUDIO_FILE, 'アップロードした声の名前（例 audio-1.mp3）にしてください');
+
+/** プリセット（R3）。中身は presets.ts */
+export const IMAGE_TRACKING_PRESET_IDS = [
+  'moviePoster',
+  'popOut',
+  'infoCard',
+  'talkingCharacter',
+] as const;
+export type ImageTrackingPresetId = (typeof IMAGE_TRACKING_PRESET_IDS)[number];
+
+export const APPEARS = ['instant', 'fade', 'pop'] as const;
+export const MAX_PARTS = 20;
+export const MAX_LINKS = 3;
+
+const Url = z
+  .string()
+  .max(2000)
+  .refine((value) => value.startsWith('https://') && URL.canParse(value), {
+    message: 'リンクは https:// で始まる URL にしてください',
+  });
+
+const Link = z.object({ label: z.string().min(1).max(20), url: Url }).strict();
+
+/**
+ * 部品の置き場所。かざす画像の中心が原点で、画像の幅を 1 とする（x は右・y は上・z は画像の面から手前）。
+ * size は部品の幅（画像の幅に対する割合）、tilt は画像の面に寝かせる 0 度〜立てる 90 度
+ */
+const placement = {
+  x: z.number().min(-1.5).max(1.5),
+  y: z.number().min(-1.5).max(1.5),
+  z: z.number().min(0).max(1),
+  size: z.number().min(0.05).max(2),
+  tilt: z.number().min(0).max(90),
+  appear: z.enum(APPEARS),
+  /** 動画が終わってから出す（動画の部品が 1 つあり、くり返さないときだけ） */
+  afterVideo: z.boolean().optional(),
+};
+
+export const PART_TYPES = ['video', 'image', 'shape', 'text', 'card', 'character', 'link'] as const;
+
+const Part = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('video'),
+      file: VideoFile,
+      /** 画像全体にぴったり重ねる（このとき置き場所は画像に合わせ、x・y・z・size・tilt は使わない） */
+      fitImage: z.boolean(),
+      loop: z.boolean(),
+      ...placement,
+    })
+    .strict(),
+  z.object({ type: z.literal('image'), file: ImageFile, ...placement }).strict(),
+  z
+    .object({
+      type: z.literal('shape'),
+      shape: z.enum(OBJECT_SHAPES),
+      color: Color,
+      spin: z.boolean(),
+      ...placement,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('text'),
+      text: z.string().min(1).max(30),
+      color: Color,
+      ...placement,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('card'),
+      heading: z.string().min(1).max(30),
+      text: z.string().max(200),
+      file: ImageFile.optional(),
+      links: z.array(Link).max(MAX_LINKS),
+      color: Color,
+      textColor: Color,
+      ...placement,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('character'),
+      /** image = 透過 PNG（弾むように動く）、greenScreen = グリーンバックで撮った MP4（緑を抜く） */
+      media: z.enum(['image', 'greenScreen']),
+      file: z.string(),
+      /** 吹き出しの文（順に出す）。透過 PNG のときだけ */
+      lines: z.array(z.string().min(1).max(60)).max(3),
+      voice: AudioFile.optional(),
+      ...placement,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('link'),
+      label: z.string().min(1).max(20),
+      url: Url,
+      color: Color,
+      textColor: Color,
+      ...placement,
+    })
+    .strict(),
+]);
+
+export type ImageTrackingPart = z.infer<typeof Part>;
+
+export const ImageTrackingConfigSchema = z
+  .object({
+    arType: z.literal('imageTracking'),
+    preset: z.enum(IMAGE_TRACKING_PRESET_IDS),
+    title: z.string().min(1).max(40),
+    description: z.string().max(200),
+    /** かざす画像（「かざす画像」のカードから送った画像だけ。checkImageTrackingAssets で確かめる） */
+    target: z.object({ file: ImageFile }).strict(),
+    parts: z.array(Part).min(1).max(MAX_PARTS),
+    features: z.object({ fireworks: z.boolean(), ambient: Ambient }).strict(),
+    lp: LpSchema,
+    ui: z.object({ sound: Position }).strict(),
+  })
+  .strict();
+
+export type ImageTrackingConfig = z.infer<typeof ImageTrackingConfigSchema>;
+
+export type ImageTrackingParseResult =
+  | { ok: true; config: ImageTrackingConfig }
+  | { ok: false; errors: string[] };
+
+/** 設定の中のリンクの URL（解説カードのリンクとリンクのボタン） */
+export function linkUrls(config: ImageTrackingConfig): string[] {
+  return config.parts.flatMap((part) => {
+    if (part.type === 'link') return [part.url];
+    if (part.type === 'card') return part.links.map((l) => l.url);
+    return [];
+  });
+}
+
+/** 音の出る部品（動画・グリーンバックのキャラクター・声のあるキャラクター）があるか */
+export function hasSound(config: ImageTrackingConfig): boolean {
+  return config.parts.some(
+    (p) =>
+      p.type === 'video' ||
+      (p.type === 'character' && (p.media === 'greenScreen' || p.voice !== undefined)),
+  );
+}
+
+function characterErrors(part: Extract<ImageTrackingPart, { type: 'character' }>, i: number) {
+  const errors: string[] = [];
+  const at = `parts.${i}`;
+  if (part.media === 'image') {
+    if (!ImageFile.safeParse(part.file).success) {
+      errors.push(
+        `${at}.file: 透過 PNG のキャラクターはアップロードした画像の名前（例 image-1.png）にしてください`,
+      );
+    }
+  } else {
+    if (!VideoFile.safeParse(part.file).success) {
+      errors.push(
+        `${at}.file: グリーンバックのキャラクターはアップロードした動画の名前（例 video-1.mp4）にしてください`,
+      );
+    }
+    if (part.lines.length > 0 || part.voice !== undefined) {
+      errors.push(
+        `${at}: グリーンバックの動画のキャラクターには lines と voice を書けません（声と動きは動画に入れる）`,
+      );
+    }
+  }
+  return errors;
+}
+
+/** 項目をまたいだ決まり（スキーマの形だけでは表せないもの） */
+function crossCheck(config: ImageTrackingConfig): string[] {
+  const errors: string[] = [...lpErrors(config.lp)];
+  const { parts } = config;
+  const videos = parts.filter((p) => p.type === 'video');
+  if (videos.length > 1) errors.push('parts: 動画の部品は 1 つまでです');
+  if (parts.filter((p) => p.type === 'character').length > 1) {
+    errors.push('parts: キャラクターの部品は 1 つまでです');
+  }
+  if (linkUrls(config).length > MAX_LINKS) errors.push(`parts: リンクは ${MAX_LINKS} 個までです`);
+  const video = videos[0];
+  parts.forEach((part, i) => {
+    if (part.type === 'character') errors.push(...characterErrors(part, i));
+    if (part.afterVideo !== true) return;
+    if (part.type === 'video') {
+      errors.push(`parts.${i}.afterVideo: 動画の部品そのものには書けません`);
+    } else if (video === undefined || video.loop) {
+      errors.push(`parts.${i}.afterVideo: くり返さない動画の部品があるときだけ書けます`);
+    }
+  });
+  if (config.ui.sound !== 'none' && !hasSound(config)) {
+    errors.push('ui.sound: 音のボタンは、動画か声のある部品があるときだけ出せます');
+  }
+  return errors;
+}
+
+export function parseImageTrackingConfig(value: unknown): ImageTrackingParseResult {
+  const result = ImageTrackingConfigSchema.safeParse(value, { errorMap });
+  if (!result.success) return { ok: false, errors: issueMessages(result.error) };
+  const errors = crossCheck(result.data);
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, config: result.data };
+}
+
+/**
+ * ユーザーがこの会話で書いていないリンクの URL を、Claude に直させる文にする（R7）。
+ * Claude が URL を作り出したり書き換えたりしないことを、指示だけに頼らずここで担保する
+ */
+export function unknownUrlErrors(config: ImageTrackingConfig, userTexts: string[]): string[] {
+  return [...new Set(linkUrls(config))]
+    .filter((url) => !userTexts.some((text) => text.includes(url)))
+    .map(
+      (url) =>
+        `リンクの URL はユーザーが書いたものだけを使えます（${url} はユーザーの発言にありません。ユーザーに URL を聞き、書かれたとおりに使ってください）`,
+    );
+}

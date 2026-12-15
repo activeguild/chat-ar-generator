@@ -1,24 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
-import {
-  type Ar360Config,
-  Ar360ConfigSchema,
-  keepOmitted,
-  keptNotice,
-  parseAr360Config,
-} from '../ar360/config';
+import type { ArConfig } from '../ar/config';
+import { Ar360ConfigSchema } from '../ar360/config';
 import { cardPurpose } from '../ar360/images';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
 import { formatAnswer } from './a2ui';
 import {
-  imageError,
   imageQuestionFor,
   MAX_CALLS_PER_TURN,
   MAX_CONFIG_ERRORS,
   MESSAGES,
   MODEL,
+  mediaAnswer,
+  mediaBubble,
   TURN_TIMEOUT_MS,
   type TurnInput,
   TurnInputError,
@@ -31,12 +27,15 @@ import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
+import { type ConfigTool, setConfig } from './setConfig';
 import {
   ASK_USER,
   BAD_QUESTION,
+  ImageTrackingInput,
   parseQuestion,
   QuestionInput,
   SET_AR_CONFIG,
+  SET_IMAGE_TRACKING_CONFIG,
   TOOLS,
 } from './tools';
 
@@ -48,7 +47,7 @@ export type ClaudeCodeSdk = Pick<typeof ClaudeAgentSdk, 'query' | 'tool' | 'crea
 
 export type ClaudeCodeDeps = {
   sdk: ClaudeCodeSdk;
-  publish: (config: Ar360Config) => Promise<void>;
+  publish: (config: ArConfig) => Promise<void>;
   /** Claude Code に送る前に、発言を入れたプロジェクトを保存する（サーバーが止まっても発言が残り、再送できる） */
   checkpoint?: (record: ProjectRecord) => Promise<void>;
   /** Claude Code を動かすフォルダ。会話はこのフォルダに結びついて保存され、resume でも同じフォルダが要る */
@@ -64,12 +63,13 @@ const SERVER = 'ar';
 export const CLAUDE_CODE_TOOLS = {
   askUser: `mcp__${SERVER}__${ASK_USER}`,
   setArConfig: `mcp__${SERVER}__${SET_AR_CONFIG}`,
+  setImageTrackingConfig: `mcp__${SERVER}__${SET_IMAGE_TRACKING_CONFIG}`,
 } as const;
 
 export const CLAUDE_CODE_PROMPT = `${SYSTEM_PROMPT}
 
 ## この環境の道具
-- ask_user と set_ar_config 以外の道具（ファイルの読み書き・コマンドの実行・Web の取得など）は使えません
+- ask_user・set_ar_config・set_image_tracking_config 以外の道具（ファイルの読み書き・コマンドの実行・Web の取得など）は使えません
 - ask_user を呼んだら、その返答はそこで終わります。ユーザーの回答は次のメッセージで届きます。1 回の返答で ask_user は 1 回だけ、最後に呼んでください`;
 
 export const CLAUDE_CODE_MESSAGES = {
@@ -147,6 +147,13 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       }
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return `${skipNote(record)}${uploadMessage(image)}`;
+    }
+    case 'media': {
+      const question = imageQuestionFor(record, input.questionId);
+      const bubble = mediaBubble(input.media);
+      record.timeline.push({ kind: 'user', text: bubble });
+      closeQuestion(record, bubble);
+      return answerPrompt(question, mediaAnswer(input.media));
     }
     case 'edit':
       record.timeline.push({ kind: 'user', text: editBubble(input.target) });
@@ -226,32 +233,21 @@ export async function runClaudeCodeTurn(
     if (configErrors > MAX_CONFIG_ERRORS) controller.abort();
     return error(text);
   };
+  const configTool = (name: ConfigTool) => async (args: unknown) => {
+    const outcome = await setConfig(record, name, args, deps.publish);
+    return outcome.ok ? ok(outcome.text) : configError(outcome.text);
+  };
   const setArConfig = deps.sdk.tool(
     SET_AR_CONFIG,
     TOOLS[1]?.description as string,
     Ar360ConfigSchema.shape,
-    async (args) => {
-      const parsed = parseAr360Config(args);
-      if (!parsed.ok) return configError(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
-      const config = keepOmitted(record.config, parsed.config);
-      const notice = keptNotice(record.config, parsed.config);
-      const missing = imageError(config, record.uploads);
-      if (missing !== null) return configError(missing);
-      try {
-        await deps.publish(config);
-      } catch (cause) {
-        console.error(cause);
-        return configError(
-          `書き出せませんでした: ${cause instanceof Error ? cause.message : String(cause)}`,
-        );
-      }
-      record.config = config;
-      record.title = config.title;
-      record.publishedVersion += 1;
-      return ok(
-        `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}`,
-      );
-    },
+    configTool(SET_AR_CONFIG),
+  );
+  const setImageTrackingConfig = deps.sdk.tool(
+    SET_IMAGE_TRACKING_CONFIG,
+    TOOLS[2]?.description as string,
+    ImageTrackingInput.shape,
+    configTool(SET_IMAGE_TRACKING_CONFIG),
   );
 
   let authFailed = false;
@@ -273,12 +269,15 @@ export async function runClaudeCodeTurn(
         maxTurns: MAX_CALLS_PER_TURN,
         // 組み込みの道具（ファイル・コマンド・Web）は使わせず、質問と設定の書き出しだけにする
         tools: [],
-        allowedTools: [CLAUDE_CODE_TOOLS.askUser, CLAUDE_CODE_TOOLS.setArConfig],
+        allowedTools: Object.values(CLAUDE_CODE_TOOLS),
         permissionMode: 'dontAsk',
         // このリポジトリの CLAUDE.md・設定・スキルを読み込ませない
         settingSources: [],
         mcpServers: {
-          [SERVER]: deps.sdk.createSdkMcpServer({ name: SERVER, tools: [askUser, setArConfig] }),
+          [SERVER]: deps.sdk.createSdkMcpServer({
+            name: SERVER,
+            tools: [askUser, setArConfig, setImageTrackingConfig],
+          }),
         },
         hooks: {
           // 質問を出したら返答をそこで終え、ユーザーの回答を待つ

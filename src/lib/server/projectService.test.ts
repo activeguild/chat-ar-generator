@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import { mp3File, mp4File, pngImage } from '../../../test/mediaFiles';
 import type { Ar360Config } from '../ar360/config';
 import { UPLOAD_LIMITS } from '../ar360/images';
 import type { AgentDeps } from '../chat/agent';
@@ -17,7 +19,9 @@ import {
   SERVICE_MESSAGES,
 } from './projectService';
 
+// Claude が書き出すと付く種類（arType）を付けておく
 const config: Ar360Config = {
+  arType: 'ar360',
   title: '夜の森',
   description: '',
   background: { type: 'image', file: 'image-1.png' },
@@ -90,11 +94,12 @@ afterEach(async () => {
 });
 
 describe('defaultPaths', () => {
-  it('ランタイムと three.js の置き場所', () => {
+  it('ランタイム・three.js・画像トラッキングのエンジンの置き場所', () => {
     expect(defaultPaths('/app')).toEqual({
       root: '/app',
       runtimeDir: '/app/runtime',
       threeDir: '/app/node_modules/three/build',
+      engineDir: '/app/node_modules/@j1ngzoue/8thwall-react-three-fiber/8thwall',
     });
   });
 });
@@ -901,4 +906,216 @@ describe('projectService', () => {
     expect(second.ok && second.value.timeline.at(1)).toEqual({ kind: 'user', text: '夜' });
     expect(query).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('projectService（画像トラッキング）', () => {
+  const card = (purpose: 'target' | 'video' | 'audio') =>
+    reply(
+      [
+        {
+          type: 'tool_use',
+          id: 'toolu_card',
+          name: 'ask_user',
+          input: {
+            text: '選んでください',
+            options: [],
+            multiple: false,
+            allowText: false,
+            image: true,
+            purpose,
+          },
+        },
+      ],
+      'tool_use',
+    );
+  const assets = (id: string) => join(root, 'data', 'projects', id, 'assets');
+  // 依頼の引数は会話の配列そのもの（後から返答が足される）なので、最後のユーザーの発言を見る
+  const sentAnswer = (call: number) =>
+    JSON.stringify(createMessage.mock.calls[call]?.[0].messages.findLast((m) => m.role === 'user'));
+
+  async function asked(purpose: 'target' | 'video' | 'audio', id?: string): Promise<string> {
+    const project = id ?? (await service.create()).id;
+    createMessage.mockResolvedValueOnce(card(purpose));
+    await service.send(
+      project,
+      id === undefined ? { kind: 'start' } : { kind: 'text', text: '次' },
+    );
+    return project;
+  }
+
+  describe('かざす画像のカード', () => {
+    it('保存し、認識用・案内用の画像を作り、特徴点の数を記録して Claude に伝える', async () => {
+      const id = await asked('target');
+      const data = pngImage(600, 800, true);
+      const result = await service.upload(id, data, 'toolu_card');
+      const uploads = result.ok ? result.value.project.uploads : [];
+      expect(uploads).toHaveLength(1);
+      expect(uploads[0]).toMatchObject({ file: 'image-1.png', width: 600, height: 800 });
+      expect(uploads[0]?.target?.features).toBeGreaterThanOrEqual(200);
+      expect((await readdir(assets(id))).sort()).toEqual([
+        'image-1-guide.png',
+        'image-1-target.png',
+        'image-1.png',
+      ]);
+      expect(sentAnswer(1)).toContain('かざす画像として認識用のデータを作りました');
+      expect(sentAnswer(1)).not.toContain('模様が少なく');
+    });
+
+    it('模様の少ない画像も保存し、認識しにくいかもしれないと Claude に伝える（R5）', async () => {
+      const id = await asked('target');
+      const result = await service.upload(id, pngImage(1000, 1000, false), 'toolu_card');
+      expect(result.ok && result.value.project.uploads[0]?.target).toEqual({ features: 0 });
+      expect(sentAnswer(1)).toContain('模様が少なく、認識しにくいかもしれません');
+    });
+
+    it('大きさが合わない・画像でない・読めない画像は保存しない', async () => {
+      const id = await asked('target');
+      const reject = (error: string) => ({ ok: false, status: 400, error });
+      expect(SERVICE_MESSAGES.targetSize).toBe(
+        'かざす画像は短辺 480 画素以上・長辺 640〜4096 画素にしてください',
+      );
+      expect(await service.upload(id, pngImage(600, 600, true), 'toolu_card')).toEqual(
+        reject(SERVICE_MESSAGES.targetSize),
+      );
+      expect(await service.upload(id, Buffer.from('not an image'), 'toolu_card')).toEqual(
+        reject(SERVICE_MESSAGES.badImage),
+      );
+      // 頭だけ PNG で、中身が壊れている
+      expect(await service.upload(id, png(600, 800), 'toolu_card')).toEqual(
+        reject(SERVICE_MESSAGES.badImage),
+      );
+      const big = Buffer.concat([pngImage(600, 800, false), Buffer.alloc(UPLOAD_LIMITS.bytes)]);
+      expect(await service.upload(id, big, 'toolu_card')).toEqual(
+        reject(SERVICE_MESSAGES.badImage),
+      );
+      await expect(readdir(assets(id))).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+  });
+
+  describe('動画・声のカード', () => {
+    it('動画を保存し、長さを吹き出しと Claude への回答に入れる', async () => {
+      const id = await asked('video');
+      createMessage.mockResolvedValueOnce(card('audio'));
+      const video = mp4File(45);
+      const result = await service.upload(id, video, 'toolu_card');
+      expect(result.ok && result.value.project.media).toEqual([
+        { file: 'video-1.mp4', kind: 'video', bytes: video.length, seconds: 45 },
+      ]);
+      expect(result.ok && result.value.project.timeline).toContainEqual({
+        kind: 'user',
+        text: '動画をアップロードしました（45 秒）',
+      });
+      expect(sentAnswer(1)).toContain('ファイル名 video-1.mp4、45 秒');
+      expect(await readFile(join(assets(id), 'video-1.mp4'))).toEqual(video);
+      // 続けて出た声のカードへ
+      const voice = mp3File(5);
+      const second = await service.upload(id, voice, 'toolu_card');
+      expect(second.ok && second.value.project.media.map((m) => m.file)).toEqual([
+        'video-1.mp4',
+        'audio-1.mp3',
+      ]);
+      expect(second.ok && second.value.project.timeline).toContainEqual({
+        kind: 'user',
+        text: '声をアップロードしました（5 秒）',
+      });
+    });
+
+    it('60 秒ちょうど・50 MB ちょうどの動画は受け付ける', async () => {
+      const id = await asked('video');
+      const base = mp4File(60);
+      const exact = mp4File(60, 'avc1', 50 * 1024 * 1024 - base.length);
+      expect(exact.length).toBe(50 * 1024 * 1024);
+      expect((await service.upload(id, exact, 'toolu_card')).ok).toBe(true);
+    });
+
+    it('大きすぎる・長すぎる・H.264 でない・MP4 でない動画は保存しない', async () => {
+      const id = await asked('video');
+      const reject = (error: string) => ({ ok: false, status: 400, error });
+      const base = mp4File(10);
+      const over = mp4File(10, 'avc1', 50 * 1024 * 1024 - base.length + 1);
+      expect(await service.upload(id, over, 'toolu_card')).toEqual(
+        reject('動画は MP4 の 50 MB 以下にしてください'),
+      );
+      expect(await service.upload(id, mp4File(61), 'toolu_card')).toEqual(
+        reject('動画は 60 秒以下にしてください'),
+      );
+      expect(await service.upload(id, mp4File(10, 'hvc1'), 'toolu_card')).toEqual(
+        reject('動画は映像が H.264 の MP4 にしてください'),
+      );
+      expect(await service.upload(id, Buffer.from('webm'), 'toolu_card')).toEqual(
+        reject(SERVICE_MESSAGES.videoCodec),
+      );
+      await expect(readdir(assets(id))).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('大きすぎる・長すぎる・MP3 でない声は保存しない', async () => {
+      const id = await asked('audio');
+      const reject = {
+        ok: false,
+        status: 400,
+        error: '声は MP3 の 5 MB 以下・60 秒以下にしてください',
+      };
+      expect(SERVICE_MESSAGES.audio).toBe(reject.error);
+      expect(await service.upload(id, mp3File(61), 'toolu_card')).toEqual(reject);
+      const big = Buffer.concat([mp3File(5), Buffer.alloc(5 * 1024 * 1024)]);
+      expect(await service.upload(id, big, 'toolu_card')).toEqual(reject);
+      expect(await service.upload(id, Buffer.from('wav'), 'toolu_card')).toEqual(reject);
+      expect((await service.upload(id, mp3File(60), 'toolu_card')).ok).toBe(true);
+    });
+  });
+
+  it('画像トラッキングの設定を書き出すと、エンジン・認識用のデータ・素材を output に置く', async () => {
+    const id = await asked('target');
+    await service.upload(id, pngImage(600, 800, true), 'toolu_card');
+    createMessage.mockResolvedValueOnce(card('video'));
+    await service.send(id, { kind: 'text', text: 'リンクは https://example.com/product です' });
+    const { arType: _, ...input } = { ...itConfig, target: { file: 'image-1.png' } };
+    createMessage.mockResolvedValueOnce(
+      reply([{ type: 'tool_use', id: 'c', name: 'set_image_tracking_config', input }], 'tool_use'),
+    );
+    const result = await service.upload(id, mp4File(30), 'toolu_card');
+    expect(result.ok && result.value.project.config?.arType).toBe('imageTracking');
+    const files = await readdir(service.outputDir(id));
+    for (const name of ['index.html', 'target.json', 'xr.js', 'xr-tracking.js', 'video-1.mp4']) {
+      expect(files).toContain(name);
+    }
+    const target = JSON.parse(await readFile(join(service.outputDir(id), 'target.json'), 'utf8'));
+    expect(target.properties).toMatchObject({ originalWidth: 600, originalHeight: 800 });
+  });
+
+  describe('edit', () => {
+    it('画像トラッキングの設定を手で直して書き出す', async () => {
+      const id = await publishedItWithLink();
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: '受け取りました' }]));
+      const project = await service.get(id);
+      const config = project.ok ? project.value.config : null;
+      const edited = { ...config, title: '新しい題名' };
+      const result = await service.edit(id, { target: 'lp', baseVersion: 1, config: edited });
+      expect(result.ok && result.value.config?.title).toBe('新しい題名');
+      expect(result.ok && result.value.publishedVersion).toBe(2);
+    });
+
+    it('種類の違う設定は 409 で断る（古い編集画面から送られたもの）', async () => {
+      const id = await publishedItWithLink();
+      expect(await service.edit(id, { target: 'lp', baseVersion: 1, config })).toEqual({
+        ok: false,
+        status: 409,
+        error: '編集画面では AR の種類を変えられません。開き直してください',
+      });
+    });
+  });
+
+  async function publishedItWithLink(): Promise<string> {
+    const id = await asked('target');
+    await service.upload(id, pngImage(600, 800, true), 'toolu_card');
+    createMessage.mockResolvedValueOnce(card('video'));
+    await service.send(id, { kind: 'text', text: 'リンクは https://example.com/product' });
+    const { arType: _, ...input } = { ...itConfig, target: { file: 'image-1.png' } };
+    createMessage.mockResolvedValueOnce(
+      reply([{ type: 'tool_use', id: 'c', name: 'set_image_tracking_config', input }], 'tool_use'),
+    );
+    await service.upload(id, mp4File(30), 'toolu_card');
+    createMessage.mockClear();
+    return id;
+  }
 });

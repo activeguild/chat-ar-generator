@@ -87,6 +87,7 @@ function project(overrides: Partial<ProjectView> = {}): ProjectView {
     timeline: [],
     needsRetry: false,
     uploads: [],
+    media: [],
     backend: 'api',
     usage: EMPTY_USAGE,
     waiting: false,

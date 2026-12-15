@@ -10,6 +10,7 @@ import {
   formatAnswer,
   MAX_ANSWER_TEXT,
   SKIP_IMAGE,
+  skipOption,
   surfaceIdFor,
 } from './a2ui';
 
@@ -229,6 +230,24 @@ describe('画像のカード', () => {
     expect(formatAnswer(card, { choices: ['skip'], text: '' })).toEqual({
       ok: true,
       text: '画像を使わない',
+    });
+  });
+
+  it('「使わない」の選択肢は用途で文を変え、値は同じ', () => {
+    expect(skipOption('lp')).toEqual(SKIP_IMAGE);
+    expect(skipOption('background')).toEqual(SKIP_IMAGE);
+    expect(skipOption('target')).toEqual(SKIP_IMAGE);
+    expect(skipOption('video')).toEqual({ label: '動画を使わない', value: 'skip' });
+    expect(skipOption('audio')).toEqual({ label: '声を使わない', value: 'skip' });
+    const card: Question = {
+      ...question,
+      options: [skipOption('video')],
+      allowText: false,
+      image: true,
+    };
+    expect(formatAnswer(card, { choices: ['skip'], text: '' })).toEqual({
+      ok: true,
+      text: '動画を使わない',
     });
   });
 });

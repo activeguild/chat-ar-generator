@@ -6,17 +6,26 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta';
-import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
-import { cardPurpose, checkImages, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
+import type { ArConfig } from '../ar/config';
+import { cardPurpose, LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
+import { LOW_DETAIL_FEATURES } from '../imageTracking/target';
 import type { ProjectRecord, SendStart } from '../projects/store';
-import type { ImagePurpose, Question, UploadedImage } from '../projects/types';
+import type { Question, UploadedImage, UploadedMedia, UploadPurpose } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer } from './a2ui';
 import { assistantText, withHiddenReply } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
-import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
-import { ASK_USER, BAD_QUESTION, parseQuestion, SET_AR_CONFIG, TOOLS } from './tools';
+import { setConfig } from './setConfig';
+import {
+  ASK_USER,
+  BAD_QUESTION,
+  parseQuestion,
+  SET_AR_CONFIG,
+  SET_IMAGE_TRACKING_CONFIG,
+  TOOLS,
+} from './tools';
 
 export const MODEL = 'claude-opus-5-5';
 export const MAX_CONFIG_ERRORS = 4;
@@ -39,12 +48,14 @@ export type TurnInput =
   | { kind: 'answer'; questionId: string; choices: string[]; text: string; parts?: AnswerPart[] }
   /** questionId は画像のカードから送ったときの質問の ID。チャット欄の「画像を添付」からなら null */
   | { kind: 'upload'; image: UploadedImage; questionId: string | null }
+  /** 動画・声のカードから送った（動画・声はカードからだけ受け付ける） */
+  | { kind: 'media'; media: UploadedMedia; questionId: string }
   /** 編集画面で手で編集して確定した。設定は書き出し済みで、version はその版。before は編集前の設定 */
   | {
       kind: 'edit';
       target: EditTarget;
-      before: Ar360Config | null;
-      config: Ar360Config;
+      before: ArConfig | null;
+      config: ArConfig;
       version: number;
     }
   | { kind: 'retry' };
@@ -57,7 +68,7 @@ export type AgentDeps = {
   ) => Promise<BetaMessage>;
   /** テストで短くするためのもの。既定は TURN_TIMEOUT_MS */
   turnTimeoutMs?: number;
-  publish: (config: Ar360Config) => Promise<void>;
+  publish: (config: ArConfig) => Promise<void>;
   /** Claude に送る前に、発言を入れたプロジェクトを保存する（サーバーが止まっても発言が残り、再送できる） */
   checkpoint?: (record: ProjectRecord) => Promise<void>;
 };
@@ -100,13 +111,39 @@ export function uploadNotice(image: UploadedImage): string {
  * 画像のカードからアップロードしたときの、Claude への回答。360 度背景のカードでは 2:1 かどうかも伝え、
  * 2:1 でなければ同意を得るまで使わせない（「ゆがむ」と伝えた直後に「使って」と指示すると、指示のほうに従われる）
  */
-export function uploadAnswer(image: UploadedImage, purpose: ImagePurpose): string {
+export function uploadAnswer(image: UploadedImage, purpose: UploadPurpose): string {
   const { file, width, height } = image;
   const head = `画像がアップロードされました（ファイル名 ${file}、${width}×${height}）。`;
   const use = `この質問の用途に、file に "${file}" を指定して使ってください。`;
-  if (purpose === 'lp') return `${head}${use}`;
+  if (purpose === 'target') return `${head}${targetNote(image)}`;
+  if (purpose !== 'background') return `${head}${use}`;
   if (width === height * 2) return `${head}${shapeNote(image)}${use}`;
   return `${head}${shapeNote(image)}ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "${file}" を指定してください（同意の前は set_ar_config で使わない）。`;
+}
+
+/** かざす画像のカードの回答の後半。模様が少ない画像は、使えなくはしないが、確かめてもらう（R5） */
+function targetNote(image: UploadedImage): string {
+  const use = `かざす画像として認識用のデータを作りました。set_image_tracking_config の target の file に "${image.file}" を指定してください。`;
+  const features = image.target?.features ?? 0;
+  if (features >= LOW_DETAIL_FEATURES) return use;
+  return `${use}ただし、模様が少なく、認識しにくいかもしれません。このことをユーザーに伝え、別の画像にするか、このまま使ってスマホで確かめるかを ask_user で選んでもらってください（このまま使ってもよい）。`;
+}
+
+const MEDIA_LABELS = { video: '動画', audio: '声' } as const;
+
+/** 動画・声のカードからアップロードしたときの、Claude への回答 */
+export function mediaAnswer(media: UploadedMedia): string {
+  const label = MEDIA_LABELS[media.kind];
+  const where =
+    media.kind === 'video'
+      ? `動画の部品か、グリーンバックのキャラクターの file に "${media.file}"`
+      : `キャラクターの voice に "${media.file}"`;
+  return `${label}がアップロードされました（ファイル名 ${media.file}、${Math.round(media.seconds)} 秒）。この質問の用途に、${where} を指定して使ってください。`;
+}
+
+/** 動画・声のカードからアップロードしたときの、吹き出しと質問の回答に出す文 */
+export function mediaBubble(media: UploadedMedia): string {
+  return `${MEDIA_LABELS[media.kind]}をアップロードしました（${Math.round(media.seconds)} 秒）`;
 }
 
 /** 画像のカードからアップロードしたときの、吹き出しと質問の回答に出す文 */
@@ -121,10 +158,6 @@ export function imageQuestionFor(record: ProjectRecord, questionId: string): Que
     throw new TurnInputError('この質問にはもう答えられません');
   }
   return question;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -184,6 +217,12 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       record.timeline.push({ kind: 'notice', text: uploadNotice(image) });
       return [...takePending(record, UNANSWERED), { type: 'text', text: uploadMessage(image) }];
     }
+    case 'media': {
+      imageQuestionFor(record, input.questionId);
+      const bubble = mediaBubble(input.media);
+      record.timeline.push({ kind: 'user', text: bubble });
+      return takePending(record, mediaAnswer(input.media), bubble);
+    }
     case 'edit': {
       record.timeline.push({ kind: 'user', text: editBubble(input.target) });
       const text = editMessage(input.target, input.before, input.config, input.version);
@@ -216,12 +255,6 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   record.history.push({ role: 'user', content: blocks });
 }
 
-/** 設定が指す画像に誤り（未アップロード・LP の上限超え）があれば、Claude に返す誤りの文。問題なければ null */
-export function imageError(config: Ar360Config, uploads: UploadedImage[]): string | null {
-  const errors = checkImages(config, uploads);
-  return errors.length === 0 ? null : `設定に誤りがあります:\n${errors.join('\n')}`;
-}
-
 type ToolOutcome = { result: BetaToolResultBlockParam; configError: boolean };
 
 async function runTool(
@@ -233,28 +266,11 @@ async function runTool(
     result: { type: 'tool_result', tool_use_id: block.id, content, is_error: true },
     configError,
   });
-  if (block.name === SET_AR_CONFIG) {
-    const parsed = parseAr360Config(block.input);
-    if (!parsed.ok) return fail(`設定に誤りがあります:\n${parsed.errors.join('\n')}`, true);
-    const config = keepOmitted(record.config, parsed.config);
-    const notice = keptNotice(record.config, parsed.config);
-    const missing = imageError(config, record.uploads);
-    if (missing !== null) return fail(missing, true);
-    try {
-      await deps.publish(config);
-    } catch (error) {
-      console.error(error);
-      return fail(`書き出せませんでした: ${errorMessage(error)}`, true);
-    }
-    record.config = config;
-    record.title = config.title;
-    record.publishedVersion += 1;
+  if (block.name === SET_AR_CONFIG || block.name === SET_IMAGE_TRACKING_CONFIG) {
+    const outcome = await setConfig(record, block.name, block.input, deps.publish);
+    if (!outcome.ok) return fail(outcome.text, true);
     return {
-      result: {
-        type: 'tool_result',
-        tool_use_id: block.id,
-        content: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}`,
-      },
+      result: { type: 'tool_result', tool_use_id: block.id, content: outcome.text },
       configError: false,
     };
   }
@@ -284,11 +300,20 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
 function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): void {
   if (kept) record.history.pop();
   const { from, answerId } = start;
-  const ours = new Set([START_MESSAGE, ...record.uploads.map(uploadMessage)]);
-  // 画像のカードへのアップロードは、画像が保存済みで用途も決まっているので、答えとして残す
-  const uploaded = new Set<unknown>(
-    record.uploads.flatMap((u) => [uploadAnswer(u, 'lp'), uploadAnswer(u, 'background')]),
-  );
+  const ours = new Set([
+    START_MESSAGE,
+    ...LEGACY_START_MESSAGES,
+    ...record.uploads.map(uploadMessage),
+  ]);
+  // 画像・動画・声のカードへのアップロードは、保存済みで用途も決まっているので、答えとして残す
+  const uploaded = new Set<unknown>([
+    ...record.uploads.flatMap((u) => [
+      uploadAnswer(u, 'lp'),
+      uploadAnswer(u, 'background'),
+      uploadAnswer(u, 'target'),
+    ]),
+    ...record.media.map(mediaAnswer),
+  ]);
   let keptAnswer = false;
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };
   for (const message of record.history.slice(from)) {
