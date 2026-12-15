@@ -72,16 +72,15 @@ describe('mp3Seconds', () => {
     footer[5] = 0x10;
     const withFooter = Buffer.concat([footer, Buffer.from('3DI'), Buffer.alloc(7), frame(1, 9, 0)]);
     expect(mp3Seconds(withFooter)).toBeCloseTo(1152 / 44100, 6);
-    // 埋め草の後ろにたまたま同期の並びがあっても、次のフレームが続かなければ MP3 とみなさない（WAV など）
-    const fake = Buffer.concat([
-      Buffer.from('RIFF\0\0\0\0WAVE'),
-      frame(1, 9, 0).subarray(0, 4),
-      Buffer.alloc(1000, 1),
-    ]);
+    // 読み飛ばすのは、ID3v2 のタグの後ろの 0 だけ。0 以外が挟まっていれば MP3 とみなさない
+    const junk = Buffer.concat([id3(300), Buffer.from([0, 0, 1]), repeat(frame(1, 9, 0), 5)]);
+    expect(mp3Seconds(junk)).toBeNull();
+    // タグが無ければ、先頭からフレームでなければならない（WAV などの中の偶然の並びを数えない）
+    expect(mp3Seconds(Buffer.concat([Buffer.alloc(10), repeat(frame(1, 9, 0), 5)]))).toBeNull();
+    const fake = Buffer.concat([Buffer.from('RIFF\0\0\0\0WAVE'), repeat(frame(1, 9, 0), 5)]);
     expect(mp3Seconds(fake)).toBeNull();
-    // 終わりの近くの偶然の並びは、フレームがファイルの外まで続いて確かめられないので認めない
-    const nearEnd = Buffer.concat([Buffer.alloc(3000, 1), frame(1, 9, 0).subarray(0, 100)]);
-    expect(mp3Seconds(nearEnd)).toBeNull();
+    // タグと 0 だけで終わるものは、フレームが無いので null
+    expect(mp3Seconds(Buffer.concat([id3(10), Buffer.alloc(50)]))).toBeNull();
   });
 
   it('MP3 でないもの（フレームが 1 つも無い・Layer III でない・表に無い値）は null', () => {

@@ -223,6 +223,7 @@ export function createProjectService(options: ServiceOptions) {
       if (info?.video == null || !H264.has(info.video.codec)) {
         return reject(SERVICE_MESSAGES.videoCodec);
       }
+      if (info.fragmented) return reject(SERVICE_MESSAGES.videoFragmented);
       if (info.seconds === null) return reject(SERVICE_MESSAGES.videoLength);
       if (!withinSeconds(info.seconds)) return reject(SERVICE_MESSAGES.videoSeconds);
       seconds = info.seconds;

@@ -12,7 +12,7 @@ function box(type: string, ...content: Buffer[]): Buffer {
 
 /**
  * 長さ seconds の MP4。codec は映像の符号化方式（avc1 = H.264、hvc1 = HEVC）。pad で大きさを足す。
- * fragmented なら断片に分けた形（mvex を持ち、mehd は無い）にする
+ * fragmented なら断片に分けた形（moov に mvex を持つ）にする
  */
 export function mp4File(seconds: number, codec = 'avc1', pad = 0, fragmented = false): Buffer {
   const mvhd = Buffer.alloc(20);

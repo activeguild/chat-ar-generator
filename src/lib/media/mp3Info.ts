@@ -40,22 +40,17 @@ function afterId3(data: Buffer): number {
   return 10 + size + footer;
 }
 
-// タグの後ろに、タグの大きさに入っていない埋め草（0 など）を置くエンコーダーがある
-const MAX_GAP = 64 * 1024;
-
 /**
- * from から MAX_GAP の範囲で、最初のフレームの位置。無ければ from（フレームが無いものとして数える）。
- * 読み飛ばした後に見つけたものは、次のフレームが続くときだけ認める（ほかの形式の中の偶然の並びを除く）
+ * ID3v2 のタグの後ろで、最初のフレームが置かれるはずの位置。タグの大きさに入っていない 0 の埋め草を
+ * 置くエンコーダーがあるので、タグがあるときだけ 0 を読み飛ばす（0 以外は読み飛ばさない。
+ * 広く探すと、ほかの形式の中の偶然の並びを MP3 と取り違える）
  */
-function firstFrame(data: Buffer, from: number): number {
-  if (readFrame(data, from) !== null) return from;
-  const end = Math.min(data.length, from + MAX_GAP);
-  for (let offset = from + 1; offset < end; offset++) {
-    const frame = readFrame(data, offset);
-    if (frame === null) continue;
-    if (readFrame(data, offset + frame.length) !== null) return offset;
-  }
-  return from;
+function firstFrame(data: Buffer): number {
+  const tagEnd = afterId3(data);
+  if (tagEnd === 0) return 0;
+  let offset = tagEnd;
+  while (offset < data.length && data[offset] === 0) offset++;
+  return offset;
 }
 
 /**
@@ -63,7 +58,7 @@ function firstFrame(data: Buffer, from: number): number {
  * 可変ビットレートでも正しくなるよう、ヘッダーの推定ではなくすべてのフレームを足す
  */
 export function mp3Seconds(data: Buffer): number | null {
-  let offset = firstFrame(data, afterId3(data));
+  let offset = firstFrame(data);
   let seconds = 0;
   let frames = 0;
   // 終わりの ID3v1 のタグ（TAG）や半端なバイトに当たったら、そこまでを長さにする

@@ -1083,10 +1083,20 @@ describe('projectService（画像トラッキング）', () => {
       expect((await service.upload(id, mp3File(60.45), 'toolu_card')).ok).toBe(true);
     });
 
-    it('長さの分からない fragmented MP4（mvhd が 0 で mehd が無い）は、長さを読めないと伝えて断る', async () => {
+    it('断片に分けた MP4 は長さにかかわらず形の文で断り、長さの分からない MP4 は長さの文で断る', async () => {
       const id = await asked('video');
-      const fragmented = mp4File(0, 'avc1', 0, true);
-      expect(await service.upload(id, fragmented, 'toolu_card')).toEqual({
+      const fragmented = {
+        ok: false,
+        status: 400,
+        error: 'この形の MP4（断片に分けたもの）は使えません。普通の MP4 で書き出し直してください',
+      };
+      expect(await service.upload(id, mp4File(30, 'avc1', 0, true), 'toolu_card')).toEqual(
+        fragmented,
+      );
+      expect(await service.upload(id, mp4File(0, 'avc1', 0, true), 'toolu_card')).toEqual(
+        fragmented,
+      );
+      expect(await service.upload(id, mp4File(0), 'toolu_card')).toEqual({
         ok: false,
         status: 400,
         error: '動画の長さを読み取れませんでした。書き出し直した MP4 にしてください',

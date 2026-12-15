@@ -1024,7 +1024,10 @@ void main() {
       el.muted = !soundOn;
       el.play()
         .then(() => {
-          if (!found) {
+          // 再生の許可を取るために流しただけなので止める。先に画像を見つけていても、
+          // 動画の後に出す部品の声・動画は、出すとき（reveal）まで止めておく
+          const waiting = parts.some((part) => part.waiting && part.media === el);
+          if (!found || waiting) {
             el.pause();
             el.currentTime = 0;
           }

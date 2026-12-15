@@ -1,6 +1,11 @@
 export type Mp4Info = {
-  /** 長さ（秒）。断片に分けた MP4 で長さをどこにも持たないものは null（断片をすべて足すまで分からない） */
+  /** 長さ（秒）。mvhd の長さが 0 か「分からない」（すべてのビットが 1）なら null */
   seconds: number | null;
+  /**
+   * 断片に分けた MP4（moov に mvex がある）か。断片の MP4 は mvhd の長さが本当の長さより短いことがあり、
+   * 正しい長さは断片をすべて足すまで分からないので、受け付ける側で断る
+   */
+  fragmented: boolean;
   /** 最初の映像のトラック。codec は stsd の最初の項目の種類（H.264 は avc1 / avc3） */
   video: { codec: string; width: number; height: number } | null;
 };
@@ -43,30 +48,16 @@ function path(data: Buffer, parent: Box, types: string[]): Box | undefined {
   return current;
 }
 
-/** 4 バイトか 8 バイト（version 1）の数を読む */
-function readLength(data: Buffer, at: number, long: boolean): number {
-  return long ? Number(data.readBigUInt64BE(at)) : data.readUInt32BE(at);
-}
-
-function duration(data: Buffer, mvhd: Box): { timescale: number; units: number } | null {
+function duration(data: Buffer, mvhd: Box): { timescale: number; units: number | null } | null {
   const long = data[mvhd.start] === 1;
   if (mvhd.end - mvhd.start < (long ? 32 : 20)) return null;
   const timescale = data.readUInt32BE(mvhd.start + (long ? 20 : 12));
-  return timescale === 0
-    ? null
-    : { timescale, units: readLength(data, mvhd.start + (long ? 24 : 16), long) };
-}
-
-/**
- * 断片に分けた MP4（mvex を持つ）で mvhd の長さが 0 のときの長さ（mvhd と同じ単位）。mehd を読む。
- * mehd が無ければ、断片をすべて足すまで長さが分からないので null
- */
-function fragmentedUnits(data: Buffer, mvex: Box): number | null {
-  const mehd = child(data, mvex, 'mehd');
-  if (mehd === undefined) return null;
-  const long = data[mehd.start] === 1;
-  if (mehd.end - mehd.start < (long ? 12 : 8)) return null;
-  return readLength(data, mehd.start + 4, long);
+  if (timescale === 0) return null;
+  const at = mvhd.start + (long ? 24 : 16);
+  const raw = long ? data.readBigUInt64BE(at) : BigInt(data.readUInt32BE(at));
+  const unknown = raw === (long ? 0xffffffffffffffffn : 0xffffffffn);
+  const units = Number(raw);
+  return { timescale, units: unknown || units === 0 ? null : units };
 }
 
 function videoTrack(data: Buffer, trak: Box): Mp4Info['video'] {
@@ -106,14 +97,12 @@ export function mp4Info(data: Buffer): Mp4Info | null {
   if (mvhd === undefined) return null;
   const length = duration(data, mvhd);
   if (length === null) return null;
-  const mvex = inside.find((b) => b.type === 'mvex');
-  // 断片に分けた MP4 は mvhd の長さを 0 にすることがある。そのときだけ mehd を読む
-  const units = mvex === undefined || length.units > 0 ? length.units : fragmentedUnits(data, mvex);
-  const seconds = units === null ? null : units / length.timescale;
+  const seconds = length.units === null ? null : length.units / length.timescale;
+  const fragmented = inside.some((b) => b.type === 'mvex');
   const video =
     inside
       .filter((b) => b.type === 'trak')
       .map((t) => videoTrack(data, t))
       .find((v) => v !== null) ?? null;
-  return { seconds, video };
+  return { seconds, fragmented, video };
 }

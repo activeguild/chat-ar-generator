@@ -23,6 +23,8 @@ export const MEDIA_MESSAGES = {
   videoSeconds: '動画は 60 秒以下にしてください',
   videoCodec: '動画は映像が H.264 の MP4 にしてください',
   videoLength: '動画の長さを読み取れませんでした。書き出し直した MP4 にしてください',
+  videoFragmented:
+    'この形の MP4（断片に分けたもの）は使えません。普通の MP4 で書き出し直してください',
   audio: '声は MP3 の 5 MB 以下・60 秒以下にしてください',
 } as const;
 

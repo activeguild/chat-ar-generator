@@ -64,6 +64,7 @@ describe('mp4Info', () => {
     ]);
     expect(mp4Info(file)).toEqual({
       seconds: 45,
+      fragmented: false,
       video: { codec: 'avc1', width: 1280, height: 720 },
     });
   });
@@ -77,6 +78,7 @@ describe('mp4Info', () => {
     large.writeBigUInt64BE(BigInt(large.length), 8);
     expect(mp4Info(Buffer.concat([ftyp(), large, moov]))).toEqual({
       seconds: 60,
+      fragmented: false,
       video: { codec: 'hvc1', width: 1920, height: 1080 },
     });
   });
@@ -89,54 +91,53 @@ describe('mp4Info', () => {
 
   it('映像のトラックが無ければ video は null', () => {
     const file = Buffer.concat([ftyp(), box('moov', mvhd(1000, 5000), trak('soun', 'mp4a'))]);
-    expect(mp4Info(file)).toEqual({ seconds: 5, video: null });
+    expect(mp4Info(file)).toEqual({ seconds: 5, fragmented: false, video: null });
   });
 
-  it('fragmented MP4 は mvhd の長さが 0 なら mehd を使い、どちらにも長さが無いものは長さを null にする', () => {
-    const mehd = (duration: number) => {
-      const b = Buffer.alloc(8);
-      b.writeUInt32BE(duration, 4);
-      return box('mehd', b);
-    };
-    // 断片に分けた MP4 は mvhd の長さが 0 で、本当の長さは mvex の mehd（無ければ断片を足すまで分からない）
-    const withMehd = Buffer.concat([
+  it('断片に分けた MP4（moov に mvex がある）は fragmented にし、長さは mvhd だけから読む', () => {
+    const trex = () => box('mvex', box('trex', Buffer.alloc(24)));
+    const withLength = Buffer.concat([
       ftyp(),
-      box('moov', mvhd(1000, 0), trak('vide', 'avc1'), box('mvex', mehd(90_000))),
+      box('moov', mvhd(1000, 30_000), trak('vide', 'avc1'), trex()),
     ]);
-    expect(mp4Info(withMehd)?.seconds).toBe(90);
-    const v1 = Buffer.alloc(12);
-    v1.writeUInt8(1, 0);
-    v1.writeBigUInt64BE(30_000n, 4);
-    const withMehd64 = Buffer.concat([
-      ftyp(),
-      box('moov', mvhd(1000, 0), trak('vide', 'avc1'), box('mvex', box('mehd', v1))),
-    ]);
-    expect(mp4Info(withMehd64)?.seconds).toBe(30);
-    const noMehd = Buffer.concat([
-      ftyp(),
-      box('moov', mvhd(1000, 0), trak('vide', 'avc1'), box('mvex', box('trex', Buffer.alloc(24)))),
-    ]);
-    // H.264 の MP4 としては読めるので、長さだけを「分からない」（null）にする（理由を分けて伝えるため）
-    expect(mp4Info(noMehd)).toEqual({
-      seconds: null,
+    expect(mp4Info(withLength)).toEqual({
+      seconds: 30,
+      fragmented: true,
       video: { codec: 'avc1', width: 1280, height: 720 },
     });
-    // mehd は任意。mvhd に長さがあれば、それを使う（画面の録画・DASH の書き出しなど）
-    const mvhdLength = Buffer.concat([
+    // mehd は読まない（断片の MP4 は断るので、長さを足し合わせる必要が無い）
+    const mehd = Buffer.alloc(8);
+    mehd.writeUInt32BE(90_000, 4);
+    const withMehd = Buffer.concat([
       ftyp(),
-      box(
-        'moov',
-        mvhd(1000, 30_000),
-        trak('vide', 'avc1'),
-        box('mvex', box('trex', Buffer.alloc(24))),
-      ),
+      box('moov', mvhd(1000, 0), trak('vide', 'avc1'), box('mvex', box('mehd', mehd))),
     ]);
-    expect(mp4Info(mvhdLength)?.seconds).toBe(30);
-    const shortMehd = Buffer.concat([
+    expect(mp4Info(withMehd)).toMatchObject({ seconds: null, fragmented: true });
+  });
+
+  it('mvhd の長さが 0 か「分からない」（すべてのビットが 1）なら、長さを null にする', () => {
+    const zero = Buffer.concat([ftyp(), box('moov', mvhd(1000, 0), trak('vide', 'avc1'))]);
+    expect(mp4Info(zero)).toEqual({
+      seconds: null,
+      fragmented: false,
+      video: { codec: 'avc1', width: 1280, height: 720 },
+    });
+    const unknown32 = Buffer.concat([
       ftyp(),
-      box('moov', mvhd(1000, 0), trak('vide', 'avc1'), box('mvex', box('mehd', Buffer.alloc(4)))),
+      box('moov', mvhd(1000, 0xffffffff), trak('vide', 'avc1')),
     ]);
-    expect(mp4Info(shortMehd)?.seconds).toBeNull();
+    expect(mp4Info(unknown32)?.seconds).toBeNull();
+    const unknown64 = Buffer.concat([
+      ftyp(),
+      box('moov', mvhd(1000, Number.MAX_SAFE_INTEGER, 1), trak('vide', 'avc1')),
+    ]);
+    unknown64.writeBigUInt64BE(0xffffffffffffffffn, unknown64.indexOf('mvhd') + 4 + 24);
+    expect(mp4Info(unknown64)?.seconds).toBeNull();
+    // 1 つ手前の値は長さとして読む
+    expect(
+      mp4Info(Buffer.concat([ftyp(), box('moov', mvhd(1, 0xfffffffe), trak('vide', 'avc1'))]))
+        ?.seconds,
+    ).toBe(0xfffffffe);
   });
 
   it('MP4 でないもの・moov や mvhd の無いもの・壊れたボックスは null', () => {
@@ -174,11 +175,13 @@ describe('mp4Info', () => {
     const noStsd = box('trak', tkhd(640, 480), box('mdia', hdlr('vide')));
     expect(mp4Info(Buffer.concat([ftyp(), box('moov', mvhd(1, 3), noStsd)]))).toEqual({
       seconds: 3,
+      fragmented: false,
       video: { codec: '', width: 640, height: 480 },
     });
     const noTkhd = box('trak', box('mdia', hdlr('vide'), box('minf', box('stbl', stsd('avc1')))));
     expect(mp4Info(Buffer.concat([ftyp(), box('moov', mvhd(1, 3), noTkhd)]))).toEqual({
       seconds: 3,
+      fragmented: false,
       video: { codec: 'avc1', width: 0, height: 0 },
     });
     const noHdlr = box('trak', tkhd(640, 480), box('mdia'));
@@ -190,6 +193,7 @@ describe('mp4Info', () => {
     );
     expect(mp4Info(Buffer.concat([ftyp(), box('moov', mvhd(1, 3), shortBoxes)]))).toEqual({
       seconds: 3,
+      fragmented: false,
       video: { codec: '', width: 0, height: 0 },
     });
     const shortHdlr = box('trak', box('mdia', box('hdlr', Buffer.alloc(4))));
