@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
@@ -26,7 +27,9 @@ import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { BAD_QUESTION, TOOLS } from './tools';
 
+// 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
 const config: Ar360Config = {
+  arType: 'ar360',
   title: '夜の森',
   description: '',
   background: { type: 'image', file: 'image-1.jpg' },
@@ -84,6 +87,8 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     needsRetry: false,
     // 設定の例が指す画像は、アップロード済みにしておく
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1 }],
+    media: [],
+    typedTexts: [],
     backend: 'claude-code',
     usage: EMPTY_USAGE,
     sessionId: null,
@@ -236,6 +241,8 @@ describe('使用量', () => {
     const result = await runClaudeCodeTurn(before, { kind: 'text', text: '森' }, deps(sdk));
     expect(result.usage).toEqual(tokens(108, 2009, 310, 61));
     expect(before.usage).toEqual(tokens(1, 1, 1, 1));
+    // リンクに使える URL を数えるため、ユーザーが打った文を残す
+    expect(result.typedTexts).toEqual(['森']);
   });
 
   it('1 時間のキャッシュの書き込みも分けて足す', async () => {
@@ -312,7 +319,11 @@ describe('runClaudeCodeTurn', () => {
       effort: 'medium',
       maxTurns: MAX_CALLS_PER_TURN,
       tools: [],
-      allowedTools: [CLAUDE_CODE_TOOLS.askUser, CLAUDE_CODE_TOOLS.setArConfig],
+      allowedTools: [
+        CLAUDE_CODE_TOOLS.askUser,
+        CLAUDE_CODE_TOOLS.setArConfig,
+        CLAUDE_CODE_TOOLS.setImageTrackingConfig,
+      ],
       permissionMode: 'dontAsk',
       settingSources: [],
       persistSession: true,
@@ -322,7 +333,11 @@ describe('runClaudeCodeTurn', () => {
     });
     expect(options.resume).toBeUndefined();
     expect(options.abortController).toBeInstanceOf(AbortController);
-    expect(options.mcpServers.ar.tools.map((t) => t.name)).toEqual(['ask_user', 'set_ar_config']);
+    expect(options.mcpServers.ar.tools.map((t) => t.name)).toEqual([
+      'ask_user',
+      'set_ar_config',
+      'set_image_tracking_config',
+    ]);
     expect(options.hooks.PostToolUse).toEqual([
       { matcher: CLAUDE_CODE_TOOLS.askUser, hooks: [expect.any(Function)] },
     ]);
@@ -338,6 +353,7 @@ describe('runClaudeCodeTurn', () => {
     expect(CLAUDE_CODE_TOOLS).toEqual({
       askUser: 'mcp__ar__ask_user',
       setArConfig: 'mcp__ar__set_ar_config',
+      setImageTrackingConfig: 'mcp__ar__set_image_tracking_config',
     });
     expect(CLAUDE_CODE_PROMPT.startsWith(SYSTEM_PROMPT)).toBe(true);
     expect(CLAUDE_CODE_PROMPT).toContain(
@@ -386,7 +402,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       isError: true,
       stop: false,
     });
@@ -407,6 +423,8 @@ describe('runClaudeCodeTurn', () => {
       { kind: 'user', text: '夜' },
       { kind: 'assistant', text: 'いいですね' },
     ]);
+    // 選択肢を押しただけの回答は、打った文として残さない
+    expect(result.typedTexts).toEqual([]);
   });
 
   it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
@@ -604,6 +622,7 @@ describe('runClaudeCodeTurn', () => {
       },
       deps(sdk),
     );
+    expect(result.typedTexts).toEqual(['花火']);
     expect(calls[0]?.prompt).toBe(
       '質問「まず土台を教えてください」への回答:\n用途: イベント\n機能: 花火',
     );
@@ -778,6 +797,75 @@ describe('runClaudeCodeTurn', () => {
       stop: false,
     });
     expect(result).toMatchObject({ config: published, title: '夜の森', publishedVersion: 1 });
+  });
+
+  it('set_image_tracking_config で画像トラッキングの設定を確かめて書き出す', async () => {
+    const results: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { arType: _, ...input } = itConfig;
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      results.push(await callTool('set_image_tracking_config', input));
+      results.push(await callTool('set_image_tracking_config', { ...input, parts: [] }));
+      yield success;
+    });
+    const publish = vi.fn(async () => {});
+    const result = await runClaudeCodeTurn(
+      project({
+        sessionId: 's1',
+        uploads: [
+          { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1, target: { features: 900 } },
+        ],
+        media: [{ file: 'video-1.mp4', kind: 'video', bytes: 1, seconds: 30 }],
+      }),
+      { kind: 'text', text: 'リンクは https://example.com/product' },
+      deps(sdk, { publish }),
+    );
+    expect(publish).toHaveBeenCalledWith(itConfig);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(results[0]).toEqual({
+      text: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
+      isError: false,
+      stop: false,
+    });
+    expect(results[1]?.isError).toBe(true);
+    expect(results[1]?.text).toMatch(/^設定に誤りがあります:\nparts/);
+    expect(result).toMatchObject({
+      config: itConfig,
+      title: '新商品のポスター',
+      publishedVersion: 1,
+    });
+  });
+
+  it('動画・声のカードからのアップロードは、その質問への回答として送る', async () => {
+    const card: Question = {
+      ...question,
+      options: [{ label: '声を使わない', value: 'skip' }],
+      allowText: false,
+      image: true,
+      purpose: 'audio',
+    };
+    const cardAsked = {
+      ...asked,
+      pendingQuestion: card,
+      timeline: [{ kind: 'question' as const, question: card, answer: null }],
+    };
+    const { sdk, calls } = fakeSdk(() => reply(text('声にしました'), success));
+    const media = { file: 'audio-1.mp3', kind: 'audio', bytes: 1000, seconds: 5.2 } as const;
+    const result = await runClaudeCodeTurn(
+      cardAsked,
+      { kind: 'media', media, questionId: 'q1' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(
+      '質問「時間帯は？」への回答: 声がアップロードされました（ファイル名 audio-1.mp3、5 秒）。この質問の用途に、キャラクターの voice に "audio-1.mp3" を指定して使ってください。',
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question: card, answer: '声をアップロードしました（5 秒）' },
+      { kind: 'user', text: '声をアップロードしました（5 秒）' },
+      { kind: 'assistant', text: '声にしました' },
+    ]);
+    await expect(
+      runClaudeCodeTurn(asked, { kind: 'media', media, questionId: 'q1' }, deps(sdk)),
+    ).rejects.toThrow(new TurnInputError('この質問にはもう答えられません'));
   });
 
   it('プリセットと周囲の演出を受け付け、省いたときは前の値を引き継ぐ（決定 121）', async () => {

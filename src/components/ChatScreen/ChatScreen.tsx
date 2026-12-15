@@ -12,7 +12,7 @@ import {
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
-import type { Ar360Config } from '../../lib/ar360/config';
+import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { sameConfig } from '../../lib/ar360/editing';
 import {
   cardPurpose,
@@ -30,13 +30,14 @@ import type {
   TimelineItem,
   UploadedImage,
 } from '../../lib/projects/types';
+import { clientUploadError } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
-import { ImageCard } from '../ImageCard/ImageCard';
 import { Mascot } from '../Mascot/Mascot';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
+import { UploadCard } from '../UploadCard/UploadCard';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
 import styles from './ChatScreen.module.scss';
 import { useRevealLatest } from './useRevealLatest';
@@ -166,7 +167,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [editing, setEditing] = useState<{
     target: EditTarget;
     version: number;
-    config: Ar360Config;
+    config: ArConfig;
   } | null>(null);
   const [editHidden, setEditHidden] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -342,13 +343,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     void send({ kind: 'answer', ...answer });
   };
 
-  /** 画像を送る。card は画像のカードから送るときの質問（カードの用途の上限で確かめる）。チャット欄からなら null */
+  /** ファイルを送る。card は画像・動画・声のカードから送るときの質問（カードの用途の上限で確かめる）。チャット欄からなら null */
   const upload = (file: File, card: Question | null) => {
-    const lp = card !== null && cardPurpose(card) === 'lp';
-    // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
-    const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
-    if (file.size > (lp ? MAX_LP_IMAGE_BYTES : MAX_UPLOAD_BYTES) || knownBad) {
-      setError(lp ? LP_BAD_IMAGE : BAD_IMAGE);
+    const rejected = clientUploadError(file, card === null ? null : cardPurpose(card));
+    if (rejected !== null) {
+      setError(rejected);
       return;
     }
     void run(
@@ -359,14 +358,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     );
   };
 
-  const openEditor = (target: EditTarget, version: number, config: Ar360Config) => {
+  const openEditor = (target: EditTarget, version: number, config: ArConfig) => {
     setEditing({ target, version, config });
     setEditHidden(false);
     setEditError(null);
   };
 
   /** 編集画面の「確定」。保存・書き出しと Claude の返答が終わるまで編集画面を隠し、チャットで待つ */
-  const confirmEditor = async (target: EditTarget, config: Ar360Config, baseVersion: number) => {
+  const confirmEditor = async (target: EditTarget, config: ArConfig, baseVersion: number) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -470,7 +469,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                       <Speaker published={item.published}>
                         <div className={styles.card}>
                           {pending.image ? (
-                            <ImageCard
+                            <UploadCard
                               question={pending}
                               disabled={locked}
                               onFile={(file) => upload(file, pending)}
@@ -567,6 +566,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   : undefined
               }
               editDisabled={locked}
+              sceneEditable={config === null || !isImageTracking(config)}
             />
           }
         />

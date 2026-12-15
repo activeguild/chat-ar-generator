@@ -3,7 +3,9 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { Ar360ConfigSchema, IMAGE_FILE } from '../ar360/config.ts';
+import { ArConfigSchema } from '../ar/config.ts';
+import { IMAGE_FILE } from '../ar360/config.ts';
+import { AUDIO_FILE, VIDEO_FILE } from '../imageTracking/config.ts';
 import { validLabels } from './questionLabels.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 import { EMPTY_USAGE } from './usage.ts';
@@ -17,6 +19,11 @@ export type ProjectRecord = ProjectData & {
   /** 質問への回答と一緒に返す、同じ返答の中の他のツールの結果 */
   pendingToolResults: BetaToolResultBlockParam[];
   pendingToolUseId: string | null;
+  /**
+   * ユーザーが自分で打った文（チャット欄・自由記述欄）。リンクの URL はここにあるものだけを使わせる（R7。
+   * 選択肢のラベルや吹き出しは Claude が書いたものを含むので数えない）。画面には渡さない
+   */
+  typedTexts: string[];
   /** Claude Code の経路で続ける会話の ID（Claude Code が会話を保存している） */
   sessionId: string | null;
   /** Claude Code の経路で、失敗したときに「再送」で送り直す内容 */
@@ -37,7 +44,7 @@ const QuestionSchema = z.object({
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean(),
-  purpose: z.enum(['lp', 'background']).optional(),
+  purpose: z.enum(['lp', 'background', 'target', 'video', 'audio']).optional(),
   // Claude から受け付けるときと同じ形（2〜4 個・見出し 1〜20 文字で、改行・コロンを含まず重ならない）。外れたものは答えられないカードになる
   parts: z
     .array(
@@ -88,7 +95,23 @@ const UploadedImageSchema = z.object({
   width: z.number(),
   height: z.number(),
   bytes: z.number(),
+  target: z.object({ features: z.number() }).optional(),
 });
+
+const UploadedMediaSchema = z.union([
+  z.object({
+    file: z.string().regex(VIDEO_FILE),
+    kind: z.literal('video'),
+    bytes: z.number(),
+    seconds: z.number(),
+  }),
+  z.object({
+    file: z.string().regex(AUDIO_FILE),
+    kind: z.literal('audio'),
+    bytes: z.number(),
+    seconds: z.number(),
+  }),
+]);
 
 const Tokens = z.number().int().min(0);
 const UsageSchema = z.object({
@@ -104,12 +127,16 @@ const ProjectRecordSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   title: z.string().nullable(),
-  config: Ar360ConfigSchema.nullable(),
+  config: ArConfigSchema.nullable(),
   publishedVersion: z.number().int().min(0),
   pendingQuestion: QuestionSchema.nullable(),
   timeline: z.array(TimelineItemSchema),
   needsRetry: z.boolean(),
   uploads: z.array(UploadedImageSchema),
+  // 動画・声を受け付ける前に作ったプロジェクトは持たないので、空として読み込む
+  media: z.array(UploadedMediaSchema).default([]),
+  // 打った文を記録する前に作ったプロジェクトは持たないので、空として読み込む
+  typedTexts: z.array(z.string()).default([]),
   backend: z.enum(['api', 'claude-code']),
   // この機能より前に作ったプロジェクトは使用量を持たないので、0 として読み込む
   usage: UsageSchema.default(EMPTY_USAGE),
@@ -143,6 +170,7 @@ export function toData(record: ProjectRecord): ProjectData {
     sessionId: _s,
     retryPrompt: _p,
     sendStart: _t,
+    typedTexts: _x,
     ...view
   } = record;
   return view;
@@ -206,11 +234,13 @@ export function createProjectStore(root: string) {
         timeline: [],
         needsRetry: false,
         uploads: [],
+        media: [],
         backend,
         usage: EMPTY_USAGE,
         sessionId: null,
         retryPrompt: null,
         sendStart: null,
+        typedTexts: [],
       };
       await write(record);
       return record;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Ar360Config } from '../ar360/config';
+import type { ArConfig } from '../ar/config';
 import type { TurnInput } from '../chat/agent';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
 import type { EditRequest } from '../server/projectService';
@@ -51,7 +51,7 @@ const EditRequestSchema = z
   .strict();
 
 /** POST /api/projects/<ID>/edit の本文（編集画面の「確定」） */
-export type EditRequestBody = { target: EditTarget; baseVersion: number; config: Ar360Config };
+export type EditRequestBody = { target: EditTarget; baseVersion: number; config: ArConfig };
 
 export function parseEditRequest(value: unknown): EditRequest | null {
   const result = EditRequestSchema.safeParse(value);

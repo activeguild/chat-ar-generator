@@ -1,6 +1,7 @@
+import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
 import type { UploadedImage } from '../projects/types';
-import { type Ar360Config, HEX_COLOR, type LpBlock, parseAr360Config } from './config';
-import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
+import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock } from './config';
+import { checkImages, LP_IMAGE_LIMITS, lpFiles, smallImageErrors, withinLimits } from './images';
 import { placeObjects } from './layout';
 
 export const MAX_OBJECTS = 12;
@@ -127,12 +128,15 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
   }
 }
 
-function withBlocks(config: Ar360Config, blocks: LpBlock[]): Ar360Config {
+/** LP を持つ設定（360 度・画像トラッキングのどちらも）。LP の編集はどちらにも同じように効く */
+type WithLp = { lp: Lp };
+
+function withBlocks<C extends WithLp>(config: C, blocks: LpBlock[]): C {
   return { ...config, lp: { ...config.lp, blocks } };
 }
 
 /** 部品を開始ボタンの前（ボタンが無ければ最後）に足す */
-export function addBlock(config: Ar360Config, block: LpBlock): Ar360Config {
+export function addBlock<C extends WithLp>(config: C, block: LpBlock): C {
   const { blocks } = config.lp;
   if (blocks.length >= MAX_BLOCKS) return config;
   const button = blocks.findIndex((b) => b.type === 'button');
@@ -140,7 +144,7 @@ export function addBlock(config: Ar360Config, block: LpBlock): Ar360Config {
   return withBlocks(config, [...blocks.slice(0, at), block, ...blocks.slice(at)]);
 }
 
-export function moveBlock(config: Ar360Config, from: number, to: number): Ar360Config {
+export function moveBlock<C extends WithLp>(config: C, from: number, to: number): C {
   const blocks = [...config.lp.blocks];
   if (to < 0 || to >= blocks.length) return config;
   const [moved] = blocks.splice(from, 1);
@@ -149,7 +153,7 @@ export function moveBlock(config: Ar360Config, from: number, to: number): Ar360C
 }
 
 /** キャンバスで書き換えた文字を、見出し・文・開始ボタンの部品に入れる。それ以外の部品なら変えない */
-export function setBlockText(config: Ar360Config, index: number, text: string): Ar360Config {
+export function setBlockText<C extends WithLp>(config: C, index: number, text: string): C {
   const block = config.lp.blocks[index];
   if (block?.type !== 'heading' && block?.type !== 'text' && block?.type !== 'button') {
     return config;
@@ -161,7 +165,7 @@ export function setBlockText(config: Ar360Config, index: number, text: string): 
 }
 
 /** キャンバスで書き換えた箇条書きの各行を入れる。箇条書きでなければ変えない */
-export function setBlockItems(config: Ar360Config, index: number, items: string[]): Ar360Config {
+export function setBlockItems<C extends WithLp>(config: C, index: number, items: string[]): C {
   const block = config.lp.blocks[index];
   if (block?.type !== 'list') return config;
   return withBlocks(
@@ -171,7 +175,7 @@ export function setBlockItems(config: Ar360Config, index: number, items: string[
 }
 
 /** 部品を消す。開始ボタン（体験を始められなくなる）と、最後の 1 つは消さない */
-export function removeBlock(config: Ar360Config, index: number): Ar360Config {
+export function removeBlock<C extends WithLp>(config: C, index: number): C {
   const { blocks } = config.lp;
   if (blocks.length <= 1 || blocks[index]?.type === 'button') return config;
   return withBlocks(
@@ -180,10 +184,16 @@ export function removeBlock(config: Ar360Config, index: number): Ar360Config {
   );
 }
 
-/** 編集中の設定の誤り（「項目: 理由」の形、画像の誤りは文のまま）。無ければ空 */
-export function draftErrors(config: Ar360Config, uploads: UploadedImage[]): string[] {
-  const parsed = parseAr360Config(config);
+/**
+ * 編集中の設定の誤り（「項目: 理由」の形、画像の誤りは文のまま）。無ければ空。
+ * 画像トラッキングは LP だけを編集するので、LP の画像だけを確かめる（素材の全体は確定のときにサーバーが確かめる）
+ */
+export function draftErrors(config: ArConfig, uploads: UploadedImage[]): string[] {
+  const parsed = parseArConfig(config);
   if (!parsed.ok) return parsed.errors;
+  if (isImageTracking(parsed.config)) {
+    return smallImageErrors(lpFiles(parsed.config.lp), uploads, 'LP の画像');
+  }
   return checkImages(parsed.config, uploads);
 }
 
@@ -198,7 +208,7 @@ export function errorsFor(errors: string[], path: string, exact = false): string
 }
 
 type Background = Ar360Config['background'];
-type LpBackground = Ar360Config['lp']['background'];
+type LpBackground = Lp['background'];
 
 /** 自動生成の背景へ切り替えたときの既定（夜空と山並み） */
 export const DEFAULT_SKY: Extract<Background, { type: 'procedural' }> = {
@@ -233,11 +243,11 @@ export function switchBackground(
 }
 
 /** LP の背景の種類を切り替える。画像は LP の上限に収まる最新のアップロードを使う（無ければ null） */
-export function switchLpBackground(
-  config: Ar360Config,
+export function switchLpBackground<C extends WithLp>(
+  config: C,
   type: LpBackground['type'],
   uploads: UploadedImage[],
-): Ar360Config | null {
+): C | null {
   if (config.lp.background.type === type) return config;
   const backgrounds: Record<Exclude<LpBackground['type'], 'image'>, LpBackground> = {
     solid: { type: 'solid', color: '#FBF7EF' },
@@ -264,7 +274,7 @@ export function sameConfig(a: unknown, b: unknown): boolean {
  * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
-export function previewConfig(config: Ar360Config): Ar360Config {
+export function previewConfig<C extends ArConfig>(config: C): C {
   const ambient = config.features.ambient;
   if (ambient === undefined || ambient.type === 'none') return config;
   const colors = ambient.colors.filter((c) => HEX_COLOR.test(c));

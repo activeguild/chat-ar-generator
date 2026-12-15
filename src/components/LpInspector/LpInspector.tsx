@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
+import { type ArConfig, isImageTracking } from '../../lib/ar/config';
+import type { Lp, LpBlock } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import {
@@ -15,29 +16,32 @@ import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import styles from './LpInspector.module.scss';
 
 type Props = {
-  config: Ar360Config;
+  config: ArConfig;
   uploads: UploadedImage[];
   /** 編集中の設定の誤り（draftErrors） */
   errors: string[];
   /** 選んでいる部品。null なら全体の見た目を出す */
   selected: number | null;
-  onChange: (config: Ar360Config) => void;
+  onChange: (config: ArConfig) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
-
-type Lp = Ar360Config['lp'];
 
 const SIZES = [
   { value: 'small', label: '小' },
   { value: 'medium', label: '中' },
   { value: 'large', label: '大' },
 ] as const;
-const BACKGROUNDS = [
-  { value: 'solid', label: '単色' },
-  { value: 'gradient', label: 'グラデーション' },
-  { value: 'blurredPanorama', label: '360 度背景をぼかす' },
-  { value: 'image', label: '画像' },
-] as const;
+// ぼかして敷くのは、360 度では背景、画像トラッキングではかざす画像（R13）
+const backgrounds = (imageTracking: boolean) =>
+  [
+    { value: 'solid', label: '単色' },
+    { value: 'gradient', label: 'グラデーション' },
+    {
+      value: 'blurredPanorama',
+      label: imageTracking ? 'かざす画像をぼかす' : '360 度背景をぼかす',
+    },
+    { value: 'image', label: '画像' },
+  ] as const;
 
 /** LP の編集画面の右の設定。選んだ部品の設定、何も選んでいなければ全体の見た目 */
 export function LpInspector({ config, uploads, errors, selected, onChange, onUpload }: Props) {
@@ -95,7 +99,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
       <SelectField
         label="背景"
         value={wantImageBackground ? 'image' : background.type}
-        options={BACKGROUNDS}
+        options={backgrounds(isImageTracking(config))}
         onChange={setBackgroundType}
       />
       {background.type === 'solid' && (

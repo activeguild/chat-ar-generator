@@ -5,6 +5,7 @@ import type {
   MessageCreateParamsNonStreaming as BetaMessageCreateParamsNonStreaming,
 } from '@anthropic-ai/sdk/resources/beta';
 import { describe, expect, it, vi } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
@@ -13,6 +14,8 @@ import {
   type AgentDeps,
   MESSAGES,
   MODEL,
+  mediaAnswer,
+  mediaBubble,
   runTurn,
   TURN_TIMEOUT_MS,
   TurnInputError,
@@ -23,10 +26,12 @@ import {
 } from './agent';
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage } from './edit';
-import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { BAD_QUESTION, TOOLS } from './tools';
 
+// 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
 const config: Ar360Config = {
+  arType: 'ar360',
   title: '夜の森',
   description: '',
   background: { type: 'image', file: 'image-1.jpg' },
@@ -75,6 +80,8 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     needsRetry: false,
     // 設定の例が指す画像は、アップロード済みにしておく
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 }],
+    media: [],
+    typedTexts: [],
     backend: 'api',
     usage: EMPTY_USAGE,
     sessionId: null,
@@ -251,6 +258,8 @@ describe('runTurn', () => {
       { kind: 'user', text: '夜 / 星も' },
       { kind: 'assistant', text: 'いいですね' },
     ]);
+    // リンクに使える URL を数えるため、自由記述に打った文だけを残す（選択肢のラベルは Claude が書いたもの）
+    expect(result.typedTexts).toEqual(['星も']);
   });
 
   it('まとめた質問への回答は、質問ごとの「見出し: 答え」の行で返す', async () => {
@@ -307,6 +316,7 @@ describe('runTurn', () => {
       { kind: 'assistant', text: 'いいですね' },
     ]);
     expect(result.pendingQuestion).toBeNull();
+    expect(result.typedTexts).toEqual(['子ども向け']);
   });
 
   it('まとめた質問への全部空欄・形の違う回答は受け付けない', async () => {
@@ -389,6 +399,7 @@ describe('runTurn', () => {
     ]);
     expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: '森の中にしたい' });
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '森の中にしたい' });
+    expect(result.typedTexts).toEqual(['森の中にしたい']);
   });
 
   it('日本語を含まない発言（英語の段取りのメモ）は画面に出さない（決定 130）', async () => {
@@ -589,6 +600,96 @@ describe('runTurn', () => {
     expect(uploadAnswer(wide, 'lp')).toBe(
       '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。この質問の用途に、file に "image-3.jpg" を指定して使ってください。',
     );
+  });
+
+  it('かざす画像のカードの回答は、かざす画像に使うよう伝え、模様が少なければ確かめさせる（R5）', () => {
+    const image = { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1000 };
+    const use =
+      '画像がアップロードされました（ファイル名 image-1.jpg、1200×1600）。かざす画像として認識用のデータを作りました。set_image_tracking_config の target の file に "image-1.jpg" を指定してください。';
+    expect(uploadAnswer({ ...image, target: { features: 200 } }, 'target')).toBe(use);
+    const warning =
+      'ただし、模様が少なく、認識しにくいかもしれません。このことをユーザーに伝え、別の画像にするか、このまま使ってスマホで確かめるかを ask_user で選んでもらってください（このまま使ってもよい）。';
+    expect(uploadAnswer({ ...image, target: { features: 199 } }, 'target')).toBe(
+      `${use}${warning}`,
+    );
+    expect(uploadAnswer(image, 'target')).toBe(`${use}${warning}`);
+  });
+
+  it('動画・声のカードからのアップロードは、長さと使い道を回答で伝え、吹き出しに長さを出す', async () => {
+    const card: Question = {
+      id: 'toolu_q',
+      text: 'ポスターに重ねる動画を選んでください',
+      options: [{ label: '動画を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+      purpose: 'video',
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const media = { file: 'video-1.mp4', kind: 'video', bytes: 30_000_000, seconds: 44.6 } as const;
+    const { deps: d, calls } = deps([message([text('動画にしました')])]);
+    const result = await runTurn(base, { kind: 'media', media, questionId: 'toolu_q' }, d);
+    expect(calls[0]?.messages.at(-1)?.content).toEqual([
+      { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_q',
+        content:
+          '動画がアップロードされました（ファイル名 video-1.mp4、45 秒）。この質問の用途に、動画の部品か、グリーンバックのキャラクターの file に "video-1.mp4" を指定して使ってください。',
+      },
+    ]);
+    expect(result.timeline).toEqual([
+      { kind: 'question', question: card, answer: '動画をアップロードしました（45 秒）' },
+      { kind: 'user', text: '動画をアップロードしました（45 秒）' },
+      { kind: 'assistant', text: '動画にしました' },
+    ]);
+    const voice = { file: 'audio-1.mp3', kind: 'audio', bytes: 1000, seconds: 5 } as const;
+    expect(mediaAnswer(voice)).toBe(
+      '声がアップロードされました（ファイル名 audio-1.mp3、5 秒）。この質問の用途に、キャラクターの voice に "audio-1.mp3" を指定して使ってください。',
+    );
+    expect(mediaBubble(voice)).toBe('声をアップロードしました（5 秒）');
+  });
+
+  it('動画・声は、いま出ているアップロードのカードへの回答でなければ受け付けない', async () => {
+    const media = { file: 'video-1.mp4', kind: 'video', bytes: 1, seconds: 1 } as const;
+    const { deps: d } = deps([]);
+    await expect(
+      runTurn(questionedProject(), { kind: 'media', media, questionId: 'toolu_q' }, d),
+    ).rejects.toThrow(new TurnInputError('この質問にはもう答えられません'));
+  });
+
+  it('set_image_tracking_config で画像トラッキングの設定を書き出す', async () => {
+    const publish = vi.fn(async () => {});
+    const { arType: _, ...input } = itConfig;
+    const { deps: d, calls } = deps(
+      [
+        message([tool('toolu_c', 'set_image_tracking_config', input)], 'tool_use'),
+        message([text('できました')]),
+      ],
+      publish,
+    );
+    const base = project({
+      uploads: [
+        { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1000, target: { features: 900 } },
+      ],
+      media: [{ file: 'video-1.mp4', kind: 'video', bytes: 1000, seconds: 30 }],
+    });
+    const result = await runTurn(
+      base,
+      { kind: 'text', text: 'リンク先は https://example.com/product です' },
+      d,
+    );
+    expect(publish).toHaveBeenCalledWith(itConfig);
+    expect(calls[1]?.messages.at(-1)?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_c',
+        content: '書き出しました（バージョン 1）。ユーザーの画面のプレビューが更新されました。',
+      },
+    ]);
+    expect(result.config).toEqual(itConfig);
   });
 
   it('画像のカードでない質問・もう閉じた質問へのアップロードは受け付けない', async () => {
@@ -1029,7 +1130,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       },
       {
         type: 'tool_result',
@@ -1375,6 +1476,67 @@ describe('runTurn', () => {
       tool_use_id: 'toolu_q',
       content: uploadAnswer(image, 'background'),
     });
+  });
+
+  it('かざす画像・動画のカードへのアップロードの後に断られても、回答は残す', async () => {
+    const card: Question = {
+      id: 'toolu_q',
+      text: 'かざす画像を選んでください',
+      options: [{ label: '画像を使わない', value: 'skip' }],
+      multiple: false,
+      allowText: false,
+      image: true,
+      purpose: 'target',
+    };
+    const base = questionedProject();
+    base.pendingQuestion = card;
+    base.timeline = [{ kind: 'question', question: card, answer: null }];
+    const image = {
+      file: 'image-1.jpg',
+      width: 1200,
+      height: 1600,
+      bytes: 1,
+      target: { features: 9 },
+    };
+    base.uploads = [image];
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
+    expect(refused.history.at(-1)?.content).toContainEqual({
+      type: 'tool_result',
+      tool_use_id: 'toolu_q',
+      content: uploadAnswer(image, 'target'),
+    });
+
+    const videoCard: Question = { ...card, purpose: 'video' };
+    const withVideo = questionedProject();
+    withVideo.pendingQuestion = videoCard;
+    withVideo.timeline = [{ kind: 'question', question: videoCard, answer: null }];
+    const media = { file: 'video-1.mp4', kind: 'video', bytes: 1, seconds: 3 } as const;
+    withVideo.media = [media];
+    const again = deps([message([], 'refusal')]);
+    const refusedVideo = await runTurn(
+      withVideo,
+      { kind: 'media', media, questionId: 'toolu_q' },
+      again.deps,
+    );
+    expect(refusedVideo.history.at(-1)?.content).toContainEqual({
+      type: 'tool_result',
+      tool_use_id: 'toolu_q',
+      content: mediaAnswer(media),
+    });
+  });
+
+  it('前の版の開始の文の後に断られても、開始の文は残す', async () => {
+    const legacy = '360 度 AR のページを作りたいです。ヒアリングを始めてください。';
+    expect(LEGACY_START_MESSAGES).toEqual([legacy]);
+    const base = project({
+      history: [{ role: 'user', content: [{ type: 'text', text: legacy }] }],
+    });
+    base.needsRetry = true;
+    base.sendStart = { from: 0, answerId: null };
+    const { deps: d } = deps([message([], 'refusal')]);
+    const refused = await runTurn(base, { kind: 'retry' }, d);
+    expect(refused.history).toEqual([{ role: 'user', content: [{ type: 'text', text: legacy }] }]);
   });
 
   it('前に失敗した送信の発言も、断られたら一緒に外す', async () => {

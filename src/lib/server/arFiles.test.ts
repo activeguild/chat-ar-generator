@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readArFile } from './arFiles';
+import { fileResponse, readArFile } from './arFiles';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 let root: string;
@@ -92,4 +92,62 @@ describe('readArFile', () => {
     await mkdir(join(root, ID, 'broken.js'));
     await expect(readArFile(root, `/ar/${ID}/broken.js`)).rejects.toThrow(/EISDIR/);
   });
+});
+
+describe('readArFile（画像トラッキングの素材）', () => {
+  it.each([
+    ['video-1.mp4', 'video/mp4'],
+    ['audio-2.mp3', 'audio/mpeg'],
+    ['target.json', 'application/json; charset=utf-8'],
+    ['image-1-guide.png', 'image/png'],
+  ])('%s を %s で返す', async (name, type) => {
+    await writeFile(join(root, ID, name), 'x');
+    expect(await readArFile(root, `/ar/${ID}/${name}`)).toEqual({
+      kind: 'file',
+      type,
+      body: Buffer.from('x'),
+    });
+  });
+});
+
+describe('fileResponse', () => {
+  const file = { type: 'video/mp4', body: Buffer.from('0123456789') };
+  const base = {
+    'content-type': 'video/mp4',
+    'cache-control': 'no-store',
+    'accept-ranges': 'bytes',
+  };
+
+  it('Range が無ければ全体を 200 で返し、部分取得できることを伝える', () => {
+    expect(fileResponse(file, null)).toEqual({ status: 200, headers: base, body: file.body });
+  });
+
+  it.each([
+    ['bytes=0-1', 0, 1],
+    ['bytes=2-', 2, 9],
+    ['bytes=-3', 7, 9],
+    ['bytes=8-100', 8, 9],
+    ['bytes=9-9', 9, 9],
+  ])('%s は %i〜%i バイト目を 206 で返す', (range, start, end) => {
+    expect(fileResponse(file, range)).toEqual({
+      status: 206,
+      headers: { ...base, 'content-range': `bytes ${start}-${end}/10` },
+      body: file.body.subarray(start, end + 1),
+    });
+  });
+
+  it.each(['bytes=10-', 'bytes=5-4', 'bytes=-0'])('満たせない範囲（%s）は 416', (range) => {
+    expect(fileResponse(file, range)).toEqual({
+      status: 416,
+      headers: { ...base, 'content-range': 'bytes */10' },
+      body: Buffer.alloc(0),
+    });
+  });
+
+  it.each(['items=0-1', 'bytes=0-1,3-4', 'bytes=a-b', 'bytes=-'])(
+    '読めない・複数の範囲（%s）は無視して全体を返す',
+    (range) => {
+      expect(fileResponse(file, range).status).toBe(200);
+    },
+  );
 });

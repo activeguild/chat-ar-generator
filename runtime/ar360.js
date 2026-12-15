@@ -136,131 +136,6 @@ export function startAr360(THREE, config) {
     // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
     window.parent.postMessage({ source: 'ar360-editor', ...message }, window.origin);
   }
-  // チャット画面の LP の編集（キャンバス）。部品を押して選び、選んだ部品の文字はその場で書き換え、
-  // 左のつまみをドラッグして並べ替える。変更はチャット画面に知らせるだけで、ページは組み直さない
-  function startLpEditor() {
-    const intro = document.querySelector('#start .intro');
-    const parts = intro ? Array.from(intro.children) : [];
-    const index = editor.selected ?? -1;
-    const part = parts[index];
-    // 押せない状態のボタンはクリックが届かないので、押せるようにしておく（体験は始めない）
-    $('go').disabled = false;
-    document.addEventListener(
-      'click',
-      (e) => {
-        // 書き換え中の文字を押したときはカーソルを置くだけ（開始ボタンでも体験は始めない）
-        e.stopPropagation();
-        if (e.target instanceof Element && e.target.closest('[contenteditable]')) return;
-        e.preventDefault();
-        // つまみ（部品の外に置いている）を押しても選択は外さない
-        if (e.target instanceof Element && e.target.closest('.editing-grip')) return;
-        const hit = parts.findIndex((el) => el.contains(e.target));
-        tellEditor({ type: 'select', index: hit < 0 ? null : hit });
-      },
-      true,
-    );
-    if (part === undefined) return;
-    part.classList.add('editing-selected');
-
-    // 文字を書き換えられる部品: 見出し・文・開始ボタンはその要素、箇条書きは各行
-    const multiline = part.matches('p.lead');
-    const list = part.matches('ul.lp-list');
-    const editable = part.matches('h1, h2, h3, p.lead, #go')
-      ? [part]
-      : list
-        ? Array.from(part.children)
-        : [];
-    for (const el of editable) {
-      el.contentEditable = 'plaintext-only';
-      el.spellcheck = false;
-      el.addEventListener('input', () => {
-        if (list) tellEditor({ type: 'items', index, items: editable.map((li) => li.textContent) });
-        else tellEditor({ type: 'text', index, text: el.textContent });
-      });
-      el.addEventListener('keydown', (e) => {
-        // 日本語入力の変換を確定する Enter（Safari は key が Enter のまま来る）では入力を終えない
-        if (e.isComposing || e.keyCode === 229) return;
-        // 改行できるのは文だけ（箇条書きの行は設定欄で足す）
-        if (e.key === 'Enter' && !multiline) {
-          e.preventDefault();
-          el.blur();
-        }
-        // 開始ボタンの上で空白を打っても押したことにしない。ボタンは空白を押下として扱い文字を入れないので、自分で入れる
-        if (e.key === ' ') {
-          e.stopPropagation();
-          if (el.matches('button')) {
-            e.preventDefault();
-            document.execCommand('insertText', false, ' ');
-          }
-        }
-      });
-    }
-    if (editor.focus && editable[0]) {
-      const el = editable[0];
-      el.focus();
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      range.collapse(false);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-    }
-
-    // 並べ替えのつまみ。ドラッグすると入る場所に線を出し、離したら知らせる
-    const grip = document.createElement('button');
-    grip.type = 'button';
-    grip.className = 'editing-grip';
-    grip.setAttribute('aria-label', 'ドラッグして並べ替え');
-    grip.textContent = '⋮⋮';
-    // 部品そのものが書き換えられる要素のこともあるので、文字に混ざらないよう部品の外（body）に置く
-    document.body.append(grip);
-    function placeGrip() {
-      const r = part.getBoundingClientRect();
-      grip.style.top = `${r.top + r.height / 2}px`;
-      // 部品が左端まで広がっているときは、画面の外に切れないよう左端に寄せる（部品に少し重なる）
-      grip.style.left = `${Math.max(2, r.left - 36)}px`;
-    }
-    placeGrip();
-    window.addEventListener('resize', placeGrip);
-    window.addEventListener('scroll', placeGrip, true);
-    part.addEventListener('input', placeGrip);
-    const line = document.createElement('div');
-    line.className = 'editing-drop';
-    document.body.append(line);
-    let slot = null;
-    function slotAt(y) {
-      const k = parts.findIndex((el) => {
-        const r = el.getBoundingClientRect();
-        return y < r.top + r.height / 2;
-      });
-      return k < 0 ? parts.length : k;
-    }
-    function showLine(k) {
-      const ref = parts[Math.min(k, parts.length - 1)].getBoundingClientRect();
-      const y = k < parts.length ? ref.top - 4 : ref.bottom + 4;
-      const box = intro.getBoundingClientRect();
-      line.style.cssText = `display:block;top:${y}px;left:${box.left}px;width:${box.width}px`;
-    }
-    grip.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      grip.setPointerCapture(e.pointerId);
-      slot = slotAt(e.clientY);
-      showLine(slot);
-    });
-    grip.addEventListener('pointermove', (e) => {
-      if (slot === null) return;
-      slot = slotAt(e.clientY);
-      showLine(slot);
-    });
-    grip.addEventListener('pointerup', () => {
-      if (slot === null) return;
-      const to = slot > index ? slot - 1 : slot;
-      slot = null;
-      line.style.display = 'none';
-      if (to !== index) tellEditor({ type: 'reorder', from: index, to });
-    });
-  }
-
   // ---------- 3D の基本 ----------
   const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1115,7 +990,10 @@ export function startAr360(THREE, config) {
   buildObjects();
 
   if (editor?.mode === 'lp') {
-    startLpEditor();
+    // LP の編集は編集画面のプレビューでしか使わないので、書き出したページでは読み込まない
+    import('./lp-editor.js')
+      .then(({ startLpEditor }) => startLpEditor(editor))
+      .catch((err) => console.error(err));
     return;
   }
 

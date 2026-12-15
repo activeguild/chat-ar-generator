@@ -1,4 +1,4 @@
-import type { Ar360Config, LpBlock } from './config';
+import type { Ar360Config, Lp, LpBlock } from './config';
 import { placeObjects } from './layout';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -9,12 +9,12 @@ const HTML_ESCAPES: Record<string, string> = {
   "'": '&#39;',
 };
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string);
 }
 
 // <script> の中に置く JSON。`</script>` や `<!--` で抜け出せないよう、< を < にする
-function embedJson(value: unknown): string {
+export function embedJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
@@ -54,7 +54,7 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
   return parts.filter(([at]) => at === slot).map(([, html]) => html);
 }
 
-function lpBackground(background: Ar360Config['lp']['background']): string {
+function lpBackground(background: Lp['background']): string {
   if (background.type === 'solid') return background.color;
   if (background.type === 'gradient')
     return `linear-gradient(${background.from}, ${background.to})`;
@@ -62,17 +62,21 @@ function lpBackground(background: Ar360Config['lp']['background']): string {
   return '#000000';
 }
 
-// 画像の背景の下地。ファイル名は検証で image-<番号>.jpg / .png に限っているので、url() にそのまま入れてよい
-function lpBackdrop(background: Ar360Config['lp']['background']): string {
-  if (background.type === 'blurredPanorama')
-    return '  <div id="lpPano" aria-hidden="true"></div>\n';
+// 画像の背景の下地。ファイル名は検証で image-<番号>.jpg / .png に限っているので、url() にそのまま入れてよい。
+// blurFile があれば、ぼかす背景にその画像を敷く（無ければランタイムが 360 度の背景を描き込む）
+function lpBackdrop(background: Lp['background'], blurFile?: string): string {
+  if (background.type === 'blurredPanorama') {
+    const style =
+      blurFile === undefined ? '' : ` style="background-image: url(&quot;./${blurFile}&quot;)"`;
+    return `  <div id="lpPano" aria-hidden="true"${style}></div>\n`;
+  }
   if (background.type === 'image') {
     return `  <div id="lpImage" aria-hidden="true" style="background-image: url(&quot;./${background.file}&quot;); --lp-dim: ${background.dim}"></div>\n`;
   }
   return '';
 }
 
-function blockHtml(block: LpBlock, config: Ar360Config, headingTag: 'h1' | 'h2'): string {
+function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): string {
   switch (block.type) {
     case 'image': {
       const classes = [
@@ -93,17 +97,56 @@ function blockHtml(block: LpBlock, config: Ar360Config, headingTag: 'h1' | 'h2')
     case 'button':
       return `<button id="go" type="button" disabled>${escapeHtml(block.text)}</button>`;
     case 'howTo':
-      return `<p class="small">${howToText(config)}</p>`;
+      return `<p class="small">${howTo}</p>`;
     case 'spacer':
       return `<div class="lp-spacer lp-spacer-${block.size}" aria-hidden="true"></div>`;
   }
 }
 
-function lpBlocks(config: Ar360Config): string[] {
-  const { blocks } = config.lp;
+/**
+ * LP（#start）の HTML。howTo は「使い方」の部品に入れる文（HTML として埋め込むので、固定の文だけを渡す）、
+ * blurFile は「ぼかした背景」に敷く画像
+ */
+export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
+  // 色は検証で #RRGGBB に限っているので、style 属性にそのまま入れてよい
+  const style = [
+    `--lp-bg: ${lpBackground(lp.background)}`,
+    `--lp-text: ${lp.textColor}`,
+    `--lp-button: ${lp.buttonColor}`,
+    `--lp-button-text: ${lp.buttonTextColor}`,
+  ].join('; ');
+  const classes = [
+    'lp',
+    `lp-align-${lp.align}`,
+    `lp-v-${lp.verticalPosition}`,
+    `lp-font-${lp.font}`,
+    `lp-btn-${lp.buttonRadius}`,
+  ].join(' ');
   // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
-  const first = blocks.findIndex((b) => b.type === 'heading');
-  return blocks.map((block, i) => blockHtml(block, config, i === first ? 'h1' : 'h2'));
+  const first = lp.blocks.findIndex((b) => b.type === 'heading');
+  const blocks = lp.blocks.map((block, i) => blockHtml(block, howTo, i === first ? 'h1' : 'h2'));
+  return `<div id="start" class="${classes}" style="${style}">
+${lpBackdrop(lp.background, blurFile)}  <div class="intro">
+${blocks.map((l) => `    ${l}\n`).join('')}  </div>
+</div>
+`;
+}
+
+/** 編集画面のプレビューで渡すランタイム向けの指定 */
+export function editorState(editor: PageEditor) {
+  return {
+    mode: editor.mode,
+    view: editor.view,
+    selected: editor.selected,
+    focus: editor.focus ?? false,
+  };
+}
+
+/** 編集中は <base> で画像を読む場所を指し、ランタイムと three.js は書き出した時点の写しではなくいまのものから読む */
+export function pageSources(editor: PageEditor | undefined): { base: string; code: string } {
+  return editor === undefined
+    ? { base: '', code: './' }
+    : { base: `<base href="${escapeHtml(editor.base)}">\n`, code: '/editor/' };
 }
 
 /** 編集画面のプレビューで組み立てるときの指定（書き出すページには付けない） */
@@ -122,40 +165,15 @@ export type PageEditor = {
 
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
 export function renderAr360Page(config: Ar360Config, editor?: PageEditor): string {
-  const { features, lp } = config;
+  const { features } = config;
   const total = config.objects.length;
   const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
-  // 色は検証で #RRGGBB に限っているので、style 属性にそのまま入れてよい
-  const lpStyle = [
-    `--lp-bg: ${lpBackground(lp.background)}`,
-    `--lp-text: ${lp.textColor}`,
-    `--lp-button: ${lp.buttonColor}`,
-    `--lp-button-text: ${lp.buttonTextColor}`,
-  ].join('; ');
-  const lpClass = [
-    'lp',
-    `lp-align-${lp.align}`,
-    `lp-v-${lp.verticalPosition}`,
-    `lp-font-${lp.font}`,
-    `lp-btn-${lp.buttonRadius}`,
-  ].join(' ');
   const placements = placeObjects(config.objects, config.layout);
   const runtimeConfig =
     editor === undefined
       ? { ...config, placements }
-      : {
-          ...config,
-          placements,
-          editor: {
-            mode: editor.mode,
-            view: editor.view,
-            selected: editor.selected,
-            focus: editor.focus ?? false,
-          },
-        };
-  const base = editor === undefined ? '' : `<base href="${escapeHtml(editor.base)}">\n`;
-  // 編集中は、ランタイムと three.js を書き出した時点の写しではなくいまのものから読む（画像は base から）
-  const code = editor === undefined ? './' : '/editor/';
+      : { ...config, placements, editor: editorState(editor) };
+  const { base, code } = pageSources(editor);
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -180,13 +198,7 @@ ${indent(['<div class="note" id="note" role="status"></div>', ...uiParts(config,
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? `<div id="done"><span>${total}つ全部見つけました</span></div>\n` : ''}
-<div id="start" class="${lpClass}" style="${lpStyle}">
-${lpBackdrop(lp.background)}  <div class="intro">
-${lpBlocks(config)
-  .map((l) => `    ${l}\n`)
-  .join('')}  </div>
-</div>
-
+${renderLp(config.lp, howToText(config))}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
 import * as THREE from '${code}three.module.js';

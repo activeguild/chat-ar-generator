@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { UploadedImage, UploadedMedia } from '../projects/types';
+import { checkImageTrackingAssets, imageTrackingFiles, targetUpload } from './assets';
+import type { ImageTrackingConfig, ImageTrackingPart } from './config';
+
+const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+const target: UploadedImage = {
+  file: 'image-1.jpg',
+  width: 1200,
+  height: 1600,
+  bytes: 1000,
+  target: { features: 900 },
+};
+const small = (file: string): UploadedImage => ({ file, width: 800, height: 600, bytes: 1000 });
+const video: UploadedMedia = { file: 'video-1.mp4', kind: 'video', bytes: 1000, seconds: 30 };
+const audio: UploadedMedia = { file: 'audio-1.mp3', kind: 'audio', bytes: 1000, seconds: 5 };
+type Character = Extract<ImageTrackingPart, { type: 'character' }>;
+const chara = (extra: Partial<Character> = {}): Character => ({
+  type: 'character',
+  media: 'image',
+  file: 'image-3.png',
+  lines: ['こんにちは'],
+  voice: 'audio-1.mp3',
+  ...at,
+  ...extra,
+});
+const withParts = (parts: ImageTrackingPart[]): ImageTrackingConfig => ({ ...itConfig, parts });
+
+describe('imageTrackingFiles', () => {
+  it('かざす画像と、作った認識用・案内用の画像、LP・部品の画像、動画・声を重ねずに並べる', () => {
+    const config: ImageTrackingConfig = {
+      ...withParts([
+        ...itConfig.parts,
+        { type: 'image', file: 'image-2.png', ...at },
+        {
+          type: 'card',
+          heading: 'h',
+          text: '',
+          file: 'image-2.png',
+          links: [],
+          color: '#000000',
+          textColor: '#FFFFFF',
+          ...at,
+        },
+        chara(),
+      ]),
+      lp: {
+        ...itConfig.lp,
+        background: { type: 'image', file: 'image-4.jpg', dim: 0.3 },
+        blocks: [...itConfig.lp.blocks, { type: 'logo', file: 'image-4.jpg', alt: '' }],
+      },
+    };
+    expect(imageTrackingFiles(config)).toEqual([
+      'image-1.jpg',
+      'image-1-target.png',
+      'image-1-guide.png',
+      'image-4.jpg',
+      'image-2.png',
+      'image-3.png',
+      'video-1.mp4',
+      'audio-1.mp3',
+    ]);
+  });
+
+  it('グリーンバックのキャラクターは動画として数える', () => {
+    const config = withParts([
+      chara({ media: 'greenScreen', file: 'video-2.mp4', lines: [], voice: undefined }),
+    ]);
+    expect(imageTrackingFiles(config)).toEqual([
+      'image-1.jpg',
+      'image-1-target.png',
+      'image-1-guide.png',
+      'video-2.mp4',
+    ]);
+  });
+});
+
+describe('checkImageTrackingAssets', () => {
+  it('すべてそろっていれば誤りなし', () => {
+    const config = withParts([
+      ...itConfig.parts,
+      { type: 'image', file: 'image-2.png', ...at },
+      chara(),
+    ]);
+    expect(
+      checkImageTrackingAssets(
+        config,
+        [target, small('image-2.png'), small('image-3.png')],
+        [video, audio],
+      ),
+    ).toEqual([]);
+  });
+
+  it('かざす画像が無い・かざす画像のカードで上げていないものを断る', () => {
+    expect(checkImageTrackingAssets(itConfig, [], [video])).toEqual([
+      'かざす画像 image-1.jpg はアップロードされていません',
+    ]);
+    expect(checkImageTrackingAssets(itConfig, [small('image-1.jpg')], [video])).toEqual([
+      'image-1.jpg はかざす画像のカードでアップロードした画像ではありません。かざす画像のカード（purpose: target）でアップロードしてもらってください',
+    ]);
+  });
+
+  it('部品・LP の画像は LP と同じ上限で確かめる', () => {
+    const big = { ...small('image-2.png'), bytes: 6 * 1024 * 1024 };
+    const config = withParts([
+      ...itConfig.parts,
+      { type: 'image', file: 'image-2.png', ...at },
+      chara(),
+    ]);
+    expect(checkImageTrackingAssets(config, [target, big], [video, audio])).toEqual([
+      '部品・LP の画像 image-2.png は 5 MB 以下・4096×4096 画素以下にしてください（この画像は 800×600・6.0 MB）',
+      '部品・LP の画像 image-3.png はアップロードされていません',
+    ]);
+  });
+
+  it('動画・声が無いものを断る（種類の違うものも無いとみなす）', () => {
+    const config = withParts([...itConfig.parts, chara()]);
+    expect(
+      checkImageTrackingAssets(
+        config,
+        [target, small('image-3.png')],
+        [{ ...audio, file: 'video-1.mp4' } as UploadedMedia],
+      ),
+    ).toEqual([
+      '動画 video-1.mp4 はアップロードされていません',
+      '声 audio-1.mp3 はアップロードされていません',
+    ]);
+  });
+});
+
+describe('targetUpload', () => {
+  it('設定が指すかざす画像を返し、無ければ例外にする', () => {
+    const image = {
+      file: 'image-1.jpg',
+      width: 600,
+      height: 800,
+      bytes: 1,
+      target: { features: 300 },
+    };
+    const other = { file: 'image-2.jpg', width: 600, height: 800, bytes: 1 };
+    expect(targetUpload(itConfig, [other, image])).toBe(image);
+    expect(() => targetUpload(itConfig, [other])).toThrow('かざす画像 image-1.jpg がありません');
+  });
+});

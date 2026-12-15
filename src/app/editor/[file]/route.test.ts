@@ -22,6 +22,9 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'ar360.js'), '// runtime');
   await writeFile(join(root, 'runtime', 'ar360.css'), '/* css */');
   await writeFile(join(root, 'runtime', 'ambient.js'), '// ambient');
+  await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
+  await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
+  await writeFile(join(root, 'runtime', 'image-tracking.css'), '/* it css */');
   await writeFile(join(build, 'three.module.js'), '// three');
   await writeFile(join(build, 'three.core.js'), '// core');
   await writeFile(join(controls, 'OrbitControls.js'), '// orbit');
@@ -40,6 +43,8 @@ describe('GET /editor/<ファイル>', () => {
       ['scene-editor.js', '// editor'],
       ['ar360.js', '// runtime'],
       ['ambient.js', '// ambient'],
+      ['lp-editor.js', '// lp editor'],
+      ['image-tracking.js', '// image tracking'],
       ['three.module.js', '// three'],
       ['three.core.js', '// core'],
       ['OrbitControls.js', '// orbit'],
@@ -51,6 +56,12 @@ describe('GET /editor/<ファイル>', () => {
       expect(response.headers.get('cache-control')).toBe('no-store');
       expect(await response.text()).toBe(body);
     }
+  });
+
+  it('画像トラッキングのプレビューが読む CSS も返す', async () => {
+    const response = await get('image-tracking.css');
+    expect(response.headers.get('content-type')).toBe('text/css; charset=utf-8');
+    expect(await response.text()).toBe('/* it css */');
   });
 
   it('編集画面のプレビューが読む、いまのランタイムの CSS を返す', async () => {

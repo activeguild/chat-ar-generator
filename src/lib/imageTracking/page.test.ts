@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { ImageTrackingConfig } from './config';
+import { IMAGE_TRACKING_HOW_TO, renderImageTrackingPage } from './page';
+
+const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+const embedded = (doc: Document) =>
+  JSON.parse(doc.getElementById('ar-config')?.textContent ?? 'null');
+
+describe('renderImageTrackingPage', () => {
+  it('題名・説明・LP・案内・カメラの下地を出し、ランタイムを同じフォルダから読む', () => {
+    const doc = parse(renderImageTrackingPage(itConfig));
+    expect(doc.title).toBe('新商品のポスター');
+    expect(doc.querySelector('meta[name="description"]')?.getAttribute('content')).toBe('');
+    expect(
+      Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).map((l) => l.getAttribute('href')),
+    ).toEqual(['./ar360.css', './image-tracking.css']);
+    expect(doc.getElementById('xr')?.tagName).toBe('CANVAS');
+    expect(doc.getElementById('gl')?.tagName).toBe('CANVAS');
+    expect(doc.querySelector('#start h1')?.textContent).toBe('ポスターにかざそう');
+    expect(doc.querySelector('#go')?.textContent).toBe('始める');
+    const guide = doc.getElementById('guide');
+    expect(guide?.hasAttribute('hidden')).toBe(true);
+    expect(guide?.querySelector('img')?.getAttribute('src')).toBe('./image-1-guide.png');
+    expect(guide?.textContent).toContain('画像にかざしてください');
+    const script = doc.querySelector('script[type="module"]')?.textContent ?? '';
+    expect(script).toContain("from './three.module.js'");
+    expect(script).toContain("from './image-tracking.js'");
+    expect(script).toContain('startImageTracking(THREE');
+    expect(doc.querySelector('base')).toBeNull();
+    expect(embedded(doc)).toEqual(itConfig);
+  });
+
+  it('音のボタンは設定の場所（上・下）に出し、none なら出さない', () => {
+    const bottom = parse(renderImageTrackingPage(itConfig));
+    expect(bottom.querySelector('.hud-bottom #snd')?.textContent).toBe('音あり');
+    expect(bottom.querySelector('.hud-top #snd')).toBeNull();
+    const top = parse(renderImageTrackingPage({ ...itConfig, ui: { sound: 'top' } }));
+    expect(top.querySelector('.hud-top #snd')).not.toBeNull();
+    const none = parse(renderImageTrackingPage({ ...itConfig, ui: { sound: 'none' } }));
+    expect(none.getElementById('snd')).toBeNull();
+    expect(none.querySelector('.hud-bottom #note')).not.toBeNull();
+  });
+
+  it('使い方の部品には画像トラッキングの使い方を出す', () => {
+    const config: ImageTrackingConfig = {
+      ...itConfig,
+      lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, { type: 'howTo' }] },
+    };
+    const doc = parse(renderImageTrackingPage(config));
+    expect(doc.querySelector('#start .small')?.textContent).toBe(IMAGE_TRACKING_HOW_TO);
+    expect(IMAGE_TRACKING_HOW_TO).toContain('カメラ');
+    expect(IMAGE_TRACKING_HOW_TO).not.toContain('傾き');
+  });
+
+  it('「ぼかした背景」には、かざす画像をぼかして敷く', () => {
+    const config: ImageTrackingConfig = {
+      ...itConfig,
+      lp: { ...itConfig.lp, background: { type: 'blurredPanorama' } },
+    };
+    const pano = parse(renderImageTrackingPage(config)).getElementById('lpPano');
+    expect(pano?.getAttribute('style')).toBe('background-image: url("./image-1.jpg")');
+  });
+
+  it('文字は HTML として解釈させない（< を含む題名・JSON）', () => {
+    const config = { ...itConfig, title: '</title><script>x</script>' };
+    const html = renderImageTrackingPage(config);
+    expect(parse(html).title).toBe('</title><script>x</script>');
+    expect(html).not.toContain('<script>x');
+  });
+
+  it('編集のプレビューでは base と編集の指定を入れ、ランタイムをいまのものから読む', () => {
+    const html = renderImageTrackingPage(itConfig, {
+      base: '/ar/abc/',
+      mode: 'lp',
+      view: null,
+      selected: 1,
+    });
+    const doc = parse(html);
+    expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/abc/');
+    expect(doc.querySelector('link[rel="stylesheet"]')?.getAttribute('href')).toBe(
+      '/editor/ar360.css',
+    );
+    expect(doc.querySelector('script[type="module"]')?.textContent).toContain(
+      "from '/editor/image-tracking.js'",
+    );
+    expect(embedded(doc).editor).toEqual({ mode: 'lp', view: null, selected: 1, focus: false });
+  });
+});

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { readArFile } from './arFiles.ts';
+import { fileResponse, readArFile } from './arFiles.ts';
 
 /**
  * LAN に公開するサーバーの処理。書き出した AR ページ（/ar/<ID>/...）だけを返し、それ以外は 404。
@@ -19,8 +19,10 @@ export function createArLanHandler(outputRoot: string) {
       } else if (file.kind === 'notFound') {
         response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not Found');
       } else {
-        response.writeHead(200, { 'content-type': file.type, 'cache-control': 'no-store' });
-        response.end(method === 'HEAD' ? undefined : file.body);
+        const range = request.headers.range ?? null;
+        const { status, headers, body } = fileResponse(file, range);
+        response.writeHead(status, headers);
+        response.end(method === 'HEAD' ? undefined : body);
       }
     } catch (error) {
       console.error(error);

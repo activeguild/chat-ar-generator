@@ -1,4 +1,4 @@
-import type { Ar360Config } from '../ar360/config';
+import type { ArConfig } from '../ar/config';
 
 export type QuestionOption = { label: string; value: string };
 
@@ -13,6 +13,11 @@ export type QuestionPart = {
 
 /** 画像の使い道: lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 まで）、background = 360 度背景（10 MB・8192×4096 まで） */
 export type ImagePurpose = 'lp' | 'background';
+/**
+ * アップロードのカードの用途。target = 画像トラッキングのかざす画像（10 MB・短辺 480 以上・長辺 640〜4096）、
+ * video = 動画（MP4・50 MB・60 秒まで）、audio = 声（MP3・5 MB・60 秒まで）
+ */
+export type UploadPurpose = ImagePurpose | 'target' | 'video' | 'audio';
 
 export type Question = {
   id: string;
@@ -21,10 +26,10 @@ export type Question = {
   options: QuestionOption[];
   multiple: boolean;
   allowText: boolean;
-  /** 画像のアップロードのカードとして出す（選択肢は「画像を使わない」だけ） */
+  /** アップロードのカードとして出す（選択肢は「画像を使わない」などの使わない選択だけ）。動画・声のカードも含む */
   image: boolean;
-  /** 画像のカードの用途。無いもの（用途を持つ前に保存したカード）は LP として扱う */
-  purpose?: ImagePurpose;
+  /** アップロードのカードの用途。無いもの（用途を持つ前に保存したカード）は LP として扱う */
+  purpose?: UploadPurpose;
   /** まとめた質問（2〜4 個）。このときは options が空で、multiple・allowText・image は false */
   parts?: QuestionPart[];
 };
@@ -38,7 +43,22 @@ export type TimelineItem =
   | { kind: 'error'; text: string };
 
 /** アップロードした画像。file は `image-<番号>.jpg` / `.png`、bytes はファイルの大きさ */
-export type UploadedImage = { file: string; width: number; height: number; bytes: number };
+export type UploadedImage = {
+  file: string;
+  width: number;
+  height: number;
+  bytes: number;
+  /** かざす画像のカードでアップロードし、認識用のデータを作った画像。features は特徴点の数 */
+  target?: { features: number };
+};
+
+/** アップロードした動画・声。file は `video-<番号>.mp4` / `audio-<番号>.mp3`、seconds は長さ（秒） */
+export type UploadedMedia = {
+  file: string;
+  kind: 'video' | 'audio';
+  bytes: number;
+  seconds: number;
+};
 
 /**
  * Claude を呼んだ分のトークン数（このプロジェクトの合計）。cacheWriteTokens は 1 時間のものを含む書き込みの全体で、
@@ -61,13 +81,15 @@ export type ProjectData = {
   createdAt: string;
   updatedAt: string;
   title: string | null;
-  config: Ar360Config | null;
+  config: ArConfig | null;
   publishedVersion: number;
   pendingQuestion: Question | null;
   timeline: TimelineItem[];
   needsRetry: boolean;
   /** アップロードした画像（古い順）。使うのは、Claude が設定で名前を指した画像だけ */
   uploads: UploadedImage[];
+  /** アップロードした動画・声（古い順） */
+  media: UploadedMedia[];
   /** このプロジェクトを作った経路。別の経路では会話を続けられない */
   backend: ClaudeBackend;
   usage: Usage;

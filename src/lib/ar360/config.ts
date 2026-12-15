@@ -14,7 +14,7 @@ export const OBJECT_SHAPES = [
 
 /** 色の形（#RRGGBB） */
 export const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
-const Color = z.string().regex(HEX_COLOR, '#RRGGBB の形にしてください');
+export const Color = z.string().regex(HEX_COLOR, '#RRGGBB の形にしてください');
 
 const ProceduralBackground = z
   .object({
@@ -32,13 +32,13 @@ const ProceduralBackground = z
 /** アップロードした画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
 export const IMAGE_FILE = /^image-[1-9][0-9]*\.(jpg|png)$/;
 
-const ImageFile = z
+export const ImageFile = z
   .string()
   .regex(IMAGE_FILE, 'アップロードした画像の名前（例 image-1.jpg）にしてください');
 
 const ImageBackground = z.object({ type: z.literal('image'), file: ImageFile }).strict();
 
-const Position = z.enum(['none', 'top', 'bottom']);
+export const Position = z.enum(['none', 'top', 'bottom']);
 
 const Layout = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ring'), distance: z.number().min(1).max(20) }).strict(),
@@ -100,7 +100,7 @@ export type PresetId = (typeof PRESET_IDS)[number];
 export const AMBIENT_TYPES = ['snow', 'petals', 'confetti', 'sparkle'] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 
-const Ambient = z.discriminatedUnion('type', [
+export const Ambient = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }).strict(),
   z
     .object({
@@ -113,8 +113,27 @@ const Ambient = z.discriminatedUnion('type', [
 
 export type Ambient = z.infer<typeof Ambient>;
 
+/** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
+export const LpSchema = z
+  .object({
+    align: z.enum(['left', 'center']),
+    verticalPosition: z.enum(['top', 'center', 'bottom']),
+    background: LpBackground,
+    textColor: Color,
+    buttonColor: Color,
+    buttonTextColor: Color,
+    font: z.enum(['gothic', 'mincho', 'rounded']),
+    buttonRadius: z.enum(['square', 'rounded', 'pill']),
+    blocks: z.array(LpBlock).min(1).max(12),
+  })
+  .strict();
+
+export type Lp = z.infer<typeof LpSchema>;
+
 export const Ar360ConfigSchema = z
   .object({
+    // AR の種類（画像トラッキングと見分ける）。この項目より前に作った設定には無く、360 度とみなす
+    arType: z.literal('ar360').optional(),
     preset: z.enum(PRESET_IDS).optional(),
     title: z.string().min(1).max(40),
     description: z.string().max(200),
@@ -154,19 +173,7 @@ export const Ar360ConfigSchema = z
         ambient: Ambient.optional(),
       })
       .strict(),
-    lp: z
-      .object({
-        align: z.enum(['left', 'center']),
-        verticalPosition: z.enum(['top', 'center', 'bottom']),
-        background: LpBackground,
-        textColor: Color,
-        buttonColor: Color,
-        buttonTextColor: Color,
-        font: z.enum(['gothic', 'mincho', 'rounded']),
-        buttonRadius: z.enum(['square', 'rounded', 'pill']),
-        blocks: z.array(LpBlock).min(1).max(12),
-      })
-      .strict(),
+    lp: LpSchema,
     ui: z
       .object({
         compass: Position,
@@ -188,7 +195,7 @@ export type ParseResult = { ok: true; config: Ar360Config } | { ok: false; error
 // 上限・下限の単位。数値は単位なし（12 個以下 / 40 文字以下 / 10 以下）
 const UNITS: Record<string, string> = { array: '個', string: '文字' };
 
-const errorMap: ZodErrorMap = (issue, ctx) => {
+export const errorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.invalid_type) {
     if (issue.received === 'undefined') return { message: '必須です' };
     if (issue.expected === 'object') return { message: 'オブジェクトにしてください' };
@@ -206,6 +213,22 @@ const errorMap: ZodErrorMap = (issue, ctx) => {
   return { message: ctx.defaultError };
 };
 
+/** LP の項目をまたいだ決まり（AR の種類に依らない） */
+export function lpErrors(lp: Lp): string[] {
+  // 開始ボタンが許可を求める（R10）ので、無いと体験を始められず、2 つあると押す場所が分からない
+  if (lp.blocks.filter((b) => b.type === 'button').length !== 1) {
+    return ['lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください'];
+  }
+  return [];
+}
+
+/** zod の誤りを、Claude に直させる文（項目の場所: 直し方）にする */
+export function issueMessages(error: z.ZodError): string[] {
+  return error.issues.map(
+    (issue) => `${issue.path.length > 0 ? issue.path.join('.') : '(全体)'}: ${issue.message}`,
+  );
+}
+
 /** 項目をまたいだ決まり（スキーマの形だけでは表せないもの） */
 function crossCheck(config: Ar360Config): string[] {
   const errors: string[] = [];
@@ -220,10 +243,7 @@ function crossCheck(config: Ar360Config): string[] {
       errors.push(`objects.${i}: 方角と距離は配置が manual のときだけ書けます`);
     }
   });
-  // 開始ボタンが許可を求める（R10）ので、無いと体験を始められず、2 つあると押す場所が分からない
-  if (config.lp.blocks.filter((b) => b.type === 'button').length !== 1) {
-    errors.push('lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください');
-  }
+  errors.push(...lpErrors(config.lp));
   const { features, ui } = config;
   if (ui.sound !== 'none' && !features.spatialAudio && !features.fireworks) {
     errors.push('ui.sound: 音のボタンは立体音響か花火を ON にしたときだけ出せます');
@@ -236,14 +256,7 @@ function crossCheck(config: Ar360Config): string[] {
 
 export function parseAr360Config(value: unknown): ParseResult {
   const result = Ar360ConfigSchema.safeParse(value, { errorMap });
-  if (!result.success) {
-    return {
-      ok: false,
-      errors: result.error.issues.map(
-        (issue) => `${issue.path.length > 0 ? issue.path.join('.') : '(全体)'}: ${issue.message}`,
-      ),
-    };
-  }
+  if (!result.success) return { ok: false, errors: issueMessages(result.error) };
   const errors = crossCheck(result.data);
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config: result.data };

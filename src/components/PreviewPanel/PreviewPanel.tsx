@@ -13,6 +13,8 @@ type Props = {
   onEdit?: (target: EditTarget) => void;
   /** 鉛筆を押せない（返答待ち・続けられないプロジェクト） */
   editDisabled?: boolean;
+  /** 3D を編集できる（画像トラッキングの 3D の手の編集は次の段階。R13） */
+  sceneEditable?: boolean;
 };
 
 type View = 'lp' | 'experience' | 'both';
@@ -25,7 +27,14 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
-export function PreviewPanel({ projectId, version, share, onEdit, editDisabled = false }: Props) {
+export function PreviewPanel({
+  projectId,
+  version,
+  share,
+  onEdit,
+  editDisabled = false,
+  sceneEditable = true,
+}: Props) {
   const [view, setView] = useState<View>('both');
   const wide = useWideScreen();
   // 幅 768px 未満（スマホ）では編集しない
@@ -85,7 +94,7 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
                   src={`${src}&mode=experience`}
                   allow={ALLOW}
                 />
-                {pencil('scene', '3D を編集')}
+                {sceneEditable && pencil('scene', '3D を編集')}
               </div>
             )}
           </div>

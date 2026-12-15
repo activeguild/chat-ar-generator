@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type Ar360Config, parseAr360Config } from '../ar360/config';
+import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
 import {
   cardPurpose,
   IMAGE_MESSAGES,
@@ -9,17 +9,32 @@ import {
   UPLOAD_LIMITS,
 } from '../ar360/images';
 import { publishAr360 } from '../ar360/publish';
-import { type AgentDeps, imageError, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
+import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
+import { configError } from '../chat/setConfig';
 import { imageInfo } from '../images/imageInfo';
+import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
+import { targetUpload } from '../imageTracking/assets';
+import { publishImageTracking } from '../imageTracking/publish';
+import { fitsTarget, guideFile, luminanceFile, makeTarget } from '../imageTracking/target';
+import { mp3Seconds } from '../media/mp3Info';
+import { mp4Info } from '../media/mp4Info';
 import {
   createProjectStore,
   type ProjectRecord,
   ProjectUnreadableError,
   toData,
 } from '../projects/store';
-import type { ClaudeBackend, ImagePurpose, ProjectView, UploadedImage } from '../projects/types';
+import type {
+  ClaudeBackend,
+  ImagePurpose,
+  ProjectView,
+  UploadedImage,
+  UploadedMedia,
+  UploadPurpose,
+} from '../projects/types';
+import { MEDIA_LIMITS, MEDIA_MESSAGES, withinSeconds } from '../projects/uploadCheck';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -33,7 +48,14 @@ export const SERVICE_MESSAGES = {
   unreadable: 'このプロジェクトは読み込めません',
   notPublished: 'まだ設定を書き出していません',
   staleEdit: '編集中に設定が変わりました。開き直してください',
+  targetSize: 'かざす画像は短辺 480 画素以上・長辺 640〜4096 画素にしてください',
+  ...MEDIA_MESSAGES,
+  otherType: '編集画面では AR の種類を変えられません。開き直してください',
+  noSceneEdit: 'この AR では 3D を手で編集できません',
 } as const;
+
+// H.264 の映像の印（avc3 はパラメータを映像の中に持つ H.264）
+const H264 = new Set(['avc1', 'avc3']);
 
 /** 編集画面の「確定」。baseVersion は編集を始めたときの書き出しの版、config は未検証の設定 */
 export type EditRequest = { target: EditTarget; baseVersion: number; config: unknown };
@@ -47,6 +69,8 @@ export type ServiceOptions = {
   root: string;
   runtimeDir: string;
   threeDir: string;
+  /** 画像トラッキングのエンジン（xr.js / xr-tracking.js）のあるフォルダ */
+  engineDir: string;
   /** API の経路で Claude に依頼する */
   createMessage: AgentDeps['createMessage'];
   /** Claude Code の経路で使う Agent SDK */
@@ -108,16 +132,22 @@ export function createProjectService(options: ServiceOptions) {
     return reason === null ? loaded : { ok: false, status: 409, error: reason };
   }
 
-  /** 設定を output/<ID>/ に書き出す。設定が指す画像（アップロード済みかは呼び出し側が確かめる）を一緒に置く */
-  function publisher(id: string) {
-    return (config: Ar360Config) =>
-      publishAr360({
-        config,
-        outputDir: store.outputDir(id),
-        runtimeDir: options.runtimeDir,
-        threeDir: options.threeDir,
-        assetPath: (file) => store.assetPath(id, file),
-      });
+  /**
+   * 設定を output/<ID>/ に書き出す。設定が指す素材（アップロード済みかは呼び出し側が確かめる）を一緒に置く。
+   * uploads はかざす画像の大きさ（認識用のデータの切り出し）を引くのに使う
+   */
+  function publisher(id: string, uploads: UploadedImage[]) {
+    const common = {
+      outputDir: store.outputDir(id),
+      runtimeDir: options.runtimeDir,
+      threeDir: options.threeDir,
+      assetPath: (file: string) => store.assetPath(id, file),
+    };
+    return async (config: ArConfig) => {
+      if (!isImageTracking(config)) return publishAr360({ ...common, config });
+      const target = targetUpload(config, uploads);
+      await publishImageTracking({ ...common, config, target, engineDir: options.engineDir });
+    };
   }
 
   /**
@@ -127,11 +157,11 @@ export function createProjectService(options: ServiceOptions) {
   async function saveImage(
     record: ProjectRecord,
     data: Buffer,
-    purpose: ImagePurpose,
+    purpose: ImagePurpose | 'target',
   ): Promise<ServiceResult<{ image: UploadedImage; uploads: UploadedImage[] }>> {
+    if (purpose === 'target') return saveTarget(record, data);
     const lp = purpose === 'lp';
     const limits: ImageLimits = lp ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
-    const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
     const info = data.length <= limits.bytes ? imageInfo(data) : null;
     if (info === null || info.width === 0 || info.height === 0) {
       return reject(lp ? SERVICE_MESSAGES.lpImage : SERVICE_MESSAGES.badImage);
@@ -149,10 +179,70 @@ export function createProjectService(options: ServiceOptions) {
     return { ok: true, value: { image, uploads: [...record.uploads, image] } };
   }
 
+  const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
+
+  /**
+   * かざす画像を検証し、元の画像と、そこから作った認識用の白黒画像・案内用の縮小画像を保存する。
+   * 作れない（読めない）画像は保存しない
+   */
+  async function saveTarget(
+    record: ProjectRecord,
+    data: Buffer,
+  ): Promise<ServiceResult<{ image: UploadedImage; uploads: UploadedImage[] }>> {
+    const info = data.length <= UPLOAD_LIMITS.bytes ? imageInfo(data) : null;
+    if (info === null) return reject(SERVICE_MESSAGES.badImage);
+    // 大きさは見たときの向き（EXIF を当てた後）で記録する。書き出しの切り出しもこの大きさで決める
+    const orientation = info.type === 'jpeg' ? jpegOrientation(data) : 1;
+    const { width, height } = orientedSize(info.width, info.height, orientation);
+    if (!fitsTarget(width, height)) return reject(SERVICE_MESSAGES.targetSize);
+    const made = makeTarget(data);
+    if (made === null) return reject(SERVICE_MESSAGES.badImage);
+    const image: UploadedImage = {
+      file: `image-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
+      width,
+      height,
+      bytes: data.length,
+      target: { features: made.features },
+    };
+    await store.writeAsset(record.id, image.file, data);
+    await store.writeAsset(record.id, luminanceFile(image.file), made.luminance);
+    await store.writeAsset(record.id, guideFile(image.file), made.guide);
+    return { ok: true, value: { image, uploads: [...record.uploads, image] } };
+  }
+
+  /** 動画（MP4・H.264・50 MB・60 秒まで）・声（MP3・5 MB・60 秒まで）を検証して保存する */
+  async function saveMedia(
+    record: ProjectRecord,
+    data: Buffer,
+    kind: UploadedMedia['kind'],
+  ): Promise<ServiceResult<{ media: UploadedMedia; all: UploadedMedia[] }>> {
+    let seconds: number;
+    if (kind === 'video') {
+      if (data.length > MEDIA_LIMITS.video.bytes) return reject(SERVICE_MESSAGES.videoBytes);
+      const info = mp4Info(data);
+      if (info?.video == null || !H264.has(info.video.codec)) {
+        return reject(SERVICE_MESSAGES.videoCodec);
+      }
+      if (info.fragmented) return reject(SERVICE_MESSAGES.videoFragmented);
+      if (info.seconds === null) return reject(SERVICE_MESSAGES.videoLength);
+      if (!withinSeconds(info.seconds)) return reject(SERVICE_MESSAGES.videoSeconds);
+      seconds = info.seconds;
+    } else {
+      const length = data.length <= MEDIA_LIMITS.audio.bytes ? mp3Seconds(data) : null;
+      if (length === null || !withinSeconds(length)) return reject(SERVICE_MESSAGES.audio);
+      seconds = length;
+    }
+    const count = record.media.filter((m) => m.kind === kind).length + 1;
+    const file = kind === 'video' ? `video-${count}.mp4` : `audio-${count}.mp3`;
+    const media: UploadedMedia = { file, kind, bytes: data.length, seconds };
+    await store.writeAsset(record.id, file, data);
+    return { ok: true, value: { media, all: [...record.media, media] } };
+  }
+
   /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
-    const publish = publisher(id);
+    const publish = publisher(id, record.uploads);
     const checkpoint = async (r: ProjectRecord) => {
       await store.save(r);
     };
@@ -219,16 +309,26 @@ export function createProjectService(options: ServiceOptions) {
         const loaded = await loadForTurn(id);
         if (!loaded.ok) return loaded;
         const record = loaded.value;
-        let purpose: ImagePurpose = 'background';
-        // 古いタブのカードから送られた画像は、保存する前に断る（使われない画像を残さない）
+        let purpose: UploadPurpose = 'background';
+        // 古いタブのカードから送られたファイルは、保存する前に断る（使われないファイルを残さない）
         if (questionId !== null) {
           const question = record.pendingQuestion;
           if (question === null || question.id !== questionId || !question.image) {
             return { ok: false, status: 400, error: SERVICE_MESSAGES.staleQuestion };
           }
           purpose = cardPurpose(question);
+          if (purpose === 'video' || purpose === 'audio') {
+            const media = await saveMedia(record, data, purpose);
+            if (!media.ok) return media;
+            const project = await advance(
+              { ...record, media: media.value.all },
+              { kind: 'media', media: media.value.media, questionId },
+            );
+            return { ok: true, value: { project } };
+          }
         }
-        const saved = await saveImage(record, data, purpose);
+        // 動画・声は上で返したので、ここに来るのは画像の用途だけ
+        const saved = await saveImage(record, data, purpose as ImagePurpose | 'target');
         if (!saved.ok) return saved;
         const { image, uploads } = saved.value;
         const project = await advance(
@@ -266,18 +366,25 @@ export function createProjectService(options: ServiceOptions) {
         const loaded = await loadForTurn(id);
         if (!loaded.ok) return loaded;
         const record = loaded.value;
-        const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
         if (record.config === null) return reject(SERVICE_MESSAGES.notPublished);
         // 開いている間に別のタブで Claude が書き出し直していたら、古い設定で上書きしない
         if (request.baseVersion !== record.publishedVersion) {
           return { ok: false, status: 409, error: SERVICE_MESSAGES.staleEdit };
         }
-        const parsed = parseAr360Config(request.config);
+        const parsed = parseArConfig(request.config);
         if (!parsed.ok) return reject(`設定に誤りがあります:\n${parsed.errors.join('\n')}`);
         const config = parsed.config;
-        const missing = imageError(config, record.uploads);
+        // 編集画面は開いたときの種類の部品しか持たないので、種類の違う設定は古い画面から送られたもの
+        if (isImageTracking(config) !== isImageTracking(record.config)) {
+          return { ok: false, status: 409, error: SERVICE_MESSAGES.otherType };
+        }
+        // 画像トラッキングの 3D の手の編集は次の段階（R13）。画面は鉛筆を出さないので、届くのは古い画面か直接の呼び出し
+        if (isImageTracking(config) && request.target === 'scene') {
+          return reject(SERVICE_MESSAGES.noSceneEdit);
+        }
+        const missing = configError(config, record);
         if (missing !== null) return reject(missing);
-        await publisher(id)(config);
+        await publisher(id, record.uploads)(config);
         const version = record.publishedVersion + 1;
         const project = await advance(
           { ...record, config, title: config.title, publishedVersion: version },
@@ -297,4 +404,6 @@ export const defaultPaths = (cwd: string) => ({
   root: cwd,
   runtimeDir: join(cwd, 'runtime'),
   threeDir: join(cwd, 'node_modules', 'three', 'build'),
+  // エンジンは非公開のリポジトリにあり CI から取れないので、必要な 2 ファイルだけを同梱している（vendor/8thwall/README.md）
+  engineDir: join(cwd, 'vendor', '8thwall'),
 });

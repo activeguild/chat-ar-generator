@@ -1,15 +1,20 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { AMBIENT_AMOUNTS, AMBIENT_TYPES, OBJECT_SHAPES, PRESET_IDS } from '../ar360/config';
+import {
+  IMAGE_TRACKING_PRESET_IDS,
+  ImageTrackingConfigSchema,
+  PART_TYPES,
+} from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
 import type { Question, QuestionPart } from '../projects/types';
-import { SKIP_IMAGE } from './a2ui';
+import { skipOption } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
 
 // 画像のカードの用途と、まとめた質問の説明。API の経路（JSON Schema）と Claude Code の経路（zod の describe）で同じ文を使う
 const PURPOSE_DESCRIPTION =
-  '画像のカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）';
+  'アップロードのカードの用途（image が true のときは必須）。lp = LP の画像・ロゴ・LP の背景と、画像トラッキングの部品の画像・透過 PNG のキャラクター（5 MB・4096×4096 画素まで）、background = 360 度背景（10 MB・8192×4096 画素まで。回答で横:縦が 2:1 かどうかが返る）、target = 画像トラッキングのかざす画像（JPEG・PNG の 10 MB まで、短辺 480 画素以上・長辺 640〜4096 画素。回答で模様の少なさの注意が返ることがある）、video = 動画（映像が H.264 の MP4、50 MB・60 秒まで。グリーンバックのキャラクターの動画も）、audio = 声（MP3、5 MB・60 秒まで）';
 
 const PART_DESCRIPTIONS = {
   questions:
@@ -32,17 +37,152 @@ const OPTIONS_SCHEMA = {
   },
 };
 
+const LP_SCHEMA = {
+  type: 'object',
+  description:
+    'LP（開始画面）。部品（blocks）を上から順に並べて組む。体験の雰囲気に合わせて提案し、ユーザーの確認を取ってから決める',
+  properties: {
+    align: {
+      type: 'string',
+      enum: ['left', 'center'],
+      description: '文字の揃え（左 / 中央）',
+    },
+    verticalPosition: {
+      type: 'string',
+      enum: ['top', 'center', 'bottom'],
+      description: '部品のまとまりを置く縦の位置（上 / 中央 / 下）',
+    },
+    background: {
+      type: 'object',
+      description:
+        '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
+      properties: {
+        type: { type: 'string', enum: ['solid', 'gradient', 'blurredPanorama', 'image'] },
+        color: { type: 'string', description: '#RRGGBB' },
+        from: { type: 'string', description: '#RRGGBB' },
+        to: { type: 'string', description: '#RRGGBB' },
+        file: {
+          type: 'string',
+          description: 'アップロードした画像の名前（例 "image-2.jpg"）',
+        },
+        dim: {
+          type: 'number',
+          description: '画像を暗くする度合い（0〜0.8。文字を読みやすくする）',
+        },
+      },
+      required: ['type'],
+    },
+    textColor: { type: 'string', description: '文字の色 #RRGGBB' },
+    buttonColor: { type: 'string', description: 'ボタンの色 #RRGGBB' },
+    buttonTextColor: { type: 'string', description: 'ボタンの文字の色 #RRGGBB' },
+    font: {
+      type: 'string',
+      enum: ['gothic', 'mincho', 'rounded'],
+      description: '書体（ゴシック / 明朝 / 丸ゴシック。端末に入っているものを使う）',
+    },
+    buttonRadius: {
+      type: 'string',
+      enum: ['square', 'rounded', 'pill'],
+      description: 'ボタンの角（四角 / 角丸 / 丸）',
+    },
+    blocks: {
+      type: 'array',
+      description:
+        '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとカメラ（360 度ではセンサーも）の許可を求める',
+      items: {
+        type: 'object',
+        description:
+          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+        properties: {
+          type: {
+            type: 'string',
+            enum: ['image', 'logo', 'heading', 'text', 'list', 'button', 'howTo', 'spacer'],
+          },
+          text: { type: 'string' },
+          size: { type: 'string', enum: ['small', 'medium', 'large'] },
+          items: { type: 'array', items: { type: 'string' } },
+          file: { type: 'string' },
+          width: { type: 'string', enum: ['small', 'medium', 'full'] },
+          rounded: { type: 'boolean', description: '角を丸くするか' },
+          alt: { type: 'string', description: '画像の代わりの文（読み上げ用）' },
+        },
+        required: ['type'],
+      },
+    },
+  },
+  required: [
+    'align',
+    'verticalPosition',
+    'background',
+    'textColor',
+    'buttonColor',
+    'buttonTextColor',
+    'font',
+    'buttonRadius',
+    'blocks',
+  ],
+};
+
+const AMBIENT_SCHEMA = {
+  type: 'object',
+  description:
+    '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。none のときは colors と amount を書かない。花火とは併用できる',
+  properties: {
+    type: {
+      type: 'string',
+      enum: ['none', ...AMBIENT_TYPES],
+      description: 'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
+    },
+    colors: {
+      type: 'array',
+      items: { type: 'string', description: '#RRGGBB' },
+      minItems: 1,
+      maxItems: 3,
+    },
+    amount: { type: 'string', enum: [...AMBIENT_AMOUNTS] },
+  },
+  required: ['type'],
+};
+
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。画像のカード（image: true）には purpose（lp か background）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
+export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
+
+const UPLOAD_PURPOSES = ['lp', 'background', 'target', 'video', 'audio'] as const;
+
+const POSITION = { type: 'string', enum: ['none', 'top', 'bottom'] };
+const PLACEMENT_PROPERTIES = {
+  x: {
+    type: 'number',
+    description: '横の位置（-1.5〜1.5。かざす画像の幅を 1 とし、画像の中心が 0、右が +）',
+  },
+  y: { type: 'number', description: '縦の位置（-1.5〜1.5。画像の幅を 1 とし、上が +）' },
+  z: { type: 'number', description: '画像から手前への浮き（0〜1。画像の幅を 1 とする）' },
+  size: { type: 'number', description: '大きさ（0.05〜2。部品の幅を、画像の幅を 1 として）' },
+  tilt: {
+    type: 'number',
+    description: '起こす角度（度、0〜90。0 は画像に寝かせて貼る、90 は画像から垂直に立てる）',
+  },
+  appear: {
+    type: 'string',
+    enum: ['instant', 'fade', 'pop'],
+    description: '画像を見つけたときの出方（すぐ / ふわっと / ぽんと弾んで）',
+  },
+  afterVideo: {
+    type: 'boolean',
+    description: 'くり返さない動画が終わってから出す（動画以外の部品だけ。省略は false）',
+  },
+};
+const PLACEMENT_REQUIRED = ['x', 'y', 'z', 'size', 'tilt', 'appear'];
 
 export const TOOLS: BetaTool[] = [
   {
     name: ASK_USER,
     description:
-      'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、画像のアップロードのカード（「画像を選ぶ」と「画像を使わない」）になり、回答はアップロードした画像の名前か「画像を使わない」で返ってくる（purpose で用途を決める）。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
+      'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、アップロードのカード（「画像を選ぶ」と「画像を使わない」。動画・声のカードでは「動画を選ぶ」「動画を使わない」などになる。かざす画像のカードには「使わない」を出さない）になり、回答はアップロードしたファイルの名前か「〜を使わない」で返ってくる（purpose で用途を決める。かざす画像を用意できないときは、ユーザーがチャット欄で伝えてくる）。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
     input_schema: {
       type: 'object',
       properties: {
@@ -53,11 +193,11 @@ export const TOOLS: BetaTool[] = [
         image: {
           type: 'boolean',
           description:
-            '画像のアップロードのカードにするか（LP の画像・ロゴ・LP の背景や 360 度背景に使う画像が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
+            'アップロードのカードにするか（LP の画像・ロゴ・LP の背景・360 度背景・かざす画像・部品の画像・動画・声が要るとき）。true のときは purpose を必ず付け、options を空、multiple と allowText を false にする。questions とは一緒に使えない',
         },
         purpose: {
           type: 'string',
-          enum: ['lp', 'background'],
+          enum: [...UPLOAD_PURPOSES],
           description: PURPOSE_DESCRIPTION,
         },
         questions: {
@@ -182,91 +322,7 @@ export const TOOLS: BetaTool[] = [
           },
           required: ['type'],
         },
-        lp: {
-          type: 'object',
-          description:
-            'LP（開始画面）。部品（blocks）を上から順に並べて組む。体験の雰囲気に合わせて提案し、ユーザーの確認を取ってから決める',
-          properties: {
-            align: {
-              type: 'string',
-              enum: ['left', 'center'],
-              description: '文字の揃え（左 / 中央）',
-            },
-            verticalPosition: {
-              type: 'string',
-              enum: ['top', 'center', 'bottom'],
-              description: '部品のまとまりを置く縦の位置（上 / 中央 / 下）',
-            },
-            background: {
-              type: 'object',
-              description:
-                '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
-              properties: {
-                type: { type: 'string', enum: ['solid', 'gradient', 'blurredPanorama', 'image'] },
-                color: { type: 'string', description: '#RRGGBB' },
-                from: { type: 'string', description: '#RRGGBB' },
-                to: { type: 'string', description: '#RRGGBB' },
-                file: {
-                  type: 'string',
-                  description: 'アップロードした画像の名前（例 "image-2.jpg"）',
-                },
-                dim: {
-                  type: 'number',
-                  description: '画像を暗くする度合い（0〜0.8。文字を読みやすくする）',
-                },
-              },
-              required: ['type'],
-            },
-            textColor: { type: 'string', description: '文字の色 #RRGGBB' },
-            buttonColor: { type: 'string', description: 'ボタンの色 #RRGGBB' },
-            buttonTextColor: { type: 'string', description: 'ボタンの文字の色 #RRGGBB' },
-            font: {
-              type: 'string',
-              enum: ['gothic', 'mincho', 'rounded'],
-              description: '書体（ゴシック / 明朝 / 丸ゴシック。端末に入っているものを使う）',
-            },
-            buttonRadius: {
-              type: 'string',
-              enum: ['square', 'rounded', 'pill'],
-              description: 'ボタンの角（四角 / 角丸 / 丸）',
-            },
-            blocks: {
-              type: 'array',
-              description:
-                '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとセンサーとカメラの許可を求める',
-              items: {
-                type: 'object',
-                description:
-                  '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可とドラッグ操作の説明）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
-                properties: {
-                  type: {
-                    type: 'string',
-                    enum: ['image', 'logo', 'heading', 'text', 'list', 'button', 'howTo', 'spacer'],
-                  },
-                  text: { type: 'string' },
-                  size: { type: 'string', enum: ['small', 'medium', 'large'] },
-                  items: { type: 'array', items: { type: 'string' } },
-                  file: { type: 'string' },
-                  width: { type: 'string', enum: ['small', 'medium', 'full'] },
-                  rounded: { type: 'boolean', description: '角を丸くするか' },
-                  alt: { type: 'string', description: '画像の代わりの文（読み上げ用）' },
-                },
-                required: ['type'],
-              },
-            },
-          },
-          required: [
-            'align',
-            'verticalPosition',
-            'background',
-            'textColor',
-            'buttonColor',
-            'buttonTextColor',
-            'font',
-            'buttonRadius',
-            'blocks',
-          ],
-        },
+        lp: LP_SCHEMA,
         ui: {
           type: 'object',
           description:
@@ -314,27 +370,7 @@ export const TOOLS: BetaTool[] = [
             spatialAudio: { type: 'boolean', description: '見つけていないものが鳴る立体音響' },
             fireworks: { type: 'boolean', description: '空をタップすると花火、全部見つけると連発' },
             walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
-            ambient: {
-              type: 'object',
-              description:
-                '周囲の演出（パーティクル）。1 種類だけ。type が none 以外のときは colors（#RRGGBB を 1〜3 個。粒ごとに均等に割り当てる）と amount（few 少なめ / normal ふつう / many 多め）が必須。none のときは colors と amount を書かない。花火とは併用できる',
-              properties: {
-                type: {
-                  type: 'string',
-                  enum: ['none', ...AMBIENT_TYPES],
-                  description:
-                    'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
-                },
-                colors: {
-                  type: 'array',
-                  items: { type: 'string', description: '#RRGGBB' },
-                  minItems: 1,
-                  maxItems: 3,
-                },
-                amount: { type: 'string', enum: [...AMBIENT_AMOUNTS] },
-              },
-              required: ['type'],
-            },
+            ambient: AMBIENT_SCHEMA,
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
         },
@@ -347,7 +383,101 @@ export const TOOLS: BetaTool[] = [
       required: ['title', 'description', 'background', 'objects', 'layout', 'features', 'lp', 'ui'],
     },
   },
+  {
+    name: SET_IMAGE_TRACKING_CONFIG,
+    description:
+      '画像トラッキング（かざす画像にスマホを向けると、画像の上に中身が現れる）の AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。360 度の AR を書き出していたプロジェクトでは、ユーザーの確認を取ってから呼ぶ（呼ぶと画像トラッキングに切り替わる）。',
+    input_schema: {
+      type: 'object',
+      properties: {
+        preset: {
+          type: 'string',
+          enum: [...IMAGE_TRACKING_PRESET_IDS],
+          description: 'どのプリセットから始めたか（ユーザーが選んだもの）',
+        },
+        title: {
+          type: 'string',
+          description: 'ページのタイトル（1〜40 文字。ブラウザのタブと一覧に出る）',
+        },
+        description: {
+          type: 'string',
+          description: 'ページの説明文（0〜200 文字。ページの情報として埋め込み、LP には出さない）',
+        },
+        target: {
+          type: 'object',
+          description:
+            'かざす画像。file は purpose: "target" のカードでアップロードした画像の名前（例 "image-1.jpg"）だけ。縦長は中央の 3:4、横長は中央の 4:3 で認識する',
+          properties: { file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' } },
+          required: ['file'],
+        },
+        parts: {
+          type: 'array',
+          description:
+            '画像の上に出す部品（1〜20 個）。動画とキャラクターは 1 つまで、リンクは解説カードとリンクのボタンを合わせて 3 個まで',
+          items: {
+            type: 'object',
+            description:
+              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか）/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
+            properties: {
+              type: { type: 'string', enum: [...PART_TYPES] },
+              file: { type: 'string' },
+              fitImage: { type: 'boolean' },
+              loop: { type: 'boolean' },
+              shape: { type: 'string', enum: [...OBJECT_SHAPES] },
+              color: color,
+              textColor: color,
+              spin: { type: 'boolean' },
+              text: { type: 'string' },
+              heading: { type: 'string' },
+              label: { type: 'string' },
+              url: { type: 'string' },
+              links: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { label: { type: 'string' }, url: { type: 'string' } },
+                  required: ['label', 'url'],
+                },
+              },
+              media: { type: 'string', enum: ['image', 'greenScreen'] },
+              lines: { type: 'array', items: { type: 'string' } },
+              voice: { type: 'string', pattern: '^audio-[1-9][0-9]*\\.mp3$' },
+              ...PLACEMENT_PROPERTIES,
+            },
+            required: ['type', ...PLACEMENT_REQUIRED],
+          },
+        },
+        features: {
+          type: 'object',
+          properties: {
+            fireworks: {
+              type: 'boolean',
+              description: '花火（画像を見つけたときに打ち上げ、見ている間は数秒ごとに上がる）',
+            },
+            ambient: AMBIENT_SCHEMA,
+          },
+          required: ['fireworks', 'ambient'],
+        },
+        lp: LP_SCHEMA,
+        ui: {
+          type: 'object',
+          description: '体験中の画面の部品。none（出さない）/ top（上）/ bottom（下）',
+          properties: {
+            sound: {
+              ...POSITION,
+              description: '音のオン・オフ。動画か、声のあるキャラクターがあるときだけ出せる',
+            },
+          },
+          required: ['sound'],
+        },
+      },
+      required: ['preset', 'title', 'description', 'target', 'parts', 'features', 'lp', 'ui'],
+    },
+  },
 ];
+
+/** Claude Code の経路の set_image_tracking_config の入力（arType はサーバーが付ける） */
+export const ImageTrackingInput = ImageTrackingConfigSchema.omit({ arType: true });
 
 const OptionsInput = z
   .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))
@@ -359,7 +489,7 @@ export const QuestionInput = z.object({
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean().optional(),
-  purpose: z.enum(['lp', 'background']).optional().describe(PURPOSE_DESCRIPTION),
+  purpose: z.enum(UPLOAD_PURPOSES).optional().describe(PURPOSE_DESCRIPTION),
   questions: z
     .array(
       z.object({
@@ -404,8 +534,9 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   if (image === true) {
     // 用途で受け付ける上限が違うので、書き忘れは推し量らずに直させる
     if (purpose === undefined) return null;
-    const skip = [{ ...SKIP_IMAGE }];
-    return { id, text, options: skip, multiple: false, allowText: false, image, purpose };
+    const skip = skipOption(purpose);
+    const options = skip === null ? [] : [skip];
+    return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
   if (!answerable({ options, allowText })) return null;
   return { id, text, options, multiple, allowText, image: false };

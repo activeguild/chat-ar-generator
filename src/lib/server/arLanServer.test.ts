@@ -89,7 +89,7 @@ describe('createArLanHandler', () => {
     const handler = createArLanHandler(root);
     const end = vi.fn();
     const writeHead = vi.fn();
-    await handler({ url: `/ar/${ID}/` } as never, { writeHead, end } as never);
+    await handler({ url: `/ar/${ID}/`, headers: {} } as never, { writeHead, end } as never);
     expect(writeHead).toHaveBeenCalledWith(200, expect.anything());
     expect(end).toHaveBeenCalledWith(expect.any(Buffer));
   });
@@ -98,11 +98,32 @@ describe('createArLanHandler', () => {
     const handler = createArLanHandler(root);
     const end = vi.fn();
     const writeHead = vi.fn();
-    await handler({ method: 'HEAD', url: `/ar/${ID}/` } as never, { writeHead, end } as never);
+    await handler(
+      { method: 'HEAD', url: `/ar/${ID}/`, headers: {} } as never,
+      {
+        writeHead,
+        end,
+      } as never,
+    );
     expect(writeHead).toHaveBeenCalledWith(200, {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
+      'accept-ranges': 'bytes',
     });
     expect(end).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe('createArLanHandler（部分取得）', () => {
+  it('Range に 206 と範囲で応え、全体の取得では部分取得できることを伝える', async () => {
+    await writeFile(join(root, ID, 'video-1.mp4'), '0123456789');
+    const whole = await fetchRaw(`/ar/${ID}/video-1.mp4`);
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get('accept-ranges')).toBe('bytes');
+    expect(whole.headers.get('content-type')).toBe('video/mp4');
+    const part = await fetchRaw(`/ar/${ID}/video-1.mp4`, { headers: { range: 'bytes=2-4' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 2-4/10');
+    expect(await part.text()).toBe('234');
   });
 });

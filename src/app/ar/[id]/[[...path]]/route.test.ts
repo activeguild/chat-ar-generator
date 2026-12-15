@@ -77,3 +77,21 @@ describe('GET /ar/<ID>/...', () => {
     await expect(get(`/ar/${ID}/image-5.png`)).rejects.toThrow();
   });
 });
+
+describe('GET /ar/<ID>/...（部分取得）', () => {
+  it('Range に 206 と範囲で応え、満たせない範囲は本文なしの 416', async () => {
+    await writeFile(join(root, 'output', ID, 'video-1.mp4'), '0123456789');
+    const range = (value: string) =>
+      GET(new Request(`http://localhost:3000/ar/${ID}/video-1.mp4`, { headers: { range: value } }));
+    const part = await range('bytes=-3');
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-type')).toBe('video/mp4');
+    expect(part.headers.get('content-range')).toBe('bytes 7-9/10');
+    expect(part.headers.get('accept-ranges')).toBe('bytes');
+    expect(await part.text()).toBe('789');
+    const none = await range('bytes=20-');
+    expect(none.status).toBe(416);
+    expect(none.headers.get('content-range')).toBe('bytes */10');
+    expect(await none.text()).toBe('');
+  });
+});

@@ -8,6 +8,9 @@ const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.json': 'application/json; charset=utf-8',
+  '.mp4': 'video/mp4',
+  '.mp3': 'audio/mpeg',
 };
 
 // フォルダの外（../ など）を指せないよう、書き出すファイルの名前の形だけを通す
@@ -40,4 +43,55 @@ export async function readArFile(outputRoot: string, pathname: string): Promise<
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'notFound' };
     throw error;
   }
+}
+
+export type ArResponse = { status: 200 | 206 | 416; headers: Record<string, string>; body: Buffer };
+
+const RANGE = /^bytes=(\d*)-(\d*)$/;
+
+/** Range の指定（1 つの範囲だけ）を、含む最初と最後のバイトにする。満たせなければ 'unsatisfiable'、読めなければ null */
+function byteRange(header: string, size: number): [number, number] | 'unsatisfiable' | null {
+  const match = RANGE.exec(header);
+  if (match === null) return null;
+  const [, from, to] = match as unknown as [string, string, string];
+  if (from === '' && to === '') return null;
+  if (from === '') {
+    const suffix = Number(to);
+    return suffix === 0 ? 'unsatisfiable' : [Math.max(0, size - suffix), size - 1];
+  }
+  const start = Number(from);
+  const end = to === '' ? size - 1 : Math.min(Number(to), size - 1);
+  return start >= size || start > end ? 'unsatisfiable' : [start, end];
+}
+
+/**
+ * 書き出したファイルを、要求の Range に合わせた応答にする（2 つのサーバーで同じにする）。
+ * iOS の Safari は動画を部分取得（206）でしか再生しないので、Range に応える
+ */
+export function fileResponse(
+  file: { type: string; body: Buffer },
+  range: string | null,
+): ArResponse {
+  // 設定を変えるたびに中身が変わるので、古いページを使わせない
+  const headers = {
+    'content-type': file.type,
+    'cache-control': 'no-store',
+    'accept-ranges': 'bytes',
+  };
+  const size = file.body.length;
+  const picked = range === null ? null : byteRange(range, size);
+  if (picked === null) return { status: 200, headers, body: file.body };
+  if (picked === 'unsatisfiable') {
+    return {
+      status: 416,
+      headers: { ...headers, 'content-range': `bytes */${size}` },
+      body: Buffer.alloc(0),
+    };
+  }
+  const [start, end] = picked;
+  return {
+    status: 206,
+    headers: { ...headers, 'content-range': `bytes ${start}-${end}/${size}` },
+    body: file.body.subarray(start, end + 1),
+  };
 }
