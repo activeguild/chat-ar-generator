@@ -1,1 +1,52 @@
-/* 画像トラッキングの生成ページの見た目 */
+/* 画像トラッキングの生成ページの見た目。LP・HUD・ボタンは ar360.css を使い、ここでは差分だけを書く */
+body.image-tracking {
+  background: #000;
+}
+/* エンジンがカメラの映像を描くキャンバス（奥）と、three.js の中身を描くキャンバス（手前・透明） */
+canvas#xr {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* プレビューは机に置いた画像を見せる（カメラを使わない） */
+body.desk {
+  background: radial-gradient(circle at 50% 35%, #e9dcc4 0%, #c9b493 60%, #9c8565 100%);
+}
+body.desk canvas#xr {
+  display: none;
+}
+#guide {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  pointer-events: none;
+}
+#guide[hidden] {
+  display: none;
+}
+#guide img {
+  width: min(42vw, 220px);
+  border-radius: 8px;
+  border: 3px solid var(--paper);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0.85;
+}
+#guide p {
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--veil);
+  color: var(--paper);
+  font-weight: 700;
+}
+/* 体験できないときは、理由を画面の中央に出す */
+body.it-error .hud-bottom {
+  top: 0;
+  align-content: center;
+}

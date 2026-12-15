@@ -1,2 +1,1172 @@
-// 画像トラッキングの生成ページのランタイム（このあと実装する）
-export function startImageTracking() {}
+// 画像トラッキングの AR のランタイム。8th Wall のオープンソースのエンジン（xr.js・xr-tracking.js）で
+// かざす画像を見つけ、その上に部品（動画・画像・3D の形・文字・解説カード・キャラクター・リンクのボタン）を重ねる。
+// 生成ページの index.html が three.js と一緒に読み込み、startImageTracking(THREE, config) を呼ぶ。
+// エンジンの React の部品（activeguild/8thwall-react-three-fiber）の仕組みを、素の three.js に移したもの。
+//
+// 部品の座標（image フレーム）: かざす画像の中心が原点、画像の幅が 1。x は右・y は上・z は画像の面から手前。
+// エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
+// 中にそのまま置ける。
+import { createAmbient } from './ambient.js';
+
+const DEG = Math.PI / 180;
+const FONT = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
+
+export const MESSAGES = {
+  camera:
+    'カメラを使えないため、この AR は体験できません。カメラの使用を許可してから、もう一度開いてください',
+  unsupported: 'この端末・ブラウザでは画像にかざす AR を使えません',
+  load: 'AR のデータを読み込めませんでした。開き直してください',
+};
+
+// 幅がおよそ 1 の形（部品の size を掛けて使う。360 度の形と同じ種類）
+const GEOMETRIES = {
+  torusKnot: (T) => new T.TorusKnotGeometry(0.33, 0.12, 96, 12),
+  icosahedron: (T) => new T.IcosahedronGeometry(0.5, 0),
+  octahedron: (T) => new T.OctahedronGeometry(0.5, 0),
+  torus: (T) => new T.TorusGeometry(0.36, 0.14, 16, 48),
+  dodecahedron: (T) => new T.DodecahedronGeometry(0.5, 0),
+  cone: (T) => new T.ConeGeometry(0.5, 1, 5),
+  box: (T) => new T.BoxGeometry(0.7, 0.7, 0.7),
+  sphere: (T) => new T.SphereGeometry(0.5, 32, 16),
+  tetrahedron: (T) => new T.TetrahedronGeometry(0.6, 0),
+};
+
+const APPEAR_SECONDS = 0.6;
+const LINE_SECONDS = 3;
+const FIREWORK_INTERVAL = 4;
+const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
+
+const easeOutBack = (p) => {
+  const c = 1.7;
+  return 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2;
+};
+
+/** 文字を幅に収まるよう 1 文字ずつ折り返す（日本語は単語の区切りが無いため） */
+function wrapText(g, text, width) {
+  const lines = [];
+  for (const paragraph of text.split('\n')) {
+    let line = '';
+    for (const ch of paragraph) {
+      if (line !== '' && g.measureText(line + ch).width > width) {
+        lines.push(line);
+        line = ch;
+      } else line += ch;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`画像 ${src} を読み込めませんでした`));
+    img.src = src;
+  });
+}
+
+/** 認識の範囲（target.json の properties）から、画像の向き（体験する人が見る向き）の大きさを出す */
+function imageFrame(props) {
+  // 横長の画像は、縦長に回した向きで properties が書かれている（isRotated）
+  const width = props.isRotated ? props.originalHeight : props.originalWidth;
+  const height = props.isRotated ? props.originalWidth : props.originalHeight;
+  return { width, height, aspect: height / width };
+}
+
+/** 認識の範囲の枠（image フレーム）。回した向きの範囲を、画像の向きに戻す */
+function cropFrame(props) {
+  const { width } = imageFrame(props);
+  const { left, top, width: cw, height: ch } = props;
+  if (!props.isRotated) {
+    return {
+      w: cw / width,
+      h: ch / width,
+      x: (left + cw / 2 - props.originalWidth / 2) / width,
+      y: -(top + ch / 2 - props.originalHeight / 2) / width,
+    };
+  }
+  // 回した画像の (rx, ry) は元の画像の (ry, 高さ - 1 - rx)（サーバーが 90 度右に回して作る）
+  return {
+    w: ch / width,
+    h: cw / width,
+    x: (top + ch / 2 - props.originalHeight / 2) / width,
+    y: (left + cw / 2 - props.originalWidth / 2) / width,
+  };
+}
+
+export function startImageTracking(THREE, config) {
+  const $ = (id) => document.getElementById(id);
+  const note = $('note');
+  const editor = config.editor ?? null;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (editor?.mode === 'lp') {
+    // LP の編集は編集画面のプレビューでしか使わないので、書き出したページでは読み込まない
+    import('./lp-editor.js')
+      .then(({ startLpEditor }) => startLpEditor(editor))
+      .catch((err) => console.error(err));
+    return;
+  }
+
+  // チャット画面の「体験画面」のプレビュー。カメラを使わず、机に置いた画像の上に中身を出す（R13）
+  const preview =
+    editor?.mode === 'scene' ||
+    new URLSearchParams(window.location.search).get('mode') === 'experience';
+
+  // ---------- 3D の基本 ----------
+  const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.01, 1000);
+  scene.add(new THREE.HemisphereLight(0xfff6e6, 0x2a3a5a, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(1, 3, 2);
+  scene.add(sun);
+
+  // 画像に合わせて動かす群。中は image フレーム
+  const anchor = new THREE.Group();
+  anchor.visible = false;
+  scene.add(anchor);
+
+  // ---------- 音・動画 ----------
+  const media = [];
+  let soundOn = true;
+  function makeVideo(file, loop) {
+    const video = document.createElement('video');
+    video.src = file;
+    video.loop = loop;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.preload = 'auto';
+    video.muted = preview;
+    media.push(video);
+    return video;
+  }
+  function makeAudio(file) {
+    const audio = new Audio(file);
+    audio.preload = 'auto';
+    audio.muted = preview;
+    media.push(audio);
+    return audio;
+  }
+  function play(el) {
+    el.play().catch((err) => console.warn(err));
+  }
+  $('snd')?.addEventListener('click', () => {
+    soundOn = !soundOn;
+    for (const el of media) el.muted = preview || !soundOn;
+    $('snd').setAttribute('aria-pressed', String(soundOn));
+    $('snd').textContent = soundOn ? '音あり' : '音なし';
+  });
+
+  // ---------- 部品 ----------
+  const parts = [];
+  const clickable = [];
+  let videoPart = null;
+
+  function canvasTexture(canvas) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  /** 板（幅 1・高さ aspect）を作る */
+  function board(material, aspect) {
+    return new THREE.Mesh(new THREE.PlaneGeometry(1, aspect), material);
+  }
+
+  /**
+   * 部品の置き場所を作る。holder（位置と登場の動き）→ tilt（起こす角度）→ body（大きさ）の順に入れる。
+   * 部品は中心を置き場所に合わせ、起こした分だけ浮かせて、いちばん低い所が画像の面に着くようにする
+   * （起こした板の下半分が画像の裏に沈むと、画像に重ねた動画に隠れる）
+   */
+  function placement(spec) {
+    const holder = new THREE.Group();
+    holder.position.set(spec.x, spec.y, spec.z);
+    const tilt = new THREE.Group();
+    // 板の向き（法線 +z）を x 軸まわりに起こす。90 度で法線が -y（画像を下の辺から見る人の方）を向く
+    tilt.rotation.x = spec.tilt * DEG;
+    holder.add(tilt);
+    const body = new THREE.Group();
+    body.scale.setScalar(spec.size);
+    tilt.add(body);
+    anchor.add(holder);
+    return {
+      holder,
+      body,
+      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる） */
+      put(object, height, solid = false) {
+        const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
+        tilt.position.z = (height / 2) * lift * spec.size;
+        body.add(object);
+      },
+    };
+  }
+
+  function addPart(spec, build) {
+    const place = placement(spec);
+    const part = {
+      spec,
+      place,
+      shown: false,
+      appearAt: 0,
+      update: null,
+      materials: [],
+    };
+    // 動画が終わるまで出さない部品は、見つけても動画の ended まで隠しておく
+    part.waiting = spec.afterVideo === true;
+    place.holder.visible = false;
+    build(part, place);
+    parts.push(part);
+    return part;
+  }
+
+  /** 登場の仕方のため、透明度を持たせる */
+  function track(part, material) {
+    material.transparent = true;
+    material.userData.baseOpacity = material.opacity;
+    part.materials.push(material);
+    return material;
+  }
+
+  function buildVideo(spec, part, place, aspectOfImage) {
+    const video = makeVideo(spec.file, preview || spec.loop);
+    const tex = new THREE.VideoTexture(video);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    part.media = video;
+    videoPart = part;
+    if (spec.fitImage) {
+      // 画像全体にぴったり重ねる（置き場所は使わない）
+      place.holder.position.set(0, 0, 0.002);
+      place.holder.children[0].rotation.x = 0;
+      place.body.scale.setScalar(1);
+      place.body.add(board(material, aspectOfImage()));
+      return;
+    }
+    video.addEventListener(
+      'loadedmetadata',
+      () => {
+        const aspect = video.videoHeight / video.videoWidth || 9 / 16;
+        place.put(board(material, aspect), aspect);
+      },
+      { once: true },
+    );
+  }
+
+  function buildImage(spec, part, place) {
+    new THREE.TextureLoader().load(
+      spec.file,
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const aspect = tex.image.height / tex.image.width;
+        const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+        material.side = THREE.DoubleSide;
+        place.put(board(material, aspect), aspect);
+      },
+      undefined,
+      (err) => console.warn(err),
+    );
+  }
+
+  function buildShape(spec, part, place) {
+    const color = new THREE.Color(spec.color);
+    const material = track(
+      part,
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.35,
+        metalness: 0.1,
+        emissive: color,
+        emissiveIntensity: 0.15,
+      }),
+    );
+    const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), material);
+    // 形は画像の面に立てて見せる（形の上は image フレームの z）
+    const holder = new THREE.Group();
+    holder.rotation.x = Math.PI / 2 - spec.tilt * DEG;
+    holder.add(mesh);
+    place.put(holder, 1, true);
+    if (spec.spin) {
+      part.update = (dt) => {
+        if (!reduceMotion) mesh.rotation.y += dt * 0.9;
+      };
+    }
+  }
+
+  function textCanvas(text, color) {
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    const size = 96;
+    g.font = `700 ${size}px ${FONT}`;
+    const w = Math.ceil(g.measureText(text).width) + 48;
+    c.width = w;
+    c.height = size + 48;
+    g.font = `700 ${size}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // カメラの映像の上でも読めるよう、縁取りを付ける
+    g.lineWidth = 14;
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(0,0,0,0.45)';
+    g.strokeText(text, w / 2, c.height / 2);
+    g.fillStyle = color;
+    g.fillText(text, w / 2, c.height / 2);
+    return c;
+  }
+
+  function buildText(spec, part, place) {
+    const c = textCanvas(spec.text, spec.color);
+    const aspect = c.height / c.width;
+    const material = track(
+      part,
+      new THREE.MeshBasicMaterial({ map: canvasTexture(c), toneMapped: false }),
+    );
+    material.side = THREE.DoubleSide;
+    place.put(board(material, aspect), aspect);
+  }
+
+  /** 押せる板。buttons は板の上の範囲（0〜1 の割合、上が 0）と URL */
+  function makeClickable(mesh, buttons) {
+    mesh.userData.buttons = buttons;
+    clickable.push(mesh);
+  }
+
+  async function buildCard(spec, part, place) {
+    const W = 1024;
+    const pad = 56;
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    const image = spec.file ? await loadImage(spec.file).catch(() => null) : null;
+    g.font = `700 64px ${FONT}`;
+    const heading = wrapText(g, spec.heading, W - pad * 2);
+    g.font = `400 40px ${FONT}`;
+    const text = spec.text === '' ? [] : wrapText(g, spec.text, W - pad * 2);
+    const imageH = image ? Math.round(((W - pad * 2) * image.height) / image.width) : 0;
+    const buttonH = 96;
+    const H =
+      pad +
+      heading.length * 80 +
+      (text.length > 0 ? 16 + text.length * 56 : 0) +
+      (image ? 32 + imageH : 0) +
+      spec.links.length * (buttonH + 20) +
+      (spec.links.length > 0 ? 24 : 0) +
+      pad;
+    c.width = W;
+    c.height = H;
+    g.fillStyle = spec.color;
+    roundRect(g, 0, 0, W, H, 48);
+    g.fill();
+    let y = pad;
+    g.fillStyle = spec.textColor;
+    g.textBaseline = 'top';
+    g.font = `700 64px ${FONT}`;
+    for (const line of heading) {
+      g.fillText(line, pad, y);
+      y += 80;
+    }
+    if (text.length > 0) {
+      y += 16;
+      g.font = `400 40px ${FONT}`;
+      for (const line of text) {
+        g.fillText(line, pad, y);
+        y += 56;
+      }
+    }
+    if (image) {
+      y += 32;
+      g.save();
+      roundRect(g, pad, y, W - pad * 2, imageH, 24);
+      g.clip();
+      g.drawImage(image, pad, y, W - pad * 2, imageH);
+      g.restore();
+      y += imageH;
+    }
+    if (spec.links.length > 0) y += 24;
+    const buttons = [];
+    for (const link of spec.links) {
+      roundRect(g, pad, y, W - pad * 2, buttonH, buttonH / 2);
+      g.fillStyle = spec.textColor;
+      g.fill();
+      g.fillStyle = spec.color;
+      g.font = `700 40px ${FONT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(link.label, W / 2, y + buttonH / 2);
+      g.textAlign = 'left';
+      g.textBaseline = 'top';
+      buttons.push({ top: y / H, bottom: (y + buttonH) / H, url: link.url });
+      y += buttonH + 20;
+    }
+    const aspect = H / W;
+    const material = track(
+      part,
+      new THREE.MeshBasicMaterial({ map: canvasTexture(c), toneMapped: false }),
+    );
+    material.side = THREE.DoubleSide;
+    const mesh = board(material, aspect);
+    makeClickable(mesh, buttons);
+    place.put(mesh, aspect);
+  }
+
+  function buildLink(spec, part, place) {
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    c.width = 768;
+    c.height = 192;
+    roundRect(g, 8, 8, 752, 176, 88);
+    g.fillStyle = spec.color;
+    g.fill();
+    g.fillStyle = spec.textColor;
+    g.font = `700 72px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(spec.label, 384, 100, 680);
+    const aspect = c.height / c.width;
+    const material = track(
+      part,
+      new THREE.MeshBasicMaterial({ map: canvasTexture(c), toneMapped: false }),
+    );
+    material.side = THREE.DoubleSide;
+    const mesh = board(material, aspect);
+    makeClickable(mesh, [{ top: 0, bottom: 1, url: spec.url }]);
+    place.put(mesh, aspect);
+  }
+
+  function bubbleCanvas(text) {
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    const W = 768;
+    g.font = `700 52px ${FONT}`;
+    const lines = wrapText(g, text, W - 96);
+    const H = 48 + lines.length * 68 + 48 + 40;
+    c.width = W;
+    c.height = H;
+    g.fillStyle = 'rgba(251,247,239,0.96)';
+    roundRect(g, 4, 4, W - 8, H - 48, 48);
+    g.fill();
+    // 吹き出しのしっぽ
+    g.beginPath();
+    g.moveTo(W / 2 - 36, H - 46);
+    g.lineTo(W / 2, H - 6);
+    g.lineTo(W / 2 + 36, H - 46);
+    g.fill();
+    g.fillStyle = '#14213D';
+    g.font = `700 52px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'top';
+    lines.forEach((line, i) => {
+      g.fillText(line, W / 2, 48 + i * 68);
+    });
+    return c;
+  }
+
+  // グリーンバックの緑を抜く。テクスチャは色空間を変えずに読み、そのまま出す（変換すると二重になる）
+  const CHROMA_VERTEX = `varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  const CHROMA_FRAGMENT = `uniform sampler2D map; uniform float opacity; varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(map, vUv);
+  float green = c.g - max(c.r, c.b);
+  float alpha = 1.0 - smoothstep(0.06, 0.22, green);
+  c.g = min(c.g, max(c.r, c.b) + 0.02);
+  gl_FragColor = vec4(c.rgb, alpha * opacity);
+}`;
+
+  function buildCharacter(spec, part, place) {
+    if (spec.media === 'greenScreen') {
+      const video = makeVideo(spec.file, true);
+      const material = new THREE.ShaderMaterial({
+        uniforms: { map: { value: new THREE.VideoTexture(video) }, opacity: { value: 1 } },
+        vertexShader: CHROMA_VERTEX,
+        fragmentShader: CHROMA_FRAGMENT,
+        transparent: true,
+        side: THREE.DoubleSide,
+      });
+      // ShaderMaterial の透明度は uniform で持つ
+      Object.defineProperty(material, 'opacity', {
+        get: () => material.uniforms.opacity.value,
+        set: (v) => {
+          material.uniforms.opacity.value = v;
+        },
+      });
+      track(part, material);
+      part.media = video;
+      video.addEventListener(
+        'loadedmetadata',
+        () => {
+          const aspect = video.videoHeight / video.videoWidth || 16 / 9;
+          place.put(board(material, aspect), aspect);
+        },
+        { once: true },
+      );
+      return;
+    }
+    const voice = spec.voice ? makeAudio(spec.voice) : null;
+    part.media = voice;
+    const figure = new THREE.Group();
+    const bubbles = spec.lines.map((line) => {
+      const c = bubbleCanvas(line);
+      const material = track(
+        part,
+        new THREE.MeshBasicMaterial({ map: canvasTexture(c), toneMapped: false }),
+      );
+      material.side = THREE.DoubleSide;
+      const mesh = board(material, c.height / c.width);
+      mesh.scale.setScalar(0.9);
+      mesh.visible = false;
+      return { mesh, aspect: (c.height / c.width) * 0.9 };
+    });
+    new THREE.TextureLoader().load(
+      spec.file,
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const aspect = tex.image.height / tex.image.width;
+        const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+        material.side = THREE.DoubleSide;
+        const mesh = board(material, aspect);
+        figure.add(mesh);
+        for (const b of bubbles) {
+          b.mesh.position.y = aspect / 2 + b.aspect / 2 + 0.05;
+          figure.add(b.mesh);
+        }
+        place.put(figure, aspect);
+        part.figure = mesh;
+      },
+      undefined,
+      (err) => console.warn(err),
+    );
+    let talking = 0;
+    part.update = (dt, time) => {
+      if (part.figure && !reduceMotion) {
+        // 弾むように動く（上下と、着地の少しのつぶれ）
+        const hop = Math.abs(Math.sin(time * 3.2));
+        part.figure.position.y = hop * 0.06;
+        part.figure.scale.set(1 + (1 - hop) * 0.04, 1 - (1 - hop) * 0.04, 1);
+      }
+      if (bubbles.length === 0) return;
+      talking += dt;
+      // 声があれば声の長さを吹き出しの数で分け、無ければ 1 つ 3 秒ずつ出す（最後の吹き出しは出したまま）
+      const per =
+        voice && Number.isFinite(voice.duration) && voice.duration > 0
+          ? voice.duration / bubbles.length
+          : LINE_SECONDS;
+      const at = voice && !voice.paused ? voice.currentTime : talking;
+      const index = Math.min(bubbles.length - 1, Math.floor(at / per));
+      bubbles.forEach((b, i) => {
+        b.mesh.visible = i === index;
+      });
+    };
+  }
+
+  function aspectOfImage() {
+    return frame ? frame.aspect : 1;
+  }
+
+  // ---------- 周囲の演出・花火 ----------
+  /**
+   * 光る粒（足して明るくする粒）を、キャンバスの透明度を変えずに足す。キャンバスは透明で、後ろのカメラの映像に
+   * 重ねて見せるため、普通の足し方だと消えかけの暗い粒が不透明な黒い点になる
+   */
+  function keepAlpha(material) {
+    material.blending = THREE.CustomBlending;
+    material.blendEquation = THREE.AddEquation;
+    material.blendSrc = THREE.SrcAlphaFactor;
+    material.blendDst = THREE.OneFactor;
+    material.blendSrcAlpha = THREE.ZeroFactor;
+    material.blendDstAlpha = THREE.OneFactor;
+  }
+
+  // 周囲の演出は人の周り（半径 2〜12 m・高さ -1.6〜8 m）を満たす作りなので、縮めて画像の周りに置く
+  const AMBIENT_SCALE = 0.08;
+  const ambient = createAmbient(THREE, config.features.ambient, { reduceMotion });
+  const ambientHolder = new THREE.Group();
+  ambientHolder.scale.setScalar(AMBIENT_SCALE);
+  ambientHolder.position.set(0, -0.2, 0);
+  anchor.add(ambientHolder);
+  const pointMaterials = [];
+  if (ambient) {
+    ambientHolder.add(ambient.object);
+    // 粒（Points）の大きさは群の縮尺が掛からないので、画像の写る大きさに合わせて毎フレーム直す
+    ambient.object.traverse((o) => {
+      if (o.material?.blending === THREE.AdditiveBlending) keepAlpha(o.material);
+      if (o.isPoints) {
+        pointMaterials.push({ material: o.material, base: o.material.size, scale: AMBIENT_SCALE });
+      }
+    });
+  }
+
+  function dotTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.3, 'rgba(255,255,255,0.8)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+  // 花火の粒（image フレーム）。使っていない粒は遠くに置く
+  const FW_MAX = 1600;
+  const FW_SIZE = 0.05;
+  const PARK = -1000;
+  const fwPos = new Float32Array(FW_MAX * 3);
+  for (let i = 0; i < FW_MAX; i++) fwPos[i * 3 + 2] = PARK;
+  const fwCol = new Float32Array(FW_MAX * 3);
+  const fwVel = new Float32Array(FW_MAX * 3);
+  const fwBase = new Float32Array(FW_MAX * 3);
+  const fwLife = new Float32Array(FW_MAX);
+  const fwMax = new Float32Array(FW_MAX);
+  const fwGeo = new THREE.BufferGeometry();
+  fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
+  fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
+  const fwMaterial = new THREE.PointsMaterial({
+    size: FW_SIZE,
+    map: dotTexture(),
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+  });
+  keepAlpha(fwMaterial);
+  const fwPoints = new THREE.Points(fwGeo, fwMaterial);
+  fwPoints.frustumCulled = false;
+  anchor.add(fwPoints);
+  pointMaterials.push({ material: fwMaterial, base: FW_SIZE, scale: 1 });
+  let fwNext = 0;
+  const fwColor = new THREE.Color();
+
+  function firework() {
+    // 画像の上（手前に浮かせた所）で開く
+    const cx = (Math.random() - 0.5) * 0.8;
+    const cy = 0.1 + Math.random() * 0.5;
+    const cz = 0.3 + Math.random() * 0.3;
+    fwColor.setHex(FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]);
+    for (let k = 0; k < 240; k++) {
+      const i = fwNext;
+      fwNext = (fwNext + 1) % FW_MAX;
+      const u = Math.random() * 2 - 1;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(1 - u * u);
+      const sp = 0.45 * (0.75 + Math.random() * 0.25);
+      const j = i * 3;
+      fwPos[j] = cx;
+      fwPos[j + 1] = cy;
+      fwPos[j + 2] = cz;
+      fwVel[j] = r * Math.cos(a) * sp;
+      fwVel[j + 1] = r * Math.sin(a) * sp;
+      fwVel[j + 2] = u * sp;
+      const w = Math.random() < 0.15 ? 1 : 0;
+      fwBase[j] = fwColor.r + (1 - fwColor.r) * w;
+      fwBase[j + 1] = fwColor.g + (1 - fwColor.g) * w;
+      fwBase[j + 2] = fwColor.b + (1 - fwColor.b) * w;
+      fwLife[i] = 1.6 * (0.7 + Math.random() * 0.6);
+      fwMax[i] = fwLife[i];
+    }
+  }
+  function updateFireworks(dt) {
+    const drag = 0.35 ** dt;
+    for (let i = 0; i < FW_MAX; i++) {
+      if (fwLife[i] <= 0) continue;
+      fwLife[i] -= dt;
+      const j = i * 3;
+      fwVel[j] *= drag;
+      // 画像の下（-y）へ落ちる
+      fwVel[j + 1] = fwVel[j + 1] * drag - 0.25 * dt;
+      fwVel[j + 2] *= drag;
+      fwPos[j] += fwVel[j] * dt;
+      fwPos[j + 1] += fwVel[j + 1] * dt;
+      fwPos[j + 2] += fwVel[j + 2] * dt;
+      const f = fwLife[i] > 0 ? (fwLife[i] / fwMax[i]) ** 1.4 : 0;
+      fwCol[j] = fwBase[j] * f;
+      fwCol[j + 1] = fwBase[j + 1] * f;
+      fwCol[j + 2] = fwBase[j + 2] * f;
+      if (fwLife[i] <= 0) fwPos[j + 2] = PARK;
+    }
+    fwGeo.attributes.position.needsUpdate = true;
+    fwGeo.attributes.color.needsUpdate = true;
+  }
+  const fireworkTimers = [];
+  let nextFirework = 0;
+  function startFireworks(time) {
+    if (!config.features.fireworks) return;
+    // 見つけたときに 3 発、見えている間は 4 秒ごとに 1 発（決定 28）
+    for (let k = 0; k < 3; k++) fireworkTimers.push(setTimeout(firework, 200 + k * 450));
+    nextFirework = time + FIREWORK_INTERVAL;
+  }
+  function stopFireworks() {
+    for (const t of fireworkTimers.splice(0)) clearTimeout(t);
+  }
+
+  // ---------- 見つけた・見失った ----------
+  let found = false;
+  let started = false;
+  let clock = 0;
+
+  function showPart(part, time) {
+    part.shown = true;
+    part.appearAt = time;
+    part.place.holder.visible = true;
+  }
+
+  function onFound() {
+    if (found) return;
+    found = true;
+    anchor.visible = true;
+    $('guide')?.setAttribute('hidden', '');
+    for (const part of parts) {
+      if (!part.waiting) showPart(part, clock);
+      else part.place.holder.visible = false;
+    }
+    for (const part of parts) {
+      const el = part.media;
+      if (!el) continue;
+      // 初めて見つけたときは頭から、見失った後は止めた所から流す（終わった動画は流し直さない）
+      if (!started || el.dataset.resume === '1') play(el);
+      el.dataset.resume = '';
+    }
+    started = true;
+    startFireworks(clock);
+  }
+
+  function onLost() {
+    if (!found) return;
+    found = false;
+    anchor.visible = false;
+    $('guide')?.removeAttribute('hidden');
+    for (const el of media) {
+      if (!el.paused) {
+        el.pause();
+        el.dataset.resume = '1';
+      }
+    }
+    stopFireworks();
+  }
+
+  function setupAfterVideo() {
+    if (!videoPart) return;
+    const waiting = parts.filter((p) => p.waiting);
+    if (waiting.length === 0) return;
+    const reveal = () => {
+      for (const part of waiting) {
+        part.waiting = false;
+        if (found) showPart(part, clock);
+      }
+    };
+    if (preview) {
+      // プレビューは動画をくり返すので ended が来ない。1 回流し終えたころに出す
+      videoPart.media.addEventListener(
+        'loadedmetadata',
+        () => setTimeout(reveal, (videoPart.media.duration || 0) * 1000),
+        { once: true },
+      );
+    } else videoPart.media.addEventListener('ended', reveal, { once: true });
+  }
+
+  // ---------- 毎フレーム ----------
+  const worldScale = new THREE.Vector3();
+  function animate(dt) {
+    clock += dt;
+    for (const part of parts) {
+      if (!part.shown) continue;
+      const p = Math.min(1, (clock - part.appearAt) / APPEAR_SECONDS);
+      const { appear } = part.spec;
+      const holder = part.place.holder;
+      const z = part.spec.fitImage ? 0.002 : part.spec.z;
+      if (appear === 'pop' && !reduceMotion) {
+        // 画像の面から飛び出す
+        holder.scale.setScalar(Math.max(0.001, easeOutBack(p)));
+        holder.position.z = z * p;
+      } else {
+        holder.scale.setScalar(1);
+        holder.position.z = z;
+      }
+      const opacity = appear === 'fade' && !reduceMotion ? p : 1;
+      for (const m of part.materials) m.opacity = m.userData.baseOpacity * opacity;
+      part.update?.(dt, clock);
+    }
+    if (found && config.features.fireworks && clock >= nextFirework) {
+      firework();
+      nextFirework = clock + FIREWORK_INTERVAL;
+    }
+    updateFireworks(dt);
+    if (ambient && anchor.visible) ambient.update(dt);
+    anchor.getWorldScale(worldScale);
+    for (const { material, base, scale } of pointMaterials)
+      material.size = base * scale * worldScale.x;
+  }
+
+  // ---------- タップ（リンク） ----------
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  $('gl').addEventListener('click', (e) => {
+    if (!anchor.visible) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    pointer.set(
+      ((e.clientX - r.left) / r.width) * 2 - 1,
+      -((e.clientY - r.top) / r.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(clickable, false)[0];
+    if (!hit?.uv) return;
+    const v = 1 - hit.uv.y;
+    const button = hit.object.userData.buttons.find((b) => v >= b.top && v <= b.bottom);
+    if (button) window.open(button.url, '_blank', 'noopener');
+  });
+
+  // ---------- 組み立て ----------
+  let frame = null;
+  let props = null;
+  function buildParts() {
+    for (const spec of config.parts) {
+      addPart(spec, (part, place) => {
+        if (spec.type === 'video') buildVideo(spec, part, place, aspectOfImage);
+        else if (spec.type === 'image') buildImage(spec, part, place);
+        else if (spec.type === 'shape') buildShape(spec, part, place);
+        else if (spec.type === 'text') buildText(spec, part, place);
+        else if (spec.type === 'card')
+          buildCard(spec, part, place).catch((err) => console.warn(err));
+        else if (spec.type === 'character') buildCharacter(spec, part, place);
+        else if (spec.type === 'link') buildLink(spec, part, place);
+      });
+    }
+    setupAfterVideo();
+  }
+
+  function resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    const xr = $('xr');
+    if (xr) {
+      xr.width = Math.round(w * (window.devicePixelRatio || 1));
+      xr.height = Math.round(h * (window.devicePixelRatio || 1));
+    }
+  }
+  window.addEventListener('resize', resize);
+
+  function showError(message) {
+    document.body.classList.add('it-error');
+    $('guide')?.setAttribute('hidden', '');
+    note.textContent = message;
+  }
+
+  let targetData = null;
+  async function loadTarget() {
+    const res = await fetch('./target.json');
+    if (!res.ok) throw new Error(`target.json: ${res.status}`);
+    targetData = await res.json();
+    props = targetData.properties;
+    frame = imageFrame(props);
+  }
+
+  // ---------- プレビュー（机に置いた画像） ----------
+  async function startPreview() {
+    document.body.classList.add('desk');
+    $('start').style.display = 'none';
+    resize();
+    try {
+      await loadTarget();
+    } catch (err) {
+      console.error(err);
+      showError(MESSAGES.load);
+      return;
+    }
+    // 画像の面（image フレームの xy）を机（水平）に寝かせる。画像の下の辺が手前
+    anchor.rotation.x = -Math.PI / 2;
+    anchor.visible = true;
+    new THREE.TextureLoader().load(config.target.file, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const paper = board(
+        new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }),
+        frame.aspect,
+      );
+      paper.position.z = -0.001;
+      anchor.add(paper);
+    });
+    // 認識に使う範囲の枠
+    const crop = cropFrame(props);
+    const outline = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(crop.x - crop.w / 2, crop.y - crop.h / 2, 0.001),
+        new THREE.Vector3(crop.x + crop.w / 2, crop.y - crop.h / 2, 0.001),
+        new THREE.Vector3(crop.x + crop.w / 2, crop.y + crop.h / 2, 0.001),
+        new THREE.Vector3(crop.x - crop.w / 2, crop.y + crop.h / 2, 0.001),
+      ]),
+      new THREE.LineDashedMaterial({ color: 0x2ec4b6, dashSize: 0.03, gapSize: 0.02 }),
+    );
+    outline.computeLineDistances();
+    anchor.add(outline);
+    buildParts();
+    onFound();
+
+    // ドラッグで回り込む（画像の中心のまわりを回る）
+    let azimuth = 0;
+    let elevation = 50 * DEG;
+    let distance = 2.3;
+    function place() {
+      camera.position.set(
+        distance * Math.cos(elevation) * Math.sin(azimuth),
+        distance * Math.sin(elevation),
+        distance * Math.cos(elevation) * Math.cos(azimuth),
+      );
+      camera.lookAt(0, 0.15, 0);
+    }
+    place();
+    const gl = $('gl');
+    let drag = null;
+    gl.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY };
+      gl.setPointerCapture(e.pointerId);
+    });
+    gl.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      azimuth -= (e.clientX - drag.x) * 0.008;
+      elevation = Math.min(85 * DEG, Math.max(8 * DEG, elevation + (e.clientY - drag.y) * 0.006));
+      drag = { x: e.clientX, y: e.clientY };
+      place();
+    });
+    gl.addEventListener('pointerup', () => {
+      drag = null;
+    });
+    gl.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        distance = Math.min(4, Math.max(0.8, distance * (1 + e.deltaY * 0.001)));
+        place();
+      },
+      { passive: false },
+    );
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      animate(dt);
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  if (preview) {
+    startPreview().catch((err) => console.error(err));
+    return;
+  }
+
+  // ---------- AR（エンジン） ----------
+  function loadEngine() {
+    return new Promise((resolve, reject) => {
+      // xr.js は XR8 を作り、data-preload-chunks の slam で xr-tracking.js（画像の認識）を読み終えてから
+      // xrloaded を出す
+      window.addEventListener('xrloaded', () => resolve(window.XR8), { once: true });
+      const script = document.createElement('script');
+      script.src = './xr.js';
+      script.setAttribute('data-preload-chunks', 'slam');
+      script.onerror = () => reject(new Error('xr.js を読み込めませんでした'));
+      document.head.append(script);
+    });
+  }
+
+  /** 動画・声は、ボタンを押した操作の中で一度再生して止め、認識したときに音つきで流せるようにする */
+  function unlockMedia() {
+    for (const el of media) {
+      el.muted = !soundOn;
+      el.play()
+        .then(() => {
+          if (!found) {
+            el.pause();
+            el.currentTime = 0;
+          }
+        })
+        .catch((err) => console.warn(err));
+    }
+  }
+
+  function webglAvailable() {
+    const c = document.createElement('canvas');
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+  }
+
+  /** 画像の写り（エンジンの位置・向き・縮尺）から、image フレームを画像全体に合わせる */
+  const poseMatrix = new THREE.Matrix4();
+  const posePosition = new THREE.Vector3();
+  const poseRotation = new THREE.Quaternion();
+  const poseScale = new THREE.Vector3();
+  const offset = new THREE.Vector3();
+  function placeAnchor(detail) {
+    const { left, top, width: cw, height: ch, originalWidth, originalHeight, isRotated } = props;
+    const s = detail.scale;
+    posePosition.set(detail.position.x, detail.position.y, detail.position.z);
+    poseRotation.set(detail.rotation.x, detail.rotation.y, detail.rotation.z, detail.rotation.w);
+    poseMatrix.compose(posePosition, poseRotation, poseScale.set(s, s, s));
+    // エンジンの縮尺は認識の範囲の高さが 1。範囲の中心から画像全体の中心へずらす（エンジンの three.js 用の
+    // 処理と同じ計算）
+    const dx = (originalWidth / 2 - (left + cw / 2)) / ch;
+    const dy = (-originalHeight / 2 - (-top - ch / 2)) / ch;
+    offset.set(isRotated ? -dy : dx, isRotated ? dx : dy, 0).applyMatrix4(poseMatrix);
+    anchor.position.copy(offset);
+    anchor.quaternion.copy(poseRotation);
+    anchor.scale.setScalar((s * (isRotated ? originalHeight : originalWidth)) / ch);
+  }
+
+  /**
+   * エンジンに描く大きさとカメラの初めの位置を渡す。渡さないとエンジンのカメラの内部パラメータが決まらず
+   * （intrinsics が NaN）、画像の向きを誤って求める
+   */
+  function tellCamera(XR8, width, height) {
+    XR8.XrController.updateCameraProjectionMatrix({
+      origin: camera.position,
+      facing: camera.quaternion,
+      cam: {
+        pixelRectWidth: width,
+        pixelRectHeight: height,
+        nearClipPlane: camera.near,
+        farClipPlane: camera.far,
+      },
+    });
+  }
+
+  /** 動画の大きさから縦の画角を見積もる（エンジンが内部パラメータを返さないとき） */
+  function estimateFov(videoWidth, videoHeight) {
+    const w = Math.max(videoWidth, videoHeight);
+    const h = Math.min(videoWidth, videoHeight);
+    const diagonal = Math.hypot(w, h);
+    return (2 * Math.atan((w / diagonal) * Math.tan((73 * DEG) / 2))) / DEG;
+  }
+
+  async function start() {
+    const btn = $('go');
+    btn.disabled = true;
+    unlockMedia();
+    $('start').style.display = 'none';
+    resize();
+    if (targetData === null) {
+      showError(MESSAGES.load);
+      return;
+    }
+    if (!webglAvailable()) {
+      showError(MESSAGES.unsupported);
+      return;
+    }
+    let XR8;
+    try {
+      XR8 = await loadEngine();
+    } catch (err) {
+      console.error(err);
+      showError(MESSAGES.unsupported);
+      return;
+    }
+    // 傾きセンサーは使わない（画像だけを追う）。エンジンがカメラの準備の中で求める許可を、出さずに通す
+    for (const E of [window.DeviceMotionEvent, window.DeviceOrientationEvent]) {
+      if (E && typeof E.requestPermission === 'function') {
+        E.requestPermission = () => Promise.resolve('granted');
+      }
+    }
+    let cameraReady = false;
+    try {
+      XR8.XrController.configure({ imageTargetData: [targetData], disableWorldTracking: true });
+      XR8.addCameraPipelineModules([
+        XR8.GlTextureRenderer.pipelineModule(),
+        XR8.XrController.pipelineModule(),
+        {
+          name: 'image-tracking',
+          onStart: ({ videoWidth, videoHeight, canvasWidth, canvasHeight }) => {
+            camera.fov = estimateFov(videoWidth, videoHeight);
+            camera.updateProjectionMatrix();
+            tellCamera(XR8, canvasWidth, canvasHeight);
+          },
+          onCanvasSizeChange: ({ canvasWidth, canvasHeight }) => {
+            tellCamera(XR8, canvasWidth, canvasHeight);
+          },
+          onCameraStatusChange: ({ status }) => {
+            if (status === 'hasVideo') {
+              cameraReady = true;
+              $('guide')?.removeAttribute('hidden');
+            }
+            if (status === 'failed' || status === 'denied') showError(MESSAGES.camera);
+          },
+          onException: (err) => {
+            console.error(err);
+            if (!cameraReady) showError(MESSAGES.unsupported);
+          },
+          onUpdate: ({ processCpuResult }) => {
+            const reality = processCpuResult?.reality;
+            if (!reality?.position || !reality?.rotation) return;
+            camera.position.set(reality.position.x, reality.position.y, reality.position.z);
+            camera.quaternion.set(
+              reality.rotation.x,
+              reality.rotation.y,
+              reality.rotation.z,
+              reality.rotation.w,
+            );
+            const m = reality.intrinsics;
+            if (Array.isArray(m) && m.length === 16 && m.every(Number.isFinite) && m[5] > 0) {
+              camera.projectionMatrix.fromArray(m);
+              camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+            }
+          },
+          onRender: () => {
+            const now = performance.now();
+            animate(Math.min(0.05, (now - lastRender) / 1000));
+            lastRender = now;
+            renderer.render(scene, camera);
+          },
+          listeners: [
+            {
+              event: 'reality.imagefound',
+              process: ({ detail }) => {
+                placeAnchor(detail);
+                onFound();
+              },
+            },
+            { event: 'reality.imageupdated', process: ({ detail }) => placeAnchor(detail) },
+            { event: 'reality.imagelost', process: () => onLost() },
+          ],
+        },
+      ]);
+      // 既定ではスマホ・ヘッドセットだけで動く。PC のカメラでも、かざして確かめられるようにする
+      XR8.run({ canvas: $('xr'), allowedDevices: XR8.XrConfig.device().ANY });
+    } catch (err) {
+      console.error(err);
+      showError(MESSAGES.unsupported);
+    }
+  }
+  let lastRender = performance.now();
+
+  $('go').addEventListener('click', () => {
+    start().catch((err) => {
+      console.error(err);
+      showError(MESSAGES.unsupported);
+    });
+  });
+  // ページの HTML では押せない状態で出し、認識用のデータと部品の準備ができてから押せるようにする
+  // （画像全体に重ねる動画は、画像の縦横の比を知ってから作る）
+  loadTarget()
+    .then(() => {
+      buildParts();
+      $('go').disabled = false;
+    })
+    .catch((err) => {
+      // 開始ボタンを押したときに理由を出す（LP の上には案内を出す場所が無い）
+      console.error(err);
+      $('go').disabled = false;
+    });
+}

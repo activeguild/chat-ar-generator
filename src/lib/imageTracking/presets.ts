@@ -41,7 +41,7 @@ export const IMAGE_TRACKING_PRESETS: ImageTrackingPreset[] = [
     examples:
       'シマネジェットフェスのポスター AR、Elysian Brewery のハロウィンの箱 AR、テートの作品 AR など',
     parts:
-      '3D の形 2〜4 個と文字 1 つ（appear pop・tilt 90・z 0.1〜0.4）。透過 PNG の画像の部品を立ち上がらせてもよい',
+      '3D の形 2〜4 個と文字 1 つ（appear pop・z 0.1〜0.4。tilt は見る向きに合わせる）。透過 PNG の画像の部品を立ち上がらせてもよい',
     features: {
       fireworks: false,
       ambient: { type: 'sparkle', colors: ['#FFF4C2', '#9FE7FF'], amount: 'normal' },
@@ -68,7 +68,7 @@ export const IMAGE_TRACKING_PRESETS: ImageTrackingPreset[] = [
     examples:
       '鎌倉殿の13人「しゃべる肖像画ポスター」、きのこの山・たけのこの里の AR メッセージ、TIME 誌の表紙 AR など',
     parts:
-      'キャラクター 1 つ（appear pop・tilt 90）。素材は透過 PNG（吹き出し 1〜3 個と声の MP3）か、グリーンバックの MP4',
+      'キャラクター 1 つ（appear pop。tilt は見る向きに合わせる）。素材は透過 PNG（吹き出し 1〜3 個と声の MP3）か、グリーンバックの MP4',
     features: { fireworks: false, ambient: { type: 'none' } },
     ui: { sound: 'bottom' },
     note: '素材を聞いてから、透過 PNG なら ask_user（purpose: "lp"）、MP4 なら purpose: "video"、声は purpose: "audio" で頼む',
