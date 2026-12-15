@@ -191,8 +191,10 @@ export function startImageTracking(THREE, config) {
   function play(el) {
     el.play().catch((err) => {
       console.warn(err);
-      // 動画を流せないと ended が来ない。動画の後に出すリンクなどが出ないままにならないよう、すぐに出す
-      if (el === videoPart?.media) revealAfterVideo?.();
+      // 動画を流せない（自動再生を断られた・形式に対応していない）と ended が来ない。動画の後に出すリンクなどが
+      // 出ないままにならないよう、すぐに出す。AbortError は見失って止めただけなので出さない
+      const cannotPlay = err?.name === 'NotAllowedError' || err?.name === 'NotSupportedError';
+      if (cannotPlay && el === videoPart?.media) revealAfterVideo?.();
     });
   }
   $('snd')?.addEventListener('click', () => {
@@ -1007,16 +1009,19 @@ void main() {
     place();
     const gl = $('gl');
     let drag = null;
+    let downAt = null;
     let moved = 0;
     gl.addEventListener('pointerdown', (e) => {
       drag = { x: e.clientX, y: e.clientY };
+      downAt = { x: e.clientX, y: e.clientY };
       moved = 0;
       dragged = false;
       gl.setPointerCapture(e.pointerId);
     });
     gl.addEventListener('pointermove', (e) => {
       if (!drag) return;
-      moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
+      // 押した位置からいちばん離れた距離（指の揺れは行き来するので、足し合わせない）
+      moved = Math.max(moved, Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y));
       azimuth -= (e.clientX - drag.x) * 0.008;
       elevation = Math.min(85 * DEG, Math.max(8 * DEG, elevation + (e.clientY - drag.y) * 0.006));
       drag = { x: e.clientX, y: e.clientY };
@@ -1024,8 +1029,8 @@ void main() {
     });
     gl.addEventListener('pointerup', () => {
       drag = null;
-      // 指の小さな揺れはタップとして扱う
-      dragged = moved > 6;
+      // 指の小さな揺れはタップとして扱う（タッチの揺れはよく 8〜10 px ほどある）
+      dragged = moved > 10;
     });
     gl.addEventListener(
       'wheel',
