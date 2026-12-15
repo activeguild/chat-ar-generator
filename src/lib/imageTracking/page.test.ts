@@ -31,6 +31,11 @@ describe('renderImageTrackingPage', () => {
     expect(embedded(doc)).toEqual(itConfig);
   });
 
+  it('ライセンス・クレジットの表記は画面に出さない（ライセンスは 8thwall-licenses.txt で配る）', () => {
+    const html = renderImageTrackingPage(itConfig);
+    expect(html).not.toMatch(/licen|8th ?wall|powered by/i);
+  });
+
   it('音のボタンは設定の場所（上・下）に出し、none なら出さない', () => {
     const bottom = parse(renderImageTrackingPage(itConfig));
     expect(bottom.querySelector('.hud-bottom #snd')?.textContent).toBe('音あり');
