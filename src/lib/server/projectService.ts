@@ -404,5 +404,6 @@ export const defaultPaths = (cwd: string) => ({
   root: cwd,
   runtimeDir: join(cwd, 'runtime'),
   threeDir: join(cwd, 'node_modules', 'three', 'build'),
-  engineDir: join(cwd, 'node_modules', '@j1ngzoue', '8thwall-react-three-fiber', '8thwall'),
+  // エンジンは非公開のリポジトリにあり CI から取れないので、必要な 2 ファイルだけを同梱している（vendor/8thwall/README.md）
+  engineDir: join(cwd, 'vendor', '8thwall'),
 });

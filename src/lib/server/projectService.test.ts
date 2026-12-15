@@ -101,7 +101,7 @@ describe('defaultPaths', () => {
       root: '/app',
       runtimeDir: '/app/runtime',
       threeDir: '/app/node_modules/three/build',
-      engineDir: '/app/node_modules/@j1ngzoue/8thwall-react-three-fiber/8thwall',
+      engineDir: '/app/vendor/8thwall',
     });
   });
 });
