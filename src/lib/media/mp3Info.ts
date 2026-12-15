@@ -45,7 +45,7 @@ const MAX_GAP = 64 * 1024;
 
 /**
  * from から MAX_GAP の範囲で、最初のフレームの位置。無ければ from（フレームが無いものとして数える）。
- * 読み飛ばした後に見つけたものは、次のフレームが続く（かファイルが終わる）ときだけ認める（ほかの形式の中の偶然の並びを除く）
+ * 読み飛ばした後に見つけたものは、次のフレームが続くときだけ認める（ほかの形式の中の偶然の並びを除く）
  */
 function firstFrame(data: Buffer, from: number): number {
   if (readFrame(data, from) !== null) return from;
@@ -53,8 +53,7 @@ function firstFrame(data: Buffer, from: number): number {
   for (let offset = from + 1; offset < end; offset++) {
     const frame = readFrame(data, offset);
     if (frame === null) continue;
-    const next = offset + frame.length;
-    if (next >= data.length || readFrame(data, next) !== null) return offset;
+    if (readFrame(data, offset + frame.length) !== null) return offset;
   }
   return from;
 }

@@ -79,6 +79,9 @@ describe('mp3Seconds', () => {
       Buffer.alloc(1000, 1),
     ]);
     expect(mp3Seconds(fake)).toBeNull();
+    // 終わりの近くの偶然の並びは、フレームがファイルの外まで続いて確かめられないので認めない
+    const nearEnd = Buffer.concat([Buffer.alloc(3000, 1), frame(1, 9, 0).subarray(0, 100)]);
+    expect(mp3Seconds(nearEnd)).toBeNull();
   });
 
   it('MP3 でないもの（フレームが 1 つも無い・Layer III でない・表に無い値）は null', () => {

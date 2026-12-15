@@ -740,7 +740,8 @@ void main() {
     }
     for (const part of parts) {
       const el = part.media;
-      if (!el) continue;
+      // 動画の後に出す部品の声・動画は、出すときに頭から流す（隠れている間に流すと、出たときには終わっている）
+      if (!el || part.waiting) continue;
       // 初めて見つけたときは頭から、見失った後は止めた所から流す（終わった動画は流し直さない）
       if (!started || el.dataset.resume === '1') play(el);
       el.dataset.resume = '';
@@ -770,7 +771,14 @@ void main() {
     const reveal = () => {
       for (const part of waiting) {
         part.waiting = false;
-        if (found) showPart(part, clock);
+        const el = part.media;
+        if (found) {
+          showPart(part, clock);
+          if (el) play(el);
+        } else if (el) {
+          // 見失っている間に出すことになったら、次に見つけたときに流す
+          el.dataset.resume = '1';
+        }
       }
     };
     if (preview) {
