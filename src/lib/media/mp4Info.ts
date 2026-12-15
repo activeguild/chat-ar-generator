@@ -1,5 +1,6 @@
 export type Mp4Info = {
-  seconds: number;
+  /** 長さ（秒）。断片に分けた MP4 で長さをどこにも持たないものは null（断片をすべて足すまで分からない） */
+  seconds: number | null;
   /** 最初の映像のトラック。codec は stsd の最初の項目の種類（H.264 は avc1 / avc3） */
   video: { codec: string; width: number; height: number } | null;
 };
@@ -108,8 +109,7 @@ export function mp4Info(data: Buffer): Mp4Info | null {
   const mvex = inside.find((b) => b.type === 'mvex');
   // 断片に分けた MP4 は mvhd の長さを 0 にすることがある。そのときだけ mehd を読む
   const units = mvex === undefined || length.units > 0 ? length.units : fragmentedUnits(data, mvex);
-  if (units === null) return null;
-  const seconds = units / length.timescale;
+  const seconds = units === null ? null : units / length.timescale;
   const video =
     inside
       .filter((b) => b.type === 'trak')

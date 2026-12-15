@@ -1083,6 +1083,16 @@ describe('projectService（画像トラッキング）', () => {
       expect((await service.upload(id, mp3File(60.45), 'toolu_card')).ok).toBe(true);
     });
 
+    it('長さの分からない fragmented MP4（mvhd が 0 で mehd が無い）は、長さを読めないと伝えて断る', async () => {
+      const id = await asked('video');
+      const fragmented = mp4File(0, 'avc1', 0, true);
+      expect(await service.upload(id, fragmented, 'toolu_card')).toEqual({
+        ok: false,
+        status: 400,
+        error: '動画の長さを読み取れませんでした。書き出し直した MP4 にしてください',
+      });
+    });
+
     it('MOV（ftyp が qt）は方式の文で断る', async () => {
       const id = await asked('video');
       const reject = { ok: false, status: 400, error: '動画は映像が H.264 の MP4 にしてください' };

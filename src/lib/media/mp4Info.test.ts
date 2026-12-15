@@ -92,7 +92,7 @@ describe('mp4Info', () => {
     expect(mp4Info(file)).toEqual({ seconds: 5, video: null });
   });
 
-  it('fragmented MP4 は mvhd の長さが 0 なら mehd を使い、どちらにも長さが無いものは null', () => {
+  it('fragmented MP4 は mvhd の長さが 0 なら mehd を使い、どちらにも長さが無いものは長さを null にする', () => {
     const mehd = (duration: number) => {
       const b = Buffer.alloc(8);
       b.writeUInt32BE(duration, 4);
@@ -116,7 +116,11 @@ describe('mp4Info', () => {
       ftyp(),
       box('moov', mvhd(1000, 0), trak('vide', 'avc1'), box('mvex', box('trex', Buffer.alloc(24)))),
     ]);
-    expect(mp4Info(noMehd)).toBeNull();
+    // H.264 の MP4 としては読めるので、長さだけを「分からない」（null）にする（理由を分けて伝えるため）
+    expect(mp4Info(noMehd)).toEqual({
+      seconds: null,
+      video: { codec: 'avc1', width: 1280, height: 720 },
+    });
     // mehd は任意。mvhd に長さがあれば、それを使う（画面の録画・DASH の書き出しなど）
     const mvhdLength = Buffer.concat([
       ftyp(),
@@ -132,7 +136,7 @@ describe('mp4Info', () => {
       ftyp(),
       box('moov', mvhd(1000, 0), trak('vide', 'avc1'), box('mvex', box('mehd', Buffer.alloc(4)))),
     ]);
-    expect(mp4Info(shortMehd)).toBeNull();
+    expect(mp4Info(shortMehd)?.seconds).toBeNull();
   });
 
   it('MP4 でないもの・moov や mvhd の無いもの・壊れたボックスは null', () => {

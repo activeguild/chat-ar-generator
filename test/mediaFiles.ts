@@ -10,8 +10,11 @@ function box(type: string, ...content: Buffer[]): Buffer {
   return Buffer.concat([head, body]);
 }
 
-/** 長さ seconds の MP4。codec は映像の符号化方式（avc1 = H.264、hvc1 = HEVC）。pad で大きさを足す */
-export function mp4File(seconds: number, codec = 'avc1', pad = 0): Buffer {
+/**
+ * 長さ seconds の MP4。codec は映像の符号化方式（avc1 = H.264、hvc1 = HEVC）。pad で大きさを足す。
+ * fragmented なら断片に分けた形（mvex を持ち、mehd は無い）にする
+ */
+export function mp4File(seconds: number, codec = 'avc1', pad = 0, fragmented = false): Buffer {
   const mvhd = Buffer.alloc(20);
   mvhd.writeUInt32BE(1000, 12);
   mvhd.writeUInt32BE(Math.round(seconds * 1000), 16);
@@ -30,7 +33,12 @@ export function mp4File(seconds: number, codec = 'avc1', pad = 0): Buffer {
   );
   return Buffer.concat([
     box('ftyp', Buffer.from('isom\0\0\0\0isomavc1', 'ascii')),
-    box('moov', box('mvhd', mvhd), trak),
+    box(
+      'moov',
+      box('mvhd', mvhd),
+      trak,
+      ...(fragmented ? [box('mvex', box('trex', Buffer.alloc(24)))] : []),
+    ),
     box('mdat', Buffer.alloc(pad)),
   ]);
 }
