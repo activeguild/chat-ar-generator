@@ -137,6 +137,8 @@ export function startImageTracking(THREE, config) {
     console.error(err);
     const refuse = () => {
       $('start').style.display = 'none';
+      const snd = $('snd');
+      if (snd) snd.style.display = 'none';
       showError(MESSAGES.unsupported);
     };
     if (preview) {
@@ -281,7 +283,8 @@ export function startImageTracking(THREE, config) {
       // （奥行きは残すので、画像の裏にある紙吹雪などは隠れたまま）
       material.polygonOffset = true;
       material.polygonOffsetFactor = 1;
-      material.polygonOffsetUnits = 1;
+      // 正面から見ると傾きの分が 0 になるので、units で数段ずらす（1 段だと同じ面の部品とちらつく）
+      material.polygonOffsetUnits = 4;
       // 部品の材質はどれも半透明として後から描かれ、中心の遠い順に並ぶ。面に寝かせた部品が先に描かれると、
       // その透明な所（文字の板の地・角丸の外）が奥行きを残して動画に穴を開けるので、動画を先に描く
       const screen = board(material, aspectOfImage());
@@ -947,8 +950,12 @@ void main() {
         new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }),
         frame.aspect,
       );
-      // 画像に貼る動画は奥行きを少し奥にずらして描くので、近すぎると机の画像が透けて縞になる
-      paper.position.z = -0.01;
+      paper.position.z = -0.001;
+      // 画像に貼る動画も奥行きを奥にずらすので、机の画像はそれより大きくずらして必ず下にする
+      // （z の差だけでは、描く大きさ・遠さによって机が透けて縞になる）
+      paper.material.polygonOffset = true;
+      paper.material.polygonOffsetFactor = 4;
+      paper.material.polygonOffsetUnits = 16;
       anchor.add(paper);
     });
     // 認識に使う範囲の枠
