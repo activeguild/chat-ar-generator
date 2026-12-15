@@ -127,6 +127,16 @@ export function startImageTracking(THREE, config) {
     editor?.mode === 'scene' ||
     new URLSearchParams(window.location.search).get('mode') === 'experience';
 
+  if (!preview && !webglAvailable()) {
+    // WebGL が無いと WebGLRenderer の作成が例外になり、開始ボタンの準備まで届かない。押したら理由を出す
+    $('go').addEventListener('click', () => {
+      $('start').style.display = 'none';
+      showError(MESSAGES.unsupported);
+    });
+    $('go').disabled = false;
+    return;
+  }
+
   // ---------- 3D の基本 ----------
   const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -257,7 +267,11 @@ export function startImageTracking(THREE, config) {
       place.holder.position.set(0, 0, 0.002);
       place.holder.children[0].rotation.x = 0;
       place.body.scale.setScalar(1);
-      place.body.add(board(material, aspectOfImage()));
+      // 画像の面に置いたほかの部品・プレビューの枠と同じ高さにあっても隠さないよう、先に描いて奥行きを残さない
+      material.depthWrite = false;
+      const screen = board(material, aspectOfImage());
+      screen.renderOrder = -1;
+      place.body.add(screen);
       return;
     }
     video.addEventListener(
@@ -919,6 +933,8 @@ void main() {
         frame.aspect,
       );
       paper.position.z = -0.001;
+      // 画像に重ねる動画（奥行きを残さずに先に描く）より前に描き、動画の上に出ないようにする
+      paper.renderOrder = -2;
       anchor.add(paper);
     });
     // 認識に使う範囲の枠
@@ -930,8 +946,16 @@ void main() {
         new THREE.Vector3(crop.x + crop.w / 2, crop.y + crop.h / 2, 0.001),
         new THREE.Vector3(crop.x - crop.w / 2, crop.y + crop.h / 2, 0.001),
       ]),
-      new THREE.LineDashedMaterial({ color: 0x2ec4b6, dashSize: 0.03, gapSize: 0.02 }),
+      // 部品の材質は登場の動きのために半透明として描かれ、不透明のものより後になる。枠も同じ順に入れ、
+      // 画像に重ねる動画より後に描く（動画は奥行きを残さないので、枠は隠れない）
+      new THREE.LineDashedMaterial({
+        color: 0x2ec4b6,
+        dashSize: 0.03,
+        gapSize: 0.02,
+        transparent: true,
+      }),
     );
+    outline.renderOrder = 1;
     outline.computeLineDistances();
     anchor.add(outline);
     buildParts();
@@ -1096,10 +1120,6 @@ void main() {
     resize();
     if (targetData === null) {
       showError(MESSAGES.load);
-      return;
-    }
-    if (!webglAvailable()) {
-      showError(MESSAGES.unsupported);
       return;
     }
     let XR8;
