@@ -81,6 +81,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     // 設定の例が指す画像は、アップロード済みにしておく
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 }],
     media: [],
+    typedTexts: [],
     backend: 'api',
     usage: EMPTY_USAGE,
     sessionId: null,
@@ -257,6 +258,8 @@ describe('runTurn', () => {
       { kind: 'user', text: '夜 / 星も' },
       { kind: 'assistant', text: 'いいですね' },
     ]);
+    // リンクに使える URL を数えるため、自由記述に打った文だけを残す（選択肢のラベルは Claude が書いたもの）
+    expect(result.typedTexts).toEqual(['星も']);
   });
 
   it('まとめた質問への回答は、質問ごとの「見出し: 答え」の行で返す', async () => {
@@ -313,6 +316,7 @@ describe('runTurn', () => {
       { kind: 'assistant', text: 'いいですね' },
     ]);
     expect(result.pendingQuestion).toBeNull();
+    expect(result.typedTexts).toEqual(['子ども向け']);
   });
 
   it('まとめた質問への全部空欄・形の違う回答は受け付けない', async () => {
@@ -395,6 +399,7 @@ describe('runTurn', () => {
     ]);
     expect(result.timeline[0]).toMatchObject({ kind: 'question', answer: '森の中にしたい' });
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '森の中にしたい' });
+    expect(result.typedTexts).toEqual(['森の中にしたい']);
   });
 
   it('日本語を含まない発言（英語の段取りのメモ）は画面に出さない（決定 130）', async () => {

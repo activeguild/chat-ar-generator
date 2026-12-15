@@ -236,12 +236,13 @@ describe('画像のカード', () => {
   it('「使わない」の選択肢は用途で文を変え、値は同じ', () => {
     expect(skipOption('lp')).toEqual(SKIP_IMAGE);
     expect(skipOption('background')).toEqual(SKIP_IMAGE);
-    expect(skipOption('target')).toEqual(SKIP_IMAGE);
+    // かざす画像は画像トラッキングに欠かせないので、使わない選択を出さない
+    expect(skipOption('target')).toBeNull();
     expect(skipOption('video')).toEqual({ label: '動画を使わない', value: 'skip' });
     expect(skipOption('audio')).toEqual({ label: '声を使わない', value: 'skip' });
     const card: Question = {
       ...question,
-      options: [skipOption('video')],
+      options: [{ label: '動画を使わない', value: 'skip' }],
       allowText: false,
       image: true,
     };

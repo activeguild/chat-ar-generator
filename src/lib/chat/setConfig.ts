@@ -15,19 +15,18 @@ const wrong = (errors: string[]) => `設定に誤りがあります:\n${errors.j
 
 /**
  * 形の決まりを通った設定が、プロジェクトの素材と会話に合うかを確かめる（アップロード済みか・用途の上限・
- * リンクの URL がユーザーの発言にあるか）。問題なければ null、あれば Claude（または編集画面）に返す文
+ * リンクの URL をユーザーが自分で打ったか）。問題なければ null、あれば Claude（または編集画面）に返す文
  */
 export function configError(
   config: ArConfig,
-  record: Pick<ProjectRecord, 'uploads' | 'media' | 'timeline'>,
+  record: Pick<ProjectRecord, 'uploads' | 'media' | 'typedTexts'>,
 ): string | null {
   if (!isImageTracking(config)) {
     const errors = checkImages(config, record.uploads);
     return errors.length === 0 ? null : wrong(errors);
   }
-  const userTexts = record.timeline.flatMap((t) => (t.kind === 'user' ? [t.text] : []));
   const errors = [
-    ...unknownUrlErrors(config, userTexts),
+    ...unknownUrlErrors(config, record.typedTexts),
     ...checkImageTrackingAssets(config, record.uploads, record.media),
   ];
   return errors.length === 0 ? null : wrong(errors);

@@ -1064,6 +1064,33 @@ describe('projectService（画像トラッキング）', () => {
       expect((await service.upload(id, exact, 'toolu_card')).ok).toBe(true);
     });
 
+    it('長さは秒に丸めて 60 秒以下なら受け付ける（スマホで 1:00 と出る 60.02 秒などを通す）', async () => {
+      const id = await asked('video');
+      const reject = (error: string) => ({ ok: false, status: 400, error });
+      expect(await service.upload(id, mp4File(60.5), 'toolu_card')).toEqual(
+        reject('動画は 60 秒以下にしてください'),
+      );
+      const ok = await service.upload(id, mp4File(60.499), 'toolu_card');
+      expect(ok.ok && ok.value.project.media[0]).toMatchObject({
+        file: 'video-1.mp4',
+        seconds: 60.499,
+      });
+    });
+
+    it('声も秒に丸めて 60 秒以下なら受け付ける', async () => {
+      const id = await asked('audio');
+      expect((await service.upload(id, mp3File(60.6), 'toolu_card')).ok).toBe(false);
+      expect((await service.upload(id, mp3File(60.45), 'toolu_card')).ok).toBe(true);
+    });
+
+    it('MOV（ftyp が qt）は方式の文で断る', async () => {
+      const id = await asked('video');
+      const reject = { ok: false, status: 400, error: '動画は映像が H.264 の MP4 にしてください' };
+      const mov = mp4File(10);
+      mov.write('qt  ', 8, 'ascii');
+      expect(await service.upload(id, mov, 'toolu_card')).toEqual(reject);
+    });
+
     it('大きすぎる・長すぎる・H.264 でない・MP4 でない動画は保存しない', async () => {
       const id = await asked('video');
       const reject = (error: string) => ({ ok: false, status: 400, error });
@@ -1138,6 +1165,52 @@ describe('projectService（画像トラッキング）', () => {
         status: 409,
         error: '編集画面では AR の種類を変えられません。開き直してください',
       });
+    });
+
+    it('ユーザーが打っていない URL のリンクは、編集の確定でも断り、書き出さない', async () => {
+      const id = await publishedItWithLink();
+      const project = await service.get(id);
+      const config = project.ok ? project.value.config : null;
+      const before = await readFile(join(service.outputDir(id), 'index.html'), 'utf8');
+      const edited = {
+        ...config,
+        parts: [
+          ...((config as { parts: unknown[] }).parts ?? []),
+          {
+            type: 'link',
+            label: '公式',
+            url: 'https://example.com/',
+            color: '#000000',
+            textColor: '#FFFFFF',
+            x: 0,
+            y: -0.6,
+            z: 0,
+            size: 0.4,
+            tilt: 0,
+            appear: 'fade',
+          },
+        ],
+      };
+      const result = await service.edit(id, { target: 'lp', baseVersion: 1, config: edited });
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.status).toBe(400);
+      expect(!result.ok && result.error).toContain(
+        'リンクの URL はユーザーが書いたものだけを使えます（https://example.com/ はユーザーの発言にありません',
+      );
+      expect(await readFile(join(service.outputDir(id), 'index.html'), 'utf8')).toBe(before);
+    });
+
+    it('画像トラッキングの「3D の編集」は断る（3D の手の編集は次の段階）', async () => {
+      const id = await publishedItWithLink();
+      const project = await service.get(id);
+      const config = project.ok ? project.value.config : null;
+      expect(await service.edit(id, { target: 'scene', baseVersion: 1, config })).toEqual({
+        ok: false,
+        status: 400,
+        error: 'この AR では 3D を手で編集できません',
+      });
+      const after = await service.get(id);
+      expect(after.ok && after.value.publishedVersion).toBe(1);
     });
   });
 

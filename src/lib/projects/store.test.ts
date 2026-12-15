@@ -56,6 +56,7 @@ describe('createProjectStore', () => {
       sessionId: null,
       retryPrompt: null,
       sendStart: null,
+      typedTexts: [],
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -353,7 +354,8 @@ describe('createProjectStore', () => {
   it('使用量の無い（この機能より前に作った）プロジェクトは、使用量 0 として読み込む', async () => {
     const store = createProjectStore(root);
     const p = await store.create('claude-code');
-    const { usage: _u, ...old } = p;
+    // ユーザーが打った文の記録も無い形で書く（画像トラッキングより前に作ったプロジェクト）
+    const { usage: _u, typedTexts: _t, ...old } = p;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
     expect(await store.get(p.id)).toEqual(p);
   });
@@ -469,7 +471,7 @@ describe('createProjectStore', () => {
 });
 
 describe('toData', () => {
-  it('Claude に送る会話の生データを外す', async () => {
+  it('Claude に送る会話の生データを外す（ユーザーが打った文の記録も画面に渡さない）', async () => {
     const store = createProjectStore(root);
     const p = await store.create('api');
     const view = toData({
@@ -483,6 +485,7 @@ describe('toData', () => {
     expect(view).not.toHaveProperty('sessionId');
     expect(view).not.toHaveProperty('retryPrompt');
     expect(view).not.toHaveProperty('sendStart');
+    expect(view).not.toHaveProperty('typedTexts');
     expect(view).toEqual({
       id: p.id,
       createdAt: p.createdAt,

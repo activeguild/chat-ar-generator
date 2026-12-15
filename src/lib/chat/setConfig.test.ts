@@ -16,9 +16,9 @@ const target: UploadedImage = {
   target: { features: 900 },
 };
 const video: UploadedMedia = { file: 'video-1.mp4', kind: 'video', bytes: 1000, seconds: 30 };
-const said = { kind: 'user', text: 'リンクは https://example.com/product です' } as const;
+const said = 'リンクは https://example.com/product です';
 const { arType: _, ...itInput } = itConfig;
-const itRecord = () => projectRecord({ uploads: [target], media: [video], timeline: [said] });
+const itRecord = () => projectRecord({ uploads: [target], media: [video], typedTexts: [said] });
 
 describe('setConfig（set_image_tracking_config）', () => {
   it('確かめて arType を付けて書き出し、設定・題名・版を進める', async () => {
@@ -47,7 +47,7 @@ describe('setConfig（set_image_tracking_config）', () => {
     expect(bad.ok).toBe(false);
     expect(bad.text).toMatch(/^設定に誤りがあります:\nparts/);
     const noVideo = await setConfig(
-      { ...itRecord(), media: [], timeline: [] },
+      { ...itRecord(), media: [], typedTexts: [] },
       SET_IMAGE_TRACKING_CONFIG,
       itInput,
       publish,
@@ -58,6 +58,14 @@ describe('setConfig（set_image_tracking_config）', () => {
     });
     expect(publish).not.toHaveBeenCalled();
     expect(record.publishedVersion).toBe(0);
+    // 選択肢を押した回答（会話の吹き出し）に URL があっても、ユーザーが自分で打った文でなければ使えない
+    const pressed = await setConfig(
+      { ...itRecord(), typedTexts: [], timeline: [{ kind: 'user', text: said }] },
+      SET_IMAGE_TRACKING_CONFIG,
+      itInput,
+      publish,
+    );
+    expect(pressed.text).toContain('https://example.com/product はユーザーの発言にありません');
   });
 
   it('オブジェクトでない入力も誤りとして返す', async () => {

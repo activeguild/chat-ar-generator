@@ -29,6 +29,7 @@ export function UploadCard({ question, disabled, onFile, onSkip }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const purpose = cardPurpose(question);
   const noun = NOUN[purpose];
+  const skip = skipOption(purpose);
   return (
     <section className={styles.card} aria-label={`${noun}の依頼`} aria-busy={disabled}>
       <p className={styles.text}>{question.text}</p>
@@ -49,9 +50,11 @@ export function UploadCard({ question, disabled, onFile, onSkip }: Props) {
         <Button disabled={disabled} onClick={() => fileRef.current?.click()}>
           {noun}を選ぶ
         </Button>
-        <Button variant="secondary" disabled={disabled} onClick={onSkip}>
-          {skipOption(purpose).label}
-        </Button>
+        {skip !== null && (
+          <Button variant="secondary" disabled={disabled} onClick={onSkip}>
+            {skip.label}
+          </Button>
+        )}
       </div>
     </section>
   );

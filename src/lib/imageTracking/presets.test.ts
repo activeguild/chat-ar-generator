@@ -27,15 +27,29 @@ describe('IMAGE_TRACKING_PRESETS', () => {
 });
 
 describe('imageTrackingPresetGuide', () => {
-  it('プリセットごとに値・名前・種類・目的・事例・初期値・補足を並べる', () => {
+  it('プリセットごとに値・名前・種類・目的・初期値・補足を並べ、元にした事例の名前は入れない', () => {
     const guide = imageTrackingPresetGuide();
     const poster = IMAGE_TRACKING_PRESETS[0];
     expect(guide).toContain(`- moviePoster（動くポスター・画像トラッキング）: ${poster?.purpose}`);
-    expect(guide).toContain(`  - 元にした事例: ${poster?.examples}`);
+    // 知らせなければ書きようがない（事例の名前を出さない決まりを、指示に頼らずに担保する）
+    expect(guide).not.toContain('元にした事例');
+    for (const name of [
+      '1917',
+      'Patrick',
+      'シマネ',
+      'Elysian',
+      'テート',
+      '日経',
+      '鎌倉殿',
+      'きのこ',
+      'TIME',
+    ]) {
+      expect(guide).not.toContain(name);
+    }
     expect(guide).toContain(`ui {"sound":"bottom"}`);
     expect(guide).toContain('  - 動画は ask_user（image: true・purpose: "video"）で頼む');
     // 補足の無いプリセットは補足の行を出さない
     const popOut = guide.split('\n- ').find((s) => s.startsWith('popOut'));
-    expect(popOut?.split('\n')).toHaveLength(3);
+    expect(popOut?.split('\n')).toHaveLength(2);
   });
 });

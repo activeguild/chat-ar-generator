@@ -5,7 +5,10 @@ export type ImageTrackingPreset = {
   label: string;
   /** 合う目的（Claude が提案の理由に使う） */
   purpose: string;
-  /** 元にした、世の中で運用された画像トラッキングの AR の事例（docs/research/image-tracking-cases.md） */
+  /**
+   * 元にした、世の中で運用された画像トラッキングの AR の事例（docs/research/image-tracking-cases.md）。
+   * 開発の記録で、Claude には渡さない（渡すとユーザーに見える文に名前が出ることがある）
+   */
   examples: string;
   /** 部品の初期の構成（Claude に伝える出発点。素材の名前は会話で決める） */
   parts: string;
@@ -80,7 +83,6 @@ export function imageTrackingPresetGuide(): string {
   return IMAGE_TRACKING_PRESETS.map((p) =>
     [
       `- ${p.id}（${p.label}・画像トラッキング）: ${p.purpose}`,
-      `  - 元にした事例: ${p.examples}`,
       `  - 初期値: parts ${p.parts} / features ${JSON.stringify(p.features)} / ui ${JSON.stringify(p.ui)}`,
       ...(p.note === undefined ? [] : [`  - ${p.note}`]),
     ].join('\n'),

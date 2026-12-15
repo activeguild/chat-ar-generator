@@ -19,6 +19,11 @@ export type ProjectRecord = ProjectData & {
   /** 質問への回答と一緒に返す、同じ返答の中の他のツールの結果 */
   pendingToolResults: BetaToolResultBlockParam[];
   pendingToolUseId: string | null;
+  /**
+   * ユーザーが自分で打った文（チャット欄・自由記述欄）。リンクの URL はここにあるものだけを使わせる（R7。
+   * 選択肢のラベルや吹き出しは Claude が書いたものを含むので数えない）。画面には渡さない
+   */
+  typedTexts: string[];
   /** Claude Code の経路で続ける会話の ID（Claude Code が会話を保存している） */
   sessionId: string | null;
   /** Claude Code の経路で、失敗したときに「再送」で送り直す内容 */
@@ -130,6 +135,8 @@ const ProjectRecordSchema = z.object({
   uploads: z.array(UploadedImageSchema),
   // 動画・声を受け付ける前に作ったプロジェクトは持たないので、空として読み込む
   media: z.array(UploadedMediaSchema).default([]),
+  // 打った文を記録する前に作ったプロジェクトは持たないので、空として読み込む
+  typedTexts: z.array(z.string()).default([]),
   backend: z.enum(['api', 'claude-code']),
   // この機能より前に作ったプロジェクトは使用量を持たないので、0 として読み込む
   usage: UsageSchema.default(EMPTY_USAGE),
@@ -163,6 +170,7 @@ export function toData(record: ProjectRecord): ProjectData {
     sessionId: _s,
     retryPrompt: _p,
     sendStart: _t,
+    typedTexts: _x,
     ...view
   } = record;
   return view;
@@ -232,6 +240,7 @@ export function createProjectStore(root: string) {
         sessionId: null,
         retryPrompt: null,
         sendStart: null,
+        typedTexts: [],
       };
       await write(record);
       return record;

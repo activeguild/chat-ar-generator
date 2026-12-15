@@ -12,7 +12,7 @@ import { LOW_DETAIL_FEATURES } from '../imageTracking/target';
 import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage, UploadedMedia, UploadPurpose } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
-import { type AnswerPart, formatAnswer } from './a2ui';
+import { type AnswerPart, formatAnswer, typedAnswerTexts } from './a2ui';
 import { assistantText, withHiddenReply } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
@@ -191,6 +191,7 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       const text = input.text.trim();
       if (text.length === 0) throw new TurnInputError('メッセージが空です');
       record.timeline.push({ kind: 'user', text });
+      record.typedTexts.push(text);
       // 質問が出ているときの自由な書き込みは、その質問への答えとして渡す
       if (record.pendingToolUseId !== null) return takePending(record, text);
       return [{ type: 'text', text }];
@@ -204,6 +205,7 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       if (!formatted.ok) throw new TurnInputError(formatted.error);
       const answer = formatted.text;
       record.timeline.push({ kind: 'user', text: answer });
+      record.typedTexts.push(...typedAnswerTexts(input));
       return takePending(record, answer);
     }
     case 'upload': {

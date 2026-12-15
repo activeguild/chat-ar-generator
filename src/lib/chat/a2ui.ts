@@ -6,8 +6,12 @@ export const BASIC_CATALOG_ID = 'https://a2ui.org/specification/v1_0/catalogs/ba
 /** 画像のカードの選択肢。答えると formatAnswer がこのラベルを回答にする */
 export const SKIP_IMAGE = { label: '画像を使わない', value: 'skip' } as const;
 
-/** アップロードのカードの「使わない」の選択肢（値は用途によらず SKIP_IMAGE.value） */
-export function skipOption(purpose: UploadPurpose): QuestionOption {
+/**
+ * アップロードのカードの「使わない」の選択肢（値は用途によらず SKIP_IMAGE.value）。
+ * かざす画像は画像トラッキングに欠かせないので null（出さない。用意できなければチャット欄で伝えてもらう）
+ */
+export function skipOption(purpose: UploadPurpose): QuestionOption | null {
+  if (purpose === 'target') return null;
   if (purpose === 'video') return { label: '動画を使わない', value: SKIP_IMAGE.value };
   if (purpose === 'audio') return { label: '声を使わない', value: SKIP_IMAGE.value };
   return { ...SKIP_IMAGE };
@@ -116,6 +120,13 @@ export function buildQuestionMessages(question: Question) {
 export type AnswerPart = { choices: string[]; text: string };
 /** parts はまとめた質問への、質問ごとの回答（1 問の質問では無い） */
 export type Answer = { questionId: string; choices: string[]; text: string; parts?: AnswerPart[] };
+
+/** 回答のうち、ユーザーが自由記述欄に打った文（空のものは除く） */
+export function typedAnswerTexts(answer: { text: string; parts?: AnswerPart[] }): string[] {
+  return [answer.text, ...(answer.parts ?? []).map((p) => p.text)]
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
+}
 
 function answerPartFrom(value: unknown): AnswerPart {
   const { choices, text } = (typeof value === 'object' && value !== null ? value : {}) as Record<

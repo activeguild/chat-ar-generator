@@ -88,6 +88,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     // 設定の例が指す画像は、アップロード済みにしておく
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1 }],
     media: [],
+    typedTexts: [],
     backend: 'claude-code',
     usage: EMPTY_USAGE,
     sessionId: null,
@@ -240,6 +241,8 @@ describe('使用量', () => {
     const result = await runClaudeCodeTurn(before, { kind: 'text', text: '森' }, deps(sdk));
     expect(result.usage).toEqual(tokens(108, 2009, 310, 61));
     expect(before.usage).toEqual(tokens(1, 1, 1, 1));
+    // リンクに使える URL を数えるため、ユーザーが打った文を残す
+    expect(result.typedTexts).toEqual(['森']);
   });
 
   it('1 時間のキャッシュの書き込みも分けて足す', async () => {
@@ -420,6 +423,8 @@ describe('runClaudeCodeTurn', () => {
       { kind: 'user', text: '夜' },
       { kind: 'assistant', text: 'いいですね' },
     ]);
+    // 選択肢を押しただけの回答は、打った文として残さない
+    expect(result.typedTexts).toEqual([]);
   });
 
   it('日本語を含まない返答だけで終わっても、ターンは失敗にしない（決定 130）', async () => {
@@ -617,6 +622,7 @@ describe('runClaudeCodeTurn', () => {
       },
       deps(sdk),
     );
+    expect(result.typedTexts).toEqual(['花火']);
     expect(calls[0]?.prompt).toBe(
       '質問「まず土台を教えてください」への回答:\n用途: イベント\n機能: 花火',
     );

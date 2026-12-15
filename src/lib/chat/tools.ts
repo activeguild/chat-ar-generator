@@ -182,7 +182,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: ASK_USER,
     description:
-      'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、アップロードのカード（「画像を選ぶ」と「画像を使わない」。動画・声のカードでは「動画を選ぶ」「動画を使わない」などになる）になり、回答はアップロードしたファイルの名前か「〜を使わない」で返ってくる（purpose で用途を決める）。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
+      'ユーザーに質問カードを 1 枚出す。画面には質問文・選択肢（ボタン）・自由記述欄・送信ボタンが表示される。questions を渡すと、1 枚のカードに質問を 2〜4 個まとめて出し（まとめた質問）、text はその前置きの文になる。回答は質問ごとに「見出し: 答え」の行で返り、空欄の質問は「お任せ」になる。image を true にすると、アップロードのカード（「画像を選ぶ」と「画像を使わない」。動画・声のカードでは「動画を選ぶ」「動画を使わない」などになる。かざす画像のカードには「使わない」を出さない）になり、回答はアップロードしたファイルの名前か「〜を使わない」で返ってくる（purpose で用途を決める。かざす画像を用意できないときは、ユーザーがチャット欄で伝えてくる）。呼ぶとこの返答は終わり、ユーザーの回答がこのツールの結果として返ってくる。1 回の返答で 1 つだけ呼ぶ。',
     input_schema: {
       type: 'object',
       properties: {
@@ -417,7 +417,7 @@ export const TOOLS: BetaTool[] = [
           items: {
             type: 'object',
             description:
-              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか）/ text（text 1〜30 文字・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文 0〜3 個 各 1〜60 文字。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
+              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか）/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
             properties: {
               type: { type: 'string', enum: [...PART_TYPES] },
               file: { type: 'string' },
@@ -534,8 +534,9 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   if (image === true) {
     // 用途で受け付ける上限が違うので、書き忘れは推し量らずに直させる
     if (purpose === undefined) return null;
-    const skip = [skipOption(purpose)];
-    return { id, text, options: skip, multiple: false, allowText: false, image, purpose };
+    const skip = skipOption(purpose);
+    const options = skip === null ? [] : [skip];
+    return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
   if (!answerable({ options, allowText })) return null;
   return { id, text, options, multiple, allowText, image: false };

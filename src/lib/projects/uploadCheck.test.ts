@@ -28,7 +28,9 @@ describe('clientUploadError', () => {
     expect(clientUploadError(file(50 * MB + 1, 'video/mp4'), 'video')).toBe(
       MEDIA_MESSAGES.videoBytes,
     );
-    expect(clientUploadError(file(1, 'video/quicktime'), 'video')).toBe(MEDIA_MESSAGES.videoBytes);
+    // 種類の違う動画（MOV・WebM）は、大きさではなく方式の文で断る
+    expect(clientUploadError(file(1, 'video/quicktime'), 'video')).toBe(MEDIA_MESSAGES.videoCodec);
+    expect(clientUploadError(file(1, 'video/webm'), 'video')).toBe(MEDIA_MESSAGES.videoCodec);
   });
 
   it('声: MP3 の 5 MB まで', () => {

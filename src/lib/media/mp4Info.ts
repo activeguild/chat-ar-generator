@@ -42,15 +42,30 @@ function path(data: Buffer, parent: Box, types: string[]): Box | undefined {
   return current;
 }
 
-function duration(data: Buffer, mvhd: Box): number | null {
-  const version = data[mvhd.start];
-  const long = version === 1;
+/** 4 バイトか 8 バイト（version 1）の数を読む */
+function readLength(data: Buffer, at: number, long: boolean): number {
+  return long ? Number(data.readBigUInt64BE(at)) : data.readUInt32BE(at);
+}
+
+function duration(data: Buffer, mvhd: Box): { timescale: number; units: number } | null {
+  const long = data[mvhd.start] === 1;
   if (mvhd.end - mvhd.start < (long ? 32 : 20)) return null;
   const timescale = data.readUInt32BE(mvhd.start + (long ? 20 : 12));
-  const units = long
-    ? Number(data.readBigUInt64BE(mvhd.start + 24))
-    : data.readUInt32BE(mvhd.start + 16);
-  return timescale === 0 ? null : units / timescale;
+  return timescale === 0
+    ? null
+    : { timescale, units: readLength(data, mvhd.start + (long ? 24 : 16), long) };
+}
+
+/**
+ * 断片に分けた MP4（mvex を持つ）の長さ（mvhd と同じ単位）。mvhd の長さは 0 になるので mehd を読む。
+ * mehd が無ければ、断片をすべて足すまで長さが分からないので null
+ */
+function fragmentedUnits(data: Buffer, mvex: Box): number | null {
+  const mehd = child(data, mvex, 'mehd');
+  if (mehd === undefined) return null;
+  const long = data[mehd.start] === 1;
+  if (mehd.end - mehd.start < (long ? 12 : 8)) return null;
+  return readLength(data, mehd.start + 4, long);
 }
 
 function videoTrack(data: Buffer, trak: Box): Mp4Info['video'] {
@@ -88,8 +103,12 @@ export function mp4Info(data: Buffer): Mp4Info | null {
   const inside = boxes(data, moov.start, moov.end) ?? [];
   const mvhd = inside.find((b) => b.type === 'mvhd');
   if (mvhd === undefined) return null;
-  const seconds = duration(data, mvhd);
-  if (seconds === null) return null;
+  const length = duration(data, mvhd);
+  if (length === null) return null;
+  const mvex = inside.find((b) => b.type === 'mvex');
+  const units = mvex === undefined ? length.units : fragmentedUnits(data, mvex);
+  if (units === null) return null;
+  const seconds = units / length.timescale;
   const video =
     inside
       .filter((b) => b.type === 'trak')

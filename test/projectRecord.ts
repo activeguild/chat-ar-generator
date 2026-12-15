@@ -18,6 +18,7 @@ export function projectRecord(overrides: Partial<ProjectRecord> = {}): ProjectRe
     needsRetry: false,
     uploads: [],
     media: [],
+    typedTexts: [],
     backend: 'api',
     usage: EMPTY_USAGE,
     sessionId: null,

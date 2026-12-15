@@ -11,6 +11,9 @@ import { createAmbient } from './ambient.js';
 const DEG = Math.PI / 180;
 const FONT = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
 
+/** エンジン（xr.js と、それが読む xr-tracking.js）の準備を待つ長さ */
+const ENGINE_TIMEOUT_MS = 10000;
+
 export const MESSAGES = {
   camera:
     'カメラを使えないため、この AR は体験できません。カメラの使用を許可してから、もう一度開いてください',
@@ -558,13 +561,15 @@ void main() {
         part.figure.scale.set(1 + (1 - hop) * 0.04, 1 - (1 - hop) * 0.04, 1);
       }
       if (bubbles.length === 0) return;
-      talking += dt;
+      // 見失っている間は進めない（見つけ直したら止めた所から続ける。動画・声と同じ）
+      if (found) talking += dt;
       // 声があれば声の長さを吹き出しの数で分け、無ければ 1 つ 3 秒ずつ出す（最後の吹き出しは出したまま）
       const per =
         voice && Number.isFinite(voice.duration) && voice.duration > 0
           ? voice.duration / bubbles.length
           : LINE_SECONDS;
-      const at = voice && !voice.paused ? voice.currentTime : talking;
+      // 声が流れ始めたら声の位置に合わせる（見失って止めている間も、止めた位置のまま）
+      const at = voice && voice.currentTime > 0 ? voice.currentTime : talking;
       const index = Math.min(bubbles.length - 1, Math.floor(at / per));
       bubbles.forEach((b, i) => {
         b.mesh.visible = i === index;
@@ -812,6 +817,10 @@ void main() {
   }
 
   // ---------- タップ（リンク） ----------
+  function shownInScene(object) {
+    for (let o = object; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   $('gl').addEventListener('click', (e) => {
@@ -822,7 +831,8 @@ void main() {
       -((e.clientY - r.top) / r.height) * 2 + 1,
     );
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(clickable, false)[0];
+    // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
+    const hit = raycaster.intersectObjects(clickable, false).find((h) => shownInScene(h.object));
     if (!hit?.uv) return;
     const v = 1 - hit.uv.y;
     const button = hit.object.userData.buttons.find((b) => v >= b.top && v <= b.bottom);
@@ -976,6 +986,12 @@ void main() {
   // ---------- AR（エンジン） ----------
   function loadEngine() {
     return new Promise((resolve, reject) => {
+      // 通信が切れるなどして xrloaded が来ないまま待ち続けないよう、時間で区切る
+      const timer = setTimeout(
+        () => reject(new Error('エンジンの準備が終わりませんでした')),
+        ENGINE_TIMEOUT_MS,
+      );
+      window.addEventListener('xrloaded', () => clearTimeout(timer), { once: true });
       // xr.js は XR8 を作り、data-preload-chunks の slam で xr-tracking.js（画像の認識）を読み終えてから
       // xrloaded を出す
       window.addEventListener('xrloaded', () => resolve(window.XR8), { once: true });
@@ -1072,8 +1088,9 @@ void main() {
     try {
       XR8 = await loadEngine();
     } catch (err) {
+      // エンジンのファイルを読めない・準備が終わらないのは、多くは通信の問題（開き直せば直ることが多い）
       console.error(err);
-      showError(MESSAGES.unsupported);
+      showError(MESSAGES.load);
       return;
     }
     // 傾きセンサーは使わない（画像だけを追う）。エンジンがカメラの準備の中で求める許可を、出さずに通す

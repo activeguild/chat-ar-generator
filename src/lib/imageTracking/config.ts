@@ -85,7 +85,13 @@ const Part = z.discriminatedUnion('type', [
   z
     .object({
       type: z.literal('text'),
-      text: z.string().min(1).max(30),
+      text: z
+        .string()
+        .min(1)
+        .max(30)
+        .refine((value) => !/[\r\n]/.test(value), {
+          message: '文字の部品は 1 行にしてください（改行を入れない）',
+        }),
       color: Color,
       ...placement,
     })
@@ -176,6 +182,9 @@ function characterErrors(part: Extract<ImageTrackingPart, { type: 'character' }>
         `${at}.file: 透過 PNG のキャラクターはアップロードした画像の名前（例 image-1.png）にしてください`,
       );
     }
+    if (part.lines.length === 0) {
+      errors.push(`${at}.lines: 透過 PNG のキャラクターには吹き出しの文を 1〜3 個書いてください`);
+    }
   } else {
     if (!VideoFile.safeParse(part.file).success) {
       errors.push(
@@ -219,7 +228,13 @@ function crossCheck(config: ImageTrackingConfig): string[] {
 
 export function parseImageTrackingConfig(value: unknown): ImageTrackingParseResult {
   const result = ImageTrackingConfigSchema.safeParse(value, { errorMap });
-  if (!result.success) return { ok: false, errors: issueMessages(result.error) };
+  if (!result.success) {
+    // かざす画像は AR の要なので、汎用の「必須です」ではなく何をすればよいかを返す
+    const errors = issueMessages(result.error).map((m) =>
+      m === 'target: 必須です' ? 'target: かざす画像を 1 枚指定してください' : m,
+    );
+    return { ok: false, errors };
+  }
   const errors = crossCheck(result.data);
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config: result.data };

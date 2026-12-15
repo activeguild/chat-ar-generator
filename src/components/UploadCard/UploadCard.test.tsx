@@ -80,10 +80,10 @@ describe('UploadCard', () => {
     expect(screen.getByLabelText('依頼された声')).toHaveAttribute('accept', 'audio/mpeg,audio/mp3');
   });
 
-  it('かざす画像のカードは画像として選ぶ', () => {
-    setup(false, { ...question, purpose: 'target' });
+  it('かざす画像のカードは画像として選び、「画像を使わない」は出さない（かざす画像は欠かせない）', () => {
+    setup(false, { ...question, purpose: 'target', options: [] });
     expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '画像を使わない' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '画像を使わない' })).toBeNull();
     expect(screen.getByLabelText('依頼された画像')).toHaveAttribute(
       'accept',
       'image/jpeg,image/png',

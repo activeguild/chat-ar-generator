@@ -10,6 +10,13 @@ export const MEDIA_LIMITS = {
   seconds: 60,
 } as const;
 
+/**
+ * 長さが上限の内か。秒に丸めて比べる（スマホで「1:00」と表示される動画は、実際には 60.02 秒ほどのことが多い）
+ */
+export function withinSeconds(seconds: number): boolean {
+  return Math.round(seconds) <= MEDIA_LIMITS.seconds;
+}
+
 /** 動画・声を断るときの文言（画面とサーバーで同じ） */
 export const MEDIA_MESSAGES = {
   videoBytes: '動画は MP4 の 50 MB 以下にしてください',
@@ -20,7 +27,10 @@ export const MEDIA_MESSAGES = {
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png'];
 
-const RULES: Record<UploadPurpose, { bytes: number; types: string[]; message: string }> = {
+/** message は大きさを超えたとき、typeMessage は種類が違うとき（無ければ message）の文 */
+type Rule = { bytes: number; types: string[]; message: string; typeMessage?: string };
+
+const RULES: Record<UploadPurpose, Rule> = {
   lp: { bytes: LP_IMAGE_LIMITS.bytes, types: IMAGE_TYPES, message: IMAGE_MESSAGES.lpImage },
   background: { bytes: UPLOAD_LIMITS.bytes, types: IMAGE_TYPES, message: IMAGE_MESSAGES.badImage },
   target: { bytes: UPLOAD_LIMITS.bytes, types: IMAGE_TYPES, message: IMAGE_MESSAGES.badImage },
@@ -28,6 +38,7 @@ const RULES: Record<UploadPurpose, { bytes: number; types: string[]; message: st
     bytes: MEDIA_LIMITS.video.bytes,
     types: ['video/mp4'],
     message: MEDIA_MESSAGES.videoBytes,
+    typeMessage: MEDIA_MESSAGES.videoCodec,
   },
   // Windows の一部のブラウザは MP3 を audio/mp3 と伝える
   audio: {
@@ -51,6 +62,6 @@ export function clientUploadError(
   purpose: UploadPurpose | null,
 ): string | null {
   const rule = RULES[purpose ?? 'background'];
-  const knownBad = file.type !== '' && !rule.types.includes(file.type);
-  return file.size > rule.bytes || knownBad ? rule.message : null;
+  if (file.type !== '' && !rule.types.includes(file.type)) return rule.typeMessage ?? rule.message;
+  return file.size > rule.bytes ? rule.message : null;
 }

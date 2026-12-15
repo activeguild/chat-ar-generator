@@ -34,7 +34,7 @@ import type {
   UploadedMedia,
   UploadPurpose,
 } from '../projects/types';
-import { MEDIA_LIMITS, MEDIA_MESSAGES } from '../projects/uploadCheck';
+import { MEDIA_LIMITS, MEDIA_MESSAGES, withinSeconds } from '../projects/uploadCheck';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -51,6 +51,7 @@ export const SERVICE_MESSAGES = {
   targetSize: 'かざす画像は短辺 480 画素以上・長辺 640〜4096 画素にしてください',
   ...MEDIA_MESSAGES,
   otherType: '編集画面では AR の種類を変えられません。開き直してください',
+  noSceneEdit: 'この AR では 3D を手で編集できません',
 } as const;
 
 // H.264 の映像の印（avc3 はパラメータを映像の中に持つ H.264）
@@ -222,11 +223,11 @@ export function createProjectService(options: ServiceOptions) {
       if (info?.video == null || !H264.has(info.video.codec)) {
         return reject(SERVICE_MESSAGES.videoCodec);
       }
-      if (info.seconds > MEDIA_LIMITS.seconds) return reject(SERVICE_MESSAGES.videoSeconds);
+      if (!withinSeconds(info.seconds)) return reject(SERVICE_MESSAGES.videoSeconds);
       seconds = info.seconds;
     } else {
       const length = data.length <= MEDIA_LIMITS.audio.bytes ? mp3Seconds(data) : null;
-      if (length === null || length > MEDIA_LIMITS.seconds) return reject(SERVICE_MESSAGES.audio);
+      if (length === null || !withinSeconds(length)) return reject(SERVICE_MESSAGES.audio);
       seconds = length;
     }
     const count = record.media.filter((m) => m.kind === kind).length + 1;
@@ -374,6 +375,10 @@ export function createProjectService(options: ServiceOptions) {
         // 編集画面は開いたときの種類の部品しか持たないので、種類の違う設定は古い画面から送られたもの
         if (isImageTracking(config) !== isImageTracking(record.config)) {
           return { ok: false, status: 409, error: SERVICE_MESSAGES.otherType };
+        }
+        // 画像トラッキングの 3D の手の編集は次の段階（R13）。画面は鉛筆を出さないので、届くのは古い画面か直接の呼び出し
+        if (isImageTracking(config) && request.target === 'scene') {
+          return reject(SERVICE_MESSAGES.noSceneEdit);
         }
         const missing = configError(config, record);
         if (missing !== null) return reject(missing);

@@ -65,6 +65,22 @@ describe('mp3Seconds', () => {
     );
   });
 
+  it('ID3v2 のタグの後ろの埋め草（タグの大きさに入っていない 0）と、v2.4 の footer を読み飛ばす', () => {
+    const padded = Buffer.concat([id3(300), Buffer.alloc(2000), repeat(frame(1, 9, 0), 5)]);
+    expect(mp3Seconds(padded)).toBeCloseTo((1152 * 5) / 44100, 6);
+    const footer = id3(100);
+    footer[5] = 0x10;
+    const withFooter = Buffer.concat([footer, Buffer.from('3DI'), Buffer.alloc(7), frame(1, 9, 0)]);
+    expect(mp3Seconds(withFooter)).toBeCloseTo(1152 / 44100, 6);
+    // 埋め草の後ろにたまたま同期の並びがあっても、次のフレームが続かなければ MP3 とみなさない（WAV など）
+    const fake = Buffer.concat([
+      Buffer.from('RIFF\0\0\0\0WAVE'),
+      frame(1, 9, 0).subarray(0, 4),
+      Buffer.alloc(1000, 1),
+    ]);
+    expect(mp3Seconds(fake)).toBeNull();
+  });
+
   it('MP3 でないもの（フレームが 1 つも無い・Layer III でない・表に無い値）は null', () => {
     expect(mp3Seconds(Buffer.from('this is not an mp3 file'))).toBeNull();
     expect(mp3Seconds(Buffer.alloc(0))).toBeNull();

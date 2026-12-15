@@ -96,7 +96,7 @@ describe('parseImageTrackingConfig', () => {
       'target.file: アップロードした画像の名前（例 image-1.jpg）にしてください',
     ]);
     const { target: _t, ...noTarget } = itConfig;
-    expect(errorsOf(noTarget)).toEqual(['target: 必須です']);
+    expect(errorsOf(noTarget)).toEqual(['target: かざす画像を 1 枚指定してください']);
     expect(
       errorsOf(withParts([{ ...itConfig.parts[0], file: 'movie.mov' } as ImageTrackingPart])),
     ).toEqual(['parts.0.file: アップロードした動画の名前（例 video-1.mp4）にしてください']);
@@ -107,7 +107,7 @@ describe('parseImageTrackingConfig', () => {
             type: 'character',
             media: 'image',
             file: 'image-1.png',
-            lines: [],
+            lines: ['やあ'],
             voice: 'a.wav',
             ...at,
           },
@@ -131,7 +131,7 @@ describe('parseImageTrackingConfig', () => {
       type: 'character',
       media: 'image',
       file: 'image-2.png',
-      lines: [],
+      lines: ['やあ'],
       ...at,
     };
     expect(errorsOf(withParts([chara, chara], { ui: { sound: 'none' } }))).toEqual([
@@ -190,7 +190,7 @@ describe('parseImageTrackingConfig', () => {
     expect(
       errorsOf(
         withParts(
-          [{ type: 'character', media: 'image', file: 'video-1.mp4', lines: [], ...at }],
+          [{ type: 'character', media: 'image', file: 'video-1.mp4', lines: ['やあ'], ...at }],
           none,
         ),
       ),
@@ -229,6 +229,25 @@ describe('parseImageTrackingConfig', () => {
         ]),
       ),
     ).toHaveLength(1);
+    // 透過 PNG のキャラクターは吹き出しで話す（声だけ・吹き出し 0 個にはしない）
+    expect(
+      errorsOf(
+        withParts(
+          [{ type: 'character', media: 'image', file: 'image-1.png', lines: [], ...at }],
+          none,
+        ),
+      ),
+    ).toEqual(['parts.0.lines: 透過 PNG のキャラクターには吹き出しの文を 1〜3 個書いてください']);
+  });
+
+  it('文字の部品は 1 行（改行を入れない）', () => {
+    const text = (value: string) =>
+      withParts([{ type: 'text', text: value, color: '#FFFFFF', ...at }]);
+    expect(errorsOf(text('1 行目\n2 行目'))).toEqual([
+      'parts.0.text: 文字の部品は 1 行にしてください（改行を入れない）',
+    ]);
+    expect(errorsOf(text('a\rb'))).toHaveLength(1);
+    expect(errorsOf(text('こんにちは'))).toEqual([]);
   });
 
   it('afterVideo は、くり返さない動画があるときに動画以外の部品にだけ書ける', () => {
@@ -278,7 +297,7 @@ describe('hasSound / linkUrls', () => {
       type: 'character',
       media: 'image',
       file: 'image-2.png',
-      lines: [],
+      lines: ['やあ'],
       ...at,
     };
     expect(hasSound(withParts([chara]))).toBe(false);

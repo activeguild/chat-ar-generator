@@ -6,7 +6,7 @@ import { cardPurpose } from '../ar360/images';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
-import { formatAnswer } from './a2ui';
+import { formatAnswer, typedAnswerTexts } from './a2ui';
 import {
   imageQuestionFor,
   MAX_CALLS_PER_TURN,
@@ -121,6 +121,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       const text = input.text.trim();
       if (text.length === 0) throw new TurnInputError('メッセージが空です');
       record.timeline.push({ kind: 'user', text });
+      record.typedTexts.push(text);
       const question = closeQuestion(record, text);
       return question === null ? text : answerPrompt(question, text);
     }
@@ -133,6 +134,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       if (!formatted.ok) throw new TurnInputError(formatted.error);
       const answer = formatted.text;
       record.timeline.push({ kind: 'user', text: answer });
+      record.typedTexts.push(...typedAnswerTexts(input));
       closeQuestion(record, answer);
       return answerPrompt(question, answer);
     }
