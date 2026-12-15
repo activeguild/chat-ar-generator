@@ -15,7 +15,7 @@ export type ImageTrackingPublishInput = {
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ */
   threeDir: string;
-  /** エンジンの xr.js / xr-tracking.js のあるフォルダ（xr.js が同じフォルダの xr-tracking.js を読む） */
+  /** エンジンの xr.js / xr-tracking.js とライセンス表記のあるフォルダ（xr.js が同じフォルダの xr-tracking.js を読む） */
   engineDir: string;
   /** アップロード（と、そこから作った認識用・案内用の画像）の名前から、保存してある場所を返す */
   assetPath: (file: string) => string;
@@ -35,7 +35,8 @@ export async function publishImageTracking(input: ImageTrackingPublishInput): Pr
       'ambient.js',
     ]);
     await copyFiles(threeDir, staging, ['three.module.js', 'three.core.js']);
-    await copyFiles(engineDir, staging, ['xr.js', 'xr-tracking.js']);
+    // MIT などのライセンスは、エンジンのファイルを配るときに著作権表示とライセンス文を一緒に配ることを求める
+    await copyFiles(engineDir, staging, ['xr.js', 'xr-tracking.js', '8thwall-LICENSES.txt']);
     for (const file of imageTrackingFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }

@@ -26,7 +26,9 @@ beforeEach(async () => {
   for (const name of ['three.module.js', 'three.core.js']) {
     await writeFile(join(dirs.threeDir, name), name);
   }
-  for (const name of ['xr.js', 'xr-tracking.js']) await writeFile(join(dirs.engineDir, name), name);
+  for (const name of ['xr.js', 'xr-tracking.js', '8thwall-LICENSES.txt']) {
+    await writeFile(join(dirs.engineDir, name), name);
+  }
   for (const name of ['image-1.jpg', 'image-1-target.png', 'image-1-guide.png', 'video-1.mp4']) {
     await writeFile(join(assets, name), name);
   }
@@ -48,6 +50,7 @@ describe('publishImageTracking', () => {
       assetPath: (f) => join(assets, f),
     });
     expect((await readdir(outputDir)).sort()).toEqual([
+      '8thwall-LICENSES.txt',
       'ambient.js',
       'ar360.css',
       'image-1-guide.png',
@@ -64,6 +67,9 @@ describe('publishImageTracking', () => {
       'xr.js',
     ]);
     expect(await readFile(join(outputDir, 'xr-tracking.js'), 'utf8')).toBe('xr-tracking.js');
+    expect(await readFile(join(outputDir, '8thwall-LICENSES.txt'), 'utf8')).toBe(
+      '8thwall-LICENSES.txt',
+    );
     expect(await readFile(join(outputDir, 'video-1.mp4'), 'utf8')).toBe('video-1.mp4');
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain(
       '<title>新商品のポスター</title>',
@@ -87,5 +93,33 @@ describe('publishImageTracking', () => {
     ).rejects.toMatchObject({ code: 'ENOENT', path: join(assets, 'video-1.mp4') });
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('新商品のポスター');
     expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+});
+
+describe('同梱したエンジンのライセンス表記（vendor/8thwall/8thwall-LICENSES.txt）', () => {
+  it('エンジン・取得元・中のライブラリの著作権表示とライセンス文、MPL 2.0 の案内が入っている', async () => {
+    const text = await readFile(
+      join(process.cwd(), 'vendor', '8thwall', '8thwall-LICENSES.txt'),
+      'utf8',
+    );
+    for (const notice of [
+      'Copyright 2026 Niantic Spatial, Inc.',
+      'Copyright (c) 2026 j1ngzoue',
+      'Copyright (c) 2017 Julián Díaz (jdiaz5513)',
+      'Copyright (c) 2014 TJ Holowaychuk <tj@vision-media.ca>',
+      'Copyright (c) 2016 Zeit, Inc.',
+      'Copyright 2010 - 2014 Sami Samhuri',
+      'Copyright (c) 2015 Jxck',
+      'Copyright (c) Microsoft Corporation.',
+      'Copyright (c) 2012-2023 Faisal Salman',
+      'Copyright (c) 2010-2016 Robert Kieffer and other contributors',
+      'Copyright 2022 51 Degrees Mobile Experts Limited',
+      'Mozilla Public License, v. 2.0',
+      'https://github.com/8thwall/8thwall',
+    ]) {
+      expect(text).toContain(notice);
+    }
+    expect(text).toContain('Permission is hereby granted, free of charge');
+    expect(text).toContain('Permission to use, copy, modify, and/or distribute this software');
   });
 });
