@@ -14,6 +14,7 @@ import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
 import { imageInfo } from '../images/imageInfo';
+import { targetUpload } from '../imageTracking/assets';
 import { publishImageTracking } from '../imageTracking/publish';
 import { fitsTarget, guideFile, luminanceFile, makeTarget } from '../imageTracking/target';
 import { mp3Seconds } from '../media/mp3Info';
@@ -32,6 +33,7 @@ import type {
   UploadedMedia,
   UploadPurpose,
 } from '../projects/types';
+import { MEDIA_LIMITS, MEDIA_MESSAGES } from '../projects/uploadCheck';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -46,15 +48,10 @@ export const SERVICE_MESSAGES = {
   notPublished: 'まだ設定を書き出していません',
   staleEdit: '編集中に設定が変わりました。開き直してください',
   targetSize: 'かざす画像は短辺 480 画素以上・長辺 640〜4096 画素にしてください',
-  videoBytes: '動画は MP4 の 50 MB 以下にしてください',
-  videoSeconds: '動画は 60 秒以下にしてください',
-  videoCodec: '動画は映像が H.264 の MP4 にしてください',
-  audio: '声は MP3 の 5 MB 以下・60 秒以下にしてください',
+  ...MEDIA_MESSAGES,
   otherType: '編集画面では AR の種類を変えられません。開き直してください',
 } as const;
 
-const MB = 1024 * 1024;
-const MEDIA_LIMITS = { video: { bytes: 50 * MB }, audio: { bytes: 5 * MB }, seconds: 60 } as const;
 // H.264 の映像の印（avc3 はパラメータを映像の中に持つ H.264）
 const H264 = new Set(['avc1', 'avc3']);
 
@@ -146,9 +143,7 @@ export function createProjectService(options: ServiceOptions) {
     };
     return async (config: ArConfig) => {
       if (!isImageTracking(config)) return publishAr360({ ...common, config });
-      const target = uploads.find((u) => u.file === config.target.file);
-      // configError で確かめてから呼ぶので、無いのは呼び出し側の誤り
-      if (target === undefined) throw new Error(`かざす画像 ${config.target.file} がありません`);
+      const target = targetUpload(config, uploads);
       await publishImageTracking({ ...common, config, target, engineDir: options.engineDir });
     };
   }

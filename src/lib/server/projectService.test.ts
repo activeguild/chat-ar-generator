@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
+import { encode as encodeJpeg } from 'jpeg-js';
+import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import { itConfig } from '../../../test/imageTrackingConfig';
@@ -959,6 +961,23 @@ describe('projectService（画像トラッキング）', () => {
       ]);
       expect(sentAnswer(1)).toContain('かざす画像として認識用のデータを作りました');
       expect(sentAnswer(1)).not.toContain('模様が少なく');
+    });
+
+    it('JPEG のかざす画像は .jpg で保存する', async () => {
+      const id = await asked('target');
+      const { data } = PNG.sync.read(pngImage(600, 800, true));
+      const jpeg = encodeJpeg({ data, width: 600, height: 800 }, 90).data;
+      const result = await service.upload(id, jpeg, 'toolu_card');
+      expect(result.ok && result.value.project.uploads[0]).toMatchObject({
+        file: 'image-1.jpg',
+        width: 600,
+        height: 800,
+      });
+      expect((await readdir(assets(id))).sort()).toEqual([
+        'image-1-guide.png',
+        'image-1-target.png',
+        'image-1.jpg',
+      ]);
     });
 
     it('模様の少ない画像も保存し、認識しにくいかもしれないと Claude に伝える（R5）', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import type { Ar360Config } from '../../lib/ar360/config';
+import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
@@ -21,14 +21,14 @@ type Props = {
   projectId: string;
   target: EditTarget;
   /** 編集を始めたときの設定 */
-  config: Ar360Config;
+  config: ArConfig;
   uploads: UploadedImage[];
   /** 確定を送っている間は隠す（編集中の内容は残す） */
   hidden: boolean;
   /** 確定に失敗したときの文言 */
   error: string | null;
   onClose: () => void;
-  onConfirm: (config: Ar360Config) => void;
+  onConfirm: (config: ArConfig) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
 
@@ -69,7 +69,13 @@ export function EditorOverlay({
   const errors = useMemo(() => draftErrors(draft, uploads), [draft, uploads]);
   const changed = !sameConfig(draft, original);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
-  const change = useCallback((next: Ar360Config) => setDraft(next), []);
+  const change = useCallback((next: ArConfig) => setDraft(next), []);
+
+  // 3D の編集は 360 度だけ（画像トラッキングの 3D の手の編集は次の段階。R13）。種類は編集の中で変わらない
+  const scene360 =
+    target === 'scene' && !isImageTracking(draft) && !isImageTracking(original)
+      ? { draft, original }
+      : null;
 
   const close = () => {
     if (changed) setAsking(true);
@@ -117,7 +123,7 @@ export function EditorOverlay({
           )}
           <div className={styles.columns} inert={uploading}>
             <div className={styles.side}>
-              {target === 'lp' ? (
+              {scene360 === null ? (
                 <LpLayers
                   config={draft}
                   uploads={uploads}
@@ -129,14 +135,14 @@ export function EditorOverlay({
                 />
               ) : (
                 <SceneHierarchy
-                  config={draft}
+                  config={scene360.draft}
                   selection={scene}
                   onSelect={setScene}
                   onChange={change}
                 />
               )}
             </div>
-            {target === 'lp' ? (
+            {scene360 === null ? (
               <LpCanvas
                 projectId={projectId}
                 config={draft}
@@ -147,14 +153,14 @@ export function EditorOverlay({
             ) : (
               <SceneView
                 projectId={projectId}
-                config={draft}
+                config={scene360.draft}
                 selection={scene}
                 onSelect={setScene}
                 onChange={change}
               />
             )}
             <div className={styles.side}>
-              {target === 'lp' ? (
+              {scene360 === null ? (
                 <LpInspector
                   config={draft}
                   uploads={uploads}
@@ -165,10 +171,10 @@ export function EditorOverlay({
                 />
               ) : (
                 <SceneInspector
-                  config={draft}
+                  config={scene360.draft}
                   uploads={uploads}
                   errors={errors}
-                  originalBackground={original.background}
+                  originalBackground={scene360.original.background}
                   selection={scene}
                   onChange={change}
                   onUpload={upload}

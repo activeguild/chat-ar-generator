@@ -146,9 +146,7 @@ describe('mp4Info', () => {
       video: { codec: '', width: 0, height: 0 },
     });
     const shortHdlr = box('trak', box('mdia', box('hdlr', Buffer.alloc(4))));
-    expect(
-      mp4Info(Buffer.concat([ftyp(), box('moov', mvhd(1, 3), shortHdlr)]))?.video,
-    ).toBeNull();
+    expect(mp4Info(Buffer.concat([ftyp(), box('moov', mvhd(1, 3), shortHdlr)]))?.video).toBeNull();
     const shortMvhd = box('moov', box('mvhd', Buffer.alloc(8)));
     expect(mp4Info(Buffer.concat([ftyp(), shortMvhd]))).toBeNull();
   });

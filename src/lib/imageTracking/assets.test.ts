@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
-import { checkImageTrackingAssets, imageTrackingFiles } from './assets';
+import { checkImageTrackingAssets, imageTrackingFiles, targetUpload } from './assets';
 import type { ImageTrackingConfig, ImageTrackingPart } from './config';
 
 const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
@@ -126,5 +126,20 @@ describe('checkImageTrackingAssets', () => {
       '動画 video-1.mp4 はアップロードされていません',
       '声 audio-1.mp3 はアップロードされていません',
     ]);
+  });
+});
+
+describe('targetUpload', () => {
+  it('設定が指すかざす画像を返し、無ければ例外にする', () => {
+    const image = {
+      file: 'image-1.jpg',
+      width: 600,
+      height: 800,
+      bytes: 1,
+      target: { features: 300 },
+    };
+    const other = { file: 'image-2.jpg', width: 600, height: 800, bytes: 1 };
+    expect(targetUpload(itConfig, [other, image])).toBe(image);
+    expect(() => targetUpload(itConfig, [other])).toThrow('かざす画像 image-1.jpg がありません');
   });
 });

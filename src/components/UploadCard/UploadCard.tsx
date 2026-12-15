@@ -1,9 +1,12 @@
 'use client';
 
 import { useRef } from 'react';
-import type { Question } from '../../lib/projects/types';
+import { cardPurpose } from '../../lib/ar360/images';
+import { skipOption } from '../../lib/chat/a2ui';
+import type { Question, UploadPurpose } from '../../lib/projects/types';
+import { UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
-import styles from './ImageCard.module.scss';
+import styles from './UploadCard.module.scss';
 
 type Props = {
   question: Question;
@@ -13,18 +16,28 @@ type Props = {
   onSkip: () => void;
 };
 
-/** Claude が画像を頼むカード。画像を選んで送るか、使わないと答える */
-export function ImageCard({ question, disabled, onFile, onSkip }: Props) {
+const NOUN: Record<UploadPurpose, string> = {
+  lp: '画像',
+  background: '画像',
+  target: '画像',
+  video: '動画',
+  audio: '声',
+};
+
+/** Claude が画像・動画・声を頼むカード。ファイルを選んで送るか、使わないと答える */
+export function UploadCard({ question, disabled, onFile, onSkip }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const purpose = cardPurpose(question);
+  const noun = NOUN[purpose];
   return (
-    <section className={styles.card} aria-label="画像の依頼" aria-busy={disabled}>
+    <section className={styles.card} aria-label={`${noun}の依頼`} aria-busy={disabled}>
       <p className={styles.text}>{question.text}</p>
       <input
         ref={fileRef}
         className={styles.file}
         type="file"
-        accept="image/jpeg,image/png"
-        aria-label="依頼された画像"
+        accept={UPLOAD_ACCEPT[purpose]}
+        aria-label={`依頼された${noun}`}
         onChange={(event) => {
           const file = event.target.files?.[0];
           // 同じファイルを選び直しても change が起きるよう、選択を空に戻す
@@ -34,10 +47,10 @@ export function ImageCard({ question, disabled, onFile, onSkip }: Props) {
       />
       <div className={styles.actions}>
         <Button disabled={disabled} onClick={() => fileRef.current?.click()}>
-          画像を選ぶ
+          {noun}を選ぶ
         </Button>
         <Button variant="secondary" disabled={disabled} onClick={onSkip}>
-          画像を使わない
+          {skipOption(purpose).label}
         </Button>
       </div>
     </section>

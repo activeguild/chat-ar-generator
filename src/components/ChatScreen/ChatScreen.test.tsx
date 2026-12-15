@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import { stubItemRects, stubScrollBox } from '../../../test/scrollBox';
 import {
@@ -1282,6 +1283,30 @@ describe('ChatScreen', () => {
       expect(uploadImage).toHaveBeenCalledWith('p1', photo, 'toolu_card');
     });
 
+    it('動画のカードは動画の上限（MP4・50 MB）で確かめ、「動画を使わない」で答えられる', async () => {
+      const video: Question = { ...card, text: '流す動画を選んでください', purpose: 'video' };
+      const videoAsked = project({
+        pendingQuestion: video,
+        timeline: [{ kind: 'question', question: video, answer: null }],
+      });
+      vi.mocked(fetchProject).mockResolvedValue(videoAsked);
+      vi.mocked(uploadImage).mockResolvedValue(videoAsked);
+      render(<ChatScreen projectId="p1" />);
+      const input = await screen.findByLabelText('依頼された動画');
+      expect(screen.getByRole('button', { name: '動画を使わない' })).toBeEnabled();
+      const big = new File(['a'], 'big.mp4', { type: 'video/mp4' });
+      Object.defineProperty(big, 'size', { value: 50 * 1024 * 1024 + 1 });
+      await userEvent.upload(input, big);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        '動画は MP4 の 50 MB 以下にしてください',
+      );
+      expect(uploadImage).not.toHaveBeenCalled();
+      const movie = new File(['a'], 'movie.mp4', { type: 'video/mp4' });
+      Object.defineProperty(movie, 'size', { value: 11 * 1024 * 1024 });
+      await userEvent.upload(input, movie);
+      expect(uploadImage).toHaveBeenCalledWith('p1', movie, 'toolu_card');
+    });
+
     it('返答待ちのあいだはカードを押せない', async () => {
       vi.mocked(fetchProject).mockResolvedValue({ ...asked, waiting: true });
       render(<ChatScreen projectId="p1" />);
@@ -1616,6 +1641,15 @@ describe('ChatScreen', () => {
       // 1 番目は自分の発言、2 番目が AI の返答。stubMatchMedia(true) はどの問い合わせにも一致する
       expect(scroll.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 200, behavior: 'auto' });
       expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline);
+    });
+
+    it('画像トラッキングのプロジェクトでは、LP の鉛筆だけ出す', async () => {
+      stubMatchMedia(true);
+      vi.mocked(fetchProject).mockResolvedValue({ ...published, config: itConfig });
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: 'LP を編集' }));
+      expect(screen.getByRole('dialog', { name: 'LP の編集' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '3D を編集', hidden: true })).toBeNull();
     });
 
     it('3D の鉛筆で 3D の編集画面を開き、閉じるで閉じる', async () => {

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Question } from '../../lib/projects/types';
-import { ImageCard } from './ImageCard';
+import { UploadCard } from './UploadCard';
 
 const question: Question = {
   id: 'toolu_1',
@@ -13,14 +13,14 @@ const question: Question = {
   image: true,
 };
 
-function setup(disabled = false) {
+function setup(disabled = false, card: Question = question) {
   const onFile = vi.fn();
   const onSkip = vi.fn();
-  render(<ImageCard question={question} disabled={disabled} onFile={onFile} onSkip={onSkip} />);
+  render(<UploadCard question={card} disabled={disabled} onFile={onFile} onSkip={onSkip} />);
   return { onFile, onSkip };
 }
 
-describe('ImageCard', () => {
+describe('UploadCard', () => {
   it('依頼の文と「画像を選ぶ」「画像を使わない」を出す', () => {
     setup();
     const card = screen.getByRole('region', { name: '画像の依頼' });
@@ -62,5 +62,31 @@ describe('ImageCard', () => {
     expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '画像を使わない' })).toBeDisabled();
     expect(screen.getByRole('region', { name: '画像の依頼' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('動画・声のカードは、選ぶもの・使わない答え・選べるファイルを用途に合わせる', () => {
+    setup(false, { ...question, text: '流す動画を選んでください', purpose: 'video' });
+    expect(screen.getByRole('region', { name: '動画の依頼' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '動画を選ぶ' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '動画を使わない' })).toBeEnabled();
+    expect(screen.getByLabelText('依頼された動画')).toHaveAttribute('accept', 'video/mp4');
+  });
+
+  it('声のカード', () => {
+    setup(false, { ...question, purpose: 'audio' });
+    expect(screen.getByRole('region', { name: '声の依頼' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '声を選ぶ' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '声を使わない' })).toBeEnabled();
+    expect(screen.getByLabelText('依頼された声')).toHaveAttribute('accept', 'audio/mpeg');
+  });
+
+  it('かざす画像のカードは画像として選ぶ', () => {
+    setup(false, { ...question, purpose: 'target' });
+    expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '画像を使わない' })).toBeEnabled();
+    expect(screen.getByLabelText('依頼された画像')).toHaveAttribute(
+      'accept',
+      'image/jpeg,image/png',
+    );
   });
 });

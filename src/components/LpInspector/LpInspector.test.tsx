@@ -3,13 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
-import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { ArConfig } from '../../lib/ar/config';
+import type { LpBlock } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
 import { LpLayers } from '../LpLayers/LpLayers';
 import { LpInspector } from './LpInspector';
 
-let latest: Ar360Config = editConfig;
+let latest: ArConfig = editConfig;
 
 function Harness({
   initial = editConfig,
@@ -17,12 +19,12 @@ function Harness({
   onUpload = vi.fn(),
   startSelected = null,
 }: {
-  initial?: Ar360Config;
+  initial?: ArConfig;
   uploads?: UploadedImage[];
   onUpload?: (file: File) => Promise<UploadedImage>;
   startSelected?: number | null;
 }) {
-  const [config, setConfig] = useState(initial);
+  const [config, setConfig] = useState<ArConfig>(initial);
   const [selected, setSelected] = useState<number | null>(startSelected);
   latest = config;
   const errors = draftErrors(config, uploads);
@@ -49,7 +51,7 @@ function Harness({
   );
 }
 
-const withBlocks = (blocks: LpBlock[]): Ar360Config => ({
+const withBlocks = (blocks: LpBlock[]): ArConfig => ({
   ...editConfig,
   lp: { ...editConfig.lp, blocks },
 });
@@ -200,6 +202,20 @@ describe('LpInspector', () => {
         (o) => o.textContent,
       ),
     ).toEqual(['四角', '角丸', '丸']);
+  });
+
+  it('背景: 画像トラッキングでは、ぼかしを「かざす画像をぼかす」と呼ぶ', async () => {
+    render(<Harness initial={itConfig} uploads={[]} />);
+    const kind = within(screen.getByRole('group', { name: '全体の見た目' })).getByLabelText('背景');
+    expect([...kind.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      '単色',
+      'グラデーション',
+      'かざす画像をぼかす',
+      '画像',
+    ]);
+    await userEvent.selectOptions(kind, 'blurredPanorama');
+    expect(latest.lp.background).toEqual({ type: 'blurredPanorama' });
+    expect(latest).toMatchObject({ arType: 'imageTracking', target: itConfig.target });
   });
 
   it('背景: 単色・グラデーション・ぼかし・画像を切り替えて、それぞれの項目を直す', async () => {

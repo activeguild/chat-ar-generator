@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
@@ -200,6 +201,16 @@ describe('EditorOverlay', () => {
     expect(props.onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({ layout: { type: 'manual' } }),
     );
+  });
+
+  it('画像トラッキング: LP を画像トラッキングのページで編集する。3D を頼まれても LP の編集を出す', () => {
+    stubMatchMedia(true);
+    setup({ config: itConfig, target: 'scene' });
+    expect(frame().title).toBe('LP のキャンバス');
+    expect(frame().getAttribute('srcdoc')).toContain('<body class="image-tracking">');
+    expect(shown().lp).toEqual(itConfig.lp);
+    expect(screen.getByRole('navigation', { name: '部品の一覧' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '一覧' })).toBeNull();
   });
 
   it('画像のアップロードは渡された関数で送る', async () => {

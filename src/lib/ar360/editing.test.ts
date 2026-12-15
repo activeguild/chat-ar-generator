@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { type Ar360Config, parseAr360Config } from './config';
 import {
   addBlock,
@@ -294,6 +295,29 @@ describe('draftErrors / errorsFor', () => {
     } as Ar360Config;
     expect(draftErrors(missing, uploads)).toEqual([
       '背景の画像 image-9.png はアップロードされていません',
+    ]);
+  });
+
+  it('画像トラッキング: 設定の誤りと LP の画像の誤りを返す（素材はチャットで確かめる）', () => {
+    expect(draftErrors(itConfig, [])).toEqual([]);
+    const bad = {
+      ...itConfig,
+      title: '',
+      lp: {
+        ...itConfig.lp,
+        blocks: [...itConfig.lp.blocks, { type: 'logo', file: 'image-9.png', alt: '' }],
+      },
+    } as typeof itConfig;
+    expect(draftErrors(bad, [])).toEqual(['title: 1 文字以上にしてください']);
+    const missing = {
+      ...itConfig,
+      lp: {
+        ...itConfig.lp,
+        blocks: [...itConfig.lp.blocks, { type: 'logo', file: 'image-2.png', alt: 'ロゴ' }],
+      },
+    } as typeof itConfig;
+    expect(draftErrors(missing, [])).toEqual([
+      'LP の画像 image-2.png はアップロードされていません',
     ]);
   });
 

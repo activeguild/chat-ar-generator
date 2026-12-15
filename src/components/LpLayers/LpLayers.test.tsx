@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
-import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
+import type { ArConfig } from '../../lib/ar/config';
+import type { LpBlock } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
 import { LpInspector } from '../LpInspector/LpInspector';
 import { BLOCK_NAMES, LpLayers } from './LpLayers';
 
-let latest: Ar360Config = editConfig;
+let latest: ArConfig = editConfig;
 let latestSelected: number | null = null;
 
 function Harness({
@@ -18,12 +19,12 @@ function Harness({
   onUpload = vi.fn(),
   startSelected = null,
 }: {
-  initial?: Ar360Config;
+  initial?: ArConfig;
   uploads?: UploadedImage[];
   onUpload?: (file: File) => Promise<UploadedImage>;
   startSelected?: number | null;
 }) {
-  const [config, setConfig] = useState(initial);
+  const [config, setConfig] = useState<ArConfig>(initial);
   const [selected, setSelected] = useState<number | null>(startSelected);
   latest = config;
   latestSelected = selected;
@@ -51,7 +52,7 @@ function Harness({
   );
 }
 
-const withBlocks = (blocks: LpBlock[]): Ar360Config => ({
+const withBlocks = (blocks: LpBlock[]): ArConfig => ({
   ...editConfig,
   lp: { ...editConfig.lp, blocks },
 });

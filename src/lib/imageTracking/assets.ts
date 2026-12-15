@@ -68,3 +68,10 @@ export function checkImageTrackingAssets(
   }
   return errors;
 }
+
+/** 設定が指すかざす画像のアップロード。checkImageTrackingAssets を通した設定で呼ぶので、無いのは呼び出し側の誤り */
+export function targetUpload(config: ImageTrackingConfig, uploads: UploadedImage[]): UploadedImage {
+  const target = uploads.find((u) => u.file === config.target.file);
+  if (target === undefined) throw new Error(`かざす画像 ${config.target.file} がありません`);
+  return target;
+}

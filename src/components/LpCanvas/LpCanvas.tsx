@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Ar360Config } from '../../lib/ar360/config';
+import type { ArConfig } from '../../lib/ar/config';
+import { renderArPage } from '../../lib/ar/page';
 import { moveBlock, setBlockItems, setBlockText } from '../../lib/ar360/editing';
-import { renderAr360Page } from '../../lib/ar360/page';
 import styles from './LpCanvas.module.scss';
 
 type Props = {
   projectId: string;
-  config: Ar360Config;
+  config: ArConfig;
   selected: number | null;
   onSelect: (index: number | null) => void;
-  onChange: (config: Ar360Config) => void;
+  onChange: (config: ArConfig) => void;
 };
 
-type Shown = { config: Ar360Config; selected: number | null; focus: boolean };
+type Shown = { config: ArConfig; selected: number | null; focus: boolean };
 
 const isIndex = (value: unknown, length: number): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
@@ -26,7 +26,7 @@ const isTextList = (value: unknown): value is string[] =>
 export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   // キャンバスで書き換えて作った設定（これに変わったときはページを組み直さない）
-  const typed = useRef<Ar360Config | null>(null);
+  const typed = useRef<ArConfig | null>(null);
   // キャンバスで押して選んだ（組み直したページで、その部品の文字にすぐ入力できるようにする）
   const focusNext = useRef(false);
   const [shown, setShown] = useState<Shown>({ config, selected, focus: false });
@@ -37,7 +37,7 @@ export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Pr
 
   const srcDoc = useMemo(
     () =>
-      renderAr360Page(shown.config, {
+      renderArPage(shown.config, {
         base: `/ar/${projectId}/`,
         mode: 'lp',
         view: null,

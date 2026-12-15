@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
+import type { ArConfig } from '../../lib/ar/config';
+import type { LpBlock } from '../../lib/ar360/config';
 import {
   addBlock,
   errorsFor,
@@ -16,13 +17,13 @@ import { ImagePicker } from '../ImagePicker/ImagePicker';
 import styles from './LpLayers.module.scss';
 
 type Props = {
-  config: Ar360Config;
+  config: ArConfig;
   uploads: UploadedImage[];
   /** 編集中の設定の誤り（draftErrors） */
   errors: string[];
   selected: number | null;
   onSelect: (index: number | null) => void;
-  onChange: (config: Ar360Config) => void;
+  onChange: (config: ArConfig) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
 

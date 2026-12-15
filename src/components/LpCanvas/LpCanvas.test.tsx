@@ -2,16 +2,16 @@ import { act, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
-import type { Ar360Config } from '../../lib/ar360/config';
+import type { ArConfig } from '../../lib/ar/config';
 import { LpCanvas } from './LpCanvas';
 
-let latest: Ar360Config = editConfig;
+let latest: ArConfig = editConfig;
 let latestSelected: number | null = null;
-let setOutside: (config: Ar360Config) => void = () => {};
+let setOutside: (config: ArConfig) => void = () => {};
 let selectOutside: (index: number | null) => void = () => {};
 
-function Harness({ initial = editConfig }: { initial?: Ar360Config }) {
-  const [config, setConfig] = useState(initial);
+function Harness({ initial = editConfig }: { initial?: ArConfig }) {
+  const [config, setConfig] = useState<ArConfig>(initial);
   const [selected, setSelected] = useState<number | null>(null);
   latest = config;
   latestSelected = selected;

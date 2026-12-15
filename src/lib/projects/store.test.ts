@@ -44,6 +44,7 @@ describe('createProjectStore', () => {
       timeline: [],
       needsRetry: false,
       uploads: [],
+      media: [],
       backend: 'claude-code',
       usage: {
         inputTokens: 0,
@@ -493,6 +494,7 @@ describe('toData', () => {
       timeline: [],
       needsRetry: false,
       uploads: [],
+      media: [],
       backend: 'api',
       usage: p.usage,
     });
