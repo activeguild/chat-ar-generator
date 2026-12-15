@@ -41,7 +41,7 @@ Web の事例からは、キャラクターを飛び出させる作り方とし�
 
 ### 参照するエンジン
 
-画像トラッキングは `activeguild/8thwall-react-three-fiber` のエンジン（`8thwall/xr.js`・`8thwall/xr-tracking.js`・`8thwall/resources/`。8th Wall のオープンソースのエンジン、MIT）を使う。8th Wall のサービス自体は 2026 年に終わったが、エンジンは生成ページのフォルダに同梱して自分で配るため影響を受けない。React の部品（`EighthwallCanvas`・`EighthwallCamera`・`ImageTracker`）は使わず、中身の仕組み（カメラの映像とカメラの位置合わせ、`reality.imagefound` / `reality.imagelost` と毎フレームの位置・向き・大きさで中身を画像に合わせる）を素の three.js のランタイムに移す（`ar360-chat-generator.md` の「参照する AR プロジェクトから取り込むもの」と同じ方針。LP・画面の配置は取り込まない）。
+画像トラッキングは `activeguild/8thwall-react-three-fiber` のエンジン（`8thwall/xr.js`・`8thwall/xr-tracking.js`。8th Wall のオープンソースのエンジン、MIT）を使う。使う 2 ファイルは `vendor/8thwall/` に同梱する（決定 45）。8th Wall のサービス自体は 2026 年に終わったが、エンジンは生成ページのフォルダに同梱して自分で配るため影響を受けない。React の部品（`EighthwallCanvas`・`EighthwallCamera`・`ImageTracker`）は使わず、中身の仕組み（カメラの映像とカメラの位置合わせ、`reality.imagefound` / `reality.imagelost` と毎フレームの位置・向き・大きさで中身を画像に合わせる）を素の three.js のランタイムに移す（`ar360-chat-generator.md` の「参照する AR プロジェクトから取り込むもの」と同じ方針。LP・画面の配置は取り込まない）。
 
 かざす画像から作る認識用のデータは、8th Wall の `image-target-cli` が出力するのと同じ形の JSON と、切り出した範囲の白黒画像（480×640。エンジンが読むのはこの画像だけ）を、サーバーが作る。あわせて、かざす案内に出す縮小画像（長辺 512 画素）も作る。
 
