@@ -8,9 +8,9 @@ They do not include the separately licensed 8th Wall SLAM binary (xr-slam.js).
 Source code:
 - The engine, including the WebAssembly part of xr-tracking.js and the C++
   libraries it is built from (see third_party/ in that repository):
-  https://github.com/8thwall/8thwall
+  https://github.com/8thwall/8thwall/tree/ca19df562879772ce77a3a3797384b7de51462f9
 - The 51 Degrees device detection code (MPL 2.0):
-  https://github.com/8thwall/8thwall/blob/main/reality/app/xr/js/src/devices/getRenderer.js
+  https://github.com/8thwall/8thwall/blob/ca19df562879772ce77a3a3797384b7de51462f9/reality/app/xr/js/src/devices/getRenderer.js
 
 ==============================================================================
 8th Wall engine
@@ -275,4 +275,4 @@ You can obtain one at http://mozilla.org/MPL/2.0/.
 This Source Code Form is "Incompatible With Secondary Licenses", as
 defined by the Mozilla Public License, v. 2.0.
 
-Source: https://github.com/8thwall/8thwall/blob/main/reality/app/xr/js/src/devices/getRenderer.js
+Source: https://github.com/8thwall/8thwall/blob/ca19df562879772ce77a3a3797384b7de51462f9/reality/app/xr/js/src/devices/getRenderer.js

@@ -26,7 +26,7 @@ beforeEach(async () => {
   for (const name of ['three.module.js', 'three.core.js']) {
     await writeFile(join(dirs.threeDir, name), name);
   }
-  for (const name of ['xr.js', 'xr-tracking.js', '8thwall-LICENSES.txt']) {
+  for (const name of ['xr.js', 'xr-tracking.js', '8thwall-licenses.txt']) {
     await writeFile(join(dirs.engineDir, name), name);
   }
   for (const name of ['image-1.jpg', 'image-1-target.png', 'image-1-guide.png', 'video-1.mp4']) {
@@ -50,7 +50,7 @@ describe('publishImageTracking', () => {
       assetPath: (f) => join(assets, f),
     });
     expect((await readdir(outputDir)).sort()).toEqual([
-      '8thwall-LICENSES.txt',
+      '8thwall-licenses.txt',
       'ambient.js',
       'ar360.css',
       'image-1-guide.png',
@@ -67,8 +67,8 @@ describe('publishImageTracking', () => {
       'xr.js',
     ]);
     expect(await readFile(join(outputDir, 'xr-tracking.js'), 'utf8')).toBe('xr-tracking.js');
-    expect(await readFile(join(outputDir, '8thwall-LICENSES.txt'), 'utf8')).toBe(
-      '8thwall-LICENSES.txt',
+    expect(await readFile(join(outputDir, '8thwall-licenses.txt'), 'utf8')).toBe(
+      '8thwall-licenses.txt',
     );
     expect(await readFile(join(outputDir, 'video-1.mp4'), 'utf8')).toBe('video-1.mp4');
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain(
@@ -96,10 +96,10 @@ describe('publishImageTracking', () => {
   });
 });
 
-describe('同梱したエンジンのライセンス表記（vendor/8thwall/8thwall-LICENSES.txt）', () => {
+describe('同梱したエンジンのライセンス表記（vendor/8thwall/8thwall-licenses.txt）', () => {
   it('エンジン・取得元・中のライブラリの著作権表示とライセンス文、MPL 2.0 の案内が入っている', async () => {
     const text = await readFile(
-      join(process.cwd(), 'vendor', '8thwall', '8thwall-LICENSES.txt'),
+      join(process.cwd(), 'vendor', '8thwall', '8thwall-licenses.txt'),
       'utf8',
     );
     for (const notice of [

@@ -18,7 +18,7 @@ beforeEach(async () => {
     ['pano.png', 'png'],
     ['pano.jpg', 'jpg'],
     ['image-12.png', 'png12'],
-    ['notes.txt', 'txt'],
+    ['notes.md', 'md'],
     ['three.module.js', 'module'],
     ['a.b-c.js', 'x'],
   ]) {
@@ -73,7 +73,7 @@ describe('readArFile', () => {
     ['ID でない（末尾の / なし）', '/ar/abc'],
     ['無いファイル', `/ar/${ID}/three.core.js`],
     ['無いプロジェクト', '/ar/22222222-2222-4222-8222-222222222222/'],
-    ['知らない種類', `/ar/${ID}/notes.txt`],
+    ['知らない種類', `/ar/${ID}/notes.md`],
     ['フォルダの外', `/ar/${ID}/..`],
     ['エンコードしたフォルダの外', `/ar/${ID}/..%2Fpackage.json`],
     ['下の階層', `/ar/${ID}/a/index.html`],
@@ -100,6 +100,7 @@ describe('readArFile（画像トラッキングの素材）', () => {
     ['audio-2.mp3', 'audio/mpeg'],
     ['target.json', 'application/json; charset=utf-8'],
     ['image-1-guide.png', 'image/png'],
+    ['8thwall-licenses.txt', 'text/plain; charset=utf-8'],
   ])('%s を %s で返す', async (name, type) => {
     await writeFile(join(root, ID, name), 'x');
     expect(await readArFile(root, `/ar/${ID}/${name}`)).toEqual({

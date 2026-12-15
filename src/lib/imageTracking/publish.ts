@@ -36,7 +36,7 @@ export async function publishImageTracking(input: ImageTrackingPublishInput): Pr
     ]);
     await copyFiles(threeDir, staging, ['three.module.js', 'three.core.js']);
     // MIT などのライセンスは、エンジンのファイルを配るときに著作権表示とライセンス文を一緒に配ることを求める
-    await copyFiles(engineDir, staging, ['xr.js', 'xr-tracking.js', '8thwall-LICENSES.txt']);
+    await copyFiles(engineDir, staging, ['xr.js', 'xr-tracking.js', '8thwall-licenses.txt']);
     for (const file of imageTrackingFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }

@@ -11,6 +11,8 @@ const CONTENT_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.mp4': 'video/mp4',
   '.mp3': 'audio/mpeg',
+  // 画像トラッキングのエンジンのライセンス表記。エンジンを配る相手に一緒に届ける
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 // フォルダの外（../ など）を指せないよう、書き出すファイルの名前の形だけを通す
