@@ -986,12 +986,6 @@ void main() {
   // ---------- AR（エンジン） ----------
   function loadEngine() {
     return new Promise((resolve, reject) => {
-      // 通信が切れるなどして xrloaded が来ないまま待ち続けないよう、時間で区切る
-      const timer = setTimeout(
-        () => reject(new Error('エンジンの準備が終わりませんでした')),
-        ENGINE_TIMEOUT_MS,
-      );
-      window.addEventListener('xrloaded', () => clearTimeout(timer), { once: true });
       // xr.js は XR8 を作り、data-preload-chunks の slam で xr-tracking.js（画像の認識）を読み終えてから
       // xrloaded を出す
       window.addEventListener('xrloaded', () => resolve(window.XR8), { once: true });
@@ -1001,6 +995,19 @@ void main() {
       script.onerror = () => reject(new Error('xr.js を読み込めませんでした'));
       document.head.append(script);
     });
+  }
+
+  /** 通信が切れるなどして準備が終わらないまま待ち続けないよう、押してから待つ長さを区切る */
+  function withinTimeout(promise) {
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        setTimeout(
+          () => reject(new Error('エンジンの準備が終わりませんでした')),
+          ENGINE_TIMEOUT_MS,
+        );
+      }),
+    ]);
   }
 
   /** 動画・声は、ボタンを押した操作の中で一度再生して止め、認識したときに音つきで流せるようにする */
@@ -1086,7 +1093,7 @@ void main() {
     }
     let XR8;
     try {
-      XR8 = await loadEngine();
+      XR8 = await withinTimeout(engine);
     } catch (err) {
       // エンジンのファイルを読めない・準備が終わらないのは、多くは通信の問題（開き直せば直ることが多い）
       console.error(err);
@@ -1170,6 +1177,11 @@ void main() {
     }
   }
   let lastRender = performance.now();
+
+  // エンジン（約 5 MB）は LP を見ている間に読み始める。押してから読むと、遅い回線では読み終わる前に
+  // 待つ長さを過ぎてしまう。失敗は押したときに start() が受け取って案内する
+  const engine = loadEngine();
+  engine.catch((err) => console.warn(err));
 
   $('go').addEventListener('click', () => {
     start().catch((err) => {

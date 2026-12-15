@@ -57,7 +57,7 @@ function duration(data: Buffer, mvhd: Box): { timescale: number; units: number }
 }
 
 /**
- * 断片に分けた MP4（mvex を持つ）の長さ（mvhd と同じ単位）。mvhd の長さは 0 になるので mehd を読む。
+ * 断片に分けた MP4（mvex を持つ）で mvhd の長さが 0 のときの長さ（mvhd と同じ単位）。mehd を読む。
  * mehd が無ければ、断片をすべて足すまで長さが分からないので null
  */
 function fragmentedUnits(data: Buffer, mvex: Box): number | null {
@@ -106,7 +106,8 @@ export function mp4Info(data: Buffer): Mp4Info | null {
   const length = duration(data, mvhd);
   if (length === null) return null;
   const mvex = inside.find((b) => b.type === 'mvex');
-  const units = mvex === undefined ? length.units : fragmentedUnits(data, mvex);
+  // 断片に分けた MP4 は mvhd の長さを 0 にすることがある。そのときだけ mehd を読む
+  const units = mvex === undefined || length.units > 0 ? length.units : fragmentedUnits(data, mvex);
   if (units === null) return null;
   const seconds = units / length.timescale;
   const video =
