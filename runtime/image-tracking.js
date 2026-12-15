@@ -135,11 +135,17 @@ export function startImageTracking(THREE, config) {
     // WebGL（three.js は WebGL2 が要る）を作れないと例外になる。開始ボタンの準備より前なので、
     // ここで受け取らないとボタンが押せないまま何も出ない。押したら（プレビューはすぐに）理由を出す
     console.error(err);
-    if (preview) showError(MESSAGES.unsupported);
-    $('go').addEventListener('click', () => {
+    const refuse = () => {
       $('start').style.display = 'none';
       showError(MESSAGES.unsupported);
-    });
+    };
+    if (preview) {
+      // プレビューは LP を出さない（LP は画面全体を覆い、理由の文を隠す）
+      document.body.classList.add('desk');
+      refuse();
+      return;
+    }
+    $('go').addEventListener('click', refuse);
     $('go').disabled = false;
     return;
   }
@@ -276,7 +282,11 @@ export function startImageTracking(THREE, config) {
       material.polygonOffset = true;
       material.polygonOffsetFactor = 1;
       material.polygonOffsetUnits = 1;
-      place.body.add(board(material, aspectOfImage()));
+      // 部品の材質はどれも半透明として後から描かれ、中心の遠い順に並ぶ。面に寝かせた部品が先に描かれると、
+      // その透明な所（文字の板の地・角丸の外）が奥行きを残して動画に穴を開けるので、動画を先に描く
+      const screen = board(material, aspectOfImage());
+      screen.renderOrder = -1;
+      place.body.add(screen);
       return;
     }
     video.addEventListener(
