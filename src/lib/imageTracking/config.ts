@@ -225,13 +225,31 @@ export function parseImageTrackingConfig(value: unknown): ImageTrackingParseResu
   return { ok: true, config: result.data };
 }
 
+// URL に使える文字。そのうち句読点にもなる文字（. , ) など）は、後ろに URL の文字が続くときだけ URL の続きとみなす
+const URL_CHAR = /[A-Za-z0-9\-_~/?#[\]@!$&'()*+,;=%:.]/;
+const URL_BODY = /[A-Za-z0-9\-_~/?#@$&*+=%]/;
+
+function continuesUrl(text: string, at: number): boolean {
+  const next = text[at];
+  if (next === undefined || !URL_CHAR.test(next)) return false;
+  return URL_BODY.test(next) || continuesUrl(text, at + 1);
+}
+
+/** text の中に url が、途中で切られずに（後ろに URL の続きが無い形で）書かれているか */
+function writesUrl(text: string, url: string): boolean {
+  for (let at = text.indexOf(url); at !== -1; at = text.indexOf(url, at + 1)) {
+    if (!continuesUrl(text, at + url.length)) return true;
+  }
+  return false;
+}
+
 /**
  * ユーザーがこの会話で書いていないリンクの URL を、Claude に直させる文にする（R7）。
- * Claude が URL を作り出したり書き換えたりしないことを、指示だけに頼らずここで担保する
+ * Claude が URL を作り出したり書き換えたり（途中で切ったり）しないことを、指示だけに頼らずここで担保する
  */
 export function unknownUrlErrors(config: ImageTrackingConfig, userTexts: string[]): string[] {
   return [...new Set(linkUrls(config))]
-    .filter((url) => !userTexts.some((text) => text.includes(url)))
+    .filter((url) => !userTexts.some((text) => writesUrl(text, url)))
     .map(
       (url) =>
         `リンクの URL はユーザーが書いたものだけを使えます（${url} はユーザーの発言にありません。ユーザーに URL を聞き、書かれたとおりに使ってください）`,

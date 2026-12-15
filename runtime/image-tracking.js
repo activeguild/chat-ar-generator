@@ -892,7 +892,9 @@ void main() {
     // 画像の面（image フレームの xy）を机（水平）に寝かせる。画像の下の辺が手前
     anchor.rotation.x = -Math.PI / 2;
     anchor.visible = true;
-    new THREE.TextureLoader().load(config.target.file, (tex) => {
+    // 元の画像ではなく案内用の縮小画像を貼る。スマホの写真は EXIF で向きを表し、WebGL がそれを当てるかは
+    // ブラウザによって違う（案内用の画像はサーバーが向きを当てて作っている）
+    new THREE.TextureLoader().load(targetData.resources.thumbnailImage, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       const paper = board(
         new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }),

@@ -35,6 +35,8 @@ describe('clientUploadError', () => {
     expect(clientUploadError(file(5 * MB, 'audio/mpeg'), 'audio')).toBeNull();
     expect(clientUploadError(file(5 * MB + 1, 'audio/mpeg'), 'audio')).toBe(MEDIA_MESSAGES.audio);
     expect(clientUploadError(file(1, 'audio/wav'), 'audio')).toBe(MEDIA_MESSAGES.audio);
+    // Windows の一部のブラウザは MP3 を audio/mp3 と伝える
+    expect(clientUploadError(file(1, 'audio/mp3'), 'audio')).toBeNull();
   });
 
   it('種類が分からないファイル（type が空）は大きさだけ見て送る（サーバーが中身で判定する）', () => {
@@ -51,7 +53,7 @@ describe('UPLOAD_ACCEPT', () => {
       background: 'image/jpeg,image/png',
       target: 'image/jpeg,image/png',
       video: 'video/mp4',
-      audio: 'audio/mpeg',
+      audio: 'audio/mpeg,audio/mp3',
     });
   });
 });

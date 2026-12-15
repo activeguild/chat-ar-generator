@@ -14,6 +14,7 @@ import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
 import { imageInfo } from '../images/imageInfo';
+import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
 import { publishImageTracking } from '../imageTracking/publish';
 import { fitsTarget, guideFile, luminanceFile, makeTarget } from '../imageTracking/target';
@@ -189,13 +190,16 @@ export function createProjectService(options: ServiceOptions) {
   ): Promise<ServiceResult<{ image: UploadedImage; uploads: UploadedImage[] }>> {
     const info = data.length <= UPLOAD_LIMITS.bytes ? imageInfo(data) : null;
     if (info === null) return reject(SERVICE_MESSAGES.badImage);
-    if (!fitsTarget(info.width, info.height)) return reject(SERVICE_MESSAGES.targetSize);
+    // 大きさは見たときの向き（EXIF を当てた後）で記録する。書き出しの切り出しもこの大きさで決める
+    const orientation = info.type === 'jpeg' ? jpegOrientation(data) : 1;
+    const { width, height } = orientedSize(info.width, info.height, orientation);
+    if (!fitsTarget(width, height)) return reject(SERVICE_MESSAGES.targetSize);
     const made = makeTarget(data);
     if (made === null) return reject(SERVICE_MESSAGES.badImage);
     const image: UploadedImage = {
       file: `image-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
-      width: info.width,
-      height: info.height,
+      width,
+      height,
       bytes: data.length,
       target: { features: made.features },
     };

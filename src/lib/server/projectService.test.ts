@@ -980,6 +980,23 @@ describe('projectService（画像トラッキング）', () => {
       ]);
     });
 
+    it('スマホの写真（EXIF で 90 度回す JPEG）は、見たときの向きの大きさで記録する', async () => {
+      const id = await asked('target');
+      const { data } = PNG.sync.read(pngImage(800, 600, true));
+      const raw = encodeJpeg({ data, width: 800, height: 600 }, 90).data;
+      // IFD0 に Orientation = 6（90 度右に回して見る）だけを持つ EXIF
+      const tiff = Buffer.from('4d4d002a00000008000101120003000000010006000000000000', 'hex');
+      const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+      const head = Buffer.from([0xff, 0xe1, 0, body.length + 2]);
+      const jpeg = Buffer.concat([raw.subarray(0, 2), head, body, raw.subarray(2)]);
+      const result = await service.upload(id, jpeg, 'toolu_card');
+      expect(result.ok && result.value.project.uploads[0]).toMatchObject({
+        file: 'image-1.jpg',
+        width: 600,
+        height: 800,
+      });
+    });
+
     it('模様の少ない画像も保存し、認識しにくいかもしれないと Claude に伝える（R5）', async () => {
       const id = await asked('target');
       const result = await service.upload(id, pngImage(1000, 1000, false), 'toolu_card');

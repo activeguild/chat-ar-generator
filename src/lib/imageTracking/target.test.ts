@@ -33,6 +33,23 @@ function jpeg(width: number, height: number, paint: Paint): Buffer {
   return encodeJpeg({ width, height, data: rgba(width, height, paint) }, 95).data;
 }
 
+/** JPEG の先頭に、Orientation だけを持つ EXIF の APP1 を入れる */
+function withOrientation(data: Buffer, orientation: number): Buffer {
+  const tiff = Buffer.alloc(26);
+  tiff.write('MM', 0, 'ascii');
+  tiff.writeUInt16BE(42, 2);
+  tiff.writeUInt32BE(8, 4);
+  tiff.writeUInt16BE(1, 8);
+  tiff.writeUInt16BE(0x0112, 10);
+  tiff.writeUInt16BE(3, 12);
+  tiff.writeUInt32BE(1, 14);
+  tiff.writeUInt16BE(orientation, 18);
+  const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const head = Buffer.from([0xff, 0xe1, 0, 0]);
+  head.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([data.subarray(0, 2), head, body, data.subarray(2)]);
+}
+
 const white: Paint = () => [255, 255, 255, 255];
 // 白地に 6 画素の黒い四角を 16 画素おきに並べる（四角の角が特徴点になる）
 const squares: Paint = (x, y) => (x % 16 < 6 && y % 16 < 6 ? [0, 0, 0, 255] : [255, 255, 255, 255]);
@@ -171,6 +188,47 @@ describe('makeTarget', () => {
     // 案内の画像は回さない（体験する人が見る向きのまま）
     expect([guide.width, guide.height]).toEqual([512, 384]);
   });
+
+  // 縦長 480×640 を見たときに、どの 4 分の 1 が黒いか（EXIF の向きを当てた後）
+  const darkQuarters = (luminance: Buffer) => {
+    const image = decode(luminance);
+    const at = (x: number, y: number) => image.data[(y * 480 + x) * 4] as number;
+    const quarters = { tl: at(120, 160), tr: at(360, 160), bl: at(120, 480), br: at(360, 480) };
+    return Object.entries(quarters)
+      .filter(([, v]) => v < 40)
+      .map(([k]) => k);
+  };
+  const SIDES = {
+    top: ['tl', 'tr'],
+    bottom: ['bl', 'br'],
+    left: ['tl', 'bl'],
+    right: ['tr', 'br'],
+  };
+  const leftDark: Paint = (x) => (x < 240 ? [0, 0, 0, 255] : [255, 255, 255, 255]);
+  const landscapeLeftDark: Paint = (x) => (x < 320 ? [0, 0, 0, 255] : [255, 255, 255, 255]);
+  const topDark: Paint = (_x, y) => (y < 320 ? [0, 0, 0, 255] : [255, 255, 255, 255]);
+
+  it.each([
+    // [向き, 保存された画素の大きさ, 塗り方, 見たときの黒い側]
+    [6, 640, 480, landscapeLeftDark, 'top'],
+    [8, 640, 480, landscapeLeftDark, 'bottom'],
+    [5, 640, 480, landscapeLeftDark, 'top'],
+    [7, 640, 480, landscapeLeftDark, 'bottom'],
+    [3, 480, 640, topDark, 'bottom'],
+    [4, 480, 640, topDark, 'bottom'],
+    [2, 480, 640, leftDark, 'right'],
+    [1, 480, 640, leftDark, 'left'],
+  ] as const)(
+    'JPEG の EXIF の向き %i を当ててから作る（スマホの写真は画素を横向きに保存する）',
+    (orientation, w, h, paint, side) => {
+      const made = makeTarget(withOrientation(jpeg(w, h, paint), orientation));
+      expect(made?.crop.isRotated).toBe(false);
+      expect([made?.width, made?.height]).toEqual([480, 640]);
+      expect(darkQuarters(made?.luminance as Buffer)).toEqual(SIDES[side]);
+      const guide = decode(made?.guide as Buffer);
+      expect([guide.width, guide.height]).toEqual([384, 512]);
+    },
+  );
 
   it('透明な部分は白として扱う（印刷物の地の色）', () => {
     const made = makeTarget(png(480, 640, () => [0, 0, 0, 0]));

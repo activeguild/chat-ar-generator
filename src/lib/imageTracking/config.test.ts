@@ -315,4 +315,19 @@ describe('unknownUrlErrors', () => {
       'リンクの URL はユーザーが書いたものだけを使えます（https://example.com/product はユーザーの発言にありません。ユーザーに URL を聞き、書かれたとおりに使ってください）',
     ]);
   });
+
+  it('ユーザーの URL の途中で切ったもの（前の部分だけ）は誤りにする。URL の後ろに続く句読点・日本語は区切り', () => {
+    const cut = (text: string) => unknownUrlErrors(itConfig, [text]).length;
+    expect(cut('https://example.com/products を見て')).toBe(1);
+    expect(cut('https://example.com/product?id=3')).toBe(1);
+    expect(cut('https://example.com/product/')).toBe(1);
+    expect(cut('https://example.com/product#top')).toBe(1);
+    expect(cut('https://example.com/product-2')).toBe(1);
+    expect(cut('https://example.com/productを見て')).toBe(0);
+    expect(cut('（https://example.com/product）')).toBe(0);
+    expect(cut('https://example.com/product.')).toBe(0);
+    expect(cut('https://example.com/product, と https://example.com/a')).toBe(0);
+    // 同じ発言の 2 か所目が URL の終わりなら通す
+    expect(cut('https://example.com/products と https://example.com/product')).toBe(0);
+  });
 });

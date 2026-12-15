@@ -29,7 +29,12 @@ const RULES: Record<UploadPurpose, { bytes: number; types: string[]; message: st
     types: ['video/mp4'],
     message: MEDIA_MESSAGES.videoBytes,
   },
-  audio: { bytes: MEDIA_LIMITS.audio.bytes, types: ['audio/mpeg'], message: MEDIA_MESSAGES.audio },
+  // Windows の一部のブラウザは MP3 を audio/mp3 と伝える
+  audio: {
+    bytes: MEDIA_LIMITS.audio.bytes,
+    types: ['audio/mpeg', 'audio/mp3'],
+    message: MEDIA_MESSAGES.audio,
+  },
 };
 
 /** ファイルを選ぶ欄の accept */

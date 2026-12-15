@@ -77,7 +77,7 @@ describe('UploadCard', () => {
     expect(screen.getByRole('region', { name: '声の依頼' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '声を選ぶ' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '声を使わない' })).toBeEnabled();
-    expect(screen.getByLabelText('依頼された声')).toHaveAttribute('accept', 'audio/mpeg');
+    expect(screen.getByLabelText('依頼された声')).toHaveAttribute('accept', 'audio/mpeg,audio/mp3');
   });
 
   it('かざす画像のカードは画像として選ぶ', () => {
