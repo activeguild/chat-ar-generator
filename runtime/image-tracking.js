@@ -127,8 +127,15 @@ export function startImageTracking(THREE, config) {
     editor?.mode === 'scene' ||
     new URLSearchParams(window.location.search).get('mode') === 'experience';
 
-  if (!preview && !webglAvailable()) {
-    // WebGL が無いと WebGLRenderer の作成が例外になり、開始ボタンの準備まで届かない。押したら理由を出す
+  // ---------- 3D の基本 ----------
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
+  } catch (err) {
+    // WebGL（three.js は WebGL2 が要る）を作れないと例外になる。開始ボタンの準備より前なので、
+    // ここで受け取らないとボタンが押せないまま何も出ない。押したら（プレビューはすぐに）理由を出す
+    console.error(err);
+    if (preview) showError(MESSAGES.unsupported);
     $('go').addEventListener('click', () => {
       $('start').style.display = 'none';
       showError(MESSAGES.unsupported);
@@ -136,9 +143,6 @@ export function startImageTracking(THREE, config) {
     $('go').disabled = false;
     return;
   }
-
-  // ---------- 3D の基本 ----------
-  const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
@@ -264,14 +268,15 @@ export function startImageTracking(THREE, config) {
     videoPart = part;
     if (spec.fitImage) {
       // 画像全体にぴったり重ねる（置き場所は使わない）
-      place.holder.position.set(0, 0, 0.002);
+      place.holder.position.set(0, 0, 0);
       place.holder.children[0].rotation.x = 0;
       place.body.scale.setScalar(1);
-      // 画像の面に置いたほかの部品・プレビューの枠と同じ高さにあっても隠さないよう、先に描いて奥行きを残さない
-      material.depthWrite = false;
-      const screen = board(material, aspectOfImage());
-      screen.renderOrder = -1;
-      place.body.add(screen);
+      // 画像の面に貼る。面に寝かせたほかの部品と同じ高さでも隠さないよう、奥行きだけを少し奥にずらす
+      // （奥行きは残すので、画像の裏にある紙吹雪などは隠れたまま）
+      material.polygonOffset = true;
+      material.polygonOffsetFactor = 1;
+      material.polygonOffsetUnits = 1;
+      place.body.add(board(material, aspectOfImage()));
       return;
     }
     video.addEventListener(
@@ -814,7 +819,7 @@ void main() {
       const p = Math.min(1, (clock - part.appearAt) / APPEAR_SECONDS);
       const { appear } = part.spec;
       const holder = part.place.holder;
-      const z = part.spec.fitImage ? 0.002 : part.spec.z;
+      const z = part.spec.fitImage ? 0 : part.spec.z;
       if (appear === 'pop' && !reduceMotion) {
         // 画像の面から飛び出す
         holder.scale.setScalar(Math.max(0.001, easeOutBack(p)));
@@ -932,9 +937,8 @@ void main() {
         new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }),
         frame.aspect,
       );
-      paper.position.z = -0.001;
-      // 画像に重ねる動画（奥行きを残さずに先に描く）より前に描き、動画の上に出ないようにする
-      paper.renderOrder = -2;
+      // 画像に貼る動画は奥行きを少し奥にずらして描くので、近すぎると机の画像が透けて縞になる
+      paper.position.z = -0.01;
       anchor.add(paper);
     });
     // 認識に使う範囲の枠
@@ -946,16 +950,8 @@ void main() {
         new THREE.Vector3(crop.x + crop.w / 2, crop.y + crop.h / 2, 0.001),
         new THREE.Vector3(crop.x - crop.w / 2, crop.y + crop.h / 2, 0.001),
       ]),
-      // 部品の材質は登場の動きのために半透明として描かれ、不透明のものより後になる。枠も同じ順に入れ、
-      // 画像に重ねる動画より後に描く（動画は奥行きを残さないので、枠は隠れない）
-      new THREE.LineDashedMaterial({
-        color: 0x2ec4b6,
-        dashSize: 0.03,
-        gapSize: 0.02,
-        transparent: true,
-      }),
+      new THREE.LineDashedMaterial({ color: 0x2ec4b6, dashSize: 0.03, gapSize: 0.02 }),
     );
-    outline.renderOrder = 1;
     outline.computeLineDistances();
     anchor.add(outline);
     buildParts();
@@ -1058,11 +1054,6 @@ void main() {
         })
         .catch((err) => console.warn(err));
     }
-  }
-
-  function webglAvailable() {
-    const c = document.createElement('canvas');
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
   }
 
   /** 画像の写り（エンジンの位置・向き・縮尺）から、image フレームを画像全体に合わせる */
