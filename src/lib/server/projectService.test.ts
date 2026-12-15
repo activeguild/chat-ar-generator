@@ -1159,7 +1159,14 @@ describe('projectService（画像トラッキング）', () => {
     const result = await service.upload(id, mp4File(30), 'toolu_card');
     expect(result.ok && result.value.project.config?.arType).toBe('imageTracking');
     const files = await readdir(service.outputDir(id));
-    for (const name of ['index.html', 'target.json', 'xr.js', 'xr-tracking.js', 'video-1.mp4']) {
+    for (const name of [
+      'index.html',
+      'target.json',
+      'xr.js',
+      'xr-tracking.js',
+      '8thwall-licenses.txt',
+      'video-1.mp4',
+    ]) {
       expect(files).toContain(name);
     }
     const target = JSON.parse(await readFile(join(service.outputDir(id), 'target.json'), 'utf8'));

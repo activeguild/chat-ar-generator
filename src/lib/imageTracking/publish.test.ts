@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { readArFile } from '../server/arFiles';
 import { publishImageTracking } from './publish';
 import { targetCrop } from './target';
 
@@ -97,29 +98,79 @@ describe('publishImageTracking', () => {
 });
 
 describe('同梱したエンジンのライセンス表記（vendor/8thwall/8thwall-licenses.txt）', () => {
-  it('エンジン・取得元・中のライブラリの著作権表示とライセンス文、MPL 2.0 の案内が入っている', async () => {
+  const MIT = 'Permission is hereby granted, free of charge';
+  const ZERO_BSD = 'Permission to use, copy, modify, and/or distribute this software';
+  const PINNED =
+    'https://github.com/8thwall/8thwall/blob/ca19df562879772ce77a3a3797384b7de51462f9/';
+
+  /** 「=」の行で囲んだ見出しごとに、本文を引けるようにする */
+  async function sections(): Promise<Map<string, string>> {
     const text = await readFile(
       join(process.cwd(), 'vendor', '8thwall', '8thwall-licenses.txt'),
       'utf8',
     );
-    for (const notice of [
-      'Copyright 2026 Niantic Spatial, Inc.',
-      'Copyright (c) 2026 j1ngzoue',
-      'Copyright (c) 2017 Julián Díaz (jdiaz5513)',
-      'Copyright (c) 2014 TJ Holowaychuk <tj@vision-media.ca>',
-      'Copyright (c) 2016 Zeit, Inc.',
-      'Copyright 2010 - 2014 Sami Samhuri',
-      'Copyright (c) 2015 Jxck',
-      'Copyright (c) Microsoft Corporation.',
-      'Copyright (c) 2012-2023 Faisal Salman',
-      'Copyright (c) 2010-2016 Robert Kieffer and other contributors',
+    const parts = text.split(/^={78}$/m).slice(1);
+    const map = new Map<string, string>();
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      map.set((parts[i] as string).trim(), parts[i + 1] as string);
+    }
+    return map;
+  }
+
+  it.each([
+    ['8th Wall engine', 'Copyright 2026 Niantic Spatial, Inc.', MIT],
+    ['activeguild/8thwall-react-three-fiber', 'Copyright (c) 2026 j1ngzoue', MIT],
+    ['capnp-ts 0.2.4', 'Copyright (c) 2017 Julián Díaz (jdiaz5513)', MIT],
+    ['debug 2.6.9', 'Copyright (c) 2014 TJ Holowaychuk <tj@vision-media.ca>', MIT],
+    ['ms 2.0.0', 'Copyright (c) 2016 Zeit, Inc.', MIT],
+    ['format 0.2.2', 'Copyright 2010 - 2014 Sami Samhuri', MIT],
+    ['obtain-unicode 0.0.5', 'Copyright (c) 2015 Jxck', MIT],
+    ['utf8-encoding 0.1.2', 'Copyright (c) 2015 Jxck', MIT],
+    ['tslib 1.14.1', 'Copyright (c) Microsoft Corporation.', ZERO_BSD],
+    ['ua-parser-js 2.0.0-alpha.2', 'Copyright (c) 2012-2023 Faisal Salman', MIT],
+    ['uuid 3.4.0', 'Copyright (c) 2010-2016 Robert Kieffer and other contributors', MIT],
+    [
+      '51 Degrees',
       'Copyright 2022 51 Degrees Mobile Experts Limited',
       'Mozilla Public License, v. 2.0',
-      'https://github.com/8thwall/8thwall',
-    ]) {
-      expect(text).toContain(notice);
+    ],
+  ])('「%s」の節に著作権表示とライセンス文がある', async (title, copyright, license) => {
+    const found = [...(await sections())].filter(([heading]) => heading.startsWith(title));
+    expect(found).toHaveLength(1);
+    const body = (found[0] as [string, string])[1];
+    expect(body).toContain(copyright);
+    expect(body).toContain(license);
+  });
+
+  it('MPL 2.0 の 51 Degrees のコードと WebAssembly の部分のソースの場所を、コミットを固定した URL で案内する', async () => {
+    const text = await readFile(
+      join(process.cwd(), 'vendor', '8thwall', '8thwall-licenses.txt'),
+      'utf8',
+    );
+    expect(text).toContain(`${PINNED}reality/app/xr/js/src/devices/getRenderer.js`);
+    expect(text).toContain(
+      'https://github.com/8thwall/8thwall/tree/ca19df562879772ce77a3a3797384b7de51462f9',
+    );
+    expect(text).not.toMatch(/github\.com\/8thwall\/8thwall\/(blob|tree)\/main/);
+    expect(text).toContain('WebAssembly parts of xr.js and xr-tracking.js');
+  });
+});
+
+describe('書き出したファイルを配る経路', () => {
+  it('書き出したファイルは、どれも /ar/<ID>/<名前> で開ける', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const outputRoot = join(root, 'output');
+    await publishImageTracking({
+      config: itConfig,
+      target,
+      outputDir: join(outputRoot, id),
+      ...dirs,
+      assetPath: (f) => join(assets, f),
+    });
+    const names = await readdir(join(outputRoot, id));
+    expect(names).toContain('8thwall-licenses.txt');
+    for (const name of names) {
+      expect((await readArFile(outputRoot, `/ar/${id}/${name}`)).kind).toBe('file');
     }
-    expect(text).toContain('Permission is hereby granted, free of charge');
-    expect(text).toContain('Permission to use, copy, modify, and/or distribute this software');
   });
 });

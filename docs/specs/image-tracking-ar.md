@@ -125,7 +125,7 @@ Web の事例からは、キャラクターを飛び出させる作り方とし�
 - 動画・音声の変換や圧縮（条件に合わないものは受け付けない）
 - チャット欄の「画像を添付」から動画・音声を送ること（動画・音声は Claude が出すカードからだけ）
 - 平面検出（タップ配置）の AR
-- エンジンの画像の認識の部分（`xr-tracking.js` の中の WebAssembly）に入っている C++ のライブラリの、個別のライセンス表記（ソースの場所の案内にとどめる）
+- エンジンの WebAssembly の部分（`xr.js`・`xr-tracking.js` の中。Emscripten で C++ から作ったもの）に入っている C++ のライブラリと Emscripten の、個別のライセンス表記（ソースの場所の案内にとどめる）
 - 画面上のライセンス・クレジットの表記（「Powered by 8th Wall」など）
 
 ## 決定事項
@@ -178,7 +178,7 @@ Web の事例からは、キャラクターを飛び出させる作り方とし�
 | 44  | プレビューのドラッグとタップ | 押した位置から 10 px を超えて動いたらドラッグとみなし、離したときにリンクを開かない | Claude が決定（回り込むつもりのドラッグでリンクが開くため）・2026-12-15 |
 | 45  | エンジンの取り込み方 | 依存（GitHub のコミット指定）ではなく、使う 2 ファイル（`xr.js`・`xr-tracking.js`）と LICENSE を `vendor/8thwall/` に同梱する（LICENSE は決定 46 で `8thwall-licenses.txt` に置き換えた）。第三者の圧縮済みのファイルなので `vendor/` は Biome の対象から外す（Semgrep は既定で見ない） | ユーザー・2026-12-15（取得元が非公開のリポジトリで、CI から取得できないため） |
 | 46  | ライセンス表記の入れ方 | ライセンスの文をまとめたファイル（`8thwall-licenses.txt`）を `vendor/8thwall/` に置き、画像トラッキングのページを書き出すときに `xr.js` と一緒に写す。画面には出さない（MIT が求めるのはライセンス文を一緒に配ることだけ。元の 8th Wall も npm の配布物に LICENSE を付けているだけ。8th Wall の表記の決まりのページは、制限つきの SLAM のファイルの案内の中にあり、このセッションからは読めなかった）。ファイル名は Claude が決定（`output/` の直下に three.js などと並ぶので、何のライセンスか分かる名前にした。生成ページを配るサーバーが通す名前の形に合わせて小文字にし、`.txt` も配るようにした） | ユーザー・2026-12-15 |
-| 47  | 載せるライブラリの範囲 | 8th Wall のエンジン（Niantic Spatial・MIT）、取得元のリポジトリ（j1ngzoue・MIT）、エンジンの JavaScript の部分に入っているライブラリ（元のリポジトリの `reality/app/xr/js/package-lock.json` の型定義以外のすべて）の著作権表示とライセンス文、51Degrees のコードの MPL 2.0 の案内。WebAssembly の C++ の部分は、ソースの場所（8th Wall のリポジトリ）を案内する。最初に見つけた 4 つ（51Degrees・capnp-ts・ua-parser-js・uuid）でユーザーの了承を得た後、lockfile で capnp-ts の依存（debug・ms・format・obtain-unicode・utf8-encoding・tslib）も入っていると分かったので足した | ユーザー・2026-12-15 |
+| 47  | 載せるライブラリの範囲 | 8th Wall のエンジン（Niantic Spatial・MIT）、取得元のリポジトリ（j1ngzoue・MIT）、エンジンの JavaScript の部分に入っているライブラリ（元のリポジトリの `reality/app/xr/js/package-lock.json` の型定義以外のすべて）の著作権表示とライセンス文、51Degrees のコードの MPL 2.0 の案内。WebAssembly の部分（`xr.js`・`xr-tracking.js` の両方にある。Emscripten が作るつなぎのコードを含む）は、ソースの場所（8th Wall のリポジトリ）を案内する。ua-parser-js は同梱のフォークのコミットの時点で 2.0.0-alpha.2・MIT（AGPL に変わったのは 2.0.0 の正式版から）であることを確かめた。最初に見つけた 4 つ（51Degrees・capnp-ts・ua-parser-js・uuid）でユーザーの了承を得た後、lockfile で capnp-ts の依存（debug・ms・format・obtain-unicode・utf8-encoding・tslib）も入っていると分かったので足した | ユーザー・2026-12-15 |
 
 ## 未決事項
 

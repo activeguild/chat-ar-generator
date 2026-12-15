@@ -6,8 +6,9 @@ taken from https://github.com/activeguild/8thwall-react-three-fiber (8thwall/).
 They do not include the separately licensed 8th Wall SLAM binary (xr-slam.js).
 
 Source code:
-- The engine, including the WebAssembly part of xr-tracking.js and the C++
-  libraries it is built from (see third_party/ in that repository):
+- The engine, including the WebAssembly parts of xr.js and xr-tracking.js
+  (built with Emscripten) and the C++ libraries they are built from
+  (see third_party/ in that repository):
   https://github.com/8thwall/8thwall/tree/ca19df562879772ce77a3a3797384b7de51462f9
 - The 51 Degrees device detection code (MPL 2.0):
   https://github.com/8thwall/8thwall/blob/ca19df562879772ce77a3a3797384b7de51462f9/reality/app/xr/js/src/devices/getRenderer.js
@@ -209,7 +210,8 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ==============================================================================
-ua-parser-js (8thwall fork, commit 46379495762d2db94463ad0781c8a2bce5e3cef8)
+ua-parser-js 2.0.0-alpha.2 (MIT; 8thwall fork https://github.com/8thwall/ua-parser-js,
+commit 46379495762d2db94463ad0781c8a2bce5e3cef8)
 ==============================================================================
 
 MIT License
