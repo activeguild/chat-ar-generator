@@ -102,6 +102,8 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
       // 浮かせる高さは Z を含む軸を掴んでいるときだけ変える（holder の高さは毎フレームの登場の処理が spec.z から置き直す）
       if (gizmo.axis?.includes('Z')) {
         part.spec.z = clamp(zBefore.spec + (holder.position.z - zBefore.holder), LIMITS.z);
+        // 範囲で止めた分を holder にも返す（まだ出ていない部品は毎フレームの処理が置き直さない）
+        holder.position.z = zBefore.holder + (part.spec.z - zBefore.spec);
       }
     } else if (mode === 'rotate') {
       // 回した向きから角度を読み直すと、180 度を超えたところで折り返して 0 や途中の値に飛ぶ。
