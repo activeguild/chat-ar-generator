@@ -248,6 +248,29 @@ describe('addPart / removePart / setPart', () => {
     expect(withVoice.ui.sound).toBe('none');
   });
 
+  it('項目を変えて音の出る部品ができた・無くなったときも、音のボタンを合わせる（決定 57）', () => {
+    const character: ImageTrackingPart = {
+      type: 'character',
+      media: 'image',
+      file: 'image-2.png',
+      lines: ['こんにちは'],
+      ...placed,
+    };
+    const noVideo = removePart(addPart(itConfig, character), 0);
+    expect(noVideo.ui.sound).toBe('none');
+    // グリーンバックに替える・声を付けると、下に出す
+    const green = setPart(noVideo, 1, { media: 'greenScreen', file: 'video-1.mp4', lines: [] });
+    expect(green.ui.sound).toBe('bottom');
+    const voiced = setPart(noVideo, 1, { voice: 'audio-1.mp3' });
+    expect(voiced.ui.sound).toBe('bottom');
+    // 声を外すと、出さないに戻す
+    expect(setPart({ ...voiced, ui: { sound: 'top' } }, 1, { voice: undefined }).ui.sound).toBe(
+      'none',
+    );
+    // 音に関係しない項目では変えない
+    expect(setPart(noVideo, 1, { x: 0.3 }).ui.sound).toBe('none');
+  });
+
   it('動画以外を消しても、動画の後に出す印は残る', () => {
     const withText = addPart(itConfig, text('a'));
     expect(removePart(withText, 2).parts[1]?.afterVideo).toBe(true);

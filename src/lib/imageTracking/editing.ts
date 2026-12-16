@@ -114,19 +114,27 @@ export function canAddPart(config: ImageTrackingConfig, type: PartType, assets: 
 }
 
 /**
- * 部品を最後に足す。音の出る部品が無かったところへ初めて足したときは、音のボタンを下に出す
- * （消したときに自動で「出さない」にするのと対にする。決定 57）
+ * 部品を変えた後の音のボタン（決定 57）。音の出る部品が無くなったら「出さない」にし、
+ * 無かったところへできたら（消して足し直す・キャラクターに声を付けるなど）下に出す。
+ * 音の出る部品がある・無いが変わらなければ、ユーザーが選んだ位置を変えない
  */
-export function addPart(config: ImageTrackingConfig, part: ImageTrackingPart): ImageTrackingConfig {
-  const next = { ...config, parts: [...config.parts, part] };
-  if (hasSound(config) || !hasSound(next) || config.ui.sound !== 'none') return next;
-  return { ...next, ui: { ...next.ui, sound: 'bottom' } };
+function withSoundButton(
+  before: ImageTrackingConfig,
+  after: ImageTrackingConfig,
+): ImageTrackingConfig {
+  const had = hasSound(before);
+  const has = hasSound(after);
+  if (had && !has) return { ...after, ui: { ...after.ui, sound: 'none' } };
+  if (!had && has && after.ui.sound === 'none')
+    return { ...after, ui: { ...after.ui, sound: 'bottom' } };
+  return after;
 }
 
-/**
- * 部品を消す。動画を消したときは、動画の後に出す印も外す（待つ動画が無くなるため）。
- * 音の出る部品が無くなったら、音のボタンを「出さない」にする（決定 57）
- */
+export function addPart(config: ImageTrackingConfig, part: ImageTrackingPart): ImageTrackingConfig {
+  return withSoundButton(config, { ...config, parts: [...config.parts, part] });
+}
+
+/** 部品を消す。動画を消したときは、動画の後に出す印も外す（待つ動画が無くなるため） */
 export function removePart(config: ImageTrackingConfig, index: number): ImageTrackingConfig {
   const removed = config.parts[index];
   const kept = config.parts.filter((_, i) => i !== index);
@@ -134,8 +142,7 @@ export function removePart(config: ImageTrackingConfig, index: number): ImageTra
     removed?.type === 'video'
       ? kept.map(({ afterVideo: _, ...rest }) => rest as ImageTrackingPart)
       : kept;
-  const next = { ...config, parts };
-  return hasSound(next) ? next : { ...next, ui: { ...next.ui, sound: 'none' } };
+  return withSoundButton(config, { ...config, parts });
 }
 
 function patched(part: ImageTrackingPart, patch: Record<string, unknown>): ImageTrackingPart {
@@ -150,10 +157,10 @@ export function setPart(
   index: number,
   patch: Record<string, unknown>,
 ): ImageTrackingConfig {
-  return {
+  return withSoundButton(config, {
     ...config,
     parts: config.parts.map((p, i) => (i === index ? patched(p, patch) : p)),
-  };
+  });
 }
 
 export type PartTransform = { x: number; y: number; z: number; size: number; tilt: number };
