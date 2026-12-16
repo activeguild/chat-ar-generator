@@ -156,6 +156,14 @@ describe('PRESETS', () => {
       reticle: false,
     });
   });
+
+  // 機能はまとめた質問の答えを優先する（ar360 の決定 127）。花火を前提にした指示を無条件に書くと、
+  // 機能で花火を選ばなかったときも Claude が花火を ON にする
+  it('空の花火の note は、花火を ON にしたときに限った指示にする', () => {
+    const note = preset('skyFireworks').note ?? '';
+    expect(note.startsWith('花火が ON のときは')).toBe(true);
+    expect(note).not.toContain('主役は花火');
+  });
 });
 
 describe('initialKey', () => {
