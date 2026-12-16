@@ -134,16 +134,22 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
     );
     ray.setFromCamera(pointer, camera);
   }
+  // 画像にぴったり重ねる動画は画像と同じ面にあり、寝かせた部品と距離が同じになる（どちらが先かは誤差で決まる）。
+  // ほかの部品はいつもその上か同じ面にあるので、当たった中に動かせる部品があればそれを選ぶ
   function partAt(e) {
     rayAt(e);
     const holders = parts.map((p) => p.place.holder);
+    let fallback = null;
     for (const hit of ray.intersectObjects(holders, true)) {
       for (let o = hit.object; o; o = o.parent) {
         const index = holders.indexOf(o);
-        if (index !== -1) return index;
+        if (index === -1) continue;
+        if (movable(parts[index])) return index;
+        fallback ??= index;
+        break;
       }
     }
-    return null;
+    return fallback;
   }
 
   function pointerdown(e) {
