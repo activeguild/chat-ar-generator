@@ -3,6 +3,7 @@ import { previewConfig } from '../ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
 import {
+  hasSound,
   type ImageTrackingConfig,
   type ImageTrackingPart,
   linkUrls,
@@ -116,12 +117,19 @@ export function addPart(config: ImageTrackingConfig, part: ImageTrackingPart): I
   return { ...config, parts: [...config.parts, part] };
 }
 
-/** 部品を消す。動画を消したときは、動画の後に出す印も外す（待つ動画が無くなるため） */
+/**
+ * 部品を消す。動画を消したときは、動画の後に出す印も外す（待つ動画が無くなるため）。
+ * 音の出る部品が無くなったら、音のボタンを「出さない」にする（決定 57）
+ */
 export function removePart(config: ImageTrackingConfig, index: number): ImageTrackingConfig {
   const removed = config.parts[index];
-  const parts = config.parts.filter((_, i) => i !== index);
-  if (removed?.type !== 'video') return { ...config, parts };
-  return { ...config, parts: parts.map(({ afterVideo: _, ...rest }) => rest as ImageTrackingPart) };
+  const kept = config.parts.filter((_, i) => i !== index);
+  const parts =
+    removed?.type === 'video'
+      ? kept.map(({ afterVideo: _, ...rest }) => rest as ImageTrackingPart)
+      : kept;
+  const next = { ...config, parts };
+  return hasSound(next) ? next : { ...next, ui: { ...next.ui, sound: 'none' } };
 }
 
 function patched(part: ImageTrackingPart, patch: Record<string, unknown>): ImageTrackingPart {

@@ -211,6 +211,22 @@ describe('addPart / removePart / setPart', () => {
     expect(removed.parts[0]).toMatchObject({ type: 'card', heading: '新発売' });
   });
 
+  it('消して音の出る部品が無くなったら、音のボタンを「出さない」にする（決定 57）', () => {
+    expect(removePart(itConfig, 0).ui.sound).toBe('none');
+    // 声のあるキャラクターが残れば、音のボタンはそのまま
+    const voiced: ImageTrackingPart = {
+      type: 'character',
+      media: 'image',
+      file: 'image-2.png',
+      lines: ['こんにちは'],
+      voice: 'audio-1.mp3',
+      ...placed,
+    };
+    expect(removePart(addPart(itConfig, voiced), 0).ui.sound).toBe('bottom');
+    // 音の出ない部品を消しても変えない
+    expect(removePart(itConfig, 1).ui.sound).toBe('bottom');
+  });
+
   it('動画以外を消しても、動画の後に出す印は残る', () => {
     const withText = addPart(itConfig, text('a'));
     expect(removePart(withText, 2).parts[1]?.afterVideo).toBe(true);

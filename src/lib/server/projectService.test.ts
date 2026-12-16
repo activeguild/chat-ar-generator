@@ -405,10 +405,34 @@ describe('projectService', () => {
       expect(saved.ok && saved.value.media).toEqual([]);
     });
 
-    it('無いプロジェクトには足さない', async () => {
+    it('無いプロジェクト・続けられないプロジェクト・返答を待っている間は足さない', async () => {
       expect(
         await service.addMedia('00000000-0000-4000-8000-000000000000', mp4File(1), 'video'),
       ).toMatchObject({ ok: false, status: 404 });
+      const other = await createProjectStore(root).create('claude-code');
+      expect(await service.addMedia(other.id, mp4File(1), 'video')).toMatchObject({
+        ok: false,
+        status: 409,
+      });
+      const { id } = await service.create();
+      let release = () => {};
+      createMessage.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(reply([{ type: 'text', text: '1' }]));
+          }),
+      );
+      const first = service.send(id, { kind: 'start' });
+      await vi.waitFor(() => expect(createMessage).toHaveBeenCalled());
+      expect(await service.addMedia(id, mp4File(1), 'video')).toEqual({
+        ok: false,
+        status: 409,
+        error: '前の返答を待っています',
+      });
+      release();
+      await first;
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.media).toEqual([]);
     });
   });
 
@@ -1342,6 +1366,45 @@ describe('projectService（画像トラッキング）', () => {
         .mockResolvedValueOnce(reply([{ type: 'text', text: '直しました' }]));
       const next = await service.send(id, { kind: 'text', text: 'そのままで' });
       expect(next.ok && next.value.publishedVersion).toBe(3);
+    });
+
+    it('3D の編集を断ったときは、打った URL も残さない', async () => {
+      const id = await publishedItWithLink();
+      const project = await service.get(id);
+      const config = project.ok ? (project.value.config as ImageTrackingConfig) : null;
+      const links = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({ ...newLink, url: `https://example.com/new${i}` }));
+      // カードのリンク 1 個 + ボタン 3 個 = 4 個は上限を超える
+      const edited = { ...config, parts: [...(config?.parts ?? []), ...links(3)] };
+      const result = await service.edit(id, { target: 'scene', baseVersion: 1, config: edited });
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error).toContain('リンクは 3 個までです');
+      const record = JSON.parse(
+        await readFile(join(root, 'data', 'projects', id, 'project.json'), 'utf8'),
+      ) as { typedTexts: string[]; publishedVersion: number };
+      expect(record.typedTexts.some((t) => t.startsWith('https://example.com/new'))).toBe(false);
+      expect(record.publishedVersion).toBe(1);
+    });
+
+    it('3D の編集で打った URL は、Claude への知らせが失敗しても残り、再送の後も使える', async () => {
+      const id = await publishedItWithLink();
+      const project = await service.get(id);
+      const config = project.ok ? (project.value.config as ImageTrackingConfig) : null;
+      const edited = { ...config, parts: [...(config?.parts ?? []), newLink] };
+      createMessage.mockRejectedValueOnce(new Error('network'));
+      const result = await service.edit(id, { target: 'scene', baseVersion: 1, config: edited });
+      expect(result.ok && result.value.publishedVersion).toBe(2);
+      expect(result.ok && result.value.needsRetry).toBe(true);
+      const { arType: _, ...input } = edited as ImageTrackingConfig;
+      createMessage.mockResolvedValueOnce(
+        reply(
+          [{ type: 'tool_use', id: 'r', name: 'set_image_tracking_config', input }],
+          'tool_use',
+        ),
+      );
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: '直しました' }]));
+      const retried = await service.send(id, { kind: 'retry' });
+      expect(retried.ok && retried.value.publishedVersion).toBe(3);
     });
 
     it('3D の編集でも、https:// で始まらない URL は断る', async () => {

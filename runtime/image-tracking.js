@@ -733,8 +733,10 @@ void main() {
   }
   const fireworkTimers = [];
   let nextFirework = 0;
+  // 編集画面の止めた表示では上げない（打つたびに組み直して上がると見づらい。「再生」で流す。決定 58）
+  const fireworksOn = config.features.fireworks && !still;
   function startFireworks(time) {
-    if (!config.features.fireworks) return;
+    if (!fireworksOn) return;
     // 見つけたときに 3 発、見えている間は 4 秒ごとに 1 発（決定 28）
     for (let k = 0; k < 3; k++) fireworkTimers.push(setTimeout(firework, 200 + k * 450));
     nextFirework = time + FIREWORK_INTERVAL;
@@ -844,7 +846,7 @@ void main() {
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * opacity;
       part.update?.(dt, clock);
     }
-    if (found && config.features.fireworks && clock >= nextFirework) {
+    if (found && fireworksOn && clock >= nextFirework) {
       firework();
       nextFirework = clock + FIREWORK_INTERVAL;
     }

@@ -147,11 +147,11 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
     if (index === null) return false;
     select(index);
     const part = parts[index];
-    if (movable(part)) {
-      const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(anchor.quaternion);
-      const at = part.place.holder.getWorldPosition(new THREE.Vector3());
-      press.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, at);
-    }
+    // 画像にぴったり重ねる動画は画像全体を覆うので、選んだうえで回り込みに渡す（画像の上からも回れるように）
+    if (!movable(part)) return false;
+    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(anchor.quaternion);
+    const at = part.place.holder.getWorldPosition(new THREE.Vector3());
+    press.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, at);
     canvas.setPointerCapture(e.pointerId);
     return true;
   }
