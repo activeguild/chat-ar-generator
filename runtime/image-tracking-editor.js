@@ -71,7 +71,8 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
       index,
       x: holder.position.x,
       y: holder.position.y,
-      z: holder.position.z,
+      // holder の z は登場の動き（飛び出す）の途中の高さで毎フレーム置き直されるので、設定の値を送る
+      z: part.spec.z,
       size: body.scale.x,
       tilt: tilt.rotation.x / DEG,
     });
@@ -80,9 +81,11 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
   // ギズモで動かしている間: 設定の範囲で止め、大きさは 3 軸をそろえる。
   // 浮かせる高さは毎フレームの登場の処理が spec.z から置き直すので、spec にも入れる
   let scaleBefore = 1;
+  let tiltBefore = 0;
   gizmo.addEventListener('mouseDown', () => {
     const part = parts[selected];
     scaleBefore = part ? part.place.body.scale.x : 1;
+    tiltBefore = part ? part.place.tilt.rotation.x : 0;
   });
   gizmo.addEventListener('objectChange', () => {
     const part = parts[selected];
@@ -94,9 +97,13 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
         clamp(holder.position.y, LIMITS.y),
         clamp(holder.position.z, LIMITS.z),
       );
-      part.spec.z = holder.position.z;
+      // 浮かせる高さを掴んでいるときだけ入れる（登場の動きの途中の高さを入れない）
+      if (gizmo.axis?.includes('Z')) part.spec.z = holder.position.z;
     } else if (mode === 'rotate') {
-      tilt.rotation.set(clamp(tilt.rotation.x / DEG, LIMITS.tilt) * DEG, 0, 0);
+      // 回した向きから角度を読み直すと、180 度を超えたところで折り返して 0 や途中の値に飛ぶ。
+      // ギズモが掴んでからの角度（rotationAngle。x 軸まわり）を掴んだときの傾きに足して止める
+      const deg = (tiltBefore + gizmo.rotationAngle) / DEG;
+      tilt.rotation.set(clamp(deg, LIMITS.tilt) * DEG, 0, 0);
     } else {
       const s = body.scale;
       const changed = [s.x, s.y, s.z].reduce((a, b) =>
