@@ -163,6 +163,7 @@ describe('PRESETS', () => {
     const note = preset('skyFireworks').note ?? '';
     expect(note.startsWith('花火が ON のときは')).toBe(true);
     expect(note).not.toContain('主役は花火');
+    expect(note).toContain('花火が OFF のときは LP の文で花火に触れない');
   });
 });
 
