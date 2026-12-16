@@ -108,6 +108,24 @@ export const PRESETS: Preset[] = [
     ui: { ...NO_UI, sound: 'bottom' },
     note: '空をタップすると花火が上がる',
   },
+  {
+    id: 'skyFireworks',
+    label: '空の花火',
+    purpose:
+      '空に向けたスマホで花火を打ち上げて眺めてもらう。夏祭り・花火大会の代わりや前後の企画、街なか・広場の夜のイベント',
+    examples:
+      'スマホを空にかざすとカメラに映った空に花火が上がる WebAR（ソフトバンクの「なにわ男子とAR花火大会」など）',
+    features: {
+      findGame: false,
+      spatialAudio: false,
+      fireworks: true,
+      walking: false,
+      ambient: { type: 'none' },
+    },
+    layout: 'front',
+    ui: { ...NO_UI, sound: 'bottom' },
+    note: '空をタップすると花火が上がる。主役は花火なので、オブジェクトは 1〜3 個に抑え、背景は夜空（星あり・月）を勧める。LP の文で「スマホを空に向けて、空をタップすると花火が上がる」と伝える',
+  },
 ];
 
 function sortKeys(value: unknown): unknown {

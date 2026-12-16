@@ -69,6 +69,7 @@ describe('PRESETS', () => {
       '宝探し',
       '季節の風景',
       'お祝い',
+      '空の花火',
     ]);
   });
 
@@ -133,6 +134,27 @@ describe('PRESETS', () => {
       ambient: { type: 'confetti', colors: AMBIENT_DEFAULT_COLORS.confetti, amount: 'normal' },
     });
     expect(next.ui.sound).not.toBe('none');
+  });
+
+  it('空の花火: 花火だけ ON・正面に集める・音のボタン', () => {
+    const next = applyPreset(base, 'skyFireworks');
+    expect(next.preset).toBe('skyFireworks');
+    expect(next.features).toEqual({
+      findGame: false,
+      spatialAudio: false,
+      fireworks: true,
+      walking: false,
+      ambient: { type: 'none' },
+    });
+    expect(next.layout).toEqual({ type: 'front', distance: 5 });
+    expect(next.ui).toEqual({
+      compass: 'none',
+      viewToggle: 'bottom',
+      sound: 'bottom',
+      recenter: 'bottom',
+      counter: 'none',
+      reticle: false,
+    });
   });
 });
 
