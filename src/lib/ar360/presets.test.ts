@@ -161,7 +161,13 @@ describe('PRESETS', () => {
   // 機能で花火を選ばなかったときも Claude が花火を ON にする
   it('空の花火の note は、花火を ON にしたときに限った指示にする', () => {
     const note = preset('skyFireworks').note ?? '';
-    expect(note.startsWith('花火が ON のときは')).toBe(true);
+    // 名前が花火なので、選んだだけで花火が欲しいと読まれやすい（QA で 2 回に 1 回、花火が ON になった）
+    expect(
+      note.startsWith(
+        'まとめた質問の機能で花火を選んでいなければ、このプリセットでも花火は OFF のまま書き出し、足すかを確認で聞く。',
+      ),
+    ).toBe(true);
+    expect(note).toContain('花火が ON のときは');
     expect(note).not.toContain('主役は花火');
     expect(note).toContain('花火が OFF のときは LP の文で花火に触れない');
   });
