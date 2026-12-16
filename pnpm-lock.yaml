@@ -20,6 +20,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.17.0
         version: 1.17.0(zod@3.25.76)
+      esbuild:
+        specifier: 0.27.0
+        version: 0.27.0
       jpeg-js:
         specifier: ^0.4.4
         version: 0.4.4
@@ -3300,7 +3303,6 @@ snapshots:
       '@esbuild/win32-arm64': 0.27.0
       '@esbuild/win32-ia32': 0.27.0
       '@esbuild/win32-x64': 0.27.0
-    optional: true
 
   escape-html@1.0.3: {}
 

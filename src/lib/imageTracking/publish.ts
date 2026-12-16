@@ -1,5 +1,6 @@
 import { copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { copyThree } from '../ar/oldSafari';
 import { copyFiles, replaceFolder } from '../ar360/publish';
 import { imageTrackingFiles } from './assets';
 import type { ImageTrackingConfig } from './config';
@@ -34,7 +35,7 @@ export async function publishImageTracking(input: ImageTrackingPublishInput): Pr
       'ar360.css',
       'ambient.js',
     ]);
-    await copyFiles(threeDir, staging, ['three.module.js', 'three.core.js']);
+    await copyThree(threeDir, staging);
     // MIT などのライセンスは、エンジンのファイルを配るときに著作権表示とライセンス文を一緒に配ることを求める
     await copyFiles(engineDir, staging, ['xr.js', 'xr-tracking.js', '8thwall-licenses.txt']);
     for (const file of imageTrackingFiles(config)) {

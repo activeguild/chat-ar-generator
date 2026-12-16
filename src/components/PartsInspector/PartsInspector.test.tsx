@@ -1,0 +1,485 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import { draftErrors } from '../../lib/ar360/editing';
+import type { ImageTrackingConfig, ImageTrackingPart } from '../../lib/imageTracking/config';
+import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
+import { PartsInspector } from './PartsInspector';
+
+const uploads: UploadedImage[] = [
+  { file: 'image-1.jpg', width: 2000, height: 3000, bytes: 9 * 1024 * 1024 },
+  { file: 'image-2.png', width: 400, height: 400, bytes: 100 },
+  { file: 'image-4.png', width: 400, height: 400, bytes: 100 },
+];
+const media: UploadedMedia[] = [
+  { file: 'video-1.mp4', kind: 'video', bytes: 100, seconds: 5 },
+  { file: 'audio-1.mp3', kind: 'audio', bytes: 100, seconds: 3 },
+  { file: 'video-2.mp4', kind: 'video', bytes: 100, seconds: 8 },
+];
+
+const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
+const withParts = (...parts: ImageTrackingPart[]): ImageTrackingConfig => ({
+  ...itConfig,
+  parts,
+  ui: { sound: 'none' },
+});
+
+let latest: ImageTrackingConfig = itConfig;
+
+function Harness({
+  initial,
+  selection,
+  uploadsList = uploads,
+  mediaList = media,
+  onUpload = vi.fn(),
+  onUploadMedia = vi.fn(),
+}: {
+  initial: ImageTrackingConfig;
+  selection: PartsSelection | null;
+  uploadsList?: UploadedImage[];
+  mediaList?: UploadedMedia[];
+  onUpload?: (file: File, purpose: 'lp' | 'background') => Promise<UploadedImage>;
+  onUploadMedia?: (file: File, kind: 'video' | 'audio') => Promise<UploadedMedia>;
+}) {
+  const [config, setConfig] = useState(initial);
+  latest = config;
+  return (
+    <PartsInspector
+      config={config}
+      uploads={uploadsList}
+      media={mediaList}
+      errors={draftErrors(config, uploadsList, mediaList)}
+      selection={selection}
+      onChange={setConfig}
+      onUpload={onUpload}
+      onUploadMedia={onUploadMedia}
+    />
+  );
+}
+
+const part = (i = 0) => latest.parts[i] as Record<string, unknown>;
+const part0 = { kind: 'part', index: 0 } as const;
+
+describe('PartsInspector', () => {
+  it('何も選んでいないときは案内を出し、無い部品の番号なら何も出さない', () => {
+    const { container, rerender } = render(<Harness initial={itConfig} selection={null} />);
+    expect(
+      screen.getByText('左の一覧か 3D ビューで、直すものを選んでください'),
+    ).toBeInTheDocument();
+    rerender(<Harness initial={itConfig} selection={{ kind: 'part', index: 9 }} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('置き場所の数値を直すと部品が変わる。空にした途中では変えない', async () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'text', text: 'あ', color: '#000000', ...at })}
+        selection={part0}
+      />,
+    );
+    expect(screen.getByRole('group', { name: '1. あ' })).toBeInTheDocument();
+    const x = screen.getByLabelText('X（右が +）');
+    fireEvent.change(x, { target: { value: '0.5' } });
+    expect(part()).toMatchObject({ x: 0.5 });
+    fireEvent.change(x, { target: { value: '' } });
+    expect(part()).toMatchObject({ x: 0.5 });
+    fireEvent.change(screen.getByLabelText('Y（上が +）'), { target: { value: '-0.4' } });
+    fireEvent.change(screen.getByLabelText('Z（浮かせる高さ）'), { target: { value: '0.3' } });
+    fireEvent.change(screen.getByLabelText('大きさ（画像の幅に対する割合）'), {
+      target: { value: '1.2' },
+    });
+    fireEvent.change(screen.getByLabelText('傾き（0 = 寝かせる・90 = 立てる）'), {
+      target: { value: '30' },
+    });
+    expect(part()).toMatchObject({ x: 0.5, y: -0.4, z: 0.3, size: 1.2, tilt: 30 });
+    // 範囲の外は欄に理由を出す
+    fireEvent.change(x, { target: { value: '2' } });
+    expect(screen.getByLabelText('X（右が +）')).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.selectOptions(screen.getByLabelText('登場の仕方'), '飛び出す');
+    expect(part()).toMatchObject({ appear: 'pop' });
+  });
+
+  it('文字の部品: 文字と色を直せる。空の文字は理由を出す', async () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'text', text: 'あ', color: '#000000', ...at })}
+        selection={part0}
+      />,
+    );
+    const text = screen.getByLabelText('文字（30 文字まで・1 行）');
+    await userEvent.clear(text);
+    expect(text).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.type(text, '新発売');
+    fireEvent.change(screen.getByLabelText('色'), { target: { value: '#FF0000' } });
+    expect(part()).toMatchObject({ text: '新発売', color: '#FF0000' });
+  });
+
+  it('3D の形: 形・色・自転を直せる', async () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at })}
+        selection={part0}
+      />,
+    );
+    await userEvent.selectOptions(screen.getByLabelText('形'), '球');
+    fireEvent.change(screen.getByLabelText('色'), { target: { value: '#00FF00' } });
+    await userEvent.click(screen.getByLabelText('自転する'));
+    expect(part()).toMatchObject({ shape: 'sphere', color: '#00FF00', spin: false });
+  });
+
+  it('画像の部品: アップロード済みの画像（LP の上限の内）から選び直せる', async () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'image', file: 'image-2.png', ...at })}
+        selection={part0}
+      />,
+    );
+    const select = screen.getByLabelText('画像');
+    expect([...select.querySelectorAll('option')].map((o) => o.value)).toEqual([
+      'image-2.png',
+      'image-4.png',
+    ]);
+    expect(select).toHaveValue('image-2.png');
+    await userEvent.selectOptions(select, 'image-4.png');
+    expect(part()).toMatchObject({ file: 'image-4.png' });
+  });
+
+  it('動画の後に出す印が成り立たない（くり返す動画）ときは、その部品の欄に理由を出す', () => {
+    const config = {
+      ...itConfig,
+      parts: [{ ...itConfig.parts[0], loop: true }, itConfig.parts[1]],
+    } as ImageTrackingConfig;
+    render(<Harness initial={config} selection={{ kind: 'part', index: 1 }} />);
+    expect(screen.getByText('くり返さない動画の部品があるときだけ書けます')).toBeInTheDocument();
+    // 付いている印は外せるように出す
+    expect(screen.getByLabelText('動画が終わってから出す')).toBeChecked();
+  });
+
+  it('部品全体の誤り（グリーンバックの動画に声）は、部品の欄の下に出す', () => {
+    render(
+      <Harness
+        initial={withParts({
+          type: 'character',
+          media: 'greenScreen',
+          file: 'video-1.mp4',
+          lines: [],
+          voice: 'audio-1.mp3',
+          ...at,
+        })}
+        selection={part0}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'グリーンバックの動画のキャラクターには lines と voice を書けません（声と動きは動画に入れる）',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('リンクのボタン: 文言・URL・色を直せる。http の URL は理由を出す', async () => {
+    render(
+      <Harness
+        initial={withParts({
+          type: 'link',
+          label: '詳しく',
+          url: 'https://example.com/',
+          color: '#2E6BE5',
+          textColor: '#FFFFFF',
+          ...at,
+        })}
+        selection={part0}
+      />,
+    );
+    const url = screen.getByLabelText('URL（https:// で始まる）');
+    fireEvent.change(url, { target: { value: 'http://example.com' } });
+    expect(url).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('リンクは https:// で始まる URL にしてください')).toBeInTheDocument();
+    fireEvent.change(url, { target: { value: 'https://example.com/new' } });
+    fireEvent.change(screen.getByLabelText('文言（20 文字まで）'), { target: { value: '公式' } });
+    fireEvent.change(screen.getByLabelText('ボタンの色'), { target: { value: '#000000' } });
+    fireEvent.change(screen.getByLabelText('文字の色'), { target: { value: '#EEEEEE' } });
+    expect(part()).toMatchObject({
+      label: '公式',
+      url: 'https://example.com/new',
+      color: '#000000',
+      textColor: '#EEEEEE',
+    });
+  });
+
+  it('解説カード: 見出し・文・色、画像の付け外し、リンクの追加・削除（合計 3 個まで）', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'part', index: 1 }} />);
+    fireEvent.change(screen.getByLabelText('見出し（30 文字まで）'), {
+      target: { value: '新商品' },
+    });
+    fireEvent.change(screen.getByLabelText('文（200 文字まで）'), { target: { value: '説明' } });
+    fireEvent.change(screen.getByLabelText('背景の色'), { target: { value: '#000000' } });
+    fireEvent.change(screen.getByLabelText('文字の色'), { target: { value: '#FFFFFF' } });
+    expect(part(1)).toMatchObject({
+      heading: '新商品',
+      text: '説明',
+      color: '#000000',
+      textColor: '#FFFFFF',
+    });
+    // 画像
+    expect(screen.queryByRole('button', { name: '画像を外す' })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('画像（無くてもよい）'), 'image-2.png');
+    expect(part(1)).toMatchObject({ file: 'image-2.png' });
+    await userEvent.click(screen.getByRole('button', { name: '画像を外す' }));
+    expect(Object.keys(part(1))).not.toContain('file');
+    // リンク
+    fireEvent.change(screen.getByLabelText('リンク 1 の文言'), { target: { value: '公式' } });
+    fireEvent.change(screen.getByLabelText('リンク 1 の URL'), {
+      target: { value: 'https://example.com/a' },
+    });
+    expect(part(1).links).toEqual([{ label: '公式', url: 'https://example.com/a' }]);
+    await userEvent.click(screen.getByRole('button', { name: 'リンクを足す' }));
+    expect(part(1).links).toEqual([
+      { label: '公式', url: 'https://example.com/a' },
+      { label: '詳しく見る', url: '' },
+    ]);
+    expect(screen.getByLabelText('リンク 2 の URL')).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(screen.getByLabelText('リンク 2 の文言'), { target: { value: '店舗' } });
+    fireEvent.change(screen.getByLabelText('リンク 2 の URL'), {
+      target: { value: 'https://example.com/b' },
+    });
+    expect((part(1).links as unknown[])[1]).toEqual({
+      label: '店舗',
+      url: 'https://example.com/b',
+    });
+    expect((part(1).links as unknown[])[0]).toEqual({
+      label: '公式',
+      url: 'https://example.com/a',
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'リンクを足す' }));
+    expect(screen.getByRole('button', { name: 'リンクを足す' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'リンク 1 を消す' }));
+    expect(part(1).links).toEqual([
+      { label: '店舗', url: 'https://example.com/b' },
+      { label: '詳しく見る', url: '' },
+    ]);
+    expect(screen.getByRole('button', { name: 'リンクを足す' })).toBeEnabled();
+  });
+
+  it('動画: ファイル・ぴったり重ねる・くり返すを直せ、ぴったりのときは置き場所を出さない', async () => {
+    render(<Harness initial={itConfig} selection={part0} />);
+    expect(
+      screen.getByText('画像にぴったり重ねるので、置き場所は画像に合わせます'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('X（右が +）')).toBeNull();
+    // 動画の部品そのものには「動画が終わってから出す」は出さない
+    expect(screen.queryByLabelText('動画が終わってから出す')).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('動画'), 'video-2.mp4');
+    expect(part()).toMatchObject({ file: 'video-2.mp4' });
+    await userEvent.click(screen.getByLabelText('画像にぴったり重ねる'));
+    expect(part()).toMatchObject({ fitImage: false });
+    expect(screen.getByLabelText('X（右が +）')).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('くり返す'));
+    expect(part()).toMatchObject({ loop: true });
+  });
+
+  it('動画: 選んでいる動画が無いときは「選んでください」から選ぶ', async () => {
+    const config = withParts({
+      type: 'video',
+      file: '',
+      fitImage: true,
+      loop: false,
+      ...at,
+    } as ImageTrackingPart);
+    render(<Harness initial={config} selection={part0} />);
+    await userEvent.selectOptions(screen.getByLabelText('動画'), '');
+    expect(part()).toMatchObject({ file: '' });
+    await userEvent.selectOptions(screen.getByLabelText('動画'), 'video-1.mp4');
+    expect(part()).toMatchObject({ file: 'video-1.mp4' });
+  });
+
+  it('動画の後に出す: くり返さない動画があるときだけ付け外しでき、付いている印は外せる', async () => {
+    const { unmount } = render(
+      <Harness initial={itConfig} selection={{ kind: 'part', index: 1 }} />,
+    );
+    const wait = screen.getByLabelText('動画が終わってから出す');
+    expect(wait).toBeChecked();
+    await userEvent.click(wait);
+    expect(Object.keys(part(1))).not.toContain('afterVideo');
+    await userEvent.click(wait);
+    expect(part(1)).toMatchObject({ afterVideo: true });
+    unmount();
+    // 動画が無い・くり返す動画だけなら出さない
+    const text = { type: 'text', text: 'あ', color: '#000000', ...at } as const;
+    const { unmount: u2 } = render(<Harness initial={withParts(text)} selection={part0} />);
+    expect(screen.queryByLabelText('動画が終わってから出す')).toBeNull();
+    u2();
+    const looped = withParts(
+      { type: 'video', file: 'video-1.mp4', fitImage: true, loop: true, ...at },
+      text,
+    );
+    render(<Harness initial={looped} selection={{ kind: 'part', index: 1 }} />);
+    expect(screen.queryByLabelText('動画が終わってから出す')).toBeNull();
+  });
+
+  it('キャラクター（透過 PNG）: 画像・吹き出し（1〜3 個）・声を直せる', async () => {
+    render(
+      <Harness
+        initial={withParts({
+          type: 'character',
+          media: 'image',
+          file: 'image-2.png',
+          lines: ['こんにちは'],
+          ...at,
+        })}
+        selection={part0}
+      />,
+    );
+    expect(screen.getByLabelText('キャラクターの画像')).toHaveValue('image-2.png');
+    expect(screen.getByRole('button', { name: '吹き出し 1 を消す' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('吹き出し 1（60 文字まで）'), {
+      target: { value: 'やあ' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: '吹き出しを足す' }));
+    await userEvent.click(screen.getByRole('button', { name: '吹き出しを足す' }));
+    expect(part().lines).toEqual(['やあ', 'こんにちは', 'こんにちは']);
+    expect(screen.getByRole('button', { name: '吹き出しを足す' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('吹き出し 2（60 文字まで）'), {
+      target: { value: 'またね' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: '吹き出し 1 を消す' }));
+    expect(part().lines).toEqual(['またね', 'こんにちは']);
+    await userEvent.selectOptions(screen.getByLabelText('声'), 'audio-1.mp3');
+    expect(part()).toMatchObject({ voice: 'audio-1.mp3' });
+    await userEvent.selectOptions(screen.getByLabelText('声'), '');
+    expect(Object.keys(part())).not.toContain('voice');
+  });
+
+  it('キャラクター: 素材をグリーンバックに切り替えると、最新の動画にして吹き出しと声を外す。戻すと最新の画像と吹き出し 1 つ', async () => {
+    render(
+      <Harness
+        initial={withParts({
+          type: 'character',
+          media: 'image',
+          file: 'image-2.png',
+          lines: ['やあ'],
+          voice: 'audio-1.mp3',
+          ...at,
+        })}
+        selection={part0}
+      />,
+    );
+    await userEvent.selectOptions(screen.getByLabelText('素材'), 'グリーンバックの動画');
+    expect(part()).toEqual({
+      type: 'character',
+      media: 'greenScreen',
+      file: 'video-2.mp4',
+      lines: [],
+      ...at,
+    });
+    await userEvent.selectOptions(screen.getByLabelText('キャラクターの動画'), 'video-1.mp4');
+    expect(part()).toMatchObject({ file: 'video-1.mp4' });
+    // 同じ素材を選び直しても変えない
+    fireEvent.change(screen.getByLabelText('素材'), { target: { value: 'greenScreen' } });
+    expect(part()).toMatchObject({ file: 'video-1.mp4' });
+    await userEvent.selectOptions(screen.getByLabelText('素材'), '透過 PNG');
+    expect(part()).toMatchObject({ media: 'image', file: 'image-4.png', lines: ['こんにちは'] });
+  });
+
+  it('キャラクター: 使える素材が無いまま切り替えると空にして理由を出し、選び直せる', async () => {
+    render(
+      <Harness
+        initial={withParts({
+          type: 'character',
+          media: 'greenScreen',
+          file: 'video-1.mp4',
+          lines: [],
+          ...at,
+        })}
+        selection={part0}
+        uploadsList={[]}
+        mediaList={[{ file: 'video-1.mp4', kind: 'video', bytes: 1, seconds: 1 }]}
+      />,
+    );
+    await userEvent.selectOptions(screen.getByLabelText('素材'), '透過 PNG');
+    expect(part()).toMatchObject({ media: 'image', file: '' });
+    expect(
+      screen.getByText(/透過 PNG のキャラクターはアップロードした画像の名前/),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('素材'), 'グリーンバックの動画');
+    await userEvent.selectOptions(screen.getByLabelText('キャラクターの動画'), 'video-1.mp4');
+    expect(part()).toMatchObject({ media: 'greenScreen', file: 'video-1.mp4' });
+  });
+
+  it('キャラクターの動画が無いときは空にする', async () => {
+    render(
+      <Harness
+        initial={withParts({
+          type: 'character',
+          media: 'image',
+          file: 'image-2.png',
+          lines: ['a'],
+          ...at,
+        })}
+        selection={part0}
+        mediaList={[]}
+      />,
+    );
+    await userEvent.selectOptions(screen.getByLabelText('素材'), 'グリーンバックの動画');
+    expect(part()).toMatchObject({ media: 'greenScreen', file: '' });
+    await userEvent.selectOptions(screen.getByLabelText('キャラクターの動画'), '');
+    expect(part()).toMatchObject({ file: '' });
+  });
+
+  it('画像・動画をその場でアップロードすると、その欄に入る', async () => {
+    const onUpload = vi
+      .fn()
+      .mockResolvedValue({ file: 'image-3.png', width: 10, height: 10, bytes: 10 });
+    const onUploadMedia = vi
+      .fn()
+      .mockResolvedValue({ file: 'audio-2.mp3', kind: 'audio', bytes: 10, seconds: 2 });
+    render(
+      <Harness
+        initial={withParts({
+          type: 'character',
+          media: 'image',
+          file: 'image-2.png',
+          lines: ['a'],
+          ...at,
+        })}
+        selection={part0}
+        uploadsList={[...uploads, { file: 'image-3.png', width: 10, height: 10, bytes: 10 }]}
+        mediaList={[...media, { file: 'audio-2.mp3', kind: 'audio', bytes: 10, seconds: 2 }]}
+        onUpload={onUpload}
+        onUploadMedia={onUploadMedia}
+      />,
+    );
+    const png = new File(['x'], 'a.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('キャラクターの画像をアップロード'), {
+      target: { files: [png] },
+    });
+    await vi.waitFor(() => expect(part()).toMatchObject({ file: 'image-3.png' }));
+    expect(onUpload).toHaveBeenCalledWith(png, 'lp');
+    const mp3 = new File(['x'], 'a.mp3', { type: 'audio/mpeg' });
+    fireEvent.change(screen.getByLabelText('声をアップロード'), { target: { files: [mp3] } });
+    await vi.waitFor(() => expect(part()).toMatchObject({ voice: 'audio-2.mp3' }));
+    expect(onUploadMedia).toHaveBeenCalledWith(mp3, 'audio');
+  });
+
+  it('機能: 花火と周囲の演出を直せる', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
+    await userEvent.click(screen.getByLabelText('花火'));
+    expect(latest.features.fireworks).toBe(true);
+    await userEvent.selectOptions(screen.getByLabelText('周囲の演出'), '雪');
+    expect(latest.features.ambient).toMatchObject({ type: 'snow', amount: 'normal' });
+    fireEvent.change(screen.getByLabelText('色 1'), { target: { value: '#GG' } });
+    expect(screen.getByLabelText('色 1')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('体験中の UI: 音のボタンの位置を直せ、音の出る部品が無いのに出すと理由を出す', async () => {
+    const text = { type: 'text', text: 'あ', color: '#000000', ...at } as const;
+    render(<Harness initial={withParts(text)} selection={{ kind: 'section', section: 'ui' }} />);
+    await userEvent.selectOptions(screen.getByLabelText('音のボタン'), '上');
+    expect(latest.ui.sound).toBe('top');
+    expect(
+      screen.getByText('音のボタンは、動画か声のある部品があるときだけ出せます'),
+    ).toBeInTheDocument();
+  });
+});

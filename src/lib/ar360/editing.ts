@@ -1,7 +1,8 @@
 import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
-import type { UploadedImage } from '../projects/types';
+import { partAssetErrors } from '../imageTracking/assets';
+import type { UploadedImage, UploadedMedia } from '../projects/types';
 import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock } from './config';
-import { checkImages, LP_IMAGE_LIMITS, lpFiles, smallImageErrors, withinLimits } from './images';
+import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
 import { placeObjects } from './layout';
 
 export const MAX_OBJECTS = 12;
@@ -186,14 +187,16 @@ export function removeBlock<C extends WithLp>(config: C, index: number): C {
 
 /**
  * 編集中の設定の誤り（「項目: 理由」の形、画像の誤りは文のまま）。無ければ空。
- * 画像トラッキングは LP だけを編集するので、LP の画像だけを確かめる（素材の全体は確定のときにサーバーが確かめる）
+ * 画像トラッキングは LP と部品の素材を確かめる（かざす画像とリンクの URL は確定のときにサーバーが確かめる）
  */
-export function draftErrors(config: ArConfig, uploads: UploadedImage[]): string[] {
+export function draftErrors(
+  config: ArConfig,
+  uploads: UploadedImage[],
+  media: UploadedMedia[],
+): string[] {
   const parsed = parseArConfig(config);
   if (!parsed.ok) return parsed.errors;
-  if (isImageTracking(parsed.config)) {
-    return smallImageErrors(lpFiles(parsed.config.lp), uploads, 'LP の画像');
-  }
+  if (isImageTracking(parsed.config)) return partAssetErrors(parsed.config, uploads, media);
   return checkImages(parsed.config, uploads);
 }
 

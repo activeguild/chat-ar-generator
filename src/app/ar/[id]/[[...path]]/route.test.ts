@@ -72,6 +72,30 @@ describe('GET /ar/<ID>/...', () => {
     expect((await get(`/ar/${ID}/image-2.pngx`)).status).toBe(404);
   });
 
+  it('書き出していない動画・声も、プロジェクトのアセットから返す（3D の編集画面のプレビュー用。R17）', async () => {
+    const assets = join(root, 'data', 'projects', ID, 'assets');
+    await mkdir(assets, { recursive: true });
+    await writeFile(join(assets, 'video-2.mp4'), '0123456789');
+    await writeFile(join(assets, 'audio-1.mp3'), 'mp3');
+    const clip = await get(`/ar/${ID}/video-2.mp4`);
+    expect(clip.status).toBe(200);
+    expect(clip.headers.get('content-type')).toBe('video/mp4');
+    expect(await clip.text()).toBe('0123456789');
+    const voice = await get(`/ar/${ID}/audio-1.mp3`);
+    expect(voice.headers.get('content-type')).toBe('audio/mpeg');
+    expect(await voice.text()).toBe('mp3');
+    // 動画は途中から読む（Range）にも応える
+    const part = await GET(
+      new Request(`http://localhost:3000/ar/${ID}/video-2.mp4`, {
+        headers: { range: 'bytes=2-4' },
+      }),
+    );
+    expect(part.status).toBe(206);
+    expect(await part.text()).toBe('234');
+    expect((await get(`/ar/${ID}/video-3.mp4`)).status).toBe(404);
+    expect((await get(`/ar/${ID}/video-0.mp4`)).status).toBe(404);
+  });
+
   it('アセットを読めないとき（無い以外）は投げる', async () => {
     await mkdir(join(root, 'data', 'projects', ID, 'assets', 'image-5.png'), { recursive: true });
     await expect(get(`/ar/${ID}/image-5.png`)).rejects.toThrow();

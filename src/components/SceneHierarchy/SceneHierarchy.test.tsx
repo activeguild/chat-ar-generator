@@ -46,7 +46,7 @@ function Harness({
       <SceneInspector
         config={config}
         uploads={uploads}
-        errors={draftErrors(config, uploads)}
+        errors={draftErrors(config, uploads, [])}
         originalBackground={original}
         selection={selection}
         onChange={setConfig}

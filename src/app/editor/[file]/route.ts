@@ -14,6 +14,7 @@ const FILES: Record<string, string[]> = {
   'ambient.js': ['runtime', 'ambient.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'image-tracking.js': ['runtime', 'image-tracking.js'],
+  'image-tracking-editor.js': ['runtime', 'image-tracking-editor.js'],
   'image-tracking.css': ['runtime', 'image-tracking.css'],
   'three.module.js': ['node_modules', 'three', 'build', 'three.module.js'],
   'three.core.js': ['node_modules', 'three', 'build', 'three.core.js'],

@@ -39,6 +39,30 @@ export function imageTrackingFiles(config: ImageTrackingConfig): string[] {
 
 const MEDIA_NAMES = { video: '動画', audio: '声' } as const;
 
+/**
+ * 部品と LP が指すアップロード（画像・動画・声）がそろっていて、用途に合っているかを確かめる。
+ * かざす画像は確かめない（編集画面ではかざす画像を変えないため、checkImageTrackingAssets で確かめる）
+ */
+export function partAssetErrors(
+  config: ImageTrackingConfig,
+  uploads: UploadedImage[],
+  media: UploadedMedia[],
+): string[] {
+  const errors = smallImageErrors(
+    [...lpFiles(config.lp), ...partImages(config)],
+    uploads,
+    '部品・LP の画像',
+  );
+  for (const kind of ['video', 'audio'] as const) {
+    for (const name of new Set(mediaFiles(config, kind))) {
+      if (!media.some((m) => m.file === name && m.kind === kind)) {
+        errors.push(`${MEDIA_NAMES[kind]} ${name} はアップロードされていません`);
+      }
+    }
+  }
+  return errors;
+}
+
 /** 設定が指すアップロードがそろっていて、用途に合っているかを確かめ、Claude に返す誤りの文を並べる */
 export function checkImageTrackingAssets(
   config: ImageTrackingConfig,
@@ -56,17 +80,7 @@ export function checkImageTrackingAssets(
       `${file} はかざす画像のカードでアップロードした画像ではありません。かざす画像のカード（purpose: target）でアップロードしてもらってください`,
     );
   }
-  errors.push(
-    ...smallImageErrors([...lpFiles(config.lp), ...partImages(config)], uploads, '部品・LP の画像'),
-  );
-  for (const kind of ['video', 'audio'] as const) {
-    for (const name of new Set(mediaFiles(config, kind))) {
-      if (!media.some((m) => m.file === name && m.kind === kind)) {
-        errors.push(`${MEDIA_NAMES[kind]} ${name} はアップロードされていません`);
-      }
-    }
-  }
-  return errors;
+  return [...errors, ...partAssetErrors(config, uploads, media)];
 }
 
 /** 設定が指すかざす画像のアップロード。checkImageTrackingAssets を通した設定で呼ぶので、無いのは呼び出し側の誤り */

@@ -1,0 +1,31 @@
+@use "../../styles/variables" as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-md);
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: rem($spacing-sm);
+
+  > :first-child,
+  > :nth-child(2):not(button) {
+    align-self: stretch;
+  }
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.error {
+  margin: 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}

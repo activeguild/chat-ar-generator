@@ -43,7 +43,7 @@ function Harness({
       <SceneInspector
         config={config}
         uploads={uploads}
-        errors={draftErrors(config, uploads)}
+        errors={draftErrors(config, uploads, [])}
         originalBackground={original}
         selection={selection}
         onChange={setConfig}
@@ -307,7 +307,7 @@ describe('SceneInspector', () => {
       counter: 'bottom',
       reticle: true,
     });
-    expect(draftErrors(latest, editUploads)).toEqual([]);
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
     expect(screen.queryByText(/だけ出せます/)).toBeNull();
   });
 
@@ -392,7 +392,7 @@ describe('SceneInspector', () => {
     });
     // 1 色のときは消せない
     expect(within(features()).getByRole('button', { name: '色 1 を消す' })).toBeDisabled();
-    expect(draftErrors(latest, editUploads)).toEqual([]);
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
 
     await userEvent.selectOptions(kind(), 'none');
     expect(latest.features.ambient).toEqual({ type: 'none' });
@@ -412,7 +412,7 @@ describe('SceneInspector', () => {
     await userEvent.clear(color);
     await userEvent.type(color, '#GGGGGG');
     expect(color).toHaveAccessibleDescription('#RRGGBB の形にしてください');
-    expect(draftErrors(latest, editUploads)).toEqual([
+    expect(draftErrors(latest, editUploads, [])).toEqual([
       'features.ambient.colors.0: #RRGGBB の形にしてください',
     ]);
   });

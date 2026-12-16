@@ -157,21 +157,6 @@ describe('PreviewPanel', () => {
       expect(screen.getByRole('button', { name: '3D を編集' })).toBeInTheDocument();
     });
 
-    it('3D を編集できない（画像トラッキング）ときは、体験画面に鉛筆を出さない', () => {
-      stubMatchMedia(true);
-      render(
-        <PreviewPanel
-          projectId="p1"
-          version={2}
-          share={null}
-          onEdit={() => {}}
-          sceneEditable={false}
-        />,
-      );
-      expect(screen.getByRole('button', { name: 'LP を編集' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: '3D を編集' })).toBeNull();
-    });
-
     it('押せないときは disabled', () => {
       stubMatchMedia(true);
       const onEdit = vi.fn();
