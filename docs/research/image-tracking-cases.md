@@ -21,6 +21,11 @@
 | 記事の補足・広告 / 新聞の紙面（マーカー） / 解説動画・立体映像 | 1 | 日経新聞の「日経AR」 |
 | 番組の告知 / ポスター / アニメーション・先行映像 | 1 | 「The Patrick Star Show」の WebAR ポスター |
 | 映画の宣伝 / ポスター / 実写の映像 | 1 | 映画「1917」の AR ポスター |
+| 書店の販売促進 / 書籍の表紙 / 試し読み | 1 | コミックガイドブック「B+LIBRARY vol.3」の AR 試し読み |
+| ブランドの世界観を伝える / 商品ラベル / アニメーション・360 度の世界 | 1 | 「Take the Leap」のワインラベル AR |
+| 映画の宣伝 / 配送の段ボール箱 / 3D キャラクター・リンク | 1 | 「DC がんばれ！スーパーペット」の Amazon の箱 AR |
+| 音楽作品の宣伝 / CD・レコードのジャケット / 3D のアニメーション | 1 | 「My Universe」「Music of the Spheres」のジャケット AR |
+| 販売促進 / 店内のサイネージ / ゲーム | 1 | 店内の「Minecraft Quest」 |
 
 ## 事例
 
@@ -176,3 +181,53 @@
 - 利用者の操作: スマートフォンのブラウザでカメラをポスターに向ける（アプリ不要）
 - 目的: 映画の宣伝（来場者を作品の世界に引き込み、通りがかった人に限定の映像を見せる）
 - 要りそうな機能: 大きな画像の画像トラッキング・動画の再生・音
+
+### コミックガイドブック「B+LIBRARY vol.3」の AR 試し読み（日本出版販売（日販））
+
+- 時期: 2017 年 12 月（出典の記事は 2017 年 12 月 12 日）
+- 出典: https://www.moguravr.com/nippan-ar/
+- かざす対象: 書籍の表紙（対象の書店で無料で配ったコミックガイドブックの表紙）
+- 表示するもの: 指定のコミックの一部を試し読みできる限定の AR コンテンツ
+- 利用者の操作: 対象の書店でガイドブックを受け取り、AR アプリ「COCOAR2」を起動して表紙にかざす
+- 目的: 対象の書店への来店を促し、書店の販売促進につなげる
+- 要りそうな機能: 画像・ページの表示（試し読み）・ページ送りの操作
+
+### 「Take the Leap」のワインラベル AR（Stags' Leap Winery（Treasury Wine Estates）。制作は Annex88・Havas New York。8th Wall）
+
+- 時期: 不明（出典の記事は 2021 年 11 月）
+- 出典: https://info.nianticspatial.com/blog/stags-leap-winery-bring-its-bottles-to-life-to-take-consumers-on-a-journey-around-three-virtual-worlds
+- かざす対象: 商品ラベル（ワインのボトルのラベルの鹿のロゴ）。入口はサイト・SNS・店頭の QR コード
+- 表示するもの: ラベルから鹿のアニメーションが飛び出し、3 人のアーティストがそれぞれデザインした 3 つの 360 度の世界を巡る。途中のチェックポイントはタップできるホットスポット
+- 利用者の操作: QR コードを読んでキャンペーンサイトを開き、ラベルにかざす。ホットスポットをタップする
+- 目的: ブランドの世界観を伝える（鹿を追いかけて「一歩踏み出す」体験）
+- 要りそうな機能: 曲面（ボトル）の画像トラッキング・アニメーション・画像トラッキングから 360 度の世界への切り替え・ホットスポット（タップ）
+
+### 「DC がんばれ！スーパーペット」の Amazon の箱 AR（Warner Bros. Pictures。制作は Pretty Big Monster・Future House Studios。8th Wall）
+
+- 時期: 映画の公開（7 月 29 日）に合わせて。年は出典に無い（出典の記事は 2022 年 8 月）
+- 出典: https://info.nianticspatial.com/blog/warner-bros-pictures-brings-the-dc-league-of-super-pets-characters-to-life-through-amazon-boxes
+- かざす対象: Amazon の配送の段ボール箱。入口は箱に印刷された QR コード
+- 表示するもの: 映画の主役のクリプトとエースが箱から飛び出して超能力を見せるアニメーション・映画の場面・Amazon の映画のストアへのリンク
+- 利用者の操作: 箱の QR コードを読み、端末を箱に向ける（アプリ不要）
+- 目的: 映画の公開の認知を広げ、キャラクターに親しんでもらう。購入につなげる
+- 要りそうな機能: 3D キャラクターのアニメーション・動画の再生・リンク
+
+### 「My Universe」「Music of the Spheres」のジャケット AR（Coldplay・BTS（Parlophone Records・Warner Music Group）。制作は arfected。8th Wall）
+
+- 時期: 不明（アルバムとシングルの発売に合わせて。出典の記事は 2022 年 2 月）
+- 出典: https://info.nianticspatial.com/blog/coldplay-and-bts-bring-album-covers-to-life-with-webar
+- かざす対象: CD とレコードのジャケット（ジャケットに描かれた異星の文字）
+- 表示するもの: CD は、ネオンピンクの文字が回って渦を作り、紙吹雪のように降った後にメッセージが出る。レコードは、架空の惑星系が現れて惑星がレコードの中心の周りを回る
+- 利用者の操作: スマートフォンでジャケットをスキャンする（アプリ不要）
+- 目的: 新しいアルバムとシングルの宣伝。ファンに限定の体験を届ける
+- 要りそうな機能: 3D モデル・アニメーション・パーティクル（紙吹雪）・対象（CD・レコード）ごとの出し分け
+
+### 店内の「Minecraft Quest」（Microsoft（Minecraft）と Big W。制作は Intergalactic。8th Wall）
+
+- 時期: 2023 年 1 月 5 日から 2 月 2 日まで
+- 出典: https://info.nianticspatial.com/blog/real-world-minecraft-adventure-provides-an-immersive-in-store-experience-for-big-w-customers
+- かざす対象: 店内のサイネージ（売り場に掲げた Minecraft のキャラクター）
+- 表示するもの: Minecraft の世界へのポータルが現れ、隠れたジェムを探すゲーム。5 個集めると店のカスタマーサービスで景品がもらえる
+- 利用者の操作: スマートフォンのブラウザで開き、キャラクターを読み取る。店内を回ってジェムを集める
+- 目的: 店での販売促進（出典では対象商品の売上が 250% 増えたとある）
+- 要りそうな機能: 複数の認識対象（売り場ごと）・ゲーム（集めた数の記録）・ポータルの演出・景品の受け取りの画面
