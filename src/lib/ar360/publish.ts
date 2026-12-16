@@ -1,5 +1,6 @@
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { copyThree } from '../ar/oldSafari';
 import type { Ar360Config } from './config';
 import { imageFiles } from './images';
 import { renderAr360Page } from './page';
@@ -46,7 +47,7 @@ export async function publishAr360(input: PublishInput): Promise<void> {
   await replaceFolder(outputDir, async (staging) => {
     await writeFile(join(staging, 'index.html'), renderAr360Page(config));
     await copyFiles(runtimeDir, staging, ['ar360.js', 'ar360.css', 'ambient.js']);
-    await copyFiles(threeDir, staging, ['three.module.js', 'three.core.js']);
+    await copyThree(threeDir, staging);
     for (const file of imageFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }

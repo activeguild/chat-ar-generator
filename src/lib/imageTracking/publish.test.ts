@@ -24,9 +24,11 @@ beforeEach(async () => {
   for (const name of ['image-tracking.js', 'image-tracking.css', 'ar360.css', 'ambient.js']) {
     await writeFile(join(dirs.runtimeDir, name), name);
   }
-  for (const name of ['three.module.js', 'three.core.js']) {
-    await writeFile(join(dirs.threeDir, name), name);
-  }
+  await writeFile(join(dirs.threeDir, 'three.module.js'), "export * from './three.core.js';");
+  await writeFile(
+    join(dirs.threeDir, 'three.core.js'),
+    'export class Core { static { Core.ready = true; } }',
+  );
   for (const name of ['xr.js', 'xr-tracking.js', '8thwall-licenses.txt']) {
     await writeFile(join(dirs.engineDir, name), name);
   }
@@ -68,6 +70,10 @@ describe('publishImageTracking', () => {
       'xr.js',
     ]);
     expect(await readFile(join(outputDir, 'xr-tracking.js'), 'utf8')).toBe('xr-tracking.js');
+    // iOS 16.0〜16.3 の Safari が読めない static ブロックを変換して置く（決定 59）
+    const core = await readFile(join(outputDir, 'three.core.js'), 'utf8');
+    expect(core).toContain('Core.ready = true');
+    expect(core).not.toMatch(/static\s*\{/);
     expect(await readFile(join(outputDir, '8thwall-licenses.txt'), 'utf8')).toBe(
       '8thwall-licenses.txt',
     );
