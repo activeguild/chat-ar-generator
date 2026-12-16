@@ -4,12 +4,15 @@ import { useCallback, useMemo, useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
-import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
 import { LpInspector } from '../LpInspector/LpInspector';
 import { LpLayers } from '../LpLayers/LpLayers';
+import { PartsHierarchy, type PartsSelection } from '../PartsHierarchy/PartsHierarchy';
+import { PartsInspector } from '../PartsInspector/PartsInspector';
+import { PartsView } from '../PartsView/PartsView';
 import { SceneHierarchy, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { SceneInspector } from '../SceneInspector/SceneInspector';
 import { SceneView } from '../SceneView/SceneView';
@@ -23,6 +26,8 @@ type Props = {
   /** 編集を始めたときの設定 */
   config: ArConfig;
   uploads: UploadedImage[];
+  /** アップロードした動画・声（画像トラッキングの 3D の編集で使う） */
+  media: UploadedMedia[];
   /** 確定を送っている間は隠す（編集中の内容は残す） */
   hidden: boolean;
   /** 確定に失敗したときの文言 */
@@ -30,6 +35,7 @@ type Props = {
   onClose: () => void;
   onConfirm: (config: ArConfig) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
 };
 
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
@@ -40,42 +46,61 @@ export function EditorOverlay({
   target,
   config,
   uploads,
+  media,
   hidden,
   error,
   onClose,
   onConfirm,
   onUpload,
+  onUploadMedia,
 }: Props) {
   const wide = useWideScreen();
   const [original] = useState(config);
   const [draft, setDraft] = useState(config);
   const [block, setBlock] = useState<number | null>(null);
   const [scene, setScene] = useState<SceneSelection | null>(null);
+  const [part, setPart] = useState<PartsSelection | null>(null);
   const [asking, setAsking] = useState(false);
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
-  const [uploading, setUploading] = useState(false);
+  // 待っている間に出す文（画像か、動画・声か）。待っていなければ null
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  const uploading = waitingFor !== null;
   const upload = useCallback(
     async (file: File, purpose: ImagePurpose) => {
-      setUploading(true);
+      setWaitingFor('画像をアップロードしています…');
       try {
         return await onUpload(file, purpose);
       } finally {
-        setUploading(false);
+        setWaitingFor(null);
       }
     },
     [onUpload],
   );
+  const uploadMedia = useCallback(
+    async (file: File, kind: UploadedMedia['kind']) => {
+      setWaitingFor(
+        kind === 'video' ? '動画をアップロードしています…' : '声をアップロードしています…',
+      );
+      try {
+        return await onUploadMedia(file, kind);
+      } finally {
+        setWaitingFor(null);
+      }
+    },
+    [onUploadMedia],
+  );
 
-  const errors = useMemo(() => draftErrors(draft, uploads), [draft, uploads]);
+  const errors = useMemo(() => draftErrors(draft, uploads, media), [draft, uploads, media]);
   const changed = !sameConfig(draft, original);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
   const change = useCallback((next: ArConfig) => setDraft(next), []);
 
-  // 3D の編集は 360 度だけ（画像トラッキングの 3D の手の編集は次の段階。R13）。種類は編集の中で変わらない
+  // 3D の編集は種類ごとに画面が違う（画像トラッキングは机の上の部品。R15）。種類は編集の中で変わらない
   const scene360 =
     target === 'scene' && !isImageTracking(draft) && !isImageTracking(original)
       ? { draft, original }
       : null;
+  const sceneIt = target === 'scene' && isImageTracking(draft) ? draft : null;
 
   const close = () => {
     if (changed) setAsking(true);
@@ -118,12 +143,21 @@ export function EditorOverlay({
         <div className={styles.body}>
           {uploading && (
             <p className={styles.uploading} role="status">
-              画像をアップロードしています…
+              {waitingFor}
             </p>
           )}
           <div className={styles.columns} inert={uploading}>
             <div className={styles.side}>
-              {scene360 === null ? (
+              {sceneIt !== null ? (
+                <PartsHierarchy
+                  config={sceneIt}
+                  uploads={uploads}
+                  media={media}
+                  selection={part}
+                  onSelect={setPart}
+                  onChange={change}
+                />
+              ) : scene360 === null ? (
                 <LpLayers
                   config={draft}
                   uploads={uploads}
@@ -142,7 +176,15 @@ export function EditorOverlay({
                 />
               )}
             </div>
-            {scene360 === null ? (
+            {sceneIt !== null ? (
+              <PartsView
+                projectId={projectId}
+                config={sceneIt}
+                selection={part}
+                onSelect={setPart}
+                onChange={change}
+              />
+            ) : scene360 === null ? (
               <LpCanvas
                 projectId={projectId}
                 config={draft}
@@ -160,7 +202,18 @@ export function EditorOverlay({
               />
             )}
             <div className={styles.side}>
-              {scene360 === null ? (
+              {sceneIt !== null ? (
+                <PartsInspector
+                  config={sceneIt}
+                  uploads={uploads}
+                  media={media}
+                  errors={errors}
+                  selection={part}
+                  onChange={change}
+                  onUpload={upload}
+                  onUploadMedia={uploadMedia}
+                />
+              ) : scene360 === null ? (
                 <LpInspector
                   config={draft}
                   uploads={uploads}

@@ -27,7 +27,7 @@ function Harness({
   const [config, setConfig] = useState<ArConfig>(initial);
   const [selected, setSelected] = useState<number | null>(startSelected);
   latest = config;
-  const errors = draftErrors(config, uploads);
+  const errors = draftErrors(config, uploads, []);
   return (
     <>
       <LpLayers

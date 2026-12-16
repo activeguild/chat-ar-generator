@@ -143,7 +143,7 @@ export function editorState(editor: PageEditor) {
 }
 
 /** 編集中は <base> で画像を読む場所を指し、ランタイムと three.js は書き出した時点の写しではなくいまのものから読む */
-export function pageSources(editor: PageEditor | undefined): { base: string; code: string } {
+export function pageSources(editor: { base: string } | undefined): { base: string; code: string } {
   return editor === undefined
     ? { base: '', code: './' }
     : { base: `<base href="${escapeHtml(editor.base)}">\n`, code: '/editor/' };

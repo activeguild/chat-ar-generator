@@ -16,6 +16,7 @@ import { configError } from '../chat/setConfig';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
+import { linkUrls } from '../imageTracking/config';
 import { publishImageTracking } from '../imageTracking/publish';
 import { fitsTarget, guideFile, luminanceFile, makeTarget } from '../imageTracking/target';
 import { mp3Seconds } from '../media/mp3Info';
@@ -51,7 +52,6 @@ export const SERVICE_MESSAGES = {
   targetSize: 'かざす画像は短辺 480 画素以上・長辺 640〜4096 画素にしてください',
   ...MEDIA_MESSAGES,
   otherType: '編集画面では AR の種類を変えられません。開き直してください',
-  noSceneEdit: 'この AR では 3D を手で編集できません',
 } as const;
 
 // H.264 の映像の印（avc3 はパラメータを映像の中に持つ H.264）
@@ -357,6 +357,23 @@ export function createProjectService(options: ServiceOptions) {
       });
     },
 
+    /** 編集画面から動画・声を足す（R17）。Claude には送らない（使うかどうかは編集の確定で決まる） */
+    addMedia(
+      id: string,
+      data: Buffer,
+      kind: UploadedMedia['kind'],
+    ): Promise<ServiceResult<{ project: ProjectView; media: UploadedMedia }>> {
+      return locked(id, async () => {
+        const loaded = await loadForTurn(id);
+        if (!loaded.ok) return loaded;
+        const saved = await saveMedia(loaded.value, data, kind);
+        if (!saved.ok) return saved;
+        const record = await store.save({ ...loaded.value, media: saved.value.all });
+        const project = { ...toView(record), waiting: false };
+        return { ok: true, value: { project, media: saved.value.media } };
+      });
+    },
+
     /**
      * 編集画面で手で直した設定を確定する。検証して書き出し・保存してから、Claude に知らせる
      * （Claude の呼び出しが失敗しても、編集は書き出し済みのまま残り、知らせは再送できる）
@@ -378,16 +395,18 @@ export function createProjectService(options: ServiceOptions) {
         if (isImageTracking(config) !== isImageTracking(record.config)) {
           return { ok: false, status: 409, error: SERVICE_MESSAGES.otherType };
         }
-        // 画像トラッキングの 3D の手の編集は次の段階（R13）。画面は鉛筆を出さないので、届くのは古い画面か直接の呼び出し
-        if (isImageTracking(config) && request.target === 'scene') {
-          return reject(SERVICE_MESSAGES.noSceneEdit);
-        }
-        const missing = configError(config, record);
+        // 3D の編集画面ではリンクの URL を直接打てる。確定した URL はユーザーが打ったものとして残し、
+        // 以後 Claude も使えるようにする（R18）。LP の編集画面には URL の欄が無いので、いままでどおり確かめる
+        const typedTexts =
+          request.target === 'scene' && isImageTracking(config)
+            ? [...new Set([...record.typedTexts, ...linkUrls(config)])]
+            : record.typedTexts;
+        const missing = configError(config, { ...record, typedTexts });
         if (missing !== null) return reject(missing);
         await publisher(id, record.uploads)(config);
         const version = record.publishedVersion + 1;
         const project = await advance(
-          { ...record, config, title: config.title, publishedVersion: version },
+          { ...record, typedTexts, config, title: config.title, publishedVersion: version },
           { kind: 'edit', target: request.target, before: record.config, config, version },
         );
         return { ok: true, value: project };

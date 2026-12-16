@@ -24,6 +24,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'ambient.js'), '// ambient');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
   await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
+  await writeFile(join(root, 'runtime', 'image-tracking-editor.js'), '// parts editor');
   await writeFile(join(root, 'runtime', 'image-tracking.css'), '/* it css */');
   await writeFile(join(build, 'three.module.js'), '// three');
   await writeFile(join(build, 'three.core.js'), '// core');
@@ -45,6 +46,7 @@ describe('GET /editor/<ファイル>', () => {
       ['ambient.js', '// ambient'],
       ['lp-editor.js', '// lp editor'],
       ['image-tracking.js', '// image tracking'],
+      ['image-tracking-editor.js', '// parts editor'],
       ['three.module.js', '// three'],
       ['three.core.js', '// core'],
       ['OrbitControls.js', '// orbit'],

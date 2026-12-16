@@ -1,6 +1,7 @@
 import type {
   EditRequestBody,
   ImageResponse,
+  MediaResponse,
   MessageRequest,
   ProjectListResponse,
   ProjectResponse,
@@ -8,7 +9,7 @@ import type {
   ShareResponse,
   UploadResponse,
 } from '../projects/requests';
-import type { ProjectSummary, ProjectView } from '../projects/types';
+import type { ProjectSummary, ProjectView, UploadedMedia } from '../projects/types';
 
 export const REQUEST_TIMEOUT_MS = 15_000;
 // サーバーは 1 回の送信を 120 秒で打ち切って結果を返す。その応答を待てるよう少し長くする
@@ -141,6 +142,22 @@ export async function addImage(
     `/api/projects/${id}/images`,
     { method: 'POST', body: form },
     REQUEST_TIMEOUT_MS,
+  );
+}
+
+/** 編集画面から動画・声を足す（Claude には送らない。R17）。動画は大きいので会話と同じだけ待つ */
+export async function addMedia(
+  id: string,
+  file: File,
+  kind: UploadedMedia['kind'],
+): Promise<MediaResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('kind', kind);
+  return request<MediaResponse>(
+    `/api/projects/${id}/media`,
+    { method: 'POST', body: form },
+    TURN_TIMEOUT_MS,
   );
 }
 

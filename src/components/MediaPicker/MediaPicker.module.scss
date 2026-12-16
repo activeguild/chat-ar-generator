@@ -1,0 +1,40 @@
+@use "../../styles/variables" as *;
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+}
+
+.label {
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.row {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+}
+
+.select {
+  flex: 1;
+  min-width: 0;
+  padding: rem($spacing-xs) rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  font: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.file {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}

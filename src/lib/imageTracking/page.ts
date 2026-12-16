@@ -6,6 +6,7 @@ import {
   pageSources,
   renderLp,
 } from '../ar360/page';
+import type { GizmoMode } from '../ar360/sceneEditorPage';
 import type { ImageTrackingConfig } from './config';
 import { guideFile } from './target';
 
@@ -13,13 +14,42 @@ import { guideFile } from './target';
 export const IMAGE_TRACKING_HOW_TO =
   'カメラの許可を求められたら「許可」を選んでください。カメラをかざす画像に向けると、画像の上に AR が現れます。';
 
+/** 3D の編集画面の中央（机の上の部品を選んで動かす。R15）で組み立てるときの指定 */
+export type PartsEditor = {
+  /** 画像・動画を読む場所（例 /ar/<ID>/） */
+  base: string;
+  mode: 'parts';
+  /** 選んでいる部品の番号 */
+  selected: number | null;
+  gizmo: GizmoMode;
+  /** 組み直す前に見ていた視点（null なら既定の視点） */
+  orbit: { azimuth: number; elevation: number; distance: number } | null;
+  /** 部品を登場し終えた姿で止めて出す（false で登場から流す。R19） */
+  still: boolean;
+};
+
+function runtimeEditor(editor: PageEditor | PartsEditor) {
+  if (editor.mode !== 'parts') return editorState(editor);
+  const { base: _base, ...rest } = editor;
+  return rest;
+}
+
 /** 画像トラッキングの生成ページ（index.html）。ランタイム・エンジン・three.js は同じフォルダから読む */
-export function renderImageTrackingPage(config: ImageTrackingConfig, editor?: PageEditor): string {
+export function renderImageTrackingPage(
+  config: ImageTrackingConfig,
+  editor?: PageEditor | PartsEditor,
+): string {
   const { lp, target } = config;
   const sound = '<button id="snd" type="button" aria-pressed="true">音あり</button>';
   const at = (slot: 'top' | 'bottom') => (config.ui.sound === slot ? `  ${sound}\n` : '');
-  const runtimeConfig = editor === undefined ? config : { ...config, editor: editorState(editor) };
+  const runtimeConfig =
+    editor === undefined ? config : { ...config, editor: runtimeEditor(editor) };
   const { base, code } = pageSources(editor);
+  // 編集の操作の部品（TransformControls）は three を名前で読むので、ランタイムと同じ three.module.js を指す
+  const importMap =
+    editor?.mode === 'parts'
+      ? `<script type="importmap">${embedJson({ imports: { three: `${code}three.module.js` } })}</script>\n`
+      : '';
   const blurFile = lp.background.type === 'blurredPanorama' ? target.file : undefined;
 
   return `<!DOCTYPE html>
@@ -31,7 +61,7 @@ ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
 <link rel="stylesheet" href="${code}ar360.css">
 <link rel="stylesheet" href="${code}image-tracking.css">
-</head>
+${importMap}</head>
 <body class="image-tracking">
 <canvas id="xr"></canvas>
 <canvas id="gl"></canvas>

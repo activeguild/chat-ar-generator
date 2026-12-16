@@ -292,7 +292,13 @@ export function SceneInspector({
               }
             />
           ))}
-          <AmbientFields config={config} errorsAt={errorsAt} onChange={onChange} />
+          <AmbientFields
+            ambient={config.features.ambient ?? { type: 'none' }}
+            errorsAt={errorsAt}
+            onChange={(ambient) =>
+              onChange({ ...config, features: { ...config.features, ambient } })
+            }
+          />
         </FieldGroup>
       )}
       {selection.section === 'ui' && (
@@ -325,19 +331,23 @@ export function SceneInspector({
   );
 }
 
-/** 周囲の演出（R25）。種類を変えると、その種類の既定の色・量「ふつう」から始める */
-function AmbientFields({
-  config,
+export type AmbientSetting = NonNullable<Ar360Config['features']['ambient']>;
+
+/**
+ * 周囲の演出（R25。画像トラッキングの 3D の編集でも使う）。
+ * 種類を変えると、その種類の既定の色・量「ふつう」から始める
+ */
+export function AmbientFields({
+  ambient,
   errorsAt,
   onChange,
 }: {
-  config: Ar360Config;
+  ambient: AmbientSetting;
+  /** features.ambient.colors.<番号> の誤りを引く */
   errorsAt: (path: string) => string[];
-  onChange: (config: Ar360Config) => void;
+  onChange: (ambient: AmbientSetting) => void;
 }) {
-  const ambient = config.features.ambient ?? { type: 'none' as const };
-  const setAmbient = (next: NonNullable<Ar360Config['features']['ambient']>) =>
-    onChange({ ...config, features: { ...config.features, ambient: next } });
+  const setAmbient = onChange;
   return (
     <>
       <SelectField

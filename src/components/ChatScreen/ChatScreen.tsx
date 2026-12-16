@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useStat
 import {
   ApiError,
   addImage,
+  addMedia,
   confirmEdit,
   fetchProject,
   fetchShare,
@@ -12,7 +13,7 @@ import {
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
-import { type ArConfig, isImageTracking } from '../../lib/ar/config';
+import type { ArConfig } from '../../lib/ar/config';
 import { sameConfig } from '../../lib/ar360/editing';
 import {
   cardPurpose,
@@ -29,6 +30,7 @@ import type {
   Question,
   TimelineItem,
   UploadedImage,
+  UploadedMedia,
 } from '../../lib/projects/types';
 import { clientUploadError } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
@@ -400,6 +402,16 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     }
   };
 
+  /** 編集画面から動画・声を足す（Claude には送らない） */
+  const addEditorMedia = async (
+    file: File,
+    kind: UploadedMedia['kind'],
+  ): Promise<UploadedMedia> => {
+    const added = await addMedia(projectId, file, kind);
+    setProject(added.project);
+    return added.media;
+  };
+
   /** 編集画面から画像を足す（Claude には送らない） */
   const addEditorImage = async (file: File, purpose: ImagePurpose): Promise<UploadedImage> => {
     const added = await addImage(projectId, file, purpose);
@@ -566,7 +578,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   : undefined
               }
               editDisabled={locked}
-              sceneEditable={config === null || !isImageTracking(config)}
             />
           }
         />
@@ -578,11 +589,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           target={editing.target}
           config={editing.config}
           uploads={project.uploads}
+          media={project.media}
           hidden={editHidden}
           error={editError}
           onClose={() => setEditing(null)}
           onConfirm={(config) => void confirmEditor(editing.target, config, editing.version)}
           onUpload={addEditorImage}
+          onUploadMedia={addEditorMedia}
         />
       )}
     </>

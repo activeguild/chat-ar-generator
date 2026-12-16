@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   addImage,
+  addMedia,
   confirmEdit,
   createProject,
   fetchProject,
@@ -101,6 +102,18 @@ describe('projects API', () => {
     await addImage('p1', file, 'background');
     const sent = bg.mock.calls[0]?.[1]?.body as FormData;
     expect(sent.get('purpose')).toBe('background');
+  });
+
+  it('編集画面から動画・声を足す（種類つきのフォームで送る）', async () => {
+    const media = { file: 'video-1.mp4', kind: 'video', bytes: 1, seconds: 1 };
+    const fetchMock = stubFetch(Response.json({ project, media }));
+    const file = new File(['x'], 'a.mp4', { type: 'video/mp4' });
+    await expect(addMedia('p1', file, 'video')).resolves.toEqual({ project, media });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/media');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
+    const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+    expect((body.get('file') as File).name).toBe('a.mp4');
+    expect(body.get('kind')).toBe('video');
   });
 
   it('失敗は API の文言とステータスを持つエラーにする', async () => {

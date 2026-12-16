@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import type { ImageTrackingPart } from '../../lib/imageTracking/config';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
 type Props = ComponentProps<typeof EditorOverlay>;
@@ -15,11 +16,13 @@ function setup(overrides: Partial<Props> = {}) {
     target: 'lp',
     config: editConfig,
     uploads: editUploads,
+    media: [],
     hidden: false,
     error: null,
     onClose: vi.fn(),
     onConfirm: vi.fn(),
     onUpload: vi.fn(),
+    onUploadMedia: vi.fn(),
     ...overrides,
   };
   const view = render(<EditorOverlay {...props} />);
@@ -203,14 +206,105 @@ describe('EditorOverlay', () => {
     );
   });
 
-  it('画像トラッキング: LP を画像トラッキングのページで編集する。3D を頼まれても LP の編集を出す', () => {
+  it('画像トラッキング: LP は画像トラッキングのページで編集する', () => {
     stubMatchMedia(true);
-    setup({ config: itConfig, target: 'scene' });
+    setup({ config: itConfig, target: 'lp' });
     expect(frame().title).toBe('LP のキャンバス');
     expect(frame().getAttribute('srcdoc')).toContain('<body class="image-tracking">');
     expect(shown().lp).toEqual(itConfig.lp);
     expect(screen.getByRole('navigation', { name: '部品の一覧' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: '一覧' })).toBeNull();
+  });
+
+  it('画像トラッキングの 3D: 左に部品の一覧・中央に机の 3D ビュー・右に部品の設定。直して確定で渡す（R15）', async () => {
+    stubMatchMedia(true);
+    const media = [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1, seconds: 5 }];
+    const { props } = setup({ config: itConfig, target: 'scene', media });
+    expect(screen.getByRole('dialog', { name: '3D の編集' })).toBeInTheDocument();
+    expect(frame().title).toBe('3D ビュー');
+    expect(shown().editor).toMatchObject({ mode: 'parts', still: true });
+    expect(screen.getByRole('navigation', { name: '一覧' }).parentElement).toHaveClass('side');
+    await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
+    const heading = screen.getByLabelText('見出し（30 文字まで）');
+    await userEvent.clear(heading);
+    // 見出しが空なら誤りの一覧に出し、確定を押せない
+    expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+    await userEvent.type(heading, '新商品');
+    expect(shown().parts[1].heading).toBe('新商品');
+    await userEvent.click(screen.getByRole('button', { name: '確定' }));
+    expect(props.onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parts: [itConfig.parts[0], expect.objectContaining({ heading: '新商品' })],
+      }),
+    );
+  });
+
+  it('画像トラッキングの 3D: 動画のアップロードを待つ間は編集・確定・閉じるをできなくし、終わったら欄に入る', async () => {
+    stubMatchMedia(true);
+    let finish = (_: unknown) => {};
+    const onUploadMedia = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }) as never,
+    );
+    const media = [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1, seconds: 5 }];
+    const { props, rerender } = setup({ config: itConfig, target: 'scene', media, onUploadMedia });
+    await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
+    await userEvent.upload(
+      screen.getByLabelText('動画をアップロード'),
+      new File(['x'], 'a.mp4', { type: 'video/mp4' }),
+    );
+    expect(onUploadMedia).toHaveBeenCalledWith(expect.any(File), 'video');
+    expect(screen.getByRole('status')).toHaveTextContent('動画をアップロードしています…');
+    expect(screen.getByRole('button', { name: '閉じる' })).toBeDisabled();
+    const added = { file: 'video-2.mp4', kind: 'video' as const, bytes: 1, seconds: 3 };
+    rerender(<EditorOverlay {...props} media={[...media, added]} />);
+    await act(async () => finish(added));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByLabelText('動画')).toHaveValue('video-2.mp4');
+  });
+
+  it('画像トラッキングの 3D: 声のアップロードを待つ間は「声をアップロードしています…」', async () => {
+    stubMatchMedia(true);
+    const onUploadMedia = vi.fn(() => new Promise(() => {}) as never);
+    const character = {
+      type: 'character',
+      media: 'image',
+      file: 'image-1.png',
+      lines: ['やあ'],
+      x: 0,
+      y: 0,
+      z: 0,
+      size: 0.5,
+      tilt: 90,
+      appear: 'fade',
+    } as ImageTrackingPart;
+    setup({ config: { ...itConfig, parts: [character] }, target: 'scene', onUploadMedia });
+    await userEvent.click(screen.getByRole('button', { name: '1. キャラクター' }));
+    await userEvent.upload(
+      screen.getByLabelText('声をアップロード'),
+      new File(['x'], 'a.mp3', { type: 'audio/mpeg' }),
+    );
+    expect(onUploadMedia).toHaveBeenCalledWith(expect.any(File), 'audio');
+    expect(screen.getByRole('status')).toHaveTextContent('声をアップロードしています…');
+  });
+
+  it('画像トラッキングの 3D: 動画のアップロードに失敗しても待ちの表示を消す', async () => {
+    stubMatchMedia(true);
+    const onUploadMedia = vi.fn(async () => {
+      throw new Error('動画は 60 秒以下にしてください');
+    });
+    const media = [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1, seconds: 5 }];
+    setup({ config: itConfig, target: 'scene', media, onUploadMedia });
+    await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
+    await userEvent.upload(
+      screen.getByLabelText('動画をアップロード'),
+      new File(['x'], 'a.mp4', { type: 'video/mp4' }),
+    );
+    expect(await screen.findByText('動画は 60 秒以下にしてください')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: '閉じる' })).toBeEnabled();
   });
 
   it('画像のアップロードは渡された関数で送る', async () => {

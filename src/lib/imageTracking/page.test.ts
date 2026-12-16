@@ -91,4 +91,39 @@ describe('renderImageTrackingPage', () => {
     );
     expect(embedded(doc).editor).toEqual({ mode: 'lp', view: null, selected: 1, focus: false });
   });
+
+  it('3D の編集画面（parts）では、three を /editor/ から読む importmap と、部品の編集の指定を入れる', () => {
+    const html = renderImageTrackingPage(itConfig, {
+      base: '/ar/abc/',
+      mode: 'parts',
+      selected: 2,
+      gizmo: 'rotate',
+      orbit: { azimuth: 0.5, elevation: 0.8, distance: 2 },
+      still: true,
+    });
+    const doc = parse(html);
+    expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/abc/');
+    const map = JSON.parse(doc.querySelector('script[type="importmap"]')?.textContent ?? 'null');
+    expect(map).toEqual({ imports: { three: '/editor/three.module.js' } });
+    // importmap はモジュールより前に置かないと効かない
+    expect(html.indexOf('type="importmap"')).toBeLessThan(html.indexOf('type="module"'));
+    expect(embedded(doc).editor).toEqual({
+      mode: 'parts',
+      selected: 2,
+      gizmo: 'rotate',
+      orbit: { azimuth: 0.5, elevation: 0.8, distance: 2 },
+      still: true,
+    });
+  });
+
+  it('LP の編集・書き出すページには importmap を入れない', () => {
+    expect(renderImageTrackingPage(itConfig)).not.toContain('importmap');
+    const lp = renderImageTrackingPage(itConfig, {
+      base: '/',
+      mode: 'lp',
+      view: null,
+      selected: null,
+    });
+    expect(lp).not.toContain('importmap');
+  });
 });

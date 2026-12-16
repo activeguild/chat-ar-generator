@@ -280,26 +280,28 @@ describe('LP の部品', () => {
   });
 });
 
+const itMedia = [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 10, seconds: 5 }];
+
 describe('draftErrors / errorsFor', () => {
   it('設定の誤りと画像の誤りを合わせて返す', () => {
-    expect(draftErrors(config, uploads)).toEqual([]);
+    expect(draftErrors(config, uploads, [])).toEqual([]);
     const bad = {
       ...config,
       title: '',
       lp: { ...config.lp, blocks: [{ type: 'logo', file: 'image-9.png', alt: '' }] },
     } as Ar360Config;
-    expect(draftErrors(bad, uploads)).toEqual(['title: 1 文字以上にしてください']);
+    expect(draftErrors(bad, uploads, [])).toEqual(['title: 1 文字以上にしてください']);
     const missing = {
       ...config,
       background: { type: 'image', file: 'image-9.png' },
     } as Ar360Config;
-    expect(draftErrors(missing, uploads)).toEqual([
+    expect(draftErrors(missing, uploads, [])).toEqual([
       '背景の画像 image-9.png はアップロードされていません',
     ]);
   });
 
-  it('画像トラッキング: 設定の誤りと LP の画像の誤りを返す（素材はチャットで確かめる）', () => {
-    expect(draftErrors(itConfig, [])).toEqual([]);
+  it('画像トラッキング: 設定の誤りと LP・部品の素材の誤りを返す', () => {
+    expect(draftErrors(itConfig, [], itMedia)).toEqual([]);
     const bad = {
       ...itConfig,
       title: '',
@@ -308,7 +310,7 @@ describe('draftErrors / errorsFor', () => {
         blocks: [...itConfig.lp.blocks, { type: 'logo', file: 'image-9.png', alt: '' }],
       },
     } as typeof itConfig;
-    expect(draftErrors(bad, [])).toEqual(['title: 1 文字以上にしてください']);
+    expect(draftErrors(bad, [], itMedia)).toEqual(['title: 1 文字以上にしてください']);
     const missing = {
       ...itConfig,
       lp: {
@@ -316,9 +318,35 @@ describe('draftErrors / errorsFor', () => {
         blocks: [...itConfig.lp.blocks, { type: 'logo', file: 'image-2.png', alt: 'ロゴ' }],
       },
     } as typeof itConfig;
-    expect(draftErrors(missing, [])).toEqual([
-      'LP の画像 image-2.png はアップロードされていません',
+    expect(draftErrors(missing, [], itMedia)).toEqual([
+      '部品・LP の画像 image-2.png はアップロードされていません',
     ]);
+  });
+
+  it('画像トラッキング: 部品の画像・動画・声がアップロードされていなければ返す（3D の編集で差し替えたとき）', () => {
+    const config = {
+      ...itConfig,
+      parts: [
+        ...itConfig.parts,
+        {
+          type: 'image',
+          file: 'image-3.png',
+          x: 0,
+          y: 0,
+          z: 0,
+          size: 0.5,
+          tilt: 90,
+          appear: 'fade',
+        },
+      ],
+    } as typeof itConfig;
+    expect(draftErrors(config, [], [])).toEqual([
+      '部品・LP の画像 image-3.png はアップロードされていません',
+      '動画 video-1.mp4 はアップロードされていません',
+    ]);
+    // かざす画像はこの画面では変えないので確かめない
+    const image = { file: 'image-3.png', width: 10, height: 10, bytes: 10 };
+    expect(draftErrors(config, [image], itMedia)).toEqual([]);
   });
 
   it('項目の誤りだけを、その項目の名前（とその下）で引く', () => {

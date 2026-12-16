@@ -87,27 +87,6 @@ function imageFrame(props) {
   return { width, height, aspect: height / width };
 }
 
-/** 認識の範囲の枠（image フレーム）。回した向きの範囲を、画像の向きに戻す */
-function cropFrame(props) {
-  const { width } = imageFrame(props);
-  const { left, top, width: cw, height: ch } = props;
-  if (!props.isRotated) {
-    return {
-      w: cw / width,
-      h: ch / width,
-      x: (left + cw / 2 - props.originalWidth / 2) / width,
-      y: -(top + ch / 2 - props.originalHeight / 2) / width,
-    };
-  }
-  // 回した画像の (rx, ry) は元の画像の (ry, 高さ - 1 - rx)（サーバーが 90 度右に回して作る）
-  return {
-    w: ch / width,
-    h: cw / width,
-    x: (top + ch / 2 - props.originalHeight / 2) / width,
-    y: (left + cw / 2 - props.originalWidth / 2) / width,
-  };
-}
-
 export function startImageTracking(THREE, config) {
   const $ = (id) => document.getElementById(id);
   const note = $('note');
@@ -123,8 +102,13 @@ export function startImageTracking(THREE, config) {
   }
 
   // チャット画面の「体験画面」のプレビュー。カメラを使わず、机に置いた画像の上に中身を出す（R13）
+  // parts = 3D の編集画面の中央（同じ机の表示で、部品を選んで動かす。R15）
+  const partsEditor = editor?.mode === 'parts';
+  // 編集画面は、組み直すたびに登場の動きを流すと見づらいので、登場し終えた姿で止めて出す（「再生」で流す。R19）
+  const still = partsEditor && editor.still !== false;
   const preview =
     editor?.mode === 'scene' ||
+    partsEditor ||
     new URLSearchParams(window.location.search).get('mode') === 'experience';
 
   // ---------- 3D の基本 ----------
@@ -239,6 +223,7 @@ export function startImageTracking(THREE, config) {
     anchor.add(holder);
     return {
       holder,
+      tilt,
       body,
       /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる） */
       put(object, height, solid = false) {
@@ -260,7 +245,7 @@ export function startImageTracking(THREE, config) {
       materials: [],
     };
     // 動画が終わるまで出さない部品は、見つけても動画の ended まで隠しておく
-    part.waiting = spec.afterVideo === true;
+    part.waiting = spec.afterVideo === true && !still;
     place.holder.visible = false;
     build(part, place);
     parts.push(part);
@@ -884,7 +869,8 @@ void main() {
       dragged = false;
       return;
     }
-    if (!anchor.visible) return;
+    // 編集画面では、押すのは部品を選ぶため（リンクを開かない）
+    if (partsEditor || !anchor.visible) return;
     const r = e.currentTarget.getBoundingClientRect();
     pointer.set(
       ((e.clientX - r.left) / r.width) * 2 - 1,
@@ -978,26 +964,17 @@ void main() {
       paper.material.polygonOffsetUnits = 16;
       anchor.add(paper);
     });
-    // 認識に使う範囲の枠
-    const crop = cropFrame(props);
-    const outline = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(crop.x - crop.w / 2, crop.y - crop.h / 2, 0.001),
-        new THREE.Vector3(crop.x + crop.w / 2, crop.y - crop.h / 2, 0.001),
-        new THREE.Vector3(crop.x + crop.w / 2, crop.y + crop.h / 2, 0.001),
-        new THREE.Vector3(crop.x - crop.w / 2, crop.y + crop.h / 2, 0.001),
-      ]),
-      new THREE.LineDashedMaterial({ color: 0x2ec4b6, dashSize: 0.03, gapSize: 0.02 }),
-    );
-    outline.computeLineDistances();
-    anchor.add(outline);
     buildParts();
     onFound();
+    if (still) {
+      for (const part of parts) part.appearAt = -APPEAR_SECONDS;
+    }
 
-    // ドラッグで回り込む（画像の中心のまわりを回る）
-    let azimuth = 0;
-    let elevation = 50 * DEG;
-    let distance = 2.3;
+    // ドラッグで回り込む（画像の中心のまわりを回る）。編集画面では組み直す前の視点から始める
+    const orbit = editor?.orbit ?? null;
+    let azimuth = orbit?.azimuth ?? 0;
+    let elevation = orbit?.elevation ?? 50 * DEG;
+    let distance = orbit?.distance ?? 2.3;
     function place() {
       camera.position.set(
         distance * Math.cos(elevation) * Math.sin(azimuth),
@@ -1006,12 +983,25 @@ void main() {
       );
       camera.lookAt(0, 0.15, 0);
     }
+    function tellOrbit() {
+      if (partsEditor) partsHost?.orbit({ azimuth, elevation, distance });
+    }
     place();
     const gl = $('gl');
     let drag = null;
     let downAt = null;
     let moved = 0;
+    // 編集画面の操作（部品を押した・ギズモを掴んだ）は回り込みより先に受け取る
+    let partsHost = null;
+    if (partsEditor) {
+      import('./image-tracking-editor.js')
+        .then(({ startPartsEditor }) => {
+          partsHost = startPartsEditor({ THREE, editor, scene, camera, canvas: gl, anchor, parts });
+        })
+        .catch((err) => console.error(err));
+    }
     gl.addEventListener('pointerdown', (e) => {
+      if (partsHost?.pointerdown(e)) return;
       drag = { x: e.clientX, y: e.clientY };
       downAt = { x: e.clientX, y: e.clientY };
       moved = 0;
@@ -1028,6 +1018,7 @@ void main() {
       place();
     });
     gl.addEventListener('pointerup', () => {
+      if (drag) tellOrbit();
       drag = null;
       // 指の小さな揺れはタップとして扱う（タッチの揺れはよく 8〜10 px ほどある）
       dragged = moved > 10;
@@ -1038,6 +1029,7 @@ void main() {
         e.preventDefault();
         distance = Math.min(4, Math.max(0.8, distance * (1 + e.deltaY * 0.001)));
         place();
+        tellOrbit();
       },
       { passive: false },
     );
@@ -1046,6 +1038,7 @@ void main() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       animate(dt);
+      partsHost?.update();
       renderer.render(scene, camera);
       requestAnimationFrame(loop);
     }

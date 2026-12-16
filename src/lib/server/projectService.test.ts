@@ -13,6 +13,7 @@ import type { Ar360Config } from '../ar360/config';
 import { UPLOAD_LIMITS } from '../ar360/images';
 import type { AgentDeps } from '../chat/agent';
 import { BAD_QUESTION } from '../chat/tools';
+import type { ImageTrackingConfig } from '../imageTracking/config';
 import { createProjectStore } from '../projects/store';
 import {
   createProjectService,
@@ -356,6 +357,58 @@ describe('projectService', () => {
       });
       release();
       await first;
+    });
+  });
+
+  describe('addMedia（編集画面から動画・声を足す。R17）', () => {
+    it('動画・声を保存して返し、Claude には送らない（会話も版も変えない）', async () => {
+      const { id } = await service.create();
+      createMessage.mockClear();
+      const clip = mp4File(10);
+      const result = await service.addMedia(id, clip, 'video');
+      expect(result.ok && result.value.media).toEqual({
+        file: 'video-1.mp4',
+        kind: 'video',
+        bytes: clip.length,
+        seconds: 10,
+      });
+      const project = result.ok ? result.value.project : null;
+      expect(project?.media.map((m) => m.file)).toEqual(['video-1.mp4']);
+      expect(project?.waiting).toBe(false);
+      expect(project?.publishedVersion).toBe(0);
+      expect(createMessage).not.toHaveBeenCalled();
+      expect(
+        (await readFile(join(root, 'data', 'projects', id, 'assets', 'video-1.mp4'))).equals(clip),
+      ).toBe(true);
+      const voice = await service.addMedia(id, mp3File(5), 'audio');
+      expect(voice.ok && voice.value.media.file).toBe('audio-1.mp3');
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.media.map((m) => m.file)).toEqual([
+        'video-1.mp4',
+        'audio-1.mp3',
+      ]);
+    });
+
+    it('上限（60 秒）を超える動画・声は断り、保存しない', async () => {
+      const { id } = await service.create();
+      expect(await service.addMedia(id, mp4File(70), 'video')).toEqual({
+        ok: false,
+        status: 400,
+        error: SERVICE_MESSAGES.videoSeconds,
+      });
+      expect(await service.addMedia(id, mp3File(70), 'audio')).toEqual({
+        ok: false,
+        status: 400,
+        error: SERVICE_MESSAGES.audio,
+      });
+      const saved = await service.get(id);
+      expect(saved.ok && saved.value.media).toEqual([]);
+    });
+
+    it('無いプロジェクトには足さない', async () => {
+      expect(
+        await service.addMedia('00000000-0000-4000-8000-000000000000', mp4File(1), 'video'),
+      ).toMatchObject({ ok: false, status: 404 });
     });
   });
 
@@ -1227,17 +1280,81 @@ describe('projectService（画像トラッキング）', () => {
       expect(await readFile(join(service.outputDir(id), 'index.html'), 'utf8')).toBe(before);
     });
 
-    it('画像トラッキングの「3D の編集」は断る（3D の手の編集は次の段階）', async () => {
+    const newLink = {
+      type: 'link',
+      label: '公式',
+      url: 'https://example.com/new',
+      color: '#000000',
+      textColor: '#FFFFFF',
+      x: 0,
+      y: -0.6,
+      z: 0,
+      size: 0.4,
+      tilt: 0,
+      appear: 'fade',
+    };
+
+    it('画像トラッキングの「3D の編集」を確定すると、保存・書き出しして Claude に知らせる（R15）', async () => {
       const id = await publishedItWithLink();
       const project = await service.get(id);
-      const config = project.ok ? project.value.config : null;
-      expect(await service.edit(id, { target: 'scene', baseVersion: 1, config })).toEqual({
-        ok: false,
-        status: 400,
-        error: 'この AR では 3D を手で編集できません',
+      const config = project.ok ? (project.value.config as ImageTrackingConfig) : null;
+      const edited = {
+        ...config,
+        parts: [config?.parts[0], { ...config?.parts[1], heading: '新商品', x: 0.5 }],
+      };
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: '受け取りました' }]));
+      const result = await service.edit(id, { target: 'scene', baseVersion: 1, config: edited });
+      expect(result.ok && result.value.publishedVersion).toBe(2);
+      expect(result.ok && (result.value.config as ImageTrackingConfig).parts[1]).toMatchObject({
+        type: 'card',
+        heading: '新商品',
+        x: 0.5,
       });
-      const after = await service.get(id);
-      expect(after.ok && after.value.publishedVersion).toBe(1);
+      expect(result.ok && result.value.timeline.at(-2)).toEqual({
+        kind: 'user',
+        text: '3D を手で編集しました',
+      });
+      const sent = JSON.stringify(createMessage.mock.calls.at(-1)?.[0]);
+      expect(sent).toContain('3D を手で編集し、確定しました');
+      expect(sent).toContain('parts');
+    });
+
+    it('3D の編集で打った URL は、ユーザーが打った URL として通し、以後 Claude も使える（R18）', async () => {
+      const id = await publishedItWithLink();
+      const project = await service.get(id);
+      const config = project.ok ? (project.value.config as ImageTrackingConfig) : null;
+      const edited = { ...config, parts: [...(config?.parts ?? []), newLink] };
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: '受け取りました' }]));
+      const result = await service.edit(id, { target: 'scene', baseVersion: 1, config: edited });
+      expect(result.ok && result.value.publishedVersion).toBe(2);
+      expect(await readFile(join(service.outputDir(id), 'index.html'), 'utf8')).toContain(
+        'https://example.com/new',
+      );
+      // Claude が同じ URL のまま書き出し直しても断られない
+      const { arType: _, ...input } = edited as ImageTrackingConfig;
+      createMessage
+        .mockResolvedValueOnce(
+          reply(
+            [{ type: 'tool_use', id: 'd', name: 'set_image_tracking_config', input }],
+            'tool_use',
+          ),
+        )
+        .mockResolvedValueOnce(reply([{ type: 'text', text: '直しました' }]));
+      const next = await service.send(id, { kind: 'text', text: 'そのままで' });
+      expect(next.ok && next.value.publishedVersion).toBe(3);
+    });
+
+    it('3D の編集でも、https:// で始まらない URL は断る', async () => {
+      const id = await publishedItWithLink();
+      const project = await service.get(id);
+      const config = project.ok ? (project.value.config as ImageTrackingConfig) : null;
+      const edited = {
+        ...config,
+        parts: [...(config?.parts ?? []), { ...newLink, url: 'http://example.com' }],
+      };
+      const result = await service.edit(id, { target: 'scene', baseVersion: 1, config: edited });
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error).toContain('リンクは https:// で始まる URL にしてください');
     });
   });
 

@@ -1,0 +1,118 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
+import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import { PartsHierarchy, type PartsSelection } from './PartsHierarchy';
+
+const uploads: UploadedImage[] = [{ file: 'image-2.png', width: 400, height: 400, bytes: 100 }];
+const media: UploadedMedia[] = [{ file: 'video-1.mp4', kind: 'video', bytes: 100, seconds: 5 }];
+
+function Harness({
+  initial = itConfig,
+  initialSelection = null,
+  onChange = () => {},
+}: {
+  initial?: ImageTrackingConfig;
+  initialSelection?: PartsSelection | null;
+  onChange?: (config: ImageTrackingConfig) => void;
+}) {
+  const [config, setConfig] = useState(initial);
+  const [selection, setSelection] = useState(initialSelection);
+  return (
+    <>
+      <PartsHierarchy
+        config={config}
+        uploads={uploads}
+        media={media}
+        selection={selection}
+        onSelect={setSelection}
+        onChange={(next) => {
+          setConfig(next);
+          onChange(next);
+        }}
+      />
+      <output aria-label="選択">{JSON.stringify(selection)}</output>
+    </>
+  );
+}
+
+const selected = () => JSON.parse(screen.getByLabelText('選択').textContent ?? 'null');
+
+describe('PartsHierarchy', () => {
+  it('部品の一覧と、機能・体験中の UI を出し、押すと選ぶ', async () => {
+    render(<Harness />);
+    const items = screen.getAllByRole('button', { pressed: false });
+    expect(items.map((b) => b.textContent)).toEqual([
+      '1. 動画',
+      '2. 新発売',
+      '機能',
+      '体験中の UI',
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
+    expect(selected()).toEqual({ kind: 'part', index: 1 });
+    expect(screen.getByRole('button', { name: '2. 新発売' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    expect(selected()).toEqual({ kind: 'section', section: 'features' });
+    await userEvent.click(screen.getByRole('button', { name: '体験中の UI' }));
+    expect(selected()).toEqual({ kind: 'section', section: 'ui' });
+  });
+
+  it('部品を足すと最後に入って選ばれる。動画が既にあると動画は足せない', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    expect(screen.getByRole('button', { name: '動画を足す' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '3D の形を足す' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        parts: [...itConfig.parts, expect.objectContaining({ type: 'shape', x: 0, tilt: 90 })],
+      }),
+    );
+    expect(selected()).toEqual({ kind: 'part', index: 2 });
+    expect(screen.getByRole('button', { name: '3. 3D の形' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'キャラクターを足す' }));
+    expect(screen.getByRole('button', { name: '4. キャラクター' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'キャラクターを足す' })).toBeDisabled();
+  });
+
+  it('選んだ部品を消すと、次の部品（無ければ前の部品）が選ばれる。最後の 1 個は消せない', async () => {
+    render(<Harness initialSelection={{ kind: 'part', index: 1 }} />);
+    await userEvent.click(screen.getByRole('button', { name: '選んだ部品を削除' }));
+    expect(screen.queryByRole('button', { name: '2. 新発売' })).toBeNull();
+    expect(selected()).toEqual({ kind: 'part', index: 0 });
+    expect(screen.getByRole('button', { name: '選んだ部品を削除' })).toBeDisabled();
+  });
+
+  it('部品を選んでいないときは削除を押せない', async () => {
+    render(<Harness />);
+    expect(screen.getByRole('button', { name: '選んだ部品を削除' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    expect(screen.getByRole('button', { name: '選んだ部品を削除' })).toBeDisabled();
+  });
+
+  it('部品が 20 個あると、どの部品も足せない', () => {
+    const text = {
+      type: 'text',
+      text: 'a',
+      color: '#000000',
+      x: 0,
+      y: 0,
+      z: 0,
+      size: 0.5,
+      tilt: 0,
+      appear: 'fade',
+    } as const;
+    render(<Harness initial={{ ...itConfig, parts: Array.from({ length: 20 }, () => text) }} />);
+    for (const name of ['文字', '3D の形', '解説カード', 'リンクのボタン']) {
+      expect(screen.getByRole('button', { name: `${name}を足す` })).toBeDisabled();
+    }
+  });
+});

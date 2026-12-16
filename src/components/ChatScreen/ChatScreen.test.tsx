@@ -7,6 +7,7 @@ import { stubMatchMedia } from '../../../test/matchMedia';
 import { stubItemRects, stubScrollBox } from '../../../test/scrollBox';
 import {
   addImage,
+  addMedia,
   confirmEdit,
   fetchProject,
   fetchShare,
@@ -34,6 +35,7 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   uploadImage: vi.fn(),
   confirmEdit: vi.fn(),
   addImage: vi.fn(),
+  addMedia: vi.fn(),
 }));
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
@@ -131,6 +133,7 @@ beforeEach(() => {
   vi.mocked(uploadImage).mockReset();
   vi.mocked(confirmEdit).mockReset();
   vi.mocked(addImage).mockReset();
+  vi.mocked(addMedia).mockReset();
   vi.mocked(fetchShare).mockReset().mockResolvedValue(share);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -1643,13 +1646,35 @@ describe('ChatScreen', () => {
       expect(scroll.scrollTo.mock.contexts[0]).toBe(timeline);
     });
 
-    it('画像トラッキングのプロジェクトでは、LP の鉛筆だけ出す', async () => {
+    it('画像トラッキングのプロジェクトでも 3D の鉛筆を出し、部品の 3D の編集画面を開く（R15）', async () => {
       stubMatchMedia(true);
       vi.mocked(fetchProject).mockResolvedValue({ ...published, config: itConfig });
       render(<ChatScreen projectId="p1" />);
-      await userEvent.click(await screen.findByRole('button', { name: 'LP を編集' }));
-      expect(screen.getByRole('dialog', { name: 'LP の編集' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: '3D を編集', hidden: true })).toBeNull();
+      expect(await screen.findByRole('button', { name: 'LP を編集' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: '3D を編集' }));
+      expect(screen.getByRole('dialog', { name: '3D の編集' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '1. 動画' })).toBeInTheDocument();
+    });
+
+    it('3D の編集画面から足した動画はプロジェクトに入り、欄で選ばれる（R17）', async () => {
+      stubMatchMedia(true);
+      const video = { file: 'video-1.mp4', kind: 'video' as const, bytes: 10, seconds: 5 };
+      const added = { file: 'video-2.mp4', kind: 'video' as const, bytes: 10, seconds: 3 };
+      const it2 = { ...published, config: itConfig, media: [video] };
+      vi.mocked(fetchProject).mockResolvedValue(it2);
+      vi.mocked(addMedia).mockResolvedValue({
+        project: { ...it2, media: [video, added] },
+        media: added,
+      });
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: '3D を編集' }));
+      await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
+      await userEvent.upload(
+        screen.getByLabelText('動画をアップロード'),
+        new File(['x'], 'a.mp4', { type: 'video/mp4' }),
+      );
+      expect(addMedia).toHaveBeenCalledWith('p1', expect.any(File), 'video');
+      await waitFor(() => expect(screen.getByLabelText('動画')).toHaveValue('video-2.mp4'));
     });
 
     it('3D の鉛筆で 3D の編集画面を開き、閉じるで閉じる', async () => {
