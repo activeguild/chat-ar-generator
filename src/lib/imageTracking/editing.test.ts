@@ -161,6 +161,20 @@ describe('canAddPart', () => {
     expect(canAddPart(withCharacter, 'character', assets)).toBe(false);
   });
 
+  it('リンクのボタンは、リンク（ボタンとカードのリンクの合計）が 3 個に達したら足せない', () => {
+    const link = newPart('link', [], []) as ImageTrackingPart;
+    const card = {
+      ...(newPart('card', [], []) as Extract<ImageTrackingPart, { type: 'card' }>),
+      links: [{ label: 'a', url: 'https://example.com/a' }],
+    };
+    const two = { ...itConfig, parts: [card, link] };
+    expect(canAddPart(two, 'link', none)).toBe(true);
+    const three = addPart(two, link);
+    expect(canAddPart(three, 'link', none)).toBe(false);
+    // ほかの種類は足せる
+    expect(canAddPart(three, 'text', none)).toBe(true);
+  });
+
   it('素材が無い種類は足せない', () => {
     const noVideo = { ...itConfig, parts: [text('a')] };
     expect(canAddPart(noVideo, 'video', none)).toBe(false);

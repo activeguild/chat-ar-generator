@@ -5,6 +5,8 @@ import type { UploadedImage, UploadedMedia } from '../projects/types';
 import {
   type ImageTrackingConfig,
   type ImageTrackingPart,
+  linkUrls,
+  MAX_LINKS,
   MAX_PARTS,
   type PART_TYPES,
 } from './config';
@@ -97,9 +99,13 @@ export function newPart(
   }
 }
 
-/** 部品を足せるか。20 個まで、動画とキャラクターはそれぞれ 1 つまで、素材の要る種類は素材があるときだけ */
+/**
+ * 部品を足せるか。20 個まで、動画とキャラクターはそれぞれ 1 つまで、
+ * リンクのボタンはリンク（カードのリンクを含む）が 3 個未満のときだけ、素材の要る種類は素材があるときだけ
+ */
 export function canAddPart(config: ImageTrackingConfig, type: PartType, assets: Assets): boolean {
   if (config.parts.length >= MAX_PARTS) return false;
+  if (type === 'link' && linkUrls(config).length >= MAX_LINKS) return false;
   if ((type === 'video' || type === 'character') && config.parts.some((p) => p.type === type)) {
     return false;
   }

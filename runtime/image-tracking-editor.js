@@ -134,7 +134,13 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
   }
 
   function pointerdown(e) {
-    // ギズモの矢印・輪を掴んでいるときは TransformControls に任せる
+    // ギズモの矢印・輪を掴んでいるときは TransformControls に任せる。
+    // タッチ・ペンはホバーが無く、軸はまだ決まっていないので、ここで押した位置を当てて決める
+    // （TransformControls の pointerdown はこの後に届く）
+    if (e.pointerType !== 'mouse') {
+      rayAt(e);
+      gizmo.pointerHover({ x: pointer.x, y: pointer.y, button: e.button });
+    }
     if (gizmo.axis !== null) return true;
     const index = partAt(e);
     press = { x: e.clientX, y: e.clientY, index, moved: false };
