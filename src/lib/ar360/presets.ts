@@ -114,7 +114,7 @@ export const PRESETS: Preset[] = [
     purpose:
       '空に向けたスマホで花火を打ち上げて眺めてもらう。夏祭り・花火大会の代わりや前後の企画、街なか・広場の夜のイベント',
     examples:
-      'スマホを空にかざすとカメラに映った空に花火が上がる WebAR（ソフトバンクの「なにわ男子とAR花火大会」など）',
+      'スマホを空にかざすとカメラに映った空に花火が上がる WebAR（ソフトバンクの AR 花火大会など）',
     features: {
       findGame: false,
       spatialAudio: false,
