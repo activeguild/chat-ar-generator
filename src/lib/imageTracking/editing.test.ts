@@ -227,6 +227,27 @@ describe('addPart / removePart / setPart', () => {
     expect(removePart(itConfig, 1).ui.sound).toBe('bottom');
   });
 
+  it('消して「出さない」になった音のボタンは、音の出る部品を足し直すと下に戻る（決定 57）', () => {
+    const removed = removePart(itConfig, 0);
+    const readded = addPart(
+      removed,
+      newPart('video', [], [video('video-2.mp4')]) as ImageTrackingPart,
+    );
+    expect(readded.ui.sound).toBe('bottom');
+    // 音の出ない部品を足しても「出さない」のまま
+    expect(addPart(removed, text('a')).ui.sound).toBe('none');
+    // 音の出る部品がもうあるときは、ユーザーが選んだ「出さない」を変えない
+    const muted = { ...itConfig, ui: { sound: 'none' as const } };
+    const withVoice = addPart(muted, {
+      type: 'character',
+      media: 'greenScreen',
+      file: 'video-1.mp4',
+      lines: [],
+      ...placed,
+    });
+    expect(withVoice.ui.sound).toBe('none');
+  });
+
   it('動画以外を消しても、動画の後に出す印は残る', () => {
     const withText = addPart(itConfig, text('a'));
     expect(removePart(withText, 2).parts[1]?.afterVideo).toBe(true);

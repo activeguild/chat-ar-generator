@@ -113,8 +113,14 @@ export function canAddPart(config: ImageTrackingConfig, type: PartType, assets: 
   return newPart(type, assets.uploads, assets.media) !== null;
 }
 
+/**
+ * 部品を最後に足す。音の出る部品が無かったところへ初めて足したときは、音のボタンを下に出す
+ * （消したときに自動で「出さない」にするのと対にする。決定 57）
+ */
 export function addPart(config: ImageTrackingConfig, part: ImageTrackingPart): ImageTrackingConfig {
-  return { ...config, parts: [...config.parts, part] };
+  const next = { ...config, parts: [...config.parts, part] };
+  if (hasSound(config) || !hasSound(next) || config.ui.sound !== 'none') return next;
+  return { ...next, ui: { ...next.ui, sound: 'bottom' } };
 }
 
 /**
