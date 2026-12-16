@@ -134,22 +134,30 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
     );
     ray.setFromCamera(pointer, camera);
   }
-  // 画像にぴったり重ねる動画は画像と同じ面にあり、寝かせた部品と距離が同じになる（どちらが先かは誤差で決まる）。
-  // ほかの部品はいつもその上か同じ面にあるので、当たった中に動かせる部品があればそれを選ぶ
+  // 画像にぴったり重ねる動画は画像と同じ面にあり、寝かせた部品とは距離がほぼ同じになる（どちらが先かは誤差で決まる）。
+  // 動画に当たった所とほぼ同じ距離に動かせる部品があればそれを選ぶ。それより奥（画像の下に沈んだ立体など）は選ばない
+  const SAME_PLANE = 1e-3;
+  /** 当たった物の部品の番号。見えていない物（出る前の部品・隠れた吹き出し）は null */
+  function hitPart(object, holders) {
+    for (let o = object; o; o = o.parent) {
+      if (!o.visible) return null;
+      const index = holders.indexOf(o);
+      if (index !== -1) return index;
+    }
+    return null;
+  }
   function partAt(e) {
     rayAt(e);
     const holders = parts.map((p) => p.place.holder);
-    let fallback = null;
+    let video = null;
     for (const hit of ray.intersectObjects(holders, true)) {
-      for (let o = hit.object; o; o = o.parent) {
-        const index = holders.indexOf(o);
-        if (index === -1) continue;
-        if (movable(parts[index])) return index;
-        fallback ??= index;
-        break;
-      }
+      const index = hitPart(hit.object, holders);
+      if (index === null) continue;
+      if (video !== null && hit.distance - video.distance > SAME_PLANE) break;
+      if (movable(parts[index])) return index;
+      video ??= { index, distance: hit.distance };
     }
-    return fallback;
+    return video?.index ?? null;
   }
 
   function pointerdown(e) {
