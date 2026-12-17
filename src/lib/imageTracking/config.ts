@@ -324,3 +324,53 @@ export function unknownUrlErrors(config: ImageTrackingConfig, userTexts: string[
         `リンクの URL はユーザーが書いたものだけを使えます（${url} はユーザーの発言にありません。ユーザーに URL を聞き、書かれたとおりに使ってください）`,
     );
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * set_image_tracking_config の入力で省かれた待ち時間・回る動き・タップの演出に、前の設定の値を残す（決定 86）。
+ * ツールは設定を丸ごと置き換えるので、書き忘れると演出が検証を通ったまま黙って消えるため。
+ * 部品は、数と同じ番号の種類が前と同じときだけ引き継ぐ（並びが変わると、どの部品の値か決められない）。
+ * 消すときは delay 0・orbit "none"・features.tap の type "none" を書かせる。"none" は設定に無い値なので外す。
+ * notice は残した項目を Claude に返す文（伝えないと、消したつもりの Claude が「消しました」と返し、プレビューには残る）
+ */
+export function keepOmittedEffects(
+  previous: ImageTrackingConfig | null,
+  input: Record<string, unknown>,
+): { input: Record<string, unknown>; notice: string } {
+  const kept: string[] = [];
+  let next = input;
+  if (Array.isArray(input.parts)) {
+    const before = previous?.parts.length === input.parts.length ? previous.parts : [];
+    const parts = input.parts.map((part: unknown, i) => {
+      if (!isRecord(part)) return part;
+      const { orbit, ...rest } = part;
+      const out: Record<string, unknown> = orbit === 'none' ? rest : part;
+      const old: { type: string; delay?: number; orbit?: string } | undefined = before[i];
+      if (old === undefined || old.type !== part.type) return out;
+      const carried: Record<string, unknown> = {};
+      if (!('delay' in part) && old.delay !== undefined && old.delay > 0) {
+        carried.delay = old.delay;
+        kept.push(`parts.${i}.delay`);
+      }
+      if (!('orbit' in part) && old.orbit !== undefined) {
+        carried.orbit = old.orbit;
+        kept.push(`parts.${i}.orbit`);
+      }
+      return { ...out, ...carried };
+    });
+    const changed = parts.some((part, i) => part !== (input.parts as unknown[])[i]);
+    if (changed) next = { ...next, parts };
+  }
+  const tap = previous?.features.tap;
+  if (isRecord(input.features) && !('tap' in input.features) && tap && tap.type !== 'none') {
+    next = { ...next, features: { ...input.features, tap } };
+    kept.push('features.tap');
+  }
+  const notice =
+    kept.length === 0
+      ? ''
+      : `${kept.join(' と ')} は書かれていなかったので、前の値を残しました。消すときは delay に 0、orbit に "none"、features.tap に { "type": "none" } を書いてください。`;
+  return { input: next, notice };
+}

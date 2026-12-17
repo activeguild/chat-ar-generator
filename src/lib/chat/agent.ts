@@ -137,8 +137,16 @@ export function mediaAnswer(media: UploadedMedia): string {
   const where =
     media.kind === 'video'
       ? `動画の部品か、グリーンバックのキャラクターの file に "${media.file}"`
-      : `キャラクターの voice に "${media.file}"`;
+      : `キャラクターの voice か、ナレーションの file に "${media.file}"`;
   return `${label}がアップロードされました（ファイル名 ${media.file}、${Math.round(media.seconds)} 秒）。この質問の用途に、${where} を指定して使ってください。`;
+}
+
+/** 前の版の mediaAnswer の文。保存済みの会話に残っているので、断られた後に残す回答（dropRefused）で見分けるのに使う */
+export function legacyMediaAnswer(media: UploadedMedia): string {
+  return mediaAnswer(media).replace(
+    'キャラクターの voice か、ナレーションの file に',
+    'キャラクターの voice に',
+  );
 }
 
 /** 動画・声のカードからアップロードしたときの、吹き出しと質問の回答に出す文 */
@@ -314,7 +322,7 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
       uploadAnswer(u, 'background'),
       uploadAnswer(u, 'target'),
     ]),
-    ...record.media.map(mediaAnswer),
+    ...record.media.flatMap((m) => [mediaAnswer(m), legacyMediaAnswer(m)]),
   ]);
   let keptAnswer = false;
   const withdrawn: BetaContentBlockParam = { type: 'text', text: WITHDRAWN };

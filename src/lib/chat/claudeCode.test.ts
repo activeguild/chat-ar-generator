@@ -856,7 +856,7 @@ describe('runClaudeCodeTurn', () => {
       deps(sdk),
     );
     expect(calls[0]?.prompt).toBe(
-      '質問「時間帯は？」への回答: 声がアップロードされました（ファイル名 audio-1.mp3、5 秒）。この質問の用途に、キャラクターの voice に "audio-1.mp3" を指定して使ってください。',
+      '質問「時間帯は？」への回答: 声がアップロードされました（ファイル名 audio-1.mp3、5 秒）。この質問の用途に、キャラクターの voice か、ナレーションの file に "audio-1.mp3" を指定して使ってください。',
     );
     expect(result.timeline).toEqual([
       { kind: 'question', question: card, answer: '声をアップロードしました（5 秒）' },

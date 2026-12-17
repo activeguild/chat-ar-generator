@@ -604,7 +604,15 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(parts.items.description).toContain('slides（files ページにする画像 2〜10 枚');
     expect(parts.items.description).toContain('narration（file 声の MP3');
     expect(parts.items.properties.delay?.description).toContain('0〜10');
-    expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);
+    expect(parts.items.properties.orbit?.enum).toEqual(['none', 'slow', 'normal', 'fast']);
+    // 省いたら前の値が残り、消すときは明示の値を書く（決定 86）
+    expect(parts.items.properties.delay?.description).toContain(
+      '省くと、部品の数と種類の並びが前と同じなら前の値が残る。待たせるのをやめるときは 0',
+    );
+    expect(parts.items.properties.orbit?.description).toContain('回すのをやめるときは none');
+    expect(features.properties.tap.description).toContain(
+      '省くと前の値が残る（やめるときは type none を書く）',
+    );
     expect(parts.items.properties.orbit?.description).toContain('shape・image・text だけ');
     expect(features.properties.tap.properties.type.enum).toEqual(['none', 'confetti', 'sparkle']);
     expect(features.properties.tap.description).toContain('色は 1〜3 色');
@@ -648,8 +656,10 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     );
     expect(SYSTEM_PROMPT).toContain('ページ送り・ナレーション');
     expect(SYSTEM_PROMPT).toContain(
-      '付けた delay・orbit・features.tap は、消すとき以外は毎回書く（省くと消える）',
+      '消すときは delay に 0、orbit に "none"、features.tap に { "type": "none" } を書く',
     );
+    expect(SYSTEM_PROMPT).toContain('届いた画像の名前を slides の files に並べて書き出す');
+    expect(SYSTEM_PROMPT).toContain('届いた名前を narration の file に書く');
     // 種類を 360 度へ変えるときに使わなくなるもの（R2）
     expect(SYSTEM_PROMPT).toContain('画像の部品・ページ送り・ナレーション・タップの演出）');
   });

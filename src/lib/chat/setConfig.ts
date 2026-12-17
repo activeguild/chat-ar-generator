@@ -2,7 +2,11 @@ import { type ArConfig, isImageTracking } from '../ar/config';
 import { keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
 import { checkImages } from '../ar360/images';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
-import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
+import {
+  keepOmittedEffects,
+  parseImageTrackingConfig,
+  unknownUrlErrors,
+} from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
@@ -32,7 +36,7 @@ export function configError(
   return errors.length === 0 ? null : wrong(errors);
 }
 
-/** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
+/** ツールの入力を確かめ、種類（arType）を付けた設定にする。省いた任意の項目には前の値を引き継ぐ */
 function parseInput(
   record: ProjectRecord,
   tool: ConfigTool,
@@ -40,8 +44,11 @@ function parseInput(
 ): { ok: true; config: ArConfig; notice: string } | { ok: false; errors: string[] } {
   const fields = typeof input === 'object' && input !== null ? input : {};
   if (tool === SET_IMAGE_TRACKING_CONFIG) {
-    const parsed = parseImageTrackingConfig({ ...fields, arType: 'imageTracking' });
-    return parsed.ok ? { ...parsed, notice: '' } : parsed;
+    // 360 度から切り替えたときは、引き継ぐ前の画像トラッキングの値が無い
+    const before = record.config !== null && isImageTracking(record.config) ? record.config : null;
+    const kept = keepOmittedEffects(before, { ...fields });
+    const parsed = parseImageTrackingConfig({ ...kept.input, arType: 'imageTracking' });
+    return parsed.ok ? { ...parsed, notice: kept.notice } : parsed;
   }
   const parsed = parseAr360Config({ ...fields, arType: 'ar360' });
   if (!parsed.ok) return parsed;

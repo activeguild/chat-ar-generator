@@ -4,6 +4,7 @@ import {
   hasSound,
   type ImageTrackingConfig,
   type ImageTrackingPart,
+  keepOmittedEffects,
   linkUrls,
   parseImageTrackingConfig,
   unknownUrlErrors,
@@ -477,5 +478,86 @@ describe('unknownUrlErrors', () => {
     expect(cut('https://example.com/product, と https://example.com/a')).toBe(0);
     // 同じ発言の 2 か所目が URL の終わりなら通す
     expect(cut('https://example.com/products と https://example.com/product')).toBe(0);
+  });
+});
+
+describe('keepOmittedEffects', () => {
+  const orbiting: ImageTrackingPart = { ...shape, delay: 0.4, orbit: 'fast' };
+  const tap = { type: 'confetti' as const, colors: ['#FF0000'] };
+  const previous = withParts([orbiting, { ...shape, delay: 1 }], {
+    features: { ...itConfig.features, tap },
+  });
+  const removeHint =
+    '消すときは delay に 0、orbit に "none"、features.tap に { "type": "none" } を書いてください。';
+
+  it('省いた待ち時間・回る動き・タップの演出に前の値を残し、残したものを知らせる', () => {
+    const input = { ...itConfig, parts: [shape, shape], features: itConfig.features };
+    expect(keepOmittedEffects(previous, input)).toEqual({
+      input: {
+        ...itConfig,
+        parts: [
+          { ...shape, delay: 0.4, orbit: 'fast' },
+          { ...shape, delay: 1 },
+        ],
+        features: { ...itConfig.features, tap },
+      },
+      notice: `parts.0.delay と parts.0.orbit と parts.1.delay と features.tap は書かれていなかったので、前の値を残しました。${removeHint}`,
+    });
+  });
+
+  it('書いた値はそのまま使う。消すときは delay 0・orbit "none"・tap の type "none"', () => {
+    const input = {
+      ...itConfig,
+      parts: [
+        { ...shape, delay: 0, orbit: 'none' },
+        { ...shape, delay: 2, orbit: 'slow' },
+      ],
+      features: { ...itConfig.features, tap: { type: 'none' } },
+    };
+    expect(keepOmittedEffects(previous, input)).toEqual({
+      input: {
+        ...itConfig,
+        // "none" は設定の値ではないので、項目ごと外す
+        parts: [
+          { ...shape, delay: 0 },
+          { ...shape, delay: 2, orbit: 'slow' },
+        ],
+        features: { ...itConfig.features, tap: { type: 'none' } },
+      },
+      notice: '',
+    });
+  });
+
+  it('部品の数か、同じ番号の部品の種類が前と違うときは、部品の値を引き継がない', () => {
+    const fewer = keepOmittedEffects(previous, { ...itConfig, parts: [shape] });
+    expect(fewer.input.parts).toEqual([shape]);
+    const text = { type: 'text', text: 'あ', color: '#FFFFFF', ...at };
+    const other = keepOmittedEffects(previous, { ...itConfig, parts: [text, shape] });
+    expect(other.input.parts).toEqual([text, { ...shape, delay: 1 }]);
+    expect(other.notice).toBe(
+      `parts.1.delay と features.tap は書かれていなかったので、前の値を残しました。${removeHint}`,
+    );
+  });
+
+  it('前の設定が無い・前に付けていないときは何も足さない（orbit "none" は外す）', () => {
+    const input = { ...itConfig, parts: [{ ...shape, orbit: 'none' }] };
+    expect(keepOmittedEffects(null, input)).toEqual({
+      input: { ...itConfig, parts: [shape] },
+      notice: '',
+    });
+    const plain = withParts([shape], {
+      features: { ...itConfig.features, tap: { type: 'none' } },
+    });
+    expect(keepOmittedEffects(plain, { ...itConfig, parts: [shape] })).toEqual({
+      input: { ...itConfig, parts: [shape] },
+      notice: '',
+    });
+    expect(keepOmittedEffects(withParts([shape]), { ...itConfig, parts: [shape] }).notice).toBe('');
+  });
+
+  it('形の崩れた入力はそのまま返す（誤りは検証が返す）', () => {
+    for (const input of [{ parts: 'x', features: null }, { parts: [null, 1], features: 'y' }, {}]) {
+      expect(keepOmittedEffects(previous, input)).toEqual({ input, notice: '' });
+    }
   });
 });
