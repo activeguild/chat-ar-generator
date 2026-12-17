@@ -104,7 +104,9 @@ describe('ページ送り・ナレーションのファイル', () => {
     const big = { ...small('image-5.jpg'), bytes: 6 * 1024 * 1024 };
     expect(
       checkImageTrackingAssets(config, [target, small('image-2.png'), big], [narration]),
-    ).toHaveLength(1);
+    ).toEqual([
+      '部品・LP の画像 image-5.jpg は 5 MB 以下・4096×4096 画素以下にしてください（この画像は 800×600・6.0 MB）',
+    ]);
   });
 });
 

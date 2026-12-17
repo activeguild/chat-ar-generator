@@ -86,6 +86,39 @@ describe('publishImageTracking', () => {
     expect(json.properties).toEqual(targetCrop(1200, 1600));
   });
 
+  it('ページ送りの画像（同じ画像は 1 つ）とナレーションの音声を書き出す', async () => {
+    for (const name of ['image-2.png', 'image-3.png', 'audio-1.mp3']) {
+      await writeFile(join(assets, name), name);
+    }
+    const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+    const outputDir = join(root, 'output', 'p2');
+    await publishImageTracking({
+      config: {
+        ...itConfig,
+        parts: [
+          { type: 'slides', files: ['image-2.png', 'image-3.png', 'image-2.png'], ...at },
+          { type: 'narration', file: 'audio-1.mp3', ...at },
+        ],
+      },
+      target,
+      outputDir,
+      ...dirs,
+      assetPath: (f) => join(assets, f),
+    });
+    const written = await readdir(outputDir);
+    expect(written.filter((f) => /^(image-[23]|audio-)/.test(f)).sort()).toEqual([
+      'audio-1.mp3',
+      'image-2.png',
+      'image-3.png',
+    ]);
+    expect(written).not.toContain('video-1.mp4');
+    expect(await readFile(join(outputDir, 'audio-1.mp3'), 'utf8')).toBe('audio-1.mp3');
+    // ランタイムが読む設定に、ページの順（同じ画像の 2 回目も）がそのまま入る
+    expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain(
+      '"files":["image-2.png","image-3.png","image-2.png"]',
+    );
+  });
+
   it('素材が無ければ例外にし、前のページを残す', async () => {
     const outputDir = join(root, 'output', 'p1');
     const input = { config: itConfig, target, outputDir, ...dirs };

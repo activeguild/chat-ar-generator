@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
@@ -611,6 +612,32 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(features.required).toEqual(['fireworks', 'ambient']);
     expect(ui.properties.sound.description).toBe(
       '音のオン・オフ。動画・ナレーション・声のあるキャラクターのどれかがあるときだけ出せる',
+    );
+  });
+
+  it('ツールの入力の形に、新しい部品の種類・ページの画像の並び・新しいプリセットがある', () => {
+    const { parts } = schema.properties;
+    expect(parts.items.properties.type?.enum).toEqual([
+      'video',
+      'image',
+      'shape',
+      'text',
+      'card',
+      'character',
+      'link',
+      'slides',
+      'narration',
+    ]);
+    expect(parts.items.properties.files).toEqual({ type: 'array', items: { type: 'string' } });
+    const preset = (schema.properties as unknown as { preset: { enum: string[] } }).preset;
+    expect(preset.enum.slice(4)).toEqual(['fireworks', 'guideVideo', 'popUpBook', 'slideshow']);
+  });
+
+  it('Claude に伝える 1 周の秒数は、生成ページが回す秒数と同じ（決定 76）', () => {
+    const runtime = readFileSync('runtime/image-tracking.js', 'utf8');
+    expect(runtime).toContain('const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };');
+    expect(schema.properties.parts.items.properties.orbit?.description).toContain(
+      'slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周',
     );
   });
 

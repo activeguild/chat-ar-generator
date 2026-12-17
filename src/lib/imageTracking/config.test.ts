@@ -360,7 +360,9 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
         ]),
       ),
     ).toEqual([]);
-    expect(errorsOf(withParts([{ ...shape, orbit: 'veryFast' } as never]))).toHaveLength(1);
+    expect(errorsOf(withParts([{ ...shape, orbit: 'veryFast' } as never]))).toEqual([
+      expect.stringMatching(/^parts\.0\.orbit: /),
+    ]);
     const others = [
       { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },
       {
@@ -385,7 +387,17 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
       },
     ];
     for (const part of others) {
-      expect(errorsOf(withParts([{ ...part, orbit: 'normal' } as never]))).toHaveLength(1);
+      expect(errorsOf(withParts([{ ...part, orbit: 'normal' } as never]))).toEqual([
+        expect.stringMatching(/^parts\.0: .*'orbit'/),
+      ]);
+      // 待ち時間は 9 種類のどれにも付けられる（R23）
+      expect(errorsOf(withParts([{ ...part, delay: 10 } as never]))).toEqual([]);
+      expect(errorsOf(withParts([{ ...part, delay: 10.5 } as never]))).toEqual([
+        expect.stringMatching(/^parts\.0\.delay: /),
+      ]);
+    }
+    for (const part of [image, text]) {
+      expect(errorsOf(withParts([{ ...part, delay: 10 }]))).toEqual([]);
     }
   });
 

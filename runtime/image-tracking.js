@@ -44,6 +44,9 @@ const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };
 const TAP_BURST = 80;
 const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
+/** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
+const MAX_ELAPSED = 0.5;
+const MAX_STEP = 0.05;
 const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
 
 const easeOutBack = (p) => {
@@ -998,9 +1001,10 @@ void main() {
       }
     };
     if (preview) {
-      // プレビューは動画をくり返すので ended が来ない。1 回流し終えたころに出す
+      // プレビューは動画をくり返すので ended が来ない。流れ始めてから 1 回流し終えたころに出す
+      // （動画に待ち時間があると、読み込んだ時から数えたのでは動画の終わりより早く出る）
       videoPart.media.addEventListener(
-        'loadedmetadata',
+        'playing',
         () => setTimeout(reveal, (videoPart.media.duration || 0) * 1000),
         { once: true },
       );
@@ -1012,8 +1016,11 @@ void main() {
 
   // ---------- 毎フレーム ----------
   const worldScale = new THREE.Vector3();
-  function animate(dt) {
-    clock += dt;
+  function animate(elapsed) {
+    // 待ち時間と回る速さは実際の秒で数える（描画が遅い端末で、待ち時間や 1 周が長くならないように）。
+    // 粒の動きは 1 フレームの進みを小さく抑える（タブを戻した直後などに粒が飛ばないように）
+    clock += elapsed;
+    const dt = Math.min(MAX_STEP, elapsed);
     for (const part of parts) {
       if (!part.shown) {
         if (!found || part.dueAt === null || clock < part.dueAt) continue;
@@ -1248,9 +1255,8 @@ void main() {
     );
     let last = performance.now();
     function loop(now) {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      animate(Math.min(MAX_ELAPSED, (now - last) / 1000));
       last = now;
-      animate(dt);
       partsHost?.update();
       renderer.render(scene, camera);
       requestAnimationFrame(loop);
@@ -1425,7 +1431,7 @@ void main() {
           },
           onRender: () => {
             const now = performance.now();
-            animate(Math.min(0.05, (now - lastRender) / 1000));
+            animate(Math.min(MAX_ELAPSED, (now - lastRender) / 1000));
             lastRender = now;
             renderer.render(scene, camera);
           },

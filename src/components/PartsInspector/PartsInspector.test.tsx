@@ -535,7 +535,7 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ delay: 2.5 });
     // 動画が無いので「動画の後」は出ない
     expect(screen.queryByLabelText('動画が終わってから流す')).toBeNull();
-    // 音声を選んでいない状態にはしない（選び直すだけ）
+    // 選ぶ欄からは空にできないが、空が渡ってきても落とさず、検証（声の名前の誤り）に任せる
     fireEvent.change(screen.getByLabelText('音声'), { target: { value: '' } });
     expect(part()).toMatchObject({ file: '' });
   });
@@ -549,13 +549,58 @@ describe('PartsInspector', () => {
     );
     const delay = screen.getByLabelText('出るまでの待ち時間（秒）');
     expect(delay).toHaveValue(0);
+    expect(screen.getByLabelText('中心の周りを回る')).toHaveValue('none');
     fireEvent.change(delay, { target: { value: '1' } });
     expect(part()).toMatchObject({ delay: 1 });
     fireEvent.change(delay, { target: { value: '' } });
     expect(part()).toMatchObject({ delay: 1 });
     fireEvent.change(delay, { target: { value: '11' } });
     expect(delay).toHaveAttribute('aria-invalid', 'true');
+    expect(delay).toHaveAccessibleDescription(/10 以下/);
+    fireEvent.change(delay, { target: { value: '10' } });
+    expect(delay).toHaveAttribute('aria-invalid', 'false');
+    expect(part()).toMatchObject({ delay: 10 });
+    fireEvent.change(delay, { target: { value: '-1' } });
+    expect(delay).toHaveAttribute('aria-invalid', 'true');
+    expect(delay).toHaveAccessibleDescription(/0 以上/);
   });
+
+  it.each<ImageTrackingPart>([
+    { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...at },
+    { type: 'image', file: 'image-2.png', ...at },
+    { type: 'shape', shape: 'box', color: '#2E6BE5', spin: false, ...at },
+    {
+      type: 'card',
+      heading: 'a',
+      text: '',
+      links: [],
+      color: '#000000',
+      textColor: '#FFFFFF',
+      ...at,
+    },
+    { type: 'character', media: 'greenScreen', file: 'video-2.mp4', lines: [], ...at },
+    {
+      type: 'link',
+      label: 'a',
+      url: 'https://example.com/',
+      color: '#000000',
+      textColor: '#FFFFFF',
+      ...at,
+    },
+    { type: 'slides', files: ['image-2.png', 'image-4.png'], ...at },
+  ])(
+    '待ち時間と回る動き: $type にも待ち時間の欄が出て、回る動きは 3D の形・画像・文字だけ',
+    (spec) => {
+      render(<Harness initial={withParts(spec)} selection={part0} />);
+      fireEvent.change(screen.getByLabelText('出るまでの待ち時間（秒）'), {
+        target: { value: '0.5' },
+      });
+      expect(part()).toMatchObject({ delay: 0.5 });
+      expect(screen.queryByLabelText('中心の周りを回る') !== null).toBe(
+        ['image', 'shape'].includes(spec.type),
+      );
+    },
+  );
 
   it('中心の周りを回る: 3D の形・画像・文字にだけ出て、速さを選べる。回さないに戻すと項目を消す', async () => {
     const { unmount } = render(
