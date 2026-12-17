@@ -615,9 +615,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
   });
 
   it('プロンプトで、新しい部品の頼み方と、音を重ねない組み方を伝える（決定 69）', () => {
-    expect(SYSTEM_PROMPT).toContain(
-      'ページ送りの画像は purpose: "lp" のカードで 1 枚ずつ頼む',
-    );
+    expect(SYSTEM_PROMPT).toContain('ページ送りの画像は purpose: "lp" のカードで 1 枚ずつ頼む');
     expect(SYSTEM_PROMPT).toContain(
       'ナレーションを動画や声のあるキャラクターと一緒に置くときは、音が同時に流れないよう',
     );

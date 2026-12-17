@@ -363,11 +363,26 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     expect(errorsOf(withParts([{ ...shape, orbit: 'veryFast' } as never]))).toHaveLength(1);
     const others = [
       { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },
-      { type: 'link', label: 'a', url: 'https://example.com/', color: '#000000', textColor: '#FFFFFF', ...at },
+      {
+        type: 'link',
+        label: 'a',
+        url: 'https://example.com/',
+        color: '#000000',
+        textColor: '#FFFFFF',
+        ...at,
+      },
       { type: 'slides', files: ['image-1.jpg', 'image-2.png'], ...at },
       { type: 'narration', file: 'audio-1.mp3', ...at },
       { type: 'character', media: 'greenScreen', file: 'video-2.mp4', lines: [], ...at },
-      { type: 'card', heading: 'a', text: '', links: [], color: '#000000', textColor: '#FFFFFF', ...at },
+      {
+        type: 'card',
+        heading: 'a',
+        text: '',
+        links: [],
+        color: '#000000',
+        textColor: '#FFFFFF',
+        ...at,
+      },
     ];
     for (const part of others) {
       expect(errorsOf(withParts([{ ...part, orbit: 'normal' } as never]))).toHaveLength(1);
@@ -383,9 +398,9 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     expect(tap({ type: 'confetti', colors: [] })).toEqual([
       'features.tap.colors: 1 個以上にしてください',
     ]);
-    expect(
-      tap({ type: 'confetti', colors: ['#FF0000', '#00FF00', '#0000FF', '#FFFFFF'] }),
-    ).toEqual(['features.tap.colors: 3 個以下にしてください']);
+    expect(tap({ type: 'confetti', colors: ['#FF0000', '#00FF00', '#0000FF', '#FFFFFF'] })).toEqual(
+      ['features.tap.colors: 3 個以下にしてください'],
+    );
     expect(tap({ type: 'snow', colors: ['#FF0000'] })).toHaveLength(1);
     expect(tap({ type: 'none', colors: ['#FF0000'] })).toHaveLength(1);
   });

@@ -228,7 +228,10 @@ function previewTap(config: ImageTrackingConfig): ImageTrackingConfig {
   if (colors.length === tap.colors.length) return config;
   return {
     ...config,
-    features: { ...config.features, tap: colors.length === 0 ? { type: 'none' } : { ...tap, colors } },
+    features: {
+      ...config.features,
+      tap: colors.length === 0 ? { type: 'none' } : { ...tap, colors },
+    },
   };
 }
 

@@ -91,7 +91,7 @@ export const IMAGE_TRACKING_PRESETS: ImageTrackingPreset[] = [
     label: '手引きの動画',
     purpose:
       '掲示物・手引き・紙面の横に、小さな動画と解説カードが出る。作業の手順・研修・使い方の説明、記事の解説',
-    examples: 'Papa Murphy\'s の従業員研修の AR、日経新聞の「日経AR」など',
+    examples: "Papa Murphy's の従業員研修の AR、日経新聞の「日経AR」など",
     parts:
       '動画 1 つ（fitImage false・loop false・appear fade・size 0.8。画像を隠さないよう横か上に置く）と、解説カード 1 枚（appear fade・画像の下か反対の横）',
     features: { fireworks: false, ambient: { type: 'none' } },

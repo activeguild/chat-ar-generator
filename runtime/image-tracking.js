@@ -1,5 +1,6 @@
 // 画像トラッキングの AR のランタイム。8th Wall のオープンソースのエンジン（xr.js・xr-tracking.js）で
-// かざす画像を見つけ、その上に部品（動画・画像・3D の形・文字・解説カード・キャラクター・リンクのボタン）を重ねる。
+// かざす画像を見つけ、その上に部品（動画・画像・3D の形・文字・解説カード・キャラクター・リンクのボタン・
+// ページ送り・ナレーション）を重ねる。
 // 生成ページの index.html が three.js と一緒に読み込み、startImageTracking(THREE, config) を呼ぶ。
 // エンジンの React の部品（activeguild/8thwall-react-three-fiber）の仕組みを、素の three.js に移したもの。
 //
@@ -37,6 +38,12 @@ const GEOMETRIES = {
 const APPEAR_SECONDS = 0.6;
 const LINE_SECONDS = 3;
 const FIREWORK_INTERVAL = 4;
+/** 中心の周りを 1 周する秒数（R24） */
+const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };
+/** タップの演出の 1 回の粒の数・同時に出せる数・消えるまでの秒数（R25） */
+const TAP_BURST = 80;
+const TAP_MAX = 640;
+const TAP_SECONDS = 2.5;
 const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
 
 const easeOutBack = (p) => {
@@ -240,6 +247,10 @@ export function startImageTracking(THREE, config) {
       spec,
       place,
       shown: false,
+      // 待ち時間のあと、出す時刻（待っていなければ null）
+      dueAt: null,
+      // 声・動画を流し始めたか（終わったものは、見つけ直しても流し直さない）
+      mediaStarted: false,
       appearAt: 0,
       update: null,
       materials: [],
@@ -367,7 +378,10 @@ export function startImageTracking(THREE, config) {
     place.put(board(material, aspect), aspect);
   }
 
-  /** 押せる板。buttons は板の上の範囲（0〜1 の割合、上が 0）と URL */
+  /**
+   * 押せる板。buttons は板の上の範囲（0〜1 の割合、上が 0・左が 0。left・right を省くと横いっぱい）と、
+   * 押したときに開く URL か、行う処理（action）
+   */
   function makeClickable(mesh, buttons) {
     mesh.userData.buttons = buttons;
     clickable.push(mesh);
@@ -472,6 +486,94 @@ export function startImageTracking(THREE, config) {
     const mesh = board(material, aspect);
     makeClickable(mesh, [{ top: 0, bottom: 1, url: spec.url }]);
     place.put(mesh, aspect);
+  }
+
+  /** ページ送り（R22）。板の形は 1 枚目の比で決め、ほかの画像は白い地に全体が入るよう縮めて出す */
+  async function buildSlides(spec, part, place) {
+    const images = await Promise.all(
+      spec.files.map((file) =>
+        loadImage(file).catch((err) => {
+          console.warn(err);
+          return null;
+        }),
+      ),
+    );
+    const first = images[0];
+    const W = 1024;
+    // 極端に細長い画像でもボタンと番号が収まる形にする
+    const ratio = first ? Math.min(2, Math.max(0.5, first.height / first.width)) : 1;
+    const H = Math.round(W * ratio);
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    const tex = canvasTexture(c);
+    const R = 60;
+    const edge = 20;
+    let index = 0;
+    const last = images.length - 1;
+    function arrow(cx, dir, enabled) {
+      g.globalAlpha = enabled ? 1 : 0.3;
+      g.beginPath();
+      g.arc(cx, H / 2, R, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(0,0,0,0.55)';
+      g.fill();
+      g.beginPath();
+      g.moveTo(cx + dir * 24, H / 2);
+      g.lineTo(cx - dir * 16, H / 2 - 26);
+      g.lineTo(cx - dir * 16, H / 2 + 26);
+      g.closePath();
+      g.fillStyle = '#FFFFFF';
+      g.fill();
+      g.globalAlpha = 1;
+    }
+    function draw() {
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(0, 0, W, H);
+      const image = images[index];
+      if (image) {
+        const scale = Math.min(W / image.width, H / image.height);
+        const w = image.width * scale;
+        const h = image.height * scale;
+        g.drawImage(image, (W - w) / 2, (H - h) / 2, w, h);
+      }
+      arrow(edge + R, -1, index > 0);
+      arrow(W - edge - R, 1, index < last);
+      const label = `${index + 1} / ${images.length}`;
+      g.font = `700 36px ${FONT}`;
+      const lw = g.measureText(label).width + 48;
+      roundRect(g, (W - lw) / 2, H - 76, lw, 56, 28);
+      g.fillStyle = 'rgba(0,0,0,0.55)';
+      g.fill();
+      g.fillStyle = '#FFFFFF';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(label, W / 2, H - 46);
+      tex.needsUpdate = true;
+    }
+    // 端では送らない（R22。見失っても開いていたページのまま）
+    const turn = (step) => {
+      const next = index + step;
+      if (next < 0 || next > last) return;
+      index = next;
+      draw();
+    };
+    draw();
+    const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    material.side = THREE.DoubleSide;
+    const mesh = board(material, ratio);
+    const span = (2 * R + 2 * edge) / W;
+    const rows = { top: (H / 2 - R - edge) / H, bottom: (H / 2 + R + edge) / H };
+    makeClickable(mesh, [
+      { ...rows, left: 0, right: span, action: () => turn(-1) },
+      { ...rows, left: 1 - span, right: 1, action: () => turn(1) },
+    ]);
+    place.put(mesh, ratio);
+  }
+
+  /** ナレーション（R21）。声だけで、画面には何も出さない */
+  function buildNarration(spec, part) {
+    part.media = makeAudio(spec.file);
   }
 
   function bubbleCanvas(text) {
@@ -745,15 +847,109 @@ void main() {
     for (const t of fireworkTimers.splice(0)) clearTimeout(t);
   }
 
+  // ---------- タップの演出（R25） ----------
+  const tap =
+    config.features.tap && config.features.tap.type !== 'none' ? config.features.tap : null;
+  let burst = () => {};
+  let updateTap = () => {};
+  if (tap) {
+    const sparkle = tap.type === 'sparkle';
+    const size = sparkle ? 0.06 : 0.035;
+    const pos = new Float32Array(TAP_MAX * 3);
+    for (let i = 0; i < TAP_MAX; i++) pos[i * 3 + 2] = PARK;
+    const col = new Float32Array(TAP_MAX * 3);
+    const base = new Float32Array(TAP_MAX * 3);
+    const vel = new Float32Array(TAP_MAX * 3);
+    const life = new Float32Array(TAP_MAX);
+    const span = new Float32Array(TAP_MAX);
+    const phase = new Float32Array(TAP_MAX);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // きらめきは光る丸い粒、紙吹雪は色のままの四角い粒
+    const material = new THREE.PointsMaterial({
+      size,
+      vertexColors: true,
+      transparent: sparkle,
+      depthWrite: !sparkle,
+      ...(sparkle ? { map: dotTexture() } : {}),
+    });
+    if (sparkle) keepAlpha(material);
+    const points = new THREE.Points(geo, material);
+    points.frustumCulled = false;
+    anchor.add(points);
+    pointMaterials.push({ material, base: size, scale: 1 });
+    const colors = tap.colors.map((c) => new THREE.Color(c));
+    let next = 0;
+    burst = () => {
+      // 画像の上の辺の少し上から、画像の下の辺の方へ降らせる（花火が落ちる向きと同じ）
+      const top = aspectOfImage() / 2;
+      for (let k = 0; k < TAP_BURST; k++) {
+        const i = next;
+        next = (next + 1) % TAP_MAX;
+        const j = i * 3;
+        pos[j] = (Math.random() - 0.5) * 1.2;
+        pos[j + 1] = top + 0.05 + Math.random() * 0.35;
+        pos[j + 2] = 0.05 + Math.random() * 0.5;
+        vel[j] = (Math.random() - 0.5) * 0.2;
+        vel[j + 1] = -(0.3 + Math.random() * 0.35);
+        vel[j + 2] = (Math.random() - 0.5) * 0.1;
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        base[j] = color.r;
+        base[j + 1] = color.g;
+        base[j + 2] = color.b;
+        life[i] = TAP_SECONDS * (0.8 + Math.random() * 0.2);
+        span[i] = life[i];
+        phase[i] = Math.random() * Math.PI * 2;
+      }
+    };
+    updateTap = (dt, time) => {
+      for (let i = 0; i < TAP_MAX; i++) {
+        if (life[i] <= 0) continue;
+        life[i] -= dt;
+        const j = i * 3;
+        vel[j + 1] -= 0.3 * dt;
+        // ひらひらと左右に揺れながら落ちる
+        pos[j] += (vel[j] + Math.sin(time * 6 + phase[i]) * 0.12) * dt;
+        pos[j + 1] += vel[j + 1] * dt;
+        pos[j + 2] += vel[j + 2] * dt;
+        // きらめきは光を弱めて消す。紙吹雪は色を保ち、終わりに消す（暗くすると黒い粒になる）
+        const f = sparkle ? Math.max(0, life[i] / span[i]) ** 0.8 : 1;
+        col[j] = base[j] * f;
+        col[j + 1] = base[j + 1] * f;
+        col[j + 2] = base[j + 2] * f;
+        if (life[i] <= 0) pos[j + 2] = PARK;
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+    };
+  }
+
   // ---------- 見つけた・見失った ----------
   let found = false;
-  let started = false;
   let clock = 0;
 
+  /**
+   * 部品を出す。声・動画は出すときに流す（待ち時間や動画の後で隠れている間に流すと、出たときには終わっている）。
+   * 初めて出すときは頭から、見失った後は止めた所から流す（終わったものは流し直さない）
+   */
   function showPart(part, time) {
     part.shown = true;
+    part.dueAt = null;
     part.appearAt = time;
     part.place.holder.visible = true;
+    const el = part.media;
+    if (!el) return;
+    if (!part.mediaStarted || el.dataset.resume === '1') play(el);
+    part.mediaStarted = true;
+    el.dataset.resume = '';
+  }
+
+  /** 待ち時間（R23）のあとに出す。待ち時間が無ければすぐ出す。編集画面の止めた表示では待たない */
+  function schedule(part) {
+    const delay = still ? 0 : (part.spec.delay ?? 0);
+    if (delay <= 0) showPart(part, clock);
+    else part.dueAt = clock + delay;
   }
 
   function onFound() {
@@ -762,18 +958,9 @@ void main() {
     anchor.visible = true;
     $('guide')?.setAttribute('hidden', '');
     for (const part of parts) {
-      if (!part.waiting) showPart(part, clock);
-      else part.place.holder.visible = false;
+      part.place.holder.visible = false;
+      if (!part.waiting) schedule(part);
     }
-    for (const part of parts) {
-      const el = part.media;
-      // 動画の後に出す部品の声・動画は、出すときに頭から流す（隠れている間に流すと、出たときには終わっている）
-      if (!el || part.waiting) continue;
-      // 初めて見つけたときは頭から、見失った後は止めた所から流す（終わった動画は流し直さない）
-      if (!started || el.dataset.resume === '1') play(el);
-      el.dataset.resume = '';
-    }
-    started = true;
     startFireworks(clock);
   }
 
@@ -782,6 +969,11 @@ void main() {
     found = false;
     anchor.visible = false;
     $('guide')?.removeAttribute('hidden');
+    // 待っている部品は待ちをやめ、見つけ直したときに待ち直す（決定 75）
+    for (const part of parts) {
+      part.shown = false;
+      part.dueAt = null;
+    }
     for (const el of media) {
       if (!el.paused) {
         el.pause();
@@ -801,14 +993,8 @@ void main() {
       revealed = true;
       for (const part of waiting) {
         part.waiting = false;
-        const el = part.media;
-        if (found) {
-          showPart(part, clock);
-          if (el) play(el);
-        } else if (el) {
-          // 見失っている間に出すことになったら、次に見つけたときに流す
-          el.dataset.resume = '1';
-        }
+        // 見失っている間に出すことになったら、次に見つけたときに出す（onFound）
+        if (found) schedule(part);
       }
     };
     if (preview) {
@@ -829,10 +1015,21 @@ void main() {
   function animate(dt) {
     clock += dt;
     for (const part of parts) {
-      if (!part.shown) continue;
+      if (!part.shown) {
+        if (!found || part.dueAt === null || clock < part.dueAt) continue;
+        showPart(part, clock);
+      }
       const p = Math.min(1, (clock - part.appearAt) / APPEAR_SECONDS);
-      const { appear } = part.spec;
+      const { appear, orbit } = part.spec;
       const holder = part.place.holder;
+      // 中心の周りを回る（R24）。編集画面の止めた表示では、ギズモで動かせるよう置いた所に止める
+      if (orbit && !reduceMotion && !still) {
+        const angle = ((clock - part.appearAt) / ORBIT_SECONDS[orbit]) * Math.PI * 2;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        holder.position.x = part.spec.x * cos - part.spec.y * sin;
+        holder.position.y = part.spec.x * sin + part.spec.y * cos;
+      }
       const z = part.spec.fitImage ? 0 : part.spec.z;
       if (appear === 'pop' && !reduceMotion) {
         // 画像の面から飛び出す
@@ -851,6 +1048,7 @@ void main() {
       nextFirework = clock + FIREWORK_INTERVAL;
     }
     updateFireworks(dt);
+    updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt);
     anchor.getWorldScale(worldScale);
     for (const { material, base, scale } of pointMaterials)
@@ -881,10 +1079,17 @@ void main() {
     raycaster.setFromCamera(pointer, camera);
     // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
     const hit = raycaster.intersectObjects(clickable, false).find((h) => shownInScene(h.object));
-    if (!hit?.uv) return;
-    const v = 1 - hit.uv.y;
-    const button = hit.object.userData.buttons.find((b) => v >= b.top && v <= b.bottom);
-    if (button) window.open(button.url, '_blank', 'noopener');
+    const u = hit?.uv?.x ?? 0;
+    const v = 1 - (hit?.uv?.y ?? 0);
+    const button = hit?.uv
+      ? hit.object.userData.buttons.find(
+          (b) => v >= b.top && v <= b.bottom && u >= (b.left ?? 0) && u <= (b.right ?? 1),
+        )
+      : undefined;
+    // ボタンを押したときは、ボタンの動きだけにする（タップの演出は降らせない。R25）
+    if (!button) burst();
+    else if (button.action) button.action();
+    else window.open(button.url, '_blank', 'noopener');
   });
 
   // ---------- 組み立て ----------
@@ -901,6 +1106,9 @@ void main() {
           buildCard(spec, part, place).catch((err) => console.warn(err));
         else if (spec.type === 'character') buildCharacter(spec, part, place);
         else if (spec.type === 'link') buildLink(spec, part, place);
+        else if (spec.type === 'slides')
+          buildSlides(spec, part, place).catch((err) => console.warn(err));
+        else if (spec.type === 'narration') buildNarration(spec, part);
       });
     }
     setupAfterVideo();
@@ -970,6 +1178,9 @@ void main() {
     onFound();
     if (still) {
       for (const part of parts) part.appearAt = -APPEAR_SECONDS;
+    } else if (partsEditor) {
+      // 編集画面の「再生」では押して確かめられない（押すのは選ぶため）ので、1 回降らせて見せる（R26）
+      setTimeout(burst, 600);
     }
 
     // ドラッグで回り込む（画像の中心のまわりを回る）。編集画面では組み直す前の視点から始める
@@ -1086,9 +1297,9 @@ void main() {
       el.play()
         .then(() => {
           // 再生の許可を取るために流しただけなので止める。先に画像を見つけていても、
-          // 動画の後に出す部品の声・動画は、出すとき（reveal）まで止めておく
-          const waiting = parts.some((part) => part.waiting && part.media === el);
-          if (!found || waiting) {
+          // まだ出ていない部品（動画の後・待ち時間）の声・動画は、出すときまで止めておく
+          const owner = parts.find((part) => part.media === el);
+          if (!found || !owner?.shown) {
             el.pause();
             el.currentTime = 0;
           }
