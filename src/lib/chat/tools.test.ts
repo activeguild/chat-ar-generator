@@ -620,6 +620,11 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
       'ナレーションを動画や声のあるキャラクターと一緒に置くときは、音が同時に流れないよう',
     );
     expect(SYSTEM_PROMPT).toContain('ページ送り・ナレーション');
+    expect(SYSTEM_PROMPT).toContain(
+      '付けた delay・orbit・features.tap は、消すとき以外は毎回書く（省くと消える）',
+    );
+    // 種類を 360 度へ変えるときに使わなくなるもの（R2）
+    expect(SYSTEM_PROMPT).toContain('画像の部品・ページ送り・ナレーション・タップの演出）');
   });
 });
 

@@ -208,7 +208,7 @@ function PartFields(props: PartProps) {
           />
         )}
         <NumberField
-          label="出るまでの待ち時間（秒）"
+          label={narration ? '流れるまでの待ち時間（秒）' : '出るまでの待ち時間（秒）'}
           value={part.delay ?? 0}
           min={0}
           max={MAX_DELAY}
@@ -228,7 +228,7 @@ function PartFields(props: PartProps) {
         )}
         {canWait && (
           <CheckField
-            label="動画が終わってから出す"
+            label={narration ? '動画が終わってから流す' : '動画が終わってから出す'}
             checked={part.afterVideo === true}
             onChange={(on) => set({ afterVideo: on ? true : undefined })}
           />

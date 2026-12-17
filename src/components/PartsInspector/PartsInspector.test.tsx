@@ -529,10 +529,12 @@ describe('PartsInspector', () => {
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('X（右が +）')).toBeNull();
     expect(screen.queryByLabelText('登場の仕方')).toBeNull();
-    fireEvent.change(screen.getByLabelText('出るまでの待ち時間（秒）'), {
+    fireEvent.change(screen.getByLabelText('流れるまでの待ち時間（秒）'), {
       target: { value: '2.5' },
     });
     expect(part()).toMatchObject({ delay: 2.5 });
+    // 動画が無いので「動画の後」は出ない
+    expect(screen.queryByLabelText('動画が終わってから流す')).toBeNull();
     // 音声を選んでいない状態にはしない（選び直すだけ）
     fireEvent.change(screen.getByLabelText('音声'), { target: { value: '' } });
     expect(part()).toMatchObject({ file: '' });
@@ -614,5 +616,18 @@ describe('PartsInspector', () => {
     expect(latest.features.tap).toEqual({ type: 'sparkle', colors: ['#FFF4C2', '#9FE7FF'] });
     await userEvent.selectOptions(tap, '出さない');
     expect(latest.features.tap).toEqual({ type: 'none' });
+  });
+  it('ナレーション: くり返さない動画があれば「動画が終わってから流す」を付けられる', async () => {
+    render(
+      <Harness
+        initial={withParts(
+          { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...at },
+          { type: 'narration', file: 'audio-1.mp3', ...at },
+        )}
+        selection={{ kind: 'part', index: 1 }}
+      />,
+    );
+    await userEvent.click(screen.getByLabelText('動画が終わってから流す'));
+    expect(part(1)).toMatchObject({ afterVideo: true });
   });
 });
