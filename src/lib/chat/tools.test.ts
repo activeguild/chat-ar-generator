@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
 import {
@@ -7,6 +9,7 @@ import {
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
   PART_TYPES,
+  parseImageTrackingConfig,
 } from '../imageTracking/config';
 import { imageTrackingPresetGuide } from '../imageTracking/presets';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
@@ -646,6 +649,24 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(runtime).toContain('const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };');
     expect(schema.properties.parts.items.properties.orbit?.description).toContain(
       'slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周',
+    );
+  });
+
+  it('Claude Code の経路の入力でも、回る動きを消す orbit "none" を受け付ける（決定 86）', () => {
+    // この経路は、ツールの入力を setConfig に渡す前にこの形で確かめる。設定の形のままだと "none" が断られ、
+    // 省けば前の値が残るので、回る動きを外せなくなる
+    const input = z.object(ImageTrackingInput.shape).strict();
+    const { arType: _arType, ...fields } = itConfig;
+    const at = { x: 0.5, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' };
+    const shape = { type: 'shape', shape: 'sphere', color: '#FF0000', spin: false, ...at };
+    const withOrbit = (orbit: string) => ({ ...fields, parts: [{ ...shape, orbit }] });
+    expect(input.safeParse(withOrbit('none')).success).toBe(true);
+    expect(input.safeParse(withOrbit('fast')).success).toBe(true);
+    expect(input.safeParse(withOrbit('veryFast')).success).toBe(false);
+    expect(input.safeParse(fields).success).toBe(true);
+    // 設定そのものには "none" を残さない（setConfig が外してから確かめる）
+    expect(parseImageTrackingConfig({ ...withOrbit('none'), arType: 'imageTracking' }).ok).toBe(
+      false,
     );
   });
 

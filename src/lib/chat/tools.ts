@@ -4,9 +4,11 @@ import { AMBIENT_AMOUNTS, AMBIENT_TYPES, OBJECT_SHAPES, PRESET_IDS } from '../ar
 import {
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
+  MAX_PARTS,
   ORBITS,
   PART_TYPES,
   TAP_TYPES,
+  ToolInputPart,
 } from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
 import type { Question, QuestionPart } from '../projects/types';
@@ -502,7 +504,10 @@ export const TOOLS: BetaTool[] = [
 ];
 
 /** Claude Code の経路の set_image_tracking_config の入力（arType はサーバーが付ける） */
-export const ImageTrackingInput = ImageTrackingConfigSchema.omit({ arType: true });
+export const ImageTrackingInput = ImageTrackingConfigSchema.omit({ arType: true }).extend({
+  // ここで "none" を断ると setConfig に届かず、省けば前の値が残るので、回る動きを外せなくなる
+  parts: z.array(ToolInputPart).min(1).max(MAX_PARTS),
+});
 
 const OptionsInput = z
   .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))

@@ -71,9 +71,6 @@ const placement = {
   delay: z.number().min(0).max(MAX_DELAY).optional(),
 };
 
-/** かざす画像の中心の周りを回る（3D の形・画像・文字だけ）。無ければ回らない */
-const orbit = { orbit: z.enum(ORBITS).optional() };
-
 export const PART_TYPES = [
   'video',
   'image',
@@ -86,88 +83,98 @@ export const PART_TYPES = [
   'narration',
 ] as const;
 
-const Part = z.discriminatedUnion('type', [
-  z
-    .object({
-      type: z.literal('video'),
-      file: VideoFile,
-      /** 画像全体にぴったり重ねる（このとき置き場所は画像に合わせ、x・y・z・size・tilt は使わない） */
-      fitImage: z.boolean(),
-      loop: z.boolean(),
-      ...placement,
-    })
-    .strict(),
-  z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit }).strict(),
-  z
-    .object({
-      type: z.literal('shape'),
-      shape: z.enum(OBJECT_SHAPES),
-      color: Color,
-      spin: z.boolean(),
-      ...placement,
-      ...orbit,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('text'),
-      text: z
-        .string()
-        .min(1)
-        .max(30)
-        .refine((value) => !/[\r\n]/.test(value), {
-          message: '文字の部品は 1 行にしてください（改行を入れない）',
-        }),
-      color: Color,
-      ...placement,
-      ...orbit,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('card'),
-      heading: z.string().min(1).max(30),
-      text: z.string().max(200),
-      file: ImageFile.optional(),
-      links: z.array(Link).max(MAX_LINKS),
-      color: Color,
-      textColor: Color,
-      ...placement,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('character'),
-      /** image = 透過 PNG（弾むように動く）、greenScreen = グリーンバックで撮った MP4（緑を抜く） */
-      media: z.enum(['image', 'greenScreen']),
-      file: z.string(),
-      /** 吹き出しの文（順に出す）。透過 PNG のときだけ */
-      lines: z.array(z.string().min(1).max(60)).max(3),
-      voice: AudioFile.optional(),
-      ...placement,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('link'),
-      label: z.string().min(1).max(20),
-      url: Url,
-      color: Color,
-      textColor: Color,
-      ...placement,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('slides'),
-      /** ページにする画像（順に見せる。板の形は 1 枚目の縦横の比） */
-      files: z.array(ImageFile).min(MIN_SLIDES).max(MAX_SLIDES),
-      ...placement,
-    })
-    .strict(),
-  // 声だけの部品。画面に出さないので置き場所と登場の仕方は使わない（ほかの部品と形をそろえるために持つ）
-  z.object({ type: z.literal('narration'), file: AudioFile, ...placement }).strict(),
-]);
+/**
+ * 部品の形。orbits は「かざす画像の中心の周りを回る」（3D の形・画像・文字だけ。無ければ回らない）に書ける値。
+ * 設定には速さだけを残し、Claude のツールの入力では、回すのをやめる "none" も受け付ける（決定 86）
+ */
+const partUnion = <T extends readonly [string, ...string[]]>(orbits: T) => {
+  const orbit = { orbit: z.enum(orbits).optional() };
+  return z.discriminatedUnion('type', [
+    z
+      .object({
+        type: z.literal('video'),
+        file: VideoFile,
+        /** 画像全体にぴったり重ねる（このとき置き場所は画像に合わせ、x・y・z・size・tilt は使わない） */
+        fitImage: z.boolean(),
+        loop: z.boolean(),
+        ...placement,
+      })
+      .strict(),
+    z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit }).strict(),
+    z
+      .object({
+        type: z.literal('shape'),
+        shape: z.enum(OBJECT_SHAPES),
+        color: Color,
+        spin: z.boolean(),
+        ...placement,
+        ...orbit,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('text'),
+        text: z
+          .string()
+          .min(1)
+          .max(30)
+          .refine((value) => !/[\r\n]/.test(value), {
+            message: '文字の部品は 1 行にしてください（改行を入れない）',
+          }),
+        color: Color,
+        ...placement,
+        ...orbit,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('card'),
+        heading: z.string().min(1).max(30),
+        text: z.string().max(200),
+        file: ImageFile.optional(),
+        links: z.array(Link).max(MAX_LINKS),
+        color: Color,
+        textColor: Color,
+        ...placement,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('character'),
+        /** image = 透過 PNG（弾むように動く）、greenScreen = グリーンバックで撮った MP4（緑を抜く） */
+        media: z.enum(['image', 'greenScreen']),
+        file: z.string(),
+        /** 吹き出しの文（順に出す）。透過 PNG のときだけ */
+        lines: z.array(z.string().min(1).max(60)).max(3),
+        voice: AudioFile.optional(),
+        ...placement,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('link'),
+        label: z.string().min(1).max(20),
+        url: Url,
+        color: Color,
+        textColor: Color,
+        ...placement,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('slides'),
+        /** ページにする画像（順に見せる。板の形は 1 枚目の縦横の比） */
+        files: z.array(ImageFile).min(MIN_SLIDES).max(MAX_SLIDES),
+        ...placement,
+      })
+      .strict(),
+    // 声だけの部品。画面に出さないので置き場所と登場の仕方は使わない（ほかの部品と形をそろえるために持つ）
+    z.object({ type: z.literal('narration'), file: AudioFile, ...placement }).strict(),
+  ]);
+};
+const Part = partUnion(ORBITS);
+/** Claude のツールの入力の部品（setConfig が orbit "none" を外してから、設定として確かめる） */
+export const ToolInputPart = partUnion(['none', ...ORBITS] as const);
 
 /** 画面を押したときに画像の上から降らせる粒（R25） */
 const Tap = z.discriminatedUnion('type', [
