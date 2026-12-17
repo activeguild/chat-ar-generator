@@ -76,6 +76,38 @@ describe('imageTrackingFiles', () => {
   });
 });
 
+describe('ページ送り・ナレーションのファイル', () => {
+  const config = withParts([
+    { type: 'slides', files: ['image-2.png', 'image-5.jpg', 'image-2.png'], ...at },
+    { type: 'narration', file: 'audio-2.mp3', ...at },
+  ]);
+
+  it('ページ送りの画像とナレーションの音声を、重ねずに並べる', () => {
+    expect(imageTrackingFiles(config)).toEqual([
+      'image-1.jpg',
+      'image-1-target.png',
+      'image-1-guide.png',
+      'image-2.png',
+      'image-5.jpg',
+      'audio-2.mp3',
+    ]);
+  });
+
+  it('アップロードしていないページの画像・音声、上限を超えるページの画像を断る', () => {
+    const narration: UploadedMedia = { ...audio, file: 'audio-2.mp3' };
+    const uploads = [target, small('image-2.png'), small('image-5.jpg')];
+    expect(checkImageTrackingAssets(config, uploads, [narration])).toEqual([]);
+    expect(checkImageTrackingAssets(config, [target, small('image-2.png')], [audio])).toEqual([
+      '部品・LP の画像 image-5.jpg はアップロードされていません',
+      '声 audio-2.mp3 はアップロードされていません',
+    ]);
+    const big = { ...small('image-5.jpg'), bytes: 6 * 1024 * 1024 };
+    expect(
+      checkImageTrackingAssets(config, [target, small('image-2.png'), big], [narration]),
+    ).toHaveLength(1);
+  });
+});
+
 describe('checkImageTrackingAssets', () => {
   it('すべてそろっていれば誤りなし', () => {
     const config = withParts([

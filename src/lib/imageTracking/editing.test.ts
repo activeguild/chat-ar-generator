@@ -51,7 +51,7 @@ describe('partName', () => {
     expect(partName(newPart('shape', [], []) as ImageTrackingPart, 0)).toBe('1. 3D の形');
   });
 
-  it('7 種類すべてに名前がある', () => {
+  it('9 種類すべてに名前がある', () => {
     expect(Object.values(PART_NAMES)).toEqual([
       '動画',
       '画像',
@@ -60,7 +60,12 @@ describe('partName', () => {
       '解説カード',
       'キャラクター',
       'リンクのボタン',
+      'ページ送り',
+      'ナレーション',
     ]);
+    expect(partName({ type: 'narration', file: 'audio-1.mp3', ...placed }, 0)).toBe(
+      '1. ナレーション',
+    );
   });
 });
 
@@ -140,7 +145,51 @@ describe('newPart', () => {
   });
 });
 
+describe('newPart（ページ送り・ナレーション。決定 78）', () => {
+  it('ページ送りは、使える画像の新しい 2 枚を古い順に入れる。2 枚に満たなければ足せない', () => {
+    const big = { ...image('image-9.jpg'), bytes: 6 * 1024 * 1024 };
+    const uploads = [image('image-1.jpg'), image('image-2.png'), image('image-3.jpg'), big];
+    expect(newPart('slides', uploads, [])).toEqual({
+      type: 'slides',
+      files: ['image-2.png', 'image-3.jpg'],
+      ...placed,
+    });
+    expect(newPart('slides', [image('image-1.jpg'), big], [])).toBeNull();
+    expect(newPart('slides', [], [])).toBeNull();
+  });
+
+  it('ナレーションはいちばん新しい音声を使う。音声が無ければ足せない', () => {
+    const media = [audio('audio-1.mp3'), video('video-1.mp4'), audio('audio-2.mp3')];
+    expect(newPart('narration', [], media)).toEqual({
+      type: 'narration',
+      file: 'audio-2.mp3',
+      ...placed,
+    });
+    expect(newPart('narration', [], [video('video-1.mp4')])).toBeNull();
+  });
+});
+
 describe('canAddPart', () => {
+  it('ページ送りとナレーションは 1 つまで。音のボタンはナレーションを足すと下に出る', () => {
+    const assets = {
+      uploads: [image('image-1.jpg'), image('image-2.png')],
+      media: [audio('audio-1.mp3')],
+    };
+    const base: ImageTrackingConfig = { ...itConfig, parts: [text('a')], ui: { sound: 'none' } };
+    expect(canAddPart(base, 'slides', assets)).toBe(true);
+    expect(canAddPart(base, 'narration', assets)).toBe(true);
+    const withSlides = addPart(base, newPart('slides', assets.uploads, []) as ImageTrackingPart);
+    expect(canAddPart(withSlides, 'slides', assets)).toBe(false);
+    expect(withSlides.ui.sound).toBe('none');
+    const withNarration = addPart(
+      withSlides,
+      newPart('narration', [], assets.media) as ImageTrackingPart,
+    );
+    expect(canAddPart(withNarration, 'narration', assets)).toBe(false);
+    expect(withNarration.ui.sound).toBe('bottom');
+    expect(removePart(withNarration, 2).ui.sound).toBe('none');
+  });
+
   const none = { uploads: [], media: [] };
   it('形・文字・カード・リンクはいつでも足せる', () => {
     for (const type of ['shape', 'text', 'card', 'link'] as const) {
@@ -291,6 +340,27 @@ describe('addPart / removePart / setPart', () => {
       text: '詳しくはこちら',
     });
     expect(next.parts[0]).toBe(itConfig.parts[0]);
+  });
+});
+
+describe('previewImageTracking（タップの演出）', () => {
+  it('タップの演出の打っている途中の色を外す。全部が途中なら出さない', () => {
+    const withTap = (colors: string[]): ImageTrackingConfig => ({
+      ...itConfig,
+      features: { ...itConfig.features, tap: { type: 'confetti', colors } },
+    });
+    expect(previewImageTracking(withTap(['#FF0000', '#00F'])).features.tap).toEqual({
+      type: 'confetti',
+      colors: ['#FF0000'],
+    });
+    expect(previewImageTracking(withTap(['#F'])).features.tap).toEqual({ type: 'none' });
+    const ok = withTap(['#FF0000']);
+    expect(previewImageTracking(ok)).toBe(ok);
+    const none: ImageTrackingConfig = {
+      ...itConfig,
+      features: { ...itConfig.features, tap: { type: 'none' } },
+    };
+    expect(previewImageTracking(none)).toBe(none);
   });
 });
 
