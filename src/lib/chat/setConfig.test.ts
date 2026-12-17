@@ -35,6 +35,39 @@ describe('setConfig（set_image_tracking_config）', () => {
     expect(record.publishedVersion).toBe(1);
   });
 
+  it('ページ送り・ナレーション・待ち時間・回る動き・タップの演出のある設定を、送ったとおりに書き出す', async () => {
+    const image = (file: string): UploadedImage => ({ file, width: 600, height: 800, bytes: 1000 });
+    const audio: UploadedMedia = { file: 'audio-1.mp3', kind: 'audio', bytes: 1000, seconds: 20 };
+    const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+    const input = {
+      ...itInput,
+      parts: [
+        { type: 'slides', files: ['image-2.png', 'image-3.png', 'image-2.png'], ...at },
+        { type: 'narration', file: 'audio-1.mp3', ...at, delay: 1 },
+        { type: 'shape', shape: 'sphere', color: '#FF0000', spin: false, ...at, orbit: 'normal' },
+      ],
+      features: {
+        ...itInput.features,
+        tap: { type: 'confetti', colors: ['#FF0000', '#0000FF'] },
+      },
+    };
+    const uploads = [target, image('image-2.png'), image('image-3.png')];
+    const record = projectRecord({ uploads, media: [audio], typedTexts: [] });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const outcome = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, publish);
+    expect(outcome.ok).toBe(true);
+    expect(publish).toHaveBeenCalledWith({ arType: 'imageTracking', ...input });
+    expect(record.config).toEqual({ arType: 'imageTracking', ...input });
+
+    const missing = projectRecord({ uploads: [target, image('image-2.png')], media: [] });
+    expect(await setConfig(missing, SET_IMAGE_TRACKING_CONFIG, input, publish)).toEqual({
+      ok: false,
+      text: '設定に誤りがあります:\n部品・LP の画像 image-3.png はアップロードされていません\n声 audio-1.mp3 はアップロードされていません',
+    });
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(missing.publishedVersion).toBe(0);
+  });
+
   it('形の誤り・素材の誤り・ユーザーが書いていない URL を返し、書き出さない', async () => {
     const publish = vi.fn(async () => {});
     const record = itRecord();

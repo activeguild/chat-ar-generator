@@ -482,4 +482,197 @@ describe('PartsInspector', () => {
       screen.getByText('音のボタンは、動画か声のある部品があるときだけ出せます'),
     ).toBeInTheDocument();
   });
+  it('ページ送り: ページの画像を選び直し、足し（10 枚まで）、消せる（2 枚のときは消せない）', async () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'slides', files: ['image-2.png', 'image-4.png'], ...at })}
+        selection={part0}
+      />,
+    );
+    expect(screen.getByLabelText('ページ 1')).toHaveValue('image-2.png');
+    expect(screen.getByRole('button', { name: 'ページ 1 を消す' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('ページ 2'), 'image-2.png');
+    expect(part().files).toEqual(['image-2.png', 'image-2.png']);
+    // 足すページは、使える画像のいちばん新しいもの
+    await userEvent.click(screen.getByRole('button', { name: 'ページを足す' }));
+    expect(part().files).toEqual(['image-2.png', 'image-2.png', 'image-4.png']);
+    await userEvent.click(screen.getByRole('button', { name: 'ページ 1 を消す' }));
+    expect(part().files).toEqual(['image-2.png', 'image-4.png']);
+    for (let n = 0; n < 8; n++) {
+      await userEvent.click(screen.getByRole('button', { name: 'ページを足す' }));
+    }
+    expect(part().files).toHaveLength(10);
+    expect(screen.getByRole('button', { name: 'ページを足す' })).toBeDisabled();
+  });
+
+  it('ページ送り: 使える画像が無いと、ページを足せない', () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'slides', files: ['image-2.png', 'image-4.png'], ...at })}
+        selection={part0}
+        uploadsList={[uploads[0] as UploadedImage]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'ページを足す' })).toBeDisabled();
+  });
+
+  it('ナレーション: 音声と待ち時間を直せ、置き場所と登場の仕方は出さない', async () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'narration', file: 'audio-1.mp3', ...at })}
+        selection={part0}
+      />,
+    );
+    expect(screen.getByLabelText('音声')).toHaveValue('audio-1.mp3');
+    expect(
+      screen.getByText('ナレーションは声だけなので、置き場所はありません'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('X（右が +）')).toBeNull();
+    expect(screen.queryByLabelText('登場の仕方')).toBeNull();
+    fireEvent.change(screen.getByLabelText('流れるまでの待ち時間（秒）'), {
+      target: { value: '2.5' },
+    });
+    expect(part()).toMatchObject({ delay: 2.5 });
+    // 動画が無いので「動画の後」は出ない
+    expect(screen.queryByLabelText('動画が終わってから流す')).toBeNull();
+    // 選ぶ欄からは空にできないが、空が渡ってきても落とさず、検証（声の名前の誤り）に任せる
+    fireEvent.change(screen.getByLabelText('音声'), { target: { value: '' } });
+    expect(part()).toMatchObject({ file: '' });
+  });
+
+  it('待ち時間: どの部品にも付けられ、0〜10 の外は理由を出す。空にした途中では変えない', () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'text', text: 'あ', color: '#000000', ...at })}
+        selection={part0}
+      />,
+    );
+    const delay = screen.getByLabelText('出るまでの待ち時間（秒）');
+    expect(delay).toHaveValue(0);
+    expect(screen.getByLabelText('中心の周りを回る')).toHaveValue('none');
+    fireEvent.change(delay, { target: { value: '1' } });
+    expect(part()).toMatchObject({ delay: 1 });
+    fireEvent.change(delay, { target: { value: '' } });
+    expect(part()).toMatchObject({ delay: 1 });
+    fireEvent.change(delay, { target: { value: '11' } });
+    expect(delay).toHaveAttribute('aria-invalid', 'true');
+    expect(delay).toHaveAccessibleDescription(/10 以下/);
+    fireEvent.change(delay, { target: { value: '10' } });
+    expect(delay).toHaveAttribute('aria-invalid', 'false');
+    expect(part()).toMatchObject({ delay: 10 });
+    fireEvent.change(delay, { target: { value: '-1' } });
+    expect(delay).toHaveAttribute('aria-invalid', 'true');
+    expect(delay).toHaveAccessibleDescription(/0 以上/);
+  });
+
+  it.each<ImageTrackingPart>([
+    { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...at },
+    { type: 'image', file: 'image-2.png', ...at },
+    { type: 'shape', shape: 'box', color: '#2E6BE5', spin: false, ...at },
+    {
+      type: 'card',
+      heading: 'a',
+      text: '',
+      links: [],
+      color: '#000000',
+      textColor: '#FFFFFF',
+      ...at,
+    },
+    { type: 'character', media: 'greenScreen', file: 'video-2.mp4', lines: [], ...at },
+    {
+      type: 'link',
+      label: 'a',
+      url: 'https://example.com/',
+      color: '#000000',
+      textColor: '#FFFFFF',
+      ...at,
+    },
+    { type: 'slides', files: ['image-2.png', 'image-4.png'], ...at },
+  ])(
+    '待ち時間と回る動き: $type にも待ち時間の欄が出て、回る動きは 3D の形・画像・文字だけ',
+    (spec) => {
+      render(<Harness initial={withParts(spec)} selection={part0} />);
+      fireEvent.change(screen.getByLabelText('出るまでの待ち時間（秒）'), {
+        target: { value: '0.5' },
+      });
+      expect(part()).toMatchObject({ delay: 0.5 });
+      expect(screen.queryByLabelText('中心の周りを回る') !== null).toBe(
+        ['image', 'shape'].includes(spec.type),
+      );
+    },
+  );
+
+  it('中心の周りを回る: 3D の形・画像・文字にだけ出て、速さを選べる。回さないに戻すと項目を消す', async () => {
+    const { unmount } = render(
+      <Harness
+        initial={withParts({ type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at })}
+        selection={part0}
+      />,
+    );
+    const orbit = screen.getByLabelText('中心の周りを回る');
+    expect(orbit).toHaveValue('none');
+    await userEvent.selectOptions(orbit, 'はやい');
+    expect(part()).toMatchObject({ orbit: 'fast' });
+    await userEvent.selectOptions(orbit, '回さない');
+    expect(Object.keys(part())).not.toContain('orbit');
+    unmount();
+    render(
+      <Harness
+        initial={withParts({
+          type: 'link',
+          label: 'a',
+          url: 'https://example.com/',
+          color: '#000000',
+          textColor: '#FFFFFF',
+          ...at,
+        })}
+        selection={part0}
+      />,
+    );
+    expect(screen.queryByLabelText('中心の周りを回る')).toBeNull();
+  });
+
+  it('機能: タップの演出の種類と色（1〜3 色）を直せる', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
+    const tap = screen.getByLabelText('タップの演出');
+    expect(tap).toHaveValue('none');
+    await userEvent.selectOptions(tap, '紙吹雪');
+    expect(latest.features.tap).toEqual({
+      type: 'confetti',
+      colors: ['#FF4A53', '#4A8FFF', '#FFD23F'],
+    });
+    expect(screen.getByRole('button', { name: 'タップの色を足す' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'タップの色 2 を消す' }));
+    await userEvent.click(screen.getByRole('button', { name: 'タップの色 2 を消す' }));
+    expect(latest.features.tap).toEqual({ type: 'confetti', colors: ['#FF4A53'] });
+    expect(screen.getByRole('button', { name: 'タップの色 1 を消す' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('タップの色 1'), { target: { value: '#GG' } });
+    expect(screen.getByLabelText('タップの色 1')).toHaveAttribute('aria-invalid', 'true');
+    // 打っている途中の色は写さず、種類の既定の色を足す
+    await userEvent.click(screen.getByRole('button', { name: 'タップの色を足す' }));
+    expect(latest.features.tap).toEqual({ type: 'confetti', colors: ['#GG', '#FF4A53'] });
+    fireEvent.change(screen.getByLabelText('タップの色 1'), { target: { value: '#00FF00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'タップの色を足す' }));
+    expect(latest.features.tap).toEqual({
+      type: 'confetti',
+      colors: ['#00FF00', '#FF4A53', '#FF4A53'],
+    });
+    await userEvent.selectOptions(tap, 'きらめき');
+    expect(latest.features.tap).toEqual({ type: 'sparkle', colors: ['#FFF4C2', '#9FE7FF'] });
+    await userEvent.selectOptions(tap, '出さない');
+    expect(latest.features.tap).toEqual({ type: 'none' });
+  });
+  it('ナレーション: くり返さない動画があれば「動画が終わってから流す」を付けられる', async () => {
+    render(
+      <Harness
+        initial={withParts(
+          { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...at },
+          { type: 'narration', file: 'audio-1.mp3', ...at },
+        )}
+        selection={{ kind: 'part', index: 1 }}
+      />,
+    );
+    await userEvent.click(screen.getByLabelText('動画が終わってから流す'));
+    expect(part(1)).toMatchObject({ afterVideo: true });
+  });
 });

@@ -31,12 +31,18 @@ export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor,
   box.renderOrder = 999;
   scene.add(box);
 
-  /** 画像にぴったり重ねる動画は置き場所を使わないので動かさない */
-  const movable = (part) => !(part.spec.type === 'video' && part.spec.fitImage);
+  // 「再生」の間は、回る部品の位置を毎フレームの処理が置き直す。掴むと回っている途中の位置が設定に入るので動かさない
+  const playing = editor.still === false;
+  /** 画像にぴったり重ねる動画・ナレーション（声だけ）は置き場所を使わないので動かさない */
+  const movable = (part) =>
+    !(part.spec.type === 'video' && part.spec.fitImage) &&
+    part.spec.type !== 'narration' &&
+    !(playing && part.spec.orbit);
 
   function attach() {
     const part = selected === null ? undefined : parts[selected];
-    box.visible = part !== undefined;
+    // ナレーションは 3D ビューに出ないので、囲む枠も出さない
+    box.visible = part !== undefined && part.spec.type !== 'narration';
     if (part === undefined || !movable(part)) {
       gizmo.detach();
       return;

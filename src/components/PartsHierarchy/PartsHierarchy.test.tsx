@@ -14,10 +14,14 @@ function Harness({
   initial = itConfig,
   initialSelection = null,
   onChange = () => {},
+  uploadsList = uploads,
+  mediaList = media,
 }: {
   initial?: ImageTrackingConfig;
   initialSelection?: PartsSelection | null;
   onChange?: (config: ImageTrackingConfig) => void;
+  uploadsList?: UploadedImage[];
+  mediaList?: UploadedMedia[];
 }) {
   const [config, setConfig] = useState(initial);
   const [selection, setSelection] = useState(initialSelection);
@@ -25,8 +29,8 @@ function Harness({
     <>
       <PartsHierarchy
         config={config}
-        uploads={uploads}
-        media={media}
+        uploads={uploadsList}
+        media={mediaList}
         selection={selection}
         onSelect={setSelection}
         onChange={(next) => {
@@ -114,5 +118,27 @@ describe('PartsHierarchy', () => {
     for (const name of ['文字', '3D の形', '解説カード', 'リンクのボタン']) {
       expect(screen.getByRole('button', { name: `${name}を足す` })).toBeDisabled();
     }
+  });
+  it('ページ送り・ナレーションは、素材がそろっているときだけ足せ、1 つまで（R26）', async () => {
+    const { unmount } = render(<Harness />);
+    // 画像が 1 枚・音声が無い
+    expect(screen.getByRole('button', { name: 'ページ送りを足す' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'ナレーションを足す' })).toBeDisabled();
+    unmount();
+    render(
+      <Harness
+        uploadsList={[...uploads, { file: 'image-3.jpg', width: 400, height: 400, bytes: 100 }]}
+        mediaList={[...media, { file: 'audio-1.mp3', kind: 'audio', bytes: 100, seconds: 5 }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'ページ送りを足す' }));
+    expect(screen.getByRole('button', { name: '3. ページ送り' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ページ送りを足す' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'ナレーションを足す' }));
+    expect(screen.getByRole('button', { name: '4. ナレーション' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'ナレーションを足す' })).toBeDisabled();
   });
 });

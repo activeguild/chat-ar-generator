@@ -1,12 +1,17 @@
-import { OBJECT_SHAPES } from '../../lib/ar360/config';
+import { HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
 import { errorsFor } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
+import { AMBIENT_DEFAULT_COLORS } from '../../lib/ar360/presets';
 import {
   APPEARS,
   type ImageTrackingConfig,
   type ImageTrackingPart,
   linkUrls,
+  MAX_DELAY,
   MAX_LINKS,
+  MAX_SLIDES,
+  MIN_SLIDES,
+  type Tap,
 } from '../../lib/imageTracking/config';
 import { partName, setPart } from '../../lib/imageTracking/editing';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
@@ -64,6 +69,20 @@ const PLACEMENT = [
 ] as const;
 
 const MAX_LINES = 3;
+const MAX_TAP_COLORS = 3;
+
+const ORBIT_OPTIONS = [
+  { value: 'none', label: '回さない' },
+  { value: 'slow', label: 'ゆっくり' },
+  { value: 'normal', label: 'ふつう' },
+  { value: 'fast', label: 'はやい' },
+] as const;
+
+const TAPS = [
+  { value: 'none', label: '出さない' },
+  { value: 'confetti', label: '紙吹雪' },
+  { value: 'sparkle', label: 'きらめき' },
+] as const;
 
 /** 画像トラッキングの 3D の編集画面の右の設定（インスペクター。R16） */
 export function PartsInspector({
@@ -112,6 +131,11 @@ export function PartsInspector({
           errorsAt={errorsAt}
           onChange={(ambient) => onChange({ ...config, features: { ...config.features, ambient } })}
         />
+        <TapFields
+          tap={config.features.tap ?? { type: 'none' }}
+          errorsAt={errorsAt}
+          onChange={(tap) => onChange({ ...config, features: { ...config.features, tap } })}
+        />
       </FieldGroup>
     );
   }
@@ -137,6 +161,8 @@ function PartFields(props: PartProps) {
   const set = (patch: Record<string, unknown>) => onChange(setPart(config, index, patch));
   const errorsAt = (key: string) => errorsFor(errors, `${path}.${key}`);
   const fitted = part.type === 'video' && part.fitImage;
+  const narration = part.type === 'narration';
+  const canOrbit = part.type === 'shape' || part.type === 'image' || part.type === 'text';
   // 動画の後に出せるのは、くり返さない動画があるとき（いま付いている印は外せるように出す）
   const video = config.parts.find((p) => p.type === 'video');
   const canWait =
@@ -147,7 +173,9 @@ function PartFields(props: PartProps) {
         <KindFields {...props} set={set} errorsAt={errorsAt} />
       </FieldGroup>
       <FieldGroup title="置き場所">
-        {fitted ? (
+        {narration ? (
+          <p className={styles.note}>ナレーションは声だけなので、置き場所はありません</p>
+        ) : fitted ? (
           <p className={styles.note}>画像にぴったり重ねるので、置き場所は画像に合わせます</p>
         ) : (
           <>
@@ -171,15 +199,36 @@ function PartFields(props: PartProps) {
         )}
       </FieldGroup>
       <FieldGroup title="登場">
-        <SelectField
-          label="登場の仕方"
-          value={part.appear}
-          options={APPEARS.map((a) => ({ value: a, label: APPEAR_NAMES[a] }))}
-          onChange={(appear) => set({ appear })}
+        {!narration && (
+          <SelectField
+            label="登場の仕方"
+            value={part.appear}
+            options={APPEARS.map((a) => ({ value: a, label: APPEAR_NAMES[a] }))}
+            onChange={(appear) => set({ appear })}
+          />
+        )}
+        <NumberField
+          label={narration ? '流れるまでの待ち時間（秒）' : '出るまでの待ち時間（秒）'}
+          value={part.delay ?? 0}
+          min={0}
+          max={MAX_DELAY}
+          step={0.1}
+          errors={errorsAt('delay')}
+          onChange={(delay) => {
+            if (!Number.isNaN(delay)) set({ delay });
+          }}
         />
+        {canOrbit && (
+          <SelectField
+            label="中心の周りを回る"
+            value={part.orbit ?? 'none'}
+            options={ORBIT_OPTIONS}
+            onChange={(orbit) => set({ orbit: orbit === 'none' ? undefined : orbit })}
+          />
+        )}
         {canWait && (
           <CheckField
-            label="動画が終わってから出す"
+            label={narration ? '動画が終わってから流す' : '動画が終わってから出す'}
             checked={part.afterVideo === true}
             onChange={(on) => set({ afterVideo: on ? true : undefined })}
           />
@@ -302,6 +351,19 @@ function KindFields({
           errorsAt={errorsAt}
           onUpload={onUpload}
           onUploadMedia={onUploadMedia}
+        />
+      );
+    case 'slides':
+      return <SlidesFields part={part} uploads={uploads} set={set} onUpload={onUpload} />;
+    case 'narration':
+      return (
+        <MediaPicker
+          label="音声"
+          kind="audio"
+          media={media}
+          value={part.file}
+          onChange={(file) => set({ file: file ?? '' })}
+          onUpload={onUploadMedia}
         />
       );
     case 'link':
@@ -515,6 +577,114 @@ function CharacterFields({
           {e}
         </p>
       ))}
+    </>
+  );
+}
+
+function SlidesFields({
+  part,
+  uploads,
+  set,
+  onUpload,
+}: Pick<KindProps, 'uploads' | 'set' | 'onUpload'> & {
+  part: Extract<ImageTrackingPart, { type: 'slides' }>;
+}) {
+  const setFiles = (files: string[]) => set({ files });
+  const latest = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS))?.file;
+  return (
+    <>
+      {part.files.map((file, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: ページに ID が無く、同じ画像を 2 回置けるため
+        <div key={i} className={styles.link}>
+          <ImagePicker
+            label={`ページ ${i + 1}`}
+            purpose="lp"
+            uploads={uploads}
+            value={file}
+            onChange={(next) => setFiles(part.files.map((f, j) => (j === i ? next : f)))}
+            onUpload={onUpload}
+          />
+          <Button
+            variant="secondary"
+            disabled={part.files.length <= MIN_SLIDES}
+            onClick={() => setFiles(part.files.filter((_, j) => j !== i))}
+          >
+            ページ {i + 1} を消す
+          </Button>
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        disabled={part.files.length >= MAX_SLIDES || latest === undefined}
+        onClick={() => setFiles([...part.files, latest as string])}
+      >
+        ページを足す
+      </Button>
+    </>
+  );
+}
+
+/** タップの演出（R25）。種類を変えると、その種類の既定の色から始める */
+function TapFields({
+  tap,
+  errorsAt,
+  onChange,
+}: {
+  tap: Tap;
+  errorsAt: (path: string) => string[];
+  onChange: (tap: Tap) => void;
+}) {
+  return (
+    <>
+      <SelectField
+        label="タップの演出"
+        value={tap.type}
+        options={TAPS}
+        onChange={(type) =>
+          onChange(type === 'none' ? { type } : { type, colors: [...AMBIENT_DEFAULT_COLORS[type]] })
+        }
+      />
+      {tap.type !== 'none' && (
+        <>
+          {tap.colors.map((color, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+            <div key={i} className={styles.link}>
+              <ColorField
+                label={`タップの色 ${i + 1}`}
+                value={color}
+                errors={errorsAt(`features.tap.colors.${i}`)}
+                onChange={(value) =>
+                  onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
+                }
+              />
+              <Button
+                variant="secondary"
+                disabled={tap.colors.length <= 1}
+                onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
+              >
+                タップの色 {i + 1} を消す
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="secondary"
+            disabled={tap.colors.length >= MAX_TAP_COLORS}
+            onClick={() =>
+              onChange({
+                ...tap,
+                // 打っている途中の色を写すと直す欄が増えるので、最後の正しい色（無ければ既定の色）を写す
+                colors: [
+                  ...tap.colors,
+                  tap.colors.findLast((c) => HEX_COLOR.test(c)) ??
+                    (AMBIENT_DEFAULT_COLORS[tap.type][0] as string),
+                ],
+              })
+            }
+          >
+            タップの色を足す
+          </Button>
+        </>
+      )}
     </>
   );
 }

@@ -4,7 +4,9 @@ import { AMBIENT_AMOUNTS, AMBIENT_TYPES, OBJECT_SHAPES, PRESET_IDS } from '../ar
 import {
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
+  ORBITS,
   PART_TYPES,
+  TAP_TYPES,
 } from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
 import type { Question, QuestionPart } from '../projects/types';
@@ -174,6 +176,17 @@ const PLACEMENT_PROPERTIES = {
   afterVideo: {
     type: 'boolean',
     description: 'くり返さない動画が終わってから出す（動画以外の部品だけ。省略は false）',
+  },
+  delay: {
+    type: 'number',
+    description:
+      '出るまでの待ち時間（秒、0〜10。省略は 0）。画像を見つけてから（afterVideo の部品は動画が終わってから）数える。部品を順に出すときに使う',
+  },
+  orbit: {
+    type: 'string',
+    enum: [...ORBITS],
+    description:
+      'かざす画像の中心の周りを回る（shape・image・text だけ。省略は回らない）。slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周。x・y に置いた所までの距離が半径になる',
   },
 };
 const PLACEMENT_REQUIRED = ['x', 'y', 'z', 'size', 'tilt', 'appear'];
@@ -413,14 +426,15 @@ export const TOOLS: BetaTool[] = [
         parts: {
           type: 'array',
           description:
-            '画像の上に出す部品（1〜20 個）。動画とキャラクターは 1 つまで、リンクは解説カードとリンクのボタンを合わせて 3 個まで',
+            '画像の上に出す部品（1〜20 個）。動画・キャラクター・ページ送り・ナレーションはそれぞれ 1 つまで、リンクは解説カードとリンクのボタンを合わせて 3 個まで',
           items: {
             type: 'object',
             description:
-              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか）/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
+              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか）/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）/ slides（files ページにする画像 2〜10 枚。purpose: "lp" でアップロードした画像の名前を見せる順に並べる。左右のボタンでページを送る）/ narration（file 声の MP3。画面には出ない声だけの部品で、見つけたら 1 回だけ流れる。置き場所は使わないので x・y・z 0、size 0.5、tilt 0、appear instant と書く）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
             properties: {
               type: { type: 'string', enum: [...PART_TYPES] },
               file: { type: 'string' },
+              files: { type: 'array', items: { type: 'string' } },
               fitImage: { type: 'boolean' },
               loop: { type: 'boolean' },
               shape: { type: 'string', enum: [...OBJECT_SHAPES] },
@@ -455,6 +469,16 @@ export const TOOLS: BetaTool[] = [
               description: '花火（画像を見つけたときに打ち上げ、見ている間は数秒ごとに上がる）',
             },
             ambient: AMBIENT_SCHEMA,
+            tap: {
+              type: 'object',
+              description:
+                'タップの演出（省略は出さない）。画像が見えている間に画面を押すと、画像の上から粒が降る。type は none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）。none 以外では colors が必須で、色は 1〜3 色。none では colors を書かない',
+              properties: {
+                type: { type: 'string', enum: ['none', ...TAP_TYPES] },
+                colors: { type: 'array', items: color },
+              },
+              required: ['type'],
+            },
           },
           required: ['fireworks', 'ambient'],
         },
@@ -465,7 +489,8 @@ export const TOOLS: BetaTool[] = [
           properties: {
             sound: {
               ...POSITION,
-              description: '音のオン・オフ。動画か、声のあるキャラクターがあるときだけ出せる',
+              description:
+                '音のオン・オフ。動画・ナレーション・声のあるキャラクターのどれかがあるときだけ出せる',
             },
           },
           required: ['sound'],

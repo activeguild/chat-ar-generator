@@ -30,7 +30,7 @@ const shape: ImageTrackingPart = {
 };
 
 describe('parseImageTrackingConfig', () => {
-  it('正しい設定を通す（7 種類の部品をすべて使える）', () => {
+  it('正しい設定を通す（もとの 7 種類の部品をすべて使える）', () => {
     expect(parseImageTrackingConfig(itConfig)).toEqual({ ok: true, config: itConfig });
     const all = withParts([
       { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },
@@ -286,6 +286,135 @@ describe('parseImageTrackingConfig', () => {
   it('種類（arType）が違う・知らない項目があれば通さない', () => {
     expect(errorsOf({ ...itConfig, arType: 'ar360' })).toHaveLength(1);
     expect(errorsOf({ ...itConfig, extra: 1 })).toHaveLength(1);
+  });
+});
+
+describe('ページ送り・ナレーション（R21・R22）', () => {
+  const slides = (files: string[]): ImageTrackingPart => ({ type: 'slides', files, ...at });
+  const narration: ImageTrackingPart = { type: 'narration', file: 'audio-1.mp3', ...at };
+  const names = (n: number) => Array.from({ length: n }, (_, i) => `image-${i + 1}.jpg`);
+
+  it('ページ送りの画像は 2〜10 枚（同じ画像を 2 回使える）', () => {
+    expect(errorsOf(withParts([slides(names(2))]))).toEqual([]);
+    expect(errorsOf(withParts([slides(names(10))]))).toEqual([]);
+    expect(errorsOf(withParts([slides(['image-1.jpg', 'image-1.jpg'])]))).toEqual([]);
+    expect(errorsOf(withParts([slides(names(1))]))).toEqual([
+      'parts.0.files: 2 個以上にしてください',
+    ]);
+    expect(errorsOf(withParts([slides(names(11))]))).toEqual([
+      'parts.0.files: 10 個以下にしてください',
+    ]);
+    expect(errorsOf(withParts([slides(['image-1.jpg', 'video-1.mp4'])]))).toHaveLength(1);
+  });
+
+  it('ページ送りとナレーションはそれぞれ 1 つまで', () => {
+    expect(errorsOf(withParts([slides(names(2)), slides(names(2))]))).toEqual([
+      'parts: ページ送りの部品は 1 つまでです',
+    ]);
+    expect(errorsOf(withParts([narration, narration]))).toEqual([
+      'parts: ナレーションの部品は 1 つまでです',
+    ]);
+    expect(errorsOf(withParts([slides(names(2)), narration]))).toEqual([]);
+  });
+
+  it('ナレーションはアップロードした声の名前だけ。音の出る部品として数える', () => {
+    expect(errorsOf(withParts([{ ...narration, file: 'video-1.mp4' }]))).toEqual([
+      'parts.0.file: アップロードした声の名前（例 audio-1.mp3）にしてください',
+    ]);
+    const config = withParts([narration], { ui: { sound: 'bottom' } });
+    expect(errorsOf(config)).toEqual([]);
+    expect(hasSound(config as ImageTrackingConfig)).toBe(true);
+  });
+
+  it('ナレーションは動画やキャラクターと一緒に置け、動画の後に流せる（決定 69）', () => {
+    const config = withParts([
+      { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...at },
+      { ...narration, afterVideo: true, delay: 1 },
+    ]);
+    expect(errorsOf(config)).toEqual([]);
+  });
+});
+
+describe('待ち時間・回る動き・タップの演出（R23〜R25）', () => {
+  it('待ち時間は 0〜10 秒。書かなくてもよい', () => {
+    expect(errorsOf(withParts([shape]))).toEqual([]);
+    expect(errorsOf(withParts([{ ...shape, delay: 0 }]))).toEqual([]);
+    expect(errorsOf(withParts([{ ...shape, delay: 10 }]))).toEqual([]);
+    expect(errorsOf(withParts([{ ...shape, delay: -1 }]))).toEqual([
+      'parts.0.delay: 0 以上にしてください',
+    ]);
+    expect(errorsOf(withParts([{ ...shape, delay: 10.5 }]))).toEqual([
+      'parts.0.delay: 10 以下にしてください',
+    ]);
+  });
+
+  it('回る動きは 3D の形・画像・文字にだけ、3 段階の速さで書ける', () => {
+    const image: ImageTrackingPart = { type: 'image', file: 'image-2.png', ...at };
+    const text: ImageTrackingPart = { type: 'text', text: 'あ', color: '#FFFFFF', ...at };
+    expect(
+      errorsOf(
+        withParts([
+          { ...shape, orbit: 'slow' },
+          { ...image, orbit: 'normal' },
+          { ...text, orbit: 'fast' },
+        ]),
+      ),
+    ).toEqual([]);
+    expect(errorsOf(withParts([{ ...shape, orbit: 'veryFast' } as never]))).toEqual([
+      expect.stringMatching(/^parts\.0\.orbit: /),
+    ]);
+    const others = [
+      { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },
+      {
+        type: 'link',
+        label: 'a',
+        url: 'https://example.com/',
+        color: '#000000',
+        textColor: '#FFFFFF',
+        ...at,
+      },
+      { type: 'slides', files: ['image-1.jpg', 'image-2.png'], ...at },
+      { type: 'narration', file: 'audio-1.mp3', ...at },
+      { type: 'character', media: 'greenScreen', file: 'video-2.mp4', lines: [], ...at },
+      {
+        type: 'card',
+        heading: 'a',
+        text: '',
+        links: [],
+        color: '#000000',
+        textColor: '#FFFFFF',
+        ...at,
+      },
+    ];
+    for (const part of others) {
+      expect(errorsOf(withParts([{ ...part, orbit: 'normal' } as never]))).toEqual([
+        expect.stringMatching(/^parts\.0: .*'orbit'/),
+      ]);
+      // 待ち時間は 9 種類のどれにも付けられる（R23）
+      expect(errorsOf(withParts([{ ...part, delay: 10 } as never]))).toEqual([]);
+      expect(errorsOf(withParts([{ ...part, delay: 10.5 } as never]))).toEqual([
+        expect.stringMatching(/^parts\.0\.delay: /),
+      ]);
+    }
+    for (const part of [image, text]) {
+      expect(errorsOf(withParts([{ ...part, delay: 10 }]))).toEqual([]);
+    }
+  });
+
+  it('タップの演出は 紙吹雪・きらめき と色 1〜3 色。書かなくてもよい', () => {
+    const tap = (value: unknown) =>
+      errorsOf(withParts([shape], { features: { ...itConfig.features, tap: value as never } }));
+    expect(tap({ type: 'none' })).toEqual([]);
+    expect(tap({ type: 'confetti', colors: ['#FF0000'] })).toEqual([]);
+    expect(tap({ type: 'sparkle', colors: ['#FF0000', '#00FF00', '#0000FF'] })).toEqual([]);
+    expect(tap({ type: 'confetti', colors: [] })).toEqual([
+      'features.tap.colors: 1 個以上にしてください',
+    ]);
+    expect(tap({ type: 'confetti', colors: ['#FF0000', '#00FF00', '#0000FF', '#FFFFFF'] })).toEqual(
+      ['features.tap.colors: 3 個以下にしてください'],
+    );
+    expect(tap({ type: 'snow', colors: ['#FF0000'] })).toHaveLength(1);
+    expect(tap({ type: 'none', colors: ['#FF0000'] })).toHaveLength(1);
   });
 });
 

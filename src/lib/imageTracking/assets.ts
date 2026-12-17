@@ -6,6 +6,7 @@ import { guideFile, luminanceFile } from './target';
 function partImages(config: ImageTrackingConfig): string[] {
   return config.parts.flatMap((part) => {
     if (part.type === 'image') return [part.file];
+    if (part.type === 'slides') return part.files;
     if (part.type === 'card') return part.file === undefined ? [] : [part.file];
     if (part.type === 'character' && part.media === 'image') return [part.file];
     return [];
@@ -15,6 +16,7 @@ function partImages(config: ImageTrackingConfig): string[] {
 function mediaFiles(config: ImageTrackingConfig, kind: UploadedMedia['kind']): string[] {
   return config.parts.flatMap((part) => {
     if (part.type === 'video') return kind === 'video' ? [part.file] : [];
+    if (part.type === 'narration') return kind === 'audio' ? [part.file] : [];
     if (part.type !== 'character') return [];
     if (part.media === 'greenScreen') return kind === 'video' ? [part.file] : [];
     return kind === 'audio' && part.voice !== undefined ? [part.voice] : [];

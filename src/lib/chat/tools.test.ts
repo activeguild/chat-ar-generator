@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
@@ -574,6 +575,83 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).not.toContain('ぐるっと囲むように');
     // AR の種類はヒアリングの答えから決めるので、開始の文では種類を決めない（R1）
     expect(START_MESSAGE).toBe('AR のページを作りたいです。ヒアリングを始めてください。');
+  });
+});
+
+describe('画像トラッキングの新しい部品・演出（R21〜R25）', () => {
+  const schema = TOOLS[2]?.input_schema as unknown as {
+    properties: {
+      parts: {
+        description: string;
+        items: {
+          description: string;
+          properties: Record<string, { enum?: string[]; description?: string }>;
+        };
+      };
+      features: {
+        required: string[];
+        properties: { tap: { description: string; properties: { type: { enum: string[] } } } };
+      };
+      ui: { properties: { sound: { description: string } } };
+    };
+  };
+
+  it('ツールの説明に、ページ送り・ナレーション・待ち時間・回る動き・タップの演出がある', () => {
+    const { parts, features, ui } = schema.properties;
+    expect(parts.description).toContain(
+      '動画・キャラクター・ページ送り・ナレーションはそれぞれ 1 つまで',
+    );
+    expect(parts.items.description).toContain('slides（files ページにする画像 2〜10 枚');
+    expect(parts.items.description).toContain('narration（file 声の MP3');
+    expect(parts.items.properties.delay?.description).toContain('0〜10');
+    expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);
+    expect(parts.items.properties.orbit?.description).toContain('shape・image・text だけ');
+    expect(features.properties.tap.properties.type.enum).toEqual(['none', 'confetti', 'sparkle']);
+    expect(features.properties.tap.description).toContain('色は 1〜3 色');
+    // 書かなくてもよい（既存の設定をそのまま通す。決定 79）
+    expect(features.required).toEqual(['fireworks', 'ambient']);
+    expect(ui.properties.sound.description).toBe(
+      '音のオン・オフ。動画・ナレーション・声のあるキャラクターのどれかがあるときだけ出せる',
+    );
+  });
+
+  it('ツールの入力の形に、新しい部品の種類・ページの画像の並び・新しいプリセットがある', () => {
+    const { parts } = schema.properties;
+    expect(parts.items.properties.type?.enum).toEqual([
+      'video',
+      'image',
+      'shape',
+      'text',
+      'card',
+      'character',
+      'link',
+      'slides',
+      'narration',
+    ]);
+    expect(parts.items.properties.files).toEqual({ type: 'array', items: { type: 'string' } });
+    const preset = (schema.properties as unknown as { preset: { enum: string[] } }).preset;
+    expect(preset.enum.slice(4)).toEqual(['fireworks', 'guideVideo', 'popUpBook', 'slideshow']);
+  });
+
+  it('Claude に伝える 1 周の秒数は、生成ページが回す秒数と同じ（決定 76）', () => {
+    const runtime = readFileSync('runtime/image-tracking.js', 'utf8');
+    expect(runtime).toContain('const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };');
+    expect(schema.properties.parts.items.properties.orbit?.description).toContain(
+      'slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周',
+    );
+  });
+
+  it('プロンプトで、新しい部品の頼み方と、音を重ねない組み方を伝える（決定 69）', () => {
+    expect(SYSTEM_PROMPT).toContain('ページ送りの画像は purpose: "lp" のカードで 1 枚ずつ頼む');
+    expect(SYSTEM_PROMPT).toContain(
+      'ナレーションを動画や声のあるキャラクターと一緒に置くときは、音が同時に流れないよう',
+    );
+    expect(SYSTEM_PROMPT).toContain('ページ送り・ナレーション');
+    expect(SYSTEM_PROMPT).toContain(
+      '付けた delay・orbit・features.tap は、消すとき以外は毎回書く（省くと消える）',
+    );
+    // 種類を 360 度へ変えるときに使わなくなるもの（R2）
+    expect(SYSTEM_PROMPT).toContain('画像の部品・ページ送り・ナレーション・タップの演出）');
   });
 });
 

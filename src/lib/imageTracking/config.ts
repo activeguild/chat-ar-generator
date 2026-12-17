@@ -28,12 +28,22 @@ export const IMAGE_TRACKING_PRESET_IDS = [
   'popOut',
   'infoCard',
   'talkingCharacter',
+  'fireworks',
+  'guideVideo',
+  'popUpBook',
+  'slideshow',
 ] as const;
 export type ImageTrackingPresetId = (typeof IMAGE_TRACKING_PRESET_IDS)[number];
 
 export const APPEARS = ['instant', 'fade', 'pop'] as const;
 export const MAX_PARTS = 20;
 export const MAX_LINKS = 3;
+export const MIN_SLIDES = 2;
+export const MAX_SLIDES = 10;
+export const MAX_DELAY = 10;
+/** 中心の周りを回る速さ（R24）。1 周にかかる秒数は runtime/image-tracking.js が持つ */
+export const ORBITS = ['slow', 'normal', 'fast'] as const;
+export const TAP_TYPES = ['confetti', 'sparkle'] as const;
 
 const Url = z
   .string()
@@ -57,9 +67,24 @@ const placement = {
   appear: z.enum(APPEARS),
   /** 動画が終わってから出す（動画の部品が 1 つあり、くり返さないときだけ） */
   afterVideo: z.boolean().optional(),
+  /** 出るまでの待ち時間（秒）。見つけてから（動画の後に出す部品は動画が終わってから）数える。無ければ 0 */
+  delay: z.number().min(0).max(MAX_DELAY).optional(),
 };
 
-export const PART_TYPES = ['video', 'image', 'shape', 'text', 'card', 'character', 'link'] as const;
+/** かざす画像の中心の周りを回る（3D の形・画像・文字だけ）。無ければ回らない */
+const orbit = { orbit: z.enum(ORBITS).optional() };
+
+export const PART_TYPES = [
+  'video',
+  'image',
+  'shape',
+  'text',
+  'card',
+  'character',
+  'link',
+  'slides',
+  'narration',
+] as const;
 
 const Part = z.discriminatedUnion('type', [
   z
@@ -72,7 +97,7 @@ const Part = z.discriminatedUnion('type', [
       ...placement,
     })
     .strict(),
-  z.object({ type: z.literal('image'), file: ImageFile, ...placement }).strict(),
+  z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit }).strict(),
   z
     .object({
       type: z.literal('shape'),
@@ -80,6 +105,7 @@ const Part = z.discriminatedUnion('type', [
       color: Color,
       spin: z.boolean(),
       ...placement,
+      ...orbit,
     })
     .strict(),
   z
@@ -94,6 +120,7 @@ const Part = z.discriminatedUnion('type', [
         }),
       color: Color,
       ...placement,
+      ...orbit,
     })
     .strict(),
   z
@@ -130,7 +157,24 @@ const Part = z.discriminatedUnion('type', [
       ...placement,
     })
     .strict(),
+  z
+    .object({
+      type: z.literal('slides'),
+      /** ページにする画像（順に見せる。板の形は 1 枚目の縦横の比） */
+      files: z.array(ImageFile).min(MIN_SLIDES).max(MAX_SLIDES),
+      ...placement,
+    })
+    .strict(),
+  // 声だけの部品。画面に出さないので置き場所と登場の仕方は使わない（ほかの部品と形をそろえるために持つ）
+  z.object({ type: z.literal('narration'), file: AudioFile, ...placement }).strict(),
 ]);
+
+/** 画面を押したときに画像の上から降らせる粒（R25） */
+const Tap = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('none') }).strict(),
+  z.object({ type: z.enum(TAP_TYPES), colors: z.array(Color).min(1).max(3) }).strict(),
+]);
+export type Tap = z.infer<typeof Tap>;
 
 export type ImageTrackingPart = z.infer<typeof Part>;
 
@@ -143,7 +187,7 @@ export const ImageTrackingConfigSchema = z
     /** かざす画像（「かざす画像」のカードから送った画像だけ。checkImageTrackingAssets で確かめる） */
     target: z.object({ file: ImageFile }).strict(),
     parts: z.array(Part).min(1).max(MAX_PARTS),
-    features: z.object({ fireworks: z.boolean(), ambient: Ambient }).strict(),
+    features: z.object({ fireworks: z.boolean(), ambient: Ambient, tap: Tap.optional() }).strict(),
     lp: LpSchema,
     ui: z.object({ sound: Position }).strict(),
   })
@@ -164,11 +208,12 @@ export function linkUrls(config: ImageTrackingConfig): string[] {
   });
 }
 
-/** 音の出る部品（動画・グリーンバックのキャラクター・声のあるキャラクター）があるか */
+/** 音の出る部品（動画・ナレーション・グリーンバックのキャラクター・声のあるキャラクター）があるか */
 export function hasSound(config: ImageTrackingConfig): boolean {
   return config.parts.some(
     (p) =>
       p.type === 'video' ||
+      p.type === 'narration' ||
       (p.type === 'character' && (p.media === 'greenScreen' || p.voice !== undefined)),
   );
 }
@@ -200,14 +245,23 @@ function characterErrors(part: Extract<ImageTrackingPart, { type: 'character' }>
   return errors;
 }
 
+/** 動画のほかに、1 つの AR に 1 つまでの部品 */
+const SINGLE_PARTS = [
+  ['character', 'キャラクター'],
+  ['slides', 'ページ送り'],
+  ['narration', 'ナレーション'],
+] as const;
+
 /** 項目をまたいだ決まり（スキーマの形だけでは表せないもの） */
 function crossCheck(config: ImageTrackingConfig): string[] {
   const errors: string[] = [...lpErrors(config.lp)];
   const { parts } = config;
   const videos = parts.filter((p) => p.type === 'video');
   if (videos.length > 1) errors.push('parts: 動画の部品は 1 つまでです');
-  if (parts.filter((p) => p.type === 'character').length > 1) {
-    errors.push('parts: キャラクターの部品は 1 つまでです');
+  for (const [type, name] of SINGLE_PARTS) {
+    if (parts.filter((p) => p.type === type).length > 1) {
+      errors.push(`parts: ${name}の部品は 1 つまでです`);
+    }
   }
   if (linkUrls(config).length > MAX_LINKS) errors.push(`parts: リンクは ${MAX_LINKS} 個までです`);
   const video = videos[0];

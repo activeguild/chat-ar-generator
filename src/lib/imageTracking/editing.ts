@@ -9,6 +9,7 @@ import {
   linkUrls,
   MAX_LINKS,
   MAX_PARTS,
+  MIN_SLIDES,
   type PART_TYPES,
 } from './config';
 
@@ -22,6 +23,8 @@ export const PART_NAMES: Record<PartType, string> = {
   card: '解説カード',
   character: 'キャラクター',
   link: 'リンクのボタン',
+  slides: 'ページ送り',
+  narration: 'ナレーション',
 };
 
 /** 一覧に出す名前。文字・見出し・文言があればそれ、無ければ種類の名前 */
@@ -88,6 +91,17 @@ export function newPart(
         textColor: '#14213D',
         ...PLACED,
       };
+    case 'slides': {
+      const files = uploads
+        .filter((u) => withinLimits(u, LP_IMAGE_LIMITS))
+        .slice(-MIN_SLIDES)
+        .map((u) => u.file);
+      return files.length < MIN_SLIDES ? null : { type, files, ...PLACED };
+    }
+    case 'narration': {
+      const file = latestMedia(media, 'audio');
+      return file === undefined ? null : { type, file, ...PLACED };
+    }
     case 'link':
       return {
         type,
@@ -100,16 +114,16 @@ export function newPart(
   }
 }
 
+const SINGLE: PartType[] = ['video', 'character', 'slides', 'narration'];
+
 /**
- * 部品を足せるか。20 個まで、動画とキャラクターはそれぞれ 1 つまで、
+ * 部品を足せるか。20 個まで、動画・キャラクター・ページ送り・ナレーションはそれぞれ 1 つまで、
  * リンクのボタンはリンク（カードのリンクを含む）が 3 個未満のときだけ、素材の要る種類は素材があるときだけ
  */
 export function canAddPart(config: ImageTrackingConfig, type: PartType, assets: Assets): boolean {
   if (config.parts.length >= MAX_PARTS) return false;
   if (type === 'link' && linkUrls(config).length >= MAX_LINKS) return false;
-  if ((type === 'video' || type === 'character') && config.parts.some((p) => p.type === type)) {
-    return false;
-  }
+  if (SINGLE.includes(type) && config.parts.some((p) => p.type === type)) return false;
   return newPart(type, assets.uploads, assets.media) !== null;
 }
 
@@ -206,12 +220,27 @@ export function applyTransform(
 /** 打っている途中の色（#RRGGBB でない）の代わりに見せる色。three.js が色の警告を出さないようにする */
 const PENDING_COLOR = '#888888';
 
+/** タップの演出の打っている途中の色を外す（周囲の演出と同じ扱い。全部が途中なら出さない） */
+function previewTap(config: ImageTrackingConfig): ImageTrackingConfig {
+  const tap = config.features.tap;
+  if (tap === undefined || tap.type === 'none') return config;
+  const colors = tap.colors.filter((c) => HEX_COLOR.test(c));
+  if (colors.length === tap.colors.length) return config;
+  return {
+    ...config,
+    features: {
+      ...config.features,
+      tap: colors.length === 0 ? { type: 'none' } : { ...tap, colors },
+    },
+  };
+}
+
 /**
- * 3D ビューで見せる設定。打っている途中の色だけを外し（部品の色は灰色、周囲の演出の色は外す）、
+ * 3D ビューで見せる設定。打っている途中の色だけを外し（部品の色は灰色、周囲の演出・タップの演出の色は外す）、
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewImageTracking(config: ImageTrackingConfig): ImageTrackingConfig {
-  const shown = previewConfig(config);
+  const shown = previewTap(previewConfig(config));
   let changed = false;
   const parts = shown.parts.map((part) => {
     const fixes: Record<string, string> = {};
