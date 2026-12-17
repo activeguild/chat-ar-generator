@@ -543,15 +543,16 @@ export function startImageTracking(THREE, config) {
       arrow(edge + R, -1, index > 0);
       arrow(W - edge - R, 1, index < last);
       const label = `${index + 1} / ${images.length}`;
-      g.font = `700 36px ${FONT}`;
-      const lw = g.measureText(label).width + 48;
-      roundRect(g, (W - lw) / 2, H - 76, lw, 56, 28);
+      // 板を小さく置いても（大きさ 0.5・スマホの幅）数字を読める大きさにする
+      g.font = `700 64px ${FONT}`;
+      const lw = g.measureText(label).width + 72;
+      roundRect(g, (W - lw) / 2, H - 116, lw, 96, 48);
       g.fillStyle = 'rgba(0,0,0,0.55)';
       g.fill();
       g.fillStyle = '#FFFFFF';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(label, W / 2, H - 46);
+      g.fillText(label, W / 2, H - 66);
       tex.needsUpdate = true;
     }
     // 端では送らない（R22。見失っても開いていたページのまま）
