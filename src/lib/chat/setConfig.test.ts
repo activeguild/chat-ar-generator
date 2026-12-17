@@ -68,6 +68,57 @@ describe('setConfig（set_image_tracking_config）', () => {
     expect(missing.publishedVersion).toBe(0);
   });
 
+  it('省いた待ち時間・回る動き・タップの演出は前の値を残して知らせ、360 度からの切り替えでは残さない', async () => {
+    const at = { x: 0.5, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+    const shape = { type: 'shape', shape: 'sphere', color: '#FF0000', spin: false, ...at } as const;
+    const tap = { type: 'confetti' as const, colors: ['#FF0000'] };
+    const base = { ...itInput, parts: [shape], ui: { sound: 'none' } };
+    const record = projectRecord({ uploads: [target], media: [], typedTexts: [] });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const full = {
+      ...base,
+      parts: [{ ...shape, delay: 0.4, orbit: 'fast' }],
+      features: { ...itInput.features, tap },
+    };
+    await setConfig(record, SET_IMAGE_TRACKING_CONFIG, full, publish);
+    const renamed = await setConfig(
+      record,
+      SET_IMAGE_TRACKING_CONFIG,
+      { ...base, title: '新しい題名' },
+      publish,
+    );
+    expect(renamed).toEqual({
+      ok: true,
+      text: '書き出しました（バージョン 2）。ユーザーの画面のプレビューが更新されました。parts.0.delay と parts.0.orbit と features.tap は書かれていなかったので、前の値を残しました。消すときは delay に 0、orbit に "none"、features.tap に { "type": "none" } を書いてください。',
+    });
+    expect(record.config).toEqual({ arType: 'imageTracking', ...full, title: '新しい題名' });
+    expect(publish).toHaveBeenLastCalledWith(record.config);
+
+    const removed = await setConfig(
+      record,
+      SET_IMAGE_TRACKING_CONFIG,
+      {
+        ...base,
+        parts: [{ ...shape, delay: 0, orbit: 'none' }],
+        features: { ...itInput.features, tap: { type: 'none' } },
+      },
+      publish,
+    );
+    expect(removed.text).toBe(
+      '書き出しました（バージョン 3）。ユーザーの画面のプレビューが更新されました。',
+    );
+    expect(record.config).toEqual({
+      arType: 'imageTracking',
+      ...base,
+      parts: [{ ...shape, delay: 0 }],
+      features: { ...itInput.features, tap: { type: 'none' } },
+    });
+
+    const from360 = projectRecord({ uploads: [target], config: editConfig });
+    await setConfig(from360, SET_IMAGE_TRACKING_CONFIG, base, publish);
+    expect(from360.config).toEqual({ arType: 'imageTracking', ...base });
+  });
+
   it('形の誤り・素材の誤り・ユーザーが書いていない URL を返し、書き出さない', async () => {
     const publish = vi.fn(async () => {});
     const record = itRecord();

@@ -71,9 +71,6 @@ const placement = {
   delay: z.number().min(0).max(MAX_DELAY).optional(),
 };
 
-/** かざす画像の中心の周りを回る（3D の形・画像・文字だけ）。無ければ回らない */
-const orbit = { orbit: z.enum(ORBITS).optional() };
-
 export const PART_TYPES = [
   'video',
   'image',
@@ -86,88 +83,98 @@ export const PART_TYPES = [
   'narration',
 ] as const;
 
-const Part = z.discriminatedUnion('type', [
-  z
-    .object({
-      type: z.literal('video'),
-      file: VideoFile,
-      /** 画像全体にぴったり重ねる（このとき置き場所は画像に合わせ、x・y・z・size・tilt は使わない） */
-      fitImage: z.boolean(),
-      loop: z.boolean(),
-      ...placement,
-    })
-    .strict(),
-  z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit }).strict(),
-  z
-    .object({
-      type: z.literal('shape'),
-      shape: z.enum(OBJECT_SHAPES),
-      color: Color,
-      spin: z.boolean(),
-      ...placement,
-      ...orbit,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('text'),
-      text: z
-        .string()
-        .min(1)
-        .max(30)
-        .refine((value) => !/[\r\n]/.test(value), {
-          message: '文字の部品は 1 行にしてください（改行を入れない）',
-        }),
-      color: Color,
-      ...placement,
-      ...orbit,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('card'),
-      heading: z.string().min(1).max(30),
-      text: z.string().max(200),
-      file: ImageFile.optional(),
-      links: z.array(Link).max(MAX_LINKS),
-      color: Color,
-      textColor: Color,
-      ...placement,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('character'),
-      /** image = 透過 PNG（弾むように動く）、greenScreen = グリーンバックで撮った MP4（緑を抜く） */
-      media: z.enum(['image', 'greenScreen']),
-      file: z.string(),
-      /** 吹き出しの文（順に出す）。透過 PNG のときだけ */
-      lines: z.array(z.string().min(1).max(60)).max(3),
-      voice: AudioFile.optional(),
-      ...placement,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('link'),
-      label: z.string().min(1).max(20),
-      url: Url,
-      color: Color,
-      textColor: Color,
-      ...placement,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('slides'),
-      /** ページにする画像（順に見せる。板の形は 1 枚目の縦横の比） */
-      files: z.array(ImageFile).min(MIN_SLIDES).max(MAX_SLIDES),
-      ...placement,
-    })
-    .strict(),
-  // 声だけの部品。画面に出さないので置き場所と登場の仕方は使わない（ほかの部品と形をそろえるために持つ）
-  z.object({ type: z.literal('narration'), file: AudioFile, ...placement }).strict(),
-]);
+/**
+ * 部品の形。orbits は「かざす画像の中心の周りを回る」（3D の形・画像・文字だけ。無ければ回らない）に書ける値。
+ * 設定には速さだけを残し、Claude のツールの入力では、回すのをやめる "none" も受け付ける（決定 86）
+ */
+const partUnion = <T extends readonly [string, ...string[]]>(orbits: T) => {
+  const orbit = { orbit: z.enum(orbits).optional() };
+  return z.discriminatedUnion('type', [
+    z
+      .object({
+        type: z.literal('video'),
+        file: VideoFile,
+        /** 画像全体にぴったり重ねる（このとき置き場所は画像に合わせ、x・y・z・size・tilt は使わない） */
+        fitImage: z.boolean(),
+        loop: z.boolean(),
+        ...placement,
+      })
+      .strict(),
+    z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit }).strict(),
+    z
+      .object({
+        type: z.literal('shape'),
+        shape: z.enum(OBJECT_SHAPES),
+        color: Color,
+        spin: z.boolean(),
+        ...placement,
+        ...orbit,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('text'),
+        text: z
+          .string()
+          .min(1)
+          .max(30)
+          .refine((value) => !/[\r\n]/.test(value), {
+            message: '文字の部品は 1 行にしてください（改行を入れない）',
+          }),
+        color: Color,
+        ...placement,
+        ...orbit,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('card'),
+        heading: z.string().min(1).max(30),
+        text: z.string().max(200),
+        file: ImageFile.optional(),
+        links: z.array(Link).max(MAX_LINKS),
+        color: Color,
+        textColor: Color,
+        ...placement,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('character'),
+        /** image = 透過 PNG（弾むように動く）、greenScreen = グリーンバックで撮った MP4（緑を抜く） */
+        media: z.enum(['image', 'greenScreen']),
+        file: z.string(),
+        /** 吹き出しの文（順に出す）。透過 PNG のときだけ */
+        lines: z.array(z.string().min(1).max(60)).max(3),
+        voice: AudioFile.optional(),
+        ...placement,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('link'),
+        label: z.string().min(1).max(20),
+        url: Url,
+        color: Color,
+        textColor: Color,
+        ...placement,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('slides'),
+        /** ページにする画像（順に見せる。板の形は 1 枚目の縦横の比） */
+        files: z.array(ImageFile).min(MIN_SLIDES).max(MAX_SLIDES),
+        ...placement,
+      })
+      .strict(),
+    // 声だけの部品。画面に出さないので置き場所と登場の仕方は使わない（ほかの部品と形をそろえるために持つ）
+    z.object({ type: z.literal('narration'), file: AudioFile, ...placement }).strict(),
+  ]);
+};
+const Part = partUnion(ORBITS);
+/** Claude のツールの入力の部品（setConfig が orbit "none" を外してから、設定として確かめる） */
+export const ToolInputPart = partUnion(['none', ...ORBITS] as const);
 
 /** 画面を押したときに画像の上から降らせる粒（R25） */
 const Tap = z.discriminatedUnion('type', [
@@ -323,4 +330,54 @@ export function unknownUrlErrors(config: ImageTrackingConfig, userTexts: string[
       (url) =>
         `リンクの URL はユーザーが書いたものだけを使えます（${url} はユーザーの発言にありません。ユーザーに URL を聞き、書かれたとおりに使ってください）`,
     );
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * set_image_tracking_config の入力で省かれた待ち時間・回る動き・タップの演出に、前の設定の値を残す（決定 86）。
+ * ツールは設定を丸ごと置き換えるので、書き忘れると演出が検証を通ったまま黙って消えるため。
+ * 部品は、数と同じ番号の種類が前と同じときだけ引き継ぐ（並びが変わると、どの部品の値か決められない）。
+ * 消すときは delay 0・orbit "none"・features.tap の type "none" を書かせる。"none" は設定に無い値なので外す。
+ * notice は残した項目を Claude に返す文（伝えないと、消したつもりの Claude が「消しました」と返し、プレビューには残る）
+ */
+export function keepOmittedEffects(
+  previous: ImageTrackingConfig | null,
+  input: Record<string, unknown>,
+): { input: Record<string, unknown>; notice: string } {
+  const kept: string[] = [];
+  let next = input;
+  if (Array.isArray(input.parts)) {
+    const before = previous?.parts.length === input.parts.length ? previous.parts : [];
+    const parts = input.parts.map((part: unknown, i) => {
+      if (!isRecord(part)) return part;
+      const { orbit, ...rest } = part;
+      const out: Record<string, unknown> = orbit === 'none' ? rest : part;
+      const old: { type: string; delay?: number; orbit?: string } | undefined = before[i];
+      if (old === undefined || old.type !== part.type) return out;
+      const carried: Record<string, unknown> = {};
+      if (!('delay' in part) && old.delay !== undefined && old.delay > 0) {
+        carried.delay = old.delay;
+        kept.push(`parts.${i}.delay`);
+      }
+      if (!('orbit' in part) && old.orbit !== undefined) {
+        carried.orbit = old.orbit;
+        kept.push(`parts.${i}.orbit`);
+      }
+      return { ...out, ...carried };
+    });
+    const changed = parts.some((part, i) => part !== (input.parts as unknown[])[i]);
+    if (changed) next = { ...next, parts };
+  }
+  const tap = previous?.features.tap;
+  if (isRecord(input.features) && !('tap' in input.features) && tap && tap.type !== 'none') {
+    next = { ...next, features: { ...input.features, tap } };
+    kept.push('features.tap');
+  }
+  const notice =
+    kept.length === 0
+      ? ''
+      : `${kept.join(' と ')} は書かれていなかったので、前の値を残しました。消すときは delay に 0、orbit に "none"、features.tap に { "type": "none" } を書いてください。`;
+  return { input: next, notice };
 }

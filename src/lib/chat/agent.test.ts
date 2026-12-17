@@ -12,6 +12,7 @@ import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
 import {
   type AgentDeps,
+  legacyMediaAnswer,
   MESSAGES,
   MODEL,
   mediaAnswer,
@@ -647,6 +648,9 @@ describe('runTurn', () => {
     ]);
     const voice = { file: 'audio-1.mp3', kind: 'audio', bytes: 1000, seconds: 5 } as const;
     expect(mediaAnswer(voice)).toBe(
+      '声がアップロードされました（ファイル名 audio-1.mp3、5 秒）。この質問の用途に、キャラクターの voice か、ナレーションの file に "audio-1.mp3" を指定して使ってください。',
+    );
+    expect(legacyMediaAnswer(voice)).toBe(
       '声がアップロードされました（ファイル名 audio-1.mp3、5 秒）。この質問の用途に、キャラクターの voice に "audio-1.mp3" を指定して使ってください。',
     );
     expect(mediaBubble(voice)).toBe('声をアップロードしました（5 秒）');

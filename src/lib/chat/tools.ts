@@ -4,9 +4,11 @@ import { AMBIENT_AMOUNTS, AMBIENT_TYPES, OBJECT_SHAPES, PRESET_IDS } from '../ar
 import {
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
+  MAX_PARTS,
   ORBITS,
   PART_TYPES,
   TAP_TYPES,
+  ToolInputPart,
 } from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
 import type { Question, QuestionPart } from '../projects/types';
@@ -180,13 +182,13 @@ const PLACEMENT_PROPERTIES = {
   delay: {
     type: 'number',
     description:
-      '出るまでの待ち時間（秒、0〜10。省略は 0）。画像を見つけてから（afterVideo の部品は動画が終わってから）数える。部品を順に出すときに使う',
+      '出るまでの待ち時間（秒、0〜10）。省くと、部品の数と種類の並びが前と同じなら前の値が残る。待たせるのをやめるときは 0。画像を見つけてから（afterVideo の部品は動画が終わってから）数える。部品を順に出すときに使う',
   },
   orbit: {
     type: 'string',
-    enum: [...ORBITS],
+    enum: ['none', ...ORBITS],
     description:
-      'かざす画像の中心の周りを回る（shape・image・text だけ。省略は回らない）。slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周。x・y に置いた所までの距離が半径になる',
+      'かざす画像の中心の周りを回る（shape・image・text だけ）。省くと、部品の数と種類の並びが前と同じなら前の値が残る。回すのをやめるときは none。slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周。x・y に置いた所までの距離が半径になる',
   },
 };
 const PLACEMENT_REQUIRED = ['x', 'y', 'z', 'size', 'tilt', 'appear'];
@@ -472,7 +474,7 @@ export const TOOLS: BetaTool[] = [
             tap: {
               type: 'object',
               description:
-                'タップの演出（省略は出さない）。画像が見えている間に画面を押すと、画像の上から粒が降る。type は none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）。none 以外では colors が必須で、色は 1〜3 色。none では colors を書かない',
+                'タップの演出。省くと前の値が残る（やめるときは type none を書く）。画像が見えている間に画面を押すと、画像の上から粒が降る。type は none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）。none 以外では colors が必須で、色は 1〜3 色。none では colors を書かない',
               properties: {
                 type: { type: 'string', enum: ['none', ...TAP_TYPES] },
                 colors: { type: 'array', items: color },
@@ -502,7 +504,10 @@ export const TOOLS: BetaTool[] = [
 ];
 
 /** Claude Code の経路の set_image_tracking_config の入力（arType はサーバーが付ける） */
-export const ImageTrackingInput = ImageTrackingConfigSchema.omit({ arType: true });
+export const ImageTrackingInput = ImageTrackingConfigSchema.omit({ arType: true }).extend({
+  // ここで "none" を断ると setConfig に届かず、省けば前の値が残るので、回る動きを外せなくなる
+  parts: z.array(ToolInputPart).min(1).max(MAX_PARTS),
+});
 
 const OptionsInput = z
   .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))
