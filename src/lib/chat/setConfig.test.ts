@@ -148,6 +148,22 @@ describe('setConfig（set_ar_config）', () => {
     expect(publish).toHaveBeenCalledWith(withAmbient);
   });
 
+  it('省いた撮影ボタンは前の値を残して保存し、知らせる（決定 156）', async () => {
+    const withPhoto: Ar360Config = {
+      ...editConfig,
+      arType: 'ar360',
+      ui: { ...editConfig.ui, photo: 'bottom' },
+    };
+    const record = projectRecord({ uploads: editUploads, config: withPhoto });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const outcome = await setConfig(record, SET_AR_CONFIG, editConfig, publish);
+    expect(outcome.text).toContain(
+      'ui.photo（bottom）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。',
+    );
+    expect(publish).toHaveBeenCalledWith(withPhoto);
+    expect(record.config).toEqual(withPhoto);
+  });
+
   it('画像トラッキングから切り替えたときは引き継がない', async () => {
     const record = projectRecord({ uploads: editUploads, config: itConfig });
     const outcome = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});

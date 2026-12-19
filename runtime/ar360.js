@@ -423,10 +423,22 @@ export function startAr360(THREE, config) {
     return `ar-photo-${day}-${time}.jpg`;
   }
 
+  const PHOTO_FAILED = '撮影できませんでした。';
   function photoFailed(err) {
     console.error(err);
     photoBusy = false;
-    note.textContent = '撮影できませんでした。';
+    // 失敗の文は少しだけ出し、元の案内（カメラ・センサーを使えないなど。R14）に戻す（決定 158）
+    const before = note.textContent === PHOTO_FAILED ? '' : note.textContent;
+    note.textContent = PHOTO_FAILED;
+    setTimeout(() => {
+      if (note.textContent === PHOTO_FAILED) note.textContent = before;
+    }, 4000);
+  }
+
+  // プレビューの間は、裏の体験中の画面の部品を押せず、キーボードでも選べないようにする（決定 160）
+  function setPhotoOpen(open) {
+    photoView.hidden = !open;
+    for (const hud of document.querySelectorAll('.hud')) hud.inert = open;
   }
 
   function takePhoto() {
@@ -448,10 +460,6 @@ export function startAr360(THREE, config) {
         g.drawImage(video, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
       }
       g.drawImage(src, 0, 0);
-      const flash = $('flash');
-      flash.classList.remove('on');
-      void flash.offsetWidth; // 続けて撮ったときも光らせ直す
-      flash.classList.add('on');
       const name = photoName(new Date());
       shot.toBlob(
         (blob) => {
@@ -461,7 +469,12 @@ export function startAr360(THREE, config) {
           }
           photo = { blob, url: URL.createObjectURL(blob), name };
           $('photoImg').src = photo.url;
-          photoView.hidden = false;
+          setPhotoOpen(true);
+          // 光らせるのは写真ができてから（作れなかったときは光らせない。決定 159）
+          const flash = $('flash');
+          flash.classList.remove('on');
+          void flash.offsetWidth; // 続けて撮ったときも光らせ直す
+          flash.classList.add('on');
           $('photoSave').focus();
         },
         'image/jpeg',
@@ -499,7 +512,7 @@ export function startAr360(THREE, config) {
 
   function closePhoto() {
     if (photoView.hidden) return;
-    photoView.hidden = true;
+    setPhotoOpen(false);
     $('photoImg').removeAttribute('src');
     URL.revokeObjectURL(photo.url);
     photo = null;
@@ -998,8 +1011,8 @@ export function startAr360(THREE, config) {
       }
     }
     scene.updateMatrixWorld();
-    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）
-    if (features.findGame && !editor) {
+    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）
+    if (features.findGame && !editor && !(photoView && !photoView.hidden)) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {

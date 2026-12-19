@@ -341,6 +341,11 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
     expect(doc.getElementById('flash')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('白く光る幕はプレビューの上に重なるよう、プレビューより後に置く（決定 159）', () => {
+    const html = renderAr360Page({ ...config, ...ui({ photo: 'top' }) });
+    expect(html.indexOf('<div id="flash"')).toBeGreaterThan(html.indexOf('<div id="photoView"'));
+  });
+
   it('出さない・設定に無いときは、ボタンもプレビューも幕も置かない', () => {
     for (const doc of [render(ui({ photo: 'none' })), render()]) {
       expect(doc.getElementById('photo')).toBeNull();

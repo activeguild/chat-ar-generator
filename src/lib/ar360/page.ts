@@ -58,11 +58,12 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
 // 撮影ボタン（R26）の写真のプレビューと、撮った瞬間に白く光る幕。ボタンを出さないときは置かない
 function photoView(ui: Ui): string {
   if (ui.photo === undefined || ui.photo === 'none') return '';
-  return `<div id="flash" aria-hidden="true"></div>
-<div id="photoView" role="dialog" aria-modal="true" aria-label="撮影した写真" hidden>
+  // 光る幕はプレビューの上に重ねる（写真ができてプレビューを出すときに光らせる。決定 159）
+  return `<div id="photoView" role="dialog" aria-modal="true" aria-label="撮影した写真" hidden>
   <img id="photoImg" alt="撮影した写真">
   <div class="row"><button id="photoSave" type="button">保存・共有</button><button id="photoClose" type="button">閉じる</button></div>
 </div>
+<div id="flash" aria-hidden="true"></div>
 `;
 }
 

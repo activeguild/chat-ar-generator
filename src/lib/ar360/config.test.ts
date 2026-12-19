@@ -692,6 +692,28 @@ describe('撮影ボタン（R26）', () => {
     );
   });
 
+  it('周囲の演出と一緒に省いたとき・プリセットを変えたときの知らせ（決定 163）', () => {
+    const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+    const previous: Ar360Config = {
+      ...valid,
+      preset: 'seasonal',
+      features: { ...valid.features, ambient: snow },
+      ui: { ...valid.ui, photo: 'bottom' },
+    };
+    expect(keptNotice(previous, { ...valid, preset: 'seasonal' })).toBe(
+      'features.ambient（snow）と ui.photo（bottom）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。撮影ボタンを消すときは ui.photo に "none" を書いてください。',
+    );
+    // プリセットを変えても撮影ボタンは引き継ぐ（プリセットは撮影ボタンを持たない）。演出は引き継がない
+    const celebration: Ar360Config = { ...valid, preset: 'celebration' };
+    expect(keepOmitted(previous, celebration)).toEqual({
+      ...celebration,
+      ui: { ...valid.ui, photo: 'bottom' },
+    });
+    expect(keptNotice(previous, celebration)).toBe(
+      'ui.photo（bottom）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。preset を変えたので、書かれていなかった features.ambient（snow）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。',
+    );
+  });
+
   it('書いてあればその値にする。前が「出さない」なら引き継いでも伝えない', () => {
     const previous: Ar360Config = { ...valid, ui: { ...valid.ui, photo: 'bottom' } };
     const none: Ar360Config = { ...valid, ui: { ...valid.ui, photo: 'none' } };
