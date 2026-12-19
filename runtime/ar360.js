@@ -403,6 +403,116 @@ export function startAr360(THREE, config) {
   }
   on('reset', 'click', resetFront);
 
+  // ---------- 撮影（R26） ----------
+  // 写真は描画ループの中で、描画の直後に作る（描画し終えた後の WebGL のキャンバスは中身が消えていることがあるため）
+  const photoView = $('photoView');
+  let photoWanted = false;
+  // 撮影ボタンを押してから、プレビューを閉じるまで（その間に押しても 1 枚だけにする）
+  let photoBusy = false;
+  let photo = null; // { blob, url, name }
+  on('photo', 'click', () => {
+    if (photoBusy) return;
+    photoBusy = true;
+    photoWanted = true;
+  });
+
+  function photoName(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+    const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+    const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+    return `ar-photo-${day}-${time}.jpg`;
+  }
+
+  function photoFailed(err) {
+    console.error(err);
+    photoBusy = false;
+    note.textContent = '撮影できませんでした。';
+  }
+
+  function takePhoto() {
+    try {
+      const src = renderer.domElement;
+      const shot = document.createElement('canvas');
+      shot.width = src.width;
+      shot.height = src.height;
+      const g = shot.getContext('2d');
+      // JPEG は透けないので、3D の描画の透けている所（カメラの映像が見えている所）の下地を先に塗る
+      g.fillStyle = '#000000';
+      g.fillRect(0, 0, shot.width, shot.height);
+      const video = $('cam');
+      if (camOk && !sky.visible && video.videoWidth > 0) {
+        // 画面の video（object-fit: cover）と同じ範囲を切り取る
+        const scale = Math.max(shot.width / video.videoWidth, shot.height / video.videoHeight);
+        const w = video.videoWidth * scale;
+        const h = video.videoHeight * scale;
+        g.drawImage(video, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
+      }
+      g.drawImage(src, 0, 0);
+      const flash = $('flash');
+      flash.classList.remove('on');
+      void flash.offsetWidth; // 続けて撮ったときも光らせ直す
+      flash.classList.add('on');
+      const name = photoName(new Date());
+      shot.toBlob(
+        (blob) => {
+          if (!blob) {
+            photoFailed(new Error('toBlob returned null'));
+            return;
+          }
+          photo = { blob, url: URL.createObjectURL(blob), name };
+          $('photoImg').src = photo.url;
+          photoView.hidden = false;
+          $('photoSave').focus();
+        },
+        'image/jpeg',
+        0.92,
+      );
+    } catch (err) {
+      photoFailed(err);
+    }
+  }
+
+  function savePhoto() {
+    const a = document.createElement('a');
+    a.href = photo.url;
+    a.download = photo.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
+  on('photoSave', 'click', async () => {
+    if (!photo) return;
+    const file = new File([photo.blob], photo.name, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: config.title });
+        return;
+      } catch (err) {
+        // 共有シートを閉じただけなら何もしない。それ以外（iframe の中で共有を使えないなど）は保存に切り替える
+        if (err?.name === 'AbortError') return;
+        console.warn(err);
+      }
+    }
+    savePhoto();
+  });
+
+  function closePhoto() {
+    if (photoView.hidden) return;
+    photoView.hidden = true;
+    $('photoImg').removeAttribute('src');
+    URL.revokeObjectURL(photo.url);
+    photo = null;
+    photoBusy = false;
+    $('photo').focus();
+  }
+  on('photoClose', 'click', closePhoto);
+  if (photoView) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePhoto();
+    });
+  }
+
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
@@ -921,6 +1031,10 @@ export function startAr360(THREE, config) {
     drawTape(heading);
 
     renderer.render(scene, camera);
+    if (photoWanted) {
+      photoWanted = false;
+      takePhoto();
+    }
     requestAnimationFrame(loop);
   }
 

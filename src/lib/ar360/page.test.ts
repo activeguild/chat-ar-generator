@@ -305,6 +305,56 @@ describe('renderAr360Page の体験中の UI', () => {
   });
 });
 
+describe('renderAr360Page の撮影ボタン（R26）', () => {
+  it('撮影ボタンは上・下の段の最後に置き、写真のプレビューと白く光る幕も置く', () => {
+    const bottom = render(ui({ photo: 'bottom' }));
+    expect(ids(bottom.querySelector('.hud-bottom'))).toEqual([
+      'note',
+      'mCam',
+      'mPano',
+      'snd',
+      'reset',
+      'photo',
+    ]);
+    expect(bottom.getElementById('photo')?.textContent).toBe('撮影');
+    expect(bottom.getElementById('photo')?.getAttribute('type')).toBe('button');
+    const top = render(ui({ photo: 'top' }));
+    expect(ids(top.querySelector('.hud-top'))).toEqual(['tape', 'count', 'photo']);
+    expect(ids(top.querySelector('.hud-bottom'))).not.toContain('photo');
+  });
+
+  it('写真のプレビューは最初は隠し、「保存・共有」と「閉じる」を持つ', () => {
+    const doc = render(ui({ photo: 'bottom' }));
+    const view = doc.getElementById('photoView');
+    expect(view?.hasAttribute('hidden')).toBe(true);
+    expect(view?.getAttribute('role')).toBe('dialog');
+    expect(view?.getAttribute('aria-modal')).toBe('true');
+    expect(view?.getAttribute('aria-label')).toBe('撮影した写真');
+    expect(view?.querySelector('img')?.id).toBe('photoImg');
+    expect(view?.querySelector('img')?.getAttribute('alt')).toBe('撮影した写真');
+    expect(
+      Array.from(view?.querySelectorAll('button') ?? []).map((b) => [b.id, b.textContent]),
+    ).toEqual([
+      ['photoSave', '保存・共有'],
+      ['photoClose', '閉じる'],
+    ]);
+    expect(doc.getElementById('flash')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('出さない・設定に無いときは、ボタンもプレビューも幕も置かない', () => {
+    for (const doc of [render(ui({ photo: 'none' })), render()]) {
+      expect(doc.getElementById('photo')).toBeNull();
+      expect(doc.getElementById('photoView')).toBeNull();
+      expect(doc.getElementById('flash')).toBeNull();
+    }
+  });
+
+  it('どの機能とも組み合わせられる（機能をすべて OFF にしても出せる）', () => {
+    const doc = render({ features: NO_FEATURES, ui: { ...NO_UI, photo: 'top' } });
+    expect(ids(doc.querySelector('.hud-top'))).toEqual(['photo']);
+  });
+});
+
 describe('renderAr360Page の HTML', () => {
   it('部品は 1 行ずつ置き、出さない部品・空の本文の場所には何も残さない', () => {
     const on = renderAr360Page(config);

@@ -237,7 +237,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -369,6 +369,12 @@ export const TOOLS: BetaTool[] = [
             reticle: {
               type: 'boolean',
               description: '画面中央の照準。見つけるゲームが ON のときだけ出せる',
+            },
+            photo: {
+              type: 'string',
+              enum: ['none', 'top', 'bottom'],
+              description:
+                '撮影ボタン（記念撮影）。押すとオブジェクトと背景の写真を撮り、保存・共有できる。どの機能とも組み合わせられる。省くと前の値が残る（消すときは none を書く）',
             },
           },
           required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
