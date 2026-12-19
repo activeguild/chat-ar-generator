@@ -1,9 +1,6 @@
 // 平たい形（ハート・星）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
-/** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */
-export const FLAT_SHAPES = ['heart', 'star'];
-
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅を width に合わせる
 function heartOutline(T) {
   const s = new T.Shape();
@@ -30,10 +27,14 @@ function starOutline(T) {
   return s;
 }
 
+const OUTLINES = { heart: heartOutline, star: starOutline };
+
+/** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */
+export const FLAT_SHAPES = Object.keys(OUTLINES);
+
 /** 平たい形の板（表は +Z）。中心を原点に置き、縁の丸みまで含めた幅を width にする */
 export function flatGeometry(T, shape, width) {
-  const outline = shape === 'heart' ? heartOutline(T) : starOutline(T);
-  const geometry = new T.ExtrudeGeometry(outline, {
+  const geometry = new T.ExtrudeGeometry(OUTLINES[shape](T), {
     depth: 0.16,
     bevelEnabled: true,
     bevelThickness: 0.06,

@@ -30,6 +30,17 @@ const shape: ImageTrackingPart = {
 };
 
 describe('parseImageTrackingConfig', () => {
+  it.each(['heart', 'star'] as const)('3D の形の部品で平たい形 %s を通す（R6）', (name) => {
+    const config = withParts([{ ...shape, shape: name }]);
+    expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
+  });
+
+  it('3D の形の部品で定義の無い形は、直し方の分かる誤りで断る', () => {
+    expect(errorsOf({ ...withParts([shape]), parts: [{ ...shape, shape: 'moon' }] })).toEqual([
+      expect.stringMatching(/^parts\.0\.shape: .*heart.*star/),
+    ]);
+  });
+
   it('正しい設定を通す（もとの 7 種類の部品をすべて使える）', () => {
     expect(parseImageTrackingConfig(itConfig)).toEqual({ ok: true, config: itConfig });
     const all = withParts([
