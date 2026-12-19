@@ -438,6 +438,8 @@ export function startAr360(THREE, config) {
   // プレビューの間は、裏の体験中の画面の部品を押せず、キーボードでも選べないようにする（決定 160）
   function setPhotoOpen(open) {
     photoView.hidden = !open;
+    // 幕は半透明なので、裏の部品を隠さないとプレビューのボタンと重なって見える
+    document.body.classList.toggle('photo-open', open);
     for (const hud of document.querySelectorAll('.hud')) hud.inert = open;
   }
 

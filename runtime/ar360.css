@@ -201,6 +201,11 @@ button:focus-visible {
     calc(env(safe-area-inset-bottom, 0px) + 18px);
   background: var(--veil);
 }
+/* プレビューの間は裏の体験中の画面の部品を見せない（幕が半透明で、プレビューのボタンと重なって見えるため） */
+body.photo-open .hud,
+body.photo-open #reticle {
+  visibility: hidden;
+}
 /* display: flex が hidden 属性より強いので、隠すときを書く */
 #photoView[hidden] {
   display: none;
