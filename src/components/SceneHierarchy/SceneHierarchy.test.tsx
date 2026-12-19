@@ -78,6 +78,8 @@ describe('SceneHierarchy', () => {
       'box',
       'sphere',
       'tetrahedron',
+      'heart',
+      'star',
     ]);
     expect(SECTION_NAMES).toEqual({
       layout: '並べ方',
@@ -105,6 +107,8 @@ describe('SceneHierarchy', () => {
       'box',
       'sphere',
       'tetrahedron',
+      'heart',
+      'star',
     ] as const;
     const config: Ar360Config = {
       ...editConfig,
@@ -121,6 +125,8 @@ describe('SceneHierarchy', () => {
       '7. 立方体',
       '8. 球',
       '9. 四面体',
+      '10. ハート',
+      '11. 星',
     ]);
   });
 

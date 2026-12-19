@@ -21,7 +21,13 @@ beforeEach(async () => {
   };
   assets = join(root, 'assets');
   for (const dir of [...Object.values(dirs), assets]) await mkdir(dir);
-  for (const name of ['image-tracking.js', 'image-tracking.css', 'ar360.css', 'ambient.js']) {
+  for (const name of [
+    'image-tracking.js',
+    'image-tracking.css',
+    'ar360.css',
+    'ambient.js',
+    'shapes.js',
+  ]) {
     await writeFile(join(dirs.runtimeDir, name), name);
   }
   await writeFile(join(dirs.threeDir, 'three.module.js'), "export * from './three.core.js';");
@@ -62,6 +68,7 @@ describe('publishImageTracking', () => {
       'image-tracking.css',
       'image-tracking.js',
       'index.html',
+      'shapes.js',
       'target.json',
       'three.core.js',
       'three.module.js',

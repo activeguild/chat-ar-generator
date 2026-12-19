@@ -62,6 +62,7 @@ describe('ランタイム（runtime/*.js）', () => {
     'image-tracking-editor.js',
     'lp-editor.js',
     'scene-editor.js',
+    'shapes.js',
   ])('%s は iOS 16.0 の Safari 向けに変換しても変わらない', async (name) => {
     const code = await readFile(join(runtimeDir, name), 'utf8');
     const as = async (target: string | string[]) =>
@@ -78,6 +79,7 @@ describe('ランタイム（runtime/*.js）', () => {
       'image-tracking.js',
       'lp-editor.js',
       'scene-editor.js',
+      'shapes.js',
     ]);
   });
 });

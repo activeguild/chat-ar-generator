@@ -10,6 +10,9 @@ export const OBJECT_SHAPES = [
   'box',
   'sphere',
   'tetrahedron',
+  // 平たい形（板を押し出したもの）。360 度では表を体験する人に向けて置く（runtime/shapes.js）
+  'heart',
+  'star',
 ] as const;
 
 /** 色の形（#RRGGBB） */

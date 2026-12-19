@@ -246,7 +246,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },

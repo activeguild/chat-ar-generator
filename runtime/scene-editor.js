@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { TransformControls } from 'three/addons/TransformControls.js';
 import { createAmbient } from './ambient.js';
+import { faceViewer, flatGeometry } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const EYE_HEIGHT = 1.6;
@@ -25,6 +26,8 @@ const GEOMETRIES = {
   box: () => new THREE.BoxGeometry(0.75, 0.75, 0.75),
   sphere: () => new THREE.SphereGeometry(0.5, 32, 16),
   tetrahedron: () => new THREE.TetrahedronGeometry(0.65, 0),
+  heart: () => flatGeometry(THREE, 'heart', 1),
+  star: () => flatGeometry(THREE, 'star', 1),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
@@ -162,6 +165,7 @@ function build() {
       place.height,
       -Math.cos(rad) * place.distance,
     );
+    faceViewer(spec.shape, holder);
     const color = new THREE.Color(spec.color);
     const mat = new THREE.MeshStandardMaterial({
       color,
@@ -222,7 +226,10 @@ gizmo.addEventListener('mouseDown', () => {
 gizmo.addEventListener('objectChange', () => {
   const item = items[state.selected];
   if (item === undefined) return;
-  if (state.mode === 'translate') clampPosition(item.holder.position);
+  if (state.mode === 'translate') {
+    clampPosition(item.holder.position);
+    faceViewer(state.objects[state.selected].shape, item.holder);
+  }
   if (state.mode === 'scale') {
     const s = item.body.scale;
     const changed = [s.x, s.y, s.z].reduce((a, b) =>
@@ -275,6 +282,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const holder = items[press.index].holder;
   holder.position.set(point.x, holder.position.y, point.z);
   clampPosition(holder.position);
+  faceViewer(state.objects[press.index].shape, holder);
 });
 window.addEventListener('pointerup', (e) => {
   if (press === null) return;

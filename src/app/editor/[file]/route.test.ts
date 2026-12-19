@@ -22,6 +22,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'ar360.js'), '// runtime');
   await writeFile(join(root, 'runtime', 'ar360.css'), '/* css */');
   await writeFile(join(root, 'runtime', 'ambient.js'), '// ambient');
+  await writeFile(join(root, 'runtime', 'shapes.js'), '// shapes');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
   await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
   await writeFile(join(root, 'runtime', 'image-tracking-editor.js'), '// parts editor');
@@ -44,6 +45,7 @@ describe('GET /editor/<ファイル>', () => {
       ['scene-editor.js', '// editor'],
       ['ar360.js', '// runtime'],
       ['ambient.js', '// ambient'],
+      ['shapes.js', '// shapes'],
       ['lp-editor.js', '// lp editor'],
       ['image-tracking.js', '// image tracking'],
       ['image-tracking-editor.js', '// parts editor'],
