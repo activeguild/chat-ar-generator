@@ -595,6 +595,7 @@ describe('projectService', () => {
       'ar360.js',
       'image-1.png',
       'index.html',
+      'shapes.js',
       'three.core.js',
       'three.module.js',
     ]);
@@ -631,6 +632,7 @@ describe('projectService', () => {
       'ar360.css',
       'ar360.js',
       'index.html',
+      'shapes.js',
       'three.core.js',
       'three.module.js',
     ]);

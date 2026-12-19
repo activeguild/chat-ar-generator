@@ -17,6 +17,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
   await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
+  await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(
     join(sources.threeDir, 'three.core.js'),
@@ -82,10 +83,13 @@ describe('publishAr360', () => {
       'ar360.css',
       'ar360.js',
       'index.html',
+      'shapes.js',
       'three.core.js',
       'three.module.js',
     ]);
     expect(await readFile(join(outputDir, 'ar360.js'), 'utf8')).toBe('runtime');
+    // ar360.js が同じフォルダから読む、平たい形（ハート・星）を作る処理（決定 146）
+    expect(await readFile(join(outputDir, 'shapes.js'), 'utf8')).toBe('shapes');
     // ar360.js が同じフォルダから読む周囲の演出
     expect(await readFile(join(outputDir, 'ambient.js'), 'utf8')).toBe('ambient');
     // iOS 16.0〜16.3 の Safari が読めない static ブロックを変換して置く（決定 137）

@@ -2,6 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
+import { faceViewer, flatGeometry } from './shapes.js';
 
 const DEG = Math.PI / 180;
 
@@ -15,6 +16,8 @@ const GEOMETRIES = {
   box: (T) => new T.BoxGeometry(0.75, 0.75, 0.75),
   sphere: (T) => new T.SphereGeometry(0.5, 32, 16),
   tetrahedron: (T) => new T.TetrahedronGeometry(0.65, 0),
+  heart: (T) => flatGeometry(T, 'heart', 1),
+  star: (T) => flatGeometry(T, 'star', 1),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -249,6 +252,7 @@ export function startAr360(THREE, config) {
         place.height,
         -Math.cos(rad) * place.distance,
       );
+      faceViewer(spec.shape, holder);
       const color = hexToInt(spec.color);
       const mat = new THREE.MeshStandardMaterial({
         color,
@@ -462,6 +466,7 @@ export function startAr360(THREE, config) {
     const rad = o.editAzimuth * DEG;
     o.holder.position.x = Math.sin(rad) * dist;
     o.holder.position.z = -Math.cos(rad) * dist;
+    faceViewer(config.objects[index].shape, o.holder);
   }
   function selectItem(index, notify) {
     items.forEach((o, i) => {
