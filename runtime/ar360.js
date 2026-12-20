@@ -665,19 +665,21 @@ export function startAr360(THREE, config) {
     fitDoneCard();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
     if (document.hasFocus()) {
-      focusBeforeDone = document.activeElement;
+      const before = document.activeElement;
+      focusBeforeDone =
+        before && before !== document.body && !doneCard.contains(before) ? before : null;
       $('doneClose').focus();
     }
   }
   function closeDoneCard() {
     // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
-    const hadFocus = document.activeElement === $('doneClose');
+    const closeButton = $('doneClose');
+    const hadFocus = document.activeElement === closeButton;
     doneCard.hidden = true;
     if (hadFocus) {
-      // 開く前にフォーカスのあった部品へ戻す。無くなっていれば外す（決定 177）
-      if (focusBeforeDone?.isConnected && focusBeforeDone !== document.body)
-        focusBeforeDone.focus();
-      else $('doneClose').blur();
+      // 開く前にフォーカスのあった部品へ戻す（決定 177）。戻せなければ（隠れた・押せない部品）外す
+      focusBeforeDone?.focus();
+      if (document.activeElement === closeButton) closeButton.blur();
     }
     focusBeforeDone = null;
   }
