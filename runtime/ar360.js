@@ -645,15 +645,39 @@ export function startAr360(THREE, config) {
 
   // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
   const doneCard = document.querySelector('#done.card');
+  let focusBeforeDone = null;
+  // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
+  function fitDoneCard() {
+    if (doneCard.hidden) return;
+    const top = document.querySelector('.hud-top').getBoundingClientRect().bottom;
+    const bottom = innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top;
+    doneCard.style.paddingTop = `${Math.max(16, top + 8)}px`;
+    doneCard.style.paddingBottom = `${Math.max(16, bottom + 8)}px`;
+  }
   function openDoneCard() {
     doneCard.hidden = false;
-    $('doneClose').focus();
+    fitDoneCard();
+    // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
+    if (document.hasFocus()) {
+      focusBeforeDone = document.activeElement;
+      $('doneClose').focus();
+    }
   }
   function closeDoneCard() {
+    // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
+    const hadFocus = document.activeElement === $('doneClose');
     doneCard.hidden = true;
+    if (hadFocus) {
+      // 開く前にフォーカスのあった部品へ戻す。無くなっていれば外す（決定 177）
+      if (focusBeforeDone?.isConnected && focusBeforeDone !== document.body)
+        focusBeforeDone.focus();
+      else $('doneClose').blur();
+    }
+    focusBeforeDone = null;
   }
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);
+    window.addEventListener('resize', fitDoneCard);
     window.addEventListener('keydown', (e) => {
       // 写真のプレビューを出している間の Esc はプレビューだけを閉じる（裏のカードは隠れている。決定 170）。
       // プレビューの Esc の処理が先に走って photo-open を外すので、処理済みの印（defaultPrevented）でも見分ける

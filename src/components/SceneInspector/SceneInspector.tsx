@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { type Ar360Config, HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
 import {
   errorsFor,
@@ -284,22 +284,26 @@ export function SceneInspector({
       {selection.section === 'features' && (
         <FieldGroup title="機能">
           {FEATURES.map((f) => (
-            <CheckField
-              key={f.key}
-              label={f.label}
-              checked={config.features[f.key]}
-              onChange={(on) =>
-                onChange({ ...config, features: { ...config.features, [f.key]: on } })
-              }
-            />
+            <Fragment key={f.key}>
+              <CheckField
+                label={f.label}
+                checked={config.features[f.key]}
+                onChange={(on) =>
+                  onChange({ ...config, features: { ...config.features, [f.key]: on } })
+                }
+              />
+              {/* 見つけるゲームのすぐ下に置く（決定 171） */}
+              {f.key === 'findGame' && (
+                <CompletionFields
+                  config={config}
+                  errors={errors}
+                  onChange={(completion) =>
+                    onChange({ ...config, features: { ...config.features, completion } })
+                  }
+                />
+              )}
+            </Fragment>
           ))}
-          <CompletionFields
-            config={config}
-            errors={errors}
-            onChange={(completion) =>
-              onChange({ ...config, features: { ...config.features, completion } })
-            }
-          />
           <AmbientFields
             ambient={config.features.ambient ?? { type: 'none' }}
             errorsAt={errorsAt}

@@ -332,6 +332,12 @@ describe('SceneInspector', () => {
       heading: 'おめでとうございます',
       text: '',
     });
+    // 見つけるゲームのすぐ下に並ぶ（決定 171）
+    expect(
+      within(features())
+        .getAllByRole('checkbox')
+        .map((c) => c.closest('label')?.textContent),
+    ).toEqual(['見つけるゲーム', 'クリアのメッセージを出す', '立体音響', '花火', '歩いて近づく']);
     const heading = within(features()).getByLabelText('見出し（20 文字まで）');
     await userEvent.clear(heading);
     await userEvent.type(heading, 'クリア！');
@@ -356,6 +362,18 @@ describe('SceneInspector', () => {
     );
     expect(within(features()).getByLabelText('見出し（20 文字まで）')).toHaveAccessibleDescription(
       '20 文字以下にしてください',
+    );
+
+    // 文は 120 文字まで（121 文字は欄の横に理由を出す）
+    const longText = within(features()).getByLabelText('文（120 文字まで）');
+    await userEvent.clear(longText);
+    fireEvent.change(longText, { target: { value: 'い'.repeat(121) } });
+    expect(within(features()).getByLabelText('文（120 文字まで）')).toHaveAccessibleDescription(
+      '120 文字以下にしてください',
+    );
+    fireEvent.change(longText, { target: { value: 'い'.repeat(120) } });
+    expect(within(features()).getByLabelText('文（120 文字まで）')).not.toHaveAccessibleDescription(
+      '120 文字以下にしてください',
     );
 
     // OFF にすると「なし」にし、欄を隠す
