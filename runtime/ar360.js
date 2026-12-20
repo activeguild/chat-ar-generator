@@ -647,8 +647,9 @@ export function startAr360(THREE, config) {
   const doneCard = document.querySelector('#done.card');
   let focusBeforeDone = null;
   // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
-  // 間が狭すぎる画面（横長の小さいスマートフォン）では、カードを読めて閉じられることを優先して部品に重ねる
-  const DONE_MIN_HEIGHT = 160;
+  // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
+  // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
+  const DONE_MIN_HEIGHT = 120;
   function fitDoneCard() {
     if (doneCard.hidden) return;
     const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom + 8);
@@ -668,8 +669,10 @@ export function startAr360(THREE, config) {
       const before = document.activeElement;
       focusBeforeDone =
         before && before !== document.body && !doneCard.contains(before) ? before : null;
-      $('doneClose').focus();
+      // フォーカスでカードの中が一番下までスクロールし、見出しが隠れないようにする
+      $('doneClose').focus({ preventScroll: true });
     }
+    doneCard.querySelector('.done-box').scrollTop = 0;
   }
   function closeDoneCard() {
     // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
