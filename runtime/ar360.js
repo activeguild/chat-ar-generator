@@ -524,7 +524,10 @@ export function startAr360(THREE, config) {
   on('photoClose', 'click', closePhoto);
   if (photoView) {
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closePhoto();
+      if (e.key !== 'Escape' || photoView.hidden) return;
+      // 同じ Esc で裏のクリアのメッセージまで閉じないよう、処理したことを残す（R27）
+      e.preventDefault();
+      closePhoto();
     });
   }
 
@@ -652,9 +655,11 @@ export function startAr360(THREE, config) {
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);
     window.addEventListener('keydown', (e) => {
-      // 写真のプレビューを出している間の Esc は、プレビューを閉じる（裏のカードは隠れている。決定 170）
-      if (e.key === 'Escape' && !doneCard.hidden && !document.body.classList.contains('photo-open'))
-        closeDoneCard();
+      // 写真のプレビューを出している間の Esc はプレビューだけを閉じる（裏のカードは隠れている。決定 170）。
+      // プレビューの Esc の処理が先に走って photo-open を外すので、処理済みの印（defaultPrevented）でも見分ける
+      if (e.key !== 'Escape' || e.defaultPrevented || doneCard.hidden) return;
+      if (document.body.classList.contains('photo-open')) return;
+      closeDoneCard();
     });
   }
 
