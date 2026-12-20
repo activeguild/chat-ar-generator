@@ -647,12 +647,18 @@ export function startAr360(THREE, config) {
   const doneCard = document.querySelector('#done.card');
   let focusBeforeDone = null;
   // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
+  // 間が狭すぎる画面（横長の小さいスマートフォン）では、カードを読めて閉じられることを優先して部品に重ねる
+  const DONE_MIN_HEIGHT = 160;
   function fitDoneCard() {
     if (doneCard.hidden) return;
-    const top = document.querySelector('.hud-top').getBoundingClientRect().bottom;
-    const bottom = innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top;
-    doneCard.style.paddingTop = `${Math.max(16, top + 8)}px`;
-    doneCard.style.paddingBottom = `${Math.max(16, bottom + 8)}px`;
+    const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom + 8);
+    const bottom = Math.max(
+      16,
+      innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top + 8,
+    );
+    const fits = innerHeight - top - bottom >= DONE_MIN_HEIGHT;
+    doneCard.style.paddingTop = `${fits ? top : 16}px`;
+    doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
   }
   function openDoneCard() {
     doneCard.hidden = false;
@@ -678,6 +684,11 @@ export function startAr360(THREE, config) {
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);
     window.addEventListener('resize', fitDoneCard);
+    // 案内（撮影の失敗など）が出て段の高さが変わったときも収め直す
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(fitDoneCard);
+      for (const hud of document.querySelectorAll('.hud')) observer.observe(hud);
+    }
     window.addEventListener('keydown', (e) => {
       // 写真のプレビューを出している間の Esc はプレビューだけを閉じる（裏のカードは隠れている。決定 170）。
       // プレビューの Esc の処理が先に走って photo-open を外すので、処理済みの印（defaultPrevented）でも見分ける
