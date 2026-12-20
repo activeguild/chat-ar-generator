@@ -34,6 +34,19 @@ describe('changedKeys', () => {
     expect(changedKeys(top, none)).toEqual(['ui.photo']);
   });
 
+  it('クリアのメッセージを なし にしただけなら変わったものとせず、書いたら features.completion（決定 172）', () => {
+    const before = { title: 'a', features: { findGame: true } };
+    const none = { title: 'a', features: { findGame: true, completion: { type: 'none' } } };
+    const message = {
+      title: 'a',
+      features: { findGame: true, completion: { type: 'message', heading: 'x', text: '' } },
+    };
+    expect(changedKeys(before, none)).toEqual([]);
+    expect(changedKeys(none, before)).toEqual([]);
+    expect(changedKeys(before, message)).toEqual(['features.completion']);
+    expect(changedKeys(message, none)).toEqual(['features.completion']);
+  });
+
   it('周囲の演出を なし に戻しただけなら、変わったものとしない（決定 122）', () => {
     const before = { title: 'a', features: { findGame: false } };
     const after = { title: 'b', features: { findGame: false, ambient: { type: 'none' } } };

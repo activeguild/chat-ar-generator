@@ -727,3 +727,117 @@ describe('撮影ボタン（R26）', () => {
     expect(keepOmitted(valid, valid)).toEqual(valid);
   });
 });
+
+describe('クリアのメッセージ（R27）', () => {
+  const message = {
+    type: 'message' as const,
+    heading: 'クリアおめでとう！',
+    text: '受付で\n見せてください',
+  };
+  const withCompletion = (completion: unknown, findGame = true) => ({
+    ...valid,
+    features: { ...valid.features, findGame, completion },
+  });
+  const withMessage: Ar360Config = withCompletion(message) as Ar360Config;
+
+  it('見出しと文（改行入り）のメッセージと「なし」を受け付ける', () => {
+    expect(parseAr360Config(withMessage)).toEqual({ ok: true, config: withMessage });
+    const none = withCompletion({ type: 'none' });
+    expect(parseAr360Config(none)).toEqual({ ok: true, config: none });
+  });
+
+  it('文字数の境界（見出し 1〜20・文 0〜120）', () => {
+    const at = (heading: string, text: string) =>
+      parseAr360Config(withCompletion({ type: 'message', heading, text }));
+    expect(at('あ', '').ok).toBe(true);
+    expect(at('あ'.repeat(20), 'い'.repeat(120)).ok).toBe(true);
+    expect(at('', '')).toEqual({
+      ok: false,
+      errors: ['features.completion.heading: 1 文字以上にしてください'],
+    });
+    expect(at('あ'.repeat(21), '')).toEqual({
+      ok: false,
+      errors: ['features.completion.heading: 20 文字以下にしてください'],
+    });
+    expect(at('あ', 'い'.repeat(121))).toEqual({
+      ok: false,
+      errors: ['features.completion.text: 120 文字以下にしてください'],
+    });
+  });
+
+  it('定義の無い種類・足りない項目・余分な項目は断る', () => {
+    for (const completion of [
+      { type: 'coupon', heading: 'a', text: '' },
+      { type: 'message', heading: 'a' },
+      { type: 'none', heading: 'a' },
+    ]) {
+      const result = parseAr360Config(withCompletion(completion));
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.errors[0]).toMatch(/^features\.completion/);
+    }
+  });
+
+  it('見つけるゲームが OFF ならメッセージは断る（「なし」は通す。決定 169）', () => {
+    const off = {
+      ...withCompletion(message, false),
+      ui: { ...valid.ui, counter: 'none', reticle: false },
+    };
+    expect(parseAr360Config(off)).toEqual({
+      ok: false,
+      errors: [
+        'features.completion: クリアのメッセージは見つけるゲームを ON にしたときだけ出せます',
+      ],
+    });
+    const offNone = { ...off, features: { ...off.features, completion: { type: 'none' } } };
+    expect(parseAr360Config(offNone).ok).toBe(true);
+  });
+
+  it('無い設定も受け付ける（既存のプロジェクト）', () => {
+    const result = parseAr360Config(valid);
+    expect(result.ok && result.config.features.completion).toBeUndefined();
+  });
+
+  it('書き忘れたら前の値を残し、残したことと消し方を Claude に伝える', () => {
+    expect(keepOmitted(withMessage, valid)).toEqual(withMessage);
+    expect(keptNotice(withMessage, valid)).toBe(
+      'features.completion（message）は書かれていなかったので、前の値を残しました。クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。',
+    );
+  });
+
+  it('プリセットを変えた書き出しでも、見つけるゲームが ON なら引き継ぐ（決定 173）', () => {
+    const previous: Ar360Config = { ...withMessage, preset: 'treasureHunt' };
+    const next: Ar360Config = { ...valid, preset: 'celebration' };
+    expect(keepOmitted(previous, next)).toEqual({
+      ...next,
+      features: { ...next.features, completion: message },
+    });
+    expect(keptNotice(previous, next)).toBe(
+      'features.completion（message）は書かれていなかったので、前の値を残しました。クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。',
+    );
+  });
+
+  it('見つけるゲームを OFF にした書き出しでは引き継がず、伝えない（決定 169）', () => {
+    const off: Ar360Config = {
+      ...valid,
+      features: { ...valid.features, findGame: false },
+      ui: { ...valid.ui, counter: 'none', reticle: false },
+    };
+    expect(keepOmitted(withMessage, off)).toEqual(off);
+    expect(keptNotice(withMessage, off)).toBe('');
+  });
+
+  it('書いてあればその値にする。前が「なし」なら引き継いでも伝えない', () => {
+    const none = withCompletion({ type: 'none' }) as Ar360Config;
+    expect(keepOmitted(withMessage, none)).toEqual(none);
+    expect(keptNotice(withMessage, none)).toBe('');
+    expect(keepOmitted(none, valid)).toEqual(none);
+    expect(keptNotice(none, valid)).toBe('');
+  });
+
+  it('撮影ボタンと一緒に省いたときはまとめて伝える', () => {
+    const previous: Ar360Config = { ...withMessage, ui: { ...valid.ui, photo: 'bottom' } };
+    expect(keptNotice(previous, valid)).toBe(
+      'ui.photo（bottom）と features.completion（message）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。',
+    );
+  });
+});

@@ -440,7 +440,7 @@ export function startAr360(THREE, config) {
     photoView.hidden = !open;
     // 幕は半透明なので、裏の部品を隠さないとプレビューのボタンと重なって見える
     document.body.classList.toggle('photo-open', open);
-    for (const hud of document.querySelectorAll('.hud')) hud.inert = open;
+    for (const hud of document.querySelectorAll('.hud, #done.card')) hud.inert = open;
   }
 
   function takePhoto() {
@@ -631,10 +631,31 @@ export function startAr360(THREE, config) {
     if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
-      document.body.classList.add('complete');
-      setTimeout(() => document.body.classList.remove('complete'), 3000);
+      if (doneCard) openDoneCard();
+      else {
+        document.body.classList.add('complete');
+        setTimeout(() => document.body.classList.remove('complete'), 3000);
+      }
       if (features.fireworks) finale();
     }
+  }
+
+  // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
+  const doneCard = document.querySelector('#done.card');
+  function openDoneCard() {
+    doneCard.hidden = false;
+    $('doneClose').focus();
+  }
+  function closeDoneCard() {
+    doneCard.hidden = true;
+  }
+  if (doneCard) {
+    on('doneClose', 'click', closeDoneCard);
+    window.addEventListener('keydown', (e) => {
+      // 写真のプレビューを出している間の Esc は、プレビューを閉じる（裏のカードは隠れている。決定 170）
+      if (e.key === 'Escape' && !doneCard.hidden && !document.body.classList.contains('photo-open'))
+        closeDoneCard();
+    });
   }
 
   // ---------- 立体音響（見つけていないものが鳴っている方向が分かる） ----------

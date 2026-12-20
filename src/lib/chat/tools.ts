@@ -125,6 +125,23 @@ const LP_SCHEMA = {
   ],
 };
 
+const COMPLETION_SCHEMA = {
+  type: 'object',
+  description:
+    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須。none のときは heading と text を書かない。見つけるゲームが ON のときだけ message にできる',
+  properties: {
+    type: {
+      type: 'string',
+      enum: ['none', 'message'],
+      description:
+        'none 出さない（全部見つけたら「全部見つけました」を 3 秒だけ出す）/ message カードを出す',
+    },
+    heading: { type: 'string', description: 'カードの見出し（1〜20 文字）' },
+    text: { type: 'string', description: 'カードの文（0〜120 文字）' },
+  },
+  required: ['type'],
+};
+
 const AMBIENT_SCHEMA = {
   type: 'object',
   description:
@@ -237,7 +254,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -390,6 +407,7 @@ export const TOOLS: BetaTool[] = [
             fireworks: { type: 'boolean', description: '空をタップすると花火、全部見つけると連発' },
             walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
             ambient: AMBIENT_SCHEMA,
+            completion: COMPLETION_SCHEMA,
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
         },

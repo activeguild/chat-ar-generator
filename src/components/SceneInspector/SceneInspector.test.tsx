@@ -315,6 +315,91 @@ describe('SceneInspector', () => {
     expect(screen.queryByText(/だけ出せます/)).toBeNull();
   });
 
+  it('クリアのメッセージ（R27）: 見つけるゲームが ON のときに出し、見出しと文を書ける', async () => {
+    render(<Harness start={section('features')} />);
+    const features = () => screen.getByRole('group', { name: '機能' });
+    const toggle = () =>
+      within(features()).queryByRole('checkbox', { name: 'クリアのメッセージを出す' });
+    // 見つけるゲームが OFF（メッセージも無い）なら出さない
+    expect(toggle()).toBeNull();
+    await userEvent.click(within(features()).getByRole('checkbox', { name: '見つけるゲーム' }));
+    expect(toggle()).not.toBeChecked();
+    expect(within(features()).queryByLabelText('見出し（20 文字まで）')).toBeNull();
+
+    await userEvent.click(toggle() as HTMLElement);
+    expect(latest.features.completion).toEqual({
+      type: 'message',
+      heading: 'おめでとうございます',
+      text: '',
+    });
+    const heading = within(features()).getByLabelText('見出し（20 文字まで）');
+    await userEvent.clear(heading);
+    await userEvent.type(heading, 'クリア！');
+    const text = within(features()).getByLabelText('文（120 文字まで）');
+    expect(text.tagName).toBe('TEXTAREA');
+    await userEvent.type(text, '受付で{Enter}見せてね');
+    expect(latest.features.completion).toEqual({
+      type: 'message',
+      heading: 'クリア！',
+      text: '受付で\n見せてね',
+    });
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
+
+    // 空・21 文字の見出しは欄の横に理由を出す
+    await userEvent.clear(within(features()).getByLabelText('見出し（20 文字まで）'));
+    expect(within(features()).getByLabelText('見出し（20 文字まで）')).toHaveAccessibleDescription(
+      '1 文字以上にしてください',
+    );
+    await userEvent.type(
+      within(features()).getByLabelText('見出し（20 文字まで）'),
+      'あ'.repeat(21),
+    );
+    expect(within(features()).getByLabelText('見出し（20 文字まで）')).toHaveAccessibleDescription(
+      '20 文字以下にしてください',
+    );
+
+    // OFF にすると「なし」にし、欄を隠す
+    await userEvent.click(toggle() as HTMLElement);
+    expect(latest.features.completion).toEqual({ type: 'none' });
+    expect(within(features()).queryByLabelText('見出し（20 文字まで）')).toBeNull();
+  });
+
+  it('クリアのメッセージがあるまま見つけるゲームを OFF にしても消さず、欄と理由を出す（決定 171）', async () => {
+    const initial: Ar360Config = {
+      ...editConfig,
+      features: {
+        ...editConfig.features,
+        findGame: true,
+        completion: { type: 'message', heading: 'クリア', text: '景品あり' },
+      },
+    };
+    render(<Harness initial={initial} start={section('features')} />);
+    const features = () => screen.getByRole('group', { name: '機能' });
+    await userEvent.click(within(features()).getByRole('checkbox', { name: '見つけるゲーム' }));
+    expect(latest.features.completion).toEqual({
+      type: 'message',
+      heading: 'クリア',
+      text: '景品あり',
+    });
+    expect(
+      within(features()).getByRole('checkbox', { name: 'クリアのメッセージを出す' }),
+    ).toBeChecked();
+    expect(within(features()).getByLabelText('文（120 文字まで）')).toHaveValue('景品あり');
+    expect(
+      within(features()).getByText(
+        'クリアのメッセージは見つけるゲームを ON にしたときだけ出せます',
+      ),
+    ).toHaveClass('error');
+    // メッセージを OFF にすれば確定できる
+    await userEvent.click(
+      within(features()).getByRole('checkbox', { name: 'クリアのメッセージを出す' }),
+    );
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
+    expect(
+      within(features()).queryByRole('checkbox', { name: 'クリアのメッセージを出す' }),
+    ).toBeNull();
+  });
+
   it('「色を足す」は、打っている途中の色ではなく最後の正しい色（無ければ既定の色）を写す', async () => {
     render(<Harness start={section('features')} />);
     const features = () => screen.getByRole('group', { name: '機能' });

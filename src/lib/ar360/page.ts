@@ -67,6 +67,23 @@ function photoView(ui: Ui): string {
 `;
 }
 
+// 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示
+function doneView(config: Ar360Config): string {
+  const count = `${config.objects.length}つ全部見つけました`;
+  const completion = config.features.completion;
+  if (completion === undefined || completion.type === 'none') {
+    return `<div id="done"><span>${count}</span></div>\n`;
+  }
+  const text =
+    completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
+  return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="done-box">
+  <p class="done-count">${count}</p>
+  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}
+  <button id="doneClose" type="button">閉じる</button>
+</div></div>
+`;
+}
+
 function lpBackground(background: Lp['background']): string {
   if (background.type === 'solid') return background.color;
   if (background.type === 'gradient')
@@ -179,7 +196,6 @@ export type PageEditor = {
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
 export function renderAr360Page(config: Ar360Config, editor?: PageEditor): string {
   const { features } = config;
-  const total = config.objects.length;
   const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
   const placements = placeObjects(config.objects, config.layout);
   const runtimeConfig =
@@ -210,7 +226,7 @@ ${indent(['<div class="note" id="note" role="status"></div>', ...uiParts(config,
 <div id="reticle" aria-hidden="true"${config.ui.reticle ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
-${features.findGame ? `<div id="done"><span>${total}つ全部見つけました</span></div>\n` : ''}${photoView(config.ui)}
+${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
 ${renderLp(config.lp, howToText(config))}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">

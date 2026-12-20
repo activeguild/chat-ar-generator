@@ -72,6 +72,25 @@ describe('TOOLS', () => {
     expect(SYSTEM_PROMPT).toContain('撮影ボタン');
   });
 
+  it('set_ar_config のクリアのメッセージ（features.completion）は必須にせず、出し方と作らない決まりを伝える（R27・決定 173）', () => {
+    const tool = TOOLS[1];
+    const schema = tool?.input_schema as unknown as {
+      properties: {
+        features: {
+          required: string[];
+          properties: Record<string, { properties?: Record<string, { enum?: string[] }> }>;
+        };
+      };
+    };
+    const features = schema.properties.features;
+    expect(features.properties.completion?.properties?.type?.enum).toEqual(['none', 'message']);
+    expect(features.required).not.toContain('completion');
+    expect(tool?.description).toContain('features.completion');
+    expect(SYSTEM_PROMPT).toContain(
+      '見つけるゲームが ON なら、全部見つけた後に伝えたいこと（景品の受け取り方・お礼など）があるかを聞き、あればクリアのメッセージ（features.completion）を提案する。景品・クーポンの中身や受け取り方は、ユーザーが話したことだけを書き、作らない',
+    );
+  });
+
   it('set_image_tracking_config の形は検証の範囲（項目・部品の種類・形・プリセット）と合っている', () => {
     const tool = TOOLS[2];
     expect(tool?.description).toContain('画像トラッキング');
@@ -188,7 +207,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -468,6 +487,22 @@ describe('TOOLS', () => {
                   },
                   required: ['type'],
                 },
+                completion: {
+                  type: 'object',
+                  description:
+                    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須。none のときは heading と text を書かない。見つけるゲームが ON のときだけ message にできる',
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['none', 'message'],
+                      description:
+                        'none 出さない（全部見つけたら「全部見つけました」を 3 秒だけ出す）/ message カードを出す',
+                    },
+                    heading: { type: 'string', description: 'カードの見出し（1〜20 文字）' },
+                    text: { type: 'string', description: 'カードの文（0〜120 文字）' },
+                  },
+                  required: ['type'],
+                },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
             },
@@ -544,7 +579,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）',
+      'preset・features.ambient・ui.photo・features.completion を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
