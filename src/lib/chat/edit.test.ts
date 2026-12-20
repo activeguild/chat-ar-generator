@@ -24,6 +24,16 @@ describe('changedKeys', () => {
     expect(changedKeys(before, after)).toEqual(['features.ambient']);
   });
 
+  it('撮影ボタンを 出さない にしただけなら、設定に無いのと同じで変わったものとしない（決定 162）', () => {
+    const before = { title: 'a', ui: { compass: 'none' } };
+    const none = { title: 'a', ui: { compass: 'none', photo: 'none' } };
+    const top = { title: 'a', ui: { compass: 'none', photo: 'top' } };
+    expect(changedKeys(before, none)).toEqual([]);
+    expect(changedKeys(none, before)).toEqual([]);
+    expect(changedKeys(before, top)).toEqual(['ui.photo']);
+    expect(changedKeys(top, none)).toEqual(['ui.photo']);
+  });
+
   it('周囲の演出を なし に戻しただけなら、変わったものとしない（決定 122）', () => {
     const before = { title: 'a', features: { findGame: false } };
     const after = { title: 'b', features: { findGame: false, ambient: { type: 'none' } } };

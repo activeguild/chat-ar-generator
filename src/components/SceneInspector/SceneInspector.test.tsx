@@ -266,10 +266,12 @@ describe('SceneInspector', () => {
     expect(screen.queryByRole('group', { name: '機能' })).toBeNull();
     const ui = screen.getByRole('group', { name: '体験中の UI' });
     expect(
-      ['目盛り', '背景の切り替え', '音のボタン', '正面をそろえる', '見つけた数'].map((label) =>
-        optionTexts(within(ui).getByLabelText(label)),
+      ['目盛り', '背景の切り替え', '音のボタン', '正面をそろえる', '見つけた数', '撮影ボタン'].map(
+        (label) => optionTexts(within(ui).getByLabelText(label)),
       ),
-    ).toEqual(Array(5).fill(['出さない', '上', '下']));
+    ).toEqual(Array(6).fill(['出さない', '上', '下']));
+    // 設定に無い既存のプロジェクトは「出さない」とみなす（決定 156）
+    expect(within(ui).getByLabelText('撮影ボタン')).toHaveValue('none');
     await userEvent.selectOptions(within(ui).getByLabelText('音のボタン'), 'top');
     expect(within(ui).getByLabelText('音のボタン')).toHaveAccessibleDescription(
       '音のボタンは立体音響か花火を ON にしたときだけ出せます',
@@ -287,6 +289,7 @@ describe('SceneInspector', () => {
       ['背景の切り替え', 'bottom'],
       ['正面をそろえる', 'top'],
       ['見つけた数', 'bottom'],
+      ['撮影ボタン', 'bottom'],
     ] as const) {
       await userEvent.selectOptions(
         within(screen.getByRole('group', { name: '体験中の UI' })).getByLabelText(label),
@@ -306,6 +309,7 @@ describe('SceneInspector', () => {
       recenter: 'top',
       counter: 'bottom',
       reticle: true,
+      photo: 'bottom',
     });
     expect(draftErrors(latest, editUploads, [])).toEqual([]);
     expect(screen.queryByText(/だけ出せます/)).toBeNull();

@@ -492,6 +492,15 @@ describe('sameConfig', () => {
     expect(sameConfig(none, snow)).toBe(false);
   });
 
+  it('撮影ボタンは「設定に無い」と「出さない」を同じとみなす（決定 162）', () => {
+    const none = { ...config, ui: { ...config.ui, photo: 'none' as const } };
+    const top = { ...config, ui: { ...config.ui, photo: 'top' as const } };
+    expect(sameConfig(config, none)).toBe(true);
+    expect(sameConfig(none, config)).toBe(true);
+    expect(sameConfig(config, top)).toBe(false);
+    expect(sameConfig(none, top)).toBe(false);
+  });
+
   it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
     expect(
       sameConfig({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }),

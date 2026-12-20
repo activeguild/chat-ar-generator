@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { withoutNoAmbient } from '../ar360/editing';
+import { withoutImplicitNone } from '../ar360/editing';
 
 /** 手で編集する対象。lp = LP（開始画面）、scene = 3D（体験画面） */
 export const EDIT_TARGETS = ['lp', 'scene'] as const;
@@ -27,9 +27,9 @@ export function changedKeys(
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
 ): string[] {
-  // 周囲の演出の「なし」は設定に無いのと同じ（決定 122）。変わったと伝えない
-  const prev = (withoutNoAmbient(before) ?? {}) as Record<string, unknown>;
-  const next = withoutNoAmbient(after) as Record<string, unknown>;
+  // 周囲の演出の「なし」・撮影ボタンの「出さない」は設定に無いのと同じ（決定 122・162）。変わったと伝えない
+  const prev = (withoutImplicitNone(before) ?? {}) as Record<string, unknown>;
+  const next = withoutImplicitNone(after) as Record<string, unknown>;
   return differing(prev, next).flatMap((key) => {
     const a = prev[key];
     const b = next[key];

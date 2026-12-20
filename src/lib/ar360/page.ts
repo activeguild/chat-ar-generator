@@ -41,7 +41,7 @@ type Slot = 'top' | 'bottom';
 function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
   const total = config.objects.length;
-  const parts: [Ui[keyof Ui], string][] = [
+  const parts: [Ui[keyof Ui] | undefined, string][] = [
     [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
     [ui.counter, `<div class="count" id="count">見つけた 0 / ${total}</div>`],
     [
@@ -50,8 +50,21 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
     ],
     [ui.sound, '<button id="snd" type="button" aria-pressed="true">音あり</button>'],
     [ui.recenter, '<button id="reset" type="button">中央に戻って正面をそろえる</button>'],
+    [ui.photo, '<button id="photo" type="button">撮影</button>'],
   ];
   return parts.filter(([at]) => at === slot).map(([, html]) => html);
+}
+
+// 撮影ボタン（R26）の写真のプレビューと、撮った瞬間に白く光る幕。ボタンを出さないときは置かない
+function photoView(ui: Ui): string {
+  if (ui.photo === undefined || ui.photo === 'none') return '';
+  // 光る幕はプレビューの上に重ねる（写真ができてプレビューを出すときに光らせる。決定 159）
+  return `<div id="photoView" role="dialog" aria-modal="true" aria-label="撮影した写真" hidden>
+  <img id="photoImg" alt="撮影した写真">
+  <div class="row"><button id="photoSave" type="button">保存・共有</button><button id="photoClose" type="button">閉じる</button></div>
+</div>
+<div id="flash" aria-hidden="true"></div>
+`;
 }
 
 function lpBackground(background: Lp['background']): string {
@@ -197,7 +210,7 @@ ${indent(['<div class="note" id="note" role="status"></div>', ...uiParts(config,
 <div id="reticle" aria-hidden="true"${config.ui.reticle ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
-${features.findGame ? `<div id="done"><span>${total}つ全部見つけました</span></div>\n` : ''}
+${features.findGame ? `<div id="done"><span>${total}つ全部見つけました</span></div>\n` : ''}${photoView(config.ui)}
 ${renderLp(config.lp, howToText(config))}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">

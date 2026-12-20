@@ -61,6 +61,7 @@ const UI_ITEMS = [
   { key: 'sound', label: '音のボタン' },
   { key: 'recenter', label: '正面をそろえる' },
   { key: 'counter', label: '見つけた数' },
+  { key: 'photo', label: '撮影ボタン' },
 ] as const;
 
 const FEATURES = [
@@ -307,7 +308,8 @@ export function SceneInspector({
             <SelectField
               key={u.key}
               label={u.label}
-              value={config.ui[u.key]}
+              // 撮影ボタンの設定が無い既存のプロジェクトは「出さない」とみなす（決定 156）
+              value={config.ui[u.key] ?? 'none'}
               options={POSITIONS}
               errors={errorsFor(errors, `ui.${u.key}`)}
               onChange={(position) =>

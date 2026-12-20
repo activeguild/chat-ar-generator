@@ -270,7 +270,7 @@ export function switchLpBackground<C extends WithLp>(
 
 /** キーの順に関わらず同じ値か（編集で項目を書き足すと、キーの並びが保存した設定と変わる） */
 export function sameConfig(a: unknown, b: unknown): boolean {
-  return stableJson(withoutNoAmbient(a)) === stableJson(withoutNoAmbient(b));
+  return stableJson(withoutImplicitNone(a)) === stableJson(withoutImplicitNone(b));
 }
 
 /**
@@ -291,11 +291,23 @@ export function previewConfig<C extends ArConfig>(config: C): C {
   };
 }
 
-/** 周囲の演出の「なし」は、設定に無いのと同じ意味（決定 122）。比べる前に取り除く */
-export function withoutNoAmbient(value: unknown): unknown {
-  const config = value as { features?: { ambient?: { type?: unknown } } } | null;
-  if (config?.features?.ambient?.type !== 'none') return value;
-  return { ...config, features: { ...config.features, ambient: undefined } };
+/**
+ * 「なし」「出さない」のうち、設定に無いのと同じ意味の値を比べる前に取り除く
+ * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162）
+ */
+export function withoutImplicitNone(value: unknown): unknown {
+  const config = value as {
+    features?: { ambient?: { type?: unknown } };
+    ui?: { photo?: unknown };
+  } | null;
+  let result = config;
+  if (config?.features?.ambient?.type === 'none') {
+    result = { ...config, features: { ...config.features, ambient: undefined } };
+  }
+  if (config?.ui?.photo === 'none') {
+    result = { ...result, ui: { ...config.ui, photo: undefined } };
+  }
+  return result;
 }
 
 function stableJson(value: unknown): string {

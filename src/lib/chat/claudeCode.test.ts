@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import type { ProjectRecord } from '../projects/store';
@@ -516,6 +516,18 @@ describe('runClaudeCodeTurn', () => {
       options: [{ label: '画像を使わない', value: 'skip' }],
       purpose: 'background',
     });
+  });
+
+  it('set_ar_config の道具の形は撮影ボタン（ui.photo）を受け付け、省いても受け付ける（R26・決定 156）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(success));
+    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    const tool = calls[0]?.options.mcpServers.ar.tools.find((t) => t.name === 'set_ar_config');
+    const input = z.object(tool?.shape as Record<string, z.ZodTypeAny>);
+    const withPhoto = (photo: unknown) => ({ ...config, ui: { ...config.ui, photo } });
+    expect(input.safeParse(config).success).toBe(true);
+    expect(input.safeParse(withPhoto('top')).success).toBe(true);
+    expect(input.safeParse(withPhoto('none')).success).toBe(true);
+    expect(input.safeParse(withPhoto('left')).success).toBe(false);
   });
 
   it('ask_user の道具の形に、API の経路と同じ画像の用途・まとめた質問の項目ごとの説明を付ける', async () => {

@@ -403,6 +403,131 @@ export function startAr360(THREE, config) {
   }
   on('reset', 'click', resetFront);
 
+  // ---------- 撮影（R26） ----------
+  // 写真は描画ループの中で、描画の直後に作る（描画し終えた後の WebGL のキャンバスは中身が消えていることがあるため）
+  const photoView = $('photoView');
+  let photoWanted = false;
+  // 撮影ボタンを押してから、プレビューを閉じるまで（その間に押しても 1 枚だけにする）
+  let photoBusy = false;
+  let photo = null; // { blob, url, name }
+  on('photo', 'click', () => {
+    if (photoBusy) return;
+    photoBusy = true;
+    photoWanted = true;
+  });
+
+  function photoName(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+    const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+    const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+    return `ar-photo-${day}-${time}.jpg`;
+  }
+
+  const PHOTO_FAILED = '撮影できませんでした。';
+  function photoFailed(err) {
+    console.error(err);
+    photoBusy = false;
+    // 失敗の文は少しだけ出し、元の案内（カメラ・センサーを使えないなど。R14）に戻す（決定 158）
+    const before = note.textContent === PHOTO_FAILED ? '' : note.textContent;
+    note.textContent = PHOTO_FAILED;
+    setTimeout(() => {
+      if (note.textContent === PHOTO_FAILED) note.textContent = before;
+    }, 4000);
+  }
+
+  // プレビューの間は、裏の体験中の画面の部品を押せず、キーボードでも選べないようにする（決定 160）
+  function setPhotoOpen(open) {
+    photoView.hidden = !open;
+    // 幕は半透明なので、裏の部品を隠さないとプレビューのボタンと重なって見える
+    document.body.classList.toggle('photo-open', open);
+    for (const hud of document.querySelectorAll('.hud')) hud.inert = open;
+  }
+
+  function takePhoto() {
+    try {
+      const src = renderer.domElement;
+      const shot = document.createElement('canvas');
+      shot.width = src.width;
+      shot.height = src.height;
+      const g = shot.getContext('2d');
+      // JPEG は透けないので、3D の描画の透けている所（カメラの映像が見えている所）の下地を先に塗る
+      g.fillStyle = '#000000';
+      g.fillRect(0, 0, shot.width, shot.height);
+      const video = $('cam');
+      if (camOk && !sky.visible && video.videoWidth > 0) {
+        // 画面の video（object-fit: cover）と同じ範囲を切り取る
+        const scale = Math.max(shot.width / video.videoWidth, shot.height / video.videoHeight);
+        const w = video.videoWidth * scale;
+        const h = video.videoHeight * scale;
+        g.drawImage(video, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
+      }
+      g.drawImage(src, 0, 0);
+      const name = photoName(new Date());
+      shot.toBlob(
+        (blob) => {
+          if (!blob) {
+            photoFailed(new Error('toBlob returned null'));
+            return;
+          }
+          photo = { blob, url: URL.createObjectURL(blob), name };
+          $('photoImg').src = photo.url;
+          setPhotoOpen(true);
+          // 光らせるのは写真ができてから（作れなかったときは光らせない。決定 159）
+          const flash = $('flash');
+          flash.classList.remove('on');
+          void flash.offsetWidth; // 続けて撮ったときも光らせ直す
+          flash.classList.add('on');
+          $('photoSave').focus();
+        },
+        'image/jpeg',
+        0.92,
+      );
+    } catch (err) {
+      photoFailed(err);
+    }
+  }
+
+  function savePhoto() {
+    const a = document.createElement('a');
+    a.href = photo.url;
+    a.download = photo.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
+  on('photoSave', 'click', async () => {
+    if (!photo) return;
+    const file = new File([photo.blob], photo.name, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: config.title });
+        return;
+      } catch (err) {
+        // 共有シートを閉じただけなら何もしない。それ以外（iframe の中で共有を使えないなど）は保存に切り替える
+        if (err?.name === 'AbortError') return;
+        console.warn(err);
+      }
+    }
+    savePhoto();
+  });
+
+  function closePhoto() {
+    if (photoView.hidden) return;
+    setPhotoOpen(false);
+    $('photoImg').removeAttribute('src');
+    URL.revokeObjectURL(photo.url);
+    photo = null;
+    photoBusy = false;
+    $('photo').focus();
+  }
+  on('photoClose', 'click', closePhoto);
+  if (photoView) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePhoto();
+    });
+  }
+
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
@@ -888,8 +1013,8 @@ export function startAr360(THREE, config) {
       }
     }
     scene.updateMatrixWorld();
-    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）
-    if (features.findGame && !editor) {
+    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）
+    if (features.findGame && !editor && !(photoView && !photoView.hidden)) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
@@ -921,6 +1046,10 @@ export function startAr360(THREE, config) {
     drawTape(heading);
 
     renderer.render(scene, camera);
+    if (photoWanted) {
+      photoWanted = false;
+      takePhoto();
+    }
     requestAnimationFrame(loop);
   }
 

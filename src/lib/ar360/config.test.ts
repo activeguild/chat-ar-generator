@@ -642,3 +642,88 @@ describe('周囲の演出（R25）', () => {
     expect(!result.ok && result.errors[0]).toMatch(/^features\.ambient/);
   });
 });
+
+describe('撮影ボタン（R26）', () => {
+  const withPhoto = (photo: unknown) => ({ ...valid, ui: { ...valid.ui, photo } });
+
+  it.each(['none', 'top', 'bottom'])('場所 %s を受け付ける', (photo) => {
+    expect(parseAr360Config(withPhoto(photo))).toEqual({ ok: true, config: withPhoto(photo) });
+  });
+
+  it('どの機能とも組み合わせられる（機能がすべて OFF でも出せる）', () => {
+    const off = {
+      ...valid,
+      features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
+      ui: {
+        compass: 'none',
+        viewToggle: 'none',
+        sound: 'none',
+        recenter: 'none',
+        counter: 'none',
+        reticle: false,
+        photo: 'top',
+      },
+    };
+    expect(parseAr360Config(off).ok).toBe(true);
+  });
+
+  it('無い設定も受け付ける（既存のプロジェクト。決定 156）', () => {
+    const result = parseAr360Config(valid);
+    expect(result.ok && result.config.ui.photo).toBeUndefined();
+  });
+
+  it('定義の無い場所は断る', () => {
+    const result = parseAr360Config(withPhoto('left'));
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors).toEqual([
+      expect.stringMatching(/^ui\.photo: .*'none' \| 'top' \| 'bottom'/),
+    ]);
+  });
+
+  it('書き忘れたら前の値を残し、残したことと消し方を Claude に伝える（決定 156）', () => {
+    const previous: Ar360Config = { ...valid, ui: { ...valid.ui, photo: 'bottom' } };
+    expect(keepOmitted(previous, valid)).toEqual(previous);
+    expect(keptNotice(previous, valid)).toBe(
+      'ui.photo（bottom）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。',
+    );
+    const withPreset: Ar360Config = { ...previous, preset: 'celebration' };
+    expect(keptNotice(withPreset, valid)).toBe(
+      'preset（celebration）と ui.photo（bottom）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。',
+    );
+  });
+
+  it('周囲の演出と一緒に省いたとき・プリセットを変えたときの知らせ（決定 163）', () => {
+    const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
+    const previous: Ar360Config = {
+      ...valid,
+      preset: 'seasonal',
+      features: { ...valid.features, ambient: snow },
+      ui: { ...valid.ui, photo: 'bottom' },
+    };
+    expect(keptNotice(previous, { ...valid, preset: 'seasonal' })).toBe(
+      'features.ambient（snow）と ui.photo（bottom）は書かれていなかったので、前の値を残しました。周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。撮影ボタンを消すときは ui.photo に "none" を書いてください。',
+    );
+    // プリセットを変えても撮影ボタンは引き継ぐ（プリセットは撮影ボタンを持たない）。演出は引き継がない
+    const celebration: Ar360Config = { ...valid, preset: 'celebration' };
+    expect(keepOmitted(previous, celebration)).toEqual({
+      ...celebration,
+      ui: { ...valid.ui, photo: 'bottom' },
+    });
+    expect(keptNotice(previous, celebration)).toBe(
+      'ui.photo（bottom）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。preset を変えたので、書かれていなかった features.ambient（snow）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。',
+    );
+  });
+
+  it('書いてあればその値にする。前が「出さない」なら引き継いでも伝えない', () => {
+    const previous: Ar360Config = { ...valid, ui: { ...valid.ui, photo: 'bottom' } };
+    const none: Ar360Config = { ...valid, ui: { ...valid.ui, photo: 'none' } };
+    const top: Ar360Config = { ...valid, ui: { ...valid.ui, photo: 'top' } };
+    expect(keepOmitted(previous, none)).toEqual(none);
+    expect(keptNotice(previous, none)).toBe('');
+    expect(keepOmitted(previous, top)).toEqual(top);
+    expect(keptNotice(previous, top)).toBe('');
+    expect(keepOmitted(none, valid)).toEqual(none);
+    expect(keptNotice(none, valid)).toBe('');
+    expect(keepOmitted(valid, valid)).toEqual(valid);
+  });
+});

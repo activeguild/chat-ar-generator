@@ -52,6 +52,26 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('set_ar_config の撮影ボタン（ui.photo）は場所を選べ、省いても前の値が残ると伝える（R26・決定 156）', () => {
+    const tool = TOOLS[1];
+    const schema = tool?.input_schema as unknown as {
+      properties: {
+        ui: {
+          required: string[];
+          properties: Record<string, { enum?: string[]; description?: string }>;
+        };
+      };
+    };
+    const ui = schema.properties.ui;
+    expect(ui.properties.photo?.enum).toEqual(['none', 'top', 'bottom']);
+    expect(ui.properties.photo?.description).toContain('撮影');
+    // 既存のプロジェクトの設定には無いので、必須にしない
+    expect(ui.required).not.toContain('photo');
+    expect(tool?.description).toContain('ui.photo');
+    expect(SYSTEM_PROMPT).toContain('ui.photo');
+    expect(SYSTEM_PROMPT).toContain('撮影ボタン');
+  });
+
   it('set_image_tracking_config の形は検証の範囲（項目・部品の種類・形・プリセット）と合っている', () => {
     const tool = TOOLS[2];
     expect(tool?.description).toContain('画像トラッキング');
@@ -168,7 +188,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset と features.ambient は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -405,6 +425,12 @@ describe('TOOLS', () => {
                   type: 'boolean',
                   description: '画面中央の照準。見つけるゲームが ON のときだけ出せる',
                 },
+                photo: {
+                  type: 'string',
+                  enum: ['none', 'top', 'bottom'],
+                  description:
+                    '撮影ボタン（記念撮影）。押すとオブジェクトと背景の写真を撮り、保存・共有できる。どの機能とも組み合わせられる。省くと前の値が残る（消すときは none を書く）',
+                },
               },
               required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
             },
@@ -518,7 +544,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset と features.ambient を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）',
+      'preset・features.ambient・ui.photo を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
