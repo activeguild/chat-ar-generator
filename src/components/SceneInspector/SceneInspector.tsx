@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { type Ar360Config, HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
 import {
   errorsFor,
@@ -284,14 +284,25 @@ export function SceneInspector({
       {selection.section === 'features' && (
         <FieldGroup title="機能">
           {FEATURES.map((f) => (
-            <CheckField
-              key={f.key}
-              label={f.label}
-              checked={config.features[f.key]}
-              onChange={(on) =>
-                onChange({ ...config, features: { ...config.features, [f.key]: on } })
-              }
-            />
+            <Fragment key={f.key}>
+              <CheckField
+                label={f.label}
+                checked={config.features[f.key]}
+                onChange={(on) =>
+                  onChange({ ...config, features: { ...config.features, [f.key]: on } })
+                }
+              />
+              {/* 見つけるゲームのすぐ下に置く（決定 171） */}
+              {f.key === 'findGame' && (
+                <CompletionFields
+                  config={config}
+                  errors={errors}
+                  onChange={(completion) =>
+                    onChange({ ...config, features: { ...config.features, completion } })
+                  }
+                />
+              )}
+            </Fragment>
           ))}
           <AmbientFields
             ambient={config.features.ambient ?? { type: 'none' }}
@@ -330,6 +341,66 @@ export function SceneInspector({
         </FieldGroup>
       )}
     </div>
+  );
+}
+
+type Completion = NonNullable<Ar360Config['features']['completion']>;
+
+/** ON にしたときの見出し（決定 171） */
+const DEFAULT_COMPLETION_HEADING = 'おめでとうございます';
+
+/**
+ * クリアのメッセージ（R27）。見つけるゲームが ON のときに出す。OFF にしてもメッセージは消さず、
+ * 欄と理由を出したままにする（黙って消すと書いた文が失われるため。決定 171）
+ */
+function CompletionFields({
+  config,
+  errors,
+  onChange,
+}: {
+  config: Ar360Config;
+  /** 編集中の設定の誤り（draftErrors） */
+  errors: string[];
+  onChange: (completion: Completion) => void;
+}) {
+  const completion = config.features.completion ?? { type: 'none' };
+  if (!config.features.findGame && completion.type === 'none') return null;
+  return (
+    <>
+      <CheckField
+        label="クリアのメッセージを出す"
+        checked={completion.type === 'message'}
+        onChange={(on) =>
+          onChange(
+            on
+              ? { type: 'message', heading: DEFAULT_COMPLETION_HEADING, text: '' }
+              : { type: 'none' },
+          )
+        }
+      />
+      {completion.type === 'message' && (
+        <>
+          <TextField
+            label="見出し（20 文字まで）"
+            value={completion.heading}
+            errors={errorsFor(errors, 'features.completion.heading')}
+            onChange={(heading) => onChange({ ...completion, heading })}
+          />
+          <TextField
+            label="文（120 文字まで）"
+            multiline
+            value={completion.text}
+            errors={errorsFor(errors, 'features.completion.text')}
+            onChange={(text) => onChange({ ...completion, text })}
+          />
+          {errorsFor(errors, 'features.completion', true).map((e) => (
+            <p key={e} className={styles.error}>
+              {e}
+            </p>
+          ))}
+        </>
+      )}
+    </>
   );
 }
 

@@ -360,6 +360,66 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
   });
 });
 
+describe('renderAr360Page のクリアのメッセージ（R27）', () => {
+  const withMessage = (heading: string, text: string) =>
+    render({
+      features: { ...config.features, completion: { type: 'message', heading, text } },
+    });
+
+  it('全部見つけたときのカードを隠して置き、個数・見出し・文・「閉じる」をこの順に持つ', () => {
+    const doc = withMessage('クリアおめでとう！', '受付でこの画面を見せると\n記念品がもらえます');
+    const done = doc.getElementById('done');
+    expect(done?.classList.contains('card')).toBe(true);
+    expect(done?.hasAttribute('hidden')).toBe(true);
+    expect(done?.getAttribute('role')).toBe('dialog');
+    expect(done?.getAttribute('aria-labelledby')).toBe('doneHeading');
+    expect(
+      Array.from(done?.querySelectorAll('p, h2, button') ?? []).map((e) => [
+        e.tagName,
+        e.id || e.className,
+        e.textContent,
+      ]),
+    ).toEqual([
+      ['P', 'done-count', '3つ全部見つけました'],
+      ['H2', 'doneHeading', 'クリアおめでとう！'],
+      ['P', 'done-text', '受付でこの画面を見せると\n記念品がもらえます'],
+      ['BUTTON', 'doneClose', '閉じる'],
+    ]);
+    expect(doc.getElementById('doneClose')?.getAttribute('type')).toBe('button');
+  });
+
+  it('文が空なら文の段落は置かない', () => {
+    const done = withMessage('おめでとうございます', '').getElementById('done');
+    expect(done?.querySelector('.done-text')).toBeNull();
+    expect(done?.querySelector('h2')?.textContent).toBe('おめでとうございます');
+  });
+
+  it('見出しと文はタグとして解釈しない', () => {
+    const html = renderAr360Page({
+      ...config,
+      features: {
+        ...config.features,
+        completion: { type: 'message', heading: '<b>太字</b>', text: '<img src=x>' },
+      },
+    });
+    expect(html).toContain('<h2 id="doneHeading">&lt;b&gt;太字&lt;/b&gt;</h2>');
+    expect(html).toContain('<p class="done-text">&lt;img src=x&gt;</p>');
+  });
+
+  it('メッセージが無い・「なし」なら、いままでどおり 3 秒の表示だけを置く', () => {
+    for (const doc of [
+      render(),
+      render({ features: { ...config.features, completion: { type: 'none' } } }),
+    ]) {
+      const done = doc.getElementById('done');
+      expect(done?.classList.contains('card')).toBe(false);
+      expect(done?.hasAttribute('hidden')).toBe(false);
+      expect(done?.innerHTML).toBe('<span>3つ全部見つけました</span>');
+      expect(doc.getElementById('doneClose')).toBeNull();
+    }
+  });
+});
+
 describe('renderAr360Page の HTML', () => {
   it('部品は 1 行ずつ置き、出さない部品・空の本文の場所には何も残さない', () => {
     const on = renderAr360Page(config);

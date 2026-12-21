@@ -440,7 +440,7 @@ export function startAr360(THREE, config) {
     photoView.hidden = !open;
     // 幕は半透明なので、裏の部品を隠さないとプレビューのボタンと重なって見える
     document.body.classList.toggle('photo-open', open);
-    for (const hud of document.querySelectorAll('.hud')) hud.inert = open;
+    for (const hud of document.querySelectorAll('.hud, #done.card')) hud.inert = open;
   }
 
   function takePhoto() {
@@ -524,7 +524,10 @@ export function startAr360(THREE, config) {
   on('photoClose', 'click', closePhoto);
   if (photoView) {
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closePhoto();
+      if (e.key !== 'Escape' || photoView.hidden) return;
+      // 同じ Esc で裏のクリアのメッセージまで閉じないよう、処理したことを残す（R27）
+      e.preventDefault();
+      closePhoto();
     });
   }
 
@@ -631,10 +634,73 @@ export function startAr360(THREE, config) {
     if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
-      document.body.classList.add('complete');
-      setTimeout(() => document.body.classList.remove('complete'), 3000);
+      if (doneCard) openDoneCard();
+      else {
+        document.body.classList.add('complete');
+        setTimeout(() => document.body.classList.remove('complete'), 3000);
+      }
       if (features.fireworks) finale();
     }
+  }
+
+  // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
+  const doneCard = document.querySelector('#done.card');
+  let focusBeforeDone = null;
+  // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
+  // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
+  // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
+  const DONE_MIN_HEIGHT = 120;
+  function fitDoneCard() {
+    if (doneCard.hidden) return;
+    const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom + 8);
+    const bottom = Math.max(
+      16,
+      innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top + 8,
+    );
+    const fits = innerHeight - top - bottom >= DONE_MIN_HEIGHT;
+    doneCard.style.paddingTop = `${fits ? top : 16}px`;
+    doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
+  }
+  function openDoneCard() {
+    doneCard.hidden = false;
+    fitDoneCard();
+    // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
+    if (document.hasFocus()) {
+      const before = document.activeElement;
+      focusBeforeDone =
+        before && before !== document.body && !doneCard.contains(before) ? before : null;
+      // フォーカスでカードの中が一番下までスクロールし、見出しが隠れないようにする
+      $('doneClose').focus({ preventScroll: true });
+    }
+    doneCard.querySelector('.done-box').scrollTop = 0;
+  }
+  function closeDoneCard() {
+    // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
+    const closeButton = $('doneClose');
+    const hadFocus = document.activeElement === closeButton;
+    doneCard.hidden = true;
+    if (hadFocus) {
+      // 開く前にフォーカスのあった部品へ戻す（決定 177）。戻せなければ（隠れた・押せない部品）外す
+      focusBeforeDone?.focus();
+      if (document.activeElement === closeButton) closeButton.blur();
+    }
+    focusBeforeDone = null;
+  }
+  if (doneCard) {
+    on('doneClose', 'click', closeDoneCard);
+    window.addEventListener('resize', fitDoneCard);
+    // 案内（撮影の失敗など）が出て段の高さが変わったときも収め直す
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(fitDoneCard);
+      for (const hud of document.querySelectorAll('.hud')) observer.observe(hud);
+    }
+    window.addEventListener('keydown', (e) => {
+      // 写真のプレビューを出している間の Esc はプレビューだけを閉じる（裏のカードは隠れている。決定 170）。
+      // プレビューの Esc の処理が先に走って photo-open を外すので、処理済みの印（defaultPrevented）でも見分ける
+      if (e.key !== 'Escape' || e.defaultPrevented || doneCard.hidden) return;
+      if (document.body.classList.contains('photo-open')) return;
+      closeDoneCard();
+    });
   }
 
   // ---------- 立体音響（見つけていないものが鳴っている方向が分かる） ----------

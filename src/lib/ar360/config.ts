@@ -122,6 +122,20 @@ export const Ambient = z.discriminatedUnion('type', [
 
 export type Ambient = z.infer<typeof Ambient>;
 
+/** 見つけるゲームで全部見つけたときに出すメッセージ（R27）。周囲の演出と同じく「なし」を明示できる形にする（決定 164） */
+export const Completion = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('none') }).strict(),
+  z
+    .object({
+      type: z.literal('message'),
+      heading: z.string().min(1).max(20),
+      text: z.string().max(120),
+    })
+    .strict(),
+]);
+
+export type Completion = z.infer<typeof Completion>;
+
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
 export const LpSchema = z
   .object({
@@ -180,6 +194,8 @@ export const Ar360ConfigSchema = z
         fireworks: z.boolean(),
         walking: z.boolean(),
         ambient: Ambient.optional(),
+        // この項目より前に作った設定には無く、出さない（いままでの 3 秒の表示）とみなす
+        completion: Completion.optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -262,6 +278,11 @@ function crossCheck(config: Ar360Config): string[] {
   if (!features.findGame && (ui.counter !== 'none' || ui.reticle)) {
     errors.push('ui: 見つけた数・照準は見つけるゲームを ON にしたときだけ出せます');
   }
+  if (!features.findGame && features.completion?.type === 'message') {
+    errors.push(
+      'features.completion: クリアのメッセージは見つけるゲームを ON にしたときだけ出せます',
+    );
+  }
   return errors;
 }
 
@@ -287,7 +308,16 @@ function carriedAmbient(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタンを省いていたら前の値を残す（決定 121・156）。
+ * 書き忘れたクリアのメッセージを前から引き継ぐか。見つけるゲームを OFF にした書き出しでは引き継がない
+ * （OFF のまま残すと検証で断られる決まりに反し、出もしないため。決定 169）
+ */
+function carriedCompletion(previous: Ar360Config, next: Ar360Config): Completion | undefined {
+  if (next.features.completion !== undefined || !next.features.findGame) return undefined;
+  return previous.features.completion;
+}
+
+/**
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・クリアのメッセージを省いていたら前の値を残す（決定 121・156・164）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -303,6 +333,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   if (next.ui.photo === undefined && previous.ui.photo !== undefined) {
     kept = { ...kept, ui: { ...kept.ui, photo: previous.ui.photo } };
+  }
+  const completion = carriedCompletion(previous, next);
+  if (completion !== undefined) {
+    kept = { ...kept, features: { ...kept.features, completion } };
   }
   return kept;
 }
@@ -325,6 +359,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   // 前が「出さない」なら、引き継いでも何も出ていないので伝えない（周囲の演出の「なし」と同じ）
   const photoKept = photo !== undefined && photo !== 'none';
   if (photoKept) kept.push(`ui.photo（${photo}）`);
+  const completion = carriedCompletion(previous, next);
+  const completionKept = completion !== undefined && completion.type !== 'none';
+  if (completionKept) kept.push(`features.completion（${completion.type}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const dropped =
@@ -340,6 +377,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       ? '周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。'
       : '',
     photoKept ? '撮影ボタンを消すときは ui.photo に "none" を書いてください。' : '',
+    completionKept
+      ? 'クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。'
+      : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

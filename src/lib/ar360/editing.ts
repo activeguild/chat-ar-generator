@@ -293,16 +293,19 @@ export function previewConfig<C extends ArConfig>(config: C): C {
 
 /**
  * 「なし」「出さない」のうち、設定に無いのと同じ意味の値を比べる前に取り除く
- * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162）
+ * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172）
  */
 export function withoutImplicitNone(value: unknown): unknown {
   const config = value as {
-    features?: { ambient?: { type?: unknown } };
+    features?: { ambient?: { type?: unknown }; completion?: { type?: unknown } };
     ui?: { photo?: unknown };
   } | null;
   let result = config;
   if (config?.features?.ambient?.type === 'none') {
     result = { ...config, features: { ...config.features, ambient: undefined } };
+  }
+  if (config?.features?.completion?.type === 'none') {
+    result = { ...result, features: { ...result?.features, completion: undefined } };
   }
   if (config?.ui?.photo === 'none') {
     result = { ...result, ui: { ...config.ui, photo: undefined } };

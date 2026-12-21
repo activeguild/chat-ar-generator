@@ -501,6 +501,37 @@ describe('sameConfig', () => {
     expect(sameConfig(none, top)).toBe(false);
   });
 
+  it('クリアのメッセージは「設定に無い」と「なし」を同じとみなす（決定 172）', () => {
+    const none = {
+      ...config,
+      features: { ...config.features, completion: { type: 'none' as const } },
+    };
+    const message = {
+      ...config,
+      features: {
+        ...config.features,
+        completion: { type: 'message' as const, heading: 'おめでとう', text: '' },
+      },
+    };
+    expect(sameConfig(config, none)).toBe(true);
+    expect(sameConfig(none, config)).toBe(true);
+    expect(sameConfig(config, message)).toBe(false);
+    expect(sameConfig(none, message)).toBe(false);
+  });
+
+  it('演出の「なし」とクリアのメッセージの「なし」が両方あっても、どちらも設定に無いのと同じ', () => {
+    const both = {
+      ...config,
+      features: {
+        ...config.features,
+        ambient: { type: 'none' as const },
+        completion: { type: 'none' as const },
+      },
+      ui: { ...config.ui, photo: 'none' as const },
+    };
+    expect(sameConfig(config, both)).toBe(true);
+  });
+
   it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
     expect(
       sameConfig({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }),
