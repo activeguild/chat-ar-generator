@@ -7,9 +7,7 @@ import { dirname, join } from 'node:path';
  * そのサーバーは Next の開発サーバーとは別のプロセスなので、ファイルで渡す
  */
 export type LanStatus =
-  | { state: 'starting' }
-  | { state: 'ready' }
-  | { state: 'unavailable'; reason: 'port' | 'cert' };
+  { state: 'starting' } | { state: 'ready' } | { state: 'unavailable'; reason: 'port' | 'cert' };
 
 export const LAN_STATUS_FILE = join('data', 'lan-status.json');
 

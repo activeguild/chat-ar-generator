@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { stubMatchMedia } from '../../test/matchMedia';
 import { useWideScreen, WIDE_QUERY } from './useWideScreen';
 
@@ -25,8 +25,11 @@ describe('useWideScreen', () => {
   });
 
   it('matchMedia が無ければ幅で絞らない。サーバーでの描画も広い扱い', () => {
-    render(<Probe />);
+    // jsdom は新しい版から matchMedia を持つので、無い環境を明示して作る
+    vi.stubGlobal('matchMedia', undefined);
+    const { unmount } = render(<Probe />);
     expect(screen.getByText('wide')).toBeInTheDocument();
+    unmount();
     stubMatchMedia(false);
     expect(renderToString(<Probe />)).toContain('wide');
   });

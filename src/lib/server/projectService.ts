@@ -61,8 +61,7 @@ const H264 = new Set(['avc1', 'avc3']);
 export type EditRequest = { target: EditTarget; baseVersion: number; config: unknown };
 
 export type ServiceResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; status: 400 | 404 | 409 | 422; error: string };
+  { ok: true; value: T } | { ok: false; status: 400 | 404 | 409 | 422; error: string };
 
 export type ServiceOptions = {
   /** data/ と output/ を置くフォルダ */

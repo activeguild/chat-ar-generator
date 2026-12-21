@@ -196,8 +196,7 @@ export const ImageTrackingConfigSchema = z
 export type ImageTrackingConfig = z.infer<typeof ImageTrackingConfigSchema>;
 
 export type ImageTrackingParseResult =
-  | { ok: true; config: ImageTrackingConfig }
-  | { ok: false; errors: string[] };
+  { ok: true; config: ImageTrackingConfig } | { ok: false; errors: string[] };
 
 /** 設定の中のリンクの URL（解説カードのリンクとリンクのボタン） */
 export function linkUrls(config: ImageTrackingConfig): string[] {
