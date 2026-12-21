@@ -9,8 +9,7 @@ export type SceneSection = 'layout' | 'background' | 'features' | 'ui';
 
 /** 3D の編集画面で選んでいるもの */
 export type SceneSelection =
-  | { kind: 'object'; index: number }
-  | { kind: 'section'; section: SceneSection };
+  { kind: 'object'; index: number } | { kind: 'section'; section: SceneSection };
 
 export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   torusKnot: '結び目',

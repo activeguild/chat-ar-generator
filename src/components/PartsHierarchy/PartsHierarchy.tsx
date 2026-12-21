@@ -16,8 +16,7 @@ export type PartsSection = 'features' | 'ui';
 
 /** 画像トラッキングの 3D の編集画面で選んでいるもの */
 export type PartsSelection =
-  | { kind: 'part'; index: number }
-  | { kind: 'section'; section: PartsSection };
+  { kind: 'part'; index: number } | { kind: 'section'; section: PartsSection };
 
 export const PARTS_SECTION_NAMES: Record<PartsSection, string> = {
   features: '機能',
