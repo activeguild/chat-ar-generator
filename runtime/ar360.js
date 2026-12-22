@@ -13,6 +13,40 @@ const PITCH_LIMIT = 80 * DEG;
 // 体験する人の周りを 1 周する秒数。自分が回って追うので、画像トラッキングの中心の周りを回る動きより遅くする
 const ORBIT_SECONDS = { slow: 120, normal: 60, fast: 30 };
 
+// 登場（docs/specs/ar360-object-entrance.md）。1 つを ENTRANCE_SECONDS かけて出し、始まりは ENTRANCE_GAP ずつずらす。
+// 物が多くても ENTRANCE_SPREAD までに全部を出し始める（立体音響が鳴り始める 1.5 秒に、全部が見えているように）
+const ENTRANCE_SECONDS = 0.6;
+const ENTRANCE_GAP = 0.15;
+const ENTRANCE_SPREAD = 0.9;
+
+/** 物ごとの、登場の始まる時刻（体験の開始からの秒）。正面に近い順で、同じ角度なら設定に書いた順 */
+export function entranceStarts(placements) {
+  const fromFront = placements.map(({ azimuth }) =>
+    Math.abs(((((azimuth + 180) % 360) + 360) % 360) - 180),
+  );
+  // 360 / 7 度のような割り切れない方角では、左右の同じ角度にも小数の誤差が出るので、ごく小さい差は同じとみなす
+  const order = fromFront
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const diff = fromFront[a] - fromFront[b];
+      return Math.abs(diff) < 0.001 ? a - b : diff;
+    });
+  const gap = Math.min(ENTRANCE_GAP, ENTRANCE_SPREAD / Math.max(1, order.length - 1));
+  const starts = [];
+  order.forEach((index, rank) => {
+    starts[index] = rank * gap;
+  });
+  return starts;
+}
+
+/** 登場が始まってからの秒数での、大きさの倍率。いったん約 1 割大きくなってから 1 に落ち着く */
+export function entranceScale(seconds) {
+  if (seconds <= 0) return 0;
+  if (seconds >= ENTRANCE_SECONDS) return 1;
+  const p = seconds / ENTRANCE_SECONDS - 1;
+  return 1 + 2.7 * p ** 3 + 1.7 * p ** 2;
+}
+
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
   icosahedron: (T) => new T.IcosahedronGeometry(0.55, 0),
@@ -377,6 +411,8 @@ export function startAr360(THREE, config) {
   }
 
   function buildObjects() {
+    // 視差効果を減らす設定と編集画面（物を選んで動かす）では、最初から全部出す
+    const starts = reduceMotion || editor ? null : entranceStarts(config.placements);
     config.objects.forEach((spec, i) => {
       const place = config.placements[i];
       const deg = place.azimuth;
@@ -433,6 +469,7 @@ export function startAr360(THREE, config) {
         rotates: spec.spin !== false,
         // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
         orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
+        enterAt: starts ? starts[i] : null, // 登場の始まる時刻。登場し終えたら null
         startDeg: deg,
         startTurn: holder.rotation.y,
         distance: place.distance,
@@ -898,7 +935,9 @@ export function startAr360(THREE, config) {
   }
   function pick(x, y) {
     rayAt(x, y);
-    const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
+    // Raycaster は visible を見ないので、まだ登場していない物は先に外す
+    const shown = items.filter((o) => o.holder.visible);
+    const hit = ray.intersectObjects(shown.map((o) => o.mesh))[0];
     return hit ? hit.object.userData.index : null;
   }
   // 触れた所の物。回る物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
@@ -911,7 +950,7 @@ export function startAr360(THREE, config) {
     let nearest = null;
     let best = Number.POSITIVE_INFINITY;
     items.forEach((o, i) => {
-      if (!o.orbitSpeed) return;
+      if (!o.orbitSpeed || !o.holder.visible) return;
       o.mesh.getWorldPosition(tmpV);
       const radius = ((0.5 * o.size) / tmpV.distanceTo(camera.position)) * pxPerRadian;
       tmpV.project(camera);
@@ -1318,7 +1357,7 @@ export function startAr360(THREE, config) {
     let bd = 0.22;
     for (const o of items) {
       // 回る物は、何もしなくても照準を通り過ぎるので、見つめる判定の相手にしない（押して見つける）
-      if (o.orbitSpeed) continue;
+      if (o.orbitSpeed || !o.holder.visible) continue;
       v.setFromMatrixPosition(o.mesh.matrixWorld).project(camera);
       if (v.z >= 1) continue;
       const d = Math.hypot(v.x * camera.aspect, v.y);
@@ -1420,12 +1459,21 @@ export function startAr360(THREE, config) {
     o.holder.rotation.y = o.startTurn - moved * DEG;
   }
 
+  // 形・ラベル・光の輪をまとめて大きくする（見つけたときの弾みは mesh の scale なので重ならない）
+  function enterItem(o, t) {
+    const scale = entranceScale(t - o.enterAt);
+    o.holder.visible = scale > 0;
+    o.holder.scale.setScalar(scale);
+    if (t - o.enterAt >= ENTRANCE_SECONDS) o.enterAt = null;
+  }
+
   // ---------- 描画ループ ----------
-  let last = performance.now();
+  // 最初の 1 フレームは 0 秒から数える（ページを開いてから開始ボタンを押すまでの時間を入れない）
+  let last = null;
   let elapsed = 0;
   function loop() {
     const now = performance.now();
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.05);
     last = now;
     elapsed += dt;
     const t = elapsed;
@@ -1444,6 +1492,7 @@ export function startAr360(THREE, config) {
     updateWalk(dt);
 
     for (const o of items) {
+      if (o.enterAt !== null) enterItem(o, t);
       if (o.orbitSpeed) orbitItem(o, t);
       if (o.rotates) {
         o.mesh.rotation.y += dt * (0.6 + o.spin);
@@ -1466,7 +1515,7 @@ export function startAr360(THREE, config) {
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
         for (const o of items) {
-          if (o.found) continue;
+          if (o.found || !o.holder.visible) continue;
           const d = o.mesh.getWorldPosition(tmpV).distanceTo(camera.position);
           if (d < NEAR_FOUND && d < o.startDist - APPROACH) markFound(o);
         }

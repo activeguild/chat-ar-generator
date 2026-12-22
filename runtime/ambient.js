@@ -262,6 +262,8 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
     phase[i] = Math.random() * Math.PI * 2;
   }
   let time = 0;
+  // 一度置いたか。経過時間では見分けない（最初のフレームは 0 秒しか進まないことがある）
+  let placed = false;
 
   // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハート・音符は昇る）
   function wrap(i) {
@@ -312,7 +314,8 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
       object: group,
       update(dt, center) {
         if (center) group.position.copy(center);
-        if (reduceMotion && time > 0) return;
+        if (reduceMotion && placed) return;
+        placed = true;
         time += dt;
         for (let i = 0; i < count; i++) {
           const j = i * 3;
@@ -370,7 +373,8 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
     object: group,
     update(dt, center) {
       if (center) group.position.copy(center);
-      if (reduceMotion && time > 0) return;
+      if (reduceMotion && placed) return;
+      placed = true;
       time += dt;
       for (let i = 0; i < count; i++) {
         const j = i * 3;
