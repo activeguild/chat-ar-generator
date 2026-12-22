@@ -709,7 +709,10 @@ export function startAr360(THREE, config) {
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
     // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
     const { clientX: x, clientY: y } = e;
-    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked };
+    // 回る物は指を離すまでに指の下から外れることがあるので、押したときに指の下にあった物を覚えておく（tap）
+    const under = editor ? null : pick(x, y);
+    const aimed = under !== null && items[under].orbitSpeed ? under : null;
+    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -786,7 +789,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const item = down.item;
+    const { item, aimed } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -797,7 +800,7 @@ export function startAr360(THREE, config) {
       }
       return;
     }
-    if (moved < 8) tap(e.clientX, e.clientY);
+    if (moved < 8) tap(e.clientX, e.clientY, aimed);
     else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
@@ -924,15 +927,14 @@ export function startAr360(THREE, config) {
     if (notify) tellEditor({ type: 'select', index });
   }
 
-  function tap(x, y) {
-    rayAt(x, y);
-    const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
-    if (!hit) {
+  function tap(x, y, aimed) {
+    const index = aimed ?? pick(x, y);
+    if (index === null) {
       const d = ray.ray.direction;
       if (features.fireworks && d.y > 0.12) launchFirework(d.clone().normalize());
       return;
     }
-    const o = items[hit.object.userData.index];
+    const o = items[index];
     o.spin = 10;
     o.bounce = 1;
     markFound(o);
