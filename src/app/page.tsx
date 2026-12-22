@@ -5,7 +5,7 @@ export default function Home() {
   return (
     <main className={styles.page}>
       <section className={styles.card}>
-        <h1 className={styles.title}>チャットで 360 度 AR を作る</h1>
+        <h1 className={styles.title}>チャットで AR を作る</h1>
         <ProjectList />
       </section>
     </main>
