@@ -309,12 +309,12 @@ function luminance(T, hex) {
 
 /**
  * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン）を足して返す。無い形は null。
- * hex は体の色で、対比する色をここで選ぶ
+ * hex は体の色、glow は光らせる物か。体と対比する色をここで選ぶ
  */
-export function addAccent(T, mesh, hex) {
+export function addAccent(T, mesh, hex, glow = false) {
   const { eye, ribbon } = mesh.geometry.userData;
   if (eye) return addEye(T, mesh, hex, eye);
-  if (ribbon) return addRibbon(T, mesh, hex, ribbon);
+  if (ribbon) return addRibbon(T, mesh, hex, glow, ribbon);
   return null;
 }
 
@@ -338,9 +338,9 @@ function addEye(T, mesh, hex, eye) {
 }
 
 /** 箱が明るければ赤、そうでなければ白のリボンを掛ける。質感は箱（生成ページの形の材質）とそろえる */
-function addRibbon(T, mesh, hex, geometry) {
-  // 相対輝度が 0.42 で、白と赤のどちらとも対比が同じになる
-  const color = luminance(T, hex) > 0.42 ? 0xd7263d : 0xffffff;
+function addRibbon(T, mesh, hex, glow, geometry) {
+  // この相対輝度で、白と赤のどちらとも対比が同じになる。光らせた箱は色より明るく見えるので、境を下げる
+  const color = luminance(T, hex) > (glow ? 0.3 : 0.42) ? 0xd7263d : 0xffffff;
   const ribbon = new T.Mesh(
     geometry,
     new T.MeshStandardMaterial({
@@ -348,9 +348,12 @@ function addRibbon(T, mesh, hex, geometry) {
       roughness: 0.35,
       metalness: 0.1,
       emissive: color,
-      emissiveIntensity: 0.15,
     }),
   );
+  // 箱の発光は光らせる・見つめている・選択中で変わる。箱だけが明るくなるとリボンとの差が消えるので、いつもそろえる
+  ribbon.onBeforeRender = () => {
+    ribbon.material.emissiveIntensity = mesh.material.emissiveIntensity;
+  };
   // ちょう結びは箱の外に出ているので、押した判定を箱に読み替える（当たった mesh の印から、どの物かを引くため）
   ribbon.raycast = (raycaster, intersects) => {
     const hits = [];

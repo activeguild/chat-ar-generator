@@ -7,6 +7,7 @@ import {
   FLAT_SHAPES,
   faceViewer,
   flatGeometry,
+  GLOW_EMISSIVE,
   giftGeometry,
   spinShape,
 } from '../../../runtime/shapes.js';
@@ -300,6 +301,58 @@ describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）
     expect(gift(color).ribbon.material.color.getHexString()).toBe(ribbonColor);
   });
 
+  // 発光は、ふだん 0.15・「光らせる」0.8。照明は、陰の側面 0.35・日の当たる側面 0.7・上の面 1.27（runtime/ar360.js の照明から）
+  it.each([
+    ['ふだん', false, 0.15],
+    ['光らせる', true, GLOW_EMISSIVE],
+  ])(
+    '%s のとき、どの明るさの箱でも、陰の面でも日の当たる面でもリボンが見分けられる',
+    (_, glow, emissive) => {
+      for (let v = 0; v <= 255; v += 5) {
+        const hex = `#${v.toString(16).padStart(2, '0').repeat(3)}`;
+        const mesh = new THREE.Mesh(
+          giftGeometry(THREE, 1, -0.5),
+          new THREE.MeshStandardMaterial({
+            color: hex,
+            emissive: hex,
+            emissiveIntensity: emissive,
+          }),
+        );
+        const { material } = addAccent(THREE, mesh, hex, glow);
+        for (const light of [0.35, 0.7, 1.27]) {
+          const shown = (m: typeof material) => {
+            const [r, g, b] = m.color
+              .toArray()
+              .map((c: number) => Math.min(1, c * (light + mesh.material.emissiveIntensity)));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+          };
+          const [body, ribbon] = [shown(mesh.material), shown(material)];
+          expect(Math.max(body, ribbon) / Math.min(body, ribbon)).toBeGreaterThan(1.5);
+        }
+      }
+    },
+  );
+
+  it('リボンの発光は、描くたびに箱の発光（光らせる・見つめている・選択中）にそろう', () => {
+    const { mesh, ribbon } = gift();
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      ribbon.onBeforeRender();
+      expect(ribbon.material.emissiveIntensity).toBe(emissiveIntensity);
+    }
+  });
+
+  it('光らせた箱は明るく見えるので、相対輝度 0.3 を境にリボンの色が変わる', () => {
+    const colorOf = (hex: string) => {
+      const { mesh } = gift();
+      mesh.clear();
+      return addAccent(THREE, mesh, hex, true).material.color.getHexString();
+    };
+    // 灰の #949494 は 0.296、#969696 は 0.305
+    expect(colorOf('#949494')).toBe('ffffff');
+    expect(colorOf('#969696')).toBe('d7263d');
+  });
+
   it('相対輝度 0.42 を境に、リボンの色が変わる', () => {
     // 灰の #ADADAD は 0.418、#AEAEAE は 0.423
     expect(gift('#ADADAD').ribbon.material.color.getHexString()).toBe('ffffff');
@@ -397,6 +450,12 @@ describe('ランタイムの形の表', () => {
     ['image-tracking.js', 'gift: (T) => giftGeometry(T, 1, -0.25),'],
   ])('%s の風船・プレゼント箱の高さと下の端は決めた値: %s', (file, row) => {
     expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
+  });
+
+  it.each(['ar360.js', 'scene-editor.js'])('%s は、光らせるかどうかを addAccent に渡す', (file) => {
+    expect(readFileSync(`runtime/${file}`, 'utf8')).toMatch(
+      /addAccent\(THREE, mesh, spec\.color, (glow|spec\.glow === true)\);/,
+    );
   });
 
   it('360 度の自転は、設定の形で回し方を決める', () => {

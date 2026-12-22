@@ -488,7 +488,7 @@ export function startAr360(THREE, config) {
         emissiveIntensity: restEmissive(glow),
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
-      addAccent(THREE, mesh, spec.color);
+      addAccent(THREE, mesh, spec.color, glow);
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
       const body = new THREE.Group();
       body.scale.setScalar(place.scale);
