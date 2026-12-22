@@ -286,10 +286,18 @@ export function sameConfig(a: unknown, b: unknown): boolean {
 /**
  * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
  * 雲の色が打っている途中なら、雲を なし で見せる（決定 196）。
+ * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
-  return previewAmbient(previewClouds(config));
+  return previewAmbient(previewGlow(previewClouds(config)));
+}
+
+function previewGlow<C extends ArConfig>(config: C): C {
+  if (isImageTracking(config)) return config;
+  const typing = (o: Ar360Config['objects'][number]) => o.glow === true && !HEX_COLOR.test(o.color);
+  if (!config.objects.some(typing)) return config;
+  return { ...config, objects: config.objects.map((o) => (typing(o) ? { ...o, glow: false } : o)) };
 }
 
 function previewClouds<C extends ArConfig>(config: C): C {

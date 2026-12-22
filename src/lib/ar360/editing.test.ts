@@ -488,6 +488,22 @@ describe('previewConfig', () => {
     expect(previewConfig(itConfig)).toBe(itConfig);
   });
 
+  it('光らせた物の色が #RRGGBB でない（打っている途中）間は、その物だけ光らせずに見せる', () => {
+    const objects: Ar360Config['objects'] = [
+      { shape: 'star', color: '#FF', label: 'A', glow: true },
+      { shape: 'box', color: '#00FF00', label: 'B', glow: true },
+      { shape: 'cone', color: '#0', label: 'C' },
+    ];
+    const typing = { ...config, objects };
+    expect(previewConfig(typing).objects).toEqual([
+      { shape: 'star', color: '#FF', label: 'A', glow: false },
+      objects[1],
+      objects[2],
+    ]);
+    const valid = { ...config, objects: objects.slice(1) };
+    expect(previewConfig(valid)).toBe(valid);
+  });
+
   it('色がすべて正しい・演出が無い・なし のときは、そのまま返す', () => {
     const valid = ambient(['#FF0000']);
     expect(previewConfig(valid)).toBe(valid);

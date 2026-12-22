@@ -664,8 +664,10 @@ export function startAr360(THREE, config) {
     faceViewer(config.objects[index].shape, o.holder);
   }
   function selectItem(index, notify) {
+    // 光らせた物は選んでいなくても強く光らせ、選ぶとさらに明るくする（3D ビューの scene-editor.js と同じ）
     items.forEach((o, i) => {
-      o.mat.emissiveIntensity = i === index ? 0.6 : 0.15;
+      if (o.halo) o.mat.emissiveIntensity = i === index ? 1 : GLOW_EMISSIVE;
+      else o.mat.emissiveIntensity = i === index ? 0.6 : 0.15;
     });
     if (notify) tellEditor({ type: 'select', index });
   }
@@ -1154,8 +1156,8 @@ export function startAr360(THREE, config) {
       }
       o.spin *= 0.94;
       o.holder.position.y = o.baseY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
-      // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる
-      if (o.halo && !reduceMotion)
+      // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない
+      if (o.halo && !reduceMotion && !editor)
         o.halo.material.opacity = 0.875 + 0.125 * Math.sin(t * 2.1 + o.phase);
       if (o.bounce > 0) {
         o.bounce = Math.max(0, o.bounce - dt * 1.8);
