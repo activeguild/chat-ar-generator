@@ -5,6 +5,10 @@ import { createAmbient } from './ambient.js';
 import { faceViewer, flatGeometry } from './shapes.js';
 
 const DEG = Math.PI / 180;
+const BASE_FOV = 60; // スマホカメラの縦画角に近い値
+// 拡大の上限（R29）。これより狭めると 360 度画像の画素が粗く見える
+const MIN_FOV = 30;
+const PITCH_LIMIT = 80 * DEG;
 
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
@@ -202,7 +206,7 @@ export function startAr360(THREE, config) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100); // スマホカメラの縦画角に近い値
+  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
   camera.rotation.order = 'YXZ';
   const world = new THREE.Group(); // 「正面リセット」でこのグループを回す
   scene.add(world);
@@ -251,6 +255,8 @@ export function startAr360(THREE, config) {
     grid.visible = m === 'cam' && !camOk;
     $('mCam')?.setAttribute('aria-pressed', String(m === 'cam'));
     $('mPano')?.setAttribute('aria-pressed', String(m === 'pano'));
+    // カメラの映像の上で画角を変えると、オブジェクトが実際の景色とずれるので拡大を戻す（R29）
+    if (m === 'cam') setFov(BASE_FOV);
     const video = $('cam');
     if (camOk) {
       if (m === 'pano') video.pause();
@@ -259,6 +265,14 @@ export function startAr360(THREE, config) {
   }
   on('mCam', 'click', () => setBg('cam'));
   on('mPano', 'click', () => setBg('pano'));
+
+  // ---------- 拡大（R29） ----------
+  // 編集画面とは見ている向きだけを受け渡すので、編集画面のプレビューでは拡大しない
+  const canZoom = () => !editor && sky.visible;
+  function setFov(fov) {
+    camera.fov = Math.min(BASE_FOV, Math.max(MIN_FOV, fov));
+    camera.updateProjectionMatrix();
+  }
 
   function resize() {
     const w = window.innerWidth;
@@ -395,6 +409,7 @@ export function startAr360(THREE, config) {
 
   const walkTarget = new THREE.Vector3();
   function resetFront() {
+    stopFling();
     if (mode === 'drag') {
       yaw = 0;
       pitch = 0;
@@ -592,24 +607,73 @@ export function startAr360(THREE, config) {
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
+  // 押している指の位置（ピンチの 2 本の間を測る）
+  const pointers = new Map();
+  let pinch = null; // { dist, fov }: ピンチを始めたときの指の間と画角
+  function pinchDist() {
+    const [a, b] = [...pointers.values()];
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+  }
   gl.addEventListener('pointerdown', (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stopFling();
+    gl.setPointerCapture(e.pointerId);
+    if (!editor && pointers.size >= 2) {
+      // 2 本目の指からはピンチ。すべての指を離すまで、見回し・タップ（見つけた）にしない
+      down = null;
+      pinch = pointers.size === 2 && canZoom() ? { dist: pinchDist(), fov: camera.fov } : null;
+      return;
+    }
     // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
     down = { x: e.clientX, y: e.clientY, yaw, pitch, item: picked };
+    track = [{ t: performance.now(), yaw, pitch }];
     if (picked !== null) selectItem(picked, true);
-    gl.setPointerCapture(e.pointerId);
   });
   gl.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId);
+    if (p) {
+      p.x = e.clientX;
+      p.y = e.clientY;
+    }
+    if (pinch) {
+      if (pointers.size >= 2 && canZoom()) setFov((pinch.fov * pinch.dist) / pinchDist());
+      return;
+    }
     if (!down || mode !== 'drag') return;
     if (down.item !== null) {
       dragItem(down.item, e.clientX, e.clientY);
       return;
     }
-    const k = 0.25 * DEG;
+    // 拡大しているときは、景色が指より速く流れないように回る量も小さくする（R29）
+    const k = 0.25 * DEG * (camera.fov / BASE_FOV);
     yaw = down.yaw - (e.clientX - down.x) * k;
-    pitch = Math.max(-80 * DEG, Math.min(80 * DEG, down.pitch - (e.clientY - down.y) * k));
+    pitch = clampPitch(down.pitch - (e.clientY - down.y) * k);
+    const now = performance.now();
+    track.push({ t: now, yaw, pitch });
+    while (track.length > 2 && now - track[1].t > FLING_WINDOW) track.shift();
   });
+  function release(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+  }
+  gl.addEventListener('pointercancel', (e) => {
+    release(e);
+    down = null;
+  });
+  gl.addEventListener(
+    'wheel',
+    (e) => {
+      if (!canZoom()) return;
+      // トラックパッドのピンチも Ctrl 付きのホイールとして届く。止めないとページ全体が拡大される
+      e.preventDefault();
+      const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      setFov(camera.fov * Math.exp(e.deltaY * scale * 0.002));
+    },
+    { passive: false },
+  );
   gl.addEventListener('pointerup', (e) => {
+    release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const item = down.item;
@@ -624,7 +688,81 @@ export function startAr360(THREE, config) {
       return;
     }
     if (moved < 8) tap(e.clientX, e.clientY);
+    else if (mode === 'drag' && !reduceMotion) startFling();
   });
+
+  // ---------- 慣性とキーでの見回し（R29） ----------
+  // 慣性は、離す前の 0.1 秒の動きの速さ（rad/秒）で回り続け、1 秒で約 2% に落ちて止まる
+  const FLING_WINDOW = 100;
+  const FLING_MAX = 2 * Math.PI;
+  const fling = { yaw: 0, pitch: 0 };
+  let track = []; // ドラッグ中の { t, yaw, pitch }（直近 0.1 秒の分）
+  function clampPitch(p) {
+    return Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, p));
+  }
+  function stopFling() {
+    fling.yaw = 0;
+    fling.pitch = 0;
+  }
+  function startFling() {
+    const now = performance.now();
+    // 指を止めてから離したとき（直近 0.1 秒に動きが無い）は回さない
+    const recent = track.filter((s) => now - s.t <= FLING_WINDOW);
+    if (recent.length < 2) return;
+    const first = recent[0];
+    const last = recent[recent.length - 1];
+    const dt = (last.t - first.t) / 1000;
+    if (dt <= 0) return;
+    const clampSpeed = (v) => Math.max(-FLING_MAX, Math.min(FLING_MAX, v));
+    fling.yaw = clampSpeed((last.yaw - first.yaw) / dt);
+    fling.pitch = clampSpeed((last.pitch - first.pitch) / dt);
+  }
+  function updateFling(dt) {
+    if (fling.yaw === 0 && fling.pitch === 0) return;
+    yaw += fling.yaw * dt;
+    pitch = clampPitch(pitch + fling.pitch * dt);
+    const decay = 0.02 ** dt;
+    fling.yaw *= decay;
+    fling.pitch *= decay;
+    if (Math.hypot(fling.yaw, fling.pitch) < 0.02) stopFling();
+  }
+
+  // [左右, 上下] の向き。押している間 1 秒に 90 度（拡大に合わせて遅く）回す
+  const LOOK_KEYS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] };
+  const LOOK_SPEED = Math.PI / 2;
+  const heldLook = new Set();
+  const photoOpen = () => document.body.classList.contains('photo-open');
+  if (!editor) {
+    window.addEventListener('keydown', (e) => {
+      // ブラウザの操作（Ctrl + − の縮小など）は邪魔しない
+      if (e.ctrlKey || e.altKey || e.metaKey || photoOpen()) return;
+      const key = e.key.toLowerCase();
+      if (key in LOOK_KEYS) {
+        heldLook.add(key);
+        stopFling();
+      } else if ((key === '+' || key === '=') && canZoom()) {
+        setFov(camera.fov - 5);
+      } else if (key === '-' && canZoom()) {
+        setFov(camera.fov + 5);
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      heldLook.delete(e.key.toLowerCase());
+    });
+    // 押したままほかの窓に移ると keyup が届かず、回り続けるため
+    window.addEventListener('blur', () => heldLook.clear());
+  }
+  function lookByKeys(dt) {
+    if (heldLook.size === 0 || photoOpen()) return;
+    const step = LOOK_SPEED * (camera.fov / BASE_FOV) * dt;
+    for (const key of heldLook) {
+      const [dYaw, dPitch] = LOOK_KEYS[key];
+      // 歩けるときの ↑・↓ は前後の移動（使い方の文にも書いてある）
+      if (dPitch !== 0 && features.walking) continue;
+      yaw += dYaw * step;
+      pitch = clampPitch(pitch + dPitch * step);
+    }
+  }
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -1120,6 +1258,8 @@ export function startAr360(THREE, config) {
         resetFront();
       }
     } else if (mode === 'drag') {
+      if (!down) updateFling(dt);
+      lookByKeys(dt);
       camera.rotation.set(pitch, -yaw, 0);
     }
     updateWalk(dt);
