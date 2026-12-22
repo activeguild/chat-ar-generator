@@ -133,11 +133,33 @@ describe('placeObjects', () => {
   it('らせんは、2 個なら下の端と上の端、1 個なら正面の高さ 0', () => {
     expect(placeObjects(objs(2), { type: 'spiral', distance: 3 })).toEqual([
       { azimuth: 0, distance: 3, height: -0.5, scale: 1 },
-      { azimuth: 180, distance: 3, height: 1.5, scale: 1 },
+      { azimuth: 180, distance: 3, height: 0.64, scale: 1 },
     ]);
     expect(placeObjects(objs(1), { type: 'spiral', distance: 3 })).toEqual([
       { azimuth: 0, distance: 3, height: 0, scale: 1 },
     ]);
+  });
+
+  it('らせんの上の端は、近いほど低くする（1.5 m 以下で 0 m、5 m 以上で 1.5 m）', () => {
+    const top = (distance: number) =>
+      placeObjects(objs(4), { type: 'spiral', distance }).map((p) => p.height);
+    expect(top(1)).toEqual([-0.5, -0.33, -0.17, 0]);
+    expect(top(1.5)[3]).toBe(0);
+    expect(top(2)[3]).toBe(0.21);
+    expect(top(4.9)[3]).toBe(1.46);
+    expect(top(5)[3]).toBe(1.5);
+    expect(top(20)[3]).toBe(1.5);
+  });
+
+  it('らせんのいちばん大きい形は、距離 1.5 m 以上なら見上げても自分のラベルに重ならない', () => {
+    // トーラスの結び目の外寸の半分は 0.7 m。ラベルの下の縁は物の中心から 0.8 m 上（runtime/ar360.js の makeLabel）
+    for (let distance = 1.5; distance <= 20; distance += 0.1) {
+      for (const { height } of placeObjects(objs(12), { type: 'spiral', distance })) {
+        const shapeTop =
+          Math.atan2(height, distance) + Math.asin(0.7 / Math.hypot(height, distance));
+        expect(shapeTop).toBeLessThan(Math.atan2(height + 0.8, distance));
+      }
+    }
   });
 
   it('らせんでも、高さと大きさを上書きした物だけが変わる', () => {

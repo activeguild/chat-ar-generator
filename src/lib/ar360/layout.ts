@@ -6,10 +6,12 @@ type Layout = Ar360Config['layout'];
 type ObjectSpec = Ar360Config['objects'][number];
 
 const FRONT_WIDTH = 60;
-// 上の端をこれより上げると、見上げたときに形が自分のラベルに重なり、
+// 見上げると形が自分のラベルに重なるので、上の端は距離 5 m の 1.5 m から、1.5 m の 0 m まで近いほど下げる。
 // 下の端をこれより下げると、距離 1 m で 1 つ目が画面の下に外れる（学び 2026-12-22-high-object-covers-own-label.md）
 const SPIRAL_BOTTOM = -0.5;
 const SPIRAL_TOP = 1.5;
+const SPIRAL_FLAT_DISTANCE = 1.5;
+const SPIRAL_FULL_DISTANCE = 5;
 const MANUAL_FALLBACK_DISTANCE = 5;
 
 const wrap = (deg: number) => ((deg % 360) + 360) % 360;
@@ -52,9 +54,11 @@ export function pickFreeAzimuth(placed: number[], minGap: number, u: number): nu
   return wrap(chosen.start + Math.min(t, chosen.length));
 }
 
-function spiralHeight(index: number, count: number): number {
+function spiralHeight(index: number, count: number, distance: number): number {
   if (count === 1) return 0;
-  const height = SPIRAL_BOTTOM + (index * (SPIRAL_TOP - SPIRAL_BOTTOM)) / (count - 1);
+  const near = (distance - SPIRAL_FLAT_DISTANCE) / (SPIRAL_FULL_DISTANCE - SPIRAL_FLAT_DISTANCE);
+  const top = SPIRAL_TOP * Math.min(1, Math.max(0, near));
+  const height = SPIRAL_BOTTOM + (index * (top - SPIRAL_BOTTOM)) / (count - 1);
   return Math.round(height * 100) / 100;
 }
 
@@ -94,7 +98,7 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
       base = objects.map((_, i) => ({
         azimuth: (i * 360) / n,
         distance: layout.distance,
-        height: spiralHeight(i, n),
+        height: spiralHeight(i, n, layout.distance),
       }));
       break;
     case 'manual':
