@@ -690,6 +690,10 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     );
     expect(parts.items.description).toContain('slides（files ページにする画像 2〜10 枚');
     expect(parts.items.description).toContain('narration（file 声の MP3');
+    // 画像トラッキングの 3D の形には向きの項目が無く、矢印は右だけを指す（決定 206）
+    expect(parts.items.description).toContain(
+      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない）',
+    );
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);
     expect(parts.items.properties.orbit?.description).toContain('shape・image・text だけ');
