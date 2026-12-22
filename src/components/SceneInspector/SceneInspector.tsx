@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
-import { type Ar360Config, HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
+import { type Ar360Config, CLOUD_AMOUNTS, HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
 import {
+  DEFAULT_CLOUD_COLOR,
   errorsFor,
   objectPosition,
   placeObjectAt,
@@ -279,6 +280,11 @@ export function SceneInspector({
                 value={background.gridLine}
                 errors={errorsAt('background.gridLine')}
                 onChange={(gridLine) => setSky({ gridLine })}
+              />
+              <CloudFields
+                clouds={background.clouds}
+                errorsAt={errorsAt}
+                onChange={(clouds) => setSky({ clouds })}
               />
             </>
           )}
@@ -595,5 +601,57 @@ function ObjectFields({
         />
       </FieldGroup>
     </div>
+  );
+}
+
+type Clouds = NonNullable<Procedural['clouds']>;
+
+const CLOUD_NAMES: Record<Clouds['amount'], string> = {
+  none: 'なし',
+  few: '少なめ',
+  normal: 'ふつう',
+  many: '多め',
+};
+
+/** 自動生成の背景の雲（R28）。なし以外のときだけ色の欄を出す（決定 195） */
+function CloudFields({
+  clouds,
+  errorsAt,
+  onChange,
+}: {
+  clouds: Procedural['clouds'];
+  errorsAt: (path: string) => string[];
+  onChange: (clouds: Clouds) => void;
+}) {
+  const current = clouds ?? { amount: 'none' };
+  return (
+    <>
+      <SelectField
+        label="雲"
+        value={current.amount}
+        options={(['none', ...CLOUD_AMOUNTS] as const).map((amount) => ({
+          value: amount,
+          label: CLOUD_NAMES[amount],
+        }))}
+        onChange={(amount) =>
+          onChange(
+            amount === 'none'
+              ? { amount }
+              : {
+                  amount,
+                  color: current.amount === 'none' ? DEFAULT_CLOUD_COLOR : current.color,
+                },
+          )
+        }
+      />
+      {current.amount !== 'none' && (
+        <ColorField
+          label="雲の色"
+          value={current.color}
+          errors={errorsAt('background.clouds.color')}
+          onChange={(color) => onChange({ ...current, color })}
+        />
+      )}
+    </>
   );
 }

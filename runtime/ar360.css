@@ -357,6 +357,17 @@ body.pano video {
 .intro p.lead {
   white-space: pre-line;
 }
+/* 注意書き（決定 188）。文より小さく薄い文字で、改行をそのまま出す */
+.intro p.lp-note {
+  white-space: pre-line;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+/* 開始ボタンの直後に置いた注意書きは、ボタンに付かないよう間を空ける（決定 202。ボタンは下の余白を持たない） */
+.intro #go + p.lp-note {
+  margin-top: 0.9em;
+}
 .lp-list {
   padding-left: 1.3em;
   text-align: left;

@@ -162,6 +162,25 @@ describe('LpInspector', () => {
     expect(latest.lp.blocks[6]).toEqual({ type: 'button', text: '始める！' });
   });
 
+  it('注意書き: 複数行の文言を直す。空は欄の説明に誤りを出す（決定 190）', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'note', text: '注意' },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = screen.getByRole('group', { name: (name) => name.startsWith('2 番目') });
+    const field = within(group).getByLabelText('文言（200 文字まで）');
+    expect(field.tagName).toBe('TEXTAREA');
+    fireEvent.change(field, { target: { value: '※ 一\n© 二' } });
+    expect(latest.lp.blocks[1]).toEqual({ type: 'note', text: '※ 一\n© 二' });
+    fireEvent.change(field, { target: { value: '' } });
+    expect(field).toHaveAccessibleDescription('1 文字以上にしてください');
+  });
+
   it('全体の見た目: 揃え・縦の位置・色・書体・ボタンの角', async () => {
     render(<Harness />);
     const look = screen.getByRole('group', { name: '全体の見た目' });

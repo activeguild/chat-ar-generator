@@ -1,7 +1,7 @@
 // 平たい形（ハート・星）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
-// 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅を width に合わせる
+// 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
 function heartOutline(T) {
   const s = new T.Shape();
   s.moveTo(0, -0.5);
@@ -27,12 +27,48 @@ function starOutline(T) {
   return s;
 }
 
-const OUTLINES = { heart: heartOutline, star: starOutline };
+// 膨らんだ側が左・欠けた側が右（☾）。外の円から、右にずらした円の内側を欠く
+function crescentOutline(T) {
+  const R = 0.5;
+  const d = 0.22;
+  const r = 0.45;
+  // 2 つの円が交わる点（角の先）の、それぞれの円から見た角度
+  const x = (d * d + R * R - r * r) / (2 * d);
+  const y = Math.sqrt(R * R - x * x);
+  const outer = Math.atan2(y, x);
+  const inner = Math.atan2(y, x - d);
+  const s = new T.Shape();
+  s.absarc(0, 0, R, outer, Math.PI * 2 - outer, false);
+  s.absarc(d, 0, r, Math.PI * 2 - inner, inner, true);
+  return s;
+}
+
+// 上が平らな台形（幅の 6 割の平らな面）・下がとがった逆三角
+function gemOutline(T) {
+  const s = new T.Shape();
+  s.moveTo(-0.3, 0.3);
+  s.lineTo(0.3, 0.3);
+  s.lineTo(0.5, 0.08);
+  s.lineTo(0, -0.5);
+  s.lineTo(-0.5, 0.08);
+  s.closePath();
+  return s;
+}
+
+const OUTLINES = {
+  heart: heartOutline,
+  star: starOutline,
+  crescent: crescentOutline,
+  gem: gemOutline,
+};
 
 /** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */
 export const FLAT_SHAPES = Object.keys(OUTLINES);
 
-/** 平たい形の板（表は +Z）。中心を原点に置き、縁の丸みまで含めた幅を width にする */
+/**
+ * 平たい形の板（表は +Z）。中心を原点に置き、縁の丸みまで含めた幅と高さの大きい方を width にする
+ * （幅だけでそろえると、縦に長い三日月がほかの形より大きくなる。決定 201）
+ */
 export function flatGeometry(T, shape, width) {
   const geometry = new T.ExtrudeGeometry(OUTLINES[shape](T), {
     depth: 0.16,
@@ -45,7 +81,7 @@ export function flatGeometry(T, shape, width) {
   geometry.center();
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
-  const k = width / (box.max.x - box.min.x);
+  const k = width / Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
   geometry.scale(k, k, k);
   return geometry;
 }

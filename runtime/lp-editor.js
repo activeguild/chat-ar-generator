@@ -30,10 +30,10 @@ export function startLpEditor(editor) {
   if (part === undefined) return;
   part.classList.add('editing-selected');
 
-  // 文字を書き換えられる部品: 見出し・文・開始ボタンはその要素、箇条書きは各行
-  const multiline = part.matches('p.lead');
+  // 文字を書き換えられる部品: 見出し・文・注意書き・開始ボタンはその要素、箇条書きは各行
+  const multiline = part.matches('p.lead, p.lp-note');
   const list = part.matches('ul.lp-list');
-  const editable = part.matches('h1, h2, h3, p.lead, #go')
+  const editable = part.matches('h1, h2, h3, p.lead, p.lp-note, #go')
     ? [part]
     : list
       ? Array.from(part.children)
@@ -48,7 +48,7 @@ export function startLpEditor(editor) {
     el.addEventListener('keydown', (e) => {
       // 日本語入力の変換を確定する Enter（Safari は key が Enter のまま来る）では入力を終えない
       if (e.isComposing || e.keyCode === 229) return;
-      // 改行できるのは文だけ（箇条書きの行は設定欄で足す）
+      // 改行できるのは文と注意書きだけ（箇条書きの行は設定欄で足す）
       if (e.key === 'Enter' && !multiline) {
         e.preventDefault();
         el.blur();

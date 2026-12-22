@@ -207,7 +207,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion・background.clouds は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -252,6 +252,16 @@ describe('TOOLS', () => {
                 },
                 ground: { type: 'string', description: '地面の色 #RRGGBB' },
                 gridLine: { type: 'string', description: '地面の線の色 #RRGGBB' },
+                clouds: {
+                  type: 'object',
+                  description:
+                    '雲（自動生成の背景のときだけ書ける）。地平線より上の空にふんわり浮かび、動かない。amount は none なし / few 少なめ / normal ふつう / many 多め。none 以外は color（空に合う色。昼は白、夕焼けは橙や桃色など）が必須',
+                  properties: {
+                    amount: { type: 'string', enum: ['none', 'few', 'normal', 'many'] },
+                    color: { type: 'string', description: '#RRGGBB' },
+                  },
+                  required: ['amount'],
+                },
               },
               required: ['type'],
             },
@@ -285,7 +295,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },
@@ -371,7 +381,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -384,6 +394,7 @@ describe('TOOLS', () => {
                           'button',
                           'howTo',
                           'spacer',
+                          'note',
                         ],
                       },
                       text: { type: 'string' },
@@ -588,7 +599,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・features.completion を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない',
+      'preset・features.ambient・ui.photo・features.completion・background.clouds を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
@@ -596,6 +607,10 @@ describe('prompt', () => {
     );
     expect(SYSTEM_PROMPT).toContain(
       '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉から 1 つ）',
+    );
+    // 雲は昼・夕方の空に提案してよい（決定 197）
+    expect(SYSTEM_PROMPT).toContain(
+      '自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）',
     );
   });
 
@@ -768,7 +783,7 @@ describe('prompt の画像トラッキング', () => {
 describe('prompt の LP と画像', () => {
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き）を好きな順に並べて組みます',
     );
     expect(SYSTEM_PROMPT).toContain(
       'LP に画像・ロゴ・LP の背景の画像を使うときは、ask_user を image: true・purpose: "lp" で呼んで画像のアップロードのカードを出す',

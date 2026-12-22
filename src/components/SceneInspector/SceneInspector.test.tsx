@@ -225,6 +225,42 @@ describe('SceneInspector', () => {
     expect(latest.background).toEqual({ type: 'image', file: 'image-1.jpg' });
   });
 
+  it('背景の雲（R28）: 量を選ぶと色の欄が出て、なしに戻すと色の欄が消える（決定 195）', async () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    render(<Harness initial={sky} start={section('background')} />);
+    const group = screen.getByRole('group', { name: '背景' });
+    const clouds = within(group).getByLabelText('雲');
+    expect(optionTexts(clouds)).toEqual(['なし', '少なめ', 'ふつう', '多め']);
+    expect(clouds).toHaveValue('none');
+    expect(within(group).queryByLabelText('雲の色')).toBeNull();
+    await userEvent.selectOptions(clouds, 'few');
+    expect(latest.background).toEqual({
+      ...DEFAULT_SKY,
+      clouds: { amount: 'few', color: '#FFFFFF' },
+    });
+    const color = within(group).getByLabelText('雲の色');
+    expect(color).toHaveValue('#FFFFFF');
+    fireEvent.change(color, { target: { value: '#FFB38A' } });
+    await userEvent.selectOptions(clouds, 'many');
+    expect(latest.background).toEqual({
+      ...DEFAULT_SKY,
+      clouds: { amount: 'many', color: '#FFB38A' },
+    });
+    fireEvent.change(color, { target: { value: '#FF' } });
+    expect(within(group).getByLabelText('雲の色')).toHaveAccessibleDescription(
+      '#RRGGBB の形にしてください',
+    );
+    await userEvent.selectOptions(clouds, 'none');
+    expect(latest.background).toEqual({ ...DEFAULT_SKY, clouds: { amount: 'none' } });
+    expect(within(group).queryByLabelText('雲の色')).toBeNull();
+    // なしから選び直すと、色は既定の白から
+    await userEvent.selectOptions(clouds, 'normal');
+    expect(latest.background).toEqual({
+      ...DEFAULT_SKY,
+      clouds: { amount: 'normal', color: '#FFFFFF' },
+    });
+  });
+
   it('画像が 1 枚も無ければ、画像の背景はアップロードしてから切り替わる', async () => {
     const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 9, height: 9, bytes: 1 }));
     const sky = { ...editConfig, background: DEFAULT_SKY };

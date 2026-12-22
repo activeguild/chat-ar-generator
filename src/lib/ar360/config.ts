@@ -13,11 +13,21 @@ export const OBJECT_SHAPES = [
   // 平たい形（板を押し出したもの）。360 度では表を体験する人に向けて置く（runtime/shapes.js）
   'heart',
   'star',
+  'crescent',
+  'gem',
 ] as const;
 
 /** 色の形（#RRGGBB） */
 export const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 export const Color = z.string().regex(HEX_COLOR, '#RRGGBB の形にしてください');
+
+/** 自動生成の背景の雲（R28）。周囲の演出と同じく「なし」を明示できる形にする（決定 192） */
+export const CLOUD_AMOUNTS = ['few', 'normal', 'many'] as const;
+
+const Clouds = z.discriminatedUnion('amount', [
+  z.object({ amount: z.literal('none') }).strict(),
+  z.object({ amount: z.enum(CLOUD_AMOUNTS), color: Color }).strict(),
+]);
 
 const ProceduralBackground = z
   .object({
@@ -29,6 +39,8 @@ const ProceduralBackground = z
     mountains: z.object({ far: Color, near: Color }).strict(),
     ground: Color,
     gridLine: Color,
+    // この項目より前に作った設定には無く、雲なしとみなす
+    clouds: Clouds.optional(),
   })
   .strict();
 
@@ -91,6 +103,7 @@ const LpBlock = z.discriminatedUnion('type', [
   z.object({ type: z.literal('button'), text: z.string().min(1).max(20) }).strict(),
   z.object({ type: z.literal('howTo') }).strict(),
   z.object({ type: z.literal('spacer'), size: Size }).strict(),
+  z.object({ type: z.literal('note'), text: z.string().min(1).max(200) }).strict(),
 ]);
 
 export type LpBlock = z.infer<typeof LpBlock>;
@@ -324,8 +337,25 @@ function carriedCompletion(previous: Ar360Config, next: Ar360Config): Completion
   return previous.features.completion;
 }
 
+type ProceduralBackground = z.infer<typeof ProceduralBackground>;
+
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・クリアのメッセージを省いていたら前の値を残す（決定 121・156・164）。
+ * 書き忘れた雲を前から引き継いだ背景（引き継がなければ undefined）。前も次も自動生成の背景のときだけ
+ * （画像の背景には雲を書けず、画像から自動生成に変えたときは前に雲が無い。決定 194）
+ */
+function withCarriedClouds(
+  previous: Ar360Config,
+  next: Ar360Config,
+): (ProceduralBackground & { clouds: z.infer<typeof Clouds> }) | undefined {
+  const before = previous.background;
+  const after = next.background;
+  if (after.type !== 'procedural' || before.type !== 'procedural') return undefined;
+  if (after.clouds !== undefined || before.clouds === undefined) return undefined;
+  return { ...after, clouds: before.clouds };
+}
+
+/**
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・クリアのメッセージ・雲を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -346,6 +376,8 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (completion !== undefined) {
     kept = { ...kept, features: { ...kept.features, completion } };
   }
+  const background = withCarriedClouds(previous, next);
+  if (background !== undefined) kept = { ...kept, background };
   return kept;
 }
 
@@ -370,6 +402,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const completion = carriedCompletion(previous, next);
   const completionKept = completion !== undefined && completion.type !== 'none';
   if (completionKept) kept.push(`features.completion（${completion.type}）`);
+  const clouds = withCarriedClouds(previous, next)?.clouds;
+  const cloudsKept = clouds !== undefined && clouds.amount !== 'none';
+  if (cloudsKept) kept.push(`background.clouds（${clouds.amount}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const dropped =
@@ -388,6 +423,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     completionKept
       ? 'クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。'
       : '',
+    cloudsKept ? '雲を消すときは background.clouds に { "amount": "none" } を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

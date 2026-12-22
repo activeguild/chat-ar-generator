@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
-import type { ImageTrackingConfig } from './config';
+import { type ImageTrackingConfig, parseImageTrackingConfig } from './config';
 import { IMAGE_TRACKING_HOW_TO, renderImageTrackingPage } from './page';
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
@@ -45,6 +45,21 @@ describe('renderImageTrackingPage', () => {
     const none = parse(renderImageTrackingPage({ ...itConfig, ui: { sound: 'none' } }));
     expect(none.getElementById('snd')).toBeNull();
     expect(none.querySelector('.hud-bottom #note')).not.toBeNull();
+  });
+
+  it('LP の注意書きを 360 度と同じ小さな文字の段落で出す（決定 191）', () => {
+    const config: ImageTrackingConfig = {
+      ...itConfig,
+      lp: {
+        ...itConfig.lp,
+        blocks: [...itConfig.lp.blocks, { type: 'note', text: '※ 注意\n© 2026' }],
+      },
+    };
+    expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
+    const doc = parse(renderImageTrackingPage(config));
+    expect(doc.querySelector('#start .intro > p.lp-note:last-child')?.textContent).toBe(
+      '※ 注意\n© 2026',
+    );
   });
 
   it('使い方の部品には画像トラッキングの使い方を出す', () => {

@@ -23,6 +23,8 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   tetrahedron: '四面体',
   heart: 'ハート',
   star: '星',
+  crescent: '三日月',
+  gem: '宝石',
 };
 
 export const SECTION_NAMES: Record<SceneSection, string> = {
