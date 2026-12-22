@@ -755,6 +755,25 @@ describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2
     expect(ray.intersectObject(mesh)).toEqual([]);
   });
 
+  it('輪の線（目・顔の縁取り）の継ぎ目に、すき間が無い', () => {
+    const { accents } = daruma();
+    for (const { geometry } of accents) {
+      const p = geometry.getAttribute('position').array as Float32Array;
+      let gaps = 0;
+      for (let i = 0; i < p.length; i += 3) {
+        for (let j = i + 3; j < p.length; j += 3) {
+          const dx = Math.abs((p[i] as number) - (p[j] as number));
+          if (dx > 1e-4) continue;
+          const dy = Math.abs((p[i + 1] as number) - (p[j + 1] as number));
+          const dz = Math.abs((p[i + 2] as number) - (p[j + 2] as number));
+          // ほとんど同じ所にあるのに一致しない点は、継ぎ目のずれ
+          if (dy < 1e-4 && dz < 1e-4 && dx + dy + dz > 0) gaps++;
+        }
+      }
+      expect(gaps).toBe(0);
+    }
+  });
+
   it('面はどれも外を向く（裏返しだと、線が細く欠けて見える）', () => {
     const { mesh, accents } = daruma();
     for (const { geometry } of [mesh, ...accents]) expect(flippedFaces(geometry)).toBe(0);

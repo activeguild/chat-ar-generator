@@ -546,7 +546,8 @@ function darumaLine(T, path, width, closed = false) {
   };
   const caps = closed ? [] : Array.from({ length: CAP_STEPS }, (_, i) => (i + 1) / CAP_STEPS);
   for (const k of [...caps].reverse()) addRow(0, (-k * Math.PI) / 2);
-  for (let i = 0; i <= steps; i++) addRow(i / steps, 0);
+  // 輪の最後の列は、最初の列と同じ点にする（曲線の向きは始点と終点でわずかに違い、継ぎ目から下の面が透ける）
+  for (let i = 0; i <= steps; i++) addRow((closed ? i % steps : i) / steps, 0);
   for (const k of caps) addRow(1, (k * Math.PI) / 2);
   return gridGeometry(T, points, LINE_ACROSS);
 }
