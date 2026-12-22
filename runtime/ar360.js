@@ -1298,15 +1298,19 @@ export function startAr360(THREE, config) {
   const LOOK_MARGIN = 0.5; // 秒
   const lookDir = new THREE.Vector3();
   const lookPos = new THREE.Vector3();
+  // 覚えた向きは 1 秒ごとに新しくする（手の揺れやセンサーのずれが、長い時間をかけて積み重なったのは数えない）
+  const LOOK_WINDOW = 1; // 秒
   let lookReady = false;
+  let lookFrom = 0; // 向きと位置を覚えた時刻
   let lookedAt = Number.NEGATIVE_INFINITY; // 最後に向きを変えたか歩いた時刻
   function watchLook() {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const moved = fwd.dot(lookDir) < LOOK_MOVED || camera.position.distanceTo(lookPos) > WALK_MOVED;
-    if (lookReady && !moved) return;
+    if (lookReady && !moved && elapsed - lookFrom < LOOK_WINDOW) return;
     // 始めの向きを覚えるだけのときは、人が動かしたことにしない
-    if (lookReady) lookedAt = elapsed;
+    if (lookReady && moved) lookedAt = elapsed;
     lookReady = true;
+    lookFrom = elapsed;
     lookDir.copy(fwd);
     lookPos.copy(camera.position);
   }
@@ -1436,6 +1440,8 @@ export function startAr360(THREE, config) {
       camera.quaternion.slerp(targetQ, 0.35); // センサーの細かな揺れをならす
       if (needsAutoReset) {
         needsAutoReset = false;
+        // カメラの許可を待つ間に端末の向きが変わっていても、今の向きから始める
+        camera.quaternion.copy(targetQ);
         resetFront();
       }
     } else if (mode === 'drag') {
