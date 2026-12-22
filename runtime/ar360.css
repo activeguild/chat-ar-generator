@@ -468,6 +468,8 @@ body.pano video {
   overflow-wrap: anywhere;
   -webkit-user-select: text;
   user-select: text;
+  /* 見える所まで動かしたとき、画面の端のホームバーに重ねない（#start の余白は、動かす位置の計算に入らない） */
+  scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
 }
 /* 隠すと、入れた文を読み上げソフトが読まないことがあるので、空のあいだは間だけを消す */
 .intro .lp-share p:empty {
