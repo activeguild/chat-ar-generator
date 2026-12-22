@@ -251,27 +251,23 @@ function seededRandom(seed) {
   };
 }
 
-// 真下を見下ろすと 1 つの波が画面いっぱいに伸びるので、足元に近いほど薄くする
-const nearFade = (r) => Math.min(1, r / 3);
+// 足元に近いほど薄くし、真下は波の無い深い色だけにする。波は見る人に横を向けているので、足元まで同じ濃さで描くと
+// 見下ろしたとき足元を囲む輪に見える（足元だけ 1 つの向きにそろえると、左右を見下ろしたとき波が縦に割れて見える）
+const nearFade = (r) => Math.min(1, Math.max(0, (r - 0.9) / 3.5)) ** 1.5;
 
 /** 海の波。距離は比で均等に散らす（面積で均等にすると、ほとんどが水平線の近くに集まる） */
 export function seaWaves() {
   const rnd = seededRandom(9173);
-  const waves = [];
-  for (let i = 0; i < 1900; i++) {
-    const r = 0.5 * 120 ** rnd();
-    // 足元の近くは 1 つの波が広い方角を占めるので、間引かないと足元を囲む輪に見える
-    if (rnd() > r / 4) continue;
+  return Array.from({ length: 1500 }, () => {
+    const r = 1 * 60 ** rnd();
     // 遠くほど、小さな波は見分けられず、うねりだけが見える
     const swell = 1 + r / 8;
     const length = (0.35 + rnd() * 0.6) * swell;
-    const az = rnd() * Math.PI * 2;
-    // 向きを少しずつ変える（すべて見る人に横を向けると、見下ろしたとき同心円に見える）
-    const tilt = (rnd() - 0.5) * 0.45;
     const alpha = (0.12 + rnd() * 0.33) * nearFade(r);
-    waves.push(seaStroke(az, r, length, length * 0.13, alpha, tilt));
-  }
-  return waves;
+    // 向きを少しずつ変える（すべて真横だと、同心円の線に見える）
+    const tilt = (rnd() - 0.5) * 0.45;
+    return seaStroke(rnd() * Math.PI * 2, r, length, length * 0.13, alpha, tilt);
+  });
 }
 
 /** 海に映る太陽・月の光。天体の方角 azimuth（度）の下に、中心ほど明るく集める */

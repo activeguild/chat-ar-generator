@@ -42,6 +42,28 @@ describe('seaWaves（海の波）', () => {
     expect(mean(near, xs)).toBeGreaterThan(mean(far, xs) * 3);
     expect(mean(near, ys)).toBeGreaterThan(mean(far, ys) * 3);
   });
+
+  it('足元に近いほど薄くなり、真下は波が見えない（見下ろしたとき、足元を囲む輪に見えない）', () => {
+    // 見下ろす角度（度）の範囲ごとの、波の濃さのいちばん高い所と平均
+    const alphas = (from: number, to: number, shapes: Shape[]) =>
+      shapes
+        .filter((s) => {
+          const down = (middle(ys(s)) - 0.5) * 180;
+          return down >= from && down < to;
+        })
+        .map((s) => s.alpha);
+    const mean = (list: number[]) => list.reduce((sum, a) => sum + a, 0) / list.length;
+    for (const shapes of [waves, seaGlints(0) as Shape[]]) {
+      for (const alpha of alphas(55, 90, shapes)) expect(alpha).toBeLessThan(0.03);
+      const [far, middleDown, near] = [
+        mean(alphas(10, 20, shapes)),
+        mean(alphas(25, 35, shapes)),
+        mean(alphas(40, 50, shapes)),
+      ] as const;
+      expect(middleDown).toBeLessThan(far);
+      expect(near).toBeLessThan(middleDown);
+    }
+  });
 });
 
 describe('seaGlints（海に映る太陽・月の光）', () => {
