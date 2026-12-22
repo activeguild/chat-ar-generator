@@ -139,14 +139,24 @@ function rainTexture(THREE) {
   c.width = 64;
   c.height = 64;
   const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 2, 0, 62);
-  gr.addColorStop(0, 'rgba(255,255,255,0)');
-  gr.addColorStop(1, 'rgba(255,255,255,0.95)');
-  g.fillStyle = gr;
-  g.fillRect(29, 2, 6, 60);
+  // 横は中心ほど濃く、幅 16px（4 分の 1）までぼかす。細い帯だと、粒が 10px ほどに小さく写ったときに
+  // 1 画素ごとに取る絵の位置が帯の両側の透明な所に落ち、落ちるにつれて消えたり出たりする
+  const across = g.createLinearGradient(24, 0, 40, 0);
+  across.addColorStop(0, 'rgba(255,255,255,0)');
+  across.addColorStop(0.5, 'rgba(255,255,255,1)');
+  across.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = across;
+  g.fillRect(24, 2, 16, 60);
+  // 縦は下ほど濃く（落ちる向きが分かるように）。上で描いた帯に、上ほど薄くなる透明度を掛ける
+  g.globalCompositeOperation = 'destination-in';
+  const along = g.createLinearGradient(0, 2, 0, 62);
+  along.addColorStop(0, 'rgba(255,255,255,0)');
+  along.addColorStop(1, 'rgba(255,255,255,0.95)');
+  g.fillStyle = along;
+  g.fillRect(0, 0, 64, 64);
   const texture = new THREE.CanvasTexture(c);
   // 縮小用の画像（ミップマップ）を使うと、遠くの粒や小さく写る画面（編集画面・画像トラッキング）で
-  // 細い筋が周りの透明な画素と平均されて消えるので、使わない
+  // 筋が周りの透明な画素と平均されて薄くなるので、使わない
   texture.generateMipmaps = false;
   texture.minFilter = THREE.LinearFilter;
   return texture;
