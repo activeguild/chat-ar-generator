@@ -91,6 +91,7 @@ describe('TOOLS', () => {
     );
     // 前に書き出したページには付いていないので、書き出し直さずに「付いている」と答えない
     expect(section).toContain('同じ設定で書き出し直してから、付いていることを伝える');
+    expect(section).toContain('まだ一度も書き出していなければ、作るページにいつも付くと伝える');
     expect(section).toContain('古いブラウザや、電池の残りが少ないときは効かない');
   });
 

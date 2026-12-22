@@ -1,0 +1,71 @@
+// @vitest-environment node
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import { GET } from '../../app/editor/[file]/route';
+import { publishAr360 } from '../ar360/publish';
+import { publishImageTracking } from '../imageTracking/publish';
+
+// 写すファイルの一覧は書き出しと編集画面に手で書いてある。ランタイムに import を足して一覧に書き忘れると、
+// ページが起動しないままほかのテストは通るので、実物のランタイムの import と比べる
+const runtimeDir = join(process.cwd(), 'runtime');
+const threeDir = join(process.cwd(), 'node_modules', 'three', 'build');
+
+const importsOf = async (file: string, pattern: RegExp) =>
+  Array.from((await readFile(join(runtimeDir, file), 'utf8')).matchAll(pattern), (m) => m[1]);
+const STATIC = /from '\.\/([\w-]+\.js)'/g;
+const ANY = /(?:from |import\()'\.\/([\w-]+\.js)'/g;
+
+let outputDir: string;
+let asset: string;
+beforeEach(async () => {
+  outputDir = join(await mkdtemp(join(tmpdir(), 'runtime-imports-')), 'out');
+  asset = join(outputDir, '..', 'asset');
+  await writeFile(asset, '');
+});
+afterEach(() => rm(join(outputDir, '..'), { recursive: true, force: true }));
+
+describe('ランタイムが読むファイル', () => {
+  it('360 度の生成ページのフォルダに、ar360.js が読むファイルがすべて入る', async () => {
+    await publishAr360({
+      config: editConfig,
+      outputDir,
+      runtimeDir,
+      threeDir,
+      assetPath: () => asset,
+    });
+    const imports = await importsOf('ar360.js', STATIC);
+    expect(imports).toContain('wake-lock.js');
+    expect(await readdir(outputDir)).toEqual(expect.arrayContaining(imports));
+  });
+
+  it('画像トラッキングの生成ページのフォルダに、image-tracking.js が読むファイルがすべて入る', async () => {
+    await publishImageTracking({
+      config: itConfig,
+      target: { width: 1200, height: 1600 },
+      outputDir,
+      runtimeDir,
+      threeDir,
+      engineDir: join(process.cwd(), 'vendor', '8thwall'),
+      assetPath: () => asset,
+    });
+    const imports = await importsOf('image-tracking.js', STATIC);
+    expect(imports).toContain('wake-lock.js');
+    expect(await readdir(outputDir)).toEqual(expect.arrayContaining(imports));
+  });
+
+  it('編集画面（/editor/）は、どのランタイムが読むファイルも返す', async () => {
+    const files = (await readdir(runtimeDir)).filter((f) => f.endsWith('.js'));
+    const imports = new Set((await Promise.all(files.map((f) => importsOf(f, ANY)))).flat());
+    expect(imports).toContain('lp-editor.js');
+    for (const file of imports) {
+      const response = await GET(new Request(`http://localhost:3000/editor/${file}`), {
+        params: Promise.resolve({ file: String(file) }),
+      });
+      expect([file, response.status]).toEqual([file, 200]);
+    }
+  });
+});

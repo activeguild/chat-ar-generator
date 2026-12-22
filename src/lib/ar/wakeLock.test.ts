@@ -149,6 +149,50 @@ describe('keepScreenAwake（体験中は画面を暗くしない）', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['断りが届いた', () => Promise.reject(new DOMException('hidden', 'InvalidStateError'))],
+    ['もう外された印が届いた', async () => ({ ...makeLock(), released: true })],
+  ])('結果を待つ間に隠れて戻り、その後で%sら、もう一度頼む', async (_, late) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let arrive = () => {};
+    request.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      return late();
+    });
+    keepScreenAwake();
+    show('hidden');
+    show('visible');
+    arrive();
+    await settle();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('続けて断られても、画面を押すたびに 1 回ずつ頼み、そのたびに理由を残す', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    request.mockRejectedValue(new DOMException('low battery', 'NotAllowedError'));
+    keepScreenAwake();
+    await settle();
+    for (const times of [2, 3]) {
+      tapScreen();
+      await settle();
+      expect(request).toHaveBeenCalledTimes(times);
+      expect(warn).toHaveBeenCalledTimes(times);
+    }
+  });
+
+  it('外すのに失敗しても例外を外へ出さず、理由を残す', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failed = new Error('release failed');
+    const stop = keepScreenAwake();
+    await settle();
+    vi.mocked((locks[0] as Lock).release).mockRejectedValueOnce(failed);
+    stop();
+    await settle();
+    expect(warn.mock.calls).toEqual([[failed]]);
+  });
+
   it('断られる前にやめたら、画面を押しても頼まない', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     request.mockRejectedValueOnce(new DOMException('no activation', 'NotAllowedError'));

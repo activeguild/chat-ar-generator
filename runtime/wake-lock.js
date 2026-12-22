@@ -9,9 +9,11 @@ export function keepScreenAwake() {
   if (!navigator.wakeLock) return () => {};
   let lock = null;
   let asking = false; // 返事を待つ間に重ねて頼むと、2 つ取れて片方を外せなくなる
+  let again = false; // 返事を待つ間に頼まれた。待つ間に隠れて戻ると、届いた返事はもう外れている
   let refused = false;
   let stopped = false;
   const ask = async () => {
+    if (asking) again = true;
     if (stopped || asking || (lock && !lock.released)) return;
     asking = true;
     try {
@@ -24,6 +26,10 @@ export function keepScreenAwake() {
       refused = true;
     } finally {
       asking = false;
+    }
+    if (again) {
+      again = false;
+      void ask();
     }
   };
   // タブが隠れるとブラウザが必ず外すので、戻ってきたら頼み直す
