@@ -1,6 +1,7 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
+import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
 import { checkImages } from '../ar360/images';
+import { placeObjects, resetsHeights, withoutHeights } from '../ar360/layout';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
@@ -32,6 +33,36 @@ export function configError(
   return errors.length === 0 ? null : wrong(errors);
 }
 
+const HEIGHTS_RESET =
+  '並べ方を変えたので、objects の height は外し、新しい並べ方の高さにしました。高さを変えたい物があるときは、同じ並べ方のままその物に height を書いて、もう一度書き出してください。';
+
+/** 並べ方を変えた書き出しに、Claude が前の並べ方の高さを写してくることがある。残すと新しい並びにならないので外す */
+function resetHeights(
+  previous: Ar360Config | null,
+  next: Ar360Config,
+): { config: Ar360Config; notice: string } {
+  const reset = previous !== null && resetsHeights(previous.layout.type, next.layout.type);
+  if (!reset || next.objects.every((o) => o.height === undefined)) {
+    return { config: next, notice: '' };
+  }
+  return { config: { ...next, objects: withoutHeights(next.objects) }, notice: HEIGHTS_RESET };
+}
+
+/**
+ * 「らせん」から「個別に指定」に変えた書き出しに、高さの書き忘れがあれば Claude に返す文（無ければ null）。
+ * らせんの高さはサーバーが計算していて Claude は知らず、省くと高さ 0 に並んで平らになる。
+ * 物の足し引き・並べ替えがあると、どの物の高さか決められないので、補わずに値を伝えて書かせる
+ */
+function missingSpiralHeights(previous: Ar360Config | null, next: Ar360Config): string | null {
+  if (previous?.layout.type !== 'spiral' || next.layout.type !== 'manual') return null;
+  if (next.objects.every((o) => o.height !== undefined)) return null;
+  const heights = placeObjects(previous.objects, previous.layout).map(({ height }, i) => {
+    const { shape, label } = previous.objects[i] as Ar360Config['objects'][number];
+    return `${i + 1} つ目 ${shape}${label === '' ? ' ' : `「${label}」`}${height}`;
+  });
+  return `objects: 「らせん」から manual に変えるときは、全部の物に height を書いてください（省くと高さ 0 に並び、らせんが平らになります）。いまの高さは、${heights.join('・')} です。動かさない物には、同じ物の値を書いてください`;
+}
+
 /** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
 function parseInput(
   record: ProjectRecord,
@@ -47,10 +78,13 @@ function parseInput(
   const previous = record.config === null || isImageTracking(record.config) ? null : record.config;
   const parsed = parseAr360Config({ ...fields, arType: 'ar360' }, previous);
   if (!parsed.ok) return parsed;
+  const missing = missingSpiralHeights(previous, parsed.config);
+  if (missing !== null) return { ok: false, errors: [missing] };
+  const heights = resetHeights(previous, keepOmitted(previous, parsed.config));
   return {
     ok: true,
-    config: keepOmitted(previous, parsed.config),
-    notice: keptNotice(previous, parsed.config),
+    config: heights.config,
+    notice: keptNotice(previous, parsed.config) + heights.notice,
   };
 }
 

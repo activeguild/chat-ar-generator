@@ -55,6 +55,7 @@ const LAYOUTS = [
   { value: 'arc', label: '正面に弧' },
   { value: 'front', label: '正面に集める' },
   { value: 'scatter', label: 'ばらばら' },
+  { value: 'spiral', label: 'らせん' },
   { value: 'manual', label: '個別に指定' },
 ] as const;
 

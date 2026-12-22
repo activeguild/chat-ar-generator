@@ -95,6 +95,19 @@ describe('toManual', () => {
     });
   });
 
+  it('「らせん」は、昇った高さのまま「個別に指定」にする', () => {
+    const objects = config.objects.map(({ height: _, ...rest }) => rest);
+    const spiral: Ar360Config = { ...config, objects, layout: { type: 'spiral', distance: 6 } };
+    const manual = toManual(spiral);
+    expect(manual.objects.map((o) => [o.azimuth, o.distance, o.height])).toEqual([
+      [0, 6, -0.5],
+      [90, 6, 0.17],
+      [180, 6, 0.83],
+      [270, 6, 1.5],
+    ]);
+    expect(parseAr360Config(manual).ok).toBe(true);
+  });
+
   it('すでに「個別に指定」ならそのまま', () => {
     const manual = toManual(config);
     expect(toManual(manual)).toBe(manual);
@@ -140,14 +153,13 @@ describe('setLayoutType', () => {
     expect(setLayoutType(config, 'manual')).toEqual(toManual(config));
   });
 
-  it('型へ戻すと方角・距離の上書きを消し、距離は前の型か最初のオブジェクトの距離、型ごとの既定を入れる', () => {
+  it('型へ戻すと方角・距離・高さの上書きを消し、距離は前の型か最初のオブジェクトの距離、型ごとの既定を入れる', () => {
     const manual = moveObject(config, 0, 10, 1);
     expect(setLayoutType(manual, 'arc').layout).toEqual({ type: 'arc', distance: 6, width: 120 });
     expect(setLayoutType(manual, 'arc').objects[0]).toEqual({
       shape: 'box',
       color: '#FF0000',
       label: 'A',
-      height: 1,
     });
     expect(setLayoutType(config, 'front').layout).toEqual({ type: 'front', distance: 6 });
     expect(setLayoutType(config, 'scatter').layout).toEqual({
@@ -155,6 +167,7 @@ describe('setLayoutType', () => {
       distance: 6,
       seed: 1,
     });
+    expect(setLayoutType(config, 'spiral').layout).toEqual({ type: 'spiral', distance: 6 });
     expect(setLayoutType(config, 'ring').layout).toEqual({ type: 'ring', distance: 6 });
     const noDistance = {
       ...toManual(config),
@@ -167,6 +180,34 @@ describe('setLayoutType', () => {
       type: 'front',
       distance: 5,
     });
+  });
+});
+
+describe('setLayoutType（らせん）', () => {
+  it('高さの上書きを消して昇る形に並べる（大きさは残す）。「個別に指定」を通っても平らにならない', () => {
+    for (const from of [config, toManual(config)]) {
+      const spiral = setLayoutType(from, 'spiral');
+      expect(spiral.objects.map((o) => o.height)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect(spiral.objects[1]).toEqual({ shape: 'cone', color: '#00FF00', label: 'B', scale: 2 });
+      expect(placeObjects(spiral.objects, spiral.layout).map((p) => p.height)).toEqual([
+        -0.5, 0.17, 0.83, 1.5,
+      ]);
+    }
+  });
+
+  it('「らせん」で 1 つ動かした後に「ぐるり一周」へ戻すと、らせんの高さを残さず同じ高さに並ぶ', () => {
+    const moved = moveObject(setLayoutType(config, 'spiral'), 0, 10, 1);
+    const ring = setLayoutType(moved, 'ring');
+    expect(placeObjects(ring.objects, ring.layout).map((p) => p.height)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('「個別に指定」・「らせん」のほかの型どうしでは、高さの上書きを残す', () => {
+    expect(setLayoutType(config, 'scatter').objects[1]?.height).toBe(1);
   });
 });
 

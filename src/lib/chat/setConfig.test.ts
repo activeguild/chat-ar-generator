@@ -4,6 +4,7 @@ import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
 import type { ArConfig } from '../ar/config';
 import type { Ar360Config } from '../ar360/config';
+import { placeObjects } from '../ar360/layout';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
 import { configError, setConfig } from './setConfig';
 import { SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
@@ -211,5 +212,142 @@ describe('configError', () => {
   it('問題が無ければ null', () => {
     expect(configError(editConfig, projectRecord({ uploads: editUploads }))).toBeNull();
     expect(configError(itConfig, itRecord())).toBeNull();
+  });
+});
+
+describe('setConfig（set_ar_config で並べ方を変えたときの高さ）', () => {
+  const objects = [
+    { shape: 'box', color: '#FF0000', label: 'A', height: 0 },
+    { shape: 'cone', color: '#00FF00', label: 'B', height: 0, scale: 2 },
+  ] as const;
+  const manual: Ar360Config = {
+    ...editConfig,
+    objects: objects.map((o, i) => ({ ...o, azimuth: i * 180, distance: 5 })),
+    layout: { type: 'manual' },
+  };
+  const run = async (before: ArConfig | null, layout: Ar360Config['layout'], input = objects) => {
+    const record = projectRecord({ config: before, uploads: editUploads });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const next = { ...editConfig, objects: input, layout };
+    const outcome = await setConfig(record, SET_AR_CONFIG, next, publish);
+    expect(outcome.ok).toBe(true);
+    expect(publish).toHaveBeenCalledWith(record.config);
+    const saved = record.config as Ar360Config;
+    return { heights: saved.objects.map((o) => o.height), text: outcome.text, saved };
+  };
+  const NOTICE =
+    '並べ方を変えたので、objects の height は外し、新しい並べ方の高さにしました。高さを変えたい物があるときは、同じ並べ方のままその物に height を書いて、もう一度書き出してください。';
+
+  it('前の並べ方の高さを写したまま「らせん」にしても、高さを外して昇らせ、外したことを伝える', async () => {
+    const { heights, text, saved } = await run(manual, { type: 'spiral', distance: 5 });
+    expect(heights).toEqual([undefined, undefined]);
+    expect(saved.objects[1]).toEqual({ shape: 'cone', color: '#00FF00', label: 'B', scale: 2 });
+    expect(text).toContain(NOTICE);
+    expect((await run(editConfig, { type: 'spiral', distance: 5 })).heights).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('「個別に指定」から型へ変えたときも外す', async () => {
+    const { heights, text } = await run(manual, { type: 'ring', distance: 5 });
+    expect(heights).toEqual([undefined, undefined]);
+    expect(text).toContain(NOTICE);
+  });
+
+  it('同じ並べ方のまま・最初の書き出しでは、書かれた高さを残す', async () => {
+    const spiral: Ar360Config = {
+      ...manual,
+      objects: [...objects],
+      layout: { type: 'spiral', distance: 5 },
+    };
+    for (const before of [spiral, null, itConfig]) {
+      const { heights, text } = await run(before, { type: 'spiral', distance: 5 });
+      expect(heights).toEqual([0, 0]);
+      expect(text).not.toContain('height');
+    }
+  });
+
+  it('高さが書かれていなければ、何も伝えない', async () => {
+    const plain = objects.map(({ height: _h, ...o }) => o) as unknown as typeof objects;
+    const { text } = await run(manual, { type: 'spiral', distance: 5 }, plain);
+    expect(text).not.toContain('height');
+  });
+
+  it('外した後は −0.5 m から 1.5 m へ昇り、同じ並べ方のまま書いた高さはその物だけに効く', async () => {
+    const four = editConfig.objects.map((o) => ({ ...o, height: 0 }));
+    const record = projectRecord({
+      config: {
+        ...editConfig,
+        objects: four.map((o, i) => ({ ...o, azimuth: i * 90, distance: 5 })),
+        layout: { type: 'manual' },
+      },
+      uploads: editUploads,
+    });
+    const spiral = { ...editConfig, objects: four, layout: { type: 'spiral', distance: 5 } };
+    const heights = () => {
+      const { objects: saved, layout } = record.config as Ar360Config;
+      return placeObjects(saved, layout).map((p) => p.height);
+    };
+    // 書き出しに失敗した回は保存しないので、やり直しでも高さを外して伝える
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await setConfig(record, SET_AR_CONFIG, spiral, async () => {
+      throw new Error('書けません');
+    });
+    expect(failed.ok).toBe(false);
+    expect((record.config as Ar360Config).layout.type).toBe('manual');
+    const retried = await setConfig(record, SET_AR_CONFIG, spiral, async () => {});
+    expect(retried.text).toContain(NOTICE);
+    expect(heights()).toEqual([-0.5, 0.17, 0.83, 1.5]);
+
+    const one = four.map(({ height: _h, ...o }, i) => (i === 1 ? { ...o, height: 1 } : o));
+    await setConfig(record, SET_AR_CONFIG, { ...spiral, objects: one }, async () => {});
+    expect(heights()).toEqual([-0.5, 1, 0.83, 1.5]);
+  });
+
+  it('「らせん」から「個別に指定」に変えて高さを書き忘れたら、前の高さを添えて断り、書き直させる', async () => {
+    const four = editConfig.objects.map(({ height: _h, ...o }) => o);
+    const spiral: Ar360Config = {
+      ...editConfig,
+      objects: four,
+      layout: { type: 'spiral', distance: 5 },
+    };
+    const manual = (heights: (number | undefined)[]) => ({
+      ...editConfig,
+      objects: heights.map((height, i) => ({
+        ...(four[i] as (typeof four)[number]),
+        azimuth: i * 50,
+        distance: 5,
+        ...(height === undefined ? {} : { height }),
+      })),
+      layout: { type: 'manual' },
+    });
+    const record = projectRecord({ config: spiral, uploads: editUploads });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const refused = await setConfig(
+      record,
+      SET_AR_CONFIG,
+      manual([undefined, undefined, 2, undefined]),
+      publish,
+    );
+    expect(refused).toEqual({
+      ok: false,
+      text: '設定に誤りがあります:\nobjects: 「らせん」から manual に変えるときは、全部の物に height を書いてください（省くと高さ 0 に並び、らせんが平らになります）。いまの高さは、1 つ目 box「A」-0.5・2 つ目 cone 0.17・3 つ目 sphere「C」0.83・4 つ目 torus「D」1.5 です。動かさない物には、同じ物の値を書いてください',
+    });
+    expect(publish).not.toHaveBeenCalled();
+    expect(record.config).toEqual(spiral);
+
+    const written = manual([-0.5, 0.17, 2, 1.5]);
+    expect((await setConfig(record, SET_AR_CONFIG, written, publish)).ok).toBe(true);
+    expect((record.config as Ar360Config).objects.map((o) => o.height)).toEqual([
+      -0.5, 0.17, 2, 1.5,
+    ]);
+    // ほかの並べ方からは、いままでどおり省ける
+    const ring = projectRecord({
+      config: { ...spiral, layout: { type: 'ring', distance: 5 } },
+      uploads: editUploads,
+    });
+    const none = manual([undefined, undefined, undefined, undefined]);
+    expect((await setConfig(ring, SET_AR_CONFIG, none, publish)).ok).toBe(true);
   });
 });

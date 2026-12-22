@@ -410,9 +410,9 @@ export const TOOLS: BetaTool[] = [
         layout: {
           type: 'object',
           description:
-            '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+            '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ spiral（らせん。1 つ目を正面の低い所に置き、書いた順に右へ一周しながら高い所へ昇る。年表・成長の記録・手順・物語など順番のある内容に向く。height を書いた物はその高さになるので、昇らせるなら書かない）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
           properties: {
-            type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'manual'] },
+            type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'spiral', 'manual'] },
             distance: { type: 'number' },
             width: { type: 'number' },
             seed: { type: 'integer' },

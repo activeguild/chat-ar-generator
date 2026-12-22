@@ -529,6 +529,18 @@ export function captionBand(width, height, measure) {
   return { height: Math.round(base * CAPTION_BAND), fontSize: base * Math.min(1, fit) };
 }
 
+const NEAR_FOUND = 1.6;
+const APPROACH = 0.3; // 始めから近い物が、歩かないうちに見つかるのを防ぐ
+
+/**
+ * 「歩いて近づく」で、物の所まで来たか。startDist は体験を始めた所からの水平の距離（m）。
+ * 歩いても体験する人の高さは変わらないので、高さは見ない（見ると、高い物は真下まで来ても見つからない）
+ */
+export function hasWalkedUp(object, viewer, startDist) {
+  const d = Math.hypot(object.x - viewer.x, object.z - viewer.z);
+  return d < NEAR_FOUND && d < startDist - APPROACH;
+}
+
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
   // 体験中の画面の部品は設定で出さないことがあるため、無い部品への操作は何もしない
@@ -737,7 +749,7 @@ export function startAr360(THREE, config) {
         spin: 0,
         bounce: 0,
         found: false,
-        startDist: Math.hypot(place.distance, place.height),
+        startDist: place.distance,
         freq: SCALE[i % SCALE.length],
         nextChime: firstChime(i),
         panner: null,
@@ -799,8 +811,6 @@ export function startAr360(THREE, config) {
   // ---------- 歩いて近づく（歩数を数えて、向いている方へ進む） ----------
   const STEP_LEN = 0.6;
   const MAX_DIST = Math.max(...config.placements.map((p) => p.distance)) + 4;
-  const NEAR_FOUND = 1.6;
-  const APPROACH = 0.3; // 上下に揺れる分（0.15 m）より大きく近づいたときだけ「近づいた」とする
   function stepForward(len) {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     fwd.y = 0;
@@ -1878,8 +1888,8 @@ export function startAr360(THREE, config) {
       if (features.walking) {
         for (const o of items) {
           if (o.found || !o.holder.visible) continue;
-          const d = o.mesh.getWorldPosition(tmpV).distanceTo(camera.position);
-          if (d < NEAR_FOUND && d < o.startDist - APPROACH) markFound(o);
+          const at = o.mesh.getWorldPosition(tmpV);
+          if (hasWalkedUp(at, camera.position, o.startDist)) markFound(o);
         }
       }
       updateGaze(dt);
