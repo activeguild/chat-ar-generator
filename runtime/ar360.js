@@ -323,6 +323,86 @@ function drawSea(g, W, H, bg) {
   g.restore();
 }
 
+// 街並み（docs/specs/city-background.md）。奥の列は高くまばらに、手前の列は低く明るくする。大きさは度
+const CITY_ROWS = [
+  { row: 'far', seed: 5167, width: [2.5, 5.5], height: [6, 17], antenna: 0.25 },
+  { row: 'near', seed: 8821, width: [3, 6.5], height: [2, 7.5], antenna: 0 },
+];
+
+// ビル 1 棟の窓。窓の大きさと間隔は画素（W が 2048 のとき、窓 1 つが約 0.4 度）
+function cityWindows(rnd, x, y, w, h) {
+  const SIZE = 2;
+  const STEP = 5;
+  const MARGIN = 3;
+  // 明かりの付いている割合をビルごとに変える（どのビルも同じだと、模様に見える）
+  const rate = 0.15 + rnd() * 0.45;
+  const windows = [];
+  for (let wy = y + MARGIN; wy + SIZE < y + h; wy += STEP) {
+    for (let wx = x + MARGIN; wx + SIZE < x + w; wx += STEP) {
+      const on = rnd() < rate;
+      const alpha = 0.4 + rnd() * 0.6;
+      if (on) windows.push({ x: wx, y: wy, w: SIZE, h: SIZE, alpha });
+    }
+  }
+  return windows;
+}
+
+/**
+ * 街並みのビル（奥の列、手前の列の順）。W×H の正距円筒の絵の中の四角（画素）で返す。
+ * 幅の合計を絵の幅にぴったり合わせ、左右の端をまたぐビルを作らない（つなぎ目に切れ目が出ないように）
+ */
+export function cityBuildings(W, H) {
+  const perDeg = H / 180;
+  const px = (deg) => Math.round(deg * perDeg);
+  return CITY_ROWS.flatMap(({ row, seed, width, height, antenna }) => {
+    const rnd = seededRandom(seed);
+    const between = ([min, max], t) => min + (max - min) * t;
+    const buildings = [];
+    for (let x = 0; x < W; ) {
+      let w = px(between(width, rnd()));
+      // 残りが 1 棟に足りなければ、最後のビルを広げて端に合わせる
+      if (W - x - w < px(width[0])) w = W - x;
+      // 高いビルの集まる方角と、低い方角を作る
+      const center = 0.5 + 0.5 * Math.sin(((x + w / 2) / W) * Math.PI * 2 * 3 + seed);
+      const h = px(between(height, rnd() * (0.45 + 0.55 * center)));
+      const y = H / 2 - h;
+      const tops = [];
+      if (rnd() < 0.4) {
+        const tw = Math.round(w * (0.35 + rnd() * 0.3));
+        const th = px(0.7);
+        tops.push({ x: x + Math.round((w - tw) * rnd()), y: y - th, w: tw, h: th });
+      }
+      if (rnd() < antenna) {
+        const th = px(2.5);
+        tops.push({ x: x + Math.round(w / 2), y: y - th, w: 2, h: th });
+      }
+      buildings.push({ row, x, y, w, h, tops, windows: cityWindows(rnd, x, y, w, h) });
+      x += w;
+    }
+    return buildings;
+  });
+}
+
+function drawCity(g, W, H, bg) {
+  const { color, windowColor } = bg.skyline;
+  g.save();
+  for (const { row, tops, windows, ...wall } of cityBuildings(W, H)) {
+    const far = row === 'far';
+    const fill = (style, alpha, { x, y, w, h }) => {
+      g.fillStyle = style;
+      g.globalAlpha = alpha;
+      g.fillRect(x, y, w, h);
+    };
+    for (const part of [wall, ...tops]) {
+      fill(color, 1, part);
+      // 奥の列は空気でかすみ、空の地平線の色に近づく（手前の列と見分けられる）
+      if (far) fill(bg.sky.horizon, 0.25, part);
+    }
+    for (const w of windows) fill(windowColor, w.alpha * (far ? 0.6 : 1), w);
+  }
+  g.restore();
+}
+
 // 方向性から作る 360 度背景（正距円筒図法、横:縦 = 2:1）
 function drawProceduralPano(bg) {
   const W = 2048;
@@ -374,8 +454,11 @@ function drawProceduralPano(bg) {
     }
   }
 
-  // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・254）
+  // 雲は星・太陽・月・虹の手前、山並み・街並みの奥（決定 193・254）
   if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
+
+  const city = bg.skyline?.type === 'city';
+  if (city) drawCity(g, W, H, bg);
 
   if (bg.water?.type === 'sea') {
     drawSea(g, W, H, bg);
@@ -401,8 +484,10 @@ function drawProceduralPano(bg) {
     g.lineTo(W, H / 2 + 2);
     g.fill();
   };
-  ridge(34, 1, bg.mountains.far);
-  ridge(18, 4, bg.mountains.near);
+  if (!city) {
+    ridge(34, 1, bg.mountains.far);
+    ridge(18, 4, bg.mountains.near);
+  }
 
   g.fillStyle = bg.ground;
   g.fillRect(0, H / 2, W, H / 2);

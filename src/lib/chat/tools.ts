@@ -273,7 +273,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -328,11 +328,22 @@ export const TOOLS: BetaTool[] = [
             water: {
               type: 'object',
               description:
-                '海（自動生成の背景のときだけ書ける）。type は none 海なし（山並みと地面） / sea 海（山並み・地面・地面の線は描かれず、水平線まで海になる。波は動かない。太陽・月が出ていれば、その下の海に光が映る）。sea は color（海の色）と waveColor（波の色。海より明るい色）が必須',
+                '海（自動生成の背景のときだけ書ける）。type は none 海なし（地面） / sea 海（山並み・地面・地面の線は描かれず、水平線まで海になる。波は動かない。太陽・月が出ていれば、その下の海に光が映る）。sea は color（海の色）と waveColor（波の色。海より明るい色）が必須',
               properties: {
                 type: { type: 'string', enum: ['none', 'sea'] },
                 color,
                 waveColor: color,
+              },
+              required: ['type'],
+            },
+            skyline: {
+              type: 'object',
+              description:
+                '街並み（自動生成の背景のときだけ書ける）。type は none 街並みなし（山並み。海なら水平線だけ） / city 街並み（山並みの代わりに、窓に明かりの付いたビルがどの方角にも並ぶ。動かない。地面・海の両方と組み合わせられる）。city は color（ビルの色）と windowColor（窓の明かりの色。ビルより明るい色）が必須',
+              properties: {
+                type: { type: 'string', enum: ['none', 'city'] },
+                color,
+                windowColor: color,
               },
               required: ['type'],
             },
