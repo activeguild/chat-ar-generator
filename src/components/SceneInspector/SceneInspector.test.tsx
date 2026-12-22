@@ -502,6 +502,7 @@ describe('SceneInspector', () => {
     ['bubbles', ['#BDEBFF', '#FFD1F0', '#FFFFFF']],
     ['hearts', ['#FF5C8A', '#FF9EBB']],
     ['leaves', ['#D9452B', '#F2994A', '#C9A227']],
+    ['notes', ['#FFFFFF', '#FFD54A', '#7FD6FF']],
   ])(
     '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
     async (type, colors) => {
@@ -526,6 +527,7 @@ describe('SceneInspector', () => {
       'シャボン玉',
       'ハート',
       '落ち葉',
+      '音符',
     ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');

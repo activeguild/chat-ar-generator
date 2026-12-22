@@ -62,7 +62,7 @@ describe('parseAr360Config', () => {
     expect(parseAr360Config(config)).toEqual({ ok: true, config });
   });
 
-  it('形は 13 種類（基本形状 9 種類と平たい形 4 種類。R5・決定 143・186）', () => {
+  it('形は 16 種類（基本形状 9 種類と平たい形 7 種類。R5・決定 143・186・204・216）', () => {
     expect(OBJECT_SHAPES).toEqual([
       'torusKnot',
       'icosahedron',
@@ -77,10 +77,13 @@ describe('parseAr360Config', () => {
       'star',
       'crescent',
       'gem',
+      'coin',
+      'flower',
+      'arrow',
     ]);
   });
 
-  it.each(['heart', 'star', 'crescent', 'gem'])(
+  it.each(['heart', 'star', 'crescent', 'gem', 'coin', 'flower', 'arrow'])(
     '平たい形 %s のオブジェクトを受け付ける',
     (shape) => {
       const config = { ...valid, objects: [{ shape, color: '#FF6FA8', label: '' }] };
@@ -91,11 +94,13 @@ describe('parseAr360Config', () => {
   it('定義の無い形は、直し方の分かる誤りで断る', () => {
     const result = parseAr360Config({
       ...valid,
-      objects: [{ shape: 'moon', color: '#FFFFFF', label: '' }],
+      objects: [{ shape: 'medal', color: '#FFFFFF', label: '' }],
     });
     expect(result.ok).toBe(false);
     expect(result.ok ? [] : result.errors).toEqual([
-      expect.stringMatching(/^objects\.0\.shape: .*heart.*star.*crescent.*gem/),
+      expect.stringMatching(
+        /^objects\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow/,
+      ),
     ]);
   });
 
@@ -599,7 +604,7 @@ describe('周囲の演出（R25）', () => {
     features: { ...valid.features, ambient },
   });
 
-  it.each(['snow', 'petals', 'confetti', 'sparkle', 'bubbles', 'hearts', 'leaves'])(
+  it.each(['snow', 'petals', 'confetti', 'sparkle', 'bubbles', 'hearts', 'leaves', 'notes'])(
     '種類 %s を受け付ける',
     (type) => {
       const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
@@ -897,6 +902,33 @@ describe('LP の注意書き（R13・決定 188）', () => {
       },
     };
     expect(parseAr360Config(extra).ok).toBe(false);
+  });
+});
+
+describe('LP の区切り線（R13・決定 206）', () => {
+  const withDivider = (divider: unknown) => ({
+    ...valid,
+    lp: {
+      ...valid.lp,
+      blocks: [
+        { type: 'heading', text: '見出し', size: 'large' },
+        divider,
+        { type: 'button', text: '始める' },
+      ],
+    },
+  });
+
+  it('項目の無い区切り線を、部品の間に置ける', () => {
+    const config = withDivider({ type: 'divider' });
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
+
+  it('項目を書いた区切り線は断る', () => {
+    const result = parseAr360Config(withDivider({ type: 'divider', text: 'x' }));
+    expect(result.ok).toBe(false);
+    expect(result.ok ? [] : result.errors).toEqual([
+      expect.stringMatching(/^lp\.blocks\.1: .*text/),
+    ]);
   });
 });
 

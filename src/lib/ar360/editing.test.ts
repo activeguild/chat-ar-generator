@@ -225,6 +225,8 @@ describe('LP の部品', () => {
     expect(newBlock('spacer', uploads)).toEqual({ type: 'spacer', size: 'medium' });
     // 注意書きは文と同じく仮の文言で足す（決定 190）
     expect(newBlock('note', uploads)).toEqual({ type: 'note', text: '注意書き' });
+    // 区切り線は項目を持たない（決定 207）
+    expect(newBlock('divider', uploads)).toEqual({ type: 'divider' });
     const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
     // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
     expect(newBlock('image', small)).toEqual({
@@ -733,6 +735,12 @@ describe('setBlockText / setBlockItems', () => {
     expect(setBlockText(withList, 4, 'x')).toBe(withList);
     expect(setBlockText(withList, 6, 'x')).toBe(withList);
     expect(setBlockText(withList, -1, 'x')).toBe(withList);
+    // 区切り線もキャンバスで文字を書き換える対象にしない（決定 207）
+    const withDivider = {
+      ...withList,
+      lp: { ...withList.lp, blocks: [{ type: 'divider' as const }] },
+    };
+    expect(setBlockText(withDivider, 0, 'x')).toBe(withDivider);
   });
 
   it('箇条書きの行を書き換え、箇条書きでなければ同じ設定を返す', () => {
