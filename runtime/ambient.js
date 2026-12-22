@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -19,6 +19,7 @@ const COUNTS = {
   leaves: { few: 60, normal: 120, many: 240 },
   notes: { few: 50, normal: 100, many: 200 },
   stars: { few: 60, normal: 120, many: 240 },
+  rain: { few: 300, normal: 600, many: 1200 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -32,6 +33,8 @@ const MOTION = {
   leaves: { fall: [0.4, 0.75], sway: 0.7, spin: 2.2 },
   notes: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
   stars: { fall: [0.1, 0.25], sway: 0.3, spin: 0 },
+  // 雨は揺れずにまっすぐ速く降る（決定 250）
+  rain: { fall: [5, 7], sway: 0, spin: 0 },
 };
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
@@ -42,6 +45,7 @@ const POINT_SIZES = {
   hearts: 0.3,
   notes: 0.32,
   stars: 0.3,
+  rain: 0.5,
 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
 // （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
@@ -184,7 +188,38 @@ function starTexture(THREE) {
   return new THREE.CanvasTexture(c);
 }
 
+// 雨: 縦に長い細い筋。下ほど濃くして、落ちる向きが分かるようにする（決定 249）。
+// 点は画面に正対するので、見上げても見下ろしても筋は画面の縦のまま
+function rainTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  // 横は中心ほど濃く、幅 16px（4 分の 1）までぼかす。細い帯だと、粒が 10px ほどに小さく写ったときに
+  // 1 画素ごとに取る絵の位置が帯の両側の透明な所に落ち、落ちるにつれて消えたり出たりする
+  const across = g.createLinearGradient(24, 0, 40, 0);
+  across.addColorStop(0, 'rgba(255,255,255,0)');
+  across.addColorStop(0.5, 'rgba(255,255,255,1)');
+  across.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = across;
+  g.fillRect(24, 2, 16, 60);
+  // 縦は下ほど濃く（落ちる向きが分かるように）。上で描いた帯に、上ほど薄くなる透明度を掛ける
+  g.globalCompositeOperation = 'destination-in';
+  const along = g.createLinearGradient(0, 2, 0, 62);
+  along.addColorStop(0, 'rgba(255,255,255,0)');
+  along.addColorStop(1, 'rgba(255,255,255,0.95)');
+  g.fillStyle = along;
+  g.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(c);
+  // 縮小用の画像（ミップマップ）を使うと、遠くの粒や小さく写る画面（編集画面・画像トラッキング）で
+  // 筋が周りの透明な画素と平均されて薄くなるので、使わない
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  return texture;
+}
+
 const POINT_TEXTURES = {
+  rain: rainTexture,
   snow: dotTexture,
   sparkle: dotTexture,
   bubbles: bubbleTexture,

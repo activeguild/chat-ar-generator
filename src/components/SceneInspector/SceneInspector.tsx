@@ -83,6 +83,7 @@ const AMBIENTS = [
   { value: 'leaves', label: '落ち葉' },
   { value: 'notes', label: '音符' },
   { value: 'stars', label: '星' },
+  { value: 'rain', label: '雨' },
 ] as const;
 
 const AMOUNTS = [
@@ -241,17 +242,18 @@ export function SceneInspector({
                 onChange={(stars) => setSky({ stars })}
               />
               <SelectField
-                label="太陽・月"
+                label="太陽・月・虹"
                 value={background.celestial}
                 options={[
                   { value: 'sun', label: '太陽' },
                   { value: 'moon', label: '月' },
+                  { value: 'rainbow', label: '虹' },
                   { value: 'none', label: '出さない' },
                 ]}
                 onChange={(celestial) => setSky({ celestial })}
               />
               <NumberField
-                label="太陽・月の方角（0〜359 度）"
+                label="太陽・月・虹の方角（0〜359 度）"
                 value={background.celestialAzimuth}
                 min={0}
                 max={359}

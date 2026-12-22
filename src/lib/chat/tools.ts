@@ -168,7 +168,7 @@ const AMBIENT_SCHEMA = {
       type: 'string',
       enum: ['none', ...AMBIENT_TYPES],
       description:
-        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星',
+        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨',
     },
     colors: {
       type: 'array',
@@ -297,10 +297,15 @@ export const TOOLS: BetaTool[] = [
               properties: { top: color, middle: color, horizon: color },
             },
             stars: { type: 'integer', description: '星の数（0〜800）' },
-            celestial: { type: 'string', enum: ['sun', 'moon', 'none'] },
+            celestial: {
+              type: 'string',
+              enum: ['sun', 'moon', 'rainbow', 'none'],
+              description: 'sun 太陽 / moon 月 / rainbow 虹（7 色の半円。空にかかる） / none なし',
+            },
             celestialAzimuth: {
               type: 'number',
-              description: '太陽や月の方角（度、0 以上 360 未満。0 が正面、90 が右）',
+              description:
+                '太陽・月・虹の方角（度、0 以上 360 未満。0 が正面、90 が右）。虹はいちばん高い所の方角',
             },
             mountains: {
               type: 'object',

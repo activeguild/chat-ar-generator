@@ -37,7 +37,7 @@ const ProceduralBackground = z
     type: z.literal('procedural'),
     sky: z.object({ top: Color, middle: Color, horizon: Color }).strict(),
     stars: z.number().int().min(0).max(800),
-    celestial: z.enum(['sun', 'moon', 'none']),
+    celestial: z.enum(['sun', 'moon', 'rainbow', 'none']),
     celestialAzimuth: z.number().min(0).lt(360),
     mountains: z.object({ far: Color, near: Color }).strict(),
     ground: Color,
@@ -133,6 +133,7 @@ export const AMBIENT_TYPES = [
   'leaves',
   'notes',
   'stars',
+  'rain',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 

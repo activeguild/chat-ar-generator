@@ -204,6 +204,8 @@ describe('parseAr360Config', () => {
     ['方角 -1', { celestialAzimuth: -1 }, false],
     ['太陽', { celestial: 'sun' }, true],
     ['なし', { celestial: 'none' }, true],
+    ['虹', { celestial: 'rainbow' }, true],
+    ['未知の虹', { celestial: 'rainbows' }, false],
     ['未知の天体', { celestial: 'planet' }, false],
     ['地面の色が不正', { ground: 'blue' }, false],
   ])('背景の%s', (_name, patch, ok) => {
@@ -614,6 +616,7 @@ describe('周囲の演出（R25）', () => {
     'leaves',
     'notes',
     'stars',
+    'rain',
   ])('種類 %s を受け付ける', (type) => {
     const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
     expect(parseAr360Config(withAmbient(ambient))).toEqual({
@@ -662,7 +665,7 @@ describe('周囲の演出（R25）', () => {
   });
 
   it.each([
-    ['種類', { type: 'rain', colors: ['#FFFFFF'], amount: 'few' }],
+    ['種類', { type: 'fog', colors: ['#FFFFFF'], amount: 'few' }],
     ['量', { type: 'snow', colors: ['#FFFFFF'], amount: 'lots' }],
   ])('定義の無い%sは断る', (_name, ambient) => {
     const result = parseAr360Config(withAmbient(ambient));

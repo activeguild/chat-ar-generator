@@ -91,6 +91,53 @@ function drawClouds(g, W, H, clouds) {
   g.restore();
 }
 
+// 虹の帯の色（外側から）と、いちばん外の帯の半径（度）・帯 1 本の幅（度）（決定 254）
+const RAINBOW_COLORS = [
+  '#FF4040',
+  '#FF9A3C',
+  '#FFE14D',
+  '#5CD65C',
+  '#4DA6FF',
+  '#5C5CE0',
+  '#A35CE0',
+];
+const RAINBOW_RADIUS = 42;
+const RAINBOW_BAND = 1;
+
+// 虹（決定 254）。方角 cx の地平線を中心とした球面上の円を、方角ごとの高さを計算して正距円筒の絵に描く
+// （絵の上で円を描くと、空では横に潰れて見える）。帯を別のキャンバスに描いてから、まとめて不透明度 0.35 で重ねる
+// （帯の境目が重なって濃い線にならないように）
+function drawRainbow(g, W, H, cx) {
+  const layer = document.createElement('canvas');
+  layer.width = W;
+  layer.height = H;
+  const lg = layer.getContext('2d');
+  const perDeg = H / 180;
+  lg.lineWidth = RAINBOW_BAND * perDeg + 0.5;
+  RAINBOW_COLORS.forEach((color, i) => {
+    const r = (RAINBOW_RADIUS - (i + 0.5) * RAINBOW_BAND) * (Math.PI / 180);
+    lg.strokeStyle = color;
+    // 画像の左右の端をまたぐときは、反対の端にも描いてつなげる
+    for (const ox of [-W, 0, W]) {
+      lg.beginPath();
+      for (let k = 0; k <= 90; k++) {
+        const a = -r + (2 * r * k) / 90;
+        // 球面の円: cos(半径) = cos(高さ) × cos(方角の差)
+        const e = Math.acos(Math.min(1, Math.cos(r) / Math.cos(a)));
+        const x = cx + ox + (a / (Math.PI * 2)) * W;
+        const y = H / 2 - (e / Math.PI) * H;
+        if (k === 0) lg.moveTo(x, y);
+        else lg.lineTo(x, y);
+      }
+      lg.stroke();
+    }
+  });
+  g.save();
+  g.globalAlpha = 0.35;
+  g.drawImage(layer, 0, 0);
+  g.restore();
+}
+
 // 方向性から作る 360 度背景（正距円筒図法、横:縦 = 2:1）
 function drawProceduralPano(bg) {
   const W = 2048;
@@ -120,7 +167,9 @@ function drawProceduralPano(bg) {
     // 画像の中央（x = W/2）が正面になるよう球を回しているため、方角 0 度は中央
     const sx = ((((bg.celestialAzimuth / 360 + 0.5) % 1) + 1) % 1) * W;
     const sy = H * 0.3;
-    if (bg.celestial === 'sun') {
+    if (bg.celestial === 'rainbow') {
+      drawRainbow(g, W, H, sx);
+    } else if (bg.celestial === 'sun') {
       const glow = g.createRadialGradient(sx, sy, 10, sx, sy, 160);
       glow.addColorStop(0, 'rgba(255,236,190,1)');
       glow.addColorStop(0.25, 'rgba(255,200,140,0.6)');
@@ -140,7 +189,7 @@ function drawProceduralPano(bg) {
     }
   }
 
-  // 雲は星・太陽・月の手前、山並みの奥（決定 193）
+  // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・254）
   if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
 
   const ridge = (amp, phase, color) => {

@@ -259,6 +259,7 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       leaves: ['#D9452B', '#F2994A', '#C9A227'],
       notes: ['#FFFFFF', '#FFD54A', '#7FD6FF'],
       stars: ['#FFD84D', '#FFFFFF'],
+      rain: ['#C8D8E8'],
     });
   });
 });
