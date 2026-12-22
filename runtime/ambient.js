@@ -35,8 +35,9 @@ const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
 // （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
 const GLOWING = ['sparkle'];
-// 縁のはっきりした形の点
-const SOLID_POINTS = ['hearts'];
+// 縁のはっきりした形の点と、奥行きに書く濃さのしきい値（alphaTest）。シャボン玉は縁の輪と照りだけを書き、
+// ほぼ透明な中は捨てる（手前の玉越しに奥の玉が見える）。遠くの小さな玉は縮小で輪が薄まるので、しきい値を低くする
+const SOLID_POINTS = { hearts: 0.5, bubbles: 0.2 };
 
 const between = (min, max) => min + Math.random() * (max - min);
 
@@ -177,10 +178,10 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
       map: texture,
       vertexColors: true,
       transparent: true,
-      // 点は並べ替えずに番号の順で描くので、縁のはっきりした形（ハート）は奥の粒が手前の粒に重なって見える。
-      // 形の内側だけを奥行きに書いて前後を正す（ぼかした丸の雪・きらめき・シャボン玉は重なっても目立たない）
-      ...(SOLID_POINTS.includes(type)
-        ? { alphaTest: 0.5, depthWrite: true }
+      // 点は並べ替えずに番号の順で描くので、縁のはっきりした形（ハート・シャボン玉の輪）は奥の粒が手前の粒に重なって見える。
+      // 形の濃い所だけを奥行きに書いて前後を正す（ぼかした丸の雪と、光らせるきらめきは重なっても目立たない）
+      ...(SOLID_POINTS[type]
+        ? { alphaTest: SOLID_POINTS[type], depthWrite: true }
         : { depthWrite: false }),
       blending: GLOWING.includes(type) ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
