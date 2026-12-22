@@ -222,6 +222,24 @@ describe('renderAr360Page の LP', () => {
     );
   });
 
+  it('回る物があるときの操作説明は、タップで見つけることを書く（回る物は見つめても見つからない）', () => {
+    const base = config.objects[0] as Ar360Config['objects'][number];
+    const orbiting = { ...base, orbit: 'slow' as const };
+    const text = (patch: Partial<Ar360Config>) =>
+      render(patch).querySelector('#start .small')?.textContent;
+    const some = text({ objects: [base, orbiting] });
+    expect(some).toContain(
+      'タップすると「見つけた」になります。周りを回っている物は、タップで見つけます。パソコンや',
+    );
+    expect(some).toContain('画面中央の照準で見つめ続けるか');
+    const all = text({ objects: [orbiting, orbiting] });
+    expect(all).toContain(
+      '「許可」を選んでください。周りを回っている物をタップすると「見つけた」になります。パソコンや',
+    );
+    expect(all).not.toContain('見つめ');
+    expect(text({ objects: [orbiting], features: NO_FEATURES })).not.toContain('見つけ');
+  });
+
   it('文言の HTML は実行せず、記号は文字参照にする', () => {
     const html = renderAr360Page({
       ...config,

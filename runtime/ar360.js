@@ -10,6 +10,9 @@ const BASE_FOV = 60; // スマホカメラの縦画角に近い値
 const MIN_FOV = 30;
 const PITCH_LIMIT = 80 * DEG;
 
+// 体験する人の周りを 1 周する秒数。自分が回って追うので、画像トラッキングの中心の周りを回る動きより遅くする
+const ORBIT_SECONDS = { slow: 120, normal: 60, fast: 30 };
+
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
   icosahedron: (T) => new T.IcosahedronGeometry(0.55, 0),
@@ -428,6 +431,12 @@ export function startAr360(THREE, config) {
         labelY,
         phase: i * 0.8,
         rotates: spec.spin !== false,
+        // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
+        orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
+        startDeg: deg,
+        startTurn: holder.rotation.y,
+        distance: place.distance,
+        size: place.scale,
         spin: 0,
         bounce: 0,
         found: false,
@@ -701,7 +710,9 @@ export function startAr360(THREE, config) {
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
     // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
     const { clientX: x, clientY: y } = e;
-    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked };
+    // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
+    const aimed = editor ? null : aimAt(x, y);
+    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -778,7 +789,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const item = down.item;
+    const { item, aimed } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -789,7 +800,7 @@ export function startAr360(THREE, config) {
       }
       return;
     }
-    if (moved < 8) tap(e.clientX, e.clientY);
+    if (moved < 8) tap(e.clientX, e.clientY, aimed);
     else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
@@ -890,6 +901,31 @@ export function startAr360(THREE, config) {
     const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
     return hit ? hit.object.userData.index : null;
   }
+  // 触れた所の物。回る物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
+  // 形に当たらなくても、中心から TOUCH_PX か形の見かけの半径（形はおよそ 1 m × 倍率）の内側なら触れたことにする
+  const TOUCH_PX = 24;
+  function aimAt(x, y) {
+    const exact = pick(x, y);
+    if (exact !== null) return exact;
+    const pxPerRadian = window.innerHeight / 2 / Math.tan((camera.fov / 2) * DEG);
+    let nearest = null;
+    let best = Number.POSITIVE_INFINITY;
+    items.forEach((o, i) => {
+      if (!o.orbitSpeed) return;
+      o.mesh.getWorldPosition(tmpV);
+      const radius = ((0.5 * o.size) / tmpV.distanceTo(camera.position)) * pxPerRadian;
+      tmpV.project(camera);
+      if (tmpV.z >= 1) return;
+      const px = ((tmpV.x + 1) / 2) * window.innerWidth;
+      const py = ((1 - tmpV.y) / 2) * window.innerHeight;
+      const off = Math.hypot(px - x, py - y);
+      if (off <= Math.max(TOUCH_PX, radius) && off < best) {
+        best = off;
+        nearest = i;
+      }
+    });
+    return nearest;
+  }
   // 指の先の方角へ、同じ水平の距離のまま動かす（高さは見上げ・見下ろしの角度から決める）
   function dragItem(index, x, y) {
     rayAt(x, y);
@@ -916,15 +952,14 @@ export function startAr360(THREE, config) {
     if (notify) tellEditor({ type: 'select', index });
   }
 
-  function tap(x, y) {
-    rayAt(x, y);
-    const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
-    if (!hit) {
+  function tap(x, y, aimed) {
+    if (aimed === null) {
+      rayAt(x, y);
       const d = ray.ray.direction;
       if (features.fireworks && d.y > 0.12) launchFirework(d.clone().normalize());
       return;
     }
-    const o = items[hit.object.userData.index];
+    const o = items[aimed];
     o.spin = 10;
     o.bounce = 1;
     markFound(o);
@@ -1282,6 +1317,8 @@ export function startAr360(THREE, config) {
     let best = null;
     let bd = 0.22;
     for (const o of items) {
+      // 回る物は、何もしなくても照準を通り過ぎるので、見つめる判定の相手にしない（押して見つける）
+      if (o.orbitSpeed) continue;
       v.setFromMatrixPosition(o.mesh.matrixWorld).project(camera);
       if (v.z >= 1) continue;
       const d = Math.hypot(v.x * camera.aspect, v.y);
@@ -1372,6 +1409,17 @@ export function startAr360(THREE, config) {
     tg.fill();
   }
 
+  // 体験する人の周りを回す。始めに向けていた面を中心へ向け続ける（向きを固定すると、横へ回った板が薄く見える）。
+  // o.deg は方角の目盛りの印にも使う
+  function orbitItem(o, t) {
+    const moved = (o.orbitSpeed * t) % 360;
+    o.deg = o.startDeg + moved;
+    const rad = o.deg * DEG;
+    o.holder.position.x = Math.sin(rad) * o.distance;
+    o.holder.position.z = -Math.cos(rad) * o.distance;
+    o.holder.rotation.y = o.startTurn - moved * DEG;
+  }
+
   // ---------- 描画ループ ----------
   let last = performance.now();
   let elapsed = 0;
@@ -1396,6 +1444,7 @@ export function startAr360(THREE, config) {
     updateWalk(dt);
 
     for (const o of items) {
+      if (o.orbitSpeed) orbitItem(o, t);
       if (o.rotates) {
         o.mesh.rotation.y += dt * (0.6 + o.spin);
         o.mesh.rotation.x += dt * 0.25;

@@ -24,6 +24,9 @@ export const OBJECT_SHAPES = [
 export const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 export const Color = z.string().regex(HEX_COLOR, '#RRGGBB の形にしてください');
 
+/** オブジェクトが体験する人の周りを回る速さ。1 周の秒数は runtime/ar360.js の ORBIT_SECONDS */
+export const OBJECT_ORBITS = ['slow', 'normal', 'fast'] as const;
+
 /** 自動生成の背景の雲（R28）。周囲の演出と同じく「なし」を明示できる形にする（決定 192） */
 export const CLOUD_AMOUNTS = ['few', 'normal', 'many'] as const;
 
@@ -211,6 +214,7 @@ export const Ar360ConfigSchema = z
             spin: z.boolean().optional(),
             // 光らせる（発光と光の輪）。この項目より前に作った設定には無く、光らせないとみなす
             glow: z.boolean().optional(),
+            orbit: z.enum(OBJECT_ORBITS).optional(),
           })
           .strict(),
       )

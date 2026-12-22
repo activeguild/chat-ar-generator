@@ -52,6 +52,21 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('360 度の進め方に、周りを回る動きの意味・重なりの注意・毎回書くことを含む', () => {
+    // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain('orbit（体験する人の周りを正面から右へ回り続ける');
+    expect(section).toContain('見つけるゲームの動く的');
+    expect(section).toContain('並べ方で決まる位置から始まり、距離・高さは変わらない');
+    expect(section).toContain('回る物は見つめても見つからない（押して見つける）');
+    expect(section).toContain('slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周');
+    expect(section).toContain('height か distance を変える');
+    expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
+  });
+
   it('set_ar_config の撮影ボタン（ui.photo）は場所を選べ、省いても前の値が残ると伝える（R26・決定 156）', () => {
     const tool = TOOLS[1];
     const schema = tool?.input_schema as unknown as {
@@ -317,6 +332,12 @@ describe('TOOLS', () => {
                     type: 'boolean',
                     description:
                       '光らせるか（既定 false）。true なら自分の色で強く光り、周りに同じ色の光の輪が出る。夜・暗い背景の物や、見つけるゲームで目立たせたい物に使う。書き直すときに省くと光らなくなるので、光らせていた物には書き続ける',
+                  },
+                  orbit: {
+                    type: 'string',
+                    enum: ['slow', 'normal', 'fast'],
+                    description:
+                      '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。回る物は見つめても見つからない（押して見つける）。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
                   },
                 },
                 required: ['shape', 'color', 'label'],

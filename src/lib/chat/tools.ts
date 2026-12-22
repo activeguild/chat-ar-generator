@@ -4,6 +4,7 @@ import {
   AMBIENT_AMOUNTS,
   AMBIENT_TYPES,
   CLOUD_AMOUNTS,
+  OBJECT_ORBITS,
   OBJECT_SHAPES,
   PRESET_IDS,
 } from '../ar360/config';
@@ -373,6 +374,12 @@ export const TOOLS: BetaTool[] = [
                 type: 'boolean',
                 description:
                   '光らせるか（既定 false）。true なら自分の色で強く光り、周りに同じ色の光の輪が出る。夜・暗い背景の物や、見つけるゲームで目立たせたい物に使う。書き直すときに省くと光らなくなるので、光らせていた物には書き続ける',
+              },
+              orbit: {
+                type: 'string',
+                enum: [...OBJECT_ORBITS],
+                description:
+                  '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。回る物は見つめても見つからない（押して見つける）。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
               },
             },
             required: ['shape', 'color', 'label'],
