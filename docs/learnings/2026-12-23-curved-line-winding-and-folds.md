@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-済: `src/lib/ar/shapes.test.ts` の `flippedFaces`（クリスマスツリーとだるまで使う。次に面を自前で組む形にも使う）
+済: `src/lib/ar/shapes.test.ts` の flippedFaces 関数（クリスマスツリーとだるまで使う。次に面を自前で組む形にも使う）
