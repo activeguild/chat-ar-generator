@@ -274,7 +274,7 @@ describe('setConfig（set_ar_config で並べ方を変えたときの高さ）',
     expect(text).not.toContain('height');
   });
 
-  it('外した後は −1 m から 1.5 m へ昇り、同じ並べ方のまま書いた高さはその物だけに効く', async () => {
+  it('外した後は −0.5 m から 1.5 m へ昇り、同じ並べ方のまま書いた高さはその物だけに効く', async () => {
     const four = editConfig.objects.map((o) => ({ ...o, height: 0 }));
     const record = projectRecord({
       config: {
@@ -298,10 +298,10 @@ describe('setConfig（set_ar_config で並べ方を変えたときの高さ）',
     expect((record.config as Ar360Config).layout.type).toBe('manual');
     const retried = await setConfig(record, SET_AR_CONFIG, spiral, async () => {});
     expect(retried.text).toContain(NOTICE);
-    expect(heights()).toEqual([-1, -0.17, 0.67, 1.5]);
+    expect(heights()).toEqual([-0.5, 0.17, 0.83, 1.5]);
 
     const one = four.map(({ height: _h, ...o }, i) => (i === 1 ? { ...o, height: 1 } : o));
     await setConfig(record, SET_AR_CONFIG, { ...spiral, objects: one }, async () => {});
-    expect(heights()).toEqual([-1, 1, 0.67, 1.5]);
+    expect(heights()).toEqual([-0.5, 1, 0.83, 1.5]);
   });
 });

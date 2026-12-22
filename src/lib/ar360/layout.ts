@@ -6,8 +6,9 @@ type Layout = Ar360Config['layout'];
 type ObjectSpec = Ar360Config['objects'][number];
 
 const FRONT_WIDTH = 60;
-// 上の端をこれより高くすると、見上げたときに形が自分のラベルに重なる（学び 2026-12-22-high-object-covers-own-label.md）
-const SPIRAL_BOTTOM = -1;
+// 上の端をこれより上げると、見上げたときに形が自分のラベルに重なり、
+// 下の端をこれより下げると、距離 1 m で 1 つ目が画面の下に外れる（学び 2026-12-22-high-object-covers-own-label.md）
+const SPIRAL_BOTTOM = -0.5;
 const SPIRAL_TOP = 1.5;
 const MANUAL_FALLBACK_DISTANCE = 5;
 
