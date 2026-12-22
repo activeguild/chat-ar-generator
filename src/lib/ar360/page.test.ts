@@ -417,7 +417,7 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       features: { ...config.features, completion: { type: 'message', heading, text } },
     });
 
-  it('全部見つけたときのカードを隠して置き、個数・見出し・文・「閉じる」をこの順に持つ', () => {
+  it('全部見つけたときのカードを隠して置き、個数・見出し・文・「もう一度遊ぶ」・「閉じる」をこの順に持つ', () => {
     const doc = withMessage('クリアおめでとう！', '受付でこの画面を見せると\n記念品がもらえます');
     const done = doc.getElementById('done');
     expect(done?.classList.contains('card')).toBe(true);
@@ -434,9 +434,12 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       ['P', 'done-count', '3つ全部見つけました'],
       ['H2', 'doneHeading', 'クリアおめでとう！'],
       ['P', 'done-text', '受付でこの画面を見せると\n記念品がもらえます'],
+      ['BUTTON', 'doneReplay', 'もう一度遊ぶ'],
       ['BUTTON', 'doneClose', '閉じる'],
     ]);
-    expect(doc.getElementById('doneClose')?.getAttribute('type')).toBe('button');
+    for (const id of ['doneReplay', 'doneClose']) {
+      expect(doc.getElementById(id)?.getAttribute('type')).toBe('button');
+    }
   });
 
   it('文が空なら文の段落は置かない', () => {
@@ -467,6 +470,7 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       expect(done?.hasAttribute('hidden')).toBe(false);
       expect(done?.innerHTML).toBe('<span>3つ全部見つけました</span>');
       expect(doc.getElementById('doneClose')).toBeNull();
+      expect(doc.getElementById('doneReplay')).toBeNull();
     }
   });
 });

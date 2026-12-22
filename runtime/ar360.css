@@ -524,10 +524,18 @@ body.photo-open #done.card {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-#doneClose {
+.done-box .row {
   margin-top: 4px;
+}
+#doneClose {
   background: var(--ink);
   color: var(--paper);
+}
+/* 景品の案内を読む前に押さないよう、「閉じる」より目立たせない */
+#doneReplay {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
   body.complete #done span,

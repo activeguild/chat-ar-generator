@@ -412,9 +412,12 @@ export function startAr360(THREE, config) {
     return s;
   }
 
+  // 視差効果を減らす設定と編集画面（物を選んで動かす）では、最初から全部出す
+  const enterStarts = reduceMotion || editor ? null : entranceStarts(config.placements);
+  const restEmissive = (glow) => (glow ? GLOW_EMISSIVE : 0.15);
+  const firstChime = (i) => 1.5 + i * 0.35;
+
   function buildObjects() {
-    // 視差効果を減らす設定と編集画面（物を選んで動かす）では、最初から全部出す
-    const starts = reduceMotion || editor ? null : entranceStarts(config.placements);
     config.objects.forEach((spec, i) => {
       const place = config.placements[i];
       const deg = place.azimuth;
@@ -433,7 +436,7 @@ export function startAr360(THREE, config) {
         roughness: 0.35,
         metalness: 0.1,
         emissive: color,
-        emissiveIntensity: glow ? GLOW_EMISSIVE : 0.15,
+        emissiveIntensity: restEmissive(glow),
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
       addEye(THREE, mesh, spec.color);
@@ -472,7 +475,7 @@ export function startAr360(THREE, config) {
         rotates: spec.spin !== false,
         // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
         orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
-        enterAt: starts ? starts[i] : null, // 登場の始まる時刻。登場し終えたら null
+        enterAt: enterStarts ? enterStarts[i] : null, // 登場の始まる時刻。登場し終えたら null
         startDeg: deg,
         startTurn: holder.rotation.y,
         distance: place.distance,
@@ -482,7 +485,7 @@ export function startAr360(THREE, config) {
         found: false,
         startDist: Math.hypot(place.distance, place.height),
         freq: SCALE[i % SCALE.length],
-        nextChime: 1.5 + i * 0.35,
+        nextChime: firstChime(i),
         panner: null,
       });
     });
@@ -1012,15 +1015,23 @@ export function startAr360(THREE, config) {
   const tmpV = new THREE.Vector3();
   // 見つけた物のラベルの頭に ✓ を付ける。ラベルの無い物には ✓ だけのラベルを出す（見つけた物と残りを見分ける）
   function markLabel(o) {
-    const label = makeLabel(o.labelText ? `✓ ${o.labelText}` : '✓');
-    label.position.y = o.labelY;
+    setLabel(o, o.labelText ? `✓ ${o.labelText}` : '✓');
+  }
+  // 物のラベルを差し替える。text が空ならラベルなしにする
+  function setLabel(o, text) {
     if (o.label) {
       o.holder.remove(o.label);
       o.label.material.map.dispose();
       o.label.material.dispose();
     }
-    o.holder.add(label);
-    o.label = label;
+    o.label = text ? makeLabel(text) : null;
+    if (!o.label) return;
+    o.label.position.y = o.labelY;
+    o.holder.add(o.label);
+  }
+  function showCount() {
+    const count = $('count');
+    if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
   }
   function markFound(o) {
     if (!features.findGame || o.found) return;
@@ -1034,8 +1045,7 @@ export function startAr360(THREE, config) {
     o.mesh.getWorldPosition(tmpV);
     sparks.spawn(tmpV, 70, 2.2, o.color, 1.0, 1.5);
     foundSound(o);
-    const count = $('count');
-    if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
+    showCount();
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
       if (doneCard) openDoneCard();
@@ -1080,18 +1090,45 @@ export function startAr360(THREE, config) {
   }
   function closeDoneCard() {
     // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
-    const closeButton = $('doneClose');
-    const hadFocus = document.activeElement === closeButton;
+    const focused = document.activeElement;
+    const hadFocus = doneCard.contains(focused);
     doneCard.hidden = true;
     if (hadFocus) {
       // 開く前にフォーカスのあった部品へ戻す（決定 177）。戻せなければ（隠れた・押せない部品）外す
       focusBeforeDone?.focus();
-      if (document.activeElement === closeButton) closeButton.blur();
+      if (document.activeElement === focused) focused.blur();
     }
     focusBeforeDone = null;
   }
+  // もう一度遊ぶ（docs/specs/find-game-replay.md）。開始ボタンを押した直後と同じ状態に戻す。
+  // 背景・音・拡大は体験する人が選んだものなので残す
+  function replay() {
+    if (doneCard.hidden) return;
+    closeDoneCard();
+    stopFinale();
+    foundCount = 0;
+    showCount();
+    // 登場・周りを回る動き・音は、体験の開始からの秒数で決まる
+    elapsed = 0;
+    items.forEach((o, i) => {
+      o.found = false;
+      setLabel(o, o.labelText);
+      o.mat.emissiveIntensity = restEmissive(o.halo !== null);
+      o.spin = 0;
+      o.bounce = 0;
+      o.mesh.rotation.set(0, 0, 0);
+      o.mesh.scale.setScalar(1);
+      o.enterAt = enterStarts ? enterStarts[i] : null;
+      o.nextChime = firstChime(i);
+    });
+    // 中央に戻さないと、歩いて近づいた物のそばで始まり、触らないうちに見つかる
+    resetFront();
+    // 別の指で押したままの見回し・タップを、遊び直した後に持ち込まない
+    down = null;
+  }
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);
+    on('doneReplay', 'click', replay);
     window.addEventListener('resize', fitDoneCard);
     // 案内（撮影の失敗など）が出て段の高さが変わったときも収め直す
     if (window.ResizeObserver) {
@@ -1345,8 +1382,15 @@ export function startAr360(THREE, config) {
       -Math.cos(az) * Math.cos(el),
     );
   }
+  let finaleTimers = [];
   function finale() {
-    for (let k = 0; k < 16; k++) setTimeout(() => launchFirework(randomSkyDir()), 600 + k * 420);
+    finaleTimers = Array.from({ length: 16 }, (_, k) =>
+      setTimeout(() => launchFirework(randomSkyDir()), 600 + k * 420),
+    );
+  }
+  function stopFinale() {
+    for (const timer of finaleTimers) clearTimeout(timer);
+    finaleTimers = [];
   }
 
   // ---------- 注視（見つめ続けると反応） ----------

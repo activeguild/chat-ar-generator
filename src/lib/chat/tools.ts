@@ -146,7 +146,7 @@ const LP_SCHEMA = {
 const COMPLETION_SCHEMA = {
   type: 'object',
   description:
-    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須。none のときは heading と text を書かない。見つけるゲームが ON のときだけ message にできる',
+    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須。none のときは heading と text を書かない。見つけるゲームが ON のときだけ message にできる。カードには「もう一度遊ぶ」のボタンがいつも付く（ページを開き直さずに最初から遊び直せる。設定では消せない）',
   properties: {
     type: {
       type: 'string',
