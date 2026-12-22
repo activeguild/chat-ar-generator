@@ -84,6 +84,16 @@ describe('TOOLS', () => {
     );
   });
 
+  it('体験中に画面を点けたままにすることが、どちらの AR にもいつも付くと伝える', () => {
+    const section = SYSTEM_PROMPT.slice(SYSTEM_PROMPT.indexOf('## 決まりごと'));
+    expect(section).toContain(
+      'AR の体験中は、スマホの画面が自動で暗くなったりロックされたりしない（360 度・画像トラッキングのどちらも。設定に書かなくてもいつも付き、消せない）',
+    );
+    // 前に書き出したページには付いていないので、書き出し直さずに「付いている」と答えない
+    expect(section).toContain('同じ設定で書き出し直してから、付いていることを伝える');
+    expect(section).toContain('古いブラウザや、電池の残りが少ないときは効かない');
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),

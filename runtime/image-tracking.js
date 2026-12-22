@@ -9,6 +9,7 @@
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
 import { addEye, flatGeometry } from './shapes.js';
+import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
 const FONT = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
@@ -1417,6 +1418,7 @@ void main() {
           },
           onCameraStatusChange: ({ status }) => {
             if (status === 'hasVideo') {
+              if (!cameraReady) keepScreenAwake();
               cameraReady = true;
               $('guide')?.removeAttribute('hidden');
             }

@@ -8,7 +8,7 @@ import { renderAr360Page } from './page';
 export type PublishInput = {
   config: Ar360Config;
   outputDir: string;
-  /** ar360.js / ar360.css / ambient.js / shapes.js のあるフォルダ */
+  /** ar360.js / ar360.css / ambient.js / shapes.js / wake-lock.js のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ（three.module.js が three.core.js を読む） */
   threeDir: string;
@@ -66,7 +66,13 @@ export async function publishAr360(input: PublishInput): Promise<void> {
   const { config, outputDir, runtimeDir, threeDir, assetPath } = input;
   await replaceFolder(outputDir, async (staging) => {
     await writeFile(join(staging, 'index.html'), renderAr360Page(config));
-    await copyFiles(runtimeDir, staging, ['ar360.js', 'ar360.css', 'ambient.js', 'shapes.js']);
+    await copyFiles(runtimeDir, staging, [
+      'ar360.js',
+      'ar360.css',
+      'ambient.js',
+      'shapes.js',
+      'wake-lock.js',
+    ]);
     await copyThree(threeDir, staging);
     for (const file of imageFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));

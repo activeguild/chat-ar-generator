@@ -3,6 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { addEye, faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
+import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
 const BASE_FOV = 60; // スマホカメラの縦画角に近い値
@@ -1597,6 +1598,7 @@ export function startAr360(THREE, config) {
     $('start').style.display = 'none';
     resize();
     loop();
+    keepScreenAwake();
 
     const msgs = [];
     if (!camOk) msgs.push('カメラを使えないため、360度画像の背景で表示しています。');

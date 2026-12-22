@@ -12,7 +12,7 @@ export type ImageTrackingPublishInput = {
   /** かざす画像の大きさ（認識用のデータの切り出しを決める） */
   target: { width: number; height: number };
   outputDir: string;
-  /** image-tracking.js / image-tracking.css / ar360.css（LP の見た目）/ ambient.js / shapes.js のあるフォルダ */
+  /** image-tracking.js / image-tracking.css / ar360.css（LP の見た目）/ ambient.js / shapes.js / wake-lock.js のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ */
   threeDir: string;
@@ -35,6 +35,7 @@ export async function publishImageTracking(input: ImageTrackingPublishInput): Pr
       'ar360.css',
       'ambient.js',
       'shapes.js',
+      'wake-lock.js',
     ]);
     await copyThree(threeDir, staging);
     // MIT などのライセンスは、エンジンのファイルを配るときに著作権表示とライセンス文を一緒に配ることを求める
