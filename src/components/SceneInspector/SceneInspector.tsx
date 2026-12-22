@@ -533,6 +533,21 @@ function ObjectFields({
           errors={errorsAt(`${path}.color`)}
           onChange={(color) => setObject({ color })}
         />
+        <CheckField
+          label="光らせる"
+          checked={object.glow === true}
+          // 外したら項目ごと消す（省いたのと同じ。入れて外しただけなら変えていない扱いにする）
+          onChange={(glow) =>
+            onChange({
+              ...config,
+              objects: config.objects.map((o, i) => {
+                if (i !== index) return o;
+                const { glow: _, ...rest } = o;
+                return glow ? { ...rest, glow: true } : rest;
+              }),
+            })
+          }
+        />
         <TextField
           label="ラベル（12 文字まで）"
           value={object.label}

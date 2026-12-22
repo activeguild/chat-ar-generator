@@ -134,6 +134,27 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).toMatchObject({ spin: true });
   });
 
+  it('光らせる。省略は外れた状態で、入れると glow が true、外すと項目ごと消える', async () => {
+    render(<Harness start={object(1)} />);
+    const glow = screen.getByRole('checkbox', { name: '光らせる' });
+    expect(glow).not.toBeChecked();
+    await userEvent.click(glow);
+    expect(latest.objects[1]).toMatchObject({ glow: true, color: '#00FF00', scale: 2 });
+    expect(latest.objects[0]).not.toHaveProperty('glow');
+    expect(glow).toBeChecked();
+    await userEvent.click(glow);
+    // 外したら項目ごと消す（省いたのと同じ。見た目が開いたときと同じなら、変えていない扱いにする）
+    expect(latest.objects[1]).not.toHaveProperty('glow');
+    expect(latest.objects[1]).toMatchObject({ color: '#00FF00', scale: 2 });
+    expect(glow).not.toBeChecked();
+  });
+
+  it('光らせた設定のオブジェクトは、チェックが入った状態で出す', () => {
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, glow: true } : o));
+    render(<Harness initial={{ ...editConfig, objects }} start={object(0)} />);
+    expect(screen.getByRole('checkbox', { name: '光らせる' })).toBeChecked();
+  });
+
   it('大きさが無いオブジェクトは 1 を出す。範囲外の番号なら何も出さない', () => {
     const { unmount } = render(<Harness start={object(0)} />);
     expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(1);

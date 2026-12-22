@@ -364,6 +364,11 @@ export const TOOLS: BetaTool[] = [
                 type: 'boolean',
                 description: '自転するか（既定 true）。false ならその向きで止まる',
               },
+              glow: {
+                type: 'boolean',
+                description:
+                  '光らせるか（既定 false）。true なら自分の色で強く光り、周りに同じ色の光の輪が出る。夜・暗い背景の物や、見つけるゲームで目立たせたい物に使う。書き直すときに省くと光らなくなるので、光らせていた物には書き続ける',
+              },
             },
             required: ['shape', 'color', 'label'],
           },
