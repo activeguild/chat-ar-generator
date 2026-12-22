@@ -272,6 +272,10 @@ export function startAr360(THREE, config) {
   function setFov(fov) {
     camera.fov = Math.min(BASE_FOV, Math.max(MIN_FOV, fov));
     camera.updateProjectionMatrix();
+    // ドラッグの向きは押した所からの距離に回る量の割合を掛けて決めるので、ドラッグの途中で割合が変わったら、
+    // いまの指の位置と向きから測り直す（測り直さないと、それまでに動かした分まで割合が変わって向きが跳ぶ）
+    const p = down && down.item === null ? pointers.get(down.id) : undefined;
+    if (p) Object.assign(down, { x: p.x, y: p.y, yaw, pitch });
   }
 
   function resize() {
@@ -626,7 +630,7 @@ export function startAr360(THREE, config) {
     }
     // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
-    down = { x: e.clientX, y: e.clientY, yaw, pitch, item: picked };
+    down = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch, item: picked };
     track = [{ t: performance.now(), yaw, pitch }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -734,6 +738,9 @@ export function startAr360(THREE, config) {
   const photoOpen = () => document.body.classList.contains('photo-open');
   if (!editor) {
     window.addEventListener('keydown', (e) => {
+      // macOS は ⌘ を押している間、ほかのキーを離しても keyup を送らないので、押したままの扱いが残らないよう
+      // ⌘ を押したら見回しを止める
+      if (e.metaKey) heldLook.clear();
       // ブラウザの操作（Ctrl + − の縮小など）は邪魔しない
       if (e.ctrlKey || e.altKey || e.metaKey || photoOpen()) return;
       const key = e.key.toLowerCase();
