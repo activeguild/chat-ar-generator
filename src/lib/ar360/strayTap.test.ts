@@ -15,6 +15,12 @@ describe('isStrayTap（画面が切り替わった直後に続けて届いたタ
 
   it('切り替わる前に押し始めていれば、切り替わる前の画面へのタップとみなす', () => {
     expect(isStrayTap(1000, 900)).toBe(true);
+    expect(isStrayTap(1000, 401)).toBe(true);
+  });
+
+  it('切り替わる 0.6 秒以上前の押し始めは、離したことが届かずに残った古い記録なので、続きとみなさない', () => {
+    expect(isStrayTap(1000, 400)).toBe(false);
+    expect(isStrayTap(20000, 5000)).toBe(false);
   });
 
   it('まだ一度も切り替わっていなければ、いつでもいまの画面へのタップとみなす', () => {

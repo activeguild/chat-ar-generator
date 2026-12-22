@@ -50,9 +50,11 @@ export function entranceScale(seconds) {
 // 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
 const STRAY_TAP_MS = 600;
 
-/** 画面が切り替わった直後に届いた、切り替わる前の画面へのタップの続きか。changedAt は切り替わった時刻（まだなら null） */
-export function isStrayTap(changedAt, now) {
-  return changedAt !== null && now - changedAt < STRAY_TAP_MS;
+/** 画面が切り替わった直後に届いた、切り替わる前の画面へのタップの続きか。changedAt は切り替わった時刻（まだなら null）、
+ * at は押し始めた時刻。切り替わるずっと前の時刻は、離したことが届かずに残った古い記録（⌘ と一緒に押したキーなど）
+ * なので、続きとみなさない（みなすと、読み上げの機能からの click をいつまでも捨てる） */
+export function isStrayTap(changedAt, at) {
+  return changedAt !== null && Math.abs(at - changedAt) < STRAY_TAP_MS;
 }
 
 // 離してから click が届くまでの長さの上限（ミリ秒）。これより後の click は別の操作とみなす
