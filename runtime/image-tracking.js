@@ -16,6 +16,7 @@ import {
   flatGeometry,
   giftGeometry,
 } from './shapes.js';
+import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
 const FONT = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
@@ -141,6 +142,9 @@ export function startImageTracking(THREE, config) {
     editor?.mode === 'scene' ||
     partsEditor ||
     new URLSearchParams(window.location.search).get('mode') === 'experience';
+
+  // 点けたままにした画面を元に戻す。3D の準備に失敗したときの案内（showError）からも呼ぶので、その前に置く
+  let letScreenSleep = () => {};
 
   // ---------- 3D の基本 ----------
   let renderer;
@@ -1159,6 +1163,7 @@ void main() {
   window.addEventListener('resize', resize);
 
   function showError(message) {
+    letScreenSleep();
     document.body.classList.add('it-error');
     $('guide')?.setAttribute('hidden', '');
     note.textContent = message;
@@ -1388,6 +1393,7 @@ void main() {
     const btn = $('go');
     btn.disabled = true;
     unlockMedia();
+    letScreenSleep = keepScreenAwake();
     $('start').style.display = 'none';
     resize();
     if (targetData === null) {
