@@ -22,21 +22,8 @@
   border-bottom: 1px solid $color-gray-200;
 }
 
-.name {
-  display: flex;
-  flex-wrap: wrap;
-  gap: rem($spacing-sm);
-  align-items: center;
-  min-width: 0;
-}
-
-.badge {
-  padding: 0 rem($spacing-sm);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
-  color: $color-gray-600;
-  font-size: rem($font-size-sm);
-  white-space: nowrap;
+.date {
+  flex-shrink: 0;
 }
 
 .date,
@@ -48,4 +35,39 @@
 .error {
   margin: 0;
   color: $color-error;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+  min-width: 0;
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+  align-items: center;
+}
+
+.tag {
+  padding: 0 rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.published {
+  border-color: $color-success;
+  color: $color-success;
+}
+
+.open {
+  font-size: rem($font-size-sm);
 }

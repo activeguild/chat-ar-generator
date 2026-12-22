@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject, fetchProjects } from '../../lib/api/projects';
@@ -23,47 +23,110 @@ beforeEach(() => {
 describe('ProjectList', () => {
   it('新しい順の一覧を、タイトル（未定なら無題）と更新日時で出す', async () => {
     vi.mocked(fetchProjects).mockResolvedValue([
-      { id: 'b', title: '夜の森', updatedAt: '2026-12-04T03:00:00.000Z', arType: 'ar360' },
-      { id: 'a', title: null, updatedAt: '2026-12-03T03:00:00.000Z', arType: null },
+      {
+        id: 'b',
+        title: '夜の森',
+        updatedAt: '2026-12-04T03:00:00.000Z',
+        arType: 'ar360',
+        published: true,
+      },
+      {
+        id: 'a',
+        title: null,
+        updatedAt: '2026-12-03T03:00:00.000Z',
+        arType: null,
+        published: false,
+      },
     ]);
     render(<ProjectList />);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
-    const links = await screen.findAllByRole('link');
-    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+    const items = await screen.findAllByRole('listitem');
+    const titles = items.map((item) => within(item).getAllByRole('link')[0]);
+    expect(titles.map((l) => [l?.textContent, l?.getAttribute('href')])).toEqual([
       ['夜の森', '/projects/b'],
       ['無題', '/projects/a'],
     ]);
-    const time = links[0]?.closest('li')?.querySelector('time') as HTMLElement;
+    const time = items[0]?.querySelector('time') as HTMLElement;
     expect(time).toHaveAttribute('dateTime', '2026-12-04T03:00:00.000Z');
     // 日付と時刻（分まで）を出す。時差があっても日付は 3 日か 4 日
     expect(time.textContent).toMatch(/^2026\/12\/0[34] \d{1,2}:\d{2}$/);
     expect(screen.queryByText('読み込み中…')).toBeNull();
   });
 
-  it('各行のタイトルの横に AR の種類（設定が無ければヒアリング中）を出す（R9・決定 207）', async () => {
+  it('行ごとに AR の種類と書き出しの状態を出す（設定の無いものは種類を出さない）', async () => {
     vi.mocked(fetchProjects).mockResolvedValue([
-      { id: 'c', title: '夜の森', updatedAt: '2026-12-04T03:00:00.000Z', arType: 'ar360' },
+      {
+        id: 'c',
+        title: '森',
+        updatedAt: '2026-12-05T00:00:00.000Z',
+        arType: 'ar360',
+        published: true,
+      },
       {
         id: 'b',
         title: 'ポスター',
-        updatedAt: '2026-12-03T03:00:00.000Z',
+        updatedAt: '2026-12-04T00:00:00.000Z',
         arType: 'imageTracking',
+        published: true,
       },
-      { id: 'a', title: null, updatedAt: '2026-12-02T03:00:00.000Z', arType: null },
+      {
+        id: 'a',
+        title: null,
+        updatedAt: '2026-12-03T00:00:00.000Z',
+        arType: null,
+        published: false,
+      },
     ]);
     render(<ProjectList />);
-    const items = await screen.findAllByRole('listitem');
-    expect(
-      items.map((item) => [
-        item.querySelector('a')?.textContent,
-        item.querySelector('a')?.nextElementSibling?.textContent,
-      ]),
-    ).toEqual([
-      ['夜の森', '360 度'],
-      ['ポスター', '画像トラッキング'],
-      ['無題', 'ヒアリング中'],
+    const [ar360, tracking, draft] = await screen.findAllByRole('listitem');
+    const tags = (item: HTMLElement | undefined) =>
+      Array.from((item as HTMLElement).querySelectorAll('.tag'), (t) => t.textContent);
+    expect(tags(ar360)).toEqual(['360 度', '書き出し済み']);
+    expect(tags(tracking)).toEqual(['画像トラッキング', '書き出し済み']);
+    expect(tags(draft)).toEqual(['書き出し前']);
+    expect(within(draft as HTMLElement).queryByText('360 度')).toBeNull();
+    expect(within(draft as HTMLElement).queryByText('画像トラッキング')).toBeNull();
+    expect(within(ar360 as HTMLElement).getByText('書き出し済み')).toHaveClass('published');
+    expect(within(draft as HTMLElement).getByText('書き出し前')).not.toHaveClass('published');
+  });
+
+  it('書き出し済みの行だけに、AR ページを新しいタブで開くリンクを出す', async () => {
+    vi.mocked(fetchProjects).mockResolvedValue([
+      {
+        id: 'c',
+        title: '夜の森',
+        updatedAt: '2026-12-05T00:00:00.000Z',
+        arType: 'ar360',
+        published: true,
+      },
+      {
+        id: 'b',
+        title: null,
+        updatedAt: '2026-12-04T00:00:00.000Z',
+        arType: 'ar360',
+        published: true,
+      },
+      {
+        id: 'a',
+        title: null,
+        updatedAt: '2026-12-03T00:00:00.000Z',
+        arType: null,
+        published: false,
+      },
     ]);
-    expect(screen.getByText('ヒアリング中')).toHaveClass('badge');
+    render(<ProjectList />);
+    const open = await screen.findByRole('link', { name: '夜の森の AR ページを開く' });
+    expect(open).toHaveTextContent(/^AR ページを開く$/);
+    expect(open).toHaveAttribute('href', '/ar/c/');
+    expect(open).toHaveAttribute('target', '_blank');
+    expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByRole('link', { name: '無題の AR ページを開く' })).toHaveAttribute(
+      'href',
+      '/ar/b/',
+    );
+    expect(screen.getAllByRole('link', { name: /AR ページを開く$/ })).toHaveLength(2);
+    const draft = screen.getAllByRole('listitem')[2] as HTMLElement;
+    expect(within(draft).getAllByRole('link')).toHaveLength(1);
   });
 
   it('0 件なら案内を出す', async () => {
