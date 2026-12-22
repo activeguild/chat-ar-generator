@@ -146,7 +146,7 @@ const LP_SCHEMA = {
 const COMPLETION_SCHEMA = {
   type: 'object',
   description:
-    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須。none のときは heading と text を書かない。見つけるゲームが ON のときだけ message にできる',
+    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須。none のときは heading と text を書かない。見つけるゲームが ON のときだけ message にできる。カードには「もう一度遊ぶ」のボタンがいつも付く（ページを開き直さずに最初から遊び直せる。設定では消せない。前に書き出したページには、書き出し直すまで付かない）',
   properties: {
     type: {
       type: 'string',
@@ -273,7 +273,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion・background.clouds は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -325,6 +325,28 @@ export const TOOLS: BetaTool[] = [
               },
               required: ['amount'],
             },
+            water: {
+              type: 'object',
+              description:
+                '海（自動生成の背景のときだけ書ける）。type は none 海なし（地面） / sea 海（山並み・地面・地面の線は描かれず、水平線まで海になる。波は動かない。太陽・月が出ていれば、その下の海に光が映る）。sea は color（海の色）と waveColor（波の色。海より明るい色）が必須',
+              properties: {
+                type: { type: 'string', enum: ['none', 'sea'] },
+                color,
+                waveColor: color,
+              },
+              required: ['type'],
+            },
+            skyline: {
+              type: 'object',
+              description:
+                '街並み（自動生成の背景のときだけ書ける）。type は none 街並みなし（山並み。海なら水平線だけ） / city 街並み（山並みの代わりに、窓に明かりの付いたビルがどの方角にも並ぶ。動かない。地面・海の両方と組み合わせられる）。city は color（ビルの色）と windowColor（窓の明かりの色。ビルより明るい色）が必須',
+              properties: {
+                type: { type: 'string', enum: ['none', 'city'] },
+                color,
+                windowColor: color,
+              },
+              required: ['type'],
+            },
           },
           required: ['type'],
         },
@@ -358,7 +380,7 @@ export const TOOLS: BetaTool[] = [
               rotation: {
                 type: 'object',
                 description:
-                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                 properties: {
                   x: { type: 'number' },
                   y: { type: 'number' },
@@ -437,6 +459,11 @@ export const TOOLS: BetaTool[] = [
               enum: ['none', 'top', 'bottom'],
               description:
                 '撮影ボタン（記念撮影）。押すとオブジェクトと背景の写真を撮り、保存・共有できる。どの機能とも組み合わせられる。省くと前の値が残る（消すときは none を書く）',
+            },
+            photoCaption: {
+              type: 'string',
+              description:
+                '撮影ボタンで撮った写真の下に帯を付けて入れる文字（0〜30 文字、改行なし。イベント名・店名・ハッシュタグなど）。帯は LP の開始ボタンの色と書体になる。photo が top か bottom のときだけ書ける。省くと前の値が残る（消すときは "" を書く）',
             },
           },
           required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],

@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { changedKeys, EDIT_TARGETS, editBubble, editMessage, isEditMessage } from './edit';
 
 describe('changedKeys', () => {
+  it('海にしたら background.water だけを返し、「なし」は設定に無いのと同じとみなす（sea-background.md の R5）', () => {
+    const land = { background: { type: 'procedural', stars: 10 } };
+    const withWater = (type: string) => ({ background: { ...land.background, water: { type } } });
+    expect(changedKeys(land, withWater('sea'))).toEqual(['background.water']);
+    expect(changedKeys(land, withWater('none'))).toEqual([]);
+  });
+
+  it('街並みにしたら background.skyline だけを返し、「なし」は設定に無いのと同じとみなす（city-background.md の R4）', () => {
+    const land = { background: { type: 'procedural', stars: 10 } };
+    const withSkyline = (type: string) => ({
+      background: { ...land.background, skyline: { type } },
+    });
+    expect(changedKeys(land, withSkyline('city'))).toEqual(['background.skyline']);
+    expect(changedKeys(land, withSkyline('none'))).toEqual([]);
+  });
+
   it('変わった項目を、オブジェクトは 1 段深く、配列や値はその名前で返す（設定の項目の順）', () => {
     const before = {
       title: 'a',
@@ -32,6 +48,16 @@ describe('changedKeys', () => {
     expect(changedKeys(none, before)).toEqual([]);
     expect(changedKeys(before, top)).toEqual(['ui.photo']);
     expect(changedKeys(top, none)).toEqual(['ui.photo']);
+  });
+
+  it('写真の文字を空にしただけなら変わったものとせず、書いたら ui.photoCaption', () => {
+    const before = { title: 'a', ui: { photo: 'top' } };
+    const empty = { title: 'a', ui: { photo: 'top', photoCaption: '' } };
+    const text = { title: 'a', ui: { photo: 'top', photoCaption: '#春フェス' } };
+    expect(changedKeys(before, empty)).toEqual([]);
+    expect(changedKeys(empty, before)).toEqual([]);
+    expect(changedKeys(before, text)).toEqual(['ui.photoCaption']);
+    expect(changedKeys(text, empty)).toEqual(['ui.photoCaption']);
   });
 
   it('クリアのメッセージを なし にしただけなら変わったものとせず、書いたら features.completion（決定 172）', () => {

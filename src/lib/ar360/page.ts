@@ -88,7 +88,7 @@ function doneView(config: Ar360Config): string {
   return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="done-box">
   <p class="done-count">${count}</p>
   <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}
-  <button id="doneClose" type="button">閉じる</button>
+  <div class="row"><button id="doneReplay" type="button">もう一度遊ぶ</button><button id="doneClose" type="button">閉じる</button></div>
 </div></div>
 `;
 }

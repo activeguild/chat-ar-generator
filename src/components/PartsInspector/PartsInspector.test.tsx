@@ -130,7 +130,7 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'sphere', color: '#00FF00', spin: false });
   });
 
-  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印・魚・鳥があり、選べる（決定 143・186・204・216・animal-shapes.md の R4）', async () => {
+  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印・魚・鳥・風船・プレゼント箱・クリスマスツリー・だるまがあり、選べる（決定 143・186・204・216・animal-shapes.md の R4・balloon-shape.md の R5・gift-shape.md の R5・christmas-tree-shape.md の R5・daruma-shape.md の R5）', async () => {
     render(
       <Harness
         initial={withParts({ type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at })}
@@ -138,7 +138,7 @@ describe('PartsInspector', () => {
       />,
     );
     const options = within(screen.getByLabelText('形')).getAllByRole('option');
-    expect(options.slice(-9).map((o) => o.textContent)).toEqual([
+    expect(options.slice(-13).map((o) => o.textContent)).toEqual([
       'ハート',
       '星',
       '三日月',
@@ -148,6 +148,10 @@ describe('PartsInspector', () => {
       '矢印',
       '魚',
       '鳥',
+      '風船',
+      'プレゼント箱',
+      'クリスマスツリー',
+      'だるま',
     ]);
     await userEvent.selectOptions(screen.getByLabelText('形'), 'ハート');
     expect(part()).toMatchObject({ shape: 'heart' });
@@ -167,6 +171,14 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'fish' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '鳥');
     expect(part()).toMatchObject({ shape: 'bird' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), '風船');
+    expect(part()).toMatchObject({ shape: 'balloon' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), 'プレゼント箱');
+    expect(part()).toMatchObject({ shape: 'gift' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), 'クリスマスツリー');
+    expect(part()).toMatchObject({ shape: 'christmasTree' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), 'だるま');
+    expect(part()).toMatchObject({ shape: 'daruma' });
   });
 
   it('画像の部品: アップロード済みの画像（LP の上限の内）から選び直せる', async () => {
