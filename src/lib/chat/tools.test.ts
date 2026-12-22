@@ -75,7 +75,10 @@ describe('TOOLS', () => {
     expect(section).toContain('正面に近い物から 1 つずつふくらむように現れる');
     expect(section).toContain('順番・速さ・動きの種類は選べず、消せない');
     expect(section).toContain('設定に書かなくてもいつも付く');
-    expect(section).toContain('登場の演出を頼まれたら、もう付いていることを伝える');
+    // 前に書き出したページは古いランタイムのままなので、書き出し直さずに「付いている」と答えない
+    expect(section).toContain(
+      '登場の演出を頼まれたら、同じ設定で set_ar_config を呼んで書き出し直してから、付いていることを伝える',
+    );
   });
 
   it('set_ar_config の撮影ボタン（ui.photo）は場所を選べ、省いても前の値が残ると伝える（R26・決定 156）', () => {
