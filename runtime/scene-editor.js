@@ -199,7 +199,7 @@ function build() {
       emissiveIntensity: emissiveOf(i),
     });
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](), mat);
-    addAccent(THREE, mesh, spec.color, spec.glow === true);
+    addAccent(THREE, mesh, spec.color);
     mesh.userData.index = i;
     const body = new THREE.Group();
     body.scale.setScalar(place.scale);

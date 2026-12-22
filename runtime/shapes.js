@@ -301,20 +301,14 @@ export function giftGeometry(T, height, bottom) {
   return box;
 }
 
-/** #RRGGBB の相対輝度（0〜1） */
-function luminance(T, hex) {
-  const { r, g, b } = new T.Color(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
 /**
  * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン）を足して返す。無い形は null。
- * hex は体の色、glow は光らせる物か。体と対比する色をここで選ぶ
+ * hex は体の色で、対比する色をここで選ぶ
  */
-export function addAccent(T, mesh, hex, glow = false) {
+export function addAccent(T, mesh, hex) {
   const { eye, ribbon } = mesh.geometry.userData;
   if (eye) return addEye(T, mesh, hex, eye);
-  if (ribbon) return addRibbon(T, mesh, hex, glow, ribbon);
+  if (ribbon) return addRibbon(T, mesh, hex, ribbon);
   return null;
 }
 
@@ -323,8 +317,9 @@ export function addAccent(T, mesh, hex, glow = false) {
  * 板を貫く短い円柱の両端を面から少し出し、表と裏の両方から見せる
  */
 function addEye(T, mesh, hex, eye) {
+  const { r, g, b } = new T.Color(hex);
   // 相対輝度が 0.18 で、黒と白のどちらとも対比が同じになる
-  const bright = luminance(T, hex) > 0.18;
+  const bright = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18;
   const dot = new T.Mesh(
     new T.CylinderGeometry(eye.radius, eye.radius, eye.depth + eye.radius * 0.3, 24),
     new T.MeshBasicMaterial({ color: bright ? 0x1a1a1a : 0xffffff }),
@@ -337,10 +332,26 @@ function addEye(T, mesh, hex, eye) {
   return dot;
 }
 
-/** 箱が明るければ赤、そうでなければ白のリボンを掛ける。質感は箱（生成ページの形の材質）とそろえる */
-function addRibbon(T, mesh, hex, glow, geometry) {
-  // この相対輝度で、白と赤のどちらとも対比が同じになる。光らせた箱は色より明るく見えるので、境を下げる
-  const color = luminance(T, hex) > (glow ? 0.3 : 0.42) ? 0xd7263d : 0xffffff;
+const RIBBON_COLORS = [0xffffff, 0xd7263d];
+// 形の面の明るさ（照明 + 発光）のいちばん暗い所と明るい所。陰の側面でふだんの発光、上の面で光らせた物の選択中
+const DIMMEST = 0.5;
+const BRIGHTEST = 2.27;
+
+/** 2 つの色を同じ明るさで照らしたときの、画面での対比（色の成分は 1 で頭打ちになる） */
+function litContrast(T, a, b, strength) {
+  const [x, y] = [a, b].map((hex) => {
+    const { r, g, b: blue } = new T.Color(hex).multiplyScalar(strength);
+    return 0.2126 * Math.min(1, r) + 0.7152 * Math.min(1, g) + 0.0722 * Math.min(1, blue) + 0.05;
+  });
+  return Math.max(x, y) / Math.min(x, y);
+}
+
+/** 白と赤のうち、暗い所でも明るい所でも箱と見分けられる方のリボンを掛ける。質感は箱（生成ページの形の材質）とそろえる */
+function addRibbon(T, mesh, hex, geometry) {
+  const [white, red] = RIBBON_COLORS.map((c) =>
+    Math.min(litContrast(T, hex, c, DIMMEST), litContrast(T, hex, c, BRIGHTEST)),
+  );
+  const color = RIBBON_COLORS[red > white ? 1 : 0];
   const ribbon = new T.Mesh(
     geometry,
     new T.MeshStandardMaterial({

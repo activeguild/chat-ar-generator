@@ -208,6 +208,8 @@ describe('balloonGeometry（balloon-shape.md の R2〜R4）', () => {
 });
 
 describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）', () => {
+  const boxOnly = giftGeometry(THREE, 1, -0.5);
+
   /** 高さ 1.0・底 -0.5（360 度）のプレゼント箱 */
   function gift(color = '#1E8E3E') {
     const mesh = new THREE.Mesh(giftGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
@@ -295,43 +297,43 @@ describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）
     ['#1E8E3E', 'ffffff'],
     ['#000000', 'ffffff'],
     ['#FF6FA8', 'ffffff'],
+    ['#FF6347', 'ffffff'],
+    ['#FF4FD8', 'ffffff'],
+    ['#888888', 'ffffff'],
+    ['#ADADAD', 'd7263d'],
     ['#FFFFFF', 'd7263d'],
     ['#F4D35E', 'd7263d'],
   ])('箱の色が %s のとき、リボンの色は #%s', (color, ribbonColor) => {
     expect(gift(color).ribbon.material.color.getHexString()).toBe(ribbonColor);
   });
 
-  // 発光は、ふだん 0.15・「光らせる」0.8。照明は、陰の側面 0.35・日の当たる側面 0.7・上の面 1.27（runtime/ar360.js の照明から）
-  it.each([
-    ['ふだん', false, 0.15],
-    ['光らせる', true, GLOW_EMISSIVE],
-  ])(
-    '%s のとき、どの明るさの箱でも、陰の面でも日の当たる面でもリボンが見分けられる',
-    (_, glow, emissive) => {
-      for (let v = 0; v <= 255; v += 5) {
-        const hex = `#${v.toString(16).padStart(2, '0').repeat(3)}`;
-        const mesh = new THREE.Mesh(
-          giftGeometry(THREE, 1, -0.5),
-          new THREE.MeshStandardMaterial({
-            color: hex,
-            emissive: hex,
-            emissiveIntensity: emissive,
-          }),
-        );
-        const { material } = addAccent(THREE, mesh, hex, glow);
-        for (const light of [0.35, 0.7, 1.27]) {
-          const shown = (m: typeof material) => {
-            const [r, g, b] = m.color
-              .toArray()
-              .map((c: number) => Math.min(1, c * (light + mesh.material.emissiveIntensity)));
-            return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
-          };
-          const [body, ribbon] = [shown(mesh.material), shown(material)];
-          expect(Math.max(body, ribbon) / Math.min(body, ribbon)).toBeGreaterThan(1.5);
+  // 発光は、ふだん 0.15・見つけた後 0.45・見つめている間と選択中 0.6・「光らせる」0.8・その選択中 1。
+  // 照明は、陰の側面 0.35・日の当たる側面 0.7・上の面 1.27（runtime/ar360.js の照明から）
+  it('どの色の箱でも、どの発光・どの面でも、リボンが見分けられる', () => {
+    const shown = (color: number[], strength: number) => {
+      const [r = 0, g = 0, b = 0] = color.map((c) => Math.min(1, c * strength));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    };
+    const steps = [0, 51, 102, 128, 147, 160, 179, 204, 230, 255];
+    const weak: string[] = [];
+    for (const r of steps) {
+      for (const g of steps) {
+        for (const b of steps) {
+          const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+          const mesh = new THREE.Mesh(boxOnly, new THREE.MeshBasicMaterial());
+          const ribbon = addAccent(THREE, mesh, hex).material.color.toArray();
+          const box = new THREE.Color(hex).toArray();
+          for (const light of [0.35, 0.7, 1.27]) {
+            for (const emissive of [0.15, 0.45, 0.6, GLOW_EMISSIVE, 1]) {
+              const pair = [shown(box, light + emissive), shown(ribbon, light + emissive)];
+              if (Math.max(...pair) / Math.min(...pair) < 1.45) weak.push(`${hex} ${emissive}`);
+            }
+          }
         }
       }
-    },
-  );
+    }
+    expect(weak).toEqual([]);
+  });
 
   it('リボンの発光は、描くたびに箱の発光（光らせる・見つめている・選択中）にそろう', () => {
     const { mesh, ribbon } = gift();
@@ -342,26 +344,13 @@ describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）
     }
   });
 
-  it('光らせた箱は明るく見えるので、相対輝度 0.3 を境にリボンの色が変わる', () => {
-    const colorOf = (hex: string) => {
-      const { mesh } = gift();
-      mesh.clear();
-      return addAccent(THREE, mesh, hex, true).material.color.getHexString();
-    };
-    // 灰の #949494 は 0.296、#969696 は 0.305
-    expect(colorOf('#949494')).toBe('ffffff');
-    expect(colorOf('#969696')).toBe('d7263d');
-  });
-
-  it('相対輝度 0.42 を境に、リボンの色が変わる', () => {
-    // 灰の #ADADAD は 0.418、#AEAEAE は 0.423
-    expect(gift('#ADADAD').ribbon.material.color.getHexString()).toBe('ffffff');
-    expect(gift('#AEAEAE').ribbon.material.color.getHexString()).toBe('d7263d');
-  });
-
-  it('ちょう結びを押すと、箱を押したことになる', () => {
+  it.each([
+    ['結び目', 0, 0.36],
+    ['右の輪', 0.2, 0.46],
+    ['左の輪', -0.2, 0.46],
+  ])('ちょう結びの%sを押すと、箱を押したことになる', (_, x, y) => {
     const { mesh } = gift();
-    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0.38, 5), new THREE.Vector3(0, 0, -1));
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
     const hits = ray.intersectObject(mesh);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
@@ -452,10 +441,10 @@ describe('ランタイムの形の表', () => {
     expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
   });
 
-  it.each(['ar360.js', 'scene-editor.js'])('%s は、光らせるかどうかを addAccent に渡す', (file) => {
-    expect(readFileSync(`runtime/${file}`, 'utf8')).toMatch(
-      /addAccent\(THREE, mesh, spec\.color, (glow|spec\.glow === true)\);/,
-    );
+  it('画像トラッキングでは、目・リボンも体と一緒に現れる（登場の仕方の対象にする）', () => {
+    const source = readFileSync('runtime/image-tracking.js', 'utf8');
+    expect(source).toContain('const accent = addAccent(THREE, mesh, spec.color);');
+    expect(source).toContain('if (accent) track(part, accent.material);');
   });
 
   it('360 度の自転は、設定の形で回し方を決める', () => {
