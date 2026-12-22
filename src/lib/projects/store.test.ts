@@ -399,7 +399,15 @@ describe('createProjectStore', () => {
     });
     const legacy = await store.save({ ...(await store.create('api')), config: editConfig });
     const draft = await store.create('api');
-    const types = new Map((await store.list()).map((p) => [p.id, p.arType]));
+    const list = await store.list();
+    // 画面には設定を渡さない（一覧の 1 行は 4 つの項目だけ）
+    expect(list.find((p) => p.id === tracking.id)).toEqual({
+      id: tracking.id,
+      title: tracking.title,
+      updatedAt: tracking.updatedAt,
+      arType: 'imageTracking',
+    });
+    const types = new Map(list.map((p) => [p.id, p.arType]));
     expect(editConfig).not.toHaveProperty('arType');
     expect(Object.fromEntries(types)).toEqual({
       [tracking.id]: 'imageTracking',
