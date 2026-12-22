@@ -63,6 +63,8 @@ describe('SceneInspector', () => {
     render(<Harness start={object(1)} />);
     const group = screen.getByRole('group', { name: '2. 円すい' });
     expect(optionTexts(within(group).getByLabelText('形'))).toEqual(Object.values(SHAPE_NAMES));
+    await userEvent.selectOptions(within(group).getByLabelText('形'), 'プレゼント箱');
+    expect(latest.objects[1]).toMatchObject({ shape: 'gift' });
     await userEvent.selectOptions(within(group).getByLabelText('形'), 'torus');
     fireEvent.change(
       within(screen.getByRole('group', { name: '2. ドーナツ' })).getByLabelText('色'),

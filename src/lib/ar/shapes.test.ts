@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  addEye,
+  addAccent,
   balloonGeometry,
   FLAT_SHAPES,
   faceViewer,
   flatGeometry,
+  GLOW_EMISSIVE,
+  giftGeometry,
   spinShape,
 } from '../../../runtime/shapes.js';
 import { OBJECT_SHAPES } from '../ar360/config';
@@ -80,7 +82,7 @@ describe('flatGeometry（魚と鳥。animal-shapes.md の R2）', () => {
   });
 });
 
-describe('addEye（animal-shapes.md の R2）', () => {
+describe('addAccent の目（animal-shapes.md の R2）', () => {
   const meshOf = (shape: string) =>
     new THREE.Mesh(flatGeometry(THREE, shape, 1), new THREE.MeshBasicMaterial());
 
@@ -91,12 +93,12 @@ describe('addEye（animal-shapes.md の R2）', () => {
     ['#000000', 'ffffff'],
     ['#1B2A6B', 'ffffff'],
   ])('体の色が %s のとき、目の色は #%s', (color, eyeColor) => {
-    expect(addEye(THREE, meshOf('fish'), color).material.color.getHexString()).toBe(eyeColor);
+    expect(addAccent(THREE, meshOf('fish'), color).material.color.getHexString()).toBe(eyeColor);
   });
 
   it.each(['fish', 'bird'])('%s の目は頭（右上）にあり、表と裏の両方から見える', (shape) => {
     const mesh = meshOf(shape);
-    const eye = addEye(THREE, mesh, '#FFFFFF');
+    const eye = addAccent(THREE, mesh, '#FFFFFF');
     expect(mesh.children).toEqual([eye]);
     const body = new THREE.Box3().setFromBufferAttribute(mesh.geometry.getAttribute('position'));
     const box = new THREE.Box3().setFromObject(eye);
@@ -108,14 +110,14 @@ describe('addEye（animal-shapes.md の R2）', () => {
 
   it.each(['fish', 'bird'])('%s の目の中央を押すと、目ではなく体に当たる', (shape) => {
     const mesh = meshOf(shape);
-    const { x, y } = addEye(THREE, mesh, '#FFFFFF').position;
+    const { x, y } = addAccent(THREE, mesh, '#FFFFFF').position;
     const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 2), new THREE.Vector3(0, 0, -1));
     expect(ray.intersectObject(mesh)[0]?.object).toBe(mesh);
   });
 
-  it('目の無い形には何も足さない', () => {
+  it('目もリボンも無い形には何も足さない', () => {
     for (const mesh of [meshOf('star'), new THREE.Mesh(new THREE.BoxGeometry())]) {
-      expect(addEye(THREE, mesh, '#FFFFFF')).toBeNull();
+      expect(addAccent(THREE, mesh, '#FFFFFF')).toBeNull();
       expect(mesh.children).toEqual([]);
     }
   });
@@ -205,6 +207,166 @@ describe('balloonGeometry（balloon-shape.md の R2〜R4）', () => {
   });
 });
 
+describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）', () => {
+  const boxOnly = giftGeometry(THREE, 1, -0.5);
+
+  /** 高さ 1.0・底 -0.5（360 度）のプレゼント箱 */
+  function gift(color = '#1E8E3E') {
+    const mesh = new THREE.Mesh(giftGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
+    const ribbon = addAccent(THREE, mesh, color);
+    return { mesh, ribbon };
+  }
+
+  /** from から to へ向けて最初に当たる面が、箱とリボンのどちらか（当たらなければ null） */
+  function firstSurface(from: [number, number, number], to: [number, number, number]) {
+    const { mesh, ribbon } = gift();
+    // 当たりを箱に読み替える処理を外し、面そのものを見る
+    ribbon.raycast = THREE.Mesh.prototype.raycast;
+    const origin = new THREE.Vector3(...from);
+    const ray = new THREE.Raycaster(origin, new THREE.Vector3(...to).sub(origin).normalize());
+    const hit = ray.intersectObject(mesh)[0];
+    if (!hit) return null;
+    return hit.object === mesh ? 'box' : 'ribbon';
+  }
+
+  it.each([
+    ['360 度', 1, -0.5],
+    ['画像トラッキング', 1, -0.25],
+    ['半分の大きさ', 0.5, 0],
+  ])('%s の高さと底のとおりに置く（ちょう結びの上の端まで）', (_, height, bottom) => {
+    const mesh = new THREE.Mesh(giftGeometry(THREE, height, bottom), new THREE.MeshBasicMaterial());
+    addAccent(THREE, mesh, '#1E8E3E');
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect(box.min.y).toBeCloseTo(bottom, 5);
+    expect(box.max.y).toBeCloseTo(bottom + height, 5);
+    expect((box.max.x - box.min.x) / height).toBeGreaterThan(0.7);
+    expect((box.max.x - box.min.x) / height).toBeLessThan(0.9);
+    expect(box.max.x + box.min.x).toBeCloseTo(0, 5);
+    expect(box.max.z - box.min.z).toBeCloseTo(box.max.x - box.min.x, 5);
+  });
+
+  it.each([
+    ['前', 0],
+    ['右', Math.PI / 2],
+    ['後ろ', Math.PI],
+    ['左', -Math.PI / 2],
+  ])('%s から見ると、真ん中に縦のリボン、その両脇に箱の面が見える', (_, angle) => {
+    const at = (side: number, y: number) => {
+      const turn = (x: number, z: number): [number, number, number] => [
+        x * Math.cos(angle) + z * Math.sin(angle),
+        y,
+        -x * Math.sin(angle) + z * Math.cos(angle),
+      ];
+      return firstSurface(turn(side, 5), turn(side, 0));
+    };
+    for (const y of [-0.4, -0.1, 0.18]) {
+      expect(at(0, y)).toBe('ribbon');
+      expect(at(0.25, y)).toBe('box');
+      expect(at(-0.25, y)).toBe('box');
+    }
+  });
+
+  it('真上から見ると、十字のリボンと 4 つの隅の箱の面が見える', () => {
+    const at = (x: number, z: number) => firstSurface([x, 5, z], [x, 0, z]);
+    for (const [x, z] of [
+      [0.34, 0],
+      [-0.34, 0],
+      [0, 0.34],
+      [0, -0.34],
+    ] as const) {
+      expect(at(x, z)).toBe('ribbon');
+    }
+    for (const x of [0.3, -0.3]) for (const z of [0.3, -0.3]) expect(at(x, z)).toBe('box');
+  });
+
+  it('ふたは箱より張り出す', () => {
+    const position = gift().mesh.geometry.getAttribute('position');
+    const widthAt = (low: number, high: number) => {
+      let width = 0;
+      for (let i = 0; i < position.count; i++) {
+        const y = position.getY(i);
+        if (y > low && y < high) width = Math.max(width, position.getX(i));
+      }
+      return width;
+    };
+    expect(widthAt(0.2, 0.5)).toBeGreaterThan(widthAt(-0.5, -0.4) * 1.05);
+  });
+
+  it.each([
+    ['#D7263D', 'ffffff'],
+    ['#1E8E3E', 'ffffff'],
+    ['#000000', 'ffffff'],
+    ['#FF6FA8', 'ffffff'],
+    ['#FF6347', 'ffffff'],
+    ['#FF4FD8', 'ffffff'],
+    ['#888888', 'ffffff'],
+    ['#ADADAD', 'd7263d'],
+    ['#FFFFFF', 'd7263d'],
+    ['#F4D35E', 'd7263d'],
+  ])('箱の色が %s のとき、リボンの色は #%s', (color, ribbonColor) => {
+    expect(gift(color).ribbon.material.color.getHexString()).toBe(ribbonColor);
+  });
+
+  // 発光は、ふだん 0.15・見つけた後 0.45・見つめている間と選択中 0.6・「光らせる」0.8・その選択中 1。
+  // 照明は、陰の側面 0.35・日の当たる側面 0.7・上の面 1.27（runtime/ar360.js の照明から）
+  it('どの色の箱でも、どの発光・どの面でも、リボンが見分けられる', () => {
+    const shown = (color: number[], strength: number) => {
+      const [r = 0, g = 0, b = 0] = color.map((c) => Math.min(1, c * strength));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    };
+    const steps = [0, 51, 102, 128, 147, 160, 179, 204, 230, 255];
+    const weak: string[] = [];
+    for (const r of steps) {
+      for (const g of steps) {
+        for (const b of steps) {
+          const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+          const mesh = new THREE.Mesh(boxOnly, new THREE.MeshBasicMaterial());
+          const ribbon = addAccent(THREE, mesh, hex).material.color.toArray();
+          const box = new THREE.Color(hex).toArray();
+          for (const light of [0.35, 0.7, 1.27]) {
+            for (const emissive of [0.15, 0.45, 0.6, GLOW_EMISSIVE, 1]) {
+              const pair = [shown(box, light + emissive), shown(ribbon, light + emissive)];
+              if (Math.max(...pair) / Math.min(...pair) < 1.45) weak.push(`${hex} ${emissive}`);
+            }
+          }
+        }
+      }
+    }
+    expect(weak).toEqual([]);
+  });
+
+  it('リボンの発光は、描くたびに箱の発光（光らせる・見つめている・選択中）にそろう', () => {
+    const { mesh, ribbon } = gift();
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      ribbon.onBeforeRender();
+      expect(ribbon.material.emissiveIntensity).toBe(emissiveIntensity);
+    }
+  });
+
+  it.each([
+    ['結び目', 0, 0.36],
+    ['右の輪', 0.2, 0.46],
+    ['左の輪', -0.2, 0.46],
+  ])('ちょう結びの%sを押すと、箱を押したことになる', (_, x, y) => {
+    const { mesh } = gift();
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    const hits = ray.intersectObject(mesh);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+  });
+
+  it('箱の横の何も無い所を押しても、当たらない', () => {
+    const { mesh } = gift();
+    const ray = new THREE.Raycaster(new THREE.Vector3(0.6, 0, 5), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObject(mesh)).toEqual([]);
+  });
+
+  it('立体なので、360 度で表を体験する人へ向ける形には入らない', () => {
+    expect(FLAT_SHAPES).not.toContain('gift');
+  });
+});
+
 describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
   const upAfterSpin = (shape: string, seconds: number) => {
     const mesh = new THREE.Object3D();
@@ -212,8 +374,8 @@ describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
     return { mesh, up: new THREE.Vector3(0, 1, 0).applyEuler(mesh.rotation) };
   };
 
-  it('風船は縦の軸だけで回り、何秒たってもひもが下に付いたまま', () => {
-    const { mesh, up } = upAfterSpin('balloon', 12);
+  it.each(['balloon', 'gift'])('%s は縦の軸だけで回り、何秒たっても上下が変わらない', (shape) => {
+    const { mesh, up } = upAfterSpin(shape, 12);
     expect(up.y).toBeCloseTo(1, 5);
     expect(mesh.rotation.y).toBeCloseTo(7.2, 1);
   });
@@ -267,13 +429,22 @@ describe('ランタイムの形の表', () => {
     },
   );
 
-  // 360 度は上の端が 0.5（ラベルの高さの前提）、画像トラッキングはひもの先が画像の面に着く（balloon-shape.md の決定 4）
+  // 360 度は上の端が 0.5（ラベルの高さの前提）、画像トラッキングはひもの先が画像の面に着く（balloon-shape.md の決定 4・gift-shape.md の決定 3）
   it.each([
     ['ar360.js', 'balloon: (T) => balloonGeometry(T, 1.2, -0.7),'],
     ['scene-editor.js', 'balloon: () => balloonGeometry(THREE, 1.2, -0.7),'],
     ['image-tracking.js', 'balloon: (T) => balloonGeometry(T, 1, -0.25),'],
-  ])('%s の風船の高さと下の端は決めた値: %s', (file, row) => {
+    ['ar360.js', 'gift: (T) => giftGeometry(T, 1, -0.5),'],
+    ['scene-editor.js', 'gift: () => giftGeometry(THREE, 1, -0.5),'],
+    ['image-tracking.js', 'gift: (T) => giftGeometry(T, 1, -0.25),'],
+  ])('%s の風船・プレゼント箱の高さと下の端は決めた値: %s', (file, row) => {
     expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
+  });
+
+  it('画像トラッキングでは、目・リボンも体と一緒に現れる（登場の仕方の対象にする）', () => {
+    const source = readFileSync('runtime/image-tracking.js', 'utf8');
+    expect(source).toContain('const accent = addAccent(THREE, mesh, spec.color);');
+    expect(source).toContain('if (accent) track(part, accent.material);');
   });
 
   it('360 度の自転は、設定の形で回し方を決める', () => {

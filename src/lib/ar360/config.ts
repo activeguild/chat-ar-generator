@@ -20,8 +20,9 @@ export const OBJECT_SHAPES = [
   'arrow',
   'fish',
   'bird',
-  // どの方角からも同じに見える立体
+  // 上下のある立体（自転は縦の軸だけ。runtime/shapes.js）
   'balloon',
+  'gift',
 ] as const;
 
 /** 色の形（#RRGGBB） */
