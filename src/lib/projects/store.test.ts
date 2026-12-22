@@ -383,8 +383,60 @@ describe('createProjectStore', () => {
     await store.save({ ...a, title: 'A' });
     vi.useRealTimers();
     expect(await store.list()).toEqual([
-      { id: a.id, title: 'A', updatedAt: '2026-12-04T03:00:00.000Z' },
-      { id: b.id, title: null, updatedAt: '2026-12-04T02:00:00.000Z' },
+      {
+        id: a.id,
+        title: 'A',
+        updatedAt: '2026-12-04T03:00:00.000Z',
+        arType: null,
+        published: false,
+      },
+      {
+        id: b.id,
+        title: null,
+        updatedAt: '2026-12-04T02:00:00.000Z',
+        arType: null,
+        published: false,
+      },
+    ]);
+  });
+
+  it('一覧は保存した設定と書き出しの版から、種類と書き出しの状態を返す', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const saved = await store.save({
+      ...p,
+      title: '夜の森',
+      config: {
+        title: '夜の森',
+        description: '',
+        background: { type: 'image', file: 'image-1.jpg' },
+        objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
+        features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },
+        layout: { type: 'scatter', distance: 5, seed: 3 },
+        lp: {
+          align: 'left',
+          verticalPosition: 'bottom',
+          background: { type: 'solid', color: '#000000' },
+          textColor: '#FFFFFF',
+          buttonColor: '#F2A541',
+          buttonTextColor: '#14213D',
+          font: 'gothic',
+          buttonRadius: 'pill',
+          blocks: [{ type: 'button', text: '始める' }],
+        },
+        ui: {
+          compass: 'none',
+          viewToggle: 'top',
+          sound: 'none',
+          recenter: 'none',
+          counter: 'none',
+          reticle: false,
+        },
+      },
+      publishedVersion: 2,
+    });
+    expect(await store.list()).toEqual([
+      { id: p.id, title: '夜の森', updatedAt: saved.updatedAt, arType: 'ar360', published: true },
     ]);
   });
 

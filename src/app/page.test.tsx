@@ -11,7 +11,7 @@ describe('トップページ', () => {
     render(<Home />);
 
     expect(screen.getByRole('main')).toHaveClass('page', { exact: true });
-    const heading = screen.getByRole('heading', { level: 1, name: 'チャットで 360 度 AR を作る' });
+    const heading = screen.getByRole('heading', { level: 1, name: 'チャットで AR を作る' });
     expect(heading).toHaveClass('title', { exact: true });
     expect(heading.parentElement).toHaveClass('card', { exact: true });
     expect(heading.parentElement).toContainElement(screen.getByText('一覧'));
