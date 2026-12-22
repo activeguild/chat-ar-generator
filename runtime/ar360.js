@@ -326,18 +326,18 @@ export function hasWalkedUp(object, viewer, startDist) {
   return d < NEAR_FOUND && d < startDist - APPROACH;
 }
 
-const SHAPE_RADIUS = 0.7; // いちばん大きい形（torusKnot）の、大きさ 1 での外寸の半分
 const LABEL_GAP = 0.3; // ラベルの高さの半分（0.2 m）と、形との間
 const LABEL_LIFT_MAX = 1; // 真上に近い物では、ラベルが形から離れすぎるので止める
 
 /**
  * 物の中心からラベルの中心までの高さ（m）。見上げる物では形の手前の面が上へ張り出して見え、
- * すぐ上に置いたラベルに重なるので、見上げる角度に合わせて離す。height は目の高さからの高さ
+ * すぐ上に置いたラベルに重なるので、見上げる角度に合わせて離す。height は目の高さからの高さ、
+ * radius は大きさ 1 での形の外寸の半分（形に要る分だけ離し、上にある別の物に近づけすぎない）
  */
-export function labelHeight(scale, height, distance) {
+export function labelHeight(scale, height, distance, radius) {
   const base = 0.5 + 0.5 * scale;
   if (height <= 0) return base;
-  const spread = Math.asin(Math.min(1, (SHAPE_RADIUS * scale) / Math.hypot(height, distance)));
+  const spread = Math.asin(Math.min(1, (radius * scale) / Math.hypot(height, distance)));
   const top = Math.atan2(height, distance) + spread;
   if (top >= Math.PI / 2) return base + LABEL_LIFT_MAX;
   const clear = Math.tan(top) * distance - height + LABEL_GAP;
@@ -480,6 +480,11 @@ export function startAr360(THREE, config) {
     return s;
   }
 
+  function outerRadius(geometry) {
+    geometry.computeBoundingSphere();
+    return geometry.boundingSphere.center.length() + geometry.boundingSphere.radius;
+  }
+
   // 視差効果を減らす設定と編集画面（物を選んで動かす）では、最初から全部出す
   const enterStarts = reduceMotion || editor ? null : entranceStarts(config.placements);
   const restEmissive = (glow) => (glow ? GLOW_EMISSIVE : 0.15);
@@ -519,7 +524,12 @@ export function startAr360(THREE, config) {
       // 光の輪は形と一緒に揺れるが、自転・見つけたときの弾みでは回らない・伸びない（body の外に置く）
       const halo = glow ? glowHalo(THREE, spec.color, place.scale) : null;
       if (halo) holder.add(halo);
-      const labelY = labelHeight(place.scale, place.height, place.distance);
+      const labelY = labelHeight(
+        place.scale,
+        place.height,
+        place.distance,
+        outerRadius(mesh.geometry),
+      );
       const label = spec.label ? makeLabel(spec.label) : null;
       if (label) {
         label.position.y = labelY;
