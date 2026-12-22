@@ -77,6 +77,9 @@ const AMBIENTS = [
   { value: 'petals', label: '桜' },
   { value: 'confetti', label: '紙吹雪' },
   { value: 'sparkle', label: 'きらめき' },
+  { value: 'bubbles', label: 'シャボン玉' },
+  { value: 'hearts', label: 'ハート' },
+  { value: 'leaves', label: '落ち葉' },
 ] as const;
 
 const AMOUNTS = [

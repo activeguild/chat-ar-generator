@@ -441,11 +441,35 @@ describe('SceneInspector', () => {
     ]);
   });
 
+  it.each([
+    ['bubbles', ['#BDEBFF', '#FFD1F0', '#FFFFFF']],
+    ['hearts', ['#FF5C8A', '#FF9EBB']],
+    ['leaves', ['#D9452B', '#F2994A', '#C9A227']],
+  ])(
+    '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
+    async (type, colors) => {
+      render(<Harness start={section('features')} />);
+      const features = screen.getByRole('group', { name: '機能' });
+      await userEvent.selectOptions(within(features).getByLabelText('周囲の演出'), type);
+      expect(latest.features.ambient).toEqual({ type, colors, amount: 'normal' });
+      expect(within(features).getByLabelText('色 1')).toHaveValue(colors[0]);
+    },
+  );
+
   it('周囲の演出の種類・色・量を変えられる（R25）', async () => {
     render(<Harness start={section('features')} />);
     const features = () => screen.getByRole('group', { name: '機能' });
     const kind = () => within(features()).getByLabelText('周囲の演出');
-    expect(optionTexts(kind())).toEqual(['なし', '雪', '桜', '紙吹雪', 'きらめき']);
+    expect(optionTexts(kind())).toEqual([
+      'なし',
+      '雪',
+      '桜',
+      '紙吹雪',
+      'きらめき',
+      'シャボン玉',
+      'ハート',
+      '落ち葉',
+    ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');
     expect(within(features()).queryByLabelText('量')).toBeNull();

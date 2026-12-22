@@ -254,6 +254,9 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       petals: ['#FFB7C5', '#FFD9E2'],
       confetti: ['#FF4A53', '#4A8FFF', '#FFD23F'],
       sparkle: ['#FFF4C2', '#9FE7FF'],
+      bubbles: ['#BDEBFF', '#FFD1F0', '#FFFFFF'],
+      hearts: ['#FF5C8A', '#FF9EBB'],
+      leaves: ['#D9452B', '#F2994A', '#C9A227'],
     });
   });
 });
@@ -278,6 +281,8 @@ describe('presetGuide', () => {
     for (const p of PRESETS) {
       if (p.note !== undefined) expect(guide).toContain(p.note);
     }
-    expect(guide).toContain('季節を聞き、冬は snow・春は petals・それ以外は sparkle');
+    expect(guide).toContain(
+      '季節を聞き、冬は snow・春は petals・夏は bubbles・秋は leaves・季節を決めないときは sparkle にする',
+    );
   });
 });
