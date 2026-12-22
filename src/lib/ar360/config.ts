@@ -301,7 +301,7 @@ export function issueMessages(error: z.ZodError): string[] {
 }
 
 /** 項目をまたいだ決まり（スキーマの形だけでは表せないもの） */
-function crossCheck(config: Ar360Config): string[] {
+function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[] {
   const errors: string[] = [];
   const manual = config.layout.type === 'manual';
   config.objects.forEach((object, i) => {
@@ -327,7 +327,7 @@ function crossCheck(config: Ar360Config): string[] {
       'features.completion: クリアのメッセージは見つけるゲームを ON にしたときだけ出せます',
     );
   }
-  if (ui.photoCaption && !showsPhoto(ui.photo)) {
+  if (ui.photoCaption && !showsPhoto(ui.photo ?? previous?.ui.photo)) {
     errors.push(
       'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
     );
@@ -340,10 +340,14 @@ export function showsPhoto(photo: Ar360Config['ui']['photo']): boolean {
   return photo !== undefined && photo !== 'none';
 }
 
-export function parseAr360Config(value: unknown): ParseResult {
+/**
+ * 設定を検証する。previous は、省いた項目を keepOmitted で引き継ぐ元の設定（Claude の書き出しだけが渡す）。
+ * 省いた撮影ボタンは引き継いだ後の場所で確かめる（省いてよいと伝えているので、断らない）
+ */
+export function parseAr360Config(value: unknown, previous: Ar360Config | null = null): ParseResult {
   const result = Ar360ConfigSchema.safeParse(value, { errorMap });
   if (!result.success) return { ok: false, errors: issueMessages(result.error) };
-  const errors = crossCheck(result.data);
+  const errors = crossCheck(result.data, previous);
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config: result.data };
 }
