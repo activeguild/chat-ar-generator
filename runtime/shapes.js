@@ -94,3 +94,36 @@ export function faceViewer(shape, holder) {
   if (!FLAT_SHAPES.includes(shape)) return;
   holder.rotation.y = Math.atan2(-holder.position.x, -holder.position.z);
 }
+
+/** 光らせた物（glow）の形の発光の強さ。光らせない物は生成ページで 0.15 */
+export const GLOW_EMISSIVE = 0.8;
+
+/** 光の輪の直径（m）。大きさの倍率 1 の形（およそ 1 m）の外へ 0.6 m ほどはみ出し、既定の間隔の隣の物に重なりにくい */
+const HALO_SIZE = 2.2;
+
+/**
+ * 光らせた物の周りの光の輪。自分の色の放射状のグラデーションを、常に人の方を向く板（スプライト）に描く。
+ * 加算で重ねると明るい背景で白く飛ぶので、通常の半透明で重ねる。
+ * 形の中心に置き、手前の形には隠される（深度は見る・書かない）。ラベルより先に描いて、ラベルを隠さない
+ */
+export function glowHalo(T, hex, scale) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const rgb = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(',');
+  const gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, `rgba(${rgb},0.6)`);
+  gradient.addColorStop(0.35, `rgba(${rgb},0.32)`);
+  gradient.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  const halo = new T.Sprite(
+    new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }),
+  );
+  halo.scale.set(HALO_SIZE * scale, HALO_SIZE * scale, 1);
+  halo.renderOrder = -1;
+  return halo;
+}

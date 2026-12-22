@@ -202,6 +202,8 @@ export const Ar360ConfigSchema = z
               .strict()
               .optional(),
             spin: z.boolean().optional(),
+            // 光らせる（発光と光の輪）。この項目より前に作った設定には無く、光らせないとみなす
+            glow: z.boolean().optional(),
           })
           .strict(),
       )

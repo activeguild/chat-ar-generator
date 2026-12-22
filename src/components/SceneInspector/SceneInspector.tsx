@@ -531,6 +531,11 @@ function ObjectFields({
           errors={errorsAt(`${path}.color`)}
           onChange={(color) => setObject({ color })}
         />
+        <CheckField
+          label="光らせる"
+          checked={object.glow === true}
+          onChange={(glow) => setObject({ glow })}
+        />
         <TextField
           label="ラベル（12 文字まで）"
           value={object.label}

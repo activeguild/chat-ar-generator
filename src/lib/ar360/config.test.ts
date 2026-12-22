@@ -174,9 +174,17 @@ describe('parseAr360Config', () => {
     ['向きに余計な項目', { rotation: { x: 0, y: 0, z: 0, w: 0 } }, false],
     ['自転しない', { spin: false }, true],
     ['自転が文字', { spin: 'no' }, false],
+    ['光らせる', { glow: true }, true],
+    ['光らせない', { glow: false }, true],
   ])('オブジェクトの%s', (_name, patch, ok) => {
     const objects = [{ ...valid.objects[0], ...patch }];
     expect(parseAr360Config({ ...valid, objects }).ok).toBe(ok);
+  });
+
+  it('光らせるかが真偽値でなければ、項目の場所つきで断る', () => {
+    const objects = [{ ...valid.objects[0], glow: 'yes' }];
+    const result = parseAr360Config({ ...valid, objects });
+    expect(result).toEqual({ ok: false, errors: ['objects.0.glow: boolean にしてください'] });
   });
 
   it.each([

@@ -1,3 +1,4 @@
+import { arReadme, README_NAME } from '../../../../../lib/server/arReadme';
 import { readPublishedFolder } from '../../../../../lib/server/arZip';
 import { errorResponse } from '../../../../../lib/server/http';
 import { projectService } from '../../../../../lib/server/instance';
@@ -11,7 +12,7 @@ const DOWNLOAD_MESSAGES = {
   busy: 'AR ページを書き出している途中です。少し待ってからもう一度ダウンロードしてください',
 } as const;
 
-/** 書き出した AR ページのフォルダを ZIP で返す（自分のサーバーやホスティングに置けるように） */
+/** 書き出した AR ページのフォルダを、置き方の説明を足して ZIP で返す（自分のサーバーやホスティングに置けるように） */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -27,7 +28,8 @@ export async function GET(
   if (folder.kind === 'missing') return errorResponse(404, DOWNLOAD_MESSAGES.missing);
   if (folder.kind === 'gone') return errorResponse(404, DOWNLOAD_MESSAGES.gone);
   if (folder.kind === 'busy') return errorResponse(409, DOWNLOAD_MESSAGES.busy);
-  return new Response(new Uint8Array(createZip(folder.files, new Date())), {
+  const readme = { name: README_NAME, data: arReadme(project.value.config) };
+  return new Response(new Uint8Array(createZip([...folder.files, readme], new Date())), {
     headers: {
       'content-type': 'application/zip',
       'content-disposition': `attachment; filename="ar-${id}.zip"`,

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { TransformControls } from 'three/addons/TransformControls.js';
 import { createAmbient } from './ambient.js';
-import { faceViewer, flatGeometry } from './shapes.js';
+import { faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const EYE_HEIGHT = 1.6;
@@ -148,6 +148,13 @@ function clampPosition(p) {
   p.y = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, p.y));
 }
 
+/** 選んだ物は明るくして見分ける。光らせた物（glow）は生成ページと同じく強く光らせ、選ぶとさらに明るくする */
+function emissiveOf(i) {
+  const selected = i === state.selected;
+  if (state.objects[i].glow === true) return selected ? 1 : GLOW_EMISSIVE;
+  return selected ? 0.6 : 0.12;
+}
+
 function build() {
   gizmo.detach();
   for (const o of items) {
@@ -174,7 +181,7 @@ function build() {
       roughness: 0.35,
       metalness: 0.1,
       emissive: color,
-      emissiveIntensity: i === state.selected ? 0.6 : 0.12,
+      emissiveIntensity: emissiveOf(i),
     });
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](), mat);
     mesh.userData.index = i;
@@ -184,6 +191,8 @@ function build() {
     body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
     body.add(mesh);
     holder.add(body);
+    // 編集中は形と位置を見るので、光の輪は明滅させない
+    if (spec.glow === true) holder.add(glowHalo(THREE, spec.color, place.scale));
     if (spec.label) {
       const label = makeLabel(spec.label);
       label.position.y = 0.5 + 0.5 * place.scale;
@@ -303,7 +312,7 @@ window.addEventListener('pointerup', (e) => {
 
 function highlight() {
   items.forEach((o, i) => {
-    o.mat.emissiveIntensity = i === state.selected ? 0.6 : 0.12;
+    o.mat.emissiveIntensity = emissiveOf(i);
   });
 }
 
