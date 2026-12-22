@@ -373,6 +373,7 @@ export function christmasTreeGeometry(T, height, bottom) {
 const DARUMA_HALF = 0.5;
 const DARUMA_WAIST = -0.08; // いちばん太い所の高さ
 const DARUMA_RADIUS = 0.46;
+const DARUMA_BASE = 0.24; // 面に着く平らな底の半径
 const DARUMA_FACE = { x: 0, y: 0.13, w: 0.3, h: 0.21 };
 const DARUMA_EYE = { x: 0.125, y: 0.13, r: 0.078 };
 // 正面から見て右半分の線（左は鏡写し）。width は真ん中の太さ
@@ -456,11 +457,12 @@ const SUNK = -0.006;
 const SKIRT = 0.006;
 const LINE_ACROSS = 5; // 線の太さの向きに並べる点の数（沈めた縁・線の縁・中心・線の縁・沈めた縁）
 
-/** だるまの体の、高さ y での太さ。底は平たく、頭は丸い */
+/** だるまの体の、高さ y での太さ。底は平らな円まで、頭は 1 点まで丸くすぼまる */
 function darumaRadius(y) {
   const top = y > DARUMA_WAIST;
   const t = (y - DARUMA_WAIST) / (top ? DARUMA_HALF - DARUMA_WAIST : DARUMA_HALF + DARUMA_WAIST);
-  return DARUMA_RADIUS * Math.sqrt(Math.max(0, 1 - Math.abs(t) ** (top ? 2.3 : 3.6)));
+  const round = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** (top ? 2.3 : 3.6)));
+  return top ? DARUMA_RADIUS * round : DARUMA_BASE + (DARUMA_RADIUS - DARUMA_BASE) * round;
 }
 
 /** 正面から見て (x, y) にある、だるまの体の面の点と向き。lift だけ面から浮かせる */
@@ -560,11 +562,14 @@ function ellipsePath({ x, y, w, h }) {
 export function darumaGeometry(T, height, bottom) {
   const steps = 48;
   const body = new T.LatheGeometry(
-    // 上下の端に点を寄せ、丸みを滑らかにする
-    Array.from({ length: steps + 1 }, (_, i) => {
-      const y = -DARUMA_HALF * Math.cos((i / steps) * Math.PI);
-      return new T.Vector2(darumaRadius(y), y);
-    }),
+    [
+      new T.Vector2(0, -DARUMA_HALF),
+      // 上下の端に点を寄せ、丸みを滑らかにする
+      ...Array.from({ length: steps + 1 }, (_, i) => {
+        const y = -DARUMA_HALF * Math.cos((i / steps) * Math.PI);
+        return new T.Vector2(darumaRadius(y), y);
+      }),
+    ],
     64,
   );
   const { x: eyeX, y: eyeY, r: eyeR } = DARUMA_EYE;

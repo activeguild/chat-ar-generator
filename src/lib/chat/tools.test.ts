@@ -151,6 +151,7 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain(
       '3D の形の daruma（だるま）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、顔は画像の下の辺の側を向く。壁のポスターのように正面から見る画像では頭の上しか見えないので、机に置くなど斜め上から見る画像でだけ使う',
     );
+    expect(imageTracking).toContain('正月・合格祈願・商売繁盛など縁起物の体験に向く');
     expect(imageTracking).toContain('新しく置くだるまは spin を false にする');
     expect(imageTracking).toContain('両目が入っていて、片目・目の無いだるまにはできない');
     expect(imageTracking).toContain(
@@ -450,7 +451,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },

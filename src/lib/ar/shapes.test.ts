@@ -615,15 +615,28 @@ describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2
     expect((box.max.x - box.min.x) / height).toBeLessThan(1);
   });
 
-  it('底は頭より平たく、置いたときに座って見える', () => {
+  it('底は平らな円で、面にぴったり着いて座る（1 点で立たない）', () => {
     const { mesh } = daruma();
-    const halfWidth = (y: number) => {
-      const from = new THREE.Vector3(5, y, 0);
-      const hit = new THREE.Raycaster(from, new THREE.Vector3(-1, 0, 0)).intersectObject(mesh)[0];
-      return hit ? 5 - hit.distance : 0;
-    };
-    expect(halfWidth(-0.47)).toBeGreaterThan(halfWidth(0.47) * 1.2);
-    expect(halfWidth(-0.47)).toBeGreaterThan(0.2);
+    const position = mesh.geometry.getAttribute('position');
+    let flat = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < -0.4999) flat = Math.max(flat, position.getX(i));
+    }
+    expect(flat).toBeGreaterThan(0.2);
+    // 真下から見ても、底は体の色の面でふさがっている
+    const up = new THREE.Raycaster(new THREE.Vector3(0.1, -5, 0.1), new THREE.Vector3(0, 1, 0));
+    expect(5 - (up.intersectObject(mesh)[0]?.distance ?? 0)).toBeCloseTo(0.5, 5);
+  });
+
+  it.each([-1, 1])('腹の模様は、片側に 3 本ある（%s の側）', (side) => {
+    let lines = 0;
+    let before = false;
+    for (let x = 0.02; x < 0.32; x += 0.005) {
+      const line = colorAt(x * side, -0.24) === 'ffc83d';
+      if (line && !before) lines++;
+      before = line;
+    }
+    expect(lines).toBe(3);
   });
 
   it.each([
@@ -635,6 +648,10 @@ describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2
     ['左の眉', -0.125, 0.265, INK],
     ['右のひげ', 0.14, 0.018, INK],
     ['左のひげ', -0.14, 0.018, INK],
+    ['右のひげ（下）', 0.075, -0.016, INK],
+    ['左のひげ（下）', -0.075, -0.016, INK],
+    ['右の鼻', 0.026, 0.066, INK],
+    ['左の鼻', -0.026, 0.066, INK],
     ['口', 0, -0.002, INK],
     ['額', 0, 0.28, FACE],
     ['顔の縁取り（上）', 0, 0.34, 'ffc83d'],
@@ -764,6 +781,20 @@ describe('faceViewer（animal-shapes.md の R3・daruma-shape.md の R3）', () 
       expect(front.z).toBeCloseTo(Math.SQRT1_2, 5);
     },
   );
+
+  it.each([
+    ['右 90 度', 4, 0],
+    ['後ろ', 0, 4],
+    ['左 90 度', -4, 0],
+    ['正面', 0, -4],
+  ])('%s に置いただるまの顔は、体験する人のいる原点を向く', (_, x, z) => {
+    const holder = new THREE.Group();
+    holder.position.set(x, 1, z);
+    faceViewer('daruma', holder);
+    const front = new THREE.Vector3(0, 0, 1).applyEuler(holder.rotation);
+    expect(front.x).toBeCloseTo(-x / 4, 5);
+    expect(front.z).toBeCloseTo(-z / 4, 5);
+  });
 
   it('表の無い形は向きを変えない', () => {
     const holder = placedAtRight45();
