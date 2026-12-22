@@ -35,17 +35,18 @@ export function notAnswered(error: unknown): boolean {
   return error.status === null || (error.status >= 200 && error.status < 300);
 }
 
-async function request<T>(
+export const DOWNLOAD_TIMEOUT_MS = 60_000;
+
+async function send(
   path: string,
   init: RequestInit,
   timeoutMs: number,
   signal?: AbortSignal,
-): Promise<T> {
+): Promise<Response> {
   // 応答が返らない場合に備えて必ず時間で打ち切る（呼び出し側が待ち状態から抜けられるように）
   const timeout = AbortSignal.timeout(timeoutMs);
-  let response: Response;
   try {
-    response = await fetch(path, {
+    return await fetch(path, {
       ...init,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
@@ -54,13 +55,31 @@ async function request<T>(
     console.error(error);
     throw new ApiError(NETWORK_ERROR, null);
   }
-  const body: unknown = await response.json().catch((cause: unknown) => {
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  return response.json().catch((cause: unknown) => {
     console.error(cause);
     return null;
   });
-  if (response.ok && body !== null) return body as T;
+}
+
+/** 失敗の応答の本文（{ error }）の文言を持つ ApiError。読めなければ定型の文言 */
+function failure(response: Response, body: unknown): ApiError {
   const message = (body as { error?: unknown } | null)?.error;
-  throw new ApiError(typeof message === 'string' ? message : NETWORK_ERROR, response.status);
+  return new ApiError(typeof message === 'string' ? message : NETWORK_ERROR, response.status);
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await send(path, init, timeoutMs, signal);
+  const body = await readJson(response);
+  if (response.ok && body !== null) return body as T;
+  throw failure(response, body);
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -169,4 +188,17 @@ export async function fetchShare(id: string, signal?: AbortSignal): Promise<Shar
     signal,
   );
   return body.share;
+}
+
+/** 書き出した AR ページの ZIP。中身が大きいことがあるので、打ち切りまでを長めにする */
+export async function downloadZip(id: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await send(`/api/projects/${id}/download`, {}, DOWNLOAD_TIMEOUT_MS, signal);
+  if (!response.ok) throw failure(response, await readJson(response));
+  try {
+    return await response.blob();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    console.error(error);
+    throw new ApiError(NETWORK_ERROR, response.status);
+  }
 }

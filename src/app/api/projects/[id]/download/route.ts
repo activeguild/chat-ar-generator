@@ -20,8 +20,11 @@ export async function GET(
   const project = await service.get(id);
   if (!project.ok) return errorResponse(project.status, project.error);
   const folder = await readArFolder(service.outputDir(id));
-  if (folder.kind === 'missing') return errorResponse(404, DOWNLOAD_MESSAGES.missing);
-  if (folder.kind === 'busy') return errorResponse(409, DOWNLOAD_MESSAGES.busy);
+  // 書き出したことがあるのにフォルダが無いのは、入れ替えの途中（消してから作り直したものを置くまで）
+  if (folder.kind === 'missing' && project.value.publishedVersion === 0) {
+    return errorResponse(404, DOWNLOAD_MESSAGES.missing);
+  }
+  if (folder.kind !== 'files') return errorResponse(409, DOWNLOAD_MESSAGES.busy);
   return new Response(new Uint8Array(createZip(folder.files, new Date())), {
     headers: {
       'content-type': 'application/zip',

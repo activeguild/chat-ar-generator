@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,6 +51,54 @@ describe('readArFolder', () => {
     });
     expect(await readArFolder(out, read)).toEqual({ kind: 'busy' });
     expect(read).toHaveBeenCalledWith(join(out, 'index.html'));
+  });
+
+  it('index.html が無い（消している途中・空のフォルダ）なら busy', async () => {
+    const out = join(dir, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'ar360.js'), 'js');
+    expect(await readArFolder(out)).toEqual({ kind: 'busy' });
+    await rm(join(out, 'ar360.js'));
+    expect(await readArFolder(out)).toEqual({ kind: 'busy' });
+  });
+
+  it('読んでいる間にファイルの一覧が変わったら busy', async () => {
+    const out = join(dir, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'a');
+    const read = vi.fn(async (path: string) => {
+      const data = await readFile(path);
+      await writeFile(join(out, 'shapes.js'), 'b');
+      return data;
+    });
+    expect(await readArFolder(out, read)).toEqual({ kind: 'busy' });
+  });
+
+  it('読んでいる間にフォルダごと入れ替わったら（同じ名前のファイルでも）busy', async () => {
+    const out = join(dir, 'out');
+    const staging = join(dir, 'out.tmp');
+    await mkdir(out);
+    await mkdir(staging);
+    for (const folder of [out, staging]) await writeFile(join(folder, 'index.html'), 'a');
+    const read = vi.fn(async (path: string) => {
+      const data = await readFile(path);
+      await rm(out, { recursive: true });
+      await rename(staging, out);
+      return data;
+    });
+    expect(await readArFolder(out, read)).toEqual({ kind: 'busy' });
+  });
+
+  it('読み終えた後でフォルダが消えたら busy', async () => {
+    const out = join(dir, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'a');
+    const read = vi.fn(async (path: string) => {
+      const data = await readFile(path);
+      await rm(out, { recursive: true });
+      return data;
+    });
+    expect(await readArFolder(out, read)).toEqual({ kind: 'busy' });
   });
 
   it('ENOENT 以外の読めない理由は、そのまま投げる', async () => {

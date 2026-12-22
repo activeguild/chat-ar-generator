@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
 import { useWideScreen } from '../../lib/useWideScreen';
@@ -27,6 +28,30 @@ const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
 export function PreviewPanel({ projectId, version, share, onEdit, editDisabled = false }: Props) {
   const [view, setView] = useState<View>('both');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const downloadAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => downloadAbort.current?.abort(), []);
+
+  const download = async () => {
+    const controller = new AbortController();
+    downloadAbort.current = controller;
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const url = URL.createObjectURL(await downloadZip(projectId, controller.signal));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ar-${projectId}.zip`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.error(error);
+      setDownloadError(error instanceof ApiError ? error.message : NETWORK_ERROR);
+    }
+    setDownloading(false);
+  };
   const wide = useWideScreen();
   // 幅 768px 未満（スマホ）では編集しない
   const pencil = (target: EditTarget, label: string) =>
@@ -93,16 +118,22 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
       )}
       {version > 0 && (
         <div className={styles.downloadBox}>
-          <a
+          <button
+            type="button"
             className={styles.download}
-            href={`/api/projects/${projectId}/download`}
-            download={`ar-${projectId}.zip`}
+            disabled={downloading}
+            onClick={() => void download()}
           >
-            ZIP でダウンロード
-          </a>
+            {downloading ? 'ダウンロードしています…' : 'ZIP でダウンロード'}
+          </button>
           <p className={styles.note}>
             Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません
           </p>
+          {downloadError !== null && (
+            <p className={styles.error} role="alert">
+              {downloadError}
+            </p>
+          )}
         </div>
       )}
       {version > 0 && share?.status === 'starting' && (

@@ -105,13 +105,27 @@
   border-radius: rem($radius-card);
   background: $color-white;
   color: $color-primary;
+  font: inherit;
   font-weight: $font-weight-bold;
-  text-decoration: none;
+  cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: $color-primary;
     color: $color-white;
   }
+
+  &:disabled {
+    border-color: $color-gray-200;
+    color: $color-gray-600;
+    cursor: default;
+  }
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
 }
 
 .switch {

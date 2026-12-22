@@ -68,6 +68,20 @@ describe('GET /api/projects/<ID>/download', () => {
     expect(await response.json()).toEqual({ error: 'まだ AR ページを書き出していません' });
   });
 
+  it('書き出したことがあるのにフォルダが無い（入れ替えの途中）なら 409', async () => {
+    const { id } = await fx().service.create();
+    const real = fx().service.get;
+    vi.spyOn(fx().service, 'get').mockImplementation(async (target) => {
+      const result = await real(target);
+      return result.ok ? { ok: true, value: { ...result.value, publishedVersion: 1 } } : result;
+    });
+    const response = await get(id);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: 'AR ページを書き出している途中です。少し待ってからもう一度ダウンロードしてください',
+    });
+  });
+
   it('書き出しの入れ替え中で読めなければ 409', async () => {
     const { id } = await fx().service.create();
     h.busy = true;

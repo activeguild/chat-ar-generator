@@ -1,8 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import { PreviewPanel } from './PreviewPanel';
+
+vi.mock('../../lib/api/projects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api/projects')>()),
+  downloadZip: vi.fn(),
+}));
 
 const share = {
   status: 'ready' as const,
@@ -183,7 +189,27 @@ describe('PreviewPanel', () => {
     const NOTE =
       'Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません';
 
-    it('書き出した後は、LAN の公開と関係なくリンクと案内を出す', () => {
+    beforeEach(() => {
+      vi.mocked(downloadZip).mockReset();
+    });
+
+    function stubSave() {
+      const create = vi.fn(() => 'blob:zip');
+      const revoke = vi.fn();
+      vi.stubGlobal(
+        'URL',
+        Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }),
+      );
+      const clicked: HTMLAnchorElement[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        clicked.push(this);
+      });
+      return { create, revoke, clicked };
+    }
+
+    it('書き出した後は、LAN の公開と関係なくボタンと案内を出す', () => {
       for (const current of [
         share,
         null,
@@ -191,20 +217,91 @@ describe('PreviewPanel', () => {
         { status: 'unavailable', reason: '3001 番を使えませんでした' } as const,
       ]) {
         const { unmount } = render(<PreviewPanel projectId="p1" version={2} share={current} />);
-        const link = screen.getByRole('link', { name: 'ZIP でダウンロード' });
-        expect(link).toHaveAttribute('href', '/api/projects/p1/download');
-        expect(link).toHaveAttribute('download', 'ar-p1.zip');
-        expect(link).toHaveClass('download');
+        const button = screen.getByRole('button', { name: 'ZIP でダウンロード' });
+        expect(button).toHaveAttribute('type', 'button');
+        expect(button).toHaveClass('download');
+        expect(button).toBeEnabled();
         expect(screen.getByText(NOTE)).toHaveClass('note');
-        expect(link.closest('div')).toHaveClass('downloadBox');
+        expect(button.closest('div')).toHaveClass('downloadBox');
         unmount();
       }
     });
 
     it('書き出す前は出さない', () => {
       render(<PreviewPanel projectId="p1" version={0} share={share} />);
-      expect(screen.queryByRole('link', { name: 'ZIP でダウンロード' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'ZIP でダウンロード' })).toBeNull();
       expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it('押すと受け取るまで押せなくし、受け取った ZIP を ar-<ID>.zip で保存する', async () => {
+      const { create, revoke, clicked } = stubSave();
+      const blob = new Blob(['zip']);
+      let resolve: (value: Blob) => void = () => {};
+      vi.mocked(downloadZip).mockReturnValue(
+        new Promise((r) => {
+          resolve = r;
+        }),
+      );
+      render(<PreviewPanel projectId="p1" version={2} share={null} />);
+      await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
+      const waiting = screen.getByRole('button', { name: 'ダウンロードしています…' });
+      expect(waiting).toBeDisabled();
+      expect(vi.mocked(downloadZip).mock.calls[0]?.[0]).toBe('p1');
+      expect(vi.mocked(downloadZip).mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal);
+      resolve(blob);
+      expect(await screen.findByRole('button', { name: 'ZIP でダウンロード' })).toBeEnabled();
+      expect(create).toHaveBeenCalledWith(blob);
+      expect(clicked.map((a) => [a.download, a.getAttribute('href')])).toEqual([
+        ['ar-p1.zip', 'blob:zip'],
+      ]);
+      expect(revoke).toHaveBeenCalledWith('blob:zip');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('失敗したら文言を出してボタンを戻し、押し直すと文言を消す', async () => {
+      stubSave();
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const cause = new ApiError('AR ページを書き出している途中です', 409);
+      vi.mocked(downloadZip).mockRejectedValueOnce(cause);
+      render(<PreviewPanel projectId="p1" version={2} share={null} />);
+      await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'AR ページを書き出している途中です',
+      );
+      expect(screen.getByRole('alert')).toHaveClass('error');
+      expect(log).toHaveBeenCalledWith(cause);
+      expect(screen.getByRole('button', { name: 'ZIP でダウンロード' })).toBeEnabled();
+
+      vi.mocked(downloadZip).mockResolvedValueOnce(new Blob(['zip']));
+      await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
+      await screen.findByRole('button', { name: 'ZIP でダウンロード' });
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('ApiError でない失敗は定型の文言にする', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(downloadZip).mockRejectedValueOnce(new Error('boom'));
+      render(<PreviewPanel projectId="p1" version={2} share={null} />);
+      await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR);
+    });
+
+    it('待っている間に閉じたら通信を中断し、中断を誤りとして扱わない', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let signal: AbortSignal | undefined;
+      vi.mocked(downloadZip).mockImplementation(
+        (_id, s) =>
+          new Promise((_resolve, reject) => {
+            signal = s;
+            s?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          }),
+      );
+      const { unmount } = render(<PreviewPanel projectId="p1" version={2} share={null} />);
+      await userEvent.click(screen.getByRole('button', { name: 'ZIP でダウンロード' }));
+      unmount();
+      expect(signal?.aborted).toBe(true);
+      await Promise.resolve();
+      expect(log).not.toHaveBeenCalled();
     });
   });
 });
