@@ -537,6 +537,78 @@ describe('プリセット（R24）', () => {
   });
 });
 
+describe('棚へ切り替えた書き出しの高さ（決定 214）', () => {
+  const manual: Ar360Config = {
+    ...valid,
+    layout: { type: 'manual' },
+    objects: [0, 1, 2, 3, 4].map((i) => ({
+      shape: 'box' as const,
+      color: '#FFFFFF',
+      label: '',
+      azimuth: i * 72,
+      distance: 5,
+      height: 0,
+    })),
+  };
+  // Claude が方角・距離だけを消して、前の高さを写したまま棚にした設定
+  const shelf = (heights: (number | undefined)[]): Ar360Config => ({
+    ...manual,
+    layout: { type: 'shelf', distance: 5 },
+    objects: heights.map((height) => ({
+      shape: 'box' as const,
+      color: '#FFFFFF',
+      label: '',
+      ...(height === undefined ? {} : { height }),
+    })),
+  });
+
+  it('前の設定と同じ高さは外して段の高さで並べ、変えた高さは残す', () => {
+    const next = shelf([0, 0, 2, 0, undefined]);
+    expect(keepOmitted(manual, next).objects.map((o) => o.height)).toEqual([
+      undefined,
+      undefined,
+      2,
+      undefined,
+      undefined,
+    ]);
+    expect(keptNotice(manual, next)).toBe(
+      'layout を shelf に変えたので、前の設定と同じ高さ（objects.0.height・objects.1.height・objects.3.height）は外して、棚の段の高さで並べました。段と違う高さにしたいオブジェクトだけ height を書いてください。',
+    );
+  });
+
+  it('前から棚なら、高さはそのまま残して伝えない', () => {
+    const before = shelf([0, 0, 0, 0, 0]);
+    const next = shelf([0, 0, 0, 0, 0]);
+    expect(keepOmitted(before, next)).toEqual(next);
+    expect(keptNotice(before, next)).toBe('');
+  });
+
+  it('ほかの型への切り替えでは高さを残す。外すものが無ければ伝えない', () => {
+    const ring = { ...shelf([0, 0, 0, 0, 0]), layout: { type: 'ring' as const, distance: 5 } };
+    expect(keepOmitted(manual, ring)).toEqual(ring);
+    expect(keptNotice(manual, ring)).toBe('');
+    const fresh = shelf([1, undefined, undefined, undefined, undefined]);
+    expect(keepOmitted(manual, fresh)).toEqual(fresh);
+    expect(keptNotice(manual, fresh)).toBe('');
+  });
+
+  it('前より多いオブジェクトの高さは残し、前の値を残した項目の後に続けて伝える', () => {
+    const six = { ...shelf([0, 0, 0, 0, 0, 0]), preset: undefined };
+    const previous = { ...manual, preset: 'seasonal' as const };
+    expect(keepOmitted(previous, six).objects.map((o) => o.height)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      0,
+    ]);
+    expect(keptNotice(previous, six)).toBe(
+      'preset（seasonal）は書かれていなかったので、前の値を残しました。layout を shelf に変えたので、前の設定と同じ高さ（objects.0.height・objects.1.height・objects.2.height・objects.3.height・objects.4.height）は外して、棚の段の高さで並べました。段と違う高さにしたいオブジェクトだけ height を書いてください。',
+    );
+  });
+});
+
 describe('keptNotice', () => {
   const snow = { type: 'snow' as const, colors: ['#FFFFFF'], amount: 'few' as const };
   const configWith = (extra: Partial<Ar360Config>) => ({ ...(valid as Ar360Config), ...extra });
