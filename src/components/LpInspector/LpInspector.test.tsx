@@ -191,6 +191,27 @@ describe('LpInspector', () => {
     expect(within(group).queryByRole('textbox')).toBeNull();
   });
 
+  it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'share', text: '友だちに教える' },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = screen.getByRole('group', { name: '2 番目: 共有ボタン' });
+    const field = within(group).getByLabelText('文言（20 文字まで）');
+    expect(within(group).getAllByRole('textbox')).toEqual([field]);
+    fireEvent.change(field, { target: { value: 'シェアする' } });
+    expect(latest.lp.blocks[1]).toEqual({ type: 'share', text: 'シェアする' });
+    fireEvent.change(field, { target: { value: '' } });
+    expect(field).toHaveAccessibleDescription('1 文字以上にしてください');
+    fireEvent.change(field, { target: { value: 'あ'.repeat(21) } });
+    expect(field).toHaveAccessibleDescription('20 文字以下にしてください');
+  });
+
   it('全体の見た目: 揃え・縦の位置・色・書体・ボタンの角', async () => {
     render(<Harness />);
     const look = screen.getByRole('group', { name: '全体の見た目' });

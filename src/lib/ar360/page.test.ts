@@ -298,6 +298,25 @@ describe('renderAr360Page の LP', () => {
     // 中身を持たない（線は CSS の擬似要素。中身があると LP の編集画面で押せる範囲が変わる）
     expect(doc.querySelector('.lp-divider')?.innerHTML).toBe('');
   });
+
+  it('共有ボタンは、案内を出す場所と一緒に、置いた順で出す。読み終えるまで押せず、文言は文字として出す（lp-share-button.md の R1）', () => {
+    const doc = parse(
+      renderAr360Page({
+        ...config,
+        ...blocks(
+          { type: 'button', text: '始める' },
+          { type: 'share', text: '<b>友だち</b>に教える' },
+        ),
+      }),
+    );
+    expect(intro(doc)).toEqual(['button', 'div.lp-share']);
+    const button = doc.querySelector<HTMLButtonElement>('#start .lp-share > button');
+    expect(button?.textContent).toBe('<b>友だち</b>に教える');
+    expect(button?.type).toBe('button');
+    expect(button?.disabled).toBe(true);
+    const note = doc.querySelector('#start .lp-share > [role="status"]');
+    expect(note?.textContent).toBe('');
+  });
 });
 
 describe('renderAr360Page の体験中の UI', () => {

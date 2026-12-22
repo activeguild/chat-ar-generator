@@ -28,6 +28,7 @@ beforeEach(async () => {
     'ambient.js',
     'shapes.js',
     'wake-lock.js',
+    'lp-share.js',
   ]) {
     await writeFile(join(dirs.runtimeDir, name), name);
   }
@@ -69,6 +70,7 @@ describe('publishImageTracking', () => {
       'image-tracking.css',
       'image-tracking.js',
       'index.html',
+      'lp-share.js',
       'shapes.js',
       'target.json',
       'three.core.js',

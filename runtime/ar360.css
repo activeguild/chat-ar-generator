@@ -441,13 +441,47 @@ body.pano video {
 #go:disabled {
   opacity: 0.5;
 }
-.lp-btn-square #go {
+/* 共有ボタン（docs/specs/lp-share-button.md）。開始ボタンと同じ幅で、塗らずに文字の色の枠だけにする */
+.lp-share {
+  width: 100%;
+  max-width: 22rem;
+  margin: 0 0 0.9em;
+}
+/* 開始ボタンの直後では、ボタンに付かないよう間を空ける（ボタンは下の余白を持たない） */
+.intro #go + .lp-share {
+  margin-top: 0.9em;
+}
+.lp-share button {
+  width: 100%;
+  background: transparent;
+  color: var(--lp-text);
+  box-shadow: inset 0 0 0 2px var(--lp-text);
+}
+.lp-share button:disabled {
+  opacity: 0.5;
+}
+.intro .lp-share p {
+  margin: 0.5em 0 0;
+  font-size: 0.85rem;
+  text-align: center;
+  /* URL は途中に切れ目が無いので、画面の外にはみ出さないよう折り返す。選んで写せるようにもする */
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.intro .lp-share p:empty {
+  display: none;
+}
+.lp-btn-square #go,
+.lp-btn-square .lp-share button {
   border-radius: 0;
 }
-.lp-btn-rounded #go {
+.lp-btn-rounded #go,
+.lp-btn-rounded .lp-share button {
   border-radius: 12px;
 }
-.lp-btn-pill #go {
+.lp-btn-pill #go,
+.lp-btn-pill .lp-share button {
   border-radius: 999px;
 }
 .intro .small {

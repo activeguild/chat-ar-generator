@@ -607,6 +607,7 @@ describe('projectService', () => {
       'ar360.js',
       'image-1.png',
       'index.html',
+      'lp-share.js',
       'shapes.js',
       'three.core.js',
       'three.module.js',
@@ -645,6 +646,7 @@ describe('projectService', () => {
       'ar360.css',
       'ar360.js',
       'index.html',
+      'lp-share.js',
       'shapes.js',
       'three.core.js',
       'three.module.js',
@@ -1254,6 +1256,7 @@ describe('projectService（画像トラッキング）', () => {
     const files = await readdir(service.outputDir(id));
     for (const name of [
       'index.html',
+      'lp-share.js',
       'target.json',
       'xr.js',
       'xr-tracking.js',
