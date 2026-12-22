@@ -34,6 +34,8 @@ const MOTION = {
 const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
 const GLOWING = ['sparkle', 'bubbles'];
+// 縁のはっきりした形の点
+const SOLID_POINTS = ['hearts'];
 
 const between = (min, max) => min + Math.random() * (max - min);
 
@@ -172,7 +174,11 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
       map: texture,
       vertexColors: true,
       transparent: true,
-      depthWrite: false,
+      // 点は並べ替えずに番号の順で描くので、縁のはっきりした形（ハート）は奥の粒が手前の粒に重なって見える。
+      // 形の内側だけを奥行きに書いて前後を正す（ぼかした丸の雪・きらめき・シャボン玉は重なっても目立たない）
+      ...(SOLID_POINTS.includes(type)
+        ? { alphaTest: 0.5, depthWrite: true }
+        : { depthWrite: false }),
       blending: GLOWING.includes(type) ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     const points = new THREE.Points(geo, material);
