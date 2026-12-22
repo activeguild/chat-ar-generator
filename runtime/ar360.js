@@ -3,11 +3,12 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import {
-  addEye,
+  addAccent,
   balloonGeometry,
   faceViewer,
   flatGeometry,
   GLOW_EMISSIVE,
+  giftGeometry,
   glowHalo,
   spinShape,
 } from './shapes.js';
@@ -97,6 +98,7 @@ const GEOMETRIES = {
   fish: (T) => flatGeometry(T, 'fish', 1),
   bird: (T) => flatGeometry(T, 'bird', 1),
   balloon: (T) => balloonGeometry(T, 1.2, -0.7),
+  gift: (T) => giftGeometry(T, 1, -0.5),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -486,7 +488,7 @@ export function startAr360(THREE, config) {
         emissiveIntensity: restEmissive(glow),
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
-      addEye(THREE, mesh, spec.color);
+      addAccent(THREE, mesh, spec.color);
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
       const body = new THREE.Group();
       body.scale.setScalar(place.scale);

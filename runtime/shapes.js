@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -224,17 +224,107 @@ export function balloonGeometry(T, height, bottom) {
   return geometry;
 }
 
+// プレゼント箱の寸法。高さ 1・底 -0.5 で作り、後で伸び縮みさせる
+const GIFT_BOTTOM = -0.5;
+const GIFT_TOP = 0.5;
+const GIFT_BOX_TOP = 0.08;
+const GIFT_LID_TOP = 0.26;
+const GIFT_BOX_WIDTH = 0.7;
+const GIFT_LID_WIDTH = 0.8;
+const RIBBON_WIDTH = 0.15;
+const RIBBON_THICKNESS = 0.012;
+
+/** 複数の形を 1 つの形にまとめる（three.js の本体に無い。生成ページには追加のモジュールを入れないため自前で持つ） */
+function mergeGeometries(T, parts) {
+  const position = [];
+  const normal = [];
+  const index = [];
+  for (const part of parts) {
+    const offset = position.length / 3;
+    for (const v of part.getAttribute('position').array) position.push(v);
+    for (const v of part.getAttribute('normal').array) normal.push(v);
+    for (const i of part.index.array) index.push(i + offset);
+    part.dispose();
+  }
+  const merged = new T.BufferGeometry();
+  merged.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  merged.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+  merged.setIndex(index);
+  return merged;
+}
+
+/** 上から見て w × d、高さが bottom から top までの箱 */
+function slab(T, w, d, bottom, top) {
+  return new T.BoxGeometry(w, top - bottom, d).translate(0, (top + bottom) / 2, 0);
+}
+
+/** ふたの上のちょう結び。四方に輪を出し、どの方角から見てもちょう結びに見せる */
+function bowGeometry(T) {
+  const loops = [0, 1, 2, 3].map((i) =>
+    new T.TorusGeometry(0.1, 0.03, 10, 28)
+      .scale(1.35, 0.85, 1.7)
+      .translate(0.16, 0, 0)
+      .rotateZ(0.45)
+      .rotateY((i * Math.PI) / 2),
+  );
+  const knot = new T.SphereGeometry(0.065, 16, 12).translate(0, 0.02, 0);
+  const bow = mergeGeometries(T, [...loops, knot]);
+  bow.computeBoundingBox();
+  return bow.translate(0, GIFT_TOP - bow.boundingBox.max.y, 0);
+}
+
 /**
- * 目のある形（魚・鳥）の mesh に目を足し、足した目を返す（無い形は null）。
+ * プレゼント箱（docs/specs/gift-shape.md）。返すのは箱とふたで、色の違うリボンは userData.ribbon に入れ、addAccent が足す。
+ * ちょう結びまでの全体の高さを height、箱の底を y = bottom にする
+ */
+export function giftGeometry(T, height, bottom) {
+  const out = RIBBON_THICKNESS * 2;
+  // リボンは箱の面の外に出す（同じ面に重ねるとちらつく）。底も同じで、リボンの下の端を全体の底にする
+  const floor = GIFT_BOTTOM + RIBBON_THICKNESS;
+  const box = mergeGeometries(T, [
+    slab(T, GIFT_BOX_WIDTH, GIFT_BOX_WIDTH, floor, GIFT_BOX_TOP),
+    slab(T, GIFT_LID_WIDTH, GIFT_LID_WIDTH, GIFT_BOX_TOP, GIFT_LID_TOP),
+  ]);
+  const lidRibbon = [GIFT_BOX_TOP - RIBBON_THICKNESS, GIFT_LID_TOP + RIBBON_THICKNESS];
+  const ribbon = mergeGeometries(T, [
+    slab(T, RIBBON_WIDTH, GIFT_BOX_WIDTH + out, GIFT_BOTTOM, GIFT_BOX_TOP),
+    slab(T, GIFT_BOX_WIDTH + out, RIBBON_WIDTH, GIFT_BOTTOM, GIFT_BOX_TOP),
+    slab(T, RIBBON_WIDTH, GIFT_LID_WIDTH + out, ...lidRibbon),
+    slab(T, GIFT_LID_WIDTH + out, RIBBON_WIDTH, ...lidRibbon),
+    bowGeometry(T),
+  ]);
+  const k = height / (GIFT_TOP - GIFT_BOTTOM);
+  for (const geometry of [box, ribbon]) {
+    geometry.scale(k, k, k).translate(0, bottom - GIFT_BOTTOM * k, 0);
+  }
+  box.userData.ribbon = ribbon;
+  return box;
+}
+
+/** #RRGGBB の相対輝度（0〜1） */
+function luminance(T, hex) {
+  const { r, g, b } = new T.Color(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン）を足して返す。無い形は null。
+ * hex は体の色で、対比する色をここで選ぶ
+ */
+export function addAccent(T, mesh, hex) {
+  const { eye, ribbon } = mesh.geometry.userData;
+  if (eye) return addEye(T, mesh, hex, eye);
+  if (ribbon) return addRibbon(T, mesh, hex, ribbon);
+  return null;
+}
+
+/**
  * 陰影だけの目は、白い物を光らせると飛んで見えなくなるので、光の影響を受けない、体と対比する色で塗る。
  * 板を貫く短い円柱の両端を面から少し出し、表と裏の両方から見せる
  */
-export function addEye(T, mesh, hex) {
-  const eye = mesh.geometry.userData.eye;
-  if (!eye) return null;
-  const { r, g, b } = new T.Color(hex);
+function addEye(T, mesh, hex, eye) {
   // 相対輝度が 0.18 で、黒と白のどちらとも対比が同じになる
-  const bright = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18;
+  const bright = luminance(T, hex) > 0.18;
   const dot = new T.Mesh(
     new T.CylinderGeometry(eye.radius, eye.radius, eye.depth + eye.radius * 0.3, 24),
     new T.MeshBasicMaterial({ color: bright ? 0x1a1a1a : 0xffffff }),
@@ -247,6 +337,30 @@ export function addEye(T, mesh, hex) {
   return dot;
 }
 
+/** 箱が明るければ赤、そうでなければ白のリボンを掛ける。質感は箱（生成ページの形の材質）とそろえる */
+function addRibbon(T, mesh, hex, geometry) {
+  // 相対輝度が 0.42 で、白と赤のどちらとも対比が同じになる
+  const color = luminance(T, hex) > 0.42 ? 0xd7263d : 0xffffff;
+  const ribbon = new T.Mesh(
+    geometry,
+    new T.MeshStandardMaterial({
+      color,
+      roughness: 0.35,
+      metalness: 0.1,
+      emissive: color,
+      emissiveIntensity: 0.15,
+    }),
+  );
+  // ちょう結びは箱の外に出ているので、押した判定を箱に読み替える（当たった mesh の印から、どの物かを引くため）
+  ribbon.raycast = (raycaster, intersects) => {
+    const hits = [];
+    T.Mesh.prototype.raycast.call(ribbon, raycaster, hits);
+    for (const hit of hits) intersects.push({ ...hit, object: mesh });
+  };
+  mesh.add(ribbon);
+  return ribbon;
+}
+
 /**
  * 平たい形なら、表（+Z）を体験する人のいる原点へ向ける。厚みのある形は向けない（いままでの見た目を変えない）。
  * 向けないと、自転しない板を横の方角に置いたときに真横から見えて線のように薄くなる。動かすたびに呼び直す
@@ -256,13 +370,16 @@ export function faceViewer(shape, holder) {
   holder.rotation.y = Math.atan2(-holder.position.x, -holder.position.z);
 }
 
+// 上下のある形。横の軸でも回すと逆さになる
+const UPRIGHT_SHAPES = ['balloon', 'gift'];
+
 /**
  * 360 度の自転を dt 秒ぶん進める。boost は見つけたときに足す速さ（ラジアン/秒）。
- * 風船は横の軸でも回すと逆さになるので、縦の軸だけで回す
+ * 上下のある形は、縦の軸だけで回す
  */
 export function spinShape(shape, mesh, dt, boost) {
   mesh.rotation.y += dt * (0.6 + boost);
-  if (shape !== 'balloon') mesh.rotation.x += dt * 0.25;
+  if (!UPRIGHT_SHAPES.includes(shape)) mesh.rotation.x += dt * 0.25;
 }
 
 /** 光らせた物（glow）の形の発光の強さ。光らせない物は生成ページで 0.15 */

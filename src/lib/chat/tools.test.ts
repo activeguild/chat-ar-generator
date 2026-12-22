@@ -99,6 +99,22 @@ describe('TOOLS', () => {
     );
   });
 
+  it('360 度・画像トラッキングの進め方に、プレゼント箱の使いどころと見え方の注意を含む（gift-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に gift（リボンの付いたプレゼント箱）がある');
+    expect(ar360).toContain('景品やお礼のある見つけるゲームの的');
+    expect(ar360).toContain('クリスマス・誕生日・バレンタインなど贈り物の体験');
+    expect(ar360).toContain('リボンの色は箱の色（color）に合わせて白か赤に自動で決まり、選べない');
+    expect(ar360).toContain(
+      '新しく置くプレゼント箱には rotation を書かない（x・z を変えると傾く）。すでに rotation のあるプレゼント箱は、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の gift（プレゼント箱）は、底を画像の面に着けていつも立つ（tilt でも変わらない）。壁のポスターのように正面から見る画像でも、十字のリボンとちょう結びが見えるので使える',
+    );
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
