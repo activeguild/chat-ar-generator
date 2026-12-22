@@ -293,12 +293,14 @@ export function sameConfig(a: unknown, b: unknown): boolean {
 /**
  * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
  * 雲の色が打っている途中なら、雲を なし で見せる（決定 196）。
- * 海の色・波の色が打っている途中なら、その色だけ既定の色で見せる（sea-background.md の決定 7）。ビルの色・窓の明かりも同じ（city-background.md の決定 5）。
+ * 海の色・波の色が打っている途中なら、その色だけ既定の色で見せる（sea-background.md の決定 7）。ビルの色・窓の明かり・地面・地面の線も同じ（city-background.md の決定 5・12）。
  * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
-  return previewAmbient(previewGlow(previewSkyline(previewWater(previewClouds(config)))));
+  return previewAmbient(
+    previewGlow(previewSkyline(previewGround(previewWater(previewClouds(config))))),
+  );
 }
 
 function previewGlow<C extends ArConfig>(config: C): C {
@@ -328,6 +330,23 @@ function previewWater<C extends ArConfig>(config: C): C {
     waveColor: HEX_COLOR.test(waveColor) ? waveColor : DEFAULT_SEA.waveColor,
   };
   return { ...config, background: { ...background, water } };
+}
+
+// キャンバスは読めない色を無視して直前の色のまま塗るので、地面が月や太陽の色になる
+function previewGround<C extends ArConfig>(config: C): C {
+  if (isImageTracking(config)) return config;
+  const background = config.background;
+  if (background.type !== 'procedural') return config;
+  const { ground, gridLine } = background;
+  if (HEX_COLOR.test(ground) && HEX_COLOR.test(gridLine)) return config;
+  return {
+    ...config,
+    background: {
+      ...background,
+      ground: HEX_COLOR.test(ground) ? ground : DEFAULT_SKY.ground,
+      gridLine: HEX_COLOR.test(gridLine) ? gridLine : DEFAULT_SKY.gridLine,
+    },
+  };
 }
 
 function previewSkyline<C extends ArConfig>(config: C): C {

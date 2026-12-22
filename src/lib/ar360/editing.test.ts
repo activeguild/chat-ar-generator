@@ -511,6 +511,21 @@ describe('previewConfig', () => {
     expect(previewConfig(none)).toBe(none);
   });
 
+  it('地面・地面の線の色が打っている途中の間は、その色だけ既定の色で見せる（city-background.md の決定 12）', () => {
+    const withGround = (more: object) => ({
+      ...config,
+      background: { ...DEFAULT_SKY, ground: '#00FF00', gridLine: '#FF0000', ...more },
+    });
+    expect(previewConfig(withGround({ ground: '#FF' }))).toEqual(
+      withGround({ ground: DEFAULT_SKY.ground }),
+    );
+    expect(previewConfig(withGround({ gridLine: '' }))).toEqual(
+      withGround({ gridLine: DEFAULT_SKY.gridLine }),
+    );
+    const typed = withGround({});
+    expect(previewConfig(typed)).toBe(typed);
+  });
+
   it('雲の色が #RRGGBB でない（打っている途中）間は、雲を なし で見せる。ほかの背景はそのまま（決定 196）', () => {
     const typing = {
       ...config,
