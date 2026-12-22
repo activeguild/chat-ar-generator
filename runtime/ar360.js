@@ -495,8 +495,10 @@ export function startAr360(THREE, config) {
     if (photoBusy) return;
     photoBusy = true;
     photoWanted = true;
-    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 210）
+    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 210）。
+    // 押したままのドラッグも打ち切る（続けて動かした分や、離したときの慣性で裏が回るため）
     stopFling();
+    down = null;
   });
 
   function photoName(date) {
@@ -639,7 +641,7 @@ export function startAr360(THREE, config) {
     // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
     const { clientX: x, clientY: y } = e;
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked };
-    track = [{ t: performance.now(), yaw, pitch }];
+    track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
   gl.addEventListener('pointermove', (e) => {
@@ -661,9 +663,8 @@ export function startAr360(THREE, config) {
     const k = 0.25 * DEG * (camera.fov / BASE_FOV);
     yaw = down.yaw - (e.clientX - down.ax) * k;
     pitch = clampPitch(down.pitch - (e.clientY - down.ay) * k);
-    const now = performance.now();
-    track.push({ t: now, yaw, pitch });
-    while (track.length > 2 && now - track[1].t > FLING_WINDOW) track.shift();
+    track.push({ t: performance.now(), x: e.clientX, y: e.clientY });
+    if (track.length > 16) track.shift();
   });
   function release(e) {
     pointers.delete(e.pointerId);
@@ -713,7 +714,8 @@ export function startAr360(THREE, config) {
   const FLING_WINDOW = 100;
   const FLING_MAX = 2 * Math.PI;
   const fling = { yaw: 0, pitch: 0 };
-  let track = []; // ドラッグ中の { t, yaw, pitch }（直近 0.1 秒の分と、その直前の 1 点）
+  // ドラッグ中の指の位置 { t, x, y }（直近の分）。キーで回した分が慣性に混ざらないよう、向きではなく指の動きを残す
+  let track = [];
   function clampPitch(p) {
     return Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, p));
   }
@@ -723,17 +725,24 @@ export function startAr360(THREE, config) {
   }
   function startFling() {
     const now = performance.now();
-    // 指を止めてから離したとき（直近 0.1 秒に動きが無い）は回さない
-    const last = track[track.length - 1];
-    if (!last || now - last.t > FLING_WINDOW) return;
-    // track は 0.1 秒より前の点を 1 つだけ残している。動きの届く間隔が粗い端末でも、その点からの速さで測る
-    // （0.1 秒の中の点だけで測ると、点が 1 つしか無いときに回らない）
-    const first = track[0];
+    const recent = track.filter((s) => now - s.t <= FLING_WINDOW);
+    if (recent.length === 0) return; // 指を止めてから離した（直近 0.1 秒に動きが無い）
+    let first = recent[0];
+    const last = recent[recent.length - 1];
+    if (recent.length === 1) {
+      // 動きの届く間隔が粗い端末では 0.1 秒の中に点が 1 つしか無いことがあるので、その前の点から測る。
+      // ただし前の点との間が 0.1 秒より空いていたら、止めてから少し動かして離したとみなし回さない
+      const before = track[track.indexOf(last) - 1];
+      if (!before || last.t - before.t > FLING_WINDOW) return;
+      first = before;
+    }
     const dt = (last.t - first.t) / 1000;
     if (dt <= 0) return;
+    // ドラッグと同じく、拡大に合わせた割合で指の速さ（px/秒）を回る速さ（rad/秒）にする
+    const k = 0.25 * DEG * (camera.fov / BASE_FOV);
     const clampSpeed = (v) => Math.max(-FLING_MAX, Math.min(FLING_MAX, v));
-    fling.yaw = clampSpeed((last.yaw - first.yaw) / dt);
-    fling.pitch = clampSpeed((last.pitch - first.pitch) / dt);
+    fling.yaw = clampSpeed((-(last.x - first.x) / dt) * k);
+    fling.pitch = clampSpeed((-(last.y - first.y) / dt) * k);
   }
   function updateFling(dt) {
     if (fling.yaw === 0 && fling.pitch === 0) return;
