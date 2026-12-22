@@ -41,6 +41,14 @@ describe('projectSummary', () => {
     expect(projectSummary({ ...base, config: c, publishedVersion: 1 }).published).toBe(true);
   });
 
+  it('設定が無いのに publishedVersion が 1 以上なら、種類は出さず書き出し済みにする（決定 6）', () => {
+    expect(projectSummary({ ...base, config: null, publishedVersion: 1 })).toEqual({
+      ...base,
+      arType: null,
+      published: true,
+    });
+  });
+
   it('設定・履歴など一覧に要らない項目は返さない', () => {
     const summary = projectSummary({
       ...base,

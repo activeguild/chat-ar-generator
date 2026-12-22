@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { createProjectStore, isProjectId, ProjectUnreadableError, toData } from './store';
 
 let root: string;
@@ -437,6 +438,25 @@ describe('createProjectStore', () => {
     });
     expect(await store.list()).toEqual([
       { id: p.id, title: '夜の森', updatedAt: saved.updatedAt, arType: 'ar360', published: true },
+    ]);
+  });
+
+  it('画像トラッキングの設定を持つ前の形（media・typedTexts・usage の無い）プロジェクトも、種類と状態つきで一覧に出る', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const { media: _m, typedTexts: _t, usage: _u, ...old } = p;
+    await writeFile(
+      join(root, 'data', 'projects', p.id, 'project.json'),
+      JSON.stringify({ ...old, title: 'ポスター', config: itConfig, publishedVersion: 3 }),
+    );
+    expect(await store.list()).toEqual([
+      {
+        id: p.id,
+        title: 'ポスター',
+        updatedAt: p.updatedAt,
+        arType: 'imageTracking',
+        published: true,
+      },
     ]);
   });
 
