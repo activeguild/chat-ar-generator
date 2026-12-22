@@ -10,7 +10,7 @@ describe('hasWalkedUp（歩いて近づくで、物の所まで来たか）', ()
     expect(hasWalkedUp(at(3, 0, -4), at(3, 0, -4), 5)).toBe(true);
   });
 
-  it('高さは見ない。らせんの上の端（2.5 m）や、いちばん高い物（5 m）も真下まで来れば見つかる', () => {
+  it('高さは見ない。1.6 m より高い物（2.5 m）や、いちばん高い物（5 m）も真下まで来れば見つかる', () => {
     expect(hasWalkedUp(at(-5, 2.5, 0), at(-5, 0, 0), 5)).toBe(true);
     expect(hasWalkedUp(at(-5, 5, 0), at(-4, 0, 0), 5)).toBe(true);
     expect(hasWalkedUp(at(-5, 2.5, 0), at(-3, 0, 0), 5)).toBe(false);

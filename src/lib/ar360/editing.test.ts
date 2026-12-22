@@ -98,10 +98,10 @@ describe('toManual', () => {
     const spiral: Ar360Config = { ...config, objects, layout: { type: 'spiral', distance: 6 } };
     const manual = toManual(spiral);
     expect(manual.objects.map((o) => [o.azimuth, o.distance, o.height])).toEqual([
-      [0, 6, -0.5],
-      [90, 6, 0.5],
-      [180, 6, 1.5],
-      [270, 6, 2.5],
+      [0, 6, -1],
+      [90, 6, -0.17],
+      [180, 6, 0.67],
+      [270, 6, 1.5],
     ]);
     expect(parseAr360Config(manual).ok).toBe(true);
   });
@@ -193,7 +193,7 @@ describe('setLayoutType（らせん）', () => {
       ]);
       expect(spiral.objects[1]).toEqual({ shape: 'cone', color: '#00FF00', label: 'B', scale: 2 });
       expect(placeObjects(spiral.objects, spiral.layout).map((p) => p.height)).toEqual([
-        -0.5, 0.5, 1.5, 2.5,
+        -1, -0.17, 0.67, 1.5,
       ]);
     }
   });

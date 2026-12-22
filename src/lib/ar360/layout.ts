@@ -6,9 +6,9 @@ type Layout = Ar360Config['layout'];
 type ObjectSpec = Ar360Config['objects'][number];
 
 const FRONT_WIDTH = 60;
-// 既定の距離 5 m で水平から 27 度上までに収まり、「個別に指定」の高さの範囲（−2〜5 m）にも入る
-const SPIRAL_BOTTOM = -0.5;
-const SPIRAL_TOP = 2.5;
+// 上の端をこれより高くすると、見上げたときに形が自分のラベルに重なる（学び 2026-12-22-high-object-covers-own-label.md）
+const SPIRAL_BOTTOM = -1;
+const SPIRAL_TOP = 1.5;
 const MANUAL_FALLBACK_DISTANCE = 5;
 
 const wrap = (deg: number) => ((deg % 360) + 360) % 360;
