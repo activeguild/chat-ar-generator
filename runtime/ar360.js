@@ -436,6 +436,7 @@ export function startAr360(THREE, config) {
         startDeg: deg,
         startTurn: holder.rotation.y,
         distance: place.distance,
+        size: place.scale,
         spin: 0,
         bounce: 0,
         found: false,
@@ -710,7 +711,7 @@ export function startAr360(THREE, config) {
     // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
     const { clientX: x, clientY: y } = e;
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
-    const aimed = editor ? null : pick(x, y);
+    const aimed = editor ? null : aimAt(x, y);
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
@@ -899,6 +900,31 @@ export function startAr360(THREE, config) {
     rayAt(x, y);
     const hit = ray.intersectObjects(items.map((o) => o.mesh))[0];
     return hit ? hit.object.userData.index : null;
+  }
+  // 触れた所の物。回る物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
+  // 形に当たらなくても、中心から TOUCH_PX か形の見かけの半径（形はおよそ 1 m × 倍率）の内側なら触れたことにする
+  const TOUCH_PX = 24;
+  function aimAt(x, y) {
+    const exact = pick(x, y);
+    if (exact !== null) return exact;
+    const pxPerRadian = window.innerHeight / 2 / Math.tan((camera.fov / 2) * DEG);
+    let nearest = null;
+    let best = Number.POSITIVE_INFINITY;
+    items.forEach((o, i) => {
+      if (!o.orbitSpeed) return;
+      o.mesh.getWorldPosition(tmpV);
+      const radius = ((0.5 * o.size) / tmpV.distanceTo(camera.position)) * pxPerRadian;
+      tmpV.project(camera);
+      if (tmpV.z >= 1) return;
+      const px = ((tmpV.x + 1) / 2) * window.innerWidth;
+      const py = ((1 - tmpV.y) / 2) * window.innerHeight;
+      const off = Math.hypot(px - x, py - y);
+      if (off <= Math.max(TOUCH_PX, radius) && off < best) {
+        best = off;
+        nearest = i;
+      }
+    });
+    return nearest;
   }
   // 指の先の方角へ、同じ水平の距離のまま動かす（高さは見上げ・見下ろしの角度から決める）
   function dragItem(index, x, y) {
