@@ -52,6 +52,18 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('360 度の進め方に、周りを回る動きの意味・重なりの注意・毎回書くことを含む', () => {
+    // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain('orbit（体験する人の周りを正面から右へ回り続ける');
+    expect(section).toContain('slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周');
+    expect(section).toContain('height か distance を変える');
+    expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
+  });
+
   it('set_ar_config の撮影ボタン（ui.photo）は場所を選べ、省いても前の値が残ると伝える（R26・決定 156）', () => {
     const tool = TOOLS[1];
     const schema = tool?.input_schema as unknown as {

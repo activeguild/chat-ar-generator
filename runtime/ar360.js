@@ -1283,9 +1283,30 @@ export function startAr360(THREE, config) {
   const GAZE_TIME = 1.2;
   const RING = 100.53;
   let gazeTarget = null;
+  // 回る物は、画面の中央を通り過ぎただけでは見つけた扱いにしない（何もしなくても順に見つかってしまうため）。
+  // 照準に入る少し前から後に、体験する人が向きを変えたか歩いたときだけ、見つめた時間に数える
+  const LOOK_MOVED = Math.cos(2 * DEG);
+  const WALK_MOVED = 0.3;
+  const LOOK_MARGIN = 0.5; // 秒
+  const lookDir = new THREE.Vector3();
+  const lookPos = new THREE.Vector3();
+  let lookReady = false;
+  let lookedAt = Number.NEGATIVE_INFINITY; // 最後に向きを変えたか歩いた時刻
+  let gazeFrom = 0; // いま見つめている物が照準に入った時刻
+  function watchLook() {
+    fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const moved = fwd.dot(lookDir) < LOOK_MOVED || camera.position.distanceTo(lookPos) > WALK_MOVED;
+    if (lookReady && !moved) return;
+    // 始めの向きを覚えるだけのときは、人が動かしたことにしない
+    if (lookReady) lookedAt = elapsed;
+    lookReady = true;
+    lookDir.copy(fwd);
+    lookPos.copy(camera.position);
+  }
   let gazeT = 0;
   const v = new THREE.Vector3();
   function updateGaze(dt) {
+    watchLook();
     let best = null;
     let bd = 0.22;
     for (const o of items) {
@@ -1301,9 +1322,11 @@ export function startAr360(THREE, config) {
     if (best && !best.found) {
       if (best !== gazeTarget) {
         gazeTarget = best;
+        gazeFrom = elapsed;
         gazeT = 0;
       }
-      gazeT += dt;
+      const passing = best.orbitSpeed > 0 && !reduceMotion && lookedAt < gazeFrom - LOOK_MARGIN;
+      if (!passing) gazeT += dt;
       if (gazeT >= GAZE_TIME) {
         markFound(best);
         gazeTarget = null;
