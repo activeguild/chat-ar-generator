@@ -364,6 +364,18 @@ body.pano video {
   line-height: 1.6;
   opacity: 0.7;
 }
+/* 区切り線（決定 206）。押して選べるよう、線の上下の間（padding）も部品に含め、線は中身の箱だけに塗る。
+   揃えが中央・左だと幅が中身に縮むので、幅いっぱいに伸ばす */
+.intro hr.lp-divider {
+  align-self: stretch;
+  box-sizing: content-box;
+  height: 1px;
+  margin: 0 0 0.9em;
+  padding: 0.45em 0;
+  border: 0;
+  background: var(--lp-text) content-box;
+  opacity: 0.35;
+}
 /* 開始ボタンの直後に置いた注意書きは、ボタンに付かないよう間を空ける（決定 202。ボタンは下の余白を持たない） */
 .intro #go + p.lp-note {
   margin-top: 0.9em;

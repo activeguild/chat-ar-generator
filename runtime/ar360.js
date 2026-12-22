@@ -20,6 +20,7 @@ const GEOMETRIES = {
   star: (T) => flatGeometry(T, 'star', 1),
   crescent: (T) => flatGeometry(T, 'crescent', 1),
   gem: (T) => flatGeometry(T, 'gem', 1),
+  coin: (T) => flatGeometry(T, 'coin', 1),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -977,7 +978,7 @@ export function startAr360(THREE, config) {
       },
     };
   }
-  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉）。体験する人に付いて動く
+  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符）。体験する人に付いて動く
   const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
   if (ambient) scene.add(ambient.object);
   const fireworks = particleSystem(5000, 1.1, 2.2);

@@ -263,6 +263,18 @@ describe('renderAr360Page の LP', () => {
     expect(note?.textContent).toBe('※ 周りに気をつけて\n<a href="https://example.com">x</a>');
     expect(doc.querySelector('#start a')).toBeNull();
   });
+
+  it('区切り線は部品の間に横線（hr）として置く（R13・決定 206）', () => {
+    const html = renderAr360Page({
+      ...config,
+      ...blocks(
+        { type: 'text', text: '説明' },
+        { type: 'divider' },
+        { type: 'button', text: '始める' },
+      ),
+    });
+    expect(intro(parse(html))).toEqual(['p.lead', 'hr.lp-divider', 'button']);
+  });
 });
 
 describe('renderAr360Page の体験中の UI', () => {
