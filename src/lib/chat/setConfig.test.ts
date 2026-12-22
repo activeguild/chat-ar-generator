@@ -304,4 +304,40 @@ describe('setConfig（set_ar_config で並べ方を変えたときの高さ）',
     await setConfig(record, SET_AR_CONFIG, { ...spiral, objects: one }, async () => {});
     expect(heights()).toEqual([-0.5, 1, 0.83, 1.5]);
   });
+
+  it('「らせん」から「個別に指定」に変えて高さを書き忘れた物は、らせんの高さを残して伝える', async () => {
+    const four = editConfig.objects.map(({ height: _h, ...o }) => o);
+    const spiral: Ar360Config = {
+      ...editConfig,
+      objects: four,
+      layout: { type: 'spiral', distance: 5 },
+    };
+    const kept = (count: number, extra: { height?: number } = {}) =>
+      Array.from({ length: count }, (_, i) => ({
+        ...(four[i % 4] as (typeof four)[number]),
+        azimuth: i * 50,
+        distance: 5,
+        ...(i === 2 ? extra : {}),
+      }));
+    const write = async (before: Ar360Config, objects: Ar360Config['objects']) => {
+      const record = projectRecord({ config: before, uploads: editUploads });
+      const next = { ...editConfig, objects, layout: { type: 'manual' } };
+      const { text } = await setConfig(record, SET_AR_CONFIG, next, async () => {});
+      return { text, heights: (record.config as Ar360Config).objects.map((o) => o.height) };
+    };
+    const moved = await write(spiral, kept(4, { height: 2 }));
+    expect(moved.heights).toEqual([-0.5, 0.17, 2, 1.5]);
+    expect(moved.text).toContain(
+      'height を書いていない物は、「らせん」のときの高さを残しました。変えたい物には height を書いて、もう一度書き出してください。',
+    );
+    // 足した物には前の高さが無い
+    expect((await write(spiral, kept(5))).heights).toEqual([-0.5, 0.17, 0.83, 1.5, undefined]);
+    // 全部に書いてあれば何も伝えない。ほかの並べ方からは補わない
+    const all = kept(4).map((o) => ({ ...o, height: 1 }));
+    expect((await write(spiral, all)).text).not.toContain('height');
+    const ring: Ar360Config = { ...spiral, layout: { type: 'ring', distance: 5 } };
+    const fromRing = await write(ring, kept(4));
+    expect(fromRing.heights).toEqual([undefined, undefined, undefined, undefined]);
+    expect(fromRing.text).not.toContain('height');
+  });
 });

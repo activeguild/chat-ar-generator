@@ -1,7 +1,7 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
 import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
 import { checkImages } from '../ar360/images';
-import { resetsHeights, withoutHeights } from '../ar360/layout';
+import { placeObjects, resetsHeights, withoutHeights } from '../ar360/layout';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
@@ -48,6 +48,28 @@ function resetHeights(
   return { config: { ...next, objects: withoutHeights(next.objects) }, notice: HEIGHTS_RESET };
 }
 
+const HEIGHTS_KEPT =
+  'height を書いていない物は、「らせん」のときの高さを残しました。変えたい物には height を書いて、もう一度書き出してください。';
+
+/**
+ * 「らせん」から「個別に指定」に変えた書き出しで、Claude が書かなかった高さを補う（らせんでは高さを書かないよう
+ * 伝えているので、1 つだけ動かすときに書き忘れやすい）。補わないと全部が高さ 0 になり、らせんが平らになる
+ */
+function keepSpiralHeights(
+  previous: Ar360Config | null,
+  next: Ar360Config,
+): { config: Ar360Config; notice: string } {
+  const same = { config: next, notice: '' };
+  if (previous?.layout.type !== 'spiral' || next.layout.type !== 'manual') return same;
+  if (next.objects.every((o) => o.height !== undefined)) return same;
+  const before = placeObjects(previous.objects, previous.layout);
+  const objects = next.objects.map((o, i) => {
+    const height = o.height ?? before[i]?.height;
+    return height === undefined ? o : { ...o, height };
+  });
+  return { config: { ...next, objects }, notice: HEIGHTS_KEPT };
+}
+
 /** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
 function parseInput(
   record: ProjectRecord,
@@ -63,11 +85,12 @@ function parseInput(
   const previous = record.config === null || isImageTracking(record.config) ? null : record.config;
   const parsed = parseAr360Config({ ...fields, arType: 'ar360' }, previous);
   if (!parsed.ok) return parsed;
-  const heights = resetHeights(previous, keepOmitted(previous, parsed.config));
+  const reset = resetHeights(previous, keepOmitted(previous, parsed.config));
+  const heights = keepSpiralHeights(previous, reset.config);
   return {
     ok: true,
     config: heights.config,
-    notice: keptNotice(previous, parsed.config) + heights.notice,
+    notice: keptNotice(previous, parsed.config) + reset.notice + heights.notice,
   };
 }
 
