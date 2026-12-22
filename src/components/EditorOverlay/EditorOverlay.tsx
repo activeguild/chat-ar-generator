@@ -96,6 +96,7 @@ export function EditorOverlay({
   );
   const draft = history.present.config;
   const { block, scene, part } = history.present.selection;
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
   const [asking, setAsking] = useState(false);
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
   // 待っている間に出す文（画像か、動画・声か）。待っていなければ null
@@ -135,6 +136,8 @@ export function EditorOverlay({
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
+  /** 組み直す前から出ていて、これから消えるページ */
+  const leaving = useRef<Document | null>(null);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
   const change = useCallback((next: ArConfig) => {
     pageBefore.current = middlePage(columns.current);
@@ -153,6 +156,8 @@ export function EditorOverlay({
   const step = (type: 'undo' | 'redo') => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
+    // 描く前の「動かした」と一緒に描くと、差し引き何も変わらず、3D ビューに動かした物が残る。先にそこまで描く
+    flushSync(redraw);
     pageBefore.current = middlePage(columns.current);
     flushSync(() => dispatch({ type }));
   };
@@ -177,7 +182,9 @@ export function EditorOverlay({
   useLayoutEffect(() => {
     const last = pageBefore.current;
     const frame = columns.current?.querySelector('iframe');
-    if (!last?.focused || (frame === last.frame && frame.srcdoc === last.srcdoc)) return;
+    if (!last || !frame || (frame === last.frame && frame.srcdoc === last.srcdoc)) return;
+    leaving.current = frame.contentDocument;
+    if (!last.focused) return;
     keepsFocus.current = true;
     (overlay.current as HTMLDivElement).focus();
   }, [draft]);
@@ -200,6 +207,8 @@ export function EditorOverlay({
       (source as Window).addEventListener('keydown', onFrameKey, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
       if (data?.type !== 'opened' || !keepsFocus.current) return;
+      // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
+      if (frame.contentDocument === leaving.current) return;
       keepsFocus.current = false;
       if (document.activeElement === overlay.current) frame.focus();
     };
@@ -241,7 +250,7 @@ export function EditorOverlay({
                 variant="secondary"
                 title="元に戻す（Ctrl+Z / ⌘Z）"
                 disabled={!editable || !canUndo(history)}
-                onClick={() => dispatch({ type: 'undo' })}
+                onClick={() => step('undo')}
               >
                 元に戻す
               </Button>
@@ -249,7 +258,7 @@ export function EditorOverlay({
                 variant="secondary"
                 title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
                 disabled={!editable || !canRedo(history)}
-                onClick={() => dispatch({ type: 'redo' })}
+                onClick={() => step('redo')}
               >
                 やり直す
               </Button>

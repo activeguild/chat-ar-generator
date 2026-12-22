@@ -386,6 +386,12 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     });
     return event;
   };
+  /** 組み直したページが開いた（jsdom の srcdoc はすぐには開かない） */
+  const nextPage = () =>
+    Object.defineProperty(frame(), 'contentDocument', {
+      value: document.implementation.createHTMLDocument(),
+      configurable: true,
+    });
   /** 自分あての知らせを届ける（jsdom の postMessage は送り主とオリジンを付けない） */
   const deliver = (data: unknown) =>
     act(() => {
@@ -679,8 +685,55 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     (document.activeElement as HTMLElement).blur();
     fireEvent.change(screen.getByLabelText('揃え'), { target: { value: 'left' } });
     expect(document.body).toHaveFocus();
+    nextPage();
     post({ type: 'opened' });
     expect(frame()).not.toHaveFocus();
+  });
+
+  it('動かした分を描く前に戻しても、3D ビューに元の場所を送る', () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    post({ type: 'ready' });
+    post({ type: 'select', index: 0 });
+    const view = frame().contentWindow as Window;
+    const sent = vi.spyOn(view, 'postMessage').mockImplementation(() => {});
+    const origin = window.location.origin;
+    const move = {
+      source: 'ar360-editor',
+      type: 'transform',
+      index: 0,
+      position: { x: 3, y: 0, z: -3 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: 1,
+    };
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: move, source: view, origin }));
+      const key = { source: 'editor-overlay', type: 'undo' };
+      window.dispatchEvent(new MessageEvent('message', { data: key, source: window, origin }));
+    });
+    const azimuths = (sent.mock.calls as unknown[][])
+      .map(([data]) => data as { state?: { placements: { azimuth: number }[] } })
+      .flatMap(({ state }) => (state ? [state.placements[0]?.azimuth] : []));
+    expect(azimuths).toEqual([45, 0]);
+    expect(undo()).toBeDisabled();
+  });
+
+  it('キャンバスで書き換えた後にボタンで戻しても、フォーカスはボタンに残る', async () => {
+    stubMatchMedia(true);
+    const wait = clock();
+    setup();
+    frame().focus();
+    post({ type: 'select', index: 0 });
+    post({ type: 'text', index: 0, text: '星' });
+    wait(2000);
+    post({ type: 'text', index: 0, text: '星空' });
+    undo().focus();
+    fireEvent.click(undo());
+    expect(shown().lp.blocks[0].text).toBe('星');
+    expect(undo()).toHaveFocus();
+    nextPage();
+    post({ type: 'opened' });
+    expect(undo()).toHaveFocus();
   });
 
   it('体験の視点で動かして組み直す間は、フォーカスを編集画面に預かり、開いたら返す', async () => {
@@ -696,11 +749,16 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(dialog).toHaveFocus();
     press(dialog, CTRL_Z);
     expect(undo()).toBeDisabled();
+    // 消えるページの知らせが後から届いても、まだ返さない
+    post({ type: 'opened' });
+    expect(dialog).toHaveFocus();
+    nextPage();
     post({ type: 'opened' });
     expect(frame()).toHaveFocus();
     // 待つ間に別の所を触っていたら返さない
     post({ type: 'move', index: 0, azimuth: 90, height: 1 });
     undo().focus();
+    nextPage();
     post({ type: 'opened' });
     expect(undo()).toHaveFocus();
     // 右の欄や上のボタンから直したときは預からない
