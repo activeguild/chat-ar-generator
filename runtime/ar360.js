@@ -55,6 +55,11 @@ export function isStrayTap(changedAt, now) {
   return changedAt !== null && now - changedAt < STRAY_TAP_MS;
 }
 
+/** click の、押し始めた時刻。押したまま離すのが遅れても、続けて押した分だと分かるように（キーの click は detail が 0） */
+export function pressTime(detail, pressedAt, now) {
+  return detail === 0 || pressedAt === null ? now : pressedAt;
+}
+
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
   icosahedron: (T) => new T.IcosahedronGeometry(0.55, 0),
@@ -763,7 +768,7 @@ export function startAr360(THREE, config) {
     const { clientX: x, clientY: y } = e;
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
-    const stray = isStrayTap(doneClosedAt, performance.now());
+    const stray = isStrayTap(doneClosedAt, e.timeStamp);
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
@@ -1145,12 +1150,21 @@ export function startAr360(THREE, config) {
     on('doneReplay', 'click', replay);
     // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
     // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
+    let pressedAt = null;
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        pressedAt = e.timeStamp;
+      },
+      true,
+    );
     window.addEventListener(
       'click',
       (e) => {
-        const now = performance.now();
-        const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, now);
-        if (!justOpened && !isStrayTap(doneClosedAt, now)) return;
+        const at = pressTime(e.detail, pressedAt, e.timeStamp);
+        pressedAt = null;
+        const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, at);
+        if (!justOpened && !isStrayTap(doneClosedAt, at)) return;
         e.preventDefault();
         e.stopPropagation();
       },
