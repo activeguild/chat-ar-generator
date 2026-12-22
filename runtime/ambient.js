@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -17,6 +17,7 @@ const COUNTS = {
   bubbles: { few: 60, normal: 120, many: 240 },
   hearts: { few: 50, normal: 100, many: 200 },
   leaves: { few: 60, normal: 120, many: 240 },
+  notes: { few: 50, normal: 100, many: 200 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -28,17 +29,18 @@ const MOTION = {
   bubbles: { fall: [-0.45, -0.25], sway: 0.35, spin: 0 },
   hearts: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
   leaves: { fall: [0.4, 0.75], sway: 0.7, spin: 2.2 },
+  notes: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
 };
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
-const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3 };
+const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3, notes: 0.32 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
 // （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
 const GLOWING = ['sparkle'];
 // 縁のはっきりした形の点。点は番号の順に描かれ、色のまま重ねると奥の粒が手前の粒の上に描かれて見えるので、
 // 描くたびにカメラから遠い順に並べ替える（ぼかした丸の雪と、光らせるきらめきは順が違っても目立たない）。
 // 奥行きに書く（alphaTest）やり方は、縮小した画像や半透明の縁で奥の粒が欠けるので使わない
-const SORTED_POINTS = ['hearts', 'bubbles'];
+const SORTED_POINTS = ['hearts', 'bubbles', 'notes'];
 
 const between = (min, max) => min + Math.random() * (max - min);
 
@@ -105,6 +107,28 @@ function heartTexture(THREE) {
   return new THREE.CanvasTexture(c);
 }
 
+// 音符: 八分音符（♪）。玉は左下・旗は右上（点は画面に正対するので、見上げても逆さにならない）
+function noteTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.ellipse(24, 48, 11, 8, -0.4, 0, Math.PI * 2);
+  g.fill();
+  // 符幹（玉の右端から上へ）
+  g.fillRect(31, 8, 5, 40);
+  // 旗（符幹の上から右下へ垂れる）
+  g.beginPath();
+  g.moveTo(36, 8);
+  g.bezierCurveTo(44, 16, 56, 20, 52, 36);
+  g.bezierCurveTo(50, 26, 44, 22, 36, 22);
+  g.closePath();
+  g.fill();
+  return new THREE.CanvasTexture(c);
+}
+
 /** 点を描く直前に、そのカメラから遠い順に並べ替える（撮影・編集画面など、どのカメラで描いても正しい順になる） */
 function sortBeforeRender(THREE, points, count) {
   const order = Array.from({ length: count }, (_, i) => i);
@@ -134,6 +158,7 @@ const POINT_TEXTURES = {
   sparkle: dotTexture,
   bubbles: bubbleTexture,
   hearts: heartTexture,
+  notes: noteTexture,
 };
 
 // 落ち葉: 先のとがった木の葉の形（長さ 0.3 m ほど。桜の花びらより大きい）
@@ -171,7 +196,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   }
   let time = 0;
 
-  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハートは昇る）
+  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハート・音符は昇る）
   function wrap(i) {
     const j = i * 3;
     if (home[j + 1] >= BOTTOM && home[j + 1] <= TOP) return;

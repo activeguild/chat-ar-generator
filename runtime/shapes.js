@@ -1,4 +1,4 @@
-// 平たい形（ハート・星）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -55,11 +55,19 @@ function gemOutline(T) {
   return s;
 }
 
+// コイン: 円（模様は入れず、色とラベルで表す。決定 205）
+function coinOutline(T) {
+  const s = new T.Shape();
+  s.absarc(0, 0, 0.5, 0, Math.PI * 2, false);
+  return s;
+}
+
 const OUTLINES = {
   heart: heartOutline,
   star: starOutline,
   crescent: crescentOutline,
   gem: gemOutline,
+  coin: coinOutline,
 };
 
 /** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */

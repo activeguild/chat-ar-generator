@@ -181,6 +181,16 @@ describe('LpInspector', () => {
     expect(field).toHaveAccessibleDescription('1 文字以上にしてください');
   });
 
+  it('区切り線: 設定が無いことを伝える（決定 207）', async () => {
+    render(
+      <Harness initial={withBlocks([{ type: 'divider' }, { type: 'button', text: '始める' }])} />,
+    );
+    await userEvent.click(blockList()[0]?.querySelector('button') as HTMLElement);
+    const group = screen.getByRole('group', { name: (name) => name.startsWith('1 番目') });
+    expect(group).toHaveTextContent('区切り線には設定がありません');
+    expect(within(group).queryByRole('textbox')).toBeNull();
+  });
+
   it('全体の見た目: 揃え・縦の位置・色・書体・ボタンの角', async () => {
     render(<Harness />);
     const look = screen.getByRole('group', { name: '全体の見た目' });

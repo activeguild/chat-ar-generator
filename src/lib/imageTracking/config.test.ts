@@ -30,7 +30,7 @@ const shape: ImageTrackingPart = {
 };
 
 describe('parseImageTrackingConfig', () => {
-  it.each(['heart', 'star', 'crescent', 'gem'] as const)(
+  it.each(['heart', 'star', 'crescent', 'gem', 'coin'] as const)(
     '3D の形の部品で平たい形 %s を通す（R6）',
     (name) => {
       const config = withParts([{ ...shape, shape: name }]);
@@ -40,7 +40,7 @@ describe('parseImageTrackingConfig', () => {
 
   it('3D の形の部品で定義の無い形は、直し方の分かる誤りで断る', () => {
     expect(errorsOf({ ...withParts([shape]), parts: [{ ...shape, shape: 'moon' }] })).toEqual([
-      expect.stringMatching(/^parts\.0\.shape: .*heart.*star.*crescent.*gem/),
+      expect.stringMatching(/^parts\.0\.shape: .*heart.*star.*crescent.*gem.*coin/),
     ]);
   });
 
@@ -415,7 +415,7 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     }
   });
 
-  it.each(['bubbles', 'hearts', 'leaves'])(
+  it.each(['bubbles', 'hearts', 'leaves', 'notes'])(
     '周囲の演出 %s を通す（R9。360 度と同じ種類）',
     (type) => {
       const ambient = { type, colors: ['#FF5C8A'], amount: 'many' };

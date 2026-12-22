@@ -62,6 +62,19 @@ describe('renderImageTrackingPage', () => {
     );
   });
 
+  it('LP の区切り線を 360 度と同じ要素で出す（決定 208）', () => {
+    const config: ImageTrackingConfig = {
+      ...itConfig,
+      lp: { ...itConfig.lp, blocks: [{ type: 'divider' }, ...itConfig.lp.blocks] },
+    };
+    expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
+    const divider = parse(renderImageTrackingPage(config)).querySelector(
+      '#start .intro > div.lp-divider:first-child',
+    );
+    expect(divider?.getAttribute('role')).toBe('separator');
+    expect(divider?.innerHTML).toBe('');
+  });
+
   it('使い方の部品には画像トラッキングの使い方を出す', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,
