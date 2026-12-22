@@ -928,12 +928,24 @@ describe('背景の雲（R28）', () => {
     }
   });
 
-  it('画像の背景には書けない', () => {
+  it('画像の背景には書けない（場所と知らない項目の名前を返す。決定 199）', () => {
     const result = parseAr360Config({
       ...valid,
       background: { type: 'image', file: 'image-1.jpg', clouds: normal },
     });
-    expect(result.ok).toBe(false);
+    expect(result).toEqual({
+      ok: false,
+      errors: [expect.stringMatching(/^background: .*'clouds'/)],
+    });
+  });
+
+  it('プリセットを変えた書き出しでも、背景の雲は引き継ぐ（決定 200）', () => {
+    const previous: Ar360Config = { ...withClouds(normal), preset: 'seasonal' };
+    const next: Ar360Config = { ...valid, preset: 'celebration' };
+    expect(keepOmitted(previous, next)).toEqual({ ...next, background: previous.background });
+    expect(keptNotice(previous, next)).toBe(
+      'background.clouds（normal）は書かれていなかったので、前の値を残しました。雲を消すときは background.clouds に { "amount": "none" } を書いてください。',
+    );
   });
 
   it('書き忘れたら前の値を残し、残したことと消し方を Claude に伝える（決定 194）', () => {

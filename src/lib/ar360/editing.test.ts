@@ -570,6 +570,9 @@ describe('sameConfig', () => {
     expect(sameConfig(none, sky)).toBe(true);
     expect(sameConfig(sky, few)).toBe(false);
     expect(sameConfig(none, few)).toBe(false);
+    // 雲と演出の「なし」が両方あっても、どちらも設定に無いのと同じ
+    const both = { ...none, features: { ...config.features, ambient: { type: 'none' as const } } };
+    expect(sameConfig(sky, both)).toBe(true);
   });
 
   it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
