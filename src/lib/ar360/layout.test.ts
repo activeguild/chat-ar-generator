@@ -29,34 +29,37 @@ describe('placeObjects', () => {
     expect(placeObjects(objs(1), { type: 'front', distance: 3 })[0]?.distance).toBe(3);
   });
 
-  it('棚は正面に立てた平らな棚に、1 段 4 個まで上の段から詰め、横 1.6 m おき・段は 1.8 m おきに並べる（決定 211）', () => {
+  it('棚は同じ距離の弧に、1 段 4 個まで上の段から詰め、隣と 1.6 m・段は 2.3 m おきに並べる（決定 211）', () => {
     const shelf = { type: 'shelf', distance: 5 } as const;
     const six = placeObjects(objs(6), shelf);
-    const outer = (Math.atan(2.4 / 5) * 180) / Math.PI;
-    const inner = (Math.atan(0.8 / 5) * 180) / Math.PI;
-    expect(outer).toBeCloseTo(25.6, 1);
-    expect(inner).toBeCloseTo(9.1, 1);
+    // 隣どうしの間（弦）が 1.6 m になる方角の間隔
+    const gap = (2 * Math.asin(0.8 / 5) * 180) / Math.PI;
+    expect(gap).toBeCloseTo(18.4, 1);
     const expected = [
-      [360 - outer, Math.hypot(2.4, 5), 1.3],
-      [360 - inner, Math.hypot(0.8, 5), 1.3],
-      [inner, Math.hypot(0.8, 5), 1.3],
-      [outer, Math.hypot(2.4, 5), 1.3],
-      [360 - inner, Math.hypot(0.8, 5), -0.5],
-      [inner, Math.hypot(0.8, 5), -0.5],
+      [360 - 1.5 * gap, 2],
+      [360 - 0.5 * gap, 2],
+      [0.5 * gap, 2],
+      [1.5 * gap, 2],
+      [360 - 0.5 * gap, -0.3],
+      [0.5 * gap, -0.3],
     ];
     six.forEach((p, i) => {
-      const [azimuth, distance, height] = expected[i] as number[];
+      const [azimuth, height] = expected[i] as number[];
       expect(p.azimuth).toBeCloseTo(azimuth as number, 6);
-      expect(p.distance).toBeCloseTo(distance as number, 6);
+      expect(p.distance).toBe(5);
       expect(p.height).toBe(height);
       expect(p.scale).toBe(1);
     });
-    expect(six[0]?.distance).toBeCloseTo(5.55, 2);
-    expect(six[1]?.distance).toBeCloseTo(5.06, 2);
-    // 横に並ぶ物の間は 1.6 m（棚の面の上で測る）
-    const x = (p: { azimuth: number; distance: number }) =>
-      Math.sin((p.azimuth * Math.PI) / 180) * p.distance;
-    expect(x(six[1] as Placement) - x(six[0] as Placement)).toBeCloseTo(1.6, 6);
+    expect(six[0]?.azimuth).toBeCloseTo(332.4, 1);
+    expect(six[1]?.azimuth).toBeCloseTo(350.8, 1);
+    // 隣り合う物の間は 1.6 m
+    const at = (p: Placement) => {
+      const r = (p.azimuth * Math.PI) / 180;
+      return [Math.sin(r) * p.distance, -Math.cos(r) * p.distance] as const;
+    };
+    const [ax, az] = at(six[0] as Placement);
+    const [bx, bz] = at(six[1] as Placement);
+    expect(Math.hypot(bx - ax, bz - az)).toBeCloseTo(1.6, 6);
     expect(placeObjects(objs(1), shelf)).toEqual([
       { azimuth: 0, distance: 5, height: 0, scale: 1 },
     ]);
@@ -65,38 +68,41 @@ describe('placeObjects', () => {
     expect(placeObjects(objs(5), shelf)[4]).toEqual({
       azimuth: 0,
       distance: 5,
-      height: -0.5,
+      height: -0.3,
       scale: 1,
     });
     const twelve = placeObjects(objs(12), { type: 'shelf', distance: 3 });
     expect(twelve.map((p) => p.height)).toEqual([
-      2.6, 2.6, 2.6, 2.6, 0.8, 0.8, 0.8, 0.8, -1, -1, -1, -1,
+      3.9, 3.9, 3.9, 3.9, 1.6, 1.6, 1.6, 1.6, -0.7, -0.7, -0.7, -0.7,
     ]);
     expect(twelve[4]?.azimuth).toBeCloseTo(twelve[0]?.azimuth as number, 6);
-    expect(twelve[0]?.distance).toBeCloseTo(Math.hypot(2.4, 3), 6);
+    expect(twelve.every((p) => p.distance === 3)).toBe(true);
+    // 距離 1 でも隣と 1.6 m 離す（方角の間隔が広がる）
+    const near = placeObjects(objs(4), { type: 'shelf', distance: 1 });
+    expect(near[3]?.azimuth).toBeCloseTo((3 * Math.asin(0.8) * 180) / Math.PI, 6);
   });
 
   it('棚の最後の段が 3 個・3 段目が 1 個のときも、その段の中で正面を中心にそろえる', () => {
     const seven = placeObjects(objs(7), { type: 'shelf', distance: 5 });
-    const side = (Math.atan(1.6 / 5) * 180) / Math.PI;
-    expect(seven[4]?.azimuth).toBeCloseTo(360 - side, 6);
+    const gap = (2 * Math.asin(0.8 / 5) * 180) / Math.PI;
+    expect(seven[4]?.azimuth).toBeCloseTo(360 - gap, 6);
     expect(seven[5]?.azimuth).toBe(0);
-    expect(seven[6]?.azimuth).toBeCloseTo(side, 6);
-    expect(seven.slice(4).every((p) => p.height === -0.5)).toBe(true);
+    expect(seven[6]?.azimuth).toBeCloseTo(gap, 6);
+    expect(seven.slice(4).every((p) => p.height === -0.3)).toBe(true);
     expect(placeObjects(objs(9), { type: 'shelf', distance: 5 })[8]).toEqual({
       azimuth: 0,
       distance: 5,
-      height: -1,
+      height: -0.7,
       scale: 1,
     });
   });
 
   it('棚でも高さ・大きさの上書きが効き、方角は棚のまま', () => {
     const objects = objs(5);
-    objects[0] = { ...objects[0], height: 2, scale: 1.5 } as Obj;
+    objects[0] = { ...objects[0], height: 2.5, scale: 1.5 } as Obj;
     const first = placeObjects(objects, { type: 'shelf', distance: 5 })[0] as Placement;
-    expect(first.azimuth).toBeCloseTo(360 - (Math.atan(2.4 / 5) * 180) / Math.PI, 6);
-    expect(first.height).toBe(2);
+    expect(first.azimuth).toBeCloseTo(360 - (3 * Math.asin(0.8 / 5) * 180) / Math.PI, 6);
+    expect(first.height).toBe(2.5);
     expect(first.scale).toBe(1.5);
   });
 
