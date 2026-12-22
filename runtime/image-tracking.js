@@ -132,6 +132,9 @@ export function startImageTracking(THREE, config) {
     partsEditor ||
     new URLSearchParams(window.location.search).get('mode') === 'experience';
 
+  // 点けたままにした画面を元に戻す。3D の準備に失敗したときの案内（showError）からも呼ぶので、その前に置く
+  let letScreenSleep = () => {};
+
   // ---------- 3D の基本 ----------
   let renderer;
   try {
@@ -1150,6 +1153,7 @@ void main() {
   window.addEventListener('resize', resize);
 
   function showError(message) {
+    letScreenSleep();
     document.body.classList.add('it-error');
     $('guide')?.setAttribute('hidden', '');
     note.textContent = message;
@@ -1379,6 +1383,7 @@ void main() {
     const btn = $('go');
     btn.disabled = true;
     unlockMedia();
+    letScreenSleep = keepScreenAwake();
     $('start').style.display = 'none';
     resize();
     if (targetData === null) {
@@ -1418,7 +1423,6 @@ void main() {
           },
           onCameraStatusChange: ({ status }) => {
             if (status === 'hasVideo') {
-              if (!cameraReady) keepScreenAwake();
               cameraReady = true;
               $('guide')?.removeAttribute('hidden');
             }

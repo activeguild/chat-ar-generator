@@ -1558,6 +1558,7 @@ export function startAr360(THREE, config) {
     const btn = $('go');
     btn.disabled = true;
     initAudio(); // 音はボタン操作の直後に準備する必要がある
+    keepScreenAwake(); // 画面を点けたままにするのも、許可の答えを待つ前に頼む
 
     // iPhone はボタン操作の直後にセンサーの許可を求める必要がある（カメラより先に）
     let sensorAllowed = true;
@@ -1598,7 +1599,6 @@ export function startAr360(THREE, config) {
     $('start').style.display = 'none';
     resize();
     loop();
-    keepScreenAwake();
 
     const msgs = [];
     if (!camOk) msgs.push('カメラを使えないため、360度画像の背景で表示しています。');

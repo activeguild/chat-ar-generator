@@ -3,6 +3,23 @@ import { keepScreenAwake } from '../../../runtime/wake-lock.js';
 
 const request = vi.fn();
 let listeners: AbortController;
+type Lock = { released: boolean; release: () => Promise<void> };
+let locks: Lock[] = [];
+
+/** ブラウザが返す、点けたままにしている間の印。隠れたり release したりすると released が true になる */
+function makeLock(): Lock {
+  const lock: Lock = {
+    released: false,
+    release: vi.fn(async () => {
+      lock.released = true;
+    }),
+  };
+  locks.push(lock);
+  return lock;
+}
+
+/** request の結果が届くまで待つ */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setWakeLock(value: unknown) {
   Object.defineProperty(navigator, 'wakeLock', { value, configurable: true });
@@ -10,18 +27,21 @@ function setWakeLock(value: unknown) {
 
 function show(state: 'visible' | 'hidden') {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+  // 隠れると、ブラウザが必ず外す
+  if (state === 'hidden') for (const lock of locks) lock.released = true;
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
 beforeEach(() => {
-  request.mockReset().mockResolvedValue({});
+  locks = [];
+  request.mockReset().mockImplementation(async () => makeLock());
   setWakeLock({ request });
   // 前のテストで足したイベントの受け取りが残らないようにする
   listeners = new AbortController();
   const add = document.addEventListener.bind(document);
   vi.spyOn(document, 'addEventListener').mockImplementation(
-    (type: string, fn: EventListenerOrEventListenerObject) =>
-      add(type, fn, { signal: listeners.signal }),
+    (type: string, fn: EventListenerOrEventListenerObject, options?: unknown) =>
+      add(type, fn, { ...(options as AddEventListenerOptions), signal: listeners.signal }),
   );
 });
 afterEach(() => {
@@ -35,8 +55,9 @@ describe('keepScreenAwake（体験中は画面を暗くしない）', () => {
     expect(request.mock.calls).toEqual([['screen']]);
   });
 
-  it('タブを隠したときは頼まず、戻ったときにもう一度頼む', () => {
+  it('タブを隠したときは頼まず、戻ったときにもう一度頼む', async () => {
     keepScreenAwake();
+    await settle();
     show('hidden');
     expect(request).toHaveBeenCalledTimes(1);
     show('visible');
@@ -48,15 +69,74 @@ describe('keepScreenAwake（体験中は画面を暗くしない）', () => {
     const refused = new DOMException('low battery', 'NotAllowedError');
     request.mockRejectedValueOnce(refused);
     keepScreenAwake();
-    await vi.waitFor(() => expect(warn.mock.calls).toEqual([[refused]]));
+    await settle();
+    expect(warn.mock.calls).toEqual([[refused]]);
     show('hidden');
     show('visible');
     expect(request).toHaveBeenCalledTimes(2);
   });
 
+  it('断られたら、次に画面を押したときにもう一度頼む（Safari は押した直後でないと断るため）', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    request.mockRejectedValueOnce(new DOMException('no activation', 'NotAllowedError'));
+    keepScreenAwake();
+    await settle();
+    document.body.click();
+    await settle();
+    expect(request).toHaveBeenCalledTimes(2);
+    // 点けたままにできたら、押しても頼まない
+    document.body.click();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('点けたままにできている間は、画面を押しても頼まない', async () => {
+    keepScreenAwake();
+    await settle();
+    document.body.click();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('断られた後、戻ったときに点けられたら、画面を押しても重ねて頼まない', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    request.mockRejectedValueOnce(new DOMException('no activation', 'NotAllowedError'));
+    keepScreenAwake();
+    await settle();
+    show('visible');
+    await settle();
+    document.body.click();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('やめると外し、その後は戻っても押しても頼まない', async () => {
+    const stop = keepScreenAwake();
+    await settle();
+    stop();
+    expect(locks[0]?.release).toHaveBeenCalledTimes(1);
+    show('hidden');
+    show('visible');
+    document.body.click();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('頼んだ結果が届く前にやめたら、届いた時点で外す', async () => {
+    const stop = keepScreenAwake();
+    stop();
+    await settle();
+    expect(locks[0]?.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('断られる前にやめたら、画面を押しても頼まない', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    request.mockRejectedValueOnce(new DOMException('no activation', 'NotAllowedError'));
+    keepScreenAwake()();
+    await settle();
+    document.body.click();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('この機能の無いブラウザ・HTTPS でないページでは何もしない', () => {
     Reflect.deleteProperty(navigator, 'wakeLock');
-    expect(() => keepScreenAwake()).not.toThrow();
+    expect(() => keepScreenAwake()()).not.toThrow();
     expect(() => show('visible')).not.toThrow();
     expect(request).not.toHaveBeenCalled();
   });
