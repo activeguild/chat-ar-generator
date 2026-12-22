@@ -2,7 +2,18 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
-import { addEye, faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
+import {
+  addAccents,
+  balloonGeometry,
+  christmasTreeGeometry,
+  darumaGeometry,
+  faceViewer,
+  flatGeometry,
+  GLOW_EMISSIVE,
+  giftGeometry,
+  glowHalo,
+  spinShape,
+} from './shapes.js';
 
 const DEG = Math.PI / 180;
 const BASE_FOV = 60; // スマホカメラの縦画角に近い値
@@ -88,6 +99,10 @@ const GEOMETRIES = {
   arrow: (T) => flatGeometry(T, 'arrow', 1),
   fish: (T) => flatGeometry(T, 'fish', 1),
   bird: (T) => flatGeometry(T, 'bird', 1),
+  balloon: (T) => balloonGeometry(T, 1.2, -0.7),
+  gift: (T) => giftGeometry(T, 1, -0.5),
+  christmasTree: (T) => christmasTreeGeometry(T, 1, -0.5),
+  daruma: (T) => darumaGeometry(T, 1, -0.5),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -199,6 +214,195 @@ function drawRainbow(g, W, H, cx) {
   g.restore();
 }
 
+// 海（docs/specs/sea-background.md）。水面を目の高さ SEA_EYE から見た形を計算して、正距円筒の絵の下半分に描く
+const SEA_EYE = 1.6; // m。カメラの映像の代わりに出す床の格子と同じ高さ
+
+// 水面の点（正面からの方角 az（ラジアン）・足元からの距離 r（m））の、絵の中の場所
+// [横（0〜1。0.5 が正面）, 縦（0 が真上、0.5 が水平線、1 が真下）]
+function seaPoint(az, r) {
+  return [az / (Math.PI * 2) + 0.5, 0.5 + Math.atan(SEA_EYE / r) / Math.PI];
+}
+
+/**
+ * 水面の細長い形（真ん中が太く、両端が細い）。length・depth は m。
+ * 見る人に横を向け、tilt（ラジアン）だけ傾ける
+ */
+function seaStroke(az, r, length, depth, alpha, tilt = 0) {
+  const STEPS = 8;
+  const near = [];
+  const far = [];
+  for (let k = 0; k <= STEPS; k++) {
+    const t = (k / STEPS - 0.5) * length;
+    const thick = (depth / 2) * Math.cos((t / length) * Math.PI);
+    // 中心から見て、奥へ away・横へ side の所
+    const at = (d) => {
+      const away = r + t * Math.sin(tilt) + d * Math.cos(tilt);
+      const side = t * Math.cos(tilt) - d * Math.sin(tilt);
+      return seaPoint(az + Math.atan2(side, away), Math.hypot(away, side));
+    };
+    near.push(at(-thick));
+    far.push(at(thick));
+  }
+  return { points: [...near, ...far.reverse()], alpha };
+}
+
+// 決まった種の乱数（ページを開くたびに同じ絵にする）
+function seededRandom(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
+
+// 足元に近いほど薄くし、真下は波の無い深い色だけにする。波は見る人に横を向けているので、足元まで同じ濃さで描くと
+// 見下ろしたとき足元を囲む輪に見える（足元だけ 1 つの向きにそろえると、左右を見下ろしたとき波が縦に割れて見える）
+const nearFade = (r) => Math.min(1, Math.max(0, (r - 0.9) / 3.5)) ** 1.5;
+
+/** 海の波。距離は比で均等に散らす（面積で均等にすると、ほとんどが水平線の近くに集まる） */
+export function seaWaves() {
+  const rnd = seededRandom(9173);
+  return Array.from({ length: 1500 }, () => {
+    const r = 1 * 60 ** rnd();
+    // 遠くほど、小さな波は見分けられず、うねりだけが見える
+    const swell = 1 + r / 8;
+    const length = (0.35 + rnd() * 0.6) * swell;
+    const alpha = (0.12 + rnd() * 0.33) * nearFade(r);
+    // 向きを少しずつ変える（すべて真横だと、同心円の線に見える）
+    const tilt = (rnd() - 0.5) * 0.45;
+    return seaStroke(rnd() * Math.PI * 2, r, length, length * 0.13, alpha, tilt);
+  });
+}
+
+/** 海に映る太陽・月の光。天体の方角 azimuth（度）の下に、中心ほど明るく集める */
+export function seaGlints(azimuth) {
+  const rnd = seededRandom(3571);
+  return Array.from({ length: 420 }, () => {
+    const r = 1 * 80 ** rnd();
+    // 3 つの平均で、中心に寄せて散らす（-1〜1）
+    const off = ((rnd() + rnd() + rnd()) / 3) * 2 - 1;
+    const length = (0.15 + rnd() * 0.35) * (1 + r / 6);
+    const alpha = (0.25 + rnd() * 0.6) * (1 - Math.abs(off)) ** 2 * nearFade(r);
+    return seaStroke((azimuth + off * 14) * DEG, r, length, length * 0.16, alpha);
+  });
+}
+
+// 空の色を海に映すときの、天体の光の色
+const GLINT_COLORS = { sun: '#FFE9B8', moon: '#EAF0FF' };
+
+function drawSea(g, W, H, bg) {
+  const { color, waveColor } = bg.water;
+  g.save();
+  g.fillStyle = color;
+  g.fillRect(0, H / 2, W, H / 2);
+  // 水平線の近くは空が映って地平線の色に近づき、真下は深く暗く見える
+  for (let y = H / 2; y < H; y++) {
+    const down = (y - H / 2) / (H / 2);
+    g.fillStyle = bg.sky.horizon;
+    g.globalAlpha = 0.6 * Math.exp(-down / 0.12);
+    g.fillRect(0, y, W, 1);
+    g.fillStyle = '#000000';
+    g.globalAlpha = 0.35 * down;
+    g.fillRect(0, y, W, 1);
+  }
+  const strokes = (shapes, fill) => {
+    g.fillStyle = fill;
+    for (const { points, alpha } of shapes) {
+      g.globalAlpha = alpha;
+      // 絵の左右の端をまたぐ波は、反対の端にも描いてつなげる
+      for (const ox of [-1, 0, 1]) {
+        g.beginPath();
+        for (const [x, y] of points) g.lineTo((x + ox) * W, y * H);
+        g.fill();
+      }
+    }
+  };
+  strokes(seaWaves(), waveColor);
+  const glint = GLINT_COLORS[bg.celestial];
+  if (glint) strokes(seaGlints(bg.celestialAzimuth), glint);
+  g.restore();
+}
+
+// 街並み（docs/specs/city-background.md）。奥の列は高くまばらに、手前の列は低く明るくする。大きさは度
+const CITY_ROWS = [
+  { row: 'far', seed: 5167, width: [2.5, 5.5], height: [6, 17], antenna: 0.25 },
+  { row: 'near', seed: 8821, width: [3, 6.5], height: [2, 7.5], antenna: 0 },
+];
+
+// ビル 1 棟の窓。窓の大きさと間隔は画素（W が 2048 のとき、窓 1 つが約 0.4 度）
+function cityWindows(rnd, x, y, w, h) {
+  const SIZE = 2;
+  const STEP = 5;
+  const MARGIN = 3;
+  // 明かりの付いている割合をビルごとに変える（どのビルも同じだと、模様に見える）
+  const rate = 0.15 + rnd() * 0.45;
+  const windows = [];
+  for (let wy = y + MARGIN; wy + SIZE < y + h; wy += STEP) {
+    for (let wx = x + MARGIN; wx + SIZE < x + w; wx += STEP) {
+      const on = rnd() < rate;
+      const alpha = 0.4 + rnd() * 0.6;
+      if (on) windows.push({ x: wx, y: wy, w: SIZE, h: SIZE, alpha });
+    }
+  }
+  return windows;
+}
+
+/**
+ * 街並みのビル（奥の列、手前の列の順）。W×H の正距円筒の絵の中の四角（画素）で返す。
+ * 幅の合計を絵の幅にぴったり合わせ、左右の端をまたぐビルを作らない（つなぎ目に切れ目が出ないように）
+ */
+export function cityBuildings(W, H) {
+  const perDeg = H / 180;
+  const px = (deg) => Math.round(deg * perDeg);
+  return CITY_ROWS.flatMap(({ row, seed, width, height, antenna }) => {
+    const rnd = seededRandom(seed);
+    const between = ([min, max], t) => min + (max - min) * t;
+    const buildings = [];
+    for (let x = 0; x < W; ) {
+      let w = px(between(width, rnd()));
+      // 残りが 1 棟に足りなければ、最後のビルを広げて端に合わせる
+      if (W - x - w < px(width[0])) w = W - x;
+      // 高いビルの集まる方角と、低い方角を作る
+      const center = 0.5 + 0.5 * Math.sin(((x + w / 2) / W) * Math.PI * 2 * 3 + seed);
+      const h = px(between(height, rnd() * (0.45 + 0.55 * center)));
+      const y = H / 2 - h;
+      const tops = [];
+      if (rnd() < 0.4) {
+        const tw = Math.round(w * (0.35 + rnd() * 0.3));
+        const th = px(0.7);
+        tops.push({ x: x + Math.round((w - tw) * rnd()), y: y - th, w: tw, h: th });
+      }
+      if (rnd() < antenna) {
+        const th = px(2.5);
+        tops.push({ x: x + Math.round(w / 2), y: y - th, w: 2, h: th });
+      }
+      buildings.push({ row, x, y, w, h, tops, windows: cityWindows(rnd, x, y, w, h) });
+      x += w;
+    }
+    return buildings;
+  });
+}
+
+function drawCity(g, W, H, bg) {
+  const { color, windowColor } = bg.skyline;
+  g.save();
+  for (const { row, tops, windows, ...wall } of cityBuildings(W, H)) {
+    const far = row === 'far';
+    const fill = (style, alpha, { x, y, w, h }) => {
+      g.fillStyle = style;
+      g.globalAlpha = alpha;
+      g.fillRect(x, y, w, h);
+    };
+    for (const part of [wall, ...tops]) {
+      fill(color, 1, part);
+      // 奥の列は空気でかすみ、空の地平線の色に近づく（手前の列と見分けられる）
+      if (far) fill(bg.sky.horizon, 0.25, part);
+    }
+    for (const w of windows) fill(windowColor, w.alpha * (far ? 0.6 : 1), w);
+  }
+  g.restore();
+}
+
 // 方向性から作る 360 度背景（正距円筒図法、横:縦 = 2:1）
 function drawProceduralPano(bg) {
   const W = 2048;
@@ -250,8 +454,16 @@ function drawProceduralPano(bg) {
     }
   }
 
-  // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・254）
+  // 雲は星・太陽・月・虹の手前、山並み・街並みの奥（決定 193・254）
   if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
+
+  const city = bg.skyline?.type === 'city';
+  if (city) drawCity(g, W, H, bg);
+
+  if (bg.water?.type === 'sea') {
+    drawSea(g, W, H, bg);
+    return c;
+  }
 
   const ridge = (amp, phase, color) => {
     g.fillStyle = color;
@@ -272,8 +484,10 @@ function drawProceduralPano(bg) {
     g.lineTo(W, H / 2 + 2);
     g.fill();
   };
-  ridge(34, 1, bg.mountains.far);
-  ridge(18, 4, bg.mountains.near);
+  if (!city) {
+    ridge(34, 1, bg.mountains.far);
+    ridge(18, 4, bg.mountains.near);
+  }
 
   g.fillStyle = bg.ground;
   g.fillRect(0, H / 2, W, H / 2);
@@ -489,7 +703,7 @@ export function startAr360(THREE, config) {
         emissiveIntensity: restEmissive(glow),
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
-      addEye(THREE, mesh, spec.color);
+      addAccents(THREE, mesh, spec.color);
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
       const body = new THREE.Group();
       body.scale.setScalar(place.scale);
@@ -516,6 +730,7 @@ export function startAr360(THREE, config) {
         color,
         holder,
         mesh,
+        shape: spec.shape,
         mat,
         halo,
         label,
@@ -1653,10 +1868,7 @@ export function startAr360(THREE, config) {
     for (const o of items) {
       if (o.enterAt !== null) enterItem(o, t);
       if (o.orbitSpeed) orbitItem(o, t);
-      if (o.rotates) {
-        o.mesh.rotation.y += dt * (0.6 + o.spin);
-        o.mesh.rotation.x += dt * 0.25;
-      }
+      if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);
       o.spin *= 0.94;
       o.holder.position.y = o.baseY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
       // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない

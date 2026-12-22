@@ -98,6 +98,81 @@ describe('TOOLS', () => {
     expect(line).toContain('昇らせる物には height を書かない');
   });
 
+  it('360 度・画像トラッキングの進め方に、風船の使いどころと見え方の注意を含む（balloon-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に balloon（風船。ひもが下に付く）がある');
+    expect(ar360).toContain('開店・周年・誕生日・セールなどのお祝い');
+    expect(ar360).toContain('何個か、色と高さを変えて浮かべると華やかになる');
+    expect(ar360).toContain(
+      '新しく置く風船には rotation を書かない（x・z を変えると傾く）。すでに rotation のある風船は、向きを直すとき以外は同じ値を書き続ける（省くと、編集画面で付けた傾きが消える）',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の balloon（風船）は画像の面にいつも立つ（tilt でも変わらない）。壁のポスターのように正面から見る画像では丸にしか見えないので、机に置くなど斜め上から見る画像でだけ使う',
+    );
+  });
+
+  it('360 度・画像トラッキングの進め方に、プレゼント箱の使いどころと見え方の注意を含む（gift-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に gift（リボンの付いたプレゼント箱）がある');
+    expect(ar360).toContain('景品やお礼のある見つけるゲームの的');
+    expect(ar360).toContain('クリスマス・誕生日・バレンタインなど贈り物の体験');
+    expect(ar360).toContain('リボンの色は箱の色（color）に合わせて白か赤に自動で決まり、選べない');
+    expect(ar360).toContain(
+      '新しく置くプレゼント箱には rotation を書かない（x・z を変えると傾く）。すでに rotation のあるプレゼント箱は、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の gift（プレゼント箱）は、底を画像の面に着けていつも立つ（tilt でも変わらない）。壁のポスターのように正面から見る画像でも、十字のリボンとちょう結びが見えるので使える',
+    );
+  });
+
+  it('360 度・画像トラッキングの進め方に、クリスマスツリーの使いどころと見え方の注意を含む（christmas-tree-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に christmasTree（星と飾り玉の付いたクリスマスツリー）がある');
+    expect(ar360).toContain('クリスマス・冬のイベント');
+    expect(ar360).toContain('color を緑（#1E8E3E）にすると定番の見た目になる');
+    expect(ar360).toContain('枝葉の色（color）に合わせて金か赤に自動で決まり、選べない');
+    expect(ar360).toContain('飾りの無い木（森・桜など）の代わりには使わない');
+    expect(ar360).toContain(
+      '新しく置くツリーには rotation を書かない（x・z を変えると傾く）。すでに rotation のあるツリーは、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の christmasTree（クリスマスツリー）は、鉢の底を画像の面に着けていつも立つ（tilt でも変わらない）。壁のポスターのように正面から見る画像では真上から見た丸い形になるので、机に置くなど斜め上から見る画像でだけ使う',
+    );
+    expect(imageTracking).toContain(
+      '緑（#1E8E3E）が定番で、星・飾り玉・鉢の色は枝葉の色に合わせて金か赤に自動で決まり、選べない',
+    );
+  });
+
+  it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に daruma（顔と模様の付いただるま）がある');
+    expect(ar360).toContain('正月・合格祈願・商売繁盛');
+    expect(ar360).toContain('color を赤（#D7263D）にすると定番の見た目になる');
+    expect(ar360).toContain('両目が入っていて、片目・目の無いだるまにはできない');
+    expect(ar360).toContain('体の色（color）に合わせて金か赤に自動で決まり、選べない');
+    expect(ar360).toContain('新しく置くだるまは spin を false にする');
+    expect(ar360).toContain(
+      '新しく置くだるまには rotation を書かない（x・z を変えると傾く）。すでに rotation のあるだるまは、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の daruma（だるま）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、顔は画像の下の辺の側を向く。壁のポスターのように正面から見る画像では頭の上しか見えないので、机に置くなど斜め上から見る画像でだけ使う',
+    );
+    expect(imageTracking).toContain('正月・合格祈願・商売繁盛など縁起物の体験に向く');
+    expect(imageTracking).toContain('新しく置くだるまは spin を false にする');
+    expect(imageTracking).toContain('両目が入っていて、片目・目の無いだるまにはできない');
+    expect(imageTracking).toContain(
+      '赤（#D7263D）が定番で、顔の縁取りと腹の模様の色は体の色に合わせて金か赤に自動で決まり、選べない',
+    );
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -285,7 +360,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -346,6 +421,28 @@ describe('TOOLS', () => {
                   },
                   required: ['amount'],
                 },
+                water: {
+                  type: 'object',
+                  description:
+                    '海（自動生成の背景のときだけ書ける）。type は none 海なし（地面） / sea 海（山並み・地面・地面の線は描かれず、水平線まで海になる。波は動かない。太陽・月が出ていれば、その下の海に光が映る）。sea は color（海の色）と waveColor（波の色。海より明るい色）が必須',
+                  properties: {
+                    type: { type: 'string', enum: ['none', 'sea'] },
+                    color: { type: 'string', description: '#RRGGBB' },
+                    waveColor: { type: 'string', description: '#RRGGBB' },
+                  },
+                  required: ['type'],
+                },
+                skyline: {
+                  type: 'object',
+                  description:
+                    '街並み（自動生成の背景のときだけ書ける）。type は none 街並みなし（山並み。海なら水平線だけ） / city 街並み（山並みの代わりに、窓に明かりの付いたビルがどの方角にも並ぶ。動かない。地面・海の両方と組み合わせられる）。city は color（ビルの色）と windowColor（窓の明かりの色。ビルより明るい色）が必須',
+                  properties: {
+                    type: { type: 'string', enum: ['none', 'city'] },
+                    color: { type: 'string', description: '#RRGGBB' },
+                    windowColor: { type: 'string', description: '#RRGGBB' },
+                  },
+                  required: ['type'],
+                },
               },
               required: ['type'],
             },
@@ -379,7 +476,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },
@@ -706,7 +803,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
@@ -718,6 +815,14 @@ describe('prompt', () => {
     // 雲は昼・夕方の空に提案してよい（決定 197）
     expect(SYSTEM_PROMPT).toContain(
       '自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）',
+    );
+    // 海の背景（sea-background.md の R8）
+    expect(SYSTEM_PROMPT).toContain(
+      '海・水族館・リゾート・夏・船旅などの体験なら、自動生成の背景を海（background.water の type "sea"。海の色 color と、それより明るい波の色 waveColor）にする提案をしてよい。海にすると山並み・地面は出ない（mountains・ground・gridLine は書くが描かれない）。波は動かず、海の中の景色・砂浜・湖は作れない。太陽か月を出すと、その方角の海に光が映る',
+    );
+    // 街並みの背景（city-background.md の R7）
+    expect(SYSTEM_PROMPT).toContain(
+      '- 街・都市・夜景・商業施設・イルミネーション・花火・カウントダウンなどの体験なら、自動生成の背景を街並み（background.skyline の type "city"。ビルの色 color と、それより明るい窓の明かりの色 windowColor）にする提案をしてよい。山並みの代わりにビルがどの方角にも並ぶ（mountains は書くが描かれない）。海（background.water）と一緒に使うと港の夜景になる。昼の空では、windowColor をビルより少し明るい程度の色にする（ガラスの窓に見える）。実在の街や建物・店の看板・海に映る街の明かり・窓の点滅は作れない',
     );
     // 雨・虹を提案してよい場面（決定 252・253）
     expect(SYSTEM_PROMPT).toContain(

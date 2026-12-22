@@ -7,7 +7,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { TransformControls } from 'three/addons/TransformControls.js';
 import { createAmbient } from './ambient.js';
-import { addEye, faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
+import {
+  addAccents,
+  balloonGeometry,
+  christmasTreeGeometry,
+  darumaGeometry,
+  faceViewer,
+  flatGeometry,
+  GLOW_EMISSIVE,
+  giftGeometry,
+  glowHalo,
+} from './shapes.js';
 
 const DEG = Math.PI / 180;
 const EYE_HEIGHT = 1.6;
@@ -35,6 +45,10 @@ const GEOMETRIES = {
   arrow: () => flatGeometry(THREE, 'arrow', 1),
   fish: () => flatGeometry(THREE, 'fish', 1),
   bird: () => flatGeometry(THREE, 'bird', 1),
+  balloon: () => balloonGeometry(THREE, 1.2, -0.7),
+  gift: () => giftGeometry(THREE, 1, -0.5),
+  christmasTree: () => christmasTreeGeometry(THREE, 1, -0.5),
+  daruma: () => darumaGeometry(THREE, 1, -0.5),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
@@ -189,7 +203,7 @@ function build() {
       emissiveIntensity: emissiveOf(i),
     });
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](), mat);
-    addEye(THREE, mesh, spec.color);
+    addAccents(THREE, mesh, spec.color);
     mesh.userData.index = i;
     const body = new THREE.Group();
     body.scale.setScalar(place.scale);

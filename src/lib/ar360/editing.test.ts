@@ -4,6 +4,8 @@ import { type Ar360Config, parseAr360Config } from './config';
 import {
   addBlock,
   addObject,
+  DEFAULT_CITY,
+  DEFAULT_SEA,
   DEFAULT_SKY,
   draftErrors,
   errorsFor,
@@ -506,6 +508,65 @@ describe('previewConfig', () => {
     expect(previewConfig(ambient(['', '#G'])).features.ambient).toEqual({ type: 'none' });
   });
 
+  it('海の色・波の色が打っている途中の間は、その色だけ既定の色で見せる（sea-background.md の R6）', () => {
+    const withSea = (sea: object) => ({
+      ...config,
+      background: { ...DEFAULT_SKY, stars: 10, water: { ...DEFAULT_SEA, ...sea } },
+    });
+    expect(previewConfig(withSea({ color: '#FF', waveColor: '#FF0000' }))).toEqual(
+      withSea({ waveColor: '#FF0000' }),
+    );
+    expect(previewConfig(withSea({ color: '#00FF00', waveColor: 'x' }))).toEqual(
+      withSea({ color: '#00FF00' }),
+    );
+    const typed = withSea({ color: '#00FF00', waveColor: '#FF0000' });
+    expect(previewConfig(typed)).toBe(typed);
+    const none = { ...config, background: { ...DEFAULT_SKY, water: { type: 'none' as const } } };
+    expect(previewConfig(none)).toBe(none);
+  });
+
+  it('ビルの色・窓の明かりが打っている途中の間は、その色だけ既定の色で見せる（city-background.md の R5）', () => {
+    const withCity = (city: object) => ({
+      ...config,
+      background: { ...DEFAULT_SKY, stars: 10, skyline: { ...DEFAULT_CITY, ...city } },
+    });
+    expect(previewConfig(withCity({ color: '#FF', windowColor: '#FF0000' }))).toEqual(
+      withCity({ windowColor: '#FF0000' }),
+    );
+    expect(previewConfig(withCity({ color: '#00FF00', windowColor: 'x' }))).toEqual(
+      withCity({ color: '#00FF00' }),
+    );
+    expect(previewConfig(withCity({ color: '#FF', windowColor: '' }))).toEqual(withCity({}));
+    // 海の色も打っている途中でも、それぞれの既定の色になる
+    const withBoth = (color: string) => {
+      const { background } = withCity({ color, windowColor: '#FF0000' });
+      return { ...config, background: { ...background, water: { ...DEFAULT_SEA, color } } };
+    };
+    expect(previewConfig(withBoth('#FF')).background).toEqual({
+      ...withCity({ windowColor: '#FF0000' }).background,
+      water: DEFAULT_SEA,
+    });
+    const typed = withCity({ color: '#00FF00', windowColor: '#FF0000' });
+    expect(previewConfig(typed)).toBe(typed);
+    const none = { ...config, background: { ...DEFAULT_SKY, skyline: { type: 'none' as const } } };
+    expect(previewConfig(none)).toBe(none);
+  });
+
+  it('地面・地面の線の色が打っている途中の間は、その色だけ既定の色で見せる（city-background.md の決定 12）', () => {
+    const withGround = (more: object) => ({
+      ...config,
+      background: { ...DEFAULT_SKY, ground: '#00FF00', gridLine: '#FF0000', ...more },
+    });
+    expect(previewConfig(withGround({ ground: '#FF' }))).toEqual(
+      withGround({ ground: DEFAULT_SKY.ground }),
+    );
+    expect(previewConfig(withGround({ gridLine: '' }))).toEqual(
+      withGround({ gridLine: DEFAULT_SKY.gridLine }),
+    );
+    const typed = withGround({});
+    expect(previewConfig(typed)).toBe(typed);
+  });
+
   it('雲の色が #RRGGBB でない（打っている途中）間は、雲を なし で見せる。ほかの背景はそのまま（決定 196）', () => {
     const typing = {
       ...config,
@@ -656,6 +717,38 @@ describe('sameConfig', () => {
     expect(sameConfig(none, few)).toBe(false);
     // 雲と演出の「なし」が両方あっても、どちらも設定に無いのと同じ
     const both = { ...none, features: { ...config.features, ambient: { type: 'none' as const } } };
+    expect(sameConfig(sky, both)).toBe(true);
+  });
+
+  it('海は「設定に無い」と「なし」を同じとみなす（sea-background.md の R5）', () => {
+    const sky = { ...config, background: DEFAULT_SKY };
+    const none = { ...config, background: { ...DEFAULT_SKY, water: { type: 'none' as const } } };
+    const sea = { ...config, background: { ...DEFAULT_SKY, water: DEFAULT_SEA } };
+    expect(sameConfig(sky, none)).toBe(true);
+    expect(sameConfig(none, sky)).toBe(true);
+    expect(sameConfig(sky, sea)).toBe(false);
+    expect(sameConfig(none, sea)).toBe(false);
+    // 雲と海の「なし」が両方あっても、どちらも設定に無いのと同じ
+    const both = {
+      ...config,
+      background: { ...none.background, clouds: { amount: 'none' as const } },
+    };
+    expect(sameConfig(sky, both)).toBe(true);
+  });
+
+  it('街並みは「設定に無い」と「なし」を同じとみなす（city-background.md の R4）', () => {
+    const sky = { ...config, background: DEFAULT_SKY };
+    const none = { ...config, background: { ...DEFAULT_SKY, skyline: { type: 'none' as const } } };
+    const city = { ...config, background: { ...DEFAULT_SKY, skyline: DEFAULT_CITY } };
+    expect(sameConfig(sky, none)).toBe(true);
+    expect(sameConfig(none, sky)).toBe(true);
+    expect(sameConfig(sky, city)).toBe(false);
+    expect(sameConfig(none, city)).toBe(false);
+    // 海の「なし」と両方あっても、どちらも設定に無いのと同じ
+    const both = {
+      ...config,
+      background: { ...none.background, water: { type: 'none' as const } },
+    };
     expect(sameConfig(sky, both)).toBe(true);
   });
 
