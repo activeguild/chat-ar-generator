@@ -222,12 +222,27 @@ export type ParseResult = { ok: true; config: Ar360Config } | { ok: false; error
 // 上限・下限の単位。数値は単位なし（12 個以下 / 40 文字以下 / 10 以下）
 const UNITS: Record<string, string> = { array: '個', string: '文字' };
 
+const OTHER_ERROR = '値が正しくありません';
+
+/** 型の誤りの文（zod の expected ごと） */
+const TYPE_MESSAGES: Record<string, string> = {
+  object: 'オブジェクトにしてください',
+  number: '数にしてください',
+  integer: '整数にしてください',
+  string: '文字列にしてください',
+  boolean: 'true か false にしてください',
+  array: '配列にしてください',
+};
+
+// 値は Claude が書く形のまま示す（文字列は " 付き）
+const quote = (value: unknown) => JSON.stringify(value);
+const choices = (values: readonly unknown[]) => values.map(quote).join('・');
+const rejected = (received: unknown) => `（${quote(received)} は選べません）`;
+
 export const errorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.invalid_type) {
     if (issue.received === 'undefined') return { message: '必須です' };
-    if (issue.expected === 'object') return { message: 'オブジェクトにしてください' };
-    if (issue.expected === 'number') return { message: '数にしてください' };
-    return { message: `${issue.expected} にしてください` };
+    return { message: TYPE_MESSAGES[issue.expected] ?? OTHER_ERROR };
   }
   if (issue.code === ZodIssueCode.too_big) {
     const direction = issue.inclusive ? '以下' : '未満';
@@ -237,7 +252,29 @@ export const errorMap: ZodErrorMap = (issue, ctx) => {
     // 下限はどれも「以上」（より大きい、という下限の項目は無い）
     return { message: `${issue.minimum} ${UNITS[issue.type] ?? ''}以上にしてください` };
   }
-  return { message: ctx.defaultError };
+  if (issue.code === ZodIssueCode.invalid_union_discriminator) {
+    // 種類の項目に書かれていた値は誤りに入らない。この誤りの data は種類の項目を持つオブジェクト
+    const received: unknown = ctx.data[String(issue.path.at(-1))];
+    const list = `${choices(issue.options)} のどれかにしてください`;
+    return { message: received === undefined ? `必須です。${list}` : list + rejected(received) };
+  }
+  if (issue.code === ZodIssueCode.invalid_enum_value) {
+    return {
+      message: `${choices(issue.options)} のどれかにしてください${rejected(issue.received)}`,
+    };
+  }
+  if (issue.code === ZodIssueCode.invalid_literal) {
+    const value = `${quote(issue.expected)} にしてください`;
+    return {
+      message:
+        issue.received === undefined ? `必須です。${value}` : value + rejected(issue.received),
+    };
+  }
+  if (issue.code === ZodIssueCode.unrecognized_keys) {
+    return { message: `書けない項目です（${choices(issue.keys)}）` };
+  }
+  // 項目に個別の文があればそれが使われ、ここには来ない。英語の既定の文を出さない
+  return { message: OTHER_ERROR };
 };
 
 /** LP の項目をまたいだ決まり（AR の種類に依らない） */

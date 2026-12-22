@@ -30,3 +30,4 @@
 | [preset-research.md](./preset-research.md) | 360 度 AR の事例を毎週調べてプリセットを足す（定期タスク） | 確定 |
 | [image-tracking-research.md](./image-tracking-research.md) | 画像トラッキングの AR の事例を毎週集める（定期タスク） | 確定 |
 | [image-tracking-ar.md](./image-tracking-ar.md) | チャットで画像トラッキングの AR ページを作る（プリセット 8 つ・種類はヒアリングで判断） | 確定 |
+| [config-error-messages.md](./config-error-messages.md) | 設定の誤りの文を日本語にする（選べる値を示す） | 確定 |

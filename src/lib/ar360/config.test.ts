@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   type Ar360Config,
+  errorMap,
   keepOmitted,
   keptNotice,
   OBJECT_SHAPES,
@@ -256,7 +258,7 @@ describe('parseAr360Config', () => {
     expect(errors({ objects: [] })).toEqual(['objects: 1 個以上にしてください']);
     expect(errors({ title: '' })).toEqual(['title: 1 文字以上にしてください']);
     expect(errors({ title: 'あ'.repeat(41) })).toEqual(['title: 40 文字以下にしてください']);
-    expect(errors({ title: 1 })).toEqual(['title: string にしてください']);
+    expect(errors({ title: 1 })).toEqual(['title: 文字列にしてください']);
     // 編集画面で数の欄を空にしたとき（NaN）も、数を求めていると分かる文にする
     expect(errors({ layout: { type: 'ring', distance: Number.NaN } })).toEqual([
       'layout.distance: 数にしてください',
@@ -274,6 +276,64 @@ describe('parseAr360Config', () => {
     expect(errors(sky('x#FFFFFF'))).toHaveLength(1);
     expect(errors(sky('#FFFFFFx'))).toHaveLength(1);
     expect(errors(sky('#fFa012'))).toEqual([]);
+  });
+
+  describe('選べる値・型の誤りを日本語の文で返す（config-error-messages）', () => {
+    const errors = (patch: object) => {
+      const result = parseAr360Config({ ...valid, ...patch });
+      return result.ok ? [] : result.errors;
+    };
+    const withFeatures = (patch: object) => ({ features: { ...valid.features, ...patch } });
+
+    it('種類に選べない値を書いたら、選べる値と受け取った値を示す（R1）', () => {
+      expect(errors(withFeatures({ ambient: { type: 'rain' } }))).toEqual([
+        'features.ambient.type: "none"・"snow"・"petals"・"confetti"・"sparkle" のどれかにしてください（"rain" は選べません）',
+      ]);
+    });
+
+    it('列挙に選べない値を書いたら、選べる値と受け取った値を示す（R1）', () => {
+      const ambient = { type: 'snow', colors: ['#FFFFFF'], amount: 'lots' };
+      expect(errors(withFeatures({ ambient }))).toEqual([
+        'features.ambient.amount: "few"・"normal"・"many" のどれかにしてください（"lots" は選べません）',
+      ]);
+    });
+
+    it('種類を書かなかったら、必須であることと選べる値を示す（R1）', () => {
+      expect(errors({ layout: { distance: 5 } })).toEqual([
+        'layout.type: 必須です。"ring"・"arc"・"front"・"scatter"・"manual" のどれかにしてください',
+      ]);
+    });
+
+    it('固定の値と違う値を書いたら、その値と受け取った値を示す（R2）', () => {
+      expect(errors({ arType: 'x' })).toEqual([
+        'arType: "ar360" にしてください（"x" は選べません）',
+      ]);
+    });
+
+    it('書けない項目を書いたら、その項目の名前を示す（R3）', () => {
+      expect(errors({ ui: { ...valid.ui, foo: 1 } })).toEqual(['ui: 書けない項目です（"foo"）']);
+      expect(errors({ ui: { ...valid.ui, foo: 1, bar: 2 } })).toEqual([
+        'ui: 書けない項目です（"foo"・"bar"）',
+      ]);
+    });
+
+    it('型の誤りは期待する型を日本語で示す（R4）', () => {
+      expect(errors(withFeatures({ findGame: 'yes' }))).toEqual([
+        'features.findGame: true か false にしてください',
+      ]);
+      expect(errors({ objects: {} })).toEqual(['objects: 配列にしてください']);
+      expect(errors({ background: { ...valid.background, stars: 1.5 } })).toEqual([
+        'background.stars: 整数にしてください',
+      ]);
+    });
+
+    it('個別の文が無いそのほかの誤りも日本語の文にする（R5）', () => {
+      const issues = (schema: z.ZodType, value: unknown) =>
+        schema.safeParse(value, { errorMap }).error?.issues.map((i) => i.message);
+      expect(issues(z.string().url(), 'x')).toEqual(['値が正しくありません']);
+      expect(issues(z.union([z.string(), z.number()]), true)).toEqual(['値が正しくありません']);
+      expect(issues(z.date(), 'x')).toEqual(['値が正しくありません']);
+    });
   });
 
   it('オブジェクトでない値は受け付けない', () => {
@@ -676,7 +736,7 @@ describe('撮影ボタン（R26）', () => {
     const result = parseAr360Config(withPhoto('left'));
     expect(result.ok).toBe(false);
     expect(!result.ok && result.errors).toEqual([
-      expect.stringMatching(/^ui\.photo: .*'none' \| 'top' \| 'bottom'/),
+      'ui.photo: "none"・"top"・"bottom" のどれかにしてください（"left" は選べません）',
     ]);
   });
 

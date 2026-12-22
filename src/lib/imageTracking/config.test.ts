@@ -41,6 +41,17 @@ describe('parseImageTrackingConfig', () => {
     ]);
   });
 
+  it('出し方に選べない値を書いたら、選べる値と受け取った値を日本語で示す（config-error-messages R6）', () => {
+    expect(errorsOf(withParts([{ ...shape, appear: 'slide' } as never]))).toEqual([
+      'parts.0.appear: "instant"・"fade"・"pop" のどれかにしてください（"slide" は選べません）',
+    ]);
+  });
+
+  it('AR の種類を書かなかったら、必須であることと書く値を日本語で示す（config-error-messages R2）', () => {
+    const { arType: _omit, ...rest } = withParts([shape]);
+    expect(errorsOf(rest)).toEqual(['arType: 必須です。"imageTracking" にしてください']);
+  });
+
   it('正しい設定を通す（もとの 7 種類の部品をすべて使える）', () => {
     expect(parseImageTrackingConfig(itConfig)).toEqual({ ok: true, config: itConfig });
     const all = withParts([
@@ -399,7 +410,7 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     ];
     for (const part of others) {
       expect(errorsOf(withParts([{ ...part, orbit: 'normal' } as never]))).toEqual([
-        expect.stringMatching(/^parts\.0: .*'orbit'/),
+        'parts.0: 書けない項目です（"orbit"）',
       ]);
       // 待ち時間は 9 種類のどれにも付けられる（R23）
       expect(errorsOf(withParts([{ ...part, delay: 10 } as never]))).toEqual([]);
