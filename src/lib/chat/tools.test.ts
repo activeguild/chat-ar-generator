@@ -320,7 +320,7 @@ describe('TOOLS', () => {
             layout: {
               type: 'object',
               description:
-                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ shelf（正面に棚のように段で並べる。1 段 4 個まで、上の段から詰める）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ shelf（正面に棚のように段で並べる。1 段 4 個まで、上の段から詰める。間は大きさ 1 の物とラベルが重ならない幅で、scale を 1 より大きくすると隣や上の段に重なることがある）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
               properties: {
                 type: {
                   type: 'string',
