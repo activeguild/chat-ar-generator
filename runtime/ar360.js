@@ -763,7 +763,7 @@ export function startAr360(THREE, config) {
     const { clientX: x, clientY: y } = e;
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
-    const stray = isStrayTap(replayedAt, performance.now());
+    const stray = isStrayTap(doneClosedAt, performance.now());
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
@@ -853,7 +853,7 @@ export function startAr360(THREE, config) {
       return;
     }
     if (moved < 8) {
-      // 「もう一度遊ぶ」を続けて押した 2 回目で、カードの裏の物を見つけた扱いにしない
+      // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
       if (!stray) tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
@@ -1072,7 +1072,7 @@ export function startAr360(THREE, config) {
   const doneCard = document.querySelector('#done.card');
   let focusBeforeDone = null;
   let doneOpenedAt = null;
-  let replayedAt = null;
+  let doneClosedAt = null;
   // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
   // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
   // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
@@ -1107,6 +1107,7 @@ export function startAr360(THREE, config) {
     const focused = document.activeElement;
     const hadFocus = doneCard.contains(focused);
     doneCard.hidden = true;
+    doneClosedAt = performance.now();
     if (hadFocus) {
       // 開く前にフォーカスのあった部品へ戻す（決定 177）。戻せなければ（隠れた・押せない部品）外す
       focusBeforeDone?.focus();
@@ -1118,7 +1119,6 @@ export function startAr360(THREE, config) {
   // 背景・音・拡大は体験する人が選んだものなので残す
   function replay() {
     closeDoneCard();
-    replayedAt = performance.now();
     stopFinale();
     foundCount = 0;
     showCount();
@@ -1141,13 +1141,21 @@ export function startAr360(THREE, config) {
     down = null;
   }
   if (doneCard) {
-    // 最後の物を続けて押した 2 回目が、指の下に開いたカードのボタンに当たっても、メッセージを読む前に消さない
-    const onCard = (id, fn) =>
-      on(id, 'click', () => {
-        if (!doneCard.hidden && !isStrayTap(doneOpenedAt, performance.now())) fn();
-      });
-    onCard('doneClose', closeDoneCard);
-    onCard('doneReplay', replay);
+    on('doneClose', 'click', closeDoneCard);
+    on('doneReplay', 'click', replay);
+    // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
+    // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
+    window.addEventListener(
+      'click',
+      (e) => {
+        const now = performance.now();
+        const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, now);
+        if (!justOpened && !isStrayTap(doneClosedAt, now)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      true,
+    );
     window.addEventListener('resize', fitDoneCard);
     // 案内（撮影の失敗など）が出て段の高さが変わったときも収め直す
     if (window.ResizeObserver) {
