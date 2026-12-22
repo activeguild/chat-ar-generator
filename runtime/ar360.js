@@ -272,10 +272,11 @@ export function startAr360(THREE, config) {
   function setFov(fov) {
     camera.fov = Math.min(BASE_FOV, Math.max(MIN_FOV, fov));
     camera.updateProjectionMatrix();
-    // ドラッグの向きは押した所からの距離に回る量の割合を掛けて決めるので、ドラッグの途中で割合が変わったら、
-    // いまの指の位置と向きから測り直す（測り直さないと、それまでに動かした分まで割合が変わって向きが跳ぶ）
+    // ドラッグの向きは起点からの距離に回る量の割合を掛けて決めるので、ドラッグの途中で割合が変わったら、
+    // いまの指の位置と向きを起点にし直す（し直さないと、それまでに動かした分まで割合が変わって向きが跳ぶ）。
+    // 押した所（x, y）は、離したときにタップかドラッグかを見分けるのに使うので変えない
     const p = down && down.item === null ? pointers.get(down.id) : undefined;
-    if (p) Object.assign(down, { x: p.x, y: p.y, yaw, pitch });
+    if (p) Object.assign(down, { ax: p.x, ay: p.y, yaw, pitch });
   }
 
   function resize() {
@@ -630,7 +631,9 @@ export function startAr360(THREE, config) {
     }
     // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
-    down = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch, item: picked };
+    // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
+    const { clientX: x, clientY: y } = e;
+    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked };
     track = [{ t: performance.now(), yaw, pitch }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -651,8 +654,8 @@ export function startAr360(THREE, config) {
     }
     // 拡大しているときは、景色が指より速く流れないように回る量も小さくする（R29）
     const k = 0.25 * DEG * (camera.fov / BASE_FOV);
-    yaw = down.yaw - (e.clientX - down.x) * k;
-    pitch = clampPitch(down.pitch - (e.clientY - down.y) * k);
+    yaw = down.yaw - (e.clientX - down.ax) * k;
+    pitch = clampPitch(down.pitch - (e.clientY - down.ay) * k);
     const now = performance.now();
     track.push({ t: now, yaw, pitch });
     while (track.length > 2 && now - track[1].t > FLING_WINDOW) track.shift();
