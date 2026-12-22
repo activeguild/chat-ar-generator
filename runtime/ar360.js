@@ -55,9 +55,17 @@ export function isStrayTap(changedAt, now) {
   return changedAt !== null && now - changedAt < STRAY_TAP_MS;
 }
 
-/** click の、押し始めた時刻。押したまま離すのが遅れても、続けて押した分だと分かるように（キーの click は detail が 0） */
-export function pressTime(detail, pressedAt, now) {
-  return detail === 0 || pressedAt === null ? now : pressedAt;
+// 離してから click が届くまでの長さの上限（ミリ秒）。これより後の click は別の操作とみなす
+const CLICK_DELAY_MS = 300;
+
+/**
+ * click の、押し始めた時刻。押したまま離すのが遅れても、続けて押した分だと分かるように。
+ * press は最後に押した指・キー（{ at, endedAt }。離していなければ endedAt は null）。
+ * ドラッグのように click にならなかった操作や、押し始めの届かない click（読み上げの機能など）では、いまの時刻にする
+ */
+export function pressTime(press, now) {
+  const own = press !== null && (press.endedAt === null || now - press.endedAt < CLICK_DELAY_MS);
+  return own ? press.at : now;
 }
 
 const GEOMETRIES = {
@@ -1150,19 +1158,33 @@ export function startAr360(THREE, config) {
     on('doneReplay', 'click', replay);
     // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
     // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
-    let pressedAt = null;
+    let press = null; // 最後に押した指・キー { id, at, endedAt }
+    const pressStart = (id, at) => {
+      press = { id, at, endedAt: null };
+    };
+    const pressEnd = (id, at) => {
+      if (press?.id === id && press.endedAt === null) press.endedAt = at;
+    };
+    window.addEventListener('pointerdown', (e) => pressStart(e.pointerId, e.timeStamp), true);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      window.addEventListener(type, (e) => pressEnd(e.pointerId, e.timeStamp), true);
+    }
     window.addEventListener(
-      'pointerdown',
+      'keydown',
       (e) => {
-        pressedAt = e.timeStamp;
+        if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) pressStart(e.key, e.timeStamp);
       },
       true,
     );
+    window.addEventListener('keyup', (e) => pressEnd(e.key, e.timeStamp), true);
+    // 押したままほかの窓に移ると、離したことが届かない
+    window.addEventListener('blur', () => {
+      press = null;
+    });
     window.addEventListener(
       'click',
       (e) => {
-        const at = pressTime(e.detail, pressedAt, e.timeStamp);
-        pressedAt = null;
+        const at = pressTime(press, e.timeStamp);
         const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, at);
         if (!justOpened && !isStrayTap(doneClosedAt, at)) return;
         e.preventDefault();
