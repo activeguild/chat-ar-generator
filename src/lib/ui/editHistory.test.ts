@@ -216,6 +216,23 @@ describe('editHistory', () => {
     expect(run(history, undo, undo).present.config).toBe(editConfig);
   });
 
+  it('クリアのメッセージのチェックも、続けて切り替えて 1 つずつ戻る', () => {
+    const withCompletion = (completion: Ar360Config['features']['completion']): Ar360Config => ({
+      ...editConfig,
+      features: { ...editConfig.features, findGame: true, completion },
+    });
+    const none = withCompletion({ type: 'none' });
+    const message = withCompletion({ type: 'message', heading: 'クリア', text: '' });
+    const history = run(startHistory(none, null), change(message, 0), change(none, 10));
+    expect(run(history, undo).present.config).toBe(message);
+    expect(run(history, undo, undo).present.config).toBe(none);
+    // まとまりごと無かったとき
+    const unset = withCompletion(undefined);
+    expect(changePlace(unset, message)).toBeNull();
+    const longer = withCompletion({ type: 'message', heading: 'クリア！', text: '' });
+    expect(changePlace(message, longer)).toBe('features.completion.heading');
+  });
+
   it('戻した直後に同じ欄を直しても、戻した所から新しい 1 回分にする。やり直せる分は消える', () => {
     const history = run(
       start(),

@@ -55,10 +55,11 @@ function post(
 const from = (message: object) => ({ source: 'ar360-editor', ...message });
 /** 3D ビューへ送った状態 */
 function sentStates(spy: ReturnType<typeof vi.fn>) {
-  return spy.mock.calls.map(([message, origin]) => {
+  return spy.mock.calls.flatMap(([message, origin]) => {
     expect(origin).toBe(window.location.origin);
+    if (message.type === 'release') return [];
     expect(message).toMatchObject({ source: 'ar360-editor-host', type: 'state' });
-    return (message as { state: Record<string, unknown> }).state;
+    return [(message as { state: Record<string, unknown> }).state];
   });
 }
 function spyFrame() {
@@ -175,6 +176,20 @@ describe('SceneView', () => {
     act(() => selectOutside({ kind: 'section', section: 'features' }));
     expect(spy.mock.calls.length).toBe(count);
     expect(frame().getAttribute('srcdoc')).toBe(doc);
+  });
+
+  it('設定が変わったら（3D ビューに映らないものでも）、掴んでいる物を離させる。選択・操作だけなら離させない', () => {
+    render(<Harness />);
+    const spy = spyFrame();
+    post(from({ type: 'ready' }));
+    const release = { source: 'ar360-editor-host', type: 'release' };
+    spy.mockClear();
+    act(() => selectOutside({ kind: 'object', index: 2 }));
+    post(from({ type: 'mode', mode: 'scale' }));
+    expect(spy).toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalledWith(release, window.location.origin);
+    act(() => changeOutside({ ...editConfig, title: '別の題' }));
+    expect(spy).toHaveBeenCalledWith(release, window.location.origin);
   });
 
   it('3D ビューで選ぶ・外す・キーで操作を変える・動かす', () => {

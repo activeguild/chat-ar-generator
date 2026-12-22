@@ -79,6 +79,17 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
     [view, shown, projectId],
   );
 
+  const configJson = JSON.stringify(config);
+  // ドラッグの途中で設定が変わるのは元に戻す・やり直すときだけなので、掴んでいる物を離させる
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 設定の中身が変わったときに送る（中身は送らない）
+  useEffect(() => {
+    if (view !== 'grid' || !ready) return;
+    frame.current?.contentWindow?.postMessage(
+      { source: 'ar360-editor-host', type: 'release' },
+      window.location.origin,
+    );
+  }, [view, ready, configJson]);
+
   const stateJson = JSON.stringify(state);
   useEffect(() => {
     if (view !== 'grid' || !ready) return;

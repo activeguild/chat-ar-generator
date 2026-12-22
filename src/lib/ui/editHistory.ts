@@ -51,6 +51,8 @@ function changedFields(before: unknown, after: unknown, path: string[]): string[
   if (isContainer(after) && (isContainer(before) || before === undefined)) {
     // 無かったまとまり（向きなど）は、中の欄を足したとみなす
     const old = before ?? {};
+    // クリアのメッセージの種類はチェック（ON/OFF）で切り替える
+    if (name === 'completion' && old.type !== after.type) return null;
     if (!Array.isArray(after)) {
       const kind = KINDS.find((key) => key in after && old[key] !== after[key]);
       if (kind !== undefined) return [[...path, kind]];
