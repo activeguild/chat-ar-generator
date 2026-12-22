@@ -19,6 +19,7 @@ describe('hasWalkedUp（歩いて近づくで、物の所まで来たか）', ()
   it('始めから近い物は、始めより 0.3 m を超えて近づくまで見つからない', () => {
     expect(hasWalkedUp(at(0, 0, -1), at(0, 0, 0), 1)).toBe(false);
     expect(hasWalkedUp(at(0, 0, -1), at(0, 0, -0.25), 1)).toBe(false);
+    expect(hasWalkedUp(at(0, 0, -1.5), at(0, 0, -0.25), 1.55)).toBe(false);
     expect(hasWalkedUp(at(0, 0, -1), at(0, 0, -0.35), 1)).toBe(true);
     // 高い物でも、始めの距離は水平に測る
     expect(hasWalkedUp(at(0, 3, -1), at(0, 0, 0), 1)).toBe(false);

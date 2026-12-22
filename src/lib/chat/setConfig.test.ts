@@ -4,6 +4,7 @@ import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
 import type { ArConfig } from '../ar/config';
 import type { Ar360Config } from '../ar360/config';
+import { placeObjects } from '../ar360/layout';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
 import { configError, setConfig } from './setConfig';
 import { SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
@@ -271,5 +272,36 @@ describe('setConfig（set_ar_config で並べ方を変えたときの高さ）',
     const plain = objects.map(({ height: _h, ...o }) => o) as unknown as typeof objects;
     const { text } = await run(manual, { type: 'spiral', distance: 5 }, plain);
     expect(text).not.toContain('height');
+  });
+
+  it('外した後は −0.5 m から 2.5 m へ昇り、同じ並べ方のまま書いた高さはその物だけに効く', async () => {
+    const four = editConfig.objects.map((o) => ({ ...o, height: 0 }));
+    const record = projectRecord({
+      config: {
+        ...editConfig,
+        objects: four.map((o, i) => ({ ...o, azimuth: i * 90, distance: 5 })),
+        layout: { type: 'manual' },
+      },
+      uploads: editUploads,
+    });
+    const spiral = { ...editConfig, objects: four, layout: { type: 'spiral', distance: 5 } };
+    const heights = () => {
+      const { objects: saved, layout } = record.config as Ar360Config;
+      return placeObjects(saved, layout).map((p) => p.height);
+    };
+    // 書き出しに失敗した回は保存しないので、やり直しでも高さを外して伝える
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await setConfig(record, SET_AR_CONFIG, spiral, async () => {
+      throw new Error('書けません');
+    });
+    expect(failed.ok).toBe(false);
+    expect((record.config as Ar360Config).layout.type).toBe('manual');
+    const retried = await setConfig(record, SET_AR_CONFIG, spiral, async () => {});
+    expect(retried.text).toContain(NOTICE);
+    expect(heights()).toEqual([-0.5, 0.5, 1.5, 2.5]);
+
+    const one = four.map(({ height: _h, ...o }, i) => (i === 1 ? { ...o, height: 1 } : o));
+    await setConfig(record, SET_AR_CONFIG, { ...spiral, objects: one }, async () => {});
+    expect(heights()).toEqual([-0.5, 1, 1.5, 2.5]);
   });
 });
