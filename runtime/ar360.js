@@ -210,6 +210,119 @@ function drawRainbow(g, W, H, cx) {
   g.restore();
 }
 
+// 海（docs/specs/sea-background.md）。水面を目の高さ SEA_EYE から見た形を計算して、正距円筒の絵の下半分に描く
+const SEA_EYE = 1.6; // m。カメラの映像の代わりに出す床の格子と同じ高さ
+
+// 水面の点（正面からの方角 az（ラジアン）・足元からの距離 r（m））の、絵の中の場所
+// [横（0〜1。0.5 が正面）, 縦（0 が真上、0.5 が水平線、1 が真下）]
+function seaPoint(az, r) {
+  return [az / (Math.PI * 2) + 0.5, 0.5 + Math.atan(SEA_EYE / r) / Math.PI];
+}
+
+/**
+ * 水面の細長い形（真ん中が太く、両端が細い）。length・depth は m。
+ * 見る人に横を向け、tilt（ラジアン）だけ傾ける
+ */
+function seaStroke(az, r, length, depth, alpha, tilt = 0) {
+  const STEPS = 8;
+  const near = [];
+  const far = [];
+  for (let k = 0; k <= STEPS; k++) {
+    const t = (k / STEPS - 0.5) * length;
+    const thick = (depth / 2) * Math.cos((t / length) * Math.PI);
+    // 中心から見て、奥へ away・横へ side の所
+    const at = (d) => {
+      const away = r + t * Math.sin(tilt) + d * Math.cos(tilt);
+      const side = t * Math.cos(tilt) - d * Math.sin(tilt);
+      return seaPoint(az + Math.atan2(side, away), Math.hypot(away, side));
+    };
+    near.push(at(-thick));
+    far.push(at(thick));
+  }
+  return { points: [...near, ...far.reverse()], alpha };
+}
+
+// 決まった種の乱数（ページを開くたびに同じ絵にする）
+function seededRandom(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
+
+// 真下を見下ろすと 1 つの波が画面いっぱいに伸びるので、足元に近いほど薄くする
+const nearFade = (r) => Math.min(1, r / 3);
+
+/** 海の波。距離は比で均等に散らす（面積で均等にすると、ほとんどが水平線の近くに集まる） */
+export function seaWaves() {
+  const rnd = seededRandom(9173);
+  const waves = [];
+  for (let i = 0; i < 1900; i++) {
+    const r = 0.5 * 120 ** rnd();
+    // 足元の近くは 1 つの波が広い方角を占めるので、間引かないと足元を囲む輪に見える
+    if (rnd() > r / 4) continue;
+    // 遠くほど、小さな波は見分けられず、うねりだけが見える
+    const swell = 1 + r / 8;
+    const length = (0.35 + rnd() * 0.6) * swell;
+    const az = rnd() * Math.PI * 2;
+    // 向きを少しずつ変える（すべて見る人に横を向けると、見下ろしたとき同心円に見える）
+    const tilt = (rnd() - 0.5) * 0.45;
+    const alpha = (0.12 + rnd() * 0.33) * nearFade(r);
+    waves.push(seaStroke(az, r, length, length * 0.13, alpha, tilt));
+  }
+  return waves;
+}
+
+/** 海に映る太陽・月の光。天体の方角 azimuth（度）の下に、中心ほど明るく集める */
+export function seaGlints(azimuth) {
+  const rnd = seededRandom(3571);
+  return Array.from({ length: 420 }, () => {
+    const r = 1 * 80 ** rnd();
+    // 3 つの平均で、中心に寄せて散らす（-1〜1）
+    const off = ((rnd() + rnd() + rnd()) / 3) * 2 - 1;
+    const length = (0.15 + rnd() * 0.35) * (1 + r / 6);
+    const alpha = (0.25 + rnd() * 0.6) * (1 - Math.abs(off)) ** 2 * nearFade(r);
+    return seaStroke((azimuth + off * 14) * DEG, r, length, length * 0.16, alpha);
+  });
+}
+
+// 空の色を海に映すときの、天体の光の色
+const GLINT_COLORS = { sun: '#FFE9B8', moon: '#EAF0FF' };
+
+function drawSea(g, W, H, bg) {
+  const { color, waveColor } = bg.water;
+  g.save();
+  g.fillStyle = color;
+  g.fillRect(0, H / 2, W, H / 2);
+  // 水平線の近くは空が映って地平線の色に近づき、真下は深く暗く見える
+  for (let y = H / 2; y < H; y++) {
+    const down = (y - H / 2) / (H / 2);
+    g.fillStyle = bg.sky.horizon;
+    g.globalAlpha = 0.6 * Math.exp(-down / 0.12);
+    g.fillRect(0, y, W, 1);
+    g.fillStyle = '#000000';
+    g.globalAlpha = 0.35 * down;
+    g.fillRect(0, y, W, 1);
+  }
+  const strokes = (shapes, fill) => {
+    g.fillStyle = fill;
+    for (const { points, alpha } of shapes) {
+      g.globalAlpha = alpha;
+      // 絵の左右の端をまたぐ波は、反対の端にも描いてつなげる
+      for (const ox of [-1, 0, 1]) {
+        g.beginPath();
+        for (const [x, y] of points) g.lineTo((x + ox) * W, y * H);
+        g.fill();
+      }
+    }
+  };
+  strokes(seaWaves(), waveColor);
+  const glint = GLINT_COLORS[bg.celestial];
+  if (glint) strokes(seaGlints(bg.celestialAzimuth), glint);
+  g.restore();
+}
+
 // 方向性から作る 360 度背景（正距円筒図法、横:縦 = 2:1）
 function drawProceduralPano(bg) {
   const W = 2048;
@@ -263,6 +376,11 @@ function drawProceduralPano(bg) {
 
   // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・254）
   if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
+
+  if (bg.water?.type === 'sea') {
+    drawSea(g, W, H, bg);
+    return c;
+  }
 
   const ridge = (amp, phase, color) => {
     g.fillStyle = color;

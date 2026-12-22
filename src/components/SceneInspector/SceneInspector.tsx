@@ -8,6 +8,7 @@ import {
 } from '../../lib/ar360/config';
 import {
   DEFAULT_CLOUD_COLOR,
+  DEFAULT_SEA,
   errorsFor,
   objectPosition,
   placeObjectAt,
@@ -207,7 +208,7 @@ export function SceneInspector({
             label="背景"
             value={wantImageBackground ? 'image' : background.type}
             options={[
-              { value: 'procedural', label: '自動生成（空と山並み）' },
+              { value: 'procedural', label: '自動生成（空と山並み・海）' },
               { value: 'image', label: '360 度画像' },
             ]}
             onChange={setBackgroundType}
@@ -274,30 +275,7 @@ export function SceneInspector({
                 errors={errorsAt('background.celestialAzimuth')}
                 onChange={(celestialAzimuth) => setSky({ celestialAzimuth })}
               />
-              <ColorField
-                label="遠くの山"
-                value={background.mountains.far}
-                errors={errorsAt('background.mountains.far')}
-                onChange={(far) => setSky({ mountains: { ...background.mountains, far } })}
-              />
-              <ColorField
-                label="近くの山"
-                value={background.mountains.near}
-                errors={errorsAt('background.mountains.near')}
-                onChange={(near) => setSky({ mountains: { ...background.mountains, near } })}
-              />
-              <ColorField
-                label="地面"
-                value={background.ground}
-                errors={errorsAt('background.ground')}
-                onChange={(ground) => setSky({ ground })}
-              />
-              <ColorField
-                label="地面の線"
-                value={background.gridLine}
-                errors={errorsAt('background.gridLine')}
-                onChange={(gridLine) => setSky({ gridLine })}
-              />
+              <GroundFields background={background} errorsAt={errorsAt} onChange={setSky} />
               <CloudFields
                 clouds={background.clouds}
                 errorsAt={errorsAt}
@@ -663,6 +641,89 @@ function ObjectFields({
         />
       </FieldGroup>
     </div>
+  );
+}
+
+/**
+ * 自動生成の背景の地面（docs/specs/sea-background.md の R5）。海にすると描かれない山と地面の欄は隠す。
+ * 誤りのある欄は残す（隠すと、理由が分からないまま確定できない）
+ */
+function GroundFields({
+  background,
+  errorsAt,
+  onChange,
+}: {
+  background: Procedural;
+  errorsAt: (path: string) => string[];
+  onChange: (patch: Partial<Procedural>) => void;
+}) {
+  const { mountains, ground, gridLine } = background;
+  const water = background.water ?? { type: 'none' };
+  const landColors = [
+    {
+      label: '遠くの山',
+      path: 'background.mountains.far',
+      value: mountains.far,
+      patch: (far: string) => ({ mountains: { ...mountains, far } }),
+    },
+    {
+      label: '近くの山',
+      path: 'background.mountains.near',
+      value: mountains.near,
+      patch: (near: string) => ({ mountains: { ...mountains, near } }),
+    },
+    {
+      label: '地面',
+      path: 'background.ground',
+      value: ground,
+      patch: (color: string) => ({ ground: color }),
+    },
+    {
+      label: '地面の線',
+      path: 'background.gridLine',
+      value: gridLine,
+      patch: (color: string) => ({ gridLine: color }),
+    },
+  ];
+  return (
+    <>
+      <SelectField
+        label="地面の種類"
+        value={water.type}
+        options={[
+          { value: 'none', label: '地面と山並み' },
+          { value: 'sea', label: '海' },
+        ]}
+        onChange={(type) => onChange({ water: type === 'sea' ? DEFAULT_SEA : { type } })}
+      />
+      {water.type === 'sea' && (
+        <>
+          <ColorField
+            label="海の色"
+            value={water.color}
+            errors={errorsAt('background.water.color')}
+            onChange={(color) => onChange({ water: { ...water, color } })}
+          />
+          <ColorField
+            label="波の色"
+            value={water.waveColor}
+            errors={errorsAt('background.water.waveColor')}
+            onChange={(waveColor) => onChange({ water: { ...water, waveColor } })}
+          />
+        </>
+      )}
+      {landColors
+        .filter(({ path }) => water.type === 'none' || errorsAt(path).length > 0)
+        .map(({ label, path, value, patch }) => (
+          <ColorField
+            key={path}
+            label={label}
+            value={value}
+            errors={errorsAt(path)}
+            onChange={(color) => onChange(patch(color))}
+          />
+        ))}
+    </>
   );
 }
 
