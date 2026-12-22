@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・雨）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -18,6 +18,7 @@ const COUNTS = {
   hearts: { few: 50, normal: 100, many: 200 },
   leaves: { few: 60, normal: 120, many: 240 },
   notes: { few: 50, normal: 100, many: 200 },
+  stars: { few: 60, normal: 120, many: 240 },
   rain: { few: 300, normal: 600, many: 1200 },
 };
 
@@ -31,7 +32,8 @@ const MOTION = {
   hearts: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
   leaves: { fall: [0.4, 0.75], sway: 0.7, spin: 2.2 },
   notes: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
-  // 雨は揺れずにまっすぐ速く降る（決定 245）
+  stars: { fall: [0.1, 0.25], sway: 0.3, spin: 0 },
+  // 雨は揺れずにまっすぐ速く降る（決定 250）
   rain: { fall: [5, 7], sway: 0, spin: 0 },
 };
 
@@ -42,6 +44,7 @@ const POINT_SIZES = {
   bubbles: 0.35,
   hearts: 0.3,
   notes: 0.32,
+  stars: 0.3,
   rain: 0.5,
 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
@@ -50,7 +53,11 @@ const GLOWING = ['sparkle'];
 // 縁のはっきりした形の点。点は番号の順に描かれ、色のまま重ねると奥の粒が手前の粒の上に描かれて見えるので、
 // 描くたびにカメラから遠い順に並べ替える（ぼかした丸の雪と、光らせるきらめきは順が違っても目立たない）。
 // 奥行きに書く（alphaTest）やり方は、縮小した画像や半透明の縁で奥の粒が欠けるので使わない
-const SORTED_POINTS = ['hearts', 'bubbles', 'notes'];
+const SORTED_POINTS = ['hearts', 'bubbles', 'notes', 'stars'];
+// 粒ごとに違う速さで明滅させる種類と、いちばん暗いときの明るさ（0〜1）。光らせるきらめきは色を暗くし、
+// 色のまま重ねる星は透かす（色を暗くすると、黄色が黒ずんだ茶色に見えるため）
+const TWINKLE = { sparkle: 0.25, stars: 0.45 };
+const TWINKLE_BY_ALPHA = ['stars'];
 
 const between = (min, max) => min + Math.random() * (max - min);
 
@@ -163,7 +170,25 @@ function sortBeforeRender(THREE, points, count) {
   };
 }
 
-// 雨: 縦に長い細い筋。下ほど濃くして、落ちる向きが分かるようにする（決定 244）。
+// 星: 角が 5 つ。1 つ目の角を真上に置く（点は画面に正対するので、見上げても逆さにならない）
+function starTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 29 : 12;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    g.lineTo(32 + Math.cos(a) * r, 34 + Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fill();
+  return new THREE.CanvasTexture(c);
+}
+
+// 雨: 縦に長い細い筋。下ほど濃くして、落ちる向きが分かるようにする（決定 249）。
 // 点は画面に正対するので、見上げても見下ろしても筋は画面の縦のまま
 function rainTexture(THREE) {
   const c = document.createElement('canvas');
@@ -200,6 +225,7 @@ const POINT_TEXTURES = {
   bubbles: bubbleTexture,
   hearts: heartTexture,
   notes: noteTexture,
+  stars: starTexture,
 };
 
 // 落ち葉: 先のとがった木の葉の形（長さ 0.3 m ほど。桜の花びらより大きい）
@@ -252,17 +278,22 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   group.frustumCulled = false;
 
   if (POINT_SIZES[type]) {
+    const twinkle = TWINKLE[type];
+    // 色の 4 つ目（不透明度）。三つ組で渡すと three.js は不透明度を読まない
+    const byAlpha = TWINKLE_BY_ALPHA.includes(type);
+    const stride = byAlpha ? 4 : 3;
     const pos = new Float32Array(count * 3);
-    const col = new Float32Array(count * 3);
+    const col = new Float32Array(count * stride);
     for (let i = 0; i < count; i++) {
       const c = palette[i % palette.length];
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
+      col[i * stride] = c.r;
+      col[i * stride + 1] = c.g;
+      col[i * stride + 2] = c.b;
+      if (byAlpha) col[i * stride + 3] = 1;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, stride));
     const texture = POINT_TEXTURES[type](THREE);
     const material = new THREE.PointsMaterial({
       size: POINT_SIZES[type],
@@ -290,17 +321,22 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
           pos[j] = home[j] + Math.sin(time * 0.7 + phase[i]) * motion.sway;
           pos[j + 1] = home[j + 1];
           pos[j + 2] = home[j + 2] + Math.cos(time * 0.5 + phase[i]) * motion.sway;
-          if (type === 'sparkle') {
+          if (twinkle !== undefined) {
             // 粒ごとに違う速さで明滅させる
             const c = palette[i % palette.length];
-            const f = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(time * (2 + (phase[i] % 3)) + phase[i]));
-            col[j] = c.r * f;
-            col[j + 1] = c.g * f;
-            col[j + 2] = c.b * f;
+            const wave = 0.5 + 0.5 * Math.sin(time * (2 + (phase[i] % 3)) + phase[i]);
+            const f = twinkle + (1 - twinkle) * wave;
+            if (byAlpha) {
+              col[i * 4 + 3] = f;
+            } else {
+              col[j] = c.r * f;
+              col[j + 1] = c.g * f;
+              col[j + 2] = c.b * f;
+            }
           }
         }
         geo.attributes.position.needsUpdate = true;
-        if (type === 'sparkle') geo.attributes.color.needsUpdate = true;
+        if (twinkle !== undefined) geo.attributes.color.needsUpdate = true;
       },
       dispose() {
         geo.dispose();

@@ -2,7 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
-import { faceViewer, flatGeometry } from './shapes.js';
+import { faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const BASE_FOV = 60; // スマホカメラの縦画角に近い値
@@ -91,7 +91,7 @@ function drawClouds(g, W, H, clouds) {
   g.restore();
 }
 
-// 虹の帯の色（外側から）と、いちばん外の帯の半径（度）・帯 1 本の幅（度）（決定 249）
+// 虹の帯の色（外側から）と、いちばん外の帯の半径（度）・帯 1 本の幅（度）（決定 254）
 const RAINBOW_COLORS = [
   '#FF4040',
   '#FF9A3C',
@@ -104,7 +104,7 @@ const RAINBOW_COLORS = [
 const RAINBOW_RADIUS = 42;
 const RAINBOW_BAND = 1;
 
-// 虹（決定 249）。方角 cx の地平線を中心とした球面上の円を、方角ごとの高さを計算して正距円筒の絵に描く
+// 虹（決定 254）。方角 cx の地平線を中心とした球面上の円を、方角ごとの高さを計算して正距円筒の絵に描く
 // （絵の上で円を描くと、空では横に潰れて見える）。帯を別のキャンバスに描いてから、まとめて不透明度 0.35 で重ねる
 // （帯の境目が重なって濃い線にならないように）
 function drawRainbow(g, W, H, cx) {
@@ -189,7 +189,7 @@ function drawProceduralPano(bg) {
     }
   }
 
-  // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・249）
+  // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・254）
   if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
 
   const ridge = (amp, phase, color) => {
@@ -386,12 +386,13 @@ export function startAr360(THREE, config) {
       );
       faceViewer(spec.shape, holder);
       const color = hexToInt(spec.color);
+      const glow = spec.glow === true;
       const mat = new THREE.MeshStandardMaterial({
         color,
         roughness: 0.35,
         metalness: 0.1,
         emissive: color,
-        emissiveIntensity: 0.15,
+        emissiveIntensity: glow ? GLOW_EMISSIVE : 0.15,
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
@@ -402,9 +403,13 @@ export function startAr360(THREE, config) {
       body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
       body.add(mesh);
       holder.add(body);
-      if (spec.label) {
-        const label = makeLabel(spec.label);
-        label.position.y = 0.5 + 0.5 * place.scale;
+      // 光の輪は形と一緒に揺れるが、自転・見つけたときの弾みでは回らない・伸びない（body の外に置く）
+      const halo = glow ? glowHalo(THREE, spec.color, place.scale) : null;
+      if (halo) holder.add(halo);
+      const labelY = 0.5 + 0.5 * place.scale;
+      const label = spec.label ? makeLabel(spec.label) : null;
+      if (label) {
+        label.position.y = labelY;
         holder.add(label);
       }
       world.add(holder);
@@ -417,6 +422,10 @@ export function startAr360(THREE, config) {
         holder,
         mesh,
         mat,
+        halo,
+        label,
+        labelText: spec.label,
+        labelY,
         phase: i * 0.8,
         rotates: spec.spin !== false,
         spin: 0,
@@ -899,8 +908,10 @@ export function startAr360(THREE, config) {
     faceViewer(config.objects[index].shape, o.holder);
   }
   function selectItem(index, notify) {
+    // 光らせた物は選んでいなくても強く光らせ、選ぶとさらに明るくする（3D ビューの scene-editor.js と同じ）
     items.forEach((o, i) => {
-      o.mat.emissiveIntensity = i === index ? 0.6 : 0.15;
+      if (o.halo) o.mat.emissiveIntensity = i === index ? 1 : GLOW_EMISSIVE;
+      else o.mat.emissiveIntensity = i === index ? 0.6 : 0.15;
     });
     if (notify) tellEditor({ type: 'select', index });
   }
@@ -922,11 +933,25 @@ export function startAr360(THREE, config) {
   // ---------- 「見つけた」判定 ----------
   let foundCount = 0;
   const tmpV = new THREE.Vector3();
+  // 見つけた物のラベルの頭に ✓ を付ける。ラベルの無い物には ✓ だけのラベルを出す（見つけた物と残りを見分ける）
+  function markLabel(o) {
+    const label = makeLabel(o.labelText ? `✓ ${o.labelText}` : '✓');
+    label.position.y = o.labelY;
+    if (o.label) {
+      o.holder.remove(o.label);
+      o.label.material.map.dispose();
+      o.label.material.dispose();
+    }
+    o.holder.add(label);
+    o.label = label;
+  }
   function markFound(o) {
     if (!features.findGame || o.found) return;
     o.found = true;
     foundCount++;
-    o.mat.emissiveIntensity = 0.45;
+    markLabel(o);
+    // 光らせた物は見つけても暗くしない
+    o.mat.emissiveIntensity = Math.max(o.mat.emissiveIntensity, 0.45);
     o.bounce = 1;
     o.spin = 8;
     o.mesh.getWorldPosition(tmpV);
@@ -1377,6 +1402,9 @@ export function startAr360(THREE, config) {
       }
       o.spin *= 0.94;
       o.holder.position.y = o.baseY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
+      // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない
+      if (o.halo && !reduceMotion && !editor)
+        o.halo.material.opacity = 0.875 + 0.125 * Math.sin(t * 2.1 + o.phase);
       if (o.bounce > 0) {
         o.bounce = Math.max(0, o.bounce - dt * 1.8);
         o.mesh.scale.setScalar(1 + 0.45 * Math.sin((1 - o.bounce) * Math.PI));

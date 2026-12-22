@@ -134,6 +134,27 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).toMatchObject({ spin: true });
   });
 
+  it('光らせる。省略は外れた状態で、入れると glow が true、外すと項目ごと消える', async () => {
+    render(<Harness start={object(1)} />);
+    const glow = screen.getByRole('checkbox', { name: '光らせる' });
+    expect(glow).not.toBeChecked();
+    await userEvent.click(glow);
+    expect(latest.objects[1]).toMatchObject({ glow: true, color: '#00FF00', scale: 2 });
+    expect(latest.objects[0]).not.toHaveProperty('glow');
+    expect(glow).toBeChecked();
+    await userEvent.click(glow);
+    // 外したら項目ごと消す（省いたのと同じ。見た目が開いたときと同じなら、変えていない扱いにする）
+    expect(latest.objects[1]).not.toHaveProperty('glow');
+    expect(latest.objects[1]).toMatchObject({ color: '#00FF00', scale: 2 });
+    expect(glow).not.toBeChecked();
+  });
+
+  it('光らせた設定のオブジェクトは、チェックが入った状態で出す', () => {
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, glow: true } : o));
+    render(<Harness initial={{ ...editConfig, objects }} start={object(0)} />);
+    expect(screen.getByRole('checkbox', { name: '光らせる' })).toBeChecked();
+  });
+
   it('大きさが無いオブジェクトは 1 を出す。範囲外の番号なら何も出さない', () => {
     const { unmount } = render(<Harness start={object(0)} />);
     expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(1);
@@ -206,7 +227,7 @@ describe('SceneInspector', () => {
     });
     const celestial = within(group).getByLabelText('太陽・月・虹');
     expect(optionTexts(celestial)).toEqual(['太陽', '月', '虹', '出さない']);
-    // 虹も太陽・月と同じ欄で選ぶ（決定 250）
+    // 虹も太陽・月と同じ欄で選ぶ（決定 255）
     await userEvent.selectOptions(celestial, 'rainbow');
     expect(latest.background).toMatchObject({ celestial: 'rainbow', celestialAzimuth: 90 });
     await userEvent.selectOptions(celestial, 'sun');
@@ -485,6 +506,7 @@ describe('SceneInspector', () => {
     ['hearts', ['#FF5C8A', '#FF9EBB']],
     ['leaves', ['#D9452B', '#F2994A', '#C9A227']],
     ['notes', ['#FFFFFF', '#FFD54A', '#7FD6FF']],
+    ['stars', ['#FFD84D', '#FFFFFF']],
     ['rain', ['#C8D8E8']],
   ])(
     '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
@@ -511,6 +533,7 @@ describe('SceneInspector', () => {
       'ハート',
       '落ち葉',
       '音符',
+      '星',
       '雨',
     ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない

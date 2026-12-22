@@ -23,7 +23,9 @@
 | 仕様書 | 機能 | 状態 |
 | ------ | ---- | ---- |
 | [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出・撮影ボタン・クリアのメッセージ・雲と虹を含む） | 確定 |
-| [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする | 確定 |
+| [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
+| [ar360-object-glow.md](./ar360-object-glow.md) | 360 度のオブジェクトを光らせる（発光と光の輪） | 確定 |
+| [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [chat-mascot.md](./chat-mascot.md) | チャット画面にマスコットを出す | 確定 |
 | [chat-send-timeout-recovery.md](./chat-send-timeout-recovery.md) | 送信が時間切れになった後もサーバーが保存した返答を出す | 確定 |
 | [chat-scroll-to-latest.md](./chat-scroll-to-latest.md) | チャットで最新の発言の頭を出す | 確定 |

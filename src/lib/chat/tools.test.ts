@@ -313,6 +313,11 @@ describe('TOOLS', () => {
                     type: 'boolean',
                     description: '自転するか（既定 true）。false ならその向きで止まる',
                   },
+                  glow: {
+                    type: 'boolean',
+                    description:
+                      '光らせるか（既定 false）。true なら自分の色で強く光り、周りに同じ色の光の輪が出る。夜・暗い背景の物や、見つけるゲームで目立たせたい物に使う。書き直すときに省くと光らなくなるので、光らせていた物には書き続ける',
+                  },
                 },
                 required: ['shape', 'color', 'label'],
               },
@@ -504,10 +509,11 @@ describe('TOOLS', () => {
                         'hearts',
                         'leaves',
                         'notes',
+                        'stars',
                         'rain',
                       ],
                       description:
-                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / rain 雨',
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨',
                     },
                     colors: {
                       type: 'array',
@@ -618,13 +624,13 @@ describe('prompt', () => {
       '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・雨から 1 つ）',
+      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨から 1 つ）',
     );
     // 雲は昼・夕方の空に提案してよい（決定 197）
     expect(SYSTEM_PROMPT).toContain(
       '自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）',
     );
-    // 雨・虹を提案してよい場面（決定 247・248）
+    // 雨・虹を提案してよい場面（決定 252・253）
     expect(SYSTEM_PROMPT).toContain(
       'ユーザーが雨・梅雨・雨上がりを話したときは、周囲の演出の雨（rain）を提案してよい',
     );
@@ -656,7 +662,7 @@ describe('prompt', () => {
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・雨から 1 つ））。複数選択にする',
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨から 1 つ））。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',

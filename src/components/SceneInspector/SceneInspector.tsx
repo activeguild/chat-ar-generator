@@ -82,6 +82,7 @@ const AMBIENTS = [
   { value: 'hearts', label: 'ハート' },
   { value: 'leaves', label: '落ち葉' },
   { value: 'notes', label: '音符' },
+  { value: 'stars', label: '星' },
   { value: 'rain', label: '雨' },
 ] as const;
 
@@ -533,6 +534,21 @@ function ObjectFields({
           value={object.color}
           errors={errorsAt(`${path}.color`)}
           onChange={(color) => setObject({ color })}
+        />
+        <CheckField
+          label="光らせる"
+          checked={object.glow === true}
+          // 外したら項目ごと消す（省いたのと同じ。入れて外しただけなら変えていない扱いにする）
+          onChange={(glow) =>
+            onChange({
+              ...config,
+              objects: config.objects.map((o, i) => {
+                if (i !== index) return o;
+                const { glow: _, ...rest } = o;
+                return glow ? { ...rest, glow: true } : rest;
+              }),
+            })
+          }
         />
         <TextField
           label="ラベル（12 文字まで）"

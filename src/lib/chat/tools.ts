@@ -168,7 +168,7 @@ const AMBIENT_SCHEMA = {
       type: 'string',
       enum: ['none', ...AMBIENT_TYPES],
       description:
-        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / rain 雨',
+        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨',
     },
     colors: {
       type: 'array',
@@ -368,6 +368,11 @@ export const TOOLS: BetaTool[] = [
               spin: {
                 type: 'boolean',
                 description: '自転するか（既定 true）。false ならその向きで止まる',
+              },
+              glow: {
+                type: 'boolean',
+                description:
+                  '光らせるか（既定 false）。true なら自分の色で強く光り、周りに同じ色の光の輪が出る。夜・暗い背景の物や、見つけるゲームで目立たせたい物に使う。書き直すときに省くと光らなくなるので、光らせていた物には書き続ける',
               },
             },
             required: ['shape', 'color', 'label'],

@@ -490,6 +490,22 @@ describe('previewConfig', () => {
     expect(previewConfig(itConfig)).toBe(itConfig);
   });
 
+  it('光らせた物の色が #RRGGBB でない（打っている途中）間は、その物だけ光らせずに見せる', () => {
+    const objects: Ar360Config['objects'] = [
+      { shape: 'star', color: '#FF', label: 'A', glow: true },
+      { shape: 'box', color: '#00FF00', label: 'B', glow: true },
+      { shape: 'cone', color: '#0', label: 'C' },
+    ];
+    const typing = { ...config, objects };
+    expect(previewConfig(typing).objects).toEqual([
+      { shape: 'star', color: '#FF', label: 'A', glow: false },
+      objects[1],
+      objects[2],
+    ]);
+    const valid = { ...config, objects: objects.slice(1) };
+    expect(previewConfig(valid)).toBe(valid);
+  });
+
   it('色がすべて正しい・演出が無い・なし のときは、そのまま返す', () => {
     const valid = ambient(['#FF0000']);
     expect(previewConfig(valid)).toBe(valid);
@@ -503,6 +519,19 @@ describe('previewConfig', () => {
 });
 
 describe('sameConfig', () => {
+  it('オブジェクトの光らせるは「書いていない」と false を同じとみなす（光らせる 決定 8）', () => {
+    const at = (glow: boolean | undefined) => ({
+      ...config,
+      objects: config.objects.map((o, i) => (i === 0 ? { ...o, glow } : o)),
+    });
+    const { glow: _, ...plain } = { ...config.objects[0], glow: false };
+    const missing = { ...config, objects: [plain, ...config.objects.slice(1)] };
+    expect(sameConfig(missing, at(false))).toBe(true);
+    expect(sameConfig(at(false), missing)).toBe(true);
+    expect(sameConfig(missing, at(true))).toBe(false);
+    expect(sameConfig(at(false), at(true))).toBe(false);
+  });
+
   it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 122）', () => {
     const none = {
       ...config,

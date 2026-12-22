@@ -1,9 +1,12 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { editConfig } from '../../../../../../test/editConfig';
 import { makeService } from '../../../../../../test/projectServiceFixture';
+import type { Ar360Config } from '../../../../../lib/ar360/config';
+import { arReadme } from '../../../../../lib/server/arReadme';
 
 const h = vi.hoisted(() => ({
   fixture: null as Awaited<ReturnType<typeof makeService>> | null,
@@ -33,12 +36,14 @@ beforeEach(async () => {
 });
 afterEach(() => h.fixture?.cleanup());
 
-/** 書き出したことがある（保存した版が 1）ことにする */
-function markPublished() {
+/** 書き出したことがある（保存した版が 1）ことにする。config を渡せば、その設定を保存したことにする */
+function markPublished(config?: Ar360Config) {
   const real = fx().service.get;
   vi.spyOn(fx().service, 'get').mockImplementation(async (target) => {
     const result = await real(target);
-    return result.ok ? { ok: true, value: { ...result.value, publishedVersion: 1 } } : result;
+    if (!result.ok) return result;
+    const value = { ...result.value, publishedVersion: 1 };
+    return { ok: true, value: config === undefined ? value : { ...value, config } };
   });
 }
 
@@ -69,8 +74,25 @@ describe('GET /api/projects/<ID>/download', () => {
     const path = join(fx().root, 'got.zip');
     await writeFile(path, Buffer.from(await response.arrayBuffer()));
     expect(execFileSync('python3', ['-I', '-c', LIST, path], { encoding: 'utf8' })).toBe(
-      'ar360.js=run()\nindex.html=<html>\n',
+      `ar360.js=run()\nindex.html=<html>\nREADME.txt=${arReadme(null).toString('utf8')}\n`,
     );
+  });
+
+  it('置き方の説明 README.txt は、保存した設定（タイトル・種類）から作り、書き出したフォルダには書かない', async () => {
+    const { id } = await fx().service.create();
+    const out = fx().service.outputDir(id);
+    await mkdir(out, { recursive: true });
+    await writeFile(join(out, 'index.html'), '<html>');
+    markPublished({ ...editConfig, title: '星空の宝さがし' });
+    const response = await get(id);
+    const path = join(fx().root, 'got.zip');
+    await writeFile(path, Buffer.from(await response.arrayBuffer()));
+    const readme = arReadme({ ...editConfig, title: '星空の宝さがし' }).toString('utf8');
+    expect(readme).toContain('星空の宝さがし');
+    expect(execFileSync('python3', ['-I', '-c', LIST, path], { encoding: 'utf8' })).toBe(
+      `index.html=<html>\nREADME.txt=${readme}\n`,
+    );
+    expect(await readdir(out)).toEqual(['index.html']);
   });
 
   it('まだ書き出していない（保存した版が 0）プロジェクトは、フォルダがあっても 404', async () => {

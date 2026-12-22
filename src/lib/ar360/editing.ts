@@ -287,10 +287,18 @@ export function sameConfig(a: unknown, b: unknown): boolean {
 /**
  * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
  * 雲の色が打っている途中なら、雲を なし で見せる（決定 196）。
+ * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
-  return previewAmbient(previewClouds(config));
+  return previewAmbient(previewGlow(previewClouds(config)));
+}
+
+function previewGlow<C extends ArConfig>(config: C): C {
+  if (isImageTracking(config)) return config;
+  const typing = (o: Ar360Config['objects'][number]) => o.glow === true && !HEX_COLOR.test(o.color);
+  if (!config.objects.some(typing)) return config;
+  return { ...config, objects: config.objects.map((o) => (typing(o) ? { ...o, glow: false } : o)) };
 }
 
 function previewClouds<C extends ArConfig>(config: C): C {
@@ -317,13 +325,15 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 
 /**
  * 「なし」「出さない」のうち、設定に無いのと同じ意味の値を比べる前に取り除く
- * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192）
+ * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192、
+ * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8）
  */
 export function withoutImplicitNone(value: unknown): unknown {
   const config = value as {
     features?: { ambient?: { type?: unknown }; completion?: { type?: unknown } };
     ui?: { photo?: unknown };
     background?: { clouds?: { amount?: unknown } };
+    objects?: unknown;
   } | null;
   let result = config;
   if (config?.background?.clouds?.amount === 'none') {
@@ -337,6 +347,11 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.ui?.photo === 'none') {
     result = { ...result, ui: { ...config.ui, photo: undefined } };
+  }
+  const objects = config?.objects;
+  if (Array.isArray(objects) && objects.some((o) => o?.glow === false)) {
+    const plain = objects.map((o) => (o?.glow === false ? { ...o, glow: undefined } : o));
+    result = { ...result, objects: plain };
   }
   return result;
 }
