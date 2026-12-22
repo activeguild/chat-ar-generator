@@ -150,7 +150,7 @@ describe('balloonGeometry（balloon-shape.md の R2〜R4）', () => {
       const front = radiusAt(y, 0);
       expect(front).toBeGreaterThan(0.05);
       for (const angle of [0.7, Math.PI / 2, Math.PI, 4]) {
-        expect(radiusAt(y, angle)).toBeCloseTo(front as number, 1);
+        expect(radiusAt(y, angle)).toBeCloseTo(front as number, 2);
       }
     }
   });
@@ -164,22 +164,40 @@ describe('balloonGeometry（balloon-shape.md の R2〜R4）', () => {
     expect(at(0.2)).toBeGreaterThan(at(0) * 1.02);
   });
 
-  it('ひもは風船よりずっと細く、まっすぐではなく、上の端は結び目の下から離れない', () => {
+  it('風船の部分（結び目を含む）の高さは、全体の半分より大きい', () => {
+    // 結び目の下の端より下は、ひもの太さしかない
+    expect(radiusAt(-0.31, 0)).toBeGreaterThan(0.04);
+    expect(boundsOf(1.2, -0.7).max.y + 0.31).toBeGreaterThan(0.6);
+  });
+
+  /** ひもの輪（同じ高さの点）ごとの中心。上から順 */
+  function stringCenters() {
     const position = balloonGeometry(THREE, 1.2, -0.7).getAttribute('position');
-    const strings: { x: number; y: number }[] = [];
+    const rings = new Map<string, InstanceType<typeof THREE.Box3>>();
     for (let i = 0; i < position.count; i++) {
-      if (position.getY(i) < -0.34) strings.push({ x: position.getX(i), y: position.getY(i) });
+      const p = new THREE.Vector3().fromBufferAttribute(position, i);
+      if (p.y > -0.33) continue;
+      const key = p.y.toFixed(4);
+      rings.set(key, (rings.get(key) ?? new THREE.Box3()).expandByPoint(p));
     }
-    expect(strings.length).toBeGreaterThan(0);
-    const xs = strings.map((p) => p.x);
-    expect(Math.max(...xs)).toBeLessThan(0.08);
-    expect(Math.min(...xs)).toBeGreaterThan(-0.08);
-    // 左右の両方へ、ひもの太さより大きく振れる
-    expect(Math.max(...xs)).toBeGreaterThan(0.03);
-    expect(Math.min(...xs)).toBeLessThan(-0.03);
-    const top = Math.max(...strings.map((p) => p.y));
-    const topXs = strings.filter((p) => p.y > top - 0.001).map((p) => p.x);
-    expect((Math.max(...topXs) + Math.min(...topXs)) / 2).toBeCloseTo(0, 1);
+    return [...rings.values()]
+      .map((box) => box.getCenter(new THREE.Vector3()))
+      .sort((a, b) => b.y - a.y);
+  }
+
+  it.each(['x', 'z'] as const)(
+    'ひもは細く、%s の向きに波打つ（正面からも真横からも波打って見える）',
+    (axis) => {
+      const values = stringCenters().map((c) => c[axis]);
+      expect(Math.max(...values)).toBeGreaterThan(0.03);
+      expect(Math.min(...values)).toBeLessThan(-0.03);
+      expect(Math.max(...values.map(Math.abs))).toBeLessThan(0.08);
+    },
+  );
+
+  it('ひもの上の端は、結び目の真ん中から離れない', () => {
+    const [top = new THREE.Vector3(1, 0, 1)] = stringCenters();
+    expect(Math.hypot(top.x, top.z)).toBeLessThan(0.015);
   });
 
   it('立体なので、360 度で表を体験する人へ向ける形には入らない', () => {
@@ -248,4 +266,21 @@ describe('ランタイムの形の表', () => {
       expect(names).toEqual([...OBJECT_SHAPES]);
     },
   );
+
+  // 360 度は上の端が 0.5（ラベルの高さの前提）、画像トラッキングはひもの先が画像の面に着く（balloon-shape.md の決定 4）
+  it.each([
+    ['ar360.js', '1.2, -0.7'],
+    ['scene-editor.js', '1.2, -0.7'],
+    ['image-tracking.js', '1, -0.25'],
+  ])('%s の風船の高さと下の端は %s', (file, size) => {
+    expect(readFileSync(`runtime/${file}`, 'utf8')).toMatch(
+      new RegExp(`balloon: .*balloonGeometry\\(\\w+, ${size}\\)`),
+    );
+  });
+
+  it('360 度の自転は、設定の形で回し方を決める', () => {
+    const source = readFileSync('runtime/ar360.js', 'utf8');
+    expect(source).toContain('shape: spec.shape,');
+    expect(source).toContain('if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);');
+  });
 });

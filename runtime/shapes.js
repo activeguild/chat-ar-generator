@@ -208,12 +208,15 @@ export function balloonGeometry(T, height, bottom) {
   profile.push(...new T.CubicBezierCurve(...lower).getPoints(16));
   profile.push(...new T.CubicBezierCurve(...upper).getPoints(16).slice(1));
   const geometry = new T.LatheGeometry(profile, 32);
-  // ひもだけを左右に波打たせる。結び目の所では 0 から始め、離れないようにする
+  // ひもだけをらせんに波打たせる（どの方角からも波打って見える）。結び目の所では 0 から始め、離れないようにする
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
     const down = (KNOT_BOTTOM - position.getY(i)) / (KNOT_BOTTOM - BALLOON_BOTTOM);
     if (down <= 0) continue;
-    position.setX(i, position.getX(i) + Math.sin(down * Math.PI * 2.5) * STRING_WAVE);
+    const angle = down * Math.PI * 2.5;
+    const wave = STRING_WAVE * Math.min(1, down * 4);
+    position.setX(i, position.getX(i) + Math.sin(angle) * wave);
+    position.setZ(i, position.getZ(i) + Math.cos(angle) * wave);
   }
   const k = height / (BALLOON_TOP - BALLOON_BOTTOM);
   geometry.scale(k, k, k);
