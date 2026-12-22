@@ -26,6 +26,15 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
+// 「コピーしました」を出しておく時間（決定 220）
+const COPIED_MS = 2000;
+
+async function writeClipboard(text: string) {
+  // http で開いた画面など、クリップボードの API が無いブラウザがある
+  if (navigator.clipboard === undefined) throw new Error('クリップボードを使えません');
+  await navigator.clipboard.writeText(text);
+}
+
 function releaseUrl(saved: { current: string | null }) {
   if (saved.current !== null) URL.revokeObjectURL(saved.current);
   saved.current = null;
@@ -66,6 +75,22 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
     }
     setDownloading(false);
   };
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (copyState !== 'copied') return;
+    const timer = setTimeout(() => setCopyState('idle'), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copyState]);
+  const copyUrl = async (url: string) => {
+    try {
+      await writeClipboard(url);
+      setCopyState('copied');
+    } catch (error) {
+      console.error(error);
+      setCopyState('failed');
+    }
+  };
+
   const wide = useWideScreen();
   // 幅 768px 未満（スマホ）では編集しない
   const pencil = (target: EditTarget, label: string) =>
@@ -171,6 +196,16 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
             <a className={styles.url} href={share.url} target="_blank" rel="noreferrer">
               {share.url}
             </a>
+            <div>
+              <button type="button" className={styles.copy} onClick={() => void copyUrl(share.url)}>
+                {copyState === 'copied' ? 'コピーしました' : 'URL をコピー'}
+              </button>
+            </div>
+            {copyState === 'failed' && (
+              <p className={styles.error} role="alert">
+                コピーできませんでした。URL を選んでコピーしてください
+              </p>
+            )}
             {!share.secure && (
               <p className={styles.note}>
                 スマホのカメラとセンサーを使うには <code>pnpm dev:https</code> で起動してください

@@ -21,6 +21,8 @@ const GEOMETRIES = {
   crescent: (T) => flatGeometry(T, 'crescent', 1),
   gem: (T) => flatGeometry(T, 'gem', 1),
   coin: (T) => flatGeometry(T, 'coin', 1),
+  flower: (T) => flatGeometry(T, 'flower', 1),
+  arrow: (T) => flatGeometry(T, 'arrow', 1),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
