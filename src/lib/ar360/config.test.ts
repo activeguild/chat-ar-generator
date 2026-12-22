@@ -298,6 +298,16 @@ describe('parseAr360Config', () => {
       ]);
     });
 
+    it('列挙に文字列でない値を書いても、選べる値を示す（R1）', () => {
+      const ambient = { type: 'snow', colors: ['#FFFFFF'], amount: 1 };
+      expect(errors(withFeatures({ ambient }))).toEqual([
+        'features.ambient.amount: "few"・"normal"・"many" のどれかにしてください（1 は選べません）',
+      ]);
+      expect(errors({ ui: { ...valid.ui, compass: null } })).toEqual([
+        'ui.compass: "none"・"top"・"bottom" のどれかにしてください（null は選べません）',
+      ]);
+    });
+
     it('種類を書かなかったら、必須であることと選べる値を示す（R1）', () => {
       expect(errors({ layout: { distance: 5 } })).toEqual([
         'layout.type: 必須です。"ring"・"arc"・"front"・"scatter"・"manual" のどれかにしてください',
