@@ -179,4 +179,32 @@ describe('PreviewPanel', () => {
       expect(screen.queryByRole('button', { name: 'LP を編集' })).toBeNull();
     });
   });
+  describe('ZIP のダウンロード', () => {
+    const NOTE =
+      'Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません';
+
+    it('書き出した後は、LAN の公開と関係なくリンクと案内を出す', () => {
+      for (const current of [
+        share,
+        null,
+        { status: 'starting' } as const,
+        { status: 'unavailable', reason: '3001 番を使えませんでした' } as const,
+      ]) {
+        const { unmount } = render(<PreviewPanel projectId="p1" version={2} share={current} />);
+        const link = screen.getByRole('link', { name: 'ZIP でダウンロード' });
+        expect(link).toHaveAttribute('href', '/api/projects/p1/download');
+        expect(link).toHaveAttribute('download', 'ar-p1.zip');
+        expect(link).toHaveClass('download');
+        expect(screen.getByText(NOTE)).toHaveClass('note');
+        expect(link.closest('div')).toHaveClass('downloadBox');
+        unmount();
+      }
+    });
+
+    it('書き出す前は出さない', () => {
+      render(<PreviewPanel projectId="p1" version={0} share={share} />);
+      expect(screen.queryByRole('link', { name: 'ZIP でダウンロード' })).toBeNull();
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+  });
 });

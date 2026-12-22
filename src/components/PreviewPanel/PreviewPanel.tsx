@@ -91,6 +91,20 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
           </div>
         </>
       )}
+      {version > 0 && (
+        <div className={styles.downloadBox}>
+          <a
+            className={styles.download}
+            href={`/api/projects/${projectId}/download`}
+            download={`ar-${projectId}.zip`}
+          >
+            ZIP でダウンロード
+          </a>
+          <p className={styles.note}>
+            Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません
+          </p>
+        </div>
+      )}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
       )}

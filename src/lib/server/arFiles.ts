@@ -20,6 +20,11 @@ const CONTENT_TYPES: Record<string, string> = {
 const FILE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+)+$/;
 const AR_PATH = /^\/ar\/([^/]+)(\/[^/]*)?$/;
 
+/** 生成ページのサーバーが配るファイルの名前か（名前の形と拡張子） */
+export function isServedFile(name: string): boolean {
+  return FILE_NAME.test(name) && CONTENT_TYPES[extname(name)] !== undefined;
+}
+
 export type ArFile =
   | { kind: 'file'; type: string; body: Buffer }
   | { kind: 'redirect'; location: string }
@@ -37,8 +42,8 @@ export async function readArFile(outputRoot: string, pathname: string): Promise<
   // ページは ./ar360.js のように相対で読むので、/ar/<ID> は /ar/<ID>/ にそろえる
   if (match[2] === undefined) return { kind: 'redirect', location: `/ar/${id}/` };
   const name = match[2] === '/' ? 'index.html' : match[2].slice(1);
-  const type = CONTENT_TYPES[extname(name)];
-  if (!FILE_NAME.test(name) || type === undefined) return { kind: 'notFound' };
+  if (!isServedFile(name)) return { kind: 'notFound' };
+  const type = CONTENT_TYPES[extname(name)] as string;
   try {
     return { kind: 'file', type, body: await readFile(join(outputRoot, id, name)) };
   } catch (error) {
