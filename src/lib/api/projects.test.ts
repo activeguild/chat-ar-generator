@@ -5,6 +5,8 @@ import {
   addMedia,
   confirmEdit,
   createProject,
+  DOWNLOAD_TIMEOUT_MS,
+  downloadZip,
   fetchProject,
   fetchProjects,
   fetchShare,
@@ -185,5 +187,77 @@ describe('projects API', () => {
     expect(signal?.aborted).toBe(false);
     controller.abort();
     expect(signal?.aborted).toBe(true);
+  });
+});
+
+describe('downloadZip', () => {
+  it('ZIP を Blob で受け取る。時間は長めに打ち切る', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = stubFetch(
+      new Response(new Uint8Array([0x50, 0x4b]), {
+        headers: { 'content-type': 'application/zip' },
+      }),
+    );
+    const controller = new AbortController();
+    const blob = await downloadZip('p1', controller.signal);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/download');
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([0x50, 0x4b]));
+    expect(blob.type).toBe('application/zip');
+    expect(timeout).toHaveBeenCalledWith(DOWNLOAD_TIMEOUT_MS);
+    expect(DOWNLOAD_TIMEOUT_MS).toBe(60_000);
+    const signal = fetchMock.mock.calls[0]?.[1]?.signal;
+    controller.abort();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('失敗は API の文言とステータスを持つ ApiError にする', async () => {
+    stubFetch(Response.json({ error: '書き出している途中です' }, { status: 409 }));
+    await expect(downloadZip('p1')).rejects.toMatchObject({
+      message: '書き出している途中です',
+      status: 409,
+    });
+    expect(await downloadZip('p1').catch((e: unknown) => e)).toBeInstanceOf(ApiError);
+  });
+
+  it('失敗の本文が JSON でなければ定型の文言にする', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubFetch(new Response('oops', { status: 500 }));
+    await expect(downloadZip('p1')).rejects.toMatchObject({ message: NETWORK_ERROR, status: 500 });
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('通信できなければ定型の文言、呼び出し側の中断はそのまま投げる', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = new TypeError('Failed to fetch');
+    stubFetch(cause);
+    await expect(downloadZip('p1')).rejects.toMatchObject({ message: NETWORK_ERROR, status: null });
+    expect(log).toHaveBeenCalledWith(cause);
+
+    const controller = new AbortController();
+    controller.abort();
+    const aborted = new DOMException('aborted', 'AbortError');
+    stubFetch(aborted);
+    await expect(downloadZip('p1', controller.signal)).rejects.toBe(aborted);
+  });
+
+  it('本文を読み切れなければ定型の文言にする', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = new Response('x');
+    const cause = new TypeError('network error');
+    vi.spyOn(response, 'blob').mockRejectedValue(cause);
+    stubFetch(response);
+    await expect(downloadZip('p1')).rejects.toMatchObject({ message: NETWORK_ERROR, status: 200 });
+    expect(log).toHaveBeenCalledWith(cause);
+
+    const controller = new AbortController();
+    const aborted = new DOMException('aborted', 'AbortError');
+    const cut = new Response('x');
+    vi.spyOn(cut, 'blob').mockImplementation(async () => {
+      controller.abort();
+      throw aborted;
+    });
+    stubFetch(cut);
+    await expect(downloadZip('p1', controller.signal)).rejects.toBe(aborted);
+    expect(log).toHaveBeenCalledTimes(1);
   });
 });

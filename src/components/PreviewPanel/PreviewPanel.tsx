@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
 import { useWideScreen } from '../../lib/useWideScreen';
@@ -25,8 +26,46 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
+function releaseUrl(saved: { current: string | null }) {
+  if (saved.current !== null) URL.revokeObjectURL(saved.current);
+  saved.current = null;
+}
+
 export function PreviewPanel({ projectId, version, share, onEdit, editDisabled = false }: Props) {
   const [view, setView] = useState<View>('both');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const downloadAbort = useRef<AbortController | null>(null);
+  // ブラウザは保存を後から始めるので、URL はすぐには捨てない（次のダウンロードか、閉じたときに捨てる）
+  const savedUrl = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      downloadAbort.current?.abort();
+      releaseUrl(savedUrl);
+    },
+    [],
+  );
+
+  const download = async () => {
+    const controller = new AbortController();
+    downloadAbort.current = controller;
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const blob = await downloadZip(projectId, controller.signal);
+      releaseUrl(savedUrl);
+      savedUrl.current = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = savedUrl.current;
+      link.download = `ar-${projectId}.zip`;
+      link.click();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.error(error);
+      setDownloadError(error instanceof ApiError ? error.message : NETWORK_ERROR);
+    }
+    setDownloading(false);
+  };
   const wide = useWideScreen();
   // 幅 768px 未満（スマホ）では編集しない
   const pencil = (target: EditTarget, label: string) =>
@@ -90,6 +129,26 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
             )}
           </div>
         </>
+      )}
+      {version > 0 && (
+        <div className={styles.downloadBox}>
+          <button
+            type="button"
+            className={styles.download}
+            disabled={downloading}
+            onClick={() => void download()}
+          >
+            {downloading ? 'ダウンロードしています…' : 'ZIP でダウンロード'}
+          </button>
+          <p className={styles.note}>
+            Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません
+          </p>
+          {downloadError !== null && (
+            <p className={styles.error} role="alert">
+              {downloadError}
+            </p>
+          )}
+        </div>
       )}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>

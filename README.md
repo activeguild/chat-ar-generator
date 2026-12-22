@@ -25,6 +25,7 @@
 ### 必要なもの
 
 - Node.js 24 以上（`.node-version`）
+- Python 3（`python3`。ZIP のテストが、作った ZIP を別の実装（Python の `zipfile`）で読んで確かめる。CI の Ubuntu には入っている）
 - pnpm（`package.json` の `packageManager` のバージョン。`corepack enable` で揃う）
 - Claude を呼ぶ手段。開発サーバー（`pnpm dev` / `pnpm dev:https`）と本番のビルドで経路が違う
   - 開発サーバー（既定）: 手元にインストールした Claude Code。ターミナルで `claude` を実行してログインしておく。**開発者本人のローカル開発専用**（claude.ai のログインを他人向けのサービスで使わせることは認められていない）。Claude Code の組み込みの道具（ファイル・コマンド・Web）とこのリポジトリの CLAUDE.md は使わせない
@@ -90,7 +91,7 @@ Claude の使用量: チャット画面の見出しの下に、そのプロジ�
 
 参照している AR のプロジェクト（`activeguild/360ar` など）から取り込んでいるのは three.js で描画する中核技術だけで、LP や画面の配置は取り込まない。どれもチャットでユーザーの選んだ内容から Claude が提案して決める。
 
-生成したページは `output/<プロジェクト ID>/` に書き出され、そのフォルダだけで動く（three.js・画像トラッキングのエンジンも同じフォルダに入る）。仕様は `docs/specs/ar360-chat-generator.md`・`docs/specs/image-tracking-ar.md`。
+生成したページは `output/<プロジェクト ID>/` に書き出され、そのフォルダだけで動く（three.js・画像トラッキングのエンジンも同じフォルダに入る）。プレビューの下の「ZIP でダウンロード」のボタンで、このフォルダを 1 つの ZIP（`ar-<ID>.zip`。直下に `index.html`）にして持ち出せる。自分の Web サーバーやホスティングに置けばそのまま動く（カメラ・センサーは HTTPS が要る。ファイルを直接開くと ES モジュールが読めず動かない）。仕様は `docs/specs/ar360-chat-generator.md`・`docs/specs/image-tracking-ar.md`・`docs/specs/ar-zip-download.md`。
 
 | コマンド                               | 内容                                                                                            |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- |

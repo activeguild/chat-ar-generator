@@ -17,7 +17,7 @@ export type PublishInput = {
 };
 
 /**
- * outputDir.tmp に write で書き出してから outputDir と入れ替える。途中で失敗したら前のページを残す
+ * outputDir.tmp に write で書き出してから outputDir と入れ替える。書き出しの途中で失敗したら前のページを残す
  */
 export async function replaceFolder(
   outputDir: string,
@@ -32,8 +32,28 @@ export async function replaceFolder(
     await rm(staging, { recursive: true });
     throw error;
   }
-  await rm(outputDir, { recursive: true, force: true });
-  await rename(staging, outputDir);
+  // 置いてあるフォルダをその場で消すと、消している途中のフォルダを配ってしまう（生成ページ・ZIP）。
+  // 名前の変更は一度に入れ替わるので、先に退けてから置き、退けた方を後で消す
+  const old = `${outputDir}.old`;
+  await rm(old, { recursive: true, force: true });
+  const moved = await rename(outputDir, old).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+      return false;
+    },
+  );
+  try {
+    await rename(staging, outputDir);
+  } catch (error) {
+    // 置けなかったら前のページを戻す（無いままにすると、プレビューもダウンロードも見られなくなる）
+    if (moved) await rename(old, outputDir);
+    throw error;
+  }
+  // 新しいページはもう置いてあるので、後片付けに失敗しても書き出しは成功にする（次の書き出しで消す）
+  await rm(old, { recursive: true, force: true }).catch((error: unknown) => {
+    console.error(error);
+  });
 }
 
 /** from のフォルダから、同じ名前で to へ写す */
