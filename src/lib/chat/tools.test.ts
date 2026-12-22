@@ -59,6 +59,8 @@ describe('TOOLS', () => {
       SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
     );
     expect(section).toContain('orbit（体験する人の周りを正面から右へ回り続ける');
+    expect(section).toContain('見つけるゲームの動く的');
+    expect(section).toContain('並べ方で決まる位置から始まり、距離・高さは変わらない');
     expect(section).toContain('slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周');
     expect(section).toContain('height か distance を変える');
     expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');

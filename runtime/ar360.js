@@ -438,6 +438,7 @@ export function startAr360(THREE, config) {
         spin: 0,
         bounce: 0,
         found: false,
+        inSightSince: null,
         startDist: Math.hypot(place.distance, place.height),
         freq: SCALE[i % SCALE.length],
         nextChime: 1.5 + i * 0.35,
@@ -473,6 +474,8 @@ export function startAr360(THREE, config) {
       sensorLive = true;
       mode = 'sensor';
       camera.quaternion.copy(targetQ);
+      // 最初の値で向きが一気に変わるのは、体験する人が動かしたのではない。ここからの向きを覚え直す
+      lookReady = false;
       note.textContent = '';
     }
   }
@@ -550,7 +553,11 @@ export function startAr360(THREE, config) {
     // 360度画像は遠くの景色なので、いつも自分を中心にする
     world.worldToLocal(sky.position.copy(camera.position));
   }
-  on('reset', 'click', resetFront);
+  on('reset', 'click', () => {
+    resetFront();
+    // センサーのときはカメラではなく景色の側が回るので、watchLook では分からない
+    lookedAt = elapsed;
+  });
 
   // ---------- 撮影（R26） ----------
   // 写真は描画ループの中で、描画の直後に作る（描画し終えた後の WebGL のキャンバスは中身が消えていることがあるため）
@@ -1281,6 +1288,7 @@ export function startAr360(THREE, config) {
 
   // ---------- 注視（見つめ続けると反応） ----------
   const GAZE_TIME = 1.2;
+  const GAZE_RANGE = 0.22; // 照準に入ったとみなす、画面の中央からの距離（画面の高さの半分が 1）
   const RING = 100.53;
   let gazeTarget = null;
   // 回る物は、画面の中央を通り過ぎただけでは見つけた扱いにしない（何もしなくても順に見つかってしまうため）。
@@ -1292,7 +1300,6 @@ export function startAr360(THREE, config) {
   const lookPos = new THREE.Vector3();
   let lookReady = false;
   let lookedAt = Number.NEGATIVE_INFINITY; // 最後に向きを変えたか歩いた時刻
-  let gazeFrom = 0; // いま見つめている物が照準に入った時刻
   function watchLook() {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const moved = fwd.dot(lookDir) < LOOK_MOVED || camera.position.distanceTo(lookPos) > WALK_MOVED;
@@ -1308,11 +1315,13 @@ export function startAr360(THREE, config) {
   function updateGaze(dt) {
     watchLook();
     let best = null;
-    let bd = 0.22;
+    let bd = GAZE_RANGE;
     for (const o of items) {
       v.setFromMatrixPosition(o.mesh.matrixWorld).project(camera);
-      if (v.z >= 1) continue;
-      const d = Math.hypot(v.x * camera.aspect, v.y);
+      const d = v.z >= 1 ? Number.POSITIVE_INFINITY : Math.hypot(v.x * camera.aspect, v.y);
+      // 照準に入った時刻は物ごとに持つ（ほかの物に横切られても、見つめていたことを忘れない）
+      if (d >= GAZE_RANGE) o.inSightSince = null;
+      else o.inSightSince ??= elapsed;
       if (d < bd) {
         bd = d;
         best = o;
@@ -1322,10 +1331,10 @@ export function startAr360(THREE, config) {
     if (best && !best.found) {
       if (best !== gazeTarget) {
         gazeTarget = best;
-        gazeFrom = elapsed;
         gazeT = 0;
       }
-      const passing = best.orbitSpeed > 0 && !reduceMotion && lookedAt < gazeFrom - LOOK_MARGIN;
+      const passing =
+        best.orbitSpeed > 0 && !reduceMotion && lookedAt < best.inSightSince - LOOK_MARGIN;
       if (!passing) gazeT += dt;
       if (gazeT >= GAZE_TIME) {
         markFound(best);
