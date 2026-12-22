@@ -175,8 +175,14 @@ describe('PartsView', () => {
     await userEvent.click(screen.getByRole('button', { name: '再生' }));
     expect(frame()).not.toBe(played);
     expect(page().editor.still).toBe(false);
+    const before = latest;
     act(() => changeOutside({ ...latest, title: '別' }));
     expect(page().editor.still).toBe(true);
+    // 元に戻して再生したときと同じ設定になっても、ひとりでには流さない
+    act(() => changeOutside(before));
+    expect(page().editor.still).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: '再生' }));
+    expect(page().editor.still).toBe(false);
   });
 
   it('打っている途中の色は灰色にして見せる', () => {

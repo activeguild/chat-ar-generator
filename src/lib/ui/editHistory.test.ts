@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ArConfig } from '../ar/config';
 import type { Ar360Config } from '../ar360/config';
-import { addObject, moveBlock, moveObject, removeObject, transformObject } from '../ar360/editing';
+import {
+  addObject,
+  moveBlock,
+  moveObject,
+  placeObjectAt,
+  removeObject,
+  setLayoutType,
+  transformObject,
+} from '../ar360/editing';
+import { type PartTransform, transformPart } from '../imageTracking/editing';
 import {
   canRedo,
   canUndo,
@@ -38,22 +48,45 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(editConfig, lp({ blocks }))).toBe('lp.blocks.0.text');
   });
 
-  it('無かった数・文字を足した欄も同じ場所で見る', () => {
-    const scaled = transformObject(editConfig, 0, { scale: 2 });
-    expect(changePlace(editConfig, scaled)).toBe('objects.0.scale');
-    expect(changePlace(scaled, transformObject(scaled, 0, { scale: 2.5 }))).toBe('objects.0.scale');
+  it('箇条書きは、行を増やしても・どの行を直しても 1 つの欄', () => {
+    const list = (...items: string[]) =>
+      lp({ blocks: [{ type: 'list', items }, ...editConfig.lp.blocks] });
+    const place = 'lp.blocks.0.items';
+    expect(changePlace(list('一'), list('一', ''))).toBe(place);
+    expect(changePlace(list('一', ''), list('一', '二'))).toBe(place);
+    expect(changePlace(list('一', '二'), list('三', '二'))).toBe(place);
   });
 
-  it('同じオブジェクトの方角と高さを一度に動かしたら、そのオブジェクトの場所', () => {
+  it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
+    const place = 'objects.1 の置き方';
     const moved = moveObject(editConfig, 1, 200, 2);
-    expect(changePlace(moved, moveObject(moved, 1, 210, 3))).toBe('objects.1');
+    // ぐるり一周から動かすと全体が「個別に指定」になるが、動かしたのは 1 つ
+    expect(changePlace(editConfig, moved)).toBe(place);
+    expect(changePlace(moved, moveObject(moved, 1, 210, 2))).toBe(place);
+    expect(changePlace(moved, moveObject(moved, 1, 210, 3))).toBe(place);
+    expect(changePlace(moved, placeObjectAt(moved, 1, { x: 1, y: 2, z: 9 }))).toBe(place);
+    expect(changePlace(moved, transformObject(moved, 1, { scale: 2.5 }))).toBe(place);
+    const turned = transformObject(editConfig, 1, { rotation: { x: 0, y: 4, z: 0 } });
+    expect(changePlace(editConfig, turned)).toBe(place);
+    const more = transformObject(turned, 1, { rotation: { x: 0, y: 45, z: 0 } });
+    expect(changePlace(turned, more)).toBe(place);
+    expect(changePlace(moved, moveObject(moved, 0, 10, 2))).toBe('objects.0 の置き方');
   });
 
-  it('ON/OFF・足す・消す・並べ替え・まとまりを足すのは、まとめない（null）', () => {
+  it('画像トラッキング: 1 つの部品の位置・大きさ・傾きは、まとめて 1 つの欄', () => {
+    const place = 'parts.1 の置き方';
+    const now = itConfig.parts[1] as PartTransform;
+    const movePart = (to: Partial<PartTransform>) => transformPart(itConfig, 1, { ...now, ...to });
+    expect(changePlace(itConfig, movePart({ x: 0.7 }))).toBe(place);
+    expect(changePlace(itConfig, movePart({ y: 0.7, size: 1.9, tilt: 12 }))).toBe(place);
+  });
+
+  it('ON/OFF・足す・消す・並べ替え・2 つ以上の欄が一度に変わる直し方は、まとめない（null）', () => {
     const findGame = { ...editConfig.features, findGame: !editConfig.features.findGame };
     expect(changePlace(editConfig, { ...editConfig, features: findGame })).toBeNull();
     expect(changePlace(editConfig, addObject(editConfig, null))).toBeNull();
     expect(changePlace(editConfig, removeObject(editConfig, 0))).toBeNull();
+    expect(changePlace(editConfig, setLayoutType(editConfig, 'manual'))).toBeNull();
     const headings = lp({
       blocks: [
         { type: 'text', text: '一' },
@@ -62,10 +95,19 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
       ],
     });
     expect(changePlace(headings, moveBlock(headings, 0, 1))).toBeNull();
-    const rotated = transformObject(editConfig, 0, { rotation: { x: 0, y: 90, z: 0 } });
-    expect(changePlace(editConfig, rotated)).toBeNull();
-    // 離れた 2 つの欄を一度に直した
-    expect(changePlace(editConfig, { ...lp({ align: 'left' }), title: '星' })).toBeNull();
+    const snow = (...colors: string[]) => ({
+      ...editConfig,
+      features: { ...editConfig.features, ambient: { type: 'snow', colors, amount: 'few' } },
+    });
+    expect(changePlace(editConfig, snow('#FFFFFF') as Ar360Config)).toBeNull();
+    expect(
+      changePlace(snow('#FFFFFF') as Ar360Config, snow('#FFFFFF', '#FF0000') as Ar360Config),
+    ).toBeNull();
+    expect(changePlace(snow('#FFFFFF') as Ar360Config, editConfig)).toBeNull();
+    const gradient = { type: 'gradient', from: '#000000', to: '#FFFFFF' } as const;
+    expect(changePlace(editConfig, lp({ background: gradient }))).toBeNull();
+    // 種類の違う設定（編集の中では起きない）
+    expect(changePlace(itConfig, editConfig)).toBeNull();
   });
 
   it('何も変わっていなければ null', () => {
@@ -124,6 +166,13 @@ describe('editHistory', () => {
       change(title('一二三'), 1800),
     );
     expect(run(long, undo).present.config).toBe(editConfig);
+  });
+
+  it('ぐるり一周のオブジェクトの X を続けて打っても（途中で「個別に指定」になる）、1 回で打つ前に戻る', () => {
+    const at = (x: number, from: Ar360Config) => placeObjectAt(from, 0, { x, y: 0, z: -6 });
+    const one = at(1, editConfig);
+    const history = run(start(), change(one, 0), change(at(12, one), 100));
+    expect(run(history, undo).present.config).toBe(editConfig);
   });
 
   it('続けて直しても、別の欄・まとめない直し方は別の 1 回分にする', () => {

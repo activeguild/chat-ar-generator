@@ -485,9 +485,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     stubMatchMedia(true);
     const wait = clock();
     setup();
-    fireEvent.load(frame());
     post({ type: 'select', index: 0 });
-    fireEvent.load(frame());
     post({ type: 'text', index: 0, text: '星' });
     wait(2000);
     post({ type: 'text', index: 0, text: '星空' });
@@ -503,7 +501,6 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
   it('3D ビューの中のキーで戻しても、組み直さないのでフォーカスは移さない（W・E・R を続けて使える）', () => {
     stubMatchMedia(true);
     const { props } = setup({ target: 'scene' });
-    fireEvent.load(frame());
     post({
       type: 'transform',
       index: 1,
@@ -554,14 +551,58 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByLabelText('揃え')).toHaveValue('center');
   });
 
-  it('中央のページ以外の読み込み（画像など）には、キーの受け口を付けない', () => {
+  it('中央のページが開いたと知らせてきたら、キーの受け口を付ける。ほかからの知らせでは付けない', async () => {
     stubMatchMedia(true);
     setup();
-    const add = vi.spyOn(frame().contentWindow as Window, 'addEventListener');
-    fireEvent.load(screen.getByRole('navigation', { name: '部品の一覧' }));
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    const page = frame().contentWindow as Window;
+    const add = vi.spyOn(page, 'addEventListener');
+    const send = (source: Window | null, origin: string) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { data: null, source, origin }));
+      });
+    send(null, window.location.origin);
+    send(window, window.location.origin);
+    send(page, 'https://evil.example');
     expect(add).not.toHaveBeenCalled();
-    fireEvent.load(frame());
-    expect(add).toHaveBeenCalledWith('keydown', expect.any(Function), true);
+    post({ type: 'ready' });
+    press(page, CTRL_Z);
+    expect(screen.getByLabelText('揃え')).toHaveValue('center');
+  });
+
+  it('幅が狭くて中央のページが無いときに届いた知らせは無視する', () => {
+    const media = stubMatchMedia(true);
+    setup();
+    media.set(false);
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: null, source: window }));
+    });
+    expect(screen.getByText(NARROW_MESSAGE)).toBeInTheDocument();
+  });
+
+  it('空にした位置の欄では、最初の Ctrl+Z は欄の数を戻すだけ。前に直した分は残る', async () => {
+    stubMatchMedia(true);
+    const wait = clock();
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '1. A' }));
+    await userEvent.type(screen.getByLabelText(/^ラベル/), 'B');
+    wait(2000);
+    const z = screen.getByLabelText(/^Z（/);
+    const before = (z as HTMLInputElement).value;
+    fireEvent.change(z, { target: { value: '' } });
+    expect(z).toHaveValue(null);
+    z.focus();
+    expect(press(z, CTRL_Z).defaultPrevented).toBe(true);
+    expect(z).toHaveValue(Number(before));
+    expect(z).toHaveFocus();
+    expect(screen.getByRole('button', { name: '1. AB' })).toBeInTheDocument();
+    press(z, CTRL_Z);
+    expect(screen.getByRole('button', { name: '1. A' })).toBeInTheDocument();
+    // やり直すは、欄の数を戻したうえで進む
+    fireEvent.change(z, { target: { value: '' } });
+    press(z, CTRL_SHIFT_Z);
+    expect(z).toHaveValue(Number(before));
+    expect(screen.getByRole('button', { name: '1. AB' })).toBeInTheDocument();
   });
 
   it('閉じたら、画面のキーを聞くのをやめる', () => {

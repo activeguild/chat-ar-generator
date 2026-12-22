@@ -7,6 +7,8 @@ export function startLpEditor(editor) {
   // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
   const tellEditor = (message) =>
     window.parent.postMessage({ source: 'ar360-editor', ...message }, window.origin);
+  // 編集画面がこのページのキー（元に戻す・やり直す）を聞けるように、開いたことを知らせる
+  tellEditor({ type: 'ready' });
   const intro = document.querySelector('#start .intro');
   const parts = intro ? Array.from(intro.children) : [];
   const index = editor.selected ?? -1;

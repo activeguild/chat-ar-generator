@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import { renderArPage } from '../../lib/ar/page';
-import { moveBlock, setBlockItems, setBlockText } from '../../lib/ar360/editing';
+import { moveBlock, sameConfig, setBlockItems, setBlockText } from '../../lib/ar360/editing';
 import styles from './LpCanvas.module.scss';
 
 type Props = {
@@ -33,7 +33,7 @@ export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Pr
   const [shown, setShown] = useState<Shown>({ config, selected, focus: false, page: 0 });
   if (config !== (typed ?? shown.config) || selected !== shown.selected) {
     // 書き換えた文字を元に戻すと、組んだページは書き換える前と同じ文字列で、srcDoc だけでは読み直されない
-    const reverted = typed !== null && config === shown.config;
+    const reverted = typed !== null && sameConfig(config, shown.config);
     setShown({
       config,
       selected,

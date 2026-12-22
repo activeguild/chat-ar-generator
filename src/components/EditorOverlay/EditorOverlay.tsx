@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  type SyntheticEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
@@ -143,6 +135,13 @@ export function EditorOverlay({
     if (type === null || !editable) return;
     // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
     event.preventDefault();
+    // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
+    const field = event.target;
+    if (field instanceof HTMLInputElement && field.dataset.discarded !== undefined) {
+      field.blur();
+      field.focus();
+      if (type === 'undo') return;
+    }
     const frame = (columns.current as HTMLDivElement).querySelector('iframe') as HTMLIFrameElement;
     const page = frame.srcdoc;
     flushSync(() => dispatch({ type }));
@@ -153,17 +152,24 @@ export function EditorOverlay({
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
   const latestKey = useRef(onKey);
   latestKey.current = onKey;
-  const onFrameKey = useCallback((event: KeyboardEvent) => latestKey.current(event, true), []);
   useEffect(() => {
     const onWindowKey = (event: KeyboardEvent) => latestKey.current(event, false);
+    const onFrameKey = (event: KeyboardEvent) => latestKey.current(event, true);
+    // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
+    // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
+    const onMessage = ({ source, origin }: MessageEvent) => {
+      const frame = columns.current?.querySelector('iframe');
+      if (source === null || source !== frame?.contentWindow) return;
+      if (origin !== window.location.origin) return;
+      (source as Window).addEventListener('keydown', onFrameKey, true);
+    };
     window.addEventListener('keydown', onWindowKey, true);
-    return () => window.removeEventListener('keydown', onWindowKey, true);
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('keydown', onWindowKey, true);
+      window.removeEventListener('message', onMessage);
+    };
   }, []);
-  // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページを読み込むたびに受け口を付ける
-  const onFrameLoad = (event: SyntheticEvent) => {
-    if (!(event.target instanceof HTMLIFrameElement)) return;
-    (event.target.contentWindow as Window).addEventListener('keydown', onFrameKey, true);
-  };
 
   // 3D の編集は種類ごとに画面が違う（画像トラッキングは机の上の部品。R15）。種類は編集の中で変わらない
   const scene360 =
@@ -243,12 +249,7 @@ export function EditorOverlay({
               {waitingFor}
             </p>
           )}
-          <div
-            ref={columns}
-            className={styles.columns}
-            inert={uploading}
-            onLoadCapture={onFrameLoad}
-          >
+          <div ref={columns} className={styles.columns} inert={uploading}>
             <div className={styles.side}>
               {sceneIt !== null ? (
                 <PartsHierarchy

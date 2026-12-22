@@ -1,5 +1,5 @@
-import type { ArConfig } from '../ar/config';
-import { sameConfig } from '../ar360/editing';
+import { type ArConfig, isImageTracking } from '../ar/config';
+import { sameConfig, toManual } from '../ar360/editing';
 
 /** 戻せる回数の上限（docs/specs/editor-undo.md の R6） */
 const MAX_STEPS = 100;
@@ -35,14 +35,19 @@ const isField = (value: unknown) =>
 /** 変わった欄の場所。ON/OFF や、足す・消すなど形の変わる直し方が混ざっていれば null */
 function changedFields(before: unknown, after: unknown, path: string[]): string[][] | null {
   if (Object.is(before, after)) return [];
-  if (isContainer(before) && isContainer(after)) {
-    if (Array.isArray(before) && before.length !== (after as unknown as unknown[]).length) {
+  // 箇条書きは 1 つの欄に行を分けて打つので、行ごとに分けない
+  if (path[path.length - 1] === 'items') return [path];
+  if (Array.isArray(before) || Array.isArray(after)) {
+    if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) {
       return null;
     }
-    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  }
+  if (isContainer(after) && (isContainer(before) || before === undefined)) {
+    // 無かったまとまり（向きなど）は、中の欄を足したとみなす
+    const old = before ?? {};
     const found: string[][] = [];
-    for (const key of keys) {
-      const fields = changedFields(before[key], after[key], [...path, key]);
+    for (const key of new Set([...Object.keys(old), ...Object.keys(after)])) {
+      const fields = changedFields(old[key], after[key], [...path, key]);
       if (fields === null) return null;
       found.push(...fields);
     }
@@ -51,20 +56,30 @@ function changedFields(before: unknown, after: unknown, path: string[]): string[
   return isField(before) && isField(after) ? [path] : null;
 }
 
+// 位置・向き・大きさは、3D ビューでは 1 つの操作で、欄で X を直しても方角と距離の両方が変わる。物ごとに 1 つの欄とみなす
+const TRANSFORM =
+  /^(objects\.\d+)\.(?:azimuth|distance|height|scale|rotation\..*)$|^(parts\.\d+)\.(?:x|y|z|size|tilt)$/;
+
 /**
- * 続けて直した分をまとめる目印。文字・数・色・選択肢を直した欄の場所（位置のように、1 つの物の複数の欄を
- * 一度に直したらその物の場所）。ON/OFF・足す・消す・並べ替えなど、1 つずつ戻すものは null
+ * 続けて直した分をまとめる目印（直した欄の場所）。ON/OFF・足す・消す・並べ替えなど 1 つずつ戻すものと、
+ * 2 つ以上の欄が一度に変わるものは null
  */
 export function changePlace(before: ArConfig, after: ArConfig): string | null {
-  const fields = changedFields(before, after, []);
-  const first = fields?.[0];
-  if (fields === null || first === undefined) return null;
-  const differs = first.findIndex((key, i) => fields.some((field) => field[i] !== key));
-  const common = differs === -1 ? first : first.slice(0, differs);
-  if (common.length === 0) return null;
-  // 並びの中の 2 つ以上が一度に変わるのは並べ替え
-  const at = common.reduce<unknown>((value, key) => (value as Record<string, unknown>)[key], after);
-  return Array.isArray(at) ? null : common.join('.');
+  // 型の並べ方で 1 つを動かすと、全体が「個別に指定」になる。その書き換えは動かした分に数えない
+  const from =
+    !isImageTracking(before) && !isImageTracking(after) && after.layout.type === 'manual'
+      ? toManual(before)
+      : before;
+  const fields = changedFields(from, after, []);
+  if (fields === null) return null;
+  const places = new Set(
+    fields.map((field) => {
+      const path = field.join('.');
+      const match = TRANSFORM.exec(path);
+      return match === null ? path : `${match[1] ?? match[2]} の置き方`;
+    }),
+  );
+  return places.size === 1 ? ([...places][0] as string) : null;
 }
 
 export function startHistory<S>(config: ArConfig, selection: S): EditHistory<S> {

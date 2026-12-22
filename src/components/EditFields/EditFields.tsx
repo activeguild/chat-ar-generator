@@ -95,6 +95,8 @@ export function NumberField({
           max={max}
           step={step}
           value={emptyAt !== null || Number.isNaN(value) ? '' : value}
+          // 空にしたが親が捨てた（設定は元の数のまま）。編集画面の Ctrl+Z が、欄の数だけを戻すのに使う
+          data-discarded={emptyAt === null ? undefined : ''}
           aria-invalid={describedBy !== undefined}
           aria-describedby={describedBy}
           onChange={(e) => {

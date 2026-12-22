@@ -48,7 +48,9 @@ export function PartsView({ projectId, config, selection, onSelect, onChange }: 
 
   // 打つたびに組み直さないよう、見せる設定の中身が変わったときだけ組み直す
   const shownJson = JSON.stringify(previewImageTracking(config));
-  const playing = replay !== null && replay.json === shownJson;
+  // 直したら再生を終える（残すと、元に戻して同じ設定になったときにひとりでに流れる）
+  if (replay !== null && replay.json !== shownJson) setReplay(null);
+  const playing = replay !== null;
   const doc = useMemo(
     () =>
       renderImageTrackingPage(JSON.parse(shownJson) as ImageTrackingConfig, {

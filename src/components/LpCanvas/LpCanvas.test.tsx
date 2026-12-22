@@ -111,6 +111,12 @@ describe('LpCanvas', () => {
     expect(shown().lp.blocks[0].text).toBe('夜の森');
     expect(shown().editor).toMatchObject({ selected: 0, focus: false });
     expect(srcDoc()).not.toBe(before);
+    // 打って消した後のように、中身が同じで別に作られた設定へ戻したときも読み直す
+    const again = frame();
+    post(from({ type: 'text', index: 0, text: '星' }));
+    act(() => setOutside(structuredClone(editConfig)));
+    expect(frame()).not.toBe(again);
+    expect(shown().lp.blocks[0].text).toBe('夜の森');
     // やり直すと、書き換えた文字で組み直す
     const reverted = frame();
     act(() => setOutside(typed));
