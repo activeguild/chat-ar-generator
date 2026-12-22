@@ -48,26 +48,19 @@ function resetHeights(
   return { config: { ...next, objects: withoutHeights(next.objects) }, notice: HEIGHTS_RESET };
 }
 
-const HEIGHTS_KEPT =
-  'height を書いていない物は、「らせん」のときの高さを残しました。変えたい物には height を書いて、もう一度書き出してください。';
-
 /**
- * 「らせん」から「個別に指定」に変えた書き出しで、Claude が書かなかった高さを補う（らせんでは高さを書かないよう
- * 伝えているので、1 つだけ動かすときに書き忘れやすい）。補わないと全部が高さ 0 になり、らせんが平らになる
+ * 「らせん」から「個別に指定」に変えた書き出しに、高さの書き忘れがあれば Claude に返す文（無ければ null）。
+ * らせんの高さはサーバーが計算していて Claude は知らず、省くと高さ 0 に並んで平らになる。
+ * 物の足し引き・並べ替えがあると、どの物の高さか決められないので、補わずに値を伝えて書かせる
  */
-function keepSpiralHeights(
-  previous: Ar360Config | null,
-  next: Ar360Config,
-): { config: Ar360Config; notice: string } {
-  const same = { config: next, notice: '' };
-  if (previous?.layout.type !== 'spiral' || next.layout.type !== 'manual') return same;
-  if (next.objects.every((o) => o.height !== undefined)) return same;
-  const before = placeObjects(previous.objects, previous.layout);
-  const objects = next.objects.map((o, i) => {
-    const height = o.height ?? before[i]?.height;
-    return height === undefined ? o : { ...o, height };
+function missingSpiralHeights(previous: Ar360Config | null, next: Ar360Config): string | null {
+  if (previous?.layout.type !== 'spiral' || next.layout.type !== 'manual') return null;
+  if (next.objects.every((o) => o.height !== undefined)) return null;
+  const heights = placeObjects(previous.objects, previous.layout).map(({ height }, i) => {
+    const { shape, label } = previous.objects[i] as Ar360Config['objects'][number];
+    return `${i + 1} つ目 ${shape}${label === '' ? ' ' : `「${label}」`}${height}`;
   });
-  return { config: { ...next, objects }, notice: HEIGHTS_KEPT };
+  return `objects: 「らせん」から manual に変えるときは、全部の物に height を書いてください（省くと高さ 0 に並び、らせんが平らになります）。いまの高さは、${heights.join('・')} です。動かさない物には、同じ物の値を書いてください`;
 }
 
 /** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
@@ -85,12 +78,13 @@ function parseInput(
   const previous = record.config === null || isImageTracking(record.config) ? null : record.config;
   const parsed = parseAr360Config({ ...fields, arType: 'ar360' }, previous);
   if (!parsed.ok) return parsed;
-  const reset = resetHeights(previous, keepOmitted(previous, parsed.config));
-  const heights = keepSpiralHeights(previous, reset.config);
+  const missing = missingSpiralHeights(previous, parsed.config);
+  if (missing !== null) return { ok: false, errors: [missing] };
+  const heights = resetHeights(previous, keepOmitted(previous, parsed.config));
   return {
     ok: true,
     config: heights.config,
-    notice: keptNotice(previous, parsed.config) + reset.notice + heights.notice,
+    notice: keptNotice(previous, parsed.config) + heights.notice,
   };
 }
 
