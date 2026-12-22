@@ -206,7 +206,7 @@ describe('SceneInspector', () => {
     });
     const celestial = within(group).getByLabelText('太陽・月・虹');
     expect(optionTexts(celestial)).toEqual(['太陽', '月', '虹', '出さない']);
-    // 虹も太陽・月と同じ欄で選ぶ（決定 209）
+    // 虹も太陽・月と同じ欄で選ぶ（決定 230）
     await userEvent.selectOptions(celestial, 'rainbow');
     expect(latest.background).toMatchObject({ celestial: 'rainbow', celestialAzimuth: 90 });
     await userEvent.selectOptions(celestial, 'sun');
@@ -484,6 +484,7 @@ describe('SceneInspector', () => {
     ['bubbles', ['#BDEBFF', '#FFD1F0', '#FFFFFF']],
     ['hearts', ['#FF5C8A', '#FF9EBB']],
     ['leaves', ['#D9452B', '#F2994A', '#C9A227']],
+    ['notes', ['#FFFFFF', '#FFD54A', '#7FD6FF']],
     ['rain', ['#C8D8E8']],
   ])(
     '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
@@ -509,6 +510,7 @@ describe('SceneInspector', () => {
       'シャボン玉',
       'ハート',
       '落ち葉',
+      '音符',
       '雨',
     ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない

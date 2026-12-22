@@ -81,6 +81,7 @@ const AMBIENTS = [
   { value: 'bubbles', label: 'シャボン玉' },
   { value: 'hearts', label: 'ハート' },
   { value: 'leaves', label: '落ち葉' },
+  { value: 'notes', label: '音符' },
   { value: 'rain', label: '雨' },
 ] as const;
 

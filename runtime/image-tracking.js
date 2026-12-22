@@ -38,6 +38,9 @@ const GEOMETRIES = {
   star: (T) => flatGeometry(T, 'star', 0.9),
   crescent: (T) => flatGeometry(T, 'crescent', 0.9),
   gem: (T) => flatGeometry(T, 'gem', 0.9),
+  coin: (T) => flatGeometry(T, 'coin', 0.9),
+  flower: (T) => flatGeometry(T, 'flower', 0.9),
+  arrow: (T) => flatGeometry(T, 'arrow', 0.9),
 };
 
 const APPEAR_SECONDS = 0.6;

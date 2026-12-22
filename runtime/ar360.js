@@ -20,6 +20,9 @@ const GEOMETRIES = {
   star: (T) => flatGeometry(T, 'star', 1),
   crescent: (T) => flatGeometry(T, 'crescent', 1),
   gem: (T) => flatGeometry(T, 'gem', 1),
+  coin: (T) => flatGeometry(T, 'coin', 1),
+  flower: (T) => flatGeometry(T, 'flower', 1),
+  arrow: (T) => flatGeometry(T, 'arrow', 1),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -84,7 +87,7 @@ function drawClouds(g, W, H, clouds) {
   g.restore();
 }
 
-// 虹の帯の色（外側から）と、いちばん外の帯の半径（度）・帯 1 本の幅（度）（決定 208）
+// 虹の帯の色（外側から）と、いちばん外の帯の半径（度）・帯 1 本の幅（度）（決定 229）
 const RAINBOW_COLORS = [
   '#FF4040',
   '#FF9A3C',
@@ -97,7 +100,7 @@ const RAINBOW_COLORS = [
 const RAINBOW_RADIUS = 42;
 const RAINBOW_BAND = 1;
 
-// 虹（決定 208）。方角 cx の地平線を中心とした球面上の円を、方角ごとの高さを計算して正距円筒の絵に描く
+// 虹（決定 229）。方角 cx の地平線を中心とした球面上の円を、方角ごとの高さを計算して正距円筒の絵に描く
 // （絵の上で円を描くと、空では横に潰れて見える）。帯を別のキャンバスに描いてから、まとめて不透明度 0.35 で重ねる
 // （帯の境目が重なって濃い線にならないように）
 function drawRainbow(g, W, H, cx) {
@@ -182,7 +185,7 @@ function drawProceduralPano(bg) {
     }
   }
 
-  // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・208）
+  // 雲は星・太陽・月・虹の手前、山並みの奥（決定 193・229）
   if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
 
   const ridge = (amp, phase, color) => {
@@ -1026,7 +1029,7 @@ export function startAr360(THREE, config) {
       },
     };
   }
-  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉）。体験する人に付いて動く
+  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符）。体験する人に付いて動く
   const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
   if (ambient) scene.add(ambient.object);
   const fireworks = particleSystem(5000, 1.1, 2.2);

@@ -257,6 +257,7 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       bubbles: ['#BDEBFF', '#FFD1F0', '#FFFFFF'],
       hearts: ['#FF5C8A', '#FF9EBB'],
       leaves: ['#D9452B', '#F2994A', '#C9A227'],
+      notes: ['#FFFFFF', '#FFD54A', '#7FD6FF'],
       rain: ['#C8D8E8'],
     });
   });
