@@ -522,6 +522,22 @@ describe('christmasTreeGeometry と addAccent の飾り（christmas-tree-shape.m
     expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
   });
 
+  it('枝葉の外に出た飾り玉だけに当たる所を押しても、ツリーを押したことになる', () => {
+    const { mesh, trim } = tree();
+    const leaves = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial());
+    const [lowest = 0] = rimHeights(mesh);
+    // 枝葉には当たらず飾りにだけ当たる方角を、一周から探す
+    const angles = Array.from({ length: 36 }, (_, i) => (i * Math.PI) / 18).filter(
+      (angle) =>
+        hitsAt(leaves, angle, 0.375, lowest).length === 0 &&
+        hitsAt(trim, angle, 0.375, lowest).length > 0,
+    );
+    expect(angles.length).toBeGreaterThan(0);
+    for (const angle of angles) {
+      expect(hitsAt(mesh, angle, 0.375, lowest)[0]?.object).toBe(mesh);
+    }
+  });
+
   it('ツリーの横の何も無い所を押しても、当たらない', () => {
     const { mesh } = tree();
     expect(hitsAt(mesh, 0, 0.55, 0)).toEqual([]);
