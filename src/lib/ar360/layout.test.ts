@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ar360Config } from './config';
-import { type Placement, pickFreeAzimuth, placeObjects } from './layout';
+import { type Placement, pickFreeAzimuth, placeObjects, resetsHeights } from './layout';
 
 type Obj = Ar360Config['objects'][number];
 const objs = (n: number, extra: Partial<Obj> = {}): Obj[] =>
@@ -115,6 +115,64 @@ describe('placeObjects', () => {
     });
   });
 
+  it('らせんは正面の低い所から、右回りに一周しながら同じ高さずつ昇る', () => {
+    expect(placeObjects(objs(4), { type: 'spiral', distance: 5 })).toEqual([
+      { azimuth: 0, distance: 5, height: -0.5, scale: 1 },
+      { azimuth: 90, distance: 5, height: 0.17, scale: 1 },
+      { azimuth: 180, distance: 5, height: 0.83, scale: 1 },
+      { azimuth: 270, distance: 5, height: 1.5, scale: 1 },
+    ]);
+    const twelve = placeObjects(objs(12), { type: 'spiral', distance: 20 });
+    expect(az(twelve)).toEqual([0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]);
+    expect(twelve.map((p) => p.height)).toEqual([
+      -0.5, -0.32, -0.14, 0.05, 0.23, 0.41, 0.59, 0.77, 0.95, 1.14, 1.32, 1.5,
+    ]);
+    expect(twelve.every((p) => p.distance === 20)).toBe(true);
+  });
+
+  it('らせんは、2 個なら下の端と上の端、1 個なら正面の高さ 0', () => {
+    expect(placeObjects(objs(2), { type: 'spiral', distance: 3 })).toEqual([
+      { azimuth: 0, distance: 3, height: -0.5, scale: 1 },
+      { azimuth: 180, distance: 3, height: 0.64, scale: 1 },
+    ]);
+    expect(placeObjects(objs(1), { type: 'spiral', distance: 3 })).toEqual([
+      { azimuth: 0, distance: 3, height: 0, scale: 1 },
+    ]);
+  });
+
+  it('らせんの上の端は、近いほど低くする（1.5 m 以下で 0 m、5 m 以上で 1.5 m）', () => {
+    const top = (distance: number) =>
+      placeObjects(objs(4), { type: 'spiral', distance }).map((p) => p.height);
+    expect(top(1)).toEqual([-0.5, -0.33, -0.17, 0]);
+    expect(top(1.5)[3]).toBe(0);
+    expect(top(2)[3]).toBe(0.21);
+    expect(top(4.9)[3]).toBe(1.46);
+    expect(top(5)[3]).toBe(1.5);
+    expect(top(20)[3]).toBe(1.5);
+  });
+
+  it('らせんのいちばん大きい形は、距離 1.5 m 以上なら見上げても自分のラベルに重ならない', () => {
+    // トーラスの結び目の外寸の半分は 0.7 m。ラベルの下の縁は物の中心から 0.8 m 上（runtime/ar360.js の makeLabel）
+    for (let distance = 1.5; distance <= 20; distance += 0.1) {
+      for (const { height } of placeObjects(objs(12), { type: 'spiral', distance })) {
+        const shapeTop =
+          Math.atan2(height, distance) + Math.asin(0.7 / Math.hypot(height, distance));
+        expect(shapeTop).toBeLessThan(Math.atan2(height + 0.8, distance));
+      }
+    }
+  });
+
+  it('らせんでも、高さと大きさを上書きした物だけが変わる', () => {
+    const list = objs(4);
+    list[1] = { ...list[1], height: 0, scale: 2 } as Obj;
+    expect(placeObjects(list, { type: 'spiral', distance: 5 })).toEqual([
+      { azimuth: 0, distance: 5, height: -0.5, scale: 1 },
+      { azimuth: 90, distance: 5, height: 0, scale: 2 },
+      { azimuth: 180, distance: 5, height: 0.83, scale: 1 },
+      { azimuth: 270, distance: 5, height: 1.5, scale: 1 },
+    ]);
+  });
+
   it('個別に指定は各オブジェクトの方角・距離・高さを使う（高さの既定は 0）', () => {
     expect(
       placeObjects(
@@ -157,5 +215,23 @@ describe('placeObjects', () => {
     expect(placeObjects(objs(1), { type: 'manual' })).toEqual([
       { azimuth: 0, distance: 5, height: 0, scale: 1 },
     ]);
+  });
+});
+
+describe('resetsHeights（並べ方を変えるとき、オブジェクトごとの高さを外すか）', () => {
+  it.each([
+    ['ring', 'spiral', true],
+    ['manual', 'spiral', true],
+    ['manual', 'ring', true],
+    ['manual', 'scatter', true],
+    // 同じ型のまま・ほかの型どうしでは、わざと付けた高さを残す
+    ['spiral', 'spiral', false],
+    ['spiral', 'ring', false],
+    ['ring', 'arc', false],
+    // 「個別に指定」は高さも 1 つずつ決める
+    ['spiral', 'manual', false],
+    ['manual', 'manual', false],
+  ] as const)('%s から %s は %s', (from, to, expected) => {
+    expect(resetsHeights(from, to)).toBe(expected);
   });
 });
