@@ -469,8 +469,9 @@ body.pano video {
   -webkit-user-select: text;
   user-select: text;
 }
+/* 隠すと、入れた文を読み上げソフトが読まないことがあるので、空のあいだは間だけを消す */
 .intro .lp-share p:empty {
-  display: none;
+  margin: 0;
 }
 .lp-btn-square #go,
 .lp-btn-square .lp-share button {

@@ -1007,6 +1007,15 @@ describe('LP の共有ボタン（lp-share-button.md の R1）', () => {
     expect(parseAr360Config(withShare(share))).toEqual({ ok: false, errors: [error] });
   });
 
+  it('2 つ置ける（決定 2）', () => {
+    const share = { type: 'share', text: '友だちに教える' };
+    const config = {
+      ...valid,
+      lp: { ...valid.lp, blocks: [share, { type: 'button', text: '始める' }, share] },
+    };
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
+
   it('共有ボタンは開始ボタンの代わりにならない', () => {
     const config = {
       ...valid,

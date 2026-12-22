@@ -38,6 +38,8 @@ export function startLpShare() {
       note.textContent = (await copy(url))
         ? 'URLをコピーしました'
         : `このURLを送ってください: ${url}`;
+      // 画面の下の端のボタンを押したとき、案内がその下に隠れて無反応に見えないようにする
+      note.scrollIntoView({ block: 'nearest' });
     });
     // 開始ボタンと同じく、HTML では押せない状態で出している
     button.disabled = false;

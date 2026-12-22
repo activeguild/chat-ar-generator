@@ -3,6 +3,7 @@ import { startLpShare } from '../../../runtime/lp-share.js';
 
 const share = vi.fn();
 const writeText = vi.fn();
+const scrollIntoView = vi.fn();
 
 function setNavigator(key: 'share' | 'clipboard', value: unknown) {
   Object.defineProperty(navigator, key, { value, configurable: true });
@@ -25,12 +26,16 @@ beforeEach(() => {
   writeText.mockReset().mockResolvedValue(undefined);
   setNavigator('share', share);
   setNavigator('clipboard', { writeText });
+  scrollIntoView.mockReset();
+  // jsdom には無い
+  Element.prototype.scrollIntoView = scrollIntoView;
 });
 afterEach(() => {
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');
   Reflect.deleteProperty(navigator, 'share');
   Reflect.deleteProperty(navigator, 'clipboard');
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
 const url = () => `${window.location.origin}/ar/p1/?shop=2`;
@@ -47,6 +52,7 @@ describe('startLpShare（LP の共有ボタン）', () => {
     await settle();
     expect(note()).toBe('');
     expect(writeText).not.toHaveBeenCalled();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it.each(['AbortError', 'InvalidStateError'])(
@@ -63,6 +69,23 @@ describe('startLpShare（LP の共有ボタン）', () => {
     },
   );
 
+  it('共有シートが開いている間にもう一度押しても、案内を出さず URL も写さない', async () => {
+    let closeSheet = (_: unknown) => {};
+    share
+      .mockImplementationOnce(() => new Promise((_, reject) => (closeSheet = reject)))
+      .mockRejectedValueOnce(refusal('InvalidStateError'));
+    startLpShare();
+    button().click();
+    button().click();
+    await settle();
+    expect(share).toHaveBeenCalledTimes(2);
+    expect(note()).toBe('');
+    closeSheet(refusal('AbortError'));
+    await settle();
+    expect(note()).toBe('');
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
   it('共有シートの無いブラウザでは URL を写し、押したボタンの下だけに伝える', async () => {
     setNavigator('share', undefined);
     startLpShare();
@@ -70,6 +93,9 @@ describe('startLpShare（LP の共有ボタン）', () => {
     await settle();
     expect(writeText.mock.calls).toEqual([[url()]]);
     expect([note(0), note(1)]).toEqual(['', 'URLをコピーしました']);
+    // 長い LP の下の端で押しても案内に気づけるよう、見える所まで動かす（決定 9）
+    expect(scrollIntoView.mock.calls).toEqual([[{ block: 'nearest' }]]);
+    expect(scrollIntoView.mock.contexts).toEqual([document.querySelectorAll('[role="status"]')[1]]);
   });
 
   it('共有シートを断られたら、理由を残して URL を写す', async () => {
