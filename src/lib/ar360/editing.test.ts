@@ -706,6 +706,12 @@ describe('setBlockText / setBlockItems', () => {
     expect(setBlockText(withList, 4, 'x')).toBe(withList);
     expect(setBlockText(withList, 6, 'x')).toBe(withList);
     expect(setBlockText(withList, -1, 'x')).toBe(withList);
+    // 区切り線もキャンバスで文字を書き換える対象にしない（決定 207）
+    const withDivider = {
+      ...withList,
+      lp: { ...withList.lp, blocks: [{ type: 'divider' as const }] },
+    };
+    expect(setBlockText(withDivider, 0, 'x')).toBe(withDivider);
   });
 
   it('箇条書きの行を書き換え、箇条書きでなければ同じ設定を返す', () => {

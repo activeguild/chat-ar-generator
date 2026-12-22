@@ -277,6 +277,8 @@ describe('renderAr360Page の LP', () => {
     // 線を薄くする不透明度を部品そのものに掛けると、編集画面の選んだ枠まで薄くなるので、線は中の擬似要素で描く
     expect(intro(doc)).toEqual(['p.lead', 'div.lp-divider', 'button']);
     expect(doc.querySelector('.lp-divider')?.getAttribute('role')).toBe('separator');
+    // 中身を持たない（線は CSS の擬似要素。中身があると LP の編集画面で押せる範囲が変わる）
+    expect(doc.querySelector('.lp-divider')?.innerHTML).toBe('');
   });
 });
 

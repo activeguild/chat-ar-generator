@@ -371,6 +371,10 @@ body.pano video {
   margin: 0 0 0.9em;
   padding: 0.45em 0;
 }
+/* 開始ボタンの直後では、線の上の間がほかの部品の後の間（0.9em）になるように足す（決定 213。ボタンは下の余白を持たない） */
+.intro #go + .lp-divider {
+  margin-top: 0.45em;
+}
 /* 不透明度は線（擬似要素）にだけ掛ける。部品に掛けると、編集画面で選んだ枠（outline）まで薄くなる */
 .intro .lp-divider::before {
   content: "";
