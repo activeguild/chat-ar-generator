@@ -85,6 +85,8 @@ describe('SceneHierarchy', () => {
       'coin',
       'flower',
       'arrow',
+      'fish',
+      'bird',
     ]);
     expect(SECTION_NAMES).toEqual({
       layout: '並べ方',
@@ -119,6 +121,8 @@ describe('SceneHierarchy', () => {
       'coin',
       'flower',
       'arrow',
+      'fish',
+      'bird',
     ] as const;
     const config: Ar360Config = {
       ...editConfig,
@@ -142,6 +146,8 @@ describe('SceneHierarchy', () => {
       '14. コイン',
       '15. 花',
       '16. 矢印',
+      '17. 魚',
+      '18. 鳥',
     ]);
   });
 

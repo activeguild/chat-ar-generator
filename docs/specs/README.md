@@ -27,6 +27,7 @@
 | [ar360-object-glow.md](./ar360-object-glow.md) | 360 度のオブジェクトを光らせる（発光と光の輪） | 確定 |
 | [ar360-object-orbit.md](./ar360-object-orbit.md) | 360 度のオブジェクトを、体験する人の周りを回らせる | 確定 |
 | [ar360-object-entrance.md](./ar360-object-entrance.md) | 360 度の体験を始めたとき、オブジェクトを正面から順に登場させる | 確定 |
+| [animal-shapes.md](./animal-shapes.md) | オブジェクトの形に、魚と鳥を足す（360 度・画像トラッキング） | 確定 |
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [chat-mascot.md](./chat-mascot.md) | チャット画面にマスコットを出す | 確定 |
 | [chat-send-timeout-recovery.md](./chat-send-timeout-recovery.md) | 送信が時間切れになった後もサーバーが保存した返答を出す | 確定 |

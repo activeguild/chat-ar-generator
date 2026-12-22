@@ -8,7 +8,7 @@
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
-import { flatGeometry } from './shapes.js';
+import { addEye, flatGeometry } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const FONT = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
@@ -41,6 +41,8 @@ const GEOMETRIES = {
   coin: (T) => flatGeometry(T, 'coin', 0.9),
   flower: (T) => flatGeometry(T, 'flower', 0.9),
   arrow: (T) => flatGeometry(T, 'arrow', 0.9),
+  fish: (T) => flatGeometry(T, 'fish', 0.9),
+  bird: (T) => flatGeometry(T, 'bird', 0.9),
 };
 
 const APPEAR_SECONDS = 0.6;
@@ -345,6 +347,8 @@ export function startImageTracking(THREE, config) {
       }),
     );
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), material);
+    const eye = addEye(THREE, mesh, spec.color);
+    if (eye) track(part, eye.material);
     // 形は画像の面に立てて見せる（形の上は image フレームの z）
     const holder = new THREE.Group();
     holder.rotation.x = Math.PI / 2 - spec.tilt * DEG;

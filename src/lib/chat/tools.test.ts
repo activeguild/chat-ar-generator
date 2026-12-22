@@ -67,6 +67,23 @@ describe('TOOLS', () => {
     expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
   });
 
+  it('360 度・画像トラッキングの進め方に、魚と鳥の向きと自転の注意を含む', () => {
+    // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に fish（魚）と bird（鳥）がある');
+    expect(ar360).toContain('頭は右（orbit の進む向き）を向く');
+    expect(ar360).toContain('左向きにするには rotation の y を 180 にする');
+    expect(ar360).toContain('z を 180 にすると逆さになる');
+    expect(ar360).toContain(
+      '泳ぐ・飛ぶように見せるときは spin を false にする（省くと自転し、その場で回ってしまう）',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の fish（魚）・bird（鳥）は右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う',
+    );
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -330,7 +347,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },
@@ -752,7 +769,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(parts.items.description).toContain('narration（file 声の MP3');
     // 画像トラッキングの 3D の形には向きの項目が無く、矢印は右だけを指す（決定 218）
     expect(parts.items.description).toContain(
-      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる））',
+      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う）',
     );
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);

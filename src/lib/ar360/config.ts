@@ -18,6 +18,8 @@ export const OBJECT_SHAPES = [
   'coin',
   'flower',
   'arrow',
+  'fish',
+  'bird',
 ] as const;
 
 /** 色の形（#RRGGBB） */

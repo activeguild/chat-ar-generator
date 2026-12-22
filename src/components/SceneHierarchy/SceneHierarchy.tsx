@@ -28,6 +28,8 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   coin: 'コイン',
   flower: '花',
   arrow: '矢印',
+  fish: '魚',
+  bird: '鳥',
 };
 
 export const SECTION_NAMES: Record<SceneSection, string> = {
