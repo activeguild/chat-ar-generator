@@ -138,6 +138,11 @@ describe('parseAr360Config', () => {
     ['棚の距離 25', { layout: { type: 'shelf', distance: 25 } }, false],
     ['棚の距離なし', { layout: { type: 'shelf' } }, false],
     ['棚に広がり', { layout: { type: 'shelf', distance: 5, width: 90 } }, false],
+    [
+      '棚で方角を書く',
+      { layout: { type: 'shelf', distance: 5 }, objects: [{ ...valid.objects[0], azimuth: 30 }] },
+      false,
+    ],
     ['知らない配置の型', { layout: { type: 'grid', distance: 5 } }, false],
     ['知らない項目 radius', { radius: 5 }, false],
     [

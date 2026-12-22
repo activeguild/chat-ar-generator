@@ -169,6 +169,7 @@ describe('SceneInspector', () => {
     // 棚は距離だけを持ち、いまの距離を引き継ぐ（決定 213）
     await userEvent.selectOptions(kind, 'shelf');
     expect(latest.layout).toEqual({ type: 'shelf', distance: 8 });
+    expect(latest.objects.every((o) => o.height === undefined)).toBe(true);
     expect(within(group).getByLabelText('距離（1〜20 m）')).toHaveValue(8);
     expect(within(group).queryByLabelText('ばらつきの種（0〜999999）')).toBeNull();
     expect(within(group).queryByLabelText('広がり（30〜330 度）')).toBeNull();

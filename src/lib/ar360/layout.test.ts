@@ -76,6 +76,21 @@ describe('placeObjects', () => {
     expect(twelve[0]?.distance).toBeCloseTo(Math.hypot(2.4, 3), 6);
   });
 
+  it('棚の最後の段が 3 個・3 段目が 1 個のときも、その段の中で正面を中心にそろえる', () => {
+    const seven = placeObjects(objs(7), { type: 'shelf', distance: 5 });
+    const side = (Math.atan(1.6 / 5) * 180) / Math.PI;
+    expect(seven[4]?.azimuth).toBeCloseTo(360 - side, 6);
+    expect(seven[5]?.azimuth).toBe(0);
+    expect(seven[6]?.azimuth).toBeCloseTo(side, 6);
+    expect(seven.slice(4).every((p) => p.height === -0.5)).toBe(true);
+    expect(placeObjects(objs(9), { type: 'shelf', distance: 5 })[8]).toEqual({
+      azimuth: 0,
+      distance: 5,
+      height: -1,
+      scale: 1,
+    });
+  });
+
   it('棚でも高さ・大きさの上書きが効き、方角は棚のまま', () => {
     const objects = objs(5);
     objects[0] = { ...objects[0], height: 2, scale: 1.5 } as Obj;
