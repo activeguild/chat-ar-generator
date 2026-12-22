@@ -34,7 +34,7 @@ const MOTION = {
 };
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
-const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3, rain: 0.4 };
+const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3, rain: 0.5 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
 // （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
 const GLOWING = ['sparkle'];
@@ -139,12 +139,17 @@ function rainTexture(THREE) {
   c.width = 64;
   c.height = 64;
   const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 4, 0, 60);
+  const gr = g.createLinearGradient(0, 2, 0, 62);
   gr.addColorStop(0, 'rgba(255,255,255,0)');
-  gr.addColorStop(1, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(1, 'rgba(255,255,255,0.95)');
   g.fillStyle = gr;
-  g.fillRect(31, 4, 2, 56);
-  return new THREE.CanvasTexture(c);
+  g.fillRect(29, 2, 6, 60);
+  const texture = new THREE.CanvasTexture(c);
+  // 縮小用の画像（ミップマップ）を使うと、遠くの粒や小さく写る画面（編集画面・画像トラッキング）で
+  // 細い筋が周りの透明な画素と平均されて消えるので、使わない
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  return texture;
 }
 
 const POINT_TEXTURES = {

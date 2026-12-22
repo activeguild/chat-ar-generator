@@ -6,10 +6,12 @@ type Layout = Ar360Config['layout'];
 type ObjectSpec = Ar360Config['objects'][number];
 
 const FRONT_WIDTH = 60;
-// 棚（決定 211）: 1 段の個数・段の中の方角の間隔（度）・段の高さの間隔（m）
+// 棚（決定 211）: 1 段の個数、横の間（m。ラベルの幅およそ 1.3 m が隣と重ならない）、
+// 段の間（m。下の段のラベルが上の段の物に重ならない）、段が 1 つ増えるごとに全体を上げる高さ（m。下の段が床に沈まない）
 const SHELF_COLUMNS = 4;
-const SHELF_GAP = 20;
-const SHELF_ROW_HEIGHT = 1.2;
+const SHELF_SPACING = 1.6;
+const SHELF_ROW_HEIGHT = 1.8;
+const SHELF_LIFT = 0.4;
 const MANUAL_FALLBACK_DISTANCE = 5;
 
 const wrap = (deg: number) => ((deg % 360) + 360) % 360;
@@ -75,12 +77,14 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
       base = objects.map((_, i) => {
         const row = Math.floor(i / SHELF_COLUMNS);
         const inRow = Math.min(SHELF_COLUMNS, n - row * SHELF_COLUMNS);
-        const column = i % SHELF_COLUMNS;
+        // 正面の距離の所に平らに立てた棚の上の横の位置（右が正）
+        const x = ((i % SHELF_COLUMNS) - (inRow - 1) / 2) * SHELF_SPACING;
+        const height = (rows - 1) * SHELF_LIFT + ((rows - 1) / 2 - row) * SHELF_ROW_HEIGHT;
         return {
-          azimuth: wrap((column - (inRow - 1) / 2) * SHELF_GAP),
-          distance: layout.distance,
-          // 0.6 などを 2 進数の誤差なく出すため、0.1 m 単位に丸める
-          height: Math.round(((rows - 1) / 2 - row) * SHELF_ROW_HEIGHT * 10) / 10,
+          azimuth: wrap((Math.atan2(x, layout.distance) * 180) / Math.PI),
+          distance: Math.hypot(x, layout.distance),
+          // 1.3 などを 2 進数の誤差なく出すため、0.1 m 単位に丸める
+          height: Math.round(height * 10) / 10,
         };
       });
       break;

@@ -167,6 +167,22 @@ describe('setLayoutType', () => {
       distance: 5,
     });
   });
+
+  it('棚を選ぶと高さの上書きも消し、段に並び直す。大きさの上書きは残す（決定 213）', () => {
+    // 「個別に指定」を通ると、全部のオブジェクトに前の型の高さ（ぐるり一周なら 0）が書かれる
+    const manual = moveObject(
+      { ...config, objects: config.objects.map((o) => ({ ...o, scale: 2 })) },
+      0,
+      10,
+      1,
+    );
+    expect(manual.objects.every((o) => o.height !== undefined)).toBe(true);
+    const shelf = setLayoutType(manual, 'shelf');
+    expect(shelf.layout).toEqual({ type: 'shelf', distance: 6 });
+    expect(shelf.objects.every((o) => o.height === undefined && o.scale === 2)).toBe(true);
+    // ほかの型ではいままでどおり高さを残す
+    expect(setLayoutType(manual, 'ring').objects[0]?.height).toBe(1);
+  });
 });
 
 describe('addObject / removeObject', () => {
