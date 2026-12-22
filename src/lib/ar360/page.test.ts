@@ -264,7 +264,7 @@ describe('renderAr360Page の LP', () => {
     expect(doc.querySelector('#start a')).toBeNull();
   });
 
-  it('区切り線は部品の間に横線（hr）として置く（R13・決定 206）', () => {
+  it('区切り線は部品の間に区切りの要素として置く（R13・決定 206）', () => {
     const html = renderAr360Page({
       ...config,
       ...blocks(
@@ -273,7 +273,10 @@ describe('renderAr360Page の LP', () => {
         { type: 'button', text: '始める' },
       ),
     });
-    expect(intro(parse(html))).toEqual(['p.lead', 'hr.lp-divider', 'button']);
+    const doc = parse(html);
+    // 線を薄くする不透明度を部品そのものに掛けると、編集画面の選んだ枠まで薄くなるので、線は中の擬似要素で描く
+    expect(intro(doc)).toEqual(['p.lead', 'div.lp-divider', 'button']);
+    expect(doc.querySelector('.lp-divider')?.getAttribute('role')).toBe('separator');
   });
 });
 
