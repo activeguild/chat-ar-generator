@@ -60,6 +60,12 @@ describe('arReadme', () => {
     );
   });
 
+  it('タイトルの改行は空白にして、1 行目に収める（CRLF のファイルに LF を混ぜない）', () => {
+    const data = arReadme({ ...editConfig, title: '星空の\n宝さがし\r\n2026' });
+    expect(lines(data)[0]).toBe('星空の 宝さがし 2026');
+    expect(text(data)).not.toMatch(/[^\r]\n/);
+  });
+
   it('設定が無い（読めない）ときは、タイトルと種類を書かずに置き方だけを書く', () => {
     const body = lines(arReadme(null));
     expect(body.slice(0, 2)).toEqual(['AR の Web ページ', '='.repeat(20)]);

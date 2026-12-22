@@ -134,7 +134,7 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).toMatchObject({ spin: true });
   });
 
-  it('光らせる。省略は外れた状態で、入れると glow が true、外すと false になる', async () => {
+  it('光らせる。省略は外れた状態で、入れると glow が true、外すと項目ごと消える', async () => {
     render(<Harness start={object(1)} />);
     const glow = screen.getByRole('checkbox', { name: '光らせる' });
     expect(glow).not.toBeChecked();
@@ -143,7 +143,9 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).not.toHaveProperty('glow');
     expect(glow).toBeChecked();
     await userEvent.click(glow);
-    expect(latest.objects[1]).toMatchObject({ glow: false });
+    // 外したら項目ごと消す（省いたのと同じ。見た目が開いたときと同じなら、変えていない扱いにする）
+    expect(latest.objects[1]).not.toHaveProperty('glow');
+    expect(latest.objects[1]).toMatchObject({ color: '#00FF00', scale: 2 });
     expect(glow).not.toBeChecked();
   });
 

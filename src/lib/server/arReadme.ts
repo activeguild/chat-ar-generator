@@ -14,7 +14,8 @@ export function arReadme(config: ArConfig | null): Buffer {
   const devices =
     config === null ? 'カメラやセンサー' : tracking ? 'カメラ' : 'カメラと傾きセンサー';
   const lines = [
-    config?.title ?? 'AR の Web ページ',
+    // CRLF のファイルに LF を混ぜないよう、タイトルの改行は空白にする
+    config?.title.replace(/\r?\n/g, ' ') ?? 'AR の Web ページ',
     '='.repeat(20),
     '',
     `このフォルダは、チャットで作った AR の Web ページです${kind}。`,
