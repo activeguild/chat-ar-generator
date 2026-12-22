@@ -84,6 +84,20 @@ describe('TOOLS', () => {
     );
   });
 
+  it('360 度の進め方に、並べ方「らせん」の値・昇り方・向く場面を含む', () => {
+    // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    const line = section.split('\n').find((l) => l.includes('オブジェクトの並べ方（周りを一周'));
+    expect(line).toContain('ばらばら・らせん・1 つずつ場所を決める');
+    expect(line).toContain('らせん（layout.type の spiral。distance だけを書く）');
+    expect(line).toContain('書いた順に、正面の低い所から右へ一周しながら高い所へ昇る');
+    expect(line).toContain('年表・成長の記録・手順・物語など順番のある内容');
+    expect(line).toContain('昇らせる物には height を書かない');
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -395,11 +409,11 @@ describe('TOOLS', () => {
             layout: {
               type: 'object',
               description:
-                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ spiral（らせん。1 つ目を正面の低い所に置き、書いた順に右へ一周しながら高い所へ昇る。年表・成長の記録・手順・物語など順番のある内容に向く。height を書いた物はその高さになるので、昇らせるなら書かない）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
               properties: {
                 type: {
                   type: 'string',
-                  enum: ['ring', 'arc', 'front', 'scatter', 'manual'],
+                  enum: ['ring', 'arc', 'front', 'scatter', 'spiral', 'manual'],
                 },
                 distance: { type: 'number' },
                 width: { type: 'number' },

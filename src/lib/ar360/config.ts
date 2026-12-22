@@ -80,6 +80,7 @@ const Layout = z.discriminatedUnion('type', [
       seed: z.number().int().min(0).max(999999),
     })
     .strict(),
+  z.object({ type: z.literal('spiral'), distance: z.number().min(1).max(20) }).strict(),
   z.object({ type: z.literal('manual') }).strict(),
 ]);
 

@@ -195,6 +195,7 @@ describe('SceneInspector', () => {
       '正面に弧',
       '正面に集める',
       'ばらばら',
+      'らせん',
       '個別に指定',
     ]);
     fireEvent.change(within(group).getByLabelText('距離（1〜20 m）'), { target: { value: '8' } });
@@ -210,6 +211,10 @@ describe('SceneInspector', () => {
     });
     expect(latest.layout).toEqual({ type: 'scatter', distance: 8, seed: 42 });
     expect(within(group).queryByLabelText('広がり（30〜330 度）')).toBeNull();
+    await userEvent.selectOptions(kind, 'spiral');
+    expect(latest.layout).toEqual({ type: 'spiral', distance: 8 });
+    expect(within(group).getByLabelText('距離（1〜20 m）')).toHaveValue(8);
+    expect(within(group).queryByLabelText('ばらつきの種（0〜999999）')).toBeNull();
     await userEvent.selectOptions(kind, 'manual');
     expect(latest.layout).toEqual({ type: 'manual' });
     expect(latest.objects.every((o) => o.azimuth !== undefined && o.distance !== undefined)).toBe(

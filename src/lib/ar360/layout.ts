@@ -6,6 +6,9 @@ type Layout = Ar360Config['layout'];
 type ObjectSpec = Ar360Config['objects'][number];
 
 const FRONT_WIDTH = 60;
+// 既定の距離 5 m で水平から 27 度上までに収まり、「個別に指定」の高さの範囲（−2〜5 m）にも入る
+const SPIRAL_BOTTOM = -0.5;
+const SPIRAL_TOP = 2.5;
 const MANUAL_FALLBACK_DISTANCE = 5;
 
 const wrap = (deg: number) => ((deg % 360) + 360) % 360;
@@ -48,6 +51,12 @@ export function pickFreeAzimuth(placed: number[], minGap: number, u: number): nu
   return wrap(chosen.start + Math.min(t, chosen.length));
 }
 
+function spiralHeight(index: number, count: number): number {
+  if (count === 1) return 0;
+  const height = SPIRAL_BOTTOM + (index * (SPIRAL_TOP - SPIRAL_BOTTOM)) / (count - 1);
+  return Math.round(height * 100) / 100;
+}
+
 /** 配置の型とオブジェクトごとの上書きから、各オブジェクトの位置（方角は正面 0・右回りの度）を決める */
 export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[] {
   const n = objects.length;
@@ -80,6 +89,13 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
       });
       break;
     }
+    case 'spiral':
+      base = objects.map((_, i) => ({
+        azimuth: (i * 360) / n,
+        distance: layout.distance,
+        height: spiralHeight(i, n),
+      }));
+      break;
     case 'manual':
       base = objects.map((o) => ({
         azimuth: o.azimuth ?? 0,

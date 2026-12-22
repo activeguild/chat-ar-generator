@@ -115,6 +115,42 @@ describe('placeObjects', () => {
     });
   });
 
+  it('らせんは正面の低い所から、右回りに一周しながら同じ高さずつ昇る', () => {
+    expect(placeObjects(objs(4), { type: 'spiral', distance: 5 })).toEqual([
+      { azimuth: 0, distance: 5, height: -0.5, scale: 1 },
+      { azimuth: 90, distance: 5, height: 0.5, scale: 1 },
+      { azimuth: 180, distance: 5, height: 1.5, scale: 1 },
+      { azimuth: 270, distance: 5, height: 2.5, scale: 1 },
+    ]);
+    const twelve = placeObjects(objs(12), { type: 'spiral', distance: 20 });
+    expect(az(twelve)).toEqual([0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]);
+    expect(twelve.map((p) => p.height)).toEqual([
+      -0.5, -0.23, 0.05, 0.32, 0.59, 0.86, 1.14, 1.41, 1.68, 1.95, 2.23, 2.5,
+    ]);
+    expect(twelve.every((p) => p.distance === 20)).toBe(true);
+  });
+
+  it('らせんは、2 個なら下の端と上の端、1 個なら正面の高さ 0', () => {
+    expect(placeObjects(objs(2), { type: 'spiral', distance: 3 })).toEqual([
+      { azimuth: 0, distance: 3, height: -0.5, scale: 1 },
+      { azimuth: 180, distance: 3, height: 2.5, scale: 1 },
+    ]);
+    expect(placeObjects(objs(1), { type: 'spiral', distance: 3 })).toEqual([
+      { azimuth: 0, distance: 3, height: 0, scale: 1 },
+    ]);
+  });
+
+  it('らせんでも、高さと大きさを上書きした物だけが変わる', () => {
+    const list = objs(4);
+    list[1] = { ...list[1], height: 0, scale: 2 } as Obj;
+    expect(placeObjects(list, { type: 'spiral', distance: 5 })).toEqual([
+      { azimuth: 0, distance: 5, height: -0.5, scale: 1 },
+      { azimuth: 90, distance: 5, height: 0, scale: 2 },
+      { azimuth: 180, distance: 5, height: 1.5, scale: 1 },
+      { azimuth: 270, distance: 5, height: 2.5, scale: 1 },
+    ]);
+  });
+
   it('個別に指定は各オブジェクトの方角・距離・高さを使う（高さの既定は 0）', () => {
     expect(
       placeObjects(

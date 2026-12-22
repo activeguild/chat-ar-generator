@@ -61,7 +61,10 @@ function currentDistance(config: Ar360Config): number {
   return config.objects[0]?.distance ?? DEFAULT_DISTANCE;
 }
 
-/** 並べ方の型を選び直す。型へ戻すときは、オブジェクトごとの方角・距離を消す（型では書けないため） */
+/**
+ * 並べ方の型を選び直す。型へ戻すときは、オブジェクトごとの方角・距離を消す（型では書けないため）。
+ * 「らせん」では高さも消す（「個別に指定」を通ると全部の物に高さが入り、残すと昇らないため）
+ */
 export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Config {
   if (type === 'manual') return toManual(config);
   const distance = currentDistance(config);
@@ -70,11 +73,16 @@ export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Confi
     arc: { type: 'arc', distance, width: 120 },
     front: { type: 'front', distance },
     scatter: { type: 'scatter', distance, seed: 1 },
+    spiral: { type: 'spiral', distance },
   };
   return {
     ...config,
     layout: layouts[type],
-    objects: config.objects.map(({ azimuth: _a, distance: _d, ...rest }) => rest),
+    objects: config.objects.map(({ azimuth: _a, distance: _d, ...rest }) => {
+      if (type !== 'spiral') return rest;
+      const { height: _h, ...plain } = rest;
+      return plain;
+    }),
   };
 }
 

@@ -127,6 +127,13 @@ describe('parseAr360Config', () => {
     ['距離 20', { layout: { type: 'ring', distance: 20 } }, true],
     ['距離 0.9', { layout: { type: 'ring', distance: 0.9 } }, false],
     ['距離 20.1', { layout: { type: 'ring', distance: 20.1 } }, false],
+    ['らせん・距離 1', { layout: { type: 'spiral', distance: 1 } }, true],
+    ['らせん・距離 20', { layout: { type: 'spiral', distance: 20 } }, true],
+    ['らせん・距離 0.9', { layout: { type: 'spiral', distance: 0.9 } }, false],
+    ['らせん・距離 20.1', { layout: { type: 'spiral', distance: 20.1 } }, false],
+    ['らせん・距離なし', { layout: { type: 'spiral' } }, false],
+    ['らせんに種', { layout: { type: 'spiral', distance: 5, seed: 1 } }, false],
+    ['らせんに幅', { layout: { type: 'spiral', distance: 5, width: 90 } }, false],
     ['弧の幅 30', { layout: { type: 'arc', distance: 5, width: 30 } }, true],
     ['弧の幅 330', { layout: { type: 'arc', distance: 5, width: 330 } }, true],
     ['弧の幅 29', { layout: { type: 'arc', distance: 5, width: 29 } }, false],
@@ -157,6 +164,18 @@ describe('parseAr360Config', () => {
     ['目盛りを左', { ui: { ...valid.ui, compass: 'left' } }, false],
   ])('%s', (_name, patch, ok) => {
     expect(parseAr360Config({ ...valid, ...patch }).ok).toBe(ok);
+  });
+
+  it('らせんでは、オブジェクトに方角・距離を書けない', () => {
+    const [first, ...rest] = valid.objects;
+    const result = parseAr360Config({
+      ...valid,
+      layout: { type: 'spiral', distance: 5 },
+      objects: [{ ...first, azimuth: 90 }, ...rest],
+    });
+    expect(result.ok ? [] : result.errors).toEqual([
+      'objects.0: 方角と距離は配置が manual のときだけ書けます',
+    ]);
   });
 
   it.each([
