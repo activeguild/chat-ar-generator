@@ -164,45 +164,6 @@ describe('setConfig（set_ar_config）', () => {
     expect(record.config).toEqual(withPhoto);
   });
 
-  it('「個別に指定」から棚へ切り替えた書き出しは、高さを外して公開・保存し、知らせる（決定 214）', async () => {
-    const box = { shape: 'box' as const, color: '#FFFFFF', label: '' };
-    const manual: Ar360Config = {
-      ...editConfig,
-      arType: 'ar360',
-      layout: { type: 'manual' },
-      objects: [0, 1].map((i) => ({ ...box, azimuth: i * 90, distance: 5, height: 0 })),
-    };
-    const record = projectRecord({ uploads: editUploads, config: manual });
-    const publish = vi.fn(async (_c: ArConfig) => {});
-    const input = {
-      ...editConfig,
-      layout: { type: 'shelf', distance: 5 },
-      objects: [
-        { ...box, height: 0 },
-        { ...box, height: 2 },
-      ],
-    };
-    const outcome = await setConfig(record, SET_AR_CONFIG, input, publish);
-    const expected = { ...input, arType: 'ar360', objects: [box, box] };
-    expect(publish).toHaveBeenCalledWith(expected);
-    expect(record.config).toEqual(expected);
-    expect(outcome.text).toContain(
-      'layout を shelf に変えたので、高さ（objects.0.height・objects.1.height）は外して、棚の段の高さで並べました。',
-    );
-  });
-
-  it('前の 360 度の設定が無い最初の書き出しでは、棚の高さを残す（決定 214）', async () => {
-    const record = projectRecord({ uploads: editUploads });
-    const input = {
-      ...editConfig,
-      layout: { type: 'shelf', distance: 5 },
-      objects: [{ shape: 'box', color: '#FFFFFF', label: '', height: 1 }],
-    };
-    const outcome = await setConfig(record, SET_AR_CONFIG, input, async () => {});
-    expect(outcome.text).not.toContain('layout を shelf');
-    expect(record.config).toEqual({ ...input, arType: 'ar360' });
-  });
-
   it('画像トラッキングから切り替えたときは引き継がない', async () => {
     const record = projectRecord({ uploads: editUploads, config: itConfig });
     const outcome = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});

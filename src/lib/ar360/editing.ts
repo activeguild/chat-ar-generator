@@ -70,17 +70,11 @@ export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Confi
     arc: { type: 'arc', distance, width: 120 },
     front: { type: 'front', distance },
     scatter: { type: 'scatter', distance, seed: 1 },
-    shelf: { type: 'shelf', distance },
   };
   return {
     ...config,
     layout: layouts[type],
-    objects: config.objects.map(({ azimuth: _a, distance: _d, ...rest }) => {
-      // 棚は段の高さで並べる。「個別に指定」を通ると全部に前の型の高さが書かれていて、残すと段に並ばず重なる（決定 213）
-      if (type !== 'shelf') return rest;
-      const { height: _h, ...withoutHeight } = rest;
-      return withoutHeight;
-    }),
+    objects: config.objects.map(({ azimuth: _a, distance: _d, ...rest }) => rest),
   };
 }
 

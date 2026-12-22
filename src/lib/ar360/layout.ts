@@ -6,13 +6,6 @@ type Layout = Ar360Config['layout'];
 type ObjectSpec = Ar360Config['objects'][number];
 
 const FRONT_WIDTH = 60;
-// 棚（決定 211）: 1 段の個数、隣との間（m。弦の長さ。回る物の幅およそ 1.3 m とラベルの幅 1.3 m が隣と重ならない）、
-// 段の間（m。下の段のラベルの上端（物の中心から 1.25 m）が、上の段のいちばん大きい形（回ると半径 0.65 m）に、
-// 上下の揺れ（±0.15 m。物ごとに位相が違う）を足しても重ならない）、段が 1 つ増えるごとに全体を上げる高さ（m。下の段が床に沈まない）
-const SHELF_COLUMNS = 4;
-const SHELF_SPACING = 1.6;
-const SHELF_ROW_HEIGHT = 2.3;
-const SHELF_LIFT = 0.35;
 const MANUAL_FALLBACK_DISTANCE = 5;
 
 const wrap = (deg: number) => ((deg % 360) + 360) % 360;
@@ -71,26 +64,6 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
     case 'front': {
       const width = layout.type === 'arc' ? layout.width : FRONT_WIDTH;
       base = spread(n, width).map((azimuth) => ({ azimuth, distance: layout.distance, height: 0 }));
-      break;
-    }
-    case 'shelf': {
-      const rows = Math.ceil(n / SHELF_COLUMNS);
-      base = objects.map((_, i) => {
-        const row = Math.floor(i / SHELF_COLUMNS);
-        const inRow = Math.min(SHELF_COLUMNS, n - row * SHELF_COLUMNS);
-        // 同じ距離の弧に置く（平らな棚にすると、近い内側の列のラベルが大きく写り、距離が近いときに隣へ重なる）。
-        // 隣との弦が SHELF_SPACING になる方角の間隔。距離は 1 m 以上なので asin の中は 1 未満。
-        // 4 個で一周に等間隔（90 度）より広げると、両端が背中側で近づいて重なるので、90 度までにする（距離 1.13 m 未満）
-        const gap = Math.min(Math.PI / 2, 2 * Math.asin(SHELF_SPACING / 2 / layout.distance));
-        const column = (i % SHELF_COLUMNS) - (inRow - 1) / 2;
-        // 0.1 m 単位の整数で計算してから丸める（2.3 − 0.35 を小数で計算すると 1.9499… になり、1.9 に丸まる）
-        const tenths = (rows - 1 - row) * SHELF_ROW_HEIGHT * 10 - (rows - 1) * SHELF_LIFT * 10;
-        return {
-          azimuth: wrap((column * gap * 180) / Math.PI),
-          distance: layout.distance,
-          height: Math.round(tenths) / 10,
-        };
-      });
       break;
     }
     case 'scatter': {

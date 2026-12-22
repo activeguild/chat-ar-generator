@@ -131,18 +131,6 @@ describe('parseAr360Config', () => {
     ['種 1000000', { layout: { type: 'scatter', distance: 5, seed: 1000000 } }, false],
     ['種 -1', { layout: { type: 'scatter', distance: 5, seed: -1 } }, false],
     ['種 1.5', { layout: { type: 'scatter', distance: 5, seed: 1.5 } }, false],
-    ['棚', { layout: { type: 'shelf', distance: 5 } }, true],
-    ['棚の距離 1', { layout: { type: 'shelf', distance: 1 } }, true],
-    ['棚の距離 20', { layout: { type: 'shelf', distance: 20 } }, true],
-    ['棚の距離 0.5', { layout: { type: 'shelf', distance: 0.5 } }, false],
-    ['棚の距離 25', { layout: { type: 'shelf', distance: 25 } }, false],
-    ['棚の距離なし', { layout: { type: 'shelf' } }, false],
-    ['棚に広がり', { layout: { type: 'shelf', distance: 5, width: 90 } }, false],
-    [
-      '棚で方角を書く',
-      { layout: { type: 'shelf', distance: 5 }, objects: [{ ...valid.objects[0], azimuth: 30 }] },
-      false,
-    ],
     ['知らない配置の型', { layout: { type: 'grid', distance: 5 } }, false],
     ['知らない項目 radius', { radius: 5 }, false],
     [
@@ -539,75 +527,6 @@ describe('プリセット（R24）', () => {
     const result = parseAr360Config({ ...valid, preset: 'portal' });
     expect(result.ok).toBe(false);
     expect(!result.ok && result.errors[0]).toMatch(/^preset: /);
-  });
-});
-
-describe('棚へ切り替えた書き出しの高さ（決定 214）', () => {
-  const manual: Ar360Config = {
-    ...valid,
-    layout: { type: 'manual' },
-    objects: [0, 1, 2, 3, 4].map((i) => ({
-      shape: 'box' as const,
-      color: '#FFFFFF',
-      label: '',
-      azimuth: i * 72,
-      distance: 5,
-      height: 0.73123 * i,
-    })),
-  };
-  // Claude が方角・距離だけを消して、前の高さを（丸めたり変えたりして）写したまま棚にした設定
-  const shelf = (heights: (number | undefined)[]): Ar360Config => ({
-    ...manual,
-    layout: { type: 'shelf', distance: 5 },
-    objects: heights.map((height) => ({
-      shape: 'box' as const,
-      color: '#FFFFFF',
-      label: '',
-      ...(height === undefined ? {} : { height }),
-    })),
-  });
-
-  it('棚でない設定から棚にしたら、高さをすべて外して段の高さで並べ、外した高さを伝える', () => {
-    const next = shelf([0, 0.73, 2, undefined]);
-    expect(keepOmitted(manual, next).objects.map((o) => o.height)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-    expect(keepOmitted(manual, next).objects[0]).toEqual({
-      shape: 'box',
-      color: '#FFFFFF',
-      label: '',
-    });
-    expect(keptNotice(manual, next)).toBe(
-      'layout を shelf に変えたので、高さ（objects.0.height・objects.1.height・objects.2.height）は外して、棚の段の高さで並べました。段と違う高さにしたいオブジェクトは、次の書き出しで height を書いてください。',
-    );
-    const ring = { ...manual, layout: { type: 'ring' as const, distance: 5 } };
-    expect(keepOmitted(ring, shelf([1])).objects[0]?.height).toBeUndefined();
-  });
-
-  it('前から棚なら、高さはそのまま残して伝えない', () => {
-    const before = shelf([0, 0, 0, 0, 0]);
-    const next = shelf([2, 0, 0, 0, 0]);
-    expect(keepOmitted(before, next)).toEqual(next);
-    expect(keptNotice(before, next)).toBe('');
-  });
-
-  it('ほかの型への切り替えでは高さを残す。棚でも高さが無ければ伝えない', () => {
-    const ring = { ...shelf([0, 0, 0, 0, 0]), layout: { type: 'ring' as const, distance: 5 } };
-    expect(keepOmitted(manual, ring)).toEqual(ring);
-    expect(keptNotice(manual, ring)).toBe('');
-    const fresh = shelf([undefined, undefined]);
-    expect(keepOmitted(manual, fresh)).toEqual(fresh);
-    expect(keptNotice(manual, fresh)).toBe('');
-  });
-
-  it('前の値を残した項目の後に続けて伝える', () => {
-    const previous = { ...manual, preset: 'seasonal' as const };
-    expect(keptNotice(previous, shelf([0]))).toBe(
-      'preset（seasonal）は書かれていなかったので、前の値を残しました。layout を shelf に変えたので、高さ（objects.0.height）は外して、棚の段の高さで並べました。段と違う高さにしたいオブジェクトは、次の書き出しで height を書いてください。',
-    );
   });
 });
 

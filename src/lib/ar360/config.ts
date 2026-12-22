@@ -65,7 +65,6 @@ const Layout = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('front'), distance: z.number().min(1).max(20) }).strict(),
-  z.object({ type: z.literal('shelf'), distance: z.number().min(1).max(20) }).strict(),
   z
     .object({
       type: z.literal('scatter'),
@@ -342,16 +341,6 @@ function carriedCompletion(previous: Ar360Config, next: Ar360Config): Completion
 type ProceduralBackground = z.infer<typeof ProceduralBackground>;
 
 /**
- * 棚へ切り替えた書き出しで外す高さの番号（決定 214）。編集画面で棚を選んだとき（決定 213）と同じく全部外す。
- * 「個別に指定」は全部のオブジェクトに高さを持ち、Claude が写したまま（丸めたり、物を消して番号がずれたりして）棚にすると
- * 段に並ばず重なる。前の値と比べて写したものだけを選ぶと、丸めや番号のずれで見落とす
- */
-function shelfDroppedHeights(previous: Ar360Config, next: Ar360Config): number[] {
-  if (next.layout.type !== 'shelf' || previous.layout.type === 'shelf') return [];
-  return next.objects.flatMap((object, i) => (object.height === undefined ? [] : [i]));
-}
-
-/**
  * 書き忘れた雲を前から引き継いだ背景（引き継がなければ undefined）。前も次も自動生成の背景のときだけ
  * （画像の背景には雲を書けず、画像から自動生成に変えたときは前に雲が無い。決定 194）
  */
@@ -368,7 +357,6 @@ function withCarriedClouds(
 
 /**
  * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・クリアのメッセージ・雲を省いていたら前の値を残す（決定 121・156・164・194）。
- * 棚へ切り替えたときは、高さを外す（決定 214）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -391,17 +379,6 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   const background = withCarriedClouds(previous, next);
   if (background !== undefined) kept = { ...kept, background };
-  const heightsDropped = shelfDroppedHeights(previous, next);
-  if (heightsDropped.length > 0) {
-    kept = {
-      ...kept,
-      objects: kept.objects.map((object, i) => {
-        if (!heightsDropped.includes(i)) return object;
-        const { height: _height, ...rest } = object;
-        return rest;
-      }),
-    };
-  }
   return kept;
 }
 
@@ -438,12 +415,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     before.type !== 'none'
       ? `preset を変えたので、書かれていなかった features.ambient（${before.type}）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。`
       : '';
-  const heightsDropped = shelfDroppedHeights(previous, next);
-  const shelf =
-    heightsDropped.length > 0
-      ? `layout を shelf に変えたので、高さ（${heightsDropped.map((i) => `objects.${i}.height`).join('・')}）は外して、棚の段の高さで並べました。段と違う高さにしたいオブジェクトは、次の書き出しで height を書いてください。`
-      : '';
-  if (kept.length === 0) return `${dropped}${shelf}`;
+  if (kept.length === 0) return dropped;
   const howToRemove = [
     ambientKept
       ? '周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。'
@@ -454,5 +426,5 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     cloudsKept ? '雲を消すときは background.clouds に { "amount": "none" } を書いてください。' : '',
   ].join('');
-  return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}${shelf}`;
+  return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

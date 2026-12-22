@@ -320,11 +320,11 @@ describe('TOOLS', () => {
             layout: {
               type: 'object',
               description:
-                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ shelf（正面に棚のように段で並べる。1 段 4 個まで、上の段から詰める。間は大きさ 1 の物とラベルが重ならない幅で、scale を 1 より大きくすると隣や上の段に重なることがある）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
               properties: {
                 type: {
                   type: 'string',
-                  enum: ['ring', 'arc', 'front', 'scatter', 'shelf', 'manual'],
+                  enum: ['ring', 'arc', 'front', 'scatter', 'manual'],
                 },
                 distance: { type: 'number' },
                 width: { type: 'number' },
@@ -622,18 +622,12 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain(
       '自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）',
     );
-    // 雨・虹・棚を提案してよい場面（決定 206・207・212）
+    // 雨・虹を提案してよい場面（決定 206・207）
     expect(SYSTEM_PROMPT).toContain(
       'ユーザーが雨・梅雨・雨上がりを話したときは、周囲の演出の雨（rain）を提案してよい',
     );
     expect(SYSTEM_PROMPT).toContain(
       '雨上がり・晴れた昼の空・お祝いの体験なら、自動生成の背景の celestial に虹（rainbow）を提案してよい',
-    );
-    expect(SYSTEM_PROMPT).toContain(
-      '商品や作品をいくつも正面に並べて見せたい話なら、並べ方に棚（shelf）を提案してよい',
-    );
-    expect(SYSTEM_PROMPT).toContain(
-      'オブジェクトの並べ方（周りを一周・正面に弧・正面に集める・ばらばら・棚のように段に並べる・1 つずつ場所を決める。',
     );
   });
 

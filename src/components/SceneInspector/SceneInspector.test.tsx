@@ -150,7 +150,6 @@ describe('SceneInspector', () => {
       '正面に弧',
       '正面に集める',
       'ばらばら',
-      '棚',
       '個別に指定',
     ]);
     fireEvent.change(within(group).getByLabelText('距離（1〜20 m）'), { target: { value: '8' } });
@@ -165,13 +164,6 @@ describe('SceneInspector', () => {
       target: { value: '42' },
     });
     expect(latest.layout).toEqual({ type: 'scatter', distance: 8, seed: 42 });
-    expect(within(group).queryByLabelText('広がり（30〜330 度）')).toBeNull();
-    // 棚は距離だけを持ち、いまの距離を引き継ぐ（決定 213）
-    await userEvent.selectOptions(kind, 'shelf');
-    expect(latest.layout).toEqual({ type: 'shelf', distance: 8 });
-    expect(latest.objects.every((o) => o.height === undefined)).toBe(true);
-    expect(within(group).getByLabelText('距離（1〜20 m）')).toHaveValue(8);
-    expect(within(group).queryByLabelText('ばらつきの種（0〜999999）')).toBeNull();
     expect(within(group).queryByLabelText('広がり（30〜330 度）')).toBeNull();
     await userEvent.selectOptions(kind, 'manual');
     expect(latest.layout).toEqual({ type: 'manual' });
