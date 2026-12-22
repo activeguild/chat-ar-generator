@@ -2,7 +2,7 @@
 
 - 状態: 確定
 - 依頼: 2026-12-22・定期実行（プロダクト改善の日次開発）
-- 関連 PR: （作成後に追記）
+- 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/86
 
 ## 背景・目的
 
@@ -61,4 +61,4 @@
 
 ## 変更履歴
 
-- 2026-12-22 作成（定期実行の日次改善）
+- 2026-12-22 作成（activeguild/chat-ar-generator#86）
