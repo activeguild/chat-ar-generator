@@ -486,6 +486,13 @@ describe('PartsInspector', () => {
     expect(latest.features.ambient).toMatchObject({ type: 'snow', amount: 'normal' });
     fireEvent.change(screen.getByLabelText('色 1'), { target: { value: '#GG' } });
     expect(screen.getByLabelText('色 1')).toHaveAttribute('aria-invalid', 'true');
+    // 足した種類も 360 度と同じく選べ、その種類の既定の色から始まる
+    await userEvent.selectOptions(screen.getByLabelText('周囲の演出'), 'ハート');
+    expect(latest.features.ambient).toEqual({
+      type: 'hearts',
+      colors: ['#FF5C8A', '#FF9EBB'],
+      amount: 'normal',
+    });
   });
 
   it('体験中の UI: 音のボタンの位置を直せ、音の出る部品が無いのに出すと理由を出す', async () => {

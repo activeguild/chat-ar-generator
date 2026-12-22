@@ -284,5 +284,7 @@ describe('presetGuide', () => {
     expect(guide).toContain(
       '季節を聞き、冬は snow・春は petals・夏は bubbles・秋は leaves・季節を決めないときは sparkle にする',
     );
+    expect(guide).toContain('行事は季節に読み替える（クリスマスは冬）');
+    expect(guide).toContain('雪・桜・シャボン玉・落ち葉などが周りを満たす');
   });
 });
