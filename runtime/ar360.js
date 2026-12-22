@@ -50,24 +50,23 @@ export function entranceScale(seconds) {
 // 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
 const STRAY_TAP_MS = 600;
 
-/** 画面が切り替わった直後に届いた、切り替わる前の画面へのタップの続きか。changedAt は切り替わった時刻（まだなら null）、
- * at は押し始めた時刻。切り替わるずっと前の時刻は、離したことが届かずに残った古い記録（⌘ と一緒に押したキーなど）
- * なので、続きとみなさない（みなすと、読み上げの機能からの click をいつまでも捨てる） */
+/** 画面が切り替わった直後に届いた、切り替わる前の画面へのタップの続きか。changedAt は切り替わった時刻（まだなら null） */
 export function isStrayTap(changedAt, at) {
-  return changedAt !== null && Math.abs(at - changedAt) < STRAY_TAP_MS;
+  return changedAt !== null && at - changedAt < STRAY_TAP_MS;
 }
 
 // 離してから click が届くまでの長さの上限（ミリ秒）。これより後の click は別の操作とみなす
 const CLICK_DELAY_MS = 300;
 
 /**
- * click の、押し始めた時刻。押したまま離すのが遅れても、続けて押した分だと分かるように。
- * press は最後に押した指・キー（{ at, endedAt }。離していなければ endedAt は null）。
- * ドラッグのように click にならなかった操作や、押し始めの届かない click（読み上げの機能など）では、いまの時刻にする
+ * click の、押し始めた時刻。指・マウスの click は離したときに届くので、押したまま離すのが遅れても、続けて押した分だと
+ * 分かるようにする。press は最後に押した指（{ at, endedAt }。離していなければ endedAt は null）。
+ * キーの click と、押した指の分からない click（読み上げの機能など）では、click の時刻にする
  */
-export function pressTime(press, now) {
-  const own = press !== null && (press.endedAt === null || now - press.endedAt < CLICK_DELAY_MS);
-  return own ? press.at : now;
+export function pressTime(click, press) {
+  const now = click.timeStamp;
+  if (click.detail === 0 || press === null || press.endedAt === null) return now;
+  return now - press.endedAt < CLICK_DELAY_MS ? press.at : now;
 }
 
 const GEOMETRIES = {
@@ -1160,33 +1159,34 @@ export function startAr360(THREE, config) {
     on('doneReplay', 'click', replay);
     // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
     // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
-    let press = null; // 最後に押した指・キー { id, at, endedAt }
-    const pressStart = (id, at) => {
-      press = { id, at, endedAt: null };
-    };
-    const pressEnd = (id, at) => {
-      if (press?.id === id && press.endedAt === null) press.endedAt = at;
-    };
-    window.addEventListener('pointerdown', (e) => pressStart(e.pointerId, e.timeStamp), true);
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      window.addEventListener(type, (e) => pressEnd(e.pointerId, e.timeStamp), true);
-    }
+    let press = null; // 最後に押した指 { id, at, endedAt }
     window.addEventListener(
-      'keydown',
+      'pointerdown',
       (e) => {
-        if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) pressStart(e.key, e.timeStamp);
+        press = { id: e.pointerId, at: e.timeStamp, endedAt: null };
       },
       true,
     );
-    window.addEventListener('keyup', (e) => pressEnd(e.key, e.timeStamp), true);
-    // 押したままほかの窓に移ると、離したことが届かない
-    window.addEventListener('blur', () => {
-      press = null;
-    });
+    window.addEventListener(
+      'pointerup',
+      (e) => {
+        if (press?.id === e.pointerId) press.endedAt = e.timeStamp;
+      },
+      true,
+    );
+    // Enter を押したままにすると、押したボタンの click がくり返し届く。カードが出入りするとフォーカスが移り、
+    // 続きの click が移った先のボタンに当たるので、くり返しの分は働かせない
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.repeat && e.key === 'Enter') e.preventDefault();
+      },
+      true,
+    );
     window.addEventListener(
       'click',
       (e) => {
-        const at = pressTime(press, e.timeStamp);
+        const at = pressTime(e, press);
         const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, at);
         if (!justOpened && !isStrayTap(doneClosedAt, at)) return;
         e.preventDefault();
