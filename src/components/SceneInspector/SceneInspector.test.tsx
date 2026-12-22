@@ -406,11 +406,10 @@ describe('SceneInspector', () => {
     expect(caption()).toBeNull();
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'bottom');
     expect(caption()).toHaveValue('');
+    // 撮影ボタンのすぐ次の欄
+    const fields = [...ui().querySelectorAll('select, input')];
     const button = within(ui()).getByLabelText('撮影ボタン');
-    const reticle = within(ui()).getByRole('checkbox', { name: '照準を出す' });
-    const following = Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(button.compareDocumentPosition(caption() as Node) & following).toBeTruthy();
-    expect((caption() as Node).compareDocumentPosition(reticle) & following).toBeTruthy();
+    expect(fields[fields.indexOf(button) + 1]).toBe(caption());
 
     await userEvent.type(caption() as HTMLElement, '#春フェス');
     expect(latest.ui.photoCaption).toBe('#春フェス');

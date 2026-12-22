@@ -158,8 +158,11 @@ describe('setConfig（set_ar_config）', () => {
     expect(record.config).toMatchObject({ ui: { photo: 'bottom', photoCaption: '#春フェス' } });
   });
 
-  it('撮影ボタンが前にも無ければ、写真の文字だけの書き出しは断る', async () => {
-    const record = projectRecord({ uploads: editUploads, config: editConfig });
+  it.each([
+    ['無い', editConfig.ui],
+    ['none', { ...editConfig.ui, photo: 'none' as const }],
+  ])('前の撮影ボタンが %s なら、写真の文字だけの書き出しは断る', async (_name, ui) => {
+    const record = projectRecord({ uploads: editUploads, config: { ...editConfig, ui } });
     const input = { ...editConfig, ui: { ...editConfig.ui, photoCaption: '#春フェス' } };
     const outcome = await setConfig(record, SET_AR_CONFIG, input, async () => {});
     expect(outcome).toEqual({

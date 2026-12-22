@@ -110,6 +110,8 @@ describe('TOOLS', () => {
     expect(tool?.description).toContain('写真の文字を消すときは ui.photoCaption に ""');
     // 道具の項目ごとの説明は Claude Code の経路に届かないので、指示にも書く
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の文字（ui.photoCaption'));
+    expect(line).toContain('撮影ボタンを出すときは');
+    expect(line).toContain('入れるかも聞く');
     expect(line).toContain('30 文字まで');
     expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
   });

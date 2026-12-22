@@ -526,6 +526,18 @@ describe('projectService', () => {
       expect(bad.ok).toBe(false);
       expect(!bad.ok && bad.status).toBe(400);
       expect(!bad.ok && bad.error).toMatch(/^設定に誤りがあります:\ntitle: /);
+      // 省いた撮影ボタンを前の値で補うのは Claude の書き出しだけ。手で直した設定は送られたとおりに確かめる
+      const caption = await service.edit(id, {
+        target: 'scene',
+        baseVersion: 1,
+        config: { ...edited, ui: { ...edited.ui, photo: undefined, photoCaption: 'あ' } },
+      });
+      expect(caption).toMatchObject({
+        ok: false,
+        error: expect.stringContaining(
+          'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
+        ),
+      });
       const missing = await service.edit(id, {
         target: 'scene',
         baseVersion: 1,
