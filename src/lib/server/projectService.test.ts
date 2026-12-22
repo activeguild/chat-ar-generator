@@ -610,6 +610,7 @@ describe('projectService', () => {
       'shapes.js',
       'three.core.js',
       'three.module.js',
+      'wake-lock.js',
     ]);
     expect(await readFile(join(service.outputDir(id), 'image-1.png'))).toEqual(image);
   });
@@ -647,6 +648,7 @@ describe('projectService', () => {
       'shapes.js',
       'three.core.js',
       'three.module.js',
+      'wake-lock.js',
     ]);
   });
 

@@ -27,6 +27,7 @@ beforeEach(async () => {
     'ar360.css',
     'ambient.js',
     'shapes.js',
+    'wake-lock.js',
   ]) {
     await writeFile(join(dirs.runtimeDir, name), name);
   }
@@ -73,6 +74,7 @@ describe('publishImageTracking', () => {
       'three.core.js',
       'three.module.js',
       'video-1.mp4',
+      'wake-lock.js',
       'xr-tracking.js',
       'xr.js',
     ]);

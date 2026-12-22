@@ -65,6 +65,8 @@ pnpm dev:https
 
 ### 作れるもの
 
+どの AR も、体験が始まるとスマホの画面が自動で暗くならず、ロックもされない（設定は無く、いつも働く。HTTPS のページで、Android の Chrome 84 / iOS の Safari 18.4 以降。電池の残りが少ないときは端末の判断が優先される）。
+
 #### 360 度 AR
 
 - 背景: 方向性から自動生成（空・星・太陽や月や虹・雲・山並み・地面。雲は量と色を選べる。山並みと地面の代わりに、水平線まで続く海にもできる。太陽・月の光が海に映る。山並みの代わりに、窓に明かりの付いたビルの街並みにもできる。海と組み合わせると港の夜景になる）、またはチャット欄の「画像を添付」から送った 360 度画像（JPEG / PNG、10 MB 以下、8192×4096 画素以下、横:縦 2:1）。アップロードした画像はそれぞれ別の名前で保存し、Claude が用途を確かめて書き出したときだけ使う
@@ -93,7 +95,7 @@ Claude の使用量: チャット画面の見出しの下に、そのプロジ�
 
 参照している AR のプロジェクト（`activeguild/360ar` など）から取り込んでいるのは three.js で描画する中核技術だけで、LP や画面の配置は取り込まない。どれもチャットでユーザーの選んだ内容から Claude が提案して決める。
 
-生成したページは `output/<プロジェクト ID>/` に書き出され、そのフォルダだけで動く（three.js・画像トラッキングのエンジンも同じフォルダに入る）。プレビューの下の「ZIP でダウンロード」のボタンで、このフォルダを 1 つの ZIP（`ar-<ID>.zip`。直下に `index.html`）にして持ち出せる。ZIP には置き方の説明（`README.txt`。HTTPS が要る・直接開いても動かない、など）も入る。自分の Web サーバーやホスティングに置けばそのまま動く（カメラ・センサーは HTTPS が要る。ファイルを直接開くと ES モジュールが読めず動かない）。仕様は `docs/specs/ar360-chat-generator.md`・`docs/specs/ar360-object-glow.md`・`docs/specs/ar360-object-orbit.md`・`docs/specs/ar360-object-entrance.md`・`docs/specs/ar360-spiral-layout.md`・`docs/specs/animal-shapes.md`・`docs/specs/balloon-shape.md`・`docs/specs/gift-shape.md`・`docs/specs/christmas-tree-shape.md`・`docs/specs/daruma-shape.md`・`docs/specs/sea-background.md`・`docs/specs/city-background.md`・`docs/specs/find-game-found-mark.md`・`docs/specs/find-game-replay.md`・`docs/specs/photo-caption.md`・`docs/specs/image-tracking-ar.md`・`docs/specs/ar-zip-download.md`。
+生成したページは `output/<プロジェクト ID>/` に書き出され、そのフォルダだけで動く（three.js・画像トラッキングのエンジンも同じフォルダに入る）。プレビューの下の「ZIP でダウンロード」のボタンで、このフォルダを 1 つの ZIP（`ar-<ID>.zip`。直下に `index.html`）にして持ち出せる。ZIP には置き方の説明（`README.txt`。HTTPS が要る・直接開いても動かない、など）も入る。自分の Web サーバーやホスティングに置けばそのまま動く（カメラ・センサーは HTTPS が要る。ファイルを直接開くと ES モジュールが読めず動かない）。仕様は `docs/specs/ar360-chat-generator.md`・`docs/specs/ar360-object-glow.md`・`docs/specs/ar360-object-orbit.md`・`docs/specs/ar360-object-entrance.md`・`docs/specs/ar360-spiral-layout.md`・`docs/specs/animal-shapes.md`・`docs/specs/balloon-shape.md`・`docs/specs/gift-shape.md`・`docs/specs/christmas-tree-shape.md`・`docs/specs/daruma-shape.md`・`docs/specs/sea-background.md`・`docs/specs/city-background.md`・`docs/specs/ar-keep-screen-awake.md`・`docs/specs/find-game-found-mark.md`・`docs/specs/find-game-replay.md`・`docs/specs/photo-caption.md`・`docs/specs/image-tracking-ar.md`・`docs/specs/ar-zip-download.md`。
 
 | コマンド                               | 内容                                                                                            |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -111,7 +113,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・wake-lock.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（いまは雛形）

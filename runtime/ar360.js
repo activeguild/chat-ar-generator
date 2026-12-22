@@ -14,6 +14,7 @@ import {
   glowHalo,
   spinShape,
 } from './shapes.js';
+import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
 const BASE_FOV = 60; // スマホカメラの縦画角に近い値
@@ -1925,6 +1926,7 @@ export function startAr360(THREE, config) {
     const btn = $('go');
     btn.disabled = true;
     initAudio(); // 音はボタン操作の直後に準備する必要がある
+    keepScreenAwake(); // 画面を点けたままにするのも、許可の答えを待つ前に頼む
 
     // iPhone はボタン操作の直後にセンサーの許可を求める必要がある（カメラより先に）
     let sensorAllowed = true;
