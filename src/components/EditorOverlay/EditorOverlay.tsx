@@ -66,6 +66,13 @@ const NOTHING: Selection = { block: null, scene: null, part: null };
 
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
+/** 中央のページ（キャンバス・3D ビュー）のいまの中身と、そこにフォーカスがあるか */
+function middlePage(columns: HTMLElement | null) {
+  const frame = columns?.querySelector('iframe');
+  if (!frame) return null;
+  return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
+}
+
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
   projectId,
@@ -123,11 +130,16 @@ export function EditorOverlay({
   const changed = !sameConfig(draft, original);
   // 確かめている間に元に戻して、捨てるものが無くなった
   if (asking && !changed) setAsking(false);
+  const overlay = useRef<HTMLDivElement>(null);
+  const columns = useRef<HTMLDivElement>(null);
+  /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
+  const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
+  const keepsFocus = useRef(false);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
-  const change = useCallback(
-    (next: ArConfig) => dispatch({ type: 'change', config: next, at: performance.now() }),
-    [],
-  );
+  const change = useCallback((next: ArConfig) => {
+    pageBefore.current = middlePage(columns.current);
+    dispatch({ type: 'change', config: next, at: performance.now() });
+  }, []);
   const select = useCallback(
     (selected: Partial<Selection>) =>
       dispatch({ type: 'select', selection: { ...NOTHING, ...selected } }),
@@ -137,12 +149,12 @@ export function EditorOverlay({
   const setScene = useCallback((next: SceneSelection | null) => select({ scene: next }), [select]);
   const setPart = useCallback((next: PartsSelection | null) => select({ part: next }), [select]);
 
-  const overlay = useRef<HTMLDivElement>(null);
-  const columns = useRef<HTMLDivElement>(null);
   const editable = wide && !uploading && !hidden;
   const step = (type: 'undo' | 'redo') => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
-    if (editable) flushSync(() => dispatch({ type }));
+    if (!editable) return;
+    pageBefore.current = middlePage(columns.current);
+    flushSync(() => dispatch({ type }));
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
@@ -161,23 +173,14 @@ export function EditorOverlay({
     else step(type);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
-  const pageRef = useRef<{ draft: ArConfig; frame: HTMLIFrameElement | null; srcdoc?: string }>({
-    draft,
-    frame: null,
-  });
-  const keepsFocus = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
   useLayoutEffect(() => {
-    const last = pageRef.current;
-    const frame = columns.current?.querySelector('iframe') ?? null;
-    pageRef.current = { draft, frame, srcdoc: frame?.srcdoc };
-    if (last.draft === draft || last.frame === null || frame === null) return;
-    if (last.frame === frame && last.srcdoc === frame.srcdoc) return;
-    // iframe ごと入れ替わったときは、フォーカスは body に外れている
-    const active = document.activeElement;
-    if (active !== frame && active !== document.body) return;
+    const last = pageBefore.current;
+    const frame = columns.current?.querySelector('iframe');
+    if (!last?.focused || (frame === last.frame && frame.srcdoc === last.srcdoc)) return;
     keepsFocus.current = true;
     (overlay.current as HTMLDivElement).focus();
-  });
+  }, [draft]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
   const latest = useRef({ onKey, step });
   latest.current = { onKey, step };

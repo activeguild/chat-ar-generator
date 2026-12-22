@@ -508,6 +508,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     post({ type: 'text', index: 0, text: '星' });
     wait(2000);
     post({ type: 'text', index: 0, text: '星空' });
+    frame().focus();
     const event = pressInFrame(CTRL_Z);
     expect(event.defaultPrevented).toBe(true);
     expect(shown().lp.blocks[0].text).toBe('星');
@@ -562,6 +563,35 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByRole('button', { name: '5. 球' })).toBeInTheDocument();
     press(window, CTRL_SHIFT_Z);
     expect(screen.queryByRole('button', { name: '6. 球' })).toBeNull();
+  });
+
+  it('アップロードを待つ間に幅が狭くなっても、終わったら欄に入り、幅を戻すと元に戻せる', async () => {
+    const media = stubMatchMedia(true);
+    let finish = (_: unknown) => {};
+    const onUploadMedia = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }) as never,
+    );
+    const videos = ['video-1.mp4', 'video-2.mp4'].map((file) => ({
+      file,
+      kind: 'video' as const,
+      bytes: 1,
+      seconds: 5,
+    }));
+    setup({ config: itConfig, target: 'scene', media: videos, onUploadMedia });
+    await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
+    await userEvent.upload(
+      screen.getByLabelText('動画をアップロード'),
+      new File(['x'], 'a.mp4', { type: 'video/mp4' }),
+    );
+    media.set(false);
+    await act(async () => finish(videos[1]));
+    media.set(true);
+    expect(screen.getByLabelText('動画')).toHaveValue('video-2.mp4');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('動画')).toHaveValue('video-1.mp4');
   });
 
   it('幅 768px 未満ではボタンを出さず、キーも働かない。幅を戻すと続けられる', async () => {
@@ -624,6 +654,33 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     rerender(<EditorOverlay {...props} hidden />);
     deliver({ source: 'editor-overlay', type: 'undo' });
     expect(screen.getByLabelText('揃え')).toHaveValue('left');
+  });
+
+  it('体験の視点からグリッドに切り替えて動かしても、フォーカスは移さない（W・E・R を続けて使える）', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    post({ type: 'move', index: 0, azimuth: 90, height: 1 });
+    await userEvent.click(screen.getByRole('button', { name: 'グリッド' }));
+    frame().focus();
+    post({
+      type: 'transform',
+      index: 0,
+      position: { x: 3, y: 0, z: -3 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: 1,
+    });
+    expect(frame()).toHaveFocus();
+  });
+
+  it('中央の外で直して組み直したら、フォーカスを中央へ移さない', () => {
+    stubMatchMedia(true);
+    setup();
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.change(screen.getByLabelText('揃え'), { target: { value: 'left' } });
+    expect(document.body).toHaveFocus();
+    post({ type: 'opened' });
+    expect(frame()).not.toHaveFocus();
   });
 
   it('体験の視点で動かして組み直す間は、フォーカスを編集画面に預かり、開いたら返す', async () => {
