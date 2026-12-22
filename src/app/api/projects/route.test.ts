@@ -27,7 +27,7 @@ describe('/api/projects', () => {
 
     const list = await GET();
     expect(await list.json()).toEqual({
-      projects: [{ id: project.id, title: null, updatedAt: project.updatedAt }],
+      projects: [{ id: project.id, title: null, updatedAt: project.updatedAt, arType: null }],
     });
   });
 });

@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { ArConfigSchema } from '../ar/config.ts';
+import { type ArConfig, ArConfigSchema, isImageTracking } from '../ar/config.ts';
 import { IMAGE_FILE } from '../ar360/config.ts';
 import { AUDIO_FILE, VIDEO_FILE } from '../imageTracking/config.ts';
 import { validLabels } from './questionLabels.ts';
@@ -34,6 +34,12 @@ export type ProjectRecord = ProjectData & {
    */
   sendStart: SendStart | null;
 };
+
+/** 一覧に出す AR の種類。arType の無い古い設定は 360 度（arType を足す前は 360 度しか作れなかった） */
+function arTypeOf(config: ArConfig | null): ProjectSummary['arType'] {
+  if (config === null) return null;
+  return isImageTracking(config) ? 'imageTracking' : 'ar360';
+}
 
 const OptionsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
 
@@ -271,7 +277,12 @@ export function createProjectStore(root: string) {
       );
       return records
         .filter((r): r is ProjectRecord => r !== null)
-        .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))
+        .map(({ id, title, updatedAt, config }) => ({
+          id,
+          title,
+          updatedAt,
+          arType: arTypeOf(config),
+        }))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     },
 

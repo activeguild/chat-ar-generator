@@ -23,8 +23,8 @@ beforeEach(() => {
 describe('ProjectList', () => {
   it('新しい順の一覧を、タイトル（未定なら無題）と更新日時で出す', async () => {
     vi.mocked(fetchProjects).mockResolvedValue([
-      { id: 'b', title: '夜の森', updatedAt: '2026-12-04T03:00:00.000Z' },
-      { id: 'a', title: null, updatedAt: '2026-12-03T03:00:00.000Z' },
+      { id: 'b', title: '夜の森', updatedAt: '2026-12-04T03:00:00.000Z', arType: 'ar360' },
+      { id: 'a', title: null, updatedAt: '2026-12-03T03:00:00.000Z', arType: null },
     ]);
     render(<ProjectList />);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
@@ -33,11 +33,37 @@ describe('ProjectList', () => {
       ['夜の森', '/projects/b'],
       ['無題', '/projects/a'],
     ]);
-    const time = links[0]?.nextSibling as HTMLElement;
+    const time = links[0]?.closest('li')?.querySelector('time') as HTMLElement;
     expect(time).toHaveAttribute('dateTime', '2026-12-04T03:00:00.000Z');
     // 日付と時刻（分まで）を出す。時差があっても日付は 3 日か 4 日
     expect(time.textContent).toMatch(/^2026\/12\/0[34] \d{1,2}:\d{2}$/);
     expect(screen.queryByText('読み込み中…')).toBeNull();
+  });
+
+  it('各行のタイトルの横に AR の種類（設定が無ければヒアリング中）を出す（R9・決定 207）', async () => {
+    vi.mocked(fetchProjects).mockResolvedValue([
+      { id: 'c', title: '夜の森', updatedAt: '2026-12-04T03:00:00.000Z', arType: 'ar360' },
+      {
+        id: 'b',
+        title: 'ポスター',
+        updatedAt: '2026-12-03T03:00:00.000Z',
+        arType: 'imageTracking',
+      },
+      { id: 'a', title: null, updatedAt: '2026-12-02T03:00:00.000Z', arType: null },
+    ]);
+    render(<ProjectList />);
+    const items = await screen.findAllByRole('listitem');
+    expect(
+      items.map((item) => [
+        item.querySelector('a')?.textContent,
+        item.querySelector('a')?.nextElementSibling?.textContent,
+      ]),
+    ).toEqual([
+      ['夜の森', '360 度'],
+      ['ポスター', '画像トラッキング'],
+      ['無題', 'ヒアリング中'],
+    ]);
+    expect(screen.getByText('ヒアリング中')).toHaveClass('badge');
   });
 
   it('0 件なら案内を出す', async () => {

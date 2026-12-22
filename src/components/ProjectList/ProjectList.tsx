@@ -11,6 +11,13 @@ import styles from './ProjectList.module.scss';
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : '通信に失敗しました。もう一度お試しください';
 
+// 設定がまだ無い（書き出していない）ものは種類が決まっていない（決定 207）
+const AR_TYPE_LABELS: Record<NonNullable<ProjectSummary['arType']> | 'none', string> = {
+  ar360: '360 度',
+  imageTracking: '画像トラッキング',
+  none: 'ヒアリング中',
+};
+
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -68,7 +75,10 @@ export function ProjectList() {
         <ul className={styles.items}>
           {projects.map((project) => (
             <li key={project.id} className={styles.item}>
-              <Link href={`/projects/${project.id}`}>{project.title ?? '無題'}</Link>
+              <span className={styles.name}>
+                <Link href={`/projects/${project.id}`}>{project.title ?? '無題'}</Link>
+                <span className={styles.badge}>{AR_TYPE_LABELS[project.arType ?? 'none']}</span>
+              </span>
               <time className={styles.date} dateTime={project.updatedAt}>
                 {formatDate(project.updatedAt)}
               </time>

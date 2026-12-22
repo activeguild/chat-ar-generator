@@ -3,6 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { createProjectStore, isProjectId, ProjectUnreadableError, toData } from './store';
 
 let root: string;
@@ -383,9 +385,28 @@ describe('createProjectStore', () => {
     await store.save({ ...a, title: 'A' });
     vi.useRealTimers();
     expect(await store.list()).toEqual([
-      { id: a.id, title: 'A', updatedAt: '2026-12-04T03:00:00.000Z' },
-      { id: b.id, title: null, updatedAt: '2026-12-04T02:00:00.000Z' },
+      { id: a.id, title: 'A', updatedAt: '2026-12-04T03:00:00.000Z', arType: null },
+      { id: b.id, title: null, updatedAt: '2026-12-04T02:00:00.000Z', arType: null },
     ]);
+  });
+
+  it('一覧の AR の種類は保存した設定から決める（arType の無い古い設定は 360 度。決定 207）', async () => {
+    const store = createProjectStore(root);
+    const tracking = await store.save({ ...(await store.create('api')), config: itConfig });
+    const ar360 = await store.save({
+      ...(await store.create('api')),
+      config: { ...editConfig, arType: 'ar360' },
+    });
+    const legacy = await store.save({ ...(await store.create('api')), config: editConfig });
+    const draft = await store.create('api');
+    const types = new Map((await store.list()).map((p) => [p.id, p.arType]));
+    expect(editConfig).not.toHaveProperty('arType');
+    expect(Object.fromEntries(types)).toEqual({
+      [tracking.id]: 'imageTracking',
+      [ar360.id]: 'ar360',
+      [legacy.id]: 'ar360',
+      [draft.id]: null,
+    });
   });
 
   it('一覧の並びはフォルダの順ではなく更新日時で決める', async () => {

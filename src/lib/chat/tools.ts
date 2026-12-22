@@ -341,7 +341,7 @@ export const TOOLS: BetaTool[] = [
               rotation: {
                 type: 'object',
                 description:
-                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）',
+                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・flower・arrow は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）',
                 properties: {
                   x: { type: 'number' },
                   y: { type: 'number' },

@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import { PreviewPanel } from './PreviewPanel';
@@ -126,6 +126,100 @@ describe('PreviewPanel', () => {
     unmount();
     render(<PreviewPanel projectId="p1" version={0} share={starting} />);
     expect(screen.queryByText(/準備をしています/)).toBeNull();
+  });
+
+  describe('URL をコピー（R8・決定 208）', () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>();
+    const setClipboard = (value: unknown) =>
+      Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+    beforeEach(() => {
+      writeText.mockReset();
+      setClipboard({ writeText });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      setClipboard(undefined);
+      // タイマーの関数の監視を、偽のタイマーを戻す前に外す（後で外すと偽の setTimeout が残り、後のテストが止まる）
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+    const copyButton = () => screen.getByRole('button', { name: /URL をコピー|コピーしました/ });
+    const click = async () => {
+      await act(async () => {
+        fireEvent.click(copyButton());
+      });
+    };
+
+    it('押すと URL をクリップボードに書き、2 秒だけ「コピーしました」にする', async () => {
+      vi.useFakeTimers();
+      writeText.mockResolvedValue(undefined);
+      render(<PreviewPanel projectId="p1" version={1} share={share} />);
+      expect(copyButton()).toHaveTextContent('URL をコピー');
+      await click();
+      expect(writeText).toHaveBeenCalledWith(share.url);
+      expect(copyButton()).toHaveTextContent('コピーしました');
+      act(() => vi.advanceTimersByTime(1999));
+      expect(copyButton()).toHaveTextContent('コピーしました');
+      act(() => vi.advanceTimersByTime(1));
+      expect(copyButton()).toHaveTextContent('URL をコピー');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('コピーしました の間に閉じても、残ったタイマーで更新しない', async () => {
+      vi.useFakeTimers();
+      writeText.mockResolvedValue(undefined);
+      const set = vi.spyOn(globalThis, 'setTimeout');
+      const clear = vi.spyOn(globalThis, 'clearTimeout');
+      const { unmount } = render(<PreviewPanel projectId="p1" version={1} share={share} />);
+      await click();
+      const index = set.mock.calls.findIndex((call) => call[1] === 2000);
+      const timer = set.mock.results[index]?.value;
+      expect(timer).toBeDefined();
+      expect(clear).not.toHaveBeenCalledWith(timer);
+      unmount();
+      expect(clear).toHaveBeenCalledWith(timer);
+    });
+
+    it('書けなかったら案内を出して原因をログに出し、次にコピーできたら消す', async () => {
+      const cause = new Error('NotAllowedError');
+      writeText.mockRejectedValueOnce(cause).mockResolvedValueOnce(undefined);
+      render(<PreviewPanel projectId="p1" version={1} share={share} />);
+      await click();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'コピーできませんでした。URL を選んでコピーしてください',
+      );
+      expect(console.error).toHaveBeenCalledWith(cause);
+      expect(copyButton()).toBeEnabled();
+      expect(copyButton()).toHaveTextContent('URL をコピー');
+      await click();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(copyButton()).toHaveTextContent('コピーしました');
+    });
+
+    it('クリップボードが使えないブラウザでも同じ案内を出す', async () => {
+      setClipboard(undefined);
+      render(<PreviewPanel projectId="p1" version={1} share={share} />);
+      await click();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'コピーできませんでした。URL を選んでコピーしてください',
+      );
+      expect(console.error).toHaveBeenCalledWith(expect.any(Error));
+    });
+
+    it('URL が無いとき（準備中・公開できていない・書き出す前）は出さない', () => {
+      for (const [version, current] of [
+        [1, { status: 'starting' }],
+        [1, { status: 'unavailable', reason: 'x' }],
+        [0, share],
+        [1, null],
+      ] as const) {
+        const { unmount } = render(
+          <PreviewPanel projectId="p1" version={version} share={current} />,
+        );
+        expect(screen.queryByRole('button', { name: 'URL をコピー' })).toBeNull();
+        unmount();
+      }
+    });
   });
 
   it('公開できているときは理由を出さない', () => {
