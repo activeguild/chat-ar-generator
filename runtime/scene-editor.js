@@ -367,9 +367,10 @@ window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== window.origin) return;
   const data = event.data;
   if (data?.source !== 'ar360-editor-host') return;
-  // ドラッグの途中で元に戻した。掴んでいた番号が別の物を指すこともあるので、離すまで何も動かさない
+  // ドラッグの途中で元に戻した。掴んでいた番号が別の物を指すこともあるので、設定の位置に描き直し、離すまで何も動かさない
   if (data.type === 'release' && press !== null && press.index !== null) {
     press = { x: Number.POSITIVE_INFINITY, y: 0, index: null, moved: false };
+    build();
   }
   if (data.type !== 'state') return;
   state = data.state;
