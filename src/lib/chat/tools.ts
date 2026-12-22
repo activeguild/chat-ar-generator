@@ -150,7 +150,8 @@ const AMBIENT_SCHEMA = {
     type: {
       type: 'string',
       enum: ['none', ...AMBIENT_TYPES],
-      description: 'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき',
+      description:
+        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉',
     },
     colors: {
       type: 'array',

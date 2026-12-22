@@ -586,13 +586,16 @@ describe('周囲の演出（R25）', () => {
     features: { ...valid.features, ambient },
   });
 
-  it.each(['snow', 'petals', 'confetti', 'sparkle'])('種類 %s を受け付ける', (type) => {
-    const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
-    expect(parseAr360Config(withAmbient(ambient))).toEqual({
-      ok: true,
-      config: withAmbient(ambient),
-    });
-  });
+  it.each(['snow', 'petals', 'confetti', 'sparkle', 'bubbles', 'hearts', 'leaves'])(
+    '種類 %s を受け付ける',
+    (type) => {
+      const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
+      expect(parseAr360Config(withAmbient(ambient))).toEqual({
+        ok: true,
+        config: withAmbient(ambient),
+      });
+    },
+  );
 
   it('「なし」は色と量を持たない', () => {
     expect(parseAr360Config(withAmbient({ type: 'none' })).ok).toBe(true);

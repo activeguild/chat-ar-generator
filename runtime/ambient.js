@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -14,15 +14,31 @@ const COUNTS = {
   sparkle: { few: 120, normal: 240, many: 480 },
   petals: { few: 60, normal: 120, many: 240 },
   confetti: { few: 80, normal: 160, many: 320 },
+  bubbles: { few: 60, normal: 120, many: 240 },
+  hearts: { few: 50, normal: 100, many: 200 },
+  leaves: { few: 60, normal: 120, many: 240 },
 };
 
-// 種類ごとの動き。fall は落ちる速さ（m/秒）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
+// 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
 const MOTION = {
   snow: { fall: [0.5, 0.9], sway: 0.25, spin: 0 },
   sparkle: { fall: [-0.08, 0.08], sway: 0.4, spin: 0 },
   petals: { fall: [0.35, 0.65], sway: 0.5, spin: 1.6 },
   confetti: { fall: [0.9, 1.5], sway: 0.3, spin: 5 },
+  bubbles: { fall: [-0.45, -0.25], sway: 0.35, spin: 0 },
+  hearts: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
+  leaves: { fall: [0.4, 0.75], sway: 0.7, spin: 2.2 },
 };
+
+// 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
+const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3 };
+// 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
+// （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
+const GLOWING = ['sparkle'];
+// 縁のはっきりした形の点。点は番号の順に描かれ、色のまま重ねると奥の粒が手前の粒の上に描かれて見えるので、
+// 描くたびにカメラから遠い順に並べ替える（ぼかした丸の雪と、光らせるきらめきは順が違っても目立たない）。
+// 奥行きに書く（alphaTest）やり方は、縮小した画像や半透明の縁で奥の粒が欠けるので使わない
+const SORTED_POINTS = ['hearts', 'bubbles'];
 
 const between = (min, max) => min + Math.random() * (max - min);
 
@@ -45,6 +61,88 @@ function dotTexture(THREE) {
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+// シャボン玉: 縁が明るく中が透ける丸と、左上の小さな照り。
+// 縁の外側に暗めの線を引き、白に近い背景でも輪郭が分かるようにする（粒の色が掛かるので、色味は残る）
+function bubbleTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+  gr.addColorStop(0, 'rgba(255,255,255,0.05)');
+  gr.addColorStop(0.65, 'rgba(255,255,255,0.15)');
+  gr.addColorStop(0.85, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(0.93, 'rgba(120,120,120,0.85)');
+  gr.addColorStop(1, 'rgba(120,120,120,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath();
+  g.ellipse(22, 20, 6, 3.5, -Math.PI / 4, 0, Math.PI * 2);
+  g.fill();
+  return new THREE.CanvasTexture(c);
+}
+
+// ハート: くぼみが上・とがりが下（点は画面に正対するので、見上げても逆さにならない）
+function heartTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.moveTo(32, 56);
+  g.bezierCurveTo(26, 50, 4, 38, 4, 22);
+  g.bezierCurveTo(4, 12, 12, 6, 20, 6);
+  g.bezierCurveTo(26, 6, 30, 10, 32, 15);
+  g.bezierCurveTo(34, 10, 38, 6, 44, 6);
+  g.bezierCurveTo(52, 6, 60, 12, 60, 22);
+  g.bezierCurveTo(60, 38, 38, 50, 32, 56);
+  g.closePath();
+  g.fill();
+  return new THREE.CanvasTexture(c);
+}
+
+/** 点を描く直前に、そのカメラから遠い順に並べ替える（撮影・編集画面など、どのカメラで描いても正しい順になる） */
+function sortBeforeRender(THREE, points, count) {
+  const order = Array.from({ length: count }, (_, i) => i);
+  const index = new THREE.BufferAttribute(new Uint16Array(count), 1);
+  index.setUsage(THREE.DynamicDrawUsage);
+  points.geometry.setIndex(index);
+  const far = new Float32Array(count);
+  const eye = new THREE.Vector3();
+  points.onBeforeRender = (_renderer, _scene, camera) => {
+    // 点の位置は points の中の座標なので、カメラの位置も同じ座標に直して比べる
+    points.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld));
+    const pos = points.geometry.attributes.position.array;
+    for (let i = 0; i < count; i++) {
+      const dx = pos[i * 3] - eye.x;
+      const dy = pos[i * 3 + 1] - eye.y;
+      const dz = pos[i * 3 + 2] - eye.z;
+      far[i] = dx * dx + dy * dy + dz * dz;
+    }
+    order.sort((a, b) => far[b] - far[a]);
+    index.array.set(order);
+    index.needsUpdate = true;
+  };
+}
+
+const POINT_TEXTURES = {
+  snow: dotTexture,
+  sparkle: dotTexture,
+  bubbles: bubbleTexture,
+  hearts: heartTexture,
+};
+
+// 落ち葉: 先のとがった木の葉の形（長さ 0.3 m ほど。桜の花びらより大きい）
+function leafGeometry(THREE) {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.15);
+  s.quadraticCurveTo(0.14, -0.03, 0, 0.16);
+  s.quadraticCurveTo(-0.14, -0.03, 0, -0.15);
+  return new THREE.ShapeGeometry(s, 8);
 }
 
 /**
@@ -73,7 +171,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   }
   let time = 0;
 
-  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂う）
+  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハートは昇る）
   function wrap(i) {
     const j = i * 3;
     if (home[j + 1] >= BOTTOM && home[j + 1] <= TOP) return;
@@ -87,7 +185,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   // 粒は群の外側まで広がるので、群の大きさで画面外と判断して消さない
   group.frustumCulled = false;
 
-  if (type === 'snow' || type === 'sparkle') {
+  if (POINT_SIZES[type]) {
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -99,18 +197,18 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const texture = dotTexture(THREE);
+    const texture = POINT_TEXTURES[type](THREE);
     const material = new THREE.PointsMaterial({
-      size: type === 'snow' ? 0.22 : 0.26,
+      size: POINT_SIZES[type],
       map: texture,
       vertexColors: true,
       transparent: true,
       depthWrite: false,
-      // きらめきは重なると明るく光らせる。雪は白い背景でも見えるよう普通に重ねる
-      blending: type === 'sparkle' ? THREE.AdditiveBlending : THREE.NormalBlending,
+      blending: GLOWING.includes(type) ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     const points = new THREE.Points(geo, material);
     points.frustumCulled = false;
+    if (SORTED_POINTS.includes(type)) sortBeforeRender(THREE, points, count);
     group.add(points);
 
     return {
@@ -146,10 +244,16 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
     };
   }
 
-  // 桜・紙吹雪は向きのある薄い板を回しながら落とす（1 回の描画で全部を描く）
-  const shape =
-    type === 'petals' ? new THREE.CircleGeometry(0.12, 6) : new THREE.PlaneGeometry(0.16, 0.09);
-  if (type === 'petals') shape.scale(1, 0.6, 1); // 花びらの細長い形
+  // 桜・紙吹雪・落ち葉は向きのある薄い板を回しながら落とす（1 回の描画で全部を描く）
+  let shape;
+  if (type === 'petals') {
+    shape = new THREE.CircleGeometry(0.12, 6);
+    shape.scale(1, 0.6, 1); // 花びらの細長い形
+  } else if (type === 'leaves') {
+    shape = leafGeometry(THREE);
+  } else {
+    shape = new THREE.PlaneGeometry(0.16, 0.09);
+  }
   const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const mesh = new THREE.InstancedMesh(shape, material, count);
   mesh.frustumCulled = false;

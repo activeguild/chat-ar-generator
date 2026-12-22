@@ -106,7 +106,15 @@ export const PRESET_IDS = [
 export type PresetId = (typeof PRESET_IDS)[number];
 
 /** 周囲の演出（パーティクル。R25） */
-export const AMBIENT_TYPES = ['snow', 'petals', 'confetti', 'sparkle'] as const;
+export const AMBIENT_TYPES = [
+  'snow',
+  'petals',
+  'confetti',
+  'sparkle',
+  'bubbles',
+  'hearts',
+  'leaves',
+] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 
 export const Ambient = z.discriminatedUnion('type', [
