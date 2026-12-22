@@ -341,6 +341,12 @@ describe('parseAr360Config', () => {
       // 絵文字は 1 文字と数え、途中で切らない（片割れのサロゲートは Claude の API に断られる）
       const message = errors(withFeatures({ ambient: { type: '🌸'.repeat(50) } }))[0] ?? '';
       expect(message).toBe(`features.ambient.type: ${list}（"${'🌸'.repeat(39)}… は選べません）`);
+      // 国旗・家族のように複数の文字コードでできた絵文字も 1 文字と数える
+      for (const emoji of ['🇯🇵', '👨‍👩‍👧', '❤️']) {
+        expect(errors(withFeatures({ ambient: { type: emoji.repeat(50) } }))).toEqual([
+          `features.ambient.type: ${list}（"${emoji.repeat(39)}… は選べません）`,
+        ]);
+      }
     });
 
     it('種類を書かなかったら、必須であることと選べる値を示す（R1）', () => {

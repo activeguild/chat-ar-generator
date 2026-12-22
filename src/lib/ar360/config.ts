@@ -239,9 +239,11 @@ const quote = (value: unknown) => JSON.stringify(value);
 const choices = (values: readonly unknown[]) => values.map(quote).join('・');
 /** 受け取った値は長くても先頭だけ示す（とても長い値がそのまま誤りの文・編集画面の一覧に入らないように） */
 const MAX_RECEIVED = 40;
-// 文字は code point で数えて切る（UTF-16 で切ると絵文字の片割れが残り、Claude の API が受け付けない）
+// 文字は見た目の 1 文字（書記素）で数えて切る。UTF-16 で切ると絵文字の片割れが残り、Claude の API が受け付けない。
+// code point で切っても国旗・家族の絵文字（複数の code point）が途中で切れる
+const graphemes = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 const shown = (value: unknown) => {
-  const chars = Array.from(quote(value));
+  const chars = Array.from(graphemes.segment(quote(value)), (s) => s.segment);
   return chars.length > MAX_RECEIVED ? `${chars.slice(0, MAX_RECEIVED).join('')}…` : chars.join('');
 };
 const rejected = (received: unknown) => `（${shown(received)} は選べません）`;
