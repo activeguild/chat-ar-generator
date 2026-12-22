@@ -23,6 +23,7 @@ export const OBJECT_SHAPES = [
   // 上下のある立体（自転は縦の軸だけ。runtime/shapes.js）
   'balloon',
   'gift',
+  'christmasTree',
 ] as const;
 
 /** 色の形（#RRGGBB） */

@@ -115,6 +115,23 @@ describe('TOOLS', () => {
     );
   });
 
+  it('360 度・画像トラッキングの進め方に、クリスマスツリーの使いどころと見え方の注意を含む（christmas-tree-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に christmasTree（星と飾り玉の付いたクリスマスツリー）がある');
+    expect(ar360).toContain('クリスマス・冬のイベント');
+    expect(ar360).toContain('color を緑（#1E8E3E）にすると定番の見た目になる');
+    expect(ar360).toContain('枝葉の色（color）に合わせて金か赤に自動で決まり、選べない');
+    expect(ar360).toContain('飾りの無い木（森・桜など）の代わりには使わない');
+    expect(ar360).toContain(
+      '新しく置くツリーには rotation を書かない（x・z を変えると傾く）。すでに rotation のあるツリーは、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の christmasTree（クリスマスツリー）は、鉢の底を画像の面に着けていつも立つ（tilt でも変わらない）。壁のポスターのように正面から見る画像では真上から見た丸い形になるので、机に置くなど斜め上から見る画像でだけ使う',
+    );
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),

@@ -5,6 +5,7 @@ import { createAmbient } from './ambient.js';
 import {
   addAccent,
   balloonGeometry,
+  christmasTreeGeometry,
   faceViewer,
   flatGeometry,
   GLOW_EMISSIVE,
@@ -99,6 +100,7 @@ const GEOMETRIES = {
   bird: (T) => flatGeometry(T, 'bird', 1),
   balloon: (T) => balloonGeometry(T, 1.2, -0.7),
   gift: (T) => giftGeometry(T, 1, -0.5),
+  christmasTree: (T) => christmasTreeGeometry(T, 1, -0.5),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする

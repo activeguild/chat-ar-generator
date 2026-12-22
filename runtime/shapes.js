@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリーを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -233,6 +233,8 @@ const GIFT_BOX_WIDTH = 0.7;
 const GIFT_LID_WIDTH = 0.8;
 const RIBBON_WIDTH = 0.15;
 const RIBBON_THICKNESS = 0.012;
+// 体の色と対比する方を addTrim が選ぶ（先がふだんの色、後が明るい体のときの色）
+const RIBBON_COLORS = [0xffffff, 0xd7263d];
 
 /** 複数の形を 1 つの形にまとめる（three.js の本体に無い。生成ページには追加のモジュールを入れないため自前で持つ） */
 function mergeGeometries(T, parts) {
@@ -243,7 +245,9 @@ function mergeGeometries(T, parts) {
     const offset = position.length / 3;
     for (const v of part.getAttribute('position').array) position.push(v);
     for (const v of part.getAttribute('normal').array) normal.push(v);
-    for (const i of part.index.array) index.push(i + offset);
+    // 押し出した形（ExtrudeGeometry）は番号の表を持たず、頂点が並んだ順に三角になる
+    const order = part.index?.array ?? Array(part.getAttribute('position').count).keys();
+    for (const i of order) index.push(i + offset);
     part.dispose();
   }
   const merged = new T.BufferGeometry();
@@ -274,7 +278,7 @@ function bowGeometry(T) {
 }
 
 /**
- * プレゼント箱（docs/specs/gift-shape.md）。返すのは箱とふたで、色の違うリボンは userData.ribbon に入れ、addAccent が足す。
+ * プレゼント箱（docs/specs/gift-shape.md）。返すのは箱とふたで、色の違うリボンは userData.trim に入れ、addAccent が足す。
  * ちょう結びまでの全体の高さを height、箱の底を y = bottom にする
  */
 export function giftGeometry(T, height, bottom) {
@@ -297,18 +301,82 @@ export function giftGeometry(T, height, bottom) {
   for (const geometry of [box, ribbon]) {
     geometry.scale(k, k, k).translate(0, bottom - GIFT_BOTTOM * k, 0);
   }
-  box.userData.ribbon = ribbon;
+  box.userData.trim = { geometry: ribbon, colors: RIBBON_COLORS };
   return box;
 }
 
+// クリスマスツリーの寸法。高さ 1・底 -0.5 で作り、後で伸び縮みさせる
+const TREE_BOTTOM = -0.5;
+const TREE_TOP = 0.5;
+const POT_TOP = -0.36;
+// 枝葉の段（下から）。rim は縁の半径、balls は縁に下げる飾り玉の数
+const TREE_TIERS = [
+  { rim: 0.36, bottom: -0.3, top: 0.12, balls: 8 },
+  { rim: 0.28, bottom: -0.07, top: 0.28, balls: 7 },
+  { rim: 0.19, bottom: 0.13, top: 0.41, balls: 5 },
+];
+const BALL_RADIUS = 0.034;
+const TREE_STAR_WIDTH = 0.22;
+const TREE_TRIM_COLORS = [0xffc83d, 0xd7263d];
+
+/** ツリーのてっぺんの星。3 枚を 60 度ずつ回して重ね、どの方角からも星に見せる */
+function treeStarGeometry(T) {
+  const star = mergeGeometries(
+    T,
+    [0, 1, 2].map((i) =>
+      flatGeometry(T, 'star', TREE_STAR_WIDTH)
+        .scale(1, 1, 0.5)
+        .rotateY((i * Math.PI) / 3),
+    ),
+  );
+  star.computeBoundingBox();
+  return star.translate(0, TREE_TOP - star.boundingBox.max.y, 0);
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン）を足して返す。無い形は null。
+ * クリスマスツリー（docs/specs/christmas-tree-shape.md）。返すのは枝葉で、色の違う星・飾り玉・鉢は userData.trim に入れ、addAccent が足す。
+ * 星の上の端から鉢の底までの全体の高さを height、鉢の底を y = bottom にする
+ */
+export function christmasTreeGeometry(T, height, bottom) {
+  const leaves = mergeGeometries(
+    T,
+    TREE_TIERS.map((t) =>
+      new T.ConeGeometry(t.rim, t.top - t.bottom, 40).translate(0, (t.top + t.bottom) / 2, 0),
+    ),
+  );
+  const balls = TREE_TIERS.flatMap((t, tier) =>
+    Array.from({ length: t.balls }, (_, i) =>
+      new T.SphereGeometry(BALL_RADIUS, 14, 10)
+        .translate(0, t.bottom, t.rim)
+        // 段ごとに半分ずらし、上下の飾り玉が縦に並ばないようにする
+        .rotateY(((i + tier / 2) * Math.PI * 2) / t.balls),
+    ),
+  );
+  const pot = new T.CylinderGeometry(0.15, 0.11, POT_TOP - TREE_BOTTOM, 32);
+  const [lowest] = TREE_TIERS;
+  const trunk = new T.CylinderGeometry(0.05, 0.05, lowest.bottom - POT_TOP + 0.02, 16);
+  const trim = mergeGeometries(T, [
+    treeStarGeometry(T),
+    ...balls,
+    pot.translate(0, (POT_TOP + TREE_BOTTOM) / 2, 0),
+    trunk.translate(0, (lowest.bottom + POT_TOP) / 2, 0),
+  ]);
+  const k = height / (TREE_TOP - TREE_BOTTOM);
+  for (const geometry of [leaves, trim]) {
+    geometry.scale(k, k, k).translate(0, bottom - TREE_BOTTOM * k, 0);
+  }
+  leaves.userData.trim = { geometry: trim, colors: TREE_TRIM_COLORS };
+  return leaves;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り）を足して返す。無い形は null。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccent(T, mesh, hex) {
-  const { eye, ribbon } = mesh.geometry.userData;
+  const { eye, trim } = mesh.geometry.userData;
   if (eye) return addEye(T, mesh, hex, eye);
-  if (ribbon) return addRibbon(T, mesh, hex, ribbon);
+  if (trim) return addTrim(T, mesh, hex, trim);
   return null;
 }
 
@@ -332,7 +400,6 @@ function addEye(T, mesh, hex, eye) {
   return dot;
 }
 
-const RIBBON_COLORS = [0xffffff, 0xd7263d];
 // 形の面の明るさ（照明 + 発光）のいちばん暗い所と明るい所。陰の側面でふだんの発光、上の面で光らせた物の選択中
 const DIMMEST = 0.5;
 const BRIGHTEST = 2.27;
@@ -346,13 +413,13 @@ function litContrast(T, a, b, strength) {
   return Math.max(x, y) / Math.min(x, y);
 }
 
-/** 白と赤のうち、暗い所でも明るい所でも箱と見分けられる方のリボンを掛ける。質感は箱（生成ページの形の材質）とそろえる */
-function addRibbon(T, mesh, hex, geometry) {
-  const [white, red] = RIBBON_COLORS.map((c) =>
+/** 2 つの色のうち、暗い所でも明るい所でも体と見分けられる方で、リボン・飾りを足す。質感は体（生成ページの形の材質）とそろえる */
+function addTrim(T, mesh, hex, { geometry, colors }) {
+  const [usual, onBright] = colors.map((c) =>
     Math.min(litContrast(T, hex, c, DIMMEST), litContrast(T, hex, c, BRIGHTEST)),
   );
-  const color = RIBBON_COLORS[red > white ? 1 : 0];
-  const ribbon = new T.Mesh(
+  const color = colors[onBright > usual ? 1 : 0];
+  const trim = new T.Mesh(
     geometry,
     new T.MeshStandardMaterial({
       color,
@@ -361,18 +428,18 @@ function addRibbon(T, mesh, hex, geometry) {
       emissive: color,
     }),
   );
-  // 箱の発光は光らせる・見つめている・選択中で変わる。箱だけが明るくなるとリボンとの差が消えるので、いつもそろえる
-  ribbon.onBeforeRender = () => {
-    ribbon.material.emissiveIntensity = mesh.material.emissiveIntensity;
+  // 体の発光は光らせる・見つめている・選択中で変わる。体だけが明るくなるとリボン・飾りとの差が消えるので、いつもそろえる
+  trim.onBeforeRender = () => {
+    trim.material.emissiveIntensity = mesh.material.emissiveIntensity;
   };
-  // ちょう結びは箱の外に出ているので、押した判定を箱に読み替える（当たった mesh の印から、どの物かを引くため）
-  ribbon.raycast = (raycaster, intersects) => {
+  // ちょう結びや星は体の外に出ているので、押した判定を体に読み替える（当たった mesh の印から、どの物かを引くため）
+  trim.raycast = (raycaster, intersects) => {
     const hits = [];
-    T.Mesh.prototype.raycast.call(ribbon, raycaster, hits);
+    T.Mesh.prototype.raycast.call(trim, raycaster, hits);
     for (const hit of hits) intersects.push({ ...hit, object: mesh });
   };
-  mesh.add(ribbon);
-  return ribbon;
+  mesh.add(trim);
+  return trim;
 }
 
 /**
@@ -385,7 +452,7 @@ export function faceViewer(shape, holder) {
 }
 
 // 上下のある形。横の軸でも回すと逆さになる
-const UPRIGHT_SHAPES = ['balloon', 'gift'];
+const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree'];
 
 /**
  * 360 度の自転を dt 秒ぶん進める。boost は見つけたときに足す速さ（ラジアン/秒）。
