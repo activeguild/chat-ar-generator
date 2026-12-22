@@ -1068,6 +1068,90 @@ describe('背景の雲（R28）', () => {
   });
 });
 
+describe('背景の海（sea-background.md）', () => {
+  const procedural = valid.background as Extract<Ar360Config['background'], { type: 'procedural' }>;
+  const withWater = (water: unknown, more: object = {}): Ar360Config =>
+    ({ ...valid, background: { ...procedural, ...more, water } }) as Ar360Config;
+  const sea = { type: 'sea' as const, color: '#17608F', waveColor: '#CFEFFA' };
+  const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
+  const notice =
+    'background.water（sea）は書かれていなかったので、前の値を残しました。海を消すときは background.water に { "type": "none" } を書いてください。';
+
+  it('海と「なし」を受け付け、無い設定もそのまま受け付ける（R1）', () => {
+    for (const config of [withWater(sea), withWater({ type: 'none' }), valid]) {
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it('定義の無い種類・色の誤り・足りない色・余分な項目は断る（R1）', () => {
+    for (const water of [
+      { ...sea, type: 'lake' },
+      { ...sea, color: 'blue' },
+      { type: 'sea', color: '#17608F' },
+      { ...sea, waveColor: 'white' },
+      { type: 'none', color: '#17608F' },
+    ]) {
+      const result = parseAr360Config(withWater(water));
+      expect(!result.ok && result.errors[0]).toMatch(/^background\.water/);
+    }
+  });
+
+  it('画像の背景には書けない（R1）', () => {
+    const result = parseAr360Config({
+      ...valid,
+      background: { type: 'image', file: 'image-1.jpg', water: sea },
+    });
+    expect(result).toEqual({
+      ok: false,
+      errors: [expect.stringMatching(/^background: .*'water'/)],
+    });
+  });
+
+  it('書き忘れたら前の海を残し、残したことと消し方を Claude に伝える（R7）', () => {
+    expect(keepOmitted(withWater(sea), valid)).toEqual(withWater(sea));
+    expect(keptNotice(withWater(sea), valid)).toBe(notice);
+  });
+
+  it('空の色やプリセットを変えた書き出しでも、新しい値はそのままに海だけを残す（R7）', () => {
+    const next: Ar360Config = {
+      ...valid,
+      preset: 'celebration',
+      background: { ...procedural, sky: { ...procedural.sky, top: '#87CEEB' } },
+    };
+    const previous: Ar360Config = { ...withWater(sea), preset: 'seasonal' };
+    expect(keepOmitted(previous, next)).toEqual({
+      ...next,
+      background: { ...next.background, water: sea },
+    });
+    expect(keptNotice(previous, next)).toBe(notice);
+  });
+
+  it('雲も一緒に省いたら、両方を残してまとめて伝える（R7）', () => {
+    const clouds = { amount: 'few', color: '#FFFFFF' };
+    const previous = withWater(sea, { clouds });
+    expect(keepOmitted(previous, valid)).toEqual(previous);
+    expect(keptNotice(previous, valid)).toBe(
+      'background.clouds（few）と background.water（sea）は書かれていなかったので、前の値を残しました。雲を消すときは background.clouds に { "amount": "none" } を書いてください。海を消すときは background.water に { "type": "none" } を書いてください。',
+    );
+    // 片方だけ書いたら、書いた方は書いたとおりにし、省いた方だけを残す
+    const noClouds = withWater(undefined, { clouds: { amount: 'none' } });
+    expect(keepOmitted(previous, noClouds)).toEqual(withWater(sea, { clouds: { amount: 'none' } }));
+    expect(keptNotice(previous, noClouds)).toBe(notice);
+  });
+
+  it('「なし」と書いたとき・前が「なし」のとき・画像の背景のときは、何も伝えない（R7）', () => {
+    const none = withWater({ type: 'none' });
+    expect(keepOmitted(withWater(sea), none)).toEqual(none);
+    expect(keptNotice(withWater(sea), none)).toBe('');
+    expect(keepOmitted(none, valid)).toEqual(none);
+    expect(keptNotice(none, valid)).toBe('');
+    expect(keepOmitted(withWater(sea), image)).toEqual(image);
+    expect(keptNotice(withWater(sea), image)).toBe('');
+    expect(keepOmitted(image, valid)).toEqual(valid);
+    expect(keptNotice(image, valid)).toBe('');
+  });
+});
+
 describe('写真の文字（photo-caption.md）', () => {
   const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
   const errorsOf = (value: unknown) => {
