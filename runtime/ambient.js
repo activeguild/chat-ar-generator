@@ -33,7 +33,8 @@ const MOTION = {
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
 const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
-const GLOWING = ['sparkle', 'bubbles'];
+// （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
+const GLOWING = ['sparkle'];
 // 縁のはっきりした形の点
 const SOLID_POINTS = ['hearts'];
 
@@ -60,7 +61,8 @@ function dotTexture(THREE) {
   return new THREE.CanvasTexture(c);
 }
 
-// シャボン玉: 縁が明るく中が透ける丸と、左上の小さな照り
+// シャボン玉: 縁が明るく中が透ける丸と、左上の小さな照り。
+// 縁の外側に暗めの線を引き、白に近い背景でも輪郭が分かるようにする（粒の色が掛かるので、色味は残る）
 function bubbleTexture(THREE) {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -68,9 +70,10 @@ function bubbleTexture(THREE) {
   const g = c.getContext('2d');
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30);
   gr.addColorStop(0, 'rgba(255,255,255,0.05)');
-  gr.addColorStop(0.7, 'rgba(255,255,255,0.2)');
-  gr.addColorStop(0.9, 'rgba(255,255,255,0.95)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gr.addColorStop(0.65, 'rgba(255,255,255,0.15)');
+  gr.addColorStop(0.85, 'rgba(255,255,255,0.9)');
+  gr.addColorStop(0.93, 'rgba(120,120,120,0.85)');
+  gr.addColorStop(1, 'rgba(120,120,120,0)');
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 64);
   g.fillStyle = 'rgba(255,255,255,0.9)';
