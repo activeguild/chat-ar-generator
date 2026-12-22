@@ -21,6 +21,16 @@ describe('entranceStarts（登場の始まる時刻）', () => {
     }
   });
 
+  it('小数の幅の弧（56.33 度）の両端も、同じ角度とみなして設定に書いた順', () => {
+    const starts = at(331.835, 28.16500000000002);
+    expect(starts[0]).toBe(0);
+    expect(starts[1]).toBeCloseTo(0.15, 5);
+  });
+
+  it('0.01 度でも正面に近ければ、後に書いた物が先に始まる', () => {
+    expect(at(30, 29.99)[1]).toBe(0);
+  });
+
   it('左の物（330 度）は、右へ 60 度の物より先に始まる', () => {
     const starts = at(60, 330);
     expect(starts[0]).toBeCloseTo(0.15, 5);

@@ -21,11 +21,16 @@ const ENTRANCE_SPREAD = 0.9;
 
 /** 物ごとの、登場の始まる時刻（体験の開始からの秒）。正面に近い順で、同じ角度なら設定に書いた順 */
 export function entranceStarts(placements) {
-  // 0.01 度に丸める（360 / 7 度のような割り切れない方角で、左右の同じ角度が小数の誤差で入れ替わらないように）
   const fromFront = placements.map(({ azimuth }) =>
-    Math.round(Math.abs(((((azimuth + 180) % 360) + 360) % 360) - 180) * 100),
+    Math.abs(((((azimuth + 180) % 360) + 360) % 360) - 180),
   );
-  const order = fromFront.map((_, i) => i).sort((a, b) => fromFront[a] - fromFront[b]);
+  // 360 / 7 度のような割り切れない方角では、左右の同じ角度にも小数の誤差が出るので、ごく小さい差は同じとみなす
+  const order = fromFront
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const diff = fromFront[a] - fromFront[b];
+      return Math.abs(diff) < 0.001 ? a - b : diff;
+    });
   const gap = Math.min(ENTRANCE_GAP, ENTRANCE_SPREAD / Math.max(1, order.length - 1));
   const starts = [];
   order.forEach((index, rank) => {
@@ -1463,11 +1468,12 @@ export function startAr360(THREE, config) {
   }
 
   // ---------- 描画ループ ----------
-  let last = performance.now();
+  // 最初の 1 フレームは 0 秒から数える（ページを開いてから開始ボタンを押すまでの時間を入れない）
+  let last = null;
   let elapsed = 0;
   function loop() {
     const now = performance.now();
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.05);
     last = now;
     elapsed += dt;
     const t = elapsed;
