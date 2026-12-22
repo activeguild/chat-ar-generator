@@ -151,14 +151,13 @@ describe('setLayoutType', () => {
     expect(setLayoutType(config, 'manual')).toEqual(toManual(config));
   });
 
-  it('型へ戻すと方角・距離の上書きを消し、距離は前の型か最初のオブジェクトの距離、型ごとの既定を入れる', () => {
+  it('型へ戻すと方角・距離・高さの上書きを消し、距離は前の型か最初のオブジェクトの距離、型ごとの既定を入れる', () => {
     const manual = moveObject(config, 0, 10, 1);
     expect(setLayoutType(manual, 'arc').layout).toEqual({ type: 'arc', distance: 6, width: 120 });
     expect(setLayoutType(manual, 'arc').objects[0]).toEqual({
       shape: 'box',
       color: '#FF0000',
       label: 'A',
-      height: 1,
     });
     expect(setLayoutType(config, 'front').layout).toEqual({ type: 'front', distance: 6 });
     expect(setLayoutType(config, 'scatter').layout).toEqual({
@@ -199,7 +198,13 @@ describe('setLayoutType（らせん）', () => {
     }
   });
 
-  it('ほかの型へ変えるときは、高さの上書きを残す', () => {
+  it('「らせん」で 1 つ動かした後に「ぐるり一周」へ戻すと、らせんの高さを残さず同じ高さに並ぶ', () => {
+    const moved = moveObject(setLayoutType(config, 'spiral'), 0, 10, 1);
+    const ring = setLayoutType(moved, 'ring');
+    expect(placeObjects(ring.objects, ring.layout).map((p) => p.height)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('「個別に指定」・「らせん」のほかの型どうしでは、高さの上書きを残す', () => {
     expect(setLayoutType(config, 'scatter').objects[1]?.height).toBe(1);
   });
 });

@@ -3,7 +3,7 @@ import { partAssetErrors } from '../imageTracking/assets';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
 import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock } from './config';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
-import { placeObjects } from './layout';
+import { placeObjects, resetsHeights, withoutHeights } from './layout';
 
 export const MAX_OBJECTS = 12;
 export const MAX_BLOCKS = 12;
@@ -63,7 +63,7 @@ function currentDistance(config: Ar360Config): number {
 
 /**
  * 並べ方の型を選び直す。型へ戻すときは、オブジェクトごとの方角・距離を消す（型では書けないため）。
- * 「らせん」では高さも消す（「個別に指定」を通ると全部の物に高さが入り、残すと昇らないため）
+ * 前の並べ方の段差が残る変え方では、高さも消す（resetsHeights）
  */
 export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Config {
   if (type === 'manual') return toManual(config);
@@ -75,14 +75,11 @@ export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Confi
     scatter: { type: 'scatter', distance, seed: 1 },
     spiral: { type: 'spiral', distance },
   };
+  const objects = config.objects.map(({ azimuth: _a, distance: _d, ...rest }) => rest);
   return {
     ...config,
     layout: layouts[type],
-    objects: config.objects.map(({ azimuth: _a, distance: _d, ...rest }) => {
-      if (type !== 'spiral') return rest;
-      const { height: _h, ...plain } = rest;
-      return plain;
-    }),
+    objects: resetsHeights(config.layout.type, type) ? withoutHeights(objects) : objects,
   };
 }
 

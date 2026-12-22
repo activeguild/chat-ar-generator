@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ar360Config } from './config';
-import { type Placement, pickFreeAzimuth, placeObjects } from './layout';
+import { type Placement, pickFreeAzimuth, placeObjects, resetsHeights } from './layout';
 
 type Obj = Ar360Config['objects'][number];
 const objs = (n: number, extra: Partial<Obj> = {}): Obj[] =>
@@ -193,5 +193,23 @@ describe('placeObjects', () => {
     expect(placeObjects(objs(1), { type: 'manual' })).toEqual([
       { azimuth: 0, distance: 5, height: 0, scale: 1 },
     ]);
+  });
+});
+
+describe('resetsHeights（並べ方を変えるとき、オブジェクトごとの高さを外すか）', () => {
+  it.each([
+    ['ring', 'spiral', true],
+    ['manual', 'spiral', true],
+    ['manual', 'ring', true],
+    ['manual', 'scatter', true],
+    // 同じ型のまま・ほかの型どうしでは、わざと付けた高さを残す
+    ['spiral', 'spiral', false],
+    ['spiral', 'ring', false],
+    ['ring', 'arc', false],
+    // 「個別に指定」は高さも 1 つずつ決める
+    ['spiral', 'manual', false],
+    ['manual', 'manual', false],
+  ] as const)('%s から %s は %s', (from, to, expected) => {
+    expect(resetsHeights(from, to)).toBe(expected);
   });
 });

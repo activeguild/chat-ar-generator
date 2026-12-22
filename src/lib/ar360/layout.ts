@@ -109,3 +109,16 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
     return { ...p, height: o.height ?? p.height, scale: o.scale ?? 1 };
   });
 }
+
+/**
+ * 並べ方を変えるとき、オブジェクトごとの高さを外すか。「個別に指定」にすると全部の物に高さが入り
+ * （editing.ts の toManual）、残すと型を選んでも前の並びの段差が残る。「らせん」は高さで形を作るのでいつも外す
+ */
+export function resetsHeights(from: Layout['type'], to: Layout['type']): boolean {
+  if (to === 'manual' || from === to) return false;
+  return from === 'manual' || to === 'spiral';
+}
+
+export function withoutHeights(objects: ObjectSpec[]): ObjectSpec[] {
+  return objects.map(({ height: _, ...rest }) => rest);
+}

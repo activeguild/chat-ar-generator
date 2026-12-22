@@ -1,6 +1,7 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
+import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
 import { checkImages } from '../ar360/images';
+import { resetsHeights, withoutHeights } from '../ar360/layout';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
@@ -32,6 +33,21 @@ export function configError(
   return errors.length === 0 ? null : wrong(errors);
 }
 
+const HEIGHTS_RESET =
+  '並べ方を変えたので、objects の height は外し、新しい並べ方の高さにしました。高さを変えたい物があるときは、同じ並べ方のままその物に height を書いて、もう一度書き出してください。';
+
+/** 並べ方を変えた書き出しに、Claude が前の並べ方の高さを写してくることがある。残すと新しい並びにならないので外す */
+function resetHeights(
+  previous: Ar360Config | null,
+  next: Ar360Config,
+): { config: Ar360Config; notice: string } {
+  const reset = previous !== null && resetsHeights(previous.layout.type, next.layout.type);
+  if (!reset || next.objects.every((o) => o.height === undefined)) {
+    return { config: next, notice: '' };
+  }
+  return { config: { ...next, objects: withoutHeights(next.objects) }, notice: HEIGHTS_RESET };
+}
+
 /** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
 function parseInput(
   record: ProjectRecord,
@@ -47,10 +63,11 @@ function parseInput(
   const previous = record.config === null || isImageTracking(record.config) ? null : record.config;
   const parsed = parseAr360Config({ ...fields, arType: 'ar360' }, previous);
   if (!parsed.ok) return parsed;
+  const heights = resetHeights(previous, keepOmitted(previous, parsed.config));
   return {
     ok: true,
-    config: keepOmitted(previous, parsed.config),
-    notice: keptNotice(previous, parsed.config),
+    config: heights.config,
+    notice: keptNotice(previous, parsed.config) + heights.notice,
   };
 }
 

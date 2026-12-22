@@ -213,3 +213,63 @@ describe('configError', () => {
     expect(configError(itConfig, itRecord())).toBeNull();
   });
 });
+
+describe('setConfig（set_ar_config で並べ方を変えたときの高さ）', () => {
+  const objects = [
+    { shape: 'box', color: '#FF0000', label: 'A', height: 0 },
+    { shape: 'cone', color: '#00FF00', label: 'B', height: 0, scale: 2 },
+  ] as const;
+  const manual: Ar360Config = {
+    ...editConfig,
+    objects: objects.map((o, i) => ({ ...o, azimuth: i * 180, distance: 5 })),
+    layout: { type: 'manual' },
+  };
+  const run = async (before: ArConfig | null, layout: Ar360Config['layout'], input = objects) => {
+    const record = projectRecord({ config: before, uploads: editUploads });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const next = { ...editConfig, objects: input, layout };
+    const outcome = await setConfig(record, SET_AR_CONFIG, next, publish);
+    expect(outcome.ok).toBe(true);
+    expect(publish).toHaveBeenCalledWith(record.config);
+    const saved = record.config as Ar360Config;
+    return { heights: saved.objects.map((o) => o.height), text: outcome.text, saved };
+  };
+  const NOTICE =
+    '並べ方を変えたので、objects の height は外し、新しい並べ方の高さにしました。高さを変えたい物があるときは、同じ並べ方のままその物に height を書いて、もう一度書き出してください。';
+
+  it('前の並べ方の高さを写したまま「らせん」にしても、高さを外して昇らせ、外したことを伝える', async () => {
+    const { heights, text, saved } = await run(manual, { type: 'spiral', distance: 5 });
+    expect(heights).toEqual([undefined, undefined]);
+    expect(saved.objects[1]).toEqual({ shape: 'cone', color: '#00FF00', label: 'B', scale: 2 });
+    expect(text).toContain(NOTICE);
+    expect((await run(editConfig, { type: 'spiral', distance: 5 })).heights).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('「個別に指定」から型へ変えたときも外す', async () => {
+    const { heights, text } = await run(manual, { type: 'ring', distance: 5 });
+    expect(heights).toEqual([undefined, undefined]);
+    expect(text).toContain(NOTICE);
+  });
+
+  it('同じ並べ方のまま・最初の書き出しでは、書かれた高さを残す', async () => {
+    const spiral: Ar360Config = {
+      ...manual,
+      objects: [...objects],
+      layout: { type: 'spiral', distance: 5 },
+    };
+    for (const before of [spiral, null, itConfig]) {
+      const { heights, text } = await run(before, { type: 'spiral', distance: 5 });
+      expect(heights).toEqual([0, 0]);
+      expect(text).not.toContain('height');
+    }
+  });
+
+  it('高さが書かれていなければ、何も伝えない', async () => {
+    const plain = objects.map(({ height: _h, ...o }) => o) as unknown as typeof objects;
+    const { text } = await run(manual, { type: 'spiral', distance: 5 }, plain);
+    expect(text).not.toContain('height');
+  });
+});
