@@ -73,6 +73,8 @@ function middlePage(columns: HTMLElement | null) {
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
 
+const refuse = (event: Event) => event.preventDefault();
+
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
   projectId,
@@ -136,8 +138,6 @@ export function EditorOverlay({
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
-  /** 順番を待っている「元に戻す」「やり直す」のキーの数 */
-  const queued = useRef(0);
   /** 組み直す前から出ていて、これから消えるページ */
   const leaving = useRef<Document | null>(null);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
@@ -163,10 +163,6 @@ export function EditorOverlay({
     pageBefore.current = middlePage(columns.current);
     flushSync(() => dispatch({ type }));
   };
-  const keepFocus = () => {
-    keepsFocus.current = true;
-    (overlay.current as HTMLDivElement).focus();
-  };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
     if (type === null || !editable) return;
@@ -179,13 +175,14 @@ export function EditorOverlay({
       field.focus();
       if (type === 'undo') return;
     }
-    // 3D ビューで離した直後のキーは、動かした知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
-    if (inFrame || queued.current > 0) {
-      queued.current += 1;
-      window.postMessage({ source: 'editor-overlay', type, inFrame }, window.location.origin);
-    } else step(type);
-    // 並んでいる間に打った文字が、戻した後に届いて上書きしないよう、すぐに預かる
-    if (inFrame) keepFocus();
+    if (!inFrame) {
+      step(type);
+      return;
+    }
+    // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる。
+    // 並んでいる間に打った文字は、戻した後に届いて上書きするので、受け付けない
+    (event.currentTarget as Window).addEventListener('beforeinput', refuse, true);
+    window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
   // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
@@ -194,16 +191,14 @@ export function EditorOverlay({
     const frame = columns.current?.querySelector('iframe');
     if (!last || !frame || (frame === last.frame && frame.srcdoc === last.srcdoc)) return;
     leaving.current = frame.contentDocument;
-    if (last.focused) keepFocus();
+    if (!last.focused) return;
+    keepsFocus.current = true;
+    (overlay.current as HTMLDivElement).focus();
   }, [draft]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
   const latest = useRef({ onKey, step });
   latest.current = { onKey, step };
   useEffect(() => {
-    const returnFocus = (frame: HTMLIFrameElement) => {
-      keepsFocus.current = false;
-      if (document.activeElement === overlay.current) frame.focus();
-    };
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
     // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
@@ -212,11 +207,8 @@ export function EditorOverlay({
       if (source === null || origin !== window.location.origin) return;
       const frame = columns.current?.querySelector('iframe');
       if (source === window && data?.source === 'editor-overlay') {
-        queued.current -= 1;
-        const page = frame?.srcdoc;
         latest.current.step(data.type);
-        // 組み直さなかった（グリッドの 3D ビューや、戻せる分が無いとき）なら、開くのを待たずに返す
-        if (data.inFrame && frame?.isConnected && frame.srcdoc === page) returnFocus(frame);
+        frame?.contentWindow?.removeEventListener('beforeinput', refuse, true);
         return;
       }
       if (source !== frame?.contentWindow) return;
@@ -224,7 +216,9 @@ export function EditorOverlay({
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
       if (data?.type !== 'opened' || !keepsFocus.current) return;
       // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
-      if (frame.contentDocument !== leaving.current) returnFocus(frame);
+      if (frame.contentDocument === leaving.current) return;
+      keepsFocus.current = false;
+      if (document.activeElement === overlay.current) frame.focus();
     };
     window.addEventListener('keydown', onWindowKey, true);
     window.addEventListener('message', onMessage);
