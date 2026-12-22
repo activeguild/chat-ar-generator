@@ -9,6 +9,15 @@ describe('changedKeys', () => {
     expect(changedKeys(land, withWater('none'))).toEqual([]);
   });
 
+  it('街並みにしたら background.skyline だけを返し、「なし」は設定に無いのと同じとみなす（city-background.md の R4）', () => {
+    const land = { background: { type: 'procedural', stars: 10 } };
+    const withSkyline = (type: string) => ({
+      background: { ...land.background, skyline: { type } },
+    });
+    expect(changedKeys(land, withSkyline('city'))).toEqual(['background.skyline']);
+    expect(changedKeys(land, withSkyline('none'))).toEqual([]);
+  });
+
   it('変わった項目を、オブジェクトは 1 段深く、配列や値はその名前で返す（設定の項目の順）', () => {
     const before = {
       title: 'a',

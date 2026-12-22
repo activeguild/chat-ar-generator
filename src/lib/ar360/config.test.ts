@@ -1156,6 +1156,72 @@ describe('背景の海（sea-background.md）', () => {
   });
 });
 
+describe('背景の街並み（city-background.md）', () => {
+  const procedural = valid.background as Extract<Ar360Config['background'], { type: 'procedural' }>;
+  const withSkyline = (skyline: unknown, more: object = {}): Ar360Config =>
+    ({ ...valid, background: { ...procedural, ...more, skyline } }) as Ar360Config;
+  const city = { type: 'city' as const, color: '#1B2340', windowColor: '#FFD98A' };
+  const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
+  const notice =
+    'background.skyline（city）は書かれていなかったので、前の値を残しました。街並みを消すときは background.skyline に { "type": "none" } を書いてください。';
+
+  it('街並みと「なし」を受け付け、無い設定もそのまま受け付ける（R1）', () => {
+    for (const config of [withSkyline(city), withSkyline({ type: 'none' }), valid]) {
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it('定義の無い種類・色の誤り・足りない色・余分な項目は断る（R1）', () => {
+    for (const skyline of [
+      { ...city, type: 'town' },
+      { ...city, color: 'navy' },
+      { type: 'city', color: '#1B2340' },
+      { ...city, windowColor: 'white' },
+      { type: 'none', color: '#1B2340' },
+    ]) {
+      const result = parseAr360Config(withSkyline(skyline));
+      expect(!result.ok && result.errors[0]).toMatch(/^background\.skyline/);
+    }
+  });
+
+  it('画像の背景には書けない（R1）', () => {
+    const result = parseAr360Config({
+      ...valid,
+      background: { type: 'image', file: 'image-1.jpg', skyline: city },
+    });
+    expect(result).toEqual({
+      ok: false,
+      errors: [expect.stringMatching(/^background: .*'skyline'/)],
+    });
+  });
+
+  it('書き忘れたら前の街並みを残し、残したことと消し方を Claude に伝える（R6）', () => {
+    expect(keepOmitted(withSkyline(city), valid)).toEqual(withSkyline(city));
+    expect(keptNotice(withSkyline(city), valid)).toBe(notice);
+  });
+
+  it('海も一緒に省いたら、両方を残してまとめて伝える（R6）', () => {
+    const water = { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' };
+    const previous = withSkyline(city, { water });
+    expect(keepOmitted(previous, valid)).toEqual(previous);
+    expect(keptNotice(previous, valid)).toBe(
+      'background.water（sea）と background.skyline（city）は書かれていなかったので、前の値を残しました。海を消すときは background.water に { "type": "none" } を書いてください。街並みを消すときは background.skyline に { "type": "none" } を書いてください。',
+    );
+  });
+
+  it('「なし」と書いたとき・前が「なし」のとき・画像の背景のときは、何も伝えない（R6）', () => {
+    const none = withSkyline({ type: 'none' });
+    expect(keepOmitted(withSkyline(city), none)).toEqual(none);
+    expect(keptNotice(withSkyline(city), none)).toBe('');
+    expect(keepOmitted(none, valid)).toEqual(none);
+    expect(keptNotice(none, valid)).toBe('');
+    expect(keepOmitted(withSkyline(city), image)).toEqual(image);
+    expect(keptNotice(withSkyline(city), image)).toBe('');
+    expect(keepOmitted(image, valid)).toEqual(valid);
+    expect(keptNotice(image, valid)).toBe('');
+  });
+});
+
 describe('写真の文字（photo-caption.md）', () => {
   const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
   const errorsOf = (value: unknown) => {

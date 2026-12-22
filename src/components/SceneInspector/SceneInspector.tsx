@@ -7,6 +7,7 @@ import {
   showsPhoto,
 } from '../../lib/ar360/config';
 import {
+  DEFAULT_CITY,
   DEFAULT_CLOUD_COLOR,
   DEFAULT_SEA,
   errorsFor,
@@ -208,7 +209,7 @@ export function SceneInspector({
             label="背景"
             value={wantImageBackground ? 'image' : background.type}
             options={[
-              { value: 'procedural', label: '自動生成（空・山・海）' },
+              { value: 'procedural', label: '自動生成（山・街・海）' },
               { value: 'image', label: '360 度画像' },
             ]}
             onChange={setBackgroundType}
@@ -645,7 +646,8 @@ function ObjectFields({
 }
 
 /**
- * 自動生成の背景の地面（docs/specs/sea-background.md の R5）。海にすると描かれない山と地面の欄は隠す。
+ * 自動生成の背景の地面と遠くの景色（docs/specs/sea-background.md の R5、city-background.md の R4）。
+ * 海・街並みにすると描かれない山と地面の欄は隠す。
  * 誤りのある欄は残す（隠すと、理由が分からないまま確定できない）
  */
 function GroundFields({
@@ -659,28 +661,35 @@ function GroundFields({
 }) {
   const { mountains, ground, gridLine } = background;
   const water = background.water ?? { type: 'none' };
+  const skyline = background.skyline ?? { type: 'none' };
+  const showsGround = water.type === 'none';
+  const showsMountains = showsGround && skyline.type === 'none';
   const landColors = [
     {
       label: '遠くの山',
       path: 'background.mountains.far',
+      drawn: showsMountains,
       value: mountains.far,
       patch: (far: string) => ({ mountains: { ...mountains, far } }),
     },
     {
       label: '近くの山',
       path: 'background.mountains.near',
+      drawn: showsMountains,
       value: mountains.near,
       patch: (near: string) => ({ mountains: { ...mountains, near } }),
     },
     {
       label: '地面',
       path: 'background.ground',
+      drawn: showsGround,
       value: ground,
       patch: (color: string) => ({ ground: color }),
     },
     {
       label: '地面の線',
       path: 'background.gridLine',
+      drawn: showsGround,
       value: gridLine,
       patch: (color: string) => ({ gridLine: color }),
     },
@@ -691,7 +700,7 @@ function GroundFields({
         label="地面の種類"
         value={water.type}
         options={[
-          { value: 'none', label: '地面と山並み' },
+          { value: 'none', label: '地面' },
           { value: 'sea', label: '海' },
         ]}
         onChange={(type) => onChange({ water: type === 'sea' ? DEFAULT_SEA : { type } })}
@@ -712,8 +721,33 @@ function GroundFields({
           />
         </>
       )}
+      <SelectField
+        label="遠くの景色"
+        value={skyline.type}
+        options={[
+          { value: 'none', label: showsGround ? '山並み' : '水平線だけ' },
+          { value: 'city', label: '街並み' },
+        ]}
+        onChange={(type) => onChange({ skyline: type === 'city' ? DEFAULT_CITY : { type } })}
+      />
+      {skyline.type === 'city' && (
+        <>
+          <ColorField
+            label="ビルの色"
+            value={skyline.color}
+            errors={errorsAt('background.skyline.color')}
+            onChange={(color) => onChange({ skyline: { ...skyline, color } })}
+          />
+          <ColorField
+            label="窓の明かり"
+            value={skyline.windowColor}
+            errors={errorsAt('background.skyline.windowColor')}
+            onChange={(windowColor) => onChange({ skyline: { ...skyline, windowColor } })}
+          />
+        </>
+      )}
       {landColors
-        .filter(({ path }) => water.type === 'none' || errorsAt(path).length > 0)
+        .filter(({ drawn, path }) => drawn || errorsAt(path).length > 0)
         .map(({ label, path, value, patch }) => (
           <ColorField
             key={path}

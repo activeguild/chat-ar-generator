@@ -16,7 +16,7 @@ LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタ�
 
 ### 360 度のプリセット
 値は set_ar_config の preset に入れます。
-preset の無い設定は showcase から始めたものとして扱う。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない。
+preset の無い設定は showcase から始めたものとして扱う。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない。
 ${presetGuide()}
 
 ### 画像トラッキングのプリセット
@@ -80,6 +80,7 @@ ${imageTrackingPresetGuide()}
 - 色は方向性に合う具体的な色を選ぶ（例: 夜の森なら空は濃紺〜群青、山並みは深い緑）
 - 自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）
 - 海・水族館・リゾート・夏・船旅などの体験なら、自動生成の背景を海（background.water の type "sea"。海の色 color と、それより明るい波の色 waveColor）にする提案をしてよい。海にすると山並み・地面は出ない（mountains・ground・gridLine は書くが描かれない）。波は動かず、海の中の景色・砂浜・湖は作れない。太陽か月を出すと、その方角の海に光が映る
+- 街・都市・夜景・商業施設・イルミネーション・花火・カウントダウンなどの体験なら、自動生成の背景を街並み（background.skyline の type "city"。ビルの色 color と、それより明るい窓の明かりの色 windowColor）にする提案をしてよい。山並みの代わりにビルがどの方角にも並ぶ（mountains は書くが描かれない）。海（background.water）と一緒に使うと港の夜景になる。昼の空では、windowColor をビルより少し明るい程度の色にする（ガラスの窓に見える）。実在の街や建物・店の看板・海に映る街の明かり・窓の点滅は作れない
 - ユーザーが雨・梅雨・雨上がりを話したときは、周囲の演出の雨（rain）を提案してよい
 - 雨上がり・晴れた昼の空・お祝いの体験なら、自動生成の背景の celestial に虹（rainbow）を提案してよい
 - set_ar_config・set_image_tracking_config がエラーを返したら、内容に従って直して呼び直す

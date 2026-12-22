@@ -227,6 +227,9 @@ export const DEFAULT_CLOUD_COLOR = '#FFFFFF';
 /** 地面の種類を海にしたときの既定（docs/specs/sea-background.md の決定 5） */
 export const DEFAULT_SEA = { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' } as const;
 
+/** 遠くの景色を街並みにしたときの既定（docs/specs/city-background.md の決定 4） */
+export const DEFAULT_CITY = { type: 'city', color: '#1B2340', windowColor: '#FFD98A' } as const;
+
 /** 自動生成の背景へ切り替えたときの既定（夜空と山並み） */
 export const DEFAULT_SKY: Extract<Background, { type: 'procedural' }> = {
   type: 'procedural',
@@ -290,12 +293,12 @@ export function sameConfig(a: unknown, b: unknown): boolean {
 /**
  * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
  * 雲の色が打っている途中なら、雲を なし で見せる（決定 196）。
- * 海の色・波の色が打っている途中なら、その色だけ既定の色で見せる（sea-background.md の決定 7）。
+ * 海の色・波の色が打っている途中なら、その色だけ既定の色で見せる（sea-background.md の決定 7）。ビルの色・窓の明かりも同じ（city-background.md の決定 5）。
  * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
-  return previewAmbient(previewGlow(previewWater(previewClouds(config))));
+  return previewAmbient(previewGlow(previewSkyline(previewWater(previewClouds(config)))));
 }
 
 function previewGlow<C extends ArConfig>(config: C): C {
@@ -327,6 +330,20 @@ function previewWater<C extends ArConfig>(config: C): C {
   return { ...config, background: { ...background, water } };
 }
 
+function previewSkyline<C extends ArConfig>(config: C): C {
+  if (isImageTracking(config)) return config;
+  const background = config.background;
+  if (background.type !== 'procedural' || background.skyline?.type !== 'city') return config;
+  const { color, windowColor } = background.skyline;
+  if (HEX_COLOR.test(color) && HEX_COLOR.test(windowColor)) return config;
+  const skyline = {
+    type: 'city' as const,
+    color: HEX_COLOR.test(color) ? color : DEFAULT_CITY.color,
+    windowColor: HEX_COLOR.test(windowColor) ? windowColor : DEFAULT_CITY.windowColor,
+  };
+  return { ...config, background: { ...background, skyline } };
+}
+
 function previewAmbient<C extends ArConfig>(config: C): C {
   const ambient = config.features.ambient;
   if (ambient === undefined || ambient.type === 'none') return config;
@@ -343,7 +360,7 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 
 /**
  * 「なし」「出さない」のうち、設定に無いのと同じ意味の値を比べる前に取り除く
- * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192、海の「なし」は sea-background.md の R5、
+ * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192、海の「なし」は sea-background.md の R5、街並みの「なし」は city-background.md の R4、
  * 写真の文字の空は photo-caption.md の決定 6、
  * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8）
  */
@@ -351,7 +368,11 @@ export function withoutImplicitNone(value: unknown): unknown {
   const config = value as {
     features?: { ambient?: { type?: unknown }; completion?: { type?: unknown } };
     ui?: { photo?: unknown; photoCaption?: unknown };
-    background?: { clouds?: { amount?: unknown }; water?: { type?: unknown } };
+    background?: {
+      clouds?: { amount?: unknown };
+      water?: { type?: unknown };
+      skyline?: { type?: unknown };
+    };
     objects?: unknown;
   } | null;
   let result = config;
@@ -360,6 +381,9 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.background?.water?.type === 'none') {
     result = { ...result, background: { ...result?.background, water: undefined } };
+  }
+  if (config?.background?.skyline?.type === 'none') {
+    result = { ...result, background: { ...result?.background, skyline: undefined } };
   }
   if (config?.features?.ambient?.type === 'none') {
     result = { ...result, features: { ...config.features, ambient: undefined } };

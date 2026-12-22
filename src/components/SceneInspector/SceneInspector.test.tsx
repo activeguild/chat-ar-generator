@@ -229,7 +229,7 @@ describe('SceneInspector', () => {
     render(<Harness start={section('background')} />);
     const group = screen.getByRole('group', { name: '背景' });
     const kind = within(group).getByLabelText('背景');
-    expect(optionTexts(kind)).toEqual(['自動生成（空・山・海）', '360 度画像']);
+    expect(optionTexts(kind)).toEqual(['自動生成（山・街・海）', '360 度画像']);
     const picker = within(group).getByLabelText('360 度画像');
     expect(picker).toHaveValue('image-1.jpg');
     await userEvent.selectOptions(picker, 'image-2.png');
@@ -285,7 +285,7 @@ describe('SceneInspector', () => {
     render(<Harness initial={sky} start={section('background')} />);
     const group = screen.getByRole('group', { name: '背景' });
     const surface = within(group).getByLabelText('地面の種類');
-    expect(optionTexts(surface)).toEqual(['地面と山並み', '海']);
+    expect(optionTexts(surface)).toEqual(['地面', '海']);
     expect(surface).toHaveValue('none');
     expect(within(group).queryByLabelText('海の色')).toBeNull();
     await userEvent.selectOptions(surface, 'sea');
@@ -327,6 +327,76 @@ describe('SceneInspector', () => {
       expect(within(group).queryByLabelText(label)).toBeNull();
       await userEvent.selectOptions(within(group).getByLabelText('地面の種類'), 'none');
     }
+  });
+
+  it('遠くの景色（city-background.md の R4）: 街並みにすると街並みの欄に替わり、戻すと前の山の色に戻る', async () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    render(<Harness initial={sky} start={section('background')} />);
+    const group = screen.getByRole('group', { name: '背景' });
+    const view = within(group).getByLabelText('遠くの景色');
+    expect(optionTexts(view)).toEqual(['山並み', '街並み']);
+    expect(view).toHaveValue('none');
+    expect(within(group).queryByLabelText('ビルの色')).toBeNull();
+    await userEvent.selectOptions(view, 'city');
+    expect(latest.background).toEqual({
+      ...DEFAULT_SKY,
+      skyline: { type: 'city', color: '#1B2340', windowColor: '#FFD98A' },
+    });
+    for (const label of ['遠くの山', '近くの山']) {
+      expect(within(group).queryByLabelText(label)).toBeNull();
+    }
+    for (const label of ['地面', '地面の線']) {
+      expect(within(group).getByLabelText(label)).toBeInTheDocument();
+    }
+    fireEvent.change(within(group).getByLabelText('ビルの色'), { target: { value: '#101820' } });
+    fireEvent.change(within(group).getByLabelText('窓の明かり'), { target: { value: '#FFEECC' } });
+    expect(latest.background).toEqual({
+      ...DEFAULT_SKY,
+      skyline: { type: 'city', color: '#101820', windowColor: '#FFEECC' },
+    });
+    for (const label of ['ビルの色', '窓の明かり']) {
+      fireEvent.change(within(group).getByLabelText(label), { target: { value: '#FF' } });
+      expect(within(group).getByLabelText(label)).toHaveAccessibleDescription(
+        '#RRGGBB の形にしてください',
+      );
+    }
+    await userEvent.selectOptions(view, 'none');
+    expect(latest.background).toEqual({ ...DEFAULT_SKY, skyline: { type: 'none' } });
+    expect(within(group).getByLabelText('遠くの山')).toHaveValue(DEFAULT_SKY.mountains.far);
+    expect(within(group).getByLabelText('近くの山')).toHaveValue(DEFAULT_SKY.mountains.near);
+    expect(within(group).queryByLabelText('ビルの色')).toBeNull();
+    expect(within(group).queryByLabelText('窓の明かり')).toBeNull();
+  });
+
+  it('海と街並みは一緒に選べ、山と地面の欄はどれも隠れる（city-background.md の R3・R4）', async () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    render(<Harness initial={sky} start={section('background')} />);
+    const group = screen.getByRole('group', { name: '背景' });
+    await userEvent.selectOptions(within(group).getByLabelText('地面の種類'), 'sea');
+    const view = within(group).getByLabelText('遠くの景色');
+    expect(optionTexts(view)).toEqual(['水平線だけ', '街並み']);
+    await userEvent.selectOptions(view, 'city');
+    expect(latest.background).toEqual({
+      ...DEFAULT_SKY,
+      water: { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' },
+      skyline: { type: 'city', color: '#1B2340', windowColor: '#FFD98A' },
+    });
+    for (const label of ['遠くの山', '近くの山', '地面', '地面の線']) {
+      expect(within(group).queryByLabelText(label)).toBeNull();
+    }
+  });
+
+  it('街並みにしても、誤りのある山の欄は直せるように残す（city-background.md の決定 3）', async () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    render(<Harness initial={sky} start={section('background')} />);
+    const group = screen.getByRole('group', { name: '背景' });
+    fireEvent.change(within(group).getByLabelText('近くの山'), { target: { value: '#FF' } });
+    await userEvent.selectOptions(within(group).getByLabelText('遠くの景色'), 'city');
+    const field = within(group).getByLabelText('近くの山');
+    expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
+    expect(within(group).queryByLabelText('遠くの山')).toBeNull();
+    fireEvent.change(field, { target: { value: '#FF0000' } });
+    expect(within(group).queryByLabelText('近くの山')).toBeNull();
   });
 
   it('背景の雲（R28）: 量を選ぶと色の欄が出て、なしに戻すと色の欄が消える（決定 195）', async () => {

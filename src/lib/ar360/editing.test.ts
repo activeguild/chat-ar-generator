@@ -4,6 +4,7 @@ import { type Ar360Config, parseAr360Config } from './config';
 import {
   addBlock,
   addObject,
+  DEFAULT_CITY,
   DEFAULT_SEA,
   DEFAULT_SKY,
   draftErrors,
@@ -483,6 +484,23 @@ describe('previewConfig', () => {
     expect(previewConfig(none)).toBe(none);
   });
 
+  it('ビルの色・窓の明かりが打っている途中の間は、その色だけ既定の色で見せる（city-background.md の R5）', () => {
+    const withCity = (city: object) => ({
+      ...config,
+      background: { ...DEFAULT_SKY, stars: 10, skyline: { ...DEFAULT_CITY, ...city } },
+    });
+    expect(previewConfig(withCity({ color: '#FF', windowColor: '#FF0000' }))).toEqual(
+      withCity({ windowColor: '#FF0000' }),
+    );
+    expect(previewConfig(withCity({ color: '#00FF00', windowColor: 'x' }))).toEqual(
+      withCity({ color: '#00FF00' }),
+    );
+    const typed = withCity({ color: '#00FF00', windowColor: '#FF0000' });
+    expect(previewConfig(typed)).toBe(typed);
+    const none = { ...config, background: { ...DEFAULT_SKY, skyline: { type: 'none' as const } } };
+    expect(previewConfig(none)).toBe(none);
+  });
+
   it('雲の色が #RRGGBB でない（打っている途中）間は、雲を なし で見せる。ほかの背景はそのまま（決定 196）', () => {
     const typing = {
       ...config,
@@ -648,6 +666,22 @@ describe('sameConfig', () => {
     const both = {
       ...config,
       background: { ...none.background, clouds: { amount: 'none' as const } },
+    };
+    expect(sameConfig(sky, both)).toBe(true);
+  });
+
+  it('街並みは「設定に無い」と「なし」を同じとみなす（city-background.md の R4）', () => {
+    const sky = { ...config, background: DEFAULT_SKY };
+    const none = { ...config, background: { ...DEFAULT_SKY, skyline: { type: 'none' as const } } };
+    const city = { ...config, background: { ...DEFAULT_SKY, skyline: DEFAULT_CITY } };
+    expect(sameConfig(sky, none)).toBe(true);
+    expect(sameConfig(none, sky)).toBe(true);
+    expect(sameConfig(sky, city)).toBe(false);
+    expect(sameConfig(none, city)).toBe(false);
+    // 海の「なし」と両方あっても、どちらも設定に無いのと同じ
+    const both = {
+      ...config,
+      background: { ...none.background, water: { type: 'none' as const } },
     };
     expect(sameConfig(sky, both)).toBe(true);
   });
