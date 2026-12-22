@@ -677,9 +677,12 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     type();
     expect(told).toHaveBeenCalledTimes(2);
     await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
-    const real = queue();
+    // 続けて押したキーがまだ待っている間は、控えたままにする
+    const [first, second] = [queue(), queue()];
     type();
-    deliver(real);
+    deliver({ ...(first as object), type: 'redo' });
+    expect(told).toHaveBeenCalledTimes(2);
+    deliver(second);
     expect(screen.getByLabelText('揃え')).toHaveValue('center');
     expect(told).toHaveBeenCalledTimes(2);
   });

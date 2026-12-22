@@ -140,6 +140,8 @@ export function EditorOverlay({
   const leaving = useRef<Document | null>(null);
   /** キーの順番を待つ間に文字を打った欄（中央のページの中） */
   const held = useRef<Element | null>(null);
+  /** 順番を待っているキーの数 */
+  const queued = useRef(0);
   const hold = useCallback((event: Event) => {
     event.stopImmediatePropagation();
     held.current = event.target as Element;
@@ -187,6 +189,7 @@ export function EditorOverlay({
     // 並んでいる間に打った文字は、戻した後に届いて上書きするので、ページに知らせさせずに控える
     // （日本語の変換中の入力は取り消せないので、beforeinput では止められない）
     (event.currentTarget as Window).addEventListener('input', hold, true);
+    queued.current += 1;
     window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
@@ -213,6 +216,8 @@ export function EditorOverlay({
       const frame = columns.current?.querySelector('iframe');
       if (source === window && data?.source === 'editor-overlay') {
         latest.current.step(data.type);
+        queued.current -= 1;
+        if (queued.current > 0) return;
         frame?.contentWindow?.removeEventListener('input', hold, true);
         const target = held.current;
         held.current = null;
