@@ -181,6 +181,9 @@ describe('parseAr360Config', () => {
     ['自転が文字', { spin: 'no' }, false],
     ['光らせる', { glow: true }, true],
     ['光らせない', { glow: false }, true],
+    ['周りを回る ゆっくり', { orbit: 'slow' }, true],
+    ['周りを回る ふつう', { orbit: 'normal' }, true],
+    ['周りを回る はやい', { orbit: 'fast' }, true],
   ])('オブジェクトの%s', (_name, patch, ok) => {
     const objects = [{ ...valid.objects[0], ...patch }];
     expect(parseAr360Config({ ...valid, objects }).ok).toBe(ok);
@@ -190,6 +193,11 @@ describe('parseAr360Config', () => {
     const objects = [{ ...valid.objects[0], glow: 'yes' }];
     const result = parseAr360Config({ ...valid, objects });
     expect(result).toEqual({ ok: false, errors: ['objects.0.glow: boolean にしてください'] });
+  });
+
+  it.each([true, 'left', ''])('周りを回る速さが %j なら、項目の場所つきで断る', (orbit) => {
+    const result = parseAr360Config({ ...valid, objects: [{ ...valid.objects[0], orbit }] });
+    expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/^objects\.0\.orbit: /)] });
   });
 
   it.each([

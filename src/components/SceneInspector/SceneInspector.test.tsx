@@ -155,6 +155,30 @@ describe('SceneInspector', () => {
     expect(screen.getByRole('checkbox', { name: '光らせる' })).toBeChecked();
   });
 
+  it('周りを回る。省略は「回さない」で、選ぶと orbit に入り、回さないに戻すと項目ごと消える', async () => {
+    render(<Harness start={object(1)} />);
+    const orbit = screen.getByRole('combobox', { name: '周りを回る' });
+    const note = '編集画面では始めの位置に止めて見せます';
+    expect(orbit).toHaveValue('none');
+    expect(screen.queryByText(note)).toBeNull();
+    for (const [label, value] of [
+      ['ゆっくり', 'slow'],
+      ['ふつう', 'normal'],
+      ['はやい', 'fast'],
+    ] as const) {
+      await userEvent.selectOptions(orbit, label);
+      expect(latest.objects[1]).toMatchObject({ orbit: value, color: '#00FF00', scale: 2 });
+      expect(latest.objects[0]).not.toHaveProperty('orbit');
+      expect(orbit).toHaveValue(value);
+      expect(screen.getByText(note)).toBeInTheDocument();
+    }
+    await userEvent.selectOptions(orbit, '回さない');
+    expect(latest.objects[1]).not.toHaveProperty('orbit');
+    expect(latest.objects[1]).toMatchObject({ color: '#00FF00', scale: 2 });
+    expect(orbit).toHaveValue('none');
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
   it('大きさが無いオブジェクトは 1 を出す。範囲外の番号なら何も出さない', () => {
     const { unmount } = render(<Harness start={object(0)} />);
     expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(1);

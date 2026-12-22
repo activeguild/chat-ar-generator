@@ -10,6 +10,9 @@ const BASE_FOV = 60; // スマホカメラの縦画角に近い値
 const MIN_FOV = 30;
 const PITCH_LIMIT = 80 * DEG;
 
+// 体験する人の周りを 1 周する秒数。自分が回って追うので、画像トラッキングの中心の周りを回る動きより遅くする
+const ORBIT_SECONDS = { slow: 120, normal: 60, fast: 30 };
+
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
   icosahedron: (T) => new T.IcosahedronGeometry(0.55, 0),
@@ -428,6 +431,10 @@ export function startAr360(THREE, config) {
         labelY,
         phase: i * 0.8,
         rotates: spec.spin !== false,
+        orbitSpeed: spec.orbit ? 360 / ORBIT_SECONDS[spec.orbit] : 0, // 度/秒
+        startDeg: deg,
+        startTurn: holder.rotation.y,
+        distance: place.distance,
         spin: 0,
         bounce: 0,
         found: false,
@@ -1372,6 +1379,17 @@ export function startAr360(THREE, config) {
     tg.fill();
   }
 
+  // 体験する人の周りを回す。始めに向けていた面を中心へ向け続ける（向きを固定すると、横へ回った板が薄く見える）。
+  // o.deg は方角の目盛りの印にも使う
+  function orbitItem(o, t) {
+    const moved = (o.orbitSpeed * t) % 360;
+    o.deg = o.startDeg + moved;
+    const rad = o.deg * DEG;
+    o.holder.position.x = Math.sin(rad) * o.distance;
+    o.holder.position.z = -Math.cos(rad) * o.distance;
+    o.holder.rotation.y = o.startTurn - moved * DEG;
+  }
+
   // ---------- 描画ループ ----------
   let last = performance.now();
   let elapsed = 0;
@@ -1396,6 +1414,8 @@ export function startAr360(THREE, config) {
     updateWalk(dt);
 
     for (const o of items) {
+      // 編集画面では、位置をドラッグで決められるよう始めの位置に止める
+      if (o.orbitSpeed && !reduceMotion && !editor) orbitItem(o, t);
       if (o.rotates) {
         o.mesh.rotation.y += dt * (0.6 + o.spin);
         o.mesh.rotation.x += dt * 0.25;

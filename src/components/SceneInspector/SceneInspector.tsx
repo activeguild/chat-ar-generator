@@ -50,6 +50,13 @@ const LAYOUTS = [
   { value: 'manual', label: '個別に指定' },
 ] as const;
 
+const ORBITS = [
+  { value: 'none', label: '回さない' },
+  { value: 'slow', label: 'ゆっくり' },
+  { value: 'normal', label: 'ふつう' },
+  { value: 'fast', label: 'はやい' },
+] as const;
+
 const POSITIONS = [
   { value: 'none', label: '出さない' },
   { value: 'top', label: '上' },
@@ -580,6 +587,25 @@ function ObjectFields({
             />
           ))}
         </div>
+        <SelectField
+          label="周りを回る"
+          value={object.orbit ?? 'none'}
+          options={ORBITS}
+          // 「回さない」は項目ごと消す（省いたのと同じ。選んで戻しただけなら変えていない扱いにする）
+          onChange={(orbit) =>
+            onChange({
+              ...config,
+              objects: config.objects.map((o, i) => {
+                if (i !== index) return o;
+                const { orbit: _, ...rest } = o;
+                return orbit === 'none' ? rest : { ...rest, orbit };
+              }),
+            })
+          }
+        />
+        {object.orbit !== undefined && (
+          <p className={styles.note}>編集画面では始めの位置に止めて見せます</p>
+        )}
       </FieldGroup>
       <FieldGroup title="向き（度）">
         <div className={styles.vector}>
