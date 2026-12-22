@@ -34,6 +34,16 @@ describe('changedKeys', () => {
     expect(changedKeys(top, none)).toEqual(['ui.photo']);
   });
 
+  it('写真の文字を空にしただけなら変わったものとせず、書いたら ui.photoCaption', () => {
+    const before = { title: 'a', ui: { photo: 'top' } };
+    const empty = { title: 'a', ui: { photo: 'top', photoCaption: '' } };
+    const text = { title: 'a', ui: { photo: 'top', photoCaption: '#春フェス' } };
+    expect(changedKeys(before, empty)).toEqual([]);
+    expect(changedKeys(empty, before)).toEqual([]);
+    expect(changedKeys(before, text)).toEqual(['ui.photoCaption']);
+    expect(changedKeys(text, empty)).toEqual(['ui.photoCaption']);
+  });
+
   it('クリアのメッセージを なし にしただけなら変わったものとせず、書いたら features.completion（決定 172）', () => {
     const before = { title: 'a', features: { findGame: true } };
     const none = { title: 'a', features: { findGame: true, completion: { type: 'none' } } };

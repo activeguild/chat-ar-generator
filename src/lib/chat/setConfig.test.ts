@@ -148,6 +148,29 @@ describe('setConfig（set_ar_config）', () => {
     expect(publish).toHaveBeenCalledWith(withAmbient);
   });
 
+  it('撮影ボタンを省いて写真の文字だけを書いても、前の撮影ボタンを引き継いで書き出す', async () => {
+    const before: Ar360Config = { ...editConfig, ui: { ...editConfig.ui, photo: 'bottom' } };
+    const record = projectRecord({ uploads: editUploads, config: before });
+    const input = { ...editConfig, ui: { ...editConfig.ui, photoCaption: '#春フェス' } };
+    const outcome = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+    expect(outcome.ok).toBe(true);
+    expect(outcome.text).toContain('ui.photo（bottom）は書かれていなかったので');
+    expect(record.config).toMatchObject({ ui: { photo: 'bottom', photoCaption: '#春フェス' } });
+  });
+
+  it.each([
+    ['無い', editConfig.ui],
+    ['none', { ...editConfig.ui, photo: 'none' as const }],
+  ])('前の撮影ボタンが %s なら、写真の文字だけの書き出しは断る', async (_name, ui) => {
+    const record = projectRecord({ uploads: editUploads, config: { ...editConfig, ui } });
+    const input = { ...editConfig, ui: { ...editConfig.ui, photoCaption: '#春フェス' } };
+    const outcome = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+    expect(outcome).toEqual({
+      ok: false,
+      text: '設定に誤りがあります:\nui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
+    });
+  });
+
   it('省いた撮影ボタンは前の値を残して保存し、知らせる（決定 156）', async () => {
     const withPhoto: Ar360Config = {
       ...editConfig,

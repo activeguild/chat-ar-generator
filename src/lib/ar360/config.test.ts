@@ -1056,3 +1056,89 @@ describe('背景の雲（R28）', () => {
     );
   });
 });
+
+describe('写真の文字（photo-caption.md）', () => {
+  const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
+  const errorsOf = (value: unknown) => {
+    const result = parseAr360Config(value);
+    return result.ok ? [] : result.errors;
+  };
+  const NEEDS_BUTTON =
+    'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます';
+
+  it.each([
+    ['top', 'あ'],
+    ['bottom', 'あ'.repeat(30)],
+    ['bottom', '#春フェス 2026'],
+    ['bottom', ''],
+  ])('撮影ボタン %s のとき「%s」を受け付ける', (photo, photoCaption) => {
+    const config = withUi({ photo, photoCaption });
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
+
+  it('31 文字は断る', () => {
+    expect(errorsOf(withUi({ photo: 'top', photoCaption: 'あ'.repeat(31) }))).toEqual([
+      'ui.photoCaption: 30 文字以下にしてください',
+    ]);
+  });
+
+  it.each([
+    ['改行（LF）', 'あ\nい'],
+    ['改行（CR）', 'あ\rい'],
+    ['行の区切り（U+2028）', 'あ\u2028い'],
+    ['段落の区切り（U+2029）', 'あ\u2029い'],
+    ['半角の空白だけ', '  '],
+    ['全角の空白だけ', '　'],
+  ])('%s は断る', (_name, photoCaption) => {
+    expect(errorsOf(withUi({ photo: 'top', photoCaption }))).toEqual([
+      'ui.photoCaption: 改行の入った文字・空白だけの文字は使えません',
+    ]);
+  });
+
+  it('撮影ボタンを出さないのに文字があれば断る。空なら受け付ける', () => {
+    expect(errorsOf(withUi({ photoCaption: 'あ' }))).toEqual([NEEDS_BUTTON]);
+    expect(errorsOf(withUi({ photo: 'none', photoCaption: 'あ' }))).toEqual([NEEDS_BUTTON]);
+    expect(errorsOf(withUi({ photo: 'none', photoCaption: '' }))).toEqual([]);
+    expect(errorsOf(withUi({ photoCaption: '' }))).toEqual([]);
+  });
+
+  describe('書き忘れの引き継ぎ', () => {
+    const previous = withUi({ photo: 'bottom', photoCaption: '#春フェス' }) as Ar360Config;
+
+    it('撮影ボタンを書いて文字だけ省いたら、前の文字を残して消し方を伝える', () => {
+      const next = withUi({ photo: 'top' }) as Ar360Config;
+      expect(keepOmitted(previous, next).ui).toEqual({ ...next.ui, photoCaption: '#春フェス' });
+      expect(keptNotice(previous, next)).toBe(
+        'ui.photoCaption（#春フェス）は書かれていなかったので、前の値を残しました。写真の文字を消すときは ui.photoCaption に "" を書いてください。',
+      );
+    });
+
+    it('撮影ボタンも文字も省いたら、どちらも残してまとめて伝える', () => {
+      expect(keepOmitted(previous, valid)).toEqual(previous);
+      expect(keptNotice(previous, valid)).toBe(
+        'ui.photo（bottom）と ui.photoCaption（#春フェス）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。写真の文字を消すときは ui.photoCaption に "" を書いてください。',
+      );
+    });
+
+    it('撮影ボタンを出さない書き出しでは引き継がない', () => {
+      const none = withUi({ photo: 'none' }) as Ar360Config;
+      expect(keepOmitted(previous, none)).toEqual(none);
+      expect(keptNotice(previous, none)).toBe('');
+      expect(parseAr360Config(keepOmitted(previous, none)).ok).toBe(true);
+    });
+
+    it('書いてあればその値にする（空なら消える）', () => {
+      for (const photoCaption of ['', 'みんなの写真']) {
+        const next = withUi({ photo: 'bottom', photoCaption }) as Ar360Config;
+        expect(keepOmitted(previous, next)).toEqual(next);
+        expect(keptNotice(previous, next)).toBe('');
+      }
+    });
+
+    it('前の文字が空なら、引き継いでも伝えない', () => {
+      const empty = withUi({ photo: 'bottom', photoCaption: '' }) as Ar360Config;
+      const next = withUi({ photo: 'bottom' }) as Ar360Config;
+      expect(keptNotice(empty, next)).toBe('');
+    });
+  });
+});

@@ -559,6 +559,18 @@ describe('sameConfig', () => {
     expect(sameConfig(none, top)).toBe(false);
   });
 
+  it('写真の文字は「設定に無い」と空を同じとみなす', () => {
+    const photo = { ...config, ui: { ...config.ui, photo: 'top' as const } };
+    const empty = { ...photo, ui: { ...photo.ui, photoCaption: '' } };
+    const text = { ...photo, ui: { ...photo.ui, photoCaption: 'あ' } };
+    expect(sameConfig(photo, empty)).toBe(true);
+    expect(sameConfig(empty, photo)).toBe(true);
+    expect(sameConfig(empty, text)).toBe(false);
+    // 撮影ボタンの「出さない」と両方あっても、どちらも設定に無いのと同じ
+    const both = { ...config, ui: { ...config.ui, photo: 'none' as const, photoCaption: '' } };
+    expect(sameConfig(config, both)).toBe(true);
+  });
+
   it('クリアのメッセージは「設定に無い」と「なし」を同じとみなす（決定 172）', () => {
     const none = {
       ...config,

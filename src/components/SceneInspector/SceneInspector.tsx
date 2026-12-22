@@ -1,5 +1,11 @@
 import { Fragment, useState } from 'react';
-import { type Ar360Config, CLOUD_AMOUNTS, HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
+import {
+  type Ar360Config,
+  CLOUD_AMOUNTS,
+  HEX_COLOR,
+  OBJECT_SHAPES,
+  showsPhoto,
+} from '../../lib/ar360/config';
 import {
   DEFAULT_CLOUD_COLOR,
   errorsFor,
@@ -348,6 +354,17 @@ export function SceneInspector({
               }
             />
           ))}
+          {/* 撮影ボタンを出さなくしても、書いた文字は消さずに欄と理由を出したままにする（photo-caption.md の決定 7） */}
+          {(showsPhoto(config.ui.photo) || Boolean(config.ui.photoCaption)) && (
+            <TextField
+              label="写真の文字（30 文字まで）"
+              value={config.ui.photoCaption ?? ''}
+              errors={errorsFor(errors, 'ui.photoCaption')}
+              onChange={(photoCaption) =>
+                onChange({ ...config, ui: { ...config.ui, photoCaption } })
+              }
+            />
+          )}
           <CheckField
             label="照準を出す"
             checked={config.ui.reticle}

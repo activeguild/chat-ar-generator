@@ -43,10 +43,10 @@ function parseInput(
     const parsed = parseImageTrackingConfig({ ...fields, arType: 'imageTracking' });
     return parsed.ok ? { ...parsed, notice: '' } : parsed;
   }
-  const parsed = parseAr360Config({ ...fields, arType: 'ar360' });
-  if (!parsed.ok) return parsed;
   // 画像トラッキングから切り替えたときは、引き継ぐ前の 360 度の値が無い
   const previous = record.config === null || isImageTracking(record.config) ? null : record.config;
+  const parsed = parseAr360Config({ ...fields, arType: 'ar360' }, previous);
+  if (!parsed.ok) return parsed;
   return {
     ok: true,
     config: keepOmitted(previous, parsed.config),

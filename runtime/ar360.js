@@ -298,6 +298,22 @@ function drawProceduralPano(bg) {
   return c;
 }
 
+// 写真の文字の帯（photo-caption.md）。文字の大きさは写真の短い辺に対する割合で、帯の高さは文字の大きさに対する倍率
+const CAPTION_FONT = 0.055;
+const CAPTION_BAND = 2.6;
+// 帯の幅のうち、文字を入れてよい割合
+const CAPTION_WIDTH = 0.9;
+
+/**
+ * 写真（width×height）の下に付ける帯の高さと文字の大きさ（px）。長い文字は 1 行のまま縮める。
+ * measure は、文字の大きさを渡すと文字列の幅を返す関数
+ */
+export function captionBand(width, height, measure) {
+  const base = Math.min(width, height) * CAPTION_FONT;
+  const fit = (width * CAPTION_WIDTH) / measure(base);
+  return { height: Math.round(base * CAPTION_BAND), fontSize: base * Math.min(1, fit) };
+}
+
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
   // 体験中の画面の部品は設定で出さないことがあるため、無い部品への操作は何もしない
@@ -666,22 +682,43 @@ export function startAr360(THREE, config) {
   function takePhoto() {
     try {
       const src = renderer.domElement;
+      const { width, height } = src;
       const shot = document.createElement('canvas');
-      shot.width = src.width;
-      shot.height = src.height;
       const g = shot.getContext('2d');
+      const caption = (config.ui.photoCaption ?? '').trim();
+      // 書体は LP と同じ（#start は体験中も隠れているだけで残る）
+      const family = getComputedStyle($('start')).fontFamily;
+      const captionFont = (size) => `700 ${size}px ${family}`;
+      const band = caption
+        ? captionBand(width, height, (size) => {
+            g.font = captionFont(size);
+            return g.measureText(caption).width;
+          })
+        : { height: 0 };
+      shot.width = width;
+      shot.height = height + band.height;
       // JPEG は透けないので、3D の描画の透けている所（カメラの映像が見えている所）の下地を先に塗る
       g.fillStyle = '#000000';
-      g.fillRect(0, 0, shot.width, shot.height);
+      g.fillRect(0, 0, width, height);
       const video = $('cam');
       if (camOk && !sky.visible && video.videoWidth > 0) {
         // 画面の video（object-fit: cover）と同じ範囲を切り取る
-        const scale = Math.max(shot.width / video.videoWidth, shot.height / video.videoHeight);
+        const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
         const w = video.videoWidth * scale;
         const h = video.videoHeight * scale;
-        g.drawImage(video, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
+        g.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
       }
       g.drawImage(src, 0, 0);
+      if (caption) {
+        // 帯は最後に塗る（画面より大きく描いたカメラの映像が、写真の下にはみ出しているため）
+        g.fillStyle = config.lp.buttonColor;
+        g.fillRect(0, height, width, band.height);
+        g.fillStyle = config.lp.buttonTextColor;
+        g.font = captionFont(band.fontSize);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(caption, width / 2, height + band.height / 2);
+      }
       const name = photoName(new Date());
       shot.toBlob(
         (blob) => {

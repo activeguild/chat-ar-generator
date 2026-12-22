@@ -98,6 +98,24 @@ describe('TOOLS', () => {
     );
   });
 
+  it('写真の文字（ui.photoCaption）を伝え、ユーザーが話した文字だけを使わせる', () => {
+    const tool = TOOLS[1];
+    const schema = tool?.input_schema as unknown as {
+      properties: {
+        ui: { required: string[]; properties: Record<string, { type?: string }> };
+      };
+    };
+    expect(schema.properties.ui.properties.photoCaption?.type).toBe('string');
+    expect(schema.properties.ui.required).not.toContain('photoCaption');
+    expect(tool?.description).toContain('写真の文字を消すときは ui.photoCaption に ""');
+    // 道具の項目ごとの説明は Claude Code の経路に届かないので、指示にも書く
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の文字（ui.photoCaption'));
+    expect(line).toContain('撮影ボタンを出すときは');
+    expect(line).toContain('入れるかも聞く');
+    expect(line).toContain('30 文字まで');
+    expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
+  });
+
   it('set_ar_config の撮影ボタン（ui.photo）は場所を選べ、省いても前の値が残ると伝える（R26・決定 156）', () => {
     const tool = TOOLS[1];
     const schema = tool?.input_schema as unknown as {
@@ -253,7 +271,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion・background.clouds は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -528,6 +546,11 @@ describe('TOOLS', () => {
                   description:
                     '撮影ボタン（記念撮影）。押すとオブジェクトと背景の写真を撮り、保存・共有できる。どの機能とも組み合わせられる。省くと前の値が残る（消すときは none を書く）',
                 },
+                photoCaption: {
+                  type: 'string',
+                  description:
+                    '撮影ボタンで撮った写真の下に帯を付けて入れる文字（0〜30 文字、改行なし。イベント名・店名・ハッシュタグなど）。帯は LP の開始ボタンの色と書体になる。photo が top か bottom のときだけ書ける。省くと前の値が残る（消すときは "" を書く）',
+                },
               },
               required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
             },
@@ -669,7 +692,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・features.completion・background.clouds を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(

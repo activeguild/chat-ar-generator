@@ -530,6 +530,20 @@ describe('runClaudeCodeTurn', () => {
     expect(input.safeParse(withPhoto('left')).success).toBe(false);
   });
 
+  it('set_ar_config の道具の形は写真の文字（ui.photoCaption）を受け付ける', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(success));
+    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    const tool = calls[0]?.options.mcpServers.ar.tools.find((t) => t.name === 'set_ar_config');
+    const input = z.object(tool?.shape as Record<string, z.ZodTypeAny>);
+    const withCaption = (photoCaption: unknown) => ({
+      ...config,
+      ui: { ...config.ui, photo: 'top', photoCaption },
+    });
+    expect(input.safeParse(withCaption('#春フェス')).success).toBe(true);
+    expect(input.safeParse(withCaption('')).success).toBe(true);
+    expect(input.safeParse(withCaption(1)).success).toBe(false);
+  });
+
   it('ask_user の道具の形に、API の経路と同じ画像の用途・まとめた質問の項目ごとの説明を付ける', async () => {
     const { sdk, calls } = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
