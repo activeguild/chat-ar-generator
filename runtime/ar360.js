@@ -47,6 +47,14 @@ export function entranceScale(seconds) {
   return 1 + 2.7 * p ** 3 + 1.7 * p ** 2;
 }
 
+// 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
+const STRAY_TAP_MS = 600;
+
+/** 画面が切り替わった直後に届いた、切り替わる前の画面へのタップの続きか。changedAt は切り替わった時刻（まだなら null） */
+export function isStrayTap(changedAt, now) {
+  return changedAt !== null && now - changedAt < STRAY_TAP_MS;
+}
+
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
   icosahedron: (T) => new T.IcosahedronGeometry(0.55, 0),
@@ -755,7 +763,8 @@ export function startAr360(THREE, config) {
     const { clientX: x, clientY: y } = e;
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
-    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed };
+    const stray = isStrayTap(replayedAt, performance.now());
+    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -832,7 +841,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed } = down;
+    const { item, aimed, stray } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -843,8 +852,10 @@ export function startAr360(THREE, config) {
       }
       return;
     }
-    if (moved < 8) tap(e.clientX, e.clientY, aimed);
-    else if (mode === 'drag' && !reduceMotion) startFling();
+    if (moved < 8) {
+      // 「もう一度遊ぶ」を続けて押した 2 回目で、カードの裏の物を見つけた扱いにしない
+      if (!stray) tap(e.clientX, e.clientY, aimed);
+    } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
   // ---------- 慣性とキーでの見回し（R29） ----------
@@ -1060,6 +1071,8 @@ export function startAr360(THREE, config) {
   // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
   const doneCard = document.querySelector('#done.card');
   let focusBeforeDone = null;
+  let doneOpenedAt = null;
+  let replayedAt = null;
   // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
   // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
   // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
@@ -1077,6 +1090,7 @@ export function startAr360(THREE, config) {
   }
   function openDoneCard() {
     doneCard.hidden = false;
+    doneOpenedAt = performance.now();
     fitDoneCard();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
     if (document.hasFocus()) {
@@ -1103,8 +1117,8 @@ export function startAr360(THREE, config) {
   // もう一度遊ぶ（docs/specs/find-game-replay.md）。開始ボタンを押した直後と同じ状態に戻す。
   // 背景・音・拡大は体験する人が選んだものなので残す
   function replay() {
-    if (doneCard.hidden) return;
     closeDoneCard();
+    replayedAt = performance.now();
     stopFinale();
     foundCount = 0;
     showCount();
@@ -1127,8 +1141,13 @@ export function startAr360(THREE, config) {
     down = null;
   }
   if (doneCard) {
-    on('doneClose', 'click', closeDoneCard);
-    on('doneReplay', 'click', replay);
+    // 最後の物を続けて押した 2 回目が、指の下に開いたカードのボタンに当たっても、メッセージを読む前に消さない
+    const onCard = (id, fn) =>
+      on(id, 'click', () => {
+        if (!doneCard.hidden && !isStrayTap(doneOpenedAt, performance.now())) fn();
+      });
+    onCard('doneClose', closeDoneCard);
+    onCard('doneReplay', replay);
     window.addEventListener('resize', fitDoneCard);
     // 案内（撮影の失敗など）が出て段の高さが変わったときも収め直す
     if (window.ResizeObserver) {
