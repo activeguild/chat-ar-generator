@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -62,12 +62,49 @@ function coinOutline(T) {
   return s;
 }
 
+// 丸い花びら 5 枚（1 枚目を真上）。隣の花びらと重なる所の外側の輪郭だけをたどり、1 枚の板にする
+function flowerOutline(T) {
+  const n = 5;
+  const d = 0.3; // 花びらの円の中心までの距離
+  const r = 0.2; // 花びらの半径（d + r が外の端）
+  const half = Math.PI / n;
+  // 隣り合う花びらの円が外側で交わる点の、原点からの距離（2 枚の間の向き上）
+  const t = d * Math.cos(half) + Math.sqrt(r * r - (d * Math.sin(half)) ** 2);
+  const s = new T.Shape();
+  for (let k = 0; k < n; k++) {
+    const a = Math.PI / 2 + (k * 2 * Math.PI) / n;
+    const cx = Math.cos(a) * d;
+    const cy = Math.sin(a) * d;
+    const from = Math.atan2(Math.sin(a - half) * t - cy, Math.cos(a - half) * t - cx);
+    let to = Math.atan2(Math.sin(a + half) * t - cy, Math.cos(a + half) * t - cx);
+    if (to < from) to += Math.PI * 2;
+    s.absarc(cx, cy, r, from, to, false);
+  }
+  return s;
+}
+
+// 右を指す（→）。高さの 4 割の太さの軸と、高さいっぱい・幅の 4 割の三角の先
+function arrowOutline(T) {
+  const s = new T.Shape();
+  s.moveTo(-0.5, -0.12);
+  s.lineTo(0.1, -0.12);
+  s.lineTo(0.1, -0.3);
+  s.lineTo(0.5, 0);
+  s.lineTo(0.1, 0.3);
+  s.lineTo(0.1, 0.12);
+  s.lineTo(-0.5, 0.12);
+  s.closePath();
+  return s;
+}
+
 const OUTLINES = {
   heart: heartOutline,
   star: starOutline,
   crescent: crescentOutline,
   gem: gemOutline,
   coin: coinOutline,
+  flower: flowerOutline,
+  arrow: arrowOutline,
 };
 
 /** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */

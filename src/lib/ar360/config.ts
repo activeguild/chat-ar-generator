@@ -16,6 +16,8 @@ export const OBJECT_SHAPES = [
   'crescent',
   'gem',
   'coin',
+  'flower',
+  'arrow',
 ] as const;
 
 /** 色の形（#RRGGBB） */

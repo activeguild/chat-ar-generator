@@ -295,7 +295,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },
@@ -693,6 +693,10 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     );
     expect(parts.items.description).toContain('slides（files ページにする画像 2〜10 枚');
     expect(parts.items.description).toContain('narration（file 声の MP3');
+    // 画像トラッキングの 3D の形には向きの項目が無く、矢印は右だけを指す（決定 218）
+    expect(parts.items.description).toContain(
+      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる））',
+    );
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);
     expect(parts.items.properties.orbit?.description).toContain('shape・image・text だけ');

@@ -82,6 +82,18 @@
   overflow-wrap: anywhere;
 }
 
+.copy {
+  margin-top: rem($spacing-xs);
+  padding: 0 rem($spacing-sm);
+  border: 1px solid $color-primary;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-primary;
+  font: inherit;
+  font-size: rem($font-size-sm);
+  cursor: pointer;
+}
+
 .note {
   margin: rem($spacing-xs) 0 0;
   color: $color-gray-600;
