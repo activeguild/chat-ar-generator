@@ -269,13 +269,11 @@ describe('ランタイムの形の表', () => {
 
   // 360 度は上の端が 0.5（ラベルの高さの前提）、画像トラッキングはひもの先が画像の面に着く（balloon-shape.md の決定 4）
   it.each([
-    ['ar360.js', '1.2, -0.7'],
-    ['scene-editor.js', '1.2, -0.7'],
-    ['image-tracking.js', '1, -0.25'],
-  ])('%s の風船の高さと下の端は %s', (file, size) => {
-    expect(readFileSync(`runtime/${file}`, 'utf8')).toMatch(
-      new RegExp(`balloon: .*balloonGeometry\\(\\w+, ${size}\\)`),
-    );
+    ['ar360.js', 'balloon: (T) => balloonGeometry(T, 1.2, -0.7),'],
+    ['scene-editor.js', 'balloon: () => balloonGeometry(THREE, 1.2, -0.7),'],
+    ['image-tracking.js', 'balloon: (T) => balloonGeometry(T, 1, -0.25),'],
+  ])('%s の風船の高さと下の端は決めた値: %s', (file, row) => {
+    expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
   });
 
   it('360 度の自転は、設定の形で回し方を決める', () => {
