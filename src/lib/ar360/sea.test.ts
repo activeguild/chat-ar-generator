@@ -57,6 +57,8 @@ describe('seaGlints（海に映る太陽・月の光）', () => {
       expect(glints.length).toBeGreaterThan(50);
       for (const glint of glints) {
         expect(apart(middle(xs(glint)), x)).toBeLessThan(20 / 360);
+        // 形の端まで含めても、横（90 度）を向いた景色（画角の半分は約 45 度）には届かない
+        for (const edge of xs(glint)) expect(apart(edge, x)).toBeLessThan(40 / 360);
         expect(Math.min(...ys(glint))).toBeGreaterThan(0.5);
         expect(Math.max(...ys(glint))).toBeLessThan(1);
       }

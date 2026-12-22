@@ -337,6 +337,7 @@
 | UI | 目盛り `none` / `top` / `bottom`、背景の切り替え・音のボタン・正面をそろえる・見つけた数・撮影ボタン（`photo`。無いときは `none`）それぞれ `none` / `top` / `bottom`、照準 ON/OFF |
 | 背景（自動生成） | 空の色 3 つ（上・中・地平線）、星の数 0〜800、太陽・月・虹・なし（`sun` / `moon` / `rainbow` / `none`）、太陽や月や虹の方角 0 以上 360 未満（度、小数可）、山並みの色 2 つ、地面の色、地面の線の色 |
 | 背景の雲（自動生成のときだけ） | `background.clouds`: `{ "amount": "none" }` または `{ "amount": "few" / "normal" / "many", "color": "#RRGGBB" }`。設定に無いときは `none`。画像の背景には書けない |
+| 背景の海（自動生成のときだけ） | `background.water`: `{ "type": "none" }` または `{ "type": "sea", "color": "#RRGGBB", "waveColor": "#RRGGBB" }`。設定に無いときは `none`。画像の背景には書けない（`sea-background.md`） |
 | 背景（画像） | JPEG / PNG、10 MB 以下、幅 1〜8192・高さ 1〜4096 画素。設定では、アップロードした画像の名前（`image-<番号>.jpg` / `.png`）で指す |
 | 機能 | 見つけるゲーム（見つめる・タップ・近づく）/ 立体音響 / 花火 / 歩いて近づく、それぞれ ON/OFF |
 | クリアのメッセージ | `features.completion`: `{ "type": "none" }` または `{ "type": "message", "heading": 1〜20 文字, "text": 0〜120 文字 }`。`message` は見つけるゲームが ON のときだけ。設定に無いときは `none` |

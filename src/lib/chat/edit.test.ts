@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { changedKeys, EDIT_TARGETS, editBubble, editMessage, isEditMessage } from './edit';
 
 describe('changedKeys', () => {
+  it('海にしたら background.water だけを返し、「なし」は設定に無いのと同じとみなす（sea-background.md の R5）', () => {
+    const land = { background: { type: 'procedural', stars: 10 } };
+    const withWater = (type: string) => ({ background: { ...land.background, water: { type } } });
+    expect(changedKeys(land, withWater('sea'))).toEqual(['background.water']);
+    expect(changedKeys(land, withWater('none'))).toEqual([]);
+  });
+
   it('変わった項目を、オブジェクトは 1 段深く、配列や値はその名前で返す（設定の項目の順）', () => {
     const before = {
       title: 'a',

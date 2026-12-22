@@ -1088,6 +1088,7 @@ describe('背景の海（sea-background.md）', () => {
       { ...sea, type: 'lake' },
       { ...sea, color: 'blue' },
       { type: 'sea', color: '#17608F' },
+      { ...sea, waveColor: 'white' },
       { type: 'none', color: '#17608F' },
     ]) {
       const result = parseAr360Config(withWater(water));
@@ -1109,6 +1110,20 @@ describe('背景の海（sea-background.md）', () => {
   it('書き忘れたら前の海を残し、残したことと消し方を Claude に伝える（R7）', () => {
     expect(keepOmitted(withWater(sea), valid)).toEqual(withWater(sea));
     expect(keptNotice(withWater(sea), valid)).toBe(notice);
+  });
+
+  it('空の色やプリセットを変えた書き出しでも、新しい値はそのままに海だけを残す（R7）', () => {
+    const next: Ar360Config = {
+      ...valid,
+      preset: 'celebration',
+      background: { ...procedural, sky: { ...procedural.sky, top: '#87CEEB' } },
+    };
+    const previous: Ar360Config = { ...withWater(sea), preset: 'seasonal' };
+    expect(keepOmitted(previous, next)).toEqual({
+      ...next,
+      background: { ...next.background, water: sea },
+    });
+    expect(keptNotice(previous, next)).toBe(notice);
   });
 
   it('雲も一緒に省いたら、両方を残してまとめて伝える（R7）', () => {
