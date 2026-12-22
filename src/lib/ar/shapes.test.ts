@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FLAT_SHAPES, faceViewer, flatGeometry } from '../../../runtime/shapes.js';
+import { addEye, FLAT_SHAPES, faceViewer, flatGeometry } from '../../../runtime/shapes.js';
 import { OBJECT_SHAPES } from '../ar360/config';
 
 type Point = { x: number; y: number };
@@ -70,6 +70,47 @@ describe('flatGeometry（魚と鳥。animal-shapes.md の R2）', () => {
 
   it.each(['fish', 'bird'])('%s は目の所も押せる（裏まで抜けた穴が無い）', (shape) => {
     expect(throughHoles(shape)).toBe(0);
+  });
+});
+
+describe('addEye（animal-shapes.md の R2）', () => {
+  const meshOf = (shape: string) =>
+    new THREE.Mesh(flatGeometry(THREE, shape, 1), new THREE.MeshBasicMaterial());
+
+  it.each([
+    ['#FFFFFF', '1a1a1a'],
+    ['#F4D35E', '1a1a1a'],
+    ['#7AE0FF', '1a1a1a'],
+    ['#000000', 'ffffff'],
+    ['#1B2A6B', 'ffffff'],
+  ])('体の色が %s のとき、目の色は #%s', (color, eyeColor) => {
+    expect(addEye(THREE, meshOf('fish'), color).material.color.getHexString()).toBe(eyeColor);
+  });
+
+  it.each(['fish', 'bird'])('%s の目は頭（右上）にあり、表と裏の両方から見える', (shape) => {
+    const mesh = meshOf(shape);
+    const eye = addEye(THREE, mesh, '#FFFFFF');
+    expect(mesh.children).toEqual([eye]);
+    const body = new THREE.Box3().setFromBufferAttribute(mesh.geometry.getAttribute('position'));
+    const box = new THREE.Box3().setFromObject(eye);
+    expect(box.min.x).toBeGreaterThan(0.1);
+    expect(box.max.x).toBeLessThan(0.4);
+    expect(box.max.z).toBeGreaterThan(body.max.z);
+    expect(box.min.z).toBeLessThan(body.min.z);
+  });
+
+  it.each(['fish', 'bird'])('%s の目の中央を押すと、目ではなく体に当たる', (shape) => {
+    const mesh = meshOf(shape);
+    const { x, y } = addEye(THREE, mesh, '#FFFFFF').position;
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 2), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObject(mesh)[0]?.object).toBe(mesh);
+  });
+
+  it('目の無い形には何も足さない', () => {
+    for (const mesh of [meshOf('star'), new THREE.Mesh(new THREE.BoxGeometry())]) {
+      expect(addEye(THREE, mesh, '#FFFFFF')).toBeNull();
+      expect(mesh.children).toEqual([]);
+    }
   });
 });
 

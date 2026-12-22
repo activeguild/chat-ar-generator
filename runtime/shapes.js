@@ -97,17 +97,6 @@ function arrowOutline(T) {
   return s;
 }
 
-// 目: 丸い穴と、その穴をふさぐ栓。栓の側面は縁の丸み（bevelSize 0.04）で穴の壁まで膨らむので、
-// 表からはくぼんだ輪に見え、裏まで抜けない（抜けると、目を押しても見つけた判定に当たらない）
-function withEye(T, body, x, y) {
-  const hole = new T.Path();
-  hole.absarc(x, y, 0.07, 0, Math.PI * 2, false);
-  body.holes.push(hole);
-  const plug = new T.Shape();
-  plug.absarc(x, y, 0.012, 0, Math.PI * 2, false);
-  return [body, plug];
-}
-
 // 右へ泳ぐ魚。とがった口が右、開いた尾びれが左
 function fishOutline(T) {
   const s = new T.Shape();
@@ -117,7 +106,7 @@ function fishOutline(T) {
   s.bezierCurveTo(-0.42, 0.1, -0.42, -0.1, -0.5, -0.28);
   s.bezierCurveTo(-0.4, -0.24, -0.3, -0.14, -0.2, -0.08);
   s.bezierCurveTo(0.02, -0.4, 0.36, -0.22, 0.5, 0);
-  return withEye(T, s, 0.26, 0.05);
+  return s;
 }
 
 // 右へ飛ぶ鳥。くちばしが右、上げた翼が背中の上、切れ込みのある尾が左
@@ -134,7 +123,7 @@ function birdOutline(T) {
   s.bezierCurveTo(-0.3, -0.12, -0.2, -0.24, 0.02, -0.24);
   s.bezierCurveTo(0.22, -0.24, 0.36, -0.12, 0.4, -0.02);
   s.closePath();
-  return withEye(T, s, 0.28, 0.07);
+  return s;
 }
 
 const OUTLINES = {
@@ -148,6 +137,10 @@ const OUTLINES = {
   fish: fishOutline,
   bird: birdOutline,
 };
+
+// 目の中心（輪郭と同じ座標）
+const EYES = { fish: { x: 0.26, y: 0.05 }, bird: { x: 0.28, y: 0.08 } };
+const EYE_RADIUS = 0.045;
 
 /** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */
 export const FLAT_SHAPES = Object.keys(OUTLINES);
@@ -165,12 +158,46 @@ export function flatGeometry(T, shape, width) {
     bevelSegments: 4,
     curveSegments: 24,
   });
-  geometry.center();
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
-  const k = width / Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
+  const middle = box.getCenter(new T.Vector3());
+  const size = box.getSize(new T.Vector3());
+  const k = width / Math.max(size.x, size.y);
+  geometry.center();
   geometry.scale(k, k, k);
+  const eye = EYES[shape];
+  if (eye) {
+    geometry.userData.eye = {
+      x: (eye.x - middle.x) * k,
+      y: (eye.y - middle.y) * k,
+      radius: EYE_RADIUS * k,
+      depth: size.z * k,
+    };
+  }
   return geometry;
+}
+
+/**
+ * 目のある形（魚・鳥）の mesh に目を足し、足した目を返す（無い形は null）。
+ * 陰影だけの目は、白い物を光らせると飛んで見えなくなるので、光の影響を受けない、体と対比する色で塗る。
+ * 板を貫く短い円柱の両端を面から少し出し、表と裏の両方から見せる
+ */
+export function addEye(T, mesh, hex) {
+  const eye = mesh.geometry.userData.eye;
+  if (!eye) return null;
+  const { r, g, b } = new T.Color(hex);
+  // 相対輝度が 0.18 で、黒と白のどちらとも対比が同じになる
+  const bright = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18;
+  const dot = new T.Mesh(
+    new T.CylinderGeometry(eye.radius, eye.radius, eye.depth + eye.radius * 0.3, 24),
+    new T.MeshBasicMaterial({ color: bright ? 0x1a1a1a : 0xffffff }),
+  );
+  dot.rotation.x = Math.PI / 2;
+  dot.position.set(eye.x, eye.y, 0);
+  // 押した判定は体に任せる（当たった mesh の印から、どの物かを引くため）
+  dot.raycast = () => {};
+  mesh.add(dot);
+  return dot;
 }
 
 /**

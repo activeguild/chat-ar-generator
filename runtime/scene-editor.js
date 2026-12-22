@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { TransformControls } from 'three/addons/TransformControls.js';
 import { createAmbient } from './ambient.js';
-import { faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
+import { addEye, faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const EYE_HEIGHT = 1.6;
@@ -189,6 +189,7 @@ function build() {
       emissiveIntensity: emissiveOf(i),
     });
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](), mat);
+    addEye(THREE, mesh, spec.color);
     mesh.userData.index = i;
     const body = new THREE.Group();
     body.scale.setScalar(place.scale);

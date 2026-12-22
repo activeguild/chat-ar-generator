@@ -2,7 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
-import { faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
+import { addEye, faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const BASE_FOV = 60; // スマホカメラの縦画角に近い値
@@ -436,6 +436,7 @@ export function startAr360(THREE, config) {
         emissiveIntensity: glow ? GLOW_EMISSIVE : 0.15,
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
+      addEye(THREE, mesh, spec.color);
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
       const body = new THREE.Group();
       body.scale.setScalar(place.scale);
