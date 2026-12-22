@@ -692,7 +692,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(parts.items.description).toContain('narration（file 声の MP3');
     // 画像トラッキングの 3D の形には向きの項目が無く、矢印は右だけを指す（決定 206）
     expect(parts.items.description).toContain(
-      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない）',
+      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる））',
     );
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);
