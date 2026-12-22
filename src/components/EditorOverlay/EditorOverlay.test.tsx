@@ -538,7 +538,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     pressInFrame(CTRL_Z);
     expect(undo()).toBeDisabled();
     expect(redo()).toBeEnabled();
-    expect(screen.getByRole('dialog', { name: '3D の編集' })).not.toHaveFocus();
+    // 戻し終えたら、3D ビューに返している
+    expect(frame()).toHaveFocus();
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 
@@ -653,12 +654,55 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(redo()).toBeEnabled();
   });
 
+  it('キャンバスの中でキーを押したらすぐフォーカスを預かり（続けて打った文字で上書きしない）、続けて押したキーも順に並べる', async () => {
+    stubMatchMedia(true);
+    setup();
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    post({ type: 'opened' });
+    frame().focus();
+    const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    press(frame().contentWindow as Window, CTRL_Z);
+    const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
+    expect(dialog).toHaveFocus();
+    press(dialog, CTRL_SHIFT_Z);
+    expect(screen.getByLabelText('揃え')).toHaveValue('left');
+    const [first, second] = send.mock.calls.map((call) => (call as unknown[])[0]);
+    deliver(first);
+    expect(screen.getByLabelText('揃え')).toHaveValue('center');
+    // 組み直している間は返さない
+    expect(dialog).toHaveFocus();
+    deliver(second);
+    expect(screen.getByLabelText('揃え')).toHaveValue('left');
+    expect(dialog).toHaveFocus();
+    // 並んでいるものが無ければ、すぐに戻す
+    press(dialog, CTRL_Z);
+    expect(screen.getByLabelText('揃え')).toHaveValue('center');
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('戻せる分が無いときに中央でキーを押しても、フォーカスは中央に戻る', () => {
+    stubMatchMedia(true);
+    setup();
+    post({ type: 'opened' });
+    frame().focus();
+    pressInFrame(CTRL_Z);
+    expect(frame()).toHaveFocus();
+  });
+
+  it('キーの順番を待つ間に幅が狭くなって中央のページが無くなったら、何もしない', () => {
+    const media = stubMatchMedia(true);
+    setup();
+    media.set(false);
+    deliver({ source: 'editor-overlay', type: 'undo', inFrame: true });
+    expect(screen.getByText(NARROW_MESSAGE)).toBeInTheDocument();
+  });
+
   it('キーの知らせが届く前にアップロードを待ち始めたら、戻さない', async () => {
     stubMatchMedia(true);
     const { props, rerender } = setup();
     await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
     rerender(<EditorOverlay {...props} hidden />);
-    deliver({ source: 'editor-overlay', type: 'undo' });
+    deliver({ source: 'editor-overlay', type: 'undo', inFrame: false });
     expect(screen.getByLabelText('揃え')).toHaveValue('left');
   });
 
