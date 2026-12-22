@@ -67,6 +67,15 @@ describe('TOOLS', () => {
     expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
   });
 
+  it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain('正面に近い物から 1 つずつふくらむように現れる');
+    expect(section).toContain('順番・速さ・動きの種類は選べず、消せない');
+  });
+
   it('set_ar_config の撮影ボタン（ui.photo）は場所を選べ、省いても前の値が残ると伝える（R26・決定 156）', () => {
     const tool = TOOLS[1];
     const schema = tool?.input_schema as unknown as {
