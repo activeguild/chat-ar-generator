@@ -90,6 +90,7 @@ describe('SceneHierarchy', () => {
       'balloon',
       'gift',
       'christmasTree',
+      'daruma',
     ]);
     expect(SECTION_NAMES).toEqual({
       layout: '並べ方',
@@ -129,6 +130,7 @@ describe('SceneHierarchy', () => {
       'balloon',
       'gift',
       'christmasTree',
+      'daruma',
     ] as const;
     const config: Ar360Config = {
       ...editConfig,
@@ -157,6 +159,7 @@ describe('SceneHierarchy', () => {
       '19. 風船',
       '20. プレゼント箱',
       '21. クリスマスツリー',
+      '22. だるま',
     ]);
   });
 

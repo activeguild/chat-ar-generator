@@ -8,9 +8,10 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { TransformControls } from 'three/addons/TransformControls.js';
 import { createAmbient } from './ambient.js';
 import {
-  addAccent,
+  addAccents,
   balloonGeometry,
   christmasTreeGeometry,
+  darumaGeometry,
   faceViewer,
   flatGeometry,
   GLOW_EMISSIVE,
@@ -47,6 +48,7 @@ const GEOMETRIES = {
   balloon: () => balloonGeometry(THREE, 1.2, -0.7),
   gift: () => giftGeometry(THREE, 1, -0.5),
   christmasTree: () => christmasTreeGeometry(THREE, 1, -0.5),
+  daruma: () => darumaGeometry(THREE, 1, -0.5),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
@@ -201,7 +203,7 @@ function build() {
       emissiveIntensity: emissiveOf(i),
     });
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](), mat);
-    addAccent(THREE, mesh, spec.color);
+    addAccents(THREE, mesh, spec.color);
     mesh.userData.index = i;
     const body = new THREE.Group();
     body.scale.setScalar(place.scale);

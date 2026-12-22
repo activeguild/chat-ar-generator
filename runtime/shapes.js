@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリーを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるまを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -278,7 +278,7 @@ function bowGeometry(T) {
 }
 
 /**
- * プレゼント箱（docs/specs/gift-shape.md）。返すのは箱とふたで、色の違うリボンは userData.trim に入れ、addAccent が足す。
+ * プレゼント箱（docs/specs/gift-shape.md）。返すのは箱とふたで、色の違うリボンは userData.trims に入れ、addAccents が足す。
  * ちょう結びまでの全体の高さを height、箱の底を y = bottom にする
  */
 export function giftGeometry(T, height, bottom) {
@@ -301,7 +301,7 @@ export function giftGeometry(T, height, bottom) {
   for (const geometry of [box, ribbon]) {
     geometry.scale(k, k, k).translate(0, bottom - GIFT_BOTTOM * k, 0);
   }
-  box.userData.trim = { geometry: ribbon, colors: RIBBON_COLORS };
+  box.userData.trims = [{ geometry: ribbon, colors: RIBBON_COLORS }];
   return box;
 }
 
@@ -334,7 +334,7 @@ function treeStarGeometry(T) {
 }
 
 /**
- * クリスマスツリー（docs/specs/christmas-tree-shape.md）。返すのは枝葉で、色の違う星・飾り玉・鉢は userData.trim に入れ、addAccent が足す。
+ * クリスマスツリー（docs/specs/christmas-tree-shape.md）。返すのは枝葉で、色の違う星・飾り玉・鉢は userData.trims に入れ、addAccents が足す。
  * 星の上の端から鉢の底までの全体の高さを height、鉢の底を y = bottom にする
  */
 export function christmasTreeGeometry(T, height, bottom) {
@@ -365,19 +365,265 @@ export function christmasTreeGeometry(T, height, bottom) {
   for (const geometry of [leaves, trim]) {
     geometry.scale(k, k, k).translate(0, bottom - TREE_BOTTOM * k, 0);
   }
-  leaves.userData.trim = { geometry: trim, colors: TREE_TRIM_COLORS };
+  leaves.userData.trims = [{ geometry: trim, colors: TREE_TRIM_COLORS }];
   return leaves;
 }
 
+// だるまの寸法。高さ 1・底 -0.5 で作り、後で伸び縮みさせる
+const DARUMA_HALF = 0.5;
+const DARUMA_WAIST = -0.08; // いちばん太い所の高さ
+const DARUMA_RADIUS = 0.46;
+const DARUMA_BASE = 0.24; // 面に着く平らな底の半径
+const DARUMA_FACE = { x: 0, y: 0.13, w: 0.3, h: 0.21 };
+const DARUMA_EYE = { x: 0.125, y: 0.13, r: 0.078 };
+// 正面から見て右半分の線（左は鏡写し）。width は真ん中の太さ
+const DARUMA_INK = [
+  {
+    width: 0.042,
+    path: [
+      [0.04, 0.225],
+      [0.09, 0.262],
+      [0.16, 0.262],
+      [0.225, 0.215],
+    ],
+  }, // 眉
+  {
+    width: 0.034,
+    path: [
+      [0.05, 0.035],
+      [0.11, 0.018],
+      [0.17, 0.02],
+      [0.215, 0.055],
+    ],
+  }, // ひげ（上）
+  {
+    width: 0.022,
+    path: [
+      [0.035, 0.012],
+      [0.075, -0.016],
+      [0.13, -0.022],
+    ],
+  }, // ひげ（下）
+  {
+    width: 0.012,
+    path: [
+      [0.01, 0.07],
+      [0.026, 0.066],
+      [0.042, 0.07],
+    ],
+  }, // 鼻
+];
+const DARUMA_MOUTH = {
+  width: 0.016,
+  path: [
+    [-0.045, 0.012],
+    [0, -0.002],
+    [0.045, 0.012],
+  ],
+};
+const DARUMA_BELLY = [
+  {
+    width: 0.024,
+    path: [
+      [0.06, -0.13],
+      [0.085, -0.24],
+      [0.07, -0.36],
+    ],
+  },
+  {
+    width: 0.024,
+    path: [
+      [0.13, -0.13],
+      [0.165, -0.24],
+      [0.145, -0.36],
+    ],
+  },
+  {
+    width: 0.024,
+    path: [
+      [0.205, -0.12],
+      [0.25, -0.23],
+      [0.225, -0.35],
+    ],
+  },
+];
+const FACE_COLORS = [0xfff1dc];
+const INK_COLORS = [0x1a1a1a];
+const DARUMA_TRIM_COLORS = [0xffc83d, 0xd7263d];
+// 体の面からの浮き。顔の上に線を重ねるので、同じ面にならないよう段を付ける。縁は面の下へ沈め、斜めから見てもすき間を見せない
+const FACE_LIFT = 0.008;
+const LINE_LIFT = 0.016;
+const SUNK = -0.006;
+const SKIRT = 0.006;
+const CAP_STEPS = 6;
+const LINE_ACROSS = 5; // 線の太さの向きに並べる点の数（沈めた縁・線の縁・中心・線の縁・沈めた縁）
+
+/** だるまの体の、高さ y での太さ。底は平らな円まで、頭は 1 点まで丸くすぼまる */
+function darumaRadius(y) {
+  const top = y > DARUMA_WAIST;
+  const t = (y - DARUMA_WAIST) / (top ? DARUMA_HALF - DARUMA_WAIST : DARUMA_HALF + DARUMA_WAIST);
+  const round = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** (top ? 2.3 : 3.6)));
+  return top ? DARUMA_RADIUS * round : DARUMA_BASE + (DARUMA_RADIUS - DARUMA_BASE) * round;
+}
+
+/** 正面から見て (x, y) にある、だるまの体の面の点と向き。lift だけ面から浮かせる */
+function onDaruma(T, x, y, lift) {
+  const step = 0.001;
+  const r = darumaRadius(y);
+  const slope = (darumaRadius(y + step) - darumaRadius(y - step)) / (step * 2);
+  const z = Math.sqrt(Math.max(0, r * r - x * x));
+  const normal = new T.Vector3(x, -r * slope, z).normalize();
+  return { point: new T.Vector3(x, y, z).addScaledVector(normal, lift), normal };
+}
+
+/** 横の並びを cols 個ずつ持つ点の列（正面から見て、横の並びが左回り・次の並びが外側）を、面にする */
+function gridGeometry(T, points, cols) {
+  const geometry = new T.BufferGeometry();
+  const flat = (key) =>
+    new T.Float32BufferAttribute(
+      points.flatMap((p) => p[key].toArray()),
+      3,
+    );
+  geometry.setAttribute('position', flat('point'));
+  geometry.setAttribute('normal', flat('normal'));
+  const index = [];
+  for (let i = 0; i + cols < points.length; i++) {
+    if (i % cols === cols - 1) continue;
+    index.push(i, i + cols, i + cols + 1, i, i + cols + 1, i + 1);
+  }
+  geometry.setIndex(index);
+  return geometry;
+}
+
+/** だるまの体に貼る、だ円の板（顔・ひとみ） */
+function darumaDisc(T, { x, y, w, h }, lift) {
+  const rings = 8;
+  const around = 48;
+  const points = [];
+  for (let ring = 0; ring <= rings + 1; ring++) {
+    const edge = ring > rings;
+    const k = Math.min(1, ring / rings);
+    const skirt = edge ? SKIRT : 0;
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * Math.PI * 2;
+      const px = x + Math.cos(a) * (w * k + skirt);
+      const py = y + Math.sin(a) * (h * k + skirt);
+      points.push(onDaruma(T, px, py, edge ? SUNK : lift));
+    }
+  }
+  return gridGeometry(T, points, around + 1);
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り）を足して返す。無い形は null。
+ * だるまの体に描く線。path は通る点（正面から見た x・y）、width は真ん中の太さ。closed なら輪。
+ * 開いた線は両端を筆のように少し細くし、半円のふたを付ける（ふたが無いと、縁の面が斜めに切れて端が欠けて見える）
+ */
+function darumaLine(T, path, width, closed = false) {
+  const curve = new T.CatmullRomCurve3(
+    path.map(([x, y]) => new T.Vector3(x, y, 0)),
+    closed,
+  );
+  const steps = closed ? 64 : 24;
+  const points = [];
+  // t の所に、線を横切る 1 列を足す。cap は端から外へ回り込む角度（-90 度が始まりの先、0 が線の中、90 度が終わりの先）
+  const addRow = (t, cap) => {
+    const p = curve.getPoint(t);
+    const along = curve.getTangent(t);
+    const half = (width / 2) * (closed ? 1 : 0.65 + 0.35 * Math.sin(t * Math.PI));
+    for (const side of [-half - SKIRT, -half, 0, half, half + SKIRT]) {
+      const sunk = Math.abs(side) > half;
+      const across = side * Math.cos(cap);
+      const out = (sunk ? half + SKIRT : half) * Math.sin(cap);
+      points.push(
+        onDaruma(
+          T,
+          p.x + along.x * out - along.y * across,
+          p.y + along.y * out + along.x * across,
+          sunk ? SUNK : LINE_LIFT,
+        ),
+      );
+    }
+  };
+  const caps = closed ? [] : Array.from({ length: CAP_STEPS }, (_, i) => (i + 1) / CAP_STEPS);
+  for (const k of [...caps].reverse()) addRow(0, (-k * Math.PI) / 2);
+  // 輪の最後の列は、最初の列と同じ点にする（曲線の向きは始点と終点でわずかに違い、継ぎ目から下の面が透ける）
+  for (let i = 0; i <= steps; i++) addRow((closed ? i % steps : i) / steps, 0);
+  for (const k of caps) addRow(1, (k * Math.PI) / 2);
+  return gridGeometry(T, points, LINE_ACROSS);
+}
+
+/** 左右対称の線を 2 本ずつ */
+function mirroredLines(T, lines) {
+  return lines.flatMap(({ path, width }) => [
+    darumaLine(T, path, width),
+    darumaLine(
+      T,
+      path.map(([x, y]) => [-x, y]),
+      width,
+    ),
+  ]);
+}
+
+/** だ円の周りの点 */
+function ellipsePath({ x, y, w, h }) {
+  return Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2;
+    return [x + Math.cos(a) * w, y + Math.sin(a) * h];
+  });
+}
+
+/**
+ * だるま（docs/specs/daruma-shape.md）。返すのは体で、顔・墨の線・模様は userData.trims に入れ、addAccents が足す。顔は +Z。
+ * 全体の高さを height、底を y = bottom にする
+ */
+export function darumaGeometry(T, height, bottom) {
+  const steps = 48;
+  const body = new T.LatheGeometry(
+    [
+      new T.Vector2(0, -DARUMA_HALF),
+      // 上下の端に点を寄せ、丸みを滑らかにする
+      ...Array.from({ length: steps + 1 }, (_, i) => {
+        const y = -DARUMA_HALF * Math.cos((i / steps) * Math.PI);
+        return new T.Vector2(darumaRadius(y), y);
+      }),
+    ],
+    64,
+  );
+  const { x: eyeX, y: eyeY, r: eyeR } = DARUMA_EYE;
+  const eyes = [eyeX, -eyeX].flatMap((x) => [
+    darumaLine(T, ellipsePath({ x, y: eyeY, w: eyeR, h: eyeR }), 0.02, true),
+    darumaDisc(T, { x, y: eyeY, w: eyeR / 2, h: eyeR / 2 }, LINE_LIFT),
+  ]);
+  const ink = mergeGeometries(T, [
+    ...eyes,
+    ...mirroredLines(T, DARUMA_INK),
+    darumaLine(T, DARUMA_MOUTH.path, DARUMA_MOUTH.width),
+  ]);
+  const trim = mergeGeometries(T, [
+    darumaLine(T, ellipsePath(DARUMA_FACE), 0.026, true),
+    ...mirroredLines(T, DARUMA_BELLY),
+  ]);
+  const face = darumaDisc(T, DARUMA_FACE, FACE_LIFT);
+  const k = height / (DARUMA_HALF * 2);
+  for (const geometry of [body, face, ink, trim]) {
+    geometry.scale(k, k, k).translate(0, bottom + DARUMA_HALF * k, 0);
+  }
+  body.userData.trims = [
+    { geometry: trim, colors: DARUMA_TRIM_COLORS },
+    { geometry: face, colors: FACE_COLORS },
+    { geometry: ink, colors: INK_COLORS },
+  ];
+  return body;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
-export function addAccent(T, mesh, hex) {
-  const { eye, trim } = mesh.geometry.userData;
-  if (eye) return addEye(T, mesh, hex, eye);
-  if (trim) return addTrim(T, mesh, hex, trim);
-  return null;
+export function addAccents(T, mesh, hex) {
+  const { eye, trims = [] } = mesh.geometry.userData;
+  if (eye) return [addEye(T, mesh, hex, eye)];
+  return trims.map((trim) => addTrim(T, mesh, hex, trim));
 }
 
 /**
@@ -413,12 +659,11 @@ function litContrast(T, a, b, strength) {
   return Math.max(x, y) / Math.min(x, y);
 }
 
-/** 2 つの色のうち、暗い所でも明るい所でも体と見分けられる方で、リボン・飾りを足す。質感は体（生成ページの形の材質）とそろえる */
+/** 色の候補（先がふだんの色）のうち、暗い所でも明るい所でも体と見分けられるもので、リボン・飾りを足す。質感は体（生成ページの形の材質）とそろえる */
 function addTrim(T, mesh, hex, { geometry, colors }) {
-  const [usual, onBright] = colors.map((c) =>
-    Math.min(litContrast(T, hex, c, DIMMEST), litContrast(T, hex, c, BRIGHTEST)),
-  );
-  const color = colors[onBright > usual ? 1 : 0];
+  const contrast = (c) =>
+    Math.min(litContrast(T, hex, c, DIMMEST), litContrast(T, hex, c, BRIGHTEST));
+  const color = colors.reduce((best, c) => (contrast(c) > contrast(best) ? c : best));
   const trim = new T.Mesh(
     geometry,
     new T.MeshStandardMaterial({
@@ -442,17 +687,20 @@ function addTrim(T, mesh, hex, { geometry, colors }) {
   return trim;
 }
 
+// 表（+Z）のある形。だるまは立体だが、顔が前にしか無い
+const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma'];
+
 /**
- * 平たい形なら、表（+Z）を体験する人のいる原点へ向ける。厚みのある形は向けない（いままでの見た目を変えない）。
+ * 表のある形なら、表（+Z）を体験する人のいる原点へ向ける。ほかの形は向けない（いままでの見た目を変えない）。
  * 向けないと、自転しない板を横の方角に置いたときに真横から見えて線のように薄くなる。動かすたびに呼び直す
  */
 export function faceViewer(shape, holder) {
-  if (!FLAT_SHAPES.includes(shape)) return;
+  if (!FRONT_SHAPES.includes(shape)) return;
   holder.rotation.y = Math.atan2(-holder.position.x, -holder.position.z);
 }
 
 // 上下のある形。横の軸でも回すと逆さになる
-const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree'];
+const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree', 'daruma'];
 
 /**
  * 360 度の自転を dt 秒ぶん進める。boost は見つけたときに足す速さ（ラジアン/秒）。

@@ -31,6 +31,7 @@
 | [balloon-shape.md](./balloon-shape.md) | オブジェクトの形に、風船を足す（360 度・画像トラッキング） | 確定 |
 | [gift-shape.md](./gift-shape.md) | オブジェクトの形に、プレゼント箱を足す（360 度・画像トラッキング） | 確定 |
 | [christmas-tree-shape.md](./christmas-tree-shape.md) | オブジェクトの形に、クリスマスツリーを足す（360 度・画像トラッキング） | 確定 |
+| [daruma-shape.md](./daruma-shape.md) | オブジェクトの形に、だるまを足す（360 度・画像トラッキング） | 確定 |
 | [sea-background.md](./sea-background.md) | 自動生成の背景の地面を、海にする | 確定 |
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [find-game-replay.md](./find-game-replay.md) | 見つけるゲームを、ページを開き直さずにもう一度遊べるようにする | 確定 |

@@ -33,6 +33,7 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   balloon: '風船',
   gift: 'プレゼント箱',
   christmasTree: 'クリスマスツリー',
+  daruma: 'だるま',
 };
 
 export const SECTION_NAMES: Record<SceneSection, string> = {
