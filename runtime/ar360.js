@@ -272,9 +272,12 @@ export function startAr360(THREE, config) {
   function setFov(fov) {
     camera.fov = Math.min(BASE_FOV, Math.max(MIN_FOV, fov));
     camera.updateProjectionMatrix();
-    // ドラッグの向きは起点からの距離に回る量の割合を掛けて決めるので、ドラッグの途中で割合が変わったら、
-    // いまの指の位置と向きを起点にし直す（し直さないと、それまでに動かした分まで割合が変わって向きが跳ぶ）。
-    // 押した所（x, y）は、離したときにタップかドラッグかを見分けるのに使うので変えない
+    rebaseDrag();
+  }
+  // ドラッグの向きは起点からの距離に回る量の割合を掛けて決めるので、ドラッグの途中で割合（拡大）や向き（キー）が
+  // 変わったら、いまの指の位置と向きを起点にし直す（し直さないと、次に指を動かしたときに向きが跳ぶ）。
+  // 押した所（x, y）は、離したときにタップかドラッグかを見分けるのに使うので変えない
+  function rebaseDrag() {
     const p = down && down.item === null ? pointers.get(down.id) : undefined;
     if (p) Object.assign(down, { ax: p.x, ay: p.y, yaw, pitch });
   }
@@ -492,6 +495,8 @@ export function startAr360(THREE, config) {
     if (photoBusy) return;
     photoBusy = true;
     photoWanted = true;
+    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 210）
+    stopFling();
   });
 
   function photoName(date) {
@@ -672,10 +677,15 @@ export function startAr360(THREE, config) {
     'wheel',
     (e) => {
       if (!canZoom()) return;
-      // トラックパッドのピンチも Ctrl 付きのホイールとして届く。止めないとページ全体が拡大される
-      e.preventDefault();
       const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
-      setFov(camera.fov * Math.exp(e.deltaY * scale * 0.002));
+      const fov = camera.fov * Math.exp(e.deltaY * scale * 0.002);
+      // 上限・下限でそれ以上変わらないホイールは、チャット画面のプレビュー欄などのスクロールに渡す。
+      // トラックパッドのピンチは Ctrl 付きのホイールとして届き、止めないとページ全体が拡大されるので、いつも止める
+      const atLimit =
+        (e.deltaY < 0 && camera.fov <= MIN_FOV) || (e.deltaY > 0 && camera.fov >= BASE_FOV);
+      if (atLimit && !e.ctrlKey) return;
+      e.preventDefault();
+      setFov(fov);
     },
     { passive: false },
   );
@@ -703,7 +713,7 @@ export function startAr360(THREE, config) {
   const FLING_WINDOW = 100;
   const FLING_MAX = 2 * Math.PI;
   const fling = { yaw: 0, pitch: 0 };
-  let track = []; // ドラッグ中の { t, yaw, pitch }（直近 0.1 秒の分）
+  let track = []; // ドラッグ中の { t, yaw, pitch }（直近 0.1 秒の分と、その直前の 1 点）
   function clampPitch(p) {
     return Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, p));
   }
@@ -714,10 +724,11 @@ export function startAr360(THREE, config) {
   function startFling() {
     const now = performance.now();
     // 指を止めてから離したとき（直近 0.1 秒に動きが無い）は回さない
-    const recent = track.filter((s) => now - s.t <= FLING_WINDOW);
-    if (recent.length < 2) return;
-    const first = recent[0];
-    const last = recent[recent.length - 1];
+    const last = track[track.length - 1];
+    if (!last || now - last.t > FLING_WINDOW) return;
+    // track は 0.1 秒より前の点を 1 つだけ残している。動きの届く間隔が粗い端末でも、その点からの速さで測る
+    // （0.1 秒の中の点だけで測ると、点が 1 つしか無いときに回らない）
+    const first = track[0];
     const dt = (last.t - first.t) / 1000;
     if (dt <= 0) return;
     const clampSpeed = (v) => Math.max(-FLING_MAX, Math.min(FLING_MAX, v));
@@ -772,6 +783,7 @@ export function startAr360(THREE, config) {
       yaw += dYaw * step;
       pitch = clampPitch(pitch + dPitch * step);
     }
+    rebaseDrag();
   }
 
   const ray = new THREE.Raycaster();
