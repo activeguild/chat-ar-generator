@@ -131,6 +131,13 @@ describe('parseAr360Config', () => {
     ['種 1000000', { layout: { type: 'scatter', distance: 5, seed: 1000000 } }, false],
     ['種 -1', { layout: { type: 'scatter', distance: 5, seed: -1 } }, false],
     ['種 1.5', { layout: { type: 'scatter', distance: 5, seed: 1.5 } }, false],
+    ['棚', { layout: { type: 'shelf', distance: 5 } }, true],
+    ['棚の距離 1', { layout: { type: 'shelf', distance: 1 } }, true],
+    ['棚の距離 20', { layout: { type: 'shelf', distance: 20 } }, true],
+    ['棚の距離 0.5', { layout: { type: 'shelf', distance: 0.5 } }, false],
+    ['棚の距離 25', { layout: { type: 'shelf', distance: 25 } }, false],
+    ['棚の距離なし', { layout: { type: 'shelf' } }, false],
+    ['棚に広がり', { layout: { type: 'shelf', distance: 5, width: 90 } }, false],
     ['知らない配置の型', { layout: { type: 'grid', distance: 5 } }, false],
     ['知らない項目 radius', { radius: 5 }, false],
     [
@@ -191,6 +198,8 @@ describe('parseAr360Config', () => {
     ['方角 -1', { celestialAzimuth: -1 }, false],
     ['太陽', { celestial: 'sun' }, true],
     ['なし', { celestial: 'none' }, true],
+    ['虹', { celestial: 'rainbow' }, true],
+    ['未知の虹', { celestial: 'rainbows' }, false],
     ['未知の天体', { celestial: 'planet' }, false],
     ['地面の色が不正', { ground: 'blue' }, false],
   ])('背景の%s', (_name, patch, ok) => {
@@ -591,7 +600,7 @@ describe('周囲の演出（R25）', () => {
     features: { ...valid.features, ambient },
   });
 
-  it.each(['snow', 'petals', 'confetti', 'sparkle', 'bubbles', 'hearts', 'leaves'])(
+  it.each(['snow', 'petals', 'confetti', 'sparkle', 'bubbles', 'hearts', 'leaves', 'rain'])(
     '種類 %s を受け付ける',
     (type) => {
       const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
@@ -642,7 +651,7 @@ describe('周囲の演出（R25）', () => {
   });
 
   it.each([
-    ['種類', { type: 'rain', colors: ['#FFFFFF'], amount: 'few' }],
+    ['種類', { type: 'fog', colors: ['#FFFFFF'], amount: 'few' }],
     ['量', { type: 'snow', colors: ['#FFFFFF'], amount: 'lots' }],
   ])('定義の無い%sは断る', (_name, ambient) => {
     const result = parseAr360Config(withAmbient(ambient));

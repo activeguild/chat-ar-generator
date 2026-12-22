@@ -237,10 +237,16 @@ describe('TOOLS', () => {
                   },
                 },
                 stars: { type: 'integer', description: '星の数（0〜800）' },
-                celestial: { type: 'string', enum: ['sun', 'moon', 'none'] },
+                celestial: {
+                  type: 'string',
+                  enum: ['sun', 'moon', 'rainbow', 'none'],
+                  description:
+                    'sun 太陽 / moon 月 / rainbow 虹（7 色の半円。空にかかる） / none なし',
+                },
                 celestialAzimuth: {
                   type: 'number',
-                  description: '太陽や月の方角（度、0 以上 360 未満。0 が正面、90 が右）',
+                  description:
+                    '太陽・月・虹の方角（度、0 以上 360 未満。0 が正面、90 が右）。虹はいちばん高い所の方角',
                 },
                 mountains: {
                   type: 'object',
@@ -314,9 +320,12 @@ describe('TOOLS', () => {
             layout: {
               type: 'object',
               description:
-                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+                '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ shelf（正面に棚のように段で並べる。1 段 4 個まで、上の段から詰める）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
               properties: {
-                type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'manual'] },
+                type: {
+                  type: 'string',
+                  enum: ['ring', 'arc', 'front', 'scatter', 'shelf', 'manual'],
+                },
                 distance: { type: 'number' },
                 width: { type: 'number' },
                 seed: { type: 'integer' },
@@ -493,9 +502,10 @@ describe('TOOLS', () => {
                         'bubbles',
                         'hearts',
                         'leaves',
+                        'rain',
                       ],
                       description:
-                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉',
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / rain 雨',
                     },
                     colors: {
                       type: 'array',
@@ -606,11 +616,24 @@ describe('prompt', () => {
       '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉から 1 つ）',
+      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・雨から 1 つ）',
     );
     // 雲は昼・夕方の空に提案してよい（決定 197）
     expect(SYSTEM_PROMPT).toContain(
       '自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）',
+    );
+    // 雨・虹・棚を提案してよい場面（決定 206・207・212）
+    expect(SYSTEM_PROMPT).toContain(
+      'ユーザーが雨・梅雨・雨上がりを話したときは、周囲の演出の雨（rain）を提案してよい',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '雨上がり・晴れた昼の空・お祝いの体験なら、自動生成の背景の celestial に虹（rainbow）を提案してよい',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '商品や作品をいくつも正面に並べて見せたい話なら、並べ方に棚（shelf）を提案してよい',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'オブジェクトの並べ方（周りを一周・正面に弧・正面に集める・ばらばら・棚のように段に並べる・1 つずつ場所を決める。',
     );
   });
 
@@ -637,7 +660,7 @@ describe('prompt', () => {
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉から 1 つ））。複数選択にする',
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・雨から 1 つ））。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',

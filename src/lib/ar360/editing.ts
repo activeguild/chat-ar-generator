@@ -70,6 +70,7 @@ export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Confi
     arc: { type: 'arc', distance, width: 120 },
     front: { type: 'front', distance },
     scatter: { type: 'scatter', distance, seed: 1 },
+    shelf: { type: 'shelf', distance },
   };
   return {
     ...config,

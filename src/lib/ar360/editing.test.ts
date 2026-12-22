@@ -154,6 +154,7 @@ describe('setLayoutType', () => {
       seed: 1,
     });
     expect(setLayoutType(config, 'ring').layout).toEqual({ type: 'ring', distance: 6 });
+    expect(setLayoutType(config, 'shelf').layout).toEqual({ type: 'shelf', distance: 6 });
     const noDistance = {
       ...toManual(config),
       objects: [{ shape: 'box', color: '#FFFFFF', label: '', azimuth: 0, distance: 3 }],

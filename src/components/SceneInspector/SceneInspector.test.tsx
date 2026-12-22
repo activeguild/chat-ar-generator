@@ -150,6 +150,7 @@ describe('SceneInspector', () => {
       '正面に弧',
       '正面に集める',
       'ばらばら',
+      '棚',
       '個別に指定',
     ]);
     fireEvent.change(within(group).getByLabelText('距離（1〜20 m）'), { target: { value: '8' } });
@@ -164,6 +165,12 @@ describe('SceneInspector', () => {
       target: { value: '42' },
     });
     expect(latest.layout).toEqual({ type: 'scatter', distance: 8, seed: 42 });
+    expect(within(group).queryByLabelText('広がり（30〜330 度）')).toBeNull();
+    // 棚は距離だけを持ち、いまの距離を引き継ぐ（決定 213）
+    await userEvent.selectOptions(kind, 'shelf');
+    expect(latest.layout).toEqual({ type: 'shelf', distance: 8 });
+    expect(within(group).getByLabelText('距離（1〜20 m）')).toHaveValue(8);
+    expect(within(group).queryByLabelText('ばらつきの種（0〜999999）')).toBeNull();
     expect(within(group).queryByLabelText('広がり（30〜330 度）')).toBeNull();
     await userEvent.selectOptions(kind, 'manual');
     expect(latest.layout).toEqual({ type: 'manual' });
@@ -201,11 +208,14 @@ describe('SceneInspector', () => {
     fireEvent.change(within(group).getByLabelText('星の数（0〜800）'), {
       target: { value: '900' },
     });
-    fireEvent.change(within(group).getByLabelText('太陽・月の方角（0〜359 度）'), {
+    fireEvent.change(within(group).getByLabelText('太陽・月・虹の方角（0〜359 度）'), {
       target: { value: '90' },
     });
-    const celestial = within(group).getByLabelText('太陽・月');
-    expect(optionTexts(celestial)).toEqual(['太陽', '月', '出さない']);
+    const celestial = within(group).getByLabelText('太陽・月・虹');
+    expect(optionTexts(celestial)).toEqual(['太陽', '月', '虹', '出さない']);
+    // 虹も太陽・月と同じ欄で選ぶ（決定 209）
+    await userEvent.selectOptions(celestial, 'rainbow');
+    expect(latest.background).toMatchObject({ celestial: 'rainbow', celestialAzimuth: 90 });
     await userEvent.selectOptions(celestial, 'sun');
     expect(latest.background).toEqual({
       type: 'procedural',
@@ -481,6 +491,7 @@ describe('SceneInspector', () => {
     ['bubbles', ['#BDEBFF', '#FFD1F0', '#FFFFFF']],
     ['hearts', ['#FF5C8A', '#FF9EBB']],
     ['leaves', ['#D9452B', '#F2994A', '#C9A227']],
+    ['rain', ['#C8D8E8']],
   ])(
     '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
     async (type, colors) => {
@@ -505,6 +516,7 @@ describe('SceneInspector', () => {
       'シャボン玉',
       'ハート',
       '落ち葉',
+      '雨',
     ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');
@@ -671,7 +683,7 @@ describe('SceneInspector', () => {
       fireEvent.change(field, { target: { value: 'x' } });
       expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
     }
-    const azimuth = within(group).getByLabelText('太陽・月の方角（0〜359 度）');
+    const azimuth = within(group).getByLabelText('太陽・月・虹の方角（0〜359 度）');
     fireEvent.change(azimuth, { target: { value: '400' } });
     expect(azimuth).toHaveAccessibleDescription('360 未満にしてください');
   });

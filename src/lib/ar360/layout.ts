@@ -6,6 +6,10 @@ type Layout = Ar360Config['layout'];
 type ObjectSpec = Ar360Config['objects'][number];
 
 const FRONT_WIDTH = 60;
+// 棚（決定 211）: 1 段の個数・段の中の方角の間隔（度）・段の高さの間隔（m）
+const SHELF_COLUMNS = 4;
+const SHELF_GAP = 20;
+const SHELF_ROW_HEIGHT = 1.2;
 const MANUAL_FALLBACK_DISTANCE = 5;
 
 const wrap = (deg: number) => ((deg % 360) + 360) % 360;
@@ -64,6 +68,21 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
     case 'front': {
       const width = layout.type === 'arc' ? layout.width : FRONT_WIDTH;
       base = spread(n, width).map((azimuth) => ({ azimuth, distance: layout.distance, height: 0 }));
+      break;
+    }
+    case 'shelf': {
+      const rows = Math.ceil(n / SHELF_COLUMNS);
+      base = objects.map((_, i) => {
+        const row = Math.floor(i / SHELF_COLUMNS);
+        const inRow = Math.min(SHELF_COLUMNS, n - row * SHELF_COLUMNS);
+        const column = i % SHELF_COLUMNS;
+        return {
+          azimuth: wrap((column - (inRow - 1) / 2) * SHELF_GAP),
+          distance: layout.distance,
+          // 0.6 などを 2 進数の誤差なく出すため、0.1 m 単位に丸める
+          height: Math.round(((rows - 1) / 2 - row) * SHELF_ROW_HEIGHT * 10) / 10,
+        };
+      });
       break;
     }
     case 'scatter': {

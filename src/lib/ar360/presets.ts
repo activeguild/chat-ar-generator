@@ -11,6 +11,8 @@ export const AMBIENT_DEFAULT_COLORS: Record<AmbientType, string[]> = {
   bubbles: ['#BDEBFF', '#FFD1F0', '#FFFFFF'],
   hearts: ['#FF5C8A', '#FF9EBB'],
   leaves: ['#D9452B', '#F2994A', '#C9A227'],
+  // 白い空でも暗い空でも筋が見える、淡い青みの灰色（決定 205）
+  rain: ['#C8D8E8'],
 };
 
 export function ambientOf(type: AmbientType): NonNullable<Ar360Config['features']['ambient']> {

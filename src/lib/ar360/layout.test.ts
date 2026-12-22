@@ -29,6 +29,49 @@ describe('placeObjects', () => {
     expect(placeObjects(objs(1), { type: 'front', distance: 3 })[0]?.distance).toBe(3);
   });
 
+  it('棚は 1 段 4 個まで上の段から詰め、段の中は 20 度おき・段は 1.2 m おきで目の高さを中心にそろえる（決定 211）', () => {
+    const shelf = { type: 'shelf', distance: 5 } as const;
+    expect(placeObjects(objs(6), shelf)).toEqual([
+      { azimuth: 330, distance: 5, height: 0.6, scale: 1 },
+      { azimuth: 350, distance: 5, height: 0.6, scale: 1 },
+      { azimuth: 10, distance: 5, height: 0.6, scale: 1 },
+      { azimuth: 30, distance: 5, height: 0.6, scale: 1 },
+      { azimuth: 350, distance: 5, height: -0.6, scale: 1 },
+      { azimuth: 10, distance: 5, height: -0.6, scale: 1 },
+    ]);
+    expect(placeObjects(objs(1), shelf)).toEqual([
+      { azimuth: 0, distance: 5, height: 0, scale: 1 },
+    ]);
+    expect(placeObjects(objs(4), shelf)).toEqual(
+      [330, 350, 10, 30].map((azimuth) => ({ azimuth, distance: 5, height: 0, scale: 1 })),
+    );
+    // 5 個は 2 段目が 1 個だけで、正面に置く
+    expect(placeObjects(objs(5), shelf).map((p) => [p.azimuth, p.height])).toEqual([
+      [330, 0.6],
+      [350, 0.6],
+      [10, 0.6],
+      [30, 0.6],
+      [0, -0.6],
+    ]);
+    const twelve = placeObjects(objs(12), { type: 'shelf', distance: 3 });
+    expect(twelve.map((p) => p.height)).toEqual([
+      1.2, 1.2, 1.2, 1.2, 0, 0, 0, 0, -1.2, -1.2, -1.2, -1.2,
+    ]);
+    expect(az(twelve)).toEqual([330, 350, 10, 30, 330, 350, 10, 30, 330, 350, 10, 30]);
+    expect(twelve.every((p) => p.distance === 3)).toBe(true);
+  });
+
+  it('棚でも高さ・大きさの上書きが効き、方角は棚のまま', () => {
+    const objects = objs(5);
+    objects[0] = { ...objects[0], height: 2, scale: 1.5 } as Obj;
+    expect(placeObjects(objects, { type: 'shelf', distance: 5 })[0]).toEqual({
+      azimuth: 330,
+      distance: 5,
+      height: 2,
+      scale: 1.5,
+    });
+  });
+
   it('ばらばらは種が同じなら毎回同じ・違えば違う配置で、範囲に収まる', () => {
     const a = placeObjects(objs(12), { type: 'scatter', distance: 5, seed: 42 });
     expect(placeObjects(objs(12), { type: 'scatter', distance: 5, seed: 42 })).toEqual(a);

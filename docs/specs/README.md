@@ -22,7 +22,7 @@
 
 | 仕様書 | 機能 | 状態 |
 | ------ | ---- | ---- |
-| [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出・撮影ボタン・クリアのメッセージを含む） | 確定 |
+| [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出・撮影ボタン・クリアのメッセージ・雲と虹・棚の並べ方を含む） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする | 確定 |
 | [chat-mascot.md](./chat-mascot.md) | チャット画面にマスコットを出す | 確定 |
 | [chat-send-timeout-recovery.md](./chat-send-timeout-recovery.md) | 送信が時間切れになった後もサーバーが保存した返答を出す | 確定 |

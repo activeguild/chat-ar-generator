@@ -157,7 +157,7 @@ const AMBIENT_SCHEMA = {
       type: 'string',
       enum: ['none', ...AMBIENT_TYPES],
       description:
-        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉',
+        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / rain 雨',
     },
     colors: {
       type: 'array',
@@ -286,10 +286,15 @@ export const TOOLS: BetaTool[] = [
               properties: { top: color, middle: color, horizon: color },
             },
             stars: { type: 'integer', description: '星の数（0〜800）' },
-            celestial: { type: 'string', enum: ['sun', 'moon', 'none'] },
+            celestial: {
+              type: 'string',
+              enum: ['sun', 'moon', 'rainbow', 'none'],
+              description: 'sun 太陽 / moon 月 / rainbow 虹（7 色の半円。空にかかる） / none なし',
+            },
             celestialAzimuth: {
               type: 'number',
-              description: '太陽や月の方角（度、0 以上 360 未満。0 が正面、90 が右）',
+              description:
+                '太陽・月・虹の方角（度、0 以上 360 未満。0 が正面、90 が右）。虹はいちばん高い所の方角',
             },
             mountains: {
               type: 'object',
@@ -360,9 +365,9 @@ export const TOOLS: BetaTool[] = [
         layout: {
           type: 'object',
           description:
-            '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
+            '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ shelf（正面に棚のように段で並べる。1 段 4 個まで、上の段から詰める）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
           properties: {
-            type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'manual'] },
+            type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'shelf', 'manual'] },
             distance: { type: 'number' },
             width: { type: 'number' },
             seed: { type: 'integer' },

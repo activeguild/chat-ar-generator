@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・雨）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -17,6 +17,7 @@ const COUNTS = {
   bubbles: { few: 60, normal: 120, many: 240 },
   hearts: { few: 50, normal: 100, many: 200 },
   leaves: { few: 60, normal: 120, many: 240 },
+  rain: { few: 300, normal: 600, many: 1200 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -28,10 +29,12 @@ const MOTION = {
   bubbles: { fall: [-0.45, -0.25], sway: 0.35, spin: 0 },
   hearts: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
   leaves: { fall: [0.4, 0.75], sway: 0.7, spin: 2.2 },
+  // 雨は揺れずにまっすぐ速く降る（決定 204）
+  rain: { fall: [5, 7], sway: 0, spin: 0 },
 };
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
-const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3 };
+const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3, rain: 0.4 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
 // （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
 const GLOWING = ['sparkle'];
@@ -129,7 +132,23 @@ function sortBeforeRender(THREE, points, count) {
   };
 }
 
+// 雨: 縦に長い細い筋。下ほど濃くして、落ちる向きが分かるようにする（決定 203）。
+// 点は画面に正対するので、見上げても見下ろしても筋は画面の縦のまま
+function rainTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 4, 0, 60);
+  gr.addColorStop(0, 'rgba(255,255,255,0)');
+  gr.addColorStop(1, 'rgba(255,255,255,0.9)');
+  g.fillStyle = gr;
+  g.fillRect(31, 4, 2, 56);
+  return new THREE.CanvasTexture(c);
+}
+
 const POINT_TEXTURES = {
+  rain: rainTexture,
   snow: dotTexture,
   sparkle: dotTexture,
   bubbles: bubbleTexture,
