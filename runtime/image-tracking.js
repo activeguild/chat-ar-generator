@@ -41,6 +41,8 @@ const GEOMETRIES = {
   coin: (T) => flatGeometry(T, 'coin', 0.9),
   flower: (T) => flatGeometry(T, 'flower', 0.9),
   arrow: (T) => flatGeometry(T, 'arrow', 0.9),
+  fish: (T) => flatGeometry(T, 'fish', 0.9),
+  bird: (T) => flatGeometry(T, 'bird', 0.9),
 };
 
 const APPEAR_SECONDS = 0.6;

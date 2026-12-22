@@ -33,6 +33,8 @@ const GEOMETRIES = {
   coin: () => flatGeometry(THREE, 'coin', 1),
   flower: () => flatGeometry(THREE, 'flower', 1),
   arrow: () => flatGeometry(THREE, 'arrow', 1),
+  fish: () => flatGeometry(THREE, 'fish', 1),
+  bird: () => flatGeometry(THREE, 'bird', 1),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);

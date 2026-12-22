@@ -358,7 +358,7 @@ export const TOOLS: BetaTool[] = [
               rotation: {
                 type: 'object',
                 description:
-                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）',
+                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                 properties: {
                   x: { type: 'number' },
                   y: { type: 'number' },
@@ -499,7 +499,7 @@ export const TOOLS: BetaTool[] = [
           items: {
             type: 'object',
             description:
-              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる））/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）/ slides（files ページにする画像 2〜10 枚。purpose: "lp" でアップロードした画像の名前を見せる順に並べる。左右のボタンでページを送る）/ narration（file 声の MP3。画面には出ない声だけの部品で、見つけたら 1 回だけ流れる。置き場所は使わないので x・y・z 0、size 0.5、tilt 0、appear instant と書く）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
+              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右だけを向き、orbit で回しても向きは変わらない）/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）/ slides（files ページにする画像 2〜10 枚。purpose: "lp" でアップロードした画像の名前を見せる順に並べる。左右のボタンでページを送る）/ narration（file 声の MP3。画面には出ない声だけの部品で、見つけたら 1 回だけ流れる。置き場所は使わないので x・y・z 0、size 0.5、tilt 0、appear instant と書く）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
             properties: {
               type: { type: 'string', enum: [...PART_TYPES] },
               file: { type: 'string' },

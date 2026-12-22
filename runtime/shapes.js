@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -97,6 +97,46 @@ function arrowOutline(T) {
   return s;
 }
 
+// 目: 丸い穴と、その穴をふさぐ栓。栓の側面は縁の丸み（bevelSize 0.04）で穴の壁まで膨らむので、
+// 表からはくぼんだ輪に見え、裏まで抜けない（抜けると、目を押しても見つけた判定に当たらない）
+function withEye(T, body, x, y) {
+  const hole = new T.Path();
+  hole.absarc(x, y, 0.07, 0, Math.PI * 2, false);
+  body.holes.push(hole);
+  const plug = new T.Shape();
+  plug.absarc(x, y, 0.012, 0, Math.PI * 2, false);
+  return [body, plug];
+}
+
+// 右へ泳ぐ魚。とがった口が右、開いた尾びれが左
+function fishOutline(T) {
+  const s = new T.Shape();
+  s.moveTo(0.5, 0);
+  s.bezierCurveTo(0.36, 0.22, 0.02, 0.4, -0.2, 0.08);
+  s.bezierCurveTo(-0.3, 0.14, -0.4, 0.24, -0.5, 0.28);
+  s.bezierCurveTo(-0.42, 0.1, -0.42, -0.1, -0.5, -0.28);
+  s.bezierCurveTo(-0.4, -0.24, -0.3, -0.14, -0.2, -0.08);
+  s.bezierCurveTo(0.02, -0.4, 0.36, -0.22, 0.5, 0);
+  return withEye(T, s, 0.26, 0.05);
+}
+
+// 右へ飛ぶ鳥。くちばしが右、上げた翼が背中の上、切れ込みのある尾が左
+function birdOutline(T) {
+  const s = new T.Shape();
+  s.moveTo(0.5, 0.02);
+  s.lineTo(0.4, 0.08);
+  s.bezierCurveTo(0.37, 0.2, 0.22, 0.2, 0.16, 0.1);
+  s.bezierCurveTo(0.1, 0.28, -0.04, 0.42, -0.22, 0.46);
+  s.bezierCurveTo(-0.2, 0.3, -0.2, 0.18, -0.14, 0.04);
+  s.lineTo(-0.5, 0.08);
+  s.lineTo(-0.42, -0.04);
+  s.lineTo(-0.48, -0.14);
+  s.bezierCurveTo(-0.3, -0.12, -0.2, -0.24, 0.02, -0.24);
+  s.bezierCurveTo(0.22, -0.24, 0.36, -0.12, 0.4, -0.02);
+  s.closePath();
+  return withEye(T, s, 0.28, 0.07);
+}
+
 const OUTLINES = {
   heart: heartOutline,
   star: starOutline,
@@ -105,6 +145,8 @@ const OUTLINES = {
   coin: coinOutline,
   flower: flowerOutline,
   arrow: arrowOutline,
+  fish: fishOutline,
+  bird: birdOutline,
 };
 
 /** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */
