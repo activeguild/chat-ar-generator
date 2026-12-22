@@ -5,6 +5,10 @@ import { createAmbient } from './ambient.js';
 import { faceViewer, flatGeometry } from './shapes.js';
 
 const DEG = Math.PI / 180;
+const BASE_FOV = 60; // スマホカメラの縦画角に近い値
+// 拡大の上限（R29）。これより狭めると 360 度画像の画素が粗く見える
+const MIN_FOV = 30;
+const PITCH_LIMIT = 80 * DEG;
 
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
@@ -205,7 +209,7 @@ export function startAr360(THREE, config) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100); // スマホカメラの縦画角に近い値
+  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
   camera.rotation.order = 'YXZ';
   const world = new THREE.Group(); // 「正面リセット」でこのグループを回す
   scene.add(world);
@@ -254,6 +258,8 @@ export function startAr360(THREE, config) {
     grid.visible = m === 'cam' && !camOk;
     $('mCam')?.setAttribute('aria-pressed', String(m === 'cam'));
     $('mPano')?.setAttribute('aria-pressed', String(m === 'pano'));
+    // カメラの映像の上で画角を変えると、オブジェクトが実際の景色とずれるので拡大を戻す（R29）
+    if (m === 'cam') setFov(BASE_FOV);
     const video = $('cam');
     if (camOk) {
       if (m === 'pano') video.pause();
@@ -262,6 +268,22 @@ export function startAr360(THREE, config) {
   }
   on('mCam', 'click', () => setBg('cam'));
   on('mPano', 'click', () => setBg('pano'));
+
+  // ---------- 拡大（R29） ----------
+  // 編集画面とは見ている向きだけを受け渡すので、編集画面のプレビューでは拡大しない
+  const canZoom = () => !editor && sky.visible;
+  function setFov(fov) {
+    camera.fov = Math.min(BASE_FOV, Math.max(MIN_FOV, fov));
+    camera.updateProjectionMatrix();
+    rebaseDrag();
+  }
+  // ドラッグの向きは起点からの距離に回る量の割合を掛けて決めるので、ドラッグの途中で割合（拡大）や向き（キー）が
+  // 変わったら、いまの指の位置と向きを起点にし直す（し直さないと、次に指を動かしたときに向きが跳ぶ）。
+  // 押した所（x, y）は、離したときにタップかドラッグかを見分けるのに使うので変えない
+  function rebaseDrag() {
+    const p = down && down.item === null ? pointers.get(down.id) : undefined;
+    if (p) Object.assign(down, { ax: p.x, ay: p.y, yaw, pitch });
+  }
 
   function resize() {
     const w = window.innerWidth;
@@ -398,6 +420,7 @@ export function startAr360(THREE, config) {
 
   const walkTarget = new THREE.Vector3();
   function resetFront() {
+    stopFling();
     if (mode === 'drag') {
       yaw = 0;
       pitch = 0;
@@ -475,6 +498,10 @@ export function startAr360(THREE, config) {
     if (photoBusy) return;
     photoBusy = true;
     photoWanted = true;
+    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
+    // 押したままのドラッグも打ち切る（続けて動かした分や、離したときの慣性で裏が回るため）
+    stopFling();
+    down = null;
   });
 
   function photoName(date) {
@@ -595,24 +622,102 @@ export function startAr360(THREE, config) {
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
+  // 押している指の位置（ピンチの 2 本の間を測る）
+  const pointers = new Map();
+  let pinch = null; // { dist, fov }: ピンチを始めたときの指の間と画角
+  function pinchDist() {
+    const [a, b] = [...pointers.values()];
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+  }
   gl.addEventListener('pointerdown', (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stopFling();
+    gl.setPointerCapture(e.pointerId);
+    if (!editor && pointers.size >= 2) {
+      // 2 本目の指からはピンチ。すべての指を離すまで、見回し・タップ（見つけた）にしない
+      down = null;
+      pinch = pointers.size === 2 && canZoom() ? { dist: pinchDist(), fov: camera.fov } : null;
+      return;
+    }
     // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
-    down = { x: e.clientX, y: e.clientY, yaw, pitch, item: picked };
+    // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
+    const { clientX: x, clientY: y } = e;
+    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked };
+    track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
-    gl.setPointerCapture(e.pointerId);
   });
   gl.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId);
+    if (p) {
+      p.x = e.clientX;
+      p.y = e.clientY;
+    }
+    if (pinch) {
+      if (pointers.size >= 2 && canZoom()) setFov((pinch.fov * pinch.dist) / pinchDist());
+      return;
+    }
     if (!down || mode !== 'drag') return;
     if (down.item !== null) {
       dragItem(down.item, e.clientX, e.clientY);
       return;
     }
-    const k = 0.25 * DEG;
-    yaw = down.yaw - (e.clientX - down.x) * k;
-    pitch = Math.max(-80 * DEG, Math.min(80 * DEG, down.pitch - (e.clientY - down.y) * k));
+    // 拡大しているときは、景色が指より速く流れないように回る量も小さくする（R29）
+    const k = 0.25 * DEG * (camera.fov / BASE_FOV);
+    yaw = down.yaw - (e.clientX - down.ax) * k;
+    pitch = clampPitch(down.pitch - (e.clientY - down.ay) * k);
+    track.push({ t: performance.now(), x: e.clientX, y: e.clientY });
+    if (track.length > 16) track.shift();
   });
+  function release(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+  }
+  gl.addEventListener('pointercancel', (e) => {
+    release(e);
+    down = null;
+  });
+  // 端末が途中で操作を取り上げると、pointerup も pointercancel も来ずに lostpointercapture だけが届くことがある。
+  // 離した指を残すと、次の 1 本の指まで 2 本目とみなされ、見回しもタップもできなくなる
+  gl.addEventListener('lostpointercapture', (e) => {
+    if (!pointers.has(e.pointerId)) return; // pointerup・pointercancel で片付け済み
+    release(e);
+    if (down?.id === e.pointerId) down = null;
+  });
+  // macOS の Safari はトラックパッドのピンチを Ctrl 付きのホイールではなく gesture イベントで送る。
+  // 止めないとページ全体が拡大される。iPhone の 2 本指は pointer の方で拡大するので、ここでは止めるだけにする
+  let gestureFov = BASE_FOV;
+  gl.addEventListener('gesturestart', (e) => {
+    if (!canZoom()) return;
+    e.preventDefault();
+    gestureFov = camera.fov;
+  });
+  gl.addEventListener('gesturechange', (e) => {
+    if (!canZoom()) return;
+    e.preventDefault();
+    if (pointers.size < 2 && e.scale > 0) setFov(gestureFov / e.scale);
+  });
+  gl.addEventListener('gestureend', (e) => {
+    if (canZoom()) e.preventDefault();
+  });
+  gl.addEventListener(
+    'wheel',
+    (e) => {
+      if (!canZoom()) return;
+      const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      const fov = camera.fov * Math.exp(e.deltaY * scale * 0.002);
+      // 上限・下限でそれ以上変わらないホイールは、チャット画面のプレビュー欄などのスクロールに渡す。
+      // トラックパッドのピンチは Ctrl 付きのホイールとして届き、止めないとページ全体が拡大されるので、いつも止める
+      const atLimit =
+        (e.deltaY < 0 && camera.fov <= MIN_FOV) || (e.deltaY > 0 && camera.fov >= BASE_FOV);
+      if (atLimit && !e.ctrlKey) return;
+      e.preventDefault();
+      setFov(fov);
+    },
+    { passive: false },
+  );
   gl.addEventListener('pointerup', (e) => {
+    release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const item = down.item;
@@ -627,7 +732,94 @@ export function startAr360(THREE, config) {
       return;
     }
     if (moved < 8) tap(e.clientX, e.clientY);
+    else if (mode === 'drag' && !reduceMotion) startFling();
   });
+
+  // ---------- 慣性とキーでの見回し（R29） ----------
+  // 慣性は、離す前の 0.1 秒の動きの速さ（rad/秒）で回り続け、1 秒で約 2% に落ちて止まる
+  const FLING_WINDOW = 100;
+  const FLING_MAX = 2 * Math.PI;
+  const fling = { yaw: 0, pitch: 0 };
+  // ドラッグ中の指の位置 { t, x, y }（直近の分）。キーで回した分が慣性に混ざらないよう、向きではなく指の動きを残す
+  let track = [];
+  function clampPitch(p) {
+    return Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, p));
+  }
+  function stopFling() {
+    fling.yaw = 0;
+    fling.pitch = 0;
+  }
+  function startFling() {
+    const now = performance.now();
+    const recent = track.filter((s) => now - s.t <= FLING_WINDOW);
+    if (recent.length === 0) return; // 指を止めてから離した（直近 0.1 秒に動きが無い）
+    let first = recent[0];
+    const last = recent[recent.length - 1];
+    if (recent.length === 1) {
+      // 動きの届く間隔が粗い端末では 0.1 秒の中に点が 1 つしか無いことがあるので、その前の点から測る。
+      // ただし前の点との間が 0.1 秒より空いていたら、止めてから少し動かして離したとみなし回さない
+      const before = track[track.indexOf(last) - 1];
+      if (!before || last.t - before.t > FLING_WINDOW) return;
+      first = before;
+    }
+    const dt = (last.t - first.t) / 1000;
+    if (dt <= 0) return;
+    // ドラッグと同じく、拡大に合わせた割合で指の速さ（px/秒）を回る速さ（rad/秒）にする
+    const k = 0.25 * DEG * (camera.fov / BASE_FOV);
+    const clampSpeed = (v) => Math.max(-FLING_MAX, Math.min(FLING_MAX, v));
+    fling.yaw = clampSpeed((-(last.x - first.x) / dt) * k);
+    fling.pitch = clampSpeed((-(last.y - first.y) / dt) * k);
+  }
+  function updateFling(dt) {
+    if (fling.yaw === 0 && fling.pitch === 0) return;
+    yaw += fling.yaw * dt;
+    pitch = clampPitch(pitch + fling.pitch * dt);
+    const decay = 0.02 ** dt;
+    fling.yaw *= decay;
+    fling.pitch *= decay;
+    if (Math.hypot(fling.yaw, fling.pitch) < 0.02) stopFling();
+  }
+
+  // [左右, 上下] の向き。押している間 1 秒に 90 度（拡大に合わせて遅く）回す
+  const LOOK_KEYS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] };
+  const LOOK_SPEED = Math.PI / 2;
+  const heldLook = new Set();
+  const photoOpen = () => document.body.classList.contains('photo-open');
+  if (!editor) {
+    window.addEventListener('keydown', (e) => {
+      // macOS は ⌘ を押している間、ほかのキーを離しても keyup を送らないので、押したままの扱いが残らないよう
+      // ⌘ を押したら見回しを止める
+      if (e.metaKey) heldLook.clear();
+      // ブラウザの操作（Ctrl + − の縮小など）は邪魔しない
+      if (e.ctrlKey || e.altKey || e.metaKey || photoOpen()) return;
+      const key = e.key.toLowerCase();
+      if (key in LOOK_KEYS) {
+        heldLook.add(key);
+        stopFling();
+      } else if ((key === '+' || key === '=') && canZoom()) {
+        setFov(camera.fov - 5);
+      } else if (key === '-' && canZoom()) {
+        setFov(camera.fov + 5);
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      heldLook.delete(e.key.toLowerCase());
+    });
+    // 押したままほかの窓に移ると keyup が届かず、回り続けるため
+    window.addEventListener('blur', () => heldLook.clear());
+  }
+  function lookByKeys(dt) {
+    if (heldLook.size === 0 || photoOpen()) return;
+    const step = LOOK_SPEED * (camera.fov / BASE_FOV) * dt;
+    for (const key of heldLook) {
+      const [dYaw, dPitch] = LOOK_KEYS[key];
+      // 歩けるときの ↑・↓ は前後の移動（使い方の文にも書いてある）
+      if (dPitch !== 0 && features.walking) continue;
+      yaw += dYaw * step;
+      pitch = clampPitch(pitch + dPitch * step);
+    }
+    rebaseDrag();
+  }
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -1123,6 +1315,8 @@ export function startAr360(THREE, config) {
         resetFront();
       }
     } else if (mode === 'drag') {
+      if (!down) updateFling(dt);
+      lookByKeys(dt);
       camera.rotation.set(pitch, -yaw, 0);
     }
     updateWalk(dt);
