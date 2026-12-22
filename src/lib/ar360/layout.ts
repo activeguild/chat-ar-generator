@@ -79,8 +79,9 @@ export function placeObjects(objects: ObjectSpec[], layout: Layout): Placement[]
         const row = Math.floor(i / SHELF_COLUMNS);
         const inRow = Math.min(SHELF_COLUMNS, n - row * SHELF_COLUMNS);
         // 同じ距離の弧に置く（平らな棚にすると、近い内側の列のラベルが大きく写り、距離が近いときに隣へ重なる）。
-        // 隣との弦が SHELF_SPACING になる方角の間隔。距離は 1 m 以上なので asin の中は 1 未満
-        const gap = 2 * Math.asin(SHELF_SPACING / 2 / layout.distance);
+        // 隣との弦が SHELF_SPACING になる方角の間隔。距離は 1 m 以上なので asin の中は 1 未満。
+        // 4 個で一周に等間隔（90 度）より広げると、両端が背中側で近づいて重なるので、90 度までにする（距離 1.13 m 未満）
+        const gap = Math.min(Math.PI / 2, 2 * Math.asin(SHELF_SPACING / 2 / layout.distance));
         const column = (i % SHELF_COLUMNS) - (inRow - 1) / 2;
         // 0.1 m 単位の整数で計算してから丸める（2.3 − 0.35 を小数で計算すると 1.9499… になり、1.9 に丸まる）
         const tenths = (rows - 1 - row) * SHELF_ROW_HEIGHT * 10 - (rows - 1) * SHELF_LIFT * 10;

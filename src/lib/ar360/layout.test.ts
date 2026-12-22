@@ -77,9 +77,14 @@ describe('placeObjects', () => {
     ]);
     expect(twelve[4]?.azimuth).toBeCloseTo(twelve[0]?.azimuth as number, 6);
     expect(twelve.every((p) => p.distance === 3)).toBe(true);
-    // 距離 1 でも隣と 1.6 m 離す（方角の間隔が広がる）
-    const near = placeObjects(objs(4), { type: 'shelf', distance: 1 });
-    expect(near[3]?.azimuth).toBeCloseTo((3 * Math.asin(0.8) * 180) / Math.PI, 6);
+    // 近いほど方角の間隔は広がるが、90 度（4 個で一周に等間隔）までにする。広げすぎると両端が背中側で重なる
+    expect(placeObjects(objs(4), { type: 'shelf', distance: 1.2 })[3]?.azimuth).toBeCloseTo(
+      (3 * Math.asin(0.8 / 1.2) * 180) / Math.PI,
+      6,
+    );
+    placeObjects(objs(4), { type: 'shelf', distance: 1 }).forEach((p, i) => {
+      expect(p.azimuth).toBeCloseTo([225, 315, 45, 135][i] as number, 6);
+    });
   });
 
   it('棚の最後の段が 3 個・3 段目が 1 個のときも、その段の中で正面を中心にそろえる', () => {
