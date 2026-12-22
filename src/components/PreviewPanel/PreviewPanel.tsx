@@ -26,12 +26,25 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
+function releaseUrl(saved: { current: string | null }) {
+  if (saved.current !== null) URL.revokeObjectURL(saved.current);
+  saved.current = null;
+}
+
 export function PreviewPanel({ projectId, version, share, onEdit, editDisabled = false }: Props) {
   const [view, setView] = useState<View>('both');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const downloadAbort = useRef<AbortController | null>(null);
-  useEffect(() => () => downloadAbort.current?.abort(), []);
+  // ブラウザは保存を後から始めるので、URL はすぐには捨てない（次のダウンロードか、閉じたときに捨てる）
+  const savedUrl = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      downloadAbort.current?.abort();
+      releaseUrl(savedUrl);
+    },
+    [],
+  );
 
   const download = async () => {
     const controller = new AbortController();
@@ -39,12 +52,13 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
     setDownloading(true);
     setDownloadError(null);
     try {
-      const url = URL.createObjectURL(await downloadZip(projectId, controller.signal));
+      const blob = await downloadZip(projectId, controller.signal);
+      releaseUrl(savedUrl);
+      savedUrl.current = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url;
+      link.href = savedUrl.current;
       link.download = `ar-${projectId}.zip`;
       link.click();
-      URL.revokeObjectURL(url);
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error(error);

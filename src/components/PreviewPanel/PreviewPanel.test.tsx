@@ -234,7 +234,7 @@ describe('PreviewPanel', () => {
     });
 
     it('押すと受け取るまで押せなくし、受け取った ZIP を ar-<ID>.zip で保存する', async () => {
-      const { create, revoke, clicked } = stubSave();
+      const { create, clicked } = stubSave();
       const blob = new Blob(['zip']);
       let resolve: (value: Blob) => void = () => {};
       vi.mocked(downloadZip).mockReturnValue(
@@ -254,8 +254,25 @@ describe('PreviewPanel', () => {
       expect(clicked.map((a) => [a.download, a.getAttribute('href')])).toEqual([
         ['ar-p1.zip', 'blob:zip'],
       ]);
-      expect(revoke).toHaveBeenCalledWith('blob:zip');
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('保存に使った URL はすぐには捨てず、次のダウンロードと閉じたときに捨てる', async () => {
+      const { create, revoke } = stubSave();
+      create.mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second');
+      vi.mocked(downloadZip).mockResolvedValue(new Blob(['zip']));
+      const { unmount } = render(<PreviewPanel projectId="p1" version={2} share={null} />);
+      const button = screen.getByRole('button', { name: 'ZIP でダウンロード' });
+      await userEvent.click(button);
+      await screen.findByRole('button', { name: 'ZIP でダウンロード' });
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(revoke).not.toHaveBeenCalled();
+      await userEvent.click(button);
+      await screen.findByRole('button', { name: 'ZIP でダウンロード' });
+      expect(create).toHaveBeenCalledTimes(2);
+      expect(revoke.mock.calls).toEqual([['blob:first']]);
+      unmount();
+      expect(revoke.mock.calls).toEqual([['blob:first'], ['blob:second']]);
     });
 
     it('失敗したら文言を出してボタンを戻し、押し直すと文言を消す', async () => {

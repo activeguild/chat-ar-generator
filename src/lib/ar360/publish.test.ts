@@ -1,10 +1,27 @@
 // @vitest-environment node
+import * as fs from 'node:fs/promises';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ar360Config } from './config';
-import { publishAr360 } from './publish';
+import { publishAr360, replaceFolder } from './publish';
+
+const fsLog = vi.hoisted(() => [] as string[][]);
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...actual,
+    rename: vi.fn((from: string, to: string) => {
+      fsLog.push(['rename', from, to]);
+      return actual.rename(from, to);
+    }),
+    rm: vi.fn((path: string, options?: Parameters<typeof actual.rm>[1]) => {
+      fsLog.push(['rm', path]);
+      return actual.rm(path, options);
+    }),
+  };
+});
 
 let root: string;
 let sources: { runtimeDir: string; threeDir: string };
@@ -179,5 +196,45 @@ describe('publishAr360', () => {
     await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
     expect(await readdir(outputDir)).not.toContain('old');
     expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+});
+
+describe('replaceFolder', () => {
+  it('前のフォルダは名前を変えて退け、作ったフォルダを置いてから消す（途中まで消したフォルダを見せない）', async () => {
+    const out = join(root, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'old');
+    fsLog.length = 0;
+    await replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new'));
+    expect(await readFile(join(out, 'index.html'), 'utf8')).toBe('new');
+    expect(fsLog).toEqual([
+      ['rm', `${out}.tmp`],
+      ['rm', `${out}.old`],
+      ['rename', out, `${out}.old`],
+      ['rename', `${out}.tmp`, out],
+      ['rm', `${out}.old`],
+    ]);
+    expect((await readdir(root)).sort()).toEqual(['out', 'runtime', 'three']);
+  });
+
+  it('前回の退避が残っていても捨て、初めての書き出し（前のフォルダが無い）でも置ける', async () => {
+    const out = join(root, 'out');
+    await mkdir(`${out}.old`);
+    await writeFile(join(`${out}.old`, 'stale.js'), 'x');
+    await replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new'));
+    expect(await readdir(out)).toEqual(['index.html']);
+    expect((await readdir(root)).sort()).toEqual(['out', 'runtime', 'three']);
+  });
+
+  it('前のフォルダを退けられない（ENOENT 以外）ときは例外にし、前のページを残す', async () => {
+    const out = join(root, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'old');
+    const denied = Object.assign(new Error('EACCES: denied'), { code: 'EACCES' });
+    vi.mocked(fs.rename).mockRejectedValueOnce(denied);
+    await expect(
+      replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new')),
+    ).rejects.toBe(denied);
+    expect(await readFile(join(out, 'index.html'), 'utf8')).toBe('old');
   });
 });

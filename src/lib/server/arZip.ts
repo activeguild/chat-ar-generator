@@ -21,9 +21,9 @@ async function snapshot(dir: string): Promise<{ ino: number; names: string[] }> 
 
 /**
  * 書き出した AR ページのフォルダから、生成ページのサーバーが配るファイルだけを名前の順に読む。
- * フォルダが無ければ missing。書き出しはフォルダを消してから作り直したものと入れ替えるので、
- * 読み終えた後もフォルダと一覧が読む前と同じで、index.html があるときだけ files を返し、それ以外は busy
- * （途中まで消したフォルダや、2 つの版が混ざったものを渡さない）
+ * フォルダが無ければ missing。書き出しはフォルダごと入れ替える（replaceFolder）ので、読み終えた後も
+ * フォルダと一覧が読む前と同じで、index.html があるときだけ files を返し、それ以外は busy
+ * （入れ替えの前後の版が混ざったものを渡さない）
  */
 export async function readArFolder(
   dir: string,

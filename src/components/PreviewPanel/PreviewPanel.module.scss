@@ -109,15 +109,15 @@
   font-weight: $font-weight-bold;
   cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: $color-primary;
-    color: $color-white;
-  }
-
   &:disabled {
     border-color: $color-gray-200;
     color: $color-gray-600;
     cursor: default;
+  }
+
+  &:hover:not(:disabled) {
+    background: $color-primary;
+    color: $color-white;
   }
 }
 
