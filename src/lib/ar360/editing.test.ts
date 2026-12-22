@@ -517,6 +517,19 @@ describe('previewConfig', () => {
 });
 
 describe('sameConfig', () => {
+  it('オブジェクトの光らせるは「書いていない」と false を同じとみなす（光らせる 決定 8）', () => {
+    const at = (glow: boolean | undefined) => ({
+      ...config,
+      objects: config.objects.map((o, i) => (i === 0 ? { ...o, glow } : o)),
+    });
+    const { glow: _, ...plain } = { ...config.objects[0], glow: false };
+    const missing = { ...config, objects: [plain, ...config.objects.slice(1)] };
+    expect(sameConfig(missing, at(false))).toBe(true);
+    expect(sameConfig(at(false), missing)).toBe(true);
+    expect(sameConfig(missing, at(true))).toBe(false);
+    expect(sameConfig(at(false), at(true))).toBe(false);
+  });
+
   it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 122）', () => {
     const none = {
       ...config,

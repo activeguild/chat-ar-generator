@@ -324,13 +324,15 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 
 /**
  * 「なし」「出さない」のうち、設定に無いのと同じ意味の値を比べる前に取り除く
- * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192）
+ * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192、
+ * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8）
  */
 export function withoutImplicitNone(value: unknown): unknown {
   const config = value as {
     features?: { ambient?: { type?: unknown }; completion?: { type?: unknown } };
     ui?: { photo?: unknown };
     background?: { clouds?: { amount?: unknown } };
+    objects?: unknown;
   } | null;
   let result = config;
   if (config?.background?.clouds?.amount === 'none') {
@@ -344,6 +346,11 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.ui?.photo === 'none') {
     result = { ...result, ui: { ...config.ui, photo: undefined } };
+  }
+  const objects = config?.objects;
+  if (Array.isArray(objects) && objects.some((o) => o?.glow === false)) {
+    const plain = objects.map((o) => (o?.glow === false ? { ...o, glow: undefined } : o));
+    result = { ...result, objects: plain };
   }
   return result;
 }
