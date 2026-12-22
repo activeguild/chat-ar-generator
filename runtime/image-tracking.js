@@ -9,9 +9,10 @@
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
 import {
-  addAccent,
+  addAccents,
   balloonGeometry,
   christmasTreeGeometry,
+  darumaGeometry,
   flatGeometry,
   giftGeometry,
 } from './shapes.js';
@@ -52,6 +53,7 @@ const GEOMETRIES = {
   balloon: (T) => balloonGeometry(T, 1, -0.25),
   gift: (T) => giftGeometry(T, 1, -0.25),
   christmasTree: (T) => christmasTreeGeometry(T, 1, -0.25),
+  daruma: (T) => darumaGeometry(T, 1, -0.25),
 };
 
 const APPEAR_SECONDS = 0.6;
@@ -356,8 +358,7 @@ export function startImageTracking(THREE, config) {
       }),
     );
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), material);
-    const accent = addAccent(THREE, mesh, spec.color);
-    if (accent) track(part, accent.material);
+    for (const accent of addAccents(THREE, mesh, spec.color)) track(part, accent.material);
     // 形は画像の面に立てて見せる（形の上は image フレームの z）
     const holder = new THREE.Group();
     holder.rotation.x = Math.PI / 2 - spec.tilt * DEG;

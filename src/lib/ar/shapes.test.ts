@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  addAccent,
+  addAccents,
   balloonGeometry,
   christmasTreeGeometry,
+  darumaGeometry,
   FLAT_SHAPES,
   faceViewer,
   flatGeometry,
@@ -83,7 +84,7 @@ describe('flatGeometry（魚と鳥。animal-shapes.md の R2）', () => {
   });
 });
 
-describe('addAccent の目（animal-shapes.md の R2）', () => {
+describe('addAccents の目（animal-shapes.md の R2）', () => {
   const meshOf = (shape: string) =>
     new THREE.Mesh(flatGeometry(THREE, shape, 1), new THREE.MeshBasicMaterial());
 
@@ -94,12 +95,14 @@ describe('addAccent の目（animal-shapes.md の R2）', () => {
     ['#000000', 'ffffff'],
     ['#1B2A6B', 'ffffff'],
   ])('体の色が %s のとき、目の色は #%s', (color, eyeColor) => {
-    expect(addAccent(THREE, meshOf('fish'), color).material.color.getHexString()).toBe(eyeColor);
+    expect(addAccents(THREE, meshOf('fish'), color)[0].material.color.getHexString()).toBe(
+      eyeColor,
+    );
   });
 
   it.each(['fish', 'bird'])('%s の目は頭（右上）にあり、表と裏の両方から見える', (shape) => {
     const mesh = meshOf(shape);
-    const eye = addAccent(THREE, mesh, '#FFFFFF');
+    const [eye] = addAccents(THREE, mesh, '#FFFFFF');
     expect(mesh.children).toEqual([eye]);
     const body = new THREE.Box3().setFromBufferAttribute(mesh.geometry.getAttribute('position'));
     const box = new THREE.Box3().setFromObject(eye);
@@ -111,14 +114,14 @@ describe('addAccent の目（animal-shapes.md の R2）', () => {
 
   it.each(['fish', 'bird'])('%s の目の中央を押すと、目ではなく体に当たる', (shape) => {
     const mesh = meshOf(shape);
-    const { x, y } = addAccent(THREE, mesh, '#FFFFFF').position;
+    const { x, y } = addAccents(THREE, mesh, '#FFFFFF')[0].position;
     const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 2), new THREE.Vector3(0, 0, -1));
     expect(ray.intersectObject(mesh)[0]?.object).toBe(mesh);
   });
 
   it('目もリボンも飾りも無い形には何も足さない', () => {
     for (const mesh of [meshOf('star'), new THREE.Mesh(new THREE.BoxGeometry())]) {
-      expect(addAccent(THREE, mesh, '#FFFFFF')).toBeNull();
+      expect(addAccents(THREE, mesh, '#FFFFFF')).toEqual([]);
       expect(mesh.children).toEqual([]);
     }
   });
@@ -225,7 +228,7 @@ function weakAccents(geometry: unknown): string[] {
       for (const b of steps) {
         const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
         const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
-        const accent = addAccent(THREE, mesh, hex).material.color.toArray();
+        const accent = addAccents(THREE, mesh, hex)[0].material.color.toArray();
         const body = new THREE.Color(hex).toArray();
         for (const light of [0.35, 0.7, 1.27]) {
           for (const emissive of [0.15, 0.45, 0.6, GLOW_EMISSIVE, 1]) {
@@ -239,11 +242,28 @@ function weakAccents(geometry: unknown): string[] {
   return weak;
 }
 
-describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）', () => {
+/** 裏返しの（向きが法線と逆の）三角の数 */
+function flippedFaces(geometry: InstanceType<typeof THREE.BufferGeometry>): number {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const index = geometry.index;
+  const at = (a: unknown, i: number) => new THREE.Vector3().fromBufferAttribute(a, i);
+  let flipped = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const [a = 0, b = 0, c = 0] = [0, 1, 2].map((k) => index.getX(i + k));
+    const origin = at(position, a);
+    const face = at(position, b).sub(origin).cross(at(position, c).sub(origin));
+    // 円すいの先などの、つぶれた三角は向きが無い
+    if (face.length() > 1e-8 && face.dot(at(normal, a)) < 0) flipped++;
+  }
+  return flipped;
+}
+
+describe('giftGeometry と addAccents のリボン（gift-shape.md の R2〜R4）', () => {
   /** 高さ 1.0・底 -0.5（360 度）のプレゼント箱 */
   function gift(color = '#1E8E3E') {
     const mesh = new THREE.Mesh(giftGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
-    const ribbon = addAccent(THREE, mesh, color);
+    const [ribbon] = addAccents(THREE, mesh, color);
     return { mesh, ribbon };
   }
 
@@ -265,7 +285,7 @@ describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）
     ['半分の大きさ', 0.5, 0],
   ])('%s の高さと底のとおりに置く（ちょう結びの上の端まで）', (_, height, bottom) => {
     const mesh = new THREE.Mesh(giftGeometry(THREE, height, bottom), new THREE.MeshBasicMaterial());
-    addAccent(THREE, mesh, '#1E8E3E');
+    addAccents(THREE, mesh, '#1E8E3E');
     const box = new THREE.Box3().setFromObject(mesh, true);
     expect(box.min.y).toBeCloseTo(bottom, 5);
     expect(box.max.y).toBeCloseTo(bottom + height, 5);
@@ -373,14 +393,14 @@ describe('giftGeometry と addAccent のリボン（gift-shape.md の R2〜R4）
   });
 });
 
-describe('christmasTreeGeometry と addAccent の飾り（christmas-tree-shape.md の R2〜R4）', () => {
+describe('christmasTreeGeometry と addAccents の飾り（christmas-tree-shape.md の R2〜R4）', () => {
   /** 高さ 1・底 -0.5（360 度）のクリスマスツリー */
   function tree(color = '#1E8E3E') {
     const mesh = new THREE.Mesh(
       christmasTreeGeometry(THREE, 1, -0.5),
       new THREE.MeshBasicMaterial(),
     );
-    const trim = addAccent(THREE, mesh, color);
+    const [trim] = addAccents(THREE, mesh, color);
     return { mesh, trim };
   }
 
@@ -423,7 +443,7 @@ describe('christmasTreeGeometry と addAccent の飾り（christmas-tree-shape.m
       christmasTreeGeometry(THREE, height, bottom),
       new THREE.MeshBasicMaterial(),
     );
-    addAccent(THREE, mesh, '#1E8E3E');
+    addAccents(THREE, mesh, '#1E8E3E');
     const box = boundsOf(mesh);
     expect(box.min.y).toBeCloseTo(bottom, 5);
     expect(box.max.y).toBeCloseTo(bottom + height, 5);
@@ -547,25 +567,152 @@ describe('christmasTreeGeometry と addAccent の飾り（christmas-tree-shape.m
 
   it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {
     const { mesh, trim } = tree();
-    for (const { geometry } of [mesh, trim]) {
-      const position = geometry.getAttribute('position');
-      const normal = geometry.getAttribute('normal');
-      const index = geometry.index;
-      const at = (a: unknown, i: number) => new THREE.Vector3().fromBufferAttribute(a, i);
-      let flipped = 0;
-      for (let i = 0; i < index.count; i += 3) {
-        const [a = 0, b = 0, c = 0] = [0, 1, 2].map((k) => index.getX(i + k));
-        const origin = at(position, a);
-        const face = at(position, b).sub(origin).cross(at(position, c).sub(origin));
-        // 円すいの先などの、つぶれた三角は向きが無い
-        if (face.length() > 1e-8 && face.dot(at(normal, a)) < 0) flipped++;
-      }
-      expect(flipped).toBe(0);
-    }
+    for (const { geometry } of [mesh, trim]) expect(flippedFaces(geometry)).toBe(0);
   });
 
   it('立体なので、360 度で表を体験する人へ向ける形には入らない', () => {
     expect(FLAT_SHAPES).not.toContain('christmasTree');
+  });
+});
+
+describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2〜R4）', () => {
+  /** 高さ 1・底 -0.5（360 度）のだるま */
+  function daruma(color = '#D7263D') {
+    const mesh = new THREE.Mesh(darumaGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
+    const accents = addAccents(THREE, mesh, color);
+    return { mesh, accents };
+  }
+
+  const toBack = new THREE.Vector3(0, 0, -1);
+
+  /** 正面から見て (x, y) に見える面の色（体は 'body'、何も無ければ null） */
+  function colorAt(x: number, y: number, color?: string): string | null {
+    const { mesh, accents } = daruma(color);
+    // 当たりを体に読み替える処理を外し、面そのものを見る
+    for (const a of accents) a.raycast = THREE.Mesh.prototype.raycast;
+    const hit = new THREE.Raycaster(new THREE.Vector3(x, y, 5), toBack).intersectObject(mesh)[0];
+    if (!hit) return null;
+    return hit.object === mesh ? 'body' : hit.object.material.color.getHexString();
+  }
+
+  const INK = '1a1a1a';
+  const FACE = 'fff1dc';
+
+  it.each([
+    ['360 度', 1, -0.5],
+    ['画像トラッキング', 1, -0.25],
+    ['半分の大きさ', 0.5, 0],
+  ])('%s の高さと底のとおりに置く', (_, height, bottom) => {
+    const mesh = new THREE.Mesh(
+      darumaGeometry(THREE, height, bottom),
+      new THREE.MeshBasicMaterial(),
+    );
+    addAccents(THREE, mesh, '#D7263D');
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect(box.min.y).toBeCloseTo(bottom, 5);
+    expect(box.max.y).toBeCloseTo(bottom + height, 5);
+    expect((box.max.x - box.min.x) / height).toBeGreaterThan(0.85);
+    expect((box.max.x - box.min.x) / height).toBeLessThan(1);
+  });
+
+  it('底は頭より平たく、置いたときに座って見える', () => {
+    const { mesh } = daruma();
+    const halfWidth = (y: number) => {
+      const from = new THREE.Vector3(5, y, 0);
+      const hit = new THREE.Raycaster(from, new THREE.Vector3(-1, 0, 0)).intersectObject(mesh)[0];
+      return hit ? 5 - hit.distance : 0;
+    };
+    expect(halfWidth(-0.47)).toBeGreaterThan(halfWidth(0.47) * 1.2);
+    expect(halfWidth(-0.47)).toBeGreaterThan(0.2);
+  });
+
+  it.each([
+    ['右のひとみ', 0.125, 0.13, INK],
+    ['左のひとみ', -0.125, 0.13, INK],
+    ['右の白目', 0.18, 0.13, FACE],
+    ['左の白目', -0.18, 0.13, FACE],
+    ['右の眉', 0.125, 0.265, INK],
+    ['左の眉', -0.125, 0.265, INK],
+    ['右のひげ', 0.14, 0.018, INK],
+    ['左のひげ', -0.14, 0.018, INK],
+    ['口', 0, -0.002, INK],
+    ['額', 0, 0.28, FACE],
+    ['顔の縁取り（上）', 0, 0.34, 'ffc83d'],
+    ['顔の縁取り（右）', 0.3, 0.13, 'ffc83d'],
+    ['腹の模様（右）', 0.085, -0.24, 'ffc83d'],
+    ['腹の模様（左）', -0.085, -0.24, 'ffc83d'],
+    ['腹の真ん中', 0, -0.24, 'body'],
+    ['頭', 0, 0.42, 'body'],
+    ['体の外', 0.5, 0.4, null],
+  ])('正面の%sは決めた色に見える', (_, x, y, expected) => {
+    expect(colorAt(x, y)).toBe(expected);
+  });
+
+  it.each(['#FFFFFF', '#F4D35E', '#000000'])('体の色が %s でも、顔と墨の色は変わらない', (c) => {
+    expect(colorAt(0.125, 0.13, c)).toBe(INK);
+    expect(colorAt(0, 0.28, c)).toBe(FACE);
+  });
+
+  it('後ろは無地', () => {
+    const { mesh, accents } = daruma();
+    for (const a of accents) a.raycast = THREE.Mesh.prototype.raycast;
+    for (const y of [-0.3, 0, 0.13, 0.3]) {
+      for (const x of [-0.2, 0, 0.2]) {
+        const ray = new THREE.Raycaster(new THREE.Vector3(x, y, -5), new THREE.Vector3(0, 0, 1));
+        expect(ray.intersectObject(mesh)[0]?.object).toBe(mesh);
+      }
+    }
+  });
+
+  it.each([
+    ['#D7263D', 'ffc83d'],
+    ['#1E8E3E', 'ffc83d'],
+    ['#000000', 'ffc83d'],
+    ['#888888', 'ffc83d'],
+    ['#FFFFFF', 'd7263d'],
+    ['#F4D35E', 'd7263d'],
+  ])('体の色が %s のとき、縁取りと模様の色は #%s', (color, trimColor) => {
+    expect(colorAt(0, 0.34, color)).toBe(trimColor);
+    expect(colorAt(0.085, -0.24, color)).toBe(trimColor);
+  });
+
+  it('どの色の体でも、どの発光・どの面でも、縁取りと模様が見分けられる', () => {
+    expect(weakAccents(darumaGeometry(THREE, 1, -0.5))).toEqual([]);
+  });
+
+  it('顔・墨・模様の発光は、描くたびに体の発光にそろう', () => {
+    const { mesh, accents } = daruma();
+    expect(accents).toHaveLength(3);
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      for (const a of accents) {
+        a.onBeforeRender();
+        expect(a.material.emissiveIntensity).toBe(emissiveIntensity);
+      }
+    }
+  });
+
+  it.each([
+    ['ひとみ', 0.125, 0.13],
+    ['額', 0, 0.28],
+    ['模様', 0.085, -0.24],
+    ['頭', 0, 0.42],
+  ])('%sを押すと、だるまを押したことになる', (_, x, y) => {
+    const { mesh } = daruma();
+    const hits = new THREE.Raycaster(new THREE.Vector3(x, y, 5), toBack).intersectObject(mesh);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+  });
+
+  it('だるまの横の何も無い所を押しても、当たらない', () => {
+    const { mesh } = daruma();
+    const ray = new THREE.Raycaster(new THREE.Vector3(0.55, 0, 5), toBack);
+    expect(ray.intersectObject(mesh)).toEqual([]);
+  });
+
+  it('面はどれも外を向く（裏返しだと、線が細く欠けて見える）', () => {
+    const { mesh, accents } = daruma();
+    for (const { geometry } of [mesh, ...accents]) expect(flippedFaces(geometry)).toBe(0);
   });
 });
 
@@ -576,7 +723,7 @@ describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
     return { mesh, up: new THREE.Vector3(0, 1, 0).applyEuler(mesh.rotation) };
   };
 
-  it.each(['balloon', 'gift', 'christmasTree'])(
+  it.each(['balloon', 'gift', 'christmasTree', 'daruma'])(
     '%s は縦の軸だけで回り、何秒たっても上下が変わらない',
     (shape) => {
       const { mesh, up } = upAfterSpin(shape, 12);
@@ -599,7 +746,7 @@ describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
   });
 });
 
-describe('faceViewer（animal-shapes.md の R3）', () => {
+describe('faceViewer（animal-shapes.md の R3・daruma-shape.md の R3）', () => {
   const placedAtRight45 = () => {
     const holder = new THREE.Group();
     const d = 4 * Math.SQRT1_2;
@@ -607,15 +754,18 @@ describe('faceViewer（animal-shapes.md の R3）', () => {
     return holder;
   };
 
-  it.each(['fish', 'bird'])('右 45 度に置いた %s の表は、体験する人のいる原点を向く', (shape) => {
-    const holder = placedAtRight45();
-    faceViewer(shape, holder);
-    const front = new THREE.Vector3(0, 0, 1).applyEuler(holder.rotation);
-    expect(front.x).toBeCloseTo(-Math.SQRT1_2, 5);
-    expect(front.z).toBeCloseTo(Math.SQRT1_2, 5);
-  });
+  it.each(['fish', 'bird', 'daruma'])(
+    '右 45 度に置いた %s の表は、体験する人のいる原点を向く',
+    (shape) => {
+      const holder = placedAtRight45();
+      faceViewer(shape, holder);
+      const front = new THREE.Vector3(0, 0, 1).applyEuler(holder.rotation);
+      expect(front.x).toBeCloseTo(-Math.SQRT1_2, 5);
+      expect(front.z).toBeCloseTo(Math.SQRT1_2, 5);
+    },
+  );
 
-  it('厚みのある形は向きを変えない', () => {
+  it('表の無い形は向きを変えない', () => {
     const holder = placedAtRight45();
     faceViewer('box', holder);
     expect(holder.rotation.y).toBe(0);
@@ -645,14 +795,21 @@ describe('ランタイムの形の表', () => {
     ['ar360.js', 'christmasTree: (T) => christmasTreeGeometry(T, 1, -0.5),'],
     ['scene-editor.js', 'christmasTree: () => christmasTreeGeometry(THREE, 1, -0.5),'],
     ['image-tracking.js', 'christmasTree: (T) => christmasTreeGeometry(T, 1, -0.25),'],
-  ])('%s の風船・プレゼント箱・クリスマスツリーの高さと下の端は決めた値: %s', (file, row) => {
-    expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
-  });
+    ['ar360.js', 'daruma: (T) => darumaGeometry(T, 1, -0.5),'],
+    ['scene-editor.js', 'daruma: () => darumaGeometry(THREE, 1, -0.5),'],
+    ['image-tracking.js', 'daruma: (T) => darumaGeometry(T, 1, -0.25),'],
+  ])(
+    '%s の風船・プレゼント箱・クリスマスツリー・だるまの高さと下の端は決めた値: %s',
+    (file, row) => {
+      expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
+    },
+  );
 
   it('画像トラッキングでは、目・リボン・飾りも体と一緒に現れる（登場の仕方の対象にする）', () => {
     const source = readFileSync('runtime/image-tracking.js', 'utf8');
-    expect(source).toContain('const accent = addAccent(THREE, mesh, spec.color);');
-    expect(source).toContain('if (accent) track(part, accent.material);');
+    expect(source).toMatch(
+      /for \(const accent of addAccents\(THREE, mesh, spec\.color\)\) \{?\s*track\(part, accent\.material\);/,
+    );
   });
 
   it('360 度の自転は、設定の形で回し方を決める', () => {

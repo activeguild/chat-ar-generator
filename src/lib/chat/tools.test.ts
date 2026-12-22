@@ -135,6 +135,29 @@ describe('TOOLS', () => {
     );
   });
 
+  it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に daruma（顔と模様の付いただるま）がある');
+    expect(ar360).toContain('正月・合格祈願・商売繁盛');
+    expect(ar360).toContain('color を赤（#D7263D）にすると定番の見た目になる');
+    expect(ar360).toContain('両目が入っていて、片目・目の無いだるまにはできない');
+    expect(ar360).toContain('体の色（color）に合わせて金か赤に自動で決まり、選べない');
+    expect(ar360).toContain('新しく置くだるまは spin を false にする');
+    expect(ar360).toContain(
+      '新しく置くだるまには rotation を書かない（x・z を変えると傾く）。すでに rotation のあるだるまは、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の daruma（だるま）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、顔は画像の下の辺の側を向く。壁のポスターのように正面から見る画像では頭の上しか見えないので、机に置くなど斜め上から見る画像でだけ使う',
+    );
+    expect(imageTracking).toContain('新しく置くだるまは spin を false にする');
+    expect(imageTracking).toContain('両目が入っていて、片目・目の無いだるまにはできない');
+    expect(imageTracking).toContain(
+      '赤（#D7263D）が定番で、顔の縁取りと腹の模様の色は体の色に合わせて金か赤に自動で決まり、選べない',
+    );
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),

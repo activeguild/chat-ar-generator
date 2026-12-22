@@ -43,6 +43,7 @@ describe('parseImageTrackingConfig', () => {
     'balloon',
     'gift',
     'christmasTree',
+    'daruma',
   ] as const)('3D の形の部品で形 %s を通す（R6）', (name) => {
     const config = withParts([{ ...shape, shape: name }]);
     expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
@@ -51,7 +52,7 @@ describe('parseImageTrackingConfig', () => {
   it('3D の形の部品で定義の無い形は、直し方の分かる誤りで断る', () => {
     expect(errorsOf({ ...withParts([shape]), parts: [{ ...shape, shape: 'moon' }] })).toEqual([
       expect.stringMatching(
-        /^parts\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree/,
+        /^parts\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree.*daruma/,
       ),
     ]);
   });

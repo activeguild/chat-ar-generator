@@ -24,6 +24,7 @@ export const OBJECT_SHAPES = [
   'balloon',
   'gift',
   'christmasTree',
+  'daruma',
 ] as const;
 
 /** 色の形（#RRGGBB） */

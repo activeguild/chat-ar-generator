@@ -67,6 +67,8 @@ describe('SceneInspector', () => {
     expect(latest.objects[1]).toMatchObject({ shape: 'gift' });
     await userEvent.selectOptions(within(group).getByLabelText('形'), 'クリスマスツリー');
     expect(latest.objects[1]).toMatchObject({ shape: 'christmasTree' });
+    await userEvent.selectOptions(within(group).getByLabelText('形'), 'だるま');
+    expect(latest.objects[1]).toMatchObject({ shape: 'daruma' });
     await userEvent.selectOptions(within(group).getByLabelText('形'), 'torus');
     fireEvent.change(
       within(screen.getByRole('group', { name: '2. ドーナツ' })).getByLabelText('色'),
