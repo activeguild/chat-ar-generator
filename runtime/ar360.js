@@ -674,6 +674,29 @@ export function startAr360(THREE, config) {
     release(e);
     down = null;
   });
+  // 端末が途中で操作を取り上げると、pointerup も pointercancel も来ずに lostpointercapture だけが届くことがある。
+  // 離した指を残すと、次の 1 本の指まで 2 本目とみなされ、見回しもタップもできなくなる
+  gl.addEventListener('lostpointercapture', (e) => {
+    if (!pointers.has(e.pointerId)) return; // pointerup・pointercancel で片付け済み
+    release(e);
+    if (down?.id === e.pointerId) down = null;
+  });
+  // macOS の Safari はトラックパッドのピンチを Ctrl 付きのホイールではなく gesture イベントで送る。
+  // 止めないとページ全体が拡大される。iPhone の 2 本指は pointer の方で拡大するので、ここでは止めるだけにする
+  let gestureFov = BASE_FOV;
+  gl.addEventListener('gesturestart', (e) => {
+    if (!canZoom()) return;
+    e.preventDefault();
+    gestureFov = camera.fov;
+  });
+  gl.addEventListener('gesturechange', (e) => {
+    if (!canZoom()) return;
+    e.preventDefault();
+    if (pointers.size < 2 && e.scale > 0) setFov(gestureFov / e.scale);
+  });
+  gl.addEventListener('gestureend', (e) => {
+    if (canZoom()) e.preventDefault();
+  });
   gl.addEventListener(
     'wheel',
     (e) => {
