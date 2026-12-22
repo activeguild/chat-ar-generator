@@ -326,7 +326,7 @@
 | ---- | ---- |
 | タイトル | 1〜40 文字 |
 | 説明文 | 0〜200 文字 |
-| オブジェクト | 1〜12 個。形は `torusKnot` `icosahedron` `octahedron` `torus` `dodecahedron` `cone` `box` `sphere` `tetrahedron` `heart` `star` `crescent` `gem` `coin` `flower` `arrow`、色は `#RRGGBB`、ラベルは 0〜12 文字 |
+| オブジェクト | 1〜12 個。形は `torusKnot` `icosahedron` `octahedron` `torus` `dodecahedron` `cone` `box` `sphere` `tetrahedron` `heart` `star` `crescent` `gem` `coin` `flower` `arrow` `fish` `bird`、色は `#RRGGBB`、ラベルは 0〜12 文字 |
 | オブジェクトの大きさ | 0.2〜3 倍（既定 1） |
 | オブジェクトの向き・自転 | 向きは X・Y・Z それぞれ −180〜180 度（既定 0）。自転は ON/OFF（既定 ON。ON ならその向きから自転し、OFF ならその向きで止まる） |
 | 配置の型 | `ring`（ぐるり一周）/ `arc`（正面に弧。幅 30〜330 度）/ `front`（正面に集める）/ `scatter`（ばらばら。種 0〜999999 の整数）/ `manual`（個別に指定） |
