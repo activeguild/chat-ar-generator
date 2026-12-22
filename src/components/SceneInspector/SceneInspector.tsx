@@ -209,7 +209,7 @@ export function SceneInspector({
             label="背景"
             value={wantImageBackground ? 'image' : background.type}
             options={[
-              { value: 'procedural', label: '自動生成（山・街・海）' },
+              { value: 'procedural', label: '自動（山/街/海）' },
               { value: 'image', label: '360 度画像' },
             ]}
             onChange={setBackgroundType}

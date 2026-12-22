@@ -229,7 +229,7 @@ describe('SceneInspector', () => {
     render(<Harness start={section('background')} />);
     const group = screen.getByRole('group', { name: '背景' });
     const kind = within(group).getByLabelText('背景');
-    expect(optionTexts(kind)).toEqual(['自動生成（山・街・海）', '360 度画像']);
+    expect(optionTexts(kind)).toEqual(['自動（山/街/海）', '360 度画像']);
     const picker = within(group).getByLabelText('360 度画像');
     expect(picker).toHaveValue('image-1.jpg');
     await userEvent.selectOptions(picker, 'image-2.png');
