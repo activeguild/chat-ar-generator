@@ -84,6 +84,18 @@ describe('TOOLS', () => {
     );
   });
 
+  it('360 度・画像トラッキングの進め方に、風船の使いどころと見え方の注意を含む（balloon-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に balloon（風船。ひもが下に付く）がある');
+    expect(ar360).toContain('開店・周年・誕生日・セールなどのお祝い');
+    expect(ar360).toContain('rotation の x・z を変えると傾く');
+    expect(imageTracking).toContain(
+      '3D の形の balloon（風船）は画像の面にいつも立つ（tilt でも変わらない）。壁のポスターのように正面から見る画像では丸にしか見えないので、机に置くなど斜め上から見る画像でだけ使う',
+    );
+  });
+
   it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),

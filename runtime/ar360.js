@@ -2,7 +2,15 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
-import { addEye, faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
+import {
+  addEye,
+  balloonGeometry,
+  faceViewer,
+  flatGeometry,
+  GLOW_EMISSIVE,
+  glowHalo,
+  spinShape,
+} from './shapes.js';
 
 const DEG = Math.PI / 180;
 const BASE_FOV = 60; // スマホカメラの縦画角に近い値
@@ -88,6 +96,7 @@ const GEOMETRIES = {
   arrow: (T) => flatGeometry(T, 'arrow', 1),
   fish: (T) => flatGeometry(T, 'fish', 1),
   bird: (T) => flatGeometry(T, 'bird', 1),
+  balloon: (T) => balloonGeometry(T, 1.2, -0.7),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -504,6 +513,7 @@ export function startAr360(THREE, config) {
         color,
         holder,
         mesh,
+        shape: spec.shape,
         mat,
         halo,
         label,
@@ -1643,10 +1653,7 @@ export function startAr360(THREE, config) {
     for (const o of items) {
       if (o.enterAt !== null) enterItem(o, t);
       if (o.orbitSpeed) orbitItem(o, t);
-      if (o.rotates) {
-        o.mesh.rotation.y += dt * (0.6 + o.spin);
-        o.mesh.rotation.x += dt * 0.25;
-      }
+      if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);
       o.spin *= 0.94;
       o.holder.position.y = o.baseY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
       // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない

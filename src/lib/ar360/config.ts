@@ -20,6 +20,8 @@ export const OBJECT_SHAPES = [
   'arrow',
   'fish',
   'bird',
+  // どの方角からも同じに見える立体
+  'balloon',
 ] as const;
 
 /** 色の形（#RRGGBB） */

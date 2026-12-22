@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -177,6 +177,50 @@ export function flatGeometry(T, shape, width) {
   return geometry;
 }
 
+// 風船の輪郭（縦の軸からの太さ x・高さ y）。上の端が 0.5、ひもの下の端が -0.7
+const BALLOON_TOP = 0.5;
+const BALLOON_BOTTOM = -0.7;
+const KNOT_BOTTOM = -0.32;
+const STRING_RADIUS = 0.01;
+const STRING_WAVE = 0.045;
+const STRING_STEPS = 24;
+
+/**
+ * 風船（docs/specs/balloon-shape.md）。丸い風船・結び目・ひもを、続けて 1 つの立体にする。
+ * 全体の高さを height、ひもの下の端を y = bottom にする
+ */
+export function balloonGeometry(T, height, bottom) {
+  const point = (x, y) => new T.Vector2(x, y);
+  // LatheGeometry は輪郭を下から上へ並べると、面が外を向く
+  const profile = [point(0, BALLOON_BOTTOM)];
+  for (let i = 0; i <= STRING_STEPS; i++) {
+    const y = BALLOON_BOTTOM + ((KNOT_BOTTOM - BALLOON_BOTTOM) * i) / STRING_STEPS;
+    profile.push(point(STRING_RADIUS, y));
+  }
+  profile.push(point(0.06, KNOT_BOTTOM));
+  const lower = [point(0.035, -0.27), point(0.12, -0.2), point(0.32, -0.04), point(0.32, 0.18)];
+  const upper = [
+    point(0.32, 0.18),
+    point(0.32, 0.37),
+    point(0.18, BALLOON_TOP),
+    point(0, BALLOON_TOP),
+  ];
+  profile.push(...new T.CubicBezierCurve(...lower).getPoints(16));
+  profile.push(...new T.CubicBezierCurve(...upper).getPoints(16).slice(1));
+  const geometry = new T.LatheGeometry(profile, 32);
+  // ひもだけを左右に波打たせる。結び目の所では 0 から始め、離れないようにする
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const down = (KNOT_BOTTOM - position.getY(i)) / (KNOT_BOTTOM - BALLOON_BOTTOM);
+    if (down <= 0) continue;
+    position.setX(i, position.getX(i) + Math.sin(down * Math.PI * 2.5) * STRING_WAVE);
+  }
+  const k = height / (BALLOON_TOP - BALLOON_BOTTOM);
+  geometry.scale(k, k, k);
+  geometry.translate(0, bottom - BALLOON_BOTTOM * k, 0);
+  return geometry;
+}
+
 /**
  * 目のある形（魚・鳥）の mesh に目を足し、足した目を返す（無い形は null）。
  * 陰影だけの目は、白い物を光らせると飛んで見えなくなるので、光の影響を受けない、体と対比する色で塗る。
@@ -207,6 +251,15 @@ export function addEye(T, mesh, hex) {
 export function faceViewer(shape, holder) {
   if (!FLAT_SHAPES.includes(shape)) return;
   holder.rotation.y = Math.atan2(-holder.position.x, -holder.position.z);
+}
+
+/**
+ * 360 度の自転を dt 秒ぶん進める。boost は見つけたときに足す速さ（ラジアン/秒）。
+ * 風船は横の軸でも回すと逆さになるので、縦の軸だけで回す
+ */
+export function spinShape(shape, mesh, dt, boost) {
+  mesh.rotation.y += dt * (0.6 + boost);
+  if (shape !== 'balloon') mesh.rotation.x += dt * 0.25;
 }
 
 /** 光らせた物（glow）の形の発光の強さ。光らせない物は生成ページで 0.15 */

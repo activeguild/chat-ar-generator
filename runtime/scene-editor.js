@@ -7,7 +7,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { TransformControls } from 'three/addons/TransformControls.js';
 import { createAmbient } from './ambient.js';
-import { addEye, faceViewer, flatGeometry, GLOW_EMISSIVE, glowHalo } from './shapes.js';
+import {
+  addEye,
+  balloonGeometry,
+  faceViewer,
+  flatGeometry,
+  GLOW_EMISSIVE,
+  glowHalo,
+} from './shapes.js';
 
 const DEG = Math.PI / 180;
 const EYE_HEIGHT = 1.6;
@@ -35,6 +42,7 @@ const GEOMETRIES = {
   arrow: () => flatGeometry(THREE, 'arrow', 1),
   fish: () => flatGeometry(THREE, 'fish', 1),
   bird: () => flatGeometry(THREE, 'bird', 1),
+  balloon: () => balloonGeometry(THREE, 1.2, -0.7),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);

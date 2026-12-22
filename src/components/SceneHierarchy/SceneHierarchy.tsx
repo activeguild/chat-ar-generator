@@ -30,6 +30,7 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   arrow: '矢印',
   fish: '魚',
   bird: '鳥',
+  balloon: '風船',
 };
 
 export const SECTION_NAMES: Record<SceneSection, string> = {
