@@ -386,6 +386,25 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     });
     return event;
   };
+  /** 自分あての知らせを届ける（jsdom の postMessage は送り主とオリジンを付けない） */
+  const deliver = (data: unknown) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', { data, source: window, origin: window.location.origin }),
+      );
+    });
+  /** 中央のページの中でキーを押し、そのキーの知らせが順番どおり届くまで進める */
+  const pressInFrame = (options: KeyboardEventInit) => {
+    const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const event = press(frame().contentWindow as Window, options);
+    const sent = send.mock.calls as unknown[][];
+    send.mockRestore();
+    for (const [data, origin] of sent) {
+      expect(origin).toBe(window.location.origin);
+      deliver(data);
+    }
+    return event;
+  };
   const CTRL_Z = { key: 'z', ctrlKey: true };
   const CTRL_SHIFT_Z = { key: 'Z', ctrlKey: true, shiftKey: true };
 
@@ -489,7 +508,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     post({ type: 'text', index: 0, text: '星' });
     wait(2000);
     post({ type: 'text', index: 0, text: '星空' });
-    const event = press(frame().contentWindow as Window, CTRL_Z);
+    const event = pressInFrame(CTRL_Z);
     expect(event.defaultPrevented).toBe(true);
     expect(shown().lp.blocks[0].text).toBe('星');
     const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
@@ -509,7 +528,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       scale: 2,
     });
     expect(undo()).toBeEnabled();
-    press(frame().contentWindow as Window, CTRL_Z);
+    pressInFrame(CTRL_Z);
     expect(undo()).toBeDisabled();
     expect(redo()).toBeEnabled();
     expect(screen.getByRole('dialog', { name: '3D の編集' })).not.toHaveFocus();
@@ -573,8 +592,63 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     send(page, 'https://evil.example');
     expect(add).not.toHaveBeenCalled();
     post({ type: 'opened' });
-    press(page, CTRL_Z);
+    pressInFrame(CTRL_Z);
     expect(screen.getByLabelText('揃え')).toHaveValue('center');
+  });
+
+  it('3D ビューで離した直後のキーが、動かした知らせを追い越しても、動かした分が戻る', () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    post({ type: 'ready' });
+    const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    press(frame().contentWindow as Window, CTRL_Z);
+    expect(send).toHaveBeenCalledOnce();
+    const [data] = send.mock.calls[0] as unknown[];
+    post({
+      type: 'transform',
+      index: 0,
+      position: { x: 3, y: 0, z: -3 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: 1,
+    });
+    expect(undo()).toBeEnabled();
+    deliver(data);
+    expect(undo()).toBeDisabled();
+    expect(redo()).toBeEnabled();
+  });
+
+  it('キーの知らせが届く前にアップロードを待ち始めたら、戻さない', async () => {
+    stubMatchMedia(true);
+    const { props, rerender } = setup();
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    rerender(<EditorOverlay {...props} hidden />);
+    deliver({ source: 'editor-overlay', type: 'undo' });
+    expect(screen.getByLabelText('揃え')).toHaveValue('left');
+  });
+
+  it('体験の視点で動かして組み直す間は、フォーカスを編集画面に預かり、開いたら返す', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    const dialog = screen.getByRole('dialog', { name: '3D の編集' });
+    frame().focus();
+    post({ type: 'select', index: 1 });
+    // 選んだだけでは組み直さないので、預からない
+    expect(frame()).toHaveFocus();
+    post({ type: 'move', index: 0, azimuth: 90, height: 1 });
+    expect(dialog).toHaveFocus();
+    press(dialog, CTRL_Z);
+    expect(undo()).toBeDisabled();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
+    // 待つ間に別の所を触っていたら返さない
+    post({ type: 'move', index: 0, azimuth: 90, height: 1 });
+    undo().focus();
+    post({ type: 'opened' });
+    expect(undo()).toHaveFocus();
+    // 右の欄や上のボタンから直したときは預からない
+    await userEvent.click(undo());
+    expect(dialog).not.toHaveFocus();
   });
 
   it('幅が狭くて中央のページが無いときに届いた知らせは無視する', () => {
