@@ -7,6 +7,7 @@ import { ArConfigSchema } from '../ar/config.ts';
 import { IMAGE_FILE } from '../ar360/config.ts';
 import { AUDIO_FILE, VIDEO_FILE } from '../imageTracking/config.ts';
 import { validLabels } from './questionLabels.ts';
+import { projectSummary } from './summary.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 import { EMPTY_USAGE } from './usage.ts';
 
@@ -271,7 +272,7 @@ export function createProjectStore(root: string) {
       );
       return records
         .filter((r): r is ProjectRecord => r !== null)
-        .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))
+        .map(projectSummary)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     },
 

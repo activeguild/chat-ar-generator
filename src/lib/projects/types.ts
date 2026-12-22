@@ -103,4 +103,11 @@ export type ProjectView = ProjectData & {
   blockedReason: string | null;
 };
 
-export type ProjectSummary = Pick<ProjectView, 'id' | 'title' | 'updatedAt'>;
+/**
+ * トップの一覧の 1 行。arType は書き出した設定の種類（設定が無ければ null）、
+ * published は一度でも書き出したか
+ */
+export type ProjectSummary = Pick<ProjectView, 'id' | 'title' | 'updatedAt'> & {
+  arType: 'ar360' | 'imageTracking' | null;
+  published: boolean;
+};

@@ -100,6 +100,7 @@ describe('LpLayers', () => {
       howTo: '操作説明',
       spacer: '余白',
       note: '注意書き',
+      divider: '区切り線',
     });
   });
 
@@ -155,6 +156,7 @@ describe('LpLayers', () => {
       '操作説明',
       '余白',
       '注意書き',
+      '区切り線',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -187,6 +189,14 @@ describe('LpLayers', () => {
       '開始ボタン: 始める',
     ]);
     expect(latest.lp.blocks[2]).toEqual({ type: 'note', text: '注意書き' });
+  });
+
+  it('区切り線を足すと、開始ボタンの前に名前だけで出る（決定 207）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'divider');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '区切り線', '開始ボタン: 始める']);
+    expect(latest.lp.blocks[2]).toEqual({ type: 'divider' });
   });
 
   it('LP に使える画像が無いときは、画像・ロゴの部品はアップロードしてから足す', async () => {

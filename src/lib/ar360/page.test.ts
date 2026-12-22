@@ -263,6 +263,23 @@ describe('renderAr360Page の LP', () => {
     expect(note?.textContent).toBe('※ 周りに気をつけて\n<a href="https://example.com">x</a>');
     expect(doc.querySelector('#start a')).toBeNull();
   });
+
+  it('区切り線は部品の間に区切りの要素として置く（R13・決定 206）', () => {
+    const html = renderAr360Page({
+      ...config,
+      ...blocks(
+        { type: 'text', text: '説明' },
+        { type: 'divider' },
+        { type: 'button', text: '始める' },
+      ),
+    });
+    const doc = parse(html);
+    // 線を薄くする不透明度を部品そのものに掛けると、編集画面の選んだ枠まで薄くなるので、線は中の擬似要素で描く
+    expect(intro(doc)).toEqual(['p.lead', 'div.lp-divider', 'button']);
+    expect(doc.querySelector('.lp-divider')?.getAttribute('role')).toBe('separator');
+    // 中身を持たない（線は CSS の擬似要素。中身があると LP の編集画面で押せる範囲が変わる）
+    expect(doc.querySelector('.lp-divider')?.innerHTML).toBe('');
+  });
 });
 
 describe('renderAr360Page の体験中の UI', () => {

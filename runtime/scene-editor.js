@@ -30,6 +30,7 @@ const GEOMETRIES = {
   star: () => flatGeometry(THREE, 'star', 1),
   crescent: () => flatGeometry(THREE, 'crescent', 1),
   gem: () => flatGeometry(THREE, 'gem', 1),
+  coin: () => flatGeometry(THREE, 'coin', 1),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
