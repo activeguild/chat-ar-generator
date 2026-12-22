@@ -98,6 +98,29 @@ describe('LpCanvas', () => {
     expect(shown().lp.blocks[0].text).toBe('月の森');
   });
 
+  it('書き換えた文字を元に戻したら、ページを読み直す（同じ中身の srcdoc では読み直されない）', () => {
+    render(<Harness />);
+    post(from({ type: 'select', index: 0 }));
+    const page = frame();
+    const before = srcDoc();
+    post(from({ type: 'text', index: 0, text: '星の森' }));
+    const typed = latest;
+    expect(frame()).toBe(page);
+    act(() => setOutside(editConfig));
+    expect(frame()).not.toBe(page);
+    expect(shown().lp.blocks[0].text).toBe('夜の森');
+    expect(shown().editor).toMatchObject({ selected: 0, focus: false });
+    expect(srcDoc()).not.toBe(before);
+    // やり直すと、書き換えた文字で組み直す
+    const reverted = frame();
+    act(() => setOutside(typed));
+    expect(shown().lp.blocks[0].text).toBe('星の森');
+    expect(frame()).toBe(reverted);
+    // 読み直したページからの書き換えも受け取る
+    post(from({ type: 'text', index: 0, text: '月の森' }));
+    expect(latest.lp.blocks[0]).toMatchObject({ text: '月の森' });
+  });
+
   it('箇条書きの各行を書き換える', () => {
     render(
       <Harness

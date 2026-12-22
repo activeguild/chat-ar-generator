@@ -127,7 +127,10 @@ export function SceneInspector({
   onUpload,
 }: Props) {
   // 画像の背景に切り替えたいが、画像がまだ無い（アップロードを待つ）
-  const [wantImageBackground, setWantImageBackground] = useState(false);
+  // 切り替えようとしたときの背景を覚え、元に戻すなどで背景が変わったら待つのをやめる
+  const [wantImageFor, setWantImageFor] = useState<Background | null>(null);
+  if (wantImageFor !== null && wantImageFor !== config.background) setWantImageFor(null);
+  const wantImageBackground = wantImageFor === config.background;
   const errorsAt = (path: string) => errorsFor(errors, path);
   const { objects, layout, background } = config;
 
@@ -137,7 +140,7 @@ export function SceneInspector({
     onChange({ ...config, background: { ...(background as Procedural), ...patch } });
   const setBackgroundType = (type: Background['type']) => {
     const next = switchBackground(config, type, uploads, originalBackground);
-    setWantImageBackground(next === null);
+    setWantImageFor(next === null ? background : null);
     if (next !== null) onChange(next);
   };
 
@@ -222,7 +225,7 @@ export function SceneInspector({
               value={background.type === 'image' ? background.file : null}
               onUpload={onUpload}
               onChange={(file) => {
-                setWantImageBackground(false);
+                setWantImageFor(null);
                 onChange({ ...config, background: { type: 'image', file } });
               }}
             />

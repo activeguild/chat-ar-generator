@@ -12,7 +12,8 @@ type Props = {
   onChange: (config: ArConfig) => void;
 };
 
-type Shown = { config: ArConfig; selected: number | null; focus: boolean };
+/** 組んだページの元。組み直しても中身が前と同じ文字列になるときに読み直させるため、page を増やす */
+type Shown = { config: ArConfig; selected: number | null; focus: boolean; page: number };
 
 const isIndex = (value: unknown, length: number): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
@@ -25,13 +26,21 @@ const isTextList = (value: unknown): value is string[] =>
  */
 export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
-  // キャンバスで書き換えて作った設定（これに変わったときはページを組み直さない）
-  const typed = useRef<ArConfig | null>(null);
+  // キャンバスで書き換えて作った設定（いまキャンバスに出ている文字。これに変わったときはページを組み直さない）
+  const [typed, setTyped] = useState<ArConfig | null>(null);
   // キャンバスで押して選んだ（組み直したページで、その部品の文字にすぐ入力できるようにする）
   const focusNext = useRef(false);
-  const [shown, setShown] = useState<Shown>({ config, selected, focus: false });
-  if ((config !== shown.config && config !== typed.current) || selected !== shown.selected) {
-    setShown({ config, selected, focus: focusNext.current });
+  const [shown, setShown] = useState<Shown>({ config, selected, focus: false, page: 0 });
+  if (config !== (typed ?? shown.config) || selected !== shown.selected) {
+    // 書き換えた文字を元に戻すと、組んだページは書き換える前と同じ文字列で、srcDoc だけでは読み直されない
+    const reverted = typed !== null && config === shown.config;
+    setShown({
+      config,
+      selected,
+      focus: focusNext.current,
+      page: reverted ? shown.page + 1 : shown.page,
+    });
+    setTyped(null);
     focusNext.current = false;
   }
 
@@ -64,12 +73,14 @@ export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Pr
         }
       } else if (data.type === 'text') {
         if (!isIndex(data.index, count) || typeof data.text !== 'string') return;
-        typed.current = setBlockText(config, data.index, data.text);
-        onChange(typed.current);
+        const next = setBlockText(config, data.index, data.text);
+        setTyped(next);
+        onChange(next);
       } else if (data.type === 'items') {
         if (!isIndex(data.index, count) || !isTextList(data.items)) return;
-        typed.current = setBlockItems(config, data.index, data.items);
-        onChange(typed.current);
+        const next = setBlockItems(config, data.index, data.items);
+        setTyped(next);
+        onChange(next);
       } else if (data.type === 'reorder') {
         if (!isIndex(data.from, count) || !isIndex(data.to, count)) return;
         onChange(moveBlock(config, data.from, data.to));
@@ -80,5 +91,13 @@ export function LpCanvas({ projectId, config, selected, onSelect, onChange }: Pr
     return () => window.removeEventListener('message', onMessage);
   }, [config, selected, onChange, onSelect]);
 
-  return <iframe ref={frame} className={styles.canvas} title="LP のキャンバス" srcDoc={srcDoc} />;
+  return (
+    <iframe
+      key={shown.page}
+      ref={frame}
+      className={styles.canvas}
+      title="LP のキャンバス"
+      srcDoc={srcDoc}
+    />
+  );
 }

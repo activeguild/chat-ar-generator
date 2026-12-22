@@ -1,10 +1,28 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import {
+  type SyntheticEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import {
+  canRedo,
+  canUndo,
+  type EditAction,
+  type EditHistory,
+  editHistory,
+  historyKey,
+  startHistory,
+} from '../../lib/ui/editHistory';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
@@ -38,6 +56,14 @@ type Props = {
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
 };
 
+/** 選んでいるもの。編集画面ごとに 1 つだけを使う */
+type Selection = {
+  block: number | null;
+  scene: SceneSelection | null;
+  part: PartsSelection | null;
+};
+const NOTHING: Selection = { block: null, scene: null, part: null };
+
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
@@ -56,10 +82,13 @@ export function EditorOverlay({
 }: Props) {
   const wide = useWideScreen();
   const [original] = useState(config);
-  const [draft, setDraft] = useState(config);
-  const [block, setBlock] = useState<number | null>(null);
-  const [scene, setScene] = useState<SceneSelection | null>(null);
-  const [part, setPart] = useState<PartsSelection | null>(null);
+  const [history, dispatch] = useReducer(
+    editHistory as (h: EditHistory<Selection>, a: EditAction<Selection>) => EditHistory<Selection>,
+    null,
+    () => startHistory(config, NOTHING),
+  );
+  const draft = history.present.config;
+  const { block, scene, part } = history.present.selection;
   const [asking, setAsking] = useState(false);
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
   // 待っている間に出す文（画像か、動画・声か）。待っていなければ null
@@ -93,7 +122,48 @@ export function EditorOverlay({
   const errors = useMemo(() => draftErrors(draft, uploads, media), [draft, uploads, media]);
   const changed = !sameConfig(draft, original);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
-  const change = useCallback((next: ArConfig) => setDraft(next), []);
+  const change = useCallback(
+    (next: ArConfig) => dispatch({ type: 'change', config: next, at: performance.now() }),
+    [],
+  );
+  const select = useCallback(
+    (selected: Partial<Selection>) =>
+      dispatch({ type: 'select', selection: { ...NOTHING, ...selected } }),
+    [],
+  );
+  const setBlock = useCallback((next: number | null) => select({ block: next }), [select]);
+  const setScene = useCallback((next: SceneSelection | null) => select({ scene: next }), [select]);
+  const setPart = useCallback((next: PartsSelection | null) => select({ part: next }), [select]);
+
+  const overlay = useRef<HTMLDivElement>(null);
+  const columns = useRef<HTMLDivElement>(null);
+  const editable = wide && !uploading && !hidden;
+  const onKey = (event: KeyboardEvent, inFrame: boolean) => {
+    const type = historyKey(event);
+    if (type === null || !editable) return;
+    // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
+    event.preventDefault();
+    const frame = (columns.current as HTMLDivElement).querySelector('iframe') as HTMLIFrameElement;
+    const page = frame.srcdoc;
+    flushSync(() => dispatch({ type }));
+    // 中央のページを組み直すとフォーカスが外れ、続けて押したキーが届かなくなるので、編集画面に移す
+    if (inFrame && (!frame.isConnected || frame.srcdoc !== page))
+      (overlay.current as HTMLDivElement).focus();
+  };
+  // 受け口は付け直さず、いつも最新の処理を呼ぶ
+  const latestKey = useRef(onKey);
+  latestKey.current = onKey;
+  const onFrameKey = useCallback((event: KeyboardEvent) => latestKey.current(event, true), []);
+  useEffect(() => {
+    const onWindowKey = (event: KeyboardEvent) => latestKey.current(event, false);
+    window.addEventListener('keydown', onWindowKey, true);
+    return () => window.removeEventListener('keydown', onWindowKey, true);
+  }, []);
+  // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページを読み込むたびに受け口を付ける
+  const onFrameLoad = (event: SyntheticEvent) => {
+    if (!(event.target instanceof HTMLIFrameElement)) return;
+    (event.target.contentWindow as Window).addEventListener('keydown', onFrameKey, true);
+  };
 
   // 3D の編集は種類ごとに画面が違う（画像トラッキングは机の上の部品。R15）。種類は編集の中で変わらない
   const scene360 =
@@ -108,10 +178,37 @@ export function EditorOverlay({
   };
 
   return (
-    <div className={styles.overlay} hidden={hidden} role="dialog" aria-label={TITLES[target]}>
+    <div
+      ref={overlay}
+      className={styles.overlay}
+      hidden={hidden}
+      role="dialog"
+      aria-label={TITLES[target]}
+      tabIndex={-1}
+    >
       <header className={styles.header}>
         <h2 className={styles.title}>{TITLES[target]}</h2>
         <div className={styles.actions}>
+          {wide && (
+            <>
+              <Button
+                variant="secondary"
+                title="元に戻す（Ctrl+Z / ⌘Z）"
+                disabled={!editable || !canUndo(history)}
+                onClick={() => dispatch({ type: 'undo' })}
+              >
+                元に戻す
+              </Button>
+              <Button
+                variant="secondary"
+                title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
+                disabled={!editable || !canRedo(history)}
+                onClick={() => dispatch({ type: 'redo' })}
+              >
+                やり直す
+              </Button>
+            </>
+          )}
           <Button variant="secondary" disabled={uploading} onClick={close}>
             閉じる
           </Button>
@@ -146,7 +243,12 @@ export function EditorOverlay({
               {waitingFor}
             </p>
           )}
-          <div className={styles.columns} inert={uploading}>
+          <div
+            ref={columns}
+            className={styles.columns}
+            inert={uploading}
+            onLoadCapture={onFrameLoad}
+          >
             <div className={styles.side}>
               {sceneIt !== null ? (
                 <PartsHierarchy

@@ -298,6 +298,22 @@ describe('LpInspector', () => {
     expect(within(look).getAllByLabelText('背景の画像')).toHaveLength(1);
   });
 
+  it('画像を待つ間に、元に戻すなどで背景が変わったら、変わった背景を出す', async () => {
+    const props = { uploads: [], errors: [], selected: null, onChange: vi.fn(), onUpload: vi.fn() };
+    const { rerender } = render(<LpInspector config={editConfig} {...props} />);
+    const kind = screen.getByLabelText('背景');
+    await userEvent.selectOptions(kind, 'image');
+    expect(kind).toHaveValue('image');
+    const background = { type: 'gradient', from: '#000000', to: '#FFFFFF' } as const;
+    const next = { ...editConfig, lp: { ...editConfig.lp, background } };
+    rerender(<LpInspector config={next} {...props} />);
+    expect(kind).toHaveValue('gradient');
+    expect(screen.queryByLabelText('背景の画像')).toBeNull();
+    // 元の背景に変わっても、待っていた画像の欄は出し直さない
+    rerender(<LpInspector config={editConfig} {...props} />);
+    expect(kind).toHaveValue('solid');
+  });
+
   it('選んでいる番号の部品が無ければ項目を出さない', () => {
     render(<Harness startSelected={9} />);
     expect(screen.queryByRole('group', { name: /番目/ })).toBeNull();

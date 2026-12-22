@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -365,5 +365,209 @@ describe('EditorOverlay', () => {
     expect(screen.queryByRole('status')).toBeNull();
     expect(document.querySelector('[inert]')).toBeNull();
     expect(screen.getByRole('button', { name: '閉じる' })).toBeEnabled();
+  });
+});
+
+describe('EditorOverlay の元に戻す・やり直す', () => {
+  const undo = () => screen.getByRole('button', { name: '元に戻す' });
+  const redo = () => screen.getByRole('button', { name: 'やり直す' });
+  /** 直した時刻を進める（続けて直した分にまとめない） */
+  function clock() {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    return (ms: number) => {
+      now += ms;
+    };
+  }
+  const press = (target: Window | Element, options: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...options });
+    act(() => {
+      target.dispatchEvent(event);
+    });
+    return event;
+  };
+  const CTRL_Z = { key: 'z', ctrlKey: true };
+  const CTRL_SHIFT_Z = { key: 'Z', ctrlKey: true, shiftKey: true };
+
+  it('閉じるの左に並び、開いた直後はどちらも押せない。1 回分ずつ戻る・進む', async () => {
+    stubMatchMedia(true);
+    const { props } = setup();
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names.slice(0, 4)).toEqual(['元に戻す', 'やり直す', '閉じる', '確定']);
+    expect(undo()).toBeDisabled();
+    expect(redo()).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    expect(shown().lp.align).toBe('left');
+    expect(redo()).toBeDisabled();
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('揃え')).toHaveValue('center');
+    expect(shown().lp.align).toBe('center');
+    expect(undo()).toBeDisabled();
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+    await userEvent.click(redo());
+    expect(shown().lp.align).toBe('left');
+    expect(redo()).toBeDisabled();
+    await userEvent.click(undo());
+    // すべて戻したら、変更が無いときと同じく確かめずに閉じる
+    await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('キャンバスと右の設定で直した分が 1 本の順番で戻り、誤りの一覧も消える', async () => {
+    stubMatchMedia(true);
+    const wait = clock();
+    setup();
+    post({ type: 'select', index: 0 });
+    post({ type: 'text', index: 0, text: '' });
+    expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+    wait(2000);
+    await userEvent.click(screen.getByRole('button', { name: 'ページ全体' }));
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    await userEvent.click(undo());
+    expect(shown().lp.align).toBe('center');
+    expect(shown().lp.blocks[0].text).toBe('');
+    await userEvent.click(undo());
+    expect(shown().lp.blocks[0].text).toBe('夜の森');
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    // 直す直前に選んでいた見出しが選ばれている
+    expect(screen.getByLabelText('文言（40 文字まで）')).toHaveValue('夜の森');
+  });
+
+  it('3D: 消したオブジェクトが戻り、消す直前に選んでいたものが選ばれる。やり直すと戻す直前のもの', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    await userEvent.click(screen.getByRole('button', { name: '選んだオブジェクトを削除' }));
+    expect(screen.queryByRole('button', { name: '2. 円すい' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    await userEvent.click(undo());
+    expect(screen.getByRole('button', { name: '2. 円すい' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(redo());
+    expect(screen.queryByRole('button', { name: '2. 円すい' })).toBeNull();
+    expect(screen.getByRole('button', { name: '背景' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('画像トラッキングの 3D でも、選んでいた部品ごと戻る', async () => {
+    stubMatchMedia(true);
+    setup({ config: itConfig, target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
+    const heading = screen.getByLabelText('見出し（30 文字まで）');
+    await userEvent.type(heading, '！');
+    expect(shown().parts[1].heading).toBe('新発売！');
+    await userEvent.click(undo());
+    expect(shown().parts[1].heading).toBe('新発売');
+    expect(screen.getByLabelText('見出し（30 文字まで）')).toHaveValue('新発売');
+  });
+
+  it('入力欄でのキーも編集画面の取り消しになり、ブラウザの取り消しは働かせない', async () => {
+    stubMatchMedia(true);
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+    const text = screen.getByLabelText('文言（40 文字まで）');
+    await userEvent.type(text, 'へよう');
+    expect(press(text, CTRL_Z).defaultPrevented).toBe(true);
+    expect(text).toHaveValue('夜の森');
+    expect(text).toHaveFocus();
+    expect(press(text, CTRL_SHIFT_Z).defaultPrevented).toBe(true);
+    expect(text).toHaveValue('夜の森へよう');
+    press(text, CTRL_Z);
+    // 戻せる分が無くても、ブラウザの取り消しに渡さない
+    expect(press(text, CTRL_Z).defaultPrevented).toBe(true);
+    expect(text).toHaveValue('夜の森');
+    expect(press(text, { key: 'z' }).defaultPrevented).toBe(false);
+  });
+
+  it('キャンバスの中のキーでも戻り、組み直したらフォーカスを編集画面に移して続けて使える', () => {
+    stubMatchMedia(true);
+    const wait = clock();
+    setup();
+    fireEvent.load(frame());
+    post({ type: 'select', index: 0 });
+    fireEvent.load(frame());
+    post({ type: 'text', index: 0, text: '星' });
+    wait(2000);
+    post({ type: 'text', index: 0, text: '星空' });
+    const event = press(frame().contentWindow as Window, CTRL_Z);
+    expect(event.defaultPrevented).toBe(true);
+    expect(shown().lp.blocks[0].text).toBe('星');
+    const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
+    expect(dialog).toHaveFocus();
+    press(dialog, CTRL_Z);
+    expect(shown().lp.blocks[0].text).toBe('夜の森');
+  });
+
+  it('3D ビューの中のキーで戻しても、組み直さないのでフォーカスは移さない（W・E・R を続けて使える）', () => {
+    stubMatchMedia(true);
+    const { props } = setup({ target: 'scene' });
+    fireEvent.load(frame());
+    post({
+      type: 'transform',
+      index: 1,
+      position: { x: 3, y: 1, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: 2,
+    });
+    expect(undo()).toBeEnabled();
+    press(frame().contentWindow as Window, CTRL_Z);
+    expect(undo()).toBeDisabled();
+    expect(redo()).toBeEnabled();
+    expect(screen.getByRole('dialog', { name: '3D の編集' })).not.toHaveFocus();
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('アップロードを待つ間・確定を送っている間は、ボタンもキーも働かない。断られて戻れば使える', async () => {
+    stubMatchMedia(true);
+    const onUpload = vi.fn(() => new Promise(() => {}) as never);
+    const { props, rerender } = setup({ target: 'scene', onUpload });
+    await userEvent.click(screen.getByRole('button', { name: 'オブジェクトを足す' }));
+    rerender(<EditorOverlay {...props} hidden />);
+    expect(press(window, CTRL_Z).defaultPrevented).toBe(false);
+    rerender(<EditorOverlay {...props} error="断られました" />);
+    expect(screen.getByRole('button', { name: '5. 球' })).toBeInTheDocument();
+    await userEvent.click(undo());
+    expect(screen.queryByRole('button', { name: '5. 球' })).toBeNull();
+    expect(redo()).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    await userEvent.upload(
+      screen.getByLabelText('360 度画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    expect(redo()).toBeDisabled();
+    press(window, CTRL_SHIFT_Z);
+    expect(screen.queryByRole('button', { name: '5. 球' })).toBeNull();
+  });
+
+  it('幅 768px 未満ではボタンを出さず、キーも働かない。幅を戻すと続けられる', async () => {
+    const media = stubMatchMedia(true);
+    setup();
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    media.set(false);
+    expect(screen.queryByRole('button', { name: '元に戻す' })).toBeNull();
+    expect(press(window, CTRL_Z).defaultPrevented).toBe(false);
+    media.set(true);
+    expect(screen.getByLabelText('揃え')).toHaveValue('left');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('揃え')).toHaveValue('center');
+  });
+
+  it('中央のページ以外の読み込み（画像など）には、キーの受け口を付けない', () => {
+    stubMatchMedia(true);
+    setup();
+    const add = vi.spyOn(frame().contentWindow as Window, 'addEventListener');
+    fireEvent.load(screen.getByRole('navigation', { name: '部品の一覧' }));
+    expect(add).not.toHaveBeenCalled();
+    fireEvent.load(frame());
+    expect(add).toHaveBeenCalledWith('keydown', expect.any(Function), true);
+  });
+
+  it('閉じたら、画面のキーを聞くのをやめる', () => {
+    stubMatchMedia(true);
+    const { unmount } = setup();
+    unmount();
+    expect(press(window, CTRL_Z).defaultPrevented).toBe(false);
   });
 });
