@@ -665,6 +665,34 @@ describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2
     expect(colorAt(x, y)).toBe(expected);
   });
 
+  // 線の端に丸いふたが無いと、縁の面が斜めに切れて、大きく寄ったとき端にとげと切れ込みが見える
+  it.each([
+    ['右の内側', 0.04, 1],
+    ['右の真ん中', 0.105, 1],
+    ['左の内側', 0.04, -1],
+    ['左の真ん中', 0.105, -1],
+  ])('大きく寄っても、腹の模様（%s）の上の端は丸く、とげが無い', (_, from, side) => {
+    const { mesh, accents } = daruma();
+    const line = new THREE.Mesh(accents[0].geometry, new THREE.MeshBasicMaterial());
+    const body = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial());
+    const eye = new THREE.Vector3(0, 0, 2.1);
+    const isLine = (x: number, y: number) => {
+      const ray = new THREE.Raycaster(eye, new THREE.Vector3(x, y, 0.44).sub(eye).normalize());
+      const hit = ray.intersectObject(line)[0];
+      return hit !== undefined && hit.distance < ray.intersectObject(body)[0].distance;
+    };
+    // 横の位置ごとの、線の上の端の高さ
+    const tops: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      let y = -0.108;
+      while (y > -0.135 && !isLine((from + i * 0.001) * side, y)) y -= 0.0005;
+      if (y > -0.135) tops.push(y);
+    }
+    const peak = Math.max(...tops);
+    // 丸い端なら、いちばん高い所の近く（0.002 の内）が幅を持つ。とげは 0.003 ほどしか無い
+    expect(tops.filter((y) => peak - y <= 0.002).length).toBeGreaterThanOrEqual(8);
+  });
+
   it.each(['#FFFFFF', '#F4D35E', '#000000'])('体の色が %s でも、顔と墨の色は変わらない', (c) => {
     expect(colorAt(0.125, 0.13, c)).toBe(INK);
     expect(colorAt(0, 0.28, c)).toBe(FACE);

@@ -455,6 +455,7 @@ const FACE_LIFT = 0.008;
 const LINE_LIFT = 0.016;
 const SUNK = -0.006;
 const SKIRT = 0.006;
+const CAP_STEPS = 6;
 const LINE_ACROSS = 5; // 線の太さの向きに並べる点の数（沈めた縁・線の縁・中心・線の縁・沈めた縁）
 
 /** だるまの体の、高さ y での太さ。底は平らな円まで、頭は 1 点まで丸くすぼまる */
@@ -513,7 +514,10 @@ function darumaDisc(T, { x, y, w, h }, lift) {
   return gridGeometry(T, points, around + 1);
 }
 
-/** だるまの体に描く線。path は通る点（正面から見た x・y）、width は真ん中の太さ。closed なら輪、開いた線は両端を細くする */
+/**
+ * だるまの体に描く線。path は通る点（正面から見た x・y）、width は真ん中の太さ。closed なら輪。
+ * 開いた線は両端を筆のように少し細くし、半円のふたを付ける（ふたが無いと、縁の面が斜めに切れて端が欠けて見える）
+ */
 function darumaLine(T, path, width, closed = false) {
   const curve = new T.CatmullRomCurve3(
     path.map(([x, y]) => new T.Vector3(x, y, 0)),
@@ -521,17 +525,29 @@ function darumaLine(T, path, width, closed = false) {
   );
   const steps = closed ? 64 : 24;
   const points = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
+  // t の所に、線を横切る 1 列を足す。cap は端から外へ回り込む角度（-90 度が始まりの先、0 が線の中、90 度が終わりの先）
+  const addRow = (t, cap) => {
     const p = curve.getPoint(t);
     const along = curve.getTangent(t);
-    const half = (width / 2) * (closed ? 1 : Math.sqrt(1 - (2 * t - 1) ** 4));
-    const across = [-half - SKIRT, -half, 0, half, half + SKIRT];
-    for (const [j, d] of across.entries()) {
-      const sunk = j === 0 || j === across.length - 1;
-      points.push(onDaruma(T, p.x - along.y * d, p.y + along.x * d, sunk ? SUNK : LINE_LIFT));
+    const half = (width / 2) * (closed ? 1 : 0.65 + 0.35 * Math.sin(t * Math.PI));
+    for (const side of [-half - SKIRT, -half, 0, half, half + SKIRT]) {
+      const sunk = Math.abs(side) > half;
+      const across = side * Math.cos(cap);
+      const out = (sunk ? half + SKIRT : half) * Math.sin(cap);
+      points.push(
+        onDaruma(
+          T,
+          p.x + along.x * out - along.y * across,
+          p.y + along.y * out + along.x * across,
+          sunk ? SUNK : LINE_LIFT,
+        ),
+      );
     }
-  }
+  };
+  const caps = closed ? [] : Array.from({ length: CAP_STEPS }, (_, i) => (i + 1) / CAP_STEPS);
+  for (const k of [...caps].reverse()) addRow(0, (-k * Math.PI) / 2);
+  for (let i = 0; i <= steps; i++) addRow(i / steps, 0);
+  for (const k of caps) addRow(1, (k * Math.PI) / 2);
   return gridGeometry(T, points, LINE_ACROSS);
 }
 
