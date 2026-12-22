@@ -10,6 +10,7 @@ import { createAmbient } from './ambient.js';
 import {
   addAccent,
   balloonGeometry,
+  christmasTreeGeometry,
   faceViewer,
   flatGeometry,
   GLOW_EMISSIVE,
@@ -45,6 +46,7 @@ const GEOMETRIES = {
   bird: () => flatGeometry(THREE, 'bird', 1),
   balloon: () => balloonGeometry(THREE, 1.2, -0.7),
   gift: () => giftGeometry(THREE, 1, -0.5),
+  christmasTree: () => christmasTreeGeometry(THREE, 1, -0.5),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
