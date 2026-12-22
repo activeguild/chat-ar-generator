@@ -24,7 +24,14 @@ function howToText(config: Ar360Config): string {
   if (features.findGame) {
     // 照準を出さなくても、見つめる判定は画面の中央で働く
     const where = config.ui.reticle ? '画面中央の照準' : '画面の中央';
-    parts.push(`${where}で見つめ続けるか、タップすると「見つけた」になります。`);
+    // 回る物は見つめても見つからない（ar360.js の updateGaze）
+    const orbiting = config.objects.filter((o) => o.orbit !== undefined).length;
+    if (orbiting === config.objects.length) {
+      parts.push('周りを回っている物をタップすると「見つけた」になります。');
+    } else {
+      parts.push(`${where}で見つめ続けるか、タップすると「見つけた」になります。`);
+      if (orbiting > 0) parts.push('周りを回っている物は、タップで見つけます。');
+    }
   }
   // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
   parts.push(

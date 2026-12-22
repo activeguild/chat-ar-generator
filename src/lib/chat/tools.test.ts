@@ -61,6 +61,7 @@ describe('TOOLS', () => {
     expect(section).toContain('orbit（体験する人の周りを正面から右へ回り続ける');
     expect(section).toContain('見つけるゲームの動く的');
     expect(section).toContain('並べ方で決まる位置から始まり、距離・高さは変わらない');
+    expect(section).toContain('回る物は見つめても見つからない（押して見つける）');
     expect(section).toContain('slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周');
     expect(section).toContain('height か distance を変える');
     expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
@@ -336,7 +337,7 @@ describe('TOOLS', () => {
                     type: 'string',
                     enum: ['slow', 'normal', 'fast'],
                     description:
-                      '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
+                      '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。回る物は見つめても見つからない（押して見つける）。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
                   },
                 },
                 required: ['shape', 'color', 'label'],

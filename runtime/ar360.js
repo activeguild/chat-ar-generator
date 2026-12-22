@@ -431,14 +431,14 @@ export function startAr360(THREE, config) {
         labelY,
         phase: i * 0.8,
         rotates: spec.spin !== false,
-        orbitSpeed: spec.orbit ? 360 / ORBIT_SECONDS[spec.orbit] : 0, // 度/秒
+        // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
+        orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
         startDeg: deg,
         startTurn: holder.rotation.y,
         distance: place.distance,
         spin: 0,
         bounce: 0,
         found: false,
-        inSightSince: null,
         startDist: Math.hypot(place.distance, place.height),
         freq: SCALE[i % SCALE.length],
         nextChime: 1.5 + i * 0.35,
@@ -474,8 +474,6 @@ export function startAr360(THREE, config) {
       sensorLive = true;
       mode = 'sensor';
       camera.quaternion.copy(targetQ);
-      // 最初の値で向きが一気に変わるのは、体験する人が動かしたのではない。ここからの向きを覚え直す
-      lookReady = false;
       note.textContent = '';
     }
   }
@@ -553,11 +551,7 @@ export function startAr360(THREE, config) {
     // 360度画像は遠くの景色なので、いつも自分を中心にする
     world.worldToLocal(sky.position.copy(camera.position));
   }
-  on('reset', 'click', () => {
-    resetFront();
-    // センサーのときはカメラではなく景色の側が回るので、watchLook では分からない
-    lookedAt = elapsed;
-  });
+  on('reset', 'click', resetFront);
 
   // ---------- 撮影（R26） ----------
   // 写真は描画ループの中で、描画の直後に作る（描画し終えた後の WebGL のキャンバスは中身が消えていることがあるため）
@@ -1288,44 +1282,19 @@ export function startAr360(THREE, config) {
 
   // ---------- 注視（見つめ続けると反応） ----------
   const GAZE_TIME = 1.2;
-  const GAZE_RANGE = 0.22; // 照準に入ったとみなす、画面の中央からの距離（画面の高さの半分が 1）
   const RING = 100.53;
   let gazeTarget = null;
-  // 回る物は、画面の中央を通り過ぎただけでは見つけた扱いにしない（何もしなくても順に見つかってしまうため）。
-  // 照準に入る少し前から後に、体験する人が向きを変えたか歩いたときだけ、見つめた時間に数える
-  const LOOK_MOVED = Math.cos(2 * DEG);
-  const WALK_MOVED = 0.3;
-  const LOOK_MARGIN = 0.5; // 秒
-  const lookDir = new THREE.Vector3();
-  const lookPos = new THREE.Vector3();
-  // 覚えた向きは 1 秒ごとに新しくする（手の揺れやセンサーのずれが、長い時間をかけて積み重なったのは数えない）
-  const LOOK_WINDOW = 1; // 秒
-  let lookReady = false;
-  let lookFrom = 0; // 向きと位置を覚えた時刻
-  let lookedAt = Number.NEGATIVE_INFINITY; // 最後に向きを変えたか歩いた時刻
-  function watchLook() {
-    fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    const moved = fwd.dot(lookDir) < LOOK_MOVED || camera.position.distanceTo(lookPos) > WALK_MOVED;
-    if (lookReady && !moved && elapsed - lookFrom < LOOK_WINDOW) return;
-    // 始めの向きを覚えるだけのときは、人が動かしたことにしない
-    if (lookReady && moved) lookedAt = elapsed;
-    lookReady = true;
-    lookFrom = elapsed;
-    lookDir.copy(fwd);
-    lookPos.copy(camera.position);
-  }
   let gazeT = 0;
   const v = new THREE.Vector3();
   function updateGaze(dt) {
-    watchLook();
     let best = null;
-    let bd = GAZE_RANGE;
+    let bd = 0.22;
     for (const o of items) {
+      // 回る物は、何もしなくても照準を通り過ぎるので、見つめる判定の相手にしない（押して見つける）
+      if (o.orbitSpeed) continue;
       v.setFromMatrixPosition(o.mesh.matrixWorld).project(camera);
-      const d = v.z >= 1 ? Number.POSITIVE_INFINITY : Math.hypot(v.x * camera.aspect, v.y);
-      // 照準に入った時刻は物ごとに持つ（ほかの物に横切られても、見つめていたことを忘れない）
-      if (d >= GAZE_RANGE) o.inSightSince = null;
-      else o.inSightSince ??= elapsed;
+      if (v.z >= 1) continue;
+      const d = Math.hypot(v.x * camera.aspect, v.y);
       if (d < bd) {
         bd = d;
         best = o;
@@ -1337,9 +1306,7 @@ export function startAr360(THREE, config) {
         gazeTarget = best;
         gazeT = 0;
       }
-      const passing =
-        best.orbitSpeed > 0 && !reduceMotion && lookedAt < best.inSightSince - LOOK_MARGIN;
-      if (!passing) gazeT += dt;
+      gazeT += dt;
       if (gazeT >= GAZE_TIME) {
         markFound(best);
         gazeTarget = null;
@@ -1440,8 +1407,6 @@ export function startAr360(THREE, config) {
       camera.quaternion.slerp(targetQ, 0.35); // センサーの細かな揺れをならす
       if (needsAutoReset) {
         needsAutoReset = false;
-        // カメラの許可を待つ間に端末の向きが変わっていても、今の向きから始める
-        camera.quaternion.copy(targetQ);
         resetFront();
       }
     } else if (mode === 'drag') {
@@ -1452,8 +1417,7 @@ export function startAr360(THREE, config) {
     updateWalk(dt);
 
     for (const o of items) {
-      // 編集画面では、位置をドラッグで決められるよう始めの位置に止める
-      if (o.orbitSpeed && !reduceMotion && !editor) orbitItem(o, t);
+      if (o.orbitSpeed) orbitItem(o, t);
       if (o.rotates) {
         o.mesh.rotation.y += dt * (0.6 + o.spin);
         o.mesh.rotation.x += dt * 0.25;
