@@ -256,4 +256,36 @@ describe('replaceFolder', () => {
     expect(log).toHaveBeenCalledWith(busy);
     vi.mocked(fs.rm).mockImplementation(real);
   });
+
+  it('作ったフォルダを置けなければ、退けた前のページを戻してから例外にする', async () => {
+    const out = join(root, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'old');
+    const denied = Object.assign(new Error('EXDEV: cross'), { code: 'EXDEV' });
+    const real = vi.mocked(fs.rename).getMockImplementation() as typeof fs.rename;
+    vi.mocked(fs.rename).mockImplementation(async (from, to) => {
+      if (from === `${out}.tmp`) throw denied;
+      return real(from, to);
+    });
+    await expect(
+      replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new')),
+    ).rejects.toBe(denied);
+    expect(await readFile(join(out, 'index.html'), 'utf8')).toBe('old');
+    vi.mocked(fs.rename).mockImplementation(real);
+  });
+
+  it('初めての書き出しで作ったフォルダを置けなければ、そのまま例外にする', async () => {
+    const out = join(root, 'out');
+    const denied = Object.assign(new Error('EXDEV: cross'), { code: 'EXDEV' });
+    const real = vi.mocked(fs.rename).getMockImplementation() as typeof fs.rename;
+    vi.mocked(fs.rename).mockImplementation(async (from, to) => {
+      if (from === `${out}.tmp`) throw denied;
+      return real(from, to);
+    });
+    await expect(
+      replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new')),
+    ).rejects.toBe(denied);
+    expect((await readdir(root)).sort()).toEqual(['out.tmp', 'runtime', 'three']);
+    vi.mocked(fs.rename).mockImplementation(real);
+  });
 });

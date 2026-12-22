@@ -227,6 +227,11 @@ describe('PreviewPanel', () => {
       }
     });
 
+    it('返答待ち（鉛筆を押せない）の間も押せる', () => {
+      render(<PreviewPanel projectId="p1" version={2} share={null} editDisabled />);
+      expect(screen.getByRole('button', { name: 'ZIP でダウンロード' })).toBeEnabled();
+    });
+
     it('書き出す前は出さない', () => {
       render(<PreviewPanel projectId="p1" version={0} share={share} />);
       expect(screen.queryByRole('button', { name: 'ZIP でダウンロード' })).toBeNull();

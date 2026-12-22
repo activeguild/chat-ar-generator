@@ -33,6 +33,15 @@ beforeEach(async () => {
 });
 afterEach(() => h.fixture?.cleanup());
 
+/** 書き出したことがある（保存した版が 1）ことにする */
+function markPublished() {
+  const real = fx().service.get;
+  vi.spyOn(fx().service, 'get').mockImplementation(async (target) => {
+    const result = await real(target);
+    return result.ok ? { ok: true, value: { ...result.value, publishedVersion: 1 } } : result;
+  });
+}
+
 const LIST = `
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
@@ -51,6 +60,7 @@ describe('GET /api/projects/<ID>/download', () => {
     await mkdir(out, { recursive: true });
     await writeFile(join(out, 'index.html'), '<html>');
     await writeFile(join(out, 'ar360.js'), 'run()');
+    markPublished();
     const response = await get(id);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/zip');
@@ -63,8 +73,11 @@ describe('GET /api/projects/<ID>/download', () => {
     );
   });
 
-  it('まだ書き出していないプロジェクトは 404', async () => {
+  it('まだ書き出していない（保存した版が 0）プロジェクトは、フォルダがあっても 404', async () => {
     const { id } = await fx().service.create();
+    const out = fx().service.outputDir(id);
+    await mkdir(out, { recursive: true });
+    await writeFile(join(out, 'index.html'), '<html>');
     const response = await get(id);
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: 'まだ AR ページを書き出していません' });
@@ -72,11 +85,7 @@ describe('GET /api/projects/<ID>/download', () => {
 
   it('書き出したことがあるのにフォルダが無いまま（消えた）なら、書き出し直しを促す 404', async () => {
     const { id } = await fx().service.create();
-    const real = fx().service.get;
-    vi.spyOn(fx().service, 'get').mockImplementation(async (target) => {
-      const result = await real(target);
-      return result.ok ? { ok: true, value: { ...result.value, publishedVersion: 1 } } : result;
-    });
+    markPublished();
     const response = await get(id);
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({

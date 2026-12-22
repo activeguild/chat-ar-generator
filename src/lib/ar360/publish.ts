@@ -36,10 +36,20 @@ export async function replaceFolder(
   // 名前の変更は一度に入れ替わるので、先に退けてから置き、退けた方を後で消す
   const old = `${outputDir}.old`;
   await rm(old, { recursive: true, force: true });
-  await rename(outputDir, old).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') throw error;
-  });
-  await rename(staging, outputDir);
+  const moved = await rename(outputDir, old).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+      return false;
+    },
+  );
+  try {
+    await rename(staging, outputDir);
+  } catch (error) {
+    // 置けなかったら前のページを戻す（無いままにすると、プレビューもダウンロードも見られなくなる）
+    if (moved) await rename(old, outputDir);
+    throw error;
+  }
   // 新しいページはもう置いてあるので、後片付けに失敗しても書き出しは成功にする（次の書き出しで消す）
   await rm(old, { recursive: true, force: true }).catch((error: unknown) => {
     console.error(error);

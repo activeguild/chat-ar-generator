@@ -145,6 +145,15 @@ describe('readPublishedFolder', () => {
     expect(wait).not.toHaveBeenCalled();
   });
 
+  it('書き出したことが無ければ、フォルダがあっても読まずに missing（待たない）', async () => {
+    const out = join(dir, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'a');
+    const wait = vi.fn(async () => {});
+    expect(await readPublishedFolder(out, false, wait)).toEqual({ kind: 'missing' });
+    expect(wait).not.toHaveBeenCalled();
+  });
+
   it('書き出したことが無く、フォルダが無ければ missing（待たない）', async () => {
     const wait = vi.fn(async () => {});
     expect(await readPublishedFolder(join(dir, 'none'), false, wait)).toEqual({ kind: 'missing' });

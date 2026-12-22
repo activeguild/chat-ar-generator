@@ -66,7 +66,8 @@ export async function readArFolder(
 }
 
 /**
- * ダウンロードするフォルダを読む。書き出したことがある（published）のにフォルダが無ければ、入れ替えの途中かも
+ * ダウンロードするフォルダを読む。書き出したことが無ければ（フォルダがあっても、版を保存する前なので）missing。
+ * 書き出したことがある（published）のにフォルダが無ければ、入れ替えの途中かも
  * しれないので少し待って読み直し、それでも無ければ gone（消えたまま。待っても直らない）
  */
 export async function readPublishedFolder(
@@ -74,8 +75,9 @@ export async function readPublishedFolder(
   published: boolean,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<PublishedFolder> {
+  if (!published) return { kind: 'missing' };
   const first = await readArFolder(dir);
-  if (first.kind !== 'missing' || !published) return first;
+  if (first.kind !== 'missing') return first;
   await wait(RETRY_MS);
   const second = await readArFolder(dir);
   return second.kind === 'missing' ? { kind: 'gone' } : second;
