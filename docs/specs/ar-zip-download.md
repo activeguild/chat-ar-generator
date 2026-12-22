@@ -85,4 +85,4 @@
 ## 変更履歴
 
 - 2026-12-22 作成（定期タスク「プロダクト改善の日次開発」）
-- 2026-12-22 ZIP に置き方の説明 `README.txt` を入れる（R8・決定 13〜15。定期実行）
+- 2026-12-22 ZIP に置き方の説明 `README.txt` を入れる（R8・決定 13〜15。定期実行。https://github.com/activeguild/chat-ar-generator/pull/92）
