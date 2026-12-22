@@ -986,6 +986,48 @@ describe('LP の区切り線（R13・決定 206）', () => {
   });
 });
 
+describe('LP の共有ボタン（lp-share-button.md の R1）', () => {
+  const withShare = (share: unknown) => ({
+    ...valid,
+    lp: { ...valid.lp, blocks: [{ type: 'button', text: '始める' }, share] },
+  });
+
+  it('1〜20 文字の文言で置ける', () => {
+    for (const text of ['友', 'あ'.repeat(20)]) {
+      const config = withShare({ type: 'share', text });
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it.each([
+    [{ type: 'share', text: '' }, 'lp.blocks.1.text: 1 文字以上にしてください'],
+    [{ type: 'share', text: 'あ'.repeat(21) }, 'lp.blocks.1.text: 20 文字以下にしてください'],
+    [{ type: 'share' }, 'lp.blocks.1.text: 必須です'],
+  ])('%j は断る', (share, error) => {
+    expect(parseAr360Config(withShare(share))).toEqual({ ok: false, errors: [error] });
+  });
+
+  it('2 つ置ける（決定 2）', () => {
+    const share = { type: 'share', text: '友だちに教える' };
+    const config = {
+      ...valid,
+      lp: { ...valid.lp, blocks: [share, { type: 'button', text: '始める' }, share] },
+    };
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
+
+  it('共有ボタンは開始ボタンの代わりにならない', () => {
+    const config = {
+      ...valid,
+      lp: { ...valid.lp, blocks: [{ type: 'share', text: '友だちに教える' }] },
+    };
+    expect(parseAr360Config(config)).toEqual({
+      ok: false,
+      errors: ['lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください'],
+    });
+  });
+});
+
 describe('背景の雲（R28）', () => {
   const procedural = valid.background as Extract<Ar360Config['background'], { type: 'procedural' }>;
   const withClouds = (clouds: unknown): Ar360Config =>

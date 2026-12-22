@@ -38,7 +38,7 @@ describe('ランタイムが読むファイル', () => {
       assetPath: () => asset,
     });
     const imports = await importsOf('ar360.js', STATIC);
-    expect(imports).toContain('wake-lock.js');
+    expect(imports).toEqual(expect.arrayContaining(['wake-lock.js', 'lp-share.js']));
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining(imports));
   });
 
@@ -53,7 +53,7 @@ describe('ランタイムが読むファイル', () => {
       assetPath: () => asset,
     });
     const imports = await importsOf('image-tracking.js', STATIC);
-    expect(imports).toContain('wake-lock.js');
+    expect(imports).toEqual(expect.arrayContaining(['wake-lock.js', 'lp-share.js']));
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining(imports));
   });
 

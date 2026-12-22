@@ -101,6 +101,7 @@ describe('LpLayers', () => {
       spacer: '余白',
       note: '注意書き',
       divider: '区切り線',
+      share: '共有ボタン',
     });
   });
 
@@ -157,6 +158,7 @@ describe('LpLayers', () => {
       '余白',
       '注意書き',
       '区切り線',
+      '共有ボタン',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -197,6 +199,19 @@ describe('LpLayers', () => {
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
     expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '区切り線', '開始ボタン: 始める']);
     expect(latest.lp.blocks[2]).toEqual({ type: 'divider' });
+  });
+
+  it('共有ボタンを足すと、開始ボタンの前に仮の文言つきで出る（lp-share-button.md の R5）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'share');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(names()).toEqual([
+      '見出し: 夜の森',
+      '文: 本文',
+      '共有ボタン: 友だちに教える',
+      '開始ボタン: 始める',
+    ]);
+    expect(latest.lp.blocks[2]).toEqual({ type: 'share', text: '友だちに教える' });
   });
 
   it('LP に使える画像が無いときは、画像・ロゴの部品はアップロードしてから足す', async () => {

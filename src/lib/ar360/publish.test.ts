@@ -36,6 +36,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
+  await writeFile(join(sources.runtimeDir, 'lp-share.js'), 'lp-share');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(
     join(sources.threeDir, 'three.core.js'),
@@ -101,6 +102,7 @@ describe('publishAr360', () => {
       'ar360.css',
       'ar360.js',
       'index.html',
+      'lp-share.js',
       'shapes.js',
       'three.core.js',
       'three.module.js',

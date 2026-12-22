@@ -126,6 +126,8 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
       return { type, size: 'medium' };
     case 'note':
       return { type, text: '注意書き' };
+    case 'share':
+      return { type, text: '友だちに教える' };
     case 'image':
     case 'logo': {
       const image = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS));
@@ -161,14 +163,15 @@ export function moveBlock<C extends WithLp>(config: C, from: number, to: number)
   return withBlocks(config, blocks);
 }
 
-/** キャンバスで書き換えた文字を、見出し・文・開始ボタン・注意書きの部品に入れる。それ以外の部品なら変えない */
+/** キャンバスで書き換えた文字を、見出し・文・開始ボタン・注意書き・共有ボタンの部品に入れる。それ以外の部品なら変えない */
 export function setBlockText<C extends WithLp>(config: C, index: number, text: string): C {
   const block = config.lp.blocks[index];
   if (
     block?.type !== 'heading' &&
     block?.type !== 'text' &&
     block?.type !== 'button' &&
-    block?.type !== 'note'
+    block?.type !== 'note' &&
+    block?.type !== 'share'
   ) {
     return config;
   }

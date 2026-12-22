@@ -8,6 +8,7 @@
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
+import { startLpShare } from './lp-share.js';
 import {
   addAccents,
   balloonGeometry,
@@ -124,6 +125,8 @@ export function startImageTracking(THREE, config) {
   const note = $('note');
   const editor = config.editor ?? null;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 3D の準備に失敗して体験を始められない端末でも、共有はできるようにする（準備より前に呼ぶ）
+  if (!editor) startLpShare();
 
   if (editor?.mode === 'lp') {
     // LP の編集は編集画面のプレビューでしか使わないので、書き出したページでは読み込まない

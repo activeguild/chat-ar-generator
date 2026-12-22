@@ -75,6 +75,18 @@ describe('renderImageTrackingPage', () => {
     expect(divider?.innerHTML).toBe('');
   });
 
+  it('LP の共有ボタンを 360 度と同じ要素で出す（lp-share-button.md の R1）', () => {
+    const config: ImageTrackingConfig = {
+      ...itConfig,
+      lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, { type: 'share', text: '教える' }] },
+    };
+    expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
+    const share = parse(renderImageTrackingPage(config)).querySelector(
+      '#start .intro > div.lp-share:last-child > button',
+    );
+    expect(share?.textContent).toBe('教える');
+  });
+
   it('使い方の部品には画像トラッキングの使い方を出す', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,
