@@ -15,6 +15,7 @@ export const OBJECT_SHAPES = [
   'star',
   'crescent',
   'gem',
+  'coin',
   'flower',
   'arrow',
 ] as const;
@@ -106,6 +107,7 @@ const LpBlock = z.discriminatedUnion('type', [
   z.object({ type: z.literal('howTo') }).strict(),
   z.object({ type: z.literal('spacer'), size: Size }).strict(),
   z.object({ type: z.literal('note'), text: z.string().min(1).max(200) }).strict(),
+  z.object({ type: z.literal('divider') }).strict(),
 ]);
 
 export type LpBlock = z.infer<typeof LpBlock>;
@@ -129,6 +131,7 @@ export const AMBIENT_TYPES = [
   'bubbles',
   'hearts',
   'leaves',
+  'notes',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 

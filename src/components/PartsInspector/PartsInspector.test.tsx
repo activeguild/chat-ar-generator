@@ -130,7 +130,7 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'sphere', color: '#00FF00', spin: false });
   });
 
-  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・花・矢印があり、選べる（決定 143・186・204）', async () => {
+  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印があり、選べる（決定 143・186・204・216）', async () => {
     render(
       <Harness
         initial={withParts({ type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at })}
@@ -138,11 +138,12 @@ describe('PartsInspector', () => {
       />,
     );
     const options = within(screen.getByLabelText('形')).getAllByRole('option');
-    expect(options.slice(-6).map((o) => o.textContent)).toEqual([
+    expect(options.slice(-7).map((o) => o.textContent)).toEqual([
       'ハート',
       '星',
       '三日月',
       '宝石',
+      'コイン',
       '花',
       '矢印',
     ]);
@@ -154,6 +155,8 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'crescent' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '宝石');
     expect(part()).toMatchObject({ shape: 'gem' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), 'コイン');
+    expect(part()).toMatchObject({ shape: 'coin' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '花');
     expect(part()).toMatchObject({ shape: 'flower' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '矢印');

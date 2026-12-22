@@ -82,6 +82,7 @@ describe('SceneHierarchy', () => {
       'star',
       'crescent',
       'gem',
+      'coin',
       'flower',
       'arrow',
     ]);
@@ -115,6 +116,7 @@ describe('SceneHierarchy', () => {
       'star',
       'crescent',
       'gem',
+      'coin',
       'flower',
       'arrow',
     ] as const;
@@ -137,8 +139,9 @@ describe('SceneHierarchy', () => {
       '11. 星',
       '12. 三日月',
       '13. 宝石',
-      '14. 花',
-      '15. 矢印',
+      '14. コイン',
+      '15. 花',
+      '16. 矢印',
     ]);
   });
 

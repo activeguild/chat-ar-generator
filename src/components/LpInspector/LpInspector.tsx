@@ -336,5 +336,7 @@ function BlockFields({
       );
     case 'howTo':
       return <p className={styles.note}>操作説明の文は、機能の設定から作られます</p>;
+    case 'divider':
+      return <p className={styles.note}>区切り線には設定がありません</p>;
   }
 }

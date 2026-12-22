@@ -26,7 +26,7 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
-// 「コピーしました」を出しておく時間（決定 208）
+// 「コピーしました」を出しておく時間（決定 220）
 const COPIED_MS = 2000;
 
 async function writeClipboard(text: string) {

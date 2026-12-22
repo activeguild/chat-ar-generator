@@ -128,7 +128,7 @@ describe('PreviewPanel', () => {
     expect(screen.queryByText(/準備をしています/)).toBeNull();
   });
 
-  describe('URL をコピー（R8・決定 208）', () => {
+  describe('URL をコピー（R8・決定 220）', () => {
     const writeText = vi.fn<(text: string) => Promise<void>>();
     const setClipboard = (value: unknown) =>
       Object.defineProperty(navigator, 'clipboard', { value, configurable: true });

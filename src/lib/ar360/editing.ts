@@ -115,6 +115,7 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
     case 'list':
       return { type, items: ['項目'] };
     case 'howTo':
+    case 'divider':
       return { type };
     case 'spacer':
       return { type, size: 'medium' };

@@ -364,6 +364,25 @@ body.pano video {
   line-height: 1.6;
   opacity: 0.7;
 }
+/* 区切り線（決定 206）。押して選べるよう、線の上下の間（padding）も部品に含める。
+   揃えが中央・左だと幅が中身に縮むので、幅いっぱいに伸ばす */
+.intro .lp-divider {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  padding: 0.45em 0;
+}
+/* 開始ボタンの直後では、線の上の間がほかの部品の後の間（0.9em）になるように足す（決定 213。ボタンは下の余白を持たない） */
+.intro #go + .lp-divider {
+  margin-top: 0.45em;
+}
+/* 不透明度は線（擬似要素）にだけ掛ける。部品に掛けると、編集画面で選んだ枠（outline）まで薄くなる */
+.intro .lp-divider::before {
+  content: "";
+  display: block;
+  height: 1px;
+  background: var(--lp-text);
+  opacity: 0.35;
+}
 /* 開始ボタンの直後に置いた注意書きは、ボタンに付かないよう間を空ける（決定 202。ボタンは下の余白を持たない） */
 .intro #go + p.lp-note {
   margin-top: 0.9em;
