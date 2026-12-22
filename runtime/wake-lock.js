@@ -8,21 +8,31 @@ export function keepScreenAwake() {
   // 古いブラウザと HTTPS でないページには無い
   if (!navigator.wakeLock) return () => {};
   let lock = null;
+  let asking = false; // 返事を待つ間に重ねて頼むと、2 つ取れて片方を外せなくなる
+  let refused = false;
   let stopped = false;
   const ask = async () => {
-    if (stopped || (lock && !lock.released)) return;
+    if (stopped || asking || (lock && !lock.released)) return;
+    asking = true;
     try {
       lock = await navigator.wakeLock.request('screen');
+      refused = false;
       if (stopped) await lock.release();
     } catch (err) {
       // 電池の残りが少ないときや、押してから時間がたったとき。体験はそのまま続けられる
       console.warn(err);
-      document.addEventListener('click', ask, { once: true });
+      refused = true;
+    } finally {
+      asking = false;
     }
   };
   // タブが隠れるとブラウザが必ず外すので、戻ってきたら頼み直す
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void ask();
+  });
+  // click は、見回しのドラッグの後や、iOS の Safari で canvas を押したときに出ないことがある
+  document.addEventListener('pointerup', () => {
+    if (refused) void ask();
   });
   void ask();
   return () => {

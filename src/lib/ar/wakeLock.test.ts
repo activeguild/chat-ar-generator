@@ -21,6 +21,11 @@ function makeLock(): Lock {
 /** request の結果が届くまで待つ */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** 指を離す。見回しのドラッグや、canvas を押したときの iOS の Safari では click が出ないので、pointerup だけを出す */
+function tapScreen() {
+  document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+}
+
 function setWakeLock(value: unknown) {
   Object.defineProperty(navigator, 'wakeLock', { value, configurable: true });
 }
@@ -81,18 +86,18 @@ describe('keepScreenAwake（体験中は画面を暗くしない）', () => {
     request.mockRejectedValueOnce(new DOMException('no activation', 'NotAllowedError'));
     keepScreenAwake();
     await settle();
-    document.body.click();
+    tapScreen();
     await settle();
     expect(request).toHaveBeenCalledTimes(2);
     // 点けたままにできたら、押しても頼まない
-    document.body.click();
+    tapScreen();
     expect(request).toHaveBeenCalledTimes(2);
   });
 
   it('点けたままにできている間は、画面を押しても頼まない', async () => {
     keepScreenAwake();
     await settle();
-    document.body.click();
+    tapScreen();
     expect(request).toHaveBeenCalledTimes(1);
   });
 
@@ -103,7 +108,7 @@ describe('keepScreenAwake（体験中は画面を暗くしない）', () => {
     await settle();
     show('visible');
     await settle();
-    document.body.click();
+    tapScreen();
     expect(request).toHaveBeenCalledTimes(2);
   });
 
@@ -114,7 +119,7 @@ describe('keepScreenAwake（体験中は画面を暗くしない）', () => {
     expect(locks[0]?.release).toHaveBeenCalledTimes(1);
     show('hidden');
     show('visible');
-    document.body.click();
+    tapScreen();
     expect(request).toHaveBeenCalledTimes(1);
   });
 
@@ -125,12 +130,31 @@ describe('keepScreenAwake（体験中は画面を暗くしない）', () => {
     expect(locks[0]?.release).toHaveBeenCalledTimes(1);
   });
 
+  it('結果を待つ間に戻ってきても重ねて頼まず、やめたら 1 つも残らない', async () => {
+    const stop = keepScreenAwake();
+    show('visible');
+    await settle();
+    expect(request).toHaveBeenCalledTimes(1);
+    stop();
+    expect(locks.every((lock) => lock.released)).toBe(true);
+  });
+
+  it('電池などの理由でブラウザが外したときは、画面を押しても頼まず、戻ったときに頼む', async () => {
+    keepScreenAwake();
+    await settle();
+    for (const lock of locks) lock.released = true;
+    tapScreen();
+    expect(request).toHaveBeenCalledTimes(1);
+    show('visible');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it('断られる前にやめたら、画面を押しても頼まない', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     request.mockRejectedValueOnce(new DOMException('no activation', 'NotAllowedError'));
     keepScreenAwake()();
     await settle();
-    document.body.click();
+    tapScreen();
     expect(request).toHaveBeenCalledTimes(1);
   });
 
