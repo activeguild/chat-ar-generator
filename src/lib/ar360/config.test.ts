@@ -1209,6 +1209,33 @@ describe('背景の街並み（city-background.md）', () => {
     );
   });
 
+  it('空の色やプリセットを変えた書き出しでも、新しい値はそのままに街並みだけを残す（R6）', () => {
+    const next: Ar360Config = {
+      ...valid,
+      preset: 'celebration',
+      background: { ...procedural, sky: { ...procedural.sky, top: '#87CEEB' } },
+    };
+    const previous: Ar360Config = { ...withSkyline(city), preset: 'seasonal' };
+    expect(keepOmitted(previous, next)).toEqual({
+      ...next,
+      background: { ...next.background, skyline: city },
+    });
+    expect(keptNotice(previous, next)).toBe(notice);
+  });
+
+  it('海と街並みの片方だけを書いたら、書いた方は書いたとおりにし、省いた方だけを残す（R6）', () => {
+    const water = { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' };
+    const seaOnly = withSkyline(undefined, { water });
+    expect(keepOmitted(withSkyline(city), seaOnly)).toEqual(withSkyline(city, { water }));
+    expect(keptNotice(withSkyline(city), seaOnly)).toBe(notice);
+    const noCity = withSkyline({ type: 'none' });
+    const both = withSkyline(city, { water });
+    expect(keepOmitted(both, noCity)).toEqual(withSkyline({ type: 'none' }, { water }));
+    expect(keptNotice(both, noCity)).toBe(
+      'background.water（sea）は書かれていなかったので、前の値を残しました。海を消すときは background.water に { "type": "none" } を書いてください。',
+    );
+  });
+
   it('「なし」と書いたとき・前が「なし」のとき・画像の背景のときは、何も伝えない（R6）', () => {
     const none = withSkyline({ type: 'none' });
     expect(keepOmitted(withSkyline(city), none)).toEqual(none);

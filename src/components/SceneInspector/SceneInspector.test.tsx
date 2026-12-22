@@ -366,6 +366,10 @@ describe('SceneInspector', () => {
     expect(within(group).getByLabelText('近くの山')).toHaveValue(DEFAULT_SKY.mountains.near);
     expect(within(group).queryByLabelText('ビルの色')).toBeNull();
     expect(within(group).queryByLabelText('窓の明かり')).toBeNull();
+    // 選び直すと既定の色から始まる（決定 8）
+    await userEvent.selectOptions(view, 'city');
+    expect(within(group).getByLabelText('ビルの色')).toHaveValue('#1B2340');
+    expect(within(group).getByLabelText('窓の明かり')).toHaveValue('#FFD98A');
   });
 
   it('海と街並みは一緒に選べ、山と地面の欄はどれも隠れる（city-background.md の R3・R4）', async () => {
@@ -384,19 +388,35 @@ describe('SceneInspector', () => {
     for (const label of ['遠くの山', '近くの山', '地面', '地面の線']) {
       expect(within(group).queryByLabelText(label)).toBeNull();
     }
+    fireEvent.change(within(group).getByLabelText('ビルの色'), { target: { value: '#101820' } });
+    await userEvent.selectOptions(within(group).getByLabelText('地面の種類'), 'none');
+    expect(optionTexts(view)).toEqual(['山並み', '街並み']);
+    expect(within(group).getByLabelText('ビルの色')).toHaveValue('#101820');
+    for (const label of ['地面', '地面の線']) {
+      expect(within(group).getByLabelText(label)).toBeInTheDocument();
+    }
+    for (const label of ['遠くの山', '近くの山']) {
+      expect(within(group).queryByLabelText(label)).toBeNull();
+    }
   });
 
   it('街並みにしても、誤りのある山の欄は直せるように残す（city-background.md の決定 3）', async () => {
     const sky = { ...editConfig, background: DEFAULT_SKY };
     render(<Harness initial={sky} start={section('background')} />);
     const group = screen.getByRole('group', { name: '背景' });
-    fireEvent.change(within(group).getByLabelText('近くの山'), { target: { value: '#FF' } });
-    await userEvent.selectOptions(within(group).getByLabelText('遠くの景色'), 'city');
-    const field = within(group).getByLabelText('近くの山');
-    expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
-    expect(within(group).queryByLabelText('遠くの山')).toBeNull();
-    fireEvent.change(field, { target: { value: '#FF0000' } });
-    expect(within(group).queryByLabelText('近くの山')).toBeNull();
+    for (const [label, other] of [
+      ['近くの山', '遠くの山'],
+      ['遠くの山', '近くの山'],
+    ] as const) {
+      fireEvent.change(within(group).getByLabelText(label), { target: { value: '#FF' } });
+      await userEvent.selectOptions(within(group).getByLabelText('遠くの景色'), 'city');
+      const field = within(group).getByLabelText(label);
+      expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
+      expect(within(group).queryByLabelText(other)).toBeNull();
+      fireEvent.change(field, { target: { value: '#FF0000' } });
+      expect(within(group).queryByLabelText(label)).toBeNull();
+      await userEvent.selectOptions(within(group).getByLabelText('遠くの景色'), 'none');
+    }
   });
 
   it('背景の雲（R28）: 量を選ぶと色の欄が出て、なしに戻すと色の欄が消える（決定 195）', async () => {

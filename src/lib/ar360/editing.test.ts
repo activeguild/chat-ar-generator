@@ -495,6 +495,16 @@ describe('previewConfig', () => {
     expect(previewConfig(withCity({ color: '#00FF00', windowColor: 'x' }))).toEqual(
       withCity({ color: '#00FF00' }),
     );
+    expect(previewConfig(withCity({ color: '#FF', windowColor: '' }))).toEqual(withCity({}));
+    // 海の色も打っている途中でも、それぞれの既定の色になる
+    const withBoth = (color: string) => {
+      const { background } = withCity({ color, windowColor: '#FF0000' });
+      return { ...config, background: { ...background, water: { ...DEFAULT_SEA, color } } };
+    };
+    expect(previewConfig(withBoth('#FF')).background).toEqual({
+      ...withCity({ windowColor: '#FF0000' }).background,
+      water: DEFAULT_SEA,
+    });
     const typed = withCity({ color: '#00FF00', windowColor: '#FF0000' });
     expect(previewConfig(typed)).toBe(typed);
     const none = { ...config, background: { ...DEFAULT_SKY, skyline: { type: 'none' as const } } };
