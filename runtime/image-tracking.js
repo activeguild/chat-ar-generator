@@ -8,7 +8,7 @@
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
-import { addEye, flatGeometry } from './shapes.js';
+import { addEye, balloonGeometry, flatGeometry } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const FONT = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
@@ -43,6 +43,7 @@ const GEOMETRIES = {
   arrow: (T) => flatGeometry(T, 'arrow', 0.9),
   fish: (T) => flatGeometry(T, 'fish', 0.9),
   bird: (T) => flatGeometry(T, 'bird', 0.9),
+  balloon: (T) => balloonGeometry(T, 1, -0.25),
 };
 
 const APPEAR_SECONDS = 0.6;
