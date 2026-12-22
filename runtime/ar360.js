@@ -25,6 +25,8 @@ const GEOMETRIES = {
   crescent: (T) => flatGeometry(T, 'crescent', 1),
   gem: (T) => flatGeometry(T, 'gem', 1),
   coin: (T) => flatGeometry(T, 'coin', 1),
+  flower: (T) => flatGeometry(T, 'flower', 1),
+  arrow: (T) => flatGeometry(T, 'arrow', 1),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -496,7 +498,7 @@ export function startAr360(THREE, config) {
     if (photoBusy) return;
     photoBusy = true;
     photoWanted = true;
-    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 222）。
+    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
     // 押したままのドラッグも打ち切る（続けて動かした分や、離したときの慣性で裏が回るため）
     stopFling();
     down = null;
