@@ -35,9 +35,10 @@ const POINT_SIZES = { snow: 0.22, sparkle: 0.26, bubbles: 0.35, hearts: 0.3 };
 // 重なると明るく光らせる種類。ほかは白い背景でも見えるよう、色のまま重ねる
 // （シャボン玉を光らせると、明るい背景では中まで白く飽和して透けて見えなくなる）
 const GLOWING = ['sparkle'];
-// 縁のはっきりした形の点と、奥行きに書く濃さのしきい値（alphaTest）。シャボン玉は縁の輪と照りだけを書き、
-// ほぼ透明な中は捨てる（手前の玉越しに奥の玉が見える）。遠くの小さな玉は縮小で輪が薄まるので、しきい値を低くする
-const SOLID_POINTS = { hearts: 0.5, bubbles: 0.2 };
+// 縁のはっきりした形の点。点は番号の順に描かれ、色のまま重ねると奥の粒が手前の粒の上に描かれて見えるので、
+// 描くたびにカメラから遠い順に並べ替える（ぼかした丸の雪と、光らせるきらめきは順が違っても目立たない）。
+// 奥行きに書く（alphaTest）やり方は、縮小した画像や半透明の縁で奥の粒が欠けるので使わない
+const SORTED_POINTS = ['hearts', 'bubbles'];
 
 const between = (min, max) => min + Math.random() * (max - min);
 
@@ -102,6 +103,30 @@ function heartTexture(THREE) {
   g.closePath();
   g.fill();
   return new THREE.CanvasTexture(c);
+}
+
+/** 点を描く直前に、そのカメラから遠い順に並べ替える（撮影・編集画面など、どのカメラで描いても正しい順になる） */
+function sortBeforeRender(THREE, points, count) {
+  const order = Array.from({ length: count }, (_, i) => i);
+  const index = new THREE.BufferAttribute(new Uint16Array(count), 1);
+  index.setUsage(THREE.DynamicDrawUsage);
+  points.geometry.setIndex(index);
+  const far = new Float32Array(count);
+  const eye = new THREE.Vector3();
+  points.onBeforeRender = (_renderer, _scene, camera) => {
+    // 点の位置は points の中の座標なので、カメラの位置も同じ座標に直して比べる
+    points.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld));
+    const pos = points.geometry.attributes.position.array;
+    for (let i = 0; i < count; i++) {
+      const dx = pos[i * 3] - eye.x;
+      const dy = pos[i * 3 + 1] - eye.y;
+      const dz = pos[i * 3 + 2] - eye.z;
+      far[i] = dx * dx + dy * dy + dz * dz;
+    }
+    order.sort((a, b) => far[b] - far[a]);
+    index.array.set(order);
+    index.needsUpdate = true;
+  };
 }
 
 const POINT_TEXTURES = {
@@ -178,15 +203,12 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
       map: texture,
       vertexColors: true,
       transparent: true,
-      // 点は並べ替えずに番号の順で描くので、縁のはっきりした形（ハート・シャボン玉の輪）は奥の粒が手前の粒に重なって見える。
-      // 形の濃い所だけを奥行きに書いて前後を正す（ぼかした丸の雪と、光らせるきらめきは重なっても目立たない）
-      ...(SOLID_POINTS[type]
-        ? { alphaTest: SOLID_POINTS[type], depthWrite: true }
-        : { depthWrite: false }),
+      depthWrite: false,
       blending: GLOWING.includes(type) ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     const points = new THREE.Points(geo, material);
     points.frustumCulled = false;
+    if (SORTED_POINTS.includes(type)) sortBeforeRender(THREE, points, count);
     group.add(points);
 
     return {
