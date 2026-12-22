@@ -326,6 +326,24 @@ export function hasWalkedUp(object, viewer, startDist) {
   return d < NEAR_FOUND && d < startDist - APPROACH;
 }
 
+const SHAPE_RADIUS = 0.7; // いちばん大きい形（torusKnot）の、大きさ 1 での外寸の半分
+const LABEL_GAP = 0.3; // ラベルの高さの半分（0.2 m）と、形との間
+const LABEL_LIFT_MAX = 1; // 真上に近い物では、ラベルが形から離れすぎるので止める
+
+/**
+ * 物の中心からラベルの中心までの高さ（m）。見上げる物では形の手前の面が上へ張り出して見え、
+ * すぐ上に置いたラベルに重なるので、見上げる角度に合わせて離す。height は目の高さからの高さ
+ */
+export function labelHeight(scale, height, distance) {
+  const base = 0.5 + 0.5 * scale;
+  if (height <= 0) return base;
+  const spread = Math.asin(Math.min(1, (SHAPE_RADIUS * scale) / Math.hypot(height, distance)));
+  const top = Math.atan2(height, distance) + spread;
+  if (top >= Math.PI / 2) return base + LABEL_LIFT_MAX;
+  const clear = Math.tan(top) * distance - height + LABEL_GAP;
+  return Math.min(base + LABEL_LIFT_MAX, Math.max(base, clear));
+}
+
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
   // 体験中の画面の部品は設定で出さないことがあるため、無い部品への操作は何もしない
@@ -501,7 +519,7 @@ export function startAr360(THREE, config) {
       // 光の輪は形と一緒に揺れるが、自転・見つけたときの弾みでは回らない・伸びない（body の外に置く）
       const halo = glow ? glowHalo(THREE, spec.color, place.scale) : null;
       if (halo) holder.add(halo);
-      const labelY = 0.5 + 0.5 * place.scale;
+      const labelY = labelHeight(place.scale, place.height, place.distance);
       const label = spec.label ? makeLabel(spec.label) : null;
       if (label) {
         label.position.y = labelY;
