@@ -75,9 +75,12 @@ describe('TOOLS', () => {
     expect(ar360).toContain('形に fish（魚）と bird（鳥）がある');
     expect(ar360).toContain('頭は右（orbit の進む向き）を向く');
     expect(ar360).toContain('左向きにするには rotation の y を 180 にする');
-    expect(ar360).toContain('泳ぐ・飛ぶように見せるときは spin を false にする');
+    expect(ar360).toContain('z を 180 にすると逆さになる');
+    expect(ar360).toContain(
+      '泳ぐ・飛ぶように見せるときは spin を false にする（省くと自転し、その場で回ってしまう）',
+    );
     expect(imageTracking).toContain(
-      '3D の形の fish（魚）・bird（鳥）は右だけを向き、orbit で回しても向きは変わらない',
+      '3D の形の fish（魚）・bird（鳥）は右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする',
     );
   });
 
@@ -766,7 +769,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(parts.items.description).toContain('narration（file 声の MP3');
     // 画像トラッキングの 3D の形には向きの項目が無く、矢印は右だけを指す（決定 218）
     expect(parts.items.description).toContain(
-      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右だけを向き、orbit で回しても向きは変わらない）',
+      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする）',
     );
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);

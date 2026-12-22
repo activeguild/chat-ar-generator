@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FLAT_SHAPES, flatGeometry } from '../../../runtime/shapes.js';
+import { FLAT_SHAPES, faceViewer, flatGeometry } from '../../../runtime/shapes.js';
+import { OBJECT_SHAPES } from '../ar360/config';
 
 type Point = { x: number; y: number };
 
@@ -69,4 +71,40 @@ describe('flatGeometry（魚と鳥。animal-shapes.md の R2）', () => {
   it.each(['fish', 'bird'])('%s は目の所も押せる（裏まで抜けた穴が無い）', (shape) => {
     expect(throughHoles(shape)).toBe(0);
   });
+});
+
+describe('faceViewer（animal-shapes.md の R3）', () => {
+  const placedAtRight45 = () => {
+    const holder = new THREE.Group();
+    const d = 4 * Math.SQRT1_2;
+    holder.position.set(d, 0, -d);
+    return holder;
+  };
+
+  it.each(['fish', 'bird'])('右 45 度に置いた %s の表は、体験する人のいる原点を向く', (shape) => {
+    const holder = placedAtRight45();
+    faceViewer(shape, holder);
+    const front = new THREE.Vector3(0, 0, 1).applyEuler(holder.rotation);
+    expect(front.x).toBeCloseTo(-Math.SQRT1_2, 5);
+    expect(front.z).toBeCloseTo(Math.SQRT1_2, 5);
+  });
+
+  it('厚みのある形は向きを変えない', () => {
+    const holder = placedAtRight45();
+    faceViewer('box', holder);
+    expect(holder.rotation.y).toBe(0);
+  });
+});
+
+describe('ランタイムの形の表', () => {
+  // 1 つでも漏れると、その形を使ったページ・編集画面が止まる。どのファイルもブラウザでしか動かないので、文字で確かめる
+  it.each(['ar360.js', 'image-tracking.js', 'scene-editor.js'])(
+    '%s は設定で選べる形をすべて作れる',
+    (file) => {
+      const source = readFileSync(`runtime/${file}`, 'utf8');
+      const table = source.match(/const GEOMETRIES = \{\n([\s\S]*?)\n\};/)?.[1] ?? '';
+      const names = [...table.matchAll(/^ {2}(\w+): \(/gm)].map((m) => m[1]);
+      expect(names).toEqual([...OBJECT_SHAPES]);
+    },
+  );
 });
