@@ -243,6 +243,16 @@ function BlockFields({
           onChange={(text) => onChange({ ...block, text })}
         />
       );
+    case 'note':
+      return (
+        <TextField
+          label="文言（200 文字まで）"
+          multiline
+          value={block.text}
+          errors={errors('text')}
+          onChange={(text) => onChange({ ...block, text })}
+        />
+      );
     case 'list':
       return (
         <TextField

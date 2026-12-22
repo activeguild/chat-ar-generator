@@ -18,6 +18,8 @@ const GEOMETRIES = {
   tetrahedron: (T) => new T.TetrahedronGeometry(0.65, 0),
   heart: (T) => flatGeometry(T, 'heart', 1),
   star: (T) => flatGeometry(T, 'star', 1),
+  crescent: (T) => flatGeometry(T, 'crescent', 1),
+  gem: (T) => flatGeometry(T, 'gem', 1),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -27,6 +29,59 @@ const SCALE = [
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
+}
+
+const CLOUD_COUNTS = { few: 6, normal: 12, many: 20 };
+
+// 雲（R28・決定 193）。横に長いやわらかい丸を重ねた形を別のキャンバスに描いてから、
+// まとめて不透明度 0.85 で重ねる（丸が重なった所だけ濃くならないように）
+function drawClouds(g, W, H, clouds) {
+  const layer = document.createElement('canvas');
+  layer.width = W;
+  layer.height = H;
+  const lg = layer.getContext('2d');
+  const c = hexToInt(clouds.color);
+  const rgb = `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
+  // 星と別の種にする（雲を足しても星の並びを変えない）
+  let seed = 4021;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const puff = (x, y, r) => {
+    lg.save();
+    lg.translate(x, y);
+    lg.scale(1, 0.5);
+    const grad = lg.createRadialGradient(0, 0, 0, 0, 0, r);
+    grad.addColorStop(0, `rgba(${rgb},1)`);
+    grad.addColorStop(0.55, `rgba(${rgb},0.85)`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    lg.fillStyle = grad;
+    lg.beginPath();
+    lg.arc(0, 0, r, 0, Math.PI * 2);
+    lg.fill();
+    lg.restore();
+  };
+  const n = CLOUD_COUNTS[clouds.amount];
+  for (let i = 0; i < n; i++) {
+    // 方角は均等に散らして少し揺らす（片側に固まらないように）
+    const cx = ((i + 0.2 + rnd() * 0.6) / n) * W;
+    // 見上げておよそ 18〜50 度（画像の上端が真上、縦の中央が地平線）
+    const cy = H * (0.5 - (18 + rnd() * 32) / 180);
+    const w = W * (0.035 + rnd() * 0.04);
+    const puffs = 4 + Math.floor(rnd() * 4);
+    for (let k = 0; k < puffs; k++) {
+      const px = cx + (k / (puffs - 1) - 0.5) * w + (rnd() - 0.5) * w * 0.2;
+      const py = cy + (rnd() - 0.5) * w * 0.1;
+      const pr = w * (0.28 + rnd() * 0.18);
+      // 画像の左右の端をまたぐ雲は、反対の端にも描いてつなげる
+      for (const ox of [-W, 0, W]) puff(px + ox, py, pr);
+    }
+  }
+  g.save();
+  g.globalAlpha = 0.85;
+  g.drawImage(layer, 0, 0);
+  g.restore();
 }
 
 // 方向性から作る 360 度背景（正距円筒図法、横:縦 = 2:1）
@@ -77,6 +132,9 @@ function drawProceduralPano(bg) {
       g.fill();
     }
   }
+
+  // 雲は星・太陽・月の手前、山並みの奥（決定 193）
+  if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
 
   const ridge = (amp, phase, color) => {
     g.fillStyle = color;

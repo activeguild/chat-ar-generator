@@ -223,6 +223,8 @@ describe('LP の部品', () => {
     expect(newBlock('list', uploads)).toEqual({ type: 'list', items: ['項目'] });
     expect(newBlock('howTo', uploads)).toEqual({ type: 'howTo' });
     expect(newBlock('spacer', uploads)).toEqual({ type: 'spacer', size: 'medium' });
+    // 注意書きは文と同じく仮の文言で足す（決定 190）
+    expect(newBlock('note', uploads)).toEqual({ type: 'note', text: '注意書き' });
     const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
     // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
     expect(newBlock('image', small)).toEqual({
@@ -461,6 +463,31 @@ describe('previewConfig', () => {
     expect(previewConfig(ambient(['', '#G'])).features.ambient).toEqual({ type: 'none' });
   });
 
+  it('雲の色が #RRGGBB でない（打っている途中）間は、雲を なし で見せる。ほかの背景はそのまま（決定 196）', () => {
+    const typing = {
+      ...config,
+      background: { ...DEFAULT_SKY, stars: 10, clouds: { amount: 'few' as const, color: '#FF' } },
+    };
+    expect(previewConfig(typing).background).toEqual({
+      ...DEFAULT_SKY,
+      stars: 10,
+      clouds: { amount: 'none' },
+    });
+    const valid = {
+      ...typing,
+      background: { ...typing.background, clouds: { amount: 'few' as const, color: '#FF0000' } },
+    };
+    expect(previewConfig(valid)).toBe(valid);
+    const none = {
+      ...typing,
+      background: { ...typing.background, clouds: { amount: 'none' as const } },
+    };
+    expect(previewConfig(none)).toBe(none);
+    const sky = { ...config, background: DEFAULT_SKY };
+    expect(previewConfig(sky)).toBe(sky); // 画像トラッキングには 360 度背景が無い
+    expect(previewConfig(itConfig)).toBe(itConfig);
+  });
+
   it('色がすべて正しい・演出が無い・なし のときは、そのまま返す', () => {
     const valid = ambient(['#FF0000']);
     expect(previewConfig(valid)).toBe(valid);
@@ -530,6 +557,19 @@ describe('sameConfig', () => {
       ui: { ...config.ui, photo: 'none' as const },
     };
     expect(sameConfig(config, both)).toBe(true);
+  });
+
+  it('雲は「設定に無い」と「なし」を同じとみなす（決定 192）', () => {
+    const sky = { ...config, background: DEFAULT_SKY };
+    const none = { ...config, background: { ...DEFAULT_SKY, clouds: { amount: 'none' as const } } };
+    const few = {
+      ...config,
+      background: { ...DEFAULT_SKY, clouds: { amount: 'few' as const, color: '#FFFFFF' } },
+    };
+    expect(sameConfig(sky, none)).toBe(true);
+    expect(sameConfig(none, sky)).toBe(true);
+    expect(sameConfig(sky, few)).toBe(false);
+    expect(sameConfig(none, few)).toBe(false);
   });
 
   it('キーの順・undefined の項目に関わらず同じ値なら true', () => {
@@ -634,6 +674,7 @@ describe('setBlockText / setBlockItems', () => {
         ...config.lp.blocks,
         { type: 'list', items: ['一', '二'] },
         { type: 'spacer', size: 'small' },
+        { type: 'note', text: '注意' },
       ],
     },
   };
@@ -648,12 +689,17 @@ describe('setBlockText / setBlockItems', () => {
       text: '一行目\n二行目',
     });
     expect(lp(setBlockText(withList, 2, '開始'))[2]).toEqual({ type: 'button', text: '開始' });
+    // 注意書きも文と同じく書き換えられ、改行を保つ（決定 190）
+    expect(lp(setBlockText(withList, 5, '※ 一\n※ 二'))[5]).toEqual({
+      type: 'note',
+      text: '※ 一\n※ 二',
+    });
   });
 
   it('文字の無い部品・範囲外の番号では同じ設定を返す', () => {
     expect(setBlockText(withList, 3, 'x')).toBe(withList);
     expect(setBlockText(withList, 4, 'x')).toBe(withList);
-    expect(setBlockText(withList, 5, 'x')).toBe(withList);
+    expect(setBlockText(withList, 6, 'x')).toBe(withList);
     expect(setBlockText(withList, -1, 'x')).toBe(withList);
   });
 
@@ -661,7 +707,7 @@ describe('setBlockText / setBlockItems', () => {
     const next = setBlockItems(withList, 3, ['いち', 'に']);
     expect(lp(next)[3]).toEqual({ type: 'list', items: ['いち', 'に'] });
     expect(lp(next).slice(0, 3)).toEqual(lp(withList).slice(0, 3));
-    expect(lp(next)[4]).toEqual(lp(withList)[4]);
+    expect(lp(next).slice(4)).toEqual(lp(withList).slice(4));
     expect(setBlockItems(withList, 0, ['x'])).toBe(withList);
     expect(setBlockItems(withList, 9, ['x'])).toBe(withList);
   });

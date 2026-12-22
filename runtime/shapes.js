@@ -27,7 +27,40 @@ function starOutline(T) {
   return s;
 }
 
-const OUTLINES = { heart: heartOutline, star: starOutline };
+// 膨らんだ側が左・欠けた側が右（☾）。外の円から、右にずらした円の内側を欠く
+function crescentOutline(T) {
+  const R = 0.5;
+  const d = 0.22;
+  const r = 0.45;
+  // 2 つの円が交わる点（角の先）の、それぞれの円から見た角度
+  const x = (d * d + R * R - r * r) / (2 * d);
+  const y = Math.sqrt(R * R - x * x);
+  const outer = Math.atan2(y, x);
+  const inner = Math.atan2(y, x - d);
+  const s = new T.Shape();
+  s.absarc(0, 0, R, outer, Math.PI * 2 - outer, false);
+  s.absarc(d, 0, r, Math.PI * 2 - inner, inner, true);
+  return s;
+}
+
+// 上が平らな台形（幅の 6 割の平らな面）・下がとがった逆三角
+function gemOutline(T) {
+  const s = new T.Shape();
+  s.moveTo(-0.3, 0.3);
+  s.lineTo(0.3, 0.3);
+  s.lineTo(0.5, 0.08);
+  s.lineTo(0, -0.5);
+  s.lineTo(-0.5, 0.08);
+  s.closePath();
+  return s;
+}
+
+const OUTLINES = {
+  heart: heartOutline,
+  star: starOutline,
+  crescent: crescentOutline,
+  gem: gemOutline,
+};
 
 /** 板を押し出して作る形。360 度では表を体験する人に向ける（faceViewer） */
 export const FLAT_SHAPES = Object.keys(OUTLINES);

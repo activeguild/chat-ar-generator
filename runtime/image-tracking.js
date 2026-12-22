@@ -36,6 +36,8 @@ const GEOMETRIES = {
   tetrahedron: (T) => new T.TetrahedronGeometry(0.6, 0),
   heart: (T) => flatGeometry(T, 'heart', 0.9),
   star: (T) => flatGeometry(T, 'star', 0.9),
+  crescent: (T) => flatGeometry(T, 'crescent', 0.9),
+  gem: (T) => flatGeometry(T, 'gem', 0.9),
 };
 
 const APPEAR_SECONDS = 0.6;

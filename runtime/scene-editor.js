@@ -28,6 +28,8 @@ const GEOMETRIES = {
   tetrahedron: () => new THREE.TetrahedronGeometry(0.65, 0),
   heart: () => flatGeometry(THREE, 'heart', 1),
   star: () => flatGeometry(THREE, 'star', 1),
+  crescent: () => flatGeometry(THREE, 'crescent', 1),
+  gem: () => flatGeometry(THREE, 'gem', 1),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);

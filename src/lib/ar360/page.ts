@@ -130,6 +130,8 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
       return `<p class="small">${howTo}</p>`;
     case 'spacer':
       return `<div class="lp-spacer lp-spacer-${block.size}" aria-hidden="true"></div>`;
+    case 'note':
+      return `<p class="lp-note">${escapeHtml(block.text)}</p>`;
   }
 }
 

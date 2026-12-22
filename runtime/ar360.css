@@ -357,6 +357,13 @@ body.pano video {
 .intro p.lead {
   white-space: pre-line;
 }
+/* 注意書き（決定 188）。文より小さく薄い文字で、改行をそのまま出す */
+.intro p.lp-note {
+  white-space: pre-line;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  opacity: 0.7;
+}
 .lp-list {
   padding-left: 1.3em;
   text-align: left;

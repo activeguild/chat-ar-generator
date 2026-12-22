@@ -99,6 +99,7 @@ describe('LpLayers', () => {
       button: '開始ボタン',
       howTo: '操作説明',
       spacer: '余白',
+      note: '注意書き',
     });
   });
 
@@ -153,6 +154,7 @@ describe('LpLayers', () => {
       'ロゴ',
       '操作説明',
       '余白',
+      '注意書き',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -172,6 +174,19 @@ describe('LpLayers', () => {
     }
     expect(latest.lp.blocks).toHaveLength(12);
     expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
+  });
+
+  it('注意書きを足すと、一覧に文言の先頭つきで出る（決定 190）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'note');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(names()).toEqual([
+      '見出し: 夜の森',
+      '文: 本文',
+      '注意書き: 注意書き',
+      '開始ボタン: 始める',
+    ]);
+    expect(latest.lp.blocks[2]).toEqual({ type: 'note', text: '注意書き' });
   });
 
   it('LP に使える画像が無いときは、画像・ロゴの部品はアップロードしてから足す', async () => {

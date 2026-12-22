@@ -1,6 +1,12 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
-import { AMBIENT_AMOUNTS, AMBIENT_TYPES, OBJECT_SHAPES, PRESET_IDS } from '../ar360/config';
+import {
+  AMBIENT_AMOUNTS,
+  AMBIENT_TYPES,
+  CLOUD_AMOUNTS,
+  OBJECT_SHAPES,
+  PRESET_IDS,
+} from '../ar360/config';
 import {
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
@@ -94,11 +100,11 @@ const LP_SCHEMA = {
       items: {
         type: 'object',
         description:
-          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
         properties: {
           type: {
             type: 'string',
-            enum: ['image', 'logo', 'heading', 'text', 'list', 'button', 'howTo', 'spacer'],
+            enum: ['image', 'logo', 'heading', 'text', 'list', 'button', 'howTo', 'spacer', 'note'],
           },
           text: { type: 'string' },
           size: { type: 'string', enum: ['small', 'medium', 'large'] },
@@ -255,7 +261,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・features.completion・background.clouds は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは、features.completion は引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -292,6 +298,16 @@ export const TOOLS: BetaTool[] = [
             },
             ground: { ...color, description: '地面の色 #RRGGBB' },
             gridLine: { ...color, description: '地面の線の色 #RRGGBB' },
+            clouds: {
+              type: 'object',
+              description:
+                '雲（自動生成の背景のときだけ書ける）。地平線より上の空にふんわり浮かび、動かない。amount は none なし / few 少なめ / normal ふつう / many 多め。none 以外は color（空に合う色。昼は白、夕焼けは橙や桃色など）が必須',
+              properties: {
+                amount: { type: 'string', enum: ['none', ...CLOUD_AMOUNTS] },
+                color,
+              },
+              required: ['amount'],
+            },
           },
           required: ['type'],
         },
@@ -325,7 +341,7 @@ export const TOOLS: BetaTool[] = [
               rotation: {
                 type: 'object',
                 description:
-                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）',
+                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）',
                 properties: {
                   x: { type: 'number' },
                   y: { type: 'number' },

@@ -247,6 +247,22 @@ describe('renderAr360Page の LP', () => {
     expect(doc.querySelector('.lp-logo')?.getAttribute('alt')).toBe(`'<i>`);
     expect(doc.getElementById('go')?.textContent).toBe('<i>go</i>');
   });
+
+  it('注意書きは開始ボタンの下にも置け、文字のまま小さな文字の段落にする（R13・決定 188）', () => {
+    const html = renderAr360Page({
+      ...config,
+      ...blocks(
+        { type: 'heading', text: '見出し', size: 'large' },
+        { type: 'button', text: '始める' },
+        { type: 'note', text: '※ 周りに気をつけて\n<a href="https://example.com">x</a>' },
+      ),
+    });
+    const doc = parse(html);
+    expect(intro(doc)).toEqual(['h1.lp-h-large', 'button', 'p.lp-note']);
+    const note = doc.querySelector('#start .lp-note');
+    expect(note?.textContent).toBe('※ 周りに気をつけて\n<a href="https://example.com">x</a>');
+    expect(doc.querySelector('#start a')).toBeNull();
+  });
 });
 
 describe('renderAr360Page の体験中の UI', () => {

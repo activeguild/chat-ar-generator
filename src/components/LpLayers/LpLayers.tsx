@@ -36,9 +36,19 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   button: '開始ボタン',
   howTo: '操作説明',
   spacer: '余白',
+  note: '注意書き',
 };
 
-const NEW_TYPES: NewBlockType[] = ['heading', 'text', 'list', 'image', 'logo', 'howTo', 'spacer'];
+const NEW_TYPES: NewBlockType[] = [
+  'heading',
+  'text',
+  'list',
+  'image',
+  'logo',
+  'howTo',
+  'spacer',
+  'note',
+];
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
 export function blockSummary(block: LpBlock): string {

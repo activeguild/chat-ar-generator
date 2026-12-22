@@ -62,7 +62,7 @@ describe('parseAr360Config', () => {
     expect(parseAr360Config(config)).toEqual({ ok: true, config });
   });
 
-  it('形は 11 種類（基本形状 9 種類と平たい形 2 種類。R5・決定 143）', () => {
+  it('形は 13 種類（基本形状 9 種類と平たい形 4 種類。R5・決定 143・186）', () => {
     expect(OBJECT_SHAPES).toEqual([
       'torusKnot',
       'icosahedron',
@@ -75,13 +75,18 @@ describe('parseAr360Config', () => {
       'tetrahedron',
       'heart',
       'star',
+      'crescent',
+      'gem',
     ]);
   });
 
-  it.each(['heart', 'star'])('平たい形 %s のオブジェクトを受け付ける', (shape) => {
-    const config = { ...valid, objects: [{ shape, color: '#FF6FA8', label: '' }] };
-    expect(parseAr360Config(config)).toEqual({ ok: true, config });
-  });
+  it.each(['heart', 'star', 'crescent', 'gem'])(
+    '平たい形 %s のオブジェクトを受け付ける',
+    (shape) => {
+      const config = { ...valid, objects: [{ shape, color: '#FF6FA8', label: '' }] };
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    },
+  );
 
   it('定義の無い形は、直し方の分かる誤りで断る', () => {
     const result = parseAr360Config({
@@ -90,7 +95,7 @@ describe('parseAr360Config', () => {
     });
     expect(result.ok).toBe(false);
     expect(result.ok ? [] : result.errors).toEqual([
-      expect.stringMatching(/^objects\.0\.shape: .*heart.*star/),
+      expect.stringMatching(/^objects\.0\.shape: .*heart.*star.*crescent.*gem/),
     ]);
   });
 
@@ -841,6 +846,141 @@ describe('クリアのメッセージ（R27）', () => {
     const previous: Ar360Config = { ...withMessage, ui: { ...valid.ui, photo: 'bottom' } };
     expect(keptNotice(previous, valid)).toBe(
       'ui.photo（bottom）と features.completion（message）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。',
+    );
+  });
+});
+
+describe('LP の注意書き（R13・決定 188）', () => {
+  const withNote = (text: string) => ({
+    ...valid,
+    lp: {
+      ...valid.lp,
+      blocks: [
+        { type: 'button', text: '始める' },
+        { type: 'note', text },
+      ],
+    },
+  });
+
+  it('開始ボタンの下にも置け、改行を含む 1〜200 文字を受け付ける', () => {
+    const config = withNote('※ 周りに気をつけて体験してください。\n© 2026 サンプル');
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    expect(parseAr360Config(withNote('あ')).ok).toBe(true);
+    expect(parseAr360Config(withNote('あ'.repeat(200))).ok).toBe(true);
+  });
+
+  it('空・201 文字・余分な項目は断る', () => {
+    expect(parseAr360Config(withNote(''))).toEqual({
+      ok: false,
+      errors: ['lp.blocks.1.text: 1 文字以上にしてください'],
+    });
+    expect(parseAr360Config(withNote('あ'.repeat(201)))).toEqual({
+      ok: false,
+      errors: ['lp.blocks.1.text: 200 文字以下にしてください'],
+    });
+    const extra = {
+      ...valid,
+      lp: {
+        ...valid.lp,
+        blocks: [
+          { type: 'button', text: '始める' },
+          { type: 'note', text: 'a', size: 'small' },
+        ],
+      },
+    };
+    expect(parseAr360Config(extra).ok).toBe(false);
+  });
+});
+
+describe('背景の雲（R28）', () => {
+  const procedural = valid.background as Extract<Ar360Config['background'], { type: 'procedural' }>;
+  const withClouds = (clouds: unknown): Ar360Config =>
+    ({ ...valid, background: { ...procedural, clouds } }) as Ar360Config;
+  const normal = { amount: 'normal' as const, color: '#FFFFFF' };
+
+  it('量（少なめ・ふつう・多め）と色、「なし」を受け付ける', () => {
+    for (const clouds of [
+      { amount: 'few', color: '#FFB38A' },
+      normal,
+      { amount: 'many', color: '#ffffff' },
+      { amount: 'none' },
+    ]) {
+      const config = withClouds(clouds);
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it('無い設定も受け付ける（既存のプロジェクト）', () => {
+    const result = parseAr360Config(valid);
+    expect(result.ok && 'clouds' in result.config.background).toBe(false);
+  });
+
+  it('定義の無い量・色の誤り・色の無い量・余分な項目は断る', () => {
+    for (const clouds of [
+      { amount: 'lots', color: '#FFFFFF' },
+      { amount: 'few', color: 'white' },
+      { amount: 'few' },
+      { amount: 'none', color: '#FFFFFF' },
+    ]) {
+      const result = parseAr360Config(withClouds(clouds));
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.errors[0]).toMatch(/^background\.clouds/);
+    }
+  });
+
+  it('画像の背景には書けない', () => {
+    const result = parseAr360Config({
+      ...valid,
+      background: { type: 'image', file: 'image-1.jpg', clouds: normal },
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it('書き忘れたら前の値を残し、残したことと消し方を Claude に伝える（決定 194）', () => {
+    const previous = withClouds(normal);
+    expect(keepOmitted(previous, valid)).toEqual(previous);
+    expect(keptNotice(previous, valid)).toBe(
+      'background.clouds（normal）は書かれていなかったので、前の値を残しました。雲を消すときは background.clouds に { "amount": "none" } を書いてください。',
+    );
+  });
+
+  it('背景のほかの色を変えた書き出しでも、雲は引き継ぐ', () => {
+    const previous = withClouds(normal);
+    const next: Ar360Config = {
+      ...valid,
+      background: { ...procedural, sky: { ...procedural.sky, top: '#87CEEB' } },
+    };
+    expect(keepOmitted(previous, next)).toEqual({
+      ...next,
+      background: { ...next.background, clouds: normal },
+    });
+  });
+
+  it('画像の背景にした書き出しでは引き継がず、伝えない', () => {
+    const previous = withClouds(normal);
+    const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
+    expect(keepOmitted(previous, image)).toEqual(image);
+    expect(keptNotice(previous, image)).toBe('');
+  });
+
+  it('画像の背景から自動生成に変えた書き出しでは、何も引き継がない', () => {
+    const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
+    expect(keepOmitted(image, valid)).toEqual(valid);
+    expect(keptNotice(image, valid)).toBe('');
+  });
+
+  it('書いてあればその値にする。前が「なし」なら引き継いでも伝えない', () => {
+    const none = withClouds({ amount: 'none' });
+    expect(keepOmitted(withClouds(normal), none)).toEqual(none);
+    expect(keptNotice(withClouds(normal), none)).toBe('');
+    expect(keepOmitted(none, valid)).toEqual(none);
+    expect(keptNotice(none, valid)).toBe('');
+  });
+
+  it('撮影ボタンと一緒に省いたときはまとめて伝える', () => {
+    const previous: Ar360Config = { ...withClouds(normal), ui: { ...valid.ui, photo: 'bottom' } };
+    expect(keptNotice(previous, valid)).toBe(
+      'ui.photo（bottom）と background.clouds（normal）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。雲を消すときは background.clouds に { "amount": "none" } を書いてください。',
     );
   });
 });

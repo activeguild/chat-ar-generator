@@ -130,7 +130,7 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'sphere', color: '#00FF00', spin: false });
   });
 
-  it('3D の形: 形の選択肢の最後にハートと星があり、選べる（決定 143）', async () => {
+  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石があり、選べる（決定 143・186）', async () => {
     render(
       <Harness
         initial={withParts({ type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at })}
@@ -138,11 +138,15 @@ describe('PartsInspector', () => {
       />,
     );
     const options = within(screen.getByLabelText('形')).getAllByRole('option');
-    expect(options.slice(-2).map((o) => o.textContent)).toEqual(['ハート', '星']);
+    expect(options.slice(-4).map((o) => o.textContent)).toEqual(['ハート', '星', '三日月', '宝石']);
     await userEvent.selectOptions(screen.getByLabelText('形'), 'ハート');
     expect(part()).toMatchObject({ shape: 'heart' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '星');
     expect(part()).toMatchObject({ shape: 'star' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), '三日月');
+    expect(part()).toMatchObject({ shape: 'crescent' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), '宝石');
+    expect(part()).toMatchObject({ shape: 'gem' });
   });
 
   it('画像の部品: アップロード済みの画像（LP の上限の内）から選び直せる', async () => {
