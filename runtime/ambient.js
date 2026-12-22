@@ -31,7 +31,7 @@ const MOTION = {
   hearts: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
   leaves: { fall: [0.4, 0.75], sway: 0.7, spin: 2.2 },
   notes: { fall: [-0.4, -0.2], sway: 0.3, spin: 0 },
-  // 雨は揺れずにまっすぐ速く降る（決定 225）
+  // 雨は揺れずにまっすぐ速く降る（決定 245）
   rain: { fall: [5, 7], sway: 0, spin: 0 },
 };
 
@@ -163,7 +163,7 @@ function sortBeforeRender(THREE, points, count) {
   };
 }
 
-// 雨: 縦に長い細い筋。下ほど濃くして、落ちる向きが分かるようにする（決定 224）。
+// 雨: 縦に長い細い筋。下ほど濃くして、落ちる向きが分かるようにする（決定 244）。
 // 点は画面に正対するので、見上げても見下ろしても筋は画面の縦のまま
 function rainTexture(THREE) {
   const c = document.createElement('canvas');

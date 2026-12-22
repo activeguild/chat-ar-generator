@@ -12,7 +12,7 @@ export const AMBIENT_DEFAULT_COLORS: Record<AmbientType, string[]> = {
   hearts: ['#FF5C8A', '#FF9EBB'],
   leaves: ['#D9452B', '#F2994A', '#C9A227'],
   notes: ['#FFFFFF', '#FFD54A', '#7FD6FF'],
-  // 白い空でも暗い空でも筋が見える、淡い青みの灰色（決定 226）
+  // 白い空でも暗い空でも筋が見える、淡い青みの灰色（決定 246）
   rain: ['#C8D8E8'],
 };
 

@@ -206,7 +206,7 @@ describe('SceneInspector', () => {
     });
     const celestial = within(group).getByLabelText('太陽・月・虹');
     expect(optionTexts(celestial)).toEqual(['太陽', '月', '虹', '出さない']);
-    // 虹も太陽・月と同じ欄で選ぶ（決定 230）
+    // 虹も太陽・月と同じ欄で選ぶ（決定 250）
     await userEvent.selectOptions(celestial, 'rainbow');
     expect(latest.background).toMatchObject({ celestial: 'rainbow', celestialAzimuth: 90 });
     await userEvent.selectOptions(celestial, 'sun');

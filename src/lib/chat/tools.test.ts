@@ -624,7 +624,7 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain(
       '自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）',
     );
-    // 雨・虹を提案してよい場面（決定 227・228）
+    // 雨・虹を提案してよい場面（決定 247・248）
     expect(SYSTEM_PROMPT).toContain(
       'ユーザーが雨・梅雨・雨上がりを話したときは、周囲の演出の雨（rain）を提案してよい',
     );
