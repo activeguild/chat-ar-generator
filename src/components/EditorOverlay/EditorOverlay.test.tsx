@@ -653,25 +653,35 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(redo()).toBeEnabled();
   });
 
-  it('キャンバスの中のキーの順番を待つ間は、続けて打った文字を受け付けない（戻した後に上書きしない）', async () => {
+  it('キャンバスの中のキーの順番を待つ間に打った文字は、戻した後に上書きしない。戻せる分が無ければ、待った後に知らせる', async () => {
     stubMatchMedia(true);
     setup();
     post({ type: 'opened' });
-    frame().focus();
     const page = frame().contentWindow as Window;
-    const typed = () => {
-      const event = new Event('beforeinput', { cancelable: true });
-      page.dispatchEvent(event);
-      return !event.defaultPrevented;
-    };
-    expect(typed()).toBe(true);
+    const heading = page.document.createElement('h1');
+    page.document.body.append(heading);
+    const told = vi.fn();
+    heading.addEventListener('input', told);
+    const type = () => heading.dispatchEvent(new Event('input', { bubbles: true }));
     const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
-    press(page, CTRL_Z);
-    expect(typed()).toBe(false);
-    // 戻せる分が無かったので、そのまま打ち続けられる
-    deliver((send.mock.calls[0] as unknown[])[0]);
-    expect(typed()).toBe(true);
-    expect(frame()).toHaveFocus();
+    const queue = () => {
+      send.mockClear();
+      press(page, CTRL_Z);
+      return (send.mock.calls[0] as unknown[])[0];
+    };
+    const idle = queue();
+    type();
+    expect(told).not.toHaveBeenCalled();
+    deliver(idle);
+    expect(told).toHaveBeenCalledOnce();
+    type();
+    expect(told).toHaveBeenCalledTimes(2);
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    const real = queue();
+    type();
+    deliver(real);
+    expect(screen.getByLabelText('揃え')).toHaveValue('center');
+    expect(told).toHaveBeenCalledTimes(2);
   });
 
   it('描く前の「動かした」を戻して元のページに戻っても、開くまでフォーカスを預かる', async () => {
