@@ -2,7 +2,7 @@
 
 ## 起きたこと
 
-- 2026-12-23 LP の共有ボタンの案内を、画面の外に出たら `scrollIntoView({ block: 'nearest' })` で見える所まで動かした。コードレビューで、iPhone ではホームバーの帯に重なると指摘された（ブランチ claude/project-thread-kwmiz3）
+- 2026-12-23 LP の共有ボタンの案内を、画面の外に出たら `scrollIntoView({ block: 'nearest' })` で見える所まで動かした。コードレビューで、iPhone ではホームバーの帯に重なると指摘された（activeguild/chat-ar-generator#107）
 
 ## 原因
 
