@@ -29,6 +29,7 @@
 | [ar360-object-entrance.md](./ar360-object-entrance.md) | 360 度の体験を始めたとき、オブジェクトを正面から順に登場させる | 確定 |
 | [animal-shapes.md](./animal-shapes.md) | オブジェクトの形に、魚と鳥を足す（360 度・画像トラッキング） | 確定 |
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
+| [find-game-replay.md](./find-game-replay.md) | 見つけるゲームを、ページを開き直さずにもう一度遊べるようにする | 確定 |
 | [chat-mascot.md](./chat-mascot.md) | チャット画面にマスコットを出す | 確定 |
 | [chat-send-timeout-recovery.md](./chat-send-timeout-recovery.md) | 送信が時間切れになった後もサーバーが保存した返答を出す | 確定 |
 | [chat-scroll-to-latest.md](./chat-scroll-to-latest.md) | チャットで最新の発言の頭を出す | 確定 |

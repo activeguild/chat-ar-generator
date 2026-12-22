@@ -47,6 +47,28 @@ export function entranceScale(seconds) {
   return 1 + 2.7 * p ** 3 + 1.7 * p ** 2;
 }
 
+// 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
+const STRAY_TAP_MS = 600;
+
+/** 画面が切り替わった直後に届いた、切り替わる前の画面へのタップの続きか。changedAt は切り替わった時刻（まだなら null） */
+export function isStrayTap(changedAt, at) {
+  return changedAt !== null && at - changedAt < STRAY_TAP_MS;
+}
+
+// 離してから click が届くまでの長さの上限（ミリ秒）。これより後の click は別の操作とみなす
+const CLICK_DELAY_MS = 300;
+
+/**
+ * click の、押し始めた時刻。指・マウスの click は離したときに届くので、押したまま離すのが遅れても、続けて押した分だと
+ * 分かるようにする。press は最後に押した指（{ at, endedAt }。離していなければ endedAt は null）。
+ * キーの click と、押した指の分からない click（読み上げの機能など）では、click の時刻にする
+ */
+export function pressTime(click, press) {
+  const now = click.timeStamp;
+  if (click.detail === 0 || press === null || press.endedAt === null) return now;
+  return now - press.endedAt < CLICK_DELAY_MS ? press.at : now;
+}
+
 const GEOMETRIES = {
   torusKnot: (T) => new T.TorusKnotGeometry(0.38, 0.13, 96, 12),
   icosahedron: (T) => new T.IcosahedronGeometry(0.55, 0),
@@ -412,9 +434,12 @@ export function startAr360(THREE, config) {
     return s;
   }
 
+  // 視差効果を減らす設定と編集画面（物を選んで動かす）では、最初から全部出す
+  const enterStarts = reduceMotion || editor ? null : entranceStarts(config.placements);
+  const restEmissive = (glow) => (glow ? GLOW_EMISSIVE : 0.15);
+  const firstChime = (i) => 1.5 + i * 0.35;
+
   function buildObjects() {
-    // 視差効果を減らす設定と編集画面（物を選んで動かす）では、最初から全部出す
-    const starts = reduceMotion || editor ? null : entranceStarts(config.placements);
     config.objects.forEach((spec, i) => {
       const place = config.placements[i];
       const deg = place.azimuth;
@@ -433,7 +458,7 @@ export function startAr360(THREE, config) {
         roughness: 0.35,
         metalness: 0.1,
         emissive: color,
-        emissiveIntensity: glow ? GLOW_EMISSIVE : 0.15,
+        emissiveIntensity: restEmissive(glow),
       });
       const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), mat);
       addEye(THREE, mesh, spec.color);
@@ -472,7 +497,7 @@ export function startAr360(THREE, config) {
         rotates: spec.spin !== false,
         // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
         orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
-        enterAt: starts ? starts[i] : null, // 登場の始まる時刻。登場し終えたら null
+        enterAt: enterStarts ? enterStarts[i] : null, // 登場の始まる時刻。登場し終えたら null
         startDeg: deg,
         startTurn: holder.rotation.y,
         distance: place.distance,
@@ -482,7 +507,7 @@ export function startAr360(THREE, config) {
         found: false,
         startDist: Math.hypot(place.distance, place.height),
         freq: SCALE[i % SCALE.length],
-        nextChime: 1.5 + i * 0.35,
+        nextChime: firstChime(i),
         panner: null,
       });
     });
@@ -752,7 +777,8 @@ export function startAr360(THREE, config) {
     const { clientX: x, clientY: y } = e;
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
-    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed };
+    const stray = isStrayTap(doneClosedAt, e.timeStamp);
+    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -829,7 +855,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed } = down;
+    const { item, aimed, stray } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -840,8 +866,10 @@ export function startAr360(THREE, config) {
       }
       return;
     }
-    if (moved < 8) tap(e.clientX, e.clientY, aimed);
-    else if (mode === 'drag' && !reduceMotion) startFling();
+    if (moved < 8) {
+      // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
+      if (!stray) tap(e.clientX, e.clientY, aimed);
+    } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
   // ---------- 慣性とキーでの見回し（R29） ----------
@@ -1012,15 +1040,23 @@ export function startAr360(THREE, config) {
   const tmpV = new THREE.Vector3();
   // 見つけた物のラベルの頭に ✓ を付ける。ラベルの無い物には ✓ だけのラベルを出す（見つけた物と残りを見分ける）
   function markLabel(o) {
-    const label = makeLabel(o.labelText ? `✓ ${o.labelText}` : '✓');
-    label.position.y = o.labelY;
+    setLabel(o, o.labelText ? `✓ ${o.labelText}` : '✓');
+  }
+  // 物のラベルを差し替える。text が空ならラベルなしにする
+  function setLabel(o, text) {
     if (o.label) {
       o.holder.remove(o.label);
       o.label.material.map.dispose();
       o.label.material.dispose();
     }
-    o.holder.add(label);
-    o.label = label;
+    o.label = text ? makeLabel(text) : null;
+    if (!o.label) return;
+    o.label.position.y = o.labelY;
+    o.holder.add(o.label);
+  }
+  function showCount() {
+    const count = $('count');
+    if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
   }
   function markFound(o) {
     if (!features.findGame || o.found) return;
@@ -1034,8 +1070,7 @@ export function startAr360(THREE, config) {
     o.mesh.getWorldPosition(tmpV);
     sparks.spawn(tmpV, 70, 2.2, o.color, 1.0, 1.5);
     foundSound(o);
-    const count = $('count');
-    if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
+    showCount();
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
       if (doneCard) openDoneCard();
@@ -1050,6 +1085,8 @@ export function startAr360(THREE, config) {
   // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
   const doneCard = document.querySelector('#done.card');
   let focusBeforeDone = null;
+  let doneOpenedAt = null;
+  let doneClosedAt = null;
   // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
   // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
   // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
@@ -1067,6 +1104,7 @@ export function startAr360(THREE, config) {
   }
   function openDoneCard() {
     doneCard.hidden = false;
+    doneOpenedAt = performance.now();
     fitDoneCard();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
     if (document.hasFocus()) {
@@ -1080,18 +1118,82 @@ export function startAr360(THREE, config) {
   }
   function closeDoneCard() {
     // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
-    const closeButton = $('doneClose');
-    const hadFocus = document.activeElement === closeButton;
+    const focused = document.activeElement;
+    const hadFocus = doneCard.contains(focused);
     doneCard.hidden = true;
+    doneClosedAt = performance.now();
     if (hadFocus) {
       // 開く前にフォーカスのあった部品へ戻す（決定 177）。戻せなければ（隠れた・押せない部品）外す
       focusBeforeDone?.focus();
-      if (document.activeElement === closeButton) closeButton.blur();
+      if (document.activeElement === focused) focused.blur();
     }
     focusBeforeDone = null;
   }
+  // もう一度遊ぶ（docs/specs/find-game-replay.md）。開始ボタンを押した直後と同じ状態に戻す。
+  // 背景・音・拡大は体験する人が選んだものなので残す
+  function replay() {
+    closeDoneCard();
+    stopFinale();
+    foundCount = 0;
+    showCount();
+    // 登場・周りを回る動き・音は、体験の開始からの秒数で決まる
+    elapsed = 0;
+    items.forEach((o, i) => {
+      o.found = false;
+      setLabel(o, o.labelText);
+      o.mat.emissiveIntensity = restEmissive(o.halo !== null);
+      o.spin = 0;
+      o.bounce = 0;
+      o.mesh.rotation.set(0, 0, 0);
+      o.mesh.scale.setScalar(1);
+      o.enterAt = enterStarts ? enterStarts[i] : null;
+      o.nextChime = firstChime(i);
+    });
+    // 中央に戻さないと、歩いて近づいた物のそばで始まり、触らないうちに見つかる
+    resetFront();
+    // 別の指で押したままの見回し・タップを、遊び直した後に持ち込まない
+    down = null;
+  }
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);
+    on('doneReplay', 'click', replay);
+    // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
+    // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
+    let press = null; // 最後に押した指 { id, at, endedAt }
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        press = { id: e.pointerId, at: e.timeStamp, endedAt: null };
+      },
+      true,
+    );
+    window.addEventListener(
+      'pointerup',
+      (e) => {
+        if (press?.id === e.pointerId) press.endedAt = e.timeStamp;
+      },
+      true,
+    );
+    // Enter を押したままにすると、押したボタンの click がくり返し届く。カードが出入りするとフォーカスが移り、
+    // 続きの click が移った先のボタンに当たるので、くり返しの分は働かせない
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.repeat && e.key === 'Enter') e.preventDefault();
+      },
+      true,
+    );
+    window.addEventListener(
+      'click',
+      (e) => {
+        const at = pressTime(e, press);
+        const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, at);
+        if (!justOpened && !isStrayTap(doneClosedAt, at)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      true,
+    );
     window.addEventListener('resize', fitDoneCard);
     // 案内（撮影の失敗など）が出て段の高さが変わったときも収め直す
     if (window.ResizeObserver) {
@@ -1345,8 +1447,15 @@ export function startAr360(THREE, config) {
       -Math.cos(az) * Math.cos(el),
     );
   }
+  let finaleTimers = [];
   function finale() {
-    for (let k = 0; k < 16; k++) setTimeout(() => launchFirework(randomSkyDir()), 600 + k * 420);
+    finaleTimers = Array.from({ length: 16 }, (_, k) =>
+      setTimeout(() => launchFirework(randomSkyDir()), 600 + k * 420),
+    );
+  }
+  function stopFinale() {
+    for (const timer of finaleTimers) clearTimeout(timer);
+    finaleTimers = [];
   }
 
   // ---------- 注視（見つめ続けると反応） ----------
