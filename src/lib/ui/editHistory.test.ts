@@ -38,6 +38,14 @@ const lp = (patch: Partial<Ar360Config['lp']>, from: Ar360Config = editConfig): 
   lp: { ...from.lp, ...patch },
 });
 
+const ambient = (type: 'snow' | 'petals', ...more: string[]): Ar360Config => ({
+  ...editConfig,
+  features: {
+    ...editConfig.features,
+    ambient: { type, colors: ['#FFFFFF', ...more], amount: 'few' },
+  },
+});
+
 describe('changePlace（続けて直した分をまとめる目印）', () => {
   it('文字・数・色・選択肢を 1 つ直したら、その欄の場所', () => {
     expect(changePlace(editConfig, title('星'))).toBe('title');
@@ -81,12 +89,28 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(itConfig, movePart({ y: 0.7, size: 1.9, tilt: 12 }))).toBe(place);
   });
 
+  it('種類を選び直すと、色などが一緒に入れ替わっても、選んだ欄の場所', () => {
+    const gradient = { type: 'gradient', from: '#000000', to: '#FFFFFF' } as const;
+    const blurred = lp({ background: { type: 'blurredPanorama' } });
+    expect(changePlace(editConfig, lp({ background: gradient }))).toBe('lp.background.type');
+    expect(changePlace(lp({ background: gradient }), blurred)).toBe('lp.background.type');
+    expect(changePlace(editConfig, ambient('snow'))).toBe('features.ambient.type');
+    expect(changePlace(ambient('snow'), ambient('petals', '#FF0000'))).toBe(
+      'features.ambient.type',
+    );
+    const arc = setLayoutType(editConfig, 'arc');
+    const manual = setLayoutType(editConfig, 'manual');
+    expect(changePlace(editConfig, arc)).toBe('layout.type');
+    expect(changePlace(arc, setLayoutType(arc, 'front'))).toBe('layout.type');
+    expect(changePlace(editConfig, manual)).toBe('layout.type');
+    expect(changePlace(manual, setLayoutType(manual, 'front'))).toBe('layout.type');
+  });
+
   it('ON/OFF・足す・消す・並べ替え・2 つ以上の欄が一度に変わる直し方は、まとめない（null）', () => {
     const findGame = { ...editConfig.features, findGame: !editConfig.features.findGame };
     expect(changePlace(editConfig, { ...editConfig, features: findGame })).toBeNull();
     expect(changePlace(editConfig, addObject(editConfig, null))).toBeNull();
     expect(changePlace(editConfig, removeObject(editConfig, 0))).toBeNull();
-    expect(changePlace(editConfig, setLayoutType(editConfig, 'manual'))).toBeNull();
     const headings = lp({
       blocks: [
         { type: 'text', text: '一' },
@@ -95,17 +119,15 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
       ],
     });
     expect(changePlace(headings, moveBlock(headings, 0, 1))).toBeNull();
-    const snow = (...colors: string[]) => ({
-      ...editConfig,
-      features: { ...editConfig.features, ambient: { type: 'snow', colors, amount: 'few' } },
+    expect(changePlace(ambient('snow'), ambient('snow', '#FF0000'))).toBeNull();
+    expect(changePlace(ambient('snow'), editConfig)).toBeNull();
+    const image = (file?: string) => ({
+      ...itConfig,
+      parts: [{ ...itConfig.parts[0], type: 'card', file }],
     });
-    expect(changePlace(editConfig, snow('#FFFFFF') as Ar360Config)).toBeNull();
-    expect(
-      changePlace(snow('#FFFFFF') as Ar360Config, snow('#FFFFFF', '#FF0000') as Ar360Config),
-    ).toBeNull();
-    expect(changePlace(snow('#FFFFFF') as Ar360Config, editConfig)).toBeNull();
-    const gradient = { type: 'gradient', from: '#000000', to: '#FFFFFF' } as const;
-    expect(changePlace(editConfig, lp({ background: gradient }))).toBeNull();
+    const chosen = image('image-1.png') as typeof itConfig;
+    expect(changePlace(chosen, image('image-2.png') as typeof itConfig)).toBe('parts.0.file');
+    expect(changePlace(chosen, image() as typeof itConfig)).toBeNull();
     // 種類の違う設定（編集の中では起きない）
     expect(changePlace(itConfig, editConfig)).toBeNull();
   });
@@ -185,6 +207,13 @@ describe('editHistory', () => {
     const one = addObject(editConfig, null);
     const added = run(start(), change(one, 0), change(addObject(one, null), 10));
     expect(run(added, undo).present.config).toBe(one);
+  });
+
+  it('ON/OFF は続けて切り替えても 1 つずつ戻る', () => {
+    const on = { ...editConfig, features: { ...editConfig.features, findGame: true } };
+    const history = run(start(), change(on, 0), change(structuredClone(editConfig), 10));
+    expect(run(history, undo).present.config).toBe(on);
+    expect(run(history, undo, undo).present.config).toBe(editConfig);
   });
 
   it('戻した直後に同じ欄を直しても、戻した所から新しい 1 回分にする。やり直せる分は消える', () => {

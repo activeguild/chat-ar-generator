@@ -1727,6 +1727,23 @@ describe('ChatScreen', () => {
       expect(vi.mocked(confirmEdit).mock.calls[2]?.[1].baseVersion).toBe(3);
     });
 
+    it('断られた後も「元に戻す」で直す前まで戻れ、閉じて開き直すと戻せるものは無い', async () => {
+      vi.mocked(confirmEdit).mockRejectedValueOnce(new ApiError('開き直してください', 409));
+      await openLp();
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      await screen.findByRole('dialog', { name: 'LP の編集' });
+      await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+      expect(screen.getByLabelText('揃え')).toHaveValue('center');
+      expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'やり直す' }));
+      expect(screen.getByLabelText('揃え')).toHaveValue('left');
+      await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+      await userEvent.click(screen.getByRole('button', { name: '捨てる' }));
+      await userEvent.click(screen.getByRole('button', { name: 'LP を編集' }));
+      expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'やり直す' })).toBeDisabled();
+    });
+
     it('編集画面を開く前は後ろを操作でき、確定を送るとチャットに出ていた文言を消す', async () => {
       const reply = deferred<ProjectView>();
       vi.mocked(confirmEdit).mockReturnValue(reply.promise);

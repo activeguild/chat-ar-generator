@@ -185,11 +185,16 @@ export function editorState(editor: PageEditor) {
   };
 }
 
+// 編集画面がこのページのキー（元に戻す・やり直す）を聞けるように、開いたことを知らせる。直すたびにページを組み直すので、
+// three.js や画像の読み込みを待つと、直した直後のキーが届かない
+const TELL_OPENED =
+  "<script>window.parent.postMessage({ source: 'ar360-editor', type: 'opened' }, window.origin);</script>\n";
+
 /** 編集中は <base> で画像を読む場所を指し、ランタイムと three.js は書き出した時点の写しではなくいまのものから読む */
 export function pageSources(editor: { base: string } | undefined): { base: string; code: string } {
   return editor === undefined
     ? { base: '', code: './' }
-    : { base: `<base href="${escapeHtml(editor.base)}">\n`, code: '/editor/' };
+    : { base: `${TELL_OPENED}<base href="${escapeHtml(editor.base)}">\n`, code: '/editor/' };
 }
 
 /** 編集画面のプレビューで組み立てるときの指定（書き出すページには付けない） */

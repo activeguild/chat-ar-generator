@@ -2001,8 +2001,6 @@ export function startAr360(THREE, config) {
       pitch = editor.view.pitch * DEG;
     }
     if (editor?.selected != null) selectItem(editor.selected, false);
-    // 編集画面がこのページのキー（元に戻す・やり直す）を聞けるように、開いたことを知らせる
-    if (editor) tellEditor({ type: 'ready' });
     document.body.classList.add('nocam');
     const mCam = $('mCam');
     if (mCam) mCam.disabled = true;

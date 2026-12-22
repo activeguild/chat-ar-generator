@@ -113,6 +113,8 @@ export function EditorOverlay({
 
   const errors = useMemo(() => draftErrors(draft, uploads, media), [draft, uploads, media]);
   const changed = !sameConfig(draft, original);
+  // 確かめている間に元に戻して、捨てるものが無くなった
+  if (asking && !changed) setAsking(false);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
   const change = useCallback(
     (next: ArConfig) => dispatch({ type: 'change', config: next, at: performance.now() }),

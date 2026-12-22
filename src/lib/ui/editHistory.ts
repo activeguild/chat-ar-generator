@@ -32,11 +32,17 @@ const isContainer = (value: unknown): value is Record<string, unknown> =>
 const isField = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' || value === undefined;
 
+// 選択欄で選ぶ種類。選び直すと、その種類の既定の色などもまとめて入れ替わる
+const KINDS = ['type', 'amount', 'media'];
+
 /** 変わった欄の場所。ON/OFF や、足す・消すなど形の変わる直し方が混ざっていれば null */
 function changedFields(before: unknown, after: unknown, path: string[]): string[][] | null {
   if (Object.is(before, after)) return [];
   // 箇条書きは 1 つの欄に行を分けて打つので、行ごとに分けない
-  if (path[path.length - 1] === 'items') return [path];
+  const name = path[path.length - 1];
+  if (name === 'items') return [path];
+  // 画像を外すのは「消す」で、選び直した分とまとめない
+  if (name === 'file' && after === undefined) return null;
   if (Array.isArray(before) || Array.isArray(after)) {
     if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) {
       return null;
@@ -45,6 +51,10 @@ function changedFields(before: unknown, after: unknown, path: string[]): string[
   if (isContainer(after) && (isContainer(before) || before === undefined)) {
     // 無かったまとまり（向きなど）は、中の欄を足したとみなす
     const old = before ?? {};
+    if (!Array.isArray(after)) {
+      const kind = KINDS.find((key) => key in after && old[key] !== after[key]);
+      if (kind !== undefined) return [[...path, kind]];
+    }
     const found: string[][] = [];
     for (const key of new Set([...Object.keys(old), ...Object.keys(after)])) {
       const fields = changedFields(old[key], after[key], [...path, key]);
@@ -65,11 +75,18 @@ const TRANSFORM =
  * 2 つ以上の欄が一度に変わるものは null
  */
 export function changePlace(before: ArConfig, after: ArConfig): string | null {
-  // 型の並べ方で 1 つを動かすと、全体が「個別に指定」になる。その書き換えは動かした分に数えない
-  const from =
-    !isImageTracking(before) && !isImageTracking(after) && after.layout.type === 'manual'
-      ? toManual(before)
-      : before;
+  let from = before;
+  if (
+    !isImageTracking(before) &&
+    !isImageTracking(after) &&
+    before.layout.type !== after.layout.type
+  ) {
+    // 型の並べ方で 1 つを動かすと、全体が「個別に指定」になる。その書き換えは動かした分に数えない
+    const manual = after.layout.type === 'manual' ? toManual(before) : null;
+    // 並べ方を選び直した（オブジェクトの方角・距離も入れ替わる）
+    if (manual === null || sameConfig(manual, after)) return 'layout.type';
+    from = manual;
+  }
   const fields = changedFields(from, after, []);
   if (fields === null) return null;
   const places = new Set(

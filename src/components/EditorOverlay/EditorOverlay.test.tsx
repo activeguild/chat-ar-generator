@@ -527,15 +527,22 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByRole('button', { name: '5. 球' })).toBeInTheDocument();
     await userEvent.click(undo());
     expect(screen.queryByRole('button', { name: '5. 球' })).toBeNull();
+    await userEvent.click(redo());
+    await userEvent.click(screen.getByRole('button', { name: 'オブジェクトを足す' }));
+    await userEvent.click(undo());
+    expect(undo()).toBeEnabled();
     expect(redo()).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: '背景' }));
     await userEvent.upload(
       screen.getByLabelText('360 度画像をアップロード'),
       new File(['x'], 'a.png', { type: 'image/png' }),
     );
+    expect(undo()).toBeDisabled();
     expect(redo()).toBeDisabled();
+    press(window, CTRL_Z);
+    expect(screen.getByRole('button', { name: '5. 球' })).toBeInTheDocument();
     press(window, CTRL_SHIFT_Z);
-    expect(screen.queryByRole('button', { name: '5. 球' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '6. 球' })).toBeNull();
   });
 
   it('幅 768px 未満ではボタンを出さず、キーも働かない。幅を戻すと続けられる', async () => {
@@ -565,7 +572,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     send(window, window.location.origin);
     send(page, 'https://evil.example');
     expect(add).not.toHaveBeenCalled();
-    post({ type: 'ready' });
+    post({ type: 'opened' });
     press(page, CTRL_Z);
     expect(screen.getByLabelText('揃え')).toHaveValue('center');
   });
@@ -603,6 +610,31 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     press(z, CTRL_SHIFT_Z);
     expect(z).toHaveValue(Number(before));
     expect(screen.getByRole('button', { name: '1. AB' })).toBeInTheDocument();
+  });
+
+  it('戻した後に確定すると、戻した内容を渡す', async () => {
+    stubMatchMedia(true);
+    const { props } = setup();
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    await userEvent.selectOptions(screen.getByLabelText('書体'), 'mincho');
+    await userEvent.click(undo());
+    await userEvent.click(screen.getByRole('button', { name: '確定' }));
+    expect(props.onConfirm).toHaveBeenCalledWith({
+      ...editConfig,
+      lp: { ...editConfig.lp, align: 'left' },
+    });
+  });
+
+  it('捨てるかを確かめている間に元に戻して変更が無くなったら、確認を消す', async () => {
+    stubMatchMedia(true);
+    setup();
+    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+    await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    press(window, CTRL_Z);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    press(window, CTRL_SHIFT_Z);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('閉じたら、画面のキーを聞くのをやめる', () => {

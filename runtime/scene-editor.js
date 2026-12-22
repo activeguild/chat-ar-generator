@@ -367,6 +367,12 @@ window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== window.origin) return;
   const data = event.data;
   if (data?.source !== 'ar360-editor-host' || data.type !== 'state') return;
+  // ドラッグの途中で元に戻すと、掴んでいた番号が別の物を指すので、離すまで何も動かさない。
+  // 選んだだけの知らせ（押した直後に必ず届く）ではドラッグを続ける
+  const placed = ({ objects, placements }) => JSON.stringify([objects, placements]);
+  if (press !== null && press.index !== null && placed(state) !== placed(data.state)) {
+    press = { x: Number.POSITIVE_INFINITY, y: 0, index: null, moved: false };
+  }
   state = data.state;
   build();
   buildAmbient();

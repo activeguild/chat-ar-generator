@@ -559,7 +559,16 @@ describe('renderAr360Page の編集用', () => {
   it('base の記号は属性の外に出ない', () => {
     const doc = parse(renderAr360Page(config, { ...editor, base: '/ar/"><script>x</script>/' }));
     expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/"><script>x</script>/');
-    expect(doc.querySelectorAll('script')).toHaveLength(2);
+    // 開いたことの知らせ・設定・読み込みの 3 つだけ
+    expect(doc.querySelectorAll('script')).toHaveLength(3);
+  });
+
+  it('編集用のページは、ほかの読み込みより先に、開いたことを親の画面に知らせる', () => {
+    const doc = parse(renderAr360Page(config, editor));
+    expect(doc.querySelector('script')?.textContent).toBe(
+      "window.parent.postMessage({ source: 'ar360-editor', type: 'opened' }, window.origin);",
+    );
+    expect(renderAr360Page(config)).not.toContain('opened');
   });
 
   it('編集用でも、利用者の文言のタグは文字として出す（チャット画面と同じオリジンで開くため）', () => {
@@ -569,7 +578,7 @@ describe('renderAr360Page の編集用', () => {
       lp: { ...config.lp, blocks: [{ type: 'text' as const, text: attack }, ...config.lp.blocks] },
     };
     const doc = parse(renderAr360Page(evil, editor));
-    expect(doc.querySelectorAll('script')).toHaveLength(2);
+    expect(doc.querySelectorAll('script')).toHaveLength(3);
     expect(doc.querySelector('img[onerror]')).toBeNull();
     expect(doc.body.textContent).toContain(attack);
   });
