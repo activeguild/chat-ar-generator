@@ -399,6 +399,43 @@ describe('SceneInspector', () => {
     expect(screen.queryByText(/だけ出せます/)).toBeNull();
   });
 
+  it('写真の文字: 撮影ボタンを出すときに、すぐ下に欄を出して書ける', async () => {
+    render(<Harness start={section('ui')} />);
+    const ui = () => screen.getByRole('group', { name: '体験中の UI' });
+    const caption = () => within(ui()).queryByLabelText('写真の文字（30 文字まで）');
+    expect(caption()).toBeNull();
+    await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'bottom');
+    expect(caption()).toHaveValue('');
+    const button = within(ui()).getByLabelText('撮影ボタン');
+    const reticle = within(ui()).getByRole('checkbox', { name: '照準を出す' });
+    const following = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(button.compareDocumentPosition(caption() as Node) & following).toBeTruthy();
+    expect((caption() as Node).compareDocumentPosition(reticle) & following).toBeTruthy();
+
+    await userEvent.type(caption() as HTMLElement, '#春フェス');
+    expect(latest.ui.photoCaption).toBe('#春フェス');
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
+
+    await userEvent.type(caption() as HTMLElement, 'あ'.repeat(26));
+    expect(caption()).toHaveAccessibleDescription('30 文字以下にしてください');
+  });
+
+  it('写真の文字があるまま撮影ボタンを出さなくしても消さず、欄と理由を出す', async () => {
+    render(<Harness start={section('ui')} />);
+    const ui = () => screen.getByRole('group', { name: '体験中の UI' });
+    const caption = () => within(ui()).queryByLabelText('写真の文字（30 文字まで）');
+    await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'top');
+    await userEvent.type(caption() as HTMLElement, 'あ');
+    await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');
+    expect(caption()).toHaveValue('あ');
+    expect(caption()).toHaveAccessibleDescription(
+      '写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
+    );
+    await userEvent.clear(caption() as HTMLElement);
+    expect(caption()).toBeNull();
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
+  });
+
   it('クリアのメッセージ（R27）: 見つけるゲームが ON のときに出し、見出しと文を書ける', async () => {
     render(<Harness start={section('features')} />);
     const features = () => screen.getByRole('group', { name: '機能' });

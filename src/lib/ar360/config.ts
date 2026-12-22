@@ -186,6 +186,12 @@ export const LpSchema = z
 
 export type Lp = z.infer<typeof LpSchema>;
 
+/** 写真の文字。帯に 1 行で描くので改行は使えず、空白だけだと文字の無い帯になる */
+const PhotoCaption = z
+  .string()
+  .max(30)
+  .regex(/^(?!\s+$)[^\r\n\u2028\u2029]*$/, '改行の入った文字・空白だけの文字は使えません');
+
 export const Ar360ConfigSchema = z
   .object({
     // AR の種類（画像トラッキングと見分ける）。この項目より前に作った設定には無く、360 度とみなす
@@ -245,6 +251,8 @@ export const Ar360ConfigSchema = z
         reticle: z.boolean(),
         // 撮影ボタン（R26）。この項目より前に作った設定には無く、出さないとみなす
         photo: Position.optional(),
+        // 撮った写真の下に付ける帯の文字。無い・空なら帯を付けない（photo-caption.md）
+        photoCaption: PhotoCaption.optional(),
       })
       .strict(),
   })
@@ -319,7 +327,17 @@ function crossCheck(config: Ar360Config): string[] {
       'features.completion: クリアのメッセージは見つけるゲームを ON にしたときだけ出せます',
     );
   }
+  if (ui.photoCaption && !showsPhoto(ui.photo)) {
+    errors.push(
+      'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
+    );
+  }
   return errors;
+}
+
+/** 撮影ボタンを出すか（設定に無いのは「出さない」と同じ） */
+export function showsPhoto(photo: Ar360Config['ui']['photo']): boolean {
+  return photo !== undefined && photo !== 'none';
 }
 
 export function parseAr360Config(value: unknown): ParseResult {
@@ -352,6 +370,15 @@ function carriedCompletion(previous: Ar360Config, next: Ar360Config): Completion
   return previous.features.completion;
 }
 
+/**
+ * 書き忘れた写真の文字を前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない
+ * （文字だけ残すと検証で断られる決まりに反するため）。撮影ボタンも書き忘れていたら、引き継いだ後の場所で見る
+ */
+function carriedPhotoCaption(previous: Ar360Config, next: Ar360Config): string | undefined {
+  if (next.ui.photoCaption !== undefined) return undefined;
+  return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoCaption : undefined;
+}
+
 type ProceduralBackground = z.infer<typeof ProceduralBackground>;
 
 /**
@@ -370,7 +397,7 @@ function withCarriedClouds(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・クリアのメッセージ・雲を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・雲を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -387,6 +414,8 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (next.ui.photo === undefined && previous.ui.photo !== undefined) {
     kept = { ...kept, ui: { ...kept.ui, photo: previous.ui.photo } };
   }
+  const photoCaption = carriedPhotoCaption(previous, next);
+  if (photoCaption !== undefined) kept = { ...kept, ui: { ...kept.ui, photoCaption } };
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
     kept = { ...kept, features: { ...kept.features, completion } };
@@ -414,6 +443,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   // 前が「出さない」なら、引き継いでも何も出ていないので伝えない（周囲の演出の「なし」と同じ）
   const photoKept = photo !== undefined && photo !== 'none';
   if (photoKept) kept.push(`ui.photo（${photo}）`);
+  const photoCaption = carriedPhotoCaption(previous, next);
+  // 前が空なら、引き継いでも帯は付かないので伝えない
+  if (photoCaption) kept.push(`ui.photoCaption（${photoCaption}）`);
   const completion = carriedCompletion(previous, next);
   const completionKept = completion !== undefined && completion.type !== 'none';
   if (completionKept) kept.push(`features.completion（${completion.type}）`);
@@ -435,6 +467,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       ? '周囲の演出を消すときは features.ambient に { "type": "none" } を書いてください。'
       : '',
     photoKept ? '撮影ボタンを消すときは ui.photo に "none" を書いてください。' : '',
+    photoCaption ? '写真の文字を消すときは ui.photoCaption に "" を書いてください。' : '',
     completionKept
       ? 'クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。'
       : '',
