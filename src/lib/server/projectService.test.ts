@@ -516,6 +516,23 @@ describe('projectService', () => {
       });
     });
 
+    it('選べない値の誤りは、選べる値を示す日本語の文で返す（config-error-messages R1）', async () => {
+      const id = await published();
+      const ambient = { type: 'rain' };
+      expect(
+        await service.edit(id, {
+          target: 'scene',
+          baseVersion: 1,
+          config: { ...config, features: { ...config.features, ambient } } as never,
+        }),
+      ).toEqual({
+        ok: false,
+        status: 400,
+        error:
+          '設定に誤りがあります:\nfeatures.ambient.type: "none"・"snow"・"petals"・"confetti"・"sparkle" のどれかにしてください（"rain" は選べません）',
+      });
+    });
+
     it('設定の誤り・アップロードしていない画像は 400 で理由を返し、保存しない', async () => {
       const id = await published();
       const bad = await service.edit(id, {

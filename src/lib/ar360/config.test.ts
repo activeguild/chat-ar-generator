@@ -308,6 +308,38 @@ describe('parseAr360Config', () => {
       ]);
     });
 
+    it('列挙を書かなかったら、必須であることと選べる値を示す（R1・決定 6）', () => {
+      const ambient = { type: 'snow', colors: ['#FFFFFF'] };
+      expect(errors(withFeatures({ ambient }))).toEqual([
+        'features.ambient.amount: 必須です。"few"・"normal"・"many" のどれかにしてください',
+      ]);
+    });
+
+    it('種類・固定の値に null やオブジェクトを書いたら、必須ではなく受け取った値を示す（R1・R2）', () => {
+      const list = '"ring"・"arc"・"front"・"scatter"・"manual" のどれかにしてください';
+      expect(errors({ layout: { type: null } })).toEqual([
+        `layout.type: ${list}（null は選べません）`,
+      ]);
+      expect(errors({ layout: { type: { a: 1 } } })).toEqual([
+        `layout.type: ${list}（{"a":1} は選べません）`,
+      ]);
+      expect(errors({ arType: null })).toEqual([
+        'arType: "ar360" にしてください（null は選べません）',
+      ]);
+    });
+
+    it('受け取った値は JSON の形で 40 文字を超えたら切る（R7）', () => {
+      const list = '"none"・"snow"・"petals"・"confetti"・"sparkle" のどれかにしてください';
+      // JSON の形は前後の " を含めて数える。38 文字の値は 40 文字、39 文字の値は 41 文字
+      const at40 = 'a'.repeat(38);
+      expect(errors(withFeatures({ ambient: { type: at40 } }))).toEqual([
+        `features.ambient.type: ${list}（"${at40}" は選べません）`,
+      ]);
+      expect(errors(withFeatures({ ambient: { type: 'a'.repeat(39) } }))).toEqual([
+        `features.ambient.type: ${list}（"${'a'.repeat(39)}… は選べません）`,
+      ]);
+    });
+
     it('種類を書かなかったら、必須であることと選べる値を示す（R1）', () => {
       expect(errors({ layout: { distance: 5 } })).toEqual([
         'layout.type: 必須です。"ring"・"arc"・"front"・"scatter"・"manual" のどれかにしてください',
@@ -325,6 +357,8 @@ describe('parseAr360Config', () => {
       expect(errors({ ui: { ...valid.ui, foo: 1, bar: 2 } })).toEqual([
         'ui: 書けない項目です（"foo"・"bar"）',
       ]);
+      // Claude の入力は一番外に広げて検証するので、知らない項目はここに来る
+      expect(errors({ foo: 1 })).toEqual(['(全体): 書けない項目です（"foo"）']);
     });
 
     it('型の誤りは期待する型を日本語で示す（R4）', () => {

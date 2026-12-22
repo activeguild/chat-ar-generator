@@ -237,9 +237,15 @@ const TYPE_MESSAGES: Record<string, string> = {
 // 値は Claude が書く形のまま示す（文字列は " 付き）
 const quote = (value: unknown) => JSON.stringify(value);
 const choices = (values: readonly unknown[]) => values.map(quote).join('・');
-const rejected = (received: unknown) => `（${quote(received)} は選べません）`;
-const pickOne = (options: readonly unknown[], received: unknown) =>
-  `${choices(options)} のどれかにしてください${rejected(received)}`;
+/** 受け取った値は長くても先頭だけ示す（とても長い値がそのまま誤りの文・編集画面の一覧に入らないように） */
+const MAX_RECEIVED = 40;
+const shown = (value: unknown) => {
+  const text = quote(value);
+  return text.length > MAX_RECEIVED ? `${text.slice(0, MAX_RECEIVED)}…` : text;
+};
+const rejected = (received: unknown) => `（${shown(received)} は選べません）`;
+const oneOf = (options: readonly unknown[]) => `${choices(options)} のどれかにしてください`;
+const required = (fix: string) => `必須です。${fix}`;
 
 /** 列挙（z.enum）に文字列でない値が来たとき、zod は選べる値を expected に 'a' | 'b' の文字列で入れる */
 const ENUM_EXPECTED = /^'[^']*'( \| '[^']*')*$/;
@@ -247,10 +253,15 @@ const enumOptions = (expected: string) => expected.split(' | ').map((o) => o.sli
 
 export const errorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.invalid_type) {
-    if (issue.received === 'undefined') return { message: '必須です' };
     if (ENUM_EXPECTED.test(issue.expected)) {
-      return { message: pickOne(enumOptions(issue.expected), ctx.data) };
+      const options = enumOptions(issue.expected);
+      const message =
+        issue.received === 'undefined'
+          ? required(oneOf(options))
+          : oneOf(options) + rejected(ctx.data);
+      return { message };
     }
+    if (issue.received === 'undefined') return { message: '必須です' };
     return { message: TYPE_MESSAGES[issue.expected] ?? OTHER_ERROR };
   }
   if (issue.code === ZodIssueCode.too_big) {
@@ -264,17 +275,16 @@ export const errorMap: ZodErrorMap = (issue, ctx) => {
   if (issue.code === ZodIssueCode.invalid_union_discriminator) {
     // 種類の項目に書かれていた値は誤りに入らない。この誤りの data は種類の項目を持つオブジェクト
     const received: unknown = ctx.data[String(issue.path.at(-1))];
-    const list = `${choices(issue.options)} のどれかにしてください`;
-    return { message: received === undefined ? `必須です。${list}` : list + rejected(received) };
+    const list = oneOf(issue.options);
+    return { message: received === undefined ? required(list) : list + rejected(received) };
   }
   if (issue.code === ZodIssueCode.invalid_enum_value) {
-    return { message: pickOne(issue.options, issue.received) };
+    return { message: oneOf(issue.options) + rejected(issue.received) };
   }
   if (issue.code === ZodIssueCode.invalid_literal) {
     const value = `${quote(issue.expected)} にしてください`;
     return {
-      message:
-        issue.received === undefined ? `必須です。${value}` : value + rejected(issue.received),
+      message: issue.received === undefined ? required(value) : value + rejected(issue.received),
     };
   }
   if (issue.code === ZodIssueCode.unrecognized_keys) {
