@@ -40,7 +40,10 @@ export async function replaceFolder(
     if (error.code !== 'ENOENT') throw error;
   });
   await rename(staging, outputDir);
-  await rm(old, { recursive: true, force: true });
+  // 新しいページはもう置いてあるので、後片付けに失敗しても書き出しは成功にする（次の書き出しで消す）
+  await rm(old, { recursive: true, force: true }).catch((error: unknown) => {
+    console.error(error);
+  });
 }
 
 /** from のフォルダから、同じ名前で to へ写す */

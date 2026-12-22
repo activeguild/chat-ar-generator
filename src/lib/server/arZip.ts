@@ -6,17 +6,27 @@ import type { ZipEntry } from './zip.ts';
 export type ArFolder =
   { kind: 'files'; files: ZipEntry[] } | { kind: 'missing' } | { kind: 'busy' };
 
+export type PublishedFolder = ArFolder | { kind: 'gone' };
+
+/** 書き出したことがあるのにフォルダが無いとき、読み直すまで待つ時間（入れ替えの 2 つの名前の変更の間） */
+const RETRY_MS = 500;
+
 const isNotFound = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
-/** フォルダの識別（inode）と、配るファイルの名前の一覧（名前の順） */
-async function snapshot(dir: string): Promise<{ ino: number; names: string[] }> {
-  const { ino } = await stat(dir);
+type Snapshot = { ino: number; changedMs: number; names: string[] };
+
+/**
+ * フォルダの識別と、配るファイルの名前の一覧（名前の順）。inode は消したフォルダの番号が使い回されるので、
+ * 中身・名前を変えたときに進む ctime も合わせて見る
+ */
+async function snapshot(dir: string): Promise<Snapshot> {
+  const { ino, ctimeMs } = await stat(dir);
   const entries = await readdir(dir, { withFileTypes: true });
   const names = entries
     .filter((entry) => entry.isFile() && isServedFile(entry.name))
     .map((entry) => entry.name)
     .sort();
-  return { ino, names };
+  return { ino, changedMs: ctimeMs, names };
 }
 
 /**
@@ -29,7 +39,7 @@ export async function readArFolder(
   dir: string,
   read: (path: string) => Promise<Buffer> = readFile,
 ): Promise<ArFolder> {
-  let before: { ino: number; names: string[] };
+  let before: Snapshot;
   try {
     before = await snapshot(dir);
   } catch (error) {
@@ -41,7 +51,11 @@ export async function readArFolder(
   try {
     for (const name of before.names) files.push({ name, data: await read(join(dir, name)) });
     const after = await snapshot(dir);
-    if (after.ino !== before.ino || after.names.join('/') !== before.names.join('/')) {
+    if (
+      after.ino !== before.ino ||
+      after.changedMs !== before.changedMs ||
+      after.names.join('/') !== before.names.join('/')
+    ) {
       return { kind: 'busy' };
     }
   } catch (error) {
@@ -49,4 +63,20 @@ export async function readArFolder(
     throw error;
   }
   return { kind: 'files', files };
+}
+
+/**
+ * ダウンロードするフォルダを読む。書き出したことがある（published）のにフォルダが無ければ、入れ替えの途中かも
+ * しれないので少し待って読み直し、それでも無ければ gone（消えたまま。待っても直らない）
+ */
+export async function readPublishedFolder(
+  dir: string,
+  published: boolean,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<PublishedFolder> {
+  const first = await readArFolder(dir);
+  if (first.kind !== 'missing' || !published) return first;
+  await wait(RETRY_MS);
+  const second = await readArFolder(dir);
+  return second.kind === 'missing' ? { kind: 'gone' } : second;
 }

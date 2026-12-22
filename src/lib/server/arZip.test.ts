@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readArFolder } from './arZip';
+import { readArFolder, readPublishedFolder } from './arZip';
 
 let dir: string;
 beforeEach(async () => {
@@ -101,6 +101,20 @@ describe('readArFolder', () => {
     expect(await readArFolder(out, read)).toEqual({ kind: 'busy' });
   });
 
+  it('読んでいる間にフォルダの中身が書き換わったら（配らないファイルでも）busy', async () => {
+    const out = join(dir, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'a');
+    const read = vi.fn(async (path: string) => {
+      const data = await readFile(path);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await writeFile(join(out, '.marker'), 'x');
+      await rm(join(out, '.marker'));
+      return data;
+    });
+    expect(await readArFolder(out, read)).toEqual({ kind: 'busy' });
+  });
+
   it('ENOENT 以外の読めない理由は、そのまま投げる', async () => {
     const out = join(dir, 'out');
     await mkdir(out);
@@ -115,5 +129,50 @@ describe('readArFolder', () => {
     const file = join(dir, 'file');
     await writeFile(file, 'x');
     await expect(readArFolder(file)).rejects.toThrow(/ENOTDIR/);
+  });
+});
+
+describe('readPublishedFolder', () => {
+  it('フォルダがあれば、そのまま読む', async () => {
+    const out = join(dir, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'a');
+    const wait = vi.fn(async () => {});
+    expect(await readPublishedFolder(out, true, wait)).toEqual({
+      kind: 'files',
+      files: [{ name: 'index.html', data: Buffer.from('a') }],
+    });
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it('書き出したことが無く、フォルダが無ければ missing（待たない）', async () => {
+    const wait = vi.fn(async () => {});
+    expect(await readPublishedFolder(join(dir, 'none'), false, wait)).toEqual({ kind: 'missing' });
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it('書き出したことがあるのにフォルダが無ければ、少し待って読み直す。現れたら読む', async () => {
+    const out = join(dir, 'out');
+    const wait = vi.fn(async () => {
+      await mkdir(out);
+      await writeFile(join(out, 'index.html'), 'b');
+    });
+    expect(await readPublishedFolder(out, true, wait)).toEqual({
+      kind: 'files',
+      files: [{ name: 'index.html', data: Buffer.from('b') }],
+    });
+    expect(wait).toHaveBeenCalledWith(500);
+  });
+
+  it('待っても無ければ gone（消えたまま。待っても直らない）', async () => {
+    const wait = vi.fn(async () => {});
+    expect(await readPublishedFolder(join(dir, 'none'), true, wait)).toEqual({ kind: 'gone' });
+    expect(wait).toHaveBeenCalledTimes(1);
+  });
+
+  it('既定の待ち方は、本当に時間を待つ', async () => {
+    const started = Date.now();
+    expect(await readPublishedFolder(join(dir, 'none'), true)).toEqual({ kind: 'gone' });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(450);
   });
 });

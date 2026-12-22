@@ -237,4 +237,23 @@ describe('replaceFolder', () => {
     ).rejects.toBe(denied);
     expect(await readFile(join(out, 'index.html'), 'utf8')).toBe('old');
   });
+
+  it('入れ替えた後に退けた方を消せなくても、書き出しは成功にしてログに残す', async () => {
+    const out = join(root, 'out');
+    await mkdir(out);
+    await writeFile(join(out, 'index.html'), 'old');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const busy = Object.assign(new Error('EBUSY: busy'), { code: 'EBUSY' });
+    const real = vi.mocked(fs.rm).getMockImplementation() as typeof fs.rm;
+    vi.mocked(fs.rm).mockImplementation(async (path, options) => {
+      if (path === `${out}.old` && (await readdir(root)).includes('out.old')) throw busy;
+      return real(path, options);
+    });
+    await expect(
+      replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new')),
+    ).resolves.toBeUndefined();
+    expect(await readFile(join(out, 'index.html'), 'utf8')).toBe('new');
+    expect(log).toHaveBeenCalledWith(busy);
+    vi.mocked(fs.rm).mockImplementation(real);
+  });
 });
