@@ -3,6 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
+import { startOpenOnPhone } from './open-on-phone.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import {
   addAccents,
@@ -646,8 +647,11 @@ export function startAr360(THREE, config) {
   const total = config.objects.filter((spec) => !isDecoy(spec)).length;
   // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
   const editor = config.editor ?? null;
-  // 3D の準備に失敗して体験を始められない端末でも、共有はできるようにする（準備より前に呼ぶ）
-  if (!editor) startLpShare();
+  // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
+  if (!editor) {
+    startLpShare();
+    void startOpenOnPhone();
+  }
   // 編集画面へ、選んだ部品・動かしたオブジェクト・見ていた向きを知らせる
   function tellEditor(message) {
     // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る

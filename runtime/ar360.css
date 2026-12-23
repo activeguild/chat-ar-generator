@@ -523,6 +523,80 @@ body.pano video {
 .intro .lp-share p:empty {
   margin: 0;
 }
+/* PC で開いた人に出す、スマホで開くための QR コード（docs/specs/lp-open-on-phone.md）。
+   どの背景の上でも読み取れるよう、LP の配色を使わない */
+.intro .lp-phone {
+  display: flex;
+  /* 狭い枠では、文を QR コードの下に折り返す */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  /* 文字を小さくしている PC でも、QR コード（open-on-phone.js の MAX_SIZE）を縮めない */
+  max-width: max(22rem, 209px);
+  margin: 1.4em 0 0;
+  padding: 12px 14px 12px 12px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  /* Windows のハイコントラストでも、QR コードを白地に黒のまま出す */
+  forced-color-adjust: none;
+  text-align: left;
+  box-shadow: 0 6px 20px rgba(20, 33, 61, 0.25);
+}
+.lp-phone:not(.lp-phone-ready) {
+  visibility: hidden;
+}
+/* QR コードの大きさは URL の長さで変わる（1 マスを整数の px にする）ので、いちばん大きいときの場所を取っておく */
+.lp-phone-qr {
+  display: grid;
+  place-items: center;
+  width: 183px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: #ffffff;
+}
+.lp-phone svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  fill: #000000;
+}
+.lp-phone-body {
+  flex: 1 1 7.5rem;
+}
+.intro .lp-phone p {
+  margin: 0;
+  color: var(--ink);
+  opacity: 1;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.intro .lp-phone .lp-phone-title {
+  margin-bottom: 0.3em;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+/* LP の部品は中央の 30rem に並ぶので、これだけ幅があれば右下の隅は空いている。ブラウザの文字の大きさを変えると
+   LP と枠の文も伸び縮みするので、rem でも見る（枠には px の部分もあるので、小さくしたときは px のほうが効く） */
+@media (min-width: 64rem) and (min-width: 1024px) and (min-height: 30rem) and (min-height: 480px) {
+  .intro .lp-phone {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    flex-flow: column;
+    gap: 10px;
+    width: 208px;
+    margin: 0;
+    padding: 12px;
+    text-align: center;
+  }
+  .lp-phone-body {
+    flex: none;
+  }
+}
 /* よくある質問（docs/specs/lp-faq.md）。揃えが中央でも、読みやすいよう左に揃えて幅いっぱいに出す */
 .lp-faq {
   align-self: stretch;
