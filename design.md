@@ -56,9 +56,11 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」。行ごとに AR の種類・書き出しの状態を小さな枠（`$font-size-sm`・枠線 `$color-gray-200`、書き出し済みは `$color-success`）で出し、書き出し済みには「AR ページを開く」（新しいタブ）を出す（`docs/specs/project-list-status.md`） |
 | ExamplePicker  | `src/components/ExamplePicker/` | トップの「例から始める」。絵（8:5）・名前（太字）・使いみち（`$font-size-sm`・`$color-gray-600`）のカードを 3 列（モバイルは 2 列）で並べる。hover は背景 `$color-gray-100`・枠線 `$color-primary`。絵は `public/examples/`（`docs/specs/start-from-example.md`） |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる） |
+| NextRequests   | `src/components/NextRequests/` | チャットの入力欄の上の「次に頼めること」。案のボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、下線の「ほかの案」（`docs/specs/next-requests.md`） |
 | QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま。ただし選択肢のチップは、間隔を `$spacing-sm`、選択していないチップの hover を背景 `$color-gray-100`・枠線 `$color-primary` にする（`docs/specs/choice-chip-style.md`） |
 | Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | EditorOverlay  | `src/components/EditorOverlay/` | LP・3D の編集画面。上の段の右に「元に戻す」「やり直す」「閉じる」（`secondary`）と「確定」（`primary`）を並べる（`docs/specs/editor-undo.md`） |
+| PalettePicker  | `src/components/PalettePicker/` | 3D の編集画面の「配色」。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード・「URL をコピー」（押すと 2 秒「コピーしました」） |
 | PrintQr        | `src/components/PrintQr/`     | プレビューの下の「印刷用の QR コードを作る」。開閉する欄に URL の入力・QR コード・PNG と SVG の保存 |
 | VersionHistory | `src/components/VersionHistory/` | プレビューの下の「前の内容に戻す」。開閉する欄に、書き出した版の一覧と「戻す」（枠線のボタン）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |

@@ -102,6 +102,7 @@ describe('LpLayers', () => {
       note: '注意書き',
       divider: '区切り線',
       share: '共有ボタン',
+      faq: 'よくある質問',
     });
   });
 
@@ -159,6 +160,7 @@ describe('LpLayers', () => {
       '注意書き',
       '区切り線',
       '共有ボタン',
+      'よくある質問',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -199,6 +201,17 @@ describe('LpLayers', () => {
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
     expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '区切り線', '開始ボタン: 始める']);
     expect(latest.lp.blocks[2]).toEqual({ type: 'divider' });
+  });
+
+  it('よくある質問を足すと、開始ボタンの前に出て、一覧に最初の質問を添える（lp-faq.md の R4）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'faq');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(
+      screen.getByRole('button', { name: 'よくある質問: アプリは必要ですか？' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('faq')).toBe(types.indexOf('button') - 1);
   });
 
   it('共有ボタンを足すと、開始ボタンの前に仮の文言つきで出る（lp-share-button.md の R5）', async () => {

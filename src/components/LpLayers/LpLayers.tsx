@@ -41,6 +41,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   note: '注意書き',
   divider: '区切り線',
   share: '共有ボタン',
+  faq: 'よくある質問',
 };
 
 const NEW_TYPES: NewBlockType[] = [
@@ -54,6 +55,7 @@ const NEW_TYPES: NewBlockType[] = [
   'note',
   'divider',
   'share',
+  'faq',
 ];
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
@@ -61,6 +63,10 @@ export function blockSummary(block: LpBlock): string {
   const name = BLOCK_NAMES[block.type];
   if ('text' in block) return `${name}: ${block.text}`;
   if (block.type === 'list') return `${name}: ${block.items[0] ?? ''}`;
+  if (block.type === 'faq') {
+    // 設定の検証と「消す」の制限で、質問は必ず 1 組以上ある
+    return `${name}: ${(block.questions[0] as { question: string }).question}`;
+  }
   if ('file' in block) return `${name}: ${block.file}`;
   return name;
 }

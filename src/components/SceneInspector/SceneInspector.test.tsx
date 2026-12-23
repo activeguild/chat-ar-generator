@@ -1034,4 +1034,21 @@ describe('SceneInspector', () => {
     await userEvent.selectOptions(sound, 'none');
     expect(latest.ui.sound).toBe('none');
   });
+
+  it('配色: 選ぶと全部の物の色が変わり、その配色が選んだ見た目になる', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: '配色' }));
+    const group = screen.getByRole('group', { name: '配色' });
+    await userEvent.click(within(group).getByRole('button', { name: 'クリスマス' }));
+    expect(latest.objects.map((o) => o.color)).toEqual([
+      '#C81E3A',
+      '#1E8E3E',
+      '#F4C542',
+      '#FFFFFF',
+    ]);
+    expect(within(group).getByRole('button', { name: 'クリスマス' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });

@@ -299,6 +299,35 @@ describe('renderAr360Page の LP', () => {
     expect(doc.querySelector('.lp-divider')?.innerHTML).toBe('');
   });
 
+  it('よくある質問は、質問ごとに閉じた開閉の欄で出し、文は文字として出す（lp-faq.md の R1・R2）', () => {
+    const doc = render(
+      blocks(
+        { type: 'button', text: '始める' },
+        {
+          type: 'faq',
+          questions: [
+            { question: '<b>有料</b>？', answer: '無料です\n<i>通信料</i>は別です' },
+            { question: '期間は？', answer: '今月末まで' },
+          ],
+        },
+      ),
+    );
+    expect(intro(doc)).toEqual(['button', 'div.lp-faq']);
+    const items = [...doc.querySelectorAll<HTMLDetailsElement>('#start .lp-faq > details')];
+    expect(items.map((d) => [d.open, d.children.length])).toEqual([
+      [false, 2],
+      [false, 2],
+    ]);
+    expect(items.map((d) => d.querySelector('summary')?.textContent)).toEqual([
+      '<b>有料</b>？',
+      '期間は？',
+    ]);
+    expect(items.map((d) => d.querySelector('p')?.textContent)).toEqual([
+      '無料です\n<i>通信料</i>は別です',
+      '今月末まで',
+    ]);
+  });
+
   it('共有ボタンは、案内を出す場所と一緒に、置いた順で出す。読み終えるまで押せず、文言は文字として出す（lp-share-button.md の R1）', () => {
     const doc = parse(
       renderAr360Page({

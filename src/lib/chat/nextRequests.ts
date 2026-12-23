@@ -1,0 +1,90 @@
+import { type ArConfig, isImageTracking } from '../ar/config';
+import { type Ar360Config, type Lp, showsPhoto } from '../ar360/config';
+import { MAX_BLOCKS } from '../ar360/editing';
+import type { ImageTrackingConfig } from '../imageTracking/config';
+import { MAX_PARTS } from '../imageTracking/config';
+
+/** 「次に頼めること」の案。label はボタンの文字、text は押すと入力欄に入る文（docs/specs/next-requests.md） */
+export type NextRequest = { label: string; text: string };
+
+const LOGO = { label: 'ロゴを入れる', text: '開始画面に、お店や会社のロゴを入れたいです。' };
+const SHARE = {
+  label: '友だちに送るボタンを付ける',
+  text: '開始画面に、友だちに送れる共有ボタンを付けてください。',
+};
+const AMBIENT = {
+  label: '雪や紙吹雪を降らせる',
+  text: '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
+};
+const FIREWORKS = { label: '花火を上げる', text: '花火が上がるようにしてください。' };
+const TAP = {
+  label: '押すと弾ける演出を付ける',
+  text: '押すと紙吹雪などが出る演出を付けてください。',
+};
+const MOOD = {
+  label: '色や雰囲気を変える',
+  text: '全体の色や雰囲気を変えたいです。案をいくつか出してください。',
+};
+const PHOTO = {
+  label: '記念写真を撮れるようにする',
+  text: '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
+};
+const PHOTO_CAPTION = {
+  label: '写真に文字を入れる',
+  text: '撮った写真に、お店やイベントの名前を入れたいです。入れる文字は、',
+};
+const FIND_GAME = {
+  label: '見つけるゲームにする',
+  text: '置いた物を見つけて遊べるゲームにしてください。',
+};
+const COMPLETION = {
+  label: 'クリアのメッセージを出す',
+  text: '全部見つけたときに、メッセージを出したいです。伝えたいことは、',
+};
+const LINK = {
+  label: '申し込みや商品のページへ案内する',
+  text: '押すとページが開くボタンを置きたいです。開く URL は、',
+};
+const GLOW = { label: '物を光らせる', text: '置いた物を光らせてください。' };
+
+/** [出す条件, 案]。上から順に並べる */
+type Rule = [boolean, NextRequest];
+
+const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
+  lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
+
+function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
+  const photo = showsPhoto(ui.photo);
+  const { findGame, completion, ambient, fireworks, tap } = features;
+  return [
+    [lacksBlock(lp, 'logo'), LOGO],
+    [!photo, PHOTO],
+    [photo && !ui.photoCaption, PHOTO_CAPTION],
+    [!findGame, FIND_GAME],
+    [findGame && completion?.type !== 'message', COMPLETION],
+    [lacksBlock(lp, 'share'), SHARE],
+    [ambient === undefined || ambient.type === 'none', AMBIENT],
+    [!fireworks, FIREWORKS],
+    [tap === undefined || tap === 'none', TAP],
+    [!objects.some((o) => o.glow), GLOW],
+  ];
+}
+
+function imageTrackingRules({ lp, features, parts }: ImageTrackingConfig): Rule[] {
+  const { ambient, fireworks, tap } = features;
+  const linked = parts.some((p) => p.type === 'link' || (p.type === 'card' && p.links.length > 0));
+  return [
+    [lacksBlock(lp, 'logo'), LOGO],
+    [parts.length < MAX_PARTS && !linked, LINK],
+    [lacksBlock(lp, 'share'), SHARE],
+    [ambient.type === 'none', AMBIENT],
+    [!fireworks, FIREWORKS],
+    [tap === undefined || tap.type === 'none', TAP],
+  ];
+}
+
+/** いまの設定でまだ使っていないものを、頼む文つきで返す。最後の「色や雰囲気を変える」はいつもある */
+export function nextRequests(config: ArConfig): NextRequest[] {
+  const rules = isImageTracking(config) ? imageTrackingRules(config) : ar360Rules(config);
+  return [...rules.filter(([wanted]) => wanted).map(([, request]) => request), MOOD];
+}
