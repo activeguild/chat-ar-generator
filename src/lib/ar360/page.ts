@@ -1,5 +1,6 @@
 import {
   type Ar360Config,
+  clearSceneOf,
   hasDecoys,
   hasFindOrder,
   hidesNames,
@@ -8,7 +9,7 @@ import {
   lpMoves,
 } from './config';
 import { placeObjects } from './layout';
-import { panoramaFile, panoramaPreviewFile } from './scenes';
+import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -307,11 +308,17 @@ export function renderAr360Page(config: Ar360Config, editor?: PageEditor): strin
   const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
   const placements = placeObjects(config.objects, config.layout);
   const panoramaPreview = panoramaPreviewFile(config.background);
+  const clearScene = clearSceneOf(config);
   const page = {
     ...config,
     placements,
     panorama: panoramaFile(config.background),
     panoramaPreview,
+    // 全部見つけたときに替わる景色（docs/specs/find-game-clear-scene.md）
+    ...(clearScene !== null && {
+      clearPanorama: sceneFile(clearScene),
+      clearPanoramaPreview: scenePreviewFile(clearScene),
+    }),
   };
   const runtimeConfig = editor === undefined ? page : { ...page, editor: editorState(editor) };
   const { base, code } = pageSources(editor);

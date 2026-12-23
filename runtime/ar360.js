@@ -344,6 +344,66 @@ export function loadPanorama(load, { panorama, panoramaPreview }, show, finished
   );
 }
 
+// 景色の切り替え（docs/specs/find-game-clear-scene.md）。暗くなる・明るくなるのにかける秒数
+const SCENE_DIM_SECONDS = 0.6;
+const SCENE_BRIGHTEN_SECONDS = 0.9;
+
+/**
+ * 全部見つけたときに、始めの景色（base）から変わった後の景色（clear）へ替える。show は球に貼る画像（まだ無ければ null）、
+ * light は背景の明るさ（0〜1）を渡して呼ぶ。大きな画像を 2 枚とも描画のメモリに載せないよう、暗い間に替えて前の画像を
+ * 手放す（dispose した画像も、もう一度貼れば three.js が載せ直す）
+ */
+export function createSceneChange({ show, light, instant }) {
+  const ready = { base: null, clear: null };
+  let shown = 'base';
+  let cleared = false;
+  let since = null; // 暗くなり始めてからの秒数。替えていなければ null
+  function swapTo(name) {
+    const before = ready[shown];
+    shown = name;
+    show(ready[name]);
+    before?.dispose();
+  }
+  function begin() {
+    if (instant) swapTo('clear');
+    else since = 0;
+  }
+  return {
+    /** 画像が届いた。粗い景色の後に元の画像が届いたら、粗い方を捨てる */
+    arrive(name, tex) {
+      const rough = ready[name];
+      ready[name] = tex;
+      if (shown === name) show(tex);
+      else if (name === 'clear' && cleared && since === null) begin();
+      rough?.dispose();
+    },
+    /** 全部見つけた。画像がまだなら、届いたときに替える */
+    clear() {
+      cleared = true;
+      if (ready.clear) begin();
+    },
+    /** 始めの景色に戻す（もう一度遊ぶ） */
+    reset() {
+      cleared = false;
+      since = null;
+      if (shown === 'clear') swapTo('base');
+      light(1);
+    },
+    update(dt) {
+      if (since === null) return;
+      since += dt;
+      if (since < SCENE_DIM_SECONDS) {
+        light(1 - since / SCENE_DIM_SECONDS);
+        return;
+      }
+      if (shown === 'base') swapTo('clear');
+      const brightness = Math.min(1, (since - SCENE_DIM_SECONDS) / SCENE_BRIGHTEN_SECONDS);
+      light(brightness);
+      if (brightness === 1) since = null;
+    },
+  };
+}
+
 /** 3D を準備できないとき、LP の開始ボタンの下に理由を出す（docs/specs/ar360-unsupported-device.md） */
 function showUnsupported(button) {
   const guide = document.createElement('p');
@@ -410,15 +470,20 @@ export function startAr360(THREE, config) {
   // ---------- 360度画像の背景（球体の内側に貼る） ----------
   const skyGeo = new THREE.SphereGeometry(50, 64, 32);
   skyGeo.scale(-1, 1, 1); // 内側から見ても画像が鏡写しにならないように裏返す
-  const skyMat = new THREE.MeshBasicMaterial({ color: 0x0e1830 }); // 画像を読み込み終わるまでの暗い背景
-  function setPanoTexture(tex) {
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const old = skyMat.map;
-    skyMat.map = tex;
-    skyMat.color.set(0xffffff);
-    skyMat.needsUpdate = true;
-    if (old && old !== tex) old.dispose();
-  }
+  const NO_PANORAMA = 0x0e1830; // 画像を読み込み終わるまでの暗い背景
+  const skyMat = new THREE.MeshBasicMaterial({ color: NO_PANORAMA });
+  const sceneChange = createSceneChange({
+    show(tex) {
+      if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+      skyMat.map = tex;
+      skyMat.color.set(tex ? 0xffffff : NO_PANORAMA);
+      skyMat.needsUpdate = true;
+    },
+    light(brightness) {
+      skyMat.color.set(skyMat.map ? 0xffffff : NO_PANORAMA).multiplyScalar(brightness);
+    },
+    instant: reduceMotion,
+  });
   let loadGuide = '景色を読み込んでいます…';
   function loaded(text) {
     loadGuide = text;
@@ -426,11 +491,29 @@ export function startAr360(THREE, config) {
     if (guiding) showGuide();
   }
   const textures = new THREE.TextureLoader();
+  const loadTexture = (url, done, failed) => textures.load(url, done, undefined, failed);
+  // 全部見つけたときの景色は、始めの景色と開始を遅らせないよう、両方が済んでから読む
+  const waiting = new Set(['base', 'start']);
+  function loadClearScene(finished) {
+    if (!waiting.delete(finished) || waiting.size > 0 || !config.clearPanorama) return;
+    loadPanorama(
+      loadTexture,
+      { panorama: config.clearPanorama, panoramaPreview: config.clearPanoramaPreview },
+      (tex) => sceneChange.arrive('clear', tex),
+      (ok) => {
+        if (!ok) console.error(new Error(`${config.clearPanorama} を読み込めませんでした`));
+      },
+      () => {},
+    );
+  }
   loadPanorama(
-    (url, done, failed) => textures.load(url, done, undefined, failed),
+    loadTexture,
     config,
-    setPanoTexture,
-    (ok) => loaded(ok ? '' : '360度画像を読み込めませんでした。'),
+    (tex) => sceneChange.arrive('base', tex),
+    (ok) => {
+      loaded(ok ? '' : '360度画像を読み込めませんでした。');
+      loadClearScene('base');
+    },
     // LP の「360 度背景をぼかす」。粗い景色は HTML に敷いてある
     () => {
       const lpPano = $('lpPano');
@@ -1329,6 +1412,7 @@ export function startAr360(THREE, config) {
     showCount();
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
+      sceneChange.clear();
       if (doneCard) openDoneCard();
       else {
         document.body.classList.add('complete');
@@ -1391,6 +1475,7 @@ export function startAr360(THREE, config) {
   function replay() {
     closeDoneCard();
     stopFinale();
+    sceneChange.reset();
     foundCount = 0;
     // 登場・周りを回る動き・音は、体験の開始からの秒数で決まる
     elapsed = 0;
@@ -1977,6 +2062,7 @@ export function startAr360(THREE, config) {
       }
       updateGaze(dt);
     }
+    sceneChange.update(dt);
     ambient?.update(dt, camera.position);
     fireworks.update(dt);
     sparks.update(dt);
@@ -2094,6 +2180,7 @@ export function startAr360(THREE, config) {
     $('start').style.display = 'none';
     resize();
     loop();
+    loadClearScene('start');
 
     showGuide();
     setTimeout(() => {
@@ -2136,6 +2223,8 @@ export function startAr360(THREE, config) {
     $('start').style.display = 'none';
     resize();
     loop();
+    // 編集画面では全部見つけたことにならないので読まない
+    if (!editor) loadClearScene('start');
     return;
   }
 

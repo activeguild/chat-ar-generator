@@ -31,6 +31,7 @@ describe('changeSummary（360 度）', () => {
     [['見つけるゲーム'], features({ findGame: true })],
     [['見つけるゲーム'], features({ findGame: true, findOrder: true })],
     [['見つけるゲーム'], features({ findGame: true, hideNames: true })],
+    [['見つけるゲーム'], features({ findGame: true, clearScene: 'beach-day' })],
     [['立体音響'], features({ spatialAudio: true })],
     [['花火'], features({ fireworks: true })],
     [['歩いて近づく'], features({ walking: true })],
@@ -315,6 +316,7 @@ describe('changeSummary（360 度）', () => {
         entrance: 'pop',
         findOrder: false,
         hideNames: false,
+        clearScene: 'none',
       },
       ui: { ...base.ui, photo: 'none', photoCaption: '' },
     } as Ar360Config;
