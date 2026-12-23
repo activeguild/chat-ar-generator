@@ -102,6 +102,38 @@ describe('EditorOverlay', () => {
     });
   });
 
+  it.each([
+    ['360 度', editConfig],
+    ['画像トラッキング', itConfig],
+  ])('LP（%s）: スマホと PC を切り替えただけでは、直したことにならない', async (_, config) => {
+    stubMatchMedia(true);
+    const { props } = setup({ config });
+    expect(screen.getByRole('button', { name: 'スマホ' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'PC' }));
+    expect(frame()).toHaveStyle({ width: '1280px', height: '720px' });
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('LP: PC に切り替えて元に戻すと文字だけが戻り、確定を断られて戻っても PC のまま', async () => {
+    stubMatchMedia(true);
+    const { props, rerender } = setup();
+    post({ type: 'select', index: 0 });
+    post({ type: 'text', index: 0, text: '星の森' });
+    await userEvent.click(screen.getByRole('button', { name: 'PC' }));
+    await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(shown().lp.blocks[0].text).toBe('夜の森');
+    expect(screen.getByRole('button', { name: 'PC' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'やり直す' }));
+    rerender(<EditorOverlay {...props} hidden />);
+    rerender(<EditorOverlay {...props} error="確定できませんでした" />);
+    expect(shown().lp.blocks[0].text).toBe('星の森');
+    expect(screen.getByRole('button', { name: 'PC' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('LP: キャンバスで書き換えた文字も確定に入る', async () => {
     stubMatchMedia(true);
     const { props } = setup();
