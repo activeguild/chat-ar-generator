@@ -1,13 +1,19 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
+import type { PosterStyle } from '../../lib/publish/printPoster';
 import { createPrintQr, type PrintQrImages, parsePublicUrl } from '../../lib/publish/printQr';
 import { Button } from '../Button/Button';
+import { PrintPoster } from '../PrintPoster/PrintPoster';
 import styles from './PrintQr.module.scss';
 
-type Props = { projectId: string };
+type Props = {
+  projectId: string;
+  /** ポスターの見た目。渡さなければポスターの欄を出さない */
+  poster?: PosterStyle;
+};
 
 type Result = PrintQrImages & { url: string; localOnly: boolean };
 
-export function PrintQr({ projectId }: Props) {
+export function PrintQr({ projectId, poster }: Props) {
   const inputId = useId();
   const errorId = useId();
   const [input, setInput] = useState('');
@@ -108,6 +114,9 @@ export function PrintQr({ projectId }: Props) {
             </div>
           </div>
         </div>
+      )}
+      {poster !== undefined && (
+        <PrintPoster projectId={projectId} url={result?.url ?? null} style={poster} />
       )}
     </details>
   );

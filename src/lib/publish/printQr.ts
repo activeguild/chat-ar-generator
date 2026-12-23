@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 const MAX_URL_LENGTH = 300;
 const MIN_PNG_SIZE = 1200;
 /** QR コードの規格が求める余白（マスの数） */
-const QUIET_ZONE = 4;
+export const QUIET_ZONE = 4;
 
 const NOT_HTTPS = 'https:// で始まる URL を入れてください';
 
