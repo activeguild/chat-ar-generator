@@ -26,7 +26,7 @@ const between = (min, max) => min + Math.random() * (max - min);
 /**
  * 押したときの演出を作る。type が none（または設定が無い）ときは null を返す。sceneColors は置いた物の色。
  * 返したもの: object（シーンに足す）、burst(center, color, size, viewer)（弾けさせる。size は物の大きさの倍率、viewer は見る人の位置）、
- * update(dt, facing)（毎フレーム呼ぶ。facing はカメラの向き）
+ * update(dt, facing, viewer)（毎フレーム呼ぶ。facing はカメラの向き）
  */
 export function createTapBurst(THREE, type, sceneColors) {
   const kind = KINDS[type];
@@ -62,11 +62,10 @@ export function createTapBurst(THREE, type, sceneColors) {
   });
   const scenePalette = [...sceneColors.map((hex) => new THREE.Color(hex)), white];
   const dummy = new THREE.Object3D();
-  const eye = new THREE.Vector3();
-  function place(piece, i, facing) {
+  function place(piece, i, facing, viewer) {
     dummy.position.copy(piece.position);
-    // 頭の上の物から落ちてきた粒などが目の前を通っても、画面をふさがないように縮める
-    const size = Math.min(piece.scale, piece.position.distanceTo(eye));
+    // 頭の上の物から落ちてきた粒が目の前を通っても、弾けている間に歩いて粒の中へ入っても、画面をふさがないように縮める
+    const size = Math.min(piece.scale, piece.position.distanceTo(viewer));
     dummy.scale.setScalar(size * Math.min(1, piece.life / piece.span / SHRINK));
     if (confetti) {
       const spin = piece.life * 7;
@@ -76,7 +75,7 @@ export function createTapBurst(THREE, type, sceneColors) {
     mesh.setMatrixAt(i, dummy.matrix);
   }
   pieces.forEach((piece, i) => {
-    place(piece, i, dummy.quaternion);
+    place(piece, i, dummy.quaternion, piece.position);
   });
 
   let next = 0;
@@ -85,7 +84,6 @@ export function createTapBurst(THREE, type, sceneColors) {
   return {
     object: mesh,
     burst(center, color, size, viewer) {
-      eye.copy(viewer);
       const distance = toViewer.copy(viewer).sub(center).length();
       toViewer.normalize();
       const reach = Math.max(1, size, distance / NEAR);
@@ -118,7 +116,7 @@ export function createTapBurst(THREE, type, sceneColors) {
       }
       mesh.instanceColor.needsUpdate = true;
     },
-    update(dt, facing) {
+    update(dt, facing, viewer) {
       let moving = false;
       pieces.forEach((piece, i) => {
         if (piece.life <= 0) return;
@@ -127,7 +125,7 @@ export function createTapBurst(THREE, type, sceneColors) {
         piece.velocity.multiplyScalar(0.15 ** dt);
         piece.velocity.y -= piece.gravity * dt;
         piece.position.addScaledVector(piece.velocity, dt);
-        place(piece, i, facing);
+        place(piece, i, facing, viewer);
       });
       if (moving) mesh.instanceMatrix.needsUpdate = true;
     },

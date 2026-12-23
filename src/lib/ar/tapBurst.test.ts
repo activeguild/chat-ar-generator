@@ -20,6 +20,12 @@ beforeEach(() => {
     get: (target, key: string) =>
       target[key] ?? (key.startsWith('create') ? () => gradient : () => {}),
   });
+  // 散り方は乱数で決まるので、決まった列に差し替える（たまに落ちるテストにしない）
+  let seed = 1;
+  vi.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
 });
 
@@ -47,8 +53,8 @@ function pieces({ object }: Burst): Piece[] {
   }).filter((p) => p.size > 1e-6);
 }
 
-function run(burst: Burst, seconds: number) {
-  for (let t = 0; t < seconds - 1e-9; t += 0.05) burst.update(0.05, facing);
+function run(burst: Burst, seconds: number, viewer = from(5)) {
+  for (let t = 0; t < seconds - 1e-9; t += 0.05) burst.update(0.05, facing, viewer);
 }
 
 const spread = (list: Piece[], center = at(0)) =>
@@ -179,7 +185,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
         const burst = make(type as string);
         burst.burst(at(0), RED, size, viewer);
         for (let t = 0; t < 1.7; t += 0.05) {
-          burst.update(0.05, facing);
+          burst.update(0.05, facing, viewer);
           for (const p of pieces(burst)) {
             const away = Math.hypot(p.x - viewer.x, p.y - viewer.y, p.z - viewer.z);
             widest = Math.max(widest, (p.size * (width as number)) / away);
@@ -192,11 +198,26 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     },
   );
 
+  it('弾けた後に見る人が粒の中へ歩いて入っても、目の前の粒は縮める。離れれば元の大きさに戻す（R5）', () => {
+    const burst = make('hearts');
+    burst.burst(at(0), RED, 1, from(5));
+    run(burst, 0.3);
+    const [first] = pieces(burst);
+    if (!first) throw new Error('粒が出ていない');
+    const sizeFrom = (viewer: unknown) => {
+      burst.update(0, facing, viewer);
+      return pieces(burst)[0]?.size;
+    };
+    const near = new THREE.Vector3(first.x, first.y, first.z + 0.2);
+    expect(sizeFrom(near)).toBeCloseTo(0.2, 5);
+    expect(sizeFrom(from(5))).toBeCloseTo(first.size, 5);
+  });
+
   it('ハート・星は、見る人に正対させる', () => {
     const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1);
     const burst = make('hearts');
     burst.burst(at(0), RED, 1, from(5));
-    burst.update(0.05, turned);
+    burst.update(0.05, turned, from(5));
     const matrix = new THREE.Matrix4();
     burst.object.getMatrixAt(0, matrix);
     const rotation = new THREE.Quaternion();

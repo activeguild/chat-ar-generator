@@ -676,7 +676,10 @@ export function startAr360(THREE, config) {
     g.fillText(text, 128, 50, 230);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    const s = new THREE.Sprite(
+      // 画像の透明な余白は奥行きにも書かない（後ろの粒が、ラベルの縁の外で四角く切れて見える）
+      new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.01 }),
+    );
     s.scale.set(1.3, 0.49, 1);
     return s;
   }
@@ -1916,7 +1919,7 @@ export function startAr360(THREE, config) {
     ambient?.update(dt, camera.position);
     fireworks.update(dt);
     sparks.update(dt);
-    tapBurst?.update(dt, camera.quaternion);
+    tapBurst?.update(dt, camera.quaternion, camera.position);
     if (actx && soundOn) {
       updateListener();
       if (features.spatialAudio) {
