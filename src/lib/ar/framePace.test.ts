@@ -207,6 +207,27 @@ describe('createFramePace（docs/specs/ar360-smooth-on-slow-device.md）', () =>
     expect(changes).toEqual([1.5]);
   });
 
+  it.each([
+    ['写真のプレビューを開いた', false],
+    ['画面が隠れた', true],
+  ])(
+    '始めの値を試している間に%sら、1 に戻し、次に重くなったときに試し直す（決定 7）',
+    (_name, hidden) => {
+      let light = false;
+      const { run, stop, changes } = setup(2, (ratio) => (light ? 0.02 : 0.02 + 0.03 * ratio));
+      while (changes.length < 3) run(0.1);
+      expect(changes).toEqual([1.5, 1, 2]);
+      light = true;
+      if (hidden) stop(20);
+      else run(20, false);
+      run(20);
+      expect(changes).toEqual([1.5, 1, 2, 1]);
+      light = false;
+      run(60);
+      expect(changes).toEqual([1.5, 1, 2, 1, 2, 1]);
+    },
+  );
+
   it('atFull は、始めの値にして呼び、いまの値に戻す（R5）', () => {
     const { pace, run, changes, ratio } = setup(2, (r) => 0.05 + 0.02 * r);
     run(60);

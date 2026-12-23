@@ -60,6 +60,12 @@ export function createFramePace(renderer) {
       if (!watching || gap >= GAP_MS) {
         gaps = [];
         from = Math.max(from, now);
+        if (floorPace !== null) {
+          // 続けて測れなかったので比べられない。いちばん下に戻し、次に間に合わなかったときに試し直す
+          floorPace = null;
+          set(STEPS[STEPS.length - 1]);
+          from = now + SETTLE_MS;
+        }
         return;
       }
       if (now - gap < from) return;
