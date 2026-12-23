@@ -298,6 +298,8 @@ export const Ar360ConfigSchema = z
         tap: z.enum(TAP_BURSTS).optional(),
         // この項目より前に作った設定には無く、ふくらむ（pop）とみなす
         entrance: z.enum(ENTRANCES).optional(),
+        // 見つけるゲームで、書いた順にしか見つからない（docs/specs/find-game-order.md）。無ければどの順でもよい
+        findOrder: z.boolean().optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -392,6 +394,11 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
       'objects: 探す物が 1 つもありません。はずれ（decoy）でない物を 1 つ以上にしてください',
     );
   }
+  if (features.findOrder && hasDecoys(config)) {
+    errors.push(
+      'features.findOrder: はずれのある見つけるゲームでは、見つける順番を決められません。はずれ（decoy）をやめるか、順番（findOrder）を false にしてください',
+    );
+  }
   if (ui.photoCaption && !showsPhoto(ui.photo ?? previous?.ui.photo)) {
     errors.push(
       'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
@@ -403,6 +410,12 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
 /** はずれの物が混ざった見つけるゲームか（見つけるゲームが OFF の間、はずれは効かない） */
 export function hasDecoys({ features, objects }: Ar360Config): boolean {
   return features.findGame && objects.some((o) => o.decoy === true);
+}
+
+/** 決めた順番で見つけるゲームか（見つけるゲームが OFF の間と、編集画面ではずれと両方を選んでいる間は効かない） */
+export function hasFindOrder(config: Ar360Config): boolean {
+  const { findGame, findOrder } = config.features;
+  return findGame && findOrder === true && !hasDecoys(config);
 }
 
 /** 撮影ボタンを出すか（設定に無いのは「出さない」と同じ） */
@@ -444,6 +457,14 @@ function carriedCompletion(previous: Ar360Config, next: Ar360Config): Completion
   return previous.features.completion;
 }
 
+/** 書き忘れた見つける順番を前から引き継ぐか。順番が効かない・断られる書き出し（見つけるゲームが OFF・はずれあり）では引き継がない */
+function carriedFindOrder(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  if (next.features.findOrder !== undefined || !next.features.findGame || hasDecoys(next)) {
+    return undefined;
+  }
+  return previous.features.findOrder;
+}
+
 /**
  * 書き忘れた写真の文字を前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない
  * （文字だけ残すと検証で断られる決まりに反するため）。撮影ボタンも書き忘れていたら、引き継いだ後の場所で見る
@@ -474,7 +495,7 @@ function carriedSky(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・雲・海・街並み・押したときの演出・登場のしかたを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・雲・海・街並み・押したときの演出・登場のしかた・見つける順番を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -498,6 +519,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   if (next.features.entrance === undefined && previous.features.entrance !== undefined) {
     kept = { ...kept, features: { ...kept.features, entrance: previous.features.entrance } };
+  }
+  const findOrder = carriedFindOrder(previous, next);
+  if (findOrder !== undefined) {
+    kept = { ...kept, features: { ...kept.features, findOrder } };
   }
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
@@ -546,6 +571,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const entrance = next.features.entrance === undefined ? previous.features.entrance : undefined;
   const entranceKept = entrance !== undefined && entrance !== 'pop';
   if (entranceKept) kept.push(`features.entrance（${entrance}）`);
+  const findOrderKept = carriedFindOrder(previous, next) === true;
+  if (findOrderKept) kept.push('features.findOrder（true）');
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const dropped =
@@ -573,6 +600,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     tapKept ? '押したときの演出を消すときは features.tap に "none" を書いてください。' : '',
     entranceKept
       ? '登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書いてください。'
+      : '',
+    findOrderKept
+      ? 'どの順でも見つかるように戻すときは features.findOrder に false を書いてください。'
       : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;

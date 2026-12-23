@@ -16,7 +16,7 @@ LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタ�
 
 ### 360 度のプリセット
 値は set_ar_config の preset に入れます。
-preset の無い設定は showcase から始めたものとして扱う。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない。
+preset の無い設定は showcase から始めたものとして扱う。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance・features.findOrder を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない。
 ${presetGuide()}
 
 ### 画像トラッキングのプリセット
@@ -40,6 +40,7 @@ ${imageTrackingPresetGuide()}
    - 体験の機能は最初のカードの答えとプリセットで決め、聞き直さない。体験の目的に合わせて足す・外すほうがよいときだけ提案する
    - 見つけるゲームが ON なら、全部見つけた後に伝えたいこと（景品の受け取り方・お礼など）があるかを聞き、あればクリアのメッセージ（features.completion）を提案する。景品・クーポンの中身や受け取り方は、ユーザーが話したことだけを書き、作らない。カードには「もう一度遊ぶ」のボタンがいつも付き、最初から遊び直せる（店頭・イベントで順に遊ぶ、子どもが繰り返すなどの体験に向く。設定では消せない）。もう一度遊べるようにしてほしいと頼まれたら、クリアのメッセージのある設定で set_ar_config を呼んで書き出し直してから、付いていることを伝える（前に書き出したページには、書き出し直すまで付かないため）
    - 見つけるゲームには、はずれの物を混ぜられる（クイズ・「本物を探せ」・仲間はずれ探しなど、選んで当てる体験に向く。ただ集めるだけの宝探しでは勧めなくてよい）。オブジェクトの decoy を true にすると「はずれ」になる。押すと首を振って × が付き、見つけた数には入らない。探す物を全部見つけるとクリアになる。何を探すか（お題）を LP の文に書く（例「冬の食べ物を 3 つ探そう」。はずれがどれかは書かない）。はずれがあると、押した物だけが答えになり、見つめる・歩いて近づくでは見つからない。照準は出ない。探す物を 1 つ以上残す。手前の物に隠れた物は押せないので、同じ方角に重ねて置かない。減点・制限時間・問題を続けて出すことはできない。はずれのままにする物には毎回書く（省くと探す物に戻る）
+   - 見つけるゲームは、決めた順番で進められる（会社の歩み・作り方の手順・見どころ巡り・謎解きなど、順を追って見てほしい体験に向く。自由に探し回る宝探しでは勧めなくてよい）。features.findOrder を true にすると、objects に書いた順にしか見つからない。ラベルの頭に「1. 」からの番号が自動で付くので、label には番号を書かない。先の番号の物を押すと、首を振って次に見つける物を案内する。見つけた数を出すと「次は 2. 展示室」のように次の物も出るので、一緒に勧める。順番を変えるときは objects の並びを変える（並べ方が manual でなければ置く場所も変わる）。はずれ（decoy）とは一緒に使えない。見つけるゲームを OFF にした・はずれを混ぜた書き出しでは順番が消えるので、戻すときは true を書く。次の物を、前の物を見つけるまで隠すことはできない
    - LP（開始画面）のデザイン（どの部品をどの順に置くか・文言・背景・配色・書体・ボタンの形）
    - 体験中の画面に出す部品と場所（方角の目盛り・背景の切り替え・音のボタン・正面をそろえるボタン・見つけた数・照準・撮影ボタン）。体験に要るものだけ出す。撮影ボタン（ui.photo）は、記念に残したい・SNS で広めたい・お祝いなど、写真を撮りたくなる体験のときに提案する
    - 撮影ボタンを出すときは、写真の文字（ui.photoCaption。30 文字まで・改行なし）を入れるかも聞く。撮った写真の下に帯が付き、イベント名・店名・ハッシュタグなどが入るので、SNS に載ったときに何の体験か分かる。帯は LP の開始ボタンの 2 色と LP の書体になり、別には選べない。文字はユーザーが話したものだけを書き、名前やハッシュタグを作らない

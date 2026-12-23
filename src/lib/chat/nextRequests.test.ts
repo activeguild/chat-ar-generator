@@ -101,6 +101,18 @@ describe('nextRequests（360 度）', () => {
       label: 'はずれの物を混ぜる',
       text: '見つけるゲームに、はずれの物も混ぜてください。',
     });
+    expect(nextRequests({ ...full, objects })[1]).toEqual({
+      label: '番号の順に見つけてもらう',
+      text: '見つけるゲームで、番号の順に見つけてもらうようにしてください。順番は、',
+    });
+    const ordered = { ...full, objects, features: { ...full.features, findOrder: true } };
+    expect(labels(ordered)).toEqual(['色や雰囲気を変える']);
+    // はずれと順番は一緒に使えない
+    expect(labels(full)).not.toContain('番号の順に見つけてもらう');
+    expect(labels({ ...full, objects: objects.slice(0, 1) })).not.toContain(
+      '番号の順に見つけてもらう',
+    );
+    expect(labels({ ...full, objects: objects.slice(0, 2) })).toContain('番号の順に見つけてもらう');
     const off = { ...full, objects, features: { ...full.features, findGame: false } };
     expect(labels(off)).toEqual(['見つけるゲームにする', '色や雰囲気を変える']);
   });
@@ -125,7 +137,7 @@ describe('nextRequests（360 度）', () => {
       'ロゴを入れる',
       '記念写真を撮れるようにする',
       'はずれの物を混ぜる',
-      '友だちに送るボタンを付ける',
+      '番号の順に見つけてもらう',
     ]);
   });
 });
