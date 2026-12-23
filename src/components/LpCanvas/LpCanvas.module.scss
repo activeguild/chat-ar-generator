@@ -59,7 +59,6 @@
   margin: 0 auto;
   overflow: hidden;
   border-radius: rem($radius-card);
-  background: $color-black;
 
   // 枠線を border で付けると、中のページの幅がその分だけ狭くなる
   &::after {
