@@ -61,8 +61,8 @@ const SORTED_POINTS = ['hearts', 'bubbles', 'notes', 'stars'];
 const TWINKLE = { sparkle: 0.25, stars: 0.45 };
 const TWINKLE_BY_ALPHA = ['stars'];
 
-// ランタンは大きいので、近すぎて景色とオブジェクトをふさがないよう、ほかより離して置く
-const LANTERN_INNER = 3.5;
+// ランタンは大きいので、近すぎて景色とオブジェクトをふさがないよう、横に揺れても 3.5 m より近くに来ない所に置く
+const LANTERN_INNER = 4;
 const LANTERN_FADE = 0.8; // 上下の端で大きさを変える高さ（m）
 const LANTERN_DIM = 0.8; // 揺らぎのいちばん暗いときの明るさ
 const LANTERN_HALO = 0.95; // にじみの直径（m）

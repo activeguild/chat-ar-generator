@@ -86,14 +86,14 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     expect(lanterns(ambient)).toHaveLength(count);
   });
 
-  it('体験する人から 3.5〜12 m（横の揺れ 0.35 m を除く）に置き、いつもほぼ上を向く（R2・決定 4）', () => {
+  it('体験する人から 3.5〜12 m（外側は横の揺れの分だけ越える）に置き、いつもほぼ上を向く（R2・決定 4）', () => {
     const ambient = build('many');
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 4000; i++) {
       ambient.update(0.05, undefined);
-      if (i % 40 !== 0) continue;
+      if (i % 20 !== 0) continue;
       for (const { x, z, up } of lanterns(ambient)) {
         const far = Math.hypot(x, z);
-        expect(far).toBeGreaterThan(3.5 - 0.5);
+        expect(far).toBeGreaterThanOrEqual(3.5);
         expect(far).toBeLessThan(12 + 0.5);
         expect(up).toBeGreaterThan(0.98);
       }
@@ -127,27 +127,54 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     }
   });
 
-  it('明るさは 8 割〜元の色の間で揺らぎ、1 往復に 3 秒以上かける（R3・決定 6）', () => {
+  it('明るさは 8 割〜元の色の間で揺らぎ、どのランタンも 1 往復に 3 秒以上かける（R3・決定 6）', () => {
     const ambient = build('few');
     const body = ambient.object.children[0] as unknown as {
       instanceColor: { array: Float32Array };
     };
-    const series: number[] = [];
+    const series: number[][] = Array.from({ length: 24 }, () => []);
     for (let i = 0; i < 400; i++) {
       ambient.update(0.05, undefined);
-      for (const v of body.instanceColor.array) {
-        expect(v).toBeGreaterThan(0.799);
-        expect(v).toBeLessThan(1.001);
+      for (const [k, values] of series.entries()) {
+        values.push(body.instanceColor.array[k * 3] as number);
       }
-      series.push(body.instanceColor.array[0] as number);
     }
-    const peaks = series.flatMap((v, i) =>
-      i > 0 && v > (series[i - 1] as number) && v >= (series[i + 1] ?? 2) ? [i * 0.05] : [],
-    );
-    expect(peaks.length).toBeGreaterThan(1);
-    for (let i = 1; i < peaks.length; i++) {
-      expect((peaks[i] as number) - (peaks[i - 1] as number)).toBeGreaterThan(2.9);
+    for (const values of series) {
+      expect(Math.min(...values)).toBeGreaterThan(0.799);
+      expect(Math.min(...values)).toBeLessThan(0.81);
+      expect(Math.max(...values)).toBeGreaterThan(0.99);
+      expect(Math.max(...values)).toBeLessThan(1.001);
+      const peaks = values.flatMap((v, i) =>
+        i > 0 && v > (values[i - 1] as number) && v >= (values[i + 1] ?? 2) ? [i * 0.05] : [],
+      );
+      expect(peaks.length).toBeGreaterThan(1);
+      for (let i = 1; i < peaks.length; i++) {
+        expect((peaks[i] as number) - (peaks[i - 1] as number)).toBeGreaterThan(2.9);
+      }
     }
+  });
+
+  it('高さ 0.65 m・幅 0.5 m の形で、側面は口に近い下ほど明るい（R3・決定 2）', () => {
+    const { geometry } = build('few').object.children[0] as unknown as Drawn;
+    const at = geometry.getAttribute('position').array;
+    const tint = geometry.getAttribute('color').array;
+    const points = Array.from({ length: at.length / 3 }, (_, i) => ({
+      r: Math.hypot(at[i * 3] as number, at[i * 3 + 2] as number),
+      y: at[i * 3 + 1] as number,
+      light: tint[i * 3] as number,
+    }));
+    const ys = points.map((p) => p.y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(0.65, 2);
+    expect(Math.max(...points.map((p) => p.r)) * 2).toBeCloseTo(0.5, 2);
+    // 口の縁（暗い輪）より上の側面を、下から順に見る
+    const side = points.filter((p) => p.y > -0.31 && p.r > 0.175).sort((a, b) => a.y - b.y);
+    const top = points.filter((p) => p.y > 0.3);
+    for (let i = 1; i < side.length; i++) {
+      expect((side[i] as { light: number }).light).toBeLessThanOrEqual(
+        (side[i - 1] as { light: number }).light,
+      );
+    }
+    for (const p of top) expect(p.light).toBeLessThan((side.at(-1) as { light: number }).light);
   });
 
   it('色は順に割り当て、本体とにじみが同じ色になる（R1）', () => {
@@ -215,10 +242,16 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     const body = ambient.object.children[0] as unknown as {
       instanceColor: { array: Float32Array };
     };
+    const halo = ambient.object.children[1] as unknown as Drawn;
+    const shown = () => [
+      ...body.instanceColor.array,
+      ...halo.geometry.getAttribute('position').array,
+      ...halo.geometry.getAttribute('color').array,
+    ];
     ambient.update(0, undefined);
-    const placed = [...body.instanceColor.array];
+    const placed = shown();
     for (let i = 0; i < 40; i++) ambient.update(0.05, undefined);
-    expect([...body.instanceColor.array]).toEqual(placed);
+    expect(shown()).toEqual(placed);
   });
 
   it('体験する人に付いて動き、片付けると形・材質・絵を捨てる', () => {
@@ -236,7 +269,26 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
       child.geometry.addEventListener('dispose', () => disposed.push(`形${i}`));
       child.material.addEventListener('dispose', () => disposed.push(`材質${i}`));
     }
+    const { map } = (ambient.object.children[1] as unknown as { material: { map: never } })
+      .material;
+    (map as { addEventListener: (t: string, f: () => void) => void }).addEventListener(
+      'dispose',
+      () => disposed.push('絵'),
+    );
     ambient.dispose();
-    expect(disposed.sort()).toEqual(['形0', '形1', '材質0', '材質1'].sort());
+    expect(disposed.sort()).toEqual(['形0', '形1', '材質0', '材質1', '絵'].sort());
   });
+});
+
+it.each(['snow', 'hearts', 'stars'])('ほかの種類 %s は、2〜12 m に置いたまま', (type) => {
+  const ambient = create(type, false);
+  for (let i = 0; i < 100; i++) ambient.update(0.05, undefined);
+  const at = positions(ambient.object);
+  const far = Array.from({ length: at.length / 3 }, (_, i) =>
+    Math.hypot(at[i * 3] as number, at[i * 3 + 2] as number),
+  );
+  // 揺れの分（最大で 0.3 m × √2）だけは越える
+  expect(Math.min(...far)).toBeGreaterThan(2 - 0.45);
+  expect(Math.min(...far)).toBeLessThan(3.5);
+  expect(Math.max(...far)).toBeLessThan(12 + 0.45);
 });
