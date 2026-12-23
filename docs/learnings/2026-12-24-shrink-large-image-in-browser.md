@@ -2,7 +2,7 @@
 
 ## 起きたこと
 
-- 2026-12-24 アップロードした 360 度画像の粗い画像を作る場所を決めるため、`jpeg-js` で読む時間を計った。6144×3072 画素で 2.6 秒かかり、受け付ける上限の 8192×4096 画素では `maxMemoryUsageInMB limit exceeded` で失敗した。同じ画像を Chromium の `createImageBitmap` と canvas で縮めると 0.5 秒だった（activeguild/chat-ar-generator の「アップロードした 360 度画像の粗い画像」の PR）
+- 2026-12-24 アップロードした 360 度画像の粗い画像を作る場所を決めるため、`jpeg-js` で読む時間を計った。6144×3072 画素で 2.6 秒かかり、受け付ける上限の 8192×4096 画素では `maxMemoryUsageInMB limit exceeded` で失敗した。同じ画像を Chromium の `createImageBitmap` と canvas で縮めると 0.5 秒だった（activeguild/chat-ar-generator#156）
 
 ## 原因
 
