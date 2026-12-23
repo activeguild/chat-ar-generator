@@ -38,7 +38,17 @@ describe('projects API', () => {
     const created = vi.mocked(fetch);
     await expect(createProject()).resolves.toEqual(project);
     expect(created.mock.calls[0]?.[0]).toBe('/api/projects');
-    expect(created.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(created.mock.calls[0]?.[1]).toMatchObject({ method: 'POST' });
+    expect(created.mock.calls[0]?.[1]?.body).toBeUndefined();
+
+    const fromExample = stubFetch(Response.json({ project }));
+    await expect(createProject('starHunt')).resolves.toEqual(project);
+    expect(fromExample.mock.calls[0]?.[0]).toBe('/api/projects');
+    expect(fromExample.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"example":"starHunt"}',
+    });
 
     const get = stubFetch(Response.json({ project }));
     await expect(fetchProject('p1')).resolves.toEqual(project);

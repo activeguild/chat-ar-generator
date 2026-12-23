@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { parseEditRequest, parseMessageRequest } from './requests';
+import { parseCreateRequest, parseEditRequest, parseMessageRequest } from './requests';
+
+describe('parseCreateRequest', () => {
+  it('例の id だけを受け付ける', () => {
+    expect(parseCreateRequest({ example: 'starHunt' })).toEqual({ example: 'starHunt' });
+    for (const value of [null, {}, { example: 'none' }, { example: 'starHunt', extra: 1 }, 'a']) {
+      expect(parseCreateRequest(value)).toBeNull();
+    }
+  });
+});
 
 describe('parseMessageRequest', () => {
   it('開始・再送・書き込み・回答を受け付ける', () => {

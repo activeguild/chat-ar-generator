@@ -10,6 +10,7 @@ import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { mp3File, mp4File, pngImage } from '../../../test/mediaFiles';
 import type { Ar360Config } from '../ar360/config';
+import { exampleConfig } from '../ar360/examples';
 import { UPLOAD_LIMITS } from '../ar360/images';
 import type { AgentDeps } from '../chat/agent';
 import { BAD_QUESTION } from '../chat/tools';
@@ -117,6 +118,7 @@ describe('projectService', () => {
       backend: 'api',
       waiting: false,
       blockedReason: null,
+      awaitingStart: true,
     });
     expect(created).not.toHaveProperty('history');
     expect(await service.list()).toEqual([
@@ -136,6 +138,33 @@ describe('projectService', () => {
     expect(await service.upload('00000000-0000-4000-8000-000000000000', png(2, 1))).toEqual(
       missing,
     );
+  });
+
+  it('例から作ると、Claude を呼ばずに書き出し、開始の前の状態で返す', async () => {
+    const created = await service.create('ourStory');
+    const config = exampleConfig('ourStory');
+    expect(created).toMatchObject({
+      title: 'わたしたちの歩み',
+      config,
+      publishedVersion: 1,
+      timeline: [{ kind: 'user', text: '例「わたしたちの歩み」から始めます' }],
+      awaitingStart: true,
+    });
+    expect(createMessage).not.toHaveBeenCalled();
+    const html = await readFile(join(service.outputDir(created.id), 'index.html'), 'utf8');
+    expect(html).toContain('わたしたちの歩み');
+    expect(await service.get(created.id)).toEqual({ ok: true, value: created });
+
+    const sent = await service.send(created.id, { kind: 'start' });
+    expect(sent).toMatchObject({ ok: true, value: { awaitingStart: false, publishedVersion: 1 } });
+    expect(createMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('例の書き出しに失敗したら、作りかけのプロジェクトを残さない', async () => {
+    // output をファイルにして、書き出し先のフォルダを作れなくする
+    await writeFile(join(root, 'output'), '');
+    await expect(service.create('ourStory')).rejects.toThrow();
+    expect(await service.list()).toEqual([]);
   });
 
   it('会話を進めて保存する', async () => {
