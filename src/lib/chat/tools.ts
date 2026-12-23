@@ -16,6 +16,7 @@ import { SCENE_IDS } from '../ar360/scenes';
 import {
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
+  INFO_DESCRIPTION,
   ORBITS,
   PART_TYPES,
   SHOW_ON_PC_DESCRIPTION,
@@ -602,6 +603,12 @@ export const TOOLS: BetaTool[] = [
               media: { type: 'string', enum: ['image', 'greenScreen'] },
               lines: { type: 'array', items: { type: 'string' } },
               voice: { type: 'string', pattern: '^audio-[1-9][0-9]*\\.mp3$' },
+              info: {
+                type: ['object', 'null'],
+                description: INFO_DESCRIPTION,
+                properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                required: ['heading', 'text'],
+              },
               ...PLACEMENT_PROPERTIES,
             },
             required: ['type', ...PLACEMENT_REQUIRED],

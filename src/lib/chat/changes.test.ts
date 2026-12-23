@@ -434,6 +434,7 @@ describe('changeSummary（画像トラッキング）', () => {
     ['素材', { type: 'character' }, { voice: 'audio-1.mp3' }],
     ['動き', { type: 'image' }, { orbit: 'slow' }],
     ['動き', { type: 'video', loop: false }, { loop: true }],
+    ['説明', { type: 'image' }, { info: { heading: 'りんご', text: '' } }],
   ])('%s: %j に %j', (name, part, patch) => {
     const before = { ...place, ...part };
     expect(changeSummary(withPart(before), withPart({ ...before, ...patch }))).toEqual([

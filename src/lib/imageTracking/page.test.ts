@@ -130,6 +130,21 @@ describe('renderImageTrackingPage', () => {
     expect(share?.textContent).toBe('教える');
   });
 
+  it('使い方の部品に、説明のある物があるときだけ、押せることを足す（part-tap-info.md の R8）', () => {
+    const blocks: ImageTrackingConfig['lp']['blocks'] = [...itConfig.lp.blocks, { type: 'howTo' }];
+    const howTo = (info?: { heading: string; text: string }) => {
+      const at = { x: 0, y: 0, z: 0, size: 1, tilt: 0, appear: 'fade' } as const;
+      const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false } as const;
+      const parts = [...itConfig.parts, { ...heart, ...at, ...(info && { info }) }];
+      const config = { ...itConfig, parts, lp: { ...itConfig.lp, blocks } };
+      return parse(renderImageTrackingPage(config)).querySelector('#start .small')?.textContent;
+    };
+    expect(howTo()).toBe(IMAGE_TRACKING_HOW_TO);
+    expect(howTo({ heading: 'りんご', text: '' })).toBe(
+      `${IMAGE_TRACKING_HOW_TO}「＋」の付いた物を押すと、説明が出ます。`,
+    );
+  });
+
   it('使い方の部品には画像トラッキングの使い方を出す', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,

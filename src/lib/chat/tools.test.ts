@@ -53,6 +53,24 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('画像トラッキングの進め方と部品の説明に、押すと出る説明の付け方・やめ方・書く内容の決まりを含む（part-tap-info.md の R10）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+      SYSTEM_PROMPT.indexOf('## 種類を変えるとき'),
+    );
+    expect(section).toContain('info（{ heading, text }）');
+    expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
+    expect(section).toContain('やめるときは info に null を書く');
+    const tool = TOOLS.find((t) => t.name === SET_IMAGE_TRACKING_CONFIG);
+    const schema = tool?.input_schema as unknown as {
+      properties: { parts: { items: { properties: Record<string, unknown> } } };
+    };
+    expect(schema.properties.parts.items.properties.info).toMatchObject({
+      type: ['object', 'null'],
+      required: ['heading', 'text'],
+    });
+  });
+
   it('360 度の進め方に、周りを回る動きの意味・重なりの注意・毎回書くことを含む', () => {
     // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
     const section = SYSTEM_PROMPT.slice(

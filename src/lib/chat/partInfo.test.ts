@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import type { ImageTrackingPart } from '../imageTracking/config';
+import { keepPartInfo } from './partInfo';
+
+const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+const apple = { heading: 'りんご', text: '長野県産' };
+const pear = { heading: 'なし', text: '' };
+const heart = (patch: object = {}): ImageTrackingPart =>
+  ({
+    type: 'shape',
+    shape: 'heart',
+    color: '#FF0000',
+    spin: false,
+    ...at,
+    ...patch,
+  }) as ImageTrackingPart;
+const star = (patch: object = {}) => heart({ shape: 'star', ...patch });
+const text = (patch: object = {}): ImageTrackingPart =>
+  ({ type: 'text', text: 'A', color: '#FFFFFF', ...at, ...patch }) as ImageTrackingPart;
+const image = (patch: object = {}): ImageTrackingPart =>
+  ({ type: 'image', file: 'image-2.png', ...at, ...patch }) as ImageTrackingPart;
+const link = { type: 'link', label: '買う' } as ImageTrackingPart;
+
+const KEPT = (names: string) =>
+  `parts の info は書かれていなかったので、前の説明を残しました（${names}）。やめるときは、その部品の info に null を書いてください。`;
+const LOST = (names: string) =>
+  `前の説明（${names}）は、どの部品のものか決められないので外れました。残すときは、その部品に info を書いて、もう一度書き出してください。`;
+
+describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R10）', () => {
+  it('前の設定が無い・前に説明が無いときは、そのまま返す', () => {
+    const next = [heart({ info: apple }), text()];
+    expect(keepPartInfo(null, next)).toEqual({ parts: next, notice: '' });
+    expect(keepPartInfo([heart(), link], next)).toEqual({ parts: next, notice: '' });
+  });
+
+  it('null を書いた部品は、説明の項目ごと消す。前の説明は戻さない', () => {
+    expect(keepPartInfo(null, [heart({ info: null })])).toEqual({ parts: [heart()], notice: '' });
+    expect(keepPartInfo([heart({ info: apple })], [heart({ info: null })])).toEqual({
+      parts: [heart()],
+      notice: '',
+    });
+  });
+
+  it.each([
+    ['3D の形', heart],
+    ['文字', text],
+    ['画像', image],
+  ])('%s: 色や大きさだけを変えた同じ部品には、前の説明を残す', (_, make) => {
+    const { parts, notice } = keepPartInfo([make({ info: apple })], [make({ size: 1 })]);
+    expect(parts).toEqual([make({ size: 1, info: apple })]);
+    expect(notice).toBe(KEPT('りんご'));
+  });
+
+  it('部品の中身（形・文・画像）を変えても、同じ種類が同じ場所にあれば残す', () => {
+    expect(keepPartInfo([heart({ info: apple, x: 1 })], [star({ x: 1 })]).parts).toEqual([
+      star({ x: 1, info: apple }),
+    ]);
+  });
+
+  it('同じ部品が 2 つあるときは、場所の同じものどうしを組にする', () => {
+    const { parts, notice } = keepPartInfo(
+      [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
+      [heart({ x: 1 }), heart({ x: 0 })],
+    );
+    expect(parts).toEqual([heart({ x: 1, info: pear }), heart({ x: 0, info: apple })]);
+    expect(notice).toBe(KEPT('りんご・なし'));
+  });
+
+  it('全部の場所を動かしても、同じ部品の数が同じなら、並びの順に組にする', () => {
+    const { parts } = keepPartInfo(
+      [heart({ x: 0, info: apple }), link, heart({ x: 1, info: pear })],
+      [heart({ x: 0.2 }), heart({ x: 0.8 }), link],
+    );
+    expect(parts).toEqual([heart({ x: 0.2, info: apple }), heart({ x: 0.8, info: pear }), link]);
+  });
+
+  it('片方だけに説明がある同じ部品を動かしても、説明の無かったほうには付けない', () => {
+    const { parts } = keepPartInfo(
+      [heart({ x: 0 }), heart({ x: 1, info: pear })],
+      [heart({ x: 0.2 }), heart({ x: 0.8 })],
+    );
+    expect(parts).toEqual([heart({ x: 0.2 }), heart({ x: 0.8, info: pear })]);
+  });
+
+  it('同じ部品の数が変わり、場所も違うときは、付けずに外れたことを知らせる', () => {
+    const { parts, notice } = keepPartInfo(
+      [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
+      [heart({ x: 0.5 })],
+    );
+    expect(parts).toEqual([heart({ x: 0.5 })]);
+    expect(notice).toBe(LOST('りんご・なし'));
+  });
+
+  it('部品ごと消したとき・別の部品に写したときは、知らせない', () => {
+    expect(keepPartInfo([heart({ info: apple })], [text()])).toEqual({
+      parts: [text()],
+      notice: '',
+    });
+    const moved = [star({ x: 1, info: apple }), heart()];
+    expect(keepPartInfo([heart({ info: apple })], moved)).toEqual({ parts: moved, notice: '' });
+  });
+
+  it('書かれた説明は、そのまま使う', () => {
+    const next = [heart({ info: pear })];
+    expect(keepPartInfo([heart({ info: apple })], next)).toEqual({ parts: next, notice: '' });
+  });
+});
