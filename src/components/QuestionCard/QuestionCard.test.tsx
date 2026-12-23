@@ -102,6 +102,17 @@ describe('QuestionCard', () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
+  it('景色を選ぶ質問も描き、回答を渡す（scene-choice-samples.md）', async () => {
+    const onAnswer = vi.fn();
+    const scenes = { ...question, options: [{ label: '昼の海辺', value: 'beach-day' }] };
+    const { container } = render(
+      <QuestionCard question={scenes} disabled={false} onAnswer={onAnswer} />,
+    );
+    expect(container.querySelector('[data-surface="q-toolu_1"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '送信' }));
+    await vi.waitFor(() => expect(onAnswer).toHaveBeenCalledTimes(1));
+  });
+
   it('返答待ちのあいだは操作できず、送信しても渡さない', async () => {
     const onAnswer = vi.fn();
     const { rerender } = render(<QuestionCard question={question} disabled onAnswer={onAnswer} />);

@@ -205,7 +205,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -627,8 +627,9 @@ export const QuestionInput = z.object({
     .describe(PART_DESCRIPTIONS.questions),
 });
 
-const answerable = (q: Pick<QuestionPart, 'options' | 'allowText'>) =>
-  q.options.length > 0 || q.allowText;
+// 値が重なると、どれを選んだのか分からない（片方を押すと両方が選ばれ、先の選択肢の文が答えになる）
+const answerable = ({ options, allowText }: Pick<QuestionPart, 'options' | 'allowText'>) =>
+  (options.length > 0 || allowText) && new Set(options.map((o) => o.value)).size === options.length;
 
 /**
  * ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く）。

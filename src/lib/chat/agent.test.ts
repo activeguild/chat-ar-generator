@@ -330,6 +330,23 @@ describe('runTurn', () => {
     expect(result.typedTexts).toEqual(['星も']);
   });
 
+  it('景色の見本を選んだ回答には、Claude にだけ景色の id を添える（scene-choice-samples.md の R7）', async () => {
+    const { deps: d, calls } = deps([message([text('夕焼けの海辺にしました')])]);
+    const record = questionedProject();
+    const options = [{ label: '海辺：明るい', value: 'beach-sunset' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['beach-sunset'], text: '' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '海辺：明るい\\n（選んだ見本の景色の id: beach-sunset。',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: '海辺：明るい' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '海辺：明るい' });
+  });
+
   it('まとめた質問への回答は、質問ごとの「見出し: 答え」の行で返す', async () => {
     const bundle: Question = {
       id: 'toolu_q',
@@ -1367,7 +1384,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       },
       {
         type: 'tool_result',

@@ -476,7 +476,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       isError: true,
       stop: false,
     });
@@ -512,6 +512,27 @@ describe('runClaudeCodeTurn', () => {
       { kind: 'question', question, answer: '夜' },
       { kind: 'user', text: '夜' },
       { kind: 'assistant', text: HIDDEN_REPLY },
+    ]);
+  });
+
+  it('景色の見本を選んだ回答には、Claude にだけ景色の id を添える（scene-choice-samples.md の R7）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('夕焼けの海辺にしました'), success));
+    const scenes = { ...question, options: [{ label: '海辺：明るい', value: 'beach-sunset' }] };
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: scenes,
+        timeline: [{ kind: 'question', question: scenes, answer: null }],
+      },
+      { kind: 'answer', questionId: 'q1', choices: ['beach-sunset'], text: '' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toContain(
+      '質問「時間帯は？」への回答: 海辺：明るい\n（選んだ見本の景色の id: beach-sunset。',
+    );
+    expect(result.timeline.slice(0, 2)).toEqual([
+      { kind: 'question', question: scenes, answer: '海辺：明るい' },
+      { kind: 'user', text: '海辺：明るい' },
     ]);
   });
 

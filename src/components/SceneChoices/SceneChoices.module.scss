@@ -1,0 +1,60 @@
+@use "../../styles/variables" as *;
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(rem(120px), 1fr));
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+  width: 100%;
+  height: 100%;
+  padding: rem($spacing-xs);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-black;
+  font-family: inherit;
+  font-size: rem($font-size-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    box-shadow: 0 0 0 1px $color-primary;
+    color: $color-primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-black;
+    outline-offset: 2px;
+  }
+}
+
+// 文の長さが違っても見本の上端をそろえ、見本の無い選択肢の文だけを縦の中央に置く
+.choice > :only-child {
+  margin-block: auto;
+}
+
+// 付ける条件は QuestionCard のチップと同じ（タップの後と、返答待ち（inert）の間に hover の色を残さない）
+@media (hover: hover) {
+  .choice:not([aria-pressed="true"]):not([inert] *):hover {
+    border-color: $color-primary;
+    background: $color-gray-100;
+  }
+}
+
+.sample {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-radius: rem($spacing-xs);
+}

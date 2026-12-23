@@ -25,6 +25,10 @@ const MOOD = {
   label: '色や雰囲気を変える',
   text: '全体の色や雰囲気を変えたいです。案をいくつか出してください。',
 };
+const SCENE = {
+  label: '背景の景色を選び直す',
+  text: '背景の景色を変えたいです。合う景色の候補を見せてください。',
+};
 const LP_ENTRANCE = {
   label: '開始画面に動きを付ける',
   text: '開始画面の文や画像が、順番に現れる動きを付けてください。',
@@ -88,6 +92,7 @@ function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
     [tap === undefined || tap === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
     [!objects.some((o) => o.glow), GLOW],
+    [true, SCENE],
   ];
 }
 
