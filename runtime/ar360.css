@@ -91,6 +91,8 @@ canvas#gl {
   /* 目盛りと同じ領域に置いたときも、横に並べず次の行に出す */
   flex-basis: 100%;
   text-align: center;
+  /* 見つける順番があるときは、次に探す物を 2 行目に出す */
+  white-space: pre-line;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--paper);

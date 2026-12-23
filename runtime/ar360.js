@@ -84,6 +84,26 @@ export function missShake(seconds, distance) {
   return width * (1 - seconds / MISS_SECONDS) * Math.sin((seconds / MISS_SECONDS) * Math.PI * 6);
 }
 
+// 見つける順番（docs/specs/find-game-order.md）
+/** 番号を付けたラベル。index は設定に書いた順（0 から） */
+export function orderedLabel(label, index) {
+  return label ? `${index + 1}. ${label}` : `${index + 1}`;
+}
+
+/** 次に見つける物。全部見つけていれば null */
+export function nextInOrder(items) {
+  return items.find((o) => !o.found) ?? null;
+}
+
+/** 見つけた数の表示。next は次に見つける物（順番が無い・全部見つけたなら null）。始めの表示は page.ts の firstCount */
+export function countText(found, total, next) {
+  const count = `見つけた ${found} / ${total}`;
+  return next ? `${count}\n次は ${next.labelText}` : count;
+}
+
+// まだ順番の来ていない物を押したときの案内を出しておく長さ（ミリ秒）
+const ORDER_GUIDE_MS = 3000;
+
 const TOUCH_PX = 24;
 /**
  * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか見つける方法が無い物は、
@@ -681,6 +701,14 @@ export function hasWalkedUp(object, viewer, startDist) {
   return d < NEAR_FOUND && d < startDist - APPROACH;
 }
 
+/**
+ * 「歩いて近づく」で、いま見つけたことにするか。順番があるときは、順番が来てから近づいた物だけにする
+ * （前の物を見つけた所が次の物のそばだと、触らないうちに次々と見つかって、順に見てもらえない）
+ */
+export function walkFinds({ near, wasNear, ordered, isNext }) {
+  return near && (!ordered || (isNext && !wasNear));
+}
+
 /** 3D を準備できないとき、LP の開始ボタンの下に理由を出す（docs/specs/ar360-unsupported-device.md） */
 function showUnsupported(button) {
   const guide = document.createElement('p');
@@ -703,6 +731,8 @@ export function startAr360(THREE, config) {
   const isDecoy = (spec) => features.findGame && spec.decoy === true;
   const tapOnly = config.objects.some(isDecoy);
   const total = config.objects.filter((spec) => !isDecoy(spec)).length;
+  // 編集画面では、はずれと順番の両方を選んだ（確定できない）設定も映す。順番は付けない
+  const ordered = features.findGame && features.findOrder === true && !tapOnly;
   // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
   const editor = config.editor ?? null;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
@@ -900,7 +930,8 @@ export function startAr360(THREE, config) {
       const halo = glow ? glowHalo(THREE, spec.color, place.scale) : null;
       if (halo) holder.add(halo);
       const labelY = 0.5 + 0.5 * place.scale;
-      const label = spec.label ? makeLabel(spec.label) : null;
+      const labelText = ordered ? orderedLabel(spec.label, i) : spec.label;
+      const label = labelText ? makeLabel(labelText) : null;
       if (label) {
         label.position.y = labelY;
         holder.add(label);
@@ -922,7 +953,7 @@ export function startAr360(THREE, config) {
         missT: null, // 首を振り始めてからの秒。振っていなければ null
         halo,
         label,
-        labelText: spec.label,
+        labelText,
         labelY,
         phase: motionPhase(motion, i, config.objects.length),
         motion: reduceMotion ? 'still' : motion,
@@ -945,6 +976,7 @@ export function startAr360(THREE, config) {
         bounce: 0,
         found: false,
         startDist: place.distance,
+        near: false, // 前のコマで、歩いて近づいた所にいたか
         freq: SCALE[i % SCALE.length],
         nextChime: firstChime(i),
         panner: null,
@@ -958,7 +990,10 @@ export function startAr360(THREE, config) {
   // センサー・カメラを使えないときの案内（R14）。使えるようになった方だけを消す
   let cameraGuide = '';
   let sensorGuide = '';
-  const guideText = () => [cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+  let orderGuide = ''; // まだ順番の来ていない物を押したときの案内
+  // 押したことへの答えなので、出している間はほかの案内と並べない
+  const guideText = () =>
+    orderGuide || [cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
   function showGuide() {
     note.textContent = guideText();
   }
@@ -1561,6 +1596,10 @@ export function startAr360(THREE, config) {
       markMissed(o);
       return;
     }
+    if (!isTurn(o)) {
+      showTurn(o);
+      return;
+    }
     o.spin = 10;
     o.bounce = 1;
     // 見つけたときは markFound が弾けさせるので、重ねて出さない
@@ -1590,7 +1629,27 @@ export function startAr360(THREE, config) {
   }
   function showCount() {
     const count = $('count');
-    if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
+    if (count) count.textContent = countText(foundCount, total, nextItem());
+  }
+  // 次に見つける物。順番が無い・全部見つけたなら null
+  const nextItem = () => (ordered ? nextInOrder(items) : null);
+  /** いま見つけてよい物か（見つけ終えた物は、押すといままでどおり回って弾むので含む） */
+  const isTurn = (o) => !ordered || o.found || o === nextItem();
+  let orderGuideTimer = null;
+  function setOrderGuide(text) {
+    clearTimeout(orderGuideTimer);
+    if (orderGuide === text) return;
+    orderGuide = text;
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (text === '' && note.textContent === PHOTO_FAILED) return;
+    showGuide();
+  }
+  // まだ順番の来ていない物を押した。はずれと違い、後で見つけられるので × は付けない
+  function showTurn(o) {
+    if (!reduceMotion) o.missT = 0;
+    missSound(o);
+    setOrderGuide(`先に「${nextItem().labelText}」を見つけてください。`);
+    orderGuideTimer = setTimeout(() => setOrderGuide(''), ORDER_GUIDE_MS);
   }
   function burstFrom(o) {
     o.mesh.getWorldPosition(tmpV);
@@ -1606,7 +1665,8 @@ export function startAr360(THREE, config) {
   }
   // 新しく見つけたら true
   function markFound(o) {
-    if (!features.findGame || o.found) return false;
+    if (!features.findGame || o.found || !isTurn(o)) return false;
+    setOrderGuide('');
     o.found = true;
     foundCount++;
     markLabel(o);
@@ -1684,7 +1744,6 @@ export function startAr360(THREE, config) {
     closeDoneCard();
     stopFinale();
     foundCount = 0;
-    showCount();
     // 登場・周りを回る動き・音は、体験の開始からの秒数で決まる
     elapsed = 0;
     items.forEach((o, i) => {
@@ -1702,6 +1761,7 @@ export function startAr360(THREE, config) {
       o.enterAt = enterStarts ? enterStarts[i] : null;
       o.nextChime = firstChime(i);
     });
+    showCount();
     // 中央に戻さないと、歩いて近づいた物のそばで始まり、触らないうちに見つかる
     resetFront();
     // 別の指で押したままの見回し・タップを、遊び直した後に持ち込まない
@@ -2052,6 +2112,8 @@ export function startAr360(THREE, config) {
     for (const o of items) {
       // 回る物は、何もしなくても照準を通り過ぎるので、見つめる判定の相手にしない（押して見つける）
       if (o.orbitSpeed || !o.holder.visible) continue;
+      // 順番があるときは、重なったほかの物に邪魔されないよう、次の物だけを相手にする
+      if (ordered && o !== nextItem()) continue;
       const d = gazeOffset(o);
       if (d < bd) {
         bd = d;
@@ -2123,8 +2185,11 @@ export function startAr360(THREE, config) {
         rel = ((((rel + 180) % 360) + 360) % 360) - 180;
         if (Math.abs(rel) > span) continue;
         const x = cx + rel * ppd;
+        // 順番があるときは、次の物を大きく、まだの物を薄くする
+        const isNext = o === nextItem();
+        tg.globalAlpha = isTurn(o) ? 1 : 0.45;
         tg.beginPath();
-        tg.arc(x, 21, 4.5, 0, Math.PI * 2);
+        tg.arc(x, 21, isNext ? 7 : 4.5, 0, Math.PI * 2);
         tg.fillStyle = `#${o.color.toString(16).padStart(6, '0')}`;
         tg.strokeStyle = tg.fillStyle;
         tg.lineWidth = 2;
@@ -2138,6 +2203,7 @@ export function startAr360(THREE, config) {
         if (o.found) tg.fill();
         else tg.stroke();
       }
+      tg.globalAlpha = 1;
     }
     tg.fillStyle = '#F2A541';
     tg.beginPath();
@@ -2252,10 +2318,13 @@ export function startAr360(THREE, config) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
+        const next = nextItem();
         for (const o of items) {
           if (o.found || !o.holder.visible) continue;
           const at = o.mesh.getWorldPosition(tmpV);
-          if (hasWalkedUp(at, camera.position, o.startDist)) markFound(o);
+          const wasNear = o.near;
+          o.near = hasWalkedUp(at, camera.position, o.startDist);
+          if (walkFinds({ near: o.near, wasNear, ordered, isNext: o === next })) markFound(o);
         }
       }
       updateGaze(dt);
@@ -2270,7 +2339,7 @@ export function startAr360(THREE, config) {
         const cleared = features.findGame && foundCount === total;
         for (const o of items) {
           // 押していないはずれも、クリアしたら止める（全部見つけた後に音が残らないのは、はずれの無いゲームと同じ）
-          if (!o.found && !o.missed && !cleared && t > o.nextChime) {
+          if (!o.found && !o.missed && !cleared && isTurn(o) && t > o.nextChime) {
             chime(o);
             o.nextChime = t + 2.8;
           }
