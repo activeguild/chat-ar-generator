@@ -863,6 +863,24 @@ describe('objectPosition / placeObjectAt', () => {
   });
 });
 
+describe('並べ方の距離の欄が空のときの位置', () => {
+  it.each(['ring', 'arc', 'spiral'] as const)(
+    '%s: 距離 5 m とみなし、1 つの欄だけを直しても、ほかの位置が壊れない',
+    (type) => {
+      const layout = { type, distance: Number.NaN, ...(type === 'arc' ? { width: 120 } : {}) };
+      const empty = { ...config, layout } as Ar360Config;
+      const at = objectPosition(empty, 2);
+      expect(at).toEqual(
+        objectPosition({ ...config, layout: { ...layout, distance: 5 } } as Ar360Config, 2),
+      );
+      const moved = placeObjectAt(empty, 2, { ...at, x: 2 });
+      expect(draftErrors(moved, uploads, [])).toEqual([]);
+      const twice = duplicateObject(duplicateObject(moved, 0), 0);
+      expect(twice.objects[4]?.azimuth).not.toBe(twice.objects[5]?.azimuth);
+    },
+  );
+});
+
 describe('normalizeAngle / transformObject', () => {
   it('角度は −180〜180 度・1 度に丸める（180 はそのまま、−180 は −180）', () => {
     expect(

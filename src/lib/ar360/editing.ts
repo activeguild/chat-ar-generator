@@ -538,7 +538,8 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
  * 方角 0（正面）は Z が負（生成ページの three.js と同じ向き）
  */
 export function objectPosition(config: Ar360Config, index: number): Vector3 {
-  const place = placeObjects(config.objects, config.layout)[index] as ReturnType<
+  const layout = config.layout.type === 'manual' ? config.layout : readableLayout(config.layout);
+  const place = placeObjects(config.objects, layout)[index] as ReturnType<
     typeof placeObjects
   >[number];
   const rad = (place.azimuth * Math.PI) / 180;
