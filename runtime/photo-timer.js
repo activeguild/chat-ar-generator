@@ -1,6 +1,6 @@
 // 撮影ボタンのセルフタイマー（docs/specs/photo-timer.md）
 const CHOICES = [0, 3, 10];
-/** 数え始めてからこの時間（ms）は「中止」を受け付けない（続けて押した 2 回目で止まらないように） */
+/** 「撮影」「中止」が入れ替わってからこの時間（ms）は押されても働かせない（続けて押した 2 回目が、逆の働きになるため） */
 const DOUBLE_TAP = 500;
 
 /**
@@ -9,7 +9,8 @@ const DOUBLE_TAP = 500;
  */
 export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
   let seconds = 0;
-  let counting = null; // { left, startedAt, timer }
+  let counting = null; // { left, timer }
+  let changedAt = -DOUBLE_TAP; // 数え始めた・止めた時刻
 
   function show() {
     shutter.textContent = counting ? '中止' : '撮影';
@@ -21,6 +22,7 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
     if (!counting) return;
     clearInterval(counting.timer);
     counting = null;
+    changedAt = performance.now();
     show();
   }
 
@@ -40,8 +42,9 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
   });
 
   shutter.addEventListener('click', () => {
+    if (performance.now() - changedAt < DOUBLE_TAP) return;
     if (counting) {
-      if (performance.now() - counting.startedAt >= DOUBLE_TAP) stop();
+      stop();
       return;
     }
     if (isBusy()) return;
@@ -49,7 +52,8 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
       shoot();
       return;
     }
-    counting = { left: seconds, startedAt: performance.now(), timer: setInterval(tick, 1000) };
+    counting = { left: seconds, timer: setInterval(tick, 1000) };
+    changedAt = performance.now();
     show();
   });
   // 押したままの Enter は click がくり返し届き、始めては止めるをくり返す

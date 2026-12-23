@@ -111,6 +111,19 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
     expect(count()).toBe('');
   });
 
+  it('「中止」を続けて押した 2 回目（0.5 秒まで）では、数え始めない', () => {
+    choose(3);
+    shutter().click();
+    vi.advanceTimersByTime(1000);
+    shutter().click();
+    vi.advanceTimersByTime(499);
+    shutter().click();
+    expect(count()).toBe('');
+    vi.advanceTimersByTime(1);
+    shutter().click();
+    expect(count()).toBe('3');
+  });
+
   it('Enter を押したままにして届くくり返しは、ボタンに渡さない', () => {
     expect(press('Enter', shutter(), true).defaultPrevented).toBe(true);
     expect(press('Enter', shutter()).defaultPrevented).toBe(false);
@@ -145,6 +158,12 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
     shutter().click();
     expect(count()).toBe('');
     vi.advanceTimersByTime(5000);
+    expect(shoot).not.toHaveBeenCalled();
+  });
+
+  it('タイマー なしでも、写真を作っている間・プレビューの間は撮らない', () => {
+    busy = true;
+    shutter().click();
     expect(shoot).not.toHaveBeenCalled();
   });
 });
