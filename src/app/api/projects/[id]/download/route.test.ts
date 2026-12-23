@@ -256,6 +256,22 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     });
   });
 
+  it.each([
+    [{ waiting: true }, /返答を待っている間は/],
+    [{ publishedVersion: 2 }, /AR が作り直されました/],
+  ])('フォルダを読んでいる間に変わった（%o）ときも 409', async (changed, message) => {
+    const { id } = await publish();
+    markPublished(config);
+    const before = await fx().service.get(id);
+    if (!before.ok) throw new Error('読めません');
+    vi.spyOn(fx().service, 'get')
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce({ ok: true, value: { ...before.value, ...changed } });
+    const response = await post(id);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { error: string }).error).toMatch(message);
+  });
+
   it('フォルダを読んでいる間に読めなくなったら、その理由を返す', async () => {
     const { id } = await publish();
     markPublished();

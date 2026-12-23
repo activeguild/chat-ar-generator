@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { downloadZip } from '../../lib/api/projects';
 import type { PosterStyle } from '../../lib/publish/printPoster';
 import { parsePublicUrl } from '../../lib/publish/printQr';
@@ -29,41 +29,25 @@ function makeCard(input: string, style: PosterStyle): Outcome {
 }
 
 export function ShareCard({ projectId, version, style }: Props) {
-  // AR を作り直したら、前の画像と途中のダウンロードを捨てて始めからにする。入れた URL は残す
-  const [input, setInput] = useState('');
-  return (
-    <details className={styles.box}>
-      <summary className={styles.summary}>リンクを送ったときのカードを付ける</summary>
-      <CardForm
-        key={version}
-        projectId={projectId}
-        version={version}
-        style={style}
-        input={input}
-        onInput={setInput}
-      />
-    </details>
-  );
-}
-
-type FormProps = Props & { input: string; onInput: (input: string) => void };
-
-function CardForm({ projectId, version, style, input, onInput }: FormProps) {
   const inputId = useId();
   const errorId = useId();
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [input, setInput] = useState('');
+  const [made, setMade] = useState<{ version: number; outcome: Outcome } | null>(null);
   const { downloading, downloadError, download, cancelDownload } = useZipDownload();
+  // AR を作り直したら（版が変わったら）前の画像は出さない。入力の途中のことがあるので、入力欄は作り直さない
+  const outcome = made?.version === version ? made.outcome : null;
   const error = outcome !== null && 'error' in outcome ? outcome.error : null;
-  const made = outcome !== null && 'url' in outcome ? outcome : null;
+  const card = outcome !== null && 'url' in outcome ? outcome : null;
 
   const create = (event: FormEvent) => {
     event.preventDefault();
     cancelDownload();
-    setOutcome(makeCard(input, style));
+    setMade({ version, outcome: makeCard(input, style) });
   };
 
   return (
-    <>
+    <details className={styles.box}>
+      <summary className={styles.summary}>リンクを送ったときのカードを付ける</summary>
       <form className={styles.form} noValidate onSubmit={create}>
         <p className={styles.note}>
           LINE や SNS でリンクを送ったときに、タイトルと画像のカードが出るようにします。ZIP
@@ -86,9 +70,8 @@ function CardForm({ projectId, version, style, input, onInput }: FormProps) {
             aria-invalid={error !== null}
             aria-describedby={error === null ? undefined : errorId}
             onChange={(event) => {
-              onInput(event.target.value);
-              cancelDownload();
-              setOutcome(null);
+              setInput(event.target.value);
+              setMade(null);
             }}
           />
           <Button type="submit">カードを作る</Button>
@@ -99,9 +82,9 @@ function CardForm({ projectId, version, style, input, onInput }: FormProps) {
           </p>
         )}
       </form>
-      {made !== null && (
-        <div className={styles.result}>
-          {made.localOnly && (
+      {card !== null && (
+        <CardResult key={version} onLeave={cancelDownload}>
+          {card.localOnly && (
             <p className={styles.error} role="alert">
               同じネットワークの中でしか開けない URL のようです。LINE や SNS
               が画像を読めないので、カードは出ません
@@ -110,7 +93,7 @@ function CardForm({ projectId, version, style, input, onInput }: FormProps) {
           {/* biome-ignore lint/performance/noImgElement: data URL の画像で、next/image の最適化は要らない */}
           <img
             className={styles.card}
-            src={made.image}
+            src={card.image}
             alt="カードの画像の見本"
             width={CARD_WIDTH}
             height={CARD_HEIGHT}
@@ -121,7 +104,7 @@ function CardForm({ projectId, version, style, input, onInput }: FormProps) {
             disabled={downloading}
             onClick={() =>
               void download(`ar-${projectId}-card.zip`, (signal) =>
-                downloadZip(projectId, signal, { url: made.url, version, image: made.image }),
+                downloadZip(projectId, signal, { url: card.url, version, image: card.image }),
               )
             }
           >
@@ -143,8 +126,16 @@ function CardForm({ projectId, version, style, input, onInput }: FormProps) {
               置いた後に、自分あてにリンクを送って確かめてください。前に送ったことのあるリンクでは、しばらく前の見え方のままのことがあります
             </li>
           </ul>
-        </div>
+        </CardResult>
       )}
-    </>
+    </details>
   );
+}
+
+type ResultProps = { onLeave: () => void; children: ReactNode };
+
+/** 見本が消えるとき（URL を変えた・AR を作り直した）に、途中のダウンロードも止める */
+function CardResult({ onLeave, children }: ResultProps) {
+  useEffect(() => onLeave, [onLeave]);
+  return <div className={styles.result}>{children}</div>;
 }

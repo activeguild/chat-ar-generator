@@ -166,6 +166,13 @@ describe('parseShareCardRequest', () => {
     }
   });
 
+  it('URL は 300 文字まで', () => {
+    const long = (length: number) => url + 'a'.repeat(length - url.length);
+    const image = dataUrl(png);
+    expect(parseShareCardRequest({ url: long(300), version, image })?.url).toBe(long(300));
+    expect(parseShareCardRequest({ url: long(301), version, image })).toBeNull();
+  });
+
   it('画像は 2 MB ちょうどまで', () => {
     const limit = 2 * 1024 * 1024;
     const image = (size: number) => dataUrl(pngHeader(1200, 630, size));

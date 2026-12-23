@@ -166,9 +166,26 @@ describe('ShareCard', () => {
     view.rerender(<ShareCard projectId="p1" version={3} style={style} />);
     expect(sample()).toBeNull();
     expect(signals[0]?.aborted).toBe(true);
-    expect(screen.getByRole('textbox', { name: '置く先の URL' })).toHaveValue(
-      'https://example.com/',
-    );
+    expect(clicked).toEqual([]);
+    await user.click(input);
+    view.rerender(<ShareCard projectId="p1" version={4} style={style} />);
+    // 入力の途中に作り直しが終わっても、続きを打てる
+    await user.keyboard('ar');
+    expect(input).toHaveValue('https://example.com/ar');
+    await user.keyboard('{Enter}');
+    expect(save()).toBeEnabled();
+  });
+
+  it('ダウンロードの間に作り直すと、前の通信を止めて押せる状態に戻す', async () => {
+    stubCanvas(IMAGE);
+    const signals = hangDownload();
+    const { user, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    await user.click(save());
+    await user.click(screen.getByRole('button', { name: 'カードを作る' }));
+    expect(signals[0]?.aborted).toBe(true);
+    expect(save()).toBeEnabled();
+    expect(clicked).toEqual([]);
   });
 
   it('失敗したら API の文言を出し、もう一度押せる', async () => {
@@ -180,6 +197,12 @@ describe('ShareCard', () => {
     await user.click(save());
     expect(await screen.findByRole('alert')).toHaveTextContent('書き出している途中です');
     expect(save()).toBeEnabled();
+    vi.mocked(downloadZip).mockResolvedValueOnce(new Blob(['zip']));
+    await user.click(save());
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(save());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     await user.type(input, 'a');
     expect(screen.queryByRole('alert')).toBeNull();
   });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, NETWORK_ERROR } from '../api/projects';
 
 function releaseUrl(saved: { current: string | null }) {
@@ -45,11 +45,11 @@ export function useZipDownload() {
   };
 
   /** 途中のダウンロードを止め、誤りの文も消す */
-  const cancelDownload = () => {
+  const cancelDownload = useCallback(() => {
     abort.current?.abort();
     setDownloading(false);
     setDownloadError(null);
-  };
+  }, []);
 
   return { downloading, downloadError, download, cancelDownload };
 }

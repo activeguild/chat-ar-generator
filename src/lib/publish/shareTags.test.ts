@@ -14,6 +14,7 @@ describe('cardUrls', () => {
     ['https://example.com/ar/index.html', 'https://example.com/ar/index.html'],
     ['https://example.com/ar/INDEX.HTM', 'https://example.com/ar/INDEX.HTM'],
     ['https://example.com/ar/?a=1&b=/c#top', 'https://example.com/ar/?a=1&b=/c'],
+    ['https://example.com/ar/index.html?a=1#top', 'https://example.com/ar/index.html?a=1'],
     ['https://example.com/ar?a=1', 'https://example.com/ar/?a=1'],
   ])('%s のページは %s、画像は同じフォルダ', (input, page) => {
     expect(cardUrls(input)).toEqual({ page, image: IMAGE });
