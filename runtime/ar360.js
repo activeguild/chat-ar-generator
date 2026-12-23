@@ -93,6 +93,13 @@ export function touchReach(orbitSpeed, tapOnly, radius) {
   return orbitSpeed === 0 ? null : Math.max(TOUCH_PX, radius);
 }
 
+/** ラベルの画像の、見えている所か（uv は 0〜1）。Sprite の当たり判定は透明な所も含むため。形は makeLabel の角丸の札 */
+export function insideLabel({ x, y }) {
+  const px = x * 256;
+  const nearest = Math.max(40, Math.min(256 - 40, px));
+  return Math.hypot(px - nearest, y * 96 - 48) <= 40;
+}
+
 /** index の物の中心が、ほかの物に隠れて見えないか。hits は中心へ向けた線に当たった物（手前から）、distance は中心までの距離 */
 export function isCovered(hits, index, distance) {
   // 輪の穴などを通して奥の物に当たったのは、隠れているのではない
@@ -1390,13 +1397,15 @@ export function startAr360(THREE, config) {
     for (const o of shown) {
       const { index } = o.mesh.userData;
       indexOf.set(o.mesh, index);
-      // はずれのあるゲームでは、読んで選んだラベルを押しても、その物を押したことにする（奥に隠れた物の答えにしない）
-      if (tapOnly && o.label) indexOf.set(o.label, index);
+      // はずれのあるゲームでは、読んで選んだラベルを押しても、その物を押したことにする（奥に隠れた物の答えにしない）。
+      // 押した後に付く ✓・× だけのラベルは、見えていた奥の物を押せなくするので入れない
+      if (tapOnly && !editor && o.labelText) indexOf.set(o.label, index);
     }
     const touchable = [...indexOf.keys()];
     const cast = () =>
       ray
         .intersectObjects(touchable)
+        .filter(({ object, uv }) => !object.isSprite || insideLabel(uv))
         .map(({ object, distance }) => ({ index: indexOf.get(object), distance }));
     const drawn = cast();
     // 首を振っている物は、見えている位置でも、振る前の位置でも触れたことにする（続けて押した 2 回目が、揺れた隙に奥の物の

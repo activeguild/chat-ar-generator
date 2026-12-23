@@ -82,3 +82,17 @@ describe('isCovered（物の中心が、ほかの物に隠れて見えないか�
     expect(isCovered([], 0, 10)).toBe(false);
   });
 });
+
+describe('insideLabel（ラベルの画像の、見えている所か）', () => {
+  it('角丸の札の中だけ。透明な四隅と縁の余白は外す', () => {
+    expect(insideLabel({ x: 0.5, y: 0.5 })).toBe(true);
+    // 左右の端は丸い（中ほどの高さなら端まで、四隅は透明）
+    expect(insideLabel({ x: 0.01, y: 0.5 })).toBe(true);
+    expect(insideLabel({ x: 0.99, y: 0.5 })).toBe(true);
+    expect(insideLabel({ x: 0.02, y: 0.88 })).toBe(false);
+    expect(insideLabel({ x: 0.98, y: 0.12 })).toBe(false);
+    // 上下 8 px ずつは余白
+    expect(insideLabel({ x: 0.5, y: 0.95 })).toBe(false);
+    expect(insideLabel({ x: 0.5, y: 0.9 })).toBe(true);
+  });
+});
