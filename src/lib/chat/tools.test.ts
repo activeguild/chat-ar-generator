@@ -169,6 +169,28 @@ describe('TOOLS', () => {
     );
   });
 
+  it('360 度・画像トラッキングの進め方に、ケーキの使いどころと見え方の注意を含む（cake-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に cake（ろうそくといちごの付いた 2 段のケーキ）がある');
+    expect(ar360).toContain('誕生日・周年・開店記念・結婚などお祝いの体験');
+    expect(ar360).toContain('ピンク（#F29CB7）やチョコレート色（#7A4526）が合う');
+    expect(ar360).toContain(
+      'クリームは生地の色に合わせて白かチョコレート色に自動で決まり、いちごは赤・ろうそくの火は金で、どれも選べない',
+    );
+    expect(ar360).toContain('ろうそくは 5 本で、本数・段の数は変えられず');
+    expect(ar360).toContain('ケーキに文字は書けないので、名前や年数はラベルに入れる');
+    expect(ar360).toContain(
+      '新しく置くケーキには rotation を書かない（x・z を変えると傾く）。すでに rotation のあるケーキは、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の cake（ケーキ）は、底を画像の面に着けていつも立つ（tilt でも変わらない）',
+    );
+    expect(imageTracking).toContain('正面から見る画像では、上から見た丸いケーキ');
+    expect(imageTracking).toContain('ろうそくの本数（5 本）も選べない');
+  });
+
   it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
