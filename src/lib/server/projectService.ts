@@ -38,7 +38,7 @@ import type {
   UploadPurpose,
 } from '../projects/types';
 import { MEDIA_LIMITS, MEDIA_MESSAGES, withinSeconds } from '../projects/uploadCheck';
-import { versionSummaries } from '../projects/versions';
+import { recordVersion, versionSummaries } from '../projects/versions';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -262,22 +262,31 @@ export function createProjectService(options: ServiceOptions) {
   function createPublished(
     config: ArConfig,
     title: string,
-    timeline: ProjectRecord['timeline'],
+    bubble: string,
     seed: Partial<Pick<ProjectRecord, 'uploads' | 'media' | 'typedTexts'>> & {
       assetsFrom?: string;
+      /** 吹き出しの次に出す知らせ */
+      notice?: string | undefined;
     } = {},
   ): Promise<ProjectRecord> {
-    const { assetsFrom, ...fields } = seed;
+    const { assetsFrom, notice, ...fields } = seed;
     return store.create(options.backend, async (empty) => {
-      const filled = { ...empty, ...fields };
-      if (assetsFrom !== undefined) await store.copyAssets(assetsFrom, empty.id);
-      await publisher(empty.id, filled.uploads)(config);
-      return {
-        ...filled,
+      const begun: ProjectRecord = {
+        ...empty,
+        ...fields,
         config,
         title,
         publishedVersion: 1,
-        timeline,
+        timeline: [{ kind: 'user', text: bubble }],
+      };
+      if (assetsFrom !== undefined) await store.copyAssets(assetsFrom, empty.id);
+      await publisher(empty.id, begun.uploads)(config);
+      if (notice === undefined) return begun;
+      // 前の内容の一覧には、知らせではなく吹き出しの文を出すので、版の記録は知らせを足す前に作る
+      return {
+        ...begun,
+        versions: recordVersion(begun, empty.createdAt),
+        timeline: [...begun.timeline, { kind: 'notice', text: notice }],
       };
     });
   }
@@ -319,11 +328,7 @@ export function createProjectService(options: ServiceOptions) {
     async create(example?: ExampleId): Promise<ProjectView> {
       if (example === undefined) return toView(await store.create(options.backend));
       const config = exampleConfig(example);
-      return toView(
-        await createPublished(config, config.title, [
-          { kind: 'user', text: exampleBubble(config.title) },
-        ]),
-      );
+      return toView(await createPublished(config, config.title, exampleBubble(config.title)));
     },
 
     /**
@@ -347,14 +352,16 @@ export function createProjectService(options: ServiceOptions) {
       const { config } = parsed;
       // 前の作りのページは、書き出し直すと背景・始まり方が変わる。黙って変えずに知らせる
       const note = versionSummaries(versions)[0]?.note;
-      const timeline: ProjectRecord['timeline'] = [
-        { kind: 'user', text: copyBubble(title ?? config.title) },
-      ];
-      if (note !== undefined) timeline.push({ kind: 'notice', text: copyNotice(note) });
-      const record = await createPublished(config, `${config.title}（コピー）`, timeline, {
-        ...assets,
-        assetsFrom: from,
-      });
+      const record = await createPublished(
+        config,
+        `${config.title}（コピー）`,
+        copyBubble(title ?? config.title),
+        {
+          ...assets,
+          assetsFrom: from,
+          notice: note === undefined ? undefined : copyNotice(note),
+        },
+      );
       return { ok: true, value: toView(record) };
     },
 

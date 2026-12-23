@@ -63,9 +63,10 @@ export function copyMessage(config: ArConfig, version: number, notice = ''): str
     ? `${COPY_START} を元に新しい AR を作り始め、そのあと編集画面で自分で直しました。`
     : `${COPY_START}「${config.title}」を元に、新しい AR を作り始めました。`;
   const tool = isImageTracking(config) ? SET_IMAGE_TRACKING_CONFIG : SET_AR_CONFIG;
-  let ready = '同じ内容の AR ができていることを 1 文で伝え';
-  if (edited) ready = '新しい AR ができていることを 1 文で伝え';
-  if (notice !== '') ready = '新しい AR ができていることと、元の AR から変わった所を短く伝え';
+  const ready =
+    notice === ''
+      ? '新しい AR ができていることを 1 文で伝え'
+      : '新しい AR ができていることと、元の AR から変わった所を短く伝え';
   return (
     `${begin}前の AR はそのまま残っています。前の AR の設定と素材を写し、書き出しは済んでいて（バージョン ${version}）、ユーザーの画面のプレビューに出ています。\n` +
     `いまの設定:\n${JSON.stringify(config)}\n` +
@@ -106,7 +107,12 @@ export function missedStart(record: Published, input: TurnInput, begun: boolean)
   // 編集の確定・前の内容に戻したときは、record がその後の設定になっている。その知らせが続くので、ここでは前を伝える
   const source: Published =
     input.kind === 'edit' || input.kind === 'restore'
-      ? { ...record, config: input.before, publishedVersion: input.version - 1 }
+      ? {
+          config: input.before,
+          publishedVersion: input.version - 1,
+          // 元の AR と変わる所の知らせは、この編集で合わなくなっていることがあるので、吹き出しだけを見せる
+          timeline: record.timeline.slice(0, 1),
+        }
       : record;
   return source.config === null ? null : startMessage(source);
 }

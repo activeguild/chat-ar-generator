@@ -244,6 +244,9 @@ describe('projectService', () => {
         /^元の AR は前の作りなので、新しい AR では次のように変わります。.*近い景色の「昼の海辺」に替わります。.*360 度の背景から始まります。/,
       );
       expect(copied.value.awaitingStart).toBe(true);
+      expect(copied.value.versions.map((v) => v.label)).toEqual([
+        '「夜の森」を元に、新しい AR を作ります',
+      ]);
       await service.send(copied.value.id, { kind: 'start' });
       expect(JSON.stringify(createMessage.mock.calls[0]?.[0].messages)).toContain(
         '元の AR から変わった所を短く伝え',

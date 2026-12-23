@@ -97,7 +97,7 @@ describe('前に作った AR を元に始めたときの文', () => {
     for (const label of ['使う場面', '変える言葉', '変えたい所']) {
       expect(text).toContain(`見出し「${label}」`);
     }
-    expect(text).toContain('1. 同じ内容の AR ができていることを 1 文で伝え');
+    expect(text).toContain('1. 新しい AR ができていることを 1 文で伝え');
     expect(text).not.toContain('用途別の例');
     expect(text).not.toContain('編集画面で');
   });
@@ -149,6 +149,17 @@ describe('前に作った AR を元に始めたときの文', () => {
     expect(text).not.toContain('同じ内容');
     // 伝わる前に手で直していたら、知らせの内容がいまの設定と合うとは限らないので渡さない
     expect(startMessage({ ...record, publishedVersion: 2 })).toBe(copyMessage(config, 2));
+    const after = { ...config, title: '山田カフェ' };
+    const edit = {
+      kind: 'edit',
+      target: 'scene',
+      before: config,
+      config: after,
+      version: 2,
+    } as const;
+    expect(missedStart({ ...record, config: after, publishedVersion: 2 }, edit, false)).toBe(
+      copyMessage(config, 1),
+    );
     // 画像を送った知らせは、替わった所として伝えない
     const uploaded = [...fromCopy, { kind: 'notice' as const, text: '画像を送りました' }];
     expect(startMessage({ ...record, timeline: uploaded })).toBe(copyMessage(config, 1));
