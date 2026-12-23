@@ -79,4 +79,13 @@ describe('makePanoramaPreview（scene-fast-preview.md の R8・R10）', () => {
     expect(log).toHaveBeenCalledTimes(1);
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
+
+  it('JPEG にできなかったときも、ログに残して null を返す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { bitmap } = stubBitmap(4096, 2048);
+    toBlob.mockImplementation((done: BlobCallback) => done(null));
+    await expect(makePanoramaPreview(image(PREVIEW_FROM_BYTES + 1))).resolves.toBeNull();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
 });

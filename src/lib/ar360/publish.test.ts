@@ -208,7 +208,8 @@ describe('publishAr360', () => {
     ];
     const input = { outputDir, ...sources, uploads, assetPath: (f: string) => join(assets, f) };
     const background = { type: 'image' as const, file: 'image-1.png' };
-    await publishAr360({ ...input, config: { ...scenery, background } });
+    const lp = { ...scenery.lp, background: { type: 'blurredPanorama' as const } };
+    await publishAr360({ ...input, config: { ...scenery, background, lp } });
     const images = async () => (await readdir(outputDir)).filter((f) => f.startsWith('image-'));
     expect((await images()).sort()).toEqual(['image-1-preview.jpg', 'image-1.png']);
     expect(await readFile(join(outputDir, 'image-1-preview.jpg'), 'utf8')).toBe(
@@ -216,6 +217,7 @@ describe('publishAr360', () => {
     );
     const html = await readFile(join(outputDir, 'index.html'), 'utf8');
     expect(html).toContain('"panoramaPreview":"image-1-preview.jpg"');
+    expect(html).toMatch(/id="lpPano"[^>]*\.\/image-1-preview\.jpg/);
 
     await publishAr360({ ...input, config: scenery });
     expect(await images()).toEqual([]);

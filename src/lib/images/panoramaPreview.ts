@@ -24,7 +24,7 @@ export async function makePanoramaPreview(file: File): Promise<Blob | null> {
   }
 }
 
-function shrink(bitmap: ImageBitmap): Promise<Blob | null> {
+function shrink(bitmap: ImageBitmap): Promise<Blob> {
   const scale = Math.min(1, PREVIEW_LIMITS.width / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -33,5 +33,9 @@ function shrink(bitmap: ImageBitmap): Promise<Blob | null> {
   if (context === null) throw new Error('canvas の 2D を使えません');
   context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', QUALITY));
+  return new Promise((resolve, reject) => {
+    const done = (blob: Blob | null) =>
+      blob === null ? reject(new Error('粗い画像を JPEG にできません')) : resolve(blob);
+    canvas.toBlob(done, 'image/jpeg', QUALITY);
+  });
 }

@@ -550,11 +550,23 @@ describe('projectService', () => {
       const images = async (of: string) =>
         (await readdir(service.outputDir(of))).filter((f) => f.startsWith('image-'));
       expect(await images(id)).toEqual(['image-1-preview.jpg', 'image-1.png']);
+      const html = await readFile(join(service.outputDir(id), 'index.html'), 'utf8');
+      expect(html).toContain('"panoramaPreview":"image-1-preview.jpg"');
+      // R11: 写したもの・景色に変えてから戻したものにも残る
       const copy = await service.copy(id);
       expect(copy.ok && (await images(copy.value.id))).toEqual([
         'image-1-preview.jpg',
         'image-1.png',
       ]);
+      const scenery = await service.edit(id, {
+        target: 'scene',
+        baseVersion: 2,
+        config: view.value.config,
+      });
+      expect(scenery.ok).toBe(true);
+      expect(await images(id)).toEqual([]);
+      expect((await service.restore(id, 2)).ok).toBe(true);
+      expect(await images(id)).toEqual(['image-1-preview.jpg', 'image-1.png']);
     });
 
     it('R8: LP の画像に付けて送られても保存しない', async () => {
@@ -1284,6 +1296,16 @@ describe('projectService', () => {
   });
 
   describe('画像のカードからのアップロード', () => {
+    it('LP の画像のカードに粗い画像を付けて送られても保存しない（scene-fast-preview.md の R8）', async () => {
+      const id = await asked();
+      const sent = await service.upload(id, png(300, 200), 'toolu_card', jpeg(640, 320));
+      expect(sent.ok && sent.value.project.uploads).toEqual([
+        { file: 'image-1.png', width: 300, height: 200, bytes: 33 },
+      ]);
+      const assets = join(root, 'data', 'projects', id, 'assets');
+      expect(await readdir(assets)).toEqual(['image-1.png']);
+    });
+
     const card = (purpose: 'lp' | 'background' = 'lp') =>
       reply(
         [
