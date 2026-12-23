@@ -190,6 +190,17 @@ describe('renderAr360Page の LP', () => {
     expect(pano?.parentElement?.id).toBe('start');
     expect(pano?.getAttribute('aria-hidden')).toBe('true');
     expect(render().getElementById('lpPano')).toBeNull();
+    // アップロードした画像は、ランタイムが敷く
+    expect(pano?.hasAttribute('style')).toBe(false);
+  });
+
+  it('用意した景色をぼかして敷くときは、粗い景色を HTML に書く（scene-fast-preview.md の R5）', () => {
+    const background = { type: 'scene', scene: 'sakura-day' } as const;
+    const blurred = render({ background, ...lp({ background: { type: 'blurredPanorama' } }) });
+    expect(blurred.getElementById('lpPano')?.getAttribute('style')).toBe(
+      'background-image: url("./scene-sakura-day-preview.jpg")',
+    );
+    expect(render({ background }).getElementById('lpPano')).toBeNull();
   });
 
   it('アップロードした画像の背景は、画像と暗くする度合いを下地に指定する', () => {
@@ -608,6 +619,14 @@ describe('renderAr360Page の読み込み', () => {
       panorama: 'pano-1.jpg',
     });
     expect(html).not.toMatch(/https?:\/\//);
+  });
+
+  it('用意した景色では、先に出す粗い景色の名前も渡す（scene-fast-preview.md の R2）', () => {
+    const doc = render({ background: { type: 'scene', scene: 'sakura-day' } });
+    expect(JSON.parse(doc.getElementById('ar-config')?.textContent ?? '')).toMatchObject({
+      panorama: 'scene-sakura-day.jpg',
+      panoramaPreview: 'scene-sakura-day-preview.jpg',
+    });
   });
 
   it('ほかの JavaScript から読まれるファイルを、ページを開いたときに先に読み始める', () => {

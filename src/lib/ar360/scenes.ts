@@ -10,7 +10,8 @@ type SceneSpec = {
 
 /**
  * 背景に選べる 360 度画像（docs/specs/scene-background.md）。足すときは、ここに 1 件と、
- * assets/scenes/<id>.jpg（6144×3072）・public/scenes/<id>.jpg（見本。320×160）を置く
+ * assets/scenes/<id>.jpg（6144×3072）・assets/scenes/<id>-preview.jpg（同じ絵を 640×320 に縮めた、先に出す画像。
+ * scene-fast-preview.md）・public/scenes/<id>.jpg（正面を切り抜いた見本。320×160）を置く
  */
 export const SCENES = [
   {
@@ -276,6 +277,16 @@ export function sceneFile(id: SceneId): string {
 /** 書き出したページのフォルダでの、360 度背景の画像の名前 */
 export function panoramaFile(background: Background): string {
   return background.type === 'scene' ? sceneFile(background.scene) : background.file;
+}
+
+/** 書き出したページのフォルダでの、粗い景色（元の景色を読み終わるまで出す）の画像の名前 */
+export function scenePreviewFile(id: SceneId): string {
+  return `scene-${id}-preview.jpg`;
+}
+
+/** 360 度背景より先に出す粗い画像の名前。アップロードした画像には無い */
+export function panoramaPreviewFile(background: Background): string | undefined {
+  return background.type === 'scene' ? scenePreviewFile(background.scene) : undefined;
 }
 
 /** Claude に渡す景色の説明（システムプロンプトに入れる） */
