@@ -61,6 +61,8 @@ afterEach(async () => {
   for (const button of document.querySelectorAll<HTMLButtonElement>('#go')) button.disabled = false;
   cssArrives(true);
   await settle();
+  for (const box of boxes()) box.remove();
+  document.documentElement.classList.remove('load-failed');
   for (const link of links()) link.remove();
   document.body.innerHTML = '';
   Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
@@ -91,6 +93,7 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
   it('ES モジュールを知らないブラウザでは、開いてすぐ出す（R1）', () => {
     Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
     open();
+    document.dispatchEvent(new Event('DOMContentLoaded'));
     expect(shown()).toEqual([FAILED]);
   });
 
@@ -224,36 +227,38 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     expect(document.activeElement).toBe(button);
   });
 
-  it('CSS が届かないと、描画を待たせない形で読み直し、案内を画面全体に出す。届いたら消す（R2）', async () => {
+  it('CSS が 8 秒たっても届かないと、待つのをやめて（<link> を外して）、案内を画面全体に出す（R1）', async () => {
     open(editConfig, false);
     go().disabled = false;
     await settle();
-    vi.advanceTimersByTime(8000);
-    expect(shown()).toEqual([SLOW]);
-    expect(boxes()[0]?.className).toBe('load-trouble load-trouble-bare');
-    const [link] = links();
-    expect(links()).toHaveLength(1);
-    expect(link?.media).toBe('print');
-    expect(link?.href).toBe('http://localhost:3000/ar360.css');
-    Object.defineProperty(link, 'sheet', { value: {} });
-    link?.dispatchEvent(new Event('load'));
-    expect(link?.media).toBe('all');
-    await settle();
+    vi.advanceTimersByTime(7999);
     expect(boxes()).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(shown()).toEqual([FAILED]);
+    expect(boxes()[0]?.className).toBe('load-trouble load-trouble-bare');
+    expect(links()).toHaveLength(0);
+    // 見た目が無いままなので、この後に開始ボタンの状態が変わっても消さない
+    go().disabled = true;
+    go().disabled = false;
+    await settle();
+    expect(boxes()).toHaveLength(1);
   });
 
-  it('CSS の通信が失敗したら読み込めなかったと出し、開始ボタンが押せるようになっても残す。読み直せたら消す（R1）', async () => {
+  it('CSS の通信が失敗したら、すぐに案内を画面全体に出す（R1）', () => {
     // Chrome は、通信が失敗した CSS にも空の sheet を付ける
     open(editConfig, true);
     links()[0]?.dispatchEvent(new Event('error'));
-    go().disabled = false;
-    await settle();
     expect(shown()).toEqual([FAILED]);
     expect(boxes()[0]?.className).toBe('load-trouble load-trouble-bare');
-    const [again] = links();
-    Object.defineProperty(again, 'sheet', { value: {} });
-    again?.dispatchEvent(new Event('load'));
+    expect(links()).toHaveLength(0);
+  });
+
+  it('CSS が 8 秒より前に届けば、開始ボタンが押せるときは案内を出さない（R5）', async () => {
+    open(editConfig, false);
+    go().disabled = false;
     await settle();
+    cssArrives(true);
+    vi.advanceTimersByTime(8000);
     expect(boxes()).toHaveLength(0);
   });
 

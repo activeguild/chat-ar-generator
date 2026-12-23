@@ -26,6 +26,7 @@ export function loadGuard(files: string[]): string {
   var page = strip(window.location.href);
   var folder = page.replace(/[^/]*$/, '');
   var failed = false;
+  var stopped = false;
   var box = null;
   var timer;
   var observer;
@@ -37,55 +38,41 @@ export function loadGuard(files: string[]): string {
     var name = strip(url);
     return name.indexOf(folder) === 0 && files.indexOf(name.slice(folder.length)) >= 0;
   }
-  // Chrome は、通信が失敗した CSS にも空の sheet を付ける
-  function pendingStyles() {
-    var pending = [];
+  /** まだ届いていない AR の CSS。broken は、通信が失敗した <link>（Chrome は失敗しても空の sheet を付ける） */
+  function missingStyles(broken) {
+    var missing = [];
     var links = document.querySelectorAll('link[rel="stylesheet"]');
     for (var i = 0; i < links.length; i++) {
-      if (isOurs(links[i].href) && (!links[i].sheet || links[i].loadFailed)) pending.push(links[i]);
+      if (isOurs(links[i].href) && (!links[i].sheet || links[i] === broken)) missing.push(links[i]);
     }
-    return pending;
+    return missing;
   }
-  // 見た目がそろい、開始ボタンが押せるか、LP を閉じて始まっているか、3D を使えない案内（ar360.js）が出ているか
-  function settled() {
-    var start = document.getElementById('start');
-    var go = document.getElementById('go');
-    if (!start || !go || pendingStyles().length > 0) return false;
-    return !go.disabled || start.style.display === 'none' || start.querySelector('.lp-unsupported') !== null;
-  }
-  // 見た目の無い LP は読めないので、CSS が届くまでは画面全体を覆う
-  function fit() {
-    var bare = !document.getElementById('start') || pendingStyles().length > 0;
-    if (box) box.className = bare ? 'load-trouble load-trouble-bare' : 'load-trouble';
+  function stop() {
+    stopped = true;
+    clearTimeout(timer);
+    window.removeEventListener('error', onError, true);
+    observer.disconnect();
   }
   function remove() {
     if (box) root.removeChild(box);
     box = null;
   }
+  // 開始ボタンが押せるか、LP を閉じて始まっているか、3D を使えない案内（ar360.js）が出たら、見張りを終える
   function check() {
-    if (!settled()) return fit();
-    clearTimeout(timer);
-    window.removeEventListener('error', onError, true);
-    document.removeEventListener('load', check, true);
-    observer.disconnect();
+    var start = document.getElementById('start');
+    var go = document.getElementById('go');
+    if (!start || !go) return;
+    if (go.disabled && start.style.display !== 'none' && !start.querySelector('.lp-unsupported')) return;
+    // ボタンが押せても、CSS が無ければ LP を読めないので、届くかを見張り続ける
+    if (missingStyles().length > 0) return;
+    stop();
     root.classList.remove('load-failed');
     remove();
-  }
-  // CSS を待つ間はブラウザが何も描かない。待たせない形（media="print"）で読み直し、届いたら使う
-  function paintWithoutStyles() {
-    pendingStyles().forEach(function (link) {
-      if (link.media === 'print') return;
-      var again = document.createElement('link');
-      again.rel = 'stylesheet';
-      again.media = 'print';
-      again.onload = function () { again.media = 'all'; };
-      again.href = link.href;
-      link.parentNode.replaceChild(again, link);
-    });
   }
   function show(role, text) {
     remove();
     box = document.createElement('div');
+    box.className = 'load-trouble';
     var message = document.createElement('p');
     message.setAttribute('role', role);
     message.textContent = text;
@@ -95,17 +82,22 @@ export function loadGuard(files: string[]): string {
     again.onclick = function () { window.location.reload(); };
     box.appendChild(message);
     box.appendChild(again);
-    paintWithoutStyles();
-    fit();
     root.appendChild(box);
   }
-  function fail() {
+  function fail(broken) {
     // 失敗は続けて届く。作り直すと、「開き直す」に合わせたフォーカスが外れる
     if (failed) return;
     failed = true;
     clearTimeout(timer);
     root.classList.add('load-failed');
     show('alert', 'AR を読み込めませんでした。電波の良い場所で開き直してください。直らないときは、Safari や Chrome を新しくしてから開いてください');
+    // CSS を待つ間はブラウザが何も描かないので、待つのをやめる。見た目の無い LP は読めないので画面全体を覆い、
+    // 開き直してもらう（後から届いた CSS で元に戻そうとすると、ブラウザごとの違いで崩れた LP が出ることがある）
+    var missing = missingStyles(broken);
+    if (missing.length === 0) return;
+    stop();
+    box.className = 'load-trouble load-trouble-bare';
+    for (var i = 0; i < missing.length; i++) missing[i].parentNode.removeChild(missing[i]);
   }
   // 通信の失敗は読み込む要素に、書き方が読めない・途中で止まった例外は window に届く
   function onError(event) {
@@ -117,19 +109,21 @@ export function loadGuard(files: string[]): string {
     } else if (target.tagName === 'SCRIPT' && target.type === 'module' && !target.src) {
       fail();
     } else if (target.tagName === 'LINK' && target.rel === 'stylesheet' && isOurs(target.href)) {
-      target.loadFailed = true;
-      fail();
+      fail(target);
     }
   }
   observer = new MutationObserver(check);
   observer.observe(root, { attributes: true, attributeFilter: ['disabled', 'style'], childList: true, subtree: true });
   window.addEventListener('error', onError, true);
-  // 読み込んだ要素の load は window までは届かない
-  document.addEventListener('load', check, true);
   timer = setTimeout(function () {
+    // CSS が届いたことは、要素の変化としては知らされない
+    check();
+    if (stopped) return;
+    if (missingStyles().length > 0) return fail();
     show('status', '読み込みに時間がかかっています。このままお待ちください。進まないときは、電波の良い場所で開き直してください');
   }, ${SLOW_MS});
-  if (!('noModule' in document.createElement('script'))) fail();
+  // 後ろの <link> を読み終えてから、CSS が届いているかを見て出す
+  if (!('noModule' in document.createElement('script'))) document.addEventListener('DOMContentLoaded', function () { fail(); });
 })();
 </script>
 `;
