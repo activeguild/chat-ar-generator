@@ -378,6 +378,25 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual(['部品の種類（1 個）', '部品の文（1 個）']);
   });
 
+  it('2 つの部品の場所を入れ替えたら、種類ではなく場所が変わったと出す', () => {
+    const near = { x: 0, y: 0.8, z: 0, size: 0.5, tilt: 0, appear: 'fade' };
+    const far = { x: 0.5, y: -0.8, z: 0.2, size: 1, tilt: 90, appear: 'pop' };
+    const image = { type: 'image', file: 'image-1.jpg' };
+    const slides = { type: 'slides', files: ['image-1.jpg', 'image-2.jpg'] };
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    expect(
+      changeSummary(
+        parts({ ...image, ...near }, { ...slides, ...far }),
+        parts({ ...image, ...far }, { ...slides, ...near }),
+      ),
+    ).toEqual([
+      '部品の場所（2 個）',
+      '部品の大きさ（2 個）',
+      '部品の向き（2 個）',
+      '部品の出し方（2 個）',
+    ]);
+  });
+
   it('部品の種類が変わったら、ほかの項目は並べない', () => {
     const text = { type: 'text', text: 'あ', color: '#FFFFFF', ...place };
     expect(changeSummary(withPart(card), withPart(text))).toEqual(['部品の種類（1 個）']);

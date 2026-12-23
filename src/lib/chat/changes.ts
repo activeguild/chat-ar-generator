@@ -166,15 +166,25 @@ function partFields({ parts }: ImageTrackingConfig): Fields[] {
 type Pair = [before: Fields, after: Fields];
 
 /**
- * 並び順に意味の無い物・部品を、違う項目の少ないものから順に組にする（同じなら位置の近いもの）。
+ * 並び順に意味の無い物・部品を、同じ種類で違う項目の少ないものから順に組にする（同じなら位置の近いもの）。
  * 位置ごとに比べると、途中の 1 つを入れ替えただけで、後ろの全部が変わったことになる
  */
 function pairUp(before: Fields[], after: Fields[]): Pair[] {
   const candidates = before.flatMap((from, i) =>
-    after.map((to, j) => ({ i, j, from, to, differences: differing(from, to).length })),
+    after.map((to, j) => ({
+      i,
+      j,
+      from,
+      to,
+      otherType: Number(from.type !== to.type),
+      differences: differing(from, to).length,
+    })),
   );
   candidates.sort(
-    (a, b) => a.differences - b.differences || Math.abs(a.i - a.j) - Math.abs(b.i - b.j),
+    (a, b) =>
+      a.otherType - b.otherType ||
+      a.differences - b.differences ||
+      Math.abs(a.i - a.j) - Math.abs(b.i - b.j),
   );
   const pairs: Pair[] = [];
   const paired = { before: new Set<number>(), after: new Set<number>() };
