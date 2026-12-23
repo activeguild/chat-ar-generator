@@ -769,8 +769,9 @@ export function startAr360(THREE, config) {
   // センサー・カメラを使えないときの案内（R14）。使えるようになった方だけを消す
   let cameraGuide = '';
   let sensorGuide = '';
+  const guideText = () => [cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
   function showGuide() {
-    note.textContent = [cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+    note.textContent = guideText();
   }
   let needsAutoReset = true;
   const targetQ = new THREE.Quaternion();
@@ -904,9 +905,11 @@ export function startAr360(THREE, config) {
     photoBusy = false;
     // 失敗の文は少しだけ出し、元の案内（カメラ・センサーを使えないなど。R14）に戻す（決定 158）
     const before = note.textContent === PHOTO_FAILED ? '' : note.textContent;
+    // 失敗の文を出している間にカメラが使えるようになることがあるので、案内は戻すときに作り直す
+    const wasGuide = before === guideText();
     note.textContent = PHOTO_FAILED;
     setTimeout(() => {
-      if (note.textContent === PHOTO_FAILED) note.textContent = before;
+      if (note.textContent === PHOTO_FAILED) note.textContent = wasGuide ? guideText() : before;
     }, 4000);
   }
 
@@ -1945,7 +1948,7 @@ export function startAr360(THREE, config) {
         video: { facingMode: 'environment' },
         audio: false,
       });
-      // 隠れた video を再生できないブラウザがあるので、映す前に出しておく
+      // display: none の video を再生できないブラウザがあるので、再生の前に外しておく
       document.body.classList.remove('nocam');
       video.srcObject = stream;
       await video.play();
