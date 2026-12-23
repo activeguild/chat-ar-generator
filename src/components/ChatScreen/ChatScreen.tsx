@@ -49,6 +49,7 @@ import { UsageSummary } from '../UsageSummary/UsageSummary';
 import { VersionHistory } from '../VersionHistory/VersionHistory';
 import styles from './ChatScreen.module.scss';
 import { useRevealLatest } from './useRevealLatest';
+import { useTabTitle } from './useTabTitle';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
 export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
@@ -303,8 +304,33 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     return () => controller.abort();
   }, [projectId, send, setProject]);
 
-  // 別のタブや開き直す前に送った依頼をサーバーが処理している間は、終わるまで取り直す
+  // 別のタブや開き直す前に送った依頼を、サーバーが処理している
   const waiting = load.phase === 'ready' && load.project.waiting;
+  const thinking = busy || waiting;
+  // 待ち始めた時点の会話の長さ。再送は会話に何も足さずに成功することがあり、最後に残る前の回のエラーと見分ける
+  const [waitedFrom, setWaitedFrom] = useState(0);
+  const [wasThinking, setWasThinking] = useState(false);
+  if (thinking !== wasThinking) {
+    setWasThinking(thinking);
+    if (thinking && load.phase === 'ready') setWaitedFrom(load.project.timeline.length);
+  }
+  useTabTitle(
+    load.phase === 'ready'
+      ? {
+          title: load.project.title,
+          thinking,
+          // 編集画面を閉じた後も editError は残る。Claude が依頼を断った回は、会話のエラーの項目だけで分かる
+          failed:
+            error !== null ||
+            (editing !== null && editError !== null) ||
+            load.project.needsRetry ||
+            load.project.timeline.slice(waitedFrom).at(-1)?.kind === 'error',
+          asked: load.project.pendingQuestion !== null,
+        }
+      : null,
+  );
+
+  // サーバーが処理している間は、終わるまで取り直す
   useEffect(() => {
     if (!waiting) return;
     const controller = new AbortController();
@@ -521,7 +547,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   const { project } = load;
   const pending = project.pendingQuestion;
-  const thinking = busy || project.waiting;
   // 応答が切れても・開き直しても分かるように、サーバーが何の依頼を処理しているかでも見る
   const restoring = (busy && place === 'history') || project.restoring !== null;
   const historyError = place === 'history' ? error : null;

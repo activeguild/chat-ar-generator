@@ -27,6 +27,7 @@
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
 | [editor-palette.md](./editor-palette.md) | 3D の編集画面（360 度）で、配色を選んで物の色をまとめて変える | 確定 |
+| [editor-lp-theme.md](./editor-lp-theme.md) | LP の編集画面で、見た目のセットを選んで雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
 | [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
@@ -63,4 +64,6 @@
 | [project-list-status.md](./project-list-status.md) | トップのプロジェクト一覧に AR の種類・書き出しの状態・ページを開くリンクを出す | 確定 |
 | [image-tracking-ar.md](./image-tracking-ar.md) | チャットで画像トラッキングの AR ページを作る（プリセット 8 つ・種類はヒアリングで判断） | 確定 |
 | [restore-version.md](./restore-version.md) | 前に書き出した内容に戻す | 確定 |
+| [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
+| [chat-tab-title.md](./chat-tab-title.md) | 返答が届いたことを、タブの題名で知らせる | 確定 |

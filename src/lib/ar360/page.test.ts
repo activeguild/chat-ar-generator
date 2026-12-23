@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { nestedScripts, preloads } from '../../../test/runtimeImports';
 import type { Ar360Config, LpBlock } from './config';
 import { placeObjects } from './layout';
 import { renderAr360Page } from './page';
@@ -590,6 +591,12 @@ describe('renderAr360Page の読み込み', () => {
     expect(html).not.toMatch(/https?:\/\//);
   });
 
+  it('ほかの JavaScript から読まれるファイルを、ページを開いたときに先に読み始める', () => {
+    const doc = parse(renderAr360Page(config));
+    expect(preloads(doc)).toContain('./three.core.js');
+    expect(preloads(doc)).toEqual(nestedScripts('ar360.js'));
+  });
+
   it('埋め込んだ設定から script を閉じられない', () => {
     const html = renderAr360Page({ ...config, description: '</script><script>alert(1)</script>' });
     const doc = parse(html);
@@ -618,6 +625,7 @@ describe('renderAr360Page の編集用', () => {
     expect(html).toContain("import { startAr360 } from '/editor/ar360.js';");
     expect(html).not.toContain('./ar360');
     expect(html).not.toContain('./three');
+    expect(preloads(doc)).toEqual([]);
     const json = JSON.parse(doc.getElementById('ar-config')?.textContent ?? '');
     expect(json.editor).toEqual({
       mode: 'scene',

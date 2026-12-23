@@ -2,6 +2,7 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { transform } from 'esbuild';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { copyThree, SCRIPT_TARGET } from './oldSafari';
@@ -30,12 +31,12 @@ describe('copyThree', () => {
     expect((await readdir(join(root, 'out'))).sort()).toEqual(['three.core.js', 'three.module.js']);
     const core = await readFile(join(root, 'out', 'three.core.js'), 'utf8');
     expect(core).not.toMatch(/static\s*\{/);
-    expect(core).toContain('isVector3 = true');
+    expect(core).toMatch(/isVector3\s*=\s*(true|!0)/);
     expect(core).toContain('export');
     // MIT のライセンスの表示を残す
     expect(core).toContain('Copyright 2010-2026 Three.js Authors');
     const module = await readFile(join(root, 'out', 'three.module.js'), 'utf8');
-    expect(module).toContain('from "./three.core.js"');
+    expect(module).toMatch(/from\s*"\.\/three\.core\.js"/);
   });
 
   it('three.js のファイルが無ければ、そのまま失敗する', async () => {
@@ -49,6 +50,25 @@ describe('copyThree', () => {
     expect(await readFile(join(three, 'three.core.js'), 'utf8')).toMatch(/static\s*\{/);
     await copyThree(three, join(root, 'out'));
     expect(await readFile(join(root, 'out', 'three.core.js'), 'utf8')).not.toMatch(/static\s*\{/);
+  });
+
+  it('同梱する three.js を縮小し、2 つの合計を 1MB 以下にする（ライセンスの表示と、外に出す名前は変えない）', async () => {
+    const three = join(process.cwd(), 'node_modules', 'three', 'build');
+    await copyThree(three, join(root, 'out'));
+    let total = 0;
+    for (const name of ['three.module.js', 'three.core.js']) {
+      const code = await readFile(join(root, 'out', name), 'utf8');
+      total += Buffer.byteLength(code);
+      expect(code).toContain('Three.js Authors');
+      expect(code).toContain('SPDX-License-Identifier: MIT');
+      const as = async (target: string | string[]) =>
+        (await transform(code, { target, format: 'esm', loader: 'js' })).code;
+      expect((await as([...SCRIPT_TARGET])) === (await as('esnext'))).toBe(true);
+      const names = async (folder: string) =>
+        Object.keys(await import(/* @vite-ignore */ pathToFileURL(join(folder, name)).href)).sort();
+      expect(await names(join(root, 'out'))).toEqual(await names(three));
+    }
+    expect(total).toBeLessThanOrEqual(1_000_000);
   });
 });
 
