@@ -218,7 +218,8 @@ function rainTexture(THREE) {
   return texture;
 }
 
-const POINT_TEXTURES = {
+/** 点の絵（押したときの演出（tap-burst.js）でも使う） */
+export const POINT_TEXTURES = {
   rain: rainTexture,
   snow: dotTexture,
   sparkle: dotTexture,

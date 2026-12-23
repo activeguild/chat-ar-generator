@@ -15,6 +15,7 @@ import {
   glowHalo,
   spinShape,
 } from './shapes.js';
+import { createTapBurst } from './tap-burst.js';
 import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
@@ -1298,7 +1299,8 @@ export function startAr360(THREE, config) {
     const o = items[aimed];
     o.spin = 10;
     o.bounce = 1;
-    markFound(o);
+    // 見つけたときは markFound が弾けさせるので、重ねて出さない
+    if (!markFound(o)) burstFrom(o);
   }
 
   // ---------- 「見つけた」判定 ----------
@@ -1324,8 +1326,13 @@ export function startAr360(THREE, config) {
     const count = $('count');
     if (count) count.textContent = `見つけた ${foundCount} / ${total}`;
   }
+  function burstFrom(o) {
+    o.mesh.getWorldPosition(tmpV);
+    tapBurst?.burst(tmpV, o.color, o.size, tmpV.distanceTo(camera.position));
+  }
+  // 新しく見つけたら true
   function markFound(o) {
-    if (!features.findGame || o.found) return;
+    if (!features.findGame || o.found) return false;
     o.found = true;
     foundCount++;
     markLabel(o);
@@ -1335,6 +1342,7 @@ export function startAr360(THREE, config) {
     o.spin = 8;
     o.mesh.getWorldPosition(tmpV);
     sparks.spawn(tmpV, 70, 2.2, o.color, 1.0, 1.5);
+    burstFrom(o);
     foundSound(o);
     showCount();
     if (navigator.vibrate) navigator.vibrate(30);
@@ -1346,6 +1354,7 @@ export function startAr360(THREE, config) {
       }
       if (features.fireworks) finale();
     }
+    return true;
   }
 
   // クリアのメッセージ（R27）は「閉じる」まで出し続ける。カードの外は押せる（体験を止めない。決定 166）
@@ -1694,6 +1703,13 @@ export function startAr360(THREE, config) {
   // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符）。体験する人に付いて動く
   const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
   if (ambient) scene.add(ambient.object);
+  // 押したときの演出（docs/specs/ar360-tap-burst.md）。items はまだ空なので、色は設定から渡す
+  const tapBurst = createTapBurst(
+    THREE,
+    features.tap,
+    config.objects.map((spec) => spec.color),
+  );
+  if (tapBurst) scene.add(tapBurst.object);
   const fireworks = particleSystem(5000, 1.1, 2.2);
   const sparks = particleSystem(1200, 0.16, 1.2);
   const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
@@ -1900,6 +1916,7 @@ export function startAr360(THREE, config) {
     ambient?.update(dt, camera.position);
     fireworks.update(dt);
     sparks.update(dt);
+    tapBurst?.update(dt, camera.quaternion);
     if (actx && soundOn) {
       updateListener();
       if (features.spatialAudio) {

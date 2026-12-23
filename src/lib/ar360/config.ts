@@ -191,6 +191,9 @@ export const Completion = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
+/** オブジェクトを押したときに弾ける粒（docs/specs/ar360-tap-burst.md） */
+export const TAP_BURSTS = ['none', 'confetti', 'sparkle', 'hearts', 'stars'] as const;
+
 export type Completion = z.infer<typeof Completion>;
 
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
@@ -262,6 +265,8 @@ export const Ar360ConfigSchema = z
         ambient: Ambient.optional(),
         // この項目より前に作った設定には無く、出さない（いままでの 3 秒の表示）とみなす
         completion: Completion.optional(),
+        // この項目より前に作った設定には無く、出さないとみなす
+        tap: z.enum(TAP_BURSTS).optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -428,7 +433,7 @@ function carriedSky(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・雲・海・街並みを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・雲・海・街並み・押したときの演出を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -447,6 +452,9 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   const photoCaption = carriedPhotoCaption(previous, next);
   if (photoCaption !== undefined) kept = { ...kept, ui: { ...kept.ui, photoCaption } };
+  if (next.features.tap === undefined && previous.features.tap !== undefined) {
+    kept = { ...kept, features: { ...kept.features, tap: previous.features.tap } };
+  }
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
     kept = { ...kept, features: { ...kept.features, completion } };
@@ -488,6 +496,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (waterKept) kept.push(`background.water（${water.type}）`);
   const skylineKept = skyline !== undefined && skyline.type !== 'none';
   if (skylineKept) kept.push(`background.skyline（${skyline.type}）`);
+  const tap = next.features.tap === undefined ? previous.features.tap : undefined;
+  const tapKept = tap !== undefined && tap !== 'none';
+  if (tapKept) kept.push(`features.tap（${tap}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const dropped =
@@ -512,6 +523,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     skylineKept
       ? '街並みを消すときは background.skyline に { "type": "none" } を書いてください。'
       : '',
+    tapKept ? '押したときの演出を消すときは features.tap に "none" を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }
