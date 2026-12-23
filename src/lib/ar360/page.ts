@@ -261,6 +261,7 @@ const NESTED_SCRIPTS = [
   'ambient.js',
   'frame-pace.js',
   'lp-share.js',
+  'lp-start-button.js',
   'open-on-phone.js',
   'photo-timer.js',
   'shapes.js',

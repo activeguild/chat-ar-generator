@@ -28,7 +28,7 @@ import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
 import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
-import { markPublished } from './published';
+import { markPublished, publishedChanges } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
 import { heardStart, missedStart, startMessage } from './start';
 import {
@@ -218,7 +218,8 @@ export async function runClaudeCodeTurn(
       record.publishedVersion > publishedBefore,
     );
     if (record.publishedVersion > publishedBefore) {
-      record.timeline = markPublished(record.timeline, timelineFrom);
+      const changes = publishedChanges(original, record.config);
+      record.timeline = markPublished(record.timeline, timelineFrom, changes);
     }
     return record;
   };

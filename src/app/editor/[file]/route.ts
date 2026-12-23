@@ -19,6 +19,7 @@ const FILES: Record<string, string[]> = {
   'frame-pace.js': ['runtime', 'frame-pace.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'lp-share.js': ['runtime', 'lp-share.js'],
+  'lp-start-button.js': ['runtime', 'lp-start-button.js'],
   'open-on-phone.js': ['runtime', 'open-on-phone.js'],
   'image-tracking.js': ['runtime', 'image-tracking.js'],
   'image-tracking-editor.js': ['runtime', 'image-tracking-editor.js'],

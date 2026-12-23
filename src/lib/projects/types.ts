@@ -37,8 +37,15 @@ export type Question = {
 export type TimelineItem =
   | { kind: 'user'; text: string }
   // published: AI が AR ページを書き出した回の、AI の最後の発言（チャット画面でウィンクの表情にする）
-  | { kind: 'assistant'; text: string; published?: true }
-  | { kind: 'question'; question: Question; answer: string | null; published?: true }
+  // changes: 前の内容から変わった所の名前（docs/specs/chat-change-summary.md）。空は変わっていない、無ければ何も出さない
+  | { kind: 'assistant'; text: string; published?: true; changes?: string[] }
+  | {
+      kind: 'question';
+      question: Question;
+      answer: string | null;
+      published?: true;
+      changes?: string[];
+    }
   | { kind: 'notice'; text: string }
   | { kind: 'error'; text: string };
 
