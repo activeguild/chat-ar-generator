@@ -1357,6 +1357,21 @@ describe('runClaudeCodeTurn', () => {
       expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
     });
 
+    it.each([
+      ['色を変えずに題名だけを変えた', { ...pale, title: '朝の森' }],
+      ['2 回目が誤りで失敗した', { ...pale, layout: { type: 'ring', distance: 0 } }],
+    ])('同じ返答の 2 回目の書き出しで、%s なら質問を出さない', async (_name, second) => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield block('msg-1', none, [{ type: 'text', text: '作ります' }]);
+        await callTool('set_ar_config', pale);
+        await callTool('set_ar_config', second);
+        await callTool('ask_user', ask);
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.pendingQuestion).toBeNull();
+    });
+
     it('同じ返答の中で読める色に書き出し直していれば、質問を出す', async () => {
       const { sdk } = fakeSdk(async function* ({ callTool }) {
         yield block('msg-1', none);

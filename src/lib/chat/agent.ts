@@ -22,7 +22,7 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
-import { READ_FIRST } from './lpNotice';
+import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { setConfig } from './setConfig';
@@ -282,7 +282,6 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
 type ToolOutcome = {
   result: BetaToolResultBlockParam;
   configError: boolean;
-  unreadable?: true;
 };
 
 async function runTool(
@@ -300,7 +299,6 @@ async function runTool(
     return {
       result: { type: 'tool_result', tool_use_id: block.id, content: outcome.text },
       configError: false,
-      unreadable: outcome.unreadable,
     };
   }
   return fail(`知らないツールです: ${block.name}`);
@@ -459,11 +457,11 @@ export async function runTurn(
 
     const results: BetaToolResultBlockParam[] = [];
     let questionId: string | null = null;
-    let unreadable = false;
+    const configBefore = record.config;
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       if (block.name === ASK_USER) {
-        if (unreadable) {
+        if (mustReadFirst(configBefore, record.config)) {
           results.push({
             type: 'tool_result',
             tool_use_id: block.id,
@@ -490,7 +488,6 @@ export async function runTurn(
       }
       const outcome = await runTool(record, block, deps);
       results.push(outcome.result);
-      unreadable = outcome.unreadable === true;
       if (outcome.configError) configErrors += 1;
     }
 

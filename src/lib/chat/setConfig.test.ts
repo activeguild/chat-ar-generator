@@ -242,25 +242,25 @@ describe('setConfig（読みにくい LP の色。chat-lp-readable.md）', () =>
     const record = projectRecord({ uploads: editUploads });
     const publish = vi.fn(async (_c: ArConfig) => {});
     const first = await setConfig(record, SET_AR_CONFIG, withPale, publish);
-    expect(first).toEqual({
-      ok: true,
-      text: expect.stringContaining(HARD),
-      unreadable: true,
-    });
+    expect(first).toEqual({ ok: true, text: expect.stringContaining(HARD) });
     expect(record.config).toMatchObject({ lp: pale });
     expect(publish).toHaveBeenCalledTimes(1);
     const again = await setConfig(record, SET_AR_CONFIG, { ...withPale, title: '朝' }, publish);
     expect(again).toEqual({ ok: true, text: expect.not.stringContaining(HARD) });
   });
 
+  it('ほかの知らせがあれば、その後に付ける', async () => {
+    const record = projectRecord({ uploads: editUploads });
+    const scene = { ...withPale, background: { type: 'scene', scene: 'sakura-day' } };
+    const { text } = await setConfig(record, SET_AR_CONFIG, scene, async () => {});
+    expect(text.indexOf('景色の「桜並木」')).toBeGreaterThan(0);
+    expect(text.indexOf(HARD)).toBeGreaterThan(text.indexOf('景色の「桜並木」'));
+  });
+
   it('画像トラッキングでも知らせ、同じ色のまま種類を切り替えたときは知らせない', async () => {
     const record = itRecord();
     const first = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itPale, async () => {});
-    expect(first).toEqual({
-      ok: true,
-      text: expect.stringContaining(HARD),
-      unreadable: true,
-    });
+    expect(first).toEqual({ ok: true, text: expect.stringContaining(HARD) });
 
     const switched = projectRecord({
       uploads: [target],

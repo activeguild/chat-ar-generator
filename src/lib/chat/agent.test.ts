@@ -968,6 +968,35 @@ describe('runTurn', () => {
     expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
   });
 
+  describe('1 つの返答で書き出しを 2 回してから質問したとき（chat-lp-readable.md の R9）', () => {
+    const background = { type: 'solid', color: '#FFFFFF' } as const;
+    const pale = { ...config, lp: { ...config.lp, background, textColor: '#FFE45C' } };
+    const both = {
+      ...pale,
+      lp: { ...pale.lp, buttonColor: '#1A1A2E', buttonTextColor: '#333333' },
+    };
+    const run = async (first: unknown, second: unknown) => {
+      const sets = [tool('t1', 'set_ar_config', first), tool('t2', 'set_ar_config', second)];
+      const { deps: d } = deps([
+        message([...sets, ask('t3')], 'tool_use'),
+        message([text('直します')]),
+      ]);
+      return runTurn(project(), { kind: 'start' }, d);
+    };
+
+    it.each([
+      ['色を変えずに題名だけを変えた', pale, { ...pale, title: '朝の森' }],
+      ['2 回目が誤りで失敗した', pale, { ...pale, layout: { type: 'ring', distance: 0 } }],
+      ['ボタンだけを直した', both, pale],
+    ])('%s なら、まだ読みにくいので質問を出さない', async (_name, first, second) => {
+      expect((await run(first, second)).pendingQuestion).toBeNull();
+    });
+
+    it('読める色に直していれば、質問を出す', async () => {
+      expect((await run(both, config)).pendingToolUseId).toBe('t3');
+    });
+  });
+
   it('検証エラーは内容を返して直させる', async () => {
     const publish = vi.fn(async () => {});
     const { deps: d, calls } = deps(

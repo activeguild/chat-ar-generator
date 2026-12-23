@@ -1,3 +1,4 @@
+import type { ArConfig } from '../ar/config';
 import type { Lp } from '../ar360/config';
 import { hardToRead, LP_TEXT_OPACITY, lpGrounds } from '../ar360/readability';
 
@@ -54,4 +55,12 @@ export function lpNotice(previous: Lp | null, next: Lp): string {
   );
   const text = notices.join('');
   return text === '' ? '' : text + HOW;
+}
+
+/**
+ * 返答の中で読みにくい LP にしたまま、質問を出そうとしているか。before はその返答の始まりの設定。
+ * 知らせたかではなく、いまの設定で見る（色を変えない・失敗した 2 回目の書き出しで、直したことにしない）
+ */
+export function mustReadFirst(before: ArConfig | null, now: ArConfig | null): boolean {
+  return now !== null && lpNotice(before?.lp ?? null, now.lp) !== '';
 }

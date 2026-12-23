@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import type { Lp } from '../ar360/config';
 import { lpNotice } from './lpNotice';
+import { SYSTEM_PROMPT } from './prompt';
 
 const lp = (change: Partial<Lp>): Lp => ({ ...editConfig.lp, ...change });
 const solid = (color: string) => ({ type: 'solid', color }) as const;
@@ -14,6 +15,15 @@ const HOW =
 
 const paleText = lp({ background: solid('#FFFFFF'), textColor: '#FFE45C' });
 const darkButton = { buttonColor: '#1A1A2E', buttonTextColor: '#333333' };
+
+describe('Claude への指示（chat-lp-readable.md の R8）', () => {
+  it('LP の文字と下地の明るさを離すことと、指定された色は変えないことを書く', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'LP の文字の色は背景と、ボタンの文字の色はボタンと、明るさを大きく離して選ぶ',
+    );
+    expect(SYSTEM_PROMPT).toContain('その文字の色をユーザーが前に指定していたら、変えずに');
+  });
+});
 
 describe('lpNotice（chat-lp-readable.md）', () => {
   it('読みやすい色なら空文字', () => {
@@ -60,6 +70,10 @@ describe('lpNotice（chat-lp-readable.md）', () => {
   it('色コードの大文字・小文字だけの違いは、同じ色とみなす', () => {
     const lower = { ...paleText, background: solid('#ffffff'), textColor: '#ffe45c' };
     expect(lpNotice(paleText, lower)).toBe('');
+  });
+
+  it('読める色にした後で、元の読みにくい色に戻したら返す', () => {
+    expect(lpNotice(editConfig.lp, paleText)).toContain(TEXT);
   });
 
   it('ボタンの色だけを変えたら、前から読みにくい文字のことは返さない', () => {

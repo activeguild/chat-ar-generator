@@ -26,7 +26,7 @@ import {
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
-import { READ_FIRST } from './lpNotice';
+import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
@@ -231,8 +231,8 @@ export async function runClaudeCodeTurn(
   }, deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let asked = false;
   let configErrors = 0;
-  // いまの返答（replyId）の中で、読みにくい LP の色を書き出したか
-  let unreadable = false;
+  // いまの返答（replyId）の始まりの設定
+  let configBefore = record.config;
   let replyId: string | null = null;
 
   const askUser = deps.sdk.tool(
@@ -241,7 +241,7 @@ export async function runClaudeCodeTurn(
     QuestionInput.shape,
     async (args) => {
       if (asked) return error(ONE_QUESTION);
-      if (unreadable) return error(READ_FIRST);
+      if (mustReadFirst(configBefore, record.config)) return error(READ_FIRST);
       const question = parseQuestion(randomUUID(), args);
       if (question === null) return error(BAD_QUESTION);
       asked = true;
@@ -260,7 +260,6 @@ export async function runClaudeCodeTurn(
   };
   const configTool = (name: ConfigTool) => async (args: unknown) => {
     const outcome = await setConfig(record, name, args, deps.publish);
-    unreadable = outcome.unreadable === true;
     return outcome.ok ? ok(outcome.text) : configError(outcome.text);
   };
   // SDK は形の合わない入力をここへ渡さずに英語の誤りで断るので、色で描く背景の写しだけは受け取り、
@@ -347,8 +346,8 @@ export async function runClaudeCodeTurn(
         }
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;
-        // 次の返答に進んだら、書き出しの結果は読み終えている
-        if (id !== replyId) unreadable = false;
+        // 次の返答に進んだら、前の返答の書き出しの結果は読み終えている
+        if (id !== replyId) configBefore = record.config;
         replyId = id;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
         const { said, hidden: hid, shown } = assistantText(message.message.content);
