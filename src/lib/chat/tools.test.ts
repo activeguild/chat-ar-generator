@@ -167,6 +167,16 @@ describe('TOOLS', () => {
     );
   });
 
+  it('景色を選び直すときは、景色の id を値にした選択肢で候補を出させる（scene-choice-samples.md の R4）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('景色の見本の画像が付く'));
+    expect(line).toContain('合う景色を 2〜4 個');
+    expect(line).toContain('value を景色の id にする');
+    expect(line).toContain('label は景色の名前から始め');
+    expect(line).toContain('合う景色が 1 つに決まるときは、聞かずに書き出す');
+    // 最初の景色は、いままでどおり選ばせない（決定 3）
+    expect(SYSTEM_PROMPT).toContain('景色の一覧を並べて選ばせず');
+  });
+
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
     const all = SYSTEM_PROMPT + JSON.stringify(TOOLS);
     for (const word of [

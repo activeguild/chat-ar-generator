@@ -1,7 +1,17 @@
+import { SCENE_IDS } from '../ar360/scenes';
 import type { Question, QuestionOption, QuestionPart, UploadPurpose } from '../projects/types';
 
 // @a2ui/web_core の basic カタログ（v1.0）の ID。画面側は同じカタログで描画する
 export const BASIC_CATALOG_ID = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
+
+/** basic カタログに見本つきの選択肢（SceneChoices）を足した、この画面だけのカタログの ID */
+export const SCENE_CHOICES_CATALOG_ID =
+  'https://github.com/activeguild/chat-ar-generator/a2ui/scene-choices/v1';
+
+const sceneIds: readonly string[] = SCENE_IDS;
+
+/** 値が景色の id の選択肢があるか（docs/specs/scene-choice-samples.md の R1） */
+const offersScenes = (options: QuestionOption[]) => options.some((o) => sceneIds.includes(o.value));
 
 /** 画像のカードの選択肢。答えると formatAnswer がこのラベルを回答にする */
 export const SKIP_IMAGE = { label: '画像を使わない', value: 'skip' } as const;
@@ -50,6 +60,19 @@ function answerFields(
   return parts;
 }
 
+/** 景色を選ぶ質問の選択肢。景色の選択肢にだけ見本の画像を付ける */
+function sceneChoices({ options, multiple }: Question): Component {
+  return {
+    id: 'choices',
+    component: 'SceneChoices',
+    options: options.map((o) =>
+      sceneIds.includes(o.value) ? { ...o, image: `/scenes/${o.value}.jpg` } : o,
+    ),
+    multiple,
+    value: { '@path': '/choices' },
+  };
+}
+
 /** まとめた質問の部品。質問ごとに見出し・質問文・回答欄を 1 つの列にし、区切り線を挟む */
 function bundleComponents(parts: QuestionPart[]): { ids: string[]; components: Component[] } {
   const ids: string[] = [];
@@ -80,6 +103,7 @@ export function buildQuestionMessages(question: Question) {
   const surfaceId = surfaceIdFor(question);
   const lead: Component = { id: 'text', component: 'Text', text: question.text };
   const { parts } = question;
+  const scenes = parts === undefined && offersScenes(question.options);
   let body: { ids: string[]; components: Component[] };
   let context: Record<string, unknown>;
   let data: Record<string, unknown>;
@@ -88,7 +112,9 @@ export function buildQuestionMessages(question: Question) {
     context = { questionId: question.id, parts: { '@path': '/parts' } };
     data = { parts: parts.map(() => ({ choices: [], text: '' })) };
   } else {
-    const fields = answerFields(question, '', '');
+    const fields = answerFields(question, '', '').map((field) =>
+      scenes && field.component === 'ChoicePicker' ? sceneChoices(question) : field,
+    );
     body = { ids: fields.map((f) => f.id), components: fields };
     context = {
       questionId: question.id,
@@ -111,7 +137,13 @@ export function buildQuestionMessages(question: Question) {
     },
   ];
   return [
-    { version: '1.0' as const, createSurface: { surfaceId, catalogId: BASIC_CATALOG_ID } },
+    {
+      version: '1.0' as const,
+      createSurface: {
+        surfaceId,
+        catalogId: scenes ? SCENE_CHOICES_CATALOG_ID : BASIC_CATALOG_ID,
+      },
+    },
     { version: '1.0' as const, updateComponents: { surfaceId, components } },
     { version: '1.0' as const, updateDataModel: { surfaceId, path: '/', value: data } },
   ];

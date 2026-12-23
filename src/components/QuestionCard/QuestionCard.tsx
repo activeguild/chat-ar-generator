@@ -11,6 +11,7 @@ import {
   surfaceIdFor,
 } from '../../lib/chat/a2ui';
 import type { Question } from '../../lib/projects/types';
+import { sceneChoicesCatalog } from '../SceneChoices/SceneChoices';
 import styles from './QuestionCard.module.scss';
 
 type Props = {
@@ -34,7 +35,7 @@ export function QuestionCard({ question, disabled, onAnswer }: Props) {
   });
 
   const [surface] = useState(() => {
-    const processor = new MessageProcessor([basicCatalog], (action) => {
+    const processor = new MessageProcessor([basicCatalog, sceneChoicesCatalog], (action) => {
       const answer = answerFromAction(action);
       if (answer === null || latest.current.disabled) return;
       latest.current.onAnswer(answer);

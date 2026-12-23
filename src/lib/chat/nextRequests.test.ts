@@ -49,12 +49,13 @@ describe('nextRequests（360 度）', () => {
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['物を光らせる', '置いた物を光らせてください。'],
+      ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
     ]);
   });
 
-  it('全部使っていれば、色や雰囲気の案だけを返す', () => {
-    expect(labels(full)).toEqual(['色や雰囲気を変える']);
+  it('全部使っていれば、景色と雰囲気の案だけを返す', () => {
+    expect(labels(full)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
   });
 
   it('明示した「なし」も、使っていないとみなす', () => {
@@ -73,6 +74,7 @@ describe('nextRequests（360 度）', () => {
       'クリアのメッセージを出す',
       '雪や紙吹雪を降らせる',
       '押すと弾ける演出を付ける',
+      '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
   });
@@ -107,7 +109,7 @@ describe('nextRequests（360 度）', () => {
       text: '見つけるゲームで、番号の順に見つけてもらうようにしてください。順番は、',
     });
     const ordered = { ...full, objects, features: { ...full.features, findOrder: true } };
-    expect(labels(ordered)).toEqual(['色や雰囲気を変える']);
+    expect(labels(ordered)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
     // はずれと順番は一緒に使えない
     expect(labels(full)).not.toContain('番号の順に見つけてもらう');
     expect(labels({ ...full, objects: objects.slice(0, 1) })).not.toContain(
@@ -115,7 +117,11 @@ describe('nextRequests（360 度）', () => {
     );
     expect(labels({ ...full, objects: objects.slice(0, 2) })).toContain('番号の順に見つけてもらう');
     const off = { ...full, objects, features: { ...full.features, findGame: false } };
-    expect(labels(off)).toEqual(['見つけるゲームにする', '色や雰囲気を変える']);
+    expect(labels(off)).toEqual([
+      '見つけるゲームにする',
+      '背景の景色を選び直す',
+      '色や雰囲気を変える',
+    ]);
   });
 
   it('見つけるゲームが ON で名前を隠していなければ、隠す案を返す（ラベルのある物が無ければ出さない）', () => {
@@ -125,10 +131,11 @@ describe('nextRequests（360 度）', () => {
         label: '見つけるまで名前を隠す',
         text: '見つけるゲームで、見つけるまで物の名前を隠してください。',
       },
+      expect.objectContaining({ label: '背景の景色を選び直す' }),
       expect.objectContaining({ label: '色や雰囲気を変える' }),
     ]);
     const unnamed = { ...shown, objects: shown.objects.map((o) => ({ ...o, label: '' })) };
-    expect(labels(unnamed)).toEqual(['色や雰囲気を変える']);
+    expect(labels(unnamed)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
     const off = { ...shown, features: { ...shown.features, findGame: false } };
     expect(labels(off)).not.toContain('見つけるまで名前を隠す');
   });
@@ -139,10 +146,11 @@ describe('nextRequests（360 度）', () => {
         ...full,
         lp: { ...full.lp, blocks: [button, ...Array.from({ length: texts }, () => text)] },
       });
-    expect(withBlocks(11)).toEqual(['色や雰囲気を変える']);
+    expect(withBlocks(11)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
     expect(withBlocks(10)).toEqual([
       'ロゴを入れる',
       '友だちに送るボタンを付ける',
+      '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
   });

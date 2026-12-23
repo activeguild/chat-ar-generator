@@ -9,6 +9,7 @@ import {
   buildQuestionMessages,
   formatAnswer,
   MAX_ANSWER_TEXT,
+  SCENE_CHOICES_CATALOG_ID,
   SKIP_IMAGE,
   skipOption,
   surfaceIdFor,
@@ -114,6 +115,55 @@ describe('buildQuestionMessages', () => {
     const seasonal = PRESETS.find((p) => p.id === 'seasonal');
     expect(seasonal?.examples).toEqual(expect.any(String));
     expect(JSON.stringify(update)).not.toContain(String(seasonal?.examples));
+  });
+
+  describe('景色を選ぶ質問（scene-choice-samples.md）', () => {
+    const options = [
+      { label: '昼の海辺', value: 'beach-day' },
+      { label: 'おまかせ', value: 'any' },
+    ];
+    const messages = (q: Question) => JSON.stringify(buildQuestionMessages(q));
+
+    it('景色の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options });
+      expect(create).toEqual({
+        version: '1.0',
+        createSurface: { surfaceId: 'q-toolu_01', catalogId: SCENE_CHOICES_CATALOG_ID },
+      });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components[0]).toMatchObject({ children: ['text', 'choices', 'free', 'submit'] });
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SceneChoices',
+        options: [
+          { label: '昼の海辺', value: 'beach-day', image: '/scenes/beach-day.jpg' },
+          { label: 'おまかせ', value: 'any' },
+        ],
+        multiple: false,
+        value: { '@path': '/choices' },
+      });
+      expect(messages({ ...question, options, multiple: true })).toContain('"multiple":true');
+    });
+
+    it('まとめた質問では、値が景色の id でも画像を付けない', () => {
+      const part = {
+        label: '用途',
+        text: 'どこで使いますか',
+        options: [{ label: '教室', value: 'classroom' }],
+        multiple: false,
+        allowText: true,
+      };
+      const text = messages({
+        ...question,
+        options: [],
+        allowText: false,
+        parts: [part, { ...part, label: '雰囲気' }],
+      });
+      expect(text).toContain('"component":"ChoicePicker"');
+      expect(text).not.toContain('SceneChoices');
+      expect(text).toContain(basicCatalog.id);
+    });
   });
 
   it('自由記述を許さないなら記述欄を出さない', () => {

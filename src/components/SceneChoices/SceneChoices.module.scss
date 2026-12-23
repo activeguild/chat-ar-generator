@@ -1,0 +1,56 @@
+@use "../../styles/variables" as *;
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(rem(120px), 1fr));
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: rem($spacing-xs);
+  width: 100%;
+  height: 100%;
+  padding: rem($spacing-xs);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-black;
+  font-family: inherit;
+  font-size: rem($font-size-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    box-shadow: 0 0 0 1px $color-primary;
+    color: $color-primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-black;
+    outline-offset: 2px;
+  }
+}
+
+// タッチ端末ではタップの後に hover の色が残るため、hover できる端末だけに付ける（QuestionCard のチップと同じ）
+@media (hover: hover) {
+  .choice:hover {
+    border-color: $color-primary;
+    background: $color-gray-100;
+  }
+}
+
+.sample {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-radius: rem($spacing-xs);
+}
