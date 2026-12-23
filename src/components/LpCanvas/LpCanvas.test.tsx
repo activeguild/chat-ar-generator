@@ -1,7 +1,8 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
+import { stubResizeObserver } from '../../../test/resizeObserver';
 import type { ArConfig } from '../../lib/ar/config';
 import { LpCanvas } from './LpCanvas';
 
@@ -200,5 +201,109 @@ describe('LpCanvas', () => {
     const { unmount } = render(<Harness />);
     unmount();
     expect(remove).toHaveBeenCalledWith('message', expect.any(Function));
+  });
+
+  describe('スマホと PC の切り替え', () => {
+    const area = { width: 0, height: 0 };
+    let resize: ReturnType<typeof stubResizeObserver>;
+    beforeEach(() => {
+      resize = stubResizeObserver();
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => area.width);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => area.height);
+    });
+    const place = (width: number, height: number) => Object.assign(area, { width, height });
+    const button = (name: string) => screen.getByRole('button', { name });
+    const noteBox = () => screen.getByText(/大きさで表示しています/);
+    const note = () =>
+      noteBox().style.visibility === 'hidden' ? undefined : noteBox().textContent;
+    const box = () => frame().parentElement as HTMLElement;
+
+    it('開いたときはスマホの画面（390×664）を等倍で出す', () => {
+      place(800, 700);
+      render(<Harness />);
+      expect(screen.getByRole('group', { name: '画面の大きさ' })).toBeInTheDocument();
+      expect(button('スマホ')).toHaveAttribute('aria-pressed', 'true');
+      expect(button('PC')).toHaveAttribute('aria-pressed', 'false');
+      expect(frame()).toHaveStyle({ width: '390px', height: '664px', transform: 'scale(1)' });
+      expect(box()).toHaveStyle({ width: '390px', height: '664px' });
+      expect(note()).toBeUndefined();
+    });
+
+    it('PC の画面（1280×720）は、比を保って置く場所に収まるよう縮め、何 % かを出す。ページは読み直さない', () => {
+      place(640, 700);
+      render(<Harness />);
+      const before = frame();
+      const doc = srcDoc();
+      fireEvent.click(button('PC'));
+      expect(button('PC')).toHaveAttribute('aria-pressed', 'true');
+      expect(button('スマホ')).toHaveAttribute('aria-pressed', 'false');
+      expect(frame()).toHaveStyle({ width: '1280px', height: '720px', transform: 'scale(0.5)' });
+      expect(box()).toHaveStyle({ width: '640px', height: '360px' });
+      expect(note()).toBe('実際の 50% の大きさで表示しています');
+      expect(frame()).toBe(before);
+      expect(srcDoc()).toBe(doc);
+      expect(latest).toBe(editConfig);
+    });
+
+    it('縦が足りないときは縦に合わせて縮める', () => {
+      place(800, 332);
+      render(<Harness />);
+      expect(box()).toHaveStyle({ width: '195px', height: '332px' });
+      expect(note()).toBe('実際の 50% の大きさで表示しています');
+    });
+
+    it.each([
+      [390, 664, undefined],
+      [389, 664, '実際の 99% の大きさで表示しています'],
+      [391, 665, undefined],
+      [390, 663, '実際の 99% の大きさで表示しています'],
+    ])('置く場所が %d×%d のときの文', (width, height, text) => {
+      place(width, height);
+      render(<Harness />);
+      expect(note()).toBe(text);
+    });
+
+    it('窓の大きさが変わると縮め方も変わる。隠れて大きさが無くなった間は前のままにする', () => {
+      place(800, 700);
+      const { unmount } = render(<Harness />);
+      place(195, 700);
+      resize.fire();
+      expect(frame()).toHaveStyle({ transform: 'scale(0.5)' });
+      place(0, 0);
+      resize.fire();
+      expect(frame()).toHaveStyle({ transform: 'scale(0.5)' });
+      unmount();
+      expect(resize.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('ResizeObserver の無い環境でも、開いたときの大きさに合わせる', () => {
+      vi.stubGlobal('ResizeObserver', undefined);
+      place(195, 700);
+      render(<Harness />);
+      expect(frame()).toHaveStyle({ transform: 'scale(0.5)' });
+    });
+
+    it('等倍のときも文の場所は空けておく（文が折り返す窓で、出入りして置く場所の高さが変わらないように）', () => {
+      place(800, 700);
+      render(<Harness />);
+      expect(noteBox()).not.toBeVisible();
+      // 「100%」だと 1 桁ぶん広く、隠れているときだけ折り返す幅ができる
+      expect(noteBox()).toHaveTextContent('実際の 99% の大きさで表示しています');
+      place(195, 700);
+      resize.fire();
+      expect(noteBox()).toBeVisible();
+    });
+
+    it('選んだ部品と書き換えた文字は、切り替えても残る', () => {
+      place(800, 700);
+      render(<Harness />);
+      post(from({ type: 'select', index: 0 }));
+      post(from({ type: 'text', index: 0, text: '星の森' }));
+      const doc = srcDoc();
+      fireEvent.click(button('PC'));
+      expect(latestSelected).toBe(0);
+      expect(latest.lp.blocks[0]).toMatchObject({ text: '星の森' });
+      expect(srcDoc()).toBe(doc);
+    });
   });
 });
