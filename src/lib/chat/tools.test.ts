@@ -301,7 +301,9 @@ describe('TOOLS', () => {
     );
     expect(ar360).toContain('ふたは開いたままで、押したときに開く動きは無い');
     expect(ar360).toContain('いつも前を見せたいときは spin を false にする');
-    expect(ar360).toContain('見上げる高さに置くと金貨が見えないので、height は 0.5 以下にする');
+    expect(ar360).toContain('新しく置く宝箱の height は 0.5 以下にする');
+    expect(ar360).toContain('らせん・ばらばらでは高さも並べ方の一部なので height を書かず');
+    expect(ar360).toContain('すでに height のある宝箱は、高さを直すとき以外は同じ値を書き続ける');
     expect(ar360).toContain(
       '新しく置く宝箱には rotation を書かない（x・z を変えると傾く）。すでに rotation のある宝箱は、向きを直すとき以外は同じ値を書き続ける',
     );
