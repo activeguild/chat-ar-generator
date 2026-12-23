@@ -91,6 +91,9 @@ canvas#gl {
   /* 目盛りと同じ領域に置いたときも、横に並べず次の行に出す */
   flex-basis: 100%;
   text-align: center;
+  /* 文字の大きさは行のほうに書く。中の #count だけに書くと、行に大きい文字の高さが残り、書体によって段が高くなる */
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 #count {
   /* 明るい景色の上でも読めるよう、文字の幅だけ地を敷く（docs/specs/find-game-count-readable.md） */
@@ -103,8 +106,6 @@ canvas#gl {
   background: var(--veil);
   /* 見つける順番があるときは、次に探す物を 2 行目に出す */
   white-space: pre-line;
-  font-size: 0.95rem;
-  font-weight: 700;
   color: var(--paper);
 }
 .note {
