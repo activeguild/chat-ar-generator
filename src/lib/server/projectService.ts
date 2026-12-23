@@ -38,6 +38,7 @@ import type {
   UploadPurpose,
 } from '../projects/types';
 import { MEDIA_LIMITS, MEDIA_MESSAGES, withinSeconds } from '../projects/uploadCheck';
+import { versionSummaries } from '../projects/versions';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -51,6 +52,9 @@ export const SERVICE_MESSAGES = {
   unreadable: 'このプロジェクトは読み込めません',
   notPublished: 'まだ設定を書き出していません',
   staleEdit: '編集中に設定が変わりました。開き直してください',
+  missingVersion: 'このバージョンはもう残っていません',
+  currentVersion: 'このバージョンは、いまの内容です',
+  invalidVersion: 'この内容は、いまの決まりに合わないため戻せません',
   targetSize: 'かざす画像は短辺 480 画素以上・長辺 640〜4096 画素にしてください',
   ...MEDIA_MESSAGES,
   otherType: '編集画面では AR の種類を変えられません。開き直してください',
@@ -111,6 +115,7 @@ export function createProjectService(options: ServiceOptions) {
       waiting: busy.has(record.id),
       blockedReason: blockedReason(record),
       awaitingStart: awaitingStart(record),
+      versions: versionSummaries(record.versions),
     };
   }
 
@@ -423,6 +428,35 @@ export function createProjectService(options: ServiceOptions) {
         const project = await advance(
           { ...record, typedTexts, config, title: config.title, publishedVersion: version },
           { kind: 'edit', target: request.target, before: record.config, config, version },
+        );
+        return { ok: true, value: project };
+      });
+    },
+
+    /**
+     * 前に書き出した内容（from の版）に戻す。番号は巻き戻さず、新しい版として書き出し・保存してから Claude に知らせる
+     * （編集の確定と同じく、Claude の呼び出しが失敗しても戻した内容は残る）
+     */
+    restore(id: string, from: number): Promise<ServiceResult<ProjectView>> {
+      return locked(id, async () => {
+        const loaded = await loadForTurn(id);
+        if (!loaded.ok) return loaded;
+        const record = loaded.value;
+        const saved = record.versions.find((v) => v.version === from);
+        if (saved === undefined) return reject(SERVICE_MESSAGES.missingVersion);
+        if (from === record.publishedVersion) return reject(SERVICE_MESSAGES.currentVersion);
+        const parsed = parseArConfig(saved.config);
+        const error = parsed.ok ? configError(parsed.config, record) : parsed.errors.join('\n');
+        if (!parsed.ok || error !== null) {
+          console.error(`version ${from} of project ${id} cannot be restored:`, error);
+          return reject(SERVICE_MESSAGES.invalidVersion);
+        }
+        const { config } = parsed;
+        await publisher(id, record.uploads)(config);
+        const version = record.publishedVersion + 1;
+        const project = await advance(
+          { ...record, config, title: config.title, publishedVersion: version },
+          { kind: 'restore', from, before: record.config, config, version },
         );
         return { ok: true, value: project };
       });

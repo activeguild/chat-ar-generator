@@ -11,6 +11,7 @@ import {
   confirmEdit,
   fetchProject,
   fetchShare,
+  restoreVersion,
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
@@ -34,6 +35,7 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   sendMessage: vi.fn(),
   uploadImage: vi.fn(),
   confirmEdit: vi.fn(),
+  restoreVersion: vi.fn(),
   addImage: vi.fn(),
   addMedia: vi.fn(),
 }));
@@ -91,6 +93,7 @@ function project(overrides: Partial<ProjectView> = {}): ProjectView {
     needsRetry: false,
     uploads: [],
     media: [],
+    versions: [],
     backend: 'api',
     usage: EMPTY_USAGE,
     waiting: false,
@@ -696,6 +699,79 @@ describe('ChatScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/^サーバーで問題が起きました$/);
     expect(fetchProject).toHaveBeenCalledTimes(1);
     expect(input).toHaveValue('こんにちは');
+  });
+
+  describe('前の内容に戻す', () => {
+    const version = (n: number) => ({
+      version: n,
+      savedAt: '2026-12-23T01:00:00.000Z',
+      label: `発言 ${n}`,
+    });
+    const before = project({
+      config: editConfig,
+      publishedVersion: 2,
+      versions: [version(2), version(1)],
+      timeline: [{ kind: 'assistant', text: '直しました' }],
+    });
+    const after = {
+      ...before,
+      publishedVersion: 3,
+      versions: [version(3), ...before.versions],
+      timeline: [
+        ...before.timeline,
+        { kind: 'user' as const, text: 'バージョン 1 に戻しました' },
+        { kind: 'assistant' as const, text: '戻しました' },
+      ],
+    };
+    const button = (n: number) => screen.getByRole('button', { name: `バージョン ${n} に戻す` });
+
+    async function open(initial = before) {
+      vi.mocked(restoreVersion).mockReset();
+      vi.mocked(fetchProject).mockResolvedValueOnce(initial);
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByText('前の内容に戻す'));
+    }
+
+    it('戻している間は押せず、終わればプレビュー・一覧・会話を新しくする', async () => {
+      const reply = deferred<ProjectView>();
+      await open();
+      vi.mocked(restoreVersion).mockReturnValueOnce(reply.promise);
+      await userEvent.click(button(1));
+      expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1);
+      expect(button(1)).toBeDisabled();
+      expect(screen.getByRole('status')).toHaveTextContent('考えています…');
+      reply.resolve(after);
+      expect(await screen.findByText('バージョン 1 に戻しました')).toHaveClass('user');
+      expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=3');
+      expect(button(2)).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'バージョン 3 に戻す' })).toBeNull();
+    });
+
+    it('断られたら理由を会話の欄に出し、最新に取り直す', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('もう残っていません', 400));
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...before, versions: [version(2)] });
+      await userEvent.click(button(1));
+      expect(await screen.findByRole('alert')).toHaveTextContent('もう残っていません');
+      expect(screen.queryByText('前の内容に戻す')).toBeNull();
+    });
+
+    it('応答が届かなくても、取り直して戻っていれば、そのまま結果を出す', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+      vi.mocked(fetchProject).mockResolvedValueOnce(after);
+      await userEvent.click(button(1));
+      expect(await screen.findByText('戻しました')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(restoreVersion).toHaveBeenCalledTimes(1);
+    });
+
+    it('続けられないプロジェクトでは押せない', async () => {
+      await open({ ...before, blockedReason: '続けられません' });
+      expect(button(1)).toBeDisabled();
+    });
   });
 
   describe('時間切れ・通信断の後の取り直し', () => {

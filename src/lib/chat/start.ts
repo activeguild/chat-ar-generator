@@ -1,7 +1,7 @@
 import type { ArConfig } from '../ar/config';
 import type { ProjectRecord } from '../projects/store';
 import type { TurnInput } from './agent';
-import { EDIT_TARGETS, editBubble } from './edit';
+import { isEditBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE } from './prompt';
 
 /** 例から始めたプロジェクトの、会話の先頭の吹き出し */
@@ -10,8 +10,6 @@ export function exampleBubble(title: string): string {
 }
 
 const EXAMPLE_BUBBLE = /^例「.+」から始めます$/;
-
-const EDIT_BUBBLES = new Set(EDIT_TARGETS.map(editBubble));
 
 const EXAMPLE_START = 'ユーザーは用途別の例';
 
@@ -50,9 +48,11 @@ export function startMessage({ config, publishedVersion }: Published): string {
  */
 export function missedStart(record: Published, input: TurnInput, begun: boolean): string | null {
   if (begun || input.kind === 'start' || input.kind === 'retry') return null;
-  // 編集の確定では record が編集後の設定になっている。編集の知らせが続くので、ここでは編集の前を伝える
+  // 編集の確定・前の内容に戻したときは、record がその後の設定になっている。その知らせが続くので、ここでは前を伝える
   const source: Published =
-    input.kind === 'edit' ? { config: input.before, publishedVersion: input.version - 1 } : record;
+    input.kind === 'edit' || input.kind === 'restore'
+      ? { config: input.before, publishedVersion: input.version - 1 }
+      : record;
   return source.config === null ? null : startMessage(source);
 }
 
@@ -67,8 +67,8 @@ export function heardStart({
   const [first] = timeline;
   if (first?.kind !== 'user' || !EXAMPLE_BUBBLE.test(first.text)) return true;
   if (timeline.some((item) => item.kind === 'assistant' || item.kind === 'question')) return true;
-  // 文を出さずに書き出しだけをした回もある。例の書き出し（1）と手の編集の分より版が進んでいれば、Claude が書き出している
-  const edits = timeline.filter((item) => item.kind === 'user' && EDIT_BUBBLES.has(item.text));
+  // 文を出さずに書き出しだけをした回もある。例の書き出し（1）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
+  const edits = timeline.filter((item) => item.kind === 'user' && isEditBubble(item.text));
   return publishedVersion > 1 + edits.length;
 }
 

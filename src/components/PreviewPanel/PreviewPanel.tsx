@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
@@ -15,6 +15,8 @@ type Props = {
   onEdit?: (target: EditTarget) => void;
   /** 鉛筆を押せない（返答待ち・続けられないプロジェクト） */
   editDisabled?: boolean;
+  /** ZIP の欄の次に出すもの（前の内容に戻す欄） */
+  history?: ReactNode;
 };
 
 type View = 'lp' | 'experience' | 'both';
@@ -41,7 +43,14 @@ function releaseUrl(saved: { current: string | null }) {
   saved.current = null;
 }
 
-export function PreviewPanel({ projectId, version, share, onEdit, editDisabled = false }: Props) {
+export function PreviewPanel({
+  projectId,
+  version,
+  share,
+  onEdit,
+  editDisabled = false,
+  history,
+}: Props) {
   const [view, setView] = useState<View>('both');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -176,6 +185,7 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
           )}
         </div>
       )}
+      {version > 0 && history}
       {version > 0 && <PrintQr projectId={projectId} />}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>

@@ -10,6 +10,7 @@ import {
   fetchProject,
   fetchShare,
   notAnswered,
+  restoreVersion,
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
@@ -22,7 +23,7 @@ import {
   UPLOAD_LIMITS,
 } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
-import type { EditTarget } from '../../lib/chat/edit';
+import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -41,6 +42,7 @@ import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UploadCard } from '../UploadCard/UploadCard';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
+import { VersionHistory } from '../VersionHistory/VersionHistory';
 import styles from './ChatScreen.module.scss';
 import { useRevealLatest } from './useRevealLatest';
 
@@ -87,15 +89,18 @@ function acceptedFor(message: MessageRequest): Accepted {
     case 'start':
       return (latest) => !shouldStart(latest);
     case 'text':
-      return (latest, sent) =>
-        latest.timeline
-          .slice(sent.timeline)
-          .some((item) => item.kind === 'user' && item.text === message.text);
+      return said(message.text);
     case 'answer':
       return answered(message.questionId);
     case 'retry':
       return (latest, sent) => latest.updatedAt !== sent.updatedAt;
   }
+}
+
+/** この発言（の吹き出し）を受け付けていたか */
+function said(text: string): Accepted {
+  return (latest, sent) =>
+    latest.timeline.slice(sent.timeline).some((item) => item.kind === 'user' && item.text === text);
 }
 
 /** 質問への答え（画像のカードからの画像も）を受け付けていたか。受け付けた時点で、その質問は回答待ちでなくなる */
@@ -358,6 +363,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     );
   };
 
+  const restore = (version: number) =>
+    void run(
+      async () => {
+        setProject(await restoreVersion(projectId, version));
+      },
+      said(restoreBubble(version)),
+    );
+
   const openEditor = (target: EditTarget, version: number, config: ArConfig) => {
     setEditing({ target, version, config });
     setEditHidden(false);
@@ -576,6 +589,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   : undefined
               }
               editDisabled={locked}
+              history={
+                <VersionHistory
+                  versions={project.versions}
+                  current={publishedVersion}
+                  disabled={locked}
+                  onRestore={restore}
+                />
+              }
             />
           }
         />

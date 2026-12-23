@@ -24,7 +24,7 @@ import {
   type ClaudeCodeSdk,
   runClaudeCodeTurn,
 } from './claudeCode';
-import { editMessage } from './edit';
+import { editMessage, restoreMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -91,6 +91,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1 }],
     media: [],
     typedTexts: [],
+    versions: [],
     backend: 'claude-code',
     usage: EMPTY_USAGE,
     sessionId: null,
@@ -797,6 +798,25 @@ describe('runClaudeCodeTurn', () => {
     const plain = fakeSdk(() => reply(text('はい'), success));
     await runClaudeCodeTurn(project({ sessionId: 's1' }), edit, deps(plain.sdk));
     expect(plain.calls[0]?.prompt).toBe(editMessage('scene', config, edited, 3));
+  });
+
+  it('前の内容に戻した知らせを送る。質問が出ていれば答えなかったことも伝える', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('戻りました'), success));
+    const before = { ...config, title: '星の森' };
+    const result = await runClaudeCodeTurn(
+      { ...asked, config, publishedVersion: 3 },
+      { kind: 'restore', from: 1, before, config, version: 3 },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(
+      `（ユーザーは質問「時間帯は？」には答えず、次のメッセージを送りました）\n${restoreMessage(1, before, config, 3)}`,
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question, answer: null },
+      { kind: 'user', text: 'バージョン 1 に戻しました' },
+      { kind: 'assistant', text: '戻りました' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
   });
 
   it('画像のカードからのアップロードは、その質問への回答として送る', async () => {

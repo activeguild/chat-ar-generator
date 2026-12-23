@@ -95,6 +95,9 @@ export type ProjectData = {
   usage: Usage;
 };
 
+/** 書き出した内容の一覧の 1 行。label はきっかけになった発言（分からなければ AR のタイトル） */
+export type VersionSummary = { version: number; savedAt: string; label: string };
+
 /** 画面に返すプロジェクト。保存した内容に、サーバーがその時点の状態から決める項目を足したもの */
 export type ProjectView = ProjectData & {
   /** Claude の返答を待っている（別のタブ・開き直す前に送った依頼を処理中） */
@@ -103,6 +106,8 @@ export type ProjectView = ProjectData & {
   blockedReason: string | null;
   /** まだ一度も Claude に送っていない（作った直後）。画面が開始の依頼を送る */
   awaitingStart: boolean;
+  /** 戻せる版（新しい順。いまの版を含む） */
+  versions: VersionSummary[];
 };
 
 /**

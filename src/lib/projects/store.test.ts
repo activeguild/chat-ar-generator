@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { exampleConfig } from '../ar360/examples';
 import { createProjectStore, isProjectId, ProjectUnreadableError, toData } from './store';
 
 let root: string;
@@ -58,6 +59,7 @@ describe('createProjectStore', () => {
       retryPrompt: null,
       sendStart: null,
       typedTexts: [],
+      versions: [],
     });
     const file = JSON.parse(
       await readFile(join(root, 'data', 'projects', created.id, 'project.json'), 'utf8'),
@@ -243,6 +245,7 @@ describe('createProjectStore', () => {
       sessionId: 'session-1',
       retryPrompt: '森',
       sendStart: { from: 1, answerId: 'toolu_q' },
+      versions: [{ version: 2, savedAt: p.createdAt, label: '森', config: itConfig }],
     };
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(full));
     expect(await store.get(p.id)).toEqual(full);
@@ -359,6 +362,66 @@ describe('createProjectStore', () => {
     const { usage: _u, typedTexts: _t, ...old } = p;
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
     expect(await store.get(p.id)).toEqual(p);
+  });
+
+  it('書き出した設定を、保存のたびに版として残す（同じ版は増やさない）', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T01:00:00.000Z'));
+    const store = createProjectStore(root);
+    const config = exampleConfig('starHunt');
+    const created = await store.create('api', async (empty) => ({
+      ...empty,
+      config,
+      publishedVersion: 1,
+      timeline: [{ kind: 'user', text: '夜の森' }],
+    }));
+    const first = { version: 1, savedAt: '2026-12-23T01:00:00.000Z', label: '夜の森', config };
+    expect(created.versions).toEqual([first]);
+    vi.setSystemTime(new Date('2026-12-23T02:00:00.000Z'));
+    const talked = await store.save({
+      ...created,
+      timeline: [...created.timeline, { kind: 'user', text: 'ありがとう' }],
+    });
+    expect(talked.versions).toEqual([first]);
+    const edited = { ...config, title: '星の店' };
+    const saved = await store.save({ ...talked, config: edited, publishedVersion: 2 });
+    const second = {
+      version: 2,
+      savedAt: '2026-12-23T02:00:00.000Z',
+      label: 'ありがとう',
+      config: edited,
+    };
+    expect(saved.versions).toEqual([first, second]);
+    expect((await store.get(created.id))?.versions).toEqual([first, second]);
+    vi.useRealTimers();
+  });
+
+  it('版の記録の無い（この機能より前に作った）プロジェクトは、いまの版だけがあるものとして読み込む', async () => {
+    const store = createProjectStore(root);
+    const config = exampleConfig('starHunt');
+    const p = await store.create('api', async (empty) => ({
+      ...empty,
+      config,
+      publishedVersion: 5,
+      timeline: [{ kind: 'user', text: 'ありがとう' }],
+    }));
+    const { versions: _v, ...old } = p;
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    // 最後の発言が書き出しのきっかけとは限らないので、タイトルを出す
+    expect((await store.get(p.id))?.versions).toEqual([
+      { version: 5, savedAt: p.updatedAt, label: '夜空の星さがし', config },
+    ]);
+  });
+
+  it('前の版の設定が古い形でも、プロジェクトは開ける', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const old = { version: 1, savedAt: p.updatedAt, label: 'a', config: { radius: 5 } };
+    await writeFile(
+      join(root, 'data', 'projects', p.id, 'project.json'),
+      JSON.stringify({ ...p, versions: [old] }),
+    );
+    expect((await store.get(p.id))?.versions).toEqual([old]);
   });
 
   it('保存すると updatedAt を更新する', async () => {
@@ -558,6 +621,7 @@ describe('toData', () => {
     expect(view).not.toHaveProperty('retryPrompt');
     expect(view).not.toHaveProperty('sendStart');
     expect(view).not.toHaveProperty('typedTexts');
+    expect(view).not.toHaveProperty('versions');
     expect(view).toEqual({
       id: p.id,
       createdAt: p.createdAt,

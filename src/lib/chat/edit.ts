@@ -12,6 +12,19 @@ export function editBubble(target: EditTarget): string {
   return `${LABELS[target]} を手で編集しました`;
 }
 
+/** 前の内容に戻したときの、吹き出しに出す文 */
+export function restoreBubble(version: number): string {
+  return `バージョン ${version} に戻しました`;
+}
+
+const EDIT_BUBBLES = new Set(EDIT_TARGETS.map(editBubble));
+const RESTORE_BUBBLE = /^バージョン \d+ に戻しました$/;
+
+/** Claude を通さずに書き出した（手で編集した・前の内容に戻した）ことの吹き出しか */
+export function isEditBubble(text: string): boolean {
+  return EDIT_BUBBLES.has(text) || RESTORE_BUBBLE.test(text);
+}
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -38,11 +51,29 @@ export function changedKeys(
   });
 }
 
-const MESSAGE_START = 'ユーザーが編集画面で ';
+const EDIT_START = 'ユーザーが編集画面で ';
+const RESTORE_START = 'ユーザーが「前の内容に戻す」で、';
 
-/** editMessage で作った文か（断られた送信を外すとき、こちらが作った文として残す） */
+/** editMessage・restoreMessage で作った文か（断られた送信を外すとき、こちらが作った文として残す） */
 export function isEditMessage(text: string): boolean {
-  return text.startsWith(MESSAGE_START);
+  return text.startsWith(EDIT_START) || text.startsWith(RESTORE_START);
+}
+
+/** Claude を通さずに書き出した設定を伝える文の後半。kept は写し間違えてほしくない項目 */
+function publishedNote(
+  before: ArConfig | null,
+  after: ArConfig,
+  version: number,
+  kept: string,
+): string {
+  const changed = changedKeys(before, after);
+  const tool = isImageTracking(after) ? 'set_image_tracking_config' : 'set_ar_config';
+  return (
+    `書き出しは済んでいます（バージョン ${version}）。` +
+    `変わった項目: ${changed.length === 0 ? 'なし' : changed.join('、')}\n` +
+    `いまの設定:\n${JSON.stringify(after)}\n` +
+    `これからはこの設定を元に変えてください（${tool} では、${kept}もこのとおりに書いてください）。`
+  );
 }
 
 /** 手で編集して確定したことを Claude に伝える文（API と Claude Code の両方の経路で使う） */
@@ -52,12 +83,21 @@ export function editMessage(
   after: ArConfig,
   version: number,
 ): string {
-  const changed = changedKeys(before, after);
-  const tool = isImageTracking(after) ? 'set_image_tracking_config' : 'set_ar_config';
   return (
-    `${MESSAGE_START}${LABELS[target]} を手で編集し、確定しました。書き出しは済んでいます（バージョン ${version}）。` +
-    `変わった項目: ${changed.length === 0 ? 'なし' : changed.join('、')}\n` +
-    `いまの設定:\n${JSON.stringify(after)}\n` +
-    `これからはこの設定を元に変えてください（${tool} では、手で直した項目もこのとおりに書いてください）。編集を受け取ったことを短く伝えてください。`
+    `${EDIT_START}${LABELS[target]} を手で編集し、確定しました。` +
+    `${publishedNote(before, after, version, '手で直した項目')}編集を受け取ったことを短く伝えてください。`
+  );
+}
+
+/** 前の内容（from の版）に戻したことを Claude に伝える文。version は戻した内容の新しい版 */
+export function restoreMessage(
+  from: number,
+  before: ArConfig | null,
+  after: ArConfig,
+  version: number,
+): string {
+  return (
+    `${RESTORE_START}バージョン ${from} の内容に戻しました。` +
+    `${publishedNote(before, after, version, '戻って変わった項目')}戻したことを受け取ったと短く伝えてください。`
   );
 }

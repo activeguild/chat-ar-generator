@@ -610,6 +610,112 @@ describe('projectService', () => {
     });
   });
 
+  describe('restore（前に書き出した内容に戻す）', () => {
+    const edited: Ar360Config = { ...config, title: '星の森' };
+    const html = (id: string) => readFile(join(service.outputDir(id), 'index.html'), 'utf8');
+
+    async function twoVersions() {
+      const id = await published();
+      await service.edit(id, { target: 'lp', baseVersion: 1, config: edited });
+      createMessage.mockClear();
+      return id;
+    }
+
+    it('新しい版として書き出し、Claude に知らせる。戻す前の内容も残り、戻り直せる', async () => {
+      const id = await twoVersions();
+      expect(await html(id)).toContain('<title>星の森</title>');
+      const result = await service.restore(id, 1);
+      const project = result.ok ? result.value : null;
+      expect(project).toMatchObject({ config, title: config.title, publishedVersion: 3 });
+      expect(project?.waiting).toBe(false);
+      expect(project?.timeline.slice(-2)).toEqual([
+        { kind: 'user', text: 'バージョン 1 に戻しました' },
+        { kind: 'assistant', text: 'はい' },
+      ]);
+      expect(project?.versions.map((v) => [v.version, v.label])).toEqual([
+        [3, 'バージョン 1 に戻しました'],
+        [2, 'LP を手で編集しました'],
+        [1, '画像（4096×2048）をアップロードしました'],
+      ]);
+      expect(project?.versions[0]).not.toHaveProperty('config');
+      expect(await html(id)).toContain(`<title>${config.title}</title>`);
+      const sent = createMessage.mock.calls[0]?.[0].messages.findLast((m) => m.role === 'user')
+        ?.content as { text: string }[];
+      expect(sent.at(-1)?.text).toContain('バージョン 1 の内容に戻しました');
+      expect(sent.at(-1)?.text).toContain('（バージョン 3）。変わった項目: title');
+
+      const again = await service.restore(id, 2);
+      expect(again).toMatchObject({ ok: true, value: { config: edited, publishedVersion: 4 } });
+      expect(await html(id)).toContain('<title>星の森</title>');
+      expect(await service.get(id)).toEqual(again);
+    });
+
+    it('Claude の呼び出しが失敗しても、戻した内容は書き出し済みのまま再送できる', async () => {
+      const id = await twoVersions();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      createMessage.mockRejectedValueOnce(new Error('network'));
+      expect(await service.restore(id, 1)).toMatchObject({
+        ok: true,
+        value: { config, publishedVersion: 3, needsRetry: true },
+      });
+      expect(await service.send(id, { kind: 'retry' })).toMatchObject({
+        ok: true,
+        value: { config, publishedVersion: 3, needsRetry: false },
+      });
+    });
+
+    it('残っていない版・いまの版・いまの決まりに合わない版は 400 で、何も変えない', async () => {
+      const id = await twoVersions();
+      const file = join(root, 'data', 'projects', id, 'project.json');
+      const data = JSON.parse(await readFile(file, 'utf8'));
+      const image = { ...config, background: { type: 'image', file: 'image-9.png' } };
+      data.versions.push(
+        { version: 8, savedAt: data.updatedAt, label: 'a', config: { radius: 5 } },
+        { version: 9, savedAt: data.updatedAt, label: 'a', config: image },
+      );
+      await writeFile(file, JSON.stringify(data));
+      const before = await readFile(file, 'utf8');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const refused = async (version: number) => {
+        const result = await service.restore(id, version);
+        return result.ok ? null : [result.status, result.error];
+      };
+      expect(await refused(7)).toEqual([400, 'このバージョンはもう残っていません']);
+      expect(await refused(2)).toEqual([400, 'このバージョンは、いまの内容です']);
+      const invalid = 'この内容は、いまの決まりに合わないため戻せません';
+      expect(await refused(8)).toEqual([400, invalid]);
+      expect(await refused(9)).toEqual([400, invalid]);
+      expect(error).toHaveBeenCalledTimes(2);
+      expect(error.mock.calls[1]?.join(' ')).toContain('image-9.png');
+      expect(await readFile(file, 'utf8')).toBe(before);
+      expect(createMessage).not.toHaveBeenCalled();
+    });
+
+    it('無いプロジェクトは 404。返答待ちのあいだは 409', async () => {
+      expect(await service.restore('00000000-0000-4000-8000-000000000000', 1)).toMatchObject({
+        ok: false,
+        status: 404,
+      });
+      const id = await twoVersions();
+      let release = () => {};
+      createMessage.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(reply([{ type: 'text', text: 'はい' }]));
+          }),
+      );
+      const pending = service.send(id, { kind: 'text', text: '森' });
+      await vi.waitFor(() => expect(createMessage).toHaveBeenCalled());
+      expect(await service.restore(id, 1)).toEqual({
+        ok: false,
+        status: 409,
+        error: SERVICE_MESSAGES.busy,
+      });
+      release();
+      await pending;
+    });
+  });
+
   it('画像を保存して Claude に伝え、その画像で書き出せる', async () => {
     const { id } = await service.create();
     await service.send(id, { kind: 'start' });
