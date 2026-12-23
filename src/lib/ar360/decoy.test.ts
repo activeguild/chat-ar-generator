@@ -58,17 +58,17 @@ describe('tangentInHolder（体験する人から見て右の向き）', () => {
 
 describe('touchReach（形に当たらなくても、中心から何 px まで触れたことにするか）', () => {
   it('はずれのあるゲームでは、小さい物を押せるだけのゆとり（24 px）で止める', () => {
-    expect(touchReach(false, true, 5)).toBe(24);
+    expect(touchReach(0, true, 5)).toBe(24);
     // 大きい物・近い物の横の空いた所を押しても、選んだことにしない
-    expect(touchReach(false, true, 365)).toBe(24);
-    expect(touchReach(true, true, 365)).toBe(24);
+    expect(touchReach(0, true, 365)).toBe(24);
+    expect(touchReach(3, true, 365)).toBe(24);
   });
 
   it('はずれの無いゲームでは、回る物だけ、見かけの大きさまで広げる', () => {
-    expect(touchReach(true, false, 5)).toBe(24);
-    expect(touchReach(true, false, 80)).toBe(80);
+    expect(touchReach(3, false, 5)).toBe(24);
+    expect(touchReach(3, false, 80)).toBe(80);
     // 見つめても見つけられる物は、形を押したときだけ
-    expect(touchReach(false, false, 80)).toBeNull();
+    expect(touchReach(0, false, 80)).toBeNull();
   });
 });
 

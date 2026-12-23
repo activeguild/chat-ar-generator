@@ -118,13 +118,13 @@ const ORDER_GUIDE_MS = 3000;
 
 const TOUCH_PX = 24;
 /**
- * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか操作の無い物
- * （pressOnly。周りを回る物・手に取って見る物）は、小さい・遠い・穴があると狙えないため。radius は形の見かけの半径。はずれのあるゲームでは、大きい物の横の空いた所を押して
- * 答えたことにならないよう、見かけの大きさまでは広げない
+ * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか操作の無い物は、
+ * 小さい・遠い・穴があると狙えないため。radius は形の見かけの半径。tight（はずれのあるゲームの物・手に取って見る物）では、
+ * 大きい物の横の空いた所を押して選んだことにならないよう、見かけの大きさまでは広げない
  */
-export function touchReach(pressOnly, tapOnly, radius) {
-  if (tapOnly) return TOUCH_PX;
-  return pressOnly ? Math.max(TOUCH_PX, radius) : null;
+export function touchReach(orbitSpeed, tight, radius) {
+  if (tight) return TOUCH_PX;
+  return orbitSpeed === 0 ? null : Math.max(TOUCH_PX, radius);
 }
 
 /** ラベルの画像の、見えている所か（uv は 0〜1）。Sprite の当たり判定は透明な所も含むため。形は makeLabel の角丸の札 */
@@ -1323,7 +1323,7 @@ export function startAr360(THREE, config) {
       o.mesh.getWorldPosition(tmpV);
       const distance = tmpV.distanceTo(camera.position);
       const radius = ((0.5 * o.size) / distance) * pxPerRadian;
-      const reach = touchReach(o.orbitSpeed !== 0 || picksUp, tapOnly, radius);
+      const reach = touchReach(o.orbitSpeed, tapOnly || (picksUp && !o.orbitSpeed), radius);
       if (reach === null) return;
       tmpV.project(camera);
       if (tmpV.z >= 1) return;
