@@ -70,6 +70,11 @@ export function keepPartInfo(
     const to = pairs.get(part);
     // 組の相手に null や説明が書かれていれば、その部品の説明は片付いている
     if (!info || (to && to.info !== undefined)) continue;
+    // 中身の同じ部品が残っていれば、ほかの部品に同じ説明が書かれていても（増やしただけなので）残す
+    if (to && sameContent(part, to)) {
+      kept.set(to, info);
+      continue;
+    }
     const copied = elsewhere.findIndex((written) => sameInfo(written, info));
     if (copied !== -1) elsewhere.splice(copied, 1);
     else if (to) kept.set(to, info);

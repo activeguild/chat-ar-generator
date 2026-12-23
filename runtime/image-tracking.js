@@ -685,6 +685,8 @@ void main() {
         transparent: true,
         side: THREE.DoubleSide,
       });
+      // 押した所が緑で消えているかを見るため（part-info.js）
+      material.userData.greenScreen = video;
       // ShaderMaterial の透明度は uniform で持つ
       Object.defineProperty(material, 'opacity', {
         get: () => material.uniforms.opacity.value,

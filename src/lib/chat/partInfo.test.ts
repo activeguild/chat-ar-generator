@@ -96,8 +96,23 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       parts: [text()],
       notice: '',
     });
-    const moved = [star({ x: 1, info: apple }), heart()];
+    const moved = [star({ x: 1, info: apple }), text()];
     expect(keepPartInfo([heart({ info: apple })], moved)).toEqual({ parts: moved, notice: '' });
+    // 前の場所に別の中身の部品を置いたときも、写した先だけに付ける
+    const replaced = [star({ x: 1, info: apple }), heart({ shape: 'cloud' })];
+    expect(keepPartInfo([heart({ info: apple })], replaced)).toEqual({
+      parts: replaced,
+      notice: '',
+    });
+  });
+
+  it('同じ説明をほかの部品にも書いたとき、元の部品の説明も残す', () => {
+    const { parts, notice } = keepPartInfo(
+      [heart({ info: apple })],
+      [heart(), star({ x: 1, info: apple })],
+    );
+    expect(parts).toEqual([heart({ info: apple }), star({ x: 1, info: apple })]);
+    expect(notice).toBe(KEPT('りんご'));
   });
 
   it('書かれた説明は、そのまま使う', () => {

@@ -251,6 +251,66 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       // 画素を読むのは、画像ごとに 1 度だけ
       expect(read).toHaveBeenCalledTimes(1);
     });
+
+    it.each([
+      ['吹き出しやカードの板', 'character', true],
+      ['文字の板', 'text', false],
+    ])('%sの透明な所の扱い', (_, type, seeThrough) => {
+      const { infos, add } = scene();
+      const apple = add({ info: APPLE });
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+        drawImage: vi.fn(),
+        getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      } as never);
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+      const front = plain({ type }, { map: { image: canvas } });
+      const found = infos.pressed({
+        hits: [
+          { object: front.mesh, distance: 1, uv: { x: 0.5, y: 0.5 } },
+          { object: apple.mesh, distance: 2 },
+        ],
+        parts: [front.part, apple.part],
+        x: FAR[0],
+        y: FAR[1],
+        margin: 22,
+        isButton: never,
+      });
+      expect(found).toBe(seeThrough ? apple.part : null);
+    });
+
+    it.each([
+      ['緑の背景', [0, 255, 0, 255], true],
+      ['人の写っている所', [200, 160, 140, 255], false],
+      ['まだ映っていない所', [0, 0, 0, 0], true],
+    ])('グリーンスクリーンの動画は、押したときの%sを見て決める', (_, pixel, seeThrough) => {
+      const { infos, add } = scene();
+      const apple = add({ info: APPLE });
+      const draw = vi.fn();
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+        drawImage: draw,
+        getImageData: () => ({ data: new Uint8ClampedArray(pixel) }),
+      } as never);
+      const video = document.createElement('video');
+      Object.defineProperties(video, { videoWidth: { value: 100 }, videoHeight: { value: 200 } });
+      const front = plain({ type: 'character' }, { userData: { greenScreen: video } });
+      const press = () =>
+        infos.pressed({
+          hits: [
+            { object: front.mesh, distance: 1, uv: { x: 0.25, y: 0.75 } },
+            { object: apple.mesh, distance: 2 },
+          ],
+          parts: [front.part, apple.part],
+          x: FAR[0],
+          y: FAR[1],
+          margin: 22,
+          isButton: never,
+        });
+      expect(press()).toBe(seeThrough ? apple.part : null);
+      press();
+      // 動く映像なので、押すたびに押した所の画素を読む
+      expect(draw).toHaveBeenCalledTimes(2);
+      expect(draw).toHaveBeenLastCalledWith(video, 25, 50, 1, 1, 0, 0, 1, 1);
+    });
   });
 
   it('押すと見出し・文・「閉じる」を出し、別の物で入れ替わる。文が空なら見出しだけ（R3）', () => {

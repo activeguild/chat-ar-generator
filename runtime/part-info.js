@@ -16,6 +16,7 @@ const SAME_PLANE = 1e-3;
 /** 透明度を読む画像の大きさの上限（px）と、押せないとみなす薄さ（0〜255） */
 const ALPHA_SIZE = 256;
 const ALPHA_MIN = 26;
+const KEY_GREEN = 0.14;
 
 const clamp = (value, [min, max]) => Math.min(max, Math.max(min, value));
 
@@ -52,6 +53,16 @@ function alphaTable(image) {
   const g = element('canvas', { width, height }).getContext('2d');
   g.drawImage(image, 0, 0, width, height);
   return { width, height, data: g.getImageData(0, 0, width, height).data };
+}
+
+/** グリーンスクリーンの動画の、いま消えている所か（image-tracking.js のシェーダーが半分より薄くする緑） */
+function keyedOut(video, uv) {
+  const g = element('canvas', { width: 1, height: 1 }).getContext('2d');
+  const x = Math.floor(uv.x * video.videoWidth);
+  const y = Math.floor((1 - uv.y) * video.videoHeight);
+  g.drawImage(video, x, y, 1, 1, 0, 0, 1, 1);
+  const [red, green, blue, alpha] = g.getImageData(0, 0, 1, 1).data;
+  return alpha === 0 || (green - Math.max(red, blue)) / 255 > KEY_GREEN;
 }
 
 /**
@@ -168,10 +179,13 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
   }
 
   const alphas = new WeakMap();
-  /** 画像の透明な所に当たったか。文字の板は、字のすき間も押せるように、板の全体を物とみなす */
-  function transparent({ object, uv }) {
-    const image = object.material?.map?.image;
-    if (!(image instanceof HTMLImageElement) || !uv) return false;
+  /** 透明な所に当たったか。文字の板は、字のすき間も押せるように、板の全体を物とみなす */
+  function transparent({ object, uv }, { type }) {
+    const { map, userData } = object.material ?? {};
+    if (!uv || type === 'text') return false;
+    if (userData?.greenScreen) return keyedOut(userData.greenScreen, uv);
+    const image = map?.image;
+    if (!(image instanceof HTMLImageElement || image instanceof HTMLCanvasElement)) return false;
     if (!alphas.has(image)) alphas.set(image, alphaTable(image));
     const { width, height, data } = alphas.get(image);
     const column = Math.min(width - 1, Math.floor(uv.x * width));
@@ -220,7 +234,7 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
       for (const hit of hits) {
         const part = ownerOf(hit.object, parts);
         // 画像全体に重ねた動画は、かざした画像と同じ地とみなす
-        if (part && !part.spec.fitImage && !transparent(hit)) solid.push({ hit, part });
+        if (part && !part.spec.fitImage && !transparent(hit, part.spec)) solid.push({ hit, part });
       }
       // 印のまわりのゆとりは、別の物を押したときには使わない
       if (solid.length === 0) return markAt(x, y, margin);
