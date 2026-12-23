@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
+import { SCENES } from '../../lib/ar360/scenes';
 import type { UploadedImage } from '../../lib/projects/types';
 import {
   SceneHierarchy,
@@ -272,6 +273,59 @@ describe('SceneInspector', () => {
     render(<Harness initial={{ ...editConfig, features }} start={section('features')} />);
     expect(screen.getByRole('checkbox', { name: '見つけるまで名前を隠す' })).toBeChecked();
     expect(screen.getByText('見つけるゲームが OFF の間は、名前は隠れません')).toBeInTheDocument();
+  });
+
+  it('見つけるゲームが ON なら、全部見つけたときの景色を選べ、見本と注意を添える（find-game-clear-scene.md の R8）', async () => {
+    const initial: Ar360Config = {
+      ...gameConfig,
+      background: { type: 'scene', scene: 'pirate-cave' },
+    };
+    render(<Harness initial={initial} start={section('features')} />);
+    const select = screen.getByRole('combobox', { name: '全部見つけたときの景色' });
+    const note = '編集画面では変わりません。書き出したページで全部見つけると変わります';
+    expect(select).toHaveValue('none');
+    expect(screen.queryByText(note)).toBeNull();
+    const options = within(select).getAllByRole('option');
+    // いまの背景は選べない
+    expect(options.map((o) => o.textContent)).toEqual([
+      '変えない',
+      ...SCENES.filter((s) => s.id !== 'pirate-cave').map((s) => s.name),
+    ]);
+    await userEvent.selectOptions(select, '昼の海辺');
+    expect(latest.features).toEqual({ ...gameConfig.features, clearScene: 'beach-day' });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '昼の海辺の見本' })).toHaveAttribute(
+      'src',
+      '/scenes/beach-day.jpg',
+    );
+    await userEvent.selectOptions(select, '変えない');
+    expect(latest.features).toEqual({ ...gameConfig.features, clearScene: 'none' });
+    expect(screen.queryByRole('img', { name: '昼の海辺の見本' })).toBeNull();
+  });
+
+  it('背景と同じ景色になったら、選んだまま理由を出す', () => {
+    const initial: Ar360Config = {
+      ...gameConfig,
+      background: { type: 'scene', scene: 'beach-day' },
+      features: { ...gameConfig.features, clearScene: 'beach-day' },
+    };
+    render(<Harness initial={initial} start={section('features')} />);
+    expect(screen.getByRole('combobox', { name: '全部見つけたときの景色' })).toHaveValue(
+      'beach-day',
+    );
+    expect(screen.getByText(/^背景と同じ景色です。/)).toBeInTheDocument();
+  });
+
+  it('見つけるゲームが OFF なら景色の欄は出さず、選んであるときだけ、効かないことを添えて残す', () => {
+    const { unmount } = render(<Harness start={section('features')} />);
+    expect(screen.queryByRole('combobox', { name: '全部見つけたときの景色' })).toBeNull();
+    unmount();
+    const features = { ...editConfig.features, clearScene: 'beach-day' as const };
+    render(<Harness initial={{ ...editConfig, features }} start={section('features')} />);
+    expect(screen.getByRole('combobox', { name: '全部見つけたときの景色' })).toHaveValue(
+      'beach-day',
+    );
+    expect(screen.getByText('見つけるゲームが OFF の間は、景色は変わりません')).toBeInTheDocument();
   });
 
   it('周りを回る。省略は「回さない」で、選ぶと orbit に入り、回さないに戻すと項目ごと消える', async () => {

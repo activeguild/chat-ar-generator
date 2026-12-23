@@ -18,6 +18,7 @@ import {
   type Vector3,
 } from '../../lib/ar360/editing';
 import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
+import { SCENES, type SceneId, sceneName } from '../../lib/ar360/scenes';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import {
@@ -295,6 +296,13 @@ export function SceneInspector({
                       onChange({ ...config, features: { ...config.features, hideNames } })
                     }
                   />
+                  <ClearSceneField
+                    config={config}
+                    errors={errorsAt('features.clearScene')}
+                    onChange={(clearScene) =>
+                      onChange({ ...config, features: { ...config.features, clearScene } })
+                    }
+                  />
                   <CompletionFields
                     config={config}
                     errors={errors}
@@ -431,6 +439,53 @@ function HideNamesField({
             ? '体験では、ラベルが「？」（順番があれば番号だけ）になり、見つけると名前が出ます'
             : '見つけるゲームが OFF の間は、名前は隠れません'}
         </p>
+      )}
+    </>
+  );
+}
+
+/** 全部見つけたときに替わる景色（docs/specs/find-game-clear-scene.md）。見つけるゲームが OFF なら、選んである設定を戻すためだけに出す */
+function ClearSceneField({
+  config,
+  errors,
+  onChange,
+}: {
+  config: Ar360Config;
+  errors: string[];
+  onChange: (clearScene: SceneId | 'none') => void;
+}) {
+  const { background, features } = config;
+  const { findGame, clearScene = 'none' } = features;
+  if (!findGame && clearScene === 'none') return null;
+  // いまの背景は選ばせない。後から背景を同じ景色にしたときは、選んであるものとして残す
+  const scenes = SCENES.filter(
+    ({ id }) => id === clearScene || background.type !== 'scene' || id !== background.scene,
+  );
+  return (
+    <>
+      <SelectField
+        label="全部見つけたときの景色"
+        value={clearScene}
+        options={[
+          { value: 'none', label: '変えない' },
+          ...scenes.map(({ id, name }) => ({ value: id, label: name })),
+        ]}
+        errors={errors}
+        onChange={onChange}
+      />
+      {clearScene !== 'none' && (
+        <>
+          <img
+            className={styles.sample}
+            src={`/scenes/${clearScene}.jpg`}
+            alt={`${sceneName(clearScene)}の見本`}
+          />
+          <p className={styles.note}>
+            {findGame
+              ? '編集画面では変わりません。書き出したページで全部見つけると変わります'
+              : '見つけるゲームが OFF の間は、景色は変わりません'}
+          </p>
+        </>
       )}
     </>
   );

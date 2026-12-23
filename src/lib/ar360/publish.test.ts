@@ -99,6 +99,25 @@ const noAssets = (file: string): string => {
 };
 
 describe('publishAr360', () => {
+  it('全部見つけたときの景色の画像も、効くときだけ入れる（find-game-clear-scene.md の R7）', async () => {
+    const scenesFor = async (features: Partial<Ar360Config['features']>) => {
+      const outputDir = join(root, 'output', 'clear');
+      const config = { ...scenery, features: { ...scenery.features, ...features } };
+      await publishAr360({ config, outputDir, ...sources, assetPath: noAssets });
+      return (await readdir(outputDir)).filter((name) => name.startsWith('scene-')).sort();
+    };
+    const forest = ['scene-magic-forest-preview.jpg', 'scene-magic-forest.jpg'];
+    expect(await scenesFor({ findGame: true, clearScene: 'beach-day' })).toEqual([
+      'scene-beach-day-preview.jpg',
+      'scene-beach-day.jpg',
+      ...forest,
+    ]);
+    const image = await readFile(join(root, 'output', 'clear', 'scene-beach-day.jpg'), 'utf8');
+    expect(image).toBe('beach-day');
+    expect(await scenesFor({ findGame: true, clearScene: 'none' })).toEqual(forest);
+    expect(await scenesFor({ findGame: false, clearScene: 'beach-day' })).toEqual(forest);
+  });
+
   it('index.html・ランタイム・three.js をフォルダに書き出す', async () => {
     const outputDir = join(root, 'output', 'p1');
     await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });

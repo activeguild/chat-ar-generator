@@ -53,8 +53,21 @@ export function mp3File(seconds: number): Buffer {
   return Buffer.concat(Array.from({ length: count }, () => frame));
 }
 
-/** 本物の PNG。detailed なら細かいまだら模様（特徴点が多い）、そうでなければ単色 */
+const pngs = new Map<string, Buffer>();
+
+/**
+ * 本物の PNG。detailed なら細かいまだら模様（特徴点が多い）、そうでなければ単色。
+ * カバレッジを測りながらだと 1 枚に 0.3 秒ほどかかるので、同じ画像は作り直さない
+ */
 export function pngImage(width: number, height: number, detailed: boolean): Buffer {
+  const key = `${width}x${height}-${detailed}`;
+  const png = pngs.get(key) ?? drawPng(width, height, detailed);
+  pngs.set(key, png);
+  // 受け取ったテストが書き換えても、ほかのテストに響かないように写しを渡す
+  return Buffer.from(png);
+}
+
+function drawPng(width: number, height: number, detailed: boolean): Buffer {
   const image = new PNG({ width, height });
   // 決まった並びの乱数（テストの結果を毎回同じにする）
   let seed = 1;
