@@ -34,6 +34,7 @@ import {
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
+import { SkySetPicker } from '../SkySetPicker/SkySetPicker';
 import styles from './SceneInspector.module.scss';
 
 type Props = {
@@ -252,6 +253,11 @@ export function SceneInspector({
           )}
           {background.type === 'procedural' && !wantImageBackground && (
             <>
+              <SkySetPicker
+                background={background}
+                blursIntoLp={config.lp.background.type === 'blurredPanorama'}
+                onChange={setSky}
+              />
               <ColorField
                 label="空の上"
                 value={background.sky.top}
