@@ -2,6 +2,7 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { transform } from 'esbuild';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { copyThree, SCRIPT_TARGET } from './oldSafari';
@@ -30,12 +31,12 @@ describe('copyThree', () => {
     expect((await readdir(join(root, 'out'))).sort()).toEqual(['three.core.js', 'three.module.js']);
     const core = await readFile(join(root, 'out', 'three.core.js'), 'utf8');
     expect(core).not.toMatch(/static\s*\{/);
-    expect(core).toContain('isVector3 = true');
+    expect(core).toMatch(/isVector3\s*=\s*(true|!0)/);
     expect(core).toContain('export');
     // MIT のライセンスの表示を残す
     expect(core).toContain('Copyright 2010-2026 Three.js Authors');
     const module = await readFile(join(root, 'out', 'three.module.js'), 'utf8');
-    expect(module).toContain('from "./three.core.js"');
+    expect(module).toMatch(/from\s*"\.\/three\.core\.js"/);
   });
 
   it('three.js のファイルが無ければ、そのまま失敗する', async () => {
@@ -49,6 +50,23 @@ describe('copyThree', () => {
     expect(await readFile(join(three, 'three.core.js'), 'utf8')).toMatch(/static\s*\{/);
     await copyThree(three, join(root, 'out'));
     expect(await readFile(join(root, 'out', 'three.core.js'), 'utf8')).not.toMatch(/static\s*\{/);
+  });
+
+  it('同梱する three.js を縮小し、2 つの合計を 800KB 以下にする（ライセンスの表示と、外に出す名前は変えない）', async () => {
+    const three = join(process.cwd(), 'node_modules', 'three', 'build');
+    await copyThree(three, join(root, 'out'));
+    const files = await Promise.all(
+      ['three.module.js', 'three.core.js'].map((name) => readFile(join(root, 'out', name))),
+    );
+    expect(files.reduce((total, file) => total + file.length, 0)).toBeLessThanOrEqual(800_000);
+    for (const file of files) {
+      expect(file.toString()).toContain('Three.js Authors');
+      expect(file.toString()).toContain('SPDX-License-Identifier: MIT');
+    }
+    const load = (folder: string): Promise<Record<string, unknown>> =>
+      import(/* @vite-ignore */ pathToFileURL(join(folder, 'three.module.js')).href);
+    const [original, copied] = await Promise.all([load(three), load(join(root, 'out'))]);
+    expect(Object.keys(copied).sort()).toEqual(Object.keys(original).sort());
   });
 });
 

@@ -229,6 +229,21 @@ export type PageEditor = {
   revision: number;
 };
 
+/** ほかの JavaScript から読まれるファイル。読む側が届くのを待たずに読み始められるよう、先に知らせる */
+export function modulePreloads(files: string[]): string {
+  return files.map((file) => `<link rel="modulepreload" href="./${file}">\n`).join('');
+}
+
+/** ar360.js と three.module.js が順に読む JavaScript */
+const NESTED_SCRIPTS = [
+  'three.core.js',
+  'ambient.js',
+  'lp-share.js',
+  'shapes.js',
+  'tap-burst.js',
+  'wake-lock.js',
+];
+
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
 export function renderAr360Page(config: Ar360Config, editor?: PageEditor): string {
   const { features } = config;
@@ -248,7 +263,7 @@ export function renderAr360Page(config: Ar360Config, editor?: PageEditor): strin
 ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
 <link rel="stylesheet" href="${code}ar360.css">
-</head>
+${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
 <body>
 <div id="bg"></div>
 <video id="cam" playsinline muted autoplay></video>

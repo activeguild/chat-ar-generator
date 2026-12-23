@@ -83,7 +83,8 @@ describe('publishImageTracking', () => {
     expect(await readFile(join(outputDir, 'xr-tracking.js'), 'utf8')).toBe('xr-tracking.js');
     // iOS 16.0〜16.3 の Safari が読めない static ブロックを変換して置く（決定 59）
     const core = await readFile(join(outputDir, 'three.core.js'), 'utf8');
-    expect(core).toContain('Core.ready = true');
+    // 縮小で名前と true の書き方が変わる（ar-page-fast-load.md の R1）
+    expect(core).toMatch(/\.ready\s*=\s*(true|!0)/);
     expect(core).not.toMatch(/static\s*\{/);
     expect(await readFile(join(outputDir, '8thwall-licenses.txt'), 'utf8')).toBe(
       '8thwall-licenses.txt',

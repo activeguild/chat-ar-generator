@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { nestedScripts, preloads } from '../../../test/runtimeImports';
 import { type ImageTrackingConfig, parseImageTrackingConfig } from './config';
 import { IMAGE_TRACKING_HOW_TO, renderImageTrackingPage } from './page';
 
@@ -29,6 +30,12 @@ describe('renderImageTrackingPage', () => {
     expect(script).toContain('startImageTracking(THREE');
     expect(doc.querySelector('base')).toBeNull();
     expect(embedded(doc)).toEqual(itConfig);
+  });
+
+  it('ほかの JavaScript から読まれるファイルを、ページを開いたときに先に読み始める', () => {
+    const doc = parse(renderImageTrackingPage(itConfig));
+    expect(preloads(doc)).toContain('./three.core.js');
+    expect(preloads(doc)).toEqual(nestedScripts('image-tracking.js'));
   });
 
   it('ライセンス・クレジットの表記は画面に出さない（ライセンスは 8thwall-licenses.txt で配る）', () => {
@@ -162,6 +169,8 @@ describe('renderImageTrackingPage', () => {
     expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/abc/');
     const map = JSON.parse(doc.querySelector('script[type="importmap"]')?.textContent ?? 'null');
     expect(map).toEqual({ imports: { three: '/editor/three.module.js' } });
+    // 先読みが importmap より前にあると、importmap が効かないブラウザがある
+    expect(preloads(doc)).toEqual([]);
     // importmap はモジュールより前に置かないと効かない
     expect(html.indexOf('type="importmap"')).toBeLessThan(html.indexOf('type="module"'));
     expect(embedded(doc).editor).toEqual({
