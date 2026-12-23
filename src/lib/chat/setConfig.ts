@@ -8,6 +8,7 @@ import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/con
 import type { ProjectRecord } from '../projects/store';
 import { keepLpEntrance } from './lpEntrance';
 import { lpNotice } from './lpNotice';
+import { keepShowOnPc } from './showOnPc';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
 export type ConfigTool = typeof SET_AR_CONFIG | typeof SET_IMAGE_TRACKING_CONFIG;
@@ -86,7 +87,11 @@ function parseInput(
   const fields = typeof input === 'object' && input !== null ? input : {};
   if (tool === SET_IMAGE_TRACKING_CONFIG) {
     const parsed = parseImageTrackingConfig({ ...fields, arType: 'imageTracking' });
-    return parsed.ok ? { ...parsed, notice: '' } : parsed;
+    if (!parsed.ok) return parsed;
+    // 360 度から切り替えたときは、かざす画像の前の値が無い
+    const before = record.config !== null && isImageTracking(record.config) ? record.config : null;
+    const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
+    return { ok: true, config: { ...parsed.config, target }, notice };
   }
   // 画像トラッキングから切り替えたときは、引き継ぐ前の 360 度の値が無い
   const previous = record.config === null || isImageTracking(record.config) ? null : record.config;

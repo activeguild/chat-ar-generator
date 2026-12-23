@@ -91,6 +91,12 @@ describe('changedKeys', () => {
     expect(changedKeys(after, before)).toEqual(['title']);
   });
 
+  it('かざす画像を PC の画面に出すかの false は、設定に無いのと同じとみなす（lp-target-on-pc.md の R9）', () => {
+    const at = (more: object) => ({ title: 'a', target: { file: 'image-1.jpg', ...more } });
+    expect(changedKeys(at({}), at({ showOnPc: false }))).toEqual([]);
+    expect(changedKeys(at({}), at({ showOnPc: true }))).toEqual(['target.showOnPc']);
+  });
+
   it('片方にしか無い項目・型の変わった項目も変わったものとする', () => {
     expect(
       changedKeys(

@@ -128,7 +128,9 @@ export function startImageTracking(THREE, config) {
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
   if (!editor) {
     startLpShare();
-    void startOpenOnPhone();
+    const { file, showOnPc } = config.target;
+    if (showOnPc) void startOpenOnPhone({ target: `./${file}` });
+    else void startOpenOnPhone();
   }
 
   if (editor?.mode === 'lp') {

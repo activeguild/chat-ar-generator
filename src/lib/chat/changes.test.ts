@@ -495,6 +495,17 @@ describe('changeSummary（画像トラッキング）', () => {
     ]);
   });
 
+  it('かざす画像を PC の画面に出すかを変えると「かざす画像」と出し、false と省略は同じとみなす', () => {
+    const target = (showOnPc?: boolean): ImageTrackingConfig => ({
+      ...itConfig,
+      target: showOnPc === undefined ? { file: 'image-1.jpg' } : { file: 'image-1.jpg', showOnPc },
+    });
+    expect(changeSummary(target(), target(true))).toEqual(['かざす画像']);
+    expect(changeSummary(target(true), target(false))).toEqual(['かざす画像']);
+    expect(changeSummary(target(), target(false))).toEqual([]);
+    expect(changeSummary(target(false), target())).toEqual([]);
+  });
+
   it('先頭の部品を別の種類にしても、後ろの部品は細かく出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const text = (value: string, x: number) => ({

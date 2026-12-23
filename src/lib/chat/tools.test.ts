@@ -244,6 +244,8 @@ describe('TOOLS', () => {
     // 前に書き出したページには付いていないので、書き出し直さずに「付いている」と答えない
     expect(line).toContain('同じ設定で書き出し直してから、付いていることを伝える');
     expect(line).toContain('まだ一度も書き出していなければ、作るページにいつも付くと伝える');
+    // かざす物が無い人への案内は、いつも付く QR コードではなく設定で足す（lp-target-on-pc.md の R7）
+    expect(line).toContain('かざす画像が手元に無い人にも試してほしいと言われたら、target.showOnPc');
   });
 
   it('360 度・画像トラッキングの進め方に、風船の使いどころと見え方の注意を含む（balloon-shape.md の R6）', () => {
@@ -1176,6 +1178,29 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(schema.properties.parts.items.properties.orbit?.description).toContain(
       'slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周',
     );
+  });
+
+  it('かざす画像を PC の画面に出すかを、2 つの経路のどちらにも同じ説明で伝える（lp-target-on-pc.md の R7）', () => {
+    const target = schema.properties as unknown as {
+      target: {
+        properties: { showOnPc: { type: string; description: string } };
+        required: string[];
+      };
+    };
+    const { showOnPc } = target.target.properties;
+    expect(showOnPc.type).toBe('boolean');
+    expect(showOnPc.description).toContain('省くと前の値が残るので、やめるときは false を書く');
+    expect(target.target.required).toEqual(['file']);
+    expect(ImageTrackingInput.shape.target.shape.showOnPc.description).toBe(showOnPc.description);
+  });
+
+  it('プロンプトで、PC の画面でも試してもらうか、来てもらうかを聞かせる（lp-target-on-pc.md の R7）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('target.showOnPc'));
+    expect(line).toContain('「かざす画像を出す」のボタン');
+    expect(line).toContain('来店・来場');
+    expect(line).toContain('チャット画面のプレビューには出ない');
+    expect(line).toContain('認識しにくいことがある');
+    expect(line).toContain('省くと前の値が残るので、やめるときは false を書く');
   });
 
   it('プロンプトで、新しい部品の頼み方と、音を重ねない組み方を伝える（決定 69）', () => {

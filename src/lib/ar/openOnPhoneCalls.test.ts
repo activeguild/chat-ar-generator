@@ -5,6 +5,7 @@ import { startOpenOnPhone } from '../../../runtime/open-on-phone.js';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { type PageEditor, renderAr360Page } from '../ar360/page';
+import type { ImageTrackingConfig } from '../imageTracking/config';
 import { renderImageTrackingPage } from '../imageTracking/page';
 
 vi.mock('../../../runtime/open-on-phone.js', () => ({ startOpenOnPhone: vi.fn() }));
@@ -55,5 +56,22 @@ it.each(['360 度', '画像トラッキング'] as const)(
     expect(startOpenOnPhone).not.toHaveBeenCalled();
     run();
     expect(vi.mocked(startOpenOnPhone).mock.calls).toEqual([[]]);
+  },
+);
+
+it.each<[string, ImageTrackingConfig['target'], unknown[]]>([
+  [
+    'true なら、かざす画像を渡す',
+    { file: 'image-1.jpg', showOnPc: true },
+    [{ target: './image-1.jpg' }],
+  ],
+  ['false なら渡さない', { file: 'image-1.jpg', showOnPc: false }, []],
+])(
+  '画像トラッキングの target.showOnPc が %s（lp-target-on-pc.md の R1・R2）',
+  (_, target, args) => {
+    const html = renderImageTrackingPage({ ...itConfig, target });
+    document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+    startImageTracking(THREE, JSON.parse(document.getElementById('ar-config')?.textContent ?? ''));
+    expect(vi.mocked(startOpenOnPhone).mock.calls).toEqual([args]);
   },
 );

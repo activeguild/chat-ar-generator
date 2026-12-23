@@ -17,6 +17,7 @@ import {
   ImageTrackingConfigSchema,
   ORBITS,
   PART_TYPES,
+  SHOW_ON_PC_DESCRIPTION,
   TAP_TYPES,
 } from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
@@ -536,7 +537,10 @@ export const TOOLS: BetaTool[] = [
           type: 'object',
           description:
             'かざす画像。file は purpose: "target" のカードでアップロードした画像の名前（例 "image-1.jpg"）だけ。縦長は中央の 3:4、横長は中央の 4:3 で認識する',
-          properties: { file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' } },
+          properties: {
+            file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
+            showOnPc: { type: 'boolean', description: SHOW_ON_PC_DESCRIPTION },
+          },
           required: ['file'],
         },
         parts: {
