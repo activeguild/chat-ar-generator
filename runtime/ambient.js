@@ -412,15 +412,20 @@ function createButterflies(THREE, palette, count, reduceMotion) {
       flock.forEach((b, i) => {
         const loop = time * b.turn + b.phase;
         const waver = loop * BUTTERFLY_WAVER_SPEED;
-        // 飛ぶ道も体と一緒に傾ける（体だけを傾けると、頭が進む向きを向かず、横や後ろへ滑って見える）
-        wing.position
-          .set(
-            Math.cos(loop) * BUTTERFLY_LOOP + Math.cos(waver) * BUTTERFLY_WAVER,
-            Math.sin(time * 1.3 + b.phase) * BUTTERFLY_BOB,
-            Math.sin(loop) * BUTTERFLY_LOOP + Math.sin(waver) * BUTTERFLY_WAVER,
-          )
-          .applyQuaternion(lean)
-          .add(b.home);
+        if (reduceMotion) {
+          // 輪のずれを足すと、見る向きに合わせて傾けたときに位置まで動く
+          wing.position.copy(b.home);
+        } else {
+          // 飛ぶ道も体と一緒に傾ける（体だけを傾けると、頭が進む向きを向かず、横や後ろへ滑って見える）
+          wing.position
+            .set(
+              Math.cos(loop) * BUTTERFLY_LOOP + Math.cos(waver) * BUTTERFLY_WAVER,
+              Math.sin(time * 1.3 + b.phase) * BUTTERFLY_BOB,
+              Math.sin(loop) * BUTTERFLY_LOOP + Math.sin(waver) * BUTTERFLY_WAVER,
+            )
+            .applyQuaternion(lean)
+            .add(b.home);
+        }
         // 位置の式を時間で微分した、進む向き
         const side = BUTTERFLY_WAVER * BUTTERFLY_WAVER_SPEED;
         const vx = -(Math.sin(loop) * BUTTERFLY_LOOP + Math.sin(waver) * side) * b.turn;
