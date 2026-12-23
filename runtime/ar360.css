@@ -848,7 +848,7 @@ body.pano video {
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
   color: var(--lp-text);
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   line-height: 1.5;
   text-align: left;
   list-style: none;
@@ -885,6 +885,7 @@ body.pano video {
 .lp-photos span {
   display: block;
   margin-top: 6px;
+  font-size: 0.85rem;
 }
 @media (min-width: 480px) {
   .lp-photos > li {
