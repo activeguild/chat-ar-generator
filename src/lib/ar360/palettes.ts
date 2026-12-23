@@ -20,6 +20,8 @@ const colorAt = ({ colors }: Palette, index: number) => colors[index % colors.le
 
 /** 置いた順に配色の色を割り当てる（足りなければ最初の色に戻る）。色のほかは変えない */
 export function applyPalette(config: Ar360Config, palette: Palette): Ar360Config {
+  // 小文字で書かれた同じ色を大文字に直すだけの変更を作らない（元に戻す・確定が、見た目の変わらない変更で押せてしまう）
+  if (usesPalette(config, palette)) return config;
   return {
     ...config,
     objects: config.objects.map((o, i) => ({ ...o, color: colorAt(palette, i) })),

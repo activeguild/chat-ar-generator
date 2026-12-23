@@ -17,7 +17,7 @@ export function PalettePicker({ config, onChange }: Props) {
               aria-pressed={usesPalette(config, palette)}
               onClick={() => onChange(applyPalette(config, palette))}
             >
-              <span className={styles.name}>{palette.name}</span>
+              <span>{palette.name}</span>
               <span className={styles.swatches} aria-hidden="true">
                 {palette.colors.map((color) => (
                   <span key={color} className={styles.swatch} style={{ background: color }} />
