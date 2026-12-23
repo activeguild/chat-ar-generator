@@ -217,6 +217,8 @@ describe('nextRequests（画像トラッキング）', () => {
     expect([shape, text, image].map((p) => wanted(p))).toEqual([true, true, true]);
     expect(wanted(card([]), link)).toBe(false);
     expect(wanted(shape, { ...text, info })).toBe(false);
+    // null は、説明が無いのと同じ
+    expect(wanted(shape, { ...text, info: null })).toBe(true);
   });
 
   it('360 度だけの案は出さず、ページへの案内を足す', () => {

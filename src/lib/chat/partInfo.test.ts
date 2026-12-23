@@ -51,10 +51,35 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     expect(notice).toBe(KEPT('りんご'));
   });
 
-  it('部品の中身（形・文・画像）を変えても、同じ種類が同じ場所にあれば残す', () => {
-    expect(keepPartInfo([heart({ info: apple, x: 1 })], [star({ x: 1 })]).parts).toEqual([
-      star({ x: 1, info: apple }),
-    ]);
+  it('部品の中身（形・文・画像）を変えたときは、説明が合うか分からないので、付けずに知らせる', () => {
+    for (const [before, after] of [
+      [heart({ info: apple }), star()],
+      [text({ info: apple }), text({ text: 'A!' })],
+      [image({ info: apple }), image({ file: 'image-5.png' })],
+    ] as const) {
+      expect(keepPartInfo([before], [after])).toEqual({ parts: [after], notice: LOST('りんご') });
+    }
+  });
+
+  it('文の違う部品を、文も場所も直して入れ替えたときも、隣の説明を付けない', () => {
+    const next = [text({ text: 'A!', x: 1 }), text({ text: 'B!', x: 0 })];
+    const before = [text({ info: apple }), text({ text: 'B', x: 1, info: pear })];
+    expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('りんご・なし') });
+  });
+
+  it.each([
+    ['写した説明', { info: apple }, { info: apple }],
+    ['やめる印（null）', { info: null }, {}],
+  ])('%sが 1 つ書かれていても、残りの外れた説明は知らせる', (_, written, result) => {
+    expect(
+      keepPartInfo(
+        [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
+        [heart({ x: 0.1, ...written }), heart({ x: 0.5 }), heart({ x: 0.9 })],
+      ),
+    ).toEqual({
+      parts: [heart({ x: 0.1, ...result }), heart({ x: 0.5 }), heart({ x: 0.9 })],
+      notice: LOST('なし'),
+    });
   });
 
   it('同じ部品が 2 つあるときは、場所の同じものどうしを組にする', () => {

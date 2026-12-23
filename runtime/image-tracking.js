@@ -1163,7 +1163,7 @@ void main() {
       infos.close();
       return;
     }
-    // 説明を閉じた直後は、続けて押した 2 回目とみなす
+    // 説明を開いた・閉じた直後は、続けて押した 2 回目とみなす
     if (infos.settling()) return;
     const r = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - r.left;

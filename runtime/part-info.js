@@ -165,7 +165,7 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
     const pxPerMeter = ((camera.projectionMatrix.elements[5] / -seen.z) * view.height) / 2;
     const unit = anchor.getWorldScale(scale).x * pxPerMeter;
     const pulse = reduceMotion ? 1 : 0.94 + 0.06 * Math.sin(time * 3);
-    const px = clamp(MARK_SIZE * unit, MARK_PX) * pulse;
+    const px = clamp(MARK_SIZE * unit * pulse, MARK_PX);
     // 見る向きが変わっても右上に出るよう、画面の上でずらす
     const offset = solid ? SHAPE_OFFSET * body.getWorldScale(scale).x * pxPerMeter : 0;
     mark.center.setScalar(0.5 - offset / px);
@@ -219,8 +219,8 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
     add,
     open,
     close,
-    /** 閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
-    settling: () => performance.now() - closedAt < DOUBLE_TAP_MS,
+    /** 開いた・閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
+    settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
     markAt,
     /**
      * 押した所の、説明のある物。無ければ null（ボタンを押したときも null）。

@@ -68,30 +68,40 @@ function pairParts(before: Explained[], after: Explained[]): Map<Explained, Expl
   const alone = (list: Explained[], part: Explained) =>
     list.filter((other) => sameContent(other, part)).length === 1;
   pairSame((a, b) => sameContent(a, b) && alone(from, a) && alone(to, b));
-  pairSame((a, b) => a.type === b.type && samePlace(a, b) && !sameContentLeft(a, to));
   return pairs;
 }
 
-/** 同じ中身の部品が残っているか */
-const sameContentLeft = (part: Explained, list: Explained[]) =>
-  list.some((other) => sameContent(part, other));
-
 /**
- * 外れたことを知らせるか。説明の書かれていない、組の相手も無い同じ種類の部品が残っているとき（消したのではなく、
- * 決められなかったとき）だけ。見た目が同じ部品に null や説明が書かれていれば、その部品の説明は片付いている
+ * 組の相手が無い説明のうち、外れたと知らせるもの。別の部品へ写したもの・null や別の説明が書かれたもの・
+ * 部品ごと消したものは知らせない。書かれた 1 つで片付くのは 1 つまで
  */
-function shouldReport(part: Explained, after: Explained[], pairs: Map<Explained, Explained>) {
-  const taken = new Set(pairs.values());
-  const left = after.filter((to) => to.type === part.type && !taken.has(to));
-  return (
-    left.some((to) => to.info === undefined) &&
-    !left.some((to) => to.info !== undefined && sameLook(to, part))
+function lostInfos(before: Explained[], after: Explained[], pairs: Map<Explained, Explained>) {
+  const owners = new Map([...pairs].map(([a, b]) => [b, a]));
+  let written = after.filter((to) => {
+    const own = owners.get(to)?.info;
+    return to.info !== undefined && !(to.info && own && sameInfo(to.info, own));
+  });
+  const settle = (list: Explained[], by: (part: Explained, to: Explained) => boolean) =>
+    list.filter((part) => {
+      const found = written.find((to) => by(part, to));
+      written = written.filter((to) => to !== found);
+      return found === undefined;
+    });
+  const missing = before.filter((part) => part.info && !pairs.has(part));
+  const notCopied = settle(
+    missing,
+    (part, to) => !!to.info && sameInfo(to.info, part.info as Info),
   );
+  return settle(notCopied, (part, to) => !owners.has(to) && sameLook(part, to))
+    .filter((part) =>
+      after.some((to) => to.type === part.type && to.info === undefined && !owners.has(to)),
+    )
+    .map((part) => part.info as Info);
 }
 
 /**
  * Claude が parts[].info（part-tap-info.md）を省いた書き出しに、同じ部品の前の説明を残し、残した・外れたことを伝える文を返す。
- * 部品には ID が無いので、中身と場所で同じ部品を探し、決められないときは付けずに知らせる。null（やめる）は項目ごと消す
+ * 部品には ID が無いので、中身・色・場所で同じ部品を探し、決められないときは付けずに知らせる。null（やめる）は項目ごと消す
  */
 export function keepPartInfo(
   previous: ImageTrackingPart[] | null,
@@ -100,28 +110,10 @@ export function keepPartInfo(
   const before = (previous ?? []).filter(canExplain);
   const after = next.filter(canExplain);
   const pairs = pairParts(before, after);
-  // 書かれた説明のうち、組の相手のものではないもの。別の部品へ写した説明を、外れたと数えないために使う
-  const elsewhere = after.flatMap((part) => {
-    const own = [...pairs].find(([, to]) => to === part)?.[0].info;
-    return part.info && !(own && sameInfo(own, part.info)) ? [part.info] : [];
-  });
+  const lost = lostInfos(before, after, pairs);
   const kept = new Map<ImageTrackingPart, Info>();
-  const lost: Info[] = [];
-  for (const part of before) {
-    const { info } = part;
-    const to = pairs.get(part);
-    // 組の相手に null や説明が書かれていれば、その部品の説明は片付いている
-    if (!info || (to && to.info !== undefined)) continue;
-    // 中身の同じ部品が残っていれば、ほかの部品に同じ説明が書かれていても（増やしただけなので）残す
-    if (to && sameContent(part, to)) {
-      kept.set(to, info);
-      continue;
-    }
-    const copied = elsewhere.findIndex((written) => sameInfo(written, info));
-    if (copied !== -1) elsewhere.splice(copied, 1);
-    else if (to) kept.set(to, info);
-    else if (shouldReport(part, after, pairs)) lost.push(info);
-  }
+  // 組の相手に null や説明が書かれていれば、それを使う
+  for (const [from, to] of pairs) if (from.info && to.info === undefined) kept.set(to, from.info);
   const parts = next.map((part) => {
     const info = kept.get(part);
     if (info !== undefined) return { ...part, info } as ImageTrackingPart;

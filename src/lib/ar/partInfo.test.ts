@@ -111,6 +111,9 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     add({ info: APPLE });
     infos.update(0);
     expect((marks()[0].scale.x * (PX * 2)) / distance).toBeCloseTo(px, 3);
+    // ほかの部品に隠れない
+    expect(marks()[0].material.depthTest).toBe(false);
+    expect(marks()[0].renderOrder).toBeGreaterThan(0);
   });
 
   it('印は物と一緒に動き、登場し終えるまで・中身を読み込むまで・カメラの後ろでは出ない（R2）', () => {
@@ -348,11 +351,20 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect(shownCard()).toBeNull();
   });
 
+  it('出てから 0.4 秒も、画面を押して別の物やリンクが開かないようにする（R4）', () => {
+    const { infos, add } = scene();
+    infos.open(add({ info: APPLE }).part);
+    later(399);
+    expect(infos.settling()).toBe(true);
+    later(1);
+    expect(infos.settling()).toBe(false);
+  });
+
   it('閉じてから 0.4 秒は、画面を押しても何も起きないようにする（R4）', () => {
     const { infos, add } = scene();
     infos.open(add({ info: APPLE }).part);
-    expect(infos.settling()).toBe(false);
     later(1000);
+    expect(infos.settling()).toBe(false);
     expect(infos.close()).toBe(true);
     expect(infos.settling()).toBe(true);
     later(399);
@@ -437,5 +449,11 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     });
     expect(new Set(sizes).size).toBeGreaterThan(1);
     for (const size of sizes) expect(size).toBeLessThanOrEqual(52);
+    // 遠くで小さくなっても、動きで下限を割らない（R2）
+    camera.position.z = 20;
+    for (const time of [0, 0.4, 0.8, 1.2, 1.6, 2]) {
+      infos.update(time);
+      expect((anchor.children.at(-1).scale.x * PX) / 10).toBeGreaterThanOrEqual(25.999);
+    }
   });
 });

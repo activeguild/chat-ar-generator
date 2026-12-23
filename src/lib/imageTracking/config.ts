@@ -76,7 +76,7 @@ const orbit = { orbit: z.enum(ORBITS).optional() };
 
 /** Claude に渡す parts[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const INFO_DESCRIPTION =
-  '押すと出る説明（shape・image・text だけ。省略は付けない。前に付けた説明は、省くと残り、やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。heading は 1〜30 文字、text は 0〜200 文字';
+  '押すと出る説明（shape・image・text だけ。省略は付けない。前に付けた説明は、省くと残る。文・画像・形を変える部品には書き直す。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。heading は 1〜30 文字、text は 0〜200 文字';
 
 const info = {
   /** null は「やめる」。書き出すときに項目ごと消す（src/lib/chat/partInfo.ts） */

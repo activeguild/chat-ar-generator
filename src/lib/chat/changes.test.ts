@@ -442,6 +442,15 @@ describe('changeSummary（画像トラッキング）', () => {
     ]);
   });
 
+  it('説明を 2 つの部品に付けると、2 個と数える（part-tap-info.md の R11）', () => {
+    const [a, b] = [0, 3].map((x) => ({ type: 'image', ...place, x }));
+    const info = { heading: 'りんご', text: '' };
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    expect(changeSummary(parts({ ...a }, { ...b }), parts({ ...a, info }, { ...b, info }))).toEqual(
+      ['部品の説明（2 個）'],
+    );
+  });
+
   it('画像に重ねた動画とナレーションの、使われない置き場所は数えない', () => {
     const moved = { x: 1, y: 1, z: 1, size: 1, tilt: 90 };
     const video = { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...place };

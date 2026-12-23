@@ -312,10 +312,20 @@ describe('parseImageTrackingConfig', () => {
     expect(wrong({ text: 'い'.repeat(201) })).toEqual([
       expect.stringMatching(/^parts\.0\.info\.text: .*200/),
     ]);
-    const card = { ...(itConfig.parts[1] as ImageTrackingPart), afterVideo: false, info };
-    expect(errorsOf(withParts([card as ImageTrackingPart]))).toEqual([
-      expect.stringMatching(/^parts\.0: .*'info'/),
-    ]);
+    const others = [
+      itConfig.parts[1],
+      { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },
+      { type: 'character', media: 'image', file: 'image-2.png', lines: [], ...at },
+      { type: 'link', label: '買う', url: 'https://example.com/', color: '#000000', ...at },
+      { type: 'slides', ...at },
+      { type: 'narration', ...at },
+    ];
+    for (const other of others) {
+      const part = { ...other, afterVideo: false, info } as ImageTrackingPart;
+      expect(errorsOf(withParts([part]))).toContainEqual(
+        expect.stringMatching(/^parts\.0: .*'info'/),
+      );
+    }
   });
 
   it('afterVideo は、くり返さない動画があるときに動画以外の部品にだけ書ける', () => {
