@@ -32,6 +32,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import styles from './SceneInspector.module.scss';
 
@@ -306,6 +307,11 @@ export function SceneInspector({
               />
             </>
           )}
+        </FieldGroup>
+      )}
+      {selection.section === 'colors' && (
+        <FieldGroup title="配色">
+          <PalettePicker config={config} onChange={onChange} />
         </FieldGroup>
       )}
       {selection.section === 'features' && (

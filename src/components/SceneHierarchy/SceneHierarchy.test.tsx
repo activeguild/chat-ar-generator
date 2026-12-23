@@ -96,13 +96,20 @@ describe('SceneHierarchy', () => {
     expect(SECTION_NAMES).toEqual({
       layout: '並べ方',
       background: '背景',
+      colors: '配色',
       features: '機能',
       ui: '体験中の UI',
     });
     const sections = within(within(nav()).getAllByRole('list')[1] as HTMLElement).getAllByRole(
       'button',
     );
-    expect(sections.map((b) => b.textContent)).toEqual(['並べ方', '背景', '機能', '体験中の UI']);
+    expect(sections.map((b) => b.textContent)).toEqual([
+      '並べ方',
+      '背景',
+      '配色',
+      '機能',
+      '体験中の UI',
+    ]);
     expect(
       screen.getByText('左の一覧か 3D ビューで、直すものを選んでください'),
     ).toBeInTheDocument();

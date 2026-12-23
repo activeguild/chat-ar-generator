@@ -445,6 +445,22 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('配色は続けて押しても 1 回ずつ戻り、同じ配色を押し直しても戻す回数は増えない', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    const palette = (name: string) => screen.getByRole('button', { name });
+    await userEvent.click(palette('配色'));
+    await userEvent.click(palette('海'));
+    await userEvent.click(palette('海'));
+    await userEvent.click(palette('森'));
+    expect(palette('森')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(palette('海')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(palette('海')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
   it('キャンバスと右の設定で直した分が 1 本の順番で戻り、誤りの一覧も消える', async () => {
     stubMatchMedia(true);
     const wait = clock();
