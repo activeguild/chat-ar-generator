@@ -550,6 +550,31 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual(['部品の数（3 個 → 4 個）', 'ほかの部品の設定（1 個）']);
   });
 
+  it('対応を決められない部品と、確かな部品の前後が入れ替わったときも、「部品の順番」を出す', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };
+    const link = (label: string, x: number) => ({
+      ...place,
+      type: 'link',
+      label,
+      url: 'https://example.com',
+      x,
+    });
+    expect(
+      changeSummary(
+        parts(text, link('左', -0.2), link('右', 0.2)),
+        parts(link('右', -0.2), link('左', 0.2), text),
+      ),
+    ).toEqual(['部品の設定（2 個）', '部品の順番']);
+    // 前後が入れ替わらなければ出さない
+    expect(
+      changeSummary(
+        parts(text, link('左', -0.2), link('右', 0.2)),
+        parts(text, link('右', -0.2), link('左', 0.2)),
+      ),
+    ).toEqual(['部品の設定（2 個）']);
+  });
+
   it('対応を決められない部品があっても、対応の確かな部品は細かく出し、「部品の順番」も出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };

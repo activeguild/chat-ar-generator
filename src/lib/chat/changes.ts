@@ -406,7 +406,8 @@ function itemChanges(
   const { sure, doubt } = byPlace
     ? { sure: [], doubt: [] }
     : changedPairs(names, before, after, identical);
-  const followed = sure.filter(({ from, to }) => from.type === to.type);
+  // 決められない組も、書いた順にいちばん近い組み方で前後を見る。それでも入れ替わるなら、順番が変わっている
+  const followed = [...sure, ...doubt].filter(({ from, to }) => from.type === to.type);
   const moved = reordered([...identical, ...followed], order) ? [`${noun}の順番`] : [];
   if (before.length !== after.length) {
     const changed = Math.min(before.length, after.length) - identical.length;
