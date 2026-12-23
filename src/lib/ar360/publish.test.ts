@@ -36,6 +36,8 @@ beforeEach(async () => {
   await mkdir(sources.scenesDir);
   await writeFile(join(sources.scenesDir, 'magic-forest.jpg'), 'magic-forest');
   await writeFile(join(sources.scenesDir, 'beach-day.jpg'), 'beach-day');
+  await writeFile(join(sources.scenesDir, 'magic-forest-preview.jpg'), 'rough forest');
+  await writeFile(join(sources.scenesDir, 'beach-day-preview.jpg'), 'rough beach');
   await mkdir(sources.runtimeDir);
   await mkdir(sources.threeDir);
   await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
@@ -111,6 +113,7 @@ describe('publishAr360', () => {
       'open-on-phone.js',
       'photo-timer.js',
       'qrcode.js',
+      'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',
       'shapes.js',
       'tap-burst.js',
@@ -162,6 +165,8 @@ describe('publishAr360', () => {
     };
     await publishAr360({ config, outputDir, ...sources, assetPath: (f) => join(assets, f) });
     const files = await readdir(outputDir);
+    // アップロードした画像には、粗い画像が無い（scene-fast-preview.md の R8）
+    expect(files.filter((f) => /^scene-|-preview/.test(f))).toEqual([]);
     expect(files.filter((f) => f.startsWith('image-')).sort()).toEqual([
       'image-1.png',
       'image-2.jpg',
@@ -188,11 +193,14 @@ describe('publishAr360', () => {
     const outputDir = join(root, 'output', 'p1');
     const scenes = async () => (await readdir(outputDir)).filter((f) => f.startsWith('scene-'));
     await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
-    expect(await scenes()).toEqual(['scene-magic-forest.jpg']);
+    expect(await scenes()).toEqual(['scene-magic-forest-preview.jpg', 'scene-magic-forest.jpg']);
     const config: Ar360Config = { ...scenery, background: { type: 'scene', scene: 'beach-day' } };
     await publishAr360({ config, outputDir, ...sources, assetPath: noAssets });
-    expect(await scenes()).toEqual(['scene-beach-day.jpg']);
+    expect(await scenes()).toEqual(['scene-beach-day-preview.jpg', 'scene-beach-day.jpg']);
     expect(await readFile(join(outputDir, 'scene-beach-day.jpg'), 'utf8')).toBe('beach-day');
+    expect(await readFile(join(outputDir, 'scene-beach-day-preview.jpg'), 'utf8')).toBe(
+      'rough beach',
+    );
   });
 
   it('景色の画像を写せなければ例外にし、前のページを残す', async () => {
@@ -203,6 +211,23 @@ describe('publishAr360', () => {
       publishAr360({ config, outputDir, ...sources, assetPath: noAssets }),
     ).rejects.toMatchObject({ code: 'ENOENT', path: join(sources.scenesDir, 'candy-land.jpg') });
     expect(await readdir(outputDir)).toContain('scene-magic-forest.jpg');
+  });
+
+  it('粗い景色を写せなければ例外にし、前のページを残す（scene-fast-preview.md の R6）', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
+    await writeFile(join(sources.scenesDir, 'candy-land.jpg'), 'candy');
+    const config: Ar360Config = { ...scenery, background: { type: 'scene', scene: 'candy-land' } };
+    await expect(
+      publishAr360({ config, outputDir, ...sources, assetPath: noAssets }),
+    ).rejects.toMatchObject({
+      code: 'ENOENT',
+      path: join(sources.scenesDir, 'candy-land-preview.jpg'),
+    });
+    expect((await readdir(outputDir)).filter((f) => f.startsWith('scene-'))).toEqual([
+      'scene-magic-forest-preview.jpg',
+      'scene-magic-forest.jpg',
+    ]);
   });
 
   it('設定が指す画像が無ければ例外にし、前のページを残す', async () => {

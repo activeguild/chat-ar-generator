@@ -1161,10 +1161,10 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
         .sub(new THREE.Vector3(0, 0.5, 0));
       const ray = new THREE.Raycaster(at, normal.clone().negate());
       // 手前に別の金具（箱の縁）があっても見落とさないよう、当たった面を全部比べる
-      const [mesh, metal] = [parts.mesh, parts.metal].map((part) =>
-        ray.intersectObject(part, false).map((hit) => hit.distance),
-      );
-      if (mesh.some((a) => metal.some((b) => Math.abs(a - b) < 1e-5))) both.push(along);
+      const hits = (part: 'mesh' | 'metal'): number[] =>
+        ray.intersectObject(parts[part], false).map((hit: { distance: number }) => hit.distance);
+      const metal = hits('metal');
+      if (hits('mesh').some((a) => metal.some((b) => Math.abs(a - b) < 1e-5))) both.push(along);
     }
     expect(both).toEqual([]);
   });

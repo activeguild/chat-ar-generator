@@ -898,6 +898,7 @@ describe('projectService', () => {
       'open-on-phone.js',
       'photo-timer.js',
       'qrcode.js',
+      'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',
       'shapes.js',
       'tap-burst.js',

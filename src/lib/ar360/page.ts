@@ -1,6 +1,6 @@
 import { type Ar360Config, hasDecoys, hasFindOrder, type Lp, type LpBlock } from './config';
 import { placeObjects } from './layout';
-import { panoramaFile } from './scenes';
+import { panoramaFile, panoramaPreviewFile } from './scenes';
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -75,7 +75,7 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
   const parts: [Ui[keyof Ui] | undefined, string][] = [
     [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
-    [ui.counter, `<div class="count" id="count">${firstCount(config)}</div>`],
+    [ui.counter, `<div class="count"><span id="count">${firstCount(config)}</span></div>`],
     [
       ui.viewToggle,
       '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="false">カメラ</button><button id="mPano" type="button" aria-pressed="true">360度画像</button></div>',
@@ -274,7 +274,13 @@ export function renderAr360Page(config: Ar360Config, editor?: PageEditor): strin
   const { features } = config;
   const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
   const placements = placeObjects(config.objects, config.layout);
-  const page = { ...config, placements, panorama: panoramaFile(config.background) };
+  const panoramaPreview = panoramaPreviewFile(config.background);
+  const page = {
+    ...config,
+    placements,
+    panorama: panoramaFile(config.background),
+    panoramaPreview,
+  };
   const runtimeConfig = editor === undefined ? page : { ...page, editor: editorState(editor) };
   const { base, code } = pageSources(editor);
 
@@ -301,7 +307,7 @@ ${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
-${renderLp(config.lp, howToText(config))}
+${renderLp(config.lp, howToText(config), panoramaPreview)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
 import * as THREE from '${code}three.module.js';

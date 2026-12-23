@@ -190,6 +190,28 @@ describe('renderAr360Page の LP', () => {
     expect(pano?.parentElement?.id).toBe('start');
     expect(pano?.getAttribute('aria-hidden')).toBe('true');
     expect(render().getElementById('lpPano')).toBeNull();
+    // アップロードした画像は、ランタイムが敷く
+    expect(pano?.hasAttribute('style')).toBe(false);
+  });
+
+  it('用意した景色をぼかして敷くときは、粗い景色を HTML に書く（scene-fast-preview.md の R5）', () => {
+    const background = { type: 'scene', scene: 'sakura-day' } as const;
+    const blurred = render({ background, ...lp({ background: { type: 'blurredPanorama' } }) });
+    expect(blurred.getElementById('lpPano')?.getAttribute('style')).toBe(
+      'background-image: url("./scene-sakura-day-preview.jpg")',
+    );
+    expect(render({ background }).getElementById('lpPano')).toBeNull();
+    // 編集画面のプレビューでも同じ（まだ書き出していない景色も /ar/<ID>/ から読める）
+    const preview = parse(
+      renderAr360Page(
+        { ...config, background, ...lp({ background: { type: 'blurredPanorama' } }) },
+        { base: '/ar/p1/', mode: 'lp', view: null, selected: null, revision: 0 },
+      ),
+    );
+    expect(preview.querySelector('base')?.getAttribute('href')).toBe('/ar/p1/');
+    expect(preview.getElementById('lpPano')?.getAttribute('style')).toBe(
+      'background-image: url("./scene-sakura-day-preview.jpg")',
+    );
   });
 
   it('アップロードした画像の背景は、画像と暗くする度合いを下地に指定する', () => {
@@ -428,7 +450,11 @@ describe('renderAr360Page の体験中の UI', () => {
   });
 
   it('見つけるゲームが ON なら、見つけた数を出さない設定でも完了の表示は置く', () => {
-    expect(render(ui({ counter: 'none' })).getElementById('done')).not.toBeNull();
+    const doc = render(ui({ counter: 'none' }));
+    expect(doc.getElementById('done')).not.toBeNull();
+    // 文字だけ消えて、地の付いた空の枠が残らない
+    expect(doc.getElementById('count')).toBeNull();
+    expect(doc.querySelector('.count')).toBeNull();
   });
 });
 
@@ -573,7 +599,7 @@ describe('renderAr360Page の HTML', () => {
   it('部品は 1 行ずつ置き、出さない部品・空の本文の場所には何も残さない', () => {
     const on = renderAr360Page(config);
     expect(on).toContain(
-      '<div class="hud hud-top">\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count" id="count">見つけた 0 / 3</div>\n</div>',
+      '<div class="hud hud-top">\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count"><span id="count">見つけた 0 / 3</span></div>\n</div>',
     );
     expect(on).toContain('<div id="reticle" aria-hidden="true"><svg');
     expect(on).toContain('</svg></div>\n<div id="done">');
@@ -608,6 +634,14 @@ describe('renderAr360Page の読み込み', () => {
       panorama: 'pano-1.jpg',
     });
     expect(html).not.toMatch(/https?:\/\//);
+  });
+
+  it('用意した景色では、先に出す粗い景色の名前も渡す（scene-fast-preview.md の R2）', () => {
+    const doc = render({ background: { type: 'scene', scene: 'sakura-day' } });
+    expect(JSON.parse(doc.getElementById('ar-config')?.textContent ?? '')).toMatchObject({
+      panorama: 'scene-sakura-day.jpg',
+      panoramaPreview: 'scene-sakura-day-preview.jpg',
+    });
   });
 
   it('ほかの JavaScript から読まれるファイルを、ページを開いたときに先に読み始める', () => {
