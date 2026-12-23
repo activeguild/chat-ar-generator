@@ -309,7 +309,7 @@ describe('LpInspector', () => {
     fireEvent.change(within(look).getByLabelText('文字の色'), { target: { value: '#FF' } });
     expect(within(look).getByLabelText('文字の色')).toHaveAttribute('aria-invalid', 'true');
     await userEvent.click(within(themes).getByRole('button', { name: '海' }));
-    expect(within(look).getByLabelText('文字の色')).toHaveValue('#0A3A52');
+    expect(within(look).getByLabelText('文字の色')).toHaveValue('#042534');
     expect(within(look).getByLabelText('文字の色')).not.toHaveAttribute('aria-invalid', 'true');
     expect(within(look).getByLabelText('ボタンの角')).toHaveValue('rounded');
     expect(within(themes).getByRole('button', { pressed: true })).toHaveTextContent('海');
@@ -328,6 +328,14 @@ describe('LpInspector', () => {
     expect(within(look).queryByText('背景の画像')).toBeNull();
     expect(within(look).getByLabelText('背景')).toHaveValue('gradient');
     expect(latest.lp.background).toEqual({ type: 'gradient', from: '#0B1030', to: '#2A2F6B' });
+    // いまと同じセットを押し直しても（設定は変わらない）、待つのはやめる
+    const before = latest;
+    await userEvent.selectOptions(within(look).getByLabelText('背景'), 'image');
+    expect(within(look).getByText('背景の画像')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '夜空' }));
+    expect(within(look).queryByText('背景の画像')).toBeNull();
+    expect(within(look).getByLabelText('背景')).toHaveValue('gradient');
+    expect(latest).toBe(before);
   });
 
   it('背景: 画像トラッキングでは、ぼかしを「かざす画像をぼかす」と呼ぶ', async () => {

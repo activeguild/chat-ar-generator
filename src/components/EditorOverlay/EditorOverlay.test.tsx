@@ -470,9 +470,9 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     await userEvent.click(theme('海'));
     await userEvent.click(theme('森'));
     await userEvent.click(theme('森'));
-    expect(textColor()).toHaveValue('#2B3A2C');
+    expect(textColor()).toHaveValue('#1F2C20');
     await userEvent.click(undo());
-    expect(textColor()).toHaveValue('#0A3A52');
+    expect(textColor()).toHaveValue('#042534');
     expect(theme('海')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(undo());
     expect(textColor()).toHaveValue(editConfig.lp.textColor);

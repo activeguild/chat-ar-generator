@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { parseArConfig } from '../ar/config';
 import { HEX_COLOR, parseAr360Config } from './config';
 import { applyLpTheme, LP_THEMES, type LpTheme, themeColors, usesLpTheme } from './lpThemes';
 
@@ -22,6 +23,22 @@ const contrast = (a: string, b: string) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
+/** 注意書き（runtime/ar360.css の .lp-note）の不透明度 */
+const NOTE_OPACITY = 0.7;
+/** 薄めた文字が、背景の上で実際に見える色 */
+const faded = (text: string, background: string) =>
+  `#${[1, 3, 5]
+    .map((i) => {
+      const [t, b] = [text, background].map((c) => Number.parseInt(c.slice(i, i + 2), 16)) as [
+        number,
+        number,
+      ];
+      return Math.round(t * NOTE_OPACITY + b * (1 - NOTE_OPACITY))
+        .toString(16)
+        .padStart(2, '0');
+    })
+    .join('')}`;
+
 describe('LP_THEMES', () => {
   it('10 種類を決まった順に持つ', () => {
     // 仕様書の表と同じ
@@ -37,10 +54,10 @@ describe('LP_THEMES', () => {
       ]),
     ).toEqual([
       ['シンプル', '#FFFFFF', '#222222', '#222222', '#FFFFFF', 'gothic', 'square'],
-      ['ポップ', '#FFE45C→#FFB3C7', '#3A1F4D', '#C2185B', '#FFFFFF', 'rounded', 'pill'],
-      ['さくら', '#FFF5F8→#FFD6E3', '#5A2A3C', '#C2386B', '#FFFFFF', 'rounded', 'pill'],
-      ['海', '#E3F7FB→#9BE3E8', '#0A3A52', '#0A5C99', '#FFFFFF', 'gothic', 'rounded'],
-      ['森', '#F2EFE2', '#2B3A2C', '#2F6B47', '#FFFFFF', 'rounded', 'rounded'],
+      ['ポップ', '#FFE45C→#FFB3C7', '#2A123D', '#C2185B', '#FFFFFF', 'rounded', 'pill'],
+      ['さくら', '#FFF5F8→#FFD6E3', '#431A2A', '#C2386B', '#FFFFFF', 'rounded', 'pill'],
+      ['海', '#E3F7FB→#9BE3E8', '#042534', '#0A5C99', '#FFFFFF', 'gothic', 'rounded'],
+      ['森', '#F2EFE2', '#1F2C20', '#2F6B47', '#FFFFFF', 'rounded', 'rounded'],
       ['和', '#F7F2E7', '#2A2A2A', '#B3312D', '#FFFFFF', 'mincho', 'square'],
       ['高級感', '#14110F', '#F3E9D2', '#D4AF37', '#14110F', 'mincho', 'square'],
       ['夜空', '#0B1030→#2A2F6B', '#FFFFFF', '#FFD166', '#1A1A2E', 'gothic', 'pill'],
@@ -58,6 +75,7 @@ describe('LP_THEMES', () => {
       }
       for (const background of themeColors(t)) {
         expect(contrast(textColor, background)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(faded(textColor, background), background)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(buttonColor, background)).toBeGreaterThanOrEqual(3);
       }
       expect(contrast(buttonTextColor, buttonColor)).toBeGreaterThanOrEqual(4.5);
@@ -87,21 +105,30 @@ describe('applyLpTheme', () => {
     expect(parseAr360Config(next).ok).toBe(true);
   });
 
-  it('画像の背景も色に置き換え、画像トラッキングの LP にも使える', () => {
-    const image = {
-      ...itConfig,
-      lp: { ...itConfig.lp, background: { type: 'image' as const, file: 'image-2.png', dim: 0.3 } },
-    };
-    expect(applyLpTheme(image, theme('夜空')).lp.background).toEqual({
-      type: 'gradient',
-      from: '#0B1030',
-      to: '#2A2F6B',
-    });
-  });
+  it.each([{ type: 'image', file: 'image-2.png', dim: 0.3 }, { type: 'blurredPanorama' }] as const)(
+    '$type の背景も色に置き換え、画像トラッキングの LP にも使える',
+    (background) => {
+      const before = { ...itConfig, lp: { ...itConfig.lp, background } };
+      const night = theme('夜空');
+      const next = applyLpTheme(before, night);
+      expect(next).toEqual({ ...before, lp: { ...before.lp, ...night.look } });
+      expect(next.lp.background).toEqual({ type: 'gradient', from: '#0B1030', to: '#2A2F6B' });
+      expect(parseArConfig(next).ok).toBe(true);
+    },
+  );
 
   it('いまと同じセットなら、小文字で書かれていても設定を変えない', () => {
     const applied = applyLpTheme(editConfig, theme('和'));
-    const lower = { ...applied, lp: { ...applied.lp, textColor: '#2a2a2a' } };
+    const lower = {
+      ...applied,
+      lp: {
+        ...applied.lp,
+        background: { type: 'solid' as const, color: '#f7f2e7' },
+        textColor: '#2a2a2a',
+        buttonColor: '#b3312d',
+        buttonTextColor: '#ffffff',
+      },
+    };
     expect(applyLpTheme(lower, theme('和'))).toBe(lower);
   });
 });

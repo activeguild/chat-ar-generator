@@ -83,7 +83,14 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
   return (
     <>
       <FieldGroup title="見た目のセット">
-        <LpThemePicker config={config} onChange={onChange} />
+        <LpThemePicker
+          config={config}
+          onChange={(next) => {
+            // 同じセットを押し直すと設定は変わらず、画像を待ったままになる
+            setWantImageFor(null);
+            onChange(next);
+          }}
+        />
       </FieldGroup>
       <FieldGroup title="全体の見た目">
         <SelectField
