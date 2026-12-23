@@ -173,7 +173,7 @@ export const EXAMPLES: Example[] = [
           { type: 'heading', text: '開店しました！', size: 'large' },
           {
             type: 'text',
-            text: '風船と紙吹雪で、一緒にお祝いしてください。空をタップすると花火も上がります。',
+            text: '風船と紙吹雪で、一緒にお祝いしてください。上の方をタップすると花火も上がります。',
           },
           { type: 'spacer', size: 'small' },
           { type: 'button', text: 'お祝いを見る' },
