@@ -88,6 +88,19 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     },
   );
 
+  it('粒は、広がった後に落ちながら小さくなる（R2）', () => {
+    const burst = make('confetti');
+    burst.burst(at(0), RED, 1, from(5));
+    const height = () => pieces(burst).reduce((sum, p) => sum + p.y, 0) / PER_BURST;
+    run(burst, 0.4);
+    const [high, size] = [height(), meanSize(pieces(burst))];
+    run(burst, 0.6);
+    // 命の一番短い粒でも 1.1 秒あるので、ここではまだ全部見えている
+    expect(pieces(burst)).toHaveLength(PER_BURST);
+    expect(height()).toBeLessThan(high - 0.2);
+    expect(meanSize(pieces(burst))).toBeLessThan(size * 0.8);
+  });
+
   it('続けて押すと重ねて出し、多すぎる分は古い粒から入れ替える（R2・決定 6）', () => {
     const burst = make('hearts');
     for (let i = 0; i < 2; i++) burst.burst(at(i), RED, 1, from(5, i));
@@ -135,36 +148,41 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
       const list = pieces(burst);
       return { spread: spread(list), piece: meanSize(list) };
     };
-    const [middle, far, big, small] = [shown(5), shown(20), shown(12, 3), shown(5, 0.2)];
+    const [middle, far, small] = [shown(5), shown(20), shown(5, 0.2)];
+    const [big, plain] = [shown(8, 3), shown(8)];
     expect(far.piece / middle.piece).toBeGreaterThan(3);
     expect(far.piece / middle.piece).toBeLessThan(5);
     // 出始めの位置（物の表面）は距離で変わらないので、広がりは粒の大きさほどは伸びない
     expect(far.spread / middle.spread).toBeGreaterThan(2);
     // 物の中に隠れないように広がり、物に見合う大きさの粒にする
-    expect(big.spread / middle.spread).toBeGreaterThan(2);
-    expect(big.piece / middle.piece).toBeGreaterThan(2.4);
+    expect(big.spread / plain.spread).toBeGreaterThan(1.5);
+    expect(big.piece / plain.piece).toBeGreaterThan(1.6);
     // 小さい物でも見えるように、大きさ 1 の物より小さくしない
     expect(small.piece / middle.piece).toBeGreaterThan(0.8);
   });
 
   it.each([
-    [1, 1],
-    [1.5, 1],
-    [1, 0.2],
-    [3, 3],
+    { distance: 1, size: 1, above: 0 },
+    { distance: 1.5, size: 1, above: 0 },
+    { distance: 1, size: 0.2, above: 0 },
+    { distance: 3, size: 3, above: 0 },
+    // 頭の上の大きい物。落ちてくる粒が目の前を通る
+    { distance: 0.2, size: 3, above: 2.5 },
   ])(
-    '近い物（%s m・大きさ %s）から出ても、粒が目の前まで来て画面をふさがない（R5）',
-    (distance, size) => {
-      const viewer = from(distance);
+    '近い物（$distance m・大きさ $size / 高さ $above m）から出ても、粒が目の前まで来て画面をふさがない（R5）',
+    ({ distance, size, above }) => {
+      const viewer = from(distance, 0, -above);
+      // 落ちる速さは紙吹雪が一番速い
+      const [type, width] = above ? ['confetti', 0.15] : ['hearts', 0.24];
       let widest = 0;
-      for (let k = 0; k < 40; k++) {
-        const burst = make('hearts');
+      for (let k = 0; k < 120; k++) {
+        const burst = make(type as string);
         burst.burst(at(0), RED, size, viewer);
         for (let t = 0; t < 1.7; t += 0.05) {
           burst.update(0.05, facing);
           for (const p of pieces(burst)) {
             const away = Math.hypot(p.x - viewer.x, p.y - viewer.y, p.z - viewer.z);
-            widest = Math.max(widest, (p.size * 0.24) / away);
+            widest = Math.max(widest, (p.size * (width as number)) / away);
           }
         }
       }

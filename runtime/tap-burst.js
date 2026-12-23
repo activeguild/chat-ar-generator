@@ -62,9 +62,12 @@ export function createTapBurst(THREE, type, sceneColors) {
   });
   const scenePalette = [...sceneColors.map((hex) => new THREE.Color(hex)), white];
   const dummy = new THREE.Object3D();
+  const eye = new THREE.Vector3();
   function place(piece, i, facing) {
     dummy.position.copy(piece.position);
-    dummy.scale.setScalar(piece.scale * Math.min(1, piece.life / piece.span / SHRINK));
+    // 頭の上の物から落ちてきた粒などが目の前を通っても、画面をふさがないように縮める
+    const size = Math.min(piece.scale, piece.position.distanceTo(eye));
+    dummy.scale.setScalar(size * Math.min(1, piece.life / piece.span / SHRINK));
     if (confetti) {
       const spin = piece.life * 7;
       dummy.rotation.set(spin * piece.turn.x, spin * piece.turn.y, spin * piece.turn.z);
@@ -82,6 +85,7 @@ export function createTapBurst(THREE, type, sceneColors) {
   return {
     object: mesh,
     burst(center, color, size, viewer) {
+      eye.copy(viewer);
       const distance = toViewer.copy(viewer).sub(center).length();
       toViewer.normalize();
       const reach = Math.max(1, size, distance / NEAR);
