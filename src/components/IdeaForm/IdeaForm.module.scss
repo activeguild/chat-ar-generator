@@ -8,7 +8,9 @@
   width: 100%;
 }
 
-.label {
+.heading {
+  margin: 0;
+  font-size: rem($font-size-base);
   font-weight: $font-weight-bold;
 }
 

@@ -281,6 +281,20 @@ describe('runTurn', () => {
       ]);
     });
 
+    it('開始が届かずに失敗しても、再送・続きの文のどちらでも、書いた文が 1 回だけ渡る', async () => {
+      for (const next of [{ kind: 'retry' }, { kind: 'text', text: '色は青で' }] as const) {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const down = deps([]);
+        vi.mocked(down.deps.createMessage).mockRejectedValue(new Error('down'));
+        const failed = await runTurn(started(), { kind: 'start' }, down.deps);
+        expect(failed.needsRetry).toBe(true);
+        const { deps: d, calls } = deps([message([text('はい')])]);
+        await runTurn(failed, next, d);
+        const added = next.kind === 'text' ? [{ type: 'text', text: next.text }] : [];
+        expect(calls[0]?.messages).toEqual([{ role: 'user', content: [...begun, ...added] }]);
+      }
+    });
+
     it('書いた文が断られたら会話から外し、次の依頼に入れない', async () => {
       const { deps: d, calls } = deps([message([], 'refusal'), message([text('はい')])]);
       const refused = await runTurn(started(), { kind: 'start' }, d);

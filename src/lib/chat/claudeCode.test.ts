@@ -398,6 +398,23 @@ describe('runClaudeCodeTurn', () => {
     expect(calls[1]?.prompt).toBe(`${IDEA_START}\n\n夏祭り\n\n色は青で`);
   });
 
+  it('書いて始めた開始がログインしていなくて失敗しても、再送・続きの文で書いた文が 1 回だけ渡る', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const started = project({ timeline: [{ kind: 'user', text: ideaBubble('夏祭り') }] });
+    const broken = fakeSdk(() =>
+      reply(init, { ...text('Invalid API key'), error: 'authentication_failed' }, success),
+    );
+    const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(broken.sdk));
+    expect(failed.needsRetry).toBe(true);
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+    await runClaudeCodeTurn(failed, { kind: 'text', text: '色は青で' }, deps(sdk));
+    expect(calls.map((c) => c.prompt)).toEqual([
+      `${IDEA_START}\n\n夏祭り`,
+      `${IDEA_START}\n\n夏祭り\n\n色は青で`,
+    ]);
+  });
+
   it('書いた文が断られたら、次の送信に書いた文を付けない', async () => {
     const refusal = text('');
     const refusing = fakeSdk(() =>

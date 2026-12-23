@@ -154,6 +154,25 @@ describe('ProjectList', () => {
       expect(other).toBeDisabled();
     });
 
+    it('再描画の前に続けて押しても 1 件だけ作り、作成中はどのボタンも押せない', async () => {
+      vi.mocked(fetchProjects).mockResolvedValue([
+        { id: 'c', title: '森', updatedAt: '2026-12-05', arType: 'ar360', published: true },
+      ]);
+      vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
+      render(<ProjectList />);
+      await screen.findByRole('button', { name: '森を元に新しい AR を作る' });
+      await userEvent.type(box(), '夏祭り');
+      const button = submit();
+      act(() => {
+        button.click();
+        button.click();
+        screen.getByRole('button', { name: '新しい AR を作る' }).click();
+      });
+      expect(createProject).toHaveBeenCalledExactlyOnceWith({ idea: '夏祭り' });
+      expect(screen.getAllByRole('button')).toHaveLength(9);
+      for (const each of screen.getAllByRole('button')) expect(each).toBeDisabled();
+    });
+
     it('作れなかったら理由を出し、書いた文を残してもう一度押せる', async () => {
       vi.mocked(fetchProjects).mockResolvedValue([]);
       vi.mocked(createProject).mockRejectedValue(new Error('作れませんでした'));

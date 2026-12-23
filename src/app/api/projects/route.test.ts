@@ -100,6 +100,10 @@ describe('/api/projects', () => {
     '{"example":"none"}',
     '{"example":"starHunt","title":"a"}',
     '{"copyFrom":1}',
+    '{"idea":""}',
+    '{"idea":" \\n"}',
+    `{"idea":"${'あ'.repeat(301)}"}`,
+    '{"idea":"夏祭り","example":"starHunt"}',
     '{}',
     '{',
   ])('形の違う本文（%s）は 400 で、プロジェクトを作らない', async (body) => {

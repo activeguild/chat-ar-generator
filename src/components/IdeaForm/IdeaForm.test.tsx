@@ -29,6 +29,13 @@ describe('IdeaForm', () => {
     expect(box()).toHaveValue(' 夏祭り\n金魚\n');
   });
 
+  it('見出しとしても読み上げられる', () => {
+    render(<IdeaForm disabled={false} creating={false} onSubmit={vi.fn()} />);
+    expect(
+      screen.getByRole('heading', { level: 2, name: '作りたいものを書いて始める' }),
+    ).toBeInTheDocument();
+  });
+
   it('300 文字までしか書けない', async () => {
     render(<IdeaForm disabled={false} creating={false} onSubmit={vi.fn()} />);
     await userEvent.click(box());

@@ -21,9 +21,9 @@ export function IdeaForm({ disabled, creating, onSubmit }: Props) {
   };
   return (
     <form className={styles.form} onSubmit={submit}>
-      <label className={styles.label} htmlFor={id}>
-        作りたいものを書いて始める
-      </label>
+      <h2 className={styles.heading}>
+        <label htmlFor={id}>作りたいものを書いて始める</label>
+      </h2>
       <textarea
         id={id}
         className={styles.input}

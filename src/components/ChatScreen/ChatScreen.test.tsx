@@ -479,6 +479,23 @@ describe('ChatScreen', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('作りたいものを書いて作った直後は、書いた文の吹き出しを出し、開始を 1 回だけ送る', async () => {
+    const fromIdea = project({
+      timeline: [{ kind: 'user', text: '作りたいもの: 夏祭り' }],
+      awaitingStart: true,
+    });
+    vi.mocked(fetchProject).mockResolvedValue(fromIdea);
+    vi.mocked(sendMessage).mockResolvedValue({
+      ...fromIdea,
+      timeline: [...fromIdea.timeline, { kind: 'assistant', text: '夏祭りですね' }],
+      awaitingStart: false,
+    });
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('夏祭りですね')).toBeInTheDocument();
+    expect(screen.getByText('作りたいもの: 夏祭り')).toBeInTheDocument();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', { kind: 'start' });
+  });
+
   it('例から作ったプロジェクトを、開始の依頼の処理中に開き直しても、開始を送り直さない', async () => {
     vi.mocked(fetchProject).mockResolvedValue(
       project({

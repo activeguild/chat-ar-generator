@@ -1733,6 +1733,17 @@ describe('projectService（画像トラッキング）', () => {
     });
   });
 
+  it('トップで書いた文の URL は、ユーザーが打った URL としてリンクに使える（書いていない URL は断る）', async () => {
+    const versionOf = async (idea: string) => {
+      const { id } = await service.createFromIdea(idea);
+      createMessage.mockResolvedValue(reply([{ type: 'text', text: 'はい' }]));
+      const project = await service.get(await publishedItWithLink(id, '次へ'));
+      return project.ok && project.value.publishedVersion;
+    };
+    expect(await versionOf('チラシから https://example.com/product を開く')).toBe(1);
+    expect(await versionOf('チラシから https://example.com/other を開く')).toBe(0);
+  });
+
   it('画像トラッキングの設定を書き出すと、エンジン・認識用のデータ・素材を output に置く', async () => {
     const id = await asked('target');
     await service.upload(id, pngImage(480, 660, true), 'toolu_card');
@@ -1960,11 +1971,14 @@ describe('projectService（画像トラッキング）', () => {
     expect(await files()).not.toContain('image-tracking.js');
   });
 
-  async function publishedItWithLink(): Promise<string> {
-    const id = await asked('target');
+  async function publishedItWithLink(
+    from?: string,
+    text = 'リンクは https://example.com/product',
+  ): Promise<string> {
+    const id = await asked('target', from);
     await service.upload(id, pngImage(480, 660, true), 'toolu_card');
     createMessage.mockResolvedValueOnce(card('video'));
-    await service.send(id, { kind: 'text', text: 'リンクは https://example.com/product' });
+    await service.send(id, { kind: 'text', text });
     const { arType: _, ...input } = { ...itConfig, target: { file: 'image-1.png' } };
     createMessage.mockResolvedValueOnce(
       reply([{ type: 'tool_use', id: 'c', name: 'set_image_tracking_config', input }], 'tool_use'),
