@@ -310,13 +310,7 @@ export function walkFinds({ near, wasNear, ordered, isNext }) {
  * それを出す（docs/specs/scene-fast-preview.md）。finished は panorama の読み込みの終わりに、読めたかを渡して呼ぶ。
  * withoutPreview は、粗い景色が無い・読めないときに呼ぶ
  */
-export function loadPanorama(
-  load,
-  { panorama, panoramaPreview },
-  show,
-  finished,
-  withoutPreview,
-) {
+export function loadPanorama(load, { panorama, panoramaPreview }, show, finished, withoutPreview) {
   let arrived = false;
   if (panoramaPreview) {
     load(
