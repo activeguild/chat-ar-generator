@@ -475,6 +475,23 @@ body.pano video {
   height: 64px;
   margin-bottom: 14px;
 }
+/* 部品が上から順に現れる動き（docs/specs/lp-entrance.md）。終わりの濃さを書かないのは、注意書きなど元から薄い部品を
+   そのままの濃さで終わらせるため */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-enter-fade [data-lp-enter],
+  .lp-enter-rise [data-lp-enter] {
+    animation: lp-enter 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--lp-order) * 0.09s) backwards;
+  }
+  .lp-enter-rise [data-lp-enter] {
+    --lp-enter-y: 16px;
+  }
+  @keyframes lp-enter {
+    from {
+      opacity: 0;
+      transform: translateY(var(--lp-enter-y, 0));
+    }
+  }
+}
 #go {
   background: var(--lp-button);
   color: var(--lp-button-text);

@@ -686,6 +686,12 @@ describe('TOOLS', () => {
                   enum: ['square', 'rounded', 'pill'],
                   description: 'ボタンの角（四角 / 角丸 / 丸）',
                 },
+                entrance: {
+                  type: 'string',
+                  enum: ['none', 'fade', 'rise'],
+                  description:
+                    '部品の現れ方。ページを開いたとき、文と部品が上から順に 0.6 秒ずつかけて現れる。none（動かさない）/ fade（ふわっと）/ rise（下から浮かび上がる）。開始ボタンと背景は動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+                },
                 blocks: {
                   type: 'array',
                   description:
@@ -1159,6 +1165,9 @@ describe('prompt の LP と画像', () => {
       'LP の共有ボタン（share）は、押すとスマホの共有シートが開き、AR ページの URL を友だちに送れる。口コミや SNS で広めたい体験・キャンペーン・お祝いのときに、開始ボタンの後に置く提案をしてよい（文言の例: 友だちに教える）。送り先のサービス（LINE・X など）を決めたボタンにすること・送る文を決めること・共有された数を数えることはできない',
     );
     // よくある質問を出す場面と、書いてよいこと（lp-faq.md の R5）
+    expect(SYSTEM_PROMPT).toContain(
+      'LP の部品の現れ方（lp.entrance）は、ページを開いたときに文と部品が上から順に現れる動き。360 度・画像トラッキングのどちらでも使える',
+    );
     expect(SYSTEM_PROMPT).toContain(
       'LP の「よくある質問」（faq）は、質問だけが並び、押すと答えが開く。',
     );

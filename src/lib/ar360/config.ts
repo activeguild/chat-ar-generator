@@ -187,6 +187,9 @@ export const ENTRANCES = ['pop', 'drop', 'rise', 'spin', 'none'] as const;
 export type Completion = z.infer<typeof Completion>;
 
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
+/** LP の部品の現れ方。none = 動かさない、fade = ふわっと、rise = 下から浮かび上がる */
+export const LP_ENTRANCES = ['none', 'fade', 'rise'] as const;
+
 export const LpSchema = z
   .object({
     align: z.enum(['left', 'center']),
@@ -197,6 +200,8 @@ export const LpSchema = z
     buttonTextColor: Color,
     font: z.enum(['gothic', 'mincho', 'rounded']),
     buttonRadius: z.enum(['square', 'rounded', 'pill']),
+    // 部品の現れ方（docs/specs/lp-entrance.md）。この項目より前に作った設定には無く、動かさないとみなす
+    entrance: z.enum(LP_ENTRANCES).optional(),
     blocks: z.array(LpBlock).min(1).max(12),
   })
   .strict();

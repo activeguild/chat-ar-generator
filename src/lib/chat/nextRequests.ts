@@ -25,6 +25,10 @@ const MOOD = {
   label: '色や雰囲気を変える',
   text: '全体の色や雰囲気を変えたいです。案をいくつか出してください。',
 };
+const LP_ENTRANCE = {
+  label: '開始画面に動きを付ける',
+  text: '開始画面の文や画像が、順番に現れる動きを付けてください。',
+};
 const PHOTO = {
   label: '記念写真を撮れるようにする',
   text: '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
@@ -65,6 +69,8 @@ type Rule = [boolean, NextRequest];
 const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
   lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
 
+const lacksEntrance = ({ entrance }: Lp) => entrance === undefined || entrance === 'none';
+
 function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
   const photo = showsPhoto(ui.photo);
   const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames } = features;
@@ -82,6 +88,7 @@ function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
     [ambient === undefined || ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
+    [lacksEntrance(lp), LP_ENTRANCE],
     [!objects.some((o) => o.glow), GLOW],
   ];
 }
@@ -96,6 +103,7 @@ function imageTrackingRules({ lp, features, parts }: ImageTrackingConfig): Rule[
     [ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
+    [lacksEntrance(lp), LP_ENTRANCE],
   ];
 }
 

@@ -236,6 +236,19 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
           ]}
           onChange={(buttonRadius) => setLp({ buttonRadius })}
         />
+        <SelectField
+          label="現れ方"
+          value={lp.entrance ?? 'none'}
+          options={[
+            { value: 'none', label: '動きなし' },
+            { value: 'fade', label: 'ふわっと現れる' },
+            { value: 'rise', label: '下から浮かび上がる' },
+          ]}
+          onChange={(entrance) => setLp({ entrance })}
+        />
+        {lp.entrance !== undefined && lp.entrance !== 'none' && (
+          <p className={styles.note}>編集画面では動きません。確定した後のプレビューで動きます</p>
+        )}
       </FieldGroup>
     </>
   );

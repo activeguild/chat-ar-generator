@@ -273,6 +273,35 @@ describe('setConfig（読みにくい LP の色。chat-lp-readable.md）', () =>
   });
 });
 
+describe('setConfig（LP の動き。lp-entrance.md の R6）', () => {
+  const rise = { ...editConfig, lp: { ...editConfig.lp, entrance: 'rise' as const } };
+  const KEPT = 'lp.entrance（rise）は書かれていなかったので、前の値を残しました。';
+
+  it('省いた書き出しでは前の動きを残して書き出し、知らせる', async () => {
+    const record = projectRecord({ uploads: editUploads, config: rise });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const { text } = await setConfig(record, SET_AR_CONFIG, editConfig, publish);
+    expect(text).toContain(KEPT);
+    expect(publish.mock.calls[0]?.[0].lp).toEqual(rise.lp);
+    expect(record.config?.lp).toEqual(rise.lp);
+  });
+
+  it('画像トラッキングに切り替えた書き出しでも残す', async () => {
+    const record = { ...itRecord(), config: rise };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itInput, async () => {});
+    expect(text).toContain(KEPT);
+    expect(record.config?.lp).toEqual({ ...itInput.lp, entrance: 'rise' });
+  });
+
+  it('none を書けばやめられ、知らせない', async () => {
+    const record = projectRecord({ uploads: editUploads, config: rise });
+    const none = { ...editConfig, lp: { ...editConfig.lp, entrance: 'none' } };
+    const { text } = await setConfig(record, SET_AR_CONFIG, none, async () => {});
+    expect(text).not.toContain('lp.entrance');
+    expect(record.config?.lp.entrance).toBe('none');
+  });
+});
+
 describe('configError', () => {
   it('問題が無ければ null', () => {
     expect(configError(editConfig, projectRecord({ uploads: editUploads }))).toBeNull();
