@@ -86,6 +86,8 @@ const Size = z.enum(['small', 'medium', 'large']);
 
 /** よくある質問の組の上限 */
 export const MAX_FAQ = 6;
+/** 開催概要の行の上限 */
+export const MAX_OVERVIEW = 8;
 
 const LpBlock = z.discriminatedUnion('type', [
   z
@@ -122,6 +124,20 @@ const LpBlock = z.discriminatedUnion('type', [
         )
         .min(1)
         .max(MAX_FAQ),
+    })
+    .strict(),
+  // 開催概要。期間・場所などを、項目と内容の表で見せる（docs/specs/lp-overview.md）
+  z
+    .object({
+      type: z.literal('overview'),
+      rows: z
+        .array(
+          z
+            .object({ label: z.string().min(1).max(12), value: z.string().min(1).max(100) })
+            .strict(),
+        )
+        .min(1)
+        .max(MAX_OVERVIEW),
     })
     .strict(),
 ]);

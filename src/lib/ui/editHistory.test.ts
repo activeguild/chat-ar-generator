@@ -88,6 +88,25 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(faq(['二', 'い']), base)).toBeNull();
   });
 
+  it('開催概要は、行ごと・項目と内容ごとに別の欄。行を足す・消すはまとめない（lp-overview.md の R4）', () => {
+    const overview = (...pairs: [string, string][]) =>
+      lp({
+        blocks: [
+          { type: 'overview', rows: pairs.map(([label, value]) => ({ label, value })) },
+          ...editConfig.lp.blocks,
+        ],
+      });
+    const base = overview(['一', 'あ'], ['二', 'い']);
+    expect(changePlace(base, overview(['壱', 'あ'], ['二', 'い']))).toBe(
+      'lp.blocks.0.rows.0.label',
+    );
+    expect(changePlace(base, overview(['一', 'あ'], ['二', 'イ']))).toBe(
+      'lp.blocks.0.rows.1.value',
+    );
+    expect(changePlace(base, overview(['二', 'い']))).toBeNull();
+    expect(changePlace(overview(['二', 'い']), base)).toBeNull();
+  });
+
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
     const place = 'objects.1 の置き方';
     const moved = moveObject(editConfig, 1, 200, 2);

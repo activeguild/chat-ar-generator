@@ -191,6 +191,13 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
             `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`,
         )
         .join('')}</div>`;
+    case 'overview':
+      return `<dl class="lp-overview">${block.rows
+        .map(
+          ({ label, value }) =>
+            `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`,
+        )
+        .join('')}</dl>`;
   }
 }
 
