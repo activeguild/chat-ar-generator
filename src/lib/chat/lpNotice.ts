@@ -1,0 +1,53 @@
+import type { Lp } from '../ar360/config';
+import { hardToRead, LP_TEXT_OPACITY, lpGrounds } from '../ar360/readability';
+
+/** 文字と、その下地の色の組み合わせ。opacity は文字を薄めて出すときの不透明度 */
+type Pair = { name: string; ground: string; text: string; grounds: string[]; opacity: number };
+
+const HOW =
+  '直して、もう一度書き出してください。ただし、ユーザーが指定した色は変えずに、読みにくいことと代わりの色を、色コードではなく色の名前でユーザーに伝えてください。';
+
+function pairsOf(lp: Lp): [Pair, Pair] {
+  return [
+    {
+      name: '文字',
+      ground: '背景',
+      text: lp.textColor,
+      grounds: lpGrounds(lp),
+      opacity: LP_TEXT_OPACITY,
+    },
+    {
+      name: 'ボタンの文字',
+      ground: 'ボタン',
+      text: lp.buttonTextColor,
+      grounds: [lp.buttonColor],
+      opacity: 1,
+    },
+  ];
+}
+
+const colorsOf = ({ text, grounds }: Pair) => [text, ...grounds].join().toUpperCase();
+
+function pairNotice({ name, ground, text, grounds, opacity }: Pair): string {
+  const problem = hardToRead(text, grounds, opacity);
+  if (problem === null) return '';
+  const { fix } = problem;
+  const how =
+    fix === null
+      ? `どの文字の色でも読みにくさが残るので、${ground}（グラデーションは上と下の両方）をもっと明るい色か暗い色にしてください。`
+      : `${name}の色を${fix.name}（${fix.color}）にしてください。`;
+  return `LP の${name}と${ground}の明るさが近く、屋外のスマホなどで読みにくくなっています。${how}`;
+}
+
+/**
+ * LP の色が読みにくい書き出しで、Claude に返す文（読めるなら空文字。docs/specs/chat-lp-readable.md）。
+ * 前の書き出しと同じ組み合わせのことは返さない（ユーザーが分かって選んだ色を、書き出すたびに蒸し返させない）
+ */
+export function lpNotice(previous: Lp | null, next: Lp): string {
+  const before = previous === null ? [] : pairsOf(previous).map(colorsOf);
+  const notices = pairsOf(next).map((pair, i) =>
+    colorsOf(pair) === before[i] ? '' : pairNotice(pair),
+  );
+  const text = notices.join('');
+  return text === '' ? '' : text + HOW;
+}

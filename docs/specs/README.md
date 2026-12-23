@@ -77,3 +77,4 @@
 | [ar360-object-motion.md](./ar360-object-motion.md) | 360 度のオブジェクトの揺れ方（弾む・左右に揺れる・脈打つ・揺れない）を物ごとに選ぶ | 確定 |
 | [share-card.md](./share-card.md) | LINE や SNS でリンクを送ったときに、タイトルと画像のカードを出す（置く先の URL を入れて ZIP を作る） | 確定 |
 | [editor-lp-readable.md](./editor-lp-readable.md) | LP の編集画面で、読みにくい文字の色を知らせて、1 回で直せるようにする | 確定 |
+| [chat-lp-readable.md](./chat-lp-readable.md) | 会話で選んだ LP の色が読みにくいとき、Claude に知らせて直させる（360 度・画像トラッキング） | 確定 |

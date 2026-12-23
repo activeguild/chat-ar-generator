@@ -232,6 +232,39 @@ describe('setConfig（set_ar_config で選んだ景色。scene-background.md の
   });
 });
 
+describe('setConfig（読みにくい LP の色。chat-lp-readable.md）', () => {
+  const pale = { background: { type: 'solid', color: '#FFFFFF' }, textColor: '#FFE45C' } as const;
+  const withPale = { ...editConfig, lp: { ...editConfig.lp, ...pale } };
+  const itPale = { ...itInput, lp: { ...itInput.lp, ...pale } };
+  const HARD = 'LP の文字と背景の明るさが近く';
+
+  it('書き出したうえで知らせ、色を変えない次の書き出しでは知らせない', async () => {
+    const record = projectRecord({ uploads: editUploads });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const first = await setConfig(record, SET_AR_CONFIG, withPale, publish);
+    expect(first).toEqual({ ok: true, text: expect.stringContaining(HARD) });
+    expect(record.config).toMatchObject({ lp: pale });
+    expect(publish).toHaveBeenCalledTimes(1);
+    const again = await setConfig(record, SET_AR_CONFIG, { ...withPale, title: '朝' }, publish);
+    expect(again).toEqual({ ok: true, text: expect.not.stringContaining(HARD) });
+  });
+
+  it('画像トラッキングでも知らせ、同じ色のまま種類を切り替えたときは知らせない', async () => {
+    const record = itRecord();
+    const first = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itPale, async () => {});
+    expect(first).toEqual({ ok: true, text: expect.stringContaining(HARD) });
+
+    const switched = projectRecord({
+      uploads: [target],
+      media: [video],
+      typedTexts: [said],
+      config: withPale,
+    });
+    const next = await setConfig(switched, SET_IMAGE_TRACKING_CONFIG, itPale, async () => {});
+    expect(next).toEqual({ ok: true, text: expect.not.stringContaining(HARD) });
+  });
+});
+
 describe('configError', () => {
   it('問題が無ければ null', () => {
     expect(configError(editConfig, projectRecord({ uploads: editUploads }))).toBeNull();
