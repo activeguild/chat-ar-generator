@@ -152,11 +152,16 @@ export function restingPose(motion, seconds, phase) {
 }
 
 /**
- * 物の番号ごとの、動きのずれ（ラジアン）。1 周を 12 に分けて 5 つずつ飛ばし、置ける 12 個のどの 2 つもそろわないようにする。
+ * count 個のうち index 番の物の、動きのずれ（ラジアン）。1 周を count 等分して飛ばしながら割り当て、どの 2 つも
+ * そろわず、隣どうし（一周に並べたときの始めと最後も）が大きくずれるようにする。
  * float だけは、揺れ方を選べるようにする前のページと見た目を変えない
  */
-export function motionPhase(motion, index) {
-  return motion === 'float' ? index * 0.8 : (index * 5 * Math.PI) / 6;
+export function motionPhase(motion, index, count) {
+  if (motion === 'float') return index * 0.8;
+  // 飛ばす数は、count と公約数の無い、半周に近いもの（公約数があると、同じずれの物ができる）
+  let step = Math.max(1, Math.floor(count / 2));
+  while ([2, 3, 5, 7, 11].some((n) => count % n === 0 && step % n === 0)) step--;
+  return ((index * step) / count) * Math.PI * 2;
 }
 
 /**
@@ -870,8 +875,9 @@ export function startAr360(THREE, config) {
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
       const body = new THREE.Group();
       body.scale.setScalar(place.scale);
+      // この項目より前に作った設定には無い
+      const motion = spec.motion ?? 'float';
       // 向き（度）。自転するときはこの向きから回る
-      const motion = spec.motion ?? 'float'; // この項目より前に作った設定には無い
       const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
       body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
       body.add(mesh);
@@ -904,7 +910,7 @@ export function startAr360(THREE, config) {
         label,
         labelText: spec.label,
         labelY,
-        phase: motionPhase(motion, i),
+        phase: motionPhase(motion, i, config.objects.length),
         motion: reduceMotion ? 'still' : motion,
         motionT: 0, // 揺れの時刻。押した物を止めている間は進めない
         lift: 0,
@@ -2005,7 +2011,6 @@ export function startAr360(THREE, config) {
 
   // ---------- 注視（見つめ続けると反応） ----------
   const GAZE_TIME = 1.2;
-  const GAZE_RANGE = 0.22;
   const RING = 100.53;
   let gazeTarget = null;
   let gazeT = 0;
@@ -2013,11 +2018,12 @@ export function startAr360(THREE, config) {
   const high = new THREE.Vector3();
   /** 照準から物までの離れ具合。弾む物は速く、見つめる間に照準から出入りするので、上下の通り道のどこを見つめてもよいことにする */
   function gazeOffset(o) {
-    const travel = o.motion === 'bounce' ? MOTION_RISE : 0;
     v.setFromMatrixPosition(o.mesh.matrixWorld);
-    if (travel > 0) v.y += -o.lift - travel;
+    // 見つけた後は、置いた高さの 1 点で測る（通り道のままだと、重なる奥の物を見つめても見つけられない）
+    const travel = o.found ? 0 : MOTION_RISE;
+    if (o.motion === 'bounce') v.y -= o.lift + travel;
     high.copy(v);
-    high.y += travel * 2;
+    if (o.motion === 'bounce') high.y += travel * 2;
     for (const point of [v, high]) {
       point.project(camera);
       point.x *= camera.aspect;
@@ -2026,13 +2032,11 @@ export function startAr360(THREE, config) {
   }
   function updateGaze(dt) {
     let best = null;
-    let bd = GAZE_RANGE;
+    let bd = 0.22;
     for (const o of items) {
       // 回る物は、何もしなくても照準を通り過ぎるので、見つめる判定の相手にしない（押して見つける）
       if (o.orbitSpeed || !o.holder.visible) continue;
-      let d = gazeOffset(o);
-      // 見つけた弾む物は、通り道に重なる奥の物を見つめる邪魔をしないよう、ほかに候補が無いときだけ相手にする
-      if (o.found && o.motion === 'bounce' && d < GAZE_RANGE) d = GAZE_RANGE - 1e-6;
+      const d = gazeOffset(o);
       if (d < bd) {
         bd = d;
         best = o;

@@ -68,23 +68,38 @@ describe('restingPose（揺れ方。ar360-object-motion.md の R2）', () => {
   );
 });
 
-describe('物どうしの動きのずれ（R5）', () => {
-  it.each(['bounce', 'sway', 'pulse'])('%s は、置ける 12 個のどの 2 つもそろわない', (motion) => {
-    const width = { bounce: 0.3, sway: (30 * Math.PI) / 180, pulse: 0.2 }[motion] as number;
-    const value = (t: number, i: number) => {
-      const { y, tilt, scale } = restingPose(motion, t, motionPhase(motion, i));
-      return y + tilt + scale;
-    };
-    for (let i = 1; i <= 11; i++) {
-      const gaps = Array.from({ length: 700 }, (_, k) =>
-        Math.abs(value(k / 100, i) - value(k / 100, 0)),
-      );
-      expect(Math.max(...gaps) / width).toBeGreaterThan(0.25);
-    }
+describe('motionPhase（物どうしの動きのずれ。R5）', () => {
+  // 1 周に対するずれ（0〜0.5）
+  const gap = (a: number, b: number) => {
+    const turns = Math.abs(a - b) / (Math.PI * 2);
+    return Math.min(turns % 1, 1 - (turns % 1));
+  };
+  const counts = Array.from({ length: 11 }, (_, i) => i + 2);
+
+  it.each(counts)(
+    '%i 個のとき、隣どうし（一周の始めと最後も）は 1/6 周以上、どの 2 つも 1/12 周以上ずれる',
+    (n) => {
+      const phases = Array.from({ length: n }, (_, i) => motionPhase('bounce', i, n));
+      phases.forEach((phase, i) => {
+        expect(gap(phase, phases[(i + 1) % n] as number)).toBeGreaterThan(1 / 6 - 1e-9);
+        phases.slice(i + 1).forEach((other) => {
+          expect(gap(phase, other)).toBeGreaterThan(1 / 12 - 1e-9);
+        });
+      });
+    },
+  );
+
+  it('1 つだけなら、ずらさない', () => {
+    expect(motionPhase('sway', 0, 1)).toBe(0);
+  });
+
+  it('弾むは、ずれが 1 周すると元に戻る（1 周の途中では戻らない）', () => {
+    expect(restingPose('bounce', 1, Math.PI * 2).y).toBeCloseTo(restingPose('bounce', 1, 0).y, 10);
+    expect(restingPose('bounce', 1, Math.PI).y).not.toBeCloseTo(restingPose('bounce', 1, 0).y, 2);
   });
 
   it('ふわふわ浮くのずれは、揺れ方を選べるようにする前と同じ（番号 × 0.8）', () => {
-    expect([0, 1, 11].map((i) => motionPhase('float', i))).toEqual([0, 0.8, 11 * 0.8]);
+    expect([0, 1, 11].map((i) => motionPhase('float', i, 12))).toEqual([0, 0.8, 11 * 0.8]);
   });
 });
 
