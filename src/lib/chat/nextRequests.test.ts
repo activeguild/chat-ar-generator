@@ -29,6 +29,7 @@ const full: Ar360Config = {
     completion: { type: 'message', heading: 'クリア', text: '' },
     tap: 'hearts',
     hideNames: true,
+    clearScene: 'beach-day',
   },
 };
 
@@ -139,6 +140,18 @@ describe('nextRequests（360 度）', () => {
     expect(labels(unnamed)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
     const off = { ...shown, features: { ...shown.features, findGame: false } };
     expect(labels(off)).not.toContain('見つけるまで名前を隠す');
+  });
+
+  it('見つけるゲームが ON で景色が変わらなければ、変える案を返す', () => {
+    for (const clearScene of ['none', undefined] as const) {
+      const still = { ...full, features: { ...full.features, clearScene } };
+      expect(nextRequests(still)[0]).toEqual({
+        label: '全部見つけたら景色を変える',
+        text: '見つけるゲームで、全部見つけたら背景の景色が変わるようにしてください。合う景色の候補を見せてください。',
+      });
+      const off = { ...still, features: { ...still.features, findGame: false } };
+      expect(labels(off)).not.toContain('全部見つけたら景色を変える');
+    }
   });
 
   it('開始画面に動きが無ければ、付ける案を返す', () => {

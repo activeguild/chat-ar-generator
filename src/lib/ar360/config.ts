@@ -1,5 +1,5 @@
 import { type ZodErrorMap, ZodIssueCode, z } from 'zod';
-import { SCENE_IDS } from './scenes.ts';
+import { SCENE_IDS, type SceneId } from './scenes.ts';
 
 export const OBJECT_SHAPES = [
   'torusKnot',
@@ -278,6 +278,8 @@ export const Ar360ConfigSchema = z
         findOrder: z.boolean().optional(),
         // 見つけるゲームで、見つけるまで名前を隠す（docs/specs/find-game-hidden-names.md）。無ければ始めから見せる
         hideNames: z.boolean().optional(),
+        // 見つけるゲームで、全部見つけたときに替わる景色（docs/specs/find-game-clear-scene.md）。無ければ変えない
+        clearScene: z.enum(['none', ...SCENE_IDS]).optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -377,6 +379,11 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
       'features.findOrder: はずれのある見つけるゲームでは、見つける順番を決められません。はずれ（decoy）をやめるか、順番（findOrder）を false にしてください',
     );
   }
+  if (clearSceneOf(config) !== null && sameAsBackground(config, features.clearScene)) {
+    errors.push(
+      'features.clearScene: 背景と同じ景色です。変わったことが分かるように別の景色にするか、変えない（"none"）にしてください',
+    );
+  }
   if (ui.photoCaption && !showsPhoto(ui.photo ?? previous?.ui.photo)) {
     errors.push(
       'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
@@ -399,6 +406,16 @@ export function hasFindOrder(config: Ar360Config): boolean {
 /** 見つけるまで物の名前を隠すゲームか（見つけるゲームが OFF の間は効かない） */
 export function hidesNames({ features }: Ar360Config): boolean {
   return features.findGame && features.hideNames === true;
+}
+
+/** 全部見つけたときに替わる景色。変えない・見つけるゲームが OFF なら null */
+export function clearSceneOf({ features }: Ar360Config): SceneId | null {
+  const { findGame, clearScene = 'none' } = features;
+  return findGame && clearScene !== 'none' ? clearScene : null;
+}
+
+function sameAsBackground({ background }: Ar360Config, scene: SceneId | 'none' | undefined) {
+  return background.type === 'scene' && background.scene === scene;
 }
 
 /** 撮影ボタンを出すか（設定に無いのは「出さない」と同じ） */
@@ -476,6 +493,16 @@ function carriedHideNames(previous: Ar360Config, next: Ar360Config): boolean | u
   return previous.features.hideNames;
 }
 
+/** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色）では引き継がない */
+function carriedClearScene(
+  previous: Ar360Config,
+  next: Ar360Config,
+): Ar360Config['features']['clearScene'] {
+  const { clearScene } = previous.features;
+  if (next.features.clearScene !== undefined || !next.features.findGame) return undefined;
+  return sameAsBackground(next, clearScene) ? undefined : clearScene;
+}
+
 /**
  * 書き忘れた写真の文字を前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない
  * （文字だけ残すと検証で断られる決まりに反するため）。撮影ボタンも書き忘れていたら、引き継いだ後の場所で見る
@@ -486,7 +513,7 @@ function carriedPhotoCaption(previous: Ar360Config, next: Ar360Config): string |
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -519,11 +546,23 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (hideNames !== undefined) {
     kept = { ...kept, features: { ...kept.features, hideNames } };
   }
+  const clearScene = carriedClearScene(previous, next);
+  if (clearScene !== undefined) {
+    kept = { ...kept, features: { ...kept.features, clearScene } };
+  }
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
     kept = { ...kept, features: { ...kept.features, completion } };
   }
   return kept;
+}
+
+/** 背景を同じ景色にしたために引き継がなかった、全部見つけたときの景色を伝える文。黙って消すと、Claude もユーザーも気づけない */
+function droppedClearScene(previous: Ar360Config, next: Ar360Config): string {
+  const { clearScene } = previous.features;
+  if (next.features.clearScene !== undefined || !next.features.findGame) return '';
+  if (!sameAsBackground(next, clearScene)) return '';
+  return `背景が、全部見つけたときの景色（${clearScene}）と同じになったので、features.clearScene は引き継がず、全部見つけても景色は変わりません。変えるときは features.clearScene に別の景色を書いてください。`;
 }
 
 /**
@@ -560,15 +599,19 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (findOrderKept) kept.push('features.findOrder（true）');
   const hideNamesKept = carriedHideNames(previous, next) === true;
   if (hideNamesKept) kept.push('features.hideNames（true）');
+  const clearScene = carriedClearScene(previous, next);
+  const clearSceneKept = clearScene !== undefined && clearScene !== 'none';
+  if (clearSceneKept) kept.push(`features.clearScene（${clearScene}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
-  const dropped =
+  const droppedAmbient =
     ambient === undefined &&
     next.features.ambient === undefined &&
     before !== undefined &&
     before.type !== 'none'
       ? `preset を変えたので、書かれていなかった features.ambient（${before.type}）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。`
       : '';
+  const dropped = droppedAmbient + droppedClearScene(previous, next);
   if (kept.length === 0) return dropped;
   const howToRemove = [
     ambientKept
@@ -588,6 +631,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     hideNamesKept
       ? '始めから名前を見せるときは features.hideNames に false を書いてください。'
+      : '',
+    clearSceneKept
+      ? '全部見つけても景色を変えないときは features.clearScene に "none" を書いてください。'
       : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;

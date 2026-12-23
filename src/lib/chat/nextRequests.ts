@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { type Ar360Config, type Lp, lpMoves, showsPhoto } from '../ar360/config';
+import { type Ar360Config, clearSceneOf, type Lp, lpMoves, showsPhoto } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { MAX_PARTS } from '../imageTracking/config';
@@ -61,6 +61,10 @@ const HIDE_NAMES = {
   label: '見つけるまで名前を隠す',
   text: '見つけるゲームで、見つけるまで物の名前を隠してください。',
 };
+const CLEAR_SCENE = {
+  label: '全部見つけたら景色を変える',
+  text: '見つけるゲームで、全部見つけたら背景の景色が変わるようにしてください。合う景色の候補を見せてください。',
+};
 const LINK = {
   label: '申し込みや商品のページへ案内する',
   text: '押すとページが開くボタンを置きたいです。開く URL は、',
@@ -73,7 +77,8 @@ type Rule = [boolean, NextRequest];
 const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
   lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
 
-function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
+function ar360Rules(config: Ar360Config): Rule[] {
+  const { lp, ui, features, objects } = config;
   const photo = showsPhoto(ui.photo);
   const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames } = features;
   const decoys = objects.some((o) => o.decoy);
@@ -86,6 +91,7 @@ function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
     [findGame && !decoys && !findOrder, DECOY],
     [findGame && !decoys && !findOrder && objects.length > 1, FIND_ORDER],
     [findGame && !hideNames && objects.some((o) => o.label), HIDE_NAMES],
+    [findGame && clearSceneOf(config) === null, CLEAR_SCENE],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
