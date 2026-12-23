@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { type Ar360Config, HEX_COLOR } from '../ar360/config';
+import type { Ar360Config } from '../ar360/config';
 import { stableJson, withoutImplicitNone } from '../ar360/editing';
 import { resetsHeights } from '../ar360/layout';
 import type { ImageTrackingConfig } from '../imageTracking/config';
@@ -100,12 +100,15 @@ const PART_NAMES: Names = {
   afterVideo: '出し方',
 };
 
+/** 色の項目の名前。文に「#facade」と書いたものを、色と取り違えないように名前で見分ける */
+const COLOR_KEY = /color|^(top|middle|horizon|far|near|ground|gridLine|from|to)$/i;
+
 /** 見た目が同じ書き方をそろえる。色の大文字・小文字は区別しない */
-function plain(value: unknown): unknown {
-  if (typeof value === 'string') return HEX_COLOR.test(value) ? value.toUpperCase() : value;
-  if (Array.isArray(value)) return value.map(plain);
+function plain(value: unknown, key = ''): unknown {
+  if (typeof value === 'string') return COLOR_KEY.test(key) ? value.toUpperCase() : value;
+  if (Array.isArray(value)) return value.map((item) => plain(item, key));
   if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]));
+  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, plain(item, name)]));
 }
 
 /** 太陽・月・虹を出さなければ、方角は見た目に出ない */

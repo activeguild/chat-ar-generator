@@ -340,6 +340,17 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(before, after)).toEqual([]);
   });
 
+  it('色の形をした文（#facade など）の大文字・小文字の違いは、変わったと数える', () => {
+    const lower = { ...base, title: '#facade' };
+    expect(changeSummary(lower, { ...lower, title: '#FACADE' })).toEqual(['タイトル']);
+    expect(
+      changeSummary(
+        objects(() => ({ label: '#facade' })),
+        objects(() => ({ label: '#FACADE' })),
+      ),
+    ).toEqual([`物のラベル（${base.objects.length} 個）`]);
+  });
+
   it('色の大文字・小文字と、項目の順番だけの違いは、変わったと数えない', () => {
     const before: Ar360Config = {
       ...sky({ water: DEFAULT_SEA }),
