@@ -32,8 +32,8 @@ const create = (type: string, reduceMotion: boolean, amount = 'few') => {
   return ambient;
 };
 
-// rain・snow は点、confetti・lanterns は板・立体で、動かす処理が別
-describe.each(['rain', 'snow', 'confetti', 'lanterns'])('周囲の演出 %s', (type) => {
+// rain・snow は点、confetti・lanterns・butterflies は板・立体で、動かす処理が別
+describe.each(['rain', 'snow', 'confetti', 'lanterns', 'butterflies'])('周囲の演出 %s', (type) => {
   it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
     const ambient = create(type, true);
     const before = positions(ambient.object);
@@ -325,4 +325,175 @@ it.each(['snow', 'hearts', 'stars'])('ほかの種類 %s は、2〜12 m に置�
   expect(Math.min(...far)).toBeGreaterThan(2 - 0.45);
   expect(Math.min(...far)).toBeLessThan(3.5);
   expect(Math.max(...far)).toBeLessThan(12 + 0.45);
+});
+
+describe('蝶（docs/specs/ambient-butterfly.md）', () => {
+  type Vec = [number, number, number];
+  type Butterfly = { at: Vec; right: Vec; left: Vec; back: Vec; up: Vec };
+  const build = (amount: string, colors = ['#ffffff'], reduceMotion = false) => {
+    stubCanvas();
+    const ambient = createAmbient(THREE, { type: 'butterflies', colors, amount }, { reduceMotion });
+    if (!ambient) throw new Error('蝶を作れない');
+    return ambient;
+  };
+  /** 1 匹は続きの 2 つの行列（右の羽・左の羽）。羽の付け根は同じ所にあり、羽の先は行列の 1 列目の向き */
+  const butterflies = (ambient: ReturnType<typeof build>): Butterfly[] => {
+    const m = positions(ambient.object);
+    const column = (wing: number, c: number) =>
+      m.slice(wing * 16 + c * 4, wing * 16 + c * 4 + 3) as Vec;
+    return Array.from({ length: m.length / 32 }, (_, i) => {
+      expect(column(i * 2, 3)).toEqual(column(i * 2 + 1, 3));
+      const right = column(i * 2, 0);
+      const left = column(i * 2 + 1, 0);
+      const sum = right.map((v, k) => v + (left[k] as number)) as Vec;
+      const size = Math.hypot(...sum);
+      return {
+        at: column(i * 2, 3),
+        right,
+        left,
+        back: column(i * 2, 2),
+        up: sum.map((v) => v / size) as Vec,
+      };
+    });
+  };
+  const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  /** 羽を上げた角度（0 が水平） */
+  const open = (b: Butterfly) => Math.asin(dot(b.right, b.up));
+
+  it.each([
+    ['few', 40],
+    ['normal', 80],
+    ['many', 160],
+  ])('量 %s では %i 匹（決定 3）', (amount, count) => {
+    const ambient = build(amount);
+    ambient.update(0, undefined);
+    expect(butterflies(ambient)).toHaveLength(count);
+  });
+
+  it('色は 1 匹ずつ順に割り当て、左右の羽で同じにする（R1）', () => {
+    const ambient = build('few', ['#ff0000', '#0000ff']);
+    const { instanceColor } = ambient.object.children[0] as unknown as {
+      instanceColor: { array: Float32Array };
+    };
+    const c = [...instanceColor.array];
+    expect(c.slice(0, 12)).toEqual([1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1]);
+    expect(c.filter((v, i) => i % 6 === 0 && v === 1)).toHaveLength(20);
+  });
+
+  it('いつも 2 m より離れ、目の高さの 1.2 m 下〜6 m 上（上下の揺れの分だけ越える）にいる（R4・決定 4）', () => {
+    const ambient = build('many');
+    for (let i = 0; i < 2000; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 20 !== 0) continue;
+      for (const { at } of butterflies(ambient)) {
+        expect(Math.hypot(at[0], at[2])).toBeGreaterThanOrEqual(2);
+        expect(Math.hypot(at[0], at[2])).toBeLessThan(13.5);
+        expect(at[1]).toBeGreaterThan(-1.6);
+        expect(at[1]).toBeLessThan(6.4);
+      }
+    }
+  });
+
+  it('頭を進む向きに向けて飛び続け、位置が飛ばない（R3・R4）', () => {
+    const ambient = build('many');
+    ambient.update(0, undefined);
+    let before = butterflies(ambient);
+    for (let i = 0; i < 400; i++) {
+      ambient.update(0.02, undefined);
+      const after = butterflies(ambient);
+      after.forEach((b, k) => {
+        const from = before[k] as Butterfly;
+        const moved = [b.at[0] - from.at[0], b.at[2] - from.at[2]] as const;
+        const distance = Math.hypot(...moved);
+        // 毎秒 0.1〜1.5 m
+        expect(distance).toBeGreaterThan(0.002);
+        expect(distance).toBeLessThan(0.03);
+        // back は尾の向き。水平に見て、進む向きの逆を向く
+        const level = Math.hypot(b.back[0], b.back[2]);
+        expect((-b.back[0] * moved[0] - b.back[2] * moved[1]) / level / distance).toBeGreaterThan(
+          0.99,
+        );
+      });
+      before = after;
+    }
+  });
+
+  it('左右の羽を同じだけ上げ下げし、滑るときは小さく動かす（R3・決定 5）', () => {
+    const ambient = build('few');
+    const seen: number[][] = [];
+    for (let i = 0; i < 1000; i++) {
+      ambient.update(0.02, undefined);
+      const all = butterflies(ambient);
+      for (const b of all) expect(dot(b.left, b.up)).toBeCloseTo(dot(b.right, b.up), 5);
+      seen.push(all.map(open));
+    }
+    for (let k = 0; k < 40; k++) {
+      const angles = seen.map((s) => s[k] as number);
+      expect(Math.min(...angles)).toBeGreaterThan(0.2);
+      expect(Math.max(...angles)).toBeLessThan(1.35);
+      // 半秒ごとの振れ幅に、大きい所と小さい所がある
+      const swings = Array.from({ length: 40 }, (_, w) => {
+        const part = angles.slice(w * 25, w * 25 + 25);
+        return Math.max(...part) - Math.min(...part);
+      });
+      expect(Math.max(...swings)).toBeGreaterThan(0.8);
+      expect(Math.min(...swings)).toBeLessThan(0.45);
+      // 20 秒の羽ばたきの数（開き始めた回数）は 1 秒に 2.5〜3.5 回
+      const beats = angles.filter(
+        (a, t) =>
+          t > 1 &&
+          a > (angles[t - 1] as number) &&
+          (angles[t - 1] as number) <= (angles[t - 2] as number),
+      ).length;
+      expect(beats).toBeGreaterThanOrEqual(48);
+      expect(beats).toBeLessThanOrEqual(72);
+    }
+  });
+
+  it('上の向きを渡すと、背中をその向きの方へ向ける。視差効果を減らす設定でも合わせ続ける（R5・R7）', () => {
+    for (const reduceMotion of [false, true]) {
+      const ambient = build('few', ['#ffffff'], reduceMotion);
+      ambient.update(0.05, undefined);
+      const before = butterflies(ambient);
+      for (const up of [
+        [0, 1, 0],
+        [0, 0.6, 0.8],
+        [0, 0, 1],
+      ] as Vec[]) {
+        ambient.update(0, undefined, new THREE.Vector3(...up));
+        butterflies(ambient).forEach((b, i) => {
+          // 頭を上げた分（決定 6）だけ傾く
+          expect(dot(b.up, up)).toBeGreaterThan(0.7);
+          expect(b.at).toEqual((before[i] as Butterfly).at);
+        });
+      }
+    }
+  });
+
+  it('視差効果を減らす設定では、羽を開いて浮かんだままにする（R5）', () => {
+    const ambient = build('few', ['#ffffff'], true);
+    ambient.update(0.05, undefined);
+    const placed = butterflies(ambient);
+    for (const b of placed) {
+      expect(open(b)).toBeGreaterThan(0.2);
+      expect(open(b)).toBeLessThan(0.8);
+    }
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined);
+    expect(butterflies(ambient)).toEqual(placed);
+  });
+
+  it('体験する人に付いて動き、片付けると形と材質を捨てる', () => {
+    const ambient = build('few');
+    ambient.update(0.05, new THREE.Vector3(1, 0, -2));
+    expect(ambient.object.position.toArray()).toEqual([1, 0, -2]);
+    const [mesh] = ambient.object.children as unknown as Record<
+      'geometry' | 'material',
+      { addEventListener: (type: string, done: () => void) => void }
+    >[];
+    const disposed: string[] = [];
+    mesh?.geometry.addEventListener('dispose', () => disposed.push('形'));
+    mesh?.material.addEventListener('dispose', () => disposed.push('材質'));
+    ambient.dispose();
+    expect(disposed.sort()).toEqual(['形', '材質'].sort());
+  });
 });
