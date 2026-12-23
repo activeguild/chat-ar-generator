@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk';
+import { z } from 'zod';
 import type { ArConfig } from '../ar/config';
 import { Ar360ConfigSchema } from '../ar360/config';
 import { cardPurpose } from '../ar360/images';
@@ -26,7 +27,7 @@ import {
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
 import { SYSTEM_PROMPT } from './prompt';
-import { markPublished } from './published';
+import { markPublished, publishedChanges } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
 import { heardStart, missedStart, startMessage } from './start';
 import {
@@ -216,7 +217,8 @@ export async function runClaudeCodeTurn(
       record.publishedVersion > publishedBefore,
     );
     if (record.publishedVersion > publishedBefore) {
-      record.timeline = markPublished(record.timeline, timelineFrom);
+      const changes = publishedChanges(original, record.config);
+      record.timeline = markPublished(record.timeline, timelineFrom, changes);
     }
     return record;
   };
@@ -256,10 +258,20 @@ export async function runClaudeCodeTurn(
     const outcome = await setConfig(record, name, args, deps.publish);
     return outcome.ok ? ok(outcome.text) : configError(outcome.text);
   };
+  // SDK は形の合わない入力をここへ渡さずに英語の誤りで断るので、色で描く背景の写しだけは受け取り、
+  // setConfig から、いまの背景を使うように返す（scene-background.md の R4）
+  const { background } = Ar360ConfigSchema.shape;
+  const painted = z.object({ type: z.literal('procedural') }).passthrough();
+  const arShape = {
+    ...Ar360ConfigSchema.shape,
+    background: record.versions.some((v) => v.sceneReplaced === true)
+      ? z.union([background, painted.describe('使えません')])
+      : background,
+  };
   const setArConfig = deps.sdk.tool(
     SET_AR_CONFIG,
     TOOLS[1]?.description as string,
-    Ar360ConfigSchema.shape,
+    arShape,
     configTool(SET_AR_CONFIG),
   );
   const setImageTrackingConfig = deps.sdk.tool(

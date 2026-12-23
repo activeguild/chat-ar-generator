@@ -23,7 +23,7 @@ import {
   restoreMessage,
 } from './edit';
 import { SYSTEM_PROMPT } from './prompt';
-import { markPublished } from './published';
+import { markPublished, publishedChanges } from './published';
 import { setConfig } from './setConfig';
 import { isStartMessage, missedStart, startMessage } from './start';
 import {
@@ -407,7 +407,8 @@ export async function runTurn(
       record.publishedVersion > publishedBefore,
     );
     if (record.publishedVersion > publishedBefore) {
-      record.timeline = markPublished(record.timeline, timelineFrom);
+      const changes = publishedChanges(original, record.config);
+      record.timeline = markPublished(record.timeline, timelineFrom, changes);
     }
     return record;
   };

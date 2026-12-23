@@ -37,8 +37,15 @@ export type Question = {
 export type TimelineItem =
   | { kind: 'user'; text: string }
   // published: AI が AR ページを書き出した回の、AI の最後の発言（チャット画面でウィンクの表情にする）
-  | { kind: 'assistant'; text: string; published?: true }
-  | { kind: 'question'; question: Question; answer: string | null; published?: true }
+  // changes: 前の内容から変わった所の名前（docs/specs/chat-change-summary.md）。空は変わっていない、無ければ何も出さない
+  | { kind: 'assistant'; text: string; published?: true; changes?: string[] }
+  | {
+      kind: 'question';
+      question: Question;
+      answer: string | null;
+      published?: true;
+      changes?: string[];
+    }
   | { kind: 'notice'; text: string }
   | { kind: 'error'; text: string };
 
@@ -96,7 +103,13 @@ export type ProjectData = {
 };
 
 /** 書き出した内容の一覧の 1 行。label はきっかけになった発言（分からなければ AR のタイトル） */
-export type VersionSummary = { version: number; savedAt: string; label: string };
+export type VersionSummary = {
+  version: number;
+  savedAt: string;
+  label: string;
+  /** 前の作りで書き出した版なら、書き出し直すと変わること（頼んでいないのに変わるので、先に見せる） */
+  note?: string;
+};
 
 /** 画面に返すプロジェクト。保存した内容に、サーバーがその時点の状態から決める項目を足したもの */
 export type ProjectView = ProjectData & {

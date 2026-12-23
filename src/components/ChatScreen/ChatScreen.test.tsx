@@ -192,6 +192,35 @@ describe('ChatScreen', () => {
     expect(row.lastElementChild).toHaveTextContent('こんにちは');
   });
 
+  it('書き出し直した発言の下に、変わった所を出す（返答・回答待ちの質問とも）', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({
+        publishedVersion: 4,
+        timeline: [
+          { kind: 'assistant', text: '最初の書き出し', published: true },
+          {
+            kind: 'assistant',
+            text: '直しました',
+            published: true,
+            changes: ['背景', '物の色（3 個）'],
+          },
+          { kind: 'assistant', text: 'もう一度書き出しました', published: true, changes: [] },
+          { kind: 'question', question, answer: null, published: true, changes: ['タイトル'] },
+        ],
+        pendingQuestion: question,
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    await screen.findByText('直しました');
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items.map((item) => item.querySelector('.changes')?.textContent)).toEqual([
+      undefined,
+      '変わった所: 背景、物の色（3 個）',
+      '設定は前の内容と同じです（ページは書き出し直しました）',
+      '変わった所: タイトル',
+    ]);
+  });
+
   it('回答待ちの質問カード・画像の依頼カードの左にもマスコットを出す', async () => {
     vi.mocked(fetchProject).mockResolvedValue(
       project({
@@ -938,6 +967,22 @@ describe('ChatScreen', () => {
       render(<ChatScreen projectId="p1" />);
       await userEvent.click(await screen.findByText('前の内容に戻す'));
     }
+
+    it('前の作りで書き出した AR には、書き出し直すまで、何が変わるかを出しておく', async () => {
+      const note = '体験は、カメラの映像ではなく 360 度の背景から始まります。';
+      await open({ ...before, versions: [{ ...version(2), note }, version(1)] });
+      expect(
+        screen.getByText(`この AR は前の作りです。次に書き出すと、次のように変わります。${note}`),
+      ).toBeInTheDocument();
+      vi.mocked(restoreVersion).mockResolvedValueOnce({
+        ...after,
+        versions: [version(3), { ...version(2), note }, version(1)],
+      });
+      await userEvent.click(button(1));
+      await screen.findByText('バージョン 1 に戻しました');
+      expect(screen.queryByText(/^この AR は前の作りです/)).toBeNull();
+      expect(screen.getByText(`戻すと変わる所: ${note}`)).toBeInTheDocument();
+    });
 
     it('戻している間は押せず、終わればプレビュー・一覧・会話を新しくする', async () => {
       const reply = deferred<ProjectView>();

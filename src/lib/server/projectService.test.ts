@@ -103,6 +103,7 @@ describe('defaultPaths', () => {
       root: '/app',
       runtimeDir: '/app/runtime',
       threeDir: '/app/node_modules/three/build',
+      scenesDir: '/app/assets/scenes',
       engineDir: '/app/vendor/8thwall',
     });
   });
@@ -650,6 +651,52 @@ describe('projectService', () => {
       expect(await service.get(id)).toEqual(again);
     });
 
+    it('色で描いた背景の前の作りの AR は、書き出し直すまで変わる所を見せ、書き出し・戻すと近い景色になる（scene-background.md の R5）', async () => {
+      const id = await twoVersions();
+      const file = join(root, 'data', 'projects', id, 'project.json');
+      const now = JSON.parse(await readFile(file, 'utf8'));
+      const background = { type: 'procedural', water: { type: 'sea' } };
+      const old = {
+        ...now,
+        config: { ...now.config, background },
+        versions: now.versions.map((v: { config: object }) => ({
+          ...v,
+          config: { ...v.config, background },
+          startsOnScene: undefined,
+        })),
+      };
+      await writeFile(file, JSON.stringify(old));
+      const beach = { type: 'scene', scene: 'beach-day' } as const;
+      const notes = async () => {
+        const project = await service.get(id);
+        return project.ok ? project.value.versions.map((v) => v.note?.slice(0, 38)) : [];
+      };
+      const NOTE = '色で描く背景は使えなくなったので、背景が近い景色の「昼の海辺」に替わり';
+      expect((await notes()).map((note) => note?.startsWith(NOTE))).toEqual([true, true]);
+
+      // 断られた設定・書き出しの失敗では、変わる所を見せたままにする
+      const painted = { ...edited, background } as unknown as Ar360Config;
+      const refused = await service.edit(id, { target: 'lp', baseVersion: 2, config: painted });
+      expect(refused).toMatchObject({ ok: false, status: 400 });
+      expect((await notes()).map((note) => note?.startsWith(NOTE))).toEqual([true, true]);
+
+      const confirmed = await service.edit(id, {
+        target: 'lp',
+        baseVersion: 2,
+        config: { ...edited, background: beach },
+      });
+      expect(confirmed).toMatchObject({ ok: true, value: { config: { background: beach } } });
+      expect(await readdir(service.outputDir(id))).toContain('scene-beach-day.jpg');
+      expect((await notes()).map((note) => note !== undefined)).toEqual([false, true, true]);
+
+      const restored = await service.restore(id, 1);
+      expect(restored).toMatchObject({
+        ok: true,
+        value: { config: { ...config, background: beach }, publishedVersion: 4 },
+      });
+      expect((await notes()).map((note) => note !== undefined)).toEqual([false, false, true, true]);
+    });
+
     it('Claude の呼び出しが失敗しても、戻した内容は書き出し済みのまま再送できる', async () => {
       const id = await twoVersions();
       vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -827,27 +874,15 @@ describe('projectService', () => {
     expect(await readFile(join(service.outputDir(id), 'image-1.png'))).toEqual(image);
   });
 
-  it('自動生成の背景は画像なしで書き出す', async () => {
+  it('用意した景色の背景は、その画像だけを入れて書き出す', async () => {
     const { id } = await service.create();
-    const procedural = {
+    const scenery = {
       ...config,
-      background: {
-        type: 'procedural',
-        sky: { top: '#000000', middle: '#111111', horizon: '#222222' },
-        stars: 0,
-        celestial: 'none',
-        celestialAzimuth: 0,
-        mountains: { far: '#333333', near: '#444444' },
-        ground: '#555555',
-        gridLine: '#666666',
-      },
+      background: { type: 'scene', scene: 'magic-forest' },
     };
     createMessage
       .mockResolvedValueOnce(
-        reply(
-          [{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: procedural }],
-          'tool_use',
-        ),
+        reply([{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: scenery }], 'tool_use'),
       )
       .mockResolvedValueOnce(reply([{ type: 'text', text: 'できました' }]));
     const result = await service.send(id, { kind: 'start' });
@@ -863,6 +898,7 @@ describe('projectService', () => {
       'open-on-phone.js',
       'photo-timer.js',
       'qrcode.js',
+      'scene-magic-forest.jpg',
       'shapes.js',
       'tap-burst.js',
       'three.core.js',

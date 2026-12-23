@@ -35,6 +35,7 @@ describe('ランタイムが読むファイル', () => {
       outputDir,
       runtimeDir,
       threeDir,
+      scenesDir: 'assets/scenes',
       assetPath: () => asset,
     });
     const imports = await importsOf('ar360.js', STATIC);

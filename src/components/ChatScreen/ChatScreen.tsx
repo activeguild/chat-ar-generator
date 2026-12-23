@@ -128,6 +128,17 @@ function Speaker({ published, children }: { published?: true; children: ReactNod
   );
 }
 
+/** 書き出し直した発言の下に出す、前の内容から変わった所（docs/specs/chat-change-summary.md） */
+function Changes({ changes }: { changes: string[] }) {
+  return (
+    <p className={styles.changes}>
+      {changes.length === 0
+        ? '設定は前の内容と同じです（ページは書き出し直しました）'
+        : `変わった所: ${changes.join('、')}`}
+    </p>
+  );
+}
+
 function TimelineEntry({ item }: { item: TimelineItem }) {
   switch (item.kind) {
     case 'user':
@@ -556,6 +567,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
   const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
+  // 前の作りで書き出した AR は、書き出し直すまで、何が変わるかを出しておく
+  const upgrade = project.versions.find((v) => v.version === publishedVersion)?.note;
   // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
   const editorShown = editing !== null && !editHidden;
   return (
@@ -606,6 +619,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                     ) : (
                       <TimelineEntry item={item} />
                     )}
+                    {(item.kind === 'assistant' || item.kind === 'question') &&
+                      item.changes !== undefined && <Changes changes={item.changes} />}
                   </li>
                 ))}
               </ol>
@@ -631,6 +646,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 >
                   再送
                 </Button>
+              )}
+              {upgrade !== undefined && (
+                <p className={styles.upgrade}>
+                  この AR は前の作りです。次に書き出すと、次のように変わります。{upgrade}
+                </p>
               )}
               {requestsShown && <NextRequests requests={requests} onPick={pickRequest} />}
               <form className={styles.composer} onSubmit={onSubmit}>

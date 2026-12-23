@@ -15,6 +15,10 @@ const CONTENT_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+// 用意した景色は名前ごとに中身が決まっている。大きいので、編集画面が体験の視点を組み直すたびに読み直させない
+const SCENE_FILE = /^scene-[a-z0-9-]+\.jpg$/;
+export const SCENE_CACHE = 'private, max-age=3600';
+
 // フォルダの外（../ など）を指せないよう、書き出すファイルの名前の形だけを通す
 // 名前の部分には - を使える（アップロードした画像は image-1.png のように番号を付ける）
 const FILE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+)+$/;
@@ -26,7 +30,8 @@ export function isServedFile(name: string): boolean {
 }
 
 export type ArFile =
-  | { kind: 'file'; type: string; body: Buffer }
+  /** cache は、中身が変わらないファイルの cache-control */
+  | { kind: 'file'; type: string; body: Buffer; cache?: string }
   | { kind: 'redirect'; location: string }
   | { kind: 'notFound' };
 
@@ -45,7 +50,10 @@ export async function readArFile(outputRoot: string, pathname: string): Promise<
   if (!isServedFile(name)) return { kind: 'notFound' };
   const type = CONTENT_TYPES[extname(name)] as string;
   try {
-    return { kind: 'file', type, body: await readFile(join(outputRoot, id, name)) };
+    const body = await readFile(join(outputRoot, id, name));
+    return SCENE_FILE.test(name)
+      ? { kind: 'file', type, body, cache: SCENE_CACHE }
+      : { kind: 'file', type, body };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'notFound' };
     throw error;
@@ -76,13 +84,13 @@ function byteRange(header: string, size: number): [number, number] | 'unsatisfia
  * iOS の Safari は動画を部分取得（206）でしか再生しないので、Range に応える
  */
 export function fileResponse(
-  file: { type: string; body: Buffer },
+  file: { type: string; body: Buffer; cache?: string },
   range: string | null,
 ): ArResponse {
-  // 設定を変えるたびに中身が変わるので、古いページを使わせない
+  // 設定を変えるたびに中身が変わるので、cache の無いものは古いページを使わせない
   const headers = {
     'content-type': file.type,
-    'cache-control': 'no-store',
+    'cache-control': file.cache ?? 'no-store',
     'accept-ranges': 'bytes',
   };
   const size = file.body.length;

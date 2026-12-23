@@ -231,8 +231,9 @@ describe('createProjectStore', () => {
           },
           answer: null,
           published: true,
+          changes: ['背景'],
         },
-        { kind: 'assistant', text: 'e', published: true },
+        { kind: 'assistant', text: 'e', published: true, changes: [] },
         { kind: 'notice', text: 'c' },
         { kind: 'error', text: 'd' },
       ],
@@ -381,7 +382,14 @@ describe('createProjectStore', () => {
       publishedVersion: 1,
       timeline: [{ kind: 'user', text: '夜の森' }],
     }));
-    const first = { version: 1, savedAt: '2026-12-23T01:00:00.000Z', label: '夜の森', config };
+    const startsOnScene = true;
+    const first = {
+      version: 1,
+      savedAt: '2026-12-23T01:00:00.000Z',
+      label: '夜の森',
+      config,
+      startsOnScene,
+    };
     expect(created.versions).toEqual([first]);
     vi.setSystemTime(new Date('2026-12-23T02:00:00.000Z'));
     const talked = await store.save({
@@ -396,10 +404,67 @@ describe('createProjectStore', () => {
       savedAt: '2026-12-23T02:00:00.000Z',
       label: 'ありがとう',
       config: edited,
+      startsOnScene,
     };
     expect(saved.versions).toEqual([first, second]);
     expect((await store.get(created.id))?.versions).toEqual([first, second]);
     vi.useRealTimers();
+  });
+
+  it('色で描く背景で作ったプロジェクトは、いまの設定も前の版も、近い景色に置き換えて読み込む（scene-background.md の R5）', async () => {
+    const store = createProjectStore(root);
+    const config = exampleConfig('starHunt');
+    const p = await store.create('api', async (empty) => ({
+      ...empty,
+      config,
+      publishedVersion: 1,
+    }));
+    const painted = (middle: string) => ({
+      ...config,
+      background: { type: 'procedural', sky: { middle }, ground: '#8CBF6E' },
+    });
+    const version = (n: number, saved: unknown) => ({
+      ...p.versions[0],
+      version: n,
+      config: saved,
+    });
+    const old = {
+      ...p,
+      config: painted('#1B2A4A'),
+      publishedVersion: 2,
+      versions: [version(1, painted('#6DB5F0')), version(2, painted('#1B2A4A'))],
+    };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    const read = await store.get(p.id);
+    const scene = (id: string) => ({ ...config, background: { type: 'scene', scene: id } });
+    expect(read?.config).toEqual(scene('starry-sky'));
+    expect(read?.versions.map((v) => v.config)).toEqual([scene('meadow-day'), scene('starry-sky')]);
+    expect(read?.versions.map((v) => v.sceneReplaced)).toEqual([true, true]);
+    // 置き換えたことは、保存し直しても残る（次の書き出しで伝えるため）
+    await store.save(read as ProjectRecord);
+    expect((await store.get(p.id))?.versions).toEqual(read?.versions);
+  });
+
+  it('版の記録の無いプロジェクトでも、いまの版に背景を置き換えたことを残す', async () => {
+    const store = createProjectStore(root);
+    const config = exampleConfig('starHunt');
+    const p = await store.create('api', async (empty) => ({
+      ...empty,
+      config,
+      publishedVersion: 1,
+    }));
+    const { versions: _v, ...old } = {
+      ...p,
+      config: { ...config, background: { type: 'procedural', water: { type: 'sea' } } },
+    };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    expect((await store.get(p.id))?.versions).toEqual([
+      expect.objectContaining({
+        version: 1,
+        config: { ...config, background: { type: 'scene', scene: 'beach-day' } },
+        sceneReplaced: true,
+      }),
+    ]);
   });
 
   it('版の記録の無い（この機能より前に作った）プロジェクトは、いまの版だけがあるものとして読み込む', async () => {

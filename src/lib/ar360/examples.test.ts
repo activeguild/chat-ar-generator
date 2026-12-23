@@ -31,6 +31,19 @@ describe('EXAMPLES', () => {
     expect(imageInfo(readFileSync(path))).toMatchObject({ type: 'jpeg', width: 640, height: 400 });
   });
 
+  it('仕様の表の景色を背景にする', () => {
+    expect(EXAMPLES.map((e) => e.config.background)).toEqual(
+      [
+        'starry-sky',
+        'party-hall',
+        'underwater-reef',
+        'harbor-night',
+        'snow-forest-dusk',
+        'museum-hall',
+      ].map((scene) => ({ type: 'scene', scene })),
+    );
+  });
+
   it('id で設定を引ける', () => {
     expect(exampleConfig('aquarium').title).toBe('空飛ぶ水族館');
     expect(exampleConfig('ourStory').layout).toEqual({ type: 'spiral', distance: 5 });
