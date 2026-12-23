@@ -828,6 +828,21 @@ describe('ChatScreen', () => {
       expect(screen.queryByText('戻しています…')).toBeNull();
     });
 
+    it('前に押した分が届いていて処理中のところへ押し直したら、断られても戻している途中と見せる', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+      vi.mocked(fetchProject).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+      await userEvent.click(button(1));
+      expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR);
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('前の返答を待っています', 409));
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...after, waiting: true });
+      await userEvent.click(button(1));
+      expect(await screen.findByText('バージョン 1 に戻しました')).toBeInTheDocument();
+      expect(screen.getByText('戻しています…')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('続けられないプロジェクトでは押せない', async () => {
       await open({ ...before, blockedReason: '続けられません' });
       expect(button(1)).toBeDisabled();

@@ -245,10 +245,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           if (latest !== null) {
             setProject(latest);
             if (latest.waiting) {
-              // 戻す操作では、待っているのは別の依頼で、戻してはいないことを伝える。
-              // 待ち終わった後も残るので、その時に読んでも正しい文にする
-              setRestoring(false);
-              if (from === 'history') {
+              // 戻す操作では、待っているのが前に押した同じ操作なら、そのまま待つ。別の依頼なら、戻していないことを伝える
+              // （待ち終わった後も残るので、その時に読んでも正しい文にする）
+              if (from === 'history' && !accepted(latest, sent)) {
+                setRestoring(false);
                 setError(cause.status === 409 ? RESTORE_REFUSED : messageOf(cause));
               }
               return false;
