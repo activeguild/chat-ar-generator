@@ -1,3 +1,4 @@
+import { LOAD_GUARD } from '../ar/loadGuard';
 import type { UploadedImage } from '../projects/types';
 import {
   type Ar360Config,
@@ -370,7 +371,7 @@ ${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
 ${renderLp(pageLp(config.lp, editor), howToText(config), panoramaPreview)}
-<script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
+${editor === undefined ? LOAD_GUARD : ''}<script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
 import * as THREE from '${code}three.module.js';
 import { startAr360 } from '${code}ar360.js';

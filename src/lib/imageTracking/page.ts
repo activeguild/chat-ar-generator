@@ -1,3 +1,4 @@
+import { LOAD_GUARD } from '../ar/loadGuard';
 import {
   editorState,
   embedJson,
@@ -94,7 +95,7 @@ ${at('bottom')}</div>
 </div>
 
 ${renderLp(pageLp(lp, editor), IMAGE_TRACKING_HOW_TO, blurFile)}
-<script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
+${editor === undefined ? LOAD_GUARD : ''}<script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
 import * as THREE from '${code}three.module.js';
 import { startImageTracking } from '${code}image-tracking.js';
