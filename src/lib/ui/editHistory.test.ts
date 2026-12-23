@@ -137,6 +137,8 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(base, photos('一', '弐'))).toBe('lp.blocks.0.photos.1.caption');
     expect(changePlace(base, photos('一', '二', '三'))).toBeNull();
     expect(changePlace(photos('一', '二', '三'), base)).toBeNull();
+    // 前後の入れ替えも 1 回ずつ戻す
+    expect(changePlace(base, photos('二', '一'))).toBeNull();
   });
 
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {

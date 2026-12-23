@@ -834,7 +834,7 @@ body.pano video {
   margin: 2px 0 0;
   white-space: pre-line;
 }
-/* 写真の並び（docs/specs/lp-photos.md）。高さをそろえて横 1 列に並べ、横になぞってめくる */
+/* 写真の並び（docs/specs/lp-photos.md）。正方形にそろえて横 1 列に並べ、横になぞってめくる */
 .lp-photos {
   display: flex;
   align-self: stretch;
@@ -860,10 +860,11 @@ body.pano video {
   outline: 2px solid var(--lp-text);
   outline-offset: 4px;
 }
-/* 幅は写真に合わせ、長い説明は写真の幅で折り返す（anywhere だと、文の幅は min-content に効かない） */
+/* どの幅の画面でも、右の端で次の写真が途中で切れて見える幅にする（iPhone は送るまでスクロールバーが出ないので、
+   切りよく収まると続きに気づけない） */
 .lp-photos > li {
   flex: none;
-  width: min-content;
+  width: 62%;
   overflow-wrap: anywhere;
   scroll-snap-align: start;
 }
@@ -874,19 +875,21 @@ body.pano video {
 .lp-align-center .lp-photos > li:last-child {
   margin-right: auto;
 }
-/* 読み込む前は 4:3 の場所を取っておき、読んだ後は写真の比率にする。横に長い写真だけ端を切る */
 .lp-photos img {
   display: block;
-  width: auto;
-  max-width: min(78vw, 22rem);
-  height: 210px;
-  aspect-ratio: auto 4 / 3;
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: 12px;
   object-fit: cover;
 }
 .lp-photos span {
   display: block;
   margin-top: 6px;
+}
+@media (min-width: 480px) {
+  .lp-photos > li {
+    width: 40%;
+  }
 }
 .lp-btn-square #go,
 .lp-btn-square .lp-share button {
