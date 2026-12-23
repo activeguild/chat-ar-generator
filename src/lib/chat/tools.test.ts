@@ -180,6 +180,7 @@ describe('TOOLS', () => {
       'クリームは生地の色に合わせて白かチョコレート色に自動で決まり、いちごは赤・ろうそくの火は金で、どれも選べない',
     );
     expect(ar360).toContain('ろうそくは 5 本で、本数・段の数は変えられず');
+    expect(ar360).toContain('火は揺れたり吹き消したりできない');
     expect(ar360).toContain('ケーキに文字は書けないので、名前や年数はラベルに入れる');
     expect(ar360).toContain(
       '新しく置くケーキには rotation を書かない（x・z を変えると傾く）。すでに rotation のあるケーキは、向きを直すとき以外は同じ値を書き続ける',
@@ -189,6 +190,11 @@ describe('TOOLS', () => {
     );
     expect(imageTracking).toContain('正面から見る画像では、上から見た丸いケーキ');
     expect(imageTracking).toContain('ろうそくの本数（5 本）も選べない');
+    expect(imageTracking).toContain(
+      '誕生日・周年・開店記念・結婚などお祝いの体験に向き、color はピンク（#F29CB7）やチョコレート色（#7A4526）が合う',
+    );
+    expect(imageTracking).toContain('火は揺れたり吹き消したりできない');
+    expect(imageTracking).toContain('ケーキに文字は書けないので、名前や年数は文字の部品で添える');
   });
 
   it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {

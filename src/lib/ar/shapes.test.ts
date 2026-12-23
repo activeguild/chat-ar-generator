@@ -906,6 +906,9 @@ describe('cakeGeometry と addAccents の飾り（cake-shape.md の R2〜R4）',
     expect(lower.half).toBeGreaterThan(upper.half * 1.4);
     expect(lower.mesh).toBeGreaterThan(0);
     expect(upper.mesh).toBeGreaterThan(0);
+    // 段の根元に並ぶクリームの粒
+    expect(across(angle, -0.445).icing).toBeGreaterThan(0);
+    expect(across(angle, -0.445).mesh).toBeGreaterThanOrEqual(3);
     // 縁から垂れるクリームの間に生地が見える
     const drips = across(angle, -0.18);
     expect(drips.icing).toBeGreaterThanOrEqual(3);
