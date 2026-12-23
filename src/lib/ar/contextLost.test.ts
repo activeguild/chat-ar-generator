@@ -6,6 +6,7 @@ let gl: HTMLCanvasElement;
 let xr: HTMLCanvasElement;
 let visibility: DocumentVisibilityState;
 const boxes = () => [...document.querySelectorAll('.context-lost')];
+const shields = () => [...document.querySelectorAll('.context-lost-shield')];
 const closeButton = () =>
   [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
 const lose = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextlost'));
@@ -54,33 +55,62 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('出た直後の 0.6 秒は、別のボタンを押そうとした指とみなし、どちらのボタンも効かない', () => {
+  it('案内が出た直後・閉じた直後・自然に消えた直後の 0.6 秒は、見えない板で画面を覆う', () => {
     guard();
+    const expectShielded = () => {
+      expect(shields()).toHaveLength(1);
+      vi.advanceTimersByTime(599);
+      expect(shields()).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(shields()).toHaveLength(0);
+    };
     lose();
-    vi.advanceTimersByTime(3000 + 599);
-    for (const button of boxes()[0]?.querySelectorAll('button') ?? []) button.click();
-    expect(reload).not.toHaveBeenCalled();
-    expect(boxes()).toHaveLength(1);
+    vi.advanceTimersByTime(2999);
+    expect(shields()).toHaveLength(0);
     vi.advanceTimersByTime(1);
-    boxes()[0]?.querySelector('button')?.click();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expectShielded();
+    closeButton().click();
+    expectShielded();
+    restore();
+    expect(shields()).toHaveLength(0);
+    lose();
+    vi.advanceTimersByTime(3600);
+    restore();
+    expect(boxes()).toHaveLength(0);
+    expectShielded();
   });
 
-  it('「閉じる」の後の 0.6 秒は、続けて押した 2 回目を下のボタンに届けない', () => {
-    const under = vi.fn();
-    const below = document.createElement('button');
-    below.addEventListener('click', under);
-    document.body.append(below);
+  it.each(['pointerup', 'pointercancel'])(
+    '板を押したまま 0.6 秒を過ぎたら、離し終える（%s）まで外さない',
+    (type) => {
+      guard();
+      lose();
+      vi.advanceTimersByTime(3500);
+      const board = shields()[0] as HTMLElement;
+      board.dispatchEvent(new Event('pointerdown'));
+      vi.advanceTimersByTime(5000);
+      expect(shields()).toHaveLength(1);
+      board.dispatchEvent(new Event(type));
+      expect(shields()).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(shields()).toHaveLength(0);
+    },
+  );
+
+  it('0.6 秒のうちに押して離しても、板は残りの時間も覆い、指の後の click を起こさせない', () => {
     guard();
     lose();
-    vi.advanceTimersByTime(4000);
-    closeButton().click();
-    vi.advanceTimersByTime(599);
-    below.click();
-    expect(under).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3100);
+    const board = shields()[0] as HTMLElement;
+    board.dispatchEvent(new Event('pointerdown'));
+    board.dispatchEvent(new Event('pointerup'));
+    const touch = new Event('touchend', { cancelable: true });
+    board.dispatchEvent(touch);
+    expect(touch.defaultPrevented).toBe(true);
+    vi.advanceTimersByTime(499);
+    expect(shields()).toHaveLength(1);
     vi.advanceTimersByTime(1);
-    below.click();
-    expect(under).toHaveBeenCalledTimes(1);
+    expect(shields()).toHaveLength(0);
   });
 
   it('閉じた後でも、カメラの映像が戻らないまま 3D がまた打ち切られたら出す', () => {

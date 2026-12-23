@@ -1,5 +1,36 @@
 const WAIT_MS = 3000;
-const STRAY_MS = 600; // 案内が出る・消える前から押そうとしていた、同じ場所の別のボタンとみなす長さ
+const STRAY_MS = 600;
+
+/**
+ * 案内が出た・消えた直後の指を、見えない板で受け止める。写真の「保存・共有」を押そうとした指の下に「開き直す」が
+ * 出ると写真を失い、「閉じる」を 2 回押すと 2 回目が裏の写真のボタンや 3D の物に当たる
+ */
+function shield() {
+  const board = document.createElement('div');
+  board.className = 'context-lost-shield';
+  let held = false;
+  let over = false;
+  const settle = () => {
+    if (over && !held) board.remove();
+  };
+  // 押している途中で外すと、離したときに下の部品が押される。離して click が済むまで置いておく
+  board.addEventListener('pointerdown', () => {
+    held = true;
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    board.addEventListener(type, () => {
+      held = false;
+      setTimeout(settle);
+    });
+  }
+  // 指では、離した後の click が、そのとき下にある部品へ送られることがある
+  board.addEventListener('touchend', (event) => event.preventDefault(), { passive: false });
+  document.body.append(board);
+  setTimeout(() => {
+    over = true;
+    settle();
+  }, STRAY_MS);
+}
 
 /**
  * 3D の描画がブラウザに打ち切られ、戻らないときに、理由と「開き直す」「閉じる」を出す（docs/specs/ar-context-lost.md）。
@@ -14,7 +45,6 @@ export function createContextGuard({ reload = () => window.location.reload() } =
 
   function show() {
     timer = null;
-    const shownAt = performance.now();
     box = document.createElement('div');
     box.className = 'context-lost';
     box.setAttribute('role', 'alert');
@@ -31,26 +61,17 @@ export function createContextGuard({ reload = () => window.location.reload() } =
     close.addEventListener('click', () => {
       closed = true;
       hide();
-      // 続けて押した 2 回目を、下にある写真の「閉じる」などに届けない
-      const swallow = (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-      };
-      window.addEventListener('click', swallow, true);
-      setTimeout(() => window.removeEventListener('click', swallow, true), STRAY_MS);
     });
     box.append(text, again, close);
-    // 写真の「保存・共有」を押そうとした指の下に「開き直す」が出ると、写真を失う
-    const stop = (event) => {
-      if (performance.now() - shownAt < STRAY_MS) event.stopPropagation();
-    };
-    box.addEventListener('click', stop, true);
     document.body.append(box);
+    shield();
   }
 
   function hide() {
-    box?.remove();
+    if (box === null) return;
+    box.remove();
     box = null;
+    shield();
   }
 
   function update() {

@@ -325,6 +325,12 @@ body.pano video {
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
   text-align: center;
 }
+.context-lost-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  touch-action: none;
+}
 .context-lost p {
   margin: 0 0 10px;
   font-size: 0.9rem;
