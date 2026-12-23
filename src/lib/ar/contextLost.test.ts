@@ -163,6 +163,20 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(shields()).toHaveLength(0);
   });
 
+  it('出ている間は、撮った写真の画面の aria-modal を外し、消えたら戻す（読み上げソフトで案内へ移れるように）', () => {
+    const photo = document.createElement('div');
+    photo.setAttribute('aria-modal', 'true');
+    document.body.append(photo);
+    guard();
+    lose();
+    vi.advanceTimersByTime(2999);
+    expect(photo.getAttribute('aria-modal')).toBe('true');
+    vi.advanceTimersByTime(1);
+    expect(photo.getAttribute('aria-modal')).toBe('false');
+    closeButton().click();
+    expect(photo.getAttribute('aria-modal')).toBe('true');
+  });
+
   it('閉じた後でも、カメラの映像が戻らないまま 3D がまた打ち切られたら出す', () => {
     guard();
     lose(xr);

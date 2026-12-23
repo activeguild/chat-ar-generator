@@ -68,6 +68,7 @@ export function createContextGuard({ reload = () => window.location.reload() } =
   const lost = new Set();
   let timer = null;
   let box = null;
+  let modals = [];
   let closed = false; // 「閉じる」を押した。次に打ち切られるまで出し直さない
 
   function show() {
@@ -91,6 +92,9 @@ export function createContextGuard({ reload = () => window.location.reload() } =
     });
     box.append(text, again, close);
     document.body.append(box);
+    // aria-modal の画面（撮った写真）の外にある部品は、読み上げソフトで移れない
+    modals = [...document.querySelectorAll('[aria-modal="true"]')];
+    for (const modal of modals) modal.setAttribute('aria-modal', 'false');
     shield();
   }
 
@@ -98,6 +102,7 @@ export function createContextGuard({ reload = () => window.location.reload() } =
     if (box === null) return;
     box.remove();
     box = null;
+    for (const modal of modals) modal.setAttribute('aria-modal', 'true');
     shield();
   }
 
