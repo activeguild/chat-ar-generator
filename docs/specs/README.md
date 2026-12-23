@@ -104,3 +104,4 @@
 | [preset-choice-samples.md](./preset-choice-samples.md) | チャットで型（プリセット）を選ぶとき、できあがりの見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [project-list-thumbnail.md](./project-list-thumbnail.md) | トップの一覧に、AR の見本の画像を出す | 確定 |
 | [start-from-idea.md](./start-from-idea.md) | 作りたいものを書いて、AR を作り始める | 確定 |
+| [ar360-pick-up.md](./ar360-pick-up.md) | 360 度の体験で、押した物を手に取り、なぞって回しながら見る | 確定 |

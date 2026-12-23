@@ -105,6 +105,7 @@ pnpm dev:https
 - 体験中の画面: 方角の目盛り・背景の切り替え・音のボタン・正面をそろえるボタン・見つけた数・撮影ボタンを、それぞれ出さない / 上 / 下から選ぶ。照準は出す / 出さない。撮影ボタンを押すと、オブジェクトと背景（カメラの映像か 360 度背景）の写真を撮り、共有シート（スマホ）かファイルの保存（PC）で残せる。「写真の文字」（30 文字まで。イベント名・ハッシュタグなど）を書くと、写真の下に LP の開始ボタンの色の帯が付いて文字が入る。撮影ボタンの横でセルフタイマー（3 秒 / 10 秒）を選べ、スマホを立てかけて全員で写れる。体験は 360 度背景から始まり、背景の切り替えの「カメラ」を押すと、許可を求めてから実際の景色に重ねる（断っても、もう一度押せば試せる）。見つけるゲームでは、見つけた物のラベルに ✓ が付く。見つけた数には紺の半透明の地が付き、明るい景色の上でも読める（`docs/specs/find-game-count-readable.md`）
 - 見回しの操作（設定は無く、いつも働く）: 360 度背景では、ピンチ・マウスのホイール・`+` / `-` キーで 2 倍まで拡大できる。ドラッグで見回すとき（PC・センサーが使えないとき）は矢印キーでも見回せ、払うように離すと少し回り続けてから止まる
 - 押したときの演出: オブジェクトを押すと（見つけるゲームで見つけたときも）、その物から紙吹雪・きらめき・ハート・星が弾ける。種類を 1 つ選ぶか、出さない。色は置いたオブジェクトの色から自動で決まる
+- 手に取って見る: ON にすると、押した物が目の前に来て、指でなぞって好きな向きから見られる。もう一度押すと元の場所へ戻る。商品紹介や作品の展示に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-pick-up.md`）
 - 機能（それぞれ ON/OFF）: 見つけるゲーム / 立体音響 / 花火 / 歩いて近づく / 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶から 1 つ。色と量を選べる。画像トラッキングでも同じ）。見つけるゲームには、全部見つけたときに「閉じる」まで出し続けるクリアのメッセージ（見出しと文。景品の受け取り方・お礼など）を付けられる。カードの「もう一度遊ぶ」で、ページを開き直さずに最初から遊び直せる。物ごとに「はずれ」にもでき、押すと首を振って × が付く（クイズや「本物を探せ」。はずれがあると、押した物だけが答えになる。`docs/specs/find-game-decoy.md`）。「決めた順番で見つける」を ON にすると、ラベルに番号が付き、番号の順にしか見つからない（会社の歩み・手順・謎解き。`docs/specs/find-game-order.md`）。「見つけるまで名前を隠す」を ON にすると、ラベルが「？」になり、見つけると名前が出る（図鑑・クイズ・お披露目。`docs/specs/find-game-hidden-names.md`）。「全部見つけたときの景色」を選ぶと、全部見つけた瞬間に、背景の 360 度の景色がまるごと別の景色に変わる（洞窟で宝を集めると海辺に出る、など。`docs/specs/find-game-clear-scene.md`）
 
 #### 画像トラッキング AR
@@ -145,7 +146,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-timer.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-timer.js・pick-up.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（いまは雛形）

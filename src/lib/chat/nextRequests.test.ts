@@ -42,6 +42,10 @@ describe('nextRequests（360 度）', () => {
         '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
       ],
       ['見つけるゲームにする', '置いた物を見つけて遊べるゲームにしてください。'],
+      [
+        '物を手に取って見られるようにする',
+        '物を押すと、目の前で回しながら見られるようにしてください。',
+      ],
       ['友だちに送るボタンを付ける', '開始画面に、友だちに送れる共有ボタンを付けてください。'],
       [
         '雪や紙吹雪を降らせる',
@@ -121,6 +125,7 @@ describe('nextRequests（360 度）', () => {
     const off = { ...full, objects, features: { ...full.features, findGame: false } };
     expect(labels(off)).toEqual([
       '見つけるゲームにする',
+      '物を手に取って見られるようにする',
       '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
@@ -152,6 +157,16 @@ describe('nextRequests（360 度）', () => {
       const off = { ...still, features: { ...still.features, findGame: false } };
       expect(labels(off)).not.toContain('全部見つけたら景色を変える');
     }
+  });
+
+  it('見つけるゲームも手に取って見るも OFF のときだけ、手に取る案を返す', () => {
+    const PICK_UP = '物を手に取って見られるようにする';
+    const make = (features: Partial<Ar360Config['features']>) =>
+      labels({ ...editConfig, features: { ...editConfig.features, ...features } });
+    expect(make({})).toContain(PICK_UP);
+    expect(make({ pickUp: false })).toContain(PICK_UP);
+    expect(make({ pickUp: true })).not.toContain(PICK_UP);
+    expect(make({ findGame: true })).not.toContain(PICK_UP);
   });
 
   it('開始画面に動きが無ければ、付ける案を返す', () => {

@@ -323,6 +323,8 @@ export const Ar360ConfigSchema = z
         hideNames: z.boolean().optional(),
         // 見つけるゲームで、全部見つけたときに替わる景色（docs/specs/find-game-clear-scene.md）。無ければ変えない
         clearScene: z.enum(['none', ...SCENE_IDS]).optional(),
+        // 押した物を手に取って見る（docs/specs/ar360-pick-up.md）。無ければ回って弾むだけ
+        pickUp: z.boolean().optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -451,6 +453,11 @@ export function hidesNames({ features }: Ar360Config): boolean {
   return features.findGame && features.hideNames === true;
 }
 
+/** 押した物を手に取って見られるか（見つけるゲームが ON の間は効かない） */
+export function picksUp({ features }: Ar360Config): boolean {
+  return !features.findGame && features.pickUp === true;
+}
+
 /** 全部見つけたときに替わる景色。変えない・見つけるゲームが OFF なら null */
 export function clearSceneOf({ features }: Ar360Config): SceneId | null {
   const { findGame, clearScene = 'none' } = features;
@@ -536,6 +543,12 @@ function carriedHideNames(previous: Ar360Config, next: Ar360Config): boolean | u
   return previous.features.hideNames;
 }
 
+/** 書き忘れた「手に取って見る」を前から引き継ぐか。効かない書き出し（見つけるゲームが ON）では引き継がない */
+function carriedPickUp(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  if (next.features.pickUp !== undefined || next.features.findGame) return undefined;
+  return previous.features.pickUp;
+}
+
 /** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色）では引き継がない */
 function carriedClearScene(
   previous: Ar360Config,
@@ -556,7 +569,7 @@ function carriedPhotoCaption(previous: Ar360Config, next: Ar360Config): string |
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -592,6 +605,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   const clearScene = carriedClearScene(previous, next);
   if (clearScene !== undefined) {
     kept = { ...kept, features: { ...kept.features, clearScene } };
+  }
+  const pickUp = carriedPickUp(previous, next);
+  if (pickUp !== undefined) {
+    kept = { ...kept, features: { ...kept.features, pickUp } };
   }
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
@@ -645,6 +662,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const clearScene = carriedClearScene(previous, next);
   const clearSceneKept = clearScene !== undefined && clearScene !== 'none';
   if (clearSceneKept) kept.push(`features.clearScene（${clearScene}）`);
+  const pickUpKept = carriedPickUp(previous, next) === true;
+  if (pickUpKept) kept.push('features.pickUp（true）');
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const droppedAmbient =
@@ -678,6 +697,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     clearSceneKept
       ? '全部見つけても景色を変えないときは features.clearScene に "none" を書いてください。'
       : '',
+    pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

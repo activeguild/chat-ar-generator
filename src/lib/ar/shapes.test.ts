@@ -1377,6 +1377,6 @@ describe('ランタイムの形の表', () => {
   it('360 度の自転は、設定の形で回し方を決める', () => {
     const source = readFileSync('runtime/ar360.js', 'utf8');
     expect(source).toContain('shape: spec.shape,');
-    expect(source).toContain('if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);');
+    expect(source).toContain('if (o.rotates && !o.grab) spinShape(o.shape, o.mesh, dt, o.spin);');
   });
 });
