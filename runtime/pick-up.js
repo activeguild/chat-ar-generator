@@ -42,13 +42,18 @@ function outlineOf(T, mesh) {
  * 手前に出た面ほど大きく見える分も数える。真横を向けた薄い板は大きくしすぎないよう、いちばん長い辺でも抑える
  */
 function fitScale(T, { points, size }, turn, span) {
-  let scale = span / size;
-  const point = new T.Vector3();
-  for (const p of points) {
-    const { x, y, z } = point.copy(p).applyQuaternion(turn);
-    const across = Math.max(Math.abs(x), Math.abs(y));
-    const reach = across * HOLD_DISTANCE + (span / 2) * z;
-    if (reach > 0) scale = Math.min(scale, ((span / 2) * HOLD_DISTANCE) / reach);
+  const turned = points.map((p) => new T.Vector3().copy(p).applyQuaternion(turn));
+  const most = span / size;
+  let scale = most;
+  // 倍率を変えると手前に出る量も変わり、式 1 つでは決まらないので、映る大きさを測っては直す（数回で落ち着く）
+  for (let i = 0; i < 8; i++) {
+    const seen = new T.Box2();
+    const at = new T.Vector2();
+    for (const { x, y, z } of turned) {
+      seen.expandByPoint(at.set(x, y).multiplyScalar(scale / (1 - (z * scale) / HOLD_DISTANCE)));
+    }
+    const { x, y } = seen.getSize(at);
+    scale = Math.min(most, (scale * span) / Math.max(x, y));
   }
   return scale;
 }

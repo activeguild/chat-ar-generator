@@ -136,6 +136,7 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
       [new THREE.BoxGeometry(0.8, 0.8, 0.8), Math.PI / 4],
       [new THREE.TetrahedronGeometry(0.7), 0],
       [new THREE.ConeGeometry(0.2, 0.8), 0],
+      [new THREE.ConeGeometry(0.5, 1, 32), 0],
       [new THREE.BoxGeometry(0.8, 0.1, 0.1), 0],
     ]) {
       const { camera, hand, run } = setup({ aspect: 2 });
@@ -144,9 +145,7 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
       hand.take(item);
       run(1, rest);
       item.mesh.updateWorldMatrix(true, false);
-      // 前後で左右の幅が違う形は、広いほうの端で決まるので少し小さい
-      expect(looks(camera, item.mesh)).toBeGreaterThan(0.5);
-      expect(looks(camera, item.mesh)).toBeLessThan(0.555);
+      expect(looks(camera, item.mesh)).toBeCloseTo(0.55, 2);
     }
   });
 
