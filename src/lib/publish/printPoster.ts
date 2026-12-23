@@ -45,15 +45,19 @@ const SHORT_HIRAGANA = /^\p{Script=Hiragana}{1,2}$/u;
 const KATAKANA_START = /^\p{Script=Katakana}/u;
 const KATAKANA_END = /[\p{Script=Katakana}ー]$/u;
 
+const SENTENCE_BREAK = /[\s、。，．！？!?]$/u;
+/** 見出しのいちばん大きな文字で 1 行に入る長さ。これより長くつなぐと、折る所が無くなって文字が小さくなる */
+const MAX_JOINED = 8;
+
 /** 前の語とつなげて、間で折り返さないか */
 function sticks(last: string, segment: string): boolean {
+  if (NO_LINE_START.test(segment) || NO_LINE_END.test(last)) return true;
+  if (last.length + segment.length > MAX_JOINED) return false;
   return (
-    NO_LINE_START.test(segment) ||
-    NO_LINE_END.test(last) ||
     // ブラウザの辞書に無い語は「スマ」「ホ」のように分かれる
     (KATAKANA_END.test(last) && KATAKANA_START.test(segment)) ||
     // 「を」「でき」「ます」のような助詞・語尾だけが次の行に残ると読みにくい
-    (SHORT_HIRAGANA.test(segment) && !/\s$/.test(last))
+    (SHORT_HIRAGANA.test(segment) && !SENTENCE_BREAK.test(last))
   );
 }
 

@@ -72,6 +72,34 @@ describe('splitWords', () => {
     expect(words[0]).toMatch(/^スマホの/);
   });
 
+  it('つなぎすぎて、長いカタカナやひらがなの文が折れなくならない', () => {
+    for (const text of [
+      'デジタルスタンプラリースペシャルキャンペーン',
+      'みんなでさがそうまちのたからもの',
+    ]) {
+      const words = splitWords(text);
+      expect(words.join('')).toBe(text);
+      for (const word of words) expect(word.length).toBeLessThanOrEqual(8);
+      const { size, lines } = fitText(
+        text,
+        { width: 2080, height: 800, max: 260, min: 120 },
+        square,
+      );
+      expect(size).toBeGreaterThanOrEqual(200);
+      // 語の切れ目で折れている（行をつなぐと、どの行の終わりも語の終わり）
+      const ends = words.map((_, i) => words.slice(0, i + 1).join('').length);
+      let length = 0;
+      for (const line of lines) {
+        length += line.length;
+        expect(ends).toContain(length);
+      }
+    }
+  });
+
+  it('文の切れ目の後は、短いひらがなでも分ける', () => {
+    expect(splitWords('夏だ！いこう。ぜひ').at(-1)).toBe('ぜひ');
+  });
+
   it('空の文字は 0 語', () => {
     expect(splitWords('')).toEqual([]);
   });
