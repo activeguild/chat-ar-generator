@@ -133,6 +133,20 @@ export function entrancePose(style, seconds, { height, distance, size }) {
   return { scale: 1, y: top * DROP_HOP * 4 * hop * (1 - hop), turn: 0 };
 }
 
+/**
+ * 登場し終えた物の揺れ方（docs/specs/ar360-object-motion.md）。置いた高さとの差（m）・見る人から見た傾き（ラジアン）・
+ * 大きさの倍率を返す。上下はどの揺れ方も 0.15 m まで（並べ方の間隔とラベルの位置を、この幅で決めている）。
+ * phase は、隣の物と動きをそろえないためのずれ
+ */
+export function restingPose(motion, seconds, phase) {
+  const pose = { y: 0, tilt: 0, scale: 1 };
+  if (motion === 'float') pose.y = Math.sin(seconds * 1.2 + phase) * 0.15;
+  else if (motion === 'bounce') pose.y = Math.abs(Math.sin(seconds * 3 + phase)) * 0.3 - 0.15;
+  else if (motion === 'sway') pose.tilt = Math.sin(seconds * 2.5 + phase) * 15 * DEG;
+  else if (motion === 'pulse') pose.scale = 1 + Math.sin(seconds * Math.PI + phase) * 0.1;
+  return pose;
+}
+
 // 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
 const STRAY_TAP_MS = 600;
 
@@ -865,6 +879,9 @@ export function startAr360(THREE, config) {
         labelText: spec.label,
         labelY,
         phase: i * 0.8,
+        // この項目より前に作った設定には無い
+        motion: reduceMotion ? 'still' : (spec.motion ?? 'float'),
+        turn: body.quaternion.clone(),
         rotates: spec.spin !== false,
         // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
         orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
@@ -2119,13 +2136,18 @@ export function startAr360(THREE, config) {
       if (o.orbitSpeed) orbitItem(o, t);
       if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);
       o.spin *= 0.94;
-      o.holder.position.y =
-        o.baseY + o.enterY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
+      const pose = restingPose(o.motion, t, o.phase);
+      o.holder.position.y = o.baseY + o.enterY + pose.y;
+      o.body.scale.setScalar(o.size * pose.scale);
+      // 向き（rotation）を付けた物も、見る人から見て左右に傾ける
+      const right = tangentInHolder(o.deg, o.holder.rotation.y);
+      o.body.quaternion
+        .setFromAxisAngle(tmpV.set(right.z, 0, -right.x), pose.tilt)
+        .multiply(o.turn);
       // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない
       if (o.halo && !reduceMotion && !editor)
         o.halo.material.opacity = 0.875 + 0.125 * Math.sin(t * 2.1 + o.phase);
       if (o.missT !== null) {
-        const right = tangentInHolder(o.deg, o.holder.rotation.y);
         const offset = missShake(o.missT, o.distance);
         o.body.position.set(right.x * offset, 0, right.z * offset);
         o.missT = o.missT < MISS_SECONDS ? o.missT + dt : null;
