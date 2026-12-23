@@ -286,7 +286,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -467,6 +467,11 @@ export const TOOLS: BetaTool[] = [
               type: 'boolean',
               description:
                 '見つけるゲームで、objects に書いた順にしか見つからないようにするか。true なら、ラベルの頭に 1 からの番号が自動で付き（label に番号を書かない）、次の番号の物だけが見つかる。はずれ（decoy）とは一緒に使えない。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを OFF にした・はずれを混ぜた書き出しでは残らない）',
+            },
+            hideNames: {
+              type: 'boolean',
+              description:
+                '見つけるゲームで、見つけるまで物の名前を隠すか。true なら、始めはどのラベルも「？」になり（findOrder と一緒なら番号だけ）、見つけると名前が出る。はずれ（decoy）とも一緒に使え、押すと「× 名前」になる。label にはいつもどおり名前を書く。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを OFF にした書き出しでは残らない）',
             },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],

@@ -1,4 +1,11 @@
-import { type Ar360Config, hasDecoys, hasFindOrder, type Lp, type LpBlock } from './config';
+import {
+  type Ar360Config,
+  hasDecoys,
+  hasFindOrder,
+  hidesNames,
+  type Lp,
+  type LpBlock,
+} from './config';
 import { placeObjects } from './layout';
 import { panoramaFile, panoramaPreviewFile } from './scenes';
 
@@ -42,6 +49,9 @@ function howToText(config: Ar360Config): string {
       parts.push(`${where}で見つめ続けるか、タップすると「見つけた」になります。`);
       if (orbiting > 0) parts.push('周りを回っている物は、タップで見つけます。');
     }
+    if (hidesNames(config) && config.objects.some((o) => o.label)) {
+      parts.push('物の名前は、見つけると分かります。');
+    }
   }
   // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
   parts.push(
@@ -56,11 +66,11 @@ function howToText(config: Ar360Config): string {
   return parts.join('');
 }
 
-/** 見つけた数の始めの表示。順番があれば最初に探す物も出す（ar360.js の countText・orderedLabel と同じ形） */
+/** 見つけた数の始めの表示。順番があれば最初に探す物も出す（ar360.js の countText・coveredLabel と同じ形） */
 function firstCount(config: Ar360Config): string {
   const count = `見つけた 0 / ${targetCount(config)}`;
   if (!hasFindOrder(config)) return count;
-  const label = config.objects[0]?.label;
+  const label = hidesNames(config) ? '' : config.objects[0]?.label;
   return `${count}\n次は 1${label ? `. ${escapeHtml(label)}` : ''}`;
 }
 

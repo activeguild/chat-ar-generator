@@ -84,3 +84,4 @@
 | [treasure-chest-shape.md](./treasure-chest-shape.md) | オブジェクトの形に、金貨の入った宝箱を足す（360 度・画像トラッキング） | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
 | [find-game-count-readable.md](./find-game-count-readable.md) | 見つけた数に地を敷き、明るい景色の上でも読めるようにする（360 度） | 確定 |
+| [find-game-hidden-names.md](./find-game-hidden-names.md) | 見つけるゲームで、見つけるまで物の名前を隠す（360 度） | 確定 |
