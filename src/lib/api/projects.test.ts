@@ -230,6 +230,21 @@ describe('downloadZip', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it('カードを渡すと、URL と画像を POST で送る。渡さなければ GET のまま', async () => {
+    const plain = stubFetch(new Response('zip'));
+    await downloadZip('p1');
+    expect(plain.mock.calls[0]?.[1]?.method).toBeUndefined();
+    const fetchMock = stubFetch(new Response('zip'));
+    const card = { url: 'https://example.com/ar/', image: 'data:image/png;base64,AA' };
+    await downloadZip('p1', undefined, card);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/download');
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(card),
+    });
+  });
+
   it('失敗は API の文言とステータスを持つ ApiError にする', async () => {
     stubFetch(Response.json({ error: '書き出している途中です' }, { status: 409 }));
     await expect(downloadZip('p1')).rejects.toMatchObject({

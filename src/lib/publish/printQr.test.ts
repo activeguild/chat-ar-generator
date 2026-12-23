@@ -65,6 +65,19 @@ describe('parsePublicUrl', () => {
     });
   });
 
+  it('カードに使うときは、リンクを受け取る人への文にし、短縮 URL を促さない', () => {
+    expect(parsePublicUrl('https://user@example.com/', 'card')).toEqual({
+      ok: false,
+      message:
+        'URL からユーザー名とパスワードを外してください。リンクを受け取った人に見えてしまいます',
+    });
+    expect(parsePublicUrl(`https://example.com/${'a'.repeat(281)}`, 'card')).toEqual({
+      ok: false,
+      message:
+        'URL が長すぎます（300 文字まで）。置き場所のフォルダの名前などを短くしてください（短縮 URL では、カードの画像が出ません）',
+    });
+  });
+
   it('300 文字までは受け取り、301 文字は断る（% の形に直した後の長さ）', () => {
     const base = 'https://example.com/';
     expect(parsePublicUrl(base + 'a'.repeat(300 - base.length)).ok).toBe(true);

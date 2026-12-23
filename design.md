@@ -68,6 +68,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | VersionHistory | `src/components/VersionHistory/` | プレビューの下の「前の内容に戻す」。開閉する欄に、書き出した版の一覧と「戻す」（枠線のボタン）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |
 | PrintPoster    | `src/components/PrintPoster/` | PrintQr で QR コードを作った後、同じ欄の下に出す「A4 のポスター」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、見本（幅 240px）、PNG の保存（`docs/specs/print-poster.md`） |
 | EmbedCode      | `src/components/EmbedCode/`   | プレビューの下、PrintQr の次の「サイトに埋め込むコードを作る」。開閉する欄に URL の入力・高さの選択、作ったコード（読み取り専用・等幅）、枠線の「コードをコピー」、使い方（`docs/specs/embed-code.md`） |
+| ShareCard      | `src/components/ShareCard/`   | プレビューの下、EmbedCode の次の「リンクを送ったときのカードを付ける」。開閉する欄に URL の入力、カードの見本（幅いっぱい、最大 360px）、枠線の「カードを付けて ZIP でダウンロード」、使い方（`docs/specs/share-card.md`） |
 
 ## 7. 振る舞いのパターン
 

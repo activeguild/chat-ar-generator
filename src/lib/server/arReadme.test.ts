@@ -46,6 +46,14 @@ describe('arReadme', () => {
     expect(body.at(-1)).toBe('');
   });
 
+  it('カードを付けた ZIP では、置く先の URL と、変えるときは作り直すことを書く', () => {
+    const card = lines(arReadme(editConfig, 'https://example.com/ar/'));
+    const line =
+      '・LINE や SNS のカードは、https://example.com/ar/ に置いたときだけ正しく出ます。置く場所を変えるときは、ZIP を作り直してください。';
+    expect(card).toContain(line);
+    expect(card.filter((l) => l !== line)).toEqual(lines(arReadme(editConfig)));
+  });
+
   it('画像トラッキング: 種類は画像トラッキング、注意はカメラ、ライセンスの表記を消さない段落がある', () => {
     const body = lines(arReadme(itConfig));
     expect(body[0]).toBe('新商品のポスター');

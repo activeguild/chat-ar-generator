@@ -27,9 +27,15 @@ const PURPOSES = {
     shorten:
       '置き場所のフォルダの名前などを短くしてください（短縮 URL では、カメラとセンサーを使えません）',
   },
+  card: {
+    viewers: 'リンクを受け取った人',
+    // 画像の URL は入れた URL のフォルダの下に作るので、短縮 URL では読めない
+    shorten:
+      '置き場所のフォルダの名前などを短くしてください（短縮 URL では、カードの画像が出ません）',
+  },
 };
 
-/** 入力を、QR コードや埋め込むコードに入れてよい URL にする。だめなら理由を返す */
+/** 入力を、QR コード・埋め込むコード・カードに入れてよい URL にする。だめなら理由を返す */
 export function parsePublicUrl(input: string, purpose: keyof typeof PURPOSES = 'qr'): PublicUrl {
   const { viewers, shorten } = PURPOSES[purpose];
   const text = input.trim();
