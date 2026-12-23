@@ -43,16 +43,18 @@ describe('showTrouble（始められないときの案内）', () => {
   it.each([
     [
       'camera',
-      '直らないときや、LINE などのアプリの中で開いているときは、',
+      '直らないときや、LINE などのアプリの中で開いているときは、リンクをコピーして、Safari や Chrome で開いてください',
       ['開き直す', 'リンクをコピー'],
     ],
     ['noApi', 'リンクをコピーして、Safari や Chrome で開いてください', ['リンクをコピー']],
-    ['noCamera', 'カメラのあるスマホで開いてください', ['リンクをコピー']],
-    ['unsupported', '別のブラウザかスマホで開いてください', ['リンクをコピー']],
+    ['noCamera', 'リンクをコピーして、カメラのあるスマホで開いてください', ['リンクをコピー']],
+    ['unsupported', 'リンクをコピーして、別のブラウザかスマホで開いてください', ['リンクをコピー']],
   ] as const)('%s: 理由・次にすること・ボタンを出す', (kind, hint, buttons) => {
     showTrouble(note(), kind);
-    expect(note().textContent).toContain(REASONS[kind]);
-    expect(note().textContent).toContain(hint);
+    expect([...note().querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      REASONS[kind],
+      hint,
+    ]);
     expect(labels()).toEqual(buttons);
   });
 
@@ -90,6 +92,11 @@ describe('showTrouble（始められないときの案内）', () => {
     await settle();
     expect(writeText.mock.calls).toEqual([[`${window.location.origin}/ar/p1/?shop=2`]]);
     const result = document.querySelector('.trouble [role="status"]');
+    expect(result?.textContent).toBe('リンクをコピーしました');
+    // もう一度押したら、同じ文でも読み上げ・表示が新しくなるよう、いったん消す
+    press('リンクをコピー');
+    expect(result?.textContent).toBe('');
+    await settle();
     expect(result?.textContent).toBe('リンクをコピーしました');
   });
 

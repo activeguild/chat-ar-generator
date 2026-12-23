@@ -68,6 +68,7 @@ export function showTrouble(
     const copy = element('button', { type: 'button', textContent: 'リンクをコピー' });
     copy.addEventListener('click', async () => {
       const url = window.location.href;
+      copied.textContent = '';
       copied.textContent = (await copyUrl(url))
         ? 'リンクをコピーしました'
         : `このリンクをコピーして開いてください: ${url}`;
