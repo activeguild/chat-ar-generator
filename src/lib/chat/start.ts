@@ -58,17 +58,19 @@ export function copyNotice(note: string): string {
  * notice は、元のページと変わる所の知らせ（copyNotice。無ければ空文字）
  */
 export function copyMessage(config: ArConfig, version: number, notice = ''): string {
-  const changed = notice === '' ? '' : `${notice}同じ内容だとは言わず、この違いも伝えてください。`;
-  const begin =
-    version > 1
-      ? `${COPY_START} を元に新しい AR を作り始め、そのあと編集画面で自分で直しました。`
-      : `${COPY_START}「${config.title}」を元に、新しい AR を作り始めました。`;
+  const edited = version > 1;
+  const begin = edited
+    ? `${COPY_START} を元に新しい AR を作り始め、そのあと編集画面で自分で直しました。`
+    : `${COPY_START}「${config.title}」を元に、新しい AR を作り始めました。`;
   const tool = isImageTracking(config) ? SET_IMAGE_TRACKING_CONFIG : SET_AR_CONFIG;
+  let ready = '同じ内容の AR ができていることを 1 文で伝え';
+  if (edited) ready = '新しい AR ができていることを 1 文で伝え';
+  if (notice !== '') ready = '新しい AR ができていることと、元の AR から変わった所を短く伝え';
   return (
-    `${begin}前の AR はそのまま残っています。新しい AR には同じ設定と素材を写し、書き出しは済んでいて（バージョン ${version}）、ユーザーの画面のプレビューに出ています。\n` +
+    `${begin}前の AR はそのまま残っています。前の AR の設定と素材を写し、書き出しは済んでいて（バージョン ${version}）、ユーザーの画面のプレビューに出ています。\n` +
     `いまの設定:\n${JSON.stringify(config)}\n` +
-    `${changed}この中身はユーザーが前に作ったものなので、変えたいと言われた所だけを変えてください。最初のまとめた 4 問とプリセットの提案はせず、次のように進めてください。\n` +
-    '1. 同じ内容の AR ができていることを 1 文で伝え、ask_user の questions で次の 3 問をまとめて聞く: 見出し「使う場面」（今度はどこで・だれに見せるか）、見出し「変える言葉」（店名・商品名・日付など、前と変わる言葉。選択肢は出さず自由記述だけにする）、見出し「変えたい所」（色・雰囲気、置く物、画像、機能、このままでよい、など。複数選択）\n' +
+    `${notice === '' ? '' : `${notice}\n`}この中身はユーザーが前に作ったものなので、変えたいと言われた所だけを変えてください。最初のまとめた 4 問とプリセットの提案はせず、次のように進めてください。\n` +
+    `1. ${ready}、ask_user の questions で次の 3 問をまとめて聞く: 見出し「使う場面」（今度はどこで・だれに見せるか）、見出し「変える言葉」（店名・商品名・日付など、前と変わる言葉。選択肢は出さず自由記述だけにする）、見出し「変えたい所」（色・雰囲気、置く物、画像、機能、このままでよい、など。複数選択）\n` +
     `2. 答えに合わせて ${tool} で書き出し直し、ask_user で「これでよいか・どこを変えたいか」を確認する。変えたいと言われていない所は、いまの設定のまま書く。空欄の質問は「お任せ」なので、いまの設定を残す\n` +
     'まったく違うものを作りたいと言われたら、「進め方（共通）」の 1 から始め直してかまいません。'
   );
@@ -86,8 +88,13 @@ function beganWith(timeline: ProjectRecord['timeline'], bubble: RegExp): boolean
 export function startMessage({ config, publishedVersion, timeline }: Published): string {
   if (config === null) return START_MESSAGE;
   if (!beganWith(timeline, COPY_BUBBLE)) return exampleMessage(config, publishedVersion);
-  const notice = timeline.find((t) => t.kind === 'notice' && t.text.startsWith(COPY_NOTICE_START));
-  return copyMessage(config, publishedVersion, notice?.kind === 'notice' ? notice.text : '');
+  const [, second] = timeline;
+  // 編集画面で直した後は、知らせの内容（替わった背景など）がいまの設定と合うとは限らないので渡さない
+  const noticed =
+    publishedVersion === 1 &&
+    second?.kind === 'notice' &&
+    second.text.startsWith(COPY_NOTICE_START);
+  return copyMessage(config, publishedVersion, noticed ? second.text : '');
 }
 
 /**

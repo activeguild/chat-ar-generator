@@ -97,6 +97,7 @@ describe('前に作った AR を元に始めたときの文', () => {
     for (const label of ['使う場面', '変える言葉', '変えたい所']) {
       expect(text).toContain(`見出し「${label}」`);
     }
+    expect(text).toContain('1. 同じ内容の AR ができていることを 1 文で伝え');
     expect(text).not.toContain('用途別の例');
     expect(text).not.toContain('編集画面で');
   });
@@ -113,6 +114,8 @@ describe('前に作った AR を元に始めたときの文', () => {
     expect(text).toContain('そのあと編集画面で自分で直しました');
     expect(text).toContain('書き出しは済んでいて（バージョン 2）');
     expect(text).not.toContain('AR「山田カフェ」');
+    expect(text).toContain('1. 新しい AR ができていることを 1 文で伝え');
+    expect(text).not.toContain('同じ内容');
   });
 
   it('開始の依頼より先に別の送信が来たら、写しの文を前に付ける', () => {
@@ -141,7 +144,11 @@ describe('前に作った AR を元に始めたときの文', () => {
     };
     const text = startMessage(record);
     expect(text).toBe(copyMessage(config, 1, notice));
-    expect(text).toContain(`${notice}同じ内容だとは言わず、この違いも伝えてください。`);
+    expect(text).toContain(`${notice}\n`);
+    expect(text).toContain('1. 新しい AR ができていることと、元の AR から変わった所を短く伝え');
+    expect(text).not.toContain('同じ内容');
+    // 伝わる前に手で直していたら、知らせの内容がいまの設定と合うとは限らないので渡さない
+    expect(startMessage({ ...record, publishedVersion: 2 })).toBe(copyMessage(config, 2));
     // 画像を送った知らせは、替わった所として伝えない
     const uploaded = [...fromCopy, { kind: 'notice' as const, text: '画像を送りました' }];
     expect(startMessage({ ...record, timeline: uploaded })).toBe(copyMessage(config, 1));

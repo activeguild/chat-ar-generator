@@ -246,7 +246,7 @@ describe('projectService', () => {
       expect(copied.value.awaitingStart).toBe(true);
       await service.send(copied.value.id, { kind: 'start' });
       expect(JSON.stringify(createMessage.mock.calls[0]?.[0].messages)).toContain(
-        '同じ内容だとは言わず、この違いも伝えてください',
+        '元の AR から変わった所を短く伝え',
       );
     });
 
