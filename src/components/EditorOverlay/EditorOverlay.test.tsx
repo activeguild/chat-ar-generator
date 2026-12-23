@@ -476,6 +476,24 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('LP の見た目のセットは続けて押しても 1 回ずつ戻り、同じセットを押し直しても戻す回数は増えない', async () => {
+    stubMatchMedia(true);
+    clock();
+    setup();
+    const theme = (name: string) => screen.getByRole('button', { name });
+    const textColor = () => screen.getByLabelText('文字の色');
+    await userEvent.click(theme('海'));
+    await userEvent.click(theme('森'));
+    await userEvent.click(theme('森'));
+    expect(textColor()).toHaveValue('#1F2C20');
+    await userEvent.click(undo());
+    expect(textColor()).toHaveValue('#042534');
+    expect(theme('海')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(textColor()).toHaveValue(editConfig.lp.textColor);
+    expect(undo()).toBeDisabled();
+  });
+
   it('打ちかけの色の誤りは、配色を選ぶと消えて確定できる', async () => {
     stubMatchMedia(true);
     const [first, ...rest] = editConfig.objects;

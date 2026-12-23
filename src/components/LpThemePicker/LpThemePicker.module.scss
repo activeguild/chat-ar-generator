@@ -1,0 +1,86 @@
+@use "../../styles/variables" as *;
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(rem(112px), 1fr));
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme {
+  display: flex;
+  gap: rem($spacing-xs);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: rem(44px);
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font-size: rem($font-size-sm);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: $color-primary;
+  }
+
+  // 既定の枠は黒く、暗いセットの縁に溶け込む。選んだ印の外側に離して出す
+  &:focus-visible {
+    outline: 2px solid $color-black;
+    outline-offset: 4px;
+  }
+
+  // セットの色と紛れないよう、選んだ印は白い隙間をあけた外側の枠で出す
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    box-shadow:
+      0 0 0 2px $color-white,
+      0 0 0 4px $color-primary;
+  }
+}
+
+// 書体は生成ページの LP（runtime/ar360.css の .lp-font-*）と同じ
+.gothic {
+  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+}
+
+.mincho {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+}
+
+.rounded {
+  font-family:
+    "Hiragino Maru Gothic ProN",
+    "Zen Maru Gothic",
+    "M PLUS Rounded 1c",
+    "Hiragino Sans",
+    sans-serif;
+}
+
+// ボタンの見本。角の形は選んだセットに合わせる
+.sample {
+  flex-shrink: 0;
+  width: rem(28px);
+  height: rem($spacing-lg);
+}
+
+.sample.rounded {
+  border-radius: rem($spacing-xs);
+}
+
+.sample.pill {
+  border-radius: rem($spacing-lg);
+}
+
+.sample.square {
+  border-radius: 0;
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}

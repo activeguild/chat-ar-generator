@@ -301,6 +301,43 @@ describe('LpInspector', () => {
     ).toEqual(['四角', '角丸', '丸']);
   });
 
+  it('見た目のセット: 部品を選んでいないときだけ、全体の見た目の上に出し、押すと下の欄も変わる', async () => {
+    render(<Harness />);
+    const themes = screen.getByRole('group', { name: '見た目のセット' });
+    const look = screen.getByRole('group', { name: '全体の見た目' });
+    expect(themes.nextElementSibling).toBe(look);
+    fireEvent.change(within(look).getByLabelText('文字の色'), { target: { value: '#FF' } });
+    expect(within(look).getByLabelText('文字の色')).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.click(within(themes).getByRole('button', { name: '海' }));
+    expect(within(look).getByLabelText('文字の色')).toHaveValue('#042534');
+    expect(within(look).getByLabelText('文字の色')).not.toHaveAttribute('aria-invalid', 'true');
+    expect(within(look).getByLabelText('ボタンの角')).toHaveValue('rounded');
+    expect(within(themes).getByRole('button', { pressed: true })).toHaveTextContent('海');
+    await userEvent.selectOptions(within(look).getByLabelText('書体'), 'mincho');
+    expect(within(themes).queryByRole('button', { pressed: true })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^見出し/ }));
+    expect(screen.queryByRole('group', { name: '見た目のセット' })).toBeNull();
+  });
+
+  it('見た目のセット: 背景の画像を選ぶ前に押すと、画像を待つのをやめる', async () => {
+    render(<Harness uploads={[]} />);
+    const look = screen.getByRole('group', { name: '全体の見た目' });
+    await userEvent.selectOptions(within(look).getByLabelText('背景'), 'image');
+    expect(within(look).getByText('背景の画像')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '夜空' }));
+    expect(within(look).queryByText('背景の画像')).toBeNull();
+    expect(within(look).getByLabelText('背景')).toHaveValue('gradient');
+    expect(latest.lp.background).toEqual({ type: 'gradient', from: '#0B1030', to: '#2A2F6B' });
+    // いまと同じセットを押し直しても（設定は変わらない）、待つのはやめる
+    const before = latest;
+    await userEvent.selectOptions(within(look).getByLabelText('背景'), 'image');
+    expect(within(look).getByText('背景の画像')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '夜空' }));
+    expect(within(look).queryByText('背景の画像')).toBeNull();
+    expect(within(look).getByLabelText('背景')).toHaveValue('gradient');
+    expect(latest).toBe(before);
+  });
+
   it('背景: 画像トラッキングでは、ぼかしを「かざす画像をぼかす」と呼ぶ', async () => {
     render(<Harness initial={itConfig} uploads={[]} />);
     const kind = within(screen.getByRole('group', { name: '全体の見た目' })).getByLabelText('背景');
