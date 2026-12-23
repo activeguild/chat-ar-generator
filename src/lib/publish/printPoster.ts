@@ -44,7 +44,7 @@ const NO_LINE_END = /[\p{Ps}\p{Pi}]$/u;
 // 前の語にだけ付く助詞・語尾。「この」「お」など、次の語に付くひらがなは入れない
 const PARTICLE =
   /^(を|に|の|が|は|へ|と|で|も|や|ね|よ|て|た|から|まで|より|です|ます|でした|ました)$/;
-const SENTENCE_BREAK = /[\s、。，．！？!?]$/u;
+const SENTENCE_BREAK = /[、。，．！？!?]$/u;
 const ONE_KATAKANA = /^\p{Script=Katakana}$/u;
 const KATAKANA_END = /[\p{Script=Katakana}ー]$/u;
 

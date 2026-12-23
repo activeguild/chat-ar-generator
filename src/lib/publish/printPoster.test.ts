@@ -93,7 +93,12 @@ describe('splitWords', () => {
 
   it('次の語に付く「この」「お」は、前の語につながない', () => {
     expect(splitWords('ようこそこの夏').some((word) => /.この$/.test(word))).toBe(false);
-    expect(splitWords('動物園の人気者がお出迎え').some((word) => word.endsWith('お'))).toBe(false);
+    expect(splitWords('動物園の人気者がお出迎え').some((word) => /.お$/.test(word))).toBe(false);
+  });
+
+  it('英字と空白の後の助詞も、行の頭に残さない', () => {
+    expect(splitWords('水族館で AR を楽しもう')).not.toContain('を');
+    expect(splitWords('目の前に AR が現れます')).not.toContain('が');
   });
 
   it('文の切れ目の後は、短いひらがなでも分ける', () => {
