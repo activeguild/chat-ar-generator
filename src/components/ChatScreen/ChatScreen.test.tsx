@@ -1946,4 +1946,92 @@ describe('ChatScreen', () => {
       expect(screen.getByRole('button', { name: '3D を編集' })).toBeDisabled();
     });
   });
+
+  describe('次に頼めること', () => {
+    const done = (overrides: Partial<ProjectView> = {}) =>
+      project({
+        config: editConfig,
+        publishedVersion: 1,
+        timeline: [{ kind: 'assistant', text: '完成です' }],
+        ...overrides,
+      });
+    const region = () => screen.queryByRole('region', { name: '次に頼めること' });
+    const composer = () => screen.getByLabelText<HTMLTextAreaElement>('メッセージ');
+    const open = async (view: ProjectView) => {
+      vi.mocked(fetchProject).mockResolvedValue(view);
+      const rendered = render(<ChatScreen projectId="p1" />);
+      await screen.findByText('完成です');
+      return rendered;
+    };
+
+    it('書き出した設定でまだ使っていないものを出す', async () => {
+      await open(done());
+      const list = within(region() as HTMLElement).getByRole('list');
+      expect(
+        within(list)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual([
+        'ロゴを入れる',
+        '記念写真を撮れるようにする',
+        '見つけるゲームにする',
+        '友だちに送るボタンを付ける',
+      ]);
+    });
+
+    it('押すと文が入力欄に入って続きを打て、送信はしない。別の案を押すと置き換わる', async () => {
+      await open(done());
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      expect(composer()).toHaveValue('開始画面に、お店や会社のロゴを入れたいです。');
+      expect(composer()).toHaveFocus();
+      expect(composer().selectionStart).toBe(composer().value.length);
+      await userEvent.click(screen.getByRole('button', { name: '見つけるゲームにする' }));
+      expect(composer()).toHaveValue('置いた物を見つけて遊べるゲームにしてください。');
+      await userEvent.keyboard('5 つで');
+      expect(composer()).toHaveValue('置いた物を見つけて遊べるゲームにしてください。5 つで');
+      expect(region()).toBeNull();
+      expect(sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('入れた文を送れて、付いた機能は次の案に替わる', async () => {
+      await open(done());
+      vi.mocked(sendMessage).mockResolvedValue(
+        done({
+          publishedVersion: 2,
+          config: { ...editConfig, ui: { ...editConfig.ui, photo: 'bottom' } },
+        }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: '記念写真を撮れるようにする' }));
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+        kind: 'text',
+        text: '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
+      });
+      expect(await screen.findByRole('button', { name: '写真に文字を入れる' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '記念写真を撮れるようにする' })).toBeNull();
+      expect(composer()).toHaveValue('');
+    });
+
+    it('自分で書いた文がある間は出さず、消すとまた出す', async () => {
+      await open(done());
+      await userEvent.type(composer(), '背景を');
+      expect(region()).toBeNull();
+      expect(composer()).toHaveValue('背景を');
+      await userEvent.clear(composer());
+      expect(region()).toBeInTheDocument();
+      await userEvent.type(composer(), ' ');
+      expect(region()).toBeInTheDocument();
+    });
+
+    it.each<[string, Partial<ProjectView>]>([
+      ['書き出し前', { config: null, publishedVersion: 0 }],
+      ['質問に回答待ち', { pendingQuestion: question }],
+      ['返答待ち', { waiting: true }],
+      ['再送が出ている', { needsRetry: true }],
+      ['続けられない', { blockedReason: '別の経路で作ったプロジェクトです' }],
+    ])('%s のときは出さない', async (_, overrides) => {
+      await open(done(overrides));
+      expect(region()).toBeNull();
+    });
+  });
 });

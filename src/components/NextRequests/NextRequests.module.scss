@@ -1,0 +1,67 @@
+@use "../../styles/variables" as *;
+
+.requests {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+}
+
+.head {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.heading {
+  margin: 0;
+  font-size: rem($font-size-sm);
+  font-weight: $font-weight-bold;
+}
+
+.lead {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request,
+.more {
+  color: $color-black;
+  font-family: inherit;
+  font-size: rem($font-size-sm);
+  cursor: pointer;
+}
+
+.request {
+  padding: rem($spacing-xs) rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  text-align: left;
+}
+
+.more {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  text-decoration: underline;
+}
+
+// タッチ端末ではタップの後に hover の色が残るため、hover できる端末だけに付ける
+@media (hover: hover) {
+  .request:hover {
+    border-color: $color-primary;
+    background: $color-gray-100;
+  }
+}
