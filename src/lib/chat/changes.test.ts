@@ -461,6 +461,41 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual(['部品の場所（2 個）', '部品の大きさ（1 個）']);
   });
 
+  it('同じ形が 2 つあって並びがずれても、大きさだけを変えたなら「場所」は出さない', () => {
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
+    const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF', y: 3 };
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const [left, right] = [
+      { ...star, x: -2 },
+      { ...star, x: 2 },
+    ];
+    expect(
+      changeSummary(
+        parts(text, left, right),
+        parts({ ...left, size: 0.8 }, { ...right, size: 0.8 }, card),
+      ),
+    ).toEqual(['部品の種類（1 個）', '部品の大きさ（2 個）']);
+  });
+
+  it('置き場所を変えずに 2 つの部品の中身を入れ替えたら、「場所」は出さない', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const white = { ...card, x: -2, color: '#FFFFFF', textColor: '#000000' };
+    const blue = { ...card, x: 2, size: 0.8, color: '#0000FF', textColor: '#FFFFFF' };
+    const swapped = [
+      { ...white, heading: '新 1', text: '文 1', color: '#0000FF', textColor: '#FFFFFF' },
+      { ...blue, heading: '新 2', text: '文 2', color: '#FFFFFF', textColor: '#000000' },
+    ];
+    expect(changeSummary(parts(white, blue), parts(...swapped))).toEqual([
+      '部品の色（2 個）',
+      '部品の文（2 個）',
+    ]);
+    // 書く順番も入れ替わったとき
+    expect(changeSummary(parts(white, blue), parts(...swapped.toReversed()))).toEqual([
+      '部品の色（2 個）',
+      '部品の文（2 個）',
+    ]);
+  });
+
   it('3D の形の傾きは、見た目に出ないので数えない', () => {
     const shape = { type: 'shape', shape: 'box', color: '#FFFFFF', spin: false, ...place };
     expect(changeSummary(withPart(shape), withPart({ ...shape, tilt: 90 }))).toEqual([]);
