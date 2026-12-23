@@ -489,27 +489,55 @@ describe('changeSummary（画像トラッキング）', () => {
     const big = corners.map((part) => ({ ...part, size: 0.8 }));
     expect(changeSummary(parts(corners), parts(big))).toEqual(['部品の大きさ（4 個）']);
     const [first, ...rest] = big as [object, ...object[]];
-    expect(changeSummary(parts(corners), parts([...rest, first]))).toEqual(['部品の設定（4 個）']);
+    expect(changeSummary(parts(corners), parts([...rest, first]))).toEqual([
+      '部品の大きさ（4 個）',
+    ]);
+  });
+
+  it('先頭の部品を別の種類にしても、後ろの部品は細かく出す', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const text = (value: string, x: number) => ({
+      ...place,
+      type: 'text',
+      text: value,
+      color: '#FFFFFF',
+      x,
+    });
+    expect(
+      changeSummary(
+        parts(text('A', -3), text('B', 0), text('C', 3)),
+        parts({ ...card, x: -3 }, { ...text('B', 0), color: '#FF0000' }, text('C', 3)),
+      ),
+    ).toEqual(['部品の種類（1 個）', '部品の色（1 個）']);
+  });
+
+  it('同じ種類の部品が多く、書く順番がずれていても、変えた項目だけを出す', () => {
+    const cards = Array.from({ length: 12 }, (_, i) => ({
+      ...card,
+      heading: `見出し ${i}`,
+      text: `文 ${i}`,
+      x: i * 3,
+    }));
+    const [first, ...rest] = cards.map((part) => ({ ...part, size: 0.8 })) as [object, ...object[]];
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false, x: 60 };
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    expect(
+      changeSummary(parts(...cards, star), parts(...rest, first, { ...star, color: '#FF0000' })),
+    ).toEqual(['部品の色（1 個）', '部品の大きさ（12 個）']);
   });
 
   it('対応を決められない部品があっても、対応の確かな部品は細かく出し、「部品の順番」も出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };
-    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
     const [left, right] = [
-      { ...star, x: 5 },
-      { ...star, x: 9 },
+      { ...place, type: 'link', label: '左', url: 'https://example.com', x: 5 },
+      { ...place, type: 'link', label: '右', url: 'https://example.com', x: 9 },
     ];
     const red = { color: '#FF0000' };
     expect(
       changeSummary(
         parts(text, card, left, right),
-        parts(
-          { ...card, ...red },
-          { ...text, ...red },
-          { ...right, size: 0.8 },
-          { ...left, size: 0.8 },
-        ),
+        parts({ ...card, ...red }, { ...text, ...red }, { ...right, x: 5 }, { ...left, x: 9 }),
       ),
     ).toEqual(['部品の色（2 個）', '部品の設定（2 個）', '部品の順番']);
   });
@@ -530,7 +558,7 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual(['部品の種類（1 個）', '部品の大きさ（2 個）']);
   });
 
-  it('どの部品がどれに当たるか決められないときは、細かく出さず「部品の設定」とだけ出す', () => {
+  it('書く順番が変わっても、中身が同じ部品どうしを比べる', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const [a, b, c] = ['A', 'B', 'C'].map((name, i) => ({
       ...card,
@@ -540,12 +568,13 @@ describe('changeSummary（画像トラッキング）', () => {
     })) as [object, object, object];
     // 場所を入れ替えて、書く順番も新しい場所の順に直した
     expect(changeSummary(parts(a, b), parts({ ...b, x: 0 }, { ...a, x: 3 }))).toEqual([
-      '部品の設定（2 個）',
+      '部品の場所（2 個）',
     ]);
     // A をやめて B と C を詰め、最後に新しいカードを足した
     const added = { ...card, heading: '新', text: '新しい文', x: 6 };
     expect(changeSummary(parts(a, b, c), parts({ ...b, x: 0 }, { ...c, x: 3 }, added))).toEqual([
-      '部品の設定（3 個）',
+      '部品の文（1 個）',
+      '部品の場所（3 個）',
     ]);
   });
 
@@ -580,15 +609,15 @@ describe('changeSummary（画像トラッキング）', () => {
         parts({ ...star, x: -2 }, { ...star, x: 2 }),
         parts({ ...star, x: 2, size: 0.8 }, { ...star, x: -2, size: 0.8 }),
       ),
-    ).toEqual(['部品の設定（2 個）']);
+    ).toEqual(['部品の大きさ（2 個）']);
   });
 
   it('対応を決められない部品があっても、数が変わっても、確かに入れ替わった「部品の順番」は出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };
     const [a, b] = [
-      { ...card, heading: 'A', text: 'A の文', x: 3 },
-      { ...card, heading: 'B', text: 'B の文', x: 6 },
+      { ...card, text: 'A の文', x: 3 },
+      { ...card, text: 'B の文', x: 6 },
     ];
     const front = { ...text, text: 'い' };
     expect(

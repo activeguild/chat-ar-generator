@@ -226,9 +226,6 @@ function changedNames(names: Names, from: Fields, to: Fields): string[] {
   return [...new Set(shown.map((key) => names[key] ?? OTHER))].sort();
 }
 
-/** 変わったもののうち、前（from）と後（to）の対応。減った・増えただけのものは片方が無い */
-type Match = { from?: { i: number; item: Fields }; to?: { j: number; item: Fields } };
-
 /** 違う項目の数。場所は 1 回動かすだけで x・y・z が変わるので、合わせて 1 つと数える */
 const differences = (from: Fields, to: Fields) =>
   new Set(differing(from, to).map((key) => (['x', 'y', 'z'].includes(key) ? 'place' : key))).size;
@@ -236,46 +233,86 @@ const differences = (from: Fields, to: Fields) =>
 /** 種類が違う・片方が無い組の違いの数。項目の数より多くして、同じ種類どうしの組を優先する */
 const UNRELATED = 1000;
 
+const at = (table: number[][], row: number, column: number) =>
+  (table[row] as number[])[column] as number;
+
 /**
- * 別の組み方でも違う項目の数が同じか少なくなり、出る名前も変わるもの。
- * 組み替えは輪になる（A が B の、B が C の、C が A の相手を取る）ので、違いが増えずに 1 周できる道を最短路で探す
+ * 違いの合計がいちばん少なくなる組み方。[前の番号] が後の番号。合計が同じなら、書いた順に近いほうを選ぶ。
+ * 前を 1 つずつ足し、そのたびに、相手を譲り合う道（足したものが B の相手を取り、B は空いた相手へ移るなど）の
+ * うち、いちばん違いの増えないものを選ぶ
  */
-function doubtful(names: Names, matches: Match[]): Set<Match> {
-  const cells = matches.map(({ from }) =>
-    matches.map(({ to }) => {
-      if (!from || !to || from.item.type !== to.item.type) return { cost: UNRELATED, shown: '' };
-      const shown = changedNames(names, from.item, to.item).join();
-      return { cost: differences(from.item, to.item), shown };
-    }),
-  );
-  const edges = cells.map((row, a) => {
-    const own = row[a] as { cost: number; shown: string };
-    return row.map(({ cost, shown }) => ({ extra: cost - own.cost, renames: shown !== own.shown }));
-  });
-  const paths = edges.map((row) => row.map(({ extra }) => extra));
-  for (const via of paths.keys()) {
-    const onward = [...(paths[via] as number[])];
-    for (const row of paths) {
-      const toVia = row[via] as number;
-      row.forEach((extra, b) => {
-        row[b] = Math.min(extra, toVia + (onward[b] as number));
-      });
+function cheapestMatching(costs: number[][]): number[] {
+  // 書いた順からのずれは、全部を足しても違い 1 つより小さい重みにする
+  const cost = (row: number, column: number) => at(costs, row, column) + (row - column) ** 2 * 1e-7;
+  const owners = new Map<number, number>();
+  for (const added of costs.keys()) {
+    const routes = [...costs.keys()].map((column) => ({
+      sum: cost(added, column),
+      path: [column],
+    }));
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (const [taken, owner] of owners) {
+        const { sum, path } = routes[taken] as (typeof routes)[number];
+        for (const [column, route] of routes.entries()) {
+          const next = sum - cost(owner, taken) + cost(owner, column);
+          // 小数の誤差だけの差で回り続けないようにする
+          if (next < route.sum - 1e-9) {
+            routes[column] = { sum: next, path: [...path, column] };
+            improved = true;
+          }
+        }
+      }
+    }
+    const free = routes.filter((_, column) => !owners.has(column));
+    const { path } = free.reduce((a, b) => (b.sum < a.sum ? b : a));
+    let mover = added;
+    for (const column of path) {
+      const displaced = owners.get(column);
+      owners.set(column, mover);
+      mover = displaced ?? mover;
     }
   }
-  const path = (a: number, b: number) => (paths[a] as number[])[b] as number;
-  const loops = edges.flatMap((row, a) =>
-    row.flatMap(({ extra, renames }, b) =>
-      renames && extra + path(b, a) <= 0 ? [{ a, b, extra }] : [],
+  return [...owners].sort(([, a], [, b]) => a - b).map(([column]) => column);
+}
+
+/**
+ * 違いの合計が同じになる別の組み方で、出る名前が変わるもの。
+ * 組み替えは輪になる（A が B の、B が C の、C が A の相手を取る）ので、違いが増えずに 1 周できる道を最短路で探す
+ */
+function doubtful(costs: number[][], shown: string[][], matching: number[]): Set<number> {
+  const rows = [...matching.keys()];
+  const nameOf = (row: number, column: number) => (shown[row] as string[])[column];
+  // [a][b] は、a が b の相手を取ったときに増える違いの数。いちばん少ない組み方からなので、1 周しても減らない
+  const extra = rows.map((a) =>
+    matching.map((column) => at(costs, a, column) - at(costs, a, matching[a] as number)),
+  );
+  const paths = rows.reduce(
+    (now, via) =>
+      now.map((row, a) =>
+        row.map((length, b) => Math.min(length, at(now, a, via) + at(now, via, b))),
+      ),
+    extra,
+  );
+  const loops = rows.flatMap((a) =>
+    matching.flatMap((column, b) =>
+      nameOf(a, column) !== nameOf(a, matching[a] as number) &&
+      at(extra, a, b) + at(paths, b, a) === 0
+        ? [{ a, b }]
+        : [],
     ),
   );
   return new Set(
-    matches.filter((_, x) => loops.some(({ a, b, extra }) => extra + path(b, x) + path(x, a) <= 0)),
+    rows.filter((x) =>
+      loops.some(({ a, b }) => at(extra, a, b) + at(paths, b, x) + at(paths, x, a) === 0),
+    ),
   );
 }
 
 /**
- * 変わったものを、書いた順に同じ種類どうしで組にする。どれがどれに当たるかは設定に書かれていないので、
- * ほかの組み方もあり得るもの（書く順番も変わったときなど）は決めつけず、doubt に数だけを入れる
+ * 変わったものを、違いの合計がいちばん少なくなるように組にする。どれがどれに当たるかは設定に書かれていないので、
+ * 同じくらいあり得る別の組み方で答えが変わるものは決めつけず、doubt に数だけを入れる
  */
 function changedPairs(
   names: Names,
@@ -284,24 +321,28 @@ function changedPairs(
   identical: Pair[],
 ): { sure: Pair[]; doubt: number } {
   const used = { i: new Set(identical.map(({ i }) => i)), j: new Set(identical.map(({ j }) => j)) };
+  const from = before.flatMap((item, i) => (used.i.has(i) ? [] : [{ i, item }]));
   const to = after.flatMap((item, j) => (used.j.has(j) ? [] : [{ j, item }]));
-  const matches: Match[] = before
-    .flatMap((item, i) => (used.i.has(i) ? [] : [{ i, item }]))
-    .map((from) => {
-      const index = to.findIndex(({ item }) => item.type === from.item.type);
-      return index < 0
-        ? { from }
-        : { from, to: to.splice(index, 1)[0] as { j: number; item: Fields } };
-    });
-  // 種類の違うものどうしは「種類」としか出さないので、どう組んでも同じ
-  for (const match of matches) match.to ??= to.shift();
-  matches.push(...to.map((rest) => ({ to: rest })));
-  const doubts = doubtful(names, matches);
-  const sure = matches.flatMap((match) => {
-    const { from, to } = match;
-    return from && to && !doubts.has(match)
-      ? [{ i: from.i, j: to.j, from: from.item, to: to.item }]
-      : [];
+  // 数が違うときは、足りない側の番号を「相手が無い」とみなす
+  const size = [...Array(Math.max(from.length, to.length)).keys()];
+  const cells = size.map((row) =>
+    size.map((column) => {
+      const [a, b] = [from[row], to[column]];
+      if (!a || !b || a.item.type !== b.item.type) return { cost: UNRELATED, shown: '' };
+      const shown = changedNames(names, a.item, b.item).join();
+      return { cost: differences(a.item, b.item), shown };
+    }),
+  );
+  const costs = cells.map((row) => row.map(({ cost }) => cost));
+  const matching = cheapestMatching(costs);
+  const doubts = doubtful(
+    costs,
+    cells.map((row) => row.map(({ shown }) => shown)),
+    matching,
+  );
+  const sure = matching.flatMap((column, row) => {
+    const [a, b] = [from[row], to[column]];
+    return a && b && !doubts.has(row) ? [{ i: a.i, j: b.j, from: a.item, to: b.item }] : [];
   });
   return { sure, doubt: doubts.size };
 }
