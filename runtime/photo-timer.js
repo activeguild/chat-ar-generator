@@ -9,6 +9,8 @@ function ignoreHeldEnter(e) {
 
 /** 写真のプレビューが開いてからこの時間（ms）は、保存・閉じるを操作できなくする */
 const HOLD = 600;
+/** 触れている指を待つ上限（ms）。離した知らせが届かない端末でも、キーボード・読み上げソフトで閉じられるようにする */
+const HOLD_MAX = 5000;
 
 /**
  * row = プレビューのボタンの列。返す関数を、プレビューを開いたときに呼ぶ。
@@ -19,14 +21,19 @@ const HOLD = 600;
 export function bindPhotoButtons(row, onReady) {
   const touching = new Set();
   let timer = 0;
+  let limit = 0;
+
+  function release() {
+    clearTimeout(timer);
+    clearTimeout(limit);
+    row.inert = false;
+    onReady();
+  }
 
   function wait() {
     clearTimeout(timer);
     if (touching.size > 0) return;
-    timer = setTimeout(() => {
-      row.inert = false;
-      onReady();
-    }, HOLD);
+    timer = setTimeout(release, HOLD);
   }
 
   window.addEventListener(
@@ -39,7 +46,8 @@ export function bindPhotoButtons(row, onReady) {
     },
     true,
   );
-  for (const type of ['pointerup', 'pointercancel']) {
+  // 端末が操作を取り上げると、lostpointercapture だけが届くことがある
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     window.addEventListener(
       type,
       (e) => {
@@ -52,6 +60,7 @@ export function bindPhotoButtons(row, onReady) {
   row.addEventListener('keydown', ignoreHeldEnter);
   return () => {
     row.inert = true;
+    limit = setTimeout(release, HOLD_MAX);
     wait();
   };
 }

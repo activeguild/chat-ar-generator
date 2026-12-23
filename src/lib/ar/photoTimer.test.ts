@@ -199,7 +199,7 @@ describe('bindPhotoButtons（写真のプレビューが開いた直後の操作
     document.body.dispatchEvent(event);
   }
 
-  it.each(['pointerup', 'pointercancel'])(
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
     '触れている間は戻さず、離してから 0.6 秒で戻す（%s。スマホのクリックは離した所に届くため）',
     (release) => {
       hold();
@@ -226,6 +226,28 @@ describe('bindPhotoButtons（写真のプレビューが開いた直後の操作
     pointer('pointerup', 2, false);
     vi.advanceTimersByTime(600);
     expect(get('row').inert).toBe(false);
+  });
+
+  it('離した知らせが届かないままでも、開いてから 5 秒で戻す（キーボード・読み上げでも閉じられるように）', () => {
+    pointer('pointerdown');
+    hold();
+    vi.advanceTimersByTime(4999);
+    expect(get('row').inert).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(get('row').inert).toBe(false);
+    expect(ready).toHaveBeenCalledTimes(1);
+  });
+
+  it('5 秒の間際に触れても、5 秒を超えて待たず、1 回だけ知らせる', () => {
+    hold();
+    vi.advanceTimersByTime(500);
+    pointer('pointerdown');
+    vi.advanceTimersByTime(4300);
+    pointer('pointerup');
+    vi.advanceTimersByTime(200);
+    expect(get('row').inert).toBe(false);
+    vi.advanceTimersByTime(5000);
+    expect(ready).toHaveBeenCalledTimes(1);
   });
 
   it('離した知らせが届かなかった指があっても、次に触れて離せば戻る', () => {
