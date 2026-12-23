@@ -424,12 +424,30 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
       'snd',
       'reset',
       'photo',
+      'photoTimer',
     ]);
     expect(bottom.getElementById('photo')?.textContent).toBe('撮影');
     expect(bottom.getElementById('photo')?.getAttribute('type')).toBe('button');
     const top = render(ui({ photo: 'top' }));
-    expect(ids(top.querySelector('.hud-top'))).toEqual(['tape', 'count', 'photo']);
+    expect(ids(top.querySelector('.hud-top'))).toEqual(['tape', 'count', 'photo', 'photoTimer']);
     expect(ids(top.querySelector('.hud-bottom'))).not.toContain('photo');
+  });
+
+  it('撮影とタイマーを 1 つにまとめ、残りの秒数を出す所を空で置く（photo-timer.md）', () => {
+    const doc = render(ui({ photo: 'bottom' }));
+    const group = doc.querySelector('.shoot');
+    expect(group?.getAttribute('role')).toBe('group');
+    expect(group?.getAttribute('aria-label')).toBe('撮影');
+    expect(Array.from(group?.children ?? []).map((b) => b.textContent)).toEqual([
+      '撮影',
+      'タイマー なし',
+    ]);
+    const count = doc.getElementById('photoCount');
+    expect(count?.textContent).toBe('');
+    expect(count?.getAttribute('role')).toBe('status');
+    const none = render(ui({ photo: 'none' }));
+    expect(none.getElementById('photoTimer')).toBeNull();
+    expect(none.getElementById('photoCount')).toBeNull();
   });
 
   it('写真のプレビューは最初は隠し、「保存・共有」と「閉じる」を持つ', () => {
@@ -465,7 +483,7 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
 
   it('どの機能とも組み合わせられる（機能をすべて OFF にしても出せる）', () => {
     const doc = render({ features: NO_FEATURES, ui: { ...NO_UI, photo: 'top' } });
-    expect(ids(doc.querySelector('.hud-top'))).toEqual(['photo']);
+    expect(ids(doc.querySelector('.hud-top'))).toEqual(['photo', 'photoTimer']);
   });
 });
 
