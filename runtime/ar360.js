@@ -1382,6 +1382,13 @@ export function startAr360(THREE, config) {
     rayAt(x, y);
     // Raycaster は visible を見ないので、まだ登場していない物は先に外す
     const shown = items.filter((o) => o.holder.visible);
+    // 首を振っている物は、振っていない位置で当てる（小さい物を続けて押した 2 回目が、揺れた隙に奥の物に当たらないように）。
+    // 位置は次のフレームで描く前に入れ直される
+    for (const o of shown) {
+      if (o.missT === null) continue;
+      o.body.position.set(0, 0, 0);
+      o.body.updateMatrixWorld();
+    }
     return ray
       .intersectObjects(shown.map((o) => o.mesh))
       .map(({ object, distance }) => ({ index: object.userData.index, distance }));

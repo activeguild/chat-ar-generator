@@ -179,7 +179,7 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).not.toHaveProperty('decoy');
     expect(
       screen.getByText(
-        'はずれがあると、押した物だけが答えになり、見つめても近づいても見つかりません。照準も出ません',
+        'はずれがあると、押した物だけが答えになり、見つめても近づいても見つかりません。照準も出ません。ほかの物の後ろに隠れた物は押せないので、離して置いてください',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(DECOY_ERROR)).toBeNull();
