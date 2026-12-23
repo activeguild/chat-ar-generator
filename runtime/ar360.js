@@ -701,6 +701,14 @@ export function hasWalkedUp(object, viewer, startDist) {
   return d < NEAR_FOUND && d < startDist - APPROACH;
 }
 
+/**
+ * 「歩いて近づく」で、いま見つけたことにするか。順番があるときは、順番が来てから近づいた物だけにする
+ * （前の物を見つけた所が次の物のそばだと、触らないうちに次々と見つかって、順に見てもらえない）
+ */
+export function walkFinds({ near, wasNear, ordered, isNext }) {
+  return near && (!ordered || (isNext && !wasNear));
+}
+
 /** 3D を準備できないとき、LP の開始ボタンの下に理由を出す（docs/specs/ar360-unsupported-device.md） */
 function showUnsupported(button) {
   const guide = document.createElement('p');
@@ -968,6 +976,7 @@ export function startAr360(THREE, config) {
         bounce: 0,
         found: false,
         startDist: place.distance,
+        near: false, // 前のコマで、歩いて近づいた所にいたか
         freq: SCALE[i % SCALE.length],
         nextChime: firstChime(i),
         panner: null,
@@ -2306,10 +2315,13 @@ export function startAr360(THREE, config) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
+        const next = nextItem();
         for (const o of items) {
           if (o.found || !o.holder.visible) continue;
           const at = o.mesh.getWorldPosition(tmpV);
-          if (hasWalkedUp(at, camera.position, o.startDist)) markFound(o);
+          const wasNear = o.near;
+          o.near = hasWalkedUp(at, camera.position, o.startDist);
+          if (walkFinds({ near: o.near, wasNear, ordered, isNext: o === next })) markFound(o);
         }
       }
       updateGaze(dt);

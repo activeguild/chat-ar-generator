@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countText, nextInOrder, orderedLabel } from '../../../runtime/ar360.js';
+import { countText, nextInOrder, orderedLabel, walkFinds } from '../../../runtime/ar360.js';
 import { editConfig } from '../../../test/editConfig';
 import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from './config';
 import { sameConfig } from './editing';
@@ -128,5 +128,17 @@ describe('見つける順番のランタイム（R2・R3・R5）', () => {
   it('見つけた数の文は、次の物があるときだけ 2 行にする', () => {
     expect(countText(1, 3, { labelText: '2. 展示室' })).toBe('見つけた 1 / 3\n次は 2. 展示室');
     expect(countText(3, 3, null)).toBe('見つけた 3 / 3');
+  });
+
+  it('歩いて見つかるのは、順番が来てから近づいた物だけ。順番の前から近くにいた物は見つからない', () => {
+    const finds = (near: boolean, wasNear: boolean, ordered: boolean, isNext: boolean) =>
+      walkFinds({ near, wasNear, ordered, isNext });
+    expect(finds(true, false, true, true)).toBe(true);
+    expect(finds(true, true, true, true)).toBe(false);
+    expect(finds(true, false, true, false)).toBe(false);
+    expect(finds(false, false, true, true)).toBe(false);
+    // 順番の無いゲームは、近くにいれば見つかる
+    expect(finds(true, true, false, false)).toBe(true);
+    expect(finds(false, true, false, false)).toBe(false);
   });
 });
