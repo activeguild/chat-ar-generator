@@ -60,11 +60,32 @@ describe('全部見つけたときの景色の設定（find-game-clear-scene.md 
     expect(keepOmitted(game(), game())).toEqual(game());
   });
 
-  it('見つけるゲームを OFF にした・背景を同じ景色にした書き出しでは引き継がない', () => {
-    for (const next of [game({ findGame: false }), game({}, beach)]) {
-      expect(keepOmitted(toBeach, next)).toEqual(next);
-      expect(keptNotice(toBeach, next)).toBe('');
+  it('背景を別の景色・アップロードした画像に変えても残す', () => {
+    const image: Ar360Config['background'] = { type: 'image', file: 'image-1.jpg' };
+    for (const background of [{ type: 'scene', scene: 'city-night' } as const, image]) {
+      expect(keepOmitted(toBeach, game({}, background)).features.clearScene).toBe('beach-day');
     }
+  });
+
+  it('見つけるゲームを OFF にした書き出しでは引き継がない', () => {
+    const next = game({ findGame: false });
+    expect(keepOmitted(toBeach, next)).toEqual(next);
+    expect(keptNotice(toBeach, next)).toBe('');
+  });
+
+  it('背景を同じ景色にした書き出しでは引き継がず、変わらなくなったことを伝える', () => {
+    const next = game({}, beach);
+    const dropped =
+      '背景が、全部見つけたときの景色（beach-day）と同じになったので、features.clearScene は引き継がず、全部見つけても景色は変わりません。変えるときは features.clearScene に別の景色を書いてください。';
+    expect(keepOmitted(toBeach, next)).toEqual(next);
+    expect(keptNotice(toBeach, next)).toBe(dropped);
+    // ほかに引き継いだものの文にも続ける
+    const named = game({ clearScene: 'beach-day', hideNames: true });
+    expect(keptNotice(named, next)).toMatch(/^features\.hideNames（true）は書かれていなかった/);
+    expect(keptNotice(named, next).endsWith(dropped)).toBe(true);
+    // 自分で「変えない」と書いた・前から変えないなら伝えない
+    expect(keptNotice(toBeach, game({ clearScene: 'none' }, beach))).toBe('');
+    expect(keptNotice(game({ clearScene: 'none' }), next)).toBe('');
   });
 
   it('「設定に無い」と none は、変えていない扱いにする', () => {

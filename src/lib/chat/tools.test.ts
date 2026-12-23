@@ -118,6 +118,7 @@ describe('TOOLS', () => {
     );
     expect(section).toContain('始めは名前が見えないので、何を探すかは LP の文に書く');
     // find-game-clear-scene.md の R9
+    expect(section).toContain('最後まで遊んだごほうびや結末を見せたい体験に向く');
     expect(section).toContain(
       'features.clearScene に景色の id を書くと、全部見つけたときに背景がその景色に変わる',
     );

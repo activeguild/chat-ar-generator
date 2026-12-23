@@ -557,6 +557,14 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   return kept;
 }
 
+/** 背景を同じ景色にしたために引き継がなかった、全部見つけたときの景色を伝える文。黙って消すと、Claude もユーザーも気づけない */
+function droppedClearScene(previous: Ar360Config, next: Ar360Config): string {
+  const { clearScene } = previous.features;
+  if (next.features.clearScene !== undefined || !next.features.findGame) return '';
+  if (!sameAsBackground(next, clearScene)) return '';
+  return `背景が、全部見つけたときの景色（${clearScene}）と同じになったので、features.clearScene は引き継がず、全部見つけても景色は変わりません。変えるときは features.clearScene に別の景色を書いてください。`;
+}
+
 /**
  * keepOmitted で前の値を引き継いだ項目を、Claude に返す文にする（引き継いだものが無ければ空文字）。
  * 伝えないと、演出を消したつもりの Claude が「消しました」と返し、プレビューには残る
@@ -596,13 +604,14 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (clearSceneKept) kept.push(`features.clearScene（${clearScene}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
-  const dropped =
+  const droppedAmbient =
     ambient === undefined &&
     next.features.ambient === undefined &&
     before !== undefined &&
     before.type !== 'none'
       ? `preset を変えたので、書かれていなかった features.ambient（${before.type}）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。`
       : '';
+  const dropped = droppedAmbient + droppedClearScene(previous, next);
   if (kept.length === 0) return dropped;
   const howToRemove = [
     ambientKept

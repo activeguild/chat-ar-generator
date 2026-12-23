@@ -227,6 +227,21 @@ describe('EditorOverlay', () => {
     expect(screen.queryByText('確定する前に直してください')).toBeNull();
   });
 
+  it('3D: 背景を、全部見つけたときの景色と同じにすると、理由を出して確定を押せない（find-game-clear-scene.md の R8）', async () => {
+    stubMatchMedia(true);
+    const features = { ...editConfig.features, findGame: true, clearScene: 'beach-day' as const };
+    const background = { type: 'scene', scene: 'pirate-cave' } as const;
+    setup({ config: { ...editConfig, background, features }, target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '背景' }));
+    await userEvent.click(screen.getByRole('button', { name: '昼の海辺' }));
+    const errors = screen.getByText('確定する前に直してください').parentElement as HTMLElement;
+    expect(errors).toHaveTextContent('背景と同じ景色です');
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '竹林の道' }));
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();
+  });
+
   it('画像トラッキング: LP は画像トラッキングのページで編集する', () => {
     stubMatchMedia(true);
     setup({ config: itConfig, target: 'lp' });
