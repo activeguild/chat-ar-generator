@@ -119,8 +119,11 @@ function Result({ code, localOnly }: { code: string; localOnly: boolean }) {
         rows={5}
         value={code}
         onFocus={(event) => event.currentTarget.select()}
-        // フォーカスがあるまま押すと、ブラウザが選択を外す
-        onClick={(event) => event.currentTarget.select()}
+        // 選んである文字を押すと、ブラウザが click の後に選択を外す。いったん外してから選ぶと残る
+        onClick={(event) => {
+          event.currentTarget.setSelectionRange(0, 0);
+          event.currentTarget.select();
+        }}
       />
       <button type="button" className={styles.copy} onClick={() => void copy(code)}>
         {copyState === 'copied' ? 'コピーしました' : 'コードをコピー'}

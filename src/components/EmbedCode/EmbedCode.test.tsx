@@ -164,8 +164,10 @@ describe('EmbedCode', () => {
     const selected = () => [area.selectionStart, area.selectionEnd];
     expect(selected()).toEqual([0, area.value.length]);
     // フォーカスがあるままもう一度押したとき
-    area.setSelectionRange(3, 3);
+    const reset = vi.spyOn(area, 'setSelectionRange');
     fireEvent.click(area);
     expect(selected()).toEqual([0, area.value.length]);
+    // 選んだままだとブラウザが click の後に選択を外す。jsdom では起きないので、先に外したことを見る
+    expect(reset).toHaveBeenCalledExactlyOnceWith(0, 0);
   });
 });
