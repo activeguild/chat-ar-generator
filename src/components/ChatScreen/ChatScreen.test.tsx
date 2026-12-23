@@ -746,6 +746,71 @@ describe('ChatScreen', () => {
       );
     });
 
+    it('開き直す前に送った依頼を待っている間も「考え中」にし、終わったら知らせる', async () => {
+      vi.mocked(fetchProject)
+        .mockResolvedValueOnce(project({ ...TITLED, waiting: true }))
+        .mockResolvedValue(project(TITLED));
+      render(<ChatScreen projectId="p1" />);
+      await waitFor(() =>
+        expect(document.title).toBe('考え中… 星を見つけよう | chat-ar-generator'),
+      );
+      await waitFor(
+        () => expect(document.title).toBe('● 返答あり 星を見つけよう | chat-ar-generator'),
+        { timeout: POLL_INTERVAL_MS + 1000 },
+      );
+    });
+
+    describe('前の内容に戻す', () => {
+      const versions = [2, 1].map((version) => ({
+        version,
+        savedAt: '2026-12-04T00:00:00.000Z',
+        label: '例から始めます',
+      }));
+      const two = { ...TITLED, config: editConfig, publishedVersion: 2, versions };
+
+      async function restoreFirst() {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        render(<ChatScreen projectId="p1" />);
+        await userEvent.click(await screen.findByText('前の内容に戻す'));
+        await userEvent.click(screen.getByRole('button', { name: 'バージョン 1 に戻す' }));
+      }
+
+      it('断られたら「要確認」にする', async () => {
+        vi.mocked(fetchProject).mockResolvedValue(project(two));
+        vi.mocked(restoreVersion).mockImplementation(refuse('戻せません', 500));
+        await restoreFirst();
+        await waitFor(() =>
+          expect(document.title).toBe('● 要確認 星を見つけよう | chat-ar-generator'),
+        );
+      });
+
+      it('応答が切れた後にサーバーが失敗して戻っていなければ「要確認」にする', async () => {
+        vi.mocked(fetchProject)
+          .mockResolvedValueOnce(project(two))
+          .mockResolvedValueOnce(project({ ...two, waiting: true, restoring: 1 }))
+          .mockResolvedValue(project(two));
+        vi.mocked(restoreVersion).mockRejectedValue(new ApiError(NETWORK_ERROR, null));
+        await restoreFirst();
+        await waitFor(
+          () => expect(document.title).toBe('● 要確認 星を見つけよう | chat-ar-generator'),
+          { timeout: POLL_INTERVAL_MS + 1000 },
+        );
+        expect(screen.getByText(RESTORE_FAILED)).toBeInTheDocument();
+      });
+    });
+
+    it.each([
+      [404, 'プロジェクトが見つかりません'],
+      [422, 'このプロジェクトは読み込めません'],
+      [500, '混み合っています'],
+    ])('読み込みが %i で失敗したら、題名を変えない', async (status, text) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(fetchProject).mockRejectedValue(new ApiError('混み合っています', status));
+      render(<ChatScreen projectId="p1" />);
+      await screen.findByText(text);
+      expect(document.title).toBe('chat-ar-generator');
+    });
+
     it('編集の確定を断られたときも「要確認」にし、閉じた後の返答では「返答あり」に戻る', async () => {
       stubMatchMedia(true);
       vi.spyOn(console, 'error').mockImplementation(() => {});
