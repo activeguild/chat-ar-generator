@@ -50,3 +50,36 @@ body.it-error .hud-bottom {
   top: 0;
   align-content: center;
 }
+body.it-error #snd {
+  display: none;
+}
+.note p {
+  margin: 0;
+}
+.note p + p {
+  margin-top: 8px;
+}
+.trouble {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.trouble button {
+  background: var(--paper);
+  color: var(--ink);
+}
+/* コピーできないときは URL を長く押して選べるよう、.hud の「タップを通す」を戻す */
+.trouble-copied {
+  max-width: 90vw;
+  margin: 0;
+  color: var(--paper);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}

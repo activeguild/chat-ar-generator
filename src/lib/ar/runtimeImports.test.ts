@@ -67,6 +67,7 @@ describe('ランタイムが読むファイル', () => {
     const imports = await importsOf('image-tracking.js', STATIC);
     expect(imports).toEqual(
       expect.arrayContaining([
+        'start-trouble.js',
         'wake-lock.js',
         'lp-share.js',
         'lp-start-button.js',
