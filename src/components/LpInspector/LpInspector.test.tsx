@@ -501,3 +501,76 @@ describe('LpInspector', () => {
     }
   });
 });
+
+describe('読みにくい色の知らせ', () => {
+  const withColors = (lp: Partial<ArConfig['lp']>): ArConfig => ({
+    ...editConfig,
+    lp: { ...editConfig.lp, background: { type: 'solid', color: '#FFFFFF' }, ...lp },
+  });
+  const TEXT = '文字と背景の明るさが近く、屋外のスマホなどで読みにくくなります';
+  const BUTTON = 'ボタンの文字とボタンの明るさが近く、屋外のスマホなどで読みにくくなります';
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
+
+  it.each([
+    ['360 度', editConfig],
+    ['画像トラッキング', itConfig],
+  ])('%s: 文字が背景に近いと知らせ、ボタンで文字の色だけを直す', async (_, base) => {
+    const user = userEvent.setup();
+    render(<Harness initial={{ ...base, lp: withColors({}).lp }} />);
+    expect(screen.queryByText(TEXT)).toBeNull();
+    type('文字の色', '#FFE45C');
+    expect(screen.getByText(TEXT).closest('[aria-live="polite"]')).toHaveClass('hint');
+    const before = latest;
+    await user.click(screen.getByRole('button', { name: '文字を濃い灰色にする' }));
+    expect(latest).toEqual({ ...before, lp: { ...before.lp, textColor: '#222222' } });
+    expect(screen.queryByText(TEXT)).toBeNull();
+    expect(screen.queryByText(BUTTON)).toBeNull();
+  });
+
+  it('ボタンの文字がボタンに近いと知らせ、ボタンの文字の色だけを直す', async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness initial={withColors({ buttonColor: '#1A1A2E', buttonTextColor: '#333333' })} />,
+    );
+    expect(screen.getByText(BUTTON)).toBeInTheDocument();
+    expect(screen.queryByText(TEXT)).toBeNull();
+    const before = latest;
+    await user.click(screen.getByRole('button', { name: 'ボタンの文字を白にする' }));
+    expect(latest).toEqual({ ...before, lp: { ...before.lp, buttonTextColor: '#FFFFFF' } });
+    expect(screen.queryByText(BUTTON)).toBeNull();
+  });
+
+  it('グラデーションの明るさが離れすぎていれば、直すボタンの代わりに背景の直し方を出す', () => {
+    render(
+      <Harness
+        initial={withColors({
+          background: { type: 'gradient', from: '#000000', to: '#FFFFFF' },
+          textColor: '#FFFFFF',
+        })}
+      />,
+    );
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
+    expect(
+      screen.getByText('背景の上と下の明るさが離れています。どちらかの色を近づけてください'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^文字を/ })).toBeNull();
+  });
+
+  it('色の書きかけと画像の背景では文字の知らせを出さず、ボタンの文字は知らせる', () => {
+    render(
+      <Harness
+        initial={withColors({
+          background: { type: 'image', file: 'image-1.png', dim: 0 },
+          textColor: '#FFFFFF',
+          buttonColor: '#FFFFFF',
+          buttonTextColor: '#FFFFFF',
+        })}
+      />,
+    );
+    expect(screen.queryByText(TEXT)).toBeNull();
+    expect(screen.getByText(BUTTON)).toBeInTheDocument();
+    type('ボタンの文字の色', '#FF');
+    expect(screen.queryByText(BUTTON)).toBeNull();
+  });
+});

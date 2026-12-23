@@ -4,24 +4,9 @@ import { itConfig } from '../../../test/imageTrackingConfig';
 import { parseArConfig } from '../ar/config';
 import { HEX_COLOR, parseAr360Config } from './config';
 import { applyLpTheme, LP_THEMES, type LpTheme, themeColors, usesLpTheme } from './lpThemes';
+import { contrast } from './readability';
 
 const theme = (name: string) => LP_THEMES.find((t) => t.name === name) as LpTheme;
-
-const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5]
-    .map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [
-    number,
-    number,
-    number,
-  ];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-/** WCAG の明るさの比 */
-const contrast = (a: string, b: string) => {
-  const [x, y] = [luminance(a), luminance(b)];
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-};
 
 /** 注意書き（runtime/ar360.css の .lp-note）の不透明度 */
 const NOTE_OPACITY = 0.7;
@@ -74,11 +59,11 @@ describe('LP_THEMES', () => {
         expect(color).toMatch(HEX_COLOR);
       }
       for (const background of themeColors(t)) {
-        expect(contrast(textColor, background)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(faded(textColor, background), background)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(buttonColor, background)).toBeGreaterThanOrEqual(3);
+        expect(contrast(textColor, [background])).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(faded(textColor, background), [background])).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(buttonColor, [background])).toBeGreaterThanOrEqual(3);
       }
-      expect(contrast(buttonTextColor, buttonColor)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(buttonTextColor, [buttonColor])).toBeGreaterThanOrEqual(4.5);
     },
   );
 });
