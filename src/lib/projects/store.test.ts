@@ -577,6 +577,7 @@ describe('createProjectStore', () => {
         updatedAt: '2026-12-04T03:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
       {
         id: b.id,
@@ -584,6 +585,7 @@ describe('createProjectStore', () => {
         updatedAt: '2026-12-04T02:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
     ]);
   });
@@ -624,7 +626,14 @@ describe('createProjectStore', () => {
       publishedVersion: 2,
     });
     expect(await store.list()).toEqual([
-      { id: p.id, title: '夜の森', updatedAt: saved.updatedAt, arType: 'ar360', published: true },
+      {
+        id: p.id,
+        title: '夜の森',
+        updatedAt: saved.updatedAt,
+        arType: 'ar360',
+        published: true,
+        thumbnail: `/ar/${p.id}/image-1.jpg`,
+      },
     ]);
   });
 
@@ -643,6 +652,7 @@ describe('createProjectStore', () => {
         updatedAt: p.updatedAt,
         arType: 'imageTracking',
         published: true,
+        thumbnail: `/ar/${p.id}/${itConfig.target.file}`,
       },
     ]);
   });

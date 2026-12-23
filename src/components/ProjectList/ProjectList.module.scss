@@ -15,15 +15,12 @@
 }
 
 .item {
-  display: flex;
-  gap: rem($spacing-md);
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: rem($spacing-xs) rem($spacing-md);
+  align-items: start;
   padding: rem($spacing-sm) 0;
   border-bottom: 1px solid $color-gray-200;
-}
-
-.date {
-  flex-shrink: 0;
 }
 
 .date,
@@ -86,5 +83,15 @@
   &:disabled {
     opacity: 0.3;
     cursor: not-allowed;
+  }
+}
+
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .date {
+    grid-column: 2;
   }
 }

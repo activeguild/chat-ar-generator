@@ -9,6 +9,7 @@ import type { ProjectSummary } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { ExamplePicker } from '../ExamplePicker/ExamplePicker';
 import { IdeaForm } from '../IdeaForm/IdeaForm';
+import { ProjectThumbnail } from '../ProjectThumbnail/ProjectThumbnail';
 import styles from './ProjectList.module.scss';
 
 const messageOf = (error: unknown) =>
@@ -83,6 +84,15 @@ export function ProjectList() {
         <ul className={styles.items}>
           {projects.map((project) => (
             <li key={project.id} className={styles.item}>
+              {/* 行き先は名前のリンクと同じなので、読み上げと Tab では飛ばす */}
+              <Link href={`/projects/${project.id}`} aria-hidden="true" tabIndex={-1}>
+                <ProjectThumbnail
+                  // 読めなかったことを覚えているので、画像が替わったら作り直す
+                  key={project.thumbnail}
+                  src={project.thumbnail}
+                  arType={project.arType}
+                />
+              </Link>
               <div className={styles.main}>
                 <Link href={`/projects/${project.id}`} className={styles.title}>
                   {project.title ?? '無題'}
