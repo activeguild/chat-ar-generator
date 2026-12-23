@@ -243,6 +243,7 @@ const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
   'lp-share.js',
+  'photo-timer.js',
   'shapes.js',
   'tap-burst.js',
   'wake-lock.js',
