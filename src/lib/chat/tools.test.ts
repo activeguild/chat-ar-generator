@@ -188,6 +188,13 @@ describe('TOOLS', () => {
     expect(section).toContain('古いブラウザや、電池の残りが少ないときは効かない');
   });
 
+  it('見つけた数の地は、前に書き出したページには付いていないので、書き出し直してから伝える', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('紺の半透明の地が付く'));
+    expect(line).toContain('同じ設定で書き出し直してから伝える');
+    expect(line).toContain('360 度だけ');
+    expect(line).toContain('消せない');
+  });
+
   it('開始ボタンがいつも画面の中に残ることと、前のページには付かないことを伝える（lp-start-button-in-view.md の R8）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('どこまでスクロールしても'));
     expect(line).toContain('360 度・画像トラッキングのどちらも');

@@ -91,12 +91,20 @@ canvas#gl {
   /* 目盛りと同じ領域に置いたときも、横に並べず次の行に出す */
   flex-basis: 100%;
   text-align: center;
+}
+#count {
+  /* 明るい景色の上でも読めるよう、文字の幅だけ地を敷く（docs/specs/find-game-count-readable.md） */
+  display: inline-block;
+  vertical-align: top;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: var(--veil);
+  line-height: 1.5;
   /* 見つける順番があるときは、次に探す物を 2 行目に出す */
   white-space: pre-line;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--paper);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 .note {
   /* 案内は 1 行を占め、ボタンとは並べない */
