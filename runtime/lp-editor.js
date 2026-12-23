@@ -95,6 +95,8 @@ export function startLpEditor(editor) {
     // 部品が左端まで広がっているときは、画面の外に切れないよう左端に寄せる（部品に少し重なる）
     grip.style.left = `${Math.max(2, r.left - 36)}px`;
   }
+  // 組み直すと先頭までスクロールが戻る。下のほうの部品を選んだ・動かしたときに、見失わないようにする
+  part.scrollIntoView({ block: 'nearest' });
   placeGrip();
   window.addEventListener('resize', placeGrip);
   window.addEventListener('scroll', placeGrip, true);
@@ -120,12 +122,13 @@ export function startLpEditor(editor) {
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
-    pressedAt = e.clientY;
+    pressedAt = e.screenY;
   });
   grip.addEventListener('pointermove', (e) => {
     if (pressedAt === null) return;
-    // つまみは部品の端からはみ出すことがある。押しただけ・手ぶれだけでは並べ替えない
-    if (slot === null && Math.abs(e.clientY - pressedAt) < 4) return;
+    // つまみは部品の端からはみ出すことがある。押しただけ・手ぶれだけでは並べ替えない。
+    // キャンバスは縮めて出すことがあり、clientY だと縮めた分だけ小さな手ぶれで動くので、画面での動きで測る
+    if (slot === null && Math.abs(e.screenY - pressedAt) < 4) return;
     slot = slotAt(e.clientY);
     showLine(slot);
   });
