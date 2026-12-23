@@ -531,7 +531,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       isError: true,
       stop: false,
     });
@@ -601,16 +601,33 @@ describe('runClaudeCodeTurn', () => {
         pendingQuestion: colors,
         timeline: [{ kind: 'question', question: colors, answer: null }],
       },
-      { kind: 'answer', questionId: 'q1', choices: ['navy'], text: '' },
+      { kind: 'answer', questionId: 'q1', choices: ['navy'], text: 'ボタンは赤に' },
       deps(sdk),
     );
     expect(calls[0]?.prompt).toContain(
-      '質問「時間帯は？」への回答: 紺と金\n（選んだ見本の色: 「紺と金」= #14213D・#FCA311。',
+      '質問「時間帯は？」への回答: 紺と金 / ボタンは赤に\n（選んだ見本の色: 「紺と金」= #14213D・#FCA311。',
     );
+    expect(calls[0]?.prompt).toContain('そこだけは書かれたとおりにする');
     expect(result.timeline.slice(0, 2)).toEqual([
-      { kind: 'question', question: colors, answer: '紺と金' },
-      { kind: 'user', text: '紺と金' },
+      { kind: 'question', question: colors, answer: '紺と金 / ボタンは赤に' },
+      { kind: 'user', text: '紺と金 / ボタンは赤に' },
     ]);
+  });
+
+  it('色の見本の答えの返答が失敗しても、再送で同じ色が届く', async () => {
+    const options = [{ label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] }];
+    const failing = fakeSdk(() => {
+      throw new Error('down');
+    });
+    const failed = await runClaudeCodeTurn(
+      { ...asked, pendingQuestion: { ...question, options } },
+      { kind: 'answer', questionId: 'q1', choices: ['navy'], text: '' },
+      deps(failing.sdk),
+    );
+    expect(failed.needsRetry).toBe(true);
+    const { sdk, calls } = fakeSdk(() => reply(text('紺と金にしました'), success));
+    await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+    expect(calls[0]?.prompt).toContain('「紺と金」= #14213D・#FCA311。');
   });
 
   it('質問への回答は、同じ会話に続けて送る', async () => {

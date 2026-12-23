@@ -63,7 +63,7 @@
 .colors {
   display: flex;
   width: 100%;
-  height: rem(40px);
+  height: rem($size-color-sample);
   overflow: hidden;
   border: 1px solid $color-gray-200;
   border-radius: rem($spacing-xs);
