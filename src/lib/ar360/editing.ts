@@ -24,6 +24,12 @@ type TypedLayout = Exclude<Ar360Config['layout'], { type: 'manual' }>;
 
 /** 編集中に距離・広がりの欄を空にしていたら（NaN）、既定の値にする（すべての物の方角・距離が NaN になるのを防ぐ） */
 function readableLayout(layout: TypedLayout): TypedLayout {
+  if (
+    Number.isFinite(layout.distance) &&
+    (layout.type !== 'arc' || Number.isFinite(layout.width))
+  ) {
+    return layout;
+  }
   const distance = Number.isFinite(layout.distance) ? layout.distance : DEFAULT_DISTANCE;
   if (layout.type !== 'arc') return { ...layout, distance };
   const width = Number.isFinite(layout.width) ? layout.width : DEFAULT_ARC_WIDTH;
@@ -375,12 +381,19 @@ export function sameConfig(a: unknown, b: unknown): boolean {
  * 雲の色が打っている途中なら、雲を なし で見せる（決定 196）。
  * 海の色・波の色が打っている途中なら、その色だけ既定の色で見せる（sea-background.md の決定 7）。ビルの色・窓の明かり・地面・地面の線も同じ（city-background.md の決定 5・12）。
  * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
+ * 並べ方の距離・広がりの欄が空なら、既定の値の並びで見せる（editor-duplicate.md の決定 9）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
   return previewAmbient(
-    previewGlow(previewSkyline(previewGround(previewWater(previewClouds(config))))),
+    previewGlow(previewSkyline(previewGround(previewWater(previewClouds(previewLayout(config)))))),
   );
+}
+
+function previewLayout<C extends ArConfig>(config: C): C {
+  if (isImageTracking(config) || config.layout.type === 'manual') return config;
+  const layout = readableLayout(config.layout);
+  return layout === config.layout ? config : { ...config, layout };
 }
 
 function previewGlow<C extends ArConfig>(config: C): C {

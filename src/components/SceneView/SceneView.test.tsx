@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import type { Ar360Config } from '../../lib/ar360/config';
+import { type Placement, placeObjects } from '../../lib/ar360/layout';
 import type { SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { SceneView } from './SceneView';
 
@@ -247,6 +248,41 @@ describe('SceneView', () => {
     expect(latest.layout).toEqual({ type: 'manual' });
     expect(latest.objects[1]).toMatchObject({ height: 1.1, distance: 6, azimuth: 90 });
   });
+
+  it.each([
+    { type: 'ring', distance: Number.NaN } as const,
+    { type: 'arc', distance: 6, width: Number.NaN } as const,
+  ])(
+    '並べ方の欄が空（$type）でも、送る位置は読める値で、向きだけを変えたら並べ方は型のまま',
+    async (layout) => {
+      render(<Harness />);
+      const spy = spyFrame();
+      post(from({ type: 'ready' }));
+      act(() => changeOutside({ ...editConfig, layout }));
+      const filled =
+        layout.type === 'ring' ? { ...layout, distance: 5 } : { ...layout, width: 120 };
+      const { placements } = sentStates(spy).at(-1) as { placements: Placement[] };
+      expect(placements).toEqual(placeObjects(editConfig.objects, filled));
+      const { azimuth, distance, height } = placements[2] as Placement;
+      const rad = (azimuth * Math.PI) / 180;
+      post(
+        from({
+          type: 'transform',
+          index: 2,
+          position: { x: Math.sin(rad) * distance, y: height, z: -Math.cos(rad) * distance },
+          rotation: { x: 0, y: 45, z: 0 },
+          scale: 1,
+        }),
+      );
+      expect(latest.layout).toEqual(layout);
+      expect(latest.objects[2]).toEqual({
+        ...editConfig.objects[2],
+        rotation: { x: 0, y: 45, z: 0 },
+      });
+      await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+      expect(experience().placements).toEqual(placements);
+    },
+  );
 
   it('位置がちょうど 0.05 m 変わったら「個別に指定」にする', () => {
     render(<Harness />);
