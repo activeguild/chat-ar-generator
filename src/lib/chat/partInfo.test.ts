@@ -325,6 +325,46 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     ]);
   });
 
+  it('ほかの部品の説明を写しても、元の部品・動かした部品の説明を取り違えない', () => {
+    const before = [heart({ info: apple }), heart({ x: 1, info: pear }), heart({ x: 2 })];
+    const copied = heart({ x: 2, info: pear });
+    expect(keepPartInfo(before, [heart({ x: 1 }), copied])).toEqual({
+      parts: [heart({ x: 1, info: pear }), copied],
+      notice: KEPT('なし') + LOST('りんご'),
+    });
+    expect(keepPartInfo(before, [heart({ x: 0.5 }), heart({ x: 1 }), copied]).parts).toEqual([
+      heart({ x: 0.5, info: apple }),
+      heart({ x: 1, info: pear }),
+      copied,
+    ]);
+    // 説明の無かった部品へ写した。説明のある部品は、少し動かしただけ
+    for (const color of ['#FF0000', '#0000FF']) {
+      const target = heart({ x: 1, info: apple });
+      expect(
+        keepPartInfo(
+          [heart({ color, info: apple }), heart({ x: 1 })],
+          [heart({ color, x: 0.3 }), target],
+        ).parts,
+      ).toEqual([heart({ color, x: 0.3, info: apple }), target]);
+    }
+  });
+
+  it('説明のある部品に、ほかの部品と同じ説明を書いたときは、書き直したとみなして知らせない', () => {
+    const next = [heart(), heart({ x: 1, info: apple })];
+    expect(keepPartInfo([heart({ info: apple }), heart({ x: 1, info: pear })], next)).toEqual({
+      parts: [heart({ info: apple }), heart({ x: 1, info: apple })],
+      notice: KEPT('りんご'),
+    });
+  });
+
+  it('2 つの説明が外れ、新しい説明が 1 つだけ書かれたときは、どちらも知らせる', () => {
+    const next = [heart({ x: 5, info: { heading: '新しい', text: '' } })];
+    expect(keepPartInfo([heart({ info: apple }), heart({ x: 1, info: pear })], next)).toEqual({
+      parts: next,
+      notice: LOST('りんご・なし'),
+    });
+  });
+
   it('ずらしたうえに大きさも変えた部品には、並びがずれていれば付けない', () => {
     const next = [heart({ x: 1 }), heart({ x: 2, size: 1 })];
     expect(keepPartInfo([heart({ info: apple }), heart({ x: 1, info: pear })], next)).toEqual({
