@@ -458,7 +458,8 @@ export function withoutImplicitNone(value: unknown): unknown {
   return result;
 }
 
-function stableJson(value: unknown): string {
+/** キーの順に関わらず同じになる文字列。値が undefined の項目は無いのと同じ */
+export function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)

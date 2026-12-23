@@ -912,7 +912,103 @@ describe('runTurn', () => {
       kind: 'assistant',
       text: '色を整えました',
       published: true,
+      // 手で直した分は含めない（確定した設定と比べる）
+      changes: [],
     });
+  });
+
+  it('書き出し直した回は、回の前と最後の書き出しを比べて変わった所を残す', async () => {
+    const [first, ...rest] = config.objects;
+    const colored = (color: string) => ({ ...config, objects: [{ ...first, color }, ...rest] });
+    const { deps: d } = deps([
+      message([tool('a', 'set_ar_config', { ...colored('#010101'), title: '途中' })], 'tool_use'),
+      message([tool('b', 'set_ar_config', colored('#020202'))], 'tool_use'),
+      message([text('色を変えました')]),
+    ]);
+    const before = project({ config: config, publishedVersion: 1 });
+    const result = await runTurn(before, { kind: 'text', text: '色を変えて' }, d);
+    expect(result.timeline.at(-1)).toEqual({
+      kind: 'assistant',
+      text: '色を変えました',
+      published: true,
+      changes: ['物の色（1 個）'],
+    });
+  });
+
+  it('前の回が失敗していたら、書き出し直しても変わった所を残さない', async () => {
+    const { deps: d } = deps([
+      message([tool('a', 'set_ar_config', { ...config, title: '別' })], 'tool_use'),
+      message([text('できました')]),
+    ]);
+    const failed = project({ config: config, publishedVersion: 1, needsRetry: true });
+    const result = await runTurn(failed, { kind: 'text', text: 'もう一度' }, d);
+    expect(result.timeline.at(-1)).toStrictEqual({
+      kind: 'assistant',
+      text: 'できました',
+      published: true,
+    });
+  });
+
+  it('書き出した後に断られ、次の回で同じ設定を書き出しても、変わっていないとは伝えない', async () => {
+    const changed = { ...config, title: '別' };
+    const { deps: d } = deps([
+      message([tool('a', 'set_ar_config', changed)], 'tool_use'),
+      message([text('できません')], 'refusal'),
+      message([tool('b', 'set_ar_config', changed)], 'tool_use'),
+      message([text('できました')]),
+      message([tool('c', 'set_ar_config', { ...changed, description: '説明' })], 'tool_use'),
+      message([text('説明を足しました')]),
+    ]);
+    const before = project({ config, publishedVersion: 1 });
+    const refused = await runTurn(before, { kind: 'text', text: '変えて' }, d);
+    expect(refused.config?.title).toBe('別');
+    const again = await runTurn(refused, { kind: 'text', text: 'もう一度' }, d);
+    expect(again.timeline.at(-1)).toStrictEqual({
+      kind: 'assistant',
+      text: 'できました',
+      published: true,
+    });
+    // 一度伝えた後は、また比べる
+    const next = await runTurn(again, { kind: 'text', text: '説明も' }, d);
+    expect(next.timeline.at(-1)).toMatchObject({ changes: ['ページの説明'] });
+  });
+
+  it('手の編集・前の内容に戻した後の書き出し直しは、確定した・戻した内容と比べる', async () => {
+    const mine = { ...config, title: '手で直した' };
+    const turn = async (input: Parameters<typeof runTurn>[1]) => {
+      const { deps: d } = deps([
+        message([tool('a', 'set_ar_config', { ...mine, description: '説明' })], 'tool_use'),
+        message([text('整えました')]),
+      ]);
+      const result = await runTurn(project({ config: mine, publishedVersion: 2 }), input, d);
+      return result.timeline.at(-1);
+    };
+    const common = { before: config, config: mine, version: 2 };
+    expect(await turn({ kind: 'edit', target: 'lp', ...common })).toMatchObject({
+      changes: ['ページの説明'],
+    });
+    expect(await turn({ kind: 'restore', from: 1, ...common })).toMatchObject({
+      changes: ['ページの説明'],
+    });
+  });
+
+  it('書き出し直して質問で終わった回は、質問に変わった所を残し、答えた後も残る', async () => {
+    const { deps: d } = deps([
+      message(
+        [text('変えました'), tool('a', 'set_ar_config', { ...config, title: '別' })],
+        'tool_use',
+      ),
+      message([ask('toolu_q')], 'tool_use'),
+      message([text('分かりました')]),
+    ]);
+    const before = project({ config, publishedVersion: 1 });
+    const asked = await runTurn(before, { kind: 'text', text: '変えて' }, d);
+    expect(asked.timeline.at(-1)).toMatchObject({ kind: 'question', changes: ['タイトル'] });
+    expect(asked.timeline.at(-2)).toStrictEqual({ kind: 'assistant', text: '変えました' });
+    const moved = await runTurn(asked, { kind: 'text', text: '先に進めて' }, d);
+    expect(moved.timeline.filter((item) => 'changes' in item)).toEqual([
+      expect.objectContaining({ kind: 'question', changes: ['タイトル'] }),
+    ]);
   });
 
   it('書き出した後に失敗して終わった回は印を付けない', async () => {
@@ -1890,6 +1986,25 @@ describe('runTurn', () => {
     expect(failed.needsRetry).toBe(true);
     expect(failed.history).toEqual([
       { role: 'user', content: [{ type: 'text', text: START_MESSAGE }] },
+    ]);
+  });
+
+  it('途中で止まった回の再送が、書き出しだけで終わっても、書き出したことを会話に残す', async () => {
+    const { deps: d } = deps([
+      message([tool('c', 'set_ar_config', { ...config, title: '別' })], 'tool_use'),
+      message([]),
+    ]);
+    const stopped = project({
+      config,
+      publishedVersion: 1,
+      needsRetry: true,
+      history: [{ role: 'user', content: [{ type: 'text', text: '変えて' }] }],
+      timeline: [{ kind: 'user', text: '変えて' }],
+    });
+    const result = await runTurn(stopped, { kind: 'retry' }, d);
+    expect(result.timeline).toStrictEqual([
+      { kind: 'user', text: '変えて' },
+      { kind: 'assistant', text: 'プレビューを更新しました', published: true },
     ]);
   });
 
