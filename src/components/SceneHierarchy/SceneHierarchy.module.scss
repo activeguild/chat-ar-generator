@@ -39,6 +39,24 @@
   }
 }
 
+.order {
+  display: flex;
+  gap: rem($spacing-xs);
+  align-items: center;
+}
+
+.orderLabel {
+  flex: 1;
+  font-size: rem($font-size-sm);
+  white-space: nowrap;
+}
+
+.hint {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -48,8 +66,30 @@
   list-style: none;
 }
 
+.object {
+  display: flex;
+  gap: rem($spacing-xs);
+  align-items: center;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+
+  &[data-drop="before"] {
+    border-top-color: $color-primary;
+  }
+
+  &[data-drop="after"] {
+    border-bottom-color: $color-primary;
+  }
+}
+
+.grip {
+  color: $color-gray-600;
+  cursor: grab;
+}
+
 .item {
   width: 100%;
+  min-width: 0;
   overflow: hidden;
   padding: rem($spacing-xs) rem($spacing-sm);
   border: 1px solid transparent;

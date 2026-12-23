@@ -582,6 +582,27 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByRole('button', { name: '背景' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('3D: 続けて並べ替えても 1 つずつ戻り、動かした物が選ばれたままになる', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    const selected = (name: string) =>
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: '1. A' }));
+    const backward = screen.getByRole('button', { name: '選んだオブジェクトの順番を後ろへ' });
+    await userEvent.click(backward);
+    await userEvent.click(backward);
+    selected('3. A');
+    await userEvent.click(undo());
+    selected('2. A');
+    await userEvent.click(undo());
+    selected('1. A');
+    expect(undo()).toBeDisabled();
+    await userEvent.click(redo());
+    await userEvent.click(redo());
+    selected('3. A');
+    expect(screen.getByRole('button', { name: '1. 円すい' })).toBeInTheDocument();
+  });
+
   it('画像トラッキングの 3D でも、選んでいた部品ごと戻る', async () => {
     stubMatchMedia(true);
     setup({ config: itConfig, target: 'scene' });

@@ -13,6 +13,7 @@ import {
   removeBlock,
 } from '../../lib/ar360/editing';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { useDragOrder } from '../../lib/ui/useDragOrder';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
@@ -82,9 +83,6 @@ export function LpLayers({
   onUpload,
 }: Props) {
   const [newType, setNewType] = useState<NewBlockType>('text');
-  // ドラッグ中の部品の番号と、落とす先（その番号の部品の前。部品の数なら末尾）
-  const [dragging, setDragging] = useState<number | null>(null);
-  const [dropAt, setDropAt] = useState<number | null>(null);
   const blocks = config.lp.blocks;
 
   const add = (made: LpBlock) => {
@@ -99,21 +97,7 @@ export function LpLayers({
     onChange(moveBlock(config, from, to));
     onSelect(to);
   };
-  const drop = () => {
-    if (dragging !== null && dropAt !== null) {
-      const to = dropAt > dragging ? dropAt - 1 : dropAt;
-      if (to !== dragging) move(dragging, to);
-    }
-    setDragging(null);
-    setDropAt(null);
-  };
-
-  // 落とす先の線: その部品の前なら上、最後の部品のさらに後ろなら最後の部品の下
-  const dropMark = (i: number) => {
-    if (dropAt === i) return 'before';
-    if (dropAt === blocks.length && i === blocks.length - 1) return 'after';
-    return undefined;
-  };
+  const drag = useDragOrder(blocks.length, move);
 
   const duplicate = (index: number) => {
     onChange(duplicateBlock(config, index));
@@ -147,35 +131,14 @@ export function LpLayers({
           ⧉
         </button>
       </div>
-      <ol className={styles.blocks}>
+      <ol className={styles.blocks} {...drag.list}>
         {blocks.map((block, i) => (
           <li
             // 部品は並べ替えるが ID を持たない。選択は番号で持つので、番号を key にする
             // biome-ignore lint/suspicious/noArrayIndexKey: 部品に ID が無いため
             key={i}
             className={styles.block}
-            data-drop={dropMark(i)}
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = 'move';
-              // Firefox はデータを入れないとドラッグを始めない
-              e.dataTransfer.setData('text/plain', String(i));
-              setDragging(i);
-            }}
-            onDragOver={(e) => {
-              if (dragging === null) return;
-              e.preventDefault();
-              const box = e.currentTarget.getBoundingClientRect();
-              setDropAt(e.clientY < box.top + box.height / 2 ? i : i + 1);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              drop();
-            }}
-            onDragEnd={() => {
-              setDragging(null);
-              setDropAt(null);
-            }}
+            {...drag.row(i)}
           >
             <span className={styles.grip} aria-hidden="true">
               ⋮⋮
