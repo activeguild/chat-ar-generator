@@ -21,6 +21,7 @@ import {
   giftGeometry,
   treasureChestGeometry,
 } from './shapes.js';
+import { cameraTrouble, showTrouble } from './start-trouble.js';
 import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
@@ -28,13 +29,6 @@ const FONT = '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
 
 /** エンジン（xr.js と、それが読む xr-tracking.js）の準備を待つ長さ */
 const ENGINE_TIMEOUT_MS = 10000;
-
-export const MESSAGES = {
-  camera:
-    'カメラを使えないため、この AR は体験できません。カメラの使用を許可してから、もう一度開いてください',
-  unsupported: 'この端末・ブラウザでは画像にかざす AR を使えません',
-  load: 'AR のデータを読み込めませんでした。開き直してください',
-};
 
 // 幅がおよそ 1 の形（部品の size を掛けて使う。360 度の形と同じ種類）
 const GEOMETRIES = {
@@ -170,7 +164,7 @@ export function startImageTracking(THREE, config) {
       $('start').style.display = 'none';
       const snd = $('snd');
       if (snd) snd.style.display = 'none';
-      showError(MESSAGES.unsupported);
+      showError('unsupported');
     };
     if (preview) {
       // プレビューは LP を出さない（LP は画面全体を覆い、理由の文を隠す）
@@ -1185,11 +1179,11 @@ void main() {
   }
   window.addEventListener('resize', resize);
 
-  function showError(message) {
+  function showError(kind) {
     letScreenSleep();
     document.body.classList.add('it-error');
     $('guide')?.setAttribute('hidden', '');
-    note.textContent = message;
+    showTrouble(note, kind, { preview });
   }
 
   let targetData = null;
@@ -1210,7 +1204,7 @@ void main() {
       await loadTarget();
     } catch (err) {
       console.error(err);
-      showError(MESSAGES.load);
+      showError('load');
       return;
     }
     // 画像の面（image フレームの xy）を机（水平）に寝かせる。画像の下の辺が手前
@@ -1420,7 +1414,12 @@ void main() {
     $('start').style.display = 'none';
     resize();
     if (targetData === null) {
-      showError(MESSAGES.load);
+      showError('load');
+      return;
+    }
+    // アプリの中のブラウザなどには、カメラを使う機能が無いことがある。エンジンを待っても使えるようにならない
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showError('noApi');
       return;
     }
     let XR8;
@@ -1429,7 +1428,7 @@ void main() {
     } catch (err) {
       // エンジンのファイルを読めない・準備が終わらないのは、多くは通信の問題（開き直せば直ることが多い）
       console.error(err);
-      showError(MESSAGES.load);
+      showError('load');
       return;
     }
     // 傾きセンサーは使わない（画像だけを追う）。エンジンがカメラの準備の中で求める許可を、出さずに通す
@@ -1454,16 +1453,16 @@ void main() {
           onCanvasSizeChange: ({ canvasWidth, canvasHeight }) => {
             tellCamera(XR8, canvasWidth, canvasHeight);
           },
-          onCameraStatusChange: ({ status }) => {
+          onCameraStatusChange: ({ status, reason }) => {
             if (status === 'hasVideo') {
               cameraReady = true;
               $('guide')?.removeAttribute('hidden');
             }
-            if (status === 'failed' || status === 'denied') showError(MESSAGES.camera);
+            if (status === 'failed' || status === 'denied') showError(cameraTrouble(reason));
           },
           onException: (err) => {
             console.error(err);
-            if (!cameraReady) showError(MESSAGES.unsupported);
+            if (!cameraReady) showError('unsupported');
           },
           onUpdate: ({ processCpuResult }) => {
             const reality = processCpuResult?.reality;
@@ -1505,7 +1504,7 @@ void main() {
       XR8.run({ canvas: $('xr') });
     } catch (err) {
       console.error(err);
-      showError(MESSAGES.unsupported);
+      showError('unsupported');
     }
   }
   let lastRender = performance.now();
@@ -1518,7 +1517,7 @@ void main() {
   $('go').addEventListener('click', () => {
     start().catch((err) => {
       console.error(err);
-      showError(MESSAGES.unsupported);
+      showError('unsupported');
     });
   });
   // ページの HTML では押せない状態で出し、認識用のデータと部品の準備ができてから押せるようにする
