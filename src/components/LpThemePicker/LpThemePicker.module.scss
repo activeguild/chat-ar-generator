@@ -27,6 +27,12 @@
     border-color: $color-primary;
   }
 
+  // 既定の枠は黒く、暗いセットの縁に溶け込む。選んだ印の外側に離して出す
+  &:focus-visible {
+    outline: 2px solid $color-black;
+    outline-offset: 4px;
+  }
+
   // セットの色と紛れないよう、選んだ印は白い隙間をあけた外側の枠で出す
   &[aria-pressed="true"] {
     border-color: $color-primary;
