@@ -19,10 +19,23 @@ describe('luminance・contrast', () => {
     expect(luminance('#0000FF')).toBeCloseTo(0.0722, 4);
   });
 
+  it('色味の違うグラデーションでは、両端より暗くなる途中も見る', () => {
+    const colors = ['#0984E3', '#FF0000'];
+    for (const end of colors) expect(contrast('#000000', [end])).toBeGreaterThan(4.5);
+    // 上から 55% ほどの、sRGB で混ぜた色
+    expect(contrast('#000000', colors)).toBeLessThanOrEqual(contrast('#000000', ['#903B66']));
+    expect(contrast('#000000', colors)).toBeLessThan(3.1);
+    expect(contrast('#000000', colors)).toBeCloseTo(contrast('#000000', [...colors].reverse()), 5);
+    expect(hardToRead('#FFFFFF', colors)).toEqual({ fix: null });
+  });
+
   it('グラデーションでは読みにくいほうの端で見て、間の明るさなら 1', () => {
     const light = ['#FFFFFF', '#CCCCCC'];
-    expect(contrast('#222222', light)).toBe(contrast('#222222', ['#CCCCCC']));
-    expect(contrast('#FFFFFF', ['#000000', '#333333'])).toBe(contrast('#FFFFFF', ['#333333']));
+    expect(contrast('#222222', light)).toBeCloseTo(contrast('#222222', ['#CCCCCC']), 5);
+    expect(contrast('#FFFFFF', ['#000000', '#333333'])).toBeCloseTo(
+      contrast('#FFFFFF', ['#333333']),
+      5,
+    );
     expect(contrast('#808080', ['#000000', '#FFFFFF'])).toBe(1);
     expect(contrast('#808080', ['#FFFFFF', '#000000'])).toBe(1);
   });

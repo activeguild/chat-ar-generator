@@ -541,7 +541,7 @@ describe('読みにくい色の知らせ', () => {
     expect(screen.queryByText(BUTTON)).toBeNull();
   });
 
-  it('グラデーションの明るさが離れすぎていれば、直すボタンの代わりに背景の直し方を出す', () => {
+  it('グラデーションの色が離れすぎていれば、直すボタンの代わりに背景の直し方を出す', () => {
     render(
       <Harness
         initial={withColors({
@@ -552,7 +552,9 @@ describe('読みにくい色の知らせ', () => {
     );
     expect(screen.getByText(TEXT)).toBeInTheDocument();
     expect(
-      screen.getByText('背景の上と下の明るさが離れています。どちらかの色を近づけてください'),
+      screen.getByText(
+        'この背景では、どの文字の色も読みにくい所が残ります。背景の上と下の色を近づけてください',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^文字を/ })).toBeNull();
   });

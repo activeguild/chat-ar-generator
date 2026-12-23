@@ -256,7 +256,7 @@ function ReadableHint({ problem, text, ground, onFix }: HintProps) {
       )}
       {fix === null && (
         <p className={styles.note}>
-          背景の上と下の明るさが離れています。どちらかの色を近づけてください
+          この背景では、どの文字の色も読みにくい所が残ります。背景の上と下の色を近づけてください
         </p>
       )}
       {fix && (
