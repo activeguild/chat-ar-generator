@@ -86,12 +86,7 @@ export function ProjectList() {
             <li key={project.id} className={styles.item}>
               {/* 行き先は名前のリンクと同じなので、読み上げと Tab では飛ばす */}
               <Link href={`/projects/${project.id}`} aria-hidden="true" tabIndex={-1}>
-                <ProjectThumbnail
-                  // 読めなかったことを覚えているので、画像が替わったら作り直す
-                  key={project.thumbnail}
-                  src={project.thumbnail}
-                  arType={project.arType}
-                />
+                <ProjectThumbnail src={project.thumbnail} arType={project.arType} />
               </Link>
               <div className={styles.main}>
                 <Link href={`/projects/${project.id}`} className={styles.title}>

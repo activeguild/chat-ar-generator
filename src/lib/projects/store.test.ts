@@ -657,6 +657,20 @@ describe('createProjectStore', () => {
     ]);
   });
 
+  it('色で描く背景のままのプロジェクトは、置き換え先の近い景色を見本にする', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const config = {
+      ...exampleConfig('starHunt'),
+      background: { type: 'procedural', water: { type: 'sea' } },
+    };
+    await writeFile(
+      join(root, 'data', 'projects', p.id, 'project.json'),
+      JSON.stringify({ ...p, config, publishedVersion: 1 }),
+    );
+    expect(await store.list()).toMatchObject([{ id: p.id, thumbnail: '/scenes/beach-day.jpg' }]);
+  });
+
   it('一覧の並びはフォルダの順ではなく更新日時で決める', async () => {
     const { mkdir } = await import('node:fs/promises');
     const store = createProjectStore(root);

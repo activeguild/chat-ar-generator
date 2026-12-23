@@ -10,7 +10,8 @@ describe('ProjectThumbnail', () => {
     const url = new URL((image(container) as HTMLImageElement).src);
     expect(url.pathname).toBe('/_next/image');
     expect(url.searchParams.get('url')).toBe('/ar/p1/image-1.png');
-    expect(Number(url.searchParams.get('w'))).toBeLessThanOrEqual(256);
+    // 等倍の画面では 128、高精細の画面では 256 を読む
+    expect(image(container)?.srcset).toMatch(/w=128&q=75 1x, .*w=256&q=75 2x$/);
     expect(image(container)).toHaveAttribute('alt', '');
     expect(image(container)).toHaveAttribute('loading', 'lazy');
   });

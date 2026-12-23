@@ -18,7 +18,8 @@ export function ProjectThumbnail({ src, arType }: Props) {
       }
       src={src}
       alt=""
-      width={96}
+      // 2:1 の背景を高さ 64 の枠いっぱいに出すと、枠（96）より広い 128 の画像が要る。枠の大きさで読むとぼやける
+      width={128}
       height={64}
       onError={() => setFailed(true)}
     />
