@@ -1,7 +1,7 @@
 const WAIT_MS = 3000;
 
 /**
- * 3D の描画がブラウザに打ち切られ、戻らないときに、理由と「開き直す」を出す（docs/specs/ar-context-lost.md）。
+ * 3D の描画がブラウザに打ち切られ、戻らないときに、理由と「開き直す」「閉じる」を出す（docs/specs/ar-context-lost.md）。
  * 戻すかどうかを決めるのはブラウザで、戻ったときの作り直しは three.js が行う。
  * 返したもの: watch(canvas, { heals })（heals が false の canvas は、描画が戻っても絵が元どおりにならない）
  */
@@ -9,6 +9,7 @@ export function createContextGuard({ reload = () => window.location.reload() } =
   const lost = new Set();
   let timer = null;
   let box = null;
+  let closed = false; // 「閉じる」を押した。また打ち切られるまで出し直さない
 
   function show() {
     timer = null;
@@ -21,8 +22,21 @@ export function createContextGuard({ reload = () => window.location.reload() } =
     again.type = 'button';
     again.textContent = '開き直す';
     again.addEventListener('click', () => reload());
-    box.append(text, again);
+    // 撮った写真の保存や、クリアのカード（景品の案内）を隠すことがある。開き直すと消えるので、先に見られるようにする
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '閉じる';
+    close.addEventListener('click', () => {
+      closed = true;
+      hide();
+    });
+    box.append(text, again, close);
     document.body.append(box);
+  }
+
+  function hide() {
+    box?.remove();
+    box = null;
   }
 
   function update() {
@@ -30,10 +44,10 @@ export function createContextGuard({ reload = () => window.location.reload() } =
     if (lost.size === 0 || document.visibilityState === 'hidden') {
       clearTimeout(timer);
       timer = null;
-    } else if (box === null) timer ??= setTimeout(show, WAIT_MS);
+    } else if (box === null && !closed) timer ??= setTimeout(show, WAIT_MS);
     if (lost.size === 0) {
-      box?.remove();
-      box = null;
+      hide();
+      closed = false;
     }
   }
 

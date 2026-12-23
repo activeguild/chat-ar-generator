@@ -132,6 +132,25 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(boxes()).toHaveLength(1);
   });
 
+  it('「閉じる」で消え、描画が戻ってまた打ち切られるまでは出し直さない', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(3000);
+    const close = [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
+    expect(close.textContent).toBe('閉じる');
+    close.click();
+    expect(boxes()).toHaveLength(0);
+    turn('hidden');
+    turn('visible');
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(0);
+    expect(reload).not.toHaveBeenCalled();
+    restore();
+    lose();
+    vi.advanceTimersByTime(3000);
+    expect(boxes()).toHaveLength(1);
+  });
+
   it('打ち切られていないときは、隠れて戻っても何も出さない', () => {
     guard();
     turn('hidden');
