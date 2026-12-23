@@ -293,6 +293,38 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     });
   });
 
+  it('真ん中を消して最後に足したときも、並びの番号も設定も変わらない部品には残す', () => {
+    const cherry = { heading: 'さくらんぼ', text: '' };
+    const before = [
+      heart({ info: apple }),
+      heart({ x: 1, info: pear }),
+      heart({ x: 2, info: cherry }),
+    ];
+    expect(keepPartInfo(before, [heart(), heart({ x: 2 }), heart({ x: 3 })])).toEqual({
+      parts: [heart({ info: apple }), heart({ x: 2 }), heart({ x: 3 })],
+      notice: KEPT('りんご') + LOST('なし・さくらんぼ'),
+    });
+  });
+
+  it('書かれた説明から行き先の分かる部品は、並びのずれに数えない', () => {
+    const before = [heart({ info: apple }), heart({ x: 1, info: pear })];
+    const cherry = { heading: 'さくらんぼ', text: '' };
+    for (const first of [cherry, null]) {
+      const { parts, notice } = keepPartInfo(before, [
+        heart({ x: -1, info: first }),
+        heart(),
+        heart({ x: 1.2, info: pear }),
+      ]);
+      expect(parts.slice(1)).toEqual([heart({ info: apple }), heart({ x: 1.2, info: pear })]);
+      expect(notice).toBe(KEPT('りんご'));
+    }
+    // 隣の場所までずらし、片方にだけ書いたとき、もう片方は残りの 1 つ
+    expect(keepPartInfo(before, [heart({ x: 1, info: apple }), heart({ x: 2 })]).parts).toEqual([
+      heart({ x: 1, info: apple }),
+      heart({ x: 2, info: pear }),
+    ]);
+  });
+
   it('ずらしたうえに大きさも変えた部品には、並びがずれていれば付けない', () => {
     const next = [heart({ x: 1 }), heart({ x: 2, size: 1 })];
     expect(keepPartInfo([heart({ info: apple }), heart({ x: 1, info: pear })], next)).toEqual({

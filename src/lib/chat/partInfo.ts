@@ -26,9 +26,9 @@ const settingsOf = ({ delay = 0, afterVideo = false, ...part }: Explained) =>
 /** 場所と説明のほかの設定 */
 const lookOf = (part: Explained) => settingsOf({ ...part, x: 0, y: 0, z: 0 });
 
-/** 組にした部品の並びの番号が、前と後でずれているか */
+/** 組にした部品のうち、並びの番号が前と後でずれたもの */
 const shifted = (olds: Explained[], news: Explained[], pairs: Map<Explained, Explained>) =>
-  olds.some((old, i) => pairs.has(old) && pairs.get(old) !== news[i]);
+  olds.filter((old, i) => pairs.has(old) && pairs.get(old) !== news[i]);
 
 /**
  * 前の部品と、確かに同じだと言える後の部品の組。中身のほかも変わっていないか、中身の同じ部品のうち
@@ -44,20 +44,31 @@ function surePairs(before: Explained[], after: Explained[]): Map<Explained, Expl
     changed = changed.filter((part) => part !== a);
     rest = rest.filter((part) => part !== b);
   };
-  for (const a of before) {
-    const b = rest.find((part) => settingsOf(part) === settingsOf(a));
-    if (b) pair(a, b);
-  }
   const alike = (list: Explained[], part: Explained) =>
     list.filter((other) => sameContent(other, part));
-  // 場所のほかが同じ部品が、動いたうえに並びもずれていたら、隣の場所までまとめてずらしたのかもしれない。
-  // 変わっていないように見える部品も、どれのことか決められない
+  /** 書かれた説明を、前に付けていた部品 */
+  const ownersOf = ({ info, ...part }: Explained) =>
+    alike(before, part as Explained).filter((a) => info && a.info && sameInfo(a.info, info));
+  for (const a of before) {
+    const b = rest.find((part) => {
+      const owners = ownersOf(part);
+      return settingsOf(part) === settingsOf(a) && (owners.length === 0 || owners.includes(a));
+    });
+    if (b) pair(a, b);
+  }
   for (const a of changed) {
-    const sameLook = (part: Explained) => lookOf(part) === lookOf(a);
-    const olds = before.filter(sameLook);
-    if (rest.some(sameLook) && shifted(olds, after.filter(sameLook), pairs)) {
-      for (const old of olds) pairs.delete(old);
-    }
+    const [b, ...others] = rest.filter((part) => ownersOf(part).includes(a));
+    if (b && others.length === 0 && ownersOf(b).length === 1) pair(a, b);
+  }
+  // 場所のほかが同じ部品が、動いたうえに並びもずれていたら、隣の場所までまとめてずらしたのかもしれない。
+  // 変わっていないように見える部品も、どれのことか決められない。説明の書かれた部品は、行き先が決まっている
+  for (const a of changed) {
+    const isOpen = (part: Explained) => lookOf(part) === lookOf(a) && part.info === undefined;
+    const olds = before.filter(
+      (part) => lookOf(part) === lookOf(a) && pairs.get(part)?.info === undefined,
+    );
+    if (!rest.some(isOpen)) continue;
+    for (const old of shifted(olds, after.filter(isOpen), pairs)) pairs.delete(old);
   }
   const paired = new Set(pairs.values());
   changed = before.filter((part) => !pairs.has(part));
@@ -65,7 +76,7 @@ function surePairs(before: Explained[], after: Explained[]): Map<Explained, Expl
   for (const a of changed) {
     const [b, ...others] = alike(rest, a);
     if (!b || others.length > 0 || alike(changed, a).length > 1) continue;
-    if (shifted(alike(before, a), alike(after, a), pairs)) continue;
+    if (shifted(alike(before, a), alike(after, a), pairs).length > 0) continue;
     // 形は同じ物がいくつも使われるので、場所も色も違えば、消して別の物を足したとみなす
     const related = a.type !== 'shape' || placeOf(a) === placeOf(b) || colorOf(a) === colorOf(b);
     if (related) pair(a, b);
