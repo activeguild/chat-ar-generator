@@ -35,7 +35,10 @@ export const IMAGE_TRACKING_PRESET_IDS = [
 ] as const;
 export type ImageTrackingPresetId = (typeof IMAGE_TRACKING_PRESET_IDS)[number];
 
-export const APPEARS = ['instant', 'fade', 'pop'] as const;
+export const APPEARS = ['instant', 'fade', 'pop', 'stand', 'drop', 'spin'] as const;
+/** Claude に渡す parts[].appear の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const APPEAR_DESCRIPTION =
+  '画像を見つけたときの出方。instant（すぐ）/ fade（ふわっと）/ pop（画像の面からぽんと弾んで）/ stand（画像に寝た姿から、飛び出す絵本のように起き上がる。tilt が 30 以上の部品か shape で使う。0 に近いと動きが見えず、ふわっと出る）/ drop（手前から画像の上へ落ちてきて、一度弾む。机に置いた画像では上から、壁の画像では見る人の側から来る）/ spin（画像の面と平行に 1 回転しながら大きくなる）';
 export const MAX_PARTS = 20;
 export const MAX_LINKS = 3;
 export const MIN_SLIDES = 2;
@@ -64,7 +67,7 @@ const placement = {
   z: z.number().min(0).max(1),
   size: z.number().min(0.05).max(2),
   tilt: z.number().min(0).max(90),
-  appear: z.enum(APPEARS),
+  appear: z.enum(APPEARS).describe(APPEAR_DESCRIPTION),
   /** 動画が終わってから出す（動画の部品が 1 つあり、くり返さないときだけ） */
   afterVideo: z.boolean().optional(),
   /** 出るまでの待ち時間（秒）。見つけてから（動画の後に出す部品は動画が終わってから）数える。無ければ 0 */

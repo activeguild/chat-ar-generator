@@ -100,6 +100,24 @@ describe('PartsInspector', () => {
     expect(screen.getByLabelText('X（右が +）')).toHaveAttribute('aria-invalid', 'true');
     await userEvent.selectOptions(screen.getByLabelText('登場の仕方'), '飛び出す');
     expect(part()).toMatchObject({ appear: 'pop' });
+    // part-appear.md の R5
+    const options = within(screen.getByLabelText('登場の仕方')).getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual([
+      'すぐ出る',
+      'ふわっと出る',
+      '飛び出す',
+      '起き上がる',
+      '手前から落ちてくる',
+      '回りながら現れる',
+    ]);
+    for (const [label, appear] of [
+      ['起き上がる', 'stand'],
+      ['手前から落ちてくる', 'drop'],
+      ['回りながら現れる', 'spin'],
+    ] as const) {
+      await userEvent.selectOptions(screen.getByLabelText('登場の仕方'), label);
+      expect(part()).toMatchObject({ appear });
+    }
   });
 
   it('文字の部品: 文字と色を直せる。空の文字は理由を出す', async () => {

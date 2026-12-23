@@ -32,6 +32,7 @@ beforeEach(async () => {
     'lp-share.js',
     'lp-start-button.js',
     'open-on-phone.js',
+    'part-appear.js',
     'part-info.js',
   ]) {
     await writeFile(join(dirs.runtimeDir, name), name);
@@ -77,6 +78,7 @@ describe('publishImageTracking', () => {
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',
+      'part-appear.js',
       'part-info.js',
       'qrcode.js',
       'shapes.js',

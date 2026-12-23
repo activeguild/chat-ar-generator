@@ -15,6 +15,8 @@ import {
 } from '../ar360/config';
 import { SCENE_IDS } from '../ar360/scenes';
 import {
+  APPEAR_DESCRIPTION,
+  APPEARS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
   INFO_DESCRIPTION,
@@ -278,8 +280,8 @@ const PLACEMENT_PROPERTIES = {
   },
   appear: {
     type: 'string',
-    enum: ['instant', 'fade', 'pop'],
-    description: '画像を見つけたときの出方（すぐ / ふわっと / ぽんと弾んで）',
+    enum: [...APPEARS],
+    description: APPEAR_DESCRIPTION,
   },
   afterVideo: {
     type: 'boolean',

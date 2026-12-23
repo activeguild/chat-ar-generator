@@ -48,8 +48,8 @@ describe('IMAGE_TRACKING_PRESETS', () => {
     expect(by('popUpBook')?.features).toEqual(none);
     expect(by('popUpBook')?.ui).toEqual({ sound: 'bottom' });
     expect(by('popUpBook')?.parts).toContain('画像 2〜4 枚');
-    expect(by('popUpBook')?.parts).toContain('appear pop');
-    expect(by('popUpBook')?.parts).toContain('delay を奥から 0・0.4・0.8…');
+    expect(by('popUpBook')?.parts).toContain('appear stand で delay を手前から 0・0.4・0.8…');
+    expect(by('popUpBook')?.parts).toContain('appear pop で delay を奥から 0・0.4・0.8…');
     expect(by('popUpBook')?.parts).toContain('narration 1 つ');
     // ナレーションの無い依頼で、検証エラー（音の出る部品が無いのに音のボタン）の往復にしない
     expect(by('popUpBook')?.note).toContain(
