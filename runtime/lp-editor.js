@@ -118,9 +118,15 @@ export function startLpEditor(editor) {
       { capture: true, passive: true },
     );
   }
-  // ページの大きさが変わるのは「スマホ」「PC」を切り替えたときだけ。並びが変わって見失うので、触った後でも出し直す
+  // 「スマホ」「PC」を切り替えると並びが変わって見失うので、触った後でも出し直す。
+  // resize はブラウザの拡大・縮小でも届くので、幅が変わったときだけにする
+  let width = window.innerWidth;
   window.addEventListener('resize', () => {
-    reveal();
+    if (window.innerWidth !== width) {
+      width = window.innerWidth;
+      revealing = true;
+      reveal();
+    }
     placeGrip();
   });
   window.addEventListener('scroll', placeGrip, true);
