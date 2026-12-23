@@ -119,10 +119,10 @@ export function startLpEditor(editor) {
     );
   }
   // 「スマホ」「PC」を切り替えると並びが変わって見失うので、触った後でも出し直す。
-  // resize はブラウザの拡大・縮小でも届くので、幅が変わったときだけにする
+  // resize はブラウザの拡大・縮小でも届き、端数の丸めで幅が数 px 変わるので、大きく変わったときだけにする
   let width = window.innerWidth;
   window.addEventListener('resize', () => {
-    if (window.innerWidth !== width) {
+    if (Math.abs(window.innerWidth - width) > 100) {
       width = window.innerWidth;
       revealing = true;
       reveal();
