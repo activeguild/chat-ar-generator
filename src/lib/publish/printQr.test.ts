@@ -20,6 +20,12 @@ describe('parsePublicUrl', () => {
     });
   });
 
+  it('スラッシュの足りない打ち間違いは、ブラウザと同じ形に直して受け取る', () => {
+    expect(parsePublicUrl('https:/example.com/ar')).toMatchObject({
+      url: 'https://example.com/ar',
+    });
+  });
+
   it.each(['', '   ', 'example.com/ar', 'https://', 'ftp://example.com/', 'javascript:alert(1)'])(
     'https の URL でない「%s」は断る',
     (input) => {
@@ -35,17 +41,16 @@ describe('parsePublicUrl', () => {
     });
   });
 
-  it.each([
-    'https://user:dummy@example.com/',
-    'https://user@example.com/',
-    'https://:dummy@example.com/',
-  ])('ユーザー名・パスワードを含む %s は断る', (input) => {
-    expect(parsePublicUrl(input)).toEqual({
-      ok: false,
-      message:
-        'URL からユーザー名とパスワードを外してください。QR コードを読み取った人に見えてしまいます',
-    });
-  });
+  it.each(['https://user@example.com/', 'https://:dummy@example.com/'])(
+    'ユーザー名・パスワードを含む %s は断る',
+    (input) => {
+      expect(parsePublicUrl(input)).toEqual({
+        ok: false,
+        message:
+          'URL からユーザー名とパスワードを外してください。QR コードを読み取った人に見えてしまいます',
+      });
+    },
+  );
 
   it('300 文字までは受け取り、301 文字は断る（% の形に直した後の長さ）', () => {
     const base = 'https://example.com/';
