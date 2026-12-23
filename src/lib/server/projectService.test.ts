@@ -103,6 +103,7 @@ describe('defaultPaths', () => {
       root: '/app',
       runtimeDir: '/app/runtime',
       threeDir: '/app/node_modules/three/build',
+      scenesDir: '/app/assets/scenes',
       engineDir: '/app/vendor/8thwall',
     });
   });
@@ -826,27 +827,15 @@ describe('projectService', () => {
     expect(await readFile(join(service.outputDir(id), 'image-1.png'))).toEqual(image);
   });
 
-  it('自動生成の背景は画像なしで書き出す', async () => {
+  it('用意した景色の背景は、その画像だけを入れて書き出す', async () => {
     const { id } = await service.create();
-    const procedural = {
+    const scenery = {
       ...config,
-      background: {
-        type: 'procedural',
-        sky: { top: '#000000', middle: '#111111', horizon: '#222222' },
-        stars: 0,
-        celestial: 'none',
-        celestialAzimuth: 0,
-        mountains: { far: '#333333', near: '#444444' },
-        ground: '#555555',
-        gridLine: '#666666',
-      },
+      background: { type: 'scene', scene: 'magic-forest' },
     };
     createMessage
       .mockResolvedValueOnce(
-        reply(
-          [{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: procedural }],
-          'tool_use',
-        ),
+        reply([{ type: 'tool_use', id: 'c', name: 'set_ar_config', input: scenery }], 'tool_use'),
       )
       .mockResolvedValueOnce(reply([{ type: 'text', text: 'できました' }]));
     const result = await service.send(id, { kind: 'start' });
@@ -861,6 +850,7 @@ describe('projectService', () => {
       'open-on-phone.js',
       'photo-timer.js',
       'qrcode.js',
+      'scene-magic-forest.jpg',
       'shapes.js',
       'tap-burst.js',
       'three.core.js',

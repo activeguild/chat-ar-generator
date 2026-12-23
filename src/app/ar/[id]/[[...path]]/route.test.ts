@@ -72,6 +72,31 @@ describe('GET /ar/<ID>/...', () => {
     expect((await get(`/ar/${ID}/image-2.pngx`)).status).toBe(404);
   });
 
+  it('書き出していない景色は、用意した画像から返す（編集画面のプレビュー用。scene-background.md の R11）', async () => {
+    const scenes = join(root, 'assets', 'scenes');
+    await mkdir(scenes, { recursive: true });
+    await writeFile(join(scenes, 'beach-day.jpg'), 'beach');
+    await writeFile(join(scenes, 'sakura-day.jpg'), 'sakura');
+    await writeFile(join(scenes, 'secret.jpg'), 'x');
+    await writeFile(join(root, 'output', ID, 'scene-sakura-day.jpg'), 'published');
+    const beach = await get(`/ar/${ID}/scene-beach-day.jpg`);
+    expect(beach.status).toBe(200);
+    expect(beach.headers.get('content-type')).toBe('image/jpeg');
+    expect(await beach.text()).toBe('beach');
+    // 書き出したものがあればそちら
+    expect(await (await get(`/ar/${ID}/scene-sakura-day.jpg`)).text()).toBe('published');
+    // 一覧に無い景色・ID でないフォルダ・違う場所は 404
+    for (const path of [
+      `/ar/${ID}/scene-secret.jpg`,
+      '/ar/x/scene-beach-day.jpg',
+      `/xx/${ID}/scene-beach-day.jpg`,
+      `/ar/${ID}/x/scene-beach-day.jpg`,
+      `/ar/${ID}/scene-beach-day.jpg/x`,
+    ]) {
+      expect((await get(path)).status, path).toBe(404);
+    }
+  });
+
   it('書き出していない動画・声も、プロジェクトのアセットから返す（3D の編集画面のプレビュー用。R17）', async () => {
     const assets = join(root, 'data', 'projects', ID, 'assets');
     await mkdir(assets, { recursive: true });

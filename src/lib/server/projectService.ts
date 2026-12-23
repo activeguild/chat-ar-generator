@@ -74,6 +74,8 @@ export type ServiceOptions = {
   root: string;
   runtimeDir: string;
   threeDir: string;
+  /** 用意した 360 度画像のあるフォルダ */
+  scenesDir: string;
   /** 画像トラッキングのエンジン（xr.js / xr-tracking.js）のあるフォルダ */
   engineDir: string;
   /** API の経路で Claude に依頼する */
@@ -159,7 +161,8 @@ export function createProjectService(options: ServiceOptions) {
       assetPath: (file: string) => store.assetPath(id, file),
     };
     return async (config: ArConfig) => {
-      if (!isImageTracking(config)) return publishAr360({ ...common, config });
+      if (!isImageTracking(config))
+        return publishAr360({ ...common, scenesDir: options.scenesDir, config });
       const target = targetUpload(config, uploads);
       await publishImageTracking({ ...common, config, target, engineDir: options.engineDir });
     };
@@ -485,6 +488,7 @@ export const defaultPaths = (cwd: string) => ({
   root: cwd,
   runtimeDir: join(cwd, 'runtime'),
   threeDir: join(cwd, 'node_modules', 'three', 'build'),
+  scenesDir: join(cwd, 'assets', 'scenes'),
   // エンジンは非公開のリポジトリにあり CI から取れないので、必要な 2 ファイルとライセンス表記だけを同梱している（vendor/8thwall/README.md）
   engineDir: join(cwd, 'vendor', '8thwall'),
 });

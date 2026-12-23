@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { SCENE_IDS, sceneFile } from '../../../../lib/ar360/scenes';
 import { createProjectStore, isProjectId } from '../../../../lib/projects/store';
 import { type ArFile, fileResponse, readArFile } from '../../../../lib/server/arFiles';
 
@@ -32,12 +33,23 @@ async function readUploadedAsset(root: string, pathname: string): Promise<ArFile
   }
 }
 
+/** まだ書き出していない景色を、用意した画像から引く（編集画面で選んだ景色を、確定する前のプレビューで見せるため） */
+async function readScene(root: string, pathname: string): Promise<ArFile> {
+  const scene = SCENE_IDS.find((id) => pathname.endsWith(`/${sceneFile(id)}`));
+  if (scene === undefined) return { kind: 'notFound' };
+  const id = pathname.slice('/ar/'.length, -`/${sceneFile(scene)}`.length);
+  if (pathname !== `/ar/${id}/${sceneFile(scene)}` || !isProjectId(id)) return { kind: 'notFound' };
+  const body = await readFile(join(root, 'assets', 'scenes', `${scene}.jpg`));
+  return { kind: 'file', type: TYPES.jpg as string, body };
+}
+
 /** 書き出した AR ページ（output/<ID>/）をそのまま返す（チャット画面のプレビュー用） */
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const root = process.cwd();
   let file = await readArFile(join(root, 'output'), url.pathname);
   if (file.kind === 'notFound') file = await readUploadedAsset(root, url.pathname);
+  if (file.kind === 'notFound') file = await readScene(root, url.pathname);
   if (file.kind === 'redirect') return Response.redirect(new URL(file.location, url), 308);
   if (file.kind === 'notFound') {
     return new Response('Not Found', {

@@ -24,11 +24,18 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 let root: string;
-let sources: { runtimeDir: string; threeDir: string };
+let sources: { runtimeDir: string; threeDir: string; scenesDir: string };
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'publish-'));
-  sources = { runtimeDir: join(root, 'runtime'), threeDir: join(root, 'three') };
+  sources = {
+    runtimeDir: join(root, 'runtime'),
+    threeDir: join(root, 'three'),
+    scenesDir: join(root, 'scenes'),
+  };
+  await mkdir(sources.scenesDir);
+  await writeFile(join(sources.scenesDir, 'magic-forest.jpg'), 'magic-forest');
+  await writeFile(join(sources.scenesDir, 'beach-day.jpg'), 'beach-day');
   await mkdir(sources.runtimeDir);
   await mkdir(sources.threeDir);
   await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
@@ -51,19 +58,10 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const procedural: Ar360Config = {
+const scenery: Ar360Config = {
   title: 't',
   description: '',
-  background: {
-    type: 'procedural',
-    sky: { top: '#000000', middle: '#111111', horizon: '#222222' },
-    stars: 0,
-    celestial: 'none',
-    celestialAzimuth: 0,
-    mountains: { far: '#333333', near: '#444444' },
-    ground: '#555555',
-    gridLine: '#666666',
-  },
+  background: { type: 'scene', scene: 'magic-forest' },
   objects: [{ shape: 'box', color: '#FFFFFF', label: '' }],
   layout: { type: 'ring', distance: 5 },
   lp: {
@@ -100,7 +98,7 @@ const noAssets = (file: string): string => {
 describe('publishAr360', () => {
   it('index.html・ランタイム・three.js をフォルダに書き出す', async () => {
     const outputDir = join(root, 'output', 'p1');
-    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
     expect((await readdir(outputDir)).sort()).toEqual([
       'ambient.js',
       'ar360.css',
@@ -111,6 +109,7 @@ describe('publishAr360', () => {
       'open-on-phone.js',
       'photo-timer.js',
       'qrcode.js',
+      'scene-magic-forest.jpg',
       'shapes.js',
       'tap-burst.js',
       'three.core.js',
@@ -148,10 +147,10 @@ describe('publishAr360', () => {
       await writeFile(join(assets, name), name);
     }
     const config: Ar360Config = {
-      ...procedural,
+      ...scenery,
       background: { type: 'image', file: 'image-1.png' },
       lp: {
-        ...procedural.lp,
+        ...scenery.lp,
         background: { type: 'image', file: 'image-2.jpg', dim: 0.2 },
         blocks: [
           { type: 'logo', file: 'image-3.png', alt: '' },
@@ -174,20 +173,41 @@ describe('publishAr360', () => {
     const panoPath = join(root, 'upload.jpg');
     await writeFile(panoPath, 'jpg');
     const image: Ar360Config = {
-      ...procedural,
+      ...scenery,
       background: { type: 'image', file: 'image-1.jpg' },
     };
     await publishAr360({ config: image, outputDir, ...sources, assetPath: () => panoPath });
-    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: () => panoPath });
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: () => panoPath });
     expect(await readdir(outputDir)).not.toContain('image-1.jpg');
     expect(await readdir(join(root, 'output'))).toEqual(['p1']);
   });
 
+  it('選んだ景色の画像だけを入れ、景色を変えて書き出すと入れ替える（scene-background.md の R6）', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    const scenes = async () => (await readdir(outputDir)).filter((f) => f.startsWith('scene-'));
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
+    expect(await scenes()).toEqual(['scene-magic-forest.jpg']);
+    const config: Ar360Config = { ...scenery, background: { type: 'scene', scene: 'beach-day' } };
+    await publishAr360({ config, outputDir, ...sources, assetPath: noAssets });
+    expect(await scenes()).toEqual(['scene-beach-day.jpg']);
+    expect(await readFile(join(outputDir, 'scene-beach-day.jpg'), 'utf8')).toBe('beach-day');
+  });
+
+  it('景色の画像を写せなければ例外にし、前のページを残す', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
+    const config: Ar360Config = { ...scenery, background: { type: 'scene', scene: 'candy-land' } };
+    await expect(
+      publishAr360({ config, outputDir, ...sources, assetPath: noAssets }),
+    ).rejects.toMatchObject({ code: 'ENOENT', path: join(sources.scenesDir, 'candy-land.jpg') });
+    expect(await readdir(outputDir)).toContain('scene-magic-forest.jpg');
+  });
+
   it('設定が指す画像が無ければ例外にし、前のページを残す', async () => {
     const outputDir = join(root, 'output', 'p1');
-    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
     const config: Ar360Config = {
-      ...procedural,
+      ...scenery,
       background: { type: 'image', file: 'image-9.jpg' },
     };
     await expect(
@@ -199,11 +219,11 @@ describe('publishAr360', () => {
 
   it('材料が無いときは例外にし、前のページを残す', async () => {
     const outputDir = join(root, 'output', 'p1');
-    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
     await rm(join(sources.threeDir, 'three.core.js'));
     await expect(
       publishAr360({
-        config: { ...procedural, title: 'new' },
+        config: { ...scenery, title: 'new' },
         outputDir,
         ...sources,
         assetPath: noAssets,
@@ -217,7 +237,7 @@ describe('publishAr360', () => {
     const outputDir = join(root, 'output', 'p1');
     await mkdir(join(`${outputDir}.tmp`, 'old'), { recursive: true });
     await writeFile(join(`${outputDir}.tmp`, 'old', 'stale.txt'), 'x');
-    await publishAr360({ config: procedural, outputDir, ...sources, assetPath: noAssets });
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
     expect(await readdir(outputDir)).not.toContain('old');
     expect(await readdir(join(root, 'output'))).toEqual(['p1']);
   });
@@ -238,7 +258,7 @@ describe('replaceFolder', () => {
       ['rename', `${out}.tmp`, out],
       ['rm', `${out}.old`],
     ]);
-    expect((await readdir(root)).sort()).toEqual(['out', 'runtime', 'three']);
+    expect((await readdir(root)).sort()).toEqual(['out', 'runtime', 'scenes', 'three']);
   });
 
   it('前回の退避が残っていても捨て、初めての書き出し（前のフォルダが無い）でも置ける', async () => {
@@ -247,7 +267,7 @@ describe('replaceFolder', () => {
     await writeFile(join(`${out}.old`, 'stale.js'), 'x');
     await replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new'));
     expect(await readdir(out)).toEqual(['index.html']);
-    expect((await readdir(root)).sort()).toEqual(['out', 'runtime', 'three']);
+    expect((await readdir(root)).sort()).toEqual(['out', 'runtime', 'scenes', 'three']);
   });
 
   it('前のフォルダを退けられない（ENOENT 以外）ときは例外にし、前のページを残す', async () => {
@@ -309,7 +329,7 @@ describe('replaceFolder', () => {
     await expect(
       replaceFolder(out, (staging) => writeFile(join(staging, 'index.html'), 'new')),
     ).rejects.toBe(denied);
-    expect((await readdir(root)).sort()).toEqual(['out.tmp', 'runtime', 'three']);
+    expect((await readdir(root)).sort()).toEqual(['out.tmp', 'runtime', 'scenes', 'three']);
     vi.mocked(fs.rename).mockImplementation(real);
   });
 });

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
+import { SCENE_IDS, sceneGuide } from '../ar360/scenes';
 import {
   APPEARS,
   IMAGE_TRACKING_PRESET_IDS,
@@ -128,13 +129,35 @@ describe('TOOLS', () => {
     expect(line).toContain('昇らせる物には height を書かない');
   });
 
-  it('カメラを断った後に試し直せるボタンが、360 度にいつも付くと伝える', () => {
-    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('「カメラをもう一度試す」'));
-    expect(line).toContain('360 度の体験では');
-    expect(line).toContain('設定に書かなくてもいつも付き、消せない');
-    // 前に書き出したページには付いていないので、書き出し直さずに「付いている」と答えない
-    expect(line).toContain('同じ設定で書き出し直してから、付いていることを伝える');
-    expect(line).toContain('まだ一度も書き出していなければ、作るページにいつも付くと伝える');
+  it('360 度の体験は景色から始まり、カメラは背景の切り替えで使うと伝える（scene-background.md の R7）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.startsWith('- 360 度の体験は'));
+    expect(line).toContain('360 度の景色から始まり、カメラは使わない');
+    expect(line).toContain('「カメラ」を押したときにカメラの許可を求め');
+    expect(line).toContain('もう一度「カメラ」を押せば試せる');
+    expect(SYSTEM_PROMPT).not.toContain('カメラをもう一度試す');
+  });
+
+  it('景色の一覧を渡し、答えに合う景色を選ばせ、ぴったりが無いときの伝え方を決める（scene-background.md の R2・R3）', () => {
+    expect(SYSTEM_PROMPT).toContain(sceneGuide());
+    expect(SYSTEM_PROMPT).toContain('合う景色を上の一覧から自分で選ぶ');
+    expect(SYSTEM_PROMPT).toContain('id はユーザーに見せず、名前（桜並木など）で話す');
+    expect(SYSTEM_PROMPT).toContain(
+      '近い景色にしたことと自分の 360 度画像も使えることを必ず伝える',
+    );
+  });
+
+  it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
+    const all = SYSTEM_PROMPT + JSON.stringify(TOOLS);
+    for (const word of [
+      'procedural',
+      'skyline',
+      'background.clouds',
+      'background.water',
+      'celestial',
+      '自動生成',
+    ]) {
+      expect(all).not.toContain(word);
+    }
   });
 
   it('体験中に画面を点けたままにすることが、どちらの AR にもいつも付くと伝える', () => {
@@ -465,7 +488,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -481,73 +504,11 @@ describe('TOOLS', () => {
             background: {
               type: 'object',
               description:
-                '背景。自動生成なら type "procedural"、ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ',
+                '360 度背景。用意した景色なら type "scene" と scene（景色の id）だけ。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ。色で空や山を描く背景は作れない',
               properties: {
-                type: { type: 'string', enum: ['procedural', 'image'] },
+                type: { type: 'string', enum: ['scene', 'image'] },
+                scene: { type: 'string', enum: [...SCENE_IDS], description: '景色の id' },
                 file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
-                sky: {
-                  type: 'object',
-                  description: '空のグラデーション（上・中・地平線）',
-                  properties: {
-                    top: { type: 'string', description: '#RRGGBB' },
-                    middle: { type: 'string', description: '#RRGGBB' },
-                    horizon: { type: 'string', description: '#RRGGBB' },
-                  },
-                },
-                stars: { type: 'integer', description: '星の数（0〜800）' },
-                celestial: {
-                  type: 'string',
-                  enum: ['sun', 'moon', 'rainbow', 'none'],
-                  description:
-                    'sun 太陽 / moon 月 / rainbow 虹（7 色の半円。空にかかる） / none なし',
-                },
-                celestialAzimuth: {
-                  type: 'number',
-                  description:
-                    '太陽・月・虹の方角（度、0 以上 360 未満。0 が正面、90 が右）。虹はいちばん高い所の方角',
-                },
-                mountains: {
-                  type: 'object',
-                  description: '山並みの色（奥・手前）',
-                  properties: {
-                    far: { type: 'string', description: '#RRGGBB' },
-                    near: { type: 'string', description: '#RRGGBB' },
-                  },
-                },
-                ground: { type: 'string', description: '地面の色 #RRGGBB' },
-                gridLine: { type: 'string', description: '地面の線の色 #RRGGBB' },
-                clouds: {
-                  type: 'object',
-                  description:
-                    '雲（自動生成の背景のときだけ書ける）。地平線より上の空にふんわり浮かび、動かない。amount は none なし / few 少なめ / normal ふつう / many 多め。none 以外は color（空に合う色。昼は白、夕焼けは橙や桃色など）が必須',
-                  properties: {
-                    amount: { type: 'string', enum: ['none', 'few', 'normal', 'many'] },
-                    color: { type: 'string', description: '#RRGGBB' },
-                  },
-                  required: ['amount'],
-                },
-                water: {
-                  type: 'object',
-                  description:
-                    '海（自動生成の背景のときだけ書ける）。type は none 海なし（地面） / sea 海（山並み・地面・地面の線は描かれず、水平線まで海になる。波は動かない。太陽・月が出ていれば、その下の海に光が映る）。sea は color（海の色）と waveColor（波の色。海より明るい色）が必須',
-                  properties: {
-                    type: { type: 'string', enum: ['none', 'sea'] },
-                    color: { type: 'string', description: '#RRGGBB' },
-                    waveColor: { type: 'string', description: '#RRGGBB' },
-                  },
-                  required: ['type'],
-                },
-                skyline: {
-                  type: 'object',
-                  description:
-                    '街並み（自動生成の背景のときだけ書ける）。type は none 街並みなし（山並み。海なら水平線だけ） / city 街並み（山並みの代わりに、窓に明かりの付いたビルがどの方角にも並ぶ。動かない。地面・海の両方と組み合わせられる）。city は color（ビルの色）と windowColor（窓の明かりの色。ビルより明るい色）が必須',
-                  properties: {
-                    type: { type: 'string', enum: ['none', 'city'] },
-                    color: { type: 'string', description: '#RRGGBB' },
-                    windowColor: { type: 'string', description: '#RRGGBB' },
-                  },
-                  required: ['type'],
-                },
               },
               required: ['type'],
             },
@@ -688,7 +649,7 @@ describe('TOOLS', () => {
                 blocks: {
                   type: 'array',
                   description:
-                    '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとカメラ（360 度ではセンサーも）の許可を求める',
+                    '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すと、360 度では傾きセンサー、画像トラッキングではカメラの許可を求める',
                   items: {
                     type: 'object',
                     description:
@@ -756,7 +717,8 @@ describe('TOOLS', () => {
                 viewToggle: {
                   type: 'string',
                   enum: ['none', 'top', 'bottom'],
-                  description: 'カメラと 360 度背景の切り替え',
+                  description:
+                    'カメラと 360 度背景の切り替え。体験は 360 度背景から始まり、これの「カメラ」を押したときだけカメラを使う。none にするとカメラは使えない',
                 },
                 sound: {
                   type: 'string',
@@ -942,7 +904,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
@@ -951,18 +913,6 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain(
       '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタンから 1 つ）',
     );
-    // 雲は昼・夕方の空に提案してよい（決定 197）
-    expect(SYSTEM_PROMPT).toContain(
-      '自動生成の背景を昼や夕方の空にするときは、雲（background.clouds）を空に合う色で提案してよい（夜空は星を優先する）',
-    );
-    // 海の背景（sea-background.md の R8）
-    expect(SYSTEM_PROMPT).toContain(
-      '海・水族館・リゾート・夏・船旅などの体験なら、自動生成の背景を海（background.water の type "sea"。海の色 color と、それより明るい波の色 waveColor）にする提案をしてよい。海にすると山並み・地面は出ない（mountains・ground・gridLine は書くが描かれない）。波は動かず、海の中の景色・砂浜・湖は作れない。太陽か月を出すと、その方角の海に光が映る',
-    );
-    // 街並みの背景（city-background.md の R7）
-    expect(SYSTEM_PROMPT).toContain(
-      '- 街・都市・夜景・商業施設・イルミネーション・花火・カウントダウンなどの体験なら、自動生成の背景を街並み（background.skyline の type "city"。ビルの色 color と、それより明るい窓の明かりの色 windowColor）にする提案をしてよい。山並みの代わりにビルがどの方角にも並ぶ（mountains は書くが描かれない）。海（background.water）と一緒に使うと港の夜景になる。昼の空では、windowColor をビルより少し明るい程度の色にする（ガラスの窓に見える）。実在の街や建物・店の看板・海に映る街の明かり・窓の点滅は作れない',
-    );
     // 雨・虹を提案してよい場面（決定 252・253）
     expect(SYSTEM_PROMPT).toContain(
       'ユーザーが雨・梅雨・雨上がりを話したときは、周囲の演出の雨（rain）を提案してよい',
@@ -970,9 +920,6 @@ describe('prompt', () => {
     // ランタンを提案してよい場面（ambient-lantern.md の R8）
     expect(SYSTEM_PROMPT).toContain(
       '夜の体験・ランタン祭り・観光・イルミネーション・願いごとなどの体験なら、周囲の演出のランタン（lanterns。明かりのともった紙のランタンが空へ昇る）を提案してよい。夜空の背景に合う。押して飛ばす・文字や絵を入れることはできない。追悼・慰霊の体験では自分からは提案しない（頼まれたら付ける）',
-    );
-    expect(SYSTEM_PROMPT).toContain(
-      '雨上がり・晴れた昼の空・お祝いの体験なら、自動生成の背景の celestial に虹（rainbow）を提案してよい',
     );
   });
 
@@ -993,7 +940,7 @@ describe('prompt', () => {
     );
     expect(SYSTEM_PROMPT).toContain('- 見出し「用途」: どんな体験にしたいか（用途・テーマ）');
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「雰囲気」: 背景の方向性（雰囲気・時間帯・色）。雰囲気と背景は 1 問にまとめる',
+      '- 見出し「雰囲気」: 背景にしたい場面（場所・季節・時間帯・雰囲気）。雰囲気と背景は 1 問にまとめる',
     );
     expect(SYSTEM_PROMPT).toContain(
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',

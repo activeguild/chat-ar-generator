@@ -2,6 +2,7 @@ import { type ArConfig, isImageTracking } from '../ar/config';
 import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
 import { checkImages } from '../ar360/images';
 import { placeObjects, resetsHeights, withoutHeights } from '../ar360/layout';
+import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
@@ -63,6 +64,17 @@ function missingSpiralHeights(previous: Ar360Config | null, next: Ar360Config): 
   return `objects: 「らせん」から manual に変えるときは、全部の物に height を書いてください（省くと高さ 0 に並び、らせんが平らになります）。いまの高さは、${heights.join('・')} です。動かさない物には、同じ物の値を書いてください`;
 }
 
+/**
+ * 背景の景色を新しく決めた・変えた書き出しで、Claude に返す文（変えていなければ空文字）。
+ * 合う景色が無いことを黙って似た景色を出すと、ユーザーは頼んだ場面が伝わっていないと受け取る（scene-background.md の R3）
+ */
+function sceneNotice(previous: Ar360Config | null, { background }: Ar360Config): string {
+  if (background.type !== 'scene') return '';
+  const before = previous?.background;
+  if (before?.type === 'scene' && before.scene === background.scene) return '';
+  return `背景は用意した景色の「${sceneName(background.scene)}」です。この名前で、どの景色にしたかをユーザーに伝えてください。ユーザーの話した場面とぴったり同じでなければ、ぴったりの景色が無いので近い景色にしたことと、自分の 360 度画像も使えることを必ず伝えてください。`;
+}
+
 /** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
 function parseInput(
   record: ProjectRecord,
@@ -84,7 +96,8 @@ function parseInput(
   return {
     ok: true,
     config: heights.config,
-    notice: keptNotice(previous, parsed.config) + heights.notice,
+    notice:
+      keptNotice(previous, parsed.config) + heights.notice + sceneNotice(previous, heights.config),
   };
 }
 

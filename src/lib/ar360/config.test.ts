@@ -11,16 +11,7 @@ import {
 const valid: Ar360Config = {
   title: '夜の森で探そう',
   description: '周りに隠れた光を見つけよう',
-  background: {
-    type: 'procedural',
-    sky: { top: '#0F1B3D', middle: '#3B5B94', horizon: '#F2B279' },
-    stars: 400,
-    celestial: 'moon',
-    celestialAzimuth: 120,
-    mountains: { far: '#4A4F7E', near: '#262D52' },
-    ground: '#1F2A4A',
-    gridLine: '#2EC4B6',
-  },
+  background: { type: 'scene', scene: 'magic-forest' },
   objects: [{ shape: 'torusKnot', color: '#F2A541', label: '正面' }],
   layout: { type: 'ring', distance: 5 },
   lp: {
@@ -287,25 +278,30 @@ describe('parseAr360Config', () => {
     expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/^objects\.0\.motion: /)] });
   });
 
+  it.each(['above-clouds', 'sakura-day'])('用意した景色 %s の背景を受け付ける', (scene) => {
+    const config = { ...valid, background: { type: 'scene', scene } };
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
+
   it.each([
-    ['星 0', { stars: 0 }, true],
-    ['星 800', { stars: 800 }, true],
-    ['星 801', { stars: 801 }, false],
-    ['星 -1', { stars: -1 }, false],
-    ['星が小数', { stars: 1.5 }, false],
-    ['方角 0', { celestialAzimuth: 0 }, true],
-    ['方角 359', { celestialAzimuth: 359 }, true],
-    ['方角 360', { celestialAzimuth: 360 }, false],
-    ['方角 -1', { celestialAzimuth: -1 }, false],
-    ['太陽', { celestial: 'sun' }, true],
-    ['なし', { celestial: 'none' }, true],
-    ['虹', { celestial: 'rainbow' }, true],
-    ['未知の虹', { celestial: 'rainbows' }, false],
-    ['未知の天体', { celestial: 'planet' }, false],
-    ['地面の色が不正', { ground: 'blue' }, false],
-  ])('背景の%s', (_name, patch, ok) => {
-    const background = { ...valid.background, ...patch };
-    expect(parseAr360Config({ ...valid, background }).ok).toBe(ok);
+    ['一覧に無い景色', { type: 'scene', scene: 'moon-base' }],
+    ['景色の id が無い', { type: 'scene' }],
+    ['景色と画像の両方', { type: 'scene', scene: 'sakura-day', file: 'image-1.jpg' }],
+    ['定義の無い種類', { type: 'video', file: 'image-1.jpg' }],
+    ['背景が null', null],
+  ])('%s は、項目の場所つきで断る', (_name, background) => {
+    const result = parseAr360Config({ ...valid, background });
+    expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/^background/)] });
+  });
+
+  it('色で描く背景は、景色を選んで書き直すように返す（scene-background.md の R4）', () => {
+    const background = { type: 'procedural', sky: { top: '#000000' } };
+    expect(parseAr360Config({ ...valid, background })).toEqual({
+      ok: false,
+      errors: [
+        'background: 色で描く背景（type "procedural"。空・山並み・海・街並み・虹など）は使えません。{ "type": "scene", "scene": 景色の id } で、ユーザーの話した場面に合う景色を選んでください',
+      ],
+    });
   });
 
   it('画像の背景のファイル名はアップロードした画像の名前だけ', () => {
@@ -356,11 +352,12 @@ describe('parseAr360Config', () => {
     expect(errors({ layout: { type: 'ring', distance: 0 } })).toEqual([
       'layout.distance: 1 以上にしてください',
     ]);
-    const bg = (patch: object) => ({ background: { ...valid.background, ...patch } });
-    expect(errors(bg({ celestialAzimuth: 360 }))).toEqual([
-      'background.celestialAzimuth: 360 未満にしてください',
-    ]);
-    expect(errors(bg({ stars: -1 }))).toEqual(['background.stars: 0 以上にしてください']);
+    const at = (azimuth: number) => ({
+      layout: { type: 'manual' },
+      objects: [{ ...valid.objects[0], azimuth, distance: 5 }],
+    });
+    expect(errors(at(360))).toEqual(['objects.0.azimuth: 360 未満にしてください']);
+    expect(errors(at(-1))).toEqual(['objects.0.azimuth: 0 以上にしてください']);
   });
 
   it('数・文字数・型・色の誤りをそれぞれの文で返す', () => {
@@ -379,16 +376,11 @@ describe('parseAr360Config', () => {
     expect(errors({ layout: { type: 'ring', distance: '5' } })).toEqual([
       'layout.distance: 数にしてください',
     ]);
-    const sky = (top: string) => ({
-      background: {
-        ...valid.background,
-        sky: { ...(valid.background as { sky: object }).sky, top },
-      },
-    });
-    expect(errors(sky('red'))).toEqual(['background.sky.top: #RRGGBB の形にしてください']);
-    expect(errors(sky('x#FFFFFF'))).toHaveLength(1);
-    expect(errors(sky('#FFFFFFx'))).toHaveLength(1);
-    expect(errors(sky('#fFa012'))).toEqual([]);
+    const lpText = (textColor: string) => ({ lp: { ...valid.lp, textColor } });
+    expect(errors(lpText('red'))).toEqual(['lp.textColor: #RRGGBB の形にしてください']);
+    expect(errors(lpText('x#FFFFFF'))).toHaveLength(1);
+    expect(errors(lpText('#FFFFFFx'))).toHaveLength(1);
+    expect(errors(lpText('#fFa012'))).toEqual([]);
   });
 
   it('オブジェクトでない値は受け付けない', () => {
@@ -1077,288 +1069,6 @@ describe('LP の共有ボタン（lp-share-button.md の R1）', () => {
       ok: false,
       errors: ['lp.blocks: 開始ボタン（type "button"）はちょうど 1 つ置いてください'],
     });
-  });
-});
-
-describe('背景の雲（R28）', () => {
-  const procedural = valid.background as Extract<Ar360Config['background'], { type: 'procedural' }>;
-  const withClouds = (clouds: unknown): Ar360Config =>
-    ({ ...valid, background: { ...procedural, clouds } }) as Ar360Config;
-  const normal = { amount: 'normal' as const, color: '#FFFFFF' };
-
-  it('量（少なめ・ふつう・多め）と色、「なし」を受け付ける', () => {
-    for (const clouds of [
-      { amount: 'few', color: '#FFB38A' },
-      normal,
-      { amount: 'many', color: '#ffffff' },
-      { amount: 'none' },
-    ]) {
-      const config = withClouds(clouds);
-      expect(parseAr360Config(config)).toEqual({ ok: true, config });
-    }
-  });
-
-  it('無い設定も受け付ける（既存のプロジェクト）', () => {
-    const result = parseAr360Config(valid);
-    expect(result.ok && 'clouds' in result.config.background).toBe(false);
-  });
-
-  it('定義の無い量・色の誤り・色の無い量・余分な項目は断る', () => {
-    for (const clouds of [
-      { amount: 'lots', color: '#FFFFFF' },
-      { amount: 'few', color: 'white' },
-      { amount: 'few' },
-      { amount: 'none', color: '#FFFFFF' },
-    ]) {
-      const result = parseAr360Config(withClouds(clouds));
-      expect(result.ok).toBe(false);
-      expect(!result.ok && result.errors[0]).toMatch(/^background\.clouds/);
-    }
-  });
-
-  it('画像の背景には書けない（場所と知らない項目の名前を返す。決定 199）', () => {
-    const result = parseAr360Config({
-      ...valid,
-      background: { type: 'image', file: 'image-1.jpg', clouds: normal },
-    });
-    expect(result).toEqual({
-      ok: false,
-      errors: [expect.stringMatching(/^background: .*'clouds'/)],
-    });
-  });
-
-  it('プリセットを変えた書き出しでも、背景の雲は引き継ぐ（決定 200）', () => {
-    const previous: Ar360Config = { ...withClouds(normal), preset: 'seasonal' };
-    const next: Ar360Config = { ...valid, preset: 'celebration' };
-    expect(keepOmitted(previous, next)).toEqual({ ...next, background: previous.background });
-    expect(keptNotice(previous, next)).toBe(
-      'background.clouds（normal）は書かれていなかったので、前の値を残しました。雲を消すときは background.clouds に { "amount": "none" } を書いてください。',
-    );
-  });
-
-  it('書き忘れたら前の値を残し、残したことと消し方を Claude に伝える（決定 194）', () => {
-    const previous = withClouds(normal);
-    expect(keepOmitted(previous, valid)).toEqual(previous);
-    expect(keptNotice(previous, valid)).toBe(
-      'background.clouds（normal）は書かれていなかったので、前の値を残しました。雲を消すときは background.clouds に { "amount": "none" } を書いてください。',
-    );
-  });
-
-  it('背景のほかの色を変えた書き出しでも、雲は引き継ぐ', () => {
-    const previous = withClouds(normal);
-    const next: Ar360Config = {
-      ...valid,
-      background: { ...procedural, sky: { ...procedural.sky, top: '#87CEEB' } },
-    };
-    expect(keepOmitted(previous, next)).toEqual({
-      ...next,
-      background: { ...next.background, clouds: normal },
-    });
-  });
-
-  it('画像の背景にした書き出しでは引き継がず、伝えない', () => {
-    const previous = withClouds(normal);
-    const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
-    expect(keepOmitted(previous, image)).toEqual(image);
-    expect(keptNotice(previous, image)).toBe('');
-  });
-
-  it('画像の背景から自動生成に変えた書き出しでは、何も引き継がない', () => {
-    const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
-    expect(keepOmitted(image, valid)).toEqual(valid);
-    expect(keptNotice(image, valid)).toBe('');
-  });
-
-  it('書いてあればその値にする。前が「なし」なら引き継いでも伝えない', () => {
-    const none = withClouds({ amount: 'none' });
-    expect(keepOmitted(withClouds(normal), none)).toEqual(none);
-    expect(keptNotice(withClouds(normal), none)).toBe('');
-    expect(keepOmitted(none, valid)).toEqual(none);
-    expect(keptNotice(none, valid)).toBe('');
-  });
-
-  it('撮影ボタンと一緒に省いたときはまとめて伝える', () => {
-    const previous: Ar360Config = { ...withClouds(normal), ui: { ...valid.ui, photo: 'bottom' } };
-    expect(keptNotice(previous, valid)).toBe(
-      'ui.photo（bottom）と background.clouds（normal）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。雲を消すときは background.clouds に { "amount": "none" } を書いてください。',
-    );
-  });
-});
-
-describe('背景の海（sea-background.md）', () => {
-  const procedural = valid.background as Extract<Ar360Config['background'], { type: 'procedural' }>;
-  const withWater = (water: unknown, more: object = {}): Ar360Config =>
-    ({ ...valid, background: { ...procedural, ...more, water } }) as Ar360Config;
-  const sea = { type: 'sea' as const, color: '#17608F', waveColor: '#CFEFFA' };
-  const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
-  const notice =
-    'background.water（sea）は書かれていなかったので、前の値を残しました。海を消すときは background.water に { "type": "none" } を書いてください。';
-
-  it('海と「なし」を受け付け、無い設定もそのまま受け付ける（R1）', () => {
-    for (const config of [withWater(sea), withWater({ type: 'none' }), valid]) {
-      expect(parseAr360Config(config)).toEqual({ ok: true, config });
-    }
-  });
-
-  it('定義の無い種類・色の誤り・足りない色・余分な項目は断る（R1）', () => {
-    for (const water of [
-      { ...sea, type: 'lake' },
-      { ...sea, color: 'blue' },
-      { type: 'sea', color: '#17608F' },
-      { ...sea, waveColor: 'white' },
-      { type: 'none', color: '#17608F' },
-    ]) {
-      const result = parseAr360Config(withWater(water));
-      expect(!result.ok && result.errors[0]).toMatch(/^background\.water/);
-    }
-  });
-
-  it('画像の背景には書けない（R1）', () => {
-    const result = parseAr360Config({
-      ...valid,
-      background: { type: 'image', file: 'image-1.jpg', water: sea },
-    });
-    expect(result).toEqual({
-      ok: false,
-      errors: [expect.stringMatching(/^background: .*'water'/)],
-    });
-  });
-
-  it('書き忘れたら前の海を残し、残したことと消し方を Claude に伝える（R7）', () => {
-    expect(keepOmitted(withWater(sea), valid)).toEqual(withWater(sea));
-    expect(keptNotice(withWater(sea), valid)).toBe(notice);
-  });
-
-  it('空の色やプリセットを変えた書き出しでも、新しい値はそのままに海だけを残す（R7）', () => {
-    const next: Ar360Config = {
-      ...valid,
-      preset: 'celebration',
-      background: { ...procedural, sky: { ...procedural.sky, top: '#87CEEB' } },
-    };
-    const previous: Ar360Config = { ...withWater(sea), preset: 'seasonal' };
-    expect(keepOmitted(previous, next)).toEqual({
-      ...next,
-      background: { ...next.background, water: sea },
-    });
-    expect(keptNotice(previous, next)).toBe(notice);
-  });
-
-  it('雲も一緒に省いたら、両方を残してまとめて伝える（R7）', () => {
-    const clouds = { amount: 'few', color: '#FFFFFF' };
-    const previous = withWater(sea, { clouds });
-    expect(keepOmitted(previous, valid)).toEqual(previous);
-    expect(keptNotice(previous, valid)).toBe(
-      'background.clouds（few）と background.water（sea）は書かれていなかったので、前の値を残しました。雲を消すときは background.clouds に { "amount": "none" } を書いてください。海を消すときは background.water に { "type": "none" } を書いてください。',
-    );
-    // 片方だけ書いたら、書いた方は書いたとおりにし、省いた方だけを残す
-    const noClouds = withWater(undefined, { clouds: { amount: 'none' } });
-    expect(keepOmitted(previous, noClouds)).toEqual(withWater(sea, { clouds: { amount: 'none' } }));
-    expect(keptNotice(previous, noClouds)).toBe(notice);
-  });
-
-  it('「なし」と書いたとき・前が「なし」のとき・画像の背景のときは、何も伝えない（R7）', () => {
-    const none = withWater({ type: 'none' });
-    expect(keepOmitted(withWater(sea), none)).toEqual(none);
-    expect(keptNotice(withWater(sea), none)).toBe('');
-    expect(keepOmitted(none, valid)).toEqual(none);
-    expect(keptNotice(none, valid)).toBe('');
-    expect(keepOmitted(withWater(sea), image)).toEqual(image);
-    expect(keptNotice(withWater(sea), image)).toBe('');
-    expect(keepOmitted(image, valid)).toEqual(valid);
-    expect(keptNotice(image, valid)).toBe('');
-  });
-});
-
-describe('背景の街並み（city-background.md）', () => {
-  const procedural = valid.background as Extract<Ar360Config['background'], { type: 'procedural' }>;
-  const withSkyline = (skyline: unknown, more: object = {}): Ar360Config =>
-    ({ ...valid, background: { ...procedural, ...more, skyline } }) as Ar360Config;
-  const city = { type: 'city' as const, color: '#1B2340', windowColor: '#FFD98A' };
-  const image: Ar360Config = { ...valid, background: { type: 'image', file: 'image-1.jpg' } };
-  const notice =
-    'background.skyline（city）は書かれていなかったので、前の値を残しました。街並みを消すときは background.skyline に { "type": "none" } を書いてください。';
-
-  it('街並みと「なし」を受け付け、無い設定もそのまま受け付ける（R1）', () => {
-    for (const config of [withSkyline(city), withSkyline({ type: 'none' }), valid]) {
-      expect(parseAr360Config(config)).toEqual({ ok: true, config });
-    }
-  });
-
-  it('定義の無い種類・色の誤り・足りない色・余分な項目は断る（R1）', () => {
-    for (const skyline of [
-      { ...city, type: 'town' },
-      { ...city, color: 'navy' },
-      { type: 'city', color: '#1B2340' },
-      { ...city, windowColor: 'white' },
-      { type: 'none', color: '#1B2340' },
-    ]) {
-      const result = parseAr360Config(withSkyline(skyline));
-      expect(!result.ok && result.errors[0]).toMatch(/^background\.skyline/);
-    }
-  });
-
-  it('画像の背景には書けない（R1）', () => {
-    const result = parseAr360Config({
-      ...valid,
-      background: { type: 'image', file: 'image-1.jpg', skyline: city },
-    });
-    expect(result).toEqual({
-      ok: false,
-      errors: [expect.stringMatching(/^background: .*'skyline'/)],
-    });
-  });
-
-  it('書き忘れたら前の街並みを残し、残したことと消し方を Claude に伝える（R6）', () => {
-    expect(keepOmitted(withSkyline(city), valid)).toEqual(withSkyline(city));
-    expect(keptNotice(withSkyline(city), valid)).toBe(notice);
-  });
-
-  it('海も一緒に省いたら、両方を残してまとめて伝える（R6）', () => {
-    const water = { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' };
-    const previous = withSkyline(city, { water });
-    expect(keepOmitted(previous, valid)).toEqual(previous);
-    expect(keptNotice(previous, valid)).toBe(
-      'background.water（sea）と background.skyline（city）は書かれていなかったので、前の値を残しました。海を消すときは background.water に { "type": "none" } を書いてください。街並みを消すときは background.skyline に { "type": "none" } を書いてください。',
-    );
-  });
-
-  it('空の色やプリセットを変えた書き出しでも、新しい値はそのままに街並みだけを残す（R6）', () => {
-    const next: Ar360Config = {
-      ...valid,
-      preset: 'celebration',
-      background: { ...procedural, sky: { ...procedural.sky, top: '#87CEEB' } },
-    };
-    const previous: Ar360Config = { ...withSkyline(city), preset: 'seasonal' };
-    expect(keepOmitted(previous, next)).toEqual({
-      ...next,
-      background: { ...next.background, skyline: city },
-    });
-    expect(keptNotice(previous, next)).toBe(notice);
-  });
-
-  it('海と街並みの片方だけを書いたら、書いた方は書いたとおりにし、省いた方だけを残す（R6）', () => {
-    const water = { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' };
-    const seaOnly = withSkyline(undefined, { water });
-    expect(keepOmitted(withSkyline(city), seaOnly)).toEqual(withSkyline(city, { water }));
-    expect(keptNotice(withSkyline(city), seaOnly)).toBe(notice);
-    const noCity = withSkyline({ type: 'none' });
-    const both = withSkyline(city, { water });
-    expect(keepOmitted(both, noCity)).toEqual(withSkyline({ type: 'none' }, { water }));
-    expect(keptNotice(both, noCity)).toBe(
-      'background.water（sea）は書かれていなかったので、前の値を残しました。海を消すときは background.water に { "type": "none" } を書いてください。',
-    );
-  });
-
-  it('「なし」と書いたとき・前が「なし」のとき・画像の背景のときは、何も伝えない（R6）', () => {
-    const none = withSkyline({ type: 'none' });
-    expect(keepOmitted(withSkyline(city), none)).toEqual(none);
-    expect(keptNotice(withSkyline(city), none)).toBe('');
-    expect(keepOmitted(none, valid)).toEqual(none);
-    expect(keptNotice(none, valid)).toBe('');
-    expect(keepOmitted(withSkyline(city), image)).toEqual(image);
-    expect(keptNotice(withSkyline(city), image)).toBe('');
-    expect(keepOmitted(image, valid)).toEqual(valid);
-    expect(keptNotice(image, valid)).toBe('');
   });
 });
 

@@ -9,14 +9,14 @@
 
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(rem(64px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(rem(88px), 1fr));
   gap: rem($spacing-sm);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.set {
+.scene {
   display: flex;
   flex-direction: column;
   gap: rem($spacing-xs);
@@ -43,7 +43,10 @@
 }
 
 .sample {
-  height: rem(40px);
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
   border-radius: rem($spacing-xs);
 }
 

@@ -119,7 +119,7 @@ describe('nextRequests（360 度）', () => {
     ]);
   });
 
-  it('例「夜空の星さがし」の先頭の 4 つ', () => {
+  it('例「ふしぎな森の星さがし」の先頭の 4 つ', () => {
     const star = EXAMPLES.find((e) => e.id === 'starHunt') as (typeof EXAMPLES)[number];
     expect(labels(star.config).slice(0, 4)).toEqual([
       'ロゴを入れる',

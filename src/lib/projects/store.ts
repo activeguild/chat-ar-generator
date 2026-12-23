@@ -5,6 +5,7 @@ import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/s
 import { z } from 'zod';
 import { ArConfigSchema } from '../ar/config.ts';
 import { IMAGE_FILE } from '../ar360/config.ts';
+import { upgradeBackground } from '../ar360/scenes.ts';
 import { AUDIO_FILE, VIDEO_FILE } from '../imageTracking/config.ts';
 import { validLabels } from './questionLabels.ts';
 import { projectSummary } from './summary.ts';
@@ -131,7 +132,8 @@ const ProjectRecordSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   title: z.string().nullable(),
-  config: ArConfigSchema.nullable(),
+  // 色で描く背景をやめる前に作ったプロジェクトは、近い景色に置き換えて読み込む（scene-background.md の R5）
+  config: z.preprocess(upgradeBackground, ArConfigSchema.nullable()),
   publishedVersion: z.number().int().min(0),
   pendingQuestion: QuestionSchema.nullable(),
   timeline: z.array(TimelineItemSchema),
@@ -162,7 +164,7 @@ const ProjectRecordSchema = z.object({
         version: z.number().int().min(1),
         savedAt: z.string(),
         label: z.string(),
-        config: z.unknown(),
+        config: z.unknown().transform(upgradeBackground),
       }),
     )
     .default([]),

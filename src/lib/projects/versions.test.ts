@@ -39,7 +39,7 @@ describe('recordVersion', () => {
 
   it('きっかけの発言が無ければ、AR のタイトルにする', () => {
     const timeline: TimelineItem[] = [{ kind: 'assistant', text: 'こんにちは' }];
-    expect(recordVersion(record({ timeline }), at)[0]?.label).toBe('夜空の星さがし');
+    expect(recordVersion(record({ timeline }), at)[0]?.label).toBe('ふしぎな森の星さがし');
   });
 
   it('きっかけの発言は 1 行にまとめ、60 文字を超える分を省く', () => {

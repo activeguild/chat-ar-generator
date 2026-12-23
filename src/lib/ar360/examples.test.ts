@@ -8,10 +8,10 @@ import { EXAMPLE_IDS, EXAMPLES, exampleConfig } from './examples';
 describe('EXAMPLES', () => {
   it('仕様の順に 6 つの例があり、名前と使いみちに重なりが無い', () => {
     expect(EXAMPLES.map((e) => [e.id, e.config.title, e.use])).toEqual([
-      ['starHunt', '夜空の星さがし', 'お店・イベントの回遊'],
+      ['starHunt', 'ふしぎな森の星さがし', 'お店・イベントの回遊'],
       ['openingParty', '開店のお祝い', '開店・周年・セール'],
       ['aquarium', '空飛ぶ水族館', '観光・子ども向けの体験'],
-      ['harborFireworks', '港の花火大会', '夏祭り・夜のイベント'],
+      ['harborFireworks', '夏祭りの花火', '夏祭り・夜のイベント'],
       ['snowyChristmas', '雪のクリスマス', '冬の店頭・季節の企画'],
       ['ourStory', 'わたしたちの歩み', '会社の紹介・周年・展示'],
     ]);

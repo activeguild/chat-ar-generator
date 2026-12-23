@@ -402,6 +402,39 @@ describe('createProjectStore', () => {
     vi.useRealTimers();
   });
 
+  it('色で描く背景で作ったプロジェクトは、いまの設定も前の版も、近い景色に置き換えて読み込む（scene-background.md の R5）', async () => {
+    const store = createProjectStore(root);
+    const config = exampleConfig('starHunt');
+    const p = await store.create('api', async (empty) => ({
+      ...empty,
+      config,
+      publishedVersion: 1,
+    }));
+    const painted = (middle: string) => ({
+      ...config,
+      background: { type: 'procedural', sky: { middle }, ground: '#8CBF6E' },
+    });
+    const version = (n: number, saved: unknown) => ({
+      ...p.versions[0],
+      version: n,
+      config: saved,
+    });
+    const old = {
+      ...p,
+      config: painted('#1B2A4A'),
+      publishedVersion: 2,
+      versions: [version(1, painted('#6DB5F0')), version(2, painted('#1B2A4A'))],
+    };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    const read = await store.get(p.id);
+    const scene = (id: string) => ({ ...config, background: { type: 'scene', scene: id } });
+    expect(read?.config).toEqual(scene('magic-forest'));
+    expect(read?.versions.map((v) => v.config)).toEqual([
+      scene('above-clouds'),
+      scene('magic-forest'),
+    ]);
+  });
+
   it('版の記録の無い（この機能より前に作った）プロジェクトは、いまの版だけがあるものとして読み込む', async () => {
     const store = createProjectStore(root);
     const config = exampleConfig('starHunt');
@@ -415,12 +448,12 @@ describe('createProjectStore', () => {
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
     // 最後の発言が書き出しのきっかけとは限らないので、タイトルを出す
     expect((await store.get(p.id))?.versions).toEqual([
-      { version: 5, savedAt: p.updatedAt, label: '夜空の星さがし', config },
+      { version: 5, savedAt: p.updatedAt, label: 'ふしぎな森の星さがし', config },
     ]);
     const read = (await store.get(p.id)) as ProjectRecord;
     const next = await store.save({ ...read, publishedVersion: 6 });
     expect(next.versions.map((v) => [v.version, v.label])).toEqual([
-      [5, '夜空の星さがし'],
+      [5, 'ふしぎな森の星さがし'],
       [6, 'ありがとう'],
     ]);
   });

@@ -248,411 +248,6 @@ function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
 }
 
-const CLOUD_COUNTS = { few: 6, normal: 12, many: 20 };
-
-// 雲（R28・決定 193）。横に長いやわらかい丸を重ねた形を別のキャンバスに描いてから、
-// まとめて不透明度 0.85 で重ねる（丸が重なった所だけ濃くならないように）
-function drawClouds(g, W, H, clouds) {
-  const layer = document.createElement('canvas');
-  layer.width = W;
-  layer.height = H;
-  const lg = layer.getContext('2d');
-  const c = hexToInt(clouds.color);
-  const rgb = `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
-  // 星と別の種にする（雲を足しても星の並びを変えない）
-  let seed = 4021;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  const puff = (x, y, r) => {
-    lg.save();
-    lg.translate(x, y);
-    lg.scale(1, 0.5);
-    const grad = lg.createRadialGradient(0, 0, 0, 0, 0, r);
-    grad.addColorStop(0, `rgba(${rgb},1)`);
-    grad.addColorStop(0.55, `rgba(${rgb},0.85)`);
-    grad.addColorStop(1, `rgba(${rgb},0)`);
-    lg.fillStyle = grad;
-    lg.beginPath();
-    lg.arc(0, 0, r, 0, Math.PI * 2);
-    lg.fill();
-    lg.restore();
-  };
-  const n = CLOUD_COUNTS[clouds.amount];
-  for (let i = 0; i < n; i++) {
-    // 方角は均等に散らして少し揺らす（片側に固まらないように）
-    const cx = ((i + 0.2 + rnd() * 0.6) / n) * W;
-    // 見上げておよそ 18〜50 度（画像の上端が真上、縦の中央が地平線）
-    const cy = H * (0.5 - (18 + rnd() * 32) / 180);
-    const w = W * (0.035 + rnd() * 0.04);
-    const puffs = 4 + Math.floor(rnd() * 4);
-    for (let k = 0; k < puffs; k++) {
-      const px = cx + (k / (puffs - 1) - 0.5) * w + (rnd() - 0.5) * w * 0.2;
-      const py = cy + (rnd() - 0.5) * w * 0.1;
-      const pr = w * (0.28 + rnd() * 0.18);
-      // 画像の左右の端をまたぐ雲は、反対の端にも描いてつなげる
-      for (const ox of [-W, 0, W]) puff(px + ox, py, pr);
-    }
-  }
-  g.save();
-  g.globalAlpha = 0.85;
-  g.drawImage(layer, 0, 0);
-  g.restore();
-}
-
-// 虹の帯の色（外側から）と、いちばん外の帯の半径（度）・帯 1 本の幅（度）（決定 254）
-const RAINBOW_COLORS = [
-  '#FF4040',
-  '#FF9A3C',
-  '#FFE14D',
-  '#5CD65C',
-  '#4DA6FF',
-  '#5C5CE0',
-  '#A35CE0',
-];
-const RAINBOW_RADIUS = 42;
-const RAINBOW_BAND = 1;
-
-// 虹（決定 254）。方角 cx の地平線を中心とした球面上の円を、方角ごとの高さを計算して正距円筒の絵に描く
-// （絵の上で円を描くと、空では横に潰れて見える）。帯を別のキャンバスに描いてから、まとめて不透明度 0.35 で重ねる
-// （帯の境目が重なって濃い線にならないように）
-function drawRainbow(g, W, H, cx) {
-  const layer = document.createElement('canvas');
-  layer.width = W;
-  layer.height = H;
-  const lg = layer.getContext('2d');
-  const perDeg = H / 180;
-  lg.lineWidth = RAINBOW_BAND * perDeg + 0.5;
-  RAINBOW_COLORS.forEach((color, i) => {
-    const r = (RAINBOW_RADIUS - (i + 0.5) * RAINBOW_BAND) * (Math.PI / 180);
-    lg.strokeStyle = color;
-    // 画像の左右の端をまたぐときは、反対の端にも描いてつなげる
-    for (const ox of [-W, 0, W]) {
-      lg.beginPath();
-      for (let k = 0; k <= 90; k++) {
-        const a = -r + (2 * r * k) / 90;
-        // 球面の円: cos(半径) = cos(高さ) × cos(方角の差)
-        const e = Math.acos(Math.min(1, Math.cos(r) / Math.cos(a)));
-        const x = cx + ox + (a / (Math.PI * 2)) * W;
-        const y = H / 2 - (e / Math.PI) * H;
-        if (k === 0) lg.moveTo(x, y);
-        else lg.lineTo(x, y);
-      }
-      lg.stroke();
-    }
-  });
-  g.save();
-  g.globalAlpha = 0.35;
-  g.drawImage(layer, 0, 0);
-  g.restore();
-}
-
-// 画像の中央（x = W/2）が正面になるよう球を回しているため、方角 0 度は中央
-const azimuthX = (azimuth, W) => ((((azimuth / 360 + 0.5) % 1) + 1) % 1) * W;
-
-/** 太陽・月と、そのまわりの光 */
-export function drawSunOrMoon(g, W, H, bg) {
-  const y = H * 0.3;
-  // 後ろにあって画像の左右の端をまたぐときは、反対の端にも描いてつなげる（docs/specs/celestial-behind.md）
-  for (const ox of [-W, 0, W]) {
-    const x = azimuthX(bg.celestialAzimuth, W) + ox;
-    if (bg.celestial === 'sun') {
-      const glow = g.createRadialGradient(x, y, 10, x, y, 160);
-      glow.addColorStop(0, 'rgba(255,236,190,1)');
-      glow.addColorStop(0.25, 'rgba(255,200,140,0.6)');
-      glow.addColorStop(1, 'rgba(255,180,120,0)');
-      g.fillStyle = glow;
-      g.fillRect(x - 160, y - 160, 320, 320);
-    } else {
-      const glow = g.createRadialGradient(x, y, 20, x, y, 110);
-      glow.addColorStop(0, 'rgba(240,244,255,0.5)');
-      glow.addColorStop(1, 'rgba(240,244,255,0)');
-      g.fillStyle = glow;
-      g.fillRect(x - 110, y - 110, 220, 220);
-      g.fillStyle = 'rgb(246,244,232)';
-      g.beginPath();
-      g.arc(x, y, 26, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-}
-
-// 海（docs/specs/sea-background.md）。水面を目の高さ SEA_EYE から見た形を計算して、正距円筒の絵の下半分に描く
-const SEA_EYE = 1.6; // m。カメラの映像の代わりに出す床の格子と同じ高さ
-
-// 水面の点（正面からの方角 az（ラジアン）・足元からの距離 r（m））の、絵の中の場所
-// [横（0〜1。0.5 が正面）, 縦（0 が真上、0.5 が水平線、1 が真下）]
-function seaPoint(az, r) {
-  return [az / (Math.PI * 2) + 0.5, 0.5 + Math.atan(SEA_EYE / r) / Math.PI];
-}
-
-/**
- * 水面の細長い形（真ん中が太く、両端が細い）。length・depth は m。
- * 見る人に横を向け、tilt（ラジアン）だけ傾ける
- */
-function seaStroke(az, r, length, depth, alpha, tilt = 0) {
-  const STEPS = 8;
-  const near = [];
-  const far = [];
-  for (let k = 0; k <= STEPS; k++) {
-    const t = (k / STEPS - 0.5) * length;
-    const thick = (depth / 2) * Math.cos((t / length) * Math.PI);
-    // 中心から見て、奥へ away・横へ side の所
-    const at = (d) => {
-      const away = r + t * Math.sin(tilt) + d * Math.cos(tilt);
-      const side = t * Math.cos(tilt) - d * Math.sin(tilt);
-      return seaPoint(az + Math.atan2(side, away), Math.hypot(away, side));
-    };
-    near.push(at(-thick));
-    far.push(at(thick));
-  }
-  return { points: [...near, ...far.reverse()], alpha };
-}
-
-// 決まった種の乱数（ページを開くたびに同じ絵にする）
-function seededRandom(seed) {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-}
-
-// 足元に近いほど薄くし、真下は波の無い深い色だけにする。波は見る人に横を向けているので、足元まで同じ濃さで描くと
-// 見下ろしたとき足元を囲む輪に見える（足元だけ 1 つの向きにそろえると、左右を見下ろしたとき波が縦に割れて見える）
-const nearFade = (r) => Math.min(1, Math.max(0, (r - 0.9) / 3.5)) ** 1.5;
-
-/** 海の波。距離は比で均等に散らす（面積で均等にすると、ほとんどが水平線の近くに集まる） */
-export function seaWaves() {
-  const rnd = seededRandom(9173);
-  return Array.from({ length: 1500 }, () => {
-    const r = 1 * 60 ** rnd();
-    // 遠くほど、小さな波は見分けられず、うねりだけが見える
-    const swell = 1 + r / 8;
-    const length = (0.35 + rnd() * 0.6) * swell;
-    const alpha = (0.12 + rnd() * 0.33) * nearFade(r);
-    // 向きを少しずつ変える（すべて真横だと、同心円の線に見える）
-    const tilt = (rnd() - 0.5) * 0.45;
-    return seaStroke(rnd() * Math.PI * 2, r, length, length * 0.13, alpha, tilt);
-  });
-}
-
-/** 海に映る太陽・月の光。天体の方角 azimuth（度）の下に、中心ほど明るく集める */
-export function seaGlints(azimuth) {
-  const rnd = seededRandom(3571);
-  return Array.from({ length: 420 }, () => {
-    const r = 1 * 80 ** rnd();
-    // 3 つの平均で、中心に寄せて散らす（-1〜1）
-    const off = ((rnd() + rnd() + rnd()) / 3) * 2 - 1;
-    const length = (0.15 + rnd() * 0.35) * (1 + r / 6);
-    const alpha = (0.25 + rnd() * 0.6) * (1 - Math.abs(off)) ** 2 * nearFade(r);
-    return seaStroke((azimuth + off * 14) * DEG, r, length, length * 0.16, alpha);
-  });
-}
-
-// 空の色を海に映すときの、天体の光の色
-const GLINT_COLORS = { sun: '#FFE9B8', moon: '#EAF0FF' };
-
-function drawSea(g, W, H, bg) {
-  const { color, waveColor } = bg.water;
-  g.save();
-  g.fillStyle = color;
-  g.fillRect(0, H / 2, W, H / 2);
-  // 水平線の近くは空が映って地平線の色に近づき、真下は深く暗く見える
-  for (let y = H / 2; y < H; y++) {
-    const down = (y - H / 2) / (H / 2);
-    g.fillStyle = bg.sky.horizon;
-    g.globalAlpha = 0.6 * Math.exp(-down / 0.12);
-    g.fillRect(0, y, W, 1);
-    g.fillStyle = '#000000';
-    g.globalAlpha = 0.35 * down;
-    g.fillRect(0, y, W, 1);
-  }
-  const strokes = (shapes, fill) => {
-    g.fillStyle = fill;
-    for (const { points, alpha } of shapes) {
-      g.globalAlpha = alpha;
-      // 絵の左右の端をまたぐ波は、反対の端にも描いてつなげる
-      for (const ox of [-1, 0, 1]) {
-        g.beginPath();
-        for (const [x, y] of points) g.lineTo((x + ox) * W, y * H);
-        g.fill();
-      }
-    }
-  };
-  strokes(seaWaves(), waveColor);
-  const glint = GLINT_COLORS[bg.celestial];
-  if (glint) strokes(seaGlints(bg.celestialAzimuth), glint);
-  g.restore();
-}
-
-// 街並み（docs/specs/city-background.md）。奥の列は高くまばらに、手前の列は低く明るくする。大きさは度
-const CITY_ROWS = [
-  { row: 'far', seed: 5167, width: [2.5, 5.5], height: [6, 17], antenna: 0.25 },
-  { row: 'near', seed: 8821, width: [3, 6.5], height: [2, 7.5], antenna: 0 },
-];
-
-// ビル 1 棟の窓。窓の大きさと間隔は画素（W が 2048 のとき、窓 1 つが約 0.4 度）
-function cityWindows(rnd, x, y, w, h) {
-  const SIZE = 2;
-  const STEP = 5;
-  const MARGIN = 3;
-  // 明かりの付いている割合をビルごとに変える（どのビルも同じだと、模様に見える）
-  const rate = 0.15 + rnd() * 0.45;
-  const windows = [];
-  for (let wy = y + MARGIN; wy + SIZE < y + h; wy += STEP) {
-    for (let wx = x + MARGIN; wx + SIZE < x + w; wx += STEP) {
-      const on = rnd() < rate;
-      const alpha = 0.4 + rnd() * 0.6;
-      if (on) windows.push({ x: wx, y: wy, w: SIZE, h: SIZE, alpha });
-    }
-  }
-  return windows;
-}
-
-/**
- * 街並みのビル（奥の列、手前の列の順）。W×H の正距円筒の絵の中の四角（画素）で返す。
- * 幅の合計を絵の幅にぴったり合わせ、左右の端をまたぐビルを作らない（つなぎ目に切れ目が出ないように）
- */
-export function cityBuildings(W, H) {
-  const perDeg = H / 180;
-  const px = (deg) => Math.round(deg * perDeg);
-  return CITY_ROWS.flatMap(({ row, seed, width, height, antenna }) => {
-    const rnd = seededRandom(seed);
-    const between = ([min, max], t) => min + (max - min) * t;
-    const buildings = [];
-    for (let x = 0; x < W; ) {
-      let w = px(between(width, rnd()));
-      // 残りが 1 棟に足りなければ、最後のビルを広げて端に合わせる
-      if (W - x - w < px(width[0])) w = W - x;
-      // 高いビルの集まる方角と、低い方角を作る
-      const center = 0.5 + 0.5 * Math.sin(((x + w / 2) / W) * Math.PI * 2 * 3 + seed);
-      const h = px(between(height, rnd() * (0.45 + 0.55 * center)));
-      const y = H / 2 - h;
-      const tops = [];
-      if (rnd() < 0.4) {
-        const tw = Math.round(w * (0.35 + rnd() * 0.3));
-        const th = px(0.7);
-        tops.push({ x: x + Math.round((w - tw) * rnd()), y: y - th, w: tw, h: th });
-      }
-      if (rnd() < antenna) {
-        const th = px(2.5);
-        tops.push({ x: x + Math.round(w / 2), y: y - th, w: 2, h: th });
-      }
-      buildings.push({ row, x, y, w, h, tops, windows: cityWindows(rnd, x, y, w, h) });
-      x += w;
-    }
-    return buildings;
-  });
-}
-
-function drawCity(g, W, H, bg) {
-  const { color, windowColor } = bg.skyline;
-  g.save();
-  for (const { row, tops, windows, ...wall } of cityBuildings(W, H)) {
-    const far = row === 'far';
-    const fill = (style, alpha, { x, y, w, h }) => {
-      g.fillStyle = style;
-      g.globalAlpha = alpha;
-      g.fillRect(x, y, w, h);
-    };
-    for (const part of [wall, ...tops]) {
-      fill(color, 1, part);
-      // 奥の列は空気でかすみ、空の地平線の色に近づく（手前の列と見分けられる）
-      if (far) fill(bg.sky.horizon, 0.25, part);
-    }
-    for (const w of windows) fill(windowColor, w.alpha * (far ? 0.6 : 1), w);
-  }
-  g.restore();
-}
-
-// 方向性から作る 360 度背景（正距円筒図法、横:縦 = 2:1）
-function drawProceduralPano(bg) {
-  const W = 2048;
-  const H = 1024;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d');
-  const sky = g.createLinearGradient(0, 0, 0, H / 2);
-  sky.addColorStop(0, bg.sky.top);
-  sky.addColorStop(0.55, bg.sky.middle);
-  sky.addColorStop(1, bg.sky.horizon);
-  g.fillStyle = sky;
-  g.fillRect(0, 0, W, H / 2);
-
-  let seed = 7;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  for (let i = 0; i < bg.stars; i++) {
-    g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.6})`;
-    g.fillRect(rnd() * W, rnd() * H * 0.3, 1.5, 1.5);
-  }
-
-  if (bg.celestial === 'rainbow') drawRainbow(g, W, H, azimuthX(bg.celestialAzimuth, W));
-  else if (bg.celestial !== 'none') drawSunOrMoon(g, W, H, bg);
-
-  // 雲は星・太陽・月・虹の手前、山並み・街並みの奥（決定 193・254）
-  if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
-
-  const city = bg.skyline?.type === 'city';
-  if (city) drawCity(g, W, H, bg);
-
-  if (bg.water?.type === 'sea') {
-    drawSea(g, W, H, bg);
-    return c;
-  }
-
-  const ridge = (amp, phase, color) => {
-    g.fillStyle = color;
-    g.beginPath();
-    g.moveTo(0, H / 2 + 2);
-    for (let x = 0; x <= W; x += 4) {
-      const a = (x / W) * Math.PI * 2;
-      g.lineTo(
-        x,
-        H / 2 -
-          amp *
-            (1 +
-              0.6 * Math.sin(a * 3 + phase) +
-              0.35 * Math.sin(a * 7 + phase * 2) +
-              0.2 * Math.sin(a * 13)),
-      );
-    }
-    g.lineTo(W, H / 2 + 2);
-    g.fill();
-  };
-  if (!city) {
-    ridge(34, 1, bg.mountains.far);
-    ridge(18, 4, bg.mountains.near);
-  }
-
-  g.fillStyle = bg.ground;
-  g.fillRect(0, H / 2, W, H / 2);
-  g.strokeStyle = bg.gridLine;
-  g.globalAlpha = 0.35;
-  g.lineWidth = 1.5;
-  for (let k = 1; k < 9; k++) {
-    const y = H / 2 + (H / 2) * (1 - 1 / (1 + k * 0.35));
-    g.beginPath();
-    g.moveTo(0, y);
-    g.lineTo(W, y);
-    g.stroke();
-  }
-  for (let k = 0; k < 24; k++) {
-    const x = (k / 24) * W;
-    g.beginPath();
-    g.moveTo(x, H / 2 + 6);
-    g.lineTo(x, H);
-    g.stroke();
-  }
-  g.globalAlpha = 1;
-  return c;
-}
-
 // 写真の文字の帯（photo-caption.md）。文字の大きさは写真の短い辺に対する割合で、帯の高さは文字の大きさに対する倍率
 const CAPTION_FONT = 0.055;
 const CAPTION_BAND = 2.6;
@@ -741,33 +336,33 @@ export function startAr360(THREE, config) {
   sun.position.set(3, 6, 2);
   scene.add(sun);
 
-  const grid = new THREE.GridHelper(40, 40, 0xffffff, 0xffffff);
-  grid.material.transparent = true;
-  grid.material.opacity = 0.18;
-  grid.position.y = -1.6;
-  grid.visible = false;
-  world.add(grid);
-
   // ---------- 360度画像の背景（球体の内側に貼る） ----------
   const skyGeo = new THREE.SphereGeometry(50, 64, 32);
   skyGeo.scale(-1, 1, 1); // 内側から見ても画像が鏡写しにならないように裏返す
-  const skyMat = new THREE.MeshBasicMaterial();
+  const skyMat = new THREE.MeshBasicMaterial({ color: 0x0e1830 }); // 画像を読み込み終わるまでの暗い背景
   function setPanoTexture(tex) {
     tex.colorSpace = THREE.SRGBColorSpace;
     const old = skyMat.map;
     skyMat.map = tex;
+    skyMat.color.set(0xffffff);
     skyMat.needsUpdate = true;
     if (old && old !== tex) old.dispose();
   }
-  let proceduralCanvas = null;
-  if (config.background.type === 'image') {
-    new THREE.TextureLoader().load(config.background.file, setPanoTexture, undefined, () => {
-      note.textContent = '360度画像を読み込めませんでした。';
-    });
-  } else {
-    proceduralCanvas = drawProceduralPano(config.background);
-    setPanoTexture(new THREE.CanvasTexture(proceduralCanvas));
+  let loadGuide = '景色を読み込んでいます…';
+  function loaded(text) {
+    loadGuide = text;
+    // 開始画面（LP）を見ている間は、体験の案内を読み上げさせない
+    if (guiding) showGuide();
   }
+  new THREE.TextureLoader().load(
+    config.panorama,
+    (tex) => {
+      setPanoTexture(tex);
+      loaded('');
+    },
+    undefined,
+    () => loaded('360度画像を読み込めませんでした。'),
+  );
   const sky = new THREE.Mesh(skyGeo, skyMat);
   sky.rotation.y = -Math.PI / 2; // 画像の中央が「正面」に来るように回す
   sky.visible = false;
@@ -777,7 +372,6 @@ export function startAr360(THREE, config) {
   function setBg(m) {
     document.body.classList.toggle('pano', m === 'pano');
     sky.visible = m === 'pano';
-    grid.visible = m === 'cam' && !camOk;
     $('mCam')?.setAttribute('aria-pressed', String(m === 'cam'));
     $('mPano')?.setAttribute('aria-pressed', String(m === 'pano'));
     // カメラの映像の上で画角を変えると、オブジェクトが実際の景色とずれるので拡大を戻す（R29）
@@ -788,8 +382,13 @@ export function startAr360(THREE, config) {
       else video.play().catch(() => {});
     }
   }
-  on('mCam', 'click', () => setBg('cam'));
-  on('mPano', 'click', () => setBg('pano'));
+  on('mCam', 'click', () => chooseCamera());
+  on('mPano', 'click', () => {
+    wantsCam = false;
+    cameraGuide = '';
+    showGuide();
+    setBg('pano');
+  });
 
   // ---------- 拡大（R29） ----------
   // 編集画面とは見ている向きだけを受け渡すので、編集画面のプレビューでは拡大しない
@@ -958,8 +557,11 @@ export function startAr360(THREE, config) {
   // センサー・カメラを使えないときの案内（R14）。使えるようになった方だけを消す
   let cameraGuide = '';
   let sensorGuide = '';
-  const guideText = () => [cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+  const guideText = () =>
+    [loadGuide, cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+  let guiding = false;
   function showGuide() {
+    guiding = true;
     note.textContent = guideText();
   }
   let needsAutoReset = true;
@@ -2290,7 +1892,7 @@ export function startAr360(THREE, config) {
   }
 
   // ---------- カメラ ----------
-  /** カメラを開いて映す。使えなければ 360 度背景で表示し、false を返す */
+  /** カメラを開いて映す。使えなければ false を返す */
   async function openCamera() {
     let stream = null;
     const video = $('cam');
@@ -2312,32 +1914,39 @@ export function startAr360(THREE, config) {
       video.srcObject = null;
       document.body.classList.add('nocam');
     }
-    const mCam = $('mCam');
-    if (mCam) mCam.disabled = !camOk;
-    setBg(camOk ? 'cam' : 'pano');
     return camOk;
   }
 
   const CAMERA_REFUSED =
-    'カメラを使えませんでした。ブラウザの設定でカメラを許可し、ほかのアプリがカメラを使っていないか確かめてから、もう一度試してください。';
-  const camRetry = $('camRetry');
-  // カメラの無い端末・HTTPS でないページでは、試し直しても使えないので出さない
-  async function offerCameraRetry() {
+    'カメラを使えませんでした。ブラウザの設定でカメラを許可し、ほかのアプリがカメラを使っていないか確かめてから、もう一度押してください。';
+  let wantsCam = false;
+  /** 背景の切り替えの「カメラ」。初めて押したときに許可を求める */
+  async function chooseCamera() {
+    wantsCam = true;
+    if (!camOk) {
+      const button = $('mCam');
+      button.disabled = true;
+      const opened = await openCamera();
+      button.disabled = false;
+      // 許可の答えを待つ間に「360度画像」を押していたら、後から勝手に替えない
+      cameraGuide = opened || !wantsCam ? '' : CAMERA_REFUSED;
+      showGuide();
+    }
+    setBg(camOk && wantsCam ? 'cam' : 'pano');
+  }
+
+  // カメラの無い端末・HTTPS でないページでは、押しても使えないので押せなくする
+  async function offerCamera() {
+    const button = $('mCam');
+    if (!button) return;
+    button.disabled = true;
     try {
       const devices = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
-      camRetry.hidden = !devices.some((device) => device.kind === 'videoinput');
+      button.disabled = !devices.some((device) => device.kind === 'videoinput');
     } catch (err) {
       console.warn(err);
     }
   }
-  camRetry.addEventListener('click', async () => {
-    camRetry.disabled = true;
-    const opened = await openCamera();
-    camRetry.disabled = false;
-    camRetry.hidden = opened;
-    cameraGuide = opened ? '' : CAMERA_REFUSED;
-    showGuide();
-  });
 
   // ---------- 開始 ----------
   async function start() {
@@ -2364,10 +1973,9 @@ export function startAr360(THREE, config) {
       if (features.walking) window.addEventListener('devicemotion', onMotion);
     }
 
-    if (!(await openCamera())) {
-      cameraGuide = 'カメラを使えないため、360度画像の背景で表示しています。';
-    }
-
+    document.body.classList.add('nocam');
+    setBg('pano');
+    void offerCamera();
     $('start').style.display = 'none';
     resize();
     loop();
@@ -2379,18 +1987,11 @@ export function startAr360(THREE, config) {
       sensorGuide = '傾きセンサーを使えないため、ドラッグで見回せます。';
       showGuide();
     }, 1500);
-    if (!camOk) await offerCameraRetry();
   }
 
-  // LP の背景に 360 度背景をぼかして敷く（自動生成の背景は描いた絵を使う）
+  // LP の背景に 360 度背景をぼかして敷く
   const lpPano = $('lpPano');
-  if (lpPano) {
-    const url =
-      config.background.type === 'image'
-        ? config.background.file
-        : proceduralCanvas.toDataURL('image/jpeg', 0.8);
-    lpPano.style.backgroundImage = `url("${url}")`;
-  }
+  if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
 
   buildObjects();
 
@@ -2420,6 +2021,7 @@ export function startAr360(THREE, config) {
     // 音は利用者の操作の後でないと鳴らせないため、最初に触れたときに準備する
     window.addEventListener('pointerdown', initAudio, { once: true });
     setBg('pano');
+    showGuide();
     $('start').style.display = 'none';
     resize();
     loop();

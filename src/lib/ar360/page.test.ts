@@ -207,19 +207,19 @@ describe('renderAr360Page の LP', () => {
 
   it('操作説明は ON の機能に合わせる', () => {
     expect(render().querySelector('#start .small')?.textContent).toBe(
-      'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。画面中央の照準で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
+      '傾きセンサーの許可を求められたら「許可」を選んでください。画面中央の照準で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。「カメラ」を押すと、カメラに映る実際の景色に切り替わります。',
     );
     expect(
       render({ features: NO_FEATURES, ui: NO_UI }).querySelector('#start .small')?.textContent,
     ).toBe(
-      'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。パソコンや、センサーが使えない環境ではドラッグ（または←・→・↑・↓キー）で見回せます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
+      '傾きセンサーの許可を求められたら「許可」を選んでください。パソコンや、センサーが使えない環境ではドラッグ（または←・→・↑・↓キー）で見回せます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
     );
     expect(render(blocks({ type: 'button', text: 'a' })).querySelector('#start .small')).toBeNull();
   });
 
   it('照準を出さないときの操作説明は照準に触れない（見つめる判定は残る）', () => {
     expect(render(ui({ reticle: false })).querySelector('#start .small')?.textContent).toBe(
-      'カメラと傾きセンサーの許可を求められたら「許可」を選んでください。画面の中央で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
+      '傾きセンサーの許可を求められたら「許可」を選んでください。画面の中央で見つめ続けるか、タップすると「見つけた」になります。パソコンや、センサーが使えない環境ではドラッグ（または←・→キー）で見回せます。W・Sキー（または↑・↓キー）で前後に移動できます。360度画像の背景では、ピンチやマウスのホイールで拡大できます。「カメラ」を押すと、カメラに映る実際の景色に切り替わります。',
     );
   });
 
@@ -380,7 +380,6 @@ describe('renderAr360Page の体験中の UI', () => {
     expect(ids(doc.querySelector('.hud-top'))).toEqual(['tape', 'count']);
     expect(ids(doc.querySelector('.hud-bottom'))).toEqual([
       'note',
-      'camRetry',
       'mCam',
       'mPano',
       'snd',
@@ -396,29 +395,24 @@ describe('renderAr360Page の体験中の UI', () => {
       }),
     );
     expect(ids(moved.querySelector('.hud-top'))).toEqual(['mCam', 'mPano', 'snd', 'reset']);
-    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['note', 'camRetry', 'tape', 'count']);
+    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['note', 'tape', 'count']);
   });
 
   it('出さない部品は置かない（案内だけは残す）', () => {
     const doc = render({ features: NO_FEATURES, ui: NO_UI });
     expect(ids(doc.querySelector('.hud-top'))).toEqual([]);
-    expect(ids(doc.querySelector('.hud-bottom'))).toEqual(['note', 'camRetry']);
+    expect(ids(doc.querySelector('.hud-bottom'))).toEqual(['note']);
     expect(doc.getElementById('note')?.getAttribute('role')).toBe('status');
     expect(doc.getElementById('done')).toBeNull();
-  });
-
-  it('カメラをもう一度試すボタンは、UI の設定に関わらず案内のすぐ後に置き、使えなかったときまで隠しておく', () => {
-    const retry = render({ features: NO_FEATURES, ui: NO_UI }).getElementById('camRetry');
-    expect(retry?.textContent).toBe('カメラをもう一度試す');
-    expect(retry?.getAttribute('type')).toBe('button');
-    expect(retry?.hasAttribute('hidden')).toBe(true);
   });
 
   it('部品の文言と初期状態', () => {
     const doc = render();
     expect(doc.getElementById('tape')?.getAttribute('aria-label')).toBe('向きの目盛り');
     expect(doc.getElementById('count')?.textContent).toBe('見つけた 0 / 3');
-    expect(doc.getElementById('mCam')?.getAttribute('aria-pressed')).toBe('true');
+    // 体験は 360 度画像の景色から始まる（scene-background.md の R7）
+    expect(doc.getElementById('mCam')?.getAttribute('aria-pressed')).toBe('false');
+    expect(doc.getElementById('mPano')?.getAttribute('aria-pressed')).toBe('true');
     expect(doc.getElementById('mPano')?.textContent).toBe('360度画像');
     expect(doc.getElementById('snd')?.textContent).toBe('音あり');
     expect(doc.getElementById('reset')?.textContent).toBe('中央に戻って正面をそろえる');
@@ -443,7 +437,6 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
     const bottom = render(ui({ photo: 'bottom' }));
     expect(ids(bottom.querySelector('.hud-bottom'))).toEqual([
       'note',
-      'camRetry',
       'mCam',
       'mPano',
       'snd',
@@ -612,6 +605,7 @@ describe('renderAr360Page の読み込み', () => {
     expect(JSON.parse(json)).toEqual({
       ...config,
       placements: placeObjects(config.objects, config.layout),
+      panorama: 'pano-1.jpg',
     });
     expect(html).not.toMatch(/https?:\/\//);
   });

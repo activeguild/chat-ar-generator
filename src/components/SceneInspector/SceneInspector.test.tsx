@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import type { Ar360Config } from '../../lib/ar360/config';
-import { DEFAULT_SKY, draftErrors } from '../../lib/ar360/editing';
+import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
 import {
   SceneHierarchy,
@@ -57,6 +57,8 @@ const optionTexts = (el: HTMLElement) =>
   [...el.querySelectorAll('option')].map((o) => o.textContent);
 const object = (index: number): SceneSelection => ({ kind: 'object', index });
 const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
+
+const BEACH = { type: 'scene' as const, scene: 'beach-day' as const };
 
 describe('SceneInspector', () => {
   it('選んだオブジェクトの形・色・ラベル・大きさを直す', async () => {
@@ -309,286 +311,50 @@ describe('SceneInspector', () => {
     expect(within(group).queryByLabelText('ばらつきの種（0〜999999）')).toBeNull();
   });
 
-  it('背景: 画像を選び直す・自動生成へ切り替えて空や山を直す', async () => {
+  it('背景: 画像を選び直す・用意した景色へ切り替える・元の画像へ戻す', async () => {
     render(<Harness start={section('background')} />);
     const group = screen.getByRole('group', { name: '背景' });
     const kind = within(group).getByLabelText('背景');
-    expect(optionTexts(kind)).toEqual(['自動（山/街/海）', '360 度画像']);
+    expect(optionTexts(kind)).toEqual(['用意した景色', '自分の 360 度画像']);
     const picker = within(group).getByLabelText('360 度画像');
     expect(picker).toHaveValue('image-1.jpg');
+    expect(within(group).queryByRole('list', { name: '景色' })).toBeNull();
     await userEvent.selectOptions(picker, 'image-2.png');
     expect(latest.background).toEqual({ type: 'image', file: 'image-2.png' });
-    await userEvent.selectOptions(kind, 'procedural');
-    expect(latest.background).toEqual(DEFAULT_SKY);
+    await userEvent.selectOptions(kind, 'scene');
+    expect(kind).toHaveValue('scene');
+    expect(latest.background).toEqual({ type: 'scene', scene: 'above-clouds' });
     expect(within(group).queryByLabelText('360 度画像')).toBeNull();
-    const colors: [string, string][] = [
-      ['空の上', '#000001'],
-      ['空の中ほど', '#000002'],
-      ['地平線', '#000003'],
-      ['遠くの山', '#000004'],
-      ['近くの山', '#000005'],
-      ['地面', '#000006'],
-      ['地面の線', '#000007'],
-    ];
-    for (const [label, value] of colors) {
-      fireEvent.change(within(group).getByLabelText(label), { target: { value } });
-    }
-    fireEvent.change(within(group).getByLabelText('星の数（0〜800）'), {
-      target: { value: '900' },
-    });
-    fireEvent.change(within(group).getByLabelText('太陽・月・虹の方角（0〜359 度）'), {
-      target: { value: '90' },
-    });
-    const celestial = within(group).getByLabelText('太陽・月・虹');
-    expect(optionTexts(celestial)).toEqual(['太陽', '月', '虹', '出さない']);
-    // 虹も太陽・月と同じ欄で選ぶ（決定 255）
-    await userEvent.selectOptions(celestial, 'rainbow');
-    expect(latest.background).toMatchObject({ celestial: 'rainbow', celestialAzimuth: 90 });
-    await userEvent.selectOptions(celestial, 'sun');
-    expect(latest.background).toEqual({
-      type: 'procedural',
-      sky: { top: '#000001', middle: '#000002', horizon: '#000003' },
-      stars: 900,
-      celestial: 'sun',
-      celestialAzimuth: 90,
-      mountains: { far: '#000004', near: '#000005' },
-      ground: '#000006',
-      gridLine: '#000007',
-    });
-    expect(within(group).getByLabelText('星の数（0〜800）')).toHaveAccessibleDescription(
-      '800 以下にしてください',
-    );
     // 画像へ戻すと、編集を始めたときの画像に戻る
     await userEvent.selectOptions(kind, 'image');
     expect(latest.background).toEqual({ type: 'image', file: 'image-1.jpg' });
   });
 
-  it('空のセット（editor-sky-set.md）: 自動生成の背景のときだけ出し、押すと空・山・地面の欄がまとめて変わり、誤りも消える', async () => {
-    const typing = { ...editConfig, background: { ...DEFAULT_SKY, ground: '#FF' } };
-    render(<Harness initial={typing} start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    expect(within(group).getByLabelText('地面')).toBeInvalid();
-    await userEvent.click(within(group).getByRole('button', { name: '夕焼け' }));
-    expect(within(group).getByLabelText('空の上')).toHaveValue('#3B3F86');
-    expect(within(group).getByLabelText('地面')).toHaveValue('#5A3B4C');
-    expect(within(group).getByLabelText('地面')).toBeValid();
-    expect(within(group).getByLabelText('太陽・月・虹')).toHaveValue('sun');
-    await userEvent.selectOptions(within(group).getByLabelText('背景'), 'image');
-    expect(within(group).queryByRole('button', { name: '夕焼け' })).toBeNull();
-  });
-
-  it('空のセット: 画像を選ぶのを待つ間は出さず、自動に戻すとまた出る', async () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} uploads={[]} original={null} start={section('background')} />);
-    const kind = within(screen.getByRole('group', { name: '背景' })).getByLabelText('背景');
-    const sets = () => screen.queryByRole('list', { name: '空のセット' });
-    await userEvent.selectOptions(kind, 'image');
-    expect(latest.background).toEqual(DEFAULT_SKY);
-    expect(sets()).toBeNull();
-    await userEvent.selectOptions(kind, 'procedural');
-    expect(sets()).toBeInTheDocument();
-  });
-
-  it('空のセット: 画像の背景から初めて自動に切り替えると、「月夜」が選んだ見た目になる', async () => {
-    render(<Harness start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    await userEvent.selectOptions(within(group).getByLabelText('背景'), 'procedural');
-    expect(
-      within(group)
-        .getAllByRole('button', { pressed: true })
-        .map((b) => b.textContent),
-    ).toEqual(['月夜']);
-  });
-
-  it('空のセット: LP に 360 度背景をぼかして敷いているときだけ、LP も変わると書く', () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    const { unmount } = render(<Harness initial={sky} start={section('background')} />);
-    expect(screen.queryByText(/LP の背景も変わります/)).toBeNull();
-    unmount();
-    const blurred = { ...sky, lp: { ...sky.lp, background: { type: 'blurredPanorama' as const } } };
-    render(<Harness initial={blurred} start={section('background')} />);
-    expect(screen.getByText(/LP の背景も変わります/)).toBeInTheDocument();
-  });
-
-  it('地面の種類（sea-background.md の R5）: 海にすると海の色の欄に替わり、戻すと前の山と地面の色に戻る', async () => {
-    const land = ['遠くの山', '近くの山', '地面', '地面の線'];
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    const surface = within(group).getByLabelText('地面の種類');
-    expect(optionTexts(surface)).toEqual(['地面', '海']);
-    expect(surface).toHaveValue('none');
-    expect(within(group).queryByLabelText('海の色')).toBeNull();
-    await userEvent.selectOptions(surface, 'sea');
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      water: { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' },
-    });
-    for (const label of land) expect(within(group).queryByLabelText(label)).toBeNull();
-    fireEvent.change(within(group).getByLabelText('海の色'), { target: { value: '#005060' } });
-    fireEvent.change(within(group).getByLabelText('波の色'), { target: { value: '#EEFFFF' } });
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      water: { type: 'sea', color: '#005060', waveColor: '#EEFFFF' },
-    });
-    for (const label of ['海の色', '波の色']) {
-      fireEvent.change(within(group).getByLabelText(label), { target: { value: '#FF' } });
-      expect(within(group).getByLabelText(label)).toHaveAccessibleDescription(
-        '#RRGGBB の形にしてください',
-      );
-    }
-    await userEvent.selectOptions(surface, 'none');
-    expect(latest.background).toEqual({ ...DEFAULT_SKY, water: { type: 'none' } });
-    expect(within(group).getByLabelText('地面')).toHaveValue(DEFAULT_SKY.ground);
-    for (const label of land) expect(within(group).getByLabelText(label)).toBeInTheDocument();
-    expect(within(group).queryByLabelText('海の色')).toBeNull();
-    expect(within(group).queryByLabelText('波の色')).toBeNull();
-  });
-
-  it('海にしても、誤りのある山と地面の欄は直せるように残す（sea-background.md の決定 6）', async () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    for (const label of ['遠くの山', '近くの山', '地面', '地面の線']) {
-      fireEvent.change(within(group).getByLabelText(label), { target: { value: '#FF' } });
-      await userEvent.selectOptions(within(group).getByLabelText('地面の種類'), 'sea');
-      const field = within(group).getByLabelText(label);
-      expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
-      fireEvent.change(field, { target: { value: '#FF0000' } });
-      expect(within(group).queryByLabelText(label)).toBeNull();
-      await userEvent.selectOptions(within(group).getByLabelText('地面の種類'), 'none');
-    }
-  });
-
-  it('遠くの景色（city-background.md の R4）: 街並みにすると街並みの欄に替わり、戻すと前の山の色に戻る', async () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    const view = within(group).getByLabelText('遠くの景色');
-    expect(optionTexts(view)).toEqual(['山並み', '街並み']);
-    expect(view).toHaveValue('none');
-    expect(within(group).queryByLabelText('ビルの色')).toBeNull();
-    await userEvent.selectOptions(view, 'city');
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      skyline: { type: 'city', color: '#1B2340', windowColor: '#FFD98A' },
-    });
-    for (const label of ['遠くの山', '近くの山']) {
-      expect(within(group).queryByLabelText(label)).toBeNull();
-    }
-    for (const label of ['地面', '地面の線']) {
-      expect(within(group).getByLabelText(label)).toBeInTheDocument();
-    }
-    fireEvent.change(within(group).getByLabelText('ビルの色'), { target: { value: '#101820' } });
-    fireEvent.change(within(group).getByLabelText('窓の明かり'), { target: { value: '#FFEECC' } });
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      skyline: { type: 'city', color: '#101820', windowColor: '#FFEECC' },
-    });
-    for (const label of ['ビルの色', '窓の明かり']) {
-      fireEvent.change(within(group).getByLabelText(label), { target: { value: '#FF' } });
-      expect(within(group).getByLabelText(label)).toHaveAccessibleDescription(
-        '#RRGGBB の形にしてください',
-      );
-    }
-    await userEvent.selectOptions(view, 'none');
-    expect(latest.background).toEqual({ ...DEFAULT_SKY, skyline: { type: 'none' } });
-    expect(within(group).getByLabelText('遠くの山')).toHaveValue(DEFAULT_SKY.mountains.far);
-    expect(within(group).getByLabelText('近くの山')).toHaveValue(DEFAULT_SKY.mountains.near);
-    expect(within(group).queryByLabelText('ビルの色')).toBeNull();
-    expect(within(group).queryByLabelText('窓の明かり')).toBeNull();
-    // 選び直すと既定の色から始まる（決定 8）
-    await userEvent.selectOptions(view, 'city');
-    expect(within(group).getByLabelText('ビルの色')).toHaveValue('#1B2340');
-    expect(within(group).getByLabelText('窓の明かり')).toHaveValue('#FFD98A');
-  });
-
-  it('海と街並みは一緒に選べ、山と地面の欄はどれも隠れる（city-background.md の R3・R4）', async () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    await userEvent.selectOptions(within(group).getByLabelText('地面の種類'), 'sea');
-    const view = within(group).getByLabelText('遠くの景色');
-    expect(optionTexts(view)).toEqual(['水平線だけ', '街並み']);
-    await userEvent.selectOptions(view, 'city');
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      water: { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' },
-      skyline: { type: 'city', color: '#1B2340', windowColor: '#FFD98A' },
-    });
-    for (const label of ['遠くの山', '近くの山', '地面', '地面の線']) {
-      expect(within(group).queryByLabelText(label)).toBeNull();
-    }
-    fireEvent.change(within(group).getByLabelText('ビルの色'), { target: { value: '#101820' } });
-    await userEvent.selectOptions(within(group).getByLabelText('地面の種類'), 'none');
-    expect(optionTexts(view)).toEqual(['山並み', '街並み']);
-    expect(within(group).getByLabelText('ビルの色')).toHaveValue('#101820');
-    for (const label of ['地面', '地面の線']) {
-      expect(within(group).getByLabelText(label)).toBeInTheDocument();
-    }
-    for (const label of ['遠くの山', '近くの山']) {
-      expect(within(group).queryByLabelText(label)).toBeNull();
-    }
-  });
-
-  it('街並みにしても、誤りのある山の欄は直せるように残す（city-background.md の決定 3）', async () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    for (const [label, other] of [
-      ['近くの山', '遠くの山'],
-      ['遠くの山', '近くの山'],
-    ] as const) {
-      fireEvent.change(within(group).getByLabelText(label), { target: { value: '#FF' } });
-      await userEvent.selectOptions(within(group).getByLabelText('遠くの景色'), 'city');
-      const field = within(group).getByLabelText(label);
-      expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
-      expect(within(group).queryByLabelText(other)).toBeNull();
-      fireEvent.change(field, { target: { value: '#FF0000' } });
-      expect(within(group).queryByLabelText(label)).toBeNull();
-      await userEvent.selectOptions(within(group).getByLabelText('遠くの景色'), 'none');
-    }
-  });
-
-  it('背景の雲（R28）: 量を選ぶと色の欄が出て、なしに戻すと色の欄が消える（決定 195）', async () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} start={section('background')} />);
-    const group = screen.getByRole('group', { name: '背景' });
-    const clouds = within(group).getByLabelText('雲');
-    expect(optionTexts(clouds)).toEqual(['なし', '少なめ', 'ふつう', '多め']);
-    expect(clouds).toHaveValue('none');
-    expect(within(group).queryByLabelText('雲の色')).toBeNull();
-    await userEvent.selectOptions(clouds, 'few');
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      clouds: { amount: 'few', color: '#FFFFFF' },
-    });
-    const color = within(group).getByLabelText('雲の色');
-    expect(color).toHaveValue('#FFFFFF');
-    fireEvent.change(color, { target: { value: '#FFB38A' } });
-    await userEvent.selectOptions(clouds, 'many');
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      clouds: { amount: 'many', color: '#FFB38A' },
-    });
-    fireEvent.change(color, { target: { value: '#FF' } });
-    expect(within(group).getByLabelText('雲の色')).toHaveAccessibleDescription(
-      '#RRGGBB の形にしてください',
+  it('用意した景色（scene-background.md の R11）: 見本から選ぶ。画像を選ぶのを待つ間は出さない', async () => {
+    const blurred = {
+      ...editConfig,
+      background: BEACH,
+      lp: { ...editConfig.lp, background: { type: 'blurredPanorama' as const } },
+    };
+    render(
+      <Harness initial={blurred} uploads={[]} original={null} start={section('background')} />,
     );
-    await userEvent.selectOptions(clouds, 'none');
-    expect(latest.background).toEqual({ ...DEFAULT_SKY, clouds: { amount: 'none' } });
-    expect(within(group).queryByLabelText('雲の色')).toBeNull();
-    // なしから選び直すと、色は既定の白から
-    await userEvent.selectOptions(clouds, 'normal');
-    expect(latest.background).toEqual({
-      ...DEFAULT_SKY,
-      clouds: { amount: 'normal', color: '#FFFFFF' },
-    });
+    const kind = screen.getByLabelText('背景');
+    const list = () => screen.queryByRole('list', { name: '景色' });
+    expect(screen.getByText(/LP の背景も変わります/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '竹林の道' }));
+    expect(latest.background).toEqual({ type: 'scene', scene: 'bamboo-path' });
+    expect(screen.getByRole('button', { name: '竹林の道', pressed: true })).toBeInTheDocument();
+    await userEvent.selectOptions(kind, 'image');
+    expect(latest.background).toEqual({ type: 'scene', scene: 'bamboo-path' });
+    expect(list()).toBeNull();
+    await userEvent.selectOptions(kind, 'scene');
+    expect(list()).toBeInTheDocument();
   });
 
   it('画像が 1 枚も無ければ、画像の背景はアップロードしてから切り替わる', async () => {
     const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 9, height: 9, bytes: 1 }));
-    const sky = { ...editConfig, background: DEFAULT_SKY };
+    const sky = { ...editConfig, background: BEACH };
     render(
       <Harness
         initial={sky}
@@ -602,8 +368,8 @@ describe('SceneInspector', () => {
     const kind = within(group).getByLabelText('背景');
     await userEvent.selectOptions(kind, 'image');
     expect(kind).toHaveValue('image');
-    expect(latest.background).toEqual(DEFAULT_SKY);
-    expect(within(group).queryByLabelText('空の上')).toBeNull();
+    expect(latest.background).toEqual(BEACH);
+    expect(within(group).queryByRole('list', { name: '景色' })).toBeNull();
     await userEvent.upload(
       within(group).getByLabelText('360 度画像をアップロード'),
       new File(['x'], 'a.png', { type: 'image/png' }),
@@ -1064,41 +830,10 @@ describe('SceneInspector', () => {
     expect(seed).toHaveAccessibleDescription('0 以上にしてください');
   });
 
-  it('自動生成の背景の色・方角の誤りは、その欄の説明に出す。並べ方のまとまりは出さない', () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
-    render(<Harness initial={sky} start={section('background')} />);
-    expect(screen.queryByRole('group', { name: '並べ方' })).toBeNull();
-    const group = screen.getByRole('group', { name: '背景' });
-    expect(within(group).getByLabelText('背景')).toHaveValue('procedural');
-    for (const label of [
-      '空の上',
-      '空の中ほど',
-      '地平線',
-      '遠くの山',
-      '近くの山',
-      '地面',
-      '地面の線',
-    ]) {
-      const field = within(group).getByLabelText(label);
-      fireEvent.change(field, { target: { value: 'x' } });
-      expect(field).toHaveAccessibleDescription('#RRGGBB の形にしてください');
-    }
-    const azimuth = within(group).getByLabelText('太陽・月・虹の方角（0〜359 度）');
-    fireEvent.change(azimuth, { target: { value: '400' } });
-    expect(azimuth).toHaveAccessibleDescription('360 未満にしてください');
-  });
-
-  it('自動生成へ切り替えると、背景の種類の欄も自動生成になる', async () => {
-    render(<Harness start={section('background')} />);
-    const kind = within(screen.getByRole('group', { name: '背景' })).getByLabelText('背景');
-    await userEvent.selectOptions(kind, 'procedural');
-    expect(kind).toHaveValue('procedural');
-  });
-
-  it('アップロードした画像を選んだ後に外から自動生成の背景に戻ったら、自動生成の項目を出す', async () => {
+  it('アップロードした画像を選んだ後に外から用意した景色に戻ったら、景色の一覧を出す', async () => {
     const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 9, height: 9, bytes: 1 }));
     const onChange = vi.fn();
-    const sky = { ...editConfig, background: DEFAULT_SKY };
+    const sky = { ...editConfig, background: BEACH };
     const props = {
       uploads: [] as UploadedImage[],
       errors: [],
@@ -1120,12 +855,12 @@ describe('SceneInspector', () => {
       }),
     );
     rerender(<SceneInspector config={sky} {...props} />);
-    expect(screen.getByLabelText('背景')).toHaveValue('procedural');
-    expect(screen.getByLabelText('空の上')).toBeInTheDocument();
+    expect(screen.getByLabelText('背景')).toHaveValue('scene');
+    expect(screen.getByRole('list', { name: '景色' })).toBeInTheDocument();
   });
 
   it('360 度画像を待つ間に、元に戻すなどで背景が変わったら、変わった背景を出す', async () => {
-    const sky = { ...editConfig, background: DEFAULT_SKY };
+    const sky = { ...editConfig, background: BEACH };
     const props = {
       uploads: [] as UploadedImage[],
       errors: [],
@@ -1136,11 +871,14 @@ describe('SceneInspector', () => {
     };
     const { rerender } = render(<SceneInspector config={sky} {...props} />);
     await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
-    expect(screen.queryByLabelText('空の上')).toBeNull();
-    const before = { ...editConfig, background: { ...DEFAULT_SKY, stars: 5 } };
+    expect(screen.queryByRole('list', { name: '景色' })).toBeNull();
+    const before = {
+      ...editConfig,
+      background: { type: 'scene' as const, scene: 'candy-land' as const },
+    };
     rerender(<SceneInspector config={before} {...props} />);
-    expect(screen.getByLabelText('背景')).toHaveValue('procedural');
-    expect(screen.getByLabelText('星の数（0〜800）')).toHaveValue(5);
+    expect(screen.getByLabelText('背景')).toHaveValue('scene');
+    expect(screen.getByRole('button', { name: 'お菓子の国', pressed: true })).toBeInTheDocument();
   });
 
   it('体験中の UI: 「出さない」に戻せる。各欄の理由は、まとめの理由として繰り返さない。機能のまとまりは出さない', async () => {

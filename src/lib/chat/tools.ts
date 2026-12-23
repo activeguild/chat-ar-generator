@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   AMBIENT_AMOUNTS,
   AMBIENT_TYPES,
-  CLOUD_AMOUNTS,
   ENTRANCES,
   OBJECT_MOTIONS,
   OBJECT_ORBITS,
@@ -11,6 +10,7 @@ import {
   PRESET_IDS,
   TAP_BURSTS,
 } from '../ar360/config';
+import { SCENE_IDS } from '../ar360/scenes';
 import {
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
@@ -100,7 +100,7 @@ const LP_SCHEMA = {
     blocks: {
       type: 'array',
       description:
-        '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すとカメラ（360 度ではセンサーも）の許可を求める',
+        '部品（1〜12 個、上から順）。開始ボタン（button）はちょうど 1 つ置く。開始ボタンを押すと、360 度では傾きセンサー、画像トラッキングではカメラの許可を求める',
       items: {
         type: 'object',
         description:
@@ -286,7 +286,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -301,65 +301,11 @@ export const TOOLS: BetaTool[] = [
         background: {
           type: 'object',
           description:
-            '背景。自動生成なら type "procedural"、ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ',
+            '360 度背景。用意した景色なら type "scene" と scene（景色の id）だけ。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ。色で空や山を描く背景は作れない',
           properties: {
-            type: { type: 'string', enum: ['procedural', 'image'] },
+            type: { type: 'string', enum: ['scene', 'image'] },
+            scene: { type: 'string', enum: [...SCENE_IDS], description: '景色の id' },
             file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
-            sky: {
-              type: 'object',
-              description: '空のグラデーション（上・中・地平線）',
-              properties: { top: color, middle: color, horizon: color },
-            },
-            stars: { type: 'integer', description: '星の数（0〜800）' },
-            celestial: {
-              type: 'string',
-              enum: ['sun', 'moon', 'rainbow', 'none'],
-              description: 'sun 太陽 / moon 月 / rainbow 虹（7 色の半円。空にかかる） / none なし',
-            },
-            celestialAzimuth: {
-              type: 'number',
-              description:
-                '太陽・月・虹の方角（度、0 以上 360 未満。0 が正面、90 が右）。虹はいちばん高い所の方角',
-            },
-            mountains: {
-              type: 'object',
-              description: '山並みの色（奥・手前）',
-              properties: { far: color, near: color },
-            },
-            ground: { ...color, description: '地面の色 #RRGGBB' },
-            gridLine: { ...color, description: '地面の線の色 #RRGGBB' },
-            clouds: {
-              type: 'object',
-              description:
-                '雲（自動生成の背景のときだけ書ける）。地平線より上の空にふんわり浮かび、動かない。amount は none なし / few 少なめ / normal ふつう / many 多め。none 以外は color（空に合う色。昼は白、夕焼けは橙や桃色など）が必須',
-              properties: {
-                amount: { type: 'string', enum: ['none', ...CLOUD_AMOUNTS] },
-                color,
-              },
-              required: ['amount'],
-            },
-            water: {
-              type: 'object',
-              description:
-                '海（自動生成の背景のときだけ書ける）。type は none 海なし（地面） / sea 海（山並み・地面・地面の線は描かれず、水平線まで海になる。波は動かない。太陽・月が出ていれば、その下の海に光が映る）。sea は color（海の色）と waveColor（波の色。海より明るい色）が必須',
-              properties: {
-                type: { type: 'string', enum: ['none', 'sea'] },
-                color,
-                waveColor: color,
-              },
-              required: ['type'],
-            },
-            skyline: {
-              type: 'object',
-              description:
-                '街並み（自動生成の背景のときだけ書ける）。type は none 街並みなし（山並み。海なら水平線だけ） / city 街並み（山並みの代わりに、窓に明かりの付いたビルがどの方角にも並ぶ。動かない。地面・海の両方と組み合わせられる）。city は color（ビルの色）と windowColor（窓の明かりの色。ビルより明るい色）が必須',
-              properties: {
-                type: { type: 'string', enum: ['none', 'city'] },
-                color,
-                windowColor: color,
-              },
-              required: ['type'],
-            },
           },
           required: ['type'],
         },
@@ -457,7 +403,8 @@ export const TOOLS: BetaTool[] = [
             viewToggle: {
               type: 'string',
               enum: ['none', 'top', 'bottom'],
-              description: 'カメラと 360 度背景の切り替え',
+              description:
+                'カメラと 360 度背景の切り替え。体験は 360 度背景から始まり、これの「カメラ」を押したときだけカメラを使う。none にするとカメラは使えない',
             },
             sound: {
               type: 'string',

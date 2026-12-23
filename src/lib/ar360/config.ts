@@ -1,4 +1,5 @@
 import { type ZodErrorMap, ZodIssueCode, z } from 'zod';
+import { SCENE_IDS } from './scenes.ts';
 
 export const OBJECT_SHAPES = [
   'torusKnot',
@@ -38,51 +39,15 @@ export const OBJECT_ORBITS = ['slow', 'normal', 'fast'] as const;
 /** オブジェクトの揺れ方（docs/specs/ar360-object-motion.md）。float がいままでの浮き沈みで、省略と同じ */
 export const OBJECT_MOTIONS = ['float', 'bounce', 'sway', 'pulse', 'still'] as const;
 
-/** 自動生成の背景の雲（R28）。周囲の演出と同じく「なし」を明示できる形にする（決定 192） */
-export const CLOUD_AMOUNTS = ['few', 'normal', 'many'] as const;
-
-const Clouds = z.discriminatedUnion('amount', [
-  z.object({ amount: z.literal('none') }).strict(),
-  z.object({ amount: z.enum(CLOUD_AMOUNTS), color: Color }).strict(),
-]);
-
-/** 自動生成の背景の海（docs/specs/sea-background.md）。雲と同じく「なし」を明示できる形にする */
-const Water = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('none') }).strict(),
-  z.object({ type: z.literal('sea'), color: Color, waveColor: Color }).strict(),
-]);
-
-/** 自動生成の背景の街並み（docs/specs/city-background.md）。海と同じく「なし」を明示できる形にする */
-const Skyline = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('none') }).strict(),
-  z.object({ type: z.literal('city'), color: Color, windowColor: Color }).strict(),
-]);
-
-const ProceduralBackground = z
-  .object({
-    type: z.literal('procedural'),
-    sky: z.object({ top: Color, middle: Color, horizon: Color }).strict(),
-    stars: z.number().int().min(0).max(800),
-    celestial: z.enum(['sun', 'moon', 'rainbow', 'none']),
-    celestialAzimuth: z.number().min(0).lt(360),
-    mountains: z.object({ far: Color, near: Color }).strict(),
-    ground: Color,
-    gridLine: Color,
-    // この項目より前に作った設定には無く、雲なしとみなす
-    clouds: Clouds.optional(),
-    // この項目より前に作った設定には無く、海なし（山並みと地面）とみなす
-    water: Water.optional(),
-    // この項目より前に作った設定には無く、街並みなし（山並み）とみなす
-    skyline: Skyline.optional(),
-  })
-  .strict();
-
 /** アップロードした画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
 export const IMAGE_FILE = /^image-[1-9][0-9]*\.(jpg|png)$/;
 
 export const ImageFile = z
   .string()
   .regex(IMAGE_FILE, 'アップロードした画像の名前（例 image-1.jpg）にしてください');
+
+/** 用意した 360 度画像の背景（docs/specs/scene-background.md） */
+const SceneBackground = z.object({ type: z.literal('scene'), scene: z.enum(SCENE_IDS) }).strict();
 
 const ImageBackground = z.object({ type: z.literal('image'), file: ImageFile }).strict();
 
@@ -251,7 +216,7 @@ export const Ar360ConfigSchema = z
     preset: z.enum(PRESET_IDS).optional(),
     title: z.string().min(1).max(40),
     description: z.string().max(200),
-    background: z.discriminatedUnion('type', [ProceduralBackground, ImageBackground]),
+    background: z.discriminatedUnion('type', [SceneBackground, ImageBackground]),
     objects: z
       .array(
         z
@@ -410,11 +375,21 @@ export function showsPhoto(photo: Ar360Config['ui']['photo']): boolean {
   return photo !== undefined && photo !== 'none';
 }
 
+const PAINTED_BACKGROUND =
+  'background: 色で描く背景（type "procedural"。空・山並み・海・街並み・虹など）は使えません。{ "type": "scene", "scene": 景色の id } で、ユーザーの話した場面に合う景色を選んでください';
+
+/** 前の版にあった、色で描く背景を書いているか（会話の続きで、Claude が前の設定をまねることがある） */
+function paintsBackground(value: unknown): boolean {
+  const background = (value as { background?: { type?: unknown } | null } | null)?.background;
+  return background?.type === 'procedural';
+}
+
 /**
  * 設定を検証する。previous は、省いた項目を keepOmitted で引き継ぐ元の設定（Claude の書き出しだけが渡す）。
  * 省いた撮影ボタンは引き継いだ後の場所で確かめる（省いてよいと伝えているので、断らない）
  */
 export function parseAr360Config(value: unknown, previous: Ar360Config | null = null): ParseResult {
+  if (paintsBackground(value)) return { ok: false, errors: [PAINTED_BACKGROUND] };
   const result = Ar360ConfigSchema.safeParse(value, { errorMap });
   if (!result.success) return { ok: false, errors: issueMessages(result.error) };
   const errors = crossCheck(result.data, previous);
@@ -453,28 +428,8 @@ function carriedPhotoCaption(previous: Ar360Config, next: Ar360Config): string |
   return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoCaption : undefined;
 }
 
-type ProceduralBackground = z.infer<typeof ProceduralBackground>;
-
 /**
- * 書き忘れた雲・海・街並みを前から引き継ぐか。前も次も自動生成の背景のときだけ
- * （画像の背景には書けず、画像から自動生成に変えたときは前に無い。決定 194、sea-background.md の R7、city-background.md の R6）
- */
-function carriedSky(
-  previous: Ar360Config,
-  next: Ar360Config,
-): Pick<ProceduralBackground, 'clouds' | 'water' | 'skyline'> {
-  const before = previous.background;
-  const after = next.background;
-  if (after.type !== 'procedural' || before.type !== 'procedural') return {};
-  return {
-    ...(after.clouds === undefined && before.clouds !== undefined && { clouds: before.clouds }),
-    ...(after.water === undefined && before.water !== undefined && { water: before.water }),
-    ...(after.skyline === undefined && before.skyline !== undefined && { skyline: before.skyline }),
-  };
-}
-
-/**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・雲・海・街並み・押したときの演出・登場のしかたを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかたを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -503,9 +458,6 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (completion !== undefined) {
     kept = { ...kept, features: { ...kept.features, completion } };
   }
-  if (kept.background.type === 'procedural') {
-    kept = { ...kept, background: { ...kept.background, ...carriedSky(previous, next) } };
-  }
   return kept;
 }
 
@@ -533,13 +485,6 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const completion = carriedCompletion(previous, next);
   const completionKept = completion !== undefined && completion.type !== 'none';
   if (completionKept) kept.push(`features.completion（${completion.type}）`);
-  const { clouds, water, skyline } = carriedSky(previous, next);
-  const cloudsKept = clouds !== undefined && clouds.amount !== 'none';
-  if (cloudsKept) kept.push(`background.clouds（${clouds.amount}）`);
-  const waterKept = water !== undefined && water.type !== 'none';
-  if (waterKept) kept.push(`background.water（${water.type}）`);
-  const skylineKept = skyline !== undefined && skyline.type !== 'none';
-  if (skylineKept) kept.push(`background.skyline（${skyline.type}）`);
   const tap = next.features.tap === undefined ? previous.features.tap : undefined;
   const tapKept = tap !== undefined && tap !== 'none';
   if (tapKept) kept.push(`features.tap（${tap}）`);
@@ -564,11 +509,6 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     photoCaption ? '写真の文字を消すときは ui.photoCaption に "" を書いてください。' : '',
     completionKept
       ? 'クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。'
-      : '',
-    cloudsKept ? '雲を消すときは background.clouds に { "amount": "none" } を書いてください。' : '',
-    waterKept ? '海を消すときは background.water に { "type": "none" } を書いてください。' : '',
-    skylineKept
-      ? '街並みを消すときは background.skyline に { "type": "none" } を書いてください。'
       : '',
     tapKept ? '押したときの演出を消すときは features.tap に "none" を書いてください。' : '',
     entranceKept

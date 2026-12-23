@@ -5,6 +5,7 @@ import { writeQrScript } from '../ar/qrScript';
 import type { Ar360Config } from './config';
 import { imageFiles } from './images';
 import { renderAr360Page } from './page';
+import { sceneFile } from './scenes';
 
 export type PublishInput = {
   config: Ar360Config;
@@ -13,6 +14,8 @@ export type PublishInput = {
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ（three.module.js が three.core.js を読む） */
   threeDir: string;
+  /** 用意した 360 度画像（<景色の id>.jpg）のあるフォルダ */
+  scenesDir: string;
   /** アップロードした画像の名前から、保存してある場所を返す */
   assetPath: (file: string) => string;
 };
@@ -64,7 +67,7 @@ export async function copyFiles(from: string, to: string, names: string[]): Prom
 
 /** 生成ページを outputDir に書き出す。途中で失敗したら前のページを残す */
 export async function publishAr360(input: PublishInput): Promise<void> {
-  const { config, outputDir, runtimeDir, threeDir, assetPath } = input;
+  const { config, outputDir, runtimeDir, threeDir, scenesDir, assetPath } = input;
   await replaceFolder(outputDir, async (staging) => {
     await writeFile(join(staging, 'index.html'), renderAr360Page(config));
     await copyFiles(runtimeDir, staging, [
@@ -81,6 +84,11 @@ export async function publishAr360(input: PublishInput): Promise<void> {
     ]);
     await copyThree(threeDir, staging);
     await writeQrScript(staging);
+    const { background } = config;
+    if (background.type === 'scene') {
+      const image = join(scenesDir, `${background.scene}.jpg`);
+      await copyFile(image, join(staging, sceneFile(background.scene)));
+    }
     for (const file of imageFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }

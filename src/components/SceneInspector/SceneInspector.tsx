@@ -1,7 +1,6 @@
 import { Fragment, useState } from 'react';
 import {
   type Ar360Config,
-  CLOUD_AMOUNTS,
   ENTRANCES,
   HEX_COLOR,
   OBJECT_MOTIONS,
@@ -10,9 +9,6 @@ import {
   TAP_BURSTS,
 } from '../../lib/ar360/config';
 import {
-  DEFAULT_CITY,
-  DEFAULT_CLOUD_COLOR,
-  DEFAULT_SEA,
   errorsFor,
   objectPosition,
   placeObjectAt,
@@ -35,7 +31,7 @@ import {
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
-import { SkySetPicker } from '../SkySetPicker/SkySetPicker';
+import { ScenePicker } from '../ScenePicker/ScenePicker';
 import styles from './SceneInspector.module.scss';
 
 type Props = {
@@ -53,7 +49,6 @@ type Props = {
 type ObjectSpec = Ar360Config['objects'][number];
 type Layout = Ar360Config['layout'];
 type Background = Ar360Config['background'];
-type Procedural = Extract<Background, { type: 'procedural' }>;
 
 const LAYOUTS = [
   { value: 'ring', label: 'ぐるり一周' },
@@ -167,8 +162,6 @@ export function SceneInspector({
 
   const setLayout = (patch: Partial<Layout>) =>
     onChange({ ...config, layout: { ...layout, ...patch } as Layout });
-  const setSky = (patch: Partial<Procedural>) =>
-    onChange({ ...config, background: { ...(background as Procedural), ...patch } });
   const setBackgroundType = (type: Background['type']) => {
     const next = switchBackground(config, type, uploads, originalBackground);
     setWantImageFor(next === null ? background : null);
@@ -243,8 +236,8 @@ export function SceneInspector({
             label="背景"
             value={wantImageBackground ? 'image' : background.type}
             options={[
-              { value: 'procedural', label: '自動（山/街/海）' },
-              { value: 'image', label: '360 度画像' },
+              { value: 'scene', label: '用意した景色' },
+              { value: 'image', label: '自分の 360 度画像' },
             ]}
             onChange={setBackgroundType}
           />
@@ -261,67 +254,12 @@ export function SceneInspector({
               }}
             />
           )}
-          {background.type === 'procedural' && !wantImageBackground && (
-            <>
-              <SkySetPicker
-                background={background}
-                blursIntoLp={config.lp.background.type === 'blurredPanorama'}
-                onChange={setSky}
-              />
-              <ColorField
-                label="空の上"
-                value={background.sky.top}
-                errors={errorsAt('background.sky.top')}
-                onChange={(top) => setSky({ sky: { ...background.sky, top } })}
-              />
-              <ColorField
-                label="空の中ほど"
-                value={background.sky.middle}
-                errors={errorsAt('background.sky.middle')}
-                onChange={(middle) => setSky({ sky: { ...background.sky, middle } })}
-              />
-              <ColorField
-                label="地平線"
-                value={background.sky.horizon}
-                errors={errorsAt('background.sky.horizon')}
-                onChange={(horizon) => setSky({ sky: { ...background.sky, horizon } })}
-              />
-              <NumberField
-                label="星の数（0〜800）"
-                value={background.stars}
-                min={0}
-                max={800}
-                step={10}
-                errors={errorsAt('background.stars')}
-                onChange={(stars) => setSky({ stars })}
-              />
-              <SelectField
-                label="太陽・月・虹"
-                value={background.celestial}
-                options={[
-                  { value: 'sun', label: '太陽' },
-                  { value: 'moon', label: '月' },
-                  { value: 'rainbow', label: '虹' },
-                  { value: 'none', label: '出さない' },
-                ]}
-                onChange={(celestial) => setSky({ celestial })}
-              />
-              <NumberField
-                label="太陽・月・虹の方角（0〜359 度）"
-                value={background.celestialAzimuth}
-                min={0}
-                max={359}
-                step={1}
-                errors={errorsAt('background.celestialAzimuth')}
-                onChange={(celestialAzimuth) => setSky({ celestialAzimuth })}
-              />
-              <GroundFields background={background} errorsAt={errorsAt} onChange={setSky} />
-              <CloudFields
-                clouds={background.clouds}
-                errorsAt={errorsAt}
-                onChange={(clouds) => setSky({ clouds })}
-              />
-            </>
+          {background.type === 'scene' && !wantImageBackground && (
+            <ScenePicker
+              value={background.scene}
+              blursIntoLp={config.lp.background.type === 'blurredPanorama'}
+              onChange={(scene) => onChange({ ...config, background: { type: 'scene', scene } })}
+            />
           )}
         </FieldGroup>
       )}
@@ -759,173 +697,5 @@ function ObjectFields({
         />
       </FieldGroup>
     </div>
-  );
-}
-
-/**
- * 自動生成の背景の地面と遠くの景色（docs/specs/sea-background.md の R5、city-background.md の R4）。
- * 海・街並みにすると描かれない山と地面の欄は隠す。
- * 誤りのある欄は残す（隠すと、理由が分からないまま確定できない）
- */
-function GroundFields({
-  background,
-  errorsAt,
-  onChange,
-}: {
-  background: Procedural;
-  errorsAt: (path: string) => string[];
-  onChange: (patch: Partial<Procedural>) => void;
-}) {
-  const { mountains, ground, gridLine } = background;
-  const water = background.water ?? { type: 'none' };
-  const skyline = background.skyline ?? { type: 'none' };
-  const showsGround = water.type === 'none';
-  const showsMountains = showsGround && skyline.type === 'none';
-  const landColors = [
-    {
-      label: '遠くの山',
-      path: 'background.mountains.far',
-      drawn: showsMountains,
-      value: mountains.far,
-      patch: (far: string) => ({ mountains: { ...mountains, far } }),
-    },
-    {
-      label: '近くの山',
-      path: 'background.mountains.near',
-      drawn: showsMountains,
-      value: mountains.near,
-      patch: (near: string) => ({ mountains: { ...mountains, near } }),
-    },
-    {
-      label: '地面',
-      path: 'background.ground',
-      drawn: showsGround,
-      value: ground,
-      patch: (color: string) => ({ ground: color }),
-    },
-    {
-      label: '地面の線',
-      path: 'background.gridLine',
-      drawn: showsGround,
-      value: gridLine,
-      patch: (color: string) => ({ gridLine: color }),
-    },
-  ];
-  return (
-    <>
-      <SelectField
-        label="地面の種類"
-        value={water.type}
-        options={[
-          { value: 'none', label: '地面' },
-          { value: 'sea', label: '海' },
-        ]}
-        onChange={(type) => onChange({ water: type === 'sea' ? DEFAULT_SEA : { type } })}
-      />
-      {water.type === 'sea' && (
-        <>
-          <ColorField
-            label="海の色"
-            value={water.color}
-            errors={errorsAt('background.water.color')}
-            onChange={(color) => onChange({ water: { ...water, color } })}
-          />
-          <ColorField
-            label="波の色"
-            value={water.waveColor}
-            errors={errorsAt('background.water.waveColor')}
-            onChange={(waveColor) => onChange({ water: { ...water, waveColor } })}
-          />
-        </>
-      )}
-      <SelectField
-        label="遠くの景色"
-        value={skyline.type}
-        options={[
-          { value: 'none', label: showsGround ? '山並み' : '水平線だけ' },
-          { value: 'city', label: '街並み' },
-        ]}
-        onChange={(type) => onChange({ skyline: type === 'city' ? DEFAULT_CITY : { type } })}
-      />
-      {skyline.type === 'city' && (
-        <>
-          <ColorField
-            label="ビルの色"
-            value={skyline.color}
-            errors={errorsAt('background.skyline.color')}
-            onChange={(color) => onChange({ skyline: { ...skyline, color } })}
-          />
-          <ColorField
-            label="窓の明かり"
-            value={skyline.windowColor}
-            errors={errorsAt('background.skyline.windowColor')}
-            onChange={(windowColor) => onChange({ skyline: { ...skyline, windowColor } })}
-          />
-        </>
-      )}
-      {landColors
-        .filter(({ drawn, path }) => drawn || errorsAt(path).length > 0)
-        .map(({ label, path, value, patch }) => (
-          <ColorField
-            key={path}
-            label={label}
-            value={value}
-            errors={errorsAt(path)}
-            onChange={(color) => onChange(patch(color))}
-          />
-        ))}
-    </>
-  );
-}
-
-type Clouds = NonNullable<Procedural['clouds']>;
-
-const CLOUD_NAMES: Record<Clouds['amount'], string> = {
-  none: 'なし',
-  few: '少なめ',
-  normal: 'ふつう',
-  many: '多め',
-};
-
-/** 自動生成の背景の雲（R28）。なし以外のときだけ色の欄を出す（決定 195） */
-function CloudFields({
-  clouds,
-  errorsAt,
-  onChange,
-}: {
-  clouds: Procedural['clouds'];
-  errorsAt: (path: string) => string[];
-  onChange: (clouds: Clouds) => void;
-}) {
-  const current = clouds ?? { amount: 'none' };
-  return (
-    <>
-      <SelectField
-        label="雲"
-        value={current.amount}
-        options={(['none', ...CLOUD_AMOUNTS] as const).map((amount) => ({
-          value: amount,
-          label: CLOUD_NAMES[amount],
-        }))}
-        onChange={(amount) =>
-          onChange(
-            amount === 'none'
-              ? { amount }
-              : {
-                  amount,
-                  color: current.amount === 'none' ? DEFAULT_CLOUD_COLOR : current.color,
-                },
-          )
-        }
-      />
-      {current.amount !== 'none' && (
-        <ColorField
-          label="雲の色"
-          value={current.color}
-          errors={errorsAt('background.clouds.color')}
-          onChange={(color) => onChange({ ...current, color })}
-        />
-      )}
-    </>
   );
 }

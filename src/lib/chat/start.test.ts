@@ -17,12 +17,12 @@ const config = exampleConfig('starHunt');
 
 describe('例から始めたときの文', () => {
   it('吹き出しに例の名前を出す', () => {
-    expect(exampleBubble('夜空の星さがし')).toBe('例「夜空の星さがし」から始めます');
+    expect(exampleBubble('ふしぎな森の星さがし')).toBe('例「ふしぎな森の星さがし」から始めます');
   });
 
   it('Claude に、例の名前・設定・書き出し済みであることと、まとめた 4 問をしないことを伝える', () => {
     const text = exampleMessage(config, 1);
-    expect(text).toContain('ユーザーは用途別の例「夜空の星さがし」を選んで');
+    expect(text).toContain('ユーザーは用途別の例「ふしぎな森の星さがし」を選んで');
     expect(text).toContain('書き出しは済んでいて（バージョン 1）');
     expect(text).toContain(`いまの設定:\n${JSON.stringify(config)}\n`);
     expect(text).toContain('最初のまとめた 4 問とプリセットの提案はせず');
@@ -78,7 +78,7 @@ describe('手で直した後に伝える文', () => {
 });
 
 describe('heardStart', () => {
-  const bubble = { kind: 'user', text: exampleBubble('夜空の星さがし') } as const;
+  const bubble = { kind: 'user', text: exampleBubble('ふしぎな森の星さがし') } as const;
   const error = { kind: 'error', text: 'b' } as const;
 
   it('例から始めて、Claude の返答も質問もまだ無いあいだだけ false', () => {
@@ -125,7 +125,7 @@ describe('isStartMessage', () => {
       expect(isStartMessage(text)).toBe(true);
     }
     expect(isStartMessage('AR のページを作りたいです')).toBe(false);
-    expect(isStartMessage('用途別の例「夜空の星さがし」がいい')).toBe(false);
+    expect(isStartMessage('用途別の例「ふしぎな森の星さがし」がいい')).toBe(false);
   });
 });
 
