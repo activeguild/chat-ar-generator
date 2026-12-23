@@ -334,6 +334,25 @@ describe('runClaudeCodeTurn', () => {
     expect(calls[3]?.prompt).toBe('店名を入れて');
   });
 
+  it('例の設定が届かないうちに編集画面で確定したら、編集する前の例の設定を編集の知らせの前に付ける', async () => {
+    const before = exampleConfig('aquarium');
+    const after = { ...before, title: '山田水族館' };
+    const failed = project({
+      config: after,
+      publishedVersion: 2,
+      needsRetry: true,
+      sessionId: 's1',
+      retryPrompt: exampleMessage(before, 1),
+      timeline: [{ kind: 'user', text: '例「空飛ぶ水族館」から始めます' }],
+    });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    const input = { kind: 'edit', target: 'lp', before, config: after, version: 2 } as const;
+    await runClaudeCodeTurn(failed, input, deps(sdk));
+    expect(calls[0]?.prompt).toBe(
+      `${exampleMessage(before, 1)}\n\n${editMessage('lp', before, after, 2)}`,
+    );
+  });
+
   it('届かなかった開始の依頼の再送では、同じ文を 1 回だけ送る', async () => {
     const example = exampleConfig('aquarium');
     const retryPrompt = exampleMessage(example, 1);

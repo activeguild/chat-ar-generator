@@ -185,8 +185,9 @@ export async function runClaudeCodeTurn(
   deps: ClaudeCodeDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
-  const missed = missedStart(record, input, heardStart(record));
   const sent = promptFor(record, input);
+  // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
+  const missed = missedStart(record, input, heardStart(record));
   const prompt = missed === null ? sent : `${missed}\n\n${sent}`;
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });

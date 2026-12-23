@@ -1,6 +1,7 @@
 import type { ArConfig } from '../ar/config';
 import type { ProjectRecord } from '../projects/store';
 import type { TurnInput } from './agent';
+import { EDIT_TARGETS, editBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE } from './prompt';
 
 /** 例から始めたプロジェクトの、会話の先頭の吹き出し */
@@ -9,6 +10,8 @@ export function exampleBubble(title: string): string {
 }
 
 const EXAMPLE_BUBBLE = /^例「.+」から始めます$/;
+
+const EDIT_BUBBLES = new Set(EDIT_TARGETS.map(editBubble));
 
 const EXAMPLE_START = 'ユーザーは用途別の例';
 
@@ -55,12 +58,18 @@ export function missedStart(record: Published, input: TurnInput, begun: boolean)
 
 /**
  * 例から始めたことが Claude に伝わったと言えるか（例から始めていなければ、伝えることが無いので true）。
- * Claude Code は未ログインなどの失敗でも会話の ID を返すので、ID ではなく、Claude が一度でも答えたかで見る
+ * Claude Code は未ログインなどの失敗でも会話の ID を返すので、ID ではなく、Claude が一度でも答えたか・書き出したかで見る
  */
-export function heardStart({ timeline }: Pick<ProjectRecord, 'timeline'>): boolean {
+export function heardStart({
+  timeline,
+  publishedVersion,
+}: Pick<ProjectRecord, 'timeline' | 'publishedVersion'>): boolean {
   const [first] = timeline;
   if (first?.kind !== 'user' || !EXAMPLE_BUBBLE.test(first.text)) return true;
-  return timeline.some((item) => item.kind === 'assistant' || item.kind === 'question');
+  if (timeline.some((item) => item.kind === 'assistant' || item.kind === 'question')) return true;
+  // 文を出さずに書き出しだけをした回もある。例の書き出し（1）と手の編集の分より版が進んでいれば、Claude が書き出している
+  const edits = timeline.filter((item) => item.kind === 'user' && EDIT_BUBBLES.has(item.text));
+  return publishedVersion > 1 + edits.length;
 }
 
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */

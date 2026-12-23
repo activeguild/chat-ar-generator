@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectRecord } from '../../../test/projectRecord';
 import { exampleConfig } from '../ar360/examples';
+import { editBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import {
   awaitingStart,
@@ -77,17 +78,31 @@ describe('heardStart', () => {
   const error = { kind: 'error', text: 'b' } as const;
 
   it('例から始めて、Claude の返答も質問もまだ無いあいだだけ false', () => {
-    expect(heardStart({ timeline: [bubble] })).toBe(false);
-    expect(heardStart({ timeline: [bubble, error, { kind: 'user', text: 'a' }] })).toBe(false);
-    expect(heardStart({ timeline: [bubble, { kind: 'assistant', text: 'd' }] })).toBe(true);
+    expect(heardStart({ publishedVersion: 1, timeline: [bubble] })).toBe(false);
+    expect(
+      heardStart({ publishedVersion: 1, timeline: [bubble, error, { kind: 'user', text: 'a' }] }),
+    ).toBe(false);
+    expect(
+      heardStart({ publishedVersion: 1, timeline: [bubble, { kind: 'assistant', text: 'd' }] }),
+    ).toBe(true);
     const question = { kind: 'question', question: {} as never, answer: null } as const;
-    expect(heardStart({ timeline: [bubble, question] })).toBe(true);
+    expect(heardStart({ publishedVersion: 1, timeline: [bubble, question] })).toBe(true);
+  });
+
+  it('返答の文が無くても、Claude が書き出していれば true。手の編集で進んだ版は数えない', () => {
+    const lp = { kind: 'user', text: editBubble('lp') } as const;
+    const scene = { kind: 'user', text: editBubble('scene') } as const;
+    expect(heardStart({ publishedVersion: 2, timeline: [bubble, error] })).toBe(true);
+    expect(heardStart({ publishedVersion: 3, timeline: [bubble, lp, error, scene] })).toBe(false);
+    expect(heardStart({ publishedVersion: 4, timeline: [bubble, lp, error, scene] })).toBe(true);
   });
 
   it('例から始めていなければ true', () => {
-    expect(heardStart({ timeline: [] })).toBe(true);
-    expect(heardStart({ timeline: [error] })).toBe(true);
-    expect(heardStart({ timeline: [{ kind: 'user', text: '夜の森' }] })).toBe(true);
+    expect(heardStart({ publishedVersion: 1, timeline: [] })).toBe(true);
+    expect(heardStart({ publishedVersion: 1, timeline: [error] })).toBe(true);
+    expect(heardStart({ publishedVersion: 1, timeline: [{ kind: 'user', text: '夜の森' }] })).toBe(
+      true,
+    );
   });
 });
 
