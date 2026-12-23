@@ -52,8 +52,14 @@ describe('parsePublicUrl', () => {
     },
   );
 
-  it('誰に見えてしまうかを、使う場面に合わせて言う', () => {
-    expect(parsePublicUrl('https://user@example.com/', 'サイトを見た人')).toEqual({
+  it('埋め込みでは、見える人と、短縮 URL に頼れないことに合わせた文にする', () => {
+    expect(parsePublicUrl(`https://example.com/${'a'.repeat(281)}`, 'embed')).toEqual({
+      ok: false,
+      message:
+        'URL が長すぎます（300 文字まで）。置き場所のフォルダの名前などを短くしてください（短縮 URL では、カメラとセンサーを使えません）',
+    });
+    expect(parsePublicUrl(`https://example.com/${'a'.repeat(280)}`, 'embed').ok).toBe(true);
+    expect(parsePublicUrl('https://user@example.com/', 'embed')).toEqual({
       ok: false,
       message: 'URL からユーザー名とパスワードを外してください。サイトを見た人に見えてしまいます',
     });

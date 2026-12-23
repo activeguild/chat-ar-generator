@@ -31,7 +31,7 @@ export function EmbedCode({ title }: Props) {
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    const parsed = parsePublicUrl(input, 'サイトを見た人');
+    const parsed = parsePublicUrl(input, 'embed');
     setOutcome(parsed.ok ? parsed : { error: parsed.message });
   };
 
