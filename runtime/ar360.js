@@ -766,6 +766,12 @@ export function startAr360(THREE, config) {
   // ---------- 向きの制御 ----------
   let mode = 'none'; // "sensor" | "drag"
   let sensorLive = false;
+  // センサー・カメラを使えないときの案内（R14）。使えるようになった方だけを消す
+  let cameraGuide = '';
+  let sensorGuide = '';
+  function showGuide() {
+    note.textContent = [cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+  }
   let needsAutoReset = true;
   const targetQ = new THREE.Quaternion();
   const euler = new THREE.Euler();
@@ -790,7 +796,8 @@ export function startAr360(THREE, config) {
       sensorLive = true;
       mode = 'sensor';
       camera.quaternion.copy(targetQ);
-      note.textContent = '';
+      sensorGuide = '';
+      showGuide();
     }
   }
 
@@ -1927,6 +1934,56 @@ export function startAr360(THREE, config) {
     requestAnimationFrame(loop);
   }
 
+  // ---------- カメラ ----------
+  /** カメラを開いて映す。使えなければ 360 度背景で表示し、false を返す */
+  async function openCamera() {
+    let stream = null;
+    const video = $('cam');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      // 隠れた video を再生できないブラウザがあるので、映す前に出しておく
+      document.body.classList.remove('nocam');
+      video.srcObject = stream;
+      await video.play();
+      camOk = true;
+    } catch (err) {
+      console.warn(err);
+      // 開けたのに映せなかったカメラを、点けたままにしない
+      for (const track of stream?.getTracks() ?? []) track.stop();
+      video.srcObject = null;
+      document.body.classList.add('nocam');
+    }
+    const mCam = $('mCam');
+    if (mCam) mCam.disabled = !camOk;
+    setBg(camOk ? 'cam' : 'pano');
+    return camOk;
+  }
+
+  const CAMERA_REFUSED =
+    'カメラを使えませんでした。ブラウザの設定でカメラを許可し、ほかのアプリがカメラを使っていないか確かめてから、もう一度試してください。';
+  const camRetry = $('camRetry');
+  // カメラの無い端末・HTTPS でないページでは、試し直しても使えないので出さない
+  async function offerCameraRetry() {
+    try {
+      const devices = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
+      camRetry.hidden = !devices.some((device) => device.kind === 'videoinput');
+    } catch (err) {
+      console.warn(err);
+    }
+  }
+  camRetry.addEventListener('click', async () => {
+    camRetry.disabled = true;
+    const opened = await openCamera();
+    camRetry.disabled = false;
+    camRetry.hidden = opened;
+    cameraGuide = opened ? '' : CAMERA_REFUSED;
+    showGuide();
+  });
+
   // ---------- 開始 ----------
   async function start() {
     const btn = $('go');
@@ -1952,38 +2009,22 @@ export function startAr360(THREE, config) {
       if (features.walking) window.addEventListener('devicemotion', onMotion);
     }
 
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-        audio: false,
-      });
-      const video = $('cam');
-      video.srcObject = stream;
-      await video.play();
-      camOk = true;
-    } catch (err) {
-      console.warn(err);
-      document.body.classList.add('nocam');
-      const mCam = $('mCam');
-      if (mCam) mCam.disabled = true;
+    if (!(await openCamera())) {
+      cameraGuide = 'カメラを使えないため、360度画像の背景で表示しています。';
     }
-    setBg(camOk ? 'cam' : 'pano');
 
     $('start').style.display = 'none';
     resize();
     loop();
 
-    const msgs = [];
-    if (!camOk) msgs.push('カメラを使えないため、360度画像の背景で表示しています。');
+    showGuide();
     setTimeout(() => {
-      if (!sensorLive) {
-        mode = 'drag';
-        msgs.push('傾きセンサーを使えないため、ドラッグで見回せます。');
-      }
-      note.textContent = msgs.join(' ');
+      if (sensorLive) return;
+      mode = 'drag';
+      sensorGuide = '傾きセンサーを使えないため、ドラッグで見回せます。';
+      showGuide();
     }, 1500);
-    note.textContent = msgs.join(' ');
+    if (!camOk) await offerCameraRetry();
   }
 
   // LP の背景に 360 度背景をぼかして敷く（自動生成の背景は描いた絵を使う）

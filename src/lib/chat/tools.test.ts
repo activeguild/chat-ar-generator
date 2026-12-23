@@ -98,6 +98,15 @@ describe('TOOLS', () => {
     expect(line).toContain('昇らせる物には height を書かない');
   });
 
+  it('カメラを断った後に試し直せるボタンが、360 度にいつも付くと伝える', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('「カメラをもう一度試す」'));
+    expect(line).toContain('360 度の体験では');
+    expect(line).toContain('設定に書かなくてもいつも付き、消せない');
+    // 前に書き出したページには付いていないので、書き出し直さずに「付いている」と答えない
+    expect(line).toContain('同じ設定で書き出し直してから、付いていることを伝える');
+    expect(line).toContain('まだ一度も書き出していなければ、作るページにいつも付くと伝える');
+  });
+
   it('体験中に画面を点けたままにすることが、どちらの AR にもいつも付くと伝える', () => {
     const section = SYSTEM_PROMPT.slice(SYSTEM_PROMPT.indexOf('## 決まりごと'));
     expect(section).toContain(
