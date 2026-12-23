@@ -9,6 +9,7 @@
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
+import { startOpenOnPhone } from './open-on-phone.js';
 import {
   addAccents,
   balloonGeometry,
@@ -127,8 +128,11 @@ export function startImageTracking(THREE, config) {
   const note = $('note');
   const editor = config.editor ?? null;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // 3D の準備に失敗して体験を始められない端末でも、共有はできるようにする（準備より前に呼ぶ）
-  if (!editor) startLpShare();
+  // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
+  if (!editor) {
+    startLpShare();
+    void startOpenOnPhone();
+  }
 
   if (editor?.mode === 'lp') {
     // LP の編集は編集画面のプレビューでしか使わないので、書き出したページでは読み込まない

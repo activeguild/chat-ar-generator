@@ -82,6 +82,7 @@ pnpm dev:https
 - 登場の動き: 体験が始まると、オブジェクトが正面に近い物から 1 つずつ現れる（1.5 秒ほどで全部そろう。端末の「視差効果を減らす」が ON なら最初から全部出る）。ふくらむ（選ばなければこれ）/ 空から降ってくる / 下から浮き上がる / くるっと回って現れる / 動きなしから選ぶ
 - LP（開始画面）: 部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問）を 1〜12 個、好きな順に並べて組む。全体では文字の揃え・縦の位置・背景（単色 / 2 色のグラデーション / 360 度背景をぼかす / アップロードした画像）・配色・書体（ゴシック / 明朝 / 丸ゴシック）・ボタンの角を選ぶ。LP の画像は、主に Claude が会話に出す画像のカードから送る（JPEG / PNG、5 MB 以下、4096×4096 画素以下）。チャット欄の「画像を添付」から送った画像も、この上限に収まれば Claude が用途を確かめて LP に使う
 - LP の共有ボタン: 押すとスマホの共有シート（LINE・メッセージなど）が開き、AR ページの URL を友だちに送れる。共有シートの無いブラウザでは URL をコピーする。画像トラッキングの LP でも使える
+- PC で開いた人への QR コード（設定は無く、いつも付く。360 度・画像トラッキング）: `https://` で公開したページを PC で開くと、LP に、そのページをスマホで開くための QR コードが出る。サイトに埋め込んだ AR や、メールで届いた URL を PC で見た人も、スマホで体験できる（`docs/specs/lp-open-on-phone.md`）
 - LP のよくある質問: 質問だけを並べ、押すと答えが開く（1〜6 組）。アプリが要るか・期間・参加の条件などを、LP を長くせずに案内できる（`docs/specs/lp-faq.md`）
 - できないことを頼んだとき: Claude が理由を一言伝え、いまある部品で近い形を選択肢で出す
 - 体験中の画面: 方角の目盛り・背景の切り替え・音のボタン・正面をそろえるボタン・見つけた数・撮影ボタンを、それぞれ出さない / 上 / 下から選ぶ。照準は出す / 出さない。撮影ボタンを押すと、オブジェクトと背景（カメラの映像か 360 度背景）の写真を撮り、共有シート（スマホ）かファイルの保存（PC）で残せる。「写真の文字」（30 文字まで。イベント名・ハッシュタグなど）を書くと、写真の下に LP の開始ボタンの色の帯が付いて文字が入る。撮影ボタンの横でセルフタイマー（3 秒 / 10 秒）を選べ、スマホを立てかけて全員で写れる。カメラを断ったときは 360 度背景で始まり、「カメラをもう一度試す」のボタンで試し直せる。見つけるゲームでは、見つけた物のラベルに ✓ が付く
@@ -124,7 +125,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・wake-lock.js・lp-share.js・tap-burst.js・photo-timer.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・wake-lock.js・lp-share.js・open-on-phone.js・tap-burst.js・photo-timer.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（いまは雛形）

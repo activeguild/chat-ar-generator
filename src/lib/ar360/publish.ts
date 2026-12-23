@@ -1,6 +1,7 @@
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { copyThree } from '../ar/oldSafari';
+import { writeQrScript } from '../ar/qrScript';
 import type { Ar360Config } from './config';
 import { imageFiles } from './images';
 import { renderAr360Page } from './page';
@@ -8,7 +9,7 @@ import { renderAr360Page } from './page';
 export type PublishInput = {
   config: Ar360Config;
   outputDir: string;
-  /** ar360.js / ar360.css / ambient.js / shapes.js / wake-lock.js / lp-share.js / tap-burst.js / photo-timer.js のあるフォルダ */
+  /** ar360.js / ar360.css / ambient.js / shapes.js / wake-lock.js / lp-share.js / open-on-phone.js / tap-burst.js / photo-timer.js のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ（three.module.js が three.core.js を読む） */
   threeDir: string;
@@ -73,10 +74,12 @@ export async function publishAr360(input: PublishInput): Promise<void> {
       'shapes.js',
       'wake-lock.js',
       'lp-share.js',
+      'open-on-phone.js',
       'tap-burst.js',
       'photo-timer.js',
     ]);
     await copyThree(threeDir, staging);
+    await writeQrScript(staging);
     for (const file of imageFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }
