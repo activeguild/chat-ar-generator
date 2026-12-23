@@ -266,6 +266,15 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     });
   });
 
+  it('上の端から下の端へ出直した直後に進みが 0 秒でも、上の端へ戻らない', () => {
+    // すべてを上の端のすぐ下に置く
+    vi.spyOn(Math, 'random').mockReturnValue(0.9999);
+    const ambient = build('few');
+    ambient.update(0.05, undefined);
+    ambient.update(0, undefined);
+    for (const { y } of lanterns(ambient)) expect(y).toBeCloseTo(-1.6, 5);
+  });
+
   it('視差効果を減らす設定でも、上の向きには合わせ続ける（位置は変えない。決定 11）', () => {
     const ambient = build('few', ['#ffffff'], true);
     ambient.update(0.05, undefined, new THREE.Vector3(0, 1, 0));
