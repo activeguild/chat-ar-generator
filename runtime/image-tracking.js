@@ -282,7 +282,7 @@ export function startImageTracking(THREE, config) {
       entrance,
       tilt,
       body,
-      /** 立体の中心の高さと、高さ・厚みの半分（幅 1 の単位）。板は null */
+      /** 立体の中心の高さと頂点（幅 1 の単位。part-appear.js の solid）。板は null */
       solid: null,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
@@ -382,6 +382,22 @@ export function startImageTracking(THREE, config) {
     );
   }
 
+  /** 起き上がる動きに使う、立体の中心の高さと頂点（飾りも含む） */
+  function solidShape(mesh) {
+    const box = new THREE.Box3().setFromObject(mesh);
+    const center = (box.max.y + box.min.y) / 2;
+    const points = [];
+    const at = new THREE.Vector3();
+    mesh.traverse((o) => {
+      const position = o.geometry?.attributes.position;
+      for (let i = 0; i < (position?.count ?? 0); i++) {
+        at.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        points.push(at.y - center, at.z);
+      }
+    });
+    return { center, points };
+  }
+
   function buildShape(spec, part, place) {
     const color = new THREE.Color(spec.color);
     const material = track(
@@ -396,16 +412,12 @@ export function startImageTracking(THREE, config) {
     );
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), material);
     for (const accent of addAccents(THREE, mesh, spec.color)) track(part, accent.material);
-    const box = new THREE.Box3().setFromObject(mesh);
+    const solid = solidShape(mesh);
     // 形は画像の面に立てて見せる（形の上は image フレームの z）
     const holder = new THREE.Group();
     holder.rotation.x = Math.PI / 2 - spec.tilt * DEG;
     holder.add(mesh);
-    place.put(holder, 1, {
-      center: (box.max.y + box.min.y) / 2,
-      halfHeight: (box.max.y - box.min.y) / 2,
-      halfDepth: (box.max.z - box.min.z) / 2,
-    });
+    place.put(holder, 1, solid);
     if (spec.spin) {
       part.update = (dt) => {
         if (reduceMotion) return;
@@ -1127,8 +1139,8 @@ void main() {
         height: height === undefined ? undefined : height * body.scale.x,
         solid: solid && {
           center: tilt.position.z + solid.center * body.scale.x,
-          halfHeight: solid.halfHeight * body.scale.x,
-          halfDepth: solid.halfDepth * body.scale.x,
+          size: body.scale.x,
+          points: solid.points,
         },
       });
       holder.position.z = z * pose.raise;

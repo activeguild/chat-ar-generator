@@ -25,14 +25,16 @@ function dropHeight(p) {
 }
 
 /**
- * 起きる途中の立体の中心の高さ。画像に載っている形（箱など）は、傾いた角が画像に沈まないよう、いちばん低い所を保つ。
- * 立った姿でも下が画像に沈む形（平たいハート・球など）は、寝て画像に載った高さと立った高さの間を動かす
+ * 立体を lean だけ寝かせたとき、中心からいちばん低い点までの深さ。points は形の頂点で、中心から見た高さと厚みの組
+ * （[高さ, 厚み, 高さ, 厚み, …]）。形の外枠の角で測ると、球や円すいが浮いて見える
  */
-function solidCenter(lean, { center, halfHeight, halfDepth }) {
-  const bottom = center - halfHeight;
-  if (bottom > -0.05 * halfHeight)
-    return bottom + halfHeight * Math.cos(lean) + halfDepth * Math.abs(Math.sin(lean));
-  return center - Math.max(0, center - halfDepth) * (1 - Math.cos(lean));
+export function reachBelow(points, lean) {
+  const cos = Math.cos(lean);
+  const sin = Math.sin(lean);
+  let lowest = 0;
+  for (let i = 0; i < points.length; i += 2)
+    lowest = Math.min(lowest, points[i] * cos - points[i + 1] * sin);
+  return -lowest;
 }
 
 /** 寝た姿から起こす。板は下の端を軸にする。立体は、下の端を軸にすると厚みの半分が画像に沈むので、中心を軸にする */
@@ -41,12 +43,11 @@ function standPose(p, { angle, height = 0, solid }) {
   // 起き始めは薄くて見えにくいので、濃くなってから大きく動くよう、始まりを遅くする（p ** 2）
   const lean = -angle * (1 - easeOutBack(p ** 2, 1));
   if (solid) {
-    const { center } = solid;
-    return {
-      lean,
-      y: center * Math.sin(lean),
-      z: solidCenter(lean, solid) - center * Math.cos(lean),
-    };
+    // いちばん低い所を、寝て画像に載った高さ（0）から、立った姿の高さ（下が画像に沈む形では負）まで下ろす
+    const { center, size, points } = solid;
+    const bottom = center - reachBelow(points, 0) * size;
+    const now = reachBelow(points, lean) * size + bottom * Math.cos(lean);
+    return { lean, y: center * Math.sin(lean), z: now - center * Math.cos(lean) };
   }
   const hinge = (-height / 2) * Math.cos(angle);
   return { lean, y: hinge * (1 - Math.cos(lean)), z: -hinge * Math.sin(lean) };
@@ -54,7 +55,7 @@ function standPose(p, { angle, height = 0, solid }) {
 
 /**
  * 出てから seconds 秒の姿。angle は登場し終えたときに起きている角度（ラジアン）、height は板の高さ。
- * 立体は solid に、立った姿の中心の高さ（center）と、高さ・厚みの半分（halfHeight・halfDepth）を渡す（板は null）。
+ * 立体は solid に、立った姿の中心の高さ（center）・大きさ（size）・頂点（points。reachBelow を見る）を渡す（板は null）。
  * opacity 濃さ / scale 大きさの倍率 / raise 設定した浮きに掛ける割合 / turn 画像の法線まわりの向き /
  * lean 画像の横の辺まわりの向き / y・z 置いた所からのずれ
  */

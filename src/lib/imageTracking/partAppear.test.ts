@@ -5,19 +5,30 @@ const RIGHT = Math.PI / 2;
 const REST = { opacity: 1, scale: 1, raise: 1, turn: 0, lean: 0, y: 0, z: 0 };
 const board = { angle: RIGHT, height: 0.4, solid: null };
 const flat = { angle: 0, height: 0.4, solid: null };
-/** 立体。平たいハートは厚みが薄く、球は立った姿の中心（0.1）より厚みの半分（0.2）が大きい */
-const heart = {
+/** 高さと厚みの半分が h・d の箱の角 */
+const corners = (h: number, d: number) => [h, d, h, -d, -h, d, -h, -d];
+const solidOf = (center: number, points: number[]) => ({
   angle: RIGHT,
   height: 0.4,
-  solid: { center: 0.1, halfHeight: 0.18, halfDepth: 0.03 },
-};
-const ball = { angle: RIGHT, height: 0.4, solid: { center: 0.1, halfHeight: 0.2, halfDepth: 0.2 } };
-/** 画像に載っている箱（下の端が 0） */
-const gift = {
-  angle: RIGHT,
-  height: 0.4,
-  solid: { center: 0.2, halfHeight: 0.2, halfDepth: 0.16 },
-};
+  solid: { center, size: 0.4, points },
+});
+/** 立った姿の下の端が画像に載る形（プレゼント箱）と、沈む形（平たいハート・箱・球・円すい） */
+const solids: [string, ReturnType<typeof solidOf>][] = [
+  ['プレゼント箱', solidOf(0.2, corners(0.5, 0.4))],
+  ['平たいハート', solidOf(0.1, corners(0.45, 0.1))],
+  ['箱', solidOf(0.1, corners(0.35, 0.35))],
+  [
+    '球',
+    solidOf(
+      0.1,
+      Array.from({ length: 360 }, (_, i) => [
+        0.5 * Math.cos((i * Math.PI) / 180),
+        0.5 * Math.sin((i * Math.PI) / 180),
+      ]).flat(),
+    ),
+  ],
+  ['円すい', solidOf(0.1, [0.5, 0, -0.5, 0.5, -0.5, -0.5])],
+];
 
 /** 部品の下の端・中心・上の端が、登場の途中でどこにあるか（y は画像の上、z は画像から手前） */
 function points(seconds: number, place: typeof board) {
@@ -35,11 +46,22 @@ function points(seconds: number, place: typeof board) {
     };
   });
 }
-/** 立体の中心が、登場の途中でどこにあるか */
-function centerOf(seconds: number, place: typeof heart) {
+/** 立体の中心と、いちばん低い頂点が、登場の途中でどこにあるか */
+function solidAt(seconds: number, place: ReturnType<typeof solidOf>) {
   const { lean, y, z } = appearPose('stand', seconds, place);
-  const { center } = place.solid;
-  return { y: y - center * Math.sin(lean), z: z + center * Math.cos(lean) };
+  const { center, size, points } = place.solid;
+  const lowest = Math.min(
+    ...points.flatMap((h, i) =>
+      i % 2 === 1
+        ? []
+        : [
+            z +
+              (center + h * size) * Math.cos(lean) -
+              (points[i + 1] as number) * size * Math.sin(lean),
+          ],
+    ),
+  );
+  return { lean, y: y - center * Math.sin(lean), lowest };
 }
 const seconds = (appear: string, from = 0) =>
   Array.from({ length: 91 }, (_, i) => from + (i / 90) * (appearSeconds(appear) - from));
@@ -59,7 +81,7 @@ describe('登場の長さ（part-appear.md の R3）', () => {
   it.each(['instant', 'fade', 'pop', 'stand', 'drop', 'spin'])(
     '%s は、終わった後ちょうど設定した姿になる',
     (appear) => {
-      for (const place of [board, flat, heart, ball, gift]) {
+      for (const place of [board, flat, ...solids.map(([, place]) => place)]) {
         expect(appearPose(appear, appearSeconds(appear), place)).toEqual(REST);
         expect(appearPose(appear, Number.POSITIVE_INFINITY, place)).toEqual(REST);
       }
@@ -115,37 +137,21 @@ describe('起き上がる（R1）', () => {
     expect(Math.max(...leans)).toBeLessThan(Math.PI / 36);
   });
 
-  it('平たい形は、画像に載って寝た姿から、その場で中心を軸に起きる', () => {
-    expect(appearPose('stand', 0, heart).lean).toBeCloseTo(-RIGHT, 5);
-    expect(centerOf(0, heart).z).toBeCloseTo(0.03, 5);
-    expect(centerOf(0.9, heart).z).toBeCloseTo(0.1, 5);
-    for (const s of seconds('stand')) {
-      expect(centerOf(s, heart).y).toBeCloseTo(0, 5);
-      expect(centerOf(s, heart).z).toBeGreaterThan(0.029);
-      expect(centerOf(s, heart).z).toBeLessThan(0.1001);
-    }
-    const heights = seconds('stand').map((s) => centerOf(s, heart).z);
-    heights.slice(1).forEach((z, i) => {
-      // 行き過ぎて戻る間の下がりは、目に見えない大きさまで
-      expect(z).toBeGreaterThan((heights[i] as number) - 0.0005);
+  it.each(solids)('%s は、画像に載って寝た姿から、その場で起きる', (_, place) => {
+    expect(solidAt(0, place).lean).toBeCloseTo(-RIGHT, 5);
+    expect(solidAt(0, place).lowest).toBeCloseTo(0, 5);
+    for (const s of seconds('stand')) expect(solidAt(s, place).y).toBeCloseTo(0, 5);
+  });
+
+  it.each(solids)('%s は、起きる途中で、立った姿より深く画像に沈まない', (_, place) => {
+    const rest = solidAt(0.9, place).lowest;
+    const lows = seconds('stand').map((s) => solidAt(s, place).lowest);
+    lows.forEach((low, i) => {
+      expect(low).toBeGreaterThan(rest - 1e-5);
+      expect(low).toBeLessThan(1e-5);
+      // 沈んでから浮き直して見えない（行き過ぎて戻る間の、目に見えない分だけ許す）
+      if (i > 0) expect(low).toBeLessThan((lows[i - 1] as number) + 0.0005);
     });
-  });
-
-  it('画像に載った箱は、起きる途中でいちばん低い角が画像に沈まず、浮きもしない', () => {
-    expect(centerOf(0, gift).z).toBeCloseTo(0.16, 5);
-    for (const s of seconds('stand')) {
-      const { lean } = appearPose('stand', s, gift);
-      const reach = 0.2 * Math.cos(lean) + 0.16 * Math.abs(Math.sin(lean));
-      expect(centerOf(s, gift).z - reach).toBeCloseTo(0, 5);
-      expect(centerOf(s, gift).y).toBeCloseTo(0, 5);
-    }
-  });
-
-  it('厚みのある形（球など）は、中心の高さを変えずに起きる（浮いた所から沈まない）', () => {
-    for (const s of seconds('stand')) {
-      expect(centerOf(s, ball).y).toBeCloseTo(0, 5);
-      expect(centerOf(s, ball).z).toBeCloseTo(0.1, 5);
-    }
   });
 
   it('画像に貼った板（傾き 0）は動かず、ふわっと出る', () => {
