@@ -1,12 +1,14 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
+import { type ReactNode, useState } from 'react';
+import { downloadZip } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
 import type { PosterStyle } from '../../lib/publish/printPoster';
 import { useCopy } from '../../lib/ui/useCopy';
+import { useZipDownload } from '../../lib/ui/useZipDownload';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { EmbedCode } from '../EmbedCode/EmbedCode';
 import { PrintQr } from '../PrintQr/PrintQr';
+import { ShareCard } from '../ShareCard/ShareCard';
 import styles from './PreviewPanel.module.scss';
 
 type Props = {
@@ -34,11 +36,6 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
-function releaseUrl(saved: { current: string | null }) {
-  if (saved.current !== null) URL.revokeObjectURL(saved.current);
-  saved.current = null;
-}
-
 export function PreviewPanel({
   projectId,
   version,
@@ -49,39 +46,7 @@ export function PreviewPanel({
   history,
 }: Props) {
   const [view, setView] = useState<View>('both');
-  const [downloading, setDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  const downloadAbort = useRef<AbortController | null>(null);
-  // ブラウザは保存を後から始めるので、URL はすぐには捨てない（次のダウンロードか、閉じたときに捨てる）
-  const savedUrl = useRef<string | null>(null);
-  useEffect(
-    () => () => {
-      downloadAbort.current?.abort();
-      releaseUrl(savedUrl);
-    },
-    [],
-  );
-
-  const download = async () => {
-    const controller = new AbortController();
-    downloadAbort.current = controller;
-    setDownloading(true);
-    setDownloadError(null);
-    try {
-      const blob = await downloadZip(projectId, controller.signal);
-      releaseUrl(savedUrl);
-      savedUrl.current = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = savedUrl.current;
-      link.download = `ar-${projectId}.zip`;
-      link.click();
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      console.error(error);
-      setDownloadError(error instanceof ApiError ? error.message : NETWORK_ERROR);
-    }
-    setDownloading(false);
-  };
+  const { downloading, downloadError, download } = useZipDownload();
   const { copyState, copy } = useCopy();
 
   const wide = useWideScreen();
@@ -154,7 +119,9 @@ export function PreviewPanel({
             type="button"
             className={styles.download}
             disabled={downloading}
-            onClick={() => void download()}
+            onClick={() =>
+              void download(`ar-${projectId}.zip`, (signal) => downloadZip(projectId, signal))
+            }
           >
             {downloading ? 'ダウンロードしています…' : 'ZIP でダウンロード'}
           </button>
@@ -171,6 +138,9 @@ export function PreviewPanel({
       {version > 0 && history}
       {version > 0 && <PrintQr projectId={projectId} poster={poster} />}
       {version > 0 && <EmbedCode title={poster?.title ?? 'AR'} />}
+      {version > 0 && poster !== undefined && (
+        <ShareCard projectId={projectId} version={version} style={poster} />
+      )}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
       )}

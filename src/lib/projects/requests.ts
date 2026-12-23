@@ -3,6 +3,9 @@ import type { ArConfig } from '../ar/config';
 import { EXAMPLE_IDS, type ExampleId } from '../ar360/examples';
 import type { TurnInput } from '../chat/agent';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
+import { imageInfo } from '../images/imageInfo';
+import { parsePublicUrl } from '../publish/printQr';
+import { CARD_HEIGHT, CARD_WIDTH } from '../publish/shareCard';
 import type { EditRequest } from '../server/projectService';
 import type { ProjectSummary, ProjectView, UploadedImage, UploadedMedia } from './types';
 
@@ -75,6 +78,42 @@ const RestoreRequestSchema = z.object({ version: z.number().int().min(1) }).stri
 export function parseRestoreRequest(value: unknown): { version: number } | null {
   const result = RestoreRequestSchema.safeParse(value);
   return result.success ? result.data : null;
+}
+
+// 1200 × 630 の PNG は、文字と 2 色だけなので数十 KB。base64 は元の 4/3 の長さになる
+const MAX_CARD_IMAGE_BYTES = 2 * 1024 * 1024;
+const PNG_PREFIX = 'data:image/png;base64,';
+
+const ShareCardRequestSchema = z
+  .object({
+    url: z.string().max(2000),
+    // 画像を作ったときの書き出しの版。画像と AR ページのタイトル・色が食い違わないか確かめる
+    version: z.number().int().min(1),
+    image: z
+      .string()
+      .max(PNG_PREFIX.length + Math.ceil(MAX_CARD_IMAGE_BYTES / 3) * 4)
+      .startsWith(PNG_PREFIX),
+  })
+  .strict();
+
+/** POST /api/projects/<ID>/download の本文（置く先の URL・書き出しの版・カードの PNG の data URL） */
+export type ShareCardRequest = z.infer<typeof ShareCardRequestSchema>;
+
+export type ShareCardInput = { url: string; version: number; image: Buffer };
+
+export function parseShareCardRequest(value: unknown): ShareCardInput | null {
+  const result = ShareCardRequestSchema.safeParse(value);
+  if (!result.success) return null;
+  const url = parsePublicUrl(result.data.url, 'card');
+  if (!url.ok) return null;
+  const image = Buffer.from(result.data.image.slice(PNG_PREFIX.length), 'base64');
+  const info = imageInfo(image);
+  const fits =
+    image.length <= MAX_CARD_IMAGE_BYTES &&
+    info?.type === 'png' &&
+    info.width === CARD_WIDTH &&
+    info.height === CARD_HEIGHT;
+  return fits ? { url: url.url, version: result.data.version, image } : null;
 }
 
 export type ErrorResponse = { error: string };

@@ -61,6 +61,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | EditorOverlay  | `src/components/EditorOverlay/` | LP・3D の編集画面。上の段の右に「元に戻す」「やり直す」「閉じる」（`secondary`）と「確定」（`primary`）を並べる（`docs/specs/editor-undo.md`） |
 | PalettePicker  | `src/components/PalettePicker/` | 3D の編集画面の「配色」。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
+| LpInspector    | `src/components/LpInspector/` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（secondary）を添える（`docs/specs/editor-lp-readable.md`） |
 | LpThemePicker  | `src/components/LpThemePicker/` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
 | ScenePicker    | `src/components/ScenePicker/` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード・「URL をコピー」（押すと 2 秒「コピーしました」） |
@@ -68,6 +69,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | VersionHistory | `src/components/VersionHistory/` | プレビューの下の「前の内容に戻す」。開閉する欄に、書き出した版の一覧と「戻す」（枠線のボタン）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |
 | PrintPoster    | `src/components/PrintPoster/` | PrintQr で QR コードを作った後、同じ欄の下に出す「A4 のポスター」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、見本（幅 240px）、PNG の保存（`docs/specs/print-poster.md`） |
 | EmbedCode      | `src/components/EmbedCode/`   | プレビューの下、PrintQr の次の「サイトに埋め込むコードを作る」。開閉する欄に URL の入力・高さの選択、作ったコード（読み取り専用・等幅）、枠線の「コードをコピー」、使い方（`docs/specs/embed-code.md`） |
+| ShareCard      | `src/components/ShareCard/`   | プレビューの下、EmbedCode の次の「リンクを送ったときのカードを付ける」。開閉する欄に URL の入力、カードの見本（幅いっぱい、最大 360px）、枠線の「カードを付けて ZIP でダウンロード」、使い方（`docs/specs/share-card.md`） |
 
 ## 7. 振る舞いのパターン
 
