@@ -1121,6 +1121,15 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
     expect(bands).toHaveLength(4);
   });
 
+  it.each([-1, 1])('横（%s の側）から見ると、ふたの端に丸い縁取りが見える', (side) => {
+    // ふたの丸みの上の端を、外から中へたどる
+    const names = Array.from({ length: 12 }, (_, i) =>
+      look([side * 5, 0.42 - i * 0.01, -0.22], [-side, 0, 0]),
+    );
+    expect(names).toContain('metal');
+    expect(names.at(-1)).toBe('mesh');
+  });
+
   it('ふたの外の帯に、前からほぼ真横に見える面が無い（ふたの裏へ細い線になって漏れて見える）', () => {
     const { geometry } = parts.metal;
     const position = geometry.getAttribute('position');

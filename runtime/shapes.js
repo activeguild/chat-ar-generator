@@ -875,6 +875,8 @@ export function treasureChestGeometry(T, height, bottom) {
   ]);
   const straps = [-BAND.x, BAND.x];
   const ends = [-1, 1].map((side) => side * (w / 2 - width / 2 + lift));
+  // ふたの両端の帯は、裏の面が無いので、ふたの外へはみ出させない（はみ出すと、前から見て途切れる）
+  const lidEnds = [-1, 1].map((side) => side * (w / 2 - width / 2));
   const metal = mergeGeometries(T, [
     ...chestFrame(T, CHEST_BOTTOM, CHEST_BOTTOM + 0.06, lift, 0.01),
     ...chestFrame(T, CHEST_RIM - 0.05, CHEST_RIM + 0.008, lift, wall + 0.004),
@@ -899,7 +901,9 @@ export function treasureChestGeometry(T, height, bottom) {
     ),
     lockGeometry(T),
     ...[
-      ...[...straps, ...ends].flatMap((x) => lidStrap(T, x)),
+      ...[...straps, ...lidEnds].flatMap((x) => lidStrap(T, x)),
+      // ふたの横の縁取り
+      ...[-1, 1].map((side) => lidArch(T, lift, side * (w / 2 + lift / 2), wall)),
       // ふたの前の縁。帯の先と同じ面にならないよう、帯より少し外へ出す
       slab(T, w + lift * 2 + 0.01, wall + lift + 0.006, -0.006, 0.05).translate(
         0,
