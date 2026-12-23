@@ -861,6 +861,7 @@ describe('projectService', () => {
       'image-1.png',
       'index.html',
       'lp-share.js',
+      'lp-start-button.js',
       'open-on-phone.js',
       'photo-timer.js',
       'qrcode.js',
@@ -893,6 +894,7 @@ describe('projectService', () => {
       'frame-pace.js',
       'index.html',
       'lp-share.js',
+      'lp-start-button.js',
       'open-on-phone.js',
       'photo-timer.js',
       'qrcode.js',
@@ -1508,6 +1510,7 @@ describe('projectService（画像トラッキング）', () => {
     for (const name of [
       'index.html',
       'lp-share.js',
+      'lp-start-button.js',
       'open-on-phone.js',
       'qrcode.js',
       'target.json',
