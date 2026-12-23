@@ -93,6 +93,17 @@ export function touchReach(orbitSpeed, tapOnly, radius) {
   return orbitSpeed === 0 ? null : Math.max(TOUCH_PX, radius);
 }
 
+/** index の物の中心が、ほかの物に隠れて見えないか。hits は中心へ向けた線に当たった物（手前から）、distance は中心までの距離 */
+export function isCovered(hits, index, distance) {
+  // 輪の穴などを通して奥の物に当たったのは、隠れているのではない
+  return hits.length > 0 && hits[0].index !== index && hits[0].distance < distance;
+}
+
+/** 答えた所（last）を続けて押した分か。離れた別の物は、続けて押せる */
+export function isRepeatTap(last, { at, x, y }) {
+  return last !== null && isStrayTap(last.at, at) && Math.hypot(x - last.x, y - last.y) <= TOUCH_PX;
+}
+
 /** 方角 deg（度）の物の、体験する人から見て右の向き。y 軸まわりに turn（ラジアン）回した holder の中での向きで返す */
 export function tangentInHolder(deg, turn) {
   const angle = deg * DEG + turn;
@@ -1184,8 +1195,22 @@ export function startAr360(THREE, config) {
     const aimed = editor ? null : aimAt(x, y);
     // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
     const justStarted = tapOnly && elapsed * 1000 < STRAY_TAP_MS;
-    const stray = justStarted || isStrayTap(doneClosedAt, e.timeStamp);
-    down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
+    // 1 回目で × の付いた物の奥を、続けて押した 2 回目が選ばないようにする
+    const repeated = isRepeatTap(lastAnswer, { at: e.timeStamp, x, y });
+    const stray = justStarted || repeated || isStrayTap(doneClosedAt, e.timeStamp);
+    down = {
+      id: e.pointerId,
+      x,
+      y,
+      ax: x,
+      ay: y,
+      yaw,
+      pitch,
+      item: picked,
+      aimed,
+      stray,
+      repeated,
+    };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -1262,7 +1287,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed, stray } = down;
+    const { item, aimed, stray, repeated } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -1276,6 +1301,9 @@ export function startAr360(THREE, config) {
     if (moved < 8) {
       // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
       if (!stray) tap(e.clientX, e.clientY, aimed);
+      // 続けて何度も押している間は、最後に押したときから数え直す
+      if (tapOnly && (repeated || (!stray && aimed !== null)))
+        lastAnswer = { at: e.timeStamp, x: e.clientX, y: e.clientY };
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
@@ -1371,14 +1399,23 @@ export function startAr360(THREE, config) {
     ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   }
-  function pick(x, y) {
+  /** 画面の (x, y) にある物を、手前から { index, distance } で返す */
+  function hitsAt(x, y) {
     rayAt(x, y);
     // Raycaster は visible を見ないので、まだ登場していない物は先に外す
     const shown = items.filter((o) => o.holder.visible);
-    const hits = ray.intersectObjects(shown.map((o) => o.mesh)).map((h) => h.object.userData.index);
+    return ray
+      .intersectObjects(shown.map((o) => o.mesh))
+      .map(({ object, distance }) => ({ index: object.userData.index, distance }));
+  }
+  function pick(x, y) {
+    const hits = hitsAt(x, y);
     // はずれのあるゲームでは奥の物を見つめて見つけられないので、✓・× の付いた手前の物に隠れた物を選べるようにする
-    const open = tapOnly && !editor ? hits.find((i) => !items[i].found && !items[i].missed) : null;
-    return open ?? hits[0] ?? null;
+    const open =
+      tapOnly && !editor
+        ? hits.find(({ index }) => !items[index].found && !items[index].missed)
+        : undefined;
+    return (open ?? hits[0])?.index ?? null;
   }
   // 触れた所の物。回る物と、はずれのあるゲームの物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
   // 形に当たらなくても、中心から touchReach の内側なら触れたことにする
@@ -1392,7 +1429,8 @@ export function startAr360(THREE, config) {
       // はずれのあるゲームでは、選び直せないので、まだ小さい登場の途中の物・答え終えた物の近くは触れたことにしない
       if (tapOnly && (o.enterAt !== null || o.found || o.missed)) return;
       o.mesh.getWorldPosition(tmpV);
-      const radius = ((0.5 * o.size) / tmpV.distanceTo(camera.position)) * pxPerRadian;
+      const distance = tmpV.distanceTo(camera.position);
+      const radius = ((0.5 * o.size) / distance) * pxPerRadian;
       const reach = touchReach(o.orbitSpeed, tapOnly, radius);
       if (reach === null) return;
       tmpV.project(camera);
@@ -1400,12 +1438,12 @@ export function startAr360(THREE, config) {
       const px = ((tmpV.x + 1) / 2) * window.innerWidth;
       const py = ((1 - tmpV.y) / 2) * window.innerHeight;
       const off = Math.hypot(px - x, py - y);
-      if (off <= reach) near.push({ i, off, px, py });
+      if (off <= reach) near.push({ i, off, px, py, distance });
     });
     near.sort((a, b) => a.off - b.off);
     if (!tapOnly) return near[0]?.i ?? null;
-    // ほかの物に隠れて見えない物を、横の空いた所を押しただけで選ばない（穴のある形の中心は、どれにも当たらない）
-    const seen = near.find(({ i, px, py }) => [i, null].includes(pick(px, py)));
+    // ほかの物に隠れて見えない物を、横の空いた所を押しただけで選ばない
+    const seen = near.find(({ i, px, py, distance }) => !isCovered(hitsAt(px, py), i, distance));
     return seen?.i ?? null;
   }
   // 指の先の方角へ、同じ水平の距離のまま動かす（高さは見上げ・見下ろしの角度から決める）
@@ -1434,6 +1472,7 @@ export function startAr360(THREE, config) {
     if (notify) tellEditor({ type: 'select', index });
   }
 
+  let lastAnswer = null; // 最後に物を選んだタップ { at, x, y }（はずれのあるゲームだけ）
   function tap(x, y, aimed) {
     if (aimed === null) {
       rayAt(x, y);
@@ -1588,6 +1627,7 @@ export function startAr360(THREE, config) {
     resetFront();
     // 別の指で押したままの見回し・タップを、遊び直した後に持ち込まない
     down = null;
+    lastAnswer = null;
   }
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);

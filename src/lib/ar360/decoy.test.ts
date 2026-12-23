@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { missShake, tangentInHolder, touchReach } from '../../../runtime/ar360.js';
+import {
+  isCovered,
+  isRepeatTap,
+  missShake,
+  tangentInHolder,
+  touchReach,
+} from '../../../runtime/ar360.js';
 
 describe('missShake（はずれを押したときの首振り）', () => {
   it('押した瞬間と 0.5 秒後は元の位置', () => {
@@ -63,5 +69,33 @@ describe('touchReach（形に当たらなくても、中心から何 px まで�
     expect(touchReach(3, false, 80)).toBe(80);
     // 見つめても見つけられる物は、形を押したときだけ
     expect(touchReach(0, false, 80)).toBeNull();
+  });
+});
+
+describe('isCovered（物の中心が、ほかの物に隠れて見えないか）', () => {
+  it('手前にほかの物があるときだけ隠れている', () => {
+    expect(isCovered([{ index: 1, distance: 3 }], 0, 10)).toBe(true);
+    // 自分がいちばん手前
+    const own = [
+      { index: 0, distance: 9 },
+      { index: 1, distance: 12 },
+    ];
+    expect(isCovered(own, 0, 10)).toBe(false);
+  });
+
+  it('輪の穴を通して奥の物に当たっても、何にも当たらなくても、隠れていない', () => {
+    expect(isCovered([{ index: 1, distance: 15 }], 0, 10)).toBe(false);
+    expect(isCovered([], 0, 10)).toBe(false);
+  });
+});
+
+describe('isRepeatTap（答えた所を続けて押した分か）', () => {
+  const last = { at: 1000, x: 100, y: 100 };
+  it('0.6 秒の間に、24 px 以内を押したときだけ', () => {
+    expect(isRepeatTap(last, { at: 1599, x: 100, y: 124 })).toBe(true);
+    expect(isRepeatTap(last, { at: 1600, x: 100, y: 100 })).toBe(false);
+    // 離れた別の物は、続けて押せる
+    expect(isRepeatTap(last, { at: 1100, x: 100, y: 125 })).toBe(false);
+    expect(isRepeatTap(null, { at: 1100, x: 100, y: 100 })).toBe(false);
   });
 });
