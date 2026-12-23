@@ -175,6 +175,29 @@ describe('changeSummary（360 度）', () => {
     ]);
   });
 
+  it('並べ方と一緒に、大きさと色を変えたら、形やラベルは出さない', () => {
+    const star = { shape: 'star' as const, color: '#FFFFFF', label: 'A', azimuth: 0, distance: 3 };
+    const box = { shape: 'box' as const, color: '#FFFFFF', label: 'B', azimuth: 90, distance: 3 };
+    const before: Ar360Config = {
+      ...base,
+      layout: { type: 'manual' },
+      objects: [{ ...star, scale: 2 }, box],
+    };
+    const after: Ar360Config = {
+      ...base,
+      layout: { type: 'ring', distance: 5 },
+      objects: [
+        { ...star, color: '#FF0000' },
+        { ...box, color: '#FF0000', scale: 2 },
+      ],
+    };
+    expect(changeSummary(before, after)).toEqual([
+      '物の色（2 個）',
+      '物の大きさ（2 個）',
+      '並べ方',
+    ]);
+  });
+
   it('高さが引き継がれる並べ方どうしで変え、物の高さも変わったら、「場所」も出す', () => {
     const ring: Ar360Config = { ...base, layout: { type: 'ring', distance: 5 } };
     const high = {
@@ -477,23 +500,34 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual(['部品の種類（1 個）', '部品の大きさ（2 個）']);
   });
 
-  it('置き場所を変えずに 2 つの部品の中身を入れ替えたら、「場所」は出さない', () => {
+  it('どの部品がどれに当たるか決められないときは、細かく出さず「部品の設定」とだけ出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
-    const white = { ...card, x: -2, color: '#FFFFFF', textColor: '#000000' };
-    const blue = { ...card, x: 2, size: 0.8, color: '#0000FF', textColor: '#FFFFFF' };
-    const swapped = [
-      { ...white, heading: '新 1', text: '文 1', color: '#0000FF', textColor: '#FFFFFF' },
-      { ...blue, heading: '新 2', text: '文 2', color: '#FFFFFF', textColor: '#000000' },
+    const [a, b, c] = ['A', 'B', 'C'].map((name, i) => ({
+      ...card,
+      heading: name,
+      text: `${name} の文`,
+      x: i * 3,
+    })) as [object, object, object];
+    // 場所を入れ替えて、書く順番も新しい場所の順に直した
+    expect(changeSummary(parts(a, b), parts({ ...b, x: 0 }, { ...a, x: 3 }))).toEqual([
+      '部品の設定（2 個）',
+    ]);
+    // A をやめて B と C を詰め、最後に新しいカードを足した
+    const added = { ...card, heading: '新', text: '新しい文', x: 6 };
+    expect(changeSummary(parts(a, b, c), parts({ ...b, x: 0 }, { ...c, x: 3 }, added))).toEqual([
+      '部品の設定（3 個）',
+    ]);
+  });
+
+  it('場所を入れ替えて、ほかの項目も一緒に変えたら、変えた項目だけを出す', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const [a, b] = [
+      { ...card, heading: 'A', text: 'A の文', x: -2 },
+      { ...card, heading: 'B', text: 'B の文', x: 2 },
     ];
-    expect(changeSummary(parts(white, blue), parts(...swapped))).toEqual([
-      '部品の色（2 個）',
-      '部品の文（2 個）',
-    ]);
-    // 書く順番も入れ替わったとき
-    expect(changeSummary(parts(white, blue), parts(...swapped.toReversed()))).toEqual([
-      '部品の色（2 個）',
-      '部品の文（2 個）',
-    ]);
+    expect(
+      changeSummary(parts(a, b), parts({ ...a, x: 2, delay: 1 }, { ...b, x: -2, delay: 1 })),
+    ).toEqual(['部品の場所（2 個）', '部品の出し方（2 個）']);
   });
 
   it('3D の形の傾きは、見た目に出ないので数えない', () => {
