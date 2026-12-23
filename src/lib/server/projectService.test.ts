@@ -741,7 +741,11 @@ describe('projectService', () => {
       expect(await refused(8)).toEqual([400, invalid]);
       expect(await refused(9)).toEqual([400, invalid]);
       expect(error).toHaveBeenCalledTimes(2);
-      expect(error.mock.calls[1]?.join(' ')).toContain('image-9.png');
+      expect(error).toHaveBeenLastCalledWith('cannot restore:', {
+        id,
+        version: 9,
+        reason: expect.stringContaining('image-9.png'),
+      });
       expect(await readFile(file, 'utf8')).toBe(before);
       expect(createMessage).not.toHaveBeenCalled();
     });

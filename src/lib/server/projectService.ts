@@ -451,7 +451,7 @@ export function createProjectService(options: ServiceOptions) {
         const parsed = parseArConfig(saved.config);
         const error = parsed.ok ? configError(parsed.config, record) : parsed.errors.join('\n');
         if (!parsed.ok || error !== null) {
-          console.error(`version ${from} of project ${id} cannot be restored:`, error);
+          console.error('cannot restore:', { id, version: from, reason: error });
           return reject(SERVICE_MESSAGES.invalidVersion);
         }
         const { config } = parsed;

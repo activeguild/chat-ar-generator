@@ -790,6 +790,31 @@ describe('ChatScreen', () => {
       expect(button(1)).toBeDisabled();
     });
 
+    it('戻した後に手の編集を確定しても、「戻しています…」は出さない', async () => {
+      stubMatchMedia(true);
+      await open();
+      vi.mocked(restoreVersion).mockResolvedValueOnce(after);
+      await userEvent.click(button(1));
+      await screen.findByText('バージョン 1 に戻しました');
+      vi.mocked(confirmEdit).mockReturnValueOnce(deferred<ProjectView>().promise);
+      await userEvent.click(screen.getByRole('button', { name: 'LP を編集' }));
+      await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(screen.getByRole('status')).toHaveTextContent('考えています…');
+      expect(screen.queryByText('戻しています…')).toBeNull();
+    });
+
+    it('別のタブの返答待ちで断られたら、戻していると見せずに理由を出す', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('前の返答を待っています', 409));
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...before, waiting: true });
+      await userEvent.click(button(1));
+      expect(await screen.findByRole('alert')).toHaveTextContent('前の返答を待っています');
+      expect(screen.queryByText('戻しています…')).toBeNull();
+      expect(button(1)).toBeDisabled();
+    });
+
     it('続けられないプロジェクトでは押せない', async () => {
       await open({ ...before, blockedReason: '続けられません' });
       expect(button(1)).toBeDisabled();

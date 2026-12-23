@@ -166,8 +166,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   }, []);
   const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
-  // いまの（最後の）送信を始めた場所。待ち状態とエラーの文を、押した所の近くに出す
+  // 最後の送信を始めた場所。エラーの文を、押した所の近くに出す
   const [place, setPlace] = useState<Place>('chat');
+  // 前の内容に戻している（応答が切れても、サーバーが受け付けていれば返答が終わるまで）
+  const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -204,6 +206,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       inFlight.current = true;
       setBusy(true);
       setPlace(from);
+      setRestoring(from === 'history');
       setError(null);
       const sent = shown.current;
       const { signal } = mounted.current;
@@ -239,9 +242,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           const latest = await refetch();
           if (latest !== null) {
             setProject(latest);
-            if (latest.waiting) return false;
+            // 戻す操作の理由は出す（待っているのは別の依頼で、戻してはいない）
+            if (latest.waiting && from === 'chat') return false;
           }
         }
+        setRestoring(false);
         setError(messageOf(cause));
         return false;
       } finally {
@@ -395,6 +400,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     inFlight.current = true;
     setBusy(true);
     setPlace('chat');
+    setRestoring(false);
     setError(null);
     setEditError(null);
     setEditHidden(true);
@@ -607,7 +613,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   versions={project.versions}
                   current={publishedVersion}
                   disabled={locked}
-                  restoring={thinking && place === 'history'}
+                  restoring={thinking && restoring}
                   error={place === 'history' ? error : null}
                   onRestore={restore}
                 />
