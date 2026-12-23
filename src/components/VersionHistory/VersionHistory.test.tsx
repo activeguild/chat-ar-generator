@@ -46,6 +46,14 @@ describe('VersionHistory', () => {
     expect(within(items[1] as HTMLElement).queryByText('いまの内容')).toBeNull();
   });
 
+  it('前の作りで書き出した版には、戻すと変わる所を出す（いまの版には出さない）', () => {
+    setup({ versions: versions.map((v) => ({ ...v, note: `変わる ${v.version}` })) });
+    expect(screen.getAllByText(/^戻すと変わる所: /).map((p) => p.textContent)).toEqual([
+      '戻すと変わる所: 変わる 2',
+      '戻すと変わる所: 変わる 1',
+    ]);
+  });
+
   it('「戻す」で、その版の番号を渡す', async () => {
     const onRestore = setup();
     await userEvent.click(screen.getByText('前の内容に戻す'));

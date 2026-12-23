@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { exampleConfig } from '../ar360/examples';
 import type { TimelineItem } from './types';
 import { MAX_VERSIONS, recordVersion, type SavedVersion, versionSummaries } from './versions';
@@ -6,7 +7,13 @@ import { MAX_VERSIONS, recordVersion, type SavedVersion, versionSummaries } from
 const config = exampleConfig('starHunt');
 const at = '2026-12-23T01:00:00.000Z';
 const user = (text: string): TimelineItem => ({ kind: 'user', text });
-const saved = (version: number): SavedVersion => ({ version, savedAt: at, label: 'a', config });
+const saved = (version: number): SavedVersion => ({
+  version,
+  savedAt: at,
+  label: 'a',
+  config,
+  startsOnScene: true,
+});
 
 const record = (overrides: Partial<Parameters<typeof recordVersion>[0]> = {}) => ({
   config,
@@ -77,5 +84,27 @@ describe('versionSummaries', () => {
       { version: 2, savedAt: at, label: 'a' },
       { version: 1, savedAt: at, label: 'a' },
     ]);
+  });
+
+  it('前の作りで書き出した版には、書き出し直すと変わることを付ける（scene-background.md の R5・R13）', () => {
+    const base = exampleConfig('harborFireworks');
+    const none = { ...base, ui: { ...base.ui, viewToggle: 'none' } };
+    const image = { ...base, background: { type: 'image', file: 'image-1.jpg' } };
+    const note = (mark: Partial<SavedVersion>) =>
+      versionSummaries([{ ...saved(1), startsOnScene: undefined, config: base, ...mark }])[0]?.note;
+    const START =
+      '体験は、カメラの映像ではなく 360 度の背景から始まります。カメラの映像（実際の景色）には、体験中の「カメラ」を押すと替わります。';
+    const SCENE = '色で描く背景は使えなくなったので、背景が近い景色の「港の夜景」に替わります。';
+    expect(note({})).toBe(START);
+    expect(note({ sceneReplaced: true })).toBe(SCENE + START);
+    expect(note({ sceneReplaced: true, startsOnScene: true })).toBe(SCENE);
+    expect(note({ sceneReplaced: true, config: image })).toBe(START);
+    expect(note({ config: none })).toBe(
+      '体験は、カメラの映像ではなく 360 度の背景から始まります。カメラの映像（実際の景色）に重ねたいときは、「背景の切り替え」を出すように頼んでください。',
+    );
+    // いまの作り・画像トラッキング・いまの決まりに合わない設定には付けない
+    expect(note({ startsOnScene: true })).toBeUndefined();
+    expect(note({ config: itConfig })).toBeUndefined();
+    expect(note({ config: { radius: 5 } })).toBeUndefined();
   });
 });

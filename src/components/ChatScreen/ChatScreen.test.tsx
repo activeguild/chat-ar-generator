@@ -939,6 +939,22 @@ describe('ChatScreen', () => {
       await userEvent.click(await screen.findByText('前の内容に戻す'));
     }
 
+    it('前の作りで書き出した AR には、書き出し直すまで、何が変わるかを出しておく', async () => {
+      const note = '体験は、カメラの映像ではなく 360 度の背景から始まります。';
+      await open({ ...before, versions: [{ ...version(2), note }, version(1)] });
+      expect(
+        screen.getByText(`この AR は前の作りです。次に書き出すと、次のように変わります。${note}`),
+      ).toBeInTheDocument();
+      vi.mocked(restoreVersion).mockResolvedValueOnce({
+        ...after,
+        versions: [version(3), { ...version(2), note }, version(1)],
+      });
+      await userEvent.click(button(1));
+      await screen.findByText('バージョン 1 に戻しました');
+      expect(screen.queryByText(/^この AR は前の作りです/)).toBeNull();
+      expect(screen.getByText(`戻すと変わる所: ${note}`)).toBeInTheDocument();
+    });
+
     it('戻している間は押せず、終わればプレビュー・一覧・会話を新しくする', async () => {
       const reply = deferred<ProjectView>();
       await open();

@@ -651,57 +651,6 @@ describe('projectService', () => {
       expect(await service.get(id)).toEqual(again);
     });
 
-    it('前の版の作りで書き出してあれば、変わったことを会話に 1 回だけ出す（手の編集・戻す・Claude の書き出し。失敗しても消えない）', async () => {
-      const id = await twoVersions();
-      const file = join(root, 'data', 'projects', id, 'project.json');
-      const now = JSON.parse(await readFile(file, 'utf8'));
-      const background = { type: 'procedural', water: { type: 'sea' } };
-      const old = {
-        ...now,
-        config: { ...now.config, background },
-        versions: now.versions.map((v: { config: object }) => ({
-          ...v,
-          config: { ...v.config, background },
-          startsOnScene: undefined,
-        })),
-      };
-      const painted = () => writeFile(file, JSON.stringify(old));
-      const beach = { ...edited, background: { type: 'scene', scene: 'beach-day' } } as const;
-      const edit = (baseVersion: number) =>
-        service.edit(id, { target: 'lp', baseVersion, config: beach });
-      const kinds = (result: Awaited<ReturnType<typeof edit>>, count: number) =>
-        result.ok ? result.value.timeline.slice(-count).map((item) => item.kind) : null;
-      const texts = async () => {
-        const project = await service.get(id);
-        return project.ok ? JSON.stringify(project.value.timeline) : '';
-      };
-      const count = async (text: string) => (await texts()).split(text).length - 1;
-      const SCENE = '近い景色の「昼の海辺」に替わりました';
-      const START = '体験の始まりが、カメラの映像から';
-
-      await painted();
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      createMessage.mockRejectedValueOnce(new Error('network'));
-      expect(kinds(await edit(2), 4)).toEqual(['user', 'notice', 'notice', 'error']);
-      expect([await count(SCENE), await count(START)]).toEqual([1, 1]);
-      const after = await edit(3);
-      expect([await count(SCENE), await count(START)]).toEqual([1, 1]);
-      // 版の見出しは、知らせではなくきっかけの発言
-      expect(after.ok && after.value.versions[0]?.label).toBe('LP を手で編集しました');
-      // 色で描いた背景の版に戻すと、背景のことだけをもう一度知らせる
-      await service.restore(id, 1);
-      expect([await count(SCENE), await count(START)]).toEqual([2, 1]);
-
-      await painted();
-      createMessage.mockResolvedValueOnce(
-        reply([{ type: 'tool_use', id: 't1', name: 'set_ar_config', input: beach }], 'tool_use'),
-      );
-      const said = await service.send(id, { kind: 'text', text: '題名を変えて' });
-      expect(said).toMatchObject({ ok: true, value: { publishedVersion: 3 } });
-      expect(said.ok && said.value.versions[0]?.label).toBe('題名を変えて');
-      expect([await count(SCENE), await count(START)]).toEqual([1, 1]);
-    });
-
     it('Claude の呼び出しが失敗しても、戻した内容は書き出し済みのまま再送できる', async () => {
       const id = await twoVersions();
       vi.spyOn(console, 'error').mockImplementation(() => {});
