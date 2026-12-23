@@ -156,6 +156,15 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     expect(notice).toBe(KEPT('りんご'));
   });
 
+  it('既定の値を書いたか省いたかだけの違いは、変わっていないとみなす', () => {
+    const plain = [heart({ x: 0 }), heart({ x: 1 })];
+    const written = plain.map((part) => ({ ...part, delay: 0, afterVideo: false }));
+    const explained = (list: ImageTrackingPart[]) =>
+      [apple, pear].map((info, i) => ({ ...list[i], info }) as ImageTrackingPart);
+    expect(keepPartInfo(explained(written), plain).parts).toEqual(explained(plain));
+    expect(keepPartInfo(explained(plain), written).parts).toEqual(explained(written));
+  });
+
   it('書かれた説明は、そのまま使う', () => {
     const next = [heart({ info: pear })];
     expect(keepPartInfo([heart({ info: apple })], next)).toEqual({ parts: next, notice: '' });

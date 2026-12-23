@@ -19,8 +19,9 @@ const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 
 const placeOf = ({ x, y, z }: Explained) => stableJson({ x, y, z });
 const colorOf = (part: Explained) => (part.type === 'image' ? '' : part.color.toUpperCase());
-/** 説明のほかの設定すべて */
-const settingsOf = (part: Explained) => stableJson({ ...part, color: colorOf(part), info: null });
+/** 説明のほかの設定すべて。省ける項目は、書いた既定の値と区別しない */
+const settingsOf = ({ delay = 0, afterVideo = false, ...part }: Explained) =>
+  stableJson({ ...part, delay, afterVideo, color: colorOf(part as Explained), info: null });
 
 /**
  * 前の部品と、確かに同じだと言える後の部品の組。中身のほかも変わっていないか、中身の同じ部品のうち
