@@ -515,6 +515,27 @@ describe('runClaudeCodeTurn', () => {
     ]);
   });
 
+  it('景色の見本を選んだ回答には、Claude にだけ景色の id を添える（scene-choice-samples.md の R7）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('夕焼けの海辺にしました'), success));
+    const scenes = { ...question, options: [{ label: '海辺：明るい', value: 'beach-sunset' }] };
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: scenes,
+        timeline: [{ kind: 'question', question: scenes, answer: null }],
+      },
+      { kind: 'answer', questionId: 'q1', choices: ['beach-sunset'], text: '' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toContain(
+      '質問「時間帯は？」への回答: 海辺：明るい\n（選んだ見本の景色の id: beach-sunset。',
+    );
+    expect(result.timeline.slice(0, 2)).toEqual([
+      { kind: 'question', question: scenes, answer: '海辺：明るい' },
+      { kind: 'user', text: '海辺：明るい' },
+    ]);
+  });
+
   it('質問への回答は、同じ会話に続けて送る', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('いいですね'), success));
     const result = await runClaudeCodeTurn(

@@ -12,7 +12,7 @@ import { LOW_DETAIL_FEATURES } from '../imageTracking/target';
 import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage, UploadedMedia, UploadPurpose } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
-import { type AnswerPart, formatAnswer, typedAnswerTexts } from './a2ui';
+import { type AnswerPart, formatAnswer, sceneAnswerNote, typedAnswerTexts } from './a2ui';
 import { assistantText, withHiddenReply } from './assistantText';
 import {
   type EditTarget,
@@ -223,7 +223,7 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       const answer = formatted.text;
       record.timeline.push({ kind: 'user', text: answer });
       record.typedTexts.push(...typedAnswerTexts(input));
-      return takePending(record, answer);
+      return takePending(record, answer + sceneAnswerNote(input.choices), answer);
     }
     case 'upload': {
       const { image, questionId } = input;

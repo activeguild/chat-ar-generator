@@ -11,6 +11,7 @@ import {
   MAX_ANSWER_TEXT,
   SCENE_CHOICES_CATALOG_ID,
   SKIP_IMAGE,
+  sceneAnswerNote,
   skipOption,
   surfaceIdFor,
 } from './a2ui';
@@ -182,6 +183,23 @@ describe('buildQuestionMessages', () => {
       version: '1.0',
       updateDataModel: { surfaceId: 'q-toolu_01', path: '/', value: { choices: [], text: '' } },
     });
+  });
+});
+
+describe('sceneAnswerNote', () => {
+  it('選んだ見本の景色の id を、Claude にだけ伝える文にする', () => {
+    expect(sceneAnswerNote(['beach-sunset'])).toBe(
+      '\n（選んだ見本の景色の id: beach-sunset。ユーザーはこの id の見本の絵を見て選んだので、選択肢の文より id を優先する。id はユーザーに見せない）',
+    );
+    expect(sceneAnswerNote(['underwater-reef', 'any', 'beach-sunset'])).toContain(
+      'id: underwater-reef、beach-sunset。',
+    );
+  });
+
+  it('景色を選んでいなければ何も足さない', () => {
+    expect(sceneAnswerNote(['any'])).toBe('');
+    expect(sceneAnswerNote([])).toBe('');
+    expect(sceneAnswerNote(['night'])).toBe('');
   });
 });
 

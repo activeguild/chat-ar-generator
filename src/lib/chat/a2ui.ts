@@ -216,6 +216,16 @@ function formatPart(
   return { ok: true, text: [labels, text].filter((p) => p.length > 0).join(' / ') };
 }
 
+/**
+ * 見本を見て選んだ景色を Claude に伝える文（景色を選んでいなければ空）。見本の絵は値で決まるので、
+ * Claude の書いた選択肢の文とずれていても、選んだ絵の景色で書き出させる
+ */
+export function sceneAnswerNote(choices: string[]): string {
+  const scenes = choices.filter((value) => sceneIds.includes(value));
+  if (scenes.length === 0) return '';
+  return `\n（選んだ見本の景色の id: ${scenes.join('、')}。ユーザーはこの id の見本の絵を見て選んだので、選択肢の文より id を優先する。id はユーザーに見せない）`;
+}
+
 /** まとめた質問への回答を「見出し: 答え」の行にする。空欄は「お任せ」、全部空欄なら断る */
 function formatBundle(
   parts: QuestionPart[],

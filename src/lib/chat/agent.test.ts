@@ -330,6 +330,23 @@ describe('runTurn', () => {
     expect(result.typedTexts).toEqual(['星も']);
   });
 
+  it('景色の見本を選んだ回答には、Claude にだけ景色の id を添える（scene-choice-samples.md の R7）', async () => {
+    const { deps: d, calls } = deps([message([text('夕焼けの海辺にしました')])]);
+    const record = questionedProject();
+    const options = [{ label: '海辺：明るい', value: 'beach-sunset' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['beach-sunset'], text: '' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '海辺：明るい\\n（選んだ見本の景色の id: beach-sunset。',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: '海辺：明るい' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '海辺：明るい' });
+  });
+
   it('まとめた質問への回答は、質問ごとの「見出し: 答え」の行で返す', async () => {
     const bundle: Question = {
       id: 'toolu_q',
