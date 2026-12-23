@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
-import { type Lp, type LpBlock, lpMoves, MAX_FAQ, MAX_OVERVIEW } from '../../lib/ar360/config';
+import {
+  type Lp,
+  type LpBlock,
+  lpMoves,
+  MAX_FAQ,
+  MAX_OVERVIEW,
+  MAX_STEPS,
+  MIN_STEPS,
+} from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
 import {
   type HardToRead,
@@ -361,6 +369,8 @@ function BlockFields({
       return <FaqFields block={block} errors={errors} onChange={onChange} />;
     case 'overview':
       return <OverviewFields block={block} errors={errors} onChange={onChange} />;
+    case 'steps':
+      return <StepsFields block={block} errors={errors} onChange={onChange} />;
     case 'image':
       return (
         <>
@@ -536,6 +546,59 @@ function OverviewFields({
         onClick={() => onChange({ ...block, rows: [...rows, { label: '項目', value: '内容' }] })}
       >
         行を足す
+      </Button>
+    </>
+  );
+}
+
+type StepsBlock = Extract<LpBlock, { type: 'steps' }>;
+
+function StepsFields({
+  block,
+  errors,
+  onChange,
+}: {
+  block: StepsBlock;
+  errors: (key: string) => string[];
+  onChange: (block: StepsBlock) => void;
+}) {
+  const { steps } = block;
+  const set = (index: number, patch: Partial<StepsBlock['steps'][number]>) =>
+    onChange({ ...block, steps: steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
+  return (
+    <>
+      {steps.map(({ title, detail }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 手順に ID が無いため
+        <div key={i} className={styles.pair}>
+          <TextField
+            label={`見出し ${i + 1}（20 文字まで）`}
+            value={title}
+            errors={errors(`steps.${i}.title`)}
+            onChange={(text) => set(i, { title: text })}
+          />
+          <TextField
+            label={`説明 ${i + 1}（100 文字まで。空でもよい）`}
+            multiline
+            value={detail}
+            errors={errors(`steps.${i}.detail`)}
+            onChange={(text) => set(i, { detail: text })}
+          />
+          <Button
+            variant="secondary"
+            aria-label={`${i + 1} つ目の手順を消す`}
+            disabled={steps.length <= MIN_STEPS}
+            onClick={() => onChange({ ...block, steps: steps.filter((_, k) => k !== i) })}
+          >
+            消す
+          </Button>
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        disabled={steps.length >= MAX_STEPS}
+        onClick={() => onChange({ ...block, steps: [...steps, { title: '手順', detail: '' }] })}
+      >
+        手順を足す
       </Button>
     </>
   );

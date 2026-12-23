@@ -88,6 +88,9 @@ const Size = z.enum(['small', 'medium', 'large']);
 export const MAX_FAQ = 6;
 /** 開催概要の行の上限 */
 export const MAX_OVERVIEW = 8;
+/** 流れの手順の下限と上限 */
+export const MIN_STEPS = 2;
+export const MAX_STEPS = 6;
 
 const LpBlock = z.discriminatedUnion('type', [
   z
@@ -138,6 +141,16 @@ const LpBlock = z.discriminatedUnion('type', [
         )
         .min(1)
         .max(MAX_OVERVIEW),
+    })
+    .strict(),
+  // 流れ。応募・参加などの手順を、番号つきで順に見せる（docs/specs/lp-steps.md）
+  z
+    .object({
+      type: z.literal('steps'),
+      steps: z
+        .array(z.object({ title: z.string().min(1).max(20), detail: z.string().max(100) }).strict())
+        .min(MIN_STEPS)
+        .max(MAX_STEPS),
     })
     .strict(),
 ]);

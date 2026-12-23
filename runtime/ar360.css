@@ -771,6 +771,67 @@ body.pano video {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+/* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
+.lp-steps {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  padding: 0;
+  color: var(--lp-text);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  text-align: left;
+  list-style: none;
+  counter-reset: lp-step;
+}
+.intro #go + .lp-steps {
+  margin-top: 0.9em;
+}
+.lp-steps > li {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 18px;
+  counter-increment: lp-step;
+}
+.lp-steps > li:last-child {
+  padding-bottom: 0;
+}
+.lp-steps > li::before {
+  content: counter(lp-step);
+  flex: none;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: var(--lp-button);
+  color: var(--lp-button-text);
+  font-weight: 700;
+  line-height: 2em;
+  text-align: center;
+}
+/* となりの番号の丸とつなぐ線。線の濃さだけを薄くする（部品に不透明度を掛けると、編集画面で選んだ枠まで薄くなる） */
+.lp-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(2em + 4px);
+  bottom: 4px;
+  left: calc(1em - 1px);
+  width: 2px;
+  background: var(--lp-text);
+  opacity: 0.35;
+}
+.lp-steps > li > div {
+  flex: 1;
+  min-width: 0;
+  padding-top: 0.2em;
+  overflow-wrap: anywhere;
+}
+.lp-steps strong {
+  display: block;
+}
+.intro .lp-steps p {
+  margin: 2px 0 0;
+  white-space: pre-line;
+}
 .lp-btn-square #go,
 .lp-btn-square .lp-share button {
   border-radius: 0;
