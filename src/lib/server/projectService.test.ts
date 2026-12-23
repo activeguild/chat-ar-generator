@@ -23,6 +23,21 @@ import {
   SERVICE_MESSAGES,
 } from './projectService';
 
+// 本物で計算する。カバレッジを測りながらだと 1 枚に 1 秒近くかかるので、同じ画像は計算し直さない
+vi.mock('../imageTracking/target', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../imageTracking/target')>();
+  const made = new Map<string, ReturnType<typeof original.makeTarget>>();
+  return {
+    ...original,
+    makeTarget: (data: Buffer) => {
+      const key = data.toString('base64');
+      const target = made.get(key) ?? original.makeTarget(data);
+      made.set(key, target);
+      return target;
+    },
+  };
+});
+
 // Claude が書き出すと付く種類（arType）を付けておく
 const config: Ar360Config = {
   arType: 'ar360',
