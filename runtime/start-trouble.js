@@ -70,7 +70,7 @@ export function showTrouble(
       const url = window.location.href;
       copied.textContent = (await copyUrl(url))
         ? 'リンクをコピーしました'
-        : `このリンクを Safari や Chrome で開いてください: ${url}`;
+        : `このリンクをコピーして開いてください: ${url}`;
     });
     row.append(copy);
   }

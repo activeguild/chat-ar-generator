@@ -55,6 +55,7 @@ body.it-error #snd {
 }
 .note p {
   margin: 0;
+  text-wrap: balance;
 }
 .note p + p {
   margin-top: 8px;

@@ -100,7 +100,7 @@ describe('showTrouble（始められないときの案内）', () => {
     press('リンクをコピー');
     await settle();
     expect(document.querySelector('.trouble [role="status"]')?.textContent).toBe(
-      `このリンクを Safari や Chrome で開いてください: ${window.location.origin}/ar/p1/?shop=2`,
+      `このリンクをコピーして開いてください: ${window.location.origin}/ar/p1/?shop=2`,
     );
   });
 });
