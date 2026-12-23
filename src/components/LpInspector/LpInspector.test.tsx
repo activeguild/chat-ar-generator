@@ -191,6 +191,53 @@ describe('LpInspector', () => {
     expect(within(group).queryByRole('textbox')).toBeNull();
   });
 
+  it('よくある質問: 質問と答えを直し、組を足す・消す（lp-faq.md の R4）', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'faq', questions: [{ question: '有料？', answer: '無料です' }] },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: よくある質問' }));
+    const questions = () => (latest.lp.blocks[1] as { questions: object[] }).questions;
+    const add = () => group.getByRole('button', { name: '質問を足す' });
+    expect(group.getByRole('button', { name: '1 つ目の質問を消す' })).toBeDisabled();
+
+    await userEvent.click(add());
+    expect(questions()).toEqual([
+      { question: '有料？', answer: '無料です' },
+      { question: '質問', answer: '答え' },
+    ]);
+    fireEvent.change(group.getByLabelText('質問 2（60 文字まで）'), {
+      target: { value: '期間は？' },
+    });
+    fireEvent.change(group.getByLabelText('答え 2（200 文字まで）'), {
+      target: { value: '今月\n末まで' },
+    });
+    expect(questions()[1]).toEqual({ question: '期間は？', answer: '今月\n末まで' });
+
+    fireEvent.change(group.getByLabelText('質問 1（60 文字まで）'), { target: { value: '' } });
+    expect(group.getByLabelText('質問 1（60 文字まで）')).toHaveAccessibleDescription(
+      '1 文字以上にしてください',
+    );
+    expect(group.getByLabelText('質問 2（60 文字まで）')).toHaveAccessibleDescription('');
+    fireEvent.change(group.getByLabelText('答え 1（200 文字まで）'), {
+      target: { value: 'あ'.repeat(201) },
+    });
+    expect(group.getByLabelText('答え 1（200 文字まで）')).toHaveAccessibleDescription(
+      '200 文字以下にしてください',
+    );
+
+    await userEvent.click(group.getByRole('button', { name: '1 つ目の質問を消す' }));
+    expect(questions()).toEqual([{ question: '期間は？', answer: '今月\n末まで' }]);
+    for (let i = 0; i < 5; i++) await userEvent.click(add());
+    expect(questions()).toHaveLength(6);
+    expect(add()).toBeDisabled();
+  });
+
   it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
     render(
       <Harness

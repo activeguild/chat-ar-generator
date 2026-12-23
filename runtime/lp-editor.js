@@ -31,6 +31,8 @@ export function startLpEditor(editor) {
   );
   if (part === undefined) return;
   part.classList.add('editing-selected');
+  // よくある質問は、選んでいる間だけ答えも見せる（書き換えは設定欄で行う）
+  for (const item of part.querySelectorAll('.lp-faq > details')) item.open = true;
 
   // 文字を書き換えられる部品: 見出し・文・注意書き・開始ボタンはその要素、共有ボタンは中のボタン、箇条書きは各行
   const multiline = part.matches('p.lead, p.lp-note');
@@ -86,7 +88,10 @@ export function startLpEditor(editor) {
   document.body.append(grip);
   function placeGrip() {
     const r = part.getBoundingClientRect();
-    grip.style.top = `${r.top + r.height / 2}px`;
+    // 画面より高い部品（答えを全部開いたよくある質問など）でもつかめるよう、見えている範囲の中央に置く
+    const top = Math.max(r.top, 0);
+    const bottom = Math.min(r.bottom, window.innerHeight);
+    grip.style.top = `${top < bottom ? (top + bottom) / 2 : r.top + r.height / 2}px`;
     // 部品が左端まで広がっているときは、画面の外に切れないよう左端に寄せる（部品に少し重なる）
     grip.style.left = `${Math.max(2, r.left - 36)}px`;
   }
@@ -97,6 +102,7 @@ export function startLpEditor(editor) {
   const line = document.createElement('div');
   line.className = 'editing-drop';
   document.body.append(line);
+  let pressedAt = null;
   let slot = null;
   function slotAt(y) {
     const k = parts.findIndex((el) => {
@@ -114,19 +120,27 @@ export function startLpEditor(editor) {
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
-    slot = slotAt(e.clientY);
-    showLine(slot);
+    pressedAt = e.clientY;
   });
   grip.addEventListener('pointermove', (e) => {
-    if (slot === null) return;
+    if (pressedAt === null) return;
+    // つまみは部品の端からはみ出すことがある。押しただけ・手ぶれだけでは並べ替えない
+    if (slot === null && Math.abs(e.clientY - pressedAt) < 4) return;
     slot = slotAt(e.clientY);
     showLine(slot);
   });
-  grip.addEventListener('pointerup', () => {
-    if (slot === null) return;
-    const to = slot > index ? slot - 1 : slot;
+  const release = () => {
+    pressedAt = null;
     slot = null;
     line.style.display = 'none';
+  };
+  grip.addEventListener('pointerup', () => {
+    const dropped = slot;
+    release();
+    if (dropped === null) return;
+    const to = dropped > index ? dropped - 1 : dropped;
     if (to !== index) tellEditor({ type: 'reorder', from: index, to });
   });
+  // 通知や OS のジェスチャーで中断されると pointerup は来ない。途中の行き先を次に押したときへ残さない
+  grip.addEventListener('pointercancel', release);
 }

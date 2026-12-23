@@ -75,6 +75,15 @@ describe('renderImageTrackingPage', () => {
     expect(divider?.innerHTML).toBe('');
   });
 
+  it('LP のよくある質問を 360 度と同じ要素で出す（lp-faq.md の R1）', () => {
+    const faq = { type: 'faq' as const, questions: [{ question: '有料？', answer: '無料です' }] };
+    const config = { ...itConfig, lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, faq] } };
+    const item = parse(renderImageTrackingPage(config)).querySelector(
+      '#start .intro > div.lp-faq:last-child > details',
+    );
+    expect(item?.textContent).toBe('有料？無料です');
+  });
+
   it('LP の共有ボタンを 360 度と同じ要素で出す（lp-share-button.md の R1）', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,

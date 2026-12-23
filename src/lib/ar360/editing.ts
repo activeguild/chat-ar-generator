@@ -192,6 +192,16 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
       return { type, text: '注意書き' };
     case 'share':
       return { type, text: '友だちに教える' };
+    case 'faq':
+      return {
+        type,
+        questions: [
+          {
+            question: 'アプリは必要ですか？',
+            answer: 'いいえ。スマホのブラウザでそのまま体験できます',
+          },
+        ],
+      };
     case 'image':
     case 'logo': {
       const image = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS));

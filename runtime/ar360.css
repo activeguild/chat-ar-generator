@@ -491,6 +491,78 @@ body.pano video {
 .intro .lp-share p:empty {
   margin: 0;
 }
+/* よくある質問（docs/specs/lp-faq.md）。揃えが中央でも、読みやすいよう左に揃えて幅いっぱいに出す */
+.lp-faq {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  text-align: left;
+}
+.intro #go + .lp-faq {
+  margin-top: 0.9em;
+}
+.lp-faq details {
+  position: relative;
+}
+/* 線の濃さだけを薄くする（部品に不透明度を掛けると、編集画面で選んだ枠まで薄くなる） */
+.lp-faq details::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--lp-text);
+  opacity: 0.35;
+}
+.lp-faq details:first-child::before {
+  content: none;
+}
+.lp-faq summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 4px;
+  color: var(--lp-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  list-style: none;
+  cursor: pointer;
+}
+/* 印は右端に自分で出す。Safari は list-style: none だけでは三角が消えない */
+.lp-faq summary::-webkit-details-marker {
+  display: none;
+}
+.lp-faq summary:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: -3px;
+}
+.lp-faq summary::after {
+  content: "＋";
+  flex: none;
+  margin-left: auto;
+  font-weight: 400;
+}
+.lp-faq details[open] summary::after {
+  content: "−";
+}
+/* 開閉の印は読み上げない。代わりの文つきの content は Safari 17.4 からなので、読めるブラウザだけで上書きする */
+@supports (content: "＋" / "") {
+  .lp-faq summary::after {
+    content: "＋" / "";
+  }
+  .lp-faq details[open] summary::after {
+    content: "−" / "";
+  }
+}
+.intro .lp-faq p {
+  margin: 0;
+  padding: 0 4px 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .lp-btn-square #go,
 .lp-btn-square .lp-share button {
   border-radius: 0;

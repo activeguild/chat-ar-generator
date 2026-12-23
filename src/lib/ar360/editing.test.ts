@@ -292,6 +292,15 @@ describe('LP の部品', () => {
     // 区切り線は項目を持たない（決定 207）
     expect(newBlock('divider', uploads)).toEqual({ type: 'divider' });
     expect(newBlock('share', uploads)).toEqual({ type: 'share', text: '友だちに教える' });
+    expect(newBlock('faq', uploads)).toEqual({
+      type: 'faq',
+      questions: [
+        {
+          question: 'アプリは必要ですか？',
+          answer: 'いいえ。スマホのブラウザでそのまま体験できます',
+        },
+      ],
+    });
     const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
     // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
     expect(newBlock('image', small)).toEqual({
@@ -965,6 +974,13 @@ describe('setBlockText / setBlockItems', () => {
     expect(lp(next).slice(4)).toEqual(lp(withList).slice(4));
     expect(setBlockItems(withList, 0, ['x'])).toBe(withList);
     expect(setBlockItems(withList, 9, ['x'])).toBe(withList);
+  });
+
+  it('よくある質問は、キャンバスからの書き換えの知らせでは変わらない（lp-faq.md の R4）', () => {
+    const faq = { type: 'faq' as const, questions: [{ question: '有料？', answer: '無料です' }] };
+    const base: Ar360Config = { ...config, lp: { ...config.lp, blocks: [faq] } };
+    expect(setBlockText(base, 0, 'x')).toBe(base);
+    expect(setBlockItems(base, 0, ['x'])).toBe(base);
   });
 });
 
