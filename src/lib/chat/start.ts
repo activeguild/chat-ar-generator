@@ -45,11 +45,20 @@ export function exampleMessage(config: ArConfig, version: number): string {
   );
 }
 
+const COPY_NOTICE_START = '元の AR は前の作りなので、新しい AR では次のように変わります。';
+
+/** 前の作りで書き出した AR を元にしたとき、元のページと変わる所（versions.ts の note）を会話に出す文 */
+export function copyNotice(note: string): string {
+  return `${COPY_NOTICE_START}${note}`;
+}
+
 /**
  * 前に作った AR を元に始めたことを Claude に伝える文（docs/specs/duplicate-project.md）。
- * 版が 1 より進んでいれば、exampleMessage と同じく、伝わる前に編集画面で直している
+ * 版が 1 より進んでいれば、exampleMessage と同じく、伝わる前に編集画面で直している。
+ * notice は、元のページと変わる所の知らせ（copyNotice。無ければ空文字）
  */
-export function copyMessage(config: ArConfig, version: number): string {
+export function copyMessage(config: ArConfig, version: number, notice = ''): string {
+  const changed = notice === '' ? '' : `${notice}同じ内容だとは言わず、この違いも伝えてください。`;
   const begin =
     version > 1
       ? `${COPY_START} を元に新しい AR を作り始め、そのあと編集画面で自分で直しました。`
@@ -58,7 +67,7 @@ export function copyMessage(config: ArConfig, version: number): string {
   return (
     `${begin}前の AR はそのまま残っています。新しい AR には同じ設定と素材を写し、書き出しは済んでいて（バージョン ${version}）、ユーザーの画面のプレビューに出ています。\n` +
     `いまの設定:\n${JSON.stringify(config)}\n` +
-    'この中身はユーザーが前に作ったものなので、変えたいと言われた所だけを変えてください。最初のまとめた 4 問とプリセットの提案はせず、次のように進めてください。\n' +
+    `${changed}この中身はユーザーが前に作ったものなので、変えたいと言われた所だけを変えてください。最初のまとめた 4 問とプリセットの提案はせず、次のように進めてください。\n` +
     '1. 同じ内容の AR ができていることを 1 文で伝え、ask_user の questions で次の 3 問をまとめて聞く: 見出し「使う場面」（今度はどこで・だれに見せるか）、見出し「変える言葉」（店名・商品名・日付など、前と変わる言葉。選択肢は出さず自由記述だけにする）、見出し「変えたい所」（色・雰囲気、置く物、画像、機能、このままでよい、など。複数選択）\n' +
     `2. 答えに合わせて ${tool} で書き出し直し、ask_user で「これでよいか・どこを変えたいか」を確認する。変えたいと言われていない所は、いまの設定のまま書く。空欄の質問は「お任せ」なので、いまの設定を残す\n` +
     'まったく違うものを作りたいと言われたら、「進め方（共通）」の 1 から始め直してかまいません。'
@@ -76,8 +85,9 @@ function beganWith(timeline: ProjectRecord['timeline'], bubble: RegExp): boolean
 /** 会話を始めるときに Claude に送る文。例・前に作った AR から始めたプロジェクトは、開始の前から設定を持っている */
 export function startMessage({ config, publishedVersion, timeline }: Published): string {
   if (config === null) return START_MESSAGE;
-  const message = beganWith(timeline, COPY_BUBBLE) ? copyMessage : exampleMessage;
-  return message(config, publishedVersion);
+  if (!beganWith(timeline, COPY_BUBBLE)) return exampleMessage(config, publishedVersion);
+  const notice = timeline.find((t) => t.kind === 'notice' && t.text.startsWith(COPY_NOTICE_START));
+  return copyMessage(config, publishedVersion, notice?.kind === 'notice' ? notice.text : '');
 }
 
 /**

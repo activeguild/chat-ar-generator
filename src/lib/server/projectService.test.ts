@@ -233,6 +233,37 @@ describe('projectService', () => {
       ]);
     });
 
+    it('前の作りで書き出した AR を元にすると、元のページと変わる所を会話と Claude に知らせる', async () => {
+      const from = await published();
+      const sea = { type: 'procedural', water: { type: 'sea' } };
+      await patch(from, { config: { ...config, background: sea }, versions: [] });
+      const copied = await service.copy(from);
+      if (!copied.ok) throw new Error(copied.error);
+      const notice = copied.value.timeline[1];
+      expect(notice?.kind === 'notice' && notice.text).toMatch(
+        /^元の AR は前の作りなので、新しい AR では次のように変わります。.*近い景色の「昼の海辺」に替わります。.*360 度の背景から始まります。/,
+      );
+      expect(copied.value.awaitingStart).toBe(true);
+      await service.send(copied.value.id, { kind: 'start' });
+      expect(JSON.stringify(createMessage.mock.calls[0]?.[0].messages)).toContain(
+        '同じ内容だとは言わず、この違いも伝えてください',
+      );
+    });
+
+    it('元で変えても、写した側の設定とページは変わらない', async () => {
+      const from = await published();
+      const copied = await service.copy(from);
+      const id = copied.ok ? copied.value.id : '';
+      const page = join(service.outputDir(id), 'index.html');
+      const before = [await readFile(projectFile(id), 'utf8'), await readFile(page, 'utf8')];
+      const edited = { ...config, title: '朝の森' };
+      const result = await service.edit(from, { target: 'lp', baseVersion: 1, config: edited });
+      expect(result.ok && result.value.title).toBe('朝の森');
+      expect([await readFile(projectFile(id), 'utf8'), await readFile(page, 'utf8')]).toEqual(
+        before,
+      );
+    });
+
     it('別の経路で作ったプロジェクトも元にでき、いまの経路で続けられる', async () => {
       const from = await published();
       await patch(from, { backend: 'claude-code' });
@@ -287,7 +318,7 @@ describe('projectService', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       await expect(service.copy(from)).rejects.toThrow('.tmp');
       // 片付けられなかったことは記録だけにし、作れなかった理由を隠さない
-      expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'ENOTDIR' }));
+      expect(error).toHaveBeenCalledWith(expect.objectContaining({ code: 'ENOTDIR' }));
       expect(await readdir(join(root, 'data', 'projects'))).toEqual([from]);
     });
   });
@@ -1417,6 +1448,23 @@ describe('projectService（画像トラッキング）', () => {
     );
     return project;
   }
+
+  it('動画のある画像トラッキングの AR を元に作ると、動画の記録とファイルも写る', async () => {
+    const id = await asked('target');
+    await service.upload(id, pngImage(600, 800, true), 'toolu_card');
+    const movie = mp4File(10);
+    expect((await service.addMedia(id, movie, 'video')).ok).toBe(true);
+    const file = join(root, 'data', 'projects', id, 'project.json');
+    const saved = JSON.parse(await readFile(file, 'utf8'));
+    const config = { ...itConfig, target: { file: 'image-1.png' } };
+    await writeFile(file, JSON.stringify({ ...saved, config, publishedVersion: 1 }));
+    const copied = await service.copy(id);
+    if (!copied.ok) throw new Error(copied.error);
+    expect(copied.value.media).toEqual(saved.media);
+    expect((await readFile(join(assets(copied.value.id), 'video-1.mp4'))).equals(movie)).toBe(true);
+    const files = await readdir(service.outputDir(copied.value.id), { recursive: true });
+    expect(files.some((f) => f.endsWith('video-1.mp4'))).toBe(true);
+  });
 
   it('画像トラッキングの AR を元に作ると、認識用の画像・リンクの URL もそのまま使える', async () => {
     const id = await asked('target');

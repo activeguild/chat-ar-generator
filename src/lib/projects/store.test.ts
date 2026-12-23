@@ -112,6 +112,7 @@ describe('createProjectStore', () => {
     const failed = store.create('api', async (empty) => {
       await store.writeAsset(empty.id, 'image-1.png', Buffer.from('a'));
       await mkdir(store.outputDir(empty.id), { recursive: true });
+      await mkdir(`${store.outputDir(empty.id)}.tmp`);
       // 同じ名前のフォルダがあると project.json を書けない
       await mkdir(join(root, 'data', 'projects', empty.id, 'project.json.tmp'));
       return empty;

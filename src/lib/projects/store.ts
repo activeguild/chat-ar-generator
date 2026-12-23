@@ -295,7 +295,9 @@ export function createProjectStore(root: string) {
         await write(prepared);
         return prepared;
       } catch (error) {
-        await Promise.all([projectDir(record.id), outputDir(record.id)].map(discard));
+        // 書き出しは <ID>.tmp に書いてから入れ替えるので、途中のものも消す
+        const output = outputDir(record.id);
+        await Promise.all([projectDir(record.id), output, `${output}.tmp`].map(discard));
         throw error;
       }
     },

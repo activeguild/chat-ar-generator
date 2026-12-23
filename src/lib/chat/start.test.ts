@@ -8,6 +8,7 @@ import {
   awaitingStart,
   copyBubble,
   copyMessage,
+  copyNotice,
   exampleBubble,
   exampleMessage,
   heardStart,
@@ -126,6 +127,25 @@ describe('前に作った AR を元に始めたときの文', () => {
     } as const;
     expect(missedStart(record, edit, false)).toBe(copyMessage(config, 1));
     expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toBe(copyMessage(edited, 2));
+  });
+
+  it('前の作りの AR を元にしたときは、替わった所の知らせを Claude にも伝える', () => {
+    const notice = copyNotice('背景が近い景色の「昼の海辺」に替わります。');
+    expect(notice).toBe(
+      '元の AR は前の作りなので、新しい AR では次のように変わります。背景が近い景色の「昼の海辺」に替わります。',
+    );
+    const record = {
+      config,
+      publishedVersion: 1,
+      timeline: [...fromCopy, { kind: 'notice' as const, text: notice }],
+    };
+    const text = startMessage(record);
+    expect(text).toBe(copyMessage(config, 1, notice));
+    expect(text).toContain(`${notice}同じ内容だとは言わず、この違いも伝えてください。`);
+    // 画像を送った知らせは、替わった所として伝えない
+    const uploaded = [...fromCopy, { kind: 'notice' as const, text: '画像を送りました' }];
+    expect(startMessage({ ...record, timeline: uploaded })).toBe(copyMessage(config, 1));
+    expect(copyMessage(config, 1)).not.toContain('前の作り');
   });
 
   it('システムプロンプトにも、進め方の 1・2 を飛ばすと書いてある', () => {

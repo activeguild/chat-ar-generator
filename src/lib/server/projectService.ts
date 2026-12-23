@@ -14,7 +14,7 @@ import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
-import { awaitingStart, copyBubble, exampleBubble } from '../chat/start';
+import { awaitingStart, copyBubble, copyNotice, exampleBubble } from '../chat/start';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
@@ -262,7 +262,7 @@ export function createProjectService(options: ServiceOptions) {
   function createPublished(
     config: ArConfig,
     title: string,
-    bubble: string,
+    timeline: ProjectRecord['timeline'],
     seed: Partial<Pick<ProjectRecord, 'uploads' | 'media' | 'typedTexts'>> & {
       assetsFrom?: string;
     } = {},
@@ -277,7 +277,7 @@ export function createProjectService(options: ServiceOptions) {
         config,
         title,
         publishedVersion: 1,
-        timeline: [{ kind: 'user', text: bubble }],
+        timeline,
       };
     });
   }
@@ -319,7 +319,11 @@ export function createProjectService(options: ServiceOptions) {
     async create(example?: ExampleId): Promise<ProjectView> {
       if (example === undefined) return toView(await store.create(options.backend));
       const config = exampleConfig(example);
-      return toView(await createPublished(config, config.title, exampleBubble(config.title)));
+      return toView(
+        await createPublished(config, config.title, [
+          { kind: 'user', text: exampleBubble(config.title) },
+        ]),
+      );
     },
 
     /**
@@ -329,7 +333,7 @@ export function createProjectService(options: ServiceOptions) {
     async copy(from: string): Promise<ServiceResult<ProjectView>> {
       const loaded = await load(from);
       if (!loaded.ok) return loaded;
-      const { config: saved, title, uploads, media } = loaded.value;
+      const { config: saved, title, uploads, media, versions } = loaded.value;
       if (saved === null) return reject(SERVICE_MESSAGES.notPublished);
       const parsed = parseArConfig(saved);
       // 打った文は会話の一部なので写さない。設定に入っている URL だけは、前に確かめたものとして引き継ぐ
@@ -341,12 +345,16 @@ export function createProjectService(options: ServiceOptions) {
         return reject(SERVICE_MESSAGES.invalidSource);
       }
       const { config } = parsed;
-      const record = await createPublished(
-        config,
-        `${config.title}（コピー）`,
-        copyBubble(title ?? config.title),
-        { ...assets, assetsFrom: from },
-      );
+      // 前の作りのページは、書き出し直すと背景・始まり方が変わる。黙って変えずに知らせる
+      const note = versionSummaries(versions)[0]?.note;
+      const timeline: ProjectRecord['timeline'] = [
+        { kind: 'user', text: copyBubble(title ?? config.title) },
+      ];
+      if (note !== undefined) timeline.push({ kind: 'notice', text: copyNotice(note) });
+      const record = await createPublished(config, `${config.title}（コピー）`, timeline, {
+        ...assets,
+        assetsFrom: from,
+      });
       return { ok: true, value: toView(record) };
     },
 
