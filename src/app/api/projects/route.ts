@@ -1,5 +1,5 @@
-import type { ExampleId } from '../../../lib/ar360/examples';
 import {
+  type CreateRequest,
   type ProjectListResponse,
   type ProjectResponse,
   parseCreateRequest,
@@ -25,9 +25,14 @@ const parseJson = (body: string): unknown => {
 export async function POST(request: Request): Promise<Response> {
   // 「新しい AR を作る」は本文を送らない
   const body = await request.text();
-  const input: { example?: ExampleId } | null =
-    body === '' ? {} : parseCreateRequest(parseJson(body));
+  const input: CreateRequest | null | undefined =
+    body === '' ? undefined : parseCreateRequest(parseJson(body));
   if (input === null) return errorResponse(400, '送信の形が正しくありません');
-  const project = await projectService().create(input.example);
+  if (input !== undefined && 'copyFrom' in input) {
+    const copied = await projectService().copy(input.copyFrom);
+    if (!copied.ok) return errorResponse(copied.status, copied.error);
+    return Response.json({ project: copied.value } satisfies ProjectResponse, { status: 201 });
+  }
+  const project = await projectService().create(input?.example);
   return Response.json({ project } satisfies ProjectResponse, { status: 201 });
 }

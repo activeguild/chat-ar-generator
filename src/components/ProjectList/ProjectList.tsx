@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createProject, fetchProjects } from '../../lib/api/projects';
-import type { ExampleId } from '../../lib/ar360/examples';
+import type { CreateRequest } from '../../lib/projects/requests';
 import type { ProjectSummary } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { ExamplePicker } from '../ExamplePicker/ExamplePicker';
@@ -43,13 +43,13 @@ export function ProjectList() {
 
   // 画面の再描画（ボタンの disabled）より先に 2 回目の押下が来ても、作るのは 1 件にする
   const inFlight = useRef(false);
-  const create = async (example?: ExampleId) => {
+  const create = async (from?: CreateRequest) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setCreating(true);
     setError(null);
     try {
-      const project = await createProject(example);
+      const project = await createProject(from);
       router.push(`/projects/${project.id}`);
     } catch (cause) {
       console.error(cause);
@@ -69,7 +69,7 @@ export function ProjectList() {
           {error}
         </p>
       )}
-      <ExamplePicker disabled={creating} onPick={(id) => void create(id)} />
+      <ExamplePicker disabled={creating} onPick={(example) => void create({ example })} />
       {projects === null && !listFailed && <p className={styles.message}>読み込み中…</p>}
       {projects?.length === 0 && <p className={styles.message}>まだプロジェクトはありません</p>}
       {projects !== null && projects.length > 0 && (
@@ -90,16 +90,27 @@ export function ProjectList() {
                     {project.published ? '書き出し済み' : '書き出し前'}
                   </span>
                   {project.published && (
-                    // 一覧を残したまま見せられるよう、別のタブで開く
-                    <a
-                      href={`/ar/${project.id}/`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${project.title ?? '無題'}の AR ページを開く`}
-                      className={styles.open}
-                    >
-                      AR ページを開く
-                    </a>
+                    <>
+                      {/* 一覧を残したまま見せられるよう、別のタブで開く */}
+                      <a
+                        href={`/ar/${project.id}/`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${project.title ?? '無題'}の AR ページを開く`}
+                        className={styles.open}
+                      >
+                        AR ページを開く
+                      </a>
+                      <button
+                        type="button"
+                        className={styles.copy}
+                        disabled={creating}
+                        onClick={() => void create({ copyFrom: project.id })}
+                        aria-label={`${project.title ?? '無題'}を元に新しい AR を作る`}
+                      >
+                        これを元に作る
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

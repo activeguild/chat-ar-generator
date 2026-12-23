@@ -27,7 +27,7 @@ import {
 import { editMessage, restoreMessage, unheardEdit } from './edit';
 import { READ_FIRST } from './lpNotice';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { exampleMessage } from './start';
+import { copyBubble, copyMessage, exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -375,6 +375,18 @@ describe('runClaudeCodeTurn', () => {
     expect(calls[0]?.prompt).toBe(exampleMessage(example, 1));
     expect(result.retryPrompt).toBe(exampleMessage(example, 1));
     expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できています' }]);
+  });
+
+  it('前に作った AR を元に始めたプロジェクトでも、開始の文と、届かなかったときに前に付ける文を送る', async () => {
+    const config = exampleConfig('aquarium');
+    const timeline = [{ kind: 'user' as const, text: copyBubble(config.title) }];
+    const copied = project({ config, publishedVersion: 1, timeline });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('できています'), success));
+    await runClaudeCodeTurn(copied, { kind: 'start' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(copyMessage(config, 1));
+    const input = { kind: 'text', text: '店名を変えて' } as const;
+    await runClaudeCodeTurn({ ...copied, sessionId: 's1' }, input, deps(sdk));
+    expect(calls[1]?.prompt).toBe(`${copyMessage(config, 1)}\n\n店名を変えて`);
   });
 
   it('会話を始め、組み込みの道具と設定ファイルを使わせずに Claude Code を呼ぶ', async () => {
