@@ -325,6 +325,11 @@ body.pano video {
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
   text-align: center;
 }
+/* 撮った写真の「保存・共有」「閉じる」は下にある。隠すと、開き直すしかなくなり写真が消える */
+.photo-open .context-lost {
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  bottom: auto;
+}
 .context-lost p {
   margin: 0 0 10px;
   font-size: 0.9rem;

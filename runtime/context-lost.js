@@ -3,8 +3,7 @@ const WAIT_MS = 3000;
 /**
  * 3D の描画がブラウザに打ち切られ、戻らないときに、理由と「開き直す」を出す（docs/specs/ar-context-lost.md）。
  * 戻すかどうかを決めるのはブラウザで、戻ったときの作り直しは three.js が行う。
- * 返したもの: watch(canvas, { heals })（heals が false の canvas は、描画が戻っても絵が元どおりにならない）、
- * lost()（いま描けない canvas があるか）
+ * 返したもの: watch(canvas, { heals })（heals が false の canvas は、描画が戻っても絵が元どおりにならない）
  */
 export function createContextGuard({ reload = () => window.location.reload() } = {}) {
   const lost = new Set();
@@ -51,6 +50,5 @@ export function createContextGuard({ reload = () => window.location.reload() } =
         update();
       });
     },
-    lost: () => lost.size > 0,
   };
 }

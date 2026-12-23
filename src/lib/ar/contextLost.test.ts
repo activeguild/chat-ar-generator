@@ -14,10 +14,9 @@ const turn = (next: DocumentVisibilityState) => {
 };
 
 function guard() {
-  const made = createContextGuard({ reload });
-  made.watch(gl);
-  made.watch(xr, { heals: false });
-  return made;
+  const { watch } = createContextGuard({ reload });
+  watch(gl);
+  watch(xr, { heals: false });
 }
 
 beforeEach(() => {
@@ -35,10 +34,8 @@ afterEach(() => {
 
 describe('3D の描画が打ち切られたときの案内（ar-context-lost.md）', () => {
   it('3 秒たっても戻らなければ、理由と「開き直す」を出す', () => {
-    const { lost } = guard();
-    expect(lost()).toBe(false);
+    guard();
     lose();
-    expect(lost()).toBe(true);
     vi.advanceTimersByTime(2999);
     expect(boxes()).toHaveLength(0);
     vi.advanceTimersByTime(1);
@@ -55,11 +52,10 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
   });
 
   it('3 秒より前に戻れば何も出さない', () => {
-    const { lost } = guard();
+    guard();
     lose();
     vi.advanceTimersByTime(2999);
     restore();
-    expect(lost()).toBe(false);
     vi.advanceTimersByTime(10_000);
     expect(boxes()).toHaveLength(0);
   });
@@ -100,7 +96,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
   });
 
   it('続けて両方が打ち切られても 1 つだけ出し、カメラの映像が戻らない限り、3D が戻っても消さない', () => {
-    const { lost } = guard();
+    guard();
     lose();
     vi.advanceTimersByTime(1000);
     lose(xr);
@@ -110,7 +106,30 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     restore(xr);
     vi.advanceTimersByTime(10_000);
     expect(boxes()).toHaveLength(1);
-    expect(lost()).toBe(true);
+  });
+
+  it('カメラの映像だけが打ち切られたときも出し、出ている間に 3D が打ち切られても 1 つのまま', () => {
+    guard();
+    lose(xr);
+    vi.advanceTimersByTime(2999);
+    expect(boxes()).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(boxes()).toHaveLength(1);
+    lose();
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(1);
+  });
+
+  it('見えて 2 秒で隠すと、次に見えてから 3 秒を数え直す', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(2000);
+    turn('hidden');
+    turn('visible');
+    vi.advanceTimersByTime(2999);
+    expect(boxes()).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(boxes()).toHaveLength(1);
   });
 
   it('打ち切られていないときは、隠れて戻っても何も出さない', () => {

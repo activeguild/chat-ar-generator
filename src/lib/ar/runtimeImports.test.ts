@@ -74,6 +74,7 @@ describe('ランタイムが読むファイル', () => {
         'lp-share.js',
         'lp-start-button.js',
         'open-on-phone.js',
+        'part-appear.js',
         'part-info.js',
       ]),
     );

@@ -4,6 +4,7 @@ import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
 import { SCENE_IDS, sceneGuide } from '../ar360/scenes';
 import {
+  APPEAR_DESCRIPTION,
   APPEARS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
@@ -402,6 +403,20 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain('ふたは開いたままで、押したときに開く動きは無い');
   });
 
+  it('画像トラッキングの進め方に、部品の登場の仕方の選び方と、選べないことを含む（part-appear.md の R6）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.startsWith('- 部品の登場の仕方（appear）'),
+    );
+    for (const words of [
+      '絵本・物語・立体の看板は stand（寝た姿から起き上がる）',
+      'drop（手前から落ちてくる）',
+      'spin（回りながら現れる）',
+      'stand の部品を前後に近く並べるときは、手前（y の小さい）の部品から順に出す',
+      '速さ・弾む回数・消えるときの動きは選べない',
+    ])
+      expect(line).toContain(words);
+  });
+
   it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -541,6 +556,14 @@ describe('TOOLS', () => {
     expect(part?.properties.type?.enum).toEqual([...PART_TYPES]);
     expect(part?.properties.shape?.enum).toEqual([...OBJECT_SHAPES]);
     expect(part?.properties.appear?.enum).toEqual([...APPEARS]);
+    // part-appear.md の R6
+    expect(part?.properties.appear).toMatchObject({ description: APPEAR_DESCRIPTION });
+    for (const words of [
+      'stand（画像に寝た姿から、飛び出す絵本のように起き上がる。tilt が 30 以上の部品か shape で使う',
+      'drop（手前から画像の上へ落ちてきて、一度弾む',
+      'spin（画像の面と平行に 1 回転しながら大きくなる）',
+    ])
+      expect(APPEAR_DESCRIPTION).toContain(words);
     expect(part?.required).toEqual(['type', 'x', 'y', 'z', 'size', 'tilt', 'appear']);
     // URL を作らせない（R7）
     expect(part?.description).toContain(

@@ -54,6 +54,9 @@ const APPEAR_NAMES: Record<(typeof APPEARS)[number], string> = {
   instant: 'すぐ出る',
   fade: 'ふわっと出る',
   pop: '飛び出す',
+  stand: '起き上がる',
+  drop: '手前から落ちてくる',
+  spin: '回りながら現れる',
 };
 
 const CHARACTER_MEDIA = [
