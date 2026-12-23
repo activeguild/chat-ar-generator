@@ -29,20 +29,25 @@ function dropHeight(p) {
   return DROP_HEIGHT * DROP_HOP * 4 * hop * (1 - hop);
 }
 
-/** 寝た姿から、下の端を軸に起こす。立体は厚みの半分が画像に沈むので、中心の高さを保って回す */
+/**
+ * 寝た姿から起こす。板は下の端を軸にする。立体は、下の端を軸にすると厚みの半分が画像に沈むので、中心を軸に回し、
+ * 中心の高さを「寝て画像に載った高さ」から「立った高さ」へ動かす（球のように、立った姿のほうが低い物は動かさない）
+ */
 function standPose(p, { angle, height = 0, solid }) {
   const lean = -angle * (1 - easeOutBack(p));
-  const hinge = solid ? 0 : (-height / 2) * Math.cos(angle);
-  const keep = solid ? (height / 2) * (1 - Math.cos(lean)) : 0;
-  return {
-    lean,
-    y: hinge * (1 - Math.cos(lean)),
-    z: keep - hinge * Math.sin(lean),
-  };
+  const lying = 1 - Math.cos(lean);
+  if (solid) {
+    const { center, halfDepth } = solid;
+    const now = center - Math.max(0, center - halfDepth) * lying;
+    return { lean, y: center * Math.sin(lean), z: now - center * Math.cos(lean) };
+  }
+  const hinge = (-height / 2) * Math.cos(angle);
+  return { lean, y: hinge * lying, z: -hinge * Math.sin(lean) };
 }
 
 /**
- * 出てから seconds 秒の姿。angle は登場し終えたときに起きている角度（ラジアン）、height は部品の高さ、solid は立体か。
+ * 出てから seconds 秒の姿。angle は登場し終えたときに起きている角度（ラジアン）、height は板の高さ。
+ * 立体は solid に、立った姿の中心の高さ（center）と厚みの半分（halfDepth）を渡す（板は null）。
  * opacity 濃さ / scale 大きさの倍率 / raise 設定した浮きに掛ける割合 / turn 画像の法線まわりの向き /
  * lean 画像の横の辺まわりの向き / y・z 置いた所からのずれ
  */

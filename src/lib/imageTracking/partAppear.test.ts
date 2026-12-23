@@ -3,16 +3,17 @@ import { appearPose, appearSeconds } from '../../../runtime/part-appear.js';
 
 const RIGHT = Math.PI / 2;
 const REST = { opacity: 1, scale: 1, raise: 1, turn: 0, lean: 0, y: 0, z: 0 };
-const board = { angle: RIGHT, height: 0.4, solid: false };
-const flat = { angle: 0, height: 0.4, solid: false };
-const solid = { angle: RIGHT, height: 0.4, solid: true };
+const board = { angle: RIGHT, height: 0.4, solid: null };
+const flat = { angle: 0, height: 0.4, solid: null };
+/** 立体。平たいハートは厚みが薄く、球は立った姿の中心（0.1）より厚みの半分（0.2）が大きい */
+const heart = { angle: RIGHT, height: 0.4, solid: { center: 0.1, halfDepth: 0.03 } };
+const ball = { angle: RIGHT, height: 0.4, solid: { center: 0.1, halfDepth: 0.2 } };
 
-type Place = typeof board;
 /** 部品の下の端・中心・上の端が、登場の途中でどこにあるか（y は画像の上、z は画像から手前） */
-function points(seconds: number, place: Place) {
+function points(seconds: number, place: typeof board) {
   const { lean, y, z } = appearPose('stand', seconds, place);
   const half = place.height / 2;
-  const lift = place.solid ? half : half * Math.sin(place.angle);
+  const lift = half * Math.sin(place.angle);
   return [-1, 0, 1].map((edge) => {
     const at = [
       edge * half * Math.cos(place.angle),
@@ -23,6 +24,12 @@ function points(seconds: number, place: Place) {
       z: z + at[0] * Math.sin(lean) + at[1] * Math.cos(lean),
     };
   });
+}
+/** 立体の中心が、登場の途中でどこにあるか */
+function centerOf(seconds: number, place: typeof heart) {
+  const { lean, y, z } = appearPose('stand', seconds, place);
+  const { center } = place.solid;
+  return { y: y - center * Math.sin(lean), z: z + center * Math.cos(lean) };
 }
 const seconds = (appear: string, from = 0) =>
   Array.from({ length: 91 }, (_, i) => from + (i / 90) * (appearSeconds(appear) - from));
@@ -42,7 +49,7 @@ describe('登場の長さ（part-appear.md の R3）', () => {
   it.each(['instant', 'fade', 'pop', 'stand', 'drop', 'spin'])(
     '%s は、終わった後ちょうど設定した姿になる',
     (appear) => {
-      for (const place of [board, flat, solid]) {
+      for (const place of [board, flat, heart, ball]) {
         expect(appearPose(appear, appearSeconds(appear), place)).toEqual(REST);
         expect(appearPose(appear, Number.POSITIVE_INFINITY, place)).toEqual(REST);
       }
@@ -98,8 +105,22 @@ describe('起き上がる（R1）', () => {
     expect(Math.max(...leans)).toBeLessThan(Math.PI / 12);
   });
 
-  it('3D の形は、寝ている間も中心の高さが変わらず、画像に沈まない', () => {
-    for (const s of seconds('stand')) expect(points(s, solid)[1]?.z).toBeCloseTo(0.2, 5);
+  it('平たい形は、画像に載って寝た姿から、その場で中心を軸に起きる', () => {
+    expect(appearPose('stand', 0, heart).lean).toBeCloseTo(-RIGHT, 5);
+    expect(centerOf(0, heart).z).toBeCloseTo(0.03, 5);
+    expect(centerOf(0.9, heart).z).toBeCloseTo(0.1, 5);
+    for (const s of seconds('stand')) {
+      expect(centerOf(s, heart).y).toBeCloseTo(0, 5);
+      expect(centerOf(s, heart).z).toBeGreaterThan(0.029);
+      expect(centerOf(s, heart).z).toBeLessThan(0.1001);
+    }
+  });
+
+  it('厚みのある形（球など）は、中心の高さを変えずに起きる（浮いた所から沈まない）', () => {
+    for (const s of seconds('stand')) {
+      expect(centerOf(s, ball).y).toBeCloseTo(0, 5);
+      expect(centerOf(s, ball).z).toBeCloseTo(0.1, 5);
+    }
   });
 
   it('画像に貼った板（傾き 0）は動かず、ふわっと出る', () => {

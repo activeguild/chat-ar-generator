@@ -282,12 +282,12 @@ export function startImageTracking(THREE, config) {
       entrance,
       tilt,
       body,
-      /** 立体か（寝かせられないので、傾きによらず立っている） */
-      solid: false,
+      /** 立体の中心の高さと厚みの半分（幅 1 の単位）。板は null */
+      solid: null,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
-      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる） */
-      put(object, height, solid = false) {
+      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法 */
+      put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
@@ -335,6 +335,8 @@ export function startImageTracking(THREE, config) {
     const tex = new THREE.VideoTexture(video);
     tex.colorSpace = THREE.SRGBColorSpace;
     const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    // 回りながら現れる間は裏も向く。表だけだと途中で消える
+    if (spec.appear === 'spin') material.side = THREE.DoubleSide;
     part.media = video;
     videoPart = part;
     if (spec.fitImage) {
@@ -394,11 +396,15 @@ export function startImageTracking(THREE, config) {
     );
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), material);
     for (const accent of addAccents(THREE, mesh, spec.color)) track(part, accent.material);
+    const box = new THREE.Box3().setFromObject(mesh);
     // 形は画像の面に立てて見せる（形の上は image フレームの z）
     const holder = new THREE.Group();
     holder.rotation.x = Math.PI / 2 - spec.tilt * DEG;
     holder.add(mesh);
-    place.put(holder, 1, true);
+    place.put(holder, 1, {
+      center: (box.max.y + box.min.y) / 2,
+      halfDepth: (box.max.z - box.min.z) / 2,
+    });
     if (spec.spin) {
       part.update = (dt) => {
         if (!reduceMotion) mesh.rotation.y += dt * 0.9;
@@ -1114,7 +1120,10 @@ void main() {
       const pose = appearPose(reduceMotion ? 'instant' : appear, shownFor, {
         angle: solid ? Math.PI / 2 : tilt.rotation.x,
         height: height === undefined ? undefined : height * body.scale.x,
-        solid,
+        solid: solid && {
+          center: tilt.position.z + solid.center * body.scale.x,
+          halfDepth: solid.halfDepth * body.scale.x,
+        },
       });
       holder.position.z = z * pose.raise;
       entrance.scale.setScalar(pose.scale);
