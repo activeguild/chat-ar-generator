@@ -1,3 +1,4 @@
+import { loadGuard } from '../ar/loadGuard';
 import {
   editorState,
   embedJson,
@@ -75,7 +76,7 @@ export function renderImageTrackingPage(
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
-<link rel="stylesheet" href="${code}ar360.css">
+${editor === undefined ? loadGuard(['three.module.js', 'image-tracking.js', 'ar360.css', 'image-tracking.css', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
 <link rel="stylesheet" href="${code}image-tracking.css">
 ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : importMap}</head>
 <body class="image-tracking">
@@ -95,7 +96,7 @@ ${at('bottom')}</div>
 
 ${renderLp(pageLp(lp, editor), IMAGE_TRACKING_HOW_TO, blurFile)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
-<script type="module">
+<script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';
 import { startImageTracking } from '${code}image-tracking.js';
 startImageTracking(THREE, JSON.parse(document.getElementById('ar-config').textContent));

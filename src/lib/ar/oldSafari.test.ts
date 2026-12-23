@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { transform } from 'esbuild';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadGuard } from './loadGuard';
 import { copyThree, SCRIPT_TARGET } from './oldSafari';
 
 let root: string;
@@ -117,5 +118,17 @@ describe('ランタイム（runtime/*.js）', () => {
       'tap-burst.js',
       'wake-lock.js',
     ]);
+  });
+});
+
+describe('読み込めないときの見張り（ar-load-trouble.md）', () => {
+  it('ES モジュールを知らないブラウザでも読める書き方（ES5）だけを使う', async () => {
+    const code = loadGuard(['ar360.js']).match(/<script>([\s\S]*)<\/script>/)?.[1] ?? '';
+    expect(code).toContain('fail()');
+    const [asIs, es5] = await Promise.all(
+      ['esnext', 'es5'].map((target) => transform(code, { target, charset: 'utf8' })),
+    );
+    // ES5 に無い書き方があると、変換で形が変わるか失敗する
+    expect(es5?.code).toBe(asIs?.code);
   });
 });

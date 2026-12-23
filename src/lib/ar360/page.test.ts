@@ -710,7 +710,8 @@ describe('renderAr360Page の読み込み', () => {
   it('埋め込んだ設定から script を閉じられない', () => {
     const html = renderAr360Page({ ...config, description: '</script><script>alert(1)</script>' });
     const doc = parse(html);
-    expect(doc.querySelectorAll('script')).toHaveLength(2);
+    // 読み込みの見張り・設定・プログラム
+    expect(doc.querySelectorAll('script')).toHaveLength(3);
     const json = doc.getElementById('ar-config')?.textContent ?? '';
     expect(JSON.parse(json).description).toBe('</script><script>alert(1)</script>');
   });
