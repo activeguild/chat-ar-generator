@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { type Lp, type LpBlock, MAX_FAQ } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
+import {
+  type HardToRead,
+  hardToRead,
+  LP_TEXT_OPACITY,
+  lpGrounds,
+} from '../../lib/ar360/readability';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import {
@@ -176,24 +182,40 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
             }}
           />
         )}
-        <ColorField
-          label="文字の色"
-          value={lp.textColor}
-          errors={errorsAt('lp.textColor')}
-          onChange={(textColor) => setLp({ textColor })}
-        />
+        <div>
+          <ColorField
+            label="文字の色"
+            value={lp.textColor}
+            errors={errorsAt('lp.textColor')}
+            onChange={(textColor) => setLp({ textColor })}
+          />
+          <ReadableHint
+            problem={hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY)}
+            text="文字"
+            ground="背景"
+            onFix={(textColor) => setLp({ textColor })}
+          />
+        </div>
         <ColorField
           label="ボタンの色"
           value={lp.buttonColor}
           errors={errorsAt('lp.buttonColor')}
           onChange={(buttonColor) => setLp({ buttonColor })}
         />
-        <ColorField
-          label="ボタンの文字の色"
-          value={lp.buttonTextColor}
-          errors={errorsAt('lp.buttonTextColor')}
-          onChange={(buttonTextColor) => setLp({ buttonTextColor })}
-        />
+        <div>
+          <ColorField
+            label="ボタンの文字の色"
+            value={lp.buttonTextColor}
+            errors={errorsAt('lp.buttonTextColor')}
+            onChange={(buttonTextColor) => setLp({ buttonTextColor })}
+          />
+          <ReadableHint
+            problem={hardToRead(lp.buttonTextColor, [lp.buttonColor])}
+            text="ボタンの文字"
+            ground="ボタン"
+            onFix={(buttonTextColor) => setLp({ buttonTextColor })}
+          />
+        </div>
         <SelectField
           label="書体"
           value={lp.font}
@@ -216,6 +238,38 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
         />
       </FieldGroup>
     </>
+  );
+}
+
+type HintProps = {
+  problem: HardToRead | null;
+  text: string;
+  ground: string;
+  onFix: (color: string) => void;
+};
+
+/** 読みにくい色の知らせと、直すボタン（docs/specs/editor-lp-readable.md） */
+function ReadableHint({ problem, text, ground, onFix }: HintProps) {
+  const fix = problem?.fix;
+  return (
+    // 出たことを読み上げるには、知らせが無い間も枠を置いておく必要がある
+    <div className={problem === null ? undefined : styles.hint} aria-live="polite">
+      {problem !== null && (
+        <p>
+          {text}と{ground}の明るさが近く、屋外のスマホなどで読みにくくなります
+        </p>
+      )}
+      {fix === null && (
+        <p>
+          この背景では、どの文字の色でも読みにくさが残ります。背景（グラデーションは上と下の両方）を、もっと明るい色か暗い色にしてください
+        </p>
+      )}
+      {fix && (
+        <Button variant="secondary" onClick={() => onFix(fix.color)}>
+          {text}を{fix.name}にする
+        </Button>
+      )}
+    </div>
   );
 }
 

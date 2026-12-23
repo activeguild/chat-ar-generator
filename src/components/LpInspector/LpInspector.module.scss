@@ -12,6 +12,22 @@
   font-size: rem($font-size-sm);
 }
 
+.hint {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  align-items: flex-start;
+  margin-top: rem($spacing-sm);
+  padding: rem($spacing-sm);
+  border-left: rem(3px) solid $color-error;
+  background: $color-gray-100;
+  font-size: rem($font-size-sm);
+
+  > p {
+    margin: 0;
+  }
+}
+
 .faq {
   display: flex;
   flex-direction: column;

@@ -513,6 +513,26 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('読みにくい色の知らせは確定を止めず、直した分は 1 回で前の色と知らせに戻る', async () => {
+    stubMatchMedia(true);
+    const wait = clock();
+    setup();
+    const textColor = () => screen.getByLabelText('文字の色');
+    const { color } = editConfig.lp.background as { color: string };
+    fireEvent.change(textColor(), { target: { value: color } });
+    const hint = '文字と背景の明るさが近く、屋外のスマホなどで読みにくくなります';
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();
+    wait(1001);
+    await userEvent.click(screen.getByRole('button', { name: '文字を濃い灰色にする' }));
+    expect(textColor()).toHaveValue('#222222');
+    expect(screen.queryByText(hint)).toBeNull();
+    await userEvent.click(undo());
+    expect(textColor()).toHaveValue(color);
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
   it('打ちかけの色の誤りは、配色を選ぶと消えて確定できる', async () => {
     stubMatchMedia(true);
     const [first, ...rest] = editConfig.objects;
