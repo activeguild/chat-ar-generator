@@ -230,6 +230,37 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(plainAt([])).toBe(false);
     });
 
+    it('押したボタンに当たったものを返す。同じ面の地や、透明な角に当たったものは返さない', () => {
+      const { infos, apple, star } = setup();
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+        drawImage: vi.fn(),
+        getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      } as never);
+      const image = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+      const corner = plain({ type: 'link' }, { map: { image } });
+      const press = (hits: Hit[], buttons: Hit[]) =>
+        infos.pressed({
+          hits,
+          parts: [apple.part, star.part, corner.part],
+          x: FAR[0],
+          y: FAR[1],
+          margin: 22,
+          isButton: (hit: Hit) => buttons.includes(hit),
+        }).button;
+      const ground = { object: star.mesh, distance: 1 };
+      const button = { object: star.mesh, distance: 1 + 1e-9 };
+      const far = { object: star.mesh, distance: 2 };
+      const clear = { object: corner.mesh, distance: 0.5, uv: { x: 0, y: 0 } };
+      expect(press([ground, button], [button])).toBe(button);
+      // 手前に説明の無い物があっても、閉じているときは後ろのボタンを押せる（いままでどおり）
+      expect(press([ground, far], [far])).toBe(far);
+      expect(press([clear, far], [clear, far])).toBe(far);
+      expect(press([clear], [clear])).toBeNull();
+      // 説明のある物が手前なら、後ろのボタンは押さない
+      expect(press([{ object: apple.mesh, distance: 1 }, far], [far])).toBeNull();
+      expect(press([], [])).toBeNull();
+    });
+
     it('画像全体に重ねた動画は地とみなし、説明のある物を隠さない', () => {
       const { apple, video, press, besideMark } = setup();
       const back = { object: video.mesh, distance: 1 };

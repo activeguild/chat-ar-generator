@@ -249,16 +249,24 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     });
   });
 
-  it('同じ見た目の部品を、隣の場所までまとめてずらしたときは、動いたほうを決めずに知らせる', () => {
-    expect(
-      keepPartInfo(
-        [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
-        [heart({ x: 1 }), heart({ x: 2 })],
-      ),
-    ).toEqual({
-      parts: [heart({ x: 1, info: pear }), heart({ x: 2 })],
-      notice: KEPT('なし') + LOST('りんご'),
+  it('同じ見た目の部品を、隣の場所までまとめてずらしたときは、重なった場所の説明も付けずに知らせる', () => {
+    const cherry = { heading: 'さくらんぼ', text: '' };
+    const before = [
+      heart({ x: 0, info: apple }),
+      heart({ x: 0.5, info: pear }),
+      heart({ x: 1, info: cherry }),
+    ];
+    const next = [heart({ x: 0.5 }), heart({ x: 1 }), heart({ x: 1.5 })];
+    expect(keepPartInfo(before, next)).toEqual({
+      parts: next,
+      notice: LOST('りんご・なし・さくらんぼ'),
     });
+    // 消しただけ・足しただけなら、残りはそのまま
+    expect(keepPartInfo(before, [heart({ x: 0.5 }), heart({ x: 1 })]).parts).toEqual(
+      before.slice(1),
+    );
+    const added = [heart({ x: -1 }), heart({ x: 0 }), heart({ x: 0.5 }), heart({ x: 1 })];
+    expect(keepPartInfo(before, added).parts).toEqual([heart({ x: -1 }), ...before]);
   });
 
   it('前の場所に別の中身の部品が来ても、元の中身の部品が残っていれば、そこには付けない', () => {
@@ -278,8 +286,8 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
         [heart({ x: 1 }), heart({ x: 2 })],
       ),
     ).toEqual({
-      parts: [heart({ x: 1, info: pear }), heart({ x: 2 })],
-      notice: KEPT('なし') + LOST('りんご・さくらんぼ'),
+      parts: [heart({ x: 1 }), heart({ x: 2 })],
+      notice: LOST('りんご・なし・さくらんぼ'),
     });
   });
 

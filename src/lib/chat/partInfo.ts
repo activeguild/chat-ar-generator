@@ -45,13 +45,18 @@ function surePairs(before: Explained[], after: Explained[]): Map<Explained, Expl
     list.filter((other) => sameContent(other, part));
   for (const a of changed) {
     const [b, ...others] = alike(rest, a);
-    if (!b || others.length > 0 || alike(changed, a).length > 1) continue;
-    // 並びがずれていたら、隣の場所までまとめてずらしたのかもしれない
+    if (!b) continue;
+    // 並びがずれていたら、隣の場所までまとめてずらしたのかもしれない。変わっていないように見える物も決められない
+    const olds = alike(before, a);
     const news = alike(after, a);
-    const steady = alike(before, a).every((old, i) => old === a || pairs.get(old) === news[i]);
+    if (olds.some((old, i) => pairs.has(old) && pairs.get(old) !== news[i])) {
+      for (const old of olds) pairs.delete(old);
+      continue;
+    }
+    if (others.length > 0 || alike(changed, a).length > 1) continue;
     // 形は同じ物がいくつも使われるので、場所も色も違えば、消して別の物を足したとみなす
     const related = a.type !== 'shape' || placeOf(a) === placeOf(b) || colorOf(a) === colorOf(b);
-    if (steady && related) pair(a, b);
+    if (related) pair(a, b);
   }
   return pairs;
 }
