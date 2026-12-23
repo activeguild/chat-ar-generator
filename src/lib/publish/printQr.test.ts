@@ -110,16 +110,26 @@ describe('createPrintQr', () => {
     },
   );
 
-  it('SVG は同じマスの数で、白地と黒を持つ', async () => {
+  it('SVG は塗りの四角だけで描き、マスの並びと余白が QR コードと同じ', async () => {
     const url = 'https://example.com/ar/';
     const { svg } = await createPrintQr(url);
-    const modules = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules.size + 8;
+    const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' });
+    const size = modules.size + 8;
     expect(svg).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
     const markup = decodeURIComponent(svg.slice(svg.indexOf(',') + 1));
-    expect(markup).toContain(`viewBox="0 0 ${modules} ${modules}"`);
-    expect(markup).toContain('width="1200" height="1200"');
-    expect(markup).toContain('fill="#ffffff"');
-    expect(markup).toContain('stroke="#000000"');
+    expect(markup).toContain(`width="1200" height="1200" viewBox="0 0 ${size} ${size}"`);
+    expect(markup).toContain(`<path fill="#ffffff" d="M0 0h${size}v${size}H0z"/>`);
+    // 線で描くと、線の太さを保って拡大するソフトで縞になる
+    expect(markup).not.toContain('stroke');
+
+    const dark = markup.slice(markup.indexOf('fill="#000000"'));
+    const drawn = new Uint8Array(modules.size * modules.size);
+    for (const [, x, y, run, back] of dark.matchAll(/M(\d+) (\d+)h(\d+)v1h-(\d+)z/g)) {
+      expect(back).toBe(run);
+      const start = (Number(y) - 4) * modules.size + Number(x) - 4;
+      drawn.fill(1, start, start + Number(run));
+    }
+    expect([...drawn]).toEqual([...modules.data]);
   });
 
   it('QR コードに入らない長さは失敗を呼び出し元へ伝える', async () => {

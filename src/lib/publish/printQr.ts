@@ -50,14 +50,36 @@ export function parsePublicUrl(input: string): PublicUrl {
 /** 印刷用の QR コード。どちらも、そのまま保存できる data URL */
 export type PrintQrImages = { png: string; svg: string };
 
+/** 横に続く黒いマスを 1 つの四角にまとめた path */
+function darkCells({ size, data }: QRCode.BitMatrix): string {
+  let path = '';
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const start = x;
+      while (x < size && data[y * size + x]) x += 1;
+      const run = x - start;
+      if (run > 0) path += `M${start + QUIET_ZONE} ${y + QUIET_ZONE}h${run}v1h-${run}z`;
+    }
+  }
+  return path;
+}
+
+// qrcode の SVG はマスを線（stroke）で描く。線の太さを保ったまま拡大するデザインソフトで縞になるので、塗りの四角で作る
+function toSvg(modules: QRCode.BitMatrix): string {
+  const size = modules.size + QUIET_ZONE * 2;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${MIN_PNG_SIZE}" height="${MIN_PNG_SIZE}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">`,
+    `<path fill="#ffffff" d="M0 0h${size}v${size}H0z"/>`,
+    `<path fill="#000000" d="${darkCells(modules)}"/>`,
+    '</svg>',
+  ].join('');
+}
+
 export async function createPrintQr(url: string): Promise<PrintQrImages> {
   const options = { errorCorrectionLevel: 'M', margin: QUIET_ZONE } as const;
-  const modules = QRCode.create(url, options).modules.size + QUIET_ZONE * 2;
+  const { modules } = QRCode.create(url, options);
   // width で指定すると 1 マスが整数の px にならず、マスの幅がそろわない
-  const scale = Math.ceil(MIN_PNG_SIZE / modules);
-  const [png, svg] = await Promise.all([
-    QRCode.toDataURL(url, { ...options, scale }),
-    QRCode.toString(url, { ...options, type: 'svg', width: MIN_PNG_SIZE }),
-  ]);
-  return { png, svg: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` };
+  const scale = Math.ceil(MIN_PNG_SIZE / (modules.size + QUIET_ZONE * 2));
+  const png = await QRCode.toDataURL(url, { ...options, scale });
+  return { png, svg: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toSvg(modules))}` };
 }

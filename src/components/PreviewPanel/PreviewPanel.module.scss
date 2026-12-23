@@ -5,6 +5,10 @@
   flex-direction: column;
   gap: rem($spacing-md);
   min-height: 0;
+  // 下の欄を開いて窓に収まらないときは、この中で動かす。端の部品のフォーカスの枠が切れないよう、余白の分だけ外へ広げる
+  margin: rem(-$spacing-xs);
+  padding: rem($spacing-xs);
+  overflow-y: auto;
 }
 
 .placeholder {
@@ -166,9 +170,9 @@
 
 .frames {
   display: flex;
+  // min-height: 0 にすると、低い窓で iframe（320px 以上）がはみ出して下のボタンに重なる
   flex: 1;
   gap: rem($spacing-md);
-  min-height: 0;
 }
 
 // 狭い画面で左右に並べると 1 つ 165px ほどになり、見出しが切れて部品が重なるので縦に並べる
