@@ -145,7 +145,8 @@ describe('SKY_SETS', () => {
 
 describe('applySkySet', () => {
   it('空・星・太陽・山・地面をまとめて変え、方角は変えず、無い雲・海・街並みは足さない', () => {
-    expect(applySkySet({ ...DEFAULT_SKY, celestialAzimuth: 120 }, sunset)).toEqual({
+    // toEqual は、値が undefined の項目が増えても通ってしまう
+    expect(applySkySet({ ...DEFAULT_SKY, celestialAzimuth: 120 }, sunset)).toStrictEqual({
       type: 'procedural',
       sky: { top: '#3B3F86', middle: '#E0697A', horizon: '#FFB35C' },
       stars: 0,
@@ -181,13 +182,30 @@ describe('applySkySet', () => {
   });
 
   it('途中まで打った色や空にした星の数も、セットの値に置き換わる', () => {
-    const typing = { ...DEFAULT_SKY, ground: '#FF', stars: Number.NaN };
-    expect(applySkySet(typing, sunset)).toMatchObject({ ground: '#5A3B4C', stars: 0 });
+    const typing = {
+      ...full,
+      ground: '#FF',
+      stars: Number.NaN,
+      clouds: { amount: 'few', color: '#FF' },
+      water: { type: 'sea', color: '#FF', waveColor: '#FF' },
+      skyline: { type: 'city', color: '#FF', windowColor: '#FF' },
+    } as const;
+    expect(applySkySet(typing, setOf('晴れ'))).toMatchObject({
+      ground: '#8CBF6E',
+      stars: 0,
+      clouds: { amount: 'few', color: '#FFFFFF' },
+      water: { type: 'sea', color: '#1C78B5', waveColor: '#D8F3FB' },
+      skyline: { type: 'city', color: '#8CA0B8', windowColor: '#E3F2FA' },
+    });
   });
 
   it('小文字で書かれた同じセットを選び直しても、背景は変わらない', () => {
     const applied = applySkySet(full, sunset);
-    const lower = { ...applied, ground: applied.ground.toLowerCase() };
+    const lower: typeof applied = JSON.parse(
+      JSON.stringify(applied).replace(/#[0-9A-F]{6}/g, (c) => c.toLowerCase()),
+    );
+    expect(lower).not.toEqual(applied);
+    expect(usesSkySet(lower, sunset)).toBe(true);
     expect(applySkySet(lower, sunset)).toBe(lower);
   });
 });

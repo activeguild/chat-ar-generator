@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { applySkySet, SKY_SETS, type SkySet, usesSkySet } from '../../lib/ar360/skySets';
 import styles from './SkySetPicker.module.scss';
@@ -17,9 +18,13 @@ const scenery = ({ sky, ground }: SkySet) =>
 
 /** 空のセットを選んで、自動生成の背景の時間帯や天気をまとめて変える（docs/specs/editor-sky-set.md） */
 export function SkySetPicker({ background, blursIntoLp, onChange }: Props) {
+  const titleId = useId();
   return (
     <>
-      <ul className={styles.list} aria-label="空のセット">
+      <p id={titleId} className={styles.title}>
+        空のセット
+      </p>
+      <ul className={styles.list} aria-labelledby={titleId}>
         {SKY_SETS.map((set) => (
           <li key={set.name}>
             <button

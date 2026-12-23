@@ -347,6 +347,29 @@ describe('SceneInspector', () => {
     expect(within(group).queryByRole('button', { name: '夕焼け' })).toBeNull();
   });
 
+  it('空のセット: 画像を選ぶのを待つ間は出さず、自動に戻すとまた出る', async () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    render(<Harness initial={sky} uploads={[]} original={null} start={section('background')} />);
+    const kind = within(screen.getByRole('group', { name: '背景' })).getByLabelText('背景');
+    const sets = () => screen.queryByRole('list', { name: '空のセット' });
+    await userEvent.selectOptions(kind, 'image');
+    expect(latest.background).toEqual(DEFAULT_SKY);
+    expect(sets()).toBeNull();
+    await userEvent.selectOptions(kind, 'procedural');
+    expect(sets()).toBeInTheDocument();
+  });
+
+  it('空のセット: 画像の背景から初めて自動に切り替えると、「月夜」が選んだ見た目になる', async () => {
+    render(<Harness start={section('background')} />);
+    const group = screen.getByRole('group', { name: '背景' });
+    await userEvent.selectOptions(within(group).getByLabelText('背景'), 'procedural');
+    expect(
+      within(group)
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent),
+    ).toEqual(['月夜']);
+  });
+
   it('空のセット: LP に 360 度背景をぼかして敷いているときだけ、LP も変わると書く', () => {
     const sky = { ...editConfig, background: DEFAULT_SKY };
     const { unmount } = render(<Harness initial={sky} start={section('background')} />);
