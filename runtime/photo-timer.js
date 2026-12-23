@@ -7,27 +7,22 @@ function ignoreHeldEnter(e) {
   if (e.repeat && e.key === 'Enter') e.preventDefault();
 }
 
-/** 写真のプレビューが開いてからこの時間（ms）に届いた操作は、開く前の画面へのものとみなす */
-const STRAY_CLICK = 600;
+/** 写真のプレビューが開いてからこの時間（ms）は、保存・閉じるを操作できなくする */
+const HOLD = 600;
 
 /**
- * タイマーでは操作の途中に写真のプレビューが開くので、指の下に出た「閉じる」で写真を失わないように、直後の操作を捨てる。
- * 返す関数を、開いたときに呼ぶ
+ * row = プレビューのボタンの列。返す関数を、プレビューを開いたときに呼ぶ。
+ * タイマーでは操作の途中に開くので、指の下に出た「閉じる」で写真を失わないようにする。クリックの時刻で見分けると、
+ * 遅く離した指・読み上げソフトの操作を取り違えるので、列ごと inert にして押し始めから受け付けない
  */
-export function guardPhotoView(view) {
-  let openedAt = 0;
-  view.addEventListener(
-    'click',
-    (e) => {
-      if (e.timeStamp - openedAt >= STRAY_CLICK) return;
-      e.preventDefault();
-      e.stopPropagation();
-    },
-    true,
-  );
-  view.addEventListener('keydown', ignoreHeldEnter);
+export function bindPhotoButtons(row, onReady) {
+  row.addEventListener('keydown', ignoreHeldEnter);
   return () => {
-    openedAt = performance.now();
+    row.inert = true;
+    setTimeout(() => {
+      row.inert = false;
+      onReady();
+    }, HOLD);
   };
 }
 

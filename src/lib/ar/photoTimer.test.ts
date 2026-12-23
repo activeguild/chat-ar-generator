@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindPhotoTimer, guardPhotoView } from '../../../runtime/photo-timer.js';
+import { bindPhotoButtons, bindPhotoTimer } from '../../../runtime/photo-timer.js';
 
 let shoot: ReturnType<typeof vi.fn<() => void>>;
 let busy: boolean;
@@ -174,39 +174,35 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
   });
 });
 
-describe('guardPhotoView（写真のプレビューが開いた直後の操作。photo-timer.md の決定 7）', () => {
-  let opened: () => void;
-  let closed: ReturnType<typeof vi.fn<() => void>>;
+describe('bindPhotoButtons（写真のプレビューが開いた直後の操作。photo-timer.md の決定 7）', () => {
+  let hold: () => void;
+  let ready: ReturnType<typeof vi.fn<() => void>>;
 
   beforeEach(() => {
-    document.body.innerHTML = '<div id="photoView"><button id="photoClose">閉じる</button></div>';
-    opened = guardPhotoView(get('photoView'));
-    closed = vi.fn();
-    get('photoClose').addEventListener('click', closed);
+    document.body.innerHTML = '<div id="row"><button id="photoClose">閉じる</button></div>';
+    ready = vi.fn();
+    hold = bindPhotoButtons(get('row'), ready);
   });
 
-  function clickAt(at: number) {
-    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'timeStamp', { value: at });
-    get('photoClose').dispatchEvent(event);
-  }
-
-  it('開いてから 0.6 秒までに届いたクリックだけを捨てる', () => {
-    opened();
-    const at = performance.now();
-    clickAt(at);
-    clickAt(at + 599);
-    expect(closed).not.toHaveBeenCalled();
-    clickAt(at + 600);
-    expect(closed).toHaveBeenCalledTimes(1);
+  it('開いてから 0.6 秒はボタンを操作できなくし、過ぎたら戻して知らせる', () => {
+    hold();
+    vi.advanceTimersByTime(599);
+    expect(get('row').inert).toBe(true);
+    expect(ready).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(get('row').inert).toBe(false);
+    expect(ready).toHaveBeenCalledTimes(1);
   });
 
-  it('続けて撮ると、開き直した時刻から数える', () => {
-    opened();
+  it('続けて撮ったときも、開くたびに 0.6 秒止める', () => {
+    hold();
     vi.advanceTimersByTime(5000);
-    opened();
-    clickAt(performance.now() + 599);
-    expect(closed).not.toHaveBeenCalled();
+    hold();
+    vi.advanceTimersByTime(599);
+    expect(get('row').inert).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(get('row').inert).toBe(false);
+    expect(ready).toHaveBeenCalledTimes(2);
   });
 
   it('Enter を押したままにして届くくり返しは、ボタンに渡さない', () => {
