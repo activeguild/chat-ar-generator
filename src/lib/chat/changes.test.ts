@@ -141,6 +141,14 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(manual, moved)).toEqual(['物の場所（1 個）']);
   });
 
+  it('「個別に指定」との間で並べ方を変え、物を書く順番も変えたら、「並べ方」だけを出す', () => {
+    const [first, ...rest] = base.objects as [Ar360Config['objects'][number]];
+    const objects = [...rest, first].map((o, i) => ({ ...o, azimuth: i * 10, distance: 3 }));
+    const manual: Ar360Config = { ...base, layout: { type: 'manual' }, objects };
+    expect(changeSummary(base, manual)).toEqual(['並べ方']);
+    expect(changeSummary(manual, base)).toEqual(['並べ方']);
+  });
+
   it('「個別に指定」で物を 1 つ入れ替えたら、触っていない物は数えない', () => {
     const at = (azimuth: number) => ({ azimuth, distance: 3, color: '#FFFFFF', label: '' });
     const box = { shape: 'box' as const, ...at(0) };

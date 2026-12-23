@@ -297,8 +297,8 @@ export function changeSummary(before: ArConfig, after: ArConfig): string[] {
         OBJECT_NAMES,
         objectFields(from, comparesPlace),
         objectFields(to, comparesPlace),
-        // 「個別に指定」のほかは、並び順で場所が決まる
-        from.layout.type === 'manual' && to.layout.type === 'manual' ? 'none' : 'place',
+        // 「個別に指定」のほかは、並び順で場所が決まる。片方だけなら、場所の違いは「並べ方」で伝わる
+        [from, to].some(({ layout }) => layout.type === 'manual') ? 'none' : 'place',
       );
     }
     const section = SECTION_NAMES[key];
