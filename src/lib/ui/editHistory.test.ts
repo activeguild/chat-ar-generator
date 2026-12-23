@@ -9,6 +9,7 @@ import {
   moveObject,
   placeObjectAt,
   removeObject,
+  reorderObject,
   setLayoutType,
   transformObject,
 } from '../ar360/editing';
@@ -152,6 +153,26 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(chosen, image() as typeof itConfig)).toBeNull();
     // 種類の違う設定（編集の中では起きない）
     expect(changePlace(itConfig, editConfig)).toBeNull();
+  });
+
+  it('オブジェクトの並べ替えは、色や場所だけが違う 2 つを入れ替えてもまとめない（null）', () => {
+    const box = { shape: 'box', color: '#111111', label: '' } as const;
+    const swap = (first: object, second: object, layout: Ar360Config['layout']) => {
+      const config: Ar360Config = {
+        ...editConfig,
+        layout,
+        objects: [
+          { ...box, ...first },
+          { ...box, ...second },
+        ],
+      };
+      return changePlace(config, reorderObject(config, 0, 1));
+    };
+    expect(swap({}, { color: '#222222' }, { type: 'ring', distance: 6 })).toBeNull();
+    expect(
+      swap({ azimuth: 0, distance: 5 }, { azimuth: 90, distance: 5 }, { type: 'manual' }),
+    ).toBeNull();
+    expect(swap({}, { scale: 2 }, { type: 'ring', distance: 6 })).toBeNull();
   });
 
   it('何も変わっていなければ null', () => {

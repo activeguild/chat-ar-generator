@@ -126,6 +126,18 @@ export function removeObject(config: Ar360Config, index: number): Ar360Config {
   return { ...config, objects: config.objects.filter((_, i) => i !== index) };
 }
 
+/**
+ * オブジェクトの順番を変える（docs/specs/editor-object-order.md）。並べ方は変えないので、
+ * 型の並べ方では新しい順番で並び直し、「個別に指定」では置いた場所のまま番号だけが変わる
+ */
+export function reorderObject(config: Ar360Config, from: number, to: number): Ar360Config {
+  const objects = [...config.objects];
+  const [moved] = objects.splice(from, 1);
+  if (moved === undefined || to < 0 || to > objects.length) return config;
+  objects.splice(to, 0, moved);
+  return { ...config, objects };
+}
+
 /** 大きさ 1 倍の物が、隣と空ける間隔（m）。ラベル（幅 1.3 m）どうしが重ならない幅 */
 const OBJECT_GAP = 1.5;
 /** 方角を 0.1 度に丸めた分だけ近くなった物も、間隔が空いているとみなす（m） */
