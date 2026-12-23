@@ -120,6 +120,20 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(manual, { ...manual, objects })).toEqual(['物の数（4 個 → 5 個）']);
   });
 
+  it('同じ物が交互に並ぶとき、先頭を足す・消すだけなら「物の順番」は出さない', () => {
+    const star = { shape: 'star' as const, color: '#FFFFFF', label: '' };
+    const heart = { shape: 'heart' as const, color: '#FFFFFF', label: '' };
+    const ring = (...objects: Ar360Config['objects']): Ar360Config => ({ ...base, objects });
+    const four = ring(star, heart, star, heart);
+    const three = ring(heart, star, heart);
+    expect(changeSummary(four, three)).toEqual(['物の数（4 個 → 3 個）']);
+    expect(changeSummary(three, four)).toEqual(['物の数（3 個 → 4 個）']);
+    expect(changeSummary(four, ring(star, star, heart, heart, heart))).toEqual([
+      '物の数（4 個 → 5 個）',
+      '物の順番',
+    ]);
+  });
+
   it('同じ物が 2 つあるとき、1 つだけ残っても 2 つとも残ったとは数えない', () => {
     const [a, b] = base.objects as [Ar360Config['objects'][number], Ar360Config['objects'][number]];
     expect(changeSummary({ ...base, objects: [a, a] }, { ...base, objects: [a, b, b] })).toEqual([
@@ -432,6 +446,9 @@ describe('changeSummary（画像トラッキング）', () => {
     expect(changeSummary(parts(text, card), parts(card, text, narration))).toEqual([
       '部品の数（2 個 → 3 個）',
       '部品の順番',
+    ]);
+    expect(changeSummary(parts(card, text), parts(text, card, text))).toEqual([
+      '部品の数（2 個 → 3 個）',
     ]);
     // 奥行きが違えば手前のものが前に出たまま。声は画面に出ない
     const front = { ...text, z: 0.5 };

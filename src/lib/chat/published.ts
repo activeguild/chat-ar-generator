@@ -2,7 +2,7 @@ import type { ArConfig } from '../ar/config';
 import type { ProjectData, TimelineItem } from '../projects/types';
 import { changeSummary } from './changes';
 
-/** Claude が何も言わずに書き出し直した回に出す文 */
+/** Claude が何も言わずに書き出した回に出す文 */
 const UPDATED = 'プレビューを更新しました';
 
 /**
@@ -20,11 +20,11 @@ export function markPublished(
       return timeline.with(index, { ...item, published: true, ...(changes && { changes }) });
     }
   }
-  // 発言が無いと、変わった所を出す先が無い。伝えないと、次の回に「変わっていない」と誤って出る
-  if (changes) {
-    return [...timeline, { kind: 'assistant', text: UPDATED, published: true, changes }];
-  }
-  return timeline;
+  // 発言が無いと、書き出したことを伝える先が無い。伝えないと、次の回に「変わっていない」と誤って出る
+  return [
+    ...timeline,
+    { kind: 'assistant', text: UPDATED, published: true, ...(changes && { changes }) },
+  ];
 }
 
 /**

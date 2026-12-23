@@ -41,12 +41,17 @@ describe('markPublished', () => {
     ]);
   });
 
-  it('この回に AI の発言が無ければ、前の回の発言には印を付けない', () => {
+  it('この回に AI の発言が無ければ、前の回の発言には印を付けず、決まった文を足して印を付ける', () => {
     const timeline: TimelineItem[] = [
       { kind: 'assistant', text: '前の回' },
       { kind: 'user', text: 'お願い' },
     ];
-    expect(markPublished(timeline, 1)).toEqual(timeline);
+    const updated = { kind: 'assistant', text: 'プレビューを更新しました', published: true };
+    expect(markPublished(timeline, 1)).toStrictEqual([...timeline, updated]);
+    expect(markPublished(timeline, 1, ['空の色'])).toStrictEqual([
+      ...timeline,
+      { ...updated, changes: ['空の色'] },
+    ]);
   });
 
   it('from がちょうど AI の発言の位置なら、その発言も含める', () => {
@@ -54,7 +59,8 @@ describe('markPublished', () => {
     expect(markPublished(timeline, 0)).toEqual([
       { kind: 'assistant', text: 'できました', published: true },
     ]);
-    expect(markPublished(timeline, 1)).toEqual(timeline);
+    // 1 つ後ろからなら、この回の発言ではない
+    expect(markPublished(timeline, 1)[0]).toEqual(timeline[0]);
   });
 
   it('変わった所があれば、印と一緒に残す（返答・質問とも。空も「変わっていない」として残す）', () => {
@@ -68,22 +74,6 @@ describe('markPublished', () => {
     // toEqual は、値が undefined の項目が増えても通ってしまう
     expect(markPublished(answer, 0)).toStrictEqual([
       { kind: 'assistant', text: 'できました', published: true },
-    ]);
-  });
-
-  it('発言が無いまま書き出し直した回は、変わった所を伝えるために決まった文を足す', () => {
-    const timeline: TimelineItem[] = [
-      { kind: 'assistant', text: '前の回' },
-      { kind: 'user', text: '暗くして' },
-    ];
-    expect(markPublished(timeline, 1, ['空の色'])).toEqual([
-      ...timeline,
-      {
-        kind: 'assistant',
-        text: 'プレビューを更新しました',
-        published: true,
-        changes: ['空の色'],
-      },
     ]);
   });
 

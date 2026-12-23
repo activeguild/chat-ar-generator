@@ -174,22 +174,46 @@ type Pair = {
 };
 
 /**
- * 物・部品を、同じ種類で違う項目の少ないものから順に組にする（同じなら位置の近いもの）。
+ * 並びの順を保ったまま対応する、同じものの組（「i,j」）のいちばん長い並び。
+ * 同じものが何個もあるとき、順番を保つ組を先に決めないと、足しただけで入れ替わったように見える
+ */
+function keptInOrder(before: Fields[], after: Fields[]): Set<string> {
+  const to = after.map(stableJson);
+  // runs[j] は、before の後ろから見た今の位置と after の j 番目から先での、いちばん長い並び
+  let runs: string[][] = [...to.map(() => []), []];
+  for (const [i, item] of [...before.entries()].reverse()) {
+    const same = stableJson(item);
+    const next: string[][] = [...to.map(() => []), []];
+    for (const [j, other] of [...to.entries()].reverse()) {
+      const [skipFrom, skipTo] = [runs[j], next[j + 1]] as [string[], string[]];
+      const longer = skipFrom.length >= skipTo.length ? skipFrom : skipTo;
+      next[j] = other === same ? [`${i},${j}`, ...(runs[j + 1] as string[])] : longer;
+    }
+    runs = next;
+  }
+  return new Set(runs[0]);
+}
+
+/**
+ * 物・部品を、順番も中身も変わっていないもの、同じ種類で違う項目の少ないものから順に組にする（同じなら位置の近いもの）。
  * 位置ごとに比べると、途中の 1 つを入れ替えただけで、後ろの全部が変わったことになる
  */
 function pairUp(before: Fields[], after: Fields[]): Pair[] {
+  const kept = keptInOrder(before, after);
   const candidates = before.flatMap((from, i) =>
     after.map((to, j) => ({
       i,
       j,
       from,
       to,
+      moved: Number(!kept.has(`${i},${j}`)),
       otherType: Number(from.type !== to.type),
       differences: differing(from, to).length,
     })),
   );
   candidates.sort(
     (a, b) =>
+      a.moved - b.moved ||
       a.otherType - b.otherType ||
       a.differences - b.differences ||
       Math.abs(a.i - a.j) - Math.abs(b.i - b.j),

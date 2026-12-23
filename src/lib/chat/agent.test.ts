@@ -1998,6 +1998,25 @@ describe('runTurn', () => {
     ]);
   });
 
+  it('途中で止まった回の再送が、書き出しだけで終わっても、書き出したことを会話に残す', async () => {
+    const { deps: d } = deps([
+      message([tool('c', 'set_ar_config', { ...config, title: '別' })], 'tool_use'),
+      message([]),
+    ]);
+    const stopped = project({
+      config,
+      publishedVersion: 1,
+      needsRetry: true,
+      history: [{ role: 'user', content: [{ type: 'text', text: '変えて' }] }],
+      timeline: [{ kind: 'user', text: '変えて' }],
+    });
+    const result = await runTurn(stopped, { kind: 'retry' }, d);
+    expect(result.timeline).toStrictEqual([
+      { kind: 'user', text: '変えて' },
+      { kind: 'assistant', text: 'プレビューを更新しました', published: true },
+    ]);
+  });
+
   it('書き出しだけで終わった返答は成功として扱う', async () => {
     const { deps: d } = deps([
       message([tool('c', 'set_ar_config', config)], 'tool_use'),
