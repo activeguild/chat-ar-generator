@@ -1,6 +1,7 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
 import { type Ar360Config, HEX_COLOR } from '../ar360/config';
 import { stableJson, withoutImplicitNone } from '../ar360/editing';
+import { resetsHeights } from '../ar360/layout';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 
 type Fields = Record<string, unknown>;
@@ -129,10 +130,22 @@ function differing(before: Fields, after: Fields): string[] {
   return keys.filter((key) => stableJson(before[key]) !== stableJson(after[key]));
 }
 
-/** 省いた項目に既定の値を入れてそろえる。場所は、並べ方の種類が同じときだけ比べる */
-function objectFields({ objects, layout }: Ar360Config, comparesPlace: boolean): Fields[] {
+/** 物の場所のうち比べるもの。並べ方の種類が変わったときは、高さが引き継がれる変え方なら高さだけを比べる */
+function comparedPlace(from: Ar360Config, to: Ar360Config): 'all' | 'height' | 'none' {
+  const types = [from.layout.type, to.layout.type] as const;
+  if (types[0] === types[1]) return 'all';
+  return types.includes('manual') || resetsHeights(...types) ? 'none' : 'height';
+}
+
+/** 省いた項目に既定の値を入れてそろえる */
+function objectFields(
+  { objects, layout }: Ar360Config,
+  compared: ReturnType<typeof comparedPlace>,
+): Fields[] {
   // らせん・ばらばらは、省いた高さが 0 ではなく並べ方で決まる
-  const autoHeight = layout.type === 'spiral' || layout.type === 'scatter' ? 'auto' : 0;
+  const fromLayout = layout.type === 'spiral' || layout.type === 'scatter';
+  const autoHeight = compared === 'all' && fromLayout ? 'auto' : 0;
+  const usesAzimuth = compared === 'all' && layout.type === 'manual';
   return objects.map(
     ({
       azimuth,
@@ -148,19 +161,20 @@ function objectFields({ objects, layout }: Ar360Config, comparesPlace: boolean):
       spin,
       rotation,
       // 方角と距離は「個別に指定」のときだけ使われる
-      place: comparesPlace && [height, ...(layout.type === 'manual' ? [azimuth, distance] : [])],
+      place: compared !== 'none' && [height, ...(usesAzimuth ? [azimuth, distance] : [])],
     }),
   );
 }
 
-/** 部品の項目。動画を画像に重ねたときとナレーションで使われない置き場所は、比べない */
+/** 部品の項目。動画を画像に重ねたとき・ナレーションの置き場所と、3D の形の傾きは使われないので、比べない */
 function partFields({ parts }: ImageTrackingConfig): Fields[] {
   return parts.map((part) => {
     const { delay = 0, afterVideo = false, x, y, z, size, tilt, appear, ...rest } = part;
     const fields = { ...rest, delay, afterVideo };
     if (part.type === 'narration') return fields;
     if (part.type === 'video' && part.fitImage) return { ...fields, appear };
-    return { ...fields, appear, x, y, z, size, tilt };
+    const placed = { ...fields, appear, x, y, z, size };
+    return part.type === 'shape' ? placed : { ...placed, tilt };
   });
 }
 
@@ -316,14 +330,14 @@ export function changeSummary(before: ArConfig, after: ArConfig): string[] {
     }
     if (key === 'objects') {
       const [from, to] = [prev, next] as unknown as [Ar360Config, Ar360Config];
-      const comparesPlace = from.layout.type === to.layout.type;
+      const compared = comparedPlace(from, to);
       return itemChanges(
         '物',
         OBJECT_NAMES,
-        objectFields(from, comparesPlace),
-        objectFields(to, comparesPlace),
+        objectFields(from, compared),
+        objectFields(to, compared),
         // 「個別に指定」のほかは、並び順で場所が決まる。並べ方の種類も変わったなら、場所の違いは「並べ方」で伝わる
-        comparesPlace && to.layout.type !== 'manual' ? 'place' : 'none',
+        compared === 'all' && to.layout.type !== 'manual' ? 'place' : 'none',
       );
     }
     const section = SECTION_NAMES[key];

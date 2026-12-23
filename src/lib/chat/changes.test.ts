@@ -175,6 +175,24 @@ describe('changeSummary（360 度）', () => {
     ]);
   });
 
+  it('高さが引き継がれる並べ方どうしで変え、物の高さも変わったら、「場所」も出す', () => {
+    const ring: Ar360Config = { ...base, layout: { type: 'ring', distance: 5 } };
+    const high = {
+      ...ring,
+      objects: ring.objects.map((o, i) => (i < 2 ? { ...o, height: 3 } : o)),
+    };
+    const front: Ar360Config['layout'] = { type: 'front', distance: 5 };
+    expect(changeSummary(high, { ...ring, layout: front })).toEqual(['物の場所（2 個）', '並べ方']);
+    expect(changeSummary(high, { ...high, layout: front })).toEqual(['並べ方']);
+    // らせん・ばらばらの省いた高さは、並べ方で決まる
+    const scatter: Ar360Config['layout'] = { type: 'scatter', distance: 5, seed: 1 };
+    expect(changeSummary({ ...ring, layout: scatter }, ring)).toEqual(['並べ方']);
+    // らせんにすると、前の高さは外れる
+    expect(changeSummary(high, { ...ring, layout: { type: 'spiral', distance: 5 } })).toEqual([
+      '並べ方',
+    ]);
+  });
+
   it('「個別に指定」で物を 1 つ入れ替えたら、触っていない物は数えない', () => {
     const at = (azimuth: number) => ({ azimuth, distance: 3, color: '#FFFFFF', label: '' });
     const box = { shape: 'box' as const, ...at(0) };
@@ -413,6 +431,11 @@ describe('changeSummary（画像トラッキング）', () => {
     expect(
       changeSummary(withPart(narration), withPart({ ...narration, ...moved, appear: 'pop' })),
     ).toEqual([]);
+  });
+
+  it('3D の形の傾きは、見た目に出ないので数えない', () => {
+    const shape = { type: 'shape', shape: 'box', color: '#FFFFFF', spin: false, ...place };
+    expect(changeSummary(withPart(shape), withPart({ ...shape, tilt: 90 }))).toEqual([]);
   });
 
   it('部品を 1 つ入れ替えたら、ずれただけの部品は数えない', () => {
