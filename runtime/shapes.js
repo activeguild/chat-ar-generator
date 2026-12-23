@@ -740,6 +740,7 @@ const CHEST = { w: 0.96, d: 0.62, h: 0.42, wall: 0.05 };
 const CHEST_RIM = CHEST_BOTTOM + CHEST.h; // 箱の縁の高さ
 const LID = { rise: 0.24, open: (50 * Math.PI) / 180 }; // ふたのふくらみと、後ろへ開く角度
 const BAND = { width: 0.08, lift: 0.014, x: 0.23 }; // 金具の帯の幅・面からの浮き・左右の帯の位置
+const LID_STEPS = 28; // ふたの丸みの分け方。帯がふたの角ばりに沿うよう、ふたと帯でそろえる
 const COINS = 46;
 const COIN = { radius: 0.062, thickness: 0.02 };
 const PILE = 0.1; // 金貨の山の、真ん中の盛り上がり
@@ -749,16 +750,51 @@ const CHEST_METAL_COLORS = [0xffc83d, 0x5a2e1a];
 const COIN_COLORS = [0xf5a010];
 const GEM_COLORS = [0xd7263d];
 
-/** 宝箱のふたの、横から見て半分の楕円の板。outer・inner は面からの浮き。inner を省くと、中の詰まった側板になる */
-function lidArch(T, width, x, outer, inner) {
+/** 宝箱のふたの、横から見て半分の楕円の板。wall を渡すと、その厚みを残して中を抜く。省くと、中の詰まった側板になる */
+function lidArch(T, width, x, wall) {
   const half = CHEST.d / 2;
   const shape = new T.Shape();
-  shape.absellipse(0, 0, half + outer, LID.rise + outer, 0, Math.PI, false);
-  if (inner !== undefined) shape.absellipse(0, 0, half + inner, LID.rise + inner, Math.PI, 0, true);
-  return new T.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 14 })
+  shape.absellipse(0, 0, half, LID.rise, 0, Math.PI, false);
+  if (wall) shape.absellipse(0, 0, half - wall, LID.rise - wall, Math.PI, 0, true);
+  return new T.ExtrudeGeometry(shape, {
+    depth: width,
+    bevelEnabled: false,
+    curveSegments: LID_STEPS / 2,
+  })
     .translate(0, 0, -width / 2)
     .rotateY(-Math.PI / 2)
     .translate(x, 0, 0);
+}
+
+/**
+ * ふたの帯。外へ行くほど幅の狭い、断面が台形の板にする。側面をまっすぐにすると、開いたふたを前から見たときに
+ * ほぼ真横を向いた細い面になり、描画の誤差で、手前にあるふたの裏へ細い線になって漏れて見える
+ */
+function lidStrap(T, x) {
+  const { width, lift } = BAND;
+  // 断面の点（ふたの面からの浮きと、横の位置）。角を立てるため、面ごとに分ける
+  const sides = [
+    [0, -width / 2],
+    [lift, -width * 0.35],
+    [lift, width * 0.35],
+    [0, width / 2],
+  ];
+  return [0, 1, 2].map((side) => {
+    const points = Array.from({ length: LID_STEPS + 1 }, (_, i) => {
+      const turn = (i / LID_STEPS) * Math.PI;
+      return [sides[side], sides[side + 1]].map(([out, across]) => {
+        const point = new T.Vector3(
+          x + across,
+          Math.sin(turn) * (LID.rise + out),
+          -Math.cos(turn) * (CHEST.d / 2 + out),
+        );
+        return { point, normal: point };
+      });
+    }).flat();
+    const face = gridGeometry(T, points, 2);
+    face.computeVertexNormals();
+    return face;
+  });
 }
 
 /** 閉じた向きで作ったふたの部分を、後ろの縁のちょうつがいで開いて、箱の上に載せる */
@@ -835,9 +871,7 @@ export function treasureChestGeometry(T, height, bottom) {
     // 底は、金具の底と同じ面にならないよう少し上げる（重なると、ちらついて見える）
     slab(T, w, d, CHEST_BOTTOM + 0.006, CHEST_RIM - 0.12),
     ...chestFrame(T, CHEST_RIM - 0.12, CHEST_RIM, 0, wall),
-    ...[lidArch(T, w, 0, 0, -wall), lidArch(T, wall, lidEnd, 0), lidArch(T, wall, -lidEnd, 0)].map(
-      openLid,
-    ),
+    ...[lidArch(T, w, 0, wall), lidArch(T, wall, lidEnd), lidArch(T, wall, -lidEnd)].map(openLid),
   ]);
   const straps = [-BAND.x, BAND.x];
   const ends = [-1, 1].map((side) => side * (w / 2 - width / 2 + lift));
@@ -865,7 +899,7 @@ export function treasureChestGeometry(T, height, bottom) {
     ),
     lockGeometry(T),
     ...[
-      ...[...straps, ...ends].map((x) => lidArch(T, width, x, lift, -0.01)),
+      ...[...straps, ...ends].flatMap((x) => lidStrap(T, x)),
       // ふたの前の縁。帯の先と同じ面にならないよう、帯より少し外へ出す
       slab(T, w + lift * 2 + 0.01, wall + lift + 0.006, -0.006, 0.05).translate(
         0,

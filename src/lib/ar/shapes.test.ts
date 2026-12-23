@@ -1115,6 +1115,32 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
     expect(look([0, 0.35, 5], [0, 0, -1])).toBe('mesh');
   });
 
+  it('後ろから見ると、ふたの丸みに沿った 4 本の帯が見える', () => {
+    const row = Array.from({ length: 95 }, (_, i) => look([i * 0.01 - 0.47, 0.2, -5], [0, 0, 1]));
+    const bands = row.filter((name, i) => name === 'metal' && row[i - 1] !== 'metal');
+    expect(bands).toHaveLength(4);
+  });
+
+  it('ふたの外の帯に、前からほぼ真横に見える面が無い（ふたの裏へ細い線になって漏れて見える）', () => {
+    const { geometry } = parts.metal;
+    const position = geometry.getAttribute('position');
+    const point = (i: number) =>
+      new THREE.Vector3().fromBufferAttribute(position, geometry.index.getX(i));
+    const center = new THREE.Vector3();
+    let leaking = 0;
+    for (let i = 0; i < geometry.index.count; i += 3) {
+      const [a, b, c] = [point(i), point(i + 1), point(i + 2)] as const;
+      center.copy(a).add(b).add(c).divideScalar(3);
+      const normal = b.clone().sub(a).cross(c.clone().sub(a));
+      // 縁より上で、ふたの奥にある、左右の帯の面のうち、横を向いて前にも見えるもの
+      const behind = center.y > 0.02 && center.y < 0.38 && Math.abs(center.x) < 0.35;
+      if (!behind || normal.length() < 1e-9) continue;
+      normal.normalize();
+      if (Math.abs(normal.x) > 0.5 && normal.z > -0.05) leaking++;
+    }
+    expect(leaking).toBe(0);
+  });
+
   it('真上・斜め上から見ても、金貨と箱が見える', () => {
     const above = view([0, -1, 0], [1, 0, 0], [0, 0, -1]);
     expect(above.coins).toBeGreaterThan(150);
