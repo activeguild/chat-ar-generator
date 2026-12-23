@@ -676,6 +676,17 @@ describe('sameConfig', () => {
     expect(sameConfig(config, at({ decoy: false, glow: true }))).toBe(false);
   });
 
+  it('オブジェクトの揺れ方は「書いていない」と「ふわふわ浮く」を同じとみなす（ar360-object-motion.md の R7）', () => {
+    const at = (more: object) => ({
+      ...config,
+      objects: config.objects.map((o, i) => (i === 0 ? { ...o, ...more } : o)),
+    });
+    expect(sameConfig(config, at({ motion: 'float' }))).toBe(true);
+    expect(sameConfig(at({ motion: 'float', decoy: false }), config)).toBe(true);
+    expect(sameConfig(config, at({ motion: 'still' }))).toBe(false);
+    expect(sameConfig(at({ motion: 'float' }), at({ motion: 'bounce' }))).toBe(false);
+  });
+
   it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 122）', () => {
     const none = {
       ...config,

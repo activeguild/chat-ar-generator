@@ -5,6 +5,7 @@ import {
   AMBIENT_TYPES,
   CLOUD_AMOUNTS,
   ENTRANCES,
+  OBJECT_MOTIONS,
   OBJECT_ORBITS,
   OBJECT_SHAPES,
   PRESET_IDS,
@@ -414,6 +415,12 @@ export const TOOLS: BetaTool[] = [
                 enum: [...OBJECT_ORBITS],
                 description:
                   '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。回る物は見つめても見つからない（押して見つける）。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
+              },
+              motion: {
+                type: 'string',
+                enum: [...OBJECT_MOTIONS],
+                description:
+                  '揺れ方（省略は float）。float はふわふわ浮き沈みする・bounce は弾む（子ども向け・元気な物）・sway は左右に傾いて揺れる（ベル・風船・花・だるま）・pulse は大きさが脈打つ（ハート・押してほしい物）・still は置いた高さから動かない（床に置いた物・落ち着いた展示・商品）。still でも自転は止まらないので、止めて見せるときは spin も false にする。幅・速さは選べない。書き直すときに省くと浮き沈みに戻るので、付けていた物には書き続ける',
               },
               decoy: {
                 type: 'boolean',
