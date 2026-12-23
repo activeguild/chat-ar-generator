@@ -98,11 +98,11 @@ describe('起き上がる（R1）', () => {
     }
   });
 
-  it('立てた板は、設定した向きを少し行き過ぎてから戻る（15 度まで）', () => {
+  it('立てた板は、設定した向きを少しだけ行き過ぎてから戻る（5 度まで）', () => {
     const leans = seconds('stand').map((s) => appearPose('stand', s, board).lean);
     expect(leans[0]).toBeCloseTo(-RIGHT, 5);
     expect(Math.max(...leans)).toBeGreaterThan(0);
-    expect(Math.max(...leans)).toBeLessThan(Math.PI / 12);
+    expect(Math.max(...leans)).toBeLessThan(Math.PI / 36);
   });
 
   it('平たい形は、画像に載って寝た姿から、その場で中心を軸に起きる', () => {
@@ -114,6 +114,11 @@ describe('起き上がる（R1）', () => {
       expect(centerOf(s, heart).z).toBeGreaterThan(0.029);
       expect(centerOf(s, heart).z).toBeLessThan(0.1001);
     }
+    const heights = seconds('stand').map((s) => centerOf(s, heart).z);
+    heights.slice(1).forEach((z, i) => {
+      // 行き過ぎて戻る間の下がりは、目に見えない大きさまで
+      expect(z).toBeGreaterThan((heights[i] as number) - 0.0005);
+    });
   });
 
   it('厚みのある形（球など）は、中心の高さを変えずに起きる（浮いた所から沈まない）', () => {

@@ -12,16 +12,13 @@ const DROP_HOP = 0.08;
 /** 大きさ 0 は行列の逆が取れず、押した所の判定が数でなくなる */
 const MIN_SCALE = 0.001;
 
-const easeOutBack = (p) => {
-  const c = 1.7;
-  return 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2;
-};
+/** 行き過ぎてから戻る進み方。c が大きいほど行き過ぎる（1.7 で約 1 割、1 で 4%） */
+const easeOutBack = (p, c = 1.7) => 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2;
 
-export function appearSeconds(appear) {
-  return appear === 'instant' || appear === 'fade' || appear === 'pop'
-    ? APPEAR_SECONDS
-    : MOVE_SECONDS;
-}
+/** 部品そのものが大きく動く登場か */
+export const isMove = (appear) => appear === 'stand' || appear === 'drop' || appear === 'spin';
+
+export const appearSeconds = (appear) => (isMove(appear) ? MOVE_SECONDS : APPEAR_SECONDS);
 
 function dropHeight(p) {
   if (p < DROP_LANDS) return DROP_HEIGHT * (1 - (p / DROP_LANDS) ** 2);
@@ -34,7 +31,9 @@ function dropHeight(p) {
  * 中心の高さを「寝て画像に載った高さ」から「立った高さ」へ動かす（球のように、立った姿のほうが低い物は動かさない）
  */
 function standPose(p, { angle, height = 0, solid }) {
-  const lean = -angle * (1 - easeOutBack(p));
+  // 大きく行き過ぎると、背の高い板の上の端が、手前に並べた部品に届く。
+  // 起き始めは薄くて見えにくいので、濃くなってから大きく動くよう、始まりを遅くする（p ** 2）
+  const lean = -angle * (1 - easeOutBack(p ** 2, 1));
   const lying = 1 - Math.cos(lean);
   if (solid) {
     const { center, halfDepth } = solid;

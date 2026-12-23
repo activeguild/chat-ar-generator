@@ -411,7 +411,7 @@ describe('TOOLS', () => {
       '絵本・物語・立体の看板は stand（寝た姿から起き上がる）',
       'drop（手前から落ちてくる）',
       'spin（回りながら現れる）',
-      'stand の部品を前後に近く並べるときは、手前の部品から順に出す',
+      'stand の部品を前後に近く並べるときは、手前（y の小さい）の部品から順に出す',
       '速さ・弾む回数・消えるときの動きは選べない',
     ])
       expect(line).toContain(words);
@@ -556,7 +556,7 @@ describe('TOOLS', () => {
     expect(part?.properties.type?.enum).toEqual([...PART_TYPES]);
     expect(part?.properties.shape?.enum).toEqual([...OBJECT_SHAPES]);
     expect(part?.properties.appear?.enum).toEqual([...APPEARS]);
-    // API と Claude Code の両方の経路に、同じ説明が届く（part-appear.md の R6）
+    // part-appear.md の R6
     expect(part?.properties.appear).toMatchObject({ description: APPEAR_DESCRIPTION });
     for (const words of [
       'stand（画像に寝た姿から、飛び出す絵本のように起き上がる。tilt が 30 以上の部品か shape で使う',

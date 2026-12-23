@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import {
+  APPEAR_DESCRIPTION,
   hasSound,
   type ImageTrackingConfig,
+  ImageTrackingConfigSchema,
   type ImageTrackingPart,
   linkUrls,
   parseImageTrackingConfig,
@@ -38,6 +40,11 @@ describe('部品の登場の仕方（part-appear.md の R1）', () => {
   it.each(['instant', 'fade', 'pop', 'stand', 'drop', 'spin'])('%s を書ける', (appear) => {
     const result = parseImageTrackingConfig(withAppear(appear));
     expect(result).toMatchObject({ ok: true, config: { parts: [{ appear }] } });
+  });
+
+  it('Claude Code の経路に届く説明が付いている（R6）', () => {
+    const { shape } = ImageTrackingConfigSchema.shape.parts.element.optionsMap.get('shape') ?? {};
+    expect(shape?.appear?.description).toBe(APPEAR_DESCRIPTION);
   });
 
   it('無い名前（rise）は、項目の場所つきの誤りになる', () => {

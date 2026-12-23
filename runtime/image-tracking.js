@@ -11,7 +11,7 @@ import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds } from './part-appear.js';
+import { appearPose, appearSeconds, isMove } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -407,7 +407,10 @@ export function startImageTracking(THREE, config) {
     });
     if (spec.spin) {
       part.update = (dt) => {
-        if (!reduceMotion) mesh.rotation.y += dt * 0.9;
+        if (reduceMotion) return;
+        // 見つけ直したとき、横を向いたまま寝た姿から起きると画像に沈むので、起き終えるまで正面を向ける
+        if (spec.appear === 'stand' && !part.settled) mesh.rotation.y = 0;
+        else mesh.rotation.y += dt * 0.9;
       };
     }
   }
@@ -1104,8 +1107,12 @@ void main() {
         if (!found || part.dueAt === null || clock < part.dueAt) continue;
         showPart(part, clock);
       }
-      const { appear, orbit } = part.spec;
+      const { orbit } = part.spec;
+      const appear = reduceMotion ? 'instant' : part.spec.appear;
       const { holder, entrance, tilt, body, height, solid } = part.place;
+      // 画像などを読み終わる前に動きが終わると、見せ場が見えないまま立った姿で出る（画像に重ねる動画は高さを持たない）
+      if (isMove(appear) && height === undefined && !part.spec.fitImage && !still)
+        part.appearAt = clock;
       const shownFor = clock - part.appearAt;
       part.settled = shownFor >= appearSeconds(appear);
       // 中心の周りを回る（R24）。編集画面の止めた表示では、ギズモで動かせるよう置いた所に止める
@@ -1117,7 +1124,7 @@ void main() {
         holder.position.y = part.spec.x * sin + part.spec.y * cos;
       }
       const z = part.spec.fitImage ? 0 : part.spec.z;
-      const pose = appearPose(reduceMotion ? 'instant' : appear, shownFor, {
+      const pose = appearPose(appear, shownFor, {
         angle: solid ? Math.PI / 2 : tilt.rotation.x,
         height: height === undefined ? undefined : height * body.scale.x,
         solid: solid && {
