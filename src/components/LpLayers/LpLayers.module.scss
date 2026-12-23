@@ -6,7 +6,14 @@
   gap: rem($spacing-sm);
 }
 
+.heading {
+  display: flex;
+  gap: rem($spacing-xs);
+  align-items: center;
+}
+
 .title {
+  flex: 1;
   margin: rem($spacing-sm) 0 0;
   color: $color-gray-600;
   font-size: rem($font-size-sm);

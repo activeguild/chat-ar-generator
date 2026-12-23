@@ -13,7 +13,9 @@
 }
 
 .title {
-  flex: 1;
+  // 幅 768px の画面（一覧はおよそ 170px）では、見出しを折り返さず、隣のボタンの幅を縮める
+  flex: 1 0 auto;
+  white-space: nowrap;
   margin: rem($spacing-sm) 0 0;
   color: $color-gray-600;
   font-size: rem($font-size-sm);
@@ -21,7 +23,9 @@
 }
 
 .icon {
-  width: rem(28px);
+  flex: 0 1 rem(28px);
+  min-width: 0;
+  padding: 0;
   height: rem(28px);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-button);

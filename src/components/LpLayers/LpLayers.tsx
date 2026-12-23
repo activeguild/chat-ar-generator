@@ -3,6 +3,8 @@ import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
 import {
   addBlock,
+  canDuplicateBlock,
+  duplicateBlock,
   errorsFor,
   MAX_BLOCKS,
   moveBlock,
@@ -107,6 +109,10 @@ export function LpLayers({
     return undefined;
   };
 
+  const duplicate = (index: number) => {
+    onChange(duplicateBlock(config, index));
+    onSelect(index + 1);
+  };
   const remove = (index: number) => {
     onChange(removeBlock(config, index));
     onSelect(Math.min(index, blocks.length - 2));
@@ -122,7 +128,19 @@ export function LpLayers({
       >
         ページ全体
       </button>
-      <h3 className={styles.title}>部品</h3>
+      <div className={styles.heading}>
+        <h3 className={styles.title}>部品</h3>
+        <button
+          type="button"
+          className={styles.icon}
+          aria-label="選んだ部品を複製"
+          title="選んだ部品を複製"
+          disabled={selected === null || !canDuplicateBlock(config, selected)}
+          onClick={() => duplicate(selected as number)}
+        >
+          ⧉
+        </button>
+      </div>
       <ol className={styles.blocks}>
         {blocks.map((block, i) => (
           <li

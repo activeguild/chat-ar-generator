@@ -18,13 +18,31 @@ const roundAzimuth = (deg: number) => (Math.round(deg * 10) / 10) % 360;
 const MIN_DISTANCE = 1;
 const MAX_DISTANCE = 20;
 
+const DEFAULT_ARC_WIDTH = 120;
+
+type TypedLayout = Exclude<Ar360Config['layout'], { type: 'manual' }>;
+
+/** 編集中に距離・広がりの欄を空にしていたら（NaN）、既定の値にする（すべての物の方角・距離が NaN になるのを防ぐ） */
+function readableLayout(layout: TypedLayout): TypedLayout {
+  if (
+    Number.isFinite(layout.distance) &&
+    (layout.type !== 'arc' || Number.isFinite(layout.width))
+  ) {
+    return layout;
+  }
+  const distance = Number.isFinite(layout.distance) ? layout.distance : DEFAULT_DISTANCE;
+  if (layout.type !== 'arc') return { ...layout, distance };
+  const width = Number.isFinite(layout.width) ? layout.width : DEFAULT_ARC_WIDTH;
+  return { ...layout, distance, width };
+}
+
 /**
  * いま見えている位置のまま、並べ方を「個別に指定」にする。
  * 「ばらばら」は距離の 0.6〜1.4 倍に置くので、「個別に指定」の範囲（1〜20 m）へ詰める
  */
 export function toManual(config: Ar360Config): Ar360Config {
   if (config.layout.type === 'manual') return config;
-  const placements = placeObjects(config.objects, config.layout);
+  const placements = placeObjects(config.objects, readableLayout(config.layout));
   return {
     ...config,
     layout: { type: 'manual' },
@@ -70,7 +88,7 @@ export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Confi
   const distance = currentDistance(config);
   const layouts: Record<Exclude<LayoutType, 'manual'>, Ar360Config['layout']> = {
     ring: { type: 'ring', distance },
-    arc: { type: 'arc', distance, width: 120 },
+    arc: { type: 'arc', distance, width: DEFAULT_ARC_WIDTH },
     front: { type: 'front', distance },
     scatter: { type: 'scatter', distance, seed: 1 },
     spiral: { type: 'spiral', distance },
@@ -105,6 +123,52 @@ export function addObject(config: Ar360Config, selected: number | null = null): 
 export function removeObject(config: Ar360Config, index: number): Ar360Config {
   if (config.objects.length <= 1) return config;
   return { ...config, objects: config.objects.filter((_, i) => i !== index) };
+}
+
+/** 大きさ 1 倍の物が、隣と空ける間隔（m）。ラベル（幅 1.3 m）どうしが重ならない幅 */
+const OBJECT_GAP = 1.5;
+/** 方角を 0.1 度に丸めた分だけ近くなった物も、間隔が空いているとみなす（m） */
+const GAP_TOLERANCE = 0.05;
+
+/** 間隔を決めるときの大きさ。編集中は、欄に範囲外の数や空（NaN）が入っていることがある */
+const gapScale = ({ scale = 1 }: ObjectSpec) => (Number.isFinite(scale) ? clamp(scale, 1, 3) : 1);
+
+/** 2 つの物の間に空ける間隔。大きい物は、その分だけ広げる */
+const gapBetween = (a: ObjectSpec, b: ObjectSpec) => (OBJECT_GAP / 2) * (gapScale(a) + gapScale(b));
+
+/**
+ * オブジェクトを同じ設定で複製し、右隣（同じ距離・高さ）に置いて最後に足す（docs/specs/editor-duplicate.md の R2）。
+ * 右隣が空いていなければその次へずらし、一周しても空きが無ければ右隣に置く
+ */
+export function duplicateObject(config: Ar360Config, index: number): Ar360Config {
+  if (config.objects[index] === undefined || config.objects.length >= MAX_OBJECTS) return config;
+  const manual = toManual(config);
+  const source = manual.objects[index] as ObjectSpec;
+  const points = placeObjects(manual.objects, manual.layout).map((place) => ({
+    x: Math.sin((place.azimuth * Math.PI) / 180) * place.distance,
+    y: place.height,
+    z: -Math.cos((place.azimuth * Math.PI) / 180) * place.distance,
+  }));
+  const origin = points[index] as Vector3;
+  const distance = Math.hypot(origin.x, origin.z);
+  const half = Math.min(1, gapBetween(source, source) / (2 * distance));
+  const step = (2 * Math.asin(half) * 180) / Math.PI;
+  const at = (k: number) => {
+    const azimuth = (source.azimuth as number) + k * step;
+    const rad = (azimuth * Math.PI) / 180;
+    return { azimuth, x: Math.sin(rad) * distance, z: -Math.cos(rad) * distance };
+  };
+  const isFree = ({ x, z }: { x: number; z: number }) =>
+    points.every((p, i) => {
+      const gap = gapBetween(source, manual.objects[i] as ObjectSpec) - GAP_TOLERANCE;
+      return i === index || Math.hypot(p.x - x, p.y - origin.y, p.z - z) >= gap;
+    });
+  // 一周して元の物の左隣まで。ちょうど割り切れるときに、小数の誤差で最後の 1 つを落とさない
+  const around = Math.floor(360 / step + 1e-6);
+  const spots = Array.from({ length: Math.max(1, around - 1) }, (_, k) => at(k + 1));
+  const spot = spots.find(isFree) ?? at(1);
+  const copy = { ...source, azimuth: roundAzimuth(spot.azimuth % 360) };
+  return { ...manual, objects: [...manual.objects, copy] };
 }
 
 /** 足せる部品の種類（開始ボタンはちょうど 1 つなので足さない） */
@@ -189,6 +253,20 @@ export function setBlockItems<C extends WithLp>(config: C, index: number, items:
     config,
     config.lp.blocks.map((b, i) => (i === index ? { ...block, items } : b)),
   );
+}
+
+/** 部品を複製できるか。開始ボタンはちょうど 1 つなので複製しない */
+export function canDuplicateBlock(config: WithLp, index: number): boolean {
+  const { blocks } = config.lp;
+  const block = blocks[index];
+  return block !== undefined && block.type !== 'button' && blocks.length < MAX_BLOCKS;
+}
+
+/** 部品を同じ設定で複製し、すぐ下に入れる（docs/specs/editor-duplicate.md の R4） */
+export function duplicateBlock<C extends WithLp>(config: C, index: number): C {
+  if (!canDuplicateBlock(config, index)) return config;
+  const { blocks } = config.lp;
+  return withBlocks(config, [...blocks.slice(0, index + 1), ...blocks.slice(index)]);
 }
 
 /** 部品を消す。開始ボタン（体験を始められなくなる）と、最後の 1 つは消さない */
@@ -303,12 +381,19 @@ export function sameConfig(a: unknown, b: unknown): boolean {
  * 雲の色が打っている途中なら、雲を なし で見せる（決定 196）。
  * 海の色・波の色が打っている途中なら、その色だけ既定の色で見せる（sea-background.md の決定 7）。ビルの色・窓の明かり・地面・地面の線も同じ（city-background.md の決定 5・12）。
  * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
+ * 並べ方の距離・広がりの欄が空なら、既定の値の並びで見せる（editor-duplicate.md の決定 9）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
   return previewAmbient(
-    previewGlow(previewSkyline(previewGround(previewWater(previewClouds(config))))),
+    previewGlow(previewSkyline(previewGround(previewWater(previewClouds(previewLayout(config)))))),
   );
+}
+
+function previewLayout<C extends ArConfig>(config: C): C {
+  if (isImageTracking(config) || config.layout.type === 'manual') return config;
+  const layout = readableLayout(config.layout);
+  return layout === config.layout ? config : { ...config, layout };
 }
 
 function previewGlow<C extends ArConfig>(config: C): C {
@@ -466,7 +551,8 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
  * 方角 0（正面）は Z が負（生成ページの three.js と同じ向き）
  */
 export function objectPosition(config: Ar360Config, index: number): Vector3 {
-  const place = placeObjects(config.objects, config.layout)[index] as ReturnType<
+  const layout = config.layout.type === 'manual' ? config.layout : readableLayout(config.layout);
+  const place = placeObjects(config.objects, layout)[index] as ReturnType<
     typeof placeObjects
   >[number];
   const rad = (place.azimuth * Math.PI) / 180;

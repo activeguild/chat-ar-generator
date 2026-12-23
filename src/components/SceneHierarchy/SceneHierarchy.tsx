@@ -1,5 +1,5 @@
 import type { Ar360Config } from '../../lib/ar360/config';
-import { addObject, MAX_OBJECTS, removeObject } from '../../lib/ar360/editing';
+import { addObject, duplicateObject, MAX_OBJECTS, removeObject } from '../../lib/ar360/editing';
 import styles from './SceneHierarchy.module.scss';
 
 type ObjectSpec = Ar360Config['objects'][number];
@@ -62,6 +62,10 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
     onChange(addObject(config, selectedObject));
     onSelect({ kind: 'object', index: objects.length });
   };
+  const duplicate = (index: number) => {
+    onChange(duplicateObject(config, index));
+    onSelect({ kind: 'object', index: objects.length });
+  };
   const remove = (index: number) => {
     onChange(removeObject(config, index));
     onSelect({ kind: 'object', index: Math.min(index, objects.length - 2) });
@@ -79,6 +83,16 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           onClick={add}
         >
           ＋
+        </button>
+        <button
+          type="button"
+          className={styles.icon}
+          aria-label="選んだオブジェクトを複製"
+          title="選んだオブジェクトを複製"
+          disabled={selectedObject === null || objects.length >= MAX_OBJECTS}
+          onClick={() => duplicate(selectedObject as number)}
+        >
+          ⧉
         </button>
         <button
           type="button"

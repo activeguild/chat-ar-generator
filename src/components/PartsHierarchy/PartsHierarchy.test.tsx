@@ -141,4 +141,24 @@ describe('PartsHierarchy', () => {
     );
     expect(screen.getByRole('button', { name: 'ナレーションを足す' })).toBeDisabled();
   });
+
+  it('選んだ部品を複製して選ぶ。動画・選んでいないとき・シーンの項目では押せない', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const copy = screen.getByRole('button', { name: '選んだ部品を複製' });
+    expect(copy).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
+    expect(copy).toBeDisabled();
+    for (const name of ['機能', '体験中の UI']) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(copy).toBeDisabled();
+    }
+    await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
+    await userEvent.click(copy);
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...itConfig,
+      parts: [...itConfig.parts, { ...itConfig.parts[1], x: 0.85 }],
+    });
+    expect(selected()).toEqual({ kind: 'part', index: 2 });
+  });
 });

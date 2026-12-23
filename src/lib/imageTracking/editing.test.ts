@@ -6,6 +6,8 @@ import {
   addPart,
   applyTransform,
   canAddPart,
+  canDuplicatePart,
+  duplicatePart,
   newPart,
   PART_NAMES,
   partName,
@@ -452,5 +454,140 @@ describe('applyTransform', () => {
 
   it('無い部品なら設定をそのまま返す', () => {
     expect(applyTransform(config, 3, same)).toBe(config);
+  });
+});
+
+describe('canDuplicatePart / duplicatePart（editor-duplicate.md の R3・R5）', () => {
+  const withParts = (...parts: ImageTrackingPart[]): ImageTrackingConfig => ({
+    ...itConfig,
+    parts,
+  });
+  const label = { ...text('a'), x: 0, y: 0.2, size: 0.5 } as ImageTrackingPart;
+  const xs = (c: ImageTrackingConfig) => c.parts.map((p) => p.x);
+
+  it('同じ設定の部品を最後に足し、幅 + 0.05 だけ右に置く', () => {
+    const orbiting = { ...label, orbit: 'slow', delay: 2, z: 0.3 } as ImageTrackingPart;
+    const base = withParts(orbiting, { ...label, y: -1 });
+    expect(duplicatePart(base, 0).parts).toEqual([...base.parts, { ...orbiting, x: 0.55 }]);
+  });
+
+  it('ほぼ同じ場所に別の部品があれば、さらに右へずらす', () => {
+    const once = duplicatePart(withParts(label), 0);
+    expect(xs(duplicatePart(once, 0))).toEqual([0, 0.55, 1.1]);
+    // 縦・横・奥行きのどれかが 0.1 離れていれば、空いているとみなす
+    for (const other of [
+      { x: 0.55, y: 0.3 },
+      { x: 0.65, y: 0.2 },
+      { x: 0.55, y: 0.2, z: 0.1 },
+    ]) {
+      const base = withParts(label, { ...label, ...other } as ImageTrackingPart);
+      expect(duplicatePart(base, 0).parts[2]?.x).toBe(0.55);
+    }
+    const near = { ...label, x: 0.64, y: 0.29, z: 0.09 } as ImageTrackingPart;
+    expect(duplicatePart(withParts(label, near), 0).parts[2]?.x).toBe(1.1);
+  });
+
+  it('右の範囲を超えるなら左に置く。左右どちらにも収まらなければ 0.1 だけずらす', () => {
+    const at = (x: number, size: number) =>
+      xs(duplicatePart(withParts({ ...label, x, size } as ImageTrackingPart), 0))[1];
+    expect(at(0.95, 0.5)).toBe(1.5);
+    expect(at(0.96, 0.5)).toBe(0.41);
+    expect(at(1.2, 0.5)).toBe(0.65);
+    expect(at(0, 2)).toBe(0.1);
+    expect(at(-0.55, 2)).toBe(1.5);
+    expect(at(1.5, 2)).toBe(-0.55);
+    // 左右が別の部品で埋まっているとき
+    const crowded = (x: number, ...others: number[]) =>
+      xs(
+        duplicatePart(
+          withParts(
+            ...([x, ...others].map((v) => ({ ...label, x: v, size: 2 })) as ImageTrackingPart[]),
+          ),
+          0,
+        ),
+      ).at(-1);
+    expect(crowded(1.5, -0.55)).toBe(1.4);
+    // 0.1 ずらした所も埋まっていれば、さらに 0.1 ずらす
+    expect(crowded(0, 0.1)).toBe(0.2);
+    expect(crowded(1.4, 1.5, -0.65)).toBe(1.3);
+  });
+
+  it('声だけの部品と、画像にぴったり重ねる動画は、場所を取らないとみなす', () => {
+    const at = { x: 0.55, y: 0.2, z: 0, size: 0.5, tilt: 0, appear: 'fade' } as const;
+    const video = (fitImage: boolean): ImageTrackingPart => ({
+      type: 'video',
+      file: 'video-1.mp4',
+      fitImage,
+      loop: false,
+      ...at,
+    });
+    const next = (other: ImageTrackingPart) =>
+      duplicatePart(withParts(label, other), 0).parts[2]?.x;
+    expect(next({ type: 'narration', file: 'audio-1.mp3', ...at })).toBe(0.55);
+    expect(next(video(true))).toBe(0.55);
+    expect(next(video(false))).toBe(1.1);
+  });
+
+  it('すべての場所が埋まっていても、範囲の中に置く', () => {
+    const wall = Array.from(
+      { length: 18 },
+      (_, i) =>
+        ({ ...label, x: Math.round((-1.5 + i * 0.18) * 100) / 100, size: 2 }) as ImageTrackingPart,
+    );
+    const x = duplicatePart(
+      withParts({ ...label, size: 2 } as ImageTrackingPart, ...wall),
+      0,
+    ).parts.at(-1)?.x;
+    expect(x).toBe(-1.5);
+  });
+
+  it('大きさ・横の位置の欄が範囲外・空でも、隣に置く', () => {
+    const at = (size: number) =>
+      duplicatePart(withParts({ ...label, size } as ImageTrackingPart), 0);
+    expect(at(-0.05).parts[1]).toMatchObject({ x: 0.1, size: -0.05 });
+    expect(at(Number.NaN).parts[1]?.x).toBe(0.1);
+    expect(at(9).parts[1]?.x).toBe(0.1);
+    const from = (x: number) =>
+      duplicatePart(withParts({ ...label, x } as ImageTrackingPart), 0).parts[1]?.x;
+    expect(from(5)).toBe(0.95);
+    expect(from(-5)).toBe(-0.95);
+    expect(from(Number.NaN)).toBe(0.55);
+  });
+
+  it('動画・キャラクター・ページ送り・ナレーションと、20 個のとき・無い番号は複製できない', () => {
+    expect(canDuplicatePart(itConfig, 0)).toBe(false);
+    expect(duplicatePart(itConfig, 0)).toBe(itConfig);
+    const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'fade' } as const;
+    const singles: ImageTrackingPart[] = [
+      { type: 'character', media: 'image', file: 'image-2.png', lines: ['a'], ...at },
+      { type: 'slides', files: ['image-2.png', 'image-3.png'], ...at },
+      { type: 'narration', file: 'audio-1.mp3', ...at },
+    ];
+    for (const part of singles) expect(canDuplicatePart(withParts(part), 0)).toBe(false);
+    expect(canDuplicatePart(withParts(label), 0)).toBe(true);
+    expect(canDuplicatePart(withParts(label), 1)).toBe(false);
+    const of = (count: number) => withParts(...Array.from({ length: count }, () => label));
+    expect(canDuplicatePart(of(19), 0)).toBe(true);
+    expect(canDuplicatePart(of(20), 0)).toBe(false);
+  });
+
+  it('リンクが合わせて 3 個を超えるなら複製できない', () => {
+    const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'fade' } as const;
+    const colors = { color: '#FFFFFF', textColor: '#000000' };
+    const url = { label: '見る', url: 'https://example.com/' };
+    const link: ImageTrackingPart = { type: 'link', ...url, ...colors, ...at };
+    const card = (count: number): ImageTrackingPart => ({
+      type: 'card',
+      heading: '見出し',
+      text: '',
+      links: Array.from({ length: count }, () => url),
+      ...colors,
+      ...at,
+    });
+    expect(canDuplicatePart(withParts(card(1), link), 0)).toBe(true);
+    expect(canDuplicatePart(withParts(link, link), 0)).toBe(true);
+    expect(canDuplicatePart(withParts(link, link, link), 0)).toBe(false);
+    expect(canDuplicatePart(withParts(card(2)), 0)).toBe(false);
+    expect(canDuplicatePart(withParts(card(0), link, link, link), 0)).toBe(true);
   });
 });

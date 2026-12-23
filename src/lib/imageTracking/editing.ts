@@ -148,6 +148,62 @@ export function addPart(config: ImageTrackingConfig, part: ImageTrackingPart): I
   return withSoundButton(config, { ...config, parts: [...config.parts, part] });
 }
 
+/** 部品を複製できるか。1 つまでの部品と、リンクが 3 個を超える複製はできない */
+export function canDuplicatePart(config: ImageTrackingConfig, index: number): boolean {
+  const part = config.parts[index];
+  if (part === undefined || config.parts.length >= MAX_PARTS || SINGLE.includes(part.type)) {
+    return false;
+  }
+  const links = linkUrls({ ...config, parts: [...config.parts, part] });
+  return links.length <= MAX_LINKS;
+}
+
+const MAX_X = 1.5;
+const MIN_SIZE = 0.05;
+const MAX_SIZE = 2;
+/** 複製した部品と元の部品の間（かざす画像の幅に対する割合） */
+const PART_GAP = 0.05;
+/** 縦・横・奥行きの差がどれもこれより小さい部品は、ほぼ同じ場所にあるとみなす。空きが無いときにずらす幅でもある */
+const SAME_PLACE = 0.1;
+
+/** 画面で場所を取る部品か（声だけの部品と、画像にぴったり重ねる動画は、置き場所の項目を使わない） */
+const takesPlace = (part: ImageTrackingPart) =>
+  part.type !== 'narration' && !(part.type === 'video' && part.fitImage);
+
+/**
+ * 複製を置く横の位置。右隣から右へ、無ければ左隣から左へ、別の部品の無い所を探す。
+ * どこも空いていなければ、0.1 ずつずらした所を同じ順に探す
+ */
+function duplicateX(config: ImageTrackingConfig, part: ImageTrackingPart): number {
+  // 編集中は、欄に範囲外の数や空（NaN）が入っていることがある。進まない幅で探し続けないように範囲で止める
+  const from = Number.isFinite(part.x) ? clamp(part.x, -MAX_X, MAX_X) : 0;
+  const size = Number.isFinite(part.size) ? clamp(part.size, MIN_SIZE, MAX_SIZE) : MIN_SIZE;
+  const others = config.parts.filter(takesPlace);
+  const isFree = (x: number) =>
+    !others.some(
+      (p) =>
+        hundredths(Math.abs(p.x - x)) < SAME_PLACE &&
+        hundredths(Math.abs(p.y - part.y)) < SAME_PLACE &&
+        hundredths(Math.abs(p.z - part.z)) < SAME_PLACE,
+    );
+  const spots = [size + PART_GAP, SAME_PLACE].flatMap((step) =>
+    [step, -step].flatMap((move) =>
+      Array.from({ length: Math.floor((2 * MAX_X) / step) }, (_, k) =>
+        hundredths(from + move * (k + 1)),
+      ).filter((x) => Math.abs(x) <= MAX_X),
+    ),
+  );
+  // どの大きさ・場所でも、0.1 ずらした所は左右のどちらかにある
+  return spots.find(isFree) ?? (spots.at(-1) as number);
+}
+
+/** 部品を同じ設定で複製し、隣に置いて最後に足す（docs/specs/editor-duplicate.md の R3） */
+export function duplicatePart(config: ImageTrackingConfig, index: number): ImageTrackingConfig {
+  if (!canDuplicatePart(config, index)) return config;
+  const part = config.parts[index] as ImageTrackingPart;
+  return { ...config, parts: [...config.parts, { ...part, x: duplicateX(config, part) }] };
+}
+
 /** 部品を消す。動画を消したときは、動画の後に出す印も外す（待つ動画が無くなるため） */
 export function removePart(config: ImageTrackingConfig, index: number): ImageTrackingConfig {
   const removed = config.parts[index];

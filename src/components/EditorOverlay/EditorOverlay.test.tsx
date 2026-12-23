@@ -548,6 +548,47 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['360 度の 3D', { target: 'scene' as const }, '2. 円すい', '選んだオブジェクトを複製'],
+    [
+      '画像トラッキングの 3D',
+      {
+        target: 'scene' as const,
+        config: {
+          ...itConfig,
+          parts: [{ ...itConfig.parts[1], links: [], afterVideo: undefined }],
+        },
+      },
+      '1. 新発売',
+      '選んだ部品を複製',
+    ],
+    ['LP', { target: 'lp' as const }, '見出し: 夜の森', '選んだ部品を複製'],
+  ])(
+    '%s で続けて複製しても 1 つずつ戻り、直前の複製が選ばれる（editor-duplicate.md の R6）',
+    async (_, options, item, copyName) => {
+      stubMatchMedia(true);
+      setup(options as never);
+      const label = item.replace(/^\d+\. /, '');
+      const rows = () =>
+        within(screen.getByRole('navigation'))
+          .getAllByRole('button', { pressed: undefined })
+          .filter((b) => b.hasAttribute('aria-pressed') && b.textContent?.endsWith(label));
+      const pressed = () => rows().map((b) => b.getAttribute('aria-pressed'));
+      await userEvent.click(screen.getByRole('button', { name: item }));
+      const copy = screen.getByRole('button', { name: copyName });
+      await userEvent.click(copy);
+      const once = pressed();
+      expect(once).toEqual(['false', 'true']);
+      await userEvent.click(copy);
+      expect(rows()).toHaveLength(3);
+      await userEvent.click(undo());
+      expect(pressed()).toEqual(once);
+      await userEvent.click(undo());
+      expect(pressed()).toEqual(['true']);
+      expect(undo()).toBeDisabled();
+    },
+  );
+
   it('アップロードを待つ間・確定を送っている間は、ボタンもキーも働かない。断られて戻れば使える', async () => {
     stubMatchMedia(true);
     const onUpload = vi.fn(() => new Promise(() => {}) as never);
