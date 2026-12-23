@@ -111,6 +111,11 @@ describe('changeSummary（360 度）', () => {
       '物の数（4 個 → 5 個）',
       '物の順番',
     ]);
+    // 同じ物どうしは、入れ替わっても見た目が変わらない
+    const [star, box] = [extra, base.objects[0] as Ar360Config['objects'][number]];
+    expect(
+      changeSummary({ ...base, objects: [star, star] }, { ...base, objects: [box, star, star] }),
+    ).toEqual(['物の数（2 個 → 3 個）']);
     const manual: Ar360Config = { ...base, layout: { type: 'manual' } };
     expect(changeSummary(manual, { ...manual, objects })).toEqual(['物の数（4 個 → 5 個）']);
   });
@@ -414,7 +419,8 @@ describe('changeSummary（画像トラッキング）', () => {
     const narration = { type: 'narration', file: 'audio-1.mp3', ...place };
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     expect(changeSummary(parts(text, card), parts(card, text))).toEqual(['部品の順番']);
-    expect(changeSummary(parts(video, text), parts(text, video))).toEqual(['部品の順番']);
+    // 画像に重ねた動画は、順番に関わらずいちばん後ろに描かれる
+    expect(changeSummary(parts(video, text), parts(text, video))).toEqual([]);
     expect(changeSummary(parts(text, card), parts(card, text, narration))).toEqual([
       '部品の数（2 個 → 3 個）',
       '部品の順番',
@@ -423,6 +429,19 @@ describe('changeSummary（画像トラッキング）', () => {
     const front = { ...text, z: 0.5 };
     expect(changeSummary(parts(front, card), parts(card, front))).toEqual([]);
     expect(changeSummary(parts(narration, card), parts(card, narration))).toEqual([]);
+    // 離れていて重ならない。周りを回るものは、離れていても重なることがある
+    const small = { ...text, size: 0.3 };
+    for (const [far, order] of [
+      [{ y: 1.2 }, []],
+      [{ x: 1.2 }, []],
+      [{ y: 0.5 }, ['部品の順番']],
+      [{ x: 0.3 }, ['部品の順番']],
+      [{ y: 1.2, orbit: 'slow' }, ['部品の順番']],
+    ] as const) {
+      const other = { ...small, text: 'い', ...far };
+      expect(changeSummary(parts(small, other), parts(other, small))).toEqual(order);
+      expect(changeSummary(parts(other, small), parts(small, other))).toEqual(order);
+    }
   });
 
   it('部品の種類が変わったら、ほかの項目は並べない', () => {

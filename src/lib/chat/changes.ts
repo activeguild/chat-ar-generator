@@ -206,17 +206,27 @@ function pairUp(before: Fields[], after: Fields[]): Pair[] {
 /** 並び順の意味。place = 場所が決まる（円・らせんなど）、overlap = 重なったときの前後が決まる、none = 無い */
 type Order = 'place' | 'overlap' | 'none';
 
+/** 部品の置き場所。大きさは幅で、高さは幅の 2 倍までとみなす（中身で決まり、設定からは分からない） */
+type Area = { x: number; y: number; z: number; size: number; orbit?: string };
+
+/** 同じ奥行きで重なりうるか。周りを回るものは、どこかで重なるとみなす */
+function mayOverlap(a: Area, b: Area): boolean {
+  if (a.z !== b.z) return false;
+  if (a.orbit !== undefined || b.orbit !== undefined) return true;
+  const reach = (a.size + b.size) / 2;
+  return Math.abs(a.x - b.x) < reach && Math.abs(a.y - b.y) < reach * 2;
+}
+
 /** 前後が入れ替わって、見た目が変わる組があるか */
 function reordered(pairs: Pair[], order: Order): boolean {
   if (order === 'none') return false;
+  // 置き場所の無い部品（声と、いつもいちばん後ろに描かれる、画像に重ねた動画）は、重なり方が変わらない
   const followed = pairs.filter(({ to, otherType, differences }) =>
-    order === 'place' ? differences === 0 : otherType === 0 && to.type !== 'narration',
+    order === 'place' ? differences === 0 : otherType === 0 && to.z !== undefined,
   );
-  // 画像に重ねた動画は奥行きを持たず、画像の面（0）に出る
-  const depth = ({ to }: Pair) => to.z ?? 0;
-  return followed.some((a) =>
-    followed.some((b) => a.i < b.i && a.j > b.j && (order === 'place' || depth(a) === depth(b))),
-  );
+  const visible = (a: Fields, b: Fields) =>
+    differing(a, b).length > 0 && (order === 'place' || mayOverlap(a as Area, b as Area));
+  return followed.some((a) => followed.some((b) => a.i < b.i && a.j > b.j && visible(a.to, b.to)));
 }
 
 function itemChanges(
