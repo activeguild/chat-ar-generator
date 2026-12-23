@@ -250,6 +250,7 @@ export function modulePreloads(files: string[]): string {
 const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
+  'frame-pace.js',
   'lp-share.js',
   'open-on-phone.js',
   'photo-timer.js',
