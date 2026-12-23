@@ -780,6 +780,16 @@ void main() {
     });
   }
 
+  // 画像は壁にも机にもあり、どちらが空かは分からない。粒の演出は画面に正対して、いつも画面の上を向いて見えるので、
+  // 立体のランタンの頭も画面の上へ向ける（画像の上の辺へ向けると、机に置いた画像で横倒しに見える）
+  const seenUp = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  function viewUp() {
+    camera.getWorldQuaternion(turn);
+    seenUp.set(0, 1, 0).applyQuaternion(turn);
+    return seenUp.applyQuaternion(ambientHolder.getWorldQuaternion(turn).invert());
+  }
+
   function dotTexture() {
     const c = document.createElement('canvas');
     c.width = 64;
@@ -1092,7 +1102,7 @@ void main() {
     }
     updateFireworks(dt);
     updateTap(dt, clock);
-    if (ambient && anchor.visible) ambient.update(dt);
+    if (ambient && anchor.visible) ambient.update(dt, undefined, viewUp());
     anchor.getWorldScale(worldScale);
     for (const { material, base, scale } of pointMaterials)
       material.size = base * scale * worldScale.x;

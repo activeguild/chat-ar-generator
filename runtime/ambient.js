@@ -294,7 +294,8 @@ function lanternGeometry(THREE) {
 
 /**
  * 周囲の演出を作る。type が none（または設定が無い）ときは null を返す。
- * 返したもの: object（シーンに足す）、update(dt, center)（毎フレーム呼ぶ。center は体験する人の位置）、dispose()
+ * 返したもの: object（シーンに足す）、update(dt, center, up)（毎フレーム呼ぶ。center は体験する人の位置。
+ * up は立体のランタンの頭を向ける向き（群の中の座標・長さ 1）で、省くと +Y）、dispose()
  * reduceMotion が true（端末の「視差効果を減らす」）なら、粒は置くだけで動かさない
  */
 export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
@@ -445,17 +446,23 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
     group.add(body, halo);
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
+    const lean = new THREE.Quaternion();
+    const UP = new THREE.Vector3(0, 1, 0);
 
     return {
       object: group,
-      update(dt, center) {
+      update(dt, center, up) {
         if (center) group.position.copy(center);
-        if (reduceMotion && placed) return;
+        // 上の向きは見る人が動くと変わるので、動かさない設定でも合わせ続ける
+        const still = reduceMotion && placed;
+        if (still && !up) return;
+        const passed = still ? 0 : dt;
         placed = true;
-        time += dt;
+        time += passed;
+        lean.setFromUnitVectors(UP, up ?? UP);
         for (let i = 0; i < count; i++) {
           const j = i * 3;
-          home[j + 1] -= fall[i] * dt;
+          home[j + 1] -= fall[i] * passed;
           wrap(i);
           const y = home[j + 1];
           // 上下の端では小さくして、急に出たり消えたりしないようにする
@@ -470,6 +477,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
             home[j + 2] + Math.cos(time * 0.45 + phase[i]) * motion.sway,
           );
           dummy.rotation.set(0, phase[i], swing * 0.08);
+          dummy.quaternion.premultiply(lean);
           dummy.scale.setScalar(grown);
           dummy.updateMatrix();
           body.setMatrixAt(i, dummy.matrix);

@@ -250,6 +250,34 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     expect(shown()).toEqual(placed);
   });
 
+  it('上の向きを渡すと、その向きに頭を向ける。位置と動きは変えない（R7・決定 11）', () => {
+    const ambient = build('few');
+    ambient.update(0.05, undefined);
+    const before = lanterns(ambient);
+    const up = new THREE.Vector3(0, 0.6, 0.8);
+    ambient.update(0, undefined, up);
+    const m = positions(ambient.object);
+    lanterns(ambient).forEach((l, i) => {
+      expect(l.x).toBeCloseTo((before[i] as Lantern).x, 5);
+      expect(l.y).toBeCloseTo((before[i] as Lantern).y, 5);
+      if (l.size === 0) return;
+      const at = (k: number) => (m[i * 16 + k] as number) / l.size;
+      expect(at(4) * up.x + at(5) * up.y + at(6) * up.z).toBeGreaterThan(0.98);
+    });
+  });
+
+  it('視差効果を減らす設定でも、上の向きには合わせ続ける（位置は変えない。決定 11）', () => {
+    const ambient = build('few', ['#ffffff'], true);
+    ambient.update(0.05, undefined, new THREE.Vector3(0, 1, 0));
+    const before = lanterns(ambient);
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined, new THREE.Vector3(0, 0, 1));
+    const m = positions(ambient.object);
+    lanterns(ambient).forEach((l, i) => {
+      expect(l.y).toBeCloseTo((before[i] as Lantern).y, 5);
+      if (l.size > 0) expect((m[i * 16 + 6] as number) / l.size).toBeGreaterThan(0.98);
+    });
+  });
+
   it('体験する人に付いて動き、片付けると形・材質・絵を捨てる', () => {
     const ambient = build('few');
     ambient.update(0.05, new THREE.Vector3(1, 0, -2));
