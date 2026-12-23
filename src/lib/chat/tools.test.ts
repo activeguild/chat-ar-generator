@@ -67,6 +67,22 @@ describe('TOOLS', () => {
     expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
   });
 
+  it('360 度の進め方に、物ごとの揺れ方の種類・自転は別なこと・毎回書くことを含む（ar360-object-motion.md の R8）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    for (const motion of ['（float）', '（bounce。', '（sway。', '（pulse。', '（still。']) {
+      expect(section).toContain(motion);
+    }
+    expect(section).toContain(
+      'still でも自転は止まらないので、止めて見せるときは spin も false にする',
+    );
+    expect(section).toContain(
+      '幅・速さは選べない。付けた motion は、元の浮き沈みに戻すとき以外は毎回書く',
+    );
+  });
+
   it('360 度の進め方に、はずれの物の意味・お題・押したときだけ選ぶこと・毎回書くことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -275,6 +291,15 @@ describe('TOOLS', () => {
     expect(line).toContain('入れるかも聞く');
     expect(line).toContain('30 文字まで');
     expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
+  });
+
+  it('描画が重い端末で細かさを下げることは、いつも付くことと、前のページは書き出し直すことを伝える（ar360-smooth-on-slow-device.md の R8）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '360 度の体験は、描くのが間に合わないスマホでだけ、3D の画面の細かさを自動で下げて動きをなめらかに保つ（設定に書かなくてもいつも付き、消せない。文字・ボタンと撮った写真の細かさは変わらない）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'カクつく・重いと相談されたら、同じ設定で書き出し直してから、付いていることを伝える（前に書き出したページには、書き出し直すまで付かないため。自分からは聞かない）。まだ一度も書き出していなければ、作るページにいつも付くと伝える。それでも重いときは、周囲の演出の量を少なめにする・花火を外すことを提案する。画像トラッキングには付かない',
+    );
   });
 
   it('撮影ボタンのセルフタイマーは、いつも付くことと、前のページは書き出し直すことを伝える（photo-timer.md の R10）', () => {
@@ -579,6 +604,12 @@ describe('TOOLS', () => {
                     description:
                       '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。回る物は見つめても見つからない（押して見つける）。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
                   },
+                  motion: {
+                    type: 'string',
+                    enum: ['float', 'bounce', 'sway', 'pulse', 'still'],
+                    description:
+                      '揺れ方（省略は float）。float はふわふわ浮き沈みする・bounce は弾む（子ども向け・元気な物）・sway は左右に傾いて揺れる（ベル・風船・花・だるま）・pulse は大きさが脈打つ（ハート・押してほしい物）・still は置いた高さから動かない（床に置いた物・落ち着いた展示・商品）。still でも自転は止まらないので、止めて見せるときは spin も false にする。幅・速さは選べない。書き直すときに省くと浮き沈みに戻るので、付けていた物には書き続ける',
+                  },
                   decoy: {
                     type: 'boolean',
                     description:
@@ -792,9 +823,10 @@ describe('TOOLS', () => {
                         'notes',
                         'stars',
                         'rain',
+                        'lanterns',
                       ],
                       description:
-                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨',
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン',
                     },
                     colors: {
                       type: 'array',
@@ -917,7 +949,7 @@ describe('prompt', () => {
       '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨から 1 つ）',
+      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタンから 1 つ）',
     );
     // 雲は昼・夕方の空に提案してよい（決定 197）
     expect(SYSTEM_PROMPT).toContain(
@@ -934,6 +966,10 @@ describe('prompt', () => {
     // 雨・虹を提案してよい場面（決定 252・253）
     expect(SYSTEM_PROMPT).toContain(
       'ユーザーが雨・梅雨・雨上がりを話したときは、周囲の演出の雨（rain）を提案してよい',
+    );
+    // ランタンを提案してよい場面（ambient-lantern.md の R8）
+    expect(SYSTEM_PROMPT).toContain(
+      '夜の体験・ランタン祭り・観光・イルミネーション・願いごとなどの体験なら、周囲の演出のランタン（lanterns。明かりのともった紙のランタンが空へ昇る）を提案してよい。夜空の背景に合う。押して飛ばす・文字や絵を入れることはできない。追悼・慰霊の体験では自分からは提案しない（頼まれたら付ける）',
     );
     expect(SYSTEM_PROMPT).toContain(
       '雨上がり・晴れた昼の空・お祝いの体験なら、自動生成の背景の celestial に虹（rainbow）を提案してよい',
@@ -963,7 +999,7 @@ describe('prompt', () => {
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨から 1 つ））。複数選択にする',
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタンから 1 つ））。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',

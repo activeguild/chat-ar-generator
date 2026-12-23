@@ -40,6 +40,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'open-on-phone.js'), 'open-on-phone');
   await writeFile(join(sources.runtimeDir, 'tap-burst.js'), 'tap-burst');
   await writeFile(join(sources.runtimeDir, 'photo-timer.js'), 'photo-timer');
+  await writeFile(join(sources.runtimeDir, 'frame-pace.js'), 'frame-pace');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(
     join(sources.threeDir, 'three.core.js'),
@@ -104,6 +105,7 @@ describe('publishAr360', () => {
       'ambient.js',
       'ar360.css',
       'ar360.js',
+      'frame-pace.js',
       'index.html',
       'lp-share.js',
       'open-on-phone.js',

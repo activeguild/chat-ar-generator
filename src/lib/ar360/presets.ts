@@ -15,6 +15,8 @@ export const AMBIENT_DEFAULT_COLORS: Record<AmbientType, string[]> = {
   stars: ['#FFD84D', '#FFFFFF'],
   // 白い空でも暗い空でも筋が見える、淡い青みの灰色（決定 251）
   rain: ['#C8D8E8'],
+  // 紙を通した火の明かり（ambient-lantern.md の決定 7）
+  lanterns: ['#FFB347', '#FF8C42', '#FFD27F'],
 };
 
 export function ambientOf(type: AmbientType): NonNullable<Ar360Config['features']['ambient']> {

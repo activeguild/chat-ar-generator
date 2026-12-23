@@ -35,6 +35,9 @@ export const Color = z.string().regex(HEX_COLOR, '#RRGGBB の形にしてくだ�
 /** オブジェクトが体験する人の周りを回る速さ。1 周の秒数は runtime/ar360.js の ORBIT_SECONDS */
 export const OBJECT_ORBITS = ['slow', 'normal', 'fast'] as const;
 
+/** オブジェクトの揺れ方（docs/specs/ar360-object-motion.md）。float がいままでの浮き沈みで、省略と同じ */
+export const OBJECT_MOTIONS = ['float', 'bounce', 'sway', 'pulse', 'still'] as const;
+
 /** 自動生成の背景の雲（R28）。周囲の演出と同じく「なし」を明示できる形にする（決定 192） */
 export const CLOUD_AMOUNTS = ['few', 'normal', 'many'] as const;
 
@@ -181,6 +184,7 @@ export const AMBIENT_TYPES = [
   'notes',
   'stars',
   'rain',
+  'lanterns',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 
@@ -271,6 +275,8 @@ export const Ar360ConfigSchema = z
             // 光らせる（発光と光の輪）。この項目より前に作った設定には無く、光らせないとみなす
             glow: z.boolean().optional(),
             orbit: z.enum(OBJECT_ORBITS).optional(),
+            // この項目より前に作った設定には無く、ふわふわ浮く（float）とみなす
+            motion: z.enum(OBJECT_MOTIONS).optional(),
             // 見つけるゲームのはずれ（docs/specs/find-game-decoy.md）。無ければ探す物とみなす
             decoy: z.boolean().optional(),
           })

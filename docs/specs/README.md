@@ -29,6 +29,7 @@
 | [editor-palette.md](./editor-palette.md) | 3D の編集画面（360 度）で、配色を選んで物の色をまとめて変える | 確定 |
 | [editor-sky-set.md](./editor-sky-set.md) | 3D の編集画面（360 度）で、空のセットを選んで自動生成の背景の雰囲気をまとめて変える | 確定 |
 | [editor-lp-theme.md](./editor-lp-theme.md) | LP の編集画面で、見た目のセットを選んで雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
+| [ambient-lantern.md](./ambient-lantern.md) | 周囲の演出に、空へ昇るランタンを足す（360 度・画像トラッキング） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
 | [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
@@ -44,6 +45,7 @@
 | [gift-shape.md](./gift-shape.md) | オブジェクトの形に、プレゼント箱を足す（360 度・画像トラッキング） | 確定 |
 | [christmas-tree-shape.md](./christmas-tree-shape.md) | オブジェクトの形に、クリスマスツリーを足す（360 度・画像トラッキング） | 確定 |
 | [daruma-shape.md](./daruma-shape.md) | オブジェクトの形に、だるまを足す（360 度・画像トラッキング） | 確定 |
+| [ar360-smooth-on-slow-device.md](./ar360-smooth-on-slow-device.md) | 描画が重い端末では、360 度の体験の動きをなめらかに保つ | 確定 |
 | [ar360-unsupported-device.md](./ar360-unsupported-device.md) | 360 度 AR で 3D を準備できない端末に、理由を出す | 確定 |
 | [cake-shape.md](./cake-shape.md) | オブジェクトの形に、ケーキを足す（360 度・画像トラッキング） | 確定 |
 | [ar360-entrance-style.md](./ar360-entrance-style.md) | 360 度のオブジェクトの登場のしかた（降ってくる・浮き上がるなど）を選べるようにする | 確定 |
@@ -71,3 +73,4 @@
 | [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
 | [chat-tab-title.md](./chat-tab-title.md) | 返答が届いたことを、タブの題名で知らせる | 確定 |
+| [ar360-object-motion.md](./ar360-object-motion.md) | 360 度のオブジェクトの揺れ方（弾む・左右に揺れる・脈打つ・揺れない）を物ごとに選ぶ | 確定 |

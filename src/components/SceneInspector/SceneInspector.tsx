@@ -4,6 +4,7 @@ import {
   CLOUD_AMOUNTS,
   ENTRANCES,
   HEX_COLOR,
+  OBJECT_MOTIONS,
   OBJECT_SHAPES,
   showsPhoto,
   TAP_BURSTS,
@@ -70,6 +71,14 @@ const ORBITS = [
   { value: 'fast', label: 'はやい' },
 ] as const;
 
+const MOTION_NAMES: Record<(typeof OBJECT_MOTIONS)[number], string> = {
+  float: 'ふわふわ浮く',
+  bounce: '弾む',
+  sway: '左右に揺れる',
+  pulse: '脈打つ',
+  still: '揺れない',
+};
+
 const POSITIONS = [
   { value: 'none', label: '出さない' },
   { value: 'top', label: '上' },
@@ -104,6 +113,7 @@ const AMBIENTS = [
   { value: 'notes', label: '音符' },
   { value: 'stars', label: '星' },
   { value: 'rain', label: '雨' },
+  { value: 'lanterns', label: 'ランタン' },
 ] as const;
 
 const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
@@ -689,6 +699,25 @@ function ObjectFields({
         />
         {object.orbit !== undefined && (
           <p className={styles.note}>編集画面では始めの位置に止めて見せます</p>
+        )}
+        <SelectField
+          label="揺れ方"
+          value={object.motion ?? 'float'}
+          options={OBJECT_MOTIONS.map((value) => ({ value, label: MOTION_NAMES[value] }))}
+          // 「ふわふわ浮く」は、周りを回るの「回さない」と同じく項目ごと消す
+          onChange={(motion) =>
+            onChange({
+              ...config,
+              objects: config.objects.map((o, i) => {
+                if (i !== index) return o;
+                const { motion: _, ...rest } = o;
+                return motion === 'float' ? rest : { ...rest, motion };
+              }),
+            })
+          }
+        />
+        {(object.motion ?? 'float') !== 'float' && (
+          <p className={styles.note}>「体験の視点」に切り替えると動きを確かめられます</p>
         )}
       </FieldGroup>
       <FieldGroup title="向き（度）">

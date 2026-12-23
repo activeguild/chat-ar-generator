@@ -234,6 +234,36 @@ describe('SceneInspector', () => {
     expect(screen.queryByText(note)).toBeNull();
   });
 
+  it('揺れ方。省略は「ふわふわ浮く」で、選ぶと motion に入り、戻すと項目ごと消える（ar360-object-motion.md の R7）', async () => {
+    render(<Harness start={object(1)} />);
+    const motion = screen.getByRole('combobox', { name: '揺れ方' });
+    const note = '「体験の視点」に切り替えると動きを確かめられます';
+    expect(motion).toHaveValue('float');
+    expect(
+      within(motion)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['ふわふわ浮く', '弾む', '左右に揺れる', '脈打つ', '揺れない']);
+    expect(screen.queryByText(note)).toBeNull();
+    for (const [label, value] of [
+      ['弾む', 'bounce'],
+      ['左右に揺れる', 'sway'],
+      ['脈打つ', 'pulse'],
+      ['揺れない', 'still'],
+    ] as const) {
+      await userEvent.selectOptions(motion, label);
+      expect(latest.objects[1]).toMatchObject({ motion: value, color: '#00FF00', scale: 2 });
+      expect(latest.objects[0]).not.toHaveProperty('motion');
+      expect(motion).toHaveValue(value);
+      expect(screen.getByText(note)).toBeInTheDocument();
+    }
+    await userEvent.selectOptions(motion, 'ふわふわ浮く');
+    expect(latest.objects[1]).not.toHaveProperty('motion');
+    expect(latest.objects[1]).toMatchObject({ color: '#00FF00', scale: 2 });
+    expect(motion).toHaveValue('float');
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
   it('大きさが無いオブジェクトは 1 を出す。範囲外の番号なら何も出さない', () => {
     const { unmount } = render(<Harness start={object(0)} />);
     expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(1);
@@ -858,6 +888,7 @@ describe('SceneInspector', () => {
     ['notes', ['#FFFFFF', '#FFD54A', '#7FD6FF']],
     ['stars', ['#FFD84D', '#FFFFFF']],
     ['rain', ['#C8D8E8']],
+    ['lanterns', ['#FFB347', '#FF8C42', '#FFD27F']],
   ])(
     '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
     async (type, colors) => {
@@ -885,6 +916,7 @@ describe('SceneInspector', () => {
       '音符',
       '星',
       '雨',
+      'ランタン',
     ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');

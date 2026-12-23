@@ -223,6 +223,11 @@ describe('parseAr360Config', () => {
     ['周りを回る ゆっくり', { orbit: 'slow' }, true],
     ['周りを回る ふつう', { orbit: 'normal' }, true],
     ['周りを回る はやい', { orbit: 'fast' }, true],
+    ['揺れ方 ふわふわ浮く', { motion: 'float' }, true],
+    ['揺れ方 弾む', { motion: 'bounce' }, true],
+    ['揺れ方 左右に揺れる', { motion: 'sway' }, true],
+    ['揺れ方 脈打つ', { motion: 'pulse' }, true],
+    ['揺れ方 揺れない', { motion: 'still' }, true],
   ])('オブジェクトの%s', (_name, patch, ok) => {
     const objects = [{ ...valid.objects[0], ...patch }];
     expect(parseAr360Config({ ...valid, objects }).ok).toBe(ok);
@@ -275,6 +280,11 @@ describe('parseAr360Config', () => {
   it.each([true, 'left', ''])('周りを回る速さが %j なら、項目の場所つきで断る', (orbit) => {
     const result = parseAr360Config({ ...valid, objects: [{ ...valid.objects[0], orbit }] });
     expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/^objects\.0\.orbit: /)] });
+  });
+
+  it.each([true, 'shake', ''])('揺れ方が %j なら、項目の場所つきで断る', (motion) => {
+    const result = parseAr360Config({ ...valid, objects: [{ ...valid.objects[0], motion }] });
+    expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/^objects\.0\.motion: /)] });
   });
 
   it.each([
@@ -702,6 +712,7 @@ describe('周囲の演出（R25）', () => {
     'notes',
     'stars',
     'rain',
+    'lanterns',
   ])('種類 %s を受け付ける', (type) => {
     const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
     expect(parseAr360Config(withAmbient(ambient))).toEqual({
