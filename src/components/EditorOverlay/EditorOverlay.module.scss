@@ -7,6 +7,8 @@
   display: flex;
   flex-direction: column;
   background: $color-gray-100;
+  // キーで元に戻した後にフォーカスを移すだけで、操作する部品ではないので枠を出さない
+  outline: none;
 
   &[hidden] {
     display: none;

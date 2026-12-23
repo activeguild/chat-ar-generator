@@ -7,7 +7,8 @@ const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html
 
 describe('sceneEditorState', () => {
   it('オブジェクト・置く位置・選択・操作の種類・周囲の演出', () => {
-    expect(sceneEditorState(editConfig, 2, 'rotate')).toEqual({
+    expect(sceneEditorState(editConfig, 2, 'rotate', 3)).toEqual({
+      revision: 3,
       objects: editConfig.objects,
       placements: placeObjects(editConfig.objects, editConfig.layout),
       selected: 2,
@@ -19,13 +20,13 @@ describe('sceneEditorState', () => {
   it('周囲の演出は設定のものを渡す（R25）', () => {
     const ambient = { type: 'petals' as const, colors: ['#FFB7C5'], amount: 'many' as const };
     const config = { ...editConfig, features: { ...editConfig.features, ambient } };
-    expect(sceneEditorState(config, null, 'translate').ambient).toEqual(ambient);
+    expect(sceneEditorState(config, null, 'translate', 0).ambient).toEqual(ambient);
   });
 });
 
 describe('renderSceneEditorPage', () => {
   it('three.js を /editor/ から読む import map と、状態・スクリプトを入れる', () => {
-    const state = sceneEditorState(editConfig, null, 'translate');
+    const state = sceneEditorState(editConfig, null, 'translate', 0);
     const html = renderSceneEditorPage(state);
     expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
     const doc = parse(html);
@@ -44,7 +45,7 @@ describe('renderSceneEditorPage', () => {
       ...editConfig,
       objects: [{ shape: 'box' as const, color: '#FFFFFF', label: '</script><b>x' }],
     };
-    const html = renderSceneEditorPage(sceneEditorState(evil, null, 'translate'));
+    const html = renderSceneEditorPage(sceneEditorState(evil, null, 'translate', 0));
     expect(html).not.toContain('</script><b>');
     const doc = parse(html);
     expect(doc.querySelector('b')).toBeNull();

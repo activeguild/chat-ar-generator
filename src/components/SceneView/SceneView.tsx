@@ -20,6 +20,8 @@ import styles from './SceneView.module.scss';
 type Props = {
   projectId: string;
   config: Ar360Config;
+  /** 元に戻す・やり直すをした回数 */
+  revision: number;
   selection: SceneSelection | null;
   onSelect: (selection: SceneSelection | null) => void;
   onChange: (config: Ar360Config) => void;
@@ -46,7 +48,7 @@ const isVector = (value: unknown): value is { x: number; y: number; z: number } 
  * 3D の編集画面の中央。床のグリッドを外から見る 3D ビュー（既定）と、
  * 体験する人の視点（中心から見回す、生成ページと同じ見た目）を切り替える
  */
-export function SceneView({ projectId, config, selection, onSelect, onChange }: Props) {
+export function SceneView({ projectId, config, revision, selection, onSelect, onChange }: Props) {
   const [view, setView] = useState<View>('grid');
   const [mode, setMode] = useState<GizmoMode>('translate');
   const [ready, setReady] = useState(false);
@@ -54,7 +56,7 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
   const selected = selection?.kind === 'object' ? selection.index : null;
   // 周囲の演出の色を打っている途中（#FF など）は、その色を外して見せる（three.js が色の警告を出すため）
   const preview = previewConfig(config);
-  const state = sceneEditorState(preview, selected, mode);
+  const state = sceneEditorState(preview, selected, mode, revision);
   // グリッドのページは開いたときに 1 度だけ組み、以後は状態を送って描き直させる（視点を保つ）
   const [gridDoc] = useState(() => renderSceneEditorPage(state));
   // 体験の視点は、切り替えたとき・設定が変わったときに組み直す。
@@ -74,9 +76,10 @@ export function SceneView({ projectId, config, selection, onSelect, onChange }: 
             mode: 'scene',
             view: lookRef.current,
             selected: selectedRef.current,
+            revision,
           })
         : '',
-    [view, shown, projectId],
+    [view, shown, revision, projectId],
   );
 
   const stateJson = JSON.stringify(state);

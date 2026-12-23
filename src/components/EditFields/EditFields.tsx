@@ -80,9 +80,10 @@ export function NumberField({
   max: number;
   step: number;
 }) {
-  // 打ちかけの文字。空や「-」だけの途中（値は ''）を親が捨てても、欄を元の値へ戻さない。
-  // 数として読めるものは親の値（範囲で止めたもの）を出す
-  const [empty, setEmpty] = useState(false);
+  // 空や「-」だけの途中（値は ''）を親が捨てても、欄を元の値へ戻さない。数として読めるものは親の値（範囲で止めたもの）を出す。
+  // 空にしたときの親の値を覚え、親の値が変わったら（元に戻すなど）その値を出す
+  const [emptyAt, setEmptyAt] = useState<number | null>(null);
+  if (emptyAt !== null && !Object.is(emptyAt, value)) setEmptyAt(null);
   return (
     <Field {...field}>
       {(id, describedBy) => (
@@ -93,14 +94,16 @@ export function NumberField({
           min={min}
           max={max}
           step={step}
-          value={empty || Number.isNaN(value) ? '' : value}
+          value={emptyAt !== null || Number.isNaN(value) ? '' : value}
+          // 空にしたが親が捨てた（設定は元の数のまま）。編集画面の Ctrl+Z が、欄の数だけを戻すのに使う
+          data-discarded={emptyAt === null ? undefined : ''}
           aria-invalid={describedBy !== undefined}
           aria-describedby={describedBy}
           onChange={(e) => {
-            setEmpty(e.target.value === '');
+            setEmptyAt(e.target.value === '' ? value : null);
             onChange(e.target.value === '' ? Number.NaN : Number(e.target.value));
           }}
-          onBlur={() => setEmpty(false)}
+          onBlur={() => setEmptyAt(null)}
         />
       )}
     </Field>
