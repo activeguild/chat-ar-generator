@@ -664,6 +664,26 @@ describe('projectService', () => {
       });
     });
 
+    it('手の編集・戻した内容は、その返答の中で Claude が書き出し直しても残る', async () => {
+      const id = await published();
+      const republish = (title: string) =>
+        reply(
+          [{ type: 'tool_use', id: title, name: 'set_ar_config', input: { ...config, title } }],
+          'tool_use',
+        );
+      const list = async () => {
+        const got = await service.get(id);
+        return got.ok ? got.value.versions.map((v) => v.version) : [];
+      };
+      createMessage.mockResolvedValueOnce(republish('春の森'));
+      await service.edit(id, { target: 'lp', baseVersion: 1, config: edited });
+      expect(await list()).toEqual([3, 2, 1]);
+      createMessage.mockResolvedValueOnce(republish('夏の森'));
+      await service.restore(id, 2);
+      expect(await list()).toEqual([5, 4, 3, 2, 1]);
+      expect(await service.restore(id, 4)).toMatchObject({ ok: true, value: { config: edited } });
+    });
+
     it('残っていない版・いまの版・いまの決まりに合わない版は 400 で、何も変えない', async () => {
       const id = await twoVersions();
       const file = join(root, 'data', 'projects', id, 'project.json');

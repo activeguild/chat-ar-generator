@@ -250,8 +250,11 @@ export function createProjectService(options: ServiceOptions) {
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
     const publish = publisher(id, record.uploads);
+    // 途中保存で残した版（手の編集・戻した内容）を、会話を進めた後の保存でも残す。
+    // 引き継がないと、この返答の中で Claude が書き出し直したときに消える
+    let { versions } = record;
     const checkpoint = async (r: ProjectRecord) => {
-      await store.save(r);
+      ({ versions } = await store.save(r));
     };
     let next: ProjectRecord;
     if (record.backend === 'api') {
@@ -271,7 +274,7 @@ export function createProjectService(options: ServiceOptions) {
         workDir,
       });
     }
-    const saved = await store.save(next);
+    const saved = await store.save({ ...next, versions });
     // 返したあとでロックが外れる。返す内容は「返答を待っていない」状態にする
     return { ...toView(saved), waiting: false };
   }
