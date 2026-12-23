@@ -39,9 +39,9 @@
   }
 }
 
-// タッチ端末ではタップの後に hover の色が残るため、hover できる端末だけに付ける（QuestionCard のチップと同じ）
+// 付ける条件は QuestionCard のチップと同じ（タップの後と、返答待ち（inert）の間に hover の色を残さない）
 @media (hover: hover) {
-  .choice:hover {
+  .choice:not([aria-pressed="true"]):not([inert] *):hover {
     border-color: $color-primary;
     background: $color-gray-100;
   }

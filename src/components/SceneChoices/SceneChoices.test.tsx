@@ -1,8 +1,9 @@
 import { A2uiSurface } from '@a2ui/react';
 import { MessageProcessor } from '@a2ui/web_core';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { buildQuestionMessages, surfaceIdFor } from '../../lib/chat/a2ui';
 import { SceneChoices, sceneChoicesCatalog } from './SceneChoices';
 
 const options = [
@@ -33,6 +34,17 @@ describe('SceneChoices', () => {
     expect(pressed()).toEqual([]);
   });
 
+  it('見本を読めなければ画像だけを外し、選べるままにする', async () => {
+    const setValue = vi.fn();
+    render(<SceneChoices options={options} multiple={false} value={[]} setValue={setValue} />);
+    const sea = screen.getByRole('button', { name: '海の中' });
+    fireEvent.error(sea.querySelector('img') as HTMLImageElement);
+    expect(sea.querySelector('img')).toBeNull();
+    expect(screen.getByRole('button', { name: '昼の海辺' }).querySelector('img')).not.toBeNull();
+    await userEvent.click(sea);
+    expect(setValue).toHaveBeenCalledWith(['underwater-reef']);
+  });
+
   it('1 つだけ選ぶ質問では、押した 1 つに替わり、押し直しても外れない', async () => {
     const setValue = vi.fn();
     render(
@@ -54,28 +66,18 @@ describe('SceneChoices', () => {
     expect(setValue).toHaveBeenLastCalledWith([]);
   });
 
-  it('A2UI のサーフェスの中で、押した選択肢がデータに入る', async () => {
+  it('質問のメッセージから作った A2UI のサーフェスの中で、押した選択肢がデータに入る', async () => {
+    const question = {
+      id: 'toolu_1',
+      text: 'どの景色にしますか？',
+      options: options.map(({ label, value }) => ({ label, value })),
+      multiple: false,
+      allowText: false,
+      image: false,
+    };
     const processor = new MessageProcessor([sceneChoicesCatalog]);
-    processor.processMessages([
-      { version: '1.0', createSurface: { surfaceId: 's', catalogId: sceneChoicesCatalog.id } },
-      {
-        version: '1.0',
-        updateComponents: {
-          surfaceId: 's',
-          components: [
-            {
-              id: 'root',
-              component: 'SceneChoices',
-              options,
-              multiple: false,
-              value: { '@path': '/choices' },
-            },
-          ],
-        },
-      },
-      { version: '1.0', updateDataModel: { surfaceId: 's', path: '/', value: { choices: [] } } },
-    ]);
-    const surface = processor.getSurface('s') as NonNullable<
+    processor.processMessages(buildQuestionMessages(question));
+    const surface = processor.getSurface(surfaceIdFor(question)) as NonNullable<
       ReturnType<typeof processor.getSurface>
     >;
     await act(async () => {
