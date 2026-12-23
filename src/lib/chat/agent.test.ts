@@ -252,6 +252,25 @@ describe('runTurn', () => {
     expect(result.publishedVersion).toBe(1);
   });
 
+  it('例の設定を伝える前に文を送ったら、例の設定を伝える文を前に付ける（いままでの始め方では付けない）', async () => {
+    const example = exampleConfig('starHunt');
+    const { deps: d, calls } = deps([message([text('はい')]), message([text('はい')])]);
+    await runTurn(project({ config: example }), { kind: 'text', text: '店名を入れて' }, d);
+    expect(calls[0]?.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: exampleMessage(example) },
+          { type: 'text', text: '店名を入れて' },
+        ],
+      },
+    ]);
+    await runTurn(project(), { kind: 'text', text: '夜の森' }, d);
+    expect(calls[1]?.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: '夜の森' }] },
+    ]);
+  });
+
   it('例から始めた開始の依頼が断られても、例の設定を伝えた文は会話に残す', async () => {
     const example = exampleConfig('starHunt');
     const { deps: d } = deps([message([text('できません')], 'refusal')]);

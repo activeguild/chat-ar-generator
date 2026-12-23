@@ -305,6 +305,37 @@ describe('使用量', () => {
 });
 
 describe('runClaudeCodeTurn', () => {
+  it('例の設定が Claude に届かないうちに文を送ったら、例の設定を伝える文を前に付ける', async () => {
+    const example = exampleConfig('aquarium');
+    const failed = project({
+      config: example,
+      publishedVersion: 1,
+      needsRetry: true,
+      retryPrompt: exampleMessage(example),
+    });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    const input = { kind: 'text', text: '店名を入れて' } as const;
+    const result = await runClaudeCodeTurn(failed, input, deps(sdk));
+    const prompt = `${exampleMessage(example)}\n\n店名を入れて`;
+    expect(calls[0]?.prompt).toBe(prompt);
+    expect(result.retryPrompt).toBe(prompt);
+
+    // 会話が始まった後と、例から始めていないときは付けない
+    await runClaudeCodeTurn({ ...failed, sessionId: 's1' }, input, deps(sdk));
+    expect(calls[1]?.prompt).toBe('店名を入れて');
+    await runClaudeCodeTurn(project(), input, deps(sdk));
+    expect(calls[2]?.prompt).toBe('店名を入れて');
+  });
+
+  it('届かなかった開始の依頼の再送では、同じ文を 1 回だけ送る', async () => {
+    const example = exampleConfig('aquarium');
+    const retryPrompt = exampleMessage(example);
+    const failed = project({ config: example, needsRetry: true, retryPrompt });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(retryPrompt);
+  });
+
   it('例から始めたプロジェクトでは、例の設定を伝える文で開始し、再送でも同じ文を送る', async () => {
     const example = exampleConfig('aquarium');
     const { sdk, calls } = fakeSdk(() => reply(init, text('できています'), success));

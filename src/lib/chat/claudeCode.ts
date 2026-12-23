@@ -28,7 +28,7 @@ import { editBubble, editMessage } from './edit';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
-import { startMessage } from './start';
+import { missedStart, startMessage } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -185,7 +185,9 @@ export async function runClaudeCodeTurn(
   deps: ClaudeCodeDeps,
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
-  const prompt = promptFor(record, input);
+  const missed = missedStart(record, input.kind, record.sessionId !== null);
+  const sent = promptFor(record, input);
+  const prompt = missed === null ? sent : `${missed}\n\n${sent}`;
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;

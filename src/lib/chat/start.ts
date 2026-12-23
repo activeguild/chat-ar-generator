@@ -1,5 +1,6 @@
 import type { ArConfig } from '../ar/config';
 import type { ProjectRecord } from '../projects/store';
+import type { TurnInput } from './agent';
 import { LEGACY_START_MESSAGES, START_MESSAGE } from './prompt';
 
 /** 例から始めたプロジェクトの、会話の先頭の吹き出し */
@@ -24,6 +25,19 @@ export function exampleMessage(config: ArConfig): string {
 /** 会話を始めるときに Claude に送る文。例から始めたプロジェクトは、開始の前から設定を持っている */
 export function startMessage({ config }: Pick<ProjectRecord, 'config'>): string {
   return config === null ? START_MESSAGE : exampleMessage(config);
+}
+
+/**
+ * 会話がまだ無いうちに、開始の依頼より先に別の送信（文・画像・編集）が来たとき、その前に付ける文（要らなければ null）。
+ * 開始の依頼が届かなかった後に「再送」を押さずに続けると、Claude が例の設定を知らないまま作り直してしまうため
+ */
+export function missedStart(
+  record: Pick<ProjectRecord, 'config'>,
+  kind: TurnInput['kind'],
+  begun: boolean,
+): string | null {
+  if (begun || kind === 'start' || kind === 'retry' || record.config === null) return null;
+  return startMessage(record);
 }
 
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */

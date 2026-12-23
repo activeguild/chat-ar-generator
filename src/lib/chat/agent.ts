@@ -18,7 +18,7 @@ import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit'
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { setConfig } from './setConfig';
-import { isStartMessage, startMessage } from './start';
+import { isStartMessage, missedStart, startMessage } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -371,7 +371,9 @@ export async function runTurn(
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
   const start = record.sendStart;
-  appendUser(record, userBlocks(record, input));
+  const missed = missedStart(record, input.kind, record.history.length > 0);
+  const blocks = userBlocks(record, input);
+  appendUser(record, missed === null ? blocks : [{ type: 'text', text: missed }, ...blocks]);
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;
