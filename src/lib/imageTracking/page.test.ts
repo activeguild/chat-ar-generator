@@ -91,6 +91,18 @@ describe('renderImageTrackingPage', () => {
     expect(item?.textContent).toBe('有料？無料です');
   });
 
+  it('LP の開催概要を 360 度と同じ要素で出す（lp-overview.md の R1）', () => {
+    const overview = { type: 'overview' as const, rows: [{ label: '期間', value: '今月末まで' }] };
+    const config = {
+      ...itConfig,
+      lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, overview] },
+    };
+    const row = parse(renderImageTrackingPage(config)).querySelector(
+      '#start .intro > dl.lp-overview:last-child > div',
+    );
+    expect(row?.innerHTML).toBe('<dt>期間</dt><dd>今月末まで</dd>');
+  });
+
   it('LP の共有ボタンを 360 度と同じ要素で出す（lp-share-button.md の R1）', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,
