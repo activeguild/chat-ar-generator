@@ -445,6 +445,34 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('配色は続けて押しても 1 回ずつ戻り、同じ配色を押し直しても戻す回数は増えない', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    const palette = (name: string) => screen.getByRole('button', { name });
+    await userEvent.click(palette('配色'));
+    await userEvent.click(palette('海'));
+    await userEvent.click(palette('海'));
+    await userEvent.click(palette('森'));
+    expect(palette('森')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(palette('海')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(palette('海')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
+  it('打ちかけの色の誤りは、配色を選ぶと消えて確定できる', async () => {
+    stubMatchMedia(true);
+    const [first, ...rest] = editConfig.objects;
+    const typing = { ...editConfig, objects: [{ ...first, color: '#FF' }, ...rest] };
+    setup({ target: 'scene', config: typing as typeof editConfig });
+    expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '配色' }));
+    await userEvent.click(screen.getByRole('button', { name: '海' }));
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    expect(screen.getByRole('button', { name: '確定' })).toBeEnabled();
+  });
+
   it('キャンバスと右の設定で直した分が 1 本の順番で戻り、誤りの一覧も消える', async () => {
     stubMatchMedia(true);
     const wait = clock();

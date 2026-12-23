@@ -1,0 +1,54 @@
+@use "../../styles/variables" as *;
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-xs) rem($spacing-sm);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-black;
+  font-family: inherit;
+  font-size: rem($font-size-sm);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: $color-gray-100;
+  }
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    color: $color-primary;
+  }
+}
+
+.swatches {
+  display: flex;
+}
+
+// 白に近い色でも、白い背景の上で形が分かるように枠を付ける
+.swatch {
+  width: rem($spacing-lg);
+  height: rem($spacing-lg);
+  border: 1px solid $color-gray-200;
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}

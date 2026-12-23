@@ -5,7 +5,7 @@ import styles from './SceneHierarchy.module.scss';
 type ObjectSpec = Ar360Config['objects'][number];
 
 /** 一覧で選べる、オブジェクト以外の設定のまとまり */
-export type SceneSection = 'layout' | 'background' | 'features' | 'ui';
+export type SceneSection = 'layout' | 'background' | 'colors' | 'features' | 'ui';
 
 /** 3D の編集画面で選んでいるもの */
 export type SceneSelection =
@@ -40,6 +40,7 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
 export const SECTION_NAMES: Record<SceneSection, string> = {
   layout: '並べ方',
   background: '背景',
+  colors: '配色',
   features: '機能',
   ui: '体験中の UI',
 };
