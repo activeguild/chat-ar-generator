@@ -180,7 +180,7 @@ export type ImageTrackingPart = z.infer<typeof Part>;
 
 /** Claude に渡す target.showOnPc の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const SHOW_ON_PC_DESCRIPTION =
-  'PC でこのページを開いた人に、かざす画像を PC の画面いっぱいに出すボタンを見せるか（省略は false = 見せない）。スマホを PC の画面にかざして試せる。付けた true は、やめるとき以外は毎回書く';
+  'PC でこのページを開いた人に、かざす画像を PC の画面いっぱいに出すボタンを見せるか（新しく作るときの省略は false = 見せない。省くと前の値が残るので、やめるときは false を書く）。スマホを PC の画面にかざして試せる';
 
 export const ImageTrackingConfigSchema = z
   .object({

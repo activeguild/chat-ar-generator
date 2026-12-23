@@ -1178,7 +1178,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     };
     const { showOnPc } = target.target.properties;
     expect(showOnPc.type).toBe('boolean');
-    expect(showOnPc.description).toContain('省略は false');
+    expect(showOnPc.description).toContain('省くと前の値が残るので、やめるときは false を書く');
     expect(target.target.required).toEqual(['file']);
     expect(ImageTrackingInput.shape.target.shape.showOnPc.description).toBe(showOnPc.description);
   });
@@ -1189,7 +1189,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(line).toContain('来店・来場');
     expect(line).toContain('チャット画面のプレビューには出ない');
     expect(line).toContain('認識しにくいことがある');
-    expect(line).toContain('やめるとき以外は毎回書く（省くと消える）');
+    expect(line).toContain('省くと前の値が残るので、やめるときは false を書く');
   });
 
   it('プロンプトで、新しい部品の頼み方と、音を重ねない組み方を伝える（決定 69）', () => {
