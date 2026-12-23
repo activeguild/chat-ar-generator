@@ -72,7 +72,7 @@ describe('色で描く背景からの置き換え（scene-background.md の R5�
       'magic-forest',
     ],
     ['昼の雪原', { sky: day, ground: '#EEF4F8' }, 'snow-forest-dusk'],
-    ['夜の雪原', { sky: night, ground: '#EEF4F8' }, 'magic-forest'],
+    ['夜の雪原', { sky: night, ground: '#EEF4F8' }, 'snow-forest-dusk'],
     ['昼の街並み', { sky: day, skyline: city }, 'above-clouds'],
     ['昼の空', { sky: day, ground: '#8CBF6E' }, 'above-clouds'],
     ['空の色が無い', {}, 'above-clouds'],

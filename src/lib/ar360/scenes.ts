@@ -245,8 +245,8 @@ export function nearestScene(background: Record<string, unknown>): SceneId {
   const dark = (brightness(isObject(sky) ? sky.middle : null) ?? 255) < 100;
   if (typeOf(skyline) === 'city' && dark) return 'summer-festival-night';
   if (typeOf(water) === 'sea') return 'beach-day';
-  if (dark) return 'magic-forest';
   if ((brightness(ground) ?? 0) > 220) return 'snow-forest-dusk';
+  if (dark) return 'magic-forest';
   return 'above-clouds';
 }
 

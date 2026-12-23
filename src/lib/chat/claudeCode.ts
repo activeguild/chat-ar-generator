@@ -160,10 +160,10 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
     }
     case 'edit':
       record.timeline.push({ kind: 'user', text: editBubble(input.target) });
-      return `${skipNote(record)}${editMessage(input.target, input.before, input.config, input.version)}`;
+      return `${skipNote(record)}${editMessage(input.target, input.before, input.config, input.version, input.notice)}`;
     case 'restore':
       record.timeline.push({ kind: 'user', text: restoreBubble(input.from) });
-      return `${skipNote(record)}${restoreMessage(input.from, input.before, input.config, input.version)}`;
+      return `${skipNote(record)}${restoreMessage(input.from, input.before, input.config, input.version, input.notice)}`;
     case 'retry':
       if (!record.needsRetry || record.retryPrompt === null) {
         throw new TurnInputError('やり直す返答はありません');

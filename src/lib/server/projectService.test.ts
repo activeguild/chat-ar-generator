@@ -651,6 +651,41 @@ describe('projectService', () => {
       expect(await service.get(id)).toEqual(again);
     });
 
+    it('色で描いた背景が近い景色に替わったことを、手の編集でも、前の版に戻したときも Claude に添える', async () => {
+      const id = await twoVersions();
+      const file = join(root, 'data', 'projects', id, 'project.json');
+      const saved = JSON.parse(await readFile(file, 'utf8'));
+      const background = { type: 'procedural', water: { type: 'sea' } };
+      const painted = {
+        ...saved,
+        config: { ...saved.config, background },
+        versions: saved.versions.map((v: { config: object }) => ({
+          ...v,
+          config: { ...v.config, background },
+        })),
+      };
+      await writeFile(file, JSON.stringify(painted));
+      const lastSent = () =>
+        JSON.stringify(
+          createMessage.mock.lastCall?.[0].messages.findLast((m) => m.role === 'user')?.content,
+        );
+      const beach = { type: 'scene', scene: 'beach-day' } as const;
+      const edit = (baseVersion: number, title: string) =>
+        service.edit(id, {
+          target: 'lp',
+          baseVersion,
+          config: { ...edited, background: beach, title },
+        });
+      await edit(2, 'あ');
+      expect(lastSent()).toContain('近い景色の「昼の海辺」に替わりました');
+      await edit(3, 'い');
+      expect(lastSent()).not.toContain('替わりました');
+      await service.restore(id, 1);
+      expect(lastSent()).toContain('近い景色の「昼の海辺」に替わりました');
+      await service.restore(id, 3);
+      expect(lastSent()).not.toContain('替わりました');
+    });
+
     it('Claude の呼び出しが失敗しても、戻した内容は書き出し済みのまま再送できる', async () => {
       const id = await twoVersions();
       vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -12,7 +12,7 @@ import {
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
-import type { EditTarget } from '../chat/edit';
+import { type EditTarget, replacedNotice } from '../chat/edit';
 import { configError } from '../chat/setConfig';
 import { awaitingStart, exampleBubble } from '../chat/start';
 import { imageInfo } from '../images/imageInfo';
@@ -38,7 +38,7 @@ import type {
   UploadPurpose,
 } from '../projects/types';
 import { MEDIA_LIMITS, MEDIA_MESSAGES, withinSeconds } from '../projects/uploadCheck';
-import { versionSummaries } from '../projects/versions';
+import { sceneReplaced, versionSummaries } from '../projects/versions';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -439,7 +439,14 @@ export function createProjectService(options: ServiceOptions) {
         const version = record.publishedVersion + 1;
         const project = await advance(
           { ...record, typedTexts, config, title: config.title, publishedVersion: version },
-          { kind: 'edit', target: request.target, before: record.config, config, version },
+          {
+            kind: 'edit',
+            target: request.target,
+            before: record.config,
+            config,
+            version,
+            notice: replacedNotice(sceneReplaced(record), record.config, config),
+          },
         );
         return { ok: true, value: project };
       });
@@ -470,7 +477,14 @@ export function createProjectService(options: ServiceOptions) {
           const version = record.publishedVersion + 1;
           const project = await advance(
             { ...record, config, title: config.title, publishedVersion: version },
-            { kind: 'restore', from, before: record.config, config, version },
+            {
+              kind: 'restore',
+              from,
+              before: record.config,
+              config,
+              version,
+              notice: replacedNotice(saved.sceneReplaced === true, config, config),
+            },
           );
           return { ok: true, value: project };
         },

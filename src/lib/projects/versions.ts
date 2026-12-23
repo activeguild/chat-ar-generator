@@ -8,7 +8,11 @@ const MAX_LABEL = 60;
  * 書き出した内容の記録。設定は、いまの決まりに合うとは限らない（決まりが変わる前に書き出したもの）ので、
  * 使うときに確かめる
  */
-export type SavedVersion = VersionSummary & { config: unknown };
+export type SavedVersion = VersionSummary & {
+  config: unknown;
+  /** 書き出したときは色で描く背景で、読み込むときに近い景色へ置き換えた版（書き出したページとは背景が違う） */
+  sceneReplaced?: true | undefined;
+};
 
 type Recorded = Pick<ProjectData, 'config' | 'publishedVersion' | 'timeline'> & {
   versions: SavedVersion[];
@@ -28,6 +32,14 @@ export function recordVersion(
   const cause = timeline.findLast((item) => item.kind === 'user' || item.kind === 'notice');
   const label = oneLine(cause?.text ?? config.title);
   return [...versions, { version: publishedVersion, savedAt, label, config }].slice(-MAX_VERSIONS);
+}
+
+/** いまの書き出しの背景が、書き出した後に近い景色へ置き換わっているか */
+export function sceneReplaced({
+  publishedVersion,
+  versions,
+}: Pick<Recorded, 'publishedVersion' | 'versions'>): boolean {
+  return versions.some((v) => v.version === publishedVersion && v.sceneReplaced === true);
 }
 
 /** 画面に渡す一覧（新しい順）。設定は大きいので渡さない */

@@ -127,12 +127,19 @@ const UsageSchema = z.object({
   outputTokens: Tokens,
 });
 
+/** 色で描く背景の版を近い景色に置き換える。置き換えたことは、次に書き出したときにユーザーへ伝えるので残す */
+function upgradeVersion(version: SavedVersion): SavedVersion {
+  const config = upgradeBackground(version.config);
+  return config === version.config ? version : { ...version, config, sceneReplaced: true };
+}
+
 const ProjectRecordSchema = z.object({
   id: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
   title: z.string().nullable(),
   // 色で描く背景をやめる前に作ったプロジェクトは、近い景色に置き換えて読み込む（scene-background.md の R5）
+  // 置き換えたかどうかは versions のいまの版に残す
   config: z.preprocess(upgradeBackground, ArConfigSchema.nullable()),
   publishedVersion: z.number().int().min(0),
   pendingQuestion: QuestionSchema.nullable(),
@@ -160,12 +167,15 @@ const ProjectRecordSchema = z.object({
   // 記録を始める前に作ったプロジェクトは持たない
   versions: z
     .array(
-      z.object({
-        version: z.number().int().min(1),
-        savedAt: z.string(),
-        label: z.string(),
-        config: z.unknown().transform(upgradeBackground),
-      }),
+      z
+        .object({
+          version: z.number().int().min(1),
+          savedAt: z.string(),
+          label: z.string(),
+          config: z.unknown(),
+          sceneReplaced: z.literal(true).optional(),
+        })
+        .transform((v) => upgradeVersion({ ...v, config: v.config })),
     )
     .default([]),
 });
@@ -233,8 +243,9 @@ export function createProjectStore(root: string) {
     if (!parsed.success) throw unreadable(parsed.error);
     const record = parsed.data as ProjectRecord;
     // 記録を始める前のプロジェクトでは、最後の発言が書き出しのきっかけとは限らないので、タイトルを出す
-    const versions = recordVersion({ ...record, timeline: [] }, record.updatedAt);
-    return { ...record, versions };
+    const { config } = json as Pick<ProjectRecord, 'config'>;
+    const versions = recordVersion({ ...record, config, timeline: [] }, record.updatedAt);
+    return { ...record, versions: versions.map(upgradeVersion) };
   }
 
   return {

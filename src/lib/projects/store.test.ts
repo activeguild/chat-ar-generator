@@ -433,6 +433,32 @@ describe('createProjectStore', () => {
       scene('above-clouds'),
       scene('magic-forest'),
     ]);
+    expect(read?.versions.map((v) => v.sceneReplaced)).toEqual([true, true]);
+    // 置き換えたことは、保存し直しても残る（次の書き出しで伝えるため）
+    await store.save(read as ProjectRecord);
+    expect((await store.get(p.id))?.versions).toEqual(read?.versions);
+  });
+
+  it('版の記録の無いプロジェクトでも、いまの版に背景を置き換えたことを残す', async () => {
+    const store = createProjectStore(root);
+    const config = exampleConfig('starHunt');
+    const p = await store.create('api', async (empty) => ({
+      ...empty,
+      config,
+      publishedVersion: 1,
+    }));
+    const { versions: _v, ...old } = {
+      ...p,
+      config: { ...config, background: { type: 'procedural', water: { type: 'sea' } } },
+    };
+    await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
+    expect((await store.get(p.id))?.versions).toEqual([
+      expect.objectContaining({
+        version: 1,
+        config: { ...config, background: { type: 'scene', scene: 'beach-day' } },
+        sceneReplaced: true,
+      }),
+    ]);
   });
 
   it('版の記録の無い（この機能より前に作った）プロジェクトは、いまの版だけがあるものとして読み込む', async () => {

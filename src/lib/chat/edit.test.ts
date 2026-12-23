@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import { exampleConfig } from '../ar360/examples';
 import {
   changedKeys,
   EDIT_TARGETS,
@@ -6,6 +8,7 @@ import {
   editMessage,
   isEditBubble,
   isEditMessage,
+  replacedNotice,
   restoreBubble,
   restoreMessage,
   unheardEdit,
@@ -153,6 +156,32 @@ describe('editMessage', () => {
     expect(editMessage('lp', null, after as never, 2)).toContain(
       '（set_image_tracking_config では、手で直した項目もこのとおりに書いてください）',
     );
+  });
+});
+
+describe('replacedNotice', () => {
+  const scene = {
+    ...exampleConfig('starHunt'),
+    background: { type: 'scene', scene: 'sakura-day' },
+  } as const;
+  const NOTICE =
+    '前の書き出しの背景は色で描いた絵でしたが、その作り方をやめたので、近い景色の「桜並木」に替わりました。背景の見た目が前と変わったことと、ほかの景色や自分の 360 度画像にもできることを、ユーザーに必ず伝えてください。';
+
+  it('色で描いた背景が近い景色に置き換わっていて、背景を選び直していなければ、伝える文を返す', () => {
+    expect(replacedNotice(true, scene, { ...scene, title: '別の題名' })).toBe(NOTICE);
+    expect(editMessage('lp', scene, scene, 2, NOTICE).endsWith(NOTICE)).toBe(true);
+    expect(restoreMessage(1, scene, scene, 2, NOTICE).endsWith(NOTICE)).toBe(true);
+  });
+
+  it('置き換わっていない・背景を選び直した・360 度でないときは空文字', () => {
+    expect(replacedNotice(false, scene, scene)).toBe('');
+    const beach = { ...scene, background: { type: 'scene', scene: 'beach-day' } } as const;
+    expect(replacedNotice(true, scene, beach)).toBe('');
+    const image = { ...scene, background: { type: 'image', file: 'image-1.jpg' } } as const;
+    expect(replacedNotice(true, scene, image)).toBe('');
+    expect(replacedNotice(true, null, scene)).toBe('');
+    expect(replacedNotice(true, itConfig, scene)).toBe('');
+    expect(replacedNotice(true, scene, itConfig)).toBe('');
   });
 });
 

@@ -1,5 +1,6 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
 import { withoutImplicitNone } from '../ar360/editing';
+import { sceneName } from '../ar360/scenes';
 
 /** 手で編集する対象。lp = LP（開始画面）、scene = 3D（体験画面） */
 export const EDIT_TARGETS = ['lp', 'scene'] as const;
@@ -51,6 +52,20 @@ export function changedKeys(
   });
 }
 
+/**
+ * 書き出しの背景が、色で描いた絵から近い景色に置き換わった（replaced）ことを Claude に伝える文。
+ * ユーザーが頼んでいないのに見た目が変わるので、黙って出さない。背景も選び直していれば空文字
+ */
+export function replacedNotice(
+  replaced: boolean,
+  before: ArConfig | null,
+  after: ArConfig,
+): string {
+  if (!replaced || before === null || isImageTracking(before) || isImageTracking(after)) return '';
+  if (after.background.type !== 'scene' || !same(before.background, after.background)) return '';
+  return `前の書き出しの背景は色で描いた絵でしたが、その作り方をやめたので、近い景色の「${sceneName(after.background.scene)}」に替わりました。背景の見た目が前と変わったことと、ほかの景色や自分の 360 度画像にもできることを、ユーザーに必ず伝えてください。`;
+}
+
 const EDIT_START = 'ユーザーが編集画面で ';
 const RESTORE_START = 'ユーザーが「前の内容に戻す」で、';
 
@@ -91,16 +106,17 @@ function publishedNote(
   );
 }
 
-/** 手で編集して確定したことを Claude に伝える文（API と Claude Code の両方の経路で使う） */
+/** 手で編集して確定したことを Claude に伝える文（API と Claude Code の両方の経路で使う）。notice は一緒に伝えること */
 export function editMessage(
   target: EditTarget,
   before: ArConfig | null,
   after: ArConfig,
   version: number,
+  notice = '',
 ): string {
   return (
     `${EDIT_START}${LABELS[target]} を手で編集し、確定しました。` +
-    `${publishedNote(before, after, version, '手で直した項目')}編集を受け取ったことを短く伝えてください。`
+    `${publishedNote(before, after, version, '手で直した項目')}編集を受け取ったことを短く伝えてください。${notice}`
   );
 }
 
@@ -110,9 +126,10 @@ export function restoreMessage(
   before: ArConfig | null,
   after: ArConfig,
   version: number,
+  notice = '',
 ): string {
   return (
     `${RESTORE_START}バージョン ${from} の内容に戻しました。` +
-    `${publishedNote(before, after, version, '戻って変わった項目')}戻したことを受け取ったと短く伝えてください。`
+    `${publishedNote(before, after, version, '戻って変わった項目')}戻したことを受け取ったと短く伝えてください。${notice}`
   );
 }
