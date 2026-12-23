@@ -62,7 +62,7 @@ describe('parseAr360Config', () => {
     expect(parseAr360Config(config)).toEqual({ ok: true, config });
   });
 
-  it('形は 22 種類（基本形状 9 種類・平たい形 9 種類・風船・プレゼント箱・クリスマスツリー・だるま。R5・決定 143・186・204・216・animal-shapes.md の R1・balloon-shape.md の R1・gift-shape.md の R1・christmas-tree-shape.md の R1・daruma-shape.md の R1）', () => {
+  it('形は 23 種類（基本形状 9 種類・平たい形 9 種類・風船・プレゼント箱・クリスマスツリー・だるま・ケーキ。R5・決定 143・186・204・216・animal-shapes.md の R1・balloon-shape.md の R1・gift-shape.md の R1・christmas-tree-shape.md の R1・daruma-shape.md の R1・cake-shape.md の R1）', () => {
     expect(OBJECT_SHAPES).toEqual([
       'torusKnot',
       'icosahedron',
@@ -86,6 +86,7 @@ describe('parseAr360Config', () => {
       'gift',
       'christmasTree',
       'daruma',
+      'cake',
     ]);
   });
 
@@ -103,6 +104,7 @@ describe('parseAr360Config', () => {
     'gift',
     'christmasTree',
     'daruma',
+    'cake',
   ])('形 %s のオブジェクトを受け付ける', (shape) => {
     const config = { ...valid, objects: [{ shape, color: '#FF6FA8', label: '' }] };
     expect(parseAr360Config(config)).toEqual({ ok: true, config });
@@ -116,7 +118,7 @@ describe('parseAr360Config', () => {
     expect(result.ok).toBe(false);
     expect(result.ok ? [] : result.errors).toEqual([
       expect.stringMatching(
-        /^objects\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree.*daruma/,
+        /^objects\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree.*daruma.*cake/,
       ),
     ]);
   });

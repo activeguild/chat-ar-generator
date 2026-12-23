@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addAccents,
   balloonGeometry,
+  cakeGeometry,
   christmasTreeGeometry,
   darumaGeometry,
   FLAT_SHAPES,
@@ -812,6 +813,199 @@ describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2
   });
 });
 
+describe('cakeGeometry と addAccents の飾り（cake-shape.md の R2〜R4）', () => {
+  /** 高さ 1・底 -0.5（360 度）のケーキ */
+  function cake(color = '#7A4526') {
+    const mesh = new THREE.Mesh(cakeGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
+    const [icing, berries, flames] = addAccents(THREE, mesh, color);
+    return { mesh, icing, berries, flames };
+  }
+
+  type Vec = InstanceType<typeof THREE.Vector3>;
+  const parts = cake();
+  // 当たりを生地に読み替える処理を外し、面そのものを見る
+  for (const part of Object.values(parts)) part.raycast = THREE.Mesh.prototype.raycast;
+
+  /**
+   * いちばん手前に見えている部分の名前を返す関数を作る。keep に当てはまる三角だけを残す
+   * （粒やしずくで三角が多く、すべてと比べるとカバレッジを測るときに時間切れになる。調べる線が通りうる三角は残す）
+   */
+  function seen(keep: (corners: Vec[]) => boolean) {
+    const meshes = Object.entries(parts).map(([name, { geometry }]) => {
+      const position = geometry.getAttribute('position');
+      const kept = new THREE.BufferGeometry().setAttribute('position', position);
+      const index: number[] = [];
+      for (let i = 0; i < geometry.index.count; i += 3) {
+        const face = [0, 1, 2].map((k) => geometry.index.getX(i + k) as number);
+        const corners = face.map((v) => new THREE.Vector3().fromBufferAttribute(position, v));
+        if (keep(corners)) index.push(...face);
+      }
+      const mesh = new THREE.Mesh(kept.setIndex(index), new THREE.MeshBasicMaterial());
+      mesh.name = name;
+      return mesh;
+    });
+    return (from: [number, number, number], to: [number, number, number]): string | null => {
+      const origin = new THREE.Vector3(...from);
+      const direction = new THREE.Vector3(...to).sub(origin).normalize();
+      const [hit] = new THREE.Raycaster(origin, direction).intersectObjects(meshes);
+      return hit?.object.name ?? null;
+    };
+  }
+
+  /** 高さ y を水平に見るとき */
+  const seenAt = (y: number) =>
+    seen((corners) => corners.some((c) => c.y >= y) && corners.some((c) => c.y <= y));
+
+  const AROUND = [0, 0.5, 1, Math.PI / 2, 2.5, Math.PI, 4.2];
+
+  /** 方角 angle の外から、横 side・高さ y の所へ水平に見る線 */
+  function sideView(angle: number, side: number, y: number) {
+    const turn = (x: number, z: number): [number, number, number] => {
+      const p = new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+      return [p.x, p.y, p.z];
+    };
+    return [turn(side, 5), turn(side, 0)] as const;
+  }
+
+  /** 高さ y を横一列に見たときの、部分ごとの現れる回数と、見える幅の半分 */
+  function across(angle: number, y: number) {
+    const look = seenAt(y);
+    const counts: Record<string, number> = { mesh: 0, icing: 0, berries: 0, flames: 0 };
+    let before: string | null = null;
+    let half = 0;
+    // 横の間隔は、いちばん細いろうそく（直径 0.036）より十分細かい
+    for (let side = -0.52; side <= 0.52; side += 0.01) {
+      const now = look(...sideView(angle, side, y));
+      if (now !== null) half = Math.max(half, Math.abs(side));
+      if (now !== null && now !== before) counts[now] = (counts[now] ?? 0) + 1;
+      before = now;
+    }
+    return { ...counts, half } as Record<'mesh' | 'icing' | 'berries' | 'flames' | 'half', number>;
+  }
+
+  it.each([
+    ['360 度', 1, -0.5],
+    ['画像トラッキング', 1, -0.25],
+    ['半分の大きさ', 0.5, 0],
+  ])('%s の高さと底のとおりに置く（火の先から皿の底まで）', (_, height, bottom) => {
+    const mesh = new THREE.Mesh(cakeGeometry(THREE, height, bottom), new THREE.MeshBasicMaterial());
+    const [icing, , flames] = addAccents(THREE, mesh, '#7A4526');
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect(box.min.y).toBeCloseTo(bottom, 5);
+    expect(box.max.y).toBeCloseTo(bottom + height, 5);
+    expect((box.max.x - box.min.x) / height).toBeCloseTo(1, 1);
+    expect((box.max.z - box.min.z) / height).toBeCloseTo(1, 1);
+    // 上の端は火、下の端は皿
+    expect(new THREE.Box3().setFromObject(flames, true).max.y).toBeCloseTo(box.max.y, 5);
+    expect(new THREE.Box3().setFromObject(icing, true).min.y).toBeCloseTo(box.min.y, 5);
+  });
+
+  it.each(AROUND)('方角 %s から見ても、2 段の生地・クリーム・いちご・火が見える', (angle) => {
+    const lower = across(angle, -0.35);
+    const upper = across(angle, 0.03);
+    expect(lower.half).toBeGreaterThan(upper.half * 1.4);
+    expect(lower.mesh).toBeGreaterThan(0);
+    expect(upper.mesh).toBeGreaterThan(0);
+    // 段の根元に並ぶクリームの粒
+    expect(across(angle, -0.445).icing).toBeGreaterThan(0);
+    expect(across(angle, -0.445).mesh).toBeGreaterThanOrEqual(3);
+    // 縁から垂れるクリームの間に生地が見える
+    const drips = across(angle, -0.18);
+    expect(drips.icing).toBeGreaterThanOrEqual(3);
+    expect(drips.mesh).toBeGreaterThanOrEqual(3);
+    expect(across(angle, -0.07).berries).toBeGreaterThanOrEqual(3);
+    // 5 本のうち、奥と手前で重ならないもの
+    expect(across(angle, 0.41).flames).toBeGreaterThanOrEqual(3);
+    expect(across(angle, 0.25).mesh).toBeGreaterThanOrEqual(3);
+  });
+
+  it('真上から見ると、いちごの輪が 8 個・火の輪が 5 個で、その間はクリーム', () => {
+    const ringCount = (name: string, ring: number) => {
+      const steps = 120;
+      const look = seen(
+        (corners) =>
+          corners.some((c) => Math.hypot(c.x, c.z) >= ring) &&
+          corners.some((c) => Math.hypot(c.x, c.z) <= ring + 0.03),
+      );
+      const shown = Array.from({ length: steps }, (_, i) => {
+        const a = (i / steps) * Math.PI * 2;
+        const [x, z] = [Math.sin(a) * ring, Math.cos(a) * ring];
+        return look([x, 5, z], [x, 0, z]);
+      });
+      expect(new Set(shown)).toEqual(new Set([name, 'icing']));
+      return shown.filter((now, i) => now === name && shown.at(i - 1) !== name).length;
+    };
+    expect(ringCount('berries', 0.375)).toBe(8);
+    expect(ringCount('flames', 0.15)).toBe(5);
+  });
+
+  it.each([
+    ['#7A4526', 'ffffff'],
+    ['#D7263D', 'ffffff'],
+    ['#1B2A6B', 'ffffff'],
+    ['#000000', 'ffffff'],
+    ['#F29CB7', '5a2e1a'],
+    ['#FFFFFF', '5a2e1a'],
+    ['#F4D35E', '5a2e1a'],
+  ])('生地の色が %s のとき、クリームの色は #%s で、いちごと火の色は変わらない', (color, hex) => {
+    const { icing, berries, flames } = cake(color);
+    expect(icing.material.color.getHexString()).toBe(hex);
+    expect(berries.material.color.getHexString()).toBe('d7263d');
+    expect(flames.material.color.getHexString()).toBe('ffc83d');
+  });
+
+  it('どの色の生地でも、どの発光・どの面でも、クリームが見分けられる', () => {
+    expect(weakAccents(cakeGeometry(THREE, 1, -0.5))).toEqual([]);
+  });
+
+  it('クリーム・いちご・火の発光は、描くたびに生地の発光にそろう', () => {
+    const { mesh, ...trims } = cake();
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      for (const trim of Object.values(trims)) {
+        trim.onBeforeRender();
+        expect(trim.material.emissiveIntensity).toBe(emissiveIntensity);
+      }
+    }
+  });
+
+  it.each([
+    ['火', 0.15, 0.41],
+    ['ろうそく', 0.15, 0.25],
+    ['いちご', 0.375, -0.07],
+    ['生地', 0, -0.35],
+    ['皿', 0, -0.49],
+  ])('%sを押すと、ケーキを押したことになる', (name, ring, y) => {
+    const { mesh } = cake();
+    // いちごは半分ずらして並ぶので、1 個目は 22.5 度の方角にある
+    const angle = name === 'いちご' ? Math.PI / 8 : 0;
+    const [from, to] = sideView(angle, 0, y);
+    const origin = new THREE.Vector3(...from);
+    const hits = new THREE.Raycaster(
+      origin,
+      new THREE.Vector3(...to).sub(origin).normalize(),
+    ).intersectObject(mesh);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+    if (ring > 0) expect(5 - hits[0].distance).toBeGreaterThan(ring);
+  });
+
+  it.each([
+    [0.55, -0.3],
+    [0.4, 0.1],
+    [0.25, 0.3],
+  ])('ケーキの横や上の段の横の、何も無い所（横 %s・高さ %s）を押しても、当たらない', (side, y) => {
+    const [from, to] = sideView(0, side, y);
+    const direction = new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize();
+    const ray = new THREE.Raycaster(new THREE.Vector3(...from), direction);
+    expect(ray.intersectObject(cake().mesh)).toEqual([]);
+  });
+
+  it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {
+    for (const { geometry } of Object.values(cake())) expect(flippedFaces(geometry)).toBe(0);
+  });
+});
+
 describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
   const upAfterSpin = (shape: string, seconds: number) => {
     const mesh = new THREE.Object3D();
@@ -819,7 +1013,7 @@ describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
     return { mesh, up: new THREE.Vector3(0, 1, 0).applyEuler(mesh.rotation) };
   };
 
-  it.each(['balloon', 'gift', 'christmasTree', 'daruma'])(
+  it.each(['balloon', 'gift', 'christmasTree', 'daruma', 'cake'])(
     '%s は縦の軸だけで回り、何秒たっても上下が変わらない',
     (shape) => {
       const { mesh, up } = upAfterSpin(shape, 12);
@@ -908,8 +1102,11 @@ describe('ランタイムの形の表', () => {
     ['ar360.js', 'daruma: (T) => darumaGeometry(T, 1, -0.5),'],
     ['scene-editor.js', 'daruma: () => darumaGeometry(THREE, 1, -0.5),'],
     ['image-tracking.js', 'daruma: (T) => darumaGeometry(T, 1, -0.25),'],
+    ['ar360.js', 'cake: (T) => cakeGeometry(T, 1, -0.5),'],
+    ['scene-editor.js', 'cake: () => cakeGeometry(THREE, 1, -0.5),'],
+    ['image-tracking.js', 'cake: (T) => cakeGeometry(T, 1, -0.25),'],
   ])(
-    '%s の風船・プレゼント箱・クリスマスツリー・だるまの高さと下の端は決めた値: %s',
+    '%s の風船・プレゼント箱・クリスマスツリー・だるま・ケーキの高さと下の端は決めた値: %s',
     (file, row) => {
       expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
     },

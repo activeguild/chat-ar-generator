@@ -6,6 +6,7 @@ import { startLpShare } from './lp-share.js';
 import {
   addAccents,
   balloonGeometry,
+  cakeGeometry,
   christmasTreeGeometry,
   darumaGeometry,
   faceViewer,
@@ -136,6 +137,7 @@ const GEOMETRIES = {
   gift: (T) => giftGeometry(T, 1, -0.5),
   christmasTree: (T) => christmasTreeGeometry(T, 1, -0.5),
   daruma: (T) => darumaGeometry(T, 1, -0.5),
+  cake: (T) => cakeGeometry(T, 1, -0.5),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする

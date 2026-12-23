@@ -12,6 +12,7 @@ import { startLpShare } from './lp-share.js';
 import {
   addAccents,
   balloonGeometry,
+  cakeGeometry,
   christmasTreeGeometry,
   darumaGeometry,
   flatGeometry,
@@ -56,6 +57,7 @@ const GEOMETRIES = {
   gift: (T) => giftGeometry(T, 1, -0.25),
   christmasTree: (T) => christmasTreeGeometry(T, 1, -0.25),
   daruma: (T) => darumaGeometry(T, 1, -0.25),
+  cake: (T) => cakeGeometry(T, 1, -0.25),
 };
 
 const APPEAR_SECONDS = 0.6;
