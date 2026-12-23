@@ -3,6 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
+import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import {
   addAccents,
   balloonGeometry,
@@ -687,6 +688,10 @@ export function startAr360(THREE, config) {
     camera.updateProjectionMatrix();
     rebaseDrag();
   }
+  /** 利用者の操作での拡大。写真を撮ってからプレビューを閉じるまでは変えない（ブラウザの拡大は、呼ぶ側がいつもどおり止める） */
+  function zoomTo(fov) {
+    if (!photoBusy) setFov(fov);
+  }
   // ドラッグの向きは起点からの距離に回る量の割合を掛けて決めるので、ドラッグの途中で割合（拡大）や向き（キー）が
   // 変わったら、いまの指の位置と向きを起点にし直す（し直さないと、次に指を動かしたときに向きが跳ぶ）。
   // 押した所（x, y）は、離したときにタップかドラッグかを見分けるのに使うので変えない
@@ -926,7 +931,8 @@ export function startAr360(THREE, config) {
     });
   }
   function updateWalk(dt) {
-    if (features.walking) {
+    // 写真を撮ってからプレビューを閉じるまでは進まない（押したままのキーで、裏の景色が動き続けるため）
+    if (features.walking && !photoBusy) {
       const k = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
       if (k) stepForward(k * 2.5 * dt);
     }
@@ -939,19 +945,37 @@ export function startAr360(THREE, config) {
   // ---------- 撮影（R26） ----------
   // 写真は描画ループの中で、描画の直後に作る（描画し終えた後の WebGL のキャンバスは中身が消えていることがあるため）
   const photoView = $('photoView');
+  const photoRow = photoView?.querySelector('.row');
+  const holdPhotoButtons =
+    photoRow &&
+    bindPhotoButtons(photoRow, () => {
+      // タイマーの間に別の所（チャット画面の入力欄など）へ移っていたら、フォーカスを奪わない
+      if (document.hasFocus()) $('photoSave').focus();
+    });
   let photoWanted = false;
-  // 撮影ボタンを押してから、プレビューを閉じるまで（その間に押しても 1 枚だけにする）
+  // 撮り始めてから（タイマーは数え終わってから）、プレビューを閉じるまで（その間に押しても 1 枚だけにする）
   let photoBusy = false;
   let photo = null; // { blob, url, name }
-  on('photo', 'click', () => {
-    if (photoBusy) return;
+  function shoot() {
     photoBusy = true;
     photoWanted = true;
     // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
-    // 押したままのドラッグも打ち切る（続けて動かした分や、離したときの慣性で裏が回るため）
+    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
     stopFling();
     down = null;
-  });
+    pinch = null;
+    // 歩いた分の残りも、裏でなめらかに進めない
+    walkTarget.copy(camera.position);
+  }
+  if ($('photo')) {
+    bindPhotoTimer({
+      shutter: $('photo'),
+      choice: $('photoTimer'),
+      count: $('photoCount'),
+      isBusy: () => photoBusy,
+      shoot,
+    });
+  }
 
   function photoName(date) {
     const pad = (n) => String(n).padStart(2, '0');
@@ -1032,12 +1056,12 @@ export function startAr360(THREE, config) {
           photo = { blob, url: URL.createObjectURL(blob), name };
           $('photoImg').src = photo.url;
           setPhotoOpen(true);
+          holdPhotoButtons();
           // 光らせるのは写真ができてから（作れなかったときは光らせない。決定 159）
           const flash = $('flash');
           flash.classList.remove('on');
           void flash.offsetWidth; // 続けて撮ったときも光らせ直す
           flash.classList.add('on');
-          $('photoSave').focus();
         },
         'image/jpeg',
         0.92,
@@ -1087,7 +1111,8 @@ export function startAr360(THREE, config) {
       if (e.key !== 'Escape' || photoView.hidden) return;
       // 同じ Esc で裏のクリアのメッセージまで閉じないよう、処理したことを残す（R27）
       e.preventDefault();
-      closePhoto();
+      // 開いた直後の Esc と、そのまま押し続けた分は、タイマーを止める・メッセージを閉じるつもりで押したもの
+      if (!photoRow.inert && !e.repeat) closePhoto();
     });
   }
 
@@ -1129,7 +1154,7 @@ export function startAr360(THREE, config) {
       p.y = e.clientY;
     }
     if (pinch) {
-      if (pointers.size >= 2 && canZoom()) setFov((pinch.fov * pinch.dist) / pinchDist());
+      if (pointers.size >= 2 && canZoom()) zoomTo((pinch.fov * pinch.dist) / pinchDist());
       return;
     }
     if (!down || mode !== 'drag') return;
@@ -1170,7 +1195,7 @@ export function startAr360(THREE, config) {
   gl.addEventListener('gesturechange', (e) => {
     if (!canZoom()) return;
     e.preventDefault();
-    if (pointers.size < 2 && e.scale > 0) setFov(gestureFov / e.scale);
+    if (pointers.size < 2 && e.scale > 0) zoomTo(gestureFov / e.scale);
   });
   gl.addEventListener('gestureend', (e) => {
     if (canZoom()) e.preventDefault();
@@ -1187,7 +1212,7 @@ export function startAr360(THREE, config) {
         (e.deltaY < 0 && camera.fov <= MIN_FOV) || (e.deltaY > 0 && camera.fov >= BASE_FOV);
       if (atLimit && !e.ctrlKey) return;
       e.preventDefault();
-      setFov(fov);
+      zoomTo(fov);
     },
     { passive: false },
   );
@@ -1274,9 +1299,9 @@ export function startAr360(THREE, config) {
         heldLook.add(key);
         stopFling();
       } else if ((key === '+' || key === '=') && canZoom()) {
-        setFov(camera.fov - 5);
+        zoomTo(camera.fov - 5);
       } else if (key === '-' && canZoom()) {
-        setFov(camera.fov + 5);
+        zoomTo(camera.fov + 5);
       }
     });
     window.addEventListener('keyup', (e) => {
