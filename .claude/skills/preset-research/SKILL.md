@@ -77,6 +77,7 @@ gh api 'repos/activeguild/chat-ar-generator/issues?state=closed&per_page=100&pag
 | `src/lib/ar360/presets.test.ts` | 名前の一覧のテスト（`プリセットを設定の値と同じ順で持つ`）に足す。新しいプリセットの初期値のテスト（「宝探し: …」と同じ形）を足す |
 | `src/lib/ar360/config.ts` | `PRESET_IDS` の末尾に id を足す（英小文字始まりの camelCase） |
 | `src/lib/ar360/presets.ts` | `PRESETS` の末尾に足す。`label`（短い日本語）・`purpose`・`examples`（運用した会社・施設名と事例の名前。URL は書かない）・`features`・`layout`・`ui`・必要なら `note` |
+| `public/presets/<id>.jpg` | チャットで型を選ぶときの見本の画像。作り方は `docs/specs/preset-choice-samples.md` の「見本の画像の作り方」。無いとテスト（`src/lib/ar/presetSamples.test.ts`）が落ちる |
 | `docs/specs/ar360-chat-generator.md` | R24 のプリセットの一覧、受入基準（R24 正常に 1 行）、決定事項に 1 行（回答の末尾に「Claude が決定（定期調査。preset-research.md による）」）、変更履歴 |
 
 - 初期値がほかのプリセットとまったく同じなら、テスト（`どの 2 つのプリセットも…`）が落ちる。そのときは新しい型ではない（4 に戻って追記にする）

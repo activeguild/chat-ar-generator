@@ -34,7 +34,7 @@ function Colors({ colors }: { colors: string[] }) {
 }
 
 /**
- * 景色の画像（docs/specs/scene-choice-samples.md）や色の帯（docs/specs/color-choice-samples.md）の見本を見て選ぶ選択肢。
+ * 型・景色・形の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）の見本を見て選ぶ選択肢。
  * 選び方は A2UI のチップと同じ
  */
 export function SampleChoices({ options, multiple, value = [], setValue }: Props) {
