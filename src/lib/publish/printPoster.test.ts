@@ -65,6 +65,13 @@ describe('splitWords', () => {
     expect(words.length).toBeGreaterThan(2);
   });
 
+  it('カタカナの 1 語と、助詞・語尾の前では分けない', () => {
+    const words = splitWords('スマホのブラウザで AR を体験できます');
+    expect(words.join('')).toBe('スマホのブラウザで AR を体験できます');
+    expect(words).toContain('体験できます');
+    expect(words[0]).toMatch(/^スマホの/);
+  });
+
   it('空の文字は 0 語', () => {
     expect(splitWords('')).toEqual([]);
   });
@@ -121,7 +128,7 @@ describe('createPoster', () => {
       'スマホのカメラで QR コードを読み取ってください',
       'https://example.com/ar/',
     ]);
-    expect(lines.map((c) => c.fill)).toEqual(['#fffbe6', '#17181a', '#17181a', '#17181a']);
+    expect(lines.map((c) => c.fill)).toEqual(['#fffbe6', '#000000', '#000000', '#000000']);
     expect(lines.every((c) => c.x === 1240)).toBe(true);
     expect(lines[0]?.y).toBe(500);
     expect(lines[0]?.font).toMatch(/^700 260px /);
@@ -146,7 +153,7 @@ describe('createPoster', () => {
       const drawn = new Uint8Array(size * size);
       for (const { fill, box } of cells) {
         const [x = 0, y = 0, w, h] = box;
-        expect([fill, w, h]).toEqual(['#17181a', scale, scale]);
+        expect([fill, w, h]).toEqual(['#000000', scale, scale]);
         drawn[((y - y0) / scale) * size + (x - x0) / scale] = 1;
       }
       expect([...drawn]).toEqual([...data]);
@@ -177,9 +184,12 @@ describe('createPoster', () => {
     const message = lines.filter((c) => c.text.startsWith('案'));
     expect(message[0]?.top).toBeGreaterThan(1000);
     const qr = rects().slice(2);
-    expect(message.at(-1)?.bottom).toBeLessThan(Math.min(...qr.map((c) => c.box[1] ?? 0)));
+    const cell = qr[0]?.box[2] ?? 0;
+    const tops = qr.map((c) => c.box[1] ?? 0);
+    // 規格が求める 4 マス分の余白に、文字が入らない
+    expect(message.at(-1)?.bottom).toBeLessThan(Math.min(...tops) - cell * 4);
     const caption = lines.find((c) => c.text.startsWith('スマホ'));
-    expect(caption?.top).toBeGreaterThan(Math.max(...qr.map((c) => c.box[1] ?? 0)) + 20);
+    expect(caption?.top).toBeGreaterThan(Math.max(...tops) + cell * 5);
     expect(lines.at(-1)?.bottom).toBeLessThan(3400);
   });
 

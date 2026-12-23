@@ -30,7 +30,7 @@ const LINE_HEIGHT = 1.3;
 const SIZE_STEP = 5;
 const FONT_FAMILY = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
 const WHITE = '#ffffff';
-const BLACK = '#17181a';
+const BLACK = '#000000';
 
 type TextBox = { centerY: number; height: number; max: number; min: number };
 
@@ -41,13 +41,28 @@ const URL_TEXT: TextBox = { centerY: 3170, height: 340, max: 60, min: 40 };
 
 const NO_LINE_START = /^[\p{Pe}\p{Pf}、。，．・：；？！,.:;?!ー〜…％%]/u;
 const NO_LINE_END = /[\p{Ps}\p{Pi}]$/u;
+const SHORT_HIRAGANA = /^\p{Script=Hiragana}{1,2}$/u;
+const KATAKANA_START = /^\p{Script=Katakana}/u;
+const KATAKANA_END = /[\p{Script=Katakana}ー]$/u;
 
-/** 折り返してよい所で分ける。句読点・閉じ括弧は前の語に、開き括弧は次の語に付ける */
+/** 前の語とつなげて、間で折り返さないか */
+function sticks(last: string, segment: string): boolean {
+  return (
+    NO_LINE_START.test(segment) ||
+    NO_LINE_END.test(last) ||
+    // ブラウザの辞書に無い語は「スマ」「ホ」のように分かれる
+    (KATAKANA_END.test(last) && KATAKANA_START.test(segment)) ||
+    // 「を」「でき」「ます」のような助詞・語尾だけが次の行に残ると読みにくい
+    (SHORT_HIRAGANA.test(segment) && !/\s$/.test(last))
+  );
+}
+
+/** 折り返してよい所で分ける。句読点・閉じ括弧・助詞は前の語に、開き括弧は次の語に付ける */
 export function splitWords(text: string): string[] {
   const words: string[] = [];
   for (const { segment } of new Intl.Segmenter('ja', { granularity: 'word' }).segment(text)) {
     const last = words.at(-1);
-    if (last !== undefined && (NO_LINE_START.test(segment) || NO_LINE_END.test(last))) {
+    if (last !== undefined && sticks(last, segment)) {
       words[words.length - 1] = last + segment;
     } else {
       words.push(segment);

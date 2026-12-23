@@ -89,17 +89,23 @@ describe('PrintPoster', () => {
   });
 
   it('URL を直しても入れた文は残り、前の URL・前の色のポスターは出さない', async () => {
-    const { user, heading, create, update } = setup();
+    const { user, heading, message, create, update } = setup();
     await user.clear(heading());
     await user.type(heading(), '秋祭り');
+    await user.type(message(), '。');
     await create();
+    await user.type(heading(), '！');
+    expect(screen.queryByRole('img')).toBeNull();
     update(null);
     update('https://example.com/new/');
-    expect(heading()).toHaveValue('秋祭り');
+    expect(heading()).toHaveValue('秋祭り！');
+    expect(message()).toHaveValue(`${MESSAGE}。`);
     expect(screen.queryByRole('img')).toBeNull();
     await create();
     expect(screen.getByRole('img')).toBeInTheDocument();
     update('https://example.com/new/', { ...style, color: '#000000' });
+    expect(screen.queryByRole('img')).toBeNull();
+    update('https://example.com/new/', { ...style, textColor: '#000000' });
     expect(screen.queryByRole('img')).toBeNull();
   });
 
