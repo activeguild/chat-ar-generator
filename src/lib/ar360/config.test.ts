@@ -304,6 +304,17 @@ describe('parseAr360Config', () => {
     });
   });
 
+  it('色で描く背景を写しただけのときに別の景色を選ばないよう、いまの背景を伝える', () => {
+    const { config } = parseAr360Config(valid) as { config: Ar360Config };
+    const result = parseAr360Config({ ...valid, background: { type: 'procedural' } }, config);
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        'background: 色で描く背景（type "procedural"。空・山並み・海・街並み・虹など）は使えません。いまの背景は {"type":"scene","scene":"magic-forest"} に替わっています。背景を変える依頼でなければ、これをそのまま書いてください。変える依頼なら、{ "type": "scene", "scene": 景色の id } で、ユーザーの話した場面に合う景色を選んでください',
+      ],
+    });
+  });
+
   it('画像の背景のファイル名はアップロードした画像の名前だけ', () => {
     const bg = (file: string) => ({ ...valid, background: { type: 'image', file } });
     for (const file of ['image-1.jpg', 'image-12.png']) {

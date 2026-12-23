@@ -376,7 +376,19 @@ export function showsPhoto(photo: Ar360Config['ui']['photo']): boolean {
 }
 
 const PAINTED_BACKGROUND =
-  'background: 色で描く背景（type "procedural"。空・山並み・海・街並み・虹など）は使えません。{ "type": "scene", "scene": 景色の id } で、ユーザーの話した場面に合う景色を選んでください';
+  '色で描く背景（type "procedural"。空・山並み・海・街並み・虹など）は使えません';
+
+/**
+ * 色で描く背景を断る文。会話に残った前の設定を写しただけのことがあるので、いまの背景（previous）があれば、
+ * それを使わせる（画面で「近い景色の〇〇に替わります」と見せているものと違う景色を選ばせない）
+ */
+function paintedBackgroundError(previous: Ar360Config | null): string {
+  const pick =
+    '{ "type": "scene", "scene": 景色の id } で、ユーザーの話した場面に合う景色を選んでください';
+  if (previous === null) return `background: ${PAINTED_BACKGROUND}。${pick}`;
+  const now = JSON.stringify(previous.background);
+  return `background: ${PAINTED_BACKGROUND}。いまの背景は ${now} に替わっています。背景を変える依頼でなければ、これをそのまま書いてください。変える依頼なら、${pick}`;
+}
 
 /** 前の版にあった、色で描く背景を書いているか（会話の続きで、Claude が前の設定をまねることがある） */
 function paintsBackground(value: unknown): boolean {
@@ -389,7 +401,7 @@ function paintsBackground(value: unknown): boolean {
  * 省いた撮影ボタンは引き継いだ後の場所で確かめる（省いてよいと伝えているので、断らない）
  */
 export function parseAr360Config(value: unknown, previous: Ar360Config | null = null): ParseResult {
-  if (paintsBackground(value)) return { ok: false, errors: [PAINTED_BACKGROUND] };
+  if (paintsBackground(value)) return { ok: false, errors: [paintedBackgroundError(previous)] };
   const result = Ar360ConfigSchema.safeParse(value, { errorMap });
   if (!result.success) return { ok: false, errors: issueMessages(result.error) };
   const errors = crossCheck(result.data, previous);
