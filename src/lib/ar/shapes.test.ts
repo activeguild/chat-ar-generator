@@ -1353,6 +1353,10 @@ describe('snowmanGeometry と addAccents の部分（snowman-shape.md の R2〜R
     ['#000000', 'ffffff'],
     ['#FFFFFF', '1f2a5a'],
     ['#F4D35E', '1f2a5a'],
+    // 中くらいの明るさは、対比の大きい方
+    ['#2E6BE5', 'ffffff'],
+    ['#1E8E3E', '1f2a5a'],
+    ['#FF6FA8', '1f2a5a'],
   ])('帽子の色が %s のとき、帯としまは #%s で、ほかの部分の色は変わらない', (color, hex) => {
     const { stripes, snow, coal, nose, arms } = snowman(color);
     const colors = [stripes, snow, coal, nose, arms].map((m) => m.material.color.getHexString());
@@ -1379,6 +1383,8 @@ describe('snowmanGeometry と addAccents の部分（snowman-shape.md の R2〜R
     ['目', 0.065, 0.175],
     ['鼻', 0, 0.125],
     ['腕', 0.36, -0.033],
+    ['腕の先', 0.47, 0.043],
+    ['小枝', 0.485, -0.004],
     ['帯', 0, 0.32],
     ['帽子', 0, 0.43],
   ])('%sを押すと、雪だるまを押したことになる', (_, x, y) => {
@@ -1387,6 +1393,14 @@ describe('snowmanGeometry と addAccents の部分（snowman-shape.md の R2〜R
     const hits = ray.intersectObject(mesh);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+  });
+
+  it.each([
+    ['腕の下', 0.42, -0.25],
+    ['帽子の横', 0.22, 0.4],
+  ])('雪だるまの外の何も無い所（%s）を押しても、当たらない', (_, x, y) => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObject(snowman().mesh)).toEqual([]);
   });
 
   it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {

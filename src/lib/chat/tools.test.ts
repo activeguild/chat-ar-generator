@@ -383,6 +383,9 @@ describe('TOOLS', () => {
       expect(guide).toContain('color は帽子とマフラーの色で、雪はいつも白い');
       expect(guide).toContain('赤（#D7263D）・紺（#1F3A6B）・緑（#17723A）が合う');
       expect(guide).toContain('新しく置く雪だるまは spin を false にする');
+      expect(guide).toContain(
+        '帽子の帯とマフラーのしまの色は白か紺に自動で決まり、顔・腕の色も選べない',
+      );
       expect(guide).toContain('溶ける・手を振るなどの動きは無い');
     }
     expect(ar360).toContain(
@@ -391,6 +394,7 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain(
       '3D の形の snowman（雪だるま）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、顔は画像の下の辺の側を向く',
     );
+    expect(ar360).toContain('顔は体験する人の方を向くが、自転すると後ろを向く間がある');
     expect(imageTracking).toContain('正面から見る画像では帽子の上しか見えない');
   });
 
