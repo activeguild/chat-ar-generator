@@ -42,6 +42,7 @@ const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
   'lp-share.js',
+  'lp-start-button.js',
   'open-on-phone.js',
   'shapes.js',
   'wake-lock.js',

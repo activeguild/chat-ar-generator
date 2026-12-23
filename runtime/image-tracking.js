@@ -9,6 +9,7 @@
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
+import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import {
   addAccents,
@@ -177,6 +178,7 @@ export function startImageTracking(THREE, config) {
     }
     $('go').addEventListener('click', refuse);
     $('go').disabled = false;
+    keepStartInView();
     return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1523,10 +1525,12 @@ void main() {
     .then(() => {
       buildParts();
       $('go').disabled = false;
+      keepStartInView();
     })
     .catch((err) => {
       // 開始ボタンを押したときに理由を出す（LP の上には案内を出す場所が無い）
       console.error(err);
       $('go').disabled = false;
+      keepStartInView();
     });
 }

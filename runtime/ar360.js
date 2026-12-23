@@ -4,6 +4,7 @@
 import { createAmbient } from './ambient.js';
 import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
+import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import {
@@ -2498,4 +2499,5 @@ export function startAr360(THREE, config) {
   $('go').addEventListener('click', start);
   // ページの HTML では押せない状態で出し、three.js とこのスクリプトを読み終えてから押せるようにする
   $('go').disabled = false;
+  keepStartInView();
 }

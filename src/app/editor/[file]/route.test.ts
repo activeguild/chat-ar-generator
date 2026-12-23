@@ -26,6 +26,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'wake-lock.js'), '// wake-lock');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
   await writeFile(join(root, 'runtime', 'lp-share.js'), '// lp share');
+  await writeFile(join(root, 'runtime', 'lp-start-button.js'), '// lp start button');
   await writeFile(join(root, 'runtime', 'tap-burst.js'), '// tap burst');
   await writeFile(join(root, 'runtime', 'photo-timer.js'), '// photo timer');
   await writeFile(join(root, 'runtime', 'frame-pace.js'), '// frame pace');
@@ -54,6 +55,7 @@ describe('GET /editor/<ファイル>', () => {
       ['wake-lock.js', '// wake-lock'],
       ['lp-editor.js', '// lp editor'],
       ['lp-share.js', '// lp share'],
+      ['lp-start-button.js', '// lp start button'],
       ['tap-burst.js', '// tap burst'],
       ['photo-timer.js', '// photo timer'],
       ['frame-pace.js', '// frame pace'],

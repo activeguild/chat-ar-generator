@@ -479,6 +479,32 @@ body.pano video {
 #go:disabled {
   opacity: 0.5;
 }
+/* 長い LP でも、開始ボタンを画面の中に残す（docs/specs/lp-start-button-in-view.md）。
+   低い画面では読める所が無くなるので残さない */
+@media (min-height: 320px) {
+  .lp-start-keep #go {
+    position: sticky;
+    /* 端からの間には #start の余白（20px とノッチ・ホームバーの分）も入るので、合わせて 12px にする */
+    top: -8px;
+    bottom: -8px;
+    z-index: 1;
+  }
+  .lp-start-stuck #go {
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  }
+  /* 半透明にすると、下の文字が透けて読めなくなる */
+  .lp-start-stuck #go:disabled {
+    opacity: 1;
+    filter: grayscale(0.6) brightness(0.75);
+  }
+  /* Tab で選んだ部品・共有ボタンの案内を、残したボタンの下に隠さない */
+  .lp-start-keep .lp-faq summary,
+  .lp-start-keep .lp-share button,
+  .lp-start-keep .intro .lp-share p {
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 100px);
+    scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
+  }
+}
 /* 3D を準備できないときの案内。LP の背景が出ていないことがあるので、LP の配色を使わない（ar360-unsupported-device.md） */
 .intro p.lp-unsupported {
   width: 100%;

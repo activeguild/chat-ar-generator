@@ -39,7 +39,13 @@ describe('ランタイムが読むファイル', () => {
     });
     const imports = await importsOf('ar360.js', STATIC);
     expect(imports).toEqual(
-      expect.arrayContaining(['wake-lock.js', 'lp-share.js', 'open-on-phone.js', 'frame-pace.js']),
+      expect.arrayContaining([
+        'wake-lock.js',
+        'lp-share.js',
+        'lp-start-button.js',
+        'open-on-phone.js',
+        'frame-pace.js',
+      ]),
     );
     // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）
     const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
@@ -59,7 +65,12 @@ describe('ランタイムが読むファイル', () => {
     });
     const imports = await importsOf('image-tracking.js', STATIC);
     expect(imports).toEqual(
-      expect.arrayContaining(['wake-lock.js', 'lp-share.js', 'open-on-phone.js']),
+      expect.arrayContaining([
+        'wake-lock.js',
+        'lp-share.js',
+        'lp-start-button.js',
+        'open-on-phone.js',
+      ]),
     );
     // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）
     const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
