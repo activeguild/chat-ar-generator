@@ -519,6 +519,57 @@ describe('changeSummary（画像トラッキング）', () => {
     ]);
   });
 
+  it('1 つを別の種類にしたり大きく直したりしても、ほかの部品との対応が確かなら細かく出す', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const text = { ...place, type: 'text', color: '#FFFFFF' };
+    const [a, b] = [
+      { ...text, text: 'A', x: -2 },
+      { ...text, text: 'B', x: 2 },
+    ];
+    expect(
+      changeSummary(parts(a, b), parts({ ...a, color: '#FF0000' }, { ...card, x: 2 })),
+    ).toEqual(['部品の種類（1 個）', '部品の色（1 個）']);
+    const [left, right] = [
+      { ...card, heading: 'A', text: 'A の文', x: -2 },
+      { ...card, heading: 'B', text: 'B の文', x: 2 },
+    ];
+    const rewritten = { ...left, heading: '新', text: '新しい文', color: '#00FF00', delay: 1 };
+    expect(
+      changeSummary(
+        parts(left, right),
+        parts({ ...rewritten, textColor: '#123456' }, { ...right, color: '#00FF00' }),
+      ),
+    ).toEqual(['部品の色（2 個）', '部品の文（1 個）', '部品の出し方（1 個）']);
+  });
+
+  it('同じ形を逆の順に書いて大きさを変えても、「場所」が変わったとは出さない', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
+    expect(
+      changeSummary(
+        parts({ ...star, x: -2 }, { ...star, x: 2 }),
+        parts({ ...star, x: 2, size: 0.8 }, { ...star, x: -2, size: 0.8 }),
+      ),
+    ).toEqual(['部品の設定（2 個）']);
+  });
+
+  it('対応を決められない部品があっても、数が変わっても、確かに入れ替わった「部品の順番」は出す', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };
+    const [a, b] = [
+      { ...card, heading: 'A', text: 'A の文', x: 3 },
+      { ...card, heading: 'B', text: 'B の文', x: 6 },
+    ];
+    const front = { ...text, text: 'い' };
+    expect(
+      changeSummary(parts(text, front, a, b), parts(front, text, { ...b, x: 3 }, { ...a, x: 6 })),
+    ).toEqual(['部品の設定（2 個）', '部品の順番']);
+    const shape = { ...place, type: 'shape', shape: 'box', color: '#FFFFFF', spin: false, x: 9 };
+    expect(
+      changeSummary(parts(text, card), parts(card, { ...text, color: '#FF0000' }, shape)),
+    ).toEqual(['部品の数（2 個 → 3 個）', 'ほかの部品の設定（1 個）', '部品の順番']);
+  });
+
   it('場所を入れ替えて、ほかの項目も一緒に変えたら、変えた項目だけを出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const [a, b] = [

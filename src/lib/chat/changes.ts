@@ -178,7 +178,7 @@ function partFields({ parts }: ImageTrackingConfig): Fields[] {
   });
 }
 
-/** 置き方の項目。1 回動かすだけでいくつも変わるので、違いの数では合わせて 1 つと数える */
+/** 置き方の項目。残りの項目は、物・部品の中身 */
 const POSE = new Set(['x', 'y', 'z', 'size', 'tilt', 'place', 'scale', 'rotation']);
 
 /** 前（i 番目）と後（j 番目）の、同じとみなす物・部品 */
@@ -222,38 +222,78 @@ function identicalPairs(before: Fields[], after: Fields[]): Pair[] {
   });
 }
 
-const distance = (from: Fields, to: Fields) =>
-  new Set(differing(from, to).map((key) => (POSE.has(key) ? 'pose' : key))).size;
+/** 変わったもののうち、前（from）と後（to）の対応。減った・増えただけのものは片方が無い */
+type Match = { from?: { i: number; item: Fields }; to?: { j: number; item: Fields } };
+
+/** 中身の違いの数と、置き方の違いの数 */
+type Cost = { content: number; pose: number };
+
+/** 種類が違う・片方が無いときの違いの数。中身の項目より多くして、同じ種類どうしの組を優先する */
+const UNRELATED: Cost = { content: 1000, pose: 0 };
+
+function costOf(from: Match['from'], to: Match['to']): Cost {
+  if (!from || !to || from.item.type !== to.item.type) return UNRELATED;
+  const keys = differing(from.item, to.item);
+  const pose = keys.filter((key) => POSE.has(key)).length;
+  return { content: keys.length - pose, pose };
+}
+
+/** 置き方は 1 回動かすだけでいくつもの項目が変わるので、合わせて 1 つと数える */
+const total = ({ content, pose }: Cost) => content + Math.min(pose, 1);
+
+/** 組み替えたほうが、違いが少なくなるか */
+function hasBetterMatch(matches: Match[]): boolean {
+  const costs = matches.map(({ from }) => matches.map(({ to }) => costOf(from, to)));
+  const cost = (a: number, b: number) => (costs[a] as Cost[])[b] as Cost;
+  const indexes = [...matches.keys()];
+  // 中身の違いが同じなら、動かした項目の少ないほうを選ぶ
+  const movesLess = indexes.some((a) =>
+    indexes.some((b) => {
+      const [now, swapped] = [
+        [cost(a, a), cost(b, b)],
+        [cost(a, b), cost(b, a)],
+      ].map((pair) => ({
+        content: pair.reduce((sum, { content }) => sum + content, 0),
+        pose: pair.reduce((sum, { pose }) => sum + pose, 0),
+      })) as [Cost, Cost];
+      return now.content === swapped.content && swapped.pose < now.pose;
+    }),
+  );
+  // 3 つ以上を順に組み替える場合も見る（1 周して違いが減る道があるかを、最短路で調べる）
+  const saved = indexes.map((a) => indexes.map((b) => total(cost(a, b)) - total(cost(a, a))));
+  for (const via of indexes) {
+    for (const row of saved) {
+      const toVia = row[via] as number;
+      for (const b of indexes) {
+        row[b] = Math.min(row[b] as number, toVia + ((saved[via] as number[])[b] as number));
+      }
+    }
+  }
+  return movesLess || indexes.some((a) => ((saved[a] as number[])[a] as number) < 0);
+}
 
 /**
  * 変わったものを、書いた順に同じ種類どうしで組にする。どれがどれに当たるかは設定に書かれていないので、
  * ほかの組み方のほうが違いが少ないとき（書く順番も変わったときなど）は決めつけず、null を返す
  */
 function changedPairs(before: Fields[], after: Fields[], identical: Pair[]): Pair[] | null {
-  const from = before.flatMap((item, i) =>
-    identical.some((pair) => pair.i === i) ? [] : [{ i, from: item }],
-  );
-  const to = after.flatMap((item, j) =>
-    identical.some((pair) => pair.j === j) ? [] : [{ j, to: item }],
-  );
-  const pairs: Pair[] = [];
-  const left = from.filter((a) => {
-    const index = to.findIndex((b) => b.to.type === a.from.type);
-    if (index < 0) return true;
-    pairs.push({ ...a, ...(to.splice(index, 1)[0] as { j: number; to: Fields }) });
-    return false;
-  });
+  const used = { i: new Set(identical.map(({ i }) => i)), j: new Set(identical.map(({ j }) => j)) };
+  const to = after.flatMap((item, j) => (used.j.has(j) ? [] : [{ j, item }]));
+  const matches: Match[] = before
+    .flatMap((item, i) => (used.i.has(i) ? [] : [{ i, item }]))
+    .map((from) => {
+      const index = to.findIndex(({ item }) => item.type === from.item.type);
+      return index < 0
+        ? { from }
+        : { from, to: to.splice(index, 1)[0] as { j: number; item: Fields } };
+    });
   // 種類の違うものどうしは「種類」としか出さないので、どう組んでも同じ
-  const retyped = left.map((a, k) => ({ ...a, ...(to[k] as { j: number; to: Fields }) }));
-  const all = [...pairs, ...retyped];
-  const isDoubtful = all.some((a) =>
-    all.some(
-      (b) =>
-        a.from.type === b.to.type &&
-        distance(a.from, b.to) < Math.max(distance(a.from, a.to), distance(b.from, b.to)),
-    ),
+  for (const match of matches) match.to ??= to.shift();
+  matches.push(...to.map((rest) => ({ to: rest })));
+  if (hasBetterMatch(matches)) return null;
+  return matches.flatMap(({ from, to }) =>
+    from && to ? [{ i: from.i, j: to.j, from: from.item, to: to.item }] : [],
   );
-  return isDoubtful ? null : all;
 }
 
 /** 並び順の意味。place = 場所が決まる（円・らせんなど）、overlap = 重なったときの前後が決まる、none = 無い */
@@ -287,20 +327,23 @@ function itemChanges(
   order: Order,
 ): string[] {
   const identical = identicalPairs(before, after);
+  // 並び順で場所が決まる物は、数が同じなら位置ごとに比べる
+  const byPlace = order === 'place';
+  const matched = byPlace ? [] : changedPairs(before, after, identical);
+  const followed = (matched ?? []).filter(({ from, to }) => from.type === to.type);
+  const moved = reordered([...identical, ...followed], order) ? [`${noun}の順番`] : [];
   if (before.length !== after.length) {
     const changed = Math.min(before.length, after.length) - identical.length;
     return [
       `${noun}の数（${before.length} 個 → ${after.length} 個）`,
       ...(changed > 0 ? [`ほかの${noun}の設定（${changed} 個）`] : []),
-      ...(reordered(identical, order) ? [`${noun}の順番`] : []),
+      ...moved,
     ];
   }
-  // 並び順で場所が決まる物は、位置ごとに比べる
-  const pairs =
-    order === 'place'
-      ? before.map((from, i) => ({ i, j: i, from, to: after[i] as Fields }))
-      : changedPairs(before, after, identical);
-  if (pairs === null) return [`${noun}の設定（${before.length - identical.length} 個）`];
+  if (matched === null) {
+    return [`${noun}の設定（${before.length - identical.length} 個）`, ...moved];
+  }
+  const pairs = byPlace ? before.map((from, i) => ({ from, to: after[i] as Fields })) : matched;
   const counts = new Map<string, number>();
   for (const { from, to } of pairs) {
     const keys = differing(from, to);
@@ -315,9 +358,7 @@ function itemChanges(
     const count = counts.get(name);
     return count === undefined ? [] : [`${noun}の${name}（${count} 個）`];
   });
-  const sameType = pairs.filter(({ from, to }) => from.type === to.type);
-  const moved = reordered([...identical, ...sameType], order);
-  return moved && order !== 'place' ? [...changes, `${noun}の順番`] : changes;
+  return byPlace ? changes : [...changes, ...moved];
 }
 
 function sectionChanges(names: Names, before: Fields, after: Fields): string[] {
