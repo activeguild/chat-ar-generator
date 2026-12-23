@@ -25,6 +25,7 @@ import {
   MAX_TEXT_LENGTH,
   MAX_UPLOAD_BYTES,
   POLL_INTERVAL_MS,
+  RESTORE_REFUSED,
   TEXT_TOO_LONG,
 } from './ChatScreen';
 
@@ -841,6 +842,26 @@ describe('ChatScreen', () => {
       expect(await screen.findByText('バージョン 1 に戻しました')).toBeInTheDocument();
       expect(screen.getByText('戻しています…')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('別のタブが同じ版に戻した後に頼んだ返答を待っているだけなら、断られたと出す', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('前の返答を待っています', 409));
+      vi.mocked(fetchProject).mockResolvedValueOnce({
+        ...after,
+        waiting: true,
+        timeline: [...after.timeline, { kind: 'user', text: 'もっと明るく' }],
+      });
+      await userEvent.click(button(1));
+      expect(await screen.findByRole('alert')).toHaveTextContent(RESTORE_REFUSED);
+      expect(screen.queryByText('戻しています…')).toBeNull();
+    });
+
+    it('戻している途中で開き直しても、「戻しています…」を出す', async () => {
+      await open({ ...after, waiting: true, timeline: after.timeline.slice(0, 2) });
+      expect(screen.getByText('戻しています…')).toBeInTheDocument();
+      expect(button(1)).toBeDisabled();
     });
 
     it('続けられないプロジェクトでは押せない', async () => {

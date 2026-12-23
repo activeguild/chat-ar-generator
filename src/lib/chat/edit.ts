@@ -20,9 +20,14 @@ export function restoreBubble(version: number): string {
 const EDIT_BUBBLES = new Set(EDIT_TARGETS.map(editBubble));
 const RESTORE_BUBBLE = /^バージョン \d+ に戻しました$/;
 
+/** 前の内容に戻したことの吹き出しか */
+export function isRestoreBubble(text: string): boolean {
+  return RESTORE_BUBBLE.test(text);
+}
+
 /** Claude を通さずに書き出した（手で編集した・前の内容に戻した）ことの吹き出しか */
 export function isEditBubble(text: string): boolean {
-  return EDIT_BUBBLES.has(text) || RESTORE_BUBBLE.test(text);
+  return EDIT_BUBBLES.has(text) || isRestoreBubble(text);
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
