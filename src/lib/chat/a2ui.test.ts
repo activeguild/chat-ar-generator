@@ -167,6 +167,42 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('形を選ぶ質問（shape-choice-samples.md）', () => {
+    const star = { label: '星：きらきら', value: 'shape-star' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('形の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({
+        ...question,
+        options: [star, { label: 'だるま', value: 'shape-daruma', colors: ['#D7263D'] }, any],
+      });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toMatchObject({
+        component: 'SampleChoices',
+        options: [
+          { ...star, image: '/shapes/star.jpg' },
+          { label: 'だるま', image: '/shapes/daruma.jpg', colors: ['#D7263D'] },
+          any,
+        ],
+      });
+    });
+
+    it('前置きの無い値・置けない形の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = { label: '形', text: 'どれ', options: [star], multiple: false, allowText: true };
+      for (const q of [
+        { ...question, options: [{ ...star, value: 'star' }] },
+        { ...question, options: [{ ...star, value: 'shape-tree' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('/shapes/');
+      }
+    });
+  });
+
   describe('配色を選ぶ質問（color-choice-samples.md）', () => {
     const options = [
       { label: '紺と金', value: 'navy', colors: ['#14213D', '#FFFFFF', '#FCA311'] },
@@ -257,7 +293,14 @@ describe('sampleAnswerNote', () => {
     expect(note).toContain('「海」= #0077B6。');
   });
 
+  it('選んだ見本の形の値を、Claude にだけ伝える文にする', () => {
+    expect(sampleAnswerNote([], ['shape-star', 'any', 'shape-gift'])).toBe(
+      '\n（選んだ見本の形の shape: star、gift。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）',
+    );
+  });
+
   it('見本の無い選択肢だけなら何も足さない', () => {
+    expect(sampleAnswerNote([], ['star', 'shape-tree'])).toBe('');
     expect(sampleAnswerNote(colored, ['any'])).toBe('');
     expect(sampleAnswerNote(colored, [])).toBe('');
   });
