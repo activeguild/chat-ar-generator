@@ -103,8 +103,10 @@ export function loadGuard(files: string[]): string {
   function onError(event) {
     var target = event.target;
     if (target === window) {
-      // 文の切れ目で途切れたファイルは、始める関数が無いという例外になり、読んだ側（このページ）から出る
-      var missing = strip(event.filename) === page && /start(Ar360|ImageTracking)/.test(event.message);
+      // 空・文の切れ目で途切れたファイルは、読む名前が無いという例外になる（文はブラウザごとに違う）。
+      // 読んだ側から出るので、このページの例外や、場所の分からない例外として届くことがある
+      var name = strip(event.filename);
+      var missing = (name === page || name === '') && /export named|importing binding name/i.test(event.message);
       if (missing || isOurs(event.filename)) fail();
     } else if (target.tagName === 'SCRIPT' && target.type === 'module' && !target.src) {
       fail();
@@ -122,8 +124,8 @@ export function loadGuard(files: string[]): string {
     if (missingStyles().length > 0) return fail();
     show('status', '読み込みに時間がかかっています。このままお待ちください。進まないときは、電波の良い場所で開き直してください');
   }, ${SLOW_MS});
-  // 後ろの <link> を読み終えてから、CSS が届いているかを見て出す
-  if (!('noModule' in document.createElement('script'))) document.addEventListener('DOMContentLoaded', function () { fail(); });
+  // CSS を待ってから出す（返ってこなければ上のタイマーが出す）。すぐに出すと、届く途中の CSS を無いものと数える
+  if (!('noModule' in document.createElement('script'))) window.addEventListener('load', function () { fail(); });
 })();
 </script>
 `;

@@ -90,11 +90,16 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     expect(shown()).toEqual([FAILED]);
   });
 
-  it('ES モジュールを知らないブラウザでは、開いてすぐ出す（R1）', () => {
+  it('ES モジュールを知らないブラウザでは、CSS が届いたらすぐ出す（R1）', () => {
     Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
-    open();
+    open(editConfig, false);
+    // DOMContentLoaded は CSS を待たないので、届く途中の CSS を無いものと数えない
     document.dispatchEvent(new Event('DOMContentLoaded'));
+    expect(boxes()).toHaveLength(0);
+    cssArrives(true);
+    window.dispatchEvent(new Event('load'));
     expect(shown()).toEqual([FAILED]);
+    expect(boxes()[0]?.className).toBe('load-trouble');
   });
 
   it('画像やほかの script の失敗では出さない（R1）', () => {
@@ -189,13 +194,17 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
   it.each([
     [editConfig, "The requested module './ar360.js' does not provide an export named 'startAr360'"],
     [itConfig, "Importing binding name 'startImageTracking' is not found."],
-  ])('プログラムが文の切れ目で途切れて、始める関数が無いときも出す（R1）', (config, message) => {
-    window.history.replaceState(null, '', '/?shop=2');
-    open(config);
-    programError('http://localhost:3000/?shop=2', message);
-    expect(shown()).toEqual([FAILED]);
-    window.history.replaceState(null, '', '/');
-  });
+    [editConfig, "SyntaxError: Importing binding name 'createShape' is not found.", ''],
+  ])(
+    'プログラムが空・文の切れ目で途切れて、読む名前が無いときも出す（R1）',
+    (config, message, from = 'http://localhost:3000/?shop=2') => {
+      window.history.replaceState(null, '', '/?shop=2');
+      open(config);
+      programError(from, message);
+      expect(shown()).toEqual([FAILED]);
+      window.history.replaceState(null, '', '/');
+    },
+  );
 
   it('置いた先のサイトが足した CSS や module が読めなくても、出さない（R1）', async () => {
     open();
