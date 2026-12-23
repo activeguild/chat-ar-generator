@@ -1130,24 +1130,16 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
     expect(names.at(-1)).toBe('mesh');
   });
 
-  it('ふたの外の帯に、前からほぼ真横に見える面が無い（ふたの裏へ細い線になって漏れて見える）', () => {
-    const { geometry } = parts.metal;
-    const position = geometry.getAttribute('position');
-    const point = (i: number) =>
-      new THREE.Vector3().fromBufferAttribute(position, geometry.index.getX(i));
-    const center = new THREE.Vector3();
-    let leaking = 0;
-    for (let i = 0; i < geometry.index.count; i += 3) {
-      const [a, b, c] = [point(i), point(i + 1), point(i + 2)] as const;
-      center.copy(a).add(b).add(c).divideScalar(3);
-      const normal = b.clone().sub(a).cross(c.clone().sub(a));
-      // 縁より上で、ふたの奥にある、左右の帯の面のうち、横を向いて前にも見えるもの
-      const behind = center.y > 0.02 && center.y < 0.38 && Math.abs(center.x) < 0.35;
-      if (!behind || normal.length() < 1e-9) continue;
-      normal.normalize();
-      if (Math.abs(normal.x) > 0.5 && normal.z > -0.05) leaking++;
-    }
-    expect(leaking).toBe(0);
+  it('ふたの帯は裏まで通り、帯と板の境目が、内と外で同じ所にある（重ねると、境目が細い線になって漏れる）', () => {
+    const across = (z: number) =>
+      Array.from({ length: 95 }, (_, i) => look([i * 0.01 - 0.47, 0.2, z * 5], [0, 0, -z])).map(
+        (name) => name === 'metal',
+      );
+    const [inside, outside] = [across(1), across(-1)];
+    // 両端の帯の裏は、ふたの側板に隠れる
+    const middle = (row: boolean[]) => row.slice(12, -12);
+    expect(middle(inside)).toEqual(middle(outside));
+    expect(middle(inside).filter((metal, i, row) => metal && !row[i - 1])).toHaveLength(2);
   });
 
   it('真上・斜め上から見ても、金貨と箱が見える', () => {
