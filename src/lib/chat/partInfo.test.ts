@@ -265,6 +265,13 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     const third = [-0.33, 0, 0.33].map((x, i) => ({ ...before[i], x }) as ImageTrackingPart);
     const rounded = [heart({ x: 0 }), heart({ x: 0.33 }), heart({ x: 0.67 })];
     expect(keepPartInfo(third, rounded).parts).toEqual(rounded);
+    // 1 つを少しだけ動かしたのは、まとめてずらしたのではない
+    for (const x of [0, 1, 2]) {
+      const list = [0, 1, 2].map((at, i) => ({ ...before[i], x: at }) as ImageTrackingPart);
+      const nudged = list.map((part, i) => (i === x ? { ...part, x: part.x + 0.01 } : part));
+      const omitted = nudged.map((part) => heart({ x: part.x }));
+      expect(keepPartInfo(list, omitted).parts).toEqual(nudged);
+    }
     // 消しただけ・足しただけなら、残りはそのまま
     expect(keepPartInfo(before, [heart({ x: 0.5 }), heart({ x: 1 })]).parts).toEqual(
       before.slice(1),
@@ -379,6 +386,14 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     // 消した部品の説明を、足した部品へ付けない
     const next = [heart({ x: -1 }), heart({ x: 1.3, info: pear })];
     expect(keepPartInfo(before.slice(0, 2), next)).toEqual({ parts: next, notice: LOST('りんご') });
+  });
+
+  it('説明を書いて入れ替え、同じ形を足したときは、どちらも残っているので知らせない', () => {
+    const next = [heart({ info: pear }), heart({ x: 1, info: apple }), heart({ x: 0.5 })];
+    expect(keepPartInfo([heart({ info: apple }), heart({ x: 1, info: pear })], next)).toEqual({
+      parts: next,
+      notice: '',
+    });
   });
 
   it('2 つの説明が外れ、新しい説明が 1 つだけ書かれたときは、どちらも知らせる', () => {

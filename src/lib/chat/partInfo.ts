@@ -43,14 +43,15 @@ const ROUNDING = 0.02;
 function movedTogether(olds: Explained[], news: Explained[]): boolean {
   const gaps = olds.map((old, i) => {
     const to = news[i] ?? old;
-    return [to.x - old.x, to.y - old.y, to.z - old.z];
+    return { x: to.x - old.x, y: to.y - old.y, z: to.z - old.z };
   });
-  const [first = []] = gaps;
+  const near = (a: number, b: number) => Math.abs(a - b) <= ROUNDING;
   return (
     olds.length === news.length &&
-    first.some((gap) => gap !== 0) &&
-    gaps.every((gap) =>
-      gap.every((value, axis) => Math.abs(value - (first[axis] ?? 0)) <= ROUNDING),
+    gaps.every(
+      (gap) =>
+        (gap.x !== 0 || gap.y !== 0 || gap.z !== 0) &&
+        gaps.every((g) => near(g.x, gap.x) && near(g.y, gap.y) && near(g.z, gap.z)),
     )
   );
 }
@@ -125,7 +126,7 @@ function lostInfos(
     if (!to) return !take(info);
     // ほかの部品の説明が書かれ、行き先の無い部品もあれば、その部品のほうへ動いたのかもしれない
     const own = to.info === undefined || (to.info && sameInfo(to.info, info));
-    return !own && isCopied(to) && alike(rest, part).some(isOpen);
+    return !own && isCopied(to) && alike(rest, part).some(isOpen) && !take(info);
   });
   const missingParts = missing.map(({ part }) => part);
   return missing
