@@ -2157,4 +2157,152 @@ describe('ChatScreen', () => {
       expect(screen.getByRole('button', { name: '3D を編集' })).toBeDisabled();
     });
   });
+
+  describe('次に頼めること', () => {
+    const done = (overrides: Partial<ProjectView> = {}) =>
+      project({
+        config: editConfig,
+        publishedVersion: 1,
+        timeline: [{ kind: 'assistant', text: '完成です' }],
+        ...overrides,
+      });
+    const region = () => screen.queryByRole('region', { name: '次に頼めること' });
+    const composer = () => screen.getByLabelText<HTMLTextAreaElement>('メッセージ');
+    const open = async (view: ProjectView) => {
+      vi.mocked(fetchProject).mockResolvedValue(view);
+      const rendered = render(<ChatScreen projectId="p1" />);
+      await screen.findByText('完成です');
+      return rendered;
+    };
+
+    it('書き出した設定でまだ使っていないものを出す', async () => {
+      await open(done());
+      const list = within(region() as HTMLElement).getByRole('list');
+      expect(
+        within(list)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual([
+        'ロゴを入れる',
+        '記念写真を撮れるようにする',
+        '見つけるゲームにする',
+        '友だちに送るボタンを付ける',
+      ]);
+    });
+
+    it('押すと文が入力欄に入って続きを打て、送信はしない。別の案を押すと置き換わる', async () => {
+      await open(done());
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      expect(composer()).toHaveValue('開始画面に、お店や会社のロゴを入れたいです。');
+      expect(composer()).toHaveFocus();
+      expect(composer().selectionStart).toBe(composer().value.length);
+      await userEvent.click(screen.getByRole('button', { name: '見つけるゲームにする' }));
+      expect(composer()).toHaveValue('置いた物を見つけて遊べるゲームにしてください。');
+      await userEvent.keyboard('5 つで');
+      expect(composer()).toHaveValue('置いた物を見つけて遊べるゲームにしてください。5 つで');
+      expect(region()).toBeNull();
+      expect(sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('入れた文を送れて、付いた機能は次の案に替わる', async () => {
+      await open(done());
+      vi.mocked(sendMessage).mockResolvedValue(
+        done({
+          publishedVersion: 2,
+          config: { ...editConfig, ui: { ...editConfig.ui, photo: 'bottom' } },
+        }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: '記念写真を撮れるようにする' }));
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+        kind: 'text',
+        text: '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
+      });
+      expect(await screen.findByRole('button', { name: '写真に文字を入れる' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '記念写真を撮れるようにする' })).toBeNull();
+      expect(composer()).toHaveValue('');
+    });
+
+    it('送って返答を待っている間は出さない', async () => {
+      await open(done());
+      const reply = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(screen.getByText('考えています…')).toBeInTheDocument();
+      expect(region()).toBeNull();
+      reply.resolve(done());
+      expect(await screen.findByRole('region', { name: '次に頼めること' })).toBeInTheDocument();
+    });
+
+    it('送信に失敗したら文を残してまた出し、別の案で置き換えられる', async () => {
+      await open(done());
+      vi.mocked(sendMessage).mockRejectedValue(new ApiError('失敗しました', 500));
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('失敗しました');
+      expect(composer()).toHaveValue('開始画面に、お店や会社のロゴを入れたいです。');
+      await userEvent.click(screen.getByRole('button', { name: '見つけるゲームにする' }));
+      expect(composer()).toHaveValue('置いた物を見つけて遊べるゲームにしてください。');
+    });
+
+    it('案と「ほかの案」を押しても、サーバーへ何も送らない', async () => {
+      await open(done());
+      vi.mocked(fetchProject).mockClear();
+      vi.mocked(fetchShare).mockClear();
+      const request = vi.spyOn(globalThis, 'fetch');
+      await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
+      await userEvent.click(screen.getByRole('button', { name: '花火を上げる' }));
+      expect(composer()).toHaveValue('花火が上がるようにしてください。');
+      for (const call of [fetchProject, fetchShare, sendMessage, request]) {
+        expect(call).not.toHaveBeenCalled();
+      }
+    });
+
+    it('入れた文を送る前にその機能が別の所で付いても、次の案を出し、押すと置き換わる', async () => {
+      await open(done({ uploads: [] }));
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      const logo = { type: 'logo' as const, file: 'image-2.png', alt: '' };
+      vi.mocked(uploadImage).mockResolvedValue(
+        done({
+          publishedVersion: 2,
+          config: {
+            ...editConfig,
+            lp: { ...editConfig.lp, blocks: [logo, ...editConfig.lp.blocks] },
+          },
+        }),
+      );
+      await userEvent.upload(
+        screen.getByLabelText('添付する画像'),
+        new File(['x'], 'logo.png', { type: 'image/png' }),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: '友だちに送るボタンを付ける' }),
+      );
+      expect(screen.queryByRole('button', { name: 'ロゴを入れる' })).toBeNull();
+      expect(composer()).toHaveValue('開始画面に、友だちに送れる共有ボタンを付けてください。');
+    });
+
+    it('自分で書いた文がある間は出さず、消すとまた出す', async () => {
+      await open(done());
+      await userEvent.type(composer(), '背景を');
+      expect(region()).toBeNull();
+      expect(composer()).toHaveValue('背景を');
+      await userEvent.clear(composer());
+      expect(region()).toBeInTheDocument();
+      await userEvent.type(composer(), ' ');
+      expect(region()).toBeInTheDocument();
+    });
+
+    it.each<[string, Partial<ProjectView>]>([
+      ['書き出し前', { config: null, publishedVersion: 0 }],
+      ['質問に回答待ち', { pendingQuestion: question }],
+      ['返答待ち', { waiting: true }],
+      ['再送が出ている', { needsRetry: true }],
+      ['続けられない', { blockedReason: '別の経路で作ったプロジェクトです' }],
+    ])('%s のときは出さない', async (_, overrides) => {
+      await open(done(overrides));
+      expect(region()).toBeNull();
+    });
+  });
 });
