@@ -179,5 +179,7 @@ describe('nextRequests（画像トラッキング）', () => {
       },
     };
     expect(labels(config)).toEqual(['色や雰囲気を変える']);
+    const off = { ...config, features: { ...config.features, tap: { type: 'none' as const } } };
+    expect(labels(off)).toEqual(['押すと弾ける演出を付ける', '色や雰囲気を変える']);
   });
 });

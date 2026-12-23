@@ -2223,6 +2223,42 @@ describe('ChatScreen', () => {
       expect(composer()).toHaveValue('');
     });
 
+    it('送って返答を待っている間は出さない', async () => {
+      await open(done());
+      const reply = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(reply.promise);
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(screen.getByText('考えています…')).toBeInTheDocument();
+      expect(region()).toBeNull();
+      reply.resolve(done());
+      expect(await screen.findByRole('region', { name: '次に頼めること' })).toBeInTheDocument();
+    });
+
+    it('送信に失敗したら文を残してまた出し、別の案で置き換えられる', async () => {
+      await open(done());
+      vi.mocked(sendMessage).mockRejectedValue(new ApiError('失敗しました', 500));
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('失敗しました');
+      expect(composer()).toHaveValue('開始画面に、お店や会社のロゴを入れたいです。');
+      await userEvent.click(screen.getByRole('button', { name: '見つけるゲームにする' }));
+      expect(composer()).toHaveValue('置いた物を見つけて遊べるゲームにしてください。');
+    });
+
+    it('案と「ほかの案」を押しても、サーバーへ何も送らない', async () => {
+      await open(done());
+      vi.mocked(fetchProject).mockClear();
+      vi.mocked(fetchShare).mockClear();
+      const request = vi.spyOn(globalThis, 'fetch');
+      await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
+      await userEvent.click(screen.getByRole('button', { name: '花火を上げる' }));
+      expect(composer()).toHaveValue('花火が上がるようにしてください。');
+      for (const call of [fetchProject, fetchShare, sendMessage, request]) {
+        expect(call).not.toHaveBeenCalled();
+      }
+    });
+
     it('入れた文を送る前にその機能が別の所で付いても、次の案を出し、押すと置き換わる', async () => {
       await open(done({ uploads: [] }));
       await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
