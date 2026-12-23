@@ -25,6 +25,7 @@ import {
   MAX_TEXT_LENGTH,
   MAX_UPLOAD_BYTES,
   POLL_INTERVAL_MS,
+  RESTORE_FAILED,
   RESTORE_REFUSED,
   TEXT_TOO_LONG,
 } from './ChatScreen';
@@ -864,6 +865,37 @@ describe('ChatScreen', () => {
       await open({ ...before, waiting: true, restoring: 1 });
       expect(screen.getByText('戻しています…')).toBeInTheDocument();
       expect(button(1)).toBeDisabled();
+    });
+
+    describe('応答が届かず、取り直しながら終わるのを待つとき', () => {
+      beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+      afterEach(() => vi.useRealTimers());
+
+      async function lost(finished: ProjectView) {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await open();
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+        vi.mocked(fetchProject)
+          .mockResolvedValueOnce({ ...before, waiting: true, restoring: 1 })
+          .mockResolvedValue(finished);
+        await userEvent.click(button(1));
+        expect(await screen.findByText('戻しています…')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+        await waitFor(() => expect(screen.queryByText('戻しています…')).toBeNull());
+      }
+
+      it('サーバーが戻し終えていれば、結果だけを出す', async () => {
+        await lost(after);
+        expect(screen.getByText('バージョン 1 に戻しました')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+      });
+
+      it('サーバーが途中で失敗して戻っていなければ、戻せなかったと出す', async () => {
+        await lost(before);
+        expect(await screen.findByRole('alert')).toHaveTextContent(RESTORE_FAILED);
+        expect(button(1)).toBeEnabled();
+      });
     });
 
     it('戻し終わった後の別の依頼の返答待ちでは、「戻しています…」を出さない', async () => {

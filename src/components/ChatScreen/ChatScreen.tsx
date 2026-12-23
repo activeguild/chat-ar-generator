@@ -52,6 +52,7 @@ export const MAX_LP_IMAGE_BYTES = LP_IMAGE_LIMITS.bytes;
 export const LP_BAD_IMAGE = IMAGE_MESSAGES.lpImage;
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
+export const RESTORE_FAILED = '戻せませんでした。もう一度お試しください';
 export const RESTORE_REFUSED =
   '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください';
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
@@ -171,6 +172,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 最後の送信を始めた場所。エラーの文を、押した所の近くに出す
   const [place, setPlace] = useState<Place>('chat');
   const [error, setError] = useState<string | null>(null);
+  // 押してから、終わるのを待っている戻す操作（応答が切れて取り直しで待つ間も）
+  const [awaited, setAwaited] = useState<{ version: number; sent: Sent } | null>(null);
   const [draft, setDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
@@ -321,6 +324,16 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     };
   }, [waiting, projectId, setProject]);
 
+  // 応答が切れた後にサーバーが失敗すると、待ち状態が消えるだけになるので、戻っていなければそのことを出す
+  useEffect(() => {
+    if (awaited === null || busy || load.phase !== 'ready' || load.project.restoring !== null)
+      return;
+    setAwaited(null);
+    if (error !== null || said(restoreBubble(awaited.version))(load.project, awaited.sent)) return;
+    setPlace('history');
+    setError(RESTORE_FAILED);
+  }, [awaited, busy, load, error]);
+
   // LAN に公開するサーバーが起動中なら、公開できるまで（または失敗が分かるまで）取り直す
   const sharing = share?.status === 'starting';
   useEffect(() => {
@@ -384,7 +397,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     );
   };
 
-  const restore = (version: number) =>
+  const restore = (version: number) => {
+    setAwaited({ version, sent: shown.current });
     void run(
       async () => {
         setProject(await restoreVersion(projectId, version));
@@ -393,6 +407,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       (latest, sent) => latest.restoring === version || said(restoreBubble(version))(latest, sent),
       version,
     );
+  };
 
   const openEditor = (target: EditTarget, version: number, config: ArConfig) => {
     setEditing({ target, version, config });
