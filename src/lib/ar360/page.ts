@@ -1,4 +1,4 @@
-import { type Ar360Config, hasDecoys, type Lp, type LpBlock } from './config';
+import { type Ar360Config, hasDecoys, hasFindOrder, type Lp, type LpBlock } from './config';
 import { placeObjects } from './layout';
 import { panoramaFile } from './scenes';
 
@@ -28,6 +28,7 @@ function howToText(config: Ar360Config): string {
   const { features } = config;
   const parts = ['傾きセンサーの許可を求められたら「許可」を選んでください。'];
   if (features.findGame) {
+    if (hasFindOrder(config)) parts.push('番号の順に見つけていきます。');
     // 照準を出さなくても、見つめる判定は画面の中央で働く
     const where = config.ui.reticle ? '画面中央の照準' : '画面の中央';
     // 回る物は見つめても見つからない（ar360.js の updateGaze）
@@ -55,6 +56,14 @@ function howToText(config: Ar360Config): string {
   return parts.join('');
 }
 
+/** 見つけた数の始めの表示。順番があれば最初に探す物も出す（ar360.js の countText・orderedLabel と同じ形） */
+function firstCount(config: Ar360Config): string {
+  const count = `見つけた 0 / ${targetCount(config)}`;
+  if (!hasFindOrder(config)) return count;
+  const label = config.objects[0]?.label;
+  return `${count}\n次は 1${label ? `. ${escapeHtml(label)}` : ''}`;
+}
+
 type Ui = Ar360Config['ui'];
 type Slot = 'top' | 'bottom';
 
@@ -64,10 +73,9 @@ const GUIDE = '<div class="note" id="note" role="status"></div>';
 // 上・下それぞれの中での並び順（設定では場所だけを選ぶ）
 function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
-  const total = targetCount(config);
   const parts: [Ui[keyof Ui] | undefined, string][] = [
     [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
-    [ui.counter, `<div class="count" id="count">見つけた 0 / ${total}</div>`],
+    [ui.counter, `<div class="count" id="count">${firstCount(config)}</div>`],
     [
       ui.viewToggle,
       '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="false">カメラ</button><button id="mPano" type="button" aria-pressed="true">360度画像</button></div>',

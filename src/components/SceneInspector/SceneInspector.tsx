@@ -281,13 +281,22 @@ export function SceneInspector({
               />
               {/* 見つけるゲームのすぐ下に置く（決定 171） */}
               {f.key === 'findGame' && (
-                <CompletionFields
-                  config={config}
-                  errors={errors}
-                  onChange={(completion) =>
-                    onChange({ ...config, features: { ...config.features, completion } })
-                  }
-                />
+                <>
+                  <FindOrderField
+                    config={config}
+                    errors={errorsAt('features.findOrder')}
+                    onChange={(findOrder) =>
+                      onChange({ ...config, features: { ...config.features, findOrder } })
+                    }
+                  />
+                  <CompletionFields
+                    config={config}
+                    errors={errors}
+                    onChange={(completion) =>
+                      onChange({ ...config, features: { ...config.features, completion } })
+                    }
+                  />
+                </>
               )}
             </Fragment>
           ))}
@@ -363,6 +372,37 @@ export function SceneInspector({
         </FieldGroup>
       )}
     </div>
+  );
+}
+
+/** 見つける順番（docs/specs/find-game-order.md）。見つけるゲームが OFF なら、すでに ON の設定を外すためだけに出す */
+function FindOrderField({
+  config,
+  errors,
+  onChange,
+}: {
+  config: Ar360Config;
+  errors: string[];
+  onChange: (findOrder: boolean) => void;
+}) {
+  const { findGame, findOrder = false } = config.features;
+  if (!findGame && !findOrder) return null;
+  return (
+    <>
+      <CheckField label="決めた順番で見つける" checked={findOrder} onChange={onChange} />
+      {findOrder && (
+        <p className={styles.note}>
+          {findGame
+            ? '左の一覧の順に、ラベルに番号が付きます。次の番号の物しか見つからず、ほかの物を押すと順番を案内します'
+            : '見つけるゲームが OFF の間は、順番は付きません'}
+        </p>
+      )}
+      {errors.map((e) => (
+        <p key={e} className={styles.error}>
+          {e}
+        </p>
+      ))}
+    </>
   );
 }
 

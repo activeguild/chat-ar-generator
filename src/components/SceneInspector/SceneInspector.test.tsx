@@ -212,6 +212,43 @@ describe('SceneInspector', () => {
     expect(screen.queryByRole('checkbox', { name: 'はずれにする' })).toBeNull();
   });
 
+  it('見つけるゲームが ON なら「決めた順番で見つける」を選べ、順番の決まり方を添える（find-game-order.md の R10）', async () => {
+    render(<Harness initial={gameConfig} start={section('features')} />);
+    const order = screen.getByRole('checkbox', { name: '決めた順番で見つける' });
+    expect(order).not.toBeChecked();
+    expect(screen.queryByText(/番号が付き/)).toBeNull();
+    await userEvent.click(order);
+    expect(latest.features).toEqual({ ...gameConfig.features, findOrder: true });
+    expect(
+      screen.getByText(
+        '左の一覧の順に、ラベルに番号が付きます。次の番号の物しか見つからず、ほかの物を押すと順番を案内します',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(order);
+    expect(latest.features).toEqual({ ...gameConfig.features, findOrder: false });
+  });
+
+  it('はずれのある見つけるゲームで順番を選ぶと、理由を出す', async () => {
+    const objects = gameConfig.objects.map((o, i) => (i === 0 ? { ...o, decoy: true } : o));
+    render(<Harness initial={{ ...gameConfig, objects }} start={section('features')} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: '決めた順番で見つける' }));
+    expect(
+      screen.getByText(
+        'はずれのある見つけるゲームでは、見つける順番を決められません。はずれ（decoy）をやめるか、順番（findOrder）を false にしてください',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('見つけるゲームが OFF なら順番の欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', async () => {
+    const { unmount } = render(<Harness start={section('features')} />);
+    expect(screen.queryByRole('checkbox', { name: '決めた順番で見つける' })).toBeNull();
+    unmount();
+    const features = { ...editConfig.features, findOrder: true };
+    render(<Harness initial={{ ...editConfig, features }} start={section('features')} />);
+    expect(screen.getByRole('checkbox', { name: '決めた順番で見つける' })).toBeChecked();
+    expect(screen.getByText('見つけるゲームが OFF の間は、順番は付きません')).toBeInTheDocument();
+  });
+
   it('周りを回る。省略は「回さない」で、選ぶと orbit に入り、回さないに戻すと項目ごと消える', async () => {
     render(<Harness start={object(1)} />);
     const orbit = screen.getByRole('combobox', { name: '周りを回る' });
@@ -500,7 +537,14 @@ describe('SceneInspector', () => {
       within(features())
         .getAllByRole('checkbox')
         .map((c) => c.closest('label')?.textContent),
-    ).toEqual(['見つけるゲーム', 'クリアのメッセージを出す', '立体音響', '花火', '歩いて近づく']);
+    ).toEqual([
+      '見つけるゲーム',
+      '決めた順番で見つける',
+      'クリアのメッセージを出す',
+      '立体音響',
+      '花火',
+      '歩いて近づく',
+    ]);
     const heading = within(features()).getByLabelText('見出し（20 文字まで）');
     await userEvent.clear(heading);
     await userEvent.type(heading, 'クリア！');
