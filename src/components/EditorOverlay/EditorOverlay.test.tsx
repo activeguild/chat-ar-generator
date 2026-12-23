@@ -708,6 +708,38 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(redo()).toBeEnabled();
   });
 
+  it('画像トラッキングの 3D: 再生の後に、見せる設定が変わらない分を戻しても、登場をひとりでに流さない', async () => {
+    stubMatchMedia(true);
+    const wait = clock();
+    const config = {
+      ...itConfig,
+      parts: [
+        {
+          type: 'text' as const,
+          text: '新発売',
+          color: '#FF0000',
+          x: 0,
+          y: 0,
+          z: 0,
+          size: 1,
+          tilt: 0,
+          appear: 'pop' as const,
+        },
+      ],
+    };
+    setup({ config, target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '1. 新発売' }));
+    const color = screen.getByLabelText('色');
+    fireEvent.change(color, { target: { value: '#1' } });
+    wait(2000);
+    fireEvent.change(color, { target: { value: '#12' } });
+    await userEvent.click(screen.getByRole('button', { name: '再生' }));
+    expect(shown().editor.still).toBe(false);
+    await userEvent.click(undo());
+    expect(color).toHaveValue('#1');
+    expect(shown().editor.still).toBe(true);
+  });
+
   it('描く前の「動かした」を戻して元のページに戻っても、開くまでフォーカスを預かる', async () => {
     stubMatchMedia(true);
     setup({ target: 'scene' });

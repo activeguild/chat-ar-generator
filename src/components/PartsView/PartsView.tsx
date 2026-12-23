@@ -38,7 +38,7 @@ const numbers = <K extends string>(data: Record<string, unknown>, keys: readonly
 export function PartsView({ projectId, config, revision, selection, onSelect, onChange }: Props) {
   const [mode, setMode] = useState<GizmoMode>('translate');
   // 「再生」を押したときの設定。設定が変わったら、止めて出すページに戻る
-  const [replay, setReplay] = useState<{ json: string; count: number } | null>(null);
+  const [replay, setReplay] = useState<{ shown: string; count: number } | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const selected = selection?.kind === 'part' ? selection.index : null;
   // 組み直すページは、組み直す時点の選択・操作・視点から始める（選択・操作だけでは組み直さない）
@@ -51,7 +51,8 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
   // 打つたびに組み直さないよう、見せる設定の中身が変わったときだけ組み直す
   const shownJson = JSON.stringify(previewImageTracking(config));
   // 直したら再生を終える（残すと、元に戻して同じ設定になったときにひとりでに流れる）
-  if (replay !== null && replay.json !== shownJson) setReplay(null);
+  const shownKey = `${revision}:${shownJson}`;
+  if (replay !== null && replay.shown !== shownKey) setReplay(null);
   const playing = replay !== null;
   const doc = useMemo(
     () =>
@@ -137,7 +138,7 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
           type="button"
           className={styles.tool}
           title="画像を見つけたときからの登場を流す"
-          onClick={() => setReplay({ json: shownJson, count: (replay?.count ?? 0) + 1 })}
+          onClick={() => setReplay({ shown: shownKey, count: (replay?.count ?? 0) + 1 })}
         >
           再生
         </button>
