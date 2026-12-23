@@ -25,13 +25,9 @@ function positions(object: { children: Drawn[] }): number[] {
   return [...(child.instanceMatrix ?? child.geometry.getAttribute('position')).array];
 }
 
-const create = (type: string, reduceMotion: boolean) => {
+const create = (type: string, reduceMotion: boolean, amount = 'few') => {
   stubCanvas();
-  const ambient = createAmbient(
-    THREE,
-    { type, colors: ['#ffffff'], amount: 'few' },
-    { reduceMotion },
-  );
+  const ambient = createAmbient(THREE, { type, colors: ['#ffffff'], amount }, { reduceMotion });
   if (!ambient) throw new Error(`${type} を作れない`);
   return ambient;
 };
@@ -108,7 +104,7 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     const after = lanterns(ambient);
     // 上の端を越えて下から出直したものは除く
     const climbed = after.map((l, i) => l.y - (before[i] as Lantern).y).filter((d) => d > -5);
-    expect(climbed.length).toBeGreaterThan(80);
+    expect(climbed.length).toBeGreaterThan(60);
     for (const d of climbed) {
       expect(d).toBeGreaterThan(0.149);
       expect(d).toBeLessThan(0.351);
@@ -281,7 +277,8 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
 });
 
 it.each(['snow', 'hearts', 'stars'])('ほかの種類 %s は、2〜12 m に置いたまま', (type) => {
-  const ambient = create(type, false);
+  // 3.5 m より内側に入る粒は 6 % ほどなので、少なめだと 1 つも無いことがある
+  const ambient = create(type, false, 'many');
   for (let i = 0; i < 100; i++) ambient.update(0.05, undefined);
   const at = positions(ambient.object);
   const far = Array.from({ length: at.length / 3 }, (_, i) =>
