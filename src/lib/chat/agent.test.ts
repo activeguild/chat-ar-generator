@@ -27,6 +27,7 @@ import {
 } from './agent';
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
+import { READ_FIRST } from './lpNotice';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleBubble, exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -943,6 +944,28 @@ describe('runTurn', () => {
       },
     ]);
     expect(result.history).toHaveLength(2);
+  });
+
+  it('読みにくい LP の色を書き出した返答の質問は出さず、結果を先に読ませる（chat-lp-readable.md の R9）', async () => {
+    const background = { type: 'solid', color: '#FFFFFF' } as const;
+    const pale = { ...config, lp: { ...config.lp, background, textColor: '#FFE45C' } };
+    const { deps: d, calls } = deps([
+      message([tool('toolu_1', 'set_ar_config', pale), ask('toolu_2')], 'tool_use'),
+      message([tool('toolu_3', 'set_ar_config', config), ask('toolu_4')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    // calls の messages は会話の配列そのもので後から伸びるので、位置で見る
+    expect(calls[1]?.messages[2]?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_1',
+        content: expect.stringContaining('LP の文字と背景の明るさが近く'),
+      },
+      { type: 'tool_result', tool_use_id: 'toolu_2', is_error: true, content: READ_FIRST },
+    ]);
+    expect(result.config).toEqual(config);
+    expect(result.pendingToolUseId).toBe('toolu_4');
+    expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
   });
 
   it('検証エラーは内容を返して直させる', async () => {

@@ -11,8 +11,8 @@ import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
 export type ConfigTool = typeof SET_AR_CONFIG | typeof SET_IMAGE_TRACKING_CONFIG;
 
-/** 設定の書き出しの結果。text は Claude に返す文 */
-export type SetConfigOutcome = { ok: boolean; text: string };
+/** 設定の書き出しの結果。text は Claude に返す文。unreadable は、LP の色が読みにくいことを text で知らせたとき */
+export type SetConfigOutcome = { ok: boolean; text: string; unreadable?: true };
 
 const wrong = (errors: string[]) => `設定に誤りがあります:\n${errors.join('\n')}`;
 
@@ -131,5 +131,6 @@ export async function setConfig(
   return {
     ok: true,
     text: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}${readable}`,
+    ...(readable !== '' && { unreadable: true }),
   };
 }

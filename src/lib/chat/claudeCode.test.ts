@@ -25,6 +25,7 @@ import {
   runClaudeCodeTurn,
 } from './claudeCode';
 import { editMessage, restoreMessage, unheardEdit } from './edit';
+import { READ_FIRST } from './lpNotice';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -1329,6 +1330,43 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.at(-1)).toEqual({
       kind: 'error',
       text: CLAUDE_CODE_MESSAGES.credentials,
+    });
+  });
+
+  describe('読みにくい LP の色を書き出したとき（chat-lp-readable.md の R9）', () => {
+    const background = { type: 'solid', color: '#FFFFFF' } as const;
+    const pale = { ...config, lp: { ...config.lp, background, textColor: '#FFE45C' } };
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const none = apiUsage(0, 0, 0, 0);
+
+    it('同じ返答の質問は出さず、結果を読んだ次の返答の質問は出す', async () => {
+      const replies: { text: string; isError: boolean; stop: boolean }[] = [];
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield init;
+        yield block('msg-1', none);
+        yield block('msg-1', none);
+        await callTool('set_ar_config', pale);
+        replies.push(await callTool('ask_user', ask));
+        yield block('msg-2', none);
+        replies.push(await callTool('ask_user', ask));
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(replies[0]).toEqual({ text: READ_FIRST, isError: true, stop: false });
+      expect(replies[1]).toMatchObject({ isError: false, stop: true });
+      expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+    });
+
+    it('同じ返答の中で読める色に書き出し直していれば、質問を出す', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield block('msg-1', none);
+        await callTool('set_ar_config', pale);
+        await callTool('set_ar_config', config);
+        await callTool('ask_user', ask);
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.pendingQuestion?.text).toBe('これでよいですか？');
     });
   });
 
