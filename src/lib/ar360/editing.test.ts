@@ -981,6 +981,20 @@ describe('duplicateObject（editor-duplicate.md の R2）', () => {
     expect(parseAr360Config(after).ok).toBe(true);
   });
 
+  it('間隔がちょうど 1 周を割り切るとき、左隣まで使い切る', () => {
+    let filled = at([{ ...ball, distance: 1.5 }]);
+    for (let i = 0; i < 5; i += 1) filled = duplicateObject(filled, 0);
+    expect(azimuths(filled)).toEqual([0, 60, 120, 180, 240, 300]);
+  });
+
+  it('大きさの欄が空の物があっても、読める方角に重ならず置く', () => {
+    const empty = { ...ball, scale: Number.NaN };
+    expect(azimuths(duplicateObject(at([empty]), 0))).toEqual([0, 17.3]);
+    expect(azimuths(duplicateObject(at([ball, { ...empty, azimuth: 17.3 }]), 0))).toEqual([
+      0, 17.3, 34.5,
+    ]);
+  });
+
   it('型の並べ方なら、見えている位置のまま「個別に指定」にしてから置く', () => {
     const after = duplicateObject({ ...config, layout: { type: 'ring', distance: 5 } }, 0);
     expect(after.layout).toEqual({ type: 'manual' });

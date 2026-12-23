@@ -159,6 +159,8 @@ export function canDuplicatePart(config: ImageTrackingConfig, index: number): bo
 }
 
 const MAX_X = 1.5;
+const MIN_SIZE = 0.05;
+const MAX_SIZE = 2;
 /** 複製した部品と元の部品の間（かざす画像の幅に対する割合） */
 const PART_GAP = 0.05;
 /** 縦・横・奥行きの差がどれもこれより小さい部品は、ほぼ同じ場所にあるとみなす。空きが無いときにずらす幅でもある */
@@ -166,7 +168,9 @@ const SAME_PLACE = 0.1;
 
 /** 複製を置く横の位置。右隣から右へ、無ければ左隣から左へ、別の部品の無い所を探す */
 function duplicateX(config: ImageTrackingConfig, part: ImageTrackingPart): number {
-  const step = part.size + PART_GAP;
+  // 編集中は、大きさの欄に範囲外の数（負の数など）や空（NaN）が入っている。進まない幅で探し続けないように止める
+  const size = Number.isFinite(part.size) ? clamp(part.size, MIN_SIZE, MAX_SIZE) : MIN_SIZE;
+  const step = size + PART_GAP;
   const taken = (x: number) =>
     config.parts.some(
       (p) =>

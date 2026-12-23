@@ -112,9 +112,11 @@ const OBJECT_GAP = 1.5;
 /** 方角を 0.1 度に丸めた分だけ近くなった物も、間隔が空いているとみなす（m） */
 const GAP_TOLERANCE = 0.05;
 
+/** 間隔を決めるときの大きさ。編集中は、欄を空にした物の大きさが NaN になっている */
+const gapScale = ({ scale = 1 }: ObjectSpec) => (Number.isFinite(scale) ? Math.max(1, scale) : 1);
+
 /** 2 つの物の間に空ける間隔。大きい物は、その分だけ広げる */
-const gapBetween = (a: ObjectSpec, b: ObjectSpec) =>
-  (OBJECT_GAP / 2) * (Math.max(1, a.scale ?? 1) + Math.max(1, b.scale ?? 1));
+const gapBetween = (a: ObjectSpec, b: ObjectSpec) => (OBJECT_GAP / 2) * (gapScale(a) + gapScale(b));
 
 /**
  * オブジェクトを同じ設定で複製し、右隣（同じ距離・高さ）に置いて最後に足す（docs/specs/editor-duplicate.md の R2）。
@@ -143,10 +145,9 @@ export function duplicateObject(config: Ar360Config, index: number): Ar360Config
       const gap = gapBetween(source, manual.objects[i] as ObjectSpec) - GAP_TOLERANCE;
       return i === index || Math.hypot(p.x - x, p.y - origin.y, p.z - z) >= gap;
     });
-  // 一周して元の物の左隣まで
-  const spots = Array.from({ length: Math.max(1, Math.floor(360 / step) - 1) }, (_, k) =>
-    at(k + 1),
-  );
+  // 一周して元の物の左隣まで。ちょうど割り切れるときに、小数の誤差で最後の 1 つを落とさない
+  const around = Math.floor(360 / step + 1e-6);
+  const spots = Array.from({ length: Math.max(1, around - 1) }, (_, k) => at(k + 1));
   const spot = spots.find(isFree) ?? at(1);
   const copy = { ...source, azimuth: roundAzimuth(spot.azimuth % 360) };
   return { ...manual, objects: [...manual.objects, copy] };

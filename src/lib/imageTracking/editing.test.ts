@@ -509,6 +509,14 @@ describe('canDuplicatePart / duplicatePart（editor-duplicate.md の R3・R5）'
     expect(crowded(1.5, -0.55)).toBe(1.4);
   });
 
+  it('大きさの欄が範囲外・空でも、隣に置く', () => {
+    const at = (size: number) =>
+      duplicatePart(withParts({ ...label, size } as ImageTrackingPart), 0);
+    expect(at(-0.05).parts[1]).toMatchObject({ x: 0.1, size: -0.05 });
+    expect(at(Number.NaN).parts[1]?.x).toBe(0.1);
+    expect(at(9).parts[1]?.x).toBe(0.1);
+  });
+
   it('動画・キャラクター・ページ送り・ナレーションと、20 個のとき・無い番号は複製できない', () => {
     expect(canDuplicatePart(itConfig, 0)).toBe(false);
     expect(duplicatePart(itConfig, 0)).toBe(itConfig);
