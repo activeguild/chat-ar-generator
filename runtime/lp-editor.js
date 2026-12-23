@@ -96,8 +96,28 @@ export function startLpEditor(editor) {
     grip.style.left = `${Math.max(2, r.left - 36)}px`;
   }
   // 組み直すと先頭までスクロールが戻る。下のほうの部品を選んだ・動かしたときに、見失わないようにする
-  part.scrollIntoView({ block: 'nearest' });
+  let revealing = true;
+  function reveal() {
+    part.scrollIntoView({ block: 'nearest' });
+    // 幅からはみ出す長い語があると横にも動き、書き出したページと違う見え方になる
+    document.getElementById('start').scrollLeft = 0;
+  }
+  reveal();
   placeGrip();
+  // 上にある画像が後から読めると部品が下へずれるので、見る人が自分で動かすまでは出し直す
+  new ResizeObserver(() => {
+    if (revealing) reveal();
+    placeGrip();
+  }).observe(intro);
+  for (const type of ['wheel', 'pointerdown', 'keydown']) {
+    window.addEventListener(
+      type,
+      () => {
+        revealing = false;
+      },
+      { capture: true, passive: true },
+    );
+  }
   window.addEventListener('resize', placeGrip);
   window.addEventListener('scroll', placeGrip, true);
   part.addEventListener('input', placeGrip);
