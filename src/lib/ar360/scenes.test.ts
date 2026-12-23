@@ -6,11 +6,13 @@ import { imageInfo } from '../images/imageInfo';
 import {
   nearestScene,
   panoramaFile,
+  panoramaPreviewFile,
   SCENE_IDS,
   SCENES,
   sceneFile,
   sceneGuide,
   sceneName,
+  scenePreviewFile,
   upgradeBackground,
 } from './scenes';
 
@@ -19,7 +21,8 @@ const expected = SCENE_IDS.map((id) => `${id}.jpg`).sort();
 
 describe('景色の一覧', () => {
   it('一覧と、書き出す画像・編集画面の見本が過不足なくそろっている', () => {
-    expect(filesIn('assets/scenes')).toEqual(expected);
+    const previews = SCENE_IDS.map((id) => `${id}-preview.jpg`);
+    expect(filesIn('assets/scenes')).toEqual([...expected, ...previews].sort());
     expect(filesIn('public/scenes')).toEqual(expected);
   });
 
@@ -33,6 +36,15 @@ describe('景色の一覧', () => {
     expect(imageInfo(data)).toEqual({ type: 'jpeg', width: 6144, height: 3072 });
     expect(data.length).toBeLessThanOrEqual(5 * 1024 * 1024);
   });
+
+  it.each(SCENE_IDS)(
+    '%s の粗い景色は 640×320 画素・60 KB 以下（scene-fast-preview.md の R1）',
+    (id) => {
+      const data = readFileSync(join(process.cwd(), 'assets/scenes', `${id}-preview.jpg`));
+      expect(imageInfo(data)).toEqual({ type: 'jpeg', width: 640, height: 320 });
+      expect(data.length).toBeLessThanOrEqual(60 * 1024);
+    },
+  );
 
   it('Claude に渡す説明に、全部の景色の id・名前・見えるもの・使いみちを 1 行ずつ書く', () => {
     const lines = sceneGuide().split('\n');
@@ -49,6 +61,12 @@ describe('景色の一覧', () => {
     expect(sceneFile('sakura-day')).toBe('scene-sakura-day.jpg');
     expect(panoramaFile({ type: 'scene', scene: 'beach-day' })).toBe('scene-beach-day.jpg');
     expect(panoramaFile({ type: 'image', file: 'image-2.png' })).toBe('image-2.png');
+    expect(scenePreviewFile('sakura-day')).toBe('scene-sakura-day-preview.jpg');
+    expect(panoramaPreviewFile({ type: 'scene', scene: 'beach-day' })).toBe(
+      'scene-beach-day-preview.jpg',
+    );
+    // アップロードした画像には粗い画像が無い
+    expect(panoramaPreviewFile({ type: 'image', file: 'image-2.png' })).toBeUndefined();
   });
 });
 

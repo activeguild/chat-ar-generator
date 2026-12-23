@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SCENE_IDS, sceneFile } from '../../../../lib/ar360/scenes';
+import { SCENE_IDS, sceneFile, scenePreviewFile } from '../../../../lib/ar360/scenes';
 import { createProjectStore, isProjectId } from '../../../../lib/projects/store';
 import { type ArFile, fileResponse, readArFile, SCENE_CACHE } from '../../../../lib/server/arFiles';
 
@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic';
 
 const UPLOADED_ASSET =
   /^\/ar\/([^/]+)\/((?:image-[1-9][0-9]*\.(jpg|png))|(?:video-[1-9][0-9]*\.(mp4))|(?:audio-[1-9][0-9]*\.(mp3)))$/;
+
+const SCENE_IMAGE = /^\/ar\/([^/]+)\/(scene-[^/]+)$/;
 
 const TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -35,11 +37,13 @@ async function readUploadedAsset(root: string, pathname: string): Promise<ArFile
 
 /** まだ書き出していない景色を、用意した画像から引く（編集画面で選んだ景色を、確定する前のプレビューで見せるため） */
 async function readScene(root: string, pathname: string): Promise<ArFile> {
-  const scene = SCENE_IDS.find((id) => pathname.endsWith(`/${sceneFile(id)}`));
+  const match = SCENE_IMAGE.exec(pathname);
+  if (match === null || !isProjectId(match[1] as string)) return { kind: 'notFound' };
+  const name = match[2] as string;
+  const scene = SCENE_IDS.find((id) => [sceneFile(id), scenePreviewFile(id)].includes(name));
   if (scene === undefined) return { kind: 'notFound' };
-  const id = pathname.slice('/ar/'.length, -`/${sceneFile(scene)}`.length);
-  if (pathname !== `/ar/${id}/${sceneFile(scene)}` || !isProjectId(id)) return { kind: 'notFound' };
-  const body = await readFile(join(root, 'assets', 'scenes', `${scene}.jpg`));
+  const image = name === sceneFile(scene) ? `${scene}.jpg` : `${scene}-preview.jpg`;
+  const body = await readFile(join(root, 'assets', 'scenes', image));
   return { kind: 'file', type: TYPES.jpg as string, body, cache: SCENE_CACHE };
 }
 

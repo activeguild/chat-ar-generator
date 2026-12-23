@@ -305,6 +305,34 @@ export function walkFinds({ near, wasNear, ordered, isNext }) {
   return near && (!ordered || (isNext && !wasNear));
 }
 
+/**
+ * 360 度背景を読む。panoramaPreview（粗い景色。アップロードした画像には無い）を先に頼み、panorama を読み終わるまで
+ * それを出す（docs/specs/scene-fast-preview.md）。finished は panorama の読み込みの終わりに、読めたかを渡して呼ぶ。
+ * withoutPreview は、粗い景色が無い・読めないときに呼ぶ
+ */
+export function loadPanorama(load, { panorama, panoramaPreview }, show, finished, withoutPreview) {
+  let arrived = false;
+  if (panoramaPreview) {
+    load(
+      panoramaPreview,
+      (tex) => {
+        if (arrived) tex.dispose();
+        else show(tex);
+      },
+      withoutPreview,
+    );
+  } else withoutPreview();
+  load(
+    panorama,
+    (tex) => {
+      arrived = true;
+      show(tex);
+      finished(true);
+    },
+    () => finished(false),
+  );
+}
+
 /** 3D を準備できないとき、LP の開始ボタンの下に理由を出す（docs/specs/ar360-unsupported-device.md） */
 function showUnsupported(button) {
   const guide = document.createElement('p');
@@ -385,14 +413,17 @@ export function startAr360(THREE, config) {
     // 開始画面（LP）を見ている間は、体験の案内を読み上げさせない
     if (guiding) showGuide();
   }
-  new THREE.TextureLoader().load(
-    config.panorama,
-    (tex) => {
-      setPanoTexture(tex);
-      loaded('');
+  const textures = new THREE.TextureLoader();
+  loadPanorama(
+    (url, done, failed) => textures.load(url, done, undefined, failed),
+    config,
+    setPanoTexture,
+    (ok) => loaded(ok ? '' : '360度画像を読み込めませんでした。'),
+    // LP の「360 度背景をぼかす」。粗い景色は HTML に敷いてある
+    () => {
+      const lpPano = $('lpPano');
+      if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
     },
-    undefined,
-    () => loaded('360度画像を読み込めませんでした。'),
   );
   const sky = new THREE.Mesh(skyGeo, skyMat);
   sky.rotation.y = -Math.PI / 2; // 画像の中央が「正面」に来るように回す
@@ -2057,10 +2088,6 @@ export function startAr360(THREE, config) {
       showGuide();
     }, 1500);
   }
-
-  // LP の背景に 360 度背景をぼかして敷く
-  const lpPano = $('lpPano');
-  if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
 
   buildObjects();
 

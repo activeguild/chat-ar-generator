@@ -78,18 +78,28 @@ describe('GET /ar/<ID>/...', () => {
     await writeFile(join(scenes, 'beach-day.jpg'), 'beach');
     await writeFile(join(scenes, 'sakura-day.jpg'), 'sakura');
     await writeFile(join(scenes, 'secret.jpg'), 'x');
+    await writeFile(join(scenes, 'secret-preview.jpg'), 'x');
+    await writeFile(join(scenes, 'beach-day-preview.jpg'), 'rough beach');
     await writeFile(join(root, 'output', ID, 'scene-sakura-day.jpg'), 'published');
     const beach = await get(`/ar/${ID}/scene-beach-day.jpg`);
     expect(beach.status).toBe(200);
     expect(beach.headers.get('content-type')).toBe('image/jpeg');
     expect(beach.headers.get('cache-control')).toBe('private, max-age=3600');
     expect(await beach.text()).toBe('beach');
+    // 粗い景色も同じ（scene-fast-preview.md の R7）
+    const rough = await get(`/ar/${ID}/scene-beach-day-preview.jpg`);
+    expect(rough.status).toBe(200);
+    expect(rough.headers.get('content-type')).toBe('image/jpeg');
+    expect(rough.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(await rough.text()).toBe('rough beach');
     // 書き出したものがあればそちら
     expect(await (await get(`/ar/${ID}/scene-sakura-day.jpg`)).text()).toBe('published');
     // 一覧に無い景色・ID でないフォルダ・違う場所は 404
     for (const path of [
       `/ar/${ID}/scene-secret.jpg`,
+      `/ar/${ID}/scene-secret-preview.jpg`,
       '/ar/x/scene-beach-day.jpg',
+      '/ar/x/scene-beach-day-preview.jpg',
       `/xx/${ID}/scene-beach-day.jpg`,
       `/ar/${ID}/x/scene-beach-day.jpg`,
       `/ar/${ID}/scene-beach-day.jpg/x`,

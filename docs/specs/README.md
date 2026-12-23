@@ -79,6 +79,7 @@
 | [share-card.md](./share-card.md) | LINE や SNS でリンクを送ったときに、タイトルと画像のカードを出す（置く先の URL を入れて ZIP を作る） | 確定 |
 | [editor-lp-readable.md](./editor-lp-readable.md) | LP の編集画面で、読みにくい文字の色を知らせて、1 回で直せるようにする | 確定 |
 | [chat-lp-readable.md](./chat-lp-readable.md) | 会話で選んだ LP の色が読みにくいとき、Claude に知らせて直させる（360 度・画像トラッキング） | 確定 |
+| [scene-fast-preview.md](./scene-fast-preview.md) | 景色を読み終わるまで、粗い景色をすぐに出す（360 度） | 確定 |
 | [lp-start-button-in-view.md](./lp-start-button-in-view.md) | 長い LP でも、開始ボタンを画面の端に残していつでも押せるようにする（360 度・画像トラッキング） | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
 | [find-game-count-readable.md](./find-game-count-readable.md) | 見つけた数に地を敷き、明るい景色の上でも読めるようにする（360 度） | 確定 |
