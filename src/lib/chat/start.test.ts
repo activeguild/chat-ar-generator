@@ -147,19 +147,8 @@ describe('前に作った AR を元に始めたときの文', () => {
     expect(text).toContain(`${notice}\n`);
     expect(text).toContain('1. 新しい AR ができていることと、元の AR から変わった所を短く伝え');
     expect(text).not.toContain('同じ内容');
-    // 伝わる前に手で直していたら、知らせの内容がいまの設定と合うとは限らないので渡さない
-    expect(startMessage({ ...record, publishedVersion: 2 })).toBe(copyMessage(config, 2));
-    const after = { ...config, title: '山田カフェ' };
-    const edit = {
-      kind: 'edit',
-      target: 'scene',
-      before: config,
-      config: after,
-      version: 2,
-    } as const;
-    expect(missedStart({ ...record, config: after, publishedVersion: 2 }, edit, false)).toBe(
-      copyMessage(config, 1),
-    );
+    // この文は会話に残り、後から編集の知らせが続くことがある。替わった所を、直した後も正しいこととして伝えさせない
+    expect(text).toContain('このあとユーザーが直した所は、直した後の設定が正しいので伝えない');
     // 画像を送った知らせは、替わった所として伝えない
     const uploaded = [...fromCopy, { kind: 'notice' as const, text: '画像を送りました' }];
     expect(startMessage({ ...record, timeline: uploaded })).toBe(copyMessage(config, 1));

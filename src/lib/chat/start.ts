@@ -66,7 +66,7 @@ export function copyMessage(config: ArConfig, version: number, notice = ''): str
   const ready =
     notice === ''
       ? '新しい AR ができていることを 1 文で伝え'
-      : '新しい AR ができていることと、元の AR から変わった所を短く伝え';
+      : '新しい AR ができていることと、元の AR から変わった所を短く伝え（このあとユーザーが直した所は、直した後の設定が正しいので伝えない）';
   return (
     `${begin}前の AR はそのまま残っています。前の AR の設定と素材を写し、書き出しは済んでいて（バージョン ${version}）、ユーザーの画面のプレビューに出ています。\n` +
     `いまの設定:\n${JSON.stringify(config)}\n` +
@@ -90,11 +90,7 @@ export function startMessage({ config, publishedVersion, timeline }: Published):
   if (config === null) return START_MESSAGE;
   if (!beganWith(timeline, COPY_BUBBLE)) return exampleMessage(config, publishedVersion);
   const [, second] = timeline;
-  // 編集画面で直した後は、知らせの内容（替わった背景など）がいまの設定と合うとは限らないので渡さない
-  const noticed =
-    publishedVersion === 1 &&
-    second?.kind === 'notice' &&
-    second.text.startsWith(COPY_NOTICE_START);
+  const noticed = second?.kind === 'notice' && second.text.startsWith(COPY_NOTICE_START);
   return copyMessage(config, publishedVersion, noticed ? second.text : '');
 }
 
@@ -107,12 +103,7 @@ export function missedStart(record: Published, input: TurnInput, begun: boolean)
   // 編集の確定・前の内容に戻したときは、record がその後の設定になっている。その知らせが続くので、ここでは前を伝える
   const source: Published =
     input.kind === 'edit' || input.kind === 'restore'
-      ? {
-          config: input.before,
-          publishedVersion: input.version - 1,
-          // 元の AR と変わる所の知らせは、この編集で合わなくなっていることがあるので、吹き出しだけを見せる
-          timeline: record.timeline.slice(0, 1),
-        }
+      ? { ...record, config: input.before, publishedVersion: input.version - 1 }
       : record;
   return source.config === null ? null : startMessage(source);
 }
