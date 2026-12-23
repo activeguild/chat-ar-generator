@@ -20,16 +20,16 @@ function game(features: Features = {}, patch: Partial<Ar360Config> = {}): Ar360C
   };
 }
 const OFF = { ui: editConfig.ui };
+const DECOYS = { objects: objects.map((o, i) => (i === 1 ? { ...o, decoy: true } : o)) };
 
 describe('名前を隠す設定（find-game-hidden-names.md の R1・R7・R8）', () => {
   it('真偽値だけを受け付け、見つけるゲームが OFF・順番あり・はずれありでも断らない', () => {
-    const decoys = { objects: objects.map((o, i) => (i === 1 ? { ...o, decoy: true } : o)) };
     for (const config of [
       game({ hideNames: true }),
       game({ hideNames: false }),
       game({ hideNames: true, findGame: false }, OFF),
       game({ hideNames: true, findOrder: true }),
-      game({ hideNames: true }, decoys),
+      game({ hideNames: true }, DECOYS),
     ]) {
       expect(parseAr360Config(config)).toEqual({ ok: true, config });
     }
@@ -62,6 +62,23 @@ describe('名前を隠す設定（find-game-hidden-names.md の R1・R7・R8）'
     expect(keptNotice(game({ hideNames: true }), next)).toBe('');
   });
 
+  it('見つける順番と両方を省いたら、両方を残して両方のやめ方を伝える', () => {
+    const both = game({ findOrder: true, hideNames: true });
+    expect(keepOmitted(both, game())).toEqual(both);
+    expect(keptNotice(both, game())).toBe(
+      'features.findOrder（true）と features.hideNames（true）は書かれていなかったので、前の値を残しました。どの順でも見つかるように戻すときは features.findOrder に false を書いてください。始めから名前を見せるときは features.hideNames に false を書いてください。',
+    );
+  });
+
+  it('はずれを混ぜた書き出しでは、順番だけをやめて、名前は隠したままにする', () => {
+    const both = game({ findOrder: true, hideNames: true });
+    const next = game({}, DECOYS);
+    expect(keepOmitted(both, next)).toEqual(game({ hideNames: true }, DECOYS));
+    const notice = keptNotice(both, next);
+    expect(notice).toContain('features.hideNames（true）は書かれていなかった');
+    expect(notice).not.toContain('findOrder');
+  });
+
   it('「設定に無い」と false は、変えていない扱いにする', () => {
     expect(sameConfig(game(), game({ hideNames: false }))).toBe(true);
     expect(sameConfig(game(), game({ hideNames: true }))).toBe(false);
@@ -92,6 +109,9 @@ describe('名前を隠すページ（R3・R6）', () => {
     expect(text(game({ hideNames: true, findGame: false }, OFF))).not.toContain(sentence);
     expect(text(game({ hideNames: true }, { objects: objects.slice(2) }))).not.toContain(sentence);
     expect(text(game({ hideNames: true }, { objects: objects.slice(1) }))).toContain(sentence);
+    expect(text(game({ hideNames: true }, DECOYS))).toContain(
+      `はずれの物も混ざっています。${sentence}`,
+    );
   });
 });
 
