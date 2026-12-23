@@ -206,12 +206,34 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     if (!first) throw new Error('粒が出ていない');
     const sizeFrom = (viewer: unknown) => {
       burst.update(0, facing, viewer);
-      return pieces(burst)[0]?.size;
+      return pieces(burst).find((p) => p.x === first.x && p.y === first.y)?.size;
     };
     const near = new THREE.Vector3(first.x, first.y, first.z + 0.2);
     expect(sizeFrom(near)).toBeCloseTo(0.2, 5);
     expect(sizeFrom(from(5))).toBeCloseTo(first.size, 5);
   });
+
+  it.each(['sparkle', 'hearts', 'stars'])(
+    '%s は、見る人から遠い粒から順に描く。色は粒に付いたまま変わらない',
+    (type) => {
+      const burst = make(type);
+      burst.burst(at(0), RED, 1, from(5));
+      burst.burst(at(1), BLUE, 1, from(5));
+      const colorOf = () => new Map(pieces(burst).map((p) => [`${p.x},${p.y},${p.z}`, p.color]));
+      const distances = (viewer: { x: number; y: number; z: number }) =>
+        pieces(burst).map((p) => Math.hypot(p.x - viewer.x, p.y - viewer.y, p.z - viewer.z));
+      run(burst, 0.3);
+      const before = colorOf();
+      // 反対側に回り込むと、描く順も入れ替わる
+      for (const viewer of [from(5), from(-5)]) {
+        burst.update(0, facing, viewer);
+        const shown = distances(viewer);
+        expect(shown).toHaveLength(PER_BURST * 2);
+        expect(shown).toEqual(shown.toSorted((a, b) => b - a));
+        expect(colorOf()).toEqual(before);
+      }
+    },
+  );
 
   it('ハート・星は、見る人に正対させる', () => {
     const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1);

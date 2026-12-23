@@ -56,16 +56,18 @@ export function createTapBurst(THREE, type, sceneColors) {
       turn: new THREE.Vector3(),
       gravity: 0,
       scale: 0,
+      color: white,
+      away: 0,
       life: 0,
       span: 1,
     };
   });
   const scenePalette = [...sceneColors.map((hex) => new THREE.Color(hex)), white];
   const dummy = new THREE.Object3D();
-  function place(piece, i, facing, viewer) {
+  function place(piece, i, facing) {
     dummy.position.copy(piece.position);
     // 頭の上の物から落ちてきた粒が目の前を通っても、弾けている間に歩いて粒の中へ入っても、画面をふさがないように縮める
-    const size = Math.min(piece.scale, piece.position.distanceTo(viewer));
+    const size = Math.min(piece.scale, piece.away);
     dummy.scale.setScalar(size * Math.min(1, piece.life / piece.span / SHRINK));
     if (confetti) {
       const spin = piece.life * 7;
@@ -75,9 +77,10 @@ export function createTapBurst(THREE, type, sceneColors) {
     mesh.setMatrixAt(i, dummy.matrix);
   }
   pieces.forEach((piece, i) => {
-    place(piece, i, dummy.quaternion, piece.position);
+    place(piece, i, dummy.quaternion);
   });
 
+  const drawn = [...pieces];
   let next = 0;
   const direction = new THREE.Vector3();
   const toViewer = new THREE.Vector3();
@@ -111,23 +114,30 @@ export function createTapBurst(THREE, type, sceneColors) {
         piece.scale = scale * between(0.8, 1.2);
         piece.span = between(1.1, 1.7);
         piece.life = piece.span;
-        mesh.setColorAt(next, palette[k % palette.length]);
+        piece.color = palette[k % palette.length];
         next = (next + 1) % count;
       }
-      mesh.instanceColor.needsUpdate = true;
     },
     update(dt, facing, viewer) {
       let moving = false;
-      pieces.forEach((piece, i) => {
-        if (piece.life <= 0) return;
+      for (const piece of pieces) {
+        if (piece.life <= 0) continue;
         moving = true;
         piece.life = Math.max(0, piece.life - dt);
         piece.velocity.multiplyScalar(0.15 ** dt);
         piece.velocity.y -= piece.gravity * dt;
         piece.position.addScaledVector(piece.velocity, dt);
-        place(piece, i, facing, viewer);
+        piece.away = piece.position.distanceTo(viewer);
+      }
+      if (!moving) return;
+      // 透ける粒は奥行きを書かないので、遠い粒から描く（奥の粒が手前の粒の上に出ないように）
+      drawn.sort((a, b) => b.away - a.away);
+      drawn.forEach((piece, i) => {
+        place(piece, i, facing);
+        mesh.setColorAt(i, piece.color);
       });
-      if (moving) mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
     },
   };
 }
