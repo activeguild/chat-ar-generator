@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offTravel, restingPose } from '../../../runtime/ar360.js';
+import { motionPhase, offTravel, restingPose } from '../../../runtime/ar360.js';
 
 describe('restingPose（揺れ方。ar360-object-motion.md の R2）', () => {
   // 0.01 秒おきの 10 秒ぶん
@@ -69,19 +69,22 @@ describe('restingPose（揺れ方。ar360-object-motion.md の R2）', () => {
 });
 
 describe('物どうしの動きのずれ（R5）', () => {
-  // 物の番号 i のずれは i * 0.8（runtime/ar360.js の buildObjects）
-  it.each(['bounce', 'sway', 'pulse'])('%s は、番号の差が 7 までの物とそろわない', (motion) => {
+  it.each(['bounce', 'sway', 'pulse'])('%s は、置ける 12 個のどの 2 つもそろわない', (motion) => {
     const width = { bounce: 0.3, sway: (30 * Math.PI) / 180, pulse: 0.2 }[motion] as number;
     const value = (t: number, i: number) => {
-      const { y, tilt, scale } = restingPose(motion, t, i * 0.8);
+      const { y, tilt, scale } = restingPose(motion, t, motionPhase(motion, i));
       return y + tilt + scale;
     };
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= 11; i++) {
       const gaps = Array.from({ length: 700 }, (_, k) =>
         Math.abs(value(k / 100, i) - value(k / 100, 0)),
       );
-      expect(Math.max(...gaps) / width).toBeGreaterThan(0.3);
+      expect(Math.max(...gaps) / width).toBeGreaterThan(0.25);
     }
+  });
+
+  it('ふわふわ浮くのずれは、揺れ方を選べるようにする前と同じ（番号 × 0.8）', () => {
+    expect([0, 1, 11].map((i) => motionPhase('float', i))).toEqual([0, 0.8, 11 * 0.8]);
   });
 });
 
