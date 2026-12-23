@@ -456,32 +456,62 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual([]);
   });
 
-  it('同じ種類の部品 2 つの置き場所を入れ替えたら、中身ではなく「場所」が変わったと出す', () => {
-    const [here, there] = [
-      { x: -0.5, y: 0.5, size: 0.5 },
-      { x: 0.5, y: -0.5, size: 0.8 },
-    ];
-    const text = (value: string, at: object) => ({
+  it('部品の場所の入れ替えと文の入れ替えのように、結果から見分けられないときは「部品の設定」と出す', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const [a, b] = ['A', 'B'].map((text, i) => ({
       ...place,
       type: 'text',
-      text: value,
+      text,
       color: '#FFFFFF',
-      ...at,
-    });
+      x: i * 3,
+    })) as [object, object];
+    expect(changeSummary(parts(a, b), parts({ ...a, x: 3 }, { ...b, x: 0 }))).toEqual([
+      '部品の設定（2 個）',
+    ]);
+    expect(changeSummary(parts(a, b), parts({ ...b, x: 0 }, { ...a, x: 3 }))).toEqual([
+      '部品の設定（2 個）',
+    ]);
+    // A をやめて B を動かし、C を足したのか、A と B を書き換えたのか
+    expect(changeSummary(parts(a, b), parts({ ...b, x: 1 }, { ...b, text: 'C' }))).toEqual([
+      '部品の設定（2 個）',
+    ]);
+  });
+
+  it('同じ形 4 つを、書く順番を 1 つずらして大きくしても、「場所」が変わったとは出さない', () => {
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
+    const corners = [
+      { x: -1, y: 1 },
+      { x: 1, y: 1 },
+      { x: 1, y: -1 },
+      { x: -1, y: -1 },
+    ].map((at) => ({ ...star, ...at }));
+    const parts = (list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const big = corners.map((part) => ({ ...part, size: 0.8 }));
+    expect(changeSummary(parts(corners), parts(big))).toEqual(['部品の大きさ（4 個）']);
+    const [first, ...rest] = big as [object, ...object[]];
+    expect(changeSummary(parts(corners), parts([...rest, first]))).toEqual(['部品の設定（4 個）']);
+  });
+
+  it('対応を決められない部品があっても、対応の確かな部品は細かく出し、「部品の順番」も出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
+    const [left, right] = [
+      { ...star, x: 5 },
+      { ...star, x: 9 },
+    ];
+    const red = { color: '#FF0000' };
     expect(
       changeSummary(
-        parts(text('A', here), text('B', there)),
-        parts(text('A', there), text('B', here)),
+        parts(text, card, left, right),
+        parts(
+          { ...card, ...red },
+          { ...text, ...red },
+          { ...right, size: 0.8 },
+          { ...left, size: 0.8 },
+        ),
       ),
-    ).toEqual(['部品の場所（2 個）', '部品の大きさ（2 個）']);
-    // A を B のいた所へ、B を真ん中へ
-    expect(
-      changeSummary(
-        parts(text('A', here), text('B', there)),
-        parts(text('A', there), text('B', { x: 0, y: 0, size: 0.8 })),
-      ),
-    ).toEqual(['部品の場所（2 個）', '部品の大きさ（1 個）']);
+    ).toEqual(['部品の色（2 個）', '部品の設定（2 個）', '部品の順番']);
   });
 
   it('同じ形が 2 つあって並びがずれても、大きさだけを変えたなら「場所」は出さない', () => {
