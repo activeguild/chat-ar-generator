@@ -710,6 +710,7 @@ describe('ChatScreen', () => {
     const before = project({
       config: editConfig,
       publishedVersion: 2,
+      uploads: editUploads,
       versions: [version(2), version(1)],
       timeline: [{ kind: 'assistant', text: '直しました' }],
     });
@@ -804,13 +805,15 @@ describe('ChatScreen', () => {
       expect(screen.queryByText('戻しています…')).toBeNull();
     });
 
-    it('別のタブの返答待ちで断られたら、戻していると見せずに理由を出す', async () => {
+    it('別のタブの返答待ちで断られたら、戻していると見せず、終わったら押し直すように出す', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await open();
       vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('前の返答を待っています', 409));
       vi.mocked(fetchProject).mockResolvedValueOnce({ ...before, waiting: true });
       await userEvent.click(button(1));
-      expect(await screen.findByRole('alert')).toHaveTextContent('前の返答を待っています');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください',
+      );
       expect(screen.queryByText('戻しています…')).toBeNull();
       expect(button(1)).toBeDisabled();
     });

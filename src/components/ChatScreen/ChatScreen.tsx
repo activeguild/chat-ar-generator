@@ -52,6 +52,8 @@ export const MAX_LP_IMAGE_BYTES = LP_IMAGE_LIMITS.bytes;
 export const LP_BAD_IMAGE = IMAGE_MESSAGES.lpImage;
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
+export const RESTORE_REFUSED =
+  '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください';
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
 export const POLL_INTERVAL_MS = 2000;
 
@@ -242,8 +244,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           const latest = await refetch();
           if (latest !== null) {
             setProject(latest);
-            // 戻す操作の理由は出す（待っているのは別の依頼で、戻してはいない）
-            if (latest.waiting && from === 'chat') return false;
+            if (latest.waiting) {
+              // 待っているのは別の依頼で、戻してはいないことを伝える。待ち終わった後も残るので、その時に読んでも正しい文にする
+              setRestoring(false);
+              if (from === 'history') setError(RESTORE_REFUSED);
+              return false;
+            }
           }
         }
         setRestoring(false);
