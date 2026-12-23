@@ -2012,6 +2012,30 @@ describe('ChatScreen', () => {
       expect(composer()).toHaveValue('');
     });
 
+    it('入れた文を送る前にその機能が別の所で付いても、次の案を出し、押すと置き換わる', async () => {
+      await open(done({ uploads: [] }));
+      await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+      const logo = { type: 'logo' as const, file: 'image-2.png', alt: '' };
+      vi.mocked(uploadImage).mockResolvedValue(
+        done({
+          publishedVersion: 2,
+          config: {
+            ...editConfig,
+            lp: { ...editConfig.lp, blocks: [logo, ...editConfig.lp.blocks] },
+          },
+        }),
+      );
+      await userEvent.upload(
+        screen.getByLabelText('添付する画像'),
+        new File(['x'], 'logo.png', { type: 'image/png' }),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: '友だちに送るボタンを付ける' }),
+      );
+      expect(screen.queryByRole('button', { name: 'ロゴを入れる' })).toBeNull();
+      expect(composer()).toHaveValue('開始画面に、友だちに送れる共有ボタンを付けてください。');
+    });
+
     it('自分で書いた文がある間は出さず、消すとまた出す', async () => {
       await open(done());
       await userEvent.type(composer(), '背景を');

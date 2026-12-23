@@ -165,6 +165,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
+  const [picked, setPicked] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
@@ -366,7 +368,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   /** 「次に頼めること」の文を入力欄に入れる。続きを打てるよう、カーソルを文の終わりに置く */
   const pickRequest = (text: string) => {
     const composer = composerRef.current as HTMLTextAreaElement;
-    flushSync(() => setDraft(text));
+    flushSync(() => {
+      setDraft(text);
+      setPicked(text);
+    });
     composer.focus();
     composer.setSelectionRange(text.length, text.length);
   };
@@ -470,8 +475,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 質問・再送があるときはそちらが先。自分で書いた文は、案を押して消えないよう、案を出さずに守る
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
-  const requestsShown =
-    requests.length > 0 && (draft.trim() === '' || requests.some((r) => r.text === draft));
+  const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
   // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
   const editorShown = editing !== null && !editHidden;
   return (
