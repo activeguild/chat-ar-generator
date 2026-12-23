@@ -293,9 +293,9 @@ describe('handGuide（手に取っている間の案内。R5）', () => {
 });
 
 describe('ar360.js の Esc（R4）', () => {
-  it('撮影のタイマー・プレビューの Esc より後に受け、処理済みの Esc では戻さない', () => {
+  it('撮影のタイマー・プレビューの Esc より後に受け、処理済み・押し続けの Esc では戻さない', () => {
     const source = readFileSync('runtime/ar360.js', 'utf8');
-    const own = source.indexOf('e.defaultPrevented || photoOpen() || !hand.item');
+    const own = source.indexOf("e.key !== 'Escape' || e.repeat || e.defaultPrevented");
     expect(source.indexOf('bindPhotoTimer({')).toBeGreaterThan(0);
     expect(own).toBeGreaterThan(source.indexOf('bindPhotoTimer({'));
     expect(own).toBeGreaterThan(source.indexOf('if (!photoRow.inert && !e.repeat) closePhoto()'));

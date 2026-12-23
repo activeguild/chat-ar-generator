@@ -118,13 +118,13 @@ const ORDER_GUIDE_MS = 3000;
 
 const TOUCH_PX = 24;
 /**
- * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか見つける方法が無い物は、
- * 小さい・遠いと狙えないため。radius は形の見かけの半径。はずれのあるゲームでは、大きい物の横の空いた所を押して
+ * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか操作の無い物
+ * （pressOnly。周りを回る物・手に取って見る物）は、小さい・遠い・穴があると狙えないため。radius は形の見かけの半径。はずれのあるゲームでは、大きい物の横の空いた所を押して
  * 答えたことにならないよう、見かけの大きさまでは広げない
  */
-export function touchReach(orbitSpeed, tapOnly, radius) {
+export function touchReach(pressOnly, tapOnly, radius) {
   if (tapOnly) return TOUCH_PX;
-  return orbitSpeed === 0 ? null : Math.max(TOUCH_PX, radius);
+  return pressOnly ? Math.max(TOUCH_PX, radius) : null;
 }
 
 /** ラベルの画像の、見えている所か（uv は 0〜1）。Sprite の当たり判定は透明な所も含むため。形は makeLabel の角丸の札 */
@@ -1171,7 +1171,9 @@ export function startAr360(THREE, config) {
   if (picksUp && !editor) {
     window.addEventListener('keydown', (e) => {
       // 写真のプレビュー・タイマーの Esc は、そちらだけを閉じる（処理済みの印を見るので、そちらの登録より後に置く）
-      if (e.key !== 'Escape' || e.defaultPrevented || photoOpen() || !hand.item) return;
+      // 押し続けた分は、プレビュー・タイマーが先に終わって印が付かないので働かせない
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+      if (photoOpen() || !hand.item) return;
       putBack();
       // 押したままの指の続きで、見回しが跳んだり、ほかの物を押したことになったりしないよう打ち切る
       down = null;
@@ -1306,7 +1308,7 @@ export function startAr360(THREE, config) {
   function pick(x, y) {
     return hitsAt(x, y)[0]?.index ?? null;
   }
-  // 触れた所の物。回る物と、はずれのあるゲームの物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
+  // 触れた所の物。回る物・はずれのあるゲームの物・手に取って見る物は、押すしか操作が無いので、小さい・遠い・穴のある形でも押せるように、
   // 形に当たらなくても、中心から touchReach の内側なら触れたことにする
   function aimAt(x, y) {
     const exact = pick(x, y);
@@ -1321,7 +1323,7 @@ export function startAr360(THREE, config) {
       o.mesh.getWorldPosition(tmpV);
       const distance = tmpV.distanceTo(camera.position);
       const radius = ((0.5 * o.size) / distance) * pxPerRadian;
-      const reach = touchReach(o.orbitSpeed, tapOnly, radius);
+      const reach = touchReach(o.orbitSpeed !== 0 || picksUp, tapOnly, radius);
       if (reach === null) return;
       tmpV.project(camera);
       if (tmpV.z >= 1) return;
@@ -1331,7 +1333,7 @@ export function startAr360(THREE, config) {
       if (off <= reach) near.push({ i, off, px, py, distance });
     });
     near.sort((a, b) => a.off - b.off);
-    if (!tapOnly) return near[0]?.i ?? null;
+    if (!tapOnly && !picksUp) return near[0]?.i ?? null;
     // ほかの物に隠れて見えない物を、横の空いた所を押しただけで選ばない
     const seen = near.find(({ i, px, py, distance }) => !isCovered(hitsAt(px, py), i, distance));
     return seen?.i ?? null;
