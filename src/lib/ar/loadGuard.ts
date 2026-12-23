@@ -87,11 +87,12 @@ export function loadGuard(files: string[]): string {
   }
   function fail(broken) {
     // 失敗は続けて届く。作り直すと、「開き直す」に合わせたフォーカスが外れる
-    if (failed) return;
-    failed = true;
-    clearTimeout(timer);
-    root.classList.add('load-failed');
-    show('alert', 'AR を読み込めませんでした。電波の良い場所で開き直してください。直らないときは、Safari や Chrome を新しくしてから開いてください');
+    if (!failed) {
+      failed = true;
+      clearTimeout(timer);
+      root.classList.add('load-failed');
+      show('alert', 'AR を読み込めませんでした。電波の良い場所で開き直してください。直らないときは、Safari や Chrome を新しくしてから開いてください');
+    }
     // CSS を待つ間はブラウザが何も描かないので、待つのをやめる。見た目の無い LP は読めないので画面全体を覆い、
     // 開き直してもらう（後から届いた CSS で元に戻そうとすると、ブラウザごとの違いで崩れた LP が出ることがある）
     var missing = missingStyles(broken);

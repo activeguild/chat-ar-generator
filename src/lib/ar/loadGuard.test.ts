@@ -286,6 +286,15 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     expect(links()).toHaveLength(0);
   });
 
+  it('案内を出した後に CSS の失敗が届いたら、同じ案内を画面全体に広げる（R1）', () => {
+    open();
+    failModule();
+    const [box] = boxes();
+    links()[0]?.dispatchEvent(new Event('error'));
+    expect(boxes()).toEqual([box]);
+    expect(box?.className).toBe('load-trouble load-trouble-bare');
+  });
+
   it('CSS が 8 秒より前に届けば、開始ボタンが押せるときは案内を出さない（R5）', async () => {
     open(editConfig, false);
     go().disabled = false;
