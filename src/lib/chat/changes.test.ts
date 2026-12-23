@@ -550,6 +550,31 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual(['部品の数（3 個 → 4 個）', 'ほかの部品の設定（1 個）']);
   });
 
+  it('足した部品と元の部品を見分けられないときは、「部品の順番」を出さない', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
+    expect(
+      changeSummary(
+        parts(text, { ...star, x: 2 }),
+        parts({ ...star, x: 0.1 }, text, { ...star, x: 3 }),
+      ),
+    ).toEqual(['部品の数（2 個 → 3 個）', 'ほかの部品の設定（1 個）']);
+    expect(
+      changeSummary(
+        parts({ ...text, color: '#FF0000' }, { ...text, text: 'い' }),
+        parts({ ...text, text: 'い', x: 0.3 }, text, text),
+      ),
+    ).toEqual(['部品の数（2 個 → 3 個）', 'ほかの部品の設定（2 個）']);
+    // 種類が変わった部品があって、数は同じとき
+    expect(
+      changeSummary(
+        parts(text, { ...star, x: 2 }, { ...card, x: 5 }),
+        parts({ ...star, x: 0.1 }, text, { ...star, x: 3 }),
+      ),
+    ).toEqual(['部品の種類（1 個）', '部品の場所（1 個）']);
+  });
+
   it('対応を決められない部品と、確かな部品の前後が入れ替わったときも、「部品の順番」を出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };

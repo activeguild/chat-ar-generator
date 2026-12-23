@@ -322,15 +322,16 @@ function sameNames(cells: Cell[][]): boolean {
 }
 
 /**
+ * 変わったものの組。sure は出る名前と数が確かなもの、doubt は決められないもの。followed は並び順を比べてよいもの
+ * （足した・減ったものや種類を変えたものと見分けられない組は、元からあったものの順番が分からないので入れない）
+ */
+type Matched = { sure: Pair[]; doubt: Pair[]; followed: Pair[] };
+
+/**
  * 変わったものを、違いの合計がいちばん少なくなるように組にする（合計が同じなら、書いた順に近いほう）。
  * どれがどれに当たるかは設定に書かれていないので、合計が同じ別の組み方で答えが変わるものは決めつけず、doubt に入れる
  */
-function changedPairs(
-  names: Names,
-  before: Fields[],
-  after: Fields[],
-  identical: Pair[],
-): { sure: Pair[]; doubt: Pair[] } {
+function changedPairs(names: Names, before: Fields[], after: Fields[], identical: Pair[]): Matched {
   const used = { i: new Set(identical.map(({ i }) => i)), j: new Set(identical.map(({ j }) => j)) };
   const from = before.flatMap((item, i) => (used.i.has(i) ? [] : [{ i, item }]));
   const to = after.flatMap((item, j) => (used.j.has(j) ? [] : [{ j, item }]));
@@ -355,7 +356,7 @@ function changedPairs(
   const matching = cheapestMatching(
     costs.map((row, a) => row.map((cost, column) => cost + at(drift, a, column))),
   );
-  const result: { sure: Pair[]; doubt: Pair[] } = { sure: [], doubt: [] };
+  const result: Matched = { sure: [], doubt: [], followed: [] };
   for (const group of interchangeable(costs, matching)) {
     const columns = group.map((row) => matching[row] as number);
     const inGroup = group.map((row) =>
@@ -366,6 +367,8 @@ function changedPairs(
       return a && b ? [{ i: a.i, j: b.j, from: a.item, to: b.item }] : [];
     });
     result[sameNames(inGroup) ? 'sure' : 'doubt'].push(...pairs);
+    const isComplete = group.every((_, k) => ((inGroup[k] as Cell[])[k] as Cell).cost < UNRELATED);
+    if (isComplete) result.followed.push(...pairs);
   }
   return result;
 }
@@ -403,11 +406,9 @@ function itemChanges(
   const identical = identicalPairs(before, after);
   // 並び順で場所が決まる物は、数が同じなら位置ごとに比べる
   const byPlace = order === 'place';
-  const { sure, doubt } = byPlace
-    ? { sure: [], doubt: [] }
+  const { sure, doubt, followed } = byPlace
+    ? { sure: [], doubt: [], followed: [] }
     : changedPairs(names, before, after, identical);
-  // 決められない組も、書いた順にいちばん近い組み方で前後を見る。それでも入れ替わるなら、順番が変わっている
-  const followed = [...sure, ...doubt].filter(({ from, to }) => from.type === to.type);
   const moved = reordered([...identical, ...followed], order) ? [`${noun}の順番`] : [];
   if (before.length !== after.length) {
     const changed = Math.min(before.length, after.length) - identical.length;
