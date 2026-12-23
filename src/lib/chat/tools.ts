@@ -103,7 +103,7 @@ const LP_SCHEMA = {
       items: {
         type: 'object',
         description:
-          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
         properties: {
           type: {
             type: 'string',
@@ -119,11 +119,20 @@ const LP_SCHEMA = {
               'note',
               'divider',
               'share',
+              'faq',
             ],
           },
           text: { type: 'string' },
           size: { type: 'string', enum: ['small', 'medium', 'large'] },
           items: { type: 'array', items: { type: 'string' } },
+          questions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { question: { type: 'string' }, answer: { type: 'string' } },
+              required: ['question', 'answer'],
+            },
+          },
           file: { type: 'string' },
           width: { type: 'string', enum: ['small', 'medium', 'full'] },
           rounded: { type: 'boolean', description: '角を丸くするか' },

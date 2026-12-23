@@ -31,6 +31,8 @@ export function startLpEditor(editor) {
   );
   if (part === undefined) return;
   part.classList.add('editing-selected');
+  // よくある質問は、選んでいる間だけ答えも見せる（書き換えは設定欄で行う）
+  for (const item of part.querySelectorAll('.lp-faq > details')) item.open = true;
 
   // 文字を書き換えられる部品: 見出し・文・注意書き・開始ボタンはその要素、共有ボタンは中のボタン、箇条書きは各行
   const multiline = part.matches('p.lead, p.lp-note');

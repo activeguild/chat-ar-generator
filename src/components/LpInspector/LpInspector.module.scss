@@ -11,3 +11,16 @@
   color: $color-error;
   font-size: rem($font-size-sm);
 }
+
+.faq {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  align-items: flex-start;
+  padding-bottom: rem($spacing-md);
+  border-bottom: 1px solid $color-gray-200;
+
+  > div {
+    width: 100%;
+  }
+}

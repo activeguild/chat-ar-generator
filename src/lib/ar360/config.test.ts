@@ -1478,3 +1478,43 @@ describe('写真の文字（photo-caption.md）', () => {
     });
   });
 });
+
+describe('LP のよくある質問（lp-faq.md の R1）', () => {
+  const pair = (question = '質問', answer = '答え') => ({ question, answer });
+  const withFaq = (questions: unknown) => ({
+    ...valid,
+    lp: {
+      ...valid.lp,
+      blocks: [
+        { type: 'button', text: '始める' },
+        { type: 'faq', questions },
+      ],
+    },
+  });
+
+  it('1〜6 組、質問 1〜60 文字・答え 1〜200 文字（改行も）を通す', () => {
+    for (const questions of [
+      [pair()],
+      Array.from({ length: 6 }, () => pair('あ'.repeat(60), 'い'.repeat(200))),
+      [pair('質問', '一行目\n二行目')],
+    ]) {
+      const config = withFaq(questions);
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it.each([
+    [[], 'questions: 1 個以上にしてください'],
+    [Array.from({ length: 7 }, () => pair()), 'questions: 6 個以下にしてください'],
+    [[pair('')], 'questions.0.question: 1 文字以上にしてください'],
+    [[pair('あ'.repeat(61))], 'questions.0.question: 60 文字以下にしてください'],
+    [[pair(), pair('質問', '')], 'questions.1.answer: 1 文字以上にしてください'],
+    [[pair('質問', 'あ'.repeat(201))], 'questions.0.answer: 200 文字以下にしてください'],
+    [undefined, 'questions: 必須です'],
+  ])('%j は断る', (questions, error) => {
+    expect(parseAr360Config(withFaq(questions))).toEqual({
+      ok: false,
+      errors: [`lp.blocks.1.${error}`],
+    });
+  });
+});

@@ -292,6 +292,15 @@ describe('LP の部品', () => {
     // 区切り線は項目を持たない（決定 207）
     expect(newBlock('divider', uploads)).toEqual({ type: 'divider' });
     expect(newBlock('share', uploads)).toEqual({ type: 'share', text: '友だちに教える' });
+    expect(newBlock('faq', uploads)).toEqual({
+      type: 'faq',
+      questions: [
+        {
+          question: 'アプリは必要ですか？',
+          answer: 'いいえ。スマホのブラウザでそのまま体験できます',
+        },
+      ],
+    });
     const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
     // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
     expect(newBlock('image', small)).toEqual({

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
-import type { Lp, LpBlock } from '../../lib/ar360/config';
+import { type Lp, type LpBlock, MAX_FAQ } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { Button } from '../Button/Button';
 import {
   CheckField,
   ColorField,
@@ -276,6 +277,8 @@ function BlockFields({
           onChange={(text) => onChange({ ...block, text })}
         />
       );
+    case 'faq':
+      return <FaqFields block={block} errors={errors} onChange={onChange} />;
     case 'image':
       return (
         <>
@@ -343,4 +346,62 @@ function BlockFields({
     case 'divider':
       return <p className={styles.note}>区切り線には設定がありません</p>;
   }
+}
+
+type FaqBlock = Extract<LpBlock, { type: 'faq' }>;
+
+function FaqFields({
+  block,
+  errors,
+  onChange,
+}: {
+  block: FaqBlock;
+  errors: (key: string) => string[];
+  onChange: (block: FaqBlock) => void;
+}) {
+  const { questions } = block;
+  const set = (index: number, patch: Partial<FaqBlock['questions'][number]>) =>
+    onChange({
+      ...block,
+      questions: questions.map((q, i) => (i === index ? { ...q, ...patch } : q)),
+    });
+  return (
+    <>
+      {questions.map(({ question, answer }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
+        <div key={i} className={styles.faq}>
+          <TextField
+            label={`質問 ${i + 1}（60 文字まで）`}
+            value={question}
+            errors={errors(`questions.${i}.question`)}
+            onChange={(value) => set(i, { question: value })}
+          />
+          <TextField
+            label={`答え ${i + 1}（200 文字まで）`}
+            multiline
+            value={answer}
+            errors={errors(`questions.${i}.answer`)}
+            onChange={(value) => set(i, { answer: value })}
+          />
+          <Button
+            variant="secondary"
+            aria-label={`${i + 1} つ目の質問を消す`}
+            disabled={questions.length <= 1}
+            onClick={() => onChange({ ...block, questions: questions.filter((_, k) => k !== i) })}
+          >
+            消す
+          </Button>
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        disabled={questions.length >= MAX_FAQ}
+        onClick={() =>
+          onChange({ ...block, questions: [...questions, { question: '質問', answer: '答え' }] })
+        }
+      >
+        質問を足す
+      </Button>
+    </>
+  );
 }

@@ -115,6 +115,9 @@ const LpBackground = z.discriminatedUnion('type', [
 
 const Size = z.enum(['small', 'medium', 'large']);
 
+/** よくある質問の組の上限 */
+export const MAX_FAQ = 6;
+
 const LpBlock = z.discriminatedUnion('type', [
   z
     .object({
@@ -138,6 +141,20 @@ const LpBlock = z.discriminatedUnion('type', [
   z.object({ type: z.literal('divider') }).strict(),
   // ページの URL を送るボタン（docs/specs/lp-share-button.md）
   z.object({ type: z.literal('share'), text: z.string().min(1).max(20) }).strict(),
+  // よくある質問。押すと答えが開く（docs/specs/lp-faq.md）
+  z
+    .object({
+      type: z.literal('faq'),
+      questions: z
+        .array(
+          z
+            .object({ question: z.string().min(1).max(60), answer: z.string().min(1).max(200) })
+            .strict(),
+        )
+        .min(1)
+        .max(MAX_FAQ),
+    })
+    .strict(),
 ]);
 
 export type LpBlock = z.infer<typeof LpBlock>;
