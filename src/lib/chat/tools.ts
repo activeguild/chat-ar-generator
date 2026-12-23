@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   AMBIENT_AMOUNTS,
   AMBIENT_TYPES,
+  Color,
   ENTRANCES,
   LP_ENTRANCES,
   OBJECT_MOTIONS,
@@ -21,7 +22,7 @@ import {
   TAP_TYPES,
 } from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
-import type { Question, QuestionPart } from '../projects/types';
+import type { Question, QuestionOption, QuestionPart } from '../projects/types';
 import { skipOption } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
@@ -48,6 +49,27 @@ const OPTIONS_SCHEMA = {
     properties: { label: { type: 'string' }, value: { type: 'string' } },
     required: ['label', 'value'],
     additionalProperties: false,
+  },
+};
+
+const MAX_SAMPLE_COLORS = 5;
+const COLORS_DESCRIPTION = `配色を選ぶ質問だけに付ける、見本の色（#RRGGBB を 1〜${MAX_SAMPLE_COLORS} 色）。画面では選択肢の上に、書いた順に左から並ぶ。LP なら背景・文字・ボタンの順、置く物なら物の色を書く。まとめた質問では使えない`;
+
+/** 1 問の質問の選択肢。見本の色を付けられる（docs/specs/color-choice-samples.md） */
+const SAMPLED_OPTIONS_SCHEMA = {
+  ...OPTIONS_SCHEMA,
+  items: {
+    ...OPTIONS_SCHEMA.items,
+    properties: {
+      ...OPTIONS_SCHEMA.items.properties,
+      colors: {
+        type: 'array',
+        description: COLORS_DESCRIPTION,
+        items: color,
+        minItems: 1,
+        maxItems: MAX_SAMPLE_COLORS,
+      },
+    },
   },
 };
 
@@ -215,7 +237,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -266,7 +288,7 @@ export const TOOLS: BetaTool[] = [
       type: 'object',
       properties: {
         text: { type: 'string', description: '質問文（200 文字以内）' },
-        options: OPTIONS_SCHEMA,
+        options: SAMPLED_OPTIONS_SCHEMA,
         multiple: { type: 'boolean', description: '複数選択できるか' },
         allowText: { type: 'boolean', description: '自由記述欄を出すか' },
         image: {
@@ -619,13 +641,22 @@ export const TOOLS: BetaTool[] = [
 /** Claude Code の経路の set_image_tracking_config の入力（arType はサーバーが付ける） */
 export const ImageTrackingInput = ImageTrackingConfigSchema.omit({ arType: true });
 
-const OptionsInput = z
-  .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))
+const OptionInput = z.object({
+  label: z.string().min(1).max(40),
+  value: z.string().min(1).max(40),
+});
+const OptionsInput = z.array(OptionInput).max(8);
+const SampledOptionsInput = z
+  .array(
+    OptionInput.extend({
+      colors: z.array(Color).min(1).max(MAX_SAMPLE_COLORS).optional().describe(COLORS_DESCRIPTION),
+    }),
+  )
   .max(8);
 
 export const QuestionInput = z.object({
   text: z.string().min(1).max(200),
-  options: OptionsInput,
+  options: SampledOptionsInput,
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean().optional(),
@@ -649,6 +680,11 @@ export const QuestionInput = z.object({
 // 値が重なると、どれを選んだのか分からない（片方を押すと両方が選ばれ、先の選択肢の文が答えになる）
 const answerable = ({ options, allowText }: Pick<QuestionPart, 'options' | 'allowText'>) =>
   (options.length > 0 || allowText) && new Set(options.map((o) => o.value)).size === options.length;
+
+/** 見本の色が付いた質問の文に色コードがあるか。答えの吹き出しにも出るので、指示だけに頼らずに断る（docs/specs/color-choice-samples.md の R2） */
+const showsColorCode = (text: string, options: QuestionOption[]) =>
+  options.some((o) => o.colors !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => /#[0-9A-Fa-f]{6}/.test(t));
 
 /**
  * ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く）。
@@ -679,6 +715,6 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     const options = skip === null ? [] : [skip];
     return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
-  if (!answerable({ options, allowText })) return null;
+  if (!answerable({ options, allowText }) || showsColorCode(text, options)) return null;
   return { id, text, options, multiple, allowText, image: false };
 }
