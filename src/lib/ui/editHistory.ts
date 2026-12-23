@@ -17,6 +17,8 @@ export type EditHistory<S> = {
   future: Snapshot<S>[];
   /** 続けて直したらまとめる欄と、最後に直した時刻。まとめないときは null */
   last: { place: string; at: number } | null;
+  /** 戻した・やり直した回数。中央のページから届いた知らせが、それより前のページのものかを見分ける */
+  revision: number;
 };
 
 export type EditAction<S> =
@@ -102,14 +104,14 @@ export function changePlace(before: ArConfig, after: ArConfig): string | null {
 }
 
 export function startHistory<S>(config: ArConfig, selection: S): EditHistory<S> {
-  return { past: [], present: { config, selection }, future: [], last: null };
+  return { past: [], present: { config, selection }, future: [], last: null, revision: 0 };
 }
 
 export const canUndo = (history: EditHistory<unknown>) => history.past.length > 0;
 export const canRedo = (history: EditHistory<unknown>) => history.future.length > 0;
 
 function changed<S>(history: EditHistory<S>, config: ArConfig, at: number): EditHistory<S> {
-  const { past, present, last } = history;
+  const { past, present, last, revision } = history;
   const next = { config, selection: present.selection };
   if (sameConfig(config, present.config)) return { ...history, present: next };
   const place = changePlace(present.config, config);
@@ -117,14 +119,20 @@ function changed<S>(history: EditHistory<S>, config: ArConfig, at: number): Edit
   const steps = merge ? past : [...past, present].slice(-MAX_STEPS);
   // 続けて打って直す前の値に戻ったら、押しても何も起きない 1 回分になるので外す
   if (merge && sameConfig((steps[steps.length - 1] as Snapshot<S>).config, config)) {
-    return { past: steps.slice(0, -1), present: next, future: [], last: null };
+    return { past: steps.slice(0, -1), present: next, future: [], last: null, revision };
   }
-  return { past: steps, present: next, future: [], last: place === null ? null : { place, at } };
+  return {
+    past: steps,
+    present: next,
+    future: [],
+    last: place === null ? null : { place, at },
+    revision,
+  };
 }
 
 /** 編集画面の取り消しの履歴（docs/specs/editor-undo.md） */
 export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): EditHistory<S> {
-  const { past, present, future } = history;
+  const { past, present, future, revision } = history;
   switch (action.type) {
     case 'change':
       return changed(history, action.config, action.at);
@@ -138,12 +146,19 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
         present: before,
         future: [present, ...future],
         last: null,
+        revision: revision + 1,
       };
     }
     case 'redo': {
       const [after, ...rest] = future;
       if (after === undefined) return history;
-      return { past: [...past, present], present: after, future: rest, last: null };
+      return {
+        past: [...past, present],
+        present: after,
+        future: rest,
+        last: null,
+        revision: revision + 1,
+      };
     }
   }
 }

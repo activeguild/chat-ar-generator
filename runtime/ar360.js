@@ -555,7 +555,10 @@ export function startAr360(THREE, config) {
   // 編集画面へ、選んだ部品・動かしたオブジェクト・見ていた向きを知らせる
   function tellEditor(message) {
     // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
-    window.parent.postMessage({ source: 'ar360-editor', ...message }, window.origin);
+    window.parent.postMessage(
+      { source: 'ar360-editor', revision: config.editor.revision, ...message },
+      window.origin,
+    );
   }
   // ---------- 3D の基本 ----------
   const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });

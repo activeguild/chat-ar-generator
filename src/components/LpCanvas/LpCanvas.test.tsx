@@ -20,6 +20,7 @@ function Harness({ initial = editConfig }: { initial?: ArConfig }) {
   return (
     <LpCanvas
       projectId="p1"
+      revision={0}
       config={config}
       selected={selected}
       onSelect={setSelected}
@@ -52,7 +53,13 @@ describe('LpCanvas', () => {
     render(<Harness />);
     expect(frame()).toHaveClass('canvas');
     expect(srcDoc()).toContain('<base href="/ar/p1/">');
-    expect(shown().editor).toEqual({ mode: 'lp', view: null, selected: null, focus: false });
+    expect(shown().editor).toEqual({
+      mode: 'lp',
+      view: null,
+      selected: null,
+      focus: false,
+      revision: 0,
+    });
     expect(shown().lp).toEqual(editConfig.lp);
   });
 

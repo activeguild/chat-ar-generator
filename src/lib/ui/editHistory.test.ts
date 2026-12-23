@@ -209,6 +209,15 @@ describe('editHistory', () => {
     expect(run(added, undo).present.config).toBe(one);
   });
 
+  it('戻した・やり直した回数を数える（直した・選んだ・戻せる分が無いときは増えない）', () => {
+    const on = { ...editConfig, features: { ...editConfig.features, findGame: true } };
+    const changed = run(start(), undo, change(on, 0));
+    expect(changed.revision).toBe(0);
+    expect(run(changed, undo).revision).toBe(1);
+    expect(run(changed, undo, redo, redo).revision).toBe(2);
+    expect(run(changed, undo, change(on, 10)).revision).toBe(1);
+  });
+
   it('ON/OFF は続けて切り替えても 1 つずつ戻る', () => {
     const on = { ...editConfig, features: { ...editConfig.features, findGame: true } };
     const history = run(start(), change(on, 0), change(structuredClone(editConfig), 10));

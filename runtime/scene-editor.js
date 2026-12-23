@@ -1,6 +1,6 @@
 // チャット画面の「3D の編集」の中央の 3D ビュー（床のグリッドを外から見る）。生成ページには入れない。
 // チャット画面とは postMessage でやりとりする:
-//   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient } }
+//   受け取る: { source: 'ar360-editor-host', type: 'state', state: { objects, placements, selected, mode, ambient, revision } }
 //   送る:     { source: 'ar360-editor', type: 'ready' | 'select' | 'transform' | 'mode', ... }
 // 位置は体験する人が原点（X は右・Y は上・Z は手前が正）。高さ 0 が目の高さ。
 import * as THREE from 'three';
@@ -55,7 +55,10 @@ let state = JSON.parse(document.getElementById('editor-state').textContent);
 
 // srcdoc のページは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
 function tell(message) {
-  window.parent.postMessage({ source: 'ar360-editor', ...message }, window.origin);
+  window.parent.postMessage(
+    { source: 'ar360-editor', revision: state.revision, ...message },
+    window.origin,
+  );
 }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -366,16 +369,11 @@ function buildAmbient() {
 window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== window.origin) return;
   const data = event.data;
-  if (data?.source !== 'ar360-editor-host') return;
-  if (data.type === 'release') {
-    // ドラッグの途中で元に戻した。掴んでいた番号が別の物を指すこともあるので、離すまで何も動かさない
-    if (press !== null && press.index !== null) {
-      press = { x: Number.POSITIVE_INFINITY, y: 0, index: null, moved: false };
-    }
-    // 掴んでいた物・戻すのとほぼ同時に離した物を、設定の位置に描き直す
-    build();
+  if (data?.source !== 'ar360-editor-host' || data.type !== 'state') return;
+  // ドラッグの途中で元に戻した。掴んでいた番号が別の物を指すこともあるので、離すまで何も動かさない
+  if (press !== null && press.index !== null && data.state.revision !== state.revision) {
+    press = { x: Number.POSITIVE_INFINITY, y: 0, index: null, moved: false };
   }
-  if (data.type !== 'state') return;
   state = data.state;
   build();
   buildAmbient();

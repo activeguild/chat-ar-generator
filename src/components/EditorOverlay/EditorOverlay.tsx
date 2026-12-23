@@ -98,8 +98,8 @@ export function EditorOverlay({
     () => startHistory(config, NOTHING),
   );
   const draft = history.present.config;
+  const { revision } = history;
   const { block, scene, part } = history.present.selection;
-  const [, redraw] = useReducer((count: number) => count + 1, 0);
   const [asking, setAsking] = useState(false);
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
   // 待っている間に出す文（画像か、動画・声か）。待っていなければ null
@@ -141,10 +141,6 @@ export function EditorOverlay({
   const keepsFocus = useRef(false);
   /** 組み直す前から出ていて、これから消えるページ */
   const leaving = useRef<Document | null>(null);
-  /** 戻した後に届く、戻す前のページで直した知らせを捨てている間の、区切りの知らせの数 */
-  const dropping = useRef(0);
-  const shown = useRef(draft);
-  shown.current = draft;
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
   const change = useCallback((next: ArConfig) => {
     pageBefore.current = middlePage(columns.current);
@@ -162,13 +158,9 @@ export function EditorOverlay({
   const editable = wide && !uploading && !hidden;
   const step = (type: 'undo' | 'redo') => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
-    if (!editable) return false;
-    // 描く前の「動かした」と一緒に描くと、差し引き何も変わらず、3D ビューに動かした物が残る。先にそこまで描く
-    flushSync(redraw);
+    if (!editable) return;
     pageBefore.current = middlePage(columns.current);
-    const before = shown.current;
     flushSync(() => dispatch({ type }));
-    return shown.current !== before;
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
@@ -199,10 +191,10 @@ export function EditorOverlay({
     if (!last.focused) return;
     keepsFocus.current = true;
     (overlay.current as HTMLDivElement).focus();
-  }, [draft]);
+  }, [draft, revision]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
-  const latest = useRef({ onKey, step });
-  latest.current = { onKey, step };
+  const latest = useRef({ onKey, step, revision });
+  latest.current = { onKey, step, revision };
   useEffect(() => {
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
@@ -212,13 +204,7 @@ export function EditorOverlay({
       if (source === null || origin !== window.location.origin) return;
       const frame = columns.current?.querySelector('iframe');
       if (source === window && data?.source === 'editor-overlay') {
-        if (data.type === 'passed') dropping.current -= 1;
-        else if (latest.current.step(data.type)) {
-          // キーを押してから戻すまでに打った文字・離した物は、戻す前のページで直したものなので、戻した内容を上書きさせない。
-          // ここまでに送られた知らせの後ろに区切りを並べ、それが届くまで捨てる
-          dropping.current += 1;
-          window.postMessage({ source: 'editor-overlay', type: 'passed' }, window.location.origin);
-        }
+        latest.current.step(data.type);
         return;
       }
       if (source !== frame?.contentWindow) return;
@@ -231,10 +217,11 @@ export function EditorOverlay({
       if (document.activeElement === overlay.current) frame.focus();
     };
     window.addEventListener('keydown', onWindowKey, true);
+    // 戻す前のページで打った文字・離した物の知らせが後から届いても、戻した内容を上書きさせない。
     // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
     const onEarlyMessage = (event: MessageEvent) => {
-      if (dropping.current > 0 && event.source !== window && EDITS.includes(event.data?.type))
-        event.stopImmediatePropagation();
+      const { type, revision: seen } = event.data ?? {};
+      if (seen < latest.current.revision && EDITS.includes(type)) event.stopImmediatePropagation();
     };
     window.addEventListener('message', onEarlyMessage, true);
     window.addEventListener('message', onMessage);
@@ -357,6 +344,7 @@ export function EditorOverlay({
               <PartsView
                 projectId={projectId}
                 config={sceneIt}
+                revision={revision}
                 selection={part}
                 onSelect={setPart}
                 onChange={change}
@@ -365,6 +353,7 @@ export function EditorOverlay({
               <LpCanvas
                 projectId={projectId}
                 config={draft}
+                revision={revision}
                 selected={block}
                 onSelect={setBlock}
                 onChange={change}
@@ -373,6 +362,7 @@ export function EditorOverlay({
               <SceneView
                 projectId={projectId}
                 config={scene360.draft}
+                revision={revision}
                 selection={scene}
                 onSelect={setScene}
                 onChange={change}

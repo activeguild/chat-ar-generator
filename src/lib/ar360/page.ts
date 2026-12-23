@@ -182,6 +182,7 @@ export function editorState(editor: PageEditor) {
     view: editor.view,
     selected: editor.selected,
     focus: editor.focus ?? false,
+    revision: editor.revision,
   };
 }
 
@@ -209,6 +210,8 @@ export type PageEditor = {
   selected: number | null;
   /** LP: 選んだ部品の文字にすぐ入力できるようにする（キャンバスで押して選んだとき） */
   focus?: boolean;
+  /** 元に戻す・やり直すをした回数。ページから届く知らせに付け、戻す前のページで直した分を見分ける */
+  revision: number;
 };
 
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */

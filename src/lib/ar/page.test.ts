@@ -7,7 +7,7 @@ import { renderArPage } from './page';
 
 describe('renderArPage', () => {
   it('種類に合うページを組む', () => {
-    const editor = { base: '/ar/x/', mode: 'lp', view: null, selected: 0 } as const;
+    const editor = { base: '/ar/x/', mode: 'lp', view: null, selected: 0, revision: 0 } as const;
     expect(renderArPage(itConfig, editor)).toBe(renderImageTrackingPage(itConfig, editor));
     expect(renderArPage(editConfig)).toBe(renderAr360Page(editConfig));
   });

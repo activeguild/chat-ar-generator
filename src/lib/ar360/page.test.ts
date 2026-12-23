@@ -530,6 +530,7 @@ describe('renderAr360Page の編集用', () => {
     mode: 'scene' as const,
     view: { yaw: 30, pitch: -10 },
     selected: 1,
+    revision: 3,
   };
 
   it('ファイルを読む場所を base で指定し、編集の指定を設定に入れる', () => {
@@ -548,6 +549,7 @@ describe('renderAr360Page の編集用', () => {
       view: { yaw: 30, pitch: -10 },
       selected: 1,
       focus: false,
+      revision: 3,
     });
     const focused = parse(renderAr360Page(config, { ...editor, mode: 'lp', focus: true }));
     expect(JSON.parse(focused.getElementById('ar-config')?.textContent ?? '').editor.focus).toBe(

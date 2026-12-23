@@ -35,6 +35,7 @@ function Harness() {
   return (
     <PartsView
       projectId="p1"
+      revision={0}
       config={config}
       selection={selection}
       onSelect={setSelection}
@@ -76,6 +77,7 @@ describe('PartsView', () => {
       gizmo: 'translate',
       orbit: null,
       still: true,
+      revision: 0,
     });
     expect(page().parts).toEqual(start.parts);
   });
@@ -138,6 +140,7 @@ describe('PartsView', () => {
       gizmo: 'scale',
       orbit: { azimuth: 1, elevation: 0.5, distance: 3 },
       still: true,
+      revision: 0,
     });
     // 何も動いていなければ設定を変えない
     const before = latest;

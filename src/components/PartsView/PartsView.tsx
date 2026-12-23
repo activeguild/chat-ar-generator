@@ -9,6 +9,8 @@ import styles from './PartsView.module.scss';
 type Props = {
   projectId: string;
   config: ImageTrackingConfig;
+  /** 元に戻す・やり直すをした回数 */
+  revision: number;
   selection: PartsSelection | null;
   onSelect: (selection: PartsSelection | null) => void;
   onChange: (config: ImageTrackingConfig) => void;
@@ -33,7 +35,7 @@ const numbers = <K extends string>(data: Record<string, unknown>, keys: readonly
  * 画像トラッキングの 3D の編集画面の中央（R15・R19）。プレビューと同じ「机に置いたかざす画像」のページを、
  * 部品を選んで動かせる指定つきで出す。設定が変わったら組み直し、選択と操作の種類はページに送る
  */
-export function PartsView({ projectId, config, selection, onSelect, onChange }: Props) {
+export function PartsView({ projectId, config, revision, selection, onSelect, onChange }: Props) {
   const [mode, setMode] = useState<GizmoMode>('translate');
   // 「再生」を押したときの設定。設定が変わったら、止めて出すページに戻る
   const [replay, setReplay] = useState<{ json: string; count: number } | null>(null);
@@ -60,8 +62,9 @@ export function PartsView({ projectId, config, selection, onSelect, onChange }: 
         gizmo: modeRef.current,
         orbit: orbitRef.current,
         still: !playing,
+        revision,
       }),
-    [shownJson, playing, projectId],
+    [shownJson, revision, playing, projectId],
   );
 
   const postState = useCallback(() => {

@@ -11,11 +11,16 @@ const LIMITS = { x: [-1.5, 1.5], y: [-1.5, 1.5], z: [0, 1], size: [0.05, 2], til
 const clamp = (value, [min, max]) => Math.min(max, Math.max(min, value));
 
 // srcdoc のページは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
+let revision = 0;
 function tell(message) {
-  window.parent.postMessage({ source: 'image-tracking-editor', ...message }, window.origin);
+  window.parent.postMessage(
+    { source: 'image-tracking-editor', revision, ...message },
+    window.origin,
+  );
 }
 
 export function startPartsEditor({ THREE, editor, scene, camera, canvas, anchor, parts }) {
+  revision = editor.revision;
   let selected = editor.selected ?? null;
   let mode = editor.gizmo ?? 'translate';
 

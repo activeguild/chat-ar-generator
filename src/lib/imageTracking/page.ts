@@ -26,6 +26,8 @@ export type PartsEditor = {
   orbit: { azimuth: number; elevation: number; distance: number } | null;
   /** 部品を登場し終えた姿で止めて出す（false で登場から流す。R19） */
   still: boolean;
+  /** 元に戻す・やり直すをした回数。ページから届く知らせに付け、戻す前のページで直した分を見分ける */
+  revision: number;
 };
 
 function runtimeEditor(editor: PageEditor | PartsEditor) {

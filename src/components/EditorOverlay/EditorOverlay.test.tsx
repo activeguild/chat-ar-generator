@@ -60,7 +60,13 @@ describe('EditorOverlay', () => {
     expect(nav.parentElement).toHaveClass('side');
     expect(frame().title).toBe('LP のキャンバス');
     expect(frame().getAttribute('srcdoc')).toContain('<base href="/ar/p1/">');
-    expect(shown().editor).toEqual({ mode: 'lp', view: null, selected: null, focus: false });
+    expect(shown().editor).toEqual({
+      mode: 'lp',
+      view: null,
+      selected: null,
+      focus: false,
+      revision: 0,
+    });
     const look = screen.getByRole('group', { name: '全体の見た目' });
     expect(look.parentElement).toHaveClass('side');
     expect(look.parentElement).not.toBe(nav.parentElement);
@@ -404,7 +410,6 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const event = press(frame().contentWindow as Window, options);
     const sent = send.mock.calls as unknown[][];
-    // 届けた知らせから送られる分（区切り）も、続けて届ける
     for (const [data, origin] of sent) {
       expect(origin).toBe(window.location.origin);
       deliver(data);
@@ -658,38 +663,49 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     stubMatchMedia(true);
     const wait = clock();
     setup();
-    const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
-    const queue = () => {
-      send.mockClear();
-      press(frame().contentWindow as Window, CTRL_Z);
-      return (send.mock.calls[0] as unknown[])[0];
-    };
-    post({ type: 'select', index: 0 });
-    // 戻せる分が無い
-    deliver(queue());
-    expect(send).toHaveBeenCalledOnce();
-    post({ type: 'text', index: 0, text: '星' });
-    wait(2000);
-    post({ type: 'text', index: 0, text: '星空' });
     const text = () => screen.getByLabelText('文言（40 文字まで）');
-    expect(text()).toHaveValue('星空');
-    const key = queue();
-    deliver(key);
+    post({ type: 'select', index: 0, revision: 0 });
+    // 戻せる分が無い
+    pressInFrame(CTRL_Z);
+    expect(shown().editor.revision).toBe(0);
+    post({ type: 'text', index: 0, text: '星', revision: 0 });
+    wait(2000);
+    post({ type: 'text', index: 0, text: '星空', revision: 0 });
+    pressInFrame(CTRL_Z);
     expect(text()).toHaveValue('星');
-    // キーを押してから戻すまでに打った分
-    post({ type: 'text', index: 0, text: '星空へ' });
+    expect(shown().editor.revision).toBe(1);
+    // 新しいページが開くまで古いページに届いた分
+    post({ type: 'text', index: 0, text: '星空へ', revision: 0 });
+    post({ type: 'items', index: 2, items: ['x'], revision: 0 });
+    post({ type: 'reorder', from: 0, to: 1, revision: 0 });
     expect(text()).toHaveValue('星');
     expect(redo()).toBeEnabled();
-    // 選ぶ・開いたなどの知らせは捨てない
-    post({ type: 'select', index: 1 });
+    // 選んだ知らせは捨てない
+    post({ type: 'select', index: 1, revision: 0 });
     expect(screen.getByLabelText('文言（300 文字まで）')).toBeInTheDocument();
-    post({ type: 'select', index: 0 });
-    const [passed, origin] = send.mock.calls.at(-1) as unknown[];
-    expect(passed).toEqual({ source: 'editor-overlay', type: 'passed' });
-    expect(origin).toBe(window.location.origin);
-    deliver(passed);
-    post({ type: 'text', index: 0, text: '月' });
+    post({ type: 'select', index: 0, revision: 1 });
+    post({ type: 'text', index: 0, text: '月', revision: 1 });
     expect(text()).toHaveValue('月');
+  });
+
+  it('見せる設定が変わらない分を戻しても、中央を組み直す（離した物が動かした場所に残らない）', async () => {
+    stubMatchMedia(true);
+    const wait = clock();
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    await userEvent.selectOptions(screen.getByLabelText('周囲の演出'), 'snow');
+    const color = screen.getByLabelText('色 1');
+    wait(2000);
+    fireEvent.change(color, { target: { value: '#1' } });
+    wait(2000);
+    fireEvent.change(color, { target: { value: '#12' } });
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    const page = frame().srcdoc;
+    await userEvent.click(undo());
+    expect(color).toHaveValue('#1');
+    expect(frame().srcdoc).not.toBe(page);
+    post({ type: 'move', index: 0, azimuth: 90, height: 1, revision: 0 });
+    expect(redo()).toBeEnabled();
   });
 
   it('描く前の「動かした」を戻して元のページに戻っても、開くまでフォーカスを預かる', async () => {
@@ -697,7 +713,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     setup({ target: 'scene' });
     await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
     frame().focus();
-    const page = frame().srcdoc;
+    const { objects } = shown();
     const origin = window.location.origin;
     const move = { source: 'ar360-editor', type: 'move', index: 0, azimuth: 90, height: 1 };
     act(() => {
@@ -706,7 +722,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       const data = { source: 'editor-overlay', type: 'undo' };
       window.dispatchEvent(new MessageEvent('message', { data, source: window, origin }));
     });
-    expect(frame().srcdoc).toBe(page);
+    expect(shown().objects).toEqual(objects);
+    expect(shown().editor.revision).toBe(1);
     expect(screen.getByRole('dialog', { name: '3D の編集' })).toHaveFocus();
     nextPage();
     post({ type: 'opened' });
@@ -782,7 +799,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const azimuths = (sent.mock.calls as unknown[][])
       .map(([data]) => data as { state?: { placements: { azimuth: number }[] } })
       .flatMap(({ state }) => (state ? [state.placements[0]?.azimuth] : []));
-    expect(azimuths).toEqual([45, 0]);
+    expect(azimuths).toEqual([0]);
     expect(undo()).toBeDisabled();
   });
 
