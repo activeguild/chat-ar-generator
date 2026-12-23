@@ -267,6 +267,7 @@ function BlockFields({
         />
       );
     case 'button':
+    case 'share':
       return (
         <TextField
           label="文言（20 文字まで）"

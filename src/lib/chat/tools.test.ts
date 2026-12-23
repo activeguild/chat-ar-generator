@@ -587,7 +587,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -602,6 +602,7 @@ describe('TOOLS', () => {
                           'spacer',
                           'note',
                           'divider',
+                          'share',
                         ],
                       },
                       text: { type: 'string' },
@@ -1017,7 +1018,11 @@ describe('prompt の画像トラッキング', () => {
 describe('prompt の LP と画像', () => {
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン）を好きな順に並べて組みます',
+    );
+    // 共有ボタンを出す場面と、できないこと（lp-share-button.md の R6）
+    expect(SYSTEM_PROMPT).toContain(
+      'LP の共有ボタン（share）は、押すとスマホの共有シートが開き、AR ページの URL を友だちに送れる。口コミや SNS で広めたい体験・キャンペーン・お祝いのときに、開始ボタンの後に置く提案をしてよい（文言の例: 友だちに教える）。送り先のサービス（LINE・X など）を決めたボタンにすること・送る文を決めること・共有された数を数えることはできない',
     );
     expect(SYSTEM_PROMPT).toContain(
       'LP に画像・ロゴ・LP の背景の画像を使うときは、ask_user を image: true・purpose: "lp" で呼んで画像のアップロードのカードを出す',

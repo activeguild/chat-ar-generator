@@ -270,6 +270,7 @@ describe('LP の部品', () => {
     expect(newBlock('note', uploads)).toEqual({ type: 'note', text: '注意書き' });
     // 区切り線は項目を持たない（決定 207）
     expect(newBlock('divider', uploads)).toEqual({ type: 'divider' });
+    expect(newBlock('share', uploads)).toEqual({ type: 'share', text: '友だちに教える' });
     const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
     // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
     expect(newBlock('image', small)).toEqual({
@@ -887,6 +888,16 @@ describe('setBlockText / setBlockItems', () => {
       lp: { ...withList.lp, blocks: [{ type: 'divider' as const }] },
     };
     expect(setBlockText(withDivider, 0, 'x')).toBe(withDivider);
+  });
+
+  it('共有ボタンの文字を書き換える（lp-share-button.md の R5）', () => {
+    const withShare = {
+      ...withList,
+      lp: { ...withList.lp, blocks: [{ type: 'share' as const, text: '友だちに教える' }] },
+    };
+    expect(lp(setBlockText(withShare, 0, 'シェアする'))).toEqual([
+      { type: 'share', text: 'シェアする' },
+    ]);
   });
 
   it('箇条書きの行を書き換え、箇条書きでなければ同じ設定を返す', () => {

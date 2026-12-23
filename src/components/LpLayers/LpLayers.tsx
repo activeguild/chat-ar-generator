@@ -38,6 +38,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   spacer: '余白',
   note: '注意書き',
   divider: '区切り線',
+  share: '共有ボタン',
 };
 
 const NEW_TYPES: NewBlockType[] = [
@@ -50,6 +51,7 @@ const NEW_TYPES: NewBlockType[] = [
   'spacer',
   'note',
   'divider',
+  'share',
 ];
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */

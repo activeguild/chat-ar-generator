@@ -25,6 +25,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'shapes.js'), '// shapes');
   await writeFile(join(root, 'runtime', 'wake-lock.js'), '// wake-lock');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
+  await writeFile(join(root, 'runtime', 'lp-share.js'), '// lp share');
   await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
   await writeFile(join(root, 'runtime', 'image-tracking-editor.js'), '// parts editor');
   await writeFile(join(root, 'runtime', 'image-tracking.css'), '/* it css */');
@@ -49,6 +50,7 @@ describe('GET /editor/<ファイル>', () => {
       ['shapes.js', '// shapes'],
       ['wake-lock.js', '// wake-lock'],
       ['lp-editor.js', '// lp editor'],
+      ['lp-share.js', '// lp share'],
       ['image-tracking.js', '// image tracking'],
       ['image-tracking-editor.js', '// parts editor'],
       ['three.module.js', '// three'],

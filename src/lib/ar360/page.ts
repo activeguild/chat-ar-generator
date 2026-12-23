@@ -143,6 +143,8 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
       return `<p class="lp-note">${escapeHtml(block.text)}</p>`;
     case 'divider':
       return '<div class="lp-divider" role="separator"></div>';
+    case 'share':
+      return `<div class="lp-share"><button type="button" disabled>${escapeHtml(block.text)}</button><p role="status"></p></div>`;
   }
 }
 

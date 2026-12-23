@@ -135,6 +135,8 @@ const LpBlock = z.discriminatedUnion('type', [
   z.object({ type: z.literal('spacer'), size: Size }).strict(),
   z.object({ type: z.literal('note'), text: z.string().min(1).max(200) }).strict(),
   z.object({ type: z.literal('divider') }).strict(),
+  // ページの URL を送るボタン（docs/specs/lp-share-button.md）
+  z.object({ type: z.literal('share'), text: z.string().min(1).max(20) }).strict(),
 ]);
 
 export type LpBlock = z.infer<typeof LpBlock>;

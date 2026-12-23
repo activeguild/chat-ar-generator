@@ -3,7 +3,6 @@
 // 部品を押して選び、選んだ部品の文字はその場で書き換え、
 // 左のつまみをドラッグして並べ替える。変更はチャット画面に知らせるだけで、ページは組み直さない
 export function startLpEditor(editor) {
-  const $ = (id) => document.getElementById(id);
   // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る
   const tellEditor = (message) =>
     window.parent.postMessage(
@@ -15,7 +14,7 @@ export function startLpEditor(editor) {
   const index = editor.selected ?? -1;
   const part = parts[index];
   // 押せない状態のボタンはクリックが届かないので、押せるようにしておく（体験は始めない）
-  $('go').disabled = false;
+  for (const button of document.querySelectorAll('#go, .lp-share button')) button.disabled = false;
   document.addEventListener(
     'click',
     (e) => {
@@ -33,14 +32,14 @@ export function startLpEditor(editor) {
   if (part === undefined) return;
   part.classList.add('editing-selected');
 
-  // 文字を書き換えられる部品: 見出し・文・注意書き・開始ボタンはその要素、箇条書きは各行
+  // 文字を書き換えられる部品: 見出し・文・注意書き・開始ボタンはその要素、共有ボタンは中のボタン、箇条書きは各行
   const multiline = part.matches('p.lead, p.lp-note');
   const list = part.matches('ul.lp-list');
   const editable = part.matches('h1, h2, h3, p.lead, p.lp-note, #go')
     ? [part]
     : list
       ? Array.from(part.children)
-      : [];
+      : Array.from(part.querySelectorAll('.lp-share button'));
   for (const el of editable) {
     el.contentEditable = 'plaintext-only';
     el.spellcheck = false;
