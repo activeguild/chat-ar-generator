@@ -252,7 +252,7 @@ function sceneNote(choices: string[]): string {
 function shapeNote(choices: string[]): string {
   const shapes = choices.map(sampleShape).filter((shape) => shape !== undefined);
   if (shapes.length === 0) return '';
-  return `\n（選んだ見本の形の shape: ${shapes.join('、')}。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）`;
+  return `\n（選んだ見本の形の shape: ${shapes.join('、')}。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）`;
 }
 
 /** まとめた質問への回答を「見出し: 答え」の行にする。空欄は「お任せ」、全部空欄なら断る */

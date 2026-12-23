@@ -174,16 +174,30 @@ describe('buildQuestionMessages', () => {
     it('形の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
       const [create, update] = buildQuestionMessages({
         ...question,
-        options: [star, { label: 'だるま', value: 'shape-daruma', colors: ['#D7263D'] }, any],
+        options: [
+          star,
+          { label: 'だるま', value: 'shape-daruma', colors: ['#D7263D'] },
+          { label: '木', value: 'shape-tree' },
+          any,
+        ],
       });
       expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
       const { components } = (update as { updateComponents: { components: { id: string }[] } })
         .updateComponents;
-      expect(components.find((c) => c.id === 'choices')).toMatchObject({
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
         component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
         options: [
           { ...star, image: '/shapes/star.jpg' },
-          { label: 'だるま', image: '/shapes/daruma.jpg', colors: ['#D7263D'] },
+          {
+            label: 'だるま',
+            value: 'shape-daruma',
+            image: '/shapes/daruma.jpg',
+            colors: ['#D7263D'],
+          },
+          { label: '木', value: 'shape-tree' },
           any,
         ],
       });
@@ -295,8 +309,15 @@ describe('sampleAnswerNote', () => {
 
   it('選んだ見本の形の値を、Claude にだけ伝える文にする', () => {
     expect(sampleAnswerNote([], ['shape-star', 'any', 'shape-gift'])).toBe(
-      '\n（選んだ見本の形の shape: star、gift。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）',
+      '\n（選んだ見本の形の shape: star、gift。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）',
     );
+  });
+
+  it('形の値と色の両方があれば、どちらも伝える', () => {
+    const daruma = { label: 'だるま', value: 'shape-daruma', colors: ['#D7263D'] };
+    const note = sampleAnswerNote([daruma], ['shape-daruma']);
+    expect(note).toContain('形の shape: daruma。');
+    expect(note).toContain('「だるま」= #D7263D。');
   });
 
   it('見本の無い選択肢だけなら何も足さない', () => {
