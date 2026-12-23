@@ -22,12 +22,15 @@ export function markPublished(
 
 /**
  * その回の前（before）と比べた、変わった所（docs/specs/chat-change-summary.md）。比べる元が無ければ undefined。
- * 前の回が失敗していたら、その回で変わった分が before に入っていて「変わっていない」と誤って伝えるので、比べない
+ * 最後に書き出しを伝えた後に失敗した・断られた回があると、そこで変わった分が before に入っていて
+ * 「変わっていない」と誤って伝えるので、比べない（needsRetry は、サーバーが途中で止まった回）
  */
 export function publishedChanges(
-  before: Pick<ProjectData, 'config' | 'needsRetry'>,
+  before: Pick<ProjectData, 'config' | 'needsRetry' | 'timeline'>,
   after: ArConfig | null,
 ): string[] | undefined {
   if (before.config === null || after === null || before.needsRetry) return undefined;
+  const told = before.timeline.findLastIndex((item) => 'published' in item);
+  if (before.timeline.slice(told + 1).some((item) => item.kind === 'error')) return undefined;
   return changeSummary(before.config, after);
 }

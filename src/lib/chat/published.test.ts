@@ -82,14 +82,28 @@ describe('publishedChanges', () => {
   const after = { ...editConfig, title: '別' };
 
   it('回の前の設定と比べた、変わった所を返す', () => {
-    const before = { config: editConfig, needsRetry: false };
+    const before = { config: editConfig, needsRetry: false, timeline: [] };
     expect(publishedChanges(before, after)).toEqual(['タイトル']);
     expect(publishedChanges(before, structuredClone(editConfig))).toEqual([]);
   });
 
-  it('初めての書き出しと、前の回が失敗していたとき（比べる元が分からない）は無し', () => {
-    expect(publishedChanges({ config: null, needsRetry: false }, after)).toBeUndefined();
-    expect(publishedChanges({ config: editConfig, needsRetry: true }, after)).toBeUndefined();
-    expect(publishedChanges({ config: editConfig, needsRetry: false }, null)).toBeUndefined();
+  it('初めての書き出しと、前の回が途中で終わっていたとき（比べる元が分からない）は無し', () => {
+    const before = { config: editConfig, needsRetry: false, timeline: [] };
+    expect(publishedChanges({ ...before, config: null }, after)).toBeUndefined();
+    expect(publishedChanges({ ...before, needsRetry: true }, after)).toBeUndefined();
+    expect(publishedChanges(before, null)).toBeUndefined();
+  });
+
+  it('最後に書き出しを伝えた後に、失敗した・断られた回があれば無し。次に伝えた後はまた比べる', () => {
+    const before = { config: editConfig, needsRetry: false };
+    const done: TimelineItem = { kind: 'assistant', text: 'できました', published: true };
+    const refused: TimelineItem = { kind: 'error', text: '応えられませんでした' };
+    const talk: TimelineItem = { kind: 'assistant', text: 'はい' };
+    expect(publishedChanges({ ...before, timeline: [done, refused] }, after)).toBeUndefined();
+    expect(publishedChanges({ ...before, timeline: [done, refused, talk] }, after)).toBeUndefined();
+    expect(publishedChanges({ ...before, timeline: [refused, talk] }, after)).toBeUndefined();
+    expect(publishedChanges({ ...before, timeline: [refused, done, talk] }, after)).toEqual([
+      'タイトル',
+    ]);
   });
 });

@@ -172,6 +172,29 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(before, after)).toEqual([]);
   });
 
+  it('色の大文字・小文字と、項目の順番だけの違いは、変わったと数えない', () => {
+    const before: Ar360Config = {
+      ...sky({ water: DEFAULT_SEA }),
+      ui: { ...base.ui, photo: 'bottom', photoCaption: 'A' },
+      features: {
+        ...base.features,
+        ambient: { type: 'snow', colors: ['#ABCDEF'], amount: 'few' },
+      },
+    };
+    const lower: Ar360Config = JSON.parse(
+      JSON.stringify(before).replace(/#[0-9A-F]{6}/g, (c) => c.toLowerCase()),
+    );
+    expect(changeSummary(before, lower)).toEqual([]);
+    const reversed = Object.fromEntries(Object.entries(before.ui).reverse()) as typeof before.ui;
+    expect(changeSummary(before, { ...before, ui: reversed })).toEqual([]);
+  });
+
+  it('色でない文の大文字・小文字の違いは数える', () => {
+    expect(changeSummary({ ...base, title: 'Snow' }, { ...base, title: 'SNOW' })).toEqual([
+      'タイトル',
+    ]);
+  });
+
   it('6 つまで並べ、残りは件数にまとめる', () => {
     const six = {
       ...sky({ stars: 1, ground: '#000001' }),
@@ -236,6 +259,16 @@ describe('changeSummary（画像トラッキング）', () => {
   it('部品の種類が変わったら、ほかの項目は並べない', () => {
     const text = { type: 'text', text: 'あ', color: '#FFFFFF', ...place };
     expect(changeSummary(withPart(card), withPart(text))).toEqual(['部品の種類（1 個）']);
+  });
+
+  it('押したときの演出の「なし」を書き足しただけなら、変わったと数えない', () => {
+    const tap = (value: object) => ({
+      ...itConfig,
+      features: { ...itConfig.features, tap: value },
+    });
+    expect(changeSummary(itConfig, tap({ type: 'none' }) as ArConfig)).toEqual([]);
+    const stars = tap({ type: 'sparkle', colors: ['#FFFFFF'] }) as ArConfig;
+    expect(changeSummary(itConfig, stars)).toEqual(['押したときの演出']);
   });
 
   it('部品の数・待ち時間 0 の書き足し・かざす画像・花火・音', () => {

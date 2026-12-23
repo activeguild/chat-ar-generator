@@ -1,8 +1,7 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import type { Ar360Config } from '../ar360/config';
-import { withoutImplicitNone } from '../ar360/editing';
+import { type Ar360Config, HEX_COLOR } from '../ar360/config';
+import { stableJson, withoutImplicitNone } from '../ar360/editing';
 import type { ImageTrackingConfig } from '../imageTracking/config';
-import { differing } from './edit';
 
 type Fields = Record<string, unknown>;
 type Names = Record<string, string>;
@@ -99,6 +98,28 @@ const PART_NAMES: Names = {
   afterVideo: '出し方',
 };
 
+/** 見た目が同じ書き方をそろえる。色の大文字・小文字は区別しない */
+function plain(value: unknown): unknown {
+  if (typeof value === 'string') return HEX_COLOR.test(value) ? value.toUpperCase() : value;
+  if (Array.isArray(value)) return value.map(plain);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]));
+}
+
+function plainConfig(config: ArConfig): Fields {
+  const fields = plain(withoutImplicitNone(config)) as Fields;
+  // 画像トラッキングの演出は「なし」もオブジェクトで書く
+  const features = fields.features as { tap?: { type?: unknown } };
+  if (features.tap?.type !== 'none') return fields;
+  return { ...fields, features: { ...features, tap: undefined } };
+}
+
+/** 値の違う項目。片方にしか無い項目も数える */
+function differing(before: Fields, after: Fields): string[] {
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return keys.filter((key) => stableJson(before[key]) !== stableJson(after[key]));
+}
+
 /** 省いた項目に既定の値を入れてそろえる。場所は、並べ方の種類が同じときだけ比べる */
 function objectFields({ objects, layout }: Ar360Config, comparesPlace: boolean): Fields[] {
   // らせん・ばらばらは、省いた高さが 0 ではなく並べ方で決まる
@@ -173,29 +194,25 @@ function sectionChanges(names: Names, before: Fields, after: Fields): string[] {
  */
 export function changeSummary(before: ArConfig, after: ArConfig): string[] {
   if (isImageTracking(before) !== isImageTracking(after)) return ['AR の種類'];
-  const items = (): string[] => {
-    if (isImageTracking(before) || isImageTracking(after)) {
-      return itemChanges(
-        '部品',
-        PART_NAMES,
-        partFields(before as ImageTrackingConfig),
-        partFields(after as ImageTrackingConfig),
-      );
-    }
-    const comparesPlace = before.layout.type === after.layout.type;
-    return itemChanges(
-      '物',
-      OBJECT_NAMES,
-      objectFields(withoutImplicitNone(before) as Ar360Config, comparesPlace),
-      objectFields(withoutImplicitNone(after) as Ar360Config, comparesPlace),
-    );
-  };
-  const prev = withoutImplicitNone(before) as Fields;
-  const next = withoutImplicitNone(after) as Fields;
+  const prev = plainConfig(before);
+  const next = plainConfig(after);
   const changes = differing(prev, next).flatMap((key) => {
     // どちらも見た目には出ない（種類は上で見た。プリセットは設定の出発点の名前）
     if (key === 'arType' || key === 'preset') return [];
-    if (key === 'objects' || key === 'parts') return items();
+    if (key === 'parts') {
+      const [from, to] = [prev, next] as unknown as [ImageTrackingConfig, ImageTrackingConfig];
+      return itemChanges('部品', PART_NAMES, partFields(from), partFields(to));
+    }
+    if (key === 'objects') {
+      const [from, to] = [prev, next] as unknown as [Ar360Config, Ar360Config];
+      const comparesPlace = from.layout.type === to.layout.type;
+      return itemChanges(
+        '物',
+        OBJECT_NAMES,
+        objectFields(from, comparesPlace),
+        objectFields(to, comparesPlace),
+      );
+    }
     const section = SECTION_NAMES[key];
     if (section) return sectionChanges(section, prev[key] as Fields, next[key] as Fields);
     return [TOP_NAMES[key] ?? OTHER];
