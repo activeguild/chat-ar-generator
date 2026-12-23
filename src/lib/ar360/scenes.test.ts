@@ -60,24 +60,24 @@ describe('色で描く背景からの置き換え（scene-background.md の R5�
   const sea = { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' };
 
   it.each([
-    ['夜の街並み', { sky: night, skyline: city }, 'summer-festival-night'],
-    ['夜の海と街並み', { sky: night, skyline: city, water: sea }, 'summer-festival-night'],
+    ['夜の街並み', { sky: night, skyline: city }, 'city-night'],
+    ['夜の海と街並み', { sky: night, skyline: city, water: sea }, 'harbor-night'],
     ['昼の海と街並み', { sky: day, skyline: city, water: sea }, 'beach-day'],
     ['昼の海', { sky: day, water: sea }, 'beach-day'],
-    ['夜の海', { sky: night, water: sea }, 'beach-day'],
-    ['夜空', { sky: night }, 'magic-forest'],
+    ['夜の海', { sky: night, water: sea }, 'harbor-night'],
+    ['夜空', { sky: night }, 'starry-sky'],
     [
       '街並みなし・海なしの夜空',
       { sky: night, skyline: { type: 'none' }, water: { type: 'none' } },
-      'magic-forest',
+      'starry-sky',
     ],
     ['昼の雪原', { sky: day, ground: '#EEF4F8' }, 'snow-forest-dusk'],
     ['夜の雪原', { sky: night, ground: '#EEF4F8' }, 'snow-forest-dusk'],
-    ['昼の街並み', { sky: day, skyline: city }, 'above-clouds'],
-    ['昼の空', { sky: day, ground: '#8CBF6E' }, 'above-clouds'],
-    ['空の色が無い', {}, 'above-clouds'],
-    ['地面の色も無い', { ground: undefined }, 'above-clouds'],
-    ['空の色が読めない', { sky: { middle: 12 } }, 'above-clouds'],
+    ['昼の街並み', { sky: day, skyline: city }, 'city-plaza-day'],
+    ['昼の空', { sky: day, ground: '#8CBF6E' }, 'meadow-day'],
+    ['空の色が無い', {}, 'meadow-day'],
+    ['地面の色も無い', { ground: undefined }, 'meadow-day'],
+    ['空の色が読めない', { sky: { middle: 12 } }, 'meadow-day'],
   ])('%s', (_name, rest, scene) => {
     expect(nearestScene(procedural(rest))).toBe(scene);
   });
@@ -86,7 +86,7 @@ describe('色で描く背景からの置き換え（scene-background.md の R5�
     const config = { title: 'x', background: procedural({ sky: night }), objects: [1] };
     expect(upgradeBackground(config)).toEqual({
       title: 'x',
-      background: { type: 'scene', scene: 'magic-forest' },
+      background: { type: 'scene', scene: 'starry-sky' },
       objects: [1],
     });
   });

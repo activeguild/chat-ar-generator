@@ -430,14 +430,14 @@ describe('ChatScreen', () => {
   it('例から作った直後は、書き出しと吹き出しがあっても開始を 1 回だけ送り、その間もプレビューを出す', async () => {
     const fromExample = project({
       publishedVersion: 1,
-      timeline: [{ kind: 'user', text: '例「ふしぎな森の星さがし」から始めます' }],
+      timeline: [{ kind: 'user', text: '例「夜空の星さがし」から始めます' }],
       awaitingStart: true,
     });
     vi.mocked(fetchProject).mockResolvedValue(fromExample);
     const reply = deferred<ProjectView>();
     vi.mocked(sendMessage).mockReturnValue(reply.promise);
     render(<ChatScreen projectId="p1" />);
-    expect(await screen.findByText('例「ふしぎな森の星さがし」から始めます')).toBeInTheDocument();
+    expect(await screen.findByText('例「夜空の星さがし」から始めます')).toBeInTheDocument();
     expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=1');
     expect(await screen.findByText('考えています…')).toBeInTheDocument();
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', { kind: 'start' });
@@ -454,7 +454,7 @@ describe('ChatScreen', () => {
     vi.mocked(fetchProject).mockResolvedValue(
       project({
         publishedVersion: 1,
-        timeline: [{ kind: 'user', text: '例「ふしぎな森の星さがし」から始めます' }],
+        timeline: [{ kind: 'user', text: '例「夜空の星さがし」から始めます' }],
         awaitingStart: true,
         waiting: true,
       }),

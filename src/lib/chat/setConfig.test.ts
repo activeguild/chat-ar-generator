@@ -246,6 +246,9 @@ describe('setConfig（set_ar_config で選んだ景色。scene-background.md の
     const other = (await set(await replaced(), withScene('beach-day'))).text;
     expect(other).toContain('用意した景色の「昼の海辺」です');
     expect(other).not.toContain('替わりました');
+    // 印の無い版なので、カメラから始まる作りだったことも 1 回だけ伝える
+    expect(other).toContain('いまは 360 度背景から始まります');
+    expect((await set(record, renamed)).text).not.toContain('360 度背景から始まります');
   });
 });
 

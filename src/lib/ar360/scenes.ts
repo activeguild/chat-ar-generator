@@ -193,6 +193,66 @@ export const SCENES = [
     view: '天窓から光の入る石造りの大広間',
     use: '美術館・歴史・会社の歩み・式典・格調のある展示',
   },
+  {
+    id: 'starry-sky',
+    name: '星空の草原',
+    view: '天の川の見える満天の星空と、なだらかな草原、夜',
+    use: '夜空・宇宙・星さがし・七夕・癒やし・幻想的な雰囲気・屋外の夜の全般',
+  },
+  {
+    id: 'city-night',
+    name: '街の夜景',
+    view: 'ビルの明かりが続く街の夜景と広い夜空、屋上のような広い床',
+    use: '夜の催し・大人っぽい雰囲気・ビール・イルミネーション・都会',
+  },
+  {
+    id: 'harbor-night',
+    name: '港の夜景',
+    view: '海をはさんだ街の明かりと水面の反射、広い夜空',
+    use: '花火大会・港・船・夜の観光・記念日',
+  },
+  {
+    id: 'meadow-day',
+    name: '昼の草原',
+    view: '地平線まで続く芝生と遠くの木立、青空に白い雲、昼',
+    use: '晴れた屋外の全般・家族・ペット・スポーツ・健康・場面を選ばない用途',
+  },
+  {
+    id: 'beach-sunset',
+    name: '夕焼けの海辺',
+    view: '水平線に沈む夕日と砂浜、赤い空',
+    use: '夕焼け・海・旅行・記念日・感動的な雰囲気',
+  },
+  {
+    id: 'city-plaza-day',
+    name: '昼の街の広場',
+    view: '石畳の広場と街路樹、まわりにビル、青空、昼',
+    use: '街なかの催し・企業の案内・新しい施設・販促・日常の雰囲気',
+  },
+  {
+    id: 'shopping-street',
+    name: '商店街',
+    view: '日よけの付いた店が並ぶ通り、青空、昼',
+    use: '商店街・開店・セール・地域の催し・スタンプラリー',
+  },
+  {
+    id: 'amusement-park',
+    name: '夕暮れの遊園地',
+    view: '観覧車とメリーゴーラウンド、桃色と紫の夕焼け、明かり',
+    use: '遊園地・子ども・お祭り・楽しい雰囲気・家族のおでかけ',
+  },
+  {
+    id: 'classroom',
+    name: '教室',
+    view: '黒板と机のある明るい教室、昼',
+    use: '学校・授業・クイズ・卒業・文化祭・習い事',
+  },
+  {
+    id: 'stadium',
+    name: 'スタジアム',
+    view: '青い客席に囲まれた芝生のグラウンド、青空、昼',
+    use: 'スポーツ・応援・大会・運動会・優勝のお祝い',
+  },
 ] as const satisfies readonly SceneSpec[];
 
 export type SceneId = (typeof SCENES)[number]['id'];
@@ -243,11 +303,10 @@ const typeOf = (value: unknown) => (isObject(value) ? value.type : undefined);
 export function nearestScene(background: Record<string, unknown>): SceneId {
   const { sky, ground, water, skyline } = background;
   const dark = (brightness(isObject(sky) ? sky.middle : null) ?? 255) < 100;
-  if (typeOf(skyline) === 'city' && dark) return 'summer-festival-night';
-  if (typeOf(water) === 'sea') return 'beach-day';
+  if (typeOf(water) === 'sea') return dark ? 'harbor-night' : 'beach-day';
+  if (typeOf(skyline) === 'city') return dark ? 'city-night' : 'city-plaza-day';
   if ((brightness(ground) ?? 0) > 220) return 'snow-forest-dusk';
-  if (dark) return 'magic-forest';
-  return 'above-clouds';
+  return dark ? 'starry-sky' : 'meadow-day';
 }
 
 /** 保存してある設定の背景が、色で描く背景なら近い景色に置き換える。それ以外はそのまま返す */

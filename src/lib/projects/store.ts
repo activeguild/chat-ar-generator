@@ -174,6 +174,7 @@ const ProjectRecordSchema = z.object({
           label: z.string(),
           config: z.unknown(),
           sceneReplaced: z.literal(true).optional(),
+          startsOnScene: z.literal(true).optional(),
         })
         .transform((v) => upgradeVersion({ ...v, config: v.config })),
     )
@@ -244,7 +245,7 @@ export function createProjectStore(root: string) {
     const record = parsed.data as ProjectRecord;
     // 記録を始める前のプロジェクトでは、最後の発言が書き出しのきっかけとは限らないので、タイトルを出す
     const { config } = json as Pick<ProjectRecord, 'config'>;
-    const versions = recordVersion({ ...record, config, timeline: [] }, record.updatedAt);
+    const versions = recordVersion({ ...record, config, timeline: [] }, record.updatedAt, {});
     return { ...record, versions: versions.map(upgradeVersion) };
   }
 

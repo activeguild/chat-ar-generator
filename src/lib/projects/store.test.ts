@@ -381,7 +381,14 @@ describe('createProjectStore', () => {
       publishedVersion: 1,
       timeline: [{ kind: 'user', text: '夜の森' }],
     }));
-    const first = { version: 1, savedAt: '2026-12-23T01:00:00.000Z', label: '夜の森', config };
+    const startsOnScene = true;
+    const first = {
+      version: 1,
+      savedAt: '2026-12-23T01:00:00.000Z',
+      label: '夜の森',
+      config,
+      startsOnScene,
+    };
     expect(created.versions).toEqual([first]);
     vi.setSystemTime(new Date('2026-12-23T02:00:00.000Z'));
     const talked = await store.save({
@@ -396,6 +403,7 @@ describe('createProjectStore', () => {
       savedAt: '2026-12-23T02:00:00.000Z',
       label: 'ありがとう',
       config: edited,
+      startsOnScene,
     };
     expect(saved.versions).toEqual([first, second]);
     expect((await store.get(created.id))?.versions).toEqual([first, second]);
@@ -428,11 +436,8 @@ describe('createProjectStore', () => {
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
     const read = await store.get(p.id);
     const scene = (id: string) => ({ ...config, background: { type: 'scene', scene: id } });
-    expect(read?.config).toEqual(scene('magic-forest'));
-    expect(read?.versions.map((v) => v.config)).toEqual([
-      scene('above-clouds'),
-      scene('magic-forest'),
-    ]);
+    expect(read?.config).toEqual(scene('starry-sky'));
+    expect(read?.versions.map((v) => v.config)).toEqual([scene('meadow-day'), scene('starry-sky')]);
     expect(read?.versions.map((v) => v.sceneReplaced)).toEqual([true, true]);
     // 置き換えたことは、保存し直しても残る（次の書き出しで伝えるため）
     await store.save(read as ProjectRecord);
@@ -474,12 +479,12 @@ describe('createProjectStore', () => {
     await writeFile(join(root, 'data', 'projects', p.id, 'project.json'), JSON.stringify(old));
     // 最後の発言が書き出しのきっかけとは限らないので、タイトルを出す
     expect((await store.get(p.id))?.versions).toEqual([
-      { version: 5, savedAt: p.updatedAt, label: 'ふしぎな森の星さがし', config },
+      { version: 5, savedAt: p.updatedAt, label: '夜空の星さがし', config },
     ]);
     const read = (await store.get(p.id)) as ProjectRecord;
     const next = await store.save({ ...read, publishedVersion: 6 });
     expect(next.versions.map((v) => [v.version, v.label])).toEqual([
-      [5, 'ふしぎな森の星さがし'],
+      [5, '夜空の星さがし'],
       [6, 'ありがとう'],
     ]);
   });

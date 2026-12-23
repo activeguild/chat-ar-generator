@@ -661,6 +661,7 @@ describe('projectService', () => {
         config: { ...saved.config, background },
         versions: saved.versions.map((v: { config: object }) => ({
           ...v,
+          startsOnScene: undefined,
           config: { ...v.config, background },
         })),
       };
@@ -678,8 +679,10 @@ describe('projectService', () => {
         });
       await edit(2, 'あ');
       expect(lastSent()).toContain('近い景色の「昼の海辺」に替わりました');
+      expect(lastSent()).toContain('いまは 360 度背景から始まります');
       await edit(3, 'い');
       expect(lastSent()).not.toContain('替わりました');
+      expect(lastSent()).not.toContain('いまは 360 度背景から始まります');
       await service.restore(id, 1);
       expect(lastSent()).toContain('近い景色の「昼の海辺」に替わりました');
       await service.restore(id, 3);

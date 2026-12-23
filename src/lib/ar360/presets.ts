@@ -134,7 +134,7 @@ export const PRESETS: Preset[] = [
     },
     layout: 'front',
     ui: { ...NO_UI, sound: 'bottom' },
-    note: '花火が ON のときは、空をタップすると花火が上がるので、LP の文で「スマホを空に向けて、空をタップすると花火が上がる」と伝える（花火が OFF のときは LP の文で花火に触れない）。オブジェクトは 1〜3 個に抑え、背景は夜空の広い景色（summer-festival-night）を勧める',
+    note: '花火が ON のときは、空をタップすると花火が上がるので、LP の文で「スマホを空に向けて、空をタップすると花火が上がる」と伝える（花火が OFF のときは LP の文で花火に触れない）。オブジェクトは 1〜3 個に抑え、背景は夜空の広い景色（harbor-night・starry-sky・summer-festival-night）を勧める',
   },
 ];
 

@@ -247,7 +247,7 @@ describe('runTurn', () => {
     ]);
     // 書き出したのは Claude ではないので、書き出しの印（published）は付かない
     expect(result.timeline).toEqual([
-      { kind: 'user', text: '例「ふしぎな森の星さがし」から始めます' },
+      { kind: 'user', text: '例「夜空の星さがし」から始めます' },
       { kind: 'assistant', text: 'できています' },
     ]);
     expect(result.publishedVersion).toBe(1);

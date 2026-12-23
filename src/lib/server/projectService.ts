@@ -12,7 +12,7 @@ import {
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
-import { type EditTarget, replacedNotice } from '../chat/edit';
+import { type EditTarget, replacedNotice, startNotice } from '../chat/edit';
 import { configError } from '../chat/setConfig';
 import { awaitingStart, exampleBubble } from '../chat/start';
 import { imageInfo } from '../images/imageInfo';
@@ -38,7 +38,7 @@ import type {
   UploadPurpose,
 } from '../projects/types';
 import { MEDIA_LIMITS, MEDIA_MESSAGES, withinSeconds } from '../projects/uploadCheck';
-import { sceneReplaced, versionSummaries } from '../projects/versions';
+import { sceneReplaced, startsOnCamera, versionSummaries } from '../projects/versions';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -445,7 +445,9 @@ export function createProjectService(options: ServiceOptions) {
             before: record.config,
             config,
             version,
-            notice: replacedNotice(sceneReplaced(record), record.config, config),
+            notice:
+              replacedNotice(sceneReplaced(record), record.config, config) +
+              startNotice(startsOnCamera(record), record.config, config),
           },
         );
         return { ok: true, value: project };
@@ -483,7 +485,9 @@ export function createProjectService(options: ServiceOptions) {
               before: record.config,
               config,
               version,
-              notice: replacedNotice(saved.sceneReplaced === true, config, config),
+              notice:
+                replacedNotice(saved.sceneReplaced === true, config, config) +
+                startNotice(startsOnCamera(record), record.config, config),
             },
           );
           return { ok: true, value: project };

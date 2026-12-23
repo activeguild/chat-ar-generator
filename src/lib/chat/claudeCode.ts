@@ -30,7 +30,7 @@ import {
   restoreBubble,
   restoreMessage,
   unheardEdit,
-  unheardReplaced,
+  unheardUpgrade,
 } from './edit';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
@@ -181,13 +181,13 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
 
 /**
  * 失敗した送信を「再送」せずに別の発言を送ると、再送用の内容は置き換わる。そこに編集・戻した知らせがあれば伝え直す文
- * （再送には要らない。設定を丸ごと伝える知らせでは、背景が近い景色に替わったことだけを伝え直す）
+ * （再送には要らない。設定を丸ごと伝える知らせでは、作りが替わったこと（背景・体験の始まり）だけを伝え直す）
  */
 function lostEdit(record: ProjectRecord, input: TurnInput): string | null {
   if (!record.needsRetry || record.retryPrompt === null) return null;
   if (input.kind === 'retry') return null;
   if (input.kind === 'edit' || input.kind === 'restore') {
-    return unheardReplaced(record.retryPrompt, input.config) || null;
+    return unheardUpgrade(record.retryPrompt, input.config) || null;
   }
   return unheardEdit(record.retryPrompt, record.config, record.publishedVersion);
 }

@@ -48,10 +48,10 @@ describe('/api/projects', () => {
     expect(created.status).toBe(201);
     const { project } = await created.json();
     expect(project).toMatchObject({
-      title: 'ふしぎな森の星さがし',
+      title: '夜空の星さがし',
       publishedVersion: 1,
       config: exampleConfig('starHunt'),
-      timeline: [{ kind: 'user', text: '例「ふしぎな森の星さがし」から始めます' }],
+      timeline: [{ kind: 'user', text: '例「夜空の星さがし」から始めます' }],
       awaitingStart: true,
     });
     const { projects } = await (await GET()).json();

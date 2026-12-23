@@ -189,8 +189,8 @@ describe('ProjectList', () => {
     vi.mocked(createProject).mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ProjectList />);
     act(() => {
-      screen.getByRole('button', { name: /ふしぎな森の星さがし/ }).click();
-      screen.getByRole('button', { name: /ふしぎな森の星さがし/ }).click();
+      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
+      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
       screen.getByRole('button', { name: '新しい AR を作る' }).click();
     });
     expect(createProject).toHaveBeenCalledExactlyOnceWith('starHunt');

@@ -18,10 +18,10 @@ describe('ExamplePicker', () => {
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual([
-      'ふしぎな森の星さがしお店・イベントの回遊',
+      '夜空の星さがしお店・イベントの回遊',
       '開店のお祝い開店・周年・セール',
       '空飛ぶ水族館観光・子ども向けの体験',
-      '夏祭りの花火夏祭り・夜のイベント',
+      '港の花火大会夏祭り・夜のイベント',
       '雪のクリスマス冬の店頭・季節の企画',
       'わたしたちの歩み会社の紹介・周年・展示',
     ]);
@@ -37,13 +37,13 @@ describe('ExamplePicker', () => {
     fireEvent.error(images[0] as HTMLImageElement);
     expect(container.querySelectorAll('img')).toHaveLength(5);
     expect(container.querySelectorAll('.picture')).toHaveLength(6);
-    expect(screen.getByRole('button', { name: /ふしぎな森の星さがし/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /夜空の星さがし/ })).toBeEnabled();
   });
 
   it('押した例の id を渡す', async () => {
     const onPick = vi.fn();
     render(<ExamplePicker disabled={false} onPick={onPick} />);
-    await userEvent.click(screen.getByRole('button', { name: /夏祭りの花火/ }));
+    await userEvent.click(screen.getByRole('button', { name: /港の花火大会/ }));
     expect(onPick).toHaveBeenCalledExactlyOnceWith('harborFireworks');
   });
 

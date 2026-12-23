@@ -50,9 +50,9 @@ export const EXAMPLES: Example[] = [
     config: {
       arType: 'ar360',
       preset: 'treasureHunt',
-      title: 'ふしぎな森の星さがし',
-      description: 'ふしぎな森に隠れた 5 つの星を探す AR です',
-      background: { type: 'scene', scene: 'magic-forest' },
+      title: '夜空の星さがし',
+      description: 'まわりの夜空に隠れた 5 つの星を探す AR です',
+      background: { type: 'scene', scene: 'starry-sky' },
       objects: [
         {
           shape: 'star',
@@ -105,7 +105,7 @@ export const EXAMPLES: Example[] = [
         completion: {
           type: 'message',
           heading: 'ぜんぶ見つけた！',
-          text: 'ふしぎな森の星さがし、クリアです。遊んでくれてありがとう。',
+          text: '夜空の星さがし、クリアです。遊んでくれてありがとう。',
         },
       },
       lp: lp(
@@ -116,8 +116,8 @@ export const EXAMPLES: Example[] = [
           buttonTextColor: '#14213D',
         },
         [
-          { type: 'heading', text: 'ふしぎな森の星さがし', size: 'large' },
-          { type: 'text', text: 'まわりの森に、光る星が 5 つ隠れています。' },
+          { type: 'heading', text: '夜空の星さがし', size: 'large' },
+          { type: 'text', text: 'まわりの夜空に、光る星が 5 つ隠れています。' },
           { type: 'spacer', size: 'small' },
           { type: 'button', text: '探しに行く' },
           { type: 'spacer', size: 'small' },
@@ -309,9 +309,9 @@ export const EXAMPLES: Example[] = [
     config: {
       arType: 'ar360',
       preset: 'skyFireworks',
-      title: '夏祭りの花火',
+      title: '港の花火大会',
       description: '空をタップして花火を上げる AR です',
-      background: { type: 'scene', scene: 'summer-festival-night' },
+      background: { type: 'scene', scene: 'harbor-night' },
       objects: [
         {
           shape: 'star',
@@ -348,7 +348,7 @@ export const EXAMPLES: Example[] = [
           buttonTextColor: '#14213D',
         },
         [
-          { type: 'heading', text: '夏祭りの花火', size: 'large' },
+          { type: 'heading', text: '港の花火大会', size: 'large' },
           { type: 'text', text: 'スマホを空に向けて、空をタップすると花火が上がります。' },
           { type: 'spacer', size: 'small' },
           { type: 'button', text: '花火を上げる' },

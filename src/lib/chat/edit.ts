@@ -74,10 +74,24 @@ export function isEditMessage(text: string): boolean {
   return text.startsWith(EDIT_START) || text.startsWith(RESTORE_START);
 }
 
-/** 届かなかったかもしれない送信（lost）にあった replacedNotice の文。いまの設定に当てはまらなければ空文字 */
-export function unheardReplaced(lost: string, config: ArConfig | null): string {
-  const notice = config === null ? '' : replacedNotice(true, config, config);
-  return lost.includes(notice) ? notice : '';
+/**
+ * 前の書き出しはカメラの映像から始まっていた（onCamera）が、書き出し直すと 360 度背景から始まることを Claude に伝える文。
+ * 切り替えを出していない AR はカメラに替える手段も無くなるので、黙って変えない
+ */
+export function startNotice(onCamera: boolean, before: ArConfig | null, after: ArConfig): string {
+  if (!onCamera || before === null || isImageTracking(before) || isImageTracking(after)) return '';
+  const camera =
+    after.ui.viewToggle === 'none'
+      ? 'この AR は背景の切り替えを出していないので、カメラの映像（実際の景色）には替えられません。実際の景色に重ねたいなら背景の切り替えを出せること'
+      : 'カメラの映像（実際の景色）には、体験中の「カメラ」を押すと替わること';
+  return `前の書き出しは開始するとカメラの映像が出ましたが、いまは 360 度背景から始まります。そのことと、${camera}を、ユーザーに必ず伝えてください。`;
+}
+
+/** 届かなかったかもしれない送信（lost）にあった replacedNotice・startNotice の文。いまの設定に当てはまらないものは除く */
+export function unheardUpgrade(lost: string, config: ArConfig | null): string {
+  if (config === null) return '';
+  const notices = [replacedNotice(true, config, config), startNotice(true, config, config)];
+  return notices.filter((notice) => lost.includes(notice)).join('');
 }
 
 const UNHEARD_START = '（前の知らせが届いていないかもしれないので、もう一度伝えます。';
@@ -91,7 +105,7 @@ export function unheardEdit(lost: string, config: ArConfig | null, version: numb
     return null;
   return (
     `${UNHEARD_START}ユーザーは設定を手で直したか、前の内容に戻しました。書き出しは済んでいます（バージョン ${version}）。\n` +
-    `いまの設定:\n${JSON.stringify(config)}\n${unheardReplaced(lost, config)}これからはこの設定を元に変えてください）`
+    `いまの設定:\n${JSON.stringify(config)}\n${unheardUpgrade(lost, config)}これからはこの設定を元に変えてください）`
   );
 }
 

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { exampleConfig } from '../ar360/examples';
 import type { TimelineItem } from './types';
-import { MAX_VERSIONS, recordVersion, type SavedVersion, versionSummaries } from './versions';
+import {
+  MAX_VERSIONS,
+  recordVersion,
+  type SavedVersion,
+  startsOnCamera,
+  versionSummaries,
+} from './versions';
 
 const config = exampleConfig('starHunt');
 const at = '2026-12-23T01:00:00.000Z';
@@ -28,7 +34,7 @@ describe('recordVersion', () => {
     );
     expect(versions).toEqual([
       saved(1),
-      { version: 2, savedAt: at, label: 'もっと明るく', config },
+      { version: 2, savedAt: at, label: 'もっと明るく', config, startsOnScene: true },
     ]);
   });
 
@@ -39,7 +45,7 @@ describe('recordVersion', () => {
 
   it('きっかけの発言が無ければ、AR のタイトルにする', () => {
     const timeline: TimelineItem[] = [{ kind: 'assistant', text: 'こんにちは' }];
-    expect(recordVersion(record({ timeline }), at)[0]?.label).toBe('ふしぎな森の星さがし');
+    expect(recordVersion(record({ timeline }), at)[0]?.label).toBe('夜空の星さがし');
   });
 
   it('きっかけの発言は 1 行にまとめ、60 文字を超える分を省く', () => {
@@ -63,6 +69,19 @@ describe('recordVersion', () => {
     expect(full.map((v) => v.version)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     const over = recordVersion(record({ versions: full, publishedVersion: 21 }), at);
     expect(over.map((v) => v.version)).toEqual(Array.from({ length: 20 }, (_, i) => i + 2));
+  });
+});
+
+describe('startsOnCamera', () => {
+  it('いまの版に 360 度背景から始める印が無ければ、カメラから始まる前の作り', () => {
+    const old = recordVersion(record(), at, {});
+    expect(startsOnCamera({ publishedVersion: 1, versions: old })).toBe(true);
+    expect(startsOnCamera({ publishedVersion: 1, versions: recordVersion(record(), at) })).toBe(
+      false,
+    );
+    // まだ書き出していない・この送信で書き出し直した後
+    expect(startsOnCamera({ publishedVersion: 0, versions: [] })).toBe(false);
+    expect(startsOnCamera({ publishedVersion: 2, versions: old })).toBe(false);
   });
 });
 

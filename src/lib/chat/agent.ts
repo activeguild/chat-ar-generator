@@ -65,7 +65,7 @@ export type TurnInput =
       before: ArConfig | null;
       config: ArConfig;
       version: number;
-      /** 一緒に Claude に伝えること（replacedNotice） */
+      /** 一緒に Claude に伝えること（replacedNotice・startNotice） */
       notice?: string;
     }
   /** 前の内容（from の版）に戻した。設定は書き出し済みで、version は新しい版。before は戻す前の設定 */
@@ -75,7 +75,7 @@ export type TurnInput =
       before: ArConfig | null;
       config: ArConfig;
       version: number;
-      /** 一緒に Claude に伝えること（replacedNotice） */
+      /** 一緒に Claude に伝えること（replacedNotice・startNotice） */
       notice?: string;
     }
   | { kind: 'retry' };
