@@ -142,17 +142,17 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
     vi.unstubAllGlobals();
   });
 
-  it('QR コードの処理を読めなければ、理由を残して何も出さない', async () => {
+  it('QR コードの処理を読めなければ、理由を残して見せない（開始ボタンが動かないよう、場所は残す）', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const failed = new TypeError('Failed to fetch dynamically imported module');
     load.mockRejectedValue(failed);
     await expect(startOpenOnPhone(new URL(url), load)).resolves.toBeUndefined();
     expect(warn.mock.calls).toEqual([[failed]]);
-    expect(card()).toBeNull();
-    expect(document.querySelector('.intro')?.children).toHaveLength(2);
+    expect(card()?.classList.contains('lp-phone-ready')).toBe(false);
+    expect(card()?.querySelector('svg')).toBeNull();
   });
 
-  it('QR コードを計算できなければ、理由を残して枠も出さない', async () => {
+  it('QR コードを計算できなければ、理由を残して見せない', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const failed = new Error('The amount of data is too big');
     load.mockResolvedValue({
@@ -164,6 +164,7 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
     });
     await startOpenOnPhone(new URL(url), load);
     expect(warn.mock.calls).toEqual([[failed]]);
-    expect(card()).toBeNull();
+    expect(card()?.classList.contains('lp-phone-ready')).toBe(false);
+    expect(card()?.querySelector('svg')).toBeNull();
   });
 });

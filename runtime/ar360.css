@@ -540,6 +540,8 @@ body.pano video {
   border-radius: 14px;
   background: var(--paper);
   color: var(--ink);
+  /* Windows のハイコントラストでも、QR コードを白地に黒のまま出す */
+  forced-color-adjust: none;
   text-align: left;
   box-shadow: 0 6px 20px rgba(20, 33, 61, 0.25);
 }

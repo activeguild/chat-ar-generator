@@ -76,8 +76,8 @@ export async function startOpenOnPhone(
     qr.append(drawQr(modules));
     card.classList.add('lp-phone-ready');
   } catch (err) {
-    // 無くても体験はできるので、LP はそのまま使えるようにする
+    // 無くても体験はできるので、LP はそのまま使えるようにする。枠を消すと、押せるようになった開始ボタンが動くので、
+    // 見えないまま残す
     console.warn(err);
-    card.remove();
   }
 }
