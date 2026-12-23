@@ -547,6 +547,24 @@ describe('PartsInspector', () => {
     ).toBeInTheDocument();
   });
 
+  it('配色: 押すと 3D の形とタップの演出の色がまとめて変わる（editor-palette.md の R7）', async () => {
+    const shape = { type: 'shape', shape: 'box', color: '#000000', spin: true, ...at } as const;
+    const base = withParts(shape, shape);
+    const tap = { type: 'sparkle' as const, colors: ['#000000'] };
+    render(
+      <Harness
+        initial={{ ...base, features: { ...base.features, tap } }}
+        selection={{ kind: 'section', section: 'colors' }}
+      />,
+    );
+    expect(screen.getByRole('group', { name: '配色' })).toBeInTheDocument();
+    const christmas = screen.getByRole('button', { name: 'クリスマス' });
+    await userEvent.click(christmas);
+    expect([part(0).color, part(1).color]).toEqual(['#C81E3A', '#1E8E3E']);
+    expect(latest.features.tap).toEqual({ type: 'sparkle', colors: ['#C81E3A'] });
+    expect(christmas).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('かざす画像: PC の画面に出すかを変えられ、画像の名前は変わらない（lp-target-on-pc.md の R8）', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'target' }} />);
     const check = screen.getByLabelText('PC で開いた人に、かざす画像を画面に出す');

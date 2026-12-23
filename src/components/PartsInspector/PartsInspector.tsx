@@ -26,6 +26,7 @@ import {
 } from '../EditFields/EditFields';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
+import { PalettePicker } from '../PalettePicker/PalettePicker';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
 import { SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import { AmbientFields } from '../SceneInspector/SceneInspector';
@@ -114,6 +115,13 @@ export function PartsInspector({
         onUpload={onUpload}
         onUploadMedia={onUploadMedia}
       />
+    );
+  }
+  if (selection.section === 'colors') {
+    return (
+      <FieldGroup title="配色">
+        <PalettePicker config={config} onChange={onChange} />
+      </FieldGroup>
     );
   }
   if (selection.section === 'features') {
