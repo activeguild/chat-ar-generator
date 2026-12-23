@@ -1,0 +1,90 @@
+@use "../../styles/variables" as *;
+
+.box {
+  margin-top: rem($spacing-md);
+  padding-top: rem($spacing-md);
+  border-top: 1px solid $color-gray-200;
+}
+
+.title {
+  margin: 0;
+  font-size: rem($font-size-base);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  margin: rem($spacing-sm) 0 rem($spacing-xs);
+  font-size: rem($font-size-sm);
+  font-weight: $font-weight-bold;
+}
+
+.input {
+  min-width: 0;
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font: inherit;
+
+  &[aria-invalid="true"] {
+    border-color: $color-error;
+  }
+}
+
+.create {
+  align-self: flex-start;
+  margin-top: rem($spacing-md);
+}
+
+.error {
+  margin: rem($spacing-xs) 0 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-md);
+  align-items: center;
+  margin-top: rem($spacing-md);
+}
+
+.poster {
+  flex-shrink: 0;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid $color-gray-200;
+}
+
+.resultText {
+  display: flex;
+  flex: 1 1 rem(200px);
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.save {
+  padding: rem($spacing-xs) rem($spacing-md);
+  border: 1px solid $color-primary;
+  border-radius: rem($radius-card);
+  color: $color-primary;
+  font-weight: $font-weight-bold;
+  text-decoration: none;
+
+  &:hover {
+    background: $color-primary;
+    color: $color-white;
+  }
+}

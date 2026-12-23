@@ -34,6 +34,7 @@ import type {
   UploadedMedia,
 } from '../../lib/projects/types';
 import { clientUploadError } from '../../lib/projects/uploadCheck';
+import { posterStyle } from '../../lib/publish/printPoster';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { Mascot } from '../Mascot/Mascot';
@@ -625,6 +626,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               projectId={project.id}
               version={project.publishedVersion}
               share={share}
+              poster={config === null ? undefined : posterStyle(config)}
               onEdit={
                 config !== null
                   ? (target) => openEditor(target, publishedVersion, config)

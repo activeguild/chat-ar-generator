@@ -1855,6 +1855,20 @@ describe('ChatScreen', () => {
       await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
     }
 
+    it('印刷用のポスターの見出しに、AR のタイトルを入れる', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(published);
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByText('印刷用の QR コードを作る'));
+      await userEvent.type(
+        screen.getByRole('textbox', { name: '置いた先の URL' }),
+        'https://example.com/{Enter}',
+      );
+      const { title } = editConfig;
+      expect(await screen.findByRole('textbox', { name: '見出し（40 文字まで）' })).toHaveValue(
+        title,
+      );
+    });
+
     it('鉛筆で開き、確定すると編集画面を隠して返答を待ち、終われば閉じて会話と版を出す', async () => {
       const reply = deferred<ProjectView>();
       vi.mocked(confirmEdit).mockReturnValue(reply.promise);

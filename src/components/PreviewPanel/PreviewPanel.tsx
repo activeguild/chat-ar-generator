@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
+import type { PosterStyle } from '../../lib/publish/printPoster';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { PrintQr } from '../PrintQr/PrintQr';
 import styles from './PreviewPanel.module.scss';
@@ -11,6 +12,8 @@ type Props = {
   /** 書き出した回数。0 ならまだページが無い。変わるとプレビューを読み直す */
   version: number;
   share: ShareInfo | null;
+  /** 印刷用のポスターの見た目。渡さなければポスターを作る欄を出さない */
+  poster?: PosterStyle;
   /** 鉛筆のボタンで編集画面を開く。渡さなければ鉛筆を出さない */
   onEdit?: (target: EditTarget) => void;
   /** 鉛筆を押せない（返答待ち・続けられないプロジェクト） */
@@ -47,6 +50,7 @@ export function PreviewPanel({
   projectId,
   version,
   share,
+  poster,
   onEdit,
   editDisabled = false,
   history,
@@ -186,7 +190,7 @@ export function PreviewPanel({
         </div>
       )}
       {version > 0 && history}
-      {version > 0 && <PrintQr projectId={projectId} />}
+      {version > 0 && <PrintQr projectId={projectId} poster={poster} />}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
       )}
