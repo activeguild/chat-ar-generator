@@ -46,6 +46,12 @@ function howToText(config: Ar360Config): string {
 type Ui = Ar360Config['ui'];
 type Slot = 'top' | 'bottom';
 
+// センサー・カメラが使えないときの案内（R14）と、カメラをもう一度試すボタン（docs/specs/ar360-camera-retry.md）
+const GUIDE = [
+  '<div class="note" id="note" role="status"></div>',
+  '<button id="camRetry" type="button" hidden>カメラをもう一度試す</button>',
+];
+
 // 上・下それぞれの中での並び順（設定では場所だけを選ぶ）
 function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
@@ -244,7 +250,7 @@ ${base}<title>${escapeHtml(config.title)}</title>
 <div class="hud hud-top">
 ${indent(uiParts(config, 'top'))}</div>
 <div class="hud hud-bottom">
-${indent(['<div class="note" id="note" role="status"></div>', ...uiParts(config, 'bottom')])}</div>
+${indent([...GUIDE, ...uiParts(config, 'bottom')])}</div>
 
 <div id="reticle" aria-hidden="true"${config.ui.reticle ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
