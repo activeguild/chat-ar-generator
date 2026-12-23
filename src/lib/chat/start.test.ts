@@ -148,7 +148,11 @@ describe('前に作った AR を元に始めたときの文', () => {
     expect(text).toContain('1. 新しい AR ができていることと、元の AR から変わった所を短く伝え');
     expect(text).not.toContain('同じ内容');
     // この文は会話に残り、後から編集の知らせが続くことがある。替わった所を、直した後も正しいこととして伝えさせない
-    expect(text).toContain('このあとユーザーが直した所は、直した後の設定が正しいので伝えない');
+    for (const publishedVersion of [1, 2]) {
+      expect(startMessage({ ...record, publishedVersion })).toContain(
+        '写した後にユーザーが直した所は、この文より前に直していても後に直しても、直した後の設定が正しいので伝えない',
+      );
+    }
     // 画像を送った知らせは、替わった所として伝えない
     const uploaded = [...fromCopy, { kind: 'notice' as const, text: '画像を送りました' }];
     expect(startMessage({ ...record, timeline: uploaded })).toBe(copyMessage(config, 1));

@@ -66,7 +66,7 @@ export function copyMessage(config: ArConfig, version: number, notice = ''): str
   const ready =
     notice === ''
       ? '新しい AR ができていることを 1 文で伝え'
-      : '新しい AR ができていることと、元の AR から変わった所を短く伝え（このあとユーザーが直した所は、直した後の設定が正しいので伝えない）';
+      : '新しい AR ができていることと、元の AR から変わった所を短く伝え（写した後にユーザーが直した所は、この文より前に直していても後に直しても、直した後の設定が正しいので伝えない）';
   return (
     `${begin}前の AR はそのまま残っています。前の AR の設定と素材を写し、書き出しは済んでいて（バージョン ${version}）、ユーザーの画面のプレビューに出ています。\n` +
     `いまの設定:\n${JSON.stringify(config)}\n` +
