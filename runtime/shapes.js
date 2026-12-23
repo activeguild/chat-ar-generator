@@ -952,7 +952,7 @@ function snowFront(ball, x, y) {
 
 /** 雪玉の前に半分埋めた、丸い炭 */
 function coalDot(T, ball, x, y, r) {
-  return new T.SphereGeometry(r, 16, 12).translate(x, y, snowFront(ball, x, y));
+  return new T.SphereGeometry(r, 14, 10).translate(x, y, snowFront(ball, x, y));
 }
 
 /** マフラーの垂れた端の、bottom から top までの部分。体の丸みに沿わせる */

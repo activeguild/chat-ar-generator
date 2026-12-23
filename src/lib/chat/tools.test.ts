@@ -381,7 +381,7 @@ describe('TOOLS', () => {
     expect(ar360).toContain('クリスマスを過ぎた 1〜2 月にも使える');
     for (const guide of [ar360, imageTracking]) {
       expect(guide).toContain('color は帽子とマフラーの色で、雪はいつも白い');
-      expect(guide).toContain('赤（#D7263D）・紺（#1F3A6B）・緑（#1E8E3E）が合う');
+      expect(guide).toContain('赤（#D7263D）・紺（#1F3A6B）・緑（#17723A）が合う');
       expect(guide).toContain('新しく置く雪だるまは spin を false にする');
       expect(guide).toContain('溶ける・手を振るなどの動きは無い');
     }

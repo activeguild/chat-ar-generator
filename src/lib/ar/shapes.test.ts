@@ -1349,6 +1349,7 @@ describe('snowmanGeometry と addAccents の部分（snowman-shape.md の R2〜R
   it.each([
     ['#D7263D', 'ffffff'],
     ['#1F3A6B', 'ffffff'],
+    ['#17723A', 'ffffff'],
     ['#000000', 'ffffff'],
     ['#FFFFFF', '1f2a5a'],
     ['#F4D35E', '1f2a5a'],
