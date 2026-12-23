@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるまを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -929,8 +929,149 @@ export function treasureChestGeometry(T, height, bottom) {
   return chest;
 }
 
+// 雪だるまの寸法。高さ 1・底 -0.5 で作り、後で伸び縮みさせる
+const SNOWMAN_BOTTOM = -0.5;
+const SNOW_BODY = { y: -0.25, r: 0.3 };
+const SNOW_HEAD = { y: 0.13, r: 0.2 };
+const SCARF = { y: -0.01, ring: 0.165, tube: 0.045 };
+const SCARF_TAIL = { x: 0.1, w: 0.085, top: -0.02, bottom: -0.215, lift: 0.02 };
+const HAT = { brim: 0.205, brimBottom: 0.262, brimTop: 0.288, r: 0.135, top: 0.5 };
+const TWIG = 0.014; // 腕の枝の太さ（半径）
+const STRIPE_LIFT = 0.004; // 帯としまの、帽子・マフラーの面からの浮き
+// 白い帯としま。帽子が白・黄など明るいときは紺
+const SCARF_STRIPE_COLORS = [0xffffff, 0x1f2a5a];
+const SNOW_COLORS = [0xffffff];
+const COAL_COLORS = [0x1a1a1a];
+const CARROT_COLORS = [0xff7a1a];
+const TWIG_COLORS = [0x6b4226];
+
+/** 雪玉の前の面の、(x, y) での奥行き */
+function snowFront(ball, x, y) {
+  return Math.sqrt(ball.r ** 2 - x ** 2 - (y - ball.y) ** 2);
+}
+
+/** 雪玉の前に半分埋めた、丸い炭 */
+function coalDot(T, ball, x, y, r) {
+  return new T.SphereGeometry(r, 16, 12).translate(x, y, snowFront(ball, x, y));
+}
+
+/** マフラーの垂れた端の、bottom から top までの部分。体の丸みに沿わせる */
+function scarfTail(T, bottom, top, grow = 0) {
+  const depth = 0.03 + grow * 2;
+  const tail = new T.BoxGeometry(SCARF_TAIL.w + grow * 2, top - bottom, depth, 4, 8, 1);
+  tail.translate(SCARF_TAIL.x, (top + bottom) / 2, 0);
+  const points = tail.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    const front = snowFront(SNOW_BODY, points.getX(i), points.getY(i));
+    points.setZ(i, points.getZ(i) + front + SCARF_TAIL.lift - 0.015);
+  }
+  tail.computeVertexNormals();
+  return tail;
+}
+
+/** from から to への枝。先を細くする */
+function twig(T, from, to, r) {
+  const [a, b] = [new T.Vector3(...from), new T.Vector3(...to)];
+  const along = b.clone().sub(a);
+  const turn = new T.Quaternion().setFromUnitVectors(
+    new T.Vector3(0, 1, 0),
+    along.clone().normalize(),
+  );
+  return new T.CylinderGeometry(r * 0.75, r, along.length(), 8)
+    .applyQuaternion(turn)
+    .translate(...a.add(b).divideScalar(2).toArray());
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石）を足し、足した mesh の一覧を返す。
+ * 帽子とマフラーの付いた雪だるま（docs/specs/snowman-shape.md）。前（顔）は +Z。返すのは帽子とマフラーで、
+ * 雪・顔・腕は userData.trims に入れ、addAccents が足す。帽子の上までの全体の高さを height、底を y = bottom にする
+ */
+export function snowmanGeometry(T, height, bottom) {
+  const wear = mergeGeometries(T, [
+    new T.CylinderGeometry(HAT.brim, HAT.brim, HAT.brimTop - HAT.brimBottom, 48).translate(
+      0,
+      (HAT.brimTop + HAT.brimBottom) / 2,
+      0,
+    ),
+    // 筒の底は、つばの中に沈める（つばの上の面と重なると、ちらついて見える）
+    new T.CylinderGeometry(HAT.r, HAT.r, HAT.top - HAT.brimTop + 0.01, 48).translate(
+      0,
+      (HAT.top + HAT.brimTop - 0.01) / 2,
+      0,
+    ),
+    new T.TorusGeometry(SCARF.ring, SCARF.tube, 14, 56)
+      .rotateX(Math.PI / 2)
+      .translate(0, SCARF.y, 0),
+    scarfTail(T, SCARF_TAIL.bottom, SCARF_TAIL.top),
+  ]);
+  const scarfStripe = (degrees) => {
+    const arc = (12 * Math.PI) / 180;
+    // 輪は +X から始まるので、しまの真ん中が前（+Z）から degrees の所に来るように回す
+    return new T.TorusGeometry(SCARF.ring, SCARF.tube + STRIPE_LIFT, 14, 4, arc)
+      .rotateX(Math.PI / 2)
+      .rotateY((degrees * Math.PI) / 180 - Math.PI / 2 + arc / 2)
+      .translate(0, SCARF.y, 0);
+  };
+  const stripes = mergeGeometries(T, [
+    new T.CylinderGeometry(HAT.r + STRIPE_LIFT * 2, HAT.r + STRIPE_LIFT * 2, 0.065, 48).translate(
+      0,
+      HAT.brimTop + 0.0275,
+      0,
+    ),
+    scarfTail(T, -0.195, -0.165, STRIPE_LIFT),
+    scarfTail(T, -0.14, -0.12, STRIPE_LIFT),
+    ...[-145, -100, -55, 55, 100, 145].map(scarfStripe),
+  ]);
+  const base = Math.asin((SNOWMAN_BOTTOM - SNOW_BODY.y) / SNOW_BODY.r);
+  const steps = 32;
+  const snow = mergeGeometries(T, [
+    new T.LatheGeometry(
+      [
+        // 底の平らな円。縁の点を 2 つ重ねないと、円の縁が丸く陰って浮いて見える
+        new T.Vector2(0, SNOWMAN_BOTTOM),
+        new T.Vector2(Math.cos(base) * SNOW_BODY.r - 0.004, SNOWMAN_BOTTOM),
+        ...Array.from({ length: steps + 1 }, (_, i) => {
+          const a = base + ((Math.PI / 2 - base) * i) / steps;
+          return new T.Vector2(Math.cos(a) * SNOW_BODY.r, SNOW_BODY.y + Math.sin(a) * SNOW_BODY.r);
+        }),
+      ],
+      56,
+    ),
+    new T.SphereGeometry(SNOW_HEAD.r, 48, 32).translate(0, SNOW_HEAD.y, 0),
+  ]);
+  const coal = mergeGeometries(T, [
+    ...[-0.065, 0.065].map((x) => coalDot(T, SNOW_HEAD, x, 0.175, 0.024)),
+    ...[-2, -1, 0, 1, 2].map((i) =>
+      coalDot(T, SNOW_HEAD, i * 0.034, 0.057 + i * i * 0.0055, 0.0125),
+    ),
+    ...[-0.13, -0.23, -0.33].map((y) => coalDot(T, SNOW_BODY, 0, y, 0.026)),
+  ]);
+  const nose = new T.ConeGeometry(0.032, 0.17, 20)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0.125, SNOW_HEAD.r + 0.06);
+  const arms = mergeGeometries(
+    T,
+    [-1, 1].flatMap((side) => [
+      twig(T, [side * 0.22, -0.13, 0], [side * 0.48, 0.05, 0], TWIG),
+      twig(T, [side * 0.4, -0.006, 0], [side * 0.42, 0.075, 0.01], TWIG * 0.75),
+      twig(T, [side * 0.42, 0.008, 0], [side * 0.49, -0.005, 0.01], TWIG * 0.75),
+    ]),
+  );
+  for (const geometry of [wear, stripes, snow, coal, nose, arms]) {
+    geometry.scale(height, height, height).translate(0, bottom - SNOWMAN_BOTTOM * height, 0);
+  }
+  wear.userData.trims = [
+    { geometry: stripes, colors: SCARF_STRIPE_COLORS },
+    { geometry: snow, colors: SNOW_COLORS },
+    { geometry: coal, colors: COAL_COLORS },
+    { geometry: nose, colors: CARROT_COLORS },
+    { geometry: arms, colors: TWIG_COLORS },
+  ];
+  return wear;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccents(T, mesh, hex) {
@@ -1000,8 +1141,8 @@ function addTrim(T, mesh, hex, { geometry, colors }) {
   return trim;
 }
 
-// 表（+Z）のある形。だるまと宝箱は立体だが、顔・錠前と中身が前からしか見えない
-const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest'];
+// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない
+const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman'];
 
 /**
  * 表のある形なら、表（+Z）を体験する人のいる原点へ向ける。ほかの形は向けない（いままでの見た目を変えない）。
@@ -1013,7 +1154,15 @@ export function faceViewer(shape, holder) {
 }
 
 // 上下のある形。横の軸でも回すと逆さになる
-const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree', 'daruma', 'cake', 'treasureChest'];
+const UPRIGHT_SHAPES = [
+  'balloon',
+  'gift',
+  'christmasTree',
+  'daruma',
+  'cake',
+  'treasureChest',
+  'snowman',
+];
 
 /**
  * 360 度の自転を dt 秒ぶん進める。boost は見つけたときに足す速さ（ラジアン/秒）。

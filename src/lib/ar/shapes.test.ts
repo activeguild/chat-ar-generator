@@ -12,6 +12,7 @@ import {
   flatGeometry,
   GLOW_EMISSIVE,
   giftGeometry,
+  snowmanGeometry,
   spinShape,
   treasureChestGeometry,
 } from '../../../runtime/shapes.js';
@@ -1258,6 +1259,140 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
   });
 });
 
+describe('snowmanGeometry と addAccents の部分（snowman-shape.md の R2〜R4）', () => {
+  /** 高さ 1・底 -0.5（360 度）の雪だるま。mesh は帽子とマフラー */
+  function snowman(color = '#D7263D') {
+    const mesh = new THREE.Mesh(snowmanGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
+    const [stripes, snow, coal, nose, arms] = addAccents(THREE, mesh, color);
+    return { mesh, stripes, snow, coal, nose, arms };
+  }
+
+  const parts = snowman();
+  // 当たりを体に読み替える処理を外し、面そのものを見る
+  for (const part of Object.values(parts)) part.raycast = THREE.Mesh.prototype.raycast;
+  const names = new Map(Object.entries(parts).map(([name, mesh]) => [mesh, name]));
+
+  /** (x, y) を、前（+Z）か後ろから水平に見たときに、いちばん手前に見える部分の名前 */
+  function seen(x: number, y: number, side = 1): string | null {
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(x, y, 5 * side),
+      new THREE.Vector3(0, 0, -side),
+    );
+    const [hit] = ray.intersectObjects(Object.values(parts), false);
+    return hit ? (names.get(hit.object) ?? null) : null;
+  }
+
+  it.each([
+    ['360 度', 1, -0.5],
+    ['画像トラッキング', 1, -0.25],
+    ['半分の大きさ', 0.5, 0],
+  ])('%s の高さと底のとおりに置く（帽子の上から雪玉の底まで）', (_, height, bottom) => {
+    const mesh = new THREE.Mesh(
+      snowmanGeometry(THREE, height, bottom),
+      new THREE.MeshBasicMaterial(),
+    );
+    const [, snow] = addAccents(THREE, mesh, '#D7263D');
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect(box.min.y).toBeCloseTo(bottom, 5);
+    expect(box.max.y).toBeCloseTo(bottom + height, 5);
+    expect(new THREE.Box3().setFromObject(snow, true).min.y).toBeCloseTo(bottom, 5);
+    mesh.geometry.computeBoundingBox();
+    expect(mesh.geometry.boundingBox.max.y).toBeCloseTo(bottom + height, 5);
+    // 腕の先まで入れても、縦より横に広がらない（隣の物に重なりにくい）
+    expect((box.max.x - box.min.x) / height).toBeGreaterThan(0.8);
+    expect((box.max.x - box.min.x) / height).toBeLessThanOrEqual(1);
+  });
+
+  it.each([
+    ['右目', 0.065, 0.175, 'coal'],
+    ['左目', -0.065, 0.175, 'coal'],
+    ['鼻', 0, 0.125, 'nose'],
+    ['口の真ん中', 0, 0.057, 'coal'],
+    ['ほお', 0.12, 0.12, 'snow'],
+    ['上のボタン', 0, -0.13, 'coal'],
+    ['下のボタン', 0, -0.33, 'coal'],
+    ['腹', -0.12, -0.25, 'snow'],
+    ['マフラー', -0.08, -0.01, 'mesh'],
+    ['垂れた端', 0.1, -0.1, 'mesh'],
+    ['垂れた端のしま', 0.1, -0.175, 'stripes'],
+    ['つば', 0.17, 0.28, 'mesh'],
+    ['帽子の帯', 0, 0.32, 'stripes'],
+    ['帽子', 0, 0.43, 'mesh'],
+    ['右の腕', 0.36, -0.033, 'arms'],
+    ['左の腕', -0.36, -0.033, 'arms'],
+    ['腕の下', 0.42, -0.25, null],
+    ['帽子の横', 0.22, 0.4, null],
+  ])('前から見た%sは、決めた部分に見える', (_, x, y, expected) => {
+    expect(seen(x, y)).toBe(expected);
+  });
+
+  it.each([
+    ['顔の裏', 0.065, 0.175, 'snow'],
+    ['背中', 0, -0.25, 'snow'],
+    ['マフラー', 0, -0.01, 'mesh'],
+    ['帽子の帯', 0, 0.32, 'stripes'],
+  ])('後ろから見た%sは、決めた部分に見える（顔とボタンは前だけ）', (_, x, y, expected) => {
+    expect(seen(x, y, -1)).toBe(expected);
+  });
+
+  it('底は平らな円で、面にぴったり着いて座る（1 点で立たない）', () => {
+    const position = parts.snow.geometry.getAttribute('position');
+    let flat = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < -0.4999) flat = Math.max(flat, position.getX(i));
+    }
+    expect(flat).toBeGreaterThan(0.1);
+    const up = new THREE.Raycaster(new THREE.Vector3(0.05, -5, 0.05), new THREE.Vector3(0, 1, 0));
+    expect(5 - (up.intersectObject(parts.snow)[0]?.distance ?? 0)).toBeCloseTo(0.5, 5);
+  });
+
+  it.each([
+    ['#D7263D', 'ffffff'],
+    ['#1F3A6B', 'ffffff'],
+    ['#000000', 'ffffff'],
+    ['#FFFFFF', '1f2a5a'],
+    ['#F4D35E', '1f2a5a'],
+  ])('帽子の色が %s のとき、帯としまは #%s で、ほかの部分の色は変わらない', (color, hex) => {
+    const { stripes, snow, coal, nose, arms } = snowman(color);
+    const colors = [stripes, snow, coal, nose, arms].map((m) => m.material.color.getHexString());
+    expect(colors).toEqual([hex, 'ffffff', '1a1a1a', 'ff7a1a', '6b4226']);
+  });
+
+  it('どの色の帽子でも、どの発光・どの面でも、帯としまが見分けられる', () => {
+    expect(weakAccents(snowmanGeometry(THREE, 1, -0.5))).toEqual([]);
+  });
+
+  it('全部の部分の発光は、描くたびに帽子の発光にそろう', () => {
+    const { mesh, ...trims } = snowman();
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      for (const trim of Object.values(trims)) {
+        trim.onBeforeRender();
+        expect(trim.material.emissiveIntensity).toBe(emissiveIntensity);
+      }
+    }
+  });
+
+  it.each([
+    ['腹', -0.12, -0.25],
+    ['目', 0.065, 0.175],
+    ['鼻', 0, 0.125],
+    ['腕', 0.36, -0.033],
+    ['帯', 0, 0.32],
+    ['帽子', 0, 0.43],
+  ])('%sを押すと、雪だるまを押したことになる', (_, x, y) => {
+    const { mesh } = snowman();
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    const hits = ray.intersectObject(mesh);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+  });
+
+  it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {
+    for (const { geometry } of Object.values(snowman())) expect(flippedFaces(geometry)).toBe(0);
+  });
+});
+
 describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
   const upAfterSpin = (shape: string, seconds: number) => {
     const mesh = new THREE.Object3D();
@@ -1265,7 +1400,7 @@ describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
     return { mesh, up: new THREE.Vector3(0, 1, 0).applyEuler(mesh.rotation) };
   };
 
-  it.each(['balloon', 'gift', 'christmasTree', 'daruma', 'cake', 'treasureChest'])(
+  it.each(['balloon', 'gift', 'christmasTree', 'daruma', 'cake', 'treasureChest', 'snowman'])(
     '%s は縦の軸だけで回り、何秒たっても上下が変わらない',
     (shape) => {
       const { mesh, up } = upAfterSpin(shape, 12);
@@ -1296,7 +1431,7 @@ describe('faceViewer（animal-shapes.md の R3・daruma-shape.md の R3）', () 
     return holder;
   };
 
-  it.each(['fish', 'bird', 'daruma', 'treasureChest'])(
+  it.each(['fish', 'bird', 'daruma', 'treasureChest', 'snowman'])(
     '右 45 度に置いた %s の表は、体験する人のいる原点を向く',
     (shape) => {
       const holder = placedAtRight45();
@@ -1360,8 +1495,11 @@ describe('ランタイムの形の表', () => {
     ['ar360.js', 'treasureChest: (T) => treasureChestGeometry(T, 1, -0.5),'],
     ['scene-editor.js', 'treasureChest: () => treasureChestGeometry(THREE, 1, -0.5),'],
     ['image-tracking.js', 'treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),'],
+    ['ar360.js', 'snowman: (T) => snowmanGeometry(T, 1, -0.5),'],
+    ['scene-editor.js', 'snowman: () => snowmanGeometry(THREE, 1, -0.5),'],
+    ['image-tracking.js', 'snowman: (T) => snowmanGeometry(T, 1, -0.25),'],
   ])(
-    '%s の風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱の高さと下の端は決めた値: %s',
+    '%s の風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるまの高さと下の端は決めた値: %s',
     (file, row) => {
       expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
     },
