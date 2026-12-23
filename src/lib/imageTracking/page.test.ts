@@ -103,6 +103,21 @@ describe('renderImageTrackingPage', () => {
     expect(row?.innerHTML).toBe('<dt>期間</dt><dd>今月末まで</dd>');
   });
 
+  it('LP の流れを 360 度と同じ要素で出す（lp-steps.md の R1）', () => {
+    const steps = {
+      type: 'steps' as const,
+      steps: [
+        { title: '体験する', detail: '' },
+        { title: '見せる', detail: '店頭で' },
+      ],
+    };
+    const config = { ...itConfig, lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, steps] } };
+    const items = parse(renderImageTrackingPage(config)).querySelectorAll(
+      '#start .intro > ol.lp-steps:last-child > li',
+    );
+    expect([...items].map((li) => li.textContent)).toEqual(['体験する', '見せる店頭で']);
+  });
+
   it('LP の共有ボタンを 360 度と同じ要素で出す（lp-share-button.md の R1）', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,

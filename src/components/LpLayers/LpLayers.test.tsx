@@ -104,6 +104,7 @@ describe('LpLayers', () => {
       share: '共有ボタン',
       faq: 'よくある質問',
       overview: '開催概要',
+      steps: '流れ',
     });
   });
 
@@ -163,6 +164,7 @@ describe('LpLayers', () => {
       '共有ボタン',
       'よくある質問',
       '開催概要',
+      '流れ',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -226,6 +228,18 @@ describe('LpLayers', () => {
     );
     const types = latest.lp.blocks.map((b) => b.type);
     expect(types.indexOf('overview')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('流れを足すと、開始ボタンの前に出て、一覧に最初の見出しを添える（lp-steps.md の R4）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'steps');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: '流れ: 手順' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('steps')).toBe(types.indexOf('button') - 1);
   });
 
   it('共有ボタンを足すと、開始ボタンの前に仮の文言つきで出る（lp-share-button.md の R5）', async () => {

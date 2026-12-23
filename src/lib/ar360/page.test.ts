@@ -404,6 +404,35 @@ describe('renderAr360Page の LP', () => {
     expect(doc.querySelector('.lp-overview b, .lp-overview i')).toBeNull();
   });
 
+  it('流れは、番号つきの一覧で順に出し、空・空白だけの説明は出さず、文は文字として出す（lp-steps.md の R1・R2）', () => {
+    const doc = render(
+      blocks(
+        { type: 'button', text: '始める' },
+        {
+          type: 'steps',
+          steps: [
+            { title: '<b>体験</b>する', detail: '' },
+            { title: '見せる', detail: '1 階\n<i>受付</i>で' },
+            { title: '受け取る', detail: ' \n　' },
+          ],
+        },
+      ),
+    );
+    expect(intro(doc)).toEqual(['button', 'ol.lp-steps']);
+    const items = [...doc.querySelectorAll('#start .lp-steps > li > div')];
+    expect(items.map((r) => [...r.children].map((c) => [c.tagName, c.textContent]))).toEqual([
+      [['STRONG', '<b>体験</b>する']],
+      [
+        ['STRONG', '見せる'],
+        ['P', '1 階\n<i>受付</i>で'],
+      ],
+      [['STRONG', '受け取る']],
+    ]);
+    expect(doc.querySelector('.lp-steps b, .lp-steps i')).toBeNull();
+    // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない
+    expect(doc.querySelector('.lp-steps')?.getAttribute('role')).toBe('list');
+  });
+
   it('共有ボタンは、案内を出す場所と一緒に、置いた順で出す。読み終えるまで押せず、文言は文字として出す（lp-share-button.md の R1）', () => {
     const doc = parse(
       renderAr360Page({

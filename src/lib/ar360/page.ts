@@ -199,6 +199,14 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
             `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`,
         )
         .join('')}</dl>`;
+    // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない
+    case 'steps':
+      return `<ol class="lp-steps" role="list">${block.steps
+        .map(
+          ({ title, detail }) =>
+            `<li><div><strong>${escapeHtml(title)}</strong>${detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`}</div></li>`,
+        )
+        .join('')}</ol>`;
   }
 }
 
