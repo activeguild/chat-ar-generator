@@ -1374,3 +1374,50 @@ describe('LP の流れ（lp-steps.md の R1）', () => {
     });
   });
 });
+
+describe('LP の写真の並び（lp-photos.md の R1）', () => {
+  const photo = (file = 'image-1.jpg', caption = '') => ({ file, caption });
+  const withPhotos = (photos: unknown) => ({
+    ...valid,
+    lp: {
+      ...valid.lp,
+      blocks: [
+        { type: 'button', text: '始める' },
+        { type: 'photos', photos },
+      ],
+    },
+  });
+
+  it('2〜8 枚、説明 0〜40 文字を通す。同じ写真を 2 回置ける', () => {
+    for (const photos of [
+      [photo(), photo()],
+      Array.from({ length: 8 }, (_, i) => photo(`image-${i + 1}.png`, 'あ'.repeat(40))),
+    ]) {
+      const config = withPhotos(photos);
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it.each([
+    [[photo()], 'photos: 2 個以上にしてください'],
+    [Array.from({ length: 9 }, () => photo()), 'photos: 8 個以下にしてください'],
+    [
+      [photo(), photo('image-1.jpg', 'あ'.repeat(41))],
+      'photos.1.caption: 40 文字以下にしてください',
+    ],
+    [[{ file: 'image-1.jpg' }, photo()], 'photos.0.caption: 必須です'],
+    [undefined, 'photos: 必須です'],
+    [[{ ...photo(), url: 'x' }, photo()], "photos.0: Unrecognized key(s) in object: 'url'"],
+  ])('%j は断る', (photos, error) => {
+    expect(parseAr360Config(withPhotos(photos))).toEqual({
+      ok: false,
+      errors: [`lp.blocks.1.${error}`],
+    });
+  });
+
+  it('アップロードした画像の名前でないもの（パス・URL）は断る', () => {
+    for (const file of ['../a.jpg', 'https://example.com/a.jpg', 'image-1.gif']) {
+      expect(parseAr360Config(withPhotos([photo(file), photo()]))).toMatchObject({ ok: false });
+    }
+  });
+});

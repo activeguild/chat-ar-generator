@@ -105,6 +105,7 @@ describe('LpLayers', () => {
       faq: 'よくある質問',
       overview: '開催概要',
       steps: '流れ',
+      photos: '写真の並び',
     });
   });
 
@@ -165,6 +166,7 @@ describe('LpLayers', () => {
       'よくある質問',
       '開催概要',
       '流れ',
+      '写真の並び',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -240,6 +242,32 @@ describe('LpLayers', () => {
     );
     const types = latest.lp.blocks.map((b) => b.type);
     expect(types.indexOf('steps')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('写真の並びを足すと、開始ボタンの前に出て、一覧に枚数を添える（lp-photos.md の R4）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'photos');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: '写真の並び: 2 枚' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('photos')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('LP に使える画像が無いとき、写真の並びはアップロードした画像を 2 回置いて始める（lp-photos.md の R4）', async () => {
+    const onUpload = vi.fn(async () => ({ file: 'image-3.png', width: 9, height: 9, bytes: 1 }));
+    render(<Harness uploads={[editUploads[0] as UploadedImage]} onUpload={onUpload} />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'photos');
+    await userEvent.upload(
+      screen.getByLabelText('足す画像をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    const photo = { file: 'image-3.png', caption: '' };
+    await vi.waitFor(() =>
+      expect(latest.lp.blocks[2]).toEqual({ type: 'photos', photos: [photo, photo] }),
+    );
   });
 
   it('共有ボタンを足すと、開始ボタンの前に仮の文言つきで出る（lp-share-button.md の R5）', async () => {

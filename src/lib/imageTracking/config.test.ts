@@ -575,3 +575,23 @@ describe('LP の流れ（lp-steps.md の R1）', () => {
     ]);
   });
 });
+
+describe('LP の写真の並び（lp-photos.md の R1）', () => {
+  it('360 度と同じ上限で、8 枚まで通す', () => {
+    const photo = { file: 'image-1.jpg', caption: 'あ'.repeat(40) };
+    const withPhotos = (length: number) => ({
+      ...itConfig,
+      lp: {
+        ...itConfig.lp,
+        blocks: [
+          ...itConfig.lp.blocks,
+          { type: 'photos', photos: Array.from({ length }, () => photo) },
+        ],
+      },
+    });
+    expect(errorsOf(withPhotos(8))).toEqual([]);
+    expect(errorsOf(withPhotos(9))).toEqual([
+      `lp.blocks.${itConfig.lp.blocks.length}.photos: 8 個以下にしてください`,
+    ]);
+  });
+});

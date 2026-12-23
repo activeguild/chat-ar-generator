@@ -433,6 +433,42 @@ describe('renderAr360Page の LP', () => {
     expect(doc.querySelector('.lp-steps')?.getAttribute('role')).toBe('list');
   });
 
+  it('写真の並びは、順に画像と説明を出す。説明は文字として出し、空白だけなら出さない（lp-photos.md の R1・R2）', () => {
+    const doc = render(
+      blocks(
+        { type: 'button', text: '始める' },
+        {
+          type: 'photos',
+          photos: [
+            { file: 'image-4.jpg', caption: '<b>店内</b>の様子' },
+            { file: 'image-5.png', caption: ' 　' },
+          ],
+        },
+      ),
+    );
+    expect(intro(doc)).toEqual(['button', 'ul.lp-photos']);
+    const list = doc.querySelector('#start .lp-photos');
+    // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない。キーだけでも横に動かせる
+    expect(list?.getAttribute('role')).toBe('list');
+    expect(list?.getAttribute('tabindex')).toBe('0');
+    expect(list?.getAttribute('aria-label')).toBe('写真');
+    const items = [...(list?.children ?? [])].map((li) =>
+      [...li.children].map((c) =>
+        c.tagName === 'IMG'
+          ? [c.getAttribute('src'), c.getAttribute('alt'), c.getAttribute('loading')]
+          : [c.tagName, c.textContent],
+      ),
+    );
+    expect(items).toEqual([
+      // 説明があれば、同じ文を 2 回読ませない
+      [
+        ['./image-4.jpg', '', 'lazy'],
+        ['SPAN', '<b>店内</b>の様子'],
+      ],
+      [['./image-5.png', '写真 2', 'lazy']],
+    ]);
+  });
+
   it('共有ボタンは、案内を出す場所と一緒に、置いた順で出す。読み終えるまで押せず、文言は文字として出す（lp-share-button.md の R1）', () => {
     const doc = parse(
       renderAr360Page({

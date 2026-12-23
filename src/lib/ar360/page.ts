@@ -208,6 +208,14 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
             `<li><div><strong>${escapeHtml(title)}</strong>${detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`}</div></li>`,
         )
         .join('')}</ol>`;
+    // 横に動かせる枠は、Safari では tabindex が無いとキーだけで選べない
+    case 'photos':
+      return `<ul class="lp-photos" role="list" tabindex="0" aria-label="写真">${block.photos
+        .map(({ file, caption }, i) => {
+          const plain = caption.trim() === '';
+          return `<li><img src="./${file}" alt="${plain ? `写真 ${i + 1}` : ''}" loading="lazy">${plain ? '' : `<span>${escapeHtml(caption)}</span>`}</li>`;
+        })
+        .join('')}</ul>`;
   }
 }
 

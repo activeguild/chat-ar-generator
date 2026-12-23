@@ -27,6 +27,23 @@ const chara = (extra: Partial<Character> = {}): Character => ({
 });
 const withParts = (parts: ImageTrackingPart[]): ImageTrackingConfig => ({ ...itConfig, parts });
 
+describe('LP の写真の並びの画像（lp-photos.md の R1）', () => {
+  const photos = ['image-5.jpg', 'image-6.jpg'].map((file) => ({ file, caption: '' }));
+  const config: ImageTrackingConfig = {
+    ...withParts([]),
+    lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, { type: 'photos', photos }] },
+  };
+
+  it('書き出すフォルダに入れ、アップロードされていなければ断る', () => {
+    expect(imageTrackingFiles(config)).toEqual(
+      expect.arrayContaining(['image-5.jpg', 'image-6.jpg']),
+    );
+    expect(checkImageTrackingAssets(config, [target, small('image-5.jpg')], [])).toEqual([
+      expect.stringContaining('image-6.jpg はアップロードされていません'),
+    ]);
+  });
+});
+
 describe('imageTrackingFiles', () => {
   it('かざす画像と、作った認識用・案内用の画像、LP・部品の画像、動画・声を重ねずに並べる', () => {
     const config: ImageTrackingConfig = {

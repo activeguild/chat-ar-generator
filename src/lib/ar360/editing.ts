@@ -1,7 +1,7 @@
 import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
 import { partAssetErrors } from '../imageTracking/assets';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
-import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock } from './config';
+import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock, MIN_PHOTOS } from './config';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
 import { placeObjects, resetsHeights, withoutHeights } from './layout';
 import { DEFAULT_SCENE } from './scenes';
@@ -187,7 +187,16 @@ export function duplicateObject(config: Ar360Config, index: number): Ar360Config
 /** 足せる部品の種類（開始ボタンはちょうど 1 つなので足さない） */
 export type NewBlockType = Exclude<LpBlock['type'], 'button'>;
 
-/** 新しい部品。画像とロゴは LP の上限に収まる最新のアップロードで作り、無ければ null */
+/** 写真の並びの始まりの形。下限の枚数に足りない分は、最後の画像をもう一度置く（後で選び直せる） */
+export function photosBlock(files: string[]): LpBlock {
+  const photos = Array.from({ length: MIN_PHOTOS }, (_, i) => ({
+    file: (files[i] ?? files.at(-1)) as string,
+    caption: '',
+  }));
+  return { type: 'photos', photos };
+}
+
+/** 新しい部品。画像・ロゴ・写真の並びは LP の上限に収まる最新のアップロードで作り、無ければ null */
 export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock | null {
   switch (type) {
     case 'heading':
@@ -225,6 +234,13 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
           { title: '手順', detail: '' },
         ],
       };
+    case 'photos': {
+      const files = uploads
+        .filter((u) => withinLimits(u, LP_IMAGE_LIMITS))
+        .slice(-MIN_PHOTOS)
+        .map((u) => u.file);
+      return files.length === 0 ? null : photosBlock(files);
+    }
     case 'image':
     case 'logo': {
       const image = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS));
