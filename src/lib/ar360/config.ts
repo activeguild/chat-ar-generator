@@ -265,6 +265,8 @@ export const Ar360ConfigSchema = z
         entrance: z.enum(ENTRANCES).optional(),
         // 見つけるゲームで、書いた順にしか見つからない（docs/specs/find-game-order.md）。無ければどの順でもよい
         findOrder: z.boolean().optional(),
+        // 見つけるゲームで、見つけるまで名前を隠す（docs/specs/find-game-hidden-names.md）。無ければ始めから見せる
+        hideNames: z.boolean().optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -383,6 +385,11 @@ export function hasFindOrder(config: Ar360Config): boolean {
   return findGame && findOrder === true && !hasDecoys(config);
 }
 
+/** 見つけるまで物の名前を隠すゲームか（見つけるゲームが OFF の間は効かない） */
+export function hidesNames({ features }: Ar360Config): boolean {
+  return features.findGame && features.hideNames === true;
+}
+
 /** 撮影ボタンを出すか（設定に無いのは「出さない」と同じ） */
 export function showsPhoto(photo: Ar360Config['ui']['photo']): boolean {
   return photo !== undefined && photo !== 'none';
@@ -452,6 +459,12 @@ function carriedFindOrder(previous: Ar360Config, next: Ar360Config): boolean | u
   return previous.features.findOrder;
 }
 
+/** 書き忘れた「名前を隠す」を前から引き継ぐか。効かない書き出し（見つけるゲームが OFF）では引き継がない */
+function carriedHideNames(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  if (next.features.hideNames !== undefined || !next.features.findGame) return undefined;
+  return previous.features.hideNames;
+}
+
 /**
  * 書き忘れた写真の文字を前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない
  * （文字だけ残すと検証で断られる決まりに反するため）。撮影ボタンも書き忘れていたら、引き継いだ後の場所で見る
@@ -462,7 +475,7 @@ function carriedPhotoCaption(previous: Ar360Config, next: Ar360Config): string |
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -490,6 +503,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   const findOrder = carriedFindOrder(previous, next);
   if (findOrder !== undefined) {
     kept = { ...kept, features: { ...kept.features, findOrder } };
+  }
+  const hideNames = carriedHideNames(previous, next);
+  if (hideNames !== undefined) {
+    kept = { ...kept, features: { ...kept.features, hideNames } };
   }
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
@@ -530,6 +547,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (entranceKept) kept.push(`features.entrance（${entrance}）`);
   const findOrderKept = carriedFindOrder(previous, next) === true;
   if (findOrderKept) kept.push('features.findOrder（true）');
+  const hideNamesKept = carriedHideNames(previous, next) === true;
+  if (hideNamesKept) kept.push('features.hideNames（true）');
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const dropped =
@@ -555,6 +574,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     findOrderKept
       ? 'どの順でも見つかるように戻すときは features.findOrder に false を書いてください。'
+      : '',
+    hideNamesKept
+      ? '始めから名前を見せるときは features.hideNames に false を書いてください。'
       : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;

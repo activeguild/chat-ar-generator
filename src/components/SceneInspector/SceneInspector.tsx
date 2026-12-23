@@ -289,6 +289,12 @@ export function SceneInspector({
                       onChange({ ...config, features: { ...config.features, findOrder } })
                     }
                   />
+                  <HideNamesField
+                    config={config}
+                    onChange={(hideNames) =>
+                      onChange({ ...config, features: { ...config.features, hideNames } })
+                    }
+                  />
                   <CompletionFields
                     config={config}
                     errors={errors}
@@ -402,6 +408,30 @@ function FindOrderField({
           {e}
         </p>
       ))}
+    </>
+  );
+}
+
+/** 見つけるまで名前を隠す（docs/specs/find-game-hidden-names.md）。見つけるゲームが OFF なら、すでに ON の設定を外すためだけに出す */
+function HideNamesField({
+  config,
+  onChange,
+}: {
+  config: Ar360Config;
+  onChange: (hideNames: boolean) => void;
+}) {
+  const { findGame, hideNames = false } = config.features;
+  if (!findGame && !hideNames) return null;
+  return (
+    <>
+      <CheckField label="見つけるまで名前を隠す" checked={hideNames} onChange={onChange} />
+      {hideNames && (
+        <p className={styles.note}>
+          {findGame
+            ? '体験では、ラベルが「？」（順番があれば番号だけ）になり、見つけると名前が出ます'
+            : '見つけるゲームが OFF の間は、名前は隠れません'}
+        </p>
+      )}
     </>
   );
 }
