@@ -42,6 +42,7 @@ const SECTION_NAMES: Record<string, Names> = {
     font: 'LP の書体',
     align: 'LP の配置',
     verticalPosition: 'LP の配置',
+    entrance: 'LP の動き',
     blocks: 'LP の文と部品',
   },
 };

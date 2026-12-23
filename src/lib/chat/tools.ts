@@ -4,6 +4,7 @@ import {
   AMBIENT_AMOUNTS,
   AMBIENT_TYPES,
   ENTRANCES,
+  LP_ENTRANCES,
   OBJECT_MOTIONS,
   OBJECT_ORBITS,
   OBJECT_SHAPES,
@@ -96,6 +97,12 @@ const LP_SCHEMA = {
       type: 'string',
       enum: ['square', 'rounded', 'pill'],
       description: 'ボタンの角（四角 / 角丸 / 丸）',
+    },
+    entrance: {
+      type: 'string',
+      enum: [...LP_ENTRANCES],
+      description:
+        '部品の現れ方。ページを開いたとき、文と部品が上から順に 0.6 秒ずつかけて現れる。none（動かさない）/ fade（ふわっと）/ rise（下から浮かび上がる）。開始ボタンと背景は動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
     },
     blocks: {
       type: 'array',

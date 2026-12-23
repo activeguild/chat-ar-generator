@@ -6,6 +6,7 @@ import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
+import { keepLpEntrance } from './lpEntrance';
 import { lpNotice } from './lpNotice';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
@@ -114,7 +115,10 @@ export async function setConfig(
 ): Promise<SetConfigOutcome> {
   const parsed = parseInput(record, tool, input);
   if (!parsed.ok) return { ok: false, text: wrong(parsed.errors) };
-  const { config, notice } = parsed;
+  const previousLp = record.config?.lp ?? null;
+  const { lp, notice: entranceNotice } = keepLpEntrance(previousLp, parsed.config.lp);
+  const config: ArConfig = { ...parsed.config, lp };
+  const notice = parsed.notice + entranceNotice;
   const error = configError(config, record);
   if (error !== null) return { ok: false, text: error };
   try {
@@ -124,7 +128,7 @@ export async function setConfig(
     const message = cause instanceof Error ? cause.message : String(cause);
     return { ok: false, text: `書き出せませんでした: ${message}` };
   }
-  const readable = lpNotice(record.config?.lp ?? null, config.lp);
+  const readable = lpNotice(previousLp, lp);
   record.config = config;
   record.title = config.title;
   record.publishedVersion += 1;
