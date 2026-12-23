@@ -253,6 +253,14 @@ describe('TOOLS', () => {
     expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
   });
 
+  it('撮影ボタンのセルフタイマーは、いつも付くことと、前のページは書き出し直すことを伝える（photo-timer.md の R9）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('セルフタイマー'));
+    expect(line).toContain('なし / 3 秒 / 10 秒');
+    expect(line).toContain('いつも付く');
+    expect(line).toContain('消したり秒数を変えたりできない');
+    expect(line).toContain('書き出し直してから、付いていることを伝える');
+  });
+
   it('set_ar_config の撮影ボタン（ui.photo）は場所を選べ、省いても前の値が残ると伝える（R26・決定 156）', () => {
     const tool = TOOLS[1];
     const schema = tool?.input_schema as unknown as {

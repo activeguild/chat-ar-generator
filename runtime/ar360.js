@@ -3,6 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
+import { bindPhotoTimer } from './photo-timer.js';
 import {
   addAccents,
   balloonGeometry,
@@ -940,18 +941,26 @@ export function startAr360(THREE, config) {
   // 写真は描画ループの中で、描画の直後に作る（描画し終えた後の WebGL のキャンバスは中身が消えていることがあるため）
   const photoView = $('photoView');
   let photoWanted = false;
-  // 撮影ボタンを押してから、プレビューを閉じるまで（その間に押しても 1 枚だけにする）
+  // 撮り始めてから（タイマーは数え終わってから）、プレビューを閉じるまで（その間に押しても 1 枚だけにする）
   let photoBusy = false;
   let photo = null; // { blob, url, name }
-  on('photo', 'click', () => {
-    if (photoBusy) return;
+  function shoot() {
     photoBusy = true;
     photoWanted = true;
     // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
     // 押したままのドラッグも打ち切る（続けて動かした分や、離したときの慣性で裏が回るため）
     stopFling();
     down = null;
-  });
+  }
+  if ($('photo')) {
+    bindPhotoTimer({
+      shutter: $('photo'),
+      choice: $('photoTimer'),
+      count: $('photoCount'),
+      isBusy: () => photoBusy,
+      shoot,
+    });
+  }
 
   function photoName(date) {
     const pad = (n) => String(n).padStart(2, '0');
