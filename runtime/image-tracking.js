@@ -8,6 +8,7 @@
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
 import { createAmbient } from './ambient.js';
+import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
@@ -181,6 +182,12 @@ export function startImageTracking(THREE, config) {
     $('go').disabled = false;
     keepStartInView();
     return;
+  }
+  if (!editor) {
+    const context = createContextGuard();
+    context.watch($('gl'));
+    // カメラの映像を描くエンジンは、描画の準備を始めに 1 回しかしない
+    context.watch($('xr'), { heals: false });
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);

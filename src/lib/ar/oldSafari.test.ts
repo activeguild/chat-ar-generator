@@ -81,6 +81,7 @@ describe('ランタイム（runtime/*.js）', () => {
     'ar360.js',
     'image-tracking.js',
     'image-tracking-editor.js',
+    'context-lost.js',
     'frame-pace.js',
     'lp-editor.js',
     'lp-share.js',
@@ -105,6 +106,7 @@ describe('ランタイム（runtime/*.js）', () => {
     expect(files).toEqual([
       'ambient.js',
       'ar360.js',
+      'context-lost.js',
       'frame-pace.js',
       'image-tracking-editor.js',
       'image-tracking.js',

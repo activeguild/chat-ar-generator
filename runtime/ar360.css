@@ -308,6 +308,33 @@ body.photo-open #reticle {
 body.pano video {
   visibility: hidden;
 }
+/* 3D の画面が止まったときの案内（docs/specs/ar-context-lost.md）。開始画面・写真の画面より手前に出す */
+.context-lost {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  z-index: 6;
+  box-sizing: border-box;
+  max-width: 416px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+.context-lost p {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  text-align: left;
+}
+.context-lost button {
+  background: var(--ink);
+  color: var(--paper);
+}
 #start {
   position: fixed;
   inset: 0;

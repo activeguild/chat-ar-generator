@@ -43,6 +43,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
   await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
+  await writeFile(join(sources.runtimeDir, 'context-lost.js'), 'context-lost');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
   await writeFile(join(sources.runtimeDir, 'lp-share.js'), 'lp-share');
@@ -125,6 +126,7 @@ describe('publishAr360', () => {
       'ambient.js',
       'ar360.css',
       'ar360.js',
+      'context-lost.js',
       'frame-pace.js',
       'index.html',
       'lp-share.js',

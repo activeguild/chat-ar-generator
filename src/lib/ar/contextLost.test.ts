@@ -1,0 +1,133 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createContextGuard } from '../../../runtime/context-lost.js';
+
+const reload = vi.fn();
+let gl: HTMLCanvasElement;
+let xr: HTMLCanvasElement;
+let visibility: DocumentVisibilityState;
+const boxes = () => [...document.querySelectorAll('.context-lost')];
+const lose = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextlost'));
+const restore = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextrestored'));
+const turn = (next: DocumentVisibilityState) => {
+  visibility = next;
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+
+function guard() {
+  const made = createContextGuard({ reload });
+  made.watch(gl);
+  made.watch(xr, { heals: false });
+  return made;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  reload.mockReset();
+  visibility = 'visible';
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+  gl = document.createElement('canvas');
+  xr = document.createElement('canvas');
+});
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.innerHTML = '';
+});
+
+describe('3D の描画が打ち切られたときの案内（ar-context-lost.md）', () => {
+  it('3 秒たっても戻らなければ、理由と「開き直す」を出す', () => {
+    const { lost } = guard();
+    expect(lost()).toBe(false);
+    lose();
+    expect(lost()).toBe(true);
+    vi.advanceTimersByTime(2999);
+    expect(boxes()).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(boxes()).toHaveLength(1);
+    expect(boxes()[0]).toHaveAttribute('role', 'alert');
+    expect(boxes()[0]?.querySelector('p')?.textContent).toBe(
+      '3D の画面が止まりました。開き直すと、もう一度はじめから体験できます',
+    );
+    const button = boxes()[0]?.querySelector('button') as HTMLButtonElement;
+    expect(button.textContent).toBe('開き直す');
+    expect(reload).not.toHaveBeenCalled();
+    button.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('3 秒より前に戻れば何も出さない', () => {
+    const { lost } = guard();
+    lose();
+    vi.advanceTimersByTime(2999);
+    restore();
+    expect(lost()).toBe(false);
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it('出した後に戻れば消し、また打ち切られたら 3 秒後に出す', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(5000);
+    restore();
+    expect(boxes()).toHaveLength(0);
+    lose();
+    vi.advanceTimersByTime(2999);
+    expect(boxes()).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(boxes()).toHaveLength(1);
+  });
+
+  it('隠れている間は数えず、見えてから 3 秒を数え直す', () => {
+    guard();
+    turn('hidden');
+    lose();
+    vi.advanceTimersByTime(10_000);
+    turn('visible');
+    vi.advanceTimersByTime(1000);
+    turn('hidden');
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(0);
+    turn('visible');
+    vi.advanceTimersByTime(2999);
+    expect(boxes()).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(boxes()).toHaveLength(1);
+    // 出した案内は、隠れて戻っても 1 つのまま残る
+    turn('hidden');
+    turn('visible');
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(1);
+  });
+
+  it('続けて両方が打ち切られても 1 つだけ出し、カメラの映像が戻らない限り、3D が戻っても消さない', () => {
+    const { lost } = guard();
+    lose();
+    vi.advanceTimersByTime(1000);
+    lose(xr);
+    vi.advanceTimersByTime(2000);
+    expect(boxes()).toHaveLength(1);
+    restore();
+    restore(xr);
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(1);
+    expect(lost()).toBe(true);
+  });
+
+  it('打ち切られていないときは、隠れて戻っても何も出さない', () => {
+    guard();
+    turn('hidden');
+    turn('visible');
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it('「開き直す」は、既定ではページを読み込み直す', () => {
+    const location = { reload: vi.fn() };
+    vi.stubGlobal('window', { location });
+    createContextGuard().watch(gl);
+    lose();
+    vi.advanceTimersByTime(3000);
+    boxes()[0]?.querySelector('button')?.click();
+    expect(location.reload).toHaveBeenCalledTimes(1);
+  });
+});

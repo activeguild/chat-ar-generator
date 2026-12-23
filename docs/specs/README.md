@@ -76,6 +76,7 @@
 | [image-tracking-ar.md](./image-tracking-ar.md) | チャットで画像トラッキングの AR ページを作る（プリセット 8 つ・種類はヒアリングで判断） | 確定 |
 | [restore-version.md](./restore-version.md) | 前に書き出した内容に戻す | 確定 |
 | [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
+| [ar-context-lost.md](./ar-context-lost.md) | 体験の途中で 3D の画面が止まったとき、理由と「開き直す」を出す（360 度・画像トラッキング） | 確定 |
 | [ar-load-trouble.md](./ar-load-trouble.md) | AR ページを読み込めない・時間がかかるとき、理由と「開き直す」ボタンを出す（360 度・画像トラッキング） | 確定 |
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
 | [lp-overview.md](./lp-overview.md) | LP（開始画面）に「開催概要」の表を置く（360 度・画像トラッキング） | 確定 |

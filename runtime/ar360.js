@@ -2,6 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
+import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
@@ -454,6 +455,8 @@ export function startAr360(THREE, config) {
     showUnsupported($('go'));
     return;
   }
+  const context = editor ? null : createContextGuard();
+  context?.watch($('gl'));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
@@ -1127,7 +1130,8 @@ export function startAr360(THREE, config) {
     }
     if (moved < 8) {
       // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
-      if (!stray) tap(e.clientX, e.clientY, aimed);
+      // 描画が止まって何も見えない間に触れた物も、押したことにしない
+      if (!stray && !context?.lost()) tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
@@ -1987,6 +1991,12 @@ export function startAr360(THREE, config) {
   // 編集画面の「体験の視点」は直すたびに組み直すので、測っても続かない
   const framePace = editor ? null : createFramePace(renderer);
   function loop() {
+    // 何も見えない間に、見つけるゲームなどを進めない。戻ったら続きから数える
+    if (context?.lost()) {
+      last = null;
+      requestAnimationFrame(loop);
+      return;
+    }
     const now = performance.now();
     // 細かさを変えると画面が消えるので、同じコマの中で描き直せるよう、描くより前に呼ぶ
     framePace?.tick(now, !(photoView && !photoView.hidden));
