@@ -9,9 +9,9 @@ import {
   buildQuestionMessages,
   formatAnswer,
   MAX_ANSWER_TEXT,
-  SCENE_CHOICES_CATALOG_ID,
+  SAMPLE_CHOICES_CATALOG_ID,
   SKIP_IMAGE,
-  sceneAnswerNote,
+  sampleAnswerNote,
   skipOption,
   surfaceIdFor,
 } from './a2ui';
@@ -129,14 +129,14 @@ describe('buildQuestionMessages', () => {
       const [create, update] = buildQuestionMessages({ ...question, options });
       expect(create).toEqual({
         version: '1.0',
-        createSurface: { surfaceId: 'q-toolu_01', catalogId: SCENE_CHOICES_CATALOG_ID },
+        createSurface: { surfaceId: 'q-toolu_01', catalogId: SAMPLE_CHOICES_CATALOG_ID },
       });
       const { components } = (update as { updateComponents: { components: { id: string }[] } })
         .updateComponents;
       expect(components[0]).toMatchObject({ children: ['text', 'choices', 'free', 'submit'] });
       expect(components.find((c) => c.id === 'choices')).toEqual({
         id: 'choices',
-        component: 'SceneChoices',
+        component: 'SampleChoices',
         options: [
           { label: '昼の海辺', value: 'beach-day', image: '/scenes/beach-day.jpg' },
           { label: 'おまかせ', value: 'any' },
@@ -162,8 +162,45 @@ describe('buildQuestionMessages', () => {
         parts: [part, { ...part, label: '雰囲気' }],
       });
       expect(text).toContain('"component":"ChoicePicker"');
-      expect(text).not.toContain('SceneChoices');
+      expect(text).not.toContain('SampleChoices');
       expect(text).toContain(basicCatalog.id);
+    });
+  });
+
+  describe('配色を選ぶ質問（color-choice-samples.md）', () => {
+    const options = [
+      { label: '紺と金', value: 'navy', colors: ['#14213D', '#FFFFFF', '#FCA311'] },
+      { label: 'おまかせ', value: 'any' },
+    ];
+    const choicesOf = (q: Question) => {
+      const [create, update] = buildQuestionMessages(q) as unknown as [
+        { createSurface: { catalogId: string } },
+        { updateComponents: { components: { id: string }[] } },
+      ];
+      return {
+        catalogId: create.createSurface.catalogId,
+        choices: update.updateComponents.components.find((c) => c.id === 'choices'),
+      };
+    };
+
+    it('色の付いた選択肢が 1 つでもあれば、色を渡して見本つきのカタログで出す', () => {
+      expect(choicesOf({ ...question, options })).toEqual({
+        catalogId: SAMPLE_CHOICES_CATALOG_ID,
+        choices: {
+          id: 'choices',
+          component: 'SampleChoices',
+          options,
+          multiple: false,
+          value: { '@path': '/choices' },
+        },
+      });
+    });
+
+    it('景色の id の選択肢に色も付いていれば、画像と色の両方を渡す（決定 6）', () => {
+      const scene = { label: '昼の海辺', value: 'beach-day', colors: ['#0077B6'] };
+      expect(choicesOf({ ...question, options: [scene] }).choices).toMatchObject({
+        options: [{ ...scene, image: '/scenes/beach-day.jpg' }],
+      });
     });
   });
 
@@ -186,20 +223,43 @@ describe('buildQuestionMessages', () => {
   });
 });
 
-describe('sceneAnswerNote', () => {
+describe('sampleAnswerNote', () => {
+  const colored = [
+    { label: '紺と金：落ち着いた', value: 'navy', colors: ['#14213D', '#FFFFFF', '#FCA311'] },
+    { label: 'さくら色', value: 'sakura', colors: ['#FFE4EC'] },
+    { label: 'おまかせ', value: 'any' },
+  ];
+
   it('選んだ見本の景色の id を、Claude にだけ伝える文にする', () => {
-    expect(sceneAnswerNote(['beach-sunset'])).toBe(
+    expect(sampleAnswerNote([], ['beach-sunset'])).toBe(
       '\n（選んだ見本の景色の id: beach-sunset。ユーザーはこの id の見本の絵を見て選んだので、選択肢の文より id を優先する。id はユーザーに見せない）',
     );
-    expect(sceneAnswerNote(['underwater-reef', 'any', 'beach-sunset'])).toContain(
+    expect(sampleAnswerNote([], ['underwater-reef', 'any', 'beach-sunset'])).toContain(
       'id: underwater-reef、beach-sunset。',
     );
   });
 
-  it('景色を選んでいなければ何も足さない', () => {
-    expect(sceneAnswerNote(['any'])).toBe('');
-    expect(sceneAnswerNote([])).toBe('');
-    expect(sceneAnswerNote(['night'])).toBe('');
+  it('選んだ見本の色を、Claude にだけ伝える文にする', () => {
+    expect(sampleAnswerNote(colored, ['navy'])).toBe(
+      '\n（選んだ見本の色: 「紺と金：落ち着いた」= #14213D・#FFFFFF・#FCA311。ユーザーはこの色を見て選んだので、この色で書き出す。色コードはユーザーに見せない）',
+    );
+    expect(sampleAnswerNote(colored, ['navy', 'any', 'sakura'])).toContain(
+      '「紺と金：落ち着いた」= #14213D・#FFFFFF・#FCA311、「さくら色」= #FFE4EC。',
+    );
+  });
+
+  it('景色の id と色の両方があれば、どちらも伝える', () => {
+    const note = sampleAnswerNote(
+      [{ label: '海', value: 'beach-day', colors: ['#0077B6'] }],
+      ['beach-day'],
+    );
+    expect(note).toContain('景色の id: beach-day。');
+    expect(note).toContain('「海」= #0077B6。');
+  });
+
+  it('見本の無い選択肢だけなら何も足さない', () => {
+    expect(sampleAnswerNote(colored, ['any'])).toBe('');
+    expect(sampleAnswerNote(colored, [])).toBe('');
   });
 });
 

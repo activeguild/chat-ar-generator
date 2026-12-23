@@ -7,7 +7,7 @@ import { cardPurpose } from '../ar360/images';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
-import { formatAnswer, sceneAnswerNote, typedAnswerTexts } from './a2ui';
+import { formatAnswer, sampleAnswerNote, typedAnswerTexts } from './a2ui';
 import {
   imageQuestionFor,
   MAX_CALLS_PER_TURN,
@@ -139,7 +139,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       record.timeline.push({ kind: 'user', text: answer });
       record.typedTexts.push(...typedAnswerTexts(input));
       closeQuestion(record, answer);
-      return answerPrompt(question, answer + sceneAnswerNote(input.choices));
+      return answerPrompt(question, answer + sampleAnswerNote(question.options, input.choices));
     }
     case 'upload': {
       const { image, questionId } = input;

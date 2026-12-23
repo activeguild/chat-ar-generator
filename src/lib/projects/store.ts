@@ -40,7 +40,9 @@ export type ProjectRecord = ProjectData & {
   versions: SavedVersion[];
 };
 
-const OptionsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
+const OptionsSchema = z.array(
+  z.object({ label: z.string(), value: z.string(), colors: z.array(z.string()).optional() }),
+);
 
 const QuestionSchema = z.object({
   id: z.string(),

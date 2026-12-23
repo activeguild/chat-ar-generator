@@ -58,3 +58,17 @@
   object-fit: cover;
   border-radius: rem($spacing-xs);
 }
+
+// 白に近い色でも、白い背景の上で帯の形が分かるように枠を付ける
+.colors {
+  display: flex;
+  width: 100%;
+  height: rem(40px);
+  overflow: hidden;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($spacing-xs);
+
+  > span {
+    flex: 1;
+  }
+}

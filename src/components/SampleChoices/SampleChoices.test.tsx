@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { buildQuestionMessages, surfaceIdFor } from '../../lib/chat/a2ui';
-import { SceneChoices, sceneChoicesCatalog } from './SceneChoices';
+import { SampleChoices, sampleChoicesCatalog } from './SampleChoices';
 
 const options = [
   { label: '昼の海辺', value: 'beach-day', image: '/scenes/beach-day.jpg' },
@@ -18,10 +18,10 @@ const pressed = () =>
     .filter((b) => b.getAttribute('aria-pressed') === 'true')
     .map((b) => b.textContent);
 
-describe('SceneChoices', () => {
+describe('SampleChoices', () => {
   it('景色の選択肢には見本の画像と文を、ほかの選択肢には文だけを出す', () => {
     render(
-      <SceneChoices options={options} multiple={false} value={undefined} setValue={vi.fn()} />,
+      <SampleChoices options={options} multiple={false} value={undefined} setValue={vi.fn()} />,
     );
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['昼の海辺', '海の中', 'おまかせ']);
@@ -34,9 +34,40 @@ describe('SceneChoices', () => {
     expect(pressed()).toEqual([]);
   });
 
+  it('色の付いた選択肢には、書いた順に等しい幅で並べた色の帯を、文の上に出す（color-choice-samples.md の R1）', () => {
+    render(
+      <SampleChoices
+        options={[
+          { label: '紺と金', value: 'navy', colors: ['#14213D', '#FFFFFF', '#FCA311'] },
+          { label: '赤だけ', value: 'red', colors: ['#D7263D'] },
+          { label: 'おまかせ', value: 'any' },
+        ]}
+        multiple={false}
+        value={[]}
+        setValue={vi.fn()}
+      />,
+    );
+    const [navy, red, any] = screen.getAllByRole('button') as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    const cells = (button: HTMLElement) =>
+      [...(button.querySelector('.colors')?.children ?? [])].map(
+        (cell) => (cell as HTMLElement).style.background,
+      );
+    expect(cells(navy)).toEqual(['rgb(20, 33, 61)', 'rgb(255, 255, 255)', 'rgb(252, 163, 17)']);
+    expect(cells(red)).toEqual(['rgb(215, 38, 61)']);
+    expect(navy.firstElementChild).toHaveClass('colors');
+    expect(any.querySelector('.colors')).toBeNull();
+    // 色コードは画面にも読み上げにも出さない
+    expect(navy).toHaveAccessibleName('紺と金');
+    expect(navy.querySelector('.colors')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('見本を読めなければ画像だけを外し、選べるままにする', async () => {
     const setValue = vi.fn();
-    render(<SceneChoices options={options} multiple={false} value={[]} setValue={setValue} />);
+    render(<SampleChoices options={options} multiple={false} value={[]} setValue={setValue} />);
     const sea = screen.getByRole('button', { name: '海の中' });
     fireEvent.error(sea.querySelector('img') as HTMLImageElement);
     expect(sea.querySelector('img')).toBeNull();
@@ -48,7 +79,12 @@ describe('SceneChoices', () => {
   it('1 つだけ選ぶ質問では、押した 1 つに替わり、押し直しても外れない', async () => {
     const setValue = vi.fn();
     render(
-      <SceneChoices options={options} multiple={false} value={['beach-day']} setValue={setValue} />,
+      <SampleChoices
+        options={options}
+        multiple={false}
+        value={['beach-day']}
+        setValue={setValue}
+      />,
     );
     expect(pressed()).toEqual(['昼の海辺']);
     await userEvent.click(screen.getByRole('button', { name: '海の中' }));
@@ -59,7 +95,7 @@ describe('SceneChoices', () => {
 
   it('複数選べる質問では、押すたびに選ぶ・外す', async () => {
     const setValue = vi.fn();
-    render(<SceneChoices options={options} multiple value={['beach-day']} setValue={setValue} />);
+    render(<SampleChoices options={options} multiple value={['beach-day']} setValue={setValue} />);
     await userEvent.click(screen.getByRole('button', { name: '海の中' }));
     expect(setValue).toHaveBeenLastCalledWith(['beach-day', 'underwater-reef']);
     await userEvent.click(screen.getByRole('button', { name: '昼の海辺' }));
@@ -70,12 +106,15 @@ describe('SceneChoices', () => {
     const question = {
       id: 'toolu_1',
       text: 'どの景色にしますか？',
-      options: options.map(({ label, value }) => ({ label, value })),
+      options: [
+        ...options.map(({ label, value }) => ({ label, value })),
+        { label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] },
+      ],
       multiple: false,
       allowText: false,
       image: false,
     };
-    const processor = new MessageProcessor([sceneChoicesCatalog]);
+    const processor = new MessageProcessor([sampleChoicesCatalog]);
     processor.processMessages(buildQuestionMessages(question));
     const surface = processor.getSurface(surfaceIdFor(question)) as NonNullable<
       ReturnType<typeof processor.getSurface>
@@ -85,6 +124,7 @@ describe('SceneChoices', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: '海の中' }));
     expect(surface.dataModel.get('/choices')).toEqual(['underwater-reef']);
+    expect(screen.getByRole('button', { name: '紺と金' }).querySelector('.colors')).not.toBeNull();
     expect(pressed()).toEqual(['海の中']);
   });
 });
