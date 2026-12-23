@@ -61,6 +61,8 @@ export type UploadedImage = {
   bytes: number;
   /** かざす画像のカードでアップロードし、認識用のデータを作った画像。features は特徴点の数 */
   target?: { features: number };
+  /** 360 度背景で先に出す粗い画像（image-<番号>-preview.jpg）を一緒に保存した画像 */
+  preview?: true;
 };
 
 /** アップロードした動画・声。file は `video-<番号>.mp4` / `audio-<番号>.mp3`、seconds は長さ（秒） */

@@ -1,3 +1,5 @@
+import type { UploadedImage } from '../projects/types';
+
 type SceneSpec = {
   id: string;
   /** ユーザーに見せる名前 */
@@ -284,9 +286,19 @@ export function scenePreviewFile(id: SceneId): string {
   return `scene-${id}-preview.jpg`;
 }
 
-/** 360 度背景より先に出す粗い画像の名前。アップロードした画像には無い */
-export function panoramaPreviewFile(background: Background): string | undefined {
-  return background.type === 'scene' ? scenePreviewFile(background.scene) : undefined;
+/** アップロードした画像の、粗い画像の名前（保存先と、書き出したページのフォルダで同じ） */
+export function uploadPreviewFile(file: string): string {
+  return `${file.replace(/\.(jpg|png)$/, '')}-preview.jpg`;
+}
+
+/** 360 度背景より先に出す粗い画像の名前。アップロードした画像では、一緒に保存したときだけある */
+export function panoramaPreviewFile(
+  background: Background,
+  uploads: UploadedImage[] = [],
+): string | undefined {
+  if (background.type === 'scene') return scenePreviewFile(background.scene);
+  const image = uploads.find((u) => u.file === background.file);
+  return image?.preview ? uploadPreviewFile(image.file) : undefined;
 }
 
 /** Claude に渡す景色の説明（システムプロンプトに入れる） */

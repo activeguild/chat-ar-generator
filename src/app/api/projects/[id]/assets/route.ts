@@ -1,5 +1,5 @@
 import type { UploadResponse } from '../../../../../lib/projects/requests';
-import { errorResponse, resultResponse } from '../../../../../lib/server/http';
+import { errorResponse, formFile, resultResponse } from '../../../../../lib/server/http';
 import { projectService, SERVICE_MESSAGES } from '../../../../../lib/server/instance';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +18,9 @@ export async function POST(
   const question = form?.get('questionId');
   const questionId = typeof question === 'string' ? question : null;
   const data = Buffer.from(await file.arrayBuffer());
+  const preview = await formFile(form as FormData, 'preview');
   return resultResponse(
-    await projectService().upload(id, data, questionId),
+    await projectService().upload(id, data, questionId, preview),
     (value): UploadResponse => value,
   );
 }

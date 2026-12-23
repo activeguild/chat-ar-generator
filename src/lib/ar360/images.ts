@@ -9,6 +9,8 @@ const MB = 1024 * 1024;
 export const UPLOAD_LIMITS: ImageLimits = { bytes: 10 * MB, width: 8192, height: 4096 };
 /** LP に使う画像の上限（LP は体験の前に開くので、重い画像で始まりを遅らせない） */
 export const LP_IMAGE_LIMITS: ImageLimits = { bytes: 5 * MB, width: 4096, height: 4096 };
+/** アップロードした 360 度画像と一緒に受け付ける、粗い画像の上限（docs/specs/scene-fast-preview.md） */
+export const PREVIEW_LIMITS: ImageLimits = { bytes: 100 * 1024, width: 640, height: 640 };
 
 /** 送る前に画面で断るときの文言（サーバーが断るときと同じ） */
 export const IMAGE_MESSAGES = {

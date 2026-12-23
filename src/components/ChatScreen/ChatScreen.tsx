@@ -427,7 +427,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   /** ファイルを送る。card は画像・動画・声のカードから送るときの質問（カードの用途の上限で確かめる）。チャット欄からなら null */
   const upload = (file: File, card: Question | null) => {
-    const rejected = clientUploadError(file, card === null ? null : cardPurpose(card));
+    const purpose = card === null ? 'background' : cardPurpose(card);
+    const rejected = clientUploadError(file, purpose);
     if (rejected !== null) {
       setPlace('chat');
       setError(rejected);
@@ -435,7 +436,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     }
     void run(
       async () => {
-        setProject(await uploadImage(projectId, file, card?.id ?? null));
+        setProject(await uploadImage(projectId, file, card?.id ?? null, purpose));
       },
       card ? answered(card.id) : (latest, sent) => latest.uploads.length > sent.uploads,
     );

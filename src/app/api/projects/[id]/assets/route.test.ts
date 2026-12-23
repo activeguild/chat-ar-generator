@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeService, png } from '../../../../../../test/projectServiceFixture';
+import { jpeg, makeService, png } from '../../../../../../test/projectServiceFixture';
 
 const h = vi.hoisted(() => ({ fixture: null as Awaited<ReturnType<typeof makeService>> | null }));
 const fx = () => h.fixture as NonNullable<typeof h.fixture>;
@@ -61,5 +61,19 @@ describe('POST /api/projects/<ID>/assets', () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual(bad);
     }
+  });
+
+  it('粗い画像を付けると一緒に保存する。ファイルでなければ付いていないものとして扱う（scene-fast-preview.md）', async () => {
+    const { id } = await fx().service.create();
+    const body = form(new File([new Uint8Array(png(4096, 2048))], 'a.png'));
+    body.append('preview', new Blob([new Uint8Array(jpeg(640, 320))]));
+    const response = await upload(id, body);
+    expect((await response.json()).project.uploads).toEqual([
+      { file: 'image-1.png', width: 4096, height: 2048, bytes: 33, preview: true },
+    ]);
+    const text = form(new File([new Uint8Array(png(4096, 2048))], 'a.png'));
+    text.append('preview', 'rough');
+    const second = await (await upload(id, text)).json();
+    expect(second.project.uploads[1]).not.toHaveProperty('preview');
   });
 });

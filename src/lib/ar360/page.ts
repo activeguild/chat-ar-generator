@@ -1,3 +1,4 @@
+import type { UploadedImage } from '../projects/types';
 import {
   type Ar360Config,
   clearSceneOf,
@@ -309,12 +310,19 @@ const NESTED_SCRIPTS = [
   'wake-lock.js',
 ];
 
-/** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */
-export function renderAr360Page(config: Ar360Config, editor?: PageEditor): string {
+/**
+ * 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む。
+ * uploads は、アップロードした背景に粗い画像があるかを引くのに使う（編集画面は同じ PC から読むので渡さない）
+ */
+export function renderAr360Page(
+  config: Ar360Config,
+  editor?: PageEditor,
+  uploads?: UploadedImage[],
+): string {
   const { features } = config;
   const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
   const placements = placeObjects(config.objects, config.layout);
-  const panoramaPreview = panoramaPreviewFile(config.background);
+  const panoramaPreview = panoramaPreviewFile(config.background, uploads);
   const clearScene = clearSceneOf(config);
   const page = {
     ...config,
