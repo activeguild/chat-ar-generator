@@ -228,6 +228,16 @@ describe('createFramePace（docs/specs/ar360-smooth-on-slow-device.md）', () =>
     },
   );
 
+  it('試すたびに 1 秒以上止まる端末では、2 回目の中断で 1 に決め、上げ下げをくり返さない（決定 7）', () => {
+    const { run, stop, changes } = setup(2, (ratio) => 0.02 + 0.03 * ratio);
+    for (let i = 0; i < 1200; i++) {
+      const before = changes.length;
+      run(0.1);
+      if (changes.length > before && changes.at(-1) === 2) stop(1.1);
+    }
+    expect(changes).toEqual([1.5, 1, 2, 1, 2, 1]);
+  });
+
   it('atFull は、始めの値にして呼び、いまの値に戻す（R5）', () => {
     const { pace, run, changes, ratio } = setup(2, (r) => 0.05 + 0.02 * r);
     run(60);

@@ -21,6 +21,7 @@ export function createFramePace(renderer) {
   const steps = STEPS.filter((step) => step < full);
   let ratio = full;
   let floorPace = null; // いちばん下の値でも間に合わなかったときの、1 コマの長さ
+  let interrupted = false; // 始めの値を試している間に中断したことがあるか
   let last = null;
   let from = null; // 測り始める時刻
   let gaps = [];
@@ -62,9 +63,12 @@ export function createFramePace(renderer) {
         from = Math.max(from, now);
         if (floorPace !== null) {
           // 続けて測れなかったので比べられない。いちばん下に戻し、次に間に合わなかったときに試し直す
+          // （試すこと自体で止まる端末で上げ下げをくり返さないよう、試し直すのは 1 回だけ）
           floorPace = null;
           set(STEPS[STEPS.length - 1]);
           from = now + SETTLE_MS;
+          done = interrupted;
+          interrupted = true;
         }
         return;
       }
