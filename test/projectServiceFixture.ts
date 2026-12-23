@@ -40,3 +40,12 @@ export function png(width: number, height: number): Buffer {
   data.writeUInt32BE(height, 20);
   return data;
 }
+
+/** 大きさだけを持つ JPEG（SOI と SOF0）。bytes は全体の長さ */
+export function jpeg(width: number, height: number, bytes = 21): Buffer {
+  const data = Buffer.alloc(bytes);
+  Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08]).copy(data);
+  data.writeUInt16BE(height, 7);
+  data.writeUInt16BE(width, 9);
+  return data;
+}

@@ -14,6 +14,7 @@ import {
   sceneName,
   scenePreviewFile,
   upgradeBackground,
+  uploadPreviewFile,
 } from './scenes';
 
 const filesIn = (dir: string) => readdirSync(join(process.cwd(), dir)).sort();
@@ -65,7 +66,20 @@ describe('景色の一覧', () => {
     expect(panoramaPreviewFile({ type: 'scene', scene: 'beach-day' })).toBe(
       'scene-beach-day-preview.jpg',
     );
-    // アップロードした画像には粗い画像が無い
+  });
+
+  it('アップロードした画像の粗い画像は、一緒に保存したときだけある（scene-fast-preview.md の R9・R10）', () => {
+    const size = { width: 4096, height: 2048, bytes: 400_000 };
+    const uploads = [
+      { file: 'image-1.jpg', ...size },
+      { file: 'image-2.png', ...size, preview: true as const },
+    ];
+    expect(uploadPreviewFile('image-12.png')).toBe('image-12-preview.jpg');
+    expect(panoramaPreviewFile({ type: 'image', file: 'image-2.png' }, uploads)).toBe(
+      'image-2-preview.jpg',
+    );
+    expect(panoramaPreviewFile({ type: 'image', file: 'image-1.jpg' }, uploads)).toBeUndefined();
+    expect(panoramaPreviewFile({ type: 'image', file: 'image-3.jpg' }, uploads)).toBeUndefined();
     expect(panoramaPreviewFile({ type: 'image', file: 'image-2.png' })).toBeUndefined();
   });
 });

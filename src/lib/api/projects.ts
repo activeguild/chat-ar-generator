@@ -1,3 +1,4 @@
+import { makePanoramaPreview } from '../images/panoramaPreview';
 import type {
   CreateRequest,
   EditRequestBody,
@@ -11,7 +12,13 @@ import type {
   ShareResponse,
   UploadResponse,
 } from '../projects/requests';
-import type { ProjectSummary, ProjectView, UploadedMedia } from '../projects/types';
+import type {
+  ImagePurpose,
+  ProjectSummary,
+  ProjectView,
+  UploadedMedia,
+  UploadPurpose,
+} from '../projects/types';
 
 export const REQUEST_TIMEOUT_MS = 15_000;
 // サーバーは 1 回の送信を 120 秒で打ち切って結果を返す。その応答を待てるよう少し長くする
@@ -144,14 +151,26 @@ export async function restoreVersion(id: string, version: number): Promise<Proje
   return body.project;
 }
 
-/** 画像を送る。questionId は画像のカードから送るときの質問の ID（チャット欄の「画像を添付」からなら null） */
+/** 送るファイルのフォーム。360 度背景に使う画像には、先に出す粗い画像を作って付ける（作れなければ付けない） */
+async function imageForm(file: File, purpose: UploadPurpose): Promise<FormData> {
+  const form = new FormData();
+  form.append('file', file);
+  const preview = purpose === 'background' ? await makePanoramaPreview(file) : null;
+  if (preview !== null) form.append('preview', preview);
+  return form;
+}
+
+/**
+ * ファイルを送る。questionId は画像のカードから送るときの質問の ID（チャット欄の「画像を添付」からなら null）。
+ * purpose はカードの用途（チャット欄からなら background）
+ */
 export async function uploadImage(
   id: string,
   file: File,
   questionId: string | null,
+  purpose: UploadPurpose,
 ): Promise<ProjectView> {
-  const form = new FormData();
-  form.append('file', file);
+  const form = await imageForm(file, purpose);
   if (questionId !== null) form.append('questionId', questionId);
   const body = await request<UploadResponse>(
     `/api/projects/${id}/assets`,
@@ -165,10 +184,9 @@ export async function uploadImage(
 export async function addImage(
   id: string,
   file: File,
-  purpose: 'lp' | 'background',
+  purpose: ImagePurpose,
 ): Promise<ImageResponse> {
-  const form = new FormData();
-  form.append('file', file);
+  const form = await imageForm(file, purpose);
   form.append('purpose', purpose);
   return request<ImageResponse>(
     `/api/projects/${id}/images`,
