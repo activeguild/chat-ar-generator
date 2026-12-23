@@ -163,10 +163,18 @@ function partFields({ parts }: ImageTrackingConfig): Fields[] {
   });
 }
 
-type Pair = [before: Fields, after: Fields];
+/** 前（i 番目）と後（j 番目）の物・部品の組。differences は違う項目の数 */
+type Pair = {
+  i: number;
+  j: number;
+  from: Fields;
+  to: Fields;
+  otherType: number;
+  differences: number;
+};
 
 /**
- * 並び順に意味の無い物・部品を、同じ種類で違う項目の少ないものから順に組にする（同じなら位置の近いもの）。
+ * 物・部品を、同じ種類で違う項目の少ないものから順に組にする（同じなら位置の近いもの）。
  * 位置ごとに比べると、途中の 1 つを入れ替えただけで、後ろの全部が変わったことになる
  */
 function pairUp(before: Fields[], after: Fields[]): Pair[] {
@@ -186,15 +194,29 @@ function pairUp(before: Fields[], after: Fields[]): Pair[] {
       a.differences - b.differences ||
       Math.abs(a.i - a.j) - Math.abs(b.i - b.j),
   );
-  const pairs: Pair[] = [];
   const paired = { before: new Set<number>(), after: new Set<number>() };
-  for (const { i, j, from, to } of candidates) {
-    if (paired.before.has(i) || paired.after.has(j)) continue;
+  return candidates.filter(({ i, j }) => {
+    if (paired.before.has(i) || paired.after.has(j)) return false;
     paired.before.add(i);
     paired.after.add(j);
-    pairs.push([from, to]);
-  }
-  return pairs;
+    return true;
+  });
+}
+
+/** 並び順の意味。place = 場所が決まる（円・らせんなど）、overlap = 重なったときの前後が決まる、none = 無い */
+type Order = 'place' | 'overlap' | 'none';
+
+/** 前後が入れ替わって、見た目が変わる組があるか */
+function reordered(pairs: Pair[], order: Order): boolean {
+  if (order === 'none') return false;
+  const followed = pairs.filter(({ to, otherType, differences }) =>
+    order === 'place' ? differences === 0 : otherType === 0 && to.type !== 'narration',
+  );
+  // 画像に重ねた動画は奥行きを持たず、画像の面（0）に出る
+  const depth = ({ to }: Pair) => to.z ?? 0;
+  return followed.some((a) =>
+    followed.some((b) => a.i < b.i && a.j > b.j && (order === 'place' || depth(a) === depth(b))),
+  );
 }
 
 function itemChanges(
@@ -202,21 +224,24 @@ function itemChanges(
   names: Names,
   before: Fields[],
   after: Fields[],
-  ordered: boolean,
+  order: Order,
 ): string[] {
+  const all = pairUp(before, after);
+  const moved = reordered(all, order) ? [`${noun}の順番`] : [];
   if (before.length !== after.length) {
-    const changed = pairUp(before, after).filter(([a, b]) => differing(a, b).length > 0).length;
+    const changed = all.filter(({ differences }) => differences > 0).length;
     return [
       `${noun}の数（${before.length} 個 → ${after.length} 個）`,
       ...(changed > 0 ? [`ほかの${noun}の設定（${changed} 個）`] : []),
+      ...moved,
     ];
   }
-  const pairs = ordered
-    ? before.map((item, i): Pair => [item, after[i] as Fields])
-    : pairUp(before, after);
+  const keysOf =
+    order === 'place'
+      ? before.map((item, i) => differing(item, after[i] as Fields))
+      : all.map(({ from, to }) => differing(from, to));
   const counts = new Map<string, number>();
-  for (const [a, b] of pairs) {
-    const keys = differing(a, b);
+  for (const keys of keysOf) {
     // 種類が違えば持つ項目も違うので、種類だけを出す
     const shown = keys.includes('type') ? ['type'] : keys;
     for (const name of new Set(shown.map((key) => names[key] ?? OTHER))) {
@@ -224,10 +249,12 @@ function itemChanges(
     }
   }
   // 名前の表の順に並べる（変わった物の順番で、並びが変わらないように）
-  return [...new Set([...Object.values(names), OTHER])].flatMap((name) => {
+  const changes = [...new Set([...Object.values(names), OTHER])].flatMap((name) => {
     const count = counts.get(name);
     return count === undefined ? [] : [`${noun}の${name}（${count} 個）`];
   });
+  // 並び順で場所が決まる物は、上で位置ごとに比べている
+  return order === 'place' ? changes : [...changes, ...moved];
 }
 
 function sectionChanges(names: Names, before: Fields, after: Fields): string[] {
@@ -250,7 +277,7 @@ export function changeSummary(before: ArConfig, after: ArConfig): string[] {
     if (key === 'arType' || key === 'preset') return [];
     if (key === 'parts') {
       const [from, to] = [prev, next] as unknown as [ImageTrackingConfig, ImageTrackingConfig];
-      return itemChanges('部品', PART_NAMES, partFields(from), partFields(to), false);
+      return itemChanges('部品', PART_NAMES, partFields(from), partFields(to), 'overlap');
     }
     if (key === 'objects') {
       const [from, to] = [prev, next] as unknown as [Ar360Config, Ar360Config];
@@ -261,7 +288,7 @@ export function changeSummary(before: ArConfig, after: ArConfig): string[] {
         objectFields(from, comparesPlace),
         objectFields(to, comparesPlace),
         // 「個別に指定」のほかは、並び順で場所が決まる
-        from.layout.type !== 'manual' || to.layout.type !== 'manual',
+        from.layout.type === 'manual' && to.layout.type === 'manual' ? 'none' : 'place',
       );
     }
     const section = SECTION_NAMES[key];

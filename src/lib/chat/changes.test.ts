@@ -104,6 +104,17 @@ describe('changeSummary（360 度）', () => {
     ]);
   });
 
+  it('物の数と一緒に並び順も変わったら、「物の順番」を添える（「個別に指定」では場所が変わらないので出さない）', () => {
+    const extra = { shape: 'star' as const, color: '#FFFFFF', label: '新' };
+    const objects = [...[...base.objects].reverse(), extra];
+    expect(changeSummary(base, { ...base, objects })).toEqual([
+      '物の数（4 個 → 5 個）',
+      '物の順番',
+    ]);
+    const manual: Ar360Config = { ...base, layout: { type: 'manual' } };
+    expect(changeSummary(manual, { ...manual, objects })).toEqual(['物の数（4 個 → 5 個）']);
+  });
+
   it('同じ物が 2 つあるとき、1 つだけ残っても 2 つとも残ったとは数えない', () => {
     const [a, b] = base.objects as [Ar360Config['objects'][number], Ar360Config['objects'][number]];
     expect(changeSummary({ ...base, objects: [a, a] }, { ...base, objects: [a, b, b] })).toEqual([
@@ -395,6 +406,23 @@ describe('changeSummary（画像トラッキング）', () => {
       '部品の向き（2 個）',
       '部品の出し方（2 個）',
     ]);
+  });
+
+  it('同じ奥行きの部品の順番が入れ替わったら、重なり方が変わるので「部品の順番」と出す', () => {
+    const text = { type: 'text', text: 'あ', color: '#FFFFFF', ...place };
+    const video = { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...place };
+    const narration = { type: 'narration', file: 'audio-1.mp3', ...place };
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    expect(changeSummary(parts(text, card), parts(card, text))).toEqual(['部品の順番']);
+    expect(changeSummary(parts(video, text), parts(text, video))).toEqual(['部品の順番']);
+    expect(changeSummary(parts(text, card), parts(card, text, narration))).toEqual([
+      '部品の数（2 個 → 3 個）',
+      '部品の順番',
+    ]);
+    // 奥行きが違えば手前のものが前に出たまま。声は画面に出ない
+    const front = { ...text, z: 0.5 };
+    expect(changeSummary(parts(front, card), parts(card, front))).toEqual([]);
+    expect(changeSummary(parts(narration, card), parts(card, narration))).toEqual([]);
   });
 
   it('部品の種類が変わったら、ほかの項目は並べない', () => {
