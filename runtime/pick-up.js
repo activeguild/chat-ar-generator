@@ -19,18 +19,38 @@ export function handGuide(label) {
   return `${label ? `「${label}」` : ''}なぞると回せます。もう一度押すと戻ります。`;
 }
 
-/** 飾りのはみ出しも含めた、形の中心と、いちばん長い辺（形の座標）。囲む球で測ると、角のある形だけ小さく見える */
-function boundsOf(T, mesh) {
-  const box = new T.Box3();
-  mesh.geometry.computeBoundingBox();
-  box.copy(mesh.geometry.boundingBox);
-  for (const part of mesh.children) {
-    part.updateMatrix();
-    part.geometry.computeBoundingBox();
-    box.union(part.geometry.boundingBox.clone().applyMatrix4(part.matrix));
+/** 飾りも含めた形の点（中心からの位置）と、中心、いちばん長い辺。どれも形の座標 */
+function outlineOf(T, mesh) {
+  const points = [];
+  for (const part of [mesh, ...mesh.children]) {
+    if (part !== mesh) part.updateMatrix();
+    const { position } = part.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const point = new T.Vector3().fromBufferAttribute(position, i);
+      points.push(part === mesh ? point : point.applyMatrix4(part.matrix));
+    }
   }
+  const box = new T.Box3().setFromPoints(points);
+  const center = box.getCenter(new T.Vector3());
   const { x, y, z } = box.getSize(new T.Vector3());
-  return { center: box.getCenter(new T.Vector3()), size: Math.max(x, y, z) };
+  for (const point of points) point.sub(center);
+  return { points, center, size: Math.max(x, y, z) };
+}
+
+/**
+ * 手元の距離で、turn の向きから見た形の幅・高さの長いほうが span（m）に見える倍率。
+ * 手前に出た面ほど大きく見える分も数える。真横を向けた薄い板は大きくしすぎないよう、いちばん長い辺でも抑える
+ */
+function fitScale(T, { points, size }, turn, span) {
+  let scale = span / size;
+  const point = new T.Vector3();
+  for (const p of points) {
+    const { x, y, z } = point.copy(p).applyQuaternion(turn);
+    const across = Math.max(Math.abs(x), Math.abs(y));
+    const reach = across * HOLD_DISTANCE + (span / 2) * z;
+    if (reach > 0) scale = Math.min(scale, ((span / 2) * HOLD_DISTANCE) / reach);
+  }
+  return scale;
 }
 
 /**
@@ -63,18 +83,22 @@ export function createHand(T, { camera, fov, instant }) {
 
   /** いつもの姿（body の大きさと向き）を入れ直した後に呼び、手元の姿と割合 k で混ぜる */
   function pose(o) {
-    const { k, spun, bounds, turn } = o.grab;
+    const { k, spun, outline, turn } = o.grab;
     const e = smooth(k);
     o.mesh.rotation.set(spun.x * (1 - e), spun.y * (1 - e), 0);
-    const visible =
-      2 * HOLD_DISTANCE * Math.tan((fov * Math.PI) / 360) * Math.min(1, camera.aspect);
-    const scale = (HOLD_SIZE * visible) / bounds.size;
+    if (o.grab.aspect !== camera.aspect) {
+      const height = 2 * HOLD_DISTANCE * Math.tan((fov * Math.PI) / 360);
+      const span = HOLD_SIZE * height * Math.min(1, camera.aspect);
+      o.grab.aspect = camera.aspect;
+      o.grab.scale = fitScale(T, outline, o.turn, span);
+    }
+    const { scale } = o.grab;
     // 見ている人から見た向きを、置き場所から見た向きに直す
     o.holder.getWorldQuaternion(facing).invert();
     facing.multiply(camera.quaternion).multiply(turn).multiply(o.turn);
     place.set(0, 0, -HOLD_DISTANCE).applyQuaternion(camera.quaternion).add(camera.position);
     o.holder.worldToLocal(place);
-    place.sub(offset.copy(bounds.center).multiplyScalar(scale).applyQuaternion(facing));
+    place.sub(offset.copy(outline.center).multiplyScalar(scale).applyQuaternion(facing));
     o.body.position.copy(place).multiplyScalar(e);
     o.body.scale.setScalar(o.body.scale.x + (scale - o.body.scale.x) * e);
     o.body.quaternion.slerp(facing, e);
@@ -95,7 +119,9 @@ export function createHand(T, { camera, fov, instant }) {
       o.grab = {
         k: 0,
         spun: { x: fold(o.mesh.rotation.x), y: fold(o.mesh.rotation.y) },
-        bounds: boundsOf(T, o.mesh),
+        outline: outlineOf(T, o.mesh),
+        aspect: null, // scale を決めたときの画面の縦横比
+        scale: 0,
         turn: new T.Quaternion(),
       };
       grabbed.add(o);

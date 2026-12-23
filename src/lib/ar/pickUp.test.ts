@@ -93,55 +93,92 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
     expect(worldOf(item.mesh).z).toBeCloseTo(-0.3, 5);
   });
 
-  it('元の大きさ・距離によらず、画面の短い辺の 55% の大きさにそろえる', () => {
-    const half = 0.3 * Math.tan(Math.PI / 6);
-    const radius = (aspect: number, options: Options) => {
-      const { hand, run } = setup({ aspect });
-      const { item, rest } = makeItem(options);
-      hand.take(item);
-      run(1, rest);
-      return 0.5 * item.body.scale.x;
-    };
+  /** 画面の短い辺に対する、カメラから見た物の幅と高さの長いほう */
+  const looks = (
+    camera: { aspect: number; updateMatrixWorld: () => void },
+    mesh: { geometry: { attributes: { position: { count: number } } }; matrixWorld: unknown },
+  ) => {
+    camera.updateMatrixWorld();
+    const { position } = mesh.geometry.attributes;
+    const box = new THREE.Box3();
+    const point = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).project(camera);
+      box.expandByPoint(point);
+    }
+    const { x, y } = box.getSize(new THREE.Vector3());
+    return Math.max(x * camera.aspect, y) / 2 / Math.min(1, camera.aspect);
+  };
+
+  it('元の大きさ・距離によらず、画面の短い辺の 55% の大きさに見える。画面の向きを変えてもそろえ直す', () => {
     for (const options of [
       { size: 0.3 },
       { size: 3 },
       { at: [0, 1, -20] as [number, number, number] },
     ]) {
-      expect(radius(0.5, options)).toBeCloseTo(0.55 * half * 0.5, 5);
-      expect(radius(2, options)).toBeCloseTo(0.55 * half, 5);
+      const { camera, hand, run } = setup({ aspect: 0.5 });
+      const { item, rest } = makeItem(options);
+      hand.take(item);
+      run(1, rest);
+      item.mesh.updateWorldMatrix(true, false);
+      expect(looks(camera, item.mesh)).toBeCloseTo(0.55, 2);
+      camera.aspect = 2;
+      camera.updateProjectionMatrix();
+      run(1 / 60, rest);
+      item.mesh.updateWorldMatrix(true, false);
+      expect(looks(camera, item.mesh)).toBeCloseTo(0.55, 2);
     }
   });
 
-  it('角のある形・細長い形も、いちばん長い辺で同じ大きさにそろえる', () => {
-    for (const geometry of [
-      new THREE.BoxGeometry(0.8, 0.8, 0.8),
-      new THREE.ConeGeometry(0.2, 0.8),
-      new THREE.BoxGeometry(0.8, 0.1, 0.1),
+  it('角のある形・細長い形・傾けた形も、手前に出た分を含めて 55% に見える', () => {
+    for (const [geometry, turn] of [
+      [new THREE.BoxGeometry(0.8, 0.8, 0.8), 0],
+      [new THREE.BoxGeometry(0.8, 0.8, 0.8), Math.PI / 4],
+      [new THREE.TetrahedronGeometry(0.7), 0],
+      [new THREE.ConeGeometry(0.2, 0.8), 0],
+      [new THREE.BoxGeometry(0.8, 0.1, 0.1), 0],
     ]) {
-      const { hand, run } = setup({ aspect: 1 });
-      const { item, rest } = makeItem();
+      const { camera, hand, run } = setup({ aspect: 2 });
+      const { item, rest } = makeItem({ turn });
       item.mesh.geometry = geometry;
       hand.take(item);
       run(1, rest);
-      const side = 0.55 * 2 * 0.3 * Math.tan(Math.PI / 6);
-      expect(0.8 * item.body.scale.x).toBeCloseTo(side, 5);
+      item.mesh.updateWorldMatrix(true, false);
+      // 前後で左右の幅が違う形は、広いほうの端で決まるので少し小さい
+      expect(looks(camera, item.mesh)).toBeGreaterThan(0.5);
+      expect(looks(camera, item.mesh)).toBeLessThan(0.555);
     }
   });
 
+  it('奥へ向けた細長い物は、なぞって横を向けても画面に収まる大きさにする', () => {
+    const { camera, hand, run } = setup({ aspect: 1 });
+    const { item, rest } = makeItem({ turn: Math.PI / 2 });
+    item.mesh.geometry = new THREE.BoxGeometry(0.8, 0.05, 0.05);
+    hand.take(item);
+    run(1, rest);
+    hand.turn(180, 0);
+    run(1 / 60, rest);
+    item.mesh.updateWorldMatrix(true, false);
+    expect(looks(camera, item.mesh)).toBeGreaterThan(0.5);
+    expect(looks(camera, item.mesh)).toBeLessThan(0.65);
+  });
+
   it('飾りのはみ出しも含めた大きさでそろえ、その中心を画面の中央に置く', () => {
-    const { hand, run } = setup({ aspect: 1 });
+    const { camera, hand, run } = setup({ aspect: 1 });
     const { item, rest } = makeItem();
     const trim = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 16));
     trim.position.y = 1;
     item.mesh.add(trim);
     hand.take(item);
     run(1, rest);
-    const scale = item.body.scale.x;
-    expect(1 * scale).toBeCloseTo(0.55 * 0.3 * Math.tan(Math.PI / 6), 5);
+    trim.updateWorldMatrix(true, false);
     const [a, b] = [worldOf(item.mesh), worldOf(trim)];
     expect((a.x + b.x) / 2).toBeCloseTo(0, 5);
     expect((a.y + b.y) / 2).toBeCloseTo(0, 5);
     expect((a.z + b.z) / 2).toBeCloseTo(-0.3, 5);
+    // 上下に 2 つ並ぶので、1 つは半分くらいの高さに見える
+    expect(looks(camera, trim)).toBeGreaterThan(0.24);
+    expect(looks(camera, trim)).toBeLessThan(0.31);
   });
 
   it('自転の途中でも、設定の向きの正面から始まる', () => {
