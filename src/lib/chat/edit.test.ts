@@ -50,6 +50,15 @@ describe('changedKeys', () => {
     expect(changedKeys(top, none)).toEqual(['ui.photo']);
   });
 
+  it('押したときの演出の「出さない」は、設定に無いのと同じとみなす（ar360-tap-burst.md の R7）', () => {
+    const before = { title: 'a', features: { findGame: true } };
+    const none = { title: 'a', features: { findGame: true, tap: 'none' } };
+    const hearts = { title: 'a', features: { findGame: true, tap: 'hearts' } };
+    expect(changedKeys(before, none)).toEqual([]);
+    expect(changedKeys(before, hearts)).toEqual(['features.tap']);
+    expect(changedKeys(hearts, none)).toEqual(['features.tap']);
+  });
+
   it('写真の文字を空にしただけなら変わったものとせず、書いたら ui.photoCaption', () => {
     const before = { title: 'a', ui: { photo: 'top' } };
     const empty = { title: 'a', ui: { photo: 'top', photoCaption: '' } };

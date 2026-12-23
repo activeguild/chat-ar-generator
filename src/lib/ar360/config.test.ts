@@ -1310,6 +1310,42 @@ describe('背景の街並み（city-background.md）', () => {
   });
 });
 
+describe('押したときの演出（ar360-tap-burst.md）', () => {
+  const withTap = (tap: unknown) =>
+    ({ ...valid, features: { ...valid.features, tap } }) as Ar360Config;
+  const NOTICE =
+    'features.tap（hearts）は書かれていなかったので、前の値を残しました。押したときの演出を消すときは features.tap に "none" を書いてください。';
+
+  it.each(['none', 'confetti', 'sparkle', 'hearts', 'stars'])('%s を選べる（R1）', (tap) => {
+    expect(parseAr360Config(withTap(tap))).toEqual({ ok: true, config: withTap(tap) });
+  });
+
+  it('決まった種類のほかは断る（R1）', () => {
+    const result = parseAr360Config(withTap('snow'));
+    expect(result.ok ? [] : result.errors).toEqual([expect.stringMatching(/^features\.tap: /)]);
+  });
+
+  it('省いた書き出しでは、プリセットを変えても前の値を残し、消し方を伝える（R8）', () => {
+    expect(keepOmitted(withTap('hearts'), valid)).toEqual(withTap('hearts'));
+    expect(keptNotice(withTap('hearts'), valid)).toBe(NOTICE);
+    const celebration: Ar360Config = { ...valid, preset: 'celebration' };
+    expect(keepOmitted(withTap('hearts'), celebration)).toEqual({
+      ...withTap('hearts'),
+      preset: 'celebration',
+    });
+    expect(keptNotice(withTap('hearts'), celebration)).toBe(NOTICE);
+  });
+
+  it('書いた値はそのまま使う。前が「出さない」なら伝えない（R8）', () => {
+    for (const next of [withTap('none'), withTap('stars')]) {
+      expect(keepOmitted(withTap('hearts'), next)).toEqual(next);
+      expect(keptNotice(withTap('hearts'), next)).toBe('');
+    }
+    expect(keepOmitted(withTap('none'), valid)).toEqual(withTap('none'));
+    expect(keptNotice(withTap('none'), valid)).toBe('');
+  });
+});
+
 describe('写真の文字（photo-caption.md）', () => {
   const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
   const errorsOf = (value: unknown) => {

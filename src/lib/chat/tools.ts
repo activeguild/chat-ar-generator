@@ -7,6 +7,7 @@ import {
   OBJECT_ORBITS,
   OBJECT_SHAPES,
   PRESET_IDS,
+  TAP_BURSTS,
 } from '../ar360/config';
 import {
   IMAGE_TRACKING_PRESET_IDS,
@@ -274,7 +275,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" } を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -481,6 +482,12 @@ export const TOOLS: BetaTool[] = [
             walking: { type: 'boolean', description: '歩数（PC は W・S キー）で前後に移動' },
             ambient: AMBIENT_SCHEMA,
             completion: COMPLETION_SCHEMA,
+            tap: {
+              type: 'string',
+              enum: [...TAP_BURSTS],
+              description:
+                '押したときの演出。オブジェクトを押すと（見つけるゲームでは、見つめて・近づいて見つけたときも）その物から粒が弾ける。none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）/ hearts（ハート）/ stars（星）。色は置いたオブジェクトの色から自動で決まり、選べない。省くと前の値が残る（消すときは none を書く）',
+            },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
         },

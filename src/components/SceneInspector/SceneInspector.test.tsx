@@ -712,6 +712,22 @@ describe('SceneInspector', () => {
     ]);
   });
 
+  it('押したときの演出を選べ、選んでいる間は編集画面では出ないことを書く（ar360-tap-burst.md の R7）', async () => {
+    render(<Harness initial={editConfig} start={section('features')} />);
+    const features = within(screen.getByRole('group', { name: '機能' }));
+    const field = features.getByLabelText('押したときの演出');
+    const note = '編集画面では出ません。書き出したページでオブジェクトを押すと出ます';
+    expect(optionTexts(field)).toEqual(['出さない', '紙吹雪', 'きらめき', 'ハート', '星']);
+    expect(field).toHaveValue('none');
+    expect(features.queryByText(note)).toBeNull();
+    await userEvent.selectOptions(field, 'ハート');
+    expect(latest.features).toEqual({ ...editConfig.features, tap: 'hearts' });
+    expect(features.getByText(note)).toBeInTheDocument();
+    await userEvent.selectOptions(field, '出さない');
+    expect(latest.features.tap).toBe('none');
+    expect(features.queryByText(note)).toBeNull();
+  });
+
   it.each([
     ['bubbles', ['#BDEBFF', '#FFD1F0', '#FFFFFF']],
     ['hearts', ['#FF5C8A', '#FF9EBB']],

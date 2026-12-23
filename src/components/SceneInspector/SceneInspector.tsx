@@ -5,6 +5,7 @@ import {
   HEX_COLOR,
   OBJECT_SHAPES,
   showsPhoto,
+  TAP_BURSTS,
 } from '../../lib/ar360/config';
 import {
   DEFAULT_CITY,
@@ -101,6 +102,14 @@ const AMBIENTS = [
   { value: 'stars', label: '星' },
   { value: 'rain', label: '雨' },
 ] as const;
+
+const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
+  none: '出さない',
+  confetti: '紙吹雪',
+  sparkle: 'きらめき',
+  hearts: 'ハート',
+  stars: '星',
+};
 
 const AMOUNTS = [
   { value: 'few', label: '少なめ' },
@@ -320,6 +329,17 @@ export function SceneInspector({
               onChange({ ...config, features: { ...config.features, ambient } })
             }
           />
+          <SelectField
+            label="押したときの演出"
+            value={config.features.tap ?? 'none'}
+            options={TAP_BURSTS.map((value) => ({ value, label: TAP_BURST_NAMES[value] }))}
+            onChange={(tap) => onChange({ ...config, features: { ...config.features, tap } })}
+          />
+          {(config.features.tap ?? 'none') !== 'none' && (
+            <p className={styles.note}>
+              編集画面では出ません。書き出したページでオブジェクトを押すと出ます
+            </p>
+          )}
         </FieldGroup>
       )}
       {selection.section === 'ui' && (

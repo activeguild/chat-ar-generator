@@ -37,6 +37,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
   await writeFile(join(sources.runtimeDir, 'lp-share.js'), 'lp-share');
+  await writeFile(join(sources.runtimeDir, 'tap-burst.js'), 'tap-burst');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(
     join(sources.threeDir, 'three.core.js'),
@@ -104,6 +105,7 @@ describe('publishAr360', () => {
       'index.html',
       'lp-share.js',
       'shapes.js',
+      'tap-burst.js',
       'three.core.js',
       'three.module.js',
       'wake-lock.js',
