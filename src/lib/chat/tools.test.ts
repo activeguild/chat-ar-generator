@@ -288,6 +288,29 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain('ケーキに文字は書けないので、名前や年数は文字の部品で添える');
   });
 
+  it('360 度・画像トラッキングの進め方に、宝箱の使いどころと見え方の注意を含む（treasure-chest-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に treasureChest（ふたが開いて金貨の見える宝箱）がある');
+    expect(ar360).toContain('宝探し・謎解き・来店キャンペーンなど、見つけるゲームの的やゴール');
+    expect(ar360).toContain('決めた順番で見つけるゲーム（findOrder）の最後の物');
+    expect(ar360).toContain('茶（#8A4B22）が定番で、赤（#B3262E）・紺（#1F3A6B）も合う');
+    expect(ar360).toContain(
+      '金具の色は箱の色に合わせて金かこげ茶に自動で決まり、金貨は金・宝石は赤で、どれも選べない',
+    );
+    expect(ar360).toContain('ふたは開いたままで、押したときに開く動きは無い');
+    expect(ar360).toContain('いつも前を見せたいときは spin を false にする');
+    expect(ar360).toContain(
+      '新しく置く宝箱には rotation を書かない（x・z を変えると傾く）。すでに rotation のある宝箱は、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の treasureChest（宝箱）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、前は画像の下の辺の側を向く',
+    );
+    expect(imageTracking).toContain('正面から見る画像でも、箱の中の金貨は見える');
+    expect(imageTracking).toContain('ふたは開いたままで、押したときに開く動きは無い');
+  });
+
   it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -570,7 +593,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },

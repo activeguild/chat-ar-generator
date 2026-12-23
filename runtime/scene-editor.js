@@ -18,6 +18,7 @@ import {
   GLOW_EMISSIVE,
   giftGeometry,
   glowHalo,
+  treasureChestGeometry,
 } from './shapes.js';
 
 const DEG = Math.PI / 180;
@@ -51,6 +52,7 @@ const GEOMETRIES = {
   christmasTree: () => christmasTreeGeometry(THREE, 1, -0.5),
   daruma: () => darumaGeometry(THREE, 1, -0.5),
   cake: () => cakeGeometry(THREE, 1, -0.5),
+  treasureChest: () => treasureChestGeometry(THREE, 1, -0.5),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);

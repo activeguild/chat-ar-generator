@@ -79,3 +79,4 @@
 | [share-card.md](./share-card.md) | LINE や SNS でリンクを送ったときに、タイトルと画像のカードを出す（置く先の URL を入れて ZIP を作る） | 確定 |
 | [editor-lp-readable.md](./editor-lp-readable.md) | LP の編集画面で、読みにくい文字の色を知らせて、1 回で直せるようにする | 確定 |
 | [lp-start-button-in-view.md](./lp-start-button-in-view.md) | 長い LP でも、開始ボタンを画面の端に残していつでも押せるようにする（360 度・画像トラッキング） | 確定 |
+| [treasure-chest-shape.md](./treasure-chest-shape.md) | オブジェクトの形に、金貨の入った宝箱を足す（360 度・画像トラッキング） | 確定 |
