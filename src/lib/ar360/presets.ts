@@ -17,6 +17,7 @@ export const AMBIENT_DEFAULT_COLORS: Record<AmbientType, string[]> = {
   rain: ['#C8D8E8'],
   // 紙を通した火の明かり（ambient-lantern.md の決定 7）
   lanterns: ['#FFB347', '#FF8C42', '#FFD27F'],
+  butterflies: ['#FFA03C', '#4FB3FF', '#FFE27A'],
 };
 
 export function ambientOf(type: AmbientType): NonNullable<Ar360Config['features']['ambient']> {

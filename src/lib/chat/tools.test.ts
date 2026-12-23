@@ -931,9 +931,10 @@ describe('TOOLS', () => {
                         'stars',
                         'rain',
                         'lanterns',
+                        'butterflies',
                       ],
                       description:
-                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン',
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶',
                     },
                     colors: {
                       type: 'array',
@@ -1072,7 +1073,7 @@ describe('prompt', () => {
       '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタンから 1 つ）',
+      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶から 1 つ）',
     );
     // 雨・虹を提案してよい場面（決定 252・253）
     expect(SYSTEM_PROMPT).toContain(
@@ -1081,6 +1082,10 @@ describe('prompt', () => {
     // ランタンを提案してよい場面（ambient-lantern.md の R8）
     expect(SYSTEM_PROMPT).toContain(
       '夜の体験・ランタン祭り・観光・イルミネーション・願いごとなどの体験なら、周囲の演出のランタン（lanterns。明かりのともった紙のランタンが空へ昇る）を提案してよい。夜空の背景に合う。押して飛ばす・文字や絵を入れることはできない。追悼・慰霊の体験では自分からは提案しない（頼まれたら付ける）',
+    );
+    // 蝶を提案してよい場面（ambient-butterfly.md の R8）
+    expect(SYSTEM_PROMPT).toContain(
+      '花・庭園・植物園・春・自然・ブライダル・美容などの体験なら、周囲の演出の蝶（butterflies。羽ばたきながら周りを舞う）を提案してよい。押す・物や手にとまらせる・羽の模様を変えることはできない。集める・見つける的にしたいときは、オブジェクトで作る',
     );
   });
 
@@ -1107,7 +1112,7 @@ describe('prompt', () => {
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタンから 1 つ））。複数選択にする',
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶から 1 つ））。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',

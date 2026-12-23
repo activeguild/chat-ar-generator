@@ -1778,7 +1778,7 @@ export function startAr360(THREE, config) {
       },
     };
   }
-  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン）。体験する人に付いて動く
+  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶）。体験する人に付いて動く
   const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
   if (ambient) scene.add(ambient.object);
   // 押したときの演出（docs/specs/ar360-tap-burst.md）。items はまだ空なので、色は設定から渡す

@@ -252,6 +252,7 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       stars: ['#FFD84D', '#FFFFFF'],
       rain: ['#C8D8E8'],
       lanterns: ['#FFB347', '#FF8C42', '#FFD27F'],
+      butterflies: ['#FFA03C', '#4FB3FF', '#FFE27A'],
     });
   });
 });

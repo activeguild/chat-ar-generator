@@ -781,13 +781,14 @@ void main() {
   }
 
   // 画像は壁にも机にもあり、どちらが空かは分からない。粒の演出は画面に正対して、いつも画面の上を向いて見えるので、
-  // 立体のランタンの頭も画面の上へ向ける（画像の上の辺へ向けると、机に置いた画像で横倒しに見える）
-  const seenUp = new THREE.Vector3();
-  const turn = new THREE.Quaternion();
-  function viewUp() {
-    camera.getWorldQuaternion(turn);
-    seenUp.set(0, 1, 0).applyQuaternion(turn);
-    return seenUp.applyQuaternion(ambientHolder.getWorldQuaternion(turn).invert());
+  // 立体のランタンの頭・蝶の背中も画面の上へ向ける（画像の上の辺へ向けると、机に置いた画像で横倒しに見える）
+  // 上の向きだけでなくカメラの向きをそのまま渡す（上だけから姿勢を作ると、上がちょうど逆を向く所で向きが定まらず、
+  // 少しの揺れで蝶の群れが一斉に回る）
+  const facing = new THREE.Quaternion();
+  const seen = new THREE.Quaternion();
+  function viewFacing() {
+    ambientHolder.getWorldQuaternion(facing).invert();
+    return facing.multiply(camera.getWorldQuaternion(seen));
   }
 
   function dotTexture() {
@@ -1102,7 +1103,7 @@ void main() {
     }
     updateFireworks(dt);
     updateTap(dt, clock);
-    if (ambient && anchor.visible) ambient.update(dt, undefined, viewUp());
+    if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());
     anchor.getWorldScale(worldScale);
     for (const { material, base, scale } of pointMaterials)
       material.size = base * scale * worldScale.x;
