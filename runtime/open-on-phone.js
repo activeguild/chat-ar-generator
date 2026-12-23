@@ -1,7 +1,9 @@
 // QR コードの規格が求める余白（マスの数）
 const QUIET_ZONE = 4;
-// これより長いと、画面に出す大きさではマスが細かく、読み取りにくい
-const MAX_URL_LENGTH = 300;
+// 画面に出す大きさの上限（px）。右下の隅に収まり、MAX_URL_LENGTH の URL（余白込みで 61 マス）でも 1 マスが 3px になる
+const MAX_SIZE = 183;
+// これより長いとマスが増え、1 マスが 3px を割って読み取りにくい
+const MAX_URL_LENGTH = 230;
 // 書き出すときに作るファイル（src/lib/ar/qrScript.ts）で runtime/ には無いので、名前を変数で渡す
 // （そのまま書くと、テストで読み込む Vite が解決できずに失敗する）
 const QR_SCRIPT = './qrcode.js';
@@ -27,6 +29,9 @@ function drawQr({ size, data }) {
   const all = size + QUIET_ZONE * 2;
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', `0 0 ${all} ${all}`);
+  // 1 マスが整数の px でないとマスの幅がそろわず、読み取れないことがある
+  svg.setAttribute('width', String(all * Math.floor(MAX_SIZE / all)));
+  svg.setAttribute('shape-rendering', 'crispEdges');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', 'このページを開く QR コード');
   const cells = document.createElementNS(SVG, 'path');

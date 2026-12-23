@@ -527,7 +527,10 @@ body.pano video {
    どの背景の上でも読み取れるよう、LP の配色を使わない */
 .intro .lp-phone {
   display: flex;
+  /* 狭い枠では、文を QR コードの下に折り返す */
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 14px;
   width: 100%;
   max-width: 22rem;
@@ -541,13 +544,15 @@ body.pano video {
 }
 .lp-phone svg {
   display: block;
-  flex: none;
-  /* 300 文字の URL でも、1 マスが読み取れる大きさになるようにする */
-  width: 176px;
-  height: 176px;
+  /* 幅は、1 マスが整数の px になるように open-on-phone.js が決める */
+  max-width: 100%;
+  height: auto;
   border-radius: 6px;
   background: #ffffff;
   fill: #000000;
+}
+.lp-phone div {
+  flex: 1 1 7.5rem;
 }
 .intro .lp-phone p {
   margin: 0;
@@ -561,19 +566,22 @@ body.pano video {
   font-size: 0.95rem;
   font-weight: 700;
 }
-/* LP の部品は中央の 30rem に並ぶので、これだけ幅があれば右下の隅は空いている。ブラウザの文字の大きさを上げると
-   LP の幅も広がるので、条件も rem にする */
-@media (min-width: 64rem) and (min-height: 480px) {
+/* LP の部品は中央の 30rem に並ぶので、これだけ幅があれば右下の隅は空いている。ブラウザの文字の大きさを変えると
+   LP と枠の文も伸び縮みするので、rem でも見る（枠には px の部分もあるので、小さくしたときは px のほうが効く） */
+@media (min-width: 64rem) and (min-width: 1024px) and (min-height: 30rem) and (min-height: 480px) {
   .intro .lp-phone {
     position: fixed;
     right: 24px;
     bottom: 24px;
-    flex-direction: column;
+    flex-flow: column;
     gap: 10px;
-    width: 200px;
+    width: 208px;
     margin: 0;
     padding: 12px;
     text-align: center;
+  }
+  .lp-phone div {
+    flex: none;
   }
 }
 /* よくある質問（docs/specs/lp-faq.md）。揃えが中央でも、読みやすいよう左に揃えて幅いっぱいに出す */

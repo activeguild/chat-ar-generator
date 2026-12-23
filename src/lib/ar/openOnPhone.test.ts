@@ -44,10 +44,10 @@ describe('canOpenOnPhone（スマホで開ける URL か）', () => {
     expect(canOpenOnPhone(new URL(url))).toBe(false);
   });
 
-  it('300 文字の URL までは出し、301 文字からは出さない', () => {
+  it('230 文字の URL までは出し、231 文字からは出さない', () => {
     const url = (length: number) => new URL('https://example.com/'.padEnd(length, 'a'));
-    expect(url(300).href).toHaveLength(300);
-    expect([canOpenOnPhone(url(300)), canOpenOnPhone(url(301))]).toEqual([true, false]);
+    expect(url(230).href).toHaveLength(230);
+    expect([canOpenOnPhone(url(230)), canOpenOnPhone(url(231))]).toEqual([true, false]);
   });
 });
 
@@ -89,6 +89,17 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
     expect(dark(cells)).toBe(dark(inner));
   });
 
+  it.each([
+    ['短い URL', 20, 5],
+    ['よくある長さの URL', 60, 4],
+    ['上限の長さの URL', 230, 3],
+  ])('%s でも、1 マスが整数の px で 3px 以上になる', async (_, length, cell) => {
+    await startOpenOnPhone(new URL('https://example.com/'.padEnd(length, 'a')), load);
+    const svg = document.querySelector('.lp-phone svg');
+    const cells = Number(svg?.getAttribute('viewBox')?.split(' ')[2]);
+    expect(Number(svg?.getAttribute('width'))).toBe(cells * cell);
+  });
+
   it('スマホ・タブレットでは出さず、QR コードの処理も読まない', async () => {
     setPointer(false);
     await startOpenOnPhone(new URL(url), load);
@@ -103,9 +114,16 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
   });
 
   it('何も渡さなければ、いま開いているページの URL で決める', async () => {
-    // jsdom のページは http://localhost:3000/
-    await startOpenOnPhone();
-    expect(card()).toBeNull();
+    vi.stubGlobal('location', { href: url });
+    await startOpenOnPhone(undefined, load);
+    const { size } = QRCode.create(url, { errorCorrectionLevel: 'L' }).modules;
+    expect(drawnCells()).toHaveLength(size + 8);
+    expect(
+      drawnCells()
+        .slice(4, -4)
+        .flatMap((row) => row.slice(4, -4)),
+    ).toEqual(Array.from(QRCode.create(url, { errorCorrectionLevel: 'L' }).modules.data, Number));
+    vi.unstubAllGlobals();
   });
 
   it('QR コードの処理を読めなければ、理由を残して何も出さない', async () => {
@@ -116,5 +134,20 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
     expect(warn.mock.calls).toEqual([[failed]]);
     expect(card()).toBeNull();
     expect(document.querySelector('.intro')?.children).toHaveLength(2);
+  });
+
+  it('QR コードを計算できなければ、理由を残して枠も出さない', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failed = new Error('The amount of data is too big');
+    load.mockResolvedValue({
+      default: {
+        create: () => {
+          throw failed;
+        },
+      },
+    });
+    await startOpenOnPhone(new URL(url), load);
+    expect(warn.mock.calls).toEqual([[failed]]);
+    expect(card()).toBeNull();
   });
 });
