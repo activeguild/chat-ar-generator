@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { Ar360Config, LpBlock } from '../ar360/config';
+import { EXAMPLES } from '../ar360/examples';
+import type { ImageTrackingConfig } from '../imageTracking/config';
+import { nextRequests } from './nextRequests';
+
+const labels = (config: Ar360Config | ImageTrackingConfig) =>
+  nextRequests(config).map((r) => r.label);
+
+const logo: LpBlock = { type: 'logo', file: 'image-2.png', alt: '' };
+const share: LpBlock = { type: 'share', text: '友だちに教える' };
+const text: LpBlock = { type: 'text', text: '本文' };
+const button: LpBlock = { type: 'button', text: '始める' };
+
+/** 360 度の案をすべて使っている設定 */
+const full: Ar360Config = {
+  ...editConfig,
+  objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1 })),
+  lp: { ...editConfig.lp, blocks: [logo, button, share] },
+  ui: { ...editConfig.ui, photo: 'bottom', photoCaption: '秋祭り' },
+  features: {
+    findGame: true,
+    spatialAudio: false,
+    fireworks: true,
+    walking: false,
+    ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
+    completion: { type: 'message', heading: 'クリア', text: '' },
+    tap: 'hearts',
+  },
+};
+
+describe('nextRequests（360 度）', () => {
+  it('まだ使っていないものを決まった順に、入力欄に入れる文つきで返す', () => {
+    expect(nextRequests(editConfig).map((r) => [r.label, r.text])).toEqual([
+      ['ロゴを入れる', '開始画面に、お店や会社のロゴを入れたいです。'],
+      [
+        '記念写真を撮れるようにする',
+        '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
+      ],
+      ['見つけるゲームにする', '置いた物を見つけて遊べるゲームにしてください。'],
+      ['友だちに送るボタンを付ける', '開始画面に、友だちに送れる共有ボタンを付けてください。'],
+      [
+        '雪や紙吹雪を降らせる',
+        '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
+      ],
+      ['花火を上げる', '花火が上がるようにしてください。'],
+      ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
+      ['物を光らせる', '置いた物を光らせてください。'],
+      ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
+    ]);
+  });
+
+  it('全部使っていれば、色や雰囲気の案だけを返す', () => {
+    expect(labels(full)).toEqual(['色や雰囲気を変える']);
+  });
+
+  it('明示した「なし」も、使っていないとみなす', () => {
+    const none: Ar360Config = {
+      ...full,
+      ui: { ...full.ui, photo: 'none', photoCaption: undefined },
+      features: {
+        ...full.features,
+        ambient: { type: 'none' },
+        completion: { type: 'none' },
+        tap: 'none',
+      },
+    };
+    expect(labels(none)).toEqual([
+      '記念写真を撮れるようにする',
+      'クリアのメッセージを出す',
+      '雪や紙吹雪を降らせる',
+      '押すと弾ける演出を付ける',
+      '色や雰囲気を変える',
+    ]);
+  });
+
+  it('撮影ボタンがあって文字が空なら、写真の文字を案にする', () => {
+    const request = nextRequests({ ...full, ui: { ...full.ui, photoCaption: '' } })[0];
+    expect(request).toMatchObject({
+      label: '写真に文字を入れる',
+      text: '撮った写真に、お店やイベントの名前を入れたいです。入れる文字は、',
+    });
+  });
+
+  it('見つけるゲームが ON でクリアのメッセージが無ければ、その案を返す', () => {
+    const request = nextRequests({
+      ...full,
+      features: { ...full.features, completion: undefined },
+    })[0];
+    expect(request).toMatchObject({
+      label: 'クリアのメッセージを出す',
+      text: '全部見つけたときに、メッセージを出したいです。伝えたいことは、',
+    });
+  });
+
+  it('開始画面の部品が上限（12 個）なら、部品を足す案を出さない', () => {
+    const withBlocks = (texts: number) =>
+      labels({
+        ...full,
+        lp: { ...full.lp, blocks: [button, ...Array.from({ length: texts }, () => text)] },
+      });
+    expect(withBlocks(11)).toEqual(['色や雰囲気を変える']);
+    expect(withBlocks(10)).toEqual([
+      'ロゴを入れる',
+      '友だちに送るボタンを付ける',
+      '色や雰囲気を変える',
+    ]);
+  });
+
+  it('例「夜空の星さがし」の先頭の 4 つ', () => {
+    const star = EXAMPLES.find((e) => e.id === 'starHunt') as (typeof EXAMPLES)[number];
+    expect(labels(star.config).slice(0, 4)).toEqual([
+      'ロゴを入れる',
+      '記念写真を撮れるようにする',
+      '友だちに送るボタンを付ける',
+      '雪や紙吹雪を降らせる',
+    ]);
+  });
+});
+
+describe('nextRequests（画像トラッキング）', () => {
+  type Part = ImageTrackingConfig['parts'][number];
+  const at = { x: 0, y: 0, z: 0, size: 1, tilt: 0, appear: 'fade' } as const;
+  const shape: Part = { type: 'shape', shape: 'box', color: '#FF0000', spin: true, ...at };
+  const colors = { color: '#FFFFFF', textColor: '#14213D' };
+  const buy = { label: '買う', url: 'https://example.com/' };
+  const link: Part = { type: 'link', ...buy, ...colors, ...at };
+  const card = (links: (typeof buy)[]): Part => ({
+    type: 'card',
+    heading: '新発売',
+    text: '',
+    links,
+    ...colors,
+    ...at,
+  });
+
+  const bare: ImageTrackingConfig = { ...itConfig, parts: [shape] };
+
+  it('360 度だけの案は出さず、ページへの案内を足す', () => {
+    expect(nextRequests(bare).map((r) => [r.label, r.text])).toEqual([
+      ['ロゴを入れる', '開始画面に、お店や会社のロゴを入れたいです。'],
+      ['申し込みや商品のページへ案内する', '押すとページが開くボタンを置きたいです。開く URL は、'],
+      ['友だちに送るボタンを付ける', '開始画面に、友だちに送れる共有ボタンを付けてください。'],
+      [
+        '雪や紙吹雪を降らせる',
+        '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
+      ],
+      ['花火を上げる', '花火が上がるようにしてください。'],
+      ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
+      ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
+    ]);
+  });
+
+  it('リンクのボタンか、リンクのある解説カードがあれば、ページへの案内を出さない', () => {
+    const LINK = '申し込みや商品のページへ案内する';
+    expect(labels({ ...bare, parts: [shape, link] })).not.toContain(LINK);
+    expect(labels({ ...bare, parts: [card([buy])] })).not.toContain(LINK);
+    expect(labels({ ...bare, parts: [card([])] })).toContain(LINK);
+  });
+
+  it('部品が上限（20 個）なら、ページへの案内を出さない', () => {
+    const LINK = '申し込みや商品のページへ案内する';
+    const parts = (n: number) => Array.from({ length: n }, () => shape);
+    expect(labels({ ...bare, parts: parts(20) })).not.toContain(LINK);
+    expect(labels({ ...bare, parts: parts(19) })).toContain(LINK);
+  });
+
+  it('演出を全部使っていれば出さない', () => {
+    const config: ImageTrackingConfig = {
+      ...bare,
+      parts: [link],
+      lp: { ...bare.lp, blocks: [logo, button, share] },
+      features: {
+        fireworks: true,
+        ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
+        tap: { type: 'confetti', colors: ['#FFFFFF'] },
+      },
+    };
+    expect(labels(config)).toEqual(['色や雰囲気を変える']);
+    const off = { ...config, features: { ...config.features, tap: { type: 'none' as const } } };
+    expect(labels(off)).toEqual(['押すと弾ける演出を付ける', '色や雰囲気を変える']);
+  });
+});
