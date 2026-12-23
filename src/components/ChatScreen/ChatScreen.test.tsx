@@ -444,6 +444,20 @@ describe('ChatScreen', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('例から作ったプロジェクトを、開始の依頼の処理中に開き直しても、開始を送り直さない', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({
+        publishedVersion: 1,
+        timeline: [{ kind: 'user', text: '例「夜空の星さがし」から始めます' }],
+        awaitingStart: true,
+        waiting: true,
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('考えています…')).toBeInTheDocument();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('質問に答える', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     vi.mocked(sendMessage).mockResolvedValue(

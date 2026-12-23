@@ -242,7 +242,7 @@ describe('runTurn', () => {
     const { deps: d, calls } = deps([message([text('できています')])]);
     const result = await runTurn(base, { kind: 'start' }, d);
     expect(calls[0]?.messages).toEqual([
-      { role: 'user', content: [{ type: 'text', text: exampleMessage(example) }] },
+      { role: 'user', content: [{ type: 'text', text: exampleMessage(example, 1) }] },
     ]);
     // 書き出したのは Claude ではないので、書き出しの印（published）は付かない
     expect(result.timeline).toEqual([
@@ -255,12 +255,16 @@ describe('runTurn', () => {
   it('例の設定を伝える前に文を送ったら、例の設定を伝える文を前に付ける（いままでの始め方では付けない）', async () => {
     const example = exampleConfig('starHunt');
     const { deps: d, calls } = deps([message([text('はい')]), message([text('はい')])]);
-    await runTurn(project({ config: example }), { kind: 'text', text: '店名を入れて' }, d);
+    await runTurn(
+      project({ config: example, publishedVersion: 1 }),
+      { kind: 'text', text: '店名を入れて' },
+      d,
+    );
     expect(calls[0]?.messages).toEqual([
       {
         role: 'user',
         content: [
-          { type: 'text', text: exampleMessage(example) },
+          { type: 'text', text: exampleMessage(example, 1) },
           { type: 'text', text: '店名を入れて' },
         ],
       },
@@ -273,11 +277,22 @@ describe('runTurn', () => {
 
   it('例から始めた開始の依頼が断られても、例の設定を伝えた文は会話に残す', async () => {
     const example = exampleConfig('starHunt');
-    const { deps: d } = deps([message([text('できません')], 'refusal')]);
-    const result = await runTurn(project({ config: example }), { kind: 'start' }, d);
-    expect(result.history).toEqual([
-      { role: 'user', content: [{ type: 'text', text: exampleMessage(example) }] },
+    const { deps: d, calls } = deps([
+      message([text('できません')], 'refusal'),
+      message([text('はい')]),
     ]);
+    const result = await runTurn(
+      project({ config: example, publishedVersion: 1 }),
+      { kind: 'start' },
+      d,
+    );
+    expect(result.history).toEqual([
+      { role: 'user', content: [{ type: 'text', text: exampleMessage(example, 1) }] },
+    ]);
+    // 続けて送っても、例の設定は 1 回だけ渡る
+    await runTurn(result, { kind: 'text', text: '店名を入れて' }, d);
+    expect(JSON.stringify(calls[1]?.messages).split('用途別の例「')).toHaveLength(2);
+    expect(JSON.stringify(calls[1]?.messages)).toContain('店名を入れて');
   });
 
   it('会話が始まっていれば開始できない', async () => {

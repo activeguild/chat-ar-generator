@@ -306,31 +306,38 @@ describe('使用量', () => {
 
 describe('runClaudeCodeTurn', () => {
   it('例の設定が Claude に届かないうちに文を送ったら、例の設定を伝える文を前に付ける', async () => {
+    const bubble = { kind: 'user' as const, text: '例「空飛ぶ水族館」から始めます' };
     const example = exampleConfig('aquarium');
     const failed = project({
       config: example,
       publishedVersion: 1,
       needsRetry: true,
-      retryPrompt: exampleMessage(example),
+      retryPrompt: exampleMessage(example, 1),
+      timeline: [bubble],
     });
     const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
     const input = { kind: 'text', text: '店名を入れて' } as const;
     const result = await runClaudeCodeTurn(failed, input, deps(sdk));
-    const prompt = `${exampleMessage(example)}\n\n店名を入れて`;
+    const prompt = `${exampleMessage(example, 1)}\n\n店名を入れて`;
     expect(calls[0]?.prompt).toBe(prompt);
     expect(result.retryPrompt).toBe(prompt);
 
-    // 会話が始まった後と、例から始めていないときは付けない
+    // 未ログインなどの失敗でも sessionId は付くので、Claude が一度も答えていなければ付ける
     await runClaudeCodeTurn({ ...failed, sessionId: 's1' }, input, deps(sdk));
-    expect(calls[1]?.prompt).toBe('店名を入れて');
-    await runClaudeCodeTurn(project(), input, deps(sdk));
+    expect(calls[1]?.prompt).toBe(prompt);
+
+    // Claude が答えた後と、例から始めていないときは付けない
+    const timeline = [bubble, { kind: 'assistant' as const, text: 'できています' }];
+    await runClaudeCodeTurn({ ...failed, sessionId: 's1', timeline }, input, deps(sdk));
     expect(calls[2]?.prompt).toBe('店名を入れて');
+    await runClaudeCodeTurn(project(), input, deps(sdk));
+    expect(calls[3]?.prompt).toBe('店名を入れて');
   });
 
   it('届かなかった開始の依頼の再送では、同じ文を 1 回だけ送る', async () => {
     const example = exampleConfig('aquarium');
-    const retryPrompt = exampleMessage(example);
-    const failed = project({ config: example, needsRetry: true, retryPrompt });
+    const retryPrompt = exampleMessage(example, 1);
+    const failed = project({ config: example, publishedVersion: 1, needsRetry: true, retryPrompt });
     const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
     await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
     expect(calls[0]?.prompt).toBe(retryPrompt);
@@ -344,8 +351,8 @@ describe('runClaudeCodeTurn', () => {
       { kind: 'start' },
       deps(sdk),
     );
-    expect(calls[0]?.prompt).toBe(exampleMessage(example));
-    expect(result.retryPrompt).toBe(exampleMessage(example));
+    expect(calls[0]?.prompt).toBe(exampleMessage(example, 1));
+    expect(result.retryPrompt).toBe(exampleMessage(example, 1));
     expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できています' }]);
   });
 

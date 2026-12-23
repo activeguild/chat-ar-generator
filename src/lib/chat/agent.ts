@@ -371,7 +371,7 @@ export async function runTurn(
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
   const start = record.sendStart;
-  const missed = missedStart(record, input.kind, record.history.length > 0);
+  const missed = missedStart(record, input, record.history.length > 0);
   const blocks = userBlocks(record, input);
   appendUser(record, missed === null ? blocks : [{ type: 'text', text: missed }, ...blocks]);
   await deps.checkpoint?.({ ...record, needsRetry: true });

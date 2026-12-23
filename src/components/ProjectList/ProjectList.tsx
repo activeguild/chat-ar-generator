@@ -18,6 +18,9 @@ const AR_TYPE_LABELS = { ar360: '360 度', imageTracking: '画像トラッキン
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
 
+// 下のほうの例を押したときも理由に気づけるよう、見えるところまで動かす
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' });
+
 export function ProjectList() {
   const router = useRouter();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
@@ -62,7 +65,7 @@ export function ProjectList() {
         {creating ? '作成中…' : '新しい AR を作る'}
       </Button>
       {error !== null && (
-        <p className={styles.error} role="alert">
+        <p ref={reveal} className={styles.error} role="alert">
           {error}
         </p>
       )}

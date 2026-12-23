@@ -13,7 +13,12 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
+// jsdom には scrollIntoView が無い
+const scrollIntoView = vi.fn();
+
 beforeEach(() => {
+  scrollIntoView.mockReset();
+  Element.prototype.scrollIntoView = scrollIntoView;
   vi.mocked(fetchProjects).mockReset();
   vi.mocked(createProject).mockReset();
   push.mockReset();
@@ -201,6 +206,9 @@ describe('ProjectList', () => {
     render(<ProjectList />);
     await userEvent.click(screen.getByRole('button', { name: /空飛ぶ水族館/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('作れませんでした');
+    // 下のほうの例を押したときも、理由が見えるところまで動かす
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('alert'));
     expect(screen.getAllByRole('button')).toHaveLength(7);
     for (const button of screen.getAllByRole('button')) expect(button).toBeEnabled();
   });
