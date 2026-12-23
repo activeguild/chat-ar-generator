@@ -307,6 +307,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 別のタブや開き直す前に送った依頼を、サーバーが処理している
   const waiting = load.phase === 'ready' && load.project.waiting;
   const thinking = busy || waiting;
+  // 待ち始めた時点の会話の長さ。再送は会話に何も足さずに成功することがあり、最後に残る前の回のエラーと見分ける
+  const [waitedFrom, setWaitedFrom] = useState(0);
+  const [wasThinking, setWasThinking] = useState(false);
+  if (thinking !== wasThinking) {
+    setWasThinking(thinking);
+    if (thinking && load.phase === 'ready') setWaitedFrom(load.project.timeline.length);
+  }
   useTabTitle(
     load.phase === 'ready'
       ? {
@@ -317,7 +324,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             error !== null ||
             (editing !== null && editError !== null) ||
             load.project.needsRetry ||
-            load.project.timeline.at(-1)?.kind === 'error',
+            load.project.timeline.slice(waitedFrom).at(-1)?.kind === 'error',
           asked: load.project.pendingQuestion !== null,
         }
       : null,

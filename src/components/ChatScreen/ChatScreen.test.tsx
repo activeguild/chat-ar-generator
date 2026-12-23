@@ -811,6 +811,19 @@ describe('ChatScreen', () => {
       expect(document.title).toBe('chat-ar-generator');
     });
 
+    it('再送で、文を足さずに書き出して終わったら、前の失敗が会話の最後に残っていても「返答あり」にする', async () => {
+      const timeline = [...TITLED.timeline, { kind: 'error' as const, text: '失敗しました' }];
+      vi.mocked(fetchProject).mockResolvedValue(project({ ...TITLED, timeline, needsRetry: true }));
+      vi.mocked(sendMessage).mockImplementation(
+        reply(project({ ...TITLED, timeline, publishedVersion: 1 })),
+      );
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: '再送' }));
+      await waitFor(() =>
+        expect(document.title).toBe('● 返答あり 星を見つけよう | chat-ar-generator'),
+      );
+    });
+
     it('編集の確定を断られたときも「要確認」にし、閉じた後の返答では「返答あり」に戻る', async () => {
       stubMatchMedia(true);
       vi.spyOn(console, 'error').mockImplementation(() => {});
