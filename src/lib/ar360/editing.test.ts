@@ -311,6 +311,24 @@ describe('LP の部品', () => {
       ],
     });
     const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
+    // 写真の並びは、使える画像の最新の 2 枚で作る。1 枚しか無ければ同じ画像を 2 回置く
+    const photo = (file: string) => ({ file, caption: '' });
+    const wide = [{ file: 'image-9.jpg', width: 8192, height: 4096, bytes: 1000 }];
+    expect(newBlock('photos', wide)).toBeNull();
+    expect(newBlock('photos', [...uploads, ...wide])).toEqual({
+      type: 'photos',
+      photos: [photo('image-1.jpg'), photo('image-1.jpg')],
+    });
+    const more = ['image-3.jpg', 'image-4.jpg'].map((file) => ({
+      file,
+      width: 512,
+      height: 512,
+      bytes: 1000,
+    }));
+    expect(newBlock('photos', [...small, ...more])).toEqual({
+      type: 'photos',
+      photos: [photo('image-3.jpg'), photo('image-4.jpg')],
+    });
     // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
     expect(newBlock('image', small)).toEqual({
       type: 'image',
@@ -891,6 +909,14 @@ describe('setBlockText / setBlockItems', () => {
   it('よくある質問は、キャンバスからの書き換えの知らせでは変わらない（lp-faq.md の R4）', () => {
     const faq = { type: 'faq' as const, questions: [{ question: '有料？', answer: '無料です' }] };
     const base: Ar360Config = { ...config, lp: { ...config.lp, blocks: [faq] } };
+    expect(setBlockText(base, 0, 'x')).toBe(base);
+    expect(setBlockItems(base, 0, ['x'])).toBe(base);
+  });
+
+  it('写真の並びは、キャンバスからの書き換えの知らせでは変わらない（lp-photos.md の R4）', () => {
+    const photo = { file: 'image-2.png', caption: '店内' };
+    const photos = { type: 'photos' as const, photos: [photo, photo] };
+    const base: Ar360Config = { ...config, lp: { ...config.lp, blocks: [photos] } };
     expect(setBlockText(base, 0, 'x')).toBe(base);
     expect(setBlockItems(base, 0, ['x'])).toBe(base);
   });

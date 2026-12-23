@@ -80,6 +80,7 @@
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
 | [lp-overview.md](./lp-overview.md) | LP（開始画面）に「開催概要」の表を置く（360 度・画像トラッキング） | 確定 |
 | [lp-steps.md](./lp-steps.md) | LP（開始画面）に、番号つきの「流れ」を置く（360 度・画像トラッキング） | 確定 |
+| [lp-photos.md](./lp-photos.md) | LP（開始画面）に、横になぞってめくる「写真の並び」を置く（360 度・画像トラッキング） | 確定 |
 | [chat-tab-title.md](./chat-tab-title.md) | 返答が届いたことを、タブの題名で知らせる | 確定 |
 | [ar360-object-motion.md](./ar360-object-motion.md) | 360 度のオブジェクトの揺れ方（弾む・左右に揺れる・脈打つ・揺れない）を物ごとに選ぶ | 確定 |
 | [share-card.md](./share-card.md) | LINE や SNS でリンクを送ったときに、タイトルと画像のカードを出す（置く先の URL を入れて ZIP を作る） | 確定 |

@@ -812,7 +812,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -831,6 +831,7 @@ describe('TOOLS', () => {
                           'faq',
                           'overview',
                           'steps',
+                          'photos',
                         ],
                       },
                       text: { type: 'string' },
@@ -858,6 +859,14 @@ describe('TOOLS', () => {
                           type: 'object',
                           properties: { title: { type: 'string' }, detail: { type: 'string' } },
                           required: ['title', 'detail'],
+                        },
+                      },
+                      photos: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: { file: { type: 'string' }, caption: { type: 'string' } },
+                          required: ['file', 'caption'],
                         },
                       },
                       file: { type: 'string' },
@@ -1323,7 +1332,7 @@ describe('prompt の LP と画像', () => {
 
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び）を好きな順に並べて組みます',
     );
     // 開催概要を出す場面と、書いてよいこと（lp-overview.md の R5）
     expect(SYSTEM_PROMPT).toContain(
@@ -1340,6 +1349,16 @@ describe('prompt の LP と画像', () => {
     );
     expect(SYSTEM_PROMPT).toContain('押して開くリンクや地図にはできない');
     expect(SYSTEM_PROMPT).toContain('期間が過ぎても表示は自動では変わらない');
+    // 写真の並びを出す場面と、書いてよいこと（lp-photos.md の R5）
+    const photos = SYSTEM_PROMPT.split('\n').find((l) => l.startsWith('- LP の「写真の並び」'));
+    expect(photos).toContain('写真が 2 枚以上あるとき');
+    expect(photos).toContain('画像の部品を縦に並べる代わりに提案する');
+    expect(photos).toContain('開始ボタンの後に置く（場所の希望があれば従う）');
+    expect(photos).toContain('正方形に切って見せる');
+    expect(photos).toContain('purpose: "lp" のカードで 1 枚ずつ頼む');
+    expect(photos).toContain('届いていない写真の枠は作らない');
+    expect(photos).toContain('写っている物はあなたには見えない');
+    expect(photos).toContain('押して大きく見る・自動で送る・リンクを付けることはできない');
     // 流れを出す場面と、書いてよいこと（lp-steps.md の R5）
     expect(SYSTEM_PROMPT).toContain(
       '順番のある案内を 2 段階以上話したら、箇条書きや文に書く代わりに、開始ボタンの後に置く提案をする（場所の希望があれば従う）',

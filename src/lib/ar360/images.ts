@@ -34,6 +34,7 @@ export function lpFiles(lp: Lp): string[] {
   const files = lp.background.type === 'image' ? [lp.background.file] : [];
   for (const block of lp.blocks) {
     if (block.type === 'image' || block.type === 'logo') files.push(block.file);
+    if (block.type === 'photos') files.push(...block.photos.map((p) => p.file));
   }
   return files;
 }

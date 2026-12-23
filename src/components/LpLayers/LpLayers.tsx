@@ -10,6 +10,7 @@ import {
   moveBlock,
   type NewBlockType,
   newBlock,
+  photosBlock,
   removeBlock,
 } from '../../lib/ar360/editing';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
@@ -45,6 +46,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   faq: 'よくある質問',
   overview: '開催概要',
   steps: '流れ',
+  photos: '写真の並び',
 };
 
 const NEW_TYPES: NewBlockType[] = [
@@ -61,6 +63,7 @@ const NEW_TYPES: NewBlockType[] = [
   'faq',
   'overview',
   'steps',
+  'photos',
 ];
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
@@ -75,6 +78,7 @@ export function blockSummary(block: LpBlock): string {
   // 行と手順も、質問と同じく必ず 1 つ以上ある
   if (block.type === 'overview') return `${name}: ${(block.rows[0] as { label: string }).label}`;
   if (block.type === 'steps') return `${name}: ${(block.steps[0] as { title: string }).title}`;
+  if (block.type === 'photos') return `${name}: ${block.photos.length} 枚`;
   if ('file' in block) return `${name}: ${block.file}`;
   return name;
 }
@@ -97,7 +101,7 @@ export function LpLayers({
     onChange(next);
     onSelect(next.lp.blocks.indexOf(made));
   };
-  // 画像・ロゴは LP に使える画像が無いと作れない（その場でアップロードして足す）
+  // 画像・ロゴ・写真の並びは LP に使える画像が無いと作れない（その場でアップロードして足す）
   const addable = newBlock(newType, uploads);
 
   const move = (from: number, to: number) => {
@@ -209,9 +213,11 @@ export function LpLayers({
             onUpload={onUpload}
             onChange={(file) =>
               add(
-                newType === 'image'
-                  ? { type: 'image', file, width: 'medium', rounded: false, alt: '' }
-                  : { type: 'logo', file, alt: '' },
+                newType === 'photos'
+                  ? photosBlock([file])
+                  : newType === 'image'
+                    ? { type: 'image', file, width: 'medium', rounded: false, alt: '' }
+                    : { type: 'logo', file, alt: '' },
               )
             }
           />

@@ -338,6 +338,81 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('写真の並び: 画像と説明を直し、写真を足す・消す・前後に動かす（lp-photos.md の R4）', async () => {
+    const uploads = ['image-2.png', 'image-3.png'].map((file) => ({
+      file,
+      width: 512,
+      height: 512,
+      bytes: 1000,
+    }));
+    const photo = (file: string, caption = '') => ({ file, caption });
+    render(
+      <Harness
+        uploads={[...editUploads, ...uploads]}
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'photos', photos: [photo('image-2.png', '店内'), photo('image-2.png')] },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: 写真の並び' }));
+    const photos = () => (latest.lp.blocks[1] as { photos: object[] }).photos;
+    const add = () => group.getByRole('button', { name: '写真を足す' });
+    const button = (name: string) => group.getByRole('button', { name });
+    expect(button('1 枚目の写真を消す')).toBeDisabled();
+    expect(button('2 枚目の写真を消す')).toBeDisabled();
+    expect(button('1 枚目の写真を前へ')).toBeDisabled();
+    expect(button('2 枚目の写真を後ろへ')).toBeDisabled();
+
+    fireEvent.change(group.getByLabelText('写真 2'), { target: { value: 'image-3.png' } });
+    fireEvent.change(group.getByLabelText('説明 2（40 文字まで。空でもよい）'), {
+      target: { value: '外観' },
+    });
+    expect(photos()).toEqual([photo('image-2.png', '店内'), photo('image-3.png', '外観')]);
+    fireEvent.change(group.getByLabelText('説明 1（40 文字まで。空でもよい）'), {
+      target: { value: 'あ'.repeat(41) },
+    });
+    expect(group.getByLabelText('説明 1（40 文字まで。空でもよい）')).toHaveAccessibleDescription(
+      '40 文字以下にしてください',
+    );
+    expect(group.getByLabelText('説明 2（40 文字まで。空でもよい）')).toHaveAccessibleDescription(
+      '',
+    );
+    fireEvent.change(group.getByLabelText('説明 1（40 文字まで。空でもよい）'), {
+      target: { value: '店内' },
+    });
+
+    await userEvent.click(button('2 枚目の写真を前へ'));
+    expect(photos()).toEqual([photo('image-3.png', '外観'), photo('image-2.png', '店内')]);
+    await userEvent.click(button('1 枚目の写真を後ろへ'));
+    expect(photos()).toEqual([photo('image-2.png', '店内'), photo('image-3.png', '外観')]);
+
+    // 足す写真は、最後にアップロードした画像から始める
+    await userEvent.click(add());
+    expect(photos()[2]).toEqual(photo('image-3.png'));
+    await userEvent.click(button('1 枚目の写真を消す'));
+    expect(photos()).toEqual([photo('image-3.png', '外観'), photo('image-3.png')]);
+    for (let i = 0; i < 6; i++) await userEvent.click(add());
+    expect(photos()).toHaveLength(8);
+    expect(add()).toBeDisabled();
+  });
+
+  it('写真の並び: LP に使える画像が無くなっていれば、写真を足せない（lp-photos.md の R4）', async () => {
+    const photo = { file: 'image-9.png', caption: '' };
+    render(
+      <Harness
+        uploads={[]}
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'photos', photos: [photo, photo] },
+        ])}
+        startSelected={1}
+      />,
+    );
+    expect(screen.getByRole('button', { name: '写真を足す' })).toBeDisabled();
+  });
+
   it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
     render(
       <Harness
