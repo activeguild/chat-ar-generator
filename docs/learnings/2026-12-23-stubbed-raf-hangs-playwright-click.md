@@ -2,7 +2,7 @@
 
 ## 起きたこと
 
-- 2026-12-23 登場の動きを 0.05 秒ずつ進めて見るために `requestAnimationFrame` を差し替えたら、体験中のボタンへの `page.click` が、見えて押せるのに 5 秒で時間切れになった（360 度の登場のしかたの QA）
+- 2026-12-23 登場の動きを 0.05 秒ずつ進めて見るために `requestAnimationFrame` を差し替えたら、体験中のボタンへの `page.click` が、見えて押せるのに 5 秒で時間切れになった（activeguild/chat-ar-generator#114）
 
 ## 原因
 
