@@ -231,7 +231,7 @@ function colorNote(options: QuestionOption[], choices: string[]): string {
     return option?.colors === undefined ? [] : [`「${option.label}」= ${option.colors.join('・')}`];
   });
   if (picked.length === 0) return '';
-  return `\n（選んだ見本の色: ${picked.join('、')}。ユーザーはこの色を見て選んだので、この色で書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。書き出しの結果で LP の文字が読みにくいと返ってきたら、見本の色はユーザーが指定した色とは扱わず、結果にある直し方で直して、直したことを伝える。色コードはユーザーに見せない）`;
+  return `\n（選んだ見本の色: ${picked.join('、')}。ユーザーはこの色を見て選んだので、この色で書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。書き出しの結果で LP の文字が読みにくいと返ってきたら、見本の色はユーザーが指定した色とは扱わず、結果にある直し方で直して、直したことを伝える（ユーザーが会話で話した色・編集画面で選んだ色が見本に入っていれば、その色だけは変えない）。色コードはユーザーに見せない）`;
 }
 
 function sceneNote(choices: string[]): string {
