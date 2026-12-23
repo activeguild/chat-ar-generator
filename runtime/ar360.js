@@ -717,14 +717,15 @@ export function startAr360(THREE, config) {
 
   // ---------- 手に取って見る（docs/specs/ar360-pick-up.md） ----------
   const hand = createHand(THREE, { camera, fov: BASE_FOV, instant: reduceMotion });
-  function pickUp(o) {
-    hand.take(o);
-    setPressGuide(handGuide(o.labelText));
+  let handChangedAt = null; // 手に取った・戻した時刻
+  function changeHand(change) {
+    change();
+    handChangedAt = performance.now();
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (note.textContent !== PHOTO_FAILED) showGuide();
   }
-  function putBack() {
-    hand.putBack();
-    setPressGuide('');
-  }
+  const pickUp = (o) => changeHand(() => hand.take(o));
+  const putBack = () => changeHand(() => hand.putBack());
 
   // ---------- 向きの制御 ----------
   let mode = 'none'; // "sensor" | "drag"
@@ -732,10 +733,14 @@ export function startAr360(THREE, config) {
   // センサー・カメラを使えないときの案内（R14）。使えるようになった方だけを消す
   let cameraGuide = '';
   let sensorGuide = '';
-  let pressGuide = ''; // 物を押したときの案内（まだ順番の来ていない物・手に取った物）
+  let orderGuide = ''; // まだ順番の来ていない物を押したときの案内
   // 押したことへの答えなので、出している間はほかの案内と並べない
-  const guideText = () =>
-    pressGuide || [loadGuide, cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+  const guideText = () => {
+    if (orderGuide) return orderGuide;
+    // 手に取っている間はなぞっても見回さないので、「ドラッグで見回せます」の代わりに出す
+    const drag = hand.item ? handGuide(hand.item.labelText) : sensorGuide;
+    return [loadGuide, cameraGuide, drag].filter((text) => text !== '').join(' ');
+  };
   let guiding = false;
   function showGuide() {
     guiding = true;
@@ -1049,10 +1054,15 @@ export function startAr360(THREE, config) {
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
     // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
-    const justStarted = tapOnly && elapsed * 1000 < STRAY_TAP_MS;
+    // 手に取って見るときも、押すたびに出し入れが切り替わるので同じ
+    const onlyOnce = tapOnly || picksUp;
+    const justStarted = onlyOnce && elapsed * 1000 < STRAY_TAP_MS;
     // 写真の「閉じる」を続けて押した 2 回目も同じ
-    const photoJustClosed = tapOnly && isStrayTap(photoClosedAt, e.timeStamp);
-    const stray = justStarted || photoJustClosed || isStrayTap(doneClosedAt, e.timeStamp);
+    const photoJustClosed = onlyOnce && isStrayTap(photoClosedAt, e.timeStamp);
+    const stray =
+      justStarted ||
+      photoJustClosed ||
+      [doneClosedAt, handChangedAt].some((at) => isStrayTap(at, e.timeStamp));
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
@@ -1149,7 +1159,7 @@ export function startAr360(THREE, config) {
       return;
     }
     if (hand.item) {
-      if (moved < TAP_MOVE && !turned) putBack();
+      if (moved < TAP_MOVE && !turned && !stray) putBack();
       return;
     }
     if (moved < TAP_MOVE) {
@@ -1409,11 +1419,11 @@ export function startAr360(THREE, config) {
   const nextItem = () => (ordered ? nextInOrder(items) : null);
   /** いま見つけてよい物か（見つけ終えた物は、押すといままでどおり回って弾むので含む） */
   const isTurn = (o) => !ordered || o.found || o === nextItem();
-  let pressGuideTimer = null;
-  function setPressGuide(text) {
-    clearTimeout(pressGuideTimer);
-    if (pressGuide === text) return;
-    pressGuide = text;
+  let orderGuideTimer = null;
+  function setOrderGuide(text) {
+    clearTimeout(orderGuideTimer);
+    if (orderGuide === text) return;
+    orderGuide = text;
     // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
     if (text === '' && note.textContent === PHOTO_FAILED) return;
     showGuide();
@@ -1422,8 +1432,8 @@ export function startAr360(THREE, config) {
   function showTurn(o) {
     if (!reduceMotion) o.missT = 0;
     missSound(o);
-    setPressGuide(`先に「${nextItem().coveredText}」を見つけてください。`);
-    pressGuideTimer = setTimeout(() => setPressGuide(''), ORDER_GUIDE_MS);
+    setOrderGuide(`先に「${nextItem().coveredText}」を見つけてください。`);
+    orderGuideTimer = setTimeout(() => setOrderGuide(''), ORDER_GUIDE_MS);
   }
   function burstFrom(o) {
     o.mesh.getWorldPosition(tmpV);
@@ -1440,7 +1450,7 @@ export function startAr360(THREE, config) {
   // 新しく見つけたら true
   function markFound(o) {
     if (!features.findGame || o.found || !isTurn(o)) return false;
-    setPressGuide('');
+    setOrderGuide('');
     o.found = true;
     foundCount++;
     markLabel(o);

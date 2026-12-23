@@ -3,8 +3,8 @@
 // 戻す場所を覚えなくても、周りを回る物は、いま回っているはずの場所へ戻る
 
 export const PICK_SECONDS = 0.45;
-// カメラが描ける近さ（0.1 m）より遠く、ふつうに置いた物より手前
-const HOLD_DISTANCE = 0.6;
+// 近くの大きい物に埋もれないよう、カメラが描ける近さ（0.1 m）に掛からない範囲で、できるだけ手前
+const HOLD_DISTANCE = 0.3;
 // 画面の短い辺に対する、手に取った物の大きさ
 const HOLD_SIZE = 0.55;
 // 1 px なぞったときに回る角度（ラジアン）
@@ -19,16 +19,18 @@ export function handGuide(label) {
   return `${label ? `「${label}」` : ''}なぞると回せます。もう一度押すと戻ります。`;
 }
 
-/** 飾りのはみ出しも含めて、形を囲む球（形の座標） */
-function boundsOf(mesh) {
-  mesh.geometry.computeBoundingSphere();
-  const sphere = mesh.geometry.boundingSphere.clone();
+/** 飾りのはみ出しも含めた、形の中心と、いちばん長い辺（形の座標）。囲む球で測ると、角のある形だけ小さく見える */
+function boundsOf(T, mesh) {
+  const box = new T.Box3();
+  mesh.geometry.computeBoundingBox();
+  box.copy(mesh.geometry.boundingBox);
   for (const part of mesh.children) {
     part.updateMatrix();
-    part.geometry.computeBoundingSphere();
-    sphere.union(part.geometry.boundingSphere.clone().applyMatrix4(part.matrix));
+    part.geometry.computeBoundingBox();
+    box.union(part.geometry.boundingBox.clone().applyMatrix4(part.matrix));
   }
-  return sphere;
+  const { x, y, z } = box.getSize(new T.Vector3());
+  return { center: box.getCenter(new T.Vector3()), size: Math.max(x, y, z) };
 }
 
 /**
@@ -66,7 +68,7 @@ export function createHand(T, { camera, fov, instant }) {
     o.mesh.rotation.set(spun.x * (1 - e), spun.y * (1 - e), 0);
     const visible =
       2 * HOLD_DISTANCE * Math.tan((fov * Math.PI) / 360) * Math.min(1, camera.aspect);
-    const scale = (HOLD_SIZE * visible) / 2 / bounds.radius;
+    const scale = (HOLD_SIZE * visible) / bounds.size;
     // 見ている人から見た向きを、置き場所から見た向きに直す
     o.holder.getWorldQuaternion(facing).invert();
     facing.multiply(camera.quaternion).multiply(turn).multiply(o.turn);
@@ -93,7 +95,7 @@ export function createHand(T, { camera, fov, instant }) {
       o.grab = {
         k: 0,
         spun: { x: fold(o.mesh.rotation.x), y: fold(o.mesh.rotation.y) },
-        bounds: boundsOf(o.mesh),
+        bounds: boundsOf(T, o.mesh),
         turn: new T.Quaternion(),
       };
       grabbed.add(o);

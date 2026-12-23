@@ -71,7 +71,7 @@ const front = (camera: { quaternion: unknown }, mesh: unknown): Vec =>
   new THREE.Vector3(0, 0, 1).applyQuaternion(seen(camera, mesh));
 
 describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R5・R7）', () => {
-  it('手に取ると 0.45 秒で、見ている向きの正面 0.6 m に来る', () => {
+  it('手に取ると 0.45 秒で、見ている向きの正面 0.3 m に来る', () => {
     const { camera, hand, run } = setup();
     camera.position.set(1, 0.2, 2);
     camera.rotation.set(0.3, 1.2, 0, 'YXZ');
@@ -84,17 +84,17 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
     run(PICK_SECONDS / 2 + 0.05, rest);
     const local = camera.position
       .clone()
-      .add(new THREE.Vector3(0, 0, -0.6).applyQuaternion(camera.quaternion));
+      .add(new THREE.Vector3(0, 0, -0.3).applyQuaternion(camera.quaternion));
     expect(local.distanceTo(worldOf(item.mesh))).toBeCloseTo(0, 5);
     // 見回し・歩きに付いてくる
     camera.position.set(0, 0, 0);
     camera.rotation.set(0, 0, 0);
     run(1 / 60, rest);
-    expect(worldOf(item.mesh).z).toBeCloseTo(-0.6, 5);
+    expect(worldOf(item.mesh).z).toBeCloseTo(-0.3, 5);
   });
 
   it('元の大きさ・距離によらず、画面の短い辺の 55% の大きさにそろえる', () => {
-    const half = 0.6 * Math.tan(Math.PI / 6);
+    const half = 0.3 * Math.tan(Math.PI / 6);
     const radius = (aspect: number, options: Options) => {
       const { hand, run } = setup({ aspect });
       const { item, rest } = makeItem(options);
@@ -112,6 +112,22 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
     }
   });
 
+  it('角のある形・細長い形も、いちばん長い辺で同じ大きさにそろえる', () => {
+    for (const geometry of [
+      new THREE.BoxGeometry(0.8, 0.8, 0.8),
+      new THREE.ConeGeometry(0.2, 0.8),
+      new THREE.BoxGeometry(0.8, 0.1, 0.1),
+    ]) {
+      const { hand, run } = setup({ aspect: 1 });
+      const { item, rest } = makeItem();
+      item.mesh.geometry = geometry;
+      hand.take(item);
+      run(1, rest);
+      const side = 0.55 * 2 * 0.3 * Math.tan(Math.PI / 6);
+      expect(0.8 * item.body.scale.x).toBeCloseTo(side, 5);
+    }
+  });
+
   it('飾りのはみ出しも含めた大きさでそろえ、その中心を画面の中央に置く', () => {
     const { hand, run } = setup({ aspect: 1 });
     const { item, rest } = makeItem();
@@ -121,11 +137,11 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
     hand.take(item);
     run(1, rest);
     const scale = item.body.scale.x;
-    expect(1 * scale).toBeCloseTo(0.55 * 0.6 * Math.tan(Math.PI / 6), 5);
+    expect(1 * scale).toBeCloseTo(0.55 * 0.3 * Math.tan(Math.PI / 6), 5);
     const [a, b] = [worldOf(item.mesh), worldOf(trim)];
     expect((a.x + b.x) / 2).toBeCloseTo(0, 5);
     expect((a.y + b.y) / 2).toBeCloseTo(0, 5);
-    expect((a.z + b.z) / 2).toBeCloseTo(-0.6, 5);
+    expect((a.z + b.z) / 2).toBeCloseTo(-0.3, 5);
   });
 
   it('自転の途中でも、設定の向きの正面から始まる', () => {
@@ -201,12 +217,12 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
     run(1 / 60, a.rest, b.rest);
     expect(new THREE.Vector3().copy(before).distanceTo(worldOf(a.item.mesh))).toBeLessThan(0.6);
     run(1, a.rest, b.rest);
-    expect(worldOf(a.item.mesh).z).toBeCloseTo(-0.6, 5);
+    expect(worldOf(a.item.mesh).z).toBeCloseTo(-0.3, 5);
     hand.putBack();
     hand.take(b.item);
     run(1, a.rest, b.rest);
     expect(a.item.grab).toBeNull();
-    expect(worldOf(b.item.mesh).z).toBeCloseTo(-0.6, 5);
+    expect(worldOf(b.item.mesh).z).toBeCloseTo(-0.3, 5);
     hand.putBack();
     run(1, a.rest, b.rest);
     expect(b.item.grab).toBeNull();
@@ -217,7 +233,7 @@ describe('createHand（押した物を手に取る。ar360-pick-up.md の R2〜R
     const { item, rest } = makeItem();
     hand.take(item);
     run(1 / 60, rest);
-    expect(worldOf(item.mesh).z).toBeCloseTo(-0.6, 5);
+    expect(worldOf(item.mesh).z).toBeCloseTo(-0.3, 5);
     hand.putBack();
     run(1 / 60, rest);
     expect(item.grab).toBeNull();

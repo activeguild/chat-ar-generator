@@ -289,7 +289,7 @@ describe('SceneInspector', () => {
     expect(latest.features).toEqual({ ...editConfig.features, pickUp: false });
   });
 
-  it('見つけるゲームが ON なら手に取って見る欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', () => {
+  it('見つけるゲームが ON なら手に取って見る欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', async () => {
     const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
     expect(screen.queryByRole('checkbox', { name: '手に取って見る' })).toBeNull();
     unmount();
@@ -297,6 +297,9 @@ describe('SceneInspector', () => {
     render(<Harness initial={{ ...gameConfig, features }} start={section('features')} />);
     expect(screen.getByRole('checkbox', { name: '手に取って見る' })).toBeChecked();
     expect(screen.getByText('見つけるゲームが ON の間は、手に取れません')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: '手に取って見る' }));
+    expect(latest.features).toEqual({ ...gameConfig.features, pickUp: false });
+    expect(screen.queryByRole('checkbox', { name: '手に取って見る' })).toBeNull();
   });
 
   it('見つけるゲームが ON なら、全部見つけたときの景色を選べ、見本と注意を添える（find-game-clear-scene.md の R8）', async () => {
