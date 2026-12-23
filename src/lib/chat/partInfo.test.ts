@@ -24,7 +24,7 @@ const link = { type: 'link', label: '買う' } as ImageTrackingPart;
 const KEPT = (names: string) =>
   `parts の info は書かれていなかったので、前の説明を残しました（${names}）。やめるときは、その部品の info に null を書いてください。`;
 const LOST = (names: string) =>
-  `前の説明（${names}）は、どの部品のものか決められないので外れました。残すときは、その部品に info を書いて、もう一度書き出してください。`;
+  `前の説明（${names}）は、付いていた部品が無くなったか、どの部品のものか決められないので外れました。残すときは、その部品に info を書いて、もう一度書き出してください。`;
 
 describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R10）', () => {
   it('前の設定が無い・前に説明が無いときは、そのまま返す', () => {
@@ -91,20 +91,18 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     expect(notice).toBe(KEPT('りんご・なし'));
   });
 
-  it('全部の場所を動かしても、同じ部品の数が同じなら、並びの順に組にする', () => {
-    const { parts } = keepPartInfo(
-      [heart({ x: 0, info: apple }), link, heart({ x: 1, info: pear })],
+  it('同じ形の 2 つ以上を変えたときは、入れ替えたのか直したのかが分からないので、付けずに知らせる', () => {
+    const before = [heart({ x: 0, info: apple }), link, heart({ x: 1, info: pear })];
+    for (const next of [
       [heart({ x: 0.2 }), heart({ x: 0.8 }), link],
-    );
-    expect(parts).toEqual([heart({ x: 0.2, info: apple }), heart({ x: 0.8, info: pear }), link]);
-  });
-
-  it('片方だけに説明がある同じ部品を動かしても、説明の無かったほうには付けない', () => {
-    const { parts } = keepPartInfo(
-      [heart({ x: 0 }), heart({ x: 1, info: pear })],
-      [heart({ x: 0.2 }), heart({ x: 0.8 })],
-    );
-    expect(parts).toEqual([heart({ x: 0.2 }), heart({ x: 0.8, info: pear })]);
+      [heart({ x: 0, color: '#00FF00' }), heart({ x: 1, color: '#00FF00' }), link],
+      [heart({ x: 0, size: 1 }), heart({ x: 1, size: 0.3 }), link],
+    ]) {
+      expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('りんご・なし') });
+    }
+    // 変えたのが 1 つだけなら残す
+    const { parts } = keepPartInfo(before, [heart({ x: 0 }), heart({ x: 0.8 }), link]);
+    expect(parts).toEqual([heart({ x: 0, info: apple }), heart({ x: 0.8, info: pear }), link]);
   });
 
   it('同じ部品の数が変わり、場所も違うときは、付けずに外れたことを知らせる', () => {
@@ -116,19 +114,37 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     expect(notice).toBe(LOST('りんご・なし'));
   });
 
-  it('部品ごと消したとき・別の部品に写したときは、知らせない', () => {
-    expect(keepPartInfo([heart({ info: apple })], [text()])).toEqual({
-      parts: [text()],
-      notice: '',
-    });
+  it('部品ごと消したときも、黙って消さずに知らせる。別の部品に写したときは知らせない', () => {
+    // 種類を変えて差し替えたのか、消したのかは見分けられない
+    for (const next of [[text()], [image()], []]) {
+      expect(keepPartInfo([heart({ info: apple })], next)).toEqual({
+        parts: next,
+        notice: LOST('りんご'),
+      });
+    }
     const moved = [star({ x: 1, info: apple }), text()];
     expect(keepPartInfo([heart({ info: apple })], moved)).toEqual({ parts: moved, notice: '' });
-    // 前の場所に別の中身の部品を置いたときも、写した先だけに付ける
-    const replaced = [star({ x: 1, info: apple }), heart({ shape: 'cloud' })];
-    expect(keepPartInfo([heart({ info: apple })], replaced)).toEqual({
-      parts: replaced,
-      notice: '',
+  });
+
+  it('場所も色も違う同じ形は、消して別の物を足したとみなし、説明を付けない', () => {
+    const next = [heart({ x: 1.2, color: '#FFFF00', size: 1.5 })];
+    expect(keepPartInfo([heart({ info: apple })], next)).toEqual({
+      parts: next,
+      notice: LOST('りんご'),
     });
+    // 文と画像は、中身が同じなら同じ部品
+    for (const make of [text, image]) {
+      expect(keepPartInfo([make({ info: apple })], [make({ x: 1, size: 1 })]).parts).toEqual([
+        make({ x: 1, size: 1, info: apple }),
+      ]);
+    }
+  });
+
+  it('動かした同じ形の片方にだけ説明が書かれたときは、もう片方の説明を知らせる', () => {
+    const next = [heart({ x: 5, info: pear }), heart({ x: 6 })];
+    expect(keepPartInfo([heart({ x: 0, info: apple }), heart({ x: 1, info: pear })], next)).toEqual(
+      { parts: next, notice: LOST('りんご') },
+    );
   });
 
   it('同じ説明をほかの部品にも書いたとき、元の部品の説明も残す', () => {
@@ -175,7 +191,7 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       ['隣の前の色に塗り替えた', [blue({ x: -1 }), green({ x: 1 })]],
       ['片方を消して、空いた所へ寄せた', [blue({ x: -1 })]],
       ['どちらも色と場所を変えた', [green({ x: 2 }), green({ x: 3 })]],
-    ])('%sときは、色と場所の手がかりが食い違うので、付けずに知らせる', (_, next) => {
+    ])('%sときは、どちらの説明か決められないので、付けずに知らせる', (_, next) => {
       expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('りんご・なし') });
     });
 
@@ -189,18 +205,14 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       expect(keepPartInfo(old, next)).toEqual({ parts: next, notice: '' });
     });
 
-    it('手がかりが食い違わなければ、色か場所の同じ部品に残す', () => {
-      expect(keepPartInfo(before, [red({ x: 2 }), blue({ x: 3 })]).parts).toEqual([
+    it('変えたのが 1 つだけなら、色か場所の同じ部品に残す', () => {
+      expect(keepPartInfo(before, [red({ x: 2 }), blue({ x: 1 })]).parts).toEqual([
         red({ x: 2, info: apple }),
-        blue({ x: 3, info: pear }),
+        blue({ x: 1, info: pear }),
       ]);
       expect(keepPartInfo(before, [green({ x: -1 }), blue({ x: 1 })]).parts).toEqual([
         green({ x: -1, info: apple }),
         blue({ x: 1, info: pear }),
-      ]);
-      // 1 つずつなら、色も場所も変わっていても同じ部品
-      expect(keepPartInfo([red({ x: 0, info: apple })], [blue({ x: 1 })]).parts).toEqual([
-        blue({ x: 1, info: apple }),
       ]);
     });
   });
@@ -269,36 +281,6 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
         keepPartInfo([heart({ x: 0, ...a, info: apple }), heart({ x: 1, ...b, info: pear })], list),
       ).toEqual({ parts: list, notice: LOST('りんご・なし') });
     }
-  });
-
-  it('大きさの違う同じ形を、まとめて動かしたときは残す', () => {
-    expect(
-      keepPartInfo(
-        [heart({ x: 0, size: 1, info: apple }), heart({ x: 1, size: 0.3, info: pear })],
-        [heart({ x: 2, size: 1 }), heart({ x: 3, size: 0.3 })],
-      ).parts,
-    ).toEqual([heart({ x: 2, size: 1, info: apple }), heart({ x: 3, size: 0.3, info: pear })]);
-  });
-
-  it('同じ形を足しながら大きさを変えたときは、前の大きさの部品が別の場所に無ければ、同じ場所の部品に残す', () => {
-    const before = [heart({ info: apple })];
-    expect(keepPartInfo(before, [heart({ size: 1 }), heart({ x: 2, size: 2 })]).parts).toEqual([
-      heart({ size: 1, info: apple }),
-      heart({ x: 2, size: 2 }),
-    ]);
-    // 動かして別のものを足したのか、大きくして足したのかが分からない
-    const next = [heart({ size: 1 }), heart({ x: 2 })];
-    expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('りんご') });
-  });
-
-  it('全部の色を塗り替えても、場所の同じ部品に残す', () => {
-    const next = (patch: object) => heart({ color: '#00FF00', ...patch });
-    expect(
-      keepPartInfo(
-        [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
-        [next({ x: 0 }), next({ x: 1 })],
-      ).parts,
-    ).toEqual([next({ x: 0, info: apple }), next({ x: 1, info: pear })]);
   });
 
   it('同じ見た目の部品のうち 1 つだけを動かしたときは、残りの 1 つに残す', () => {
