@@ -99,6 +99,35 @@ describe('createFramePace（docs/specs/ar360-smooth-on-slow-device.md）', () =>
     expect(changes).toEqual([1.5, 1, 2]);
   });
 
+  it('1 まで下げて軽くなった後に、負荷そのものが増えても戻さない（R3）', () => {
+    let load = 1;
+    const cost: Record<number, number> = { 2: 0.045, 1.5: 0.042, 1: 0.025 };
+    const { run, changes } = setup(2, (ratio) => (cost[ratio] as number) * load);
+    run(60);
+    load = 1.8;
+    run(60);
+    expect(changes).toEqual([1.5, 1]);
+  });
+
+  it('1.5 で間に合った後に負荷が増えて 1 へ下げたときは、その直前と比べる（R3）', () => {
+    let load = 1;
+    const cost: Record<number, number> = { 2: 0.045, 1.5: 0.03, 1: 0.02 };
+    const { run, changes } = setup(2, (ratio) => (cost[ratio] as number) * load);
+    run(30);
+    load = 2.2;
+    run(60);
+    expect(changes).toEqual([1.5, 1]);
+  });
+
+  it('1.5 で間に合った後に、画素の数と関係なく重くなったら、1.5 に戻す（R3）', () => {
+    let stuck = false;
+    const { run, changes } = setup(2, (ratio) => (stuck ? 0.07 : ratio > 1.5 ? 0.05 : 0.03));
+    run(30);
+    stuck = true;
+    run(60);
+    expect(changes).toEqual([1.5, 1, 1.5]);
+  });
+
   it.each([
     [1, []],
     [1.25, [1]],

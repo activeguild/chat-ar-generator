@@ -20,7 +20,7 @@ export function createFramePace(renderer) {
   const full = renderer.getPixelRatio();
   const steps = STEPS.filter((step) => step < full);
   let ratio = full;
-  let first = null; // 下げる前の 1 コマの長さ
+  let before = null; // 続けて下げ始める前の細かさと、1 コマの長さ。間に合ったら忘れる
   let last = null;
   let from = null; // 測り始める時刻
   let gaps = [];
@@ -34,16 +34,21 @@ export function createFramePace(renderer) {
     const pace = median(gaps);
     gaps = [];
     from = now;
-    if (pace <= SLOW_MS + ROUNDING_MS) return;
-    first ??= pace;
-    if (steps.length > 0) {
-      set(steps.shift());
-      from = now + SETTLE_MS;
+    // いちばん下に下げた直後の 1 回だけで決める。後からの重さは負荷が増えたためで、下げた効果とは比べられない
+    if (ratio !== full && steps.length === 0) {
+      done = true;
+      // 描く画素の数が原因でなければ、粗くしただけになるので戻す
+      if (pace > SLOW_MS + ROUNDING_MS && pace > before.pace * GAIN + ROUNDING_MS)
+        set(before.ratio);
       return;
     }
-    // いちばん下でも間に合わない。描く画素の数が原因でなければ、粗くしただけになるので戻す
-    done = true;
-    if (pace > first * GAIN + ROUNDING_MS) set(full);
+    if (pace <= SLOW_MS + ROUNDING_MS) {
+      before = null;
+      return;
+    }
+    before ??= { ratio, pace };
+    set(steps.shift());
+    from = now + SETTLE_MS;
   }
 
   let done = steps.length === 0;
