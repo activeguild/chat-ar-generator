@@ -662,6 +662,15 @@ describe('sameConfig', () => {
     expect(sameConfig(none, top)).toBe(false);
   });
 
+  it('押したときの演出は「設定に無い」と「出さない」を同じとみなす（ar360-tap-burst.md の R7）', () => {
+    const none = { ...config, features: { ...config.features, tap: 'none' as const } };
+    const hearts = { ...config, features: { ...config.features, tap: 'hearts' as const } };
+    expect(sameConfig(config, none)).toBe(true);
+    expect(sameConfig(none, config)).toBe(true);
+    expect(sameConfig(config, hearts)).toBe(false);
+    expect(sameConfig(none, hearts)).toBe(false);
+  });
+
   it('写真の文字は「設定に無い」と空を同じとみなす', () => {
     const photo = { ...config, ui: { ...config.ui, photo: 'top' as const } };
     const empty = { ...photo, ui: { ...photo.ui, photoCaption: '' } };
