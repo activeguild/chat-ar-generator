@@ -104,6 +104,7 @@ const AMBIENTS = [
   { value: 'notes', label: '音符' },
   { value: 'stars', label: '星' },
   { value: 'rain', label: '雨' },
+  { value: 'lanterns', label: 'ランタン' },
 ] as const;
 
 const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
