@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseCreateRequest, parseEditRequest, parseMessageRequest } from './requests';
+import {
+  parseCreateRequest,
+  parseEditRequest,
+  parseMessageRequest,
+  parseRestoreRequest,
+} from './requests';
 
 describe('parseCreateRequest', () => {
   it('例の id だけを受け付ける', () => {
@@ -102,5 +107,15 @@ describe('parseEditRequest', () => {
     expect(parseEditRequest({ target: 'lp', baseVersion: 1, config: {}, x: 1 })).toBeNull();
     expect(parseEditRequest({ baseVersion: 1, config: {} })).toBeNull();
     expect(parseEditRequest(null)).toBeNull();
+  });
+});
+
+describe('parseRestoreRequest', () => {
+  it('1 以上の整数の版だけを受け付ける', () => {
+    expect(parseRestoreRequest({ version: 1 })).toEqual({ version: 1 });
+    for (const value of [null, {}, { version: 0 }, { version: 1.5 }, { version: '1' }]) {
+      expect(parseRestoreRequest(value)).toBeNull();
+    }
+    expect(parseRestoreRequest({ version: 1, config: {} })).toBeNull();
   });
 });

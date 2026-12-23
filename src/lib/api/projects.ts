@@ -133,6 +133,16 @@ export async function confirmEdit(id: string, edit: EditRequestBody): Promise<Pr
   return body.project;
 }
 
+/** 前に書き出した内容（version の版）に戻し、Claude にも知らせる（Claude の返答まで待つ） */
+export async function restoreVersion(id: string, version: number): Promise<ProjectView> {
+  const body = await request<ProjectResponse>(
+    `/api/projects/${id}/restore`,
+    json({ version }),
+    TURN_TIMEOUT_MS,
+  );
+  return body.project;
+}
+
 /** 画像を送る。questionId は画像のカードから送るときの質問の ID（チャット欄の「画像を添付」からなら null） */
 export async function uploadImage(
   id: string,

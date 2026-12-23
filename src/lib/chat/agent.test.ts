@@ -26,7 +26,7 @@ import {
   WITHDRAWN,
 } from './agent';
 import { HIDDEN_REPLY } from './assistantText';
-import { editMessage } from './edit';
+import { editMessage, restoreMessage } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleBubble, exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -84,6 +84,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 }],
     media: [],
     typedTexts: [],
+    versions: [],
     backend: 'api',
     usage: EMPTY_USAGE,
     sessionId: null,
@@ -1474,6 +1475,36 @@ describe('runTurn', () => {
       content: [{ type: 'text', text: editMessage('lp', null, config, 1) }],
     });
     expect(refused.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.refusal });
+  });
+
+  it('前の内容に戻した知らせを送り、断られても知らせの文は残す。質問は答えずに次へ進んだことにする', async () => {
+    const restore = {
+      kind: 'restore',
+      from: 1,
+      before: { ...config, title: '星の森' },
+      config,
+      version: 3,
+    } as const;
+    const sent = { type: 'text', text: restoreMessage(1, restore.before, config, 3) };
+    const { deps: d, calls } = deps([message([text('戻りました')])]);
+    const result = await runTurn(
+      { ...questionedProject(), config, publishedVersion: 3 },
+      restore,
+      d,
+    );
+    expect(calls[0]?.messages.at(-1)?.content).toEqual([
+      { type: 'tool_result', tool_use_id: 'toolu_other', content: 'ok' },
+      { type: 'tool_result', tool_use_id: 'toolu_q', content: UNANSWERED },
+      sent,
+    ]);
+    expect(result.timeline.slice(1)).toEqual([
+      { kind: 'user', text: 'バージョン 1 に戻しました' },
+      { kind: 'assistant', text: '戻りました' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
+
+    const refused = await runTurn(greeted(), restore, deps([message([], 'refusal')]).deps);
+    expect(refused.history.at(-1)).toEqual({ role: 'user', content: [sent] });
   });
 
   it('アップロードを伝えた後に断られても、アップロードを伝える文は残す', async () => {
