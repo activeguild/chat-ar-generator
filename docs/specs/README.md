@@ -81,3 +81,4 @@
 | [chat-lp-readable.md](./chat-lp-readable.md) | 会話で選んだ LP の色が読みにくいとき、Claude に知らせて直させる（360 度・画像トラッキング） | 確定 |
 | [scene-fast-preview.md](./scene-fast-preview.md) | 景色を読み終わるまで、粗い景色をすぐに出す（360 度） | 確定 |
 | [lp-start-button-in-view.md](./lp-start-button-in-view.md) | 長い LP でも、開始ボタンを画面の端に残していつでも押せるようにする（360 度・画像トラッキング） | 確定 |
+| [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
