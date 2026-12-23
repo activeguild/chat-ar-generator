@@ -204,7 +204,7 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
       return `<ol class="lp-steps" role="list">${block.steps
         .map(
           ({ title, detail }) =>
-            `<li><div><strong>${escapeHtml(title)}</strong>${detail === '' ? '' : `<p>${escapeHtml(detail)}</p>`}</div></li>`,
+            `<li><div><strong>${escapeHtml(title)}</strong>${detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`}</div></li>`,
         )
         .join('')}</ol>`;
   }

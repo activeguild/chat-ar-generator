@@ -1305,12 +1305,13 @@ describe('prompt の LP と画像', () => {
     expect(SYSTEM_PROMPT).toContain('期間が過ぎても表示は自動では変わらない');
     // 流れを出す場面と、書いてよいこと（lp-steps.md の R5）
     expect(SYSTEM_PROMPT).toContain(
-      '順番のある案内を 2 段階以上話したら、箇条書きや文に書く代わりに、開始ボタンの後に置く提案をする',
+      '順番のある案内を 2 段階以上話したら、箇条書きや文に書く代わりに、開始ボタンの後に置く提案をする（場所の希望があれば従う）',
     );
     expect(SYSTEM_PROMPT).toContain('手順はユーザーが話したことだけを書き、足りない手順を作らない');
     expect(SYSTEM_PROMPT).toContain(
       'AR の操作（許可・見回し方・かざし方）は操作説明（howTo）に任せ、流れに書かない',
     );
+    expect(SYSTEM_PROMPT).toContain('流れに書いたことは、ほかの部品に重ねて書かない');
     expect(SYSTEM_PROMPT).toContain('手順を押して進めたり、済みの印を付けたりはできない');
     // 共有ボタンを出す場面と、できないこと（lp-share-button.md の R6）
     expect(SYSTEM_PROMPT).toContain(

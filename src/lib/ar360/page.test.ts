@@ -404,7 +404,7 @@ describe('renderAr360Page の LP', () => {
     expect(doc.querySelector('.lp-overview b, .lp-overview i')).toBeNull();
   });
 
-  it('流れは、番号つきの一覧で順に出し、空の説明は出さず、文は文字として出す（lp-steps.md の R1・R2）', () => {
+  it('流れは、番号つきの一覧で順に出し、空・空白だけの説明は出さず、文は文字として出す（lp-steps.md の R1・R2）', () => {
     const doc = render(
       blocks(
         { type: 'button', text: '始める' },
@@ -413,6 +413,7 @@ describe('renderAr360Page の LP', () => {
           steps: [
             { title: '<b>体験</b>する', detail: '' },
             { title: '見せる', detail: '1 階\n<i>受付</i>で' },
+            { title: '受け取る', detail: ' \n　' },
           ],
         },
       ),
@@ -425,6 +426,7 @@ describe('renderAr360Page の LP', () => {
         ['STRONG', '見せる'],
         ['P', '1 階\n<i>受付</i>で'],
       ],
+      [['STRONG', '受け取る']],
     ]);
     expect(doc.querySelector('.lp-steps b, .lp-steps i')).toBeNull();
     // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない

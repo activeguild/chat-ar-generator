@@ -119,6 +119,7 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(base, steps(['壱', ''], ['二', 'い']))).toBe('lp.blocks.0.steps.0.title');
     expect(changePlace(base, steps(['一', ''], ['二', 'イ']))).toBe('lp.blocks.0.steps.1.detail');
     expect(changePlace(base, steps(['一', ''], ['二', 'い'], ['三', '']))).toBeNull();
+    expect(changePlace(steps(['一', ''], ['二', 'い'], ['三', '']), base)).toBeNull();
   });
 
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
