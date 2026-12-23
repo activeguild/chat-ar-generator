@@ -136,6 +136,12 @@ describe('TOOLS', () => {
       'features.hideNames を true にすると、始めはどのラベルも「？」になり、見つけると「✓ 名前」に変わる',
     );
     expect(section).toContain('始めは名前が見えないので、何を探すかは LP の文に書く');
+    // ar360-pick-up.md の R10
+    expect(section).toContain(
+      'features.pickUp を true にすると、物を押したときに目の前に来て、指でなぞって回しながら見られる',
+    );
+    expect(section).toContain('商品紹介・作品や展示・記念の品');
+    expect(section).toContain('見つけるゲームとは一緒に使えない');
     // find-game-clear-scene.md の R9
     expect(section).toContain('最後まで遊んだごほうびや結末を見せたい体験に向く');
     expect(section).toContain(
@@ -664,7 +670,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -1054,6 +1060,11 @@ describe('TOOLS', () => {
                   description:
                     '見つけるゲームで全部見つけたときに、背景をどの景色に変えるか（景色の id）。背景がゆっくり暗くなり、その景色になって明るくなる。none は変えない。background と同じ景色は書けない。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは none を書く。見つけるゲームを OFF にした・背景を同じ景色にした書き出しでは残らない）',
                 },
+                pickUp: {
+                  type: 'boolean',
+                  description:
+                    '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。どの物も手に取れ、物ごとには選べない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
+                },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
             },
@@ -1082,7 +1093,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- で始まる質問の文と label には shape- を書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- か preset- で始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1109,7 +1120,7 @@ describe('prompt', () => {
       '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '選択肢の value はプリセットの値（showcase・moviePoster など）、label は「プリセット名（360 度 / 画像トラッキング）：合う理由」を 40 文字以内にする。この質問の選択肢',
+      '選択肢の value は preset- にプリセットの値をつなげたもの（例: 宝探しなら preset-treasureHunt）、label は「プリセット名（360 度 / 画像トラッキング）：合う理由」を 40 文字以内にする。この質問の選択肢',
     );
     // 元にした事例の名前は、どの文にも書かない。聞かれても出さない（決定 133〜135）
     expect(SYSTEM_PROMPT).toContain(
@@ -1119,9 +1130,13 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT).toContain(
       '返答・質問・選択肢は必ず日本語で書く（ユーザーは英語を読めない）。ツールを呼ぶ前の短い文や段取りのメモ（Next: など）も英語で書かない',
     );
+    // 見本の画像の付く形で聞かせる（preset-choice-samples.md の R5）
+    expect(SYSTEM_PROMPT).toContain(
+      '画面でそれぞれの選択肢にできあがりの見本の画像が付き、ユーザーは絵を見て 1 つ選べる（multiple は false・allowText は true にする）。途中でプリセットを変える候補を出すときも、いまのプリセットを除いて、この質問と同じ形で聞く。見本の絵に出ている物・色・景色・文字は例なので、そのとおりのものができるとは言わない',
+    );
     // プリセットの値は提案の質問の選択肢だけに使う
     expect(SYSTEM_PROMPT).toContain(
-      'この質問の選択肢はプリセットだけにし、ほかの形の希望は自由記述で受ける。プリセットの値（showcase など）は、この質問以外の選択肢の value に使わない',
+      'この質問の選択肢はプリセットだけにし、ほかの形の希望は自由記述で受ける。型を選ぶ質問以外では、選択肢の value にプリセットの値（showcase など）を使わず、preset- でも始めない',
     );
     expect(SYSTEM_PROMPT).toContain(
       '頼まれていない項目（タイトル・説明文など）は変えない。プリセットを変えるときの確認の質問文には、変わる所と残る所を書く',
@@ -1130,7 +1145,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
@@ -1502,6 +1517,17 @@ describe('parseQuestion', () => {
     expect(ask('shape-star でよいですか', '星')).toBeNull();
     // 形の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', 'shape-star', 'any')).toMatchObject({ text: 'どれですか' });
+  });
+
+  it('型の見本が付く質問は、文や選択肢にプリセットの値の前置きがあれば受け付けない（preset-choice-samples.md の R2）', () => {
+    const ask = (text: string, label: string, value = 'preset-popOut') =>
+      parseQuestion('q', { text, options: [{ label, value }], multiple: false, allowText: true });
+    expect(ask('どの型にしますか', '飛び出す演出')).toMatchObject({
+      options: [{ label: '飛び出す演出' }],
+    });
+    expect(ask('どの型にしますか', '飛び出す演出（preset-popOut）')).toBeNull();
+    expect(ask('preset-popOut でよいですか', '飛び出す演出')).toBeNull();
+    expect(ask('どれですか', 'preset-popOut', 'any')).toMatchObject({ text: 'どれですか' });
   });
 
   it('見本の色が付いた質問は、文や選択肢に色コードがあれば受け付けない（color-choice-samples.md の R2）', () => {

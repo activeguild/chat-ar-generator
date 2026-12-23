@@ -1,5 +1,6 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
+import { samplePreset } from '../ar/presetSamples';
 import { sampleShape } from '../ar/shapeSamples';
 import {
   AMBIENT_AMOUNTS,
@@ -259,7 +260,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- で始まる質問の文と label には shape- を書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- か preset- で始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -347,7 +348,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -540,6 +541,11 @@ export const TOOLS: BetaTool[] = [
               description:
                 '見つけるゲームで全部見つけたときに、背景をどの景色に変えるか（景色の id）。背景がゆっくり暗くなり、その景色になって明るくなる。none は変えない。background と同じ景色は書けない。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは none を書く。見つけるゲームを OFF にした・背景を同じ景色にした書き出しでは残らない）',
             },
+            pickUp: {
+              type: 'boolean',
+              description:
+                '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。どの物も手に取れ、物ごとには選べない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
+            },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
         },
@@ -719,6 +725,11 @@ const showsShapeValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleShape(o.value) !== undefined) &&
   [text, ...options.map((o) => o.label)].some((t) => t.includes('shape-'));
 
+/** 型の見本が付く質問の文に、プリセットの値の前置きがあるか。同じ理由で断る（docs/specs/preset-choice-samples.md の R2） */
+const showsPresetValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => samplePreset(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('preset-'));
+
 /**
  * ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く）。
  * まとめた質問の前置きに選択肢などが付いていたら、どちらに答えるのか分からないので受け付けない
@@ -749,6 +760,8 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
   if (!answerable({ options, allowText })) return null;
-  if (showsColorCode(text, options) || showsShapeValue(text, options)) return null;
+  if ([showsColorCode, showsShapeValue, showsPresetValue].some((shows) => shows(text, options))) {
+    return null;
+  }
   return { id, text, options, multiple, allowText, image: false };
 }

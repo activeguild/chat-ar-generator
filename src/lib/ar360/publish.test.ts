@@ -51,6 +51,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'open-on-phone.js'), 'open-on-phone');
   await writeFile(join(sources.runtimeDir, 'tap-burst.js'), 'tap-burst');
   await writeFile(join(sources.runtimeDir, 'photo-timer.js'), 'photo-timer');
+  await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
   await writeFile(join(sources.runtimeDir, 'frame-pace.js'), 'frame-pace');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(
@@ -133,6 +134,7 @@ describe('publishAr360', () => {
       'lp-start-button.js',
       'open-on-phone.js',
       'photo-timer.js',
+      'pick-up.js',
       'qrcode.js',
       'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',

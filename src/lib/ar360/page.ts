@@ -9,6 +9,7 @@ import {
   type Lp,
   type LpBlock,
   lpMoves,
+  picksUp,
 } from './config';
 import { placeObjects } from './layout';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
@@ -56,6 +57,9 @@ function howToText(config: Ar360Config): string {
     if (hidesNames(config) && config.objects.some((o) => o.label)) {
       parts.push('物の名前は、見つけると分かります。');
     }
+  }
+  if (picksUp(config)) {
+    parts.push('物をタップすると、手に取って、なぞって回しながら見られます。');
   }
   // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
   parts.push(
@@ -323,6 +327,7 @@ const NESTED_SCRIPTS = [
   'lp-start-button.js',
   'open-on-phone.js',
   'photo-timer.js',
+  'pick-up.js',
   'shapes.js',
   'tap-burst.js',
   'wake-lock.js',

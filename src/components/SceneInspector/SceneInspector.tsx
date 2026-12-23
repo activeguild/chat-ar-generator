@@ -297,6 +297,12 @@ export function SceneInspector({
                       onChange({ ...config, features: { ...config.features, hideNames } })
                     }
                   />
+                  <PickUpField
+                    config={config}
+                    onChange={(pickUp) =>
+                      onChange({ ...config, features: { ...config.features, pickUp } })
+                    }
+                  />
                   <ClearSceneField
                     config={config}
                     errors={errorsAt('features.clearScene')}
@@ -439,6 +445,30 @@ function HideNamesField({
           {findGame
             ? '体験では、ラベルが「？」（順番があれば番号だけ）になり、見つけると名前が出ます'
             : '見つけるゲームが OFF の間は、名前は隠れません'}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** 手に取って見る（docs/specs/ar360-pick-up.md）。見つけるゲームが ON なら、すでに ON の設定を外すためだけに出す */
+function PickUpField({
+  config,
+  onChange,
+}: {
+  config: Ar360Config;
+  onChange: (pickUp: boolean) => void;
+}) {
+  const { findGame, pickUp = false } = config.features;
+  if (findGame && !pickUp) return null;
+  return (
+    <>
+      <CheckField label="手に取って見る" checked={pickUp} onChange={onChange} />
+      {pickUp && (
+        <p className={styles.note}>
+          {findGame
+            ? '見つけるゲームが ON の間は、手に取れません'
+            : '編集画面では動きません。書き出したページで物を押すと、目の前に来て、なぞって回せます'}
         </p>
       )}
     </>
