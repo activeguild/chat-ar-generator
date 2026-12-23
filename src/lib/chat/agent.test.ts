@@ -29,7 +29,7 @@ import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
 import { READ_FIRST } from './lpNotice';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { exampleBubble, exampleMessage } from './start';
+import { exampleBubble, exampleMessage, IDEA_START, ideaBubble } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -252,6 +252,66 @@ describe('runTurn', () => {
       { kind: 'assistant', text: 'できています' },
     ]);
     expect(result.publishedVersion).toBe(1);
+  });
+
+  describe('作りたいものを書いて始めたプロジェクト', () => {
+    const idea = '夏祭りで金魚を集めるゲーム';
+    const started = () =>
+      project({ timeline: [{ kind: 'user', text: ideaBubble(idea) }], typedTexts: [idea] });
+    const begun = [
+      { type: 'text', text: IDEA_START },
+      { type: 'text', text: idea },
+    ];
+
+    it('進め方の文と書いた文で開始する', async () => {
+      const { deps: d, calls } = deps([message([text('金魚ですね')])]);
+      const result = await runTurn(started(), { kind: 'start' }, d);
+      expect(calls[0]?.messages).toEqual([{ role: 'user', content: begun }]);
+      expect(result.timeline).toEqual([
+        { kind: 'user', text: '作りたいもの: 夏祭りで金魚を集めるゲーム' },
+        { kind: 'assistant', text: '金魚ですね' },
+      ]);
+    });
+
+    it('開始の前に文を送ったら、書いた文を前に付ける', async () => {
+      const { deps: d, calls } = deps([message([text('はい')])]);
+      await runTurn(started(), { kind: 'text', text: '色は青で' }, d);
+      expect(calls[0]?.messages).toEqual([
+        { role: 'user', content: [...begun, { type: 'text', text: '色は青で' }] },
+      ]);
+    });
+
+    it('開始が届かずに失敗しても、再送・続きの文のどちらでも、書いた文が 1 回だけ渡る', async () => {
+      for (const next of [{ kind: 'retry' }, { kind: 'text', text: '色は青で' }] as const) {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const down = deps([]);
+        vi.mocked(down.deps.createMessage).mockRejectedValue(new Error('down'));
+        const failed = await runTurn(started(), { kind: 'start' }, down.deps);
+        expect(failed.needsRetry).toBe(true);
+        const { deps: d, calls } = deps([message([text('はい')])]);
+        await runTurn(failed, next, d);
+        const added = next.kind === 'text' ? [{ type: 'text', text: next.text }] : [];
+        expect(calls[0]?.messages).toEqual([{ role: 'user', content: [...begun, ...added] }]);
+      }
+    });
+
+    it('書いた文が断られたら会話から外し、次の依頼に入れない', async () => {
+      const { deps: d, calls } = deps([message([], 'refusal'), message([text('はい')])]);
+      const refused = await runTurn(started(), { kind: 'start' }, d);
+      expect(refused.history).toEqual([
+        { role: 'user', content: [{ type: 'text', text: IDEA_START }] },
+      ]);
+      await runTurn(refused, { kind: 'text', text: '花火の AR' }, d);
+      expect(calls[1]?.messages).toEqual([
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: IDEA_START },
+            { type: 'text', text: '花火の AR' },
+          ],
+        },
+      ]);
+    });
   });
 
   it('例の設定を伝える前に文を送ったら、例の設定を伝える文を前に付ける（いままでの始め方では付けない）', async () => {

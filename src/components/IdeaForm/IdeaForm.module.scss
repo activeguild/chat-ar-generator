@@ -1,0 +1,24 @@
+@use "../../styles/variables" as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  align-items: flex-start;
+  width: 100%;
+}
+
+.heading {
+  margin: 0;
+  font-size: rem($font-size-base);
+  font-weight: $font-weight-bold;
+}
+
+.input {
+  width: 100%;
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font: inherit;
+  resize: vertical;
+}

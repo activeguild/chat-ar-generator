@@ -7,15 +7,22 @@ import { imageInfo } from '../images/imageInfo';
 import { parsePublicUrl } from '../publish/printQr';
 import { CARD_HEIGHT, CARD_WIDTH } from '../publish/shareCard';
 import type { EditRequest } from '../server/projectService';
-import type { ProjectSummary, ProjectView, UploadedImage, UploadedMedia } from './types';
+import {
+  MAX_IDEA_LENGTH,
+  type ProjectSummary,
+  type ProjectView,
+  type UploadedImage,
+  type UploadedMedia,
+} from './types';
 
 const CreateRequestSchema = z.union([
   z.object({ example: z.enum(EXAMPLE_IDS) }).strict(),
   z.object({ copyFrom: z.string().max(100) }).strict(),
+  z.object({ idea: z.string().trim().min(1).max(MAX_IDEA_LENGTH) }).strict(),
 ]);
 
 /**
- * POST /api/projects の本文（例から始めるとき・前に作った AR を元にするとき）。「新しい AR を作る」は本文を送らない
+ * POST /api/projects の本文（例から始めるとき・前に作った AR を元にするとき・作りたいものを書いて始めるとき）。「新しい AR を作る」は本文を送らない
  */
 export type CreateRequest = z.infer<typeof CreateRequestSchema>;
 

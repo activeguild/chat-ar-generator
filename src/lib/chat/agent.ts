@@ -26,7 +26,7 @@ import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { setConfig } from './setConfig';
-import { isStartMessage, missedStart, startMessage } from './start';
+import { isStartMessage, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -47,7 +47,7 @@ export const MESSAGES = {
     'Claude API の認証情報が設定されていません。`ant auth login` を実行するか `.env.local` に `ANTHROPIC_API_KEY` を設定してください',
   failed: 'Claude からの返答を受け取れませんでした。もう一度送ってください',
   config: 'AR の設定を作れませんでした。もう一度送ってください',
-  refusal: 'この依頼には応えられませんでした。内容を変えて送ってください',
+  refusal: REFUSAL_MESSAGE,
 } as const;
 
 export type TurnInput =
@@ -199,11 +199,14 @@ function takePending(
   return blocks;
 }
 
+const textBlocks = (texts: string[]): BetaContentBlockParam[] =>
+  texts.map((text) => ({ type: 'text', text }));
+
 function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockParam[] {
   switch (input.kind) {
     case 'start':
       if (record.history.length > 0) throw new TurnInputError('会話はもう始まっています');
-      return [{ type: 'text', text: startMessage(record) }];
+      return textBlocks(startTexts(record));
     case 'text': {
       const text = input.text.trim();
       if (text.length === 0) throw new TurnInputError('メッセージが空です');
@@ -397,7 +400,7 @@ export async function runTurn(
   const start = record.sendStart;
   const missed = missedStart(record, input, record.history.length > 0);
   const blocks = userBlocks(record, input);
-  appendUser(record, missed === null ? blocks : [{ type: 'text', text: missed }, ...blocks]);
+  appendUser(record, missed === null ? blocks : [...textBlocks(missed), ...blocks]);
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;

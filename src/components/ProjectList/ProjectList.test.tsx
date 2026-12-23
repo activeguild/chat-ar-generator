@@ -134,6 +134,58 @@ describe('ProjectList', () => {
     expect(within(draft).getAllByRole('link')).toHaveLength(1);
   });
 
+  describe('作りたいものを書いて始める', () => {
+    const box = () => screen.getByRole('textbox', { name: '作りたいものを書いて始める' });
+    const submit = () => screen.getByRole('button', { name: 'この内容で作る' });
+
+    it('いちばん上に出し、書いた文で作ってチャット画面へ移る', async () => {
+      vi.mocked(fetchProjects).mockResolvedValue([]);
+      vi.mocked(createProject).mockResolvedValue({ id: 'n1' } as ProjectView);
+      render(<ProjectList />);
+      const other = screen.getByRole('button', { name: '新しい AR を作る' });
+      expect(submit().compareDocumentPosition(other)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(other).toHaveClass('outline');
+      await userEvent.type(box(), '夏祭り');
+      await userEvent.click(submit());
+      expect(vi.mocked(createProject).mock.calls).toEqual([[{ idea: '夏祭り' }]]);
+      expect(push).toHaveBeenCalledWith('/projects/n1');
+      expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
+      expect(other).toHaveTextContent('新しい AR を作る');
+      expect(other).toBeDisabled();
+    });
+
+    it('再描画の前に続けて押しても 1 件だけ作り、作成中はどのボタンも押せない', async () => {
+      vi.mocked(fetchProjects).mockResolvedValue([
+        { id: 'c', title: '森', updatedAt: '2026-12-05', arType: 'ar360', published: true },
+      ]);
+      vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
+      render(<ProjectList />);
+      await screen.findByRole('button', { name: '森を元に新しい AR を作る' });
+      await userEvent.type(box(), '夏祭り');
+      const button = submit();
+      act(() => {
+        button.click();
+        button.click();
+        screen.getByRole('button', { name: '新しい AR を作る' }).click();
+      });
+      expect(createProject).toHaveBeenCalledExactlyOnceWith({ idea: '夏祭り' });
+      expect(screen.getAllByRole('button')).toHaveLength(9);
+      for (const each of screen.getAllByRole('button')) expect(each).toBeDisabled();
+    });
+
+    it('作れなかったら理由を出し、書いた文を残してもう一度押せる', async () => {
+      vi.mocked(fetchProjects).mockResolvedValue([]);
+      vi.mocked(createProject).mockRejectedValue(new Error('作れませんでした'));
+      render(<ProjectList />);
+      await userEvent.type(box(), '夏祭り');
+      await userEvent.click(submit());
+      expect(await screen.findByRole('alert')).toHaveTextContent('作れませんでした');
+      expect(box()).toHaveValue('夏祭り');
+      expect(submit()).toBeEnabled();
+      expect(push).not.toHaveBeenCalled();
+    });
+  });
+
   describe('これを元に作る', () => {
     const summaries = [
       {
@@ -190,6 +242,10 @@ describe('ProjectList', () => {
     it('失敗したら、理由を見えるところに出して押せる状態に戻す', async () => {
       vi.mocked(createProject).mockRejectedValue(new Error('プロジェクトが見つかりません'));
       render(<ProjectList />);
+      await userEvent.type(
+        screen.getByRole('textbox', { name: '作りたいものを書いて始める' }),
+        '夏祭り',
+      );
       await userEvent.click(
         await screen.findByRole('button', { name: '夜の森を元に新しい AR を作る' }),
       );
@@ -270,12 +326,16 @@ describe('ProjectList', () => {
     vi.mocked(fetchProjects).mockResolvedValue([]);
     vi.mocked(createProject).mockRejectedValue(new Error('作れませんでした'));
     render(<ProjectList />);
+    await userEvent.type(
+      screen.getByRole('textbox', { name: '作りたいものを書いて始める' }),
+      '夏祭り',
+    );
     await userEvent.click(screen.getByRole('button', { name: /空飛ぶ水族館/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('作れませんでした');
     // 下のほうの例を押したときも、理由が見えるところまで動かす
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
     expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('alert'));
-    expect(screen.getAllByRole('button')).toHaveLength(7);
+    expect(screen.getAllByRole('button')).toHaveLength(8);
     for (const button of screen.getAllByRole('button')) expect(button).toBeEnabled();
   });
 
