@@ -135,22 +135,78 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     ).toEqual([a({ x: 1, info: apple }), b({ x: -1 })]);
   });
 
-  it('色だけが違う同じ形は、入れ替えても・消して詰めても、説明は色の同じ部品に付いていく', () => {
+  describe('色だけが違う同じ形（色分けしたピンなど）', () => {
     const red = (patch: object) => heart({ color: '#FF0000', ...patch });
     const blue = (patch: object) => heart({ color: '#0000FF', ...patch });
+    const green = (patch: object) => heart({ color: '#00FF00', ...patch });
     const before = [red({ x: -1, info: apple }), blue({ x: 1, info: pear })];
-    expect(keepPartInfo(before, [blue({ x: -1 }), red({ x: 1 })]).parts).toEqual([
-      blue({ x: -1, info: pear }),
-      red({ x: 1, info: apple }),
-    ]);
-    expect(keepPartInfo(before, [blue({ x: -1 })])).toEqual({
-      parts: [blue({ x: -1, info: pear })],
-      notice: KEPT('なし'),
+
+    it.each([
+      ['入れ替えか塗り替えか分からない', [blue({ x: -1 }), red({ x: 1 })]],
+      [
+        '小文字の色で入れ替えた',
+        [red({ x: 1, color: '#ff0000' }), blue({ x: -1, color: '#0000ff' })],
+      ],
+      ['隣の前の色に塗り替えた', [blue({ x: -1 }), green({ x: 1 })]],
+      ['片方を消して、空いた所へ寄せた', [blue({ x: -1 })]],
+      ['どちらも色と場所を変えた', [green({ x: 2 }), green({ x: 3 })]],
+    ])('%sときは、色と場所の手がかりが食い違うので、付けずに知らせる', (_, next) => {
+      expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('りんご・なし') });
     });
-    // 色も場所も変えたときは、並びの順
-    expect(keepPartInfo([red({ x: 0, info: apple })], [blue({ x: 1 })]).parts).toEqual([
-      blue({ x: 1, info: apple }),
-    ]);
+
+    it('決められないときも、同じ見た目の部品に null や説明が書かれていれば、知らせない', () => {
+      const old = [red({ x: -1, info: apple }), blue({ x: 1 })];
+      expect(keepPartInfo(old, [red({ x: 1, info: null }), blue({ x: -1 })])).toEqual({
+        parts: [red({ x: 1 }), blue({ x: -1 })],
+        notice: '',
+      });
+      const next = [red({ x: 1, info: pear }), blue({ x: -1 })];
+      expect(keepPartInfo(old, next)).toEqual({ parts: next, notice: '' });
+    });
+
+    it('手がかりが食い違わなければ、色か場所の同じ部品に残す', () => {
+      expect(keepPartInfo(before, [red({ x: 2 }), blue({ x: 3 })]).parts).toEqual([
+        red({ x: 2, info: apple }),
+        blue({ x: 3, info: pear }),
+      ]);
+      expect(keepPartInfo(before, [green({ x: -1 }), blue({ x: 1 })]).parts).toEqual([
+        green({ x: -1, info: apple }),
+        blue({ x: 1, info: pear }),
+      ]);
+      // 1 つずつなら、色も場所も変わっていても同じ部品
+      expect(keepPartInfo([red({ x: 0, info: apple })], [blue({ x: 1 })]).parts).toEqual([
+        blue({ x: 1, info: apple }),
+      ]);
+    });
+  });
+
+  it('同じ見た目の部品を、隣の場所までまとめてずらしたときは、動いたほうを決めずに知らせる', () => {
+    expect(
+      keepPartInfo(
+        [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
+        [heart({ x: 1 }), heart({ x: 2 })],
+      ),
+    ).toEqual({
+      parts: [heart({ x: 1, info: pear }), heart({ x: 2 })],
+      notice: KEPT('なし') + LOST('りんご'),
+    });
+  });
+
+  it('前の場所に別の中身の部品が来ても、元の中身の部品が残っていれば、そこには付けない', () => {
+    const next = [text({ text: 'B', x: 0 }), text({ x: 1 }), text({ x: 2 })];
+    expect(keepPartInfo([text({ x: 0, info: apple })], next)).toEqual({
+      parts: next,
+      notice: LOST('りんご'),
+    });
+  });
+
+  it('同じ見た目の部品のうち 1 つだけを動かしたときは、残りの 1 つに残す', () => {
+    expect(
+      keepPartInfo(
+        [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
+        [heart({ x: 0 }), heart({ x: 2 })],
+      ).parts,
+    ).toEqual([heart({ x: 0, info: apple }), heart({ x: 2, info: pear })]);
   });
 
   it('中身と場所を同時に変えて決められないときも、外れた見出しを知らせる', () => {
