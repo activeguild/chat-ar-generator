@@ -55,30 +55,37 @@ function surePairs(before: Explained[], after: Explained[]): Map<Explained, Expl
   return pairs;
 }
 
-/** 外れた説明。書き直した・やめた（null の）部品のものは除く。書かれた 1 つで片付くのは 1 つまで */
+/**
+ * 外れた説明。前にあって、結果（result）に無いものすべて。除くのは、同じ部品に null か別の説明が書かれたものと、
+ * 同じ中身の残りの部品すべてに書かれたもの（省いた部品が残っていれば、その部品のものだったかもしれない）だけ
+ */
 function lostInfos(
   before: Explained[],
   after: Explained[],
   pairs: Map<Explained, Explained>,
   result: Info[],
 ): Info[] {
-  const taken = new Set(pairs.values());
-  const isOld = (info: Info) => before.some((part) => part.info && sameInfo(part.info, info));
-  const settled = after.filter(
-    (to) => !taken.has(to) && to.info !== undefined && !(to.info && isOld(to.info)),
-  );
   const left = [...result];
-  const lost: Info[] = [];
-  for (const part of before) {
-    const { info } = part;
-    if (!info || (pairs.get(part) && pairs.get(part)?.info !== undefined)) continue;
-    const shown = left.findIndex((other) => sameInfo(other, info));
-    const rewritten = settled.findIndex((to) => sameContent(part, to));
-    if (shown !== -1) left.splice(shown, 1);
-    else if (rewritten !== -1) settled.splice(rewritten, 1);
-    else lost.push(info);
+  const take = (info: Info) => {
+    const index = left.findIndex((other) => sameInfo(other, info));
+    if (index !== -1) left.splice(index, 1);
+    return index !== -1;
+  };
+  const explained = before.flatMap((part) => (part.info ? [{ part, info: part.info }] : []));
+  // 組にできた部品のものを先に数える（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
+  for (const { part, info } of explained) {
+    const to = pairs.get(part);
+    if (to && (to.info === undefined || (to.info && sameInfo(to.info, info)))) take(info);
   }
-  return lost;
+  const taken = new Set(pairs.values());
+  const rest = after.filter((part) => !taken.has(part));
+  return explained
+    .filter(({ part, info }) => {
+      if (pairs.has(part) || take(info)) return false;
+      const same = rest.filter((other) => sameContent(other, part));
+      return same.length === 0 || same.some((other) => other.info === undefined);
+    })
+    .map(({ info }) => info);
 }
 
 /**

@@ -68,9 +68,9 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
   });
 
   it.each([
-    ['写した説明', { info: apple }, { info: apple }],
-    ['やめる印（null）', { info: null }, {}],
-  ])('%sが 1 つ書かれていても、残りの外れた説明は知らせる', (_, written, result) => {
+    ['写した説明', { info: apple }, { info: apple }, 'なし'],
+    ['やめる印（null）', { info: null }, {}, 'りんご・なし'],
+  ])('%sが 1 つ書かれていても、残りの外れた説明は知らせる', (_, written, result, lost) => {
     expect(
       keepPartInfo(
         [heart({ x: 0, info: apple }), heart({ x: 1, info: pear })],
@@ -78,7 +78,7 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       ),
     ).toEqual({
       parts: [heart({ x: 0.1, ...result }), heart({ x: 0.5 }), heart({ x: 0.9 })],
-      notice: LOST('なし'),
+      notice: LOST(lost),
     });
   });
 
@@ -195,14 +195,37 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('りんご・なし') });
     });
 
-    it('決められないときも、同じ見た目の部品に null や説明が書かれていれば、知らせない', () => {
-      const old = [red({ x: -1, info: apple }), blue({ x: 1 })];
-      expect(keepPartInfo(old, [red({ x: 1, info: null }), blue({ x: -1 })])).toEqual({
-        parts: [red({ x: 1 }), blue({ x: -1 })],
+    it('決められない部品のすべてに null か説明が書かれていれば、知らせない', () => {
+      const next = [red({ x: 1, info: null }), blue({ x: -1, info: pear })];
+      expect(keepPartInfo(before, next)).toEqual({
+        parts: [red({ x: 1 }), blue({ x: -1, info: pear })],
         notice: '',
       });
-      const next = [red({ x: 1, info: pear }), blue({ x: -1 })];
-      expect(keepPartInfo(old, next)).toEqual({ parts: next, notice: '' });
+      // 省いた部品が残っていれば、その部品のものだったかもしれない
+      const added = [red({ x: 0.5 }), red({ x: -0.5, info: pear })];
+      expect(keepPartInfo([red({ x: 0, info: apple })], added)).toEqual({
+        parts: added,
+        notice: LOST('りんご'),
+      });
+    });
+
+    it('やめた説明と同じ文を別の部品に写したとき、写した分を外れたと数えない', () => {
+      const next = [heart({ info: null }), text({ info: apple })];
+      expect(keepPartInfo([heart({ info: apple }), star({ x: 1, info: apple })], next)).toEqual({
+        parts: [heart(), text({ info: apple })],
+        notice: '',
+      });
+    });
+
+    it('同じ文の説明がほかの部品に残っていても、外れた分は知らせる', () => {
+      for (const info of [{ info: apple }, {}]) {
+        const { parts, notice } = keepPartInfo(
+          [heart({ info: apple }), star({ x: 1, info: apple })],
+          [heart({ shape: 'moon' }), star({ x: 1, ...info })],
+        );
+        expect(parts).toEqual([heart({ shape: 'moon' }), star({ x: 1, info: apple })]);
+        expect(notice).toBe(('info' in info ? '' : KEPT('りんご')) + LOST('りんご'));
+      }
     });
 
     it('変えたのが 1 つだけなら、色か場所の同じ部品に残す', () => {
