@@ -912,6 +912,40 @@ describe('runTurn', () => {
       kind: 'assistant',
       text: '色を整えました',
       published: true,
+      // 手で直した分は含めない（確定した設定と比べる）
+      changes: [],
+    });
+  });
+
+  it('書き出し直した回は、回の前と最後の書き出しを比べて変わった所を残す', async () => {
+    const [first, ...rest] = config.objects;
+    const colored = (color: string) => ({ ...config, objects: [{ ...first, color }, ...rest] });
+    const { deps: d } = deps([
+      message([tool('a', 'set_ar_config', { ...colored('#010101'), title: '途中' })], 'tool_use'),
+      message([tool('b', 'set_ar_config', colored('#020202'))], 'tool_use'),
+      message([text('色を変えました')]),
+    ]);
+    const before = project({ config: config, publishedVersion: 1 });
+    const result = await runTurn(before, { kind: 'text', text: '色を変えて' }, d);
+    expect(result.timeline.at(-1)).toEqual({
+      kind: 'assistant',
+      text: '色を変えました',
+      published: true,
+      changes: ['物の色（1 個）'],
+    });
+  });
+
+  it('前の回が失敗していたら、書き出し直しても変わった所を残さない', async () => {
+    const { deps: d } = deps([
+      message([tool('a', 'set_ar_config', { ...config, title: '別' })], 'tool_use'),
+      message([text('できました')]),
+    ]);
+    const failed = project({ config: config, publishedVersion: 1, needsRetry: true });
+    const result = await runTurn(failed, { kind: 'text', text: 'もう一度' }, d);
+    expect(result.timeline.at(-1)).toStrictEqual({
+      kind: 'assistant',
+      text: 'できました',
+      published: true,
     });
   });
 

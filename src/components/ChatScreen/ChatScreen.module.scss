@@ -97,6 +97,14 @@
   font-size: rem($font-size-sm);
 }
 
+// 吹き出しの左端にそろえる
+.changes {
+  margin: rem($spacing-xs) 0 0 rem($size-mascot + $spacing-sm);
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+  overflow-wrap: anywhere;
+}
+
 .notice {
   align-self: center;
 }

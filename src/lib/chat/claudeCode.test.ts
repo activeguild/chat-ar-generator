@@ -1076,6 +1076,22 @@ describe('runClaudeCodeTurn', () => {
     ]);
   });
 
+  it('書き出し直した回は、変わった所を残す。前の回が失敗していたら残さない', async () => {
+    const turn = async (needsRetry: boolean) => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('set_ar_config', { ...config, title: '別' });
+        yield text('できました');
+        yield success;
+      });
+      const before = project({ sessionId: 's1', config, publishedVersion: 1, needsRetry });
+      const result = await runClaudeCodeTurn(before, { kind: 'text', text: '変えて' }, deps(sdk));
+      return result.timeline.at(-1);
+    };
+    const reply = { kind: 'assistant', text: 'できました', published: true };
+    expect(await turn(false)).toStrictEqual({ ...reply, changes: ['タイトル'] });
+    expect(await turn(true)).toStrictEqual(reply);
+  });
+
   it('書き出した後に質問を出して止めた回は、質問に印を付ける', async () => {
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       await callTool('set_ar_config', config);
@@ -1164,6 +1180,7 @@ describe('runClaudeCodeTurn', () => {
       kind: 'assistant',
       text: '色を整えました',
       published: true,
+      changes: [],
     });
   });
 

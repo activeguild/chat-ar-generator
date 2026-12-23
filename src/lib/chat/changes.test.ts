@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { ArConfig } from '../ar/config';
+import type { Ar360Config } from '../ar360/config';
+import { DEFAULT_CITY, DEFAULT_SEA, DEFAULT_SKY } from '../ar360/editing';
+import type { ImageTrackingConfig, ImageTrackingPart } from '../imageTracking/config';
+import { changeSummary } from './changes';
+
+const base: Ar360Config = { ...editConfig, background: DEFAULT_SKY };
+const sky = (patch: object) =>
+  ({ ...base, background: { ...DEFAULT_SKY, ...patch } }) as Ar360Config;
+const objects = (edit: (o: Ar360Config['objects'][number], i: number) => object): Ar360Config => ({
+  ...base,
+  objects: base.objects.map((o, i) => ({ ...o, ...edit(o, i) })),
+});
+const lp = (patch: Partial<Ar360Config['lp']>) => ({ ...base, lp: { ...base.lp, ...patch } });
+const features = (patch: Partial<Ar360Config['features']>) => ({
+  ...base,
+  features: { ...base.features, ...patch },
+});
+
+describe('changeSummary（360 度）', () => {
+  it('同じ内容なら空', () => {
+    expect(changeSummary(base, structuredClone(base))).toEqual([]);
+  });
+
+  it.each<[string[], Ar360Config]>([
+    [['タイトル'], { ...base, title: '別' }],
+    [['ページの説明'], { ...base, description: '別' }],
+    [['背景'], editConfig],
+    [['空の色'], sky({ sky: { ...DEFAULT_SKY.sky, top: '#000001' } })],
+    [['星の数'], sky({ stars: 1 })],
+    [['太陽・月・虹'], sky({ celestial: 'sun', celestialAzimuth: 90 })],
+    [['山の色'], sky({ mountains: { far: '#000001', near: '#000002' } })],
+    [['地面の色'], sky({ ground: '#000001', gridLine: '#000002' })],
+    [['雲'], sky({ clouds: { amount: 'few', color: '#FFFFFF' } })],
+    [['海'], sky({ water: DEFAULT_SEA })],
+    [['街並み'], sky({ skyline: DEFAULT_CITY })],
+    [['並べ方'], { ...base, layout: { type: 'ring', distance: 7 } }],
+    [['見つけるゲーム'], features({ findGame: true })],
+    [['立体音響'], features({ spatialAudio: true })],
+    [['花火'], features({ fireworks: true })],
+    [['歩いて近づく'], features({ walking: true })],
+    [['周囲の演出'], features({ ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' } })],
+    [
+      ['クリアのメッセージ'],
+      features({ completion: { type: 'message', heading: 'やった', text: '' } }),
+    ],
+    [['押したときの演出'], features({ tap: 'stars' })],
+    [['登場のしかた'], features({ entrance: 'drop' })],
+    [['LP の背景'], lp({ background: { type: 'solid', color: '#000001' } })],
+    [['LP の文字の色'], lp({ textColor: '#000001' })],
+    [
+      ['LP のボタン'],
+      lp({ buttonColor: '#000001', buttonTextColor: '#000002', buttonRadius: 'pill' }),
+    ],
+    [['LP の書体'], lp({ font: 'mincho' })],
+    [['LP の配置'], lp({ align: 'left', verticalPosition: 'top' })],
+    [['LP の文と部品'], lp({ blocks: [{ type: 'button', text: '始める' }] })],
+    [['体験中の UI'], { ...base, ui: { ...base.ui, compass: 'top', reticle: true } }],
+  ])('%j', (names, after) => {
+    expect(changeSummary(base, after)).toEqual(names);
+  });
+
+  it('画像の背景を別の画像にしたら「背景」', () => {
+    const after: Ar360Config = {
+      ...editConfig,
+      background: { type: 'image', file: 'image-2.jpg' },
+    };
+    expect(changeSummary(editConfig, after)).toEqual(['背景']);
+  });
+
+  it.each<[string, object]>([
+    ['形', { shape: 'star' }],
+    ['色', { color: '#010101' }],
+    ['ラベル', { label: '別' }],
+    ['大きさ', { scale: 3 }],
+    ['向き', { rotation: { x: 0, y: 90, z: 0 } }],
+    ['場所', { height: 2 }],
+    ['動き', { spin: false, orbit: 'slow' }],
+    ['光り方', { glow: true }],
+    ['はずれ', { decoy: true }],
+  ])('物の%sは、変わった数を付ける', (name, patch) => {
+    expect(
+      changeSummary(
+        base,
+        objects((_, i) => (i < 3 ? patch : {})),
+      ),
+    ).toEqual([`物の${name}（3 個）`]);
+  });
+
+  it('物の数が変わったら、前後の数と、残りの物で設定も変わった数を出す', () => {
+    const extra = { shape: 'star' as const, color: '#FFFFFF', label: '新' };
+    const added = { ...base, objects: [extra, ...base.objects] };
+    expect(changeSummary(base, added)).toEqual(['物の数（4 個 → 5 個）']);
+    const recolored = objects((_, i) => (i < 2 ? { color: '#010101' } : {}));
+    expect(changeSummary(base, { ...recolored, objects: [...recolored.objects, extra] })).toEqual([
+      '物の数（4 個 → 5 個）',
+      'ほかの物の設定（2 個）',
+    ]);
+    expect(changeSummary(base, { ...base, objects: base.objects.slice(1) })).toEqual([
+      '物の数（4 個 → 3 個）',
+    ]);
+  });
+
+  it('同じ物が 2 つあるとき、1 つだけ残っても 2 つとも残ったとは数えない', () => {
+    const [a, b] = base.objects as [Ar360Config['objects'][number], Ar360Config['objects'][number]];
+    expect(changeSummary({ ...base, objects: [a, a] }, { ...base, objects: [a, b, b] })).toEqual([
+      '物の数（2 個 → 3 個）',
+      'ほかの物の設定（1 個）',
+    ]);
+  });
+
+  it('並べ方の種類が変わったら、物の場所は並べない', () => {
+    const manual: Ar360Config = {
+      ...objects((_, i) => ({ azimuth: i * 10, distance: 3, height: 1 })),
+      layout: { type: 'manual' },
+    };
+    expect(changeSummary(base, manual)).toEqual(['並べ方']);
+    const moved = {
+      ...manual,
+      objects: manual.objects.map((o, i) => (i === 0 ? { ...o, azimuth: 200 } : o)),
+    };
+    expect(changeSummary(manual, moved)).toEqual(['物の場所（1 個）']);
+  });
+
+  it('使われない方角・距離（個別に指定でないとき）は数えない', () => {
+    expect(
+      changeSummary(
+        base,
+        objects(() => ({ azimuth: 10, distance: 3 })),
+      ),
+    ).toEqual([]);
+  });
+
+  it('らせん・ばらばらで高さ 0 を書いたら、場所が変わったと数える', () => {
+    const [first, ...rest] = base.objects as [Ar360Config['objects'][number]];
+    const spiral: Ar360Config = { ...base, layout: { type: 'spiral', distance: 5 } };
+    expect(
+      changeSummary(spiral, { ...spiral, objects: [{ ...first, height: 0 }, ...rest] }),
+    ).toEqual(['物の場所（1 個）']);
+  });
+
+  it('既定の値や「なし」を書き足しただけなら、変わったと数えない', () => {
+    const before: Ar360Config = {
+      ...base,
+      objects: base.objects.map(({ shape, color, label }) => ({ shape, color, label })),
+    };
+    const after = {
+      ...before,
+      arType: 'ar360',
+      preset: 'showcase',
+      background: {
+        ...DEFAULT_SKY,
+        clouds: { amount: 'none' },
+        water: { type: 'none' },
+        skyline: { type: 'none' },
+      },
+      objects: before.objects.map((o) => ({
+        ...o,
+        scale: 1,
+        spin: true,
+        height: 0,
+        rotation: { x: 0, y: 0, z: 0 },
+        glow: false,
+        decoy: false,
+      })),
+      features: { ...base.features, ambient: { type: 'none' }, tap: 'none', entrance: 'pop' },
+      ui: { ...base.ui, photo: 'none', photoCaption: '' },
+    } as Ar360Config;
+    expect(changeSummary(before, after)).toEqual([]);
+  });
+
+  it('6 つまで並べ、残りは件数にまとめる', () => {
+    const six = {
+      ...sky({ stars: 1, ground: '#000001' }),
+      title: '別',
+      description: '別',
+      layout: { type: 'front', distance: 3 },
+      features: { ...base.features, walking: true },
+    } as Ar360Config;
+    const names = ['タイトル', 'ページの説明', '星の数', '地面の色', '並べ方', '歩いて近づく'];
+    expect(changeSummary(base, six)).toEqual(names);
+    const seven = { ...six, features: { ...six.features, tap: 'stars' as const } };
+    expect(changeSummary(base, seven)).toEqual([...names, 'ほか 1 件']);
+  });
+
+  it('名前の無い項目は「ほかの設定」に 1 つにまとめる', () => {
+    const after = {
+      ...base,
+      future: 1,
+      background: { ...DEFAULT_SKY, future: 1 },
+      objects: base.objects.map((o) => ({ ...o, future: 1 })),
+    } as Ar360Config;
+    expect(changeSummary(base, after)).toEqual(['ほかの設定', '物のほかの設定（4 個）']);
+  });
+});
+
+describe('changeSummary（画像トラッキング）', () => {
+  const place = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'fade' } as const;
+  const card: ImageTrackingPart = {
+    type: 'card',
+    heading: '見出し',
+    text: '文',
+    links: [],
+    color: '#FFFFFF',
+    textColor: '#000000',
+    ...place,
+  };
+  const withPart = (part: object): ImageTrackingConfig =>
+    ({ ...itConfig, parts: [part] }) as ImageTrackingConfig;
+
+  it.each<[string, object]>([
+    ['文', { heading: '別', text: '別' }],
+    ['色', { color: '#010101', textColor: '#020202' }],
+    ['リンク', { links: [{ label: 'a', url: 'https://example.com/' }] }],
+    ['素材', { file: 'image-9.jpg' }],
+    ['場所', { x: 1, y: 1, z: 1 }],
+    ['大きさ', { size: 1 }],
+    ['向き', { tilt: 45 }],
+    ['出し方', { appear: 'pop', delay: 2, afterVideo: true }],
+  ])('部品の%s', (name, patch) => {
+    expect(changeSummary(withPart(card), withPart({ ...card, ...patch }))).toEqual([
+      `部品の${name}（1 個）`,
+    ]);
+  });
+
+  it('形・動き・吹き出し・リンク先など、種類ごとの項目にも名前がある', () => {
+    const shape = { type: 'shape', shape: 'box', color: '#FFFFFF', spin: false, ...place };
+    expect(
+      changeSummary(withPart(shape), withPart({ ...shape, shape: 'star', spin: true })),
+    ).toEqual(['部品の形（1 個）', '部品の動き（1 個）']);
+  });
+
+  it('部品の種類が変わったら、ほかの項目は並べない', () => {
+    const text = { type: 'text', text: 'あ', color: '#FFFFFF', ...place };
+    expect(changeSummary(withPart(card), withPart(text))).toEqual(['部品の種類（1 個）']);
+  });
+
+  it('部品の数・待ち時間 0 の書き足し・かざす画像・花火・音', () => {
+    const before = withPart(card);
+    expect(changeSummary(before, { ...before, parts: [card, card] })).toEqual([
+      '部品の数（1 個 → 2 個）',
+    ]);
+    expect(changeSummary(before, withPart({ ...card, delay: 0, afterVideo: false }))).toEqual([]);
+    expect(changeSummary(before, { ...before, target: { file: 'image-9.jpg' } })).toEqual([
+      'かざす画像',
+    ]);
+    expect(
+      changeSummary(before, {
+        ...before,
+        features: { ...before.features, fireworks: !before.features.fireworks },
+      }),
+    ).toEqual(['花火']);
+  });
+});
+
+describe('changeSummary（種類の切り替え）', () => {
+  it('AR の種類が変わったら、それだけを出す', () => {
+    expect(changeSummary(base, itConfig)).toEqual(['AR の種類']);
+    expect(changeSummary(itConfig as ArConfig, base)).toEqual(['AR の種類']);
+  });
+});

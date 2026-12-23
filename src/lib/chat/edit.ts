@@ -30,7 +30,11 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function differing(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+/** 値の違う項目。片方にしか無い項目も数える（undefined は無いのと同じ） */
+export function differing(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): string[] {
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   return keys.filter((key) => !same(before[key], after[key]));
 }

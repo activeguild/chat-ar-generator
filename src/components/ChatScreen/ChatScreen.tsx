@@ -128,6 +128,17 @@ function Speaker({ published, children }: { published?: true; children: ReactNod
   );
 }
 
+/** 書き出し直した発言の下に出す、前の内容から変わった所（docs/specs/chat-change-summary.md） */
+function Changes({ changes }: { changes: string[] }) {
+  return (
+    <p className={styles.changes}>
+      {changes.length === 0
+        ? '前の内容から変わった所はありません'
+        : `変わった所: ${changes.join('、')}`}
+    </p>
+  );
+}
+
 function TimelineEntry({ item }: { item: TimelineItem }) {
   switch (item.kind) {
     case 'user':
@@ -606,6 +617,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                     ) : (
                       <TimelineEntry item={item} />
                     )}
+                    {(item.kind === 'assistant' || item.kind === 'question') &&
+                      item.changes !== undefined && <Changes changes={item.changes} />}
                   </li>
                 ))}
               </ol>

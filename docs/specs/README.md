@@ -33,6 +33,7 @@
 | [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
+| [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |
 | [next-requests.md](./next-requests.md) | 書き出した後のチャットに、次に頼めること（まだ使っていない機能）を出す | 確定 |
 | [ar360-object-glow.md](./ar360-object-glow.md) | 360 度のオブジェクトを光らせる（発光と光の輪） | 確定 |
 | [ar360-object-orbit.md](./ar360-object-orbit.md) | 360 度のオブジェクトを、体験する人の周りを回らせる | 確定 |

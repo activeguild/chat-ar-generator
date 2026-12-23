@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
 import type { TimelineItem } from '../projects/types';
-import { markPublished } from './published';
+import { markPublished, publishedChanges } from './published';
 
 const question = {
   id: 'q',
@@ -56,9 +57,39 @@ describe('markPublished', () => {
     expect(markPublished(timeline, 1)).toEqual(timeline);
   });
 
+  it('変わった所があれば、印と一緒に残す（返答・質問とも。空も「変わっていない」として残す）', () => {
+    const answer: TimelineItem[] = [{ kind: 'assistant', text: 'できました' }];
+    expect(markPublished(answer, 0, ['空の色'])).toEqual([
+      { kind: 'assistant', text: 'できました', published: true, changes: ['空の色'] },
+    ]);
+    expect(markPublished([{ kind: 'question', question, answer: null }], 0, [])).toEqual([
+      { kind: 'question', question, answer: null, published: true, changes: [] },
+    ]);
+    // toEqual は、値が undefined の項目が増えても通ってしまう
+    expect(markPublished(answer, 0)).toStrictEqual([
+      { kind: 'assistant', text: 'できました', published: true },
+    ]);
+  });
+
   it('渡した会話は書き換えない', () => {
     const timeline: TimelineItem[] = [{ kind: 'assistant', text: 'できました' }];
     markPublished(timeline, 0);
     expect(timeline).toEqual([{ kind: 'assistant', text: 'できました' }]);
+  });
+});
+
+describe('publishedChanges', () => {
+  const after = { ...editConfig, title: '別' };
+
+  it('回の前の設定と比べた、変わった所を返す', () => {
+    const before = { config: editConfig, needsRetry: false };
+    expect(publishedChanges(before, after)).toEqual(['タイトル']);
+    expect(publishedChanges(before, structuredClone(editConfig))).toEqual([]);
+  });
+
+  it('初めての書き出しと、前の回が失敗していたとき（比べる元が分からない）は無し', () => {
+    expect(publishedChanges({ config: null, needsRetry: false }, after)).toBeUndefined();
+    expect(publishedChanges({ config: editConfig, needsRetry: true }, after)).toBeUndefined();
+    expect(publishedChanges({ config: editConfig, needsRetry: false }, null)).toBeUndefined();
   });
 });

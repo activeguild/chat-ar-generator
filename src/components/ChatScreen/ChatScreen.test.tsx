@@ -192,6 +192,35 @@ describe('ChatScreen', () => {
     expect(row.lastElementChild).toHaveTextContent('こんにちは');
   });
 
+  it('書き出し直した発言の下に、変わった所を出す（返答・回答待ちの質問とも）', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(
+      project({
+        publishedVersion: 4,
+        timeline: [
+          { kind: 'assistant', text: '最初の書き出し', published: true },
+          {
+            kind: 'assistant',
+            text: '直しました',
+            published: true,
+            changes: ['空の色', '物の色（3 個）'],
+          },
+          { kind: 'assistant', text: 'もう一度書き出しました', published: true, changes: [] },
+          { kind: 'question', question, answer: null, published: true, changes: ['タイトル'] },
+        ],
+        pendingQuestion: question,
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    await screen.findByText('直しました');
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items.map((item) => item.querySelector('.changes')?.textContent)).toEqual([
+      undefined,
+      '変わった所: 空の色、物の色（3 個）',
+      '前の内容から変わった所はありません',
+      '変わった所: タイトル',
+    ]);
+  });
+
   it('回答待ちの質問カード・画像の依頼カードの左にもマスコットを出す', async () => {
     vi.mocked(fetchProject).mockResolvedValue(
       project({
