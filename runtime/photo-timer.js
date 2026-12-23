@@ -7,8 +7,8 @@ function ignoreHeldEnter(e) {
   if (e.repeat && e.key === 'Enter') e.preventDefault();
 }
 
-/** 写真のプレビューが開いてからこの時間（ms）に押し始めた操作は、開く前の画面へのものとみなす */
-const STRAY_PRESS = 600;
+/** 写真のプレビューが開いてからこの時間（ms）に届いた操作は、開く前の画面へのものとみなす */
+const STRAY_CLICK = 600;
 
 /**
  * タイマーでは操作の途中に写真のプレビューが開くので、指の下に出た「閉じる」で写真を失わないように、直後の操作を捨てる。
@@ -16,20 +16,10 @@ const STRAY_PRESS = 600;
  */
 export function guardPhotoView(view) {
   let openedAt = 0;
-  let pressedAt = null; // 最後に押し始めた時刻
-  window.addEventListener(
-    'pointerdown',
-    (e) => {
-      pressedAt = e.timeStamp;
-    },
-    true,
-  );
   view.addEventListener(
     'click',
     (e) => {
-      // キーの click（detail が 0）には pointerdown が無い
-      const at = e.detail === 0 || pressedAt === null ? e.timeStamp : pressedAt;
-      if (at - openedAt >= STRAY_PRESS) return;
+      if (e.timeStamp - openedAt >= STRAY_CLICK) return;
       e.preventDefault();
       e.stopPropagation();
     },
@@ -43,7 +33,7 @@ export function guardPhotoView(view) {
 
 /**
  * shutter = 撮影ボタン、choice = 秒数のボタン、count = 残りの秒数を出す所。
- * isBusy が true の間（写真を作っている・プレビューを出している）は、撮影ボタンを押しても何もしない
+ * isBusy が true の間（写真を作っている・プレビューを出している）は、どちらのボタンを押しても何もしない
  */
 export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
   let seconds = 0;
@@ -75,6 +65,7 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
   }
 
   choice.addEventListener('click', () => {
+    if (isBusy()) return;
     seconds = CHOICES[(CHOICES.indexOf(seconds) + 1) % CHOICES.length];
     choice.textContent = `タイマー ${seconds === 0 ? 'なし' : `${seconds}秒`}`;
   });

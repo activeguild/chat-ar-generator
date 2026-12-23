@@ -153,12 +153,18 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
   });
 
   it('写真を作っている間・プレビューの間は、数え始めない', () => {
-    busy = true;
     choose(3);
+    busy = true;
     shutter().click();
     expect(count()).toBe('');
     vi.advanceTimersByTime(5000);
     expect(shoot).not.toHaveBeenCalled();
+  });
+
+  it('写真を作っている間は、秒数を変えない（続けて押した「中止」が、同じ所のタイマーに当たることがある）', () => {
+    busy = true;
+    choice().click();
+    expect(choice().textContent).toBe('タイマー なし');
   });
 
   it('タイマー なしでも、写真を作っている間・プレビューの間は撮らない', () => {
@@ -179,41 +185,28 @@ describe('guardPhotoView（写真のプレビューが開いた直後の操作�
     get('photoClose').addEventListener('click', closed);
   });
 
-  /** at の時刻に届いた操作。detail は、指・マウスのクリックなら 1、キーなら 0 */
-  function send(type: 'pointerdown' | 'click', at: number, detail = 1) {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, detail });
+  function clickAt(at: number) {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'timeStamp', { value: at });
     get('photoClose').dispatchEvent(event);
   }
 
-  it('開いてから 0.6 秒までに押し始めたクリックは、離すのが遅れても捨てる', () => {
+  it('開いてから 0.6 秒までに届いたクリックだけを捨てる', () => {
     opened();
     const at = performance.now();
-    send('pointerdown', at + 599);
-    send('click', at + 900);
+    clickAt(at);
+    clickAt(at + 599);
     expect(closed).not.toHaveBeenCalled();
-    send('pointerdown', at + 600);
-    send('click', at + 610);
+    clickAt(at + 600);
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('キーの操作は、届いた時刻で見る', () => {
+  it('続けて撮ると、開き直した時刻から数える', () => {
     opened();
-    const at = performance.now();
-    send('pointerdown', at - 5000);
-    send('click', at + 599, 0);
-    expect(closed).not.toHaveBeenCalled();
-    send('click', at + 600, 0);
-    expect(closed).toHaveBeenCalledTimes(1);
-  });
-
-  it('読み上げの機能など、押し始めの無いクリックも届いた時刻で見る', () => {
+    vi.advanceTimersByTime(5000);
     opened();
-    const at = performance.now();
-    send('click', at + 599);
+    clickAt(performance.now() + 599);
     expect(closed).not.toHaveBeenCalled();
-    send('click', at + 600);
-    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('Enter を押したままにして届くくり返しは、ボタンに渡さない', () => {

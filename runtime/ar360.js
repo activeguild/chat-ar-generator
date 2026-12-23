@@ -682,8 +682,10 @@ export function startAr360(THREE, config) {
 
   // ---------- 拡大（R29） ----------
   // 編集画面とは見ている向きだけを受け渡すので、編集画面のプレビューでは拡大しない
-  const canZoom = () => !editor && sky.visible && !photoBusy;
+  const canZoom = () => !editor && sky.visible;
   function setFov(fov) {
+    // 写真を撮ってからプレビューを閉じるまでは拡大しない（ブラウザの拡大は、呼ぶ側がいつもどおり止める）
+    if (photoBusy) return;
     camera.fov = Math.min(BASE_FOV, Math.max(MIN_FOV, fov));
     camera.updateProjectionMatrix();
     rebaseDrag();
@@ -954,6 +956,8 @@ export function startAr360(THREE, config) {
     stopFling();
     down = null;
     pinch = null;
+    // 歩いた分の残りも、裏でなめらかに進めない
+    walkTarget.copy(camera.position);
   }
   if ($('photo')) {
     bindPhotoTimer({
