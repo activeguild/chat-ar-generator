@@ -7,6 +7,7 @@ import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
+import { createHand, handGuide } from './pick-up.js';
 import {
   addAccents,
   balloonGeometry,
@@ -117,12 +118,12 @@ const ORDER_GUIDE_MS = 3000;
 
 const TOUCH_PX = 24;
 /**
- * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか見つける方法が無い物は、
- * 小さい・遠いと狙えないため。radius は形の見かけの半径。はずれのあるゲームでは、大きい物の横の空いた所を押して
- * 答えたことにならないよう、見かけの大きさまでは広げない
+ * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか操作の無い物は、
+ * 小さい・遠い・穴があると狙えないため。radius は形の見かけの半径。tight（はずれのあるゲームの物・手に取って見る物）では、
+ * 大きい物の横の空いた所を押して選んだことにならないよう、見かけの大きさまでは広げない
  */
-export function touchReach(orbitSpeed, tapOnly, radius) {
-  if (tapOnly) return TOUCH_PX;
+export function touchReach(orbitSpeed, tight, radius) {
+  if (tight) return TOUCH_PX;
   return orbitSpeed === 0 ? null : Math.max(TOUCH_PX, radius);
 }
 
@@ -429,6 +430,7 @@ export function startAr360(THREE, config) {
   // 編集画面では、はずれと順番の両方を選んだ（確定できない）設定も映す。順番は付けない
   const ordered = features.findGame && features.findOrder === true && !tapOnly;
   const hidden = features.findGame && features.hideNames === true;
+  const picksUp = !features.findGame && features.pickUp === true;
   // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
   const editor = config.editor ?? null;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
@@ -708,9 +710,22 @@ export function startAr360(THREE, config) {
         freq: SCALE[i % SCALE.length],
         nextChime: firstChime(i),
         panner: null,
+        grab: null, // 手に取っている・戻っている途中の姿（pick-up.js）
       });
     });
   }
+
+  // ---------- 手に取って見る（docs/specs/ar360-pick-up.md） ----------
+  const hand = createHand(THREE, { camera, fov: BASE_FOV, instant: reduceMotion });
+  let handChangedAt = null; // 手に取った・戻した時刻
+  function changeHand(change) {
+    change();
+    handChangedAt = performance.now();
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (note.textContent !== PHOTO_FAILED) showGuide();
+  }
+  const pickUp = (o) => changeHand(() => hand.take(o));
+  const putBack = () => changeHand(() => hand.putBack());
 
   // ---------- 向きの制御 ----------
   let mode = 'none'; // "sensor" | "drag"
@@ -720,8 +735,12 @@ export function startAr360(THREE, config) {
   let sensorGuide = '';
   let orderGuide = ''; // まだ順番の来ていない物を押したときの案内
   // 押したことへの答えなので、出している間はほかの案内と並べない
-  const guideText = () =>
-    orderGuide || [loadGuide, cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+  const guideText = () => {
+    if (orderGuide) return orderGuide;
+    // 手に取っている間はなぞっても見回さないので、「ドラッグで見回せます」の代わりに出す
+    const drag = hand.item ? handGuide(hand.item.labelText) : sensorGuide;
+    return [loadGuide, cameraGuide, drag].filter((text) => text !== '').join(' ');
+  };
   let guiding = false;
   function showGuide() {
     guiding = true;
@@ -1009,6 +1028,8 @@ export function startAr360(THREE, config) {
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
+  // 離すまでに動いたのがこれより短ければ、なぞったのではなく押したとみなす（px）
+  const TAP_MOVE = 8;
   // 押している指の位置（ピンチの 2 本の間を測る）
   const pointers = new Map();
   let pinch = null; // { dist, fov }: ピンチを始めたときの指の間と画角
@@ -1033,22 +1054,34 @@ export function startAr360(THREE, config) {
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
     // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
-    const justStarted = tapOnly && elapsed * 1000 < STRAY_TAP_MS;
+    // 手に取って見るときも、押すたびに出し入れが切り替わるので同じ
+    const onlyOnce = tapOnly || picksUp;
+    const justStarted = onlyOnce && elapsed * 1000 < STRAY_TAP_MS;
     // 写真の「閉じる」を続けて押した 2 回目も同じ
-    const photoJustClosed = tapOnly && isStrayTap(photoClosedAt, e.timeStamp);
-    const stray = justStarted || photoJustClosed || isStrayTap(doneClosedAt, e.timeStamp);
+    const photoJustClosed = onlyOnce && isStrayTap(photoClosedAt, e.timeStamp);
+    const stray =
+      justStarted ||
+      photoJustClosed ||
+      [doneClosedAt, handChangedAt].some((at) => isStrayTap(at, e.timeStamp));
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
   gl.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
+    const from = p && { ...p };
     if (p) {
       p.x = e.clientX;
       p.y = e.clientY;
     }
     if (pinch) {
       if (pointers.size >= 2 && canZoom()) zoomTo((pinch.fov * pinch.dist) / pinchDist());
+      return;
+    }
+    if (down && hand.item) {
+      // ぐるっとなぞって始めの所で離しても、押したことにしない
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) >= TAP_MOVE) down.turned = true;
+      if (from) hand.turn(e.clientX - from.x, e.clientY - from.y);
       return;
     }
     if (!down || mode !== 'drag') return;
@@ -1114,7 +1147,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed, stray } = down;
+    const { item, aimed, stray, turned } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -1125,11 +1158,27 @@ export function startAr360(THREE, config) {
       }
       return;
     }
-    if (moved < 8) {
+    if (hand.item) {
+      if (moved < TAP_MOVE && !turned && !stray) putBack();
+      return;
+    }
+    if (moved < TAP_MOVE) {
       // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
       if (!stray) tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
+
+  if (picksUp && !editor) {
+    window.addEventListener('keydown', (e) => {
+      // 写真のプレビュー・タイマーの Esc は、そちらだけを閉じる（処理済みの印を見るので、そちらの登録より後に置く）
+      // 押し続けた分は、プレビュー・タイマーが先に終わって印が付かないので働かせない
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+      if (photoOpen() || !hand.item) return;
+      putBack();
+      // 押したままの指の続きで、見回しが跳んだり、ほかの物を押したことになったりしないよう打ち切る
+      down = null;
+    });
+  }
 
   // ---------- 慣性とキーでの見回し（R29） ----------
   // 慣性は、離す前の 0.1 秒の動きの速さ（rad/秒）で回り続け、1 秒で約 2% に落ちて止まる
@@ -1259,7 +1308,7 @@ export function startAr360(THREE, config) {
   function pick(x, y) {
     return hitsAt(x, y)[0]?.index ?? null;
   }
-  // 触れた所の物。回る物と、はずれのあるゲームの物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
+  // 触れた所の物。回る物・はずれのあるゲームの物・手に取って見る物は、押すしか操作が無いので、小さい・遠い・穴のある形でも押せるように、
   // 形に当たらなくても、中心から touchReach の内側なら触れたことにする
   function aimAt(x, y) {
     const exact = pick(x, y);
@@ -1274,7 +1323,7 @@ export function startAr360(THREE, config) {
       o.mesh.getWorldPosition(tmpV);
       const distance = tmpV.distanceTo(camera.position);
       const radius = ((0.5 * o.size) / distance) * pxPerRadian;
-      const reach = touchReach(o.orbitSpeed, tapOnly, radius);
+      const reach = touchReach(o.orbitSpeed, tapOnly || (picksUp && !o.orbitSpeed), radius);
       if (reach === null) return;
       tmpV.project(camera);
       if (tmpV.z >= 1) return;
@@ -1284,7 +1333,7 @@ export function startAr360(THREE, config) {
       if (off <= reach) near.push({ i, off, px, py, distance });
     });
     near.sort((a, b) => a.off - b.off);
-    if (!tapOnly) return near[0]?.i ?? null;
+    if (!tapOnly && !picksUp) return near[0]?.i ?? null;
     // ほかの物に隠れて見えない物を、横の空いた所を押しただけで選ばない
     const seen = near.find(({ i, px, py, distance }) => !isCovered(hitsAt(px, py), i, distance));
     return seen?.i ?? null;
@@ -1329,6 +1378,12 @@ export function startAr360(THREE, config) {
     }
     if (!isTurn(o)) {
       showTurn(o);
+      return;
+    }
+    // 登場の途中の物は、現れきってから手に取れる
+    if (picksUp && o.enterAt === null) {
+      burstFrom(o);
+      pickUp(o);
       return;
     }
     o.spin = 10;
@@ -1608,7 +1663,8 @@ export function startAr360(THREE, config) {
   }
   function objPanner(o) {
     if (!o.panner) o.panner = makePanner();
-    o.mesh.getWorldPosition(tmpV);
+    // 手に取った物も、目の前で大きく鳴らないよう、置いてある所から鳴らす
+    (o.grab ? o.holder : o.mesh).getWorldPosition(tmpV);
     setPos(o.panner, tmpV);
     return o.panner;
   }
@@ -2011,7 +2067,7 @@ export function startAr360(THREE, config) {
     for (const o of items) {
       if (o.enterAt !== null) enterItem(o, t);
       if (o.orbitSpeed) orbitItem(o, t);
-      if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);
+      if (o.rotates && !o.grab) spinShape(o.shape, o.mesh, dt, o.spin);
       o.spin *= 0.94;
       // 押した物は、弾み・首振りが終わるまで揺れを止める（弾む物は速く、続けて押した 2 回目が、よけた隙に奥の物に当たる）
       const pressed = tapOnly && down !== null && items[down.aimed] === o;
@@ -2045,6 +2101,7 @@ export function startAr360(THREE, config) {
         o.mesh.scale.setScalar(1 + 0.45 * Math.sin((1 - o.bounce) * Math.PI));
       }
     }
+    hand.update(dt);
     scene.updateMatrixWorld();
     // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）
     if (features.findGame && !tapOnly && !editor && !(photoView && !photoView.hidden)) {
