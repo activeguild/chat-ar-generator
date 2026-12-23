@@ -50,7 +50,7 @@ http://localhost:3000 を開き、「新しい AR を作る」を押すと Claud
 
 前に作った AR の別店舗向け・次の季節向け・色違いは、トップの一覧の「これを元に作る」から始める。同じ内容の新しい AR がすぐにでき、元の AR を残したまま、違う所だけを会話や編集画面で変えられる（`docs/specs/duplicate-project.md`）。
 
-開始画面や置く物の色をチャットで変えたいと頼むと、配色の候補が色の見本つきで出て、色を見て選べる（`docs/specs/color-choice-samples.md`）。置く物の形を変えたいと頼むと、形の候補が見本の画像つきで出て、絵を見て選べる（`docs/specs/shape-choice-samples.md`）。
+最初の質問に答えた後の型（プリセット）の提案には、できあがりの見本の画像が付き、絵を見て選べる（`docs/specs/preset-choice-samples.md`）。開始画面や置く物の色をチャットで変えたいと頼むと、配色の候補が色の見本つきで出て、色を見て選べる（`docs/specs/color-choice-samples.md`）。置く物の形を変えたいと頼むと、形の候補が見本の画像つきで出て、絵を見て選べる（`docs/specs/shape-choice-samples.md`）。
 
 設定を書き出した後、Claude の質問が無いときは、入力欄の上に「次に頼めること」（ロゴを入れる・記念写真を撮れるようにするなど、まだ使っていないもの）が出る。押すと頼む文が入力欄に入り、直してから送れる（`docs/specs/next-requests.md`）。
 

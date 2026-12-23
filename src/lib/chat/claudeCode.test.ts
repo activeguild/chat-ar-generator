@@ -531,7 +531,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- で始まる質問の文と label には shape- を書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- か preset- で始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       isError: true,
       stop: false,
     });
@@ -588,6 +588,27 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.slice(0, 2)).toEqual([
       { kind: 'question', question: scenes, answer: '海辺：明るい' },
       { kind: 'user', text: '海辺：明るい' },
+    ]);
+  });
+
+  it('型の見本を選んだ回答には、Claude にだけプリセットの値を添える（preset-choice-samples.md の R4）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('宝探しにしました'), success));
+    const presets = { ...question, options: [{ label: 'わくわく', value: 'preset-treasureHunt' }] };
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: presets,
+        timeline: [{ kind: 'question', question: presets, answer: null }],
+      },
+      { kind: 'answer', questionId: 'q1', choices: ['preset-treasureHunt'], text: '' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toContain(
+      '質問「時間帯は？」への回答: わくわく\n（選んだ見本のプリセットの値: treasureHunt。',
+    );
+    expect(result.timeline.slice(0, 2)).toEqual([
+      { kind: 'question', question: presets, answer: 'わくわく' },
+      { kind: 'user', text: 'わくわく' },
     ]);
   });
 

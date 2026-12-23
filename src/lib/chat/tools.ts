@@ -1,5 +1,6 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
+import { samplePreset } from '../ar/presetSamples';
 import { sampleShape } from '../ar/shapeSamples';
 import {
   AMBIENT_AMOUNTS,
@@ -259,7 +260,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- で始まる質問の文と label には shape- を書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- か preset- で始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -724,6 +725,11 @@ const showsShapeValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleShape(o.value) !== undefined) &&
   [text, ...options.map((o) => o.label)].some((t) => t.includes('shape-'));
 
+/** 型の見本が付く質問の文に、プリセットの値の前置きがあるか。同じ理由で断る（docs/specs/preset-choice-samples.md の R2） */
+const showsPresetValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => samplePreset(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('preset-'));
+
 /**
  * ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く）。
  * まとめた質問の前置きに選択肢などが付いていたら、どちらに答えるのか分からないので受け付けない
@@ -754,6 +760,8 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
   if (!answerable({ options, allowText })) return null;
-  if (showsColorCode(text, options) || showsShapeValue(text, options)) return null;
+  if ([showsColorCode, showsShapeValue, showsPresetValue].some((shows) => shows(text, options))) {
+    return null;
+  }
   return { id, text, options, multiple, allowText, image: false };
 }

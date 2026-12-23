@@ -1,3 +1,4 @@
+import { presetSampleImage, samplePreset } from '../ar/presetSamples';
 import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
 import { SCENE_IDS } from '../ar360/scenes';
 import type { Question, QuestionOption, QuestionPart, UploadPurpose } from '../projects/types';
@@ -11,14 +12,16 @@ export const SAMPLE_CHOICES_CATALOG_ID =
 
 const sceneIds: readonly string[] = SCENE_IDS;
 
-/** 選択肢の値が指す見本の画像（景色・置く物の形）。無ければ undefined */
+/** 選択肢の値が指す見本の画像（型・景色・置く物の形）。無ければ undefined */
 function sampleImage(value: string): string | undefined {
+  const preset = samplePreset(value);
+  if (preset !== undefined) return presetSampleImage(preset);
   if (sceneIds.includes(value)) return `/scenes/${value}.jpg`;
   const shape = sampleShape(value);
   return shape === undefined ? undefined : shapeSampleImage(shape);
 }
 
-/** 見本を付ける選択肢（値が景色か形を指す・色が付いている）があるか（docs/specs/scene-choice-samples.md・shape-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some((o) => sampleImage(o.value) !== undefined || o.colors !== undefined);
 
@@ -69,7 +72,7 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。景色と形の選択肢に見本の画像を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形の選択肢に見本の画像を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -227,11 +230,13 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ景色・形・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
-  return sceneNote(choices) + shapeNote(choices) + colorNote(options, choices);
+  return (
+    presetNote(choices) + sceneNote(choices) + shapeNote(choices) + colorNote(options, choices)
+  );
 }
 
 function colorNote(options: QuestionOption[], choices: string[]): string {
@@ -241,6 +246,12 @@ function colorNote(options: QuestionOption[], choices: string[]): string {
   });
   if (picked.length === 0) return '';
   return `\n（選んだ見本の色: ${picked.join('、')}。ユーザーはこの色を見て選んだので、この色で書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。書き出しの結果で LP の文字が読みにくいと返ってきたら、見本の色はユーザーが指定した色とは扱わず、結果にある直し方で直して、直したことを伝える（ユーザーが会話で話した色・編集画面で選んだ色が見本に入っていれば、その色だけは変えない）。色コードはユーザーに見せない）`;
+}
+
+function presetNote(choices: string[]): string {
+  const presets = choices.map(samplePreset).filter((id) => id !== undefined);
+  if (presets.length === 0) return '';
+  return `\n（選んだ見本のプリセットの値: ${presets.join('、')}。ユーザーはこのプリセットの見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵に出ている物・色・景色・文字は例なので、この絵からは決めない。プリセットの値はユーザーに見せない）`;
 }
 
 function sceneNote(choices: string[]): string {
