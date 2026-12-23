@@ -1,8 +1,9 @@
-import type { ArConfig } from '../ar/config';
+import { type ArConfig, isImageTracking } from '../ar/config';
 import type { ProjectRecord } from '../projects/store';
 import type { TurnInput } from './agent';
 import { isEditBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE } from './prompt';
+import { SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
 /** 例から始めたプロジェクトの、会話の先頭の吹き出し */
 export function exampleBubble(title: string): string {
@@ -12,6 +13,15 @@ export function exampleBubble(title: string): string {
 const EXAMPLE_BUBBLE = /^例「.+」から始めます$/;
 
 const EXAMPLE_START = 'ユーザーは用途別の例';
+
+/** 前に作った AR を元に始めたプロジェクトの、会話の先頭の吹き出し */
+export function copyBubble(title: string): string {
+  return `「${title}」を元に、新しい AR を作ります`;
+}
+
+const COPY_BUBBLE = /^「.+」を元に、新しい AR を作ります$/s;
+
+const COPY_START = 'ユーザーは前に作った AR';
 
 /**
  * 例から始めたことを Claude に伝える文（docs/specs/start-from-example.md）。
@@ -35,11 +45,53 @@ export function exampleMessage(config: ArConfig, version: number): string {
   );
 }
 
-type Published = Pick<ProjectRecord, 'config' | 'publishedVersion'>;
+const COPY_NOTICE_START = '元の AR は前の作りなので、新しい AR では次のように変わります。';
 
-/** 会話を始めるときに Claude に送る文。例から始めたプロジェクトは、開始の前から設定を持っている */
-export function startMessage({ config, publishedVersion }: Published): string {
-  return config === null ? START_MESSAGE : exampleMessage(config, publishedVersion);
+/** 前の作りで書き出した AR を元にしたとき、元のページと変わる所（versions.ts の note）を会話に出す文 */
+export function copyNotice(note: string): string {
+  return `${COPY_NOTICE_START}${note}`;
+}
+
+/**
+ * 前に作った AR を元に始めたことを Claude に伝える文（docs/specs/duplicate-project.md）。
+ * 版が 1 より進んでいれば、exampleMessage と同じく、伝わる前に編集画面で直している。
+ * notice は、元のページと変わる所の知らせ（copyNotice。無ければ空文字）
+ */
+export function copyMessage(config: ArConfig, version: number, notice = ''): string {
+  const edited = version > 1;
+  const begin = edited
+    ? `${COPY_START} を元に新しい AR を作り始め、そのあと編集画面で自分で直しました。`
+    : `${COPY_START}「${config.title}」を元に、新しい AR を作り始めました。`;
+  const tool = isImageTracking(config) ? SET_IMAGE_TRACKING_CONFIG : SET_AR_CONFIG;
+  const ready =
+    notice === ''
+      ? '新しい AR ができていることを 1 文で伝え'
+      : '新しい AR ができていることと、元の AR から変わった所を短く伝え（写した後にユーザーが直した所は、この文より前に直していても後に直しても、直した後の設定が正しいので伝えない）';
+  return (
+    `${begin}前の AR はそのまま残っています。前の AR の設定と素材を写し、書き出しは済んでいて（バージョン ${version}）、ユーザーの画面のプレビューに出ています。\n` +
+    `いまの設定:\n${JSON.stringify(config)}\n` +
+    `${notice === '' ? '' : `${notice}\n`}この中身はユーザーが前に作ったものなので、変えたいと言われた所だけを変えてください。最初のまとめた 4 問とプリセットの提案はせず、次のように進めてください。\n` +
+    `1. ${ready}、ask_user の questions で次の 3 問をまとめて聞く: 見出し「使う場面」（今度はどこで・だれに見せるか）、見出し「変える言葉」（店名・商品名・日付など、前と変わる言葉。選択肢は出さず自由記述だけにする）、見出し「変えたい所」（色・雰囲気、置く物、画像、機能、このままでよい、など。複数選択）\n` +
+    `2. 答えに合わせて ${tool} で書き出し直し、ask_user で「これでよいか・どこを変えたいか」を確認する。変えたいと言われていない所は、いまの設定のまま書く。空欄の質問は「お任せ」なので、いまの設定を残す\n` +
+    'まったく違うものを作りたいと言われたら、「進め方（共通）」の 1 から始め直してかまいません。'
+  );
+}
+
+type Published = Pick<ProjectRecord, 'config' | 'publishedVersion' | 'timeline'>;
+
+/** 会話の先頭の吹き出しが、こちらが作ったその形か */
+function beganWith(timeline: ProjectRecord['timeline'], bubble: RegExp): boolean {
+  const [first] = timeline;
+  return first?.kind === 'user' && bubble.test(first.text);
+}
+
+/** 会話を始めるときに Claude に送る文。例・前に作った AR から始めたプロジェクトは、開始の前から設定を持っている */
+export function startMessage({ config, publishedVersion, timeline }: Published): string {
+  if (config === null) return START_MESSAGE;
+  if (!beganWith(timeline, COPY_BUBBLE)) return exampleMessage(config, publishedVersion);
+  const [, second] = timeline;
+  const noticed = second?.kind === 'notice' && second.text.startsWith(COPY_NOTICE_START);
+  return copyMessage(config, publishedVersion, noticed ? second.text : '');
 }
 
 /**
@@ -51,23 +103,22 @@ export function missedStart(record: Published, input: TurnInput, begun: boolean)
   // 編集の確定・前の内容に戻したときは、record がその後の設定になっている。その知らせが続くので、ここでは前を伝える
   const source: Published =
     input.kind === 'edit' || input.kind === 'restore'
-      ? { config: input.before, publishedVersion: input.version - 1 }
+      ? { ...record, config: input.before, publishedVersion: input.version - 1 }
       : record;
   return source.config === null ? null : startMessage(source);
 }
 
 /**
- * 例から始めたことが Claude に伝わったと言えるか（例から始めていなければ、伝えることが無いので true）。
+ * 例・前に作った AR から始めたことが Claude に伝わったと言えるか（どちらでもなければ、伝えることが無いので true）。
  * Claude Code は未ログインなどの失敗でも会話の ID を返すので、ID ではなく、Claude が一度でも答えたか・書き出したかで見る
  */
 export function heardStart({
   timeline,
   publishedVersion,
 }: Pick<ProjectRecord, 'timeline' | 'publishedVersion'>): boolean {
-  const [first] = timeline;
-  if (first?.kind !== 'user' || !EXAMPLE_BUBBLE.test(first.text)) return true;
+  if (!beganWith(timeline, EXAMPLE_BUBBLE) && !beganWith(timeline, COPY_BUBBLE)) return true;
   if (timeline.some((item) => item.kind === 'assistant' || item.kind === 'question')) return true;
-  // 文を出さずに書き出しだけをした回もある。例の書き出し（1）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
+  // 文を出さずに書き出しだけをした回もある。最初の書き出し（1）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
   const edits = timeline.filter((item) => item.kind === 'user' && isEditBubble(item.text));
   return publishedVersion > 1 + edits.length;
 }
@@ -75,11 +126,14 @@ export function heardStart({
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */
 export function isStartMessage(text: string): boolean {
   return (
-    text === START_MESSAGE || LEGACY_START_MESSAGES.includes(text) || text.startsWith(EXAMPLE_START)
+    text === START_MESSAGE ||
+    LEGACY_START_MESSAGES.includes(text) ||
+    text.startsWith(EXAMPLE_START) ||
+    text.startsWith(COPY_START)
   );
 }
 
-/** まだ一度も Claude に送っていないか。例から始めたプロジェクトは、書き出しと吹き出しがあっても開始の前 */
+/** まだ一度も Claude に送っていないか。例・前に作った AR から始めたプロジェクトは、書き出しと吹き出しがあっても開始の前 */
 export function awaitingStart(
   record: Pick<ProjectRecord, 'history' | 'sessionId' | 'retryPrompt'>,
 ): boolean {

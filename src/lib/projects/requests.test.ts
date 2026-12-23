@@ -25,6 +25,18 @@ describe('parseCreateRequest', () => {
       expect(parseCreateRequest(value)).toBeNull();
     }
   });
+
+  it('元にするプロジェクトの ID を受け付ける。例と一緒・文字でないもの・長すぎるものは断る', () => {
+    expect(parseCreateRequest({ copyFrom: 'p1' })).toEqual({ copyFrom: 'p1' });
+    expect(parseCreateRequest({ copyFrom: 'a'.repeat(100) })).not.toBeNull();
+    for (const value of [
+      { copyFrom: 1 },
+      { copyFrom: 'a'.repeat(101) },
+      { copyFrom: 'p1', example: 'starHunt' },
+    ]) {
+      expect(parseCreateRequest(value)).toBeNull();
+    }
+  });
 });
 
 describe('parseMessageRequest', () => {

@@ -58,14 +58,40 @@ describe('/api/projects', () => {
     expect(projects).toMatchObject([{ id: project.id, arType: 'ar360', published: true }]);
   });
 
-  it.each(['{"example":"none"}', '{"example":"starHunt","title":"a"}', '{}', '{'])(
-    '形の違う本文（%s）は 400 で、プロジェクトを作らない',
-    async (body) => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      const response = await POST(post(body));
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({ error: '送信の形が正しくありません' });
-      expect(await (await GET()).json()).toEqual({ projects: [] });
-    },
-  );
+  it('前に作った AR を元に、同じ設定で書き出した新しいプロジェクトを作る', async () => {
+    const { project: source } = await (await POST(post('{"example":"starHunt"}'))).json();
+    const created = await POST(post(JSON.stringify({ copyFrom: source.id })));
+    expect(created.status).toBe(201);
+    const { project } = await created.json();
+    expect(project.id).not.toBe(source.id);
+    expect(project).toMatchObject({
+      title: '夜空の星さがし（コピー）',
+      publishedVersion: 1,
+      config: exampleConfig('starHunt'),
+      timeline: [{ kind: 'user', text: '「夜空の星さがし」を元に、新しい AR を作ります' }],
+      awaitingStart: true,
+    });
+    expect((await (await GET()).json()).projects).toHaveLength(2);
+  });
+
+  it('元のプロジェクトが無ければ 404 で、作らない', async () => {
+    const response = await POST(post('{"copyFrom":"00000000-0000-4000-8000-000000000000"}'));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'プロジェクトが見つかりません' });
+    expect(await (await GET()).json()).toEqual({ projects: [] });
+  });
+
+  it.each([
+    '{"example":"none"}',
+    '{"example":"starHunt","title":"a"}',
+    '{"copyFrom":1}',
+    '{}',
+    '{',
+  ])('形の違う本文（%s）は 400 で、プロジェクトを作らない', async (body) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await POST(post(body));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: '送信の形が正しくありません' });
+    expect(await (await GET()).json()).toEqual({ projects: [] });
+  });
 });

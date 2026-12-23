@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
@@ -217,6 +217,12 @@ export function createProjectStore(root: string) {
   const projectDir = (id: string) => join(projectsDir, id);
   const projectFile = (id: string) => join(projectDir(id), 'project.json');
 
+  const outputDir = (id: string) => join(root, 'output', id);
+
+  /** 作りかけのフォルダを消す。消せなくても、呼び出し側は作れなかった元の理由を投げる */
+  const discard = (dir: string) =>
+    rm(dir, { recursive: true, force: true }).catch((error: unknown) => console.error(error));
+
   async function write(record: ProjectRecord): Promise<void> {
     await mkdir(projectDir(record.id), { recursive: true });
     // 書きかけのファイルを読まれないよう、別名で書いてから置き換える
@@ -283,10 +289,17 @@ export function createProjectStore(root: string) {
         typedTexts: [],
         versions: [],
       };
-      const filled = await prepare(record);
-      const prepared = { ...filled, versions: recordVersion(filled, now) };
-      await write(prepared);
-      return prepared;
+      try {
+        const filled = await prepare(record);
+        const prepared = { ...filled, versions: recordVersion(filled, now) };
+        await write(prepared);
+        return prepared;
+      } catch (error) {
+        // 書き出しは <ID>.tmp に書いてから入れ替えるので、途中のものも消す
+        const output = outputDir(record.id);
+        await Promise.all([projectDir(record.id), output, `${output}.tmp`].map(discard));
+        throw error;
+      }
     },
 
     async save(record: ProjectRecord): Promise<ProjectRecord> {
@@ -330,9 +343,18 @@ export function createProjectStore(root: string) {
       return path;
     },
 
-    outputDir(id: string): string {
-      return join(root, 'output', id);
+    /** 素材（アップロードと、そこから作った画像）をすべて写す。素材が無ければ何もしない */
+    async copyAssets(from: string, to: string): Promise<void> {
+      try {
+        await cp(join(projectDir(from), 'assets'), join(projectDir(to), 'assets'), {
+          recursive: true,
+        });
+      } catch (error) {
+        if (!isMissing(error)) throw error;
+      }
     },
+
+    outputDir,
   };
 }
 
