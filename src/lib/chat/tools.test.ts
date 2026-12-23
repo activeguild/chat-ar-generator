@@ -194,7 +194,9 @@ describe('TOOLS', () => {
     expect(line).toContain('360 度・画像トラッキングのどちらでも');
     expect(line).toContain('合う色が 1 つに決まるときは、聞かずに書き出す');
     expect(line).toContain('色コードは書かない');
-    expect(line).toContain('文字の色だけを直し、直したことを伝える');
+    expect(line).toContain(
+      '結果にある直し方（文字の色。それで足りなければ背景やボタンの色）で直し、直したことを伝える',
+    );
   });
 
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
