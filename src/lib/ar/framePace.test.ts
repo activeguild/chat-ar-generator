@@ -35,7 +35,7 @@ function setup(full: number, cost: (ratio: number) => number) {
 
 describe('createFramePace（docs/specs/ar360-smooth-on-slow-device.md）', () => {
   it('間に合わない端末では、2 → 1.5 → 1 の順に下げ、1 より下げない（R1・R2）', () => {
-    const { run, changes } = setup(2, (ratio) => 0.02 + 0.03 * ratio);
+    const { run, changes } = setup(2, (ratio) => 0.015 + 0.024 * ratio);
     run(60);
     expect(changes).toEqual([1.5, 1]);
   });
@@ -81,61 +81,62 @@ describe('createFramePace（docs/specs/ar360-smooth-on-slow-device.md）', () =>
     expect(changes).toEqual([1.5]);
   });
 
-  it('下げても 1 割以上速くならなければ、始めの値に戻して以後は変えない（R3）', () => {
+  it('1 でも間に合わなければ、始めの値を 1 回だけ試し、遅さが変わらなければそのままにする（R3）', () => {
     const { run, changes } = setup(2, () => 0.06);
     run(120);
     expect(changes).toEqual([1.5, 1, 2]);
   });
 
-  it('ちょうど 1 割速くなったら、下げたままにする（R3）', () => {
-    const { run, changes } = setup(2, (ratio) => (ratio === 1 ? 0.054 : 0.06));
+  it('始めの値を試して、1 の方が 1 割以上速ければ 1 に戻し、以後は試さない（R3）', () => {
+    const { run, changes } = setup(2, (ratio) => 0.02 + 0.03 * ratio);
     run(120);
-    expect(changes).toEqual([1.5, 1]);
+    expect(changes).toEqual([1.5, 1, 2, 1]);
   });
 
-  it('1 割に届かなければ戻す（R3）', () => {
-    const { run, changes } = setup(2, (ratio) => (ratio === 1 ? 0.055 : 0.06));
+  it.each([
+    ['ちょうど 1 割なら 1 に戻す', 0.054, [1.5, 1, 2, 1]],
+    ['1 割に届かなければ始めの値のままにする', 0.055, [1.5, 1, 2]],
+  ])('試した結果が%s（R3）', (_name, floor, expected) => {
+    const { run, changes } = setup(2, (ratio) => (ratio === 1 ? floor : 0.06));
     run(120);
-    expect(changes).toEqual([1.5, 1, 2]);
+    expect(changes).toEqual(expected);
   });
 
-  it('1 まで下げて軽くなった後に、負荷そのものが増えても戻さない（R3）', () => {
+  it('1 まで下げて軽くなった後に負荷そのものが増えても、試したうえで 1 に戻る（R3）', () => {
     let load = 1;
     const cost: Record<number, number> = { 2: 0.045, 1.5: 0.042, 1: 0.025 };
     const { run, changes } = setup(2, (ratio) => (cost[ratio] as number) * load);
     run(60);
+    expect(changes).toEqual([1.5, 1]);
     load = 1.8;
     run(60);
-    expect(changes).toEqual([1.5, 1]);
+    expect(changes).toEqual([1.5, 1, 2, 1]);
   });
 
-  it('1.5 で間に合った後に負荷が増えて 1 へ下げたときは、その直前と比べる（R3）', () => {
-    let load = 1;
-    const cost: Record<number, number> = { 2: 0.045, 1.5: 0.03, 1: 0.02 };
-    const { run, changes } = setup(2, (ratio) => (cost[ratio] as number) * load);
-    run(30);
-    load = 2.2;
+  it('画素の数と関係のない重さがときどき来る端末は、始めの値に落ち着く（R3）', () => {
+    let busy = true;
+    const { run, changes } = setup(2, () => (busy ? 0.05 : 0.02));
+    run(5.5);
+    // 1.5 に下げたところで重さが収まっても、下げた効果とは決めつけない
+    busy = false;
+    run(20);
+    expect(changes).toEqual([1.5]);
+    busy = true;
     run(60);
-    expect(changes).toEqual([1.5, 1]);
-  });
-
-  it('1.5 で間に合った後に、画素の数と関係なく重くなったら、1.5 に戻す（R3）', () => {
-    let stuck = false;
-    const { run, changes } = setup(2, (ratio) => (stuck ? 0.07 : ratio > 1.5 ? 0.05 : 0.03));
-    run(30);
-    stuck = true;
-    run(60);
-    expect(changes).toEqual([1.5, 1, 1.5]);
+    expect(changes).toEqual([1.5, 1, 2]);
   });
 
   it.each([
-    ['1.5 で', (ratio: number) => (ratio > 1.5 ? 0.041 : 0.0395), [1.5, 2]],
-    ['1 で', (ratio: number) => (ratio > 1 ? 0.041 : 0.0395), [1.5, 1, 2]],
-  ])('%s境目をわずかに下回っても、1 割速くなっていなければ戻す（R3）', (_name, cost, expected) => {
-    const { run, changes } = setup(2, cost);
-    run(60);
-    expect(changes).toEqual(expected);
-  });
+    [{ 2: 0.044, 1.5: 0.0399, 1: 0.037 }, [1.5]],
+    [{ 2: 0.044, 1.5: 0.0402, 1: 0.037 }, [1.5, 1]],
+  ])(
+    '速くなった幅が小さくても、間に合っていればその値で止まる（R1）: %o',
+    (cost: Record<number, number>, expected) => {
+      const { run, changes } = setup(2, (ratio) => cost[ratio] as number);
+      run(60);
+      expect(changes).toEqual(expected);
+    },
+  );
 
   it('下げた後は 0.5 秒待ってから 2 秒測る（決定 3）', () => {
     const { run, changes } = setup(2, (ratio) => 0.02 + 0.03 * ratio);
@@ -167,10 +168,10 @@ describe('createFramePace（docs/specs/ar360-smooth-on-slow-device.md）', () =>
 
   it.each([
     [1, []],
-    [1.25, [1]],
-    [1.5, [1]],
-    [1.75, [1.5, 1]],
-  ])('始めの値 %f からは %j と下げる（R2）', (full, expected) => {
+    [1.25, [1, 1.25, 1]],
+    [1.5, [1, 1.5, 1]],
+    [1.75, [1.5, 1, 1.75, 1]],
+  ])('始めの値 %f からは %j と変わる（R2・R3）', (full, expected) => {
     const { run, changes } = setup(full, (ratio) => 0.02 + 0.04 * ratio);
     run(60);
     expect(changes).toEqual(expected);
