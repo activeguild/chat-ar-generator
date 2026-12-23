@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
 import { encode as encodeJpeg } from 'jpeg-js';
-import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import { itConfig } from '../../../test/imageTrackingConfig';
@@ -1312,11 +1311,11 @@ describe('projectService（画像トラッキング）', () => {
   describe('かざす画像のカード', () => {
     it('保存し、認識用・案内用の画像を作り、特徴点の数を記録して Claude に伝える', async () => {
       const id = await asked('target');
-      const data = pngImage(600, 800, true);
+      const data = pngImage(480, 660, true);
       const result = await service.upload(id, data, 'toolu_card');
       const uploads = result.ok ? result.value.project.uploads : [];
       expect(uploads).toHaveLength(1);
-      expect(uploads[0]).toMatchObject({ file: 'image-1.png', width: 600, height: 800 });
+      expect(uploads[0]).toMatchObject({ file: 'image-1.png', width: 480, height: 660 });
       expect(uploads[0]?.target?.features).toBeGreaterThanOrEqual(200);
       expect((await readdir(assets(id))).sort()).toEqual([
         'image-1-guide.png',
@@ -1329,13 +1328,13 @@ describe('projectService（画像トラッキング）', () => {
 
     it('JPEG のかざす画像は .jpg で保存する', async () => {
       const id = await asked('target');
-      const { data } = PNG.sync.read(pngImage(600, 800, true));
-      const jpeg = encodeJpeg({ data, width: 600, height: 800 }, 90).data;
+      const data = Buffer.alloc(480 * 660 * 4, 128);
+      const jpeg = encodeJpeg({ data, width: 480, height: 660 }, 90).data;
       const result = await service.upload(id, jpeg, 'toolu_card');
       expect(result.ok && result.value.project.uploads[0]).toMatchObject({
         file: 'image-1.jpg',
-        width: 600,
-        height: 800,
+        width: 480,
+        height: 660,
       });
       expect((await readdir(assets(id))).sort()).toEqual([
         'image-1-guide.png',
@@ -1346,8 +1345,8 @@ describe('projectService（画像トラッキング）', () => {
 
     it('スマホの写真（EXIF で 90 度回す JPEG）は、見たときの向きの大きさで記録する', async () => {
       const id = await asked('target');
-      const { data } = PNG.sync.read(pngImage(800, 600, true));
-      const raw = encodeJpeg({ data, width: 800, height: 600 }, 90).data;
+      const data = Buffer.alloc(660 * 480 * 4, 128);
+      const raw = encodeJpeg({ data, width: 660, height: 480 }, 90).data;
       // IFD0 に Orientation = 6（90 度右に回して見る）だけを持つ EXIF
       const tiff = Buffer.from('4d4d002a00000008000101120003000000010006000000000000', 'hex');
       const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
@@ -1356,14 +1355,14 @@ describe('projectService（画像トラッキング）', () => {
       const result = await service.upload(id, jpeg, 'toolu_card');
       expect(result.ok && result.value.project.uploads[0]).toMatchObject({
         file: 'image-1.jpg',
-        width: 600,
-        height: 800,
+        width: 480,
+        height: 660,
       });
     });
 
     it('模様の少ない画像も保存し、認識しにくいかもしれないと Claude に伝える（R5）', async () => {
       const id = await asked('target');
-      const result = await service.upload(id, pngImage(1000, 1000, false), 'toolu_card');
+      const result = await service.upload(id, pngImage(480, 660, false), 'toolu_card');
       expect(result.ok && result.value.project.uploads[0]?.target).toEqual({ features: 0 });
       expect(sentAnswer(1)).toContain('模様が少なく、認識しにくいかもしれません');
     });
@@ -1513,7 +1512,7 @@ describe('projectService（画像トラッキング）', () => {
 
   it('画像トラッキングの設定を書き出すと、エンジン・認識用のデータ・素材を output に置く', async () => {
     const id = await asked('target');
-    await service.upload(id, pngImage(600, 800, true), 'toolu_card');
+    await service.upload(id, pngImage(480, 660, true), 'toolu_card');
     createMessage.mockResolvedValueOnce(card('video'));
     await service.send(id, { kind: 'text', text: 'リンクは https://example.com/product です' });
     const { arType: _, ...input } = { ...itConfig, target: { file: 'image-1.png' } };
@@ -1538,7 +1537,7 @@ describe('projectService（画像トラッキング）', () => {
       expect(files).toContain(name);
     }
     const target = JSON.parse(await readFile(join(service.outputDir(id), 'target.json'), 'utf8'));
-    expect(target.properties).toMatchObject({ originalWidth: 600, originalHeight: 800 });
+    expect(target.properties).toMatchObject({ originalWidth: 480, originalHeight: 660 });
   });
 
   describe('edit', () => {
@@ -1740,7 +1739,7 @@ describe('projectService（画像トラッキング）', () => {
 
   async function publishedItWithLink(): Promise<string> {
     const id = await asked('target');
-    await service.upload(id, pngImage(600, 800, true), 'toolu_card');
+    await service.upload(id, pngImage(480, 660, true), 'toolu_card');
     createMessage.mockResolvedValueOnce(card('video'));
     await service.send(id, { kind: 'text', text: 'リンクは https://example.com/product' });
     const { arType: _, ...input } = { ...itConfig, target: { file: 'image-1.png' } };
