@@ -52,6 +52,10 @@ function button(text, onClick) {
   el.type = 'button';
   el.textContent = text;
   el.addEventListener('click', onClick);
+  // 開閉でフォーカスがもう一方のボタンに移るので、Enter を押したままだと開閉をくり返す
+  el.addEventListener('keydown', (e) => {
+    if (e.repeat && e.key === 'Enter') e.preventDefault();
+  });
   return el;
 }
 
@@ -80,22 +84,27 @@ function targetScreen(target, qr) {
     line('target-short', 'スマホで AR を始めて、この画像にかざしてください'),
     button('閉じる', () => dialog.close()),
   );
-  const trouble = line('target-trouble', '');
-  trouble.setAttribute('role', 'alert');
+  const status = line('target-status', '');
+  status.setAttribute('role', 'status');
   const view = document.createElement('div');
   view.className = 'target-view';
-  view.append(trouble);
+  view.append(status);
   dialog.append(side, view);
   // LP は体験が始まると消えるので、その外に置く
   document.body.append(dialog);
   return () => {
     view.querySelector('img')?.remove();
-    trouble.textContent = '';
+    status.textContent = '画像を読み込んでいます…';
     const img = new Image();
     img.alt = 'かざす画像';
+    // 開き直した後に届いた、前の画像の知らせは無視する
+    img.addEventListener('load', () => {
+      if (img.isConnected) status.textContent = '';
+    });
     img.addEventListener('error', () => {
+      if (!img.isConnected) return;
       img.remove();
-      trouble.textContent = '画像を読み込めませんでした。閉じて、もう一度お試しください';
+      status.textContent = '画像を読み込めませんでした。閉じて、もう一度お試しください';
     });
     img.src = target;
     view.append(img);

@@ -256,16 +256,53 @@ describe('かざす画像を画面に出す（docs/specs/lp-target-on-pc.md）',
 
   it('画像を読めなければ理由を出し、開き直すと読み込み直す（R5）', async () => {
     await show();
-    const trouble = document.querySelector('dialog [role="alert"]');
-    expect(trouble?.textContent).toBe('');
+    const trouble = document.querySelector('dialog [role="status"]');
     const failed = image();
     failed?.dispatchEvent(new Event('error'));
     expect(trouble?.textContent).toBe('画像を読み込めませんでした。閉じて、もう一度お試しください');
     expect(image()?.isConnected ?? false).toBe(false);
     dialog()?.querySelector('button')?.click();
     open()?.click();
-    expect(trouble?.textContent).toBe('');
+    expect(trouble?.textContent).toBe('画像を読み込んでいます…');
     expect(image()).not.toBe(failed);
     expect(image()?.getAttribute('src')).toBe(target);
+  });
+
+  it('読み終わるまで「画像を読み込んでいます…」と出す（R5）', async () => {
+    await show();
+    const status = document.querySelector('dialog [role="status"]');
+    expect(status?.textContent).toBe('画像を読み込んでいます…');
+    image()?.dispatchEvent(new Event('load'));
+    expect(status?.textContent).toBe('');
+  });
+
+  it('開き直した後に前の画像の失敗が届いても、いまの表示を変えない（R5）', async () => {
+    await show();
+    const old = image();
+    dialog()?.querySelector('button')?.click();
+    open()?.click();
+    old?.dispatchEvent(new Event('error'));
+    const status = document.querySelector('dialog [role="status"]');
+    expect(status?.textContent).toBe('画像を読み込んでいます…');
+    image()?.dispatchEvent(new Event('load'));
+    old?.dispatchEvent(new Event('error'));
+    expect(status?.textContent).toBe('');
+  });
+
+  it('Enter を押したままの繰り返しでは、開閉をくり返さない（R4）', async () => {
+    await show();
+    const press = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, cancelable: true });
+      dialog()?.querySelector('button')?.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect([press(false), press(true)]).toEqual([false, true]);
+  });
+
+  it('QR コードを作れなければ、画像の画面を作らず、ボタンを押しても何も起きない（R2）', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    load.mockRejectedValue(new TypeError('Failed to fetch'));
+    await show();
+    expect(dialog()).toBeNull();
   });
 });

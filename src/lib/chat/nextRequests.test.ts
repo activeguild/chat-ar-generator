@@ -259,5 +259,7 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels(still)).toEqual(['開始画面に動きを付ける', '色や雰囲気を変える']);
     const off = { ...config, features: { ...config.features, tap: { type: 'none' as const } } };
     expect(labels(off)).toEqual(['押すと弾ける演出を付ける', '色や雰囲気を変える']);
+    const hidden = { ...config, target: { file: 'image-1.jpg', showOnPc: false } };
+    expect(labels(hidden)).toEqual(['PC の画面でも試せるようにする', '色や雰囲気を変える']);
   });
 });
