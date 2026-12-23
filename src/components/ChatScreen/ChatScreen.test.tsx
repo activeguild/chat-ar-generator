@@ -719,6 +719,33 @@ describe('ChatScreen', () => {
       );
     });
 
+    it('Claude が依頼を断った回（再送は出ない）も「要確認」にし、次の返答では「返答あり」に戻る', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(project(TITLED));
+      const refused = project({
+        ...TITLED,
+        timeline: [...TITLED.timeline, { kind: 'error', text: '応えられませんでした' }],
+      });
+      vi.mocked(sendMessage).mockImplementationOnce(reply(refused));
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.type(await screen.findByLabelText('メッセージ'), '夜にして');
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      await screen.findByText('応えられませんでした');
+      await waitFor(() =>
+        expect(document.title).toBe('● 要確認 星を見つけよう | chat-ar-generator'),
+      );
+      const answered = project({
+        ...TITLED,
+        timeline: [...refused.timeline, { kind: 'assistant', text: '夜にしました' }],
+      });
+      vi.mocked(sendMessage).mockImplementationOnce(reply(answered));
+      await userEvent.type(screen.getByLabelText('メッセージ'), '星を増やして');
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      await screen.findByText('夜にしました');
+      await waitFor(() =>
+        expect(document.title).toBe('● 返答あり 星を見つけよう | chat-ar-generator'),
+      );
+    });
+
     it('編集の確定を断られたときも「要確認」にし、閉じた後の返答では「返答あり」に戻る', async () => {
       stubMatchMedia(true);
       vi.spyOn(console, 'error').mockImplementation(() => {});

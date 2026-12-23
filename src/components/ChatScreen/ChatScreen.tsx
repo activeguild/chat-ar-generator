@@ -309,9 +309,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       ? {
           title: load.project.title,
           thinking: busy || load.project.waiting,
-          // 編集画面を閉じた後も editError は残る
+          // 編集画面を閉じた後も editError は残る。Claude が依頼を断った回は、会話のエラーの項目だけで分かる
           failed:
-            error !== null || (editing !== null && editError !== null) || load.project.needsRetry,
+            error !== null ||
+            (editing !== null && editError !== null) ||
+            load.project.needsRetry ||
+            load.project.timeline.at(-1)?.kind === 'error',
           asked: load.project.pendingQuestion !== null,
         }
       : null,
