@@ -376,6 +376,34 @@ describe('renderAr360Page の LP', () => {
     ]);
   });
 
+  it('開催概要は、項目と内容の組を並べた説明の一覧で出し、文は文字として出す（lp-overview.md の R1・R2）', () => {
+    const doc = render(
+      blocks(
+        {
+          type: 'overview',
+          rows: [
+            { label: '<b>期間</b>', value: '3 月 20 日から\n<i>雨天中止</i>' },
+            { label: '参加費', value: '無料' },
+          ],
+        },
+        { type: 'button', text: '始める' },
+      ),
+    );
+    expect(intro(doc)).toEqual(['dl.lp-overview', 'button']);
+    const rows = [...doc.querySelectorAll('#start .lp-overview > div')];
+    expect(rows.map((r) => [...r.children].map((c) => [c.tagName, c.textContent]))).toEqual([
+      [
+        ['DT', '<b>期間</b>'],
+        ['DD', '3 月 20 日から\n<i>雨天中止</i>'],
+      ],
+      [
+        ['DT', '参加費'],
+        ['DD', '無料'],
+      ],
+    ]);
+    expect(doc.querySelector('.lp-overview b, .lp-overview i')).toBeNull();
+  });
+
   it('共有ボタンは、案内を出す場所と一緒に、置いた順で出す。読み終えるまで押せず、文言は文字として出す（lp-share-button.md の R1）', () => {
     const doc = parse(
       renderAr360Page({

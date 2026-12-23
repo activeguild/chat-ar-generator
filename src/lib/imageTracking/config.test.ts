@@ -520,3 +520,23 @@ describe('unknownUrlErrors', () => {
     expect(cut('https://example.com/products と https://example.com/product')).toBe(0);
   });
 });
+
+describe('LP の開催概要（lp-overview.md の R1）', () => {
+  const withRows = (rows: { label: string; value: string }[]) => ({
+    ...itConfig,
+    lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, { type: 'overview', rows }] },
+  });
+  const at = `lp.blocks.${itConfig.lp.blocks.length}.rows`;
+  const row = { label: 'あ'.repeat(12), value: 'い'.repeat(100) };
+
+  it('360 度と同じ上限で、8 行・12 文字・100 文字まで通す', () => {
+    expect(errorsOf(withRows(Array.from({ length: 8 }, () => row)))).toEqual([]);
+    expect(errorsOf(withRows(Array.from({ length: 9 }, () => row)))).toEqual([
+      `${at}: 8 個以下にしてください`,
+    ]);
+    expect(errorsOf(withRows([{ label: `${row.label}あ`, value: `${row.value}い` }]))).toEqual([
+      `${at}.0.label: 12 文字以下にしてください`,
+      `${at}.0.value: 100 文字以下にしてください`,
+    ]);
+  });
+});

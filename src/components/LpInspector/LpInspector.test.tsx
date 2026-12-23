@@ -238,6 +238,51 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('開催概要: 項目と内容を直し、行を足す・消す（lp-overview.md の R4）', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'overview', rows: [{ label: '期間', value: '今月末まで' }] },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: 開催概要' }));
+    const rows = () => (latest.lp.blocks[1] as { rows: object[] }).rows;
+    const add = () => group.getByRole('button', { name: '行を足す' });
+    expect(group.getByRole('button', { name: '1 つ目の行を消す' })).toBeDisabled();
+
+    await userEvent.click(add());
+    expect(rows()).toEqual([
+      { label: '期間', value: '今月末まで' },
+      { label: '項目', value: '内容' },
+    ]);
+    fireEvent.change(group.getByLabelText('項目 2（12 文字まで）'), { target: { value: '場所' } });
+    fireEvent.change(group.getByLabelText('内容 2（100 文字まで）'), {
+      target: { value: '1 階\n中央広場' },
+    });
+    expect(rows()[1]).toEqual({ label: '場所', value: '1 階\n中央広場' });
+
+    fireEvent.change(group.getByLabelText('項目 1（12 文字まで）'), { target: { value: '' } });
+    expect(group.getByLabelText('項目 1（12 文字まで）')).toHaveAccessibleDescription(
+      '1 文字以上にしてください',
+    );
+    expect(group.getByLabelText('項目 2（12 文字まで）')).toHaveAccessibleDescription('');
+    fireEvent.change(group.getByLabelText('内容 1（100 文字まで）'), {
+      target: { value: 'あ'.repeat(101) },
+    });
+    expect(group.getByLabelText('内容 1（100 文字まで）')).toHaveAccessibleDescription(
+      '100 文字以下にしてください',
+    );
+
+    await userEvent.click(group.getByRole('button', { name: '1 つ目の行を消す' }));
+    expect(rows()).toEqual([{ label: '場所', value: '1 階\n中央広場' }]);
+    for (let i = 0; i < 7; i++) await userEvent.click(add());
+    expect(rows()).toHaveLength(8);
+    expect(add()).toBeDisabled();
+  });
+
   it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
     render(
       <Harness

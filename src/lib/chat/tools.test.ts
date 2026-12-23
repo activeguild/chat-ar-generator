@@ -754,7 +754,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -771,6 +771,7 @@ describe('TOOLS', () => {
                           'divider',
                           'share',
                           'faq',
+                          'overview',
                         ],
                       },
                       text: { type: 'string' },
@@ -782,6 +783,14 @@ describe('TOOLS', () => {
                           type: 'object',
                           properties: { question: { type: 'string' }, answer: { type: 'string' } },
                           required: ['question', 'answer'],
+                        },
+                      },
+                      rows: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: { label: { type: 'string' }, value: { type: 'string' } },
+                          required: ['label', 'value'],
                         },
                       },
                       file: { type: 'string' },
@@ -1219,8 +1228,23 @@ describe('prompt の LP と画像', () => {
 
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要）を好きな順に並べて組みます',
     );
+    // 開催概要を出す場面と、書いてよいこと（lp-overview.md の R5）
+    expect(SYSTEM_PROMPT).toContain(
+      'LP の「開催概要」（overview）は、期間・場所・参加費などを、左に項目、右に内容を並べた表で見せる',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '期間・時間・場所・参加費・景品・主催・問い合わせ先などの事実は、ユーザーが話したことだけを書き、作らない。分からない項目は行を作らず',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '期間・場所・時間のうち 2 つ以上を話したら、箇条書きや文に書く代わりに提案する（3 行までなら開始ボタンの前、4 行以上なら後に置く）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '開催概要に書いたことは、注意書き・よくある質問・文に重ねて書かない',
+    );
+    expect(SYSTEM_PROMPT).toContain('押して開くリンクや地図にはできない');
+    expect(SYSTEM_PROMPT).toContain('期間が過ぎても表示は自動では変わらない');
     // 共有ボタンを出す場面と、できないこと（lp-share-button.md の R6）
     expect(SYSTEM_PROMPT).toContain(
       'LP の共有ボタン（share）は、押すとスマホの共有シートが開き、AR ページの URL を友だちに送れる。口コミや SNS で広めたい体験・キャンペーン・お祝いのときに、開始ボタンの後に置く提案をしてよい（文言の例: 友だちに教える）。送り先のサービス（LINE・X など）を決めたボタンにすること・送る文を決めること・共有された数を数えることはできない',

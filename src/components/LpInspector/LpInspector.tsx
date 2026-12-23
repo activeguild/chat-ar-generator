@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
-import { type Lp, type LpBlock, lpMoves, MAX_FAQ } from '../../lib/ar360/config';
+import { type Lp, type LpBlock, lpMoves, MAX_FAQ, MAX_OVERVIEW } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
 import {
   type HardToRead,
@@ -359,6 +359,8 @@ function BlockFields({
       );
     case 'faq':
       return <FaqFields block={block} errors={errors} onChange={onChange} />;
+    case 'overview':
+      return <OverviewFields block={block} errors={errors} onChange={onChange} />;
     case 'image':
       return (
         <>
@@ -449,7 +451,7 @@ function FaqFields({
     <>
       {questions.map(({ question, answer }, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
-        <div key={i} className={styles.faq}>
+        <div key={i} className={styles.pair}>
           <TextField
             label={`質問 ${i + 1}（60 文字まで）`}
             value={question}
@@ -481,6 +483,59 @@ function FaqFields({
         }
       >
         質問を足す
+      </Button>
+    </>
+  );
+}
+
+type OverviewBlock = Extract<LpBlock, { type: 'overview' }>;
+
+function OverviewFields({
+  block,
+  errors,
+  onChange,
+}: {
+  block: OverviewBlock;
+  errors: (key: string) => string[];
+  onChange: (block: OverviewBlock) => void;
+}) {
+  const { rows } = block;
+  const set = (index: number, patch: Partial<OverviewBlock['rows'][number]>) =>
+    onChange({ ...block, rows: rows.map((r, i) => (i === index ? { ...r, ...patch } : r)) });
+  return (
+    <>
+      {rows.map(({ label, value }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 行に ID が無いため
+        <div key={i} className={styles.pair}>
+          <TextField
+            label={`項目 ${i + 1}（12 文字まで）`}
+            value={label}
+            errors={errors(`rows.${i}.label`)}
+            onChange={(text) => set(i, { label: text })}
+          />
+          <TextField
+            label={`内容 ${i + 1}（100 文字まで）`}
+            multiline
+            value={value}
+            errors={errors(`rows.${i}.value`)}
+            onChange={(text) => set(i, { value: text })}
+          />
+          <Button
+            variant="secondary"
+            aria-label={`${i + 1} つ目の行を消す`}
+            disabled={rows.length <= 1}
+            onClick={() => onChange({ ...block, rows: rows.filter((_, k) => k !== i) })}
+          >
+            消す
+          </Button>
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        disabled={rows.length >= MAX_OVERVIEW}
+        onClick={() => onChange({ ...block, rows: [...rows, { label: '項目', value: '内容' }] })}
+      >
+        行を足す
       </Button>
     </>
   );

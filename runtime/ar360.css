@@ -727,6 +727,50 @@ body.pano video {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+/* 開催概要（docs/specs/lp-overview.md）。揃えが中央でも、項目と内容を縦にそろえて読めるよう左に揃える */
+.lp-overview {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  color: var(--lp-text);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  text-align: left;
+}
+.intro #go + .lp-overview {
+  margin-top: 0.9em;
+}
+.lp-overview > div {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding: 9px 4px;
+}
+/* 上下を線で挟む。線の濃さだけを薄くする（部品に不透明度を掛けると、編集画面で選んだ枠まで薄くなる） */
+.lp-overview > div::before,
+.lp-overview > div:last-child::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--lp-text);
+  opacity: 0.35;
+}
+.lp-overview > div:last-child::after {
+  inset: auto 0 0;
+}
+.lp-overview dt {
+  /* 文字を大きくした狭い画面でも、内容の幅を残す */
+  flex: 0 0 min(6em, 35%);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.lp-overview dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .lp-btn-square #go,
 .lp-btn-square .lp-share button {
   border-radius: 0;

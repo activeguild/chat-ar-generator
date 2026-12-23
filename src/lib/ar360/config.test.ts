@@ -1292,3 +1292,44 @@ describe('LP のよくある質問（lp-faq.md の R1）', () => {
     });
   });
 });
+
+describe('LP の開催概要（lp-overview.md の R1）', () => {
+  const row = (label = '期間', value = '3 月 20 日から') => ({ label, value });
+  const withOverview = (rows: unknown) => ({
+    ...valid,
+    lp: {
+      ...valid.lp,
+      blocks: [
+        { type: 'button', text: '始める' },
+        { type: 'overview', rows },
+      ],
+    },
+  });
+
+  it('1〜8 行、項目 1〜12 文字・内容 1〜100 文字（改行も）を通す', () => {
+    for (const rows of [
+      [row()],
+      Array.from({ length: 8 }, () => row('あ'.repeat(12), 'い'.repeat(100))),
+      [row('場所', '1 階\n中央広場')],
+    ]) {
+      const config = withOverview(rows);
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it.each([
+    [[], 'rows: 1 個以上にしてください'],
+    [Array.from({ length: 9 }, () => row()), 'rows: 8 個以下にしてください'],
+    [[row('')], 'rows.0.label: 1 文字以上にしてください'],
+    [[row('あ'.repeat(13))], 'rows.0.label: 12 文字以下にしてください'],
+    [[row(), row('場所', '')], 'rows.1.value: 1 文字以上にしてください'],
+    [[row('場所', 'あ'.repeat(101))], 'rows.0.value: 100 文字以下にしてください'],
+    [undefined, 'rows: 必須です'],
+    [[{ ...row(), url: 'x' }], "rows.0: Unrecognized key(s) in object: 'url'"],
+  ])('%j は断る', (rows, error) => {
+    expect(parseAr360Config(withOverview(rows))).toEqual({
+      ok: false,
+      errors: [`lp.blocks.1.${error}`],
+    });
+  });
+});
