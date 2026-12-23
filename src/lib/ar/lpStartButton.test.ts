@@ -5,9 +5,10 @@ const MARGIN = 6;
 let resized: () => void;
 let slotBottom: number;
 let buttonTop: number;
+let buttonHeight: number;
 
 const start = () => document.getElementById('start') as HTMLElement;
-const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+const rect = (top: number, bottom: number) => ({ top, bottom, height: bottom - top }) as DOMRect;
 
 /** 並びの場所（前の部品の下の端）と、実際に見えている場所を決めて、スクロールしたことにする */
 function show(at: { slotBottom: number; buttonTop: number }) {
@@ -19,8 +20,9 @@ beforeEach(() => {
   document.body.innerHTML = `<div id="start"><div class="intro"><p>説明</p><button id="go" style="margin-top: ${MARGIN}px">始める</button><p>注意</p></div></div>`;
   slotBottom = 300;
   buttonTop = 306;
+  buttonHeight = 48;
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    return this.id === 'go' ? rect(buttonTop, buttonTop + 48) : rect(slotBottom, slotBottom);
+    return this.id === 'go' ? rect(buttonTop, buttonTop + buttonHeight) : rect(slotBottom, slotBottom);
   });
   vi.stubGlobal(
     'ResizeObserver',
@@ -69,6 +71,14 @@ describe('keepStartInView（開始ボタンを画面の中に残す）', () => {
     buttonTop = 640;
     resized();
     expect(start().className).toBe('lp-start-keep lp-start-stuck');
+  });
+
+  it('選んだ部品をボタンの下に隠さないよう、ボタンの高さを CSS に渡す（文字を大きくすると高さが変わる。R5）', () => {
+    keepStartInView();
+    expect(start().style.getPropertyValue('--lp-go-height')).toBe('48px');
+    buttonHeight = 156;
+    resized();
+    expect(start().style.getPropertyValue('--lp-go-height')).toBe('156px');
   });
 
   it('ResizeObserver の無いブラウザでも、スクロールすれば見直す', () => {

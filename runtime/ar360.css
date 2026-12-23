@@ -480,8 +480,8 @@ body.pano video {
   opacity: 0.5;
 }
 /* 長い LP でも、開始ボタンを画面の中に残す（docs/specs/lp-start-button-in-view.md）。
-   低い画面では読める所が無くなるので残さない */
-@media (min-height: 320px) {
+   低い画面では読める所が無くなるので残さない。ブラウザの文字を大きくするとボタンも高くなるので、rem でも見る */
+@media (min-height: 320px) and (min-height: 20rem) {
   .lp-start-keep #go {
     position: sticky;
     /* 端からの間には #start の余白（20px とノッチ・ホームバーの分）も入るので、合わせて 12px にする */
@@ -501,8 +501,8 @@ body.pano video {
   .lp-start-keep .lp-faq summary,
   .lp-start-keep .lp-share button,
   .lp-start-keep .intro .lp-share p {
-    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 100px);
-    scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--lp-go-height) + 28px);
+    scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--lp-go-height) + 28px);
   }
 }
 /* 3D を準備できないときの案内。LP の背景が出ていないことがあるので、LP の配色を使わない（ar360-unsupported-device.md） */

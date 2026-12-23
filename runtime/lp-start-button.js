@@ -15,8 +15,9 @@ export function keepStartInView() {
   const update = () => {
     const home =
       slot.getBoundingClientRect().bottom + Number.parseFloat(getComputedStyle(go).marginTop);
-    const away = Math.abs(go.getBoundingClientRect().top - home);
-    start.classList.toggle('lp-start-stuck', away > 1);
+    const { top, height } = go.getBoundingClientRect();
+    start.classList.toggle('lp-start-stuck', Math.abs(top - home) > 1);
+    start.style.setProperty('--lp-go-height', `${height}px`);
   };
   start.classList.add('lp-start-keep');
   start.addEventListener('scroll', update, { passive: true });
