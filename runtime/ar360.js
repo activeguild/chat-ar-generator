@@ -1328,7 +1328,7 @@ export function startAr360(THREE, config) {
   }
   function burstFrom(o) {
     o.mesh.getWorldPosition(tmpV);
-    tapBurst?.burst(tmpV, o.color, o.size, tmpV.distanceTo(camera.position));
+    tapBurst?.burst(tmpV, o.color, o.size, camera.position);
   }
   // 新しく見つけたら true
   function markFound(o) {

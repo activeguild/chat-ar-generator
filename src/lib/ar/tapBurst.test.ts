@@ -9,6 +9,8 @@ const RED = 0xd7263d;
 const BLUE = 0x1e5ad6;
 const PER_BURST = 28;
 const facing = new THREE.Quaternion();
+/** 物（既定の位置は奥へ 5 m）から distance m 手前にいる人の位置 */
+const from = (distance: number, x = 0, y = 0) => new THREE.Vector3(x, y, -5 + distance);
 const at = (x: number, y = 0, z = -5) => new THREE.Vector3(x, y, z);
 
 // jsdom の canvas は描けないので、粒の絵を描く呼び出しはすべて受け流す
@@ -66,7 +68,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
       run(burst, 0.1);
       expect(pieces(burst)).toEqual([]);
       const center = at(3, 1);
-      burst.burst(center, RED, 1, 5);
+      burst.burst(center, RED, 1, from(5, 3, 1));
       run(burst, 0.05);
       const early = pieces(burst);
       expect(early).toHaveLength(PER_BURST);
@@ -80,7 +82,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
       expect(Math.max(...later.map((p) => p.y))).toBeGreaterThan(center.y);
       run(burst, 1.6);
       expect(pieces(burst)).toEqual([]);
-      burst.burst(center, RED, 1, 5);
+      burst.burst(center, RED, 1, from(5, 3, 1));
       run(burst, 0.05);
       expect(pieces(burst)).toHaveLength(PER_BURST);
     },
@@ -88,10 +90,10 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
 
   it('続けて押すと重ねて出し、多すぎる分は古い粒から入れ替える（R2・決定 6）', () => {
     const burst = make('hearts');
-    for (let i = 0; i < 2; i++) burst.burst(at(i), RED, 1, 5);
+    for (let i = 0; i < 2; i++) burst.burst(at(i), RED, 1, from(5, i));
     run(burst, 0.05);
     expect(pieces(burst)).toHaveLength(PER_BURST * 2);
-    for (let i = 0; i < 10; i++) burst.burst(at(50), RED, 1, 5);
+    for (let i = 0; i < 10; i++) burst.burst(at(50), RED, 1, from(5, 50));
     run(burst, 0.05);
     const shown = pieces(burst);
     expect(shown).toHaveLength(PER_BURST * 8);
@@ -100,7 +102,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
 
   it('紙吹雪は、置いた物すべての色と白を混ぜる（R4）', () => {
     const burst = make('confetti');
-    burst.burst(at(0), RED, 1, 5);
+    burst.burst(at(0), RED, 1, from(5));
     run(burst, 0.05);
     expect(new Set(pieces(burst).map((p) => p.color))).toEqual(
       new Set(['#d7263d', '#1e5ad6', '#ffffff']),
@@ -111,7 +113,7 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     '%s は、押した物の色と、その少し明るい色だけにする（R4）',
     (type) => {
       const burst = make(type);
-      burst.burst(at(0), BLUE, 1, 5);
+      burst.burst(at(0), BLUE, 1, from(5));
       run(burst, 0.05);
       const colors = [...new Set(pieces(burst).map((p) => p.color))];
       expect(colors).toHaveLength(2);
@@ -125,28 +127,57 @@ describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', ()
     },
   );
 
-  it('遠い物は、近い物に近い見かけの大きさになるまで大きくする。近い物は小さくしない（R5）', () => {
+  it('遠い物・大きい物では、広がりも粒も大きくする（R5）', () => {
     const shown = (distance: number, size = 1) => {
       const burst = make('hearts');
-      burst.burst(at(0), RED, size, distance);
+      burst.burst(at(0), RED, size, from(distance));
       run(burst, 0.3);
       const list = pieces(burst);
       return { spread: spread(list), piece: meanSize(list) };
     };
-    const [near, middle, far] = [shown(1), shown(5), shown(20)];
+    const [middle, far, big, small] = [shown(5), shown(20), shown(12, 3), shown(5, 0.2)];
     expect(far.piece / middle.piece).toBeGreaterThan(3);
     expect(far.piece / middle.piece).toBeLessThan(5);
     // 出始めの位置（物の表面）は距離で変わらないので、広がりは粒の大きさほどは伸びない
     expect(far.spread / middle.spread).toBeGreaterThan(2);
-    expect(near.piece / middle.piece).toBeGreaterThan(0.85);
-    // 3 倍の大きさの物では、物の中に隠れないように広がる
-    expect(shown(5, 3).spread).toBeGreaterThan(middle.spread * 2);
+    // 物の中に隠れないように広がり、物に見合う大きさの粒にする
+    expect(big.spread / middle.spread).toBeGreaterThan(2);
+    expect(big.piece / middle.piece).toBeGreaterThan(2.4);
+    // 小さい物でも見えるように、大きさ 1 の物より小さくしない
+    expect(small.piece / middle.piece).toBeGreaterThan(0.8);
   });
+
+  it.each([
+    [1, 1],
+    [1.5, 1],
+    [1, 0.2],
+    [3, 3],
+  ])(
+    '近い物（%s m・大きさ %s）から出ても、粒が目の前まで来て画面をふさがない（R5）',
+    (distance, size) => {
+      const viewer = from(distance);
+      let widest = 0;
+      for (let k = 0; k < 40; k++) {
+        const burst = make('hearts');
+        burst.burst(at(0), RED, size, viewer);
+        for (let t = 0; t < 1.7; t += 0.05) {
+          burst.update(0.05, facing);
+          for (const p of pieces(burst)) {
+            const away = Math.hypot(p.x - viewer.x, p.y - viewer.y, p.z - viewer.z);
+            widest = Math.max(widest, (p.size * 0.24) / away);
+          }
+        }
+      }
+      // 粒の幅が、粒までの距離の 1/3（見かけで約 19 度）を超えない
+      expect(widest).toBeGreaterThan(0);
+      expect(widest).toBeLessThan(1 / 3);
+    },
+  );
 
   it('ハート・星は、見る人に正対させる', () => {
     const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1);
     const burst = make('hearts');
-    burst.burst(at(0), RED, 1, 5);
+    burst.burst(at(0), RED, 1, from(5));
     burst.update(0.05, turned);
     const matrix = new THREE.Matrix4();
     burst.object.getMatrixAt(0, matrix);
