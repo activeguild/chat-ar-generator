@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { ImageTrackingConfig, ImageTrackingPart } from '../imageTracking/config';
+import { ImageTrackingConfigSchema } from '../imageTracking/config';
 import { HEX_COLOR, parseAr360Config } from './config';
 import { MAX_OBJECTS } from './editing';
-import { applyPalette, PALETTES, usesPalette } from './palettes';
+import { applyPalette, hasPaletteColors, PALETTES, usesPalette } from './palettes';
 
 const colorsOf = (config: typeof editConfig) => config.objects.map((o) => o.color);
 const palette = { name: '試し', colors: ['#111111', '#222222', '#333333'] };
@@ -93,5 +96,80 @@ describe('usesPalette', () => {
       objects: applied.objects.map((o) => ({ ...o, color: o.color.toLowerCase() })),
     };
     expect(applyPalette(lower, p)).toBe(lower);
+  });
+});
+
+describe('画像トラッキングの配色（R7〜R9）', () => {
+  const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
+  const shape = (color: string): ImageTrackingPart => ({
+    type: 'shape',
+    shape: 'box',
+    color,
+    spin: true,
+    ...at,
+  });
+  const words: ImageTrackingPart = { type: 'text', text: '祝', color: '#14213D', ...at };
+  const tap = { type: 'confetti' as const, colors: ['#AAAAAA', '#BBBBBB'] };
+  const withParts = (
+    parts: ImageTrackingPart[],
+    tapped: ImageTrackingConfig['features']['tap'],
+  ): ImageTrackingConfig => ({
+    ...itConfig,
+    parts,
+    features: { ...itConfig.features, tap: tapped },
+    ui: { sound: 'none' },
+  });
+  const both = withParts([shape('#000000'), words, shape('#000000')], tap);
+
+  it('3D の形を一覧の順に、タップの演出をいまの色の数だけ変え、ほかは変えない', () => {
+    const next = applyPalette(both, palette);
+    expect(next).toEqual(
+      withParts([shape('#111111'), words, shape('#222222')], {
+        type: 'confetti',
+        colors: ['#111111', '#222222'],
+      }),
+    );
+    expect(both.parts[0]).toEqual(shape('#000000'));
+  });
+
+  it('6 つ目の形は 5 色の配色の 1 色目に戻り、どの配色も検証を通る', () => {
+    const six = withParts(Array(6).fill(shape('#000000')), tap);
+    const sea = PALETTES[3] as (typeof PALETTES)[number];
+    expect(applyPalette(six, sea).parts[5]).toEqual(shape('#0B6FB8'));
+    for (const p of PALETTES) {
+      expect(ImageTrackingConfigSchema.safeParse(applyPalette(six, p)).success).toBe(true);
+    }
+  });
+
+  it('形だけ・タップの演出だけなら、ある方だけを変える', () => {
+    const none = { type: 'none' as const };
+    expect(applyPalette(withParts([shape('#FF')], none), palette)).toEqual(
+      withParts([shape('#111111')], none),
+    );
+    expect(applyPalette(withParts([shape('#000000')], undefined), palette)).toEqual(
+      withParts([shape('#111111')], undefined),
+    );
+    expect(applyPalette(withParts([words], tap), palette)).toEqual(
+      withParts([words], { type: 'confetti', colors: ['#111111', '#222222'] }),
+    );
+  });
+
+  it('形とタップの演出の両方が割り当てたとおりのときだけ真。選び直しても設定は変わらない', () => {
+    const applied = applyPalette(both, palette);
+    expect(usesPalette(both, palette)).toBe(false);
+    expect(usesPalette(applied, palette)).toBe(true);
+    expect(applyPalette(applied, palette)).toBe(applied);
+    expect(usesPalette({ ...applied, features: { ...applied.features, tap } }, palette)).toBe(
+      false,
+    );
+    expect(usesPalette({ ...applied, parts: both.parts }, palette)).toBe(false);
+  });
+
+  it('色を変えられるものがあるか。形もタップの演出も無ければ偽、360 度はいつも真', () => {
+    expect(hasPaletteColors(withParts([words], undefined))).toBe(false);
+    expect(hasPaletteColors(withParts([words], { type: 'none' }))).toBe(false);
+    expect(hasPaletteColors(withParts([words], tap))).toBe(true);
+    expect(hasPaletteColors(withParts([shape('#000000')], undefined))).toBe(true);
+    expect(hasPaletteColors(editConfig)).toBe(true);
   });
 });

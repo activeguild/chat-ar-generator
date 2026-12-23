@@ -1,11 +1,23 @@
-import type { Ar360Config } from '../../lib/ar360/config';
-import { applyPalette, PALETTES, usesPalette } from '../../lib/ar360/palettes';
+import { type ArConfig, isImageTracking } from '../../lib/ar/config';
+import { applyPalette, hasPaletteColors, PALETTES, usesPalette } from '../../lib/ar360/palettes';
 import styles from './PalettePicker.module.scss';
 
-type Props = { config: Ar360Config; onChange: (config: Ar360Config) => void };
+type Props<T extends ArConfig> = { config: T; onChange: (config: T) => void };
+
+const AR360_NOTE =
+  '置いた物すべての色が、一覧の順に変わります。押したときの演出の色も、物に合わせて変わります。背景・周囲の演出・LP の色は変わりません。1 つずつの色は、物を選んで直せます';
+const IMAGE_TRACKING_NOTE =
+  '3D の形の色が、部品の一覧の順に変わります。タップの演出の色も一緒に変わります。文字・カード・リンクのボタン・周囲の演出・LP の色は変わりません。1 つずつの色は、部品や「機能」を選んで直せます';
 
 /** 配色のセットを選んで、置いた物の色をまとめて変える（docs/specs/editor-palette.md） */
-export function PalettePicker({ config, onChange }: Props) {
+export function PalettePicker<T extends ArConfig>({ config, onChange }: Props<T>) {
+  if (!hasPaletteColors(config)) {
+    return (
+      <p className={styles.note}>
+        3D の形を足すか、「機能」でタップの演出を選ぶと、ここで色をまとめて変えられます
+      </p>
+    );
+  }
   return (
     <>
       <ul className={styles.list}>
@@ -27,10 +39,7 @@ export function PalettePicker({ config, onChange }: Props) {
           </li>
         ))}
       </ul>
-      <p className={styles.note}>
-        置いた物すべての色が、一覧の順に変わります。押したときの演出の色も、物に合わせて変わります。背景・周囲の演出・LP
-        の色は変わりません。1 つずつの色は、物を選んで直せます
-      </p>
+      <p className={styles.note}>{isImageTracking(config) ? IMAGE_TRACKING_NOTE : AR360_NOTE}</p>
     </>
   );
 }

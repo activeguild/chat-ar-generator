@@ -491,6 +491,29 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('画像トラッキングでも、配色は続けて押すと 1 回ずつ戻り、打ちかけの色の誤りも消える', async () => {
+    stubMatchMedia(true);
+    const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' } as const;
+    const shape = { type: 'shape', shape: 'box', spin: true, ...at } as const;
+    const parts = [
+      { ...shape, color: '#FF' },
+      { ...shape, color: '#000000' },
+    ];
+    setup({ target: 'scene', config: { ...itConfig, parts, ui: { sound: 'none' } } });
+    const button = (name: string) => screen.getByRole('button', { name });
+    expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+    await userEvent.click(button('配色'));
+    await userEvent.click(button('海'));
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+    await userEvent.click(button('海'));
+    await userEvent.click(button('森'));
+    await userEvent.click(undo());
+    expect(button('海')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('海')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
   it('景色は続けて押しても 1 回ずつ戻り、同じ景色を押し直しても戻す回数は増えない', async () => {
     stubMatchMedia(true);
     clock();
