@@ -18,13 +18,25 @@ const roundAzimuth = (deg: number) => (Math.round(deg * 10) / 10) % 360;
 const MIN_DISTANCE = 1;
 const MAX_DISTANCE = 20;
 
+const DEFAULT_ARC_WIDTH = 120;
+
+type TypedLayout = Exclude<Ar360Config['layout'], { type: 'manual' }>;
+
+/** 編集中に距離・広がりの欄を空にしていたら（NaN）、既定の値にする（すべての物の方角・距離が NaN になるのを防ぐ） */
+function readableLayout(layout: TypedLayout): TypedLayout {
+  const distance = Number.isFinite(layout.distance) ? layout.distance : DEFAULT_DISTANCE;
+  if (layout.type !== 'arc') return { ...layout, distance };
+  const width = Number.isFinite(layout.width) ? layout.width : DEFAULT_ARC_WIDTH;
+  return { ...layout, distance, width };
+}
+
 /**
  * いま見えている位置のまま、並べ方を「個別に指定」にする。
  * 「ばらばら」は距離の 0.6〜1.4 倍に置くので、「個別に指定」の範囲（1〜20 m）へ詰める
  */
 export function toManual(config: Ar360Config): Ar360Config {
   if (config.layout.type === 'manual') return config;
-  const placements = placeObjects(config.objects, config.layout);
+  const placements = placeObjects(config.objects, readableLayout(config.layout));
   return {
     ...config,
     layout: { type: 'manual' },
@@ -70,7 +82,7 @@ export function setLayoutType(config: Ar360Config, type: LayoutType): Ar360Confi
   const distance = currentDistance(config);
   const layouts: Record<Exclude<LayoutType, 'manual'>, Ar360Config['layout']> = {
     ring: { type: 'ring', distance },
-    arc: { type: 'arc', distance, width: 120 },
+    arc: { type: 'arc', distance, width: DEFAULT_ARC_WIDTH },
     front: { type: 'front', distance },
     scatter: { type: 'scatter', distance, seed: 1 },
     spiral: { type: 'spiral', distance },
@@ -112,8 +124,8 @@ const OBJECT_GAP = 1.5;
 /** 方角を 0.1 度に丸めた分だけ近くなった物も、間隔が空いているとみなす（m） */
 const GAP_TOLERANCE = 0.05;
 
-/** 間隔を決めるときの大きさ。編集中は、欄を空にした物の大きさが NaN になっている */
-const gapScale = ({ scale = 1 }: ObjectSpec) => (Number.isFinite(scale) ? Math.max(1, scale) : 1);
+/** 間隔を決めるときの大きさ。編集中は、欄に範囲外の数や空（NaN）が入っていることがある */
+const gapScale = ({ scale = 1 }: ObjectSpec) => (Number.isFinite(scale) ? clamp(scale, 1, 3) : 1);
 
 /** 2 つの物の間に空ける間隔。大きい物は、その分だけ広げる */
 const gapBetween = (a: ObjectSpec, b: ObjectSpec) => (OBJECT_GAP / 2) * (gapScale(a) + gapScale(b));

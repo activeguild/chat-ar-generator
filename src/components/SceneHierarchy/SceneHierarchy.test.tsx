@@ -247,8 +247,10 @@ describe('SceneHierarchy', () => {
     expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', '5. 円すい']);
     expect(latest.objects[4]).toMatchObject({ color: '#00FF00', scale: 2, height: 1, distance: 6 });
     expect(latestSelection).toEqual(object(4));
-    await userEvent.click(screen.getByRole('button', { name: '機能' }));
-    expect(copy).toBeDisabled();
+    for (const name of Object.values(SECTION_NAMES)) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(copy).toBeDisabled();
+    }
     await userEvent.click(screen.getByRole('button', { name: '1. A' }));
     for (let i = 0; i < 7; i += 1) await userEvent.click(copy);
     expect(latest.objects).toHaveLength(12);

@@ -130,6 +130,24 @@ describe('toManual', () => {
     }
   });
 
+  it('距離・広がりの欄が空のときは、既定の距離（5 m）・広がり（120 度）で置く', () => {
+    const empty = Number.NaN;
+    const of = (layout: Ar360Config['layout']) =>
+      toManual({ ...config, layout }).objects.map((o) => [o.azimuth, o.distance]);
+    expect(of({ type: 'ring', distance: empty })).toEqual([
+      [0, 5],
+      [90, 5],
+      [180, 5],
+      [270, 5],
+    ]);
+    expect(of({ type: 'arc', distance: 3, width: empty })).toEqual([
+      [300, 3],
+      [340, 3],
+      [20, 3],
+      [60, 3],
+    ]);
+  });
+
   it('方角は 0.1 度に丸め、360 にはしない', () => {
     const odd = toManual({ ...config, layout: { type: 'arc', distance: 5, width: 359.99 } });
     for (const o of odd.objects) {
@@ -949,6 +967,9 @@ describe('duplicateObject（editor-duplicate.md の R2）', () => {
   it('右隣に物があれば、その次の空いている場所に置く', () => {
     const once = duplicateObject(at([ball]), 0);
     expect(azimuths(duplicateObject(once, 0))).toEqual([0, 17.3, 34.5]);
+    // 奥行きが離れていれば、同じ方角でも空いている
+    const far = at([ball, { ...ball, azimuth: 17.3, distance: 8 }]);
+    expect(azimuths(duplicateObject(far, 0))).toEqual([0, 17.3, 17.3]);
     // 高さが 1.5 m 離れていれば、同じ方角でも空いている
     expect(
       azimuths(duplicateObject(at([ball, { ...ball, azimuth: 17.3, height: 1.5 }]), 0)),
@@ -987,6 +1008,18 @@ describe('duplicateObject（editor-duplicate.md の R2）', () => {
     expect(azimuths(filled)).toEqual([0, 60, 120, 180, 240, 300]);
   });
 
+  it('大きさの欄が範囲外の物は、範囲の端の大きさとみなして間隔を空ける。増える誤りは複製の大きさだけ', () => {
+    expect(azimuths(duplicateObject(at([{ ...ball, scale: 15 }]), 0))).toEqual([0, 53.5]);
+    const small = duplicateObject(at([{ ...ball, scale: -0.05 }]), 0);
+    expect(small.objects[1]).toMatchObject({ azimuth: 17.3, scale: -0.05 });
+    expect(draftErrors(small, uploads, []).map((e) => e.split(':')[0])).toEqual([
+      'objects.0.scale',
+      'objects.1.scale',
+    ]);
+    const huge = at([ball, { ...ball, azimuth: 180, scale: 30 }]);
+    expect(azimuths(duplicateObject(duplicateObject(huge, 0), 0))).toEqual([0, 180, 17.3, 34.5]);
+  });
+
   it('大きさの欄が空の物があっても、読める方角に重ならず置く', () => {
     const empty = { ...ball, scale: Number.NaN };
     expect(azimuths(duplicateObject(at([empty]), 0))).toEqual([0, 17.3]);
@@ -998,11 +1031,15 @@ describe('duplicateObject（editor-duplicate.md の R2）', () => {
   it('型の並べ方なら、見えている位置のまま「個別に指定」にしてから置く', () => {
     const after = duplicateObject({ ...config, layout: { type: 'ring', distance: 5 } }, 0);
     expect(after.layout).toEqual({ type: 'manual' });
-    const count = config.objects.length;
-    expect(azimuths(after).slice(0, count)).toEqual(
-      config.objects.map((_, i) => Math.round((i * 3600) / count) / 10),
+    expect(after.objects.slice(0, -1)).toEqual(
+      toManual({ ...config, layout: { type: 'ring', distance: 5 } }).objects,
     );
-    expect(after.objects[count]).toMatchObject({ ...config.objects[0], distance: 5 });
+    expect(after.objects.at(-1)).toEqual({
+      ...config.objects[0],
+      azimuth: 17.3,
+      distance: 5,
+      height: 0,
+    });
   });
 
   it('12 個のとき・無い番号のときは変えない', () => {

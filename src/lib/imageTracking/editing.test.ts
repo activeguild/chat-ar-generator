@@ -507,14 +507,51 @@ describe('canDuplicatePart / duplicatePart（editor-duplicate.md の R3・R5）'
         ),
       ).at(-1);
     expect(crowded(1.5, -0.55)).toBe(1.4);
+    // 0.1 ずらした所も埋まっていれば、さらに 0.1 ずらす
+    expect(crowded(0, 0.1)).toBe(0.2);
+    expect(crowded(1.4, 1.5, -0.65)).toBe(1.3);
   });
 
-  it('大きさの欄が範囲外・空でも、隣に置く', () => {
+  it('声だけの部品と、画像にぴったり重ねる動画は、場所を取らないとみなす', () => {
+    const at = { x: 0.55, y: 0.2, z: 0, size: 0.5, tilt: 0, appear: 'fade' } as const;
+    const video = (fitImage: boolean): ImageTrackingPart => ({
+      type: 'video',
+      file: 'video-1.mp4',
+      fitImage,
+      loop: false,
+      ...at,
+    });
+    const next = (other: ImageTrackingPart) =>
+      duplicatePart(withParts(label, other), 0).parts[2]?.x;
+    expect(next({ type: 'narration', file: 'audio-1.mp3', ...at })).toBe(0.55);
+    expect(next(video(true))).toBe(0.55);
+    expect(next(video(false))).toBe(1.1);
+  });
+
+  it('すべての場所が埋まっていても、範囲の中に置く', () => {
+    const wall = Array.from(
+      { length: 18 },
+      (_, i) =>
+        ({ ...label, x: Math.round((-1.5 + i * 0.18) * 100) / 100, size: 2 }) as ImageTrackingPart,
+    );
+    const x = duplicatePart(
+      withParts({ ...label, size: 2 } as ImageTrackingPart, ...wall),
+      0,
+    ).parts.at(-1)?.x;
+    expect(x).toBe(-1.5);
+  });
+
+  it('大きさ・横の位置の欄が範囲外・空でも、隣に置く', () => {
     const at = (size: number) =>
       duplicatePart(withParts({ ...label, size } as ImageTrackingPart), 0);
     expect(at(-0.05).parts[1]).toMatchObject({ x: 0.1, size: -0.05 });
     expect(at(Number.NaN).parts[1]?.x).toBe(0.1);
     expect(at(9).parts[1]?.x).toBe(0.1);
+    const from = (x: number) =>
+      duplicatePart(withParts({ ...label, x } as ImageTrackingPart), 0).parts[1]?.x;
+    expect(from(5)).toBe(0.95);
+    expect(from(-5)).toBe(-0.95);
+    expect(from(Number.NaN)).toBe(0.55);
   });
 
   it('動画・キャラクター・ページ送り・ナレーションと、20 個のとき・無い番号は複製できない', () => {

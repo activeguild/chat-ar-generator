@@ -149,8 +149,10 @@ describe('PartsHierarchy', () => {
     expect(copy).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
     expect(copy).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: '機能' }));
-    expect(copy).toBeDisabled();
+    for (const name of ['機能', '体験中の UI']) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(copy).toBeDisabled();
+    }
     await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
     await userEvent.click(copy);
     expect(onChange).toHaveBeenLastCalledWith({
