@@ -428,7 +428,11 @@ describe('renderAr360Page の体験中の UI', () => {
   });
 
   it('見つけるゲームが ON なら、見つけた数を出さない設定でも完了の表示は置く', () => {
-    expect(render(ui({ counter: 'none' })).getElementById('done')).not.toBeNull();
+    const doc = render(ui({ counter: 'none' }));
+    expect(doc.getElementById('done')).not.toBeNull();
+    // 文字だけ消えて、地の付いた空の枠が残らない
+    expect(doc.getElementById('count')).toBeNull();
+    expect(doc.querySelector('.count')).toBeNull();
   });
 });
 
@@ -573,7 +577,7 @@ describe('renderAr360Page の HTML', () => {
   it('部品は 1 行ずつ置き、出さない部品・空の本文の場所には何も残さない', () => {
     const on = renderAr360Page(config);
     expect(on).toContain(
-      '<div class="hud hud-top">\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count" id="count">見つけた 0 / 3</div>\n</div>',
+      '<div class="hud hud-top">\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count"><span id="count">見つけた 0 / 3</span></div>\n</div>',
     );
     expect(on).toContain('<div id="reticle" aria-hidden="true"><svg');
     expect(on).toContain('</svg></div>\n<div id="done">');

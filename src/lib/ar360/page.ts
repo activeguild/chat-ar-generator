@@ -75,7 +75,7 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
   const parts: [Ui[keyof Ui] | undefined, string][] = [
     [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
-    [ui.counter, `<div class="count" id="count">${firstCount(config)}</div>`],
+    [ui.counter, `<div class="count"><span id="count">${firstCount(config)}</span></div>`],
     [
       ui.viewToggle,
       '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="false">カメラ</button><button id="mPano" type="button" aria-pressed="true">360度画像</button></div>',
