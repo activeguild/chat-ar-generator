@@ -1,0 +1,77 @@
+@use "../../styles/variables" as *;
+
+.examples {
+  width: 100%;
+}
+
+.heading {
+  margin: 0;
+  font-size: rem($font-size-base);
+  font-weight: $font-weight-bold;
+}
+
+.lead {
+  margin: rem($spacing-xs) 0 rem($spacing-md);
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: rem($spacing-md);
+}
+
+.example {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 rem($spacing-sm);
+  overflow: hidden;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  color: $color-black;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: $color-primary;
+    background: $color-gray-100;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  background: $color-gray-200;
+}
+
+.name,
+.use {
+  padding: 0 rem($spacing-sm);
+}
+
+.name {
+  margin-top: rem($spacing-sm);
+  font-size: rem($font-size-base);
+  font-weight: $font-weight-bold;
+}
+
+.use {
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -66,9 +66,7 @@ const messageOf = (error: unknown) =>
 /** まだ一度も Claude に送っていない（作った直後の）、続けられるプロジェクト */
 function shouldStart(project: ProjectView): boolean {
   return (
-    project.timeline.length === 0 &&
-    project.publishedVersion === 0 &&
-    project.pendingQuestion === null &&
+    project.awaitingStart &&
     !project.needsRetry &&
     !project.waiting &&
     project.blockedReason === null

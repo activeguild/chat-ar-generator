@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
+import { type ExampleId, exampleConfig } from '../ar360/examples';
 import {
   cardPurpose,
   IMAGE_MESSAGES,
@@ -13,6 +14,7 @@ import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
+import { awaitingStart, exampleBubble } from '../chat/start';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
@@ -108,6 +110,7 @@ export function createProjectService(options: ServiceOptions) {
       ...toData(record),
       waiting: busy.has(record.id),
       blockedReason: blockedReason(record),
+      awaitingStart: awaitingStart(record),
     };
   }
 
@@ -269,8 +272,21 @@ export function createProjectService(options: ServiceOptions) {
   }
 
   return {
-    async create(): Promise<ProjectView> {
-      return toView(await store.create(options.backend));
+    /** 例（example）を渡すと、Claude を呼ばずにその設定で書き出した状態から始める */
+    async create(example?: ExampleId): Promise<ProjectView> {
+      if (example === undefined) return toView(await store.create(options.backend));
+      const config = exampleConfig(example);
+      const record = await store.create(options.backend, async (empty) => {
+        await publisher(empty.id, [])(config);
+        return {
+          ...empty,
+          config,
+          title: config.title,
+          publishedVersion: 1,
+          timeline: [{ kind: 'user', text: exampleBubble(config.title) }],
+        };
+      });
+      return toView(record);
     },
 
     list: () => store.list(),

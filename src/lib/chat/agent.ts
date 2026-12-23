@@ -15,9 +15,10 @@ import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer, typedAnswerTexts } from './a2ui';
 import { assistantText, withHiddenReply } from './assistantText';
 import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
-import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { setConfig } from './setConfig';
+import { isStartMessage, missedStart, startMessage } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -186,7 +187,7 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
   switch (input.kind) {
     case 'start':
       if (record.history.length > 0) throw new TurnInputError('会話はもう始まっています');
-      return [{ type: 'text', text: START_MESSAGE }];
+      return [{ type: 'text', text: startMessage(record) }];
     case 'text': {
       const text = input.text.trim();
       if (text.length === 0) throw new TurnInputError('メッセージが空です');
@@ -302,11 +303,9 @@ function requestParams(record: ProjectRecord): BetaMessageCreateParamsNonStreami
 function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): void {
   if (kept) record.history.pop();
   const { from, answerId } = start;
-  const ours = new Set([
-    START_MESSAGE,
-    ...LEGACY_START_MESSAGES,
-    ...record.uploads.map(uploadMessage),
-  ]);
+  const uploadNotes = new Set(record.uploads.map(uploadMessage));
+  const ours = (text: string) =>
+    uploadNotes.has(text) || isStartMessage(text) || isEditMessage(text);
   // 画像・動画・声のカードへのアップロードは、保存済みで用途も決まっているので、答えとして残す
   const uploaded = new Set<unknown>([
     ...record.uploads.flatMap((u) => [
@@ -325,7 +324,7 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
       (block): BetaContentBlockParam[] => {
         // 手で編集した知らせも、書き出し済みの事実を伝えるこちらの文なので残す
         if (block.type === 'text') {
-          return ours.has(block.text) || isEditMessage(block.text) ? [block] : [];
+          return ours(block.text) ? [block] : [];
         }
         if (block.type === 'tool_result' && block.tool_use_id === answerId) {
           if (uploaded.has(block.content)) {
@@ -372,7 +371,9 @@ export async function runTurn(
     record.sendStart = { from, answerId: record.pendingToolUseId };
   }
   const start = record.sendStart;
-  appendUser(record, userBlocks(record, input));
+  const missed = missedStart(record, input, record.history.length > 0);
+  const blocks = userBlocks(record, input);
+  appendUser(record, missed === null ? blocks : [{ type: 'text', text: missed }, ...blocks]);
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
   const publishedBefore = record.publishedVersion;

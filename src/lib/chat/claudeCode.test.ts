@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
+import { exampleConfig } from '../ar360/examples';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
@@ -25,6 +26,7 @@ import {
 } from './claudeCode';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -303,6 +305,76 @@ describe('使用量', () => {
 });
 
 describe('runClaudeCodeTurn', () => {
+  it('例の設定が Claude に届かないうちに文を送ったら、例の設定を伝える文を前に付ける', async () => {
+    const bubble = { kind: 'user' as const, text: '例「空飛ぶ水族館」から始めます' };
+    const example = exampleConfig('aquarium');
+    const failed = project({
+      config: example,
+      publishedVersion: 1,
+      needsRetry: true,
+      retryPrompt: exampleMessage(example, 1),
+      timeline: [bubble],
+    });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    const input = { kind: 'text', text: '店名を入れて' } as const;
+    const result = await runClaudeCodeTurn(failed, input, deps(sdk));
+    const prompt = `${exampleMessage(example, 1)}\n\n店名を入れて`;
+    expect(calls[0]?.prompt).toBe(prompt);
+    expect(result.retryPrompt).toBe(prompt);
+
+    // 未ログインなどの失敗でも sessionId は付くので、Claude が一度も答えていなければ付ける
+    await runClaudeCodeTurn({ ...failed, sessionId: 's1' }, input, deps(sdk));
+    expect(calls[1]?.prompt).toBe(prompt);
+
+    // Claude が答えた後と、例から始めていないときは付けない
+    const timeline = [bubble, { kind: 'assistant' as const, text: 'できています' }];
+    await runClaudeCodeTurn({ ...failed, sessionId: 's1', timeline }, input, deps(sdk));
+    expect(calls[2]?.prompt).toBe('店名を入れて');
+    await runClaudeCodeTurn(project(), input, deps(sdk));
+    expect(calls[3]?.prompt).toBe('店名を入れて');
+  });
+
+  it('例の設定が届かないうちに編集画面で確定したら、編集する前の例の設定を編集の知らせの前に付ける', async () => {
+    const before = exampleConfig('aquarium');
+    const after = { ...before, title: '山田水族館' };
+    const failed = project({
+      config: after,
+      publishedVersion: 2,
+      needsRetry: true,
+      sessionId: 's1',
+      retryPrompt: exampleMessage(before, 1),
+      timeline: [{ kind: 'user', text: '例「空飛ぶ水族館」から始めます' }],
+    });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    const input = { kind: 'edit', target: 'lp', before, config: after, version: 2 } as const;
+    await runClaudeCodeTurn(failed, input, deps(sdk));
+    expect(calls[0]?.prompt).toBe(
+      `${exampleMessage(before, 1)}\n\n${editMessage('lp', before, after, 2)}`,
+    );
+  });
+
+  it('届かなかった開始の依頼の再送では、同じ文を 1 回だけ送る', async () => {
+    const example = exampleConfig('aquarium');
+    const retryPrompt = exampleMessage(example, 1);
+    const failed = project({ config: example, publishedVersion: 1, needsRetry: true, retryPrompt });
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(retryPrompt);
+  });
+
+  it('例から始めたプロジェクトでは、例の設定を伝える文で開始し、再送でも同じ文を送る', async () => {
+    const example = exampleConfig('aquarium');
+    const { sdk, calls } = fakeSdk(() => reply(init, text('できています'), success));
+    const result = await runClaudeCodeTurn(
+      project({ config: example, publishedVersion: 1 }),
+      { kind: 'start' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(exampleMessage(example, 1));
+    expect(result.retryPrompt).toBe(exampleMessage(example, 1));
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できています' }]);
+  });
+
   it('会話を始め、組み込みの道具と設定ファイルを使わせずに Claude Code を呼ぶ', async () => {
     const { sdk, calls } = fakeSdk(() => reply(init, text('はじめまして'), text(' '), success));
     const original = project();

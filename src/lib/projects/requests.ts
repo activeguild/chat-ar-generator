@@ -1,9 +1,18 @@
 import { z } from 'zod';
 import type { ArConfig } from '../ar/config';
+import { EXAMPLE_IDS, type ExampleId } from '../ar360/examples';
 import type { TurnInput } from '../chat/agent';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
 import type { EditRequest } from '../server/projectService';
 import type { ProjectSummary, ProjectView, UploadedImage, UploadedMedia } from './types';
+
+const CreateRequestSchema = z.object({ example: z.enum(EXAMPLE_IDS) }).strict();
+
+/** POST /api/projects の本文（例から始めるとき。「新しい AR を作る」は本文を送らない） */
+export function parseCreateRequest(value: unknown): { example: ExampleId } | null {
+  const result = CreateRequestSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
 
 const MessageRequestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('start') }).strict(),
