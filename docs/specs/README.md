@@ -62,4 +62,5 @@
 | [project-list-status.md](./project-list-status.md) | トップのプロジェクト一覧に AR の種類・書き出しの状態・ページを開くリンクを出す | 確定 |
 | [image-tracking-ar.md](./image-tracking-ar.md) | チャットで画像トラッキングの AR ページを作る（プリセット 8 つ・種類はヒアリングで判断） | 確定 |
 | [restore-version.md](./restore-version.md) | 前に書き出した内容に戻す | 確定 |
+| [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |

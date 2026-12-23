@@ -2,6 +2,7 @@ import {
   editorState,
   embedJson,
   escapeHtml,
+  modulePreloads,
   type PageEditor,
   pageSources,
   renderLp,
@@ -36,6 +37,9 @@ function runtimeEditor(editor: PageEditor | PartsEditor) {
   return rest;
 }
 
+/** image-tracking.js と three.module.js が順に読む JavaScript */
+const NESTED_SCRIPTS = ['three.core.js', 'ambient.js', 'lp-share.js', 'shapes.js', 'wake-lock.js'];
+
 /** 画像トラッキングの生成ページ（index.html）。ランタイム・エンジン・three.js は同じフォルダから読む */
 export function renderImageTrackingPage(
   config: ImageTrackingConfig,
@@ -63,7 +67,7 @@ ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
 <link rel="stylesheet" href="${code}ar360.css">
 <link rel="stylesheet" href="${code}image-tracking.css">
-${importMap}</head>
+${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : importMap}</head>
 <body class="image-tracking">
 <canvas id="xr"></canvas>
 <canvas id="gl"></canvas>

@@ -10,7 +10,7 @@ export const SCRIPT_TARGET = ['ios16', 'safari16'] as const;
 
 const THREE_FILES = ['three.module.js', 'three.core.js'];
 
-/** three.js を、SCRIPT_TARGET が読める書き方に変換して to に写す（ライセンスの表示は残す） */
+/** three.js を、SCRIPT_TARGET が読める書き方に変換し、縮小して to に写す（ライセンスの表示は残す） */
 export async function copyThree(from: string, to: string): Promise<void> {
   for (const name of THREE_FILES) {
     const code = await readFile(join(from, name), 'utf8');
@@ -19,6 +19,7 @@ export async function copyThree(from: string, to: string): Promise<void> {
       format: 'esm',
       loader: 'js',
       legalComments: 'inline',
+      minify: true,
     });
     await writeFile(join(to, name), result.code);
   }
