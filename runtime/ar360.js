@@ -1382,16 +1382,22 @@ export function startAr360(THREE, config) {
     rayAt(x, y);
     // Raycaster は visible を見ないので、まだ登場していない物は先に外す
     const shown = items.filter((o) => o.holder.visible);
-    // 首を振っている物は、振っていない位置で当てる（小さい物を続けて押した 2 回目が、揺れた隙に奥の物に当たらないように）。
-    // 位置は次のフレームで描く前に入れ直される
-    for (const o of shown) {
-      if (o.missT === null) continue;
+    const cast = () =>
+      ray
+        .intersectObjects(shown.map((o) => o.mesh))
+        .map(({ object, distance }) => ({ index: object.userData.index, distance }));
+    const drawn = cast();
+    // 首を振っている物は、見えている位置でも、振る前の位置でも触れたことにする（続けて押した 2 回目が、揺れた隙に奥の物の
+    // 答えにならないように）。位置は次のフレームで描く前に入れ直される
+    const shaking = shown.filter((o) => o.missT !== null);
+    const hitsShaking = (hits) => hits.length > 0 && items[hits[0].index].missT !== null;
+    if (shaking.length === 0 || hitsShaking(drawn)) return drawn;
+    for (const o of shaking) {
       o.body.position.set(0, 0, 0);
       o.body.updateMatrixWorld();
     }
-    return ray
-      .intersectObjects(shown.map((o) => o.mesh))
-      .map(({ object, distance }) => ({ index: object.userData.index, distance }));
+    const resting = cast();
+    return hitsShaking(resting) ? resting : drawn;
   }
   function pick(x, y) {
     return hitsAt(x, y)[0]?.index ?? null;
