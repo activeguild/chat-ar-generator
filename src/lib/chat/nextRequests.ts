@@ -49,6 +49,10 @@ const FIND_ORDER = {
   label: '番号の順に見つけてもらう',
   text: '見つけるゲームで、番号の順に見つけてもらうようにしてください。順番は、',
 };
+const HIDE_NAMES = {
+  label: '見つけるまで名前を隠す',
+  text: '見つけるゲームで、見つけるまで物の名前を隠してください。',
+};
 const LINK = {
   label: '申し込みや商品のページへ案内する',
   text: '押すとページが開くボタンを置きたいです。開く URL は、',
@@ -63,7 +67,7 @@ const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
 
 function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
   const photo = showsPhoto(ui.photo);
-  const { findGame, completion, ambient, fireworks, tap, findOrder } = features;
+  const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames } = features;
   const decoys = objects.some((o) => o.decoy);
   return [
     [lacksBlock(lp, 'logo'), LOGO],
@@ -73,6 +77,7 @@ function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
     [findGame && completion?.type !== 'message', COMPLETION],
     [findGame && !decoys && !findOrder, DECOY],
     [findGame && !decoys && !findOrder && objects.length > 1, FIND_ORDER],
+    [findGame && !hideNames && objects.some((o) => o.label), HIDE_NAMES],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],

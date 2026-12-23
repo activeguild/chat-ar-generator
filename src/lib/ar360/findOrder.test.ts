@@ -98,7 +98,7 @@ describe('見つける順番のページ（R5・R8）', () => {
   it('始めの表示は、体験中の表示と同じ文にする', () => {
     for (const label of ['入口', '']) {
       const text = page(withOrder(true, { objects: [{ ...base, label }] })).getElementById('count');
-      expect(text?.textContent).toBe(countText(0, 1, { labelText: orderedLabel(label, 0) }));
+      expect(text?.textContent).toBe(countText(0, 1, { coveredText: orderedLabel(label, 0) }));
     }
   });
 
@@ -139,7 +139,7 @@ describe('見つける順番のランタイム（R2・R3・R5）', () => {
   });
 
   it('見つけた数の文は、次の物があるときだけ 2 行にする', () => {
-    expect(countText(1, 3, { labelText: '2. 展示室' })).toBe('見つけた 1 / 3\n次は 2. 展示室');
+    expect(countText(1, 3, { coveredText: '2. 展示室' })).toBe('見つけた 1 / 3\n次は 2. 展示室');
     expect(countText(3, 3, null)).toBe('見つけた 3 / 3');
   });
 

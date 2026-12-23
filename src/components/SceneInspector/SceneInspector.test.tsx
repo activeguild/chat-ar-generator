@@ -249,6 +249,29 @@ describe('SceneInspector', () => {
     expect(screen.getByText('見つけるゲームが OFF の間は、順番は付きません')).toBeInTheDocument();
   });
 
+  it('見つけるゲームが ON なら「見つけるまで名前を隠す」を選べ、体験での見え方を添える（find-game-hidden-names.md の R7）', async () => {
+    render(<Harness initial={gameConfig} start={section('features')} />);
+    const hide = screen.getByRole('checkbox', { name: '見つけるまで名前を隠す' });
+    const note = '体験では、ラベルが「？」（順番があれば番号だけ）になり、見つけると名前が出ます';
+    expect(hide).not.toBeChecked();
+    expect(screen.queryByText(note)).toBeNull();
+    await userEvent.click(hide);
+    expect(latest.features).toEqual({ ...gameConfig.features, hideNames: true });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    await userEvent.click(hide);
+    expect(latest.features).toEqual({ ...gameConfig.features, hideNames: false });
+  });
+
+  it('見つけるゲームが OFF なら名前を隠す欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', () => {
+    const { unmount } = render(<Harness start={section('features')} />);
+    expect(screen.queryByRole('checkbox', { name: '見つけるまで名前を隠す' })).toBeNull();
+    unmount();
+    const features = { ...editConfig.features, hideNames: true };
+    render(<Harness initial={{ ...editConfig, features }} start={section('features')} />);
+    expect(screen.getByRole('checkbox', { name: '見つけるまで名前を隠す' })).toBeChecked();
+    expect(screen.getByText('見つけるゲームが OFF の間は、名前は隠れません')).toBeInTheDocument();
+  });
+
   it('周りを回る。省略は「回さない」で、選ぶと orbit に入り、回さないに戻すと項目ごと消える', async () => {
     render(<Harness start={object(1)} />);
     const orbit = screen.getByRole('combobox', { name: '周りを回る' });
@@ -540,6 +563,7 @@ describe('SceneInspector', () => {
     ).toEqual([
       '見つけるゲーム',
       '決めた順番で見つける',
+      '見つけるまで名前を隠す',
       'クリアのメッセージを出す',
       '立体音響',
       '花火',

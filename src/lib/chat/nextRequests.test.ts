@@ -28,6 +28,7 @@ const full: Ar360Config = {
     ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
     completion: { type: 'message', heading: 'クリア', text: '' },
     tap: 'hearts',
+    hideNames: true,
   },
 };
 
@@ -115,6 +116,21 @@ describe('nextRequests（360 度）', () => {
     expect(labels({ ...full, objects: objects.slice(0, 2) })).toContain('番号の順に見つけてもらう');
     const off = { ...full, objects, features: { ...full.features, findGame: false } };
     expect(labels(off)).toEqual(['見つけるゲームにする', '色や雰囲気を変える']);
+  });
+
+  it('見つけるゲームが ON で名前を隠していなければ、隠す案を返す（ラベルのある物が無ければ出さない）', () => {
+    const shown = { ...full, features: { ...full.features, hideNames: false } };
+    expect(nextRequests(shown)).toEqual([
+      {
+        label: '見つけるまで名前を隠す',
+        text: '見つけるゲームで、見つけるまで物の名前を隠してください。',
+      },
+      expect.objectContaining({ label: '色や雰囲気を変える' }),
+    ]);
+    const unnamed = { ...shown, objects: shown.objects.map((o) => ({ ...o, label: '' })) };
+    expect(labels(unnamed)).toEqual(['色や雰囲気を変える']);
+    const off = { ...shown, features: { ...shown.features, findGame: false } };
+    expect(labels(off)).not.toContain('見つけるまで名前を隠す');
   });
 
   it('開始画面の部品が上限（12 個）なら、部品を足す案を出さない', () => {

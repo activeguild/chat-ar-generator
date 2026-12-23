@@ -24,6 +24,7 @@ const SECTION_NAMES: Record<string, Names> = {
   features: {
     findGame: '見つけるゲーム',
     findOrder: '見つけるゲーム',
+    hideNames: '見つけるゲーム',
     spatialAudio: '立体音響',
     fireworks: '花火',
     walking: '歩いて近づく',

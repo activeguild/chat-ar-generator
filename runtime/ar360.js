@@ -91,6 +91,15 @@ export function orderedLabel(label, index) {
   return label ? `${index + 1}. ${label}` : `${index + 1}`;
 }
 
+/**
+ * 見つけるまで出すラベル。名前を隠す（docs/specs/find-game-hidden-names.md）なら「？」、順番があれば番号だけ。
+ * labelText は見つけた後の名前（順番があれば番号つき）
+ */
+export function coveredLabel(labelText, index, { hidden, ordered }) {
+  if (!hidden) return labelText;
+  return ordered ? orderedLabel('', index) : '？';
+}
+
 /** 次に見つける物。全部見つけていれば null */
 export function nextInOrder(items) {
   return items.find((o) => !o.found) ?? null;
@@ -99,7 +108,7 @@ export function nextInOrder(items) {
 /** 見つけた数の表示。next は次に見つける物（順番が無い・全部見つけたなら null）。始めの表示は page.ts の firstCount */
 export function countText(found, total, next) {
   const count = `見つけた ${found} / ${total}`;
-  return next ? `${count}\n次は ${next.labelText}` : count;
+  return next ? `${count}\n次は ${next.coveredText}` : count;
 }
 
 // まだ順番の来ていない物を押したときの案内を出しておく長さ（ミリ秒）
@@ -357,6 +366,7 @@ export function startAr360(THREE, config) {
   const total = config.objects.filter((spec) => !isDecoy(spec)).length;
   // 編集画面では、はずれと順番の両方を選んだ（確定できない）設定も映す。順番は付けない
   const ordered = features.findGame && features.findOrder === true && !tapOnly;
+  const hidden = features.findGame && features.hideNames === true;
   // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
   const editor = config.editor ?? null;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
@@ -562,7 +572,8 @@ export function startAr360(THREE, config) {
       if (halo) holder.add(halo);
       const labelY = 0.5 + 0.5 * place.scale;
       const labelText = ordered ? orderedLabel(spec.label, i) : spec.label;
-      const label = labelText ? makeLabel(labelText) : null;
+      const coveredText = coveredLabel(labelText, i, { hidden, ordered });
+      const label = coveredText ? makeLabel(coveredText) : null;
       if (label) {
         label.position.y = labelY;
         holder.add(label);
@@ -585,6 +596,7 @@ export function startAr360(THREE, config) {
         halo,
         label,
         labelText,
+        coveredText,
         labelY,
         phase: motionPhase(motion, i, config.objects.length),
         motion: reduceMotion ? 'still' : motion,
@@ -1136,8 +1148,9 @@ export function startAr360(THREE, config) {
       const { index } = o.mesh.userData;
       indexOf.set(o.mesh, index);
       // はずれのあるゲームでは、読んで選んだラベルを押しても、その物を押したことにする（奥に隠れた物の答えにしない）。
-      // 押した後に付く ✓・× だけのラベルは、見えていた奥の物を押せなくするので入れない
-      if (tapOnly && !editor && o.labelText) indexOf.set(o.label, index);
+      // 押した後に付く ✓・× だけのラベルは、見えていた奥の物を押せなくするので入れない。始めから「？」が出ていた物は、
+      // 押した後も入れたままにする（外すと、続けて押した 2 回目が奥の物の答えになる）
+      if (tapOnly && !editor && o.coveredText) indexOf.set(o.label, index);
     }
     const touchable = [...indexOf.keys()];
     const cast = () =>
@@ -1281,7 +1294,7 @@ export function startAr360(THREE, config) {
   function showTurn(o) {
     if (!reduceMotion) o.missT = 0;
     missSound(o);
-    setOrderGuide(`先に「${nextItem().labelText}」を見つけてください。`);
+    setOrderGuide(`先に「${nextItem().coveredText}」を見つけてください。`);
     orderGuideTimer = setTimeout(() => setOrderGuide(''), ORDER_GUIDE_MS);
   }
   function burstFrom(o) {
@@ -1385,7 +1398,7 @@ export function startAr360(THREE, config) {
       o.missT = null;
       o.free = 1;
       o.body.position.set(0, 0, 0);
-      setLabel(o, o.labelText);
+      setLabel(o, o.coveredText);
       o.mat.emissiveIntensity = restEmissive(o.halo !== null);
       o.spin = 0;
       o.bounce = 0;
