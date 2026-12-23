@@ -97,6 +97,19 @@ describe('TOOLS', () => {
     expect(section).toContain('はずれのままにする物には毎回書く（省くと探す物に戻る）');
   });
 
+  it('360 度の進め方に、見つける順番の場面・決まり方・はずれと使えないことを含む（find-game-order.md の R11）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain(
+      'features.findOrder を true にすると、objects に書いた順にしか見つからない',
+    );
+    expect(section).toContain('会社の歩み・作り方の手順・見どころ巡り・謎解き');
+    expect(section).toContain('label には番号を書かない');
+    expect(section).toContain('はずれ（decoy）とは一緒に使えない');
+  });
+
   it('360 度・画像トラッキングの進め方に、魚と鳥の向きと自転の注意を含む', () => {
     // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
@@ -465,7 +478,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance・features.findOrder は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -866,6 +879,11 @@ describe('TOOLS', () => {
                   description:
                     '登場のしかた。体験が始まるとき、オブジェクトが正面に近い物から順に、この動きで現れる。pop（ふくらむ）/ drop（空から降ってきて一度弾む）/ rise（下から浮き上がる）/ spin（くるっと 1 回転しながら大きくなる）/ none（動きなし。最初から全部出す）。全部の物が同じ動きになる。一度も書いていなければ pop。省くと前の値が残る',
                 },
+                findOrder: {
+                  type: 'boolean',
+                  description:
+                    '見つけるゲームで、objects に書いた順にしか見つからないようにするか。true なら、ラベルの頭に 1 からの番号が自動で付き（label に番号を書かない）、次の番号の物だけが見つかる。はずれ（decoy）とは一緒に使えない。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
+                },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
             },
@@ -942,7 +960,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance・features.findOrder を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
