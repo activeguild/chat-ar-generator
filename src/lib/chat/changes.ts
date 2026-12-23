@@ -178,7 +178,10 @@ function partFields({ parts }: ImageTrackingConfig): Fields[] {
   });
 }
 
-/** 前（i 番目）と後（j 番目）の物・部品の組。differences は違う項目の数 */
+/** 置き方の項目。1 回動かすだけでいくつも変わるので、違いの数を比べるときは合わせて 1 つと数える */
+const POSE = new Set(['x', 'y', 'z', 'size', 'tilt', 'place', 'scale', 'rotation']);
+
+/** 前（i 番目）と後（j 番目）の物・部品の組。differences は違う項目の数（置き方は合わせて 1 つ） */
 type Pair = {
   i: number;
   j: number;
@@ -223,7 +226,7 @@ function pairUp(before: Fields[], after: Fields[]): Pair[] {
       to,
       moved: Number(!kept.has(`${i},${j}`)),
       otherType: Number(from.type !== to.type),
-      differences: differing(from, to).length,
+      differences: new Set(differing(from, to).map((key) => (POSE.has(key) ? 'pose' : key))).size,
     })),
   );
   candidates.sort(

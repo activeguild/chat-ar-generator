@@ -433,6 +433,34 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual([]);
   });
 
+  it('同じ種類の部品 2 つの置き場所を入れ替えたら、中身ではなく「場所」が変わったと出す', () => {
+    const [here, there] = [
+      { x: -0.5, y: 0.5, size: 0.5 },
+      { x: 0.5, y: -0.5, size: 0.8 },
+    ];
+    const text = (value: string, at: object) => ({
+      ...place,
+      type: 'text',
+      text: value,
+      color: '#FFFFFF',
+      ...at,
+    });
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    expect(
+      changeSummary(
+        parts(text('A', here), text('B', there)),
+        parts(text('A', there), text('B', here)),
+      ),
+    ).toEqual(['部品の場所（2 個）', '部品の大きさ（2 個）']);
+    // A を B のいた所へ、B を真ん中へ
+    expect(
+      changeSummary(
+        parts(text('A', here), text('B', there)),
+        parts(text('A', there), text('B', { x: 0, y: 0, size: 0.8 })),
+      ),
+    ).toEqual(['部品の場所（2 個）', '部品の大きさ（1 個）']);
+  });
+
   it('3D の形の傾きは、見た目に出ないので数えない', () => {
     const shape = { type: 'shape', shape: 'box', color: '#FFFFFF', spin: false, ...place };
     expect(changeSummary(withPart(shape), withPart({ ...shape, tilt: 90 }))).toEqual([]);
