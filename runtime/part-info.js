@@ -11,6 +11,11 @@ const MARK_PX = [26, 52];
 const SHAPE_OFFSET = 0.35;
 /** 続けて 2 回押したときの 2 回目を受けない長さ（ミリ秒） */
 const DOUBLE_TAP_MS = 400;
+/** 同じ面に重なっているとみなす距離の差。面に寝かせた物どうしは、どちらに先に当たるかが誤差で決まる */
+const SAME_PLANE = 1e-3;
+/** 透明度を読む画像の大きさの上限（px）と、押せないとみなす薄さ（0〜255） */
+const ALPHA_SIZE = 256;
+const ALPHA_MIN = 26;
 
 const clamp = (value, [min, max]) => Math.min(max, Math.max(min, value));
 
@@ -37,6 +42,16 @@ function markTexture(THREE) {
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+/** 画像の透明度の表。押した所が透明かを見るために使う */
+function alphaTable(image) {
+  const shrink = Math.min(1, ALPHA_SIZE / Math.max(image.width, image.height));
+  const width = Math.max(1, Math.round(image.width * shrink));
+  const height = Math.max(1, Math.round(image.height * shrink));
+  const g = element('canvas', { width, height }).getContext('2d');
+  g.drawImage(image, 0, 0, width, height);
+  return { width, height, data: g.getImageData(0, 0, width, height).data };
 }
 
 /**
@@ -152,33 +167,66 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
     mark.visible = true;
   }
 
+  const alphas = new WeakMap();
+  /** 画像の透明な所に当たったか。文字の板は、字のすき間も押せるように、板の全体を物とみなす */
+  function transparent({ object, uv }) {
+    const image = object.material?.map?.image;
+    if (!(image instanceof HTMLImageElement) || !uv) return false;
+    if (!alphas.has(image)) alphas.set(image, alphaTable(image));
+    const { width, height, data } = alphas.get(image);
+    const column = Math.min(width - 1, Math.floor(uv.x * width));
+    const row = Math.min(height - 1, Math.floor((1 - uv.y) * height));
+    return data[(row * width + column) * 4 + 3] < ALPHA_MIN;
+  }
+
+  /** 画面の (x, y) に印がある物。margin は印のまわりで当たりとみなす幅（px）。重なったら近いほう */
+  function markAt(x, y, margin) {
+    let nearest = null;
+    let best = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+      const distance = Math.hypot(item.x - x, item.y - y);
+      if (!item.mark.visible || distance > item.radius + margin || distance >= best) continue;
+      nearest = item.part;
+      best = distance;
+    }
+    return nearest;
+  }
+
+  /** 当たった物（three.js の物）の部品 */
+  function ownerOf(object, parts) {
+    for (let o = object; o; o = o.parent) {
+      const found = parts.find((part) => part.place.holder === o);
+      if (found) return found;
+    }
+    return null;
+  }
+
   return {
     add,
     open,
     close,
     /** 閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
     settling: () => performance.now() - closedAt < DOUBLE_TAP_MS,
-    /** 押した所に当てる、説明のある物の中身 */
-    targets: () => items.map((item) => item.part.place.body),
-    /** 当たった物（three.js の物）が入っている、説明のある物。無ければ null */
-    partOf(object) {
-      for (let o = object; o; o = o.parent) {
-        const found = items.find((item) => item.part.place.body === o);
-        if (found) return found.part;
+    markAt,
+    /**
+     * 押した所の、説明のある物。無ければ null（ボタンを押したときも null）。
+     * hits は全部品（parts）に当てた結果の手前からの並びで、isButton は押せるボタンに当たったものかを返す
+     */
+    pressed({ hits, parts, x, y, margin, isButton }) {
+      // 印はいつも手前に見えるので先に見る
+      const marked = markAt(x, y, 0);
+      if (marked) return marked;
+      const solid = [];
+      for (const hit of hits) {
+        const part = ownerOf(hit.object, parts);
+        // 画像全体に重ねた動画は、かざした画像と同じ地とみなす
+        if (part && !part.spec.fitImage && !transparent(hit)) solid.push({ hit, part });
       }
-      return null;
-    },
-    /** 画面の (x, y) に印がある物。margin は印のまわりで当たりとみなす幅（px）。重なったら近いほう */
-    markAt(x, y, margin) {
-      let nearest = null;
-      let best = Number.POSITIVE_INFINITY;
-      for (const item of items) {
-        const distance = Math.hypot(item.x - x, item.y - y);
-        if (!item.mark.visible || distance > item.radius + margin || distance >= best) continue;
-        nearest = item.part;
-        best = distance;
-      }
-      return nearest;
+      // 印のまわりのゆとりは、別の物を押したときには使わない
+      if (solid.length === 0) return markAt(x, y, margin);
+      const front = solid.filter(({ hit }) => hit.distance - solid[0].hit.distance <= SAME_PLANE);
+      if (front.some(({ hit }) => isButton(hit))) return null;
+      return front.find(({ part }) => part.spec.info)?.part ?? null;
     },
     /** 毎フレーム（描く前）に呼ぶ。time は秒 */
     update(time) {

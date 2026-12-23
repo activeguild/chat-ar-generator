@@ -1137,6 +1137,14 @@ void main() {
     for (let o = object; o; o = o.parent) if (!o.visible) return false;
     return true;
   }
+  /** 押せる板に当たった所のボタン。板のほかの所・押せない物は undefined */
+  function buttonAt({ object, uv }) {
+    const u = uv?.x ?? 0;
+    const v = 1 - (uv?.y ?? 0);
+    return object.userData.buttons?.find(
+      (b) => v >= b.top && v <= b.bottom && u >= (b.left ?? 0) && u <= (b.right ?? 1),
+    );
+  }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   // プレビューで回り込むドラッグを離したときにも click が来る。ドラッグだったらリンクを開かない
@@ -1147,7 +1155,12 @@ void main() {
       return;
     }
     // 編集画面では、押すのは部品を選ぶため（リンクを開かない）
-    if (partsEditor || !anchor.visible) return;
+    if (partsEditor) return;
+    // 見失っている間は、開いたままの説明を閉じるだけ
+    if (!anchor.visible) {
+      infos.close();
+      return;
+    }
     // 説明を閉じた直後は、続けて押した 2 回目とみなす
     if (infos.settling()) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -1156,21 +1169,20 @@ void main() {
     pointer.set((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
-    const hit = raycaster
-      .intersectObjects([...clickable, ...infos.targets()], true)
-      .find((h) => shownInScene(h.object));
-    const u = hit?.uv?.x ?? 0;
-    const v = 1 - (hit?.uv?.y ?? 0);
-    const buttons = hit?.object.userData.buttons;
-    const button = buttons
-      ? buttons.find(
-          (b) => v >= b.top && v <= b.bottom && u >= (b.left ?? 0) && u <= (b.right ?? 1),
-        )
-      : undefined;
-    // 印はいつも手前に見えるので先に見る。印のまわりのゆとりは、ボタンや別の物を押したときには使わない
-    const explained =
-      infos.markAt(x, y, 0) ??
-      (button ? null : (infos.partOf(hit?.object) ?? infos.markAt(x, y, INFO_TOUCH_MARGIN)));
+    const hitsOf = (objects) =>
+      raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
+    const [linkHit] = hitsOf(clickable);
+    const button = linkHit && buttonAt(linkHit);
+    const explained = parts.some((part) => part.spec.info)
+      ? infos.pressed({
+          hits: hitsOf(parts.map((part) => part.place.holder)),
+          parts,
+          x,
+          y,
+          margin: INFO_TOUCH_MARGIN,
+          isButton: buttonAt,
+        })
+      : null;
     // ボタン・説明のある物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
     if (explained) infos.open(explained);
     else if (button?.action) button.action();

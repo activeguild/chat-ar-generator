@@ -146,13 +146,111 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect(infos.markAt(x + 0.1 * PX, y, 22)).toBe(b.part);
   });
 
-  it('当たった物から、説明のある物を探す（R3）', () => {
-    const { infos, add } = scene();
-    const { part, mesh } = add({ info: APPLE });
-    expect(infos.targets()).toEqual([part.place.body]);
-    expect(infos.partOf(mesh)).toBe(part);
-    expect(infos.partOf(new THREE.Mesh())).toBeNull();
-    expect(infos.partOf(undefined)).toBeNull();
+  describe('押した所の説明のある物を決める（R3・R7）', () => {
+    /** 「＋」の印から離れた所（形の左下）を、正面から押す */
+    const FAR = [200 - 0.2 * PX, 400 + 0.2 * PX] as const;
+    const never = () => false;
+    type Hit = { object: unknown; distance: number; uv?: { x: number; y: number } };
+    /** 説明の無い部品 */
+    const plain = (spec: object = {}, material: object = {}) => {
+      const holder = new THREE.Group();
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+      holder.add(mesh);
+      return { part: { spec, place: { holder, body: holder } }, mesh };
+    };
+    const setup = () => {
+      const made = scene();
+      const apple = made.add({ info: APPLE });
+      const star = plain();
+      const video = plain({ type: 'video', fitImage: true });
+      const parts = [apple.part, star.part, video.part];
+      made.infos.update(0);
+      const press = (
+        hits: Hit[],
+        [x, y]: readonly [number, number] = FAR,
+        isButton: (hit: Hit) => boolean = never,
+      ) => made.infos.pressed({ hits, parts, x, y, margin: 22, isButton });
+      const off = 0.35 * 0.5 * PX;
+      const mark = [200 + off, 400 - off] as const;
+      const radius = (made.marks()[0].scale.x * PX) / 2;
+      const besideMark = [mark[0] + radius + 10, mark[1]] as const;
+      return { ...made, apple, star, video, press, mark, besideMark };
+    };
+
+    it('いちばん手前が説明のある物なら、それを選ぶ。何にも当たらなければ選ばない', () => {
+      const { apple, star, press } = setup();
+      const hit = { object: apple.mesh, distance: 1 };
+      expect(press([hit, { object: star.mesh, distance: 1.5 }])).toBe(apple.part);
+      expect(press([])).toBeNull();
+      expect(press([{ object: new THREE.Mesh(), distance: 1 }])).toBeNull();
+    });
+
+    it('手前に説明の無い物があれば、後ろの物も、印のまわりのゆとりも使わない', () => {
+      const { apple, star, press, mark, besideMark } = setup();
+      const front = { object: star.mesh, distance: 1 };
+      expect(press([front, { object: apple.mesh, distance: 1.5 }])).toBeNull();
+      expect(press([], besideMark)).toBe(apple.part);
+      expect(press([front], besideMark)).toBeNull();
+      // 印そのものは、いつも手前に見えている
+      expect(press([front], mark)).toBe(apple.part);
+    });
+
+    it('画像全体に重ねた動画は地とみなし、説明のある物を隠さない', () => {
+      const { apple, video, press, besideMark } = setup();
+      const back = { object: video.mesh, distance: 1 };
+      expect(press([back], besideMark)).toBe(apple.part);
+      expect(press([back, { object: apple.mesh, distance: 1.5 }])).toBe(apple.part);
+    });
+
+    it('同じ面に重なったときは、どちらに先に当たっても、ボタン・説明のある物の順に優先する', () => {
+      const { apple, star, press } = setup();
+      const board = { object: apple.mesh, distance: 1 };
+      const other = { object: star.mesh, distance: 1 + 1e-9 };
+      const isButton = (hit: Hit) => hit === other;
+      expect(press([board, other], FAR, isButton)).toBeNull();
+      expect(press([other, board])).toBe(apple.part);
+      // ボタンが後ろに離れていれば、手前の説明のある物
+      const behind = { object: star.mesh, distance: 1.01 };
+      expect(press([board, behind], FAR, (hit) => hit === behind)).toBe(apple.part);
+    });
+
+    it('画像の透明な所は、押した物に数えない', () => {
+      const { infos, add, marks } = scene();
+      const front = add({ info: APPLE }, false);
+      const back = add({ x: 5, info: PEAR }, false);
+      // 左半分だけが不透明な、4 × 2 の画像
+      const read = vi.fn(() => ({
+        data: new Uint8ClampedArray(
+          [0, 1].flatMap(() => [255, 255, 0, 0].flatMap((a) => [9, 9, 9, a])),
+        ),
+      }));
+      const draw = vi.fn();
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+        drawImage: draw,
+        getImageData: read,
+      } as never);
+      const image = Object.assign(new Image(), { width: 4, height: 2 });
+      front.mesh.material.map = new THREE.Texture(image);
+      infos.update(0);
+      expect(marks()).toHaveLength(2);
+      const press = (x: number) =>
+        infos.pressed({
+          hits: [
+            { object: front.mesh, distance: 1, uv: { x, y: 0.5 } },
+            { object: back.mesh, distance: 2, uv: { x: 0.5, y: 0.5 } },
+          ],
+          parts: [front.part, back.part],
+          x: FAR[0],
+          y: FAR[1],
+          margin: 22,
+          isButton: never,
+        });
+      expect(press(0.2)).toBe(front.part);
+      expect(press(0.8)).toBe(back.part);
+      expect(press(1)).toBe(back.part);
+      // 画素を読むのは、画像ごとに 1 度だけ
+      expect(read).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('押すと見出し・文・「閉じる」を出し、別の物で入れ替わる。文が空なら見出しだけ（R3）', () => {

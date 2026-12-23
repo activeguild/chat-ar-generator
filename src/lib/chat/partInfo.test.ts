@@ -104,4 +104,48 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     const next = [heart({ info: pear })];
     expect(keepPartInfo([heart({ info: apple })], next)).toEqual({ parts: next, notice: '' });
   });
+
+  it('左右を入れ替えても、説明は中身の同じ部品に付いていく', () => {
+    const a = (patch: object) => text({ text: 'A', ...patch });
+    const b = (patch: object) => text({ text: 'B', ...patch });
+    expect(
+      keepPartInfo(
+        [a({ x: -1, info: apple }), b({ x: 1, info: pear })],
+        [a({ x: 1 }), b({ x: -1 })],
+      ).parts,
+    ).toEqual([a({ x: 1, info: apple }), b({ x: -1, info: pear })]);
+    // 説明の無い部品と入れ替えても移らない
+    expect(
+      keepPartInfo([a({ x: -1, info: apple }), b({ x: 1 })], [a({ x: 1 }), b({ x: -1 })]).parts,
+    ).toEqual([a({ x: 1, info: apple }), b({ x: -1 })]);
+  });
+
+  it('中身と場所を同時に変えて決められないときも、外れた見出しを知らせる', () => {
+    const next = [text({ text: 'A2', x: 1 })];
+    expect(keepPartInfo([text({ x: -1, info: apple })], next)).toEqual({
+      parts: next,
+      notice: LOST('りんご'),
+    });
+  });
+
+  it('同じ説明の部品が 2 つあり、片方だけ書かれたときも、もう片方の説明を残す', () => {
+    const { parts, notice } = keepPartInfo(
+      [heart({ x: 0, info: apple }), heart({ x: 1, info: apple })],
+      [heart({ x: 0, info: apple }), heart({ x: 1 })],
+    );
+    expect(parts).toEqual([heart({ x: 0, info: apple }), heart({ x: 1, info: apple })]);
+    expect(notice).toBe(KEPT('りんご'));
+  });
+
+  it.each([
+    ['やめた', null, {}],
+    ['書き直した', pear, { info: pear }],
+  ])('説明を%sとき、同じ中身の部品がほかにあっても、外れたとは知らせない', (_, info, rest) => {
+    expect(
+      keepPartInfo(
+        [heart({ x: 0, info: apple }), heart({ x: 1 })],
+        [heart({ x: 0, info }), heart({ x: 1 })],
+      ),
+    ).toEqual({ parts: [heart({ x: 0, ...rest }), heart({ x: 1 })], notice: '' });
+  });
 });

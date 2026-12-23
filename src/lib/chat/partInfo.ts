@@ -2,7 +2,6 @@ import type { ImageTrackingPart } from '../imageTracking/config';
 
 type Explained = Extract<ImageTrackingPart, { type: 'shape' | 'image' | 'text' }>;
 type Info = NonNullable<Explained['info']>;
-type Kept = { part: Explained; info: Info };
 
 const canExplain = (part: ImageTrackingPart): part is Explained =>
   part.type === 'shape' || part.type === 'image' || part.type === 'text';
@@ -16,7 +15,37 @@ function contentOf(part: Explained): string {
 const samePlace = (a: Explained, b: Explained) => a.x === b.x && a.y === b.y && a.z === b.z;
 const sameContent = (a: Explained, b: Explained) => contentOf(a) === contentOf(b);
 const sameInfo = (a: Info, b: Info) => a.heading === b.heading && a.text === b.text;
-const headings = (list: Kept[]) => list.map(({ info }) => info.heading).join('・');
+const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
+
+/** 前の部品 → 同じとみなす後の部品。説明の無い部品も含めて組にし、説明が隣の部品へ移らないようにする */
+function pairParts(before: Explained[], after: Explained[]): Map<Explained, Explained> {
+  const pairs = new Map<Explained, Explained>();
+  const unpaired = () => {
+    const taken = new Set(pairs.values());
+    return [before.filter((part) => !pairs.has(part)), after.filter((part) => !taken.has(part))];
+  };
+  const pairBy = (same: (a: Explained, b: Explained) => boolean) => {
+    const [from = [], to = []] = unpaired();
+    for (const part of from) {
+      const index = to.findIndex((candidate) => same(part, candidate));
+      if (index !== -1) pairs.set(part, ...(to.splice(index, 1) as [Explained]));
+    }
+  };
+  pairBy((a, b) => sameContent(a, b) && samePlace(a, b));
+  // 中身が同じ残りは、数が変わっていなければ並びの順に組にする。変わっていたら、順番では決められない
+  const [from = [], to = []] = unpaired();
+  const count = (list: Explained[], part: Explained) =>
+    list.filter((other) => sameContent(other, part)).length;
+  pairBy((a, b) => sameContent(a, b) && count(from, a) === count(to, a));
+  pairBy((a, b) => a.type === b.type && samePlace(a, b));
+  return pairs;
+}
+
+/** 説明が書かれていない、組の相手も無い同じ種類の部品が残っているか（消したのではなく、決められなかった） */
+function hasOpenPart(part: Explained, after: Explained[], pairs: Map<Explained, Explained>) {
+  const taken = new Set(pairs.values());
+  return after.some((to) => to.type === part.type && to.info === undefined && !taken.has(to));
+}
 
 /**
  * Claude が parts[].info（part-tap-info.md）を省いた書き出しに、同じ部品の前の説明を残し、残した・外れたことを伝える文を返す。
@@ -28,47 +57,32 @@ export function keepPartInfo(
 ): { parts: ImageTrackingPart[]; notice: string } {
   const before = (previous ?? []).filter(canExplain);
   const after = next.filter(canExplain);
-  const written = after.flatMap((part) => (part.info ? [part.info] : []));
-  const waiting = before.flatMap((part) =>
-    // 書かれた説明と同じものは、その部品へ写したとみなす
-    part.info && !written.some((info) => sameInfo(info, part.info as Info))
-      ? [{ part, info: part.info }]
-      : [],
-  );
-  const given = new Map<ImageTrackingPart, Kept>();
-  const open = (part: Explained) => part.info === undefined && !given.has(part);
-  /** 並びの順で何番目の同じ部品か。数が変わっていたら、順番では決められない */
-  const inOrder = (a: Explained, b: Explained) => {
-    const [from, to] = [before, after].map((list) => list.filter((p) => sameContent(p, a)));
-    return from?.length === to?.length && from?.indexOf(a) === to?.indexOf(b);
-  };
-  const rules = [
-    (a: Explained, b: Explained) => sameContent(a, b) && samePlace(a, b),
-    (a: Explained, b: Explained) => a.type === b.type && samePlace(a, b),
-    (a: Explained, b: Explained) => sameContent(a, b) && inOrder(a, b),
-  ];
-  const kept = new Set<Kept>();
-  for (const rule of rules) {
-    for (const item of waiting) {
-      const found = kept.has(item)
-        ? undefined
-        : after.find((part) => open(part) && rule(item.part, part));
-      if (found === undefined) continue;
-      given.set(found, item);
-      kept.add(item);
-    }
+  const pairs = pairParts(before, after);
+  // 書かれた説明のうち、組の相手のものではないもの。別の部品へ写した説明を、外れたと数えないために使う
+  const elsewhere = after.flatMap((part) => {
+    const own = [...pairs].find(([, to]) => to === part)?.[0].info;
+    return part.info && !(own && sameInfo(own, part.info)) ? [part.info] : [];
+  });
+  const kept = new Map<ImageTrackingPart, Info>();
+  const lost: Info[] = [];
+  for (const part of before) {
+    const { info } = part;
+    const to = pairs.get(part);
+    // 組の相手に null や説明が書かれていれば、その部品の説明は片付いている
+    if (!info || (to && to.info !== undefined)) continue;
+    const copied = elsewhere.findIndex((written) => sameInfo(written, info));
+    if (copied !== -1) elsewhere.splice(copied, 1);
+    else if (to) kept.set(to, info);
+    else if (hasOpenPart(part, after, pairs)) lost.push(info);
   }
-  const lost = waiting.filter(
-    (item) => !kept.has(item) && after.some((p) => open(p) && sameContent(item.part, p)),
-  );
   const parts = next.map((part) => {
-    const info = given.get(part)?.info;
+    const info = kept.get(part);
     if (info !== undefined) return { ...part, info } as ImageTrackingPart;
     if (!canExplain(part) || part.info !== null) return part;
     const { info: _, ...rest } = part;
     return rest as ImageTrackingPart;
   });
-  const names = headings(waiting.filter((item) => kept.has(item)));
+  const names = headings([...kept.values()]);
   const notice =
     (names === ''
       ? ''
