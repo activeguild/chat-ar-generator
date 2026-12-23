@@ -25,6 +25,10 @@ function positions(object: { children: Drawn[] }): number[] {
   return [...(child.instanceMatrix ?? child.geometry.getAttribute('position')).array];
 }
 
+/** 画面の上が up を向く、見る人の向き */
+const facing = (up: unknown) =>
+  new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+
 const create = (type: string, reduceMotion: boolean, amount = 'few') => {
   stubCanvas();
   const ambient = createAmbient(THREE, { type, colors: ['#ffffff'], amount }, { reduceMotion });
@@ -250,12 +254,12 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     expect(shown()).toEqual(placed);
   });
 
-  it('上の向きを渡すと、その向きに頭を向ける。位置と動きは変えない（R7・決定 11）', () => {
+  it('見る人の向きを渡すと、画面の上に頭を向ける。位置と動きは変えない（R7・決定 11）', () => {
     const ambient = build('few');
     ambient.update(0.05, undefined);
     const before = lanterns(ambient);
     const up = new THREE.Vector3(0, 0.6, 0.8);
-    ambient.update(0, undefined, up);
+    ambient.update(0, undefined, facing(up));
     const m = positions(ambient.object);
     lanterns(ambient).forEach((l, i) => {
       expect(l.x).toBeCloseTo((before[i] as Lantern).x, 5);
@@ -277,9 +281,10 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
 
   it('視差効果を減らす設定でも、上の向きには合わせ続ける（位置は変えない。決定 11）', () => {
     const ambient = build('few', ['#ffffff'], true);
-    ambient.update(0.05, undefined, new THREE.Vector3(0, 1, 0));
+    ambient.update(0.05, undefined, facing(new THREE.Vector3(0, 1, 0)));
     const before = lanterns(ambient);
-    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined, new THREE.Vector3(0, 0, 1));
+    for (let i = 0; i < 20; i++)
+      ambient.update(0.05, undefined, facing(new THREE.Vector3(0, 0, 1)));
     const m = positions(ambient.object);
     lanterns(ambient).forEach((l, i) => {
       expect(l.y).toBeCloseTo((before[i] as Lantern).y, 5);
@@ -387,35 +392,77 @@ describe('蝶（docs/specs/ambient-butterfly.md）', () => {
       if (i % 20 !== 0) continue;
       for (const { at } of butterflies(ambient)) {
         expect(Math.hypot(at[0], at[2])).toBeGreaterThanOrEqual(2);
-        expect(Math.hypot(at[0], at[2])).toBeLessThan(13.5);
+        expect(Math.hypot(at[0], at[2])).toBeLessThan(13.4);
         expect(at[1]).toBeGreaterThan(-1.6);
         expect(at[1]).toBeLessThan(6.4);
       }
     }
   });
 
-  it('頭を進む向きに向けて飛び続け、位置が飛ばない（R3・R4）', () => {
-    const ambient = build('many');
-    ambient.update(0, undefined);
-    let before = butterflies(ambient);
-    for (let i = 0; i < 400; i++) {
-      ambient.update(0.02, undefined);
-      const after = butterflies(ambient);
-      after.forEach((b, k) => {
-        const from = before[k] as Butterfly;
-        const moved = [b.at[0] - from.at[0], b.at[2] - from.at[2]] as const;
-        const distance = Math.hypot(...moved);
-        // 毎秒 0.1〜1.5 m
-        expect(distance).toBeGreaterThan(0.002);
-        expect(distance).toBeLessThan(0.03);
-        // back は尾の向き。水平に見て、進む向きの逆を向く
-        const level = Math.hypot(b.back[0], b.back[2]);
-        expect((-b.back[0] * moved[0] - b.back[2] * moved[1]) / level / distance).toBeGreaterThan(
-          0.99,
-        );
-      });
-      before = after;
-    }
+  // 視点の向き（右・上・手前の軸の、X・Y 回りの角度）。360 度では渡さない
+  it.each<[string, [number, number] | null]>([
+    ['360 度', null],
+    ['画像を正面から', [0, 0]],
+    ['机の画像を斜め上から', [-0.9, 0]],
+    ['机の画像を真横から', [-0.9, Math.PI / 2]],
+    ['机の画像を後ろから', [-0.9, Math.PI]],
+    ['上下逆に見る', [Math.PI, 0]],
+  ])(
+    '%s: 頭を少し上げて進む向きに向け、急に曲がらず、位置が飛ばない（R3・R4・R7）',
+    (_name, view) => {
+      const seen =
+        view === null
+          ? undefined
+          : new THREE.Quaternion().setFromEuler(new THREE.Euler(view[0], view[1], 0, 'YXZ'));
+      const top = new THREE.Vector3(0, 1, 0);
+      if (seen) top.applyQuaternion(seen);
+      const up = top.toArray() as Vec;
+      /** 上の向きに垂直な面へ落とした、長さ 1 の向き */
+      const level = (v: Vec): Vec => {
+        const flat = v.map((n, k) => n - dot(v, up) * (up[k] as number)) as Vec;
+        const size = Math.hypot(...flat);
+        return flat.map((n) => n / size) as Vec;
+      };
+      const ambient = build('many');
+      ambient.update(0, undefined, seen);
+      let before = butterflies(ambient);
+      let headed: Vec[] = [];
+      for (let i = 0; i < 400; i++) {
+        ambient.update(0.02, undefined, seen);
+        const after = butterflies(ambient);
+        const heads = after.map((b, k) => {
+          const moved = b.at.map((n, c) => n - ((before[k] as Butterfly).at[c] as number)) as Vec;
+          // 毎秒 0.2〜1.2 m
+          expect(Math.hypot(...moved)).toBeGreaterThan(0.004);
+          expect(Math.hypot(...moved)).toBeLessThan(0.024);
+          const head = b.back.map((n) => -n) as Vec;
+          expect(dot(level(head), level(moved))).toBeGreaterThan(0.99);
+          expect(dot(head, up)).toBeCloseTo(Math.sin(0.6), 3);
+          return level(head);
+        });
+        // 1 秒に 150 度より速く向きを変えない
+        headed.forEach((h, k) => {
+          expect(dot(h, heads[k] as Vec)).toBeGreaterThan(Math.cos((3 * Math.PI) / 180));
+        });
+        headed = heads;
+        before = after;
+      }
+    },
+  );
+
+  it('見る人の向きが少し変わっただけでは、群れの向きと位置も少ししか変わらない（R7）', () => {
+    const ambient = build('few');
+    // 画面の上が、群れの真下を向く前後
+    const at = (tilt: number) =>
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, tilt));
+    ambient.update(1, undefined, at(-0.03));
+    const before = butterflies(ambient);
+    ambient.update(0, undefined, at(0.03));
+    butterflies(ambient).forEach((b, i) => {
+      const from = before[i] as Butterfly;
+      expect(dot(b.back, from.back)).toBeGreaterThan(Math.cos(0.07));
+      expect(Math.hypot(...b.at.map((n, c) => n - (from.at[c] as number)))).toBeLessThan(0.1);
+    });
   });
 
   it('左右の羽を同じだけ上げ下げし、滑るときは小さく動かす（R3・決定 5）', () => {
@@ -450,23 +497,21 @@ describe('蝶（docs/specs/ambient-butterfly.md）', () => {
     }
   });
 
-  it('上の向きを渡すと、背中をその向きの方へ向ける。視差効果を減らす設定でも合わせ続ける（R5・R7）', () => {
-    for (const reduceMotion of [false, true]) {
-      const ambient = build('few', ['#ffffff'], reduceMotion);
-      ambient.update(0.05, undefined);
-      const before = butterflies(ambient);
-      for (const up of [
-        [0, 1, 0],
-        [0, 0.6, 0.8],
-        [0, 0, 1],
-      ] as Vec[]) {
-        ambient.update(0, undefined, new THREE.Vector3(...up));
-        butterflies(ambient).forEach((b, i) => {
-          // 頭を上げた分（決定 6）だけ傾く
-          expect(dot(b.up, up)).toBeGreaterThan(0.7);
-          expect(b.at).toEqual((before[i] as Butterfly).at);
-        });
-      }
+  it('視差効果を減らす設定でも、背中は画面の上の方へ向け続ける（R5・R7）', () => {
+    const ambient = build('few', ['#ffffff'], true);
+    ambient.update(0.05, undefined);
+    for (const up of [
+      [0, 0.6, 0.8],
+      [0, -0.77, 0.64],
+      [1, 0, 0],
+    ] as Vec[]) {
+      const unit = new THREE.Vector3(...up).normalize();
+      ambient.update(0.05, undefined, facing(unit));
+      const placed = butterflies(ambient);
+      // 頭を上げた分（決定 6）だけ傾く
+      for (const b of placed) expect(dot(b.up, unit.toArray())).toBeCloseTo(Math.cos(0.6), 3);
+      ambient.update(0.05, undefined, facing(unit));
+      expect(butterflies(ambient)).toEqual(placed);
     }
   });
 

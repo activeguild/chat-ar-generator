@@ -73,7 +73,7 @@ const LANTERN_HALO = 0.95; // にじみの直径（m）
 // 蝶は、大きな輪に小さな輪を重ねた道を飛ぶ。小さな輪の速さ（半径 × 速さの倍率）を大きな輪より遅くして、
 // 止まる・急に向きを変える所を作らない。輪の外側でも体験する人の 2 m より近くに来ない所に置く
 const BUTTERFLY_LOOP = 0.9;
-const BUTTERFLY_WAVER = 0.25;
+const BUTTERFLY_WAVER = 0.15;
 const BUTTERFLY_WAVER_SPEED = -2.3;
 const BUTTERFLY_INNER = 3.2;
 const BUTTERFLY_BOTTOM = -1.2;
@@ -373,9 +373,9 @@ function createButterflies(THREE, palette, count, reduceMotion) {
     const color = palette[i % palette.length];
     mesh.setColorAt(i * 2, color);
     mesh.setColorAt(i * 2 + 1, color);
+    const { x, z } = randomSpot(BUTTERFLY_INNER);
     return {
-      ...randomSpot(BUTTERFLY_INNER),
-      y: between(BUTTERFLY_BOTTOM, BUTTERFLY_TOP),
+      home: new THREE.Vector3(x, between(BUTTERFLY_BOTTOM, BUTTERFLY_TOP), z),
       phase: Math.random() * Math.PI * 2,
       turn: between(0.5, 0.8) * (Math.random() < 0.5 ? -1 : 1), // 輪を回る速さと向き（rad/秒）
       beat: between(2.5, 3.5) * Math.PI * 2, // 羽ばたき（rad/秒）
@@ -386,7 +386,6 @@ function createButterflies(THREE, palette, count, reduceMotion) {
   group.frustumCulled = false;
   group.add(mesh);
 
-  const UP = new THREE.Vector3(0, 1, 0);
   const lean = new THREE.Quaternion();
   const heading = new THREE.Object3D();
   heading.rotation.order = 'YXZ';
@@ -403,21 +402,25 @@ function createButterflies(THREE, palette, count, reduceMotion) {
 
   return {
     object: group,
-    update(dt, center, up) {
+    update(dt, center, facing) {
       if (center) group.position.copy(center);
       const still = reduceMotion && placed;
-      if (still && !up) return;
+      if (still && !facing) return;
       time += still ? 0 : dt;
       placed = true;
-      lean.setFromUnitVectors(UP, up ?? UP);
+      if (facing) lean.copy(facing);
       flock.forEach((b, i) => {
         const loop = time * b.turn + b.phase;
         const waver = loop * BUTTERFLY_WAVER_SPEED;
-        wing.position.set(
-          b.x + Math.cos(loop) * BUTTERFLY_LOOP + Math.cos(waver) * BUTTERFLY_WAVER,
-          b.y + Math.sin(time * 1.3 + b.phase) * BUTTERFLY_BOB,
-          b.z + Math.sin(loop) * BUTTERFLY_LOOP + Math.sin(waver) * BUTTERFLY_WAVER,
-        );
+        // 飛ぶ道も体と一緒に傾ける（体だけを傾けると、頭が進む向きを向かず、横や後ろへ滑って見える）
+        wing.position
+          .set(
+            Math.cos(loop) * BUTTERFLY_LOOP + Math.cos(waver) * BUTTERFLY_WAVER,
+            Math.sin(time * 1.3 + b.phase) * BUTTERFLY_BOB,
+            Math.sin(loop) * BUTTERFLY_LOOP + Math.sin(waver) * BUTTERFLY_WAVER,
+          )
+          .applyQuaternion(lean)
+          .add(b.home);
         // 位置の式を時間で微分した、進む向き
         const side = BUTTERFLY_WAVER * BUTTERFLY_WAVER_SPEED;
         const vx = -(Math.sin(loop) * BUTTERFLY_LOOP + Math.sin(waver) * side) * b.turn;
@@ -445,8 +448,9 @@ function createButterflies(THREE, palette, count, reduceMotion) {
 
 /**
  * 周囲の演出を作る。type が none（または設定が無い）ときは null を返す。
- * 返したもの: object（シーンに足す）、update(dt, center, up)（毎フレーム呼ぶ。center は体験する人の位置。
- * up は立体のランタンの頭・蝶の背中を向ける向き（群の中の座標・長さ 1）で、省くと +Y）、dispose()
+ * 返したもの: object（シーンに足す）、update(dt, center, facing)（毎フレーム呼ぶ。center は体験する人の位置。
+ * facing は見る人の向き（カメラの右・上・手前を X・Y・Z にする、群の中の四元数）で、立体のランタンの頭と蝶の背中を
+ * 画面の上へ向けるのに使う。省くと +Y が上）、dispose()
  * reduceMotion が true（端末の「視差効果を減らす」）なら、粒は置くだけで動かさない
  */
 export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
@@ -599,19 +603,18 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
     const lean = new THREE.Quaternion();
-    const UP = new THREE.Vector3(0, 1, 0);
 
     return {
       object: group,
-      update(dt, center, up) {
+      update(dt, center, facing) {
         if (center) group.position.copy(center);
-        // 上の向きは見る人が動くと変わるので、動かさない設定でも合わせ続ける
+        // 見る人の向きは変わるので、動かさない設定でも合わせ続ける
         const still = reduceMotion && placed;
-        if (still && !up) return;
+        if (still && !facing) return;
         const passed = still ? 0 : dt;
         placed = true;
         time += passed;
-        lean.setFromUnitVectors(UP, up ?? UP);
+        if (facing) lean.copy(facing);
         for (let i = 0; i < count; i++) {
           const j = i * 3;
           home[j + 1] -= fall[i] * passed;
