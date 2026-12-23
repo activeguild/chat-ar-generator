@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isCovered, missShake, tangentInHolder, touchReach } from '../../../runtime/ar360.js';
+import {
+  insideLabel,
+  isCovered,
+  missShake,
+  tangentInHolder,
+  touchReach,
+} from '../../../runtime/ar360.js';
 
 describe('missShake（はずれを押したときの首振り）', () => {
   it('押した瞬間と 0.5 秒後は元の位置', () => {
