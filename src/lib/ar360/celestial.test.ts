@@ -45,7 +45,7 @@ describe('drawSunOrMoon（後ろの太陽・月。celestial-behind.md）', () =>
     expect(seen(draw('sun', azimuth).glows)).toBeCloseTo(320);
   });
 
-  it.each([180, 178, 182, 0])('%i 度でも、月の光と本体が欠けない', (azimuth) => {
+  it.each([180, 178, 182, 165, 195, 0])('%i 度でも、月の光と本体が欠けない', (azimuth) => {
     const { glows, discs } = draw('moon', azimuth);
     expect(seen(glows)).toBeCloseTo(220);
     expect(seen(discs)).toBeCloseTo(52);
