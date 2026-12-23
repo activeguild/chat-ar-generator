@@ -414,14 +414,18 @@ describe('runTurn', () => {
     record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
     const result = await runTurn(
       record,
-      { kind: 'answer', questionId: 'toolu_q', choices: ['navy'], text: '' },
+      { kind: 'answer', questionId: 'toolu_q', choices: ['navy'], text: 'ボタンは赤に' },
       d,
     );
     expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
-      '紺と金\\n（選んだ見本の色: 「紺と金」= #14213D・#FCA311。',
+      '紺と金 / ボタンは赤に\\n（選んだ見本の色: 「紺と金」= #14213D・#FCA311。',
     );
-    expect(result.timeline[0]).toMatchObject({ answer: '紺と金' });
-    expect(result.timeline[1]).toEqual({ kind: 'user', text: '紺と金' });
+    // 見本を選んだうえで書いた直しが、見本の色に負けないようにする
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '自由に書いた直しがあれば、そこだけは書かれたとおりにする',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: '紺と金 / ボタンは赤に' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '紺と金 / ボタンは赤に' });
   });
 
   it('まとめた質問への回答は、質問ごとの「見出し: 答え」の行で返す', async () => {

@@ -241,7 +241,7 @@ describe('sampleAnswerNote', () => {
 
   it('選んだ見本の色を、Claude にだけ伝える文にする', () => {
     expect(sampleAnswerNote(colored, ['navy'])).toBe(
-      '\n（選んだ見本の色: 「紺と金：落ち着いた」= #14213D・#FFFFFF・#FCA311。ユーザーはこの色を見て選んだので、この色で書き出す。色コードはユーザーに見せない）',
+      '\n（選んだ見本の色: 「紺と金：落ち着いた」= #14213D・#FFFFFF・#FCA311。ユーザーはこの色を見て選んだので、この色で書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。色コードはユーザーに見せない）',
     );
     expect(sampleAnswerNote(colored, ['navy', 'any', 'sakura'])).toContain(
       '「紺と金：落ち着いた」= #14213D・#FFFFFF・#FCA311、「さくら色」= #FFE4EC。',

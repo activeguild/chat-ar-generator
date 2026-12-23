@@ -190,7 +190,7 @@ describe('TOOLS', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('色の見本が付き'));
     expect(line).toContain('配色を 2〜4 個');
     expect(line).toContain('options の colors');
-    expect(line).toContain('questions は使わない');
+    expect(line).toContain('questions は使わず、multiple は false・allowText は true');
     expect(line).toContain('360 度・画像トラッキングのどちらでも');
     expect(line).toContain('合う色が 1 つに決まるときは、聞かずに書き出す');
     expect(line).toContain('色コードは書かない');

@@ -231,7 +231,7 @@ function colorNote(options: QuestionOption[], choices: string[]): string {
     return option?.colors === undefined ? [] : [`「${option.label}」= ${option.colors.join('・')}`];
   });
   if (picked.length === 0) return '';
-  return `\n（選んだ見本の色: ${picked.join('、')}。ユーザーはこの色を見て選んだので、この色で書き出す。色コードはユーザーに見せない）`;
+  return `\n（選んだ見本の色: ${picked.join('、')}。ユーザーはこの色を見て選んだので、この色で書き出す。自由に書いた直しがあれば、そこだけは書かれたとおりにする。色コードはユーザーに見せない）`;
 }
 
 function sceneNote(choices: string[]): string {
