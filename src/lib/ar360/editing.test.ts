@@ -303,6 +303,13 @@ describe('LP の部品', () => {
       type: 'overview',
       rows: [{ label: '項目', value: '内容' }],
     });
+    expect(newBlock('steps', uploads)).toEqual({
+      type: 'steps',
+      steps: [
+        { title: '手順', detail: '' },
+        { title: '手順', detail: '' },
+      ],
+    });
     const small = [...uploads, { file: 'image-2.png', width: 512, height: 512, bytes: 1000 }];
     // 画像とロゴは、LP の上限に収まる最新のアップロードで作る（無ければ作れない）
     expect(newBlock('image', small)).toEqual({
@@ -884,6 +891,14 @@ describe('setBlockText / setBlockItems', () => {
   it('よくある質問は、キャンバスからの書き換えの知らせでは変わらない（lp-faq.md の R4）', () => {
     const faq = { type: 'faq' as const, questions: [{ question: '有料？', answer: '無料です' }] };
     const base: Ar360Config = { ...config, lp: { ...config.lp, blocks: [faq] } };
+    expect(setBlockText(base, 0, 'x')).toBe(base);
+    expect(setBlockItems(base, 0, ['x'])).toBe(base);
+  });
+
+  it('流れは、キャンバスからの書き換えの知らせでは変わらない（lp-steps.md の R4）', () => {
+    const step = { title: '体験する', detail: '' };
+    const steps = { type: 'steps' as const, steps: [step, step] };
+    const base: Ar360Config = { ...config, lp: { ...config.lp, blocks: [steps] } };
     expect(setBlockText(base, 0, 'x')).toBe(base);
     expect(setBlockItems(base, 0, ['x'])).toBe(base);
   });

@@ -283,6 +283,61 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('流れ: 見出しと説明を直し、手順を足す・消す（lp-steps.md の R4）', async () => {
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          {
+            type: 'steps',
+            steps: [
+              { title: '体験する', detail: '' },
+              { title: '見せる', detail: '店頭で' },
+            ],
+          },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: 流れ' }));
+    const steps = () => (latest.lp.blocks[1] as { steps: object[] }).steps;
+    const add = () => group.getByRole('button', { name: '手順を足す' });
+    const remove = (n: number) => group.getByRole('button', { name: `${n} つ目の手順を消す` });
+    expect(remove(1)).toBeDisabled();
+    expect(remove(2)).toBeDisabled();
+
+    await userEvent.click(add());
+    expect(steps()[2]).toEqual({ title: '手順', detail: '' });
+    fireEvent.change(group.getByLabelText('見出し 3（20 文字まで）'), {
+      target: { value: '受け取る' },
+    });
+    fireEvent.change(group.getByLabelText('説明 3（100 文字まで。空でもよい）'), {
+      target: { value: '1 階\n受付' },
+    });
+    expect(steps()[2]).toEqual({ title: '受け取る', detail: '1 階\n受付' });
+
+    fireEvent.change(group.getByLabelText('見出し 1（20 文字まで）'), { target: { value: '' } });
+    expect(group.getByLabelText('見出し 1（20 文字まで）')).toHaveAccessibleDescription(
+      '1 文字以上にしてください',
+    );
+    expect(group.getByLabelText('見出し 2（20 文字まで）')).toHaveAccessibleDescription('');
+    fireEvent.change(group.getByLabelText('説明 1（100 文字まで。空でもよい）'), {
+      target: { value: 'あ'.repeat(101) },
+    });
+    expect(group.getByLabelText('説明 1（100 文字まで。空でもよい）')).toHaveAccessibleDescription(
+      '100 文字以下にしてください',
+    );
+
+    await userEvent.click(remove(1));
+    expect(steps()).toEqual([
+      { title: '見せる', detail: '店頭で' },
+      { title: '受け取る', detail: '1 階\n受付' },
+    ]);
+    for (let i = 0; i < 4; i++) await userEvent.click(add());
+    expect(steps()).toHaveLength(6);
+    expect(add()).toBeDisabled();
+  });
+
   it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
     render(
       <Harness

@@ -107,6 +107,20 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(overview(['二', 'い']), base)).toBeNull();
   });
 
+  it('流れは、手順ごと・見出しと説明ごとに別の欄。手順を足す・消すはまとめない（lp-steps.md の R4）', () => {
+    const steps = (...pairs: [string, string][]) =>
+      lp({
+        blocks: [
+          { type: 'steps', steps: pairs.map(([title, detail]) => ({ title, detail })) },
+          ...editConfig.lp.blocks,
+        ],
+      });
+    const base = steps(['一', ''], ['二', 'い']);
+    expect(changePlace(base, steps(['壱', ''], ['二', 'い']))).toBe('lp.blocks.0.steps.0.title');
+    expect(changePlace(base, steps(['一', ''], ['二', 'イ']))).toBe('lp.blocks.0.steps.1.detail');
+    expect(changePlace(base, steps(['一', ''], ['二', 'い'], ['三', '']))).toBeNull();
+  });
+
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
     const place = 'objects.1 の置き方';
     const moved = moveObject(editConfig, 1, 200, 2);
