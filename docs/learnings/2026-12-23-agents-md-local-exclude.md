@@ -3,6 +3,7 @@
 ## 起きたこと
 
 - 2026-12-23 開発サーバーで動きを確かめた後の `git add -A` で、また `AGENTS.md` がコミットに入り、コードレビューの重大な指摘になった（activeguild/chat-ar-generator の「全部見つけたら景色を変える」の PR）。関連: `2026-12-22-agents-md-git-add-all.md`・`2026-12-22-agents-md-from-agent-upgrade.md`
+- 2026-12-23 この学びがあったのに、サーバーを動かす前に流さず、また同じ混入が起きた（activeguild/chat-ar-generator の LP の開催概要の PR。push の前にレビューで見つけて外した）
 
 ## 原因
 
