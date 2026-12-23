@@ -34,6 +34,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-04T03:00:00.000Z',
         arType: 'ar360',
         published: true,
+        thumbnail: null,
       },
       {
         id: 'a',
@@ -41,6 +42,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-03T03:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
     ]);
     render(<ProjectList />);
@@ -66,6 +68,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-05T00:00:00.000Z',
         arType: 'ar360',
         published: true,
+        thumbnail: null,
       },
       {
         id: 'b',
@@ -73,6 +76,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-04T00:00:00.000Z',
         arType: 'imageTracking',
         published: true,
+        thumbnail: null,
       },
       {
         id: 'a',
@@ -80,6 +84,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-03T00:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
     ]);
     render(<ProjectList />);
@@ -103,6 +108,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-05T00:00:00.000Z',
         arType: 'ar360',
         published: true,
+        thumbnail: null,
       },
       {
         id: 'b',
@@ -110,6 +116,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-04T00:00:00.000Z',
         arType: 'ar360',
         published: true,
+        thumbnail: null,
       },
       {
         id: 'a',
@@ -117,6 +124,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-03T00:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
     ]);
     render(<ProjectList />);
@@ -132,6 +140,24 @@ describe('ProjectList', () => {
     expect(screen.getAllByRole('link', { name: /AR ページを開く$/ })).toHaveLength(2);
     const draft = screen.getAllByRole('listitem')[2] as HTMLElement;
     expect(within(draft).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('行ごとに見本の画像を出し、押すとチャット画面へ移る。読み上げと Tab では名前のリンクだけにする', async () => {
+    const row = { title: '海', updatedAt: '2026-12-05', arType: 'ar360', published: true } as const;
+    vi.mocked(fetchProjects).mockResolvedValue([
+      { ...row, id: 'a', thumbnail: '/scenes/beach-day.jpg' },
+      { ...row, id: 'b', title: null, arType: null, published: false, thumbnail: null },
+    ]);
+    render(<ProjectList />);
+    const [sea, draft] = (await screen.findAllByRole('listitem')) as [HTMLElement, HTMLElement];
+    const link = sea.querySelector('a') as HTMLElement;
+    expect(link).toHaveAttribute('href', '/projects/a');
+    expect(link).toHaveAttribute('aria-hidden', 'true');
+    expect(link).toHaveAttribute('tabindex', '-1');
+    expect(link.querySelector('img')?.src).toContain(encodeURIComponent('/scenes/beach-day.jpg'));
+    expect(within(sea).getAllByRole('link')[0]).toHaveTextContent('海');
+    expect(draft.querySelector('img')).toBeNull();
+    expect(draft.querySelector('a .thumbnail')).not.toBeNull();
   });
 
   describe('作りたいものを書いて始める', () => {
@@ -156,7 +182,14 @@ describe('ProjectList', () => {
 
     it('再描画の前に続けて押しても 1 件だけ作り、作成中はどのボタンも押せない', async () => {
       vi.mocked(fetchProjects).mockResolvedValue([
-        { id: 'c', title: '森', updatedAt: '2026-12-05', arType: 'ar360', published: true },
+        {
+          id: 'c',
+          title: '森',
+          updatedAt: '2026-12-05',
+          arType: 'ar360',
+          published: true,
+          thumbnail: null,
+        },
       ]);
       vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
       render(<ProjectList />);
@@ -194,6 +227,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-05T00:00:00.000Z',
         arType: 'ar360' as const,
         published: true,
+        thumbnail: null,
       },
       {
         id: 'b',
@@ -201,6 +235,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-04T00:00:00.000Z',
         arType: null,
         published: true,
+        thumbnail: null,
       },
       {
         id: 'a',
@@ -208,6 +243,7 @@ describe('ProjectList', () => {
         updatedAt: '2026-12-03T00:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
     ];
     beforeEach(() => {

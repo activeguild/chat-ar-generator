@@ -42,7 +42,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 
 ## 4. 寸法のトークン
 
-雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-xl`、角丸 `$radius-button` / `$radius-card`、マスコットのアイコン `$size-mascot`。
+雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-xl`、角丸 `$radius-button` / `$radius-card`、マスコットのアイコン `$size-mascot`、一覧の見本の画像 `$size-thumbnail-width` × `$size-thumbnail-height`。
 
 ## 5. レイアウト
 
@@ -53,7 +53,8 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | コンポーネント | 場所                          | 状態                                   |
 | -------------- | ----------------------------- | -------------------------------------- |
 | Button         | `src/components/Button/`      | 雛形。`primary`（塗り・`$color-primary`）/ `secondary`（塗り・`$color-black`）/ `outline`（枠線と文字が `$color-primary`・地は `$color-white`。塗りのボタンのとなりの、控えめな選択肢）の 3 種類 |
-| ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」。行ごとに AR の種類・書き出しの状態を小さな枠（`$font-size-sm`・枠線 `$color-gray-200`、書き出し済みは `$color-success`）で出し、書き出し済みには「AR ページを開く」（新しいタブ。`docs/specs/project-list-status.md`）と、リンクと同じ見た目のボタン「これを元に作る」（`$color-primary`・`$font-size-sm`・下線。`docs/specs/duplicate-project.md`）を出す |
+| ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」。行の左に見本の画像（ProjectThumbnail）、右に日時（モバイルは名前の列の下）を置く。行ごとに AR の種類・書き出しの状態を小さな枠（`$font-size-sm`・枠線 `$color-gray-200`、書き出し済みは `$color-success`）で出し、書き出し済みには「AR ページを開く」（新しいタブ。`docs/specs/project-list-status.md`）と、リンクと同じ見た目のボタン「これを元に作る」（`$color-primary`・`$font-size-sm`・下線。`docs/specs/duplicate-project.md`）を出す |
+| ProjectThumbnail | `src/components/ProjectThumbnail/` | 一覧の行の見本の画像（96×64・角丸 `$radius-button`・地は `$color-gray-200`）。360 度の背景は枠いっぱい、かざす画像は全体を入れる。画像が無い・読めないときは地だけ（`docs/specs/project-list-thumbnail.md`） |
 | IdeaForm       | `src/components/IdeaForm/`    | トップのいちばん上の「作りたいものを書いて始める」。見出し（ラベルを兼ねる・太字）・3 行の入力欄（枠線 `$color-gray-200`・幅いっぱい）・塗りのボタン「この内容で作る」。その下の「新しい AR を作る」は枠線のボタンにして、塗りのボタンを 1 つにする（`docs/specs/start-from-idea.md`） |
 | ExamplePicker  | `src/components/ExamplePicker/` | トップの「例から始める」。絵（8:5）・名前（太字）・使いみち（`$font-size-sm`・`$color-gray-600`）のカードを 3 列（モバイルは 2 列）で並べる。hover は背景 `$color-gray-100`・枠線 `$color-primary`。絵は `public/examples/`（`docs/specs/start-from-example.md`） |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる）。書き出し直した発言の下に、変わった所を `$font-size-sm`・`$color-gray-600` で、吹き出しの左端にそろえて出す（`docs/specs/chat-change-summary.md`） |

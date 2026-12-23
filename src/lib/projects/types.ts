@@ -135,4 +135,6 @@ export type ProjectView = ProjectData & {
 export type ProjectSummary = Pick<ProjectView, 'id' | 'title' | 'updatedAt'> & {
   arType: 'ar360' | 'imageTracking' | null;
   published: boolean;
+  /** 見本の画像の場所（設定がまだ無ければ null） */
+  thumbnail: string | null;
 };
