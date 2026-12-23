@@ -135,6 +135,24 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     ).toEqual([a({ x: 1, info: apple }), b({ x: -1 })]);
   });
 
+  it('色だけが違う同じ形は、入れ替えても・消して詰めても、説明は色の同じ部品に付いていく', () => {
+    const red = (patch: object) => heart({ color: '#FF0000', ...patch });
+    const blue = (patch: object) => heart({ color: '#0000FF', ...patch });
+    const before = [red({ x: -1, info: apple }), blue({ x: 1, info: pear })];
+    expect(keepPartInfo(before, [blue({ x: -1 }), red({ x: 1 })]).parts).toEqual([
+      blue({ x: -1, info: pear }),
+      red({ x: 1, info: apple }),
+    ]);
+    expect(keepPartInfo(before, [blue({ x: -1 })])).toEqual({
+      parts: [blue({ x: -1, info: pear })],
+      notice: KEPT('なし'),
+    });
+    // 色も場所も変えたときは、並びの順
+    expect(keepPartInfo([red({ x: 0, info: apple })], [blue({ x: 1 })]).parts).toEqual([
+      blue({ x: 1, info: apple }),
+    ]);
+  });
+
   it('中身と場所を同時に変えて決められないときも、外れた見出しを知らせる', () => {
     const next = [text({ text: 'A2', x: 1 })];
     expect(keepPartInfo([text({ x: -1, info: apple })], next)).toEqual({

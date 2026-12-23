@@ -6,7 +6,7 @@ type Info = NonNullable<Explained['info']>;
 const canExplain = (part: ImageTrackingPart): part is Explained =>
   part.type === 'shape' || part.type === 'image' || part.type === 'text';
 
-/** 同じ部品とみなす中身。色・大きさ・場所などは、直しても同じ部品 */
+/** 部品の中身。色・大きさ・場所などは、直しても同じ部品とみなせる */
 function contentOf(part: Explained): string {
   if (part.type === 'shape') return `shape ${part.shape}`;
   return part.type === 'text' ? `text ${part.text}` : `image ${part.file}`;
@@ -14,6 +14,8 @@ function contentOf(part: Explained): string {
 
 const samePlace = (a: Explained, b: Explained) => a.x === b.x && a.y === b.y && a.z === b.z;
 const sameContent = (a: Explained, b: Explained) => contentOf(a) === contentOf(b);
+const colorOf = (part: Explained) => (part.type === 'image' ? null : part.color);
+const sameLook = (a: Explained, b: Explained) => sameContent(a, b) && colorOf(a) === colorOf(b);
 const sameInfo = (a: Info, b: Info) => a.heading === b.heading && a.text === b.text;
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 
@@ -31,12 +33,18 @@ function pairParts(before: Explained[], after: Explained[]): Map<Explained, Expl
       if (index !== -1) pairs.set(part, ...(to.splice(index, 1) as [Explained]));
     }
   };
+  /** 残りのうち同じものどうしを、数が変わっていなければ並びの順に組にする。変わっていたら、順番では決められない */
+  const pairInOrder = (same: (a: Explained, b: Explained) => boolean) => {
+    const [from = [], to = []] = unpaired();
+    const count = (list: Explained[], part: Explained) =>
+      list.filter((other) => same(other, part)).length;
+    pairBy((a, b) => same(a, b) && count(from, a) === count(to, a));
+  };
+  // 色分けしたピンのように、色だけが違う同じ形があるので、色まで同じものを先に見る
+  pairBy((a, b) => sameLook(a, b) && samePlace(a, b));
+  pairInOrder(sameLook);
   pairBy((a, b) => sameContent(a, b) && samePlace(a, b));
-  // 中身が同じ残りは、数が変わっていなければ並びの順に組にする。変わっていたら、順番では決められない
-  const [from = [], to = []] = unpaired();
-  const count = (list: Explained[], part: Explained) =>
-    list.filter((other) => sameContent(other, part)).length;
-  pairBy((a, b) => sameContent(a, b) && count(from, a) === count(to, a));
+  pairInOrder(sameContent);
   pairBy((a, b) => a.type === b.type && samePlace(a, b));
   return pairs;
 }
