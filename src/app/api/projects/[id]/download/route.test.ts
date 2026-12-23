@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../../../../test/editConfig';
 import { makeService } from '../../../../../../test/projectServiceFixture';
+import { renderArPage } from '../../../../../lib/ar/page';
 import type { Ar360Config } from '../../../../../lib/ar360/config';
 import { arReadme } from '../../../../../lib/server/arReadme';
 
@@ -151,7 +152,8 @@ describe('POST /api/projects/<ID>/download（カードを付ける）', () => {
     POST(new Request('http://localhost:3000/api/projects/x/download', { method: 'POST', body }), {
       params: Promise.resolve({ id }),
     });
-  const PAGE = '<html><head></head><body></body></html>';
+  const config = { ...editConfig, title: '星空の宝さがし', description: '公園で探そう' };
+  const PAGE = renderArPage(config);
   const READ = `
 import sys, zipfile, json
 with zipfile.ZipFile(sys.argv[1]) as z:
@@ -181,7 +183,6 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 
   it('画像と、head にカードの情報を足した index.html を入れる。書き出したフォルダと GET は変えない', async () => {
     const { id, out } = await publish();
-    const config = { ...editConfig, title: '星空の宝さがし', description: '公園で探そう' };
     markPublished(config);
     const response = await post(id);
     expect(response.status).toBe(200);
@@ -208,12 +209,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     expect(plain['index.html']?.toString()).toBe(PAGE);
   });
 
-  it('設定を読めないときは、タイトルを「AR」にして説明を書かない', async () => {
+  it('AR ページが保存した設定と違う（返答の途中でサーバーが止まった）・設定が無いなら 409', async () => {
     const { id } = await publish();
-    markPublished();
-    const html = (await unzip(await post(id)))['index.html']?.toString('utf8');
-    expect(html).toContain('<meta property="og:title" content="AR">');
-    expect(html).not.toContain('og:description');
+    for (const saved of [{ ...config, title: '前のタイトル' }, undefined]) {
+      markPublished(saved);
+      const response = await post(id);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: 'AR ページと保存した設定が食い違っています。設定をもう一度書き出してください',
+      });
+      vi.restoreAllMocks();
+    }
   });
 
   it('形の違う本文・読めない本文は 400', async () => {

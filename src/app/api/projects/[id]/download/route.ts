@@ -1,6 +1,11 @@
 import type { ArConfig } from '../../../../../lib/ar/config';
 import { parseShareCardRequest, type ShareCardInput } from '../../../../../lib/projects/requests';
-import { addShareTags, CARD_NAME, cardUrls } from '../../../../../lib/publish/shareTags';
+import {
+  addShareTags,
+  CARD_NAME,
+  cardUrls,
+  matchesPage,
+} from '../../../../../lib/publish/shareTags';
 import { arReadme, README_NAME } from '../../../../../lib/server/arReadme';
 import { readPublishedFolder } from '../../../../../lib/server/arZip';
 import { errorResponse } from '../../../../../lib/server/http';
@@ -15,6 +20,7 @@ const DOWNLOAD_MESSAGES = {
   busy: 'AR ページを書き出している途中です。少し待ってからもう一度ダウンロードしてください',
   waiting: '返答を待っている間は、カードを付けられません。返答が届いてから、もう一度お試しください',
   stale: 'AR が作り直されました。このページを開き直して、カードを作り直してください',
+  mismatch: 'AR ページと保存した設定が食い違っています。設定をもう一度書き出してください',
 } as const;
 
 type Params = { params: Promise<{ id: string }> };
@@ -29,17 +35,16 @@ function zipResponse(files: ZipEntry[], name: string): Response {
   });
 }
 
-/** カードを付けるときだけ、index.html に情報を足し、画像を加える。書き出したフォルダは変えない */
-function withCard(files: ZipEntry[], config: ArConfig | null, card: ShareCardInput): ZipEntry[] {
-  const text = { title: config?.title ?? 'AR', description: config?.description ?? '' };
-  return [
-    ...files.map((file) =>
-      file.name === 'index.html'
-        ? { ...file, data: Buffer.from(addShareTags(file.data.toString('utf8'), card.url, text)) }
-        : file,
-    ),
-    { name: CARD_NAME, data: card.image },
-  ];
+/** index.html にカードの情報を足し、画像を加える。書き出したフォルダは変えない。設定と違う内容のページなら null */
+function withCard(files: ZipEntry[], config: ArConfig, card: ShareCardInput): ZipEntry[] | null {
+  const pages = files.map((file) => {
+    if (file.name !== 'index.html') return file;
+    const html = file.data.toString('utf8');
+    if (!matchesPage(html, config)) return null;
+    return { ...file, data: Buffer.from(addShareTags(html, card.url, config)) };
+  });
+  if (pages.includes(null)) return null;
+  return [...(pages as ZipEntry[]), { name: CARD_NAME, data: card.image }];
 }
 
 async function download(id: string, card?: ShareCardInput): Promise<Response> {
@@ -66,8 +71,10 @@ async function download(id: string, card?: ShareCardInput): Promise<Response> {
     return errorResponse(409, DOWNLOAD_MESSAGES.stale);
   }
   const { config } = latest.value;
+  const files = config === null ? null : withCard(folder.files, config, card);
+  if (files === null) return errorResponse(409, DOWNLOAD_MESSAGES.mismatch);
   const readme = { name: README_NAME, data: arReadme(config, cardUrls(card.url).page) };
-  return zipResponse([...withCard(folder.files, config, card), readme], `ar-${id}-card.zip`);
+  return zipResponse([...files, readme], `ar-${id}-card.zip`);
 }
 
 /** 書き出した AR ページのフォルダを、置き方の説明を足して ZIP で返す（自分のサーバーやホスティングに置けるように） */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { renderArPage } from '../ar/page';
-import { addShareTags, cardUrls } from './shareTags';
+import { addShareTags, cardUrls, matchesPage } from './shareTags';
 
 const IMAGE = 'https://example.com/ar/share-card.png';
 const HTML = '<!doctype html><html><head><title>x</title></head><body></head></body></html>';
@@ -28,6 +28,25 @@ describe('cardUrls', () => {
       page: 'https://example.com/',
       image: 'https://example.com/share-card.png',
     });
+  });
+});
+
+describe('matchesPage', () => {
+  it.each([
+    ['360 度', editConfig],
+    ['画像トラッキング', itConfig],
+  ])('%s: 同じ設定のページだけを通し、タイトル・説明・ボタンの色が違えば断る', (_, base) => {
+    const config = { ...base, title: '星と"月"', description: 'A&B' };
+    const html = renderArPage(config);
+    expect(matchesPage(html, config)).toBe(true);
+    for (const changed of [
+      { title: '宝探し' },
+      { description: '' },
+      { lp: { ...base.lp, buttonColor: '#010203' } },
+      { lp: { ...base.lp, buttonTextColor: '#010203' } },
+    ]) {
+      expect(matchesPage(html, { ...config, ...changed })).toBe(false);
+    }
   });
 });
 
