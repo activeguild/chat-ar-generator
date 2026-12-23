@@ -1139,30 +1139,21 @@ describe('runTurn', () => {
     expect(result.config).toBeNull();
   });
 
-  it('自動生成の背景はアップロードがあってもそのまま書き出す', async () => {
+  it('用意した景色の背景はアップロードがあってもそのまま書き出す', async () => {
     const publish = vi.fn(async () => {});
-    const procedural = {
+    const scenery = {
       ...config,
-      background: {
-        type: 'procedural',
-        sky: { top: '#000000', middle: '#111111', horizon: '#222222' },
-        stars: 0,
-        celestial: 'none',
-        celestialAzimuth: 0,
-        mountains: { far: '#333333', near: '#444444' },
-        ground: '#555555',
-        gridLine: '#666666',
-      },
+      background: { type: 'scene', scene: 'magic-forest' },
     };
     const { deps: d } = deps(
-      [message([tool('c', 'set_ar_config', procedural)], 'tool_use'), message([text('はい')])],
+      [message([tool('c', 'set_ar_config', scenery)], 'tool_use'), message([text('はい')])],
       publish,
     );
     const base = project({
       uploads: [{ file: 'image-1.png', width: 2, height: 1, bytes: 1_000_000 }],
     });
     await runTurn(base, { kind: 'start' }, d);
-    expect(publish).toHaveBeenCalledWith(procedural);
+    expect(publish).toHaveBeenCalledWith(scenery);
   });
 
   it('書き出しの失敗もエラーとして返す', async () => {

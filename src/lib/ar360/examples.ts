@@ -52,16 +52,7 @@ export const EXAMPLES: Example[] = [
       preset: 'treasureHunt',
       title: '夜空の星さがし',
       description: 'まわりの夜空に隠れた 5 つの星を探す AR です',
-      background: {
-        type: 'procedural',
-        sky: { top: '#070B2A', middle: '#1B2A6B', horizon: '#5B4B9A' },
-        stars: 500,
-        celestial: 'moon',
-        celestialAzimuth: 40,
-        mountains: { far: '#2B2F66', near: '#171A3F' },
-        ground: '#10132E',
-        gridLine: '#2C3270',
-      },
+      background: { type: 'scene', scene: 'starry-sky' },
       objects: [
         {
           shape: 'star',
@@ -144,17 +135,7 @@ export const EXAMPLES: Example[] = [
       preset: 'celebration',
       title: '開店のお祝い',
       description: '風船と紙吹雪でお祝いする AR です',
-      background: {
-        type: 'procedural',
-        sky: { top: '#3E8EE0', middle: '#8CC8F5', horizon: '#FFF0D6' },
-        stars: 0,
-        celestial: 'rainbow',
-        celestialAzimuth: 0,
-        mountains: { far: '#A9CDE8', near: '#7DB58A' },
-        ground: '#A6D28C',
-        gridLine: '#C4E3AE',
-        clouds: { amount: 'normal', color: '#FFFFFF' },
-      },
+      background: { type: 'scene', scene: 'party-hall' },
       objects: [
         {
           shape: 'gift',
@@ -192,7 +173,7 @@ export const EXAMPLES: Example[] = [
           { type: 'heading', text: '開店しました！', size: 'large' },
           {
             type: 'text',
-            text: '風船と紙吹雪で、一緒にお祝いしてください。空をタップすると花火も上がります。',
+            text: '風船と紙吹雪で、一緒にお祝いしてください。上の方をタップすると花火も上がります。',
           },
           { type: 'spacer', size: 'small' },
           { type: 'button', text: 'お祝いを見る' },
@@ -213,16 +194,7 @@ export const EXAMPLES: Example[] = [
       preset: 'showcase',
       title: '空飛ぶ水族館',
       description: 'まわりを魚が泳ぐ AR です',
-      background: {
-        type: 'procedural',
-        sky: { top: '#0A4F8F', middle: '#1787B8', horizon: '#7FE0DC' },
-        stars: 0,
-        celestial: 'none',
-        celestialAzimuth: 0,
-        mountains: { far: '#1F7FA0', near: '#125A7C' },
-        ground: '#D9C79A',
-        gridLine: '#E8DBB8',
-      },
+      background: { type: 'scene', scene: 'underwater-reef' },
       objects: [
         {
           shape: 'fish',
@@ -339,18 +311,7 @@ export const EXAMPLES: Example[] = [
       preset: 'skyFireworks',
       title: '港の花火大会',
       description: '空をタップして花火を上げる AR です',
-      background: {
-        type: 'procedural',
-        sky: { top: '#050817', middle: '#101B4D', horizon: '#3A2F6B' },
-        stars: 350,
-        celestial: 'moon',
-        celestialAzimuth: 320,
-        mountains: { far: '#1B1F45', near: '#0D1029' },
-        ground: '#0B0E22',
-        gridLine: '#1C2148',
-        water: { type: 'sea', color: '#0B1B3D', waveColor: '#2C4A86' },
-        skyline: { type: 'city', color: '#141A38', windowColor: '#FFD88A' },
-      },
+      background: { type: 'scene', scene: 'harbor-night' },
       objects: [
         {
           shape: 'star',
@@ -406,16 +367,7 @@ export const EXAMPLES: Example[] = [
       preset: 'seasonal',
       title: '雪のクリスマス',
       description: '雪の中でツリーと写真を撮れる AR です',
-      background: {
-        type: 'procedural',
-        sky: { top: '#0E1B45', middle: '#34508C', horizon: '#B9C8E8' },
-        stars: 200,
-        celestial: 'moon',
-        celestialAzimuth: 60,
-        mountains: { far: '#8FA3CC', near: '#5F78A8' },
-        ground: '#E8EEF8',
-        gridLine: '#D5DFF0',
-      },
+      background: { type: 'scene', scene: 'snow-forest-dusk' },
       objects: [
         {
           shape: 'christmasTree',
@@ -464,16 +416,7 @@ export const EXAMPLES: Example[] = [
       preset: 'showcase',
       title: 'わたしたちの歩み',
       description: 'これまでの節目を、見回しながらたどる AR です',
-      background: {
-        type: 'procedural',
-        sky: { top: '#2C3E73', middle: '#E08A6D', horizon: '#FFD9A0' },
-        stars: 0,
-        celestial: 'sun',
-        celestialAzimuth: 330,
-        mountains: { far: '#A8708A', near: '#5E4A73' },
-        ground: '#4B3F63',
-        gridLine: '#6D5C8A',
-      },
+      background: { type: 'scene', scene: 'museum-hall' },
       objects: [
         { shape: 'sphere', color: '#FFD84D', label: 'はじまり' },
         { shape: 'heart', color: '#FF5C8A', label: '最初の仲間' },

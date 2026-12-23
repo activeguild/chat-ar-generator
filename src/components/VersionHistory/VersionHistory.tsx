@@ -41,7 +41,7 @@ export function VersionHistory({
       {restoring && <p className={styles.note}>戻しています…</p>}
       {reason}
       <ol className={styles.list}>
-        {versions.map(({ version, savedAt, label }) => (
+        {versions.map(({ version, savedAt, label, note }) => (
           <li key={version} className={styles.item}>
             <div className={styles.text}>
               <p className={styles.version}>
@@ -51,6 +51,9 @@ export function VersionHistory({
                 </time>
               </p>
               <p className={styles.label}>{label}</p>
+              {note !== undefined && version !== current && (
+                <p className={styles.note}>戻すと変わる所: {note}</p>
+              )}
             </div>
             {version === current ? (
               <span className={styles.current}>いまの内容</span>

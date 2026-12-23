@@ -23,11 +23,12 @@
 | 仕様書 | 機能 | 状態 |
 | ------ | ---- | ---- |
 | [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出・撮影ボタン・クリアのメッセージ・雲と虹を含む） | 確定 |
+| [scene-background.md](./scene-background.md) | ヒアリングの答えに合う 360 度画像（用意した景色）を選んで、背景にする（360 度） | 確定 |
 | [start-from-example.md](./start-from-example.md) | 用途別の例を選んで、動く AR ができた状態から作り始める（360 度） | 確定 |
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
 | [editor-palette.md](./editor-palette.md) | 3D の編集画面（360 度）で、配色を選んで物の色をまとめて変える | 確定 |
-| [editor-sky-set.md](./editor-sky-set.md) | 3D の編集画面（360 度）で、空のセットを選んで自動生成の背景の雰囲気をまとめて変える | 確定 |
+| [editor-sky-set.md](./editor-sky-set.md) | 3D の編集画面（360 度）で、空のセットを選んで自動生成の背景の雰囲気をまとめて変える | 廃止 |
 | [editor-lp-theme.md](./editor-lp-theme.md) | LP の編集画面で、見た目のセットを選んで雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [ambient-lantern.md](./ambient-lantern.md) | 周囲の演出に、空へ昇るランタンを足す（360 度・画像トラッキング） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
@@ -50,10 +51,10 @@
 | [cake-shape.md](./cake-shape.md) | オブジェクトの形に、ケーキを足す（360 度・画像トラッキング） | 確定 |
 | [ar360-entrance-style.md](./ar360-entrance-style.md) | 360 度のオブジェクトの登場のしかた（降ってくる・浮き上がるなど）を選べるようにする | 確定 |
 | [ar360-tap-burst.md](./ar360-tap-burst.md) | 360 度のオブジェクトを押したときに、紙吹雪やハートを弾けさせる | 確定 |
-| [sea-background.md](./sea-background.md) | 自動生成の背景の地面を、海にする | 確定 |
-| [city-background.md](./city-background.md) | 自動生成の背景の山並みを、街並みにする | 確定 |
+| [sea-background.md](./sea-background.md) | 自動生成の背景の地面を、海にする | 廃止 |
+| [city-background.md](./city-background.md) | 自動生成の背景の山並みを、街並みにする | 廃止 |
 | [ar-keep-screen-awake.md](./ar-keep-screen-awake.md) | AR の体験中は、スマホの画面を暗くしない・ロックしない（360 度・画像トラッキング） | 確定 |
-| [ar360-camera-retry.md](./ar360-camera-retry.md) | 360 度の体験で、カメラを断った後にもう一度カメラを試せるようにする | 確定 |
+| [ar360-camera-retry.md](./ar360-camera-retry.md) | 360 度の体験で、カメラを断った後にもう一度カメラを試せるようにする | 廃止 |
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [find-game-replay.md](./find-game-replay.md) | 見つけるゲームを、ページを開き直さずにもう一度遊べるようにする | 確定 |
 | [find-game-decoy.md](./find-game-decoy.md) | 見つけるゲームに、はずれの物を混ぜる（360 度） | 確定 |

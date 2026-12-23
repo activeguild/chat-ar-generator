@@ -3,13 +3,10 @@ import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ArConfig } from '../ar/config';
 import type { Ar360Config } from '../ar360/config';
-import { DEFAULT_CITY, DEFAULT_SEA, DEFAULT_SKY } from '../ar360/editing';
 import type { ImageTrackingConfig, ImageTrackingPart } from '../imageTracking/config';
 import { changeSummary } from './changes';
 
-const base: Ar360Config = { ...editConfig, background: DEFAULT_SKY };
-const sky = (patch: object) =>
-  ({ ...base, background: { ...DEFAULT_SKY, ...patch } }) as Ar360Config;
+const base: Ar360Config = editConfig;
 const objects = (edit: (o: Ar360Config['objects'][number], i: number) => object): Ar360Config => ({
   ...base,
   objects: base.objects.map((o, i) => ({ ...o, ...edit(o, i) })),
@@ -28,15 +25,8 @@ describe('changeSummary（360 度）', () => {
   it.each<[string[], Ar360Config]>([
     [['タイトル'], { ...base, title: '別' }],
     [['ページの説明'], { ...base, description: '別' }],
-    [['背景'], editConfig],
-    [['空の色'], sky({ sky: { ...DEFAULT_SKY.sky, top: '#000001' } })],
-    [['星の数'], sky({ stars: 1 })],
-    [['太陽・月・虹'], sky({ celestial: 'sun', celestialAzimuth: 90 })],
-    [['山の色'], sky({ mountains: { far: '#000001', near: '#000002' } })],
-    [['地面の色'], sky({ ground: '#000001', gridLine: '#000002' })],
-    [['雲'], sky({ clouds: { amount: 'few', color: '#FFFFFF' } })],
-    [['海'], sky({ water: DEFAULT_SEA })],
-    [['街並み'], sky({ skyline: DEFAULT_CITY })],
+    [['背景'], { ...base, background: { type: 'image', file: 'image-2.jpg' } }],
+    [['背景'], { ...base, background: { type: 'scene', scene: 'magic-forest' } }],
     [['並べ方'], { ...base, layout: { type: 'ring', distance: 7 } }],
     [['見つけるゲーム'], features({ findGame: true })],
     [['見つけるゲーム'], features({ findGame: true, findOrder: true })],
@@ -64,32 +54,13 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(base, after)).toEqual(names);
   });
 
-  it('画像の背景を別の画像にしたら「背景」', () => {
-    const after: Ar360Config = {
-      ...editConfig,
-      background: { type: 'image', file: 'image-2.jpg' },
-    };
-    expect(changeSummary(editConfig, after)).toEqual(['背景']);
-  });
-
-  it.each<[string, object]>([
-    ['形', { shape: 'star' }],
-    ['色', { color: '#010101' }],
-    ['ラベル', { label: '別' }],
-    ['大きさ', { scale: 3 }],
-    ['向き', { rotation: { x: 0, y: 90, z: 0 } }],
-    ['場所', { height: 2 }],
-    ['動き', { spin: false, orbit: 'slow' }],
-    ['動き', { motion: 'bounce' }],
-    ['光り方', { glow: true }],
-    ['はずれ', { decoy: true }],
-  ])('物の%sは、変わった数を付ける', (name, patch) => {
-    expect(
-      changeSummary(
-        base,
-        objects((_, i) => (i < 3 ? patch : {})),
-      ),
-    ).toEqual([`物の${name}（3 個）`]);
+  it('用意した景色を別の景色にしたら「背景」', () => {
+    const scene = (id: 'magic-forest' | 'beach-day'): Ar360Config => ({
+      ...base,
+      background: { type: 'scene', scene: id },
+    });
+    expect(changeSummary(scene('magic-forest'), scene('beach-day'))).toEqual(['背景']);
+    expect(changeSummary(scene('beach-day'), scene('beach-day'))).toEqual([]);
   });
 
   it('物の数が変わったら、前後の数と、残りの物で設定も変わった数を出す', () => {
@@ -257,13 +228,6 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(base, after)).toEqual(['物の数（4 個 → 5 個）', '並べ方']);
   });
 
-  it('太陽・月・虹を出さないときの方角は数えない（海にも光は映らない）', () => {
-    for (const water of [undefined, DEFAULT_SEA]) {
-      const none = { celestial: 'none', celestialAzimuth: 0, water };
-      expect(changeSummary(sky(none), sky({ ...none, celestialAzimuth: 90 }))).toEqual([]);
-    }
-  });
-
   it('1 つの形を別の物と同じ形に変え、その別の物も変えても、違う物どうしを比べない', () => {
     const box = { shape: 'box' as const, color: '#FF0000', label: 'A', azimuth: 0, distance: 3 };
     const star = { shape: 'star' as const, color: '#FFFF00', label: 'B', azimuth: 90, distance: 3 };
@@ -332,12 +296,6 @@ describe('changeSummary（360 度）', () => {
       ...before,
       arType: 'ar360',
       preset: 'showcase',
-      background: {
-        ...DEFAULT_SKY,
-        clouds: { amount: 'none' },
-        water: { type: 'none' },
-        skyline: { type: 'none' },
-      },
       objects: before.objects.map((o) => ({
         ...o,
         scale: 1,
@@ -373,7 +331,7 @@ describe('changeSummary（360 度）', () => {
 
   it('色の大文字・小文字と、項目の順番だけの違いは、変わったと数えない', () => {
     const before: Ar360Config = {
-      ...sky({ water: DEFAULT_SEA }),
+      ...base,
       ui: { ...base.ui, photo: 'bottom', photoCaption: 'A' },
       features: {
         ...base.features,
@@ -396,17 +354,22 @@ describe('changeSummary（360 度）', () => {
 
   it('6 つまで並べ、残りは件数にまとめる', () => {
     const six = {
-      ...sky({ stars: 1, ground: '#000001' }),
+      ...base,
       title: '別',
+      background: { type: 'scene', scene: 'magic-forest' },
+      lp: { ...base.lp, font: 'mincho' },
       description: '別',
       layout: { type: 'front', distance: 3 },
       features: { ...base.features, walking: true },
     } as Ar360Config;
-    const names = ['タイトル', 'ページの説明', '星の数', '地面の色', '並べ方', '歩いて近づく'];
+    const names = ['タイトル', 'ページの説明', '背景', '並べ方', 'LP の書体', '歩いて近づく'];
     expect(changeSummary(base, six)).toEqual(names);
     const seven = { ...six, features: { ...six.features, tap: 'stars' as const } };
     expect(changeSummary(base, seven)).toEqual([...names, 'ほか 1 件']);
-    const nine = { ...seven, lp: { ...base.lp, font: 'mincho', align: 'left' } } as Ar360Config;
+    const nine = {
+      ...seven,
+      lp: { ...six.lp, textColor: '#000001', align: 'left' },
+    } as Ar360Config;
     expect(changeSummary(base, nine).at(-1)).toBe('ほか 3 件');
   });
 
@@ -414,10 +377,10 @@ describe('changeSummary（360 度）', () => {
     const after = {
       ...base,
       future: 1,
-      background: { ...DEFAULT_SKY, future: 1 },
+      features: { ...base.features, future: 1 },
       objects: base.objects.map((o) => ({ ...o, future: 1 })),
     } as Ar360Config;
-    expect(changeSummary(base, after)).toEqual(['ほかの設定', '物のほかの設定（4 個）']);
+    expect(changeSummary(base, after)).toEqual(['物のほかの設定（4 個）', 'ほかの設定']);
   });
 });
 

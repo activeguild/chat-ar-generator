@@ -15,25 +15,12 @@ const TOP_NAMES: Names = {
   title: 'タイトル',
   description: 'ページの説明',
   target: 'かざす画像',
+  background: '背景',
   layout: '並べ方',
   ui: '体験中の UI',
 };
 
 const SECTION_NAMES: Record<string, Names> = {
-  background: {
-    type: '背景',
-    sky: '空の色',
-    stars: '星の数',
-    celestial: '太陽・月・虹',
-    celestialAzimuth: '太陽・月・虹',
-    mountains: '山の色',
-    ground: '地面の色',
-    gridLine: '地面の色',
-    clouds: '雲',
-    water: '海',
-    skyline: '街並み',
-    file: '背景',
-  },
   features: {
     findGame: '見つけるゲーム',
     findOrder: '見つけるゲーム',
@@ -102,7 +89,7 @@ const PART_NAMES: Names = {
 };
 
 /** 色の項目の名前。文に「#facade」と書いたものを、色と取り違えないように名前で見分ける */
-const COLOR_KEY = /color|^(top|middle|horizon|far|near|ground|gridLine|from|to)$/i;
+const COLOR_KEY = /color|^(from|to)$/i;
 
 /** 見た目が同じ書き方をそろえる。色の大文字・小文字は区別しない */
 function plain(value: unknown, key = ''): unknown {
@@ -112,11 +99,6 @@ function plain(value: unknown, key = ''): unknown {
   return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, plain(item, name)]));
 }
 
-/** 太陽・月・虹を出さなければ、方角は見た目に出ない */
-function plainBackground({ celestialAzimuth, ...rest }: Fields): Fields {
-  return rest.celestial === 'none' ? rest : { ...rest, celestialAzimuth };
-}
-
 function plainConfig(config: ArConfig): Fields {
   const fields = plain(withoutImplicitNone(config)) as Fields;
   // 画像トラッキングの演出は「なし」もオブジェクトで書く
@@ -124,7 +106,6 @@ function plainConfig(config: ArConfig): Fields {
   return {
     ...fields,
     features: tap?.type === 'none' ? features : { ...features, tap },
-    ...('background' in fields && { background: plainBackground(fields.background as Fields) }),
   };
 }
 
@@ -442,10 +423,7 @@ function itemChanges(
 }
 
 function sectionChanges(names: Names, before: Fields, after: Fields): string[] {
-  const keys = differing(before, after);
-  // 背景の種類（自動生成と画像）が違えば持つ項目も違うので、「背景」だけを出す
-  const shown = keys.includes('type') ? ['type'] : keys;
-  return shown.map((key) => names[key] ?? OTHER);
+  return differing(before, after).map((key) => names[key] ?? OTHER);
 }
 
 /**

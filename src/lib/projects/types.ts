@@ -103,7 +103,13 @@ export type ProjectData = {
 };
 
 /** 書き出した内容の一覧の 1 行。label はきっかけになった発言（分からなければ AR のタイトル） */
-export type VersionSummary = { version: number; savedAt: string; label: string };
+export type VersionSummary = {
+  version: number;
+  savedAt: string;
+  label: string;
+  /** 前の作りで書き出した版なら、書き出し直すと変わること（頼んでいないのに変わるので、先に見せる） */
+  note?: string;
+};
 
 /** 画面に返すプロジェクト。保存した内容に、サーバーがその時点の状態から決める項目を足したもの */
 export type ProjectView = ProjectData & {

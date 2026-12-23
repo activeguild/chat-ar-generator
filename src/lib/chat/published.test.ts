@@ -48,9 +48,9 @@ describe('markPublished', () => {
     ];
     const updated = { kind: 'assistant', text: 'プレビューを更新しました', published: true };
     expect(markPublished(timeline, 1)).toStrictEqual([...timeline, updated]);
-    expect(markPublished(timeline, 1, ['空の色'])).toStrictEqual([
+    expect(markPublished(timeline, 1, ['背景'])).toStrictEqual([
       ...timeline,
-      { ...updated, changes: ['空の色'] },
+      { ...updated, changes: ['背景'] },
     ]);
   });
 
@@ -65,8 +65,8 @@ describe('markPublished', () => {
 
   it('変わった所があれば、印と一緒に残す（返答・質問とも。空も「変わっていない」として残す）', () => {
     const answer: TimelineItem[] = [{ kind: 'assistant', text: 'できました' }];
-    expect(markPublished(answer, 0, ['空の色'])).toEqual([
-      { kind: 'assistant', text: 'できました', published: true, changes: ['空の色'] },
+    expect(markPublished(answer, 0, ['背景'])).toEqual([
+      { kind: 'assistant', text: 'できました', published: true, changes: ['背景'] },
     ]);
     expect(markPublished([{ kind: 'question', question, answer: null }], 0, [])).toEqual([
       { kind: 'question', question, answer: null, published: true, changes: [] },
@@ -91,6 +91,18 @@ describe('publishedChanges', () => {
     const before = { config: editConfig, needsRetry: false, timeline: [] };
     expect(publishedChanges(before, after)).toEqual(['タイトル']);
     expect(publishedChanges(before, structuredClone(editConfig))).toEqual([]);
+  });
+
+  it('前の版の背景が、色で描く背景から近い景色に置き換わっていたら、「背景」も変わったと返す', () => {
+    const config = { ...editConfig, background: { type: 'scene', scene: 'beach-day' } } as const;
+    const version = { version: 1, savedAt: '2026-12-23T00:00:00.000Z', label: '', config };
+    const replaced = { ...version, sceneReplaced: true } as const;
+    const before = { config, needsRetry: false, timeline: [] };
+    expect(publishedChanges({ ...before, versions: [replaced] }, config)).toEqual(['背景']);
+    // 置き換えた後に書き出した版があれば、その版と比べる
+    expect(
+      publishedChanges({ ...before, versions: [replaced, { ...version, version: 2 }] }, config),
+    ).toEqual([]);
   });
 
   it('初めての書き出しと、前の回が途中で終わっていたとき（比べる元が分からない）は無し', () => {

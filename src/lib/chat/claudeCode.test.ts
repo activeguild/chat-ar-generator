@@ -603,6 +603,32 @@ describe('runClaudeCodeTurn', () => {
     expect(input.safeParse(withPhoto('left')).success).toBe(false);
   });
 
+  it('色で描く背景を置き換えたプロジェクトでは、その写しを受け取り、いまの背景を伝えて断る（scene-background.md の R4）', async () => {
+    const scene = { ...config, background: { type: 'scene', scene: 'beach-day' } } as const;
+    const painted = { ...config, background: { type: 'procedural', sky: { middle: '#000000' } } };
+    const version = { version: 1, savedAt: '', label: '', config: scene };
+    const accepts = async (versions: ProjectRecord['versions']) => {
+      let text = '';
+      const { sdk, calls } = fakeSdk(async function* (context) {
+        text = (await context.callTool('set_ar_config', painted)).text;
+        yield* reply(success);
+      });
+      const record = project({ config: scene, publishedVersion: 1, versions });
+      await runClaudeCodeTurn(record, { kind: 'start' }, deps(sdk));
+      const tool = calls[0]?.options.mcpServers.ar.tools.find((t) => t.name === 'set_ar_config');
+      const input = z.object(tool?.shape as Record<string, z.ZodTypeAny>);
+      expect(input.safeParse(scene).success).toBe(true);
+      return { text, accepted: input.safeParse(painted) };
+    };
+    const old = await accepts([{ ...version, sceneReplaced: true }]);
+    // 中身を落とさずに渡る
+    expect(old.accepted).toMatchObject({ success: true, data: { background: painted.background } });
+    expect(old.text).toContain(
+      'いまの背景は {"type":"scene","scene":"beach-day"} に替わっています',
+    );
+    expect((await accepts([version])).accepted.success).toBe(false);
+  });
+
   it('set_ar_config の道具の形は写真の文字（ui.photoCaption）を受け付ける', async () => {
     const { sdk, calls } = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));

@@ -567,6 +567,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
   const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
+  // 前の作りで書き出した AR は、書き出し直すまで、何が変わるかを出しておく
+  const upgrade = project.versions.find((v) => v.version === publishedVersion)?.note;
   // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
   const editorShown = editing !== null && !editHidden;
   return (
@@ -644,6 +646,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 >
                   再送
                 </Button>
+              )}
+              {upgrade !== undefined && (
+                <p className={styles.upgrade}>
+                  この AR は前の作りです。次に書き出すと、次のように変わります。{upgrade}
+                </p>
               )}
               {requestsShown && <NextRequests requests={requests} onPick={pickRequest} />}
               <form className={styles.composer} onSubmit={onSubmit}>

@@ -1,5 +1,6 @@
 import { type Ar360Config, hasDecoys, hasFindOrder, type Lp, type LpBlock } from './config';
 import { placeObjects } from './layout';
+import { panoramaFile } from './scenes';
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -25,7 +26,7 @@ function targetCount({ features, objects }: Ar360Config): number {
 
 function howToText(config: Ar360Config): string {
   const { features } = config;
-  const parts = ['カメラと傾きセンサーの許可を求められたら「許可」を選んでください。'];
+  const parts = ['傾きセンサーの許可を求められたら「許可」を選んでください。'];
   if (features.findGame) {
     if (hasFindOrder(config)) parts.push('番号の順に見つけていきます。');
     // 照準を出さなくても、見つめる判定は画面の中央で働く
@@ -49,6 +50,9 @@ function howToText(config: Ar360Config): string {
       : 'パソコンや、センサーが使えない環境ではドラッグ（または←・→・↑・↓キー）で見回せます。',
     '360度画像の背景では、ピンチやマウスのホイールで拡大できます。',
   );
+  if (config.ui.viewToggle !== 'none') {
+    parts.push('「カメラ」を押すと、カメラに映る実際の景色に切り替わります。');
+  }
   return parts.join('');
 }
 
@@ -63,11 +67,8 @@ function firstCount(config: Ar360Config): string {
 type Ui = Ar360Config['ui'];
 type Slot = 'top' | 'bottom';
 
-// センサー・カメラが使えないときの案内（R14）と、カメラをもう一度試すボタン（docs/specs/ar360-camera-retry.md）
-const GUIDE = [
-  '<div class="note" id="note" role="status"></div>',
-  '<button id="camRetry" type="button" hidden>カメラをもう一度試す</button>',
-];
+// センサー・カメラが使えないとき（R14）と、景色を読み込んでいる間の案内
+const GUIDE = '<div class="note" id="note" role="status"></div>';
 
 // 上・下それぞれの中での並び順（設定では場所だけを選ぶ）
 function uiParts(config: Ar360Config, slot: Slot): string[] {
@@ -77,7 +78,7 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
     [ui.counter, `<div class="count" id="count">${firstCount(config)}</div>`],
     [
       ui.viewToggle,
-      '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="true">カメラ</button><button id="mPano" type="button" aria-pressed="false">360度画像</button></div>',
+      '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="false">カメラ</button><button id="mPano" type="button" aria-pressed="true">360度画像</button></div>',
     ],
     [ui.sound, '<button id="snd" type="button" aria-pressed="true">音あり</button>'],
     [ui.recenter, '<button id="reset" type="button">中央に戻って正面をそろえる</button>'],
@@ -272,10 +273,8 @@ export function renderAr360Page(config: Ar360Config, editor?: PageEditor): strin
   const { features } = config;
   const indent = (lines: string[]) => lines.map((l) => `  ${l}\n`).join('');
   const placements = placeObjects(config.objects, config.layout);
-  const runtimeConfig =
-    editor === undefined
-      ? { ...config, placements }
-      : { ...config, placements, editor: editorState(editor) };
+  const page = { ...config, placements, panorama: panoramaFile(config.background) };
+  const runtimeConfig = editor === undefined ? page : { ...page, editor: editorState(editor) };
   const { base, code } = pageSources(editor);
 
   return `<!DOCTYPE html>
@@ -295,7 +294,7 @@ ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
 <div class="hud hud-top">
 ${indent(uiParts(config, 'top'))}</div>
 <div class="hud hud-bottom">
-${indent([...GUIDE, ...uiParts(config, 'bottom')])}</div>
+${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
 
 <div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>

@@ -1,4 +1,5 @@
 import type { ArConfig } from '../ar/config';
+import type { ProjectRecord } from '../projects/store';
 import type { ProjectData, TimelineItem } from '../projects/types';
 import { changeSummary } from './changes';
 
@@ -33,11 +34,15 @@ export function markPublished(
  * 「変わっていない」と誤って伝えるので、比べない（needsRetry は、サーバーが途中で止まった回）
  */
 export function publishedChanges(
-  before: Pick<ProjectData, 'config' | 'needsRetry' | 'timeline'>,
+  before: Pick<ProjectData, 'config' | 'needsRetry' | 'timeline'> &
+    Partial<Pick<ProjectRecord, 'versions'>>,
   after: ArConfig | null,
 ): string[] | undefined {
   if (before.config === null || after === null || before.needsRetry) return undefined;
   const told = before.timeline.findLastIndex((item) => 'published' in item);
   if (before.timeline.slice(told + 1).some((item) => item.kind === 'error')) return undefined;
-  return changeSummary(before.config, after);
+  // 色で描く背景を近い景色に置き換えて読み込んだ版は、設定が同じでも、書き出し直すと背景が替わる
+  const isReplaced = before.versions?.at(-1)?.sceneReplaced === true;
+  const shown = isReplaced ? { ...before.config, background: null } : before.config;
+  return changeSummary(shown as ArConfig, after);
 }

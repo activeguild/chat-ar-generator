@@ -208,6 +208,30 @@ describe('setConfig（set_ar_config）', () => {
   });
 });
 
+describe('setConfig（set_ar_config で選んだ景色。scene-background.md の R3）', () => {
+  const { arType: _a, ...input } = editConfig;
+  const withScene = (scene: string) => ({ ...input, background: { type: 'scene', scene } });
+  const set = (record: ReturnType<typeof projectRecord>, value: unknown) =>
+    setConfig(record, SET_AR_CONFIG, value, async () => {});
+  const NOTICE =
+    '背景は用意した景色の「桜並木」です。この名前で、どの景色にしたかをユーザーに伝えてください。ユーザーの話した場面とぴったり同じでなければ、ぴったりの景色が無いので近い景色にしたことと、自分の 360 度画像も使えることを必ず伝えてください。';
+
+  it('最初の書き出しと、景色・背景の種類を変えたときに、伝えることを返す', async () => {
+    const record = projectRecord({ uploads: editUploads });
+    expect((await set(record, withScene('sakura-day'))).text).toContain(NOTICE);
+    expect((await set(record, withScene('beach-day'))).text).toContain('景色の「昼の海辺」です');
+    expect((await set(record, input)).text).not.toContain('用意した景色');
+    expect((await set(record, withScene('sakura-day'))).text).toContain(NOTICE);
+  });
+
+  it('景色を変えない書き出しでは、繰り返し返さない', async () => {
+    const record = projectRecord({ uploads: editUploads });
+    await set(record, withScene('sakura-day'));
+    const again = await set(record, { ...withScene('sakura-day'), title: '別の題名' });
+    expect(again).toMatchObject({ ok: true, text: expect.not.stringContaining('用意した景色') });
+  });
+});
+
 describe('configError', () => {
   it('問題が無ければ null', () => {
     expect(configError(editConfig, projectRecord({ uploads: editUploads }))).toBeNull();
