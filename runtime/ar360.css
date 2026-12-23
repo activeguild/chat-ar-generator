@@ -542,6 +542,7 @@ body.pano video {
 .lp-faq summary::after {
   content: "＋";
   flex: none;
+  margin-left: auto;
   font-weight: 400;
 }
 .lp-faq details[open] summary::after {

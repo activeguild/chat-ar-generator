@@ -88,7 +88,10 @@ export function startLpEditor(editor) {
   document.body.append(grip);
   function placeGrip() {
     const r = part.getBoundingClientRect();
-    grip.style.top = `${r.top + r.height / 2}px`;
+    // 画面より高い部品（答えを全部開いたよくある質問など）でもつかめるよう、見えている範囲の中央に置く
+    const top = Math.max(r.top, 0);
+    const bottom = Math.min(r.bottom, window.innerHeight);
+    grip.style.top = `${top < bottom ? (top + bottom) / 2 : r.top + r.height / 2}px`;
     // 部品が左端まで広がっているときは、画面の外に切れないよう左端に寄せる（部品に少し重なる）
     grip.style.left = `${Math.max(2, r.left - 36)}px`;
   }
