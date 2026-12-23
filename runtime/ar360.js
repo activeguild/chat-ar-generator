@@ -150,8 +150,12 @@ export function restingPose(motion, seconds, phase) {
   return pose;
 }
 
-/** 画面の中央から、点 a と点 b を結ぶ通り道までの、いちばん短い離れ具合 */
+/**
+ * 画面の中央から、点 a と点 b（投影した位置）を結ぶ通り道までの、いちばん短い離れ具合。
+ * カメラの後ろ（z が 1 以上）の点は画面での位置が裏返り、結んだ線が中央を通ることがあるので、離れきっているとみなす
+ */
 export function offTravel(a, b) {
+  if (a.z >= 1 || b.z >= 1) return Infinity;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const length = dx * dx + dy * dy;
@@ -2016,8 +2020,6 @@ export function startAr360(THREE, config) {
     for (const o of items) {
       // 回る物は、何もしなくても照準を通り過ぎるので、見つめる判定の相手にしない（押して見つける）
       if (o.orbitSpeed || !o.holder.visible) continue;
-      v.setFromMatrixPosition(o.mesh.matrixWorld).project(camera);
-      if (v.z >= 1) continue;
       const d = gazeOffset(o);
       if (d < bd) {
         bd = d;

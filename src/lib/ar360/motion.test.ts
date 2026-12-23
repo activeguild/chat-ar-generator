@@ -69,8 +69,8 @@ describe('restingPose（揺れ方。ar360-object-motion.md の R2）', () => {
 });
 
 describe('offTravel（照準から、弾む物の通り道までの離れ具合）', () => {
-  const low = { x: 0.1, y: -0.4 };
-  const high = { x: 0.1, y: 0.2 };
+  const low = { x: 0.1, y: -0.4, z: 0.9 };
+  const high = { x: 0.1, y: 0.2, z: 0.9 };
 
   it('通り道の横なら、上下のどこでも横の離れだけになる', () => {
     expect(offTravel(low, high)).toBeCloseTo(0.1, 10);
@@ -78,11 +78,21 @@ describe('offTravel（照準から、弾む物の通り道までの離れ具合�
   });
 
   it('通り道より上・下なら、近いほうの端までの離れになる', () => {
-    expect(offTravel({ x: 0, y: 0.3 }, { x: 0, y: 0.5 })).toBeCloseTo(0.3, 10);
-    expect(offTravel({ x: 0.3, y: -0.9 }, { x: 0.3, y: -0.4 })).toBeCloseTo(0.5, 10);
+    expect(offTravel({ x: 0, y: 0.3, z: 0.9 }, { x: 0, y: 0.5, z: 0.9 })).toBeCloseTo(0.3, 10);
+    expect(offTravel({ x: 0.3, y: -0.9, z: 0.9 }, { x: 0.3, y: -0.4, z: 0.9 })).toBeCloseTo(
+      0.5,
+      10,
+    );
   });
 
   it('通り道の長さが 0（動かない物）なら、その点までの離れになる', () => {
-    expect(offTravel({ x: 0.3, y: 0.4 }, { x: 0.3, y: 0.4 })).toBeCloseTo(0.5, 10);
+    expect(offTravel({ x: 0.3, y: 0.4, z: 0.9 }, { x: 0.3, y: 0.4, z: 0.9 })).toBeCloseTo(0.5, 10);
+  });
+
+  it('片方でもカメラの後ろに回っていたら、結んだ線が中央を通っていても離れきっている', () => {
+    const behind = { x: 0.1, y: 0.2, z: 1 };
+    expect(offTravel(low, behind)).toBe(Infinity);
+    expect(offTravel(behind, low)).toBe(Infinity);
+    expect(offTravel(behind, behind)).toBe(Infinity);
   });
 });
