@@ -3,6 +3,7 @@ import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
 import { useWideScreen } from '../../lib/useWideScreen';
+import { PrintQr } from '../PrintQr/PrintQr';
 import styles from './PreviewPanel.module.scss';
 
 type Props = {
@@ -175,6 +176,7 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
           )}
         </div>
       )}
+      {version > 0 && <PrintQr projectId={projectId} />}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
       )}

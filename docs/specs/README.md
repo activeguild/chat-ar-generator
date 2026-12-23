@@ -27,6 +27,7 @@
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
+| [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
 | [ar360-object-glow.md](./ar360-object-glow.md) | 360 度のオブジェクトを光らせる（発光と光の輪） | 確定 |
 | [ar360-object-orbit.md](./ar360-object-orbit.md) | 360 度のオブジェクトを、体験する人の周りを回らせる | 確定 |
 | [ar360-object-entrance.md](./ar360-object-entrance.md) | 360 度の体験を始めたとき、オブジェクトを正面から順に登場させる | 確定 |
@@ -37,6 +38,7 @@
 | [christmas-tree-shape.md](./christmas-tree-shape.md) | オブジェクトの形に、クリスマスツリーを足す（360 度・画像トラッキング） | 確定 |
 | [daruma-shape.md](./daruma-shape.md) | オブジェクトの形に、だるまを足す（360 度・画像トラッキング） | 確定 |
 | [ar360-unsupported-device.md](./ar360-unsupported-device.md) | 360 度 AR で 3D を準備できない端末に、理由を出す | 確定 |
+| [ar360-entrance-style.md](./ar360-entrance-style.md) | 360 度のオブジェクトの登場のしかた（降ってくる・浮き上がるなど）を選べるようにする | 確定 |
 | [ar360-tap-burst.md](./ar360-tap-burst.md) | 360 度のオブジェクトを押したときに、紙吹雪やハートを弾けさせる | 確定 |
 | [sea-background.md](./sea-background.md) | 自動生成の背景の地面を、海にする | 確定 |
 | [city-background.md](./city-background.md) | 自動生成の背景の山並みを、街並みにする | 確定 |

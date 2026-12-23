@@ -193,17 +193,17 @@ describe('TOOLS', () => {
     );
   });
 
-  it('360 度の登場の動きがいつも付くことと、選べないことを含む', () => {
+  it('360 度の登場のしかたを選ぶ場面と、選べないことを含む（ar360-entrance-style.md の R8）', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
       SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
     );
-    expect(section).toContain('正面に近い物から 1 つずつふくらむように現れる');
-    expect(section).toContain('順番・速さ・動きの種類は選べず、消せない');
-    expect(section).toContain('設定に書かなくてもいつも付く');
+    expect(section).toContain(
+      '- 登場のしかた（features.entrance）: 360 度の体験が始まると、オブジェクトは正面に近い物から 1 つずつ現れる（1.5 秒ほどで全部そろう）。書かなければふくらむ（pop）で、空から降ってくる（drop。プレゼント・クリスマス・お祝い）・下から浮き上がる（rise。風船・花・海の生き物）・くるっと回って現れる（spin。商品・コイン・宝石）・動きなし（none。落ち着いた展示）を選べる。体験の内容に合う動きがあるときに提案する（どの体験でも必ず聞く項目ではない）。全部の物が同じ動きになり、物ごとの動き・順番・速さは選べない。球のように回っても見た目の変わらない形だけのときは spin を勧めない',
+    );
     // 前に書き出したページは古いランタイムのままなので、書き出し直さずに「付いている」と答えない
     expect(section).toContain(
-      '登場の演出を頼まれたら、同じ設定で set_ar_config を呼んで書き出し直してから、付いていることを伝える',
+      '登場の演出を頼まれて、いまの設定のままでよいときも、同じ設定で set_ar_config を呼んで書き出し直してから伝える（前に書き出したページには、書き出し直すまで付かないことがあるため）',
     );
   });
 
@@ -380,7 +380,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -754,6 +754,12 @@ describe('TOOLS', () => {
                   description:
                     '押したときの演出。オブジェクトを押すと（見つけるゲームでは、見つめて・近づいて見つけたときも）その物から粒が弾ける。none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）/ hearts（ハート）/ stars（星）。色は置いたオブジェクトの色から自動で決まり、選べない。省くと前の値が残る（消すときは none を書く）',
                 },
+                entrance: {
+                  type: 'string',
+                  enum: ['pop', 'drop', 'rise', 'spin', 'none'],
+                  description:
+                    '登場のしかた。体験が始まるとき、オブジェクトが正面に近い物から順に、この動きで現れる。pop（ふくらむ）/ drop（空から降ってきて一度弾む）/ rise（下から浮き上がる）/ spin（くるっと 1 回転しながら大きくなる）/ none（動きなし。最初から全部出す）。全部の物が同じ動きになる。一度も書いていなければ pop。省くと前の値が残る',
+                },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
             },
@@ -830,7 +836,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・background.clouds・background.water・background.skyline・features.tap・features.entrance を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、雲を消すときは background.clouds に { "amount": "none" }、海を消すときは background.water に { "type": "none" }、街並みを消すときは background.skyline に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(

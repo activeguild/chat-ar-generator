@@ -24,6 +24,16 @@ describe('PreviewPanel', () => {
     expect(document.querySelector('iframe')).toBeNull();
     expect(screen.queryByRole('group', { name: 'プレビューの切り替え' })).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByText('印刷用の QR コードを作る')).toBeNull();
+  });
+
+  it('書き出した後は、ZIP の次に印刷用の QR コードの欄を閉じて出す', () => {
+    render(<PreviewPanel projectId="p1" version={1} share={null} />);
+    const details = screen.getByText('印刷用の QR コードを作る').closest('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(
+      screen.getByRole('button', { name: 'ZIP でダウンロード' }).parentElement?.nextElementSibling,
+    ).toBe(details);
   });
 
   it('既定は「両方」で、左に LP・右に体験画面を出す', () => {
