@@ -213,7 +213,8 @@ describe('LpCanvas', () => {
     });
     const place = (width: number, height: number) => Object.assign(area, { width, height });
     const button = (name: string) => screen.getByRole('button', { name });
-    const note = () => screen.queryByText(/大きさで表示しています/)?.textContent;
+    const noteBox = () => screen.getByText(/大きさで表示しています/);
+    const note = () => (noteBox().style.visibility === 'hidden' ? undefined : noteBox().textContent);
     const box = () => frame().parentElement as HTMLElement;
 
     it('開いたときはスマホの画面（390×664）を等倍で出す', () => {
@@ -279,6 +280,15 @@ describe('LpCanvas', () => {
       place(195, 700);
       render(<Harness />);
       expect(frame()).toHaveStyle({ transform: 'scale(0.5)' });
+    });
+
+    it('等倍のときも文の場所は空けておく（文が折り返す窓で、出入りして置く場所の高さが変わらないように）', () => {
+      place(800, 700);
+      render(<Harness />);
+      expect(noteBox()).not.toBeVisible();
+      place(195, 700);
+      resize.fire();
+      expect(noteBox()).toBeVisible();
     });
 
     it('選んだ部品と書き換えた文字は、切り替えても残る', () => {

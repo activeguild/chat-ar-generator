@@ -149,11 +149,10 @@ export function LpCanvas({ projectId, config, revision, selected, onSelect, onCh
             </button>
           ))}
         </fieldset>
-        {scale < 1 && (
-          <p className={styles.note}>
-            {`実際の ${Math.floor(scale * 100)}% の大きさで表示しています`}
-          </p>
-        )}
+        {/* 等倍のときも場所は空けておく。文が折り返す窓で、文の有無で置く場所の高さ（＝縮め方）が変わらないように */}
+        <p className={styles.note} style={{ visibility: scale < 1 ? 'visible' : 'hidden' }}>
+          {`実際の ${Math.floor(scale * 100)}% の大きさで表示しています`}
+        </p>
       </div>
       <div ref={stage} className={styles.stage}>
         <div className={styles.screen} style={{ width: width * scale, height: height * scale }}>
