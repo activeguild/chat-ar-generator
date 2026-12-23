@@ -6,6 +6,7 @@ import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
+import { lpNotice } from './lpNotice';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
 export type ConfigTool = typeof SET_AR_CONFIG | typeof SET_IMAGE_TRACKING_CONFIG;
@@ -123,11 +124,12 @@ export async function setConfig(
     const message = cause instanceof Error ? cause.message : String(cause);
     return { ok: false, text: `書き出せませんでした: ${message}` };
   }
+  const readable = lpNotice(record.config?.lp ?? null, config.lp);
   record.config = config;
   record.title = config.title;
   record.publishedVersion += 1;
   return {
     ok: true,
-    text: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}`,
+    text: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}${readable}`,
   };
 }

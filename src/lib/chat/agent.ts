@@ -22,6 +22,7 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
+import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { setConfig } from './setConfig';
@@ -278,7 +279,10 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   record.history.push({ role: 'user', content: blocks });
 }
 
-type ToolOutcome = { result: BetaToolResultBlockParam; configError: boolean };
+type ToolOutcome = {
+  result: BetaToolResultBlockParam;
+  configError: boolean;
+};
 
 async function runTool(
   record: ProjectRecord,
@@ -454,9 +458,19 @@ export async function runTurn(
 
     const results: BetaToolResultBlockParam[] = [];
     let questionId: string | null = null;
+    const configBefore = record.config;
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       if (block.name === ASK_USER) {
+        if (questionId === null && mustReadFirst(configBefore, record.config)) {
+          results.push({
+            type: 'tool_result',
+            tool_use_id: block.id,
+            is_error: true,
+            content: READ_FIRST,
+          });
+          continue;
+        }
         const question: Question | null =
           questionId === null ? parseQuestion(block.id, block.input) : null;
         if (question === null) {

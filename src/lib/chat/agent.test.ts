@@ -27,6 +27,7 @@ import {
 } from './agent';
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
+import { READ_FIRST } from './lpNotice';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleBubble, exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -1039,6 +1040,88 @@ describe('runTurn', () => {
       },
     ]);
     expect(result.history).toHaveLength(2);
+  });
+
+  it('読みにくい LP の色を書き出した返答の質問は出さず、結果を先に読ませる（chat-lp-readable.md の R9）', async () => {
+    const background = { type: 'solid', color: '#FFFFFF' } as const;
+    const pale = { ...config, lp: { ...config.lp, background, textColor: '#FFE45C' } };
+    const { deps: d, calls } = deps([
+      message([tool('toolu_1', 'set_ar_config', pale), ask('toolu_2')], 'tool_use'),
+      message([tool('toolu_3', 'set_ar_config', config), ask('toolu_4')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    // calls の messages は会話の配列そのもので後から伸びるので、位置で見る
+    expect(calls[1]?.messages[2]?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_1',
+        content: expect.stringContaining('LP の文字と背景の明るさが近く'),
+      },
+      { type: 'tool_result', tool_use_id: 'toolu_2', is_error: true, content: READ_FIRST },
+    ]);
+    expect(result.config).toEqual(config);
+    expect(result.pendingToolUseId).toBe('toolu_4');
+    expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+  });
+
+  describe('1 つの返答で書き出しを 2 回してから質問したとき（chat-lp-readable.md の R9）', () => {
+    const background = { type: 'solid', color: '#FFFFFF' } as const;
+    const pale = { ...config, lp: { ...config.lp, background, textColor: '#FFE45C' } };
+    const both = {
+      ...pale,
+      lp: { ...pale.lp, buttonColor: '#1A1A2E', buttonTextColor: '#333333' },
+    };
+    const run = async (first: unknown, second: unknown) => {
+      const sets = [tool('t1', 'set_ar_config', first), tool('t2', 'set_ar_config', second)];
+      const { deps: d } = deps([
+        message([...sets, ask('t3')], 'tool_use'),
+        message([text('直します')]),
+      ]);
+      return runTurn(project(), { kind: 'start' }, d);
+    };
+
+    it.each([
+      ['色を変えずに題名だけを変えた', pale, { ...pale, title: '朝の森' }],
+      ['2 回目が誤りで失敗した', pale, { ...pale, layout: { type: 'ring', distance: 0 } }],
+      ['ボタンだけを直した', both, pale],
+    ])('%s なら、まだ読みにくいので質問を出さない', async (_name, first, second) => {
+      expect((await run(first, second)).pendingQuestion).toBeNull();
+    });
+
+    it('読める色に直していれば、質問を出す', async () => {
+      expect((await run(both, config)).pendingToolUseId).toBe('t3');
+    });
+
+    it('前の回から読みにくいままの色（ユーザーが承知した色）なら、題名だけの書き出しの後の質問を出す', async () => {
+      const { deps: d, calls } = deps([
+        message([tool('t1', 'set_ar_config', { ...pale, title: '朝の森' }), ask('t2')], 'tool_use'),
+      ]);
+      const before = project({ config: pale, publishedVersion: 1 });
+      const result = await runTurn(before, { kind: 'text', text: '題名を変えて' }, d);
+      expect(calls).toHaveLength(1);
+      expect(result.pendingToolUseId).toBe('t2');
+      expect(JSON.stringify(result.pendingToolResults)).not.toContain('読みにくく');
+    });
+
+    it('結果を読んだ次の返答なら、色を変えなくても質問を出す', async () => {
+      const { deps: d } = deps([
+        message([tool('t1', 'set_ar_config', pale), ask('t2')], 'tool_use'),
+        message([ask('t3')], 'tool_use'),
+      ]);
+      expect((await runTurn(project(), { kind: 'start' }, d)).pendingToolUseId).toBe('t3');
+    });
+
+    it('質問を先に出していたら、書き出しの後の 2 つ目の質問は「1 つだけ」で断る', async () => {
+      const { deps: d } = deps([
+        message([ask('t1'), tool('t2', 'set_ar_config', pale), ask('t3')], 'tool_use'),
+      ]);
+      const result = await runTurn(project(), { kind: 'start' }, d);
+      expect(result.pendingToolUseId).toBe('t1');
+      expect(result.pendingToolResults.at(-1)).toMatchObject({
+        tool_use_id: 't3',
+        content: '1 回の返答で出せる質問は 1 つだけです。',
+      });
+    });
   });
 
   it('検証エラーは内容を返して直させる', async () => {
