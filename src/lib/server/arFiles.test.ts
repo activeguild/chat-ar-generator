@@ -94,6 +94,8 @@ describe('readArFile', () => {
     await writeFile(join(root, ID, 'image-1.jpg'), body);
     const type = 'image/jpeg';
     const scene = await readArFile(root, `/ar/${ID}/scene-sakura-day.jpg`);
+    await writeFile(join(root, ID, 'scene-sakura-day-preview.jpg'), body);
+    expect(await readArFile(root, `/ar/${ID}/scene-sakura-day-preview.jpg`)).toEqual(scene);
     expect(scene).toEqual({ kind: 'file', type, body, cache: 'private, max-age=3600' });
     expect(fileResponse(scene as Extract<ArFile, { kind: 'file' }>, null).headers).toMatchObject({
       'cache-control': 'private, max-age=3600',

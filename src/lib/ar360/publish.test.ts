@@ -165,6 +165,8 @@ describe('publishAr360', () => {
     };
     await publishAr360({ config, outputDir, ...sources, assetPath: (f) => join(assets, f) });
     const files = await readdir(outputDir);
+    // アップロードした画像には、粗い画像が無い（scene-fast-preview.md の R8）
+    expect(files.filter((f) => /^scene-|-preview/.test(f))).toEqual([]);
     expect(files.filter((f) => f.startsWith('image-')).sort()).toEqual([
       'image-1.png',
       'image-2.jpg',

@@ -201,6 +201,17 @@ describe('renderAr360Page の LP', () => {
       'background-image: url("./scene-sakura-day-preview.jpg")',
     );
     expect(render({ background }).getElementById('lpPano')).toBeNull();
+    // 編集画面のプレビューでも同じ（まだ書き出していない景色も /ar/<ID>/ から読める）
+    const preview = parse(
+      renderAr360Page(
+        { ...config, background, ...lp({ background: { type: 'blurredPanorama' } }) },
+        { base: '/ar/p1/', mode: 'lp', view: null, selected: null, revision: 0 },
+      ),
+    );
+    expect(preview.querySelector('base')?.getAttribute('href')).toBe('/ar/p1/');
+    expect(preview.getElementById('lpPano')?.getAttribute('style')).toBe(
+      'background-image: url("./scene-sakura-day-preview.jpg")',
+    );
   });
 
   it('アップロードした画像の背景は、画像と暗くする度合いを下地に指定する', () => {

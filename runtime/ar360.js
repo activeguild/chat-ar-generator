@@ -307,9 +307,16 @@ export function walkFinds({ near, wasNear, ordered, isNext }) {
 
 /**
  * 360 度背景を読む。panoramaPreview（粗い景色。アップロードした画像には無い）を先に頼み、panorama を読み終わるまで
- * それを出す（docs/specs/scene-fast-preview.md）。finished は panorama の読み込みの終わりに、読めたかを渡して呼ぶ
+ * それを出す（docs/specs/scene-fast-preview.md）。finished は panorama の読み込みの終わりに、読めたかを渡して呼ぶ。
+ * withoutPreview は、粗い景色が無い・読めないときに呼ぶ
  */
-export function loadPanorama(load, { panorama, panoramaPreview }, show, finished) {
+export function loadPanorama(
+  load,
+  { panorama, panoramaPreview },
+  show,
+  finished,
+  withoutPreview,
+) {
   let arrived = false;
   if (panoramaPreview) {
     load(
@@ -318,10 +325,9 @@ export function loadPanorama(load, { panorama, panoramaPreview }, show, finished
         if (arrived) tex.dispose();
         else show(tex);
       },
-      // 読めなくても、元の景色が出るまで暗い背景のままになるだけなので知らせない
-      () => {},
+      withoutPreview,
     );
-  }
+  } else withoutPreview();
   load(
     panorama,
     (tex) => {
@@ -419,6 +425,11 @@ export function startAr360(THREE, config) {
     config,
     setPanoTexture,
     (ok) => loaded(ok ? '' : '360度画像を読み込めませんでした。'),
+    // LP の「360 度背景をぼかす」。粗い景色は HTML に敷いてある
+    () => {
+      const lpPano = $('lpPano');
+      if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
+    },
   );
   const sky = new THREE.Mesh(skyGeo, skyMat);
   sky.rotation.y = -Math.PI / 2; // 画像の中央が「正面」に来るように回す
@@ -2083,10 +2094,6 @@ export function startAr360(THREE, config) {
       showGuide();
     }, 1500);
   }
-
-  // LP の背景に 360 度背景をぼかして敷く（用意した景色では、粗い景色を HTML に書いてある）
-  const lpPano = $('lpPano');
-  if (lpPano && !config.panoramaPreview) lpPano.style.backgroundImage = `url("${config.panorama}")`;
 
   buildObjects();
 
