@@ -1034,20 +1034,51 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
     return names.get(hit?.object) ?? null;
   }
 
-  /** origin を中心に、横 across・縦 up の広がりを格子で見て、部分ごとの見えた点の数を返す */
+  /**
+   * direction へ見たときの、部分ごとの見えた点の数。横 across・縦 up に ±0.65 の範囲を 49 × 49 の格子で見る。
+   * 光線を全部の三角に当てると、カバレッジを測るときに時間切れになるので、三角ごとに、掛かる格子の点だけを調べる
+   */
   function view(direction: At, across: At, up: At) {
-    const counts = { mesh: 0, metal: 0, coins: 0, gems: 0 } as Record<string, number>;
-    for (let i = -24; i <= 24; i++) {
-      for (let j = -24; j <= 24; j++) {
-        const from = [0, 1, 2].map(
-          (k) =>
-            ((i * (across[k] as number) + j * (up[k] as number)) * 0.65) / 24 -
-            (direction[k] as number) * 5,
-        ) as At;
-        const name = look(from, direction);
-        if (name) counts[name] = (counts[name] ?? 0) + 1;
+    const N = 24;
+    const cell = 0.65 / N;
+    const nearest = new Map<number, { depth: number; name: string }>();
+    const axes = [across, up, direction].map((a) => new THREE.Vector3(...a));
+    for (const [name, { geometry }] of Object.entries(parts)) {
+      const position = geometry.getAttribute('position');
+      const points = Array.from({ length: position.count }, (_, i) => {
+        const p = new THREE.Vector3().fromBufferAttribute(position, i);
+        const [x = 0, y = 0, depth = 0] = axes.map((axis) => p.dot(axis));
+        return { x: x / cell, y: y / cell, depth };
+      });
+      for (let t = 0; t < geometry.index.count; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => points[geometry.index.getX(t + k)]) as [
+          (typeof points)[number],
+          (typeof points)[number],
+          (typeof points)[number],
+        ];
+        const area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        // 裏を向いた面は、画面と同じく見えない
+        if (area <= 1e-9) continue;
+        const range = (v: number[]) => [
+          Math.max(-N, Math.ceil(Math.min(...v))),
+          Math.min(N, Math.floor(Math.max(...v))),
+        ];
+        const [left = 0, right = 0] = range([a.x, b.x, c.x]);
+        const [low = 0, high = 0] = range([a.y, b.y, c.y]);
+        for (let i = left; i <= right; i++) {
+          for (let j = low; j <= high; j++) {
+            const wb = ((i - a.x) * (c.y - a.y) - (j - a.y) * (c.x - a.x)) / area;
+            const wc = ((b.x - a.x) * (j - a.y) - (b.y - a.y) * (i - a.x)) / area;
+            if (wb < 0 || wc < 0 || wb + wc > 1) continue;
+            const depth = a.depth + wb * (b.depth - a.depth) + wc * (c.depth - a.depth);
+            const key = (i + N) * 100 + j + N;
+            if (depth < (nearest.get(key)?.depth ?? Infinity)) nearest.set(key, { depth, name });
+          }
+        }
       }
     }
+    const counts = { mesh: 0, metal: 0, coins: 0, gems: 0 } as Record<string, number>;
+    for (const { name } of nearest.values()) counts[name] = (counts[name] ?? 0) + 1;
     return counts as Record<'mesh' | 'metal' | 'coins' | 'gems', number>;
   }
 
@@ -1095,8 +1126,8 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
   });
 
   it.each([
-    ['右', [-1, 0, 0], [0, 0, 1]],
-    ['後ろ', [0, 0, 1], [1, 0, 0]],
+    ['右', [-1, 0, 0], [0, 0, -1]],
+    ['後ろ', [0, 0, 1], [-1, 0, 0]],
     ['左', [1, 0, 0], [0, 0, 1]],
   ] as [string, At, At][])(
     '%s から見ると、箱とふたが見え、向こうへ抜けて見えない',
@@ -1121,20 +1152,38 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
   ])('箱の色が %s のとき、金具の色は #%s で、金貨と宝石の色は変わらない', (color, hex) => {
     const { metal, coins, gems } = chest(color);
     expect(metal.material.color.getHexString()).toBe(hex);
-    expect(coins.material.color.getHexString()).toBe('ffc83d');
+    expect(coins.material.color.getHexString()).toBe('f5a010');
     expect(gems.material.color.getHexString()).toBe('d7263d');
   });
+
+  it.each([0.15, GLOW_EMISSIVE, 1])(
+    '発光が %s のとき、縁の金具と金貨の山の色が違って見える（光らせると陰影の差は消える）',
+    (emissive) => {
+      const { metal, coins } = chest();
+      const shown = [metal, coins].map(({ material }) =>
+        new THREE.Color(material.color)
+          .multiplyScalar(1.27 + emissive)
+          .toArray()
+          .map((v: number) => Math.min(1, v)),
+      ) as [number[], number[]];
+      const gaps = shown[0].map((v, i) => Math.abs(v - (shown[1][i] as number)));
+      expect(Math.max(...gaps)).toBeGreaterThan(0.2);
+    },
+  );
 
   it('どの色の箱でも、どの発光・どの面でも、金具が見分けられる', () => {
     expect(weakAccents(treasureChestGeometry(THREE, 1, -0.5))).toEqual([]);
   });
 
   it.each([
-    ['開いたふた', 0, 0.35],
-    ['金貨の山', 0.2, 0.02],
-    ['錠前', 0.06, -0.15],
-    ['箱', 0.12, -0.35],
-  ])('%sを押すと、宝箱を押したことになる', (_, x, y) => {
+    ['開いたふた', 'mesh', 0, 0.35],
+    ['金貨の山', 'coins', 0.2, -0.02],
+    ['宝石', 'gems', 0.24, 0.05],
+    ['錠前', 'metal', 0.06, -0.15],
+    ['箱', 'mesh', 0.12, -0.35],
+  ])('%sを押すと、宝箱を押したことになる', (_, part, x, y) => {
+    // 狙った部分がいちばん手前にあること（後ろの箱に当たって通るのを防ぐ）
+    expect(look([x, y, 5], [0, 0, -1])).toBe(part);
     const { mesh } = chest();
     const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
     const hits = ray.intersectObject(mesh);

@@ -301,13 +301,18 @@ describe('TOOLS', () => {
     );
     expect(ar360).toContain('ふたは開いたままで、押したときに開く動きは無い');
     expect(ar360).toContain('いつも前を見せたいときは spin を false にする');
+    expect(ar360).toContain('見上げる高さに置くと金貨が見えないので、height は 0.5 以下にする');
     expect(ar360).toContain(
       '新しく置く宝箱には rotation を書かない（x・z を変えると傾く）。すでに rotation のある宝箱は、向きを直すとき以外は同じ値を書き続ける',
     );
     expect(imageTracking).toContain(
       '3D の形の treasureChest（宝箱）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、前は画像の下の辺の側を向く',
     );
+    expect(imageTracking).toContain('斜め上から見る画像がいちばん宝箱らしく見え');
     expect(imageTracking).toContain('正面から見る画像でも、箱の中の金貨は見える');
+    expect(imageTracking).toContain(
+      'color は茶（#8A4B22）が定番で、赤（#B3262E）・紺（#1F3A6B）も合う。金具の色は箱の色に合わせて金かこげ茶に自動で決まり、金貨と宝石の色も選べない',
+    );
     expect(imageTracking).toContain('ふたは開いたままで、押したときに開く動きは無い');
   });
 

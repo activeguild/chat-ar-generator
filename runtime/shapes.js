@@ -745,7 +745,8 @@ const COIN = { radius: 0.062, thickness: 0.02 };
 const PILE = 0.1; // 金貨の山の、真ん中の盛り上がり
 // 金の金具。箱が黄・白など明るいときはこげ茶
 const CHEST_METAL_COLORS = [0xffc83d, 0x5a2e1a];
-const COIN_COLORS = [0xffc83d];
+// 金具の金より濃くする。同じ色だと、光らせたときに陰影が消えて、縁と金貨の山が 1 枚につながって見える
+const COIN_COLORS = [0xf5a010];
 const GEM_COLORS = [0xd7263d];
 
 /** 宝箱のふたの、横から見て半分の楕円の板。outer・inner は面からの浮き。inner を省くと、中の詰まった側板になる */
