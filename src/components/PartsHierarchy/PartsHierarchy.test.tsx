@@ -46,7 +46,7 @@ function Harness({
 const selected = () => JSON.parse(screen.getByLabelText('選択').textContent ?? 'null');
 
 describe('PartsHierarchy', () => {
-  it('部品の一覧と、機能・体験中の UI を出し、押すと選ぶ', async () => {
+  it('部品の一覧と、機能・体験中の UI・かざす画像を出し、押すと選ぶ', async () => {
     render(<Harness />);
     const items = screen.getAllByRole('button', { pressed: false });
     expect(items.map((b) => b.textContent)).toEqual([
@@ -54,6 +54,7 @@ describe('PartsHierarchy', () => {
       '2. 新発売',
       '機能',
       '体験中の UI',
+      'かざす画像',
     ]);
     await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
     expect(selected()).toEqual({ kind: 'part', index: 1 });
@@ -65,6 +66,8 @@ describe('PartsHierarchy', () => {
     expect(selected()).toEqual({ kind: 'section', section: 'features' });
     await userEvent.click(screen.getByRole('button', { name: '体験中の UI' }));
     expect(selected()).toEqual({ kind: 'section', section: 'ui' });
+    await userEvent.click(screen.getByRole('button', { name: 'かざす画像' }));
+    expect(selected()).toEqual({ kind: 'section', section: 'target' });
   });
 
   it('部品を足すと最後に入って選ばれる。動画が既にあると動画は足せない', async () => {
@@ -149,7 +152,7 @@ describe('PartsHierarchy', () => {
     expect(copy).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
     expect(copy).toBeDisabled();
-    for (const name of ['機能', '体験中の UI']) {
+    for (const name of ['機能', '体験中の UI', 'かざす画像']) {
       await userEvent.click(screen.getByRole('button', { name }));
       expect(copy).toBeDisabled();
     }

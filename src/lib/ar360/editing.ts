@@ -437,6 +437,7 @@ export function withoutImplicitNone(value: unknown): unknown {
     lp?: { entrance?: unknown };
     ui?: { photo?: unknown; photoCaption?: unknown };
     objects?: unknown;
+    target?: { showOnPc?: unknown };
   } | null;
   let result = config;
   if (config?.features?.ambient?.type === 'none') {
@@ -468,6 +469,9 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.ui?.photoCaption === '') {
     result = { ...result, ui: { ...result?.ui, photoCaption: undefined } };
+  }
+  if (config?.target?.showOnPc === false) {
+    result = { ...result, target: { ...config.target, showOnPc: undefined } };
   }
   const objects = config?.objects;
   const isImplicit = (o?: { glow?: unknown; decoy?: unknown; motion?: unknown } | null) =>

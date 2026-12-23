@@ -178,6 +178,10 @@ export type Tap = z.infer<typeof Tap>;
 
 export type ImageTrackingPart = z.infer<typeof Part>;
 
+/** Claude に渡す target.showOnPc の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const SHOW_ON_PC_DESCRIPTION =
+  'PC でこのページを開いた人に、かざす画像を PC の画面いっぱいに出すボタンを見せるか（省略は false = 見せない）。スマホを PC の画面にかざして試せる。付けた true は、やめるとき以外は毎回書く';
+
 export const ImageTrackingConfigSchema = z
   .object({
     arType: z.literal('imageTracking'),
@@ -185,7 +189,12 @@ export const ImageTrackingConfigSchema = z
     title: z.string().min(1).max(40),
     description: z.string().max(200),
     /** かざす画像（「かざす画像」のカードから送った画像だけ。checkImageTrackingAssets で確かめる） */
-    target: z.object({ file: ImageFile }).strict(),
+    target: z
+      .object({
+        file: ImageFile,
+        showOnPc: z.boolean().optional().describe(SHOW_ON_PC_DESCRIPTION),
+      })
+      .strict(),
     parts: z.array(Part).min(1).max(MAX_PARTS),
     features: z.object({ fireworks: z.boolean(), ambient: Ambient, tap: Tap.optional() }).strict(),
     lp: LpSchema,

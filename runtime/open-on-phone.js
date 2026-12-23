@@ -47,14 +47,72 @@ function line(className, text) {
   return p;
 }
 
+function button(text, onClick) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.textContent = text;
+  el.addEventListener('click', onClick);
+  return el;
+}
+
+/**
+ * かざす画像を画面いっぱいに出す画面を作り、開く関数を返す（docs/specs/lp-target-on-pc.md）。
+ * 元の画像は大きいので、開くまで読み込まない
+ */
+function targetScreen(target, qr) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'target-screen';
+  dialog.setAttribute('aria-label', 'かざす画像');
+  const steps = document.createElement('ol');
+  for (const text of [
+    'スマホのカメラで QR コードを読み取る',
+    'スマホで AR を始めて、画像にかざす',
+  ]) {
+    const step = document.createElement('li');
+    step.textContent = text;
+    steps.append(step);
+  }
+  const side = document.createElement('div');
+  side.className = 'target-side';
+  side.append(
+    qr.cloneNode(true),
+    steps,
+    line('target-short', 'スマホで AR を始めて、この画像にかざしてください'),
+    button('閉じる', () => dialog.close()),
+  );
+  const trouble = line('target-trouble', '');
+  trouble.setAttribute('role', 'alert');
+  const view = document.createElement('div');
+  view.className = 'target-view';
+  view.append(trouble);
+  dialog.append(side, view);
+  // LP は体験が始まると消えるので、その外に置く
+  document.body.append(dialog);
+  return () => {
+    view.querySelector('img')?.remove();
+    trouble.textContent = '';
+    const img = new Image();
+    img.alt = 'かざす画像';
+    img.addEventListener('error', () => {
+      img.remove();
+      trouble.textContent = '画像を読み込めませんでした。閉じて、もう一度お試しください';
+    });
+    img.src = target;
+    view.append(img);
+    dialog.showModal();
+  };
+}
+
 /**
  * PC で開いた人に、スマホで開くための QR コードを LP に出す（docs/specs/lp-open-on-phone.md）。
- * 360 度・画像トラッキングのどちらの生成ページも呼ぶ
+ * 360 度・画像トラッキングのどちらの生成ページも呼ぶ。target は、PC の画面にも出せるようにするかざす画像の場所
+ * @param {{ target?: string, url?: URL, load?: () => Promise<any> }} [options]
  */
-export async function startOpenOnPhone(
+export async function startOpenOnPhone({
+  target,
   url = new URL(window.location.href),
   load = () => import(QR_SCRIPT),
-) {
+} = {}) {
   const pc = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (!pc || !canOpenOnPhone(url)) return;
   const qr = document.createElement('div');
@@ -65,6 +123,13 @@ export async function startOpenOnPhone(
     line('lp-phone-title', 'スマホで体験できます'),
     line('lp-phone-text', 'スマホのカメラで QR コードを読み取ると、このページが開きます'),
   );
+  let openTarget = () => {};
+  if (target !== undefined) {
+    text.append(
+      line('lp-phone-text lp-phone-target', 'かざす画像が手元に無くても、この画面に出して試せます'),
+      button('かざす画像を出す', () => openTarget()),
+    );
+  }
   const card = document.createElement('div');
   card.className = 'lp-phone';
   card.append(qr, text);
@@ -73,7 +138,9 @@ export async function startOpenOnPhone(
   try {
     const { default: QRCode } = await load();
     const { modules } = QRCode.create(url.href, { errorCorrectionLevel: 'L' });
-    qr.append(drawQr(modules));
+    const drawn = drawQr(modules);
+    qr.append(drawn);
+    if (target !== undefined) openTarget = targetScreen(target, drawn);
     card.classList.add('lp-phone-ready');
   } catch (err) {
     // 無くても体験はできるので、LP はそのまま使えるようにする。枠を消すと、押せるようになった開始ボタンが動くので、

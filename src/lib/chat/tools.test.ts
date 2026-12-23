@@ -1167,6 +1167,29 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     );
   });
 
+  it('かざす画像を PC の画面に出すかを、2 つの経路のどちらにも同じ説明で伝える（lp-target-on-pc.md の R7）', () => {
+    const target = schema.properties as unknown as {
+      target: {
+        properties: { showOnPc: { type: string; description: string } };
+        required: string[];
+      };
+    };
+    const { showOnPc } = target.target.properties;
+    expect(showOnPc.type).toBe('boolean');
+    expect(showOnPc.description).toContain('省略は false');
+    expect(target.target.required).toEqual(['file']);
+    expect(ImageTrackingInput.shape.target.shape.showOnPc.description).toBe(showOnPc.description);
+  });
+
+  it('プロンプトで、PC の画面でも試してもらうか、来てもらうかを聞かせる（lp-target-on-pc.md の R7）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('target.showOnPc'));
+    expect(line).toContain('「かざす画像を出す」のボタン');
+    expect(line).toContain('来店・来場');
+    expect(line).toContain('チャット画面のプレビューには出ない');
+    expect(line).toContain('認識しにくいことがある');
+    expect(line).toContain('やめるとき以外は毎回書く（省くと消える）');
+  });
+
   it('プロンプトで、新しい部品の頼み方と、音を重ねない組み方を伝える（決定 69）', () => {
     expect(SYSTEM_PROMPT).toContain('ページ送りの画像は purpose: "lp" のカードで 1 枚ずつ頼む');
     expect(SYSTEM_PROMPT).toContain(

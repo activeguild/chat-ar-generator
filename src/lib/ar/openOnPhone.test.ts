@@ -67,7 +67,7 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
   }
 
   it('LP の最後に、ページの URL の QR コードと案内を出す', async () => {
-    await startOpenOnPhone(new URL(url), load);
+    await startOpenOnPhone({ url: new URL(url), load });
     expect(document.querySelector('.intro')?.lastElementChild).toBe(card());
     expect(document.querySelectorAll('.lp-phone p')[0]?.textContent).toBe('スマホで体験できます');
     expect(document.querySelectorAll('.lp-phone p')[1]?.textContent).toBe(
@@ -79,7 +79,7 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
   });
 
   it('QR コードの中身は ? と # まで同じ URL で、まわりに 4 マスの余白がある', async () => {
-    await startOpenOnPhone(new URL(url), load);
+    await startOpenOnPhone({ url: new URL(url), load });
     const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'L' }).modules;
     const cells = drawnCells();
     expect(cells).toHaveLength(size + 8);
@@ -94,7 +94,7 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
     ['よくある長さの URL', 60, 4],
     ['上限の長さの URL', 230, 3],
   ])('%s でも、1 マスが整数の px で 3px 以上になる', async (_, length, cell) => {
-    await startOpenOnPhone(new URL('https://example.com/'.padEnd(length, 'a')), load);
+    await startOpenOnPhone({ url: new URL('https://example.com/'.padEnd(length, 'a')), load });
     const svg = document.querySelector('.lp-phone svg');
     const cells = Number(svg?.getAttribute('viewBox')?.split(' ')[2]);
     expect(Number(svg?.getAttribute('width'))).toBe(cells * cell);
@@ -103,7 +103,7 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
   it('QR コードの処理を待つ間に場所だけを取り、後から LP の部品（開始ボタン）を動かさない', async () => {
     let loaded = (_: unknown) => {};
     load.mockReturnValue(new Promise((resolve) => (loaded = resolve)));
-    const done = startOpenOnPhone(new URL(url), load);
+    const done = startOpenOnPhone({ url: new URL(url), load });
     const reserved = card();
     // 開始ボタンが押せるようになるより前（同じ処理の中）に置く
     expect(reserved?.classList.contains('lp-phone-ready')).toBe(false);
@@ -118,20 +118,20 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
 
   it('スマホ・タブレットでは出さず、QR コードの処理も読まない', async () => {
     setPointer(false);
-    await startOpenOnPhone(new URL(url), load);
+    await startOpenOnPhone({ url: new URL(url), load });
     expect(card()).toBeNull();
     expect(load).not.toHaveBeenCalled();
   });
 
   it('スマホで開けない URL では出さず、QR コードの処理も読まない', async () => {
-    await startOpenOnPhone(new URL('http://localhost:3000/ar/p1/'), load);
+    await startOpenOnPhone({ url: new URL('http://localhost:3000/ar/p1/'), load });
     expect(card()).toBeNull();
     expect(load).not.toHaveBeenCalled();
   });
 
   it('何も渡さなければ、いま開いているページの URL で決める', async () => {
     vi.stubGlobal('location', { href: url });
-    await startOpenOnPhone(undefined, load);
+    await startOpenOnPhone({ load });
     const { size } = QRCode.create(url, { errorCorrectionLevel: 'L' }).modules;
     expect(drawnCells()).toHaveLength(size + 8);
     expect(
@@ -146,7 +146,7 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const failed = new TypeError('Failed to fetch dynamically imported module');
     load.mockRejectedValue(failed);
-    await expect(startOpenOnPhone(new URL(url), load)).resolves.toBeUndefined();
+    await expect(startOpenOnPhone({ url: new URL(url), load })).resolves.toBeUndefined();
     expect(warn.mock.calls).toEqual([[failed]]);
     expect(card()?.classList.contains('lp-phone-ready')).toBe(false);
     expect(card()?.querySelector('svg')).toBeNull();
@@ -162,9 +162,110 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
         },
       },
     });
-    await startOpenOnPhone(new URL(url), load);
+    await startOpenOnPhone({ url: new URL(url), load });
     expect(warn.mock.calls).toEqual([[failed]]);
     expect(card()?.classList.contains('lp-phone-ready')).toBe(false);
     expect(card()?.querySelector('svg')).toBeNull();
+  });
+});
+
+describe('かざす画像を画面に出す（docs/specs/lp-target-on-pc.md）', () => {
+  const url = new URL('https://example.com/ar/p1/');
+  const target = './image-1.jpg';
+  const open = () => document.querySelector<HTMLButtonElement>('.lp-phone button');
+  const dialog = () => document.querySelector('dialog');
+  const image = () => document.querySelector<HTMLImageElement>('dialog img');
+  // jsdom の dialog には開閉の関数が無い
+  beforeEach(() => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.open = true;
+      },
+      close(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    });
+  });
+  afterEach(() => {
+    for (const name of ['showModal', 'close']) {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, name);
+    }
+  });
+  const show = async () => {
+    await startOpenOnPhone({ url, load, target });
+    open()?.click();
+  };
+
+  it('QR コードの枠に文とボタンを足し、押すまで画像を読まない（R2・R5）', async () => {
+    await startOpenOnPhone({ url, load, target });
+    const lines = Array.from(document.querySelectorAll('.lp-phone p'), (p) => p.textContent);
+    expect(lines).toEqual([
+      'スマホで体験できます',
+      'スマホのカメラで QR コードを読み取ると、このページが開きます',
+      'かざす画像が手元に無くても、この画面に出して試せます',
+    ]);
+    expect(open()?.textContent).toBe('かざす画像を出す');
+    expect(open()?.type).toBe('button');
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('かざす画像を渡さなければ、ボタンを足さない（R1）', async () => {
+    await startOpenOnPhone({ url, load });
+    expect(document.querySelectorAll('.lp-phone p')).toHaveLength(2);
+    expect(open()).toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
+  it('QR コードを作れなければ、ボタンも見せない（枠ごと隠れたまま。R2）', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    load.mockRejectedValue(new TypeError('Failed to fetch'));
+    await startOpenOnPhone({ url, load, target });
+    expect(open()?.closest('.lp-phone')?.classList.contains('lp-phone-ready')).toBe(false);
+  });
+
+  it('押すと、画像・手順・同じ QR コード・「閉じる」のある画面を開く（R3）', async () => {
+    await show();
+    expect(dialog()?.open).toBe(true);
+    expect(image()?.getAttribute('src')).toBe(target);
+    expect(image()?.alt).toBe('かざす画像');
+    const steps = Array.from(document.querySelectorAll('dialog li'), (li) => li.textContent);
+    expect(steps).toEqual([
+      'スマホのカメラで QR コードを読み取る',
+      'スマホで AR を始めて、画像にかざす',
+    ]);
+    expect(document.querySelector('dialog .target-short')?.textContent).toBe(
+      'スマホで AR を始めて、この画像にかざしてください',
+    );
+    expect(document.querySelector('dialog svg')?.outerHTML).toBe(
+      document.querySelector('.lp-phone svg')?.outerHTML,
+    );
+    // 開始画面は体験が始まると消えるので、その外に置く
+    expect(dialog()?.parentElement).toBe(document.body);
+  });
+
+  it('「閉じる」で閉じ、もう一度押すと同じ画面をまた開く（R4）', async () => {
+    await show();
+    const first = dialog();
+    dialog()?.querySelector('button')?.click();
+    expect(dialog()?.open ?? false).toBe(false);
+    open()?.click();
+    expect(document.querySelectorAll('dialog')).toHaveLength(1);
+    expect(dialog()).toBe(first);
+    expect(dialog()?.open).toBe(true);
+  });
+
+  it('画像を読めなければ理由を出し、開き直すと読み込み直す（R5）', async () => {
+    await show();
+    const trouble = document.querySelector('dialog [role="alert"]');
+    expect(trouble?.textContent).toBe('');
+    const failed = image();
+    failed?.dispatchEvent(new Event('error'));
+    expect(trouble?.textContent).toBe('画像を読み込めませんでした。閉じて、もう一度お試しください');
+    expect(image()?.isConnected ?? false).toBe(false);
+    dialog()?.querySelector('button')?.click();
+    open()?.click();
+    expect(trouble?.textContent).toBe('');
+    expect(image()).not.toBe(failed);
+    expect(image()?.getAttribute('src')).toBe(target);
   });
 });

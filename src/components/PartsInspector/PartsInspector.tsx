@@ -139,6 +139,24 @@ export function PartsInspector({
       </FieldGroup>
     );
   }
+  if (selection.section === 'target') {
+    const { file, showOnPc } = config.target;
+    return (
+      <FieldGroup title="かざす画像">
+        <CheckField
+          label="PC で開いた人に、かざす画像を画面に出す"
+          checked={showOnPc === true}
+          onChange={(checked) =>
+            onChange({ ...config, target: checked ? { file, showOnPc: true } : { file } })
+          }
+        />
+        <p className={styles.note}>
+          ポスターなどが手元に無くても、スマホを PC の画面にかざして試せます。https://
+          で公開したページにだけ出ます。画像の差し替えは、チャットで頼んでください
+        </p>
+      </FieldGroup>
+    );
+  }
   return (
     <FieldGroup title="体験中の UI">
       <SelectField

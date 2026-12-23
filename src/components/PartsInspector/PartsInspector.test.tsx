@@ -546,6 +546,19 @@ describe('PartsInspector', () => {
       screen.getByText('音のボタンは、動画か声のある部品があるときだけ出せます'),
     ).toBeInTheDocument();
   });
+
+  it('かざす画像: PC の画面に出すかを変えられ、画像の名前は変わらない（lp-target-on-pc.md の R8）', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'target' }} />);
+    const check = screen.getByLabelText('PC で開いた人に、かざす画像を画面に出す');
+    expect(check).not.toBeChecked();
+    await userEvent.click(check);
+    expect(check).toBeChecked();
+    expect(latest).toEqual({ ...itConfig, target: { file: 'image-1.jpg', showOnPc: true } });
+    // 外したら、付ける前と同じ設定に戻る
+    await userEvent.click(check);
+    expect(latest).toEqual(itConfig);
+  });
+
   it('ページ送り: ページの画像を選び直し、足し（10 枚まで）、消せる（2 枚のときは消せない）', async () => {
     render(
       <Harness
