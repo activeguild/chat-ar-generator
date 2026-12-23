@@ -1,0 +1,54 @@
+@use "../../styles/variables" as *;
+
+// ほかの欄の名前（EditFields の .label）と同じ見た目
+.title {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(rem(64px), 1fr));
+  gap: rem($spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+  width: 100%;
+  padding: rem($spacing-xs);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-black;
+  font-family: inherit;
+  font-size: rem($font-size-sm);
+  text-align: center;
+  cursor: pointer;
+
+  &:hover {
+    background: $color-gray-100;
+  }
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    box-shadow: 0 0 0 1px $color-primary;
+    color: $color-primary;
+  }
+}
+
+.sample {
+  height: rem(40px);
+  border-radius: rem($spacing-xs);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
