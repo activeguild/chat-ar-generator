@@ -167,10 +167,12 @@ describe('changeSummary（360 度）', () => {
   it('「個別に指定」のほかの並べ方どうしで変え、物を書く順番も変えたら、「並べ方」だけを出す', () => {
     const arc: Ar360Config = {
       ...base,
-      layout: { type: 'arc' },
+      layout: { type: 'arc', distance: 5, width: 120 },
       objects: [...base.objects].reverse(),
     };
-    expect(changeSummary({ ...base, layout: { type: 'ring' } }, arc)).toEqual(['並べ方']);
+    expect(changeSummary({ ...base, layout: { type: 'ring', distance: 5 } }, arc)).toEqual([
+      '並べ方',
+    ]);
   });
 
   it('「個別に指定」で物を 1 つ入れ替えたら、触っていない物は数えない', () => {
