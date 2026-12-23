@@ -8,7 +8,7 @@ import { renderAr360Page } from './page';
 export type PublishInput = {
   config: Ar360Config;
   outputDir: string;
-  /** ar360.js / ar360.css / ambient.js / shapes.js / wake-lock.js / lp-share.js / tap-burst.js のあるフォルダ */
+  /** ar360.js / ar360.css / ambient.js / shapes.js / wake-lock.js / lp-share.js / tap-burst.js / photo-timer.js のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ（three.module.js が three.core.js を読む） */
   threeDir: string;
@@ -74,6 +74,7 @@ export async function publishAr360(input: PublishInput): Promise<void> {
       'wake-lock.js',
       'lp-share.js',
       'tap-burst.js',
+      'photo-timer.js',
     ]);
     await copyThree(threeDir, staging);
     for (const file of imageFiles(config)) {
