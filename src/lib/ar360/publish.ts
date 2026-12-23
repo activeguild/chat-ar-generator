@@ -2,10 +2,11 @@ import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { copyThree } from '../ar/oldSafari';
 import { writeQrScript } from '../ar/qrScript';
+import type { UploadedImage } from '../projects/types';
 import { type Ar360Config, clearSceneOf } from './config';
 import { imageFiles } from './images';
 import { renderAr360Page } from './page';
-import { sceneFile, scenePreviewFile } from './scenes';
+import { panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
 
 export type PublishInput = {
   config: Ar360Config;
@@ -18,6 +19,8 @@ export type PublishInput = {
   scenesDir: string;
   /** アップロードした画像の名前から、保存してある場所を返す */
   assetPath: (file: string) => string;
+  /** アップロードした画像（背景の粗い画像があるかを引く） */
+  uploads?: UploadedImage[];
 };
 
 /**
@@ -67,9 +70,9 @@ export async function copyFiles(from: string, to: string, names: string[]): Prom
 
 /** 生成ページを outputDir に書き出す。途中で失敗したら前のページを残す */
 export async function publishAr360(input: PublishInput): Promise<void> {
-  const { config, outputDir, runtimeDir, threeDir, scenesDir, assetPath } = input;
+  const { config, outputDir, runtimeDir, threeDir, scenesDir, assetPath, uploads } = input;
   await replaceFolder(outputDir, async (staging) => {
-    await writeFile(join(staging, 'index.html'), renderAr360Page(config));
+    await writeFile(join(staging, 'index.html'), renderAr360Page(config, undefined, uploads));
     await copyFiles(runtimeDir, staging, [
       'ar360.js',
       'ar360.css',
@@ -93,6 +96,8 @@ export async function publishAr360(input: PublishInput): Promise<void> {
       const preview = join(scenesDir, `${scene}-preview.jpg`);
       await copyFile(preview, join(staging, scenePreviewFile(scene)));
     }
+    const preview = background.type === 'image' && panoramaPreviewFile(background, uploads);
+    if (preview) await copyFile(assetPath(preview), join(staging, preview));
     for (const file of imageFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }

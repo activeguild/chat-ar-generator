@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { mp3File, mp4File, pngImage } from '../../../test/mediaFiles';
+import { jpeg } from '../../../test/projectServiceFixture';
 import type { Ar360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
 import { UPLOAD_LIMITS } from '../ar360/images';
@@ -515,6 +516,75 @@ describe('projectService', () => {
     createMessage.mockClear();
     return id;
   }
+
+  describe('アップロードした 360 度画像の粗い画像（scene-fast-preview.md）', () => {
+    const assets = (id: string) => readdir(join(root, 'data', 'projects', id, 'assets'));
+
+    it('R8: 背景の画像と一緒に送ると並べて保存し、書き出したページと写したプロジェクトにも入る', async () => {
+      const { id } = await service.create('ourStory');
+      const rough = jpeg(640, 320, 100 * 1024);
+      const sent = await service.upload(id, png(4096, 2048), null, rough);
+      expect(sent.ok && sent.value.project.uploads).toEqual([
+        { file: 'image-1.png', width: 4096, height: 2048, bytes: 33, preview: true },
+      ]);
+      const added = await service.addImage(id, jpeg(4096, 2048), 'background', rough);
+      expect(added.ok && added.value.image).toMatchObject({ file: 'image-2.jpg', preview: true });
+      expect(await assets(id)).toEqual([
+        'image-1-preview.jpg',
+        'image-1.png',
+        'image-2-preview.jpg',
+        'image-2.jpg',
+      ]);
+      const path = join(root, 'data', 'projects', id, 'assets', 'image-1-preview.jpg');
+      expect((await readFile(path)).equals(rough)).toBe(true);
+
+      const view = await service.get(id);
+      if (!view.ok || view.value.config === null) throw new Error('not published');
+      const background = { type: 'image', file: 'image-1.png' };
+      const edited = await service.edit(id, {
+        target: 'scene',
+        baseVersion: view.value.publishedVersion,
+        config: { ...view.value.config, background },
+      });
+      expect(edited.ok).toBe(true);
+      const images = async (of: string) =>
+        (await readdir(service.outputDir(of))).filter((f) => f.startsWith('image-'));
+      expect(await images(id)).toEqual(['image-1-preview.jpg', 'image-1.png']);
+      const copy = await service.copy(id);
+      expect(copy.ok && (await images(copy.value.id))).toEqual([
+        'image-1-preview.jpg',
+        'image-1.png',
+      ]);
+    });
+
+    it('R8: LP の画像に付けて送られても保存しない', async () => {
+      const { id } = await service.create();
+      const added = await service.addImage(id, png(300, 200), 'lp', jpeg(640, 320));
+      expect(added.ok && added.value.image).not.toHaveProperty('preview');
+      expect(await assets(id)).toEqual(['image-1.png']);
+    });
+
+    it.each([
+      ['PNG', png(640, 320)],
+      ['画像でない', Buffer.from('rough')],
+      ['幅が 640 画素を超える', jpeg(641, 320)],
+      ['高さが 640 画素を超える', jpeg(320, 641)],
+      ['大きさが 0', jpeg(0, 320)],
+      ['100KB を超える', jpeg(640, 320, 100 * 1024 + 1)],
+    ])('R10: 粗い画像が %s なら、画像だけを保存してログに残す', async (_name, rough) => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { id } = await service.create();
+      const added = await service.addImage(id, png(4096, 2048), 'background', rough);
+      expect(added.ok && added.value.image).toEqual({
+        file: 'image-1.png',
+        width: 4096,
+        height: 2048,
+        bytes: 33,
+      });
+      expect(await assets(id)).toEqual(['image-1.png']);
+      expect(log).toHaveBeenCalledTimes(1);
+    });
+  });
 
   describe('addImage（編集画面から画像を足す）', () => {
     it('画像を保存して返し、Claude には送らない（会話も版も変えない）', async () => {

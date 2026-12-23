@@ -103,6 +103,7 @@ const UploadedImageSchema = z.object({
   height: z.number(),
   bytes: z.number(),
   target: z.object({ features: z.number() }).optional(),
+  preview: z.literal(true).optional(),
 });
 
 const UploadedMediaSchema = z.union([

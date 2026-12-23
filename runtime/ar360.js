@@ -317,7 +317,7 @@ export function walkFinds({ near, wasNear, ordered, isNext }) {
 }
 
 /**
- * 360 度背景を読む。panoramaPreview（粗い景色。アップロードした画像には無い）を先に頼み、panorama を読み終わるまで
+ * 360 度背景を読む。panoramaPreview（粗い景色。無いこともある）を先に頼み、panorama を読み終わるまで
  * それを出す（docs/specs/scene-fast-preview.md）。finished は panorama の読み込みの終わりに、読めたかを渡して呼ぶ。
  * withoutPreview は、粗い景色が無い・読めないときに呼ぶ
  */

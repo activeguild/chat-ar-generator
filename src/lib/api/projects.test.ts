@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { makePanoramaPreview } from '../images/panoramaPreview';
 import {
   ApiError,
   addImage,
@@ -18,6 +19,8 @@ import {
   TURN_TIMEOUT_MS,
   uploadImage,
 } from './projects';
+
+vi.mock('../images/panoramaPreview', () => ({ makePanoramaPreview: vi.fn(async () => null) }));
 
 function stubFetch(response: Response | Error | DOMException) {
   const fetchMock = vi.fn<typeof fetch>();
@@ -103,7 +106,7 @@ describe('projects API', () => {
   it('画像はフォームの file で送る。画像のカードからなら questionId も付ける', async () => {
     const fetchMock = stubFetch(Response.json({ project }));
     const file = new File(['x'], 'a.png');
-    await expect(uploadImage('p1', file, null)).resolves.toEqual(project);
+    await expect(uploadImage('p1', file, null, 'background')).resolves.toEqual(project);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/assets');
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST');
     const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
@@ -112,7 +115,7 @@ describe('projects API', () => {
     expect(body.has('questionId')).toBe(false);
 
     const card = stubFetch(Response.json({ project }));
-    await uploadImage('p1', file, 'toolu_1');
+    await uploadImage('p1', file, 'toolu_1', 'lp');
     const sent = card.mock.calls[0]?.[1]?.body as FormData;
     expect(sent.get('questionId')).toBe('toolu_1');
   });
@@ -131,6 +134,32 @@ describe('projects API', () => {
     await addImage('p1', file, 'background');
     const sent = bg.mock.calls[0]?.[1]?.body as FormData;
     expect(sent.get('purpose')).toBe('background');
+  });
+
+  it('360 度背景に使う画像だけ、粗い画像を作って一緒に送る（scene-fast-preview.md の R8）', async () => {
+    const rough = new Blob(['rough'], { type: 'image/jpeg' });
+    const make = vi.mocked(makePanoramaPreview).mockResolvedValue(rough);
+    const file = new File(['x'], 'a.png');
+    const sent = async (run: () => Promise<unknown>) => {
+      const fetchMock = stubFetch(Response.json({ project }));
+      await run();
+      const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+      const preview = body.get('preview');
+      return preview === null ? null : (preview as File).size;
+    };
+    expect(await sent(() => uploadImage('p1', file, null, 'background'))).toBe(rough.size);
+    expect(await sent(() => addImage('p1', file, 'background'))).toBe(rough.size);
+    expect(make.mock.calls).toEqual([[file], [file]]);
+
+    for (const purpose of ['lp', 'target', 'video', 'audio'] as const) {
+      expect(await sent(() => uploadImage('p1', file, 'toolu_1', purpose))).toBeNull();
+    }
+    expect(await sent(() => addImage('p1', file, 'lp'))).toBeNull();
+    expect(make).toHaveBeenCalledTimes(2);
+
+    // 作れなかったときは、画像だけを送る
+    make.mockResolvedValue(null);
+    expect(await sent(() => uploadImage('p1', file, null, 'background'))).toBeNull();
   });
 
   it('編集画面から動画・声を足す（種類つきのフォームで送る）', async () => {
@@ -200,7 +229,7 @@ describe('projects API', () => {
     stubFetch(Response.json({ project }));
     await sendMessage('p1', { kind: 'start' });
     stubFetch(Response.json({ project }));
-    await uploadImage('p1', new File(['x'], 'a.png'), null);
+    await uploadImage('p1', new File(['x'], 'a.png'), null, 'background');
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([15_000, 150_000, 150_000]);
     expect(REQUEST_TIMEOUT_MS).toBe(15_000);
     expect(TURN_TIMEOUT_MS).toBe(150_000);

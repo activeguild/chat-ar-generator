@@ -7,9 +7,11 @@ import {
   IMAGE_MESSAGES,
   type ImageLimits,
   LP_IMAGE_LIMITS,
+  PREVIEW_LIMITS,
   UPLOAD_LIMITS,
 } from '../ar360/images';
 import { publishAr360 } from '../ar360/publish';
+import { uploadPreviewFile } from '../ar360/scenes';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
@@ -152,7 +154,7 @@ export function createProjectService(options: ServiceOptions) {
 
   /**
    * 設定を output/<ID>/ に書き出す。設定が指す素材（アップロード済みかは呼び出し側が確かめる）を一緒に置く。
-   * uploads はかざす画像の大きさ（認識用のデータの切り出し）を引くのに使う
+   * uploads はかざす画像の大きさ（認識用のデータの切り出し）と、360 度背景の粗い画像があるかを引くのに使う
    */
   function publisher(id: string, uploads: UploadedImage[]) {
     const common = {
@@ -163,7 +165,7 @@ export function createProjectService(options: ServiceOptions) {
     };
     return async (config: ArConfig) => {
       if (!isImageTracking(config))
-        return publishAr360({ ...common, scenesDir: options.scenesDir, config });
+        return publishAr360({ ...common, scenesDir: options.scenesDir, config, uploads });
       const target = targetUpload(config, uploads);
       await publishImageTracking({ ...common, config, target, engineDir: options.engineDir });
     };
@@ -171,12 +173,14 @@ export function createProjectService(options: ServiceOptions) {
 
   /**
    * 画像を検証して、アップロードごとに別の名前で保存する（断った画像で、前に決めた画像を上書きしない）。
-   * purpose は使い道の上限: lp = LP の画像、background = 360 度背景（チャット欄の「画像を添付」も）
+   * purpose は使い道の上限: lp = LP の画像、background = 360 度背景（チャット欄の「画像を添付」も）。
+   * preview はブラウザが作った粗い画像。360 度背景のときだけ、受け付けられれば一緒に保存する
    */
   async function saveImage(
     record: ProjectRecord,
     data: Buffer,
     purpose: ImagePurpose | 'target',
+    preview: Buffer | null,
   ): Promise<ServiceResult<{ image: UploadedImage; uploads: UploadedImage[] }>> {
     if (purpose === 'target') return saveTarget(record, data);
     const lp = purpose === 'lp';
@@ -194,8 +198,23 @@ export function createProjectService(options: ServiceOptions) {
       height: info.height,
       bytes: data.length,
     };
+    if (!lp && preview !== null) {
+      if (isPreview(preview)) {
+        await store.writeAsset(record.id, uploadPreviewFile(image.file), preview);
+        image.preview = true;
+      } else {
+        // 無くても AR は動くので、画像は受け付ける
+        console.error('preview rejected:', { id: record.id, bytes: preview.length });
+      }
+    }
     await store.writeAsset(record.id, image.file, data);
     return { ok: true, value: { image, uploads: [...record.uploads, image] } };
+  }
+
+  function isPreview(data: Buffer): boolean {
+    const info = data.length <= PREVIEW_LIMITS.bytes ? imageInfo(data) : null;
+    if (info?.type !== 'jpeg' || info.width === 0 || info.height === 0) return false;
+    return info.width <= PREVIEW_LIMITS.width && info.height <= PREVIEW_LIMITS.height;
   }
 
   const reject = (error: string) => ({ ok: false, status: 400, error }) as const;
@@ -399,12 +418,14 @@ export function createProjectService(options: ServiceOptions) {
 
     /**
      * 画像を保存し、Claude に伝える。questionId は画像のカードから送ったときの質問の ID（カードの用途の上限で受け付ける）。
-     * チャット欄の「画像を添付」からなら null（360 度背景の上限で受け付け、用途は Claude が聞く）
+     * チャット欄の「画像を添付」からなら null（360 度背景の上限で受け付け、用途は Claude が聞く）。
+     * preview はブラウザが作った粗い画像
      */
     upload(
       id: string,
       data: Buffer,
       questionId: string | null = null,
+      preview: Buffer | null = null,
     ): Promise<ServiceResult<{ project: ProjectView }>> {
       return locked(id, async () => {
         const loaded = await loadForTurn(id);
@@ -429,7 +450,7 @@ export function createProjectService(options: ServiceOptions) {
           }
         }
         // 動画・声は上で返したので、ここに来るのは画像の用途だけ
-        const saved = await saveImage(record, data, purpose as ImagePurpose | 'target');
+        const saved = await saveImage(record, data, purpose as ImagePurpose | 'target', preview);
         if (!saved.ok) return saved;
         const { image, uploads } = saved.value;
         const project = await advance(
@@ -445,11 +466,12 @@ export function createProjectService(options: ServiceOptions) {
       id: string,
       data: Buffer,
       purpose: ImagePurpose,
+      preview: Buffer | null = null,
     ): Promise<ServiceResult<{ project: ProjectView; image: UploadedImage }>> {
       return locked(id, async () => {
         const loaded = await loadForTurn(id);
         if (!loaded.ok) return loaded;
-        const saved = await saveImage(loaded.value, data, purpose);
+        const saved = await saveImage(loaded.value, data, purpose, preview);
         if (!saved.ok) return saved;
         const record = await store.save({ ...loaded.value, uploads: saved.value.uploads });
         const project = settledView(record);
