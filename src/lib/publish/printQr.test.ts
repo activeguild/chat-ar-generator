@@ -52,6 +52,13 @@ describe('parsePublicUrl', () => {
     },
   );
 
+  it('誰に見えてしまうかを、使う場面に合わせて言う', () => {
+    expect(parsePublicUrl('https://user@example.com/', 'サイトを見た人')).toEqual({
+      ok: false,
+      message: 'URL からユーザー名とパスワードを外してください。サイトを見た人に見えてしまいます',
+    });
+  });
+
   it('300 文字までは受け取り、301 文字は断る（% の形に直した後の長さ）', () => {
     const base = 'https://example.com/';
     expect(parsePublicUrl(base + 'a'.repeat(300 - base.length)).ok).toBe(true);

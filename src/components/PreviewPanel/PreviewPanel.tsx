@@ -3,7 +3,9 @@ import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
 import type { PosterStyle } from '../../lib/publish/printPoster';
+import { useCopy } from '../../lib/ui/useCopy';
 import { useWideScreen } from '../../lib/useWideScreen';
+import { EmbedCode } from '../EmbedCode/EmbedCode';
 import { PrintQr } from '../PrintQr/PrintQr';
 import styles from './PreviewPanel.module.scss';
 
@@ -31,15 +33,6 @@ const VIEWS: { value: View; label: string }[] = [
 ];
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
-
-// 「コピーしました」を出しておく時間（決定 220）
-const COPIED_MS = 2000;
-
-async function writeClipboard(text: string) {
-  // http で開いた画面など、クリップボードの API が無いブラウザがある
-  if (navigator.clipboard === undefined) throw new Error('クリップボードを使えません');
-  await navigator.clipboard.writeText(text);
-}
 
 function releaseUrl(saved: { current: string | null }) {
   if (saved.current !== null) URL.revokeObjectURL(saved.current);
@@ -89,21 +82,7 @@ export function PreviewPanel({
     }
     setDownloading(false);
   };
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  useEffect(() => {
-    if (copyState !== 'copied') return;
-    const timer = setTimeout(() => setCopyState('idle'), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copyState]);
-  const copyUrl = async (url: string) => {
-    try {
-      await writeClipboard(url);
-      setCopyState('copied');
-    } catch (error) {
-      console.error(error);
-      setCopyState('failed');
-    }
-  };
+  const { copyState, copy } = useCopy();
 
   const wide = useWideScreen();
   // 幅 768px 未満（スマホ）では編集しない
@@ -191,6 +170,7 @@ export function PreviewPanel({
       )}
       {version > 0 && history}
       {version > 0 && <PrintQr projectId={projectId} poster={poster} />}
+      {version > 0 && <EmbedCode title={poster?.title ?? 'AR'} />}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
       )}
@@ -213,7 +193,7 @@ export function PreviewPanel({
               {share.url}
             </a>
             <div>
-              <button type="button" className={styles.copy} onClick={() => void copyUrl(share.url)}>
+              <button type="button" className={styles.copy} onClick={() => void copy(share.url)}>
                 {copyState === 'copied' ? 'コピーしました' : 'URL をコピー'}
               </button>
             </div>

@@ -1,0 +1,101 @@
+@use "../../styles/variables" as *;
+
+.box {
+  padding: rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+}
+
+.summary {
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+}
+
+.form {
+  margin-top: rem($spacing-sm);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.label {
+  display: block;
+  margin: rem($spacing-sm) 0 rem($spacing-xs);
+  font-size: rem($font-size-sm);
+  font-weight: $font-weight-bold;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+}
+
+.input,
+.select,
+.code {
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font: inherit;
+}
+
+.input,
+.code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.input[aria-invalid="true"] {
+  border-color: $color-error;
+}
+
+.select {
+  background: $color-white;
+}
+
+.code {
+  font-family: monospace;
+  font-size: rem($font-size-sm);
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
+
+.error {
+  margin: rem($spacing-xs) 0 0;
+  color: $color-error;
+  font-size: rem($font-size-sm);
+}
+
+.result {
+  margin-top: rem($spacing-md);
+}
+
+.copy {
+  margin-top: rem($spacing-sm);
+  padding: rem($spacing-xs) rem($spacing-md);
+  border: 1px solid $color-primary;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  color: $color-primary;
+  font: inherit;
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &:hover {
+    background: $color-primary;
+    color: $color-white;
+  }
+}
+
+.steps {
+  margin: rem($spacing-md) 0 0;
+  padding-left: rem($spacing-lg);
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}

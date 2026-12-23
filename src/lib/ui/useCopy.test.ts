@@ -1,0 +1,43 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useCopy } from './useCopy';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('useCopy', () => {
+  it('コピーできたら 2 秒だけ copied になる', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const { result } = renderHook(() => useCopy());
+    expect(result.current.copyState).toBe('idle');
+    await act(() => result.current.copy('abc'));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('abc');
+    expect(result.current.copyState).toBe('copied');
+    act(() => vi.advanceTimersByTime(1999));
+    expect(result.current.copyState).toBe('copied');
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.copyState).toBe('idle');
+  });
+
+  it('クリップボードの無いブラウザ・断られたときは failed になり、残る', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('navigator', {});
+    const { result } = renderHook(() => useCopy());
+    await act(() => result.current.copy('abc'));
+    expect(result.current.copyState).toBe('failed');
+    expect(log).toHaveBeenLastCalledWith(new Error('クリップボードを使えません'));
+    const denied = new Error('denied');
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(denied) } });
+    await act(() => result.current.copy('abc'));
+    expect(log).toHaveBeenLastCalledWith(denied);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(result.current.copyState).toBe('failed');
+  });
+});

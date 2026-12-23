@@ -18,16 +18,15 @@ function isLocalHost(hostname: string): boolean {
   return !host.includes('.') || /\.(local|localhost)$/.test(host) || PRIVATE_IPV4.test(host);
 }
 
-/** 入力を、QR コードに入れてよい URL にする。だめなら理由を返す */
-export function parsePublicUrl(input: string): PublicUrl {
+/** 入力を、QR コードや埋め込むコードに入れてよい URL にする。だめなら理由を返す。viewers は URL が見える人（断る文に使う） */
+export function parsePublicUrl(input: string, viewers = 'QR コードを読み取った人'): PublicUrl {
   const text = input.trim();
   const url = URL.canParse(text) ? new URL(text) : null;
   if (url === null) return { ok: false, message: NOT_HTTPS };
   if (url.username !== '' || url.password !== '') {
     return {
       ok: false,
-      message:
-        'URL からユーザー名とパスワードを外してください。QR コードを読み取った人に見えてしまいます',
+      message: `URL からユーザー名とパスワードを外してください。${viewers}に見えてしまいます`,
     };
   }
   if (url.protocol === 'http:') {

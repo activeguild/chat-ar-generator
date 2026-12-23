@@ -1858,9 +1858,12 @@ describe('ChatScreen', () => {
     it('印刷用のポスターの見出しに、AR のタイトルを入れる', async () => {
       vi.mocked(fetchProject).mockResolvedValue(published);
       render(<ChatScreen projectId="p1" />);
-      await userEvent.click(await screen.findByText('印刷用の QR コードを作る'));
+      const summary = await screen.findByText('印刷用の QR コードを作る');
+      await userEvent.click(summary);
       await userEvent.type(
-        screen.getByRole('textbox', { name: '置いた先の URL' }),
+        within(summary.closest('details') as HTMLElement).getByRole('textbox', {
+          name: '置いた先の URL',
+        }),
         'https://example.com/{Enter}',
       );
       const { title } = editConfig;
