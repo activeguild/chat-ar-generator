@@ -543,6 +543,16 @@ export function hasWalkedUp(object, viewer, startDist) {
   return d < NEAR_FOUND && d < startDist - APPROACH;
 }
 
+/** 3D を準備できないとき、LP の開始ボタンの下に理由を出す（docs/specs/ar360-unsupported-device.md） */
+function showUnsupported(button) {
+  const guide = document.createElement('p');
+  guide.className = 'lp-unsupported';
+  guide.setAttribute('role', 'alert');
+  guide.textContent =
+    '3D を表示できないため、この AR は体験できません。開き直すか、別のブラウザ・端末で開いてください';
+  button.after(guide);
+}
+
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
   // 体験中の画面の部品は設定で出さないことがあるため、無い部品への操作は何もしない
@@ -565,7 +575,15 @@ export function startAr360(THREE, config) {
     );
   }
   // ---------- 3D の基本 ----------
-  const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
+  } catch (err) {
+    // 3D（WebGL）を使えない端末では例外になる。受け取らないと、開始ボタンが押せないまま何も出ない
+    console.error(err);
+    showUnsupported($('go'));
+    return;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
