@@ -107,7 +107,11 @@ describe('TOOLS', () => {
     );
     expect(section).toContain('会社の歩み・作り方の手順・見どころ巡り・謎解き');
     expect(section).toContain('label には番号を書かない');
-    expect(section).toContain('はずれ（decoy）とは一緒に使えない');
+    expect(section).toContain(
+      'はずれ（decoy）とは一緒に使えない。見つけるゲームを OFF にした・はずれを混ぜた書き出しでは順番が消えるので、戻すときは true を書く',
+    );
+    expect(section).toContain('ラベルの頭に「1. 」からの番号が自動で付く');
+    expect(section).toContain('順番を変えるときは objects の並びを変える');
   });
 
   it('360 度・画像トラッキングの進め方に、魚と鳥の向きと自転の注意を含む', () => {
@@ -882,7 +886,7 @@ describe('TOOLS', () => {
                 findOrder: {
                   type: 'boolean',
                   description:
-                    '見つけるゲームで、objects に書いた順にしか見つからないようにするか。true なら、ラベルの頭に 1 からの番号が自動で付き（label に番号を書かない）、次の番号の物だけが見つかる。はずれ（decoy）とは一緒に使えない。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
+                    '見つけるゲームで、objects に書いた順にしか見つからないようにするか。true なら、ラベルの頭に 1 からの番号が自動で付き（label に番号を書かない）、次の番号の物だけが見つかる。はずれ（decoy）とは一緒に使えない。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを OFF にした・はずれを混ぜた書き出しでは残らない）',
                 },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],

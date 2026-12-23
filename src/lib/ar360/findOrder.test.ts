@@ -95,6 +95,19 @@ describe('見つける順番のページ（R5・R8）', () => {
     );
   });
 
+  it('始めの表示は、体験中の表示と同じ文にする', () => {
+    for (const label of ['入口', '']) {
+      const text = page(withOrder(true, { objects: [{ ...base, label }] })).getElementById('count');
+      expect(text?.textContent).toBe(countText(0, 1, { labelText: orderedLabel(label, 0) }));
+    }
+  });
+
+  it('編集画面ではずれと順番の両方を選んでいる間は、順番の文を出さない（ラベルの番号と同じ）', () => {
+    const doc = page(withOrder(true, { ...howTo, ...DECOYS }));
+    expect(doc.getElementById('count')?.textContent).toBe('見つけた 0 / 2');
+    expect(doc.querySelector('#start .small')?.textContent).not.toContain('番号の順');
+  });
+
   it('ラベルの記号は文字のまま出す', () => {
     const count = page(withOrder(true, { objects: [{ ...base, label: '<b>&' }] })).getElementById(
       'count',

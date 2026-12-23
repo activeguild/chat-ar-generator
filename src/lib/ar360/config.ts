@@ -412,9 +412,10 @@ export function hasDecoys({ features, objects }: Ar360Config): boolean {
   return features.findGame && objects.some((o) => o.decoy === true);
 }
 
-/** 決めた順番で見つけるゲームか（見つけるゲームが OFF の間、順番は効かない） */
-export function hasFindOrder({ features }: Ar360Config): boolean {
-  return features.findGame && features.findOrder === true;
+/** 決めた順番で見つけるゲームか（見つけるゲームが OFF の間と、編集画面ではずれと両方を選んでいる間は効かない） */
+export function hasFindOrder(config: Ar360Config): boolean {
+  const { findGame, findOrder } = config.features;
+  return findGame && findOrder === true && !hasDecoys(config);
 }
 
 /** 撮影ボタンを出すか（設定に無いのは「出さない」と同じ） */

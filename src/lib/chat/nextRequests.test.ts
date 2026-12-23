@@ -106,7 +106,9 @@ describe('nextRequests（360 度）', () => {
       text: '見つけるゲームで、番号の順に見つけてもらうようにしてください。順番は、',
     });
     const ordered = { ...full, objects, features: { ...full.features, findOrder: true } };
-    expect(labels(ordered)).not.toContain('番号の順に見つけてもらう');
+    expect(labels(ordered)).toEqual(['色や雰囲気を変える']);
+    // はずれと順番は一緒に使えない
+    expect(labels(full)).not.toContain('番号の順に見つけてもらう');
     expect(labels({ ...full, objects: objects.slice(0, 1) })).not.toContain(
       '番号の順に見つけてもらう',
     );

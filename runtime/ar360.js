@@ -991,8 +991,9 @@ export function startAr360(THREE, config) {
   let cameraGuide = '';
   let sensorGuide = '';
   let orderGuide = ''; // まだ順番の来ていない物を押したときの案内
+  // 押したことへの答えなので、出している間はほかの案内と並べない
   const guideText = () =>
-    [orderGuide, cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
+    orderGuide || [cameraGuide, sensorGuide].filter((text) => text !== '').join(' ');
   function showGuide() {
     note.textContent = guideText();
   }
@@ -1639,6 +1640,8 @@ export function startAr360(THREE, config) {
     clearTimeout(orderGuideTimer);
     if (orderGuide === text) return;
     orderGuide = text;
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (text === '' && note.textContent === PHOTO_FAILED) return;
     showGuide();
   }
   // まだ順番の来ていない物を押した。はずれと違い、後で見つけられるので × は付けない
