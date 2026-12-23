@@ -149,9 +149,10 @@ export function LpCanvas({ projectId, config, revision, selected, onSelect, onCh
             </button>
           ))}
         </fieldset>
-        {/* 等倍のときも場所は空けておく。文が折り返す窓で、文の有無で置く場所の高さ（＝縮め方）が変わらないように */}
+        {/* 等倍のときも場所は空けておく。文が折り返す窓で、文の有無や
+            桁数（100% と 99%）で置く場所の高さ（＝縮め方）が変わると、縮め方が行き来し続ける */}
         <p className={styles.note} style={{ visibility: scale < 1 ? 'visible' : 'hidden' }}>
-          {`実際の ${Math.floor(scale * 100)}% の大きさで表示しています`}
+          {`実際の ${Math.min(99, Math.floor(scale * 100))}% の大きさで表示しています`}
         </p>
       </div>
       <div ref={stage} className={styles.stage}>

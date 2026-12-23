@@ -214,7 +214,8 @@ describe('LpCanvas', () => {
     const place = (width: number, height: number) => Object.assign(area, { width, height });
     const button = (name: string) => screen.getByRole('button', { name });
     const noteBox = () => screen.getByText(/大きさで表示しています/);
-    const note = () => (noteBox().style.visibility === 'hidden' ? undefined : noteBox().textContent);
+    const note = () =>
+      noteBox().style.visibility === 'hidden' ? undefined : noteBox().textContent;
     const box = () => frame().parentElement as HTMLElement;
 
     it('開いたときはスマホの画面（390×664）を等倍で出す', () => {
@@ -286,6 +287,8 @@ describe('LpCanvas', () => {
       place(800, 700);
       render(<Harness />);
       expect(noteBox()).not.toBeVisible();
+      // 「100%」だと 1 桁ぶん広く、隠れているときだけ折り返す幅ができる
+      expect(noteBox()).toHaveTextContent('実際の 99% の大きさで表示しています');
       place(195, 700);
       resize.fire();
       expect(noteBox()).toBeVisible();
