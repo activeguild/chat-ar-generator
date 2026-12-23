@@ -6,8 +6,6 @@ import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
-import { sceneReplaced, startsOnCamera } from '../projects/versions';
-import { replacedNotice, startNotice } from './edit';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
 export type ConfigTool = typeof SET_AR_CONFIG | typeof SET_IMAGE_TRACKING_CONFIG;
@@ -95,17 +93,11 @@ function parseInput(
   const missing = missingSpiralHeights(previous, parsed.config);
   if (missing !== null) return { ok: false, errors: [missing] };
   const heights = resetHeights(previous, keepOmitted(previous, parsed.config));
-  const scene =
-    replacedNotice(sceneReplaced(record), previous, heights.config) ||
-    sceneNotice(previous, heights.config);
   return {
     ok: true,
     config: heights.config,
     notice:
-      keptNotice(previous, parsed.config) +
-      heights.notice +
-      scene +
-      startNotice(startsOnCamera(record), previous, heights.config),
+      keptNotice(previous, parsed.config) + heights.notice + sceneNotice(previous, heights.config),
   };
 }
 

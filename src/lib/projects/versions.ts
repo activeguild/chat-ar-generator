@@ -39,22 +39,6 @@ export function recordVersion(
   );
 }
 
-/** いまの書き出しの背景が、書き出した後に近い景色へ置き換わっているか */
-export function sceneReplaced({
-  publishedVersion,
-  versions,
-}: Pick<Recorded, 'publishedVersion' | 'versions'>): boolean {
-  return versions.some((v) => v.version === publishedVersion && v.sceneReplaced === true);
-}
-
-/** いまの書き出しのページが、カメラの映像から始まる古い作りか */
-export function startsOnCamera({
-  publishedVersion,
-  versions,
-}: Pick<Recorded, 'publishedVersion' | 'versions'>): boolean {
-  return versions.some((v) => v.version === publishedVersion && v.startsOnScene !== true);
-}
-
 /** 画面に渡す一覧（新しい順）。設定は大きいので渡さない */
 export function versionSummaries(versions: SavedVersion[]): VersionSummary[] {
   return versions.map(({ version, savedAt, label }) => ({ version, savedAt, label })).reverse();

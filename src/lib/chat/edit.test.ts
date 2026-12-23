@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { itConfig } from '../../../test/imageTrackingConfig';
-import { exampleConfig } from '../ar360/examples';
 import {
   changedKeys,
   EDIT_TARGETS,
@@ -8,12 +6,9 @@ import {
   editMessage,
   isEditBubble,
   isEditMessage,
-  replacedNotice,
   restoreBubble,
   restoreMessage,
-  startNotice,
   unheardEdit,
-  unheardUpgrade,
 } from './edit';
 
 describe('changedKeys', () => {
@@ -161,57 +156,6 @@ describe('editMessage', () => {
   });
 });
 
-describe('replacedNotice', () => {
-  const scene = {
-    ...exampleConfig('starHunt'),
-    background: { type: 'scene', scene: 'sakura-day' },
-  } as const;
-  const NOTICE =
-    '前の書き出しの背景は色で描いた絵でしたが、その作り方をやめたので、近い景色の「桜並木」に替わりました。背景の見た目が前と変わったことと、ほかの景色や自分の 360 度画像にもできることを、ユーザーに必ず伝えてください。';
-
-  it('色で描いた背景が近い景色に置き換わっていて、背景を選び直していなければ、伝える文を返す', () => {
-    expect(replacedNotice(true, scene, { ...scene, title: '別の題名' })).toBe(NOTICE);
-    expect(editMessage('lp', scene, scene, 2, NOTICE).endsWith(NOTICE)).toBe(true);
-    expect(restoreMessage(1, scene, scene, 2, NOTICE).endsWith(NOTICE)).toBe(true);
-  });
-
-  it('置き換わっていない・背景を選び直した・360 度でないときは空文字', () => {
-    expect(replacedNotice(false, scene, scene)).toBe('');
-    const beach = { ...scene, background: { type: 'scene', scene: 'beach-day' } } as const;
-    expect(replacedNotice(true, scene, beach)).toBe('');
-    const image = { ...scene, background: { type: 'image', file: 'image-1.jpg' } } as const;
-    expect(replacedNotice(true, scene, image)).toBe('');
-    expect(replacedNotice(true, null, scene)).toBe('');
-    expect(replacedNotice(true, itConfig, scene)).toBe('');
-    expect(replacedNotice(true, scene, itConfig)).toBe('');
-  });
-});
-
-describe('startNotice', () => {
-  const config = exampleConfig('starHunt');
-  const NOTICE =
-    '前の書き出しは開始するとカメラの映像が出ましたが、いまは 360 度背景から始まります。そのことと、カメラの映像（実際の景色）には、体験中の「カメラ」を押すと替わることを、ユーザーに必ず伝えてください。';
-
-  it('体験の始まりが変わることと、カメラに替える方法を伝える', () => {
-    expect(startNotice(true, config, config)).toBe(NOTICE);
-    const none = { ...config, ui: { ...config.ui, viewToggle: 'none' } } as const;
-    expect(startNotice(true, config, none)).toContain(
-      'カメラの映像（実際の景色）には替えられません。実際の景色に重ねたいなら背景の切り替えを出せることを、ユーザーに必ず',
-    );
-  });
-
-  it('始まりが変わらない・360 度でないときは空文字', () => {
-    expect(startNotice(false, config, config)).toBe('');
-    expect(startNotice(true, null, config)).toBe('');
-    expect(startNotice(true, itConfig, config)).toBe('');
-    expect(startNotice(true, config, itConfig)).toBe('');
-  });
-
-  it('届かなかった知らせにあれば伝え直す', () => {
-    expect(unheardUpgrade(`編集しました。${NOTICE}`, config)).toBe(NOTICE);
-  });
-});
-
 describe('isEditMessage', () => {
   it('editMessage の文だけを見分ける', () => {
     expect(isEditMessage(editMessage('lp', null, {} as never, 1))).toBe(true);
@@ -244,27 +188,16 @@ describe('restoreBubble・restoreMessage', () => {
 });
 
 describe('unheardEdit', () => {
-  const after = { title: 'a', background: { type: 'image' }, ui: {} } as never;
+  const after = { title: 'a' } as never;
 
   it('Claude に届かなかった送信に編集・戻した知らせが入っていれば、いまの設定を伝える文を返す', () => {
-    const note = `（前の知らせが届いていないかもしれないので、もう一度伝えます。ユーザーは設定を手で直したか、前の内容に戻しました。書き出しは済んでいます（バージョン 4）。\nいまの設定:\n{"title":"a","background":{"type":"image"},"ui":{}}\nこれからはこの設定を元に変えてください）`;
+    const note = `（前の知らせが届いていないかもしれないので、もう一度伝えます。ユーザーは設定を手で直したか、前の内容に戻しました。書き出しは済んでいます（バージョン 4）。\nいまの設定:\n{"title":"a"}\nこれからはこの設定を元に変えてください）`;
     const lost = [
       editMessage('lp', null, after, 3),
       `（ユーザーは質問には答えず）\n${restoreMessage(1, null, after, 3)}`,
       `${note}\n\n文字を大きく`,
     ];
     for (const text of lost) expect(unheardEdit(text, after, 4)).toBe(note);
-  });
-
-  it('背景が近い景色に替わった知らせが入っていれば、それも伝え直す（いまの背景に当てはまるときだけ）', () => {
-    const config = exampleConfig('starHunt');
-    const notice = replacedNotice(true, config, config);
-    const lost = editMessage('lp', config, config, 2, notice);
-    expect(unheardEdit(lost, config, 2)).toContain(notice);
-    expect(unheardUpgrade(lost, config)).toBe(notice);
-    expect(unheardUpgrade(lost, exampleConfig('aquarium'))).toBe('');
-    expect(unheardUpgrade(lost, null)).toBe('');
-    expect(unheardUpgrade('文字を大きく', config)).toBe('');
   });
 
   it('入っていなければ null', () => {

@@ -230,26 +230,6 @@ describe('setConfig（set_ar_config で選んだ景色。scene-background.md の
     const again = await set(record, { ...withScene('sakura-day'), title: '別の題名' });
     expect(again).toMatchObject({ ok: true, text: expect.not.stringContaining('用意した景色') });
   });
-
-  it('前の書き出しが色で描いた背景なら、景色を変えていなくても、近い景色に替わったことを 1 回だけ伝える', async () => {
-    const replaced = async () => {
-      const record = projectRecord({ uploads: editUploads });
-      await set(record, withScene('sakura-day'));
-      const { publishedVersion: version, config } = record;
-      record.versions = [{ version, savedAt: '', label: '', config, sceneReplaced: true }];
-      return record;
-    };
-    const record = await replaced();
-    const renamed = { ...withScene('sakura-day'), title: '別の題名' };
-    expect((await set(record, renamed)).text).toContain('近い景色の「桜並木」に替わりました');
-    expect((await set(record, renamed)).text).not.toContain('桜並木');
-    const other = (await set(await replaced(), withScene('beach-day'))).text;
-    expect(other).toContain('用意した景色の「昼の海辺」です');
-    expect(other).not.toContain('替わりました');
-    // 印の無い版なので、カメラから始まる作りだったことも 1 回だけ伝える
-    expect(other).toContain('いまは 360 度背景から始まります');
-    expect((await set(record, renamed)).text).not.toContain('360 度背景から始まります');
-  });
 });
 
 describe('configError', () => {

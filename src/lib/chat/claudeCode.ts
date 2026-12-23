@@ -24,14 +24,7 @@ import {
   uploadNotice,
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
-import {
-  editBubble,
-  editMessage,
-  restoreBubble,
-  restoreMessage,
-  unheardEdit,
-  unheardUpgrade,
-} from './edit';
+import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
@@ -167,10 +160,10 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
     }
     case 'edit':
       record.timeline.push({ kind: 'user', text: editBubble(input.target) });
-      return `${skipNote(record)}${editMessage(input.target, input.before, input.config, input.version, input.notice)}`;
+      return `${skipNote(record)}${editMessage(input.target, input.before, input.config, input.version)}`;
     case 'restore':
       record.timeline.push({ kind: 'user', text: restoreBubble(input.from) });
-      return `${skipNote(record)}${restoreMessage(input.from, input.before, input.config, input.version, input.notice)}`;
+      return `${skipNote(record)}${restoreMessage(input.from, input.before, input.config, input.version)}`;
     case 'retry':
       if (!record.needsRetry || record.retryPrompt === null) {
         throw new TurnInputError('やり直す返答はありません');
@@ -181,14 +174,11 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
 
 /**
  * 失敗した送信を「再送」せずに別の発言を送ると、再送用の内容は置き換わる。そこに編集・戻した知らせがあれば伝え直す文
- * （再送には要らない。設定を丸ごと伝える知らせでは、作りが替わったこと（背景・体験の始まり）だけを伝え直す）
+ * （再送と、設定を丸ごと伝える知らせには要らない）
  */
 function lostEdit(record: ProjectRecord, input: TurnInput): string | null {
   if (!record.needsRetry || record.retryPrompt === null) return null;
-  if (input.kind === 'retry') return null;
-  if (input.kind === 'edit' || input.kind === 'restore') {
-    return unheardUpgrade(record.retryPrompt, input.config) || null;
-  }
+  if (input.kind === 'retry' || input.kind === 'edit' || input.kind === 'restore') return null;
   return unheardEdit(record.retryPrompt, record.config, record.publishedVersion);
 }
 

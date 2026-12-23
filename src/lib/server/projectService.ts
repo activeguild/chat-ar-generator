@@ -12,7 +12,7 @@ import {
 import { publishAr360 } from '../ar360/publish';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
-import { type EditTarget, replacedNotice, startNotice } from '../chat/edit';
+import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
 import { awaitingStart, exampleBubble } from '../chat/start';
 import { imageInfo } from '../images/imageInfo';
@@ -37,8 +37,9 @@ import type {
   UploadedMedia,
   UploadPurpose,
 } from '../projects/types';
+import { upgradeNotices, withNotices } from '../projects/upgradeNotice';
 import { MEDIA_LIMITS, MEDIA_MESSAGES, withinSeconds } from '../projects/uploadCheck';
-import { sceneReplaced, startsOnCamera, versionSummaries } from '../projects/versions';
+import { recordVersion, type SavedVersion, versionSummaries } from '../projects/versions';
 
 const BACKEND_LABELS: Record<ClaudeBackend, string> = { api: 'API', 'claude-code': 'Claude Code' };
 
@@ -257,8 +258,16 @@ export function createProjectService(options: ServiceOptions) {
     return { ok: true, value: { media, all: [...record.media, media] } };
   }
 
-  /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
-  async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
+  /**
+   * 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError。
+   * from は、手の編集・前の内容に戻す書き出しの前のプロジェクト（restored は戻した版）
+   */
+  async function advance(
+    record: ProjectRecord,
+    input: TurnInput,
+    from: ProjectRecord = record,
+    restored?: SavedVersion,
+  ): Promise<ProjectView> {
     const id = record.id;
     const publish = publisher(id, record.uploads);
     // 途中保存で残した版（手の編集・戻した内容）を、会話を進めた後の保存でも残す。
@@ -285,7 +294,13 @@ export function createProjectService(options: ServiceOptions) {
         workDir,
       });
     }
-    const saved = await store.save({ ...next, versions });
+    // 版の見出しは直前の発言から付けるので、知らせを会話に足す前に残す
+    versions = recordVersion({ ...next, versions }, new Date().toISOString());
+    const published = next.publishedVersion > from.publishedVersion;
+    const notices =
+      published && next.config !== null ? upgradeNotices(from, next.config, restored) : [];
+    const timeline = withNotices(next.timeline, notices);
+    const saved = await store.save({ ...next, timeline, versions });
     return settledView(saved);
   }
 
@@ -439,16 +454,8 @@ export function createProjectService(options: ServiceOptions) {
         const version = record.publishedVersion + 1;
         const project = await advance(
           { ...record, typedTexts, config, title: config.title, publishedVersion: version },
-          {
-            kind: 'edit',
-            target: request.target,
-            before: record.config,
-            config,
-            version,
-            notice:
-              replacedNotice(sceneReplaced(record), record.config, config) +
-              startNotice(startsOnCamera(record), record.config, config),
-          },
+          { kind: 'edit', target: request.target, before: record.config, config, version },
+          record,
         );
         return { ok: true, value: project };
       });
@@ -479,16 +486,9 @@ export function createProjectService(options: ServiceOptions) {
           const version = record.publishedVersion + 1;
           const project = await advance(
             { ...record, config, title: config.title, publishedVersion: version },
-            {
-              kind: 'restore',
-              from,
-              before: record.config,
-              config,
-              version,
-              notice:
-                replacedNotice(saved.sceneReplaced === true, config, config) +
-                startNotice(startsOnCamera(record), record.config, config),
-            },
+            { kind: 'restore', from, before: record.config, config, version },
+            record,
+            saved,
           );
           return { ok: true, value: project };
         },

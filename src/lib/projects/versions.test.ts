@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exampleConfig } from '../ar360/examples';
 import type { TimelineItem } from './types';
-import {
-  MAX_VERSIONS,
-  recordVersion,
-  type SavedVersion,
-  startsOnCamera,
-  versionSummaries,
-} from './versions';
+import { MAX_VERSIONS, recordVersion, type SavedVersion, versionSummaries } from './versions';
 
 const config = exampleConfig('starHunt');
 const at = '2026-12-23T01:00:00.000Z';
@@ -72,17 +66,9 @@ describe('recordVersion', () => {
   });
 });
 
-describe('startsOnCamera', () => {
-  it('いまの版に 360 度背景から始める印が無ければ、カメラから始まる前の作り', () => {
-    const old = recordVersion(record(), at, {});
-    expect(startsOnCamera({ publishedVersion: 1, versions: old })).toBe(true);
-    expect(startsOnCamera({ publishedVersion: 1, versions: recordVersion(record(), at) })).toBe(
-      false,
-    );
-    // まだ書き出していない・この送信で書き出し直した後
-    expect(startsOnCamera({ publishedVersion: 0, versions: [] })).toBe(false);
-    expect(startsOnCamera({ publishedVersion: 2, versions: old })).toBe(false);
-  });
+it('recordVersion は、作りの印を渡さなければ、360 度背景から始める版として残す', () => {
+  expect(recordVersion(record(), at)[0]?.startsOnScene).toBe(true);
+  expect(recordVersion(record(), at, {})[0]).not.toHaveProperty('startsOnScene');
 });
 
 describe('versionSummaries', () => {

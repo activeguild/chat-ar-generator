@@ -65,8 +65,6 @@ export type TurnInput =
       before: ArConfig | null;
       config: ArConfig;
       version: number;
-      /** 一緒に Claude に伝えること（replacedNotice・startNotice） */
-      notice?: string;
     }
   /** 前の内容（from の版）に戻した。設定は書き出し済みで、version は新しい版。before は戻す前の設定 */
   | {
@@ -75,8 +73,6 @@ export type TurnInput =
       before: ArConfig | null;
       config: ArConfig;
       version: number;
-      /** 一緒に Claude に伝えること（replacedNotice・startNotice） */
-      notice?: string;
     }
   | { kind: 'retry' };
 
@@ -247,24 +243,12 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
     }
     case 'edit': {
       record.timeline.push({ kind: 'user', text: editBubble(input.target) });
-      const text = editMessage(
-        input.target,
-        input.before,
-        input.config,
-        input.version,
-        input.notice,
-      );
+      const text = editMessage(input.target, input.before, input.config, input.version);
       return [...takePending(record, UNANSWERED), { type: 'text', text }];
     }
     case 'restore': {
       record.timeline.push({ kind: 'user', text: restoreBubble(input.from) });
-      const text = restoreMessage(
-        input.from,
-        input.before,
-        input.config,
-        input.version,
-        input.notice,
-      );
+      const text = restoreMessage(input.from, input.before, input.config, input.version);
       return [...takePending(record, UNANSWERED), { type: 'text', text }];
     }
     case 'retry':
