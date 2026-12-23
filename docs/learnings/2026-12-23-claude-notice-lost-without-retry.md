@@ -18,4 +18,4 @@
 
 ## 昇格先
 
-不要（テストで固定した。`src/lib/server/projectService.test.ts`・`src/lib/chat/claudeCode.test.ts`）
+不要: テストで固定した（`src/lib/server/projectService.test.ts`・`src/lib/chat/claudeCode.test.ts`）
