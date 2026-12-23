@@ -151,6 +151,13 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
       return '<div class="lp-divider" role="separator"></div>';
     case 'share':
       return `<div class="lp-share"><button type="button" disabled>${escapeHtml(block.text)}</button><p role="status"></p></div>`;
+    case 'faq':
+      return `<div class="lp-faq">${block.questions
+        .map(
+          ({ question, answer }) =>
+            `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`,
+        )
+        .join('')}</div>`;
   }
 }
 

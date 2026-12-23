@@ -65,6 +65,28 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(list('一', '二'), list('三', '二'))).toBe(place);
   });
 
+  it('よくある質問は、組ごと・質問と答えごとに別の欄。組を足す・消すはまとめない（lp-faq.md の R4）', () => {
+    const faq = (...pairs: [string, string][]) =>
+      lp({
+        blocks: [
+          { type: 'faq', questions: pairs.map(([question, answer]) => ({ question, answer })) },
+          ...editConfig.lp.blocks,
+        ],
+      });
+    const base = faq(['一', 'あ'], ['二', 'い']);
+    expect(changePlace(base, faq(['壱', 'あ'], ['二', 'い']))).toBe(
+      'lp.blocks.0.questions.0.question',
+    );
+    expect(changePlace(base, faq(['一', 'ア'], ['二', 'い']))).toBe(
+      'lp.blocks.0.questions.0.answer',
+    );
+    expect(changePlace(base, faq(['一', 'あ'], ['弐', 'い']))).toBe(
+      'lp.blocks.0.questions.1.question',
+    );
+    expect(changePlace(base, faq(['二', 'い']))).toBeNull();
+    expect(changePlace(faq(['二', 'い']), base)).toBeNull();
+  });
+
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
     const place = 'objects.1 の置き方';
     const moved = moveObject(editConfig, 1, 200, 2);
