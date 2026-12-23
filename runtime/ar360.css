@@ -542,8 +542,9 @@ body.pano video {
 .lp-phone svg {
   display: block;
   flex: none;
-  width: 132px;
-  height: 132px;
+  /* 300 文字の URL でも、1 マスが読み取れる大きさになるようにする */
+  width: 176px;
+  height: 176px;
   border-radius: 6px;
   background: #ffffff;
   fill: #000000;
@@ -560,8 +561,9 @@ body.pano video {
   font-size: 0.95rem;
   font-weight: 700;
 }
-/* LP の部品は中央の 30rem に並ぶので、これだけ幅があれば右下の隅は空いている */
-@media (min-width: 1024px) and (min-height: 480px) {
+/* LP の部品は中央の 30rem に並ぶので、これだけ幅があれば右下の隅は空いている。ブラウザの文字の大きさを上げると
+   LP の幅も広がるので、条件も rem にする */
+@media (min-width: 64rem) and (min-height: 480px) {
   .intro .lp-phone {
     position: fixed;
     right: 24px;
@@ -572,10 +574,6 @@ body.pano video {
     margin: 0;
     padding: 12px;
     text-align: center;
-  }
-  .lp-phone svg {
-    width: 176px;
-    height: 176px;
   }
 }
 /* よくある質問（docs/specs/lp-faq.md）。揃えが中央でも、読みやすいよう左に揃えて幅いっぱいに出す */

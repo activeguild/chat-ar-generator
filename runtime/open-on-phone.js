@@ -27,7 +27,6 @@ function drawQr({ size, data }) {
   const all = size + QUIET_ZONE * 2;
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', `0 0 ${all} ${all}`);
-  svg.setAttribute('shape-rendering', 'crispEdges');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', 'このページを開く QR コード');
   const cells = document.createElementNS(SVG, 'path');
