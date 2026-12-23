@@ -1,0 +1,265 @@
+// 画像トラッキングで、置いた物を押すと画面の下に出る説明（docs/specs/part-tap-info.md）。
+// 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
+
+/** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
+export const INFO_HINT = '「＋」の付いた物を押すと、説明が出ます';
+
+/** 印の大きさ（画像の幅に対する割合）と、画面での下限・上限（px） */
+const MARK_SIZE = 0.1;
+const MARK_PX = [26, 52];
+/** 形の印を中心から右上へずらす幅（形の大きさに対する割合） */
+const SHAPE_OFFSET = 0.35;
+/** 続けて 2 回押したときの 2 回目を受けない長さ（ミリ秒） */
+const DOUBLE_TAP_MS = 400;
+/** 同じ面に重なっているとみなす距離の差。面に寝かせた物どうしは、どちらに先に当たるかが誤差で決まる */
+const SAME_PLANE = 1e-3;
+/** 透明度を読む画像の大きさの上限（px）と、押せないとみなす薄さ（0〜255） */
+const ALPHA_SIZE = 256;
+const ALPHA_MIN = 26;
+const KEY_GREEN = 0.14;
+
+const clamp = (value, [min, max]) => Math.min(max, Math.max(min, value));
+
+function element(tag, props) {
+  return Object.assign(document.createElement(tag), props);
+}
+
+function markTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  // どんな色の物・映像の上でも見えるよう、白い丸を紺で縁取る。大きさの下限は絵の大きさで決めるので、端まで描く
+  g.beginPath();
+  g.arc(64, 64, 60, 0, Math.PI * 2);
+  g.fillStyle = '#FBF7EF';
+  g.fill();
+  g.lineWidth = 8;
+  g.strokeStyle = '#14213D';
+  g.stroke();
+  g.fillStyle = '#14213D';
+  g.fillRect(34, 57, 60, 14);
+  g.fillRect(57, 34, 14, 60);
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** 画像の透明度の表。押した所が透明かを見るために使う */
+function alphaTable(image) {
+  const shrink = Math.min(1, ALPHA_SIZE / Math.max(image.width, image.height));
+  const width = Math.max(1, Math.round(image.width * shrink));
+  const height = Math.max(1, Math.round(image.height * shrink));
+  const g = element('canvas', { width, height }).getContext('2d');
+  g.drawImage(image, 0, 0, width, height);
+  return { width, height, data: g.getImageData(0, 0, width, height).data };
+}
+
+/** グリーンスクリーンの動画の、いま消えている所か（image-tracking.js のシェーダーが半分より薄くする緑） */
+function keyedOut(video, uv) {
+  const g = element('canvas', { width: 1, height: 1 }).getContext('2d');
+  const x = Math.floor(uv.x * video.videoWidth);
+  const y = Math.floor((1 - uv.y) * video.videoHeight);
+  g.drawImage(video, x, y, 1, 1, 0, 0, 1, 1);
+  const [red, green, blue, alpha] = g.getImageData(0, 0, 1, 1).data;
+  return alpha === 0 || (green - Math.max(red, blue)) / 255 > KEY_GREEN;
+}
+
+/**
+ * dock は説明と案内を出す領域（画面の下の .hud）、viewport は画面の大きさ（CSS の px）を返す関数。
+ * 部品（part）は image-tracking.js のもので、settled（登場し終えたか）と place（holder・body・height）を読む
+ */
+export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMotion, showHint }) {
+  const items = [];
+  let texture = null;
+  let hint = null;
+  let card = null;
+  let openedAt = null;
+  let closedAt = Number.NEGATIVE_INFINITY;
+  let used = false;
+  const at = new THREE.Vector3();
+  const seen = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+
+  function buildDom() {
+    hint = element('p', { className: 'note part-info-hint', textContent: INFO_HINT, hidden: true });
+    card = element('div', { className: 'part-info', hidden: true });
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-labelledby', 'part-info-title');
+    const heading = element('h2', { id: 'part-info-title' });
+    const body = element('div', { className: 'part-info-body' });
+    const button = element('button', { type: 'button', textContent: '閉じる' });
+    button.addEventListener('click', () => {
+      close();
+    });
+    card.append(body, button);
+    body.append(heading);
+    dock.prepend(card, hint);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hide();
+    });
+  }
+
+  function hide() {
+    if (openedAt === null) return;
+    openedAt = null;
+    closedAt = performance.now();
+    card.hidden = true;
+    document.body.classList.remove('info-open');
+  }
+
+  /** 開いていれば閉じて true を返す。出た直後は、続けて押した 2 回目とみなして閉じない（true は返す） */
+  function close() {
+    if (openedAt === null) return false;
+    if (performance.now() - openedAt >= DOUBLE_TAP_MS) hide();
+    return true;
+  }
+
+  function open(part) {
+    const { heading, text } = part.spec.info;
+    card.querySelector('h2').textContent = heading;
+    card.querySelector('p')?.remove();
+    const body = card.querySelector('.part-info-body');
+    if (text !== '') body.append(element('p', { textContent: text }));
+    card.hidden = false;
+    body.scrollTop = 0;
+    openedAt = performance.now();
+    used = true;
+    hint.hidden = true;
+    document.body.classList.add('info-open');
+    card.querySelector('button').focus({ preventScroll: true });
+  }
+
+  function add(part, solid) {
+    if (items.length === 0) {
+      texture = markTexture(THREE);
+      buildDom();
+    }
+    const mark = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: texture,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    // ほかの部品に隠れないよう、最後に重ねて描く
+    mark.renderOrder = 100;
+    mark.visible = false;
+    anchor.add(mark);
+    items.push({ part, solid, mark, x: 0, y: 0, radius: 0 });
+  }
+
+  /** 印の置き場所と大きさを、物とカメラに合わせる。画面での位置（px）も控える（押した所との比較に使う） */
+  function placeMark(item, time) {
+    const { part, solid, mark } = item;
+    const { body, height } = part.place;
+    mark.visible = false;
+    // 画像などは読み込むまで高さが決まらない
+    if (!part.settled || height === undefined) return;
+    at.set(solid ? 0 : 0.5, solid ? 0 : height / 2, 0);
+    body.localToWorld(at);
+    seen.copy(at).applyMatrix4(camera.matrixWorldInverse);
+    if (seen.z >= 0) return;
+    const view = viewport();
+    const pxPerMeter = ((camera.projectionMatrix.elements[5] / -seen.z) * view.height) / 2;
+    const unit = anchor.getWorldScale(scale).x * pxPerMeter;
+    const pulse = reduceMotion ? 1 : 0.94 + 0.06 * Math.sin(time * 3);
+    const px = clamp(MARK_SIZE * unit * pulse, MARK_PX);
+    // 見る向きが変わっても右上に出るよう、画面の上でずらす
+    const offset = solid ? SHAPE_OFFSET * body.getWorldScale(scale).x * pxPerMeter : 0;
+    mark.center.setScalar(0.5 - offset / px);
+    mark.scale.setScalar(px / unit);
+    seen.copy(at).project(camera);
+    item.x = ((seen.x + 1) / 2) * view.width + offset;
+    item.y = ((1 - seen.y) / 2) * view.height - offset;
+    item.radius = px / 2;
+    mark.position.copy(anchor.worldToLocal(at));
+    mark.visible = true;
+  }
+
+  const alphas = new WeakMap();
+  /** 透明な所に当たったか。文字の板は、字のすき間も押せるように、板の全体を物とみなす */
+  function transparent({ object, uv }, { type }) {
+    const { map, userData } = object.material ?? {};
+    if (!uv || type === 'text') return false;
+    if (userData?.greenScreen) return keyedOut(userData.greenScreen, uv);
+    const image = map?.image;
+    if (!(image instanceof HTMLImageElement || image instanceof HTMLCanvasElement)) return false;
+    if (!alphas.has(image)) alphas.set(image, alphaTable(image));
+    const { width, height, data } = alphas.get(image);
+    const column = Math.min(width - 1, Math.floor(uv.x * width));
+    const row = Math.min(height - 1, Math.floor((1 - uv.y) * height));
+    return data[(row * width + column) * 4 + 3] < ALPHA_MIN;
+  }
+
+  /** 画面の (x, y) に印がある物。margin は印のまわりで当たりとみなす幅（px）。重なったら近いほう */
+  function markAt(x, y, margin) {
+    let nearest = null;
+    let best = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+      const distance = Math.hypot(item.x - x, item.y - y);
+      if (!item.mark.visible || distance > item.radius + margin || distance >= best) continue;
+      nearest = item.part;
+      best = distance;
+    }
+    return nearest;
+  }
+
+  /** 当たった物（three.js の物）の部品 */
+  function ownerOf(object, parts) {
+    for (let o = object; o; o = o.parent) {
+      const found = parts.find((part) => part.place.holder === o);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  return {
+    add,
+    open,
+    close,
+    /** 開いた・閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
+    settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
+    markAt,
+    /**
+     * 押した所にあるもの。part は説明のある物、button は押せるボタンに当たったもの（どちらも無ければ null。
+     * 両方になることは無い）。plain は、いちばん手前がボタンでも説明のある物でもない物か。
+     * hits は全部品（parts）に当てた結果の手前からの並びで、isButton は押せるボタンに当たったものかを返す
+     */
+    pressed({ hits, parts, x, y, margin, isButton }) {
+      // 印はいつも手前に見えるので先に見る
+      const marked = markAt(x, y, 0);
+      if (marked) return { part: marked, button: null, plain: false };
+      const solid = [];
+      for (const hit of hits) {
+        const part = ownerOf(hit.object, parts);
+        // 画像全体に重ねた動画は、かざした画像と同じ地とみなす
+        if (part && !part.spec.fitImage && !transparent(hit, part.spec)) solid.push({ hit, part });
+      }
+      // 印のまわりのゆとりは、別の物を押したときには使わない
+      if (solid.length === 0) return { part: markAt(x, y, margin), button: null, plain: false };
+      const front = solid.filter(({ hit }) => hit.distance - solid[0].hit.distance <= SAME_PLANE);
+      const isPressed = ({ hit }) => isButton(hit);
+      const button = front.find(isPressed);
+      if (button) return { part: null, button: button.hit, plain: false };
+      const explained = front.find(({ part }) => part.spec.info);
+      if (explained) return { part: explained.part, button: null, plain: false };
+      // 後ろのボタンは、いちばん手前の押せる板のものだけ（板のボタンでない所は、その後ろへ通さない）
+      const board = solid.find(({ hit }) => hit.object.userData.buttons)?.hit;
+      const behind = solid.find(
+        (item) => isPressed(item) && item.hit.distance - board.distance <= SAME_PLANE,
+      );
+      return { part: null, button: behind?.hit ?? null, plain: true };
+    },
+    /** 毎フレーム（描く前）に呼ぶ。time は秒 */
+    update(time) {
+      if (items.length === 0) return;
+      camera.updateMatrixWorld();
+      anchor.updateMatrixWorld();
+      for (const item of items) placeMark(item, time);
+      hint.hidden =
+        !showHint || used || !anchor.visible || !items.some((item) => item.mark.visible);
+    },
+  };
+}

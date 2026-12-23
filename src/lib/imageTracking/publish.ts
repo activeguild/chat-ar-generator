@@ -13,7 +13,7 @@ export type ImageTrackingPublishInput = {
   /** かざす画像の大きさ（認識用のデータの切り出しを決める） */
   target: { width: number; height: number };
   outputDir: string;
-  /** image-tracking.js / image-tracking.css / ar360.css（LP の見た目）/ ambient.js / shapes.js / start-trouble.js / wake-lock.js / lp-share.js / lp-start-button.js / open-on-phone.js のあるフォルダ */
+  /** image-tracking.js / image-tracking.css / ar360.css（LP の見た目）/ ambient.js / shapes.js / start-trouble.js / wake-lock.js / lp-share.js / lp-start-button.js / open-on-phone.js / part-appear.js / part-info.js のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ */
   threeDir: string;
@@ -41,6 +41,8 @@ export async function publishImageTracking(input: ImageTrackingPublishInput): Pr
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',
+      'part-appear.js',
+      'part-info.js',
     ]);
     await copyThree(threeDir, staging);
     await writeQrScript(staging);

@@ -436,11 +436,21 @@ describe('changeSummary（画像トラッキング）', () => {
     ['素材', { type: 'character' }, { voice: 'audio-1.mp3' }],
     ['動き', { type: 'image' }, { orbit: 'slow' }],
     ['動き', { type: 'video', loop: false }, { loop: true }],
+    ['説明', { type: 'image' }, { info: { heading: 'りんご', text: '' } }],
   ])('%s: %j に %j', (name, part, patch) => {
     const before = { ...place, ...part };
     expect(changeSummary(withPart(before), withPart({ ...before, ...patch }))).toEqual([
       `部品の${name}（1 個）`,
     ]);
+  });
+
+  it('説明を 2 つの部品に付けると、2 個と数える（part-tap-info.md の R11）', () => {
+    const [a, b] = [0, 3].map((x) => ({ type: 'image', ...place, x }));
+    const info = { heading: 'りんご', text: '' };
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    expect(changeSummary(parts({ ...a }, { ...b }), parts({ ...a, info }, { ...b, info }))).toEqual(
+      ['部品の説明（2 個）'],
+    );
   });
 
   it('画像に重ねた動画とナレーションの、使われない置き場所は数えない', () => {

@@ -11,6 +11,8 @@ import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
+import { appearPose, appearSeconds } from './part-appear.js';
+import { createPartInfo } from './part-info.js';
 import {
   addAccents,
   balloonGeometry,
@@ -58,7 +60,6 @@ const GEOMETRIES = {
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),
 };
 
-const APPEAR_SECONDS = 0.6;
 const LINE_SECONDS = 3;
 const FIREWORK_INTERVAL = 4;
 /** 中心の周りを 1 周する秒数（R24） */
@@ -67,15 +68,12 @@ const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };
 const TAP_BURST = 80;
 const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
+/** 説明の印のまわりで、押したことにする幅（px） */
+const INFO_TOUCH_MARGIN = 22;
 /** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
 const MAX_ELAPSED = 0.5;
 const MAX_STEP = 0.05;
 const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
-
-const easeOutBack = (p) => {
-  const c = 1.7;
-  return 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2;
-};
 
 /** 文字を幅に収まるよう 1 文字ずつ折り返す（日本語は単語の区切りが無いため） */
 function wrapText(g, text, width) {
@@ -232,6 +230,17 @@ export function startImageTracking(THREE, config) {
     $('snd').textContent = soundOn ? '音あり' : '音なし';
   });
 
+  // ---------- 押すと出る説明 ----------
+  const infos = createPartInfo(THREE, {
+    camera,
+    anchor,
+    dock: document.querySelector('.hud-bottom'),
+    viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
+    reduceMotion,
+    // 編集画面では、押すのは部品を選ぶため
+    showHint: !partsEditor,
+  });
+
   // ---------- 部品 ----------
   const parts = [];
   const clickable = [];
@@ -250,7 +259,7 @@ export function startImageTracking(THREE, config) {
   }
 
   /**
-   * 部品の置き場所を作る。holder（位置と登場の動き）→ tilt（起こす角度）→ body（大きさ）の順に入れる。
+   * 部品の置き場所を作る。holder（位置）→ entrance（登場の動き）→ tilt（起こす角度）→ body（大きさ）の順に入れる。
    * 部品は中心を置き場所に合わせ、起こした分だけ浮かせて、いちばん低い所が画像の面に着くようにする
    * （起こした板の下半分が画像の裏に沈むと、画像に重ねた動画に隠れる）
    */
@@ -260,22 +269,33 @@ export function startImageTracking(THREE, config) {
     const tilt = new THREE.Group();
     // 板の向き（法線 +z）を x 軸まわりに起こす。90 度で法線が -y（画像を下の辺から見る人の方）を向く
     tilt.rotation.x = spec.tilt * DEG;
-    holder.add(tilt);
+    // 登場の動きは別の群で動かす（編集画面のギズモは holder・tilt・body の値を設定として読む）
+    const entrance = new THREE.Group();
+    entrance.add(tilt);
+    holder.add(entrance);
     const body = new THREE.Group();
     body.scale.setScalar(spec.size);
     tilt.add(body);
     anchor.add(holder);
-    return {
+    const place = {
       holder,
+      entrance,
       tilt,
       body,
-      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる） */
-      put(object, height, solid = false) {
+      /** 立体の中心の高さと頂点（幅 1 の単位。part-appear.js の solid）。板は null */
+      solid: null,
+      /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
+      height: undefined,
+      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法 */
+      put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
+        place.height = height;
+        place.solid = solid;
       },
     };
+    return place;
   }
 
   function addPart(spec, build) {
@@ -284,6 +304,8 @@ export function startImageTracking(THREE, config) {
       spec,
       place,
       shown: false,
+      // 登場の動きが終わったか
+      settled: false,
       // 待ち時間のあと、出す時刻（待っていなければ null）
       dueAt: null,
       // 声・動画を流し始めたか（終わったものは、見つけ直しても流し直さない）
@@ -313,12 +335,14 @@ export function startImageTracking(THREE, config) {
     const tex = new THREE.VideoTexture(video);
     tex.colorSpace = THREE.SRGBColorSpace;
     const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    // 回りながら現れる間は裏も向く。表だけだと途中で消える
+    if (spec.appear === 'spin') material.side = THREE.DoubleSide;
     part.media = video;
     videoPart = part;
     if (spec.fitImage) {
       // 画像全体にぴったり重ねる（置き場所は使わない）
       place.holder.position.set(0, 0, 0);
-      place.holder.children[0].rotation.x = 0;
+      place.tilt.rotation.x = 0;
       place.body.scale.setScalar(1);
       // 画像の面に貼る。面に寝かせたほかの部品と同じ高さでも隠さないよう、奥行きだけを少し奥にずらす
       // （奥行きは残すので、画像の裏にある紙吹雪などは隠れたまま）
@@ -358,6 +382,22 @@ export function startImageTracking(THREE, config) {
     );
   }
 
+  /** 起き上がる動きに使う、立体の中心の高さと頂点（飾りも含む） */
+  function solidShape(mesh) {
+    const box = new THREE.Box3().setFromObject(mesh);
+    const center = (box.max.y + box.min.y) / 2;
+    const points = [];
+    const at = new THREE.Vector3();
+    mesh.traverse((o) => {
+      const position = o.geometry?.attributes.position;
+      for (let i = 0; i < (position?.count ?? 0); i++) {
+        at.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        points.push(at.y - center, at.z);
+      }
+    });
+    return { center, points };
+  }
+
   function buildShape(spec, part, place) {
     const color = new THREE.Color(spec.color);
     const material = track(
@@ -372,14 +412,18 @@ export function startImageTracking(THREE, config) {
     );
     const mesh = new THREE.Mesh(GEOMETRIES[spec.shape](THREE), material);
     for (const accent of addAccents(THREE, mesh, spec.color)) track(part, accent.material);
+    const solid = solidShape(mesh);
     // 形は画像の面に立てて見せる（形の上は image フレームの z）
     const holder = new THREE.Group();
     holder.rotation.x = Math.PI / 2 - spec.tilt * DEG;
     holder.add(mesh);
-    place.put(holder, 1, true);
+    place.put(holder, 1, solid);
     if (spec.spin) {
       part.update = (dt) => {
-        if (!reduceMotion) mesh.rotation.y += dt * 0.9;
+        if (reduceMotion) return;
+        // 見つけ直したとき、横を向いたまま寝た姿から起きると画像に沈むので、起き終えるまで正面を向ける
+        if (spec.appear === 'stand' && !part.settled) mesh.rotation.y = 0;
+        else mesh.rotation.y += dt * 0.9;
       };
     }
   }
@@ -665,6 +709,8 @@ void main() {
         transparent: true,
         side: THREE.DoubleSide,
       });
+      // 押した所が緑で消えているかを見るため（part-info.js）
+      material.userData.greenScreen = video;
       // ShaderMaterial の透明度は uniform で持つ
       Object.defineProperty(material, 'opacity', {
         get: () => material.uniforms.opacity.value,
@@ -1022,6 +1068,7 @@ void main() {
     // 待っている部品は待ちをやめ、見つけ直したときに待ち直す（決定 75）
     for (const part of parts) {
       part.shown = false;
+      part.settled = false;
       part.dueAt = null;
     }
     for (const el of media) {
@@ -1073,9 +1120,11 @@ void main() {
         if (!found || part.dueAt === null || clock < part.dueAt) continue;
         showPart(part, clock);
       }
-      const p = Math.min(1, (clock - part.appearAt) / APPEAR_SECONDS);
-      const { appear, orbit } = part.spec;
-      const holder = part.place.holder;
+      const { orbit } = part.spec;
+      const appear = reduceMotion ? 'instant' : part.spec.appear;
+      const { holder, entrance, tilt, body, height, solid } = part.place;
+      const shownFor = clock - part.appearAt;
+      part.settled = shownFor >= appearSeconds(appear);
       // 中心の周りを回る（R24）。編集画面の止めた表示では、ギズモで動かせるよう置いた所に止める
       if (orbit && !reduceMotion && !still) {
         const angle = ((clock - part.appearAt) / ORBIT_SECONDS[orbit]) * Math.PI * 2;
@@ -1085,16 +1134,20 @@ void main() {
         holder.position.y = part.spec.x * sin + part.spec.y * cos;
       }
       const z = part.spec.fitImage ? 0 : part.spec.z;
-      if (appear === 'pop' && !reduceMotion) {
-        // 画像の面から飛び出す
-        holder.scale.setScalar(Math.max(0.001, easeOutBack(p)));
-        holder.position.z = z * p;
-      } else {
-        holder.scale.setScalar(1);
-        holder.position.z = z;
-      }
-      const opacity = appear === 'fade' && !reduceMotion ? p : 1;
-      for (const m of part.materials) m.opacity = m.userData.baseOpacity * opacity;
+      const pose = appearPose(appear, shownFor, {
+        angle: solid ? Math.PI / 2 : tilt.rotation.x,
+        height: height === undefined ? undefined : height * body.scale.x,
+        solid: solid && {
+          center: tilt.position.z + solid.center * body.scale.x,
+          size: body.scale.x,
+          points: solid.points,
+        },
+      });
+      holder.position.z = z * pose.raise;
+      entrance.scale.setScalar(pose.scale);
+      entrance.rotation.set(pose.lean, 0, pose.turn);
+      entrance.position.set(0, pose.y, pose.z);
+      for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);
     }
     if (found && fireworksOn && clock >= nextFirework) {
@@ -1104,6 +1157,7 @@ void main() {
     updateFireworks(dt);
     updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());
+    infos.update(clock);
     anchor.getWorldScale(worldScale);
     for (const { material, base, scale } of pointMaterials)
       material.size = base * scale * worldScale.x;
@@ -1113,6 +1167,14 @@ void main() {
   function shownInScene(object) {
     for (let o = object; o; o = o.parent) if (!o.visible) return false;
     return true;
+  }
+  /** 押せる板に当たった所のボタン。板のほかの所・押せない物は undefined */
+  function buttonAt({ object, uv }) {
+    const u = uv?.x ?? 0;
+    const v = 1 - (uv?.y ?? 0);
+    return object.userData.buttons?.find(
+      (b) => v >= b.top && v <= b.bottom && u >= (b.left ?? 0) && u <= (b.right ?? 1),
+    );
   }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -1124,26 +1186,40 @@ void main() {
       return;
     }
     // 編集画面では、押すのは部品を選ぶため（リンクを開かない）
-    if (partsEditor || !anchor.visible) return;
+    if (partsEditor) return;
+    // 見失っている間は、開いたままの説明を閉じるだけ
+    if (!anchor.visible) {
+      infos.close();
+      return;
+    }
+    // 説明を開いた・閉じた直後は、続けて押した 2 回目とみなす
+    if (infos.settling()) return;
     const r = e.currentTarget.getBoundingClientRect();
-    pointer.set(
-      ((e.clientX - r.left) / r.width) * 2 - 1,
-      -((e.clientY - r.top) / r.height) * 2 + 1,
-    );
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    pointer.set((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
-    const hit = raycaster.intersectObjects(clickable, false).find((h) => shownInScene(h.object));
-    const u = hit?.uv?.x ?? 0;
-    const v = 1 - (hit?.uv?.y ?? 0);
-    const button = hit?.uv
-      ? hit.object.userData.buttons.find(
-          (b) => v >= b.top && v <= b.bottom && u >= (b.left ?? 0) && u <= (b.right ?? 1),
-        )
-      : undefined;
-    // ボタンを押したときは、ボタンの動きだけにする（タップの演出は降らせない。R25）
-    if (!button) burst();
-    else if (button.action) button.action();
-    else window.open(button.url, '_blank', 'noopener');
+    const hitsOf = (objects) =>
+      raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
+    const pressed = parts.some((part) => part.spec.info)
+      ? infos.pressed({
+          hits: hitsOf(parts.map((part) => part.place.holder)),
+          parts,
+          x,
+          y,
+          margin: INFO_TOUCH_MARGIN,
+          isButton: buttonAt,
+        })
+      : { part: null, button: hitsOf(clickable)[0], plain: false };
+    // 説明を開いている間に別の物を押したら、閉じるだけにする（その後ろのボタンは押さない）
+    if (pressed.plain && infos.close()) return;
+    const button = pressed.button && buttonAt(pressed.button);
+    // ボタン・説明のある物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
+    if (pressed.part) infos.open(pressed.part);
+    else if (button?.action) button.action();
+    else if (button) window.open(button.url, '_blank', 'noopener');
+    else if (!infos.close()) burst();
   });
 
   // ---------- 組み立て ----------
@@ -1151,7 +1227,7 @@ void main() {
   let props = null;
   function buildParts() {
     for (const spec of config.parts) {
-      addPart(spec, (part, place) => {
+      const added = addPart(spec, (part, place) => {
         if (spec.type === 'video') buildVideo(spec, part, place, aspectOfImage);
         else if (spec.type === 'image') buildImage(spec, part, place);
         else if (spec.type === 'shape') buildShape(spec, part, place);
@@ -1164,6 +1240,7 @@ void main() {
           buildSlides(spec, part, place).catch((err) => console.warn(err));
         else if (spec.type === 'narration') buildNarration(spec, part);
       });
+      if (spec.info) infos.add(added, spec.type === 'shape');
     }
     setupAfterVideo();
   }
@@ -1232,7 +1309,7 @@ void main() {
     buildParts();
     onFound();
     if (still) {
-      for (const part of parts) part.appearAt = -APPEAR_SECONDS;
+      for (const part of parts) part.appearAt = Number.NEGATIVE_INFINITY;
     } else if (partsEditor) {
       // 編集画面の「再生」では押して確かめられない（押すのは選ぶため）ので、1 回降らせて見せる（R26）
       setTimeout(burst, 600);

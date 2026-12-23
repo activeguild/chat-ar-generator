@@ -1,3 +1,4 @@
+import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
 import { SCENE_IDS } from '../ar360/scenes';
 import type { Question, QuestionOption, QuestionPart, UploadPurpose } from '../projects/types';
 
@@ -10,9 +11,16 @@ export const SAMPLE_CHOICES_CATALOG_ID =
 
 const sceneIds: readonly string[] = SCENE_IDS;
 
-/** 見本を付ける選択肢（値が景色の id・色が付いている）があるか（docs/specs/scene-choice-samples.md・color-choice-samples.md の R1） */
+/** 選択肢の値が指す見本の画像（景色・置く物の形）。無ければ undefined */
+function sampleImage(value: string): string | undefined {
+  if (sceneIds.includes(value)) return `/scenes/${value}.jpg`;
+  const shape = sampleShape(value);
+  return shape === undefined ? undefined : shapeSampleImage(shape);
+}
+
+/** 見本を付ける選択肢（値が景色か形を指す・色が付いている）があるか（docs/specs/scene-choice-samples.md・shape-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
-  options.some((o) => sceneIds.includes(o.value) || o.colors !== undefined);
+  options.some((o) => sampleImage(o.value) !== undefined || o.colors !== undefined);
 
 /** 画像のカードの選択肢。答えると formatAnswer がこのラベルを回答にする */
 export const SKIP_IMAGE = { label: '画像を使わない', value: 'skip' } as const;
@@ -61,14 +69,15 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。景色の選択肢に見本の画像を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。景色と形の選択肢に見本の画像を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
     component: 'SampleChoices',
-    options: options.map((o) =>
-      sceneIds.includes(o.value) ? { ...o, image: `/scenes/${o.value}.jpg` } : o,
-    ),
+    options: options.map((o) => {
+      const image = sampleImage(o.value);
+      return image === undefined ? o : { ...o, image };
+    }),
     multiple,
     value: { '@path': '/choices' },
   };
@@ -218,11 +227,11 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ景色と色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ景色・形・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
-  return sceneNote(choices) + colorNote(options, choices);
+  return sceneNote(choices) + shapeNote(choices) + colorNote(options, choices);
 }
 
 function colorNote(options: QuestionOption[], choices: string[]): string {
@@ -238,6 +247,12 @@ function sceneNote(choices: string[]): string {
   const scenes = choices.filter((value) => sceneIds.includes(value));
   if (scenes.length === 0) return '';
   return `\n（選んだ見本の景色の id: ${scenes.join('、')}。ユーザーはこの id の見本の絵を見て選んだので、選択肢の文より id を優先する。id はユーザーに見せない）`;
+}
+
+function shapeNote(choices: string[]): string {
+  const shapes = choices.map(sampleShape).filter((shape) => shape !== undefined);
+  if (shapes.length === 0) return '';
+  return `\n（選んだ見本の形の shape: ${shapes.join('、')}。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）`;
 }
 
 /** まとめた質問への回答を「見出し: 答え」の行にする。空欄は「お任せ」、全部空欄なら断る */

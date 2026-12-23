@@ -2,7 +2,7 @@ import { type ArConfig, isImageTracking } from '../ar/config';
 import { type Ar360Config, clearSceneOf, type Lp, lpMoves, showsPhoto } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
 import type { ImageTrackingConfig } from '../imageTracking/config';
-import { MAX_PARTS } from '../imageTracking/config';
+import { hasPartInfo, MAX_PARTS } from '../imageTracking/config';
 
 /** 「次に頼めること」の案。label はボタンの文字、text は押すと入力欄に入る文（docs/specs/next-requests.md） */
 export type NextRequest = { label: string; text: string };
@@ -77,6 +77,10 @@ const LINK = {
   label: '申し込みや商品のページへ案内する',
   text: '押すとページが開くボタンを置きたいです。開く URL は、',
 };
+const PART_INFO = {
+  label: '押すと説明が出るようにする',
+  text: '置いた物を押すと、その物の説明が出るようにしてください。伝えたいことは、',
+};
 const GLOW = { label: '物を光らせる', text: '置いた物を光らせてください。' };
 
 /** [出す条件, 案]。上から順に並べる */
@@ -111,12 +115,15 @@ function ar360Rules(config: Ar360Config): Rule[] {
   ];
 }
 
-function imageTrackingRules({ target, lp, features, parts }: ImageTrackingConfig): Rule[] {
+function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
+  const { target, lp, features, parts } = config;
   const { ambient, fireworks, tap } = features;
   const linked = parts.some((p) => p.type === 'link' || (p.type === 'card' && p.links.length > 0));
+  const explains = parts.some((p) => ['shape', 'image', 'text'].includes(p.type));
   return [
     [lacksBlock(lp, 'logo'), LOGO],
     [parts.length < MAX_PARTS && !linked, LINK],
+    [explains && !hasPartInfo(config), PART_INFO],
     [lacksBlock(lp, 'share'), SHARE],
     [!target.showOnPc, TARGET_ON_PC],
     [ambient.type === 'none', AMBIENT],

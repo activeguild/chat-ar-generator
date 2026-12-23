@@ -61,6 +61,8 @@
 | [find-game-decoy.md](./find-game-decoy.md) | 見つけるゲームに、はずれの物を混ぜる（360 度） | 確定 |
 | [find-game-order.md](./find-game-order.md) | 見つけるゲームを、決めた順番で進められるようにする（360 度） | 確定 |
 | [lp-share-button.md](./lp-share-button.md) | LP に、AR ページを共有するボタンを置く（360 度・画像トラッキング） | 確定 |
+| [part-appear.md](./part-appear.md) | 画像トラッキングの部品の登場の仕方に、起き上がる・手前から落ちてくる・回りながら現れるを足す | 確定 |
+| [part-tap-info.md](./part-tap-info.md) | 画像トラッキングで、置いた物を押すと説明が出るようにする | 確定 |
 | [lp-target-on-pc.md](./lp-target-on-pc.md) | PC で画像トラッキングのページを開いた人に、かざす画像を画面に出す | 確定 |
 | [lp-open-on-phone.md](./lp-open-on-phone.md) | PC で AR ページを開いた人に、スマホで開くための QR コードを出す（360 度・画像トラッキング） | 確定 |
 | [photo-caption.md](./photo-caption.md) | 撮影ボタンの写真に、文字の帯を入れる | 確定 |
@@ -79,10 +81,12 @@
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
 | [lp-overview.md](./lp-overview.md) | LP（開始画面）に「開催概要」の表を置く（360 度・画像トラッキング） | 確定 |
 | [lp-steps.md](./lp-steps.md) | LP（開始画面）に、番号つきの「流れ」を置く（360 度・画像トラッキング） | 確定 |
+| [lp-photos.md](./lp-photos.md) | LP（開始画面）に、横になぞってめくる「写真の並び」を置く（360 度・画像トラッキング） | 確定 |
 | [chat-tab-title.md](./chat-tab-title.md) | 返答が届いたことを、タブの題名で知らせる | 確定 |
 | [ar360-object-motion.md](./ar360-object-motion.md) | 360 度のオブジェクトの揺れ方（弾む・左右に揺れる・脈打つ・揺れない）を物ごとに選ぶ | 確定 |
 | [share-card.md](./share-card.md) | LINE や SNS でリンクを送ったときに、タイトルと画像のカードを出す（置く先の URL を入れて ZIP を作る） | 確定 |
 | [editor-lp-readable.md](./editor-lp-readable.md) | LP の編集画面で、読みにくい文字の色を知らせて、1 回で直せるようにする | 確定 |
+| [editor-lp-widths.md](./editor-lp-widths.md) | LP の編集画面で、スマホと PC の画面での見え方を切り替えて確かめる | 確定 |
 | [chat-lp-readable.md](./chat-lp-readable.md) | 会話で選んだ LP の色が読みにくいとき、Claude に知らせて直させる（360 度・画像トラッキング） | 確定 |
 | [scene-fast-preview.md](./scene-fast-preview.md) | 景色を読み終わるまで、粗い景色をすぐに出す（360 度） | 確定 |
 | [lp-start-button-in-view.md](./lp-start-button-in-view.md) | 長い LP でも、開始ボタンを画面の端に残していつでも押せるようにする（360 度・画像トラッキング） | 確定 |
@@ -94,6 +98,7 @@
 | [lp-entrance.md](./lp-entrance.md) | LP の文と部品が、開いたときに上から順に現れる動きを付ける（360 度・画像トラッキング） | 確定 |
 | [scene-choice-samples.md](./scene-choice-samples.md) | チャットで背景の景色を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [color-choice-samples.md](./color-choice-samples.md) | チャットで配色を選ぶとき、色の見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
+| [shape-choice-samples.md](./shape-choice-samples.md) | チャットで置く物の形を選ぶとき、形の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
 | [duplicate-project.md](./duplicate-project.md) | 書き出した AR を元に、新しい AR を作る | 確定 |
 | [project-list-thumbnail.md](./project-list-thumbnail.md) | トップの一覧に、AR の見本の画像を出す | 確定 |

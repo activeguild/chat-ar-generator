@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import {
+  APPEAR_DESCRIPTION,
   hasSound,
   type ImageTrackingConfig,
+  ImageTrackingConfigSchema,
   type ImageTrackingPart,
   linkUrls,
   parseImageTrackingConfig,
@@ -28,6 +30,30 @@ const shape: ImageTrackingPart = {
   spin: true,
   ...at,
 };
+
+describe('部品の登場の仕方（part-appear.md の R1）', () => {
+  const withAppear = (appear: string) => ({
+    ...withParts([]),
+    parts: [{ type: 'shape', shape: 'gift', color: '#E85D75', spin: false, ...at, appear }],
+  });
+
+  it.each(['instant', 'fade', 'pop', 'stand', 'drop', 'spin'])('%s を書ける', (appear) => {
+    const result = parseImageTrackingConfig(withAppear(appear));
+    expect(result).toMatchObject({ ok: true, config: { parts: [{ appear }] } });
+  });
+
+  it('Claude Code の経路に届く説明が付いている（R6）', () => {
+    const { shape } = ImageTrackingConfigSchema.shape.parts.element.optionsMap.get('shape') ?? {};
+    expect(shape?.appear?.description).toBe(APPEAR_DESCRIPTION);
+  });
+
+  it('無い名前（rise）は、項目の場所つきの誤りになる', () => {
+    expect(parseImageTrackingConfig(withAppear('rise'))).toMatchObject({
+      ok: false,
+      errors: [expect.stringContaining('parts.0.appear')],
+    });
+  });
+});
 
 describe('parseImageTrackingConfig', () => {
   it.each([
@@ -292,6 +318,40 @@ describe('parseImageTrackingConfig', () => {
     ]);
     expect(errorsOf(text('a\rb'))).toHaveLength(1);
     expect(errorsOf(text('こんにちは'))).toEqual([]);
+  });
+
+  it('押すと出る説明は、3D の形・画像・文字にだけ、見出し 1〜30 文字・文 0〜200 文字で書ける（part-tap-info.md の R1）', () => {
+    const texts: ImageTrackingPart = { type: 'text', text: 'A', color: '#FFFFFF', ...at };
+    const image: ImageTrackingPart = { type: 'image', file: 'image-2.png', ...at };
+    const info = { heading: 'あ'.repeat(30), text: 'い'.repeat(200) };
+    for (const part of [shape, texts, image]) {
+      expect(errorsOf(withParts([{ ...part, info }]))).toEqual([]);
+      expect(errorsOf(withParts([{ ...part, info: { heading: 'あ', text: '' } }]))).toEqual([]);
+      expect(errorsOf(withParts([{ ...part, info: null }]))).toEqual([]);
+    }
+    const wrong = (patch: object) =>
+      errorsOf(withParts([{ ...shape, info: { ...info, ...patch } } as ImageTrackingPart]));
+    expect(wrong({ heading: '' })).toEqual([expect.stringMatching(/^parts\.0\.info\.heading: /)]);
+    expect(wrong({ heading: 'あ'.repeat(31) })).toEqual([
+      expect.stringMatching(/^parts\.0\.info\.heading: .*30/),
+    ]);
+    expect(wrong({ text: 'い'.repeat(201) })).toEqual([
+      expect.stringMatching(/^parts\.0\.info\.text: .*200/),
+    ]);
+    const others = [
+      itConfig.parts[1],
+      { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },
+      { type: 'character', media: 'image', file: 'image-2.png', lines: [], ...at },
+      { type: 'link', label: '買う', url: 'https://example.com/', color: '#000000', ...at },
+      { type: 'slides', ...at },
+      { type: 'narration', ...at },
+    ];
+    for (const other of others) {
+      const part = { ...other, afterVideo: false, info } as ImageTrackingPart;
+      expect(errorsOf(withParts([part]))).toContainEqual(
+        expect.stringMatching(/^parts\.0: .*'info'/),
+      );
+    }
   });
 
   it('afterVideo は、くり返さない動画があるときに動画以外の部品にだけ書ける', () => {
@@ -572,6 +632,26 @@ describe('LP の流れ（lp-steps.md の R1）', () => {
     expect(errorsOf(withSteps(6))).toEqual([]);
     expect(errorsOf(withSteps(7))).toEqual([
       `lp.blocks.${itConfig.lp.blocks.length}.steps: 6 個以下にしてください`,
+    ]);
+  });
+});
+
+describe('LP の写真の並び（lp-photos.md の R1）', () => {
+  it('360 度と同じ上限で、8 枚まで通す', () => {
+    const photo = { file: 'image-1.jpg', caption: 'あ'.repeat(40) };
+    const withPhotos = (length: number) => ({
+      ...itConfig,
+      lp: {
+        ...itConfig.lp,
+        blocks: [
+          ...itConfig.lp.blocks,
+          { type: 'photos', photos: Array.from({ length }, () => photo) },
+        ],
+      },
+    });
+    expect(errorsOf(withPhotos(8))).toEqual([]);
+    expect(errorsOf(withPhotos(9))).toEqual([
+      `lp.blocks.${itConfig.lp.blocks.length}.photos: 8 個以下にしてください`,
     ]);
   });
 });

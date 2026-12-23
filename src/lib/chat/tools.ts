@@ -1,5 +1,6 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
+import { sampleShape } from '../ar/shapeSamples';
 import {
   AMBIENT_AMOUNTS,
   AMBIENT_TYPES,
@@ -14,8 +15,11 @@ import {
 } from '../ar360/config';
 import { SCENE_IDS } from '../ar360/scenes';
 import {
+  APPEAR_DESCRIPTION,
+  APPEARS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
+  INFO_DESCRIPTION,
   ORBITS,
   PART_TYPES,
   SHOW_ON_PC_DESCRIPTION,
@@ -134,7 +138,7 @@ const LP_SCHEMA = {
       items: {
         type: 'object',
         description:
-          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
         properties: {
           type: {
             type: 'string',
@@ -153,6 +157,7 @@ const LP_SCHEMA = {
               'faq',
               'overview',
               'steps',
+              'photos',
             ],
           },
           text: { type: 'string' },
@@ -180,6 +185,14 @@ const LP_SCHEMA = {
               type: 'object',
               properties: { title: { type: 'string' }, detail: { type: 'string' } },
               required: ['title', 'detail'],
+            },
+          },
+          photos: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { file: { type: 'string' }, caption: { type: 'string' } },
+              required: ['file', 'caption'],
             },
           },
           file: { type: 'string' },
@@ -246,7 +259,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- で始まる質問の文と label には shape- を書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -267,8 +280,8 @@ const PLACEMENT_PROPERTIES = {
   },
   appear: {
     type: 'string',
-    enum: ['instant', 'fade', 'pop'],
-    description: '画像を見つけたときの出方（すぐ / ふわっと / ぽんと弾んで）',
+    enum: [...APPEARS],
+    description: APPEAR_DESCRIPTION,
   },
   afterVideo: {
     type: 'boolean',
@@ -607,6 +620,12 @@ export const TOOLS: BetaTool[] = [
               media: { type: 'string', enum: ['image', 'greenScreen'] },
               lines: { type: 'array', items: { type: 'string' } },
               voice: { type: 'string', pattern: '^audio-[1-9][0-9]*\\.mp3$' },
+              info: {
+                type: ['object', 'null'],
+                description: INFO_DESCRIPTION,
+                properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                required: ['heading', 'text'],
+              },
               ...PLACEMENT_PROPERTIES,
             },
             required: ['type', ...PLACEMENT_REQUIRED],
@@ -700,6 +719,11 @@ const showsColorCode = (text: string, options: QuestionOption[]) =>
   options.some((o) => o.colors !== undefined) &&
   [text, ...options.map((o) => o.label)].some((t) => /#[0-9A-Fa-f]{6}/.test(t));
 
+/** 形の見本が付く質問の文に、形の値があるか。色コードと同じ理由で断る（docs/specs/shape-choice-samples.md の R2） */
+const showsShapeValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleShape(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('shape-'));
+
 /**
  * ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く）。
  * まとめた質問の前置きに選択肢などが付いていたら、どちらに答えるのか分からないので受け付けない
@@ -729,6 +753,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     const options = skip === null ? [] : [skip];
     return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
-  if (!answerable({ options, allowText }) || showsColorCode(text, options)) return null;
+  if (!answerable({ options, allowText })) return null;
+  if (showsColorCode(text, options) || showsShapeValue(text, options)) return null;
   return { id, text, options, multiple, allowText, image: false };
 }

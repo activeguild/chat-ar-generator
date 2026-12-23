@@ -102,10 +102,10 @@ export const IMAGE_TRACKING_PRESETS: ImageTrackingPreset[] = [
     id: 'popUpBook',
     label: '飛び出す絵本',
     purpose:
-      '画像から絵が何枚か奥から順に立ち上がり、ナレーションで物語を語る。ブランド・施設・地域の歴史や成り立ちの紹介、作品の世界観',
+      '画像から絵が何枚か順に立ち上がり、ナレーションで物語を語る。ブランド・施設・地域の歴史や成り立ちの紹介、作品の世界観',
     examples: 'ジャックダニエルのラベル AR、TIME 誌の表紙 AR など',
     parts:
-      '画像 2〜4 枚（透過 PNG がよい。appear pop・tilt は見る向きに合わせ、y を 0.15 ずつずらして奥から手前に並べ、delay を奥から 0・0.4・0.8…と付ける）と、narration 1 つ',
+      '画像 2〜4 枚（透過 PNG がよい。tilt は見る向きに合わせ、y を 0.15 ずつずらして奥から手前に並べる。tilt が 30 以上なら appear stand で delay を手前から 0・0.4・0.8…、30 より小さければ appear pop で delay を奥から 0・0.4・0.8…と付ける）と、narration 1 つ',
     features: { fireworks: false, ambient: { type: 'none' } },
     ui: { sound: 'bottom' },
     note: '絵は ask_user（purpose: "lp"）で 1 枚ずつ、ナレーションは purpose: "audio" で頼む。ナレーションが無ければ narration を入れず、ui.sound を none にする',

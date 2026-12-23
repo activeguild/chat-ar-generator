@@ -189,3 +189,60 @@ body.it-error #snd {
     flex: 1;
   }
 }
+/* 押すと出る説明（docs/specs/part-tap-info.md） */
+.part-info {
+  /* 余白まで含めて 1 行を占め、音のボタンが横に並んで中央からずれるのを防ぐ */
+  flex: 0 1 min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-height: 46vh;
+  margin: 0 max(0px, calc((100% - 480px) / 2));
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  pointer-events: auto;
+}
+/* display が hidden 属性より強いので、隠すときを書く */
+.part-info[hidden],
+.part-info-hint[hidden],
+body.it-error .part-info,
+body.it-error .part-info-hint {
+  display: none;
+}
+/* 長い文は、この中だけをスクロールして読む（「閉じる」はいつも見える） */
+.part-info-body {
+  align-self: stretch;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.part-info h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+.part-info p {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.part-info button {
+  flex: none;
+  padding: 10px 28px;
+  background: var(--ink);
+  color: var(--paper);
+}
+p.part-info-hint {
+  margin: 0;
+}
+/* 説明を読んでいる間は、かざす案内を重ねない（閉じると出る） */
+body.info-open #guide {
+  visibility: hidden;
+}

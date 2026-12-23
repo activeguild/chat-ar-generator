@@ -56,6 +56,26 @@ describe('上限', () => {
   });
 });
 
+describe('写真の並びの画像（lp-photos.md の R1）', () => {
+  const photos = {
+    type: 'photos' as const,
+    photos: ['image-4.jpg', 'image-5.png', 'image-4.jpg'].map((file) => ({ file, caption: '' })),
+  };
+  const withPhotos = config({ blocks: [photos] });
+
+  it('書き出すフォルダに、1 枚ずつ重ねずに入れる', () => {
+    expect(imageFiles(withPhotos)).toEqual(['image-4.jpg', 'image-5.png']);
+  });
+
+  it('アップロードされていない写真・上限を超えた写真は断る', () => {
+    const big = { file: 'image-5.png', width: 4097, height: 10, bytes: 1000 };
+    expect(checkImages(withPhotos, [big])).toEqual([
+      'LP の画像 image-4.jpg はアップロードされていません',
+      'LP の画像 image-5.png は 5 MB 以下・4096×4096 画素以下にしてください（この画像は 4097×10・0.0 MB）',
+    ]);
+  });
+});
+
 describe('imageFiles', () => {
   it('設定が指す画像を、重ねずに並べる', () => {
     expect(imageFiles(config({}))).toEqual([]);

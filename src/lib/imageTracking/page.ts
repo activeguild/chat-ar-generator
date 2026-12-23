@@ -10,12 +10,15 @@ import {
   renderLp,
 } from '../ar360/page';
 import type { GizmoMode } from '../ar360/sceneEditorPage';
-import type { ImageTrackingConfig } from './config';
+import { hasPartInfo, type ImageTrackingConfig } from './config';
 import { guideFile } from './target';
 
 /** LP の「使い方」の部品に出す文。傾きセンサーは使わないので、カメラの許可だけを案内する */
 export const IMAGE_TRACKING_HOW_TO =
   'カメラの許可を求められたら「許可」を選んでください。カメラをかざす画像に向けると、画像の上に AR が現れます。';
+
+/** 説明のある物があるとき、使い方の文の後に足す文 */
+const INFO_HOW_TO = '「＋」の付いた物を押すと、説明が出ます。';
 
 /** 3D の編集画面の中央（机の上の部品を選んで動かす。R15）で組み立てるときの指定 */
 export type PartsEditor = {
@@ -46,6 +49,8 @@ const NESTED_SCRIPTS = [
   'lp-share.js',
   'lp-start-button.js',
   'open-on-phone.js',
+  'part-appear.js',
+  'part-info.js',
   'shapes.js',
   'start-trouble.js',
   'wake-lock.js',
@@ -68,6 +73,8 @@ export function renderImageTrackingPage(
       ? `<script type="importmap">${embedJson({ imports: { three: `${code}three.module.js` } })}</script>\n`
       : '';
   const blurFile = lp.background.type === 'blurredPanorama' ? target.file : undefined;
+
+  const howTo = IMAGE_TRACKING_HOW_TO + (hasPartInfo(config) ? INFO_HOW_TO : '');
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -94,7 +101,7 @@ ${at('bottom')}</div>
   <p>画像にかざしてください</p>
 </div>
 
-${renderLp(pageLp(lp, editor), IMAGE_TRACKING_HOW_TO, blurFile)}
+${renderLp(pageLp(lp, editor), howTo, blurFile)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';

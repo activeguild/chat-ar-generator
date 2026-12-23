@@ -95,8 +95,40 @@ export function startLpEditor(editor) {
     // 部品が左端まで広がっているときは、画面の外に切れないよう左端に寄せる（部品に少し重なる）
     grip.style.left = `${Math.max(2, r.left - 36)}px`;
   }
+  // 組み直すと先頭までスクロールが戻る。下のほうの部品を選んだ・動かしたときに、見失わないようにする
+  let revealing = true;
+  function reveal() {
+    part.scrollIntoView({ block: 'nearest' });
+    // 幅からはみ出す長い語があると横にも動き、書き出したページと違う見え方になる
+    document.getElementById('start').scrollLeft = 0;
+  }
+  reveal();
   placeGrip();
-  window.addEventListener('resize', placeGrip);
+  // 上にある画像が後から読めると部品が下へずれるので、見る人が自分で動かすまでは出し直す
+  new ResizeObserver(() => {
+    if (revealing) reveal();
+    placeGrip();
+  }).observe(intro);
+  for (const type of ['wheel', 'pointerdown', 'keydown']) {
+    window.addEventListener(
+      type,
+      () => {
+        revealing = false;
+      },
+      { capture: true, passive: true },
+    );
+  }
+  // 「スマホ」「PC」を切り替えると並びが変わって見失うので、触った後でも出し直す。
+  // resize はブラウザの拡大・縮小でも届き、端数の丸めで幅が数 px 変わるので、大きく変わったときだけにする
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (Math.abs(window.innerWidth - width) > 100) {
+      width = window.innerWidth;
+      revealing = true;
+      reveal();
+    }
+    placeGrip();
+  });
   window.addEventListener('scroll', placeGrip, true);
   part.addEventListener('input', placeGrip);
   const line = document.createElement('div');
@@ -120,12 +152,13 @@ export function startLpEditor(editor) {
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
-    pressedAt = e.clientY;
+    pressedAt = e.screenY;
   });
   grip.addEventListener('pointermove', (e) => {
     if (pressedAt === null) return;
-    // つまみは部品の端からはみ出すことがある。押しただけ・手ぶれだけでは並べ替えない
-    if (slot === null && Math.abs(e.clientY - pressedAt) < 4) return;
+    // つまみは部品の端からはみ出すことがある。押しただけ・手ぶれだけでは並べ替えない。
+    // キャンバスは縮めて出すことがあり、clientY だと縮めた分だけ小さな手ぶれで動くので、画面での動きで測る
+    if (slot === null && Math.abs(e.screenY - pressedAt) < 4) return;
     slot = slotAt(e.clientY);
     showLine(slot);
   });

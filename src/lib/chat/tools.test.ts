@@ -4,6 +4,7 @@ import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
 import { SCENE_IDS, sceneGuide } from '../ar360/scenes';
 import {
+  APPEAR_DESCRIPTION,
   APPEARS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
@@ -51,6 +52,24 @@ describe('TOOLS', () => {
       'ui',
     ]);
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
+  });
+
+  it('画像トラッキングの進め方と部品の説明に、押すと出る説明の付け方・やめ方・書く内容の決まりを含む（part-tap-info.md の R10）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+      SYSTEM_PROMPT.indexOf('## 種類を変えるとき'),
+    );
+    expect(section).toContain('info（{ heading, text }）');
+    expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
+    expect(section).toContain('やめるときは info に null を書く');
+    const tool = TOOLS.find((t) => t.name === SET_IMAGE_TRACKING_CONFIG);
+    const schema = tool?.input_schema as unknown as {
+      properties: { parts: { items: { properties: Record<string, unknown> } } };
+    };
+    expect(schema.properties.parts.items.properties.info).toMatchObject({
+      type: ['object', 'null'],
+      required: ['heading', 'text'],
+    });
   });
 
   it('360 度の進め方に、周りを回る動きの意味・重なりの注意・毎回書くことを含む', () => {
@@ -203,6 +222,20 @@ describe('TOOLS', () => {
     expect(line).toContain(
       '結果にある直し方（文字の色。それで足りなければ背景やボタンの色）で直し、直したことを伝える（見本に、ユーザーが会話で話した色・編集画面で選んだ色を入れていたら、その色だけは指定した色のまま変えない）',
     );
+  });
+
+  it('形を選び直すときは、shape- を付けた値の選択肢で候補を出させる（shape-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('形の見本の画像が付き'));
+    expect(line).toContain('360 度・画像トラッキングのどちらでも');
+    expect(line).toContain('体験に合う形を 2〜6 個、変えたい物のいまの形を除いて');
+    expect(line).toContain('questions は使わず、allowText は true');
+    expect(line).toContain('value を shape- に shape の値をつなげたもの');
+    expect(line).toContain(
+      '（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）とドーナツ・結び目も',
+    );
+    expect(line).toContain('立方体・球・多面体・プレゼント箱・宝箱から選ぶ');
+    expect(line).toContain('形を選ぶ質問以外では、value を shape- で始めない');
+    expect(line).toContain('合う形が 1 つに決まるときは、聞かずに書き出す');
   });
 
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
@@ -376,6 +409,20 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain('ふたは開いたままで、押したときに開く動きは無い');
   });
 
+  it('画像トラッキングの進め方に、部品の登場の仕方の選び方と、選べないことを含む（part-appear.md の R6）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.startsWith('- 部品の登場の仕方（appear）'),
+    );
+    for (const words of [
+      '絵本・物語・立体の看板は stand（寝た姿から起き上がる）',
+      'drop（手前から落ちてくる）',
+      'spin（回りながら現れる）',
+      'stand の部品を前後に近く並べるときは、手前（y の小さい）の部品から順に出す',
+      '速さ・弾む回数・消えるときの動きは選べない',
+    ])
+      expect(line).toContain(words);
+  });
+
   it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -515,6 +562,14 @@ describe('TOOLS', () => {
     expect(part?.properties.type?.enum).toEqual([...PART_TYPES]);
     expect(part?.properties.shape?.enum).toEqual([...OBJECT_SHAPES]);
     expect(part?.properties.appear?.enum).toEqual([...APPEARS]);
+    // part-appear.md の R6
+    expect(part?.properties.appear).toMatchObject({ description: APPEAR_DESCRIPTION });
+    for (const words of [
+      'stand（画像に寝た姿から、飛び出す絵本のように起き上がる。tilt が 30 以上の部品か shape で使う',
+      'drop（手前から画像の上へ落ちてきて、一度弾む',
+      'spin（画像の面と平行に 1 回転しながら大きくなる）',
+    ])
+      expect(APPEAR_DESCRIPTION).toContain(words);
     expect(part?.required).toEqual(['type', 'x', 'y', 'z', 'size', 'tilt', 'appear']);
     // URL を作らせない（R7）
     expect(part?.description).toContain(
@@ -786,7 +841,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -805,6 +860,7 @@ describe('TOOLS', () => {
                           'faq',
                           'overview',
                           'steps',
+                          'photos',
                         ],
                       },
                       text: { type: 'string' },
@@ -832,6 +888,14 @@ describe('TOOLS', () => {
                           type: 'object',
                           properties: { title: { type: 'string' }, detail: { type: 'string' } },
                           required: ['title', 'detail'],
+                        },
+                      },
+                      photos: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: { file: { type: 'string' }, caption: { type: 'string' } },
+                          required: ['file', 'caption'],
                         },
                       },
                       file: { type: 'string' },
@@ -1029,7 +1093,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- で始まる質問の文と label には shape- を書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1302,7 +1366,7 @@ describe('prompt の LP と画像', () => {
 
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び）を好きな順に並べて組みます',
     );
     // 開催概要を出す場面と、書いてよいこと（lp-overview.md の R5）
     expect(SYSTEM_PROMPT).toContain(
@@ -1319,6 +1383,16 @@ describe('prompt の LP と画像', () => {
     );
     expect(SYSTEM_PROMPT).toContain('押して開くリンクや地図にはできない');
     expect(SYSTEM_PROMPT).toContain('期間が過ぎても表示は自動では変わらない');
+    // 写真の並びを出す場面と、書いてよいこと（lp-photos.md の R5）
+    const photos = SYSTEM_PROMPT.split('\n').find((l) => l.startsWith('- LP の「写真の並び」'));
+    expect(photos).toContain('写真が 2 枚以上あるとき');
+    expect(photos).toContain('画像の部品を縦に並べる代わりに提案する');
+    expect(photos).toContain('開始ボタンの後に置く（場所の希望があれば従う）');
+    expect(photos).toContain('正方形に切って見せる');
+    expect(photos).toContain('purpose: "lp" のカードで 1 枚ずつ頼む');
+    expect(photos).toContain('届いていない写真の枠は作らない');
+    expect(photos).toContain('写っている物はあなたには見えない');
+    expect(photos).toContain('押して大きく見る・自動で送る・リンクを付けることはできない');
     // 流れを出す場面と、書いてよいこと（lp-steps.md の R5）
     expect(SYSTEM_PROMPT).toContain(
       '順番のある案内を 2 段階以上話したら、箇条書きや文に書く代わりに、開始ボタンの後に置く提案をする（場所の希望があれば従う）',
@@ -1424,6 +1498,21 @@ describe('parseQuestion', () => {
     ];
     expect(parseQuestion('t', { ...input, options: mixed })).toBeNull();
     expect(BAD_QUESTION).toContain('colors は #RRGGBB を 1〜5 色');
+  });
+
+  it('形の見本が付く質問は、文や選択肢に形の値があれば受け付けない（shape-choice-samples.md の R2）', () => {
+    const ask = (text: string, label: string, value = 'shape-star') =>
+      parseQuestion('q', {
+        text,
+        options: [{ label, value }],
+        multiple: false,
+        allowText: true,
+      });
+    expect(ask('どの形にしますか', '星')).toMatchObject({ options: [{ label: '星' }] });
+    expect(ask('どの形にしますか', '星（shape-star）')).toBeNull();
+    expect(ask('shape-star でよいですか', '星')).toBeNull();
+    // 形の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', 'shape-star', 'any')).toMatchObject({ text: 'どれですか' });
   });
 
   it('見本の色が付いた質問は、文や選択肢に色コードがあれば受け付けない（color-choice-samples.md の R2）', () => {
