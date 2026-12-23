@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -20,6 +20,7 @@ const COUNTS = {
   notes: { few: 50, normal: 100, many: 200 },
   stars: { few: 60, normal: 120, many: 240 },
   rain: { few: 300, normal: 600, many: 1200 },
+  lanterns: { few: 24, normal: 48, many: 90 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -35,6 +36,7 @@ const MOTION = {
   stars: { fall: [0.1, 0.25], sway: 0.3, spin: 0 },
   // 雨は揺れずにまっすぐ速く降る（決定 250）
   rain: { fall: [5, 7], sway: 0, spin: 0 },
+  lanterns: { fall: [-0.35, -0.15], sway: 0.35, spin: 0 },
 };
 
 // 画面に正対する点で描く種類と、点の大きさ（m）。それ以外は向きのある板を回しながら動かす
@@ -59,12 +61,18 @@ const SORTED_POINTS = ['hearts', 'bubbles', 'notes', 'stars'];
 const TWINKLE = { sparkle: 0.25, stars: 0.45 };
 const TWINKLE_BY_ALPHA = ['stars'];
 
+// ランタンは大きいので、近すぎて景色とオブジェクトをふさがないよう、ほかより離して置く
+const LANTERN_INNER = 3.5;
+const LANTERN_FADE = 0.8; // 上下の端で大きさを変える高さ（m）
+const LANTERN_DIM = 0.8; // 揺らぎのいちばん暗いときの明るさ
+const LANTERN_HALO = 1.5; // にじみの大きさ（m）
+
 const between = (min, max) => min + Math.random() * (max - min);
 
-function randomSpot() {
+function randomSpot(inner) {
   const angle = Math.random() * Math.PI * 2;
   // 面積で均一になるよう半径の 2 乗で選ぶ（内側に偏らせない）
-  const r = Math.sqrt(between(INNER * INNER, OUTER * OUTER));
+  const r = Math.sqrt(between(inner * inner, OUTER * OUTER));
   return { x: Math.cos(angle) * r, z: Math.sin(angle) * r };
 }
 
@@ -76,6 +84,22 @@ function dotTexture(THREE) {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,1)');
   gr.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+// ランタンのまわりのにじみ。中心から端までなだらかに消える
+function glowTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,0.5)');
+  gr.addColorStop(0.35, 'rgba(255,255,255,0.22)');
+  gr.addColorStop(0.7, 'rgba(255,255,255,0.05)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 64);
@@ -238,6 +262,36 @@ function leafGeometry(THREE) {
   return new THREE.ShapeGeometry(s, 8);
 }
 
+// ランタン: 口が下・丸い頭が上の紙の袋。明るさは頂点の色で付け、粒ごとの色が掛かる。
+// 1 を超える値は、口の近くを元の色より白っぽく明るくするため
+const LANTERN_PROFILE = [
+  // 半径, 高さ, 明るさ（赤・緑・青）
+  [0, -0.27, 1.6, 2.4, 3],
+  [0.1, -0.29, 1.4, 1.8, 2],
+  [0.17, -0.32, 0.5, 0.45, 0.4],
+  [0.18, -0.3, 1.25, 1.5, 1.6],
+  [0.22, -0.1, 1.05, 1.15, 1.15],
+  [0.25, 0.1, 0.9, 0.8, 0.75],
+  [0.23, 0.23, 0.75, 0.6, 0.5],
+  [0.14, 0.31, 0.62, 0.46, 0.38],
+  [0, 0.33, 0.55, 0.4, 0.32],
+];
+const LANTERN_SIDES = 20;
+
+function lanternGeometry(THREE) {
+  const shape = new THREE.LatheGeometry(
+    LANTERN_PROFILE.map(([r, y]) => new THREE.Vector2(r, y)),
+    LANTERN_SIDES,
+  );
+  // LatheGeometry の頂点は、縦の 1 列ずつ（断面の点の順）に並ぶ
+  const tint = [];
+  for (let side = 0; side <= LANTERN_SIDES; side++) {
+    for (const [, , r, g, b] of LANTERN_PROFILE) tint.push(r, g, b);
+  }
+  shape.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  return shape;
+}
+
 /**
  * 周囲の演出を作る。type が none（または設定が無い）ときは null を返す。
  * 返したもの: object（シーンに足す）、update(dt, center)（毎フレーム呼ぶ。center は体験する人の位置）、dispose()
@@ -248,6 +302,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   const { type } = ambient;
   const count = COUNTS[type][ambient.amount] ?? COUNTS[type].normal;
   const motion = MOTION[type];
+  const inner = type === 'lanterns' ? LANTERN_INNER : INNER;
   // 色は粒ごとに順に割り当てる（3 色ならおよそ 3 分の 1 ずつ）
   const palette = ambient.colors.map((hex) => new THREE.Color(hex));
 
@@ -255,7 +310,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   const fall = new Float32Array(count);
   const phase = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    const spot = randomSpot();
+    const spot = randomSpot(inner);
     home[i * 3] = spot.x;
     home[i * 3 + 1] = between(BOTTOM, TOP);
     home[i * 3 + 2] = spot.z;
@@ -266,11 +321,11 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   // 一度置いたか。経過時間では見分けない（最初のフレームは 0 秒しか進まないことがある）
   let placed = false;
 
-  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハート・音符は昇る）
+  // 上下の端を越えた粒を反対側から出し直す（きらめきは上にも下にも漂い、シャボン玉・ハート・音符・ランタンは昇る）
   function wrap(i) {
     const j = i * 3;
     if (home[j + 1] >= BOTTOM && home[j + 1] <= TOP) return;
-    const spot = randomSpot();
+    const spot = randomSpot(inner);
     home[j] = spot.x;
     home[j + 1] = home[j + 1] < BOTTOM ? TOP : BOTTOM;
     home[j + 2] = spot.z;
@@ -345,6 +400,93 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
       dispose() {
         geo.dispose();
         material.dispose();
+        texture.dispose();
+      },
+    };
+  }
+
+  if (type === 'lanterns') {
+    // 画面に正対する点で描くと、大きいので画面の端で急に消え、見上げても口が見えない。本体は立体にする
+    const shape = lanternGeometry(THREE);
+    const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true });
+    const body = new THREE.InstancedMesh(shape, material, count);
+    body.frustumCulled = false;
+    // 色を最初の描画より前に用意する（後から足すと、作り終えたシェーダーに粒ごとの色が入らない）
+    for (let i = 0; i < count; i++) body.setColorAt(i, palette[i % palette.length]);
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) palette[i % palette.length].toArray(col, i * 4);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    const texture = glowTexture(THREE);
+    const haloMaterial = new THREE.PointsMaterial({
+      size: LANTERN_HALO,
+      map: texture,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const halo = new THREE.Points(geo, haloMaterial);
+    halo.frustumCulled = false;
+    // にじみ → 本体の順に、透ける物の中で先に描く。にじみは本体の中心を通る板なので、後から描くと、
+    // 画面の端では本体の片側だけに重なって明るい帯が付く（transparent は、この順に並べるために付けている）
+    halo.renderOrder = -3;
+    body.renderOrder = -2;
+    group.add(body, halo);
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    return {
+      object: group,
+      update(dt, center) {
+        if (center) group.position.copy(center);
+        if (reduceMotion && placed) return;
+        placed = true;
+        time += dt;
+        for (let i = 0; i < count; i++) {
+          const j = i * 3;
+          home[j + 1] -= fall[i] * dt;
+          wrap(i);
+          const y = home[j + 1];
+          // 上下の端では小さくして、急に出たり消えたりしないようにする
+          const grown = Math.max(
+            0,
+            Math.min(1, (y - BOTTOM) / LANTERN_FADE, (TOP - y) / LANTERN_FADE),
+          );
+          const swing = Math.sin(time * 0.6 + phase[i]);
+          dummy.position.set(
+            home[j] + swing * motion.sway,
+            y,
+            home[j + 2] + Math.cos(time * 0.45 + phase[i]) * motion.sway,
+          );
+          dummy.rotation.set(0, phase[i], swing * 0.08);
+          dummy.scale.setScalar(grown);
+          dummy.updateMatrix();
+          body.setMatrixAt(i, dummy.matrix);
+          // 揺らぎは 1 往復 3〜5 秒。光の刺激にならないよう、速く・強くしない
+          const speed = (Math.PI * 2) / (3 + (phase[i] % 2));
+          const light =
+            LANTERN_DIM + (1 - LANTERN_DIM) * (0.5 + 0.5 * Math.sin(time * speed + phase[i]));
+          color.copy(palette[i % palette.length]).multiplyScalar(light);
+          body.setColorAt(i, color);
+          dummy.position.toArray(pos, j);
+          // にじみは大きさを粒ごとに変えられないので、端では透かして消す。色を暗くすると、
+          // カメラの映像に重ねる透明なキャンバスでは、不透明度だけが残って黒ずんだ丸に見える
+          col[i * 4 + 3] = grown * light;
+        }
+        body.instanceMatrix.needsUpdate = true;
+        body.instanceColor.needsUpdate = true;
+        geo.attributes.position.needsUpdate = true;
+        geo.attributes.color.needsUpdate = true;
+      },
+      dispose() {
+        shape.dispose();
+        material.dispose();
+        body.dispose();
+        geo.dispose();
+        haloMaterial.dispose();
         texture.dispose();
       },
     };

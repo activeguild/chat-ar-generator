@@ -181,6 +181,7 @@ export const AMBIENT_TYPES = [
   'notes',
   'stars',
   'rain',
+  'lanterns',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 

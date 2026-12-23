@@ -36,8 +36,8 @@ const create = (type: string, reduceMotion: boolean) => {
   return ambient;
 };
 
-// rain・snow は点、confetti は板で、動かす処理が別
-describe.each(['rain', 'snow', 'confetti'])('周囲の演出 %s', (type) => {
+// rain・snow は点、confetti・lanterns は板・立体で、動かす処理が別
+describe.each(['rain', 'snow', 'confetti', 'lanterns'])('周囲の演出 %s', (type) => {
   it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
     const ambient = create(type, true);
     const before = positions(ambient.object);
@@ -55,5 +55,178 @@ describe.each(['rain', 'snow', 'confetti'])('周囲の演出 %s', (type) => {
     const placed = positions(ambient.object);
     ambient.update(0.05, undefined);
     expect(positions(ambient.object)).not.toEqual(placed);
+  });
+});
+
+describe('ランタン（docs/specs/ambient-lantern.md）', () => {
+  type Lantern = { x: number; y: number; z: number; size: number; up: number };
+  const build = (amount: string, colors = ['#ffffff'], reduceMotion = false) => {
+    stubCanvas();
+    const ambient = createAmbient(THREE, { type: 'lanterns', colors, amount }, { reduceMotion });
+    if (!ambient) throw new Error('ランタンを作れない');
+    return ambient;
+  };
+  /** 本体の位置・大きさ・上向きか（行列の 2 列目が上の向き） */
+  const lanterns = (ambient: ReturnType<typeof build>): Lantern[] => {
+    const m = positions(ambient.object);
+    return Array.from({ length: m.length / 16 }, (_, i) => {
+      const at = (k: number) => m[i * 16 + k] as number;
+      const size = Math.hypot(at(4), at(5), at(6));
+      return { x: at(12), y: at(13), z: at(14), size, up: size === 0 ? 1 : at(5) / size };
+    });
+  };
+
+  it.each([
+    ['few', 24],
+    ['normal', 48],
+    ['many', 90],
+  ])('量 %s では %i 個（決定 2）', (amount, count) => {
+    const ambient = build(amount);
+    ambient.update(0, undefined);
+    expect(lanterns(ambient)).toHaveLength(count);
+  });
+
+  it('体験する人から 3.5〜12 m（横の揺れ 0.35 m を除く）に置き、いつもほぼ上を向く（R2・決定 4）', () => {
+    const ambient = build('many');
+    for (let i = 0; i < 400; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 40 !== 0) continue;
+      for (const { x, z, up } of lanterns(ambient)) {
+        const far = Math.hypot(x, z);
+        expect(far).toBeGreaterThan(3.5 - 0.5);
+        expect(far).toBeLessThan(12 + 0.5);
+        expect(up).toBeGreaterThan(0.98);
+      }
+    }
+  });
+
+  it('毎秒 0.15〜0.35 m で昇る（決定 3）', () => {
+    const ambient = build('many');
+    ambient.update(0, undefined);
+    const before = lanterns(ambient);
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined);
+    const after = lanterns(ambient);
+    // 上の端を越えて下から出直したものは除く
+    const climbed = after.map((l, i) => l.y - (before[i] as Lantern).y).filter((d) => d > -5);
+    expect(climbed.length).toBeGreaterThan(80);
+    for (const d of climbed) {
+      expect(d).toBeGreaterThan(0.149);
+      expect(d).toBeLessThan(0.351);
+    }
+  });
+
+  it('下の端と上の端では小さく、間では元の大きさ（R4）', () => {
+    const ambient = build('many');
+    for (let i = 0; i < 1200; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 20 !== 0) continue;
+      for (const { y, size } of lanterns(ambient)) {
+        if (y < -1.4 || y > 7.8) expect(size).toBeLessThan(0.3);
+        if (y > -0.5 && y < 7) expect(size).toBeCloseTo(1, 5);
+      }
+    }
+  });
+
+  it('明るさは 8 割〜元の色の間で揺らぎ、1 往復に 3 秒以上かける（R3・決定 6）', () => {
+    const ambient = build('few');
+    const body = ambient.object.children[0] as unknown as {
+      instanceColor: { array: Float32Array };
+    };
+    const series: number[] = [];
+    for (let i = 0; i < 400; i++) {
+      ambient.update(0.05, undefined);
+      for (const v of body.instanceColor.array) {
+        expect(v).toBeGreaterThan(0.799);
+        expect(v).toBeLessThan(1.001);
+      }
+      series.push(body.instanceColor.array[0] as number);
+    }
+    const peaks = series.flatMap((v, i) =>
+      i > 0 && v > (series[i - 1] as number) && v >= (series[i + 1] ?? 2) ? [i * 0.05] : [],
+    );
+    expect(peaks.length).toBeGreaterThan(1);
+    for (let i = 1; i < peaks.length; i++) {
+      expect((peaks[i] as number) - (peaks[i - 1] as number)).toBeGreaterThan(2.9);
+    }
+  });
+
+  it('色は順に割り当て、本体とにじみが同じ色になる（R1）', () => {
+    const ambient = build('few', ['#ff0000', '#0000ff'], true);
+    ambient.update(0, undefined);
+    const [body, halo] = ambient.object.children as unknown as [
+      { instanceColor: { array: Float32Array } },
+      Drawn,
+    ];
+    const glow = halo.geometry.getAttribute('color').array;
+    for (let i = 0; i < 24; i++) {
+      const [r, , b] = body.instanceColor.array.slice(i * 3, i * 3 + 3);
+      expect((r as number) > 0).toBe(i % 2 === 0);
+      expect((b as number) > 0).toBe(i % 2 === 1);
+      expect([glow[i * 4], glow[i * 4 + 1], glow[i * 4 + 2]]).toEqual(
+        i % 2 === 0 ? [1, 0, 0] : [0, 0, 1],
+      );
+    }
+  });
+
+  it('にじみは、上下の端で色を変えずに透けて消える（R4。カメラの映像の上で黒ずまないように）', () => {
+    const ambient = build('many');
+    for (let i = 0; i < 1200; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 20 !== 0) continue;
+      const halo = ambient.object.children[1] as unknown as Drawn;
+      const glow = halo.geometry.getAttribute('color').array;
+      lanterns(ambient).forEach(({ y }, k) => {
+        expect(glow[k * 4]).toBe(1);
+        const alpha = glow[k * 4 + 3] as number;
+        if (y < -1.4 || y > 7.8) expect(alpha).toBeLessThan(0.3);
+        if (y > -0.5 && y < 7) expect(alpha).toBeGreaterThan(0.79);
+      });
+    }
+  });
+
+  it('にじみは本体と同じ所にあり、背景に足して明るくする（決定 5）', () => {
+    const ambient = build('few');
+    ambient.update(0.05, undefined);
+    const halo = ambient.object.children[1] as unknown as Drawn & {
+      material: { blending: number; depthWrite: boolean };
+    };
+    const at = halo.geometry.getAttribute('position').array;
+    lanterns(ambient).forEach((l, i) => {
+      expect(at[i * 3]).toBeCloseTo(l.x, 4);
+      expect(at[i * 3 + 2]).toBeCloseTo(l.z, 4);
+      expect(Math.abs((at[i * 3 + 1] as number) - l.y)).toBeLessThan(0.3);
+    });
+    expect(halo.material.blending).toBe(THREE.AdditiveBlending);
+    expect(halo.material.depthWrite).toBe(false);
+  });
+
+  it('視差効果を減らす設定では、明るさも変わらない（R5）', () => {
+    const ambient = build('few', ['#ffffff'], true);
+    const body = ambient.object.children[0] as unknown as {
+      instanceColor: { array: Float32Array };
+    };
+    ambient.update(0, undefined);
+    const placed = [...body.instanceColor.array];
+    for (let i = 0; i < 40; i++) ambient.update(0.05, undefined);
+    expect([...body.instanceColor.array]).toEqual(placed);
+  });
+
+  it('体験する人に付いて動き、片付けると形・材質・絵を捨てる', () => {
+    const ambient = build('few');
+    ambient.update(0.05, new THREE.Vector3(1, 0, -2));
+    expect(ambient.object.position.x).toBe(1);
+    expect(ambient.object.position.z).toBe(-2);
+    const disposed: string[] = [];
+    for (const [i, child] of (
+      ambient.object.children as unknown as {
+        geometry: { addEventListener: (t: string, f: () => void) => void };
+        material: { map: unknown; addEventListener: (t: string, f: () => void) => void };
+      }[]
+    ).entries()) {
+      child.geometry.addEventListener('dispose', () => disposed.push(`形${i}`));
+      child.material.addEventListener('dispose', () => disposed.push(`材質${i}`));
+    }
+    ambient.dispose();
+    expect(disposed.sort()).toEqual(['形0', '形1', '材質0', '材質1'].sort());
   });
 });
