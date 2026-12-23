@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESET_IDS } from '../ar360/config';
 import { imageInfo } from '../images/imageInfo';
 import { IMAGE_TRACKING_PRESET_IDS } from '../imageTracking/config';
-import { offersPresets, presetSampleImage } from './presetSamples';
+import { presetSampleImage, samplePreset } from './presetSamples';
 
 const ids = [...PRESET_IDS, ...IMAGE_TRACKING_PRESET_IDS];
 
@@ -21,14 +21,20 @@ describe('プリセットの見本（preset-choice-samples.md）', () => {
     }
   });
 
-  it('選択肢の値がすべてプリセットのときだけ、型を選ぶ質問として扱う', () => {
-    const offers = (...values: string[]) =>
-      offersPresets(values.map((value) => ({ label: value, value })));
-    expect(offers('treasureHunt')).toBe(true);
-    expect(offers('treasureHunt', 'popOut', 'fireworks')).toBe(true);
-    expect(offers('fireworks', 'none')).toBe(false);
-    expect(offers('treasureHunt', 'any')).toBe(false);
-    expect(offers('TreasureHunt')).toBe(false);
-    expect(offers()).toBe(false);
+  it('前置きの付いたプリセットの値だけを、型の見本として扱う（機能の fireworks などと紛れない）', () => {
+    expect(samplePreset('preset-treasureHunt')).toBe('treasureHunt');
+    expect(samplePreset('preset-fireworks')).toBe('fireworks');
+    for (const value of [
+      'treasureHunt',
+      'fireworks',
+      'preset-',
+      'preset-night',
+      'preset-TreasureHunt',
+      'my-preset-popOut',
+      'shape-star',
+      '',
+    ]) {
+      expect(samplePreset(value)).toBeUndefined();
+    }
   });
 });

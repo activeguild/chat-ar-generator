@@ -98,8 +98,8 @@ describe('buildQuestionMessages', () => {
       ...question,
       text: '出発点を選んでください',
       options: [
-        { label: '季節の風景：雪が舞う冬の景色', value: 'seasonal' },
-        { label: '宝探し：会場で隠れたものを探す', value: 'treasureHunt' },
+        { label: '季節の風景：雪が舞う冬の景色', value: 'preset-seasonal' },
+        { label: '宝探し：会場で隠れたものを探す', value: 'preset-treasureHunt' },
       ],
     };
     const update = buildQuestionMessages(presets)[1] as {
@@ -218,11 +218,12 @@ describe('buildQuestionMessages', () => {
   });
 
   describe('型を選ぶ質問（preset-choice-samples.md）', () => {
-    const hunt = { label: '宝探し（360 度）：集めて楽しい', value: 'treasureHunt' };
-    const popOut = { label: '飛び出す演出（画像トラッキング）', value: 'popOut' };
+    const hunt = { label: '宝探し（360 度）：集めて楽しい', value: 'preset-treasureHunt' };
+    const popOut = { label: '飛び出す演出（画像トラッキング）', value: 'preset-popOut' };
+    const any = { label: 'おまかせ', value: 'any' };
 
-    it('選択肢がすべてプリセットなら、どれにも見本の画像を付けて、見本つきのカタログで出す', () => {
-      const [create, update] = buildQuestionMessages({ ...question, options: [hunt, popOut] });
+    it('型の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [hunt, popOut, any] });
       expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
       const { components } = (update as { updateComponents: { components: { id: string }[] } })
         .updateComponents;
@@ -231,36 +232,27 @@ describe('buildQuestionMessages', () => {
         options: [
           { ...hunt, image: '/presets/treasureHunt.jpg' },
           { ...popOut, image: '/presets/popOut.jpg' },
+          any,
         ],
       });
     });
 
-    it('ほかの値が混ざった質問とまとめた質問はチップのまま。景色の質問に混ざっても付けない', () => {
-      const fireworks = { label: '花火を上げる', value: 'fireworks' };
-      const none = { label: '上げない', value: 'none' };
-      const part = {
-        label: '花火',
-        text: '上げますか',
-        options: [fireworks],
-        multiple: false,
-        allowText: true,
-      };
+    it('前置きの無い値（機能の fireworks など）だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = { label: '型', text: 'どれ', options: [hunt], multiple: false, allowText: true };
       for (const q of [
-        { ...question, options: [fireworks, none] },
+        {
+          ...question,
+          options: [
+            { label: '花火', value: 'fireworks' },
+            { label: 'ページ送り', value: 'slideshow' },
+          ],
+        },
         { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
       ]) {
         const text = JSON.stringify(buildQuestionMessages(q));
         expect(text).toContain('"component":"ChoicePicker"');
         expect(text).not.toContain('/presets/');
       }
-      const mixed = JSON.stringify(
-        buildQuestionMessages({
-          ...question,
-          options: [{ label: '海', value: 'beach-day' }, fireworks],
-        }),
-      );
-      expect(mixed).toContain('/scenes/beach-day.jpg');
-      expect(mixed).not.toContain('/presets/');
     });
   });
 
@@ -368,20 +360,11 @@ describe('sampleAnswerNote', () => {
   });
 
   it('見本を見て選んだプリセットの値と、絵の中身は例であることを伝える（preset-choice-samples.md の R4）', () => {
-    const options = [
-      { label: 'わくわく', value: 'treasureHunt' },
-      { label: '飛び出す', value: 'popOut' },
-    ];
-    expect(sampleAnswerNote(options, ['treasureHunt'])).toBe(
+    expect(sampleAnswerNote([], ['preset-treasureHunt', 'any'])).toBe(
       '\n（選んだ見本のプリセットの値: treasureHunt。ユーザーはこのプリセットの見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵に出ている物・色・景色・文字は例なので、この絵からは決めない。プリセットの値はユーザーに見せない）',
     );
-    expect(sampleAnswerNote(options, [])).toBe('');
-    // 見本の出ない質問（機能の fireworks を選ぶなど）では、プリセットを選んだことにしない
-    const feature = [
-      { label: '上げる', value: 'fireworks' },
-      { label: '上げない', value: 'none' },
-    ];
-    expect(sampleAnswerNote(feature, ['fireworks'])).toBe('');
+    // 機能の花火を選んでも、プリセットを選んだことにしない
+    expect(sampleAnswerNote([], ['fireworks', 'preset-night'])).toBe('');
   });
 
   it('見本の無い選択肢だけなら何も足さない', () => {
@@ -539,7 +522,7 @@ describe('まとめた質問', () => {
     const withPresetValues: Question = {
       ...bundle,
       parts: [
-        part('用途', { options: [{ label: '季節のイベント', value: 'seasonal' }] }),
+        part('用途', { options: [{ label: '季節のイベント', value: 'preset-seasonal' }] }),
         part('雰囲気'),
       ],
     };
