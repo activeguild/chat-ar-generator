@@ -135,8 +135,11 @@ export function loadGuard(files: string[]): string {
     if (missingStyles().length === 0) fail();
   }
   if (old) {
-    document.addEventListener('DOMContentLoaded', refuseOld);
-    document.addEventListener('load', refuseOld, true);
+    // <link> がページにそろう前に確かめると、まだ無い CSS を届いたものと数える
+    document.addEventListener('DOMContentLoaded', function () {
+      document.addEventListener('load', refuseOld, true);
+      refuseOld();
+    });
   }
 })();
 </script>

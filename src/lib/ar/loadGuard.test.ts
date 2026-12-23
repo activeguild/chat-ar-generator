@@ -93,6 +93,12 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
   it('ES モジュールを知らないブラウザでは、CSS が届いたらすぐ出す（R1）', () => {
     Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
     open(editConfig, false);
+    // <link> がそろう前に、ページに直接書いた <style> の load が届いても出さない
+    const [css] = links();
+    css?.remove();
+    start().dispatchEvent(new Event('load'));
+    if (css) document.head.append(css);
+    expect(boxes()).toHaveLength(0);
     // DOMContentLoaded は CSS を待たないので、届く途中の CSS を無いものと数えない
     document.dispatchEvent(new Event('DOMContentLoaded'));
     expect(boxes()).toHaveLength(0);
