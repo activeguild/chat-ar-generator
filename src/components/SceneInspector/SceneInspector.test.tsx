@@ -363,6 +363,53 @@ describe('SceneInspector', () => {
     expect(latest.background).toEqual({ type: 'image', file: 'image-1.jpg' });
   });
 
+  it('空のセット（editor-sky-set.md）: 自動生成の背景のときだけ出し、押すと空・山・地面の欄がまとめて変わり、誤りも消える', async () => {
+    const typing = { ...editConfig, background: { ...DEFAULT_SKY, ground: '#FF' } };
+    render(<Harness initial={typing} start={section('background')} />);
+    const group = screen.getByRole('group', { name: '背景' });
+    expect(within(group).getByLabelText('地面')).toBeInvalid();
+    await userEvent.click(within(group).getByRole('button', { name: '夕焼け' }));
+    expect(within(group).getByLabelText('空の上')).toHaveValue('#3B3F86');
+    expect(within(group).getByLabelText('地面')).toHaveValue('#5A3B4C');
+    expect(within(group).getByLabelText('地面')).toBeValid();
+    expect(within(group).getByLabelText('太陽・月・虹')).toHaveValue('sun');
+    await userEvent.selectOptions(within(group).getByLabelText('背景'), 'image');
+    expect(within(group).queryByRole('button', { name: '夕焼け' })).toBeNull();
+  });
+
+  it('空のセット: 画像を選ぶのを待つ間は出さず、自動に戻すとまた出る', async () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    render(<Harness initial={sky} uploads={[]} original={null} start={section('background')} />);
+    const kind = within(screen.getByRole('group', { name: '背景' })).getByLabelText('背景');
+    const sets = () => screen.queryByRole('list', { name: '空のセット' });
+    await userEvent.selectOptions(kind, 'image');
+    expect(latest.background).toEqual(DEFAULT_SKY);
+    expect(sets()).toBeNull();
+    await userEvent.selectOptions(kind, 'procedural');
+    expect(sets()).toBeInTheDocument();
+  });
+
+  it('空のセット: 画像の背景から初めて自動に切り替えると、「月夜」が選んだ見た目になる', async () => {
+    render(<Harness start={section('background')} />);
+    const group = screen.getByRole('group', { name: '背景' });
+    await userEvent.selectOptions(within(group).getByLabelText('背景'), 'procedural');
+    expect(
+      within(group)
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent),
+    ).toEqual(['月夜']);
+  });
+
+  it('空のセット: LP に 360 度背景をぼかして敷いているときだけ、LP も変わると書く', () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    const { unmount } = render(<Harness initial={sky} start={section('background')} />);
+    expect(screen.queryByText(/LP の背景も変わります/)).toBeNull();
+    unmount();
+    const blurred = { ...sky, lp: { ...sky.lp, background: { type: 'blurredPanorama' as const } } };
+    render(<Harness initial={blurred} start={section('background')} />);
+    expect(screen.getByText(/LP の背景も変わります/)).toBeInTheDocument();
+  });
+
   it('地面の種類（sea-background.md の R5）: 海にすると海の色の欄に替わり、戻すと前の山と地面の色に戻る', async () => {
     const land = ['遠くの山', '近くの山', '地面', '地面の線'];
     const sky = { ...editConfig, background: DEFAULT_SKY };
@@ -841,6 +888,7 @@ describe('SceneInspector', () => {
     ['notes', ['#FFFFFF', '#FFD54A', '#7FD6FF']],
     ['stars', ['#FFD84D', '#FFFFFF']],
     ['rain', ['#C8D8E8']],
+    ['lanterns', ['#FFB347', '#FF8C42', '#FFD27F']],
   ])(
     '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
     async (type, colors) => {
@@ -868,6 +916,7 @@ describe('SceneInspector', () => {
       '音符',
       '星',
       '雨',
+      'ランタン',
     ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');

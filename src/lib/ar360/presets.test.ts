@@ -260,6 +260,7 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       notes: ['#FFFFFF', '#FFD54A', '#7FD6FF'],
       stars: ['#FFD84D', '#FFFFFF'],
       rain: ['#C8D8E8'],
+      lanterns: ['#FFB347', '#FF8C42', '#FFD27F'],
     });
   });
 });

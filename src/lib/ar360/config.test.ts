@@ -712,6 +712,7 @@ describe('周囲の演出（R25）', () => {
     'notes',
     'stars',
     'rain',
+    'lanterns',
   ])('種類 %s を受け付ける', (type) => {
     const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
     expect(parseAr360Config(withAmbient(ambient))).toEqual({

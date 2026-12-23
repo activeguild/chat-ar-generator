@@ -35,6 +35,7 @@ import {
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
+import { SkySetPicker } from '../SkySetPicker/SkySetPicker';
 import styles from './SceneInspector.module.scss';
 
 type Props = {
@@ -112,6 +113,7 @@ const AMBIENTS = [
   { value: 'notes', label: '音符' },
   { value: 'stars', label: '星' },
   { value: 'rain', label: '雨' },
+  { value: 'lanterns', label: 'ランタン' },
 ] as const;
 
 const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
@@ -261,6 +263,11 @@ export function SceneInspector({
           )}
           {background.type === 'procedural' && !wantImageBackground && (
             <>
+              <SkySetPicker
+                background={background}
+                blursIntoLp={config.lp.background.type === 'blurredPanorama'}
+                onChange={setSky}
+              />
               <ColorField
                 label="空の上"
                 value={background.sky.top}

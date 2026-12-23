@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import { DEFAULT_SKY } from '../../lib/ar360/editing';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
@@ -473,6 +474,24 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(palette('海')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(undo());
     expect(palette('海')).toHaveAttribute('aria-pressed', 'false');
+    expect(undo()).toBeDisabled();
+  });
+
+  it('空のセットは続けて押しても 1 回ずつ戻り、同じセットを押し直しても戻す回数は増えない', async () => {
+    stubMatchMedia(true);
+    clock();
+    setup({ target: 'scene', config: { ...editConfig, background: DEFAULT_SKY } });
+    const button = (name: string) => screen.getByRole('button', { name });
+    await userEvent.click(button('背景'));
+    expect(button('月夜')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(button('夕焼け'));
+    await userEvent.click(button('晴れ'));
+    await userEvent.click(button('晴れ'));
+    expect(screen.getByLabelText('空の上')).toHaveValue('#1F74D1');
+    await userEvent.click(undo());
+    expect(button('夕焼け')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(button('月夜')).toHaveAttribute('aria-pressed', 'true');
     expect(undo()).toBeDisabled();
   });
 
