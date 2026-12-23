@@ -101,6 +101,8 @@ export type ProjectView = ProjectData & {
   waiting: boolean;
   /** 続けられない理由（別の経路で作ったプロジェクト）。続けられるなら null */
   blockedReason: string | null;
+  /** まだ一度も Claude に送っていない（作った直後）。画面が開始の依頼を送る */
+  awaitingStart: boolean;
 };
 
 /**

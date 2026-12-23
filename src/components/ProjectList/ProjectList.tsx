@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createProject, fetchProjects } from '../../lib/api/projects';
+import type { ExampleId } from '../../lib/ar360/examples';
 import type { ProjectSummary } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
+import { ExamplePicker } from '../ExamplePicker/ExamplePicker';
 import styles from './ProjectList.module.scss';
 
 const messageOf = (error: unknown) =>
@@ -15,6 +17,9 @@ const AR_TYPE_LABELS = { ar360: '360 度', imageTracking: '画像トラッキン
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
+
+// 下のほうの例を押したときも理由に気づけるよう、見えるところまで動かす
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' });
 
 export function ProjectList() {
   const router = useRouter();
@@ -38,13 +43,13 @@ export function ProjectList() {
 
   // 画面の再描画（ボタンの disabled）より先に 2 回目の押下が来ても、作るのは 1 件にする
   const inFlight = useRef(false);
-  const create = async () => {
+  const create = async (example?: ExampleId) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setCreating(true);
     setError(null);
     try {
-      const project = await createProject();
+      const project = await createProject(example);
       router.push(`/projects/${project.id}`);
     } catch (cause) {
       console.error(cause);
@@ -60,10 +65,11 @@ export function ProjectList() {
         {creating ? '作成中…' : '新しい AR を作る'}
       </Button>
       {error !== null && (
-        <p className={styles.error} role="alert">
+        <p ref={reveal} className={styles.error} role="alert">
           {error}
         </p>
       )}
+      <ExamplePicker disabled={creating} onPick={(id) => void create(id)} />
       {projects === null && !listFailed && <p className={styles.message}>読み込み中…</p>}
       {projects?.length === 0 && <p className={styles.message}>まだプロジェクトはありません</p>}
       {projects !== null && projects.length > 0 && (

@@ -1,3 +1,4 @@
+import type { ExampleId } from '../ar360/examples';
 import type {
   EditRequestBody,
   ImageResponse,
@@ -93,10 +94,11 @@ export async function fetchProjects(signal?: AbortSignal): Promise<ProjectSummar
   return body.projects;
 }
 
-export async function createProject(): Promise<ProjectView> {
+/** プロジェクトを作る。example を渡すと、その例の設定で書き出した状態から始まる */
+export async function createProject(example?: ExampleId): Promise<ProjectView> {
   const body = await request<ProjectResponse>(
     '/api/projects',
-    { method: 'POST' },
+    example === undefined ? { method: 'POST' } : json({ example }),
     REQUEST_TIMEOUT_MS,
   );
   return body.project;

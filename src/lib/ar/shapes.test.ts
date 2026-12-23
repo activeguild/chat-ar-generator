@@ -585,11 +585,37 @@ describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2
 
   const toBack = new THREE.Vector3(0, 0, -1);
 
+  // 形を作るのは重く、同じ色を何十回も調べるので、色ごとに 1 回だけ作る
+  const made = new Map<string | undefined, ReturnType<typeof daruma>>();
+  function bare(color?: string) {
+    const found = made.get(color) ?? daruma(color);
+    // 当たりを体に読み替える処理を外し、面そのものを見る
+    for (const a of found.accents) a.raycast = THREE.Mesh.prototype.raycast;
+    made.set(color, found);
+    return found;
+  }
+
+  /** 前の面のうち、調べる範囲に掛かる三角形だけの形（光線の判定は全部の三角形を調べて重いため） */
+  function patch(geometry: ReturnType<typeof darumaGeometry>, left: number, right: number) {
+    const all = geometry.index ? geometry.toNonIndexed() : geometry;
+    const p = all.getAttribute('position');
+    const kept: number[] = [];
+    for (let i = 0; i < p.count; i += 3) {
+      const at = [i, i + 1, i + 2].map((v) => new THREE.Vector3().fromBufferAttribute(p, v));
+      const box = new THREE.Box3().setFromPoints(at);
+      const outside =
+        box.max.x < left || box.min.x > right || box.max.y < -0.2 || box.min.y > -0.05;
+      if (!outside && box.max.z > 0) kept.push(...at.flatMap((v) => v.toArray()));
+    }
+    return new THREE.BufferGeometry().setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(kept, 3),
+    );
+  }
+
   /** 正面から見て (x, y) に見える面の色（体は 'body'、何も無ければ null） */
   function colorAt(x: number, y: number, color?: string): string | null {
-    const { mesh, accents } = daruma(color);
-    // 当たりを体に読み替える処理を外し、面そのものを見る
-    for (const a of accents) a.raycast = THREE.Mesh.prototype.raycast;
+    const { mesh } = bare(color);
     const hit = new THREE.Raycaster(new THREE.Vector3(x, y, 5), toBack).intersectObject(mesh)[0];
     if (!hit) return null;
     return hit.object === mesh ? 'body' : hit.object.material.color.getHexString();
@@ -673,8 +699,14 @@ describe('darumaGeometry と addAccents の顔・模様（daruma-shape.md の R2
     ['左の真ん中', 0.105, -1],
   ])('大きく寄っても、腹の模様（%s）の上の端は丸く、とげが無い', (_, from, side) => {
     const { mesh, accents } = daruma();
-    const line = new THREE.Mesh(accents[0].geometry, new THREE.MeshBasicMaterial());
-    const body = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial());
+    const edges = [from * side, (from + 0.04) * side];
+    const near = (geometry: ReturnType<typeof darumaGeometry>) =>
+      new THREE.Mesh(
+        patch(geometry, Math.min(...edges) - 0.05, Math.max(...edges) + 0.05),
+        new THREE.MeshBasicMaterial(),
+      );
+    const line = near(accents[0].geometry);
+    const body = near(mesh.geometry);
     const eye = new THREE.Vector3(0, 0, 2.1);
     const isLine = (x: number, y: number) => {
       const ray = new THREE.Raycaster(eye, new THREE.Vector3(x, y, 0.44).sub(eye).normalize());
