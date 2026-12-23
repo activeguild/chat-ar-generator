@@ -38,6 +38,7 @@ describe('/api/projects', () => {
           updatedAt: project.updatedAt,
           arType: null,
           published: false,
+          thumbnail: null,
         },
       ],
     });
@@ -70,7 +71,9 @@ describe('/api/projects', () => {
       awaitingStart: true,
     });
     const { projects } = await (await GET()).json();
-    expect(projects).toMatchObject([{ id: project.id, arType: 'ar360', published: true }]);
+    expect(projects).toMatchObject([
+      { id: project.id, arType: 'ar360', published: true, thumbnail: '/scenes/starry-sky.jpg' },
+    ]);
   });
 
   it('前に作った AR を元に、同じ設定で書き出した新しいプロジェクトを作る', async () => {

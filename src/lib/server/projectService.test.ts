@@ -137,7 +137,14 @@ describe('projectService', () => {
     });
     expect(created).not.toHaveProperty('history');
     expect(await service.list()).toEqual([
-      { id: created.id, title: null, updatedAt: created.updatedAt, arType: null, published: false },
+      {
+        id: created.id,
+        title: null,
+        updatedAt: created.updatedAt,
+        arType: null,
+        published: false,
+        thumbnail: null,
+      },
     ]);
     expect(await service.get(created.id)).toEqual({ ok: true, value: created });
   });

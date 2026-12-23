@@ -577,6 +577,7 @@ describe('createProjectStore', () => {
         updatedAt: '2026-12-04T03:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
       {
         id: b.id,
@@ -584,6 +585,7 @@ describe('createProjectStore', () => {
         updatedAt: '2026-12-04T02:00:00.000Z',
         arType: null,
         published: false,
+        thumbnail: null,
       },
     ]);
   });
@@ -624,7 +626,14 @@ describe('createProjectStore', () => {
       publishedVersion: 2,
     });
     expect(await store.list()).toEqual([
-      { id: p.id, title: '夜の森', updatedAt: saved.updatedAt, arType: 'ar360', published: true },
+      {
+        id: p.id,
+        title: '夜の森',
+        updatedAt: saved.updatedAt,
+        arType: 'ar360',
+        published: true,
+        thumbnail: `/ar/${p.id}/image-1.jpg`,
+      },
     ]);
   });
 
@@ -643,8 +652,23 @@ describe('createProjectStore', () => {
         updatedAt: p.updatedAt,
         arType: 'imageTracking',
         published: true,
+        thumbnail: `/ar/${p.id}/${itConfig.target.file}`,
       },
     ]);
+  });
+
+  it('色で描く背景のままのプロジェクトは、置き換え先の近い景色を見本にする', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    const config = {
+      ...exampleConfig('starHunt'),
+      background: { type: 'procedural', water: { type: 'sea' } },
+    };
+    await writeFile(
+      join(root, 'data', 'projects', p.id, 'project.json'),
+      JSON.stringify({ ...p, config, publishedVersion: 1 }),
+    );
+    expect(await store.list()).toMatchObject([{ id: p.id, thumbnail: '/scenes/beach-day.jpg' }]);
   });
 
   it('一覧の並びはフォルダの順ではなく更新日時で決める', async () => {
