@@ -4,10 +4,13 @@ import { type Ar360Config, parseAr360Config } from './config';
 import {
   addBlock,
   addObject,
+  canDuplicateBlock,
   DEFAULT_CITY,
   DEFAULT_SEA,
   DEFAULT_SKY,
   draftErrors,
+  duplicateBlock,
+  duplicateObject,
   errorsFor,
   MAX_BLOCKS,
   MAX_OBJECTS,
@@ -916,5 +919,114 @@ describe('setBlockText / setBlockItems', () => {
     expect(lp(next).slice(4)).toEqual(lp(withList).slice(4));
     expect(setBlockItems(withList, 0, ['x'])).toBe(withList);
     expect(setBlockItems(withList, 9, ['x'])).toBe(withList);
+  });
+});
+
+describe('duplicateObject（editor-duplicate.md の R2）', () => {
+  const ball = { shape: 'sphere', color: '#FF0000', label: '', distance: 5, azimuth: 0 } as const;
+  const at = (objects: Ar360Config['objects']): Ar360Config => ({
+    ...config,
+    layout: { type: 'manual' },
+    objects,
+  });
+  const azimuths = (c: Ar360Config) => c.objects.map((o) => o.azimuth);
+
+  it('同じ設定の物を、同じ距離・高さの 1.5 m 右に置く。元の物は変えない', () => {
+    const cone = {
+      ...ball,
+      shape: 'cone',
+      label: '宝',
+      height: 1.2,
+      rotation: { x: 0, y: 30, z: 0 },
+      glow: true,
+      orbit: 'slow',
+    } as const;
+    const before = at([cone, { ...ball, azimuth: 180 }]);
+    const after = duplicateObject(before, 0);
+    expect(after.objects).toEqual([...before.objects, { ...cone, azimuth: 17.3 }]);
+  });
+
+  it('右隣に物があれば、その次の空いている場所に置く', () => {
+    const once = duplicateObject(at([ball]), 0);
+    expect(azimuths(duplicateObject(once, 0))).toEqual([0, 17.3, 34.5]);
+    // 高さが 1.5 m 離れていれば、同じ方角でも空いている
+    expect(
+      azimuths(duplicateObject(at([ball, { ...ball, azimuth: 17.3, height: 1.5 }]), 0)),
+    ).toEqual([0, 17.3, 17.3]);
+    expect(
+      azimuths(duplicateObject(at([ball, { ...ball, azimuth: 17.3, height: 1.4 }]), 0)),
+    ).toEqual([0, 17.3, 34.5]);
+  });
+
+  it('大きい物は倍率に合わせて間隔を広げ、小さい物は 1 倍の間隔のまま', () => {
+    expect(azimuths(duplicateObject(at([{ ...ball, scale: 3 }]), 0))).toEqual([0, 53.5]);
+    expect(azimuths(duplicateObject(at([{ ...ball, scale: 0.2 }]), 0))).toEqual([0, 17.3]);
+    // 隣の物が大きければ、その分も空ける（隣は方角 40 度・3 倍。17.3 度からは約 2 m しか離れていない）
+    expect(azimuths(duplicateObject(at([ball, { ...ball, azimuth: 40, scale: 3 }]), 0))).toEqual([
+      0, 40, 86.3,
+    ]);
+  });
+
+  it('方角は 360 度を越えたら 0 度へ戻す', () => {
+    expect(azimuths(duplicateObject(at([{ ...ball, azimuth: 350 }]), 0))).toEqual([350, 7.3]);
+  });
+
+  it('間隔が 1 周に収まらなければ反対側に、空きが無ければ右隣に置く', () => {
+    expect(azimuths(duplicateObject(at([{ ...ball, distance: 1, scale: 3 }]), 0))).toEqual([
+      0, 180,
+    ]);
+    const full = at([0, 90, 180, 270].map((azimuth) => ({ ...ball, distance: 1, azimuth })));
+    const after = duplicateObject(full, 1);
+    expect(azimuths(after)).toEqual([0, 90, 180, 270, 187.2]);
+    expect(parseAr360Config(after).ok).toBe(true);
+  });
+
+  it('型の並べ方なら、見えている位置のまま「個別に指定」にしてから置く', () => {
+    const after = duplicateObject({ ...config, layout: { type: 'ring', distance: 5 } }, 0);
+    expect(after.layout).toEqual({ type: 'manual' });
+    const count = config.objects.length;
+    expect(azimuths(after).slice(0, count)).toEqual(
+      config.objects.map((_, i) => Math.round((i * 3600) / count) / 10),
+    );
+    expect(after.objects[count]).toMatchObject({ ...config.objects[0], distance: 5 });
+  });
+
+  it('12 個のとき・無い番号のときは変えない', () => {
+    const full = at(Array.from({ length: 12 }, () => ball));
+    expect(duplicateObject(full, 0)).toBe(full);
+    const one = at([ball]);
+    expect(duplicateObject(one, 1)).toBe(one);
+    expect(duplicateObject(at(Array.from({ length: 11 }, () => ball)), 0).objects).toHaveLength(12);
+  });
+});
+
+describe('canDuplicateBlock / duplicateBlock（editor-duplicate.md の R4・R5）', () => {
+  const lpWith = (blocks: Ar360Config['lp']['blocks']): Ar360Config => ({
+    ...config,
+    lp: { ...config.lp, blocks },
+  });
+  const button = { type: 'button', text: '始める' } as const;
+  const heading = { type: 'heading', text: '夜の森', size: 'large' } as const;
+
+  it('すぐ下に同じ部品を入れる', () => {
+    const base = lpWith([heading, { type: 'howTo' }, button]);
+    expect(canDuplicateBlock(base, 0)).toBe(true);
+    expect(duplicateBlock(base, 0).lp.blocks).toEqual([
+      heading,
+      heading,
+      { type: 'howTo' },
+      button,
+    ]);
+  });
+
+  it('開始ボタン・無い番号・12 個のときは複製できない', () => {
+    const base = lpWith([heading, button]);
+    expect(canDuplicateBlock(base, 1)).toBe(false);
+    expect(duplicateBlock(base, 1)).toBe(base);
+    expect(canDuplicateBlock(base, 2)).toBe(false);
+    const of = (count: number) =>
+      lpWith([...Array.from({ length: count - 1 }, () => heading), button]);
+    expect(canDuplicateBlock(of(11), 0)).toBe(true);
+    expect(canDuplicateBlock(of(12), 0)).toBe(false);
   });
 });

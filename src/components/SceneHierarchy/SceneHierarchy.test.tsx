@@ -237,4 +237,21 @@ describe('SceneHierarchy', () => {
     );
     expect(screen.getByRole('button', { name: '選んだオブジェクトを削除' })).toBeDisabled();
   });
+
+  it('選んだ物を複製して選ぶ。12 個のとき・シーンの項目を選んでいるときは押せない', async () => {
+    render(<Harness />);
+    const copy = screen.getByRole('button', { name: '選んだオブジェクトを複製' });
+    expect(copy).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    await userEvent.click(copy);
+    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', '5. 円すい']);
+    expect(latest.objects[4]).toMatchObject({ color: '#00FF00', scale: 2, height: 1, distance: 6 });
+    expect(latestSelection).toEqual(object(4));
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    expect(copy).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '1. A' }));
+    for (let i = 0; i < 7; i += 1) await userEvent.click(copy);
+    expect(latest.objects).toHaveLength(12);
+    expect(copy).toBeDisabled();
+  });
 });

@@ -3,6 +3,8 @@ import { PART_TYPES } from '../../lib/imageTracking/config';
 import {
   addPart,
   canAddPart,
+  canDuplicatePart,
+  duplicatePart,
   newPart,
   PART_NAMES,
   partName,
@@ -43,6 +45,10 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
     );
     onSelect({ kind: 'part', index: parts.length });
   };
+  const duplicate = (index: number) => {
+    onChange(duplicatePart(config, index));
+    onSelect({ kind: 'part', index: parts.length });
+  };
   const remove = (index: number) => {
     onChange(removePart(config, index));
     onSelect({ kind: 'part', index: Math.min(index, parts.length - 2) });
@@ -51,6 +57,16 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
     <nav className={styles.hierarchy} aria-label="一覧">
       <div className={styles.heading}>
         <h3 className={styles.title}>部品</h3>
+        <button
+          type="button"
+          className={styles.icon}
+          aria-label="選んだ部品を複製"
+          title="選んだ部品を複製"
+          disabled={selectedPart === null || !canDuplicatePart(config, selectedPart)}
+          onClick={() => duplicate(selectedPart as number)}
+        >
+          ⧉
+        </button>
         <button
           type="button"
           className={styles.icon}

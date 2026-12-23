@@ -548,6 +548,25 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 
+  it('続けて複製しても 1 つずつ戻り、直前の複製が選ばれる（editor-duplicate.md の R6）', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    const copy = screen.getByRole('button', { name: '選んだオブジェクトを複製' });
+    await userEvent.click(copy);
+    await userEvent.click(copy);
+    expect(screen.getByRole('button', { name: '6. 円すい' })).toBeInTheDocument();
+    await userEvent.click(undo());
+    expect(screen.queryByRole('button', { name: '6. 円すい' })).toBeNull();
+    expect(screen.getByRole('button', { name: '5. 円すい' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await userEvent.click(undo());
+    expect(screen.queryByRole('button', { name: '5. 円すい' })).toBeNull();
+    expect(undo()).toBeDisabled();
+  });
+
   it('アップロードを待つ間・確定を送っている間は、ボタンもキーも働かない。断られて戻れば使える', async () => {
     stubMatchMedia(true);
     const onUpload = vi.fn(() => new Promise(() => {}) as never);

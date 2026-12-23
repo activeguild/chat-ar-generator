@@ -107,6 +107,51 @@ export function removeObject(config: Ar360Config, index: number): Ar360Config {
   return { ...config, objects: config.objects.filter((_, i) => i !== index) };
 }
 
+/** 大きさ 1 倍の物が、隣と空ける間隔（m）。ラベル（幅 1.3 m）どうしが重ならない幅 */
+const OBJECT_GAP = 1.5;
+/** 方角を 0.1 度に丸めた分だけ近くなった物も、間隔が空いているとみなす（m） */
+const GAP_TOLERANCE = 0.05;
+
+/** 2 つの物の間に空ける間隔。大きい物は、その分だけ広げる */
+const gapBetween = (a: ObjectSpec, b: ObjectSpec) =>
+  (OBJECT_GAP / 2) * (Math.max(1, a.scale ?? 1) + Math.max(1, b.scale ?? 1));
+
+/**
+ * オブジェクトを同じ設定で複製し、右隣（同じ距離・高さ）に置いて最後に足す（docs/specs/editor-duplicate.md の R2）。
+ * 右隣が空いていなければその次へずらし、一周しても空きが無ければ右隣に置く
+ */
+export function duplicateObject(config: Ar360Config, index: number): Ar360Config {
+  if (config.objects[index] === undefined || config.objects.length >= MAX_OBJECTS) return config;
+  const manual = toManual(config);
+  const source = manual.objects[index] as ObjectSpec;
+  const points = placeObjects(manual.objects, manual.layout).map((place) => ({
+    x: Math.sin((place.azimuth * Math.PI) / 180) * place.distance,
+    y: place.height,
+    z: -Math.cos((place.azimuth * Math.PI) / 180) * place.distance,
+  }));
+  const origin = points[index] as Vector3;
+  const distance = Math.hypot(origin.x, origin.z);
+  const half = Math.min(1, gapBetween(source, source) / (2 * distance));
+  const step = (2 * Math.asin(half) * 180) / Math.PI;
+  const at = (k: number) => {
+    const azimuth = (source.azimuth as number) + k * step;
+    const rad = (azimuth * Math.PI) / 180;
+    return { azimuth, x: Math.sin(rad) * distance, z: -Math.cos(rad) * distance };
+  };
+  const isFree = ({ x, z }: { x: number; z: number }) =>
+    points.every((p, i) => {
+      const gap = gapBetween(source, manual.objects[i] as ObjectSpec) - GAP_TOLERANCE;
+      return i === index || Math.hypot(p.x - x, p.y - origin.y, p.z - z) >= gap;
+    });
+  // 一周して元の物の左隣まで
+  const spots = Array.from({ length: Math.max(1, Math.floor(360 / step) - 1) }, (_, k) =>
+    at(k + 1),
+  );
+  const spot = spots.find(isFree) ?? at(1);
+  const copy = { ...source, azimuth: roundAzimuth(spot.azimuth % 360) };
+  return { ...manual, objects: [...manual.objects, copy] };
+}
+
 /** 足せる部品の種類（開始ボタンはちょうど 1 つなので足さない） */
 export type NewBlockType = Exclude<LpBlock['type'], 'button'>;
 
@@ -189,6 +234,20 @@ export function setBlockItems<C extends WithLp>(config: C, index: number, items:
     config,
     config.lp.blocks.map((b, i) => (i === index ? { ...block, items } : b)),
   );
+}
+
+/** 部品を複製できるか。開始ボタンはちょうど 1 つなので複製しない */
+export function canDuplicateBlock(config: WithLp, index: number): boolean {
+  const { blocks } = config.lp;
+  const block = blocks[index];
+  return block !== undefined && block.type !== 'button' && blocks.length < MAX_BLOCKS;
+}
+
+/** 部品を同じ設定で複製し、すぐ下に入れる（docs/specs/editor-duplicate.md の R4） */
+export function duplicateBlock<C extends WithLp>(config: C, index: number): C {
+  if (!canDuplicateBlock(config, index)) return config;
+  const { blocks } = config.lp;
+  return withBlocks(config, [...blocks.slice(0, index + 1), ...blocks.slice(index)]);
 }
 
 /** 部品を消す。開始ボタン（体験を始められなくなる）と、最後の 1 つは消さない */

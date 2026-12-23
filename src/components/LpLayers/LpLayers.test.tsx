@@ -390,4 +390,19 @@ describe('LpLayers', () => {
     const nav = screen.getByRole('navigation', { name: '部品の一覧' });
     expect(within(nav).queryByText('1 文字以上にしてください')).toBeNull();
   });
+
+  it('選んだ部品をすぐ下に複製して選ぶ。開始ボタン・ページ全体・12 個のときは押せない', async () => {
+    render(<Harness />);
+    const copy = screen.getByRole('button', { name: '選んだ部品を複製' });
+    expect(copy).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '開始ボタン: 始める' }));
+    expect(copy).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+    await userEvent.click(copy);
+    expect(names()).toEqual(['見出し: 夜の森', '見出し: 夜の森', '文: 本文', '開始ボタン: 始める']);
+    expect(latestSelected).toBe(1);
+    for (let i = 0; i < 8; i += 1) await userEvent.click(copy);
+    expect(latest.lp.blocks).toHaveLength(12);
+    expect(copy).toBeDisabled();
+  });
 });

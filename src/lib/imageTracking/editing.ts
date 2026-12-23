@@ -148,6 +148,49 @@ export function addPart(config: ImageTrackingConfig, part: ImageTrackingPart): I
   return withSoundButton(config, { ...config, parts: [...config.parts, part] });
 }
 
+/** 部品を複製できるか。1 つまでの部品と、リンクが 3 個を超える複製はできない */
+export function canDuplicatePart(config: ImageTrackingConfig, index: number): boolean {
+  const part = config.parts[index];
+  if (part === undefined || config.parts.length >= MAX_PARTS || SINGLE.includes(part.type)) {
+    return false;
+  }
+  const links = linkUrls({ ...config, parts: [...config.parts, part] });
+  return links.length <= MAX_LINKS;
+}
+
+const MAX_X = 1.5;
+/** 複製した部品と元の部品の間（かざす画像の幅に対する割合） */
+const PART_GAP = 0.05;
+/** 縦・横・奥行きの差がどれもこれより小さい部品は、ほぼ同じ場所にあるとみなす。空きが無いときにずらす幅でもある */
+const SAME_PLACE = 0.1;
+
+/** 複製を置く横の位置。右隣から右へ、無ければ左隣から左へ、別の部品の無い所を探す */
+function duplicateX(config: ImageTrackingConfig, part: ImageTrackingPart): number {
+  const step = part.size + PART_GAP;
+  const taken = (x: number) =>
+    config.parts.some(
+      (p) =>
+        hundredths(Math.abs(p.x - x)) < SAME_PLACE &&
+        hundredths(Math.abs(p.y - part.y)) < SAME_PLACE &&
+        hundredths(Math.abs(p.z - part.z)) < SAME_PLACE,
+    );
+  for (const side of [1, -1]) {
+    for (let k = 1; ; k += 1) {
+      const x = hundredths(part.x + side * k * step);
+      if (Math.abs(x) > MAX_X) break;
+      if (!taken(x)) return x;
+    }
+  }
+  return hundredths(part.x + (part.x + SAME_PLACE > MAX_X ? -SAME_PLACE : SAME_PLACE));
+}
+
+/** 部品を同じ設定で複製し、隣に置いて最後に足す（docs/specs/editor-duplicate.md の R3） */
+export function duplicatePart(config: ImageTrackingConfig, index: number): ImageTrackingConfig {
+  if (!canDuplicatePart(config, index)) return config;
+  const part = config.parts[index] as ImageTrackingPart;
+  return { ...config, parts: [...config.parts, { ...part, x: duplicateX(config, part) }] };
+}
+
 /** 部品を消す。動画を消したときは、動画の後に出す印も外す（待つ動画が無くなるため） */
 export function removePart(config: ImageTrackingConfig, index: number): ImageTrackingConfig {
   const removed = config.parts[index];
