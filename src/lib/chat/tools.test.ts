@@ -1096,6 +1096,10 @@ describe('prompt の LP と画像', () => {
       '対応機種などの事実は、ユーザーが話したことだけを書き、作らない（答えが要るものは ask_user で聞く）',
     );
     expect(SYSTEM_PROMPT).toContain(
+      'カメラの映像や個人情報の扱い（保存・送信・利用の目的）は、答えを作らずにユーザーに聞く',
+    );
+    expect(SYSTEM_PROMPT).not.toContain('保存も送信もしない');
+    expect(SYSTEM_PROMPT).toContain(
       'LP に画像・ロゴ・LP の背景の画像を使うときは、ask_user を image: true・purpose: "lp" で呼んで画像のアップロードのカードを出す',
     );
   });

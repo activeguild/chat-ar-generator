@@ -540,12 +540,21 @@ body.pano video {
   outline-offset: -3px;
 }
 .lp-faq summary::after {
-  content: "＋" / "";
+  content: "＋";
   flex: none;
   font-weight: 400;
 }
 .lp-faq details[open] summary::after {
-  content: "−" / "";
+  content: "−";
+}
+/* 開閉の印は読み上げない。代わりの文つきの content は Safari 17.4 からなので、読めるブラウザだけで上書きする */
+@supports (content: "＋" / "") {
+  .lp-faq summary::after {
+    content: "＋" / "";
+  }
+  .lp-faq details[open] summary::after {
+    content: "−" / "";
+  }
 }
 .intro .lp-faq p {
   margin: 0;
