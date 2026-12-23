@@ -9,7 +9,7 @@
 
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(rem(72px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(rem(64px), 1fr));
   gap: rem($spacing-sm);
   margin: 0;
   padding: 0;
