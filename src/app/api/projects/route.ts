@@ -33,6 +33,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!copied.ok) return errorResponse(copied.status, copied.error);
     return Response.json({ project: copied.value } satisfies ProjectResponse, { status: 201 });
   }
-  const project = await projectService().create(input?.example);
+  const project =
+    input !== undefined && 'idea' in input
+      ? await projectService().createFromIdea(input.idea)
+      : await projectService().create(input?.example);
   return Response.json({ project } satisfies ProjectResponse, { status: 201 });
 }

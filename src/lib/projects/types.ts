@@ -1,5 +1,8 @@
 import type { ArConfig } from '../ar/config';
 
+/** トップの「作りたいものを書いて始める」に書ける長さ */
+export const MAX_IDEA_LENGTH = 300;
+
 export type QuestionOption = { label: string; value: string };
 
 /** まとめた質問の 1 つ。label は回答の行の頭に付く見出し */

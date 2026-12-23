@@ -91,3 +91,4 @@
 | [scene-choice-samples.md](./scene-choice-samples.md) | チャットで背景の景色を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
 | [duplicate-project.md](./duplicate-project.md) | 書き出した AR を元に、新しい AR を作る | 確定 |
+| [start-from-idea.md](./start-from-idea.md) | 作りたいものを書いて、AR を作り始める | 確定 |

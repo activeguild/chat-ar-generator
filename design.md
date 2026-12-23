@@ -52,8 +52,9 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 
 | コンポーネント | 場所                          | 状態                                   |
 | -------------- | ----------------------------- | -------------------------------------- |
-| Button         | `src/components/Button/`      | 雛形。`primary` / `secondary` の 2 種類 |
+| Button         | `src/components/Button/`      | 雛形。`primary`（塗り・`$color-primary`）/ `secondary`（塗り・`$color-black`）/ `outline`（枠線と文字が `$color-primary`・地は `$color-white`。塗りのボタンのとなりの、控えめな選択肢）の 3 種類 |
 | ProjectList    | `src/components/ProjectList/` | トップのプロジェクト一覧と「新しい AR を作る」。行ごとに AR の種類・書き出しの状態を小さな枠（`$font-size-sm`・枠線 `$color-gray-200`、書き出し済みは `$color-success`）で出し、書き出し済みには「AR ページを開く」（新しいタブ。`docs/specs/project-list-status.md`）と、リンクと同じ見た目のボタン「これを元に作る」（`$color-primary`・`$font-size-sm`・下線。`docs/specs/duplicate-project.md`）を出す |
+| IdeaForm       | `src/components/IdeaForm/`    | トップのいちばん上の「作りたいものを書いて始める」。見出し（ラベルを兼ねる・太字）・3 行の入力欄（枠線 `$color-gray-200`・幅いっぱい）・塗りのボタン「この内容で作る」。その下の「新しい AR を作る」は枠線のボタンにして、塗りのボタンを 1 つにする（`docs/specs/start-from-idea.md`） |
 | ExamplePicker  | `src/components/ExamplePicker/` | トップの「例から始める」。絵（8:5）・名前（太字）・使いみち（`$font-size-sm`・`$color-gray-600`）のカードを 3 列（モバイルは 2 列）で並べる。hover は背景 `$color-gray-100`・枠線 `$color-primary`。絵は `public/examples/`（`docs/specs/start-from-example.md`） |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる）。書き出し直した発言の下に、変わった所を `$font-size-sm`・`$color-gray-600` で、吹き出しの左端にそろえて出す（`docs/specs/chat-change-summary.md`） |
 | NextRequests   | `src/components/NextRequests/` | チャットの入力欄の上の「次に頼めること」。案のボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、下線の「ほかの案」（`docs/specs/next-requests.md`） |

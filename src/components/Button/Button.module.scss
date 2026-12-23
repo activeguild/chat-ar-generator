@@ -28,6 +28,13 @@
   color: $color-white;
 }
 
+/* 塗りのボタンのとなりに置く、控えめな選択肢 */
+.outline {
+  border: 1px solid $color-primary;
+  background: $color-white;
+  color: $color-primary;
+}
+
 .secondary {
   background: $color-black;
   color: $color-white;

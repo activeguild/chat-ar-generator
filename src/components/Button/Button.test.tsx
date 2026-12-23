@@ -24,6 +24,11 @@ describe('Button', () => {
     expect(button.className).toBe('button secondary extra');
   });
 
+  it('枠線のボタンにできる', () => {
+    render(<Button variant="outline">下書き</Button>);
+    expect(screen.getByRole('button', { name: '下書き' }).className).toBe('button outline');
+  });
+
   it('クリックで onClick が呼ばれ、disabled では呼ばれない', async () => {
     const onClick = vi.fn();
     const { rerender } = render(<Button onClick={onClick}>実行</Button>);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
 import { exampleConfig } from '../ar360/examples';
+import { MESSAGES } from './agent';
 import { editBubble, restoreBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import {
@@ -12,9 +13,11 @@ import {
   exampleBubble,
   exampleMessage,
   heardStart,
+  IDEA_START,
+  ideaBubble,
   isStartMessage,
   missedStart,
-  startMessage,
+  startTexts,
 } from './start';
 
 const config = exampleConfig('starHunt');
@@ -65,12 +68,14 @@ describe('手で直した後に伝える文', () => {
       version: 2,
     } as const;
     const record = { config: edited, publishedVersion: 2, timeline: fromExample };
-    expect(missedStart(record, edit, false)).toBe(exampleMessage(config, 1));
-    expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toBe(exampleMessage(edited, 2));
+    expect(missedStart(record, edit, false)).toEqual([exampleMessage(config, 1)]);
+    expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toEqual([
+      exampleMessage(edited, 2),
+    ]);
     expect(missedStart(record, edit, true)).toBeNull();
     const restore = { kind: 'restore', from: 1, before: edited, config, version: 3 } as const;
     const restored = { config, publishedVersion: 3, timeline: fromExample };
-    expect(missedStart(restored, restore, false)).toBe(exampleMessage(edited, 2));
+    expect(missedStart(restored, restore, false)).toEqual([exampleMessage(edited, 2)]);
   });
 
   it('例から始めていないとき・開始と再送のときは付けない', () => {
@@ -128,8 +133,10 @@ describe('前に作った AR を元に始めたときの文', () => {
       config: edited,
       version: 2,
     } as const;
-    expect(missedStart(record, edit, false)).toBe(copyMessage(config, 1));
-    expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toBe(copyMessage(edited, 2));
+    expect(missedStart(record, edit, false)).toEqual([copyMessage(config, 1)]);
+    expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toEqual([
+      copyMessage(edited, 2),
+    ]);
   });
 
   it('前の作りの AR を元にしたときは、替わった所の知らせを Claude にも伝える', () => {
@@ -142,20 +149,20 @@ describe('前に作った AR を元に始めたときの文', () => {
       publishedVersion: 1,
       timeline: [...fromCopy, { kind: 'notice' as const, text: notice }],
     };
-    const text = startMessage(record);
+    const [text] = startTexts(record);
     expect(text).toBe(copyMessage(config, 1, notice));
     expect(text).toContain(`${notice}\n`);
     expect(text).toContain('1. 新しい AR ができていることと、元の AR から変わった所を短く伝え');
     expect(text).not.toContain('同じ内容');
     // この文は会話に残り、後から編集の知らせが続くことがある。替わった所を、直した後も正しいこととして伝えさせない
     for (const publishedVersion of [1, 2]) {
-      expect(startMessage({ ...record, publishedVersion })).toContain(
+      expect(startTexts({ ...record, publishedVersion })[0]).toContain(
         '写した後にユーザーが直した所は、この文より前に直していても後に直しても、直した後の設定が正しいので伝えない',
       );
     }
     // 画像を送った知らせは、替わった所として伝えない
     const uploaded = [...fromCopy, { kind: 'notice' as const, text: '画像を送りました' }];
-    expect(startMessage({ ...record, timeline: uploaded })).toBe(copyMessage(config, 1));
+    expect(startTexts({ ...record, timeline: uploaded })).toEqual([copyMessage(config, 1)]);
     expect(copyMessage(config, 1)).not.toContain('前の作り');
   });
 
@@ -215,9 +222,13 @@ describe('heardStart', () => {
 describe('startMessage', () => {
   it('例からは例の文、前の AR からは写しの文、設定が無ければいままでの開始の文', () => {
     const published = { config, publishedVersion: 1 };
-    expect(startMessage({ ...published, timeline: fromExample })).toBe(exampleMessage(config, 1));
-    expect(startMessage({ ...published, timeline: fromCopy })).toBe(copyMessage(config, 1));
-    expect(startMessage({ config: null, publishedVersion: 0, timeline: [] })).toBe(START_MESSAGE);
+    expect(startTexts({ ...published, timeline: fromExample })).toEqual([
+      exampleMessage(config, 1),
+    ]);
+    expect(startTexts({ ...published, timeline: fromCopy })).toEqual([copyMessage(config, 1)]);
+    expect(startTexts({ config: null, publishedVersion: 0, timeline: [] })).toEqual([
+      START_MESSAGE,
+    ]);
   });
 });
 
@@ -245,5 +256,54 @@ describe('awaitingStart', () => {
     expect(awaitingStart(projectRecord({ history }))).toBe(false);
     expect(awaitingStart(projectRecord({ sessionId: 's1' }))).toBe(false);
     expect(awaitingStart(projectRecord({ retryPrompt: START_MESSAGE }))).toBe(false);
+  });
+});
+
+describe('作りたいものを書いて始めたときの文', () => {
+  const idea = '夏祭りで金魚を集めるゲーム\n子ども向け';
+  const timeline = [{ kind: 'user' as const, text: ideaBubble(idea) }];
+  const record = { config: null, publishedVersion: 0, timeline };
+
+  it('吹き出しに、書いた文を出す', () => {
+    expect(ideaBubble('夏祭り')).toBe('作りたいもの: 夏祭り');
+  });
+
+  it('Claude に、進め方の文と、書いた文をそのまま分けて伝える', () => {
+    expect(startTexts(record)).toEqual([IDEA_START, idea]);
+    expect(IDEA_START).toContain('書いた文から分かることは聞き直さず');
+    for (const label of ['用途', '雰囲気', 'オブジェクト', '機能']) {
+      expect(IDEA_START).toContain(label);
+    }
+    expect(IDEA_START).toContain('4 問とも分かるときは聞かずに 2 へ進む');
+    expect(IDEA_START).toContain('読み取れないとき');
+  });
+
+  it('システムプロンプトにも、伝えられた文の進め方に従うと書いてある', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '作りたいものを書いて始めたと伝えられたときは、下の 1 の代わりに、伝えられた文の進め方に従う',
+    );
+  });
+
+  it('開始の依頼より先に別の送信が来たら、書いた文を前に付ける', () => {
+    expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toEqual([IDEA_START, idea]);
+    expect(missedStart(record, { kind: 'text', text: 'a' }, true)).toBeNull();
+    expect(missedStart(record, { kind: 'retry' }, false)).toBeNull();
+  });
+
+  it('Claude の返答・質問・書き出しがあれば、伝わったとみなす', () => {
+    expect(heardStart(record)).toBe(false);
+    const error = { kind: 'error', text: 'b' } as const;
+    expect(heardStart({ ...record, timeline: [...timeline, error] })).toBe(false);
+    const said = { kind: 'assistant', text: 'はい' } as const;
+    expect(heardStart({ ...record, timeline: [...timeline, said] })).toBe(true);
+    const refused = { kind: 'error', text: MESSAGES.refusal } as const;
+    expect(heardStart({ ...record, timeline: [...timeline, refused] })).toBe(true);
+    // 作ったときには書き出していないので、版が 1 なら Claude が書き出している
+    expect(heardStart({ publishedVersion: 1, timeline })).toBe(true);
+  });
+
+  it('進め方の文はこちらが作った文、書いた文はユーザーの文として扱う', () => {
+    expect(isStartMessage(IDEA_START)).toBe(true);
+    expect(isStartMessage(idea)).toBe(false);
   });
 });

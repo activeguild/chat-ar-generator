@@ -27,7 +27,7 @@ import {
 import { editMessage, restoreMessage, unheardEdit } from './edit';
 import { READ_FIRST } from './lpNotice';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
-import { copyBubble, copyMessage, exampleMessage } from './start';
+import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -387,6 +387,49 @@ describe('runClaudeCodeTurn', () => {
     const input = { kind: 'text', text: '店名を変えて' } as const;
     await runClaudeCodeTurn({ ...copied, sessionId: 's1' }, input, deps(sdk));
     expect(calls[1]?.prompt).toBe(`${copyMessage(config, 1)}\n\n店名を変えて`);
+  });
+
+  it('作りたいものを書いて始めたら、進め方の文と書いた文を伝える。届く前に文を送ったら前に付ける', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    const started = project({ timeline: [{ kind: 'user', text: ideaBubble('夏祭り') }] });
+    await runClaudeCodeTurn(started, { kind: 'start' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe(`${IDEA_START}\n\n夏祭り`);
+    await runClaudeCodeTurn(started, { kind: 'text', text: '色は青で' }, deps(sdk));
+    expect(calls[1]?.prompt).toBe(`${IDEA_START}\n\n夏祭り\n\n色は青で`);
+  });
+
+  it('書いて始めた開始がログインしていなくて失敗しても、再送・続きの文で書いた文が 1 回だけ渡る', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const started = project({ timeline: [{ kind: 'user', text: ideaBubble('夏祭り') }] });
+    const broken = fakeSdk(() =>
+      reply(init, { ...text('Invalid API key'), error: 'authentication_failed' }, success),
+    );
+    const failed = await runClaudeCodeTurn(started, { kind: 'start' }, deps(broken.sdk));
+    expect(failed.needsRetry).toBe(true);
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+    await runClaudeCodeTurn(failed, { kind: 'text', text: '色は青で' }, deps(sdk));
+    expect(calls.map((c) => c.prompt)).toEqual([
+      `${IDEA_START}\n\n夏祭り`,
+      `${IDEA_START}\n\n夏祭り\n\n色は青で`,
+    ]);
+  });
+
+  it('書いた文が断られたら、次の送信に書いた文を付けない', async () => {
+    const refusal = text('');
+    const refusing = fakeSdk(() =>
+      reply(
+        init,
+        { ...refusal, message: { ...refusal.message, content: [], stop_reason: 'refusal' } },
+        success,
+      ),
+    );
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    const started = project({ timeline: [{ kind: 'user', text: ideaBubble('だめな依頼') }] });
+    const refused = await runClaudeCodeTurn(started, { kind: 'start' }, deps(refusing.sdk));
+    expect(refused.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.refusal });
+    await runClaudeCodeTurn(refused, { kind: 'text', text: '花火の AR' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe('花火の AR');
   });
 
   it('会話を始め、組み込みの道具と設定ファイルを使わせずに Claude Code を呼ぶ', async () => {

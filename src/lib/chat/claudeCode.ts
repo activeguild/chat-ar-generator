@@ -30,7 +30,7 @@ import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
-import { heardStart, missedStart, startMessage } from './start';
+import { heardStart, missedStart, startTexts } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -119,7 +119,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
   switch (input.kind) {
     case 'start':
       if (record.sessionId !== null) throw new TurnInputError('会話はもう始まっています');
-      return startMessage(record);
+      return startTexts(record).join('\n\n');
     case 'text': {
       const text = input.text.trim();
       if (text.length === 0) throw new TurnInputError('メッセージが空です');
@@ -202,7 +202,8 @@ export async function runClaudeCodeTurn(
   const record = structuredClone(original);
   const sent = promptFor(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
-  const missed = missedStart(record, input, heardStart(record)) ?? lostEdit(record, input);
+  const missed =
+    missedStart(record, input, heardStart(record))?.join('\n\n') ?? lostEdit(record, input);
   const prompt = missed === null ? sent : `${missed}\n\n${sent}`;
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });
