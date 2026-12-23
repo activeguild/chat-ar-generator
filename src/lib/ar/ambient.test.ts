@@ -200,6 +200,16 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     expect(halo.material.depthWrite).toBe(false);
   });
 
+  it('にじみの大きさは画角に合わせて変わり、拡大しても本体の裏に隠れない（R3）', () => {
+    const halo = build('few').object.children[1] as unknown as {
+      material: { onBeforeCompile: (shader: { vertexShader: string }) => void };
+    };
+    const shader = { vertexShader: THREE.ShaderLib.points.vertexShader as string };
+    halo.material.onBeforeCompile(shader);
+    expect(shader.vertexShader).toContain('gl_PointSize = size * projectionMatrix[ 1 ][ 1 ];');
+    expect(shader.vertexShader).not.toContain('gl_PointSize = size;');
+  });
+
   it('視差効果を減らす設定では、明るさも変わらない（R5）', () => {
     const ambient = build('few', ['#ffffff'], true);
     const body = ambient.object.children[0] as unknown as {

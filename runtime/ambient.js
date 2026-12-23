@@ -65,7 +65,7 @@ const TWINKLE_BY_ALPHA = ['stars'];
 const LANTERN_INNER = 3.5;
 const LANTERN_FADE = 0.8; // 上下の端で大きさを変える高さ（m）
 const LANTERN_DIM = 0.8; // 揺らぎのいちばん暗いときの明るさ
-const LANTERN_HALO = 1.5; // にじみの大きさ（m）
+const LANTERN_HALO = 0.95; // にじみの直径（m）
 
 const between = (min, max) => min + Math.random() * (max - min);
 
@@ -428,6 +428,14 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    // three.js の点の大きさは画角を見ないので、そのままだと、拡大したときに本体だけが大きくなってにじみが隠れる。
+    // 画角の倍率を掛けて、どの画角でも同じ m の大きさにする
+    haloMaterial.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        'gl_PointSize = size;',
+        'gl_PointSize = size * projectionMatrix[ 1 ][ 1 ];',
+      );
+    };
     const halo = new THREE.Points(geo, haloMaterial);
     halo.frustumCulled = false;
     // にじみ → 本体の順に、透ける物の中で先に描く。にじみは本体の中心を通る板なので、後から描くと、
