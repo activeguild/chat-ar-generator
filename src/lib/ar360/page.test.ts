@@ -325,6 +325,7 @@ describe('renderAr360Page の体験中の UI', () => {
     expect(ids(doc.querySelector('.hud-top'))).toEqual(['tape', 'count']);
     expect(ids(doc.querySelector('.hud-bottom'))).toEqual([
       'note',
+      'camRetry',
       'mCam',
       'mPano',
       'snd',
@@ -340,15 +341,22 @@ describe('renderAr360Page の体験中の UI', () => {
       }),
     );
     expect(ids(moved.querySelector('.hud-top'))).toEqual(['mCam', 'mPano', 'snd', 'reset']);
-    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['note', 'tape', 'count']);
+    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['note', 'camRetry', 'tape', 'count']);
   });
 
   it('出さない部品は置かない（案内だけは残す）', () => {
     const doc = render({ features: NO_FEATURES, ui: NO_UI });
     expect(ids(doc.querySelector('.hud-top'))).toEqual([]);
-    expect(ids(doc.querySelector('.hud-bottom'))).toEqual(['note']);
+    expect(ids(doc.querySelector('.hud-bottom'))).toEqual(['note', 'camRetry']);
     expect(doc.getElementById('note')?.getAttribute('role')).toBe('status');
     expect(doc.getElementById('done')).toBeNull();
+  });
+
+  it('カメラをもう一度試すボタンは、UI の設定に関わらず案内のすぐ後に置き、使えなかったときまで隠しておく', () => {
+    const retry = render({ features: NO_FEATURES, ui: NO_UI }).getElementById('camRetry');
+    expect(retry?.textContent).toBe('カメラをもう一度試す');
+    expect(retry?.getAttribute('type')).toBe('button');
+    expect(retry?.hasAttribute('hidden')).toBe(true);
   });
 
   it('部品の文言と初期状態', () => {
@@ -380,6 +388,7 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
     const bottom = render(ui({ photo: 'bottom' }));
     expect(ids(bottom.querySelector('.hud-bottom'))).toEqual([
       'note',
+      'camRetry',
       'mCam',
       'mPano',
       'snd',
