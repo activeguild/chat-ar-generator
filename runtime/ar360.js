@@ -28,14 +28,20 @@ const PITCH_LIMIT = 80 * DEG;
 // 体験する人の周りを 1 周する秒数。自分が回って追うので、画像トラッキングの中心の周りを回る動きより遅くする
 const ORBIT_SECONDS = { slow: 120, normal: 60, fast: 30 };
 
-// 登場（docs/specs/ar360-object-entrance.md）。1 つを ENTRANCE_SECONDS かけて出し、始まりは ENTRANCE_GAP ずつずらす。
-// 物が多くても ENTRANCE_SPREAD までに全部を出し始める（立体音響が鳴り始める 1.5 秒に、全部が見えているように）
+// 登場（docs/specs/ar360-object-entrance.md・ar360-entrance-style.md）。始まりは ENTRANCE_GAP ずつずらす。
+// 物が多くても ENTRANCE_ALL までに全部を出し終える（立体音響が鳴り始める 1.5 秒に、全部が見えているように）
 const ENTRANCE_SECONDS = 0.6;
+const ENTRANCE_MOVE_SECONDS = 0.9;
 const ENTRANCE_GAP = 0.15;
-const ENTRANCE_SPREAD = 0.9;
+const ENTRANCE_ALL = 1.5;
+
+/** 1 つの物の登場にかける秒数。落ちる・浮き上がる動きは、ふくらむと同じ長さでは速すぎて目で追えない */
+export function entranceSeconds(style) {
+  return style === 'pop' ? ENTRANCE_SECONDS : ENTRANCE_MOVE_SECONDS;
+}
 
 /** 物ごとの、登場の始まる時刻（体験の開始からの秒）。正面に近い順で、同じ角度なら設定に書いた順 */
-export function entranceStarts(placements) {
+export function entranceStarts(placements, seconds = ENTRANCE_SECONDS) {
   const fromFront = placements.map(({ azimuth }) =>
     Math.abs(((((azimuth + 180) % 360) + 360) % 360) - 180),
   );
@@ -46,7 +52,7 @@ export function entranceStarts(placements) {
       const diff = fromFront[a] - fromFront[b];
       return Math.abs(diff) < 0.001 ? a - b : diff;
     });
-  const gap = Math.min(ENTRANCE_GAP, ENTRANCE_SPREAD / Math.max(1, order.length - 1));
+  const gap = Math.min(ENTRANCE_GAP, (ENTRANCE_ALL - seconds) / Math.max(1, order.length - 1));
   const starts = [];
   order.forEach((index, rank) => {
     starts[index] = rank * gap;
@@ -60,6 +66,30 @@ export function entranceScale(seconds) {
   if (seconds >= ENTRANCE_SECONDS) return 1;
   const p = seconds / ENTRANCE_SECONDS - 1;
   return 1 + 2.7 * p ** 3 + 1.7 * p ** 2;
+}
+
+// 降ってくる物が着くまでの割合と、着いた後に弾む高さ（落ちた高さに対する割合）
+const DROP_LANDS = 0.6;
+const DROP_HOP = 0.08;
+
+/**
+ * 登場が始まってからの秒数での、大きさの倍率・置いた高さとの差（m）・縦の軸の回り（ラジアン）。
+ * 終わると、どの種類もちょうど { scale: 1, y: 0, turn: 0 } になる
+ */
+export function entrancePose(style, seconds, { height, distance, size }) {
+  if (style === 'pop') return { scale: entranceScale(seconds), y: 0, turn: 0 };
+  if (seconds <= 0) return { scale: 0, y: 0, turn: 0 };
+  if (seconds >= ENTRANCE_MOVE_SECONDS) return { scale: 1, y: 0, turn: 0 };
+  const p = seconds / ENTRANCE_MOVE_SECONDS;
+  const rest = (1 - p) ** 3;
+  if (style === 'spin') return { scale: 1 - rest, y: 0, turn: Math.PI * 2 * (1 - p) ** 2 };
+  // 画面に映るのは水平から上下 30 度まで。どの距離でも、ラベルまで画面の外に出る高さから始める
+  const outside = distance * 0.8 + size + 1;
+  if (style === 'rise') return { scale: 1, y: -Math.max(2, outside + height) * rest, turn: 0 };
+  const top = Math.max(2, outside - height);
+  if (p < DROP_LANDS) return { scale: 1, y: top * (1 - (p / DROP_LANDS) ** 2), turn: 0 };
+  const hop = (p - DROP_LANDS) / (1 - DROP_LANDS);
+  return { scale: 1, y: top * DROP_HOP * 4 * hop * (1 - hop), turn: 0 };
 }
 
 // 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
@@ -708,7 +738,12 @@ export function startAr360(THREE, config) {
   }
 
   // 視差効果を減らす設定と編集画面（物を選んで動かす）では、最初から全部出す
-  const enterStarts = reduceMotion || editor ? null : entranceStarts(config.placements);
+  // 登場のしかたは、この項目より前に作った設定には無い
+  const entrance = features.entrance ?? 'pop';
+  const enterStarts =
+    reduceMotion || editor || entrance === 'none'
+      ? null
+      : entranceStarts(config.placements, entranceSeconds(entrance));
   const restEmissive = (glow) => (glow ? GLOW_EMISSIVE : 0.15);
   const firstChime = (i) => 1.5 + i * 0.35;
 
@@ -772,6 +807,8 @@ export function startAr360(THREE, config) {
         // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
         orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
         enterAt: enterStarts ? enterStarts[i] : null, // 登場の始まる時刻。登場し終えたら null
+        enterY: 0,
+        enterTurn: 0,
         startDeg: deg,
         startTurn: holder.rotation.y,
         distance: place.distance,
@@ -1886,15 +1923,19 @@ export function startAr360(THREE, config) {
     const rad = o.deg * DEG;
     o.holder.position.x = Math.sin(rad) * o.distance;
     o.holder.position.z = -Math.cos(rad) * o.distance;
-    o.holder.rotation.y = o.startTurn - moved * DEG;
+    o.holder.rotation.y = o.startTurn + o.enterTurn - moved * DEG;
   }
 
-  // 形・ラベル・光の輪をまとめて大きくする（見つけたときの弾みは mesh の scale なので重ならない）
+  // 形・ラベル・光の輪をまとめて動かす（見つけたときの弾みは mesh の scale なので重ならない）
   function enterItem(o, t) {
-    const scale = entranceScale(t - o.enterAt);
+    const place = { height: o.baseY, distance: o.distance, size: o.size };
+    const { scale, y, turn } = entrancePose(entrance, t - o.enterAt, place);
     o.holder.visible = scale > 0;
     o.holder.scale.setScalar(scale);
-    if (t - o.enterAt >= ENTRANCE_SECONDS) o.enterAt = null;
+    o.enterY = y;
+    o.enterTurn = turn;
+    o.holder.rotation.y = o.startTurn + turn;
+    if (t - o.enterAt >= entranceSeconds(entrance)) o.enterAt = null;
   }
 
   // ---------- 描画ループ ----------
@@ -1926,7 +1967,8 @@ export function startAr360(THREE, config) {
       if (o.orbitSpeed) orbitItem(o, t);
       if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);
       o.spin *= 0.94;
-      o.holder.position.y = o.baseY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
+      o.holder.position.y =
+        o.baseY + o.enterY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
       // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない
       if (o.halo && !reduceMotion && !editor)
         o.halo.material.opacity = 0.875 + 0.125 * Math.sin(t * 2.1 + o.phase);

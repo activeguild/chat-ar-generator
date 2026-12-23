@@ -59,6 +59,14 @@ describe('changedKeys', () => {
     expect(changedKeys(hearts, none)).toEqual(['features.tap']);
   });
 
+  it('登場のしかたの「ふくらむ」は、設定に無いのと同じとみなす（ar360-entrance-style.md の R6）', () => {
+    const before = { title: 'a', features: { findGame: true } };
+    const pop = { title: 'a', features: { findGame: true, entrance: 'pop' } };
+    const drop = { title: 'a', features: { findGame: true, entrance: 'drop' } };
+    expect(changedKeys(before, pop)).toEqual([]);
+    expect(changedKeys(before, drop)).toEqual(['features.entrance']);
+  });
+
   it('写真の文字を空にしただけなら変わったものとせず、書いたら ui.photoCaption', () => {
     const before = { title: 'a', ui: { photo: 'top' } };
     const empty = { title: 'a', ui: { photo: 'top', photoCaption: '' } };
