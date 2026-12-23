@@ -100,6 +100,22 @@ describe('startOpenOnPhone（PC で開いた人に出す QR コード）', () =>
     expect(Number(svg?.getAttribute('width'))).toBe(cells * cell);
   });
 
+  it('QR コードの処理を待つ間に場所だけを取り、後から LP の部品（開始ボタン）を動かさない', async () => {
+    let loaded = (_: unknown) => {};
+    load.mockReturnValue(new Promise((resolve) => (loaded = resolve)));
+    const done = startOpenOnPhone(new URL(url), load);
+    const reserved = card();
+    // 開始ボタンが押せるようになるより前（同じ処理の中）に置く
+    expect(reserved?.classList.contains('lp-phone-ready')).toBe(false);
+    expect(reserved?.querySelector('.lp-phone-qr')?.children).toHaveLength(0);
+    expect(reserved?.querySelectorAll('p')).toHaveLength(2);
+    loaded({ default: QRCode });
+    await done;
+    expect(card()).toBe(reserved);
+    expect(reserved?.classList.contains('lp-phone-ready')).toBe(true);
+    expect(reserved?.querySelectorAll('.lp-phone-qr svg')).toHaveLength(1);
+  });
+
   it('スマホ・タブレットでは出さず、QR コードの処理も読まない', async () => {
     setPointer(false);
     await startOpenOnPhone(new URL(url), load);

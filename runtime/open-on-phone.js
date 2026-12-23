@@ -1,6 +1,6 @@
 // QR コードの規格が求める余白（マスの数）
 const QUIET_ZONE = 4;
-// 画面に出す大きさの上限（px）。右下の隅に収まり、MAX_URL_LENGTH の URL（余白込みで 61 マス）でも 1 マスが 3px になる
+// 画面に出す大きさの上限（px）。ar360.css の .lp-phone-qr と同じ値。右下の隅に収まり、MAX_URL_LENGTH の URL（余白込みで 61 マス）でも 1 マスが 3px になる
 const MAX_SIZE = 183;
 // これより長いとマスが増え、1 マスが 3px を割って読み取りにくい
 const MAX_URL_LENGTH = 230;
@@ -57,20 +57,27 @@ export async function startOpenOnPhone(
 ) {
   const pc = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (!pc || !canOpenOnPhone(url)) return;
+  const qr = document.createElement('div');
+  qr.className = 'lp-phone-qr';
+  const text = document.createElement('div');
+  text.className = 'lp-phone-body';
+  text.append(
+    line('lp-phone-title', 'スマホで体験できます'),
+    line('lp-phone-text', 'スマホのカメラで QR コードを読み取ると、このページが開きます'),
+  );
+  const card = document.createElement('div');
+  card.className = 'lp-phone';
+  card.append(qr, text);
+  // 開始ボタンが押せるようになるより前に、見えないまま場所を取る（後から足すと、押そうとしたボタンが動く）
+  document.querySelector('#start .intro').append(card);
   try {
     const { default: QRCode } = await load();
     const { modules } = QRCode.create(url.href, { errorCorrectionLevel: 'L' });
-    const text = document.createElement('div');
-    text.append(
-      line('lp-phone-title', 'スマホで体験できます'),
-      line('lp-phone-text', 'スマホのカメラで QR コードを読み取ると、このページが開きます'),
-    );
-    const card = document.createElement('div');
-    card.className = 'lp-phone';
-    card.append(drawQr(modules), text);
-    document.querySelector('#start .intro').append(card);
+    qr.append(drawQr(modules));
+    card.classList.add('lp-phone-ready');
   } catch (err) {
     // 無くても体験はできるので、LP はそのまま使えるようにする
     console.warn(err);
+    card.remove();
   }
 }

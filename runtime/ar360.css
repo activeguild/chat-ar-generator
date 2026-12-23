@@ -543,16 +543,26 @@ body.pano video {
   text-align: left;
   box-shadow: 0 6px 20px rgba(20, 33, 61, 0.25);
 }
-.lp-phone svg {
-  display: block;
-  /* 幅は、1 マスが整数の px になるように open-on-phone.js が決める */
+.lp-phone:not(.lp-phone-ready) {
+  visibility: hidden;
+}
+/* QR コードの大きさは URL の長さで変わる（1 マスを整数の px にする）ので、いちばん大きいときの場所を取っておく */
+.lp-phone-qr {
+  display: grid;
+  place-items: center;
+  width: 183px;
   max-width: 100%;
-  height: auto;
+  aspect-ratio: 1;
   border-radius: 6px;
   background: #ffffff;
+}
+.lp-phone svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
   fill: #000000;
 }
-.lp-phone div {
+.lp-phone-body {
   flex: 1 1 7.5rem;
 }
 .intro .lp-phone p {
@@ -581,7 +591,7 @@ body.pano video {
     padding: 12px;
     text-align: center;
   }
-  .lp-phone div {
+  .lp-phone-body {
     flex: none;
   }
 }
