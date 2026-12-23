@@ -85,7 +85,12 @@ export function ProjectList() {
           {projects.map((project) => (
             <li key={project.id} className={styles.item}>
               {/* 行き先は名前のリンクと同じなので、読み上げと Tab では飛ばす */}
-              <Link href={`/projects/${project.id}`} aria-hidden="true" tabIndex={-1}>
+              <Link
+                href={`/projects/${project.id}`}
+                className={styles.preview}
+                aria-hidden="true"
+                tabIndex={-1}
+              >
                 <ProjectThumbnail src={project.thumbnail} arType={project.arType} />
               </Link>
               <div className={styles.main}>
