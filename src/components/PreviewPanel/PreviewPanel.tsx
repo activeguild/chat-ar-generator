@@ -138,7 +138,9 @@ export function PreviewPanel({
       {version > 0 && history}
       {version > 0 && <PrintQr projectId={projectId} poster={poster} />}
       {version > 0 && <EmbedCode title={poster?.title ?? 'AR'} />}
-      {version > 0 && poster !== undefined && <ShareCard projectId={projectId} style={poster} />}
+      {version > 0 && poster !== undefined && (
+        <ShareCard projectId={projectId} version={version} style={poster} />
+      )}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
       )}

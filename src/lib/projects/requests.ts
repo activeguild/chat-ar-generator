@@ -87,6 +87,8 @@ const PNG_PREFIX = 'data:image/png;base64,';
 const ShareCardRequestSchema = z
   .object({
     url: z.string().max(2000),
+    // 画像を作ったときの書き出しの版。画像と AR ページのタイトル・色が食い違わないか確かめる
+    version: z.number().int().min(1),
     image: z
       .string()
       .max(PNG_PREFIX.length + Math.ceil(MAX_CARD_IMAGE_BYTES / 3) * 4)
@@ -94,10 +96,12 @@ const ShareCardRequestSchema = z
   })
   .strict();
 
-/** POST /api/projects/<ID>/download の本文（カードを付ける URL と、カードの PNG の data URL） */
+/** POST /api/projects/<ID>/download の本文（置く先の URL・書き出しの版・カードの PNG の data URL） */
 export type ShareCardRequest = z.infer<typeof ShareCardRequestSchema>;
 
-export function parseShareCardRequest(value: unknown): { url: string; image: Buffer } | null {
+export type ShareCardInput = { url: string; version: number; image: Buffer };
+
+export function parseShareCardRequest(value: unknown): ShareCardInput | null {
   const result = ShareCardRequestSchema.safeParse(value);
   if (!result.success) return null;
   const url = parsePublicUrl(result.data.url, 'card');
@@ -109,7 +113,7 @@ export function parseShareCardRequest(value: unknown): { url: string; image: Buf
     info?.type === 'png' &&
     info.width === CARD_WIDTH &&
     info.height === CARD_HEIGHT;
-  return fits ? { url: url.url, image } : null;
+  return fits ? { url: url.url, version: result.data.version, image } : null;
 }
 
 export type ErrorResponse = { error: string };

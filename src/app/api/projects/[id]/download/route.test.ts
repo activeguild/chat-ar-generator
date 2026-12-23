@@ -37,12 +37,15 @@ beforeEach(async () => {
 afterEach(() => h.fixture?.cleanup());
 
 /** 書き出したことがある（保存した版が 1）ことにする。config を渡せば、その設定を保存したことにする */
-function markPublished(config?: Ar360Config) {
+function markPublished(
+  config?: Ar360Config,
+  state: { waiting?: boolean; publishedVersion?: number } = {},
+) {
   const real = fx().service.get;
   vi.spyOn(fx().service, 'get').mockImplementation(async (target) => {
     const result = await real(target);
     if (!result.ok) return result;
-    const value = { ...result.value, publishedVersion: 1 };
+    const value = { ...result.value, publishedVersion: 1, ...state };
     return { ok: true, value: config === undefined ? value : { ...value, config } };
   });
 }
@@ -141,6 +144,7 @@ describe('POST /api/projects/<ID>/download（カードを付ける）', () => {
   ]);
   const card = {
     url: 'https://example.com/ar',
+    version: 1,
     image: `data:image/png;base64,${png.toString('base64')}`,
   };
   const post = (id: string, body: string = JSON.stringify(card)) =>
@@ -222,6 +226,40 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       expect(await response.json()).toEqual({ error: '送信の形が正しくありません' });
     }
     expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it('返答待ちの間は、設定より先に AR ページが新しくなっていることがあるので 409。GET は返す', async () => {
+    const { id } = await publish();
+    markPublished(undefined, { waiting: true });
+    const response = await post(id);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error:
+        '返答を待っている間は、カードを付けられません。返答が届いてから、もう一度お試しください',
+    });
+    expect((await get(id)).status).toBe(200);
+  });
+
+  it('画像を作った後に AR が作り直されていたら（版が違えば）409', async () => {
+    const { id } = await publish();
+    markPublished(undefined, { publishedVersion: 2 });
+    const response = await post(id);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: 'AR が作り直されました。このページを開き直して、カードを作り直してください',
+    });
+  });
+
+  it('フォルダを読んでいる間に読めなくなったら、その理由を返す', async () => {
+    const { id } = await publish();
+    markPublished();
+    const published = await fx().service.get(id);
+    vi.spyOn(fx().service, 'get')
+      .mockResolvedValueOnce(published)
+      .mockResolvedValueOnce({ ok: false, status: 404, error: 'プロジェクトが見つかりません' });
+    const response = await post(id);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'プロジェクトが見つかりません' });
   });
 
   it('まだ書き出していなければ、GET と同じ 404', async () => {

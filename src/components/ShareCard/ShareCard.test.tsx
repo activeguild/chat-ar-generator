@@ -32,7 +32,7 @@ beforeEach(() => {
 
 async function open() {
   const user = userEvent.setup();
-  const view = render(<ShareCard projectId="p1" style={style} />);
+  const view = render(<ShareCard projectId="p1" version={2} style={style} />);
   await user.click(screen.getByText('リンクを送ったときのカードを付ける'));
   return { user, view, input: screen.getByRole('textbox', { name: '置く先の URL' }) };
 }
@@ -53,7 +53,7 @@ function hangDownload() {
 describe('ShareCard', () => {
   it('最初は閉じていて、開くと説明・URL・ボタンがある', async () => {
     const user = userEvent.setup();
-    render(<ShareCard projectId="p1" style={style} />);
+    render(<ShareCard projectId="p1" version={2} style={style} />);
     const details = document.querySelector('details');
     expect(details).not.toHaveAttribute('open');
     await user.click(screen.getByText('リンクを送ったときのカードを付ける'));
@@ -90,6 +90,7 @@ describe('ShareCard', () => {
     await waitFor(() => expect(clicked).toEqual([['ar-p1-card.zip', 'blob:zip']]));
     expect(downloadZip).toHaveBeenCalledWith('p1', expect.any(AbortSignal), {
       url: 'https://example.com/ar',
+      version: 2,
       image: IMAGE,
     });
     expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
@@ -153,16 +154,16 @@ describe('ShareCard', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('タイトルか色が変わると見本と途中のダウンロードを捨て、URL は残す。同じ内容なら残す', async () => {
+  it('AR を作り直すと見本と途中のダウンロードを捨て、URL は残す。同じ版なら残す', async () => {
     stubCanvas(IMAGE);
     const signals = hangDownload();
     const { user, view, input } = await open();
     await user.type(input, 'https://example.com/{Enter}');
     await user.click(save());
-    view.rerender(<ShareCard projectId="p1" style={{ ...style }} />);
+    view.rerender(<ShareCard projectId="p1" version={2} style={{ ...style }} />);
     expect(sample()).toBeInTheDocument();
     expect(signals[0]?.aborted).toBe(false);
-    view.rerender(<ShareCard projectId="p1" style={{ ...style, title: '星探し' }} />);
+    view.rerender(<ShareCard projectId="p1" version={3} style={style} />);
     expect(sample()).toBeNull();
     expect(signals[0]?.aborted).toBe(true);
     expect(screen.getByRole('textbox', { name: '置く先の URL' })).toHaveValue(

@@ -9,6 +9,8 @@ import styles from './ShareCard.module.scss';
 
 type Props = {
   projectId: string;
+  /** 書き出しの版。変わったら（AR を作り直したら）見本を作り直してもらう */
+  version: number;
   /** カードの画像の見た目（印刷用のポスターと同じ） */
   style: PosterStyle;
 };
@@ -26,16 +28,16 @@ function makeCard(input: string, style: PosterStyle): Outcome {
   }
 }
 
-export function ShareCard({ projectId, style }: Props) {
-  // 見た目が変わったら、前の見た目の画像と途中のダウンロードを捨てて始めからにする。入れた URL は残す
+export function ShareCard({ projectId, version, style }: Props) {
+  // AR を作り直したら、前の画像と途中のダウンロードを捨てて始めからにする。入れた URL は残す
   const [input, setInput] = useState('');
-  const { title, color, textColor } = style;
   return (
     <details className={styles.box}>
       <summary className={styles.summary}>リンクを送ったときのカードを付ける</summary>
       <CardForm
-        key={JSON.stringify([title, color, textColor])}
+        key={version}
         projectId={projectId}
+        version={version}
         style={style}
         input={input}
         onInput={setInput}
@@ -46,7 +48,7 @@ export function ShareCard({ projectId, style }: Props) {
 
 type FormProps = Props & { input: string; onInput: (input: string) => void };
 
-function CardForm({ projectId, style, input, onInput }: FormProps) {
+function CardForm({ projectId, version, style, input, onInput }: FormProps) {
   const inputId = useId();
   const errorId = useId();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -119,7 +121,7 @@ function CardForm({ projectId, style, input, onInput }: FormProps) {
             disabled={downloading}
             onClick={() =>
               void download(`ar-${projectId}-card.zip`, (signal) =>
-                downloadZip(projectId, signal, { url: made.url, image: made.image }),
+                downloadZip(projectId, signal, { url: made.url, version, image: made.image }),
               )
             }
           >

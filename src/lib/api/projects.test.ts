@@ -235,7 +235,7 @@ describe('downloadZip', () => {
     await downloadZip('p1');
     expect(plain.mock.calls[0]?.[1]?.method).toBeUndefined();
     const fetchMock = stubFetch(new Response('zip'));
-    const card = { url: 'https://example.com/ar/', image: 'data:image/png;base64,AA' };
+    const card = { url: 'https://example.com/ar/', version: 1, image: 'data:image/png;base64,AA' };
     await downloadZip('p1', undefined, card);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/download');
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
