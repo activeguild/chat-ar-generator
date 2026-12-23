@@ -1,10 +1,79 @@
 @use "../../styles/variables" as *;
 
-.canvas {
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  min-width: 0;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-xs) rem($spacing-md);
+  align-items: center;
+}
+
+.group {
+  display: flex;
+  gap: rem($spacing-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tool {
+  padding: rem($spacing-xs) rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-gray-600;
+  font: inherit;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: $color-primary;
+    background: $color-primary;
+    color: $color-white;
+  }
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.stage {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  border: 1px solid $color-gray-200;
+  // 縮める前の iframe の大きさで、置く場所が押し広げられないようにする
+  overflow: hidden;
+}
+
+.screen {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
   border-radius: rem($radius-card);
   background: $color-black;
+
+  // 枠線を border で付けると、中のページの幅がその分だけ狭くなる
+  &::after {
+    position: absolute;
+    inset: 0;
+    border: 1px solid $color-gray-200;
+    border-radius: inherit;
+    pointer-events: none;
+    content: "";
+  }
+}
+
+.canvas {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
 }

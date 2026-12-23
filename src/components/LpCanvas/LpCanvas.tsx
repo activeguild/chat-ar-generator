@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import { renderArPage } from '../../lib/ar/page';
 import { moveBlock, sameConfig, setBlockItems, setBlockText } from '../../lib/ar360/editing';
@@ -23,6 +23,14 @@ type Shown = {
   page: number;
 };
 
+type Screen = 'phone' | 'pc';
+
+// スマホは、iPhone の Safari でアドレスバーなどを除いた見える範囲の大きさ
+const SCREENS: { value: Screen; label: string; width: number; height: number }[] = [
+  { value: 'phone', label: 'スマホ', width: 390, height: 664 },
+  { value: 'pc', label: 'PC', width: 1280, height: 720 },
+];
+
 const isIndex = (value: unknown, length: number): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
 const isTextList = (value: unknown): value is string[] =>
@@ -30,10 +38,14 @@ const isTextList = (value: unknown): value is string[] =>
 
 /**
  * LP の編集画面の中央。生成ページの LP をそのまま出し、押して選ぶ・文字をその場で書き換える・
- * つまみで並べ替える。キャンバスで書き換えている間はページを組み直さない（入力位置を保つ）
+ * つまみで並べ替える。キャンバスで書き換えている間はページを組み直さない（入力位置を保つ）。
+ * ページはスマホか PC の画面の大きさで開き、置く場所に収まらなければ縮めて見せる
  */
 export function LpCanvas({ projectId, config, revision, selected, onSelect, onChange }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [selectedScreen, setSelectedScreen] = useState<Screen>('phone');
+  const [area, setArea] = useState({ width: Infinity, height: Infinity });
   // キャンバスで書き換えて作った設定（いまキャンバスに出ている文字。これに変わったときはページを組み直さない）
   const [typed, setTyped] = useState<ArConfig | null>(null);
   // キャンバスで押して選んだ（組み直したページで、その部品の文字にすぐ入力できるようにする）
@@ -105,13 +117,56 @@ export function LpCanvas({ projectId, config, revision, selected, onSelect, onCh
     return () => window.removeEventListener('message', onMessage);
   }, [config, selected, onChange, onSelect]);
 
+  useLayoutEffect(() => {
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = stage.current as HTMLDivElement;
+      // 確定を送っている間は編集画面が隠れて 0 になる。戻ったときに一瞬小さく出ないよう、前の大きさを残す
+      if (width > 0 && height > 0) setArea({ width, height });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage.current as HTMLDivElement);
+    return () => observer.disconnect();
+  }, []);
+
+  const { width, height } = SCREENS.find((s) => s.value === selectedScreen) as (typeof SCREENS)[0];
+  const scale = Math.min(1, area.width / width, area.height / height);
+
   return (
-    <iframe
-      key={shown.page}
-      ref={frame}
-      className={styles.canvas}
-      title="LP のキャンバス"
-      srcDoc={srcDoc}
-    />
+    <div className={styles.view}>
+      <div className={styles.toolbar}>
+        <fieldset className={styles.group} aria-label="画面の大きさ">
+          {SCREENS.map((s) => (
+            <button
+              key={s.value}
+              type="button"
+              className={styles.tool}
+              aria-pressed={s.value === selectedScreen}
+              onClick={() => setSelectedScreen(s.value)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </fieldset>
+        {scale < 1 && (
+          <p className={styles.note}>
+            {`実際の ${Math.floor(scale * 100)}% の大きさで表示しています`}
+          </p>
+        )}
+      </div>
+      <div ref={stage} className={styles.stage}>
+        <div className={styles.screen} style={{ width: width * scale, height: height * scale }}>
+          <iframe
+            key={shown.page}
+            ref={frame}
+            className={styles.canvas}
+            style={{ width, height, transform: `scale(${scale})` }}
+            title="LP のキャンバス"
+            srcDoc={srcDoc}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
