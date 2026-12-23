@@ -122,6 +122,14 @@ describe('publishAr360', () => {
     // 縮小で名前と true の書き方が変わる（ar-page-fast-load.md の R1）
     expect(core).toMatch(/\.ready\s*=\s*(true|!0)/);
     expect(core).not.toMatch(/static\s*\{/);
+    // 先読みの指定（modulepreload）が、書き出したフォルダに無いファイルを指さない
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    const preloaded = Array.from(
+      html.matchAll(/rel="modulepreload" href="\.\/([^"]+)"/g),
+      (m) => m[1],
+    );
+    expect(preloaded).toContain('three.core.js');
+    expect(await readdir(outputDir)).toEqual(expect.arrayContaining(preloaded));
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
   });
 

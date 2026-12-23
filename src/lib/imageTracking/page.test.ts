@@ -146,6 +146,7 @@ describe('renderImageTrackingPage', () => {
     expect(doc.querySelector('script[type="module"]')?.textContent).toContain(
       "from '/editor/image-tracking.js'",
     );
+    expect(preloads(doc)).toEqual([]);
     expect(embedded(doc).editor).toEqual({
       mode: 'lp',
       view: null,

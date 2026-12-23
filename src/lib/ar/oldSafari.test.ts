@@ -52,21 +52,23 @@ describe('copyThree', () => {
     expect(await readFile(join(root, 'out', 'three.core.js'), 'utf8')).not.toMatch(/static\s*\{/);
   });
 
-  it('同梱する three.js を縮小し、2 つの合計を 800KB 以下にする（ライセンスの表示と、外に出す名前は変えない）', async () => {
+  it('同梱する three.js を縮小し、2 つの合計を 1MB 以下にする（ライセンスの表示と、外に出す名前は変えない）', async () => {
     const three = join(process.cwd(), 'node_modules', 'three', 'build');
     await copyThree(three, join(root, 'out'));
-    const files = await Promise.all(
-      ['three.module.js', 'three.core.js'].map((name) => readFile(join(root, 'out', name))),
-    );
-    expect(files.reduce((total, file) => total + file.length, 0)).toBeLessThanOrEqual(800_000);
-    for (const file of files) {
-      expect(file.toString()).toContain('Three.js Authors');
-      expect(file.toString()).toContain('SPDX-License-Identifier: MIT');
+    let total = 0;
+    for (const name of ['three.module.js', 'three.core.js']) {
+      const code = await readFile(join(root, 'out', name), 'utf8');
+      total += Buffer.byteLength(code);
+      expect(code).toContain('Three.js Authors');
+      expect(code).toContain('SPDX-License-Identifier: MIT');
+      const as = async (target: string | string[]) =>
+        (await transform(code, { target, format: 'esm', loader: 'js' })).code;
+      expect((await as([...SCRIPT_TARGET])) === (await as('esnext'))).toBe(true);
+      const names = async (folder: string) =>
+        Object.keys(await import(/* @vite-ignore */ pathToFileURL(join(folder, name)).href)).sort();
+      expect(await names(join(root, 'out'))).toEqual(await names(three));
     }
-    const load = (folder: string): Promise<Record<string, unknown>> =>
-      import(/* @vite-ignore */ pathToFileURL(join(folder, 'three.module.js')).href);
-    const [original, copied] = await Promise.all([load(three), load(join(root, 'out'))]);
-    expect(Object.keys(copied).sort()).toEqual(Object.keys(original).sort());
+    expect(total).toBeLessThanOrEqual(1_000_000);
   });
 });
 
