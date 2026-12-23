@@ -129,12 +129,18 @@ export function startLpEditor(editor) {
     slot = slotAt(e.clientY);
     showLine(slot);
   });
-  grip.addEventListener('pointerup', () => {
+  const release = () => {
     pressedAt = null;
-    if (slot === null) return;
-    const to = slot > index ? slot - 1 : slot;
     slot = null;
     line.style.display = 'none';
+  };
+  grip.addEventListener('pointerup', () => {
+    const dropped = slot;
+    release();
+    if (dropped === null) return;
+    const to = dropped > index ? dropped - 1 : dropped;
     if (to !== index) tellEditor({ type: 'reorder', from: index, to });
   });
+  // 通知や OS のジェスチャーで中断されると pointerup は来ない。途中の行き先を次に押したときへ残さない
+  grip.addEventListener('pointercancel', release);
 }
