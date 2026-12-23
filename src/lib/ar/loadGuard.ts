@@ -14,7 +14,7 @@ const STYLE = `<style>
 
 /**
  * 体験のプログラムを読み込めない・時間がかかるときの案内（docs/specs/ar-load-trouble.md）。files は、生成ページが
- * 読む JavaScript の名前。
+ * 読む JavaScript と CSS の名前。
  * CSS を待つ間は後ろの script が動かないので、<head> の CSS より前に置く。プログラムが読めないときに動くものなので、
  * 別のファイルにせずページに直接書き、ES モジュールを知らないブラウザでも読める書き方（ES5）だけを使う
  */
@@ -23,16 +23,27 @@ export function loadGuard(files: string[]): string {
 (function () {
   var files = ${JSON.stringify(files)};
   var root = document.documentElement;
-  var folder = window.location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  var page = strip(window.location.href);
+  var folder = page.replace(/[^/]*$/, '');
   var failed = false;
   var box = null;
   var timer;
   var observer;
+  function strip(url) {
+    return String(url).replace(/[?#].*$/, '');
+  }
+  // 置いた先のサイトやアプリが足した script・CSS の失敗は、AR の読み込みの失敗ではないので数えない
+  function isOurs(url) {
+    var name = strip(url);
+    return name.indexOf(folder) === 0 && files.indexOf(name.slice(folder.length)) >= 0;
+  }
   // Chrome は、通信が失敗した CSS にも空の sheet を付ける
   function pendingStyles() {
     var pending = [];
     var links = document.querySelectorAll('link[rel="stylesheet"]');
-    for (var i = 0; i < links.length; i++) if (!links[i].sheet || links[i].loadFailed) pending.push(links[i]);
+    for (var i = 0; i < links.length; i++) {
+      if (isOurs(links[i].href) && (!links[i].sheet || links[i].loadFailed)) pending.push(links[i]);
+    }
     return pending;
   }
   // 見た目がそろい、開始ボタンが押せるか、LP を閉じて始まっているか、3D を使えない案内（ar360.js）が出ているか
@@ -96,16 +107,16 @@ export function loadGuard(files: string[]): string {
     root.classList.add('load-failed');
     show('alert', 'AR を読み込めませんでした。電波の良い場所で開き直してください。直らないときは、Safari や Chrome を新しくしてから開いてください');
   }
-  // 通信の失敗は読み込む要素に、書き方が読めない・途中で止まった例外は window に届く。
-  // 置いた先のサイトやアプリが足した script の例外は、読み込みの失敗ではないので数えない
+  // 通信の失敗は読み込む要素に、書き方が読めない・途中で止まった例外は window に届く
   function onError(event) {
     var target = event.target;
     if (target === window) {
-      var name = String(event.filename).replace(/[?#].*$/, '');
-      if (name.indexOf(folder) === 0 && files.indexOf(name.slice(folder.length)) >= 0) fail();
-    } else if (target.tagName === 'SCRIPT' && target.type === 'module') {
+      // 文の切れ目で途切れたファイルは、始める関数が無いという例外になり、読んだ側（このページ）から出る
+      var missing = strip(event.filename) === page && /start(Ar360|ImageTracking)/.test(event.message);
+      if (missing || isOurs(event.filename)) fail();
+    } else if (target.tagName === 'SCRIPT' && target.type === 'module' && !target.src) {
       fail();
-    } else if (target.tagName === 'LINK' && target.rel === 'stylesheet') {
+    } else if (target.tagName === 'LINK' && target.rel === 'stylesheet' && isOurs(target.href)) {
       target.loadFailed = true;
       fail();
     }

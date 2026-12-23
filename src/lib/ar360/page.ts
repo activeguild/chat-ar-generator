@@ -354,7 +354,7 @@ export function renderAr360Page(
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
-${editor === undefined ? loadGuard(['three.module.js', 'ar360.js', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
+${editor === undefined ? loadGuard(['three.module.js', 'ar360.js', 'ar360.css', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
 ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
 <body>
 <div id="bg"></div>

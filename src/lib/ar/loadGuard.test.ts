@@ -29,8 +29,8 @@ function cssArrives(arrived: boolean) {
   Object.defineProperty(link, 'sheet', { value: arrived ? {} : null });
   document.head.append(link);
 }
-const programError = (filename: string) =>
-  window.dispatchEvent(new ErrorEvent('error', { message: 'SyntaxError', filename }));
+const programError = (filename: string, message = 'SyntaxError') =>
+  window.dispatchEvent(new ErrorEvent('error', { message, filename }));
 const OURS = 'http://localhost:3000/ar360.js';
 
 /** ページを開いたところ（プログラムはまだ届いていない）。innerHTML の script は動かないので、見張りだけを動かす */
@@ -176,9 +176,41 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
       'http://localhost:3000/xr.js',
     ],
     ['どこから来たか分からない例外', ''],
+    ['ページに直接書き足された script', 'http://localhost:3000/'],
   ])('%s の例外では出さない（R1）', (_name, filename) => {
     open(itConfig);
     programError(filename);
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it.each([
+    [editConfig, "The requested module './ar360.js' does not provide an export named 'startAr360'"],
+    [itConfig, "Importing binding name 'startImageTracking' is not found."],
+  ])('プログラムが文の切れ目で途切れて、始める関数が無いときも出す（R1）', (config, message) => {
+    window.history.replaceState(null, '', '/?shop=2');
+    open(config);
+    programError('http://localhost:3000/?shop=2', message);
+    expect(shown()).toEqual([FAILED]);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('置いた先のサイトが足した CSS や module が読めなくても、出さない（R1）', async () => {
+    open();
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://example.com/banner.css';
+    const tag = document.createElement('script');
+    tag.type = 'module';
+    tag.src = 'https://example.com/tag.js';
+    document.head.append(css);
+    start().append(tag);
+    css.dispatchEvent(new Event('error'));
+    tag.dispatchEvent(new Event('error'));
+    expect(boxes()).toHaveLength(0);
+    // 読めないままの CSS があっても、開始ボタンが押せれば見張りを終える
+    go().disabled = false;
+    await settle();
+    vi.advanceTimersByTime(8000);
     expect(boxes()).toHaveLength(0);
   });
 

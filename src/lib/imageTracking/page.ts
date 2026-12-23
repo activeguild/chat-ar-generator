@@ -76,7 +76,7 @@ export function renderImageTrackingPage(
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
-${editor === undefined ? loadGuard(['three.module.js', 'image-tracking.js', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
+${editor === undefined ? loadGuard(['three.module.js', 'image-tracking.js', 'ar360.css', 'image-tracking.css', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
 <link rel="stylesheet" href="${code}image-tracking.css">
 ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : importMap}</head>
 <body class="image-tracking">
