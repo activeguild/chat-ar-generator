@@ -1,3 +1,4 @@
+import { stableJson } from '../ar360/editing';
 import type { ImageTrackingPart } from '../imageTracking/config';
 
 type Explained = Extract<ImageTrackingPart, { type: 'shape' | 'image' | 'text' }>;
@@ -19,56 +20,68 @@ const sameLook = (a: Explained, b: Explained) => sameContent(a, b) && colorOf(a)
 const sameInfo = (a: Info, b: Info) => a.heading === b.heading && a.text === b.text;
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 
+/** 説明のほかがすべて同じか */
+const sameButInfo = (a: Explained, b: Explained) =>
+  sameLook(a, b) &&
+  stableJson({ ...a, color: null, info: null }) === stableJson({ ...b, color: null, info: null });
+
 /**
  * 前の部品 → 同じとみなす後の部品。説明の無い部品も含めて組にし、説明が隣の部品へ移らないようにする。
  * 誤った部品に付くと、だれも気づかないまま公開される。手がかりが食い違うときは、推測せずに組にしない
  */
 function pairParts(before: Explained[], after: Explained[]): Map<Explained, Explained> {
+  const contents = new Set(before.map(contentOf));
+  return new Map(
+    [...contents].flatMap((content) =>
+      pairSameContent(
+        before.filter((part) => contentOf(part) === content),
+        after.filter((part) => contentOf(part) === content),
+      ),
+    ),
+  );
+}
+
+/** 中身（形・文・画像）の同じ部品どうしを組にする */
+function pairSameContent(before: Explained[], after: Explained[]): [Explained, Explained][] {
   const pairs = new Map<Explained, Explained>();
-  let from = [...before];
-  let to = [...after];
+  let from = before;
+  let to = after;
   const pair = (a: Explained, b: Explained) => {
     pairs.set(a, b);
     from = from.filter((part) => part !== a);
     to = to.filter((part) => part !== b);
   };
-  const pairSame = (same: (a: Explained, b: Explained) => boolean) => {
-    for (const a of from) {
-      const b = to.find((part) => same(a, part));
-      if (b) pair(a, b);
-    }
-  };
-  pairSame((a, b) => sameLook(a, b) && samePlace(a, b));
-
-  const unsure = new Set<Explained>();
-  /** 見た目が同じ部品。いくつもあるときは、数も、動かしていない部品の並びも変わっていなければ、同じ順番のもの */
-  const byLook = (a: Explained) => {
-    const old = before.filter((part) => sameLook(part, a));
-    const now = after.filter((part) => sameLook(part, a));
-    if (old.length !== now.length) return undefined;
-    // 隣の場所までまとめてずらしたのか、1 つだけ動かしたのかを決められない
-    if (old.some((part, i) => pairs.has(part) && pairs.get(part) !== now[i])) unsure.add(a);
-    return now[old.indexOf(a)];
-  };
-  const claims = from.map((a) => {
-    const place = to.find((b) => sameContent(a, b) && samePlace(a, b));
-    return { a, found: new Set([byLook(a), place].filter((b) => b !== undefined)) };
-  });
-  for (const { a, found } of claims) {
-    const [b] = found;
-    if (!b) continue;
-    const rivals = claims.filter((claim) => claim.found.has(b));
-    if (found.size === 1 && rivals.length === 1 && !unsure.has(a)) pair(a, b);
-    else for (const part of [a, ...found]) unsure.add(part);
+  for (const a of before) {
+    const b = to.find((part) => sameButInfo(a, part));
+    if (b) pair(a, b);
   }
-  from = from.filter((part) => !unsure.has(part));
-  to = to.filter((part) => !unsure.has(part));
+  // 大きさなどだけを変えた部品。同じ場所に重ねた部品があると、どちらかを決められない
+  const near = (a: Explained, b: Explained) => sameLook(a, b) && samePlace(a, b);
+  const [olds, news] = [from, to];
+  for (const a of olds) {
+    const [b, ...others] = news.filter((part) => near(a, part));
+    if (b && others.length === 0 && olds.filter((part) => near(part, b)).length === 1) pair(a, b);
+  }
 
-  // 色も場所も変わった同じ中身の部品は、1 つずつのときだけ決められる
-  const alone = (list: Explained[], part: Explained) =>
-    list.filter((other) => sameContent(other, part)).length === 1;
-  pairSame((a, b) => sameContent(a, b) && alone(from, a) && alone(to, b));
-  return pairs;
+  // 残りは、並びの順に組にしてよいときだけ組にする
+  const steady = [...pairs].every(([a, b]) => before.indexOf(a) === after.indexOf(b));
+  if (from.length === to.length && steady && inOrder(from, to)) {
+    from.forEach((a, i) => {
+      pairs.set(a, to[i] as Explained);
+    });
+  }
+  return [...pairs];
+}
+
+/** 並びの順に組にすると、どの組も色か場所が同じで、ほかの部品との手がかりと食い違わないか。1 つずつならいつも組にできる */
+function inOrder(from: Explained[], to: Explained[]): boolean {
+  if (from.length === 1) return true;
+  return from.every((a, i) => {
+    const look = sameLook(a, to[i] as Explained);
+    const place = samePlace(a, to[i] as Explained);
+    const others = to.filter((_, j) => j !== i);
+    return (look || place) && !others.some((b) => samePlace(a, b) || (!look && sameLook(a, b)));
+  });
 }
 
 /**

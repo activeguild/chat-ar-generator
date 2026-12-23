@@ -223,13 +223,14 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
     settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
     markAt,
     /**
-     * 押した所の、説明のある物。無ければ null（ボタンを押したときも null）。
+     * 押した所の、説明のある物（part。無ければ null。ボタンを押したときも null）と、いちばん手前がボタンでも
+     * 説明のある物でもない物か（plain。後ろのボタンが隠れている）。
      * hits は全部品（parts）に当てた結果の手前からの並びで、isButton は押せるボタンに当たったものかを返す
      */
     pressed({ hits, parts, x, y, margin, isButton }) {
       // 印はいつも手前に見えるので先に見る
       const marked = markAt(x, y, 0);
-      if (marked) return marked;
+      if (marked) return { part: marked, plain: false };
       const solid = [];
       for (const hit of hits) {
         const part = ownerOf(hit.object, parts);
@@ -237,10 +238,11 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
         if (part && !part.spec.fitImage && !transparent(hit, part.spec)) solid.push({ hit, part });
       }
       // 印のまわりのゆとりは、別の物を押したときには使わない
-      if (solid.length === 0) return markAt(x, y, margin);
+      if (solid.length === 0) return { part: markAt(x, y, margin), plain: false };
       const front = solid.filter(({ hit }) => hit.distance - solid[0].hit.distance <= SAME_PLANE);
-      if (front.some(({ hit }) => isButton(hit))) return null;
-      return front.find(({ part }) => part.spec.info)?.part ?? null;
+      if (front.some(({ hit }) => isButton(hit))) return { part: null, plain: false };
+      const part = front.find((item) => item.part.spec.info)?.part ?? null;
+      return { part, plain: part === null };
     },
     /** 毎フレーム（描く前）に呼ぶ。time は秒 */
     update(time) {

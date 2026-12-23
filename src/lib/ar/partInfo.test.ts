@@ -172,7 +172,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
         hits: Hit[],
         [x, y]: readonly [number, number] = FAR,
         isButton: (hit: Hit) => boolean = never,
-      ) => made.infos.pressed({ hits, parts, x, y, margin: 22, isButton });
+      ) => made.infos.pressed({ hits, parts, x, y, margin: 22, isButton }).part;
       const off = 0.35 * 0.5 * PX;
       const mark = [200 + off, 400 - off] as const;
       const radius = (made.marks()[0].scale.x * PX) / 2;
@@ -196,6 +196,25 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(press([front], besideMark)).toBeNull();
       // 印そのものは、いつも手前に見えている
       expect(press([front], mark)).toBe(apple.part);
+    });
+
+    it('いちばん手前がボタンでも説明のある物でもない物かを伝える（開いている説明を閉じるだけにする）', () => {
+      const { infos, apple, star } = setup();
+      const front = { object: star.mesh, distance: 1 };
+      const behind = { object: apple.mesh, distance: 2 };
+      const plainAt = (hits: Hit[], isButton: (hit: Hit) => boolean = never) =>
+        infos.pressed({
+          hits,
+          parts: [apple.part, star.part],
+          x: FAR[0],
+          y: FAR[1],
+          margin: 22,
+          isButton,
+        }).plain;
+      expect(plainAt([front, behind])).toBe(true);
+      expect(plainAt([front, behind], (hit) => hit === front)).toBe(false);
+      expect(plainAt([behind, front])).toBe(false);
+      expect(plainAt([])).toBe(false);
     });
 
     it('画像全体に重ねた動画は地とみなし、説明のある物を隠さない', () => {
@@ -247,7 +266,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
           y: FAR[1],
           margin: 22,
           isButton: never,
-        });
+        }).part;
       expect(press(0.2)).toBe(front.part);
       expect(press(0.8)).toBe(back.part);
       expect(press(1)).toBe(back.part);
@@ -277,7 +296,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
         y: FAR[1],
         margin: 22,
         isButton: never,
-      });
+      }).part;
       expect(found).toBe(seeThrough ? apple.part : null);
     });
 
@@ -307,7 +326,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
           y: FAR[1],
           margin: 22,
           isButton: never,
-        });
+        }).part;
       expect(press()).toBe(seeThrough ? apple.part : null);
       press();
       // 動く映像なので、押すたびに押した所の画素を読む

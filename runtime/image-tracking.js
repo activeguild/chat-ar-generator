@@ -1175,7 +1175,7 @@ void main() {
       raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
     const [linkHit] = hitsOf(clickable);
     const button = linkHit && buttonAt(linkHit);
-    const explained = parts.some((part) => part.spec.info)
+    const pressed = parts.some((part) => part.spec.info)
       ? infos.pressed({
           hits: hitsOf(parts.map((part) => part.place.holder)),
           parts,
@@ -1184,9 +1184,11 @@ void main() {
           margin: INFO_TOUCH_MARGIN,
           isButton: buttonAt,
         })
-      : null;
+      : { part: null, plain: false };
+    // 説明を開いている間に別の物を押したら、閉じるだけにする（その後ろのボタンは押さない）
+    if (pressed.plain && infos.close()) return;
     // ボタン・説明のある物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
-    if (explained) infos.open(explained);
+    if (pressed.part) infos.open(pressed.part);
     else if (button?.action) button.action();
     else if (button) window.open(button.url, '_blank', 'noopener');
     else if (!infos.close()) burst();
