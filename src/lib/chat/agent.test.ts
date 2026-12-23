@@ -407,6 +407,27 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '海辺：明るい' });
   });
 
+  it('色の見本を選んだ回答には、Claude にだけ色を添える（color-choice-samples.md の R4）', async () => {
+    const { deps: d, calls } = deps([message([text('紺と金にしました')])]);
+    const record = questionedProject();
+    const options = [{ label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['navy'], text: 'ボタンは赤に' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '紺と金 / ボタンは赤に\\n（選んだ見本の色: 「紺と金」= #14213D・#FCA311。',
+    );
+    // 見本を選んだうえで書いた直しが、見本の色に負けないようにする
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '自由に書いた直しがあれば、そこだけは書かれたとおりにする',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: '紺と金 / ボタンは赤に' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '紺と金 / ボタンは赤に' });
+  });
+
   it('まとめた質問への回答は、質問ごとの「見出し: 答え」の行で返す', async () => {
     const bundle: Question = {
       id: 'toolu_q',
@@ -1444,7 +1465,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       },
       {
         type: 'tool_result',

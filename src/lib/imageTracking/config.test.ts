@@ -445,7 +445,7 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     }
   });
 
-  it.each(['bubbles', 'hearts', 'leaves', 'notes', 'stars', 'rain', 'lanterns'])(
+  it.each(['bubbles', 'hearts', 'leaves', 'notes', 'stars', 'rain', 'lanterns', 'butterflies'])(
     '周囲の演出 %s を通す（R9。360 度と同じ種類）',
     (type) => {
       const ambient = { type, colors: ['#FF5C8A'], amount: 'many' };
@@ -552,6 +552,26 @@ describe('LP の開催概要（lp-overview.md の R1）', () => {
     expect(errorsOf(withRows([{ label: `${row.label}あ`, value: `${row.value}い` }]))).toEqual([
       `${at}.0.label: 12 文字以下にしてください`,
       `${at}.0.value: 100 文字以下にしてください`,
+    ]);
+  });
+});
+
+describe('LP の流れ（lp-steps.md の R1）', () => {
+  it('360 度と同じ上限で、6 個まで通す', () => {
+    const step = { title: 'あ'.repeat(20), detail: 'い'.repeat(100) };
+    const withSteps = (length: number) => ({
+      ...itConfig,
+      lp: {
+        ...itConfig.lp,
+        blocks: [
+          ...itConfig.lp.blocks,
+          { type: 'steps', steps: Array.from({ length }, () => step) },
+        ],
+      },
+    });
+    expect(errorsOf(withSteps(6))).toEqual([]);
+    expect(errorsOf(withSteps(7))).toEqual([
+      `lp.blocks.${itConfig.lp.blocks.length}.steps: 6 個以下にしてください`,
     ]);
   });
 });

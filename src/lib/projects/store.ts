@@ -40,7 +40,9 @@ export type ProjectRecord = ProjectData & {
   versions: SavedVersion[];
 };
 
-const OptionsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
+const OptionsSchema = z.array(
+  z.object({ label: z.string(), value: z.string(), colors: z.array(z.string()).optional() }),
+);
 
 const QuestionSchema = z.object({
   id: z.string(),
@@ -103,6 +105,7 @@ const UploadedImageSchema = z.object({
   height: z.number(),
   bytes: z.number(),
   target: z.object({ features: z.number() }).optional(),
+  preview: z.literal(true).optional(),
 });
 
 const UploadedMediaSchema = z.union([

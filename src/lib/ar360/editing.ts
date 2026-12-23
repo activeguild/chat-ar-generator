@@ -217,6 +217,14 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
       };
     case 'overview':
       return { type, rows: [{ label: '項目', value: '内容' }] };
+    case 'steps':
+      return {
+        type,
+        steps: [
+          { title: '手順', detail: '' },
+          { title: '手順', detail: '' },
+        ],
+      };
     case 'image':
     case 'logo': {
       const image = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS));

@@ -1,6 +1,7 @@
-import type { Ar360Config } from './config';
+import { type ArConfig, isImageTracking } from '../ar/config';
+import type { ImageTrackingConfig } from '../imageTracking/config';
 
-/** 置いた物の色をまとめて変える配色のセット（docs/specs/editor-palette.md） */
+/** 置いた物（画像トラッキングでは 3D の形とタップの演出）の色をまとめて変える配色のセット（docs/specs/editor-palette.md） */
 export type Palette = { name: string; colors: readonly string[] };
 
 export const PALETTES: readonly Palette[] = [
@@ -18,17 +19,46 @@ export const PALETTES: readonly Palette[] = [
 
 const colorAt = ({ colors }: Palette, index: number) => colors[index % colors.length] as string;
 
-/** 置いた順に配色の色を割り当てる（足りなければ最初の色に戻る）。色のほかは変えない */
-export function applyPalette(config: Ar360Config, palette: Palette): Ar360Config {
+const tapColors = ({ features: { tap } }: ImageTrackingConfig): string[] =>
+  tap === undefined || tap.type === 'none' ? [] : tap.colors;
+
+/** 配色で変わる色のまとまり。まとまりごとに 1 色目から割り当てる */
+function colorGroups(config: ArConfig): string[][] {
+  if (!isImageTracking(config)) return [config.objects.map((o) => o.color)];
+  return [config.parts.flatMap((p) => (p.type === 'shape' ? [p.color] : [])), tapColors(config)];
+}
+
+/** 配色で変わる色が 1 つでもあるか */
+export const hasPaletteColors = (config: ArConfig) => colorGroups(config).some((g) => g.length > 0);
+
+/** 全部の色が、この配色を割り当てたとおりか */
+export const usesPalette = (config: ArConfig, palette: Palette) =>
+  colorGroups(config).every((group) =>
+    group.every((color, i) => color.toUpperCase() === colorAt(palette, i)),
+  );
+
+function applyToParts(config: ImageTrackingConfig, palette: Palette): ImageTrackingConfig {
+  let shapes = 0;
+  const parts = config.parts.map((p) => {
+    if (p.type !== 'shape') return p;
+    const color = colorAt(palette, shapes);
+    shapes += 1;
+    return { ...p, color };
+  });
+  const { tap } = config.features;
+  if (tap === undefined || tap.type === 'none') return { ...config, parts };
+  const colors = tap.colors.map((_, i) => colorAt(palette, i));
+  return { ...config, parts, features: { ...config.features, tap: { ...tap, colors } } };
+}
+
+/** 一覧の順に配色の色を割り当てる（足りなければ最初の色に戻る）。色のほかは変えない */
+export function applyPalette<T extends ArConfig>(config: T, palette: Palette): T;
+export function applyPalette(config: ArConfig, palette: Palette): ArConfig {
   // 小文字で書かれた同じ色を大文字に直すだけの変更を作らない（元に戻す・確定が、見た目の変わらない変更で押せてしまう）
   if (usesPalette(config, palette)) return config;
+  if (isImageTracking(config)) return applyToParts(config, palette);
   return {
     ...config,
     objects: config.objects.map((o, i) => ({ ...o, color: colorAt(palette, i) })),
   };
-}
-
-/** 全部の物が、この配色を割り当てたとおりの色か */
-export function usesPalette({ objects }: Ar360Config, palette: Palette): boolean {
-  return objects.every((o, i) => o.color.toUpperCase() === colorAt(palette, i));
 }

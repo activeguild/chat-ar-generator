@@ -318,7 +318,7 @@ export function walkFinds({ near, wasNear, ordered, isNext }) {
 }
 
 /**
- * 360 度背景を読む。panoramaPreview（粗い景色。アップロードした画像には無い）を先に頼み、panorama を読み終わるまで
+ * 360 度背景を読む。panoramaPreview（粗い景色。無いこともある）を先に頼み、panorama を読み終わるまで
  * それを出す（docs/specs/scene-fast-preview.md）。finished は panorama の読み込みの終わりに、読めたかを渡して呼ぶ。
  * withoutPreview は、粗い景色が無い・読めないときに呼ぶ
  */
@@ -1834,7 +1834,7 @@ export function startAr360(THREE, config) {
       },
     };
   }
-  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン）。体験する人に付いて動く
+  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶）。体験する人に付いて動く
   const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
   if (ambient) scene.add(ambient.object);
   // 押したときの演出（docs/specs/ar360-tap-burst.md）。items はまだ空なので、色は設定から渡す

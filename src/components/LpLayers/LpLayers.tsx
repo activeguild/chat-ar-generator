@@ -44,6 +44,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   share: '共有ボタン',
   faq: 'よくある質問',
   overview: '開催概要',
+  steps: '流れ',
 };
 
 const NEW_TYPES: NewBlockType[] = [
@@ -59,6 +60,7 @@ const NEW_TYPES: NewBlockType[] = [
   'share',
   'faq',
   'overview',
+  'steps',
 ];
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
@@ -70,8 +72,9 @@ export function blockSummary(block: LpBlock): string {
     // 設定の検証と「消す」の制限で、質問は必ず 1 組以上ある
     return `${name}: ${(block.questions[0] as { question: string }).question}`;
   }
-  // 行も、質問と同じく必ず 1 つ以上ある
+  // 行と手順も、質問と同じく必ず 1 つ以上ある
   if (block.type === 'overview') return `${name}: ${(block.rows[0] as { label: string }).label}`;
+  if (block.type === 'steps') return `${name}: ${(block.steps[0] as { title: string }).title}`;
   if ('file' in block) return `${name}: ${block.file}`;
   return name;
 }

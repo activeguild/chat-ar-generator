@@ -25,6 +25,10 @@ function positions(object: { children: Drawn[] }): number[] {
   return [...(child.instanceMatrix ?? child.geometry.getAttribute('position')).array];
 }
 
+/** 画面の上が up を向く、見る人の向き */
+const facing = (up: unknown) =>
+  new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+
 const create = (type: string, reduceMotion: boolean, amount = 'few') => {
   stubCanvas();
   const ambient = createAmbient(THREE, { type, colors: ['#ffffff'], amount }, { reduceMotion });
@@ -32,8 +36,8 @@ const create = (type: string, reduceMotion: boolean, amount = 'few') => {
   return ambient;
 };
 
-// rain・snow は点、confetti・lanterns は板・立体で、動かす処理が別
-describe.each(['rain', 'snow', 'confetti', 'lanterns'])('周囲の演出 %s', (type) => {
+// rain・snow は点、confetti・lanterns・butterflies は板・立体で、動かす処理が別
+describe.each(['rain', 'snow', 'confetti', 'lanterns', 'butterflies'])('周囲の演出 %s', (type) => {
   it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
     const ambient = create(type, true);
     const before = positions(ambient.object);
@@ -250,12 +254,12 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
     expect(shown()).toEqual(placed);
   });
 
-  it('上の向きを渡すと、その向きに頭を向ける。位置と動きは変えない（R7・決定 11）', () => {
+  it('見る人の向きを渡すと、画面の上に頭を向ける。位置と動きは変えない（R7・決定 11）', () => {
     const ambient = build('few');
     ambient.update(0.05, undefined);
     const before = lanterns(ambient);
     const up = new THREE.Vector3(0, 0.6, 0.8);
-    ambient.update(0, undefined, up);
+    ambient.update(0, undefined, facing(up));
     const m = positions(ambient.object);
     lanterns(ambient).forEach((l, i) => {
       expect(l.x).toBeCloseTo((before[i] as Lantern).x, 5);
@@ -277,9 +281,10 @@ describe('ランタン（docs/specs/ambient-lantern.md）', () => {
 
   it('視差効果を減らす設定でも、上の向きには合わせ続ける（位置は変えない。決定 11）', () => {
     const ambient = build('few', ['#ffffff'], true);
-    ambient.update(0.05, undefined, new THREE.Vector3(0, 1, 0));
+    ambient.update(0.05, undefined, facing(new THREE.Vector3(0, 1, 0)));
     const before = lanterns(ambient);
-    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined, new THREE.Vector3(0, 0, 1));
+    for (let i = 0; i < 20; i++)
+      ambient.update(0.05, undefined, facing(new THREE.Vector3(0, 0, 1)));
     const m = positions(ambient.object);
     lanterns(ambient).forEach((l, i) => {
       expect(l.y).toBeCloseTo((before[i] as Lantern).y, 5);
@@ -325,4 +330,223 @@ it.each(['snow', 'hearts', 'stars'])('ほかの種類 %s は、2〜12 m に置�
   expect(Math.min(...far)).toBeGreaterThan(2 - 0.45);
   expect(Math.min(...far)).toBeLessThan(3.5);
   expect(Math.max(...far)).toBeLessThan(12 + 0.45);
+});
+
+describe('蝶（docs/specs/ambient-butterfly.md）', () => {
+  type Vec = [number, number, number];
+  type Butterfly = { at: Vec; right: Vec; left: Vec; back: Vec; up: Vec };
+  const build = (amount: string, colors = ['#ffffff'], reduceMotion = false) => {
+    stubCanvas();
+    const ambient = createAmbient(THREE, { type: 'butterflies', colors, amount }, { reduceMotion });
+    if (!ambient) throw new Error('蝶を作れない');
+    return ambient;
+  };
+  /** 1 匹は続きの 2 つの行列（右の羽・左の羽）。羽の付け根は同じ所にあり、羽の先は行列の 1 列目の向き */
+  const butterflies = (ambient: ReturnType<typeof build>): Butterfly[] => {
+    const m = positions(ambient.object);
+    const column = (wing: number, c: number) =>
+      m.slice(wing * 16 + c * 4, wing * 16 + c * 4 + 3) as Vec;
+    return Array.from({ length: m.length / 32 }, (_, i) => {
+      if (`${column(i * 2, 3)}` !== `${column(i * 2 + 1, 3)}`) throw new Error('羽が離れている');
+      const right = column(i * 2, 0);
+      const left = column(i * 2 + 1, 0);
+      const sum = right.map((v, k) => v + (left[k] as number)) as Vec;
+      const size = Math.hypot(...sum);
+      return {
+        at: column(i * 2, 3),
+        right,
+        left,
+        back: column(i * 2, 2),
+        up: sum.map((v) => v / size) as Vec,
+      };
+    });
+  };
+  const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  /** 羽を上げた角度（0 が水平） */
+  const open = (b: Butterfly) => Math.asin(dot(b.right, b.up));
+
+  it.each([
+    ['few', 40],
+    ['normal', 80],
+    ['many', 160],
+  ])('量 %s では %i 匹（決定 3）', (amount, count) => {
+    const ambient = build(amount);
+    ambient.update(0, undefined);
+    expect(butterflies(ambient)).toHaveLength(count);
+  });
+
+  it('色は 1 匹ずつ順に割り当て、左右の羽で同じにする（R1）', () => {
+    const ambient = build('few', ['#ff0000', '#0000ff']);
+    const { instanceColor } = ambient.object.children[0] as unknown as {
+      instanceColor: { array: Float32Array };
+    };
+    const c = [...instanceColor.array];
+    expect(c.slice(0, 12)).toEqual([1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1]);
+    expect(c.filter((v, i) => i % 6 === 0 && v === 1)).toHaveLength(20);
+  });
+
+  it('いつも 2 m より離れ、目の高さの 1.2 m 下〜6 m 上（上下の揺れの分だけ越える）にいる（R4・決定 4）', () => {
+    const ambient = build('many');
+    for (let i = 0; i < 2000; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 40 !== 0) continue;
+      for (const { at } of butterflies(ambient)) {
+        expect(Math.hypot(at[0], at[2])).toBeGreaterThanOrEqual(2);
+        expect(Math.hypot(at[0], at[2])).toBeLessThan(13.4);
+        expect(at[1]).toBeGreaterThan(-1.6);
+        expect(at[1]).toBeLessThan(6.4);
+      }
+    }
+  });
+
+  // 視点の向き（右・上・手前の軸の、X・Y 回りの角度）。360 度では渡さない
+  it.each<[string, [number, number] | null]>([
+    ['360 度', null],
+    ['画像を正面から', [0, 0]],
+    ['机の画像を斜め上から', [-0.9, 0]],
+    ['机の画像を真横から', [-0.9, Math.PI / 2]],
+    ['机の画像を後ろから', [-0.9, Math.PI]],
+    ['上下逆に見る', [Math.PI, 0]],
+  ])(
+    '%s: 頭を少し上げて進む向きに向け、急に曲がらず、位置が飛ばない（R3・R4・R7）',
+    (_name, view) => {
+      const seen =
+        view === null
+          ? undefined
+          : new THREE.Quaternion().setFromEuler(new THREE.Euler(view[0], view[1], 0, 'YXZ'));
+      const top = new THREE.Vector3(0, 1, 0);
+      if (seen) top.applyQuaternion(seen);
+      const up = top.toArray() as Vec;
+      /** 上の向きに垂直な面へ落とした、長さ 1 の向き */
+      const level = (v: Vec): Vec => {
+        const flat = v.map((n, k) => n - dot(v, up) * (up[k] as number)) as Vec;
+        const size = Math.hypot(...flat);
+        return flat.map((n) => n / size) as Vec;
+      };
+      const ambient = build('many');
+      ambient.update(0, undefined, seen);
+      let before = butterflies(ambient);
+      let headed: Vec[] = [];
+      // 1 匹ずつ expect すると遅いので、いちばん外れた値を集めて最後に比べる
+      const speeds: number[] = [];
+      const worst = { forward: 1, turn: 1, pitch: 0 };
+      for (let i = 0; i < 400; i++) {
+        ambient.update(0.02, undefined, seen);
+        const after = butterflies(ambient);
+        headed = after.map((b, k) => {
+          const moved = b.at.map((n, c) => n - ((before[k] as Butterfly).at[c] as number)) as Vec;
+          speeds.push(Math.hypot(...moved) / 0.02);
+          const head = b.back.map((n) => -n) as Vec;
+          const ahead = level(head);
+          worst.forward = Math.min(worst.forward, dot(ahead, level(moved)));
+          worst.turn = Math.min(worst.turn, headed[k] ? dot(headed[k], ahead) : 1);
+          worst.pitch = Math.max(worst.pitch, Math.abs(dot(head, up) - Math.sin(0.6)));
+          return ahead;
+        });
+        before = after;
+      }
+      // 毎秒 0.2〜1.2 m
+      expect(speeds.reduce((a, b) => Math.min(a, b))).toBeGreaterThan(0.2);
+      expect(speeds.reduce((a, b) => Math.max(a, b))).toBeLessThan(1.2);
+      expect(worst.forward).toBeGreaterThan(0.99);
+      expect(worst.pitch).toBeLessThan(0.001);
+      // 1 秒に 150 度より速く向きを変えない
+      expect(worst.turn).toBeGreaterThan(Math.cos((3 * Math.PI) / 180));
+    },
+  );
+
+  it('見る人の向きが少し変わっただけでは、群れの向きと位置も少ししか変わらない（R7）', () => {
+    const ambient = build('few');
+    // 画面の上が、群れの真下を向く前後
+    const at = (tilt: number) =>
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, tilt));
+    ambient.update(1, undefined, at(-0.03));
+    const before = butterflies(ambient);
+    ambient.update(0, undefined, at(0.03));
+    butterflies(ambient).forEach((b, i) => {
+      const from = before[i] as Butterfly;
+      expect(dot(b.back, from.back)).toBeGreaterThan(Math.cos(0.07));
+      expect(Math.hypot(...b.at.map((n, c) => n - (from.at[c] as number)))).toBeLessThan(0.1);
+    });
+  });
+
+  it('左右の羽を同じだけ上げ下げし、滑るときは小さく動かす（R3・決定 5）', () => {
+    const ambient = build('few');
+    const seen: number[][] = [];
+    for (let i = 0; i < 1000; i++) {
+      ambient.update(0.02, undefined);
+      const all = butterflies(ambient);
+      for (const b of all) expect(dot(b.left, b.up)).toBeCloseTo(dot(b.right, b.up), 5);
+      seen.push(all.map(open));
+    }
+    for (let k = 0; k < 40; k++) {
+      const angles = seen.map((s) => s[k] as number);
+      expect(Math.min(...angles)).toBeGreaterThan(0.2);
+      expect(Math.max(...angles)).toBeLessThan(1.35);
+      // 半秒ごとの振れ幅に、大きい所と小さい所がある
+      const swings = Array.from({ length: 40 }, (_, w) => {
+        const part = angles.slice(w * 25, w * 25 + 25);
+        return Math.max(...part) - Math.min(...part);
+      });
+      expect(Math.max(...swings)).toBeGreaterThan(0.8);
+      expect(Math.min(...swings)).toBeLessThan(0.45);
+      // 20 秒の羽ばたきの数（開き始めた回数）は 1 秒に 2.5〜3.5 回
+      const beats = angles.filter(
+        (a, t) =>
+          t > 1 &&
+          a > (angles[t - 1] as number) &&
+          (angles[t - 1] as number) <= (angles[t - 2] as number),
+      ).length;
+      expect(beats).toBeGreaterThanOrEqual(48);
+      expect(beats).toBeLessThanOrEqual(72);
+    }
+  });
+
+  it('視差効果を減らす設定でも、背中は画面の上の方へ向け続ける（R5・R7）', () => {
+    const ambient = build('few', ['#ffffff'], true);
+    ambient.update(0.05, undefined);
+    const at = butterflies(ambient).map((b) => b.at);
+    for (const up of [
+      [0, 0.6, 0.8],
+      [0, -0.77, 0.64],
+      [1, 0, 0],
+    ] as Vec[]) {
+      const unit = new THREE.Vector3(...up).normalize();
+      ambient.update(0.05, undefined, facing(unit));
+      const placed = butterflies(ambient);
+      // 頭を上げた分（決定 6）だけ傾く
+      for (const b of placed) expect(dot(b.up, unit.toArray())).toBeCloseTo(Math.cos(0.6), 3);
+      // 向きを合わせるだけで、位置は動かさない
+      expect(placed.map((b) => b.at)).toEqual(at);
+      ambient.update(0.05, undefined, facing(unit));
+      expect(butterflies(ambient)).toEqual(placed);
+    }
+  });
+
+  it('視差効果を減らす設定では、羽を開いて浮かんだままにする（R5）', () => {
+    const ambient = build('few', ['#ffffff'], true);
+    ambient.update(0.05, undefined);
+    const placed = butterflies(ambient);
+    for (const b of placed) {
+      expect(open(b)).toBeGreaterThan(0.2);
+      expect(open(b)).toBeLessThan(0.8);
+    }
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined);
+    expect(butterflies(ambient)).toEqual(placed);
+  });
+
+  it('体験する人に付いて動き、片付けると形と材質を捨てる', () => {
+    const ambient = build('few');
+    ambient.update(0.05, new THREE.Vector3(1, 0, -2));
+    expect(ambient.object.position.toArray()).toEqual([1, 0, -2]);
+    const [mesh] = ambient.object.children as unknown as Record<
+      'geometry' | 'material',
+      { addEventListener: (type: string, done: () => void) => void }
+    >[];
+    const disposed: string[] = [];
+    mesh?.geometry.addEventListener('dispose', () => disposed.push('形'));
+    mesh?.material.addEventListener('dispose', () => disposed.push('材質'));
+    ambient.dispose();
+    expect(disposed.sort()).toEqual(['形', '材質'].sort());
+  });
 });

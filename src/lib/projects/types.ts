@@ -3,7 +3,8 @@ import type { ArConfig } from '../ar/config';
 /** トップの「作りたいものを書いて始める」に書ける長さ */
 export const MAX_IDEA_LENGTH = 300;
 
-export type QuestionOption = { label: string; value: string };
+/** colors は配色を選ぶ質問の見本の色（#RRGGBB を 1〜5 色。docs/specs/color-choice-samples.md） */
+export type QuestionOption = { label: string; value: string; colors?: string[] };
 
 /** まとめた質問の 1 つ。label は回答の行の頭に付く見出し */
 export type QuestionPart = {
@@ -60,6 +61,8 @@ export type UploadedImage = {
   bytes: number;
   /** かざす画像のカードでアップロードし、認識用のデータを作った画像。features は特徴点の数 */
   target?: { features: number };
+  /** 360 度背景で先に出す粗い画像（image-<番号>-preview.jpg）を一緒に保存した画像 */
+  preview?: true;
 };
 
 /** アップロードした動画・声。file は `video-<番号>.mp4` / `audio-<番号>.mp3`、seconds は長さ（秒） */

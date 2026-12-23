@@ -57,14 +57,14 @@ export const UPLOAD_ACCEPT = Object.fromEntries(
 ) as Record<UploadPurpose, string>;
 
 /**
- * 送る前に画面で断るときの文言。送ってよければ null。purpose はカードの用途（チャット欄からなら null）。
+ * 送る前に画面で断るときの文言。送ってよければ null。purpose はカードの用途（チャット欄からなら background）。
  * 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
  */
 export function clientUploadError(
   file: { size: number; type: string },
-  purpose: UploadPurpose | null,
+  purpose: UploadPurpose,
 ): string | null {
-  const rule = RULES[purpose ?? 'background'];
+  const rule = RULES[purpose];
   if (file.type !== '' && !rule.types.includes(file.type)) return rule.typeMessage ?? rule.message;
   return file.size > rule.bytes ? rule.message : null;
 }

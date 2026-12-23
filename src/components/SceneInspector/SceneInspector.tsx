@@ -110,6 +110,7 @@ const AMBIENTS = [
   { value: 'stars', label: '星' },
   { value: 'rain', label: '雨' },
   { value: 'lanterns', label: 'ランタン' },
+  { value: 'butterflies', label: '蝶' },
 ] as const;
 
 const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {

@@ -42,7 +42,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 
 ## 4. 寸法のトークン
 
-雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-xl`、角丸 `$radius-button` / `$radius-card`、マスコットのアイコン `$size-mascot`、一覧の見本の画像 `$size-thumbnail-width` × `$size-thumbnail-height`。
+雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-xl`、角丸 `$radius-button` / `$radius-card`、マスコットのアイコン `$size-mascot`、一覧の見本の画像 `$size-thumbnail-width` × `$size-thumbnail-height`、選択肢の色の見本の高さ `$size-color-sample`。
 
 ## 5. レイアウト
 
@@ -60,10 +60,10 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる）。書き出し直した発言の下に、変わった所を `$font-size-sm`・`$color-gray-600` で、吹き出しの左端にそろえて出す（`docs/specs/chat-change-summary.md`） |
 | NextRequests   | `src/components/NextRequests/` | チャットの入力欄の上の「次に頼めること」。案のボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、下線の「ほかの案」（`docs/specs/next-requests.md`） |
 | QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま。ただし選択肢のチップは、間隔を `$spacing-sm`、選択していないチップの hover を背景 `$color-gray-100`・枠線 `$color-primary` にする（`docs/specs/choice-chip-style.md`） |
-| SceneChoices   | `src/components/SceneChoices/` | 質問カードの、景色を選ぶ質問の選択肢。見本の画像（横:縦 2:1）の下に文（`$font-size-sm`）を書いたボタンを格子（間隔 `$spacing-sm`）に並べ、選んだものは枠線（2px 相当）と文字を `$color-primary` にする。景色でない選択肢は文だけ。hover はチップと同じ。キーのフォーカスは外に 2px の `$color-black` の枠（`docs/specs/scene-choice-samples.md`） |
+| SampleChoices  | `src/components/SampleChoices/` | 質問カードの、見本を見て選ぶ選択肢。景色の画像（横:縦 2:1。`docs/specs/scene-choice-samples.md`）か、色の帯（高さ `$size-color-sample`・枠線 `$color-gray-200`・色の数で等分。`docs/specs/color-choice-samples.md`）の下に文（`$font-size-sm`）を書いたボタンを格子（間隔 `$spacing-sm`）に並べ、選んだものは枠線（2px 相当）と文字を `$color-primary` にする。見本の無い選択肢は文だけ。hover はチップと同じ。キーのフォーカスは外に 2px の `$color-black` の枠 |
 | Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | EditorOverlay  | `src/components/EditorOverlay/` | LP・3D の編集画面。上の段の右に「元に戻す」「やり直す」「閉じる」（`secondary`）と「確定」（`primary`）を並べる（`docs/specs/editor-undo.md`） |
-| PalettePicker  | `src/components/PalettePicker/` | 3D の編集画面の「配色」。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
+| PalettePicker  | `src/components/PalettePicker/` | 3D の編集画面（360 度・画像トラッキング）の「配色」。色を変えられるものが無いときは案内の文だけを出す。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
 | LpInspector    | `src/components/LpInspector/` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（secondary）を添える（`docs/specs/editor-lp-readable.md`） |
 | LpThemePicker  | `src/components/LpThemePicker/` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
 | ScenePicker    | `src/components/ScenePicker/` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |

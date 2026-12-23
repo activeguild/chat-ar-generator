@@ -27,9 +27,10 @@
 | [start-from-example.md](./start-from-example.md) | 用途別の例を選んで、動く AR ができた状態から作り始める（360 度） | 確定 |
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
-| [editor-palette.md](./editor-palette.md) | 3D の編集画面（360 度）で、配色を選んで物の色をまとめて変える | 確定 |
+| [editor-palette.md](./editor-palette.md) | 3D の編集画面で、配色を選んで物の色をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [editor-sky-set.md](./editor-sky-set.md) | 3D の編集画面（360 度）で、空のセットを選んで自動生成の背景の雰囲気をまとめて変える | 廃止 |
 | [editor-lp-theme.md](./editor-lp-theme.md) | LP の編集画面で、見た目のセットを選んで雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
+| [ambient-butterfly.md](./ambient-butterfly.md) | 周囲の演出に、羽ばたいて舞う蝶を足す（360 度・画像トラッキング） | 確定 |
 | [ambient-lantern.md](./ambient-lantern.md) | 周囲の演出に、空へ昇るランタンを足す（360 度・画像トラッキング） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
 | [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
@@ -76,6 +77,7 @@
 | [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
 | [lp-overview.md](./lp-overview.md) | LP（開始画面）に「開催概要」の表を置く（360 度・画像トラッキング） | 確定 |
+| [lp-steps.md](./lp-steps.md) | LP（開始画面）に、番号つきの「流れ」を置く（360 度・画像トラッキング） | 確定 |
 | [chat-tab-title.md](./chat-tab-title.md) | 返答が届いたことを、タブの題名で知らせる | 確定 |
 | [ar360-object-motion.md](./ar360-object-motion.md) | 360 度のオブジェクトの揺れ方（弾む・左右に揺れる・脈打つ・揺れない）を物ごとに選ぶ | 確定 |
 | [share-card.md](./share-card.md) | LINE や SNS でリンクを送ったときに、タイトルと画像のカードを出す（置く先の URL を入れて ZIP を作る） | 確定 |
@@ -90,6 +92,7 @@
 | [find-game-clear-scene.md](./find-game-clear-scene.md) | 見つけるゲームで、全部見つけたら背景の景色が変わる（360 度） | 確定 |
 | [lp-entrance.md](./lp-entrance.md) | LP の文と部品が、開いたときに上から順に現れる動きを付ける（360 度・画像トラッキング） | 確定 |
 | [scene-choice-samples.md](./scene-choice-samples.md) | チャットで背景の景色を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
+| [color-choice-samples.md](./color-choice-samples.md) | チャットで配色を選ぶとき、色の見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
 | [duplicate-project.md](./duplicate-project.md) | 書き出した AR を元に、新しい AR を作る | 確定 |
 | [project-list-thumbnail.md](./project-list-thumbnail.md) | トップの一覧に、AR の見本の画像を出す | 確定 |

@@ -718,6 +718,7 @@ describe('周囲の演出（R25）', () => {
     'stars',
     'rain',
     'lanterns',
+    'butterflies',
   ])('種類 %s を受け付ける', (type) => {
     const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
     expect(parseAr360Config(withAmbient(ambient))).toEqual({
@@ -1328,6 +1329,46 @@ describe('LP の開催概要（lp-overview.md の R1）', () => {
     [[{ ...row(), url: 'x' }], "rows.0: Unrecognized key(s) in object: 'url'"],
   ])('%j は断る', (rows, error) => {
     expect(parseAr360Config(withOverview(rows))).toEqual({
+      ok: false,
+      errors: [`lp.blocks.1.${error}`],
+    });
+  });
+});
+
+describe('LP の流れ（lp-steps.md の R1）', () => {
+  const step = (title = '体験する', detail = '') => ({ title, detail });
+  const withSteps = (steps: unknown) => ({
+    ...valid,
+    lp: {
+      ...valid.lp,
+      blocks: [
+        { type: 'button', text: '始める' },
+        { type: 'steps', steps },
+      ],
+    },
+  });
+
+  it('2〜6 個、見出し 1〜20 文字・説明 0〜100 文字（改行も）を通す', () => {
+    for (const steps of [
+      [step(), step('見せる', '1 階\n受付')],
+      Array.from({ length: 6 }, () => step('あ'.repeat(20), 'い'.repeat(100))),
+    ]) {
+      const config = withSteps(steps);
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    }
+  });
+
+  it.each([
+    [[step()], 'steps: 2 個以上にしてください'],
+    [Array.from({ length: 7 }, () => step()), 'steps: 6 個以下にしてください'],
+    [[step(''), step()], 'steps.0.title: 1 文字以上にしてください'],
+    [[step(), step('あ'.repeat(21))], 'steps.1.title: 20 文字以下にしてください'],
+    [[step('見せる', 'あ'.repeat(101)), step()], 'steps.0.detail: 100 文字以下にしてください'],
+    [[{ title: '見せる' }, step()], 'steps.0.detail: 必須です'],
+    [undefined, 'steps: 必須です'],
+    [[{ ...step(), url: 'x' }, step()], "steps.0: Unrecognized key(s) in object: 'url'"],
+  ])('%j は断る', (steps, error) => {
+    expect(parseAr360Config(withSteps(steps))).toEqual({
       ok: false,
       errors: [`lp.blocks.1.${error}`],
     });

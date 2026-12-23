@@ -1,6 +1,6 @@
 import type { ImageResponse } from '../../../../../lib/projects/requests';
 import type { ImagePurpose } from '../../../../../lib/projects/types';
-import { errorResponse, resultResponse } from '../../../../../lib/server/http';
+import { errorResponse, formFile, resultResponse } from '../../../../../lib/server/http';
 import { projectService } from '../../../../../lib/server/instance';
 
 export const dynamic = 'force-dynamic';
@@ -23,8 +23,9 @@ export async function POST(
     return errorResponse(400, '送信の形が正しくありません');
   }
   const data = Buffer.from(await file.arrayBuffer());
+  const preview = await formFile(form as FormData, 'preview');
   return resultResponse(
-    await projectService().addImage(id, data, purpose as ImagePurpose),
+    await projectService().addImage(id, data, purpose as ImagePurpose, preview),
     (value): ImageResponse => value,
   );
 }

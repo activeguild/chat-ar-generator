@@ -7,7 +7,7 @@ const file = (size: number, type: string) => ({ size, type });
 
 describe('clientUploadError', () => {
   it('チャット欄・背景・かざす画像: JPEG か PNG の 10 MB まで', () => {
-    for (const purpose of [null, 'background', 'target'] as const) {
+    for (const purpose of ['background', 'target'] as const) {
       expect(clientUploadError(file(10 * MB, 'image/png'), purpose)).toBeNull();
       expect(clientUploadError(file(10 * MB, 'image/jpeg'), purpose)).toBeNull();
       expect(clientUploadError(file(10 * MB + 1, 'image/png'), purpose)).toBe(
@@ -43,7 +43,7 @@ describe('clientUploadError', () => {
 
   it('種類が分からないファイル（type が空）は大きさだけ見て送る（サーバーが中身で判定する）', () => {
     expect(clientUploadError(file(1, ''), 'video')).toBeNull();
-    expect(clientUploadError(file(1, ''), null)).toBeNull();
+    expect(clientUploadError(file(1, ''), 'background')).toBeNull();
     expect(clientUploadError(file(50 * MB + 1, ''), 'video')).toBe(MEDIA_MESSAGES.videoBytes);
   });
 });

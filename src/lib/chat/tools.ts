@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   AMBIENT_AMOUNTS,
   AMBIENT_TYPES,
+  Color,
   ENTRANCES,
   LP_ENTRANCES,
   OBJECT_MOTIONS,
@@ -21,7 +22,7 @@ import {
   TAP_TYPES,
 } from '../imageTracking/config';
 import { validLabels } from '../projects/questionLabels';
-import type { Question, QuestionPart } from '../projects/types';
+import type { Question, QuestionOption, QuestionPart } from '../projects/types';
 import { skipOption } from './a2ui';
 
 const color = { type: 'string', description: '#RRGGBB' };
@@ -48,6 +49,27 @@ const OPTIONS_SCHEMA = {
     properties: { label: { type: 'string' }, value: { type: 'string' } },
     required: ['label', 'value'],
     additionalProperties: false,
+  },
+};
+
+const MAX_SAMPLE_COLORS = 5;
+const COLORS_DESCRIPTION = `配色を選ぶ質問だけに付ける、見本の色（#RRGGBB を 1〜${MAX_SAMPLE_COLORS} 色）。画面では選択肢の上に、書いた順に左から並ぶ。LP なら背景・文字・ボタンの順、置く物なら物の色を書く。まとめた質問では使えない`;
+
+/** 1 問の質問の選択肢。見本の色を付けられる（docs/specs/color-choice-samples.md） */
+const SAMPLED_OPTIONS_SCHEMA = {
+  ...OPTIONS_SCHEMA,
+  items: {
+    ...OPTIONS_SCHEMA.items,
+    properties: {
+      ...OPTIONS_SCHEMA.items.properties,
+      colors: {
+        type: 'array',
+        description: COLORS_DESCRIPTION,
+        items: color,
+        minItems: 1,
+        maxItems: MAX_SAMPLE_COLORS,
+      },
+    },
   },
 };
 
@@ -112,7 +134,7 @@ const LP_SCHEMA = {
       items: {
         type: 'object',
         description:
-          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
         properties: {
           type: {
             type: 'string',
@@ -130,6 +152,7 @@ const LP_SCHEMA = {
               'share',
               'faq',
               'overview',
+              'steps',
             ],
           },
           text: { type: 'string' },
@@ -149,6 +172,14 @@ const LP_SCHEMA = {
               type: 'object',
               properties: { label: { type: 'string' }, value: { type: 'string' } },
               required: ['label', 'value'],
+            },
+          },
+          steps: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { title: { type: 'string' }, detail: { type: 'string' } },
+              required: ['title', 'detail'],
             },
           },
           file: { type: 'string' },
@@ -199,7 +230,7 @@ const AMBIENT_SCHEMA = {
       type: 'string',
       enum: ['none', ...AMBIENT_TYPES],
       description:
-        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン',
+        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶',
     },
     colors: {
       type: 'array',
@@ -215,7 +246,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -266,7 +297,7 @@ export const TOOLS: BetaTool[] = [
       type: 'object',
       properties: {
         text: { type: 'string', description: '質問文（200 文字以内）' },
-        options: OPTIONS_SCHEMA,
+        options: SAMPLED_OPTIONS_SCHEMA,
         multiple: { type: 'boolean', description: '複数選択できるか' },
         allowText: { type: 'boolean', description: '自由記述欄を出すか' },
         image: {
@@ -624,13 +655,22 @@ export const TOOLS: BetaTool[] = [
 /** Claude Code の経路の set_image_tracking_config の入力（arType はサーバーが付ける） */
 export const ImageTrackingInput = ImageTrackingConfigSchema.omit({ arType: true });
 
-const OptionsInput = z
-  .array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(40) }))
+const OptionInput = z.object({
+  label: z.string().min(1).max(40),
+  value: z.string().min(1).max(40),
+});
+const OptionsInput = z.array(OptionInput).max(8);
+const SampledOptionsInput = z
+  .array(
+    OptionInput.extend({
+      colors: z.array(Color).min(1).max(MAX_SAMPLE_COLORS).optional().describe(COLORS_DESCRIPTION),
+    }),
+  )
   .max(8);
 
 export const QuestionInput = z.object({
   text: z.string().min(1).max(200),
-  options: OptionsInput,
+  options: SampledOptionsInput,
   multiple: z.boolean(),
   allowText: z.boolean(),
   image: z.boolean().optional(),
@@ -654,6 +694,11 @@ export const QuestionInput = z.object({
 // 値が重なると、どれを選んだのか分からない（片方を押すと両方が選ばれ、先の選択肢の文が答えになる）
 const answerable = ({ options, allowText }: Pick<QuestionPart, 'options' | 'allowText'>) =>
   (options.length > 0 || allowText) && new Set(options.map((o) => o.value)).size === options.length;
+
+/** 見本の色が付いた質問の文に色コードがあるか。答えの吹き出しにも出るので、指示だけに頼らずに断る（docs/specs/color-choice-samples.md の R2） */
+const showsColorCode = (text: string, options: QuestionOption[]) =>
+  options.some((o) => o.colors !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => /#[0-9A-Fa-f]{6}/.test(t));
 
 /**
  * ask_user の入力を検証して質問にする。選択肢も記述欄も無い質問は答えられないので受け付けない（画像のカードを除く）。
@@ -684,6 +729,6 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     const options = skip === null ? [] : [skip];
     return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
-  if (!answerable({ options, allowText })) return null;
+  if (!answerable({ options, allowText }) || showsColorCode(text, options)) return null;
   return { id, text, options, multiple, allowText, image: false };
 }

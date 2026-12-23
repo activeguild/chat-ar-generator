@@ -1639,7 +1639,7 @@ describe('ChatScreen', () => {
     expect(click).toHaveBeenCalled();
     const file = new File(['png'], 'pano.png', { type: 'image/png' });
     await userEvent.upload(input, file);
-    expect(uploadImage).toHaveBeenCalledWith('p1', file, null);
+    expect(uploadImage).toHaveBeenCalledWith('p1', file, null, 'background');
     expect(await screen.findByText('アップロードしました')).toBeInTheDocument();
     expect(input).toHaveValue('');
   });
@@ -1651,7 +1651,9 @@ describe('ChatScreen', () => {
     const input = await screen.findByLabelText('添付する画像');
     const unknown = new File(['a'], 'pano', { type: '' });
     await userEvent.upload(input, unknown, { applyAccept: false });
-    await waitFor(() => expect(uploadImage).toHaveBeenCalledWith('p1', unknown, null));
+    await waitFor(() =>
+      expect(uploadImage).toHaveBeenCalledWith('p1', unknown, null, 'background'),
+    );
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -1673,7 +1675,7 @@ describe('ChatScreen', () => {
     vi.mocked(uploadImage).mockResolvedValue(started);
     expect(uploadImage).not.toHaveBeenCalled();
     await userEvent.upload(input, exact);
-    expect(uploadImage).toHaveBeenCalledWith('p1', exact, null);
+    expect(uploadImage).toHaveBeenCalledWith('p1', exact, null, 'background');
     expect(MAX_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
   });
 
@@ -1701,7 +1703,7 @@ describe('ChatScreen', () => {
       expect(screen.queryByRole('button', { name: /質問カード/ })).toBeNull();
       const file = new File(['png'], 'logo.png', { type: 'image/png' });
       await userEvent.upload(screen.getByLabelText('依頼された画像'), file);
-      expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card');
+      expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card', 'lp');
       await waitFor(() => expect(screen.queryByRole('region', { name: '画像の依頼' })).toBeNull());
     });
 
@@ -1714,7 +1716,7 @@ describe('ChatScreen', () => {
       await waitFor(() => expect(screen.queryByRole('region', { name: '画像の依頼' })).toBeNull());
       expect(screen.getByText('こんにちは')).toBeVisible();
       expect(uploadImage).toHaveBeenCalledTimes(1);
-      expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card');
+      expect(uploadImage).toHaveBeenCalledWith('p1', file, 'toolu_card', 'lp');
       expect(fetchProject).toHaveBeenCalledTimes(2);
       expect(screen.queryByRole('alert')).toBeNull();
     });
@@ -1763,7 +1765,7 @@ describe('ChatScreen', () => {
       const exact = new File(['a'], 'ok.png', { type: 'image/png' });
       Object.defineProperty(exact, 'size', { value: MAX_LP_IMAGE_BYTES });
       await userEvent.upload(input, exact);
-      expect(uploadImage).toHaveBeenCalledWith('p1', exact, 'toolu_card');
+      expect(uploadImage).toHaveBeenCalledWith('p1', exact, 'toolu_card', 'lp');
       await waitFor(() => expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled());
       const jpeg = new File(['a'], 'ok.jpg', { type: 'image/jpeg' });
       await userEvent.upload(input, jpeg);
@@ -1799,7 +1801,7 @@ describe('ChatScreen', () => {
       const photo = new File(['a'], 'photo.jpg', { type: 'image/jpeg' });
       Object.defineProperty(photo, 'size', { value: MAX_UPLOAD_BYTES });
       await userEvent.upload(input, photo);
-      expect(uploadImage).toHaveBeenCalledWith('p1', photo, 'toolu_card');
+      expect(uploadImage).toHaveBeenCalledWith('p1', photo, 'toolu_card', 'background');
     });
 
     it('動画のカードは動画の上限（MP4・50 MB）で確かめ、「動画を使わない」で答えられる', async () => {
@@ -1823,7 +1825,7 @@ describe('ChatScreen', () => {
       const movie = new File(['a'], 'movie.mp4', { type: 'video/mp4' });
       Object.defineProperty(movie, 'size', { value: 11 * 1024 * 1024 });
       await userEvent.upload(input, movie);
-      expect(uploadImage).toHaveBeenCalledWith('p1', movie, 'toolu_card');
+      expect(uploadImage).toHaveBeenCalledWith('p1', movie, 'toolu_card', 'video');
     });
 
     it('返答待ちのあいだはカードを押せない', async () => {

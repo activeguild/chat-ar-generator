@@ -186,7 +186,7 @@ describe('publishAr360', () => {
     };
     await publishAr360({ config, outputDir, ...sources, assetPath: (f) => join(assets, f) });
     const files = await readdir(outputDir);
-    // アップロードした画像には、粗い画像が無い（scene-fast-preview.md の R8）
+    // 粗い画像の無い画像が背景（scene-fast-preview.md の R10）
     expect(files.filter((f) => /^scene-|-preview/.test(f))).toEqual([]);
     expect(files.filter((f) => f.startsWith('image-')).sort()).toEqual([
       'image-1.png',
@@ -194,6 +194,35 @@ describe('publishAr360', () => {
       'image-3.png',
     ]);
     expect(await readFile(join(outputDir, 'image-3.png'), 'utf8')).toBe('image-3.png');
+  });
+
+  it('背景にした画像の粗い画像だけを一緒に置き、ページから先に読ませる（scene-fast-preview.md の R9）', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    const assets = join(root, 'assets');
+    await mkdir(assets, { recursive: true });
+    for (const name of ['image-1.png', 'image-1-preview.jpg', 'image-2-preview.jpg']) {
+      await writeFile(join(assets, name), name);
+    }
+    const size = { width: 4096, height: 2048, bytes: 400_000 };
+    const uploads = [
+      { file: 'image-1.png', ...size, preview: true as const },
+      { file: 'image-2.png', ...size, preview: true as const },
+    ];
+    const input = { outputDir, ...sources, uploads, assetPath: (f: string) => join(assets, f) };
+    const background = { type: 'image' as const, file: 'image-1.png' };
+    const lp = { ...scenery.lp, background: { type: 'blurredPanorama' as const } };
+    await publishAr360({ ...input, config: { ...scenery, background, lp } });
+    const images = async () => (await readdir(outputDir)).filter((f) => f.startsWith('image-'));
+    expect((await images()).sort()).toEqual(['image-1-preview.jpg', 'image-1.png']);
+    expect(await readFile(join(outputDir, 'image-1-preview.jpg'), 'utf8')).toBe(
+      'image-1-preview.jpg',
+    );
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    expect(html).toContain('"panoramaPreview":"image-1-preview.jpg"');
+    expect(html).toMatch(/id="lpPano"[^>]*\.\/image-1-preview\.jpg/);
+
+    await publishAr360({ ...input, config: scenery });
+    expect(await images()).toEqual([]);
   });
 
   it('書き出し直すと前の内容（使わなくなった画像）を残さない', async () => {
