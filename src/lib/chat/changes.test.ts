@@ -526,6 +526,30 @@ describe('changeSummary（画像トラッキング）', () => {
     ).toEqual(['部品の色（1 個）', '部品の大きさ（12 個）']);
   });
 
+  it('同じ形をまとめて動かし、1 つだけ色も変えたときのように、どう組んでも数が同じなら細かく出す', () => {
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
+    const parts = (list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const row = [0, 3, 6, 9].map((x) => ({ ...star, x }));
+    const moved = row.map((part, i) => ({ ...part, y: 5, ...(i === 1 && { color: '#FF0000' }) }));
+    expect(changeSummary(parts(row), parts(moved))).toEqual([
+      '部品の色（1 個）',
+      '部品の場所（4 個）',
+    ]);
+  });
+
+  it('同じ形を先頭に足して元の形を動かしただけなら、「部品の順番」は出さない', () => {
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };
+    const star = { ...place, type: 'shape', shape: 'star', color: '#FFFFFF', spin: false };
+    const far = { ...text, text: 'い', x: 5 };
+    expect(
+      changeSummary(
+        parts(text, far, { ...star, x: 2 }),
+        parts({ ...star, x: 0.1 }, text, far, { ...star, x: 3 }),
+      ),
+    ).toEqual(['部品の数（3 個 → 4 個）', 'ほかの部品の設定（1 個）']);
+  });
+
   it('対応を決められない部品があっても、対応の確かな部品は細かく出し、「部品の順番」も出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const text = { ...place, type: 'text', text: 'あ', color: '#FFFFFF' };

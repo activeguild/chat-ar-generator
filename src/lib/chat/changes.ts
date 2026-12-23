@@ -233,17 +233,23 @@ const differences = (from: Fields, to: Fields) =>
 /** 種類が違う・片方が無い組の違いの数。項目の数より多くして、同じ種類どうしの組を優先する */
 const UNRELATED = 1000;
 
+/** 前の 1 つと後の 1 つの、違う項目の数と、出る名前 */
+type Cell = { cost: number; shown: string[] };
+
+/** 違いの合計が同じ組み方の中での選び方。どちらも、全部を足しても違い 1 つより小さい重みにする */
+const NAME_WEIGHT = 1e-2;
+const ORDER_WEIGHT = 1e-7;
+
 const at = (table: number[][], row: number, column: number) =>
   (table[row] as number[])[column] as number;
 
 /**
- * 違いの合計がいちばん少なくなる組み方。[前の番号] が後の番号。合計が同じなら、書いた順に近いほうを選ぶ。
+ * 違いの合計がいちばん少なくなる組み方。[前の番号] が後の番号。
  * 前を 1 つずつ足し、そのたびに、相手を譲り合う道（足したものが B の相手を取り、B は空いた相手へ移るなど）の
  * うち、いちばん違いの増えないものを選ぶ
  */
 function cheapestMatching(costs: number[][]): number[] {
-  // 書いた順からのずれは、全部を足しても違い 1 つより小さい重みにする
-  const cost = (row: number, column: number) => at(costs, row, column) + (row - column) ** 2 * 1e-7;
+  const cost = (row: number, column: number) => at(costs, row, column);
   const owners = new Map<number, number>();
   for (const added of costs.keys()) {
     const routes = [...costs.keys()].map((column) => ({
@@ -278,16 +284,15 @@ function cheapestMatching(costs: number[][]): number[] {
 }
 
 /**
- * 違いの合計が同じになる別の組み方で、出る名前が変わるもの。
+ * 違いの合計が同じまま、相手を譲り合えるものどうしのまとまり。
  * 組み替えは輪になる（A が B の、B が C の、C が A の相手を取る）ので、違いが増えずに 1 周できる道を最短路で探す
  */
-function doubtful(costs: number[][], shown: string[][], matching: number[]): Set<number> {
-  const rows = [...matching.keys()];
-  const nameOf = (row: number, column: number) => (shown[row] as string[])[column];
+function interchangeable(costs: number[][], matching: number[]): number[][] {
   // [a][b] は、a が b の相手を取ったときに増える違いの数。いちばん少ない組み方からなので、1 周しても減らない
-  const extra = rows.map((a) =>
-    matching.map((column) => at(costs, a, column) - at(costs, a, matching[a] as number)),
+  const extra = matching.map((own, a) =>
+    matching.map((column) => at(costs, a, column) - at(costs, a, own)),
   );
+  const rows = [...matching.keys()];
   const paths = rows.reduce(
     (now, via) =>
       now.map((row, a) =>
@@ -295,56 +300,74 @@ function doubtful(costs: number[][], shown: string[][], matching: number[]): Set
       ),
     extra,
   );
-  const loops = rows.flatMap((a) =>
-    matching.flatMap((column, b) =>
-      nameOf(a, column) !== nameOf(a, matching[a] as number) &&
-      at(extra, a, b) + at(paths, b, a) === 0
-        ? [{ a, b }]
-        : [],
-    ),
-  );
-  return new Set(
-    rows.filter((x) =>
-      loops.some(({ a, b }) => at(extra, a, b) + at(paths, b, x) + at(paths, x, a) === 0),
-    ),
-  );
+  const groups = rows.map((a) => rows.filter((b) => at(paths, a, b) + at(paths, b, a) === 0));
+  return groups.filter((group, a) => group[0] === a);
+}
+
+/** 違いの合計が同じ、どの組み方でも、出る名前とその数が同じか */
+function sameNames(cells: Cell[][]): boolean {
+  const names = new Set(cells.flat().flatMap(({ shown }) => shown));
+  return [...names].every((name) => {
+    // その名前がいちばん少ない組み方と、いちばん多い組み方を比べる
+    const [fewest, most] = [NAME_WEIGHT, -NAME_WEIGHT].map((weight) => {
+      const costs = cells.map((row) =>
+        row.map(({ cost, shown }) => cost + (shown.includes(name) ? weight : 0)),
+      );
+      return cheapestMatching(costs).filter((column, row) =>
+        (cells[row] as Cell[])[column]?.shown.includes(name),
+      ).length;
+    });
+    return fewest === most;
+  });
 }
 
 /**
- * 変わったものを、違いの合計がいちばん少なくなるように組にする。どれがどれに当たるかは設定に書かれていないので、
- * 同じくらいあり得る別の組み方で答えが変わるものは決めつけず、doubt に数だけを入れる
+ * 変わったものを、違いの合計がいちばん少なくなるように組にする（合計が同じなら、書いた順に近いほう）。
+ * どれがどれに当たるかは設定に書かれていないので、合計が同じ別の組み方で答えが変わるものは決めつけず、doubt に入れる
  */
 function changedPairs(
   names: Names,
   before: Fields[],
   after: Fields[],
   identical: Pair[],
-): { sure: Pair[]; doubt: number } {
+): { sure: Pair[]; doubt: Pair[] } {
   const used = { i: new Set(identical.map(({ i }) => i)), j: new Set(identical.map(({ j }) => j)) };
   const from = before.flatMap((item, i) => (used.i.has(i) ? [] : [{ i, item }]));
   const to = after.flatMap((item, j) => (used.j.has(j) ? [] : [{ j, item }]));
   // 数が違うときは、足りない側の番号を「相手が無い」とみなす
   const size = [...Array(Math.max(from.length, to.length)).keys()];
-  const cells = size.map((row) =>
-    size.map((column) => {
-      const [a, b] = [from[row], to[column]];
-      if (!a || !b || a.item.type !== b.item.type) return { cost: UNRELATED, shown: '' };
-      const shown = changedNames(names, a.item, b.item).join();
-      return { cost: differences(a.item, b.item), shown };
+  const table = <T>(cell: (a: (typeof from)[number], b: (typeof to)[number]) => T, none: T) =>
+    size.map((row) =>
+      size.map((column) => {
+        const [a, b] = [from[row], to[column]];
+        return a && b ? cell(a, b) : none;
+      }),
+    );
+  const cells = table<Cell>(
+    (a, b) => ({
+      cost: a.item.type === b.item.type ? differences(a.item, b.item) : UNRELATED,
+      shown: changedNames(names, a.item, b.item),
     }),
+    { cost: UNRELATED, shown: [] },
   );
+  const drift = table(({ i }, { j }) => (i - j) ** 2 * ORDER_WEIGHT, 0);
   const costs = cells.map((row) => row.map(({ cost }) => cost));
-  const matching = cheapestMatching(costs);
-  const doubts = doubtful(
-    costs,
-    cells.map((row) => row.map(({ shown }) => shown)),
-    matching,
+  const matching = cheapestMatching(
+    costs.map((row, a) => row.map((cost, column) => cost + at(drift, a, column))),
   );
-  const sure = matching.flatMap((column, row) => {
-    const [a, b] = [from[row], to[column]];
-    return a && b && !doubts.has(row) ? [{ i: a.i, j: b.j, from: a.item, to: b.item }] : [];
-  });
-  return { sure, doubt: doubts.size };
+  const result: { sure: Pair[]; doubt: Pair[] } = { sure: [], doubt: [] };
+  for (const group of interchangeable(costs, matching)) {
+    const columns = group.map((row) => matching[row] as number);
+    const inGroup = group.map((row) =>
+      columns.map((column) => (cells[row] as Cell[])[column] as Cell),
+    );
+    const pairs = group.flatMap((row, k) => {
+      const [a, b] = [from[row], to[columns[k] as number]];
+      return a && b ? [{ i: a.i, j: b.j, from: a.item, to: b.item }] : [];
+    });
+    result[sameNames(inGroup) ? 'sure' : 'doubt'].push(...pairs);
+  }
+  return result;
 }
 
 /** 並び順の意味。place = 場所が決まる（円・らせんなど）、overlap = 重なったときの前後が決まる、none = 無い */
@@ -381,7 +404,7 @@ function itemChanges(
   // 並び順で場所が決まる物は、数が同じなら位置ごとに比べる
   const byPlace = order === 'place';
   const { sure, doubt } = byPlace
-    ? { sure: [], doubt: 0 }
+    ? { sure: [], doubt: [] }
     : changedPairs(names, before, after, identical);
   const followed = sure.filter(({ from, to }) => from.type === to.type);
   const moved = reordered([...identical, ...followed], order) ? [`${noun}の順番`] : [];
@@ -402,7 +425,11 @@ function itemChanges(
     return count === 0 ? [] : [`${noun}の${name}（${count} 個）`];
   });
   if (byPlace) return changes;
-  return [...changes, ...(doubt > 0 ? [`${noun}の設定（${doubt} 個）`] : []), ...moved];
+  return [
+    ...changes,
+    ...(doubt.length > 0 ? [`${noun}の設定（${doubt.length} 個）`] : []),
+    ...moved,
+  ];
 }
 
 function sectionChanges(names: Names, before: Fields, after: Fields): string[] {
