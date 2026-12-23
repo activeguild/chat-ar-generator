@@ -11,8 +11,8 @@ const closeButton = () =>
   [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
 const lose = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextlost'));
 const restore = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextrestored'));
-const point = (type: string, pointerId: number, buttons = 0) =>
-  gl.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId, buttons }));
+const point = (type: string, pointerId: number, isPrimary = false) =>
+  gl.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId, isPrimary }));
 const turn = (next: DocumentVisibilityState) => {
   visibility = next;
   document.dispatchEvent(new Event('visibilitychange'));
@@ -91,7 +91,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
       lose();
       vi.advanceTimersByTime(3100);
       point('pointerdown', 2);
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(4000);
       expect(shields()).toHaveLength(1);
       point(type, 1);
       vi.advanceTimersByTime(1);
@@ -104,14 +104,37 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     },
   );
 
-  it('窓の外で離したマウスは、戻ってきたとき（ボタンを押していない動き）に離したとみなす', () => {
+  it('離した知らせが届かない指があっても、5 秒で板を外す', () => {
     guard();
     point('pointerdown', 1);
     lose();
-    vi.advanceTimersByTime(5000);
-    point('pointermove', 1, 1);
+    vi.advanceTimersByTime(3000 + 4999);
     expect(shields()).toHaveLength(1);
-    point('pointermove', 1, 0);
+    vi.advanceTimersByTime(1);
+    expect(shields()).toHaveLength(0);
+  });
+
+  it('閉じて出直した板の 5 秒は、出直したときから数える', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(3500);
+    point('pointerdown', 1);
+    vi.advanceTimersByTime(3500);
+    restore();
+    vi.advanceTimersByTime(4999);
+    expect(shields()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(shields()).toHaveLength(0);
+  });
+
+  it('最初の指（isPrimary）が触れたら、離した知らせの無い前の指は忘れる', () => {
+    guard();
+    point('pointerdown', 1);
+    lose();
+    vi.advanceTimersByTime(3700);
+    point('pointerdown', 2, true);
+    point('pointerup', 2, true);
+    vi.advanceTimersByTime(1);
     expect(shields()).toHaveLength(0);
   });
 

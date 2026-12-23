@@ -1,5 +1,7 @@
 const WAIT_MS = 3000;
 const STRAY_MS = 600;
+/** 触れている指を待つ上限（ms）。離した知らせが届かない端末でも、案内のボタンを押せるようにする */
+const HOLD_MAX_MS = 5000;
 
 /**
  * 案内が出た・消えた直後の指を、見えない板で受け止める関数を返す。写真の「保存・共有」を押そうとした指の下に「開き直す」が
@@ -10,13 +12,21 @@ function createShield() {
   const pressed = new Set();
   let board = null;
   let until = 0;
-  const settle = () => {
-    if (pressed.size > 0 || performance.now() < until) return;
+  let limit = null;
+  const remove = () => {
+    clearTimeout(limit);
     board?.remove();
     board = null;
   };
+  const settle = () => {
+    if (pressed.size === 0 && performance.now() >= until) remove();
+  };
   const listen = (type, fn) => window.addEventListener(type, fn, true);
-  listen('pointerdown', (event) => pressed.add(event.pointerId));
+  listen('pointerdown', (event) => {
+    // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）
+    if (event.isPrimary) pressed.clear();
+    pressed.add(event.pointerId);
+  });
   // 端末が操作を取り上げると、離した知らせが無く lostpointercapture だけが届くことがある
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     listen(type, (event) => {
@@ -24,14 +34,11 @@ function createShield() {
       setTimeout(settle); // 続けて届く click も板で受ける
     });
   }
-  // 窓の外で離したマウスは、離した知らせが届かない
-  listen('pointermove', (event) => {
-    if (event.buttons !== 0 || !pressed.delete(event.pointerId)) return;
-    settle();
-  });
   return () => {
     until = performance.now() + STRAY_MS;
     setTimeout(settle, STRAY_MS);
+    clearTimeout(limit);
+    limit = setTimeout(remove, HOLD_MAX_MS);
     if (board !== null) return;
     board = document.createElement('div');
     board.className = 'context-lost-shield';
