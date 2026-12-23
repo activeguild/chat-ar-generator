@@ -35,14 +35,16 @@ export function markPublished(
  */
 export function publishedChanges(
   before: Pick<ProjectData, 'config' | 'needsRetry' | 'timeline'> &
-    Partial<Pick<ProjectRecord, 'versions'>>,
+    Partial<Pick<ProjectRecord, 'publishedVersion' | 'versions'>>,
   after: ArConfig | null,
 ): string[] | undefined {
   if (before.config === null || after === null || before.needsRetry) return undefined;
   const told = before.timeline.findLastIndex((item) => 'published' in item);
   if (before.timeline.slice(told + 1).some((item) => item.kind === 'error')) return undefined;
   // 色で描く背景を近い景色に置き換えて読み込んだ版は、設定が同じでも、書き出し直すと背景が替わる
-  const isReplaced = before.versions?.at(-1)?.sceneReplaced === true;
+  const isReplaced = before.versions?.some(
+    ({ version, sceneReplaced }) => version === before.publishedVersion && sceneReplaced,
+  );
   const shown = isReplaced ? { ...before.config, background: null } : before.config;
   return changeSummary(shown as ArConfig, after);
 }

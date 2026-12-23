@@ -98,10 +98,19 @@ describe('publishedChanges', () => {
     const version = { version: 1, savedAt: '2026-12-23T00:00:00.000Z', label: '', config };
     const replaced = { ...version, sceneReplaced: true } as const;
     const before = { config, needsRetry: false, timeline: [] };
-    expect(publishedChanges({ ...before, versions: [replaced] }, config)).toEqual(['背景']);
+    expect(
+      publishedChanges({ ...before, publishedVersion: 1, versions: [replaced] }, config),
+    ).toEqual(['背景']);
+    // 手の編集の確定・前の内容に戻した直後は、その版がまだ versions に無い
+    expect(
+      publishedChanges({ ...before, publishedVersion: 2, versions: [replaced] }, config),
+    ).toEqual([]);
     // 置き換えた後に書き出した版があれば、その版と比べる
     expect(
-      publishedChanges({ ...before, versions: [replaced, { ...version, version: 2 }] }, config),
+      publishedChanges(
+        { ...before, publishedVersion: 2, versions: [replaced, { ...version, version: 2 }] },
+        config,
+      ),
     ).toEqual([]);
   });
 
