@@ -52,6 +52,7 @@
 | [ar360-camera-retry.md](./ar360-camera-retry.md) | 360 度の体験で、カメラを断った後にもう一度カメラを試せるようにする | 確定 |
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [find-game-replay.md](./find-game-replay.md) | 見つけるゲームを、ページを開き直さずにもう一度遊べるようにする | 確定 |
+| [find-game-decoy.md](./find-game-decoy.md) | 見つけるゲームに、はずれの物を混ぜる（360 度） | 確定 |
 | [lp-share-button.md](./lp-share-button.md) | LP に、AR ページを共有するボタンを置く（360 度・画像トラッキング） | 確定 |
 | [photo-caption.md](./photo-caption.md) | 撮影ボタンの写真に、文字の帯を入れる | 確定 |
 | [photo-timer.md](./photo-timer.md) | 撮影ボタンで、セルフタイマー（3 秒・10 秒）を使えるようにする（360 度） | 確定 |

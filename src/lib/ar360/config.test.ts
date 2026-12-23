@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Ar360Config,
+  hasDecoys,
   keepOmitted,
   keptNotice,
   OBJECT_SHAPES,
@@ -225,6 +226,44 @@ describe('parseAr360Config', () => {
   ])('オブジェクトの%s', (_name, patch, ok) => {
     const objects = [{ ...valid.objects[0], ...patch }];
     expect(parseAr360Config({ ...valid, objects }).ok).toBe(ok);
+  });
+
+  it('はずれかが真偽値でなければ、項目の場所つきで断る', () => {
+    const objects = [{ ...valid.objects[0], decoy: 'yes' }];
+    const result = parseAr360Config({ ...valid, objects });
+    expect(result).toEqual({ ok: false, errors: ['objects.0.decoy: boolean にしてください'] });
+  });
+
+  it('見つけるゲームで、すべての物がはずれなら断る（探す物が 1 つでもあればよい）', () => {
+    const withDecoys = (findGame: boolean, ...decoys: boolean[]) =>
+      parseAr360Config({
+        ...valid,
+        objects: decoys.map((decoy) => ({ ...valid.objects[0], decoy })),
+        features: { ...valid.features, findGame, completion: { type: 'none' } },
+        ui: { ...valid.ui, counter: 'none', reticle: false },
+      });
+    expect(withDecoys(true, true, true)).toEqual({
+      ok: false,
+      errors: [
+        'objects: 探す物が 1 つもありません。はずれ（decoy）でない物を 1 つ以上にしてください',
+      ],
+    });
+    expect(withDecoys(true, true, false).ok).toBe(true);
+    // OFF の間、はずれは効かない
+    expect(withDecoys(false, true, true).ok).toBe(true);
+  });
+
+  it('はずれが効くのは見つけるゲームが ON のときだけ', () => {
+    const base = valid.objects[0] as Ar360Config['objects'][number];
+    const config = (findGame: boolean, decoy?: boolean) => ({
+      ...valid,
+      features: { ...valid.features, findGame },
+      objects: [base, { ...base, decoy }],
+    });
+    expect(hasDecoys(config(true, true))).toBe(true);
+    expect(hasDecoys(config(true, false))).toBe(false);
+    expect(hasDecoys(config(true))).toBe(false);
+    expect(hasDecoys(config(false, true))).toBe(false);
   });
 
   it('光らせるかが真偽値でなければ、項目の場所つきで断る', () => {

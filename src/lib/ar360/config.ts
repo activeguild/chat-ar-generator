@@ -271,6 +271,8 @@ export const Ar360ConfigSchema = z
             // 光らせる（発光と光の輪）。この項目より前に作った設定には無く、光らせないとみなす
             glow: z.boolean().optional(),
             orbit: z.enum(OBJECT_ORBITS).optional(),
+            // 見つけるゲームのはずれ（docs/specs/find-game-decoy.md）。無ければ探す物とみなす
+            decoy: z.boolean().optional(),
           })
           .strict(),
       )
@@ -379,12 +381,22 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
       'features.completion: クリアのメッセージは見つけるゲームを ON にしたときだけ出せます',
     );
   }
+  if (features.findGame && config.objects.every((o) => o.decoy === true)) {
+    errors.push(
+      'objects: 探す物が 1 つもありません。はずれ（decoy）でない物を 1 つ以上にしてください',
+    );
+  }
   if (ui.photoCaption && !showsPhoto(ui.photo ?? previous?.ui.photo)) {
     errors.push(
       'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
     );
   }
   return errors;
+}
+
+/** はずれの物が混ざった見つけるゲームか（見つけるゲームが OFF の間、はずれは効かない） */
+export function hasDecoys({ features, objects }: Ar360Config): boolean {
+  return features.findGame && objects.some((o) => o.decoy === true);
 }
 
 /** 撮影ボタンを出すか（設定に無いのは「出さない」と同じ） */

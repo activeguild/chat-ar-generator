@@ -73,6 +73,45 @@ export function entranceScale(seconds) {
 const DROP_LANDS = 0.6;
 const DROP_HOP = 0.08;
 
+// はずれを押したときの首振り（docs/specs/find-game-decoy.md）。左右の揺れ幅（m）で、だんだん小さくなって止まる。
+// 近い物は同じ幅でも画面で大きく飛ぶので、距離（m）に合わせて狭める
+const MISS_SECONDS = 0.5;
+export function missShake(seconds, distance) {
+  if (seconds >= MISS_SECONDS) return 0;
+  const width = Math.min(0.25, 0.06 * distance);
+  return width * (1 - seconds / MISS_SECONDS) * Math.sin((seconds / MISS_SECONDS) * Math.PI * 6);
+}
+
+const TOUCH_PX = 24;
+/**
+ * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか見つける方法が無い物は、
+ * 小さい・遠いと狙えないため。radius は形の見かけの半径。はずれのあるゲームでは、大きい物の横の空いた所を押して
+ * 答えたことにならないよう、見かけの大きさまでは広げない
+ */
+export function touchReach(orbitSpeed, tapOnly, radius) {
+  if (tapOnly) return TOUCH_PX;
+  return orbitSpeed === 0 ? null : Math.max(TOUCH_PX, radius);
+}
+
+/** ラベルの画像の、見えている所か（uv は 0〜1）。Sprite の当たり判定は透明な所も含むため。形は makeLabel の角丸の札 */
+export function insideLabel({ x, y }) {
+  const px = x * 256;
+  const nearest = Math.max(40, Math.min(256 - 40, px));
+  return Math.hypot(px - nearest, y * 96 - 48) <= 40;
+}
+
+/** index の物の中心が、ほかの物に隠れて見えないか。hits は中心へ向けた線に当たった物（手前から）、distance は中心までの距離 */
+export function isCovered(hits, index, distance) {
+  // 輪の穴などを通して奥の物に当たったのは、隠れているのではない
+  return hits.length > 0 && hits[0].index !== index && hits[0].distance < distance;
+}
+
+/** 方角 deg（度）の物の、体験する人から見て右の向き。y 軸まわりに turn（ラジアン）回した holder の中での向きで返す */
+export function tangentInHolder(deg, turn) {
+  const angle = deg * DEG + turn;
+  return { x: Math.cos(angle), z: Math.sin(angle) };
+}
+
 /**
  * 登場が始まってからの秒数での、大きさの倍率・置いた高さとの差（m）・縦の軸の回り（ラジアン）。
  * 終わると、どの種類もちょうど { scale: 1, y: 0, turn: 0 } になる
@@ -601,7 +640,10 @@ export function startAr360(THREE, config) {
   const features = config.features;
   // 端末の「視差効果を減らす」。オブジェクトの揺れと周囲の演出の動きを止める
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const total = config.objects.length;
+  // はずれがある見つけるゲームでは、ラベルを読もうと見ただけで答えたことにならないよう、押した物だけを答えにする
+  const isDecoy = (spec) => features.findGame && spec.decoy === true;
+  const tapOnly = config.objects.some(isDecoy);
+  const total = config.objects.filter((spec) => !isDecoy(spec)).length;
   // チャット画面の編集画面のプレビュー（{ mode: 'lp' | 'scene', view, selected }）。書き出したページには無い
   const editor = config.editor ?? null;
   // 3D の準備に失敗して体験を始められない端末でも、共有はできるようにする（準備より前に呼ぶ）
@@ -810,6 +852,10 @@ export function startAr360(THREE, config) {
         mesh,
         shape: spec.shape,
         mat,
+        body,
+        decoy: isDecoy(spec),
+        missed: false, // はずれを押した後か
+        missT: null, // 首を振り始めてからの秒。振っていなければ null
         halo,
         label,
         labelText: spec.label,
@@ -1103,8 +1149,10 @@ export function startAr360(THREE, config) {
     savePhoto();
   });
 
+  let photoClosedAt = null;
   function closePhoto() {
     if (photoView.hidden) return;
+    photoClosedAt = performance.now();
     setPhotoOpen(false);
     $('photoImg').removeAttribute('src');
     URL.revokeObjectURL(photo.url);
@@ -1149,7 +1197,11 @@ export function startAr360(THREE, config) {
     const { clientX: x, clientY: y } = e;
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
-    const stray = isStrayTap(doneClosedAt, e.timeStamp);
+    // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
+    const justStarted = tapOnly && elapsed * 1000 < STRAY_TAP_MS;
+    // 写真の「閉じる」を続けて押した 2 回目も同じ
+    const photoJustClosed = tapOnly && isStrayTap(photoClosedAt, e.timeStamp);
+    const stray = justStarted || photoJustClosed || isStrayTap(doneClosedAt, e.timeStamp);
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
@@ -1336,37 +1388,70 @@ export function startAr360(THREE, config) {
     ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   }
-  function pick(x, y) {
+  /** 画面の (x, y) にある物を、手前から { index, distance } で返す */
+  function hitsAt(x, y) {
     rayAt(x, y);
     // Raycaster は visible を見ないので、まだ登場していない物は先に外す
     const shown = items.filter((o) => o.holder.visible);
-    const hit = ray.intersectObjects(shown.map((o) => o.mesh))[0];
-    return hit ? hit.object.userData.index : null;
+    const indexOf = new Map();
+    for (const o of shown) {
+      const { index } = o.mesh.userData;
+      indexOf.set(o.mesh, index);
+      // はずれのあるゲームでは、読んで選んだラベルを押しても、その物を押したことにする（奥に隠れた物の答えにしない）。
+      // 押した後に付く ✓・× だけのラベルは、見えていた奥の物を押せなくするので入れない
+      if (tapOnly && !editor && o.labelText) indexOf.set(o.label, index);
+    }
+    const touchable = [...indexOf.keys()];
+    const cast = () =>
+      ray
+        .intersectObjects(touchable)
+        .filter(({ object, uv }) => !object.isSprite || insideLabel(uv))
+        .map(({ object, distance }) => ({ index: indexOf.get(object), distance }));
+    const drawn = cast();
+    // 首を振っている物は、見えている位置でも、振る前の位置でも触れたことにする（続けて押した 2 回目が、揺れた隙に奥の物の
+    // 答えにならないように）。位置は次のフレームで描く前に入れ直される
+    const shaking = shown.filter((o) => o.missT !== null);
+    const hitsShaking = (hits) => hits.length > 0 && items[hits[0].index].missT !== null;
+    if (shaking.length === 0 || hitsShaking(drawn)) return drawn;
+    for (const o of shaking) {
+      o.body.position.set(0, 0, 0);
+      o.body.updateMatrixWorld();
+    }
+    const resting = cast();
+    return hitsShaking(resting) ? resting : drawn;
   }
-  // 触れた所の物。回る物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
-  // 形に当たらなくても、中心から TOUCH_PX か形の見かけの半径（形はおよそ 1 m × 倍率）の内側なら触れたことにする
-  const TOUCH_PX = 24;
+  function pick(x, y) {
+    return hitsAt(x, y)[0]?.index ?? null;
+  }
+  // 触れた所の物。回る物と、はずれのあるゲームの物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
+  // 形に当たらなくても、中心から touchReach の内側なら触れたことにする
   function aimAt(x, y) {
     const exact = pick(x, y);
     if (exact !== null) return exact;
     const pxPerRadian = window.innerHeight / 2 / Math.tan((camera.fov / 2) * DEG);
-    let nearest = null;
-    let best = Number.POSITIVE_INFINITY;
+    const near = [];
     items.forEach((o, i) => {
-      if (!o.orbitSpeed || !o.holder.visible) return;
+      if (!o.holder.visible) return;
+      // はずれのあるゲームでは、選び直せないので、まだ小さい登場の途中の物の近くは触れたことにしない。
+      // 答え終えた物は外さない（外すと、小さい物を続けて押した 2 回目が、隣の物の答えになる）
+      if (tapOnly && o.enterAt !== null) return;
       o.mesh.getWorldPosition(tmpV);
-      const radius = ((0.5 * o.size) / tmpV.distanceTo(camera.position)) * pxPerRadian;
+      const distance = tmpV.distanceTo(camera.position);
+      const radius = ((0.5 * o.size) / distance) * pxPerRadian;
+      const reach = touchReach(o.orbitSpeed, tapOnly, radius);
+      if (reach === null) return;
       tmpV.project(camera);
       if (tmpV.z >= 1) return;
       const px = ((tmpV.x + 1) / 2) * window.innerWidth;
       const py = ((1 - tmpV.y) / 2) * window.innerHeight;
       const off = Math.hypot(px - x, py - y);
-      if (off <= Math.max(TOUCH_PX, radius) && off < best) {
-        best = off;
-        nearest = i;
-      }
+      if (off <= reach) near.push({ i, off, px, py, distance });
     });
-    return nearest;
+    near.sort((a, b) => a.off - b.off);
+    if (!tapOnly) return near[0]?.i ?? null;
+    // ほかの物に隠れて見えない物を、横の空いた所を押しただけで選ばない
+    const seen = near.find(({ i, px, py, distance }) => !isCovered(hitsAt(px, py), i, distance));
+    return seen?.i ?? null;
   }
   // 指の先の方角へ、同じ水平の距離のまま動かす（高さは見上げ・見下ろしの角度から決める）
   function dragItem(index, x, y) {
@@ -1402,6 +1487,10 @@ export function startAr360(THREE, config) {
       return;
     }
     const o = items[aimed];
+    if (o.decoy) {
+      markMissed(o);
+      return;
+    }
     o.spin = 10;
     o.bounce = 1;
     // 見つけたときは markFound が弾けさせるので、重ねて出さない
@@ -1426,6 +1515,8 @@ export function startAr360(THREE, config) {
     if (!o.label) return;
     o.label.position.y = o.labelY;
     o.holder.add(o.label);
+    // 次のフレームを待たずに押されても、いまの場所で当てる（足したばかりの物の行列は、原点＝カメラの所のまま）
+    o.label.updateWorldMatrix(true, false);
   }
   function showCount() {
     const count = $('count');
@@ -1434,6 +1525,14 @@ export function startAr360(THREE, config) {
   function burstFrom(o) {
     o.mesh.getWorldPosition(tmpV);
     tapBurst?.burst(tmpV, o.color, o.size, camera.position);
+  }
+  // はずれを押した。× はラベルに 1 つだけ付ける
+  function markMissed(o) {
+    if (!reduceMotion) o.missT = 0;
+    missSound(o);
+    if (o.missed) return;
+    o.missed = true;
+    setLabel(o, o.labelText ? `× ${o.labelText}` : '×');
   }
   // 新しく見つけたら true
   function markFound(o) {
@@ -1520,6 +1619,9 @@ export function startAr360(THREE, config) {
     elapsed = 0;
     items.forEach((o, i) => {
       o.found = false;
+      o.missed = false;
+      o.missT = null;
+      o.body.position.set(0, 0, 0);
       setLabel(o, o.labelText);
       o.mat.emissiveIntensity = restEmissive(o.halo !== null);
       o.spin = 0;
@@ -1660,6 +1762,13 @@ export function startAr360(THREE, config) {
     [1, 1.25, 1.5, 2].forEach((m, k) => {
       tone(p, o.freq * m, t + k * 0.07, 0.5, 0.35);
     });
+  }
+  function missSound(o) {
+    if (!actx || !features.spatialAudio) return;
+    const p = objPanner(o);
+    const t = actx.currentTime;
+    tone(p, 196, t, 0.18, 0.35);
+    tone(p, 147, t + 0.16, 0.35, 0.35);
   }
   function boom(dir) {
     if (!actx) return;
@@ -1935,6 +2044,13 @@ export function startAr360(THREE, config) {
         tg.fillStyle = `#${o.color.toString(16).padStart(6, '0')}`;
         tg.strokeStyle = tg.fillStyle;
         tg.lineWidth = 2;
+        if (o.missed) {
+          tg.beginPath();
+          tg.moveTo(x - 4, 17);
+          tg.lineTo(x + 4, 25);
+          tg.moveTo(x + 4, 17);
+          tg.lineTo(x - 4, 25);
+        }
         if (o.found) tg.fill();
         else tg.stroke();
       }
@@ -2004,6 +2120,12 @@ export function startAr360(THREE, config) {
       // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない
       if (o.halo && !reduceMotion && !editor)
         o.halo.material.opacity = 0.875 + 0.125 * Math.sin(t * 2.1 + o.phase);
+      if (o.missT !== null) {
+        const right = tangentInHolder(o.deg, o.holder.rotation.y);
+        const offset = missShake(o.missT, o.distance);
+        o.body.position.set(right.x * offset, 0, right.z * offset);
+        o.missT = o.missT < MISS_SECONDS ? o.missT + dt : null;
+      }
       if (o.bounce > 0) {
         o.bounce = Math.max(0, o.bounce - dt * 1.8);
         o.mesh.scale.setScalar(1 + 0.45 * Math.sin((1 - o.bounce) * Math.PI));
@@ -2011,7 +2133,7 @@ export function startAr360(THREE, config) {
     }
     scene.updateMatrixWorld();
     // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）
-    if (features.findGame && !editor && !(photoView && !photoView.hidden)) {
+    if (features.findGame && !tapOnly && !editor && !(photoView && !photoView.hidden)) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
@@ -2030,8 +2152,10 @@ export function startAr360(THREE, config) {
     if (actx && soundOn) {
       updateListener();
       if (features.spatialAudio) {
+        const cleared = features.findGame && foundCount === total;
         for (const o of items) {
-          if (!o.found && t > o.nextChime) {
+          // 押していないはずれも、クリアしたら止める（全部見つけた後に音が残らないのは、はずれの無いゲームと同じ）
+          if (!o.found && !o.missed && !cleared && t > o.nextChime) {
             chime(o);
             o.nextChime = t + 2.8;
           }

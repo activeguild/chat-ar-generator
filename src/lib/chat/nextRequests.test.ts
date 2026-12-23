@@ -17,7 +17,7 @@ const button: LpBlock = { type: 'button', text: '始める' };
 /** 360 度の案をすべて使っている設定 */
 const full: Ar360Config = {
   ...editConfig,
-  objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1 })),
+  objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1, decoy: i === 2 })),
   lp: { ...editConfig.lp, blocks: [logo, button, share] },
   ui: { ...editConfig.ui, photo: 'bottom', photoCaption: '秋祭り' },
   features: {
@@ -95,6 +95,16 @@ describe('nextRequests（360 度）', () => {
     });
   });
 
+  it('見つけるゲームが ON ではずれが無ければ、混ぜる案を返す', () => {
+    const objects = full.objects.map((o) => ({ ...o, decoy: false }));
+    expect(nextRequests({ ...full, objects })[0]).toMatchObject({
+      label: 'はずれの物を混ぜる',
+      text: '見つけるゲームに、はずれの物も混ぜてください。',
+    });
+    const off = { ...full, objects, features: { ...full.features, findGame: false } };
+    expect(labels(off)).toEqual(['見つけるゲームにする', '色や雰囲気を変える']);
+  });
+
   it('開始画面の部品が上限（12 個）なら、部品を足す案を出さない', () => {
     const withBlocks = (texts: number) =>
       labels({
@@ -114,8 +124,8 @@ describe('nextRequests（360 度）', () => {
     expect(labels(star.config).slice(0, 4)).toEqual([
       'ロゴを入れる',
       '記念写真を撮れるようにする',
+      'はずれの物を混ぜる',
       '友だちに送るボタンを付ける',
-      '雪や紙吹雪を降らせる',
     ]);
   });
 });

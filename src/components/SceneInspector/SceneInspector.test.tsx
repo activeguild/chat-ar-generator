@@ -163,6 +163,53 @@ describe('SceneInspector', () => {
     expect(screen.getByRole('checkbox', { name: '光らせる' })).toBeChecked();
   });
 
+  const gameConfig = {
+    ...editConfig,
+    features: { ...editConfig.features, findGame: true },
+  };
+  const DECOY_ERROR = '探す物が 1 つもありません。はずれ（decoy）でない物を 1 つ以上にしてください';
+
+  it('見つけるゲームが ON なら「はずれにする」を選べ、外すと項目ごと消える', async () => {
+    render(<Harness initial={gameConfig} start={object(1)} />);
+    const decoy = screen.getByRole('checkbox', { name: 'はずれにする' });
+    expect(decoy).not.toBeChecked();
+    expect(screen.queryByText(/押した物だけが答えになり/)).toBeNull();
+    await userEvent.click(decoy);
+    expect(latest.objects[1]).toMatchObject({ decoy: true, color: '#00FF00' });
+    expect(latest.objects[0]).not.toHaveProperty('decoy');
+    expect(
+      screen.getByText(
+        'はずれがあると、押した物だけが答えになり、見つめても近づいても見つかりません。照準も出ません。ほかの物の後ろに隠れた物は押せないので、離して置いてください',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(DECOY_ERROR)).toBeNull();
+    await userEvent.click(decoy);
+    expect(latest.objects[1]).not.toHaveProperty('decoy');
+  });
+
+  it('最後の探す物をはずれにすると、理由を出す', async () => {
+    const objects = gameConfig.objects.map((o, i) => (i === 0 ? o : { ...o, decoy: true }));
+    render(<Harness initial={{ ...gameConfig, objects }} start={object(0)} />);
+    const decoy = screen.getByRole('checkbox', { name: 'はずれにする' });
+    await userEvent.click(decoy);
+    expect(screen.getByText(DECOY_ERROR)).toBeInTheDocument();
+    await userEvent.click(decoy);
+    expect(screen.queryByText(DECOY_ERROR)).toBeNull();
+  });
+
+  it('見つけるゲームが OFF なら「はずれにする」は出さず、はずれにしてある物だけ理由つきで残す', async () => {
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, decoy: true } : o));
+    const { unmount } = render(<Harness initial={{ ...editConfig, objects }} start={object(1)} />);
+    expect(screen.queryByRole('checkbox', { name: 'はずれにする' })).toBeNull();
+    unmount();
+    render(<Harness initial={{ ...editConfig, objects }} start={object(0)} />);
+    const decoy = screen.getByRole('checkbox', { name: 'はずれにする' });
+    expect(decoy).toBeChecked();
+    expect(screen.getByText('見つけるゲームが OFF の間は、はずれになりません')).toBeInTheDocument();
+    await userEvent.click(decoy);
+    expect(screen.queryByRole('checkbox', { name: 'はずれにする' })).toBeNull();
+  });
+
   it('周りを回る。省略は「回さない」で、選ぶと orbit に入り、回さないに戻すと項目ごと消える', async () => {
     render(<Harness start={object(1)} />);
     const orbit = screen.getByRole('combobox', { name: '周りを回る' });
