@@ -1372,6 +1372,18 @@ describe('runClaudeCodeTurn', () => {
       expect(result.pendingQuestion).toBeNull();
     });
 
+    it('前の回から読みにくいままの色なら、題名だけの書き出しの後の質問を出す', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield block('msg-1', none);
+        await callTool('set_ar_config', { ...pale, title: '朝の森' });
+        await callTool('ask_user', ask);
+        yield success;
+      });
+      const before = project({ config: pale, publishedVersion: 1, sessionId: 's1' });
+      const result = await runClaudeCodeTurn(before, { kind: 'text', text: '題名' }, deps(sdk));
+      expect(result.pendingQuestion?.text).toBe('これでよいですか？');
+    });
+
     it('同じ返答の中で読める色に書き出し直していれば、質問を出す', async () => {
       const { sdk } = fakeSdk(async function* ({ callTool }) {
         yield block('msg-1', none);

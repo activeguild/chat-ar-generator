@@ -11,7 +11,7 @@ const TEXT = 'LP の文字と背景の明るさが近く、屋外のスマホな
 const BUTTON =
   'LP のボタンの文字とボタンの明るさが近く、屋外のスマホなどで読みにくくなっています。';
 const HOW =
-  '直して、もう一度書き出してください。ただし、ユーザーが指定した色は変えずに、読みにくいことと代わりの色を、色コードではなく色の名前でユーザーに伝えてください。';
+  '直して、もう一度書き出してください。ただし、ユーザーが指定した色（会話で話した・編集画面で選んだ色）は変えずに、読みにくいことと代わりの色を、色コードではなく色の名前でユーザーに伝えてください。';
 
 const paleText = lp({ background: solid('#FFFFFF'), textColor: '#FFE45C' });
 const darkButton = { buttonColor: '#1A1A2E', buttonTextColor: '#333333' };
@@ -21,7 +21,9 @@ describe('Claude への指示（chat-lp-readable.md の R8）', () => {
     expect(SYSTEM_PROMPT).toContain(
       'LP の文字の色は背景と、ボタンの文字の色はボタンと、明るさを大きく離して選ぶ',
     );
-    expect(SYSTEM_PROMPT).toContain('その文字の色をユーザーが前に指定していたら、変えずに');
+    expect(SYSTEM_PROMPT).toContain(
+      'その文字の色をユーザーが前に話した・編集画面で選んでいたら、変えずに',
+    );
   });
 });
 

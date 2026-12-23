@@ -6,7 +6,7 @@ import { hardToRead, LP_TEXT_OPACITY, lpGrounds } from '../ar360/readability';
 type Pair = { name: string; ground: string; text: string; grounds: string[]; opacity: number };
 
 const HOW =
-  '直して、もう一度書き出してください。ただし、ユーザーが指定した色は変えずに、読みにくいことと代わりの色を、色コードではなく色の名前でユーザーに伝えてください。';
+  '直して、もう一度書き出してください。ただし、ユーザーが指定した色（会話で話した・編集画面で選んだ色）は変えずに、読みにくいことと代わりの色を、色コードではなく色の名前でユーザーに伝えてください。';
 
 /** 読みにくい色を書き出した返答の中の質問に返す文。質問を出すとそこで返答が終わり、直す前の LP をユーザーが見ることになる */
 export const READ_FIRST =

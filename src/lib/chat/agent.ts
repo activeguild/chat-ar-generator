@@ -461,7 +461,7 @@ export async function runTurn(
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       if (block.name === ASK_USER) {
-        if (mustReadFirst(configBefore, record.config)) {
+        if (questionId === null && mustReadFirst(configBefore, record.config)) {
           results.push({
             type: 'tool_result',
             tool_use_id: block.id,

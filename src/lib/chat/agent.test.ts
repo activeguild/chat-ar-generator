@@ -995,6 +995,37 @@ describe('runTurn', () => {
     it('読める色に直していれば、質問を出す', async () => {
       expect((await run(both, config)).pendingToolUseId).toBe('t3');
     });
+
+    it('前の回から読みにくいままの色（ユーザーが承知した色）なら、題名だけの書き出しの後の質問を出す', async () => {
+      const { deps: d, calls } = deps([
+        message([tool('t1', 'set_ar_config', { ...pale, title: '朝の森' }), ask('t2')], 'tool_use'),
+      ]);
+      const before = project({ config: pale, publishedVersion: 1 });
+      const result = await runTurn(before, { kind: 'text', text: '題名を変えて' }, d);
+      expect(calls).toHaveLength(1);
+      expect(result.pendingToolUseId).toBe('t2');
+      expect(JSON.stringify(result.pendingToolResults)).not.toContain('読みにくく');
+    });
+
+    it('結果を読んだ次の返答なら、色を変えなくても質問を出す', async () => {
+      const { deps: d } = deps([
+        message([tool('t1', 'set_ar_config', pale), ask('t2')], 'tool_use'),
+        message([ask('t3')], 'tool_use'),
+      ]);
+      expect((await runTurn(project(), { kind: 'start' }, d)).pendingToolUseId).toBe('t3');
+    });
+
+    it('質問を先に出していたら、書き出しの後の 2 つ目の質問は「1 つだけ」で断る', async () => {
+      const { deps: d } = deps([
+        message([ask('t1'), tool('t2', 'set_ar_config', pale), ask('t3')], 'tool_use'),
+      ]);
+      const result = await runTurn(project(), { kind: 'start' }, d);
+      expect(result.pendingToolUseId).toBe('t1');
+      expect(result.pendingToolResults.at(-1)).toMatchObject({
+        tool_use_id: 't3',
+        content: '1 回の返答で出せる質問は 1 つだけです。',
+      });
+    });
   });
 
   it('検証エラーは内容を返して直させる', async () => {
