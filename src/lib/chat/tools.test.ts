@@ -169,7 +169,10 @@ describe('TOOLS', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('どこまでスクロールしても'));
     expect(line).toContain('360 度・画像トラッキングのどちらも');
     expect(line).toContain('設定に書かなくてもいつも働き、消せない');
+    expect(line).toContain('画面の下か上の端に残り');
     expect(line).toContain('画面に収まる短い開始画面では何も変わらない');
+    expect(line).toContain('高さが 320px より低い枠に埋め込んだときは残らない');
+    expect(line).toContain('開始画面が長くて始めにくいと相談されたら');
     expect(line).toContain('同じ設定で書き出し直してから伝える');
   });
 
