@@ -258,10 +258,37 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     });
   });
 
-  it('同じ部品を足しながら大きさを変えても、同じ場所の部品に残す', () => {
+  it.each([
+    ['大きさ', { size: 1 }, { size: 0.3 }],
+    ['傾き', { tilt: 90 }, { tilt: 0 }],
+    ['回るか', { spin: true }, { spin: false }],
+  ])('%sだけが違う同じ形の場所を入れ替えたときは、付けずに知らせる', (_, a, b) => {
+    const next = [heart({ x: 1, ...a }), heart({ x: 0, ...b })];
+    for (const list of [next, [...next].reverse()]) {
+      expect(
+        keepPartInfo([heart({ x: 0, ...a, info: apple }), heart({ x: 1, ...b, info: pear })], list),
+      ).toEqual({ parts: list, notice: LOST('りんご・なし') });
+    }
+  });
+
+  it('大きさの違う同じ形を、まとめて動かしたときは残す', () => {
     expect(
-      keepPartInfo([heart({ info: apple })], [heart({ size: 1 }), heart({ x: 2 })]).parts,
-    ).toEqual([heart({ size: 1, info: apple }), heart({ x: 2 })]);
+      keepPartInfo(
+        [heart({ x: 0, size: 1, info: apple }), heart({ x: 1, size: 0.3, info: pear })],
+        [heart({ x: 2, size: 1 }), heart({ x: 3, size: 0.3 })],
+      ).parts,
+    ).toEqual([heart({ x: 2, size: 1, info: apple }), heart({ x: 3, size: 0.3, info: pear })]);
+  });
+
+  it('同じ形を足しながら大きさを変えたときは、前の大きさの部品が別の場所に無ければ、同じ場所の部品に残す', () => {
+    const before = [heart({ info: apple })];
+    expect(keepPartInfo(before, [heart({ size: 1 }), heart({ x: 2, size: 2 })]).parts).toEqual([
+      heart({ size: 1, info: apple }),
+      heart({ x: 2, size: 2 }),
+    ]);
+    // 動かして別のものを足したのか、大きくして足したのかが分からない
+    const next = [heart({ size: 1 }), heart({ x: 2 })];
+    expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('りんご') });
   });
 
   it('全部の色を塗り替えても、場所の同じ部品に残す', () => {

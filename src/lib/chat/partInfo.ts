@@ -20,10 +20,25 @@ const sameLook = (a: Explained, b: Explained) => sameContent(a, b) && colorOf(a)
 const sameInfo = (a: Info, b: Info) => a.heading === b.heading && a.text === b.text;
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 
-/** 説明のほかがすべて同じか */
-const sameButInfo = (a: Explained, b: Explained) =>
-  sameLook(a, b) &&
-  stableJson({ ...a, color: null, info: null }) === stableJson({ ...b, color: null, info: null });
+/** 中身の同じ部品どうしを見分ける手がかり */
+const CLUES = [
+  samePlace,
+  (a: Explained, b: Explained) => colorOf(a) === colorOf(b),
+  (a: Explained, b: Explained) => a.size === b.size,
+  (a: Explained, b: Explained) => restOf(a) === restOf(b),
+];
+/** 傾き・動き・出し方など、ほかの設定 */
+function restOf(part: Explained): string {
+  return stableJson({ ...part, x: 0, y: 0, z: 0, size: 0, color: null, info: null });
+}
+
+/** a と b を組にすると、ほかの部品のほうが合う手がかりが残るか（入れ替えたのか、直したのかを決められない） */
+function conflicts(a: Explained, b: Explained, from: Explained[], to: Explained[]): boolean {
+  return CLUES.some(
+    (same) =>
+      !same(a, b) && (to.some((other) => same(a, other)) || from.some((other) => same(other, b))),
+  );
+}
 
 /**
  * 前の部品 → 同じとみなす後の部品。説明の無い部品も含めて組にし、説明が隣の部品へ移らないようにする。
@@ -52,7 +67,7 @@ function pairSameContent(before: Explained[], after: Explained[]): [Explained, E
     to = to.filter((part) => part !== b);
   };
   for (const a of before) {
-    const b = to.find((part) => sameButInfo(a, part));
+    const b = to.find((part) => CLUES.every((same) => same(a, part)));
     if (b) pair(a, b);
   }
   // 大きさなどだけを変えた部品。同じ場所に重ねた部品があると、どちらかを決められない
@@ -60,7 +75,8 @@ function pairSameContent(before: Explained[], after: Explained[]): [Explained, E
   const [olds, news] = [from, to];
   for (const a of olds) {
     const [b, ...others] = news.filter((part) => near(a, part));
-    if (b && others.length === 0 && olds.filter((part) => near(part, b)).length === 1) pair(a, b);
+    const alone = others.length === 0 && olds.filter((part) => near(part, b ?? a)).length === 1;
+    if (b && alone && !conflicts(a, b, olds, news)) pair(a, b);
   }
 
   // 残りは、並びの順に組にしてよいときだけ組にする
@@ -73,14 +89,14 @@ function pairSameContent(before: Explained[], after: Explained[]): [Explained, E
   return [...pairs];
 }
 
-/** 並びの順に組にすると、どの組も色か場所が同じで、ほかの部品との手がかりと食い違わないか。1 つずつならいつも組にできる */
+/** 並びの順に組にすると、どの組も色か場所が同じで、手がかりが食い違わないか。1 つずつならいつも組にできる */
 function inOrder(from: Explained[], to: Explained[]): boolean {
   if (from.length === 1) return true;
   return from.every((a, i) => {
-    const look = sameLook(a, to[i] as Explained);
-    const place = samePlace(a, to[i] as Explained);
-    const others = to.filter((_, j) => j !== i);
-    return (look || place) && !others.some((b) => samePlace(a, b) || (!look && sameLook(a, b)));
+    const b = to[i] as Explained;
+    // 同じ場所に重ねた部品は、場所では見分けられない
+    const overlaps = to.some((other) => other !== b && samePlace(a, other));
+    return (sameLook(a, b) || samePlace(a, b)) && !overlaps && !conflicts(a, b, from, to);
   });
 }
 
