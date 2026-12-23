@@ -32,12 +32,21 @@ const FONT_FAMILY = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
 const WHITE = '#ffffff';
 const BLACK = '#000000';
 
-type TextBox = { centerY: number; height: number; max: number; min: number };
+/** 文字を置く場所（中心と大きさ）と、文字の大きさの上限・下限 */
+export type TextBox = {
+  centerX: number;
+  centerY: number;
+  width: number;
+  height: number;
+  max: number;
+  min: number;
+};
 
-const HEADING: TextBox = { centerY: BAND_HEIGHT / 2, height: 800, max: 260, min: 120 };
-const MESSAGE: TextBox = { centerY: 1220, height: 340, max: 110, min: 70 };
-const CAPTION: TextBox = { centerY: 2880, height: 130, max: 90, min: 70 };
-const URL_TEXT: TextBox = { centerY: 3170, height: 340, max: 60, min: 40 };
+const COLUMN = { centerX: WIDTH / 2, width: TEXT_WIDTH };
+const HEADING: TextBox = { ...COLUMN, centerY: BAND_HEIGHT / 2, height: 800, max: 260, min: 120 };
+const MESSAGE: TextBox = { ...COLUMN, centerY: 1220, height: 340, max: 110, min: 70 };
+const CAPTION: TextBox = { ...COLUMN, centerY: 2880, height: 130, max: 90, min: 70 };
+const URL_TEXT: TextBox = { ...COLUMN, centerY: 3170, height: 340, max: 60, min: 40 };
 
 const NO_LINE_START = /^[\p{Pe}\p{Pf}、。，．・：；？！,.:;?!ー〜…％%]/u;
 const NO_LINE_END = /[\p{Ps}\p{Pi}]$/u;
@@ -95,16 +104,19 @@ export function fitText(
   return { size: box.min, lines: wrap(characters, (line) => measure(line, box.min) <= box.width) };
 }
 
-function drawText(g: CanvasRenderingContext2D, text: string, box: TextBox, weight: number) {
+/** 場所に収まる大きさで、折り返して中央そろえで描く。文字の色は、呼ぶ側が fillStyle に入れておく */
+export function drawText(g: CanvasRenderingContext2D, text: string, box: TextBox, weight: number) {
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
   const font = (size: number) => `${weight} ${size}px ${FONT_FAMILY}`;
-  const { size, lines } = fitText(text, { ...box, width: TEXT_WIDTH }, (line, measured) => {
+  const { size, lines } = fitText(text, box, (line, measured) => {
     g.font = font(measured);
     return g.measureText(line).width;
   });
   g.font = font(size);
   lines.forEach((line, i) => {
     const y = box.centerY + (i - (lines.length - 1) / 2) * size * LINE_HEIGHT;
-    g.fillText(line, WIDTH / 2, y);
+    g.fillText(line, box.centerX, y);
   });
 }
 
@@ -120,30 +132,37 @@ function drawQr(g: CanvasRenderingContext2D, url: string) {
   });
 }
 
-/** ポスターの PNG（そのまま保存できる data URL） */
-export function createPoster({ heading, message, url, color, textColor }: Poster): string {
+/** 白い紙を用意して描かせ、PNG の data URL にする */
+export function paintPng(
+  width: number,
+  height: number,
+  paint: (g: CanvasRenderingContext2D) => void,
+): string {
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = width;
+  canvas.height = height;
   const g = canvas.getContext('2d');
   if (g === null) throw new Error('キャンバスを使えません');
   g.fillStyle = WHITE;
-  g.fillRect(0, 0, WIDTH, HEIGHT);
-  g.fillStyle = color;
-  g.fillRect(0, 0, WIDTH, BAND_HEIGHT);
-
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = textColor;
-  drawText(g, heading, HEADING, 700);
-  g.fillStyle = BLACK;
-  if (message !== '') drawText(g, message, MESSAGE, 700);
-  drawText(g, 'スマホのカメラで QR コードを読み取ってください', CAPTION, 700);
-  drawText(g, url, URL_TEXT, 400);
-  drawQr(g, url);
-
+  g.fillRect(0, 0, width, height);
+  paint(g);
   const png = canvas.toDataURL('image/png');
   // 絵が大きすぎるなどで作れないとき、例外ではなく空の「data:,」が返る
-  if (!png.startsWith('data:image/png')) throw new Error('ポスターの画像を作れません');
+  if (!png.startsWith('data:image/png')) throw new Error('画像を作れません');
   return png;
+}
+
+/** ポスターの PNG（そのまま保存できる data URL） */
+export function createPoster({ heading, message, url, color, textColor }: Poster): string {
+  return paintPng(WIDTH, HEIGHT, (g) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, WIDTH, BAND_HEIGHT);
+    g.fillStyle = textColor;
+    drawText(g, heading, HEADING, 700);
+    g.fillStyle = BLACK;
+    if (message !== '') drawText(g, message, MESSAGE, 700);
+    drawText(g, 'スマホのカメラで QR コードを読み取ってください', CAPTION, 700);
+    drawText(g, url, URL_TEXT, 400);
+    drawQr(g, url);
+  });
 }

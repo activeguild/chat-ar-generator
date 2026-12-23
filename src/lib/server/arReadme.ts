@@ -6,9 +6,10 @@ export const README_NAME = 'README.txt';
 /**
  * ZIP に入れる置き方の説明。ZIP を Web サーバーに置くのは作った人でなくお客さんの Web の担当者のことが多く、
  * HTTPS が要る・直接開いても動かない、をファイルと一緒に渡す。
- * Windows のメモ帳で文字化け・改行の崩れなく読めるよう、UTF-8 の BOM 付き・CRLF にする
+ * Windows のメモ帳で文字化け・改行の崩れなく読めるよう、UTF-8 の BOM 付き・CRLF にする。
+ * cardUrl は、リンクを送ったときのカードを付けた ZIP の、置く先の URL
  */
-export function arReadme(config: ArConfig | null): Buffer {
+export function arReadme(config: ArConfig | null, cardUrl?: string): Buffer {
   const tracking = config !== null && isImageTracking(config);
   const kind = config === null ? '' : `（AR の種類: ${tracking ? '画像トラッキング' : '360 度'}）`;
   const devices =
@@ -29,6 +30,11 @@ export function arReadme(config: ArConfig | null): Buffer {
     '・index.html を直接開いても動きません。手元で確かめるときは Web サーバーで配ってください（例: このフォルダで python3 -m http.server を実行し、表示された URL を開く）。',
     '・ファイルの名前を変えたり、フォルダに分けたりしないでください。ページがファイルを読み込めなくなります。',
     '・AR を作り直したときは、新しい ZIP の中身ですべて置き換えてください。',
+    ...(cardUrl === undefined
+      ? []
+      : [
+          `・LINE や SNS のカードは、${cardUrl} に置いたときだけ正しく出ます。置く場所を変えるときは、ZIP を作り直してください。`,
+        ]),
     '・README.txt（このファイル）は置かなくても動きます。',
     ...(tracking
       ? [
