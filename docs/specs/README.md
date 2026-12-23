@@ -44,6 +44,7 @@
 | [gift-shape.md](./gift-shape.md) | オブジェクトの形に、プレゼント箱を足す（360 度・画像トラッキング） | 確定 |
 | [christmas-tree-shape.md](./christmas-tree-shape.md) | オブジェクトの形に、クリスマスツリーを足す（360 度・画像トラッキング） | 確定 |
 | [daruma-shape.md](./daruma-shape.md) | オブジェクトの形に、だるまを足す（360 度・画像トラッキング） | 確定 |
+| [ar360-smooth-on-slow-device.md](./ar360-smooth-on-slow-device.md) | 描画が重い端末では、360 度の体験の動きをなめらかに保つ | 確定 |
 | [ar360-unsupported-device.md](./ar360-unsupported-device.md) | 360 度 AR で 3D を準備できない端末に、理由を出す | 確定 |
 | [cake-shape.md](./cake-shape.md) | オブジェクトの形に、ケーキを足す（360 度・画像トラッキング） | 確定 |
 | [ar360-entrance-style.md](./ar360-entrance-style.md) | 360 度のオブジェクトの登場のしかた（降ってくる・浮き上がるなど）を選べるようにする | 確定 |

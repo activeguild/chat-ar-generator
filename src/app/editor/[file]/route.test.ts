@@ -28,6 +28,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'lp-share.js'), '// lp share');
   await writeFile(join(root, 'runtime', 'tap-burst.js'), '// tap burst');
   await writeFile(join(root, 'runtime', 'photo-timer.js'), '// photo timer');
+  await writeFile(join(root, 'runtime', 'frame-pace.js'), '// frame pace');
   await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
   await writeFile(join(root, 'runtime', 'image-tracking-editor.js'), '// parts editor');
   await writeFile(join(root, 'runtime', 'image-tracking.css'), '/* it css */');
@@ -55,6 +56,7 @@ describe('GET /editor/<ファイル>', () => {
       ['lp-share.js', '// lp share'],
       ['tap-burst.js', '// tap burst'],
       ['photo-timer.js', '// photo timer'],
+      ['frame-pace.js', '// frame pace'],
       ['image-tracking.js', '// image tracking'],
       ['image-tracking-editor.js', '// parts editor'],
       ['three.module.js', '// three'],

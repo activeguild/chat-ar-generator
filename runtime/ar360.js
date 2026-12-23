@@ -2,6 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
+import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
@@ -2169,12 +2170,27 @@ export function startAr360(THREE, config) {
     if (t - o.enterAt >= entranceSeconds(entrance)) o.enterAt = null;
   }
 
+  // 写真は、画面の細かさを下げている間も、始めの細かさで撮る
+  function shootAtFull() {
+    const shoot = () => {
+      renderer.render(scene, camera);
+      takePhoto();
+    };
+    if (framePace) {
+      if (framePace.atFull(shoot)) renderer.render(scene, camera);
+    } else shoot();
+  }
+
   // ---------- 描画ループ ----------
   // 最初の 1 フレームは 0 秒から数える（ページを開いてから開始ボタンを押すまでの時間を入れない）
   let last = null;
   let elapsed = 0;
+  // 編集画面の「体験の視点」は直すたびに組み直すので、測っても続かない
+  const framePace = editor ? null : createFramePace(renderer);
   function loop() {
     const now = performance.now();
+    // 細かさを変えると画面が消えるので、同じコマの中で描き直せるよう、描くより前に呼ぶ
+    framePace?.tick(now, !(photoView && !photoView.hidden));
     const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.05);
     last = now;
     elapsed += dt;
@@ -2266,11 +2282,10 @@ export function startAr360(THREE, config) {
     heading = ((heading % 360) + 360) % 360;
     drawTape(heading);
 
-    renderer.render(scene, camera);
     if (photoWanted) {
       photoWanted = false;
-      takePhoto();
-    }
+      shootAtFull();
+    } else renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
 
