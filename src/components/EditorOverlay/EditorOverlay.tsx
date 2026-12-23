@@ -73,6 +73,9 @@ function middlePage(columns: HTMLElement | null) {
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
 
+/** 中央のページから届く、設定を直す知らせ */
+const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
+
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
   projectId,
@@ -138,14 +141,10 @@ export function EditorOverlay({
   const keepsFocus = useRef(false);
   /** 組み直す前から出ていて、これから消えるページ */
   const leaving = useRef<Document | null>(null);
-  /** キーの順番を待つ間に文字を打った欄（中央のページの中） */
-  const held = useRef<Element | null>(null);
-  /** 順番を待っているキーの数 */
-  const queued = useRef(0);
-  const hold = useCallback((event: Event) => {
-    event.stopImmediatePropagation();
-    held.current = event.target as Element;
-  }, []);
+  /** 戻した後に届く、戻す前のページで直した知らせを捨てている間の、区切りの知らせの数 */
+  const dropping = useRef(0);
+  const shown = useRef(draft);
+  shown.current = draft;
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
   const change = useCallback((next: ArConfig) => {
     pageBefore.current = middlePage(columns.current);
@@ -163,11 +162,13 @@ export function EditorOverlay({
   const editable = wide && !uploading && !hidden;
   const step = (type: 'undo' | 'redo') => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
-    if (!editable) return;
+    if (!editable) return false;
     // 描く前の「動かした」と一緒に描くと、差し引き何も変わらず、3D ビューに動かした物が残る。先にそこまで描く
     flushSync(redraw);
     pageBefore.current = middlePage(columns.current);
+    const before = shown.current;
     flushSync(() => dispatch({ type }));
+    return shown.current !== before;
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
@@ -186,10 +187,6 @@ export function EditorOverlay({
       return;
     }
     // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる。
-    // 並んでいる間に打った文字は、戻した後に届いて上書きするので、ページに知らせさせずに控える
-    // （日本語の変換中の入力は取り消せないので、beforeinput では止められない）
-    (event.currentTarget as Window).addEventListener('input', hold, true);
-    queued.current += 1;
     window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
@@ -215,15 +212,13 @@ export function EditorOverlay({
       if (source === null || origin !== window.location.origin) return;
       const frame = columns.current?.querySelector('iframe');
       if (source === window && data?.source === 'editor-overlay') {
-        latest.current.step(data.type);
-        queued.current -= 1;
-        if (queued.current > 0) return;
-        frame?.contentWindow?.removeEventListener('input', hold, true);
-        const target = held.current;
-        held.current = null;
-        // 組み直さなかったときは、控えた分を改めて知らせさせる。組み直したときは、打った文字ごと消える
-        if (target !== null && target.ownerDocument !== leaving.current)
-          target.dispatchEvent(new Event('input', { bubbles: true }));
+        if (data.type === 'passed') dropping.current -= 1;
+        else if (latest.current.step(data.type)) {
+          // キーを押してから戻すまでに打った文字・離した物は、戻す前のページで直したものなので、戻した内容を上書きさせない。
+          // ここまでに送られた知らせの後ろに区切りを並べ、それが届くまで捨てる
+          dropping.current += 1;
+          window.postMessage({ source: 'editor-overlay', type: 'passed' }, window.location.origin);
+        }
         return;
       }
       if (source !== frame?.contentWindow) return;
@@ -236,12 +231,19 @@ export function EditorOverlay({
       if (document.activeElement === overlay.current) frame.focus();
     };
     window.addEventListener('keydown', onWindowKey, true);
+    // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
+    const onEarlyMessage = (event: MessageEvent) => {
+      if (dropping.current > 0 && event.source !== window && EDITS.includes(event.data?.type))
+        event.stopImmediatePropagation();
+    };
+    window.addEventListener('message', onEarlyMessage, true);
     window.addEventListener('message', onMessage);
     return () => {
       window.removeEventListener('keydown', onWindowKey, true);
+      window.removeEventListener('message', onEarlyMessage, true);
       window.removeEventListener('message', onMessage);
     };
-  }, [hold]);
+  }, []);
 
   // 3D の編集は種類ごとに画面が違う（画像トラッキングは机の上の部品。R15）。種類は編集の中で変わらない
   const scene360 =

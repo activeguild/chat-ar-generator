@@ -404,11 +404,12 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const event = press(frame().contentWindow as Window, options);
     const sent = send.mock.calls as unknown[][];
-    send.mockRestore();
+    // 届けた知らせから送られる分（区切り）も、続けて届ける
     for (const [data, origin] of sent) {
       expect(origin).toBe(window.location.origin);
       deliver(data);
     }
+    send.mockRestore();
     return event;
   };
   const CTRL_Z = { key: 'z', ctrlKey: true };
@@ -653,38 +654,42 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(redo()).toBeEnabled();
   });
 
-  it('キャンバスの中のキーの順番を待つ間に打った文字は、戻した後に上書きしない。戻せる分が無ければ、待った後に知らせる', async () => {
+  it('戻す前のページで直した知らせが戻した後に届いても、上書きしない。戻せる分が無かったときは受け取る', () => {
     stubMatchMedia(true);
+    const wait = clock();
     setup();
-    post({ type: 'opened' });
-    const page = frame().contentWindow as Window;
-    const heading = page.document.createElement('h1');
-    page.document.body.append(heading);
-    const told = vi.fn();
-    heading.addEventListener('input', told);
-    const type = () => heading.dispatchEvent(new Event('input', { bubbles: true }));
     const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const queue = () => {
       send.mockClear();
-      press(page, CTRL_Z);
+      press(frame().contentWindow as Window, CTRL_Z);
       return (send.mock.calls[0] as unknown[])[0];
     };
-    const idle = queue();
-    type();
-    expect(told).not.toHaveBeenCalled();
-    deliver(idle);
-    expect(told).toHaveBeenCalledOnce();
-    type();
-    expect(told).toHaveBeenCalledTimes(2);
-    await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
-    // 続けて押したキーがまだ待っている間は、控えたままにする
-    const [first, second] = [queue(), queue()];
-    type();
-    deliver({ ...(first as object), type: 'redo' });
-    expect(told).toHaveBeenCalledTimes(2);
-    deliver(second);
-    expect(screen.getByLabelText('揃え')).toHaveValue('center');
-    expect(told).toHaveBeenCalledTimes(2);
+    post({ type: 'select', index: 0 });
+    // 戻せる分が無い
+    deliver(queue());
+    expect(send).toHaveBeenCalledOnce();
+    post({ type: 'text', index: 0, text: '星' });
+    wait(2000);
+    post({ type: 'text', index: 0, text: '星空' });
+    const text = () => screen.getByLabelText('文言（40 文字まで）');
+    expect(text()).toHaveValue('星空');
+    const key = queue();
+    deliver(key);
+    expect(text()).toHaveValue('星');
+    // キーを押してから戻すまでに打った分
+    post({ type: 'text', index: 0, text: '星空へ' });
+    expect(text()).toHaveValue('星');
+    expect(redo()).toBeEnabled();
+    // 選ぶ・開いたなどの知らせは捨てない
+    post({ type: 'select', index: 1 });
+    expect(screen.getByLabelText('文言（300 文字まで）')).toBeInTheDocument();
+    post({ type: 'select', index: 0 });
+    const [passed, origin] = send.mock.calls.at(-1) as unknown[];
+    expect(passed).toEqual({ source: 'editor-overlay', type: 'passed' });
+    expect(origin).toBe(window.location.origin);
+    deliver(passed);
+    post({ type: 'text', index: 0, text: '月' });
+    expect(text()).toHaveValue('月');
   });
 
   it('描く前の「動かした」を戻して元のページに戻っても、開くまでフォーカスを預かる', async () => {
