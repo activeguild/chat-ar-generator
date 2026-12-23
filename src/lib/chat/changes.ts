@@ -106,10 +106,9 @@ function plain(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]));
 }
 
-/** 太陽・月・虹を出さず、海に映る光も無ければ、方角は見た目に出ない */
+/** 太陽・月・虹を出さなければ、方角は見た目に出ない */
 function plainBackground({ celestialAzimuth, ...rest }: Fields): Fields {
-  const sea = (rest.water as { type?: unknown } | undefined)?.type === 'sea';
-  return rest.celestial === 'none' && !sea ? rest : { ...rest, celestialAzimuth };
+  return rest.celestial === 'none' ? rest : { ...rest, celestialAzimuth };
 }
 
 function plainConfig(config: ArConfig): Fields {
@@ -166,24 +165,24 @@ function partFields({ parts }: ImageTrackingConfig): Fields[] {
 
 type Pair = [before: Fields, after: Fields];
 
-const sameItem = (a: Fields, b: Fields) => differing(a, b).length === 0;
-const sameKind = (a: Fields, b: Fields) => a.type === b.type && a.shape === b.shape;
-
 /**
- * 並び順に意味の無い物・部品を、同じもの・同じ種類・残りの順に組にする。
+ * 並び順に意味の無い物・部品を、違う項目の少ないものから順に組にする（同じなら位置の近いもの）。
  * 位置ごとに比べると、途中の 1 つを入れ替えただけで、後ろの全部が変わったことになる
  */
 function pairUp(before: Fields[], after: Fields[]): Pair[] {
+  const candidates = before.flatMap((from, i) =>
+    after.map((to, j) => ({ i, j, from, to, differences: differing(from, to).length })),
+  );
+  candidates.sort(
+    (a, b) => a.differences - b.differences || Math.abs(a.i - a.j) - Math.abs(b.i - b.j),
+  );
   const pairs: Pair[] = [];
-  let from = before;
-  const to = [...after];
-  for (const matches of [sameItem, sameKind, () => true]) {
-    from = from.filter((item) => {
-      const index = to.findIndex((other) => matches(item, other));
-      if (index < 0) return true;
-      pairs.push([item, ...to.splice(index, 1)] as Pair);
-      return false;
-    });
+  const paired = { before: new Set<number>(), after: new Set<number>() };
+  for (const { i, j, from, to } of candidates) {
+    if (paired.before.has(i) || paired.after.has(j)) continue;
+    paired.before.add(i);
+    paired.after.add(j);
+    pairs.push([from, to]);
   }
   return pairs;
 }
@@ -196,7 +195,7 @@ function itemChanges(
   ordered: boolean,
 ): string[] {
   if (before.length !== after.length) {
-    const changed = pairUp(before, after).filter(([a, b]) => !sameItem(a, b)).length;
+    const changed = pairUp(before, after).filter(([a, b]) => differing(a, b).length > 0).length;
     return [
       `${noun}の数（${before.length} 個 → ${after.length} 個）`,
       ...(changed > 0 ? [`ほかの${noun}の設定（${changed} 個）`] : []),

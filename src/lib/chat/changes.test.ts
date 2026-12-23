@@ -152,13 +152,51 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(base, after)).toEqual(['物の数（4 個 → 5 個）', '並べ方']);
   });
 
-  it('太陽・月・虹を出さず、海の光も無いときの方角は数えない', () => {
-    const none = { celestial: 'none', celestialAzimuth: 0 };
-    const turned = { ...none, celestialAzimuth: 90 };
-    expect(changeSummary(sky(none), sky(turned))).toEqual([]);
+  it('太陽・月・虹を出さないときの方角は数えない（海にも光は映らない）', () => {
+    for (const water of [undefined, DEFAULT_SEA]) {
+      const none = { celestial: 'none', celestialAzimuth: 0, water };
+      expect(changeSummary(sky(none), sky({ ...none, celestialAzimuth: 90 }))).toEqual([]);
+    }
+  });
+
+  it('1 つの形を別の物と同じ形に変え、その別の物も変えても、違う物どうしを比べない', () => {
+    const box = { shape: 'box' as const, color: '#FF0000', label: 'A', azimuth: 0, distance: 3 };
+    const star = { shape: 'star' as const, color: '#FFFF00', label: 'B', azimuth: 90, distance: 3 };
+    const before: Ar360Config = { ...base, layout: { type: 'manual' }, objects: [box, star] };
+    const after: Ar360Config = {
+      ...before,
+      objects: [
+        { ...box, shape: 'star' },
+        { ...star, color: '#0000FF' },
+      ],
+    };
+    expect(changeSummary(before, after)).toEqual(['物の形（1 個）', '物の色（1 個）']);
+  });
+
+  it('違いの数が同じ相手が 2 つあれば、同じ位置のものと比べる', () => {
+    const at = (label: string, height: number) => ({
+      shape: 'box' as const,
+      color: '#FF0000',
+      label,
+      azimuth: 0,
+      distance: 3,
+      height,
+    });
+    const manual = (...list: Ar360Config['objects']): Ar360Config => ({
+      ...base,
+      layout: { type: 'manual' },
+      objects: list,
+    });
+    // 位置どうしなら色だけの違い 2 つずつ。入れ違いに組むとラベルや場所も違って見える
     expect(
-      changeSummary(sky({ ...none, water: DEFAULT_SEA }), sky({ ...turned, water: DEFAULT_SEA })),
-    ).toEqual(['太陽・月・虹']);
+      changeSummary(
+        manual(at('A', 0), at('B', 1)),
+        manual({ ...at('A', 0), color: '#000001' }, { ...at('B', 1), color: '#000002' }),
+      ),
+    ).toEqual(['物の色（2 個）']);
+    expect(changeSummary(manual(at('A', 0), at('B', 0)), manual(at('C', 0), at('D', 0)))).toEqual([
+      '物のラベル（2 個）',
+    ]);
   });
 
   it('使われない方角・距離（個別に指定でないとき）は数えない', () => {
