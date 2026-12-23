@@ -61,6 +61,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | EditorOverlay  | `src/components/EditorOverlay/` | LP・3D の編集画面。上の段の右に「元に戻す」「やり直す」「閉じる」（`secondary`）と「確定」（`primary`）を並べる（`docs/specs/editor-undo.md`） |
 | PalettePicker  | `src/components/PalettePicker/` | 3D の編集画面の「配色」。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
+| LpThemePicker  | `src/components/LpThemePicker/` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける（`docs/specs/editor-lp-theme.md`） |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード・「URL をコピー」（押すと 2 秒「コピーしました」） |
 | PrintQr        | `src/components/PrintQr/`     | プレビューの下の「印刷用の QR コードを作る」。開閉する欄に URL の入力・QR コード・PNG と SVG の保存 |
 | VersionHistory | `src/components/VersionHistory/` | プレビューの下の「前の内容に戻す」。開閉する欄に、書き出した版の一覧と「戻す」（枠線のボタン）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |
