@@ -1100,6 +1100,12 @@ describe('prompt の LP と画像', () => {
     );
     expect(SYSTEM_PROMPT).not.toContain('保存も送信もしない');
     expect(SYSTEM_PROMPT).toContain(
+      '店頭・イベント・キャンペーンなど、初めての人が開いて迷いやすい場面で、開始ボタンの後に置く提案をしてよい',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '「アプリは要らず、スマホのブラウザで体験できる」は、聞かずに提案してよい',
+    );
+    expect(SYSTEM_PROMPT).toContain(
       'LP に画像・ロゴ・LP の背景の画像を使うときは、ask_user を image: true・purpose: "lp" で呼んで画像のアップロードのカードを出す',
     );
   });

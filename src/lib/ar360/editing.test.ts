@@ -975,6 +975,13 @@ describe('setBlockText / setBlockItems', () => {
     expect(setBlockItems(withList, 0, ['x'])).toBe(withList);
     expect(setBlockItems(withList, 9, ['x'])).toBe(withList);
   });
+
+  it('よくある質問は、キャンバスからの書き換えの知らせでは変わらない（lp-faq.md の R4）', () => {
+    const faq = { type: 'faq' as const, questions: [{ question: '有料？', answer: '無料です' }] };
+    const base: Ar360Config = { ...config, lp: { ...config.lp, blocks: [faq] } };
+    expect(setBlockText(base, 0, 'x')).toBe(base);
+    expect(setBlockItems(base, 0, ['x'])).toBe(base);
+  });
 });
 
 describe('duplicateObject（editor-duplicate.md の R2）', () => {

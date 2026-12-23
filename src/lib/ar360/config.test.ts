@@ -1511,6 +1511,7 @@ describe('LP のよくある質問（lp-faq.md の R1）', () => {
     [[pair(), pair('質問', '')], 'questions.1.answer: 1 文字以上にしてください'],
     [[pair('質問', 'あ'.repeat(201))], 'questions.0.answer: 200 文字以下にしてください'],
     [undefined, 'questions: 必須です'],
+    [[{ ...pair(), url: 'x' }], "questions.0: Unrecognized key(s) in object: 'url'"],
   ])('%j は断る', (questions, error) => {
     expect(parseAr360Config(withFaq(questions))).toEqual({
       ok: false,
