@@ -1148,10 +1148,9 @@ export function startAr360(THREE, config) {
       const { index } = o.mesh.userData;
       indexOf.set(o.mesh, index);
       // はずれのあるゲームでは、読んで選んだラベルを押しても、その物を押したことにする（奥に隠れた物の答えにしない）。
-      // 押した後に付く ✓・× だけのラベルは、見えていた奥の物を押せなくするので入れない
-      // 名前の無い物の「？」は、押す前だけ入れる
-      const named = o.labelText || (hidden && !o.found && !o.missed);
-      if (tapOnly && !editor && named) indexOf.set(o.label, index);
+      // 押した後に付く ✓・× だけのラベルは、見えていた奥の物を押せなくするので入れない。始めから「？」が出ていた物は、
+      // 押した後も入れたままにする（外すと、続けて押した 2 回目が奥の物の答えになる）
+      if (tapOnly && !editor && o.coveredText) indexOf.set(o.label, index);
     }
     const touchable = [...indexOf.keys()];
     const cast = () =>
