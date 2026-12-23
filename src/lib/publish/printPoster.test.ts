@@ -65,35 +65,35 @@ describe('splitWords', () => {
     expect(words.length).toBeGreaterThan(2);
   });
 
-  it('カタカナの 1 語と、助詞・語尾の前では分けない', () => {
+  it('「スマ」「ホ」に分かれる語と、助詞・語尾の前では分けない', () => {
     const words = splitWords('スマホのブラウザで AR を体験できます');
     expect(words.join('')).toBe('スマホのブラウザで AR を体験できます');
-    expect(words).toContain('体験できます');
+    expect(words).toContain('できます');
     expect(words[0]).toMatch(/^スマホの/);
   });
 
-  it('つなぎすぎて、長いカタカナやひらがなの文が折れなくならない', () => {
-    for (const text of [
-      'デジタルスタンプラリースペシャルキャンペーン',
-      'みんなでさがそうまちのたからもの',
-    ]) {
-      const words = splitWords(text);
-      expect(words.join('')).toBe(text);
-      for (const word of words) expect(word.length).toBeLessThanOrEqual(8);
-      const { size, lines } = fitText(
-        text,
-        { width: 2080, height: 800, max: 260, min: 120 },
-        square,
-      );
-      expect(size).toBeGreaterThanOrEqual(200);
-      // 語の切れ目で折れている（行をつなぐと、どの行の終わりも語の終わり）
-      const ends = words.map((_, i) => words.slice(0, i + 1).join('').length);
-      let length = 0;
-      for (const line of lines) {
-        length += line.length;
-        expect(ends).toContain(length);
-      }
-    }
+  it.each([
+    ['デジタルスタンプラリースペシャルキャンペーン', 200],
+    ['みんなでさがそうまちのたからもの', 200],
+    ['春のミュージアムスマホガイド', 260],
+    ['夏のキャンペーンスマホ参加', 260],
+    ['遊園地へようこそこの夏の宝探し', 260],
+  ])('「%s」は、語の切れ目で折って大きく描く', (text, least) => {
+    const words = splitWords(text);
+    expect(words.join('')).toBe(text);
+    const { size, lines } = fitText(text, { width: 2080, height: 800, max: 260, min: 120 }, square);
+    expect(size).toBeGreaterThanOrEqual(least);
+    expect(lines.length).toBeGreaterThan(1);
+    // どの行の終わりも、語の終わり
+    const ends = words.map((_, i) => words.slice(0, i + 1).join('').length);
+    lines.forEach((_, i) => {
+      expect(ends).toContain(lines.slice(0, i + 1).join('').length);
+    });
+  });
+
+  it('次の語に付く「この」「お」は、前の語につながない', () => {
+    expect(splitWords('ようこそこの夏').some((word) => /.この$/.test(word))).toBe(false);
+    expect(splitWords('動物園の人気者がお出迎え').some((word) => word.endsWith('お'))).toBe(false);
   });
 
   it('文の切れ目の後は、短いひらがなでも分ける', () => {
