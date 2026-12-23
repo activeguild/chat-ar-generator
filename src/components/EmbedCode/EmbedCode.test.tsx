@@ -32,6 +32,11 @@ describe('EmbedCode', () => {
         'ZIP の中身を置いた先の URL を入れてください。自分のサイトのページの中に AR を出すコードを作ります',
       ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '開くと別の URL に変わるとき（www の付いた URL への転送・短縮 URL など）は、変わった後の URL を入れてください。変わる前の URL では、カメラとセンサーを使えません',
+      ),
+    ).toBeInTheDocument();
     const height = screen.getByRole('combobox', { name: '高さ' });
     expect(height).toHaveDisplayValue('ふつう（520 px）');
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
@@ -88,6 +93,10 @@ describe('EmbedCode', () => {
       'https://user@example.com/',
       'URL からユーザー名とパスワードを外してください。サイトを見た人に見えてしまいます',
     ],
+    [
+      'http://user@example.com/',
+      'URL からユーザー名とパスワードを外してください。サイトを見た人に見えてしまいます',
+    ],
   ])('使えない URL「%s」は理由を出して作らず、直すと消える', async (text, message) => {
     const { user, input } = await open();
     await user.type(input, `${text}{Enter}`);
@@ -107,6 +116,19 @@ describe('EmbedCode', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '同じネットワークの中でしか開けない URL のようです。お客さんのスマホで開けるか確かめてください',
     );
+  });
+
+  it('高さを変えると、誤りも注意も消す', async () => {
+    const { user, input } = await open();
+    const height = screen.getByRole('combobox', { name: '高さ' });
+    await user.type(input, '{Enter}');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await user.selectOptions(height, '大きめ（680 px）');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.type(input, 'https://my-pc/{Enter}');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await user.selectOptions(height, '小さめ（400 px）');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('コピーすると 2 秒間「コピーしました」になる', async () => {
@@ -139,6 +161,11 @@ describe('EmbedCode', () => {
     expect(log).toHaveBeenCalledWith(failure);
     const area = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '埋め込むコード' });
     act(() => area.focus());
-    expect([area.selectionStart, area.selectionEnd]).toEqual([0, area.value.length]);
+    const selected = () => [area.selectionStart, area.selectionEnd];
+    expect(selected()).toEqual([0, area.value.length]);
+    // フォーカスがあるままもう一度押したとき
+    area.setSelectionRange(3, 3);
+    fireEvent.click(area);
+    expect(selected()).toEqual([0, area.value.length]);
   });
 });

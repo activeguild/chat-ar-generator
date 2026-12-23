@@ -26,6 +26,18 @@ describe('useCopy', () => {
     expect(result.current.copyState).toBe('idle');
   });
 
+  it('出ている間にもう一度コピーしたら、そこから 2 秒出す', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    const { result } = renderHook(() => useCopy());
+    await act(() => result.current.copy('abc'));
+    act(() => vi.advanceTimersByTime(1500));
+    await act(() => result.current.copy('abc'));
+    act(() => vi.advanceTimersByTime(1999));
+    expect(result.current.copyState).toBe('copied');
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.copyState).toBe('idle');
+  });
+
   it('クリップボードの無いブラウザ・断られたときは failed になり、残る', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('navigator', {});

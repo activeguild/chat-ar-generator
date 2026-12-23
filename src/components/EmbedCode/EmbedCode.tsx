@@ -43,6 +43,10 @@ export function EmbedCode({ title }: Props) {
           ZIP の中身を置いた先の URL を入れてください。自分のサイトのページの中に AR
           を出すコードを作ります
         </p>
+        <p className={styles.note}>
+          開くと別の URL に変わるとき（www の付いた URL への転送・短縮 URL など）は、変わった後の
+          URL を入れてください。変わる前の URL では、カメラとセンサーを使えません
+        </p>
         <label className={styles.label} htmlFor={inputId}>
           置いた先の URL
         </label>
@@ -114,7 +118,9 @@ function Result({ code, localOnly }: { code: string; localOnly: boolean }) {
         readOnly
         rows={5}
         value={code}
-        onFocus={(event) => event.target.select()}
+        onFocus={(event) => event.currentTarget.select()}
+        // フォーカスがあるまま押すと、ブラウザが選択を外す
+        onClick={(event) => event.currentTarget.select()}
       />
       <button type="button" className={styles.copy} onClick={() => void copy(code)}>
         {copyState === 'copied' ? 'コピーしました' : 'コードをコピー'}

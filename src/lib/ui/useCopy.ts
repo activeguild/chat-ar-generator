@@ -11,20 +11,21 @@ async function writeClipboard(text: string) {
 
 /** 文字をコピーし、できたか・できなかったかをボタンと案内に出すための状態を持つ */
 export function useCopy() {
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  // 続けてコピーしたときに 2 秒を数え直せるよう、毎回新しい値にする
+  const [last, setLast] = useState<{ state: 'idle' | 'copied' | 'failed' }>({ state: 'idle' });
   useEffect(() => {
-    if (copyState !== 'copied') return;
-    const timer = setTimeout(() => setCopyState('idle'), COPIED_MS);
+    if (last.state !== 'copied') return;
+    const timer = setTimeout(() => setLast({ state: 'idle' }), COPIED_MS);
     return () => clearTimeout(timer);
-  }, [copyState]);
+  }, [last]);
   const copy = async (text: string) => {
     try {
       await writeClipboard(text);
-      setCopyState('copied');
+      setLast({ state: 'copied' });
     } catch (error) {
       console.error(error);
-      setCopyState('failed');
+      setLast({ state: 'failed' });
     }
   };
-  return { copyState, copy };
+  return { copyState: last.state, copy };
 }
