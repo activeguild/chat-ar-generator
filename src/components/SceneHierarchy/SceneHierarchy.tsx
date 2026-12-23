@@ -82,7 +82,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
     onChange(reorderObject(config, from, to));
     onSelect({ kind: 'object', index: to });
   };
-  const dragRow = useDragOrder(objects.length, move);
+  const drag = useDragOrder(objects.length, move);
   return (
     <nav className={styles.hierarchy} aria-label="一覧">
       <div className={styles.heading}>
@@ -146,14 +146,14 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           ? '置いた場所は変わりません'
           : '並べ方に沿って、置く場所も変わります'}
       </p>
-      <ul className={styles.list}>
+      <ul className={styles.list} {...drag.list}>
         {objects.map((o, i) => (
           <li
             // オブジェクトに ID は無く、選択も番号で持つ
             // biome-ignore lint/suspicious/noArrayIndexKey: オブジェクトに ID が無いため
             key={i}
             className={styles.object}
-            {...dragRow(i)}
+            {...drag.row(i)}
           >
             <span className={styles.grip} aria-hidden="true">
               ⋮⋮

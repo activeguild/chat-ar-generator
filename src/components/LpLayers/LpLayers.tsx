@@ -97,7 +97,7 @@ export function LpLayers({
     onChange(moveBlock(config, from, to));
     onSelect(to);
   };
-  const dragRow = useDragOrder(blocks.length, move);
+  const drag = useDragOrder(blocks.length, move);
 
   const duplicate = (index: number) => {
     onChange(duplicateBlock(config, index));
@@ -131,14 +131,14 @@ export function LpLayers({
           ⧉
         </button>
       </div>
-      <ol className={styles.blocks}>
+      <ol className={styles.blocks} {...drag.list}>
         {blocks.map((block, i) => (
           <li
             // 部品は並べ替えるが ID を持たない。選択は番号で持つので、番号を key にする
             // biome-ignore lint/suspicious/noArrayIndexKey: 部品に ID が無いため
             key={i}
             className={styles.block}
-            {...dragRow(i)}
+            {...drag.row(i)}
           >
             <span className={styles.grip} aria-hidden="true">
               ⋮⋮

@@ -1,6 +1,9 @@
 import { type DragEvent, useState } from 'react';
 
-/** 一覧の行をドラッグして並べ替える。返す関数で行ごとの props を作り、落としたら move(元の番号, 先の番号) を呼ぶ */
+/**
+ * 一覧の行をドラッグして並べ替える。一覧（ul・ol）に list、行（li）に row(番号) の props を渡す。
+ * 落としたら move(元の番号, 先の番号) を呼ぶ
+ */
 export function useDragOrder(count: number, move: (from: number, to: number) => void) {
   // ドラッグ中の行の番号と、落とす先（その番号の行の前。行の数なら末尾）
   const [dragging, setDragging] = useState<number | null>(null);
@@ -24,7 +27,17 @@ export function useDragOrder(count: number, move: (from: number, to: number) => 
     return undefined;
   };
 
-  return (i: number) => ({
+  // 行と行のすき間で離しても落とせるよう、落とすのは行でなく一覧で受ける
+  const list = {
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (dragging !== null) e.preventDefault();
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      e.preventDefault();
+      drop();
+    },
+  };
+  const row = (i: number) => ({
     'data-drop': dropMark(i),
     draggable: true,
     onDragStart: (e: DragEvent<HTMLElement>) => {
@@ -35,14 +48,10 @@ export function useDragOrder(count: number, move: (from: number, to: number) => 
     },
     onDragOver: (e: DragEvent<HTMLElement>) => {
       if (dragging === null) return;
-      e.preventDefault();
       const box = e.currentTarget.getBoundingClientRect();
       setDropAt(e.clientY < box.top + box.height / 2 ? i : i + 1);
     },
-    onDrop: (e: DragEvent<HTMLElement>) => {
-      e.preventDefault();
-      drop();
-    },
     onDragEnd: end,
   });
+  return { list, row };
 }

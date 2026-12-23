@@ -17,14 +17,16 @@ const event = (clientY = 0) => {
 function setup(count = 3) {
   const move = vi.fn();
   const { result } = renderHook(() => useDragOrder(count, move));
-  const row = (i: number) => result.current(i);
+  const row = (i: number) => result.current.row(i);
+  const list = () => result.current.list;
   return {
     move,
     row,
+    list,
     marks: () => Array.from({ length: count }, (_, i) => row(i)['data-drop']),
     start: (i: number) => act(() => row(i).onDragStart(event().sent)),
     over: (i: number, y: number) => act(() => row(i).onDragOver(event(y).sent)),
-    drop: (i: number) => act(() => row(i).onDrop(event().sent)),
+    drop: () => act(() => list().onDrop(event().sent)),
     end: (i: number) => act(() => row(i).onDragEnd()),
   };
 }
@@ -54,12 +56,12 @@ describe('useDragOrder（editor-object-order.md の R2）', () => {
     const { start, over, drop, marks, move } = setup();
     start(0);
     over(2, 130);
-    drop(2);
+    drop();
     expect(move).toHaveBeenLastCalledWith(0, 2);
     expect(marks()).toEqual([undefined, undefined, undefined]);
     start(2);
     over(0, 110);
-    drop(0);
+    drop();
     expect(move).toHaveBeenLastCalledWith(2, 0);
     expect(move).toHaveBeenCalledTimes(2);
   });
@@ -68,31 +70,33 @@ describe('useDragOrder（editor-object-order.md の R2）', () => {
     const { start, over, drop, marks, move } = setup();
     start(1);
     over(1, 110);
-    drop(1);
+    drop();
     start(1);
     over(1, 130);
-    drop(1);
+    drop();
     expect(move).not.toHaveBeenCalled();
     expect(marks()).toEqual([undefined, undefined, undefined]);
   });
 
   it('ドラッグ中だけ落とせるようにする。やめた後・始める前・落とす先が決まる前は何もしない', () => {
-    const { row, start, over, drop, end, marks, move } = setup();
+    const { list, start, over, drop, end, marks, move } = setup();
     const idle = event(110);
-    act(() => row(1).onDragOver(idle.sent));
+    act(() => list().onDragOver(idle.sent));
+    over(1, 110);
     expect(idle.made.preventDefault).not.toHaveBeenCalled();
     expect(marks()).toEqual([undefined, undefined, undefined]);
-    drop(1);
+    drop();
     start(0);
-    drop(1);
+    drop();
     start(0);
     const dragging = event(130);
-    act(() => row(2).onDragOver(dragging.sent));
+    over(2, 130);
+    act(() => list().onDragOver(dragging.sent));
     expect(dragging.made.preventDefault).toHaveBeenCalled();
     end(0);
     expect(marks()).toEqual([undefined, undefined, undefined]);
     over(2, 130);
-    drop(2);
+    drop();
     expect(move).not.toHaveBeenCalled();
   });
 });

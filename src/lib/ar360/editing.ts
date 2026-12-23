@@ -131,9 +131,9 @@ export function removeObject(config: Ar360Config, index: number): Ar360Config {
  * 型の並べ方では新しい順番で並び直し、「個別に指定」では置いた場所のまま番号だけが変わる
  */
 export function reorderObject(config: Ar360Config, from: number, to: number): Ar360Config {
-  const objects = [...config.objects];
-  const [moved] = objects.splice(from, 1);
-  if (moved === undefined || to < 0 || to > objects.length) return config;
+  const moved = config.objects[from];
+  if (moved === undefined || to < 0 || to >= config.objects.length) return config;
+  const objects = config.objects.filter((_, i) => i !== from);
   objects.splice(to, 0, moved);
   return { ...config, objects };
 }

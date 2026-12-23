@@ -907,11 +907,27 @@ describe('reorderObject（editor-object-order.md の R1・R3・R4）', () => {
     ]);
   });
 
+  it('型の並べ方では 2 つの場所が入れ替わり、距離と決めた高さは変わらない。個別に指定なら場所は動かない', () => {
+    const places = (c: Ar360Config) =>
+      new Map(placeObjects(c.objects, c.layout).map((place, i) => [labels(c)[i], place]));
+    const ring: Ar360Config = { ...config, layout: { type: 'ring', distance: 6 }, objects: four };
+    const [before, after] = [places(ring), places(reorderObject(ring, 0, 1))];
+    expect(before.get('A')).toMatchObject({ azimuth: 0, distance: 6, height: 0 });
+    expect(before.get('B')).toMatchObject({ azimuth: 90, distance: 6, height: 1 });
+    expect(after.get('A')).toMatchObject({ azimuth: 90, distance: 6, height: 0 });
+    expect(after.get('B')).toMatchObject({ azimuth: 0, distance: 6, height: 1 });
+    expect(after.get('C')).toEqual(before.get('C'));
+    expect(after.get('D')).toEqual(before.get('D'));
+    const manual = toManual(ring);
+    expect(places(reorderObject(manual, 0, 3))).toEqual(places(manual));
+  });
+
   it('範囲の外から・範囲の外へは動かさない', () => {
     const before: Ar360Config = { ...config, objects: four };
     expect(reorderObject(before, 0, -1)).toBe(before);
     expect(reorderObject(before, 3, 4)).toBe(before);
     expect(reorderObject(before, 4, 0)).toBe(before);
+    expect(reorderObject(before, -1, 0)).toBe(before);
     expect(labels(reorderObject(before, 0, 3))).toEqual(['B', 'C', 'D', 'A']);
   });
 });
