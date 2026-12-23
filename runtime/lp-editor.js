@@ -118,7 +118,11 @@ export function startLpEditor(editor) {
       { capture: true, passive: true },
     );
   }
-  window.addEventListener('resize', placeGrip);
+  // ページの大きさが変わるのは「スマホ」「PC」を切り替えたときだけ。並びが変わって見失うので、触った後でも出し直す
+  window.addEventListener('resize', () => {
+    reveal();
+    placeGrip();
+  });
   window.addEventListener('scroll', placeGrip, true);
   part.addEventListener('input', placeGrip);
   const line = document.createElement('div');
