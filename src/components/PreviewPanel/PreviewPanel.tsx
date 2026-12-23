@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ShareInfo } from '../../lib/projects/requests';
+import type { PosterStyle } from '../../lib/publish/printPoster';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { PrintQr } from '../PrintQr/PrintQr';
 import styles from './PreviewPanel.module.scss';
@@ -11,6 +12,8 @@ type Props = {
   /** 書き出した回数。0 ならまだページが無い。変わるとプレビューを読み直す */
   version: number;
   share: ShareInfo | null;
+  /** 印刷用のポスターの見た目。渡さなければポスターを作る欄を出さない */
+  poster?: PosterStyle;
   /** 鉛筆のボタンで編集画面を開く。渡さなければ鉛筆を出さない */
   onEdit?: (target: EditTarget) => void;
   /** 鉛筆を押せない（返答待ち・続けられないプロジェクト） */
@@ -41,7 +44,14 @@ function releaseUrl(saved: { current: string | null }) {
   saved.current = null;
 }
 
-export function PreviewPanel({ projectId, version, share, onEdit, editDisabled = false }: Props) {
+export function PreviewPanel({
+  projectId,
+  version,
+  share,
+  poster,
+  onEdit,
+  editDisabled = false,
+}: Props) {
   const [view, setView] = useState<View>('both');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -176,7 +186,7 @@ export function PreviewPanel({ projectId, version, share, onEdit, editDisabled =
           )}
         </div>
       )}
-      {version > 0 && <PrintQr projectId={projectId} />}
+      {version > 0 && <PrintQr projectId={projectId} poster={poster} />}
       {version > 0 && share?.status === 'starting' && (
         <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
       )}
