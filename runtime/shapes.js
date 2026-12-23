@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるまを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -616,8 +616,126 @@ export function darumaGeometry(T, height, bottom) {
   return body;
 }
 
+// ケーキの寸法。高さ 1・底 -0.5 で作り、後で伸び縮みさせる
+const CAKE_BOTTOM = -0.5;
+const CAKE_TOP = 0.5;
+const PLATE_TOP = -0.465;
+// 段（下から）。r は半径、drips は縁から垂れるクリームの数、pearls は根元に並ぶクリームの粒の数
+const CAKE_TIERS = [
+  { r: 0.44, bottom: PLATE_TOP, top: -0.14, drips: 16, pearls: 30 },
+  { r: 0.27, bottom: -0.14, top: 0.13, drips: 10, pearls: 20 },
+];
+const ICING = 0.025; // クリームの厚み
+const DRIP_RADIUS = 0.034;
+const PEARL_RADIUS = 0.03;
+const BERRIES = 8;
+const BERRY = { ring: 0.375, radius: 0.052 };
+const CANDLES = 5;
+const CANDLE = { ring: 0.15, radius: 0.018, top: 0.37 };
+// 白いクリーム。体が白・黄など明るいときはチョコレート
+const ICING_COLORS = [0xffffff, 0x5a2e1a];
+const BERRY_COLORS = [0xd7263d];
+const FLAME_COLORS = [0xffc83d];
+
+/** 縦の軸の周りに count 個、中心から ring の所へ等間隔に並べる。turn は並びをずらす量（1 で 1 個ぶん） */
+function ringOf(count, ring, make, turn = 0) {
+  return Array.from({ length: count }, (_, i) =>
+    make(i)
+      .translate(0, 0, ring)
+      .rotateY(((i + turn) * Math.PI * 2) / count),
+  );
+}
+
+/** 段の上に載るクリーム（丸みのあるふたと、縁から垂れるしずく）と、根元に並ぶ粒 */
+function icingParts(T, { r, bottom, top, drips, pearls }) {
+  const lid = new T.LatheGeometry(
+    [
+      new T.Vector2(r - 0.01, top - ICING),
+      new T.Vector2(r + ICING * 0.8, top - ICING),
+      new T.Vector2(r + ICING, top - ICING * 0.4),
+      new T.Vector2(r + ICING * 0.7, top + ICING * 0.5),
+      new T.Vector2(r, top + ICING),
+      new T.Vector2(0, top + ICING),
+    ],
+    48,
+  );
+  const drip = (i) => {
+    // 長さをそろえないと、垂れたクリームに見える
+    const length = [0.07, 0.12, 0.05, 0.1][i % 4];
+    return new T.CapsuleGeometry(DRIP_RADIUS, length, 3, 10).translate(0, top - length / 2, 0);
+  };
+  const pearl = () =>
+    new T.SphereGeometry(PEARL_RADIUS, 8, 6).translate(0, bottom + PEARL_RADIUS * 0.8, 0);
+  return [lid, ...ringOf(drips, r - 0.008, drip), ...ringOf(pearls, r + 0.01, pearl)];
+}
+
+/** いちご。先のとがった方を上にする */
+function berryGeometry(T, bottom) {
+  const { radius } = BERRY;
+  const outline = new T.CubicBezierCurve(
+    new T.Vector2(0, 0),
+    new T.Vector2(radius * 1.5, 0),
+    new T.Vector2(radius * 1.1, radius * 1.5),
+    new T.Vector2(0, radius * 2.2),
+  );
+  return new T.LatheGeometry(outline.getPoints(8), 12).translate(0, bottom, 0);
+}
+
+/** ろうそくの火。下が丸く、上がとがったしずくの形 */
+function flameGeometry(T) {
+  const outline = new T.CubicBezierCurve(
+    new T.Vector2(0, CANDLE.top),
+    new T.Vector2(0.06, CANDLE.top),
+    new T.Vector2(0.03, CANDLE.top + 0.07),
+    new T.Vector2(0, CAKE_TOP),
+  );
+  return new T.LatheGeometry(outline.getPoints(8), 10);
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様）を足し、足した mesh の一覧を返す。
+ * ろうそくといちごの付いた 2 段のケーキ（docs/specs/cake-shape.md）。返すのは生地とろうそくで、クリームと皿・いちご・火は
+ * userData.trims に入れ、addAccents が足す。火の先から皿の底までの全体の高さを height、皿の底を y = bottom にする
+ */
+export function cakeGeometry(T, height, bottom) {
+  const [lower, upper] = CAKE_TIERS;
+  const cylinder = (r, from, to, sides) =>
+    new T.CylinderGeometry(r, r, to - from, sides).translate(0, (from + to) / 2, 0);
+  const cake = mergeGeometries(T, [
+    ...CAKE_TIERS.map((t) => cylinder(t.r, t.bottom, t.top, 48)),
+    ...ringOf(CANDLES, CANDLE.ring, () =>
+      cylinder(CANDLE.radius, upper.top, CANDLE.top + 0.01, 12),
+    ),
+  ]);
+  const icing = mergeGeometries(T, [
+    new T.CylinderGeometry(0.5, 0.46, PLATE_TOP - CAKE_BOTTOM, 48).translate(
+      0,
+      (PLATE_TOP + CAKE_BOTTOM) / 2,
+      0,
+    ),
+    ...CAKE_TIERS.flatMap((t) => icingParts(T, t)),
+  ]);
+  const berries = mergeGeometries(
+    T,
+    ringOf(BERRIES, BERRY.ring, () => berryGeometry(T, lower.top + ICING * 0.8), 0.5),
+  );
+  const flames = mergeGeometries(
+    T,
+    ringOf(CANDLES, CANDLE.ring, () => flameGeometry(T)),
+  );
+  const k = height / (CAKE_TOP - CAKE_BOTTOM);
+  for (const geometry of [cake, icing, berries, flames]) {
+    geometry.scale(k, k, k).translate(0, bottom - CAKE_BOTTOM * k, 0);
+  }
+  cake.userData.trims = [
+    { geometry: icing, colors: ICING_COLORS },
+    { geometry: berries, colors: BERRY_COLORS },
+    { geometry: flames, colors: FLAME_COLORS },
+  ];
+  return cake;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccents(T, mesh, hex) {
@@ -700,7 +818,7 @@ export function faceViewer(shape, holder) {
 }
 
 // 上下のある形。横の軸でも回すと逆さになる
-const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree', 'daruma'];
+const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree', 'daruma', 'cake'];
 
 /**
  * 360 度の自転を dt 秒ぶん進める。boost は見つけたときに足す速さ（ラジアン/秒）。
