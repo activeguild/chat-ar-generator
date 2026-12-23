@@ -27,6 +27,7 @@ export function loadGuard(files: string[]): string {
   var folder = page.replace(/[^/]*$/, '');
   var failed = false;
   var stopped = false;
+  var old = !('noModule' in document.createElement('script'));
   var box = null;
   var timer;
   var observer;
@@ -99,15 +100,20 @@ export function loadGuard(files: string[]): string {
     box.className = 'load-trouble load-trouble-bare';
     for (var i = 0; i < missing.length; i++) missing[i].parentNode.removeChild(missing[i]);
   }
+  // 空・文の切れ目で途切れたファイルは、読む名前が無いという例外になる。読んだ側から出るので、このページの例外や、
+  // 場所の分からない例外として届くことがある。Safari の文（binding name）には、ファイルの名前が入らない
+  function lacksName(event) {
+    var from = strip(event.filename);
+    if (from !== page && from !== '') return false;
+    var named = /module ['"]([^'"]*)['"].* export named/.exec(event.message);
+    if (named) return files.indexOf(strip(named[1]).replace(/^.*[/]/, '')) >= 0;
+    return /(import|export)(ing|ed) binding name/i.test(event.message);
+  }
   // 通信の失敗は読み込む要素に、書き方が読めない・途中で止まった例外は window に届く
   function onError(event) {
     var target = event.target;
     if (target === window) {
-      // 空・文の切れ目で途切れたファイルは、読む名前が無いという例外になる（文はブラウザごとに違う）。
-      // 読んだ側から出るので、このページの例外や、場所の分からない例外として届くことがある
-      var name = strip(event.filename);
-      var missing = (name === page || name === '') && /export named|importing binding name/i.test(event.message);
-      if (missing || isOurs(event.filename)) fail();
+      if (isOurs(event.filename) || lacksName(event)) fail();
     } else if (target.tagName === 'SCRIPT' && target.type === 'module' && !target.src) {
       fail();
     } else if (target.tagName === 'LINK' && target.rel === 'stylesheet' && isOurs(target.href)) {
@@ -121,11 +127,17 @@ export function loadGuard(files: string[]): string {
     // CSS が届いたことは、要素の変化としては知らされない
     check();
     if (stopped) return;
-    if (missingStyles().length > 0) return fail();
+    if (old || missingStyles().length > 0) return fail();
     show('status', '読み込みに時間がかかっています。このままお待ちください。進まないときは、電波の良い場所で開き直してください');
   }, ${SLOW_MS});
   // CSS を待ってから出す（返ってこなければ上のタイマーが出す）。すぐに出すと、届く途中の CSS を無いものと数える
-  if (!('noModule' in document.createElement('script'))) window.addEventListener('load', function () { fail(); });
+  function refuseOld() {
+    if (missingStyles().length === 0) fail();
+  }
+  if (old) {
+    document.addEventListener('DOMContentLoaded', refuseOld);
+    document.addEventListener('load', refuseOld, true);
+  }
 })();
 </script>
 `;

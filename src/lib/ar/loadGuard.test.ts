@@ -96,10 +96,18 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     // DOMContentLoaded は CSS を待たないので、届く途中の CSS を無いものと数えない
     document.dispatchEvent(new Event('DOMContentLoaded'));
     expect(boxes()).toHaveLength(0);
+    // 画像などを待たず、CSS が届いたところで出す
     cssArrives(true);
-    window.dispatchEvent(new Event('load'));
+    links()[0]?.dispatchEvent(new Event('load'));
     expect(shown()).toEqual([FAILED]);
     expect(boxes()[0]?.className).toBe('load-trouble');
+  });
+
+  it('ES モジュールを知らないブラウザでは、「お待ちください」を出さない（R1）', () => {
+    Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
+    open();
+    vi.advanceTimersByTime(8000);
+    expect(shown()).toEqual([FAILED]);
   });
 
   it('画像やほかの script の失敗では出さない（R1）', () => {
@@ -195,6 +203,7 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     [editConfig, "The requested module './ar360.js' does not provide an export named 'startAr360'"],
     [itConfig, "Importing binding name 'startImageTracking' is not found."],
     [editConfig, "SyntaxError: Importing binding name 'createShape' is not found.", ''],
+    [editConfig, "SyntaxError: Indirectly exported binding name 'Mesh' is not found.", ''],
   ])(
     'プログラムが空・文の切れ目で途切れて、読む名前が無いときも出す（R1）',
     (config, message, from = 'http://localhost:3000/?shop=2') => {
@@ -205,6 +214,15 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
       window.history.replaceState(null, '', '/');
     },
   );
+
+  it('置いた先のサイトが足した module の読む名前が無くても、出さない（R1）', () => {
+    open();
+    programError(
+      'http://localhost:3000/',
+      "The requested module 'https://example.com/tag.js' does not provide an export named 'track'",
+    );
+    expect(boxes()).toHaveLength(0);
+  });
 
   it('置いた先のサイトが足した CSS や module が読めなくても、出さない（R1）', async () => {
     open();
