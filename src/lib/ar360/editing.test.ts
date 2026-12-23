@@ -589,6 +589,13 @@ describe('sameConfig', () => {
     expect(sameConfig(at(false), at(true))).toBe(false);
   });
 
+  it('かざす画像を PC の画面に出すかは「書いていない」と false を同じとみなす（lp-target-on-pc.md の R9）', () => {
+    const at = (more: object) => ({ ...itConfig, target: { file: 'image-1.jpg', ...more } });
+    expect(sameConfig(at({}), at({ showOnPc: false }))).toBe(true);
+    expect(sameConfig(at({}), at({ showOnPc: true }))).toBe(false);
+    expect(sameConfig(at({ showOnPc: false }), at({ showOnPc: true }))).toBe(false);
+  });
+
   it('オブジェクトのはずれは「書いていない」と false を同じとみなす', () => {
     const at = (more: object) => ({
       ...config,

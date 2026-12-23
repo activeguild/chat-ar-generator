@@ -84,3 +84,108 @@ body.it-error #snd {
   -webkit-user-select: text;
   user-select: text;
 }
+/* PC で開いた人に、かざす画像を出す（docs/specs/lp-target-on-pc.md）。QR コードの枠の中身は ar360.css の .lp-phone */
+.intro .lp-phone .lp-phone-target {
+  margin-top: 0.7em;
+}
+.lp-phone button,
+.target-screen button {
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.85rem;
+}
+.lp-phone button {
+  width: 100%;
+  margin-top: 0.6em;
+  padding: 8px 6px;
+  font-size: 0.8rem;
+}
+.lp-phone button:focus-visible,
+.target-screen button:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+/* 画像の色と模様をそのまま見せるため、LP の配色を使わず、ハイコントラストでも白地のまま出す */
+.target-screen {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  background: #ffffff;
+  color: var(--ink);
+  forced-color-adjust: none;
+}
+.target-screen[open] {
+  display: flex;
+  gap: 32px;
+}
+.target-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  /* 文字を小さくしている PC でも、QR コード（open-on-phone.js の MAX_SIZE）を縮めない */
+  width: max(15rem, 183px);
+}
+.target-side svg {
+  align-self: center;
+  max-width: 100%;
+  height: auto;
+}
+.target-side ol,
+.target-side p,
+.target-status {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.target-side ol {
+  padding-left: 1.4em;
+}
+.target-side li + li {
+  margin-top: 0.5em;
+}
+.target-short {
+  display: none;
+}
+.target-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+/* 元の画像より大きくもして、切り取らずに収める */
+.target-view img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* 狭い画面では、画像を大きく見せるため QR コードを省く。ブラウザの文字を大きくすると左の列も広がるので、rem でも見る */
+@media (max-width: 719.98px), (max-width: 44.99rem), (max-height: 479.98px), (max-height: 29.99rem) {
+  .target-screen {
+    padding: 12px;
+  }
+  .target-screen[open] {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .target-side {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+  }
+  .target-side svg,
+  .target-side ol {
+    display: none;
+  }
+  .target-side .target-short {
+    display: block;
+    flex: 1;
+  }
+}

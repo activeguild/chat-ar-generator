@@ -12,6 +12,10 @@ const SHARE = {
   label: '友だちに送るボタンを付ける',
   text: '開始画面に、友だちに送れる共有ボタンを付けてください。',
 };
+const TARGET_ON_PC = {
+  label: 'PC の画面でも試せるようにする',
+  text: 'PC で開いた人が、画面に出したかざす画像にスマホをかざして試せるようにしてください。',
+};
 const AMBIENT = {
   label: '雪や紙吹雪を降らせる',
   text: '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
@@ -102,13 +106,14 @@ function ar360Rules(config: Ar360Config): Rule[] {
   ];
 }
 
-function imageTrackingRules({ lp, features, parts }: ImageTrackingConfig): Rule[] {
+function imageTrackingRules({ target, lp, features, parts }: ImageTrackingConfig): Rule[] {
   const { ambient, fireworks, tap } = features;
   const linked = parts.some((p) => p.type === 'link' || (p.type === 'card' && p.links.length > 0));
   return [
     [lacksBlock(lp, 'logo'), LOGO],
     [parts.length < MAX_PARTS && !linked, LINK],
     [lacksBlock(lp, 'share'), SHARE],
+    [!target.showOnPc, TARGET_ON_PC],
     [ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],

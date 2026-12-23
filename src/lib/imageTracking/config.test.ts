@@ -51,6 +51,21 @@ describe('parseImageTrackingConfig', () => {
     expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
   });
 
+  it.each([true, false])(
+    'かざす画像を PC の画面に出すか（target.showOnPc）に %s を通す',
+    (showOnPc) => {
+      const config = { ...withParts([shape]), target: { file: 'image-1.jpg', showOnPc } };
+      expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
+    },
+  );
+
+  it('target.showOnPc が真偽値でなければ断る（lp-target-on-pc.md の R1）', () => {
+    const target = { file: 'image-1.jpg', showOnPc: 'yes' };
+    expect(errorsOf({ ...withParts([shape]), target })).toEqual([
+      expect.stringMatching(/^target\.showOnPc: /),
+    ]);
+  });
+
   it('3D の形の部品で定義の無い形は、直し方の分かる誤りで断る', () => {
     expect(errorsOf({ ...withParts([shape]), parts: [{ ...shape, shape: 'moon' }] })).toEqual([
       expect.stringMatching(

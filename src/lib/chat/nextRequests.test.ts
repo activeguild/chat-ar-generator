@@ -214,6 +214,10 @@ describe('nextRequests（画像トラッキング）', () => {
       ['申し込みや商品のページへ案内する', '押すとページが開くボタンを置きたいです。開く URL は、'],
       ['友だちに送るボタンを付ける', '開始画面に、友だちに送れる共有ボタンを付けてください。'],
       [
+        'PC の画面でも試せるようにする',
+        'PC で開いた人が、画面に出したかざす画像にスマホをかざして試せるようにしてください。',
+      ],
+      [
         '雪や紙吹雪を降らせる',
         '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
       ],
@@ -241,6 +245,7 @@ describe('nextRequests（画像トラッキング）', () => {
   it('演出を全部使っていれば出さない', () => {
     const config: ImageTrackingConfig = {
       ...bare,
+      target: { file: 'image-1.jpg', showOnPc: true },
       parts: [link],
       lp: { ...bare.lp, blocks: [logo, button, share], entrance: 'rise' },
       features: {
@@ -254,5 +259,7 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels(still)).toEqual(['開始画面に動きを付ける', '色や雰囲気を変える']);
     const off = { ...config, features: { ...config.features, tap: { type: 'none' as const } } };
     expect(labels(off)).toEqual(['押すと弾ける演出を付ける', '色や雰囲気を変える']);
+    const hidden = { ...config, target: { file: 'image-1.jpg', showOnPc: false } };
+    expect(labels(hidden)).toEqual(['PC の画面でも試せるようにする', '色や雰囲気を変える']);
   });
 });

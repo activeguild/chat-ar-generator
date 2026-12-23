@@ -473,3 +473,28 @@ describe('setConfig（set_ar_config で並べ方を変えたときの高さ）',
     expect((await setConfig(ring, SET_AR_CONFIG, none, publish)).ok).toBe(true);
   });
 });
+
+describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on-pc.md の R7）', () => {
+  const shown = { ...itConfig, target: { ...itConfig.target, showOnPc: true } };
+  const run = async (config: ArConfig, input: unknown) => {
+    const record = { ...itRecord(), config };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+    return { text, target: (record.config as typeof itConfig).target };
+  };
+
+  it('省いた書き出しでは前の true を残して知らせ、false を書けばやめられる', async () => {
+    const kept = await run(shown, itInput);
+    expect(kept.target).toEqual({ file: 'image-1.jpg', showOnPc: true });
+    expect(kept.text).toContain('target.showOnPc（true）は書かれていなかったので');
+    const off = { file: 'image-1.jpg', showOnPc: false };
+    const stopped = await run(shown, { ...itInput, target: off });
+    expect(stopped.target).toEqual(off);
+    expect(stopped.text).not.toContain('target.showOnPc');
+  });
+
+  it('360 度から切り替えた書き出しでは、何も足さない', async () => {
+    const { text, target: next } = await run(editConfig, itInput);
+    expect(next).toEqual({ file: 'image-1.jpg' });
+    expect(text).not.toContain('target.showOnPc');
+  });
+});
