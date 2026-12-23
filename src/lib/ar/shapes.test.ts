@@ -1142,6 +1142,33 @@ describe('treasureChestGeometry と addAccents の金具・中身（treasure-che
     expect(middle(inside).filter((metal, i, row) => metal && !row[i - 1])).toHaveLength(2);
   });
 
+  it('ふたの側板と端の帯の底が、同じ面で重ならない（重なると、回るたびに箱の色の点がちらつく）', () => {
+    // ふたの底は、後ろの縁から前へ 50 度に開いた面。その面に沿って、手前から奥まで 0.5mm おきに調べる
+    const open = (50 * Math.PI) / 180;
+    const normal = new THREE.Vector3(0, -Math.cos(open), Math.sin(open));
+    // 形は高さに合わせて拡大・縮小されるので、金具の幅（もとは 0.988）から倍率を求める
+    const k = new THREE.Box3().setFromObject(parts.metal).getSize(new THREE.Vector3()).x / 0.988;
+    const both: number[] = [];
+    for (let along = 0.01; along < 0.6; along += 0.0005) {
+      const at = new THREE.Vector3(
+        0.44,
+        -0.08 + along * Math.sin(open),
+        -0.31 + along * Math.cos(open),
+      )
+        .addScaledVector(normal, 0.05)
+        .add(new THREE.Vector3(0, 0.5, 0))
+        .multiplyScalar(k)
+        .sub(new THREE.Vector3(0, 0.5, 0));
+      const ray = new THREE.Raycaster(at, normal.clone().negate());
+      // 手前に別の金具（箱の縁）があっても見落とさないよう、当たった面を全部比べる
+      const [mesh, metal] = [parts.mesh, parts.metal].map((part) =>
+        ray.intersectObject(part, false).map((hit) => hit.distance),
+      );
+      if (mesh.some((a) => metal.some((b) => Math.abs(a - b) < 1e-5))) both.push(along);
+    }
+    expect(both).toEqual([]);
+  });
+
   it('真上・斜め上から見ても、金貨と箱が見える', () => {
     const above = view([0, -1, 0], [1, 0, 0], [0, 0, -1]);
     expect(above.coins).toBeGreaterThan(150);

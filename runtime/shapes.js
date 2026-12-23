@@ -847,9 +847,9 @@ export function treasureChestGeometry(T, height, bottom) {
       lidArch(T, -strapIn, strapIn, 0, wall),
       lidArch(T, strapOut, end, 0, wall),
       lidArch(T, -end, -strapOut, 0, wall),
-      // 側板。縁の金具の中へ少し入れて、すき間を作らない
-      lidArch(T, w / 2 - wall, w / 2, 0.004 - wall),
-      lidArch(T, -w / 2, wall - w / 2, 0.004 - wall),
+      // 側板。端の帯の内側にぴったり合わせる（重ねると、底が帯の底と同じ面になり、回るたびにちらつく）
+      lidArch(T, w / 2 - wall, w / 2, -wall),
+      lidArch(T, -w / 2, wall - w / 2, -wall),
     ].map(openLid),
   ]);
   const straps = [-BAND.x, BAND.x];
