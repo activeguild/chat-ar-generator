@@ -1,5 +1,12 @@
 import type { Ar360Config } from '../../lib/ar360/config';
-import { addObject, duplicateObject, MAX_OBJECTS, removeObject } from '../../lib/ar360/editing';
+import {
+  addObject,
+  duplicateObject,
+  MAX_OBJECTS,
+  removeObject,
+  reorderObject,
+} from '../../lib/ar360/editing';
+import { useDragOrder } from '../../lib/ui/useDragOrder';
 import styles from './SceneHierarchy.module.scss';
 
 type ObjectSpec = Ar360Config['objects'][number];
@@ -72,6 +79,11 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
     onChange(removeObject(config, index));
     onSelect({ kind: 'object', index: Math.min(index, objects.length - 2) });
   };
+  const move = (from: number, to: number) => {
+    onChange(reorderObject(config, from, to));
+    onSelect({ kind: 'object', index: to });
+  };
+  const drag = useDragOrder(objects.length, move);
   return (
     <nav className={styles.hierarchy} aria-label="一覧">
       <div className={styles.heading}>
@@ -107,11 +119,46 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           −
         </button>
       </div>
-      <ul className={styles.list}>
+      <div className={styles.order}>
+        <span className={styles.orderLabel}>順番</span>
+        <button
+          type="button"
+          className={styles.icon}
+          aria-label="選んだオブジェクトの順番を前へ"
+          title="選んだオブジェクトの順番を前へ"
+          disabled={selectedObject === null || selectedObject === 0}
+          onClick={() => move(selectedObject as number, (selectedObject as number) - 1)}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className={styles.icon}
+          aria-label="選んだオブジェクトの順番を後ろへ"
+          title="選んだオブジェクトの順番を後ろへ"
+          disabled={selectedObject === null || selectedObject === objects.length - 1}
+          onClick={() => move(selectedObject as number, (selectedObject as number) + 1)}
+        >
+          ↓
+        </button>
+      </div>
+      <p className={styles.hint}>
+        {config.layout.type === 'manual'
+          ? '置いた場所は変わりません'
+          : '並べ方に沿って、置く場所も変わります'}
+      </p>
+      <ul className={styles.list} {...drag.list}>
         {objects.map((o, i) => (
-          // オブジェクトに ID は無く、選択も番号で持つ
-          // biome-ignore lint/suspicious/noArrayIndexKey: オブジェクトに ID が無いため
-          <li key={i}>
+          <li
+            // オブジェクトに ID は無く、選択も番号で持つ
+            // biome-ignore lint/suspicious/noArrayIndexKey: オブジェクトに ID が無いため
+            key={i}
+            className={styles.object}
+            {...drag.row(i)}
+          >
+            <span className={styles.grip} aria-hidden="true">
+              ⋮⋮
+            </span>
             <button
               type="button"
               className={styles.item}

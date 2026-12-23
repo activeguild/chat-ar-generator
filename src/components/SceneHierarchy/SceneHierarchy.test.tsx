@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -60,7 +60,11 @@ const nav = () => screen.getByRole('navigation', { name: '一覧' });
 const objectNames = () =>
   within(within(nav()).getAllByRole('list')[0] as HTMLElement)
     .getAllByRole('listitem')
-    .map((li) => li.textContent);
+    .map((li) => li.querySelector('button')?.textContent);
+const rows = () =>
+  within(within(nav()).getAllByRole('list')[0] as HTMLElement).getAllByRole('listitem');
+const forward = () => screen.getByRole('button', { name: '選んだオブジェクトの順番を前へ' });
+const backward = () => screen.getByRole('button', { name: '選んだオブジェクトの順番を後ろへ' });
 const object = (index: number): SceneSelection => ({ kind: 'object', index });
 const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
 
@@ -268,5 +272,72 @@ describe('SceneHierarchy', () => {
     for (let i = 0; i < 7; i += 1) await userEvent.click(copy);
     expect(latest.objects).toHaveLength(12);
     expect(copy).toBeDisabled();
+  });
+
+  it('選んだ物を 1 つ前・後ろへ動かし、同じ物を選んだままにする。端では押せない', async () => {
+    render(<Harness start={object(2)} />);
+    await userEvent.click(forward());
+    expect(objectNames()).toEqual(['1. A', '2. C', '3. 円すい', '4. D']);
+    expect(latestSelection).toEqual(object(1));
+    expect(backward()).toBeEnabled();
+    await userEvent.click(forward());
+    expect(objectNames()).toEqual(['1. C', '2. A', '3. 円すい', '4. D']);
+    expect(latestSelection).toEqual(object(0));
+    expect(forward()).toBeDisabled();
+    backward().focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D']);
+    expect(latestSelection).toEqual(object(2));
+    expect(backward()).toHaveFocus();
+    expect(backward()).toBeEnabled();
+    await userEvent.keyboard('{Enter}');
+    expect(latestSelection).toEqual(object(3));
+    expect(backward()).toBeDisabled();
+    expect(forward()).toBeEnabled();
+  });
+
+  it('何も選んでいない・シーンの項目を選んでいる・1 個だけのときは、順番を変えられない', async () => {
+    const { unmount } = render(<Harness />);
+    expect(forward()).toBeDisabled();
+    expect(backward()).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    expect(forward()).toBeDisabled();
+    expect(backward()).toBeDisabled();
+    unmount();
+    render(
+      <Harness
+        initial={{ ...editConfig, objects: [editConfig.objects[0] as never] }}
+        start={object(0)}
+      />,
+    );
+    expect(forward()).toBeDisabled();
+    expect(backward()).toBeDisabled();
+  });
+
+  it('順番を変えると置く場所も変わるかを、並べ方に合わせて知らせる', () => {
+    const { unmount } = render(<Harness />);
+    expect(screen.getByText('並べ方に沿って、置く場所も変わります')).toBeInTheDocument();
+    expect(screen.queryByText('置いた場所は変わりません')).toBeNull();
+    unmount();
+    render(<Harness initial={{ ...editConfig, layout: { type: 'manual' } }} />);
+    expect(screen.getByText('置いた場所は変わりません')).toBeInTheDocument();
+    expect(screen.queryByText('並べ方に沿って、置く場所も変わります')).toBeNull();
+  });
+
+  it('行をドラッグして並べ替え、動かした物を選ぶ（落とす場所に線が出る）', () => {
+    render(<Harness />);
+    const before = rows();
+    const last = before[3] as HTMLElement;
+    vi.spyOn(last, 'getBoundingClientRect').mockReturnValue({ top: 100, height: 40 } as DOMRect);
+    fireEvent.dragStart(before[0] as HTMLElement, { dataTransfer: { setData: vi.fn() } });
+    // jsdom には DragEvent が無く、fireEvent の clientY が捨てられるので、作ったイベントに足す
+    const over = createEvent.dragOver(last);
+    Object.defineProperty(over, 'clientY', { value: 130 });
+    fireEvent(last, over);
+    expect(last).toHaveAttribute('data-drop', 'after');
+    fireEvent.drop(last);
+    expect(objectNames()).toEqual(['1. 円すい', '2. C', '3. D', '4. A']);
+    expect(latestSelection).toEqual(object(3));
+    for (const row of rows()) expect(row).not.toHaveAttribute('data-drop');
   });
 });
