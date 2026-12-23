@@ -80,6 +80,11 @@ export function missShake(seconds) {
   return 0.25 * (1 - seconds / MISS_SECONDS) * Math.sin((seconds / MISS_SECONDS) * Math.PI * 6);
 }
 
+/** 形に当たらなくても、近くを押せば触れたことにするか。押すしか見つける方法が無い物は、小さい・遠いと狙えないため */
+export function needsTouchMargin(orbitSpeed, tapOnly) {
+  return tapOnly || orbitSpeed !== 0;
+}
+
 /** 方角 deg（度）の物の、体験する人から見て右の向き。y 軸まわりに turn（ラジアン）回した holder の中での向きで返す */
 export function tangentInHolder(deg, turn) {
   const angle = deg * DEG + turn;
@@ -1363,7 +1368,7 @@ export function startAr360(THREE, config) {
     const hit = ray.intersectObjects(shown.map((o) => o.mesh))[0];
     return hit ? hit.object.userData.index : null;
   }
-  // 触れた所の物。回る物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
+  // 触れた所の物。回る物と、はずれのあるゲームの物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
   // 形に当たらなくても、中心から TOUCH_PX か形の見かけの半径（形はおよそ 1 m × 倍率）の内側なら触れたことにする
   const TOUCH_PX = 24;
   function aimAt(x, y) {
@@ -1373,7 +1378,7 @@ export function startAr360(THREE, config) {
     let nearest = null;
     let best = Number.POSITIVE_INFINITY;
     items.forEach((o, i) => {
-      if (!o.orbitSpeed || !o.holder.visible) return;
+      if (!needsTouchMargin(o.orbitSpeed, tapOnly) || !o.holder.visible) return;
       o.mesh.getWorldPosition(tmpV);
       const radius = ((0.5 * o.size) / tmpV.distanceTo(camera.position)) * pxPerRadian;
       tmpV.project(camera);

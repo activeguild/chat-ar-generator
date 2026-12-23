@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { missShake, tangentInHolder } from '../../../runtime/ar360.js';
+import { missShake, needsTouchMargin, tangentInHolder } from '../../../runtime/ar360.js';
 
 describe('missShake（はずれを押したときの首振り）', () => {
   it('押した瞬間と 0.5 秒後は元の位置', () => {
@@ -36,5 +36,15 @@ describe('tangentInHolder（体験する人から見て右の向き）', () => {
       expect(right.x).toBeCloseTo(x, 5);
       expect(right.z).toBeCloseTo(z, 5);
     }
+  });
+});
+
+describe('needsTouchMargin（形から少し外れた所を押しても、触れたことにするか）', () => {
+  it('押すしか見つける方法が無い物だけ（回る物と、はずれのあるゲームのすべての物）', () => {
+    expect(needsTouchMargin(3, false)).toBe(true);
+    expect(needsTouchMargin(0, true)).toBe(true);
+    expect(needsTouchMargin(-3, true)).toBe(true);
+    // 見つめても見つけられる物は、形を押したときだけ
+    expect(needsTouchMargin(0, false)).toBe(false);
   });
 });
