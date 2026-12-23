@@ -65,3 +65,4 @@
 | [restore-version.md](./restore-version.md) | 前に書き出した内容に戻す | 確定 |
 | [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
+| [chat-tab-title.md](./chat-tab-title.md) | 返答が届いたことを、タブの題名で知らせる | 確定 |

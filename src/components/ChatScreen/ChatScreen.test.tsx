@@ -647,6 +647,104 @@ describe('ChatScreen', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  describe('タブの題名', () => {
+    const TITLED = {
+      title: '星を見つけよう',
+      timeline: [{ kind: 'assistant' as const, text: 'できました' }],
+    };
+
+    // すぐに返すと、待っている間の画面が一度も描画されない
+    const soon = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const reply = (value: ProjectView) => async () => {
+      await soon();
+      return value;
+    };
+    const refuse = (message: string, status: number) => async () => {
+      await soon();
+      throw new ApiError(message, status);
+    };
+
+    beforeEach(() => {
+      document.title = 'chat-ar-generator';
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    });
+
+    it('待っている間と、隠れている間に返答が届いたことを出し、離れたら元に戻す', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(project(TITLED));
+      const answer = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(answer.promise);
+      const { unmount } = render(<ChatScreen projectId="p1" />);
+      expect(document.title).toBe('chat-ar-generator');
+      await userEvent.type(await screen.findByLabelText('メッセージ'), '夜にして');
+      expect(document.title).toBe('星を見つけよう | chat-ar-generator');
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(document.title).toBe('考え中… 星を見つけよう | chat-ar-generator');
+      answer.resolve(project(TITLED));
+      await waitFor(() =>
+        expect(document.title).toBe('● 返答あり 星を見つけよう | chat-ar-generator'),
+      );
+      unmount();
+      expect(document.title).toBe('chat-ar-generator');
+    });
+
+    it('作った直後のプロジェクトを裏で開いて、最初の質問が届いたら知らせる', async () => {
+      vi.mocked(fetchProject).mockResolvedValue(project());
+      const answer = deferred<ProjectView>();
+      vi.mocked(sendMessage).mockReturnValue(answer.promise);
+      render(<ChatScreen projectId="p1" />);
+      await waitFor(() => expect(document.title).toBe('考え中… 無題 | chat-ar-generator'));
+      answer.resolve(started);
+      await waitFor(() => expect(document.title).toBe('● 質問あり 無題 | chat-ar-generator'));
+    });
+
+    it('通信の失敗と、再送が要る失敗は「要確認」にする', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(fetchProject).mockResolvedValue(project({ ...TITLED, pendingQuestion: question }));
+      vi.mocked(sendMessage).mockImplementationOnce(refuse('混み合っています', 500));
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.type(await screen.findByLabelText('メッセージ'), '夜にして');
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      await screen.findByText('混み合っています');
+      await waitFor(() =>
+        expect(document.title).toBe('● 要確認 星を見つけよう | chat-ar-generator'),
+      );
+      vi.mocked(sendMessage).mockImplementationOnce(
+        reply(project({ ...TITLED, needsRetry: true })),
+      );
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(document.title).toBe('考え中… 星を見つけよう | chat-ar-generator');
+      await screen.findByRole('button', { name: '再送' });
+      await waitFor(() =>
+        expect(document.title).toBe('● 要確認 星を見つけよう | chat-ar-generator'),
+      );
+    });
+
+    it('編集の確定を断られたときも「要確認」にし、閉じた後の返答では「返答あり」に戻る', async () => {
+      stubMatchMedia(true);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(fetchProject).mockResolvedValue(
+        project({ ...TITLED, config: editConfig, publishedVersion: 1, uploads: editUploads }),
+      );
+      vi.mocked(confirmEdit).mockImplementation(refuse('確定できません', 409));
+      render(<ChatScreen projectId="p1" />);
+      await userEvent.click(await screen.findByRole('button', { name: 'LP を編集' }));
+      await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
+      await userEvent.click(screen.getByRole('button', { name: '確定' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('確定できません');
+      await waitFor(() =>
+        expect(document.title).toBe('● 要確認 星を見つけよう | chat-ar-generator'),
+      );
+      await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+      await userEvent.click(screen.getByRole('button', { name: '捨てる' }));
+      vi.mocked(sendMessage).mockImplementation(reply(project(TITLED)));
+      await userEvent.type(screen.getByLabelText('メッセージ'), '夜にして');
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      await waitFor(() =>
+        expect(document.title).toBe('● 返答あり 星を見つけよう | chat-ar-generator'),
+      );
+    });
+  });
+
   it('409 を受けて、サーバーがまだ前の依頼を処理していれば待ち状態に戻す', async () => {
     vi.mocked(fetchProject)
       .mockResolvedValueOnce(started)

@@ -49,6 +49,7 @@ import { UsageSummary } from '../UsageSummary/UsageSummary';
 import { VersionHistory } from '../VersionHistory/VersionHistory';
 import styles from './ChatScreen.module.scss';
 import { useRevealLatest } from './useRevealLatest';
+import { useTabTitle } from './useTabTitle';
 
 export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
 export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
@@ -302,6 +303,19 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     });
     return () => controller.abort();
   }, [projectId, send, setProject]);
+
+  useTabTitle(
+    load.phase === 'ready'
+      ? {
+          title: load.project.title,
+          thinking: busy || load.project.waiting,
+          // 編集画面を閉じた後も editError は残る
+          failed:
+            error !== null || (editing !== null && editError !== null) || load.project.needsRetry,
+          asked: load.project.pendingQuestion !== null,
+        }
+      : null,
+  );
 
   // 別のタブや開き直す前に送った依頼をサーバーが処理している間は、終わるまで取り直す
   const waiting = load.phase === 'ready' && load.project.waiting;
