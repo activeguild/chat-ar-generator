@@ -525,11 +525,13 @@ body.pano video {
      （両側を空けると、文字を大きくした低い画面で収まらず、かえって隠れる） */
   .lp-start-keep .lp-faq summary,
   .lp-start-keep .lp-share button,
+  .lp-start-keep .lp-photos,
   .lp-start-keep .intro .lp-share p {
     scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--lp-go-height) + 28px);
   }
   .lp-start-keep #go ~ .lp-faq summary,
   .lp-start-keep #go ~ .lp-share button,
+  .lp-start-keep #go ~ .lp-photos,
   .lp-start-keep .intro #go ~ .lp-share p {
     scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--lp-go-height) + 28px);
     scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
@@ -831,6 +833,60 @@ body.pano video {
 .intro .lp-steps p {
   margin: 2px 0 0;
   white-space: pre-line;
+}
+/* 写真の並び（docs/specs/lp-photos.md）。高さをそろえて横 1 列に並べ、横になぞってめくる */
+.lp-photos {
+  display: flex;
+  align-self: stretch;
+  gap: 12px;
+  margin: 0 0 0.9em;
+  /* 下は横のスクロールバーと写真の間 */
+  padding: 0 0 8px;
+  overflow-x: auto;
+  /* 端まで送ったとき、ブラウザの「戻る」にしない */
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  color: var(--lp-text);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: left;
+  list-style: none;
+}
+.intro #go + .lp-photos {
+  margin-top: 0.9em;
+}
+.lp-photos:focus-visible {
+  outline: 2px solid var(--lp-text);
+  outline-offset: 4px;
+}
+/* 幅は写真に合わせ、長い説明は写真の幅で折り返す（anywhere だと、文の幅は min-content に効かない） */
+.lp-photos > li {
+  flex: none;
+  width: min-content;
+  overflow-wrap: anywhere;
+  scroll-snap-align: start;
+}
+/* 数が少なくて送らなくてよいとき、揃えが中央なら中央に置く（あふれるときは auto が 0 になり、先頭から見える） */
+.lp-align-center .lp-photos > li:first-child {
+  margin-left: auto;
+}
+.lp-align-center .lp-photos > li:last-child {
+  margin-right: auto;
+}
+/* 読み込む前は 4:3 の場所を取っておき、読んだ後は写真の比率にする。横に長い写真だけ端を切る */
+.lp-photos img {
+  display: block;
+  width: auto;
+  max-width: min(78vw, 22rem);
+  height: 210px;
+  aspect-ratio: auto 4 / 3;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.lp-photos span {
+  display: block;
+  margin-top: 6px;
 }
 .lp-btn-square #go,
 .lp-btn-square .lp-share button {

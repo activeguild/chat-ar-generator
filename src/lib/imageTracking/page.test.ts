@@ -118,6 +118,24 @@ describe('renderImageTrackingPage', () => {
     expect([...items].map((li) => li.textContent)).toEqual(['体験する', '見せる店頭で']);
   });
 
+  it('LP の写真の並びを 360 度と同じ要素で出す（lp-photos.md の R1）', () => {
+    const photos = {
+      type: 'photos' as const,
+      photos: [
+        { file: 'image-4.jpg', caption: '店内' },
+        { file: 'image-5.jpg', caption: '' },
+      ],
+    };
+    const config = { ...itConfig, lp: { ...itConfig.lp, blocks: [...itConfig.lp.blocks, photos] } };
+    const images = parse(renderImageTrackingPage(config)).querySelectorAll(
+      '#start .intro > ul.lp-photos:last-child > li > img',
+    );
+    expect([...images].map((i) => i.getAttribute('src'))).toEqual([
+      './image-4.jpg',
+      './image-5.jpg',
+    ]);
+  });
+
   it('LP の共有ボタンを 360 度と同じ要素で出す（lp-share-button.md の R1）', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,

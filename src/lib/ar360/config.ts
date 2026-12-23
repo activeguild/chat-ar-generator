@@ -91,6 +91,9 @@ export const MAX_OVERVIEW = 8;
 /** 流れの手順の下限と上限 */
 export const MIN_STEPS = 2;
 export const MAX_STEPS = 6;
+/** 写真の並びの枚数の下限と上限 */
+export const MIN_PHOTOS = 2;
+export const MAX_PHOTOS = 8;
 
 const LpBlock = z.discriminatedUnion('type', [
   z
@@ -151,6 +154,16 @@ const LpBlock = z.discriminatedUnion('type', [
         .array(z.object({ title: z.string().min(1).max(20), detail: z.string().max(100) }).strict())
         .min(MIN_STEPS)
         .max(MAX_STEPS),
+    })
+    .strict(),
+  // 写真の並び。横になぞってめくる（docs/specs/lp-photos.md）
+  z
+    .object({
+      type: z.literal('photos'),
+      photos: z
+        .array(z.object({ file: ImageFile, caption: z.string().max(40) }).strict())
+        .min(MIN_PHOTOS)
+        .max(MAX_PHOTOS),
     })
     .strict(),
 ]);

@@ -6,10 +6,13 @@ import {
   lpMoves,
   MAX_FAQ,
   MAX_OVERVIEW,
+  MAX_PHOTOS,
   MAX_STEPS,
+  MIN_PHOTOS,
   MIN_STEPS,
 } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
+import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
 import {
   type HardToRead,
   hardToRead,
@@ -371,6 +374,16 @@ function BlockFields({
       return <OverviewFields block={block} errors={errors} onChange={onChange} />;
     case 'steps':
       return <StepsFields block={block} errors={errors} onChange={onChange} />;
+    case 'photos':
+      return (
+        <PhotosFields
+          block={block}
+          uploads={uploads}
+          errors={errors}
+          onChange={onChange}
+          onUpload={onUpload}
+        />
+      );
     case 'image':
       return (
         <>
@@ -599,6 +612,89 @@ function StepsFields({
         onClick={() => onChange({ ...block, steps: [...steps, { title: '手順', detail: '' }] })}
       >
         手順を足す
+      </Button>
+    </>
+  );
+}
+
+type PhotosBlock = Extract<LpBlock, { type: 'photos' }>;
+
+function PhotosFields({
+  block,
+  uploads,
+  errors,
+  onChange,
+  onUpload,
+}: {
+  block: PhotosBlock;
+  uploads: UploadedImage[];
+  errors: (key: string) => string[];
+  onChange: (block: PhotosBlock) => void;
+  onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+}) {
+  const { photos } = block;
+  const latest = uploads.findLast((u) => withinLimits(u, LP_IMAGE_LIMITS))?.file;
+  const set = (index: number, patch: Partial<PhotosBlock['photos'][number]>) =>
+    onChange({ ...block, photos: photos.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
+  const move = (from: number, to: number) => {
+    const next = [...photos];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved as PhotosBlock['photos'][number]);
+    onChange({ ...block, photos: next });
+  };
+  return (
+    <>
+      {photos.map(({ file, caption }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 写真に ID が無く、同じ画像を 2 回置けるため
+        <div key={i} className={styles.pair}>
+          <ImagePicker
+            label={`写真 ${i + 1}`}
+            purpose="lp"
+            uploads={uploads}
+            value={file}
+            onUpload={onUpload}
+            onChange={(next) => set(i, { file: next })}
+          />
+          <TextField
+            label={`説明 ${i + 1}（40 文字まで。空でもよい）`}
+            value={caption}
+            errors={errors(`photos.${i}.caption`)}
+            onChange={(text) => set(i, { caption: text })}
+          />
+          <Button
+            variant="secondary"
+            aria-label={`${i + 1} 枚目の写真を前へ`}
+            disabled={i === 0}
+            onClick={() => move(i, i - 1)}
+          >
+            前へ
+          </Button>
+          <Button
+            variant="secondary"
+            aria-label={`${i + 1} 枚目の写真を後ろへ`}
+            disabled={i === photos.length - 1}
+            onClick={() => move(i, i + 1)}
+          >
+            後ろへ
+          </Button>
+          <Button
+            variant="secondary"
+            aria-label={`${i + 1} 枚目の写真を消す`}
+            disabled={photos.length <= MIN_PHOTOS}
+            onClick={() => onChange({ ...block, photos: photos.filter((_, k) => k !== i) })}
+          >
+            消す
+          </Button>
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        disabled={photos.length >= MAX_PHOTOS || latest === undefined}
+        onClick={() =>
+          onChange({ ...block, photos: [...photos, { file: latest as string, caption: '' }] })
+        }
+      >
+        写真を足す
       </Button>
     </>
   );
