@@ -65,6 +65,7 @@ const OBJECT_NAMES: Names = {
   place: '場所',
   spin: '動き',
   orbit: '動き',
+  motion: '動き',
   glow: '光り方',
   decoy: 'はずれ',
 };

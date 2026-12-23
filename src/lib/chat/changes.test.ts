@@ -79,6 +79,7 @@ describe('changeSummary（360 度）', () => {
     ['向き', { rotation: { x: 0, y: 90, z: 0 } }],
     ['場所', { height: 2 }],
     ['動き', { spin: false, orbit: 'slow' }],
+    ['動き', { motion: 'bounce' }],
     ['光り方', { glow: true }],
     ['はずれ', { decoy: true }],
   ])('物の%sは、変わった数を付ける', (name, patch) => {
@@ -279,6 +280,7 @@ describe('changeSummary（360 度）', () => {
         rotation: { x: 0, y: 0, z: 0 },
         glow: false,
         decoy: false,
+        motion: 'float',
       })),
       features: { ...base.features, ambient: { type: 'none' }, tap: 'none', entrance: 'pop' },
       ui: { ...base.ui, photo: 'none', photoCaption: '' },
