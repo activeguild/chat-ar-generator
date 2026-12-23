@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
 import { exampleConfig } from '../ar360/examples';
 import { editBubble, restoreBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import {
   awaitingStart,
+  copyBubble,
+  copyMessage,
   exampleBubble,
   exampleMessage,
   heardStart,
@@ -14,6 +17,8 @@ import {
 } from './start';
 
 const config = exampleConfig('starHunt');
+const fromExample = [{ kind: 'user' as const, text: exampleBubble(config.title) }];
+const fromCopy = [{ kind: 'user' as const, text: copyBubble(config.title) }];
 
 describe('例から始めたときの文', () => {
   it('吹き出しに例の名前を出す', () => {
@@ -58,22 +63,75 @@ describe('手で直した後に伝える文', () => {
       config: edited,
       version: 2,
     } as const;
-    const record = { config: edited, publishedVersion: 2 };
+    const record = { config: edited, publishedVersion: 2, timeline: fromExample };
     expect(missedStart(record, edit, false)).toBe(exampleMessage(config, 1));
     expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toBe(exampleMessage(edited, 2));
     expect(missedStart(record, edit, true)).toBeNull();
     const restore = { kind: 'restore', from: 1, before: edited, config, version: 3 } as const;
-    expect(missedStart({ config, publishedVersion: 3 }, restore, false)).toBe(
-      exampleMessage(edited, 2),
-    );
+    const restored = { config, publishedVersion: 3, timeline: fromExample };
+    expect(missedStart(restored, restore, false)).toBe(exampleMessage(edited, 2));
   });
 
   it('例から始めていないとき・開始と再送のときは付けない', () => {
-    const none = { config: null, publishedVersion: 0 };
+    const none = { config: null, publishedVersion: 0, timeline: [] };
     expect(missedStart(none, { kind: 'text', text: 'a' }, false)).toBeNull();
-    const example = { config, publishedVersion: 1 };
+    const example = { config, publishedVersion: 1, timeline: fromExample };
     expect(missedStart(example, { kind: 'start' }, false)).toBeNull();
     expect(missedStart(example, { kind: 'retry' }, false)).toBeNull();
+  });
+});
+
+describe('前に作った AR を元に始めたときの文', () => {
+  it('吹き出しに元の AR の名前を出す', () => {
+    expect(copyBubble('夜の森')).toBe('「夜の森」を元に、新しい AR を作ります');
+  });
+
+  it('Claude に、元の名前・設定・書き出し済みであることと、まとめた 4 問をしないことを伝える', () => {
+    const text = copyMessage(config, 1);
+    expect(text).toContain('前に作った AR「夜空の星さがし」を元に、新しい AR を作り始めました');
+    expect(text).toContain('前の AR はそのまま残っています');
+    expect(text).toContain('書き出しは済んでいて（バージョン 1）');
+    expect(text).toContain(`いまの設定:\n${JSON.stringify(config)}\n`);
+    expect(text).toContain('最初のまとめた 4 問とプリセットの提案はせず');
+    for (const label of ['使う場面', '変える言葉', '変えたい所']) {
+      expect(text).toContain(`見出し「${label}」`);
+    }
+    expect(text).not.toContain('用途別の例');
+    expect(text).not.toContain('編集画面で');
+  });
+
+  it('AR の種類に合う書き出しのツールを伝える', () => {
+    expect(copyMessage(config, 1)).toContain('set_ar_config で書き出し直し');
+    expect(copyMessage(config, 1)).not.toContain('set_image_tracking_config');
+    expect(copyMessage(itConfig, 1)).toContain('set_image_tracking_config で書き出し直し');
+    expect(copyMessage(itConfig, 1)).not.toContain('set_ar_config');
+  });
+
+  it('伝わる前に手で直していたら、直した後のタイトルを元の名前として書かない', () => {
+    const text = copyMessage({ ...config, title: '山田カフェ' }, 2);
+    expect(text).toContain('そのあと編集画面で自分で直しました');
+    expect(text).toContain('書き出しは済んでいて（バージョン 2）');
+    expect(text).not.toContain('AR「山田カフェ」');
+  });
+
+  it('開始の依頼より先に別の送信が来たら、写しの文を前に付ける', () => {
+    const edited = { ...config, title: '山田カフェ' };
+    const record = { config: edited, publishedVersion: 2, timeline: fromCopy };
+    const edit = {
+      kind: 'edit',
+      target: 'lp',
+      before: config,
+      config: edited,
+      version: 2,
+    } as const;
+    expect(missedStart(record, edit, false)).toBe(copyMessage(config, 1));
+    expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toBe(copyMessage(edited, 2));
+  });
+
+  it('システムプロンプトにも、進め方の 1・2 を飛ばすと書いてある', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '前に作った AR を元に始めたと伝えられたときは、下の 1・2 をせず',
+    );
   });
 });
 
@@ -103,6 +161,17 @@ describe('heardStart', () => {
     expect(heardStart({ publishedVersion: 3, timeline: [bubble, lp, restored] })).toBe(false);
   });
 
+  it('前に作った AR を元に始めたときも同じ。元の名前に改行があっても見分ける', () => {
+    for (const title of ['夜の森', '夜の\n森']) {
+      const copy = { kind: 'user', text: copyBubble(title) } as const;
+      expect(heardStart({ publishedVersion: 1, timeline: [copy, error] })).toBe(false);
+      expect(heardStart({ publishedVersion: 2, timeline: [copy] })).toBe(true);
+      expect(
+        heardStart({ publishedVersion: 1, timeline: [copy, { kind: 'assistant', text: 'd' }] }),
+      ).toBe(true);
+    }
+  });
+
   it('例から始めていなければ true', () => {
     expect(heardStart({ publishedVersion: 1, timeline: [] })).toBe(true);
     expect(heardStart({ publishedVersion: 1, timeline: [error] })).toBe(true);
@@ -113,18 +182,27 @@ describe('heardStart', () => {
 });
 
 describe('startMessage', () => {
-  it('設定があれば例の文、無ければいままでの開始の文', () => {
-    expect(startMessage({ config, publishedVersion: 1 })).toBe(exampleMessage(config, 1));
-    expect(startMessage({ config: null, publishedVersion: 0 })).toBe(START_MESSAGE);
+  it('例からは例の文、前の AR からは写しの文、設定が無ければいままでの開始の文', () => {
+    const published = { config, publishedVersion: 1 };
+    expect(startMessage({ ...published, timeline: fromExample })).toBe(exampleMessage(config, 1));
+    expect(startMessage({ ...published, timeline: fromCopy })).toBe(copyMessage(config, 1));
+    expect(startMessage({ config: null, publishedVersion: 0, timeline: [] })).toBe(START_MESSAGE);
   });
 });
 
 describe('isStartMessage', () => {
   it('こちらが作った開始の文だけを見分ける', () => {
-    for (const text of [START_MESSAGE, ...LEGACY_START_MESSAGES, exampleMessage(config, 1)]) {
+    for (const text of [
+      START_MESSAGE,
+      ...LEGACY_START_MESSAGES,
+      exampleMessage(config, 1),
+      copyMessage(config, 1),
+      copyMessage(config, 2),
+    ]) {
       expect(isStartMessage(text)).toBe(true);
     }
     expect(isStartMessage('AR のページを作りたいです')).toBe(false);
+    expect(isStartMessage('前に作った AR を元にしたい')).toBe(false);
     expect(isStartMessage('用途別の例「夜空の星さがし」がいい')).toBe(false);
   });
 });

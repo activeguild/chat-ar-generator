@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BetaMessageParam, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
@@ -283,7 +283,13 @@ export function createProjectStore(root: string) {
         typedTexts: [],
         versions: [],
       };
-      const filled = await prepare(record);
+      let filled: ProjectRecord;
+      try {
+        filled = await prepare(record);
+      } catch (error) {
+        await rm(projectDir(record.id), { recursive: true, force: true });
+        throw error;
+      }
       const prepared = { ...filled, versions: recordVersion(filled, now) };
       await write(prepared);
       return prepared;
@@ -328,6 +334,17 @@ export function createProjectStore(root: string) {
       await mkdir(join(projectDir(id), 'assets'), { recursive: true });
       await writeFile(path, data);
       return path;
+    },
+
+    /** 素材（アップロードと、そこから作った画像）をすべて写す。素材が無ければ何もしない */
+    async copyAssets(from: string, to: string): Promise<void> {
+      try {
+        await cp(join(projectDir(from), 'assets'), join(projectDir(to), 'assets'), {
+          recursive: true,
+        });
+      } catch (error) {
+        if (!isMissing(error)) throw error;
+      }
     },
 
     outputDir(id: string): string {

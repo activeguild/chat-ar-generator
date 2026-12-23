@@ -1,5 +1,5 @@
-import type { ExampleId } from '../ar360/examples';
 import type {
+  CreateRequest,
   EditRequestBody,
   ImageResponse,
   MediaResponse,
@@ -95,11 +95,11 @@ export async function fetchProjects(signal?: AbortSignal): Promise<ProjectSummar
   return body.projects;
 }
 
-/** プロジェクトを作る。example を渡すと、その例の設定で書き出した状態から始まる */
-export async function createProject(example?: ExampleId): Promise<ProjectView> {
+/** プロジェクトを作る。from（例・前に作った AR）を渡すと、その設定で書き出した状態から始まる */
+export async function createProject(from?: CreateRequest): Promise<ProjectView> {
   const body = await request<ProjectResponse>(
     '/api/projects',
-    example === undefined ? { method: 'POST' } : json({ example }),
+    from === undefined ? { method: 'POST' } : json(from),
     REQUEST_TIMEOUT_MS,
   );
   return body.project;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ArConfig } from '../ar/config';
-import { EXAMPLE_IDS, type ExampleId } from '../ar360/examples';
+import { EXAMPLE_IDS } from '../ar360/examples';
 import type { TurnInput } from '../chat/agent';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
 import { imageInfo } from '../images/imageInfo';
@@ -9,10 +9,17 @@ import { CARD_HEIGHT, CARD_WIDTH } from '../publish/shareCard';
 import type { EditRequest } from '../server/projectService';
 import type { ProjectSummary, ProjectView, UploadedImage, UploadedMedia } from './types';
 
-const CreateRequestSchema = z.object({ example: z.enum(EXAMPLE_IDS) }).strict();
+const CreateRequestSchema = z.union([
+  z.object({ example: z.enum(EXAMPLE_IDS) }).strict(),
+  z.object({ copyFrom: z.string().max(100) }).strict(),
+]);
 
-/** POST /api/projects の本文（例から始めるとき。「新しい AR を作る」は本文を送らない） */
-export function parseCreateRequest(value: unknown): { example: ExampleId } | null {
+/**
+ * POST /api/projects の本文（例から始めるとき・前に作った AR を元にするとき）。「新しい AR を作る」は本文を送らない
+ */
+export type CreateRequest = z.infer<typeof CreateRequestSchema>;
+
+export function parseCreateRequest(value: unknown): CreateRequest | null {
   const result = CreateRequestSchema.safeParse(value);
   return result.success ? result.data : null;
 }

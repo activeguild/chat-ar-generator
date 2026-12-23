@@ -14,7 +14,7 @@ import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
-import { awaitingStart, exampleBubble } from '../chat/start';
+import { awaitingStart, copyBubble, exampleBubble } from '../chat/start';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
@@ -55,6 +55,7 @@ export const SERVICE_MESSAGES = {
   missingVersion: 'このバージョンはもう残っていません',
   currentVersion: 'このバージョンは、いまの内容です',
   invalidVersion: 'この内容は、いまの決まりに合わないため戻せません',
+  invalidSource: 'この AR は、いまの決まりに合わないため元にできません',
   targetSize: 'かざす画像は短辺 480 画素以上・長辺 640〜4096 画素にしてください',
   ...MEDIA_MESSAGES,
   otherType: '編集画面では AR の種類を変えられません。開き直してください',
@@ -257,6 +258,30 @@ export function createProjectService(options: ServiceOptions) {
     return { ok: true, value: { media, all: [...record.media, media] } };
   }
 
+  /** Claude を呼ばずに config で書き出した状態のプロジェクトを作る（例から・前に作った AR から） */
+  function createPublished(
+    config: ArConfig,
+    title: string,
+    bubble: string,
+    seed: Partial<Pick<ProjectRecord, 'uploads' | 'media' | 'typedTexts'>> & {
+      assetsFrom?: string;
+    } = {},
+  ): Promise<ProjectRecord> {
+    const { assetsFrom, ...fields } = seed;
+    return store.create(options.backend, async (empty) => {
+      const filled = { ...empty, ...fields };
+      if (assetsFrom !== undefined) await store.copyAssets(assetsFrom, empty.id);
+      await publisher(empty.id, filled.uploads)(config);
+      return {
+        ...filled,
+        config,
+        title,
+        publishedVersion: 1,
+        timeline: [{ kind: 'user', text: bubble }],
+      };
+    });
+  }
+
   /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
@@ -294,17 +319,35 @@ export function createProjectService(options: ServiceOptions) {
     async create(example?: ExampleId): Promise<ProjectView> {
       if (example === undefined) return toView(await store.create(options.backend));
       const config = exampleConfig(example);
-      const record = await store.create(options.backend, async (empty) => {
-        await publisher(empty.id, [])(config);
-        return {
-          ...empty,
-          config,
-          title: config.title,
-          publishedVersion: 1,
-          timeline: [{ kind: 'user', text: exampleBubble(config.title) }],
-        };
-      });
-      return toView(record);
+      return toView(await createPublished(config, config.title, exampleBubble(config.title)));
+    },
+
+    /**
+     * 前に作った AR（from）と同じ設定・素材で書き出した、新しいプロジェクトを作る。会話は写さず、Claude も呼ばない。
+     * from は読むだけなので、返答待ちでも・別の経路で作ったものでも元にできる
+     */
+    async copy(from: string): Promise<ServiceResult<ProjectView>> {
+      const loaded = await load(from);
+      if (!loaded.ok) return loaded;
+      const { config: saved, title, uploads, media } = loaded.value;
+      if (saved === null) return reject(SERVICE_MESSAGES.notPublished);
+      const parsed = parseArConfig(saved);
+      // 打った文は会話の一部なので写さない。設定に入っている URL だけは、前に確かめたものとして引き継ぐ
+      const typedTexts = isImageTracking(saved) ? linkUrls(saved) : [];
+      const assets = { uploads, media, typedTexts };
+      const error = parsed.ok ? configError(parsed.config, assets) : parsed.errors.join('\n');
+      if (!parsed.ok || error !== null) {
+        console.error('cannot copy:', { id: from, reason: error });
+        return reject(SERVICE_MESSAGES.invalidSource);
+      }
+      const { config } = parsed;
+      const record = await createPublished(
+        config,
+        `${config.title}（コピー）`,
+        copyBubble(title ?? config.title),
+        { ...assets, assetsFrom: from },
+      );
+      return { ok: true, value: toView(record) };
     },
 
     list: () => store.list(),

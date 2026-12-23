@@ -43,12 +43,19 @@ describe('projects API', () => {
     expect(created.mock.calls[0]?.[1]?.body).toBeUndefined();
 
     const fromExample = stubFetch(Response.json({ project }));
-    await expect(createProject('starHunt')).resolves.toEqual(project);
+    await expect(createProject({ example: 'starHunt' })).resolves.toEqual(project);
     expect(fromExample.mock.calls[0]?.[0]).toBe('/api/projects');
     expect(fromExample.mock.calls[0]?.[1]).toMatchObject({
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{"example":"starHunt"}',
+    });
+
+    const fromCopy = stubFetch(Response.json({ project }));
+    await expect(createProject({ copyFrom: 'p1' })).resolves.toEqual(project);
+    expect(fromCopy.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: '{"copyFrom":"p1"}',
     });
 
     const get = stubFetch(Response.json({ project }));

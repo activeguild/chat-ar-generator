@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +73,38 @@ describe('createProjectStore', () => {
     expect(file).toEqual(created);
     expect(await store.get(created.id)).toEqual(created);
     vi.useRealTimers();
+  });
+
+  it('素材をまとめて別のプロジェクトに写す。素材が無ければ何もしない', async () => {
+    const store = createProjectStore(root);
+    const from = await store.create('api');
+    const to = await store.create('api');
+    await store.copyAssets(from.id, to.id);
+    await expect(readFile(store.assetPath(to.id, 'image-1.png'))).rejects.toThrow('ENOENT');
+    await store.writeAsset(from.id, 'image-1.png', Buffer.from('a'));
+    await store.writeAsset(from.id, 'image-1-target.png', Buffer.from('b'));
+    await store.copyAssets(from.id, to.id);
+    expect(await readFile(store.assetPath(to.id, 'image-1.png'), 'utf8')).toBe('a');
+    expect(await readFile(store.assetPath(to.id, 'image-1-target.png'), 'utf8')).toBe('b');
+  });
+
+  it('素材を写せない失敗は、そのまま投げる', async () => {
+    const store = createProjectStore(root);
+    const from = await store.create('api');
+    const to = await store.create('api');
+    await store.writeAsset(from.id, 'image-1.png', Buffer.from('a'));
+    await writeFile(join(root, 'data', 'projects', to.id, 'assets'), '');
+    await expect(store.copyAssets(from.id, to.id)).rejects.toThrow();
+  });
+
+  it('中身を作れなかったら、途中で置いたファイルも残さずに投げる', async () => {
+    const store = createProjectStore(root);
+    const failed = store.create('api', async (empty) => {
+      await store.writeAsset(empty.id, 'image-1.png', Buffer.from('a'));
+      throw new Error('書けません');
+    });
+    await expect(failed).rejects.toThrow('書けません');
+    expect(await readdir(join(root, 'data', 'projects'))).toEqual([]);
   });
 
   it('無いプロジェクト・不正な ID は null', async () => {
