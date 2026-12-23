@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -734,8 +734,203 @@ export function cakeGeometry(T, height, bottom) {
   return cake;
 }
 
+// 宝箱の寸法。底 -0.5 で作り、後で高さに合わせて伸び縮みさせる
+const CHEST_BOTTOM = -0.5;
+const CHEST = { w: 0.96, d: 0.62, h: 0.42, wall: 0.05 };
+const CHEST_RIM = CHEST_BOTTOM + CHEST.h; // 箱の縁の高さ
+const LID = { rise: 0.24, open: (50 * Math.PI) / 180 }; // ふたのふくらみと、後ろへ開く角度
+const BAND = { width: 0.08, lift: 0.014, x: 0.23 }; // 金具の帯の幅・面からの浮き・左右の帯の位置
+const COINS = 46;
+const COIN = { radius: 0.062, thickness: 0.02 };
+const PILE = 0.1; // 金貨の山の、真ん中の盛り上がり
+// 金の金具。箱が黄・白など明るいときはこげ茶
+const CHEST_METAL_COLORS = [0xffc83d, 0x5a2e1a];
+// 金具の金より濃くする。同じ色だと、光らせたときに陰影が消えて、縁と金貨の山が 1 枚につながって見える
+const COIN_COLORS = [0xf5a010];
+const GEM_COLORS = [0xd7263d];
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火）を足し、足した mesh の一覧を返す。
+ * 宝箱のふたの、left から right までの、横から見て半分の楕円の板。outer はふたの面からの浮き。
+ * wall を渡すと、その厚みを残して中を抜く。省くと、中の詰まった側板になる
+ */
+function lidArch(T, left, right, outer, wall) {
+  const half = CHEST.d / 2;
+  const shape = new T.Shape();
+  shape.absellipse(0, 0, half + outer, LID.rise + outer, 0, Math.PI, false);
+  if (wall) shape.absellipse(0, 0, half - wall, LID.rise - wall, Math.PI, 0, true);
+  return new T.ExtrudeGeometry(shape, {
+    depth: right - left,
+    bevelEnabled: false,
+    curveSegments: 14,
+  })
+    .rotateY(-Math.PI / 2)
+    .translate(right, 0, 0);
+}
+
+/** 閉じた向きで作ったふたの部分を、後ろの縁のちょうつがいで開いて、箱の上に載せる */
+function openLid(geometry) {
+  const half = CHEST.d / 2;
+  return geometry.translate(0, 0, half).rotateX(-LID.open).translate(0, CHEST_RIM, -half);
+}
+
+/** 箱の縁を囲む 4 本の棒。lift だけ外へ、inset だけ内へ出す */
+function chestFrame(T, bottom, top, lift, inset) {
+  const { w, d } = CHEST;
+  const thick = lift + inset;
+  const side = (sign) => (at) => sign * (at / 2 + (lift - inset) / 2);
+  return [side(1), side(-1)].flatMap((out) => [
+    slab(T, w + lift * 2, thick, bottom, top).translate(0, 0, out(d)),
+    slab(T, thick, d - inset * 2, bottom, top).translate(out(w), 0, 0),
+  ]);
+}
+
+/** 錠前。鍵穴を抜いた板を、箱の前の真ん中に付ける */
+function lockGeometry(T) {
+  const plate = new T.Shape()
+    .moveTo(-0.09, 0.08)
+    .lineTo(-0.09, -0.05)
+    .quadraticCurveTo(-0.09, -0.11, 0, -0.12)
+    .quadraticCurveTo(0.09, -0.11, 0.09, -0.05)
+    .lineTo(0.09, 0.08);
+  const hole = new T.Path().moveTo(-0.012, -0.075).lineTo(-0.012, -0.02);
+  hole.absarc(0, 0, 0.028, Math.PI * 1.3, -Math.PI * 0.3, true).lineTo(0.012, -0.075);
+  plate.holes.push(hole);
+  return new T.ExtrudeGeometry(plate, {
+    depth: 0.05,
+    bevelEnabled: false,
+    curveSegments: 8,
+  }).translate(0, CHEST_RIM - 0.08, CHEST.d / 2 - 0.01);
+}
+
+/** 金貨の山の、(x, z) での高さ。縁の内側では縁より少し低い */
+function pileHeight(x, z) {
+  const round =
+    Math.max(0, 1 - (x / (CHEST.w / 2)) ** 2) * Math.max(0, 1 - (z / (CHEST.d / 2)) ** 2);
+  return CHEST_RIM - 0.02 + PILE * round;
+}
+
+/** 山の面に散らした金貨。毎回同じ並びになるよう、乱数を使わず、ひまわりの種の並び（137.5 度ずつ）にする */
+function coinParts(T) {
+  const area = {
+    w: CHEST.w / 2 - CHEST.wall - COIN.radius,
+    d: CHEST.d / 2 - CHEST.wall - COIN.radius,
+  };
+  return Array.from({ length: COINS }, (_, i) => {
+    const turn = i * Math.PI * (3 - Math.sqrt(5));
+    const ring = Math.sqrt((i + 0.5) / COINS);
+    const [x, z] = [Math.cos(turn) * ring * area.w * 1.05, Math.sin(turn) * ring * area.d * 1.05];
+    // 向きをそろえないと、重なった金貨に見える
+    const tilt = 0.25 + (i % 5) * 0.13;
+    return new T.CylinderGeometry(COIN.radius, COIN.radius, COIN.thickness, 16)
+      .rotateX(tilt)
+      .rotateY(turn * 1.7)
+      .translate(x, pileHeight(x, z) + 0.012, z);
+  });
+}
+
+/**
+ * ふたの開いた、金貨の入った宝箱（docs/specs/treasure-chest-shape.md）。前（錠前の側）は +Z。返すのは箱とふたで、
+ * 金具・金貨・宝石は userData.trims に入れ、addAccents が足す。全体の高さを height、底を y = bottom にする
+ */
+export function treasureChestGeometry(T, height, bottom) {
+  const { w, d, wall } = CHEST;
+  const { width, lift } = BAND;
+  // ふたは、帯の部分と板の部分に分けて並べる。板の上に帯を重ねると、帯の側面が、自転の途中でほぼ真横を向いた
+  // 細い面になり、描画の誤差で、手前にある板の表へ細い線になって漏れて見える
+  const [strapIn, strapOut, end] = [BAND.x - width / 2, BAND.x + width / 2, w / 2 - width];
+  const chest = mergeGeometries(T, [
+    // 中は金貨で埋まって見えないので、底から金貨の下までは詰まった箱にする
+    // 底は、金具の底と同じ面にならないよう少し上げる（重なると、ちらついて見える）
+    slab(T, w, d, CHEST_BOTTOM + 0.006, CHEST_RIM - 0.12),
+    ...chestFrame(T, CHEST_RIM - 0.12, CHEST_RIM, 0, wall),
+    ...[
+      lidArch(T, -strapIn, strapIn, 0, wall),
+      lidArch(T, strapOut, end, 0, wall),
+      lidArch(T, -end, -strapOut, 0, wall),
+      // 側板。端の帯の内側にぴったり合わせる（重ねると、底が帯の底と同じ面になり、回るたびにちらつく）
+      lidArch(T, w / 2 - wall, w / 2, -wall),
+      lidArch(T, -w / 2, wall - w / 2, -wall),
+    ].map(openLid),
+  ]);
+  const straps = [-BAND.x, BAND.x];
+  const ends = [-1, 1].map((side) => side * (w / 2 - width / 2 + lift));
+  const metal = mergeGeometries(T, [
+    ...chestFrame(T, CHEST_BOTTOM, CHEST_BOTTOM + 0.06, lift, 0.01),
+    ...chestFrame(T, CHEST_RIM - 0.05, CHEST_RIM + 0.008, lift, wall + 0.004),
+    // 四隅の柱と、前と後ろの帯
+    ...ends.flatMap((x) =>
+      [-1, 1].map((side) =>
+        slab(T, width, width, CHEST_BOTTOM + 0.05, CHEST_RIM - 0.04).translate(
+          x,
+          0,
+          side * (d / 2 - width / 2 + lift),
+        ),
+      ),
+    ),
+    ...straps.flatMap((x) =>
+      [-1, 1].map((side) =>
+        slab(T, width, lift + 0.01, CHEST_BOTTOM + 0.05, CHEST_RIM - 0.04).translate(
+          x,
+          0,
+          side * (d / 2 + (lift - 0.01) / 2),
+        ),
+      ),
+    ),
+    lockGeometry(T),
+    ...[
+      lidArch(T, strapIn, strapOut, lift, wall),
+      lidArch(T, -strapOut, -strapIn, lift, wall),
+      lidArch(T, end, w / 2 + lift, lift, wall),
+      lidArch(T, -w / 2 - lift, -end, lift, wall),
+      // ふたの前の縁。帯の先と同じ面にならないよう、帯より少し外へ出す
+      slab(T, w + lift * 2 + 0.01, wall + lift + 0.006, -0.006, 0.05).translate(
+        0,
+        0,
+        d / 2 - (wall - lift - 0.006) / 2,
+      ),
+    ].map(openLid),
+  ]);
+  const pile = new T.PlaneGeometry(w - wall * 2, d - wall * 2, 14, 10).rotateX(-Math.PI / 2);
+  const points = pile.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    points.setY(i, pileHeight(points.getX(i), points.getZ(i)));
+  }
+  pile.computeVertexNormals();
+  const coins = mergeGeometries(T, [pile, ...coinParts(T)]);
+  const gems = mergeGeometries(
+    T,
+    [
+      [-0.2, 0.1],
+      [0.05, 0.14],
+      [0.25, 0.02],
+    ].map(([x, z], i) =>
+      new T.OctahedronGeometry(0.058)
+        .scale(1, 0.8, 1)
+        .rotateY(i)
+        .translate(x, pileHeight(x, z) + 0.05, z),
+    ),
+  );
+  const geometries = [chest, metal, coins, gems];
+  const top = Math.max(
+    ...geometries.map((geometry) => {
+      geometry.computeBoundingBox();
+      return geometry.boundingBox.max.y;
+    }),
+  );
+  const k = height / (top - CHEST_BOTTOM);
+  for (const geometry of geometries) {
+    geometry.scale(k, k, k).translate(0, bottom - CHEST_BOTTOM * k, 0);
+  }
+  chest.userData.trims = [
+    { geometry: metal, colors: CHEST_METAL_COLORS },
+    { geometry: coins, colors: COIN_COLORS },
+    { geometry: gems, colors: GEM_COLORS },
+  ];
+  return chest;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccents(T, mesh, hex) {
@@ -805,8 +1000,8 @@ function addTrim(T, mesh, hex, { geometry, colors }) {
   return trim;
 }
 
-// 表（+Z）のある形。だるまは立体だが、顔が前にしか無い
-const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma'];
+// 表（+Z）のある形。だるまと宝箱は立体だが、顔・錠前と中身が前からしか見えない
+const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest'];
 
 /**
  * 表のある形なら、表（+Z）を体験する人のいる原点へ向ける。ほかの形は向けない（いままでの見た目を変えない）。
@@ -818,7 +1013,7 @@ export function faceViewer(shape, holder) {
 }
 
 // 上下のある形。横の軸でも回すと逆さになる
-const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree', 'daruma', 'cake'];
+const UPRIGHT_SHAPES = ['balloon', 'gift', 'christmasTree', 'daruma', 'cake', 'treasureChest'];
 
 /**
  * 360 度の自転を dt 秒ぶん進める。boost は見つけたときに足す速さ（ラジアン/秒）。
