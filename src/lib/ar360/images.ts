@@ -36,7 +36,7 @@ export function lpFiles(lp: Lp): string[] {
   return files;
 }
 
-/** 設定が指す画像の名前（重ねない）。書き出すページのフォルダにはこれだけを入れる */
+/** 設定が指すアップロードした画像の名前（重ねない。用意した景色は入れない）。書き出すページのフォルダにはこれだけを入れる */
 export function imageFiles(config: Ar360Config): string[] {
   const background = config.background.type === 'image' ? [config.background.file] : [];
   return [...new Set([...background, ...lpFiles(config.lp)])];

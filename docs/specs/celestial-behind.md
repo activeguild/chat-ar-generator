@@ -1,6 +1,6 @@
 # 後ろに置いた太陽・月を、欠けずに見せる（360 度）
 
-- 状態: 確定
+- 状態: 廃止（`scene-background.md` に置き換え）
 - 依頼: 2026-12-23・定期実行（プロダクト改善、1 時間ごと）
 - 関連 PR: https://github.com/activeguild/chat-ar-generator/pull/123
 
@@ -49,3 +49,4 @@
 ## 変更履歴
 
 - 2026-12-23 作成（定期実行）
+- 2026-12-23 廃止。色で描く背景をやめた（`scene-background.md`）

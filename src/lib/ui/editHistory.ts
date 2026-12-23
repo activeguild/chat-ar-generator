@@ -45,6 +45,8 @@ function changedFields(before: unknown, after: unknown, path: string[]): string[
   if (name === 'items') return [path];
   // 画像を外すのは「消す」で、選び直した分とまとめない
   if (name === 'file' && after === undefined) return null;
+  // 景色は見本のボタンで選ぶので、続けて押しても 1 回ずつ戻す
+  if (name === 'scene') return null;
   if (Array.isArray(before) || Array.isArray(after)) {
     if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) {
       return null;

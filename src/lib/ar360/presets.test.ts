@@ -12,16 +12,7 @@ import {
 const base: Ar360Config = {
   title: '展示会',
   description: '',
-  background: {
-    type: 'procedural',
-    sky: { top: '#0F1B3D', middle: '#3B5B94', horizon: '#F2B279' },
-    stars: 0,
-    celestial: 'none',
-    celestialAzimuth: 0,
-    mountains: { far: '#4A4F7E', near: '#262D52' },
-    ground: '#1F2A4A',
-    gridLine: '#2EC4B6',
-  },
+  background: { type: 'scene', scene: 'magic-forest' },
   objects: Array.from({ length: 5 }, () => ({ shape: 'sphere', color: '#FF0000', label: '' })),
   layout: { type: 'ring', distance: 5 },
   features: { findGame: false, spatialAudio: false, fireworks: false, walking: false },

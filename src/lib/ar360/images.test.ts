@@ -6,7 +6,7 @@ import { checkImages, imageFiles, LP_IMAGE_LIMITS, UPLOAD_LIMITS, withinLimits }
 const MB = 1024 * 1024;
 
 const base = {
-  background: { type: 'procedural' },
+  background: { type: 'scene', scene: 'beach-day' },
   lp: { background: { type: 'solid', color: '#000000' }, blocks: [{ type: 'button', text: 'a' }] },
 } as unknown as Ar360Config;
 

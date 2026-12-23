@@ -4,6 +4,7 @@ import type { UploadedImage, UploadedMedia } from '../projects/types';
 import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock } from './config';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
 import { placeObjects, resetsHeights, withoutHeights } from './layout';
+import { DEFAULT_SCENE } from './scenes';
 
 export const MAX_OBJECTS = 12;
 export const MAX_BLOCKS = 12;
@@ -317,27 +318,6 @@ export function errorsFor(errors: string[], path: string, exact = false): string
 type Background = Ar360Config['background'];
 type LpBackground = Lp['background'];
 
-/** 雲を なし から選んだときの色（決定 195） */
-export const DEFAULT_CLOUD_COLOR = '#FFFFFF';
-
-/** 地面の種類を海にしたときの既定（docs/specs/sea-background.md の決定 5） */
-export const DEFAULT_SEA = { type: 'sea', color: '#17608F', waveColor: '#CFEFFA' } as const;
-
-/** 遠くの景色を街並みにしたときの既定（docs/specs/city-background.md の決定 4） */
-export const DEFAULT_CITY = { type: 'city', color: '#1B2340', windowColor: '#FFD98A' } as const;
-
-/** 自動生成の背景へ切り替えたときの既定（夜空と山並み） */
-export const DEFAULT_SKY: Extract<Background, { type: 'procedural' }> = {
-  type: 'procedural',
-  sky: { top: '#0B1026', middle: '#1B2A4A', horizon: '#3A506B' },
-  stars: 300,
-  celestial: 'moon',
-  celestialAzimuth: 0,
-  mountains: { far: '#2A3550', near: '#141B2D' },
-  ground: '#0E1320',
-  gridLine: '#2E6BE5',
-};
-
 /**
  * 360 度背景の種類を切り替える。前の設定（original）が同じ種類ならそれに戻し、
  * 画像はいちばん新しいアップロードを使う（無ければ切り替えられないので null）
@@ -349,10 +329,10 @@ export function switchBackground(
   original: Background | null,
 ): Ar360Config | null {
   if (config.background.type === type) return config;
-  if (type === 'procedural') {
-    return { ...config, background: original?.type === 'procedural' ? original : DEFAULT_SKY };
+  if (original?.type === type) return { ...config, background: original };
+  if (type === 'scene') {
+    return { ...config, background: { type: 'scene', scene: DEFAULT_SCENE } };
   }
-  if (original?.type === 'image') return { ...config, background: original };
   const image = uploads.at(-1);
   if (image === undefined) return null;
   return { ...config, background: { type: 'image', file: image.file } };
@@ -388,16 +368,12 @@ export function sameConfig(a: unknown, b: unknown): boolean {
 
 /**
  * 画面で見せる設定。周囲の演出の色のうち、打っている途中（#RRGGBB でない）ものは外す。
- * 雲の色が打っている途中なら、雲を なし で見せる（決定 196）。
- * 海の色・波の色が打っている途中なら、その色だけ既定の色で見せる（sea-background.md の決定 7）。ビルの色・窓の明かり・地面・地面の線も同じ（city-background.md の決定 5・12）。
  * 光らせた物の色が打っている途中なら、その物は光らせずに見せる（光の輪のグラデーションが色を読めず、描画が止まるため）。
  * 並べ方の距離・広がりの欄が空なら、既定の値の並びで見せる（editor-duplicate.md の決定 9）。
  * ほかの項目はそのまま見せる（色を打っている間もほかの編集はすぐ映す）
  */
 export function previewConfig<C extends ArConfig>(config: C): C {
-  return previewAmbient(
-    previewGlow(previewSkyline(previewGround(previewWater(previewClouds(previewLayout(config)))))),
-  );
+  return previewAmbient(previewGlow(previewLayout(config)));
 }
 
 function previewLayout<C extends ArConfig>(config: C): C {
@@ -411,59 +387,6 @@ function previewGlow<C extends ArConfig>(config: C): C {
   const typing = (o: Ar360Config['objects'][number]) => o.glow === true && !HEX_COLOR.test(o.color);
   if (!config.objects.some(typing)) return config;
   return { ...config, objects: config.objects.map((o) => (typing(o) ? { ...o, glow: false } : o)) };
-}
-
-function previewClouds<C extends ArConfig>(config: C): C {
-  if (isImageTracking(config)) return config;
-  const background = config.background;
-  if (background.type !== 'procedural' || background.clouds === undefined) return config;
-  if (background.clouds.amount === 'none' || HEX_COLOR.test(background.clouds.color)) return config;
-  return { ...config, background: { ...background, clouds: { amount: 'none' } } };
-}
-
-function previewWater<C extends ArConfig>(config: C): C {
-  if (isImageTracking(config)) return config;
-  const background = config.background;
-  if (background.type !== 'procedural' || background.water?.type !== 'sea') return config;
-  const { color, waveColor } = background.water;
-  if (HEX_COLOR.test(color) && HEX_COLOR.test(waveColor)) return config;
-  const water = {
-    type: 'sea' as const,
-    color: HEX_COLOR.test(color) ? color : DEFAULT_SEA.color,
-    waveColor: HEX_COLOR.test(waveColor) ? waveColor : DEFAULT_SEA.waveColor,
-  };
-  return { ...config, background: { ...background, water } };
-}
-
-// キャンバスは読めない色を無視して直前の色のまま塗るので、地面が月や太陽の色になる
-function previewGround<C extends ArConfig>(config: C): C {
-  if (isImageTracking(config)) return config;
-  const background = config.background;
-  if (background.type !== 'procedural') return config;
-  const { ground, gridLine } = background;
-  if (HEX_COLOR.test(ground) && HEX_COLOR.test(gridLine)) return config;
-  return {
-    ...config,
-    background: {
-      ...background,
-      ground: HEX_COLOR.test(ground) ? ground : DEFAULT_SKY.ground,
-      gridLine: HEX_COLOR.test(gridLine) ? gridLine : DEFAULT_SKY.gridLine,
-    },
-  };
-}
-
-function previewSkyline<C extends ArConfig>(config: C): C {
-  if (isImageTracking(config)) return config;
-  const background = config.background;
-  if (background.type !== 'procedural' || background.skyline?.type !== 'city') return config;
-  const { color, windowColor } = background.skyline;
-  if (HEX_COLOR.test(color) && HEX_COLOR.test(windowColor)) return config;
-  const skyline = {
-    type: 'city' as const,
-    color: HEX_COLOR.test(color) ? color : DEFAULT_CITY.color,
-    windowColor: HEX_COLOR.test(windowColor) ? windowColor : DEFAULT_CITY.windowColor,
-  };
-  return { ...config, background: { ...background, skyline } };
 }
 
 function previewAmbient<C extends ArConfig>(config: C): C {
@@ -482,7 +405,7 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 
 /**
  * 「なし」「出さない」など、設定に無いのと同じ意味の値を比べる前に取り除く
- * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192、海の「なし」は sea-background.md の R5、街並みの「なし」は city-background.md の R4、
+ * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、
  * 写真の文字の空は photo-caption.md の決定 6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、見つける順番の OFF は find-game-order.md の R10、
  * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8、はずれでない（decoy: false）は find-game-decoy.md の R9、揺れ方の「ふわふわ浮く」は ar360-object-motion.md の R7）
  */
@@ -496,23 +419,9 @@ export function withoutImplicitNone(value: unknown): unknown {
       findOrder?: unknown;
     };
     ui?: { photo?: unknown; photoCaption?: unknown };
-    background?: {
-      clouds?: { amount?: unknown };
-      water?: { type?: unknown };
-      skyline?: { type?: unknown };
-    };
     objects?: unknown;
   } | null;
   let result = config;
-  if (config?.background?.clouds?.amount === 'none') {
-    result = { ...config, background: { ...config.background, clouds: undefined } };
-  }
-  if (config?.background?.water?.type === 'none') {
-    result = { ...result, background: { ...result?.background, water: undefined } };
-  }
-  if (config?.background?.skyline?.type === 'none') {
-    result = { ...result, background: { ...result?.background, skyline: undefined } };
-  }
   if (config?.features?.ambient?.type === 'none') {
     result = { ...result, features: { ...config.features, ambient: undefined } };
   }
