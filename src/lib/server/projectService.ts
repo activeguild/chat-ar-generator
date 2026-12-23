@@ -14,7 +14,7 @@ import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
-import { awaitingStart, copyBubble, copyNotice, exampleBubble } from '../chat/start';
+import { awaitingStart, copyBubble, copyNotice, exampleBubble, ideaBubble } from '../chat/start';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
@@ -329,6 +329,16 @@ export function createProjectService(options: ServiceOptions) {
       if (example === undefined) return toView(await store.create(options.backend));
       const config = exampleConfig(example);
       return toView(await createPublished(config, config.title, exampleBubble(config.title)));
+    },
+
+    /** 作りたいもの（idea）を書いた文から始める。書き出しはせず、Claude には開始の依頼で伝える */
+    async createFromIdea(idea: string): Promise<ProjectView> {
+      const record = await store.create(options.backend, async (empty) => ({
+        ...empty,
+        timeline: [{ kind: 'user', text: ideaBubble(idea) }],
+        typedTexts: [idea],
+      }));
+      return toView(record);
     },
 
     /**

@@ -175,6 +175,24 @@ describe('projectService', () => {
     expect(createMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('作りたいものを書いて作ると、書き出さずに吹き出しだけを置き、打った文として残す', async () => {
+    const created = await service.createFromIdea('チラシから https://example.com/menu を開く');
+    expect(created).toMatchObject({
+      title: null,
+      config: null,
+      publishedVersion: 0,
+      timeline: [
+        { kind: 'user', text: '作りたいもの: チラシから https://example.com/menu を開く' },
+      ],
+      awaitingStart: true,
+    });
+    expect(createMessage).not.toHaveBeenCalled();
+    const file = join(root, 'data', 'projects', created.id, 'project.json');
+    expect(JSON.parse(await readFile(file, 'utf8')).typedTexts).toEqual([
+      'チラシから https://example.com/menu を開く',
+    ]);
+  });
+
   it('例の書き出しに失敗したら、作りかけのプロジェクトを残さない', async () => {
     // output をファイルにして、書き出し先のフォルダを作れなくする
     await writeFile(join(root, 'output'), '');

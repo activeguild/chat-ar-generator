@@ -95,7 +95,7 @@ export async function fetchProjects(signal?: AbortSignal): Promise<ProjectSummar
   return body.projects;
 }
 
-/** プロジェクトを作る。from（例・前に作った AR）を渡すと、その設定で書き出した状態から始まる */
+/** プロジェクトを作る。from に例・前に作った AR を渡すと、その設定で書き出した状態から始まる。書いた文を渡すと、その文から会話が始まる */
 export async function createProject(from?: CreateRequest): Promise<ProjectView> {
   const body = await request<ProjectResponse>(
     '/api/projects',

@@ -89,3 +89,4 @@
 | [lp-entrance.md](./lp-entrance.md) | LP の文と部品が、開いたときに上から順に現れる動きを付ける（360 度・画像トラッキング） | 確定 |
 | [scene-choice-samples.md](./scene-choice-samples.md) | チャットで背景の景色を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [duplicate-project.md](./duplicate-project.md) | 書き出した AR を元に、新しい AR を作る | 確定 |
+| [start-from-idea.md](./start-from-idea.md) | 作りたいものを書いて、AR を作り始める | 確定 |

@@ -43,6 +43,21 @@ describe('/api/projects', () => {
     });
   });
 
+  it('作りたいものを送ると、その文から始まる書き出し前のプロジェクトを作る', async () => {
+    const created = await POST(post('{"idea":"夏祭りで金魚を集めるゲーム"}'));
+    expect(created.status).toBe(201);
+    const { project } = await created.json();
+    expect(project).toMatchObject({
+      title: null,
+      publishedVersion: 0,
+      config: null,
+      timeline: [{ kind: 'user', text: '作りたいもの: 夏祭りで金魚を集めるゲーム' }],
+      awaitingStart: true,
+    });
+    const { projects } = await (await GET()).json();
+    expect(projects).toMatchObject([{ id: project.id, published: false }]);
+  });
+
   it('例を選ぶと、その設定で書き出したプロジェクトを作る', async () => {
     const created = await POST(post('{"example":"starHunt"}'));
     expect(created.status).toBe(201);

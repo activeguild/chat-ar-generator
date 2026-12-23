@@ -6,6 +6,7 @@ import {
   parseRestoreRequest,
   parseShareCardRequest,
 } from './requests';
+import { MAX_IDEA_LENGTH } from './types';
 
 function pngHeader(width: number, height: number, size = 24): Buffer {
   const data = Buffer.alloc(size);
@@ -33,6 +34,21 @@ describe('parseCreateRequest', () => {
       { copyFrom: 1 },
       { copyFrom: 'a'.repeat(101) },
       { copyFrom: 'p1', example: 'starHunt' },
+    ]) {
+      expect(parseCreateRequest(value)).toBeNull();
+    }
+  });
+
+  it('作りたいものの文を、前後の空白を除いて受け付ける。空・長すぎるもの・文字でないものは断る', () => {
+    expect(MAX_IDEA_LENGTH).toBe(300);
+    expect(parseCreateRequest({ idea: ' 夏祭り\n金魚 \n' })).toEqual({ idea: '夏祭り\n金魚' });
+    expect(parseCreateRequest({ idea: 'あ'.repeat(300) })).not.toBeNull();
+    for (const value of [
+      { idea: '' },
+      { idea: ' \n　' },
+      { idea: 'あ'.repeat(301) },
+      { idea: 1 },
+      { idea: '夏祭り', example: 'starHunt' },
     ]) {
       expect(parseCreateRequest(value)).toBeNull();
     }

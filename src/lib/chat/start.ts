@@ -77,6 +77,24 @@ export function copyMessage(config: ArConfig, version: number, notice = ''): str
   );
 }
 
+/** 作りたいものを書いて始めたプロジェクトの、会話の先頭の吹き出し */
+export function ideaBubble(idea: string): string {
+  return `作りたいもの: ${idea}`;
+}
+
+const IDEA_BUBBLE = /^作りたいもの: (.+)$/s;
+
+/**
+ * 作りたいものを書いて始めたことを Claude に伝える文（docs/specs/start-from-idea.md）。書いた文は別の発言として続ける。
+ * 書いた文が断られたときは、その発言だけを会話から外すので、続きが無くても意味が通る文にする
+ */
+export const IDEA_START =
+  'ユーザーは作りたいものを自分の言葉で書いて、AR を作り始めました。書いた文は、この次に続きます。\n' +
+  '書いた文から分かることは聞き直さず、次のように進めてください。\n' +
+  '1. 受け取った内容を 1 文で言い直してから、「進め方（共通）」の 1 の 4 問（用途・雰囲気・オブジェクト・機能）のうち、書いた文から分からないものだけを、同じ見出しと決まりで 1 枚の ask_user にまとめて聞く（questions は 2〜4 問のときに使い、1 問だけなら使わずに text で聞く）。選択肢は、書いた文の内容に合うものにする。4 問とも分かるときは聞かずに 2 へ進む\n' +
+  '2. 「進め方（共通）」の 2（プリセットの提案）から、いつもどおり進める。書いた文にあった希望は、聞かなかったものも含めて設定に入れる\n' +
+  '書いた文が無いとき・何を作りたいか読み取れないときは、「進め方（共通）」の 1 から始めてください。';
+
 type Published = Pick<ProjectRecord, 'config' | 'publishedVersion' | 'timeline'>;
 
 /** 会話の先頭の吹き出しが、こちらが作ったその形か */
@@ -85,42 +103,55 @@ function beganWith(timeline: ProjectRecord['timeline'], bubble: RegExp): boolean
   return first?.kind === 'user' && bubble.test(first.text);
 }
 
-/** 会話を始めるときに Claude に送る文。例・前に作った AR から始めたプロジェクトは、開始の前から設定を持っている */
-export function startMessage({ config, publishedVersion, timeline }: Published): string {
-  if (config === null) return START_MESSAGE;
-  if (!beganWith(timeline, COPY_BUBBLE)) return exampleMessage(config, publishedVersion);
+/** 作りたいものを書いて始めたプロジェクトの、書いた文（そうでなければ null） */
+function ideaOf([first]: ProjectRecord['timeline']): string | null {
+  return first?.kind === 'user' ? (IDEA_BUBBLE.exec(first.text)?.[1] ?? null) : null;
+}
+
+/**
+ * 会話を始めるときに Claude に送る文（1 つずつ別の発言にする）。
+ * 例・前に作った AR から始めたプロジェクトは、開始の前から設定を持っている
+ */
+export function startTexts({ config, publishedVersion, timeline }: Published): string[] {
+  const idea = ideaOf(timeline);
+  if (idea !== null) return [IDEA_START, idea];
+  if (config === null) return [START_MESSAGE];
+  if (!beganWith(timeline, COPY_BUBBLE)) return [exampleMessage(config, publishedVersion)];
   const [, second] = timeline;
   const noticed = second?.kind === 'notice' && second.text.startsWith(COPY_NOTICE_START);
-  return copyMessage(config, publishedVersion, noticed ? second.text : '');
+  return [copyMessage(config, publishedVersion, noticed ? second.text : '')];
 }
 
 /**
  * 会話がまだ無いうちに、開始の依頼より先に別の送信（文・画像・編集）が来たとき、その前に付ける文（要らなければ null）。
- * 開始の依頼が届かなかった後に「再送」を押さずに続けると、Claude が例の設定を知らないまま作り直してしまうため
+ * 開始の依頼が届かなかった後に「再送」を押さずに続けると、Claude が例の設定や書いた文を知らないまま進めてしまうため
  */
-export function missedStart(record: Published, input: TurnInput, begun: boolean): string | null {
+export function missedStart(record: Published, input: TurnInput, begun: boolean): string[] | null {
   if (begun || input.kind === 'start' || input.kind === 'retry') return null;
   // 編集の確定・前の内容に戻したときは、record がその後の設定になっている。その知らせが続くので、ここでは前を伝える
   const source: Published =
     input.kind === 'edit' || input.kind === 'restore'
       ? { ...record, config: input.before, publishedVersion: input.version - 1 }
       : record;
-  return source.config === null ? null : startMessage(source);
+  return source.config === null && ideaOf(source.timeline) === null ? null : startTexts(source);
 }
 
 /**
- * 例・前に作った AR から始めたことが Claude に伝わったと言えるか（どちらでもなければ、伝えることが無いので true）。
+ * 例・前に作った AR・書いた文から始めたことが Claude に伝わったと言えるか（どちらでもなければ、伝えることが無いので true）。
  * Claude Code は未ログインなどの失敗でも会話の ID を返すので、ID ではなく、Claude が一度でも答えたか・書き出したかで見る
  */
 export function heardStart({
   timeline,
   publishedVersion,
 }: Pick<ProjectRecord, 'timeline' | 'publishedVersion'>): boolean {
-  if (!beganWith(timeline, EXAMPLE_BUBBLE) && !beganWith(timeline, COPY_BUBBLE)) return true;
+  const fromIdea = ideaOf(timeline) !== null;
+  if (!fromIdea && !beganWith(timeline, EXAMPLE_BUBBLE) && !beganWith(timeline, COPY_BUBBLE)) {
+    return true;
+  }
   if (timeline.some((item) => item.kind === 'assistant' || item.kind === 'question')) return true;
-  // 文を出さずに書き出しだけをした回もある。最初の書き出し（1）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
+  // 文を出さずに書き出しだけをした回もある。最初の書き出し（1。書いた文から始めたときは無い）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
   const edits = timeline.filter((item) => item.kind === 'user' && isEditBubble(item.text));
-  return publishedVersion > 1 + edits.length;
+  return publishedVersion > (fromIdea ? 0 : 1) + edits.length;
 }
 
 /** 開始の文としてこちらが作った文か（断られた送信を外すとき、こちらが作った文として残す） */
@@ -128,12 +159,13 @@ export function isStartMessage(text: string): boolean {
   return (
     text === START_MESSAGE ||
     LEGACY_START_MESSAGES.includes(text) ||
+    text === IDEA_START ||
     text.startsWith(EXAMPLE_START) ||
     text.startsWith(COPY_START)
   );
 }
 
-/** まだ一度も Claude に送っていないか。例・前に作った AR から始めたプロジェクトは、書き出しと吹き出しがあっても開始の前 */
+/** まだ一度も Claude に送っていないか。例・前に作った AR・書いた文から始めたプロジェクトは、書き出しや吹き出しがあっても開始の前 */
 export function awaitingStart(
   record: Pick<ProjectRecord, 'history' | 'sessionId' | 'retryPrompt'>,
 ): boolean {

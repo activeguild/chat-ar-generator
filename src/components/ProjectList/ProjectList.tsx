@@ -8,6 +8,7 @@ import type { CreateRequest } from '../../lib/projects/requests';
 import type { ProjectSummary } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import { ExamplePicker } from '../ExamplePicker/ExamplePicker';
+import { IdeaForm } from '../IdeaForm/IdeaForm';
 import styles from './ProjectList.module.scss';
 
 const messageOf = (error: unknown) =>
@@ -24,7 +25,8 @@ const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block:
 export function ProjectList() {
   const router = useRouter();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [from, setFrom] = useState<'idea' | 'other' | null>(null);
+  const creating = from !== null;
   const [error, setError] = useState<string | null>(null);
   // 取得の失敗を「0 件」と見分ける（失敗したのに「まだプロジェクトはありません」と出さない）
   const [listFailed, setListFailed] = useState(false);
@@ -43,26 +45,31 @@ export function ProjectList() {
 
   // 画面の再描画（ボタンの disabled）より先に 2 回目の押下が来ても、作るのは 1 件にする
   const inFlight = useRef(false);
-  const create = async (from?: CreateRequest) => {
+  const create = async (request?: CreateRequest) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    setCreating(true);
+    setFrom(request !== undefined && 'idea' in request ? 'idea' : 'other');
     setError(null);
     try {
-      const project = await createProject(from);
+      const project = await createProject(request);
       router.push(`/projects/${project.id}`);
     } catch (cause) {
       console.error(cause);
       setError(messageOf(cause));
       inFlight.current = false;
-      setCreating(false);
+      setFrom(null);
     }
   };
 
   return (
     <div className={styles.list}>
-      <Button onClick={() => void create()} disabled={creating}>
-        {creating ? '作成中…' : '新しい AR を作る'}
+      <IdeaForm
+        disabled={creating}
+        creating={from === 'idea'}
+        onSubmit={(idea) => void create({ idea })}
+      />
+      <Button variant="secondary" onClick={() => void create()} disabled={creating}>
+        {from === 'other' ? '作成中…' : '新しい AR を作る'}
       </Button>
       {error !== null && (
         <p ref={reveal} className={styles.error} role="alert">
