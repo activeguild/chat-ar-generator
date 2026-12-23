@@ -4,6 +4,7 @@ import {
   escapeHtml,
   modulePreloads,
   type PageEditor,
+  pageLp,
   pageSources,
   renderLp,
 } from '../ar360/page';
@@ -91,7 +92,7 @@ ${at('bottom')}</div>
   <p>画像にかざしてください</p>
 </div>
 
-${renderLp(lp, IMAGE_TRACKING_HOW_TO, blurFile)}
+${renderLp(pageLp(lp, editor), IMAGE_TRACKING_HOW_TO, blurFile)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
 import * as THREE from '${code}three.module.js';

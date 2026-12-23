@@ -273,6 +273,63 @@ describe('setConfig（読みにくい LP の色。chat-lp-readable.md）', () =>
   });
 });
 
+describe('setConfig（LP の動き。lp-entrance.md の R6）', () => {
+  const rise = { ...editConfig, lp: { ...editConfig.lp, entrance: 'rise' as const } };
+  const KEPT = 'lp.entrance（rise）は書かれていなかったので、前の値を残しました。';
+
+  it('省いた書き出しでは前の動きを残して書き出し、知らせる', async () => {
+    const record = projectRecord({ uploads: editUploads, config: rise });
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const { text } = await setConfig(record, SET_AR_CONFIG, editConfig, publish);
+    expect(text).toContain(KEPT);
+    expect(publish.mock.calls[0]?.[0].lp).toEqual(rise.lp);
+    expect(record.config?.lp).toEqual(rise.lp);
+  });
+
+  it('画像トラッキングに切り替えた書き出しでも残す', async () => {
+    const record = { ...itRecord(), config: rise };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itInput, async () => {});
+    expect(text).toContain(KEPT);
+    expect(record.config?.lp).toEqual({ ...itInput.lp, entrance: 'rise' });
+  });
+
+  it('画像トラッキングのままでも、360 度に切り替えても残す', async () => {
+    const itRise = { ...itConfig, lp: { ...itConfig.lp, entrance: 'rise' as const } };
+    for (const [tool, input] of [
+      [SET_IMAGE_TRACKING_CONFIG, itInput],
+      [SET_AR_CONFIG, editConfig],
+    ] as const) {
+      const record = projectRecord({
+        uploads: tool === SET_AR_CONFIG ? editUploads : [target],
+        media: [video],
+        typedTexts: [said],
+        config: itRise,
+      });
+      const { text } = await setConfig(record, tool, input, async () => {});
+      expect(text).toContain(KEPT);
+      expect(record.config?.lp).toEqual({ ...input.lp, entrance: 'rise' });
+    }
+  });
+
+  it('前の設定が無い・動きなしなら、結果の文に出さない', async () => {
+    const none = { ...editConfig, lp: { ...editConfig.lp, entrance: 'none' as const } };
+    for (const config of [null, editConfig, none]) {
+      const record = projectRecord({ uploads: editUploads, config });
+      const { ok, text } = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});
+      expect(ok).toBe(true);
+      expect(text).not.toContain('lp.entrance');
+    }
+  });
+
+  it('none を書けばやめられ、知らせない', async () => {
+    const record = projectRecord({ uploads: editUploads, config: rise });
+    const none = { ...editConfig, lp: { ...editConfig.lp, entrance: 'none' } };
+    const { text } = await setConfig(record, SET_AR_CONFIG, none, async () => {});
+    expect(text).not.toContain('lp.entrance');
+    expect(record.config?.lp.entrance).toBe('none');
+  });
+});
+
 describe('configError', () => {
   it('問題が無ければ null', () => {
     expect(configError(editConfig, projectRecord({ uploads: editUploads }))).toBeNull();

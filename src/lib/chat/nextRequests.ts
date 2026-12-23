@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { type Ar360Config, type Lp, showsPhoto } from '../ar360/config';
+import { type Ar360Config, type Lp, lpMoves, showsPhoto } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { MAX_PARTS } from '../imageTracking/config';
@@ -28,6 +28,10 @@ const MOOD = {
 const SCENE = {
   label: '背景の景色を選び直す',
   text: '背景の景色を変えたいです。合う景色の候補を見せてください。',
+};
+const LP_ENTRANCE = {
+  label: '開始画面に動きを付ける',
+  text: '開始画面の文や画像が、順番に現れる動きを付けてください。',
 };
 const PHOTO = {
   label: '記念写真を撮れるようにする',
@@ -86,6 +90,7 @@ function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
     [ambient === undefined || ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
+    [!lpMoves(lp), LP_ENTRANCE],
     [!objects.some((o) => o.glow), GLOW],
     [true, SCENE],
   ];
@@ -101,6 +106,7 @@ function imageTrackingRules({ lp, features, parts }: ImageTrackingConfig): Rule[
     [ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
+    [!lpMoves(lp), LP_ENTRANCE],
   ];
 }
 

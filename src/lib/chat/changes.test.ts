@@ -49,6 +49,7 @@ describe('changeSummary（360 度）', () => {
     ],
     [['LP の書体'], lp({ font: 'mincho' })],
     [['LP の配置'], lp({ align: 'left', verticalPosition: 'top' })],
+    [['LP の動き'], lp({ entrance: 'rise' })],
     [['LP の文と部品'], lp({ blocks: [{ type: 'button', text: '始める' }] })],
     [['体験中の UI'], { ...base, ui: { ...base.ui, compass: 'top', reticle: true } }],
   ])('%j', (names, after) => {

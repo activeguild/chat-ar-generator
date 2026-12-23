@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
-import { type Lp, type LpBlock, MAX_FAQ } from '../../lib/ar360/config';
+import { type Lp, type LpBlock, lpMoves, MAX_FAQ } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
 import {
   type HardToRead,
@@ -236,6 +236,19 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
           ]}
           onChange={(buttonRadius) => setLp({ buttonRadius })}
         />
+        <SelectField
+          label="現れ方"
+          value={lp.entrance ?? 'none'}
+          options={[
+            { value: 'none', label: '動きなし' },
+            { value: 'fade', label: 'ふわっと現れる' },
+            { value: 'rise', label: '下から浮かび上がる' },
+          ]}
+          onChange={(entrance) => setLp({ entrance })}
+        />
+        {lpMoves(lp) && (
+          <p className={styles.note}>編集画面では動きません。確定した後のプレビューで動きます</p>
+        )}
       </FieldGroup>
     </>
   );

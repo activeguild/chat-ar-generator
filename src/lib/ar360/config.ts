@@ -27,6 +27,7 @@ export const OBJECT_SHAPES = [
   'christmasTree',
   'daruma',
   'cake',
+  'treasureChest',
 ] as const;
 
 /** 色の形（#RRGGBB） */
@@ -186,6 +187,9 @@ export const ENTRANCES = ['pop', 'drop', 'rise', 'spin', 'none'] as const;
 
 export type Completion = z.infer<typeof Completion>;
 
+/** LP の部品の現れ方。none = 動かさない、fade = ふわっと、rise = 下から浮かび上がる */
+export const LP_ENTRANCES = ['none', 'fade', 'rise'] as const;
+
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
 export const LpSchema = z
   .object({
@@ -197,11 +201,18 @@ export const LpSchema = z
     buttonTextColor: Color,
     font: z.enum(['gothic', 'mincho', 'rounded']),
     buttonRadius: z.enum(['square', 'rounded', 'pill']),
+    // 部品の現れ方（docs/specs/lp-entrance.md）。この項目より前に作った設定には無く、動かさないとみなす
+    entrance: z.enum(LP_ENTRANCES).optional(),
     blocks: z.array(LpBlock).min(1).max(12),
   })
   .strict();
 
 export type Lp = z.infer<typeof LpSchema>;
+
+/** 部品が現れる動きを付けた LP か（設定に無いのは「動かさない」と同じ） */
+export function lpMoves({ entrance }: Lp): boolean {
+  return entrance !== undefined && entrance !== 'none';
+}
 
 /** 写真の文字。帯に 1 行で描くので改行は使えず、空白だけだと文字の無い帯になる */
 const PhotoCaption = z

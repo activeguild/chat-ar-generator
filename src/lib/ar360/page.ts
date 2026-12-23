@@ -5,6 +5,7 @@ import {
   hidesNames,
   type Lp,
   type LpBlock,
+  lpMoves,
 } from './config';
 import { placeObjects } from './layout';
 import { panoramaFile, panoramaPreviewFile } from './scenes';
@@ -192,6 +193,24 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
   }
 }
 
+/** 編集画面では部品を動かさない（直すたびに組み直すので、毎回消えて見える） */
+export function pageLp(lp: Lp, editor: object | undefined): Lp {
+  return editor === undefined ? lp : { ...lp, entrance: 'none' };
+}
+
+/**
+ * 動かす部品に、上からの順番を付ける。開始ボタンはすぐ押せるように、また lp-start-button.js が場所を測るので動かさない。
+ * :nth-child で数えると、開いた後に足される目印や案内で順番がずれて動き直す
+ */
+function withEntrance(blocks: LpBlock[], html: string[]): string[] {
+  let order = 0;
+  return html.map((block, i) => {
+    const type = blocks[i]?.type;
+    if (type === 'button' || type === 'spacer') return block;
+    return block.replace(/^<\w+/, (tag) => `${tag} data-lp-enter style="--lp-order: ${order++}"`);
+  });
+}
+
 /**
  * LP（#start）の HTML。howTo は「使い方」の部品に入れる文（HTML として埋め込むので、固定の文だけを渡す）、
  * blurFile は「ぼかした背景」に敷く画像
@@ -204,16 +223,19 @@ export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
     `--lp-button: ${lp.buttonColor}`,
     `--lp-button-text: ${lp.buttonTextColor}`,
   ].join('; ');
+  const moves = lpMoves(lp);
   const classes = [
     'lp',
     `lp-align-${lp.align}`,
     `lp-v-${lp.verticalPosition}`,
     `lp-font-${lp.font}`,
     `lp-btn-${lp.buttonRadius}`,
+    ...(moves ? [`lp-enter-${lp.entrance}`] : []),
   ].join(' ');
   // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
   const first = lp.blocks.findIndex((b) => b.type === 'heading');
-  const blocks = lp.blocks.map((block, i) => blockHtml(block, howTo, i === first ? 'h1' : 'h2'));
+  const still = lp.blocks.map((block, i) => blockHtml(block, howTo, i === first ? 'h1' : 'h2'));
+  const blocks = moves ? withEntrance(lp.blocks, still) : still;
   return `<div id="start" class="${classes}" style="${style}">
 ${lpBackdrop(lp.background, blurFile)}  <div class="intro">
 ${blocks.map((l) => `    ${l}\n`).join('')}  </div>
@@ -317,7 +339,7 @@ ${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
-${renderLp(config.lp, howToText(config), panoramaPreview)}
+${renderLp(pageLp(config.lp, editor), howToText(config), panoramaPreview)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
 import * as THREE from '${code}three.module.js';

@@ -301,6 +301,30 @@ describe('LpInspector', () => {
     ).toEqual(['四角', '角丸', '丸']);
   });
 
+  it('現れ方: 省略は「動きなし」で、動きを選ぶと編集画面では動かないことを添える（lp-entrance.md の R5）', async () => {
+    render(<Harness />);
+    const entrance = screen.getByRole('combobox', { name: '現れ方' });
+    const note = '編集画面では動きません。確定した後のプレビューで動きます';
+    expect(entrance).toHaveValue('none');
+    expect([...entrance.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      '動きなし',
+      'ふわっと現れる',
+      '下から浮かび上がる',
+    ]);
+    expect(screen.queryByText(note)).toBeNull();
+    for (const [label, value] of [
+      ['ふわっと現れる', 'fade'],
+      ['下から浮かび上がる', 'rise'],
+    ] as const) {
+      await userEvent.selectOptions(entrance, label);
+      expect(latest.lp.entrance).toBe(value);
+      expect(screen.getByText(note)).toBeInTheDocument();
+    }
+    await userEvent.selectOptions(entrance, '動きなし');
+    expect(latest.lp.entrance).toBe('none');
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
   it('見た目のセット: 部品を選んでいないときだけ、全体の見た目の上に出し、押すと下の欄も変わる', async () => {
     render(<Harness />);
     const themes = screen.getByRole('group', { name: '見た目のセット' });

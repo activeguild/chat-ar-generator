@@ -19,6 +19,7 @@ import {
   darumaGeometry,
   flatGeometry,
   giftGeometry,
+  treasureChestGeometry,
 } from './shapes.js';
 import { keepScreenAwake } from './wake-lock.js';
 
@@ -60,6 +61,7 @@ const GEOMETRIES = {
   christmasTree: (T) => christmasTreeGeometry(T, 1, -0.25),
   daruma: (T) => darumaGeometry(T, 1, -0.25),
   cake: (T) => cakeGeometry(T, 1, -0.25),
+  treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),
 };
 
 const APPEAR_SECONDS = 0.6;
