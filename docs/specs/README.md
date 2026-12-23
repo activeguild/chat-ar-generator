@@ -23,6 +23,7 @@
 | 仕様書 | 機能 | 状態 |
 | ------ | ---- | ---- |
 | [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出・撮影ボタン・クリアのメッセージ・雲と虹を含む） | 確定 |
+| [start-from-example.md](./start-from-example.md) | 用途別の例を選んで、動く AR ができた状態から作り始める（360 度） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
 | [ar360-object-glow.md](./ar360-object-glow.md) | 360 度のオブジェクトを光らせる（発光と光の輪） | 確定 |
 | [ar360-object-orbit.md](./ar360-object-orbit.md) | 360 度のオブジェクトを、体験する人の周りを回らせる | 確定 |

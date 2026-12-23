@@ -44,6 +44,8 @@ pnpm dev
 
 http://localhost:3000 を開き、「新しい AR を作る」を押すと Claude がヒアリングを始める。質問に答えていくと、右側に生成した AR ページのプレビューが出る（360 度はドラッグで見回せる。画像トラッキングは机に置いたかざす画像の上に中身を出し、ドラッグで回り込める）。AR の種類（360 度 / 画像トラッキング）はユーザーに選ばせず、やりたいことを聞いて Claude がプリセットと一緒に提案する。
 
+何を作れるかを先に見たいときは、その下の「例から始める」で用途別の例（宝探し・開店のお祝い・水族館・花火大会・クリスマス・会社の歩み。どれも 360 度）を選ぶ。Claude の返答を待たずに動く AR ができ、そこから会話や編集画面で自分用に変えていける（`docs/specs/start-from-example.md`）。
+
 設定を書き出した後は、プレビューの LP と体験画面の右上の鉛筆（「LP を編集」「3D を編集」）で、Claude に頼まずに手で直せる（幅 768px 以上の画面だけ）。編集画面は左に一覧・中央にキャンバスか 3D ビュー・右に選んだものの設定の 3 列。LP は Studio のように、キャンバスで部品を押して選び、文字をその場で書き換え、つまみや左の一覧のドラッグで並べ替える（追加・削除・全体の見た目・画像も直せる）。3D は 8th Wall のエディタのように、床のグリッドを外から見る 3D ビューでオブジェクトを選び、矢印（ギズモ）や床の上のドラッグで動かし、ハンドルで向きと大きさを変える（「体験の視点」に切り替えて見た目を確かめられる。並べ方・背景・機能・体験中の UI も直せる）。「確定」で保存・書き出しし、同時に Claude に手で直したことを伝える（Claude を 1 回呼ぶので料金がかかる）。
 
 チャット画面と API は PC の localhost（3000 番）だけで待ち受け、LAN には出さない（認証が無く、同じ LAN の誰でも API の利用料を使えてしまうため）。生成ページ（`/ar/<ID>/`）だけを別のサーバーが LAN の 3001 番で公開する。
@@ -96,7 +98,7 @@ Claude の使用量: チャット画面の見出しの下に、そのプロジ�
 
 参照している AR のプロジェクト（`activeguild/360ar` など）から取り込んでいるのは three.js で描画する中核技術だけで、LP や画面の配置は取り込まない。どれもチャットでユーザーの選んだ内容から Claude が提案して決める。
 
-生成したページは `output/<プロジェクト ID>/` に書き出され、そのフォルダだけで動く（three.js・画像トラッキングのエンジンも同じフォルダに入る）。プレビューの下の「ZIP でダウンロード」のボタンで、このフォルダを 1 つの ZIP（`ar-<ID>.zip`。直下に `index.html`）にして持ち出せる。ZIP には置き方の説明（`README.txt`。HTTPS が要る・直接開いても動かない、など）も入る。自分の Web サーバーやホスティングに置けばそのまま動く（カメラ・センサーは HTTPS が要る。ファイルを直接開くと ES モジュールが読めず動かない）。仕様は `docs/specs/ar360-chat-generator.md`・`docs/specs/ar360-object-glow.md`・`docs/specs/ar360-object-orbit.md`・`docs/specs/ar360-object-entrance.md`・`docs/specs/ar360-spiral-layout.md`・`docs/specs/animal-shapes.md`・`docs/specs/balloon-shape.md`・`docs/specs/gift-shape.md`・`docs/specs/christmas-tree-shape.md`・`docs/specs/daruma-shape.md`・`docs/specs/sea-background.md`・`docs/specs/city-background.md`・`docs/specs/ar-keep-screen-awake.md`・`docs/specs/find-game-found-mark.md`・`docs/specs/find-game-replay.md`・`docs/specs/photo-caption.md`・`docs/specs/lp-share-button.md`・`docs/specs/image-tracking-ar.md`・`docs/specs/ar-zip-download.md`。
+生成したページは `output/<プロジェクト ID>/` に書き出され、そのフォルダだけで動く（three.js・画像トラッキングのエンジンも同じフォルダに入る）。プレビューの下の「ZIP でダウンロード」のボタンで、このフォルダを 1 つの ZIP（`ar-<ID>.zip`。直下に `index.html`）にして持ち出せる。ZIP には置き方の説明（`README.txt`。HTTPS が要る・直接開いても動かない、など）も入る。自分の Web サーバーやホスティングに置けばそのまま動く（カメラ・センサーは HTTPS が要る。ファイルを直接開くと ES モジュールが読めず動かない）。仕様は `docs/specs/ar360-chat-generator.md`・`docs/specs/ar360-object-glow.md`・`docs/specs/ar360-object-orbit.md`・`docs/specs/ar360-object-entrance.md`・`docs/specs/ar360-spiral-layout.md`・`docs/specs/animal-shapes.md`・`docs/specs/balloon-shape.md`・`docs/specs/gift-shape.md`・`docs/specs/christmas-tree-shape.md`・`docs/specs/daruma-shape.md`・`docs/specs/sea-background.md`・`docs/specs/city-background.md`・`docs/specs/ar-keep-screen-awake.md`・`docs/specs/find-game-found-mark.md`・`docs/specs/find-game-replay.md`・`docs/specs/photo-caption.md`・`docs/specs/lp-share-button.md`・`docs/specs/start-from-example.md`・`docs/specs/image-tracking-ar.md`・`docs/specs/ar-zip-download.md`。
 
 | コマンド                               | 内容                                                                                            |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- |

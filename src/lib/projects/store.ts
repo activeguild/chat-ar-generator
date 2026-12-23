@@ -219,7 +219,11 @@ export function createProjectStore(root: string) {
   return {
     get,
 
-    async create(backend: ClaudeBackend): Promise<ProjectRecord> {
+    /** prepare は、保存する前に中身を作る（失敗したら、作りかけのプロジェクトを残さずに投げる） */
+    async create(
+      backend: ClaudeBackend,
+      prepare: (empty: ProjectRecord) => Promise<ProjectRecord> = async (empty) => empty,
+    ): Promise<ProjectRecord> {
       const now = new Date().toISOString();
       const record: ProjectRecord = {
         id: randomUUID(),
@@ -243,8 +247,9 @@ export function createProjectStore(root: string) {
         sendStart: null,
         typedTexts: [],
       };
-      await write(record);
-      return record;
+      const prepared = await prepare(record);
+      await write(prepared);
+      return prepared;
     },
 
     async save(record: ProjectRecord): Promise<ProjectRecord> {

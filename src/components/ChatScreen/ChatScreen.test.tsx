@@ -95,6 +95,9 @@ function project(overrides: Partial<ProjectView> = {}): ProjectView {
     usage: EMPTY_USAGE,
     waiting: false,
     blockedReason: null,
+    // 会話も書き出しも無ければ、作った直後（まだ Claude に送っていない）とみなす
+    awaitingStart:
+      !overrides.timeline?.length && !overrides.publishedVersion && !overrides.pendingQuestion,
     ...overrides,
   };
 }
@@ -416,6 +419,29 @@ describe('ChatScreen', () => {
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=1');
     expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('例から作った直後は、書き出しと吹き出しがあっても開始を 1 回だけ送り、その間もプレビューを出す', async () => {
+    const fromExample = project({
+      publishedVersion: 1,
+      timeline: [{ kind: 'user', text: '例「夜空の星さがし」から始めます' }],
+      awaitingStart: true,
+    });
+    vi.mocked(fetchProject).mockResolvedValue(fromExample);
+    const reply = deferred<ProjectView>();
+    vi.mocked(sendMessage).mockReturnValue(reply.promise);
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByText('例「夜空の星さがし」から始めます')).toBeInTheDocument();
+    expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=1');
+    expect(await screen.findByText('考えています…')).toBeInTheDocument();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', { kind: 'start' });
+    reply.resolve({
+      ...fromExample,
+      timeline: [...fromExample.timeline, { kind: 'assistant', text: 'できています' }],
+      awaitingStart: false,
+    });
+    expect(await screen.findByText('できています')).toBeInTheDocument();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it('質問に答える', async () => {

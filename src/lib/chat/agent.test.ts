@@ -7,6 +7,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
+import { exampleConfig } from '../ar360/examples';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
@@ -27,6 +28,7 @@ import {
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { exampleBubble, exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -227,6 +229,36 @@ describe('runTurn', () => {
     ]);
     expect(result.needsRetry).toBe(false);
     expect(original.history).toEqual([]);
+  });
+
+  it('例から始めたプロジェクトでは、例の設定を伝える文で開始する', async () => {
+    const example = exampleConfig('starHunt');
+    const base = project({
+      config: example,
+      title: example.title,
+      publishedVersion: 1,
+      timeline: [{ kind: 'user', text: exampleBubble(example.title) }],
+    });
+    const { deps: d, calls } = deps([message([text('できています')])]);
+    const result = await runTurn(base, { kind: 'start' }, d);
+    expect(calls[0]?.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: exampleMessage(example) }] },
+    ]);
+    // 書き出したのは Claude ではないので、書き出しの印（published）は付かない
+    expect(result.timeline).toEqual([
+      { kind: 'user', text: '例「夜空の星さがし」から始めます' },
+      { kind: 'assistant', text: 'できています' },
+    ]);
+    expect(result.publishedVersion).toBe(1);
+  });
+
+  it('例から始めた開始の依頼が断られても、例の設定を伝えた文は会話に残す', async () => {
+    const example = exampleConfig('starHunt');
+    const { deps: d } = deps([message([text('できません')], 'refusal')]);
+    const result = await runTurn(project({ config: example }), { kind: 'start' }, d);
+    expect(result.history).toEqual([
+      { role: 'user', content: [{ type: 'text', text: exampleMessage(example) }] },
+    ]);
   });
 
   it('会話が始まっていれば開始できない', async () => {

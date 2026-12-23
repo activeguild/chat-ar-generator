@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createProject, fetchProjects } from '../../lib/api/projects';
+import type { ExampleId } from '../../lib/ar360/examples';
 import type { ProjectSummary } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
+import { ExamplePicker } from '../ExamplePicker/ExamplePicker';
 import styles from './ProjectList.module.scss';
 
 const messageOf = (error: unknown) =>
@@ -38,13 +40,13 @@ export function ProjectList() {
 
   // 画面の再描画（ボタンの disabled）より先に 2 回目の押下が来ても、作るのは 1 件にする
   const inFlight = useRef(false);
-  const create = async () => {
+  const create = async (example?: ExampleId) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setCreating(true);
     setError(null);
     try {
-      const project = await createProject();
+      const project = await createProject(example);
       router.push(`/projects/${project.id}`);
     } catch (cause) {
       console.error(cause);
@@ -64,6 +66,7 @@ export function ProjectList() {
           {error}
         </p>
       )}
+      <ExamplePicker disabled={creating} onPick={(id) => void create(id)} />
       {projects === null && !listFailed && <p className={styles.message}>読み込み中…</p>}
       {projects?.length === 0 && <p className={styles.message}>まだプロジェクトはありません</p>}
       {projects !== null && projects.length > 0 && (

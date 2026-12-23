@@ -172,9 +172,37 @@ describe('ProjectList', () => {
     vi.mocked(createProject).mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ProjectList />);
     await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
+    expect(createProject).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
     resolve({ id: 'new' } as ProjectView);
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
+  });
+
+  it('例を押すと、その例から作ってチャット画面へ移る。作成中はどのボタンも押せない', async () => {
+    vi.mocked(fetchProjects).mockResolvedValue([]);
+    let resolve!: (p: ProjectView) => void;
+    vi.mocked(createProject).mockReturnValue(new Promise((r) => (resolve = r)));
+    render(<ProjectList />);
+    act(() => {
+      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
+      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
+      screen.getByRole('button', { name: '新しい AR を作る' }).click();
+    });
+    expect(createProject).toHaveBeenCalledExactlyOnceWith('starHunt');
+    expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
+    for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
+    resolve({ id: 'new' } as ProjectView);
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
+  });
+
+  it('例からの作成に失敗したら、理由を出してどのボタンも押せる状態に戻す', async () => {
+    vi.mocked(fetchProjects).mockResolvedValue([]);
+    vi.mocked(createProject).mockRejectedValue(new Error('作れませんでした'));
+    render(<ProjectList />);
+    await userEvent.click(screen.getByRole('button', { name: /空飛ぶ水族館/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('作れませんでした');
+    expect(screen.getAllByRole('button')).toHaveLength(7);
+    for (const button of screen.getAllByRole('button')) expect(button).toBeEnabled();
   });
 
   it('再描画の前に 2 回押されても、作るのは 1 回だけ', async () => {

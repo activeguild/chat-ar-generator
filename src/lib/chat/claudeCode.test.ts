@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
+import { exampleConfig } from '../ar360/examples';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
@@ -25,6 +26,7 @@ import {
 } from './claudeCode';
 import { editMessage } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
 // 書き出すときに付く種類（arType）を付けておく（付けるのは setConfig のテストで見る）
@@ -303,6 +305,19 @@ describe('使用量', () => {
 });
 
 describe('runClaudeCodeTurn', () => {
+  it('例から始めたプロジェクトでは、例の設定を伝える文で開始し、再送でも同じ文を送る', async () => {
+    const example = exampleConfig('aquarium');
+    const { sdk, calls } = fakeSdk(() => reply(init, text('できています'), success));
+    const result = await runClaudeCodeTurn(
+      project({ config: example, publishedVersion: 1 }),
+      { kind: 'start' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(exampleMessage(example));
+    expect(result.retryPrompt).toBe(exampleMessage(example));
+    expect(result.timeline).toEqual([{ kind: 'assistant', text: 'できています' }]);
+  });
+
   it('会話を始め、組み込みの道具と設定ファイルを使わせずに Claude Code を呼ぶ', async () => {
     const { sdk, calls } = fakeSdk(() => reply(init, text('はじめまして'), text(' '), success));
     const original = project();
