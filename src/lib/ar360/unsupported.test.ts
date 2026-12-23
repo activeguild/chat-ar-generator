@@ -38,6 +38,7 @@ afterEach(() => {
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');
   Reflect.deleteProperty(window, 'matchMedia');
+  Reflect.deleteProperty(navigator, 'share');
 });
 
 describe('3D を準備できない端末（ar360-unsupported-device.md）', () => {
@@ -53,11 +54,18 @@ describe('3D を準備できない端末（ar360-unsupported-device.md）', () =
     },
   );
 
-  it('LP は出したまま、開始ボタンだけ押せないままにする（R2）', () => {
-    open();
-    expect(document.getElementById('start')?.style.display).toBe('');
-    expect(go().disabled).toBe(true);
-    const share = document.querySelector<HTMLButtonElement>('.lp-share button');
-    expect(share?.disabled).toBe(false);
-  });
+  it.each(['', '?mode=experience'])(
+    'LP は出したまま、開始ボタンだけ押せないままにし、共有はできる（R2・R4。%s）',
+    async (search) => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      open(search);
+      expect(document.getElementById('start')?.style.display).toBe('');
+      expect(go().disabled).toBe(true);
+      document.querySelector<HTMLButtonElement>('.lp-share button')?.click();
+      expect(share.mock.calls).toEqual([[{ title: document.title, url: window.location.href }]]);
+      await Promise.resolve();
+      expect(document.querySelector('.lp-unsupported')?.textContent).toBe(TEXT);
+    },
+  );
 });
