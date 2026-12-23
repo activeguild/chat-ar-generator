@@ -24,7 +24,7 @@ import {
   uploadNotice,
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
-import { editBubble, editMessage, restoreBubble, restoreMessage } from './edit';
+import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
@@ -172,6 +172,16 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
   }
 }
 
+/**
+ * 失敗した送信を「再送」せずに別の発言を送ると、再送用の内容は置き換わる。そこに編集・戻した知らせがあれば伝え直す文
+ * （再送と、設定を丸ごと伝える知らせには要らない）
+ */
+function lostEdit(record: ProjectRecord, input: TurnInput): string | null {
+  if (!record.needsRetry || record.retryPrompt === null) return null;
+  if (input.kind === 'retry' || input.kind === 'edit' || input.kind === 'restore') return null;
+  return unheardEdit(record.retryPrompt, record.config, record.publishedVersion);
+}
+
 function failTurn(record: ProjectRecord, text: string): ProjectRecord {
   record.timeline.push({ kind: 'error', text });
   record.needsRetry = true;
@@ -190,7 +200,7 @@ export async function runClaudeCodeTurn(
   const record = structuredClone(original);
   const sent = promptFor(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
-  const missed = missedStart(record, input, heardStart(record));
+  const missed = missedStart(record, input, heardStart(record)) ?? lostEdit(record, input);
   const prompt = missed === null ? sent : `${missed}\n\n${sent}`;
   record.retryPrompt = prompt;
   await deps.checkpoint?.({ ...record, needsRetry: true });

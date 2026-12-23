@@ -59,6 +59,21 @@ export function isEditMessage(text: string): boolean {
   return text.startsWith(EDIT_START) || text.startsWith(RESTORE_START);
 }
 
+const UNHEARD_START = '（前の知らせが届いていないかもしれないので、もう一度伝えます。';
+
+/**
+ * Claude に届かなかったかもしれない送信（lost）に、編集・戻した知らせが入っていたら、いまの設定を伝える文（無ければ null）。
+ * 伝えないと、Claude が前の設定を元に書き直し、手で直した分・戻した分が消える
+ */
+export function unheardEdit(lost: string, config: ArConfig | null, version: number): string | null {
+  if (![EDIT_START, RESTORE_START, UNHEARD_START].some((start) => lost.includes(start)))
+    return null;
+  return (
+    `${UNHEARD_START}ユーザーは設定を手で直したか、前の内容に戻しました。書き出しは済んでいます（バージョン ${version}）。\n` +
+    `いまの設定:\n${JSON.stringify(config)}\nこれからはこの設定を元に変えてください）`
+  );
+}
+
 /** Claude を通さずに書き出した設定を伝える文の後半。kept は写し間違えてほしくない項目 */
 function publishedNote(
   before: ArConfig | null,

@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { exampleConfig } from '../ar360/examples';
-import { createProjectStore, isProjectId, ProjectUnreadableError, toData } from './store';
+import {
+  createProjectStore,
+  isProjectId,
+  type ProjectRecord,
+  ProjectUnreadableError,
+  toData,
+} from './store';
 
 let root: string;
 beforeEach(async () => {
@@ -410,6 +416,12 @@ describe('createProjectStore', () => {
     // 最後の発言が書き出しのきっかけとは限らないので、タイトルを出す
     expect((await store.get(p.id))?.versions).toEqual([
       { version: 5, savedAt: p.updatedAt, label: '夜空の星さがし', config },
+    ]);
+    const read = (await store.get(p.id)) as ProjectRecord;
+    const next = await store.save({ ...read, publishedVersion: 6 });
+    expect(next.versions.map((v) => [v.version, v.label])).toEqual([
+      [5, '夜空の星さがし'],
+      [6, 'ありがとう'],
     ]);
   });
 

@@ -61,6 +61,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | EditorOverlay  | `src/components/EditorOverlay/` | LP・3D の編集画面。上の段の右に「元に戻す」「やり直す」「閉じる」（`secondary`）と「確定」（`primary`）を並べる（`docs/specs/editor-undo.md`） |
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード・「URL をコピー」（押すと 2 秒「コピーしました」） |
 | PrintQr        | `src/components/PrintQr/`     | プレビューの下の「印刷用の QR コードを作る」。開閉する欄に URL の入力・QR コード・PNG と SVG の保存 |
+| VersionHistory | `src/components/VersionHistory/` | プレビューの下の「前の内容に戻す」。開閉する欄に、書き出した版の一覧と「戻す」（枠線のボタン）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |
 
 ## 7. 振る舞いのパターン
 

@@ -662,6 +662,9 @@ describe('projectService', () => {
         ok: true,
         value: { config, publishedVersion: 3, needsRetry: false },
       });
+      expect(JSON.stringify(createMessage.mock.calls[1]?.[0].messages)).toContain(
+        'バージョン 1 の内容に戻しました',
+      );
     });
 
     it('手の編集・戻した内容は、その返答の中で Claude が書き出し直しても残る', async () => {
@@ -682,6 +685,38 @@ describe('projectService', () => {
       await service.restore(id, 2);
       expect(await list()).toEqual([5, 4, 3, 2, 1]);
       expect(await service.restore(id, 4)).toMatchObject({ ok: true, value: { config: edited } });
+    });
+
+    it('1 回の返答で何度も書き出したら、最後の 1 つだけを残す', async () => {
+      const id = await published();
+      for (const title of ['春の森', '夏の森']) {
+        const input = { ...config, title };
+        createMessage.mockResolvedValueOnce(
+          reply([{ type: 'tool_use', id: title, name: 'set_ar_config', input }], 'tool_use'),
+        );
+      }
+      await service.send(id, { kind: 'text', text: '季節を変えて' });
+      const data = JSON.parse(
+        await readFile(join(root, 'data', 'projects', id, 'project.json'), 'utf8'),
+      );
+      expect(
+        data.versions.map((v: { version: number; config: Ar360Config }) => [
+          v.version,
+          v.config.title,
+        ]),
+      ).toEqual([
+        [1, config.title],
+        [3, '夏の森'],
+      ]);
+    });
+
+    it('別の経路で作ったプロジェクトは 409 で、何も変えない', async () => {
+      const store = createProjectStore(root);
+      const other = await store.create('claude-code');
+      const result = await service.restore(other.id, 1);
+      expect(result).toMatchObject({ ok: false, status: 409 });
+      expect(!result.ok && result.error).toContain('Claude Code で作ったため');
+      expect(await store.get(other.id)).toEqual(other);
     });
 
     it('残っていない版・いまの版・いまの決まりに合わない版は 400 で、何も変えない', async () => {
@@ -1595,6 +1630,32 @@ describe('projectService（画像トラッキング）', () => {
       expect(result.ok).toBe(false);
       expect(!result.ok && result.error).toContain('リンクは https:// で始まる URL にしてください');
     });
+  });
+
+  it('AR の種類が違う版にも、どちらの向きにも戻せる', async () => {
+    const id = await publishedItWithLink();
+    const image = await service.get(id);
+    const first = image.ok ? image.value : null;
+    const from = first?.publishedVersion ?? 0;
+    const { arType: _, ...input } = exampleConfig('starHunt');
+    createMessage.mockResolvedValueOnce(
+      reply([{ type: 'tool_use', id: 'd', name: 'set_ar_config', input }], 'tool_use'),
+    );
+    await service.send(id, { kind: 'text', text: '360 度にして' });
+    const files = () => readdir(service.outputDir(id));
+    expect(await files()).toContain('ar360.js');
+    expect(await service.restore(id, from)).toMatchObject({
+      ok: true,
+      value: { config: first?.config, publishedVersion: from + 2 },
+    });
+    expect(await files()).toContain('image-tracking.js');
+    expect(await files()).not.toContain('ar360.js');
+    expect(await service.restore(id, from + 1)).toMatchObject({
+      ok: true,
+      value: { config: exampleConfig('starHunt'), publishedVersion: from + 3 },
+    });
+    expect(await files()).toContain('ar360.js');
+    expect(await files()).not.toContain('image-tracking.js');
   });
 
   async function publishedItWithLink(): Promise<string> {

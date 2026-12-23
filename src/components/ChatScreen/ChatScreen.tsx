@@ -78,6 +78,8 @@ function shouldStart(project: ProjectView): boolean {
 /** 送信の時点で画面に出ていたプロジェクトのうち、受け付けたかの判定に使うもの */
 type Sent = Pick<ProjectView, 'updatedAt'> & { timeline: number; uploads: number };
 
+type Place = 'chat' | 'history';
+
 type Accepted = (latest: ProjectView, sent: Sent) => boolean;
 
 /**
@@ -164,6 +166,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   }, []);
   const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  // いまの（最後の）送信を始めた場所。待ち状態とエラーの文を、押した所の近くに出す
+  const [place, setPlace] = useState<Place>('chat');
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -191,10 +195,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
    * accepted は、応答が届かなかったときに、取り直した内容と送信の時点の画面からこの送信を受け付けていたかを判定する
    */
   const run = useCallback(
-    async (work: () => Promise<void>, accepted: Accepted): Promise<boolean> => {
+    async (
+      work: () => Promise<void>,
+      accepted: Accepted,
+      from: Place = 'chat',
+    ): Promise<boolean> => {
       if (inFlight.current) return false;
       inFlight.current = true;
       setBusy(true);
+      setPlace(from);
       setError(null);
       const sent = shown.current;
       const { signal } = mounted.current;
@@ -342,6 +351,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
     const texts = [answer.text, ...(answer.parts ?? []).map((p) => p.text)];
     if (texts.some((t) => t.length > MAX_TEXT_LENGTH)) {
+      setPlace('chat');
       setError(TEXT_TOO_LONG);
       return;
     }
@@ -352,6 +362,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const upload = (file: File, card: Question | null) => {
     const rejected = clientUploadError(file, card === null ? null : cardPurpose(card));
     if (rejected !== null) {
+      setPlace('chat');
       setError(rejected);
       return;
     }
@@ -369,6 +380,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         setProject(await restoreVersion(projectId, version));
       },
       said(restoreBubble(version)),
+      'history',
     );
 
   const openEditor = (target: EditTarget, version: number, config: ArConfig) => {
@@ -382,6 +394,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
+    setPlace('chat');
     setError(null);
     setEditError(null);
     setEditHidden(true);
@@ -529,7 +542,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   <span>考えています…</span>
                 </div>
               )}
-              {error !== null && (
+              {error !== null && place === 'chat' && (
                 <p className={styles.error} role="alert">
                   {error}
                 </p>
@@ -594,6 +607,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   versions={project.versions}
                   current={publishedVersion}
                   disabled={locked}
+                  restoring={busy && place === 'history'}
+                  error={place === 'history' ? error : null}
                   onRestore={restore}
                 />
               }

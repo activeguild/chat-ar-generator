@@ -739,22 +739,33 @@ describe('ChatScreen', () => {
       await userEvent.click(button(1));
       expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1);
       expect(button(1)).toBeDisabled();
+      expect(screen.getByText('戻しています…')).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent('考えています…');
       reply.resolve(after);
       expect(await screen.findByText('バージョン 1 に戻しました')).toHaveClass('user');
       expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=3');
       expect(button(2)).toBeEnabled();
+      expect(screen.queryByText('戻しています…')).toBeNull();
       expect(screen.queryByRole('button', { name: 'バージョン 3 に戻す' })).toBeNull();
     });
 
-    it('断られたら理由を会話の欄に出し、最新に取り直す', async () => {
+    it('断られたら理由を「前の内容に戻す」の所に出し、最新に取り直す。次の送信では消える', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await open();
       vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('もう残っていません', 400));
       vi.mocked(fetchProject).mockResolvedValueOnce({ ...before, versions: [version(2)] });
       await userEvent.click(button(1));
-      expect(await screen.findByRole('alert')).toHaveTextContent('もう残っていません');
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('もう残っていません');
+      expect(screen.getByRole('region', { name: 'プレビュー' })).toContainElement(alert);
       expect(screen.queryByText('前の内容に戻す')).toBeNull();
+      // チャットの送信の失敗は、チャットに出す
+      vi.mocked(sendMessage).mockRejectedValueOnce(new ApiError('送れません', 500));
+      await userEvent.type(screen.getByLabelText('メッセージ'), '森');
+      await userEvent.click(screen.getByRole('button', { name: '送信' }));
+      const chat = screen.getByRole('region', { name: 'チャット' });
+      expect(await within(chat).findByRole('alert')).toHaveTextContent('送れません');
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
     });
 
     it('応答が届かなくても、取り直して戻っていれば、そのまま結果を出す', async () => {

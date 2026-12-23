@@ -7,20 +7,39 @@ type Props = {
   /** いま書き出している版 */
   current: number;
   disabled: boolean;
+  /** 戻している間（Claude の返答を待つ間も） */
+  restoring: boolean;
+  /** 戻せなかった理由 */
+  error: string | null;
   onRestore: (version: number) => void;
 };
 
 const formatSavedAt = (iso: string) =>
   new Date(iso).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function VersionHistory({ versions, current, disabled, onRestore }: Props) {
-  if (versions.length < 2) return null;
+export function VersionHistory({
+  versions,
+  current,
+  disabled,
+  restoring,
+  error,
+  onRestore,
+}: Props) {
+  // 取り直して残りが 1 つになっても、戻せなかった理由は出す
+  const reason = error !== null && (
+    <p className={styles.error} role="alert">
+      {error}
+    </p>
+  );
+  if (versions.length < 2) return reason;
   return (
     <details className={styles.box}>
       <summary className={styles.summary}>前の内容に戻す</summary>
       <p className={styles.note}>
         書き出したときの内容に戻します。いまの内容もこの一覧に残るので、後で戻し直せます
       </p>
+      {restoring && <p className={styles.note}>戻しています…</p>}
+      {reason}
       <ol className={styles.list}>
         {versions.map(({ version, savedAt, label }) => (
           <li key={version} className={styles.item}>

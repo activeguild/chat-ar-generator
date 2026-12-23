@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { VersionHistory } from './VersionHistory';
@@ -18,6 +18,8 @@ const setup = (props: Partial<Parameters<typeof VersionHistory>[0]> = {}) => {
       versions={versions}
       current={3}
       disabled={false}
+      restoring={false}
+      error={null}
       onRestore={onRestore}
       {...props}
     />,
@@ -55,6 +57,21 @@ describe('VersionHistory', () => {
     setup({ disabled: true });
     await userEvent.click(screen.getByText('前の内容に戻す'));
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
+  });
+
+  it('戻している間の文と、戻せなかった理由を欄の中に出す。残りが 1 つになっても理由は出す', () => {
+    setup({ restoring: true });
+    expect(screen.getByText('戻しています…')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    cleanup();
+    setup({ error: '戻せません' });
+    expect(screen.queryByText('戻しています…')).toBeNull();
+    const reason = screen.getByText('戻せません');
+    expect(reason).toHaveAttribute('role', 'alert');
+    expect(reason.closest('details')).not.toBeNull();
+    cleanup();
+    setup({ versions: [], error: '戻せません' });
+    expect(screen.getByRole('alert')).toHaveTextContent('戻せません');
   });
 
   it('残っている版が 2 つ無ければ出さない', () => {

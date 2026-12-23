@@ -8,6 +8,7 @@ import {
   isEditMessage,
   restoreBubble,
   restoreMessage,
+  unheardEdit,
 } from './edit';
 
 describe('changedKeys', () => {
@@ -199,6 +200,24 @@ describe('restoreBubble・restoreMessage', () => {
     expect(restoreMessage(1, null, after as never, 2)).toContain(
       '（set_image_tracking_config では',
     );
+  });
+});
+
+describe('unheardEdit', () => {
+  const after = { title: 'a' } as never;
+
+  it('Claude に届かなかった送信に編集・戻した知らせが入っていれば、いまの設定を伝える文を返す', () => {
+    const note = `（前の知らせが届いていないかもしれないので、もう一度伝えます。ユーザーは設定を手で直したか、前の内容に戻しました。書き出しは済んでいます（バージョン 4）。\nいまの設定:\n{"title":"a"}\nこれからはこの設定を元に変えてください）`;
+    const lost = [
+      editMessage('lp', null, after, 3),
+      `（ユーザーは質問には答えず）\n${restoreMessage(1, null, after, 3)}`,
+      `${note}\n\n文字を大きく`,
+    ];
+    for (const text of lost) expect(unheardEdit(text, after, 4)).toBe(note);
+  });
+
+  it('入っていなければ null', () => {
+    expect(unheardEdit('文字を大きく', after, 4)).toBeNull();
   });
 });
 
