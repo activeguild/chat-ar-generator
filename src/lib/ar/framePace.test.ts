@@ -129,6 +129,43 @@ describe('createFramePace（docs/specs/ar360-smooth-on-slow-device.md）', () =>
   });
 
   it.each([
+    ['1.5 で', (ratio: number) => (ratio > 1.5 ? 0.041 : 0.0395), [1.5, 2]],
+    ['1 で', (ratio: number) => (ratio > 1 ? 0.041 : 0.0395), [1.5, 1, 2]],
+  ])('%s境目をわずかに下回っても、1 割速くなっていなければ戻す（R3）', (_name, cost, expected) => {
+    const { run, changes } = setup(2, cost);
+    run(60);
+    expect(changes).toEqual(expected);
+  });
+
+  it('下げた後は 0.5 秒待ってから 2 秒測る（決定 3）', () => {
+    const { run, changes } = setup(2, (ratio) => 0.02 + 0.03 * ratio);
+    run(5.2);
+    expect(changes).toEqual([1.5]);
+    run(2.1);
+    expect(changes).toEqual([1.5]);
+    run(0.6);
+    expect(changes).toEqual([1.5, 1]);
+  });
+
+  it.each([
+    [0.999, [1.5]],
+    [1, []],
+  ])('途中で %f 秒空いたとき（決定 2 の境界）', (gap, expected) => {
+    const { pace, changes } = setup(2, () => 0.05);
+    let now = 0;
+    const tick = (ms: number) => {
+      now += ms;
+      pace.tick(now, true);
+    };
+    pace.tick(now, true);
+    // 3 秒の様子見の後、1 秒測ったところで空く
+    for (let i = 0; i < 80; i += 1) tick(50);
+    tick(gap * 1000);
+    tick(50);
+    expect(changes).toEqual(expected);
+  });
+
+  it.each([
     [1, []],
     [1.25, [1]],
     [1.5, [1]],
