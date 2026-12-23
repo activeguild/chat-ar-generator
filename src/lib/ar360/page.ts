@@ -184,14 +184,20 @@ export function editorState(editor: PageEditor) {
     view: editor.view,
     selected: editor.selected,
     focus: editor.focus ?? false,
+    revision: editor.revision,
   };
 }
+
+// 編集画面がこのページのキー（元に戻す・やり直す）を聞けるように、開いたことを知らせる。直すたびにページを組み直すので、
+// three.js や画像の読み込みを待つと、直した直後のキーが届かない
+const TELL_OPENED =
+  "<script>window.parent.postMessage({ source: 'ar360-editor', type: 'opened' }, window.origin);</script>\n";
 
 /** 編集中は <base> で画像を読む場所を指し、ランタイムと three.js は書き出した時点の写しではなくいまのものから読む */
 export function pageSources(editor: { base: string } | undefined): { base: string; code: string } {
   return editor === undefined
     ? { base: '', code: './' }
-    : { base: `<base href="${escapeHtml(editor.base)}">\n`, code: '/editor/' };
+    : { base: `${TELL_OPENED}<base href="${escapeHtml(editor.base)}">\n`, code: '/editor/' };
 }
 
 /** 編集画面のプレビューで組み立てるときの指定（書き出すページには付けない） */
@@ -206,6 +212,8 @@ export type PageEditor = {
   selected: number | null;
   /** LP: 選んだ部品の文字にすぐ入力できるようにする（キャンバスで押して選んだとき） */
   focus?: boolean;
+  /** 元に戻す・やり直すをした回数。ページから届く知らせに付け、戻す前のページで直した分を見分ける */
+  revision: number;
 };
 
 /** 360 度 AR の生成ページ（index.html）。ランタイムと three.js は同じフォルダから読む */

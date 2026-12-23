@@ -12,12 +12,15 @@ export type SceneEditorState = {
   mode: GizmoMode;
   /** 周囲の演出（R25）。3D ビューでも粒を動かす */
   ambient: NonNullable<Ar360Config['features']['ambient']>;
+  /** 元に戻す・やり直すをした回数。ページから届く知らせに付け、戻す前のページで直した分を見分ける */
+  revision: number;
 };
 
 export function sceneEditorState(
   config: Ar360Config,
   selected: number | null,
   mode: GizmoMode,
+  revision: number,
 ): SceneEditorState {
   return {
     objects: config.objects,
@@ -25,6 +28,7 @@ export function sceneEditorState(
     selected,
     mode,
     ambient: config.features.ambient ?? { type: 'none' },
+    revision,
   };
 }
 

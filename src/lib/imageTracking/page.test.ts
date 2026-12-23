@@ -119,6 +119,7 @@ describe('renderImageTrackingPage', () => {
       base: '/ar/abc/',
       mode: 'lp',
       view: null,
+      revision: 3,
       selected: 1,
     });
     const doc = parse(html);
@@ -129,7 +130,13 @@ describe('renderImageTrackingPage', () => {
     expect(doc.querySelector('script[type="module"]')?.textContent).toContain(
       "from '/editor/image-tracking.js'",
     );
-    expect(embedded(doc).editor).toEqual({ mode: 'lp', view: null, selected: 1, focus: false });
+    expect(embedded(doc).editor).toEqual({
+      mode: 'lp',
+      view: null,
+      selected: 1,
+      focus: false,
+      revision: 3,
+    });
   });
 
   it('3D の編集画面（parts）では、three を /editor/ から読む importmap と、部品の編集の指定を入れる', () => {
@@ -140,6 +147,7 @@ describe('renderImageTrackingPage', () => {
       gizmo: 'rotate',
       orbit: { azimuth: 0.5, elevation: 0.8, distance: 2 },
       still: true,
+      revision: 3,
     });
     const doc = parse(html);
     expect(doc.querySelector('base')?.getAttribute('href')).toBe('/ar/abc/');
@@ -153,6 +161,7 @@ describe('renderImageTrackingPage', () => {
       gizmo: 'rotate',
       orbit: { azimuth: 0.5, elevation: 0.8, distance: 2 },
       still: true,
+      revision: 3,
     });
   });
 
@@ -162,6 +171,7 @@ describe('renderImageTrackingPage', () => {
       base: '/',
       mode: 'lp',
       view: null,
+      revision: 3,
       selected: null,
     });
     expect(lp).not.toContain('importmap');

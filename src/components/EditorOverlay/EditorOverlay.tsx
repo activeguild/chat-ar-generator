@@ -1,10 +1,28 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import {
+  canRedo,
+  canUndo,
+  type EditAction,
+  type EditHistory,
+  editHistory,
+  historyKey,
+  startHistory,
+} from '../../lib/ui/editHistory';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
@@ -38,7 +56,25 @@ type Props = {
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
 };
 
+/** 選んでいるもの。編集画面ごとに 1 つだけを使う */
+type Selection = {
+  block: number | null;
+  scene: SceneSelection | null;
+  part: PartsSelection | null;
+};
+const NOTHING: Selection = { block: null, scene: null, part: null };
+
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
+
+/** 中央のページ（キャンバス・3D ビュー）のいまの中身と、そこにフォーカスがあるか */
+function middlePage(columns: HTMLElement | null) {
+  const frame = columns?.querySelector('iframe');
+  if (!frame) return null;
+  return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
+}
+
+/** 中央のページから届く、設定を直す知らせ */
+const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
 
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
@@ -56,10 +92,14 @@ export function EditorOverlay({
 }: Props) {
   const wide = useWideScreen();
   const [original] = useState(config);
-  const [draft, setDraft] = useState(config);
-  const [block, setBlock] = useState<number | null>(null);
-  const [scene, setScene] = useState<SceneSelection | null>(null);
-  const [part, setPart] = useState<PartsSelection | null>(null);
+  const [history, dispatch] = useReducer(
+    editHistory as (h: EditHistory<Selection>, a: EditAction<Selection>) => EditHistory<Selection>,
+    null,
+    () => startHistory(config, NOTHING),
+  );
+  const draft = history.present.config;
+  const { revision } = history;
+  const { block, scene, part } = history.present.selection;
   const [asking, setAsking] = useState(false);
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
   // 待っている間に出す文（画像か、動画・声か）。待っていなければ null
@@ -92,8 +132,105 @@ export function EditorOverlay({
 
   const errors = useMemo(() => draftErrors(draft, uploads, media), [draft, uploads, media]);
   const changed = !sameConfig(draft, original);
+  // 確かめている間に元に戻して、捨てるものが無くなった
+  if (asking && !changed) setAsking(false);
+  const overlay = useRef<HTMLDivElement>(null);
+  const columns = useRef<HTMLDivElement>(null);
+  /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
+  const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
+  const keepsFocus = useRef(false);
+  /** 組み直す前から出ていて、これから消えるページ */
+  const leaving = useRef<Document | null>(null);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
-  const change = useCallback((next: ArConfig) => setDraft(next), []);
+  const change = useCallback((next: ArConfig) => {
+    pageBefore.current = middlePage(columns.current);
+    dispatch({ type: 'change', config: next, at: performance.now() });
+  }, []);
+  const select = useCallback(
+    (selected: Partial<Selection>) =>
+      dispatch({ type: 'select', selection: { ...NOTHING, ...selected } }),
+    [],
+  );
+  const setBlock = useCallback((next: number | null) => select({ block: next }), [select]);
+  const setScene = useCallback((next: SceneSelection | null) => select({ scene: next }), [select]);
+  const setPart = useCallback((next: PartsSelection | null) => select({ part: next }), [select]);
+
+  const editable = wide && !uploading && !hidden;
+  const step = (type: 'undo' | 'redo') => {
+    // 続けて押したキーが、描き直す前の画面に届かないようにする
+    if (!editable) return;
+    pageBefore.current = middlePage(columns.current);
+    flushSync(() => dispatch({ type }));
+  };
+  const onKey = (event: KeyboardEvent, inFrame: boolean) => {
+    const type = historyKey(event);
+    if (type === null || !editable) return;
+    // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
+    event.preventDefault();
+    // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
+    const field = event.target;
+    if (field instanceof HTMLInputElement && field.dataset.discarded !== undefined) {
+      field.blur();
+      field.focus();
+      if (type === 'undo') return;
+    }
+    if (!inFrame) {
+      step(type);
+      return;
+    }
+    // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる。
+    window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
+  };
+  // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
+  useLayoutEffect(() => {
+    const last = pageBefore.current;
+    const frame = columns.current?.querySelector('iframe');
+    if (!last || !frame || (frame === last.frame && frame.srcdoc === last.srcdoc)) return;
+    leaving.current = frame.contentDocument;
+    if (!last.focused) return;
+    keepsFocus.current = true;
+    (overlay.current as HTMLDivElement).focus();
+  }, [draft, revision]);
+  // 受け口は付け直さず、いつも最新の処理を呼ぶ
+  const latest = useRef({ onKey, step, revision });
+  latest.current = { onKey, step, revision };
+  useEffect(() => {
+    const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
+    const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
+    // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
+    // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
+    const onMessage = ({ source, origin, data }: MessageEvent) => {
+      if (source === null || origin !== window.location.origin) return;
+      const frame = columns.current?.querySelector('iframe');
+      if (source === window && data?.source === 'editor-overlay') {
+        latest.current.step(data.type);
+        return;
+      }
+      if (source !== frame?.contentWindow) return;
+      (source as Window).addEventListener('keydown', onFrameKey, true);
+      // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
+      if (data?.type !== 'opened' || !keepsFocus.current) return;
+      // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
+      if (frame.contentDocument === leaving.current) return;
+      keepsFocus.current = false;
+      if (document.activeElement === overlay.current) frame.focus();
+    };
+    window.addEventListener('keydown', onWindowKey, true);
+    // 戻す前のページで打った文字・離した物の知らせが後から届いても、戻した内容を上書きさせない。
+    // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
+    const onEarlyMessage = (event: MessageEvent) => {
+      const { type, revision: seen } = event.data ?? {};
+      if (seen < latest.current.revision && EDITS.includes(type)) event.stopImmediatePropagation();
+    };
+    window.addEventListener('message', onEarlyMessage, true);
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('keydown', onWindowKey, true);
+      window.removeEventListener('message', onEarlyMessage, true);
+      window.removeEventListener('message', onMessage);
+    };
+  }, []);
 
   // 3D の編集は種類ごとに画面が違う（画像トラッキングは机の上の部品。R15）。種類は編集の中で変わらない
   const scene360 =
@@ -108,10 +245,37 @@ export function EditorOverlay({
   };
 
   return (
-    <div className={styles.overlay} hidden={hidden} role="dialog" aria-label={TITLES[target]}>
+    <div
+      ref={overlay}
+      className={styles.overlay}
+      hidden={hidden}
+      role="dialog"
+      aria-label={TITLES[target]}
+      tabIndex={-1}
+    >
       <header className={styles.header}>
         <h2 className={styles.title}>{TITLES[target]}</h2>
         <div className={styles.actions}>
+          {wide && (
+            <>
+              <Button
+                variant="secondary"
+                title="元に戻す（Ctrl+Z / ⌘Z）"
+                disabled={!editable || !canUndo(history)}
+                onClick={() => step('undo')}
+              >
+                元に戻す
+              </Button>
+              <Button
+                variant="secondary"
+                title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
+                disabled={!editable || !canRedo(history)}
+                onClick={() => step('redo')}
+              >
+                やり直す
+              </Button>
+            </>
+          )}
           <Button variant="secondary" disabled={uploading} onClick={close}>
             閉じる
           </Button>
@@ -146,7 +310,7 @@ export function EditorOverlay({
               {waitingFor}
             </p>
           )}
-          <div className={styles.columns} inert={uploading}>
+          <div ref={columns} className={styles.columns} inert={uploading}>
             <div className={styles.side}>
               {sceneIt !== null ? (
                 <PartsHierarchy
@@ -180,6 +344,7 @@ export function EditorOverlay({
               <PartsView
                 projectId={projectId}
                 config={sceneIt}
+                revision={revision}
                 selection={part}
                 onSelect={setPart}
                 onChange={change}
@@ -188,6 +353,7 @@ export function EditorOverlay({
               <LpCanvas
                 projectId={projectId}
                 config={draft}
+                revision={revision}
                 selected={block}
                 onSelect={setBlock}
                 onChange={change}
@@ -196,6 +362,7 @@ export function EditorOverlay({
               <SceneView
                 projectId={projectId}
                 config={scene360.draft}
+                revision={revision}
                 selection={scene}
                 onSelect={setScene}
                 onChange={change}

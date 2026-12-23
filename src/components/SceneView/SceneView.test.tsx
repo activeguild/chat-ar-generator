@@ -22,6 +22,7 @@ function Harness() {
   return (
     <SceneView
       projectId="p1"
+      revision={0}
       config={config}
       selection={selection}
       onSelect={setSelection}
@@ -267,6 +268,7 @@ describe('SceneView', () => {
     render(
       <SceneView
         projectId="p1"
+        revision={0}
         config={editConfig}
         selection={null}
         onSelect={onSelect}
@@ -294,6 +296,7 @@ describe('SceneView', () => {
     render(
       <SceneView
         projectId="p1"
+        revision={0}
         config={{ ...editConfig, objects }}
         selection={null}
         onSelect={vi.fn()}
@@ -360,7 +363,13 @@ describe('SceneView', () => {
     post(from({ type: 'ready' }));
     expect(experienceSpy).not.toHaveBeenCalled();
     expect(frame().getAttribute('srcdoc')).toContain('<base href="/ar/p1/">');
-    expect(experience().editor).toEqual({ mode: 'scene', view: null, selected: 1, focus: false });
+    expect(experience().editor).toEqual({
+      mode: 'scene',
+      view: null,
+      selected: 1,
+      focus: false,
+      revision: 0,
+    });
     for (const tool of within(screen.getByRole('group', { name: '操作' })).getAllByRole('button')) {
       expect(tool).toBeDisabled();
     }
