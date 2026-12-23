@@ -607,7 +607,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   versions={project.versions}
                   current={publishedVersion}
                   disabled={locked}
-                  restoring={busy && place === 'history'}
+                  restoring={thinking && place === 'history'}
                   error={place === 'history' ? error : null}
                   onRestore={restore}
                 />

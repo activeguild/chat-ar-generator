@@ -779,6 +779,17 @@ describe('ChatScreen', () => {
       expect(restoreVersion).toHaveBeenCalledTimes(1);
     });
 
+    it('応答が届かず、取り直してもまだ処理中なら、終わるまで「戻しています…」を出し続ける', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...after, waiting: true });
+      await userEvent.click(button(1));
+      expect(await screen.findByText('バージョン 1 に戻しました')).toBeInTheDocument();
+      expect(screen.getByText('戻しています…')).toBeInTheDocument();
+      expect(button(1)).toBeDisabled();
+    });
+
     it('続けられないプロジェクトでは押せない', async () => {
       await open({ ...before, blockedReason: '続けられません' });
       expect(button(1)).toBeDisabled();
