@@ -88,6 +88,7 @@ describe('ランタイム（runtime/*.js）', () => {
     'photo-timer.js',
     'scene-editor.js',
     'shapes.js',
+    'start-trouble.js',
     'tap-burst.js',
     'wake-lock.js',
   ])('%s は iOS 16.0 の Safari 向けに変換しても変わらない', async (name) => {
@@ -112,6 +113,7 @@ describe('ランタイム（runtime/*.js）', () => {
       'photo-timer.js',
       'scene-editor.js',
       'shapes.js',
+      'start-trouble.js',
       'tap-burst.js',
       'wake-lock.js',
     ]);

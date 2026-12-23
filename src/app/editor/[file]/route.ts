@@ -13,6 +13,7 @@ const FILES: Record<string, string[]> = {
   'ar360.css': ['runtime', 'ar360.css'],
   'ambient.js': ['runtime', 'ambient.js'],
   'shapes.js': ['runtime', 'shapes.js'],
+  'start-trouble.js': ['runtime', 'start-trouble.js'],
   'wake-lock.js': ['runtime', 'wake-lock.js'],
   'tap-burst.js': ['runtime', 'tap-burst.js'],
   'photo-timer.js': ['runtime', 'photo-timer.js'],
