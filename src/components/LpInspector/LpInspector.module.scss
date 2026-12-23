@@ -21,6 +21,11 @@
   padding: rem($spacing-sm);
   border-left: rem(3px) solid $color-error;
   background: $color-gray-100;
+  font-size: rem($font-size-sm);
+
+  > p {
+    margin: 0;
+  }
 }
 
 .faq {

@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { type Lp, type LpBlock, MAX_FAQ } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
-import { type HardToRead, hardToRead, lpGrounds } from '../../lib/ar360/readability';
+import {
+  type HardToRead,
+  hardToRead,
+  LP_TEXT_OPACITY,
+  lpGrounds,
+} from '../../lib/ar360/readability';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import {
@@ -185,7 +190,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
             onChange={(textColor) => setLp({ textColor })}
           />
           <ReadableHint
-            problem={hardToRead(lp.textColor, lpGrounds(lp))}
+            problem={hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY)}
             text="文字"
             ground="背景"
             onFix={(textColor) => setLp({ textColor })}
@@ -250,13 +255,13 @@ function ReadableHint({ problem, text, ground, onFix }: HintProps) {
     // 出たことを読み上げるには、知らせが無い間も枠を置いておく必要がある
     <div className={problem === null ? undefined : styles.hint} aria-live="polite">
       {problem !== null && (
-        <p className={styles.note}>
+        <p>
           {text}と{ground}の明るさが近く、屋外のスマホなどで読みにくくなります
         </p>
       )}
       {fix === null && (
-        <p className={styles.note}>
-          この背景では、どの文字の色も読みにくい所が残ります。背景の上と下の色を近づけてください
+        <p>
+          この背景では、どの文字の色でも読みにくさが残ります。背景（グラデーションは上と下の両方）を、もっと明るい色か暗い色にしてください
         </p>
       )}
       {fix && (

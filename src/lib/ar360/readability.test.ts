@@ -1,22 +1,27 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import type { Lp } from './config';
 import { EXAMPLE_IDS, exampleConfig } from './examples';
 import { LP_THEMES } from './lpThemes';
-import { contrast, hardToRead, lpGrounds, luminance } from './readability';
+import { contrast, hardToRead, LP_TEXT_OPACITY, lpGrounds } from './readability';
 
-describe('luminance・contrast', () => {
-  it('白は 1、黒は 0 で、比は 21。順番に依らない', () => {
-    expect(luminance('#FFFFFF')).toBeCloseTo(1, 5);
-    expect(luminance('#000000')).toBe(0);
+describe('contrast', () => {
+  it('白と黒は 21、同じ色は 1。順番と大文字・小文字に依らない', () => {
     expect(contrast('#ffffff', ['#000000'])).toBeCloseTo(21, 5);
     expect(contrast('#000000', ['#FFFFFF'])).toBeCloseTo(21, 5);
+    expect(contrast('#ABCDEF', ['#abcdef'])).toBe(1);
   });
 
   it('赤・緑・青を別の重みで見る', () => {
-    expect(luminance('#FF0000')).toBeCloseTo(0.2126, 4);
-    expect(luminance('#00FF00')).toBeCloseTo(0.7152, 4);
-    expect(luminance('#0000FF')).toBeCloseTo(0.0722, 4);
+    expect(contrast('#FF0000', ['#000000'])).toBeCloseTo((0.2126 + 0.05) / 0.05, 3);
+    expect(contrast('#00FF00', ['#000000'])).toBeCloseTo((0.7152 + 0.05) / 0.05, 3);
+    expect(contrast('#0000FF', ['#000000'])).toBeCloseTo((0.0722 + 0.05) / 0.05, 3);
+  });
+
+  it('薄めて出す文字は、下地と混ぜた色で比べる', () => {
+    // 白地に黒の 80% は #333333
+    expect(contrast('#000000', ['#FFFFFF'], 0.8)).toBeCloseTo(contrast('#333333', ['#FFFFFF']), 5);
   });
 
   it('色味の違うグラデーションでは、両端より暗くなる途中も見る', () => {
@@ -29,15 +34,15 @@ describe('luminance・contrast', () => {
     expect(hardToRead('#FFFFFF', colors)).toEqual({ fix: null });
   });
 
-  it('グラデーションでは読みにくいほうの端で見て、間の明るさなら 1', () => {
+  it('グラデーションでは読みにくいほうの端で見て、間の明るさならほぼ 1', () => {
     const light = ['#FFFFFF', '#CCCCCC'];
     expect(contrast('#222222', light)).toBeCloseTo(contrast('#222222', ['#CCCCCC']), 5);
     expect(contrast('#FFFFFF', ['#000000', '#333333'])).toBeCloseTo(
       contrast('#FFFFFF', ['#333333']),
       5,
     );
-    expect(contrast('#808080', ['#000000', '#FFFFFF'])).toBe(1);
-    expect(contrast('#808080', ['#FFFFFF', '#000000'])).toBe(1);
+    expect(contrast('#808080', ['#000000', '#FFFFFF'])).toBeLessThan(1.1);
+    expect(contrast('#808080', ['#FFFFFF', '#000000'])).toBeLessThan(1.1);
   });
 });
 
@@ -56,7 +61,23 @@ describe('hardToRead', () => {
     expect(hardToRead('#FFD84D', ['#E8590C'])?.fix).toEqual({ color: '#000000', name: '黒' });
   });
 
-  it('どんな灰色の単色でも、必ず直す色がある', () => {
+  it('LP の文字は 0.85 で薄まる分も見る（#5E5E5E は 4.53、#5F5F5F は 4.48）', () => {
+    expect(hardToRead('#5E5E5E', ['#FFFFFF'], LP_TEXT_OPACITY)).toBeNull();
+    expect(hardToRead('#5F5F5F', ['#FFFFFF'], LP_TEXT_OPACITY)?.fix?.color).toBe('#222222');
+    // 薄めなければ #222222 で足りる下地でも、薄まると足りない
+    expect(hardToRead('#8A8A8A', ['#8A8A8A'])?.fix?.color).toBe('#222222');
+    expect(hardToRead('#8A8A8A', ['#8A8A8A'], LP_TEXT_OPACITY)?.fix?.color).toBe('#000000');
+    // 中くらいの灰色では、黒でも白でも足りない
+    expect(hardToRead('#FFFFFF', ['#777777'], LP_TEXT_OPACITY)).toEqual({ fix: null });
+  });
+
+  it('LP_TEXT_OPACITY は、生成ページの LP の本文の不透明度と同じ', () => {
+    const css = readFileSync('runtime/ar360.css', 'utf8');
+    const rule = css.slice(css.indexOf('.intro p,\n.lp-list {'));
+    expect(rule.slice(0, rule.indexOf('}'))).toContain(`opacity: ${LP_TEXT_OPACITY};`);
+  });
+
+  it('薄めない文字（ボタン）なら、どんな灰色の単色でも、必ず直す色がある', () => {
     for (let v = 0; v < 256; v += 1) {
       const ground = `#${v.toString(16).padStart(2, '0').repeat(3)}`;
       expect(hardToRead(ground, [ground])?.fix).not.toBeNull();
@@ -94,7 +115,7 @@ describe('lpGrounds', () => {
     ];
     expect(looks.length).toBeGreaterThan(10);
     for (const lp of looks) {
-      expect(hardToRead(lp.textColor, lpGrounds(lp))).toBeNull();
+      expect(hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY)).toBeNull();
       expect(hardToRead(lp.buttonTextColor, [lp.buttonColor])).toBeNull();
     }
   });

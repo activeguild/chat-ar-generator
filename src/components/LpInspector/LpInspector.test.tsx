@@ -553,7 +553,7 @@ describe('読みにくい色の知らせ', () => {
     expect(screen.getByText(TEXT)).toBeInTheDocument();
     expect(
       screen.getByText(
-        'この背景では、どの文字の色も読みにくい所が残ります。背景の上と下の色を近づけてください',
+        'この背景では、どの文字の色でも読みにくさが残ります。背景（グラデーションは上と下の両方）を、もっと明るい色か暗い色にしてください',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^文字を/ })).toBeNull();
@@ -574,5 +574,19 @@ describe('読みにくい色の知らせ', () => {
     expect(screen.getByText(BUTTON)).toBeInTheDocument();
     type('ボタンの文字の色', '#FF');
     expect(screen.queryByText(BUTTON)).toBeNull();
+  });
+
+  it('文字の色に触れなくても、背景を変えて読みにくくなれば知らせ、書きかけの間は消す', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={withColors({ textColor: '#14213D' })} />);
+    expect(screen.queryByText(TEXT)).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: '背景' }), 'gradient');
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
+    type('文字の色', '#FF');
+    expect(screen.queryByText(TEXT)).toBeNull();
+    type('文字の色', '#14213D');
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
+    type('上の色', '#FF');
+    expect(screen.queryByText(TEXT)).toBeNull();
   });
 });
