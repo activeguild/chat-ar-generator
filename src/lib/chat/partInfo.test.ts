@@ -261,6 +261,10 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       parts: next,
       notice: LOST('りんご・なし・さくらんぼ'),
     });
+    // 丸めた座標で書かれても同じ
+    const third = [-0.33, 0, 0.33].map((x, i) => ({ ...before[i], x }) as ImageTrackingPart);
+    const rounded = [heart({ x: 0 }), heart({ x: 0.33 }), heart({ x: 0.67 })];
+    expect(keepPartInfo(third, rounded).parts).toEqual(rounded);
     // 消しただけ・足しただけなら、残りはそのまま
     expect(keepPartInfo(before, [heart({ x: 0.5 }), heart({ x: 1 })]).parts).toEqual(
       before.slice(1),

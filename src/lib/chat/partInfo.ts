@@ -33,6 +33,9 @@ const ownersOf = ({ info, ...part }: Explained, before: Explained[]) =>
 /** 場所と説明のほかの設定 */
 const lookOf = (part: Explained) => settingsOf({ ...part, x: 0, y: 0, z: 0 });
 
+/** まとめてずらした幅の差として許す分。等間隔の座標は 0.33・0.33・0.34 のように丸めて書かれる */
+const ROUNDING = 0.02;
+
 /**
  * 見た目が同じ部品を、並びはそのままで、まとめて同じだけずらした形か。前の場所の 1 つに別の部品が来ても
  * 設定は一致するので、「端を消して反対の端に足した」のと見分けられない
@@ -46,7 +49,9 @@ function movedTogether(olds: Explained[], news: Explained[]): boolean {
   return (
     olds.length === news.length &&
     first.some((gap) => gap !== 0) &&
-    gaps.every((gap) => gap.every((value, axis) => Math.abs(value - (first[axis] ?? 0)) < 1e-6))
+    gaps.every((gap) =>
+      gap.every((value, axis) => Math.abs(value - (first[axis] ?? 0)) <= ROUNDING),
+    )
   );
 }
 
@@ -67,9 +72,9 @@ function surePairs(before: Explained[], after: Explained[]): Map<Explained, Expl
   for (const a of before) {
     const sameLook = (part: Explained) => lookOf(part) === lookOf(a);
     const news = after.filter(sameLook);
-    // 数が変わったか説明が書かれているなら、足した・直した部品が混ざっているので、ずらしたとはみなさない
+    // 数が増えたか説明が書かれているなら、足した・直した部品が混ざっているので、ずらしたとはみなさない
     const onlyMoved =
-      alike(before, a).length === alike(after, a).length &&
+      alike(after, a).length <= alike(before, a).length &&
       news.every((part) => part.info === undefined);
     if (onlyMoved && movedTogether(before.filter(sameLook), news)) continue;
     const b = rest.find((part) => settingsOf(part) === settingsOf(a));
