@@ -36,10 +36,12 @@
 | [gift-shape.md](./gift-shape.md) | オブジェクトの形に、プレゼント箱を足す（360 度・画像トラッキング） | 確定 |
 | [christmas-tree-shape.md](./christmas-tree-shape.md) | オブジェクトの形に、クリスマスツリーを足す（360 度・画像トラッキング） | 確定 |
 | [daruma-shape.md](./daruma-shape.md) | オブジェクトの形に、だるまを足す（360 度・画像トラッキング） | 確定 |
+| [ar360-unsupported-device.md](./ar360-unsupported-device.md) | 360 度 AR で 3D を準備できない端末に、理由を出す | 確定 |
 | [ar360-tap-burst.md](./ar360-tap-burst.md) | 360 度のオブジェクトを押したときに、紙吹雪やハートを弾けさせる | 確定 |
 | [sea-background.md](./sea-background.md) | 自動生成の背景の地面を、海にする | 確定 |
 | [city-background.md](./city-background.md) | 自動生成の背景の山並みを、街並みにする | 確定 |
 | [ar-keep-screen-awake.md](./ar-keep-screen-awake.md) | AR の体験中は、スマホの画面を暗くしない・ロックしない（360 度・画像トラッキング） | 確定 |
+| [ar360-camera-retry.md](./ar360-camera-retry.md) | 360 度の体験で、カメラを断った後にもう一度カメラを試せるようにする | 確定 |
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [find-game-replay.md](./find-game-replay.md) | 見つけるゲームを、ページを開き直さずにもう一度遊べるようにする | 確定 |
 | [lp-share-button.md](./lp-share-button.md) | LP に、AR ページを共有するボタンを置く（360 度・画像トラッキング） | 確定 |
