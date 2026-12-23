@@ -1,4 +1,4 @@
-import { LOAD_GUARD } from '../ar/loadGuard';
+import { loadGuard } from '../ar/loadGuard';
 import type { UploadedImage } from '../projects/types';
 import {
   type Ar360Config,
@@ -354,7 +354,7 @@ export function renderAr360Page(
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${base}<title>${escapeHtml(config.title)}</title>
 <meta name="description" content="${escapeHtml(config.description)}">
-<link rel="stylesheet" href="${code}ar360.css">
+${editor === undefined ? loadGuard(['three.module.js', 'ar360.js', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
 ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
 <body>
 <div id="bg"></div>
@@ -371,7 +371,7 @@ ${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
 ${renderLp(pageLp(config.lp, editor), howToText(config), panoramaPreview)}
-${editor === undefined ? LOAD_GUARD : ''}<script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
+<script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module">
 import * as THREE from '${code}three.module.js';
 import { startAr360 } from '${code}ar360.js';

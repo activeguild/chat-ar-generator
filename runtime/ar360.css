@@ -547,38 +547,6 @@ body.pano video {
   opacity: 1;
   text-align: left;
 }
-/* 読み込めない・時間がかかるときの案内（docs/specs/ar-load-trouble.md）。消えるときに開始ボタンを動かさないよう、LP の上に重ねる */
-.load-trouble {
-  position: fixed;
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-  transform: translateX(-50%);
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  width: calc(100% - 24px);
-  max-width: 26rem;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
-}
-.load-trouble p {
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.6;
-}
-.load-trouble button {
-  background: var(--ink);
-  color: var(--paper);
-}
-/* 案内は出たままになるので、LP の最後の部品が下に隠れないよう空ける */
-#start.lp-load-failed {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 13rem);
-}
 /* 共有ボタン（docs/specs/lp-share-button.md）。開始ボタンと同じ幅で、塗らずに文字の色の枠だけにする */
 .lp-share {
   width: 100%;

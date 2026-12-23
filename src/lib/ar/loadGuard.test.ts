@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
-import { LOAD_GUARD, SLOW_MS } from './loadGuard';
+import { renderImageTrackingPage } from '../imageTracking/page';
+import { SLOW_MS } from './loadGuard';
 import { renderArPage } from './page';
 
 const FAILED =
@@ -18,11 +19,26 @@ const role = () => document.querySelector('.load-trouble p')?.getAttribute('role
 // 見張りは MutationObserver で開始ボタンを見ているので、その知らせが届くのを待つ
 const settle = () => Promise.resolve();
 
+const links = () => [...document.querySelectorAll('link')];
+/** 生成ページの CSS。jsdom は CSS を読まないので、届いたかどうか（sheet）を付ける */
+function cssArrives(arrived: boolean) {
+  for (const old of links()) old.remove();
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'http://localhost:3000/ar360.css';
+  Object.defineProperty(link, 'sheet', { value: arrived ? {} : null });
+  document.head.append(link);
+}
+const programError = (filename: string) =>
+  window.dispatchEvent(new ErrorEvent('error', { message: 'SyntaxError', filename }));
+const OURS = 'http://localhost:3000/ar360.js';
+
 /** ページを開いたところ（プログラムはまだ届いていない）。innerHTML の script は動かないので、見張りだけを動かす */
-function open(config: typeof editConfig | typeof itConfig = editConfig) {
+function open(config: typeof editConfig | typeof itConfig = editConfig, css = true) {
   const doc = new DOMParser().parseFromString(renderArPage(config), 'text/html');
   const code = [...doc.querySelectorAll('script:not([type])')].map((s) => s.textContent);
   document.body.innerHTML = doc.body.innerHTML;
+  cssArrives(css);
   const script = document.createElement('script');
   script.textContent = code.join('\n');
   document.head.append(script);
@@ -43,7 +59,9 @@ beforeEach(() => {
 afterEach(async () => {
   // 押せるようにして見張りを終わらせる（window のリスナーを次のテストに残さない）
   for (const button of document.querySelectorAll<HTMLButtonElement>('#go')) button.disabled = false;
+  cssArrives(true);
   await settle();
+  for (const link of links()) link.remove();
   document.body.innerHTML = '';
   Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
   vi.useRealTimers();
@@ -61,12 +79,12 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     expect(role()).toBe('alert');
     expect(document.querySelector('.load-trouble button')?.textContent).toBe('開き直す');
     expect(go().disabled).toBe(true);
-    expect(start().classList.contains('lp-load-failed')).toBe(true);
+    expect(document.documentElement.classList.contains('load-failed')).toBe(true);
   });
 
   it('プログラムの書き方が読めない・途中で止まったときも出す（R1）', () => {
     open();
-    window.dispatchEvent(new ErrorEvent('error', { message: 'SyntaxError' }));
+    programError(OURS);
     expect(shown()).toEqual([FAILED]);
   });
 
@@ -93,7 +111,7 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     vi.advanceTimersByTime(1);
     expect(shown()).toEqual([SLOW]);
     expect(role()).toBe('status');
-    expect(start().classList.contains('lp-load-failed')).toBe(false);
+    expect(document.documentElement.classList.contains('load-failed')).toBe(false);
     go().disabled = false;
     await settle();
     expect(boxes()).toHaveLength(0);
@@ -115,11 +133,11 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
 
   it('途中の例外の後でも、開始ボタンが押せるようになったら消す（R5）', async () => {
     open();
-    window.dispatchEvent(new ErrorEvent('error'));
+    programError(OURS);
     go().disabled = false;
     await settle();
     expect(boxes()).toHaveLength(0);
-    expect(start().classList.contains('lp-load-failed')).toBe(false);
+    expect(document.documentElement.classList.contains('load-failed')).toBe(false);
   });
 
   it('押せるようになった後は、開始の途中でまた押せなくなっても、例外が出ても、出さない（R5）', async () => {
@@ -128,7 +146,7 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     await settle();
     go().disabled = true;
     vi.advanceTimersByTime(8000);
-    window.dispatchEvent(new ErrorEvent('error'));
+    programError(OURS);
     expect(boxes()).toHaveLength(0);
   });
 
@@ -150,21 +168,79 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     expect(boxes()).toHaveLength(0);
   });
 
-  it('見張りはプログラムより前に置く（読み込みの失敗を聞き逃さない）', () => {
+  it.each([
+    ['ほかの場所の script', 'https://example.com/ar360.js'],
+    ['同じ場所の、AR のものでない script', 'http://localhost:3000/tag.js'],
+    [
+      '画像トラッキングのエンジン（失敗は開始ボタンを押したときに案内する）',
+      'http://localhost:3000/xr.js',
+    ],
+    ['どこから来たか分からない例外', ''],
+  ])('%s の例外では出さない（R1）', (_name, filename) => {
+    open(itConfig);
+    programError(filename);
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it('失敗が続けて届いても案内を作り直さない（「開き直す」のフォーカスを外さない）', () => {
+    open();
+    failModule();
+    const button = document.querySelector<HTMLButtonElement>('.load-trouble button');
+    button?.focus();
+    programError(OURS);
+    expect(boxes()).toHaveLength(1);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('CSS が届かないと、描画を待たせない形で読み直し、案内を画面全体に出す。届いたら消す（R2）', async () => {
+    open(editConfig, false);
+    go().disabled = false;
+    await settle();
+    vi.advanceTimersByTime(8000);
+    expect(shown()).toEqual([SLOW]);
+    expect(boxes()[0]?.className).toBe('load-trouble load-trouble-bare');
+    const [link] = links();
+    expect(links()).toHaveLength(1);
+    expect(link?.media).toBe('print');
+    expect(link?.href).toBe('http://localhost:3000/ar360.css');
+    Object.defineProperty(link, 'sheet', { value: {} });
+    link?.dispatchEvent(new Event('load'));
+    expect(link?.media).toBe('all');
+    await settle();
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it('CSS の通信が失敗したら読み込めなかったと出し、開始ボタンが押せるようになっても残す。読み直せたら消す（R1）', async () => {
+    // Chrome は、通信が失敗した CSS にも空の sheet を付ける
+    open(editConfig, true);
+    links()[0]?.dispatchEvent(new Event('error'));
+    go().disabled = false;
+    await settle();
+    expect(shown()).toEqual([FAILED]);
+    expect(boxes()[0]?.className).toBe('load-trouble load-trouble-bare');
+    const [again] = links();
+    Object.defineProperty(again, 'sheet', { value: {} });
+    again?.dispatchEvent(new Event('load'));
+    await settle();
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it('CSS を待つ間も動くよう、見張りを CSS より前に置く（R2）', () => {
     for (const config of [editConfig, itConfig]) {
       const html = renderArPage(config);
-      expect(html.indexOf(LOAD_GUARD)).toBeGreaterThan(html.indexOf('id="go"'));
-      expect(html.indexOf(LOAD_GUARD)).toBeLessThan(html.indexOf('<script type="module">'));
+      expect(html.indexOf('load-trouble')).toBeGreaterThan(0);
+      expect(html.indexOf('</script>')).toBeLessThan(html.indexOf('<link rel="stylesheet"'));
     }
   });
 
   it('編集画面のプレビューには付けない（R6）', () => {
-    for (const config of [editConfig, itConfig]) {
-      expect(renderArPage(config, { ...editor, mode: 'lp' })).not.toContain('load-trouble');
-    }
-  });
-
-  it('ES5 の書き方だけを使う（古いブラウザでも案内が動く）', () => {
-    expect(LOAD_GUARD).not.toMatch(/\b(let|const|class|async|await)\b|=>|`|\?\.|\?\?/);
+    const parts = { base: '/ar/p1/', mode: 'parts', selected: null, gizmo: 'translate' } as const;
+    const pages = [
+      renderArPage(editConfig, { ...editor, mode: 'lp' }),
+      renderArPage(editConfig, { ...editor, mode: 'scene' }),
+      renderArPage(itConfig, { ...editor, mode: 'lp' }),
+      renderImageTrackingPage(itConfig, { ...parts, orbit: null, still: true, revision: 0 }),
+    ];
+    for (const html of pages) expect(html).not.toContain('load-trouble');
   });
 });
