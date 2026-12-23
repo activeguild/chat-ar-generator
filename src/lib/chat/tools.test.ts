@@ -191,6 +191,7 @@ describe('TOOLS', () => {
   it('見つけた数の地は、前に書き出したページには付いていないので、書き出し直してから伝える', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('紺の半透明の地が付く'));
     expect(line).toContain('同じ設定で書き出し直してから伝える');
+    expect(line).toContain('見つけた数が読みにくい・背景に埋もれると相談されたら');
     expect(line).toContain('360 度だけ');
     expect(line).toContain('消せない');
   });

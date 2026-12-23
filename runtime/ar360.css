@@ -96,10 +96,11 @@ canvas#gl {
   /* 明るい景色の上でも読めるよう、文字の幅だけ地を敷く（docs/specs/find-game-count-readable.md） */
   display: inline-block;
   vertical-align: top;
-  padding: 6px 14px;
-  border-radius: 10px;
+  /* 地の余白は段の隙間（8px）へはみ出させ、段を高くしない。高くすると、背の低い画面でクリアのカードが部品に重なる（fitDoneCard） */
+  margin: -4px 0;
+  padding: 4px 12px;
+  border-radius: 8px;
   background: var(--veil);
-  line-height: 1.5;
   /* 見つける順番があるときは、次に探す物を 2 行目に出す */
   white-space: pre-line;
   font-size: 0.95rem;

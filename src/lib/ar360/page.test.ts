@@ -428,7 +428,11 @@ describe('renderAr360Page の体験中の UI', () => {
   });
 
   it('見つけるゲームが ON なら、見つけた数を出さない設定でも完了の表示は置く', () => {
-    expect(render(ui({ counter: 'none' })).getElementById('done')).not.toBeNull();
+    const doc = render(ui({ counter: 'none' }));
+    expect(doc.getElementById('done')).not.toBeNull();
+    // 文字だけ消えて、地の付いた空の枠が残らない
+    expect(doc.getElementById('count')).toBeNull();
+    expect(doc.querySelector('.count')).toBeNull();
   });
 });
 
