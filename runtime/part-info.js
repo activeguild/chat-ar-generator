@@ -29,9 +29,9 @@ function markTexture(THREE) {
   c.width = 128;
   c.height = 128;
   const g = c.getContext('2d');
-  // どんな色の物・映像の上でも見えるよう、白い丸を紺で縁取る
+  // どんな色の物・映像の上でも見えるよう、白い丸を紺で縁取る。大きさの下限は絵の大きさで決めるので、端まで描く
   g.beginPath();
-  g.arc(64, 64, 56, 0, Math.PI * 2);
+  g.arc(64, 64, 60, 0, Math.PI * 2);
   g.fillStyle = '#FBF7EF';
   g.fill();
   g.lineWidth = 8;

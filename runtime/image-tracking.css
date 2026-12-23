@@ -191,14 +191,15 @@ body.it-error #snd {
 }
 /* 押すと出る説明（docs/specs/part-tap-info.md） */
 .part-info {
-  flex-basis: 100%;
+  /* 余白まで含めて 1 行を占め、音のボタンが横に並んで中央からずれるのを防ぐ */
+  flex: 0 1 min(480px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  max-width: min(480px, 92vw);
+  box-sizing: border-box;
   max-height: 46vh;
-  margin: 0 auto;
+  margin: 0 max(0px, calc((100% - 480px) / 2));
   padding: 16px;
   border-radius: 16px;
   background: var(--paper);

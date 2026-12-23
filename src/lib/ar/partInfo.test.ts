@@ -116,6 +116,19 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect(marks()[0].renderOrder).toBeGreaterThan(0);
   });
 
+  it('印の丸は絵の端まで描く（余白があると、見える大きさが 26 px を下回る。R2）', () => {
+    const arc = vi.fn();
+    const context: Record<string, unknown> = { arc };
+    for (const name of ['beginPath', 'fill', 'stroke', 'fillRect']) context[name] = () => {};
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(context as never);
+    const { add, marks } = scene();
+    add({ info: APPLE });
+    const { width } = marks()[0].material.map.image;
+    const [x, y, radius] = arc.mock.calls[0] as number[];
+    expect([x, y]).toEqual([width / 2, width / 2]);
+    expect((radius as number) + (context.lineWidth as number) / 2).toBe(width / 2);
+  });
+
   it('印は物と一緒に動き、登場し終えるまで・中身を読み込むまで・カメラの後ろでは出ない（R2）', () => {
     const { infos, add, marks, camera } = scene();
     const { part } = add({ info: APPLE });
