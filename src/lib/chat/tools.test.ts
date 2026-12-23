@@ -77,6 +77,7 @@ describe('TOOLS', () => {
     expect(section).toContain('押した物だけが答えになり、見つめる・歩いて近づくでは見つからない');
     expect(section).toContain('照準は出ない');
     expect(section).toContain('探す物を 1 つ以上残す');
+    expect(section).toContain('手前の物に隠れた物は押せないので、同じ方角に重ねて置かない');
     expect(section).toContain('はずれのままにする物には毎回書く（省くと探す物に戻る）');
   });
 
