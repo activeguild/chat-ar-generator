@@ -245,9 +245,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           if (latest !== null) {
             setProject(latest);
             if (latest.waiting) {
-              // 待っているのは別の依頼で、戻してはいないことを伝える。待ち終わった後も残るので、その時に読んでも正しい文にする
+              // 戻す操作では、待っているのは別の依頼で、戻してはいないことを伝える。
+              // 待ち終わった後も残るので、その時に読んでも正しい文にする
               setRestoring(false);
-              if (from === 'history') setError(RESTORE_REFUSED);
+              if (from === 'history') {
+                setError(cause.status === 409 ? RESTORE_REFUSED : messageOf(cause));
+              }
               return false;
             }
           }

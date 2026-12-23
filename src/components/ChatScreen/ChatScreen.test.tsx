@@ -818,6 +818,16 @@ describe('ChatScreen', () => {
       expect(button(1)).toBeDisabled();
     });
 
+    it('戻せない版を断られたときに、ちょうど別の依頼が処理中でも、本当の理由を出す', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open();
+      vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('もう残っていません', 400));
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...before, waiting: true });
+      await userEvent.click(button(1));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^もう残っていません$/);
+      expect(screen.queryByText('戻しています…')).toBeNull();
+    });
+
     it('続けられないプロジェクトでは押せない', async () => {
       await open({ ...before, blockedReason: '続けられません' });
       expect(button(1)).toBeDisabled();
