@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import type { Ar360Config } from '../ar360/config';
+import { type Ar360Config, hasFindOrder } from '../ar360/config';
 import { stableJson, withoutImplicitNone } from '../ar360/editing';
 import { resetsHeights } from '../ar360/layout';
 import type { ImageTrackingConfig } from '../imageTracking/config';
@@ -36,6 +36,7 @@ const SECTION_NAMES: Record<string, Names> = {
   },
   features: {
     findGame: '見つけるゲーム',
+    findOrder: '見つけるゲーム',
     spatialAudio: '立体音響',
     fireworks: '花火',
     walking: '歩いて近づく',
@@ -376,8 +377,11 @@ function changedPairs(names: Names, before: Fields[], after: Fields[], identical
   return result;
 }
 
-/** 並び順の意味。place = 場所が決まる（円・らせんなど）、overlap = 重なったときの前後が決まる、none = 無い */
-type Order = 'place' | 'overlap' | 'none';
+/**
+ * 並び順の意味。place = 場所が決まる（円・らせんなど）、sequence = 見つける順番が決まる、
+ * overlap = 重なったときの前後が決まる、none = 無い
+ */
+type Order = 'place' | 'sequence' | 'overlap' | 'none';
 
 /** 部品の置き場所。大きさは幅で、高さは幅の 2 倍までとみなす（中身で決まり、設定からは分からない） */
 type Area = { x: number; y: number; z?: number; size: number; orbit?: string };
@@ -395,7 +399,7 @@ function mayOverlap(a: Area, b: Area): boolean {
 function reordered(pairs: Pair[], order: Order): boolean {
   if (order === 'none') return false;
   const visible = (a: Fields, b: Fields) =>
-    differing(a, b).length > 0 && (order === 'place' || mayOverlap(a as Area, b as Area));
+    differing(a, b).length > 0 && (order !== 'overlap' || mayOverlap(a as Area, b as Area));
   return pairs.some((a) => pairs.some((b) => a.i < b.i && a.j > b.j && visible(a.to, b.to)));
 }
 
@@ -462,13 +466,14 @@ export function changeSummary(before: ArConfig, after: ArConfig): string[] {
     if (key === 'objects') {
       const [from, to] = [prev, next] as unknown as [Ar360Config, Ar360Config];
       const compared = comparedPlace(from, to);
+      const inSequence = hasFindOrder(from) && hasFindOrder(to) ? 'sequence' : 'none';
       return itemChanges(
         '物',
         OBJECT_NAMES,
         objectFields(from, compared),
         objectFields(to, compared),
         // 「個別に指定」のほかは、並び順で場所が決まる。並べ方の種類も変わったなら、場所の違いは「並べ方」で伝わる
-        compared === 'all' && to.layout.type !== 'manual' ? 'place' : 'none',
+        compared === 'all' && to.layout.type !== 'manual' ? 'place' : inSequence,
       );
     }
     const section = SECTION_NAMES[key];

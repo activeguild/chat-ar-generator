@@ -39,6 +39,7 @@ describe('changeSummary（360 度）', () => {
     [['街並み'], sky({ skyline: DEFAULT_CITY })],
     [['並べ方'], { ...base, layout: { type: 'ring', distance: 7 } }],
     [['見つけるゲーム'], features({ findGame: true })],
+    [['見つけるゲーム'], features({ findGame: true, findOrder: true })],
     [['立体音響'], features({ spatialAudio: true })],
     [['花火'], features({ fireworks: true })],
     [['歩いて近づく'], features({ walking: true })],
@@ -216,6 +217,19 @@ describe('changeSummary（360 度）', () => {
     ]);
   });
 
+  it('決めた順番で見つけるゲームでは、「個別に指定」でも、書く順番の入れ替えを「物の順番」と出す', () => {
+    const manual = (findOrder: boolean, list: Ar360Config['objects']): Ar360Config => ({
+      ...base,
+      layout: { type: 'manual' },
+      features: { ...base.features, findGame: true, findOrder },
+      objects: list.map((o, i) => ({ ...o, azimuth: o.azimuth ?? i * 40, distance: 3 })),
+    });
+    const placed = manual(true, base.objects).objects;
+    const swapped = placed.toReversed();
+    expect(changeSummary(manual(true, placed), manual(true, swapped))).toEqual(['物の順番']);
+    expect(changeSummary(manual(false, placed), manual(false, swapped))).toEqual([]);
+  });
+
   it('「個別に指定」で物を 1 つ入れ替えたら、触っていない物は数えない', () => {
     const at = (azimuth: number) => ({ azimuth, distance: 3, color: '#FFFFFF', label: '' });
     const box = { shape: 'box' as const, ...at(0) };
@@ -334,7 +348,13 @@ describe('changeSummary（360 度）', () => {
         decoy: false,
         motion: 'float',
       })),
-      features: { ...base.features, ambient: { type: 'none' }, tap: 'none', entrance: 'pop' },
+      features: {
+        ...base.features,
+        ambient: { type: 'none' },
+        tap: 'none',
+        entrance: 'pop',
+        findOrder: false,
+      },
       ui: { ...base.ui, photo: 'none', photoCaption: '' },
     } as Ar360Config;
     expect(changeSummary(before, after)).toEqual([]);
