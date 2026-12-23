@@ -6,6 +6,8 @@ let gl: HTMLCanvasElement;
 let xr: HTMLCanvasElement;
 let visibility: DocumentVisibilityState;
 const boxes = () => [...document.querySelectorAll('.context-lost')];
+const closeButton = () =>
+  [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
 const lose = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextlost'));
 const restore = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextrestored'));
 const turn = (next: DocumentVisibilityState) => {
@@ -46,9 +48,63 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     );
     const button = boxes()[0]?.querySelector('button') as HTMLButtonElement;
     expect(button.textContent).toBe('開き直す');
+    vi.advanceTimersByTime(600);
     expect(reload).not.toHaveBeenCalled();
     button.click();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('出た直後の 0.6 秒は、別のボタンを押そうとした指とみなし、どちらのボタンも効かない', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(3000 + 599);
+    for (const button of boxes()[0]?.querySelectorAll('button') ?? []) button.click();
+    expect(reload).not.toHaveBeenCalled();
+    expect(boxes()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    boxes()[0]?.querySelector('button')?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('「閉じる」の後の 0.6 秒は、続けて押した 2 回目を下のボタンに届けない', () => {
+    const under = vi.fn();
+    const below = document.createElement('button');
+    below.addEventListener('click', under);
+    document.body.append(below);
+    guard();
+    lose();
+    vi.advanceTimersByTime(4000);
+    closeButton().click();
+    vi.advanceTimersByTime(599);
+    below.click();
+    expect(under).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    below.click();
+    expect(under).toHaveBeenCalledTimes(1);
+  });
+
+  it('閉じた後でも、カメラの映像が戻らないまま 3D がまた打ち切られたら出す', () => {
+    guard();
+    lose(xr);
+    lose();
+    vi.advanceTimersByTime(4000);
+    closeButton().click();
+    restore();
+    vi.advanceTimersByTime(10_000);
+    expect(boxes()).toHaveLength(0);
+    lose();
+    vi.advanceTimersByTime(3000);
+    expect(boxes()).toHaveLength(1);
+  });
+
+  it('3D が止まって閉じた後に、カメラの映像も打ち切られたら出す', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(4000);
+    closeButton().click();
+    lose(xr);
+    vi.advanceTimersByTime(3000);
+    expect(boxes()).toHaveLength(1);
   });
 
   it('3 秒より前に戻れば何も出さない', () => {
@@ -132,13 +188,12 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(boxes()).toHaveLength(1);
   });
 
-  it('「閉じる」で消え、描画が戻ってまた打ち切られるまでは出し直さない', () => {
+  it('「閉じる」で消え、次に打ち切られるまでは出し直さない', () => {
     guard();
     lose();
-    vi.advanceTimersByTime(3000);
-    const close = [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
-    expect(close.textContent).toBe('閉じる');
-    close.click();
+    vi.advanceTimersByTime(4000);
+    expect(closeButton().textContent).toBe('閉じる');
+    closeButton().click();
     expect(boxes()).toHaveLength(0);
     turn('hidden');
     turn('visible');
@@ -164,7 +219,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     vi.stubGlobal('window', { location });
     createContextGuard().watch(gl);
     lose();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(4000);
     boxes()[0]?.querySelector('button')?.click();
     expect(location.reload).toHaveBeenCalledTimes(1);
   });

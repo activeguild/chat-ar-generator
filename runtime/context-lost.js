@@ -1,4 +1,5 @@
 const WAIT_MS = 3000;
+const STRAY_MS = 600; // 案内が出る・消える前から押そうとしていた、同じ場所の別のボタンとみなす長さ
 
 /**
  * 3D の描画がブラウザに打ち切られ、戻らないときに、理由と「開き直す」「閉じる」を出す（docs/specs/ar-context-lost.md）。
@@ -9,10 +10,11 @@ export function createContextGuard({ reload = () => window.location.reload() } =
   const lost = new Set();
   let timer = null;
   let box = null;
-  let closed = false; // 「閉じる」を押した。また打ち切られるまで出し直さない
+  let closed = false; // 「閉じる」を押した。次に打ち切られるまで出し直さない
 
   function show() {
     timer = null;
+    const shownAt = performance.now();
     box = document.createElement('div');
     box.className = 'context-lost';
     box.setAttribute('role', 'alert');
@@ -29,8 +31,20 @@ export function createContextGuard({ reload = () => window.location.reload() } =
     close.addEventListener('click', () => {
       closed = true;
       hide();
+      // 続けて押した 2 回目を、下にある写真の「閉じる」などに届けない
+      const swallow = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      };
+      window.addEventListener('click', swallow, true);
+      setTimeout(() => window.removeEventListener('click', swallow, true), STRAY_MS);
     });
     box.append(text, again, close);
+    // 写真の「保存・共有」を押そうとした指の下に「開き直す」が出ると、写真を失う
+    const stop = (event) => {
+      if (performance.now() - shownAt < STRAY_MS) event.stopPropagation();
+    };
+    box.addEventListener('click', stop, true);
     document.body.append(box);
   }
 
@@ -45,10 +59,7 @@ export function createContextGuard({ reload = () => window.location.reload() } =
       clearTimeout(timer);
       timer = null;
     } else if (box === null && !closed) timer ??= setTimeout(show, WAIT_MS);
-    if (lost.size === 0) {
-      hide();
-      closed = false;
-    }
+    if (lost.size === 0) hide();
   }
 
   document.addEventListener('visibilitychange', update);
@@ -56,6 +67,7 @@ export function createContextGuard({ reload = () => window.location.reload() } =
     watch(canvas, { heals = true } = {}) {
       canvas.addEventListener('webglcontextlost', () => {
         lost.add(canvas);
+        closed = false;
         update();
       });
       if (!heals) return;
