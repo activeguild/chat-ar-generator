@@ -132,7 +132,7 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     expect(boxes()).toHaveLength(0);
     vi.advanceTimersByTime(1);
     expect(shown()).toEqual([SLOW]);
-    expect(role()).toBe('status');
+    expect(role()).toBe('alert');
     expect(document.documentElement.classList.contains('load-failed')).toBe(false);
     go().disabled = false;
     await settle();
@@ -238,10 +238,14 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     const tag = document.createElement('script');
     tag.type = 'module';
     tag.src = 'https://example.com/tag.js';
+    // 足した module が、その中で読むファイルの失敗を受け取ることもある
+    const inline = document.createElement('script');
+    inline.type = 'module';
     document.head.append(css);
-    start().append(tag);
+    start().append(tag, inline);
     css.dispatchEvent(new Event('error'));
     tag.dispatchEvent(new Event('error'));
+    inline.dispatchEvent(new Event('error'));
     expect(boxes()).toHaveLength(0);
     // 読めないままの CSS があっても、開始ボタンが押せれば見張りを終える
     go().disabled = false;

@@ -96,7 +96,7 @@ ${at('bottom')}</div>
 
 ${renderLp(pageLp(lp, editor), IMAGE_TRACKING_HOW_TO, blurFile)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
-<script type="module">
+<script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';
 import { startImageTracking } from '${code}image-tracking.js';
 startImageTracking(THREE, JSON.parse(document.getElementById('ar-config').textContent));

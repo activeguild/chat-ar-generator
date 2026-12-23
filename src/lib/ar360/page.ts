@@ -372,7 +372,7 @@ ${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
 ${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
 ${renderLp(pageLp(config.lp, editor), howToText(config), panoramaPreview)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
-<script type="module">
+<script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';
 import { startAr360 } from '${code}ar360.js';
 startAr360(THREE, JSON.parse(document.getElementById('ar-config').textContent));

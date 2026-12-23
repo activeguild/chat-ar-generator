@@ -15,6 +15,7 @@ const STYLE = `<style>
 /**
  * 体験のプログラムを読み込めない・時間がかかるときの案内（docs/specs/ar-load-trouble.md）。files は、生成ページが
  * 読む JavaScript と CSS の名前。
+ * プログラムを読む script には id="ar-program" を付ける（置いた先のサイトが足した module と見分ける）。
  * CSS を待つ間は後ろの script が動かないので、<head> の CSS より前に置く。プログラムが読めないときに動くものなので、
  * 別のファイルにせずページに直接書き、ES モジュールを知らないブラウザでも読める書き方（ES5）だけを使う
  */
@@ -70,12 +71,13 @@ export function loadGuard(files: string[]): string {
     root.classList.remove('load-failed');
     remove();
   }
-  function show(role, text) {
+  // role は alert にする。status は、文を入れて足したばかりの要素を読み上げないソフトが多い
+  function show(text) {
     remove();
     box = document.createElement('div');
     box.className = 'load-trouble';
     var message = document.createElement('p');
-    message.setAttribute('role', role);
+    message.setAttribute('role', 'alert');
     message.textContent = text;
     var again = document.createElement('button');
     again.type = 'button';
@@ -91,7 +93,7 @@ export function loadGuard(files: string[]): string {
       failed = true;
       clearTimeout(timer);
       root.classList.add('load-failed');
-      show('alert', 'AR を読み込めませんでした。電波の良い場所で開き直してください。直らないときは、Safari や Chrome を新しくしてから開いてください');
+      show('AR を読み込めませんでした。電波の良い場所で開き直してください。直らないときは、Safari や Chrome を新しくしてから開いてください');
     }
     // CSS を待つ間はブラウザが何も描かないので、待つのをやめる。見た目の無い LP は読めないので画面全体を覆い、
     // 開き直してもらう（後から届いた CSS で元に戻そうとすると、ブラウザごとの違いで崩れた LP が出ることがある）
@@ -115,7 +117,7 @@ export function loadGuard(files: string[]): string {
     var target = event.target;
     if (target === window) {
       if (isOurs(event.filename) || lacksName(event)) fail();
-    } else if (target.tagName === 'SCRIPT' && target.type === 'module' && !target.src) {
+    } else if (target.id === 'ar-program') {
       fail();
     } else if (target.tagName === 'LINK' && target.rel === 'stylesheet' && isOurs(target.href)) {
       fail(target);
@@ -129,7 +131,7 @@ export function loadGuard(files: string[]): string {
     check();
     if (stopped) return;
     if (old || missingStyles().length > 0) return fail();
-    show('status', '読み込みに時間がかかっています。このままお待ちください。進まないときは、電波の良い場所で開き直してください');
+    show('読み込みに時間がかかっています。このままお待ちください。進まないときは、電波の良い場所で開き直してください');
   }, ${SLOW_MS});
   // CSS を待ってから出す（返ってこなければ上のタイマーが出す）。すぐに出すと、届く途中の CSS を無いものと数える
   function refuseOld() {
