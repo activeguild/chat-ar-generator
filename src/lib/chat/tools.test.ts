@@ -1169,6 +1169,9 @@ describe('prompt の LP と画像', () => {
       'LP の部品の現れ方（lp.entrance）は、ページを開いたときに文と部品が上から順に現れる動き。360 度・画像トラッキングのどちらでも使える',
     );
     expect(SYSTEM_PROMPT).toContain(
+      '新しく作る LP には、雰囲気に合わせて付ける（落ち着いた・上品な体験は fade、にぎやか・お祝い・子ども向けは rise。ユーザーが動きを望まなければ none）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
       'LP の「よくある質問」（faq）は、質問だけが並び、押すと答えが開く。',
     );
     expect(SYSTEM_PROMPT).toContain(

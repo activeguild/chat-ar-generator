@@ -293,6 +293,34 @@ describe('setConfig（LP の動き。lp-entrance.md の R6）', () => {
     expect(record.config?.lp).toEqual({ ...itInput.lp, entrance: 'rise' });
   });
 
+  it('画像トラッキングのままでも、360 度に切り替えても残す', async () => {
+    const itRise = { ...itConfig, lp: { ...itConfig.lp, entrance: 'rise' as const } };
+    for (const [tool, input] of [
+      [SET_IMAGE_TRACKING_CONFIG, itInput],
+      [SET_AR_CONFIG, editConfig],
+    ] as const) {
+      const record = projectRecord({
+        uploads: tool === SET_AR_CONFIG ? editUploads : [target],
+        media: [video],
+        typedTexts: [said],
+        config: itRise,
+      });
+      const { text } = await setConfig(record, tool, input, async () => {});
+      expect(text).toContain(KEPT);
+      expect(record.config?.lp).toEqual({ ...input.lp, entrance: 'rise' });
+    }
+  });
+
+  it('前の設定が無い・動きなしなら、結果の文に出さない', async () => {
+    const none = { ...editConfig, lp: { ...editConfig.lp, entrance: 'none' as const } };
+    for (const config of [null, editConfig, none]) {
+      const record = projectRecord({ uploads: editUploads, config });
+      const { ok, text } = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});
+      expect(ok).toBe(true);
+      expect(text).not.toContain('lp.entrance');
+    }
+  });
+
   it('none を書けばやめられ、知らせない', async () => {
     const record = projectRecord({ uploads: editUploads, config: rise });
     const none = { ...editConfig, lp: { ...editConfig.lp, entrance: 'none' } };

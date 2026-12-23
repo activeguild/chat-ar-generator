@@ -63,6 +63,38 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
     }
   });
 
+  it('どの種類の部品にも順番を付け、元の属性は残す。よくある質問の中の質問には付けない', () => {
+    const all: Lp['blocks'] = [
+      { type: 'logo', file: 'image-2.png', alt: 'ロゴ' },
+      { type: 'heading', text: '夜の森', size: 'large' },
+      { type: 'image', file: 'image-3.jpg', width: 'full', rounded: true, alt: '森' },
+      { type: 'text', text: '本文' },
+      { type: 'list', items: ['1 行目'] },
+      { type: 'spacer', size: 'small' },
+      { type: 'button', text: '始める' },
+      { type: 'howTo' },
+      { type: 'note', text: '注意' },
+      { type: 'divider' },
+      { type: 'share', text: '教える' },
+      { type: 'faq', questions: [{ question: '料金は', answer: '無料' }] },
+    ];
+    const render = (entrance: Lp['entrance']) =>
+      new DOMParser().parseFromString(
+        renderAr360Page({ ...editConfig, lp: { ...editConfig.lp, blocks: all, entrance } }),
+        'text/html',
+      );
+    const doc = render('rise');
+    expect(orders(doc)).toEqual(['0', '1', '2', '3', '4', null, null, '5', '6', '7', '8', '9']);
+    expect(doc.querySelectorAll('[data-lp-enter]')).toHaveLength(10);
+    for (const el of parts(doc)) {
+      el.removeAttribute('data-lp-enter');
+      el.removeAttribute('style');
+    }
+    expect(parts(doc).map((el) => el.outerHTML)).toEqual(
+      parts(render('none')).map((el) => el.outerHTML),
+    );
+  });
+
   it('動きなし・省略では、いままでと同じ HTML にする', () => {
     for (const doc of [...pages(), ...pages('none')]) {
       expect(orders(doc)).toEqual([null, null, null, null, null]);
@@ -71,10 +103,10 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
     }
   });
 
-  it('編集画面のキャンバスでは動かさない', () => {
+  it.each(['lp', 'scene'] as const)('編集画面（%s）では動かさない', (mode) => {
     const editor: PageEditor = {
       base: '/ar/x/',
-      mode: 'lp',
+      mode,
       view: null,
       selected: null,
       revision: 0,

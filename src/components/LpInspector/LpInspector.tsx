@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
-import { type Lp, type LpBlock, MAX_FAQ } from '../../lib/ar360/config';
+import { type Lp, type LpBlock, lpMoves, MAX_FAQ } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
 import {
   type HardToRead,
@@ -246,7 +246,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
           ]}
           onChange={(entrance) => setLp({ entrance })}
         />
-        {lp.entrance !== undefined && lp.entrance !== 'none' && (
+        {lpMoves(lp) && (
           <p className={styles.note}>編集画面では動きません。確定した後のプレビューで動きます</p>
         )}
       </FieldGroup>

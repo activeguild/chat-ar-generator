@@ -5,6 +5,7 @@ import {
   hidesNames,
   type Lp,
   type LpBlock,
+  lpMoves,
 } from './config';
 import { placeObjects } from './layout';
 import { panoramaFile, panoramaPreviewFile } from './scenes';
@@ -222,7 +223,7 @@ export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
     `--lp-button: ${lp.buttonColor}`,
     `--lp-button-text: ${lp.buttonTextColor}`,
   ].join('; ');
-  const moves = lp.entrance !== undefined && lp.entrance !== 'none';
+  const moves = lpMoves(lp);
   const classes = [
     'lp',
     `lp-align-${lp.align}`,

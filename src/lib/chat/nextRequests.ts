@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { type Ar360Config, type Lp, showsPhoto } from '../ar360/config';
+import { type Ar360Config, type Lp, lpMoves, showsPhoto } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { MAX_PARTS } from '../imageTracking/config';
@@ -69,8 +69,6 @@ type Rule = [boolean, NextRequest];
 const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
   lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
 
-const lacksEntrance = ({ entrance }: Lp) => entrance === undefined || entrance === 'none';
-
 function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
   const photo = showsPhoto(ui.photo);
   const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames } = features;
@@ -88,7 +86,7 @@ function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
     [ambient === undefined || ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
-    [lacksEntrance(lp), LP_ENTRANCE],
+    [!lpMoves(lp), LP_ENTRANCE],
     [!objects.some((o) => o.glow), GLOW],
   ];
 }
@@ -103,7 +101,7 @@ function imageTrackingRules({ lp, features, parts }: ImageTrackingConfig): Rule[
     [ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
-    [lacksEntrance(lp), LP_ENTRANCE],
+    [!lpMoves(lp), LP_ENTRANCE],
   ];
 }
 
