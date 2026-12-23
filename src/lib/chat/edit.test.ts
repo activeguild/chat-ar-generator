@@ -6,7 +6,6 @@ import {
   editMessage,
   isEditBubble,
   isEditMessage,
-  isRestoreBubble,
   restoreBubble,
   restoreMessage,
   unheardEdit,
@@ -219,14 +218,6 @@ describe('unheardEdit', () => {
 
   it('入っていなければ null', () => {
     expect(unheardEdit('文字を大きく', after, 4)).toBeNull();
-  });
-});
-
-describe('isRestoreBubble', () => {
-  it('前の内容に戻した吹き出しだけを見分ける', () => {
-    expect(isRestoreBubble(restoreBubble(12))).toBe(true);
-    expect(isRestoreBubble(editBubble('lp'))).toBe(false);
-    expect(isRestoreBubble('バージョン 2 に戻しましたか')).toBe(false);
   });
 });
 

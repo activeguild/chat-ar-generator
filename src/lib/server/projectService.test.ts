@@ -627,7 +627,7 @@ describe('projectService', () => {
       const result = await service.restore(id, 1);
       const project = result.ok ? result.value : null;
       expect(project).toMatchObject({ config, title: config.title, publishedVersion: 3 });
-      expect(project?.waiting).toBe(false);
+      expect(project).toMatchObject({ waiting: false, restoring: null });
       expect(project?.timeline.slice(-2)).toEqual([
         { kind: 'user', text: 'バージョン 1 に戻しました' },
         { kind: 'assistant', text: 'はい' },
@@ -770,8 +770,19 @@ describe('projectService', () => {
         status: 409,
         error: SERVICE_MESSAGES.busy,
       });
+      expect(await service.get(id)).toMatchObject({ value: { waiting: true, restoring: null } });
       release();
       await pending;
+    });
+
+    it('戻している間は、どの版に戻しているかを画面に返す（会話に吹き出しが出る前から）', async () => {
+      const id = await twoVersions();
+      const restore = service.restore(id, 1);
+      expect(await service.get(id)).toMatchObject({
+        value: { waiting: true, restoring: 1, publishedVersion: 2 },
+      });
+      await restore;
+      expect(await service.get(id)).toMatchObject({ value: { waiting: false, restoring: null } });
     });
   });
 

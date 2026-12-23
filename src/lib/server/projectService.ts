@@ -87,14 +87,16 @@ export type ServiceOptions = {
 export function createProjectService(options: ServiceOptions) {
   const store = createProjectStore(options.root);
   // Claude の返答を待っているプロジェクト。同じプロジェクトへの同時の依頼は 409 にする（会話の順序が壊れるため）
-  const busy = new Set<string>();
+  // 値は、前の内容に戻しているならその版、ほかの依頼なら null
+  const busy = new Map<string, number | null>();
 
   async function locked<T>(
     id: string,
     work: () => Promise<ServiceResult<T>>,
+    restoring: number | null = null,
   ): Promise<ServiceResult<T>> {
     if (busy.has(id)) return { ok: false, status: 409, error: SERVICE_MESSAGES.busy };
-    busy.add(id);
+    busy.set(id, restoring);
     try {
       return await work();
     } finally {
@@ -113,10 +115,16 @@ export function createProjectService(options: ServiceOptions) {
     return {
       ...toData(record),
       waiting: busy.has(record.id),
+      restoring: busy.get(record.id) ?? null,
       blockedReason: blockedReason(record),
       awaitingStart: awaitingStart(record),
       versions: versionSummaries(record.versions),
     };
+  }
+
+  /** 依頼の結果として返すプロジェクト。返したあとでロックが外れるので、返答を待っていない状態にする */
+  function settledView(record: ProjectRecord): ProjectView {
+    return { ...toView(record), waiting: false, restoring: null };
   }
 
   /** プロジェクトを読む。無ければ 404、読み込めなければ 422（ログに残す） */
@@ -275,8 +283,7 @@ export function createProjectService(options: ServiceOptions) {
       });
     }
     const saved = await store.save({ ...next, versions });
-    // 返したあとでロックが外れる。返す内容は「返答を待っていない」状態にする
-    return { ...toView(saved), waiting: false };
+    return settledView(saved);
   }
 
   return {
@@ -374,8 +381,7 @@ export function createProjectService(options: ServiceOptions) {
         const saved = await saveImage(loaded.value, data, purpose);
         if (!saved.ok) return saved;
         const record = await store.save({ ...loaded.value, uploads: saved.value.uploads });
-        // 返したあとでロックが外れる。返す内容は「返答を待っていない」状態にする
-        const project = { ...toView(record), waiting: false };
+        const project = settledView(record);
         return { ok: true, value: { project, image: saved.value.image } };
       });
     },
@@ -392,7 +398,7 @@ export function createProjectService(options: ServiceOptions) {
         const saved = await saveMedia(loaded.value, data, kind);
         if (!saved.ok) return saved;
         const record = await store.save({ ...loaded.value, media: saved.value.all });
-        const project = { ...toView(record), waiting: false };
+        const project = settledView(record);
         return { ok: true, value: { project, media: saved.value.media } };
       });
     },
@@ -441,28 +447,32 @@ export function createProjectService(options: ServiceOptions) {
      * （編集の確定と同じく、Claude の呼び出しが失敗しても戻した内容は残る）
      */
     restore(id: string, from: number): Promise<ServiceResult<ProjectView>> {
-      return locked(id, async () => {
-        const loaded = await loadForTurn(id);
-        if (!loaded.ok) return loaded;
-        const record = loaded.value;
-        const saved = record.versions.find((v) => v.version === from);
-        if (saved === undefined) return reject(SERVICE_MESSAGES.missingVersion);
-        if (from === record.publishedVersion) return reject(SERVICE_MESSAGES.currentVersion);
-        const parsed = parseArConfig(saved.config);
-        const error = parsed.ok ? configError(parsed.config, record) : parsed.errors.join('\n');
-        if (!parsed.ok || error !== null) {
-          console.error('cannot restore:', { id, version: from, reason: error });
-          return reject(SERVICE_MESSAGES.invalidVersion);
-        }
-        const { config } = parsed;
-        await publisher(id, record.uploads)(config);
-        const version = record.publishedVersion + 1;
-        const project = await advance(
-          { ...record, config, title: config.title, publishedVersion: version },
-          { kind: 'restore', from, before: record.config, config, version },
-        );
-        return { ok: true, value: project };
-      });
+      return locked(
+        id,
+        async () => {
+          const loaded = await loadForTurn(id);
+          if (!loaded.ok) return loaded;
+          const record = loaded.value;
+          const saved = record.versions.find((v) => v.version === from);
+          if (saved === undefined) return reject(SERVICE_MESSAGES.missingVersion);
+          if (from === record.publishedVersion) return reject(SERVICE_MESSAGES.currentVersion);
+          const parsed = parseArConfig(saved.config);
+          const error = parsed.ok ? configError(parsed.config, record) : parsed.errors.join('\n');
+          if (!parsed.ok || error !== null) {
+            console.error('cannot restore:', { id, version: from, reason: error });
+            return reject(SERVICE_MESSAGES.invalidVersion);
+          }
+          const { config } = parsed;
+          await publisher(id, record.uploads)(config);
+          const version = record.publishedVersion + 1;
+          const project = await advance(
+            { ...record, config, title: config.title, publishedVersion: version },
+            { kind: 'restore', from, before: record.config, config, version },
+          );
+          return { ok: true, value: project };
+        },
+        from,
+      );
     },
 
     outputDir: (id: string) => store.outputDir(id),

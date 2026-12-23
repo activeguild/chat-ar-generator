@@ -102,6 +102,8 @@ export type VersionSummary = { version: number; savedAt: string; label: string }
 export type ProjectView = ProjectData & {
   /** Claude の返答を待っている（別のタブ・開き直す前に送った依頼を処理中） */
   waiting: boolean;
+  /** 待っているのが前の内容に戻す依頼なら、戻す版。そうでなければ null */
+  restoring: number | null;
   /** 続けられない理由（別の経路で作ったプロジェクト）。続けられるなら null */
   blockedReason: string | null;
   /** まだ一度も Claude に送っていない（作った直後）。画面が開始の依頼を送る */

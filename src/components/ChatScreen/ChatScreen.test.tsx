@@ -95,6 +95,7 @@ function project(overrides: Partial<ProjectView> = {}): ProjectView {
     uploads: [],
     media: [],
     versions: [],
+    restoring: null,
     backend: 'api',
     usage: EMPTY_USAGE,
     waiting: false,
@@ -785,10 +786,12 @@ describe('ChatScreen', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await open();
       vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
-      vi.mocked(fetchProject).mockResolvedValueOnce({ ...after, waiting: true });
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...before, waiting: true, restoring: 1 });
       await userEvent.click(button(1));
-      expect(await screen.findByText('バージョン 1 に戻しました')).toBeInTheDocument();
-      expect(screen.getByText('戻しています…')).toBeInTheDocument();
+      // 書き出している間は、まだ会話に吹き出しが無い
+      await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText('戻しています…')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
       expect(button(1)).toBeDisabled();
     });
 
@@ -837,21 +840,20 @@ describe('ChatScreen', () => {
       await userEvent.click(button(1));
       expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR);
       vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('前の返答を待っています', 409));
-      vi.mocked(fetchProject).mockResolvedValueOnce({ ...after, waiting: true });
+      vi.mocked(fetchProject).mockResolvedValueOnce({ ...before, waiting: true, restoring: 1 });
       await userEvent.click(button(1));
-      expect(await screen.findByText('バージョン 1 に戻しました')).toBeInTheDocument();
+      await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(3));
       expect(screen.getByText('戻しています…')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('別のタブが同じ版に戻した後に頼んだ返答を待っているだけなら、断られたと出す', async () => {
+    it('同じ版に戻し終わった後の、別の依頼の返答を待っているだけなら、断られたと出す', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await open();
       vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('前の返答を待っています', 409));
       vi.mocked(fetchProject).mockResolvedValueOnce({
         ...after,
         waiting: true,
-        timeline: [...after.timeline, { kind: 'user', text: 'もっと明るく' }],
       });
       await userEvent.click(button(1));
       expect(await screen.findByRole('alert')).toHaveTextContent(RESTORE_REFUSED);
@@ -859,9 +861,14 @@ describe('ChatScreen', () => {
     });
 
     it('戻している途中で開き直しても、「戻しています…」を出す', async () => {
-      await open({ ...after, waiting: true, timeline: after.timeline.slice(0, 2) });
+      await open({ ...before, waiting: true, restoring: 1 });
       expect(screen.getByText('戻しています…')).toBeInTheDocument();
       expect(button(1)).toBeDisabled();
+    });
+
+    it('戻し終わった後の別の依頼の返答待ちでは、「戻しています…」を出さない', async () => {
+      await open({ ...after, waiting: true });
+      expect(screen.queryByText('戻しています…')).toBeNull();
     });
 
     it('続けられないプロジェクトでは押せない', async () => {

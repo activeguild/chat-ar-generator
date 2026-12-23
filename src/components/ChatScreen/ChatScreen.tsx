@@ -23,7 +23,7 @@ import {
   UPLOAD_LIMITS,
 } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
-import { type EditTarget, isRestoreBubble, restoreBubble } from '../../lib/chat/edit';
+import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -105,11 +105,6 @@ function acceptedFor(message: MessageRequest): Accepted {
 function said(text: string): Accepted {
   return (latest, sent) =>
     latest.timeline.slice(sent.timeline).some((item) => item.kind === 'user' && item.text === text);
-}
-
-/** 最後のユーザーの吹き出し。返答待ちなら、いま処理している依頼のもの */
-function lastUserText({ timeline }: ProjectView): string {
-  return timeline.findLast((item) => item.kind === 'user')?.text ?? '';
 }
 
 /** 質問への答え（画像のカードからの画像も）を受け付けていたか。受け付けた時点で、その質問は回答待ちでなくなる */
@@ -199,14 +194,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   /**
    * 送信を 1 つだけ走らせる。送れた（応答が届かなくても、取り直してサーバーが受け付けていたと分かった）なら true。
-   * restored は、前の内容に戻す操作のときの吹き出し（待ち状態とエラーの出し方が変わる）。
+   * restored は、前の内容に戻す操作のときの版（待ち状態とエラーの出し方が変わる）。
    * accepted は、応答が届かなかったときに、取り直した内容と送信の時点の画面からこの送信を受け付けていたかを判定する
    */
   const run = useCallback(
     async (
       work: () => Promise<void>,
       accepted: Accepted,
-      restored: string | null = null,
+      restored: number | null = null,
     ): Promise<boolean> => {
       if (inFlight.current) return false;
       inFlight.current = true;
@@ -250,7 +245,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             if (latest.waiting) {
               // 戻す操作では、待っているのが前に押した同じ操作なら、そのまま待つ。別の依頼なら、戻していないことを伝える
               // （待ち終わった後も残るので、その時に読んでも正しい文にする）
-              if (restored !== null && lastUserText(latest) !== restored) {
+              if (restored !== null && latest.restoring !== restored) {
                 setError(cause.status === 409 ? RESTORE_REFUSED : messageOf(cause));
               }
               return false;
@@ -394,8 +389,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       async () => {
         setProject(await restoreVersion(projectId, version));
       },
-      said(restoreBubble(version)),
-      restoreBubble(version),
+      // 書き出している間は、まだ会話に吹き出しが無い
+      (latest, sent) => latest.restoring === version || said(restoreBubble(version))(latest, sent),
+      version,
     );
 
   const openEditor = (target: EditTarget, version: number, config: ArConfig) => {
@@ -493,9 +489,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const { project } = load;
   const pending = project.pendingQuestion;
   const thinking = busy || project.waiting;
-  // 応答が切れても・開き直しても分かるように、サーバーが何の返答を待っているかでも見る
-  const restoring =
-    (busy && place === 'history') || (project.waiting && isRestoreBubble(lastUserText(project)));
+  // 応答が切れても・開き直しても分かるように、サーバーが何の依頼を処理しているかでも見る
+  const restoring = (busy && place === 'history') || project.restoring !== null;
   const historyError = place === 'history' ? error : null;
   const locked = thinking || project.blockedReason !== null;
   const { config, publishedVersion } = project;
