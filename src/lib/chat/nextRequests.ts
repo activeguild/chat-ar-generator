@@ -41,6 +41,10 @@ const COMPLETION = {
   label: 'クリアのメッセージを出す',
   text: '全部見つけたときに、メッセージを出したいです。伝えたいことは、',
 };
+const DECOY = {
+  label: 'はずれの物を混ぜる',
+  text: '見つけるゲームに、はずれの物も混ぜてください。',
+};
 const LINK = {
   label: '申し込みや商品のページへ案内する',
   text: '押すとページが開くボタンを置きたいです。開く URL は、',
@@ -62,6 +66,7 @@ function ar360Rules({ lp, ui, features, objects }: Ar360Config): Rule[] {
     [photo && !ui.photoCaption, PHOTO_CAPTION],
     [!findGame, FIND_GAME],
     [findGame && completion?.type !== 'message', COMPLETION],
+    [findGame && !objects.some((o) => o.decoy), DECOY],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],

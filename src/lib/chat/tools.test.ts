@@ -67,6 +67,19 @@ describe('TOOLS', () => {
     expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
   });
 
+  it('360 度の進め方に、はずれの物の意味・お題・押したときだけ選ぶこと・毎回書くことを含む', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain('decoy を true にすると「はずれ」になる');
+    expect(section).toContain('何を探すか（お題）を LP の文に書く');
+    expect(section).toContain('押した物だけが答えになり、見つめる・歩いて近づくでは見つからない');
+    expect(section).toContain('照準は出ない');
+    expect(section).toContain('探す物を 1 つ以上残す');
+    expect(section).toContain('はずれのままにする物には毎回書く（省くと探す物に戻る）');
+  });
+
   it('360 度・画像トラッキングの進め方に、魚と鳥の向きと自転の注意を含む', () => {
     // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
@@ -554,6 +567,11 @@ describe('TOOLS', () => {
                     enum: ['slow', 'normal', 'fast'],
                     description:
                       '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。回る物は見つめても見つからない（押して見つける）。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
+                  },
+                  decoy: {
+                    type: 'boolean',
+                    description:
+                      '見つけるゲームのはずれにするか（既定 false）。見つけるゲームが ON のときだけ効く。押すと首を振って × が付き、見つけた数に入らない。はずれが 1 つでもあると、押した物だけが答えになり（見つめる・近づくでは見つからない）、照準は出ない。探す物（はずれでない物）を 1 つ以上残す。書き直すときに省くと探す物に戻るので、はずれの物には書き続ける',
                   },
                 },
                 required: ['shape', 'color', 'label'],

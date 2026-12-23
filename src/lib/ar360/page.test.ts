@@ -241,6 +241,23 @@ describe('renderAr360Page の LP', () => {
     expect(text({ objects: [orbiting], features: NO_FEATURES })).not.toContain('見つけ');
   });
 
+  it('はずれの物があれば、探す物だけを数え、照準を隠し、操作説明はタップだけにする', () => {
+    const base = config.objects[0] as Ar360Config['objects'][number];
+    const objects = [base, { ...base, decoy: true }, base, { ...base, decoy: true }];
+    const doc = render({ objects });
+    expect(doc.getElementById('count')?.textContent).toBe('見つけた 0 / 2');
+    expect(doc.getElementById('done')?.textContent).toBe('2つ全部見つけました');
+    expect(doc.getElementById('reticle')?.hasAttribute('hidden')).toBe(true);
+    const text = doc.querySelector('#start .small')?.textContent;
+    expect(text).toContain(
+      '「許可」を選んでください。探している物をタップすると「見つけた」になります。はずれの物も混ざっています。パソコンや',
+    );
+    expect(text).not.toContain('見つめ');
+    // 見つけるゲームが OFF なら、はずれは効かない
+    const off = render({ objects, features: NO_FEATURES, ui: NO_UI });
+    expect(off.querySelector('#start .small')?.textContent).not.toContain('はずれ');
+  });
+
   it('文言の HTML は実行せず、記号は文字参照にする', () => {
     const html = renderAr360Page({
       ...config,

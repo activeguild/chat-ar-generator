@@ -484,7 +484,7 @@ function previewAmbient<C extends ArConfig>(config: C): C {
  * 「なし」「出さない」など、設定に無いのと同じ意味の値を比べる前に取り除く
  * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192、海の「なし」は sea-background.md の R5、街並みの「なし」は city-background.md の R4、
  * 写真の文字の空は photo-caption.md の決定 6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、
- * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8）
+ * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8、はずれでない（decoy: false）は find-game-decoy.md の R9）
  */
 export function withoutImplicitNone(value: unknown): unknown {
   const config = value as {
@@ -531,8 +531,12 @@ export function withoutImplicitNone(value: unknown): unknown {
     result = { ...result, ui: { ...result?.ui, photoCaption: undefined } };
   }
   const objects = config?.objects;
-  if (Array.isArray(objects) && objects.some((o) => o?.glow === false)) {
-    const plain = objects.map((o) => (o?.glow === false ? { ...o, glow: undefined } : o));
+  if (Array.isArray(objects) && objects.some((o) => o?.glow === false || o?.decoy === false)) {
+    const plain = objects.map((o) => ({
+      ...o,
+      ...(o?.glow === false && { glow: undefined }),
+      ...(o?.decoy === false && { decoy: undefined }),
+    }));
     result = { ...result, objects: plain };
   }
   return result;

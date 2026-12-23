@@ -665,6 +665,17 @@ describe('sameConfig', () => {
     expect(sameConfig(at(false), at(true))).toBe(false);
   });
 
+  it('オブジェクトのはずれは「書いていない」と false を同じとみなす', () => {
+    const at = (more: object) => ({
+      ...config,
+      objects: config.objects.map((o, i) => (i === 0 ? { ...o, ...more } : o)),
+    });
+    expect(sameConfig(config, at({ decoy: false }))).toBe(true);
+    expect(sameConfig(config, at({ decoy: false, glow: false }))).toBe(true);
+    expect(sameConfig(config, at({ decoy: true }))).toBe(false);
+    expect(sameConfig(config, at({ decoy: false, glow: true }))).toBe(false);
+  });
+
   it('周囲の演出は「設定に無い」と「なし」を同じとみなす（決定 122）', () => {
     const none = {
       ...config,
