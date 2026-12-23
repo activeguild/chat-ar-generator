@@ -250,6 +250,36 @@ function drawRainbow(g, W, H, cx) {
   g.restore();
 }
 
+// 画像の中央（x = W/2）が正面になるよう球を回しているため、方角 0 度は中央
+const azimuthX = (azimuth, W) => ((((azimuth / 360 + 0.5) % 1) + 1) % 1) * W;
+
+/** 太陽・月と、そのまわりの光 */
+export function drawSunOrMoon(g, W, H, bg) {
+  const y = H * 0.3;
+  // 後ろにあって画像の左右の端をまたぐときは、反対の端にも描いてつなげる（docs/specs/celestial-behind.md）
+  for (const ox of [-W, 0, W]) {
+    const x = azimuthX(bg.celestialAzimuth, W) + ox;
+    if (bg.celestial === 'sun') {
+      const glow = g.createRadialGradient(x, y, 10, x, y, 160);
+      glow.addColorStop(0, 'rgba(255,236,190,1)');
+      glow.addColorStop(0.25, 'rgba(255,200,140,0.6)');
+      glow.addColorStop(1, 'rgba(255,180,120,0)');
+      g.fillStyle = glow;
+      g.fillRect(x - 160, y - 160, 320, 320);
+    } else {
+      const glow = g.createRadialGradient(x, y, 20, x, y, 110);
+      glow.addColorStop(0, 'rgba(240,244,255,0.5)');
+      glow.addColorStop(1, 'rgba(240,244,255,0)');
+      g.fillStyle = glow;
+      g.fillRect(x - 110, y - 110, 220, 220);
+      g.fillStyle = 'rgb(246,244,232)';
+      g.beginPath();
+      g.arc(x, y, 26, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
+
 // 海（docs/specs/sea-background.md）。水面を目の高さ SEA_EYE から見た形を計算して、正距円筒の絵の下半分に描く
 const SEA_EYE = 1.6; // m。カメラの映像の代わりに出す床の格子と同じ高さ
 
@@ -464,31 +494,8 @@ function drawProceduralPano(bg) {
     g.fillRect(rnd() * W, rnd() * H * 0.3, 1.5, 1.5);
   }
 
-  if (bg.celestial !== 'none') {
-    // 画像の中央（x = W/2）が正面になるよう球を回しているため、方角 0 度は中央
-    const sx = ((((bg.celestialAzimuth / 360 + 0.5) % 1) + 1) % 1) * W;
-    const sy = H * 0.3;
-    if (bg.celestial === 'rainbow') {
-      drawRainbow(g, W, H, sx);
-    } else if (bg.celestial === 'sun') {
-      const glow = g.createRadialGradient(sx, sy, 10, sx, sy, 160);
-      glow.addColorStop(0, 'rgba(255,236,190,1)');
-      glow.addColorStop(0.25, 'rgba(255,200,140,0.6)');
-      glow.addColorStop(1, 'rgba(255,180,120,0)');
-      g.fillStyle = glow;
-      g.fillRect(sx - 160, sy - 160, 320, 320);
-    } else {
-      const glow = g.createRadialGradient(sx, sy, 20, sx, sy, 110);
-      glow.addColorStop(0, 'rgba(240,244,255,0.5)');
-      glow.addColorStop(1, 'rgba(240,244,255,0)');
-      g.fillStyle = glow;
-      g.fillRect(sx - 110, sy - 110, 220, 220);
-      g.fillStyle = 'rgb(246,244,232)';
-      g.beginPath();
-      g.arc(sx, sy, 26, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
+  if (bg.celestial === 'rainbow') drawRainbow(g, W, H, azimuthX(bg.celestialAzimuth, W));
+  else if (bg.celestial !== 'none') drawSunOrMoon(g, W, H, bg);
 
   // 雲は星・太陽・月・虹の手前、山並み・街並みの奥（決定 193・254）
   if (bg.clouds && bg.clouds.amount !== 'none') drawClouds(g, W, H, bg.clouds);
