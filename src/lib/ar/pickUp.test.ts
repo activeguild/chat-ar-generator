@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createHand, handGuide, PICK_SECONDS } from '../../../runtime/pick-up.js';
 
@@ -236,5 +237,15 @@ describe('handGuide（手に取っている間の案内。R5）', () => {
       '「月のランプ」なぞると回せます。もう一度押すと戻ります。',
     );
     expect(handGuide('')).toBe('なぞると回せます。もう一度押すと戻ります。');
+  });
+});
+
+describe('ar360.js の Esc（R4）', () => {
+  it('撮影のタイマー・プレビューの Esc より後に受け、処理済みの Esc では戻さない', () => {
+    const source = readFileSync('runtime/ar360.js', 'utf8');
+    const own = source.indexOf('e.defaultPrevented || photoOpen() || !hand.item');
+    expect(source.indexOf('bindPhotoTimer({')).toBeGreaterThan(0);
+    expect(own).toBeGreaterThan(source.indexOf('bindPhotoTimer({'));
+    expect(own).toBeGreaterThan(source.indexOf('if (!photoRow.inert && !e.repeat) closePhoto()'));
   });
 });

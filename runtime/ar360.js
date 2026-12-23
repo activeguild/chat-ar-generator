@@ -725,13 +725,6 @@ export function startAr360(THREE, config) {
     hand.putBack();
     setPressGuide('');
   }
-  if (picksUp && !editor) {
-    window.addEventListener('keydown', (e) => {
-      // 写真のプレビュー・タイマーの Esc は、そちらだけを閉じる
-      if (e.key !== 'Escape' || e.defaultPrevented || photoOpen() || !hand.item) return;
-      putBack();
-    });
-  }
 
   // ---------- 向きの制御 ----------
   let mode = 'none'; // "sensor" | "drag"
@@ -1164,6 +1157,16 @@ export function startAr360(THREE, config) {
       if (!stray) tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
+
+  if (picksUp && !editor) {
+    window.addEventListener('keydown', (e) => {
+      // 写真のプレビュー・タイマーの Esc は、そちらだけを閉じる（処理済みの印を見るので、そちらの登録より後に置く）
+      if (e.key !== 'Escape' || e.defaultPrevented || photoOpen() || !hand.item) return;
+      putBack();
+      // 押したままの指の続きで、見回しが跳んだり、ほかの物を押したことになったりしないよう打ち切る
+      down = null;
+    });
+  }
 
   // ---------- 慣性とキーでの見回し（R29） ----------
   // 慣性は、離す前の 0.1 秒の動きの速さ（rad/秒）で回り続け、1 秒で約 2% に落ちて止まる
