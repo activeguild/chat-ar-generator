@@ -114,6 +114,7 @@ pnpm dev:https
 - プリセット: 動くポスター / 飛び出す演出 / 解説カード / キャラクターが話す / 花火でお祝い / 手引きの動画 / 飛び出す絵本 / 試し読み・アルバム（組み合わせられる。型は出発点）
 - かざす画像: Claude が出す「かざす画像」のカードから送る（JPEG / PNG、10 MB 以下、短辺 480 画素以上・長辺 640〜4096 画素）。サーバーが中央の 3:4（横長は 4:3）から認識用のデータを作り、模様が少なければ Claude に伝える
 - 部品（1〜20 個）: 動画（MP4・H.264・50 MB・60 秒まで）/ 画像 / 3D の形 / 文字 / 解説カード / キャラクター（透過 PNG＋吹き出し＋声の MP3、またはグリーンバックの MP4）/ リンクのボタン / ページ送り（画像 2〜10 枚をボタンで送る）/ ナレーション（声だけ。MP3）。位置と大きさは、かざす画像の中心が原点・画像の幅が 1。どの部品にも出るまでの待ち時間（0〜10 秒）を、3D の形・画像・文字には中心の周りを回る動きを付けられる
+- 押すと出る説明（選べる）: 3D の形・画像・文字に付けると「＋」の印が付き、押すと画面の下に見出しと文が出る。スマホを画像から外しても読める。商品の各部の紹介・観光地図の見どころ・図鑑などに使える（`docs/specs/part-tap-info.md`）
 - PC の画面で試す（選べる）: `https://` で公開したページを PC で開くと、スマホ用の QR コードと一緒に「かざす画像を出す」が付き、かざす画像を PC の画面いっぱいに出せる。ポスターが手元に無い人も、スマホを PC の画面にかざして体験できる（`docs/specs/lp-target-on-pc.md`）
 - リンク: ユーザーが会話で書いた `https://` の URL だけ（3 個まで。サーバーが検証する）
 - 演出: 周囲の演出（画像の周りを満たす）・花火（画像の上で上がる）・タップの演出（押すと画像の上から紙吹雪かきらめきが降る）。体験中の UI は音のボタンと、かざす案内
@@ -143,7 +144,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・tap-burst.js・photo-timer.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-info.js・tap-burst.js・photo-timer.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（いまは雛形）

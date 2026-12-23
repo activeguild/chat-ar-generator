@@ -474,6 +474,34 @@ describe('setConfig（set_ar_config で並べ方を変えたときの高さ）',
   });
 });
 
+describe('setConfig（押すと出る説明。part-tap-info.md の R10）', () => {
+  const at = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+  const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, ...at } as const;
+  const info = { heading: 'りんご', text: '長野県産' };
+  const run = async (config: ArConfig, part: object) => {
+    const record = { ...itRecord(), config };
+    const input = { ...itInput, parts: [...itInput.parts, part] };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+    return { text, part: (record.config as typeof itConfig).parts.at(-1) };
+  };
+  const before = { ...itConfig, parts: [...itConfig.parts, { ...heart, info }] };
+
+  it('省いた書き出しでは前の説明を残して知らせ、null を書けばやめられる', async () => {
+    const kept = await run(before, { ...heart, color: '#00FF00' });
+    expect(kept.part).toEqual({ ...heart, color: '#00FF00', info });
+    expect(kept.text).toContain('info は書かれていなかったので');
+    const stopped = await run(before, { ...heart, info: null });
+    expect(stopped.part).toEqual(heart);
+    expect(stopped.text).not.toContain('info');
+  });
+
+  it('360 度から切り替えた書き出しでは、何も足さない', async () => {
+    const { text, part } = await run(editConfig, heart);
+    expect(part).toEqual(heart);
+    expect(text).not.toContain('info');
+  });
+});
+
 describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on-pc.md の R7）', () => {
   const shown = { ...itConfig, target: { ...itConfig.target, showOnPc: true } };
   const run = async (config: ArConfig, input: unknown) => {

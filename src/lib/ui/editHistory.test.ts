@@ -165,6 +165,17 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(itConfig, movePart({ y: 0.7, size: 1.9, tilt: 12 }))).toBe(place);
   });
 
+  it('画像トラッキング: 部品の説明は、出す・やめるをまとめず、見出しと文は別の欄（part-tap-info.md の R9）', () => {
+    const [first] = itConfig.parts;
+    const withInfo = (info?: { heading: string; text: string }) =>
+      ({ ...itConfig, parts: [{ ...first, type: 'text', info }] }) as ArConfig;
+    const on = withInfo({ heading: '見出し', text: '' });
+    expect(changePlace(withInfo(), on)).toBeNull();
+    expect(changePlace(on, withInfo())).toBeNull();
+    expect(changePlace(on, withInfo({ heading: 'り', text: '' }))).toBe('parts.0.info.heading');
+    expect(changePlace(on, withInfo({ heading: '見出し', text: 'あ' }))).toBe('parts.0.info.text');
+  });
+
   it('種類を選び直すと、色などが一緒に入れ替わっても、選んだ欄の場所', () => {
     const gradient = { type: 'gradient', from: '#000000', to: '#FFFFFF' } as const;
     const blurred = lp({ background: { type: 'blurredPanorama' } });

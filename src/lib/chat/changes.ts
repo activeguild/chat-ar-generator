@@ -71,6 +71,7 @@ const PART_NAMES: Names = {
   text: '文',
   lines: '文',
   label: '文',
+  info: '説明',
   links: 'リンク',
   url: 'リンク',
   file: '素材',

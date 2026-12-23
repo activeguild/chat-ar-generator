@@ -208,10 +208,27 @@ describe('nextRequests（画像トラッキング）', () => {
 
   const bare: ImageTrackingConfig = { ...itConfig, parts: [shape] };
 
+  it('説明を付けられる部品（3D の形・画像・文字）があり、まだ 1 つも付いていないときだけ、説明の案を出す（part-tap-info.md の R11）', () => {
+    const wanted = (...parts: Part[]) =>
+      labels({ ...bare, parts }).includes('押すと説明が出るようにする');
+    const text: Part = { type: 'text', text: 'A', color: '#FFFFFF', ...at };
+    const image: Part = { type: 'image', file: 'image-2.png', ...at };
+    const info = { heading: 'りんご', text: '' };
+    expect([shape, text, image].map((p) => wanted(p))).toEqual([true, true, true]);
+    expect(wanted(card([]), link)).toBe(false);
+    expect(wanted(shape, { ...text, info })).toBe(false);
+    // null は、説明が無いのと同じ
+    expect(wanted(shape, { ...text, info: null })).toBe(true);
+  });
+
   it('360 度だけの案は出さず、ページへの案内を足す', () => {
     expect(nextRequests(bare).map((r) => [r.label, r.text])).toEqual([
       ['ロゴを入れる', '開始画面に、お店や会社のロゴを入れたいです。'],
       ['申し込みや商品のページへ案内する', '押すとページが開くボタンを置きたいです。開く URL は、'],
+      [
+        '押すと説明が出るようにする',
+        '置いた物を押すと、その物の説明が出るようにしてください。伝えたいことは、',
+      ],
       ['友だちに送るボタンを付ける', '開始画面に、友だちに送れる共有ボタンを付けてください。'],
       [
         'PC の画面でも試せるようにする',

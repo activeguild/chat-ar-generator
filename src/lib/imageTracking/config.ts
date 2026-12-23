@@ -74,6 +74,20 @@ const placement = {
 /** かざす画像の中心の周りを回る（3D の形・画像・文字だけ）。無ければ回らない */
 const orbit = { orbit: z.enum(ORBITS).optional() };
 
+/** Claude に渡す parts[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const INFO_DESCRIPTION =
+  '押すと出る説明（shape・image・text だけ。省略は付けない。前に付けた説明は、省くと残る。文・画像・形を変える部品には書き直す。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。heading は 1〜30 文字、text は 0〜200 文字';
+
+const info = {
+  /** null は「やめる」。書き出すときに項目ごと消す（src/lib/chat/partInfo.ts） */
+  info: z
+    .object({ heading: z.string().min(1).max(30), text: z.string().max(200) })
+    .strict()
+    .nullable()
+    .optional()
+    .describe(INFO_DESCRIPTION),
+};
+
 export const PART_TYPES = [
   'video',
   'image',
@@ -97,7 +111,7 @@ const Part = z.discriminatedUnion('type', [
       ...placement,
     })
     .strict(),
-  z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit }).strict(),
+  z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit, ...info }).strict(),
   z
     .object({
       type: z.literal('shape'),
@@ -106,6 +120,7 @@ const Part = z.discriminatedUnion('type', [
       spin: z.boolean(),
       ...placement,
       ...orbit,
+      ...info,
     })
     .strict(),
   z
@@ -121,6 +136,7 @@ const Part = z.discriminatedUnion('type', [
       color: Color,
       ...placement,
       ...orbit,
+      ...info,
     })
     .strict(),
   z
@@ -203,6 +219,11 @@ export const ImageTrackingConfigSchema = z
   .strict();
 
 export type ImageTrackingConfig = z.infer<typeof ImageTrackingConfigSchema>;
+
+/** 押すと出る説明のある部品があるか（part-tap-info.md） */
+export function hasPartInfo({ parts }: ImageTrackingConfig): boolean {
+  return parts.some((part) => 'info' in part && part.info != null);
+}
 
 export type ImageTrackingParseResult =
   { ok: true; config: ImageTrackingConfig } | { ok: false; errors: string[] };

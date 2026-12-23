@@ -697,6 +697,34 @@ describe('PartsInspector', () => {
     },
   );
 
+  it('押すと説明を出す: 3D の形・画像・文字にだけ出て、見出しと文を直せる。外すと項目を消す（part-tap-info.md の R9）', async () => {
+    const name = '押すと説明を出す';
+    const specs: ImageTrackingPart[] = [
+      { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, ...at },
+      { type: 'image', file: 'image-2.png', ...at },
+      { type: 'text', text: 'あ', color: '#000000', ...at },
+    ];
+    for (const spec of specs) {
+      const { unmount } = render(<Harness initial={withParts(spec)} selection={part0} />);
+      expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
+      expect(screen.queryByLabelText('説明の見出し（30 文字まで）')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('checkbox', { name }));
+      expect(part().info).toEqual({ heading: '見出し', text: '' });
+      const heading = screen.getByLabelText('説明の見出し（30 文字まで）');
+      await userEvent.clear(heading);
+      expect(heading).toHaveAccessibleDescription(/必須|1 文字以上/);
+      await userEvent.type(heading, 'りんご');
+      await userEvent.type(screen.getByLabelText('説明の文（200 文字まで）'), '長野県産');
+      expect(part().info).toEqual({ heading: 'りんご', text: '長野県産' });
+      expect(heading).not.toHaveAccessibleDescription();
+      await userEvent.click(screen.getByRole('checkbox', { name }));
+      expect(part()).toEqual(spec);
+      unmount();
+    }
+    render(<Harness initial={itConfig} selection={{ kind: 'part', index: 1 }} />);
+    expect(screen.queryByRole('checkbox', { name })).not.toBeInTheDocument();
+  });
+
   it('中心の周りを回る: 3D の形・画像・文字にだけ出て、速さを選べる。回さないに戻すと項目を消す', async () => {
     const { unmount } = render(
       <Harness
