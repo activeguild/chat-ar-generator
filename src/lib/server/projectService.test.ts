@@ -1860,6 +1860,7 @@ describe('projectService（画像トラッキング）', () => {
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',
+      'part-appear.js',
       'part-info.js',
       'qrcode.js',
       'target.json',

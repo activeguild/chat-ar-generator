@@ -29,6 +29,25 @@ const shape: ImageTrackingPart = {
   ...at,
 };
 
+describe('部品の登場の仕方（part-appear.md の R1）', () => {
+  const withAppear = (appear: string) => ({
+    ...withParts([]),
+    parts: [{ type: 'shape', shape: 'gift', color: '#E85D75', spin: false, ...at, appear }],
+  });
+
+  it.each(['instant', 'fade', 'pop', 'stand', 'drop', 'spin'])('%s を書ける', (appear) => {
+    const result = parseImageTrackingConfig(withAppear(appear));
+    expect(result).toMatchObject({ ok: true, config: { parts: [{ appear }] } });
+  });
+
+  it('無い名前（rise）は、項目の場所つきの誤りになる', () => {
+    expect(parseImageTrackingConfig(withAppear('rise'))).toMatchObject({
+      ok: false,
+      errors: [expect.stringContaining('parts.0.appear')],
+    });
+  });
+});
+
 describe('parseImageTrackingConfig', () => {
   it.each([
     'heart',

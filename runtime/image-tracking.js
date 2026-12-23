@@ -11,6 +11,7 @@ import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
+import { appearPose, appearSeconds } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -59,7 +60,6 @@ const GEOMETRIES = {
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),
 };
 
-const APPEAR_SECONDS = 0.6;
 const LINE_SECONDS = 3;
 const FIREWORK_INTERVAL = 4;
 /** 中心の周りを 1 周する秒数（R24） */
@@ -74,11 +74,6 @@ const INFO_TOUCH_MARGIN = 22;
 const MAX_ELAPSED = 0.5;
 const MAX_STEP = 0.05;
 const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
-
-const easeOutBack = (p) => {
-  const c = 1.7;
-  return 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2;
-};
 
 /** 文字を幅に収まるよう 1 文字ずつ折り返す（日本語は単語の区切りが無いため） */
 function wrapText(g, text, width) {
@@ -264,7 +259,7 @@ export function startImageTracking(THREE, config) {
   }
 
   /**
-   * 部品の置き場所を作る。holder（位置と登場の動き）→ tilt（起こす角度）→ body（大きさ）の順に入れる。
+   * 部品の置き場所を作る。holder（位置）→ entrance（登場の動き）→ tilt（起こす角度）→ body（大きさ）の順に入れる。
    * 部品は中心を置き場所に合わせ、起こした分だけ浮かせて、いちばん低い所が画像の面に着くようにする
    * （起こした板の下半分が画像の裏に沈むと、画像に重ねた動画に隠れる）
    */
@@ -274,15 +269,21 @@ export function startImageTracking(THREE, config) {
     const tilt = new THREE.Group();
     // 板の向き（法線 +z）を x 軸まわりに起こす。90 度で法線が -y（画像を下の辺から見る人の方）を向く
     tilt.rotation.x = spec.tilt * DEG;
-    holder.add(tilt);
+    // 登場の動きは別の群で動かす（編集画面のギズモは holder・tilt・body の値を設定として読む）
+    const entrance = new THREE.Group();
+    entrance.add(tilt);
+    holder.add(entrance);
     const body = new THREE.Group();
     body.scale.setScalar(spec.size);
     tilt.add(body);
     anchor.add(holder);
     const place = {
       holder,
+      entrance,
       tilt,
       body,
+      /** 立体か（寝かせられないので、傾きによらず立っている） */
+      solid: false,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
       /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる） */
@@ -291,6 +292,7 @@ export function startImageTracking(THREE, config) {
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
         place.height = height;
+        place.solid = solid;
       },
     };
     return place;
@@ -338,7 +340,7 @@ export function startImageTracking(THREE, config) {
     if (spec.fitImage) {
       // 画像全体にぴったり重ねる（置き場所は使わない）
       place.holder.position.set(0, 0, 0);
-      place.holder.children[0].rotation.x = 0;
+      place.tilt.rotation.x = 0;
       place.body.scale.setScalar(1);
       // 画像の面に貼る。面に寝かせたほかの部品と同じ高さでも隠さないよう、奥行きだけを少し奥にずらす
       // （奥行きは残すので、画像の裏にある紙吹雪などは隠れたまま）
@@ -1096,10 +1098,10 @@ void main() {
         if (!found || part.dueAt === null || clock < part.dueAt) continue;
         showPart(part, clock);
       }
-      const p = Math.min(1, (clock - part.appearAt) / APPEAR_SECONDS);
-      part.settled = p >= 1;
       const { appear, orbit } = part.spec;
-      const holder = part.place.holder;
+      const { holder, entrance, tilt, body, height, solid } = part.place;
+      const shownFor = clock - part.appearAt;
+      part.settled = shownFor >= appearSeconds(appear);
       // 中心の周りを回る（R24）。編集画面の止めた表示では、ギズモで動かせるよう置いた所に止める
       if (orbit && !reduceMotion && !still) {
         const angle = ((clock - part.appearAt) / ORBIT_SECONDS[orbit]) * Math.PI * 2;
@@ -1109,16 +1111,16 @@ void main() {
         holder.position.y = part.spec.x * sin + part.spec.y * cos;
       }
       const z = part.spec.fitImage ? 0 : part.spec.z;
-      if (appear === 'pop' && !reduceMotion) {
-        // 画像の面から飛び出す
-        holder.scale.setScalar(Math.max(0.001, easeOutBack(p)));
-        holder.position.z = z * p;
-      } else {
-        holder.scale.setScalar(1);
-        holder.position.z = z;
-      }
-      const opacity = appear === 'fade' && !reduceMotion ? p : 1;
-      for (const m of part.materials) m.opacity = m.userData.baseOpacity * opacity;
+      const pose = appearPose(reduceMotion ? 'instant' : appear, shownFor, {
+        angle: solid ? Math.PI / 2 : tilt.rotation.x,
+        height: height === undefined ? undefined : height * body.scale.x,
+        solid,
+      });
+      holder.position.z = z * pose.raise;
+      entrance.scale.setScalar(pose.scale);
+      entrance.rotation.set(pose.lean, 0, pose.turn);
+      entrance.position.set(0, pose.y, pose.z);
+      for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);
     }
     if (found && fireworksOn && clock >= nextFirework) {
@@ -1280,7 +1282,7 @@ void main() {
     buildParts();
     onFound();
     if (still) {
-      for (const part of parts) part.appearAt = -APPEAR_SECONDS;
+      for (const part of parts) part.appearAt = Number.NEGATIVE_INFINITY;
     } else if (partsEditor) {
       // 編集画面の「再生」では押して確かめられない（押すのは選ぶため）ので、1 回降らせて見せる（R26）
       setTimeout(burst, 600);
