@@ -13,6 +13,7 @@ import {
   NETWORK_ERROR,
   notAnswered,
   REQUEST_TIMEOUT_MS,
+  restoreVersion,
   sendMessage,
   TURN_TIMEOUT_MS,
   uploadImage,
@@ -80,6 +81,15 @@ describe('projects API', () => {
     expect(init?.method).toBe('POST');
     expect(init?.headers).toEqual({ 'content-type': 'application/json' });
     expect(init?.body).toBe('{"target":"lp","baseVersion":2,"config":{"title":"a"}}');
+    expect(timeout).toHaveBeenCalledWith(TURN_TIMEOUT_MS);
+  });
+
+  it('前の内容に戻す依頼は restore に版を送り、Claude の返答まで待つ', async () => {
+    const fetchMock = stubFetch(Response.json({ project }));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await expect(restoreVersion('p1', 2)).resolves.toEqual(project);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/projects/p1/restore');
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{"version":2}' });
     expect(timeout).toHaveBeenCalledWith(TURN_TIMEOUT_MS);
   });
 

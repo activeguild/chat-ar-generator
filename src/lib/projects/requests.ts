@@ -69,6 +69,14 @@ export function parseEditRequest(value: unknown): EditRequest | null {
   return { target, baseVersion, config };
 }
 
+const RestoreRequestSchema = z.object({ version: z.number().int().min(1) }).strict();
+
+/** POST /api/projects/<ID>/restore の本文（戻す版） */
+export function parseRestoreRequest(value: unknown): { version: number } | null {
+  const result = RestoreRequestSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
+
 export type ErrorResponse = { error: string };
 export type ProjectListResponse = { projects: ProjectSummary[] };
 export type ProjectResponse = { project: ProjectView };

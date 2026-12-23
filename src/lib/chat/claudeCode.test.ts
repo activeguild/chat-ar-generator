@@ -24,7 +24,7 @@ import {
   type ClaudeCodeSdk,
   runClaudeCodeTurn,
 } from './claudeCode';
-import { editMessage } from './edit';
+import { editMessage, restoreMessage, unheardEdit } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -91,6 +91,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     uploads: [{ file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1 }],
     media: [],
     typedTexts: [],
+    versions: [],
     backend: 'claude-code',
     usage: EMPTY_USAGE,
     sessionId: null,
@@ -797,6 +798,58 @@ describe('runClaudeCodeTurn', () => {
     const plain = fakeSdk(() => reply(text('はい'), success));
     await runClaudeCodeTurn(project({ sessionId: 's1' }), edit, deps(plain.sdk));
     expect(plain.calls[0]?.prompt).toBe(editMessage('scene', config, edited, 3));
+  });
+
+  it('前の内容に戻した知らせを送る。質問が出ていれば答えなかったことも伝える', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('戻りました'), success));
+    const before = { ...config, title: '星の森' };
+    const result = await runClaudeCodeTurn(
+      { ...asked, config, publishedVersion: 3 },
+      { kind: 'restore', from: 1, before, config, version: 3 },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toBe(
+      `（ユーザーは質問「時間帯は？」には答えず、次のメッセージを送りました）\n${restoreMessage(1, before, config, 3)}`,
+    );
+    expect(result.timeline).toEqual([
+      { kind: 'question', question, answer: null },
+      { kind: 'user', text: 'バージョン 1 に戻しました' },
+      { kind: 'assistant', text: '戻りました' },
+    ]);
+    expect(result.pendingQuestion).toBeNull();
+  });
+
+  it('戻した・編集した知らせが届かないまま、再送せずに次の発言を送ったら、いまの設定も伝える', async () => {
+    const lost = {
+      sessionId: 's1',
+      config,
+      publishedVersion: 3,
+      needsRetry: true,
+      retryPrompt: restoreMessage(1, null, config, 3),
+    };
+    const say = async (record: ProjectRecord, input: TurnInput) => {
+      const { sdk, calls } = fakeSdk(() => reply(text('はい'), success));
+      const result = await runClaudeCodeTurn(record, input, deps(sdk));
+      return { result, prompt: calls[0]?.prompt };
+    };
+    const talk = { kind: 'text', text: '文字を大きく' } as const;
+    const note = unheardEdit(lost.retryPrompt, config, 3);
+    const first = await say(project(lost), talk);
+    expect(first.prompt).toBe(`${note}\n\n文字を大きく`);
+    // 届いた後は繰り返さない
+    expect((await say(first.result, talk)).prompt).toBe('文字を大きく');
+    // それも届かなければ、次の発言でも伝える
+    const again = await say(project({ ...lost, retryPrompt: first.prompt as string }), talk);
+    expect(again.prompt).toBe(first.prompt);
+    // 再送と、設定を丸ごと伝える知らせには足さない
+    expect((await say(project(lost), { kind: 'retry' })).prompt).toBe(lost.retryPrompt);
+    const edit = { kind: 'edit', target: 'lp', before: config, config, version: 4 } as const;
+    expect((await say(project(lost), edit)).prompt).toBe(editMessage('lp', config, config, 4));
+    const restore = { kind: 'restore', from: 1, before: config, config, version: 4 } as const;
+    expect((await say(project(lost), restore)).prompt).toBe(restoreMessage(1, config, config, 4));
+    // 届かなかったのが普通の発言だけなら足さない
+    const plain = project({ ...lost, retryPrompt: '森' });
+    expect((await say(plain, talk)).prompt).toBe('文字を大きく');
   });
 
   it('画像のカードからのアップロードは、その質問への回答として送る', async () => {

@@ -10,6 +10,7 @@ import {
   fetchProject,
   fetchShare,
   notAnswered,
+  restoreVersion,
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
@@ -22,7 +23,7 @@ import {
   UPLOAD_LIMITS,
 } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
-import type { EditTarget } from '../../lib/chat/edit';
+import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -42,6 +43,7 @@ import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UploadCard } from '../UploadCard/UploadCard';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
+import { VersionHistory } from '../VersionHistory/VersionHistory';
 import styles from './ChatScreen.module.scss';
 import { useRevealLatest } from './useRevealLatest';
 
@@ -51,6 +53,9 @@ export const MAX_LP_IMAGE_BYTES = LP_IMAGE_LIMITS.bytes;
 export const LP_BAD_IMAGE = IMAGE_MESSAGES.lpImage;
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
+export const RESTORE_FAILED = '戻せませんでした。もう一度お試しください';
+export const RESTORE_REFUSED =
+  '前の返答を待っているため、戻しませんでした。終わってから、もう一度押してください';
 /** 返答を待っているプロジェクトを開いたとき、終わったかを確かめる間隔 */
 export const POLL_INTERVAL_MS = 2000;
 
@@ -77,6 +82,8 @@ function shouldStart(project: ProjectView): boolean {
 /** 送信の時点で画面に出ていたプロジェクトのうち、受け付けたかの判定に使うもの */
 type Sent = Pick<ProjectView, 'updatedAt'> & { timeline: number; uploads: number };
 
+type Place = 'chat' | 'history';
+
 type Accepted = (latest: ProjectView, sent: Sent) => boolean;
 
 /**
@@ -88,15 +95,18 @@ function acceptedFor(message: MessageRequest): Accepted {
     case 'start':
       return (latest) => !shouldStart(latest);
     case 'text':
-      return (latest, sent) =>
-        latest.timeline
-          .slice(sent.timeline)
-          .some((item) => item.kind === 'user' && item.text === message.text);
+      return said(message.text);
     case 'answer':
       return answered(message.questionId);
     case 'retry':
       return (latest, sent) => latest.updatedAt !== sent.updatedAt;
   }
+}
+
+/** この発言（の吹き出し）を受け付けていたか */
+function said(text: string): Accepted {
+  return (latest, sent) =>
+    latest.timeline.slice(sent.timeline).some((item) => item.kind === 'user' && item.text === text);
 }
 
 /** 質問への答え（画像のカードからの画像も）を受け付けていたか。受け付けた時点で、その質問は回答待ちでなくなる */
@@ -160,7 +170,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   }, []);
   const [share, setShare] = useState<ShareInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  // 最後の送信を始めた場所。エラーの文を、押した所の近くに出す
+  const [place, setPlace] = useState<Place>('chat');
   const [error, setError] = useState<string | null>(null);
+  // 押してから、終わるのを待っている戻す操作（応答が切れて取り直しで待つ間も）
+  const [awaited, setAwaited] = useState<{ version: number; sent: Sent } | null>(null);
   const [draft, setDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
@@ -184,13 +198,19 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   /**
    * 送信を 1 つだけ走らせる。送れた（応答が届かなくても、取り直してサーバーが受け付けていたと分かった）なら true。
+   * restored は、前の内容に戻す操作のときの版（待ち状態とエラーの出し方が変わる）。
    * accepted は、応答が届かなかったときに、取り直した内容と送信の時点の画面からこの送信を受け付けていたかを判定する
    */
   const run = useCallback(
-    async (work: () => Promise<void>, accepted: Accepted): Promise<boolean> => {
+    async (
+      work: () => Promise<void>,
+      accepted: Accepted,
+      restored: number | null = null,
+    ): Promise<boolean> => {
       if (inFlight.current) return false;
       inFlight.current = true;
       setBusy(true);
+      setPlace(restored === null ? 'chat' : 'history');
       setError(null);
       const sent = shown.current;
       const { signal } = mounted.current;
@@ -226,7 +246,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           const latest = await refetch();
           if (latest !== null) {
             setProject(latest);
-            if (latest.waiting) return false;
+            if (latest.waiting) {
+              // 戻す操作では、待っているのが前に押した同じ操作なら、そのまま待つ。別の依頼なら、戻していないことを伝える
+              // （待ち終わった後も残るので、その時に読んでも正しい文にする）
+              if (restored !== null && latest.restoring !== restored) {
+                setError(cause.status === 409 ? RESTORE_REFUSED : messageOf(cause));
+              }
+              return false;
+            }
           }
         }
         setError(messageOf(cause));
@@ -298,6 +325,16 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     };
   }, [waiting, projectId, setProject]);
 
+  // 応答が切れた後にサーバーが失敗すると、待ち状態が消えるだけになるので、戻っていなければそのことを出す
+  useEffect(() => {
+    if (awaited === null || busy || load.phase !== 'ready' || load.project.restoring !== null)
+      return;
+    setAwaited(null);
+    if (error !== null || said(restoreBubble(awaited.version))(load.project, awaited.sent)) return;
+    setPlace('history');
+    setError(RESTORE_FAILED);
+  }, [awaited, busy, load, error]);
+
   // LAN に公開するサーバーが起動中なら、公開できるまで（または失敗が分かるまで）取り直す
   const sharing = share?.status === 'starting';
   useEffect(() => {
@@ -338,6 +375,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
     const texts = [answer.text, ...(answer.parts ?? []).map((p) => p.text)];
     if (texts.some((t) => t.length > MAX_TEXT_LENGTH)) {
+      setPlace('chat');
       setError(TEXT_TOO_LONG);
       return;
     }
@@ -348,6 +386,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const upload = (file: File, card: Question | null) => {
     const rejected = clientUploadError(file, card === null ? null : cardPurpose(card));
     if (rejected !== null) {
+      setPlace('chat');
       setError(rejected);
       return;
     }
@@ -356,6 +395,18 @@ export function ChatScreen({ projectId }: { projectId: string }) {
         setProject(await uploadImage(projectId, file, card?.id ?? null));
       },
       card ? answered(card.id) : (latest, sent) => latest.uploads.length > sent.uploads,
+    );
+  };
+
+  const restore = (version: number) => {
+    setAwaited({ version, sent: shown.current });
+    void run(
+      async () => {
+        setProject(await restoreVersion(projectId, version));
+      },
+      // 書き出している間は、まだ会話に吹き出しが無い
+      (latest, sent) => latest.restoring === version || said(restoreBubble(version))(latest, sent),
+      version,
     );
   };
 
@@ -370,6 +421,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
+    setPlace('chat');
     setError(null);
     setEditError(null);
     setEditHidden(true);
@@ -453,6 +505,9 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const { project } = load;
   const pending = project.pendingQuestion;
   const thinking = busy || project.waiting;
+  // 応答が切れても・開き直しても分かるように、サーバーが何の依頼を処理しているかでも見る
+  const restoring = (busy && place === 'history') || project.restoring !== null;
+  const historyError = place === 'history' ? error : null;
   const locked = thinking || project.blockedReason !== null;
   const { config, publishedVersion } = project;
   // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
@@ -517,7 +572,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   <span>考えています…</span>
                 </div>
               )}
-              {error !== null && (
+              {error !== null && place === 'chat' && (
                 <p className={styles.error} role="alert">
                   {error}
                 </p>
@@ -578,6 +633,16 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   : undefined
               }
               editDisabled={locked}
+              history={
+                <VersionHistory
+                  versions={project.versions}
+                  current={publishedVersion}
+                  disabled={locked}
+                  restoring={restoring && historyError === null}
+                  error={historyError}
+                  onRestore={restore}
+                />
+              }
             />
           }
         />

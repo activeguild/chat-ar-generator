@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { changedKeys, EDIT_TARGETS, editBubble, editMessage, isEditMessage } from './edit';
+import {
+  changedKeys,
+  EDIT_TARGETS,
+  editBubble,
+  editMessage,
+  isEditBubble,
+  isEditMessage,
+  restoreBubble,
+  restoreMessage,
+  unheardEdit,
+} from './edit';
 
 describe('changedKeys', () => {
   it('海にしたら background.water だけを返し、「なし」は設定に無いのと同じとみなす（sea-background.md の R5）', () => {
@@ -168,5 +178,55 @@ describe('isEditMessage', () => {
     expect(isEditMessage(' ユーザーが編集画面で LP を')).toBe(false);
     expect(isEditMessage('ユーザーが編集画面でLP')).toBe(false);
     expect(isEditMessage('LP を直して')).toBe(false);
+  });
+});
+
+describe('restoreBubble・restoreMessage', () => {
+  it('どの版に戻したか・新しい版・変わった項目・いまの設定を Claude に伝える', () => {
+    expect(restoreBubble(2)).toBe('バージョン 2 に戻しました');
+    const before = { title: 'b' };
+    const after = { title: 'a' };
+    const text = restoreMessage(2, before as never, after as never, 5);
+    expect(text).toBe(
+      'ユーザーが「前の内容に戻す」で、バージョン 2 の内容に戻しました。書き出しは済んでいます（バージョン 5）。変わった項目: title\n' +
+        'いまの設定:\n{"title":"a"}\n' +
+        'これからはこの設定を元に変えてください（set_ar_config では、戻って変わった項目もこのとおりに書いてください）。戻したことを受け取ったと短く伝えてください。',
+    );
+    expect(isEditMessage(text)).toBe(true);
+  });
+
+  it('画像トラッキングの設定に戻したら、画像トラッキングの書き出しのツールで書くよう伝える', () => {
+    const after = { arType: 'imageTracking', title: 'b' };
+    expect(restoreMessage(1, null, after as never, 2)).toContain(
+      '（set_image_tracking_config では',
+    );
+  });
+});
+
+describe('unheardEdit', () => {
+  const after = { title: 'a' } as never;
+
+  it('Claude に届かなかった送信に編集・戻した知らせが入っていれば、いまの設定を伝える文を返す', () => {
+    const note = `（前の知らせが届いていないかもしれないので、もう一度伝えます。ユーザーは設定を手で直したか、前の内容に戻しました。書き出しは済んでいます（バージョン 4）。\nいまの設定:\n{"title":"a"}\nこれからはこの設定を元に変えてください）`;
+    const lost = [
+      editMessage('lp', null, after, 3),
+      `（ユーザーは質問には答えず）\n${restoreMessage(1, null, after, 3)}`,
+      `${note}\n\n文字を大きく`,
+    ];
+    for (const text of lost) expect(unheardEdit(text, after, 4)).toBe(note);
+  });
+
+  it('入っていなければ null', () => {
+    expect(unheardEdit('文字を大きく', after, 4)).toBeNull();
+  });
+});
+
+describe('isEditBubble', () => {
+  it('手の編集と、前の内容に戻した吹き出しだけを見分ける', () => {
+    for (const text of [editBubble('lp'), editBubble('scene'), restoreBubble(12)]) {
+      expect(isEditBubble(text)).toBe(true);
+    }
+    expect(isEditBubble('バージョン 2 に戻しましたか')).toBe(false);
+    expect(isEditBubble('夜の森')).toBe(false);
   });
 });

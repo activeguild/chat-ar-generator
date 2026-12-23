@@ -36,6 +36,22 @@ describe('PreviewPanel', () => {
     ).toBe(details);
   });
 
+  it('渡された「前の内容に戻す」の欄は、書き出した後にだけ、ZIP と印刷用の QR コードの間に出す', () => {
+    const history = <p>履歴</p>;
+    const { rerender } = render(
+      <PreviewPanel projectId="p1" version={0} share={null} history={history} />,
+    );
+    expect(screen.queryByText('履歴')).toBeNull();
+    rerender(<PreviewPanel projectId="p1" version={1} share={null} history={history} />);
+    const shown = screen.getByText('履歴');
+    expect(shown.previousElementSibling).toContainElement(
+      screen.getByRole('button', { name: 'ZIP でダウンロード' }),
+    );
+    expect(shown.nextElementSibling).toBe(
+      screen.getByText('印刷用の QR コードを作る').closest('details'),
+    );
+  });
+
   it('既定は「両方」で、左に LP・右に体験画面を出す', () => {
     render(<PreviewPanel projectId="p1" version={3} share={null} />);
     const group = screen.getByRole('group', { name: 'プレビューの切り替え' });
