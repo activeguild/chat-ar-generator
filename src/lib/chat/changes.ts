@@ -106,12 +106,21 @@ function plain(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]));
 }
 
+/** 太陽・月・虹を出さず、海に映る光も無ければ、方角は見た目に出ない */
+function plainBackground({ celestialAzimuth, ...rest }: Fields): Fields {
+  const sea = (rest.water as { type?: unknown } | undefined)?.type === 'sea';
+  return rest.celestial === 'none' && !sea ? rest : { ...rest, celestialAzimuth };
+}
+
 function plainConfig(config: ArConfig): Fields {
   const fields = plain(withoutImplicitNone(config)) as Fields;
   // 画像トラッキングの演出は「なし」もオブジェクトで書く
-  const features = fields.features as { tap?: { type?: unknown } };
-  if (features.tap?.type !== 'none') return fields;
-  return { ...fields, features: { ...features, tap: undefined } };
+  const { tap, ...features } = fields.features as { tap?: { type?: unknown } };
+  return {
+    ...fields,
+    features: tap?.type === 'none' ? features : { ...features, tap },
+    ...('background' in fields && { background: plainBackground(fields.background as Fields) }),
+  };
 }
 
 /** 値の違う項目。片方にしか無い項目も数える */
@@ -144,36 +153,67 @@ function objectFields({ objects, layout }: Ar360Config, comparesPlace: boolean):
   );
 }
 
-const partFields = ({ parts }: ImageTrackingConfig): Fields[] =>
-  parts.map(({ delay = 0, afterVideo = false, ...rest }) => ({ ...rest, delay, afterVideo }));
-
-/** 前にも後にも同じものがある数（同じものが 2 つあれば 2 つと数える） */
-function keptCount(before: Fields[], after: Fields[]): number {
-  const rest = [...after];
-  return before.filter((item) => {
-    const index = rest.findIndex((other) => differing(item, other).length === 0);
-    if (index >= 0) rest.splice(index, 1);
-    return index >= 0;
-  }).length;
+/** 部品の項目。動画を画像に重ねたときとナレーションで使われない置き場所は、比べない */
+function partFields({ parts }: ImageTrackingConfig): Fields[] {
+  return parts.map((part) => {
+    const { delay = 0, afterVideo = false, x, y, z, size, tilt, appear, ...rest } = part;
+    const fields = { ...rest, delay, afterVideo };
+    if (part.type === 'narration') return fields;
+    if (part.type === 'video' && part.fitImage) return { ...fields, appear };
+    return { ...fields, appear, x, y, z, size, tilt };
+  });
 }
 
-function itemChanges(noun: string, names: Names, before: Fields[], after: Fields[]): string[] {
+type Pair = [before: Fields, after: Fields];
+
+const sameItem = (a: Fields, b: Fields) => differing(a, b).length === 0;
+const sameKind = (a: Fields, b: Fields) => a.type === b.type && a.shape === b.shape;
+
+/**
+ * 並び順に意味の無い物・部品を、同じもの・同じ種類・残りの順に組にする。
+ * 位置ごとに比べると、途中の 1 つを入れ替えただけで、後ろの全部が変わったことになる
+ */
+function pairUp(before: Fields[], after: Fields[]): Pair[] {
+  const pairs: Pair[] = [];
+  let from = before;
+  const to = [...after];
+  for (const matches of [sameItem, sameKind, () => true]) {
+    from = from.filter((item) => {
+      const index = to.findIndex((other) => matches(item, other));
+      if (index < 0) return true;
+      pairs.push([item, ...to.splice(index, 1)] as Pair);
+      return false;
+    });
+  }
+  return pairs;
+}
+
+function itemChanges(
+  noun: string,
+  names: Names,
+  before: Fields[],
+  after: Fields[],
+  ordered: boolean,
+): string[] {
   if (before.length !== after.length) {
-    const changed = Math.min(before.length, after.length) - keptCount(before, after);
+    const changed = pairUp(before, after).filter(([a, b]) => !sameItem(a, b)).length;
     return [
       `${noun}の数（${before.length} 個 → ${after.length} 個）`,
       ...(changed > 0 ? [`ほかの${noun}の設定（${changed} 個）`] : []),
     ];
   }
+  const pairs = ordered
+    ? before.map((item, i): Pair => [item, after[i] as Fields])
+    : pairUp(before, after);
   const counts = new Map<string, number>();
-  before.forEach((item, i) => {
-    const keys = differing(item, after[i] as Fields);
+  for (const [a, b] of pairs) {
+    const keys = differing(a, b);
     // 種類が違えば持つ項目も違うので、種類だけを出す
     const shown = keys.includes('type') ? ['type'] : keys;
     for (const name of new Set(shown.map((key) => names[key] ?? OTHER))) {
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
-  });
+  }
   // 名前の表の順に並べる（変わった物の順番で、並びが変わらないように）
   return [...new Set([...Object.values(names), OTHER])].flatMap((name) => {
     const count = counts.get(name);
@@ -201,7 +241,7 @@ export function changeSummary(before: ArConfig, after: ArConfig): string[] {
     if (key === 'arType' || key === 'preset') return [];
     if (key === 'parts') {
       const [from, to] = [prev, next] as unknown as [ImageTrackingConfig, ImageTrackingConfig];
-      return itemChanges('部品', PART_NAMES, partFields(from), partFields(to));
+      return itemChanges('部品', PART_NAMES, partFields(from), partFields(to), false);
     }
     if (key === 'objects') {
       const [from, to] = [prev, next] as unknown as [Ar360Config, Ar360Config];
@@ -211,6 +251,8 @@ export function changeSummary(before: ArConfig, after: ArConfig): string[] {
         OBJECT_NAMES,
         objectFields(from, comparesPlace),
         objectFields(to, comparesPlace),
+        // 「個別に指定」のほかは、並び順で場所が決まる
+        from.layout.type !== 'manual' || to.layout.type !== 'manual',
       );
     }
     const section = SECTION_NAMES[key];

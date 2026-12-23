@@ -949,6 +949,68 @@ describe('runTurn', () => {
     });
   });
 
+  it('書き出した後に断られ、次の回で同じ設定を書き出しても、変わっていないとは伝えない', async () => {
+    const changed = { ...config, title: '別' };
+    const { deps: d } = deps([
+      message([tool('a', 'set_ar_config', changed)], 'tool_use'),
+      message([text('できません')], 'refusal'),
+      message([tool('b', 'set_ar_config', changed)], 'tool_use'),
+      message([text('できました')]),
+      message([tool('c', 'set_ar_config', { ...changed, description: '説明' })], 'tool_use'),
+      message([text('説明を足しました')]),
+    ]);
+    const before = project({ config, publishedVersion: 1 });
+    const refused = await runTurn(before, { kind: 'text', text: '変えて' }, d);
+    expect(refused.config?.title).toBe('別');
+    const again = await runTurn(refused, { kind: 'text', text: 'もう一度' }, d);
+    expect(again.timeline.at(-1)).toStrictEqual({
+      kind: 'assistant',
+      text: 'できました',
+      published: true,
+    });
+    // 一度伝えた後は、また比べる
+    const next = await runTurn(again, { kind: 'text', text: '説明も' }, d);
+    expect(next.timeline.at(-1)).toMatchObject({ changes: ['ページの説明'] });
+  });
+
+  it('手の編集・前の内容に戻した後の書き出し直しは、確定した・戻した内容と比べる', async () => {
+    const mine = { ...config, title: '手で直した' };
+    const turn = async (input: Parameters<typeof runTurn>[1]) => {
+      const { deps: d } = deps([
+        message([tool('a', 'set_ar_config', { ...mine, description: '説明' })], 'tool_use'),
+        message([text('整えました')]),
+      ]);
+      const result = await runTurn(project({ config: mine, publishedVersion: 2 }), input, d);
+      return result.timeline.at(-1);
+    };
+    const common = { before: config, config: mine, version: 2 };
+    expect(await turn({ kind: 'edit', target: 'lp', ...common })).toMatchObject({
+      changes: ['ページの説明'],
+    });
+    expect(await turn({ kind: 'restore', from: 1, ...common })).toMatchObject({
+      changes: ['ページの説明'],
+    });
+  });
+
+  it('書き出し直して質問で終わった回は、質問に変わった所を残し、答えた後も残る', async () => {
+    const { deps: d } = deps([
+      message(
+        [text('変えました'), tool('a', 'set_ar_config', { ...config, title: '別' })],
+        'tool_use',
+      ),
+      message([ask('toolu_q')], 'tool_use'),
+      message([text('分かりました')]),
+    ]);
+    const before = project({ config, publishedVersion: 1 });
+    const asked = await runTurn(before, { kind: 'text', text: '変えて' }, d);
+    expect(asked.timeline.at(-1)).toMatchObject({ kind: 'question', changes: ['タイトル'] });
+    expect(asked.timeline.at(-2)).toStrictEqual({ kind: 'assistant', text: '変えました' });
+    const moved = await runTurn(asked, { kind: 'text', text: '先に進めて' }, d);
+    expect(moved.timeline.filter((item) => 'changes' in item)).toEqual([
+      expect.objectContaining({ kind: 'question', changes: ['タイトル'] }),
+    ]);
+  });
+
   it('書き出した後に失敗して終わった回は印を付けない', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { deps: d } = deps([

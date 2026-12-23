@@ -1092,6 +1092,26 @@ describe('runClaudeCodeTurn', () => {
     expect(await turn(true)).toStrictEqual(reply);
   });
 
+  it('書き出した後に断られた次の回は、変わった所を残さない', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      await callTool('set_ar_config', { ...config, title: '別' });
+      yield text('できました');
+      yield success;
+    });
+    const refused = project({
+      sessionId: 's1',
+      config: { ...config, title: '別' },
+      publishedVersion: 2,
+      timeline: [{ kind: 'error', text: MESSAGES.refusal }],
+    });
+    const result = await runClaudeCodeTurn(refused, { kind: 'text', text: 'もう一度' }, deps(sdk));
+    expect(result.timeline.at(-1)).toStrictEqual({
+      kind: 'assistant',
+      text: 'できました',
+      published: true,
+    });
+  });
+
   it('書き出した後に質問を出して止めた回は、質問に印を付ける', async () => {
     const { sdk } = fakeSdk(async function* ({ callTool }) {
       await callTool('set_ar_config', config);

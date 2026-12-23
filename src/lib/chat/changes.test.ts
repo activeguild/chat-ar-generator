@@ -125,6 +125,42 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(manual, moved)).toEqual(['物の場所（1 個）']);
   });
 
+  it('「個別に指定」で物を 1 つ入れ替えたら、触っていない物は数えない', () => {
+    const at = (azimuth: number) => ({ azimuth, distance: 3, color: '#FFFFFF', label: '' });
+    const box = { shape: 'box' as const, ...at(0) };
+    const star = { shape: 'star' as const, ...at(90) };
+    const cone = { shape: 'cone' as const, ...at(180) };
+    const manual = (list: Ar360Config['objects']): Ar360Config => ({
+      ...base,
+      layout: { type: 'manual' },
+      objects: list,
+    });
+    expect(changeSummary(manual([box, star, cone]), manual([star, cone, box]))).toEqual([]);
+    const torus = { ...box, shape: 'torus' as const };
+    expect(changeSummary(manual([box, star, cone]), manual([star, cone, torus]))).toEqual([
+      '物の形（1 個）',
+    ]);
+  });
+
+  it('並べ方と物の数を同時に変えたら、その 2 つだけを出す', () => {
+    const [first] = base.objects as [Ar360Config['objects'][number]];
+    const after: Ar360Config = {
+      ...base,
+      layout: { type: 'manual' },
+      objects: [...base.objects, first],
+    };
+    expect(changeSummary(base, after)).toEqual(['物の数（4 個 → 5 個）', '並べ方']);
+  });
+
+  it('太陽・月・虹を出さず、海の光も無いときの方角は数えない', () => {
+    const none = { celestial: 'none', celestialAzimuth: 0 };
+    const turned = { ...none, celestialAzimuth: 90 };
+    expect(changeSummary(sky(none), sky(turned))).toEqual([]);
+    expect(
+      changeSummary(sky({ ...none, water: DEFAULT_SEA }), sky({ ...turned, water: DEFAULT_SEA })),
+    ).toEqual(['太陽・月・虹']);
+  });
+
   it('使われない方角・距離（個別に指定でないとき）は数えない', () => {
     expect(
       changeSummary(
@@ -137,9 +173,11 @@ describe('changeSummary（360 度）', () => {
   it('らせん・ばらばらで高さ 0 を書いたら、場所が変わったと数える', () => {
     const [first, ...rest] = base.objects as [Ar360Config['objects'][number]];
     const spiral: Ar360Config = { ...base, layout: { type: 'spiral', distance: 5 } };
-    expect(
-      changeSummary(spiral, { ...spiral, objects: [{ ...first, height: 0 }, ...rest] }),
-    ).toEqual(['物の場所（1 個）']);
+    const scatter: Ar360Config = { ...base, layout: { type: 'scatter', distance: 5, seed: 1 } };
+    for (const before of [spiral, scatter]) {
+      const after = { ...before, objects: [{ ...first, height: 0 }, ...rest] };
+      expect(changeSummary(before, after)).toEqual(['物の場所（1 個）']);
+    }
   });
 
   it('既定の値や「なし」を書き足しただけなら、変わったと数えない', () => {
@@ -207,6 +245,8 @@ describe('changeSummary（360 度）', () => {
     expect(changeSummary(base, six)).toEqual(names);
     const seven = { ...six, features: { ...six.features, tap: 'stars' as const } };
     expect(changeSummary(base, seven)).toEqual([...names, 'ほか 1 件']);
+    const nine = { ...seven, lp: { ...base.lp, font: 'mincho', align: 'left' } } as Ar360Config;
+    expect(changeSummary(base, nine).at(-1)).toBe('ほか 3 件');
   });
 
   it('名前の無い項目は「ほかの設定」に 1 つにまとめる', () => {
@@ -254,6 +294,50 @@ describe('changeSummary（画像トラッキング）', () => {
     expect(
       changeSummary(withPart(shape), withPart({ ...shape, shape: 'star', spin: true })),
     ).toEqual(['部品の形（1 個）', '部品の動き（1 個）']);
+  });
+
+  it.each<[string, object, object]>([
+    ['文', { type: 'character', lines: [] }, { lines: ['やあ'] }],
+    ['文', { type: 'link', label: 'a' }, { label: 'b' }],
+    ['リンク', { type: 'link', url: 'https://example.com/a' }, { url: 'https://example.com/b' }],
+    ['素材', { type: 'slides', files: ['image-1.jpg', 'image-2.jpg'] }, { files: ['image-3.jpg'] }],
+    ['素材', { type: 'character', media: 'image' }, { media: 'greenScreen' }],
+    ['素材', { type: 'character' }, { voice: 'audio-1.mp3' }],
+    ['動き', { type: 'image' }, { orbit: 'slow' }],
+    ['動き', { type: 'video', loop: false }, { loop: true }],
+  ])('%s: %j に %j', (name, part, patch) => {
+    const before = { ...place, ...part };
+    expect(changeSummary(withPart(before), withPart({ ...before, ...patch }))).toEqual([
+      `部品の${name}（1 個）`,
+    ]);
+  });
+
+  it('画像に重ねた動画とナレーションの、使われない置き場所は数えない', () => {
+    const moved = { x: 1, y: 1, z: 1, size: 1, tilt: 90 };
+    const video = { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...place };
+    expect(changeSummary(withPart(video), withPart({ ...video, ...moved }))).toEqual([]);
+    const free = { ...video, fitImage: false };
+    expect(changeSummary(withPart(free), withPart({ ...free, x: 1 }))).toEqual([
+      '部品の場所（1 個）',
+    ]);
+    const narration = { type: 'narration', file: 'audio-1.mp3', ...place };
+    expect(
+      changeSummary(withPart(narration), withPart({ ...narration, ...moved, appear: 'pop' })),
+    ).toEqual([]);
+  });
+
+  it('部品を 1 つ入れ替えたら、ずれただけの部品は数えない', () => {
+    const video = { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...place };
+    const text = { type: 'text', text: 'あ', color: '#FFFFFF', ...place };
+    const shape = { type: 'shape', shape: 'box', color: '#FFFFFF', spin: false, ...place };
+    const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
+    expect(changeSummary(parts(video, text, shape), parts(text, shape, card))).toEqual([
+      '部品の種類（1 個）',
+    ]);
+    // 同じ種類どうしを先に組にする
+    expect(
+      changeSummary(parts(video, text, shape), parts({ ...text, text: 'い' }, shape, card)),
+    ).toEqual(['部品の種類（1 個）', '部品の文（1 個）']);
   });
 
   it('部品の種類が変わったら、ほかの項目は並べない', () => {

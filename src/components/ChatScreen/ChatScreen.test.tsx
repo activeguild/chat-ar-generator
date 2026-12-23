@@ -216,7 +216,7 @@ describe('ChatScreen', () => {
     expect(items.map((item) => item.querySelector('.changes')?.textContent)).toEqual([
       undefined,
       '変わった所: 空の色、物の色（3 個）',
-      '前の内容から変わった所はありません',
+      '設定は前の内容と同じです（ページは書き出し直しました）',
       '変わった所: タイトル',
     ]);
   });

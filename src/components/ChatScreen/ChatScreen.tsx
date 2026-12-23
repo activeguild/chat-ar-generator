@@ -133,7 +133,7 @@ function Changes({ changes }: { changes: string[] }) {
   return (
     <p className={styles.changes}>
       {changes.length === 0
-        ? '前の内容から変わった所はありません'
+        ? '設定は前の内容と同じです（ページは書き出し直しました）'
         : `変わった所: ${changes.join('、')}`}
     </p>
   );

@@ -71,6 +71,22 @@ describe('markPublished', () => {
     ]);
   });
 
+  it('発言が無いまま書き出し直した回は、変わった所を伝えるために決まった文を足す', () => {
+    const timeline: TimelineItem[] = [
+      { kind: 'assistant', text: '前の回' },
+      { kind: 'user', text: '暗くして' },
+    ];
+    expect(markPublished(timeline, 1, ['空の色'])).toEqual([
+      ...timeline,
+      {
+        kind: 'assistant',
+        text: 'プレビューを更新しました',
+        published: true,
+        changes: ['空の色'],
+      },
+    ]);
+  });
+
   it('渡した会話は書き換えない', () => {
     const timeline: TimelineItem[] = [{ kind: 'assistant', text: 'できました' }];
     markPublished(timeline, 0);
