@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMatchMedia } from '../../../test/matchMedia';
@@ -25,6 +25,7 @@ describe('PreviewPanel', () => {
     expect(screen.queryByRole('group', { name: 'プレビューの切り替え' })).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByText('印刷用の QR コードを作る')).toBeNull();
+    expect(screen.queryByText('サイトに埋め込むコードを作る')).toBeNull();
   });
 
   it('書き出した後は、ZIP の次に印刷用の QR コードの欄を閉じて出す', () => {
@@ -34,6 +35,42 @@ describe('PreviewPanel', () => {
     expect(
       screen.getByRole('button', { name: 'ZIP でダウンロード' }).parentElement?.nextElementSibling,
     ).toBe(details);
+  });
+
+  it('印刷用の QR コードの次に、埋め込むコードの欄を閉じて出し、AR のタイトルを渡す', async () => {
+    const user = userEvent.setup();
+    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff' };
+    render(<PreviewPanel projectId="p1" version={1} share={null} poster={poster} />);
+    const summary = screen.getByText('サイトに埋め込むコードを作る');
+    const details = summary.closest('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(details?.previousElementSibling).toBe(
+      screen.getByText('印刷用の QR コードを作る').closest('details'),
+    );
+    await user.click(summary);
+    await user.type(
+      within(details as HTMLElement).getByRole('textbox', { name: '置いた先の URL' }),
+      'https://example.com/{Enter}',
+    );
+    expect(
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: '埋め込むコード' }).value,
+    ).toContain(' title="宝探し" ');
+  });
+
+  it('設定をまだ読めていないときは、埋め込むコードのタイトルを「AR」にする', async () => {
+    const user = userEvent.setup();
+    render(<PreviewPanel projectId="p1" version={1} share={null} />);
+    const summary = screen.getByText('サイトに埋め込むコードを作る');
+    await user.click(summary);
+    await user.type(
+      within(summary.closest('details') as HTMLElement).getByRole('textbox', {
+        name: '置いた先の URL',
+      }),
+      'https://example.com/{Enter}',
+    );
+    expect(
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: '埋め込むコード' }).value,
+    ).toContain(' title="AR" ');
   });
 
   it('渡された「前の内容に戻す」の欄は、書き出した後にだけ、ZIP と印刷用の QR コードの間に出す', () => {

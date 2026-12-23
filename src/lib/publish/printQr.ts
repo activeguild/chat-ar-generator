@@ -18,16 +18,27 @@ function isLocalHost(hostname: string): boolean {
   return !host.includes('.') || /\.(local|localhost)$/.test(host) || PRIVATE_IPV4.test(host);
 }
 
-/** 入力を、QR コードに入れてよい URL にする。だめなら理由を返す */
-export function parsePublicUrl(input: string): PublicUrl {
+/** URL の使い道で変わる、断る文。viewers は URL が見える人、shorten は長すぎるときの直し方 */
+const PURPOSES = {
+  qr: { viewers: 'QR コードを読み取った人', shorten: '短い URL を入れてください' },
+  embed: {
+    viewers: 'サイトを見た人',
+    // iframe の許可は転送先に引き継がれないので、短縮 URL を促さない
+    shorten:
+      '置き場所のフォルダの名前などを短くしてください（短縮 URL では、カメラとセンサーを使えません）',
+  },
+};
+
+/** 入力を、QR コードや埋め込むコードに入れてよい URL にする。だめなら理由を返す */
+export function parsePublicUrl(input: string, purpose: keyof typeof PURPOSES = 'qr'): PublicUrl {
+  const { viewers, shorten } = PURPOSES[purpose];
   const text = input.trim();
   const url = URL.canParse(text) ? new URL(text) : null;
   if (url === null) return { ok: false, message: NOT_HTTPS };
   if (url.username !== '' || url.password !== '') {
     return {
       ok: false,
-      message:
-        'URL からユーザー名とパスワードを外してください。QR コードを読み取った人に見えてしまいます',
+      message: `URL からユーザー名とパスワードを外してください。${viewers}に見えてしまいます`,
     };
   }
   if (url.protocol === 'http:') {
@@ -41,7 +52,7 @@ export function parsePublicUrl(input: string): PublicUrl {
   if (url.href.length > MAX_URL_LENGTH) {
     return {
       ok: false,
-      message: `URL が長すぎます（${MAX_URL_LENGTH} 文字まで）。短い URL を入れてください`,
+      message: `URL が長すぎます（${MAX_URL_LENGTH} 文字まで）。${shorten}`,
     };
   }
   return { ok: true, url: url.href, localOnly: isLocalHost(url.hostname) };

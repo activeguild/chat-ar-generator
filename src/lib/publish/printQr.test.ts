@@ -52,6 +52,19 @@ describe('parsePublicUrl', () => {
     },
   );
 
+  it('埋め込みでは、見える人と、短縮 URL に頼れないことに合わせた文にする', () => {
+    expect(parsePublicUrl(`https://example.com/${'a'.repeat(281)}`, 'embed')).toEqual({
+      ok: false,
+      message:
+        'URL が長すぎます（300 文字まで）。置き場所のフォルダの名前などを短くしてください（短縮 URL では、カメラとセンサーを使えません）',
+    });
+    expect(parsePublicUrl(`https://example.com/${'a'.repeat(280)}`, 'embed').ok).toBe(true);
+    expect(parsePublicUrl('https://user@example.com/', 'embed')).toEqual({
+      ok: false,
+      message: 'URL からユーザー名とパスワードを外してください。サイトを見た人に見えてしまいます',
+    });
+  });
+
   it('300 文字までは受け取り、301 文字は断る（% の形に直した後の長さ）', () => {
     const base = 'https://example.com/';
     expect(parsePublicUrl(base + 'a'.repeat(300 - base.length)).ok).toBe(true);
