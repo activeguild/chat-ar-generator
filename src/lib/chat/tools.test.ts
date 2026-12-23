@@ -253,7 +253,7 @@ describe('TOOLS', () => {
     expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
   });
 
-  it('撮影ボタンのセルフタイマーは、いつも付くことと、前のページは書き出し直すことを伝える（photo-timer.md の R9）', () => {
+  it('撮影ボタンのセルフタイマーは、いつも付くことと、前のページは書き出し直すことを伝える（photo-timer.md の R10）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('セルフタイマー'));
     expect(line).toContain('なし / 3 秒 / 10 秒');
     expect(line).toContain('いつも付く');

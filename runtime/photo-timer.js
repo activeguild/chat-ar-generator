@@ -3,6 +3,44 @@ const CHOICES = [0, 3, 10];
 /** 「撮影」「中止」が入れ替わってからこの時間（ms）は押されても働かせない（続けて押した 2 回目が、逆の働きになるため） */
 const DOUBLE_TAP = 500;
 
+function ignoreHeldEnter(e) {
+  if (e.repeat && e.key === 'Enter') e.preventDefault();
+}
+
+/** 写真のプレビューが開いてからこの時間（ms）に押し始めた操作は、開く前の画面へのものとみなす */
+const STRAY_PRESS = 600;
+
+/**
+ * タイマーでは操作の途中に写真のプレビューが開くので、指の下に出た「閉じる」で写真を失わないように、直後の操作を捨てる。
+ * 返す関数を、開いたときに呼ぶ
+ */
+export function guardPhotoView(view) {
+  let openedAt = 0;
+  let pressedAt = null; // 最後に押し始めた時刻
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      pressedAt = e.timeStamp;
+    },
+    true,
+  );
+  view.addEventListener(
+    'click',
+    (e) => {
+      // キーの click（detail が 0）には pointerdown が無い
+      const at = e.detail === 0 || pressedAt === null ? e.timeStamp : pressedAt;
+      if (at - openedAt >= STRAY_PRESS) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
+  view.addEventListener('keydown', ignoreHeldEnter);
+  return () => {
+    openedAt = performance.now();
+  };
+}
+
 /**
  * shutter = 撮影ボタン、choice = 秒数のボタン、count = 残りの秒数を出す所。
  * isBusy が true の間（写真を作っている・プレビューを出している）は、撮影ボタンを押しても何もしない
@@ -57,9 +95,7 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
     show();
   });
   // 押したままの Enter は click がくり返し届き、始めては止めるをくり返す
-  shutter.addEventListener('keydown', (e) => {
-    if (e.repeat && e.key === 'Enter') e.preventDefault();
-  });
+  shutter.addEventListener('keydown', ignoreHeldEnter);
 
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !counting) return;

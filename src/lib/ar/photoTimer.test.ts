@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindPhotoTimer } from '../../../runtime/photo-timer.js';
+import { bindPhotoTimer, guardPhotoView } from '../../../runtime/photo-timer.js';
 
 let shoot: ReturnType<typeof vi.fn<() => void>>;
 let busy: boolean;
@@ -165,5 +165,59 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
     busy = true;
     shutter().click();
     expect(shoot).not.toHaveBeenCalled();
+  });
+});
+
+describe('guardPhotoView（写真のプレビューが開いた直後の操作。photo-timer.md の決定 7）', () => {
+  let opened: () => void;
+  let closed: ReturnType<typeof vi.fn<() => void>>;
+
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="photoView"><button id="photoClose">閉じる</button></div>';
+    opened = guardPhotoView(get('photoView'));
+    closed = vi.fn();
+    get('photoClose').addEventListener('click', closed);
+  });
+
+  /** at の時刻に届いた操作。detail は、指・マウスのクリックなら 1、キーなら 0 */
+  function send(type: 'pointerdown' | 'click', at: number, detail = 1) {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, detail });
+    Object.defineProperty(event, 'timeStamp', { value: at });
+    get('photoClose').dispatchEvent(event);
+  }
+
+  it('開いてから 0.6 秒までに押し始めたクリックは、離すのが遅れても捨てる', () => {
+    opened();
+    const at = performance.now();
+    send('pointerdown', at + 599);
+    send('click', at + 900);
+    expect(closed).not.toHaveBeenCalled();
+    send('pointerdown', at + 600);
+    send('click', at + 610);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('キーの操作は、届いた時刻で見る', () => {
+    opened();
+    const at = performance.now();
+    send('pointerdown', at - 5000);
+    send('click', at + 599, 0);
+    expect(closed).not.toHaveBeenCalled();
+    send('click', at + 600, 0);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('読み上げの機能など、押し始めの無いクリックも届いた時刻で見る', () => {
+    opened();
+    const at = performance.now();
+    send('click', at + 599);
+    expect(closed).not.toHaveBeenCalled();
+    send('click', at + 600);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('Enter を押したままにして届くくり返しは、ボタンに渡さない', () => {
+    expect(press('Enter', get('photoClose'), true).defaultPrevented).toBe(true);
+    expect(press('Enter', get('photoClose')).defaultPrevented).toBe(false);
   });
 });

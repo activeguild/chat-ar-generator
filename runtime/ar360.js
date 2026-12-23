@@ -3,7 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
-import { bindPhotoTimer } from './photo-timer.js';
+import { bindPhotoTimer, guardPhotoView } from './photo-timer.js';
 import {
   addAccents,
   balloonGeometry,
@@ -682,7 +682,7 @@ export function startAr360(THREE, config) {
 
   // ---------- 拡大（R29） ----------
   // 編集画面とは見ている向きだけを受け渡すので、編集画面のプレビューでは拡大しない
-  const canZoom = () => !editor && sky.visible;
+  const canZoom = () => !editor && sky.visible && !photoBusy;
   function setFov(fov) {
     camera.fov = Math.min(BASE_FOV, Math.max(MIN_FOV, fov));
     camera.updateProjectionMatrix();
@@ -927,7 +927,8 @@ export function startAr360(THREE, config) {
     });
   }
   function updateWalk(dt) {
-    if (features.walking) {
+    // 写真を撮ってからプレビューを閉じるまでは進まない（押したままのキーで、裏の景色が動き続けるため）
+    if (features.walking && !photoBusy) {
       const k = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
       if (k) stepForward(k * 2.5 * dt);
     }
@@ -940,6 +941,7 @@ export function startAr360(THREE, config) {
   // ---------- 撮影（R26） ----------
   // 写真は描画ループの中で、描画の直後に作る（描画し終えた後の WebGL のキャンバスは中身が消えていることがあるため）
   const photoView = $('photoView');
+  const photoOpened = photoView && guardPhotoView(photoView);
   let photoWanted = false;
   // 撮り始めてから（タイマーは数え終わってから）、プレビューを閉じるまで（その間に押しても 1 枚だけにする）
   let photoBusy = false;
@@ -948,9 +950,10 @@ export function startAr360(THREE, config) {
     photoBusy = true;
     photoWanted = true;
     // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
-    // 押したままのドラッグも打ち切る（続けて動かした分や、離したときの慣性で裏が回るため）
+    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
     stopFling();
     down = null;
+    pinch = null;
   }
   if ($('photo')) {
     bindPhotoTimer({
@@ -1041,12 +1044,14 @@ export function startAr360(THREE, config) {
           photo = { blob, url: URL.createObjectURL(blob), name };
           $('photoImg').src = photo.url;
           setPhotoOpen(true);
+          photoOpened();
           // 光らせるのは写真ができてから（作れなかったときは光らせない。決定 159）
           const flash = $('flash');
           flash.classList.remove('on');
           void flash.offsetWidth; // 続けて撮ったときも光らせ直す
           flash.classList.add('on');
-          $('photoSave').focus();
+          // タイマーの間に別の所（チャット画面の入力欄など）へ移っていたら、フォーカスを奪わない
+          if (document.hasFocus()) $('photoSave').focus();
         },
         'image/jpeg',
         0.92,
