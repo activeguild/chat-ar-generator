@@ -1237,6 +1237,14 @@ describe('prompt の LP と画像', () => {
     expect(SYSTEM_PROMPT).toContain(
       '期間・時間・場所・参加費・景品・主催・問い合わせ先などの事実は、ユーザーが話したことだけを書き、作らない。分からない項目は行を作らず',
     );
+    expect(SYSTEM_PROMPT).toContain(
+      '期間・場所・時間のうち 2 つ以上を話したら、箇条書きや文に書く代わりに提案する（3 行までなら開始ボタンの前、4 行以上なら後に置く）',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '開催概要に書いたことは、注意書き・よくある質問・文に重ねて書かない',
+    );
+    expect(SYSTEM_PROMPT).toContain('押して開くリンクや地図にはできない');
+    expect(SYSTEM_PROMPT).toContain('期間が過ぎても表示は自動では変わらない');
     // 共有ボタンを出す場面と、できないこと（lp-share-button.md の R6）
     expect(SYSTEM_PROMPT).toContain(
       'LP の共有ボタン（share）は、押すとスマホの共有シートが開き、AR ページの URL を友だちに送れる。口コミや SNS で広めたい体験・キャンペーン・お祝いのときに、開始ボタンの後に置く提案をしてよい（文言の例: 友だちに教える）。送り先のサービス（LINE・X など）を決めたボタンにすること・送る文を決めること・共有された数を数えることはできない',
