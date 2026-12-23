@@ -1142,8 +1142,10 @@ export function startAr360(THREE, config) {
     savePhoto();
   });
 
+  let photoClosedAt = null;
   function closePhoto() {
     if (photoView.hidden) return;
+    photoClosedAt = performance.now();
     setPhotoOpen(false);
     $('photoImg').removeAttribute('src');
     URL.revokeObjectURL(photo.url);
@@ -1190,7 +1192,9 @@ export function startAr360(THREE, config) {
     const aimed = editor ? null : aimAt(x, y);
     // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
     const justStarted = tapOnly && elapsed * 1000 < STRAY_TAP_MS;
-    const stray = justStarted || isStrayTap(doneClosedAt, e.timeStamp);
+    // 写真の「閉じる」を続けて押した 2 回目も同じ
+    const photoJustClosed = tapOnly && isStrayTap(photoClosedAt, e.timeStamp);
+    const stray = justStarted || photoJustClosed || isStrayTap(doneClosedAt, e.timeStamp);
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
@@ -1382,10 +1386,18 @@ export function startAr360(THREE, config) {
     rayAt(x, y);
     // Raycaster は visible を見ないので、まだ登場していない物は先に外す
     const shown = items.filter((o) => o.holder.visible);
+    const indexOf = new Map();
+    for (const o of shown) {
+      const { index } = o.mesh.userData;
+      indexOf.set(o.mesh, index);
+      // はずれのあるゲームでは、読んで選んだラベルを押しても、その物を押したことにする（奥に隠れた物の答えにしない）
+      if (tapOnly && o.label) indexOf.set(o.label, index);
+    }
+    const touchable = [...indexOf.keys()];
     const cast = () =>
       ray
-        .intersectObjects(shown.map((o) => o.mesh))
-        .map(({ object, distance }) => ({ index: object.userData.index, distance }));
+        .intersectObjects(touchable)
+        .map(({ object, distance }) => ({ index: indexOf.get(object), distance }));
     const drawn = cast();
     // 首を振っている物は、見えている位置でも、振る前の位置でも触れたことにする（続けて押した 2 回目が、揺れた隙に奥の物の
     // 答えにならないように）。位置は次のフレームで描く前に入れ直される
