@@ -14,7 +14,14 @@ import type { Question, UploadedImage, UploadedMedia, UploadPurpose } from '../p
 import { addUsage, usageFromApi } from '../projects/usage';
 import { type AnswerPart, formatAnswer, typedAnswerTexts } from './a2ui';
 import { assistantText, withHiddenReply } from './assistantText';
-import { type EditTarget, editBubble, editMessage, isEditMessage } from './edit';
+import {
+  type EditTarget,
+  editBubble,
+  editMessage,
+  isEditMessage,
+  restoreBubble,
+  restoreMessage,
+} from './edit';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { setConfig } from './setConfig';
@@ -55,6 +62,14 @@ export type TurnInput =
   | {
       kind: 'edit';
       target: EditTarget;
+      before: ArConfig | null;
+      config: ArConfig;
+      version: number;
+    }
+  /** 前の内容（from の版）に戻した。設定は書き出し済みで、version は新しい版。before は戻す前の設定 */
+  | {
+      kind: 'restore';
+      from: number;
       before: ArConfig | null;
       config: ArConfig;
       version: number;
@@ -231,6 +246,11 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       const text = editMessage(input.target, input.before, input.config, input.version);
       return [...takePending(record, UNANSWERED), { type: 'text', text }];
     }
+    case 'restore': {
+      record.timeline.push({ kind: 'user', text: restoreBubble(input.from) });
+      const text = restoreMessage(input.from, input.before, input.config, input.version);
+      return [...takePending(record, UNANSWERED), { type: 'text', text }];
+    }
     case 'retry':
       if (!record.needsRetry) throw new TurnInputError('やり直す返答はありません');
       return [];
@@ -322,7 +342,7 @@ function dropRefused(record: ProjectRecord, start: SendStart, kept: boolean): vo
     // 発言はいつもブロックの配列で保存している
     const content = (message.content as BetaContentBlockParam[]).flatMap(
       (block): BetaContentBlockParam[] => {
-        // 手で編集した知らせも、書き出し済みの事実を伝えるこちらの文なので残す
+        // 手で編集した・前の内容に戻した知らせも、書き出し済みの事実を伝えるこちらの文なので残す
         if (block.type === 'text') {
           return ours(block.text) ? [block] : [];
         }

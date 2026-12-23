@@ -10,6 +10,7 @@ import { validLabels } from './questionLabels.ts';
 import { projectSummary } from './summary.ts';
 import type { ClaudeBackend, ProjectData, ProjectSummary } from './types';
 import { EMPTY_USAGE } from './usage.ts';
+import { recordVersion, type SavedVersion } from './versions.ts';
 
 /** API の経路で、送信の発言が会話のどこから入ったかと、その送信で答えた質問の ID */
 export type SendStart = { from: number; answerId: string | null };
@@ -34,6 +35,8 @@ export type ProjectRecord = ProjectData & {
    * 断られたときに外す範囲に使う
    */
   sendStart: SendStart | null;
+  /** 書き出した内容の記録（古い順。いまの版を含む）。画面には設定を除いて渡す */
+  versions: SavedVersion[];
 };
 
 const OptionsSchema = z.array(z.object({ label: z.string(), value: z.string() }));
@@ -151,6 +154,18 @@ const ProjectRecordSchema = z.object({
   sendStart: z
     .object({ from: z.number().int().min(0), answerId: z.string().nullable() })
     .nullable(),
+  // 設定の形は、戻すときに確かめる（前の版 1 つが古い形なだけで、プロジェクトを開けなくしない）。
+  // 記録を始める前に作ったプロジェクトは持たない
+  versions: z
+    .array(
+      z.object({
+        version: z.number().int().min(1),
+        savedAt: z.string(),
+        label: z.string(),
+        config: z.unknown(),
+      }),
+    )
+    .default([]),
 });
 
 /** project.json が JSON として壊れている、または形が違う */
@@ -172,6 +187,7 @@ export function toData(record: ProjectRecord): ProjectData {
     retryPrompt: _p,
     sendStart: _t,
     typedTexts: _x,
+    versions: _v,
     ...view
   } = record;
   return view;
@@ -213,7 +229,10 @@ export function createProjectStore(root: string) {
     }
     const parsed = ProjectRecordSchema.safeParse(json);
     if (!parsed.success) throw unreadable(parsed.error);
-    return parsed.data as ProjectRecord;
+    const record = parsed.data as ProjectRecord;
+    // 記録を始める前のプロジェクトでは、最後の発言が書き出しのきっかけとは限らないので、タイトルを出す
+    const versions = recordVersion({ ...record, timeline: [] }, record.updatedAt);
+    return { ...record, versions };
   }
 
   return {
@@ -246,14 +265,17 @@ export function createProjectStore(root: string) {
         retryPrompt: null,
         sendStart: null,
         typedTexts: [],
+        versions: [],
       };
-      const prepared = await prepare(record);
+      const filled = await prepare(record);
+      const prepared = { ...filled, versions: recordVersion(filled, now) };
       await write(prepared);
       return prepared;
     },
 
     async save(record: ProjectRecord): Promise<ProjectRecord> {
-      const saved = { ...record, updatedAt: new Date().toISOString() };
+      const updatedAt = new Date().toISOString();
+      const saved = { ...record, updatedAt, versions: recordVersion(record, updatedAt) };
       await write(saved);
       return saved;
     },

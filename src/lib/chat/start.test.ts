@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectRecord } from '../../../test/projectRecord';
 import { exampleConfig } from '../ar360/examples';
-import { editBubble } from './edit';
+import { editBubble, restoreBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import {
   awaitingStart,
@@ -62,6 +62,10 @@ describe('手で直した後に伝える文', () => {
     expect(missedStart(record, edit, false)).toBe(exampleMessage(config, 1));
     expect(missedStart(record, { kind: 'text', text: 'a' }, false)).toBe(exampleMessage(edited, 2));
     expect(missedStart(record, edit, true)).toBeNull();
+    const restore = { kind: 'restore', from: 1, before: edited, config, version: 3 } as const;
+    expect(missedStart({ config, publishedVersion: 3 }, restore, false)).toBe(
+      exampleMessage(edited, 2),
+    );
   });
 
   it('例から始めていないとき・開始と再送のときは付けない', () => {
@@ -95,6 +99,8 @@ describe('heardStart', () => {
     expect(heardStart({ publishedVersion: 2, timeline: [bubble, error] })).toBe(true);
     expect(heardStart({ publishedVersion: 3, timeline: [bubble, lp, error, scene] })).toBe(false);
     expect(heardStart({ publishedVersion: 4, timeline: [bubble, lp, error, scene] })).toBe(true);
+    const restored = { kind: 'user', text: restoreBubble(1) } as const;
+    expect(heardStart({ publishedVersion: 3, timeline: [bubble, lp, restored] })).toBe(false);
   });
 
   it('例から始めていなければ true', () => {
