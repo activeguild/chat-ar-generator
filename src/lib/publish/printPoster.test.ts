@@ -65,44 +65,10 @@ describe('splitWords', () => {
     expect(words.length).toBeGreaterThan(2);
   });
 
-  it('「スマ」「ホ」に分かれる語と、助詞・語尾の前では分けない', () => {
-    const words = splitWords('スマホのブラウザで AR を体験できます');
-    expect(words.join('')).toBe('スマホのブラウザで AR を体験できます');
-    expect(words).toContain('できます');
-    expect(words[0]).toMatch(/^スマホの/);
-  });
-
-  it.each([
-    ['デジタルスタンプラリースペシャルキャンペーン', 200],
-    ['みんなでさがそうまちのたからもの', 200],
-    ['春のミュージアムスマホガイド', 260],
-    ['夏のキャンペーンスマホ参加', 260],
-    ['遊園地へようこそこの夏の宝探し', 260],
-  ])('「%s」は、語の切れ目で折って大きく描く', (text, least) => {
-    const words = splitWords(text);
-    expect(words.join('')).toBe(text);
-    const { size, lines } = fitText(text, { width: 2080, height: 800, max: 260, min: 120 }, square);
-    expect(size).toBeGreaterThanOrEqual(least);
-    expect(lines.length).toBeGreaterThan(1);
-    // どの行の終わりも、語の終わり
-    const ends = words.map((_, i) => words.slice(0, i + 1).join('').length);
-    lines.forEach((_, i) => {
-      expect(ends).toContain(lines.slice(0, i + 1).join('').length);
-    });
-  });
-
-  it('次の語に付く「この」「お」は、前の語につながない', () => {
-    expect(splitWords('ようこそこの夏').some((word) => /.この$/.test(word))).toBe(false);
-    expect(splitWords('動物園の人気者がお出迎え').some((word) => /.お$/.test(word))).toBe(false);
-  });
-
-  it('英字と空白の後の助詞も、行の頭に残さない', () => {
-    expect(splitWords('水族館で AR を楽しもう')).not.toContain('を');
-    expect(splitWords('目の前に AR が現れます')).not.toContain('が');
-  });
-
-  it('文の切れ目の後は、短いひらがなでも分ける', () => {
-    expect(splitWords('夏だ！いこう。ぜひ').at(-1)).toBe('ぜひ');
+  it('語の区切りは、ブラウザの分け方のまま変えない', () => {
+    const text = '動物園の人気者がお出迎え';
+    const segments = new Intl.Segmenter('ja', { granularity: 'word' }).segment(text);
+    expect(splitWords(text)).toEqual(Array.from(segments, ({ segment }) => segment));
   });
 
   it('空の文字は 0 語', () => {

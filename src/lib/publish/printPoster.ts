@@ -41,30 +41,13 @@ const URL_TEXT: TextBox = { centerY: 3170, height: 340, max: 60, min: 40 };
 
 const NO_LINE_START = /^[\p{Pe}\p{Pf}、。，．・：；？！,.:;?!ー〜…％%]/u;
 const NO_LINE_END = /[\p{Ps}\p{Pi}]$/u;
-// 前の語にだけ付く助詞・語尾。「この」「お」など、次の語に付くひらがなは入れない
-const PARTICLE =
-  /^(を|に|の|が|は|へ|と|で|も|や|ね|よ|て|た|から|まで|より|です|ます|でした|ました)$/;
-const SENTENCE_BREAK = /[、。，．！？!?]$/u;
-const ONE_KATAKANA = /^\p{Script=Katakana}$/u;
-const KATAKANA_END = /[\p{Script=Katakana}ー]$/u;
 
-/** 前の語とつなげて、間で折り返さないか */
-function sticks(last: string, segment: string): boolean {
-  return (
-    NO_LINE_START.test(segment) ||
-    NO_LINE_END.test(last) ||
-    (PARTICLE.test(segment) && !SENTENCE_BREAK.test(last)) ||
-    // 辞書に無い語は「スマ」「ホ」のように、1 文字だけ分かれることがある
-    (ONE_KATAKANA.test(segment) && KATAKANA_END.test(last))
-  );
-}
-
-/** 折り返してよい所で分ける。句読点・閉じ括弧・助詞は前の語に、開き括弧は次の語に付ける */
+/** 折り返してよい所で分ける。句読点・閉じ括弧は前の語に、開き括弧は次の語に付ける */
 export function splitWords(text: string): string[] {
   const words: string[] = [];
   for (const { segment } of new Intl.Segmenter('ja', { granularity: 'word' }).segment(text)) {
     const last = words.at(-1);
-    if (last !== undefined && sticks(last, segment)) {
+    if (last !== undefined && (NO_LINE_START.test(segment) || NO_LINE_END.test(last))) {
       words[words.length - 1] = last + segment;
     } else {
       words.push(segment);
