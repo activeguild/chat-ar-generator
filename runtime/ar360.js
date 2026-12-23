@@ -73,16 +73,24 @@ export function entranceScale(seconds) {
 const DROP_LANDS = 0.6;
 const DROP_HOP = 0.08;
 
-// はずれを押したときの首振り（docs/specs/find-game-decoy.md）。左右の揺れ幅（m）で、だんだん小さくなって止まる
+// はずれを押したときの首振り（docs/specs/find-game-decoy.md）。左右の揺れ幅（m）で、だんだん小さくなって止まる。
+// 近い物は同じ幅でも画面で大きく飛ぶので、距離（m）に合わせて狭める
 const MISS_SECONDS = 0.5;
-export function missShake(seconds) {
+export function missShake(seconds, distance) {
   if (seconds >= MISS_SECONDS) return 0;
-  return 0.25 * (1 - seconds / MISS_SECONDS) * Math.sin((seconds / MISS_SECONDS) * Math.PI * 6);
+  const width = Math.min(0.25, 0.06 * distance);
+  return width * (1 - seconds / MISS_SECONDS) * Math.sin((seconds / MISS_SECONDS) * Math.PI * 6);
 }
 
-/** 形に当たらなくても、近くを押せば触れたことにするか。押すしか見つける方法が無い物は、小さい・遠いと狙えないため */
-export function needsTouchMargin(orbitSpeed, tapOnly) {
-  return tapOnly || orbitSpeed !== 0;
+const TOUCH_PX = 24;
+/**
+ * 形に当たらなくても、中心から何 px までなら触れたことにするか（しないなら null）。押すしか見つける方法が無い物は、
+ * 小さい・遠いと狙えないため。radius は形の見かけの半径。はずれのあるゲームでは、大きい物の横の空いた所を押して
+ * 答えたことにならないよう、見かけの大きさまでは広げない
+ */
+export function touchReach(orbitSpeed, tapOnly, radius) {
+  if (tapOnly) return TOUCH_PX;
+  return orbitSpeed === 0 ? null : Math.max(TOUCH_PX, radius);
 }
 
 /** 方角 deg（度）の物の、体験する人から見て右の向き。y 軸まわりに turn（ラジアン）回した holder の中での向きで返す */
@@ -1174,7 +1182,9 @@ export function startAr360(THREE, config) {
     const { clientX: x, clientY: y } = e;
     // 回る物は指を離すまでに指の下から外れたり入ってきたりするので、触れたときに指の下にあった物を覚えておく（tap）
     const aimed = editor ? null : aimAt(x, y);
-    const stray = isStrayTap(doneClosedAt, e.timeStamp);
+    // はずれのあるゲームは選び直せないので、開始ボタンを続けて押した 2 回目を答えにしない
+    const justStarted = tapOnly && elapsed * 1000 < STRAY_TAP_MS;
+    const stray = justStarted || isStrayTap(doneClosedAt, e.timeStamp);
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
@@ -1365,33 +1375,38 @@ export function startAr360(THREE, config) {
     rayAt(x, y);
     // Raycaster は visible を見ないので、まだ登場していない物は先に外す
     const shown = items.filter((o) => o.holder.visible);
-    const hit = ray.intersectObjects(shown.map((o) => o.mesh))[0];
-    return hit ? hit.object.userData.index : null;
+    const hits = ray.intersectObjects(shown.map((o) => o.mesh)).map((h) => h.object.userData.index);
+    // はずれのあるゲームでは奥の物を見つめて見つけられないので、✓・× の付いた手前の物に隠れた物を選べるようにする
+    const open = tapOnly && !editor ? hits.find((i) => !items[i].found && !items[i].missed) : null;
+    return open ?? hits[0] ?? null;
   }
   // 触れた所の物。回る物と、はずれのあるゲームの物は見つめて見つけられないので、小さい・遠い・穴のある形でも押せるように、
-  // 形に当たらなくても、中心から TOUCH_PX か形の見かけの半径（形はおよそ 1 m × 倍率）の内側なら触れたことにする
-  const TOUCH_PX = 24;
+  // 形に当たらなくても、中心から touchReach の内側なら触れたことにする
   function aimAt(x, y) {
     const exact = pick(x, y);
     if (exact !== null) return exact;
     const pxPerRadian = window.innerHeight / 2 / Math.tan((camera.fov / 2) * DEG);
-    let nearest = null;
-    let best = Number.POSITIVE_INFINITY;
+    const near = [];
     items.forEach((o, i) => {
-      if (!needsTouchMargin(o.orbitSpeed, tapOnly) || !o.holder.visible) return;
+      if (!o.holder.visible) return;
+      // はずれのあるゲームでは、選び直せないので、まだ小さい登場の途中の物・答え終えた物の近くは触れたことにしない
+      if (tapOnly && (o.enterAt !== null || o.found || o.missed)) return;
       o.mesh.getWorldPosition(tmpV);
       const radius = ((0.5 * o.size) / tmpV.distanceTo(camera.position)) * pxPerRadian;
+      const reach = touchReach(o.orbitSpeed, tapOnly, radius);
+      if (reach === null) return;
       tmpV.project(camera);
       if (tmpV.z >= 1) return;
       const px = ((tmpV.x + 1) / 2) * window.innerWidth;
       const py = ((1 - tmpV.y) / 2) * window.innerHeight;
       const off = Math.hypot(px - x, py - y);
-      if (off <= Math.max(TOUCH_PX, radius) && off < best) {
-        best = off;
-        nearest = i;
-      }
+      if (off <= reach) near.push({ i, off, px, py });
     });
-    return nearest;
+    near.sort((a, b) => a.off - b.off);
+    if (!tapOnly) return near[0]?.i ?? null;
+    // ほかの物に隠れて見えない物を、横の空いた所を押しただけで選ばない（穴のある形の中心は、どれにも当たらない）
+    const seen = near.find(({ i, px, py }) => [i, null].includes(pick(px, py)));
+    return seen?.i ?? null;
   }
   // 指の先の方角へ、同じ水平の距離のまま動かす（高さは見上げ・見下ろしの角度から決める）
   function dragItem(index, x, y) {
@@ -2060,7 +2075,7 @@ export function startAr360(THREE, config) {
         o.halo.material.opacity = 0.875 + 0.125 * Math.sin(t * 2.1 + o.phase);
       if (o.missT !== null) {
         const right = tangentInHolder(o.deg, o.holder.rotation.y);
-        const offset = missShake(o.missT);
+        const offset = missShake(o.missT, o.distance);
         o.body.position.set(right.x * offset, 0, right.z * offset);
         o.missT = o.missT < MISS_SECONDS ? o.missT + dt : null;
       }
@@ -2090,8 +2105,10 @@ export function startAr360(THREE, config) {
     if (actx && soundOn) {
       updateListener();
       if (features.spatialAudio) {
+        const cleared = features.findGame && foundCount === total;
         for (const o of items) {
-          if (!o.found && !o.missed && t > o.nextChime) {
+          // 押していないはずれも、クリアしたら止める（全部見つけた後に音が残らないのは、はずれの無いゲームと同じ）
+          if (!o.found && !o.missed && !cleared && t > o.nextChime) {
             chime(o);
             o.nextChime = t + 2.8;
           }

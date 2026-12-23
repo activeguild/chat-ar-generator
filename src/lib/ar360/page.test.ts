@@ -256,6 +256,14 @@ describe('renderAr360Page の LP', () => {
     // 見つけるゲームが OFF なら、はずれは効かない
     const off = render({ objects, features: NO_FEATURES, ui: NO_UI });
     expect(off.querySelector('#start .small')?.textContent).not.toContain('はずれ');
+    // 編集画面で OFF にしただけの間は、見つけた数の欄が残る
+    const counting = render({ objects, features: NO_FEATURES, ui: { ...NO_UI, counter: 'top' } });
+    expect(counting.getElementById('count')?.textContent).toBe('見つけた 0 / 4');
+    // 全部が回っていても、はずれの説明だけにする
+    const orbiting = objects.map((o) => ({ ...o, orbit: 'slow' as const }));
+    const all = render({ objects: orbiting }).querySelector('#start .small')?.textContent;
+    expect(all).toContain('はずれの物も混ざっています。');
+    expect(all).not.toContain('周りを回っている物');
   });
 
   it('文言の HTML は実行せず、記号は文字参照にする', () => {

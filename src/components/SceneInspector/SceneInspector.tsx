@@ -625,7 +625,7 @@ function ObjectFields({
         {object.decoy === true && (
           <p className={styles.note}>
             {config.features.findGame
-              ? 'はずれがあると、押した物だけが答えになり、見つめても見つかりません。照準も出ません'
+              ? 'はずれがあると、押した物だけが答えになり、見つめても近づいても見つかりません。照準も出ません'
               : '見つけるゲームが OFF の間は、はずれになりません'}
           </p>
         )}

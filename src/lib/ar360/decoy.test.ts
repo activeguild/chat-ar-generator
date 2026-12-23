@@ -1,20 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { missShake, needsTouchMargin, tangentInHolder } from '../../../runtime/ar360.js';
+import { missShake, tangentInHolder, touchReach } from '../../../runtime/ar360.js';
 
 describe('missShake（はずれを押したときの首振り）', () => {
   it('押した瞬間と 0.5 秒後は元の位置', () => {
-    expect(missShake(0)).toBe(0);
-    expect(missShake(0.5)).toBe(0);
-    expect(missShake(3)).toBe(0);
+    expect(missShake(0, 5)).toBe(0);
+    expect(missShake(0.5, 5)).toBe(0);
+    expect(missShake(3, 5)).toBe(0);
   });
 
   it('左右の両方へ動き、だんだん小さくなる', () => {
-    const at = Array.from({ length: 49 }, (_, i) => missShake((i + 1) / 100));
+    const at = Array.from({ length: 49 }, (_, i) => missShake((i + 1) / 100, 5));
     expect(Math.max(...at)).toBeGreaterThan(0.1);
     expect(Math.min(...at)).toBeLessThan(-0.1);
     expect(Math.max(...at.map(Math.abs))).toBeLessThanOrEqual(0.25);
     const largest = (from: number, to: number) => Math.max(...at.slice(from, to).map(Math.abs));
     expect(largest(0, 16)).toBeGreaterThan(largest(33, 49));
+  });
+});
+
+describe('missShake の長さと、近い物の揺れ幅', () => {
+  it('0.5 秒の手前までは揺れている', () => {
+    expect(missShake(0.45, 5)).not.toBe(0);
+  });
+
+  it('近い物は、画面で大きく飛ばないように揺れ幅を距離に合わせて小さくする', () => {
+    expect(missShake(0.04, 1)).toBeCloseTo(missShake(0.04, 20) * 0.24, 5);
+    expect(missShake(0.04, 5)).toBe(missShake(0.04, 20));
   });
 });
 
@@ -39,12 +50,18 @@ describe('tangentInHolder（体験する人から見て右の向き）', () => {
   });
 });
 
-describe('needsTouchMargin（形から少し外れた所を押しても、触れたことにするか）', () => {
-  it('押すしか見つける方法が無い物だけ（回る物と、はずれのあるゲームのすべての物）', () => {
-    expect(needsTouchMargin(3, false)).toBe(true);
-    expect(needsTouchMargin(0, true)).toBe(true);
-    expect(needsTouchMargin(-3, true)).toBe(true);
+describe('touchReach（形に当たらなくても、中心から何 px まで触れたことにするか）', () => {
+  it('はずれのあるゲームでは、小さい物を押せるだけのゆとり（24 px）で止める', () => {
+    expect(touchReach(0, true, 5)).toBe(24);
+    // 大きい物・近い物の横の空いた所を押しても、選んだことにしない
+    expect(touchReach(0, true, 365)).toBe(24);
+    expect(touchReach(3, true, 365)).toBe(24);
+  });
+
+  it('はずれの無いゲームでは、回る物だけ、見かけの大きさまで広げる', () => {
+    expect(touchReach(3, false, 5)).toBe(24);
+    expect(touchReach(3, false, 80)).toBe(80);
     // 見つめても見つけられる物は、形を押したときだけ
-    expect(needsTouchMargin(0, false)).toBe(false);
+    expect(touchReach(0, false, 80)).toBeNull();
   });
 });

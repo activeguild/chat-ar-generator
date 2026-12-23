@@ -18,9 +18,9 @@ export function embedJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-/** 見つけるゲームで探す物の数（はずれは数えない） */
-function targetCount(config: Ar360Config): number {
-  return config.objects.filter((o) => o.decoy !== true).length;
+/** 見つけるゲームで探す物の数（はずれは数えない。見つけるゲームが OFF の間、はずれは効かない） */
+function targetCount({ features, objects }: Ar360Config): number {
+  return objects.filter((o) => !(features.findGame && o.decoy === true)).length;
 }
 
 function howToText(config: Ar360Config): string {
