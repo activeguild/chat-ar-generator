@@ -212,6 +212,21 @@ describe('EditorOverlay', () => {
     );
   });
 
+  it('3D: すべての物をはずれにすると、理由を出して確定を押せない（find-game-decoy.md の R8）', async () => {
+    stubMatchMedia(true);
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? o : { ...o, decoy: true }));
+    const features = { ...editConfig.features, findGame: true };
+    setup({ config: { ...editConfig, objects, features }, target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: /^1\. A/ }));
+    const decoy = screen.getByRole('checkbox', { name: 'はずれにする' });
+    await userEvent.click(decoy);
+    const errors = screen.getByText('確定する前に直してください').parentElement as HTMLElement;
+    expect(errors).toHaveTextContent('探す物が 1 つもありません');
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+    await userEvent.click(decoy);
+    expect(screen.queryByText('確定する前に直してください')).toBeNull();
+  });
+
   it('画像トラッキング: LP は画像トラッキングのページで編集する', () => {
     stubMatchMedia(true);
     setup({ config: itConfig, target: 'lp' });

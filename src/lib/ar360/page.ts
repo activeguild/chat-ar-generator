@@ -1,4 +1,4 @@
-import type { Ar360Config, Lp, LpBlock } from './config';
+import { type Ar360Config, hasDecoys, type Lp, type LpBlock } from './config';
 import { placeObjects } from './layout';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -18,6 +18,11 @@ export function embedJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+/** 見つけるゲームで探す物の数（はずれは数えない。見つけるゲームが OFF の間、はずれは効かない） */
+function targetCount({ features, objects }: Ar360Config): number {
+  return objects.filter((o) => !(features.findGame && o.decoy === true)).length;
+}
+
 function howToText(config: Ar360Config): string {
   const { features } = config;
   const parts = ['カメラと傾きセンサーの許可を求められたら「許可」を選んでください。'];
@@ -26,7 +31,10 @@ function howToText(config: Ar360Config): string {
     const where = config.ui.reticle ? '画面中央の照準' : '画面の中央';
     // 回る物は見つめても見つからない（ar360.js の updateGaze）
     const orbiting = config.objects.filter((o) => o.orbit !== undefined).length;
-    if (orbiting === config.objects.length) {
+    if (hasDecoys(config)) {
+      // はずれがあると、見つめる判定は働かない（ar360.js の tapOnly）
+      parts.push('探している物をタップすると「見つけた」になります。はずれの物も混ざっています。');
+    } else if (orbiting === config.objects.length) {
       parts.push('周りを回っている物をタップすると「見つけた」になります。');
     } else {
       parts.push(`${where}で見つめ続けるか、タップすると「見つけた」になります。`);
@@ -55,7 +63,7 @@ const GUIDE = [
 // 上・下それぞれの中での並び順（設定では場所だけを選ぶ）
 function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
-  const total = config.objects.length;
+  const total = targetCount(config);
   const parts: [Ui[keyof Ui] | undefined, string][] = [
     [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
     [ui.counter, `<div class="count" id="count">見つけた 0 / ${total}</div>`],
@@ -88,7 +96,7 @@ function photoView(ui: Ui): string {
 
 // 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示
 function doneView(config: Ar360Config): string {
-  const count = `${config.objects.length}つ全部見つけました`;
+  const count = `${targetCount(config)}つ全部見つけました`;
   const completion = config.features.completion;
   if (completion === undefined || completion.type === 'none') {
     return `<div id="done"><span>${count}</span></div>\n`;
@@ -280,7 +288,7 @@ ${indent(uiParts(config, 'top'))}</div>
 <div class="hud hud-bottom">
 ${indent([...GUIDE, ...uiParts(config, 'bottom')])}</div>
 
-<div id="reticle" aria-hidden="true"${config.ui.reticle ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
+<div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${photoView(config.ui)}

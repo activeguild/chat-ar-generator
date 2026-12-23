@@ -151,7 +151,7 @@ export function SceneInspector({
   const [wantImageFor, setWantImageFor] = useState<Background | null>(null);
   if (wantImageFor !== null && wantImageFor !== config.background) setWantImageFor(null);
   const wantImageBackground = wantImageFor === config.background;
-  const errorsAt = (path: string) => errorsFor(errors, path);
+  const errorsAt = (path: string, exact = false) => errorsFor(errors, path, exact);
   const { objects, layout, background } = config;
 
   const setLayout = (patch: Partial<Layout>) =>
@@ -564,7 +564,7 @@ function ObjectFields({
   config: Ar360Config;
   index: number;
   object: ObjectSpec;
-  errorsAt: (path: string) => string[];
+  errorsAt: (path: string, exact?: boolean) => string[];
   onChange: (config: Ar360Config) => void;
 }) {
   const setObject = (patch: Partial<ObjectSpec>) =>
@@ -605,6 +605,36 @@ function ObjectFields({
             })
           }
         />
+        {(config.features.findGame || object.decoy === true) && (
+          <CheckField
+            label="はずれにする"
+            checked={object.decoy === true}
+            // 光らせると同じく、外したら項目ごと消す
+            onChange={(decoy) =>
+              onChange({
+                ...config,
+                objects: config.objects.map((o, i) => {
+                  if (i !== index) return o;
+                  const { decoy: _, ...rest } = o;
+                  return decoy ? { ...rest, decoy: true } : rest;
+                }),
+              })
+            }
+          />
+        )}
+        {object.decoy === true && (
+          <p className={styles.note}>
+            {config.features.findGame
+              ? 'はずれがあると、押した物だけが答えになり、見つめても近づいても見つかりません。照準も出ません。ほかの物の後ろに隠れた物は押せないので、離して置いてください'
+              : '見つけるゲームが OFF の間は、はずれになりません'}
+          </p>
+        )}
+        {object.decoy === true &&
+          errorsAt('objects', true).map((e) => (
+            <p key={e} className={styles.error}>
+              {e}
+            </p>
+          ))}
         <TextField
           label="ラベル（12 文字まで）"
           value={object.label}
