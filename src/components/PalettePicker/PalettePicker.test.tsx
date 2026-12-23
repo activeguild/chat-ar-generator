@@ -50,14 +50,18 @@ describe('PalettePicker', () => {
     const onChange = vi.fn<(config: ArConfig) => void>();
     const tap = { type: 'confetti' as const, colors: ['#AAAAAA'] };
     const config = { ...itConfig, features: { ...itConfig.features, tap } };
-    render(<PalettePicker config={config} onChange={onChange} />);
+    const { rerender } = render(<PalettePicker config={config} onChange={onChange} />);
     expect(
       screen.getByText(
-        '3D の形の色が、部品の一覧の順に変わります。タップの演出の色も一緒に変わります。文字・カード・リンクのボタン・周囲の演出・LP の色は変わりません。1 つずつの色は、部品や「機能」を選んで直せます',
+        '3D の形の色が、部品の一覧の順に変わります。タップの演出の色も一緒に変わります。文字・カード・リンクのボタン・花火・周囲の演出・LP の色は変わりません。1 つずつの色は、部品や「機能」を選んで直せます',
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '海' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(applyPalette(config, sea));
+    rerender(<PalettePicker config={applyPalette(config, sea)} onChange={onChange} />);
+    expect(screen.getAllByRole('button', { pressed: true })).toEqual([
+      screen.getByRole('button', { name: '海' }),
+    ]);
   });
 
   it('画像トラッキングで色を変えられるものが無ければ、ボタンの代わりに案内を出す', () => {

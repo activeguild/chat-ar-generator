@@ -149,6 +149,13 @@ describe('画像トラッキングの配色（R7〜R9）', () => {
     expect(applyPalette(withParts([shape('#000000')], undefined), palette)).toEqual(
       withParts([shape('#111111')], undefined),
     );
+    // 形の数に関わらず、タップの演出は 1 色目から数える（上限の 3 色）
+    const three = { type: 'confetti' as const, colors: ['#AAAAAA', '#BBBBBB', '#CCCCCC'] };
+    const sea = PALETTES[3] as (typeof PALETTES)[number];
+    expect(applyPalette(withParts([shape('#000000')], three), sea).features.tap).toEqual({
+      type: 'confetti',
+      colors: ['#0B6FB8', '#38B6D8', '#9BE3E8'],
+    });
     expect(applyPalette(withParts([words], tap), palette)).toEqual(
       withParts([words], { type: 'confetti', colors: ['#111111', '#222222'] }),
     );
@@ -163,6 +170,12 @@ describe('画像トラッキングの配色（R7〜R9）', () => {
       false,
     );
     expect(usesPalette({ ...applied, parts: both.parts }, palette)).toBe(false);
+  });
+
+  it('小文字の同じ色は割り当てたとおりとみなし、設定を変えない', () => {
+    const sea = PALETTES[3] as (typeof PALETTES)[number];
+    const lower = withParts([shape('#0b6fb8')], { type: 'sparkle', colors: ['#0b6fb8'] });
+    expect(applyPalette(lower, sea)).toBe(lower);
   });
 
   it('色を変えられるものがあるか。形もタップの演出も無ければ偽、360 度はいつも真', () => {

@@ -499,7 +499,9 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       { ...shape, color: '#FF' },
       { ...shape, color: '#000000' },
     ];
-    setup({ target: 'scene', config: { ...itConfig, parts, ui: { sound: 'none' } } });
+    const tap = { type: 'confetti' as const, colors: ['#AAAAAA', '#BBBBBB'] };
+    const features = { ...itConfig.features, tap };
+    setup({ target: 'scene', config: { ...itConfig, parts, features, ui: { sound: 'none' } } });
     const button = (name: string) => screen.getByRole('button', { name });
     expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
     await userEvent.click(button('配色'));
@@ -512,6 +514,10 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     await userEvent.click(undo());
     expect(button('海')).toHaveAttribute('aria-pressed', 'false');
     expect(undo()).toBeDisabled();
+    expect(screen.getByText('確定する前に直してください')).toBeInTheDocument();
+    await userEvent.click(button('機能'));
+    expect(screen.getByDisplayValue('#AAAAAA')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('#BBBBBB')).toBeInTheDocument();
   });
 
   it('景色は続けて押しても 1 回ずつ戻り、同じ景色を押し直しても戻す回数は増えない', async () => {
