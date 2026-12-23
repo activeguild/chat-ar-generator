@@ -143,9 +143,10 @@ const MOTION_RISE = 0.15;
 export function restingPose(motion, seconds, phase) {
   const pose = { y: 0, tilt: 0, scale: 1 };
   if (motion === 'float') pose.y = Math.sin(seconds * 1.2 + phase) * MOTION_RISE;
-  else if (motion === 'bounce')
-    pose.y = (Math.abs(Math.sin(seconds * 3 + phase)) * 2 - 1) * MOTION_RISE;
-  else if (motion === 'sway') pose.tilt = Math.sin(seconds * 2.5 + phase) * 15 * DEG;
+  else if (motion === 'bounce') {
+    // 絶対値を取ると半周で元に戻るので、ずれも半分にする（そのままだと、番号が 4 つ違う物がそろって弾む）
+    pose.y = (Math.abs(Math.sin(seconds * 3 + phase / 2)) * 2 - 1) * MOTION_RISE;
+  } else if (motion === 'sway') pose.tilt = Math.sin(seconds * 2.5 + phase) * 15 * DEG;
   else if (motion === 'pulse') pose.scale = 1 + Math.sin(seconds * Math.PI + phase) * 0.1;
   return pose;
 }
@@ -2003,7 +2004,8 @@ export function startAr360(THREE, config) {
   const high = new THREE.Vector3();
   /** 照準から物までの離れ具合。弾む物は速く、見つめる間に照準から出入りするので、上下の通り道のどこを見つめてもよいことにする */
   function gazeOffset(o) {
-    const travel = o.motion === 'bounce' ? MOTION_RISE : 0;
+    // 見つけた物は、通り道と重なる奥の物を見つめる邪魔にならないよう、いまの位置だけで測る
+    const travel = o.motion === 'bounce' && !o.found ? MOTION_RISE : 0;
     v.setFromMatrixPosition(o.mesh.matrixWorld);
     if (travel > 0) v.y += -o.lift - travel;
     high.copy(v);
@@ -2175,7 +2177,8 @@ export function startAr360(THREE, config) {
       o.holder.position.y = o.baseY + o.enterY + pose.y;
       o.body.scale.setScalar(o.size * pose.scale);
       // 向き（rotation）を付けた物も、見る人から見て左右に傾ける
-      const right = tangentInHolder(o.deg, o.holder.rotation.y);
+      const { x, z } = o.holder.position; // 編集画面で動かしている間も、いまの位置から向きを決める
+      const right = tangentInHolder(Math.atan2(x, -z) / DEG, o.holder.rotation.y);
       o.body.quaternion
         .setFromAxisAngle(tmpV.set(right.z, 0, -right.x), pose.tilt)
         .multiply(o.turn);

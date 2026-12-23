@@ -68,6 +68,23 @@ describe('restingPose（揺れ方。ar360-object-motion.md の R2）', () => {
   );
 });
 
+describe('物どうしの動きのずれ（R5）', () => {
+  // 物の番号 i のずれは i * 0.8（runtime/ar360.js の buildObjects）
+  it.each(['bounce', 'sway', 'pulse'])('%s は、番号の差が 7 までの物とそろわない', (motion) => {
+    const width = { bounce: 0.3, sway: (30 * Math.PI) / 180, pulse: 0.2 }[motion] as number;
+    const value = (t: number, i: number) => {
+      const { y, tilt, scale } = restingPose(motion, t, i * 0.8);
+      return y + tilt + scale;
+    };
+    for (let i = 1; i <= 7; i++) {
+      const gaps = Array.from({ length: 700 }, (_, k) =>
+        Math.abs(value(k / 100, i) - value(k / 100, 0)),
+      );
+      expect(Math.max(...gaps) / width).toBeGreaterThan(0.3);
+    }
+  });
+});
+
 describe('offTravel（照準から、弾む物の通り道までの離れ具合）', () => {
   const low = { x: 0.1, y: -0.4, z: 0.9 };
   const high = { x: 0.1, y: 0.2, z: 0.9 };
