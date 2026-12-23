@@ -57,6 +57,23 @@ describe('PreviewPanel', () => {
     ).toContain(' title="宝探し" ');
   });
 
+  it('埋め込むコードの次に、カードを付ける欄を閉じて出す。書き出す前・設定を読めないときは出さない', () => {
+    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff' };
+    const summary = () => screen.queryByText('リンクを送ったときのカードを付ける');
+    const { rerender } = render(
+      <PreviewPanel projectId="p1" version={1} share={null} poster={poster} />,
+    );
+    const details = summary()?.closest('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(details?.previousElementSibling).toBe(
+      screen.getByText('サイトに埋め込むコードを作る').closest('details'),
+    );
+    rerender(<PreviewPanel projectId="p1" version={0} share={null} poster={poster} />);
+    expect(summary()).toBeNull();
+    rerender(<PreviewPanel projectId="p1" version={1} share={null} />);
+    expect(summary()).toBeNull();
+  });
+
   it('設定をまだ読めていないときは、埋め込むコードのタイトルを「AR」にする', async () => {
     const user = userEvent.setup();
     render(<PreviewPanel projectId="p1" version={1} share={null} />);

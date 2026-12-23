@@ -6,6 +6,7 @@ import type {
   MessageRequest,
   ProjectListResponse,
   ProjectResponse,
+  ShareCardRequest,
   ShareInfo,
   ShareResponse,
   UploadResponse,
@@ -202,9 +203,17 @@ export async function fetchShare(id: string, signal?: AbortSignal): Promise<Shar
   return body.share;
 }
 
-/** 書き出した AR ページの ZIP。中身が大きいことがあるので、打ち切りまでを長めにする */
-export async function downloadZip(id: string, signal?: AbortSignal): Promise<Blob> {
-  const response = await send(`/api/projects/${id}/download`, {}, DOWNLOAD_TIMEOUT_MS, signal);
+/**
+ * 書き出した AR ページの ZIP。card を渡すと、リンクを送ったときのカードを付けた ZIP になる。
+ * 中身が大きいことがあるので、打ち切りまでを長めにする
+ */
+export async function downloadZip(
+  id: string,
+  signal?: AbortSignal,
+  card?: ShareCardRequest,
+): Promise<Blob> {
+  const init = card === undefined ? {} : json(card);
+  const response = await send(`/api/projects/${id}/download`, init, DOWNLOAD_TIMEOUT_MS, signal);
   if (!response.ok) throw failure(response, await readJson(response));
   try {
     return await response.blob();

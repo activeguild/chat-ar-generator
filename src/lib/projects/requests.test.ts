@@ -4,7 +4,19 @@ import {
   parseEditRequest,
   parseMessageRequest,
   parseRestoreRequest,
+  parseShareCardRequest,
 } from './requests';
+
+function pngHeader(width: number, height: number, size = 24): Buffer {
+  const data = Buffer.alloc(size);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+  data.write('IHDR', 12, 'ascii');
+  data.writeUInt32BE(width, 16);
+  data.writeUInt32BE(height, 20);
+  return data;
+}
+const dataUrl = (data: Buffer, type = 'image/png') =>
+  `data:${type};base64,${data.toString('base64')}`;
 
 describe('parseCreateRequest', () => {
   it('例の id だけを受け付ける', () => {
@@ -117,5 +129,54 @@ describe('parseRestoreRequest', () => {
       expect(parseRestoreRequest(value)).toBeNull();
     }
     expect(parseRestoreRequest({ version: 1, config: {} })).toBeNull();
+  });
+});
+
+describe('parseShareCardRequest', () => {
+  const url = 'https://example.com/ar/';
+  const version = 1;
+  const png = pngHeader(1200, 630);
+
+  it('https の URL と、1200 × 630 の PNG を受け付け、URL をそろえて画像をバイトで返す', () => {
+    expect(
+      parseShareCardRequest({ url: ' https://EXAMPLE.com/ar/ ', version: 3, image: dataUrl(png) }),
+    ).toEqual({ url, version: 3, image: png });
+  });
+
+  it('大きさの違う PNG・JPEG・画像でない物・使えない URL・余分な項目は断る', () => {
+    // SOF0 に 1200 × 630 と書いた JPEG
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x02, 0x76, 0x04, 0xb0, 3, 0]);
+    for (const value of [
+      null,
+      {},
+      { url, version },
+      { version, image: dataUrl(png) },
+      { url, image: dataUrl(png) },
+      { url, version: 0, image: dataUrl(png) },
+      { url, version, image: dataUrl(pngHeader(1200, 629)) },
+      { url, version, image: dataUrl(pngHeader(1201, 630)) },
+      { url, version, image: dataUrl(jpeg) },
+      { url, version, image: dataUrl(png, 'image/jpeg') },
+      { url, version, image: 'data:image/png;base64,' },
+      { url: 'http://example.com/', version, image: dataUrl(png) },
+      { url: 'https://user@example.com/', version, image: dataUrl(png) },
+      { url, version, image: dataUrl(png), extra: 1 },
+    ]) {
+      expect(parseShareCardRequest(value)).toBeNull();
+    }
+  });
+
+  it('URL は 300 文字まで', () => {
+    const long = (length: number) => url + 'a'.repeat(length - url.length);
+    const image = dataUrl(png);
+    expect(parseShareCardRequest({ url: long(300), version, image })?.url).toBe(long(300));
+    expect(parseShareCardRequest({ url: long(301), version, image })).toBeNull();
+  });
+
+  it('画像は 2 MB ちょうどまで', () => {
+    const limit = 2 * 1024 * 1024;
+    const image = (size: number) => dataUrl(pngHeader(1200, 630, size));
+    expect(parseShareCardRequest({ url, version, image: image(limit) })?.image.length).toBe(limit);
+    expect(parseShareCardRequest({ url, version, image: image(limit + 1) })).toBeNull();
   });
 });
