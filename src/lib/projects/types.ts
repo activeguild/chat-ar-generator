@@ -3,7 +3,8 @@ import type { ArConfig } from '../ar/config';
 /** トップの「作りたいものを書いて始める」に書ける長さ */
 export const MAX_IDEA_LENGTH = 300;
 
-export type QuestionOption = { label: string; value: string };
+/** colors は配色を選ぶ質問の見本の色（#RRGGBB を 1〜5 色。docs/specs/color-choice-samples.md） */
+export type QuestionOption = { label: string; value: string; colors?: string[] };
 
 /** まとめた質問の 1 つ。label は回答の行の頭に付く見出し */
 export type QuestionPart = {

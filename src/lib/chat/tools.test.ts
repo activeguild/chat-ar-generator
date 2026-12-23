@@ -186,6 +186,19 @@ describe('TOOLS', () => {
     expect(SYSTEM_PROMPT).toContain('景色の一覧を並べて選ばせず');
   });
 
+  it('色を選び直すときは、見本の色を付けた選択肢で候補を出させる（color-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('色の見本が付き'));
+    expect(line).toContain('配色を 2〜4 個');
+    expect(line).toContain('options の colors');
+    expect(line).toContain('questions は使わず、multiple は false・allowText は true');
+    expect(line).toContain('360 度・画像トラッキングのどちらでも');
+    expect(line).toContain('合う色が 1 つに決まるときは、聞かずに書き出す');
+    expect(line).toContain('色コードは書かない');
+    expect(line).toContain(
+      '結果にある直し方（文字の色。それで足りなければ背景やボタンの色）で直し、直したことを伝える（見本に、ユーザーが会話で話した色・編集画面で選んだ色を入れていたら、その色だけは指定した色のまま変えない）',
+    );
+  });
+
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
     const all = SYSTEM_PROMPT + JSON.stringify(TOOLS);
     for (const word of [
@@ -528,7 +541,18 @@ describe('TOOLS', () => {
               description: '選択肢（0〜8 個）。label は 1〜40 文字、value は英数字の短い識別子',
               items: {
                 type: 'object',
-                properties: { label: { type: 'string' }, value: { type: 'string' } },
+                properties: {
+                  label: { type: 'string' },
+                  value: { type: 'string' },
+                  colors: {
+                    type: 'array',
+                    description:
+                      '配色を選ぶ質問だけに付ける、見本の色（#RRGGBB を 1〜5 色）。画面では選択肢の上に、書いた順に左から並ぶ。LP なら背景・文字・ボタンの順、置く物なら物の色を書く。まとめた質問では使えない',
+                    items: { type: 'string', description: '#RRGGBB' },
+                    minItems: 1,
+                    maxItems: 5,
+                  },
+                },
                 required: ['label', 'value'],
                 additionalProperties: false,
               },
@@ -984,7 +1008,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1346,6 +1370,61 @@ describe('parseQuestion', () => {
     expect(parseQuestion('t', { ...bundle, questions: [part, other] })).not.toBeNull();
     expect(parseQuestion('t', { ...bundle, questions: [part, { ...other, options }] })).toBeNull();
   });
+
+  it('選択肢の見本の色は 1〜5 色の #RRGGBB だけを受け付ける（color-choice-samples.md の R6）', () => {
+    const colored = (colors: unknown) =>
+      parseQuestion('t', { ...input, options: [{ label: '紺', value: 'navy', colors }] });
+    const six = ['#14213D', '#FFFFFF', '#FCA311', '#000000', '#e6eaf2', '#123456'];
+    expect(colored(six.slice(0, 1))?.options).toEqual([
+      { label: '紺', value: 'navy', colors: ['#14213D'] },
+    ]);
+    expect(colored(six.slice(0, 5))?.options[0]?.colors).toEqual(six.slice(0, 5));
+    expect(colored(six)).toBeNull();
+    expect(colored([])).toBeNull();
+    expect(colored(['navy'])).toBeNull();
+    expect(colored(['#FFF'])).toBeNull();
+    const mixed = [
+      { label: '紺', value: 'navy', colors: ['#14213D'] },
+      { label: '桃', value: 'pink', colors: ['pink'] },
+    ];
+    expect(parseQuestion('t', { ...input, options: mixed })).toBeNull();
+    expect(BAD_QUESTION).toContain('colors は #RRGGBB を 1〜5 色');
+  });
+
+  it('見本の色が付いた質問は、文や選択肢に色コードがあれば受け付けない（color-choice-samples.md の R2）', () => {
+    const navy = { label: '紺', value: 'navy', colors: ['#14213D'] };
+    const any = { label: 'おまかせ', value: 'any' };
+    const ask = (text: string, options: unknown[]) =>
+      parseQuestion('t', { ...input, text, options });
+    expect(ask('どの色？', [navy, any])).not.toBeNull();
+    expect(ask('どの色？', [{ ...navy, label: '紺（#14213d）' }, any])).toBeNull();
+    expect(ask('どの色？', [navy, { ...any, label: 'いまの #FCA311' }])).toBeNull();
+    expect(ask('#14213D でよいですか？', [navy])).toBeNull();
+    // 番号やハッシュタグは断らない
+    expect(ask('どの色？', [{ ...navy, label: '#夏祭り の紺 #1' }])).not.toBeNull();
+  });
+
+  it.each([[['#14213D']], [['navy']], [[]], [Array(6).fill('#14213D')]])(
+    'まとめた質問の選択肢に付いた色は、形によらず捨てて受け付ける: %j（color-choice-samples.md の R3）',
+    (colors) => {
+      const options = [{ label: '紺', value: 'navy', colors }];
+      const part = { ...input, options };
+      const question = parseQuestion('t', {
+        text: '教えてください',
+        options: [],
+        multiple: false,
+        allowText: false,
+        questions: [
+          { ...part, label: '用途' },
+          { ...part, label: '雰囲気' },
+        ],
+      });
+      expect(question?.parts?.map((p) => p.options)).toEqual([
+        [{ label: '紺', value: 'navy' }],
+        [{ label: '紺', value: 'navy' }],
+      ]);
+    },
+  );
 
   it('image が true なら、選択肢を「画像を使わない」だけにした画像のカードにする', () => {
     const card = {

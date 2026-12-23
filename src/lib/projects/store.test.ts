@@ -251,7 +251,10 @@ describe('createProjectStore', () => {
       pendingQuestion: {
         id: 'q',
         text: '？',
-        options: [{ label: '夜', value: 'night' }],
+        options: [
+          { label: '夜', value: 'night' },
+          { label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] },
+        ],
         multiple: false,
         allowText: true,
         image: false,
