@@ -82,6 +82,7 @@ describe('GET /ar/<ID>/...', () => {
     const beach = await get(`/ar/${ID}/scene-beach-day.jpg`);
     expect(beach.status).toBe(200);
     expect(beach.headers.get('content-type')).toBe('image/jpeg');
+    expect(beach.headers.get('cache-control')).toBe('private, max-age=3600');
     expect(await beach.text()).toBe('beach');
     // 書き出したものがあればそちら
     expect(await (await get(`/ar/${ID}/scene-sakura-day.jpg`)).text()).toBe('published');

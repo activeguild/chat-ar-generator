@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fileResponse, readArFile } from './arFiles';
+import { type ArFile, fileResponse, readArFile } from './arFiles';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 let root: string;
@@ -86,6 +86,20 @@ describe('readArFile', () => {
     ['- が続く名前', `/ar/${ID}/pano--1.png`],
   ])('%s は notFound', async (_label, pathname) => {
     expect(await readArFile(root, pathname)).toEqual({ kind: 'notFound' });
+  });
+
+  it('用意した景色だけ、ブラウザに持たせてよい印を付ける', async () => {
+    const body = Buffer.from('x');
+    await writeFile(join(root, ID, 'scene-sakura-day.jpg'), body);
+    await writeFile(join(root, ID, 'image-1.jpg'), body);
+    const type = 'image/jpeg';
+    const scene = await readArFile(root, `/ar/${ID}/scene-sakura-day.jpg`);
+    expect(scene).toEqual({ kind: 'file', type, body, cache: 'private, max-age=3600' });
+    expect(fileResponse(scene as Extract<ArFile, { kind: 'file' }>, null).headers).toMatchObject({
+      'cache-control': 'private, max-age=3600',
+    });
+    const image = await readArFile(root, `/ar/${ID}/image-1.jpg`);
+    expect(image).toEqual({ kind: 'file', type, body });
   });
 
   it('読めないとき（ENOENT 以外）は投げる', async () => {

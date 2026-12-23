@@ -74,6 +74,12 @@ export function isEditMessage(text: string): boolean {
   return text.startsWith(EDIT_START) || text.startsWith(RESTORE_START);
 }
 
+/** 届かなかったかもしれない送信（lost）にあった replacedNotice の文。いまの設定に当てはまらなければ空文字 */
+export function unheardReplaced(lost: string, config: ArConfig | null): string {
+  const notice = config === null ? '' : replacedNotice(true, config, config);
+  return lost.includes(notice) ? notice : '';
+}
+
 const UNHEARD_START = '（前の知らせが届いていないかもしれないので、もう一度伝えます。';
 
 /**
@@ -85,7 +91,7 @@ export function unheardEdit(lost: string, config: ArConfig | null, version: numb
     return null;
   return (
     `${UNHEARD_START}ユーザーは設定を手で直したか、前の内容に戻しました。書き出しは済んでいます（バージョン ${version}）。\n` +
-    `いまの設定:\n${JSON.stringify(config)}\nこれからはこの設定を元に変えてください）`
+    `いまの設定:\n${JSON.stringify(config)}\n${unheardReplaced(lost, config)}これからはこの設定を元に変えてください）`
   );
 }
 

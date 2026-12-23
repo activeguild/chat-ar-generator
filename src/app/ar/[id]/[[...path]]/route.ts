@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SCENE_IDS, sceneFile } from '../../../../lib/ar360/scenes';
 import { createProjectStore, isProjectId } from '../../../../lib/projects/store';
-import { type ArFile, fileResponse, readArFile } from '../../../../lib/server/arFiles';
+import { type ArFile, fileResponse, readArFile, SCENE_CACHE } from '../../../../lib/server/arFiles';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +40,7 @@ async function readScene(root: string, pathname: string): Promise<ArFile> {
   const id = pathname.slice('/ar/'.length, -`/${sceneFile(scene)}`.length);
   if (pathname !== `/ar/${id}/${sceneFile(scene)}` || !isProjectId(id)) return { kind: 'notFound' };
   const body = await readFile(join(root, 'assets', 'scenes', `${scene}.jpg`));
-  return { kind: 'file', type: TYPES.jpg as string, body };
+  return { kind: 'file', type: TYPES.jpg as string, body, cache: SCENE_CACHE };
 }
 
 /** 書き出した AR ページ（output/<ID>/）をそのまま返す（チャット画面のプレビュー用） */

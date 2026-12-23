@@ -24,7 +24,7 @@ import {
   type ClaudeCodeSdk,
   runClaudeCodeTurn,
 } from './claudeCode';
-import { editMessage, restoreMessage, unheardEdit } from './edit';
+import { editMessage, replacedNotice, restoreMessage, unheardEdit } from './edit';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleMessage } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
@@ -847,6 +847,13 @@ describe('runClaudeCodeTurn', () => {
     expect((await say(project(lost), edit)).prompt).toBe(editMessage('lp', config, config, 4));
     const restore = { kind: 'restore', from: 1, before: config, config, version: 4 } as const;
     expect((await say(project(lost), restore)).prompt).toBe(restoreMessage(1, config, config, 4));
+    // ただし、背景が近い景色に替わった知らせが届いていなければ、それだけは伝え直す
+    const scene = { ...config, background: { type: 'scene', scene: 'beach-day' } } as const;
+    const notice = replacedNotice(true, scene, scene);
+    const replaced = { ...lost, retryPrompt: editMessage('lp', scene, scene, 3, notice) };
+    expect((await say(project(replaced), { ...edit, config: scene })).prompt).toBe(
+      `${notice}\n\n${editMessage('lp', config, scene, 4)}`,
+    );
     // 届かなかったのが普通の発言だけなら足さない
     const plain = project({ ...lost, retryPrompt: '森' });
     expect((await say(plain, talk)).prompt).toBe('文字を大きく');

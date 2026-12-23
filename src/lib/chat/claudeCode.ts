@@ -24,7 +24,14 @@ import {
   uploadNotice,
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
-import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
+import {
+  editBubble,
+  editMessage,
+  restoreBubble,
+  restoreMessage,
+  unheardEdit,
+  unheardReplaced,
+} from './edit';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished } from './published';
 import { type ConfigTool, setConfig } from './setConfig';
@@ -174,11 +181,14 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
 
 /**
  * 失敗した送信を「再送」せずに別の発言を送ると、再送用の内容は置き換わる。そこに編集・戻した知らせがあれば伝え直す文
- * （再送と、設定を丸ごと伝える知らせには要らない）
+ * （再送には要らない。設定を丸ごと伝える知らせでは、背景が近い景色に替わったことだけを伝え直す）
  */
 function lostEdit(record: ProjectRecord, input: TurnInput): string | null {
   if (!record.needsRetry || record.retryPrompt === null) return null;
-  if (input.kind === 'retry' || input.kind === 'edit' || input.kind === 'restore') return null;
+  if (input.kind === 'retry') return null;
+  if (input.kind === 'edit' || input.kind === 'restore') {
+    return unheardReplaced(record.retryPrompt, input.config) || null;
+  }
   return unheardEdit(record.retryPrompt, record.config, record.publishedVersion);
 }
 
