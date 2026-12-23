@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import type { ArConfig } from '../ar/config';
+import type { Ar360Config } from '../ar360/config';
+import {
+  addObject,
+  moveBlock,
+  moveObject,
+  placeObjectAt,
+  removeObject,
+  setLayoutType,
+  transformObject,
+} from '../ar360/editing';
+import { type PartTransform, transformPart } from '../imageTracking/editing';
+import {
+  canRedo,
+  canUndo,
+  changePlace,
+  type EditAction,
+  type EditHistory,
+  editHistory,
+  historyKey,
+  startHistory,
+} from './editHistory';
+
+const start = (config: ArConfig = editConfig) => startHistory<string | null>(config, null);
+const run = (history: EditHistory<string | null>, ...actions: EditAction<string | null>[]) =>
+  actions.reduce(editHistory, history);
+const change = (config: ArConfig, at = 0) => ({ type: 'change', config, at }) as const;
+const select = (selection: string | null) => ({ type: 'select', selection }) as const;
+const undo = { type: 'undo' } as const;
+const redo = { type: 'redo' } as const;
+
+const title = (text: string): ArConfig => ({ ...editConfig, title: text });
+const lp = (patch: Partial<Ar360Config['lp']>, from: Ar360Config = editConfig): Ar360Config => ({
+  ...from,
+  lp: { ...from.lp, ...patch },
+});
+
+const ambient = (type: 'snow' | 'petals', ...more: string[]): Ar360Config => ({
+  ...editConfig,
+  features: {
+    ...editConfig.features,
+    ambient: { type, colors: ['#FFFFFF', ...more], amount: 'few' },
+  },
+});
+
+describe('changePlace（続けて直した分をまとめる目印）', () => {
+  it('文字・数・色・選択肢を 1 つ直したら、その欄の場所', () => {
+    expect(changePlace(editConfig, title('星'))).toBe('title');
+    expect(changePlace(editConfig, lp({ align: 'left' }))).toBe('lp.align');
+    const blocks = editConfig.lp.blocks.map((b, i) =>
+      i === 0 ? { ...b, text: '星の森' } : b,
+    ) as Ar360Config['lp']['blocks'];
+    expect(changePlace(editConfig, lp({ blocks }))).toBe('lp.blocks.0.text');
+  });
+
+  it('箇条書きは、行を増やしても・どの行を直しても 1 つの欄', () => {
+    const list = (...items: string[]) =>
+      lp({ blocks: [{ type: 'list', items }, ...editConfig.lp.blocks] });
+    const place = 'lp.blocks.0.items';
+    expect(changePlace(list('一'), list('一', ''))).toBe(place);
+    expect(changePlace(list('一', ''), list('一', '二'))).toBe(place);
+    expect(changePlace(list('一', '二'), list('三', '二'))).toBe(place);
+  });
+
+  it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {
+    const place = 'objects.1 の置き方';
+    const moved = moveObject(editConfig, 1, 200, 2);
+    // ぐるり一周から動かすと全体が「個別に指定」になるが、動かしたのは 1 つ
+    expect(changePlace(editConfig, moved)).toBe(place);
+    expect(changePlace(moved, moveObject(moved, 1, 210, 2))).toBe(place);
+    expect(changePlace(moved, moveObject(moved, 1, 210, 3))).toBe(place);
+    expect(changePlace(moved, placeObjectAt(moved, 1, { x: 1, y: 2, z: 9 }))).toBe(place);
+    expect(changePlace(moved, transformObject(moved, 1, { scale: 2.5 }))).toBe(place);
+    const turned = transformObject(editConfig, 1, { rotation: { x: 0, y: 4, z: 0 } });
+    expect(changePlace(editConfig, turned)).toBe(place);
+    const more = transformObject(turned, 1, { rotation: { x: 0, y: 45, z: 0 } });
+    expect(changePlace(turned, more)).toBe(place);
+    expect(changePlace(moved, moveObject(moved, 0, 10, 2))).toBe('objects.0 の置き方');
+  });
+
+  it('画像トラッキング: 1 つの部品の位置・大きさ・傾きは、まとめて 1 つの欄', () => {
+    const place = 'parts.1 の置き方';
+    const now = itConfig.parts[1] as PartTransform;
+    const movePart = (to: Partial<PartTransform>) => transformPart(itConfig, 1, { ...now, ...to });
+    expect(changePlace(itConfig, movePart({ x: 0.7 }))).toBe(place);
+    expect(changePlace(itConfig, movePart({ y: 0.7, size: 1.9, tilt: 12 }))).toBe(place);
+  });
+
+  it('種類を選び直すと、色などが一緒に入れ替わっても、選んだ欄の場所', () => {
+    const gradient = { type: 'gradient', from: '#000000', to: '#FFFFFF' } as const;
+    const blurred = lp({ background: { type: 'blurredPanorama' } });
+    expect(changePlace(editConfig, lp({ background: gradient }))).toBe('lp.background.type');
+    expect(changePlace(lp({ background: gradient }), blurred)).toBe('lp.background.type');
+    expect(changePlace(editConfig, ambient('snow'))).toBe('features.ambient.type');
+    expect(changePlace(ambient('snow'), ambient('petals', '#FF0000'))).toBe(
+      'features.ambient.type',
+    );
+    const arc = setLayoutType(editConfig, 'arc');
+    const manual = setLayoutType(editConfig, 'manual');
+    expect(changePlace(editConfig, arc)).toBe('layout.type');
+    expect(changePlace(arc, setLayoutType(arc, 'front'))).toBe('layout.type');
+    expect(changePlace(editConfig, manual)).toBe('layout.type');
+    expect(changePlace(manual, setLayoutType(manual, 'front'))).toBe('layout.type');
+  });
+
+  it('ON/OFF・足す・消す・並べ替え・2 つ以上の欄が一度に変わる直し方は、まとめない（null）', () => {
+    const findGame = { ...editConfig.features, findGame: !editConfig.features.findGame };
+    expect(changePlace(editConfig, { ...editConfig, features: findGame })).toBeNull();
+    expect(changePlace(editConfig, addObject(editConfig, null))).toBeNull();
+    expect(changePlace(editConfig, removeObject(editConfig, 0))).toBeNull();
+    const headings = lp({
+      blocks: [
+        { type: 'text', text: '一' },
+        { type: 'text', text: '二' },
+        { type: 'button', text: '開始' },
+      ],
+    });
+    expect(changePlace(headings, moveBlock(headings, 0, 1))).toBeNull();
+    expect(changePlace(ambient('snow'), ambient('snow', '#FF0000'))).toBeNull();
+    expect(changePlace(ambient('snow'), editConfig)).toBeNull();
+    const image = (file?: string) => ({
+      ...itConfig,
+      parts: [{ ...itConfig.parts[0], type: 'card', file }],
+    });
+    const chosen = image('image-1.png') as typeof itConfig;
+    expect(changePlace(chosen, image('image-2.png') as typeof itConfig)).toBe('parts.0.file');
+    expect(changePlace(chosen, image() as typeof itConfig)).toBeNull();
+    // 種類の違う設定（編集の中では起きない）
+    expect(changePlace(itConfig, editConfig)).toBeNull();
+  });
+
+  it('何も変わっていなければ null', () => {
+    expect(changePlace(editConfig, structuredClone(editConfig))).toBeNull();
+  });
+});
+
+describe('editHistory', () => {
+  it('開いた直後は、戻すことも進めることもできない（しても何も変わらない）', () => {
+    const history = start();
+    expect(history.present).toEqual({ config: editConfig, selection: null });
+    expect(canUndo(history)).toBe(false);
+    expect(canRedo(history)).toBe(false);
+    expect(run(history, undo)).toBe(history);
+    expect(run(history, redo)).toBe(history);
+  });
+
+  it('1 回分ずつ戻る・進む', () => {
+    const history = run(start(), change(title('一'), 0), change(lp({ align: 'left' }), 0));
+    expect(canUndo(history)).toBe(true);
+    const once = run(history, undo);
+    expect(once.present.config).toEqual(title('一'));
+    expect(canUndo(once)).toBe(true);
+    expect(canRedo(once)).toBe(true);
+    const twice = run(once, undo);
+    expect(twice.present.config).toBe(editConfig);
+    expect(canUndo(twice)).toBe(false);
+    const again = run(twice, redo, redo);
+    expect(again.present.config).toEqual(lp({ align: 'left' }));
+    expect(canRedo(again)).toBe(false);
+  });
+
+  it('戻すと直す直前に選んでいたもの、やり直すと戻す直前に選んでいたものを選ぶ', () => {
+    const history = run(start(), select('2 つ目'), change(title('一')), select('背景'));
+    expect(history.present.selection).toBe('背景');
+    const undone = run(history, undo);
+    expect(undone.present.selection).toBe('2 つ目');
+    expect(run(undone, select('機能'), redo).present.selection).toBe('背景');
+  });
+
+  it('選ぶだけでは 1 回分に数えず、やり直せる分も消さない', () => {
+    expect(canUndo(run(start(), select('背景')))).toBe(false);
+    expect(canRedo(run(start(), change(title('一')), undo, select('背景')))).toBe(true);
+  });
+
+  it('同じ欄は、間がちょうど 1 秒までは 1 回分、それより長ければ別の 1 回分にする', () => {
+    const typed = run(start(), change(title('一'), 0), change(title('一二'), 1000));
+    expect(run(typed, undo).present.config).toBe(editConfig);
+    const paused = run(start(), change(title('一'), 0), change(title('一二'), 1001));
+    expect(run(paused, undo).present.config).toEqual(title('一'));
+    // 間は、最初ではなく 1 つ前に直した時刻から測る
+    const long = run(
+      start(),
+      change(title('一'), 0),
+      change(title('一二'), 900),
+      change(title('一二三'), 1800),
+    );
+    expect(run(long, undo).present.config).toBe(editConfig);
+  });
+
+  it('ぐるり一周のオブジェクトの X を続けて打っても（途中で「個別に指定」になる）、1 回で打つ前に戻る', () => {
+    const at = (x: number, from: Ar360Config) => placeObjectAt(from, 0, { x, y: 0, z: -6 });
+    const one = at(1, editConfig);
+    const history = run(start(), change(one, 0), change(at(12, one), 100));
+    expect(run(history, undo).present.config).toBe(editConfig);
+  });
+
+  it('続けて直しても、別の欄・まとめない直し方は別の 1 回分にする', () => {
+    const both = run(
+      start(),
+      change(title('一'), 0),
+      change({ ...title('一'), description: '説明' }, 10),
+    );
+    expect(run(both, undo).present.config).toEqual(title('一'));
+    const one = addObject(editConfig, null);
+    const added = run(start(), change(one, 0), change(addObject(one, null), 10));
+    expect(run(added, undo).present.config).toBe(one);
+  });
+
+  it('戻した・やり直した回数を数える（直した・選んだ・戻せる分が無いときは増えない）', () => {
+    const on = { ...editConfig, features: { ...editConfig.features, findGame: true } };
+    const changed = run(start(), undo, change(on, 0));
+    expect(changed.revision).toBe(0);
+    expect(run(changed, undo).revision).toBe(1);
+    expect(run(changed, undo, redo, redo).revision).toBe(2);
+    expect(run(changed, undo, change(on, 10)).revision).toBe(1);
+  });
+
+  it('ON/OFF は続けて切り替えても 1 つずつ戻る', () => {
+    const on = { ...editConfig, features: { ...editConfig.features, findGame: true } };
+    const history = run(start(), change(on, 0), change(structuredClone(editConfig), 10));
+    expect(run(history, undo).present.config).toBe(on);
+    expect(run(history, undo, undo).present.config).toBe(editConfig);
+  });
+
+  it('クリアのメッセージのチェックも、続けて切り替えて 1 つずつ戻る', () => {
+    const withCompletion = (completion: Ar360Config['features']['completion']): Ar360Config => ({
+      ...editConfig,
+      features: { ...editConfig.features, findGame: true, completion },
+    });
+    const none = withCompletion({ type: 'none' });
+    const message = withCompletion({ type: 'message', heading: 'クリア', text: '' });
+    const history = run(startHistory(none, null), change(message, 0), change(none, 10));
+    expect(run(history, undo).present.config).toBe(message);
+    expect(run(history, undo, undo).present.config).toBe(none);
+    // まとまりごと無かったとき
+    const unset = withCompletion(undefined);
+    expect(changePlace(unset, message)).toBeNull();
+    const longer = withCompletion({ type: 'message', heading: 'クリア！', text: '' });
+    expect(changePlace(message, longer)).toBe('features.completion.heading');
+  });
+
+  it('戻した直後に同じ欄を直しても、戻した所から新しい 1 回分にする。やり直せる分は消える', () => {
+    const history = run(
+      start(),
+      change(title('一'), 0),
+      change(title('二'), 5000),
+      undo,
+      change(title('三'), 5100),
+    );
+    expect(canRedo(history)).toBe(false);
+    expect(run(history, undo).present.config).toEqual(title('一'));
+  });
+
+  it('続けて直して元の値に戻ったら、何も起きない 1 回分を残さない', () => {
+    const history = run(start(), change(title('一'), 0), change(title(editConfig.title), 100));
+    expect(canUndo(history)).toBe(false);
+    // 続けて別の値を打っても、直す前に戻せる
+    const more = run(history, change(title('二'), 200));
+    expect(run(more, undo).present.config).toEqual(editConfig);
+  });
+
+  it('中身の同じ設定が来ても 1 回分に数えず、やり直せる分も消さない', () => {
+    const undone = run(start(), change(title('一'), 0), undo);
+    const same = structuredClone(editConfig);
+    const history = run(undone, change(same, 10));
+    expect(history.present.config).toBe(same);
+    expect(canUndo(history)).toBe(false);
+    expect(canRedo(history)).toBe(true);
+  });
+
+  it('新しい順に 100 回分まで戻せる', () => {
+    const edits = Array.from({ length: 101 }, (_, i) => change(title(`${i + 1}`), i * 5000));
+    const history = run(start(), ...edits);
+    const back = run(history, ...Array.from({ length: 100 }, () => undo));
+    expect(back.present.config).toEqual(title('1'));
+    expect(canUndo(back)).toBe(false);
+  });
+});
+
+describe('historyKey', () => {
+  const key = (name: string, options: KeyboardEventInit = {}) =>
+    historyKey(new KeyboardEvent('keydown', { key: name, ...options }));
+
+  it('元に戻す: Ctrl+Z / ⌘Z', () => {
+    expect(key('z', { ctrlKey: true })).toBe('undo');
+    expect(key('z', { metaKey: true })).toBe('undo');
+    // Caps Lock が ON
+    expect(key('Z', { ctrlKey: true })).toBe('undo');
+  });
+
+  it('やり直す: Ctrl+Shift+Z / ⌘⇧Z / Ctrl+Y', () => {
+    expect(key('Z', { ctrlKey: true, shiftKey: true })).toBe('redo');
+    expect(key('z', { metaKey: true, shiftKey: true })).toBe('redo');
+    expect(key('y', { ctrlKey: true })).toBe('redo');
+  });
+
+  it('ほかのキー・変換中のキーは null', () => {
+    expect(key('z')).toBeNull();
+    expect(key('y')).toBeNull();
+    expect(key('a', { ctrlKey: true })).toBeNull();
+    expect(key('z', { ctrlKey: true, altKey: true })).toBeNull();
+    expect(key('y', { metaKey: true })).toBeNull();
+    expect(key('y', { ctrlKey: true, metaKey: true })).toBeNull();
+    expect(key('y', { ctrlKey: true, shiftKey: true })).toBeNull();
+    expect(key('z', { ctrlKey: true, isComposing: true })).toBeNull();
+    expect(key('z', { ctrlKey: true, keyCode: 229 })).toBeNull();
+  });
+});

@@ -112,6 +112,25 @@ describe('NumberField の打ちかけの値', () => {
     expect(input).toHaveValue(-4);
   });
 
+  it('空にした後に親が値を戻したら（元に戻す）、その値を出す', () => {
+    const field = (value: number) => (
+      <NumberField label="Z" value={value} min={0} max={9} step={1} onChange={() => {}} />
+    );
+    const { rerender } = render(field(5));
+    const input = screen.getByLabelText('Z');
+    // 親が空（NaN）を受け取ってから、空にする前の 5 に戻す
+    fireEvent.change(input, { target: { value: '' } });
+    rerender(field(Number.NaN));
+    expect(input).toHaveValue(null);
+    rerender(field(5));
+    expect(input).toHaveValue(5);
+    // 親が空を捨てた（5 のまま）後に、別の値へ変える
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input).toHaveValue(null);
+    rerender(field(3));
+    expect(input).toHaveValue(3);
+  });
+
   it('親が値を変えたら（範囲で止めた）、その値を出す', () => {
     render(<Clamped />);
     const input = screen.getByLabelText('Z');

@@ -953,6 +953,25 @@ describe('SceneInspector', () => {
     expect(screen.getByLabelText('空の上')).toBeInTheDocument();
   });
 
+  it('360 度画像を待つ間に、元に戻すなどで背景が変わったら、変わった背景を出す', async () => {
+    const sky = { ...editConfig, background: DEFAULT_SKY };
+    const props = {
+      uploads: [] as UploadedImage[],
+      errors: [],
+      originalBackground: null,
+      selection: section('background'),
+      onChange: vi.fn(),
+      onUpload: vi.fn(),
+    };
+    const { rerender } = render(<SceneInspector config={sky} {...props} />);
+    await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
+    expect(screen.queryByLabelText('空の上')).toBeNull();
+    const before = { ...editConfig, background: { ...DEFAULT_SKY, stars: 5 } };
+    rerender(<SceneInspector config={before} {...props} />);
+    expect(screen.getByLabelText('背景')).toHaveValue('procedural');
+    expect(screen.getByLabelText('星の数（0〜800）')).toHaveValue(5);
+  });
+
   it('体験中の UI: 「出さない」に戻せる。各欄の理由は、まとめの理由として繰り返さない。機能のまとまりは出さない', async () => {
     render(<Harness start={section('ui')} />);
     expect(screen.queryByRole('group', { name: '機能' })).toBeNull();

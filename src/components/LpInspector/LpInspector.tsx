@@ -46,7 +46,10 @@ const backgrounds = (imageTracking: boolean) =>
 /** LP の編集画面の右の設定。選んだ部品の設定、何も選んでいなければ全体の見た目 */
 export function LpInspector({ config, uploads, errors, selected, onChange, onUpload }: Props) {
   // 画像の背景に切り替えたいが、使える画像がまだ無い（アップロードを待つ）
-  const [wantImageBackground, setWantImageBackground] = useState(false);
+  // 切り替えようとしたときの背景を覚え、元に戻すなどで背景が変わったら待つのをやめる
+  const [wantImageFor, setWantImageFor] = useState<Lp['background'] | null>(null);
+  if (wantImageFor !== null && wantImageFor !== config.lp.background) setWantImageFor(null);
+  const wantImageBackground = wantImageFor === config.lp.background;
   const errorsAt = (path: string) => errorsFor(errors, path);
   const { lp } = config;
   const setLp = (patch: Partial<Lp>) => onChange({ ...config, lp: { ...lp, ...patch } });
@@ -71,7 +74,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
   const background = lp.background;
   const setBackgroundType = (type: Lp['background']['type']) => {
     const next = switchLpBackground(config, type, uploads);
-    setWantImageBackground(next === null);
+    setWantImageFor(next === null ? background : null);
     if (next !== null) onChange(next);
   };
 
@@ -155,7 +158,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
           value={null}
           onUpload={onUpload}
           onChange={(file) => {
-            setWantImageBackground(false);
+            setWantImageFor(null);
             setLp({ background: { type: 'image', file, dim: 0.3 } });
           }}
         />
