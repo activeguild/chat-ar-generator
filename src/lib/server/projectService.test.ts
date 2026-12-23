@@ -164,6 +164,7 @@ describe('projectService', () => {
   it('例の書き出しに失敗したら、作りかけのプロジェクトを残さない', async () => {
     // output をファイルにして、書き出し先のフォルダを作れなくする
     await writeFile(join(root, 'output'), '');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(service.create('ourStory')).rejects.toThrow();
     expect(await service.list()).toEqual([]);
   });
@@ -265,6 +266,15 @@ describe('projectService', () => {
         id: from,
         reason: expect.stringContaining('image-1.png'),
       });
+      // 形は合うが、部品どうしの決まりに合わない設定（音の出る部品が無いのに音のボタンがある）
+      await patch(from, {
+        config: { ...itConfig, parts: [{ ...itConfig.parts[1], afterVideo: undefined }] },
+      });
+      expect(await service.copy(from)).toEqual(refused(400, SERVICE_MESSAGES.invalidSource));
+      expect(error).toHaveBeenLastCalledWith('cannot copy:', {
+        id: from,
+        reason: expect.stringContaining('ui.sound'),
+      });
       await writeFile(projectFile(from), '{');
       expect(await service.copy(from)).toEqual(refused(422, SERVICE_MESSAGES.unreadable));
       expect(await projects()).toEqual(before);
@@ -274,7 +284,10 @@ describe('projectService', () => {
       const from = await published();
       await rm(join(root, 'output'), { recursive: true });
       await writeFile(join(root, 'output'), '');
-      await expect(service.copy(from)).rejects.toThrow();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await expect(service.copy(from)).rejects.toThrow('.tmp');
+      // 片付けられなかったことは記録だけにし、作れなかった理由を隠さない
+      expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'ENOTDIR' }));
       expect(await readdir(join(root, 'data', 'projects'))).toEqual([from]);
     });
   });

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,6 +105,20 @@ describe('createProjectStore', () => {
     });
     await expect(failed).rejects.toThrow('書けません');
     expect(await readdir(join(root, 'data', 'projects'))).toEqual([]);
+  });
+
+  it('保存に失敗したときも、素材と書き出したページを残さずに投げる', async () => {
+    const store = createProjectStore(root);
+    const failed = store.create('api', async (empty) => {
+      await store.writeAsset(empty.id, 'image-1.png', Buffer.from('a'));
+      await mkdir(store.outputDir(empty.id), { recursive: true });
+      // 同じ名前のフォルダがあると project.json を書けない
+      await mkdir(join(root, 'data', 'projects', empty.id, 'project.json.tmp'));
+      return empty;
+    });
+    await expect(failed).rejects.toThrow('EISDIR');
+    expect(await readdir(join(root, 'data', 'projects'))).toEqual([]);
+    expect(await readdir(join(root, 'output'))).toEqual([]);
   });
 
   it('無いプロジェクト・不正な ID は null', async () => {

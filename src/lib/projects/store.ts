@@ -217,6 +217,12 @@ export function createProjectStore(root: string) {
   const projectDir = (id: string) => join(projectsDir, id);
   const projectFile = (id: string) => join(projectDir(id), 'project.json');
 
+  const outputDir = (id: string) => join(root, 'output', id);
+
+  /** 作りかけのフォルダを消す。消せなくても、呼び出し側は作れなかった元の理由を投げる */
+  const discard = (dir: string) =>
+    rm(dir, { recursive: true, force: true }).catch((error: unknown) => console.error(error));
+
   async function write(record: ProjectRecord): Promise<void> {
     await mkdir(projectDir(record.id), { recursive: true });
     // 書きかけのファイルを読まれないよう、別名で書いてから置き換える
@@ -283,16 +289,15 @@ export function createProjectStore(root: string) {
         typedTexts: [],
         versions: [],
       };
-      let filled: ProjectRecord;
       try {
-        filled = await prepare(record);
+        const filled = await prepare(record);
+        const prepared = { ...filled, versions: recordVersion(filled, now) };
+        await write(prepared);
+        return prepared;
       } catch (error) {
-        await rm(projectDir(record.id), { recursive: true, force: true });
+        await Promise.all([projectDir(record.id), outputDir(record.id)].map(discard));
         throw error;
       }
-      const prepared = { ...filled, versions: recordVersion(filled, now) };
-      await write(prepared);
-      return prepared;
     },
 
     async save(record: ProjectRecord): Promise<ProjectRecord> {
@@ -347,9 +352,7 @@ export function createProjectStore(root: string) {
       }
     },
 
-    outputDir(id: string): string {
-      return join(root, 'output', id);
-    },
+    outputDir,
   };
 }
 
