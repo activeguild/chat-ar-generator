@@ -22,7 +22,9 @@ beforeEach(() => {
   buttonTop = 306;
   buttonHeight = 48;
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    return this.id === 'go' ? rect(buttonTop, buttonTop + buttonHeight) : rect(slotBottom, slotBottom);
+    return this.id === 'go'
+      ? rect(buttonTop, buttonTop + buttonHeight)
+      : rect(slotBottom, slotBottom);
   });
   vi.stubGlobal(
     'ResizeObserver',

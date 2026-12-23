@@ -497,12 +497,19 @@ body.pano video {
     opacity: 1;
     filter: grayscale(0.6) brightness(0.75);
   }
-  /* Tab で選んだ部品・共有ボタンの案内を、残したボタンの下に隠さない */
+  /* Tab で選んだ部品・共有ボタンの案内を、残したボタンの下に隠さない。ボタンより前の部品に重なるのは
+     下の端のボタンだけ、後の部品に重なるのは上の端のボタンだけなので、その側だけを空ける
+     （両側を空けると、文字を大きくした低い画面で収まらず、かえって隠れる） */
   .lp-start-keep .lp-faq summary,
   .lp-start-keep .lp-share button,
   .lp-start-keep .intro .lp-share p {
-    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--lp-go-height) + 28px);
     scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--lp-go-height) + 28px);
+  }
+  .lp-start-keep #go ~ .lp-faq summary,
+  .lp-start-keep #go ~ .lp-share button,
+  .lp-start-keep .intro #go ~ .lp-share p {
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--lp-go-height) + 28px);
+    scroll-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
   }
 }
 /* 3D を準備できないときの案内。LP の背景が出ていないことがあるので、LP の配色を使わない（ar360-unsupported-device.md） */
