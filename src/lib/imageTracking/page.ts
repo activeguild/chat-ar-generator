@@ -46,6 +46,7 @@ const NESTED_SCRIPTS = [
   'lp-start-button.js',
   'open-on-phone.js',
   'shapes.js',
+  'start-trouble.js',
   'wake-lock.js',
 ];
 

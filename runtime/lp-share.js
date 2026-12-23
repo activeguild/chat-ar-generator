@@ -14,7 +14,8 @@ async function shareSheet(url) {
   }
 }
 
-async function copy(url) {
+/** URL をコピーできたら true */
+export async function copyUrl(url) {
   // HTTPS でないページには無い
   if (!navigator.clipboard) return false;
   try {
@@ -35,7 +36,7 @@ export function startLpShare() {
       const url = window.location.href;
       note.textContent = '';
       if (await shareSheet(url)) return;
-      note.textContent = (await copy(url))
+      note.textContent = (await copyUrl(url))
         ? 'URLをコピーしました'
         : `このURLを送ってください: ${url}`;
       // 画面の下の端のボタンを押したとき、案内がその下に隠れて無反応に見えないようにする
