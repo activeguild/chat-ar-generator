@@ -293,7 +293,7 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     });
   });
 
-  it('真ん中を消して最後に足したときも、並びの番号も設定も変わらない部品には残す', () => {
+  it('真ん中を消して最後に足したときも、設定の変わらない部品には残す', () => {
     const cherry = { heading: 'さくらんぼ', text: '' };
     const before = [
       heart({ info: apple }),
@@ -301,12 +301,12 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       heart({ x: 2, info: cherry }),
     ];
     expect(keepPartInfo(before, [heart(), heart({ x: 2 }), heart({ x: 3 })])).toEqual({
-      parts: [heart({ info: apple }), heart({ x: 2 }), heart({ x: 3 })],
-      notice: KEPT('りんご') + LOST('なし・さくらんぼ'),
+      parts: [heart({ info: apple }), heart({ x: 2, info: cherry }), heart({ x: 3 })],
+      notice: KEPT('りんご・さくらんぼ') + LOST('なし'),
     });
   });
 
-  it('書かれた説明から行き先の分かる部品は、並びのずれに数えない', () => {
+  it('足した部品・動かした部品に説明が書かれていても、変えていない部品には残す', () => {
     const before = [heart({ info: apple }), heart({ x: 1, info: pear })];
     const cherry = { heading: 'さくらんぼ', text: '' };
     for (const first of [cherry, null]) {
@@ -318,11 +318,9 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       expect(parts.slice(1)).toEqual([heart({ info: apple }), heart({ x: 1.2, info: pear })]);
       expect(notice).toBe(KEPT('りんご'));
     }
-    // 隣の場所までずらし、片方にだけ書いたとき、もう片方は残りの 1 つ
-    expect(keepPartInfo(before, [heart({ x: 1, info: apple }), heart({ x: 2 })]).parts).toEqual([
-      heart({ x: 1, info: apple }),
-      heart({ x: 2, info: pear }),
-    ]);
+    // 隣の場所までずらし、片方にだけ書いたとき、もう片方の説明を知らせる
+    const next = [heart({ x: 1, info: apple }), heart({ x: 2 })];
+    expect(keepPartInfo(before, next)).toEqual({ parts: next, notice: LOST('なし') });
   });
 
   it('ほかの部品の説明を写しても、元の部品・動かした部品の説明を取り違えない', () => {
@@ -355,6 +353,28 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
       parts: [heart({ info: apple }), heart({ x: 1, info: apple })],
       notice: KEPT('りんご'),
     });
+  });
+
+  it('1 つを直して 1 つを足しても・消しても、ほかの変えていない部品には残す', () => {
+    const cherry = { heading: 'さくらんぼ', text: '' };
+    const before = [
+      heart({ info: apple }),
+      heart({ x: 1, info: pear }),
+      heart({ x: 2, info: cherry }),
+    ];
+    const recolored = heart({ color: '#0000FF' });
+    const added = heart({ x: 3 });
+    expect(keepPartInfo(before, [recolored, heart({ x: 1 }), heart({ x: 2 }), added])).toEqual({
+      parts: [recolored, before[1], before[2], added],
+      notice: KEPT('なし・さくらんぼ') + LOST('りんご'),
+    });
+    // 説明の無い部品を消し、先頭に足した
+    expect(
+      keepPartInfo([heart({ info: apple }), heart({ x: 1 })], [heart({ x: -3 }), heart()]).parts,
+    ).toEqual([heart({ x: -3 }), heart({ info: apple })]);
+    // 消した部品の説明を、足した部品へ付けない
+    const next = [heart({ x: -1 }), heart({ x: 1.3, info: pear })];
+    expect(keepPartInfo(before.slice(0, 2), next)).toEqual({ parts: next, notice: LOST('りんご') });
   });
 
   it('2 つの説明が外れ、新しい説明が 1 つだけ書かれたときは、どちらも知らせる', () => {

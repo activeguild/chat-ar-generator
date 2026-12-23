@@ -33,9 +33,22 @@ const ownersOf = ({ info, ...part }: Explained, before: Explained[]) =>
 /** 場所と説明のほかの設定 */
 const lookOf = (part: Explained) => settingsOf({ ...part, x: 0, y: 0, z: 0 });
 
-/** 組にした部品のうち、並びの番号が前と後でずれたもの */
-const shifted = (olds: Explained[], news: Explained[], pairs: Map<Explained, Explained>) =>
-  olds.filter((old, i) => pairs.has(old) && pairs.get(old) !== news[i]);
+/**
+ * 見た目が同じ部品を、並びはそのままで、まとめて同じだけずらした形か。前の場所の 1 つに別の部品が来ても
+ * 設定は一致するので、「端を消して反対の端に足した」のと見分けられない
+ */
+function movedTogether(olds: Explained[], news: Explained[]): boolean {
+  const gaps = olds.map((old, i) => {
+    const to = news[i] ?? old;
+    return [to.x - old.x, to.y - old.y, to.z - old.z];
+  });
+  const [first = []] = gaps;
+  return (
+    olds.length === news.length &&
+    first.some((gap) => gap !== 0) &&
+    gaps.every((gap) => gap.every((value, axis) => Math.abs(value - (first[axis] ?? 0)) < 1e-6))
+  );
+}
 
 /**
  * 前の部品と、確かに同じだと言える後の部品の組。中身のほかも変わっていないか、中身の同じ部品のうち
@@ -51,42 +64,26 @@ function surePairs(before: Explained[], after: Explained[]): Map<Explained, Expl
     changed = changed.filter((part) => part !== a);
     rest = rest.filter((part) => part !== b);
   };
-  const pairUnchanged = (isSure: (a: Explained, owners: Explained[]) => boolean) => {
-    for (const a of changed) {
-      const b = rest.find(
-        (part) => settingsOf(part) === settingsOf(a) && isSure(a, ownersOf(part, before)),
-      );
-      if (b) pair(a, b);
-    }
-  };
-  // 説明のある部品の所に、ほかの部品の説明が書かれていたら、持ち主が動いてきたのかもしれないので後に回す
-  pairUnchanged((a, owners) => !a.info || owners.length === 0 || owners.includes(a));
-  for (const a of changed) {
-    const [b, ...others] = rest.filter((part) => ownersOf(part, before).includes(a));
-    if (b && others.length === 0 && ownersOf(b, before).length === 1) pair(a, b);
+  for (const a of before) {
+    const sameLook = (part: Explained) => lookOf(part) === lookOf(a);
+    const news = after.filter(sameLook);
+    // 数が変わったか説明が書かれているなら、足した・直した部品が混ざっているので、ずらしたとはみなさない
+    const onlyMoved =
+      alike(before, a).length === alike(after, a).length &&
+      news.every((part) => part.info === undefined);
+    if (onlyMoved && movedTogether(before.filter(sameLook), news)) continue;
+    const b = rest.find((part) => settingsOf(part) === settingsOf(a));
+    if (b) pair(a, b);
   }
-  // 持ち主がほかにいれば、写しただけ
-  pairUnchanged((_, owners) => owners.every((owner) => pairs.has(owner)));
-  // 場所のほかが同じ部品が、動いたうえに並びもずれていたら、隣の場所までまとめてずらしたのかもしれない。
-  // 変わっていないように見える部品も、どれのことか決められない。説明の書かれた部品は、行き先が決まっている
-  for (const a of changed) {
-    const isOpen = (part: Explained) => lookOf(part) === lookOf(a) && part.info === undefined;
-    const olds = before.filter(
-      (part) => lookOf(part) === lookOf(a) && pairs.get(part)?.info === undefined,
-    );
-    if (!rest.some(isOpen)) continue;
-    for (const old of shifted(olds, after.filter(isOpen), pairs)) pairs.delete(old);
-  }
-  const paired = new Set(pairs.values());
-  changed = before.filter((part) => !pairs.has(part));
-  rest = after.filter((part) => !paired.has(part));
   for (const a of changed) {
     const [b, ...others] = alike(rest, a);
     if (!b || others.length > 0 || alike(changed, a).length > 1) continue;
-    if (shifted(alike(before, a), alike(after, a), pairs).length > 0) continue;
+    // 並びがずれていたら、隣の場所までまとめてずらしたのかもしれない
+    const news = alike(after, a);
+    const steady = alike(before, a).every((old, i) => old === a || pairs.get(old) === news[i]);
     // 形は同じ物がいくつも使われるので、場所も色も違えば、消して別の物を足したとみなす
     const related = a.type !== 'shape' || placeOf(a) === placeOf(b) || colorOf(a) === colorOf(b);
-    if (related) pair(a, b);
+    if (steady && related) pair(a, b);
   }
   return pairs;
 }
@@ -115,15 +112,22 @@ function lostInfos(
   }
   const taken = new Set(pairs.values());
   const rest = after.filter((part) => !taken.has(part));
-  const missing = explained.filter(({ part, info }) => !pairs.has(part) && !take(info));
+  const isOpen = (to: Explained) => to.info === undefined;
+  // ほかの部品の説明を写しただけのものは、書き直しではない
+  const isCopied = (to: Explained) => ownersOf(to, before).length > 0;
+  const missing = explained.filter(({ part, info }) => {
+    const to = pairs.get(part);
+    if (!to) return !take(info);
+    // ほかの部品の説明が書かれ、行き先の無い部品もあれば、その部品のほうへ動いたのかもしれない
+    const own = to.info === undefined || (to.info && sameInfo(to.info, info));
+    return !own && isCopied(to) && alike(rest, part).some(isOpen);
+  });
   const missingParts = missing.map(({ part }) => part);
   return missing
     .filter(({ part }) => {
       const same = alike(rest, part);
-      // ほかの部品の説明を写しただけのものは、書き直しではない
-      const isRewritten = (to: Explained) =>
-        to.info !== undefined && ownersOf(to, before).length === 0;
-      return same.length < alike(missingParts, part).length || !same.every(isRewritten);
+      const rewritten = same.filter((to) => !isOpen(to) && !isCopied(to));
+      return same.some(isOpen) || rewritten.length < alike(missingParts, part).length;
     })
     .map(({ info }) => info);
 }
