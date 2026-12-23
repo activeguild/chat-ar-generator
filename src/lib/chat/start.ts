@@ -136,6 +136,9 @@ export function missedStart(record: Published, input: TurnInput, begun: boolean)
   return source.config === null && ideaOf(source.timeline) === null ? null : startTexts(source);
 }
 
+/** Claude が依頼を断ったときに会話に出す文 */
+export const REFUSAL_MESSAGE = 'この依頼には応えられませんでした。内容を変えて送ってください';
+
 /**
  * 例・前に作った AR・書いた文から始めたことが Claude に伝わったと言えるか（どちらでもなければ、伝えることが無いので true）。
  * Claude Code は未ログインなどの失敗でも会話の ID を返すので、ID ではなく、Claude が一度でも答えたか・書き出したかで見る
@@ -149,6 +152,9 @@ export function heardStart({
     return true;
   }
   if (timeline.some((item) => item.kind === 'assistant' || item.kind === 'question')) return true;
+  // 断ったのも、書いた文を読んだ返答。次の送信にまた付けると、同じ理由で断られ続ける
+  if (fromIdea && timeline.some((t) => t.kind === 'error' && t.text === REFUSAL_MESSAGE))
+    return true;
   // 文を出さずに書き出しだけをした回もある。最初の書き出し（1。書いた文から始めたときは無い）と、手の編集・前の内容に戻した分より版が進んでいれば、Claude が書き出している
   const edits = timeline.filter((item) => item.kind === 'user' && isEditBubble(item.text));
   return publishedVersion > (fromIdea ? 0 : 1) + edits.length;

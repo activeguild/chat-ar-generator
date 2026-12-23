@@ -144,7 +144,7 @@ describe('ProjectList', () => {
       render(<ProjectList />);
       const other = screen.getByRole('button', { name: '新しい AR を作る' });
       expect(submit().compareDocumentPosition(other)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-      expect(other).toHaveClass('secondary');
+      expect(other).toHaveClass('outline');
       await userEvent.type(box(), '夏祭り');
       await userEvent.click(submit());
       expect(vi.mocked(createProject).mock.calls).toEqual([[{ idea: '夏祭り' }]]);

@@ -26,7 +26,7 @@ import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { setConfig } from './setConfig';
-import { isStartMessage, missedStart, startTexts } from './start';
+import { isStartMessage, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
 import {
   ASK_USER,
   BAD_QUESTION,
@@ -47,7 +47,7 @@ export const MESSAGES = {
     'Claude API の認証情報が設定されていません。`ant auth login` を実行するか `.env.local` に `ANTHROPIC_API_KEY` を設定してください',
   failed: 'Claude からの返答を受け取れませんでした。もう一度送ってください',
   config: 'AR の設定を作れませんでした。もう一度送ってください',
-  refusal: 'この依頼には応えられませんでした。内容を変えて送ってください',
+  refusal: REFUSAL_MESSAGE,
 } as const;
 
 export type TurnInput =

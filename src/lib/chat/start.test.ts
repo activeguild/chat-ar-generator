@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
 import { exampleConfig } from '../ar360/examples';
+import { MESSAGES } from './agent';
 import { editBubble, restoreBubble } from './edit';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import {
@@ -295,6 +296,8 @@ describe('作りたいものを書いて始めたときの文', () => {
     expect(heardStart({ ...record, timeline: [...timeline, error] })).toBe(false);
     const said = { kind: 'assistant', text: 'はい' } as const;
     expect(heardStart({ ...record, timeline: [...timeline, said] })).toBe(true);
+    const refused = { kind: 'error', text: MESSAGES.refusal } as const;
+    expect(heardStart({ ...record, timeline: [...timeline, refused] })).toBe(true);
     // 作ったときには書き出していないので、版が 1 なら Claude が書き出している
     expect(heardStart({ publishedVersion: 1, timeline })).toBe(true);
   });

@@ -68,7 +68,7 @@ export function ProjectList() {
         creating={from === 'idea'}
         onSubmit={(idea) => void create({ idea })}
       />
-      <Button variant="secondary" onClick={() => void create()} disabled={creating}>
+      <Button variant="outline" onClick={() => void create()} disabled={creating}>
         {from === 'other' ? '作成中…' : '新しい AR を作る'}
       </Button>
       {error !== null && (

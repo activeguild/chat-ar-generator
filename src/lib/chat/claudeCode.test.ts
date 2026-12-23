@@ -398,6 +398,23 @@ describe('runClaudeCodeTurn', () => {
     expect(calls[1]?.prompt).toBe(`${IDEA_START}\n\n夏祭り\n\n色は青で`);
   });
 
+  it('書いた文が断られたら、次の送信に書いた文を付けない', async () => {
+    const refusal = text('');
+    const refusing = fakeSdk(() =>
+      reply(
+        init,
+        { ...refusal, message: { ...refusal.message, content: [], stop_reason: 'refusal' } },
+        success,
+      ),
+    );
+    const { sdk, calls } = fakeSdk(() => reply(init, text('はい'), success));
+    const started = project({ timeline: [{ kind: 'user', text: ideaBubble('だめな依頼') }] });
+    const refused = await runClaudeCodeTurn(started, { kind: 'start' }, deps(refusing.sdk));
+    expect(refused.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.refusal });
+    await runClaudeCodeTurn(refused, { kind: 'text', text: '花火の AR' }, deps(sdk));
+    expect(calls[0]?.prompt).toBe('花火の AR');
+  });
+
   it('会話を始め、組み込みの道具と設定ファイルを使わせずに Claude Code を呼ぶ', async () => {
     const { sdk, calls } = fakeSdk(() => reply(init, text('はじめまして'), text(' '), success));
     const original = project();
