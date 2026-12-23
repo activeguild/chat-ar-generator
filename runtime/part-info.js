@@ -245,7 +245,12 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
       if (button) return { part: null, button: button.hit, plain: false };
       const explained = front.find(({ part }) => part.spec.info);
       if (explained) return { part: explained.part, button: null, plain: false };
-      return { part: null, button: solid.find(isPressed)?.hit ?? null, plain: true };
+      // 後ろのボタンは、いちばん手前の押せる板のものだけ（板のボタンでない所は、その後ろへ通さない）
+      const board = solid.find(({ hit }) => hit.object.userData.buttons)?.hit;
+      const behind = solid.find(
+        (item) => isPressed(item) && item.hit.distance - board.distance <= SAME_PLANE,
+      );
+      return { part: null, button: behind?.hit ?? null, plain: true };
     },
     /** 毎フレーム（描く前）に呼ぶ。time は秒 */
     update(time) {

@@ -248,14 +248,26 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
           isButton: (hit: Hit) => buttons.includes(hit),
         }).button;
       const ground = { object: star.mesh, distance: 1 };
-      const button = { object: star.mesh, distance: 1 + 1e-9 };
-      const far = { object: star.mesh, distance: 2 };
+      const boardOf = (buttons: object[]) => {
+        const mesh = new THREE.Mesh();
+        mesh.userData = { buttons };
+        star.part.place.holder.add(mesh);
+        return mesh;
+      };
+      const button = { object: boardOf([{}]), distance: 1 + 1e-9 };
+      const far = { object: boardOf([{}]), distance: 2 };
       const clear = { object: corner.mesh, distance: 0.5, uv: { x: 0, y: 0 } };
       expect(press([ground, button], [button])).toBe(button);
       // 手前に説明の無い物があっても、閉じているときは後ろのボタンを押せる（いままでどおり）
       expect(press([ground, far], [far])).toBe(far);
       expect(press([clear, far], [clear, far])).toBe(far);
       expect(press([clear], [clear])).toBeNull();
+      // 手前の板（解説カードなど）のボタンでない所を押したときは、その後ろのボタンに届かない
+      const board = boardOf([]);
+      expect(press([ground, { object: board, distance: 1.5 }, far], [far])).toBeNull();
+      expect(press([{ object: board, distance: 1 }, button], [button])).toBe(button);
+      const near = { object: button.object, distance: 1.5 };
+      expect(press([ground, { object: board, distance: 1.5 }, near], [near])).toBe(near);
       // 説明のある物が手前なら、後ろのボタンは押さない
       expect(press([{ object: apple.mesh, distance: 1 }, far], [far])).toBeNull();
       expect(press([], [])).toBeNull();

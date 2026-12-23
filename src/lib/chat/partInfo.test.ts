@@ -277,6 +277,30 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     });
   });
 
+  it('1 つを足して 1 つを動かしても、見た目の違う、変えていない部品には残す', () => {
+    const cherry = { heading: 'さくらんぼ', text: '' };
+    const blue = heart({ x: 1, color: '#0000FF' });
+    const before = [
+      heart({ info: apple }),
+      { ...blue, info: pear } as ImageTrackingPart,
+      heart({ x: 2, color: '#00FF00', info: cherry }),
+    ];
+    const yellow = heart({ x: -1, color: '#FFFF00' });
+    const moved = heart({ x: 2.2, color: '#00FF00' });
+    expect(keepPartInfo(before, [yellow, heart(), blue, moved])).toEqual({
+      parts: [yellow, before[0], before[1], moved],
+      notice: KEPT('りんご・なし') + LOST('さくらんぼ'),
+    });
+  });
+
+  it('ずらしたうえに大きさも変えた部品には、並びがずれていれば付けない', () => {
+    const next = [heart({ x: 1 }), heart({ x: 2, size: 1 })];
+    expect(keepPartInfo([heart({ info: apple }), heart({ x: 1, info: pear })], next)).toEqual({
+      parts: [heart({ x: 1, info: pear }), heart({ x: 2, size: 1 })],
+      notice: KEPT('なし') + LOST('りんご'),
+    });
+  });
+
   it('決められない部品が残っているときに、色の違う部品の説明を代わりに付けない', () => {
     const cherry = { heading: 'さくらんぼ', text: '' };
     const blue = heart({ x: 5, color: '#0000FF', info: cherry });

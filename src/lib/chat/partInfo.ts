@@ -23,6 +23,13 @@ const colorOf = (part: Explained) => (part.type === 'image' ? '' : part.color.to
 const settingsOf = ({ delay = 0, afterVideo = false, ...part }: Explained) =>
   stableJson({ ...part, delay, afterVideo, color: colorOf(part as Explained), info: null });
 
+/** 場所と説明のほかの設定 */
+const lookOf = (part: Explained) => settingsOf({ ...part, x: 0, y: 0, z: 0 });
+
+/** 組にした部品の並びの番号が、前と後でずれているか */
+const shifted = (olds: Explained[], news: Explained[], pairs: Map<Explained, Explained>) =>
+  olds.some((old, i) => pairs.has(old) && pairs.get(old) !== news[i]);
+
 /**
  * 前の部品と、確かに同じだと言える後の部品の組。中身のほかも変わっていないか、中身の同じ部品のうち
  * 変わったものが 1 つだけのときに限る。部品には ID が無く、2 つ以上が変わると、入れ替えたのか直したのかを
@@ -43,17 +50,22 @@ function surePairs(before: Explained[], after: Explained[]): Map<Explained, Expl
   }
   const alike = (list: Explained[], part: Explained) =>
     list.filter((other) => sameContent(other, part));
+  // 場所のほかが同じ部品が、動いたうえに並びもずれていたら、隣の場所までまとめてずらしたのかもしれない。
+  // 変わっていないように見える部品も、どれのことか決められない
+  for (const a of changed) {
+    const sameLook = (part: Explained) => lookOf(part) === lookOf(a);
+    const olds = before.filter(sameLook);
+    if (rest.some(sameLook) && shifted(olds, after.filter(sameLook), pairs)) {
+      for (const old of olds) pairs.delete(old);
+    }
+  }
+  const paired = new Set(pairs.values());
+  changed = before.filter((part) => !pairs.has(part));
+  rest = after.filter((part) => !paired.has(part));
   for (const a of changed) {
     const [b, ...others] = alike(rest, a);
-    if (!b) continue;
-    // 並びがずれていたら、隣の場所までまとめてずらしたのかもしれない。変わっていないように見える物も決められない
-    const olds = alike(before, a);
-    const news = alike(after, a);
-    if (olds.some((old, i) => pairs.has(old) && pairs.get(old) !== news[i])) {
-      for (const old of olds) pairs.delete(old);
-      continue;
-    }
-    if (others.length > 0 || alike(changed, a).length > 1) continue;
+    if (!b || others.length > 0 || alike(changed, a).length > 1) continue;
+    if (shifted(alike(before, a), alike(after, a), pairs)) continue;
     // 形は同じ物がいくつも使われるので、場所も色も違えば、消して別の物を足したとみなす
     const related = a.type !== 'shape' || placeOf(a) === placeOf(b) || colorOf(a) === colorOf(b);
     if (related) pair(a, b);
