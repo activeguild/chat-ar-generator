@@ -1515,6 +1515,8 @@ export function startAr360(THREE, config) {
     if (!o.label) return;
     o.label.position.y = o.labelY;
     o.holder.add(o.label);
+    // 次のフレームを待たずに押されても、いまの場所で当てる（足したばかりの物の行列は、原点＝カメラの所のまま）
+    o.label.updateWorldMatrix(true, false);
   }
   function showCount() {
     const count = $('count');
