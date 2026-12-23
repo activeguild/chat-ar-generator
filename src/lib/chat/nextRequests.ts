@@ -45,6 +45,10 @@ const FIND_GAME = {
   label: '見つけるゲームにする',
   text: '置いた物を見つけて遊べるゲームにしてください。',
 };
+const PICK_UP = {
+  label: '物を手に取って見られるようにする',
+  text: '物を押すと、目の前で回しながら見られるようにしてください。',
+};
 const COMPLETION = {
   label: 'クリアのメッセージを出す',
   text: '全部見つけたときに、メッセージを出したいです。伝えたいことは、',
@@ -80,13 +84,14 @@ const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
 function ar360Rules(config: Ar360Config): Rule[] {
   const { lp, ui, features, objects } = config;
   const photo = showsPhoto(ui.photo);
-  const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames } = features;
+  const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames, pickUp } = features;
   const decoys = objects.some((o) => o.decoy);
   return [
     [lacksBlock(lp, 'logo'), LOGO],
     [!photo, PHOTO],
     [photo && !ui.photoCaption, PHOTO_CAPTION],
     [!findGame, FIND_GAME],
+    [!findGame && !pickUp, PICK_UP],
     [findGame && completion?.type !== 'message', COMPLETION],
     [findGame && !decoys && !findOrder, DECOY],
     [findGame && !decoys && !findOrder && objects.length > 1, FIND_ORDER],

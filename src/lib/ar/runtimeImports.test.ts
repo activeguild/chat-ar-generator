@@ -46,6 +46,7 @@ describe('ランタイムが読むファイル', () => {
         'lp-start-button.js',
         'open-on-phone.js',
         'frame-pace.js',
+        'pick-up.js',
       ]),
     );
     // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）

@@ -17,6 +17,7 @@ const FILES: Record<string, string[]> = {
   'wake-lock.js': ['runtime', 'wake-lock.js'],
   'tap-burst.js': ['runtime', 'tap-burst.js'],
   'photo-timer.js': ['runtime', 'photo-timer.js'],
+  'pick-up.js': ['runtime', 'pick-up.js'],
   'frame-pace.js': ['runtime', 'frame-pace.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'lp-share.js': ['runtime', 'lp-share.js'],
