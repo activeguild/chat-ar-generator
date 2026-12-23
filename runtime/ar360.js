@@ -133,18 +133,30 @@ export function entrancePose(style, seconds, { height, distance, size }) {
   return { scale: 1, y: top * DROP_HOP * 4 * hop * (1 - hop), turn: 0 };
 }
 
+// 揺れて上下する幅（m）。並べ方の間隔とラベルの位置を、この幅で決めている
+const MOTION_RISE = 0.15;
+
 /**
  * 登場し終えた物の揺れ方（docs/specs/ar360-object-motion.md）。置いた高さとの差（m）・見る人から見た傾き（ラジアン）・
- * 大きさの倍率を返す。上下はどの揺れ方も 0.15 m まで（並べ方の間隔とラベルの位置を、この幅で決めている）。
- * phase は、隣の物と動きをそろえないためのずれ
+ * 大きさの倍率を返す。phase は、隣の物と動きをそろえないためのずれ
  */
 export function restingPose(motion, seconds, phase) {
   const pose = { y: 0, tilt: 0, scale: 1 };
-  if (motion === 'float') pose.y = Math.sin(seconds * 1.2 + phase) * 0.15;
-  else if (motion === 'bounce') pose.y = Math.abs(Math.sin(seconds * 3 + phase)) * 0.3 - 0.15;
+  if (motion === 'float') pose.y = Math.sin(seconds * 1.2 + phase) * MOTION_RISE;
+  else if (motion === 'bounce')
+    pose.y = (Math.abs(Math.sin(seconds * 3 + phase)) * 2 - 1) * MOTION_RISE;
   else if (motion === 'sway') pose.tilt = Math.sin(seconds * 2.5 + phase) * 15 * DEG;
   else if (motion === 'pulse') pose.scale = 1 + Math.sin(seconds * Math.PI + phase) * 0.1;
   return pose;
+}
+
+/** 画面の中央から、点 a と点 b を結ぶ通り道までの、いちばん短い離れ具合 */
+export function offTravel(a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const at = length === 0 ? 0 : Math.min(1, Math.max(0, -(a.x * dx + a.y * dy) / length));
+  return Math.hypot(a.x + dx * at, a.y + dy * at);
 }
 
 // 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
@@ -881,6 +893,8 @@ export function startAr360(THREE, config) {
         phase: i * 0.8,
         // この項目より前に作った設定には無い
         motion: reduceMotion ? 'still' : (spec.motion ?? 'float'),
+        motionT: 0, // 揺れの時刻。押した物を止めている間は進めない
+        lift: 0,
         turn: body.quaternion.clone(),
         rotates: spec.spin !== false,
         // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
@@ -1642,6 +1656,7 @@ export function startAr360(THREE, config) {
       o.found = false;
       o.missed = false;
       o.missT = null;
+      o.motionT = 0;
       o.body.position.set(0, 0, 0);
       setLabel(o, o.labelText);
       o.mat.emissiveIntensity = restEmissive(o.halo !== null);
@@ -1981,6 +1996,20 @@ export function startAr360(THREE, config) {
   let gazeTarget = null;
   let gazeT = 0;
   const v = new THREE.Vector3();
+  const high = new THREE.Vector3();
+  /** 照準から物までの離れ具合。弾む物は速く、見つめる間に照準から出入りするので、上下の通り道のどこを見つめてもよいことにする */
+  function gazeOffset(o) {
+    const travel = o.motion === 'bounce' ? MOTION_RISE : 0;
+    v.setFromMatrixPosition(o.mesh.matrixWorld);
+    if (travel > 0) v.y += -o.lift - travel;
+    high.copy(v);
+    high.y += travel * 2;
+    for (const point of [v, high]) {
+      point.project(camera);
+      point.x *= camera.aspect;
+    }
+    return offTravel(v, high);
+  }
   function updateGaze(dt) {
     let best = null;
     let bd = 0.22;
@@ -1989,7 +2018,7 @@ export function startAr360(THREE, config) {
       if (o.orbitSpeed || !o.holder.visible) continue;
       v.setFromMatrixPosition(o.mesh.matrixWorld).project(camera);
       if (v.z >= 1) continue;
-      const d = Math.hypot(v.x * camera.aspect, v.y);
+      const d = gazeOffset(o);
       if (d < bd) {
         bd = d;
         best = o;
@@ -2136,7 +2165,11 @@ export function startAr360(THREE, config) {
       if (o.orbitSpeed) orbitItem(o, t);
       if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);
       o.spin *= 0.94;
-      const pose = restingPose(o.motion, t, o.phase);
+      // 押した物は、弾み・首振りが終わるまで揺れを止める（弾む物は速く、続けて押した 2 回目が、よけた隙に奥の物に当たる）
+      const pressed = tapOnly && down !== null && items[down.aimed] === o;
+      if (o.missT === null && o.bounce === 0 && !pressed) o.motionT += dt;
+      const pose = restingPose(o.motion, o.motionT, o.phase);
+      o.lift = pose.y;
       o.holder.position.y = o.baseY + o.enterY + pose.y;
       o.body.scale.setScalar(o.size * pose.scale);
       // 向き（rotation）を付けた物も、見る人から見て左右に傾ける
