@@ -73,6 +73,8 @@ pnpm dev:https
 
 どの AR も、体験が始まるとスマホの画面が自動で暗くならず、ロックもされない（設定は無く、いつも働く。HTTPS のページで、Android の Chrome 84 / iOS の Safari 18.4 以降。電池の残りが少ないときは端末の判断が優先される）。
 
+360 度の AR は、描くのが間に合わないスマホでだけ、3D の画面の細かさを自動で下げて、見回しの動きをなめらかに保つ（文字・ボタンと撮った写真の細かさは変わらない。`docs/specs/ar360-smooth-on-slow-device.md`）。
+
 360 度の AR は、3D を表示できない端末・ブラウザで開くと、開始画面のボタンの下に理由と「別のブラウザ・端末で開いてください」の案内が出る。
 
 #### 360 度 AR
@@ -125,7 +127,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・wake-lock.js・lp-share.js・open-on-phone.js・tap-burst.js・photo-timer.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・shapes.js・wake-lock.js・lp-share.js・open-on-phone.js・tap-burst.js・photo-timer.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（いまは雛形）
