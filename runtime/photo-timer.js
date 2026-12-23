@@ -13,16 +13,46 @@ const HOLD = 600;
 /**
  * row = プレビューのボタンの列。返す関数を、プレビューを開いたときに呼ぶ。
  * タイマーでは操作の途中に開くので、指の下に出た「閉じる」で写真を失わないようにする。クリックの時刻で見分けると、
- * 遅く離した指・読み上げソフトの操作を取り違えるので、列ごと inert にして押し始めから受け付けない
+ * 遅く離した指・読み上げソフトの操作を取り違えるので、列ごと inert にして受け付けない。
+ * スマホのクリックは離した所にあるボタンに届くので、触れている間は戻さず、離してから数え直す
  */
 export function bindPhotoButtons(row, onReady) {
-  row.addEventListener('keydown', ignoreHeldEnter);
-  return () => {
-    row.inert = true;
-    setTimeout(() => {
+  const touching = new Set();
+  let timer = 0;
+
+  function wait() {
+    clearTimeout(timer);
+    if (touching.size > 0) return;
+    timer = setTimeout(() => {
       row.inert = false;
       onReady();
     }, HOLD);
+  }
+
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）
+      if (e.isPrimary) touching.clear();
+      touching.add(e.pointerId);
+      if (row.inert) wait();
+    },
+    true,
+  );
+  for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(
+      type,
+      (e) => {
+        touching.delete(e.pointerId);
+        if (row.inert) wait();
+      },
+      true,
+    );
+  }
+  row.addEventListener('keydown', ignoreHeldEnter);
+  return () => {
+    row.inert = true;
+    wait();
   };
 }
 

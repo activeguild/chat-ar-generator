@@ -1111,8 +1111,8 @@ export function startAr360(THREE, config) {
       if (e.key !== 'Escape' || photoView.hidden) return;
       // 同じ Esc で裏のクリアのメッセージまで閉じないよう、処理したことを残す（R27）
       e.preventDefault();
-      // 開いた直後の Esc は、タイマーを止める・メッセージを閉じるつもりで押したもの
-      if (!photoRow.inert) closePhoto();
+      // 開いた直後の Esc と、そのまま押し続けた分は、タイマーを止める・メッセージを閉じるつもりで押したもの
+      if (!photoRow.inert && !e.repeat) closePhoto();
     });
   }
 

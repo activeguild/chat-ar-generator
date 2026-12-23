@@ -194,6 +194,59 @@ describe('bindPhotoButtons（写真のプレビューが開いた直後の操作
     expect(ready).toHaveBeenCalledTimes(1);
   });
 
+  function pointer(type: string, pointerId = 1, isPrimary = true) {
+    const event = Object.assign(new Event(type, { bubbles: true }), { pointerId, isPrimary });
+    document.body.dispatchEvent(event);
+  }
+
+  it.each(['pointerup', 'pointercancel'])(
+    '触れている間は戻さず、離してから 0.6 秒で戻す（%s。スマホのクリックは離した所に届くため）',
+    (release) => {
+      hold();
+      vi.advanceTimersByTime(500);
+      pointer('pointerdown');
+      vi.advanceTimersByTime(2000);
+      expect(get('row').inert).toBe(true);
+      pointer(release);
+      vi.advanceTimersByTime(599);
+      expect(get('row').inert).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(get('row').inert).toBe(false);
+      expect(ready).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('開く前から触れている指も、離すまで待つ', () => {
+    pointer('pointerdown');
+    pointer('pointerdown', 2, false);
+    hold();
+    pointer('pointerup');
+    vi.advanceTimersByTime(2000);
+    expect(get('row').inert).toBe(true);
+    pointer('pointerup', 2, false);
+    vi.advanceTimersByTime(600);
+    expect(get('row').inert).toBe(false);
+  });
+
+  it('離した知らせが届かなかった指があっても、次に触れて離せば戻る', () => {
+    pointer('pointerdown', 7);
+    hold();
+    pointer('pointerdown', 8);
+    pointer('pointerup', 8);
+    vi.advanceTimersByTime(600);
+    expect(get('row').inert).toBe(false);
+  });
+
+  it('操作できるようになった後に触れても、止め直さない', () => {
+    hold();
+    vi.advanceTimersByTime(600);
+    pointer('pointerdown');
+    pointer('pointerup');
+    vi.advanceTimersByTime(600);
+    expect(get('row').inert).toBe(false);
+    expect(ready).toHaveBeenCalledTimes(1);
+  });
+
   it('続けて撮ったときも、開くたびに 0.6 秒止める', () => {
     hold();
     vi.advanceTimersByTime(5000);
