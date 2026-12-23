@@ -11,7 +11,7 @@ import { createAmbient } from './ambient.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, isMove } from './part-appear.js';
+import { appearPose, appearSeconds } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -282,7 +282,7 @@ export function startImageTracking(THREE, config) {
       entrance,
       tilt,
       body,
-      /** 立体の中心の高さと厚みの半分（幅 1 の単位）。板は null */
+      /** 立体の中心の高さと、高さ・厚みの半分（幅 1 の単位）。板は null */
       solid: null,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
@@ -403,6 +403,7 @@ export function startImageTracking(THREE, config) {
     holder.add(mesh);
     place.put(holder, 1, {
       center: (box.max.y + box.min.y) / 2,
+      halfHeight: (box.max.y - box.min.y) / 2,
       halfDepth: (box.max.z - box.min.z) / 2,
     });
     if (spec.spin) {
@@ -1110,9 +1111,6 @@ void main() {
       const { orbit } = part.spec;
       const appear = reduceMotion ? 'instant' : part.spec.appear;
       const { holder, entrance, tilt, body, height, solid } = part.place;
-      // 画像などを読み終わる前に動きが終わると、見せ場が見えないまま立った姿で出る（画像に重ねる動画は高さを持たない）
-      if (isMove(appear) && height === undefined && !part.spec.fitImage && !still)
-        part.appearAt = clock;
       const shownFor = clock - part.appearAt;
       part.settled = shownFor >= appearSeconds(appear);
       // 中心の周りを回る（R24）。編集画面の止めた表示では、ギズモで動かせるよう置いた所に止める
@@ -1129,6 +1127,7 @@ void main() {
         height: height === undefined ? undefined : height * body.scale.x,
         solid: solid && {
           center: tilt.position.z + solid.center * body.scale.x,
+          halfHeight: solid.halfHeight * body.scale.x,
           halfDepth: solid.halfDepth * body.scale.x,
         },
       });
