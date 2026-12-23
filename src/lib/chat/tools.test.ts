@@ -67,6 +67,22 @@ describe('TOOLS', () => {
     expect(section).toContain('止めるとき以外は毎回書く（省くと止まる）');
   });
 
+  it('360 度の進め方に、物ごとの揺れ方の種類・自転は別なこと・毎回書くことを含む（ar360-object-motion.md の R8）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    for (const motion of ['（float）', '（bounce。', '（sway。', '（pulse。', '（still。']) {
+      expect(section).toContain(motion);
+    }
+    expect(section).toContain(
+      'still でも自転は止まらないので、止めて見せるときは spin も false にする',
+    );
+    expect(section).toContain(
+      '幅・速さは選べない。付けた motion は、元の浮き沈みに戻すとき以外は毎回書く',
+    );
+  });
+
   it('360 度の進め方に、はずれの物の意味・お題・押したときだけ選ぶこと・毎回書くことを含む', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -587,6 +603,12 @@ describe('TOOLS', () => {
                     enum: ['slow', 'normal', 'fast'],
                     description:
                       '体験する人の周りを、同じ距離・高さのまま、正面から右へ回り続ける（省略は回らない）。slow は 120 秒・normal は 60 秒・fast は 30 秒で 1 周。azimuth や layout の位置から始まる。飛ぶ鳥・泳ぐ魚・惑星のような物や、動く的を探す見つけるゲームに使う。回る物は見つめても見つからない（押して見つける）。速さの違う物・回らない物とは途中で重なるので、height か distance を変える。書き直すときに省くと止まるので、回していた物には書き続ける',
+                  },
+                  motion: {
+                    type: 'string',
+                    enum: ['float', 'bounce', 'sway', 'pulse', 'still'],
+                    description:
+                      '揺れ方（省略は float）。float はふわふわ浮き沈みする・bounce は弾む（子ども向け・元気な物）・sway は左右に傾いて揺れる（ベル・風船・花・だるま）・pulse は大きさが脈打つ（ハート・押してほしい物）・still は置いた高さから動かない（床に置いた物・落ち着いた展示・商品）。still でも自転は止まらないので、止めて見せるときは spin も false にする。幅・速さは選べない。書き直すときに省くと浮き沈みに戻るので、付けていた物には書き続ける',
                   },
                   decoy: {
                     type: 'boolean',

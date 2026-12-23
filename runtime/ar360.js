@@ -134,6 +134,63 @@ export function entrancePose(style, seconds, { height, distance, size }) {
   return { scale: 1, y: top * DROP_HOP * 4 * hop * (1 - hop), turn: 0 };
 }
 
+// 揺れて上下する幅（m）。並べ方の間隔とラベルの位置を、この幅で決めている
+const MOTION_RISE = 0.15;
+
+/**
+ * 登場し終えた物の揺れ方（docs/specs/ar360-object-motion.md）。置いた高さとの差（m）・見る人から見た傾き（ラジアン）・
+ * 大きさの倍率を返す。phase は、隣の物と動きをそろえないためのずれ
+ */
+export function restingPose(motion, seconds, phase) {
+  const pose = { y: 0, tilt: 0, scale: 1 };
+  if (motion === 'float') pose.y = Math.sin(seconds * 1.2 + phase) * MOTION_RISE;
+  else if (motion === 'bounce') {
+    // 絶対値を取ると半周で元に戻るので、ずれも半分にする
+    pose.y = (Math.abs(Math.sin(seconds * 3 + phase / 2)) * 2 - 1) * MOTION_RISE;
+  } else if (motion === 'sway') pose.tilt = Math.sin(seconds * 2.5 + phase) * 15 * DEG;
+  else if (motion === 'pulse') pose.scale = 1 + Math.sin(seconds * Math.PI + phase) * 0.1;
+  return pose;
+}
+
+// 押した物を止めた後、動いている姿に戻すのにかける秒数
+const MOTION_RESUME = 0.4;
+
+/** 止めた姿 held から、動いている姿 live へ、free（0〜1）の割合だけ寄せた姿 */
+export function mixPose(held, live, free) {
+  const mix = (a, b) => a * (1 - free) + b * free;
+  return {
+    y: mix(held.y, live.y),
+    tilt: mix(held.tilt, live.tilt),
+    scale: mix(held.scale, live.scale),
+  };
+}
+
+/**
+ * count 個のうち index 番の物の、動きのずれ（ラジアン）。1 周を count 等分して飛ばしながら割り当て、どの 2 つも
+ * そろわず、隣どうし（一周に並べたときの始めと最後も）が大きくずれるようにする。
+ * float だけは、揺れ方を選べるようにする前のページと見た目を変えない
+ */
+export function motionPhase(motion, index, count) {
+  if (motion === 'float') return index * 0.8;
+  // 飛ばす数は、count と公約数の無い、半周に近いもの（公約数があると、同じずれの物ができる）
+  let step = Math.max(1, Math.floor(count / 2));
+  while ([2, 3, 5, 7, 11].some((n) => count % n === 0 && step % n === 0)) step--;
+  return ((index * step) / count) * Math.PI * 2;
+}
+
+/**
+ * 画面の中央から、点 a と点 b（投影した位置）を結ぶ通り道までの、いちばん短い離れ具合。
+ * カメラの後ろ（z が 1 以上）の点は画面での位置が裏返り、結んだ線が中央を通ることがあるので、離れきっているとみなす
+ */
+export function offTravel(a, b) {
+  if (a.z >= 1 || b.z >= 1) return Infinity;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const at = length === 0 ? 0 : Math.min(1, Math.max(0, -(a.x * dx + a.y * dy) / length));
+  return Math.hypot(a.x + dx * at, a.y + dy * at);
+}
+
 // 続けて 2 回押したときの 2 回目が、1 回目で切り替わった画面に当たるまでの長さ（ミリ秒）
 const STRAY_TAP_MS = 600;
 
@@ -832,6 +889,8 @@ export function startAr360(THREE, config) {
       // 大きさは形だけに掛け、ラベルは読める大きさのまま形の上に置く（見つけたときの弾みは mesh の scale を使う）
       const body = new THREE.Group();
       body.scale.setScalar(place.scale);
+      // この項目より前に作った設定には無い
+      const motion = spec.motion ?? 'float';
       // 向き（度）。自転するときはこの向きから回る
       const turn = spec.rotation ?? { x: 0, y: 0, z: 0 };
       body.rotation.set(turn.x * DEG, turn.y * DEG, turn.z * DEG);
@@ -865,7 +924,13 @@ export function startAr360(THREE, config) {
         label,
         labelText: spec.label,
         labelY,
-        phase: i * 0.8,
+        phase: motionPhase(motion, i, config.objects.length),
+        motion: reduceMotion ? 'still' : motion,
+        pose: null, // いま見えている揺れの姿
+        held: null, // 押して止めたときの姿
+        free: 1, // 止めた姿から動いている姿へ戻った割合
+        lift: 0,
+        turn: body.quaternion.clone(),
         rotates: spec.spin !== false,
         // 度/秒。視差効果を減らす設定では回さず、編集画面では位置をドラッグで決められるよう始めの位置に止める
         orbitSpeed: spec.orbit && !reduceMotion && !editor ? 360 / ORBIT_SECONDS[spec.orbit] : 0,
@@ -1626,6 +1691,7 @@ export function startAr360(THREE, config) {
       o.found = false;
       o.missed = false;
       o.missT = null;
+      o.free = 1;
       o.body.position.set(0, 0, 0);
       setLabel(o, o.labelText);
       o.mat.emissiveIntensity = restEmissive(o.halo !== null);
@@ -1965,15 +2031,28 @@ export function startAr360(THREE, config) {
   let gazeTarget = null;
   let gazeT = 0;
   const v = new THREE.Vector3();
+  const high = new THREE.Vector3();
+  /** 照準から物までの離れ具合。弾む物は速く、見つめる間に照準から出入りするので、上下の通り道のどこを見つめてもよいことにする */
+  function gazeOffset(o) {
+    v.setFromMatrixPosition(o.mesh.matrixWorld);
+    // 見つけた後は、置いた高さの 1 点で測る（通り道のままだと、重なる奥の物を見つめても見つけられない）
+    const travel = o.found ? 0 : MOTION_RISE;
+    if (o.motion === 'bounce') v.y -= o.lift + travel;
+    high.copy(v);
+    if (o.motion === 'bounce') high.y += travel * 2;
+    for (const point of [v, high]) {
+      point.project(camera);
+      point.x *= camera.aspect;
+    }
+    return offTravel(v, high);
+  }
   function updateGaze(dt) {
     let best = null;
     let bd = 0.22;
     for (const o of items) {
       // 回る物は、何もしなくても照準を通り過ぎるので、見つめる判定の相手にしない（押して見つける）
       if (o.orbitSpeed || !o.holder.visible) continue;
-      v.setFromMatrixPosition(o.mesh.matrixWorld).project(camera);
-      if (v.z >= 1) continue;
-      const d = Math.hypot(v.x * camera.aspect, v.y);
+      const d = gazeOffset(o);
       if (d < bd) {
         bd = d;
         best = o;
@@ -2135,13 +2214,29 @@ export function startAr360(THREE, config) {
       if (o.orbitSpeed) orbitItem(o, t);
       if (o.rotates) spinShape(o.shape, o.mesh, dt, o.spin);
       o.spin *= 0.94;
-      o.holder.position.y =
-        o.baseY + o.enterY + (reduceMotion ? 0 : Math.sin(t * 1.2 + o.phase) * 0.15);
+      // 押した物は、弾み・首振りが終わるまで揺れを止める（弾む物は速く、続けて押した 2 回目が、よけた隙に奥の物に当たる）
+      const pressed = tapOnly && down !== null && items[down.aimed] === o;
+      // 時刻は止めずに姿だけを止める（時刻を止めると、付けたずれが変わり、隣の物とそろうことがある）
+      if (o.pose !== null && (o.missT !== null || o.bounce > 0 || pressed)) {
+        o.held = o.pose;
+        o.free = 0;
+      } else o.free = Math.min(1, o.free + dt / MOTION_RESUME);
+      const live = restingPose(o.motion, t, o.phase);
+      const pose = o.free < 1 ? mixPose(o.held, live, o.free) : live;
+      o.pose = pose;
+      o.lift = pose.y;
+      o.holder.position.y = o.baseY + o.enterY + pose.y;
+      o.body.scale.setScalar(o.size * pose.scale);
+      // 向き（rotation）を付けた物も、見る人から見て左右に傾ける
+      const { x, z } = o.holder.position; // 編集画面で動かしている間も、いまの位置から向きを決める
+      const right = tangentInHolder(Math.atan2(x, -z) / DEG, o.holder.rotation.y);
+      o.body.quaternion
+        .setFromAxisAngle(tmpV.set(right.z, 0, -right.x), pose.tilt)
+        .multiply(o.turn);
       // 光の輪はおよそ 3 秒で 1 回、濃さを 0.75〜1 で明滅させる。編集画面（体験の視点）では明滅させない
       if (o.halo && !reduceMotion && !editor)
         o.halo.material.opacity = 0.875 + 0.125 * Math.sin(t * 2.1 + o.phase);
       if (o.missT !== null) {
-        const right = tangentInHolder(o.deg, o.holder.rotation.y);
         const offset = missShake(o.missT, o.distance);
         o.body.position.set(right.x * offset, 0, right.z * offset);
         o.missT = o.missT < MISS_SECONDS ? o.missT + dt : null;
