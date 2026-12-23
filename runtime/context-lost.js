@@ -11,40 +11,50 @@ function createShield() {
   // 板より前から触れていた指も、板が外れた後に離すと別の部品を押すので、触れている指をいつも数えておく
   const pressed = new Set();
   let board = null;
-  let until = 0;
+  let timer = null;
   let limit = null;
-  const remove = () => {
+
+  function remove() {
+    clearTimeout(timer);
     clearTimeout(limit);
-    board?.remove();
+    board.remove();
     board = null;
-  };
-  const settle = () => {
-    if (pressed.size === 0 && performance.now() >= until) remove();
-  };
+  }
+
+  // 離してから数え直す。スマホの click は離した少し後に、離した所にある部品へ届く
+  function wait() {
+    clearTimeout(timer);
+    if (board !== null && pressed.size === 0) timer = setTimeout(remove, STRAY_MS);
+  }
+
   const listen = (type, fn) => window.addEventListener(type, fn, true);
   listen('pointerdown', (event) => {
     // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）
     if (event.isPrimary) pressed.clear();
     pressed.add(event.pointerId);
+    wait();
   });
-  // 端末が操作を取り上げると、離した知らせが無く lostpointercapture だけが届くことがある
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    listen(type, (event) => {
-      pressed.delete(event.pointerId);
-      setTimeout(settle); // 続けて届く click も板で受ける
-    });
-  }
+  const release = (event) => {
+    pressed.delete(event.pointerId);
+    wait();
+  };
+  listen('pointerup', release);
+  listen('pointercancel', release);
+  // 端末が操作を取り上げると、これだけが届くことがある。押していた部品がページから外れたときは、触れたままでも
+  // document に届くので数えない
+  listen('lostpointercapture', (event) => {
+    if (event.target !== document) release(event);
+  });
+
   return () => {
-    until = performance.now() + STRAY_MS;
-    setTimeout(settle, STRAY_MS);
+    if (board === null) {
+      board = document.createElement('div');
+      board.className = 'context-lost-shield';
+      document.body.append(board);
+    }
     clearTimeout(limit);
     limit = setTimeout(remove, HOLD_MAX_MS);
-    if (board !== null) return;
-    board = document.createElement('div');
-    board.className = 'context-lost-shield';
-    // 指では、離した後の click が、そのとき下にある部品へ送られることがある
-    board.addEventListener('touchend', (event) => event.preventDefault(), { passive: false });
-    document.body.append(board);
+    wait();
   };
 }
 

@@ -11,8 +11,8 @@ const closeButton = () =>
   [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
 const lose = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextlost'));
 const restore = (canvas = gl) => canvas.dispatchEvent(new Event('webglcontextrestored'));
-const point = (type: string, pointerId: number, isPrimary = false) =>
-  gl.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId, isPrimary }));
+const point = (type: string, pointerId: number, isPrimary = false, target: EventTarget = gl) =>
+  target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId, isPrimary }));
 const turn = (next: DocumentVisibilityState) => {
   visibility = next;
   document.dispatchEvent(new Event('visibilitychange'));
@@ -84,25 +84,38 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
   });
 
   it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
-    '板より前から触れていた指も、板の上で押した指も、すべて離し終える（%s）まで外さない',
+    '板より前から触れていた指も、板の上で押した指も、すべて離して（%s）0.6 秒たつまで外さない',
     (type) => {
       guard();
       point('pointerdown', 1);
       lose();
       vi.advanceTimersByTime(3100);
       point('pointerdown', 2);
-      vi.advanceTimersByTime(4000);
-      expect(shields()).toHaveLength(1);
+      vi.advanceTimersByTime(2000);
       point(type, 1);
-      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1000);
       expect(shields()).toHaveLength(1);
       point(type, 2);
-      // 続けて届く click も受ける
+      vi.advanceTimersByTime(599);
       expect(shields()).toHaveLength(1);
       vi.advanceTimersByTime(1);
       expect(shields()).toHaveLength(0);
     },
   );
+
+  it('押している案内のボタンが消えたときの lostpointercapture（document に届く）は、離したとみなさない', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(4000);
+    point('pointerdown', 1);
+    restore();
+    point('lostpointercapture', 1, false, document);
+    vi.advanceTimersByTime(2000);
+    expect(shields()).toHaveLength(1);
+    point('pointerup', 1);
+    vi.advanceTimersByTime(600);
+    expect(shields()).toHaveLength(0);
+  });
 
   it('離した知らせが届かない指があっても、5 秒で板を外す', () => {
     guard();
@@ -134,22 +147,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     vi.advanceTimersByTime(3700);
     point('pointerdown', 2, true);
     point('pointerup', 2, true);
-    vi.advanceTimersByTime(1);
-    expect(shields()).toHaveLength(0);
-  });
-
-  it('0.6 秒のうちに押して離しても残りの時間は覆い、指の後の click を起こさせない', () => {
-    guard();
-    lose();
-    vi.advanceTimersByTime(3100);
-    point('pointerdown', 1);
-    point('pointerup', 1);
-    const touch = new Event('touchend', { cancelable: true });
-    shields()[0]?.dispatchEvent(touch);
-    expect(touch.defaultPrevented).toBe(true);
-    vi.advanceTimersByTime(499);
-    expect(shields()).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(600);
     expect(shields()).toHaveLength(0);
   });
 
