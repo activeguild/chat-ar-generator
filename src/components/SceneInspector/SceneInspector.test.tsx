@@ -742,12 +742,17 @@ describe('SceneInspector', () => {
     ]);
     expect(field).toHaveValue('pop');
     expect(features.queryByText(note)).toBeNull();
-    await userEvent.selectOptions(field, '降ってくる');
-    expect(latest.features).toEqual({ ...editConfig.features, entrance: 'drop' });
-    expect(features.getByText(note)).toBeInTheDocument();
-    await userEvent.selectOptions(field, '動きなし');
-    expect(latest.features.entrance).toBe('none');
-    expect(features.queryByText(note)).toBeNull();
+    for (const [label, entrance, noted] of [
+      ['降ってくる', 'drop', true],
+      ['浮き上がる', 'rise', true],
+      ['回って現れる', 'spin', true],
+      ['動きなし', 'none', false],
+      ['ふくらむ', 'pop', false],
+    ] as const) {
+      await userEvent.selectOptions(field, label);
+      expect(latest.features).toEqual({ ...editConfig.features, entrance });
+      expect(features.queryAllByText(note)).toHaveLength(noted ? 1 : 0);
+    }
   });
 
   it.each([

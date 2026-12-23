@@ -144,6 +144,8 @@ describe('登場のしかた（ar360-entrance-style.md）', () => {
     const ys = poses('rise').map((pose) => pose.y);
     expect(steps(ys).every((step) => step > 0)).toBe(true);
     expect(Math.max(...ys)).toBeLessThanOrEqual(0);
+    // 進む幅はだんだん小さくなり、急に止まらない
+    expect(steps(steps(ys)).every((change) => change < 0)).toBe(true);
     expect(poses('rise').every((pose) => pose.scale === 1 && pose.turn === 0)).toBe(true);
   });
 
@@ -161,7 +163,11 @@ describe('登場のしかた（ar360-entrance-style.md）', () => {
       { height: 0, distance: 20, size: 3 },
       { height: -2, distance: 5, size: 1 },
       { height: 3, distance: 5, size: 1 },
-      { height: 0, distance: 1.5, size: 0.3 },
+      { height: 0, distance: 1, size: 0.2 },
+      { height: -2, distance: 20, size: 3 },
+      { height: 5, distance: 20, size: 0.2 },
+      { height: 5, distance: 1, size: 3 },
+      { height: -2, distance: 1, size: 3 },
     ]) {
       const edge = Math.tan(Math.PI / 6) * at.distance;
       const top = at.height + entrancePose('drop', 0.0001, at).y - at.size / 2;
@@ -173,7 +179,8 @@ describe('登場のしかた（ar360-entrance-style.md）', () => {
   });
 
   it('画面の外まで高く・低く置いた物も、2 m 上・下から始まる（R2）', () => {
-    expect(entrancePose('drop', 0.0001, { ...place, height: 10 }).y).toBeCloseTo(2, 3);
-    expect(entrancePose('rise', 0.0001, { ...place, height: -10 }).y).toBeCloseTo(-2, 2);
+    const near = { distance: 1, size: 1 };
+    expect(entrancePose('drop', 0.0001, { ...near, height: 5 }).y).toBeCloseTo(2, 3);
+    expect(entrancePose('rise', 0.0001, { ...near, height: -2 }).y).toBeCloseTo(-2, 2);
   });
 });
