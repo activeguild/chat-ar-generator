@@ -38,7 +38,7 @@ describe('全部見つけたときの景色の設定（find-game-clear-scene.md 
     expect(parseAr360Config(game({ clearScene: 'beach-day' }, beach))).toEqual({
       ok: false,
       errors: [
-        'features.clearScene: 背景と同じ景色です。変わったことが分かるように別の景色にするか、変えないなら "none" にしてください',
+        'features.clearScene: 背景と同じ景色です。変わったことが分かるように別の景色にするか、変えない（"none"）にしてください',
       ],
     });
     const off = game({ clearScene: 'beach-day', findGame: false }, beach);

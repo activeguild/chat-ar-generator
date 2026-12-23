@@ -381,7 +381,7 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
   }
   if (clearSceneOf(config) !== null && sameAsBackground(config, features.clearScene)) {
     errors.push(
-      'features.clearScene: 背景と同じ景色です。変わったことが分かるように別の景色にするか、変えないなら "none" にしてください',
+      'features.clearScene: 背景と同じ景色です。変わったことが分かるように別の景色にするか、変えない（"none"）にしてください',
     );
   }
   if (ui.photoCaption && !showsPhoto(ui.photo ?? previous?.ui.photo)) {
