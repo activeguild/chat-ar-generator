@@ -533,7 +533,8 @@ body.pano video {
   justify-content: center;
   gap: 14px;
   width: 100%;
-  max-width: 22rem;
+  /* 文字を小さくしている PC でも、QR コード（open-on-phone.js の MAX_SIZE）を縮めない */
+  max-width: max(22rem, 209px);
   margin: 1.4em 0 0;
   padding: 12px 14px 12px 12px;
   border-radius: 14px;
