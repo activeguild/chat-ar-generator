@@ -151,6 +151,19 @@ export function restingPose(motion, seconds, phase) {
   return pose;
 }
 
+// 押した物を止めた後、動いている姿に戻すのにかける秒数
+const MOTION_RESUME = 0.4;
+
+/** 止めた姿 held から、動いている姿 live へ、free（0〜1）の割合だけ寄せた姿 */
+export function mixPose(held, live, free) {
+  const mix = (a, b) => a * (1 - free) + b * free;
+  return {
+    y: mix(held.y, live.y),
+    tilt: mix(held.tilt, live.tilt),
+    scale: mix(held.scale, live.scale),
+  };
+}
+
 /**
  * count 個のうち index 番の物の、動きのずれ（ラジアン）。1 周を count 等分して飛ばしながら割り当て、どの 2 つも
  * そろわず、隣どうし（一周に並べたときの始めと最後も）が大きくずれるようにする。
@@ -912,7 +925,9 @@ export function startAr360(THREE, config) {
         labelY,
         phase: motionPhase(motion, i, config.objects.length),
         motion: reduceMotion ? 'still' : motion,
-        motionT: 0, // 揺れの時刻。押した物を止めている間は進めない
+        pose: null, // いま見えている揺れの姿
+        held: null, // 押して止めたときの姿
+        free: 1, // 止めた姿から動いている姿へ戻った割合
         lift: 0,
         turn: body.quaternion.clone(),
         rotates: spec.spin !== false,
@@ -1675,7 +1690,7 @@ export function startAr360(THREE, config) {
       o.found = false;
       o.missed = false;
       o.missT = null;
-      o.motionT = 0;
+      o.free = 1;
       o.body.position.set(0, 0, 0);
       setLabel(o, o.labelText);
       o.mat.emissiveIntensity = restEmissive(o.halo !== null);
@@ -2185,10 +2200,14 @@ export function startAr360(THREE, config) {
       o.spin *= 0.94;
       // 押した物は、弾み・首振りが終わるまで揺れを止める（弾む物は速く、続けて押した 2 回目が、よけた隙に奥の物に当たる）
       const pressed = tapOnly && down !== null && items[down.aimed] === o;
-      // 止めた分は少し速く動かして取り戻す（遅れたままだと、付けたずれが打ち消されて、隣の物とそろうことがある）
-      if (o.missT === null && o.bounce === 0 && !pressed)
-        o.motionT = Math.min(t, o.motionT + dt * 1.5);
-      const pose = restingPose(o.motion, o.motionT, o.phase);
+      // 時刻は止めずに姿だけを止める（時刻を止めると、付けたずれが変わり、隣の物とそろうことがある）
+      if (o.pose !== null && (o.missT !== null || o.bounce > 0 || pressed)) {
+        o.held = o.pose;
+        o.free = 0;
+      } else o.free = Math.min(1, o.free + dt / MOTION_RESUME);
+      const live = restingPose(o.motion, t, o.phase);
+      const pose = o.free < 1 ? mixPose(o.held, live, o.free) : live;
+      o.pose = pose;
       o.lift = pose.y;
       o.holder.position.y = o.baseY + o.enterY + pose.y;
       o.body.scale.setScalar(o.size * pose.scale);

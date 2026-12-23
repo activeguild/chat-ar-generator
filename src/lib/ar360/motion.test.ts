@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motionPhase, offTravel, restingPose } from '../../../runtime/ar360.js';
+import { mixPose, motionPhase, offTravel, restingPose } from '../../../runtime/ar360.js';
 
 describe('restingPose（揺れ方。ar360-object-motion.md の R2）', () => {
   // 0.01 秒おきの 10 秒ぶん
@@ -100,6 +100,20 @@ describe('motionPhase（物どうしの動きのずれ。R5）', () => {
 
   it('ふわふわ浮くのずれは、揺れ方を選べるようにする前と同じ（番号 × 0.8）', () => {
     expect([0, 1, 11].map((i) => motionPhase('float', i, 12))).toEqual([0, 0.8, 11 * 0.8]);
+  });
+});
+
+describe('mixPose（止めた姿から、動いている姿へ戻す）', () => {
+  const held = { y: 0.1, tilt: -0.2, scale: 1.1 };
+  const live = { y: -0.1, tilt: 0.2, scale: 0.9 };
+
+  it('0 なら止めた姿、1 なら動いている姿、間はその割合の姿', () => {
+    expect(mixPose(held, live, 0)).toEqual(held);
+    expect(mixPose(held, live, 1)).toEqual(live);
+    const quarter = mixPose(held, live, 0.25);
+    expect(quarter.y).toBeCloseTo(0.05, 10);
+    expect(quarter.tilt).toBeCloseTo(-0.1, 10);
+    expect(quarter.scale).toBeCloseTo(1.05, 10);
   });
 });
 
