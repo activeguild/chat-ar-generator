@@ -671,6 +671,16 @@ describe('sameConfig', () => {
     expect(sameConfig(none, hearts)).toBe(false);
   });
 
+  it('登場のしかたは「設定に無い」と「ふくらむ」を同じとみなす（ar360-entrance-style.md の R6）', () => {
+    const pop = { ...config, features: { ...config.features, entrance: 'pop' as const } };
+    const none = { ...config, features: { ...config.features, entrance: 'none' as const } };
+    expect(sameConfig(config, pop)).toBe(true);
+    expect(sameConfig(pop, config)).toBe(true);
+    // 「動きなし」は、設定に無いときと動きが違う
+    expect(sameConfig(config, none)).toBe(false);
+    expect(sameConfig(pop, none)).toBe(false);
+  });
+
   it('写真の文字は「設定に無い」と空を同じとみなす', () => {
     const photo = { ...config, ui: { ...config.ui, photo: 'top' as const } };
     const empty = { ...photo, ui: { ...photo.ui, photoCaption: '' } };

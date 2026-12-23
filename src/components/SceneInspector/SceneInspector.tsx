@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import {
   type Ar360Config,
   CLOUD_AMOUNTS,
+  ENTRANCES,
   HEX_COLOR,
   OBJECT_SHAPES,
   showsPhoto,
@@ -109,6 +110,14 @@ const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
   sparkle: 'きらめき',
   hearts: 'ハート',
   stars: '星',
+};
+
+const ENTRANCE_NAMES: Record<(typeof ENTRANCES)[number], string> = {
+  pop: 'ふくらむ',
+  drop: '降ってくる',
+  rise: '浮き上がる',
+  spin: '回って現れる',
+  none: '動きなし',
 };
 
 const AMOUNTS = [
@@ -338,6 +347,19 @@ export function SceneInspector({
           {(config.features.tap ?? 'none') !== 'none' && (
             <p className={styles.note}>
               編集画面では出ません。書き出したページでオブジェクトを押すと出ます
+            </p>
+          )}
+          <SelectField
+            label="登場のしかた"
+            value={config.features.entrance ?? 'pop'}
+            options={ENTRANCES.map((value) => ({ value, label: ENTRANCE_NAMES[value] }))}
+            onChange={(entrance) =>
+              onChange({ ...config, features: { ...config.features, entrance } })
+            }
+          />
+          {!['pop', 'none'].includes(config.features.entrance ?? 'pop') && (
+            <p className={styles.note}>
+              編集画面では動きません。書き出したページで体験を始めたときに動きます
             </p>
           )}
         </FieldGroup>

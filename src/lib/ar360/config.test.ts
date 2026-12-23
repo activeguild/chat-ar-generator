@@ -1346,6 +1346,51 @@ describe('押したときの演出（ar360-tap-burst.md）', () => {
   });
 });
 
+describe('登場のしかた（ar360-entrance-style.md）', () => {
+  const withEntrance = (entrance: unknown) =>
+    ({ ...valid, features: { ...valid.features, entrance } }) as Ar360Config;
+  const NOTICE =
+    'features.entrance（drop）は書かれていなかったので、前の値を残しました。登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop" を書いてください。';
+
+  it.each(['pop', 'drop', 'rise', 'spin', 'none'])('%s を選べる（R1）', (entrance) => {
+    expect(parseAr360Config(withEntrance(entrance))).toEqual({
+      ok: true,
+      config: withEntrance(entrance),
+    });
+  });
+
+  it('決まった種類のほかは断る（R1）', () => {
+    const result = parseAr360Config(withEntrance('fade'));
+    expect(result.ok ? [] : result.errors).toEqual([
+      expect.stringMatching(/^features\.entrance: /),
+    ]);
+  });
+
+  it('省いた書き出しでは、プリセットを変えても前の値を残し、戻し方を伝える（R7）', () => {
+    expect(keepOmitted(withEntrance('drop'), valid)).toEqual(withEntrance('drop'));
+    expect(keptNotice(withEntrance('drop'), valid)).toBe(NOTICE);
+    const celebration: Ar360Config = { ...valid, preset: 'celebration' };
+    expect(keepOmitted(withEntrance('drop'), celebration)).toEqual({
+      ...withEntrance('drop'),
+      preset: 'celebration',
+    });
+    expect(keptNotice(withEntrance('drop'), celebration)).toBe(NOTICE);
+  });
+
+  it('「動きなし」も残して伝える（R7）', () => {
+    expect(keepOmitted(withEntrance('none'), valid)).toEqual(withEntrance('none'));
+    expect(keptNotice(withEntrance('none'), valid)).toContain('features.entrance（none）は');
+  });
+
+  it('書いた値はそのまま使う。前が「ふくらむ」なら伝えない（R7）', () => {
+    for (const next of [withEntrance('pop'), withEntrance('rise')]) {
+      expect(keepOmitted(withEntrance('drop'), next)).toEqual(next);
+      expect(keptNotice(withEntrance('drop'), next)).toBe('');
+    }
+    expect(keptNotice(withEntrance('pop'), valid)).toBe('');
+  });
+});
+
 describe('写真の文字（photo-caption.md）', () => {
   const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
   const errorsOf = (value: unknown) => {

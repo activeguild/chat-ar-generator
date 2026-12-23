@@ -386,14 +386,19 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 }
 
 /**
- * 「なし」「出さない」のうち、設定に無いのと同じ意味の値を比べる前に取り除く
+ * 「なし」「出さない」など、設定に無いのと同じ意味の値を比べる前に取り除く
  * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、雲の「なし」は決定 192、海の「なし」は sea-background.md の R5、街並みの「なし」は city-background.md の R4、
- * 写真の文字の空は photo-caption.md の決定 6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、
+ * 写真の文字の空は photo-caption.md の決定 6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、
  * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8）
  */
 export function withoutImplicitNone(value: unknown): unknown {
   const config = value as {
-    features?: { ambient?: { type?: unknown }; completion?: { type?: unknown }; tap?: unknown };
+    features?: {
+      ambient?: { type?: unknown };
+      completion?: { type?: unknown };
+      tap?: unknown;
+      entrance?: unknown;
+    };
     ui?: { photo?: unknown; photoCaption?: unknown };
     background?: {
       clouds?: { amount?: unknown };
@@ -420,6 +425,9 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.features?.tap === 'none') {
     result = { ...result, features: { ...result?.features, tap: undefined } };
+  }
+  if (config?.features?.entrance === 'pop') {
+    result = { ...result, features: { ...result?.features, entrance: undefined } };
   }
   if (config?.ui?.photo === 'none') {
     result = { ...result, ui: { ...config.ui, photo: undefined } };

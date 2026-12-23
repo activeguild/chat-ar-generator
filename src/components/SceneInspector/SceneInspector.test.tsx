@@ -728,6 +728,28 @@ describe('SceneInspector', () => {
     expect(features.queryByText(note)).toBeNull();
   });
 
+  it('登場のしかたを選べ、動く種類の間は編集画面では動かないことを書く（ar360-entrance-style.md の R6）', async () => {
+    render(<Harness initial={editConfig} start={section('features')} />);
+    const features = within(screen.getByRole('group', { name: '機能' }));
+    const field = features.getByLabelText('登場のしかた');
+    const note = '編集画面では動きません。書き出したページで体験を始めたときに動きます';
+    expect(optionTexts(field)).toEqual([
+      'ふくらむ',
+      '降ってくる',
+      '浮き上がる',
+      '回って現れる',
+      '動きなし',
+    ]);
+    expect(field).toHaveValue('pop');
+    expect(features.queryByText(note)).toBeNull();
+    await userEvent.selectOptions(field, '降ってくる');
+    expect(latest.features).toEqual({ ...editConfig.features, entrance: 'drop' });
+    expect(features.getByText(note)).toBeInTheDocument();
+    await userEvent.selectOptions(field, '動きなし');
+    expect(latest.features.entrance).toBe('none');
+    expect(features.queryByText(note)).toBeNull();
+  });
+
   it.each([
     ['bubbles', ['#BDEBFF', '#FFD1F0', '#FFFFFF']],
     ['hearts', ['#FF5C8A', '#FF9EBB']],

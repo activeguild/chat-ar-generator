@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { entranceScale, entranceStarts } from '../../../runtime/ar360.js';
+import {
+  entrancePose,
+  entranceScale,
+  entranceSeconds,
+  entranceStarts,
+} from '../../../runtime/ar360.js';
 
 const at = (...azimuths: number[]) => entranceStarts(azimuths.map((azimuth) => ({ azimuth })));
 
@@ -78,5 +83,97 @@ describe('entranceScale（登場の大きさの倍率）', () => {
     const peak = Math.max(...scales);
     expect(peak).toBeGreaterThan(1.05);
     expect(peak).toBeLessThan(1.15);
+  });
+});
+
+describe('登場のしかた（ar360-entrance-style.md）', () => {
+  const place = { height: 0, distance: 5, size: 1 };
+  const REST = { scale: 1, y: 0, turn: 0 };
+  const poses = (style: string, at = place) =>
+    Array.from({ length: 90 }, (_, i) => entrancePose(style, (i + 0.5) / 100, at));
+  const steps = (values: number[]) => values.slice(1).map((v, i) => v - (values[i] as number));
+
+  it('1 つの長さは、ふくらむが 0.6 秒、ほかは 0.9 秒', () => {
+    expect(['pop', 'drop', 'rise', 'spin'].map(entranceSeconds)).toEqual([0.6, 0.9, 0.9, 0.9]);
+  });
+
+  it.each([
+    [1, 0],
+    [4, 0.45],
+    [5, 0.6],
+    [12, 0.6],
+  ])('降ってくる物が %i 個のとき、最後の物は %f 秒に始まる（R3）', (n, last) => {
+    const placements = Array.from({ length: n }, (_, i) => ({ azimuth: (i * 360) / n }));
+    const starts = entranceStarts(placements, entranceSeconds('drop'));
+    expect(Math.max(...starts)).toBeCloseTo(last, 5);
+  });
+
+  it.each(['pop', 'drop', 'rise', 'spin'])('%s: 始まるまでは見えない（R5）', (style) => {
+    expect(entrancePose(style, 0, place).scale).toBe(0);
+    expect(entrancePose(style, -0.1, place).scale).toBe(0);
+  });
+
+  it.each(['pop', 'drop', 'rise', 'spin'])(
+    '%s: 終わるとちょうど元の位置・向き・大きさ（R3）',
+    (style) => {
+      expect(entrancePose(style, entranceSeconds(style), place)).toEqual(REST);
+      expect(entrancePose(style, 100, place)).toEqual(REST);
+    },
+  );
+
+  it('ふくらむは大きさだけが変わり、いままでと同じ（R1）', () => {
+    expect(entrancePose('pop', 0.3, place)).toEqual({ scale: entranceScale(0.3), y: 0, turn: 0 });
+  });
+
+  it('降ってくるは 6 m 上から落ち、0.54 秒で着いて、一度だけ小さく弾む（R2）', () => {
+    expect(entrancePose('drop', 0.0001, place).y).toBeCloseTo(6, 3);
+    expect(entrancePose('drop', 0.54, place).y).toBeCloseTo(0, 5);
+    const ys = poses('drop').map((pose) => pose.y);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+    // 向きが変わるのは、着いて弾み始めるときと、弾んだてっぺんの 2 回だけ
+    const signs = steps(ys).map(Math.sign);
+    expect(signs.filter((sign, i) => i > 0 && sign !== signs[i - 1])).toEqual([1, -1]);
+    const hop = Math.max(...ys.slice(54));
+    expect(hop).toBeGreaterThan(0.2);
+    expect(hop).toBeLessThan(0.8);
+    expect(poses('drop').every((pose) => pose.scale === 1 && pose.turn === 0)).toBe(true);
+  });
+
+  it('浮き上がるは 6 m 下から上がり続け、行き過ぎない（R2）', () => {
+    expect(entrancePose('rise', 0.0001, place).y).toBeCloseTo(-6, 1);
+    const ys = poses('rise').map((pose) => pose.y);
+    expect(steps(ys).every((step) => step > 0)).toBe(true);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(0);
+    expect(poses('rise').every((pose) => pose.scale === 1 && pose.turn === 0)).toBe(true);
+  });
+
+  it('回って現れるは、大きくなりながら縦の軸で 1 回転する（R2）', () => {
+    expect(entrancePose('spin', 0.0001, place).turn).toBeCloseTo(Math.PI * 2, 2);
+    const spins = poses('spin');
+    expect(steps(spins.map((pose) => pose.scale)).every((step) => step > 0)).toBe(true);
+    expect(steps(spins.map((pose) => pose.turn)).every((step) => step < 0)).toBe(true);
+    expect(Math.max(...spins.map((pose) => pose.scale))).toBeLessThanOrEqual(1);
+    expect(spins.every((pose) => pose.y === 0)).toBe(true);
+  });
+
+  it('遠い物・低い物も画面の外（水平から 30 度より外）から始まる（決定 5）', () => {
+    for (const at of [
+      { height: 0, distance: 20, size: 3 },
+      { height: -2, distance: 5, size: 1 },
+      { height: 3, distance: 5, size: 1 },
+      { height: 0, distance: 1.5, size: 0.3 },
+    ]) {
+      const edge = Math.tan(Math.PI / 6) * at.distance;
+      const top = at.height + entrancePose('drop', 0.0001, at).y - at.size / 2;
+      // ラベルは物の中心から上へ 0.5 + 大きさの半分の所にあり、高さの半分は 0.245
+      const bottom = at.height + entrancePose('rise', 0.0001, at).y + 0.745 + at.size / 2;
+      expect(top).toBeGreaterThan(edge);
+      expect(bottom).toBeLessThan(-edge);
+    }
+  });
+
+  it('画面の外まで高く・低く置いた物も、2 m 上・下から始まる（R2）', () => {
+    expect(entrancePose('drop', 0.0001, { ...place, height: 10 }).y).toBeCloseTo(2, 3);
+    expect(entrancePose('rise', 0.0001, { ...place, height: -10 }).y).toBeCloseTo(-2, 2);
   });
 });
