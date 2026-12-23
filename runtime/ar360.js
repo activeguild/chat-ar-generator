@@ -2185,7 +2185,9 @@ export function startAr360(THREE, config) {
       o.spin *= 0.94;
       // 押した物は、弾み・首振りが終わるまで揺れを止める（弾む物は速く、続けて押した 2 回目が、よけた隙に奥の物に当たる）
       const pressed = tapOnly && down !== null && items[down.aimed] === o;
-      if (o.missT === null && o.bounce === 0 && !pressed) o.motionT += dt;
+      // 止めた分は少し速く動かして取り戻す（遅れたままだと、付けたずれが打ち消されて、隣の物とそろうことがある）
+      if (o.missT === null && o.bounce === 0 && !pressed)
+        o.motionT = Math.min(t, o.motionT + dt * 1.5);
       const pose = restingPose(o.motion, o.motionT, o.phase);
       o.lift = pose.y;
       o.holder.position.y = o.baseY + o.enterY + pose.y;
