@@ -38,8 +38,13 @@ describe('ランタイムが読むファイル', () => {
       assetPath: () => asset,
     });
     const imports = await importsOf('ar360.js', STATIC);
-    expect(imports).toEqual(expect.arrayContaining(['wake-lock.js', 'lp-share.js']));
-    expect(await readdir(outputDir)).toEqual(expect.arrayContaining(imports));
+    expect(imports).toEqual(
+      expect.arrayContaining(['wake-lock.js', 'lp-share.js', 'open-on-phone.js']),
+    );
+    // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）
+    const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
+    expect(lazy).toEqual(['qrcode.js']);
+    expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
   });
 
   it('画像トラッキングの生成ページのフォルダに、image-tracking.js が読むファイルがすべて入る', async () => {
@@ -53,8 +58,13 @@ describe('ランタイムが読むファイル', () => {
       assetPath: () => asset,
     });
     const imports = await importsOf('image-tracking.js', STATIC);
-    expect(imports).toEqual(expect.arrayContaining(['wake-lock.js', 'lp-share.js']));
-    expect(await readdir(outputDir)).toEqual(expect.arrayContaining(imports));
+    expect(imports).toEqual(
+      expect.arrayContaining(['wake-lock.js', 'lp-share.js', 'open-on-phone.js']),
+    );
+    // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）
+    const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
+    expect(lazy).toEqual(['qrcode.js']);
+    expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
   });
 
   it('編集画面（/editor/）は、どのランタイムが読むファイルも返す', async () => {

@@ -18,6 +18,7 @@ const FILES: Record<string, string[]> = {
   'photo-timer.js': ['runtime', 'photo-timer.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'lp-share.js': ['runtime', 'lp-share.js'],
+  'open-on-phone.js': ['runtime', 'open-on-phone.js'],
   'image-tracking.js': ['runtime', 'image-tracking.js'],
   'image-tracking-editor.js': ['runtime', 'image-tracking-editor.js'],
   'image-tracking.css': ['runtime', 'image-tracking.css'],

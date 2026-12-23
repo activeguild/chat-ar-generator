@@ -38,7 +38,14 @@ function runtimeEditor(editor: PageEditor | PartsEditor) {
 }
 
 /** image-tracking.js と three.module.js が順に読む JavaScript */
-const NESTED_SCRIPTS = ['three.core.js', 'ambient.js', 'lp-share.js', 'shapes.js', 'wake-lock.js'];
+const NESTED_SCRIPTS = [
+  'three.core.js',
+  'ambient.js',
+  'lp-share.js',
+  'open-on-phone.js',
+  'shapes.js',
+  'wake-lock.js',
+];
 
 /** 画像トラッキングの生成ページ（index.html）。ランタイム・エンジン・three.js は同じフォルダから読む */
 export function renderImageTrackingPage(

@@ -29,6 +29,7 @@ beforeEach(async () => {
     'shapes.js',
     'wake-lock.js',
     'lp-share.js',
+    'open-on-phone.js',
   ]) {
     await writeFile(join(dirs.runtimeDir, name), name);
   }
@@ -71,6 +72,8 @@ describe('publishImageTracking', () => {
       'image-tracking.js',
       'index.html',
       'lp-share.js',
+      'open-on-phone.js',
+      'qrcode.js',
       'shapes.js',
       'target.json',
       'three.core.js',

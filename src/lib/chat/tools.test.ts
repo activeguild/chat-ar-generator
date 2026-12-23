@@ -118,6 +118,16 @@ describe('TOOLS', () => {
     expect(section).toContain('古いブラウザや、電池の残りが少ないときは効かない');
   });
 
+  it('PC で開いた人に出す QR コードが、どちらの AR にもいつも付くと伝える（lp-open-on-phone.md の R9）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('スマホで開くための QR コード'));
+    expect(line).toContain('360 度・画像トラッキングのどちらも');
+    expect(line).toContain('設定に書かなくてもいつも付き、消せない');
+    expect(line).toContain('https:// で公開したページだけ。チャット画面のプレビューには出ない');
+    // 前に書き出したページには付いていないので、書き出し直さずに「付いている」と答えない
+    expect(line).toContain('同じ設定で書き出し直してから、付いていることを伝える');
+    expect(line).toContain('まだ一度も書き出していなければ、作るページにいつも付くと伝える');
+  });
+
   it('360 度・画像トラッキングの進め方に、風船の使いどころと見え方の注意を含む（balloon-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),

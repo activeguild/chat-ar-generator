@@ -523,6 +523,61 @@ body.pano video {
 .intro .lp-share p:empty {
   margin: 0;
 }
+/* PC で開いた人に出す、スマホで開くための QR コード（docs/specs/lp-open-on-phone.md）。
+   どの背景の上でも読み取れるよう、LP の配色を使わない */
+.intro .lp-phone {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 22rem;
+  margin: 1.4em 0 0;
+  padding: 12px 14px 12px 12px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 6px 20px rgba(20, 33, 61, 0.25);
+}
+.lp-phone svg {
+  display: block;
+  flex: none;
+  width: 132px;
+  height: 132px;
+  border-radius: 6px;
+  background: #ffffff;
+  fill: #000000;
+}
+.intro .lp-phone p {
+  margin: 0;
+  color: var(--ink);
+  opacity: 1;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.intro .lp-phone .lp-phone-title {
+  margin-bottom: 0.3em;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+/* LP の部品は中央の 30rem に並ぶので、これだけ幅があれば右下の隅は空いている */
+@media (min-width: 1024px) and (min-height: 480px) {
+  .intro .lp-phone {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    flex-direction: column;
+    gap: 10px;
+    width: 200px;
+    margin: 0;
+    padding: 12px;
+    text-align: center;
+  }
+  .lp-phone svg {
+    width: 176px;
+    height: 176px;
+  }
+}
 /* よくある質問（docs/specs/lp-faq.md）。揃えが中央でも、読みやすいよう左に揃えて幅いっぱいに出す */
 .lp-faq {
   align-self: stretch;
