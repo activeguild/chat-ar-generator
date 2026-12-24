@@ -1,11 +1,34 @@
 import { type FormEvent, useId, useState } from 'react';
-import { createPoster, type PosterStyle } from '../../lib/publish/printPoster';
+import { createCards } from '../../lib/publish/printCards';
+import { createPoster, type Poster, type PosterStyle } from '../../lib/publish/printPoster';
 import { Button } from '../Button/Button';
 import styles from './PrintPoster.module.scss';
 
 const DEFAULT_MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const NO_HEADING = '見出しを入れてください';
-const FAILED = 'ポスターを作れませんでした。もう一度お試しください';
+
+type Paper = {
+  kind: 'poster' | 'cards';
+  name: string;
+  draw: (poster: Poster) => string;
+  alt: string;
+  note: string;
+};
+
+const POSTER: Paper = {
+  kind: 'poster',
+  name: 'ポスター',
+  draw: createPoster,
+  alt: 'A4 のポスターの見本',
+  note: '用紙サイズを A4 にして印刷し、貼る前にスマホで読み取れることを確かめてください',
+};
+const CARDS: Paper = {
+  kind: 'cards',
+  name: '配るカード',
+  draw: createCards,
+  alt: '配るカードを並べた紙の見本',
+  note: '用紙サイズを A4 にして厚めの紙に印刷し、「＋」の印に合わせて切ってください。配る前にスマホで読み取れることを確かめてください',
+};
 
 type Props = {
   projectId: string;
@@ -14,8 +37,12 @@ type Props = {
   style: PosterStyle;
 };
 
-/** inputs は作ったときの入力。いまの入力と違えば出さない */
-type Outcome = { inputs: string } & ({ png: string } | { error: string });
+/** inputs は作ったときの入力。いまの入力と違えば出さない。pngs は、その入力で作れた紙 */
+type Outcome = {
+  inputs: string;
+  pngs: Partial<Record<Paper['kind'], string>>;
+  error: string | null;
+};
 
 export function PrintPoster({ projectId, url, style }: Props) {
   const headingId = useId();
@@ -37,28 +64,34 @@ export function PrintPoster({ projectId, url, style }: Props) {
   };
   const inputs = JSON.stringify(poster);
   const outcome = last?.inputs === inputs ? last : null;
-  const png = outcome !== null && 'png' in outcome ? outcome.png : null;
-  const error = outcome !== null && 'error' in outcome ? outcome.error : null;
+  const pngs = outcome?.pngs ?? {};
+  const error = outcome?.error ?? null;
   const headingInvalid = error === NO_HEADING;
 
-  const create = (event: FormEvent) => {
-    event.preventDefault();
+  const create = ({ kind, name, draw }: Paper) => {
     if (poster.heading === '') {
-      setLast({ inputs, error: NO_HEADING });
+      setLast({ inputs, pngs, error: NO_HEADING });
       return;
     }
     try {
-      setLast({ inputs, png: createPoster(poster) });
+      setLast({ inputs, pngs: { ...pngs, [kind]: draw(poster) }, error: null });
     } catch (cause) {
       console.error(cause);
-      setLast({ inputs, error: FAILED });
+      setLast({ inputs, pngs, error: `${name}を作れませんでした。もう一度お試しください` });
     }
   };
 
   return (
-    <section className={styles.box} aria-label="A4 のポスター">
-      <h3 className={styles.title}>A4 のポスター</h3>
-      <form className={styles.form} noValidate onSubmit={create}>
+    <section className={styles.box} aria-label="ポスターと配るカード">
+      <h3 className={styles.title}>ポスターと配るカード</h3>
+      <form
+        className={styles.form}
+        noValidate
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          create(POSTER);
+        }}
+      >
         <label className={styles.label} htmlFor={headingId}>
           見出し（40 文字まで）
         </label>
@@ -85,35 +118,33 @@ export function PrintPoster({ projectId, url, style }: Props) {
           value={message}
           onChange={(event) => setMessage(event.target.value)}
         />
-        <Button type="submit" className={styles.create}>
-          ポスターを作る
-        </Button>
+        <div className={styles.buttons}>
+          <Button type="submit">ポスターを作る</Button>
+          <Button onClick={() => create(CARDS)}>配るカードを作る</Button>
+        </div>
         {error !== null && (
           <p id={errorId} className={styles.error} role="alert">
             {error}
           </p>
         )}
       </form>
-      {png !== null && (
-        <div className={styles.result}>
-          {/* biome-ignore lint/performance/noImgElement: ポスターは data URL の画像で、next/image の最適化は要らない */}
-          <img
-            className={styles.poster}
-            src={png}
-            alt="A4 のポスターの見本"
-            width={240}
-            height={340}
-          />
-          <div className={styles.resultText}>
-            <p className={styles.note}>
-              用紙サイズを A4 にして印刷し、貼る前にスマホで読み取れることを確かめてください
-            </p>
-            <a className={styles.save} href={png} download={`ar-${projectId}-poster.png`}>
-              ポスターを保存（PNG）
-            </a>
-          </div>
-        </div>
-      )}
+      {[POSTER, CARDS].map(({ kind, name, alt, note }) => {
+        const png = pngs[kind];
+        return (
+          png !== undefined && (
+            <div key={kind} className={styles.result}>
+              {/* biome-ignore lint/performance/noImgElement: 印刷する紙は data URL の画像で、next/image の最適化は要らない */}
+              <img className={styles.paper} src={png} alt={alt} width={240} height={340} />
+              <div className={styles.resultText}>
+                <p className={styles.note}>{note}</p>
+                <a className={styles.save} href={png} download={`ar-${projectId}-${kind}.png`}>
+                  {name}を保存（PNG）
+                </a>
+              </div>
+            </div>
+          )
+        );
+      })}
     </section>
   );
 }
