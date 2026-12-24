@@ -10,7 +10,8 @@ const canMove = (part: ImageTrackingPart): part is Keepable =>
  * ほかに紛らわしいものが無いときだけ組にする（注意書きなど、別に足した部品へ動きを移さない）
  */
 function pairsOf(before: Keepable[], after: Keepable[]): Map<Keepable, Keepable> {
-  const pairs = surePairs(before, after, (part) => part.motion === undefined);
+  // まとめてずらした部品は、1 つだけ動きが書かれていても組にしない（ずれた先が、隣の部品の前の場所と重なる）
+  const pairs = surePairs(before, after, () => true);
   const paired = new Set(pairs.values());
   const near = (list: Keepable[], part: Keepable) =>
     list.filter((other) => other.type === part.type && placeOf(other) === placeOf(part));
@@ -37,16 +38,17 @@ export function keepPartMotion(
   const kept = new Map<ImageTrackingPart, Keepable['motion']>();
   for (const [from, to] of pairs) if (to.motion === undefined) kept.set(to, from.motion);
   const paired = new Set(pairs.values());
-  // 同じ中身の残りの部品すべてに動きが書かれていれば、前の動きは書き直されたとみなす
+  const missing = all.filter(canMove).filter((old) => old.motion !== undefined && !pairs.has(old));
+  // 同じ中身の残りの部品すべてに動きが書かれ、数も足りていれば、前の動きは書き直されたとみなす
   const isRewritten = (old: Keepable) => {
     const rest = alike(after, old).filter((part) => !paired.has(part));
-    return rest.length > 0 && rest.every((part) => part.motion !== undefined);
+    return (
+      rest.length >= alike(missing, old).length && rest.every((part) => part.motion !== undefined)
+    );
   };
-  const lost = all.flatMap((old, i) =>
-    canMove(old) && old.motion !== undefined && !pairs.has(old) && !isRewritten(old)
-      ? [partName(old, i)]
-      : [],
-  );
+  const lost = missing
+    .filter((old) => !isRewritten(old))
+    .map((old) => partName(old, all.indexOf(old)));
   const names = next.flatMap((part, i) => (kept.get(part) ? [partName(part, i)] : [])).join('・');
   const parts = next.map((part) => {
     const motion = kept.get(part);

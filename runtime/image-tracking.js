@@ -1129,7 +1129,7 @@ void main() {
       // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
       if (part.settled && motion && !reduceMotion && !still) {
         const angle = solid ? Math.PI / 2 : tilt.rotation.x;
-        const since = shownFor - appearSeconds(appear) - motionDelay(index);
+        const since = shownFor - appearSeconds(appear) - motionDelay(motion, index);
         const size = body.scale.x;
         const sink = solid ? Math.max(0, -(tilt.position.z + solid.low * size)) : 0;
         const moved = motionPose(motion, since, { angle, size, sink });

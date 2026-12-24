@@ -71,11 +71,26 @@ describe('出た後の動き（part-motion.md の R2〜R4）', () => {
     }
   });
 
-  it('20 個並べても、動きの始まりはどれも違う', () => {
-    const delays = Array.from({ length: 20 }, (_, i) => motionDelay(i)).sort((a, b) => a - b);
-    for (const delay of delays) expect(delay).toBeLessThan(1.4);
-    for (const [i, delay] of delays.slice(1).entries())
-      expect(delay - (delays[i] as number)).toBeGreaterThan(0.03);
+  it.each([
+    ['float', 3.6],
+    ['bounce', 0.9],
+    ['sway', 2.4],
+    ['pulse', 1.8],
+  ] as const)(
+    '%s: 並べた部品の動きがそろわない（隣とは 1 回の 3 割以上、20 個のどれとも 3%% 以上ずれる）',
+    (motion, period) => {
+      const phases = Array.from({ length: 20 }, (_, i) => (motionDelay(motion, i) / period) % 1);
+      const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 1 - Math.abs(a - b));
+      for (const [i, a] of phases.entries()) {
+        expect(motionDelay(motion, i)).toBeLessThan(period);
+        for (const [k, b] of phases.slice(i + 1).entries())
+          expect(apart(a, b)).toBeGreaterThan(k === 0 ? 0.3 : 0.03);
+      }
+    },
+  );
+
+  it('動かない部品は遅らせない', () => {
+    expect(motionDelay('still', 3)).toBe(0);
   });
 
   it('脈打つ: 1〜1.1 倍に、約 1.8 秒で 1 回伸び縮みする', () => {

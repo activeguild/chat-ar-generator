@@ -87,8 +87,19 @@ const PULSE = { grow: 0.1, seconds: 1.8 };
 /** 0 から始まり、なめらかに 1 まで上がって戻る */
 const swell = (turns) => (1 - Math.cos(turns * TURN)) / 2;
 
-/** 並んだ部品の動きがそろわないよう、index 番目の部品の始まりを遅らせる秒数（20 個まで重ならない） */
-export const motionDelay = (index) => ((index * 0.618) % 1) * 1.4;
+const PERIODS = {
+  float: FLOAT.seconds,
+  bounce: BOUNCE.seconds,
+  sway: SWAY.seconds,
+  pulse: PULSE.seconds,
+};
+
+/**
+ * 並んだ部品の動きがそろわないよう、index 番目の部品の始まりを遅らせる秒数。
+ * 1 回の長さに対する割合でずらす（秒でずらすと、1 回の長さに近いずれで、ぴったり重なって見える）。
+ * 0.618（黄金比）の倍数の端数は、隣どうしも離れた番号どうしも重ならない
+ */
+export const motionDelay = (motion, index) => ((index * 0.618) % 1) * (PERIODS[motion] ?? 0);
 
 /**
  * 登場し終えてから seconds 秒の、出た後の動きの姿。止まった姿から始まる。angle は起きている角度（立体は直角）、size は部品の幅。

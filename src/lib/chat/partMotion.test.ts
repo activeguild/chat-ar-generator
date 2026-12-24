@@ -83,6 +83,31 @@ describe('keepPartMotion（省いた動きの引き継ぎ。part-motion.md の R
     });
   });
 
+  it('外れた動きのほうが、書き直した動きより多ければ知らせる', () => {
+    const before = [
+      shape('star', { x: -0.5, motion: 'float' }),
+      shape('star', { x: 0.5, motion: 'sway' }),
+    ];
+    const next = [shape('star', { motion: 'float' })];
+    expect(keepPartMotion(before, next)).toEqual({
+      parts: next,
+      notice: LOST('1. 3D の形・2. 3D の形'),
+    });
+  });
+
+  it('まとめてずらした部品の 1 つにだけ動きを書いたときは、隣の動きを付けずに知らせる', () => {
+    const next = [shape('star', { x: 0.5 }), shape('star', { x: 1, motion: 'bounce' })];
+    const float = shape('star', { x: 0, motion: 'float' });
+    expect(keepPartMotion([float, shape('star', { x: 0.5 })], next)).toEqual({
+      parts: next,
+      notice: LOST('1. 3D の形'),
+    });
+    expect(keepPartMotion([float, shape('star', { x: 0.5, motion: 'sway' })], next)).toEqual({
+      parts: next,
+      notice: LOST('1. 3D の形・2. 3D の形'),
+    });
+  });
+
   it('文だけを変えた部品には、同じ場所なら前の動きを残し、別に足した文字には付けない', () => {
     const before = [text('新発売', { motion: 'pulse' })];
     const note = text('※写真はイメージです', { y: -0.5 });
