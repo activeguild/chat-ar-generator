@@ -5,7 +5,7 @@ import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
-import { startLpShare } from './lp-share.js';
+import { copyText, startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
@@ -450,6 +450,30 @@ export function trackHeldKeys(target, names, paused) {
 }
 
 const photoOpen = () => document.body.classList.contains('photo-open');
+
+/**
+ * クリアのカードのコードをコピーできるようにする（docs/specs/find-game-clear-code.md）。前の案内を消す関数を返す。
+ * 案内が出るとカードの中身が伸びるので、resized で収め直してもらう
+ */
+export function startDoneCode(resized) {
+  const code = document.getElementById('doneCode');
+  if (!code) return () => undefined;
+  const note = document.getElementById('doneCopied');
+  document.getElementById('doneCopy').addEventListener('click', async () => {
+    note.textContent = '';
+    if (await copyText(code.textContent)) {
+      note.textContent = 'コピーしました';
+    } else {
+      window.getSelection().selectAllChildren(code);
+      note.textContent = 'コピーできませんでした。コードを長押ししてコピーしてください';
+    }
+    resized();
+    note.scrollIntoView({ block: 'nearest' });
+  });
+  return () => {
+    note.textContent = '';
+  };
+}
 
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
@@ -1624,7 +1648,9 @@ export function startAr360(THREE, config) {
     if (document.activeElement === doneBody) holdDoneFocus();
     for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
+  const clearCopyNote = startDoneCode(fitDoneCard);
   function openDoneCard() {
+    clearCopyNote();
     doneCard.hidden = false;
     // 背の低い画面で、目盛りと見つけた数をしまう。段の高さが変わるので、収める前に付ける
     document.body.classList.add('done-open');

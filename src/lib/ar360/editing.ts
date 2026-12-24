@@ -443,7 +443,7 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 
 /**
  * 「なし」「出さない」など、設定に無いのと同じ意味の値を比べる前に取り除く
- * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、
+ * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、クリアのカードのコードの空は find-game-clear-code.md の R7、
  * 写真の文字の空は photo-caption.md の決定 6、写真の枠の「なし」は photo-frame.md の R6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、見つける順番の OFF は find-game-order.md の R10、名前を隠す設定の OFF は find-game-hidden-names.md の R7、全部見つけたときの景色の「変えない」は find-game-clear-scene.md の R8、手に取って見る設定の OFF は ar360-pick-up.md の R9、環境音の「なし」は ar360-ambient-sound.md の R8、LP の動きなしは lp-entrance.md の R5、LP の模様なしは lp-pattern.md の R4、
  * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8、はずれでない（decoy: false）は find-game-decoy.md の R9、揺れ方の「ふわふわ浮く」は ar360-object-motion.md の R7）
  */
@@ -451,7 +451,7 @@ export function withoutImplicitNone(value: unknown): unknown {
   const config = value as {
     features?: {
       ambient?: { type?: unknown };
-      completion?: { type?: unknown };
+      completion?: { type?: unknown; code?: unknown };
       tap?: unknown;
       entrance?: unknown;
       findOrder?: unknown;
@@ -471,6 +471,10 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.features?.completion?.type === 'none') {
     result = { ...result, features: { ...result?.features, completion: undefined } };
+  }
+  if (config?.features?.completion?.code === '') {
+    const completion = { ...config.features.completion, code: undefined };
+    result = { ...result, features: { ...result?.features, completion } };
   }
   if (config?.features?.tap === 'none') {
     result = { ...result, features: { ...result?.features, tap: undefined } };

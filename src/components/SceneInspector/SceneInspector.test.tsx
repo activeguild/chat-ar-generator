@@ -902,6 +902,30 @@ describe('SceneInspector', () => {
     expect(within(features()).queryByLabelText('見出し（20 文字まで）')).toBeNull();
   });
 
+  it('クリアのカードに出すクーポンコード・合言葉を書ける（find-game-clear-code.md の R8）', async () => {
+    const initial: Ar360Config = {
+      ...editConfig,
+      features: {
+        ...editConfig.features,
+        findGame: true,
+        completion: { type: 'message', heading: 'クリア', text: '景品あり' },
+      },
+    };
+    render(<Harness initial={initial} start={section('features')} />);
+    const code = () => screen.getByLabelText('クーポンコード・合言葉（20 文字まで）');
+    expect(code()).toHaveValue('');
+    await userEvent.type(code(), 'AKI-2026');
+    expect(latest.features.completion).toEqual({
+      type: 'message',
+      heading: 'クリア',
+      text: '景品あり',
+      code: 'AKI-2026',
+    });
+    expect(code()).not.toHaveAccessibleDescription();
+    fireEvent.change(code(), { target: { value: 'A'.repeat(21) } });
+    expect(code()).toHaveAccessibleDescription('20 文字以下にしてください');
+  });
+
   it('クリアのメッセージがあるまま見つけるゲームを OFF にしても消さず、欄と理由を出す（決定 171）', async () => {
     const initial: Ar360Config = {
       ...editConfig,

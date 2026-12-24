@@ -1,4 +1,4 @@
-import { copyUrl } from './lp-share.js';
+import { copyText } from './lp-share.js';
 
 const COPY_AND_OPEN = 'リンクをコピーして、Safari や Chrome で開いてください';
 
@@ -69,7 +69,7 @@ export function showTrouble(
     copy.addEventListener('click', async () => {
       const url = window.location.href;
       copied.textContent = '';
-      copied.textContent = (await copyUrl(url))
+      copied.textContent = (await copyText(url))
         ? 'リンクをコピーしました'
         : `このリンクをコピーして開いてください: ${url}`;
     });

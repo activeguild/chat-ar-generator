@@ -981,6 +981,74 @@ describe('クリアのメッセージ（R27）', () => {
   });
 });
 
+describe('クリアのカードのコード（find-game-clear-code.md）', () => {
+  const withCode = (code?: string): Ar360Config => ({
+    ...valid,
+    features: {
+      ...valid.features,
+      findGame: true,
+      completion: {
+        type: 'message',
+        heading: 'クリア！',
+        text: '',
+        ...(code !== undefined && { code }),
+      },
+    },
+  });
+
+  it('20 文字までの 1 行と、空を受け付ける（R1）', () => {
+    for (const code of ['AKI-2026', 'あ'.repeat(20), '']) {
+      expect(parseAr360Config(withCode(code))).toEqual({ ok: true, config: withCode(code) });
+    }
+  });
+
+  it.each([
+    ['A'.repeat(21), '20 文字以下にしてください'],
+    ['A\nB', '改行の入った文字・空白だけの文字は使えません'],
+    ['　 ', '改行の入った文字・空白だけの文字は使えません'],
+  ])('%j は断る（R1）', (code, reason) => {
+    expect(parseAr360Config(withCode(code))).toEqual({
+      ok: false,
+      errors: [`features.completion.code: ${reason}`],
+    });
+  });
+
+  it('コードだけを書き忘れたら前の値を残し、残したことと消し方を伝える（R6）', () => {
+    const next = withCode();
+    expect(keepOmitted(withCode('AKI-2026'), next)).toEqual(withCode('AKI-2026'));
+    expect(keptNotice(withCode('AKI-2026'), next)).toBe(
+      'features.completion.code（AKI-2026）は書かれていなかったので、前の値を残しました。クリアのカードのコードを消すときは features.completion.code に "" を書いてください。',
+    );
+  });
+
+  it('メッセージを丸ごと書き忘れたら、コードも含めて残し、メッセージのことだけを伝える（R6）', () => {
+    const next: Ar360Config = { ...valid, features: { ...valid.features, findGame: true } };
+    expect(keepOmitted(withCode('AKI-2026'), next)).toEqual(withCode('AKI-2026'));
+    expect(keptNotice(withCode('AKI-2026'), next)).toBe(
+      'features.completion（message）は書かれていなかったので、前の値を残しました。クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。',
+    );
+  });
+
+  it('消す・書き換える・メッセージをやめる・前にコードが無いなら、残さず伝えない（R6）', () => {
+    const none: Ar360Config = {
+      ...valid,
+      features: { ...valid.features, findGame: true, completion: { type: 'none' } },
+    };
+    for (const [previous, next] of [
+      [withCode('AKI-2026'), withCode('')],
+      [withCode('AKI-2026'), withCode('HARU')],
+      [withCode('AKI-2026'), none],
+      [withCode(), withCode()],
+      [none, withCode()],
+    ] as const) {
+      expect(keepOmitted(previous, next)).toEqual(next);
+      expect(keptNotice(previous, next)).toBe('');
+    }
+    // 空を引き継いでも、カードには出ていないので伝えない
+    expect(keptNotice(withCode(''), withCode())).toBe('');
+  });
+});
+
 describe('LP の注意書き（R13・決定 188）', () => {
   const withNote = (text: string) => ({
     ...valid,

@@ -741,6 +741,44 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(html).toContain('<p class="done-text">&lt;img src=x&gt;</p>');
   });
 
+  const withCode = (code: string | undefined, text = 'お会計で使えます') =>
+    render({
+      features: {
+        ...config.features,
+        completion: {
+          type: 'message',
+          heading: 'クリア！',
+          text,
+          ...(code !== undefined && { code }),
+        },
+      },
+    });
+
+  it('コードがあれば、読む所の最後にコードと「コピー」と案内の場所を持つ（find-game-clear-code.md の R2）', () => {
+    const doc = withCode('<b>AKI</b>');
+    const body = doc.querySelector('.done-body');
+    expect(Array.from(body?.children ?? []).map((e) => e.id || e.className)).toEqual([
+      'done-count',
+      'doneHeading',
+      'done-text',
+      'done-code',
+    ]);
+    expect(doc.getElementById('doneCode')?.textContent).toBe('<b>AKI</b>');
+    const copy = doc.getElementById('doneCopy');
+    expect(copy?.textContent).toBe('コピー');
+    expect(copy?.getAttribute('type')).toBe('button');
+    expect(copy?.getAttribute('aria-label')).toBe('コードをコピー');
+    expect(doc.getElementById('doneCopied')?.getAttribute('role')).toBe('status');
+    expect(doc.getElementById('doneCopied')?.textContent).toBe('');
+    expect(withCode('AKI', '').querySelector('#doneHeading + .done-code')).not.toBeNull();
+  });
+
+  it.each([undefined, ''])('コードが %j なら枠も「コピー」も置かない（同 R1）', (code) => {
+    const doc = withCode(code);
+    expect(doc.querySelector('.done-code')).toBeNull();
+    expect(doc.getElementById('doneCopy')).toBeNull();
+  });
+
   it('メッセージが無い・「なし」なら、いままでどおり 3 秒の表示だけを置く', () => {
     for (const doc of [
       render(),

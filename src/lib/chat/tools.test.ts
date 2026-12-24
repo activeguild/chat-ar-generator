@@ -693,7 +693,7 @@ describe('TOOLS', () => {
     expect(features.required).not.toContain('completion');
     expect(tool?.description).toContain('features.completion');
     expect(SYSTEM_PROMPT).toContain(
-      '見つけるゲームが ON なら、全部見つけた後に伝えたいこと（景品の受け取り方・お礼など）があるかを聞き、あればクリアのメッセージ（features.completion）を提案する。景品・クーポンの中身や受け取り方は、ユーザーが話したことだけを書き、作らない。カードには「もう一度遊ぶ」のボタンがいつも付き、最初から遊び直せる（店頭・イベントで順に遊ぶ、子どもが繰り返すなどの体験に向く。設定では消せない）。もう一度遊べるようにしてほしいと頼まれたら、クリアのメッセージのある設定で set_ar_config を呼んで書き出し直してから、付いていることを伝える（前に書き出したページには、書き出し直すまで付かないため）。撮影ボタン（ui.photo）も出していれば、カードに「記念写真を撮る」のボタンも付き、3 秒（タイマーで 10 秒を選んでいれば 10 秒）数えて撮った後にカードへ戻る（設定では消せない。これも、前に書き出したページには書き出し直すまで付かない）',
+      '見つけるゲームが ON なら、全部見つけた後に伝えたいこと（景品の受け取り方・お礼など）があるかを聞き、あればクリアのメッセージ（features.completion）を提案する。景品・クーポンの中身や受け取り方は、ユーザーが話したことだけを書き、作らない。クーポンコード・合言葉があるかも聞き、あれば文に混ぜずに features.completion.code（20 文字まで・改行なし）に書く（カードに大きく出て、「コピー」のボタンが付く）。コードもユーザーが話したものだけを書き、作らない。書くときは、全員に同じコードが出ること、遊ばなくてもページのソースから読めることを伝える（1 人 1 回だけ・当たった人だけに配るコードには向かない）。カードには「もう一度遊ぶ」のボタンがいつも付き、最初から遊び直せる（店頭・イベントで順に遊ぶ、子どもが繰り返すなどの体験に向く。設定では消せない）。もう一度遊べるようにしてほしいと頼まれたら、クリアのメッセージのある設定で set_ar_config を呼んで書き出し直してから、付いていることを伝える（前に書き出したページには、書き出し直すまで付かないため）。撮影ボタン（ui.photo）も出していれば、カードに「記念写真を撮る」のボタンも付き、3 秒（タイマーで 10 秒を選んでいれば 10 秒）数えて撮った後にカードへ戻る（設定では消せない。これも、前に書き出したページには書き出し直すまで付かない）',
     );
   });
 
@@ -845,7 +845,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption と ui.photoFrame を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption と ui.photoFrame を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -1223,7 +1223,7 @@ describe('TOOLS', () => {
                 completion: {
                   type: 'object',
                   description:
-                    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須。none のときは heading と text を書かない。見つけるゲームが ON のときだけ message にできる。カードには「もう一度遊ぶ」のボタンがいつも付く（ページを開き直さずに最初から遊び直せる。設定では消せない。前に書き出したページには、書き出し直すまで付かない）',
+                    '見つけるゲームで全部見つけたときに出すクリアのメッセージ。「閉じる」を押すまで画面の中央にカードで出し続ける（景品の受け取り方・お礼など、見せ続けたい文）。type が message のときは heading（1〜20 文字）と text（0〜120 文字。改行してよい）が必須で、code（クーポンコード・合言葉）は任意。none のときは heading・text・code を書かない。見つけるゲームが ON のときだけ message にできる。カードには「もう一度遊ぶ」のボタンがいつも付く（ページを開き直さずに最初から遊び直せる。設定では消せない。前に書き出したページには、書き出し直すまで付かない）',
                   properties: {
                     type: {
                       type: 'string',
@@ -1233,6 +1233,11 @@ describe('TOOLS', () => {
                     },
                     heading: { type: 'string', description: 'カードの見出し（1〜20 文字）' },
                     text: { type: 'string', description: 'カードの文（0〜120 文字）' },
+                    code: {
+                      type: 'string',
+                      description:
+                        'カードに大きく出すクーポンコード・合言葉（0〜20 文字、改行なし）。「コピー」のボタンが付く。ユーザーが話したものだけを書き、作らない。全員に同じものが出る。省くと前の値が残る（消すときは "" を書く）',
+                    },
                   },
                   required: ['type'],
                 },
@@ -1355,7 +1360,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption と ui.photoFrame を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption と ui.photoFrame を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(

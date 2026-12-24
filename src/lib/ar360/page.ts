@@ -147,13 +147,18 @@ function doneView(config: Ar360Config): string {
   }
   const text =
     completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
+  // 読み上げでは、何をコピーするボタンかが分かるようにする
+  const code = completion.code
+    ? `
+  <div class="done-code"><strong id="doneCode">${escapeHtml(completion.code)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー">コピー</button><p id="doneCopied" role="status"></p></div>`
+    : '';
   const photo = showsPhoto(config.ui.photo)
     ? '\n  <button id="donePhoto" type="button">記念写真を撮る</button>'
     : '';
   return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="done-box">
 <div class="done-body">
   <p class="done-count">${count}</p>
-  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}
+  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}${code}
 </div>
 <div class="done-actions">${photo}
   <div class="row"><button id="doneReplay" type="button">もう一度遊ぶ</button><button id="doneClose" type="button">閉じる</button></div>

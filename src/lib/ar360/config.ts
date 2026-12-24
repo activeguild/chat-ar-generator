@@ -223,6 +223,13 @@ export const Ambient = z.discriminatedUnion('type', [
 
 export type Ambient = z.infer<typeof Ambient>;
 
+/** 1 行で出す文字。空は「出さない」。空白だけだと、文字の無い帯・枠になる */
+const singleLine = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .regex(/^(?!\s+$)[^\r\n\u2028\u2029]*$/, '改行の入った文字・空白だけの文字は使えません');
+
 /** 見つけるゲームで全部見つけたときに出すメッセージ（R27）。周囲の演出と同じく「なし」を明示できる形にする（決定 164） */
 export const Completion = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }).strict(),
@@ -231,6 +238,8 @@ export const Completion = z.discriminatedUnion('type', [
       type: z.literal('message'),
       heading: z.string().min(1).max(20),
       text: z.string().max(120),
+      /** クーポンコード・合言葉（docs/specs/find-game-clear-code.md） */
+      code: singleLine(20).optional(),
     })
     .strict(),
 ]);
@@ -309,12 +318,6 @@ export function shownLpPattern(lp: Lp): Exclude<Lp['pattern'], 'none' | undefine
   const { pattern } = lp;
   return pattern === undefined || pattern === 'none' || !takesLpPattern(lp) ? null : pattern;
 }
-
-/** 写真の文字。帯に 1 行で描くので改行は使えず、空白だけだと文字の無い帯になる */
-const PhotoCaption = z
-  .string()
-  .max(30)
-  .regex(/^(?!\s+$)[^\r\n\u2028\u2029]*$/, '改行の入った文字・空白だけの文字は使えません');
 
 export const Ar360ConfigSchema = z
   .object({
@@ -396,7 +399,7 @@ export const Ar360ConfigSchema = z
         // 撮影ボタン（R26）。この項目より前に作った設定には無く、出さないとみなす
         photo: Position.optional(),
         // 撮った写真の下に付ける帯の文字。無い・空なら帯を付けない（photo-caption.md）
-        photoCaption: PhotoCaption.optional(),
+        photoCaption: singleLine(30).optional(),
         // 撮った写真のまわりに付ける枠。無ければ枠なし（photo-frame.md）
         photoFrame: z.enum(PHOTO_FRAMES).optional(),
       })
@@ -604,6 +607,14 @@ function carriedCompletion(previous: Ar360Config, next: Ar360Config): Completion
   return previous.features.completion;
 }
 
+/** クリアのメッセージを書いて、コードだけを書き忘れたときに、前のコードを引き継ぐか */
+function carriedClearCode(previous: Ar360Config, next: Ar360Config): string | undefined {
+  const before = previous.features.completion;
+  const after = next.features.completion;
+  if (before?.type !== 'message' || after?.type !== 'message') return undefined;
+  return after.code === undefined ? before.code : undefined;
+}
+
 /** 書き忘れた見つける順番を前から引き継ぐか。順番が効かない・断られる書き出し（見つけるゲームが OFF・はずれあり）では引き継がない */
 function carriedFindOrder(previous: Ar360Config, next: Ar360Config): boolean | undefined {
   if (next.features.findOrder !== undefined || !next.features.findGame || hasDecoys(next)) {
@@ -653,7 +664,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の枠・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -704,6 +715,11 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (completion !== undefined) {
     kept = { ...kept, features: { ...kept.features, completion } };
   }
+  const code = carriedClearCode(previous, next);
+  if (code !== undefined && next.features.completion?.type === 'message') {
+    const withCode = { ...next.features.completion, code };
+    kept = { ...kept, features: { ...kept.features, completion: withCode } };
+  }
   return kept;
 }
 
@@ -742,6 +758,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const completion = carriedCompletion(previous, next);
   const completionKept = completion !== undefined && completion.type !== 'none';
   if (completionKept) kept.push(`features.completion（${completion.type}）`);
+  const clearCode = carriedClearCode(previous, next);
+  // 前が空なら、引き継いでもコードは出ないので伝えない
+  if (clearCode) kept.push(`features.completion.code（${clearCode}）`);
   const tap = next.features.tap === undefined ? previous.features.tap : undefined;
   const tapKept = tap !== undefined && tap !== 'none';
   if (tapKept) kept.push(`features.tap（${tap}）`);
@@ -781,6 +800,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     photoFrameKept ? '写真の枠を消すときは ui.photoFrame に "none" を書いてください。' : '',
     completionKept
       ? 'クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。'
+      : '',
+    clearCode
+      ? 'クリアのカードのコードを消すときは features.completion.code に "" を書いてください。'
       : '',
     tapKept ? '押したときの演出を消すときは features.tap に "none" を書いてください。' : '',
     entranceKept

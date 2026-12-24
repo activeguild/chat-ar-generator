@@ -14,12 +14,12 @@ async function shareSheet(url) {
   }
 }
 
-/** URL をコピーできたら true */
-export async function copyUrl(url) {
+/** 文字をコピーできたら true */
+export async function copyText(text) {
   // HTTPS でないページには無い
   if (!navigator.clipboard) return false;
   try {
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(text);
     return true;
   } catch (err) {
     console.warn(err);
@@ -36,7 +36,7 @@ export function startLpShare() {
       const url = window.location.href;
       note.textContent = '';
       if (await shareSheet(url)) return;
-      note.textContent = (await copyUrl(url))
+      note.textContent = (await copyText(url))
         ? 'URLをコピーしました'
         : `このURLを送ってください: ${url}`;
       // 画面の下の端のボタンを押したとき、案内がその下に隠れて無反応に見えないようにする
