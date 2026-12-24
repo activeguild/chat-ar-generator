@@ -33,7 +33,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { IconButton } from '../IconButton/IconButton';
-import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import { LpThemePicker } from '../LpThemePicker/LpThemePicker';
 import styles from './LpInspector.module.scss';
@@ -45,8 +45,10 @@ type Props = {
   errors: string[];
   /** 選んでいる部品。null なら全体の見た目を出す */
   selected: number | null;
-  onChange: (config: ArConfig) => void;
+  /** separate なら、続けて直しても「元に戻す」の別の 1 回分にする */
+  onChange: (config: ArConfig, separate?: boolean) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  onCutOut: CutOut;
 };
 
 const SIZES = [
@@ -78,7 +80,15 @@ const backgrounds = (imageTracking: boolean) =>
   ] as const;
 
 /** LP の編集画面の右の設定。選んだ部品の設定、何も選んでいなければ全体の見た目 */
-export function LpInspector({ config, uploads, errors, selected, onChange, onUpload }: Props) {
+export function LpInspector({
+  config,
+  uploads,
+  errors,
+  selected,
+  onChange,
+  onUpload,
+  onCutOut,
+}: Props) {
   // 画像の背景に切り替えたいが、使える画像がまだ無い（アップロードを待つ）
   // 切り替えようとしたときの背景を覚え、元に戻すなどで背景が変わったら待つのをやめる
   const [wantImageFor, setWantImageFor] = useState<Lp['background'] | null>(null);
@@ -86,7 +96,8 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
   const wantImageBackground = wantImageFor === config.lp.background;
   const errorsAt = (path: string) => errorsFor(errors, path);
   const { lp } = config;
-  const setLp = (patch: Partial<Lp>) => onChange({ ...config, lp: { ...lp, ...patch } });
+  const setLp = (patch: Partial<Lp>, separate?: boolean) =>
+    onChange({ ...config, lp: { ...lp, ...patch } }, separate);
   const current = selected === null ? undefined : lp.blocks[selected];
 
   if (current !== undefined && selected !== null) {
@@ -96,10 +107,11 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
           block={current}
           errors={(key) => errorsAt(`lp.blocks.${selected}.${key}`)}
           uploads={uploads}
-          onChange={(block) =>
-            setLp({ blocks: lp.blocks.map((b, i) => (i === selected ? block : b)) })
+          onChange={(block, separate) =>
+            setLp({ blocks: lp.blocks.map((b, i) => (i === selected ? block : b)) }, separate)
           }
           onUpload={onUpload}
+          onCutOut={onCutOut}
         />
       </FieldGroup>
     );
@@ -330,12 +342,14 @@ function BlockFields({
   uploads,
   onChange,
   onUpload,
+  onCutOut,
 }: {
   block: LpBlock;
   errors: (key: string) => string[];
   uploads: UploadedImage[];
-  onChange: (block: LpBlock) => void;
+  onChange: (block: LpBlock, separate?: boolean) => void;
   onUpload: Props['onUpload'];
+  onCutOut: CutOut;
 }) {
   switch (block.type) {
     case 'heading':
@@ -443,7 +457,8 @@ function BlockFields({
             uploads={uploads}
             value={block.file}
             onUpload={onUpload}
-            onChange={(file) => onChange({ ...block, file })}
+            onCutOut={onCutOut}
+            onChange={(file, separate) => onChange({ ...block, file }, separate)}
           />
           <SelectField
             label="幅"
@@ -477,7 +492,8 @@ function BlockFields({
             uploads={uploads}
             value={block.file}
             onUpload={onUpload}
-            onChange={(file) => onChange({ ...block, file })}
+            onCutOut={onCutOut}
+            onChange={(file, separate) => onChange({ ...block, file }, separate)}
           />
           <TextField
             label="代わりの文（60 文字まで）"

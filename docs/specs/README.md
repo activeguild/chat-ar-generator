@@ -87,6 +87,7 @@
 | [image-tracking-ar.md](./image-tracking-ar.md) | チャットで画像トラッキングの AR ページを作る（プリセット 8 つ・種類はヒアリングで判断） | 確定 |
 | [restore-version.md](./restore-version.md) | 前に書き出した内容に戻す | 確定 |
 | [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
+| [ar-page-file-versions.md](./ar-page-file-versions.md) | 置き直した AR ページが、前に開いた人の端末でも新しい内容で動くようにする（360 度・画像トラッキング） | 確定 |
 | [ar-context-lost.md](./ar-context-lost.md) | 体験の途中で 3D の画面が止まったとき、理由と「開き直す」を出す（360 度・画像トラッキング） | 確定 |
 | [ar-keyboard.md](./ar-keyboard.md) | PC のキーボードで AR ページを使ったときの、歩き続ける点と、見えないボタンが選ばれる点を直す（360 度・画像トラッキング） | 確定 |
 | [ar-load-trouble.md](./ar-load-trouble.md) | AR ページを読み込めない・時間がかかるとき、理由と「開き直す」ボタンを出す（360 度・画像トラッキング） | 確定 |
@@ -132,6 +133,7 @@
 | [part-pick-up.md](./part-pick-up.md) | 画像トラッキングで、押した 3D の形・画像を手に取り、なぞって回しながら大きく見る | 確定 |
 | [part-motion.md](./part-motion.md) | 画像トラッキングの部品を、出た後も浮く・弾む・揺れる・脈打つように動かす | 確定 |
 | [upload-auto-fit.md](./upload-auto-fit.md) | 大きすぎる画像を断らず、使える大きさに自動で縮めて送る | 確定 |
+| [image-cutout.md](./image-cutout.md) | 編集画面で、ロゴ・画像・キャラクターの 1 色の背景をボタン 1 回で透明にする | 確定 |
 | [image-tracking-aim-tips.md](./image-tracking-aim-tips.md) | 画像トラッキングで、画像がなかなか見つからないとき、映し方のコツを出す | 確定 |
 | [icon-buttons.md](./icon-buttons.md) | アイコンで伝わるボタンを、アイコンにする（画面・編集画面） | 確定 |
 | [top-page-look.md](./top-page-look.md) | トップページを、作り始めやすい見た目にする（ロゴ・つづきから・例） | 確定 |

@@ -38,6 +38,7 @@ function Harness({
   mediaList = media,
   onUpload = vi.fn(),
   onUploadMedia = vi.fn(),
+  onCutOut = vi.fn(),
 }: {
   initial: ImageTrackingConfig;
   selection: PartsSelection | null;
@@ -45,6 +46,7 @@ function Harness({
   mediaList?: UploadedMedia[];
   onUpload?: (file: File, purpose: 'lp' | 'background') => Promise<UploadedImage>;
   onUploadMedia?: (file: File, kind: 'video' | 'audio') => Promise<UploadedMedia>;
+  onCutOut?: (file: string, all: boolean) => Promise<UploadedImage>;
 }) {
   const [config, setConfig] = useState(initial);
   latest = config;
@@ -59,6 +61,7 @@ function Harness({
         onChange={setConfig}
         onUpload={onUpload}
         onUploadMedia={onUploadMedia}
+        onCutOut={onCutOut}
       />
     </OpenFolds>
   );
@@ -264,6 +267,7 @@ describe('PartsInspector', () => {
             onChange={() => {}}
             onUpload={vi.fn()}
             onUploadMedia={vi.fn()}
+            onCutOut={vi.fn()}
           />
         </FoldProvider>
       );
@@ -919,5 +923,44 @@ describe('PartsInspector', () => {
     );
     await userEvent.click(screen.getByLabelText('動画が終わってから流す'));
     expect(part(1)).toMatchObject({ afterVideo: true });
+  });
+
+  it.each<[string, ImageTrackingPart, boolean]>([
+    ['画像', { type: 'image', file: 'image-2.png', ...at }, true],
+    [
+      'キャラクター',
+      { type: 'character', media: 'image', file: 'image-2.png', lines: ['やあ'], ...at },
+      true,
+    ],
+    [
+      '素材の無いキャラクター',
+      { type: 'character', media: 'image', file: '', lines: ['やあ'], ...at },
+      false,
+    ],
+    [
+      '解説カード',
+      {
+        type: 'card',
+        heading: '新発売',
+        text: '',
+        file: 'image-2.png',
+        links: [],
+        color: '#FFFFFF',
+        textColor: '#14213D',
+        ...at,
+      },
+      false,
+    ],
+    ['ページ送り', { type: 'slides', files: ['image-2.png', 'image-4.png'], ...at }, false],
+  ])('image-cutout.md の R1・R2: %sの「背景を透明にする」', async (_, target, shown) => {
+    const added = { file: 'image-4.png', width: 400, height: 400, bytes: 100 };
+    const onCutOut = vi.fn(async () => added);
+    render(<Harness initial={withParts(target)} selection={part0} onCutOut={onCutOut} />);
+    const button = screen.queryByRole('button', { name: '背景を透明にする' });
+    expect(button !== null).toBe(shown);
+    if (button === null) return;
+    await userEvent.click(button);
+    expect(onCutOut).toHaveBeenCalledWith('image-2.png', false);
+    expect(part()).toEqual({ ...target, file: 'image-4.png' });
   });
 });

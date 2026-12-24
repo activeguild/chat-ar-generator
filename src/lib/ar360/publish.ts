@@ -1,5 +1,6 @@
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { addFileVersions } from '../ar/fileVersions';
 import { copyThree } from '../ar/oldSafari';
 import { writeQrScript } from '../ar/qrScript';
 import type { UploadedImage } from '../projects/types';
@@ -108,5 +109,6 @@ export async function publishAr360(input: PublishInput): Promise<void> {
     for (const file of imageFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }
+    await addFileVersions(staging, []);
   });
 }
