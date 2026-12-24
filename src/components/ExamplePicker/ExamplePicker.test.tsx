@@ -55,6 +55,12 @@ describe('ExamplePicker', () => {
     expect(screen.getByRole('button', { name: /空飛ぶ水族館/ })).toHaveTextContent(
       '空飛ぶ水族館作成中…',
     );
-    expect(screen.getAllByText('作成中…')).toHaveLength(1);
+    // 押せないほかの例は薄くするが、押した例は「作成中…」が読めるように薄くしない
+    expect(
+      screen
+        .getAllByRole('button')
+        .filter((b) => b.classList.contains('creating'))
+        .map((b) => b.textContent),
+    ).toEqual(['空飛ぶ水族館作成中…']);
   });
 });

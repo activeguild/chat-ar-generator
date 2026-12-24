@@ -43,7 +43,7 @@ export function ExamplePicker({ disabled, creating, onPick }: Props) {
           <button
             key={id}
             type="button"
-            className={styles.example}
+            className={creating === id ? `${styles.example} ${styles.creating}` : styles.example}
             disabled={disabled}
             onClick={() => onPick(id)}
           >

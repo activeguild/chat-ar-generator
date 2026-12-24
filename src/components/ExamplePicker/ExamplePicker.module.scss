@@ -44,6 +44,11 @@
   }
 }
 
+/* 押した例は、押せなくても「作成中…」を読めるように薄くしない */
+.creating:disabled {
+  opacity: 1;
+}
+
 .picture {
   display: block;
   width: 100%;
