@@ -17,9 +17,8 @@ import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
 import {
   type HardToRead,
   hardToRead,
-  LP_TEXT_OPACITY,
-  lpGrounds,
   patternHurts,
+  textProblem,
 } from '../../lib/ar360/readability';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
@@ -222,7 +221,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
             onChange={(textColor) => setLp({ textColor })}
           />
           <ReadableHint
-            problem={hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY)}
+            problem={textProblem(lp)}
             text="文字"
             ground="背景"
             stop={patternHurts(lp) ? '背景の模様を「なし」にするか、' : ''}

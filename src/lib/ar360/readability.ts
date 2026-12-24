@@ -97,7 +97,8 @@ export function lpGrounds(lp: Lp): string[] {
   return [...grounds, ...[...grounds].reverse().map((c) => patterned(c, buttonColor))];
 }
 
-const textProblem = (lp: Lp) => hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY);
+/** LP の文字が背景（模様を含む）に対して読みにくいか */
+export const textProblem = (lp: Lp) => hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY);
 
 /** 文字が読みにくいのが模様のせいか（模様をやめれば、いまの文字の色で読める） */
 export function patternHurts(lp: Lp): boolean {

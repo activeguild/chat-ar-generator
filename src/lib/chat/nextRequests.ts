@@ -10,7 +10,7 @@ import {
   takesLpPattern,
 } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
-import { patternHurts } from '../ar360/readability';
+import { textProblem } from '../ar360/readability';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { hasPartInfo, MAX_PARTS } from '../imageTracking/config';
 
@@ -103,7 +103,9 @@ const GLOW = { label: '物を光らせる', text: '置いた物を光らせて�
 
 /** 模様が無く、敷いてもいまの文字の色で読める LP か */
 const wantsPattern = (lp: Lp) =>
-  takesLpPattern(lp) && shownLpPattern(lp) === null && !patternHurts({ ...lp, pattern: 'dots' });
+  takesLpPattern(lp) &&
+  shownLpPattern(lp) === null &&
+  textProblem({ ...lp, pattern: 'dots' }) === null;
 
 /** [出す条件, 案]。上から順に並べる */
 type Rule = [boolean, NextRequest];
