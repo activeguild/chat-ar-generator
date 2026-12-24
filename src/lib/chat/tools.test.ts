@@ -304,7 +304,9 @@ describe('TOOLS', () => {
     expect(line).toContain('colors は付けない');
     expect(line).toContain('ボタンの色で、見本よりうすく敷かれることを質問の文で伝える');
     expect(line).toContain('模様を選ぶ質問以外では、value を pattern- で始めない');
-    expect(line).toContain('背景が画像かぼかしなら、模様は出ないので');
+    expect(line).toContain(
+      'いまの LP の背景が画像かぼかしなら、模様は出ないので、聞かずに書き出さず、選択肢も出す前に',
+    );
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
 
