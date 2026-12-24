@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
+import type { LpBlock } from '../../lib/ar360/config';
 import { renderArPage } from '../../lib/ar/page';
 import { moveBlock, sameConfig, setBlockItems, setBlockText } from '../../lib/ar360/editing';
 import styles from './LpCanvas.module.scss';
@@ -10,7 +11,8 @@ type Props = {
   /** 元に戻す・やり直すをした回数 */
   revision: number;
   selected: number | null;
-  onSelect: (index: number | null) => void;
+  /** typing は、この後に組み直したページで、押した部品の文字にカーソルが出る */
+  onSelect: (index: number | null, typing?: boolean) => void;
   onChange: (config: ArConfig) => void;
 };
 
@@ -33,6 +35,8 @@ const SCREENS: { value: Screen; label: string; width: number; height: number }[]
 
 const isIndex = (value: unknown, length: number): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
+/** キャンバスで文字を書き換えられる部品（runtime/lp-editor.js と同じ） */
+const TEXT_BLOCKS = ['heading', 'text', 'note', 'button', 'list', 'share'];
 const isTextList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v === 'string');
 
@@ -95,7 +99,8 @@ export function LpCanvas({ projectId, config, revision, selected, onSelect, onCh
         } else if (isIndex(data.index, count)) {
           // 選んでいるものをもう一度押したときは組み直さないので、次の組み直しまで残さない
           focusNext.current = data.index !== selected;
-          onSelect(data.index);
+          const { type } = config.lp.blocks[data.index] as LpBlock;
+          onSelect(data.index, focusNext.current && TEXT_BLOCKS.includes(type));
         }
       } else if (data.type === 'text') {
         if (!isIndex(data.index, count) || typeof data.text !== 'string') return;

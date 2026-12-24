@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
@@ -1391,6 +1391,12 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
   });
 
   describe('選んだ物をキーで消す・複製する（editor-selection-keys.md）', () => {
+    // 自分あての知らせを、送った順にすぐ届ける
+    beforeEach(() => {
+      vi.spyOn(window, 'postMessage').mockImplementation((data: unknown) => deliver(data));
+    });
+    const pressInFrame = (options: KeyboardEventInit) =>
+      press(frame().contentWindow as Window, options);
     const DELETE = { key: 'Delete' };
     const CTRL_D = { key: 'd', ctrlKey: true };
     const objectNames = () =>
@@ -1518,10 +1524,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         if (inText) {
           const page = frame().contentDocument as Document;
           page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森へ</h1>';
-          const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
           press(page.querySelector('h1') as HTMLElement, CTRL_Z);
-          for (const [data] of send.mock.calls as unknown[][]) deliver(data);
-          send.mockRestore();
         } else {
           pressInFrame(CTRL_Z);
         }
@@ -1544,6 +1547,44 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       },
     );
 
+    it('LP: 文字の部品を押してカーソルが出るまでの Backspace で、部品を消さない。文字の無い部品は消せる（R1・R3）', () => {
+      stubMatchMedia(true);
+      setup();
+      const count = editConfig.lp.blocks.length;
+      pick(0);
+      expect(pressInFrame({ key: 'Backspace' }).defaultPrevented).toBe(true);
+      expect(shown().lp.blocks).toHaveLength(count);
+      // 選んでいる部品をもう一度押したときは組み直さず、カーソルは文字を押したときだけ出る
+      pick(0);
+      pressInFrame(DELETE);
+      expect(shown().lp.blocks).toHaveLength(count - 1);
+    });
+
+    it('LP: 余白・区切り線など文字の無い部品は、キャンバスで押してすぐ消せる（R1）', () => {
+      stubMatchMedia(true);
+      const blocks = [...editConfig.lp.blocks, { type: 'spacer' as const, size: 'small' as const }];
+      setup({ config: { ...editConfig, lp: { ...editConfig.lp, blocks } } });
+      pick(blocks.length - 1);
+      pressInFrame(DELETE);
+      expect(shown().lp.blocks).toEqual(editConfig.lp.blocks);
+    });
+
+    it('押した知らせは、先に押したキーを追い越さない（R3）', () => {
+      stubMatchMedia(true);
+      setup();
+      const count = editConfig.lp.blocks.length;
+      pick(0);
+      const waiting: unknown[] = [];
+      vi.mocked(window.postMessage).mockImplementation((data: unknown) => {
+        waiting.push(data);
+      });
+      pressInFrame({ key: 'Backspace' });
+      touch(frame().contentWindow as Window);
+      for (const data of waiting) deliver(data);
+      expect(waiting).toHaveLength(2);
+      expect(shown().lp.blocks).toHaveLength(count);
+    });
+
     it('LP: 書き換えた後に戻さず消せて、消した分を戻した後もまた消せる（R1・R6）', () => {
       stubMatchMedia(true);
       setup();
@@ -1551,6 +1592,9 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       const [, ...rest] = editConfig.lp.blocks.map((b) => ('text' in b ? b.text : undefined));
       pick(0);
       post({ type: 'text', index: 0, text: '夜の森へ' });
+      const page = frame().contentDocument as Document;
+      page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森へ</h1>';
+      press(page.querySelector('h1') as HTMLElement, { key: 'Enter' });
       pressInFrame(DELETE);
       expect(texts()).toEqual(rest);
       pressInFrame(CTRL_Z);
@@ -1601,10 +1645,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       pick(0);
       const page = frame().contentDocument as Document;
       page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森</h1>';
-      const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
       press(page.querySelector('h1') as HTMLElement, CTRL_Z);
-      for (const [data] of send.mock.calls as unknown[][]) deliver(data);
-      send.mockRestore();
       expect(shown().lp.blocks).toHaveLength(count);
       pressInFrame({ key: 'Backspace' });
       expect(shown().lp.blocks).toHaveLength(count);
@@ -1626,6 +1667,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         new File(['x'], 'a.png', { type: 'image/png' }),
       );
       pick(0);
+      // 待つ間の画面は押せず、押した所は一覧や中央の外になる
+      touch(screen.getByRole('status'));
       expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
       pressInFrame(DELETE);
       expect(objectNames()).toHaveLength(3);
@@ -1634,6 +1677,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(pressInFrame(DELETE).defaultPrevented).toBe(false);
       rerender(<EditorOverlay {...props} hidden={false} />);
       expect(objectNames()).toEqual(['1. あ *', '2. い', '3. う']);
+      pick(0);
       pressInFrame(DELETE);
       expect(objectNames()).toEqual(['1. い *', '2. う']);
     });

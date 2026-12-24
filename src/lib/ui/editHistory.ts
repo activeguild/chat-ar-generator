@@ -19,8 +19,11 @@ export type EditHistory<S> = {
   last: { place: string; at: number } | null;
   /** 戻した・やり直した・edit で直した回数。中央のページから届いた知らせが、それより前のページのものかを見分ける */
   revision: number;
-  /** LP の文字を戻した・やり直した後、まだどこも触っていない（打ち直すつもりの Backspace で部品を消さないため） */
-  textUndone: boolean;
+  /**
+   * 次に押すキーは、LP のキャンバスの文字を打つつもりのことがある（文字の部品を押してカーソルが出るまでの間と、
+   * 文字を戻した・やり直した後）。文字を打つか、どこかを触るまで true
+   */
+  typingNext: boolean;
 };
 
 export type EditAction<S> =
@@ -29,9 +32,9 @@ export type EditAction<S> =
   | { type: 'change'; config: ArConfig; at: number; separate?: boolean }
   | { type: 'select'; selection: S }
   /** いまの設定と選択から、次の設定と選択を作る（キーで消す・複製する）。必ず 1 回分にする。null なら何もしない */
-  | { type: 'edit'; edit: (present: Snapshot<S>, textUndone: boolean) => Snapshot<S> | null }
-  /** 編集画面を触った。文字にカーソルがあるまま戻すときは、触った後でも textUndone にする */
-  | { type: 'touch'; textUndone: boolean }
+  | { type: 'edit'; edit: (present: Snapshot<S>, typingNext: boolean) => Snapshot<S> | null }
+  /** 編集画面を触った・キャンバスの文字の中でキーを押した */
+  | { type: 'touch'; typingNext: boolean }
   | { type: 'undo' }
   | { type: 'redo' };
 
@@ -119,7 +122,7 @@ export function startHistory<S>(config: ArConfig, selection: S): EditHistory<S> 
     future: [],
     last: null,
     revision: 0,
-    textUndone: false,
+    typingNext: false,
   };
 }
 
@@ -155,18 +158,18 @@ const isTextChange = (a: ArConfig, b: ArConfig) => LP_TEXT.test(changePlace(a, b
 
 /** 編集画面の取り消しの履歴（docs/specs/editor-undo.md） */
 export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): EditHistory<S> {
-  const { past, present, future, revision, textUndone } = history;
+  const { past, present, future, revision, typingNext } = history;
   switch (action.type) {
     case 'change':
       return changed(history, action);
     case 'select':
       return { ...history, present: { ...present, selection: action.selection } };
     case 'touch':
-      return action.textUndone === textUndone
+      return action.typingNext === typingNext
         ? history
-        : { ...history, textUndone: action.textUndone };
+        : { ...history, typingNext: action.typingNext };
     case 'edit': {
-      const next = action.edit(present, textUndone);
+      const next = action.edit(present, typingNext);
       if (next === null) return history;
       return {
         ...history,
@@ -187,7 +190,7 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
         future: [present, ...future],
         last: null,
         revision: revision + 1,
-        textUndone: textUndone || isTextChange(present.config, before.config),
+        typingNext: typingNext || isTextChange(present.config, before.config),
       };
     }
     case 'redo': {
@@ -199,7 +202,7 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
         future: rest,
         last: null,
         revision: revision + 1,
-        textUndone: textUndone || isTextChange(present.config, after.config),
+        typingNext: typingNext || isTextChange(present.config, after.config),
       };
     }
   }

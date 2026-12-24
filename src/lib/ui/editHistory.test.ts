@@ -443,16 +443,16 @@ describe('設定と選択をまとめて直す（edit）', () => {
     expect(run(start(title('0')), ...many).past).toHaveLength(100);
   });
 
-  it('LP の文字を戻した・やり直したら、触るまで textUndone を渡す。ほかを戻したときは渡さない', () => {
+  it('LP の文字を戻した・やり直したら、触るまで typingNext を渡す。ほかを戻したときは渡さない', () => {
     const flags: boolean[] = [];
     const look: EditAction<string | null> = {
       type: 'edit',
-      edit: (_, textUndone) => {
-        flags.push(textUndone);
+      edit: (_, typingNext) => {
+        flags.push(typingNext);
         return null;
       },
     };
-    const touch = (textUndone: boolean) => ({ type: 'touch', textUndone }) as const;
+    const touch = (typingNext: boolean) => ({ type: 'touch', typingNext }) as const;
     const text = (value: string, from = editConfig) =>
       lp({ blocks: [{ ...from.lp.blocks[0], text: value } as never, ...from.lp.blocks.slice(1)] });
     const typed = run(start(), change(text('星')), look, undo, look);

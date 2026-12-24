@@ -75,6 +75,13 @@ function middlePage(columns: HTMLElement | null) {
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
 
+/** 触ったことを、先に押したキーの知らせの後ろに並べる（追い越すと、押した時には消さないはずの部品が消える） */
+const touch = (typingNext: boolean) =>
+  window.postMessage(
+    { source: 'editor-overlay', type: 'touch', typingNext },
+    window.location.origin,
+  );
+
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
 
@@ -162,6 +169,13 @@ export function EditorOverlay({
     [],
   );
   const setBlock = useCallback((next: number | null) => select({ block: next }), [select]);
+  const pickBlock = useCallback(
+    (next: number | null, typing = false) => {
+      setBlock(next);
+      if (typing) dispatch({ type: 'touch', typingNext: true });
+    },
+    [setBlock],
+  );
   const setScene = useCallback((next: SceneSelection | null) => select({ scene: next }), [select]);
   const setPart = useCallback((next: PartsSelection | null) => select({ part: next }), [select]);
 
@@ -186,9 +200,9 @@ export function EditorOverlay({
           ? { type }
           : {
               type: 'edit',
-              edit: (present, textUndone) =>
+              edit: (present, typingNext) =>
                 // 文字を打ち直すつもりの Backspace で、部品を消さない
-                type === 'remove' && textUndone ? null : editSelection(type, present),
+                type === 'remove' && typingNext ? null : editSelection(type, present),
             },
       ),
     );
@@ -201,20 +215,20 @@ export function EditorOverlay({
   const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = selectionKey(event);
     if (type === null || !wide || hidden) return;
-    if (!onSelection.current || isTyping(event.target)) return;
+    // アップロードを待つ間は、どこを触ってもほかの操作はできない
+    if (!(onSelection.current || uploading) || isTyping(event.target)) return;
     // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
     event.preventDefault();
     if (!uploading && !asking && !event.repeat) stepInOrder(type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
+    if (inFrame && isTyping(event.target)) touch(type !== null);
     if (type === null) {
       onSelectionKey(event, inFrame);
       return;
     }
     if (!editable) return;
-    // 文字を戻すとページを組み直し、カーソルが文字から外れる
-    if (inFrame && isTyping(event.target)) dispatch({ type: 'touch', textUndone: true });
     // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
     event.preventDefault();
     // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
@@ -245,7 +259,7 @@ export function EditorOverlay({
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
     const onFrameTouch = () => {
       onSelection.current = true;
-      dispatch({ type: 'touch', textUndone: false });
+      touch(false);
     };
     const onTouch = ({ target }: Event) => {
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
@@ -253,7 +267,7 @@ export function EditorOverlay({
       const at = target as Node;
       onSelection.current =
         columns.current?.contains(at) === true && settings.current?.contains(at) === false;
-      dispatch({ type: 'touch', textUndone: false });
+      touch(false);
     };
     // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
@@ -261,7 +275,8 @@ export function EditorOverlay({
       if (source === null || origin !== window.location.origin) return;
       const frame = columns.current?.querySelector('iframe');
       if (source === window && data?.source === 'editor-overlay') {
-        latest.current.step(data.type);
+        if (data.type === 'touch') dispatch(data);
+        else latest.current.step(data.type);
         return;
       }
       if (source !== frame?.contentWindow) return;
@@ -430,7 +445,7 @@ export function EditorOverlay({
                 config={draft}
                 revision={revision}
                 selected={block}
-                onSelect={setBlock}
+                onSelect={pickBlock}
                 onChange={change}
               />
             ) : (
