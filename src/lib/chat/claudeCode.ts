@@ -27,7 +27,7 @@ import {
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
-import { NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { finishClosing, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
 import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -214,6 +214,10 @@ export async function runClaudeCodeTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
+    if (declined) {
+      const text = finishClosing(record.publishedVersion > publishedBefore);
+      record.timeline.push({ kind: 'assistant', text });
+    }
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -234,6 +238,8 @@ export async function runClaudeCodeTurn(
     controller.abort();
   }, deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let asked = false;
+  // 残りを任された返答で質問を断り、その後まだ文が無い
+  let declined = false;
   let configErrors = 0;
   // いまの返答（replyId）の始まりの設定
   let configBefore = record.config;
@@ -245,8 +251,7 @@ export async function runClaudeCodeTurn(
     QuestionInput.shape,
     async (args) => {
       if (record.finishing) {
-        // 断った質問の前置きの文だけでは、仕上がったことにしない（その後に文か書き出しがあれば成功）
-        wrote = false;
+        declined = true;
         return error(NO_MORE_QUESTIONS);
       }
       if (asked) return error(ONE_QUESTION);
@@ -361,7 +366,10 @@ export async function runClaudeCodeTurn(
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
         const { said, hidden: hid, shown } = assistantText(message.message.content);
         if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
-        if (said) wrote = true;
+        if (said) {
+          wrote = true;
+          declined = false;
+        }
         if (hid) hidden = true;
         if (message.message.stop_reason === 'refusal') refused = true;
       }
@@ -389,7 +397,7 @@ export async function runClaudeCodeTurn(
   if (asked) return succeed();
   if (failed) return failTurn(record, MESSAGES.failed);
   // 文も質問も書き出しも無いまま終わった
-  if (!wrote && record.publishedVersion === publishedBefore) {
+  if (!wrote && !declined && record.publishedVersion === publishedBefore) {
     return failTurn(record, MESSAGES.failed);
   }
   return succeed();

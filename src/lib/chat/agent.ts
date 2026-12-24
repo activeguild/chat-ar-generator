@@ -22,7 +22,7 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
-import { NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { finishClosing, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
 import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -413,6 +413,10 @@ export async function runTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
+    if (declined) {
+      const text = finishClosing(record.publishedVersion > publishedBefore);
+      record.timeline.push({ kind: 'assistant', text });
+    }
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -427,6 +431,8 @@ export async function runTurn(
   };
   let wrote = false;
   let hidden = false;
+  // 残りを任された返答で質問を断り、その後まだ文が無い
+  let declined = false;
 
   const deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let configErrors = 0;
@@ -457,7 +463,10 @@ export async function runTurn(
     }
     const { said, hidden: hid, shown } = assistantText(response.content);
     if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
-    if (said) wrote = true;
+    if (said) {
+      wrote = true;
+      declined = false;
+    }
     if (hid) hidden = true;
     if (response.stop_reason === 'refusal') {
       dropRefused(record, start, kept);
@@ -475,8 +484,7 @@ export async function runTurn(
           results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content });
         if (record.finishing) {
           refuse(NO_MORE_QUESTIONS);
-          // 断った質問の前置きの文だけでは、仕上がったことにしない（その後に文か書き出しがあれば成功）
-          wrote = false;
+          declined = true;
           continue;
         }
         if (questionId === null && mustReadFirst(configBefore, record.config)) {
@@ -505,7 +513,7 @@ export async function runTurn(
       return succeed();
     }
     if (results.length === 0) {
-      if (wrote || record.publishedVersion > publishedBefore) return succeed();
+      if (wrote || declined || record.publishedVersion > publishedBefore) return succeed();
       // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする
       if (kept) record.history.pop();
       return failTurn(record, MESSAGES.failed);

@@ -1300,15 +1300,40 @@ describe('runTurn', () => {
       expect((await runTurn(failed, input, d)).pendingQuestion?.id).toBe('toolu_3');
     });
 
-    it('質問の前置きの文だけで終わったら、仕上がったことにせず再送できるようにする', async () => {
-      const { deps: d } = deps([
-        message([text('最後に確認です'), ask('toolu_2')], 'tool_use'),
-        message([]),
-      ]);
-      const result = await runTurn(asked, finish, d);
-      expect(result.needsRetry).toBe(true);
-      expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
-    });
+    it.each([
+      [
+        '前置きの文と質問だけ',
+        [text('最後に確認です'), ask('toolu_2')],
+        1,
+        'いまの内容のまま、変えずに終えました。変えたいところがあれば、いつでも教えてください。',
+      ],
+      [
+        '質問だけ',
+        [ask('toolu_2')],
+        1,
+        'いまの内容のまま、変えずに終えました。変えたいところがあれば、いつでも教えてください。',
+      ],
+      [
+        '書き出しと質問',
+        [text('最後に確認です'), tool('toolu_1', 'set_ar_config', config), ask('toolu_2')],
+        2,
+        '残りはお任せで仕上げました。変えたいところがあれば、いつでも教えてください。',
+      ],
+    ])(
+      '%s の後に何も言わずに終わったら、締めの文で終える（決定 8）',
+      async (_name, first, version, closing) => {
+        const { deps: d } = deps([message(first, 'tool_use'), message([])]);
+        const result = await runTurn(asked, finish, d);
+        expect(result.needsRetry).toBe(false);
+        expect(result.publishedVersion).toBe(version);
+        expect(result.timeline.at(-1)).toMatchObject({ kind: 'assistant', text: closing });
+        // 会話は断ったツールの結果で終わっているので、次の発言はそこにまとめて送る
+        const { deps: next, calls } = deps([message([text('はい')])]);
+        await runTurn(result, { kind: 'text', text: '色を変えたい' }, next);
+        const roles = calls[0]?.messages.slice(0, 5).map((m) => m.role);
+        expect(roles).toEqual(['user', 'assistant', 'user', 'assistant', 'user']);
+      },
+    );
 
     it('質問ばかりを続けたら上限で打ち切り、再送できるようにする', async () => {
       const asks = Array.from({ length: 10 }, (_, i) =>
