@@ -103,6 +103,8 @@ export function LpInspector({
     return (
       <FieldGroup title={`${selected + 1} 番目: ${BLOCK_NAMES[current.type]}`}>
         <BlockFields
+          // 別の部品を選んだら、画像の欄の誤りの文などを持ち越さない
+          key={selected}
           block={current}
           errors={(key) => errorsAt(`lp.blocks.${selected}.${key}`)}
           uploads={uploads}

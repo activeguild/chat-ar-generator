@@ -146,15 +146,27 @@ describe('cutOut（image-cutout.md）', () => {
   });
 
   it('決定 6: 絵の色の薄いにじみは、絵から 3 画素まで透明にする', () => {
-    // 赤が 2 割にじんだ色（白との差 41）。背景とみなす差 24 より遠い
-    const colors: Record<string, Rgba> = { r: [230, 20, 20, 255], p: [250, 214, 214, 255] };
-    const p = picture(['.........', '.ppprrr..', '.ppprrr..', '.........'], colors);
+    // 赤が 1〜2 割にじんだ色（白との差 47・41・35・29）。背景とみなす差 24 より遠い
+    const bleed = (v: number): Rgba => [255 - Math.round((255 - v) / 8), v, v, 255];
+    const colors = {
+      r: [230, 20, 20, 255],
+      1: bleed(208),
+      2: bleed(214),
+      3: bleed(220),
+    } satisfies Record<string, Rgba>;
+    const p = picture(['.........', '.321rrr..', '.321rrr..', '.........'], colors);
     expect(cut(p)).toBe('done');
     expect(p.alphas()[1]).toEqual([0, 0, 0, 0, 255, 255, 255, 0, 0]);
-    const q = picture(['..........', '.pppprrr..', '.pppprrr..', '..........'], colors);
+    const q = picture(
+      ['...........', '.4321rrr..', '.4321rrr..', '..........'].map((r) => r.slice(-10)),
+      {
+        ...colors,
+        4: bleed(226),
+      },
+    );
     expect(cut(q)).toBe('done');
     // 赤から 4 画素目は、にじみとみなさない
-    expect(q.at(1, 1)).toEqual([250, 214, 214, 255]);
+    expect(q.at(1, 1)).toEqual(bleed(226));
   });
 
   it('決定 6: JPEG で色がずれた縁も、混ざった色とみなして透かす', () => {
@@ -169,21 +181,74 @@ describe('cutOut（image-cutout.md）', () => {
     expect(p.at(1, 3)[3]).toBeLessThan(140);
   });
 
-  it('決定 6: 濃い絵を囲む 2 画素の平らなふちは、ふちのまま残す', () => {
-    const rows = [
-      '........',
-      '.gggggg.',
-      '.gggggg.',
-      '.gg##gg.',
-      '.gg##gg.',
-      '.gggggg.',
-      '.gggggg.',
-      '........',
-    ];
-    const p = picture(rows);
+  it.each<[string, Rgba, number]>([
+    ['灰色', [128, 128, 128, 255], 2],
+    ['クリーム色', [255, 248, 220, 255], 2],
+    ['クリーム色', [255, 248, 220, 255], 3],
+    ['薄い灰色', [215, 215, 215, 255], 3],
+  ])('決定 6: 濃い絵を囲む平らなふち（%s %j・%i 画素）は、ふちのまま残す', (_, color, width) => {
+    const size = 2 * width + 4;
+    const rows = Array.from({ length: size }, (_y, y) =>
+      Array.from({ length: size }, (_x, x) => {
+        const edge = Math.min(x, y, size - 1 - x, size - 1 - y);
+        return edge === 0 ? '.' : edge <= width ? 'f' : '#';
+      }).join(''),
+    );
+    const p = picture(rows, { f: color });
     expect(cut(p)).toBe('done');
-    expect(p.at(1, 3)).toEqual(COLORS.g);
-    expect(p.at(2, 3)).toEqual(COLORS.g);
+    expect(
+      p
+        .alphas()
+        .flat()
+        .filter((a) => a === 255),
+    ).toHaveLength((size - 2) ** 2);
+    expect(p.at(1, 1)).toEqual(color);
+    expect(p.at(width, width)).toEqual(color);
+  });
+
+  it('決定 6: 斜めの細い輪郭の内側の淡い色は、輪郭の色に変えない', () => {
+    const rows = ['.......', '...#...', '..#k#..', '.#kkk#.', '..#k#..', '...#...', '.......'];
+    for (const k of [
+      [255, 180, 190, 255],
+      [255, 248, 220, 255],
+    ] satisfies Rgba[]) {
+      const p = picture(rows, { k });
+      expect(cut(p)).toBe('done');
+      for (const [x, y] of [
+        [3, 2],
+        [2, 3],
+        [3, 3],
+        [4, 3],
+        [3, 4],
+      ] as const) {
+        expect(p.at(x, y)).toEqual(k);
+      }
+    }
+  });
+
+  it('決定 6: にじみを消した所につながる背景の色も消し、囲まれた所は残す', () => {
+    const p = picture(['........', '.lmn##..', '.l.n##..', '.lmn##..', '........'], {
+      l: [225, 225, 225, 255],
+      m: [218, 218, 218, 255],
+      n: [211, 211, 211, 255],
+    });
+    expect(cut(p)).toBe('done');
+    expect(p.alphas()[2]).toEqual([0, 0, 0, 0, 255, 255, 0, 0]);
+  });
+
+  it('決定 6: 混ざった割合が 4 分の 1 までは消し、超えたら透かして残す', () => {
+    // 地 200 と絵 20。差 45 が 4 分の 1
+    const mixed = (v: number) => {
+      const p = picture(['______', '_mRR__', '______'], {
+        _: [200, 200, 200, 255],
+        m: [v, v, v, 255],
+        R: [20, 20, 20, 255],
+      });
+      expect(cut(p)).toBe('done');
+      return p.at(1, 1)[3] as number;
+    };
+    expect(mixed(155)).toBe(0);
+    expect(mixed(154)).toBeGreaterThan(60);
   });
 
   it('決定 6: 内側の無い細い線は、線の濃い画素の色で透かす', () => {
@@ -253,6 +318,13 @@ describe('cutOut（image-cutout.md）', () => {
     const same = q.data.slice();
     expect(cut(q)).toBe('clear');
     expect(q.data).toEqual(same);
+  });
+
+  it('R7 境界: 縁の alpha は 16 から不透明とみなす', () => {
+    const faint = (alpha: number) =>
+      cut(picture(['fff', 'f#f', 'fff'], { f: [255, 255, 255, alpha] }));
+    expect(faint(15)).toBe('clear');
+    expect(faint(16)).toBe('done');
   });
 
   it('R7 境界: 縁のちょうど半分が背景の色なら透明にし、1 画素少なければ断る', () => {

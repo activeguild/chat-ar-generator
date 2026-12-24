@@ -267,6 +267,8 @@ describe('ImagePicker', () => {
       expect(names()).toEqual(['元の画像に戻す', '囲まれた所も透明にする']);
       await userEvent.selectOptions(screen.getByLabelText('ロゴ'), 'image-2.png');
       expect(screen.queryByRole('alert')).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText('ロゴ'), 'image-3.png');
+      expect(screen.queryByRole('alert')).toBeNull();
     });
   });
 });

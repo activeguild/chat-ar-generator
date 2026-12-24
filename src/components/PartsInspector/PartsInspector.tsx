@@ -227,7 +227,8 @@ function PartFields(props: PartProps) {
   return (
     <div className={styles.panel}>
       <FieldGroup title={partName(part, index)}>
-        <KindFields {...props} set={set} errorsAt={errorsAt} />
+        {/* 別の部品を選んだら、画像の欄の誤りの文などを持ち越さない */}
+        <KindFields key={index} {...props} set={set} errorsAt={errorsAt} />
         {(part.type === 'shape' || part.type === 'image' || part.type === 'text') && (
           <InfoFields
             info={part.info ?? null}

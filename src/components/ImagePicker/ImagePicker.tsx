@@ -42,7 +42,7 @@ export function ImagePicker({
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  /** 誤りの文と、そのとき選んでいた画像。別の画像に替わったら（別の部品を選んだときも）出さない */
+  /** 誤りの文と、そのとき選んでいた画像。「元に戻す」などで別の画像に替わったら出さない */
   const [failed, setFailed] = useState<{ value: string | null; text: string } | null>(null);
   const error = failed?.value === value ? failed.text : null;
   const setError = (text: string) => setFailed({ value, text });
@@ -88,7 +88,14 @@ export function ImagePicker({
       </label>
       <div className={styles.row}>
         <div className={styles.choice}>
-          <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+          <Select
+            id={id}
+            value={value ?? ''}
+            onChange={(e) => {
+              setFailed(null);
+              onChange(e.target.value);
+            }}
+          >
             {value === null && <option value="">選んでください</option>}
             {choices.map((u) => (
               <option key={u.file} value={u.file}>

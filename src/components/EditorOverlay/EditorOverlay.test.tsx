@@ -1977,6 +1977,59 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       },
     );
 
+    it('R6・R7: 保存に失敗したら、サーバーの文を出して待ちを終え、画像は変えない', async () => {
+      stubMatchMedia(true);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(cutOutImage).mockResolvedValue(made);
+      const onUpload = vi.fn().mockRejectedValue(new Error('画像を保存できませんでした'));
+      setup({ config, onUpload });
+      await start();
+      expect(await screen.findByText('画像を保存できませんでした')).toBeInTheDocument();
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(document.querySelector('[inert]')).toBeNull();
+      expect(shown().lp.blocks[0].file).toBe('image-2.png');
+    });
+
+    it.each([
+      ['LP', 'lp', { ...config, lp: { ...config.lp, blocks: [logo, logo] } }, /^ロゴ/],
+      [
+        '画像トラッキング',
+        'scene',
+        {
+          ...itConfig,
+          parts: [1, 2].map(() => ({
+            type: 'image',
+            file: 'image-2.png',
+            ...{ x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' as const },
+          })) as ImageTrackingPart[],
+        },
+        /画像$/,
+      ],
+    ] as const)(
+      'R7: %s: 誤りの文を、同じ画像を使う別の部品に持ち越さない',
+      async (_, target, both, name) => {
+        stubMatchMedia(true);
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.mocked(cutOutImage).mockRejectedValue(new Error('この画像の背景は、すでに透明です'));
+        setup({ target, config: both as Props['config'] });
+        const [first, second] = screen.getAllByRole('button', { name });
+        await userEvent.click(first as HTMLElement);
+        await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+        expect(await screen.findByText('この画像の背景は、すでに透明です')).toBeInTheDocument();
+        await userEvent.click(second as HTMLElement);
+        expect(screen.getByLabelText('画像')).toHaveValue('image-2.png');
+        expect(screen.queryByText('この画像の背景は、すでに透明です')).toBeNull();
+      },
+    );
+
+    it('R1: 360 度の 3D の「背景」の画像の欄には出さない', async () => {
+      stubMatchMedia(true);
+      setup({ target: 'scene' });
+      await userEvent.click(screen.getByRole('button', { name: '背景' }));
+      expect(screen.getByLabelText('360 度画像')).toHaveValue('image-1.jpg');
+      expect(screen.queryByRole('button', { name: '背景を透明にする' })).toBeNull();
+    });
+
     it('R6・R7: 作れなければ理由を出して待ちを終え、保存しない', async () => {
       stubMatchMedia(true);
       vi.spyOn(console, 'error').mockImplementation(() => {});
