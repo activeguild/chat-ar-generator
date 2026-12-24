@@ -53,11 +53,11 @@
 }
 
 .sample.rounded {
-  border-radius: rem($spacing-xs);
+  border-radius: rem($radius-button);
 }
 
 .sample.pill {
-  border-radius: rem($spacing-lg);
+  border-radius: rem($radius-pill);
 }
 
 .sample.square {

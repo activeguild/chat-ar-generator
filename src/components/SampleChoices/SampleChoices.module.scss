@@ -57,7 +57,7 @@
   width: 100%;
   aspect-ratio: 2 / 1;
   object-fit: cover;
-  border-radius: rem($spacing-xs);
+  border-radius: rem($radius-button);
 }
 
 // 白に近い色でも、白い背景の上で帯の形が分かるように枠を付ける
@@ -67,7 +67,7 @@
   height: rem($size-color-sample);
   overflow: hidden;
   border: 1px solid $color-gray-200;
-  border-radius: rem($spacing-xs);
+  border-radius: rem($radius-button);
 
   > span {
     flex: 1;
@@ -87,7 +87,7 @@
   aspect-ratio: 2 / 1;
   overflow: hidden;
   border: 1px solid $color-gray-200;
-  border-radius: rem($spacing-xs);
+  border-radius: rem($radius-button);
 }
 
 .lookTitle {
@@ -99,11 +99,11 @@
 }
 
 .lookButton.rounded {
-  border-radius: rem($spacing-xs);
+  border-radius: rem($radius-button);
 }
 
 .lookButton.pill {
-  border-radius: rem($spacing-lg);
+  border-radius: rem($radius-pill);
 }
 
 .lookButton.square {

@@ -144,7 +144,7 @@ Claude の使用量: チャットの見出しの「設定」（歯車の印）�
 | コマンド                               | 内容                                                                                            |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `pnpm dev:https`                       | `pnpm dev` の HTTPS 版（スマホの確認用。自己署名の証明書）。`pnpm dev` も生成ページを HTTP で LAN の 3001 番に出す |
-| `pnpm lint` / `pnpm lint:fix`          | Biome（lint + format + 独自プラグイン）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
+| `pnpm lint` / `pnpm lint:fix`          | Biome（lint + format + 独自プラグイン）、色の直書き検査、デザインルールの検査（トークン・共通の部品・`design.md` との食い違い）、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                       | 型チェック                                                                                      |
 | `pnpm test` / `pnpm test:coverage`     | テスト。`test:coverage` はカバレッジ 100% 未満で失敗                                            |
 | `pnpm build`                           | 本番ビルド（`next build`）                                                                      |
@@ -160,7 +160,7 @@ src/styles/      _variables.scss がデザイントークン
 runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・context-lost.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
-design.md        UI デザイン仕様（いまは雛形）
+design.md        UI デザイン仕様（トークンの使い分け・部品の選び方・状態のそろえ方）
 docs/specs/      機能要望から確定した仕様書（機能ごとに 1 ファイル。作り方は docs/specs/README.md）
 docs/learnings/  開発中の学び・気づき（1 件 1 ファイル。書き方は docs/learnings/README.md）
 CLAUDE.md        開発ルールと開発の流れ（AI エージェントも人も読む）

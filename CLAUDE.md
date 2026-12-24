@@ -27,10 +27,10 @@
 | `runtime/`        | 生成ページに入れる JavaScript と CSS（素の three.js）と、編集画面の 3D ビュー（`scene-editor.js`。`/editor/` で配る）。ブラウザでしか動かないため単体テストのカバレッジの対象外。変えたら QA でブラウザ（Playwright）の画面操作で確かめる |
 | `assets/scenes/` | 背景に使う 360 度画像（景色と、先に出す粗い景色 `<id>-preview.jpg`。一覧は `src/lib/ar360/scenes.ts`、編集画面の見本は `public/scenes/`） |
 | `test/`           | テストの共通セットアップ（`setup.ts`）                                                                         |
-| `scripts/`        | 検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）                          |
+| `scripts/`        | 検査スクリプト（色の直書き、デザインルール、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）                          |
 | `lint/`           | Biome のプラグイン（`new Function` の検出）                                                                    |
 | `.claude/hooks/`  | Claude Code のフック（破壊的コマンドの停止、品質ゲートの設定変更の確認、検証せずに終えるのを止める、PR を作ったらコードレビューを促す） |
-| `design.md`       | UI デザイン仕様（いまは雛形）。UI を触るときは必ず読む                                                         |
+| `design.md`       | UI デザイン仕様（トークンの使い分け・部品の選び方・状態のそろえ方）。UI を触るときは必ず読み、0 章の手順で進める                                                         |
 | `docs/specs/`     | 機能要望から確定した仕様書（機能ごとに 1 ファイル。形は `README.md`、`pnpm lint` が検査する）                  |
 | `docs/learnings/` | 開発中の学び・気づき（1 件 1 ファイル。いつ書くか・昇格のしかたは `README.md`、形は `pnpm lint` が検査する）  |
 | `data/`・`output/` | 実行時に生成するデータ・AR ページ（gitignore 済み）                                                           |
@@ -41,7 +41,7 @@
 | ---------------------------------- | ---------------------------------------------------------------------- |
 | `pnpm dev`                         | 開発サーバー（http://localhost:3000、localhost だけ）と、生成ページだけを LAN の 3001 番に出すサーバー（`scripts/dev.ts`） |
 | `pnpm dev:https`                   | `pnpm dev` の HTTPS 版（スマホでカメラ・センサーを確かめる）            |
-| `pnpm lint` / `pnpm lint:fix`      | Biome（+ `lint/*.grit`）、色の直書き検査、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
+| `pnpm lint` / `pnpm lint:fix`      | Biome（+ `lint/*.grit`）、色の直書き検査、デザインルールの検査（トークン・共通の部品・`design.md` との食い違い）、ゲート回避コメントの検査、仕様書の検査、Dependabot の見直し日の検査、学びの検査 |
 | `pnpm typecheck`                   | `tsc --noEmit`                                                         |
 | `pnpm test` / `pnpm test:coverage` | Vitest。`test:coverage` は 100% 未満で失敗する                         |
 | `pnpm build`                       | 本番ビルド（`next build`。環境名とコミット SHA は `APP_ENVIRONMENT` / `APP_VERSION` で埋め込む） |

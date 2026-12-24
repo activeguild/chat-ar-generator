@@ -9,7 +9,7 @@ import {
   type PosterStyle,
 } from '../../lib/publish/printPoster';
 import { createSnsPost, POST } from '../../lib/publish/snsPost';
-import { Button } from '../Button/Button';
+import { Button, ButtonLink } from '../Button/Button';
 import styles from './PrintPoster.module.scss';
 
 const DEFAULT_MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
@@ -255,9 +255,9 @@ export function PrintPoster({ projectId, url, style }: Props) {
               />
               <div className={styles.resultText}>
                 <p className={styles.note}>{note}</p>
-                <a className={styles.save} href={png} download={`ar-${projectId}-${kind}.png`}>
+                <ButtonLink variant="compact" href={png} download={`ar-${projectId}-${kind}.png`}>
                   {PAPER_NAMES[kind]}を保存（PNG）
-                </a>
+                </ButtonLink>
               </div>
             </div>
           ),

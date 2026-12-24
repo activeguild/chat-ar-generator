@@ -4,6 +4,7 @@ import { embedCode } from '../../lib/publish/embedCode';
 import { parsePublicUrl } from '../../lib/publish/printQr';
 import { useCopy } from '../../lib/ui/useCopy';
 import { Button } from '../Button/Button';
+import { PublishFold } from '../PublishFold/PublishFold';
 import styles from './EmbedCode.module.scss';
 
 const HEIGHTS = [
@@ -37,11 +38,7 @@ export function EmbedCode({ title }: Props) {
   };
 
   return (
-    <details className={styles.box}>
-      <summary className={styles.summary}>
-        <CodeXml className={styles.summaryIcon} size={18} aria-hidden="true" />
-        サイトに埋め込むコードを作る
-      </summary>
+    <PublishFold icon={CodeXml} title="サイトに埋め込むコードを作る">
       <form className={styles.form} noValidate onSubmit={create}>
         <p className={styles.note}>
           ZIP の中身を置いた先の URL を入れてください。自分のサイトのページの中に AR
@@ -98,7 +95,7 @@ export function EmbedCode({ title }: Props) {
       {made !== null && (
         <Result code={embedCode({ url: made.url, title, height })} localOnly={made.localOnly} />
       )}
-    </details>
+    </PublishFold>
   );
 }
 
@@ -129,14 +126,14 @@ function Result({ code, localOnly }: { code: string; localOnly: boolean }) {
           event.currentTarget.select();
         }}
       />
-      <button type="button" className={styles.copy} onClick={() => void copy(code)}>
+      <Button variant="compact" className={styles.copy} onClick={() => void copy(code)}>
         {copyState === 'copied' ? (
           <Check size={16} aria-hidden="true" />
         ) : (
           <Copy size={16} aria-hidden="true" />
         )}
         {copyState === 'copied' ? 'コピーしました' : 'コードをコピー'}
-      </button>
+      </Button>
       {copyState === 'failed' && (
         <p className={styles.error} role="alert">
           コピーできませんでした。コードを選んでコピーしてください

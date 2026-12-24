@@ -2,8 +2,9 @@ import { Printer } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import type { PosterStyle } from '../../lib/publish/printPoster';
 import { createPrintQr, type PrintQrImages, parsePublicUrl } from '../../lib/publish/printQr';
-import { Button } from '../Button/Button';
+import { Button, ButtonLink } from '../Button/Button';
 import { PrintPoster } from '../PrintPoster/PrintPoster';
+import { PublishFold } from '../PublishFold/PublishFold';
 import styles from './PrintQr.module.scss';
 
 type Props = {
@@ -50,11 +51,7 @@ export function PrintQr({ projectId, poster }: Props) {
   };
 
   return (
-    <details className={styles.box}>
-      <summary className={styles.summary}>
-        <Printer className={styles.summaryIcon} size={18} aria-hidden="true" />
-        印刷用の QR コードを作る
-      </summary>
+    <PublishFold icon={Printer} title="印刷用の QR コードを作る">
       <form className={styles.form} noValidate onSubmit={(event) => void create(event)}>
         <p className={styles.note}>
           ZIP の中身を置いた先の URL を入れてください。ポスターやチラシに載せる QR コードを作ります
@@ -109,12 +106,12 @@ export function PrintQr({ projectId, poster }: Props) {
               印刷する前に、スマホで読み取って開けることを確かめてください
             </p>
             <div className={styles.row}>
-              <a className={styles.save} href={result.png} download={`ar-${projectId}-qr.png`}>
+              <ButtonLink variant="compact" href={result.png} download={`ar-${projectId}-qr.png`}>
                 PNG で保存
-              </a>
-              <a className={styles.save} href={result.svg} download={`ar-${projectId}-qr.svg`}>
+              </ButtonLink>
+              <ButtonLink variant="compact" href={result.svg} download={`ar-${projectId}-qr.svg`}>
                 SVG で保存
-              </a>
+              </ButtonLink>
             </div>
           </div>
         </div>
@@ -122,6 +119,6 @@ export function PrintQr({ projectId, poster }: Props) {
       {poster !== undefined && (
         <PrintPoster projectId={projectId} url={result?.url ?? null} style={poster} />
       )}
-    </details>
+    </PublishFold>
   );
 }

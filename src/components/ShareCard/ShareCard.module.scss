@@ -1,23 +1,5 @@
 @use "../../styles/variables" as *;
 
-.box {
-  padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
-  background: $color-white;
-}
-
-.summaryIcon {
-  margin: 0 rem($spacing-xs);
-  color: $color-primary;
-  vertical-align: text-bottom;
-}
-
-.summary {
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-}
-
 .form {
   margin-top: rem($spacing-sm);
 }
@@ -74,31 +56,6 @@
   height: auto;
   margin: rem($spacing-sm) 0;
   border: 1px solid $color-gray-200;
-}
-
-.download {
-  display: inline-flex;
-  gap: rem($spacing-xs);
-  align-items: center;
-  padding: rem($spacing-xs) rem($spacing-md);
-  border: 1px solid $color-primary;
-  border-radius: rem($radius-card);
-  background: $color-white;
-  color: $color-primary;
-  font: inherit;
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-
-  &:disabled {
-    border-color: $color-gray-200;
-    color: $color-gray-600;
-    cursor: default;
-  }
-
-  &:hover:not(:disabled) {
-    background: $color-primary;
-    color: $color-white;
-  }
 }
 
 .steps {

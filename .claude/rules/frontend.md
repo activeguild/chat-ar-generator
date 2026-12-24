@@ -6,7 +6,8 @@ paths: "src/**/*.{tsx,scss}"
 
 次は lint が検査するので、ここには書かない（`pnpm lint` で落ちる）:
 class コンポーネント、`any`、`interface`、型 import の区別、hooks の依存配列、`new Promise(async ...)`、
-待たれていない Promise、`dangerouslySetInnerHTML`、色の直書き（`.scss` / `.tsx`）。
+待たれていない Promise、`dangerouslySetInnerHTML`、色の直書き（`.scss` / `.tsx`）、
+文字の大きさ・角丸・余白などのトークンでない値、共通の部品を使わない `<button>` と手書きの `<svg>`、`design.md` に載っていない部品とトークン。
 
 ## コンポーネント設計
 
@@ -22,7 +23,7 @@ class コンポーネント、`any`、`interface`、型 import の区別、hooks
 
 ## スタイリング
 
-- 必ず `design.md` に従う。色・フォントサイズ・余白・角丸は `src/styles/_variables.scss` のトークンを使い、長さは `rem()` で包む
+- 必ず `design.md` に従い、0 章の手順で進める（6.1 で部品を選ぶ → 足りなければ `design.md` に書いてから作る）。長さは `rem()` で包む
 - 固定のスタイルは CSS Modules（`.module.scss`）に書く。インライン `style` は実行時に決まる動的な値だけ
 - `select` の既定の矢印を消すときは `appearance: none` と `-webkit-appearance: none` をセットで書く（Safari / iOS WebView）
 - Grid / Flex の中間コンテナに `min-height: 0`（または `min-width: 0`）が無いと、`max-height` などの制約が子に伝わらない。`1fr` の行が縮まないときはここを疑う
