@@ -8,7 +8,9 @@
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
 import { createAimGuide } from './aim-guide.js';
-import { createAmbient, POINT_TEXTURES, sortBeforeRender } from './ambient.js';
+// 名前を並べて読むと、端末に残った前の ambient.js と組み合わさったとき、足りない名前 1 つでページ全体が始まらない。
+// タップの演出で使う絵と並べ替えは、無ければ使わずに動かす
+import * as ambientParts from './ambient.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { startLpShare } from './lp-share.js';
@@ -945,7 +947,7 @@ void main() {
 
   // 周囲の演出は人の周り（半径 2〜12 m・高さ -1.6〜8 m）を満たす作りなので、縮めて画像の周りに置く
   const AMBIENT_SCALE = 0.08;
-  const ambient = createAmbient(THREE, config.features.ambient, { reduceMotion });
+  const ambient = ambientParts.createAmbient(THREE, config.features.ambient, { reduceMotion });
   const ambientHolder = new THREE.Group();
   ambientHolder.scale.setScalar(AMBIENT_SCALE);
   ambientHolder.position.set(0, -0.2, 0);
@@ -1076,13 +1078,13 @@ void main() {
       transparent: sparkle || picture,
       depthWrite: !(sparkle || picture),
       ...(sparkle ? { map: dotTexture(THREE) } : {}),
-      ...(picture ? { map: POINT_TEXTURES[tap.type](THREE) } : {}),
+      ...(picture ? { map: ambientParts.POINT_TEXTURES?.[tap.type]?.(THREE) ?? null } : {}),
     });
     if (sparkle) keepAlpha(material);
     const points = new THREE.Points(geo, material);
     points.frustumCulled = false;
     if (picture) {
-      sortBeforeRender(THREE, points, TAP_MAX);
+      ambientParts.sortBeforeRender?.(THREE, points, TAP_MAX);
       // 奥行きを書かないので、部品（0 以下）の後に描く。先だと、手前を降る粒が後から描く部品に塗りつぶされる
       points.renderOrder = 1;
     }
