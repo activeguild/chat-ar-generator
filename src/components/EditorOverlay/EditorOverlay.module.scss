@@ -37,6 +37,11 @@
   gap: rem($spacing-sm);
 }
 
+.openProblem {
+  // 枠線の分だけほかのボタンより高い。出る・消えるたびに、下の入力欄が動かないようにする
+  margin-block: rem(-1px);
+}
+
 .confirm {
   display: flex;
   gap: rem($spacing-sm);

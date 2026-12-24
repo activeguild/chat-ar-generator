@@ -231,6 +231,25 @@ describe('EditorOverlay', () => {
       await userEvent.click(screen.getByRole('button', { name: '配色' }));
       await userEvent.click(opener() as HTMLElement);
       expect(screen.getByLabelText('見出し（30 文字まで）')).toHaveFocus();
+      // 見出しが空の間、左の一覧の名前は種類になる。直す所の名前も同じ
+      await userEvent.click(screen.getByRole('button', { name: '配色' }));
+      const left = within(screen.getByRole('navigation', { name: '一覧' }));
+      const name = left.getByRole('button', { name: /^2\. / }).textContent;
+      await userEvent.click(screen.getByRole('button', { name: `${name} を開く` }));
+      expect(screen.getByLabelText('見出し（30 文字まで）')).toHaveFocus();
+    });
+
+    it('同じ所に誤りの欄が 2 つあれば、1 行にまとめて、上の欄を開く（R3）', async () => {
+      stubMatchMedia(true);
+      const lp = { ...editConfig.lp, textColor: '#12', buttonColor: '#12' };
+      setup({ config: { ...editConfig, lp } });
+      const errors = screen.getByText('確定する前に直してください').parentElement as HTMLElement;
+      const item = within(errors).getByRole('listitem');
+      expect(item.textContent).toMatch(/^ページ全体/);
+      expect(item.textContent?.match(/#RRGGBB/g)).toHaveLength(1);
+      expect(opener()).toHaveTextContent('直す所を開く（1）');
+      await userEvent.click(opener() as HTMLElement);
+      expect(screen.getByLabelText('文字の色')).toHaveFocus();
     });
 
     it('開く先が決まらない誤りは文だけを出し、押すと一覧へ移る（R4）', async () => {
@@ -275,6 +294,9 @@ describe('EditorOverlay', () => {
       );
       expect(screen.getByRole('status')).toBeInTheDocument();
       expect(opener()).toBeDisabled();
+      // 一覧の名前は、編集をまとめて止めている中にある
+      const place = screen.getByText('ページ全体', { selector: '[aria-label]' });
+      expect(place.closest('[inert]')).not.toBeNull();
       unmount();
       stubMatchMedia(false);
       setup({ config: broken });

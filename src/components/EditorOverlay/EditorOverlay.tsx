@@ -276,6 +276,7 @@ export function EditorOverlay({
               {problems.length > 0 && (
                 <Button
                   variant="outline"
+                  className={styles.openProblem}
                   disabled={!editable}
                   onClick={() => openProblem(nextProblem(problems, current))}
                 >
