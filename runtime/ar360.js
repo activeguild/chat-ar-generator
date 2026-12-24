@@ -419,7 +419,9 @@ export function wayTo(place, { forward, up }, area, shaky) {
   // 正面にあるのに見える所に入らないのは、ほぼ真下・真上か、スマホを横に傾けているとき。高さを合わせてもらう。
   // 真下を越えて寝かせると方角が入れ替わるので、そのときは先に起こしてもらう
   const flipped = now < range.lowest || now > range.highest;
-  if (!flipped && Math.abs(turn) <= 3 * DEG) return vertical(heightOf(place) - heightOf(middle));
+  // 真下の近くでは、同じ横のずれでも方角の差が大きく出るので、正面とみなす幅を広げる
+  const ahead = Math.abs(turn) <= (steep ? 20 : 3) * DEG;
+  if (!flipped && ahead) return vertical(heightOf(place) - heightOf(middle));
   if (steep) return vertical(-forward.y);
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
   return `${turn > 0 ? '右' : '左'}のほうにあります`;
