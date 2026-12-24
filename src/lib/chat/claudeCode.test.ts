@@ -935,7 +935,13 @@ describe('runClaudeCodeTurn', () => {
 
   it('質問に答えずに画像を送ったら、答えなかったことと画像を伝える', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('はい'), success));
-    const image = { file: 'image-2.png', width: 4096, height: 2048, bytes: 3 * 1024 * 1024 };
+    const image = {
+      file: 'image-2.png',
+      width: 4096,
+      height: 2048,
+      bytes: 3 * 1024 * 1024,
+      colors: { main: ['#D7263D'], edge: '#FFFFFF' },
+    };
     const upload = { kind: 'upload', image, questionId: null } as const;
     const result = await runClaudeCodeTurn(asked, upload, deps(sdk));
     expect(calls[0]?.prompt).toBe(
@@ -950,6 +956,7 @@ describe('runClaudeCodeTurn', () => {
     const plain = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project({ sessionId: 's1' }), upload, deps(plain.sdk));
     expect(plain.calls[0]?.prompt).toBe(uploadMessage(image));
+    expect(plain.calls[0]?.prompt).toContain('画像の主な色は、広い順に #D7263D です');
   });
 
   it('手で編集した知らせを送る。質問が出ていれば答えなかったことも伝える', async () => {

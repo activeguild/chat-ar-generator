@@ -1825,19 +1825,28 @@ describe('runTurn', () => {
     expect(refused.history.at(-1)).toEqual({ role: 'user', content: [sent] });
   });
 
-  it('アップロードを伝えた後に断られても、アップロードを伝える文は残す', async () => {
-    const image = { file: 'image-1.png', width: 4096, height: 2048, bytes: 1_000_000 };
-    const { deps: d } = deps([message([], 'refusal')]);
-    const refused = await runTurn(
-      { ...greeted(), uploads: [image] },
-      { kind: 'upload', image, questionId: null },
-      d,
-    );
-    expect(refused.history.at(-1)).toEqual({
-      role: 'user',
-      content: [{ type: 'text', text: uploadMessage(image) }],
-    });
-  });
+  it.each([undefined, { main: ['#D7263D'], edge: '#FFFFFF' }])(
+    'アップロードを伝えた後に断られても、アップロードを伝える文は残す（色: %j）',
+    async (colors) => {
+      const image = {
+        file: 'image-1.png',
+        width: 4096,
+        height: 2048,
+        bytes: 1_000_000,
+        ...(colors && { colors }),
+      };
+      const { deps: d } = deps([message([], 'refusal')]);
+      const refused = await runTurn(
+        { ...greeted(), uploads: [image] },
+        { kind: 'upload', image, questionId: null },
+        d,
+      );
+      expect(refused.history.at(-1)).toEqual({
+        role: 'user',
+        content: [{ type: 'text', text: uploadMessage(image) }],
+      });
+    },
+  );
 
   it('画像のカードへのアップロードの後に断られても、アップロードした画像の回答は残す', async () => {
     const card: Question = {

@@ -1358,6 +1358,7 @@ describe('projectService', () => {
       expect(sent.ok && sent.value.project.uploads[0]?.colors).toEqual(LOGO_COLORS);
       expect(lastSent()).toContain('画像の主な色は、広い順に #FFFFFF・#D7263D です');
       expect(lastSent()).toContain('まわりは #FFFFFF で塗られていて透けていません');
+      expect(sent.ok && JSON.stringify(sent.value.project.timeline)).not.toContain('#');
       await service.upload(
         id,
         paintedPng(100, 50, () => [0, 0, 255, 255]),

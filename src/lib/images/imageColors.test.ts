@@ -51,18 +51,62 @@ describe('imageColors（image-colors.md）', () => {
     expect(areas([blue, 100], [WHITE, 9900])?.main).toEqual(['#FFFFFF', '#0000FF']);
   });
 
-  it('広い 2 色の間の色は、10% 未満なら縁の色とみなして入れない（境界の両側）', () => {
+  it('広い 2 色の間の色は、細く散って 10% 未満なら縁の色とみなして入れない（境界の両側）', () => {
     const gray: Color = [128, 128, 128, 255];
-    const main = (count: number) =>
-      areas([gray, count], [BLACK, 3500], [WHITE, 6500 - count])?.main;
-    expect(main(300)).toEqual(['#FFFFFF', '#000000']);
-    expect(main(999)).toEqual(['#FFFFFF', '#000000']);
-    expect(main(1000)).toEqual(['#FFFFFF', '#000000', '#808080']);
+    // 白と黒の境に、1 画素の幅の灰色を lines 本
+    const main = (lines: number) =>
+      paint(200, 200, (x) => {
+        const at = x % 10;
+        if (at === 0 && x / 10 < lines) return gray;
+        return at < 4 ? BLACK : WHITE;
+      })?.main;
+    expect(main(6)).toEqual(['#FFFFFF', '#000000']);
+    expect(main(19)).toEqual(['#FFFFFF', '#000000']);
+    expect(main(20)).toEqual(['#FFFFFF', '#000000', '#808080']);
     // 間の色でなければ、狭くても入れる
     expect(areas([RED, 300], [BLACK, 3500], [WHITE, 6200])?.main).toEqual([
       '#FFFFFF',
       '#000000',
       '#D7263D',
+    ]);
+  });
+
+  it('白と黒の間の暗い色や、2 色の間の色でも、まとまった面ならロゴの色として入れる', () => {
+    for (const [color, name] of [
+      [NAVY, '#14213D'],
+      [[0x5c, 0x40, 0x33, 255], '#5C4033'],
+    ] as [Color, string][]) {
+      expect(areas([color, 800], [BLACK, 1200], [WHITE, 8000])?.main).toEqual([
+        '#FFFFFF',
+        '#000000',
+        name,
+      ]);
+    }
+    expect(
+      areas(
+        [[0xe8, 0x72, 0x25, 255], 600],
+        [[0xfc, 0xd0, 0x10, 255], 900],
+        [RED, 1500],
+        [WHITE, 7000],
+      )?.main,
+    ).toEqual(['#FFFFFF', '#D7263D', '#FCD010', '#E87225']);
+  });
+
+  it('しま模様でも、どちらの色も読み取る', () => {
+    expect(paint(1200, 1200, (x) => (x % 6 < 3 ? WHITE : RED))?.main.sort()).toEqual([
+      '#D7263D',
+      '#FFFFFF',
+    ]);
+    expect(paint(800, 800, (x) => (x % 4 === 1 ? RED : WHITE))?.main).toEqual([
+      '#FFFFFF',
+      '#D7263D',
+    ]);
+  });
+
+  it('濃淡の違う紺と青は、別の色にする', () => {
+    expect(areas([NAVY, 6000], [[0x1e, 0x3a, 0x5f, 255], 4000])?.main).toEqual([
+      '#14213D',
+      '#1E3A5F',
     ]);
   });
 
@@ -119,11 +163,16 @@ describe('imageColors（image-colors.md）', () => {
     expect(edge(21, [255, 255, 255, 254])).toBeUndefined();
   });
 
+  it('四辺がグラデーションなら、まわりの色は無い', () => {
+    const at: Paint = (x) => [255 - x / 8, 255 - x / 8, 255 - x / 8, 255];
+    expect(paint(200, 100, at)?.edge).toBeUndefined();
+  });
+
   it('全部透明なら null', () => {
     expect(paint(10, 10, () => CLEAR)).toBeNull();
   });
 
-  it('大きな画像は、飛ばして見ても同じ色になる', () => {
+  it('大きな画像でも、広い順に返す', () => {
     const big: Paint = (x, y) => (x < 1500 && y < 700 ? RED : WHITE);
     expect(paint(1600, 900, big)).toEqual({ main: ['#D7263D', '#FFFFFF'] });
   });
