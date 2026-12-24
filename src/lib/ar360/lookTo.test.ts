@@ -191,6 +191,16 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     },
   );
 
+  it.each([80, 89, 91, 100, -100])(
+    '横倒し（%i 度）に持っていても、60 度の前後で足元の物の案内が入れ替わらない',
+    (roll) => {
+      const tallCard = openArea(60 * DEG, 0.46, 0.12, 0.42);
+      expect([-57, -59, -61, -63].map((pitch) => guide(0, -78, { pitch, roll }, tallCard))).toEqual(
+        Array(4).fill('下のほうにあります'),
+      );
+    },
+  );
+
   it('ドラッグで見回しているときは、方角が定まっているので、深く下を見ていても左右を案内する', () => {
     expect(guide(-60, -50, { pitch: -63, shaky: false })).toBe('左のほうにあります');
   });

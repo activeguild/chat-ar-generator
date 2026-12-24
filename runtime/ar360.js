@@ -403,8 +403,9 @@ const STEEP = 60 * DEG;
 export function wayTo(view, area, { turn, rise, pitch, roll, shaky }) {
   if (isInside(view, area)) return '';
   const steep = shaky && Math.abs(pitch) > STEEP;
-  // 真下・真上を越えて寝かせていると、方角も上下も入れ替わる。起こして戻ってから案内する
-  const pastVertical = steep && Math.cos(roll) < 0;
+  // 真下・真上を越えて寝かせていると、方角も上下も入れ替わる（横の傾きは 180 度のあたりになる。スマホを横倒しに
+  // 持った 90 度のあたりは含めない）。起こして戻ってから案内する
+  const pastVertical = steep && Math.abs(roll) > 135 * DEG;
   if (!pastVertical) {
     const limit = shaky ? 90 * DEG : PITCH_LIMIT;
     const move = pitchToSee(turn, pitch + rise, { pitch, roll, limit }, area);
