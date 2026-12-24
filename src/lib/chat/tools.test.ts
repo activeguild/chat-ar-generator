@@ -1467,6 +1467,9 @@ describe('prompt の LP と画像', () => {
       'LP の背景の模様（lp.pattern）は、単色・グラデーションの背景に、うすい模様を敷く。360 度・画像トラッキングのどちらでも使える',
     );
     expect(SYSTEM_PROMPT).toContain(
+      'dots（水玉）・stripes（しま）・check（市松）・waves（青海波）・asanoha（麻の葉）・stars（星）・hearts（ハート）・confetti（紙吹雪）。やめるときは none を書く',
+    );
+    expect(SYSTEM_PROMPT).toContain(
       '模様の色はボタンの色で決まり、色・濃さ・大きさ・向きは選べない。画像・ぼかしの背景では出ない',
     );
     // よくある質問を出す場面と、書いてよいこと（lp-faq.md の R5）

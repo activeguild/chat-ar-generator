@@ -10,6 +10,7 @@ import {
   takesLpPattern,
 } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
+import { patternHurts } from '../ar360/readability';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { hasPartInfo, MAX_PARTS } from '../imageTracking/config';
 
@@ -100,6 +101,10 @@ const PART_INFO = {
 };
 const GLOW = { label: '物を光らせる', text: '置いた物を光らせてください。' };
 
+/** 模様が無く、敷いてもいまの文字の色で読める LP か */
+const wantsPattern = (lp: Lp) =>
+  takesLpPattern(lp) && shownLpPattern(lp) === null && !patternHurts({ ...lp, pattern: 'dots' });
+
 /** [出す条件, 案]。上から順に並べる */
 type Rule = [boolean, NextRequest];
 
@@ -128,7 +133,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
-    [takesLpPattern(lp) && shownLpPattern(lp) === null, LP_PATTERN],
+    [wantsPattern(lp), LP_PATTERN],
     [!objects.some((o) => o.glow), GLOW],
     [true, SCENE],
   ];
@@ -149,7 +154,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
-    [takesLpPattern(lp) && shownLpPattern(lp) === null, LP_PATTERN],
+    [wantsPattern(lp), LP_PATTERN],
   ];
 }
 

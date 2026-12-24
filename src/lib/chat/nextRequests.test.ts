@@ -201,6 +201,12 @@ describe('nextRequests（360 度）', () => {
     expect(make({ pattern: 'none', background: { type: 'blurredPanorama' } })).not.toContain(
       PATTERN,
     );
+    const image = { type: 'image', file: 'image-1.jpg', dim: 0.3 } as const;
+    expect(make({ pattern: 'none', background: image })).not.toContain(PATTERN);
+    // 模様を敷くと、いまの文字の色で読めなくなる
+    const sea = { type: 'gradient', from: '#0A3F73', to: '#12708F' } as const;
+    const colors = { textColor: '#FFFFFF', buttonColor: '#FFD23F' };
+    expect(make({ pattern: 'none', background: sea, ...colors })).not.toContain(PATTERN);
     expect(make({ pattern: 'waves', background: { type: 'blurredPanorama' } })).not.toContain(
       PATTERN,
     );

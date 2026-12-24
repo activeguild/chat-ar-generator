@@ -353,6 +353,18 @@ describe('setConfig（LP の模様。lp-pattern.md の R7）', () => {
     expect(text).toContain('lp.pattern（waves）は書かれていなかったので、前の値を残しました。');
     expect(record.config?.lp).toEqual({ ...itInput.lp, pattern: 'waves' });
   });
+
+  it('360 度のまま省いても残し、none を書けばやめられる', async () => {
+    const config = { ...editConfig, lp: { ...editConfig.lp, pattern: 'waves' as const } };
+    const record = projectRecord({ uploads: editUploads, config });
+    const kept = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});
+    expect(kept.text).toContain('lp.pattern（waves）は');
+    expect(record.config?.lp.pattern).toBe('waves');
+    const none = { ...editConfig, lp: { ...editConfig.lp, pattern: 'none' } };
+    const stopped = await setConfig(record, SET_AR_CONFIG, none, async () => {});
+    expect(stopped.text).not.toContain('lp.pattern');
+    expect(record.config?.lp.pattern).toBe('none');
+  });
 });
 
 describe('configError', () => {

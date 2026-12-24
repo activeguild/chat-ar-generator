@@ -172,7 +172,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
             />
           </>
         )}
-        {takesLpPattern(lp) && !wantImageBackground && (
+        {takesLpPattern(lp) && (
           <SelectField
             label="背景の模様"
             value={lp.pattern ?? 'none'}

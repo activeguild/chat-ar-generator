@@ -41,8 +41,28 @@ describe('lpNotice（chat-lp-readable.md）', () => {
     });
     expect(lpNotice(null, sea)).toBe('');
     expect(lpNotice(sea, { ...sea, pattern: 'waves' })).toBe(
-      `${TEXT}どの文字の色でも読みにくさが残るので、背景の模様をなし（lp.pattern を none）にするか、背景（グラデーションは上と下の両方）をもっと明るい色か暗い色にしてください。${HOW}`,
+      `${TEXT}どの文字の色でも読みにくさが残るので、背景の模様をなし（lp.pattern を none）にするか、背景（グラデーションは上と下の両方）をもっと明るい色か暗い色にしてください。ユーザーが選んだ・頼んだ模様は、確かめずにやめないでください。${HOW}`,
     );
+  });
+
+  it('前から読みにくい文字のことは、模様やボタンの色だけを変えても返さない（chat-lp-readable.md の R6）', () => {
+    const pale = { ...paleText, buttonColor: '#1A1A2E', buttonTextColor: '#FFFFFF' };
+    const dots: Lp = { ...pale, pattern: 'dots' };
+    expect(lpNotice(pale, dots)).toBe('');
+    expect(lpNotice(dots, { ...dots, buttonColor: '#222222' })).toBe('');
+    expect(lpNotice(dots, pale)).toBe('');
+    expect(lpNotice(dots, { ...dots, background: solid('#FFFFF0') })).toContain(TEXT);
+  });
+
+  it('模様を足して初めて読みにくくなったら返す', () => {
+    const edge = lp({
+      background: solid('#FFFFFF'),
+      textColor: '#5E5E5E',
+      buttonColor: '#222222',
+      buttonTextColor: '#FFFFFF',
+    });
+    expect(lpNotice(null, edge)).toBe('');
+    expect(lpNotice(edge, { ...edge, pattern: 'dots' })).toContain(TEXT);
   });
 
   it('文字と背景が近ければ、直す色と、直して書き出すことを返す', () => {

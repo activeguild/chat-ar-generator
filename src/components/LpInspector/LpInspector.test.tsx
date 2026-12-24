@@ -528,13 +528,13 @@ describe('LpInspector', () => {
     expect(latest.lp.pattern).toBe('none');
   });
 
-  it('背景の模様: 画像の背景に切り替えてアップロードを待つ間は出さない', async () => {
+  it('背景の模様: 画像のアップロードを待つ間は、まだ前の背景なので出しておく', async () => {
     render(<Harness uploads={[]} />);
     const background = screen.getByRole('combobox', { name: '背景' });
     await userEvent.selectOptions(background, '単色');
     expect(screen.getByRole('combobox', { name: '背景の模様' })).toBeInTheDocument();
     await userEvent.selectOptions(background, '画像');
-    expect(screen.queryByRole('combobox', { name: '背景の模様' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: '背景の模様' })).toBeInTheDocument();
   });
 
   it('見た目のセット: 部品を選んでいないときだけ、全体の見た目の上に出し、押すと下の欄も変わる', async () => {
@@ -775,6 +775,29 @@ describe('読みにくい色の知らせ', () => {
     await user.click(screen.getByRole('button', { name: 'ボタンの文字を白にする' }));
     expect(latest).toEqual({ ...before, lp: { ...before.lp, buttonTextColor: '#FFFFFF' } });
     expect(screen.queryByText(BUTTON)).toBeNull();
+  });
+
+  it('模様を敷いて読みにくくなったら直せて、模様は残る。ボタンの色の書きかけでは知らせない（lp-pattern.md の R6）', async () => {
+    render(
+      <Harness
+        initial={withColors({
+          background: { type: 'solid', color: '#FFFFFF' },
+          textColor: '#5E5E5E',
+          buttonColor: '#222222',
+        })}
+      />,
+    );
+    expect(screen.queryByText(TEXT)).toBeNull();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '背景の模様' }), '水玉');
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
+    const button = screen.getByLabelText('ボタンの色');
+    fireEvent.change(button, { target: { value: '#FF' } });
+    expect(button).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(TEXT)).toBeNull();
+    fireEvent.change(button, { target: { value: '#222222' } });
+    await userEvent.click(screen.getByRole('button', { name: '文字を濃い灰色にする' }));
+    expect(latest.lp).toMatchObject({ textColor: '#222222', pattern: 'dots' });
+    expect(screen.queryByText(TEXT)).toBeNull();
   });
 
   it('模様のせいで直す色が無ければ、模様を「なし」にすることも出す（lp-pattern.md の R6）', async () => {
