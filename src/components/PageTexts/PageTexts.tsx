@@ -7,7 +7,7 @@ import styles from './PageTexts.module.scss';
 type Props = {
   /** 書き出した設定 */
   config: ArConfig;
-  /** 返答を待っている。AR ページと設定は返答の途中で新しくなるが、画面には返答の後で届く */
+  /** 返答を待っている。AR ページは返答の途中で先に新しくなり、設定は返答の後に届く */
   updating: boolean;
 };
 

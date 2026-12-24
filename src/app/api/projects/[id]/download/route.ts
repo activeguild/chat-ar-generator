@@ -62,7 +62,7 @@ async function download(id: string, card?: ShareCardInput): Promise<Response> {
     const readme = { name: README_NAME, data: arReadme(project.value.config) };
     return zipResponse([...folder.files, readme], `ar-${id}.zip`);
   }
-  // 返答の途中では、AR ページが先に新しくなり、設定はその後に保存される。フォルダを読んだ後に
+  // 返答の途中では、AR ページだけが先に新しくなり、設定は返答の後に保存される。フォルダを読んだ後に
   // 取り直して、画像・設定・AR ページが同じ版だと確かめる
   const latest = await service.get(id);
   if (!latest.ok) return errorResponse(latest.status, latest.error);

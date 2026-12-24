@@ -18,7 +18,7 @@ export function cardUrls(input: string): { page: string; image: string } {
 
 /**
  * 書き出した index.html が、カードに使う設定（タイトル・説明・開始ボタンの色と、絵を入れたときはその絵）と同じ内容か。
- * 書き出してから設定を保存するまでにサーバーが止まると、AR ページだけが新しいまま、設定も版も前のものが残る
+ * 返答の途中でサーバーが止まると、AR ページだけが新しいまま、設定も版も前のものが残る
  * 絵を入れないカードでは絵を比べない（昔の「色で描く背景」のままのページは、設定だけが近い景色に置き換わっている）
  */
 export function matchesPage(html: string, config: ArConfig, withPicture: boolean): boolean {
