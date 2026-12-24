@@ -109,7 +109,7 @@ function sampleChoices({ options, multiple }: Question): Component {
   };
 }
 
-/** 「送信」より控えめな見た目（A2UI の既定の、枠線だけのボタン）にする */
+/** 「送信」より控えめに、A2UI の既定の見た目（枠線つき）にする */
 function finishButton(context: Record<string, unknown>): Component[] {
   return [
     { id: 'finishLabel', component: 'Text', text: '残りはお任せで仕上げる' },
