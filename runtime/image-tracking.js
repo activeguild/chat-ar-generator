@@ -69,8 +69,10 @@ const FIREWORK_INTERVAL = 4;
 /** 中心の周りを 1 周する秒数（R24） */
 const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };
 /** タップの演出の 1 回の粒の数・同時に出せる数・消えるまでの秒数（R25） */
-// 部品 1 つごとの差（画像の幅に対する割合）。同じ場所の板の順だけを決め、ほかの部品との遠近は変えない大きさ
-const SORT_LIFT = 0.001;
+// 動く板を、寝かせて重ねた相手から離す高さと、部品 1 つごとの差（画像の幅に対する割合）。
+// 部品が最大の 20 個でも、設定の z の刻み（0.01）を超えて重なりの上下を変えない大きさにする
+const HOVER = 0.004;
+const HOVER_STEP = 0.0002;
 const TAP_BURST = 80;
 const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
@@ -289,8 +291,8 @@ export function startImageTracking(THREE, config) {
     body.scale.setScalar(spec.size);
     tilt.add(body);
     anchor.add(holder);
-    const index = config.parts.indexOf(spec);
-    const isFlat = spec.type !== 'shape' && spec.tilt === 0;
+    const hovers =
+      spec.type !== 'shape' && spec.tilt === 0 && Boolean(spec.motion) && spec.motion !== 'still';
     const place = {
       holder,
       entrance,
@@ -301,20 +303,18 @@ export function startImageTracking(THREE, config) {
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
       meshes: [],
-      /** 描く順を比べるとき、同じ場所に寝かせた板の後の部品を手前とみなす分 */
-      sortLift: isFlat ? index * SORT_LIFT : 0,
+      /** 同じ面の部品と重なってちらつかないよう、寝かせて動かす板を少し浮かせる */
+      hover: hovers ? HOVER + config.parts.indexOf(spec) * HOVER_STEP : 0,
       /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法（low は下の端の高さ） */
       put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
-        object.traverse((mesh) => {
-          if (!mesh.isMesh) return;
-          place.meshes.push(mesh);
-          if (!isFlat) return;
-          // 同じ面に寝かせた板は、後の部品が上に見えるよう、奥行きを少しずつ手前にずらす
-          mesh.material.polygonOffset = true;
-          mesh.material.polygonOffsetUnits = -4 * index;
+        object.traverse((o) => {
+          if (!o.isMesh) return;
+          place.meshes.push(o);
+          // 重なる部品より先に描かれる向きでも、透明な所の奥行きで相手に穴を開けない
+          if (hovers) o.material.alphaTest = 0.01;
         });
         place.height = height;
         place.solid = solid;
@@ -1114,7 +1114,7 @@ void main() {
    * 重ねた部品の一方が動いて遠近が入れ替わるたびに、上の部品が消えたり、下の部品に穴が開いたりする。
    * 動いていないときの中心を、いまの姿から見た位置にして渡す
    */
-  function keepDrawOrder({ entrance, meshes, sortLift }) {
+  function keepDrawOrder({ entrance, meshes, hover }) {
     entrance.updateWorldMatrix(true, true);
     toRest.copy(entrance.matrixWorld).invert();
     for (const mesh of meshes) {
@@ -1123,7 +1123,7 @@ void main() {
       const { center, radius } = geometry.boundingSphere;
       placed.multiplyMatrices(toRest, mesh.matrixWorld);
       restCenter.copy(center).applyMatrix4(placed);
-      restCenter.z += sortLift;
+      restCenter.z += hover;
       restCenter.applyMatrix4(placed.premultiply(entrance.matrix).invert());
       mesh.boundingSphere ??= new THREE.Sphere();
       // 画面の外かどうかもこの球で決まるので、ずらした分だけ広げて、見えている部品が消えないようにする
@@ -1167,7 +1167,7 @@ void main() {
       holder.position.z = z * pose.raise;
       entrance.scale.setScalar(pose.scale);
       entrance.rotation.set(pose.lean, 0, pose.turn);
-      entrance.position.set(0, pose.y, pose.z);
+      entrance.position.set(0, pose.y, pose.z + place.hover);
       // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
       if (part.settled && motion && !reduceMotion && !still) {
         const angle = solid ? Math.PI / 2 : tilt.rotation.x;
@@ -1184,9 +1184,9 @@ void main() {
           motionAxis.set(0, -Math.sin(angle), Math.cos(angle)),
           moved.roll,
         );
-        entrance.position.set(0, moved.y, moved.z);
+        entrance.position.set(0, moved.y, moved.z + place.hover);
+        keepDrawOrder(place);
       }
-      if (part.settled && (motion || place.sortLift > 0)) keepDrawOrder(place);
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);
     }
