@@ -12,10 +12,16 @@ function createShield() {
   const pressed = new Set();
   let board = null;
   let timer = null;
+  let frame = null;
   let limit = null;
 
-  function remove() {
+  function cancel() {
     clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  }
+
+  function remove() {
+    cancel();
     clearTimeout(limit);
     board.remove();
     board = null;
@@ -23,8 +29,15 @@ function createShield() {
 
   // 離してから数え直す。スマホの click は離した少し後に、離した所にある部品へ届く
   function wait() {
-    clearTimeout(timer);
-    if (board !== null && pressed.size === 0) timer = setTimeout(remove, STRAY_MS);
+    cancel();
+    if (board === null || pressed.size > 0) return;
+    // 描画が戻った直後は処理が重く、0.6 秒のうちに触れた指の知らせがタイマーより後に届く。ブラウザは溜まった指の
+    // 知らせを次に画面を描く前に届けるので、2 回描くまで待つ
+    timer = setTimeout(() => {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(remove);
+      });
+    }, STRAY_MS);
   }
 
   const listen = (type, fn) => window.addEventListener(type, fn, true);

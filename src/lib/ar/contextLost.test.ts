@@ -6,6 +6,8 @@ let gl: HTMLCanvasElement;
 let xr: HTMLCanvasElement;
 let visibility: DocumentVisibilityState;
 const boxes = () => [...document.querySelectorAll('.context-lost')];
+// 板は 0.6 秒の後、画面を 2 回描いてから外れる
+const FRAMES = 40;
 const shields = () => [...document.querySelectorAll('.context-lost-shield')];
 const closeButton = () =>
   [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
@@ -64,7 +66,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
       expect(shields()).toHaveLength(1);
       vi.advanceTimersByTime(599);
       expect(shields()).toHaveLength(1);
-      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1 + FRAMES);
       expect(shields()).toHaveLength(0);
     };
     lose();
@@ -77,7 +79,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     restore();
     expect(shields()).toHaveLength(0);
     lose();
-    vi.advanceTimersByTime(3600);
+    vi.advanceTimersByTime(3600 + FRAMES);
     restore();
     expect(boxes()).toHaveLength(0);
     expectShielded();
@@ -98,7 +100,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
       point(type, 2);
       vi.advanceTimersByTime(599);
       expect(shields()).toHaveLength(1);
-      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1 + FRAMES);
       expect(shields()).toHaveLength(0);
     },
   );
@@ -113,7 +115,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     vi.advanceTimersByTime(2000);
     expect(shields()).toHaveLength(1);
     point('pointerup', 1);
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(600 + FRAMES);
     expect(shields()).toHaveLength(0);
   });
 
@@ -140,6 +142,18 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(shields()).toHaveLength(0);
   });
 
+  it('0.6 秒のうちに触れた指の知らせが、処理が重くて板を外すタイマーより後に届いても、板で受ける', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(3600);
+    point('pointerdown', 1);
+    vi.advanceTimersByTime(1000);
+    expect(shields()).toHaveLength(1);
+    point('pointerup', 1);
+    vi.advanceTimersByTime(600 + FRAMES);
+    expect(shields()).toHaveLength(0);
+  });
+
   it('最初の指（isPrimary）が触れたら、離した知らせの無い前の指は忘れる', () => {
     guard();
     point('pointerdown', 1);
@@ -147,7 +161,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     vi.advanceTimersByTime(3700);
     point('pointerdown', 2, true);
     point('pointerup', 2, true);
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(600 + FRAMES);
     expect(shields()).toHaveLength(0);
   });
 
@@ -159,7 +173,7 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(shields()).toHaveLength(1);
     vi.advanceTimersByTime(599);
     expect(shields()).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1 + FRAMES);
     expect(shields()).toHaveLength(0);
   });
 
