@@ -148,7 +148,7 @@ describe('keepObjectInfo（ar360-tap-info.md の R9）', () => {
 const KEPT_LOT = (names: string) =>
   `くじのほかの結果（info の others）は書かれていなかったので、前の結果を残しました（${names}）。やめるときは、その物の info の others に null を書いてください。`;
 const LOST_LOT = (names: string) =>
-  `前のくじの結果（${names}）は、いまの設定から外れています。わざとやめた・書き直したのなら、このままでかまいません。残すときは、くじにする物の info の heading・text と others に書いて、もう一度書き出してください。`;
+  `${LOST(names)}くじだったものは、ほかの結果（others）も書いてください。`;
 
 describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
   const others = [{ heading: '中吉', text: '' }];
@@ -189,122 +189,42 @@ describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
     });
   });
 
-  it('ラベルを変えた物のくじは、わざとかを推し量らずに、外れた結果だけを知らせる', () => {
+  it('ラベルを変えて others を省いたら、見出しや文を直していても、くじが外れたことを知らせる', () => {
     const run = (info: ObjectSpec['info']) =>
       keepObjectInfo(before, [make('運試し', { info })]).notice;
     const renamed = [make('運試し', { info: GOOD })];
-    expect(keepObjectInfo(before, renamed)).toEqual({ objects: renamed, notice: LOST_LOT('中吉') });
-    expect(run({ ...GOOD, others: null })).toBe(LOST_LOT('中吉'));
-    expect(run(undefined)).toBe(LOST_LOT('大吉・中吉'));
-    expect(run(null)).toBe(LOST_LOT('大吉・中吉'));
-    expect(run({ heading: '超大吉', text: '' })).toBe(LOST_LOT('大吉・中吉'));
-    expect(run({ heading: '超大吉', text: '', others })).toBe(LOST_LOT('大吉'));
-    expect(keepObjectInfo(before, []).notice).toBe(LOST_LOT('大吉・中吉'));
-    // 書き写した・足した・並べ替えた
-    expect(run(LOT)).toBe('');
-    expect(run({ ...GOOD, others: [STAR, ...others] })).toBe('');
-    expect(run({ heading: '中吉', text: '', others: [GOOD] })).toBe('');
+    expect(keepObjectInfo(before, renamed)).toEqual({ objects: renamed, notice: LOST_LOT('大吉') });
+    expect(run({ heading: '超大吉', text: '' })).toBe(LOST_LOT('大吉'));
+    expect(run(undefined)).toBe(LOST_LOT('大吉'));
+    expect(keepObjectInfo(before, []).notice).toBe(LOST_LOT('大吉'));
   });
 
-  describe('同じ文の説明・結果が別の物にあっても、数を合わせて取り違えない', () => {
+  it('ラベルを変えて、書き写した・わざとやめた・別の結果に書き直したなら知らせない', () => {
+    const run = (info: ObjectSpec['info']) =>
+      keepObjectInfo(before, [make('運試し', { info })]).notice;
+    expect(run({ ...GOOD, others: [...others] })).toBe('');
+    expect(run({ ...GOOD, others: [...others, STAR] })).toBe('');
+    expect(run({ ...GOOD, others: null })).toBe('');
+    expect(run(null)).toBe('');
+  });
+
+  it('同じ見出しと文の、くじでない説明と取り違えない', () => {
     const star = make('星', { info: GOOD });
     const lot = make('おみくじ', { info: LOT });
-    const more = { ...GOOD, others: [...others, STAR] };
-    const second = { heading: '吉', text: '', others };
-    it.each<[string, ObjectSpec[], ObjectSpec[], string]>([
-      [
-        'ラベルと順番を変えて、どちらも書き写した',
-        [star, lot],
-        [make('運試し', { info: LOT }), make('月', { info: GOOD })],
-        '',
-      ],
-      [
-        'くじだけを写し、星の説明が外れた',
-        [star, lot],
-        [make('運試し', { info: LOT })],
-        LOST('大吉'),
-      ],
-      [
-        '星の説明が外れ、おみくじは結果を足しただけ',
-        [star, lot],
-        [make('月'), make('おみくじ', { info: more })],
-        LOST('大吉'),
-      ],
-      [
-        '星の説明を月に写し、くじは無くなった',
-        [star, lot],
-        [make('月', { info: GOOD })],
-        LOST_LOT('大吉・中吉'),
-      ],
-      [
-        '星を書き直してその説明を月に写し、くじは無くなった',
-        [star, lot],
-        [make('太陽', { info: MOON }), make('月', { info: GOOD })],
-        LOST_LOT('大吉・中吉'),
-      ],
-      [
-        '星の説明を月へ移し、くじは無くなった',
-        [star, lot],
-        [make('星', { info: MOON }), make('月', { info: GOOD })],
-        LOST_LOT('大吉・中吉'),
-      ],
-      [
-        '星はそのままで、くじの 1 つ目の結果だけを月に写した',
-        [star, lot],
-        [star, make('月', { info: GOOD })],
-        LOST_LOT('中吉'),
-      ],
-      [
-        'くじの 1 つ目の結果だけを、くじでない説明に写した',
-        [lot],
-        [make('月', { info: GOOD }), make('岩')],
-        LOST_LOT('中吉'),
-      ],
-      [
-        '月で null を書き、運試しで書き忘れた',
-        [star, lot],
-        [make('月', { info: { ...GOOD, others: null } }), make('運試し', { info: GOOD })],
-        LOST_LOT('中吉'),
-      ],
-      [
-        'くじが無くなり、ほかの結果が同じ別のくじは見出しだけを直した',
-        [lot, make('B', { info: second })],
-        [make('B', { info: { ...second, heading: '末吉' } })],
-        LOST_LOT('大吉・中吉'),
-      ],
-      [
-        '片方のくじが無くなり、もう片方はラベルを変えた',
-        [lot, make('B', { info: second })],
-        [make('運試し', { info: second })],
-        LOST_LOT('大吉・中吉'),
-      ],
-      [
-        '星の説明を、くじの 1 つ目の結果にまとめた',
-        [make('星', { info: STAR }), lot],
-        [make('運試し', { info: { ...STAR, others } })],
-        LOST_LOT('大吉'),
-      ],
-      [
-        '月の説明を、同じ見出しで始まる新しいくじに書き直した',
-        [lot, make('月', { info: MOON })],
-        [lot, make('B', { info: more })],
-        '',
-      ],
-    ])('%s', (_, old, next, notice) => {
-      expect(keepObjectInfo(old, next).notice).toBe(notice);
-    });
+    const run = (...after: ObjectSpec[]) => keepObjectInfo([star, lot], after).notice;
+    expect(run(make('運試し', { info: LOT }), make('月', { info: GOOD }))).toBe('');
+    expect(run(make('運試し', { info: LOT }))).toBe(LOST('大吉'));
+    expect(run(make('月', { info: GOOD }))).toBe(LOST_LOT('大吉'));
+    expect(run(star, make('運試し', { info: null }))).toBe('');
+    expect(run(make('星', { info: LOT }))).toBe('');
   });
 
-  it('ほかの物の説明を写しただけなら、others を省いても null でも、書き直しとはみなさない', () => {
-    const other = { heading: '入口', text: '' };
-    const run = (y: ObjectSpec['info'], p: ObjectSpec['info']) =>
-      keepObjectInfo(
-        [make('x', { info: MOON }), make('y', { info: y })],
-        [make('p', { info: p }), make('q', { info: other })],
-      ).notice;
-    expect(run(STAR, STAR)).toBe(LOST('月のランプ'));
-    expect(run(STAR, { ...STAR, others: null })).toBe(LOST('月のランプ'));
-    expect(run(LOT, GOOD)).toBe(LOST('月のランプ') + LOST_LOT('中吉'));
+  it('ほかの物の説明を写しただけなら、null を付けても、書き直しとはみなさない', () => {
+    const old = [make('x', { info: MOON }), make('y', { info: STAR })];
+    const other = make('q', { info: { heading: '入口', text: '' } });
+    for (const info of [STAR, { ...STAR, others: null }]) {
+      expect(keepObjectInfo(old, [make('p', { info }), other]).notice).toBe(LOST('月のランプ'));
+    }
   });
 
   it('自分の説明に null を付けて書いた物を、ほかで外れた同じ文の説明と取り違えない', () => {

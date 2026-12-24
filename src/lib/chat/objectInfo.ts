@@ -6,22 +6,22 @@ type ObjectSpec = Ar360Config['objects'][number];
 type HasInfo = { info?: ObjectInfo | null };
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 const withLabel = (list: ObjectSpec[], label: string) => list.filter((o) => o.label === label);
-const sameText = (a?: Info | null, b?: Info | null) =>
-  a?.heading === b?.heading && a?.text === b?.text;
-
-const sameOthers = (a?: ObjectInfo | null, b?: ObjectInfo | null) =>
-  stableJson(a?.others) === stableJson(b?.others);
-/** 物の説明を 1 つずつにしたもの。くじは、結果の 1 つ 1 つを説明と数える */
-const resultsOf = ({ info }: HasInfo): Info[] => (info ? [info, ...(info.others ?? [])] : []);
-
-/** list から、rest と同じ見出し・文のものを、数を合わせて除いた残り */
-function without(list: Info[], rest: Info[]): Info[] {
-  const left = [...rest];
-  return list.filter((info) => {
-    const index = left.findIndex((other) => sameText(info, other));
-    if (index !== -1) left.splice(index, 1);
-    return index === -1;
+/** before の説明のうち、after に無いもの。同じ文の説明は数も合わせる */
+function missingInfos(before: HasInfo[], after: HasInfo[]): ObjectInfo[] {
+  const left = after.map((o) => stableJson(o.info));
+  return before.flatMap(({ info }) => {
+    if (!info) return [];
+    const index = left.indexOf(stableJson(info));
+    if (index === -1) return [info];
+    left.splice(index, 1);
+    return [];
   });
+}
+
+/** くじ（ar360-tap-lot.md）をやめる others の null を外す。設定に残さず、くじでない説明と同じに比べる */
+function withoutNull(info: ObjectInfo): ObjectInfo {
+  const { others, ...single } = info;
+  return others ? info : single;
 }
 
 const DEFAULTS = {
@@ -68,24 +68,20 @@ function isRewritten(
 ): boolean {
   const info = after[index]?.info;
   if (before.length !== after.length || owners[index] || info === undefined) return false;
-  const isCopy = (o: ObjectSpec) =>
-    sameText(o.info, info) && (!info?.others || sameOthers(o.info, info));
-  if (info && before.some(isCopy)) return false;
+  if (info && before.some((o) => stableJson(o.info) === stableJson(withoutNull(info))))
+    return false;
+  // くじ（ar360-tap-lot.md）を直したのに others に触れていなければ、ほかの結果を書き忘れたのかもしれない
+  if (info && info.others === undefined && before[index]?.info?.others) return false;
   const settings = settingsOf(before[index] as ObjectSpec);
   return !after.some((o, i) => o.info === undefined && (!owners[i] || settingsOf(o) === settings));
 }
 
-/** くじをやめる null は、設定に残さない */
-function withoutNullOthers(o: ObjectSpec): ObjectSpec {
-  if (o.info?.others !== null) return o;
-  const { others: _, ...single } = o.info;
-  return { ...o, info: single };
-}
+const LOT_LOST = 'くじだったものは、ほかの結果（others）も書いてください。';
 
 /**
  * Claude が objects[].info（ar360-tap-info.md）を省いた書き出しに、同じ物の前の説明を残し、残した・外れたことを
  * 伝える文を返す。外れた説明は必ず知らせる（黙って消えると、Claude もユーザーも気づけない）。null（やめる）は項目ごと消す。
- * info を書いてくじのほかの結果（others。ar360-tap-lot.md）だけを省いたときも同じ
+ * くじ（ar360-tap-lot.md）は、ほかの結果まで合わせて 1 つの説明とみなす。others だけを省いたときは、前の結果を残して知らせる
  */
 export function keepObjectInfo(
   before: ObjectSpec[],
@@ -101,32 +97,19 @@ export function keepObjectInfo(
       kept.push(old);
       return { ...o, info: old };
     }
-    if (info && info.others === undefined && old?.others) {
+    if (!info) return info === null ? rest : o;
+    if (info.others === undefined && old?.others) {
       keptLots.push(info);
       return { ...o, info: { ...info, others: old.others } };
     }
-    return info === null ? rest : o;
+    return { ...o, info: withoutNull(info) };
   });
-  // 自分の説明のままのものは除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
-  const written = objects.map((o, i) => ({
-    isLot: Boolean(o.info?.others),
-    results: without(resultsOf(o), resultsOf(owners[i] ?? {})),
-  }));
-  const orphans = before.filter((o) => !owners.includes(o));
-  // くじは、わざとやめたかを推し量らず、外れた結果をそのまま知らせる
-  const lots = orphans.filter((o) => o.info?.others).flatMap(resultsOf);
-  const singles = orphans
-    .filter((o) => !o.info?.others && !isRewritten(before, after, owners, before.indexOf(o)))
-    .flatMap(resultsOf);
-  // 同じ文がくじと、くじでない説明の両方にあれば、くじはくじどうし、説明は説明どうしを先に突き合わせる
-  const inLots = written.flatMap((w) => (w.isLot ? w.results : []));
-  const inSingles = written.flatMap((w) => (w.isLot ? [] : w.results));
-  // 書き直した・ほかへ移したものも含めて、元の物から無くなった説明。書き写されていれば、くじの結果の分には数えない
-  const gone = before
-    .filter((o) => !o.info?.others)
-    .flatMap((o) => without(resultsOf(o), resultsOf(objects[owners.indexOf(o)] ?? {})));
-  const lostResults = without(without(lots, inLots), without(inSingles, gone));
-  const lost = without(without(singles, inSingles), without(inLots, lots));
+  // 自分の説明のままの物は除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
+  const others = objects.filter((o, i) => stableJson(o.info) !== stableJson(owners[i]?.info));
+  const orphans = before.filter(
+    (o, i) => !owners.includes(o) && !isRewritten(before, after, owners, i),
+  );
+  const lost = missingInfos(orphans, others);
   const notice =
     (kept.length === 0
       ? ''
@@ -136,19 +119,17 @@ export function keepObjectInfo(
       : `くじのほかの結果（info の others）は書かれていなかったので、前の結果を残しました（${headings(keptLots)}）。やめるときは、その物の info の others に null を書いてください。`) +
     (lost.length === 0
       ? ''
-      : `前の説明（${headings(lost)}）は、付いていた物が無くなったか、どの物のものか決められないので外れました。残すときは、その物に info を書いて、もう一度書き出してください。`) +
-    (lostResults.length === 0
-      ? ''
-      : `前のくじの結果（${headings(lostResults)}）は、いまの設定から外れています。わざとやめた・書き直したのなら、このままでかまいません。残すときは、くじにする物の info の heading・text と others に書いて、もう一度書き出してください。`);
-  return { objects: objects.map(withoutNullOthers), notice };
+      : `前の説明（${headings(lost)}）は、付いていた物が無くなったか、どの物のものか決められないので外れました。残すときは、その物に info を書いて、もう一度書き出してください。${lost.some((info) => info.others) ? LOT_LOST : ''}`);
+  return { objects, notice };
 }
 
 /** AR の種類を変えた書き出しで、前の説明のうち書き写されなかったものを知らせる文（無ければ空文字） */
 export function lostByKind(before: HasInfo[], after: HasInfo[]): string {
-  const singles = (items: HasInfo[]) => items.flatMap((o) => o.info ?? []);
-  const lost = without(singles(before), singles(after));
+  const single = (items: HasInfo[]) =>
+    items.map(({ info }) => ({ info: info && { heading: info.heading, text: info.text } }));
+  const lost = missingInfos(single(before), single(after));
   // くじのあるのは 360 度だけなので、前にあれば、画像トラッキングに変えた書き出し
-  const lots = singles(before).filter((info) => info.others);
+  const lots = before.flatMap(({ info }) => (info?.others ? [info] : []));
   const notice =
     lost.length === 0
       ? ''
