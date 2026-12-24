@@ -350,13 +350,14 @@ const BEHIND = 135 * DEG;
  * turn と rise は、見ている向きから物までの方角（右が正）と見上げる角度の差（rad）。スマホを大きく傾けていると、
  * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める
  */
-export function wayTo({ x, y, z }, { width, above, below }, { turn, rise }) {
+export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise }) {
   const front = -z;
   const inside = Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
   if (front > 0 && inside) return '';
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
   if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
-  return `${rise > 0 ? '上' : '下'}のほうにあります`;
+  // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
+  return `${rise > raise ? '上' : '下'}のほうにあります`;
 }
 
 const NEAR_FOUND = 1.6;
