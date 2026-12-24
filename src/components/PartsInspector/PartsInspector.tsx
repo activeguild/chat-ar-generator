@@ -28,7 +28,7 @@ import {
 } from '../EditFields/EditFields';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
-import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
@@ -47,6 +47,7 @@ type Props = {
   onChange: (config: ImageTrackingConfig) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
+  onCutOut: CutOut;
 };
 
 const POSITIONS = [
@@ -111,6 +112,7 @@ export function PartsInspector({
   onChange,
   onUpload,
   onUploadMedia,
+  onCutOut,
 }: Props) {
   const errorsAt = (path: string) => errorsFor(errors, path);
   if (selection === null) {
@@ -130,6 +132,7 @@ export function PartsInspector({
         onChange={onChange}
         onUpload={onUpload}
         onUploadMedia={onUploadMedia}
+        onCutOut={onCutOut}
       />
     );
   }
@@ -335,6 +338,7 @@ function KindFields({
   errorsAt,
   onUpload,
   onUploadMedia,
+  onCutOut,
 }: KindProps) {
   switch (part.type) {
     case 'video':
@@ -365,6 +369,7 @@ function KindFields({
           value={part.file}
           onChange={(file) => set({ file })}
           onUpload={onUpload}
+          onCutOut={onCutOut}
         />
       );
     case 'shape':
@@ -423,6 +428,7 @@ function KindFields({
           errorsAt={errorsAt}
           onUpload={onUpload}
           onUploadMedia={onUploadMedia}
+          onCutOut={onCutOut}
         />
       );
     case 'slides':
@@ -566,7 +572,11 @@ function CharacterFields({
   errorsAt,
   onUpload,
   onUploadMedia,
-}: Pick<KindProps, 'uploads' | 'media' | 'set' | 'errorsAt' | 'onUpload' | 'onUploadMedia'> & {
+  onCutOut,
+}: Pick<
+  KindProps,
+  'uploads' | 'media' | 'set' | 'errorsAt' | 'onUpload' | 'onUploadMedia' | 'onCutOut'
+> & {
   part: Extract<ImageTrackingPart, { type: 'character' }>;
 }) {
   const switchMedia = (next: 'image' | 'greenScreen') => {
@@ -599,6 +609,7 @@ function CharacterFields({
             value={part.file === '' ? null : part.file}
             onChange={(file) => set({ file })}
             onUpload={onUpload}
+            onCutOut={onCutOut}
           />
           {part.lines.map((line, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: 吹き出しの文に ID が無く、同じ文を 2 つ置けるため

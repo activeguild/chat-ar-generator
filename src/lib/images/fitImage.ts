@@ -88,10 +88,11 @@ function isOpaque(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D):
   return true;
 }
 
-function encode(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+/** キャンバスの絵を画像のファイルの中身にする */
+export function encode(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const done = (blob: Blob | null) =>
-      blob === null ? reject(new Error('縮めた画像を書き出せません')) : resolve(blob);
+      blob === null ? reject(new Error('画像を書き出せません')) : resolve(blob);
     canvas.toBlob(done, type, quality);
   });
 }

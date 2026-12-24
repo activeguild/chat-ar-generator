@@ -18,11 +18,13 @@ function Harness({
   initial = editConfig,
   uploads = editUploads,
   onUpload = vi.fn(),
+  onCutOut = vi.fn(),
   startSelected = null,
 }: {
   initial?: ArConfig;
   uploads?: UploadedImage[];
   onUpload?: (file: File) => Promise<UploadedImage>;
+  onCutOut?: (file: string, all: boolean) => Promise<UploadedImage>;
   startSelected?: number | null;
 }) {
   const [config, setConfig] = useState<ArConfig>(initial);
@@ -47,6 +49,7 @@ function Harness({
         selected={selected}
         onChange={setConfig}
         onUpload={onUpload}
+        onCutOut={onCutOut}
       />
     </>
   );
@@ -653,7 +656,14 @@ describe('LpInspector', () => {
   });
 
   it('画像を待つ間に、元に戻すなどで背景が変わったら、変わった背景を出す', async () => {
-    const props = { uploads: [], errors: [], selected: null, onChange: vi.fn(), onUpload: vi.fn() };
+    const props = {
+      uploads: [],
+      errors: [],
+      selected: null,
+      onChange: vi.fn(),
+      onUpload: vi.fn(),
+      onCutOut: vi.fn(),
+    };
     const { rerender } = render(<LpInspector config={editConfig} {...props} />);
     const kind = screen.getByLabelText('背景');
     await userEvent.selectOptions(kind, 'image');
@@ -883,5 +893,48 @@ describe('読みにくい色の知らせ', () => {
     expect(screen.getByText(TEXT)).toBeInTheDocument();
     type('上の色', '#FF');
     expect(screen.queryByText(TEXT)).toBeNull();
+  });
+
+  it('image-cutout.md の R1・R2: ロゴと画像の欄だけに「背景を透明にする」を出し、できた画像を選ぶ', async () => {
+    const file = 'image-2.png';
+    const blocks: LpBlock[] = [
+      { type: 'logo', file, alt: '' },
+      { type: 'image', file, width: 'medium', rounded: false, alt: '' },
+      {
+        type: 'photos',
+        photos: [
+          { file, caption: '' },
+          { file, caption: '' },
+        ],
+      },
+    ];
+    const added = { file: 'image-3.png', width: 9, height: 9, bytes: 1 };
+    const uploads = [...editUploads, added];
+    const button = () => screen.queryByRole('button', { name: '背景を透明にする' });
+    for (const [index, type] of blocks.entries()) {
+      const onCutOut = vi.fn(async () => added);
+      const view = render(
+        <Harness
+          initial={withBlocks(blocks)}
+          uploads={uploads}
+          startSelected={index}
+          onCutOut={onCutOut}
+        />,
+      );
+      if (type.type === 'photos') {
+        expect(button()).toBeNull();
+      } else {
+        await userEvent.click(button() as HTMLElement);
+        expect(onCutOut).toHaveBeenCalledWith(file, false);
+        expect(latest.lp.blocks[index]).toEqual({ ...type, file: 'image-3.png' });
+      }
+      view.unmount();
+    }
+    const background = { type: 'image', file, dim: 0.3 } as const;
+    render(
+      <Harness initial={{ ...editConfig, lp: { ...editConfig.lp, background } } as ArConfig} />,
+    );
+    expect(screen.getByLabelText('背景の画像')).toHaveValue(file);
+    expect(button()).toBeNull();
   });
 });

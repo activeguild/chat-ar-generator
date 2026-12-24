@@ -21,17 +21,48 @@ type Props = {
   onChange: (file: string) => void;
   /** 新しい画像を送って保存する。失敗したら投げる（文言をそのまま出す） */
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  /** 背景を透明にした画像を作って保存する。渡さない欄にはボタンを出さない */
+  onCutOut?: CutOut;
 };
 
+/** all なら、絵に囲まれた所も透明にする。できなければ投げる（文言をそのまま出す） */
+export type CutOut = (file: string, all: boolean) => Promise<UploadedImage>;
+
 /** アップロード済みの画像から選ぶか、その場で新しくアップロードする */
-export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload }: Props) {
+export function ImagePicker({
+  label,
+  purpose,
+  uploads,
+  value,
+  onChange,
+  onUpload,
+  onCutOut,
+}: Props) {
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** 誤りの文と、そのとき選んでいた画像。別の画像に替わったら（別の部品を選んだときも）出さない */
+  const [failed, setFailed] = useState<{ value: string | null; text: string } | null>(null);
+  const error = failed?.value === value ? failed.text : null;
+  const setError = (text: string) => setFailed({ value, text });
+  /** 直前に透明にした画像と、その元の画像 */
+  const [cut, setCut] = useState<{ file: string; source: string; all: boolean } | null>(null);
   const limits = purpose === 'lp' ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
   const message = purpose === 'lp' ? IMAGE_MESSAGES.lpImage : IMAGE_MESSAGES.badImage;
   const choices = uploads.filter((u) => withinLimits(u, limits));
+
+  const save = async (make: () => Promise<UploadedImage>) => {
+    setFailed(null);
+    try {
+      const image = await make();
+      onChange(image.file);
+      return image;
+    } catch (cause) {
+      console.error(cause);
+      setError(cause instanceof Error ? cause.message : message);
+      return null;
+    }
+  };
 
   const upload = async (file: File) => {
     const refused = clientUploadError(file, purpose);
@@ -40,16 +71,13 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
       return;
     }
     setUploading(true);
-    setError(null);
-    try {
-      const image = await onUpload(file, purpose);
-      onChange(image.file);
-    } catch (cause) {
-      console.error(cause);
-      setError(cause instanceof Error ? cause.message : message);
-    } finally {
-      setUploading(false);
-    }
+    await save(() => onUpload(file, purpose));
+    setUploading(false);
+  };
+
+  const cutOut = async (make: CutOut, source: string, all: boolean) => {
+    const image = await save(() => make(source, all));
+    if (image !== null) setCut({ file: image.file, source, all });
   };
 
   return (
@@ -101,6 +129,26 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
           </span>
         </Button>
       </div>
+      {onCutOut !== undefined && value !== null && (
+        <div className={styles.row}>
+          {cut?.file === value ? (
+            <>
+              <Button variant="soft" onClick={() => onChange(cut.source)}>
+                元の画像に戻す
+              </Button>
+              {!cut.all && (
+                <Button variant="soft" onClick={() => void cutOut(onCutOut, cut.source, true)}>
+                  囲まれた所も透明にする
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button variant="soft" onClick={() => void cutOut(onCutOut, value, false)}>
+              背景を透明にする
+            </Button>
+          )}
+        </div>
+      )}
       <p className={styles.note}>{IMAGE_FIT_NOTE}</p>
       {error !== null && (
         <p className={styles.error} role="alert">

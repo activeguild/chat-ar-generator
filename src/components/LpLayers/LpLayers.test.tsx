@@ -48,6 +48,7 @@ function Harness({
         selected={selected}
         onChange={setConfig}
         onUpload={onUpload}
+        onCutOut={vi.fn()}
       />
     </>
   );

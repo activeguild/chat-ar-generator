@@ -32,7 +32,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { IconButton } from '../IconButton/IconButton';
-import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import { LpThemePicker } from '../LpThemePicker/LpThemePicker';
 import styles from './LpInspector.module.scss';
@@ -46,6 +46,7 @@ type Props = {
   selected: number | null;
   onChange: (config: ArConfig) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  onCutOut: CutOut;
 };
 
 const SIZES = [
@@ -77,7 +78,15 @@ const backgrounds = (imageTracking: boolean) =>
   ] as const;
 
 /** LP の編集画面の右の設定。選んだ部品の設定、何も選んでいなければ全体の見た目 */
-export function LpInspector({ config, uploads, errors, selected, onChange, onUpload }: Props) {
+export function LpInspector({
+  config,
+  uploads,
+  errors,
+  selected,
+  onChange,
+  onUpload,
+  onCutOut,
+}: Props) {
   // 画像の背景に切り替えたいが、使える画像がまだ無い（アップロードを待つ）
   // 切り替えようとしたときの背景を覚え、元に戻すなどで背景が変わったら待つのをやめる
   const [wantImageFor, setWantImageFor] = useState<Lp['background'] | null>(null);
@@ -99,6 +108,7 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
             setLp({ blocks: lp.blocks.map((b, i) => (i === selected ? block : b)) })
           }
           onUpload={onUpload}
+          onCutOut={onCutOut}
         />
       </FieldGroup>
     );
@@ -329,12 +339,14 @@ function BlockFields({
   uploads,
   onChange,
   onUpload,
+  onCutOut,
 }: {
   block: LpBlock;
   errors: (key: string) => string[];
   uploads: UploadedImage[];
   onChange: (block: LpBlock) => void;
   onUpload: Props['onUpload'];
+  onCutOut: CutOut;
 }) {
   switch (block.type) {
     case 'heading':
@@ -419,6 +431,7 @@ function BlockFields({
             uploads={uploads}
             value={block.file}
             onUpload={onUpload}
+            onCutOut={onCutOut}
             onChange={(file) => onChange({ ...block, file })}
           />
           <SelectField
@@ -453,6 +466,7 @@ function BlockFields({
             uploads={uploads}
             value={block.file}
             onUpload={onUpload}
+            onCutOut={onCutOut}
             onChange={(file) => onChange({ ...block, file })}
           />
           <TextField

@@ -1,0 +1,213 @@
+/** 背景と同じ色とみなす、赤・緑・青それぞれの差（JPEG のノイズを吸収する。決定 4） */
+const NEAR = 24;
+/** 背景の色を選ぶときに、近い色をまとめる段の幅 */
+const BIN = 16;
+/** これより薄い画素は、元から透明とみなす */
+const CLEAR = 16;
+/** 絵から離れて浮いた、背景に近い色の点をごみとみなす、背景との差と画素の数（決定 8） */
+const DUST = { near: NEAR * 2, pixels: 8 };
+/** 背景と混ざった色とみなす、透明にした所からの画素数 */
+const EDGE = 2;
+
+type Rgb = [number, number, number];
+
+/** clear = すでに透明、mixed = 背景が 1 色でない、empty = 何も残らない（どれも画素は変えない） */
+export type CutOutResult = 'done' | 'clear' | 'mixed' | 'empty';
+
+/**
+ * 背景の色を透明にする（docs/specs/image-cutout.md）。data を書きかえる。
+ * all が false なら、画像の縁につながっている所だけを透明にする
+ */
+export function cutOut(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  all: boolean,
+): CutOutResult {
+  const border = borderPixels(width, height);
+  const solid = border.filter((p) => alphaAt(data, p) >= CLEAR);
+  if (solid.length * 2 < border.length) return 'clear';
+  const back = commonColor(data, solid);
+  const same = solid.filter((p) => distance(data, p, back) <= NEAR);
+  if (same.length * 2 < border.length) return 'mixed';
+
+  const isBack = (p: number) => alphaAt(data, p) < CLEAR || distance(data, p, back) <= NEAR;
+  const depth = all
+    ? everyBack(width * height, isBack)
+    : connectedBack(border, width, height, isBack);
+  sweepDust(data, depth, width, height, back);
+  if (depth.every((d) => d === 0)) return 'empty';
+  markEdges(depth, width, height);
+  softenEdges(data, depth, width, height, back);
+  for (let p = 0; p < depth.length; p++) if (depth[p] === 0) data[p * 4 + 3] = 0;
+  return 'done';
+}
+
+const alphaAt = (data: Uint8ClampedArray, p: number) => data[p * 4 + 3] as number;
+
+const colorAt = (data: Uint8ClampedArray, p: number) =>
+  [data[p * 4], data[p * 4 + 1], data[p * 4 + 2]] as Rgb;
+
+/** 赤・緑・青の差のうち、いちばん大きいもの */
+function distance(data: Uint8ClampedArray, p: number, [r, g, b]: Rgb): number {
+  return Math.max(
+    Math.abs((data[p * 4] as number) - r),
+    Math.abs((data[p * 4 + 1] as number) - g),
+    Math.abs((data[p * 4 + 2] as number) - b),
+  );
+}
+
+function borderPixels(width: number, height: number): number[] {
+  const pixels: number[] = [];
+  for (let y = 0; y < height; y++) {
+    const step = y === 0 || y === height - 1 ? 1 : Math.max(1, width - 1);
+    for (let x = 0; x < width; x += step) pixels.push(y * width + x);
+  }
+  return pixels;
+}
+
+/** いちばん多い色（近い色をまとめた組の平均） */
+function commonColor(data: Uint8ClampedArray, pixels: number[]): Rgb {
+  const bins = new Map<string, { count: number; sum: Rgb }>();
+  for (const p of pixels) {
+    const color = colorAt(data, p);
+    const key = color.map((v) => Math.floor(v / BIN)).join();
+    const bin = bins.get(key) ?? { count: 0, sum: [0, 0, 0] };
+    bin.count += 1;
+    bin.sum = bin.sum.map((v, i) => v + (color[i] as number)) as Rgb;
+    bins.set(key, bin);
+  }
+  const most = [...bins.values()].reduce((a, b) => (b.count > a.count ? b : a));
+  return most.sum.map((v) => v / most.count) as Rgb;
+}
+
+/** 透明にする所を 0、残す所を EDGE + 1 にした表 */
+function everyBack(size: number, isBack: (p: number) => boolean): Uint8Array {
+  return new Uint8Array(size).map((_, p) => (isBack(p) ? 0 : EDGE + 1));
+}
+
+/** everyBack と同じ表。画像の縁から上下左右にたどれる所だけを 0 にする */
+function connectedBack(
+  border: number[],
+  width: number,
+  height: number,
+  isBack: (p: number) => boolean,
+): Uint8Array {
+  const depth = new Uint8Array(width * height).fill(EDGE + 1);
+  // 4096×4096 画素でも足りるよう、配列を伸ばさずに画素の数だけ先に取る（1 画素は 1 度しか積まない）
+  const stack = new Int32Array(width * height);
+  let count = 0;
+  const visit = (p: number) => {
+    if (depth[p] === 0 || !isBack(p)) return;
+    depth[p] = 0;
+    stack[count++] = p;
+  };
+  for (const p of border) visit(p);
+  while (count > 0) {
+    const p = stack[--count] as number;
+    const x = p % width;
+    if (x > 0) visit(p - 1);
+    if (x < width - 1) visit(p + 1);
+    if (p >= width) visit(p - width);
+    if (p < width * (height - 1)) visit(p + width);
+  }
+  return depth;
+}
+
+/** p のまわり（reach 画素まで。p を含む）を順に見る */
+function around(
+  p: number,
+  reach: number,
+  width: number,
+  height: number,
+  look: (q: number) => void,
+): void {
+  const x = p % width;
+  const y = Math.floor(p / width);
+  for (let v = Math.max(0, y - reach); v <= Math.min(height - 1, y + reach); v++) {
+    for (let u = Math.max(0, x - reach); u <= Math.min(width - 1, x + reach); u++) {
+      look(v * width + u);
+    }
+  }
+}
+
+/** JPEG のノイズで背景の中に残った点を、透明にする所に加える */
+function sweepDust(
+  data: Uint8ClampedArray,
+  depth: Uint8Array,
+  width: number,
+  height: number,
+  back: Rgb,
+): void {
+  for (let p = 0; p < depth.length; p++) {
+    if (depth[p] === 0) continue;
+    // かたまりのいちばん上の左端からだけ調べる（淡い色の広い絵で、すべての画素から調べると遅い）
+    if (depth[p - width] || (p % width > 0 && depth[p - 1])) continue;
+    const spot = new Set([p]);
+    let dust = true;
+    // つながった画素を足しながらたどる。絵に届くか、大きすぎれば、ごみではない
+    for (const q of spot) {
+      dust = distance(data, q, back) <= DUST.near && spot.size <= DUST.pixels;
+      if (!dust) break;
+      around(q, 1, width, height, (r) => {
+        if (depth[r] !== 0) spot.add(r);
+      });
+    }
+    if (dust) for (const q of spot) depth[q] = 0;
+  }
+}
+
+/** 残す所のうち、透明にする所から EDGE 画素までに、その距離（1〜EDGE）を入れる */
+function markEdges(depth: Uint8Array, width: number, height: number): void {
+  for (let step = 1; step <= EDGE; step++) {
+    for (let p = 0; p < depth.length; p++) {
+      if (depth[p] !== step - 1) continue;
+      around(p, 1, width, height, (q) => {
+        if ((depth[q] as number) > step) depth[q] = step;
+      });
+    }
+  }
+}
+
+/** 縁の画素を、背景と絵の混ざった色とみなせるときに、混ざった割合だけ透かして絵の色に戻す（決定 6） */
+function softenEdges(
+  data: Uint8ClampedArray,
+  depth: Uint8Array,
+  width: number,
+  height: number,
+  back: Rgb,
+): void {
+  // となりの画素を見て決めるので、全部を決め終わってから書きかえる
+  const changes: { p: number; color: Rgb; alpha: number }[] = [];
+  for (let p = 0; p < depth.length; p++) {
+    const own = depth[p] as number;
+    if (own === 0 || own > EDGE) continue;
+    let inner = p;
+    let far = distance(data, p, back);
+    // 細い輪郭に囲まれた、背景と同じ色の所（R3）。透かすと消えてしまう
+    if (far <= NEAR) continue;
+    around(p, EDGE, width, height, (q) => {
+      if ((depth[q] as number) < own) return;
+      const d = distance(data, q, back);
+      if (d > far) {
+        far = d;
+        inner = q;
+      }
+    });
+    if (inner === p) continue;
+    const color = colorAt(data, inner);
+    const share = mixShare(colorAt(data, p), color, back);
+    if (share !== null) changes.push({ p, color, alpha: alphaAt(data, p) * share });
+  }
+  for (const { p, color, alpha } of changes) data.set([...color, alpha], p * 4);
+}
+
+/** mixed が back に inner をどれだけ混ぜた色か（0〜1）。混ぜた色とみなせなければ null */
+function mixShare(mixed: Rgb, inner: Rgb, back: Rgb): number | null {
+  const toInner = inner.map((v, i) => v - (back[i] as number));
+  const toMixed = mixed.map((v, i) => v - (back[i] as number));
+  const length = toInner.reduce((sum, v) => sum + v * v, 0);
+  const share = toInner.reduce((sum, v, i) => sum + v * (toMixed[i] as number), 0) / length;
+  const fits = toInner.every((v, i) => Math.abs(v * share - (toMixed[i] as number)) <= NEAR);
+  return fits ? share : null;
+}

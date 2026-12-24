@@ -14,6 +14,7 @@ import { flushSync } from 'react-dom';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
+import { cutOutImage } from '../../lib/images/cutOutImage';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
 import {
   canRedo,
@@ -121,6 +122,18 @@ export function EditorOverlay({
       }
     },
     [onUpload],
+  );
+  // 作り始めてから保存し終わるまでを、ひと続きに待つ（間で別の部品を選ぶと、入れる欄が変わってしまう）
+  const cutOut = useCallback(
+    async (file: string, all: boolean) => {
+      setWaitingFor('画像の背景を透明にしています…');
+      try {
+        return await onUpload(await cutOutImage(`/ar/${projectId}/${file}`, all), 'lp');
+      } finally {
+        setWaitingFor(null);
+      }
+    },
+    [onUpload, projectId],
   );
   const uploadMedia = useCallback(
     async (file: File, kind: UploadedMedia['kind']) => {
@@ -486,6 +499,7 @@ export function EditorOverlay({
                     onChange={change}
                     onUpload={upload}
                     onUploadMedia={uploadMedia}
+                    onCutOut={cutOut}
                   />
                 ) : scene360 === null ? (
                   <LpInspector
@@ -495,6 +509,7 @@ export function EditorOverlay({
                     selected={block}
                     onChange={change}
                     onUpload={upload}
+                    onCutOut={cutOut}
                   />
                 ) : (
                   <SceneInspector
