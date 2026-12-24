@@ -958,6 +958,36 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     },
   );
 
+  it('9 か所のボタンは、続けて押しても 1 回ずつ戻り、いまの場所を押しても 1 回分にならない（part-place-picker.md の R4）', async () => {
+    stubMatchMedia(true);
+    const part = {
+      type: 'text',
+      text: 'あ',
+      color: '#000000',
+      x: 0,
+      y: 0,
+      z: 0,
+      size: 0.5,
+      tilt: 90,
+      appear: 'fade',
+    } as const;
+    const uploads = [{ file: 'image-1.jpg', width: 2000, height: 3000, bytes: 1 }];
+    setup({ target: 'scene', config: { ...itConfig, parts: [part] }, uploads });
+    await userEvent.click(screen.getByRole('button', { name: '1. あ' }));
+    await userEvent.click(screen.getByRole('button', { name: '置き場所' }));
+    const place = (name: string) => screen.getByRole('button', { name: `${name}に置く` });
+    await userEvent.click(place('中央'));
+    expect(undo()).toBeDisabled();
+    await userEvent.click(place('右上'));
+    await userEvent.click(place('左下'));
+    expect(place('左下')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(place('右上')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(place('中央')).toHaveAttribute('aria-pressed', 'true');
+    expect(undo()).toBeDisabled();
+  });
+
   it('アップロードを待つ間・確定を送っている間は、ボタンもキーも働かない。断られて戻れば使える', async () => {
     stubMatchMedia(true);
     const onUpload = vi.fn(() => new Promise(() => {}) as never);

@@ -80,6 +80,54 @@ describe('PartsInspector', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('9 か所のボタンを押すと X と Y だけが変わり、数の欄にも出る（part-place-picker.md の R1・R2）', async () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'text', text: 'あ', color: '#000000', ...at, z: 0.2 })}
+        selection={part0}
+      />,
+    );
+    const places = screen.getByRole('group', { name: 'かざす画像のどこに置くか' });
+    expect(within(places).getAllByRole('button')).toHaveLength(9);
+    expect(
+      places.compareDocumentPosition(screen.getByLabelText('X（右が +）')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const before = latest;
+    await userEvent.click(screen.getByRole('button', { name: '右上に置く' }));
+    expect(latest).toEqual({ ...before, parts: [{ ...before.parts[0], x: 0.33, y: 0.5 }] });
+    expect(screen.getByLabelText('X（右が +）')).toHaveValue(0.33);
+    expect(screen.getByLabelText('Y（上が +）')).toHaveValue(0.5);
+    // 範囲の外の値も、押せば直る（R2 の異常）
+    fireEvent.change(screen.getByLabelText('X（右が +）'), { target: { value: '9' } });
+    await userEvent.click(screen.getByRole('button', { name: '中央に置く' }));
+    expect(part()).toMatchObject({ x: 0, y: 0 });
+    expect(screen.getByLabelText('X（右が +）')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('かざす画像の大きさが分からなければ 9 か所のボタンを出さず、数の欄だけを出す（part-place-picker.md の R6）', () => {
+    render(
+      <Harness
+        initial={withParts({ type: 'text', text: 'あ', color: '#000000', ...at })}
+        selection={part0}
+        uploadsList={uploads.slice(1)}
+      />,
+    );
+    expect(screen.queryByRole('group', { name: 'かざす画像のどこに置くか' })).toBeNull();
+    expect(screen.getByLabelText('X（右が +）')).toBeInTheDocument();
+  });
+
+  it.each([
+    { type: 'narration', file: 'audio-1.mp3', ...at },
+    { type: 'video', file: 'video-1.mp4', fitImage: true, loop: false, ...at },
+  ] as const)(
+    '置き場所の無い部品（$type）には 9 か所のボタンを出さない（part-place-picker.md の R5）',
+    (placeless) => {
+      render(<Harness initial={withParts(placeless)} selection={part0} />);
+      expect(screen.queryByRole('group', { name: 'かざす画像のどこに置くか' })).toBeNull();
+    },
+  );
+
   it('置き場所の数値を直すと部品が変わる。空にした途中では変えない', async () => {
     render(
       <Harness
