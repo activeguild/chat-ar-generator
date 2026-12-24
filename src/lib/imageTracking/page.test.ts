@@ -146,6 +146,22 @@ describe('renderImageTrackingPage', () => {
     ]);
   });
 
+  it('LP のカウントダウンを 360 度と同じ要素で出す（lp-countdown.md の R1）', () => {
+    const block = { label: '開催まで', at: '2026-12-31T18:00', done: '開催中です' };
+    const blocks: ImageTrackingConfig['lp']['blocks'] = [
+      ...itConfig.lp.blocks,
+      { type: 'countdown', ...block },
+    ];
+    const config = { ...itConfig, lp: { ...itConfig.lp, blocks } };
+    expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
+    const countdown = parse(renderImageTrackingPage(config)).querySelector<HTMLElement>(
+      '#start .intro > .lp-countdown:last-child',
+    );
+    expect(countdown?.dataset).toMatchObject({ at: '2026-12-31T18:00+09:00', done: '開催中です' });
+    expect(countdown?.querySelector('p')?.textContent).toBe('開催まで');
+    expect(countdown?.querySelector('[role="timer"]')?.textContent).toBe('-日-時間-分-秒');
+  });
+
   it('LP の共有ボタンを 360 度と同じ要素で出す（lp-share-button.md の R1）', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,

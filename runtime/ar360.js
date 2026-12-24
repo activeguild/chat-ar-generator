@@ -5,6 +5,7 @@ import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
+import { startLpCountdown } from './lp-countdown.js';
 import { copyUrl as copyText, startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
@@ -511,6 +512,7 @@ export function startAr360(THREE, config) {
     startLpShare();
     void startOpenOnPhone();
   }
+  startLpCountdown();
   // 編集画面へ、選んだ部品・動かしたオブジェクト・見ていた向きを知らせる
   function tellEditor(message) {
     // srcdoc のプレビューは開いたチャット画面のオリジンを引き継ぐ（window.origin）。そこにだけ送る

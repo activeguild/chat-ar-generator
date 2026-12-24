@@ -30,8 +30,8 @@ import {
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
 import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
-import { READ_FIRST } from './lpNotice';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST } from './readFirst';
 import { exampleBubble, exampleMessage, IDEA_START, ideaBubble } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
@@ -1400,10 +1400,40 @@ describe('runTurn', () => {
         tool_use_id: 'toolu_1',
         content: expect.stringContaining('LP の文字と背景の明るさが近く'),
       },
-      { type: 'tool_result', tool_use_id: 'toolu_2', is_error: true, content: READ_FIRST },
+      { type: 'tool_result', tool_use_id: 'toolu_2', is_error: true, content: READ_COLOR_FIRST },
     ]);
     expect(result.config).toEqual(config);
     expect(result.pendingToolUseId).toBe('toolu_4');
+    expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+  });
+
+  it('カウントダウンの日時を決めた返答の質問は出さず、確かめた次の返答の質問は出す（lp-countdown.md の R8）', async () => {
+    const countdown = {
+      type: 'countdown',
+      label: '開催まで',
+      at: '2026-12-31T18:00',
+      done: '開催中',
+    };
+    const dated = { ...config, lp: { ...config.lp, blocks: [...config.lp.blocks, countdown] } };
+    const { deps: d, calls } = deps([
+      message([tool('toolu_1', 'set_ar_config', dated), ask('toolu_2')], 'tool_use'),
+      message([ask('toolu_3')], 'tool_use'),
+    ]);
+    const result = await runTurn(project(), { kind: 'start' }, d);
+    expect(calls[1]?.messages[2]?.content).toEqual([
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_1',
+        content: expect.stringContaining('カウントダウン「開催まで」の日時は 2026年12月31日 18:00'),
+      },
+      {
+        type: 'tool_result',
+        tool_use_id: 'toolu_2',
+        is_error: true,
+        content: READ_COUNTDOWN_FIRST,
+      },
+    ]);
+    expect(result.pendingToolUseId).toBe('toolu_3');
     expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
   });
 

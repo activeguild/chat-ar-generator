@@ -47,6 +47,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
+  await writeFile(join(sources.runtimeDir, 'lp-countdown.js'), 'lp-countdown');
   await writeFile(join(sources.runtimeDir, 'lp-share.js'), 'lp-share');
   await writeFile(join(sources.runtimeDir, 'lp-start-button.js'), 'lp-start-button');
   await writeFile(join(sources.runtimeDir, 'open-on-phone.js'), 'open-on-phone');
@@ -135,6 +136,7 @@ describe('publishAr360', () => {
       'context-lost.js',
       'frame-pace.js',
       'index.html',
+      'lp-countdown.js',
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',

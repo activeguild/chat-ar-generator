@@ -256,6 +256,9 @@ function blockHtml(block: LpBlock, howTo: string, headingTag: 'h1' | 'h2'): stri
           return `<li><img src="./${file}" alt="${plain ? `写真 ${i + 1}` : ''}" loading="lazy">${plain ? '' : `<span>${escapeHtml(caption)}</span>`}</li>`;
         })
         .join('')}</ul>`;
+    // 残りの数は lp-countdown.js が入れる
+    case 'countdown':
+      return `<div class="lp-countdown" data-at="${escapeHtml(block.at)}+09:00" data-done="${escapeHtml(block.done)}"><p>${escapeHtml(block.label)}</p><div role="timer">${['日', '時間', '分', '秒'].map((unit) => `<span><b>-</b>${unit}</span>`).join('')}</div></div>`;
   }
 }
 
@@ -365,6 +368,7 @@ const NESTED_SCRIPTS = [
   'ambient-sound.js',
   'context-lost.js',
   'frame-pace.js',
+  'lp-countdown.js',
   'lp-share.js',
   'lp-start-button.js',
   'open-on-phone.js',

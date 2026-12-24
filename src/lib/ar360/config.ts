@@ -109,6 +109,13 @@ export const MAX_STEPS = 6;
 export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 8;
 
+/** 日本時間の日時（分まで）。日時の入力欄（datetime-local）の値と同じ形 */
+const JstDateTime = z.string().refine((at) => {
+  // 無い日（2/29 など）を Date は次の月に繰り越すので、元の文字に戻るかで確かめる
+  const date = new Date(`${at}:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString() === `${at}:00.000Z`;
+}, '日時を入れてください（日本時間の 2026-12-31T18:00 の形で、実在する日時）');
+
 const LpBlock = z.discriminatedUnion('type', [
   z
     .object({
@@ -178,6 +185,15 @@ const LpBlock = z.discriminatedUnion('type', [
         .array(z.object({ file: ImageFile, caption: z.string().max(40) }).strict())
         .min(MIN_PHOTOS)
         .max(MAX_PHOTOS),
+    })
+    .strict(),
+  // カウントダウン。日時までの残りを見せ、過ぎたら done の文に替わる（docs/specs/lp-countdown.md）
+  z
+    .object({
+      type: z.literal('countdown'),
+      label: z.string().min(1).max(20),
+      at: JstDateTime,
+      done: z.string().min(1).max(40),
     })
     .strict(),
 ]);

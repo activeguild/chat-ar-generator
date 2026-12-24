@@ -450,6 +450,33 @@ describe('LpInspector', () => {
     expect(field).toHaveAccessibleDescription('20 文字以下にしてください');
   });
 
+  it('カウントダウン: 見出し・日時・過ぎた後の文を直す。誤りはその欄に出す（lp-countdown.md の R5）', async () => {
+    const block = { type: 'countdown', label: '開催まで', at: '2026-12-31T18:00', done: '開催中' };
+    render(
+      <Harness initial={withBlocks([{ type: 'button', text: '始める' }, block as LpBlock])} />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: カウントダウン' }));
+    const label = group.getByLabelText('見出し（20 文字まで）');
+    const at = group.getByLabelText('日時（日本時間）');
+    const done = group.getByLabelText('過ぎた後の文（40 文字まで）');
+    fireEvent.change(label, { target: { value: '終了まで' } });
+    fireEvent.change(at, { target: { value: '2027-01-05T17:30' } });
+    fireEvent.change(done, { target: { value: '終了しました' } });
+    expect(latest.lp.blocks[1]).toEqual({
+      type: 'countdown',
+      label: '終了まで',
+      at: '2027-01-05T17:30',
+      done: '終了しました',
+    });
+    fireEvent.change(label, { target: { value: '' } });
+    fireEvent.change(at, { target: { value: '' } });
+    fireEvent.change(done, { target: { value: 'あ'.repeat(41) } });
+    expect(label).toHaveAccessibleDescription('1 文字以上にしてください');
+    expect(at).toHaveAccessibleDescription(/^日時を入れてください/);
+    expect(done).toHaveAccessibleDescription('40 文字以下にしてください');
+  });
+
   it('全体の見た目: 揃え・縦の位置・色・書体・ボタンの角', async () => {
     render(<Harness />);
     const look = screen.getByRole('group', { name: '全体の見た目' });

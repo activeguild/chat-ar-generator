@@ -49,6 +49,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   overview: '開催概要',
   steps: '流れ',
   photos: '写真の並び',
+  countdown: 'カウントダウン',
 };
 
 const NEW_TYPES: NewBlockType[] = [
@@ -66,6 +67,7 @@ const NEW_TYPES: NewBlockType[] = [
   'overview',
   'steps',
   'photos',
+  'countdown',
 ];
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
@@ -80,6 +82,7 @@ export function blockSummary(block: LpBlock): string {
   // 行と手順も、質問と同じく必ず 1 つ以上ある
   if (block.type === 'overview') return `${name}: ${(block.rows[0] as { label: string }).label}`;
   if (block.type === 'steps') return `${name}: ${(block.steps[0] as { title: string }).title}`;
+  if (block.type === 'countdown') return `${name}: ${block.label}`;
   if (block.type === 'photos') return `${name}: ${block.photos.length} 枚`;
   if ('file' in block) return `${name}: ${block.file}`;
   return name;
