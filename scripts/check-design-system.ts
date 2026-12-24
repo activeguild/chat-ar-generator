@@ -34,19 +34,19 @@ export type Violation = { file: string; line: number; reason: string };
 
 type SizeRule = { property: RegExp; allowed: (value: string) => boolean; use: string };
 
-/** 値の中の変数がすべて names のどれかで始まり、生の数が無いか */
-const onlyTokens = (value: string, names: string[]) => {
-  const variables = value.match(/\$[\w-]+/g) ?? [];
-  return (
-    variables.length > 0 &&
-    variables.every((variable) => names.some((name) => variable.startsWith(name))) &&
-    !/\d/.test(value.replace(/\$[\w-]+/g, ''))
+/** 値が、names のどれかで始まる変数と keywords だけでできているか（rem() と calc() は挟んでよい） */
+const onlyTokens = (value: string, names: string[], keywords: string[]) =>
+  [...value.matchAll(/\$?[\w.%-]*[\w%]/g)].every(
+    ([word]) =>
+      keywords.includes(word) ||
+      word === 'rem' ||
+      word === 'calc' ||
+      names.some((name) => word.startsWith(name)),
   );
-};
 
 const tokenRule = (property: RegExp, names: string[], keywords: string[]): SizeRule => ({
   property,
-  allowed: (value) => keywords.includes(value) || onlyTokens(value, names),
+  allowed: (value) => onlyTokens(value, names, keywords),
   use: `${names[0]}* のトークン`,
 });
 
@@ -81,16 +81,16 @@ const lineAt = (content: string, index: number) => content.slice(0, index).split
 /** 文字・角丸・重なり・余白に、トークンでない値を書いた宣言を返す */
 export function findRawSizes(file: string, content: string): Violation[] {
   const scss = blankComments(content);
-  return [...scss.matchAll(/(?<![\w$-])([a-z][a-z-]*)\s*:\s*([^;{}]+)(?=[;}])/g)].flatMap(
-    (match) => {
-      const property = match[1] as string;
-      const value = (match[2] as string).trim().replace(/\s+/g, ' ');
-      const rule = SIZE_RULES.find((candidate) => candidate.property.test(property));
-      if (rule === undefined || rule.allowed(value)) return [];
-      const reason = `${rule.use}を使ってください（無ければ design.md とトークンに足す）: ${property}: ${value}`;
-      return [{ file, line: lineAt(scss, match.index), reason }];
-    },
-  );
+  return [
+    ...scss.matchAll(/(?<![\w$-])([a-z][a-z-]*)\s*:\s*((?:#\{[^}]*\}|[^;{}])+)(?=[;}])/g),
+  ].flatMap((match) => {
+    const property = match[1] as string;
+    const value = (match[2] as string).trim().replace(/\s+/g, ' ');
+    const rule = SIZE_RULES.find((candidate) => candidate.property.test(property));
+    if (rule === undefined || rule.allowed(value)) return [];
+    const reason = `${rule.use}を使ってください（無ければ design.md とトークンに足す）: ${property}: ${value}`;
+    return [{ file, line: lineAt(scss, match.index), reason }];
+  });
 }
 
 /** 共通の部品を使わずに書いたボタンとアイコンを返す */

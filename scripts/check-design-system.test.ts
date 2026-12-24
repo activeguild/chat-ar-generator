@@ -40,6 +40,9 @@ describe('check-design-system', () => {
       'margin-block: 1em;',
       'gap: rem(10px);',
       'row-gap: 10px;',
+      'font-size: #{rem(13px)};',
+      'padding: calc(6px + #{rem($spacing-md)});',
+      'border-radius: rem($radius-tile) 6px 0 0;',
     ])('%s を検出する', (declaration) => {
       expect(findRawSizes(SCSS, `.x {\n  ${declaration}\n}`)).toEqual([
         {
@@ -59,6 +62,9 @@ describe('check-design-system', () => {
       'border-radius: rem($radius-tile) rem($radius-tile) rem($radius-button);',
       'border-radius: rem($radius-composer + $size-composer-frame);',
       'border-radius: 0;',
+      'border-radius: rem($radius-tile) rem($radius-tile) 0 0;',
+      'border-radius: #{rem($radius-card)};',
+      'padding: calc(100% - #{rem($spacing-md)});',
       'border-radius: 50%;',
       'border-radius: inherit;',
       'z-index: $z-overlay;',
