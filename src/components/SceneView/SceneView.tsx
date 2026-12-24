@@ -1,5 +1,5 @@
 import { Eye, Grid3x3, type LucideIcon, Move, Rotate3d, Scaling } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
 import {
   moveObject,
@@ -98,6 +98,23 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
     );
   }, [view, ready, stateJson]);
 
+  // 体験の視点のページに、選んだ物を知らせる（光らせて、画面の外ならそちらを向く。editor-look-at-selected.md）
+  const postSelected = useCallback(() => {
+    frame.current?.contentWindow?.postMessage(
+      { source: 'ar360-editor-host', type: 'select', index: selectedRef.current },
+      window.location.origin,
+    );
+  }, []);
+  // 選択を入れて組んだページと、その選択
+  const built = useRef({ doc: experienceDoc, selected });
+  useEffect(() => {
+    const { doc, selected: before } = built.current;
+    built.current = { doc: experienceDoc, selected };
+    // 組み直したページには、選択を入れてある。入れ替わる前のページに送ると、番号のずれた別の物を向く
+    if (view !== 'experience' || doc !== experienceDoc || before === selected) return;
+    postSelected();
+  }, [view, experienceDoc, selected, postSelected]);
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source === null || event.source !== frame.current?.contentWindow) return;
@@ -107,6 +124,8 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
       const count = config.objects.length;
       if (data.type === 'ready') {
         setReady(true);
+        // 読み込んでいる間に選び直した分は、ページに届いていない
+        if (view === 'experience') postSelected();
       } else if (data.type === 'select') {
         if (data.index === null) onSelect(null);
         else if (isIndex(data.index, count)) onSelect({ kind: 'object', index: data.index });
@@ -152,7 +171,7 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [config, onChange, onSelect]);
+  }, [config, view, postSelected, onChange, onSelect]);
 
   const switchView = (next: View) => {
     setReady(false);

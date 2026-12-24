@@ -293,6 +293,58 @@ describe('SceneView', () => {
     },
   );
 
+  describe('体験の視点で選んだ物を知らせる（editor-look-at-selected.md）', () => {
+    const selects = (spy: ReturnType<typeof vi.fn>) =>
+      spy.mock.calls.map(([message, origin]) => {
+        expect(origin).toBe(window.location.origin);
+        expect(message).toMatchObject({ source: 'ar360-editor-host', type: 'select' });
+        return (message as { index: number | null }).index;
+      });
+    const open = async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+      return spyFrame();
+    };
+
+    it('一覧で選ぶたびに送り、物以外を選ぶと「無し」を送る。ページは組み直さない', async () => {
+      const spy = await open();
+      const doc = frame().getAttribute('srcdoc');
+      act(() => selectOutside({ kind: 'object', index: 2 }));
+      act(() => selectOutside({ kind: 'object', index: 0 }));
+      act(() => selectOutside({ kind: 'section', section: 'ui' }));
+      // 物を選んでいないままなら送らない
+      act(() => selectOutside({ kind: 'section', section: 'features' }));
+      expect(selects(spy)).toEqual([2, 0, null]);
+      expect(frame().getAttribute('srcdoc')).toBe(doc);
+    });
+
+    it('ページの準備ができたら、読み込む間に選び直した分を送る', async () => {
+      const spy = await open();
+      act(() => selectOutside({ kind: 'object', index: 3 }));
+      post(from({ type: 'ready' }));
+      expect(selects(spy)).toEqual([3, 3]);
+    });
+
+    it('設定も一緒に変わったら（物を足したなど）、前のページには送らず、選んだ物を入れて組み直す', async () => {
+      const spy = await open();
+      const objects = [...editConfig.objects, editConfig.objects[0]] as Ar360Config['objects'];
+      act(() => {
+        changeOutside({ ...editConfig, objects });
+        selectOutside({ kind: 'object', index: 4 });
+      });
+      expect(spy).not.toHaveBeenCalled();
+      expect(experience().editor.selected).toBe(4);
+    });
+
+    it('グリッドには送らない', () => {
+      render(<Harness />);
+      const spy = spyFrame();
+      post(from({ type: 'ready' }));
+      act(() => selectOutside({ kind: 'object', index: 1 }));
+      expect(sentStates(spy).at(-1)).toMatchObject({ selected: 1 });
+    });
+  });
+
   it('位置がちょうど 0.05 m 変わったら「個別に指定」にする', () => {
     render(<Harness />);
     post(
@@ -403,10 +455,12 @@ describe('SceneView', () => {
       'aria-pressed',
       'false',
     );
-    // 体験の視点のページが準備できても、3D ビュー向けの状態は送らない
+    // 体験の視点のページが準備できたら、選んだ物だけを送る（3D ビュー向けの状態は送らない）
     const experienceSpy = spyFrame();
     post(from({ type: 'ready' }));
-    expect(experienceSpy).not.toHaveBeenCalled();
+    expect(experienceSpy.mock.calls).toEqual([
+      [{ source: 'ar360-editor-host', type: 'select', index: 1 }, window.location.origin],
+    ]);
     expect(frame().getAttribute('srcdoc')).toContain('<base href="/ar/p1/">');
     expect(experience().editor).toEqual({
       mode: 'scene',
