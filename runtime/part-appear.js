@@ -124,20 +124,3 @@ export function motionPose(motion, { since, clock, order }, { angle, size, sink 
   pose.z = rise * size * Math.sin(angle);
   return pose;
 }
-
-/** これより低い所に寝かせた板は、立てた部品や形より必ず奥にあるとみなす（画像の幅に対する割合） */
-const FLAT_HEIGHT = 0.2;
-const isFlat = ({ type, tilt, z, fitImage }) =>
-  type !== 'shape' && type !== 'narration' && !fitImage && tilt === 0 && z <= FLAT_HEIGHT;
-
-/**
- * 画像に寝かせた板を描く順（0 から。低いものから、同じ高さなら並びの順）。寝かせた板でなければ -1。
- * 透ける物は中心の遠い順に描かれるので、任せると、重ねた板の一方が動いて中心の遠近が入れ替わるたびに、
- * 上の板が消えたり、下の板に穴が開いたりする
- */
-export function flatOrder(parts, spec) {
-  return parts
-    .filter(isFlat)
-    .sort((a, b) => a.z - b.z)
-    .indexOf(spec);
-}

@@ -12,7 +12,7 @@ import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, flatOrder, motionPose } from './part-appear.js';
+import { appearPose, appearSeconds, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -69,6 +69,8 @@ const FIREWORK_INTERVAL = 4;
 /** 中心の周りを 1 周する秒数（R24） */
 const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };
 /** タップの演出の 1 回の粒の数・同時に出せる数・消えるまでの秒数（R25） */
+// 部品 1 つごとの差（画像の幅に対する割合）。同じ場所の板の順だけを決め、ほかの部品との遠近は変えない大きさ
+const SORT_LIFT = 0.001;
 const TAP_BURST = 80;
 const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
@@ -287,6 +289,8 @@ export function startImageTracking(THREE, config) {
     body.scale.setScalar(spec.size);
     tilt.add(body);
     anchor.add(holder);
+    const index = config.parts.indexOf(spec);
+    const isFlat = spec.type !== 'shape' && spec.tilt === 0;
     const place = {
       holder,
       entrance,
@@ -296,24 +300,22 @@ export function startImageTracking(THREE, config) {
       solid: null,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
+      meshes: [],
+      /** 描く順を比べるとき、同じ場所に寝かせた板の後の部品を手前とみなす分 */
+      sortLift: isFlat ? index * SORT_LIFT : 0,
       /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法（low は下の端の高さ） */
       put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
-        const order = flatOrder(config.parts, spec);
-        if (order >= 0) {
-          object.traverse((mesh) => {
-            if (!mesh.isMesh) return;
-            // 周囲の演出のランタン（-2）の後、立てた部品や形（0）の前に描く
-            mesh.renderOrder = -1 + order / 100;
-            // 同じ高さの板は、後の部品が上に見えるよう、奥行きだけを少しずつ手前にずらす
-            mesh.material.polygonOffset = true;
-            mesh.material.polygonOffsetUnits = -4 * order;
-            // 先に描くので、透明な所の奥行きを残すと、低い角度から見たときに奥の立てた部品へ穴を開ける
-            mesh.material.alphaTest = 0.01;
-          });
-        }
+        object.traverse((mesh) => {
+          if (!mesh.isMesh) return;
+          place.meshes.push(mesh);
+          if (!isFlat) return;
+          // 同じ面に寝かせた板は、後の部品が上に見えるよう、奥行きを少しずつ手前にずらす
+          mesh.material.polygonOffset = true;
+          mesh.material.polygonOffsetUnits = -4 * index;
+        });
         place.height = height;
         place.solid = solid;
       },
@@ -1104,6 +1106,30 @@ void main() {
   // ---------- 毎フレーム ----------
   const worldScale = new THREE.Vector3();
   const motionAxis = new THREE.Vector3();
+  const toRest = new THREE.Matrix4();
+  const placed = new THREE.Matrix4();
+  const restCenter = new THREE.Vector3();
+  /**
+   * 部品を描く順を、出た後の動きで変えない。透ける物は中心（boundingSphere）の遠い順に描かれるので、そのままだと、
+   * 重ねた部品の一方が動いて遠近が入れ替わるたびに、上の部品が消えたり、下の部品に穴が開いたりする。
+   * 動いていないときの中心を、いまの姿から見た位置にして渡す
+   */
+  function keepDrawOrder({ entrance, meshes, sortLift }) {
+    entrance.updateWorldMatrix(true, true);
+    toRest.copy(entrance.matrixWorld).invert();
+    for (const mesh of meshes) {
+      const { geometry } = mesh;
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const { center, radius } = geometry.boundingSphere;
+      placed.multiplyMatrices(toRest, mesh.matrixWorld);
+      restCenter.copy(center).applyMatrix4(placed);
+      restCenter.z += sortLift;
+      restCenter.applyMatrix4(placed.premultiply(entrance.matrix).invert());
+      mesh.boundingSphere ??= new THREE.Sphere();
+      // 画面の外かどうかもこの球で決まるので、ずらした分だけ広げて、見えている部品が消えないようにする
+      mesh.boundingSphere.set(restCenter, radius + restCenter.distanceTo(center));
+    }
+  }
   function animate(elapsed) {
     // 待ち時間と回る速さは実際の秒で数える（描画が遅い端末で、待ち時間や 1 周が長くならないように）。
     // 粒の動きは 1 フレームの進みを小さく抑える（タブを戻した直後などに粒が飛ばないように）
@@ -1116,7 +1142,8 @@ void main() {
       }
       const { orbit, motion } = part.spec;
       const appear = reduceMotion ? 'instant' : part.spec.appear;
-      const { holder, entrance, tilt, body, height, solid } = part.place;
+      const { place } = part;
+      const { holder, entrance, tilt, body, height, solid } = place;
       const shownFor = clock - part.appearAt;
       part.settled = shownFor >= appearSeconds(appear);
       // 中心の周りを回る（R24）。編集画面の止めた表示では、ギズモで動かせるよう置いた所に止める
@@ -1159,6 +1186,7 @@ void main() {
         );
         entrance.position.set(0, moved.y, moved.z);
       }
+      if (part.settled && (motion || place.sortLift > 0)) keepDrawOrder(place);
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);
     }
