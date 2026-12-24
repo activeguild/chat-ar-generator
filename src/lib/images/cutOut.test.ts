@@ -364,6 +364,42 @@ describe('cutOut（image-cutout.md）', () => {
     expect(p.at(0, 0)).toEqual(WHITE);
   });
 
+  it('決定 4: 大きめに揺れる背景も、2 色に割れた絵と取り違えない', () => {
+    // 縁 10 画素のうち、背景は差 12 の 2 色で 6 画素、絵は差 4 の 2 色で 4 画素
+    const p = picture(['wwvv', 'w##v', 'qqrr'], {
+      w: [234, 234, 234, 255],
+      v: [246, 246, 246, 255],
+      q: [158, 60, 60, 255],
+      r: [162, 60, 60, 255],
+    });
+    expect(cut(p)).toBe('done');
+    expect(p.alphas()).toEqual([
+      [0, 0, 0, 0],
+      [0, 255, 255, 0],
+      [255, 255, 255, 255],
+    ]);
+  });
+
+  it('R7 境界: 半分ずつなら、多い組（割れていない白）のほうを背景とみなす', () => {
+    const p = picture(['qqqr', 'r##.', '....'], {
+      q: [162, 60, 60, 255],
+      r: [158, 60, 60, 255],
+    });
+    expect(cut(p)).toBe('done');
+    expect(p.at(0, 0)[3]).toBe(255);
+    expect(p.at(3, 2)[3]).toBe(0);
+  });
+
+  it('R7: 赤・緑・青の段がずれて変わる背景も断る', () => {
+    const rows = 160;
+    const width = 90;
+    const data = new Uint8ClampedArray(width * rows * 4).map((_, i) => {
+      const down = Math.floor(i / 4 / width) / (rows - 1);
+      return [187 - 46 * down, 179 - 51 * down, 197 - 51 * down, 255][i % 4] as number;
+    });
+    expect(cutOut(data, width, rows, { all: false, jpeg: false })).toBe('mixed');
+  });
+
   it('R7 境界: 縁の alpha は 16 から不透明とみなす', () => {
     const faint = (alpha: number) =>
       cut(picture(['fff', 'f#f', 'fff'], { f: [255, 255, 255, alpha] }));

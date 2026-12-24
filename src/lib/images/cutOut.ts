@@ -4,6 +4,8 @@
 const NEAR = { png: 24, jpeg: 32 };
 /** 背景の色を選ぶときに、近い色をまとめる段の幅 */
 const BIN = 16;
+/** いちばん多い組でなくても背景の色とみなす、揺れの幅（決定 4） */
+const STEADY = 8;
 /** これより薄い画素は、元から透明とみなす */
 const CLEAR = 16;
 /** JPEG で、絵から離れて浮いた点をごみとみなす、背景との差と画素の数（決定 8） */
@@ -38,9 +40,13 @@ export function cutOut(
   const border = borderPixels(width, height);
   const solid = border.filter((p) => alphaAt(data, p) >= CLEAR);
   if (solid.length * 2 < border.length) return 'clear';
-  const back = commonColor(data, solid);
-  const same = solid.filter((p) => distance(data, p, back) <= near);
-  if (same.length * 2 < border.length) return 'mixed';
+  const colors = commonColors(data, solid);
+  const isHalf = (color: Rgb, range: number) =>
+    solid.filter((p) => distance(data, p, color) <= range).length * 2 >= border.length;
+  // 背景の色が段の境目をまたいで揺れると、いくつもの組に割れ、縁に付いた 1 色の絵のほうが多い組になる。
+  // そのときも、差のごく小さい画素だけで半分になる色なら 1 色の背景（NEAR で探すと、なだらかに変わる背景の途中の色を選ぶ）
+  const back = colors.find((color, i) => isHalf(color, i === 0 ? near : STEADY));
+  if (!back) return 'mixed';
 
   const isBack = (p: number) => alphaAt(data, p) < CLEAR || distance(data, p, back) <= near;
   const depth = all
@@ -60,10 +66,6 @@ const colorAt = (data: Uint8ClampedArray, p: number) =>
   [data[p * 4], data[p * 4 + 1], data[p * 4 + 2]] as Rgb;
 
 /** 赤・緑・青の差のうち、いちばん大きいもの */
-const gap = ([r, g, b]: Rgb, [r2, g2, b2]: Rgb) =>
-  Math.max(Math.abs(r - r2), Math.abs(g - g2), Math.abs(b - b2));
-
-/** gap と同じ。画素ごとに呼ぶので、配列を作らずに比べる */
 function distance(data: Uint8ClampedArray, p: number, [r, g, b]: Rgb): number {
   return Math.max(
     Math.abs((data[p * 4] as number) - r),
@@ -81,11 +83,8 @@ function borderPixels(width: number, height: number): number[] {
   return pixels;
 }
 
-/**
- * いちばん多い色。色を段ごとの組に分け、平均が段の幅の半分より離れていない組は 1 つに数える。
- * 背景の色が段の境目をまたいで揺れると、いくつもの組に割れ、縁に付いた 1 色の絵のほうが多く見えるため
- */
-function commonColor(data: Uint8ClampedArray, pixels: number[]): Rgb {
+/** 近い色を段ごとの組にまとめた、組の平均の色。画素の多い組から順に並べる */
+function commonColors(data: Uint8ClampedArray, pixels: number[]): Rgb[] {
   const bins = new Map<string, { count: number; sum: Rgb }>();
   for (const p of pixels) {
     const color = colorAt(data, p);
@@ -95,17 +94,9 @@ function commonColor(data: Uint8ClampedArray, pixels: number[]): Rgb {
     bin.sum = bin.sum.map((v, i) => v + (color[i] as number)) as Rgb;
     bins.set(key, bin);
   }
-  const groups = [...bins.values()].map((bin) => ({ ...bin, color: average([bin]) }));
-  const countOf = (list: typeof groups) => list.reduce((n, g) => n + g.count, 0);
-  const merged = groups.map(({ color }) => groups.filter((g) => gap(g.color, color) <= BIN / 2));
-  return average(merged.reduce((a, b) => (countOf(b) > countOf(a) ? b : a)));
-}
-
-function average(bins: { count: number; sum: Rgb }[]): Rgb {
-  const count = bins.reduce((n, bin) => n + bin.count, 0);
-  return [0, 1, 2].map(
-    (i) => bins.reduce((n, bin) => n + (bin.sum[i] as number), 0) / count,
-  ) as Rgb;
+  return [...bins.values()]
+    .sort((a, b) => b.count - a.count)
+    .map(({ count, sum }) => sum.map((v) => v / count) as Rgb);
 }
 
 /** 透明にする所を GONE、残す所を INNER にした表 */
