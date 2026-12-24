@@ -72,10 +72,12 @@ describe('pasteProblem', () => {
     expect(pasteProblem([png], false, card('video'))).toBeNull();
   });
 
-  it('カードに合う動画・声や、種類の分からないファイルは、見せられないので断る', () => {
+  it('動画・声・文書や、種類の分からないファイルは、見せられないので断る', () => {
     const message =
       '貼り付けて送れるのは画像だけです。ほかのファイルは、画面に落とすか、ボタンから選んでください';
     expect(pasteProblem([mp4], false, card('video'))).toBe(message);
+    expect(pasteProblem([pdf], false, null)).toBe(message);
+    expect(pasteProblem([mp4], false, null)).toBe(message);
     expect(pasteProblem([new File(['a'], 'a')], false, null)).toBe(message);
   });
 
@@ -83,6 +85,8 @@ describe('pasteProblem', () => {
     expect(pasteProblem([new File([], 'dir')], true, null)).toBe(
       'フォルダは送れません。画像を送ってください',
     );
-    expect(pasteProblem([pdf], false, null)).toBe('JPEG か PNG の画像を選んでください');
+    expect(pasteProblem([png, png], false, null)).toBe('ファイルは 1 つずつ送ってください');
+    const gif = new File(['a'], 'a.gif', { type: 'image/gif' });
+    expect(pasteProblem([gif], false, card('video'))).toBe('JPEG か PNG の画像を選んでください');
   });
 });

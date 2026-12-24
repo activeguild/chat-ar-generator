@@ -22,13 +22,20 @@ function readable(line: string): string {
   }
 }
 
+/** Web ページの画像をコピーしたときの URL か。表計算ソフトの URL だけのセルは、HTML の中にも文字がある */
+function isCopiedImageUrl(text: string, data: DataTransfer): boolean {
+  if (!/^https?:\/\/\S+$/.test(text)) return false;
+  const html = new DOMParser().parseFromString(data.getData('text/html'), 'text/html');
+  return html.body.textContent.trim() === '';
+}
+
 /**
  * ファイルのほかに文字も入っているか。文字とみなさないのは、ファイルをコピーしたときに OS が一緒に入れる名前や場所と、
  * Web ページの画像をコピーしたときにブラウザが一緒に入れる画像の URL
  */
 function hasOwnText(data: DataTransfer, files: File[]): boolean {
   const text = data.getData('text/plain').trim();
-  if (text === '' || /^https?:\/\/\S+$/.test(text)) return false;
+  if (text === '' || isCopiedImageUrl(text, data)) return false;
   const names = files.map((file) => file.name.normalize());
   const isName = (line: string) => names.some((name) => readable(line).normalize().endsWith(name));
   return !text.split(/[\r\n]+/).every(isName);

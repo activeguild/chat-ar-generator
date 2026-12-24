@@ -6,10 +6,19 @@ const png = new File(['a'], 'logo.png', { type: 'image/png' });
 const logo = new File(['c'], 'ロゴ 1.png', { type: 'image/png' });
 const other = new File(['b'], 'b.png', { type: 'image/png' });
 
-function paste(target: EventTarget, files: File[], text = '', data = true, folder = false) {
+function paste(
+  target: EventTarget,
+  files: File[],
+  text = '',
+  data = true,
+  folder = false,
+  html = '',
+) {
   const event = new Event('paste', { bubbles: true, cancelable: true, composed: true });
   const items = files.map(() => ({ webkitGetAsEntry: () => ({ isDirectory: folder }) }));
-  const clipboardData = data ? { files, items, getData: () => text } : null;
+  const clipboardData = data
+    ? { files, items, getData: (type: string) => (type === 'text/html' ? html : text) }
+    : null;
   Object.defineProperty(event, 'clipboardData', { value: clipboardData });
   target.dispatchEvent(event);
   return event.defaultPrevented;
@@ -60,6 +69,16 @@ describe('useImagePaste', () => {
     const { composer, onPaste } = setup();
     expect(paste(composer, files, text)).toBe(true);
     expect(onPaste).toHaveBeenCalledWith(files, false);
+  });
+
+  it('URL だけの文字は、Web の画像のコピーなら画像を、表計算ソフトのセルなら文字を優先する', () => {
+    const { composer, onPaste } = setup();
+    const url = 'https://example.com/shop';
+    const cell = `<table><tr><td>${url}</td></tr></table>`;
+    expect(paste(composer, [png], url, true, false, cell)).toBe(false);
+    expect(onPaste).not.toHaveBeenCalled();
+    expect(paste(composer, [png], url, true, false, `<img src="${url}">`)).toBe(true);
+    expect(onPaste).toHaveBeenCalledWith([png], false);
   });
 
   it('フォルダを貼り付けたことを伝える', () => {

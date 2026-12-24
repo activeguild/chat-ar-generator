@@ -195,6 +195,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
   const [pasted, setPasted] = useState<File | null>(null);
+  const [sendingPasted, setSendingPasted] = useState<File | null>(null);
   // 落とす・貼り付けるはチャットをたたんでいてもできるので、結果が見えるようにチャットを開く
   const [reveal, setReveal] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -559,8 +560,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     // 待っている間に理由を出すと、待ち終わった後に「失敗した」と読める
     if (problem !== null && !canSend) return;
     setReveal((count) => count + 1);
-    if (problem === null) setPasted(files[0] as File);
-    else showProblem(problem);
+    if (problem !== null) return showProblem(problem);
+    setPasted(files[0] as File);
+    // 前に貼り付けたものを断った理由が、送れる画像の横に残らないようにする
+    if (canSend) setError(null);
   });
 
   const focusComposer = () => {
@@ -570,11 +573,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   /** 貼り付けた画像を送る。押したボタンは待つ間に押せなくなるので、カーソルはメッセージの欄に移す */
   const sendPasted = async (file: File) => {
+    if (inFlight.current) return;
     focusComposer();
+    setSendingPasted(file);
     // 送っている間に別の画像を貼り付けていたら、それは残す
     if (await upload(file, sendTarget(file, awaitedQuestion))) {
       setPasted((current) => (current === file ? null : current));
     }
+    setSendingPasted(null);
   };
 
   const cancelPasted = () => {
@@ -706,6 +712,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               {pasted !== null && (
                 <PastedImage
                   file={pasted}
+                  sending={pasted === sendingPasted}
                   disabled={locked}
                   onSend={() => void sendPasted(pasted)}
                   onCancel={cancelPasted}

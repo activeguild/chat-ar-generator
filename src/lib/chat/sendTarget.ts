@@ -31,7 +31,7 @@ export function sendProblem(files: File[], folder: boolean, pending: Question | 
 
 /** 貼り付けたファイルを送れない理由。送る前に見せて確かめるので、見せられる画像だけを受ける */
 export function pasteProblem(files: File[], folder: boolean, pending: Question | null) {
-  const problem = sendProblem(files, folder, pending);
-  if (problem !== null) return problem;
-  return files[0]?.type.startsWith('image/') ? null : DROP_MESSAGES.pasteImageOnly;
+  const single = files.length === 1 && !folder;
+  if (single && !files[0]?.type.startsWith('image/')) return DROP_MESSAGES.pasteImageOnly;
+  return sendProblem(files, folder, pending);
 }

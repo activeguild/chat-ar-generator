@@ -81,7 +81,10 @@ export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
   }, [measure]);
 
   useEffect(() => {
-    if (reveal > 0) setLayout((current) => ({ ...current, collapsed: false }));
+    if (reveal === 0) return;
+    // ボタンで開いたのではないので、「チャットをたたむ」にフォーカスを移さない（続けて Enter を押すと、またたたまれる）
+    toggled.current = false;
+    setLayout((current) => ({ ...current, collapsed: false }));
   }, [reveal]);
 
   useEffect(() => {

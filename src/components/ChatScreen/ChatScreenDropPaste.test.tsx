@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import { stubScrollBox } from '../../../test/scrollBox';
-import { fetchProject, fetchShare, uploadImage } from '../../lib/api/projects';
+import {
+  ApiError,
+  fetchProject,
+  fetchShare,
+  NETWORK_ERROR,
+  sendMessage,
+  uploadImage,
+} from '../../lib/api/projects';
 import type { ProjectView, Question } from '../../lib/projects/types';
 import { EMPTY_USAGE } from '../../lib/projects/usage';
 import { ChatScreen } from './ChatScreen';
@@ -14,6 +21,7 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   fetchProject: vi.fn(),
   fetchShare: vi.fn(),
   uploadImage: vi.fn(),
+  sendMessage: vi.fn(),
 }));
 
 const png = new File(['a'], 'a.png', { type: 'image/png' });
@@ -148,6 +156,30 @@ describe('画像を落とす', () => {
     expect(uploadImage).toHaveBeenCalledTimes(1);
   });
 
+  it('別のタブの依頼を待っている間も送らない', async () => {
+    await open({ ...base, waiting: true });
+    fireEvent.dragEnter(document.body, { dataTransfer: transfer([png]) });
+    expect(screen.getByText('いまは送れません')).toBeInTheDocument();
+    drop([png]);
+    expect(uploadImage).not.toHaveBeenCalled();
+  });
+
+  it('動画のカードが待っていれば、MP4 をその答えとして送る', async () => {
+    const mp4 = new File(['d'], 'd.mp4', { type: 'video/mp4' });
+    await open({ ...asked, pendingQuestion: { ...card, purpose: 'video' } });
+    drop([mp4]);
+    expect(uploadImage).toHaveBeenCalledExactlyOnceWith('p1', mp4, 'toolu_card', 'video');
+    await screen.findByText('画像をアップロードしました');
+  });
+
+  it('プロジェクトが見つからない画面でも、ブラウザに開かせず、送らない', async () => {
+    vi.mocked(fetchProject).mockRejectedValue(new ApiError('ありません', 404));
+    render(<ChatScreen projectId="p1" />);
+    await screen.findByText('プロジェクトが見つかりません');
+    expect(fireEvent.drop(document.body, { dataTransfer: transfer([png]) })).toBe(false);
+    expect(uploadImage).not.toHaveBeenCalled();
+  });
+
   it('続けられないプロジェクトでは送らない', async () => {
     await open({ ...base, blockedReason: '別の経路で作ったプロジェクトです' });
     fireEvent.dragEnter(document.body, { dataTransfer: transfer([png]) });
@@ -228,10 +260,12 @@ describe('画像を貼り付ける', () => {
 
   it('送信に失敗したら残し、もう一度送れる', async () => {
     vi.mocked(uploadImage).mockRejectedValueOnce(new Error('送れませんでした'));
-    await open(base);
+    const composer = await open(base);
+    await userEvent.type(composer, '書きかけ');
     paste([png]);
     await userEvent.click(sendButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('送れませんでした');
+    expect(composer).toHaveValue('書きかけ');
     await userEvent.click(sendButton());
     expect(uploadImage).toHaveBeenCalledTimes(2);
     await waitFor(() =>
@@ -239,12 +273,62 @@ describe('画像を貼り付ける', () => {
     );
   });
 
+  it('応答が届かなくても、サーバーが受け付けていれば消す', async () => {
+    const image = { file: 'image-1.png', width: 100, height: 100, bytes: 10 };
+    await open(base);
+    vi.mocked(fetchProject).mockResolvedValue({ ...received, uploads: [image] });
+    vi.mocked(uploadImage).mockRejectedValue(new ApiError(NETWORK_ERROR, null));
+    paste([png]);
+    await userEvent.click(sendButton());
+    expect(await screen.findByText('画像をアップロードしました')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'この画像を送る' })).toBeNull(),
+    );
+    expect(uploadImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('同じ瞬間に 2 回押しても、送るのは 1 回', async () => {
+    const finish = pendingUpload();
+    await open(base);
+    paste([png]);
+    const button = sendButton();
+    act(() => {
+      button.click();
+      button.click();
+    });
+    expect(screen.getByRole('button', { name: 'やめる' })).toBeDisabled();
+    await finish(received);
+    await screen.findByText('画像をアップロードしました');
+    expect(uploadImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('送る前にカードが無くなっていたら、「画像を添付」と同じに送る', async () => {
+    vi.mocked(sendMessage).mockResolvedValue(base);
+    await open(asked);
+    paste([png]);
+    await userEvent.click(screen.getByRole('button', { name: '画像を使わない' }));
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    await userEvent.click(sendButton());
+    expect(uploadImage).toHaveBeenCalledExactlyOnceWith('p1', png, null, 'background');
+  });
+
+  it('送れる画像を貼り付けたら、前に断った理由を消す', async () => {
+    await open(base);
+    paste([pdf]);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    paste([png]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('待っている間に貼り付けた画像は、待ち終わるまで送れず、前の画像が送れても残る', async () => {
     const finish = pendingUpload();
     await open(base);
     paste([png]);
     await userEvent.click(sendButton());
+    const cancel = () => screen.getByRole('button', { name: 'やめる' });
+    expect(cancel()).toBeDisabled();
     paste([jpeg]);
+    expect(cancel()).toBeEnabled();
     expect(sendButton()).toBeDisabled();
     await finish(received);
     expect(sendButton()).toBeEnabled();
@@ -258,7 +342,7 @@ describe('画像を貼り付ける', () => {
     const finish = pendingUpload();
     await open(base);
     paste([pdf]);
-    expect(screen.getByRole('alert')).toHaveTextContent('JPEG か PNG の画像を選んでください');
+    expect(screen.getByRole('alert')).toHaveTextContent('貼り付けて送れるのは画像だけです');
     drop([png]);
     paste([pdf]);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -281,6 +365,17 @@ describe('チャットをたたんでいるとき', () => {
     paste([png]);
     expect(opened()).toBeVisible();
     expect(sendButton()).toBeVisible();
+    // 続けて Enter を押しても、またたたまれない
+    expect(opened()).not.toHaveFocus();
+  });
+
+  it('送れる画像を落とすと、チャットを開いて待っていることを見せる', async () => {
+    const finish = pendingUpload();
+    await collapse();
+    drop([png]);
+    expect(opened()).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('考えています…');
+    await finish(received);
   });
 
   it('送れないものを落とすと、チャットを開いて理由を見せる', async () => {

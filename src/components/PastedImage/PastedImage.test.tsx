@@ -13,7 +13,7 @@ describe('PastedImage', () => {
   });
 
   it('貼り付けた画像を見せ、入れ替わったら新しい画像にして、前の URL を手放す', () => {
-    const props = { disabled: false, onSend: vi.fn(), onCancel: vi.fn() };
+    const props = { disabled: false, sending: false, onSend: vi.fn(), onCancel: vi.fn() };
     const { rerender, unmount } = render(<PastedImage file={first} {...props} />);
     const image = screen.getByRole('img', { name: '貼り付けた画像の見本' });
     expect(image).toHaveAttribute('src', 'blob:first.png');
@@ -27,7 +27,15 @@ describe('PastedImage', () => {
   it('「この画像を送る」「やめる」を押すと、それぞれを知らせる', async () => {
     const onSend = vi.fn();
     const onCancel = vi.fn();
-    render(<PastedImage file={first} disabled={false} onSend={onSend} onCancel={onCancel} />);
+    render(
+      <PastedImage
+        file={first}
+        disabled={false}
+        sending={false}
+        onSend={onSend}
+        onCancel={onCancel}
+      />,
+    );
     await userEvent.click(screen.getByRole('button', { name: 'この画像を送る' }));
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();
@@ -36,8 +44,15 @@ describe('PastedImage', () => {
   });
 
   it('返答を待つ間は送れないが、やめることはできる', () => {
-    render(<PastedImage file={first} disabled onSend={vi.fn()} onCancel={vi.fn()} />);
+    render(
+      <PastedImage file={first} disabled sending={false} onSend={vi.fn()} onCancel={vi.fn()} />,
+    );
     expect(screen.getByRole('button', { name: 'この画像を送る' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'やめる' })).toBeEnabled();
+  });
+
+  it('この画像を送っている間は、やめることもできない', () => {
+    render(<PastedImage file={first} disabled sending onSend={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'やめる' })).toBeDisabled();
   });
 });
