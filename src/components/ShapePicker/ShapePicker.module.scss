@@ -1,0 +1,51 @@
+@use "../../styles/variables" as *;
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+
+  // Button・SampleChoices の同じ指定より優先させるため、.picker の中に書く
+  .toggle {
+    gap: rem($spacing-sm);
+    width: 100%;
+    padding: rem($spacing-xs) rem($spacing-md) rem($spacing-xs) rem($spacing-xs);
+    text-align: left;
+  }
+
+  // 細い列でも 2 列は並べる（1 列だと 28 個が縦に長すぎて見比べられない）
+  .samples {
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(#{rem(88px)}, calc(50% - #{rem($spacing-xs)})), 1fr)
+      );
+  }
+}
+
+// 細い列（幅 768px の画面）では、文の幅を残すように絵のほうを縮める
+.current {
+  flex: 0 1 rem(64px);
+  min-width: rem($spacing-2xl);
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-radius: rem($radius-card);
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mark {
+  flex-shrink: 0;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-700;
+  font-size: rem($font-size-sm);
+}

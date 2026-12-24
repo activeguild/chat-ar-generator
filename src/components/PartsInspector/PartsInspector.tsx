@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
+import { HEX_COLOR } from '../../lib/ar360/config';
 import { errorsFor } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
 import { AMBIENT_DEFAULT_COLORS } from '../../lib/ar360/presets';
@@ -35,8 +35,8 @@ import { MediaPicker } from '../MediaPicker/MediaPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
 import { PlacePicker } from '../PlacePicker/PlacePicker';
-import { SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import { AmbientFields } from '../SceneInspector/SceneInspector';
+import { ShapePicker } from '../ShapePicker/ShapePicker';
 import styles from './PartsInspector.module.scss';
 
 type Props = {
@@ -383,11 +383,9 @@ function KindFields({
     case 'shape':
       return (
         <>
-          <SelectField
-            label="形"
+          <ShapePicker
             value={part.shape}
-            options={OBJECT_SHAPES.map((s) => ({ value: s, label: SHAPE_NAMES[s] }))}
-            onChange={(shape) => set({ shape })}
+            onChange={(shape, separate) => set({ shape }, separate)}
           />
           <ColorField
             label="色"

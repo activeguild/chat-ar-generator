@@ -158,6 +158,37 @@ describe('SceneInspector', () => {
     expect(enabled('色をそろえる')).toBe(true);
   });
 
+  it('見本から形を選ぶと形だけが変わり、別の 1 回分になる。別の物を選んでも開いたまま（editor-shape-picker.md の R3〜R5）', async () => {
+    const onChange = vi.fn();
+    const inspector = (selection: SceneSelection) => (
+      <FoldProvider>
+        <SceneInspector
+          config={editConfig}
+          uploads={editUploads}
+          errors={[]}
+          originalBackground={null}
+          selection={selection}
+          onChange={onChange}
+          onUpload={vi.fn()}
+        />
+      </FoldProvider>
+    );
+    const { rerender } = render(inspector(object(1)));
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(screen.getByRole('button', { name: '宝箱' }));
+    const objects = editConfig.objects.map((o, i) =>
+      i === 1 ? { ...o, shape: 'treasureChest' } : o,
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...editConfig, objects }, true);
+    rerender(inspector(section('background')));
+    expect(screen.queryByRole('list', { name: '形の見本' })).toBeNull();
+    rerender(inspector(object(0)));
+    const shapes = within(screen.getByRole('list', { name: '形の見本' }));
+    expect(shapes.getByRole('button', { pressed: true })).toHaveTextContent(
+      SHAPE_NAMES[editConfig.objects[0]?.shape as keyof typeof SHAPE_NAMES],
+    );
+  });
+
   it('選んだオブジェクトの形・色・ラベル・大きさを直す', async () => {
     render(<Harness start={object(1)} />);
     const group = screen.getByRole('group', { name: '2. 円すい' });

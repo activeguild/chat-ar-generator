@@ -1,5 +1,12 @@
 import { ChevronDown } from 'lucide-react';
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import {
+  createContext,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
 import styles from './FoldGroup.module.scss';
 
 type Folds = { opened: ReadonlySet<string>; setOpen: (title: string, open: boolean) => void };
@@ -19,6 +26,18 @@ export function FoldProvider({ children }: { children: ReactNode }) {
   return <FoldsContext value={{ opened, setOpen }}>{children}</FoldsContext>;
 }
 
+/** 覚えた開閉を読み書きする。name は、編集画面の中で重ならない名前 */
+export function useFold(name: string): [boolean, (open: boolean) => void] {
+  const folds = useContext(FoldsContext);
+  if (folds === null) throw new Error('FoldGroup は FoldProvider の中で使ってください');
+  return [folds.opened.has(name), (open) => folds.setOpen(name, open)];
+}
+
+/** Enter を押し続けても、開閉をくり返さない */
+export function ignoreHeldEnter(e: KeyboardEvent) {
+  if (e.repeat && e.key === 'Enter') e.preventDefault();
+}
+
 type Props = {
   title: string;
   /** 中の項目に誤りがあるか。ある間は、理由が隠れないように開いたままにする */
@@ -28,15 +47,13 @@ type Props = {
 
 /** 右の設定の、開閉するまとまり（docs/specs/editor-look.md） */
 export function FoldGroup({ title, invalid = false, children }: Props) {
-  const folds = useContext(FoldsContext);
-  if (folds === null) throw new Error('FoldGroup は FoldProvider の中で使ってください');
-  const { opened, setOpen } = folds;
+  const [opened, setOpen] = useFold(title);
   // 直した瞬間に閉じて、打っている欄が消えないようにする
   // biome-ignore lint/correctness/useExhaustiveDependencies: 誤りが出たときにだけ開く（setOpen は毎回作り直される）
   useEffect(() => {
-    if (invalid) setOpen(title, true);
+    if (invalid) setOpen(true);
   }, [invalid, title]);
-  const open = invalid || opened.has(title);
+  const open = invalid || opened;
   return (
     <fieldset className={styles.group} aria-label={title}>
       <button
@@ -44,11 +61,9 @@ export function FoldGroup({ title, invalid = false, children }: Props) {
         className={styles.head}
         aria-expanded={open}
         aria-disabled={invalid || undefined}
-        onKeyDown={(e) => {
-          if (e.repeat && e.key === 'Enter') e.preventDefault();
-        }}
+        onKeyDown={ignoreHeldEnter}
         onClick={() => {
-          if (!invalid) setOpen(title, !open);
+          if (!invalid) setOpen(!open);
         }}
       >
         {title}

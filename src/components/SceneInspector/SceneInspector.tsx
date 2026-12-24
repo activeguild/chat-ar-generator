@@ -6,7 +6,6 @@ import {
   ENTRANCES,
   HEX_COLOR,
   OBJECT_MOTIONS,
-  OBJECT_SHAPES,
   PHOTO_FRAMES,
   playsAmbientSound,
   showsPhoto,
@@ -39,8 +38,9 @@ import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
-import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
+import { objectName, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
+import { ShapePicker } from '../ShapePicker/ShapePicker';
 import styles from './SceneInspector.module.scss';
 
 type Props = {
@@ -747,22 +747,23 @@ function ObjectFields({
   errorsAt: (path: string, exact?: boolean) => string[];
   onChange: (config: Ar360Config, separate?: boolean) => void;
 }) {
-  const setObject = (patch: Partial<ObjectSpec>) =>
-    onChange({
-      ...config,
-      objects: config.objects.map((o, i) => (i === index ? { ...o, ...patch } : o)),
-    });
+  const setObject = (patch: Partial<ObjectSpec>, separate?: boolean) =>
+    onChange(
+      {
+        ...config,
+        objects: config.objects.map((o, i) => (i === index ? { ...o, ...patch } : o)),
+      },
+      separate,
+    );
   const position = objectPosition(config, index);
   const rotation: Vector3 = object.rotation ?? { x: 0, y: 0, z: 0 };
   const path = `objects.${index}`;
   return (
     <div className={styles.panel}>
       <FieldGroup title={objectName(object, index)}>
-        <SelectField
-          label="形"
+        <ShapePicker
           value={object.shape}
-          options={OBJECT_SHAPES.map((s) => ({ value: s, label: SHAPE_NAMES[s] }))}
-          onChange={(shape) => setObject({ shape })}
+          onChange={(shape, separate) => setObject({ shape }, separate)}
         />
         <ColorField
           label="色"

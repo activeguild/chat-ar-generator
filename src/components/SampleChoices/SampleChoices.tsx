@@ -14,6 +14,9 @@ type Props = {
   /** A2UI のデータがまだ無い間は undefined */
   value: string[] | undefined;
   setValue: (value: string[]) => void;
+  /** 格子の名前（読み上げ） */
+  label?: string;
+  className?: string;
 };
 
 // alt が空でも、読めない画像には壊れた印が出るため、読めなければ画像ごと外す
@@ -55,16 +58,23 @@ function Look({ look }: { look: LookSample }) {
 
 /**
  * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本を見て選ぶ選択肢。
- * 選び方は A2UI のチップと同じ
+ * 選び方は A2UI のチップと同じ。編集画面の形の見本（ShapePicker）でも使う
  */
-export function SampleChoices({ options, multiple, value = [], setValue }: Props) {
+export function SampleChoices({
+  options,
+  multiple,
+  value = [],
+  setValue,
+  label,
+  className,
+}: Props) {
   const choose = (chosen: string) => {
     if (!multiple) setValue([chosen]);
     else if (value.includes(chosen)) setValue(value.filter((v) => v !== chosen));
     else setValue([...value, chosen]);
   };
   return (
-    <ul className={styles.list}>
+    <ul className={[styles.list, className].filter(Boolean).join(' ')} aria-label={label}>
       {options.map((option) => (
         <li key={option.value}>
           <button
