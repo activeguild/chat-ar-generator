@@ -531,7 +531,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look- で始まる選択肢を出すときは multiple を false にし、その選択肢に colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle- で始まる選択肢を出すときは multiple を false にし、look- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       isError: true,
       stop: false,
     });
@@ -630,6 +630,27 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.slice(0, 2)).toEqual([
       { kind: 'question', question: shapes, answer: 'きらきら' },
       { kind: 'user', text: 'きらきら' },
+    ]);
+  });
+
+  it('演出の見本を選んだ回答には、Claude にだけ演出の値を添える（ambient-choice-samples.md の R4）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('雪にしました'), success));
+    const ambients = { ...question, options: [{ label: 'しずかに', value: 'particle-snow' }] };
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: ambients,
+        timeline: [{ kind: 'question', question: ambients, answer: null }],
+      },
+      { kind: 'answer', questionId: 'q1', choices: ['particle-snow'], text: '' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toContain(
+      '質問「時間帯は？」への回答: しずかに\n（選んだ見本の周囲の演出の type: snow。',
+    );
+    expect(result.timeline.slice(0, 2)).toEqual([
+      { kind: 'question', question: ambients, answer: 'しずかに' },
+      { kind: 'user', text: 'しずかに' },
     ]);
   });
 

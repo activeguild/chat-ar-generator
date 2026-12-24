@@ -167,6 +167,55 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('周囲の演出を選ぶ質問（ambient-choice-samples.md）', () => {
+    const snow = { label: '雪：冬の景色に', value: 'particle-snow' };
+    const fog = { label: '霧', value: 'particle-fog' };
+
+    it('演出の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({
+        ...question,
+        options: [
+          { ...snow, colors: ['#BFE3FF'] },
+          { label: 'ランタン', value: 'particle-lanterns' },
+          fog,
+        ],
+      });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [
+          { ...snow, image: '/ambients/snow.jpg', colors: ['#BFE3FF'] },
+          { label: 'ランタン', value: 'particle-lanterns', image: '/ambients/lanterns.jpg' },
+          fog,
+        ],
+      });
+    });
+
+    it('前置きの無い値・無い演出の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '機能',
+        text: 'どれ',
+        options: [snow],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...snow, value: 'snow' }] },
+        { ...question, options: [fog, { label: 'なし', value: 'particle-none' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('/ambients/');
+      }
+    });
+  });
+
   describe('形を選ぶ質問（shape-choice-samples.md）', () => {
     const star = { label: '星：きらきら', value: 'shape-star' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -416,6 +465,20 @@ describe('sampleAnswerNote', () => {
     expect(sampleAnswerNote([], ['shape-star', 'any', 'shape-gift'])).toBe(
       '\n（選んだ見本の形の shape: star、gift。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）',
     );
+  });
+
+  it('選んだ見本の演出の値を、Claude にだけ伝える文にする（ambient-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['particle-snow', 'any'])).toBe(
+      '\n（選んだ見本の周囲の演出の type: snow。ユーザーはこの演出の見本の絵を見て選んだので、選択肢の文よりこの type を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色・量・景色は例なので、この絵からは決めない。type の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['snow', 'particle-fog', 'particle-none', 'any'])).toBe('');
+  });
+
+  it('演出の値と色の両方があれば、どちらも伝える', () => {
+    const snow = { label: '雪', value: 'particle-snow', colors: ['#BFE3FF'] };
+    const note = sampleAnswerNote([snow], ['particle-snow']);
+    expect(note).toContain('演出の type: snow。');
+    expect(note).toContain('「雪」= #BFE3FF。');
   });
 
   it('形の値と色の両方があれば、どちらも伝える', () => {
