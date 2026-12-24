@@ -9,32 +9,24 @@ const withLabel = (list: ObjectSpec[], label: string) => list.filter((o) => o.la
 const sameText = (a?: Info | null, b?: Info | null) =>
   a?.heading === b?.heading && a?.text === b?.text;
 
-/**
- * before の説明のうち、after に無いもの（wrote が、書いてあるとみなす条件）。同じ文の説明は数も合わせる。
- * left は、どの説明の行き先でもなかった after の説明
- */
-function findMissing(
-  before: HasInfo[],
-  after: ObjectInfo[],
-  wrote: (old: ObjectInfo, next: ObjectInfo) => boolean,
-): { missing: Info[]; left: ObjectInfo[] } {
-  const left = [...after];
-  const missing = before.flatMap(({ info }) => {
-    if (!info) return [];
-    const index = left.findIndex((next) => wrote(info, next));
-    if (index === -1) return [info];
-    left.splice(index, 1);
-    return [];
-  });
-  return { missing, left };
-}
-const infosOf = (items: HasInfo[]) => items.flatMap((o) => o.info ?? []);
-
 const sameOthers = (a?: ObjectInfo | null, b?: ObjectInfo | null) =>
   stableJson(a?.others) === stableJson(b?.others);
-/** くじを書き写したか、同じ見出しと文のまま、わざとやめたか（null） */
-const wroteLot = (old: ObjectInfo, next: ObjectInfo) =>
-  sameOthers(old, next) || (next.others === null && sameText(old, next));
+const infosOf = (items: HasInfo[]) => items.flatMap((o) => o.info ?? []);
+
+/** before のうち、after に同じもの（same）が無いもの。1 件ずつ消し込んで数も合わせる。used は、組になった after */
+function findMissing(
+  before: ObjectInfo[],
+  after: ObjectInfo[],
+  same: (a: ObjectInfo, b: ObjectInfo) => boolean,
+): { missing: ObjectInfo[]; used: ObjectInfo[] } {
+  const used: ObjectInfo[] = [];
+  const missing = before.filter((info) => {
+    const found = after.find((next) => !used.includes(next) && same(info, next));
+    if (found) used.push(found);
+    return !found;
+  });
+  return { missing, used };
+}
 
 const DEFAULTS = {
   scale: 1,
@@ -80,7 +72,9 @@ function isRewritten(
 ): boolean {
   const info = after[index]?.info;
   if (before.length !== after.length || owners[index] || info === undefined) return false;
-  if (info && before.some((o) => sameText(o.info, info))) return false;
+  const isCopy = (o: ObjectSpec) =>
+    sameText(o.info, info) && (!info?.others || sameOthers(o.info, info));
+  if (info && before.some(isCopy)) return false;
   const settings = settingsOf(before[index] as ObjectSpec);
   return !after.some((o, i) => o.info === undefined && (!owners[i] || settingsOf(o) === settings));
 }
@@ -117,21 +111,24 @@ export function keepObjectInfo(
     }
     return info === null ? rest : o;
   });
-  // 自分の説明のままの物は除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
-  const moved = objects.filter((o, i) => {
-    const own = owners[i]?.info;
-    return !sameText(o.info, own) || (o.info?.others && !sameOthers(o.info, own));
-  });
-  const rewritten = before.map((_, i) => isRewritten(before, after, owners, i));
-  const isOrphan = (o: ObjectSpec) => !owners.includes(o);
-  // くじは、others を書いていない書き直しを、わざととはみなさない（書き忘れて、ほかの結果が黙って消えるので）
-  const lots = before.filter((o, i) => {
-    const next = after[i]?.info;
-    return o.info?.others && isOrphan(o) && !(rewritten[i] && (!next || 'others' in next));
-  });
-  const { missing: lostLots, left } = findMissing(lots, infosOf(moved), wroteLot);
-  const singles = before.filter((o, i) => !o.info?.others && isOrphan(o) && !rewritten[i]);
-  const { missing: lost } = findMissing(singles, left, sameText);
+  // 自分の説明・くじのままの物は除いて比べる（同じ中身がほかで外れたのを、残っていると取り違えないように）
+  const changed = (same: typeof sameText) =>
+    infosOf(objects.filter((o, i) => !same(o.info, owners[i]?.info)));
+  const orphans = before.filter((o) => !owners.includes(o));
+  // くじは、わざとやめたかを推し量らず、ほかの結果がいまの設定に無い事実だけを知らせる
+  const lots = findMissing(
+    infosOf(orphans).filter((info) => info.others),
+    changed(sameOthers).filter((info) => info.others),
+    sameOthers,
+  );
+  const singles = orphans.filter(
+    (o) => !o.info?.others && !isRewritten(before, after, owners, before.indexOf(o)),
+  );
+  const { missing: lost } = findMissing(
+    infosOf(singles),
+    changed(sameText).filter((info) => !lots.used.includes(info)),
+    sameText,
+  );
   const notice =
     (kept.length === 0
       ? ''
@@ -142,15 +139,15 @@ export function keepObjectInfo(
     (lost.length === 0
       ? ''
       : `前の説明（${headings(lost)}）は、付いていた物が無くなったか、どの物のものか決められないので外れました。残すときは、その物に info を書いて、もう一度書き出してください。`) +
-    (lostLots.length === 0
+    (lots.missing.length === 0
       ? ''
-      : `前のくじ（${headings(lostLots)}）は、付いていた物が無くなったか、どの物のものか決められないので、ほかの結果が外れました。残すときは、その物の info に heading・text と others を書いて、もう一度書き出してください。`);
+      : `前のくじ（${headings(lots.missing)}）のほかの結果は、いまの設定にはありません。わざとやめた・書き直したのなら、このままでかまいません。残すときは、くじにする物の info に heading・text と others を書いて、もう一度書き出してください。`);
   return { objects: objects.map(withoutNullOthers), notice };
 }
 
 /** AR の種類を変えた書き出しで、前の説明のうち書き写されなかったものを知らせる文（無ければ空文字） */
 export function lostByKind(before: HasInfo[], after: HasInfo[]): string {
-  const { missing: lost } = findMissing(before, infosOf(after), sameText);
+  const { missing: lost } = findMissing(infosOf(before), infosOf(after), sameText);
   // くじのあるのは 360 度だけなので、前にあれば、画像トラッキングに変えた書き出し
   const lots = infosOf(before).filter((info) => info.others);
   const notice =

@@ -589,17 +589,11 @@ describe('setConfig（360 度の押すと出る説明。ar360-tap-info.md の R9
       shape: 'heart',
       color: '#FF0000',
       spin: false,
-      x: 0,
-      y: 0,
-      z: 0.3,
-      size: 0.3,
-      tilt: 0,
-      appear: 'none',
-      afterVideo: false,
+      ...{ x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' as const },
       info: base,
     } as const;
     const record = { ...itRecord(), config: { ...editConfig, objects } };
-    const input = { ...itInput, parts: [...itConfig.parts, heart] };
+    const input = { ...itInput, parts: [...itInput.parts, heart] };
     const { ok, text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
     expect(ok).toBe(true);
     expect(text).toContain('前のくじ（大吉）のほかの結果は残していません');

@@ -148,7 +148,7 @@ describe('keepObjectInfo（ar360-tap-info.md の R9）', () => {
 const KEPT_LOT = (names: string) =>
   `くじのほかの結果（info の others）は書かれていなかったので、前の結果を残しました（${names}）。やめるときは、その物の info の others に null を書いてください。`;
 const LOST_LOT = (names: string) =>
-  `前のくじ（${names}）は、付いていた物が無くなったか、どの物のものか決められないので、ほかの結果が外れました。残すときは、その物の info に heading・text と others を書いて、もう一度書き出してください。`;
+  `前のくじ（${names}）のほかの結果は、いまの設定にはありません。わざとやめた・書き直したのなら、このままでかまいません。残すときは、くじにする物の info に heading・text と others を書いて、もう一度書き出してください。`;
 
 describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
   const others = [{ heading: '中吉', text: '' }];
@@ -189,36 +189,76 @@ describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
     });
   });
 
-  it('ラベルを変えて others を省いたら、外れたことを知らせる。書き写した・やめたなら知らせない', () => {
+  it('ラベルを変えた物のくじが設定に無ければ、わざとかを推し量らずに知らせる。書き写したなら知らせない', () => {
     const renamed = [make('運試し', { info: GOOD })];
     expect(keepObjectInfo(before, renamed)).toEqual({ objects: renamed, notice: LOST_LOT('大吉') });
     const run = (info: ObjectSpec['info']) =>
       keepObjectInfo(before, [make('運試し', { info })]).notice;
+    for (const info of [
+      undefined,
+      null,
+      { ...GOOD, others: null },
+      { heading: '超大吉', text: '' },
+      { ...GOOD, others: [...others, STAR] },
+    ]) {
+      expect(run(info)).toBe(LOST_LOT('大吉'));
+    }
     expect(run({ ...GOOD, others: [...others] })).toBe('');
-    expect(run({ ...GOOD, others: null })).toBe('');
-    expect(run(null)).toBe('');
-    // 見出しや文も直して、others を書き忘れた
-    expect(run({ heading: '超大吉', text: '' })).toBe(LOST_LOT('大吉'));
-    expect(run({ ...GOOD, text: '' })).toBe(LOST_LOT('大吉'));
-    expect(run(undefined)).toBe(LOST_LOT('大吉'));
-    // 別のくじに書き直した
-    expect(run({ heading: '一等', text: '', others: [STAR] })).toBe('');
+    expect(run({ heading: '超大吉', text: '', others: [...others] })).toBe('');
+    expect(keepObjectInfo(before, []).notice).toBe(LOST_LOT('大吉'));
   });
 
-  it('同じ見出しと文の、くじでない説明が別の物にあっても、取り違えない', () => {
+  describe('同じ見出しと文の、くじでない説明が別の物にあっても、取り違えない', () => {
     const star = make('星', { info: GOOD });
     const lot = make('おみくじ', { info: LOT });
-    // くじをわざとやめた。星は自分の説明を書いただけ
-    const stopped = [star, make('運試し', { info: null })];
-    expect(keepObjectInfo([star, lot], stopped).notice).toBe('');
-    // ラベルと順番を変えて、どちらも書き写した
-    const moved = [make('運試し', { info: LOT }), make('月', { info: GOOD })];
-    expect(keepObjectInfo([star, lot], moved).notice).toBe('');
-    // くじを星へ移した
-    expect(keepObjectInfo([star, lot], [make('星', { info: LOT })]).notice).toBe('');
-    // 物の数を変えて、くじだけをやめた
-    const single = [make('運試し', { info: { ...GOOD, others: null } })];
-    expect(keepObjectInfo([make('木'), lot], single).notice).toBe('');
+    const more = { ...GOOD, others: [...others, STAR] };
+    it.each<[string, ObjectSpec[], ObjectSpec[], string]>([
+      [
+        '星はそのままで、くじをやめた',
+        [star, lot],
+        [star, make('運試し', { info: null })],
+        LOST_LOT('大吉'),
+      ],
+      [
+        'ラベルと順番を変えて、どちらも書き写した',
+        [star, lot],
+        [make('運試し', { info: LOT }), make('月', { info: GOOD })],
+        '',
+      ],
+      ['くじを星へ移した', [star, lot], [make('星', { info: LOT })], ''],
+      [
+        'くじだけを写し、星の説明が外れた',
+        [star, lot],
+        [make('運試し', { info: LOT })],
+        LOST('大吉'),
+      ],
+      [
+        '星の説明が外れ、おみくじは結果を足しただけ',
+        [star, lot],
+        [make('月'), make('おみくじ', { info: more })],
+        LOST('大吉'),
+      ],
+      [
+        '月の null を、運試しの書き忘れの行き先と取り違えない',
+        [star, lot],
+        [make('月', { info: { ...GOOD, others: null } }), make('運試し', { info: GOOD })],
+        LOST_LOT('大吉'),
+      ],
+      [
+        '見出しだけを直した別のくじを、無くなったくじの行き先と取り違えない',
+        [lot, make('B', { info: { heading: '吉', text: '', others } })],
+        [make('B', { info: { heading: '末吉', text: '', others } })],
+        LOST_LOT('大吉'),
+      ],
+      [
+        '月の説明を、同じ見出しで始まる新しいくじに書き直した',
+        [lot, make('月', { info: MOON })],
+        [lot, make('B', { info: more })],
+        '',
+      ],
+    ])('%s', (_, old, next, notice) => {
+      expect(keepObjectInfo(old, next).notice).toBe(notice);
+    });
   });
 
   it('ほかの物の説明を写しただけなら、others を省いても null でも、書き直しとはみなさない', () => {
