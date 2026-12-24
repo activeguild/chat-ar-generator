@@ -176,10 +176,10 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     }
   });
 
-  it.each([66, 90, -90, 100])(
+  it.each([45, 90, -90, 100])(
     '画面の回転を止めて横倒し（%i 度）に持っているときは、文も横倒しなので案内しない',
     (roll) => {
-      for (const pitch of [-55, -10, 40]) expect(guide(100, 0, { pitch, roll })).toBeNull();
+      for (const pitch of [-40, -10, 40]) expect(guide(100, 0, { pitch, roll })).toBeNull();
     },
   );
   it.each([
@@ -237,7 +237,7 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
       ['空いた所の狭い横長', openArea(60 * DEG, 2.48, 0.2, 0.25)],
     ] as const;
     it.each(
-      AREAS.flatMap(([name, area]) => [0, 10, -20].map((roll) => [name, roll, area] as const)),
+      AREAS.flatMap(([name, area]) => [0, 10, -20, 25].map((roll) => [name, roll, area] as const)),
     )('%s・横に %i 度の傾き', (_name, roll, area) => {
       const stuck = [];
       for (const height of [-70, -63, -45, 0, 45]) {
