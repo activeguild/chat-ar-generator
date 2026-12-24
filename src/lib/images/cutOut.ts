@@ -10,6 +10,8 @@ const DUST = { near: NEAR * 2, pixels: 8 };
 const BLEND = [NEAR, 40];
 /** JPEG で、絵の色が背景ににじんだ所とみなす、絵の色の割合・絵からの画素数・計算した色との差（決定 6） */
 const BLEED = { share: 0.25, reach: 3, tolerance: 18 };
+/** JPEG で、にじみだけに囲まれていたとみなす、背景の色のかたまりの画素の数（決定 8） */
+const POCKET = 32;
 /** 同じ色が続く面とみなす差 */
 const FLAT = 4;
 /** 残し方の表の値。透明にする所・それに接する縁・内側 */
@@ -47,6 +49,7 @@ export function cutOut(
   markEdges(depth, width, height);
   if (jpeg) {
     sweepBleed(data, depth, width, height, back);
+    sweepPockets(data, depth, width, height, back);
     sweepDust(data, depth, width, height, back);
   }
   if (depth.every((d) => d === GONE)) return 'empty';
@@ -143,6 +146,30 @@ function around(
   }
 }
 
+/** にじみを消して透明な所に接した、背景の色の小さなかたまりを、透明にする所に加える */
+function sweepPockets(
+  data: Uint8ClampedArray,
+  depth: Uint8Array,
+  width: number,
+  height: number,
+  back: Rgb,
+): void {
+  const isBackColor = (p: number) => depth[p] !== GONE && distance(data, p, back) <= NEAR;
+  for (let p = 0; p < depth.length; p++) {
+    if (depth[p] !== EDGE || !isBackColor(p)) continue;
+    const pocket = new Set([p]);
+    for (const q of pocket) {
+      if (pocket.size > POCKET) break;
+      around(q, 1, width, height, (r) => {
+        if (isBeside(q, r, width) && isBackColor(r)) pocket.add(r);
+      });
+    }
+    if (pocket.size > POCKET) continue;
+    for (const q of pocket) depth[q] = GONE;
+    for (const q of pocket) exposeBeside(depth, q, width, height);
+  }
+}
+
 /** 背景の中に残った点を、透明にする所に加える */
 function sweepDust(
   data: Uint8ClampedArray,
@@ -198,7 +225,7 @@ function sweepBleed(
   const isBleed = (p: number) => {
     let far = distance(data, p, back);
     // 背景と同じ色なのに残っているのは、囲まれた所（R3）
-    if (far <= NEAR || far > DUST.near) return false;
+    if (far <= NEAR || far > DUST.near || isFlat(data, depth, p, width, height)) return false;
     const color = colorAt(data, p);
     let share = 1;
     around(p, BLEED.reach, width, height, (q) => {
@@ -233,8 +260,11 @@ function isFlat(
   const color = colorAt(data, p);
   const inside: number[] = [];
   around(p, 1, width, height, (q) => {
+    if (!isBeside(p, q, width) || depth[q] !== GONE) return;
+    // 画像の左右の端では、反対側が前後の行になる
+    const x = 2 * (p % width) - (q % width);
     const across = 2 * p - q;
-    if (isBeside(p, q, width) && depth[q] === GONE && depth[across]) inside.push(across);
+    if (x >= 0 && x < width && depth[across]) inside.push(across);
   });
   return inside.length > 0 && inside.every((q) => distance(data, q, color) <= FLAT);
 }
