@@ -2,6 +2,8 @@ const WAIT_MS = 3000;
 const STRAY_MS = 600;
 /** 触れている指を待つ上限（ms）。離した知らせが届かない端末でも、案内のボタンを押せるようにする */
 const HOLD_MAX_MS = 5000;
+/** 画面を描く間隔がこれより空いたら、処理が詰まっていたとみなす（ms） */
+const JAM_MS = 200;
 
 /**
  * 案内が出た・消えた直後の指を、見えない板で受け止める関数を返す。写真の「保存・共有」を押そうとした指の下に「開き直す」が
@@ -11,17 +13,11 @@ function createShield() {
   // 板より前から触れていた指も、板が外れた後に離すと別の部品を押すので、触れている指をいつも数えておく
   const pressed = new Set();
   let board = null;
-  let timer = null;
   let frame = null;
   let limit = null;
 
-  function cancel() {
-    clearTimeout(timer);
-    cancelAnimationFrame(frame);
-  }
-
   function remove() {
-    cancel();
+    cancelAnimationFrame(frame);
     clearTimeout(limit);
     board.remove();
     board = null;
@@ -29,15 +25,20 @@ function createShield() {
 
   // 離してから数え直す。スマホの click は離した少し後に、離した所にある部品へ届く
   function wait() {
-    cancel();
+    cancelAnimationFrame(frame);
     if (board === null || pressed.size > 0) return;
-    // 描画が戻った直後は処理が重く、0.6 秒のうちに触れた指の知らせがタイマーより後に届く。ブラウザは溜まった指の
-    // 知らせを次に画面を描く前に届けるので、2 回描くまで待つ
-    timer = setTimeout(() => {
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(remove);
-      });
-    }, STRAY_MS);
+    let start = performance.now();
+    let last = start;
+    // 描画が戻った直後は処理が詰まり、その間に触れた指の知らせは、詰まりが解けた後に届く。タイマーだけで外すと
+    // 知らせより先に外れるので、詰まったら数え直し、時間が来ても、もう 1 回描くまで待つ
+    const tick = () => {
+      const before = last;
+      last = performance.now();
+      if (last - before > JAM_MS) start = last;
+      else if (before - start >= STRAY_MS) return remove();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
   }
 
   const listen = (type, fn) => window.addEventListener(type, fn, true);

@@ -6,7 +6,7 @@ let gl: HTMLCanvasElement;
 let xr: HTMLCanvasElement;
 let visibility: DocumentVisibilityState;
 const boxes = () => [...document.querySelectorAll('.context-lost')];
-// 板は 0.6 秒の後、画面を 2 回描いてから外れる
+// 板は 0.6 秒の後、画面をもう 1 回描いてから外れる
 const FRAMES = 40;
 const shields = () => [...document.querySelectorAll('.context-lost-shield')];
 const closeButton = () =>
@@ -151,6 +151,18 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(shields()).toHaveLength(1);
     point('pointerup', 1);
     vi.advanceTimersByTime(600 + FRAMES);
+    expect(shields()).toHaveLength(0);
+  });
+
+  it('途中で画面の処理が詰まったら（描く間隔が 0.2 秒を超える）、詰まりが解けてから 0.6 秒を数え直す', () => {
+    guard();
+    lose();
+    vi.advanceTimersByTime(3300);
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + 900);
+    vi.advanceTimersByTime(599);
+    expect(shields()).toHaveLength(1);
+    vi.advanceTimersByTime(1 + FRAMES);
     expect(shields()).toHaveLength(0);
   });
 
