@@ -1074,6 +1074,10 @@ body.photo-open #done.card {
   color: var(--ink);
   box-shadow: inset 0 0 0 2px var(--ink);
 }
+/* 文の列を選べなくしたときの、フォーカスの預け先（ar360.js の fitDoneCard）。押せる物ではないので枠は出さない */
+.done-box:focus {
+  outline: none;
+}
 /* 読む所とボタンの入れ物。縦に並ぶ画面では無いものとして扱い、中身がカードにそのまま並ぶ */
 .done-body,
 .done-actions {

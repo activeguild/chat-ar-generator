@@ -1598,8 +1598,14 @@ export function startAr360(THREE, config) {
       doneBody.setAttribute('aria-label', 'メッセージ');
       return;
     }
-    // 選べなくすると、カードの外へフォーカスが落ちて、閉じたときに元の部品へ戻せない
-    if (document.activeElement === doneBody) $('doneClose').focus({ preventScroll: true });
+    // 選べなくすると、カードの外へフォーカスが落ちて、閉じたときに元の部品へ戻せない。Space で読み進めている人が
+    // 続けて押してもカードが閉じないよう、ボタンではなくカード自体へ移す。操作していないページでは奪わない（決定 178）
+    if (document.activeElement === doneBody) {
+      const box = doneBody.parentElement;
+      box.tabIndex = -1;
+      if (document.hasFocus()) box.focus({ preventScroll: true });
+      else doneBody.blur();
+    }
     for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
   function openDoneCard() {
