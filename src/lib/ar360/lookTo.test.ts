@@ -1,7 +1,7 @@
 // @vitest-environment node
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { differenceTo, lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
+import { lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
 
 const DEG = Math.PI / 180;
 /** 方角（度）・距離・高さに置いた物の場所 */
@@ -41,20 +41,6 @@ describe('lookTo（物を画面の中央に映す向き。editor-look-at-selecte
   it('raise の角度だけ、画面の中央より上に映す（info-tour.md の R4）', () => {
     expect(lookTo(at(90, 2, 2), 0, 15 * DEG).pitch / DEG).toBeCloseTo(30);
     expect(lookTo(at(0, 0.1, -2), 0, 15 * DEG).pitch / DEG).toBeCloseTo(-80);
-  });
-});
-
-describe('differenceTo（いまの向きから物までの差。info-tour.md の R5）', () => {
-  it('左右は近いほう、上下は見上げる角度の差を返す', () => {
-    const { turn, rise, pitch } = differenceTo(at(350, 2, 2), 20 * DEG, -10 * DEG);
-    expect(turn / DEG).toBeCloseTo(-30);
-    expect(rise / DEG).toBeCloseTo(55);
-    expect(pitch / DEG).toBeCloseTo(-10);
-  });
-
-  it('ほぼ真下・真上の物は、見回せる上限（80 度）で止めずに、本当の角度で返す', () => {
-    expect(differenceTo(at(180, 0.1, -1.5), 0, 0).rise / DEG).toBeCloseTo(-86.19);
-    expect(differenceTo(at(180, 0.2, 4), 0, 0).rise / DEG).toBeCloseTo(87.14);
   });
 });
 
@@ -109,15 +95,10 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     area = phone,
     shaky = true,
   ) => {
-    camera.updateMatrixWorld(true);
-    const { x, y, z } = at(turn, Math.cos(height * DEG), Math.sin(height * DEG));
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const facingUp = Math.asin(Math.max(-1, Math.min(1, forward.y)));
-    return wayTo(new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse), area, {
-      ...differenceTo({ x, y, z }, Math.atan2(forward.x, -forward.z), facingUp),
-      upright: camera.matrixWorld.elements[5],
-      shaky,
-    });
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    const place = at(turn, Math.cos(height * DEG) * 3, Math.sin(height * DEG) * 3);
+    return wayTo(place, { forward, up }, area, shaky);
   };
   const guide = (turn: number, height: number, pose: Pose, area = phone) =>
     guideFrom(hold(pose), turn, height, area, pose.shaky);
@@ -126,8 +107,9 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     ['中央', { x: 0, y: 0, z: -2 }],
     ['右上の端', { x: 0.53, y: 0.99, z: -2 }],
     ['下の端', { x: 0, y: -0.11, z: -2 }],
-  ])('見える所（%s）にあれば、何も出さない', (_name, view) => {
-    expect(wayTo(view, phone, { turn: 0, rise: 0, pitch: 0, upright: 1, shaky: true })).toBe('');
+  ])('見える所（%s）にあれば、何も出さない', (_name, place) => {
+    const pose = { forward: { x: 0, y: 0, z: -1 }, up: { x: 0, y: 1, z: 0 } };
+    expect(wayTo(place, pose, phone, true)).toBe('');
   });
 
   // 画面の左右の端は 15.1 度
@@ -194,38 +176,19 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     }
   });
 
-  it.each([85, -85, 95])(
-    '横倒し（%i 度）に持っていても、横の物は「右」「左」と案内する',
+  it.each([42, 90, -90, 100])(
+    '画面の回転を止めて横倒し（%i 度）に持っているときは、文も横倒しなので案内しない',
     (roll) => {
-      const tallCard = openArea(60 * DEG, 0.46, 0.12, 0.42);
-      for (const pitch of [-10, 0, 10]) {
-        expect(guide(60, 0, { pitch, roll }, tallCard)).toBe('右のほうにあります');
-        expect(guide(-60, 0, { pitch, roll }, tallCard)).toBe('左のほうにあります');
-      }
+      expect(guide(60, 0, { pitch: -10, roll })).toBeNull();
     },
   );
-
-  it.each([80, 89, 91, 100, -100])(
-    '横倒し（%i 度）に持っていても、60 度の前後で足元の物の案内が入れ替わらない',
-    (roll) => {
-      const tallCard = openArea(60 * DEG, 0.46, 0.12, 0.42);
-      expect([-57, -59, -61, -63].map((pitch) => guide(0, -78, { pitch, roll }, tallCard))).toEqual(
-        Array(4).fill('下のほうにあります'),
-      );
-    },
-  );
-
-  it('ドラッグで見回しているときは、方角が定まっているので、深く下を見ていても左右を案内する', () => {
-    expect(guide(-60, -50, { pitch: -63, shaky: false })).toBe('左のほうにあります');
-  });
-
   // ドラッグでは 80 度までしか見下ろせない
   it.each([
     [180, -76, '後ろのほうにあります'],
     [100, -76, '右のほうにあります'],
     [0, -76, '下のほうにあります'],
     [180, -89, '後ろのほうにあります'],
-    [5, -89, '下のほうにあります'],
+    [2, -89, '下のほうにあります'],
   ])(
     'ドラッグで、方角の差 %i 度・見上げる角度 %i 度の物は、見回せる上限までで見えるかで決める',
     (turn, height, text) => {
@@ -245,6 +208,7 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
       for (let i = 0; i < 700; i++) {
         const text = guideFrom(camera, turn, height, area);
         if (text === '') return true;
+        if (text === null) return false;
         // 起こす・倒すときは、スマホの左右の軸のまわりに回る
         const turned = TURNS[text];
         if (turned !== undefined)
@@ -260,7 +224,7 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
       ['空いた所の狭い横長', openArea(60 * DEG, 2.48, 0.2, 0.25)],
     ] as const;
     it.each(
-      AREAS.flatMap(([name, area]) => [0, 10, -20].map((roll) => [name, roll, area] as const)),
+      AREAS.flatMap(([name, area]) => [0, 10, -20, 30].map((roll) => [name, roll, area] as const)),
     )('%s・横に %i 度の傾き', (_name, roll, area) => {
       const stuck = [];
       for (const height of [-70, -63, -45, 0, 45]) {

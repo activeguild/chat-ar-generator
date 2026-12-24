@@ -327,18 +327,6 @@ export function lookTo({ x, y, z }, yaw, raise = 0) {
 }
 
 /**
- * いまの向き（yaw・pitch）から物（場所は体験する人が原点）までの、方角の差 turn（右が正）と見上げる角度の差 rise（rad）。
- * lookTo の pitch は見回せる上限で止まるので、ほぼ真上・真下の物では、本当の角度と違う
- */
-export function differenceTo(at, yaw, pitch) {
-  return {
-    turn: lookTo(at, yaw).yaw - yaw,
-    rise: Math.atan2(at.y, Math.hypot(at.x, at.z)) - pitch,
-    pitch,
-  };
-}
-
-/**
  * 説明のカードの上の、物が見える所（info-tour.md）。fov は上下の画角（rad）、top と bottom は、見える所の
  * 上の端（上の部品の下）と下の端（カードの上）が、画面の上から何割の所か。
  * 返す幅と高さは、1 m 先での、画面の中央からの長さ。raise は、その中央に映すために見下ろす角度（rad）
@@ -356,64 +344,79 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
-// カメラから見た場所（右が x、上が y、前が -z）が、見える所（openArea）にあるか
-function isInside({ x, y, z }, { width, above, below }) {
-  const front = -z;
-  return front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
-}
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const azimuthOf = ({ x, z }) => Math.atan2(x, -z);
+const heightOf = ({ x, y, z }) => Math.atan2(y, Math.hypot(x, z));
 
 const BEHIND = 135 * DEG;
 // これより下・上を見ているときは、手のわずかな揺れで方角が大きく変わるので、先に起こしてもらう
 const STEEP = 60 * DEG;
+// 足元の物は、真下を少し越えるまで倒さないと、カードの上に映らないことがある
+const PAST_DOWN = 20 * DEG;
+const SIDEWAYS = 40 * DEG;
 
 /**
  * スマホの上の端を起こす・倒すだけで物が見える所に入るなら、起こす角度（倒すなら負）。入らなければ null。
- * 画面の左右の軸のまわりに回すので、物の左右の位置は変わらず、スマホを横に傾けて持っていても求められる。
- * facingUp と upright は、見ている向きとカメラの上の向きの、真上の成分。倒しすぎて上の向きの真上の成分が
- * least より小さくなる所（真下・真上を越える、見回せる上限を越える）は、使えない
+ * 画面の左右の軸のまわりに回すので、物の左右の位置（x）は変わらず、スマホを横に傾けて持っていても求められる。
+ * now はいまの傾き（正面を見ていれば 0、真下は -90 度、越えるともっと小さい）。起こした後の傾きが
+ * lowest〜highest に入らない所は使わない
  */
-function tiltToSee({ x, y, z }, area, { facingUp, upright, least }) {
+function tiltToSee({ x, y, z }, area, now, { lowest, highest }) {
   const depth = Math.hypot(y, z);
   const at = Math.atan2(y, -z);
-  const lowest = -Math.atan(area.below);
-  const highest = Math.atan(area.above);
   // 左右の端ぎりぎりでは、わずかな角度でしか見えず、行き過ぎると見えない。余裕が無ければ、左右に向いてもらう
   const widest = 0.9 * area.width * depth;
-  // いまの傾き（正面を見ていれば 0、真下は -90 度、越えるともっと小さい）。起こした後の傾きから引けば、
-  // 真下・真上を通って逆さに回る向きにならない
-  const now = Math.atan2(facingUp, upright);
-  const reach = Math.hypot(facingUp, upright);
   const tilts = [];
-  for (let to = lowest; to <= highest; to += DEG) {
-    const then = Math.atan2(Math.sin(now + at - to), Math.cos(now + at - to));
-    const stays = reach * Math.cos(then) >= least;
-    if (stays && Math.abs(x) <= widest * Math.cos(to)) tilts.push(then - now);
+  for (let to = -Math.atan(area.below); to <= Math.atan(area.above); to += DEG) {
+    // 起こした後の傾きから引くので、真下・真上を通って逆さに回る向きにはならない
+    const then = wrapAngle(now + at - to);
+    const held = then >= lowest && then <= highest;
+    if (held && Math.abs(x) <= widest * Math.cos(to)) tilts.push(then - now);
   }
   return tilts.length === 0 ? null : (tilts[0] + tilts[tilts.length - 1]) / 2;
 }
 
 /**
- * 物がどちらにあるかの文。見える所（openArea）にあれば空。view はカメラから見た場所（右が x、上が y、前が -z）。
- * turn と rise は、見ている向きから物までの方角（右が正）と見上げる角度の差（rad）。スマホを大きく傾けていると、
- * 正面の物でもカメラから見て後ろに来るので、左右・後ろはこちらで決める。pitch は見ている向きの見上げる角度（rad）、
- * upright はカメラの上の向きの、真上の成分、shaky は手で持って見ているか（傾きセンサー）
+ * 物がどちらにあるかの文。見える所（openArea）にあれば空、案内できない持ち方なら null。place は物の場所（体験する人が原点）、
+ * forward と up はカメラの前と上の向き（長さ 1）、shaky は手で持って見ているか（傾きセンサー）。
+ * スマホを大きく傾けていると、正面の物でもカメラから見て後ろに来るので、左右・後ろは世界の方角の差で決める
  */
-export function wayTo(view, area, { turn, rise, pitch, upright, shaky }) {
-  if (isInside(view, area)) return '';
-  const vertical = (move) => `${move > 0 ? '上' : '下'}のほうにあります`;
-  const least = shaky ? 0 : Math.cos(PITCH_LIMIT);
-  const tilt = tiltToSee(view, area, { facingUp: Math.sin(pitch), upright, least });
-  // 画面の回転を止めて横倒しに持っていると、画面の上下は左右に当たるので、方角と高さの差で決める
-  const sideways = Math.hypot(Math.sin(pitch), upright) < Math.cos(45 * DEG);
-  if (tilt !== null && !sideways) return vertical(tilt);
-  // 正面にあるのに見える所に入らないのは、足元のごく近くか、スマホを横に傾けているとき。高さを合わせてもらう
-  // （見える所の中央は視線より raise だけ上。視線と比べると、カードの裏の物を「上」と案内してしまう）
-  // 真下を越えて寝かせると、方角が入れ替わり、横の傾きが 180 度のあたりになる。そのときは先に起こしてもらう
-  const flipped = upright < Math.cos(pitch) * Math.cos(135 * DEG);
-  if (!flipped && Math.abs(turn) <= Math.atan(area.width) / 3) {
-    return vertical(rise - area.raise);
+export function wayTo(place, { forward, up }, area, shaky) {
+  const right = {
+    x: forward.y * up.z - forward.z * up.y,
+    y: forward.z * up.x - forward.x * up.z,
+    z: forward.x * up.y - forward.y * up.x,
+  };
+  const view = { x: dot(place, right), y: dot(place, up), z: -dot(place, forward) };
+  const front = -view.z;
+  const beside = Math.abs(view.x) <= area.width * front;
+  if (front > 0 && beside && view.y <= area.above * front && view.y >= -area.below * front) {
+    return '';
   }
-  if (shaky && Math.abs(pitch) > STEEP) return vertical(-pitch);
+  // 画面の回転を止めて横倒しに持っていると、文も横倒しで、画面の上下左右と体の上下左右が合わない
+  if (Math.abs(right.y) > Math.sin(SIDEWAYS)) return null;
+  const vertical = (move) => `${move > 0 ? '上' : '下'}のほうにあります`;
+  const now = Math.atan2(forward.y, up.y);
+  const range = shaky
+    ? { lowest: -90 * DEG - PAST_DOWN, highest: 90 * DEG }
+    : { lowest: -PITCH_LIMIT, highest: PITCH_LIMIT };
+  const tilt = tiltToSee(view, area, now, range);
+  if (tilt !== null) return vertical(tilt);
+  // 視線ではなく、見える所の中央の向きと比べる（視線と比べると、カードの裏の物を「上」と案内してしまう）
+  const lift = Math.tan(area.raise);
+  const middle = {
+    x: forward.x + up.x * lift,
+    y: forward.y + up.y * lift,
+    z: forward.z + up.z * lift,
+  };
+  const turn = wrapAngle(azimuthOf(place) - azimuthOf(middle));
+  const steep = shaky && Math.abs(forward.y) > Math.sin(STEEP);
+  // 正面にあるのに見える所に入らないのは、ほぼ真下・真上か、スマホを横に傾けているとき。高さを合わせてもらう。
+  // 真下を越えて寝かせると方角が入れ替わるので、そのときは先に起こしてもらう
+  const flipped = now < range.lowest || now > range.highest;
+  if (!flipped && Math.abs(turn) <= 3 * DEG) return vertical(heightOf(place) - heightOf(middle));
+  if (steep) return vertical(-forward.y);
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
   return `${turn > 0 ? '右' : '左'}のほうにあります`;
 }
@@ -952,22 +955,18 @@ export function startAr360(THREE, config) {
     return tourAt;
   }
   function wayToItem(o, cardTop) {
-    const facing = cameraYaw();
-    // 計算の誤差で 1 をわずかに越えることがある
-    const facingUp = Math.asin(Math.max(-1, Math.min(1, fwd.y)));
-    const difference = {
-      ...differenceTo(placeOf(o).sub(camera.position), facing, facingUp),
-      upright: camera.matrixWorld.elements[5],
-      shaky: mode === 'sensor',
+    const pose = {
+      forward: new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion),
+      up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion),
     };
-    const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);
-    const way = wayTo(view, areaAbove(cardTop), difference);
+    const place = placeOf(o).sub(camera.position);
+    const way = wayTo(place, pose, areaAbove(cardTop), mode === 'sensor');
     if (way === '' && greeting === o) {
       greeting = null;
       knock(o);
     }
     // 景色のほうが物へ回っている間は、向きを案内しない
-    return tour ? '' : way;
+    return tour ? '' : (way ?? '');
   }
   function startTour(o) {
     stopFling();
