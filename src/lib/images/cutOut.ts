@@ -10,8 +10,13 @@ const DUST = { near: NEAR * 2, pixels: 8 };
 const BLEND = [NEAR, 40];
 /** JPEG で、絵の色が背景ににじんだ所とみなす、絵の色の割合・絵からの画素数・計算した色との差（決定 6） */
 const BLEED = { share: 0.25, reach: 3, tolerance: 18 };
-/** JPEG で、にじみだけに囲まれていたとみなす、背景の色のかたまりの画素の数（決定 8） */
+/**
+ * JPEG で、にじみを消して透明な所に接したときに一緒に消す、背景の色のかたまりの画素の数（決定 8）。
+ * 小さな文字のすき間を消すためで、小さな白目も抜けることがある
+ */
 const POCKET = 32;
+/** にじみと小さなかたまりの掃除を繰り返す、多くても回す数 */
+const SWEEPS = 4;
 /** 同じ色が続く面とみなす差 */
 const FLAT = 4;
 /** 残し方の表の値。透明にする所・それに接する縁・内側 */
@@ -48,8 +53,11 @@ export function cutOut(
     : connectedBack(border, width, height, isBack);
   markEdges(depth, width, height);
   if (jpeg) {
-    sweepBleed(data, depth, width, height, back);
-    sweepPockets(data, depth, width, height, back);
+    // 小さなかたまりを消すと、その内側のにじみが新しく縁に出るので、掃除し直す
+    for (let i = 0; i < SWEEPS; i++) {
+      sweepBleed(data, depth, width, height, back);
+      if (!sweepPockets(data, depth, width, height, back)) break;
+    }
     sweepDust(data, depth, width, height, back);
   }
   if (depth.every((d) => d === GONE)) return 'empty';
@@ -146,15 +154,16 @@ function around(
   }
 }
 
-/** にじみを消して透明な所に接した、背景の色の小さなかたまりを、透明にする所に加える */
+/** にじみを消して透明な所に接した、背景の色の小さなかたまりを、透明にする所に加える。1 つでも加えたら true */
 function sweepPockets(
   data: Uint8ClampedArray,
   depth: Uint8Array,
   width: number,
   height: number,
   back: Rgb,
-): void {
+): boolean {
   const isBackColor = (p: number) => depth[p] !== GONE && distance(data, p, back) <= NEAR;
+  let swept = false;
   for (let p = 0; p < depth.length; p++) {
     if (depth[p] !== EDGE || !isBackColor(p)) continue;
     const pocket = new Set([p]);
@@ -165,9 +174,11 @@ function sweepPockets(
       });
     }
     if (pocket.size > POCKET) continue;
+    swept = true;
     for (const q of pocket) depth[q] = GONE;
     for (const q of pocket) exposeBeside(depth, q, width, height);
   }
+  return swept;
 }
 
 /** 背景の中に残った点を、透明にする所に加える */
@@ -225,7 +236,7 @@ function sweepBleed(
   const isBleed = (p: number) => {
     let far = distance(data, p, back);
     // 背景と同じ色なのに残っているのは、囲まれた所（R3）
-    if (far <= NEAR || far > DUST.near || isFlat(data, depth, p, width, height)) return false;
+    if (far <= NEAR || far > DUST.near || isFlat(data, depth, p, width, height, 2)) return false;
     const color = colorAt(data, p);
     let share = 1;
     around(p, BLEED.reach, width, height, (q) => {
@@ -247,8 +258,8 @@ function sweepBleed(
 }
 
 /**
- * p が、上下左右の透明にする所の、反対側のとなりと同じ色か。混ざった縁なら内側ほど絵の色に近づくので、
- * 同じ色が続いていれば、平らなふちや絵そのもの
+ * p から、上下左右の透明にする所の反対側へ steps 画素、同じ色が続くか。混ざった縁なら内側ほど絵の色に
+ * 近づくので、続いていれば、平らなふちや絵そのもの
  */
 function isFlat(
   data: Uint8ClampedArray,
@@ -256,17 +267,24 @@ function isFlat(
   p: number,
   width: number,
   height: number,
+  steps: number,
 ): boolean {
   const color = colorAt(data, p);
-  const inside: number[] = [];
+  let flat = 0;
+  let mixed = 0;
   around(p, 1, width, height, (q) => {
     if (!isBeside(p, q, width) || depth[q] !== GONE) return;
+    const step = p - q;
     // 画像の左右の端では、反対側が前後の行になる
-    const x = 2 * (p % width) - (q % width);
-    const across = 2 * p - q;
-    if (x >= 0 && x < width && depth[across]) inside.push(across);
+    const x = (p % width) + (Math.abs(step) === width ? 0 : step * steps);
+    if (x < 0 || x >= width || !depth[p + step]) return;
+    const same = Array.from({ length: steps }, (_, i) => p + step * (i + 1)).every(
+      (r) => depth[r] && distance(data, r, color) <= FLAT,
+    );
+    if (same) flat += 1;
+    else mixed += 1;
   });
-  return inside.length > 0 && inside.every((q) => distance(data, q, color) <= FLAT);
+  return flat > 0 && mixed === 0;
 }
 
 /** 縁の画素を、背景ととなりの絵の色が混ざった色とみなせるときに、混ざった割合だけ透かして絵の色に戻す（決定 6） */
@@ -284,7 +302,7 @@ function softenEdges(
     if (depth[p] !== EDGE) continue;
     const near = distance(data, p, back);
     // 細い輪郭に囲まれた、背景と同じ色の所（R3）。透かすと消えてしまう
-    if (near <= NEAR || isFlat(data, depth, p, width, height)) continue;
+    if (near <= NEAR || isFlat(data, depth, p, width, height, 1)) continue;
     const others: { color: Rgb; far: number }[] = [];
     around(p, 1, width, height, (q) => {
       const d = distance(data, q, back);

@@ -318,14 +318,13 @@ describe('cutOut（image-cutout.md）', () => {
     expect(inside('#', false)).toEqual(WHITE);
   });
 
-  it('決定 8: JPEG でも、濃い絵の近くの平らな薄い色の面は欠けさせない', () => {
+  it('決定 8: JPEG でも、3 画素続く平らな薄い色の面は、濃い絵の近くでも欠けさせない', () => {
     const rows = [
-      '.........',
-      ...Array(2).fill('.nnnnnnn.'),
-      ...Array(3).fill('.nn###nn.'),
-      '.nnnnnnn.',
-      '.nnnnnnn.',
-      '.........',
+      '...........',
+      ...Array(3).fill('.nnnnnnnnn.'),
+      ...Array(2).fill('.nnn###nnn.'),
+      ...Array(3).fill('.nnnnnnnnn.'),
+      '...........',
     ];
     const p = picture(rows, { n: [215, 215, 215, 255] });
     expect(cut(p, { jpeg: true })).toBe('done');
@@ -334,7 +333,16 @@ describe('cutOut（image-cutout.md）', () => {
         .alphas()
         .flat()
         .filter((a) => a === 255),
-    ).toHaveLength(49);
+    ).toHaveLength(72);
+  });
+
+  it('決定 8: JPEG で、小さなかたまりを消して縁に出た、内側のにじみも消す', () => {
+    const p = picture(['..........', '.#n######.', '.#.....l#.', '.########.', '..........'], {
+      n: [215, 215, 215, 255],
+      l: [220, 220, 220, 255],
+    });
+    expect(cut(p, { jpeg: true })).toBe('done');
+    expect(p.alphas()[2]).toEqual([0, 255, 0, 0, 0, 0, 0, 0, 255, 0]);
   });
 
   it('決定 6: 内側の無い細い線は、線の濃い画素の色で透かす', () => {
