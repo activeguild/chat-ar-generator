@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
+import { iconOf } from '../../../test/iconOf';
 import { stubResizeObserver } from '../../../test/resizeObserver';
 import type { ArConfig } from '../../lib/ar/config';
 import { LpCanvas } from './LpCanvas';
@@ -50,6 +51,17 @@ function post(
 const from = (message: object) => ({ source: 'ar360-editor', ...message });
 
 describe('LpCanvas', () => {
+  it('画面の大きさは、文字の前にアイコンを添える', () => {
+    render(<Harness />);
+    const sizes = within(screen.getByRole('group', { name: '画面の大きさ' })).getAllByRole(
+      'button',
+    );
+    expect(sizes.map((b) => [b.textContent, iconOf(b)])).toEqual([
+      ['スマホ', 'smartphone'],
+      ['PC', 'monitor'],
+    ]);
+  });
+
   it('生成ページの LP を編集の形で出す（プロジェクトの画像を読めるように base を付ける）', () => {
     render(<Harness />);
     expect(frame()).toHaveClass('canvas');

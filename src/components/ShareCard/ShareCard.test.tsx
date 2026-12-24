@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubCanvas } from '../../../test/canvas';
+import { iconOf } from '../../../test/iconOf';
 import { ApiError, downloadZip } from '../../lib/api/projects';
 import { ShareCard } from './ShareCard';
 
@@ -51,6 +52,11 @@ function hangDownload() {
 }
 
 describe('ShareCard', () => {
+  it('見出しの文字の前にアイコンを添える', async () => {
+    await open();
+    expect(iconOf(screen.getByText('リンクを送ったときのカードを付ける'))).toBe('share-2');
+  });
+
   it('最初は閉じていて、開くと説明・URL・ボタンがある', async () => {
     const user = userEvent.setup();
     render(<ShareCard projectId="p1" version={2} style={style} />);

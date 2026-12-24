@@ -152,7 +152,7 @@ export function LpLayers({
             className={styles.block}
             {...drag.row(i)}
           >
-            <span className={styles.grip} aria-hidden="true">
+            <span className={styles.grip} title="ドラッグして並べ替え" aria-hidden="true">
               <GripVertical size={16} aria-hidden="true" />
             </span>
             <button

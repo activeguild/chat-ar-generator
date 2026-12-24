@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf, looks } from '../../../test/iconOf';
 import { NextRequests } from './NextRequests';
 
 const requests = (count: number) =>
@@ -12,6 +13,17 @@ const shownLabels = () =>
     .map((b) => b.textContent);
 
 describe('NextRequests', () => {
+  it('「ほかの案」はアイコンだけで、案は文字のまま出す', () => {
+    render(<NextRequests requests={requests(6)} onPick={vi.fn()} />);
+    expect(looks(screen.getByRole('button', { name: 'ほかの案' }))).toEqual([
+      'ほかの案',
+      'ほかの案',
+      '',
+      'refresh-cw',
+    ]);
+    expect(iconOf(screen.getByRole('button', { name: '案1' }))).toBeNull();
+  });
+
   it('見出しと使い方、案のボタンを 4 つまで出す', () => {
     render(<NextRequests requests={requests(6)} onPick={vi.fn()} />);
     const region = screen.getByRole('region', { name: '次に頼めること' });

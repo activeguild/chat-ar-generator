@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import type { UploadedMedia } from '../../lib/projects/types';
 import { MediaPicker } from './MediaPicker';
 
@@ -102,7 +103,8 @@ describe('MediaPicker', () => {
     expect(onUpload).toHaveBeenCalledWith(file, 'video');
     expect(await screen.findByRole('button', { name: 'アップロード中…' })).toBeDisabled();
     finish({ file: 'video-3.mp4', kind: 'video', bytes: 5 * MB, seconds: 10 });
-    await screen.findByRole('button', { name: '新しくアップロード' });
+    const upload = await screen.findByRole('button', { name: '新しくアップロード' });
+    expect(iconOf(upload)).toBe('upload');
     expect(onChange).toHaveBeenLastCalledWith('video-3.mp4');
   });
 

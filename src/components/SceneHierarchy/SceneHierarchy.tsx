@@ -159,7 +159,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
             className={styles.object}
             {...drag.row(i)}
           >
-            <span className={styles.grip} aria-hidden="true">
+            <span className={styles.grip} title="ドラッグして並べ替え" aria-hidden="true">
               <GripVertical size={16} aria-hidden="true" />
             </span>
             <button

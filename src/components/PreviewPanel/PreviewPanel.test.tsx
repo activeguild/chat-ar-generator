@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import { ApiError, downloadZip, NETWORK_ERROR } from '../../lib/api/projects';
 import { PreviewPanel } from './PreviewPanel';
@@ -210,6 +211,21 @@ describe('PreviewPanel', () => {
     expect(screen.queryByText(/準備をしています/)).toBeNull();
   });
 
+  it('切り替えと ZIP は文字の前にアイコンを添える', () => {
+    render(<PreviewPanel projectId="p1" version={1} share={null} />);
+    const looksOf = (b: HTMLElement) => [b.textContent, iconOf(b)];
+    const views = screen.getByRole('group', { name: 'プレビューの切り替え' });
+    expect(within(views).getAllByRole('button').map(looksOf)).toEqual([
+      ['LP', 'panels-top-left'],
+      ['体験画面', 'box'],
+      ['両方', 'columns-2'],
+    ]);
+    expect(looksOf(screen.getByRole('button', { name: 'ZIP でダウンロード' }))).toEqual([
+      'ZIP でダウンロード',
+      'download',
+    ]);
+  });
+
   describe('URL をコピー（R8・決定 220）', () => {
     const writeText = vi.fn<(text: string) => Promise<void>>();
     const setClipboard = (value: unknown) =>
@@ -237,16 +253,20 @@ describe('PreviewPanel', () => {
       writeText.mockResolvedValue(undefined);
       render(<PreviewPanel projectId="p1" version={1} share={share} />);
       expect(copyButton()).toHaveAccessibleName('URL をコピー');
+      expect(iconOf(copyButton())).toBe('link');
       expect(screen.queryByText('コピーしました')).toBeNull();
       await click();
       expect(writeText).toHaveBeenCalledWith(share.url);
       expect(copyButton()).toHaveAccessibleName('コピーしました');
+      expect(iconOf(copyButton())).toBe('check');
       expect(screen.getByText('コピーしました')).toBeVisible();
       act(() => vi.advanceTimersByTime(1999));
       expect(copyButton()).toHaveAccessibleName('コピーしました');
+      expect(iconOf(copyButton())).toBe('check');
       expect(screen.getByText('コピーしました')).toBeVisible();
       act(() => vi.advanceTimersByTime(1));
       expect(copyButton()).toHaveAccessibleName('URL をコピー');
+      expect(iconOf(copyButton())).toBe('link');
       expect(screen.queryByText('コピーしました')).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
     });
@@ -277,10 +297,12 @@ describe('PreviewPanel', () => {
       expect(console.error).toHaveBeenCalledWith(cause);
       expect(copyButton()).toBeEnabled();
       expect(copyButton()).toHaveAccessibleName('URL をコピー');
+      expect(iconOf(copyButton())).toBe('link');
       expect(screen.queryByText('コピーしました')).toBeNull();
       await click();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(copyButton()).toHaveAccessibleName('コピーしました');
+      expect(iconOf(copyButton())).toBe('check');
       expect(screen.getByText('コピーしました')).toBeVisible();
     });
 
@@ -327,6 +349,8 @@ describe('PreviewPanel', () => {
       expect(scene.parentElement?.querySelector('iframe')?.title).toBe('体験画面のプレビュー');
       expect(lp).toHaveAttribute('type', 'button');
       expect(lp).toHaveAttribute('title', 'LP を編集');
+      expect(lp).toHaveTextContent('');
+      expect(iconOf(lp)).toBe('pencil');
       expect(lp).toBeEnabled();
       await userEvent.click(lp);
       expect(onEdit).toHaveBeenLastCalledWith('lp');

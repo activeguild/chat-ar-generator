@@ -75,6 +75,9 @@
 }
 
 .download {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-primary;
   border-radius: rem($radius-card);

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { iconOf } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import type { Ar360Config } from '../../lib/ar360/config';
@@ -89,6 +90,7 @@ describe('EditorOverlay', () => {
     await userEvent.type(text, '星の森');
     expect(shown().lp.blocks[0].text).toBe('星の森');
     const confirm = screen.getByRole('button', { name: '確定' });
+    expect(iconOf(confirm)).toBe('check');
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);
     expect(props.onConfirm).toHaveBeenCalledWith({

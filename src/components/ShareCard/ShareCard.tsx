@@ -1,4 +1,4 @@
-import { Share2 } from 'lucide-react';
+import { Download, Share2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { downloadZip } from '../../lib/api/projects';
 import type { ArLook } from '../../lib/publish/printPoster';
@@ -112,6 +112,7 @@ export function ShareCard({ projectId, version, style }: Props) {
               )
             }
           >
+            <Download size={16} aria-hidden="true" />
             {downloading ? 'ダウンロードしています…' : 'カードを付けて ZIP でダウンロード'}
           </button>
           {downloadError !== null && (
