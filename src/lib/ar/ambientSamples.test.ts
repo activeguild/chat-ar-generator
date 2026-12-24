@@ -25,15 +25,15 @@ describe('周囲の演出の見本（ambient-choice-samples.md）', () => {
   });
 
   it('前置きの付いた演出の値だけを、演出の見本として扱う', () => {
-    expect(sampleAmbient('ambient-snow')).toBe('snow');
-    expect(sampleAmbient('ambient-butterflies')).toBe('butterflies');
+    expect(sampleAmbient('particle-snow')).toBe('snow');
+    expect(sampleAmbient('particle-butterflies')).toBe('butterflies');
     for (const value of [
       'snow',
-      'ambient-',
-      'ambient-none',
-      'ambient-fog',
-      'ambient-Snow',
-      'my-ambient-snow',
+      'particle-',
+      'particle-none',
+      'particle-fog',
+      'particle-Snow',
+      'my-particle-snow',
       '',
     ]) {
       expect(sampleAmbient(value)).toBeUndefined();

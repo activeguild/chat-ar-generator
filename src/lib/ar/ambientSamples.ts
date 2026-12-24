@@ -4,7 +4,7 @@ import { AMBIENT_TYPES } from '../ar360/config';
  * 周囲の演出の見本を付ける選択肢の value。stars・hearts のような値は、押したときの演出や
  * ほかの質問でも使われるので、前置きを付けて区別する（docs/specs/ambient-choice-samples.md）
  */
-const PREFIX = 'ambient-';
+const PREFIX = 'particle-';
 
 const types: readonly string[] = AMBIENT_TYPES;
 

@@ -278,14 +278,16 @@ describe('TOOLS', () => {
     expect(line).toContain('合う形が 1 つに決まるときは、聞かずに書き出す');
   });
 
-  it('周囲の演出を選ぶときは、ambient- を付けた値の選択肢で候補を出させる（ambient-choice-samples.md の R5）', () => {
+  it('周囲の演出を選ぶときは、particle- を付けた値の選択肢で候補を出させる（ambient-choice-samples.md の R5）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('演出の見本の画像が付き'));
     expect(line).toContain('360 度・画像トラッキングのどちらでも');
     expect(line).toContain('体験に合うものを 2〜4 個、いまの演出を除いて');
     expect(line).toContain('questions は使わず、multiple は false・allowText は true');
-    expect(line).toContain('value を ambient- に type の値をつなげたもの');
-    expect(line).toContain('ambient- の値は書かない');
-    expect(line).toContain('演出を選ぶ質問以外では、value を ambient- で始めない');
+    expect(line).toContain('value を particle- に type の値をつなげたもの');
+    expect(line).toContain('particle- の値は書かない');
+    expect(line).toContain('演出を選ぶ質問以外では、value を particle- で始めない');
+    expect(line).toContain('環境音・押したときの演出・タップの演出・花火を選ぶ質問');
+    expect(line).toContain('明るい景色・白い画像では、きらめき（sparkle）を候補に入れない');
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
 
@@ -1273,7 +1275,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・ambient-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・ambient- で始まる選択肢を出すときは multiple を false にし、look- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle- で始まる選択肢を出すときは multiple を false にし、look- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1732,16 +1734,16 @@ describe('parseQuestion', () => {
   });
 
   it('演出の見本が付く質問は、文や選択肢に演出の値がある・複数選べるなら受け付けない（ambient-choice-samples.md の R2）', () => {
-    const ask = (text: string, label: string, value = 'ambient-snow', multiple = false) =>
+    const ask = (text: string, label: string, value = 'particle-snow', multiple = false) =>
       parseQuestion('q', { text, options: [{ label, value }], multiple, allowText: true });
     expect(ask('どの演出にしますか', '雪')).toMatchObject({ options: [{ label: '雪' }] });
-    expect(ask('どの演出にしますか', '雪（ambient-snow）')).toBeNull();
-    expect(ask('ambient-snow でよいですか', '雪')).toBeNull();
-    expect(ask('どの演出にしますか', '雪', 'ambient-snow', true)).toBeNull();
+    expect(ask('どの演出にしますか', '雪（particle-snow）')).toBeNull();
+    expect(ask('particle-snow でよいですか', '雪')).toBeNull();
+    expect(ask('どの演出にしますか', '雪', 'particle-snow', true)).toBeNull();
     // 演出の見本が付かない質問は、いままでどおり受け付ける
-    expect(ask('どれですか', 'ambient-snow', 'any')).toMatchObject({ text: 'どれですか' });
+    expect(ask('どれですか', 'particle-snow', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('欲しい機能は', '雪', 'snow', true)).toMatchObject({ multiple: true });
-    expect(ask('どれですか', '霧', 'ambient-fog', true)).toMatchObject({ multiple: true });
+    expect(ask('どれですか', '霧', 'particle-fog', true)).toMatchObject({ multiple: true });
   });
 
   it('見た目の見本が付く質問は、文や選択肢にセットの値か色コードがあれば受け付けない（look-choice-samples.md の R2）', () => {
