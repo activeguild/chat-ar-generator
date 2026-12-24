@@ -105,6 +105,17 @@ describe('createSnsStory', () => {
     expect(fontSize(plain?.font ?? '')).toBeGreaterThan(fontSize(pictured?.font ?? ''));
   });
 
+  it('初めの案内の文は、語の途中や短い切れ端で折れず、2 行に収まる', () => {
+    const { texts } = stubCanvas();
+    createSnsStory({ ...post, message: 'アプリ不要・スマホのブラウザで AR を体験できます' }, scene);
+    const scan = texts().findIndex((t) => t.text === SCAN);
+    expect(
+      texts()
+        .slice(1, scan)
+        .map((t) => t.text),
+    ).toEqual(['アプリ不要・スマホのブラウザで', 'AR を体験できます']);
+  });
+
   it('案内の文が空なら描かず、残りの文を QR コードの高さの真ん中に寄せる', () => {
     const { rects, texts } = stubCanvas();
     createSnsStory({ ...post, message: '' }, scene);
