@@ -19,6 +19,8 @@ export type EditHistory<S> = {
   last: { place: string; at: number } | null;
   /** 戻した・やり直した・edit で直した回数。中央のページから届いた知らせが、それより前のページのものかを見分ける */
   revision: number;
+  /** 最後に edit で直した後の revision。これより前のページの番号は、ずれて別の物を指すことがある */
+  renumbered: number;
 };
 
 export type EditAction<S> =
@@ -109,7 +111,14 @@ export function changePlace(before: ArConfig, after: ArConfig): string | null {
 }
 
 export function startHistory<S>(config: ArConfig, selection: S): EditHistory<S> {
-  return { past: [], present: { config, selection }, future: [], last: null, revision: 0 };
+  return {
+    past: [],
+    present: { config, selection },
+    future: [],
+    last: null,
+    revision: 0,
+    renumbered: 0,
+  };
 }
 
 export const canUndo = (history: EditHistory<unknown>) => history.past.length > 0;
@@ -119,7 +128,7 @@ function changed<S>(
   history: EditHistory<S>,
   { config, at, separate = false }: Extract<EditAction<S>, { type: 'change' }>,
 ): EditHistory<S> {
-  const { past, present, last, revision } = history;
+  const { past, present, last } = history;
   const next = { config, selection: present.selection };
   if (sameConfig(config, present.config)) return { ...history, present: next };
   const place = separate ? null : changePlace(present.config, config);
@@ -127,14 +136,14 @@ function changed<S>(
   const steps = merge ? past : [...past, present].slice(-MAX_STEPS);
   // 続けて打って直す前の値に戻ったら、押しても何も起きない 1 回分になるので外す
   if (merge && sameConfig((steps[steps.length - 1] as Snapshot<S>).config, config)) {
-    return { past: steps.slice(0, -1), present: next, future: [], last: null, revision };
+    return { ...history, past: steps.slice(0, -1), present: next, future: [], last: null };
   }
   return {
+    ...history,
     past: steps,
     present: next,
     future: [],
     last: place === null ? null : { place, at },
-    revision,
   };
 }
 
@@ -156,12 +165,14 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
         last: null,
         // ドラッグの途中で消すと番号がずれるので、前のページから届く「動かした」を働かせない
         revision: revision + 1,
+        renumbered: revision + 1,
       };
     }
     case 'undo': {
       const before = past[past.length - 1];
       if (before === undefined) return history;
       return {
+        ...history,
         past: past.slice(0, -1),
         present: before,
         future: [present, ...future],
@@ -173,6 +184,7 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
       const [after, ...rest] = future;
       if (after === undefined) return history;
       return {
+        ...history,
         past: [...past, present],
         present: after,
         future: rest,
