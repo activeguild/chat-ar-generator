@@ -1142,6 +1142,7 @@ describe('projectService', () => {
       'frame-pace.js',
       'image-1.png',
       'index.html',
+      'lp-countdown.js',
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',
@@ -1181,6 +1182,7 @@ describe('projectService', () => {
       'context-lost.js',
       'frame-pace.js',
       'index.html',
+      'lp-countdown.js',
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',
@@ -1880,6 +1882,7 @@ describe('projectService（画像トラッキング）', () => {
     for (const name of [
       'index.html',
       'aim-guide.js',
+      'lp-countdown.js',
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',

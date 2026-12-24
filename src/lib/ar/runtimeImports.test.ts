@@ -43,6 +43,7 @@ describe('ランタイムが読むファイル', () => {
       expect.arrayContaining([
         'context-lost.js',
         'wake-lock.js',
+        'lp-countdown.js',
         'lp-share.js',
         'lp-start-button.js',
         'open-on-phone.js',
@@ -75,6 +76,7 @@ describe('ランタイムが読むファイル', () => {
         'context-lost.js',
         'start-trouble.js',
         'wake-lock.js',
+        'lp-countdown.js',
         'lp-share.js',
         'lp-start-button.js',
         'open-on-phone.js',

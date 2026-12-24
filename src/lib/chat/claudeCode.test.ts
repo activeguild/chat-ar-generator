@@ -26,8 +26,8 @@ import {
 } from './claudeCode';
 import { editMessage, restoreMessage, unheardEdit } from './edit';
 import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
-import { READ_FIRST } from './lpNotice';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
+import { READ_COLOR_FIRST, READ_COUNTDOWN_FIRST } from './readFirst';
 import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
 import { BAD_QUESTION, TOOLS } from './tools';
 
@@ -1683,6 +1683,32 @@ describe('runClaudeCodeTurn', () => {
     });
   });
 
+  it('カウントダウンの日時を決めた返答の質問は出さず、確かめた次の返答の質問は出す（lp-countdown.md の R8）', async () => {
+    const countdown = {
+      type: 'countdown',
+      label: '開催まで',
+      at: '2026-12-31T18:00',
+      done: '開催中',
+    };
+    const dated = { ...config, lp: { ...config.lp, blocks: [...config.lp.blocks, countdown] } };
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const none = apiUsage(0, 0, 0, 0);
+    const replies: { text: string; isError: boolean; stop: boolean }[] = [];
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      yield init;
+      yield block('msg-1', none);
+      await callTool('set_ar_config', dated);
+      replies.push(await callTool('ask_user', ask));
+      yield block('msg-2', none);
+      replies.push(await callTool('ask_user', ask));
+      yield success;
+    });
+    const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    expect(replies[0]).toEqual({ text: READ_COUNTDOWN_FIRST, isError: true, stop: false });
+    expect(replies[1]).toMatchObject({ isError: false, stop: true });
+    expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
+  });
+
   describe('読みにくい LP の色を書き出したとき（chat-lp-readable.md の R9）', () => {
     const background = { type: 'solid', color: '#FFFFFF' } as const;
     const pale = { ...config, lp: { ...config.lp, background, textColor: '#FFE45C' } };
@@ -1702,7 +1728,7 @@ describe('runClaudeCodeTurn', () => {
         yield success;
       });
       const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-      expect(replies[0]).toEqual({ text: READ_FIRST, isError: true, stop: false });
+      expect(replies[0]).toEqual({ text: READ_COLOR_FIRST, isError: true, stop: false });
       expect(replies[1]).toMatchObject({ isError: false, stop: true });
       expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
     });

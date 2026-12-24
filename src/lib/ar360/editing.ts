@@ -2,6 +2,7 @@ import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
 import { partAssetErrors } from '../imageTracking/assets';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
 import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock, MIN_PHOTOS } from './config';
+import { initialCountdownAt } from './countdown';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
 import { placeObjects, resetsHeights, withoutHeights } from './layout';
 import { DEFAULT_SCENE } from './scenes';
@@ -233,6 +234,13 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
           { title: '手順', detail: '' },
           { title: '手順', detail: '' },
         ],
+      };
+    case 'countdown':
+      return {
+        type,
+        label: '開催まで',
+        at: initialCountdownAt(Date.now()),
+        done: '開催中です',
       };
     case 'photos': {
       const files = uploads

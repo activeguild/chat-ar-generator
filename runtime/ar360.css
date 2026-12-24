@@ -851,6 +851,60 @@ body.pano video {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+/* カウントダウン（docs/specs/lp-countdown.md） */
+.lp-countdown {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  color: var(--lp-text);
+}
+/* 過ぎてから開いたとき、読み込みの間に「開催まで」を見せない（残りか過ぎた後の文かは、動き出すまで決まらない） */
+.lp-countdown:not([data-ready]) {
+  visibility: hidden;
+}
+.intro #go + .lp-countdown {
+  margin-top: 0.9em;
+}
+.intro .lp-countdown > p {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.lp-countdown > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.lp-align-center .lp-countdown > div {
+  justify-content: center;
+}
+.lp-countdown span {
+  position: relative;
+  flex: 1 1 0;
+  /* 日が 4 桁の枠だけは広がる */
+  min-width: min-content;
+  max-width: 76px;
+  padding: 10px 2px 8px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: center;
+}
+/* 枠の線の濃さだけを薄くする（部品に不透明度を掛けると、数字まで読みにくくなる） */
+.lp-countdown span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--lp-text);
+  border-radius: 12px;
+  opacity: 0.45;
+}
+.lp-countdown b {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  /* 秒が変わっても横に揺れないように、数字の幅をそろえる。「11」だけ字間が詰まる書体があるので、詰めもやめる */
+  font-variant-numeric: tabular-nums;
+  font-kerning: none;
+}
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
   align-self: stretch;
