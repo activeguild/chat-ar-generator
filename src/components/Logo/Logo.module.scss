@@ -1,0 +1,12 @@
+@use "../../styles/variables" as *;
+
+.logo {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+
+.text {
+  font-size: rem($font-size-xl);
+  font-weight: $font-weight-bold;
+}

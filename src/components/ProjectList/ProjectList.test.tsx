@@ -1,8 +1,8 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject, fetchProjects } from '../../lib/api/projects';
-import type { ProjectView } from '../../lib/projects/types';
+import type { ProjectSummary, ProjectView } from '../../lib/projects/types';
 import { ProjectList } from './ProjectList';
 
 vi.mock('../../lib/api/projects', async (importOriginal) => ({
@@ -15,6 +15,17 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 // jsdom には scrollIntoView が無い
 const scrollIntoView = vi.fn();
+
+/** 書き出し前の AR を n 件（名前は AR 1 から） */
+const many = (n: number): ProjectSummary[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `p${i + 1}`,
+    title: `AR ${i + 1}`,
+    updatedAt: '2026-12-04T03:00:00.000Z',
+    arType: 'ar360',
+    published: false,
+    thumbnail: null,
+  }));
 
 beforeEach(() => {
   scrollIntoView.mockReset();
@@ -47,6 +58,8 @@ describe('ProjectList', () => {
     ]);
     render(<ProjectList />);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
+    // 後から届いた一覧で例の位置がずれ、違うものを押させないよう、一緒に出す
+    expect(screen.queryByRole('region', { name: '例から始める' })).toBeNull();
     const items = await screen.findAllByRole('listitem');
     const titles = items.map((item) => within(item).getAllByRole('link')[0]);
     expect(titles.map((l) => [l?.textContent, l?.getAttribute('href')])).toEqual([
@@ -163,21 +176,19 @@ describe('ProjectList', () => {
 
   describe('作りたいものを書いて始める', () => {
     const box = () => screen.getByRole('textbox', { name: '作りたいものを書いて始める' });
-    const submit = () => screen.getByRole('button', { name: 'この内容で作る' });
+    const submit = () => screen.getByRole('button', { name: '作る' });
 
     it('いちばん上に出し、書いた文で作ってチャット画面へ移る', async () => {
       vi.mocked(fetchProjects).mockResolvedValue([]);
       vi.mocked(createProject).mockResolvedValue({ id: 'n1' } as ProjectView);
       render(<ProjectList />);
-      const other = screen.getByRole('button', { name: '新しい AR を作る' });
-      expect(submit().compareDocumentPosition(other)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-      expect(other).toHaveClass('outline');
+      const other = screen.getByRole('button', { name: '質問に答えながら作る' });
       await userEvent.type(box(), '夏祭り');
       await userEvent.click(submit());
       expect(vi.mocked(createProject).mock.calls).toEqual([[{ idea: '夏祭り' }]]);
       expect(push).toHaveBeenCalledWith('/projects/n1');
       expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
-      expect(other).toHaveTextContent('新しい AR を作る');
+      expect(other).toHaveTextContent('質問に答えながら作る');
       expect(other).toBeDisabled();
     });
 
@@ -200,7 +211,7 @@ describe('ProjectList', () => {
       act(() => {
         button.click();
         button.click();
-        screen.getByRole('button', { name: '新しい AR を作る' }).click();
+        screen.getByRole('button', { name: '質問に答えながら作る' }).click();
       });
       expect(createProject).toHaveBeenCalledExactlyOnceWith({ idea: '夏祭り' });
       expect(screen.getAllByRole('button')).toHaveLength(9);
@@ -269,9 +280,13 @@ describe('ProjectList', () => {
       act(() => {
         button.click();
         button.click();
-        screen.getByRole('button', { name: '新しい AR を作る' }).click();
+        screen.getByRole('button', { name: '質問に答えながら作る' }).click();
       });
       expect(createProject).toHaveBeenCalledExactlyOnceWith({ copyFrom: 'c' });
+      const [row] = screen.getAllByRole('listitem') as [HTMLElement];
+      expect(within(row).getByText('作成中…')).toHaveClass('tag');
+      expect(row.querySelector('time')).toBeNull();
+      expect(screen.getAllByText('作成中…')).toHaveLength(1);
       for (const each of screen.getAllByRole('button')) expect(each).toBeDisabled();
       resolve({ id: 'new' } as ProjectView);
       await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
@@ -294,12 +309,54 @@ describe('ProjectList', () => {
     });
   });
 
-  it('0 件なら案内を出す', async () => {
+  it('0 件なら「つづきから」を出さない', async () => {
     vi.mocked(fetchProjects).mockResolvedValue([]);
     render(<ProjectList />);
-    expect(await screen.findByText('まだプロジェクトはありません')).toBeInTheDocument();
+    await waitForElementToBeRemoved(() => screen.queryByText('読み込み中…'));
+    expect(screen.queryByRole('region', { name: 'つづきから' })).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
-    expect(screen.queryByText('読み込み中…')).toBeNull();
+    expect(screen.queryByText(/プロジェクトはありません/)).toBeNull();
+    expect(screen.getByRole('region', { name: '例から始める' })).toBeInTheDocument();
+  });
+
+  it('入力欄・つづきから・例から始める の順に並べる', async () => {
+    vi.mocked(fetchProjects).mockResolvedValue(many(1));
+    render(<ProjectList />);
+    await screen.findByRole('list');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      '作りたいものを書いて始める',
+      'つづきから',
+      '例から始める',
+    ]);
+    expect(
+      within(screen.getByRole('region', { name: 'つづきから' })).getByRole('list'),
+    ).toBeInTheDocument();
+  });
+
+  describe('すべて見る', () => {
+    const names = () =>
+      screen.getAllByRole('listitem').map((item) => within(item).getByRole('link').textContent);
+
+    it('6 件までは全部を出し、ボタンは出さない', async () => {
+      vi.mocked(fetchProjects).mockResolvedValue(many(6));
+      render(<ProjectList />);
+      await screen.findByRole('list');
+      expect(names()).toEqual(['AR 1', 'AR 2', 'AR 3', 'AR 4', 'AR 5', 'AR 6']);
+      expect(screen.queryByRole('button', { name: /すべて見る/ })).toBeNull();
+    });
+
+    it('7 件からは新しい 6 件とボタンを出し、押すたびに全部と 6 件を切り替える', async () => {
+      vi.mocked(fetchProjects).mockResolvedValue(many(7));
+      render(<ProjectList />);
+      const more = await screen.findByRole('button', { name: 'すべて見る（7 件）' });
+      expect(names()).toEqual(['AR 1', 'AR 2', 'AR 3', 'AR 4', 'AR 5', 'AR 6']);
+      await userEvent.click(more);
+      expect(names()).toEqual(['AR 1', 'AR 2', 'AR 3', 'AR 4', 'AR 5', 'AR 6', 'AR 7']);
+      expect(more).toHaveTextContent('新しい 6 件だけ見る');
+      await userEvent.click(more);
+      expect(names()).toHaveLength(6);
+      expect(more).toHaveTextContent('すべて見る（7 件）');
+    });
   });
 
   it('一覧の失敗は文言を出す', async () => {
@@ -310,9 +367,10 @@ describe('ProjectList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '通信に失敗しました。もう一度お試しください',
     );
-    expect(screen.queryByText('まだプロジェクトはありません')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'つづきから' })).toBeNull();
     expect(screen.queryByText('読み込み中…')).toBeNull();
-    expect(screen.getByRole('button', { name: '新しい AR を作る' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '質問に答えながら作る' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /夜空の星さがし/ })).toBeEnabled();
   });
 
   it('アンマウントによる中断は出さない', async () => {
@@ -336,7 +394,7 @@ describe('ProjectList', () => {
     let resolve!: (p: ProjectView) => void;
     vi.mocked(createProject).mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ProjectList />);
-    await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
+    await userEvent.click(screen.getByRole('button', { name: '質問に答えながら作る' }));
     expect(createProject).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
     resolve({ id: 'new' } as ProjectView);
@@ -348,13 +406,15 @@ describe('ProjectList', () => {
     let resolve!: (p: ProjectView) => void;
     vi.mocked(createProject).mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ProjectList />);
+    const example = await screen.findByRole('button', { name: /夜空の星さがし/ });
     act(() => {
-      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
-      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
-      screen.getByRole('button', { name: '新しい AR を作る' }).click();
+      example.click();
+      example.click();
+      screen.getByRole('button', { name: '質問に答えながら作る' }).click();
     });
     expect(createProject).toHaveBeenCalledExactlyOnceWith({ example: 'starHunt' });
-    expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
+    expect(example).toHaveTextContent('夜空の星さがし作成中…');
+    expect(screen.getAllByText('作成中…')).toHaveLength(1);
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
     resolve({ id: 'new' } as ProjectView);
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
@@ -368,7 +428,7 @@ describe('ProjectList', () => {
       screen.getByRole('textbox', { name: '作りたいものを書いて始める' }),
       '夏祭り',
     );
-    await userEvent.click(screen.getByRole('button', { name: /空飛ぶ水族館/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /空飛ぶ水族館/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('作れませんでした');
     // 下のほうの例を押したときも、理由が見えるところまで動かす
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
@@ -381,7 +441,7 @@ describe('ProjectList', () => {
     vi.mocked(fetchProjects).mockResolvedValue([]);
     vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
     render(<ProjectList />);
-    const button = screen.getByRole('button', { name: '新しい AR を作る' });
+    const button = screen.getByRole('button', { name: '質問に答えながら作る' });
     act(() => {
       button.click();
       button.click();
@@ -394,7 +454,7 @@ describe('ProjectList', () => {
     vi.mocked(createProject).mockReturnValue(new Promise(() => {}));
     render(<ProjectList />);
     expect(await screen.findByRole('alert')).toHaveTextContent('一覧を読めませんでした');
-    await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
+    await userEvent.click(screen.getByRole('button', { name: '質問に答えながら作る' }));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -402,13 +462,13 @@ describe('ProjectList', () => {
     vi.mocked(fetchProjects).mockResolvedValue([]);
     vi.mocked(createProject).mockRejectedValue('boom');
     render(<ProjectList />);
-    await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
+    await userEvent.click(screen.getByRole('button', { name: '質問に答えながら作る' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '通信に失敗しました。もう一度お試しください',
     );
-    expect(screen.getByRole('button', { name: '新しい AR を作る' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '質問に答えながら作る' })).toBeEnabled();
     expect(push).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: '新しい AR を作る' }));
+    await userEvent.click(screen.getByRole('button', { name: '質問に答えながら作る' }));
     expect(createProject).toHaveBeenCalledTimes(2);
   });
 });

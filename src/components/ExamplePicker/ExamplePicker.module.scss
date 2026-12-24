@@ -6,29 +6,28 @@
 
 .heading {
   margin: 0;
-  font-size: rem($font-size-base);
+  font-size: rem($font-size-lg);
   font-weight: $font-weight-bold;
 }
 
 .lead {
-  margin: rem($spacing-xs) 0 rem($spacing-md);
-  color: $color-gray-600;
-  font-size: rem($font-size-sm);
+  margin: rem($spacing-xs) 0 rem($spacing-lg);
+  color: $color-gray-700;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: rem($spacing-md);
+  gap: rem($spacing-lg);
 }
 
 .example {
   display: flex;
   flex-direction: column;
-  padding: 0 0 rem($spacing-sm);
+  padding: 0 0 rem($spacing-md);
   overflow: hidden;
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
+  border: none;
+  border-radius: rem($radius-tile);
   background: $color-white;
   color: $color-black;
   font-family: inherit;
@@ -36,14 +35,18 @@
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    border-color: $color-primary;
-    background: $color-gray-100;
+    background: $color-tint;
   }
 
   &:disabled {
     opacity: 0.3;
     cursor: not-allowed;
   }
+}
+
+/* 押した例は、押せなくても「作成中…」を読めるように薄くしない */
+.creating:disabled {
+  opacity: 1;
 }
 
 .picture {
@@ -56,22 +59,28 @@
 
 .name,
 .use {
-  padding: 0 rem($spacing-sm);
+  padding: 0 rem($spacing-lg);
 }
 
 .name {
-  margin-top: rem($spacing-sm);
+  margin-top: rem($spacing-md);
   font-size: rem($font-size-base);
   font-weight: $font-weight-bold;
 }
 
 .use {
-  color: $color-gray-600;
+  color: $color-gray-700;
   font-size: rem($font-size-sm);
 }
 
 @media (max-width: #{$breakpoint-mobile - 1px}) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: rem($spacing-md);
+  }
+
+  .name,
+  .use {
+    padding: 0 rem($spacing-md);
   }
 }
