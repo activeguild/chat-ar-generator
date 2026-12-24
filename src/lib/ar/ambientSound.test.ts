@@ -48,16 +48,12 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
   it.each(SOUNDS)('%s は、くり返しの継ぎ目で波形が跳ばない', (sound) => {
     for (const [layer, channels] of renderAmbientSound(sound).entries()) {
       for (const samples of channels) {
-        // 継ぎ目の段差が、途中にふつうにある段差の範囲に収まる
-        let largest = 0;
-        for (let i = 1; i < samples.length; i++) {
-          largest = Math.max(
-            largest,
-            Math.abs((samples[i] as number) - (samples[i - 1] as number)),
-          );
-        }
+        // 継ぎ目の段差が、途中にふつうにある段差（実効値の 3 倍まで）に収まる
+        const steps = (samples as Float32Array).map((v, i) =>
+          i === 0 ? 0 : v - (samples[i - 1] as number),
+        );
         const seam = Math.abs((samples[0] as number) - (samples[samples.length - 1] as number));
-        expect(seam).toBeLessThanOrEqual(largest);
+        expect(seam).toBeLessThanOrEqual(rms(steps) * 3);
         // 鳴り続ける層（1 つ目）は、継ぎ目の前後で無音にならない
         const near = Math.round(SOUND_RATE * 0.25);
         const joint = Math.min(rms(samples, 0, near), rms(samples, samples.length - near));

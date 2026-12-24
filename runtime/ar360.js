@@ -1622,7 +1622,7 @@ export function startAr360(THREE, config) {
   const ambientSound = features.ambientSound ?? 'none';
   const useAudio = features.spatialAudio || features.fireworks || ambientSound !== 'none';
   function initAudio() {
-    if (!useAudio) return;
+    if (!useAudio || actx) return;
     try {
       actx = new (window.AudioContext || window.webkitAudioContext)();
       master = actx.createGain();
@@ -1744,6 +1744,8 @@ export function startAr360(THREE, config) {
     on('snd', 'click', () => {
       soundOn = !soundOn;
       if (master) master.gain.value = soundOn ? 0.7 : 0;
+      // 体験画面のプレビューでは、画面を押す前にキーだけで「音あり」にできる
+      if (soundOn) initAudio();
       if (actx && soundOn) actx.resume();
       if (soundOn) soundGate?.reopen();
       $('snd').setAttribute('aria-pressed', String(soundOn));
