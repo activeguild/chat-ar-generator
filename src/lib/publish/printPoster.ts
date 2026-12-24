@@ -76,6 +76,8 @@ export type TextBox = {
   height: number;
   max: number;
   min: number;
+  /** 折り返した行の長さをそろえ、最後の行に短い切れ端を残さない */
+  balance?: boolean;
 };
 
 const COLUMN = { centerX: WIDTH / 2, width: TEXT_WIDTH };
@@ -144,14 +146,35 @@ function wrap(units: string[], fits: (line: string) => boolean): string[] {
   return [...lines, line.trim()];
 }
 
+/** 文字の大きさを渡すと、文字列の幅を返す */
+type Measure = (text: string, size: number) => number;
+
+/** 行の数を増やさずに、行の長さがいちばんそろう所まで幅を狭めて折り返し直す */
+function balanceLines(
+  units: string[],
+  size: number,
+  width: number,
+  lines: string[],
+  measure: Measure,
+) {
+  let balanced = lines;
+  for (let narrow = width - size / 2; narrow > 0; narrow -= size / 2) {
+    const fits = (line: string) => measure(line.trim(), size) <= narrow;
+    const next = wrap(units, fits);
+    if (next.length > lines.length || !next.every(fits)) break;
+    balanced = next;
+  }
+  return balanced;
+}
+
 /**
  * 文字を、幅と高さに収まるいちばん大きな大きさで折り返す。語の途中で折らずに入る大きさが無ければ、文字ごとに折る。
  * measure は、文字の大きさを渡すと文字列の幅を返す関数
  */
 export function fitText(
   text: string,
-  box: { width: number; height: number; max: number; min: number },
-  measure: (text: string, size: number) => number,
+  box: Pick<TextBox, 'width' | 'height' | 'max' | 'min' | 'balance'>,
+  measure: Measure,
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
   // 上限からの差が刻みで割り切れなくても、下限は必ず試す（試さないと、入る大きさがあるのに文字ごとに折る）
@@ -164,7 +187,10 @@ export function fitText(
       const fits = (line: string) => measure(line.trim(), size) <= box.width;
       const lines = wrap(units, fits);
       if (lines.every(fits) && lines.length * size * LINE_HEIGHT <= box.height) {
-        return { size, lines };
+        return {
+          size,
+          lines: box.balance ? balanceLines(units, size, box.width, lines, measure) : lines,
+        };
       }
     }
   }

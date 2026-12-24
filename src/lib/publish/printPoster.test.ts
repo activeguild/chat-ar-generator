@@ -99,6 +99,22 @@ describe('fitText', () => {
     expect({ size, lines }).toEqual({ size: 12, lines: ['AAAAAAAA', 'BBBBBBBB'] });
   });
 
+  it('balance を付けると、大きさと行の数を変えずに、行の長さをそろえる', () => {
+    const text = 'AA BB CC';
+    expect(fitText(text, box, square)).toEqual({ size: 20, lines: ['AA BB', 'CC'] });
+    const wide = { ...box, width: 140, balance: true };
+    expect(fitText('AA BB CC DD', { ...wide, balance: false }, square).lines).toEqual([
+      'AA BB',
+      'CC DD',
+    ]);
+    expect(fitText('AA B C DDD', { ...wide, balance: false }, square).lines).toEqual([
+      'AA B C',
+      'DDD',
+    ]);
+    expect(fitText('AA B C DDD', wide, square)).toEqual({ size: 20, lines: ['AA B', 'C DDD'] });
+    expect(fitText('ABC', wide, square)).toEqual({ size: 20, lines: ['ABC'] });
+  });
+
   it('どうしても入らないときは、いちばん小さな大きさで全部の文字を残す', () => {
     const { size, lines } = fitText('A'.repeat(60), box, square);
     expect(size).toBe(10);
