@@ -68,6 +68,10 @@ describe('FoldGroup', () => {
     );
     expect(fireEvent.keyDown(head(), { key: 'Enter' })).toBe(true);
     expect(fireEvent.keyDown(head(), { key: 'Enter', repeat: true })).toBe(false);
+    // 欄を順に移る・一覧を送るキーは、押し続けても止めない
+    for (const key of ['Tab', 'ArrowDown', 'PageDown']) {
+      expect(fireEvent.keyDown(head(), { key, repeat: true })).toBe(true);
+    }
   });
 
   it('FoldProvider の外では使えない', () => {

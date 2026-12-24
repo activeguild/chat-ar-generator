@@ -45,7 +45,7 @@ export function FoldGroup({ title, invalid = false, children }: Props) {
         aria-expanded={open}
         aria-disabled={invalid || undefined}
         onKeyDown={(e) => {
-          if (e.repeat) e.preventDefault();
+          if (e.repeat && e.key === 'Enter') e.preventDefault();
         }}
         onClick={() => {
           if (!invalid) setOpen(title, !open);

@@ -66,8 +66,14 @@
 
 .color {
   display: flex;
+  // 細い列（幅 768px の画面）では、右のボタンを 2 段目へ送り、色の番号が読める幅を保つ
+  flex-wrap: wrap;
   gap: rem($spacing-sm);
   align-items: center;
+
+  > .input {
+    flex: 1 1 rem(92px);
+  }
 }
 
 .swatch {
