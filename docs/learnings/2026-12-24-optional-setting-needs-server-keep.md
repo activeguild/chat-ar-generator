@@ -10,7 +10,7 @@
 
 ## 学び
 
-書き出しのツールに任意の項目を足すときは、省いたら前の値を残して結果の文で知らせる処理（`src/lib/chat/lpEntrance.ts`・`src/lib/chat/showOnPc.ts` の形）を一緒に足し、やめるときの書き方を値（`false`・`none`）で決める
+書き出しのツールに任意の項目を足すときは、省いたら前の値を残して結果の文で知らせる処理（`src/lib/chat/lpOmitted.ts`・`src/lib/chat/showOnPc.ts` の形）を一緒に足し、やめるときの書き方を値（`false`・`none`）で決める
 
 ## 昇格先
 

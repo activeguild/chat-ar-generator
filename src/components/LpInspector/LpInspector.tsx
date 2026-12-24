@@ -10,14 +10,15 @@ import {
   MAX_STEPS,
   MIN_PHOTOS,
   MIN_STEPS,
+  takesLpPattern,
 } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
 import {
   type HardToRead,
   hardToRead,
-  LP_TEXT_OPACITY,
-  lpGrounds,
+  patternHurts,
+  textProblem,
 } from '../../lib/ar360/readability';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
@@ -49,6 +50,17 @@ const SIZES = [
   { value: 'small', label: '小' },
   { value: 'medium', label: '中' },
   { value: 'large', label: '大' },
+] as const;
+const PATTERNS = [
+  { value: 'none', label: 'なし' },
+  { value: 'dots', label: '水玉' },
+  { value: 'stripes', label: 'しま' },
+  { value: 'check', label: '市松' },
+  { value: 'waves', label: '青海波' },
+  { value: 'asanoha', label: '麻の葉' },
+  { value: 'stars', label: '星' },
+  { value: 'hearts', label: 'ハート' },
+  { value: 'confetti', label: '紙吹雪' },
 ] as const;
 // ぼかして敷くのは、360 度では背景、画像トラッキングではかざす画像（R13）
 const backgrounds = (imageTracking: boolean) =>
@@ -159,6 +171,14 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
             />
           </>
         )}
+        {takesLpPattern(lp) && (
+          <SelectField
+            label="背景の模様"
+            value={lp.pattern ?? 'none'}
+            options={PATTERNS}
+            onChange={(pattern) => setLp({ pattern })}
+          />
+        )}
         {background.type === 'image' && (
           <>
             <ImagePicker
@@ -201,9 +221,10 @@ export function LpInspector({ config, uploads, errors, selected, onChange, onUpl
             onChange={(textColor) => setLp({ textColor })}
           />
           <ReadableHint
-            problem={hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY)}
+            problem={textProblem(lp)}
             text="文字"
             ground="背景"
+            stop={patternHurts(lp) ? '背景の模様を「なし」にするか、' : ''}
             onFix={(textColor) => setLp({ textColor })}
           />
         </div>
@@ -269,11 +290,13 @@ type HintProps = {
   problem: HardToRead | null;
   text: string;
   ground: string;
+  /** 直す色が無いとき、背景の色を変えるほかにできること */
+  stop?: string;
   onFix: (color: string) => void;
 };
 
 /** 読みにくい色の知らせと、直すボタン（docs/specs/editor-lp-readable.md） */
-function ReadableHint({ problem, text, ground, onFix }: HintProps) {
+function ReadableHint({ problem, text, ground, stop = '', onFix }: HintProps) {
   const fix = problem?.fix;
   return (
     // 出たことを読み上げるには、知らせが無い間も枠を置いておく必要がある
@@ -285,7 +308,8 @@ function ReadableHint({ problem, text, ground, onFix }: HintProps) {
       )}
       {fix === null && (
         <p>
-          この背景では、どの文字の色でも読みにくさが残ります。背景（グラデーションは上と下の両方）を、もっと明るい色か暗い色にしてください
+          この背景では、どの文字の色でも読みにくさが残ります。{stop}
+          背景（グラデーションは上と下の両方）を、もっと明るい色か暗い色にしてください
         </p>
       )}
       {fix && (

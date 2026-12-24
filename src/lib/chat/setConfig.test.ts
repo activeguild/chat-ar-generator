@@ -345,6 +345,28 @@ describe('setConfig（LP の動き。lp-entrance.md の R6）', () => {
   });
 });
 
+describe('setConfig（LP の模様。lp-pattern.md の R7）', () => {
+  it('省いた書き出しでは、画像トラッキングに切り替えても前の模様を残し、知らせる', async () => {
+    const config = { ...editConfig, lp: { ...editConfig.lp, pattern: 'waves' as const } };
+    const record = { ...itRecord(), config };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, itInput, async () => {});
+    expect(text).toContain('lp.pattern（waves）は書かれていなかったので、前の値を残しました。');
+    expect(record.config?.lp).toEqual({ ...itInput.lp, pattern: 'waves' });
+  });
+
+  it('360 度のまま省いても残し、none を書けばやめられる', async () => {
+    const config = { ...editConfig, lp: { ...editConfig.lp, pattern: 'waves' as const } };
+    const record = projectRecord({ uploads: editUploads, config });
+    const kept = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});
+    expect(kept.text).toContain('lp.pattern（waves）は');
+    expect(record.config?.lp.pattern).toBe('waves');
+    const none = { ...editConfig, lp: { ...editConfig.lp, pattern: 'none' } };
+    const stopped = await setConfig(record, SET_AR_CONFIG, none, async () => {});
+    expect(stopped.text).not.toContain('lp.pattern');
+    expect(record.config?.lp.pattern).toBe('none');
+  });
+});
+
 describe('configError', () => {
   it('問題が無ければ null', () => {
     expect(configError(editConfig, projectRecord({ uploads: editUploads }))).toBeNull();

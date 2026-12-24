@@ -6,8 +6,8 @@ import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
-import { keepLpEntrance } from './lpEntrance';
 import { lpNotice } from './lpNotice';
+import { keepLpOmitted } from './lpOmitted';
 import { keepPartInfo } from './partInfo';
 import { keepShowOnPc } from './showOnPc';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
@@ -127,9 +127,9 @@ export async function setConfig(
   const parsed = parseInput(record, tool, input);
   if (!parsed.ok) return { ok: false, text: wrong(parsed.errors) };
   const previousLp = record.config?.lp ?? null;
-  const { lp, notice: entranceNotice } = keepLpEntrance(previousLp, parsed.config.lp);
+  const { lp, notice: lpKeptNotice } = keepLpOmitted(previousLp, parsed.config.lp);
   const config: ArConfig = { ...parsed.config, lp };
-  const notice = parsed.notice + entranceNotice;
+  const notice = parsed.notice + lpKeptNotice;
   const error = configError(config, record);
   if (error !== null) return { ok: false, text: error };
   try {

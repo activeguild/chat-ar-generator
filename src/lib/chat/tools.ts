@@ -9,6 +9,7 @@ import {
   Color,
   ENTRANCES,
   LP_ENTRANCES,
+  LP_PATTERNS,
   OBJECT_MOTIONS,
   OBJECT_ORBITS,
   OBJECT_SHAPES,
@@ -132,6 +133,12 @@ const LP_SCHEMA = {
       enum: [...LP_ENTRANCES],
       description:
         '部品の現れ方。ページを開いたとき、文と部品が上から順に 0.6 秒ずつかけて現れる。none（動かさない）/ fade（ふわっと）/ rise（下から浮かび上がる）。開始ボタンと背景は動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+    },
+    pattern: {
+      type: 'string',
+      enum: [...LP_PATTERNS],
+      description:
+        '背景に敷く模様。none（なし）/ dots（水玉）/ stripes（しま）/ check（市松）/ waves（青海波）/ asanoha（麻の葉）/ stars（星）/ hearts（ハート）/ confetti（紙吹雪）。色はボタンの色をうすく重ねる。background が solid・gradient のときだけ出る。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
     },
     blocks: {
       type: 'array',

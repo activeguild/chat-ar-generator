@@ -245,6 +245,19 @@ export type Completion = z.infer<typeof Completion>;
 /** LP の部品の現れ方。none = 動かさない、fade = ふわっと、rise = 下から浮かび上がる */
 export const LP_ENTRANCES = ['none', 'fade', 'rise'] as const;
 
+/** LP の背景に敷く模様（docs/specs/lp-pattern.md）。形は runtime/ar360.css の .lp-pattern-* */
+export const LP_PATTERNS = [
+  'none',
+  'dots',
+  'stripes',
+  'check',
+  'waves',
+  'asanoha',
+  'stars',
+  'hearts',
+  'confetti',
+] as const;
+
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
 export const LpSchema = z
   .object({
@@ -258,6 +271,8 @@ export const LpSchema = z
     buttonRadius: z.enum(['square', 'rounded', 'pill']),
     // 部品の現れ方（docs/specs/lp-entrance.md）。この項目より前に作った設定には無く、動かさないとみなす
     entrance: z.enum(LP_ENTRANCES).optional(),
+    // この項目より前に作った設定には無く、模様なしとみなす
+    pattern: z.enum(LP_PATTERNS).optional(),
     blocks: z.array(LpBlock).min(1).max(12),
   })
   .strict();
@@ -267,6 +282,17 @@ export type Lp = z.infer<typeof LpSchema>;
 /** 部品が現れる動きを付けた LP か（設定に無いのは「動かさない」と同じ） */
 export function lpMoves({ entrance }: Lp): boolean {
   return entrance !== undefined && entrance !== 'none';
+}
+
+/** 模様を敷ける背景か。画像・ぼかしの上では、絵も文も見にくくなるので敷かない */
+export function takesLpPattern({ background }: Lp): boolean {
+  return background.type === 'solid' || background.type === 'gradient';
+}
+
+/** LP に出す模様。出さないときは null */
+export function shownLpPattern(lp: Lp): Exclude<Lp['pattern'], 'none' | undefined> | null {
+  const { pattern } = lp;
+  return pattern === undefined || pattern === 'none' || !takesLpPattern(lp) ? null : pattern;
 }
 
 /** 写真の文字。帯に 1 行で描くので改行は使えず、空白だけだと文字の無い帯になる */
