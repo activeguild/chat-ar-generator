@@ -7,6 +7,7 @@
 // 部品の座標（image フレーム）: かざす画像の中心が原点、画像の幅が 1。x は右・y は上・z は画像の面から手前。
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
+import { createAimGuide } from './aim-guide.js';
 import { createAmbient } from './ambient.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
@@ -84,8 +85,6 @@ const DRAG_PX = 10;
 /** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
 const MAX_ELAPSED = 0.5;
 const MAX_STEP = 0.05;
-/** かざす案内を出してから、映し方のコツを出すまで（秒） */
-const AIM_TIPS_AFTER = 8;
 const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
 
 /** 文字を幅に収まるよう 1 文字ずつ折り返す（日本語は単語の区切りが無いため） */
@@ -134,6 +133,7 @@ function imageFrame(props) {
 export function startImageTracking(THREE, config) {
   const $ = (id) => document.getElementById(id);
   const note = $('note');
+  const aim = createAimGuide({ guide: $('guide'), tips: $('aimTips') });
   const editor = config.editor ?? null;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
@@ -1138,28 +1138,11 @@ void main() {
     else part.dueAt = clock + delay;
   }
 
-  let aimedFor = 0;
-  function showAimTips(shown) {
-    aimedFor = 0;
-    $('guide').classList.toggle('with-tips', shown);
-    $('aimTips').hidden = !shown;
-  }
-
-  /** かざす案内が見えたまま見つからない時間を数え、長く続いたら映し方のコツを出す（image-tracking-aim-tips.md） */
-  function countAiming(elapsed) {
-    if ($('guide').hidden || !$('aimTips').hidden) return;
-    // 説明を読んでいる間・手に取っている間は、案内を隠している（image-tracking.css）
-    const covered = getComputedStyle($('guide')).visibility === 'hidden';
-    aimedFor = covered ? 0 : aimedFor + elapsed;
-    if (aimedFor >= AIM_TIPS_AFTER) showAimTips(true);
-  }
-
   function onFound() {
     if (found) return;
     found = true;
     anchor.visible = true;
-    $('guide')?.setAttribute('hidden', '');
-    showAimTips(false);
+    aim.hide();
     for (const part of parts) {
       part.place.holder.visible = false;
       if (!part.waiting) schedule(part);
@@ -1171,7 +1154,7 @@ void main() {
     if (!found) return;
     found = false;
     anchor.visible = false;
-    $('guide')?.removeAttribute('hidden');
+    aim.show();
     // 待っている部品は待ちをやめ、見つけ直したときに待ち直す（決定 75）
     for (const part of parts) {
       part.shown = false;
@@ -1466,7 +1449,7 @@ void main() {
   function showError(kind) {
     letScreenSleep();
     document.body.classList.add('it-error');
-    $('guide')?.setAttribute('hidden', '');
+    aim.hide();
     showTrouble(note, kind, { preview });
   }
 
@@ -1743,7 +1726,8 @@ void main() {
           onCameraStatusChange: ({ status, reason }) => {
             if (status === 'hasVideo') {
               cameraReady = true;
-              $('guide')?.removeAttribute('hidden');
+              // iPhone で戻ってきたときなど、見つけている間にカメラを開き直すことがある
+              if (!found) aim.show();
             }
             if (status === 'failed' || status === 'denied') showError(cameraTrouble(reason));
           },
@@ -1771,7 +1755,7 @@ void main() {
             const now = performance.now();
             const elapsed = Math.min(MAX_ELAPSED, (now - lastRender) / 1000);
             animate(elapsed);
-            countAiming(elapsed);
+            aim.update(elapsed);
             lastRender = now;
             draw();
           },

@@ -52,6 +52,7 @@ function runtimeEditor(editor: PageEditor | PartsEditor) {
 /** image-tracking.js と three.module.js が順に読む JavaScript */
 const NESTED_SCRIPTS = [
   'three.core.js',
+  'aim-guide.js',
   'ambient.js',
   'context-lost.js',
   'lp-share.js',
