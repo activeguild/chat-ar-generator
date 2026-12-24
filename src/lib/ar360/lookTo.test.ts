@@ -195,6 +195,18 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     },
   );
 
+  it('ドラッグで見下ろせる上限まで回っても見えない物は、どの方角にあっても「下」と案内する', () => {
+    const phoneArea = openArea(60 * DEG, 0.46, 0.12, 0.42);
+    const texts = Array.from({ length: 720 }, (_, i) => {
+      const place = at(i / 2, Math.cos(76 * DEG), -Math.sin(76 * DEG));
+      const { yaw, pitch } = lookTo(place, 0, phoneArea.raise);
+      const camera = new THREE.PerspectiveCamera();
+      camera.quaternion.setFromEuler(new THREE.Euler(pitch, -yaw, 0, 'YXZ'));
+      return guideFrom(camera, i / 2, -76, phoneArea, false);
+    });
+    expect([...new Set(texts)]).toEqual(['下のほうにあります']);
+  });
+
   // ドラッグでは 80 度までしか見下ろせない
   it.each([
     [180, -76, '後ろのほうにあります'],

@@ -417,8 +417,9 @@ export function wayTo(place, { forward, up }, area, shaky) {
     azimuthOf(place) - azimuthOf(forward.y > Math.sin(STEEP) ? forward : middle),
   );
   // 正面にあるのに見える所に入らないのは、ほぼ真下・真上か、スマホを横に傾けているとき。高さを合わせてもらう。
-  // 真下を越えて寝かせると方角が入れ替わるので、そのときは先に起こしてもらう
-  const flipped = now < range.lowest || now > range.highest;
+  // 真下を越えて寝かせると方角が入れ替わるので、そのときは先に起こしてもらう（ドラッグでは越えられない。
+  // 上限ちょうどのときに、計算の誤差で越えたとみなさない）
+  const flipped = shaky && (now < range.lowest || now > range.highest);
   // 真下の近くでは、同じ横のずれでも方角の差が大きく出るので、横のずれ（画面に入る幅との比）で決める
   const beside = Math.abs(Math.sin(turn)) * Math.cos(heightOf(place));
   const ahead = steep
