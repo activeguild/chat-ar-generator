@@ -166,6 +166,7 @@ export function createPartInfo(
     current = item;
     const several = items.length > 1;
     for (const part of [place.row, ...place.steps]) part.hidden = !several;
+    place.close.parentElement.classList.toggle('several', several);
     place.number.textContent = `${items.indexOf(item) + 1} / ${items.length}`;
     place.way.textContent = '';
     const { heading, text } = item.part.spec.info;

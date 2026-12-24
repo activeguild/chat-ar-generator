@@ -1413,10 +1413,10 @@ body.photo-open #done.card {
 }
 /* 幅 320px でも 3 つが 1 行に並ぶようにする */
 @media (max-width: 420px) {
-  .part-info-buttons {
+  .part-info-buttons.several {
     gap: 6px;
   }
-  .part-info button {
+  .part-info .several button {
     padding: 10px 18px;
   }
 }

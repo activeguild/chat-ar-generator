@@ -742,6 +742,42 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       infos.open(add({ info: APPLE }).part);
       expect(where()).toBeNull();
       expect(buttons()).toEqual(['閉じる']);
+      // 狭い画面で 3 つを並べるための細いボタンにしない
+      expect(document.querySelector('.part-info-buttons')?.className).toBe('part-info-buttons');
+    });
+
+    it('3 つのボタンを並べるときは、狭い画面で細くする印を付ける（R1）', () => {
+      const { infos, fruits } = three();
+      infos.open(fruits[0]);
+      expect(document.querySelector('.part-info-buttons.several')).not.toBeNull();
+    });
+
+    it('替わった説明は読み上げ、スマホの向きで変わる案内は読み上げない', () => {
+      const { infos, fruits } = three();
+      infos.open(fruits[0]);
+      const live = (selector: string) =>
+        document.querySelector(selector)?.getAttribute('aria-live');
+      expect([live('.part-info-body'), live('.part-info-way')]).toEqual(['polite', 'off']);
+    });
+
+    it('説明の出ている物の印は紺の地に白、ほかは白い地に紺で描く（R3）', () => {
+      const fills: string[] = [];
+      const context = new Proxy({} as Record<string, unknown>, {
+        get: (target, key: string) => target[key] ?? (() => {}),
+        set: (target, key: string, value) => {
+          if (key === 'fillStyle') fills.push(value);
+          target[key] = value;
+          return true;
+        },
+      });
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+      const { infos, fruits, marks } = three();
+      expect(fills).toEqual(['#FBF7EF', '#14213D', '#14213D', '#FBF7EF']);
+      const plain = marks()[0].material.map;
+      infos.open(fruits[0]);
+      infos.update(0);
+      // 絵は、ふつうの印、説明の出ている物の印の順に作る
+      expect(marks()[0].material.map.id).toBeGreaterThan(plain.id);
     });
 
     it('書いた順に替わり、端まで行くと反対の端へ移る。続けて押せる（R2）', () => {
@@ -809,7 +845,9 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     });
 
     it('一度登場した物へは、かざす画像を見失って登場が始めに戻っても移れる（R2）', () => {
-      const { infos, fruits } = three();
+      let shown = true;
+      const { infos, fruits } = three({ isShown: () => shown });
+      shown = false;
       for (const fruit of fruits) fruit.settled = false;
       infos.update(0);
       infos.open(fruits[0]);

@@ -66,12 +66,14 @@ describe('TOOLS', () => {
     expect(section).toContain('やめるときは info に null を書く');
     // info-tour.md の R7
     expect(section).toContain('「前へ」「次へ」で、parts に書いた順に読み進められる');
+    expect(section).toContain('読んでほしい順に並べる');
     const tool = TOOLS.find((t) => t.name === SET_IMAGE_TRACKING_CONFIG);
     const schema = tool?.input_schema as unknown as {
       properties: { parts: { items: { properties: Record<string, unknown> } } };
     };
     expect(schema.properties.parts.items.properties.info).toMatchObject({
       type: ['object', 'null'],
+      description: expect.stringContaining('「前へ」「次へ」で、parts に書いた順に読み進められる'),
       required: ['heading', 'text'],
     });
   });
@@ -86,6 +88,7 @@ describe('TOOLS', () => {
     expect(section).toContain('見つけるゲームが ON の間は出ない');
     // info-tour.md の R7
     expect(section).toContain('「前へ」「次へ」で、objects に書いた順に読み進められる');
+    expect(section).toContain('読んでほしい順に objects を並べる');
     expect(section).toContain('やめるときは info に null を書く');
     const tool = TOOLS.find((t) => t.name === SET_AR_CONFIG);
     const schema = tool?.input_schema as unknown as {
