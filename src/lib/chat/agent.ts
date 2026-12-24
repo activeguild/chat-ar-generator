@@ -22,7 +22,7 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
-import { finishClosing, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
 import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -413,10 +413,7 @@ export async function runTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
-    if (declined) {
-      const text = finishClosing(record.publishedVersion > publishedBefore);
-      record.timeline.push({ kind: 'assistant', text });
-    }
+    if (declined) record.timeline.push({ kind: 'assistant', text: FINISH_CLOSING });
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -463,10 +460,9 @@ export async function runTurn(
     }
     const { said, hidden: hid, shown } = assistantText(response.content);
     if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
-    if (said) {
-      wrote = true;
-      declined = false;
-    }
+    if (said) wrote = true;
+    // 英語だけで隠した文は、画面には出ていない
+    if (shown.length > 0) declined = false;
     if (hid) hidden = true;
     if (response.stop_reason === 'refusal') {
       dropRefused(record, start, kept);
@@ -513,7 +509,13 @@ export async function runTurn(
       return succeed();
     }
     if (results.length === 0) {
-      if (wrote || declined || record.publishedVersion > publishedBefore) return succeed();
+      const published = record.publishedVersion > publishedBefore;
+      // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。書き出しの誤りが残っていれば失敗にする
+      if (published || (declined ? configErrors === 0 : wrote)) {
+        // 思考だけ・空白だけの返答は、会話に残すと次の依頼を API が受け付けない
+        if (kept && !said) record.history.pop();
+        return succeed();
+      }
       // 文も質問も書き出しも無いまま終わった。空の返答は会話から外し、同じ依頼を再送できるようにする
       if (kept) record.history.pop();
       return failTurn(record, MESSAGES.failed);

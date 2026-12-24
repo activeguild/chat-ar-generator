@@ -1617,30 +1617,33 @@ describe('runClaudeCodeTurn', () => {
     });
 
     it.each([
-      [
-        '書き出さずに',
-        false,
-        'いまの内容のまま、変えずに終えました。変えたいところがあれば、いつでも教えてください。',
-      ],
-      [
-        '書き出して',
-        true,
-        '残りはお任せで仕上げました。変えたいところがあれば、いつでも教えてください。',
-      ],
-    ])(
-      '%s、断られた後に何も言わずに終わったら、締めの文で終える（決定 8）',
-      async (_name, writes, closing) => {
-        const { sdk } = fakeSdk(async function* ({ callTool }) {
-          yield init;
-          if (writes) await callTool('set_ar_config', config);
-          await callTool('ask_user', ask);
-          yield success;
-        });
-        const result = await runClaudeCodeTurn(published, finish, deps(sdk));
-        expect(result.needsRetry).toBe(false);
-        expect(result.timeline.at(-1)).toMatchObject({ kind: 'assistant', text: closing });
-      },
-    );
+      ['何も言わずに', []],
+      ['英語だけで', [text('Done.')]],
+    ])('質問を断られた後に%s終わったら、締めの文で終える（決定 8）', async (_name, last) => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield* reply(init, text('最後に確認です'));
+        await callTool('ask_user', ask);
+        yield* reply(...last, success);
+      });
+      const result = await runClaudeCodeTurn(published, finish, deps(sdk));
+      expect(result.needsRetry).toBe(false);
+      expect(result.timeline.at(-1)).toMatchObject({
+        kind: 'assistant',
+        text: '残りの質問はここまでにしました。変えたいところがあれば、いつでも教えてください。',
+      });
+    });
+
+    it('書き出しに失敗したまま何も言わずに終わったら、再送できるようにする（決定 8）', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield* reply(init, text('作ります'));
+        await callTool('set_ar_config', { ...config, layout: { type: 'ring', distance: 0 } });
+        await callTool('ask_user', ask);
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(published, finish, deps(sdk));
+      expect(result.needsRetry).toBe(true);
+      expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
 
     it('失敗して再送しても質問は断り、次に送った後の質問は出す（R5）', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});

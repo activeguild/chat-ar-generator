@@ -21,12 +21,11 @@ export const NO_MORE_QUESTIONS =
 
 /**
  * 質問を断った後、Claude が何も言わずに終わったときに、代わりに出す締めの文。
- * 答える欄の無い質問の前置きだけが、会話の最後に残らないようにする
+ * 答える欄の無い質問の前置きだけが、会話の最後に残らないようにする。
+ * 書き出したかは、失敗して再送した回では分からないので、文では触れない（書き出しの印は発言に付く）
  */
-export const finishClosing = (published: boolean): string =>
-  published
-    ? '残りはお任せで仕上げました。変えたいところがあれば、いつでも教えてください。'
-    : 'いまの内容のまま、変えずに終えました。変えたいところがあれば、いつでも教えてください。';
+export const FINISH_CLOSING =
+  '残りの質問はここまでにしました。変えたいところがあれば、いつでも教えてください。';
 
 /** 残りを任せられる質問か。用途と型が決まって 1 度書き出した後の、画像・動画・声のカードではない質問だけ */
 export const canFinish = (question: Question, config: ArConfig | null): boolean =>
