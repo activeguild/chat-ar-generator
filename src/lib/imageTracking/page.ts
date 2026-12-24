@@ -109,6 +109,16 @@ ${at('bottom')}</div>
 <div id="guide" hidden>
   <img src="./${guideFile(target.file)}" alt="">
   <p>画像にかざしてください</p>
+  <div role="status">
+    <div id="aimTips" hidden>
+      <p>見つからないときは</p>
+      <ul>
+        <li>画像の全体を、画面に大きく映す</li>
+        <li>光の反射や影がかからない向きにする</li>
+        <li>スマホを止めて、ピントを合わせる</li>
+      </ul>
+    </div>
+  </div>
 </div>
 
 ${renderLp(pageLp(lp, editor), howTo, blurFile)}

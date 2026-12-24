@@ -84,6 +84,8 @@ const DRAG_PX = 10;
 /** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
 const MAX_ELAPSED = 0.5;
 const MAX_STEP = 0.05;
+/** かざす案内を出してから、映し方のコツを出すまで（秒） */
+const AIM_TIPS_AFTER = 8;
 const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
 
 /** 文字を幅に収まるよう 1 文字ずつ折り返す（日本語は単語の区切りが無いため） */
@@ -1136,11 +1138,28 @@ void main() {
     else part.dueAt = clock + delay;
   }
 
+  let aimedFor = 0;
+  function showAimTips(shown) {
+    aimedFor = 0;
+    $('guide').classList.toggle('with-tips', shown);
+    $('aimTips').hidden = !shown;
+  }
+
+  /** かざす案内が見えたまま見つからない時間を数え、長く続いたら映し方のコツを出す（image-tracking-aim-tips.md） */
+  function countAiming(elapsed) {
+    if ($('guide').hidden || !$('aimTips').hidden) return;
+    // 説明を読んでいる間・手に取っている間は、案内を隠している（image-tracking.css）
+    const covered = getComputedStyle($('guide')).visibility === 'hidden';
+    aimedFor = covered ? 0 : aimedFor + elapsed;
+    if (aimedFor >= AIM_TIPS_AFTER) showAimTips(true);
+  }
+
   function onFound() {
     if (found) return;
     found = true;
     anchor.visible = true;
     $('guide')?.setAttribute('hidden', '');
+    showAimTips(false);
     for (const part of parts) {
       part.place.holder.visible = false;
       if (!part.waiting) schedule(part);
@@ -1750,7 +1769,9 @@ void main() {
           },
           onRender: () => {
             const now = performance.now();
-            animate(Math.min(MAX_ELAPSED, (now - lastRender) / 1000));
+            const elapsed = Math.min(MAX_ELAPSED, (now - lastRender) / 1000);
+            animate(elapsed);
+            countAiming(elapsed);
             lastRender = now;
             draw();
           },
