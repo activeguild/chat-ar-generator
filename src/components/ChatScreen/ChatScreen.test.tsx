@@ -42,7 +42,11 @@ const NOT_IMAGE = 'JPEG か PNG の画像を選んでください';
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
-const answerText = vi.hoisted(() => ({ value: '', parts: undefined as object[] | undefined }));
+const answerText = vi.hoisted(() => ({
+  value: '',
+  parts: undefined as object[] | undefined,
+  finish: undefined as true | undefined,
+}));
 vi.mock('../QuestionCard/QuestionCard', () => ({
   QuestionCard: ({
     question,
@@ -62,7 +66,12 @@ vi.mock('../QuestionCard/QuestionCard', () => ({
       onClick={() =>
         onAnswer(
           answerText.parts === undefined
-            ? { questionId: question.id, choices: ['night'], text: answerText.value }
+            ? {
+                questionId: question.id,
+                choices: ['night'],
+                text: answerText.value,
+                ...(answerText.finish && { finish: true }),
+              }
             : { questionId: question.id, choices: [], text: '', parts: answerText.parts },
         )
       }
@@ -139,6 +148,7 @@ let scroll: ReturnType<typeof stubScrollBox>;
 beforeEach(() => {
   scroll = stubScrollBox({ scrollHeight: 1000, clientHeight: 300 });
   answerText.value = '';
+  answerText.finish = undefined;
   vi.mocked(fetchProject).mockReset();
   vi.mocked(sendMessage).mockReset();
   vi.mocked(uploadImage).mockReset();
@@ -552,7 +562,23 @@ describe('ChatScreen', () => {
       publishedVersion: 1,
     });
     render(<ChatScreen projectId="p1" />);
-    expect(await screen.findByRole('button', { name })).toHaveAttribute('data-finishable', 'true');
+    const card = await screen.findByRole('button', { name });
+    expect(card).toHaveAttribute('data-finishable', 'true');
+    vi.mocked(sendMessage).mockResolvedValue(started);
+    answerText.finish = true;
+    answerText.value = 'あ'.repeat(2001);
+    await userEvent.click(card);
+    expect(await screen.findByRole('alert')).toHaveTextContent('2000 文字以内で書いてください');
+    expect(sendMessage).not.toHaveBeenCalled();
+    answerText.value = '星も';
+    await userEvent.click(card);
+    expect(sendMessage).toHaveBeenCalledWith('p1', {
+      kind: 'answer',
+      questionId: 'toolu_1',
+      choices: ['night'],
+      text: '星も',
+      finish: true,
+    });
   });
 
   it('質問の記述が 2000 文字を超えたら送らずに文言を出す', async () => {

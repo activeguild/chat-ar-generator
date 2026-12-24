@@ -440,6 +440,34 @@ describe('buildQuestionMessages', () => {
         text: '残りはお任せで仕上げる',
       });
     });
+
+    it('まとめた質問では質問ごとの回答を、見本つきの質問では選んだ見本を渡す', () => {
+      const part = {
+        label: '用途',
+        text: '用途は？',
+        options: [],
+        multiple: false,
+        allowText: true,
+      };
+      const other = { ...part, label: '場所' };
+      const finishOf = (q: Question) =>
+        buildQuestionMessages(q, true)[1]?.updateComponents?.components.find(
+          (c) => c.id === 'finish',
+        )?.action;
+      expect(finishOf({ ...question, options: [], parts: [part, other] })).toEqual({
+        event: {
+          name: 'finish',
+          context: { questionId: 'toolu_01', parts: { '@path': '/parts' } },
+        },
+      });
+      const scenes = { ...question, options: [{ label: '桜並木', value: 'sakura-day' }] };
+      expect(buildQuestionMessages(scenes, true)[0]?.createSurface?.catalogId).toBe(
+        SAMPLE_CHOICES_CATALOG_ID,
+      );
+      expect(finishOf(scenes)).toMatchObject({
+        event: { name: 'finish', context: { choices: { '@path': '/choices' } } },
+      });
+    });
   });
 
   it('自由記述を許さないなら記述欄を出さない', () => {

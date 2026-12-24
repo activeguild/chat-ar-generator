@@ -1287,6 +1287,31 @@ describe('runTurn', () => {
       expect(result.pendingQuestion?.id).toBe('toolu_3');
     });
 
+    const image = { file: 'image-1.jpg', width: 4096, height: 2048, bytes: 1_000_000 };
+    it.each<[string, TurnInput]>([
+      ['文', { kind: 'text', text: '色を変えたい' }],
+      ['画像の添付', { kind: 'upload', image, questionId: null }],
+      ['編集の確定', { kind: 'edit', target: 'lp', before: config, config, version: 2 }],
+      ['前の内容に戻す', { kind: 'restore', from: 1, before: config, config, version: 2 }],
+    ])('失敗した後に再送せず %s を送れば、質問は出る（R5）', async (_name, input) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const failed = await runTurn(asked, finish, deps([new Error('500')]).deps);
+      const { deps: d } = deps([message([ask('toolu_3')], 'tool_use')]);
+      expect((await runTurn(failed, input, d)).pendingQuestion?.id).toBe('toolu_3');
+    });
+
+    it('質問ばかりを続けたら上限で打ち切り、再送できるようにする', async () => {
+      const asks = Array.from({ length: 10 }, (_, i) =>
+        message([ask(`toolu_${i + 10}`)], 'tool_use'),
+      );
+      const { deps: d, calls } = deps(asks);
+      const result = await runTurn(asked, finish, d);
+      expect(calls).toHaveLength(10);
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.needsRetry).toBe(true);
+      expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
+
     it('書き出す前なら形の誤りで断る（R6）', async () => {
       await expect(
         runTurn({ ...asked, config: null, publishedVersion: 0 }, finish, deps([]).deps),

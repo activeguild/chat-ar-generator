@@ -756,6 +756,16 @@ describe('createProjectStore', () => {
   });
 });
 
+describe('残りを任された印（chat-leave-rest.md の R5）', () => {
+  it('失敗した送信の印は、読み直しても残る。前からあるプロジェクトには無い', async () => {
+    const store = createProjectStore(root);
+    const p = await store.create('api');
+    expect((await store.get(p.id))?.finishing).toBeUndefined();
+    await store.save({ ...p, needsRetry: true, finishing: true });
+    expect((await store.get(p.id))?.finishing).toBe(true);
+  });
+});
+
 describe('toData', () => {
   it('Claude に送る会話の生データを外す（ユーザーが打った文の記録も画面に渡さない）', async () => {
     const store = createProjectStore(root);

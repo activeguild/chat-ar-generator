@@ -1606,6 +1606,8 @@ describe('runClaudeCodeTurn', () => {
       const result = await runClaudeCodeTurn(published, finish, deps(sdk));
       expect(prompts).toEqual([`質問「時間帯は？」への回答: ${FINISH_TEXT}${FINISH_NOTE}`]);
       expect(replies).toEqual([{ text: NO_MORE_QUESTIONS, isError: true, stop: false }]);
+      expect(result.publishedVersion).toBe(2);
+      expect(result.config?.title).toBe('朝の森');
       expect(result.pendingQuestion).toBeNull();
       expect(result.timeline).toMatchObject([
         { kind: 'question', answer: FINISH_TEXT },
