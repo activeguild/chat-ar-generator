@@ -11,6 +11,7 @@ import {
   addAccents,
   balloonGeometry,
   cakeGeometry,
+  carGeometry,
   christmasTreeGeometry,
   darumaGeometry,
   faceViewer,
@@ -59,6 +60,7 @@ const GEOMETRIES = {
   snowman: () => snowmanGeometry(THREE, 1, -0.5),
   trophy: () => trophyGeometry(THREE, 1, -0.5),
   house: () => houseGeometry(THREE, 1, -0.5),
+  car: () => carGeometry(THREE, 1.1, -0.25),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);

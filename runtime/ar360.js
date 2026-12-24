@@ -16,6 +16,7 @@ import {
   addAccents,
   balloonGeometry,
   cakeGeometry,
+  carGeometry,
   christmasTreeGeometry,
   darumaGeometry,
   faceViewer,
@@ -283,6 +284,7 @@ const GEOMETRIES = {
   snowman: (T) => snowmanGeometry(T, 1, -0.5),
   trophy: (T) => trophyGeometry(T, 1, -0.5),
   house: (T) => houseGeometry(T, 1, -0.5),
+  car: (T) => carGeometry(T, 1.1, -0.25),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする

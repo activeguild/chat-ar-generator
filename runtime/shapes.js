@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップ・家・車を作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -1346,8 +1346,167 @@ export function houseGeometry(T, height, bottom) {
   return roof;
 }
 
+const CAR_HALF = 0.5; // 前後の長さ 1 の半分。y は地面からの高さ
+const CAR = { w: 0.42, cabinW: 0.35, floor: 0.065, top: 0.45 };
+const WHEEL = { r: 0.095, arch: 0.115, w: 0.075, hub: 0.05, x: [-0.29, 0.29] };
+/** 横から見た客室の輪郭（後ろの下・前の下・前の上・後ろの上） */
+const CABIN = [
+  [-0.42, 0.24],
+  [0.215, 0.24],
+  [0.06, CAR.top],
+  [-0.31, CAR.top],
+];
+const CAR_WINDOW = { bottom: 0.268, top: 0.418, rim: 0.032, pillar: [-0.13, -0.09] };
+/** 窓の色の候補。先が明るい色の車、次が濃い色の車の窓になる */
+const CAR_GLASS_COLORS = [0x24384a, 0xd6ecf5];
+const TIRE_COLORS = [0x1a1a1a];
+const CAR_METAL_COLORS = [0xe4e8ec];
+const HEADLIGHT_COLORS = [0xfff0b8];
+const TAIL_LIGHT_COLORS = [0xd7263d];
+
+/** 客室の前（または後ろ）の斜めの面の、高さ y での前後の位置 */
+function cabinEdge(y, [[x0, y0], [x1, y1]]) {
+  return x0 + ((x1 - x0) * (y - y0)) / (y1 - y0);
+}
+const cabinFront = (y) => cabinEdge(y, [CABIN[1], CABIN[2]]);
+const cabinRear = (y) => cabinEdge(y, [CABIN[0], CABIN[3]]);
+
+/** 横から見た車体の下の部分の輪郭。車輪の所は丸く欠く */
+function carBodyOutline() {
+  const arch = (cx) => {
+    const { r, arch: radius } = WHEEL;
+    const start = Math.asin((r - CAR.floor) / radius);
+    const steps = 20;
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const a = Math.PI + start - ((Math.PI + start * 2) * i) / steps;
+      return [cx + Math.cos(a) * radius, r + Math.sin(a) * radius];
+    });
+  };
+  return [
+    [-CAR_HALF, 0.1],
+    [-0.48, CAR.floor],
+    ...WHEEL.x.flatMap(arch),
+    [0.48, CAR.floor],
+    [CAR_HALF, 0.1],
+    [CAR_HALF, 0.17],
+    [0.488, 0.208],
+    [0.45, 0.23],
+    [0.2, 0.262],
+    [-0.42, 0.27],
+    [-0.48, 0.258],
+    [-CAR_HALF, 0.22],
+  ];
+}
+
+/** 外から見て左回りの角 [x, y, z] を結んだ、表だけの面（窓のガラス） */
+function glassPane(T, corners) {
+  const [a, b, c] = corners.map((p) => new T.Vector3(...p));
+  const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+  const pane = new T.BufferGeometry();
+  const lifted = corners.flatMap((p) =>
+    new T.Vector3(...p).addScaledVector(normal, 0.004).toArray(),
+  );
+  pane.setAttribute('position', new T.Float32BufferAttribute(lifted, 3));
+  const normals = corners.flatMap(() => normal.toArray());
+  pane.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+  pane.setIndex([0, 1, 2, 0, 2, 3]);
+  return pane;
+}
+
+function carWindows(T) {
+  const { bottom, top, rim, pillar } = CAR_WINDOW;
+  const side = CAR.cabinW / 2;
+  const across = side - rim;
+  // 横の窓の [x, y]。前の席と後ろの席
+  const doors = [
+    [
+      [pillar[1], bottom],
+      [cabinFront(bottom) - rim, bottom],
+      [cabinFront(top) - rim, top],
+      [pillar[1], top],
+    ],
+    [
+      [cabinRear(bottom) + rim, bottom],
+      [pillar[0], bottom],
+      [pillar[0], top],
+      [cabinRear(top) + rim, top],
+    ],
+  ];
+  return [
+    ...doors.map((door) => door.map(([x, y]) => [x, y, side])),
+    ...doors.map((door) => door.map(([x, y]) => [x, y, -side]).reverse()),
+    [
+      [cabinFront(bottom), bottom, across],
+      [cabinFront(bottom), bottom, -across],
+      [cabinFront(top), top, -across],
+      [cabinFront(top), top, across],
+    ],
+    [
+      [cabinRear(bottom), bottom, -across],
+      [cabinRear(bottom), bottom, across],
+      [cabinRear(top), top, across],
+      [cabinRear(top), top, -across],
+    ],
+  ].map((corners) => glassPane(T, corners));
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕、優勝カップの台座・星、家の壁・窓）を足し、足した mesh の一覧を返す。
+ * 乗用車（docs/specs/car-shape.md）。前は右（+X）、横の面が表（+Z）を向く。返すのは車体で、窓・タイヤ・金属の所・
+ * ライトは userData.trims に入れ、addAccents が足す。前後の長さを length、タイヤの下を y = bottom にする
+ */
+export function carGeometry(T, length, bottom) {
+  const side = CAR.w / 2;
+  const bothSides = [-1, 1];
+  const wheels = WHEEL.x.flatMap((x) => bothSides.map((z) => [x, z]));
+  /** 車輪と同じ向きの円柱。外側の面が、車体の横の面から out だけ出る */
+  const disc = (x, z, r, w, out) =>
+    new T.CylinderGeometry(r, r, w, 32)
+      .rotateX(Math.PI / 2)
+      .translate(x, WHEEL.r, z * (side + out - w / 2));
+  const box = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+  const body = mergeGeometries(T, [
+    extruded(T, carBodyOutline(), CAR.w),
+    extruded(T, CABIN, CAR.cabinW),
+  ]);
+  const windows = mergeGeometries(T, carWindows(T));
+  const tires = mergeGeometries(T, [
+    ...wheels.map(([x, z]) => disc(x, z, WHEEL.r, WHEEL.w, -0.004)),
+    // 車輪のまわりのすき間から、向こう側が見えないようにする
+    ...WHEEL.x.map((x) =>
+      slab(T, WHEEL.arch * 2 + 0.02, CAR.w - 0.12, 0.075, 0.225).translate(x, 0, 0),
+    ),
+  ]);
+  const metal = mergeGeometries(T, [
+    ...wheels.map(([x, z]) => disc(x, z, WHEEL.hub, 0.02, 0.002)),
+    // 扉の取っ手
+    ...[-0.06, -0.29].flatMap((x) =>
+      bothSides.map((z) => box(0.05, 0.012, 0.014, x, 0.232, z * side)),
+    ),
+    // 前後の番号札
+    ...bothSides.map((x) => box(0.014, 0.036, 0.11, x * CAR_HALF, 0.125, 0)),
+  ]);
+  // 角を包み、前後からも横からも見せる
+  const lights = (x, w, h, y) =>
+    mergeGeometries(
+      T,
+      bothSides.map((z) => box(w, h, 0.09, x, y, z * (side + 0.004 - 0.045))),
+    );
+  const headlights = lights(CAR_HALF + 0.004 - 0.03, 0.06, 0.045, 0.178);
+  const tailLights = lights(0.02 - CAR_HALF - 0.004, 0.04, 0.055, 0.195);
+  const parts = [body, windows, tires, metal, headlights, tailLights];
+  for (const geometry of parts) geometry.scale(length, length, length).translate(0, bottom, 0);
+  body.userData.trims = [
+    { geometry: windows, colors: CAR_GLASS_COLORS },
+    { geometry: tires, colors: TIRE_COLORS },
+    { geometry: metal, colors: CAR_METAL_COLORS },
+    { geometry: headlights, colors: HEADLIGHT_COLORS },
+    { geometry: tailLights, colors: TAIL_LIGHT_COLORS },
+  ];
+  return body;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕、優勝カップの台座・星、家の壁・窓、車の窓・タイヤ・ライト）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccents(T, mesh, hex) {
@@ -1417,8 +1576,17 @@ function addTrim(T, mesh, hex, { geometry, colors }) {
   return trim;
 }
 
-// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない。優勝カップは、横から見ると取っ手が隠れる。家は、扉が前にしか無い
-const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman', 'trophy', 'house'];
+// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない。優勝カップは、横から見ると取っ手が隠れる。家は、扉が前にしか無い。
+// 車は、横を向けると前（+X）が「周りを回る」で進む向きになる
+const FRONT_SHAPES = [
+  ...FLAT_SHAPES,
+  'daruma',
+  'treasureChest',
+  'snowman',
+  'trophy',
+  'house',
+  'car',
+];
 
 /**
  * 表のある形なら、表（+Z）を体験する人のいる原点へ向ける。ほかの形は向けない（いままでの見た目を変えない）。
@@ -1440,6 +1608,7 @@ const UPRIGHT_SHAPES = [
   'snowman',
   'trophy',
   'house',
+  'car',
 ];
 
 /**

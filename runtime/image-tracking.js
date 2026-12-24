@@ -20,6 +20,7 @@ import {
   addAccents,
   balloonGeometry,
   cakeGeometry,
+  carGeometry,
   christmasTreeGeometry,
   darumaGeometry,
   flatGeometry,
@@ -68,6 +69,7 @@ const GEOMETRIES = {
   snowman: (T) => snowmanGeometry(T, 1, -0.25),
   trophy: (T) => trophyGeometry(T, 1, -0.25),
   house: (T) => houseGeometry(T, 1, -0.25),
+  car: (T) => carGeometry(T, 1, -0.25),
 };
 
 const LINE_SECONDS = 3;

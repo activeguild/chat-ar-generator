@@ -31,6 +31,7 @@ export const OBJECT_SHAPES = [
   'snowman',
   'trophy',
   'house',
+  'car',
 ] as const;
 
 /** 色の形（#RRGGBB） */

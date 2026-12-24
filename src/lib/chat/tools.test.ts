@@ -453,6 +453,34 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain('正面から見る画像ではカップの口しか見えない');
   });
 
+  it('360 度・画像トラッキングの進め方に、車の使いどころと見え方の注意を含む（car-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に car（乗用車）がある');
+    for (const guide of [ar360, imageTracking]) {
+      expect(guide).toContain(
+        '自動車の販売店・試乗会・レンタカー・教習所・交通安全・駐車場や道の駅の案内',
+      );
+      expect(guide).toContain(
+        'color は車体の色で、赤（#D7263D）・白（#FFFFFF）・紺（#1F3A6B）・黄（#FFC83D）が合',
+      );
+      expect(guide).toContain('窓の色は車体の色に合わせて自動で決まり、選べない');
+      expect(guide).toContain('タイヤは回らない');
+      expect(guide).toContain('実際の車種には似せられない');
+      expect(guide).toContain('新しく置く車は spin を false に');
+    }
+    expect(ar360).toContain('orbit を付けると、体験する人の周りを車が走って見える');
+    expect(ar360).toContain('揺れ方は揺れない（still）');
+    expect(ar360).toContain('左向きの車に orbit を付けると後ろ向きに走る');
+    expect(ar360).toContain('新しく置く車には rotation を書かない（x・z を変えると傾く）');
+    expect(imageTracking).toContain(
+      'タイヤを画像の面に着けていつも立ち（tilt でも変わらない）、横の面が画像の下の辺の側を、前が右を向く',
+    );
+    expect(imageTracking).toContain('orbit で回すと、向きが変わらず横に滑って見える');
+    expect(imageTracking).toContain('正面から見る画像では屋根しか見えないので勧めない');
+  });
+
   it('360 度・画像トラッキングの進め方に、家の使いどころと見え方の注意を含む（house-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -899,7 +927,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman・trophy・house は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman・trophy・house・car は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },
