@@ -22,7 +22,18 @@ const NOTE_OPACITY = 0.7;
 
 describe('見本の選択肢（look-choice-samples.md）', () => {
   it('value は look- にセットの id をつなげたものだけを、そのセットとみなす', () => {
-    expect(new Set(LP_THEMES.map((t) => t.id)).size).toBe(LP_THEMES.length);
+    expect(LP_THEMES.map((t) => [t.id, t.name])).toEqual([
+      ['simple', 'シンプル'],
+      ['pop', 'ポップ'],
+      ['sakura', 'さくら'],
+      ['sea', '海'],
+      ['forest', '森'],
+      ['japanese', '和'],
+      ['luxury', '高級感'],
+      ['nightSky', '夜空'],
+      ['christmas', 'クリスマス'],
+      ['future', '近未来'],
+    ]);
     for (const t of LP_THEMES) expect(sampleTheme(`look-${t.id}`)).toBe(t);
     for (const value of ['sea', 'look-', 'look-space', 'look-seaside', '海']) {
       expect(sampleTheme(value)).toBeUndefined();
@@ -32,7 +43,11 @@ describe('見本の選択肢（look-choice-samples.md）', () => {
   it('Claude に渡す一覧は、セットごとに 1 行', () => {
     const lines = lookGuide().split('\n');
     expect(lines).toHaveLength(LP_THEMES.length);
-    expect(lines[0]).toMatch(/^- look-simple（シンプル）: \{"background":\{"type":"solid"/);
+    for (const [i, t] of LP_THEMES.entries()) {
+      const [head, look] = (lines[i] as string).split('）: ');
+      expect(head).toBe(`- look-${t.id}（${t.name}`);
+      expect(JSON.parse(look as string)).toEqual(t.look);
+    }
   });
 
   it('背景は、1 色なら塗り、2 色なら上から下へのグラデーション', () => {

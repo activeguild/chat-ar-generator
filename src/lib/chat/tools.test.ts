@@ -1159,7 +1159,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look- で始まる選択肢を出すときは multiple を false にし、その選択肢に colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1604,7 +1604,34 @@ describe('parseQuestion', () => {
     expect(ask('どの見た目にしますか', '和（look-japanese）')).toBeNull();
     expect(ask('look-japanese でよいですか', '和')).toBeNull();
     expect(ask('どの見た目にしますか', '和（#B3312D）')).toBeNull();
+    expect(ask('#b3312d でよいですか', '和')).toBeNull();
     expect(ask('どれですか', 'look-japanese #B3312D', 'any')).toMatchObject({ text: 'どれですか' });
+    // 見本の付かない選択肢の文も画面に出る
+    const mixed = (label: string) =>
+      parseQuestion('q', {
+        text: 'どの見た目にしますか',
+        options: [
+          { label: '和', value: 'look-japanese' },
+          { label, value: 'any' },
+        ],
+        multiple: false,
+        allowText: true,
+      });
+    expect(mixed('おまかせ')).not.toBeNull();
+    expect(mixed('いまの #b3312d')).toBeNull();
+    expect(mixed('look-sea 以外')).toBeNull();
+  });
+
+  it('見た目の見本が付く質問は、複数選べる・色の見本も付くなら受け付けない（どれを書き出すか決まらない。look-choice-samples.md の R4）', () => {
+    const japanese = { label: '和', value: 'look-japanese' };
+    const ask = (options: unknown[], multiple: boolean) =>
+      parseQuestion('q', { text: 'どれにしますか', options, multiple, allowText: true });
+    expect(ask([japanese], false)).not.toBeNull();
+    expect(ask([japanese], true)).toBeNull();
+    expect(ask([{ ...japanese, colors: ['#0000FF'] }], false)).toBeNull();
+    const navy = { label: '紺', value: 'navy', colors: ['#14213D'] };
+    expect(ask([japanese, navy], false)).not.toBeNull();
+    expect(ask([navy], true)).not.toBeNull();
   });
 
   it('型の見本が付く質問は、文や選択肢にプリセットの値の前置きがあれば受け付けない（preset-choice-samples.md の R2）', () => {

@@ -441,6 +441,45 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: 'きらきら / 大きめに' });
   });
 
+  it('見た目の見本を選んだ回答には、Claude にだけ LP の値を添える（look-choice-samples.md の R4）', async () => {
+    const { deps: d, calls } = deps([message([text('和にしました')])]);
+    const record = questionedProject();
+    const options = [{ label: '落ち着いた感じ', value: 'look-japanese' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      {
+        kind: 'answer',
+        questionId: 'toolu_q',
+        choices: ['look-japanese'],
+        text: 'ボタンは青に',
+      },
+      d,
+    );
+    const sent = JSON.stringify(calls[0]?.messages.at(-1));
+    expect(sent).toContain('落ち着いた感じ / ボタンは青に\\n（選んだ見本の LP の見た目: ');
+    for (const value of ['#F7F2E7', '#B3312D', 'mincho', 'square']) expect(sent).toContain(value);
+    expect(result.timeline[0]).toMatchObject({ answer: '落ち着いた感じ / ボタンは青に' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '落ち着いた感じ / ボタンは青に' });
+  });
+
+  it('LP の見た目を選んでもらうときの決まりを Claude に伝える（look-choice-samples.md の R5）', () => {
+    const rule = SYSTEM_PROMPT.split('\n').find((line) =>
+      line.startsWith('- LP（開始画面）の雰囲気・見た目・書体を変えたい'),
+    );
+    for (const part of [
+      '2〜4 個',
+      'いまの LP と 6 つの項目が全部同じセットを除いて',
+      'lp にそのまま書き、部品・揃え・縦の位置は変えずに書き出す',
+      '背景が画像かぼかしなら、選ぶとセットの色の背景に替わること',
+      '隠れていた模様',
+      '置いた物の色や景色も合わせて変えられること',
+      '合うセットが 1 つに決まるときは、聞かずに書き出してよい',
+    ]) {
+      expect(rule).toContain(part);
+    }
+  });
+
   it('色の見本を選んだ回答には、Claude にだけ色を添える（color-choice-samples.md の R4）', async () => {
     const { deps: d, calls } = deps([message([text('紺と金にしました')])]);
     const record = questionedProject();
@@ -1499,7 +1538,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look- で始まる選択肢を出すときは multiple を false にし、その選択肢に colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       },
       {
         type: 'tool_result',

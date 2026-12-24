@@ -269,7 +269,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look- で始まる選択肢を出すときは multiple を false にし、その選択肢に colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -747,6 +747,10 @@ const showsLookValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleTheme(o.value) !== undefined) &&
   [text, ...options.map((o) => o.label)].some((t) => t.includes('look-') || COLOR_CODE.test(t));
 
+/** 見た目の見本を、複数選べる質問か、色の見本と一緒に出そうとしているか。Claude に渡る値が食い違い、どれを書き出すか決まらない（docs/specs/look-choice-samples.md の R4） */
+const mixesLooks = (options: QuestionOption[], multiple: boolean) =>
+  options.some((o) => sampleTheme(o.value) !== undefined && (multiple || o.colors !== undefined));
+
 /** 型の見本が付く質問の文に、プリセットの値の前置きがあるか。同じ理由で断る（docs/specs/preset-choice-samples.md の R2） */
 const showsPresetValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => samplePreset(o.value) !== undefined) &&
@@ -785,7 +789,8 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   if (
     [showsColorCode, showsShapeValue, showsLookValue, showsPresetValue].some((shows) =>
       shows(text, options),
-    )
+    ) ||
+    mixesLooks(options, multiple)
   ) {
     return null;
   }
