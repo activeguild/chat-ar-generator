@@ -34,6 +34,7 @@
 | [editor-lp-theme.md](./editor-lp-theme.md) | LP の編集画面で、見た目のセットを選んで雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [ambient-butterfly.md](./ambient-butterfly.md) | 周囲の演出に、羽ばたいて舞う蝶を足す（360 度・画像トラッキング） | 確定 |
 | [ambient-lantern.md](./ambient-lantern.md) | 周囲の演出に、空へ昇るランタンを足す（360 度・画像トラッキング） | 確定 |
+| [publish-text-check.md](./publish-text-check.md) | 公開の前に、AR ページに出る文をまとめて確かめ、コピーする（360 度・画像トラッキング） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
 | [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
@@ -136,6 +137,7 @@
 | [part-motion.md](./part-motion.md) | 画像トラッキングの部品を、出た後も浮く・弾む・揺れる・脈打つように動かす | 確定 |
 | [upload-auto-fit.md](./upload-auto-fit.md) | 大きすぎる画像を断らず、使える大きさに自動で縮めて送る | 確定 |
 | [image-cutout.md](./image-cutout.md) | 編集画面で、ロゴ・画像・キャラクターの 1 色の背景をボタン 1 回で透明にする | 確定 |
+| [image-tracking-aim-fit.md](./image-tracking-aim-fit.md) | かざす案内を、縦長の画像・横向きのスマホでも画面に収める（画像トラッキング） | 確定 |
 | [image-tracking-aim-tips.md](./image-tracking-aim-tips.md) | 画像トラッキングで、画像がなかなか見つからないとき、映し方のコツを出す | 確定 |
 | [icon-buttons.md](./icon-buttons.md) | アイコンで伝わるボタンを、アイコンにする（画面・編集画面） | 確定 |
 | [top-page-look.md](./top-page-look.md) | トップページを、作り始めやすい見た目にする（ロゴ・つづきから・例） | 確定 |
@@ -144,3 +146,5 @@
 | [editor-look.md](./editor-look.md) | 編集画面を、直す物とその設定に集中できる見た目にする（選んだ行の中のボタン・開閉する欄） | 確定 |
 | [chat-leave-rest.md](./chat-leave-rest.md) | 質問カードの「残りはお任せで仕上げる」で、残りの質問を飛ばして仕上げる（360 度・画像トラッキング） | 確定 |
 | [lp-countdown.md](./lp-countdown.md) | LP（開始画面）に、開催・終了までの残りを見せる「カウントダウン」を置く（360 度・画像トラッキング） | 確定 |
+| [part-place-picker.md](./part-place-picker.md) | 画像トラッキングの部品を、かざす画像の 9 か所（左上・中央・右下など）から選んで置く | 確定 |
+| [pattern-choice-samples.md](./pattern-choice-samples.md) | チャットで LP の背景の模様を選ぶとき、見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |

@@ -70,6 +70,18 @@ describe('resolveAnswer', () => {
     });
   });
 
+  it('お任せで仕上げるときも、選んだ見本の値を Claude にだけ添える（pattern-choice-samples.md の R4）', () => {
+    const patterns = { ...question, options: [{ label: '青海波', value: 'pattern-waves' }] };
+    const result = resolveAnswer(
+      patterns,
+      { choices: ['pattern-waves'], text: '', finish: true },
+      config,
+    );
+    expect(result).toMatchObject({ ok: true, shown: `青海波\n${FINISH_TEXT}` });
+    expect(result).toHaveProperty('sent', expect.stringContaining('lp.pattern: waves。'));
+    expect(result).toHaveProperty('sent', expect.stringContaining(FINISH_NOTE));
+  });
+
   it('まとめた質問は、空欄をお任せの行にする。全部空欄なら質問の行は出さない（R2）', () => {
     const one = { ...blank, parts: [{ choices: [], text: '店頭' }, blank], finish: true as const };
     expect(resolveAnswer(bundle, one, config)).toMatchObject({

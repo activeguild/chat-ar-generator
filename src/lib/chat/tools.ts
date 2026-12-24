@@ -1,6 +1,7 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { sampleAmbient } from '../ar/ambientSamples';
+import { samplePattern } from '../ar/patternSamples';
 import { samplePreset } from '../ar/presetSamples';
 import { sampleShape } from '../ar/shapeSamples';
 import {
@@ -284,7 +285,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle- で始まる選択肢を出すときは multiple を false にし、look- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern- で始まる選択肢を出すときは multiple を false にし、look-・pattern- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -780,6 +781,15 @@ const showsAmbientValue = (text: string, options: QuestionOption[]) =>
 const mixesAmbients = (options: QuestionOption[], multiple: boolean) =>
   multiple && options.some((o) => sampleAmbient(o.value) !== undefined);
 
+/** 模様の見本が付く質問の文に、模様の値の前置きがあるか。同じ理由で断る（docs/specs/pattern-choice-samples.md の R2） */
+const showsPatternValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => samplePattern(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('pattern-'));
+
+/** 模様の見本を、複数選べる質問か、色の見本と一緒に出そうとしているか。敷ける模様は 1 種類で、色はボタンの色に決まる（同 R2） */
+const mixesPatterns = (options: QuestionOption[], multiple: boolean) =>
+  options.some((o) => samplePattern(o.value) !== undefined && (multiple || o.colors !== undefined));
+
 /** 見た目の見本が付く質問の文に、セットの値の前置きか色コードがあるか。同じ理由で断る（docs/specs/look-choice-samples.md の R2） */
 const showsLookValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleTheme(o.value) !== undefined) &&
@@ -825,11 +835,17 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   }
   if (!answerable({ options, allowText })) return null;
   if (
-    [showsColorCode, showsShapeValue, showsAmbientValue, showsLookValue, showsPresetValue].some(
-      (shows) => shows(text, options),
-    ) ||
+    [
+      showsColorCode,
+      showsShapeValue,
+      showsAmbientValue,
+      showsPatternValue,
+      showsLookValue,
+      showsPresetValue,
+    ].some((shows) => shows(text, options)) ||
     mixesLooks(options, multiple) ||
-    mixesAmbients(options, multiple)
+    mixesAmbients(options, multiple) ||
+    mixesPatterns(options, multiple)
   ) {
     return null;
   }

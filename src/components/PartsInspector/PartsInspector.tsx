@@ -16,6 +16,7 @@ import {
   type Tap,
 } from '../../lib/imageTracking/config';
 import { partName, setPart } from '../../lib/imageTracking/editing';
+import { imagePlaces } from '../../lib/imageTracking/placement';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import {
@@ -33,6 +34,7 @@ import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
+import { PlacePicker } from '../PlacePicker/PlacePicker';
 import { SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import { AmbientFields } from '../SceneInspector/SceneInspector';
 import styles from './PartsInspector.module.scss';
@@ -212,7 +214,8 @@ type PartProps = Omit<Props, 'selection'> & { index: number; part: ImageTracking
 
 /** 選んだ部品の項目。種類ごとの項目・置き場所・登場の仕方 */
 function PartFields(props: PartProps) {
-  const { config, index, part, errors, onChange } = props;
+  const { config, index, part, uploads, errors, onChange } = props;
+  const places = imagePlaces(config, uploads);
   const path = `parts.${index}`;
   const set = (patch: Record<string, unknown>, separate?: boolean) =>
     onChange(setPart(config, index, patch), separate);
@@ -244,6 +247,9 @@ function PartFields(props: PartProps) {
           <p className={styles.note}>画像にぴったり重ねるので、置き場所は画像に合わせます</p>
         ) : (
           <>
+            {places !== null && (
+              <PlacePicker places={places} at={part} onPick={(at) => set(at, true)} />
+            )}
             <p className={styles.note}>かざす画像の中心が原点で、画像の幅を 1 とします</p>
             {PLACEMENT.map((f) => (
               <NumberField

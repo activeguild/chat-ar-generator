@@ -53,7 +53,7 @@ const LP_ENTRANCE = {
 };
 const LP_PATTERN = {
   label: '開始画面に模様を付ける',
-  text: '開始画面の背景に、雰囲気に合う模様を付けてください。',
+  text: '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
 };
 const PHOTO = {
   label: '記念写真を撮れるようにする',

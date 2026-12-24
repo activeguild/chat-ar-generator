@@ -1,0 +1,62 @@
+@use "../../styles/variables" as *;
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.title {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
+
+.grid {
+  display: grid;
+  align-self: flex-start;
+  // 幅 768px の編集画面では右の列が狭く、44px 角のままでは入らない
+  grid-template-columns: repeat(3, minmax(0, rem($size-touch)));
+  gap: rem($spacing-xs);
+  padding: rem($spacing-xs);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-control);
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: rem($size-touch);
+  padding: 0;
+  border: 0;
+  border-radius: rem($radius-button);
+  background: $color-field;
+  cursor: pointer;
+
+  &::before {
+    width: rem($spacing-sm);
+    height: rem($spacing-sm);
+    border-radius: 50%;
+    background: $color-gray-600;
+    content: "";
+  }
+
+  &:hover {
+    background: $color-tint;
+  }
+
+  &[aria-pressed="true"] {
+    background: $color-tint;
+
+    &::before {
+      width: rem($spacing-lg);
+      height: rem($spacing-lg);
+      background: $color-primary;
+    }
+  }
+}

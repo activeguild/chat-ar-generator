@@ -158,7 +158,8 @@ export function canDuplicatePart(config: ImageTrackingConfig, index: number): bo
   return links.length <= MAX_LINKS;
 }
 
-const MAX_X = 1.5;
+/** 部品の X・Y の上限（下限は符号を変えたもの） */
+export const MAX_POSITION = 1.5;
 const MIN_SIZE = 0.05;
 const MAX_SIZE = 2;
 /** 複製した部品と元の部品の間（かざす画像の幅に対する割合） */
@@ -176,7 +177,7 @@ const takesPlace = (part: ImageTrackingPart) =>
  */
 function duplicateX(config: ImageTrackingConfig, part: ImageTrackingPart): number {
   // 編集中は、欄に範囲外の数や空（NaN）が入っていることがある。進まない幅で探し続けないように範囲で止める
-  const from = Number.isFinite(part.x) ? clamp(part.x, -MAX_X, MAX_X) : 0;
+  const from = Number.isFinite(part.x) ? clamp(part.x, -MAX_POSITION, MAX_POSITION) : 0;
   const size = Number.isFinite(part.size) ? clamp(part.size, MIN_SIZE, MAX_SIZE) : MIN_SIZE;
   const others = config.parts.filter(takesPlace);
   const isFree = (x: number) =>
@@ -188,9 +189,9 @@ function duplicateX(config: ImageTrackingConfig, part: ImageTrackingPart): numbe
     );
   const spots = [size + PART_GAP, SAME_PLACE].flatMap((step) =>
     [step, -step].flatMap((move) =>
-      Array.from({ length: Math.floor((2 * MAX_X) / step) }, (_, k) =>
+      Array.from({ length: Math.floor((2 * MAX_POSITION) / step) }, (_, k) =>
         hundredths(from + move * (k + 1)),
-      ).filter((x) => Math.abs(x) <= MAX_X),
+      ).filter((x) => Math.abs(x) <= MAX_POSITION),
     ),
   );
   // どの大きさ・場所でも、0.1 ずらした所は左右のどちらかにある
@@ -236,9 +237,10 @@ export function setPart(
 export type PartTransform = { x: number; y: number; z: number; size: number; tilt: number };
 
 const round = (value: number, step: number) => Math.round(value / step) * step;
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
 // 0.01 単位に丸めた値の、浮動小数の端数を落とす（0.07 * 100 / 100 などで 0.07000000000000001 になる）
-const hundredths = (value: number) => Number(round(value, 0.01).toFixed(2));
+export const hundredths = (value: number) => Number(round(value, 0.01).toFixed(2));
 
 /** 3D ビューで動かした置き場所を、設定の範囲で止めて丸める（位置と大きさは 0.01、傾きは 1 度。決定 55） */
 export function transformPart(
@@ -247,8 +249,8 @@ export function transformPart(
   t: PartTransform,
 ): ImageTrackingConfig {
   return setPart(config, index, {
-    x: hundredths(clamp(t.x, -1.5, 1.5)),
-    y: hundredths(clamp(t.y, -1.5, 1.5)),
+    x: hundredths(clamp(t.x, -MAX_POSITION, MAX_POSITION)),
+    y: hundredths(clamp(t.y, -MAX_POSITION, MAX_POSITION)),
     z: hundredths(clamp(t.z, 0, 1)),
     size: hundredths(clamp(t.size, 0.05, 2)),
     tilt: Math.round(clamp(t.tilt, 0, 90)),

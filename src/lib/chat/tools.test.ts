@@ -302,6 +302,22 @@ describe('TOOLS', () => {
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
 
+  it('LP の背景の模様を選ぶときは、pattern- を付けた値の選択肢で候補を出させる（pattern-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('模様の見本の画像が付き'));
+    expect(line).toContain('360 度・画像トラッキングのどちらでも');
+    expect(line).toContain('体験に合うものを 2〜4 個、いまの模様を除いて');
+    expect(line).toContain('questions は使わず、multiple は false・allowText は true');
+    expect(line).toContain('value を pattern- に lp.pattern の値をつなげたもの');
+    expect(line).toContain('pattern- の値は書かない');
+    expect(line).toContain('colors は付けない');
+    expect(line).toContain('ボタンの色で、見本よりうすく敷かれることを質問の文で伝える');
+    expect(line).toContain('模様を選ぶ質問以外では、value を pattern- で始めない');
+    expect(line).toContain(
+      'ただし、いまの LP の背景が画像かぼかしなら模様は出ないので、背景を替えることを頼まれても同意されてもいなければ、書き出す前にも選択肢を出す前にも、単色かグラデーションの背景に替えてよいかを聞く。同意の無いまま残りを任されたら、背景も模様も変えない',
+    );
+    expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
+  });
+
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
     const all = SYSTEM_PROMPT + JSON.stringify(TOOLS);
     for (const word of [
@@ -1351,7 +1367,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle- で始まる選択肢を出すときは multiple を false にし、look- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern- で始まる選択肢を出すときは multiple を false にし、look-・pattern- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1833,6 +1849,36 @@ describe('parseQuestion', () => {
     expect(ask('どれですか', 'particle-snow', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('欲しい機能は', '雪', 'snow', true)).toMatchObject({ multiple: true });
     expect(ask('どれですか', '霧', 'particle-fog', true)).toMatchObject({ multiple: true });
+  });
+
+  it('模様の見本が付く質問は、文や選択肢に模様の値がある・複数選べる・色が付いているなら受け付けない（pattern-choice-samples.md の R2）', () => {
+    const ask = (text: string, label: string, value = 'pattern-waves', multiple = false) =>
+      parseQuestion('q', { text, options: [{ label, value }], multiple, allowText: true });
+    expect(ask('どの模様にしますか', '青海波')).toMatchObject({ options: [{ label: '青海波' }] });
+    expect(ask('どの模様にしますか', '青海波（pattern-waves）')).toBeNull();
+    expect(ask('pattern-waves でよいですか', '青海波')).toBeNull();
+    expect(ask('どの模様にしますか', '青海波', 'pattern-waves', true)).toBeNull();
+    const colored = { label: '青海波', value: 'pattern-waves', colors: ['#1D4F8C'] };
+    expect(
+      parseQuestion('q', {
+        text: 'どの模様にしますか',
+        options: [colored],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    const none = { label: 'おまかせ（pattern-none）', value: 'any' };
+    expect(
+      parseQuestion('q', {
+        text: 'どの模様にしますか',
+        options: [{ label: '青海波', value: 'pattern-waves' }, none],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    // 模様の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', 'pattern-waves', 'any')).toMatchObject({ text: 'どれですか' });
+    expect(ask('どれですか', 'なし', 'pattern-none', true)).toMatchObject({ multiple: true });
   });
 
   it('見た目の見本が付く質問は、文や選択肢にセットの値か色コードがあれば受け付けない（look-choice-samples.md の R2）', () => {
