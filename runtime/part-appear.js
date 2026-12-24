@@ -78,52 +78,49 @@ export function appearPose(appear, seconds, place) {
 }
 
 const TURN = Math.PI * 2;
-/** 出た後の動きの幅（部品の大きさに対する割合・角度・倍率）と、1 回の秒数 */
-const FLOAT = { rise: 0.12, seconds: 3.6 };
-const BOUNCE = { rise: 0.15, seconds: 0.9 };
-const SWAY = { angle: (8 * Math.PI) / 180, seconds: 2.4 };
-const PULSE = { grow: 0.1, seconds: 1.8 };
-
-/** 0 から始まり、なめらかに 1 まで上がって戻る */
-const swell = (turns) => (1 - Math.cos(turns * TURN)) / 2;
-
-const PERIODS = {
-  float: FLOAT.seconds,
-  bounce: BOUNCE.seconds,
-  sway: SWAY.seconds,
-  pulse: PULSE.seconds,
-};
+/** 出た後の動きの幅（部品の大きさに対する割合・角度・倍率） */
+const FLOAT_RISE = 0.12;
+const BOUNCE_RISE = 0.15;
+const SWAY_ANGLE = (8 * Math.PI) / 180;
+const PULSE_GROW = 0.1;
+/** 出た後の動きの、1 回の秒数 */
+const MOTION_SECONDS = { float: 3.6, bounce: 0.9, sway: 2.4, pulse: 1.8 };
+/** 止まった姿から、いっぱいの幅で動くまでの秒数 */
+const EASE_IN_SECONDS = 0.6;
+/** 黄金比の端数。番号に掛けると、隣どうしも離れた番号どうしも重ならない */
+const GOLDEN = 0.618;
 
 /**
- * 並んだ部品の動きがそろわないよう、index 番目の部品の始まりを遅らせる秒数。
- * 1 回の長さに対する割合でずらす（秒でずらすと、1 回の長さに近いずれで、ぴったり重なって見える）。
- * 0.618（黄金比）の倍数の端数は、隣どうしも離れた番号どうしも重ならない
- */
-export const motionDelay = (motion, index) => ((index * 0.618) % 1) * (PERIODS[motion] ?? 0);
-
-/**
- * 登場し終えてから seconds 秒の、出た後の動きの姿。止まった姿から始まる。angle は起きている角度（立体は直角）、size は部品の幅。
+ * 登場し終えてから since 秒の、出た後の動きの姿。止まった姿から、だんだん幅を広げて動き出す。
+ * 何回目のどこかは、全部の部品で共通の時計 clock（秒）と、同じ動きの部品の中での番号 order で決める。
+ * 部品ごとの始まりから数えると、待ち時間や登場の長さの違いで、ずらした分が打ち消されて動きがそろう。
+ * angle は起きている角度（立体は直角）、size は部品の幅、sink は止まった姿で画像の面より下にある深さ（立体だけ。球やハートは下が沈んでいる）。
  * scale 大きさの倍率 / roll 部品の正面の軸まわりの傾き / y・z 置いた所からのずれ。
- * どれも置いた所を中心に動かす（立てた部品では下の端なので、画像に沈まない）。
- * sink は、止まった姿で画像の面より下にある深さ（立体だけ。球やハートは下が沈んでいる）
+ * どれも置いた所を中心に動かす（立てた部品では下の端なので、画像に沈まない）
  */
-export function motionPose(motion, seconds, { angle, size, sink = 0 }) {
+export function motionPose(motion, { since, clock, order }, { angle, size, sink = 0 }) {
   const pose = { scale: 1, roll: 0, y: 0, z: 0 };
-  if (seconds <= 0) return pose;
-  let rise = 0;
-  if (motion === 'float') rise = FLOAT.rise * size * swell(seconds / FLOAT.seconds);
-  if (motion === 'bounce') {
-    const hop = (seconds / BOUNCE.seconds) % 1;
-    rise = BOUNCE.rise * size * 4 * hop * (1 - hop);
-  }
+  const seconds = MOTION_SECONDS[motion];
+  if (seconds === undefined || since <= 0) return pose;
+  const p = Math.min(1, since / EASE_IN_SECONDS);
+  const strength = p * p * (3 - 2 * p);
+  const turn = (clock / seconds + order * GOLDEN) % 1;
+  /** 0 からなめらかに 1 まで上がって戻る */
+  const swell = (strength * (1 - Math.cos(turn * TURN))) / 2;
   if (motion === 'sway') {
-    pose.roll = SWAY.angle * Math.sin((seconds / SWAY.seconds) * TURN);
+    pose.roll = SWAY_ANGLE * strength * Math.sin(turn * TURN);
     // 傾いて下がる側の角が、画像に沈む分だけ手前に出す
-    return { ...pose, z: (size / 2) * Math.abs(Math.sin(pose.roll)) * Math.sin(angle) };
+    pose.z = (size / 2) * Math.abs(Math.sin(pose.roll)) * Math.sin(angle);
+    return pose;
   }
   if (motion === 'pulse') {
-    pose.scale = 1 + PULSE.grow * swell(seconds / PULSE.seconds);
-    return { ...pose, z: sink * (pose.scale - 1) };
+    pose.scale = 1 + PULSE_GROW * swell;
+    pose.z = sink * (pose.scale - 1);
+    return pose;
   }
-  return { ...pose, y: rise * Math.cos(angle), z: rise * Math.sin(angle) };
+  const rise =
+    motion === 'float' ? FLOAT_RISE * swell : BOUNCE_RISE * strength * 4 * turn * (1 - turn);
+  pose.y = rise * size * Math.cos(angle);
+  pose.z = rise * size * Math.sin(angle);
+  return pose;
 }

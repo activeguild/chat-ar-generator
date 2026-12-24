@@ -12,7 +12,7 @@ import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, motionDelay, motionPose } from './part-appear.js';
+import { appearPose, appearSeconds, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -323,6 +323,8 @@ export function startImageTracking(THREE, config) {
       appearAt: 0,
       update: null,
       materials: [],
+      // 同じ動きの部品の中での番号（動きをずらすため）
+      motionOrder: parts.filter((other) => other.spec.motion === spec.motion).length,
     };
     // 動画が終わるまで出さない部品は、見つけても動画の ended まで隠しておく
     part.waiting = spec.afterVideo === true && !still;
@@ -1094,7 +1096,7 @@ void main() {
     // 粒の動きは 1 フレームの進みを小さく抑える（タブを戻した直後などに粒が飛ばないように）
     clock += elapsed;
     const dt = Math.min(MAX_STEP, elapsed);
-    for (const [index, part] of parts.entries()) {
+    for (const part of parts) {
       if (!part.shown) {
         if (!found || part.dueAt === null || clock < part.dueAt) continue;
         showPart(part, clock);
@@ -1129,10 +1131,14 @@ void main() {
       // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
       if (part.settled && motion && !reduceMotion && !still) {
         const angle = solid ? Math.PI / 2 : tilt.rotation.x;
-        const since = shownFor - appearSeconds(appear) - motionDelay(motion, index);
+        const since = shownFor - appearSeconds(appear);
         const size = body.scale.x;
         const sink = solid ? Math.max(0, -(tilt.position.z + solid.low * size)) : 0;
-        const moved = motionPose(motion, since, { angle, size, sink });
+        const moved = motionPose(
+          motion,
+          { since, clock, order: part.motionOrder },
+          { angle, size, sink },
+        );
         entrance.scale.setScalar(moved.scale);
         entrance.quaternion.setFromAxisAngle(
           motionAxis.set(0, -Math.sin(angle), Math.cos(angle)),
