@@ -123,7 +123,7 @@ describe('nextRequests（360 度）', () => {
     ]);
     expect(nextRequests({ ...full, ui: { ...full.ui, photoFrame: 'none' } })[0]).toEqual({
       label: '写真に飾り枠を付ける',
-      text: '撮った写真に、雰囲気に合う飾り枠を付けてください。',
+      text: '撮った写真に飾り枠を付けたいです。雰囲気に合うものを提案してください。',
     });
   });
 
