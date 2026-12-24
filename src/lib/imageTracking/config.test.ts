@@ -167,7 +167,7 @@ describe('parseImageTrackingConfig', () => {
   it('3D の形の部品で定義の無い形は、直し方の分かる誤りで断る', () => {
     expect(errorsOf({ ...withParts([shape]), parts: [{ ...shape, shape: 'moon' }] })).toEqual([
       expect.stringMatching(
-        /^parts\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree.*daruma.*cake/,
+        /^parts\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree.*daruma.*cake.*treasureChest.*snowman.*trophy.*house/,
       ),
     ]);
   });

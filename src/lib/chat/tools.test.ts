@@ -432,10 +432,15 @@ describe('TOOLS', () => {
       expect(guide).toContain(
         'color は屋根と扉の色で、赤（#C0392B）・紺（#1F3A6B）・緑（#2F7D4F）が合',
       );
-      expect(guide).toContain('壁の色は屋根の色に合わせてクリーム色か茶色に自動で決まり');
+      expect(guide).toContain(
+        '壁の色は屋根の色に合わせてクリーム色か茶色に自動で決まり、窓の色も選べない。扉は開かない',
+      );
       expect(guide).toContain('実際の建物の形や間取りには変えられない');
       expect(guide).toContain('新しく置く家は spin を false に');
     }
+    expect(ar360).toContain('地域や暮らしの紹介');
+    expect(ar360).toContain('揺れ方は揺れない（still）にすると、建っているように見える');
+    expect(imageTracking).toContain('地域の地図');
     expect(ar360).toContain('新しく置く家には rotation を書かない（x・z を変えると傾く）');
     expect(imageTracking).toContain(
       '底を画像の面に着けていつも立ち（tilt でも変わらない）、扉のある面は画像の下の辺の側を向く',
