@@ -35,15 +35,17 @@ const scans = (...list: JpegScan[]) => progressiveJpeg(16, 16, [DC_SCAN, ...list
 const NOISE = Buffer.from('ffdaffc0'.repeat(200), 'hex');
 
 describe('limitJpeg', () => {
-  it('係数をたどる量は、合計 1500 まで通し、超えたら例外にする', () => {
-    // 1（明るさ）+ 63 × 23 + 50 = 1500
-    const many = Array<JpegScan>(23).fill(REFINE_SCAN);
+  it('読む手間は、合計 1500 まで通し、超えたら例外にする', () => {
+    // 明るさ 11、63 個の係数は 73。11 + 73 × 20 + (10 + 19) = 1500
+    const many = Array<JpegScan>(20).fill(REFINE_SCAN);
     const last = (end: number) => scans(...many, { ...REFINE_SCAN, end });
-    expect(() => limitJpeg(last(50))).not.toThrow();
-    expect(() => limitJpeg(last(51))).toThrow('JPEG の走査が多すぎます');
-    // 明るさだけの軽い走査も、1 回ごとに数える
-    expect(() => limitJpeg(scans(...Array(1499).fill(DC_SCAN)))).not.toThrow();
-    expect(() => limitJpeg(scans(...Array(1500).fill(DC_SCAN)))).toThrow('JPEG の走査が多すぎます');
+    expect(() => limitJpeg(last(19))).not.toThrow();
+    expect(() => limitJpeg(last(20))).toThrow('JPEG の走査が多すぎます');
+    // 明るさだけ・係数 1 個だけの走査も、全部のマスを回る手間を数える（11 × 136 = 1496）
+    for (const light of [DC_SCAN, { ...REFINE_SCAN, end: 1 }]) {
+      expect(() => limitJpeg(scans(...Array(135).fill(light)))).not.toThrow();
+      expect(() => limitJpeg(scans(...Array(136).fill(light)))).toThrow('JPEG の走査が多すぎます');
+    }
   });
 
   it.each<[string, JpegScan]>([
@@ -70,6 +72,7 @@ describe('limitJpeg', () => {
     ['高さが 0', jpegFrame(16, 0)],
     ['成分が 5 個', jpegFrame(16, 16, 5)],
     ['短すぎる', jpegSegment(0xc2, [8, 0, 16])],
+    ['長さが成分の数と合わない', jpegSegment(0xc2, [8, 0, 16, 0, 16, 1, 1, 0x11])],
   ])('画像の形が正しくないものは例外にする: %s', (_, frame) => {
     expect(() => limitJpeg(progressiveJpeg(16, 16, [DC_SCAN], frame))).toThrow(BAD_FRAME);
   });
@@ -92,7 +95,10 @@ describe('limitJpeg', () => {
 
   it('途中の区切り（RST）と、マーカーの前の埋め草（0xFF）があっても読む', () => {
     const data = photo();
-    expect(limitJpeg(insert(data, Buffer.from([0xff, 0xff]))).equals(limitJpeg(data))).toBe(true);
+    const fill = Buffer.from([0xff, 0xff, 0xff]);
+    expect(limitJpeg(insert(data, fill)).equals(limitJpeg(data))).toBe(true);
+    const last = Buffer.concat([data.subarray(0, -2), fill, data.subarray(-2)]);
+    expect(limitJpeg(last).equals(limitJpeg(data))).toBe(true);
     // 4 マスを、2 マスごとに区切る
     const frame = Buffer.concat([jpegFrame(16, 16), jpegSegment(0xdd, [0, 2])]);
     const plain = progressiveJpeg(16, 16, [DC_SCAN], frame);
@@ -123,7 +129,19 @@ describe('limitJpeg', () => {
 
   it('走査の頭が途中で切れているものは例外にする', () => {
     const data = progressiveJpeg(16, 16, []);
-    const short = Buffer.concat([data.subarray(0, -2), jpegSegment(0xda, []), data.subarray(-2)]);
-    expect(() => limitJpeg(short)).toThrow(BAD_SCAN);
+    const header = [1, 1, 0, 1, 63, 0x10];
+    const withScan = (scan: Buffer) =>
+      limitJpeg(Buffer.concat([data.subarray(0, -2), scan, data.subarray(-2)]));
+    expect(() => withScan(jpegSegment(0xda, header))).not.toThrow();
+    for (let length = 0; length < header.length; length++) {
+      // jpeg-js は、次の区切りのバイトを頭の続きとして読む
+      const next = jpegSegment(0xdb, header.slice(length));
+      const cut = jpegSegment(0xda, header.slice(0, length));
+      expect(() => withScan(Buffer.concat([cut, next]))).toThrow(BAD_SCAN);
+    }
+    // 長さの欄だけが正しく、頭の途中でファイルが終わる
+    const cut = jpegSegment(0xda, [1, 1, 0]);
+    cut.writeUInt16BE(8, 2);
+    expect(() => limitJpeg(Buffer.concat([data.subarray(0, -2), cut]))).toThrow(CUT);
   });
 });

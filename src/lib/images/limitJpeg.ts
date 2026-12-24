@@ -1,8 +1,10 @@
 /**
- * 係数をたどる量（走査ごとの「成分の数 × 係数の数」の合計）の上限。読むのにかかる時間は
- * 「画素の数 × この量」で決まる。ふつうのプログレッシブの JPEG は 450 前後、CMYK でも 800 前後
+ * 読む手間（走査ごとの「成分の数 × (全部のマスを回る手間 + たどる係数の数)」の合計）の上限。
+ * 読むのにかかる時間は「画素の数 × この量」で決まる。ふつうのプログレッシブの JPEG は 600 前後、CMYK でも 1000 前後
  */
 const MAX_WORK = 1500;
+/** 全部のマスを 1 回まわる手間が、係数いくつ分か（jpeg-js で測った時間から） */
+const PASS_WORK = 10;
 const MAX_COMPONENTS = 4;
 const LAST_COEFFICIENT = 63;
 
@@ -36,13 +38,12 @@ function scanEnd(data: Buffer, from: number): number {
 function segments(data: Buffer): Segment[] {
   const found: Segment[] = [];
   let at = 2;
-  while (at + 4 <= data.length && data[at] === 0xff && data[at + 1] !== EOI) {
-    const marker = data[at + 1] as number;
+  for (;;) {
     // マーカーの前の 0xFF は埋め草として何個でも入れてよい
-    if (marker === 0xff) {
-      at += 1;
-      continue;
-    }
+    while (data[at] === 0xff && data[at + 1] === 0xff) at += 1;
+    if (data[at] === 0xff && data[at + 1] === EOI) return found;
+    if (data[at] !== 0xff || at + 4 > data.length) throw new Error('JPEG が途中で終わっています');
+    const marker = data[at + 1] as number;
     const next = at + 2 + data.readUInt16BE(at + 2);
     const end = marker === SOS ? scanEnd(data, next) : next;
     // APP14（Adobe）が無いと、jpeg-js は CMYK の画像を読めない
@@ -53,27 +54,27 @@ function segments(data: Buffer): Segment[] {
     }
     at = end;
   }
-  if (data[at] !== 0xff || data[at + 1] !== EOI) throw new Error('JPEG が途中で終わっています');
-  return found;
 }
 
-/** 走査 1 回で、1 マスあたりにたどる係数の数。規格に合わない走査は例外にする */
+/** 走査 1 回の、1 マスあたりの手間。規格に合わない走査は例外にする */
 function scanWork(scan: Buffer, progressive: boolean): number {
   // FF DA・長さ 2・成分の数 1・成分ごとに 2（番号と表）・始まりの係数 1・終わりの係数 1
+  // jpeg-js は長さの欄を見ずに読む。長さが合わないと、ここで見たのと違う値で読まれる
   const count = scan[4] ?? 0;
   const ids = new Set(Array.from({ length: count }, (_, i) => scan[5 + i * 2]));
-  const start = scan[5 + count * 2] ?? 0;
-  const end = scan[6 + count * 2] ?? 0;
+  const start = scan[5 + count * 2] as number;
+  const end = scan[6 + count * 2] as number;
   const wrong =
     count === 0 ||
     count > MAX_COMPONENTS ||
+    scan.readUInt16BE(2) !== 6 + count * 2 ||
     ids.size !== count ||
     start > end ||
     end > LAST_COEFFICIENT ||
     (progressive && start > 0 && count > 1);
   if (wrong) throw new Error('JPEG の走査の形が正しくありません');
-  if (!progressive) return count * (LAST_COEFFICIENT + 1);
-  return start === 0 ? count : end - start + 1;
+  if (!progressive) return count * (PASS_WORK + LAST_COEFFICIENT + 1);
+  return start === 0 ? count * (PASS_WORK + 1) : PASS_WORK + end - start + 1;
 }
 
 /**
@@ -91,7 +92,8 @@ export function limitJpeg(data: Buffer): Buffer {
     frame.bytes.length < 10 ||
     frame.bytes.readUInt16BE(5) === 0 ||
     frame.bytes.readUInt16BE(7) === 0 ||
-    (frame.bytes[9] as number) > MAX_COMPONENTS
+    (frame.bytes[9] as number) > MAX_COMPONENTS ||
+    frame.bytes.length !== 10 + (frame.bytes[9] as number) * 3
   ) {
     throw new Error('JPEG の画像の形が正しくありません');
   }
