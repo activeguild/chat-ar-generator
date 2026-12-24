@@ -5,7 +5,8 @@ export const square = (text: string, size: number) => [...text].length * size;
 
 type Call =
   | { kind: 'rect'; fill: string; box: number[] }
-  | { kind: 'text'; fill: string; font: string; text: string; x: number; y: number };
+  | { kind: 'text'; fill: string; font: string; text: string; x: number; y: number }
+  | { kind: 'image'; image: unknown; from: number[]; to: number[] };
 
 /** 描いた物を記録するキャンバス。文字の幅は square と同じ */
 export function stubCanvas(png = 'data:image/png;base64,AA') {
@@ -18,6 +19,8 @@ export function stubCanvas(png = 'data:image/png;base64,AA') {
     fillRect: (...box: number[]) => calls.push({ kind: 'rect', fill: g.fillStyle, box }),
     fillText: (text: string, x: number, y: number) =>
       calls.push({ kind: 'text', fill: g.fillStyle, font: g.font, text, x, y }),
+    drawImage: (image: unknown, ...box: number[]) =>
+      calls.push({ kind: 'image', image, from: box.slice(0, 4), to: box.slice(4) }),
     measureText: (text: string) => ({ width: square(text, fontSize(g.font)) }),
   };
   const getContext = vi
@@ -26,7 +29,8 @@ export function stubCanvas(png = 'data:image/png;base64,AA') {
   const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(png);
   const texts = () => calls.filter((c) => c.kind === 'text');
   const rects = () => calls.filter((c) => c.kind === 'rect');
-  return { g, getContext, toDataURL, texts, rects };
+  const images = () => calls.filter((c) => c.kind === 'image');
+  return { g, getContext, toDataURL, texts, rects, images };
 }
 
 export const fontSize = (font: string) => Number(/(\d+)px/.exec(font)?.[1]);
