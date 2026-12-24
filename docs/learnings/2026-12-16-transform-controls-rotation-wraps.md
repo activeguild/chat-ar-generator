@@ -16,4 +16,4 @@
 
 ## 昇格先
 
-不要: TransformControls と登場の動きを組み合わせる 1 か所だけの事情で、機械的に検査できない
+済: `.claude/rules/testing.md`
