@@ -16,6 +16,7 @@ export function countdownParts(seconds) {
  */
 export function startLpCountdown() {
   for (const part of document.querySelectorAll('.lp-countdown')) {
+    part.dataset.ready = '';
     const at = Date.parse(part.dataset.at);
     // 編集画面で日時を消した途中。枠だけを出しておく
     if (Number.isNaN(at)) continue;

@@ -307,7 +307,7 @@ describe('setConfig（LP のカウントダウン。lp-countdown.md の R7）', 
     expect(first.text).toContain('いま（2026年12月25日 01:00）');
     expect(first.text).toContain('あと 6 日');
     const again = await setConfig(record, SET_AR_CONFIG, config, async () => {});
-    expect(again).toEqual({ ok: true, text: expect.not.stringContaining('カウントダウンの日時') });
+    expect(again).toEqual({ ok: true, text: expect.not.stringContaining('カウントダウン「') });
   });
 
   it('画像トラッキングでも、過ぎた日時は書き出したうえで伝える', async () => {

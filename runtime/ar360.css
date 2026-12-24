@@ -857,6 +857,10 @@ body.pano video {
   margin: 0 0 0.9em;
   color: var(--lp-text);
 }
+/* 過ぎてから開いたとき、読み込みの間に「開催まで」を見せない（残りか過ぎた後の文かは、動き出すまで決まらない） */
+.lp-countdown:not([data-ready]) {
+  visibility: hidden;
+}
 .intro #go + .lp-countdown {
   margin-top: 0.9em;
 }

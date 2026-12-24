@@ -1424,7 +1424,7 @@ describe('runTurn', () => {
       {
         type: 'tool_result',
         tool_use_id: 'toolu_1',
-        content: expect.stringContaining('カウントダウンの日時は 2026年12月31日 18:00'),
+        content: expect.stringContaining('カウントダウン「開催まで」の日時は 2026年12月31日 18:00'),
       },
       {
         type: 'tool_result',

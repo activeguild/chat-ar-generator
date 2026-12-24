@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { countdownParts, startLpCountdown } from '../../../runtime/lp-countdown.js';
-import { parseAr360Config } from '../ar360/config';
+import { type LpBlock, parseAr360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
 import { renderAr360Page } from '../ar360/page';
 
@@ -8,15 +8,18 @@ const AT = Date.parse('2026-12-31T18:00:00+09:00');
 const SECOND = 1000;
 const DAY = 86_400 * SECOND;
 
-function show(at = '2026-12-31T18:00') {
+function show(at = '2026-12-31T18:00', { label = '開催まで', extra = [] as LpBlock[] } = {}) {
   const base = exampleConfig('aquarium');
   const blocks = [
-    { type: 'countdown', label: '開催まで', at, done: '<b>開催中です！</b>' } as const,
+    { type: 'countdown', label, at, done: '<b>開催中です！</b>' } as const,
+    ...extra,
     { type: 'button', text: '始める' } as const,
   ];
   const html = renderAr360Page({ ...base, lp: { ...base.lp, blocks } });
   const intro = new DOMParser().parseFromString(html, 'text/html').querySelector('.intro');
   document.body.replaceChildren(intro as Element);
+  // 動き出すまでは CSS で隠す目印が無い
+  expect(part().dataset.ready).toBeUndefined();
   startLpCountdown();
 }
 const part = () => document.querySelector('.lp-countdown') as HTMLElement;
@@ -74,6 +77,26 @@ describe('LP のカウントダウン（lp-countdown.md）', () => {
     show('');
     expect(part().textContent).toBe('開催まで-日-時間-分-秒');
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('置いた順に出し、見出しも文字のまま出す（R1・R4）', () => {
+    vi.setSystemTime(AT - DAY);
+    show(undefined, { label: '<b>開催</b>' });
+    expect(part().querySelector('p')?.textContent).toBe('<b>開催</b>');
+    expect(part().nextElementSibling?.id).toBe('go');
+    expect(part().dataset.ready).toBe('');
+  });
+
+  it('2 つ置いたら、それぞれの日時で替わる', () => {
+    vi.setSystemTime(AT - SECOND);
+    show(undefined, {
+      extra: [{ type: 'countdown', label: '終了まで', at: '2026-12-31T18:01', done: '終了' }],
+    });
+    vi.advanceTimersByTime(2 * SECOND);
+    expect([...document.querySelectorAll('.lp-countdown')].map((el) => el.textContent)).toEqual([
+      '<b>開催中です！</b>',
+      '終了まで0日00時間00分59秒',
+    ]);
   });
 
   it('日が 4 桁でも、そのまま出す', () => {

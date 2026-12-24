@@ -22,24 +22,25 @@ function wording(at: string): string {
   return `${year}年${month}月${day}日 ${time}`;
 }
 
-const datesOf = (lp: Lp | null) =>
-  (lp?.blocks ?? []).flatMap((block) => (block.type === 'countdown' ? [block.at] : []));
+const countdownsOf = (lp: Lp | null) =>
+  (lp?.blocks ?? []).filter((block) => block.type === 'countdown');
 
 /**
- * カウントダウンの日時を新しく決めた・変えた書き出しで、Claude に返す文（変えていなければ空文字。
+ * カウントダウンの日時・見出しを新しく決めた・変えた書き出しで、Claude に返す文（変えていなければ空文字。
  * docs/specs/lp-countdown.md の R7）。Claude は今日の日付を知らず、年を間違えても気づけない
  */
 export function countdownNotice(previous: Lp | null, next: Lp, now: number): string {
-  const known = new Set(datesOf(previous));
-  return [...new Set(datesOf(next))]
-    .filter((at) => !known.has(at))
-    .map((at) => {
+  // 日時だけで比べると、2 つの日時を入れ替えたときに気づけない
+  const known = countdownsOf(previous);
+  return countdownsOf(next)
+    .filter(({ label, at }) => !known.some((old) => old.label === label && old.at === at))
+    .map(({ label, at }) => {
       const left = momentOf(at) - now;
       const state =
         left <= 0
           ? 'もう過ぎています。LP には残りが出ず、過ぎた後の文（done）だけが出ます'
           : `あと ${Math.floor(left / DAY_MS)} 日と ${Math.floor((left % DAY_MS) / HOUR_MS)} 時間です`;
-      return `カウントダウンの日時は ${wording(at)}（日本時間）で、いま（${wording(atOf(now))}）から見ると、${state}。年・日付・時刻がユーザーの話と合っているかを確かめ、違っていれば直してもう一度書き出してください。`;
+      return `カウントダウン「${label}」の日時は ${wording(at)}（日本時間）で、いま（${wording(atOf(now))}）から見ると、${state}。年・日付・時刻がユーザーの話と合っているかを確かめ、違っていれば直してもう一度書き出してください。`;
     })
     .join('');
 }
