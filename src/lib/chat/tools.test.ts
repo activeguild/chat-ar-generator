@@ -318,6 +318,25 @@ describe('TOOLS', () => {
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
 
+  it('写真の枠を選ぶときは、frame- を付けた値の選択肢で候補を出させる（photo-frame-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('枠の見本の画像が付き'));
+    expect(line).toContain('360 度の AR で');
+    expect(line).toContain('体験に合うものを 2〜4 個、いまの枠を除いて');
+    expect(line).toContain('questions は使わず、multiple は false・allowText は true');
+    expect(line).toContain('value を frame- に ui.photoFrame の値をつなげたもの');
+    expect(line).toContain('frame- の値は書かない');
+    expect(line).toContain('colors は付けない');
+    expect(line).toContain('枠は、書き出したページで撮った写真に付くことを質問の文で伝える');
+    expect(line).toContain(
+      '撮影ボタンがまだ無ければ、撮影ボタンも付けることを同じ質問の文で伝え、選ばれたら ui.photo も一緒に書き出す',
+    );
+    expect(line).toContain('枠を選ぶ質問以外では、value を frame- で始めない');
+    expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
+    expect(line).toContain(
+      '画像トラッキングには撮影ボタンが無いので、枠の質問は出さず、付けられないことを伝える',
+    );
+  });
+
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
     const all = SYSTEM_PROMPT + JSON.stringify(TOOLS);
     for (const word of [
@@ -1384,7 +1403,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern- で始まる選択肢を出すときは multiple を false にし、look-・pattern- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1896,6 +1915,36 @@ describe('parseQuestion', () => {
     // 模様の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', 'pattern-waves', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('どれですか', 'なし', 'pattern-none', true)).toMatchObject({ multiple: true });
+  });
+
+  it('枠の見本が付く質問は、文や選択肢に枠の値がある・複数選べる・色が付いているなら受け付けない（photo-frame-choice-samples.md の R2）', () => {
+    const ask = (text: string, label: string, value = 'frame-sakura', multiple = false) =>
+      parseQuestion('q', { text, options: [{ label, value }], multiple, allowText: true });
+    expect(ask('どの枠にしますか', '桜のふち')).toMatchObject({ options: [{ label: '桜のふち' }] });
+    expect(ask('どの枠にしますか', '桜のふち（frame-sakura）')).toBeNull();
+    expect(ask('frame-sakura でよいですか', '桜のふち')).toBeNull();
+    expect(ask('どの枠にしますか', '桜のふち', 'frame-sakura', true)).toBeNull();
+    const colored = { label: '桜のふち', value: 'frame-sakura', colors: ['#1D4F8C'] };
+    expect(
+      parseQuestion('q', {
+        text: 'どの枠にしますか',
+        options: [colored],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    const none = { label: 'おまかせ（frame-none）', value: 'any' };
+    expect(
+      parseQuestion('q', {
+        text: 'どの枠にしますか',
+        options: [{ label: '桜のふち', value: 'frame-sakura' }, none],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    // 枠の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', 'frame-sakura', 'any')).toMatchObject({ text: 'どれですか' });
+    expect(ask('どれですか', 'なし', 'frame-none', true)).toMatchObject({ multiple: true });
   });
 
   it('見た目の見本が付く質問は、文や選択肢にセットの値か色コードがあれば受け付けない（look-choice-samples.md の R2）', () => {

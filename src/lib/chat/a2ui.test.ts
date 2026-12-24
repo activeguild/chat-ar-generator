@@ -268,6 +268,56 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('写真の枠を選ぶ質問（photo-frame-choice-samples.md）', () => {
+    const sakura = { label: '桜のふち：お花見の記念に', value: 'frame-sakura' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('枠の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [sakura, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [{ ...sakura, image: '/photo-frames/sakura.jpg' }, any],
+      });
+    });
+
+    it('同じ名前の模様・周囲の演出（星）と、画像を取り違えない', () => {
+      const options = ['frame-stars', 'pattern-stars', 'particle-stars'].map((value) => ({
+        label: '星',
+        value,
+      }));
+      const text = JSON.stringify(buildQuestionMessages({ ...question, options }));
+      expect(text).toContain('"value":"frame-stars","image":"/photo-frames/stars.jpg"');
+      expect(text).toContain('"value":"pattern-stars","image":"/patterns/stars.jpg"');
+      expect(text).toContain('"value":"particle-stars","image":"/ambients/stars.jpg"');
+    });
+
+    it('前置きの無い値・無い枠の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '枠',
+        text: 'どれ',
+        options: [sakura],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...sakura, value: 'sakura' }] },
+        { ...question, options: [any, { label: 'なし', value: 'frame-none' }] },
+        { ...question, options: [{ label: 'ハート', value: 'frame-heart' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('/photo-frames/');
+      }
+    });
+  });
+
   describe('形を選ぶ質問（shape-choice-samples.md）', () => {
     const star = { label: '星：きらきら', value: 'shape-star' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -593,6 +643,13 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の LP の背景の模様の lp.pattern: waves。ユーザーはこの模様の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色と濃さは例で、本物はボタンの色でもっとうすく敷かれるので、この絵に合わせて LP の色を変えない。lp.pattern の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['waves', 'pattern-camouflage', 'pattern-none', 'any'])).toBe('');
+  });
+
+  it('選んだ見本の枠の値を、Claude にだけ伝える文にする（photo-frame-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['frame-sakura', 'any'])).toBe(
+      '\n（選んだ見本の写真の枠の ui.photoFrame: sakura。ユーザーはこの枠の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の写真は例なので、この絵に合わせて景色や置く物を変えない。color のふちは、見本の青ではなく LP の開始ボタンの色になるので、この絵に合わせて LP の色も変えない。撮影ボタンが無ければ、一緒に付けて書き出す。ui.photoFrame の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['sakura', 'frame-heart', 'frame-none', 'any'])).toBe('');
   });
 
   it('演出の値と色の両方があれば、どちらも伝える', () => {
