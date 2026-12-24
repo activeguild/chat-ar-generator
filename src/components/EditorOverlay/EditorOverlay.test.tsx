@@ -1694,7 +1694,10 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       pick(0);
       pressInFrame(DELETE);
       post({ type: 'select', index: 1, revision: 0 });
-      expect(objectNames()).toEqual(['1. い *', '2. う']);
+      // 押した物ではない物が選ばれたままだと、続けて押したキーで消える
+      expect(objectNames()).toEqual(['1. い', '2. う']);
+      pressInFrame(DELETE);
+      expect(objectNames()).toEqual(['1. い', '2. う']);
       post({ type: 'select', index: 1, revision: 1 });
       expect(objectNames()).toEqual(['1. い', '2. う *']);
     });

@@ -280,9 +280,13 @@ export function EditorOverlay({
     const onEarlyMessage = (event: MessageEvent) => {
       const { type, revision: seen } = event.data ?? {};
       const { revision, renumbered } = latest.current;
-      // キーで消した後は番号がずれるので、前のページで押した番号も別の物を指す
-      const late = EDITS.includes(type) ? revision : type === 'select' ? renumbered : 0;
-      if (seen < late) event.stopImmediatePropagation();
+      if (seen < revision && EDITS.includes(type)) event.stopImmediatePropagation();
+      // キーで消した後は番号がずれるので、前のページで押した番号は別の物を指すことがある。
+      // いま選んでいる物も押した物ではないので、続けて押したキーが働かないよう選択を外す
+      if (seen < renumbered && type === 'select') {
+        event.stopImmediatePropagation();
+        dispatch({ type: 'select', selection: NOTHING });
+      }
     };
     window.addEventListener('message', onEarlyMessage, true);
     window.addEventListener('message', onMessage);
