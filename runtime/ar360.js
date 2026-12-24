@@ -405,6 +405,9 @@ export function wayTo(place, { forward, up }, area, shaky) {
     : { lowest: -PITCH_LIMIT, highest: PITCH_LIMIT };
   const tilt = tiltToSee(view, area, now, range);
   if (tilt !== null) return vertical(tilt);
+  // 真下・真上を越えて寝かせると方角が入れ替わるので、先に起こしてもらう（ドラッグでは越えられない。
+  // 上限ちょうどのときに、計算の誤差で越えたとみなさない）
+  if (shaky && (now < range.lowest || now > range.highest)) return vertical(-now);
   // 視線ではなく、見える所の中央の向きと比べる（視線と比べると、カードの裏の物を「上」と案内してしまう）
   const lift = Math.tan(area.raise);
   const middle = {
@@ -417,15 +420,12 @@ export function wayTo(place, { forward, up }, area, shaky) {
     azimuthOf(place) - azimuthOf(forward.y > Math.sin(STEEP) ? forward : middle),
   );
   // 正面にあるのに見える所に入らないのは、ほぼ真下・真上か、スマホを横に傾けているとき。高さを合わせてもらう。
-  // 真下を越えて寝かせると方角が入れ替わるので、そのときは先に起こしてもらう（ドラッグでは越えられない。
-  // 上限ちょうどのときに、計算の誤差で越えたとみなさない）
-  const flipped = shaky && (now < range.lowest || now > range.highest);
   // 真下の近くでは、同じ横のずれでも方角の差が大きく出るので、横のずれ（画面に入る幅との比）で決める
   const beside = Math.abs(Math.sin(turn)) * Math.cos(heightOf(place));
   const ahead = steep
     ? Math.abs(turn) < 90 * DEG && beside <= 0.5 * area.width
     : Math.abs(turn) <= 3 * DEG;
-  if (!flipped && ahead) return vertical(heightOf(place) - heightOf(middle));
+  if (ahead) return vertical(heightOf(place) - heightOf(middle));
   if (steep) return vertical(-forward.y);
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
   return `${turn > 0 ? '右' : '左'}のほうにあります`;
