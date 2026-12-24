@@ -135,22 +135,41 @@ const LAYER_LIFT = 1e-5;
 const lies = ({ type, tilt, fitImage }) =>
   type !== 'shape' && type !== 'narration' && !fitImage && tilt === 0;
 const moves = ({ motion }) => MOTION_SECONDS[motion] !== undefined;
+/** 重なりを見るときに足す、出た後の動きでずれる幅（大きさに対する割合） */
+const REACH = 0.15;
+/** 動きの幅まで含めて重なり得るか。height は板の高さ（幅 1 の単位）。読み込むまでは正方形とみなす */
+function touches(a, b) {
+  const near = (gap, spanA, spanB) =>
+    Math.abs(gap) < (spanA + spanB) / 2 + REACH * (a.size + b.size);
+  return (
+    near(a.x - b.x, a.size, b.size) &&
+    near(a.y - b.y, a.size * (a.height ?? 1), b.size * (b.height ?? 1))
+  );
+}
+/** 浮かせた板 spec と同じ高さで、重なりがつながる板（並びの順） */
+function pileOf(flat, spec) {
+  const pile = new Set([spec]);
+  // 足した板も続けて回る
+  for (const board of pile)
+    for (const other of flat)
+      if (other.z === spec.z && !other.orbit && touches(board, other)) pile.add(other);
+  return flat.filter((board) => pile.has(board));
+}
 
 /**
  * 画像に寝かせた板を、下から順に塗り重ねるときの描く順。塗り重ねなくてよければ null。
  * 同じ高さの板は奥行きが等しいので、中心の遠い順に描くと、動くたびに重なりの上下が入れ替わる。そこで、同じ高さに
  * 動く板とほかの板があるときは、並びの順に塗り（color）、奥行きはすべて塗った後で書く（depth）。
  * - 画像の面の板: 何よりも奥なので、renderOrder でほかの部品より先に、低いものから塗る（at は null）
- * - 浮かせた板: 下や奥にも部品があるので、ほかの部品とは遠い順のままにし、同じ高さの板を 1 つのかたまりとして、
- *   いちばん大きい板の中心（at）で比べる。color と depth は、その中心から手前へのずれ
+ * - 浮かせた板: 下や奥にも部品があるので、ほかの部品とは遠い順のままにし、同じ高さで重なる板を 1 つのかたまりとして、
+ *   いちばん大きい板の中心（at）で比べる。重ならない板と、中心の周りを回る板は入れない。color と depth は、その中心から手前へのずれ
  */
 export function layerOrder(parts, spec) {
   if (!lies(spec)) return null;
   const flat = parts.filter(lies);
-  const together = (a) => flat.filter((b) => b.z === a.z);
-  const shaken = (a) => moves(a) && together(a).length > 1;
   if (spec.z <= GROUND) {
     const ground = flat.filter((a) => a.z <= GROUND).sort((a, b) => a.z - b.z);
+    const shaken = (a) => moves(a) && ground.some((b) => b !== a && b.z === a.z);
     if (!ground.some(shaken)) return null;
     const last = ground.findLastIndex((other) => other.z === spec.z);
     return {
@@ -159,8 +178,9 @@ export function layerOrder(parts, spec) {
       depth: LAYER_START + (last + 0.5) * LAYER_STEP,
     };
   }
-  const group = together(spec);
-  if (!group.some(shaken)) return null;
+  if (spec.orbit) return null;
+  const group = pileOf(flat, spec);
+  if (group.length === 1 || !group.some(moves)) return null;
   const { x, y, z } = group.reduce((a, b) => (b.size > a.size ? b : a));
   return {
     at: { x, y, z },

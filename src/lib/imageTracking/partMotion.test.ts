@@ -164,7 +164,7 @@ describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () 
     expect(Math.max(...orders.map((order) => Number(order?.depth)))).toBeLessThan(-1);
   });
 
-  it('浮かせた板は、同じ高さの板だけを、いちばん大きい板の中心で並びの順に塗る', () => {
+  it('浮かせた板は、同じ高さで重なる板だけを、いちばん大きい板の中心で並びの順に塗る', () => {
     const [small, big, other, ground] = layers([
       { ...flat, z: 0.03, motion: 'float' },
       { ...flat, type: 'image', x: 0.1, y: 0.2, z: 0.03, size: 0.9 },
@@ -177,6 +177,31 @@ describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () 
     expect(big?.color).toBeLessThan(Number(big?.depth));
     expect(small?.depth).toBe(big?.depth);
     expect([other, ground]).toEqual([null, null]);
+  });
+
+  it('浮かせた板は、重なりがつながる板までを 1 つのかたまりにし、離れた板・回る板は入れない', () => {
+    const raised = { ...flat, z: 0.3, size: 0.4 };
+    const [moving, next, chained, apart, turning] = layers([
+      { ...raised, motion: 'float' },
+      { ...raised, x: 0.5 },
+      { ...raised, x: 1 },
+      { ...raised, x: -0.53, motion: 'float' },
+      { ...raised, orbit: 'slow' },
+    ]);
+    expect([moving, next, chained].every((order) => order !== null)).toBe(true);
+    expect(chained?.depth).toBe(moving?.depth);
+    expect([apart, turning]).toEqual([null, null]);
+  });
+
+  it('縦の重なりは、板の高さで見る', () => {
+    const raised = { ...flat, z: 0.3, size: 0.4 };
+    const pair = (height: number) =>
+      layers([
+        { ...raised, height, motion: 'float' },
+        { ...raised, height, y: 0.4 },
+      ]);
+    expect(pair(1.5)).toEqual([expect.anything(), expect.anything()]);
+    expect(pair(0.5)).toEqual([null, null]);
   });
 
   it('同じ高さに動く板が無い、または同じ高さの板が 1 枚だけなら塗り重ねない', () => {

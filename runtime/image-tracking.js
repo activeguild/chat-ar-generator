@@ -303,22 +303,33 @@ export function startImageTracking(THREE, config) {
     mesh.boundingSphere.set(sortPoint, radius + sortPoint.distanceTo(center));
   }
 
-  /** 画像の面に平行な間だけ塗り重ねる。落ちてくる・起き上がる間は面から離れるので、ほかの部品と同じに描く */
-  function layBoards({ holder, layer, seals }, flat) {
-    const { at, color, depth } = layer;
-    if (flat && at) holder.updateWorldMatrix(true, true);
+  /** 板の高さは読み込むまで分からないので、決まるたびに、重なりと塗る順を決め直す */
+  function layAgain() {
+    if (still || reduceMotion) return;
+    const placed = parts.map(({ spec, place }) => ({ ...spec, height: place.height }));
+    parts.forEach(({ place }, i) => {
+      place.layer = layerOrder(placed, placed[i]);
+      if (place.layer && place.seals.length === 0) place.seals = place.meshes.map(seal);
+    });
+  }
+
+  /** 塗り重ねる板の描く順を決める。laid でなければ、ほかの部品と同じに描く */
+  function layBoards({ holder, layer, seals }, laid) {
+    if (laid && layer.at) holder.updateWorldMatrix(true, true);
     for (const { mesh, twin } of seals) {
-      mesh.material.depthWrite = !flat;
-      twin.visible = flat;
+      mesh.material.depthWrite = !laid;
+      mesh.renderOrder = 0;
+      twin.visible = laid;
       twin.material.map = mesh.material.map;
-      if (at === null) {
-        mesh.renderOrder = flat ? color : 0;
-        twin.renderOrder = depth;
-      } else if (flat) {
+      if (!laid) continue;
+      const { at, color, depth } = layer;
+      if (at) {
         sortAt(mesh, at.x, at.y, at.z + color);
         sortAt(twin, at.x, at.y, at.z + depth);
+        twin.renderOrder = 0;
       } else {
-        mesh.boundingSphere = undefined;
+        mesh.renderOrder = color;
+        twin.renderOrder = depth;
       }
     }
   }
@@ -352,8 +363,8 @@ export function startImageTracking(THREE, config) {
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
       meshes: [],
-      /** 寝かせて重ねた板を塗る順と、その奥行きだけを書く板（part-appear.js の layerOrder） */
-      layer: still || reduceMotion ? null : layerOrder(config.parts, spec),
+      /** 寝かせて重ねた板を塗る順（part-appear.js の layerOrder）と、その奥行きだけを書く板 */
+      layer: null,
       seals: [],
       /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法（low は下の端の高さ） */
       put(object, height, solid = null) {
@@ -365,9 +376,9 @@ export function startImageTracking(THREE, config) {
           o.geometry.computeBoundingSphere();
           place.meshes.push(o);
         });
-        if (place.layer) place.seals = place.meshes.map(seal);
         place.height = height;
         place.solid = solid;
+        layAgain();
       },
     };
     return place;
@@ -396,6 +407,7 @@ export function startImageTracking(THREE, config) {
     place.holder.visible = false;
     build(part, place);
     parts.push(part);
+    layAgain();
     return part;
   }
 
@@ -1212,7 +1224,8 @@ void main() {
       entrance.rotation.set(pose.lean, 0, pose.turn);
       entrance.position.set(0, pose.y, pose.z);
       // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
-      if (part.settled && motion && !reduceMotion && !still) {
+      const moving = part.settled && motion && !reduceMotion && !still;
+      if (moving) {
         const angle = solid ? Math.PI / 2 : tilt.rotation.x;
         const since = shownFor - appearSeconds(appear);
         const size = body.scale.x;
@@ -1228,17 +1241,16 @@ void main() {
           moved.roll,
         );
         entrance.position.set(0, moved.y, moved.z);
-        keepDrawOrder(place);
-      } else if (motion) {
-        // 見つけ直して登場し直す間に、前に動いていたときの中心を使わせない
-        for (const mesh of place.meshes) mesh.boundingSphere = undefined;
-      }
-      if (place.layer) {
-        const flat = pose.lean === 0 && pose.z === 0 && (pose.raise === 1 || z === 0);
-        layBoards(place, flat);
       }
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);
+      // 描く順は、part.update が中身（弾むキャラクターなど）を動かした後に決める。
+      // 前のフレームの中心は、見つけ直して登場し直す間などに残さない
+      for (const mesh of place.meshes) mesh.boundingSphere = undefined;
+      if (moving) keepDrawOrder(place);
+      // 落ちてくる・起き上がる間は面から離れるので、塗り重ねない
+      const flat = pose.lean === 0 && pose.z === 0 && (pose.raise === 1 || z === 0);
+      layBoards(place, place.layer !== null && flat);
     }
     if (found && fireworksOn && clock >= nextFirework) {
       firework();
