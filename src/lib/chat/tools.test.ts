@@ -305,7 +305,7 @@ describe('TOOLS', () => {
     expect(line).toContain('ボタンの色で、見本よりうすく敷かれることを質問の文で伝える');
     expect(line).toContain('模様を選ぶ質問以外では、value を pattern- で始めない');
     expect(line).toContain(
-      'いまの LP の背景が画像かぼかしなら、模様は出ないので、聞かずに書き出さず、選択肢も出す前に',
+      'いまの LP の背景が画像かぼかしなら、模様は出ないので、聞かずに書き出さず、選択肢も出す前に、単色かグラデーションの背景に替えてよいかを聞く（背景を替えることも一緒に頼まれていれば、聞かずに替えて敷く。残りを任されただけなら、背景も模様も変えない）',
     );
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
@@ -1855,6 +1855,15 @@ describe('parseQuestion', () => {
       parseQuestion('q', {
         text: 'どの模様にしますか',
         options: [colored],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    const none = { label: 'おまかせ（pattern-none）', value: 'any' };
+    expect(
+      parseQuestion('q', {
+        text: 'どの模様にしますか',
+        options: [{ label: '青海波', value: 'pattern-waves' }, none],
         multiple: false,
         allowText: true,
       }),

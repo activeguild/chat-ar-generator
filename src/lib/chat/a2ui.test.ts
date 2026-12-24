@@ -234,6 +234,20 @@ describe('buildQuestionMessages', () => {
       });
     });
 
+    it('同じ名前の周囲の演出（紙吹雪）と、画像を取り違えない', () => {
+      const text = JSON.stringify(
+        buildQuestionMessages({
+          ...question,
+          options: [
+            { label: '模様', value: 'pattern-confetti' },
+            { label: '演出', value: 'particle-confetti' },
+          ],
+        }),
+      );
+      expect(text).toContain('"value":"pattern-confetti","image":"/patterns/confetti.jpg"');
+      expect(text).toContain('"value":"particle-confetti","image":"/ambients/confetti.jpg"');
+    });
+
     it('前置きの無い値・無い模様の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
       const part = {
         label: '模様',

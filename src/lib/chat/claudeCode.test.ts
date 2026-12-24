@@ -655,6 +655,27 @@ describe('runClaudeCodeTurn', () => {
     ]);
   });
 
+  it('模様の見本を選んだ回答には、Claude にだけ模様の値を添える（pattern-choice-samples.md の R4）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('敷きました'), success));
+    const patterns = { ...question, options: [{ label: 'しずかに', value: 'pattern-waves' }] };
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: patterns,
+        timeline: [{ kind: 'question', question: patterns, answer: null }],
+      },
+      { kind: 'answer', questionId: 'q1', choices: ['pattern-waves'], text: '' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toContain(
+      '質問「時間帯は？」への回答: しずかに\n（選んだ見本のLP の背景の模様の lp.pattern: waves。',
+    );
+    expect(result.timeline.slice(0, 2)).toEqual([
+      { kind: 'question', question: patterns, answer: 'しずかに' },
+      { kind: 'user', text: 'しずかに' },
+    ]);
+  });
+
   it('見た目の見本を選んだ回答には、Claude にだけLP の値を添える（look-choice-samples.md の R4）', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('和にしました'), success));
     const looks = { ...question, options: [{ label: '落ち着いた感じ', value: 'look-japanese' }] };
