@@ -32,6 +32,6 @@ export async function addFileVersions(folder: string, unmapped: string[]): Promi
   const map = `<script type="importmap">${JSON.stringify({ imports })}</script>\n`;
   await writeFile(
     page,
-    html.replace('<link ', () => `${map}<link `),
+    html.replace('<link rel=', () => `${map}<link rel=`),
   );
 }

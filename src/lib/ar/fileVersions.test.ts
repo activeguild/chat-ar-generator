@@ -102,7 +102,7 @@ describe('書き出したページの版', () => {
     );
     expect(links.length).toBeGreaterThan(5);
     expect(html.indexOf('importmap')).toBeGreaterThan(0);
-    expect(html.indexOf('importmap')).toBeLessThan(html.indexOf('<link'));
+    expect(html.indexOf('importmap')).toBeLessThan(html.indexOf('<link rel='));
     for (const link of links) expect(link).toMatch(/\?v=[0-9a-f]{10}$/);
     for (const link of links.filter((l) => l.includes('.js'))) {
       expect(Object.values(map)).toContain(link);
