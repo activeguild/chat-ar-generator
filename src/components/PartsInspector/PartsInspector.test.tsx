@@ -148,7 +148,7 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'sphere', color: '#00FF00', spin: false });
   });
 
-  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印・魚・鳥・風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるまがあり、選べる（決定 143・186・204・216・animal-shapes.md の R4・balloon-shape.md の R5・gift-shape.md の R5・christmas-tree-shape.md の R5・daruma-shape.md の R5・cake-shape.md の R5・treasure-chest-shape.md の R5・snowman-shape.md の R5）', async () => {
+  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印・魚・鳥・風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップがあり、選べる（決定 143・186・204・216・animal-shapes.md の R4・balloon-shape.md の R5・gift-shape.md の R5・christmas-tree-shape.md の R5・daruma-shape.md の R5・cake-shape.md の R5・treasure-chest-shape.md の R5・snowman-shape.md の R5・trophy-shape.md の R5）', async () => {
     render(
       <Harness
         initial={withParts({ type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at })}
@@ -156,7 +156,7 @@ describe('PartsInspector', () => {
       />,
     );
     const options = within(screen.getByLabelText('形')).getAllByRole('option');
-    expect(options.slice(-16).map((o) => o.textContent)).toEqual([
+    expect(options.slice(-17).map((o) => o.textContent)).toEqual([
       'ハート',
       '星',
       '三日月',
@@ -173,6 +173,7 @@ describe('PartsInspector', () => {
       'ケーキ',
       '宝箱',
       '雪だるま',
+      '優勝カップ',
     ]);
     await userEvent.selectOptions(screen.getByLabelText('形'), 'ハート');
     expect(part()).toMatchObject({ shape: 'heart' });
@@ -206,6 +207,8 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'treasureChest' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '雪だるま');
     expect(part()).toMatchObject({ shape: 'snowman' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), '優勝カップ');
+    expect(part()).toMatchObject({ shape: 'trophy' });
   });
 
   it('画像の部品: アップロード済みの画像（LP の上限の内）から選び直せる', async () => {

@@ -20,6 +20,7 @@ import {
   glowHalo,
   snowmanGeometry,
   treasureChestGeometry,
+  trophyGeometry,
 } from './shapes.js';
 
 const DEG = Math.PI / 180;
@@ -55,6 +56,7 @@ const GEOMETRIES = {
   cake: () => cakeGeometry(THREE, 1, -0.5),
   treasureChest: () => treasureChestGeometry(THREE, 1, -0.5),
   snowman: () => snowmanGeometry(THREE, 1, -0.5),
+  trophy: () => trophyGeometry(THREE, 1, -0.5),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
