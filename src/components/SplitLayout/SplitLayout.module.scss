@@ -40,6 +40,11 @@ $strip-width: 48px;
 }
 
 .previewPane {
+  position: relative;
+}
+
+.previewPane,
+.preview {
   display: flex;
   flex-direction: column;
   min-width: 0;

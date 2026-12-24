@@ -554,8 +554,23 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
   const editorShown = editing !== null && !editHidden;
 
-  const dragging = useFileDrop(canSend && !editorShown, (files, folder) => {
+  // 欄を閉じて待っていても、戻せなかったことが分かるように開く
+  const historyError = place === 'history' ? error : null;
+  const wide = useWideScreen();
+  const side = useSidePanel<'publish' | 'phone' | 'history' | 'settings'>(!editorShown);
+  const showSide = side.show;
+  useEffect(() => {
+    if (historyError !== null) showSide('history');
+  }, [historyError, showSide]);
+
+  /** 落とした・貼り付けたものの結果はチャットに出るので、たたんでいるチャットを開き、画面を覆う欄は閉じる */
+  const revealChat = () => {
     setReveal((count) => count + 1);
+    if (!wide) showSide(null);
+  };
+
+  const dragging = useFileDrop(canSend && !editorShown, (files, folder) => {
+    revealChat();
     const problem = sendProblem(files, folder, awaitedQuestion);
     if (problem !== null) return showProblem(problem);
     const [file] = files as [File];
@@ -566,7 +581,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     const problem = pasteProblem(files, folder, awaitedQuestion);
     // 待っている間に理由を出すと、待ち終わった後に「失敗した」と読める
     if (problem !== null && !canSend) return;
-    setReveal((count) => count + 1);
+    revealChat();
     if (problem !== null) return showProblem(problem);
     setPasted(files[0] as File);
     // 前に貼り付けたものを断った理由が、送れる画像の横に残らないようにする
@@ -594,15 +609,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     setPasted(null);
     focusComposer();
   };
-
-  // 欄を閉じて待っていても、戻せなかったことが分かるように開く
-  const historyError = place === 'history' ? error : null;
-  const wide = useWideScreen();
-  const side = useSidePanel<'publish' | 'phone' | 'history' | 'settings'>(!editorShown);
-  const showSide = side.show;
-  useEffect(() => {
-    if (historyError !== null) showSide('history');
-  }, [historyError, showSide]);
 
   if (load.phase === 'loading') return <p className={styles.status}>読み込み中…</p>;
   if (load.phase === 'missing') {
@@ -643,9 +649,48 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const upgrade = project.versions.find((v) => v.version === publishedVersion)?.note;
   return (
     <>
-      <div className={styles.page} inert={editorShown || (!wide && side.open !== null)}>
+      <div className={styles.page} inert={editorShown}>
         <SplitLayout
           reveal={reveal}
+          covered={!wide && side.open !== null}
+          panel={
+            <SidePanel
+              {...side.panel}
+              contents={{
+                publish: {
+                  title: '公開する',
+                  body: publishedVersion > 0 && (
+                    <PublishPanel
+                      projectId={project.id}
+                      version={publishedVersion}
+                      poster={config === null ? undefined : posterStyle(config)}
+                    />
+                  ),
+                },
+                phone: {
+                  title: 'スマホで開く',
+                  body: share !== null && <PhonePanel share={share} />,
+                },
+                history: {
+                  title: '前の内容に戻す',
+                  body: (
+                    <VersionHistory
+                      versions={project.versions}
+                      current={publishedVersion}
+                      disabled={locked}
+                      restoring={restoring && historyError === null}
+                      error={historyError}
+                      onRestore={restore}
+                    />
+                  ),
+                },
+                settings: {
+                  title: '設定',
+                  body: <UsageSummary usage={project.usage} backend={project.backend} />,
+                },
+              }}
+            />
+          }
           chat={(collapseButton) => (
             <section className={styles.chat} aria-label="チャット">
               <header className={styles.header}>
@@ -823,40 +868,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           }
         />
       </div>
-      <SidePanel
-        {...side.panel}
-        inert={editorShown}
-        contents={{
-          publish: {
-            title: '公開する',
-            body: publishedVersion > 0 && (
-              <PublishPanel
-                projectId={project.id}
-                version={publishedVersion}
-                poster={config === null ? undefined : posterStyle(config)}
-              />
-            ),
-          },
-          phone: { title: 'スマホで開く', body: share !== null && <PhonePanel share={share} /> },
-          history: {
-            title: '前の内容に戻す',
-            body: (
-              <VersionHistory
-                versions={project.versions}
-                current={publishedVersion}
-                disabled={locked}
-                restoring={restoring && historyError === null}
-                error={historyError}
-                onRestore={restore}
-              />
-            ),
-          },
-          settings: {
-            title: '設定',
-            body: <UsageSummary usage={project.usage} backend={project.backend} />,
-          },
-        }}
-      />
       {dragging && (
         <div className={styles.drop}>
           <p className={styles.dropText}>{dropText(canSend, editorShown)}</p>

@@ -1,15 +1,16 @@
 @use "../../styles/variables" as *;
 
+// プレビューの枠（SplitLayout）の中に重ねる。枠より広げると、チャットの「送信」に重なって押せなくなる
 .panel {
-  position: fixed;
-  top: rem($spacing-md);
-  right: rem($spacing-md);
-  bottom: rem($spacing-md);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
   // 編集画面（10）と、落とすときの案内（20）より下
   z-index: 5;
   display: flex;
   flex-direction: column;
-  width: min(#{rem($size-side-panel)}, calc(100vw - #{rem($spacing-md * 2)}));
+  width: min(#{rem($size-side-panel)}, 100%);
   overflow: hidden;
   border-radius: rem($radius-composer);
   background: $color-white;
@@ -55,6 +56,7 @@
 
 @media (max-width: #{$breakpoint-mobile - 1px}) {
   .panel {
+    position: fixed;
     inset: 0;
     width: auto;
     border-radius: 0;

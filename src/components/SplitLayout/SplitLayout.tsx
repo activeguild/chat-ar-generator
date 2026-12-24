@@ -27,6 +27,10 @@ type Props = {
   /** 受け取ったボタン（チャットをたたむ）をチャットの見出しの横に置く */
   chat: (collapseButton: ReactNode) => ReactNode;
   preview: ReactNode;
+  /** プレビューの枠に重ねる欄 */
+  panel?: ReactNode;
+  /** 欄が画面を覆っている間、後ろのチャットとプレビューを操作できなくする */
+  covered?: boolean;
   /** 増えるたびに、たたんでいるチャットを開く（中に見せるものができたとき） */
   reveal?: number;
 };
@@ -35,7 +39,7 @@ const KEY_STEP = 16;
 
 const storage = () => window.localStorage;
 
-export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
+export function SplitLayout({ chat, preview, panel, covered = false, reveal = 0 }: Props) {
   const [layout, setLayout] = useState<ChatLayout>(DEFAULT_CHAT_LAYOUT);
   const [loaded, setLoaded] = useState(false);
   const [measured, setMeasured] = useState({ chat: 0, available: 0 });
@@ -145,7 +149,7 @@ export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
   return (
     <div className={classNames} style={style}>
       {layout.collapsed && (
-        <div className={styles.strip}>
+        <div className={styles.strip} inert={covered}>
           <button
             ref={openRef}
             type="button"
@@ -158,7 +162,13 @@ export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
           </button>
         </div>
       )}
-      <div ref={chatRef} className={styles.chatPane} data-pane="chat" hidden={layout.collapsed}>
+      <div
+        ref={chatRef}
+        className={styles.chatPane}
+        data-pane="chat"
+        hidden={layout.collapsed}
+        inert={covered}
+      >
         {chat(
           <IconButton
             ref={collapseRef}
@@ -195,7 +205,10 @@ export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
         />
       )}
       <div ref={previewRef} className={styles.previewPane} data-pane="preview">
-        {preview}
+        <div className={styles.preview} inert={covered}>
+          {preview}
+        </div>
+        {panel}
       </div>
     </div>
   );

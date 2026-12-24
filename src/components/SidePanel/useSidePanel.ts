@@ -30,7 +30,9 @@ export function useSidePanel<Name extends string>(closeOnEscape: boolean) {
   useEffect(() => {
     if (open === null || !closeOnEscape) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing) latestClose.current(open);
+      // 日本語の変換を取り消す Esc では閉じない（Safari は isComposing が付かず keyCode だけが 229 になることがある）
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') latestClose.current(open);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -38,7 +40,7 @@ export function useSidePanel<Name extends string>(closeOnEscape: boolean) {
 
   return {
     open,
-    /** 押したのではなく、見せるものができたときに開く。フォーカスは動かさない */
+    /** 押したのではないときの、開く・閉じる（null）。フォーカスは動かさない */
     show: setOpen,
     /** 欄を開くボタンに付ける属性 */
     trigger: (name: Name) => ({

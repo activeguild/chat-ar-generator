@@ -10,8 +10,6 @@ type Props<Name extends string> = {
   panelRef: Ref<HTMLElement>;
   closeRef: Ref<HTMLButtonElement>;
   onClose: () => void;
-  /** 上に編集画面を重ねている間は操作させない */
-  inert?: boolean;
 };
 
 /** たまに使うものをしまう、画面の右の欄（docs/specs/create-screen-look.md）。useSidePanel と一緒に使う */
@@ -22,7 +20,6 @@ export function SidePanel<Name extends string>({
   panelRef,
   closeRef,
   onClose,
-  inert,
 }: Props<Name>) {
   const title = open === null ? undefined : contents[open].title;
   return (
@@ -32,7 +29,6 @@ export function SidePanel<Name extends string>({
       className={styles.panel}
       aria-label={title}
       hidden={open === null}
-      inert={inert}
     >
       <header className={styles.header}>
         <h2 className={styles.title}>{title}</h2>

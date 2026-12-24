@@ -68,6 +68,18 @@ afterEach(() => {
 });
 
 describe('SplitLayout', () => {
+  it('プレビューの枠に欄を重ね、覆っている間は欄のほかを操作させない（たたんでいても）', () => {
+    const { rerender } = render(<SplitLayout chat={(b) => b} preview="見本" panel="欄" />);
+    const pane = document.querySelector('[data-pane="preview"]');
+    expect(pane).toHaveTextContent('見本欄');
+    expect(document.querySelector('[inert]')).toBeNull();
+    rerender(<SplitLayout chat={(b) => b} preview="見本" panel="欄" covered />);
+    const inert = () => [...document.querySelectorAll('[inert]')].map((e) => e.className);
+    expect(inert()).toEqual(['chatPane', 'preview']);
+    fireEvent.click(document.querySelector('[data-pane="chat"] button') as Element);
+    expect(inert()).toEqual(['strip', 'chatPane', 'preview']);
+  });
+
   it('既定は半分ずつで、境目とたたむボタンを出す', () => {
     setWidths(500, 500);
     const { container } = renderLayout();
@@ -86,7 +98,7 @@ describe('SplitLayout', () => {
     expect(screen.getByRole('button', { name: 'チャットをたたむ' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'チャットをたたむ' })).toHaveTextContent('');
     expect(screen.queryByRole('button', { name: 'チャットを開く' })).toBeNull();
-    expect(screen.getByText('プレビューの中身').parentElement).toHaveClass('previewPane');
+    expect(screen.getByText('プレビューの中身').parentElement).toHaveClass('preview');
     expect(screen.getByRole('region', { name: 'チャット' }).parentElement).toHaveClass('chatPane');
   });
 

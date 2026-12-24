@@ -189,6 +189,8 @@ describe('横の欄（create-screen-look.md）', () => {
     expect(opened()).toEqual([PUBLISH]);
     await userEvent.type(composer(), '森');
     fireEvent.keyDown(composer(), { key: 'Escape', isComposing: true });
+    // Safari は、変換中の印が付かず keyCode だけのことがある
+    fireEvent.keyDown(composer(), { key: 'Escape', keyCode: 229 });
     expect(opened()).toEqual([PUBLISH]);
     fireEvent.keyDown(composer(), { key: 'Escape' });
     expect(opened()).toEqual([]);
@@ -199,24 +201,54 @@ describe('横の欄（create-screen-look.md）', () => {
   it('幅 768px 未満では欄が画面を覆うので、開いている間は後ろを操作させない（R4）', async () => {
     const media = stubMatchMedia(false);
     await open();
-    const page = document.querySelector('.page');
-    expect(page).not.toHaveAttribute('inert');
+    const behind = () =>
+      [composer(), document.querySelector('iframe')].map((e) => e?.closest('[inert]') !== null);
+    expect(behind()).toEqual([false, false]);
     await press(SETTINGS);
-    expect(page).toHaveAttribute('inert');
+    expect(behind()).toEqual([true, true]);
+    expect(screen.getByRole('region', { name: SETTINGS }).closest('[inert]')).toBeNull();
     media.set(true);
-    expect(page).not.toHaveAttribute('inert');
+    expect(behind()).toEqual([false, false]);
     media.set(false);
     await press('閉じる');
-    expect(page).not.toHaveAttribute('inert');
+    expect(behind()).toEqual([false, false]);
+  });
+
+  it('画像を落とす・貼り付けると、画面を覆っている欄は閉じて結果を見せ、広い画面では開いたままにする', async () => {
+    const media = stubMatchMedia(false);
+    URL.createObjectURL = vi.fn(() => 'blob:a');
+    URL.revokeObjectURL = vi.fn();
+    await open();
+    const data = (type: string) => ({
+      types: ['Files'],
+      files: [new File(['a'], 'a', { type })],
+      items: [{ webkitGetAsEntry: () => ({ isDirectory: false }) }],
+      getData: () => '',
+    });
+    const paste = () => fireEvent.paste(document.body, { clipboardData: data('image/png') });
+    await press(SETTINGS);
+    paste();
+    expect(opened()).toEqual([]);
+    expect(button('この画像を送る')).toBeVisible();
+    await press(SETTINGS);
+    fireEvent.drop(document.body, { dataTransfer: data('application/pdf') });
+    expect(opened()).toEqual([]);
+    expect(
+      within(screen.getByRole('region', { name: 'チャット' })).getByRole('alert'),
+    ).toBeVisible();
+    media.set(true);
+    await press(SETTINGS);
+    paste();
+    expect(opened()).toEqual([SETTINGS]);
   });
 
   it('編集画面を重ねている間は、欄を操作させず、Esc でも閉じない（R4）', async () => {
     await open();
     await press(PUBLISH);
     const region = screen.getByRole('region', { name: PUBLISH });
-    expect(region).not.toHaveAttribute('inert');
+    expect(region.closest('[inert]')).toBeNull();
     await press('LP を編集');
-    expect(region).toHaveAttribute('inert');
+    expect(region.closest('[inert]')).not.toBeNull();
     await userEvent.keyboard('{Escape}');
     expect(opened()).toEqual([PUBLISH]);
   });
