@@ -1,3 +1,4 @@
+import { Plus, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import {
   AMBIENT_SOUNDS,
@@ -32,6 +33,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
@@ -656,15 +658,14 @@ export function AmbientFields({
                   })
                 }
               />
-              <Button
-                variant="secondary"
+              <IconButton
+                icon={Trash2}
+                label={`色 ${i + 1} を消す`}
                 disabled={ambient.colors.length <= 1}
                 onClick={() =>
                   setAmbient({ ...ambient, colors: ambient.colors.filter((_, j) => j !== i) })
                 }
-              >
-                色 {i + 1} を消す
-              </Button>
+              />
             </div>
           ))}
           <Button
@@ -682,6 +683,7 @@ export function AmbientFields({
               })
             }
           >
+            <Plus size={16} aria-hidden="true" />
             色を足す
           </Button>
           <SelectField

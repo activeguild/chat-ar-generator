@@ -1,3 +1,4 @@
+import { type LucideIcon, Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import { renderArPage } from '../../lib/ar/page';
@@ -26,9 +27,15 @@ type Shown = {
 type Screen = 'phone' | 'pc';
 
 // スマホは、iPhone の Safari でアドレスバーなどを除いた見える範囲の大きさ
-const SCREENS: { value: Screen; label: string; width: number; height: number }[] = [
-  { value: 'phone', label: 'スマホ', width: 390, height: 664 },
-  { value: 'pc', label: 'PC', width: 1280, height: 720 },
+const SCREENS: {
+  value: Screen;
+  label: string;
+  Icon: LucideIcon;
+  width: number;
+  height: number;
+}[] = [
+  { value: 'phone', label: 'スマホ', Icon: Smartphone, width: 390, height: 664 },
+  { value: 'pc', label: 'PC', Icon: Monitor, width: 1280, height: 720 },
 ];
 
 const isIndex = (value: unknown, length: number): value is number =>
@@ -145,6 +152,7 @@ export function LpCanvas({ projectId, config, revision, selected, onSelect, onCh
               aria-pressed={s.value === selectedScreen}
               onClick={() => setSelectedScreen(s.value)}
             >
+              <s.Icon size={16} aria-hidden="true" />
               {s.label}
             </button>
           ))}

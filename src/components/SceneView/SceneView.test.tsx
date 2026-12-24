@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
+import { iconOf, looks } from '../../../test/iconOf';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { type Placement, placeObjects } from '../../lib/ar360/layout';
 import type { SceneSelection } from '../SceneHierarchy/SceneHierarchy';
@@ -134,17 +135,25 @@ describe('SceneView', () => {
     expect(
       within(tools)
         .getAllByRole('button')
-        .map((b) => [b.textContent, b.title]),
+        .map((b) => looks(b)),
     ).toEqual([
-      ['移動', '移動（W）'],
-      ['向き', '向き（E）'],
-      ['大きさ', '大きさ（R）'],
+      ['移動', '移動（W）', '', 'move'],
+      ['向き', '向き（E）', '', 'rotate-3d'],
+      ['大きさ', '大きさ（R）', '', 'scaling'],
     ]);
     expect(within(tools).getByRole('button', { name: '移動' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     const views = screen.getByRole('group', { name: '視点' });
+    expect(
+      within(views)
+        .getAllByRole('button')
+        .map((b) => [b.textContent, iconOf(b)]),
+    ).toEqual([
+      ['グリッド', 'grid-3x3'],
+      ['体験の視点', 'eye'],
+    ]);
     expect(within(views).getByRole('button', { name: 'グリッド' })).toHaveAttribute(
       'aria-pressed',
       'true',

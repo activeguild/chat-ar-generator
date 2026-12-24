@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { embedCode } from '../../lib/publish/embedCode';
 import { EmbedCode } from './EmbedCode';
 
@@ -20,6 +21,11 @@ async function open() {
 const code = () => screen.queryByRole('textbox', { name: '埋め込むコード' });
 
 describe('EmbedCode', () => {
+  it('見出しの文字の前にアイコンを添える', async () => {
+    await open();
+    expect(iconOf(screen.getByText('サイトに埋め込むコードを作る'))).toBe('code-xml');
+  });
+
   it('最初は閉じていて、開くと説明・URL・高さ・ボタンがある', async () => {
     const user = userEvent.setup();
     render(<EmbedCode title="宝探し" />);

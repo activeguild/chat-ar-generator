@@ -7,6 +7,12 @@
   background: $color-white;
 }
 
+.summaryIcon {
+  margin: 0 rem($spacing-xs);
+  color: $color-primary;
+  vertical-align: text-bottom;
+}
+
 .summary {
   font-weight: $font-weight-bold;
   cursor: pointer;

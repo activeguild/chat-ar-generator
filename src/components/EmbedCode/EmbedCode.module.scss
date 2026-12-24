@@ -7,6 +7,12 @@
   background: $color-white;
 }
 
+.summaryIcon {
+  margin: 0 rem($spacing-xs);
+  color: $color-primary;
+  vertical-align: text-bottom;
+}
+
 .summary {
   font-weight: $font-weight-bold;
   cursor: pointer;
@@ -77,6 +83,9 @@
 }
 
 .copy {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   margin-top: rem($spacing-sm);
   padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-primary;

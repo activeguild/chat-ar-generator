@@ -9,7 +9,7 @@
 .head {
   display: flex;
   gap: rem($spacing-sm);
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
 }
 
@@ -34,28 +34,16 @@
   list-style: none;
 }
 
-.request,
-.more {
+.request {
   color: $color-black;
   font-family: inherit;
   font-size: rem($font-size-sm);
   cursor: pointer;
-}
-
-.request {
   padding: rem($spacing-xs) rem($spacing-sm);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-button);
   background: $color-white;
   text-align: left;
-}
-
-.more {
-  flex-shrink: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  text-decoration: underline;
 }
 
 // タッチ端末ではタップの後に hover の色が残るため、hover できる端末だけに付ける

@@ -21,6 +21,11 @@
 }
 
 .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
   width: rem(28px);
   height: rem(28px);
   border: 1px solid $color-gray-200;
@@ -75,6 +80,9 @@
 }
 
 .add {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   padding: rem($spacing-xs) rem($spacing-sm);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-button);

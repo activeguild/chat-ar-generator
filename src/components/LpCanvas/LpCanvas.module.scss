@@ -25,6 +25,9 @@
 }
 
 .tool {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-button);

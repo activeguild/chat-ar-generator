@@ -1,3 +1,4 @@
+import { Plus, Trash2 } from 'lucide-react';
 import { HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
 import { errorsFor } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
@@ -25,6 +26,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
@@ -524,12 +526,11 @@ function CardFields({
             errors={errorsAt(`links.${i}.url`)}
             onChange={(url) => setLinks(part.links.map((l, j) => (j === i ? { ...l, url } : l)))}
           />
-          <Button
-            variant="secondary"
+          <IconButton
+            icon={Trash2}
+            label={`リンク ${i + 1} を消す`}
             onClick={() => setLinks(part.links.filter((_, j) => j !== i))}
-          >
-            リンク {i + 1} を消す
-          </Button>
+          />
         </div>
       ))}
       <Button
@@ -537,6 +538,7 @@ function CardFields({
         disabled={linkUrls(config).length >= MAX_LINKS}
         onClick={() => setLinks([...part.links, { label: '詳しく見る', url: '' }])}
       >
+        <Plus size={16} aria-hidden="true" />
         リンクを足す
       </Button>
       <ColorField
@@ -606,13 +608,12 @@ function CharacterFields({
                 errors={errorsAt(`lines.${i}`)}
                 onChange={(text) => setLines(part.lines.map((l, j) => (j === i ? text : l)))}
               />
-              <Button
-                variant="secondary"
+              <IconButton
+                icon={Trash2}
+                label={`吹き出し ${i + 1} を消す`}
                 disabled={part.lines.length <= 1}
                 onClick={() => setLines(part.lines.filter((_, j) => j !== i))}
-              >
-                吹き出し {i + 1} を消す
-              </Button>
+              />
             </div>
           ))}
           <Button
@@ -620,6 +621,7 @@ function CharacterFields({
             disabled={part.lines.length >= MAX_LINES}
             onClick={() => setLines([...part.lines, 'こんにちは'])}
           >
+            <Plus size={16} aria-hidden="true" />
             吹き出しを足す
           </Button>
           <MediaPicker
@@ -674,13 +676,12 @@ function SlidesFields({
             onChange={(next) => setFiles(part.files.map((f, j) => (j === i ? next : f)))}
             onUpload={onUpload}
           />
-          <Button
-            variant="secondary"
+          <IconButton
+            icon={Trash2}
+            label={`ページ ${i + 1} を消す`}
             disabled={part.files.length <= MIN_SLIDES}
             onClick={() => setFiles(part.files.filter((_, j) => j !== i))}
-          >
-            ページ {i + 1} を消す
-          </Button>
+          />
         </div>
       ))}
       <Button
@@ -688,6 +689,7 @@ function SlidesFields({
         disabled={part.files.length >= MAX_SLIDES || latest === undefined}
         onClick={() => setFiles([...part.files, latest as string])}
       >
+        <Plus size={16} aria-hidden="true" />
         ページを足す
       </Button>
     </>
@@ -727,13 +729,12 @@ function TapFields({
                   onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
                 }
               />
-              <Button
-                variant="secondary"
+              <IconButton
+                icon={Trash2}
+                label={`タップの色 ${i + 1} を消す`}
                 disabled={tap.colors.length <= 1}
                 onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
-              >
-                タップの色 {i + 1} を消す
-              </Button>
+              />
             </div>
           ))}
           <Button
@@ -751,6 +752,7 @@ function TapFields({
               })
             }
           >
+            <Plus size={16} aria-hidden="true" />
             タップの色を足す
           </Button>
         </>
