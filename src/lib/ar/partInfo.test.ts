@@ -299,13 +299,74 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       const [far, near, last] = [board(0), board(0.1), board(0.1)];
       expect([front(far, near), front(near, far)]).toEqual(['b', 'a']);
       expect([front(near, last), front(last, near)]).toEqual(['b', 'a']);
-      expect(front(far, near, 0.002)).toBe('a');
+      // 少しでも手前にあれば、後に描かれる板よりそちらが見える
+      expect(front(far, near, 0.0005)).toBe('a');
+      // 中心がカメラの後ろにある板は、いちばん手前として最後に描かれる
+      expect([front(near, board(3)), front(board(3), near)]).toEqual(['b', 'a']);
       far.mesh.renderOrder = 1;
       expect([front(far, near), front(near, far)]).toEqual(['a', 'b']);
       // 描く順のために決めた中心（image-tracking.js の sortAt）があれば、それで比べる
       const sorted = board(0);
       sorted.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0.5), 1);
       expect(front(near, sorted)).toBe('b');
+    });
+
+    it('塗り重ねる板は、動いて奥行きが入れ替わっても、上に塗ったほうを手前とみなす（part-pick-up.md の R6）', () => {
+      const { infos } = setup();
+      const board = (renderOrder: number, { z = 0, at = null as object | null } = {}) => {
+        const made = plain({ type: 'image', z });
+        Object.assign(made.part.place, { layer: { at } });
+        Object.assign(made.mesh, { renderOrder });
+        made.mesh.material.depthWrite = false;
+        made.mesh.geometry.computeBoundingSphere();
+        return made;
+      };
+      const front = (a: ReturnType<typeof board>, b: ReturnType<typeof board>) => {
+        const hits = [
+          { object: a.mesh, distance: 1 },
+          { object: b.mesh, distance: 1.1 },
+        ];
+        return infos.frontPart(hits, [a.part, b.part]) === a.part ? 'a' : 'b';
+      };
+      expect([front(board(1), board(2)), front(board(2), board(1))]).toEqual(['b', 'a']);
+      const at = { x: 0, y: 0, z: 0.1 };
+      expect(front(board(1, { z: 0.1, at }), board(2, { z: 0.1, at }))).toBe('b');
+      expect(front(board(1, { z: 0.2, at }), board(2, { z: 0.1, at }))).toBe('a');
+      const moving = board(2);
+      moving.mesh.material.depthWrite = true;
+      expect(front(board(1), moving)).toBe('a');
+      // 奥行きだけを書く、見えない板は数えない
+      const seal = board(9);
+      seal.mesh.material.colorWrite = false;
+      expect(infos.frontPart([{ object: seal.mesh, distance: 1 }], [seal.part])).toBeNull();
+    });
+
+    it('手前にあれば、手に取れない部品でも返し、透明な所はその後ろを返す（part-pick-up.md の R6）', () => {
+      const { infos } = setup();
+      const photo = plain({ type: 'image' });
+      const at = (front: ReturnType<typeof plain>) =>
+        infos.frontPart(
+          [
+            { object: front.mesh, distance: 1 },
+            { object: photo.mesh, distance: 2 },
+          ],
+          [front.part, photo.part],
+        );
+      for (const type of ['card', 'video', 'link', 'slides', 'character']) {
+        const front = plain({ type, fitImage: false });
+        expect(at(front)).toBe(front.part);
+      }
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+        drawImage: vi.fn(),
+        getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      } as never);
+      const image = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+      const clear = plain({ type: 'image' }, { map: { image } });
+      const hits = [
+        { object: clear.mesh, distance: 1, uv: { x: 0.5, y: 0.5 } },
+        { object: photo.mesh, distance: 2 },
+      ];
+      expect(infos.frontPart(hits, [clear.part, photo.part])).toBe(photo.part);
     });
 
     it('いちばん手前がボタンでも説明のある物でもない物かを伝える（開いている説明を閉じるだけにする）', () => {

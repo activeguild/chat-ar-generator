@@ -642,10 +642,26 @@ describe('setConfig（画像トラッキングの手に取って見る設定。p
     const kept = await run(on, itInput);
     expect(kept.pickUp).toBe(true);
     expect(kept.text).toContain('features.pickUp（true）は書かれていなかったので');
+    const card = { ...itInput.parts[1], afterVideo: false };
+    const replaced = {
+      ...itInput,
+      target: { file: 'image-2.jpg' },
+      parts: [card],
+      ui: { sound: 'none' },
+    };
+    expect((await run(on, replaced)).pickUp).toBe(true);
     const off = { ...itInput, features: { ...itInput.features, pickUp: false } };
     const stopped = await run(on, off);
     expect(stopped.pickUp).toBe(false);
     expect(stopped.text).not.toContain('features.pickUp');
+  });
+
+  it('360 度へ切り替えた書き出しでも、自動では入らない', async () => {
+    const record = { ...itRecord(), config: on as ArConfig };
+    const { text } = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});
+    expect(record.config).toMatchObject({ arType: 'ar360' });
+    expect((record.config as typeof editConfig).features.pickUp).toBeUndefined();
+    expect(text).not.toContain('features.pickUp');
   });
 
   it('360 度から切り替えた書き出しでは、何も足さない', async () => {

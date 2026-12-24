@@ -336,6 +336,10 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels({ ...bare, parts: [explained] })).not.toContain(PICK_UP);
     expect(labels({ ...bare, parts: [explained, shape] })).toContain(PICK_UP);
     expect(labels({ ...bare, parts: [link] })).not.toContain(PICK_UP);
+    const { type: _, shape: __, color: ___, spin: ____, ...placed } = shape;
+    const photo = { ...placed, type: 'image' as const, file: 'image-2.png' };
+    expect(labels({ ...bare, parts: [photo] })).toContain(PICK_UP);
+    expect(labels({ ...bare, parts: [{ ...photo, info: explained.info }] })).not.toContain(PICK_UP);
   });
 
   it('部品が上限（20 個）なら、ページへの案内を出さない', () => {

@@ -14,7 +14,7 @@ import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
-import { createPartHand } from './pick-up.js';
+import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import {
   addAccents,
   balloonGeometry,
@@ -77,8 +77,6 @@ const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
 /** 説明の印のまわりで、押したことにする幅（px） */
 const INFO_TOUCH_MARGIN = 22;
-/** 手に取れる物のふちから、押したことにする幅（px） */
-const HAND_TOUCH_MARGIN = 16;
 /** 押した所から、この幅を超えて動いたらドラッグとみなす（タッチの揺れはよく 8〜10 px ほどある。px） */
 const DRAG_PX = 10;
 /** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
@@ -1352,12 +1350,7 @@ void main() {
       return part && hand.canTake(part) ? part : null;
     };
     let part = takeable(hits);
-    for (let i = 0; i < 8 && !part && around; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      part = takeable(
-        around(HAND_TOUCH_MARGIN * Math.cos(angle), HAND_TOUCH_MARGIN * Math.sin(angle)),
-      );
-    }
+    for (const [dx, dy] of around ? TOUCH_AROUND : []) part ??= takeable(around(dx, dy));
     return part;
   }
 

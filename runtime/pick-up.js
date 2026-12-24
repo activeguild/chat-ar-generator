@@ -161,6 +161,21 @@ export function createHand(T, { camera, fov, instant }) {
   };
 }
 
+/**
+ * 何も無い所を押したときに、まわりを探す点（押した所からのずれ。px。近い順）。16 px まで届く。
+ * 輪を 1 つだけにすると、画面で小さく見える物を輪が飛び越える
+ */
+export const TOUCH_AROUND = [
+  [5, 6],
+  [10, 10],
+  [16, 20],
+].flatMap(([radius, count]) =>
+  Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2;
+    return [radius * Math.cos(angle), radius * Math.sin(angle)];
+  }),
+);
+
 /** 部品の中身の写し。重ねた板の描く順や登場の透明度に左右されないよう、材質も写して元に戻す */
 function copyOf(mesh) {
   const copy = mesh.clone();

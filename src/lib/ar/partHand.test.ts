@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPartHand, PICK_SECONDS } from '../../../runtime/pick-up.js';
+import { createPartHand, PICK_SECONDS, TOUCH_AROUND } from '../../../runtime/pick-up.js';
 
 // three には型定義を入れていないので、文字列で読み込む
 const THREE_MODULE: string = 'three';
@@ -337,5 +337,31 @@ describe('createPartHand（画像トラッキングで押した物を手に取�
     hand.render(renderer);
     expect(calls).toEqual(['clearDepth', 'render false']);
     expect(renderer.autoClear).toBe(true);
+  });
+});
+
+describe('まわりを探す点', () => {
+  it('小さく見える物でも、ふちの近くのどこを押しても当たり、離れた所では当たらない（R2）', () => {
+    /** 直径 size px の丸い物の、ふちから gap px 外を、すべての向きから押したときに当たる割合 */
+    const rate = (size: number, gap: number) => {
+      const hit = Array.from({ length: 360 }, (_, degree) => {
+        const angle = (degree / 180) * Math.PI;
+        const center = [Math.cos(angle), Math.sin(angle)].map((n) => n * (size / 2 + gap));
+        return TOUCH_AROUND.some(
+          ([x, y]: number[]) =>
+            Math.hypot(
+              (x as number) - (center[0] as number),
+              (y as number) - (center[1] as number),
+            ) <=
+            size / 2,
+        );
+      });
+      return hit.filter(Boolean).length / hit.length;
+    };
+    for (const size of [12, 16, 30, 100]) {
+      for (let gap = 1; gap <= 14; gap++)
+        expect([size, gap, rate(size, gap)]).toEqual([size, gap, 1]);
+      expect(rate(size, 17)).toBe(0);
+    }
   });
 });
