@@ -3,6 +3,7 @@ import type { UploadedImage } from '../projects/types';
 import {
   type Ar360Config,
   clearSceneOf,
+  explainsObjects,
   hasDecoys,
   hasFindOrder,
   hidesNames,
@@ -38,6 +39,9 @@ function targetCount({ features, objects }: Ar360Config): number {
   return objects.filter((o) => !(features.findGame && o.decoy === true)).length;
 }
 
+/** 押すと出る説明のある物があるときに、「使い方」に足す文（AR の種類に依らない） */
+export const INFO_HOW_TO = '「＋」の付いた物を押すと、説明が出ます。';
+
 function howToText(config: Ar360Config): string {
   const { features } = config;
   const parts = ['傾きセンサーの許可を求められたら「許可」を選んでください。'];
@@ -63,6 +67,7 @@ function howToText(config: Ar360Config): string {
   if (picksUp(config)) {
     parts.push('物をタップすると、手に取って、なぞって回しながら見られます。');
   }
+  if (explainsObjects(config)) parts.push(INFO_HOW_TO);
   if (playsAmbientSound(config)) {
     parts.push(
       config.ui.sound === 'none'
@@ -341,6 +346,7 @@ const NESTED_SCRIPTS = [
   'lp-share.js',
   'lp-start-button.js',
   'open-on-phone.js',
+  'part-info.js',
   'photo-timer.js',
   'pick-up.js',
   'shapes.js',

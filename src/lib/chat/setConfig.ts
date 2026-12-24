@@ -8,6 +8,7 @@ import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/con
 import type { ProjectRecord } from '../projects/store';
 import { lpNotice } from './lpNotice';
 import { keepLpOmitted } from './lpOmitted';
+import { keepObjectInfo } from './objectInfo';
 import { keepPartInfo } from './partInfo';
 import { keepShowOnPc } from './showOnPc';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
@@ -105,12 +106,17 @@ function parseInput(
   if (!parsed.ok) return parsed;
   const missing = missingSpiralHeights(previous, parsed.config);
   if (missing !== null) return { ok: false, errors: [missing] };
-  const heights = resetHeights(previous, keepOmitted(previous, parsed.config));
+  const info = keepObjectInfo(previous?.objects ?? [], parsed.config.objects);
+  const next = { ...parsed.config, objects: info.objects };
+  const heights = resetHeights(previous, keepOmitted(previous, next));
   return {
     ok: true,
     config: heights.config,
     notice:
-      keptNotice(previous, parsed.config) + heights.notice + sceneNotice(previous, heights.config),
+      keptNotice(previous, parsed.config) +
+      info.notice +
+      heights.notice +
+      sceneNotice(previous, heights.config),
   };
 }
 

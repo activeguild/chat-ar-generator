@@ -123,6 +123,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [!photo, PHOTO],
     [photo && !ui.photoCaption, PHOTO_CAPTION],
     [!findGame, FIND_GAME],
+    [!findGame && !objects.some((o) => o.info), PART_INFO],
     [!findGame && !pickUp, PICK_UP],
     [findGame && completion?.type !== 'message', COMPLETION],
     [findGame && !decoys && !findOrder, DECOY],

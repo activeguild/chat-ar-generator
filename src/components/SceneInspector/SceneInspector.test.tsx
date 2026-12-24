@@ -319,6 +319,43 @@ describe('SceneInspector', () => {
     expect(latest.features).toEqual({ ...editConfig.features, pickUp: false });
   });
 
+  it('押すと説明を出す: 見出しと文を直せ、空の見出しは誤りになる。外すと項目を消す（ar360-tap-info.md の R8）', async () => {
+    render(<Harness start={object(0)} />);
+    const check = screen.getByRole('checkbox', { name: '押すと説明を出す' });
+    expect(check).not.toBeChecked();
+    await userEvent.click(check);
+    expect(latest.objects[0]?.info).toEqual({ heading: '見出し', text: '' });
+    const heading = screen.getByLabelText('説明の見出し（30 文字まで）');
+    await userEvent.clear(heading);
+    expect(heading).toHaveAccessibleDescription(/必須|1 文字以上/);
+    await userEvent.type(heading, '月のランプ');
+    const text = screen.getByLabelText('説明の文（200 文字まで）');
+    await userEvent.type(text, '月面の明かり');
+    expect(latest.objects[0]?.info).toEqual({ heading: '月のランプ', text: '月面の明かり' });
+    expect(latest.objects[1]).toEqual(editConfig.objects[1]);
+    expect(heading).not.toHaveAccessibleDescription();
+    fireEvent.change(text, { target: { value: 'あ'.repeat(201) } });
+    expect(text).toHaveAccessibleDescription(/200 文字以下/);
+    expect(screen.getByText(/この画面では押しても開かない/)).toBeInTheDocument();
+    await userEvent.click(check);
+    expect(latest.objects[0]).toEqual(editConfig.objects[0]);
+  });
+
+  it('見つけるゲームが ON なら、説明の付いた物にだけ欄を残し、効かないことを添える（ar360-tap-info.md の R8）', () => {
+    const info = { heading: '月のランプ', text: '' };
+    const initial = {
+      ...editConfig,
+      features: { ...editConfig.features, findGame: true },
+      objects: editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o)),
+    };
+    const { unmount } = render(<Harness initial={initial} start={object(0)} />);
+    expect(screen.getByRole('checkbox', { name: '押すと説明を出す' })).toBeChecked();
+    expect(screen.getByText('見つけるゲームが ON の間は、説明は出ません')).toBeInTheDocument();
+    unmount();
+    render(<Harness initial={initial} start={object(1)} />);
+    expect(screen.queryByRole('checkbox', { name: '押すと説明を出す' })).toBeNull();
+  });
+
   it('環境音を選べ、編集画面では鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8）', async () => {
     const { unmount } = render(<Harness start={section('features')} />);
     const field = screen.getByLabelText('環境音');

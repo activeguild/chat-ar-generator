@@ -1,4 +1,4 @@
-// 画像トラッキングで、置いた物を押すと画面の下に出る説明（docs/specs/part-tap-info.md）。
+// 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md）。
 // 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
 
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
@@ -67,9 +67,23 @@ function keyedOut(video, uv) {
 
 /**
  * dock は説明と案内を出す領域（画面の下の .hud）、viewport は画面の大きさ（CSS の px）を返す関数。
- * 部品（part）は image-tracking.js のもので、settled（登場し終えたか）と place（holder・body・height）を読む
+ * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
+ * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
+ * hintsBehind なら、印がカメラの後ろにあっても案内を出す
  */
-export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMotion, showHint }) {
+export function createPartInfo(
+  THREE,
+  {
+    camera,
+    anchor,
+    dock,
+    viewport,
+    reduceMotion,
+    showHint,
+    isShown = () => anchor.visible,
+    hintsBehind = false,
+  },
+) {
   const items = [];
   let texture = null;
   let hint = null;
@@ -96,7 +110,8 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
     body.append(heading);
     dock.prepend(card, hint);
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') hide();
+      // 写真のプレビューなど、先に働いた Esc（処理済みの印が付く）と、それを押し続けた分では閉じない
+      if (e.key === 'Escape' && !e.repeat && !e.defaultPrevented) hide();
     });
   }
 
@@ -257,9 +272,13 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
       if (items.length === 0) return;
       camera.updateMatrixWorld();
       anchor.updateMatrixWorld();
-      for (const item of items) placeMark(item, time);
-      hint.hidden =
-        !showHint || used || !anchor.visible || !items.some((item) => item.mark.visible);
+      const shown = isShown();
+      for (const item of items) {
+        if (shown) placeMark(item, time);
+        else item.mark.visible = false;
+      }
+      const inView = ({ part, mark }) => mark.visible || (hintsBehind && part.settled);
+      hint.hidden = !showHint || used || !shown || !items.some(inView);
     },
   };
 }

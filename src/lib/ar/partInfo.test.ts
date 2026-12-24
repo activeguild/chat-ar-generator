@@ -41,7 +41,13 @@ afterEach(() => {
 type Spec = { x?: number; size?: number; info: { heading: string; text: string } };
 
 /** かざす画像を正面 2 m（1 = 画像の幅 1 m）に見る場面 */
-function scene({ distance = 2, showHint = true } = {}) {
+type Options = {
+  distance?: number;
+  showHint?: boolean;
+  isShown?: () => boolean;
+  hintsBehind?: boolean;
+};
+function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
   camera.position.set(0, 0, distance);
   const anchor = new THREE.Group();
@@ -52,6 +58,7 @@ function scene({ distance = 2, showHint = true } = {}) {
     viewport: () => ({ width: WIDTH, height: HEIGHT }),
     reduceMotion: true,
     showHint,
+    ...options,
   });
   const add = ({ x = 0, size = 0.5, info }: Spec, solid = true, height = 1) => {
     const holder = new THREE.Group();
@@ -81,6 +88,51 @@ const PEAR = { heading: 'なし', text: '' };
 const PX = HEIGHT / 2 / Math.tan(Math.PI / 6) / 2;
 
 describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
+  it('写真のプレビューなど、先に働いた Esc と、押し続けた分では閉じない（ar360-tap-info.md の R4）', () => {
+    const { infos, add } = scene();
+    infos.open(add({ info: APPLE }).part);
+    const press = (init: KeyboardEventInit = {}) =>
+      new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, ...init });
+    const handled = press();
+    handled.preventDefault();
+    window.dispatchEvent(handled);
+    window.dispatchEvent(press({ repeat: true }));
+    expect(texts()).toEqual(['りんご', '長野県で採れました']);
+    window.dispatchEvent(press());
+    expect(shownCard()).toBeNull();
+  });
+
+  it('isShown が false の間は印と案内を隠し、印を押せない（ar360-tap-info.md の R2・R6）', () => {
+    let shown = true;
+    const { infos, add, marks } = scene({ isShown: () => shown });
+    const { part } = add({ info: APPLE });
+    const off = 0.35 * 0.5 * PX;
+    infos.update(0);
+    expect([marks()[0].visible, hint()]).toEqual([true, INFO_HINT]);
+    expect(infos.markAt(200 + off, 400 - off, 0)).toBe(part);
+    shown = false;
+    infos.update(0);
+    expect([marks()[0].visible, hint()]).toEqual([false, null]);
+    expect(infos.markAt(200 + off, 400 - off, 0)).toBeNull();
+  });
+
+  it('hintsBehind なら、登場し終えた物がカメラの後ろにあっても案内を出す（ar360-tap-info.md の R6）', () => {
+    const behind = { distance: -2 };
+    const plain = scene(behind);
+    plain.add({ info: APPLE });
+    plain.infos.update(0);
+    expect(hint()).toBeNull();
+    document.querySelector('.part-info-hint')?.remove();
+    const { infos, add, marks } = scene({ ...behind, hintsBehind: true });
+    const { part } = add({ info: APPLE });
+    part.settled = false;
+    infos.update(0);
+    expect(hint()).toBeNull();
+    part.settled = true;
+    infos.update(0);
+    expect([marks()[0].visible, hint()]).toEqual([false, INFO_HINT]);
+  });
+
   it('説明のある物が無ければ、印も案内もカードも作らない（R12）', () => {
     const { infos, marks } = scene();
     infos.update(0);

@@ -539,6 +539,28 @@ describe('setConfig（押すと出る説明。part-tap-info.md の R10）', () =
   });
 });
 
+describe('setConfig（360 度の押すと出る説明。ar360-tap-info.md の R9）', () => {
+  it('省いた書き出しでは前の説明を残して知らせ、null を書けばやめられる', async () => {
+    const info = { heading: '月のランプ', text: '月面の明かり' };
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o));
+    const run = async (input: object) => {
+      const record = projectRecord({
+        config: { ...editConfig, objects },
+        uploads: editUploads,
+      });
+      const { text } = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+      return { text, objects: (record.config as typeof editConfig).objects };
+    };
+    const kept = await run(editConfig);
+    expect(kept.objects).toEqual(objects);
+    expect(kept.text).toContain('前の説明を残しました（月のランプ）');
+    const [first, ...rest] = editConfig.objects;
+    const stopped = await run({ ...editConfig, objects: [{ ...first, info: null }, ...rest] });
+    expect(stopped.objects).toEqual(editConfig.objects);
+    expect(stopped.text).not.toContain('info');
+  });
+});
+
 describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on-pc.md の R7）', () => {
   const shown = { ...itConfig, target: { ...itConfig.target, showOnPc: true } };
   const run = async (config: ArConfig, input: unknown) => {

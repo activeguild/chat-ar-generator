@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { Ar360Config } from '../ar360/config';
+import { keepObjectInfo } from './objectInfo';
+
+type ObjectSpec = Ar360Config['objects'][number];
+const make = (label: string, patch: Partial<ObjectSpec> = {}): ObjectSpec => ({
+  shape: 'sphere',
+  color: '#ff0000',
+  label,
+  ...patch,
+});
+const MOON = { heading: '月のランプ', text: '月面の明かり' };
+const STAR = { heading: '星', text: '' };
+const KEPT = (names: string) =>
+  `objects の info は書かれていなかったので、前の説明を残しました（${names}）。やめるときは、その物の info に null を書いてください。`;
+const LOST = (names: string) =>
+  `前の説明（${names}）は、付いていた物が無くなったか、どの物のものか決められないので外れました。残すときは、その物に info を書いて、もう一度書き出してください。`;
+
+describe('keepObjectInfo（ar360-tap-info.md の R9）', () => {
+  it('ラベルが同じ物が 1 つずつなら、色・形・順番が変わっても前の説明を残して知らせる', () => {
+    const before = [make('月', { info: MOON }), make('星')];
+    const moon = make('月', { shape: 'heart', color: '#00FF00' });
+    expect(keepObjectInfo(before, [make('星'), moon])).toEqual({
+      objects: [make('星'), { ...moon, info: MOON }],
+      notice: KEPT('月のランプ'),
+    });
+  });
+
+  it('ラベルの無い物・ラベルの重なる物は、並びも設定も同じときだけ残す（色の大文字・小文字は区別しない）', () => {
+    for (const label of ['', '月']) {
+      const before = [make(label, { info: MOON }), make(label, { info: STAR })];
+      const { objects, notice } = keepObjectInfo(before, [
+        make(label, { color: '#FF0000' }),
+        make(label),
+      ]);
+      expect(objects.map((o) => o.info)).toEqual([MOON, STAR]);
+      expect(notice).toBe(KEPT('月のランプ・星'));
+    }
+  });
+
+  it('ラベルの無い物の色を入れ替えたら、どちらにも付けずに知らせる', () => {
+    const blue = { color: '#0000FF' };
+    const before = [make('', { info: MOON }), make('', { ...blue, info: STAR })];
+    const after = [make('', blue), make('')];
+    expect(keepObjectInfo(before, after)).toEqual({
+      objects: after,
+      notice: LOST('月のランプ・星'),
+    });
+  });
+
+  it('ラベルを変えた・物が無くなったら、外れたことを知らせる', () => {
+    const before = [make('月', { info: MOON })];
+    for (const after of [[make('太陽')], [make('太陽'), make('星')]]) {
+      expect(keepObjectInfo(before, after)).toEqual({
+        objects: after,
+        notice: LOST('月のランプ'),
+      });
+    }
+  });
+
+  it('null なら項目ごと消し、書いた説明はそのまま使う。どちらも知らせない', () => {
+    const before = [make('月', { info: MOON })];
+    expect(keepObjectInfo(before, [make('月', { info: null })])).toEqual({
+      objects: [make('月')],
+      notice: '',
+    });
+    const rewritten = [make('月', { info: STAR })];
+    expect(keepObjectInfo(before, rewritten)).toEqual({ objects: rewritten, notice: '' });
+    // 名前を変えた物に、同じ説明を書き直した
+    const renamed = [make('太陽', { info: { ...MOON } })];
+    expect(keepObjectInfo(before, renamed)).toEqual({ objects: renamed, notice: '' });
+  });
+
+  it('前の設定が無ければ、何も足さない', () => {
+    expect(keepObjectInfo([], [make('月')])).toEqual({ objects: [make('月')], notice: '' });
+  });
+});

@@ -1,0 +1,7 @@
+@use "../../styles/variables" as *;
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
