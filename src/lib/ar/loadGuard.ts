@@ -8,6 +8,7 @@ const STYLE = `<style>
 .load-trouble button { padding: 12px 22px; border: 0; border-radius: 999px; background: #14213d; color: #fbf7ef; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
 .load-trouble-bare { top: 0; right: 0; bottom: 0; left: 0; max-width: none; padding: 30vh 24px 0; border-radius: 0; }
 .load-trouble-bare p { max-width: 384px; margin: 0 auto 10px; }
+.load-bare body { visibility: hidden; }
 .load-failed #start { padding-bottom: 14rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 13rem); }
 </style>
 `;
@@ -101,6 +102,8 @@ export function loadGuard(files: string[]): string {
     if (missing.length === 0) return;
     stop();
     box.className = 'load-trouble load-trouble-bare';
+    // 覆った後ろの開始ボタンを、キーボードや読み上げソフトから押せないようにする
+    root.classList.add('load-bare');
     for (var i = 0; i < missing.length; i++) missing[i].parentNode.removeChild(missing[i]);
   }
   // 空・文の切れ目で途切れたファイルは、読む名前が無いという例外になる。読んだ側から出るので、このページの例外や、

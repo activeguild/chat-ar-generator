@@ -1,5 +1,6 @@
 import { copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { addFileVersions } from '../ar/fileVersions';
 import { copyThree } from '../ar/oldSafari';
 import { writeQrScript } from '../ar/qrScript';
 import { copyFiles, replaceFolder } from '../ar360/publish';
@@ -55,5 +56,6 @@ export async function publishImageTracking(input: ImageTrackingPublishInput): Pr
     for (const file of imageTrackingFiles(config)) {
       await copyFile(assetPath(file), join(staging, file));
     }
+    await addFileVersions(staging, ['xr.js', 'xr-tracking.js']);
   });
 }

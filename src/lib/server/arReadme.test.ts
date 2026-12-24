@@ -39,7 +39,7 @@ describe('arReadme', () => {
       '・ファイルの名前を変えたり、フォルダに分けたりしないでください。ページがファイルを読み込めなくなります。',
     );
     expect(body).toContain(
-      '・AR を作り直したときは、新しい ZIP の中身ですべて置き換えてください。',
+      '・AR を作り直したときは、新しい ZIP の中身ですべて置き換えてください。1 つずつ置くときは、index.html を最後にしてください（途中で開いた人の端末に、古いファイルが残ることがあります）。',
     );
     expect(body).toContain('・README.txt（このファイル）は置かなくても動きます。');
     expect(text(data)).not.toContain('8thwall-licenses.txt');

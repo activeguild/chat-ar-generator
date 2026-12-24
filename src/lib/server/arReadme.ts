@@ -29,7 +29,7 @@ export function arReadme(config: ArConfig | null, cardUrl?: string): Buffer {
     `・https:// で始まる URL で公開してください。${devices}は HTTPS でないと使えません。`,
     '・index.html を直接開いても動きません。手元で確かめるときは Web サーバーで配ってください（例: このフォルダで python3 -m http.server を実行し、表示された URL を開く）。',
     '・ファイルの名前を変えたり、フォルダに分けたりしないでください。ページがファイルを読み込めなくなります。',
-    '・AR を作り直したときは、新しい ZIP の中身ですべて置き換えてください。',
+    '・AR を作り直したときは、新しい ZIP の中身ですべて置き換えてください。1 つずつ置くときは、index.html を最後にしてください（途中で開いた人の端末に、古いファイルが残ることがあります）。',
     ...(cardUrl === undefined
       ? []
       : [

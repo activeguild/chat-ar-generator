@@ -1457,7 +1457,8 @@ void main() {
 
   let targetData = null;
   async function loadTarget() {
-    const res = await fetch('./target.json');
+    // 名前がいつも同じなので、置き直す前の画像の情報を使わないよう、保存した分が新しいかを確かめて読む
+    const res = await fetch('./target.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`target.json: ${res.status}`);
     targetData = await res.json();
     props = targetData.properties;
