@@ -186,6 +186,25 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     },
   );
 
+  it('真下の近くを見ているときも、後ろの高い所の物へは、逆さに回さず起こしてもらう', () => {
+    for (const pitch of [-80, -85, -89, -95]) {
+      for (const height of [70, 75, 80]) {
+        expect(guide(180, height, { pitch })).toBe('上のほうにあります');
+      }
+    }
+  });
+
+  it.each([85, -85, 95])(
+    '横倒し（%i 度）に持っていても、横の物は「右」「左」と案内する',
+    (roll) => {
+      const tallCard = openArea(60 * DEG, 0.46, 0.12, 0.42);
+      for (const pitch of [-10, 0, 10]) {
+        expect(guide(60, 0, { pitch, roll }, tallCard)).toBe('右のほうにあります');
+        expect(guide(-60, 0, { pitch, roll }, tallCard)).toBe('左のほうにあります');
+      }
+    },
+  );
+
   it.each([80, 89, 91, 100, -100])(
     '横倒し（%i 度）に持っていても、60 度の前後で足元の物の案内が入れ替わらない',
     (roll) => {

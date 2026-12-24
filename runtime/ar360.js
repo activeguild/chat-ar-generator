@@ -379,13 +379,15 @@ function tiltToSee({ x, y, z }, area, { facingUp, upright, least }) {
   const highest = Math.atan(area.above);
   // 左右の端ぎりぎりでは、わずかな角度でしか見えず、行き過ぎると見えない。余裕が無ければ、左右に向いてもらう
   const widest = 0.9 * area.width * depth;
-  // 起こす角度は -180〜180 度の近いほうにする
-  const most = Math.atan2(Math.sin(at - lowest), Math.cos(at - lowest));
+  // いまの傾き（正面を見ていれば 0、真下は -90 度、越えるともっと小さい）。起こした後の傾きから引けば、
+  // 真下・真上を通って逆さに回る向きにならない
+  const now = Math.atan2(facingUp, upright);
+  const reach = Math.hypot(facingUp, upright);
   const tilts = [];
   for (let to = lowest; to <= highest; to += DEG) {
-    const tilt = most - (to - lowest);
-    const stays = upright * Math.cos(tilt) - facingUp * Math.sin(tilt) >= least;
-    if (stays && Math.abs(x) <= widest * Math.cos(to)) tilts.push(tilt);
+    const then = Math.atan2(Math.sin(now + at - to), Math.cos(now + at - to));
+    const stays = reach * Math.cos(then) >= least;
+    if (stays && Math.abs(x) <= widest * Math.cos(to)) tilts.push(then - now);
   }
   return tilts.length === 0 ? null : (tilts[0] + tilts[tilts.length - 1]) / 2;
 }
@@ -401,11 +403,12 @@ export function wayTo(view, area, { turn, rise, pitch, upright, shaky }) {
   const vertical = (move) => `${move > 0 ? '上' : '下'}のほうにあります`;
   const least = shaky ? 0 : Math.cos(PITCH_LIMIT);
   const tilt = tiltToSee(view, area, { facingUp: Math.sin(pitch), upright, least });
-  if (tilt !== null) return vertical(tilt);
+  // 画面の回転を止めて横倒しに持っていると、画面の上下は左右に当たるので、方角と高さの差で決める
+  const sideways = Math.hypot(Math.sin(pitch), upright) < Math.cos(45 * DEG);
+  if (tilt !== null && !sideways) return vertical(tilt);
   // 正面にあるのに見える所に入らないのは、足元のごく近くか、スマホを横に傾けているとき。高さを合わせてもらう
   // （見える所の中央は視線より raise だけ上。視線と比べると、カードの裏の物を「上」と案内してしまう）
   // 真下を越えて寝かせると、方角が入れ替わり、横の傾きが 180 度のあたりになる。そのときは先に起こしてもらう
-  // （横倒しに持った 90 度のあたりは含めない）
   const flipped = upright < Math.cos(pitch) * Math.cos(135 * DEG);
   if (!flipped && Math.abs(turn) <= Math.atan(area.width) / 3) {
     return vertical(rise - area.raise);
