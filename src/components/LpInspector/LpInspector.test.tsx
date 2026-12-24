@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { iconOf } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
@@ -57,7 +58,9 @@ const withBlocks = (blocks: LpBlock[]): ArConfig => ({
 });
 const blockList = () =>
   within(
-    within(screen.getByRole('navigation', { name: '部品の一覧' })).getByRole('list'),
+    within(screen.getByRole('navigation', { name: '部品の一覧' })).getAllByRole(
+      'list',
+    )[1] as HTMLElement,
   ).getAllByRole('listitem');
 
 describe('LpInspector', () => {
@@ -363,6 +366,16 @@ describe('LpInspector', () => {
     expect(button('1 枚目の写真を消す')).toBeDisabled();
     expect(button('2 枚目の写真を消す')).toBeDisabled();
     expect(button('1 枚目の写真を前へ')).toBeDisabled();
+    for (const [name, icon] of [
+      ['1 枚目の写真を前へ', 'arrow-up'],
+      ['1 枚目の写真を後ろへ', 'arrow-down'],
+      ['1 枚目の写真を消す', 'trash'],
+    ] as const) {
+      expect(button(name)).toHaveTextContent('');
+      expect(iconOf(button(name))).toBe(icon);
+    }
+    expect(add()).toHaveTextContent('写真を足す');
+    expect(iconOf(add())).toBe('plus');
     expect(button('2 枚目の写真を後ろへ')).toBeDisabled();
 
     fireEvent.change(group.getByLabelText('写真 2'), { target: { value: 'image-3.png' } });

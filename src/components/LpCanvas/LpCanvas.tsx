@@ -1,7 +1,9 @@
+import { type LucideIcon, Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import { renderArPage } from '../../lib/ar/page';
 import { moveBlock, sameConfig, setBlockItems, setBlockText } from '../../lib/ar360/editing';
+import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './LpCanvas.module.scss';
 
 type Props = {
@@ -26,9 +28,15 @@ type Shown = {
 type Screen = 'phone' | 'pc';
 
 // スマホは、iPhone の Safari でアドレスバーなどを除いた見える範囲の大きさ
-const SCREENS: { value: Screen; label: string; width: number; height: number }[] = [
-  { value: 'phone', label: 'スマホ', width: 390, height: 664 },
-  { value: 'pc', label: 'PC', width: 1280, height: 720 },
+const SCREENS: {
+  value: Screen;
+  label: string;
+  Icon: LucideIcon;
+  width: number;
+  height: number;
+}[] = [
+  { value: 'phone', label: 'スマホ', Icon: Smartphone, width: 390, height: 664 },
+  { value: 'pc', label: 'PC', Icon: Monitor, width: 1280, height: 720 },
 ];
 
 const isIndex = (value: unknown, length: number): value is number =>
@@ -136,19 +144,12 @@ export function LpCanvas({ projectId, config, revision, selected, onSelect, onCh
   return (
     <div className={styles.view}>
       <div className={styles.toolbar}>
-        <fieldset className={styles.group} aria-label="画面の大きさ">
-          {SCREENS.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              className={styles.tool}
-              aria-pressed={s.value === selectedScreen}
-              onClick={() => setSelectedScreen(s.value)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </fieldset>
+        <SwitchGroup
+          label="画面の大きさ"
+          options={SCREENS}
+          value={selectedScreen}
+          onChange={setSelectedScreen}
+        />
         {/* 等倍のときも場所は空けておく。文が折り返す窓で、文の有無や
             桁数（100% と 99%）で置く場所の高さ（＝縮め方）が変わると、縮め方が行き来し続ける */}
         <p className={styles.note} style={{ visibility: scale < 1 ? 'visible' : 'hidden' }}>

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { createCards } from '../../lib/publish/printCards';
+import { createPop } from '../../lib/publish/printPop';
 import {
   createPoster,
   loadPicture,
@@ -15,9 +16,13 @@ const NO_HEADING = '見出しを入れてください';
 const PICTURE_FAILED =
   '絵を読み込めませんでした。もう一度お試しください。チェックを外すと、絵の無いポスターを作れます';
 
-type PaperKind = 'poster' | 'cards';
+type PaperKind = 'poster' | 'cards' | 'pop';
 
-const PAPER_NAMES: Record<PaperKind, string> = { poster: 'ポスター', cards: '配るカード' };
+const PAPER_NAMES: Record<PaperKind, string> = {
+  poster: 'ポスター',
+  cards: '配るカード',
+  pop: '卓上 POP ',
+};
 
 const PICTURE_LABELS: Record<PosterStyle['picture']['kind'], string> = {
   scene: 'ポスターに背景の景色を入れる',
@@ -30,6 +35,8 @@ const TARGET_POSTER_NOTE =
   '用紙サイズを A4 にして印刷し、貼る前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください';
 const CARDS_NOTE =
   '用紙サイズを A4 にして厚めの紙に印刷し、「＋」の印に合わせて切ってください。配る前にスマホで読み取れることを確かめてください';
+const POP_NOTE =
+  '用紙サイズを A4 にして厚めの紙に印刷し、点線で折って三角に立て、「のりしろ」で留めてください。置く前にスマホで読み取れることを確かめてください';
 
 type Props = {
   projectId: string;
@@ -64,8 +71,8 @@ export function PrintPoster({ projectId, url, style }: Props) {
     textColor: style.textColor,
   };
   const picture = withPicture ? style.picture : null;
-  // カードには絵が入らないので、絵が変わっても出したままにする
-  const cardsInputs = JSON.stringify(poster);
+  // カードと卓上 POP には絵が入らないので、絵が変わっても出したままにする
+  const plainInputs = JSON.stringify(poster);
   const inputs = JSON.stringify({ poster, picture });
   // 絵を読む間に入力が変わったら、前の入力の結果で、いま出ている物を書き換えない
   const latest = useRef(inputs);
@@ -86,9 +93,15 @@ export function PrintPoster({ projectId, url, style }: Props) {
     },
     {
       kind: 'cards',
-      png: current(pngs.cards, cardsInputs),
+      png: current(pngs.cards, plainInputs),
       alt: '配るカードを並べた紙の見本',
       note: CARDS_NOTE,
+    },
+    {
+      kind: 'pop',
+      png: current(pngs.pop, plainInputs),
+      alt: '卓上 POP の紙の見本',
+      note: POP_NOTE,
     },
   ] as const;
 
@@ -127,15 +140,16 @@ export function PrintPoster({ projectId, url, style }: Props) {
     }
   };
 
-  const makeCards = () => {
+  /** 絵の入らない紙を作る */
+  const makePlain = (kind: 'cards' | 'pop', draw: (paper: Poster) => string) => {
     setFailure(undefined);
     if (poster.heading === '') fail(NO_HEADING);
-    else create('cards', cardsInputs, () => createCards(poster));
+    else create(kind, plainInputs, () => draw(poster));
   };
 
   return (
-    <section className={styles.box} aria-label="ポスターと配るカード">
-      <h3 className={styles.title}>ポスターと配るカード</h3>
+    <section className={styles.box} aria-label="ポスター・カード・卓上 POP">
+      <h3 className={styles.title}>ポスター・カード・卓上 POP</h3>
       <form
         className={styles.form}
         noValidate
@@ -182,7 +196,8 @@ export function PrintPoster({ projectId, url, style }: Props) {
           <Button type="submit" disabled={loading}>
             {loading ? 'ポスターを作っています…' : 'ポスターを作る'}
           </Button>
-          <Button onClick={makeCards}>配るカードを作る</Button>
+          <Button onClick={() => makePlain('cards', createCards)}>配るカードを作る</Button>
+          <Button onClick={() => makePlain('pop', createPop)}>卓上 POP を作る</Button>
         </div>
         {error !== null && (
           <p id={errorId} className={styles.error} role="alert">

@@ -22,6 +22,7 @@ import {
   GLOW_EMISSIVE,
   giftGeometry,
   glowHalo,
+  houseGeometry,
   snowmanGeometry,
   spinShape,
   treasureChestGeometry,
@@ -280,6 +281,7 @@ const GEOMETRIES = {
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.5),
   snowman: (T) => snowmanGeometry(T, 1, -0.5),
   trophy: (T) => trophyGeometry(T, 1, -0.5),
+  house: (T) => houseGeometry(T, 1, -0.5),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
@@ -936,13 +938,25 @@ export function startAr360(THREE, config) {
     // 歩いた分の残りも、裏でなめらかに進めない
     walkTarget.copy(camera.position);
   }
+  // クリアのカードの「記念写真を撮る」（docs/specs/find-game-clear-photo.md）で撮り始めたか。
+  // 撮り終わる・止める・失敗するのどれでも、案内を読み直せるようカードへ戻す
+  let backToDone = false;
+  let photoEndedAt = null; // 撮影を終えた（プレビューを閉じた・止めた・失敗した）時刻
+  function endPhoto() {
+    photoEndedAt = performance.now();
+    if (!backToDone) return;
+    backToDone = false;
+    openDoneCard();
+  }
+  let countAndShoot = null;
   if ($('photo')) {
-    bindPhotoTimer({
+    countAndShoot = bindPhotoTimer({
       shutter: $('photo'),
       choice: $('photoTimer'),
       count: $('photoCount'),
       isBusy: () => photoBusy,
       shoot,
+      onCancel: endPhoto,
     });
   }
 
@@ -965,6 +979,7 @@ export function startAr360(THREE, config) {
     setTimeout(() => {
       if (note.textContent === PHOTO_FAILED) note.textContent = wasGuide ? guideText() : before;
     }, 4000);
+    endPhoto();
   }
 
   // プレビューの間は、裏の体験中の画面の部品を押せず、キーボードでも選べないようにする（決定 160）
@@ -1075,6 +1090,7 @@ export function startAr360(THREE, config) {
     photo = null;
     photoBusy = false;
     $('photo').focus();
+    endPhoto();
   }
   on('photoClose', 'click', closePhoto);
   if (photoView) {
@@ -1555,6 +1571,24 @@ export function startAr360(THREE, config) {
   // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
   // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
   const DONE_MIN_HEIGHT = 120;
+  const doneBody = doneCard?.querySelector('.done-body');
+  const doneActions = doneCard?.querySelector('.done-actions');
+  // 文の列を選べなくすると、カードの外へフォーカスが落ちて、閉じたときに元の部品へ戻せない。Space で読み進めている人が
+  // 続けて押してもカードが閉じないよう、ボタンではなくカード自体へ移す。操作していないページでは奪わない（決定 178）
+  function holdDoneFocus() {
+    const box = doneBody.parentElement;
+    box.tabIndex = -1;
+    if (document.hasFocus()) box.focus({ preventScroll: true });
+    else doneBody.blur();
+  }
+  // 縦に回すと列が箱でなくなり（display: contents）、resize が届く前にブラウザがフォーカスを外すことがある。
+  // 外している最中は移せないので、終わってから移す
+  doneBody?.addEventListener('blur', () => {
+    if (getComputedStyle(doneBody).display !== 'contents') return;
+    setTimeout(() => {
+      if (!doneCard.hidden && document.activeElement === document.body) holdDoneFocus();
+    });
+  });
   function fitDoneCard() {
     if (doneCard.hidden) return;
     const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom + 8);
@@ -1562,12 +1596,31 @@ export function startAr360(THREE, config) {
       16,
       innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top + 8,
     );
-    const fits = innerHeight - top - bottom >= DONE_MIN_HEIGHT;
+    // 左右に並ぶ背の低い画面では、ボタンの列（とカードの上下の余白 24px）が全部入る高さ。縦に並ぶ画面では列の高さは 0
+    const needed = doneActions.offsetHeight === 0 ? DONE_MIN_HEIGHT : doneActions.offsetHeight + 24;
+    const fits = innerHeight - top - bottom >= needed;
     doneCard.style.paddingTop = `${fits ? top : 16}px`;
     doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
+    // 左右に並ぶ画面では、文の列だけがスクロールする。「閉じる」はその外にあり、Safari は中に押せる物の無い列を
+    // Tab で選べないので、入り切らないときだけ選べるようにする
+    const scrolls = doneBody.hasAttribute('tabindex');
+    // 選べる間は、列の下に CSS で 20px の余白が付いている
+    const overflows = doneBody.scrollHeight - (scrolls ? 20 : 0) > doneBody.clientHeight + 1;
+    // 変わらないときは触らない（付け外しで余白が一度消えると、下まで読んだ所から戻る）
+    if (overflows === scrolls) return;
+    if (overflows) {
+      doneBody.tabIndex = 0;
+      doneBody.setAttribute('role', 'group');
+      doneBody.setAttribute('aria-label', 'メッセージ');
+      return;
+    }
+    if (document.activeElement === doneBody) holdDoneFocus();
+    for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
   function openDoneCard() {
     doneCard.hidden = false;
+    // 背の低い画面で、目盛りと見つけた数をしまう。段の高さが変わるので、収める前に付ける
+    document.body.classList.add('done-open');
     doneOpenedAt = performance.now();
     fitDoneCard();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
@@ -1578,13 +1631,14 @@ export function startAr360(THREE, config) {
       // フォーカスでカードの中が一番下までスクロールし、見出しが隠れないようにする
       $('doneClose').focus({ preventScroll: true });
     }
-    doneCard.querySelector('.done-box').scrollTop = 0;
+    for (const part of doneCard.querySelectorAll('.done-box, .done-body')) part.scrollTop = 0;
   }
   function closeDoneCard() {
     // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
     const focused = document.activeElement;
     const hadFocus = doneCard.contains(focused);
     doneCard.hidden = true;
+    document.body.classList.remove('done-open');
     doneClosedAt = performance.now();
     if (hadFocus) {
       // 開く前にフォーカスのあった部品へ戻す（決定 177）。戻せなければ（隠れた・押せない部品）外す
@@ -1626,6 +1680,11 @@ export function startAr360(THREE, config) {
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);
     on('doneReplay', 'click', replay);
+    on('donePhoto', 'click', () => {
+      closeDoneCard();
+      backToDone = true;
+      countAndShoot(3);
+    });
     // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
     // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
     let press = null; // 最後に押した指 { id, at, endedAt }
@@ -1657,7 +1716,9 @@ export function startAr360(THREE, config) {
       (e) => {
         const at = pressTime(e, press);
         const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, at);
-        if (!justOpened && !isStrayTap(doneClosedAt, at)) return;
+        // プレビューの「閉じる」の 2 回目が、カードの外の「撮影」に当たっても、次の写真を撮らない
+        const photoJustEnded = isStrayTap(photoEndedAt, at);
+        if (!justOpened && !photoJustEnded && !isStrayTap(doneClosedAt, at)) return;
         e.preventDefault();
         e.stopPropagation();
       },
@@ -1672,8 +1733,11 @@ export function startAr360(THREE, config) {
     window.addEventListener('keydown', (e) => {
       // 写真のプレビューを出している間の Esc はプレビューだけを閉じる（裏のカードは隠れている。決定 170）。
       // プレビューの Esc の処理が先に走って photo-open を外すので、処理済みの印（defaultPrevented）でも見分ける
-      if (e.key !== 'Escape' || e.defaultPrevented || doneCard.hidden) return;
+      // 押し続けた分は、タイマーを止める・プレビューを閉じるつもりで押したもの（その後にカードへ戻る）
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || doneCard.hidden) return;
       if (document.body.classList.contains('photo-open')) return;
+      // 撮影を止めた・プレビューを閉じた Esc の続けて押した 2 回目で、カードまで閉じない
+      if (isStrayTap(photoEndedAt, e.timeStamp)) return;
       closeDoneCard();
     });
   }

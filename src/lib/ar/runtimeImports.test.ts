@@ -80,6 +80,7 @@ describe('ランタイムが読むファイル', () => {
         'open-on-phone.js',
         'part-appear.js',
         'part-info.js',
+        'pick-up.js',
         'spark-points.js',
       ]),
     );

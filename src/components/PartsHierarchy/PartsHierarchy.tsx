@@ -1,3 +1,13 @@
+import {
+  Copy,
+  type LucideIcon,
+  Palette,
+  Plus,
+  ScanLine,
+  Smartphone,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import { PART_TYPES } from '../../lib/imageTracking/config';
 import {
@@ -11,6 +21,7 @@ import {
   removePart,
 } from '../../lib/imageTracking/editing';
 import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import { EditorRow } from '../EditorRow/EditorRow';
 import styles from './PartsHierarchy.module.scss';
 
 /** 一覧で選べる、部品以外の設定のまとまり */
@@ -25,6 +36,13 @@ export const PARTS_SECTION_NAMES: Record<PartsSection, string> = {
   features: '機能',
   ui: '体験中の UI',
   target: 'かざす画像',
+};
+
+const SECTION_ICONS: Record<PartsSection, LucideIcon> = {
+  colors: Palette,
+  features: Sparkles,
+  ui: Smartphone,
+  target: ScanLine,
 };
 
 type Props = {
@@ -57,43 +75,35 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
   };
   return (
     <nav className={styles.hierarchy} aria-label="一覧">
-      <div className={styles.heading}>
-        <h3 className={styles.title}>部品</h3>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="選んだ部品を複製"
-          title="選んだ部品を複製"
-          disabled={selectedPart === null || !canDuplicatePart(config, selectedPart)}
-          onClick={() => duplicate(selectedPart as number)}
-        >
-          ⧉
-        </button>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="選んだ部品を削除"
-          title="選んだ部品を削除"
-          disabled={selectedPart === null || parts.length <= 1}
-          onClick={() => remove(selectedPart as number)}
-        >
-          −
-        </button>
-      </div>
+      <h3 className={styles.title}>部品</h3>
       <ul className={styles.list}>
         {parts.map((p, i) => (
-          // 部品に ID は無く、選択も番号で持つ
-          // biome-ignore lint/suspicious/noArrayIndexKey: 部品に ID が無いため
-          <li key={i}>
-            <button
-              type="button"
-              className={styles.item}
-              aria-pressed={selectedPart === i}
-              onClick={() => onSelect({ kind: 'part', index: i })}
-            >
-              {partName(p, i)}
-            </button>
-          </li>
+          <EditorRow
+            // 部品に ID は無く、選択も番号で持つ
+            // biome-ignore lint/suspicious/noArrayIndexKey: 部品に ID が無いため
+            key={i}
+            name={partName(p, i)}
+            selected={selectedPart === i}
+            onSelect={() => onSelect({ kind: 'part', index: i })}
+            actions={[
+              {
+                id: 'duplicate',
+                icon: Copy,
+                label: '選んだ部品を複製',
+                title: '選んだ部品を複製（Ctrl+D / ⌘D）',
+                disabled: !canDuplicatePart(config, i),
+                onClick: () => duplicate(i),
+              },
+              {
+                id: 'remove',
+                icon: Trash2,
+                label: '選んだ部品を削除',
+                title: '選んだ部品を削除（Delete）',
+                disabled: parts.length <= 1,
+                onClick: () => remove(i),
+              },
+            ]}
+          />
         ))}
       </ul>
       <h3 className={styles.title}>部品を足す</h3>
@@ -107,23 +117,21 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
             disabled={!canAddPart(config, type, { uploads, media })}
             onClick={() => add(type)}
           >
-            ＋ {PART_NAMES[type]}
+            <Plus size={16} aria-hidden="true" />
+            {PART_NAMES[type]}
           </button>
         ))}
       </div>
       <h3 className={styles.title}>シーン</h3>
       <ul className={styles.list}>
         {(Object.keys(PARTS_SECTION_NAMES) as PartsSection[]).map((section) => (
-          <li key={section}>
-            <button
-              type="button"
-              className={styles.item}
-              aria-pressed={selection?.kind === 'section' && selection.section === section}
-              onClick={() => onSelect({ kind: 'section', section })}
-            >
-              {PARTS_SECTION_NAMES[section]}
-            </button>
-          </li>
+          <EditorRow
+            key={section}
+            name={PARTS_SECTION_NAMES[section]}
+            icon={SECTION_ICONS[section]}
+            selected={selection?.kind === 'section' && selection.section === section}
+            onSelect={() => onSelect({ kind: 'section', section })}
+          />
         ))}
       </ul>
     </nav>

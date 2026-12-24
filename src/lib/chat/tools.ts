@@ -27,6 +27,7 @@ import {
   ORBITS,
   PART_MOTION_DESCRIPTION,
   PART_MOTIONS,
+  PART_PICK_UP_DESCRIPTION,
   PART_TYPES,
   SHOW_ON_PC_DESCRIPTION,
   TAP_TYPES,
@@ -413,7 +414,7 @@ export const TOOLS: BetaTool[] = [
               rotation: {
                 type: 'object',
                 description:
-                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman・trophy は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman・trophy・house は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                 properties: {
                   x: { type: 'number' },
                   y: { type: 'number' },
@@ -674,6 +675,7 @@ export const TOOLS: BetaTool[] = [
               },
               required: ['type'],
             },
+            pickUp: { type: 'boolean', description: PART_PICK_UP_DESCRIPTION },
           },
           required: ['fireworks', 'ambient'],
         },

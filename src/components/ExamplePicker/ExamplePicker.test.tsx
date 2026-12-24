@@ -5,7 +5,7 @@ import { ExamplePicker } from './ExamplePicker';
 
 describe('ExamplePicker', () => {
   it('見出しと 6 つの例を、名前と使いみちつきのボタンで出す', () => {
-    render(<ExamplePicker disabled={false} onPick={vi.fn()} />);
+    render(<ExamplePicker disabled={false} creating={null} onPick={vi.fn()} />);
     const region = screen.getByRole('region', { name: '例から始める' });
     expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('例から始める');
     expect(
@@ -28,7 +28,9 @@ describe('ExamplePicker', () => {
   });
 
   it('絵は飾りとして出し、読めなければ同じ大きさの空きにする', () => {
-    const { container } = render(<ExamplePicker disabled={false} onPick={vi.fn()} />);
+    const { container } = render(
+      <ExamplePicker disabled={false} creating={null} onPick={vi.fn()} />,
+    );
     const images = container.querySelectorAll('img');
     expect(images).toHaveLength(6);
     // next/image は読み込みの失敗を拾うために src を付け直すので、絶対 URL になる
@@ -42,13 +44,23 @@ describe('ExamplePicker', () => {
 
   it('押した例の id を渡す', async () => {
     const onPick = vi.fn();
-    render(<ExamplePicker disabled={false} onPick={onPick} />);
+    render(<ExamplePicker disabled={false} creating={null} onPick={onPick} />);
     await userEvent.click(screen.getByRole('button', { name: /港の花火大会/ }));
     expect(onPick).toHaveBeenCalledExactlyOnceWith('harborFireworks');
   });
 
-  it('作成中は押せない', () => {
-    render(<ExamplePicker disabled onPick={vi.fn()} />);
+  it('作成中は押せない。押した例にだけ、そのことを出す', () => {
+    render(<ExamplePicker disabled creating="aquarium" onPick={vi.fn()} />);
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
+    expect(screen.getByRole('button', { name: /空飛ぶ水族館/ })).toHaveTextContent(
+      '空飛ぶ水族館作成中…',
+    );
+    // 押せないほかの例は薄くするが、押した例は「作成中…」が読めるように薄くしない
+    expect(
+      screen
+        .getAllByRole('button')
+        .filter((b) => b.classList.contains('creating'))
+        .map((b) => b.textContent),
+    ).toEqual(['空飛ぶ水族館作成中…']);
   });
 });

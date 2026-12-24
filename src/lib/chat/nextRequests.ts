@@ -12,7 +12,7 @@ import {
 import { MAX_BLOCKS } from '../ar360/editing';
 import { textProblem } from '../ar360/readability';
 import type { ImageTrackingConfig } from '../imageTracking/config';
-import { hasPartInfo, MAX_PARTS } from '../imageTracking/config';
+import { canPickUp, hasPartInfo, MAX_PARTS } from '../imageTracking/config';
 
 /** 「次に頼めること」の案。label はボタンの文字、text は押すと入力欄に入る文（docs/specs/next-requests.md） */
 export type NextRequest = { label: string; text: string };
@@ -151,6 +151,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [lacksBlock(lp, 'logo'), LOGO],
     [parts.length < MAX_PARTS && !linked, LINK],
     [explains && !hasPartInfo(config), PART_INFO],
+    [!features.pickUp && parts.some(canPickUp), PICK_UP],
     [lacksBlock(lp, 'share'), SHARE],
     [!target.showOnPc, TARGET_ON_PC],
     [ambient.type === 'none', AMBIENT],

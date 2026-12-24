@@ -67,9 +67,11 @@ export function bindPhotoButtons(row, onReady) {
 
 /**
  * shutter = 撮影ボタン、choice = 秒数のボタン、count = 残りの秒数を出す所。
- * isBusy が true の間（写真を作っている・プレビューを出している）は、どちらのボタンを押しても何もしない
+ * isBusy が true の間（写真を作っている・プレビューを出している）は、どちらのボタンを押しても何もしない。
+ * 数えている途中で止めたら onCancel を呼ぶ。
+ * 返す関数は、少なくとも atLeast 秒は数えてから撮る（数えている・撮っている途中なら、その分をそのまま続ける）
  */
-export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
+export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot, onCancel }) {
   let seconds = 0;
   let counting = null; // { left, timer }
   let changedAt = -DOUBLE_TAP; // 数え始めた・止めた時刻
@@ -81,9 +83,20 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
   }
 
   function stop() {
-    if (!counting) return;
     clearInterval(counting.timer);
     counting = null;
+    changedAt = performance.now();
+    show();
+  }
+
+  function cancel() {
+    if (!counting) return;
+    stop();
+    onCancel();
+  }
+
+  function start(from) {
+    counting = { left: from, timer: setInterval(tick, 1000) };
     changedAt = performance.now();
     show();
   }
@@ -107,7 +120,7 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
   shutter.addEventListener('click', () => {
     if (performance.now() - changedAt < DOUBLE_TAP) return;
     if (counting) {
-      stop();
+      cancel();
       return;
     }
     if (isBusy()) return;
@@ -115,9 +128,7 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
       shoot();
       return;
     }
-    counting = { left: seconds, timer: setInterval(tick, 1000) };
-    changedAt = performance.now();
-    show();
+    start(seconds);
   });
   // 押したままの Enter は click がくり返し届き、始めては止めるをくり返す
   shutter.addEventListener('keydown', ignoreHeldEnter);
@@ -126,10 +137,14 @@ export function bindPhotoTimer({ shutter, choice, count, isBusy, shoot }) {
     if (e.key !== 'Escape' || !counting) return;
     // 同じ Esc でクリアのメッセージまで閉じないよう、処理したことを残す
     e.preventDefault();
-    stop();
+    cancel();
   });
   // 隠れている間は描画が止まり、戻ったとたんに撮られてしまう
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') stop();
+    if (document.visibilityState === 'hidden') cancel();
   });
+
+  return (atLeast) => {
+    if (!counting && !isBusy()) start(Math.max(seconds, atLeast));
+  };
 }

@@ -7,9 +7,10 @@
 }
 
 .field {
-  padding: rem($spacing-xs) rem($spacing-sm);
+  min-height: rem($size-icon-button);
+  padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
+  border-radius: rem($radius-pill);
   background: $color-white;
   color: $color-black;
   font-family: inherit;

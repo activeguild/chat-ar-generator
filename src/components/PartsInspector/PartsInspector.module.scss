@@ -16,6 +16,10 @@
   > :nth-child(2):not(button) {
     align-self: stretch;
   }
+
+  > button:last-child {
+    align-self: flex-end;
+  }
 }
 
 .note {

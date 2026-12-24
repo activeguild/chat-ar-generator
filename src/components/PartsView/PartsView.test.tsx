@@ -1,7 +1,8 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf, looks } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
@@ -67,6 +68,19 @@ function spyFrame() {
 }
 
 describe('PartsView', () => {
+  it('操作はアイコンだけで、重ねると名前とキーが出る。再生は文字も出す', () => {
+    render(<Harness />);
+    const tools = screen.getByRole('group', { name: '操作' });
+    expect(within(tools).getAllByRole('button').map(looks)).toEqual([
+      ['移動', '移動（W）', '', 'move'],
+      ['傾き', '傾き（E）', '', 'rotate-3d'],
+      ['大きさ', '大きさ（R）', '', 'scaling'],
+    ]);
+    const play = screen.getByRole('button', { name: '再生' });
+    expect(play).toHaveTextContent('再生');
+    expect(iconOf(play)).toBe('play');
+  });
+
   it('机の上の部品を、部品の編集の指定（止めて出す）つきのページで出す', () => {
     render(<Harness />);
     const html = frame().getAttribute('srcdoc') as string;

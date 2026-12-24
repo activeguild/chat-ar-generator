@@ -1205,8 +1205,149 @@ export function trophyGeometry(T, height, bottom) {
   return cup;
 }
 
+const HOUSE_BOTTOM = -0.5;
+const HOUSE_WALL = { w: 0.76, d: 0.42 };
+// d は棟の長さ。棟は前の端まで同じ高さで続くので、これより長いと、大きく・近くに置いて見上げたときに棟の先がラベルの文字を隠す。
+// 屋根の外側の面は、高さ 0.5 の棟から pitch の傾きで下りる。thick は縦に測った厚み、sink は壁の上の端を屋根に差し込む深さ
+const ROOF = { half: 0.46, d: 0.54, top: 0.5, pitch: 0.95, thick: 0.09, sink: 0.03 };
+const CHIMNEY = { x: 0.2, z: -0.08, w: 0.11, cap: 0.145, top: 0.47 };
+const DOOR = { x: -0.17, w: 0.17, top: -0.2 };
+/** 窓（x は壁の真ん中から右への位置、y は中心の高さ） */
+const FRONT_WINDOW = { x: 0.16, y: -0.19, w: 0.22, h: 0.2 };
+const BACK_WINDOWS = [-0.17, 0.17].map((x) => ({ ...FRONT_WINDOW, x }));
+const SIDE_WINDOW = { x: 0, y: -0.19, w: 0.18, h: 0.2 };
+const ATTIC_WINDOW = { x: 0, y: 0.15, w: 0.13, h: 0.13 };
+const FRAME = { bar: 0.022, lift: 0.014 }; // 窓・扉の枠の太さと、壁からの浮き
+/** 壁の色の候補。先がふだんの色で、淡い色の屋根では次の色になる */
+const HOUSE_WALL_COLORS = [0xfff6e0, 0x5a3a26];
+const HOUSE_FRAME_COLORS = [0xffffff];
+const HOUSE_PANE_COLORS = [0x3d5a73];
+
+/** 屋根の外側の面の、棟から横へ x の所の高さ */
+const roofAt = (x) => ROOF.top - ROOF.pitch * Math.abs(x);
+
+/** 前から見た輪郭（[x, y] の並び）を、前後に depth の厚みを持たせて真ん中に置く */
+function extruded(T, points, depth) {
+  const outline = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
+  return new T.ExtrudeGeometry(outline, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+}
+
+/** 前の壁（z = 0 の面）に付ける枠の棒。壁に少し埋める */
+function frameBar(T, x, y, w, h) {
+  const sunk = 0.01;
+  return new T.BoxGeometry(w, h, FRAME.lift + sunk).translate(x, y, (FRAME.lift - sunk) / 2);
+}
+
+/** 前の壁に付ける窓の枠（十字の桟つき） */
+function windowFrame(T, { x, y, w, h }) {
+  const { bar } = FRAME;
+  return [
+    ...[-1, 1].map((side) => frameBar(T, x + (side * (w - bar)) / 2, y, bar, h)),
+    ...[-1, 1].map((side) => frameBar(T, x, y + (side * (h - bar)) / 2, w, bar)),
+    frameBar(T, x, y, bar * 0.6, h),
+    frameBar(T, x, y, w, bar * 0.6),
+  ];
+}
+
+/** 前の壁に付ける窓のガラス。壁のすぐ裏に面を置かないよう、表だけの面にする（縁は枠が隠す） */
+function windowPane(T, { x, y, w, h }) {
+  const inset = FRAME.bar;
+  return new T.PlaneGeometry(w - inset, h - inset).translate(x, y, 0.006);
+}
+
+/** 窓を、前・後ろ・左右の壁の面へ移す。make は、前の壁（z = 0 の面）での形の並びを返す */
+function onHouseWalls(make) {
+  const { w, d } = HOUSE_WALL;
+  const place = (windows, turn, distance) =>
+    windows.flatMap(make).map((g) => g.translate(0, 0, distance).rotateY(turn));
+  return [
+    ...place([FRONT_WINDOW, ATTIC_WINDOW], 0, d / 2),
+    ...place([...BACK_WINDOWS, ATTIC_WINDOW], Math.PI, d / 2),
+    ...[-1, 1].flatMap((side) => place([SIDE_WINDOW], (side * Math.PI) / 2, w / 2)),
+  ];
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕、優勝カップの台座・星）を足し、足した mesh の一覧を返す。
+ * 三角屋根と煙突の付いた家（docs/specs/house-shape.md）。前（+Z）に扉がある。返すのは屋根と扉で、壁・枠・ガラスは
+ * userData.trims に入れ、addAccents が足す。棟の先までの高さを height、底を y = bottom にする
+ */
+export function houseGeometry(T, height, bottom) {
+  const { half, thick, sink } = ROOF;
+  const { w, d } = HOUSE_WALL;
+  const eave = roofAt(half);
+  const doorHeight = DOOR.top - HOUSE_BOTTOM;
+  const roof = mergeGeometries(T, [
+    extruded(
+      T,
+      [
+        [0, ROOF.top],
+        [-half, eave],
+        [-half, eave - thick],
+        [0, ROOF.top - thick],
+        [half, eave - thick],
+        [half, eave],
+      ],
+      ROOF.d,
+    ),
+    // 扉。底は、壁の底と同じ面にならないよう少し上げる（重なると、ちらついて見える）
+    new T.BoxGeometry(DOOR.w, doorHeight - 0.004, 0.02).translate(
+      DOOR.x,
+      (DOOR.top + HOUSE_BOTTOM + 0.004) / 2,
+      d / 2 - 0.004,
+    ),
+  ]);
+  const wallTop = (x) => roofAt(x) - thick + sink;
+  const { x, z, cap, top } = CHIMNEY;
+  const walls = mergeGeometries(T, [
+    extruded(
+      T,
+      [
+        [-w / 2, HOUSE_BOTTOM],
+        [w / 2, HOUSE_BOTTOM],
+        [w / 2, wallTop(w / 2)],
+        [0, wallTop(0)],
+        [-w / 2, wallTop(w / 2)],
+      ],
+      d,
+    ),
+    slab(T, CHIMNEY.w, CHIMNEY.w, roofAt(x + CHIMNEY.w / 2) - 0.05, top - 0.02).translate(x, 0, z),
+    slab(T, cap, cap, top - 0.035, top).translate(x, 0, z),
+  ]);
+  const { bar } = FRAME;
+  const frames = mergeGeometries(T, [
+    ...onHouseWalls((window) => windowFrame(T, window)),
+    ...[
+      ...[-1, 1].map((side) =>
+        frameBar(
+          T,
+          DOOR.x + (side * (DOOR.w + bar)) / 2,
+          (DOOR.top + HOUSE_BOTTOM + 0.004) / 2,
+          bar,
+          doorHeight - 0.004,
+        ),
+      ),
+      frameBar(T, DOOR.x, DOOR.top + bar / 2, DOOR.w + bar * 2, bar),
+      // 扉の取っ手
+      new T.SphereGeometry(0.014, 16, 12).translate(DOOR.x + DOOR.w * 0.32, -0.36, 0.014),
+    ].map((g) => g.translate(0, 0, d / 2)),
+  ]);
+  const panes = mergeGeometries(
+    T,
+    onHouseWalls((window) => [windowPane(T, window)]),
+  );
+  for (const geometry of [roof, walls, frames, panes]) {
+    geometry.scale(height, height, height).translate(0, bottom - HOUSE_BOTTOM * height, 0);
+  }
+  roof.userData.trims = [
+    { geometry: walls, colors: HOUSE_WALL_COLORS },
+    { geometry: frames, colors: HOUSE_FRAME_COLORS },
+    { geometry: panes, colors: HOUSE_PANE_COLORS },
+  ];
+  return roof;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕、優勝カップの台座・星、家の壁・窓）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccents(T, mesh, hex) {
@@ -1276,8 +1417,8 @@ function addTrim(T, mesh, hex, { geometry, colors }) {
   return trim;
 }
 
-// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない。優勝カップは、横から見ると取っ手が隠れる
-const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman', 'trophy'];
+// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない。優勝カップは、横から見ると取っ手が隠れる。家は、扉が前にしか無い
+const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman', 'trophy', 'house'];
 
 /**
  * 表のある形なら、表（+Z）を体験する人のいる原点へ向ける。ほかの形は向けない（いままでの見た目を変えない）。
@@ -1298,6 +1439,7 @@ const UPRIGHT_SHAPES = [
   'treasureChest',
   'snowman',
   'trophy',
+  'house',
 ];
 
 /**

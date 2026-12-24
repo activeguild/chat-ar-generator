@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { createPrintQr, type PrintQrImages } from '../../lib/publish/printQr';
 import { PrintQr } from './PrintQr';
 
@@ -39,6 +40,11 @@ const LOCAL_ONLY =
   '同じネットワークの中でしか開けない URL のようです。お客さんのスマホで開けるか確かめてください';
 
 describe('PrintQr', () => {
+  it('見出しの文字の前にアイコンを添える', async () => {
+    await open();
+    expect(iconOf(screen.getByText('印刷用の QR コードを作る'))).toBe('printer');
+  });
+
   it('最初は閉じていて、開くと説明と入力欄がある', async () => {
     const user = userEvent.setup();
     render(<PrintQr projectId="p1" />);
@@ -144,12 +150,14 @@ describe('PrintQr', () => {
     const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff', picture };
     render(<PrintQr projectId="p1" poster={poster} />);
     await user.click(screen.getByText('印刷用の QR コードを作る'));
-    expect(screen.queryByRole('region', { name: 'ポスターと配るカード' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ポスター・カード・卓上 POP' })).toBeNull();
     await user.type(
       screen.getByRole('textbox', { name: '置いた先の URL' }),
       'https://example.com/{Enter}',
     );
-    expect(await screen.findByRole('region', { name: 'ポスターと配るカード' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: 'ポスター・カード・卓上 POP' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: '見出し（40 文字まで）' })).toHaveValue('宝探し');
   });
 });

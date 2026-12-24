@@ -528,6 +528,16 @@ describe('changeSummary（画像トラッキング）', () => {
     expect(changeSummary(target(false), target())).toEqual([]);
   });
 
+  it('手に取って見る設定を変えると「手に取って見る」と出し、false と省略は同じとみなす（part-pick-up.md の R12）', () => {
+    const make = (pickUp?: boolean): ImageTrackingConfig => ({
+      ...itConfig,
+      features: { ...itConfig.features, ...(pickUp === undefined ? {} : { pickUp }) },
+    });
+    expect(changeSummary(make(), make(true))).toEqual(['手に取って見る']);
+    expect(changeSummary(make(true), make(false))).toEqual(['手に取って見る']);
+    expect(changeSummary(make(), make(false))).toEqual([]);
+  });
+
   it('先頭の部品を別の種類にしても、後ろの部品は細かく出す', () => {
     const parts = (...list: object[]) => ({ ...itConfig, parts: list }) as ImageTrackingConfig;
     const text = (value: string, x: number) => ({

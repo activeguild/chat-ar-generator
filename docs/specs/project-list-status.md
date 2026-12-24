@@ -63,3 +63,4 @@
 
 - 2026-12-22 作成（activeguild/chat-ar-generator#86）
 - 2026-12-23 書き出し済みの行に「これを元に作る」を足した（`duplicate-project.md`）
+- 2026-12-24 一覧の見た目・見出し・置き場所を `top-page-look.md` で置き換え（種類・状態・リンクの条件は変えない）

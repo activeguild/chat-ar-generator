@@ -1,5 +1,6 @@
 'use client';
 
+import { Check, Redo2, Undo2, X } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -23,8 +24,12 @@ import {
   historyKey,
   startHistory,
 } from '../../lib/ui/editHistory';
+import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
+import { focusSelectedRow } from '../EditorRow/focusSelectedRow';
+import { FoldProvider } from '../FoldGroup/FoldGroup';
+import { IconButton } from '../IconButton/IconButton';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
 import { LpInspector } from '../LpInspector/LpInspector';
 import { LpLayers } from '../LpLayers/LpLayers';
@@ -36,6 +41,14 @@ import { SceneInspector } from '../SceneInspector/SceneInspector';
 import { SceneView } from '../SceneView/SceneView';
 import { draftProblems, nextProblem, type ProblemSelection } from './draftProblems';
 import styles from './EditorOverlay.module.scss';
+import {
+  editSelection,
+  isTyping,
+  NOTHING,
+  type Selection,
+  type SelectionEdit,
+  selectionKey,
+} from './selectionKeys';
 
 export const NARROW_MESSAGE = '編集は幅 768px 以上の画面で使えます';
 
@@ -57,14 +70,6 @@ type Props = {
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
 };
 
-/** 選んでいるもの。編集画面ごとに 1 つだけを使う */
-type Selection = {
-  block: number | null;
-  scene: SceneSelection | null;
-  part: PartsSelection | null;
-};
-const NOTHING: Selection = { block: null, scene: null, part: null };
-
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
 /** 中央のページ（キャンバス・3D ビュー）のいまの中身と、そこにフォーカスがあるか */
@@ -76,15 +81,6 @@ function middlePage(columns: HTMLElement | null) {
 
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
-
-/** いま押しているキーの続き（キーリピート）を、次に押し直すまで働かせない */
-function ignoreHeldKey() {
-  const onKey = (event: KeyboardEvent) => {
-    if (event.repeat) event.preventDefault();
-    else window.removeEventListener('keydown', onKey, true);
-  };
-  window.addEventListener('keydown', onKey, true);
-}
 
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
@@ -108,7 +104,7 @@ export function EditorOverlay({
     () => startHistory(config, NOTHING),
   );
   const draft = history.present.config;
-  const { revision } = history;
+  const { revision, renumbered } = history;
   const { block, scene, part } = history.present.selection;
   const [asking, setAsking] = useState(false);
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
@@ -147,8 +143,14 @@ export function EditorOverlay({
   if (asking && !changed) setAsking(false);
   const overlay = useRef<HTMLDivElement>(null);
   const columns = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const settings = useRef<HTMLDivElement>(null);
   const problemList = useRef<HTMLDivElement>(null);
+  /**
+   * 最後に触った場所。左の一覧か中央（キャンバス・3D ビュー）なら、選んだ物に働くキーを受ける。触ったボタンが消えると
+   * フォーカスは body に移り、キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
+   */
+  const touched = useRef<'list' | 'middle' | null>(null);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -179,15 +181,50 @@ export function EditorOverlay({
   };
 
   const editable = wide && !uploading && !hidden;
-  const step = (type: 'undo' | 'redo') => {
+  const step = (type: 'undo' | 'redo' | SelectionEdit) => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
     pageBefore.current = middlePage(columns.current);
-    flushSync(() => dispatch({ type }));
+    const focused = list.current?.querySelector<HTMLElement>(
+      '[data-action]:focus, [aria-pressed="true"]:focus',
+    );
+    flushSync(() =>
+      dispatch(
+        type === 'undo' || type === 'redo'
+          ? { type }
+          : { type: 'edit', edit: (present) => editSelection(type, present) },
+      ),
+    );
+    // 選ぶ行が替わると、行の中のボタンや行そのものが消える。フォーカスを画面の先頭やほかの物に残さず、選んだ行に移す
+    if (!focused) return;
+    // ここで移したフォーカスは、一覧を触ったことに数えない（キャンバスを触った後の Backspace で部品を消さないため）
+    const last = touched.current;
+    focusSelectedRow(list.current as HTMLElement, focused.dataset.action ?? '');
+    touched.current = last;
+  };
+  // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
+  const stepInOrder = (type: Parameters<typeof step>[0], inFrame: boolean) => {
+    if (inFrame) window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
+    else step(type);
+  };
+  const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
+    const type = selectionKey(event);
+    if (type === null || !wide || hidden) return;
+    // アップロードを待つ間は、どこを触ってもほかの操作はできない
+    if ((touched.current === null && !uploading) || isTyping(event.target)) return;
+    // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
+    event.preventDefault();
+    if (uploading || asking || event.repeat) return;
+    const inMiddle = type === 'remove' && touched.current === 'middle';
+    stepInOrder(inMiddle ? 'removeInMiddle' : type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
-    if (type === null || !editable) return;
+    if (type === null) {
+      onSelectionKey(event, inFrame);
+      return;
+    }
+    if (!editable) return;
     // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
     event.preventDefault();
     // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
@@ -197,12 +234,7 @@ export function EditorOverlay({
       field.focus();
       if (type === 'undo') return;
     }
-    if (!inFrame) {
-      step(type);
-      return;
-    }
-    // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる。
-    window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
+    stepInOrder(type, inFrame);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
   // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
@@ -216,11 +248,22 @@ export function EditorOverlay({
     (overlay.current as HTMLDivElement).focus();
   }, [draft, revision]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
-  const latest = useRef({ onKey, step, revision });
-  latest.current = { onKey, step, revision };
+  const latest = useRef({ onKey, step, revision, renumbered });
+  latest.current = { onKey, step, revision, renumbered };
   useEffect(() => {
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
+    const onFrameTouch = () => {
+      touched.current = 'middle';
+    };
+    const onTouch = ({ target }: Event) => {
+      // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
+      if (target === overlay.current || target instanceof HTMLIFrameElement) return;
+      const at = target as Node;
+      const column = columns.current?.contains(at) && !settings.current?.contains(at);
+      if (!column) touched.current = null;
+      else touched.current = list.current?.contains(at) ? 'list' : 'middle';
+    };
     // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
     const onMessage = ({ source, origin, data }: MessageEvent) => {
@@ -232,6 +275,7 @@ export function EditorOverlay({
       }
       if (source !== frame?.contentWindow) return;
       (source as Window).addEventListener('keydown', onFrameKey, true);
+      (source as Window).addEventListener('pointerdown', onFrameTouch, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
       if (data?.type !== 'opened' || !keepsFocus.current) return;
       // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
@@ -240,16 +284,27 @@ export function EditorOverlay({
       if (document.activeElement === overlay.current) frame.focus();
     };
     window.addEventListener('keydown', onWindowKey, true);
+    window.addEventListener('pointerdown', onTouch, true);
+    window.addEventListener('focusin', onTouch, true);
     // 戻す前のページで打った文字・離した物の知らせが後から届いても、戻した内容を上書きさせない。
     // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
     const onEarlyMessage = (event: MessageEvent) => {
       const { type, revision: seen } = event.data ?? {};
-      if (seen < latest.current.revision && EDITS.includes(type)) event.stopImmediatePropagation();
+      const { revision, renumbered } = latest.current;
+      if (seen < revision && EDITS.includes(type)) event.stopImmediatePropagation();
+      // キーで消した後は番号がずれるので、前のページで押した番号は別の物を指すことがある。
+      // いま選んでいる物も押した物ではないので、続けて押したキーが働かないよう選択を外す
+      if (seen < renumbered && type === 'select') {
+        event.stopImmediatePropagation();
+        dispatch({ type: 'select', selection: NOTHING });
+      }
     };
     window.addEventListener('message', onEarlyMessage, true);
     window.addEventListener('message', onMessage);
     return () => {
       window.removeEventListener('keydown', onWindowKey, true);
+      window.removeEventListener('pointerdown', onTouch, true);
+      window.removeEventListener('focusin', onTouch, true);
       window.removeEventListener('message', onEarlyMessage, true);
       window.removeEventListener('message', onMessage);
     };
@@ -271,200 +326,217 @@ export function EditorOverlay({
   };
 
   return (
-    <div
-      ref={overlay}
-      className={styles.overlay}
-      hidden={hidden}
-      role="dialog"
-      aria-label={TITLES[target]}
-      tabIndex={-1}
-    >
-      <header className={styles.header}>
-        <h2 className={styles.title}>{TITLES[target]}</h2>
-        <div className={styles.actions}>
-          {wide && (
-            <>
-              {problems.length > 0 && (
-                <Button
-                  variant="outline"
-                  className={styles.openProblem}
-                  disabled={!editable}
-                  onClick={() => openProblem(nextProblem(problems, current))}
-                >
-                  直す所を開く（{problems.length}）
-                </Button>
-              )}
+    <FoldProvider>
+      <div
+        ref={overlay}
+        className={styles.overlay}
+        hidden={hidden}
+        role="dialog"
+        aria-label={TITLES[target]}
+        tabIndex={-1}
+      >
+        <header className={styles.header}>
+          <IconButton
+            icon={X}
+            label="閉じる"
+            variant="ghost"
+            className={styles.tool}
+            disabled={uploading}
+            onClick={close}
+          />
+          <h2 className={styles.title}>{TITLES[target]}</h2>
+          <div className={styles.actions}>
+            {wide && (
+              <>
+                {problems.length > 0 && (
+                  <Button
+                    variant="outline"
+                    className={styles.openProblem}
+                    disabled={!editable}
+                    onClick={() => openProblem(nextProblem(problems, current))}
+                  >
+                    直す所を開く（{problems.length}）
+                  </Button>
+                )}
+                <div className={styles.history}>
+                  <IconButton
+                    icon={Undo2}
+                    label="元に戻す"
+                    title="元に戻す（Ctrl+Z / ⌘Z）"
+                    variant="ghost"
+                    className={styles.tool}
+                    disabled={!editable || !canUndo(history)}
+                    onClick={() => step('undo')}
+                  />
+                  <IconButton
+                    icon={Redo2}
+                    label="やり直す"
+                    title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
+                    variant="ghost"
+                    className={styles.tool}
+                    disabled={!editable || !canRedo(history)}
+                    onClick={() => step('redo')}
+                  />
+                </div>
+              </>
+            )}
+            {wide && (
               <Button
-                variant="secondary"
-                title="元に戻す（Ctrl+Z / ⌘Z）"
-                disabled={!editable || !canUndo(history)}
-                onClick={() => step('undo')}
+                className={styles.confirmButton}
+                disabled={uploading || !changed || errors.length > 0}
+                onClick={() => onConfirm(draft)}
               >
-                元に戻す
+                <Check size={18} aria-hidden="true" />
+                確定
               </Button>
-              <Button
-                variant="secondary"
-                title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
-                disabled={!editable || !canRedo(history)}
-                onClick={() => step('redo')}
-              >
-                やり直す
-              </Button>
-            </>
-          )}
-          <Button variant="secondary" disabled={uploading} onClick={close}>
-            閉じる
-          </Button>
-          {wide && (
-            <Button
-              disabled={uploading || !changed || errors.length > 0}
-              onClick={() => onConfirm(draft)}
-            >
-              確定
+            )}
+          </div>
+        </header>
+        {asking && (
+          <div
+            className={styles.confirm}
+            role="alertdialog"
+            aria-label="編集した内容を捨てますか？"
+          >
+            <p className={styles.confirmText}>編集した内容を捨てますか？</p>
+            <Button onClick={onClose}>捨てる</Button>
+            <Button variant="soft" onClick={() => setAsking(false)}>
+              編集を続ける
             </Button>
-          )}
-        </div>
-      </header>
-      {asking && (
-        <div className={styles.confirm} role="alertdialog" aria-label="編集した内容を捨てますか？">
-          <p className={styles.confirmText}>編集した内容を捨てますか？</p>
-          <Button onClick={onClose}>捨てる</Button>
-          <Button variant="secondary" onClick={() => setAsking(false)}>
-            編集を続ける
-          </Button>
-        </div>
-      )}
-      {error !== null && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
-      {wide ? (
-        <div className={styles.body}>
-          {uploading && (
-            <p className={styles.uploading} role="status">
-              {waitingFor}
-            </p>
-          )}
-          <div ref={columns} className={styles.columns} inert={uploading}>
-            <div className={styles.side}>
+          </div>
+        )}
+        {error !== null && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+        {wide ? (
+          <div className={styles.body}>
+            {uploading && (
+              <p className={styles.uploading} role="status">
+                {waitingFor}
+              </p>
+            )}
+            <div ref={columns} className={styles.columns} inert={uploading}>
+              <div ref={list} className={styles.side}>
+                {sceneIt !== null ? (
+                  <PartsHierarchy
+                    config={sceneIt}
+                    uploads={uploads}
+                    media={media}
+                    selection={part}
+                    onSelect={setPart}
+                    onChange={change}
+                  />
+                ) : scene360 === null ? (
+                  <LpLayers
+                    config={draft}
+                    uploads={uploads}
+                    errors={errors}
+                    selected={block}
+                    onSelect={setBlock}
+                    onChange={change}
+                    onUpload={upload}
+                  />
+                ) : (
+                  <SceneHierarchy
+                    config={scene360.draft}
+                    selection={scene}
+                    onSelect={setScene}
+                    onChange={change}
+                  />
+                )}
+              </div>
               {sceneIt !== null ? (
-                <PartsHierarchy
+                <PartsView
+                  projectId={projectId}
                   config={sceneIt}
-                  uploads={uploads}
-                  media={media}
+                  revision={revision}
                   selection={part}
                   onSelect={setPart}
                   onChange={change}
                 />
               ) : scene360 === null ? (
-                <LpLayers
+                <LpCanvas
+                  projectId={projectId}
                   config={draft}
-                  uploads={uploads}
-                  errors={errors}
+                  revision={revision}
                   selected={block}
                   onSelect={setBlock}
                   onChange={change}
-                  onUpload={upload}
                 />
               ) : (
-                <SceneHierarchy
+                <SceneView
+                  projectId={projectId}
                   config={scene360.draft}
+                  revision={revision}
                   selection={scene}
                   onSelect={setScene}
                   onChange={change}
                 />
               )}
-            </div>
-            {sceneIt !== null ? (
-              <PartsView
-                projectId={projectId}
-                config={sceneIt}
-                revision={revision}
-                selection={part}
-                onSelect={setPart}
-                onChange={change}
-              />
-            ) : scene360 === null ? (
-              <LpCanvas
-                projectId={projectId}
-                config={draft}
-                revision={revision}
-                selected={block}
-                onSelect={setBlock}
-                onChange={change}
-              />
-            ) : (
-              <SceneView
-                projectId={projectId}
-                config={scene360.draft}
-                revision={revision}
-                selection={scene}
-                onSelect={setScene}
-                onChange={change}
-              />
-            )}
-            <div ref={settings} className={styles.side}>
-              {sceneIt !== null ? (
-                <PartsInspector
-                  config={sceneIt}
-                  uploads={uploads}
-                  media={media}
-                  errors={errors}
-                  selection={part}
-                  onChange={change}
-                  onUpload={upload}
-                  onUploadMedia={uploadMedia}
-                />
-              ) : scene360 === null ? (
-                <LpInspector
-                  config={draft}
-                  uploads={uploads}
-                  errors={errors}
-                  selected={block}
-                  onChange={change}
-                  onUpload={upload}
-                />
-              ) : (
-                <SceneInspector
-                  config={scene360.draft}
-                  uploads={uploads}
-                  errors={errors}
-                  originalBackground={scene360.original.background}
-                  selection={scene}
-                  onChange={change}
-                  onUpload={upload}
-                />
-              )}
-              {problems.length > 0 && (
-                <div ref={problemList} className={styles.errors} tabIndex={-1}>
-                  <p className={styles.errorsTitle}>確定する前に直してください</p>
-                  <ul className={styles.errorList}>
-                    {problems.map(({ name, reasons, selection }) => (
-                      <li key={`${name}: ${reasons[0]}`}>
-                        {selection !== null && (
-                          <button
-                            type="button"
-                            className={styles.errorPlace}
-                            // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
-                            aria-label={`${name} を開く`}
-                            onClick={() => openProblem(selection)}
-                          >
-                            {name}
-                          </button>
-                        )}
-                        {reasons.join(' / ')}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <div ref={settings} className={styles.side}>
+                {sceneIt !== null ? (
+                  <PartsInspector
+                    config={sceneIt}
+                    uploads={uploads}
+                    media={media}
+                    errors={errors}
+                    selection={part}
+                    onChange={change}
+                    onUpload={upload}
+                    onUploadMedia={uploadMedia}
+                  />
+                ) : scene360 === null ? (
+                  <LpInspector
+                    config={draft}
+                    uploads={uploads}
+                    errors={errors}
+                    selected={block}
+                    onChange={change}
+                    onUpload={upload}
+                  />
+                ) : (
+                  <SceneInspector
+                    config={scene360.draft}
+                    uploads={uploads}
+                    errors={errors}
+                    originalBackground={scene360.original.background}
+                    selection={scene}
+                    onChange={change}
+                    onUpload={upload}
+                  />
+                )}
+                {problems.length > 0 && (
+                  <div ref={problemList} className={styles.errors} tabIndex={-1}>
+                    <p className={styles.errorsTitle}>確定する前に直してください</p>
+                    <ul className={styles.errorList}>
+                      {problems.map(({ name, reasons, selection }) => (
+                        <li key={`${name}: ${reasons[0]}`}>
+                          {selection !== null && (
+                            <button
+                              type="button"
+                              className={styles.errorPlace}
+                              // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
+                              aria-label={`${name} を開く`}
+                              onClick={() => openProblem(selection)}
+                            >
+                              {name}
+                            </button>
+                          )}
+                          {reasons.join(' / ')}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      ) : (
-        <p className={styles.narrow}>{NARROW_MESSAGE}</p>
-      )}
-    </div>
+        ) : (
+          <p className={styles.narrow}>{NARROW_MESSAGE}</p>
+        )}
+      </div>
+    </FoldProvider>
   );
 }

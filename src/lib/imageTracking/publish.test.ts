@@ -36,6 +36,7 @@ beforeEach(async () => {
     'open-on-phone.js',
     'part-appear.js',
     'part-info.js',
+    'pick-up.js',
   ]) {
     await writeFile(join(dirs.runtimeDir, name), name);
   }
@@ -83,6 +84,7 @@ describe('publishImageTracking', () => {
       'open-on-phone.js',
       'part-appear.js',
       'part-info.js',
+      'pick-up.js',
       'qrcode.js',
       'shapes.js',
       'spark-points.js',

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf, looks } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
@@ -46,6 +47,17 @@ function Harness({
 const selected = () => JSON.parse(screen.getByLabelText('選択').textContent ?? 'null');
 
 describe('PartsHierarchy', () => {
+  it('複製・削除はアイコンだけで、重ねると名前が出る。足すは部品の名前も出す', () => {
+    render(<Harness initialSelection={{ kind: 'part', index: 1 }} />);
+    expect(screen.getAllByRole('button').slice(2, 4).map(looks)).toEqual([
+      ['選んだ部品を複製', '選んだ部品を複製（Ctrl+D / ⌘D）', '', 'copy'],
+      ['選んだ部品を削除', '選んだ部品を削除（Delete）', '', 'trash'],
+    ]);
+    const add = screen.getByRole('button', { name: '動画を足す' });
+    expect(add).toHaveTextContent('動画');
+    expect(iconOf(add)).toBe('plus');
+  });
+
   it('部品の一覧と、配色・機能・体験中の UI・かざす画像を出し、押すと選ぶ', async () => {
     render(<Harness />);
     const items = screen.getAllByRole('button', { pressed: false });
@@ -101,11 +113,18 @@ describe('PartsHierarchy', () => {
     expect(screen.getByRole('button', { name: '選んだ部品を削除' })).toBeDisabled();
   });
 
-  it('部品を選んでいないときは削除を押せない', async () => {
+  it('部品を選んでいないときは、複製も削除も出さない。シーンの項目には印を付ける', async () => {
     render(<Harness />);
-    expect(screen.getByRole('button', { name: '選んだ部品を削除' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^選んだ部品を/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '機能' }));
-    expect(screen.getByRole('button', { name: '選んだ部品を削除' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^選んだ部品を/ })).toBeNull();
+    const mark = (name: string) => iconOf(screen.getByRole('button', { name }));
+    expect(['配色', '機能', '体験中の UI', 'かざす画像'].map(mark)).toEqual([
+      'palette',
+      'sparkles',
+      'smartphone',
+      'scan-line',
+    ]);
   });
 
   it('部品が 20 個あると、どの部品も足せない', () => {
@@ -148,19 +167,14 @@ describe('PartsHierarchy', () => {
     expect(screen.getByRole('button', { name: 'ナレーションを足す' })).toBeDisabled();
   });
 
-  it('選んだ部品を複製して選ぶ。動画・選んでいないとき・シーンの項目では押せない', async () => {
+  it('選んだ部品を複製して選ぶ。動画では押せない', async () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
-    const copy = screen.getByRole('button', { name: '選んだ部品を複製' });
-    expect(copy).toBeDisabled();
+    const copy = () => screen.getByRole('button', { name: '選んだ部品を複製' });
     await userEvent.click(screen.getByRole('button', { name: '1. 動画' }));
-    expect(copy).toBeDisabled();
-    for (const name of ['配色', '機能', '体験中の UI', 'かざす画像']) {
-      await userEvent.click(screen.getByRole('button', { name }));
-      expect(copy).toBeDisabled();
-    }
+    expect(copy()).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
-    await userEvent.click(copy);
+    await userEvent.click(copy());
     expect(onChange).toHaveBeenLastCalledWith({
       ...itConfig,
       parts: [...itConfig.parts, { ...itConfig.parts[1], x: 0.85 }],

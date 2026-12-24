@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { ImagePicker } from './ImagePicker';
 
 const uploads = [
@@ -16,6 +17,20 @@ const fileOf = (size: number, type = 'image/png', name = 'a.png') => {
 };
 
 describe('ImagePicker', () => {
+  it('選択欄に下向きの印を出す（editor-look.md の R2）', () => {
+    render(
+      <ImagePicker
+        label="欄"
+        purpose="lp"
+        uploads={[]}
+        value={null}
+        onChange={vi.fn()}
+        onUpload={vi.fn()}
+      />,
+    );
+    expect(iconOf(screen.getByLabelText('欄').parentElement as HTMLElement)).toBe('chevron-down');
+  });
+
   it('アップロード済みから、使い道の上限に収まる画像だけを選べる', async () => {
     const onChange = vi.fn();
     const { rerender } = render(
@@ -72,6 +87,7 @@ describe('ImagePicker', () => {
       />,
     );
     const button = screen.getByRole('button', { name: '新しくアップロード' });
+    expect(iconOf(button)).toBe('upload');
     const input = screen.getByLabelText('ロゴをアップロード') as HTMLInputElement;
     expect(input).toHaveAttribute('type', 'file');
     expect(input).toHaveAttribute('accept', 'image/jpeg,image/png');

@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { OpenFolds } from '../../../test/OpenFolds';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { ImageTrackingConfig, ImageTrackingPart } from '../../lib/imageTracking/config';
 import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import { FoldProvider } from '../FoldGroup/FoldGroup';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
 import { PartsInspector } from './PartsInspector';
 
@@ -47,16 +49,18 @@ function Harness({
   const [config, setConfig] = useState(initial);
   latest = config;
   return (
-    <PartsInspector
-      config={config}
-      uploads={uploadsList}
-      media={mediaList}
-      errors={draftErrors(config, uploadsList, mediaList)}
-      selection={selection}
-      onChange={setConfig}
-      onUpload={onUpload}
-      onUploadMedia={onUploadMedia}
-    />
+    <OpenFolds>
+      <PartsInspector
+        config={config}
+        uploads={uploadsList}
+        media={mediaList}
+        errors={draftErrors(config, uploadsList, mediaList)}
+        selection={selection}
+        onChange={setConfig}
+        onUpload={onUpload}
+        onUploadMedia={onUploadMedia}
+      />
+    </OpenFolds>
   );
 }
 
@@ -148,7 +152,7 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'sphere', color: '#00FF00', spin: false });
   });
 
-  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印・魚・鳥・風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップがあり、選べる（決定 143・186・204・216・animal-shapes.md の R4・balloon-shape.md の R5・gift-shape.md の R5・christmas-tree-shape.md の R5・daruma-shape.md の R5・cake-shape.md の R5・treasure-chest-shape.md の R5・snowman-shape.md の R5・trophy-shape.md の R5）', async () => {
+  it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印・魚・鳥・風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップ・家があり、選べる（決定 143・186・204・216・animal-shapes.md の R4・balloon-shape.md の R5・gift-shape.md の R5・christmas-tree-shape.md の R5・daruma-shape.md の R5・cake-shape.md の R5・treasure-chest-shape.md の R5・snowman-shape.md の R5・trophy-shape.md の R5・house-shape.md の R5）', async () => {
     render(
       <Harness
         initial={withParts({ type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at })}
@@ -156,7 +160,7 @@ describe('PartsInspector', () => {
       />,
     );
     const options = within(screen.getByLabelText('形')).getAllByRole('option');
-    expect(options.slice(-17).map((o) => o.textContent)).toEqual([
+    expect(options.slice(-18).map((o) => o.textContent)).toEqual([
       'ハート',
       '星',
       '三日月',
@@ -174,6 +178,7 @@ describe('PartsInspector', () => {
       '宝箱',
       '雪だるま',
       '優勝カップ',
+      '家',
     ]);
     await userEvent.selectOptions(screen.getByLabelText('形'), 'ハート');
     expect(part()).toMatchObject({ shape: 'heart' });
@@ -209,6 +214,8 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'snowman' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '優勝カップ');
     expect(part()).toMatchObject({ shape: 'trophy' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), '家');
+    expect(part()).toMatchObject({ shape: 'house' });
   });
 
   it('画像の部品: アップロード済みの画像（LP の上限の内）から選び直せる', async () => {
@@ -237,6 +244,39 @@ describe('PartsInspector', () => {
     expect(screen.getByText('くり返さない動画の部品があるときだけ書けます')).toBeInTheDocument();
     // 付いている印は外せるように出す
     expect(screen.getByLabelText('動画が終わってから出す')).toBeChecked();
+  });
+
+  it.each([
+    ['置き場所', { x: 9 }],
+    ['登場', { delay: 11 }],
+    ['登場', { afterVideo: true }],
+  ])('閉じた「%s」の中に誤りがあれば、開いて見せる（editor-look.md の R8）', (title, wrong) => {
+    const inspector = (patch: object) => {
+      const config = withParts({ type: 'text', text: 'あ', color: '#000000', ...at, ...patch });
+      return (
+        <FoldProvider>
+          <PartsInspector
+            config={config}
+            uploads={uploads}
+            media={media}
+            errors={draftErrors(config, uploads, media)}
+            selection={part0}
+            onChange={() => {}}
+            onUpload={vi.fn()}
+            onUploadMedia={vi.fn()}
+          />
+        </FoldProvider>
+      );
+    };
+    const { rerender } = render(inspector({}));
+    const opened = () =>
+      ['置き場所', '登場'].filter(
+        (name) => screen.getByRole('button', { name }).getAttribute('aria-expanded') === 'true',
+      );
+    expect(opened()).toEqual([]);
+    rerender(inspector(wrong));
+    expect(opened()).toEqual([title]);
+    expect(document.querySelector('[aria-invalid="true"]')).toHaveAccessibleDescription();
   });
 
   it('部品全体の誤り（グリーンバックの動画に声）は、部品の欄の下に出す', () => {
@@ -820,6 +860,21 @@ describe('PartsInspector', () => {
       />,
     );
     expect(screen.queryByLabelText(name)).toBeNull();
+  });
+
+  it('機能: 手に取って見るを選べ、編集画面では動かないことを添える（part-pick-up.md の R10）', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
+    const check = screen.getByRole('checkbox', { name: '手に取って見る' });
+    const note =
+      '編集画面では動きません。書き出したページで物や写真を押すと、手元に来て、なぞって回せます';
+    expect(check).not.toBeChecked();
+    expect(screen.queryByText(note)).toBeNull();
+    await userEvent.click(check);
+    expect(latest).toEqual({ ...itConfig, features: { ...itConfig.features, pickUp: true } });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    await userEvent.click(check);
+    expect(latest).toEqual({ ...itConfig, features: { ...itConfig.features, pickUp: false } });
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('機能: タップの演出の種類と色（1〜3 色）を直せる', async () => {

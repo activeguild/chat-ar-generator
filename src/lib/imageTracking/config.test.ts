@@ -130,6 +130,7 @@ describe('parseImageTrackingConfig', () => {
     'treasureChest',
     'snowman',
     'trophy',
+    'house',
   ] as const)('3D の形の部品で形 %s を通す（R6）', (name) => {
     const config = withParts([{ ...shape, shape: name }]);
     expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
@@ -150,10 +151,23 @@ describe('parseImageTrackingConfig', () => {
     ]);
   });
 
+  it.each([true, false])('手に取って見る設定（features.pickUp）に %s を通す', (pickUp) => {
+    const config = withParts([shape]);
+    const next = { ...config, features: { ...config.features, pickUp } };
+    expect(parseImageTrackingConfig(next)).toEqual({ ok: true, config: next });
+  });
+
+  it('features.pickUp が真偽値でなければ断る（part-pick-up.md の R1）', () => {
+    const config = withParts([shape]);
+    expect(errorsOf({ ...config, features: { ...config.features, pickUp: 'yes' } })).toEqual([
+      'features.pickUp: boolean にしてください',
+    ]);
+  });
+
   it('3D の形の部品で定義の無い形は、直し方の分かる誤りで断る', () => {
     expect(errorsOf({ ...withParts([shape]), parts: [{ ...shape, shape: 'moon' }] })).toEqual([
       expect.stringMatching(
-        /^parts\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree.*daruma.*cake/,
+        /^parts\.0\.shape: .*heart.*star.*crescent.*gem.*coin.*flower.*arrow.*fish.*bird.*balloon.*gift.*christmasTree.*daruma.*cake.*treasureChest.*snowman.*trophy.*house/,
       ),
     ]);
   });

@@ -1,3 +1,4 @@
+import { Plus, Trash2 } from 'lucide-react';
 import { HEX_COLOR, OBJECT_SHAPES } from '../../lib/ar360/config';
 import { errorsFor } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
@@ -25,6 +26,8 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { FoldGroup } from '../FoldGroup/FoldGroup';
+import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
@@ -157,6 +160,16 @@ export function PartsInspector({
           errorsAt={errorsAt}
           onChange={(tap) => onChange({ ...config, features: { ...config.features, tap } })}
         />
+        <CheckField
+          label="手に取って見る"
+          checked={config.features.pickUp === true}
+          onChange={(pickUp) => onChange({ ...config, features: { ...config.features, pickUp } })}
+        />
+        {config.features.pickUp && (
+          <p className={styles.note}>
+            編集画面では動きません。書き出したページで物や写真を押すと、手元に来て、なぞって回せます
+          </p>
+        )}
       </FieldGroup>
     );
   }
@@ -219,7 +232,7 @@ function PartFields(props: PartProps) {
           />
         )}
       </FieldGroup>
-      <FieldGroup title="置き場所">
+      <FoldGroup title="置き場所" invalid={PLACEMENT.some((f) => errorsAt(f.key).length > 0)}>
         {narration ? (
           <p className={styles.note}>ナレーションは声だけなので、置き場所はありません</p>
         ) : fitted ? (
@@ -244,8 +257,11 @@ function PartFields(props: PartProps) {
             ))}
           </>
         )}
-      </FieldGroup>
-      <FieldGroup title="登場">
+      </FoldGroup>
+      <FoldGroup
+        title="登場"
+        invalid={errorsAt('delay').length + errorsAt('afterVideo').length > 0}
+      >
         {!narration && (
           <SelectField
             label="登場の仕方"
@@ -290,15 +306,11 @@ function PartFields(props: PartProps) {
           <CheckField
             label={narration ? '動画が終わってから流す' : '動画が終わってから出す'}
             checked={part.afterVideo === true}
+            errors={errorsAt('afterVideo')}
             onChange={(on) => set({ afterVideo: on ? true : undefined })}
           />
         )}
-        {errorsAt('afterVideo').map((e) => (
-          <p key={e} className={styles.error}>
-            {e}
-          </p>
-        ))}
-      </FieldGroup>
+      </FoldGroup>
       {errorsFor(errors, path, true).map((e) => (
         <p key={e} className={styles.error}>
           {e}
@@ -493,7 +505,7 @@ function CardFields({
         onUpload={onUpload}
       />
       {part.file !== undefined && (
-        <Button variant="secondary" onClick={() => set({ file: undefined })}>
+        <Button variant="soft" onClick={() => set({ file: undefined })}>
           画像を外す
         </Button>
       )}
@@ -514,19 +526,20 @@ function CardFields({
             errors={errorsAt(`links.${i}.url`)}
             onChange={(url) => setLinks(part.links.map((l, j) => (j === i ? { ...l, url } : l)))}
           />
-          <Button
-            variant="secondary"
+          <IconButton
+            variant="ghost"
+            icon={Trash2}
+            label={`リンク ${i + 1} を消す`}
             onClick={() => setLinks(part.links.filter((_, j) => j !== i))}
-          >
-            リンク {i + 1} を消す
-          </Button>
+          />
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={linkUrls(config).length >= MAX_LINKS}
         onClick={() => setLinks([...part.links, { label: '詳しく見る', url: '' }])}
       >
+        <Plus size={16} aria-hidden="true" />
         リンクを足す
       </Button>
       <ColorField
@@ -596,20 +609,21 @@ function CharacterFields({
                 errors={errorsAt(`lines.${i}`)}
                 onChange={(text) => setLines(part.lines.map((l, j) => (j === i ? text : l)))}
               />
-              <Button
-                variant="secondary"
+              <IconButton
+                variant="ghost"
+                icon={Trash2}
+                label={`吹き出し ${i + 1} を消す`}
                 disabled={part.lines.length <= 1}
                 onClick={() => setLines(part.lines.filter((_, j) => j !== i))}
-              >
-                吹き出し {i + 1} を消す
-              </Button>
+              />
             </div>
           ))}
           <Button
-            variant="secondary"
+            variant="soft"
             disabled={part.lines.length >= MAX_LINES}
             onClick={() => setLines([...part.lines, 'こんにちは'])}
           >
+            <Plus size={16} aria-hidden="true" />
             吹き出しを足す
           </Button>
           <MediaPicker
@@ -664,20 +678,21 @@ function SlidesFields({
             onChange={(next) => setFiles(part.files.map((f, j) => (j === i ? next : f)))}
             onUpload={onUpload}
           />
-          <Button
-            variant="secondary"
+          <IconButton
+            variant="ghost"
+            icon={Trash2}
+            label={`ページ ${i + 1} を消す`}
             disabled={part.files.length <= MIN_SLIDES}
             onClick={() => setFiles(part.files.filter((_, j) => j !== i))}
-          >
-            ページ {i + 1} を消す
-          </Button>
+          />
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={part.files.length >= MAX_SLIDES || latest === undefined}
         onClick={() => setFiles([...part.files, latest as string])}
       >
+        <Plus size={16} aria-hidden="true" />
         ページを足す
       </Button>
     </>
@@ -707,27 +722,28 @@ function TapFields({
       {tap.type !== 'none' && (
         <>
           {tap.colors.map((color, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-            <div key={i} className={styles.link}>
-              <ColorField
-                label={`タップの色 ${i + 1}`}
-                value={color}
-                errors={errorsAt(`features.tap.colors.${i}`)}
-                onChange={(value) =>
-                  onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
-                }
-              />
-              <Button
-                variant="secondary"
-                disabled={tap.colors.length <= 1}
-                onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
-              >
-                タップの色 {i + 1} を消す
-              </Button>
-            </div>
+            <ColorField
+              // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+              key={i}
+              label={`タップの色 ${i + 1}`}
+              value={color}
+              errors={errorsAt(`features.tap.colors.${i}`)}
+              onChange={(value) =>
+                onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
+              }
+              action={
+                <IconButton
+                  variant="ghost"
+                  icon={Trash2}
+                  label={`タップの色 ${i + 1} を消す`}
+                  disabled={tap.colors.length <= 1}
+                  onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
+                />
+              }
+            />
           ))}
           <Button
-            variant="secondary"
+            variant="soft"
             disabled={tap.colors.length >= MAX_TAP_COLORS}
             onClick={() =>
               onChange({
@@ -741,6 +757,7 @@ function TapFields({
               })
             }
           >
+            <Plus size={16} aria-hidden="true" />
             タップの色を足す
           </Button>
         </>

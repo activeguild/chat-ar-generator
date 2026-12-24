@@ -5,17 +5,25 @@
 // color
 $color-primary: #2e6be5;
 $color-white: #fff;
+$color-page: #eaf1fd;
+$color-tint: #dbe7fc;
+$color-tint-text: #34496f;
+$color-field: #f1f5fc;
 $color-gray-100: #f5f6f7;
 $color-gray-200: #e6eaf2;
 $color-gray-600: #737780;
+$color-gray-700: #5b6270;
 $color-black: #17181a;
 $color-success: #038151;
 $color-error: #ff4a53;
+$color-error-text: #c62230;
 
 // typography
 $font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
 $font-size-sm: 12px;
 $font-size-base: 14px;
+$font-size-input: 16px;
+$font-size-lg: 18px;
 $font-size-xl: 20px;
 $font-weight-normal: 400;
 $font-weight-bold: 700;
@@ -27,16 +35,32 @@ $spacing-sm: 8px;
 $spacing-md: 12px;
 $spacing-lg: 16px;
 $spacing-xl: 24px;
+$spacing-2xl: 32px;
+$spacing-3xl: 56px;
 
 // radius
 $radius-button: 4px;
 $radius-card: 8px;
+$radius-control: 12px;
+$radius-tile: 20px;
+$radius-composer: 24px;
+$radius-pill: 22px;
 
 // size
+$size-icon: 20px;
+$size-icon-button: 36px;
+$size-row-action: 40px;
+$size-touch: 44px;
+$size-composer-frame: 6px;
 $size-mascot: 36px;
 $size-thumbnail-width: 96px;
 $size-thumbnail-height: 64px;
 $size-color-sample: 40px;
+$size-side-panel: 400px;
+
+// shadow
+$shadow-raised: 0 2px 8px rgb(10 30 70 / 22%);
+$shadow-panel: 0 12px 48px rgb(10 30 70 / 28%);
 
 // breakpoint
 $breakpoint-mobile: 768px;

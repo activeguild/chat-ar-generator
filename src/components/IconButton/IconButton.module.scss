@@ -1,0 +1,60 @@
+@use "../../styles/variables" as *;
+
+.button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: rem($size-icon-button);
+  height: rem($size-icon-button);
+  padding: 0;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.plain {
+  background: $color-white;
+  color: $color-black;
+}
+
+.primary {
+  border-color: $color-primary;
+  background: $color-primary;
+  color: $color-white;
+}
+
+.ghost {
+  width: rem($size-row-action);
+  height: rem($size-row-action);
+  border: none;
+  border-radius: rem($radius-control);
+  background: none;
+  color: $color-black;
+}
+
+.icon {
+  width: rem($size-icon);
+  height: rem($size-icon);
+}
+
+// タッチ端末ではタップの後に hover の色が残るため、hover できる端末だけに付ける
+@media (hover: hover) {
+  .plain:hover:not(:disabled) {
+    border-color: $color-primary;
+    background: $color-gray-100;
+  }
+
+  .ghost:hover:not(:disabled) {
+    background: $color-gray-100;
+  }
+
+  .primary:hover:not(:disabled) {
+    opacity: 0.75;
+  }
+}

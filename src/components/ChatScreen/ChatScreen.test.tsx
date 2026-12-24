@@ -305,7 +305,18 @@ describe('ChatScreen', () => {
     );
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByRole('heading', { name: '夜の森' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← 一覧' })).toHaveClass('back');
+    const back = screen.getByRole('link', { name: '一覧へ戻る' });
+    expect(back).toHaveAttribute('href', '/');
+    expect(back).toHaveAttribute('title', '一覧へ戻る');
+    expect(back).toHaveTextContent('');
+    for (const [name, title] of [
+      ['画像を添付', '画像を添付（落とすか貼り付けても送れます）'],
+      ['送信', '送信'],
+    ] as const) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('title', title);
+      expect(button).toHaveTextContent('');
+    }
     expect(screen.getByText('夜')).toHaveClass('bubble', 'user');
     expect(screen.getByText('時間帯は？')).toHaveClass('questionText');
     expect(screen.getByText('時間帯は？').parentElement).toHaveClass('bubble', 'assistant');
@@ -316,7 +327,8 @@ describe('ChatScreen', () => {
     expect(screen.getByText('360 度画像（4096×2048）をアップロードしました')).toHaveClass('notice');
     expect(screen.getByText('前のエラー')).toHaveClass('timelineError');
     expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
-    expect(await screen.findByRole('link', { name: share.url })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'スマホで開く' }));
+    expect(screen.getByRole('link', { name: share.url })).toBeInTheDocument();
     expect(fetchShare).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
     expect(sendMessage).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
@@ -660,7 +672,8 @@ describe('ChatScreen', () => {
       }),
     );
     render(<ChatScreen projectId="p1" />);
-    const box = await screen.findByRole('region', { name: 'Claude の使用量' });
+    await userEvent.click(await screen.findByRole('button', { name: '設定' }));
+    const box = screen.getByRole('region', { name: 'Claude の使用量' });
     expect(box).toHaveTextContent('Claude の使用量 $4.00');
     expect(box).toHaveTextContent('API で払った場合の目安です');
     await userEvent.type(screen.getByLabelText('メッセージ'), '森');
@@ -816,7 +829,7 @@ describe('ChatScreen', () => {
       async function restoreFirst() {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         render(<ChatScreen projectId="p1" />);
-        await userEvent.click(await screen.findByText('前の内容に戻す'));
+        await userEvent.click(await screen.findByRole('button', { name: '前の内容に戻す' }));
         await userEvent.click(screen.getByRole('button', { name: 'バージョン 1 に戻す' }));
       }
 
@@ -981,7 +994,7 @@ describe('ChatScreen', () => {
       vi.mocked(restoreVersion).mockReset();
       vi.mocked(fetchProject).mockResolvedValueOnce(initial);
       render(<ChatScreen projectId="p1" />);
-      await userEvent.click(await screen.findByText('前の内容に戻す'));
+      await userEvent.click(await screen.findByRole('button', { name: '前の内容に戻す' }));
     }
 
     it('前の作りで書き出した AR には、書き出し直すまで、何が変わるかを出しておく', async () => {
@@ -1025,8 +1038,8 @@ describe('ChatScreen', () => {
       await userEvent.click(button(1));
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('もう残っていません');
-      expect(screen.getByRole('region', { name: 'プレビュー' })).toContainElement(alert);
-      expect(screen.queryByText('前の内容に戻す')).toBeNull();
+      expect(screen.getByRole('region', { name: '前の内容に戻す' })).toContainElement(alert);
+      expect(screen.queryByRole('button', { name: '前の内容に戻す' })).toBeNull();
       // チャットの送信の失敗は、チャットに出す
       vi.mocked(sendMessage).mockRejectedValueOnce(new ApiError('送れません', 500));
       await userEvent.type(screen.getByLabelText('メッセージ'), '森');
@@ -1135,7 +1148,7 @@ describe('ChatScreen', () => {
       beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
       afterEach(() => vi.useRealTimers());
 
-      async function lost(finished: ProjectView) {
+      async function lost(finished: ProjectView, close = false) {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await open();
         vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
@@ -1145,6 +1158,7 @@ describe('ChatScreen', () => {
         await userEvent.click(button(1));
         expect(await screen.findByText('戻しています…')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).toBeNull();
+        if (close) await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
         await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
         await waitFor(() => expect(screen.queryByText('戻しています…')).toBeNull());
       }
@@ -1156,8 +1170,10 @@ describe('ChatScreen', () => {
       });
 
       it('サーバーが途中で失敗して戻っていなければ、戻せなかったと出す', async () => {
-        await lost(before);
-        expect(await screen.findByRole('alert')).toHaveTextContent(RESTORE_FAILED);
+        await lost(before, true);
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent(RESTORE_FAILED);
+        expect(alert).toBeVisible();
         expect(button(1)).toBeEnabled();
       });
     });
@@ -1886,7 +1902,7 @@ describe('ChatScreen', () => {
     render(<ChatScreen projectId="p1" />);
     await waitFor(() => expect(console.error).toHaveBeenCalledWith(cause));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByText('スマホで開く')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'スマホで開く' })).toBeNull();
   });
 
   it('LAN のサーバーが起動中なら、公開できるまで 2 秒ごとに共有情報を取り直す', async () => {
@@ -1902,7 +1918,8 @@ describe('ChatScreen', () => {
       .mockResolvedValueOnce({ status: 'starting' })
       .mockResolvedValueOnce(share);
     const { unmount } = render(<ChatScreen projectId="p1" />);
-    expect(await screen.findByText('生成ページを LAN に公開する準備をしています')).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'スマホで開く' }));
+    expect(screen.getByText('生成ページを LAN に公開する準備をしています')).toBeVisible();
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 500);
     expect(fetchShare).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(500);
@@ -1910,7 +1927,7 @@ describe('ChatScreen', () => {
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     await waitFor(() => expect(fetchShare).toHaveBeenCalledTimes(3));
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
-    expect(await screen.findByText('スマホで開く')).toBeVisible();
+    expect(await screen.findByRole('img', { name: 'スマホで開く QR コード' })).toBeVisible();
     expect(screen.queryByText(/準備をしています/)).toBeNull();
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
     expect(fetchShare).toHaveBeenCalledTimes(4);
@@ -2120,7 +2137,8 @@ describe('ChatScreen', () => {
     it('印刷用のポスターの見出しに、AR のタイトルを入れる', async () => {
       vi.mocked(fetchProject).mockResolvedValue(published);
       render(<ChatScreen projectId="p1" />);
-      const summary = await screen.findByText('印刷用の QR コードを作る');
+      await userEvent.click(await screen.findByRole('button', { name: '公開する' }));
+      const summary = screen.getByText('印刷用の QR コードを作る');
       await userEvent.click(summary);
       await userEvent.type(
         within(summary.closest('details') as HTMLElement).getByRole('textbox', {
@@ -2446,12 +2464,13 @@ describe('ChatScreen', () => {
       expect(
         within(list)
           .getAllByRole('button')
-          .map((b) => b.textContent),
+          .map((b) => b.textContent || b.getAttribute('aria-label')),
       ).toEqual([
         'ロゴを入れる',
         '記念写真を撮れるようにする',
         '見つけるゲームにする',
         '押すと説明が出るようにする',
+        'ほかの案',
       ]);
     });
 

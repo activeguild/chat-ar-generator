@@ -1,5 +1,6 @@
 'use client';
 
+import { MessageCircle, PanelLeftClose } from 'lucide-react';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -19,20 +20,26 @@ import {
   MIN_PREVIEW_WIDTH,
   saveChatLayout,
 } from '../../lib/ui/chatLayout';
-import { Button } from '../Button/Button';
+import { IconButton } from '../IconButton/IconButton';
 import styles from './SplitLayout.module.scss';
 
 type Props = {
   /** 受け取ったボタン（チャットをたたむ）をチャットの見出しの横に置く */
   chat: (collapseButton: ReactNode) => ReactNode;
   preview: ReactNode;
+  /** プレビューの枠に重ねる欄 */
+  panel?: ReactNode;
+  /** 欄が画面を覆っている間、後ろのチャットとプレビューを操作できなくする */
+  covered?: boolean;
+  /** 増えるたびに、たたんでいるチャットを開く（中に見せるものができたとき） */
+  reveal?: number;
 };
 
 const KEY_STEP = 16;
 
 const storage = () => window.localStorage;
 
-export function SplitLayout({ chat, preview }: Props) {
+export function SplitLayout({ chat, preview, panel, covered = false, reveal = 0 }: Props) {
   const [layout, setLayout] = useState<ChatLayout>(DEFAULT_CHAT_LAYOUT);
   const [loaded, setLoaded] = useState(false);
   const [measured, setMeasured] = useState({ chat: 0, available: 0 });
@@ -77,6 +84,13 @@ export function SplitLayout({ chat, preview }: Props) {
     observer.observe(previewRef.current as HTMLDivElement);
     return () => observer.disconnect();
   }, [measure]);
+
+  useEffect(() => {
+    if (reveal === 0) return;
+    // ボタンで開いたのではないので、「チャットをたたむ」にフォーカスを移さない（続けて Enter を押すと、またたたまれる）
+    toggled.current = false;
+    setLayout((current) => ({ ...current, collapsed: false }));
+  }, [reveal]);
 
   useEffect(() => {
     if (!toggled.current) return;
@@ -135,7 +149,7 @@ export function SplitLayout({ chat, preview }: Props) {
   return (
     <div className={classNames} style={style}>
       {layout.collapsed && (
-        <div className={styles.strip}>
+        <div className={styles.strip} inert={covered}>
           <button
             ref={openRef}
             type="button"
@@ -144,28 +158,25 @@ export function SplitLayout({ chat, preview }: Props) {
             title="チャットを開く"
             onClick={() => setCollapsed(false)}
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
-              <path
-                d="M4 5h16v11H9l-5 4z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <MessageCircle size={24} aria-hidden="true" />
           </button>
         </div>
       )}
-      <div ref={chatRef} className={styles.chatPane} data-pane="chat" hidden={layout.collapsed}>
+      <div
+        ref={chatRef}
+        className={styles.chatPane}
+        data-pane="chat"
+        hidden={layout.collapsed}
+        inert={covered}
+      >
         {chat(
-          <Button
+          <IconButton
             ref={collapseRef}
-            variant="secondary"
-            className={styles.collapse}
+            icon={PanelLeftClose}
+            label="チャットをたたむ"
+            variant="ghost"
             onClick={() => setCollapsed(true)}
-          >
-            チャットをたたむ
-          </Button>,
+          />,
         )}
       </div>
       {!layout.collapsed && (
@@ -194,7 +205,10 @@ export function SplitLayout({ chat, preview }: Props) {
         />
       )}
       <div ref={previewRef} className={styles.previewPane} data-pane="preview">
-        {preview}
+        <div className={styles.preview} inert={covered}>
+          {preview}
+        </div>
+        {panel}
       </div>
     </div>
   );
