@@ -1104,6 +1104,7 @@ export function startAr360(THREE, config) {
       infos.settling() ||
       [doneClosedAt, handChangedAt].some((at) => isStrayTap(at, e.timeStamp));
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
+    down.explaining = infos.isOpen();
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -1187,7 +1188,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed, stray, turned } = down;
+    const { item, aimed, stray, turned, explaining } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -1204,7 +1205,9 @@ export function startAr360(THREE, config) {
     }
     if (moved < TAP_MOVE) {
       // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
-      if (!stray) tap(e.clientX, e.clientY, aimed);
+      // 押している間に Esc で説明を閉じたときも、閉じるだけにする
+      const closedByKey = explaining && !infos.isOpen();
+      if (!stray && !closedByKey) tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 

@@ -234,6 +234,7 @@ export function createPartInfo(
     add,
     open,
     close,
+    isOpen: () => openedAt !== null,
     /** 開いた・閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
     settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
     markAt,

@@ -460,6 +460,16 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect(document.querySelectorAll('.part-info')).toHaveLength(1);
   });
 
+  it('開いている間だけ isOpen が true になる（押している途中に閉じたかを見る。R4）', () => {
+    const { infos, add } = scene();
+    const { part } = add({ info: APPLE });
+    expect(infos.isOpen()).toBe(false);
+    infos.open(part);
+    expect(infos.isOpen()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(infos.isOpen()).toBe(false);
+  });
+
   it('文の中の HTML は、文字のまま出す', () => {
     const { infos, add } = scene();
     infos.open(add({ info: { heading: '<b>a</b>', text: '<img src=x>' } }).part);

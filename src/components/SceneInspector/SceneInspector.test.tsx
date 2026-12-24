@@ -327,7 +327,7 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]?.info).toEqual({ heading: '見出し', text: '' });
     const heading = screen.getByLabelText('説明の見出し（30 文字まで）');
     await userEvent.clear(heading);
-    expect(heading).toHaveAccessibleDescription(/必須|1 文字以上/);
+    expect(heading).toHaveAccessibleDescription('1 文字以上にしてください');
     await userEvent.type(heading, '月のランプ');
     const text = screen.getByLabelText('説明の文（200 文字まで）');
     await userEvent.type(text, '月面の明かり');
