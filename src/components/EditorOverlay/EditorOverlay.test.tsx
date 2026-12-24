@@ -1797,10 +1797,10 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
   });
 
   it.each([
-    ['順番を後ろへ', CTRL_Z, '1. A'],
-    ['順番を前へ', CTRL_Z, '3. C'],
-    ['複製', CTRL_Z, '2. 円すい'],
-    ['複製', { key: 'd', ctrlKey: true }, '6. 円すい'],
+    ['選んだオブジェクトの順番を後ろへ', CTRL_Z, '1. A'],
+    ['選んだオブジェクトの順番を前へ', CTRL_Z, '3. C'],
+    ['選んだオブジェクトを複製', CTRL_Z, '2. 円すい'],
+    ['選んだオブジェクトを複製', { key: 'd', ctrlKey: true }, '6. 円すい'],
   ])(
     '一覧の「%s」を押した後のキーで選ぶ行が替わっても、フォーカスは選んだ行に残る',
     (name, key, row) => {
@@ -1808,10 +1808,15 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       setup({ target: 'scene' });
       fireEvent.click(
         screen.getByRole('button', {
-          name: name === '順番を後ろへ' ? '1. A' : name === '複製' ? '2. 円すい' : '3. C',
+          name:
+            name === '選んだオブジェクトの順番を後ろへ'
+              ? '1. A'
+              : name === '選んだオブジェクトを複製'
+                ? '2. 円すい'
+                : '3. C',
         }),
       );
-      const action = () => screen.getByRole('button', { name: new RegExp(`${name}$`) });
+      const action = () => screen.getByRole('button', { name });
       action().focus();
       fireEvent.click(action());
       press(document.activeElement as HTMLElement, key);
