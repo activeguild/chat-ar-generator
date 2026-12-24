@@ -1,6 +1,7 @@
 import {
   ALIGN_FIELDS,
   type AlignField,
+  alignFields,
   alignObjects,
   isAligned,
 } from '../../lib/ar360/alignObjects';
@@ -24,7 +25,7 @@ export function AlignOthers({ config, index, hasError, onChange }: Props) {
   return (
     <FieldGroup title="ほかの物にもそろえる">
       <div className={styles.list}>
-        {(Object.keys(ALIGN_FIELDS) as AlignField[]).map((field) => (
+        {alignFields(config).map((field) => (
           <button
             key={field}
             type="button"

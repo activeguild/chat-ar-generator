@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import type { Ar360Config } from '../../lib/ar360/config';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
@@ -437,6 +438,12 @@ describe('EditorOverlay', () => {
 });
 
 describe('EditorOverlay の元に戻す・やり直す', () => {
+  /** 「個別に指定」で置いた設定 */
+  const onFloor = (objects: Ar360Config['objects']): Ar360Config => ({
+    ...editConfig,
+    layout: { type: 'manual' },
+    objects: objects.map((o, i) => ({ ...o, azimuth: i * 90, distance: 5 })),
+  });
   const undo = () => screen.getByRole('button', { name: '元に戻す' });
   const redo = () => screen.getByRole('button', { name: 'やり直す' });
   /** 直した時刻を進める（続けて直した分にまとめない） */
@@ -1160,7 +1167,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     stubMatchMedia(true);
     const even = editConfig.objects.map((o) => ({ ...o, scale: 1, height: 0 }));
     const objects = even.map((o, i) => (i === 3 ? { ...o, scale: 2, height: 1 } : o));
-    setup({ target: 'scene', config: { ...editConfig, objects } });
+    setup({ target: 'scene', config: onFloor(objects) });
     fireEvent.click(screen.getByRole('button', { name: '1. A' }));
     const aligned = (name: string) => screen.getByRole('button', { name });
     fireEvent.click(aligned('大きさをそろえる'));
@@ -1189,7 +1196,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const objects = editConfig.objects
       .slice(0, 2)
       .map((o, i) => ({ ...o, scale: 1, height: i, motion: i ? ('bounce' as const) : undefined }));
-    setup({ target: 'scene', config: { ...editConfig, objects } });
+    setup({ target: 'scene', config: onFloor(objects) });
     const pressed = (name: string) =>
       screen.getByRole('button', { name }).getAttribute('aria-pressed');
     fireEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
