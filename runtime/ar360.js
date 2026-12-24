@@ -354,7 +354,8 @@ const BEHIND = 135 * DEG;
 const STEEP = 60 * DEG;
 // 足元の物は、真下を少し越えるまで倒さないと、カードの上に映らないことがある
 const PAST_DOWN = 20 * DEG;
-const SIDEWAYS = 40 * DEG;
+// 少し傾けて持ったまま下げると、真下に近づくほど横の傾きは大きくなる。それを横倒しとみなさない大きさにする
+const SIDEWAYS = 65 * DEG;
 
 /**
  * スマホの上の端を起こす・倒すだけで物が見える所に入るなら、起こす角度（倒すなら負）。入らなければ null。
@@ -394,8 +395,10 @@ export function wayTo(place, { forward, up }, area, shaky) {
   if (front > 0 && beside && view.y <= area.above * front && view.y >= -area.below * front) {
     return '';
   }
-  // 画面の回転を止めて横倒しに持っていると、文も横倒しで、画面の上下左右と体の上下左右が合わない
-  if (Math.abs(right.y) > Math.sin(SIDEWAYS)) return null;
+  const steep = shaky && Math.abs(forward.y) > Math.sin(STEEP);
+  // 画面の回転を止めて横倒しに持っていると、文も横倒しで、画面の上下左右と体の上下左右が合わない。
+  // 真下の近くでは、スマホが寝ていて、横倒しかどうかが決まらない
+  if (!steep && Math.abs(Math.atan2(right.y, up.y)) > SIDEWAYS) return null;
   const vertical = (move) => `${move > 0 ? '上' : '下'}のほうにあります`;
   const now = Math.atan2(forward.y, up.y);
   const range = shaky
@@ -410,8 +413,8 @@ export function wayTo(place, { forward, up }, area, shaky) {
     y: forward.y + up.y * lift,
     z: forward.z + up.z * lift,
   };
-  const turn = wrapAngle(azimuthOf(place) - azimuthOf(middle));
-  const steep = shaky && Math.abs(forward.y) > Math.sin(STEEP);
+  // 見上げているときの中央は、真上を越えて方角が入れ替わることがあるので、方角は視線と比べる
+  const turn = wrapAngle(azimuthOf(place) - azimuthOf(forward.y > 0 ? forward : middle));
   // 正面にあるのに見える所に入らないのは、ほぼ真下・真上か、スマホを横に傾けているとき。高さを合わせてもらう。
   // 真下を越えて寝かせると方角が入れ替わるので、そのときは先に起こしてもらう
   const flipped = now < range.lowest || now > range.highest;
