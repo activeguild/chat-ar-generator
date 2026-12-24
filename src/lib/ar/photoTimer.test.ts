@@ -192,12 +192,13 @@ describe('bindPhotoTimer の、ほかのボタンからの撮影（find-game-cle
     expect(count()).toBe('');
   });
 
-  it('10 秒を選んでいれば 10 秒数える', () => {
-    choose(10);
+  it.each([3, 10] as const)('%i 秒を選んでいればその秒数を数え、選択は残る', (seconds) => {
+    choose(seconds);
     countAndShoot(3);
-    expect(count()).toBe('10');
-    vi.advanceTimersByTime(10000);
+    expect(count()).toBe(String(seconds));
+    vi.advanceTimersByTime(seconds * 1000);
     expect(shoot).toHaveBeenCalledTimes(1);
+    expect(choice().textContent).toBe(`タイマー ${seconds}秒`);
   });
 
   it('すでに数えていれば、数え直さずに続け、1 回だけ撮る', () => {
