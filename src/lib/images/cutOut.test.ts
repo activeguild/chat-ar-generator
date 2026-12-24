@@ -26,7 +26,8 @@ function picture(rows: string[], colors: Record<string, Rgba> = {}) {
   const at = (x: number, y: number) => [
     ...data.subarray((y * width + x) * 4, (y * width + x + 1) * 4),
   ];
-  const alphas = () => rows.map((_, y) => [...(rows[0] as string)].map((_c, x) => at(x, y)[3]));
+  const alphas = () =>
+    rows.map((_, y) => [...(rows[0] as string)].map((_c, x) => at(x, y)[3] as number));
   return { data, width, height: rows.length, at, alphas };
 }
 const cut = (p: ReturnType<typeof picture>, all = false) => cutOut(p.data, p.width, p.height, all);
@@ -154,6 +155,16 @@ describe('cutOut（image-cutout.md）', () => {
     });
     expect(cut(q)).toBe('done');
     expect(q.at(1, 2)).toEqual([255, 230, 90, 255]);
+  });
+
+  it('R4: 背景より明るい白いふちは、黒い絵のとなりでも残す（グレーの地）', () => {
+    const p = picture(['______', '_...._', '_.##._', '_.##._', '_...._', '______'], {
+      _: [217, 217, 217, 255],
+    });
+    expect(cut(p)).toBe('done');
+    expect(p.at(0, 0)[3]).toBe(0);
+    expect(p.at(1, 2)).toEqual(WHITE);
+    expect(p.at(1, 1)).toEqual(WHITE);
   });
 
   it('R4: 元から半透明の縁は、その割合に重ねて透かす。元から透明な所は透明のまま', () => {

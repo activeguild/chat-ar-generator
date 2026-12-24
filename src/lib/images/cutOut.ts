@@ -208,6 +208,8 @@ function mixShare(mixed: Rgb, inner: Rgb, back: Rgb): number | null {
   const toMixed = mixed.map((v, i) => v - (back[i] as number));
   const length = toInner.reduce((sum, v) => sum + v * v, 0);
   const share = toInner.reduce((sum, v, i) => sum + v * (toMixed[i] as number), 0) / length;
+  // 絵が背景をはさんで反対の明るさ（グレーの地の、黒い絵と白いふち）なら、混ぜた色ではない
+  if (share <= 0) return null;
   const fits = toInner.every((v, i) => Math.abs(v * share - (toMixed[i] as number)) <= NEAR);
   return fits ? share : null;
 }
