@@ -3,30 +3,38 @@ import { createCards } from '../../lib/publish/printCards';
 import { createPop } from '../../lib/publish/printPop';
 import {
   createPoster,
+  type LoadedPicture,
   loadPicture,
   type Poster,
   type PosterStyle,
 } from '../../lib/publish/printPoster';
+import { createSnsPost, POST } from '../../lib/publish/snsPost';
 import { Button } from '../Button/Button';
 import styles from './PrintPoster.module.scss';
 
 const DEFAULT_MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const NO_HEADING = '見出しを入れてください';
 
-const PICTURE_FAILED =
-  '絵を読み込めませんでした。もう一度お試しください。チェックを外すと、絵の無いポスターを作れます';
-
-type PaperKind = 'poster' | 'cards' | 'pop';
+type PaperKind = 'poster' | 'cards' | 'pop' | 'post';
+/** 絵を入れられるもの */
+type PictureKind = 'poster' | 'post';
 
 const PAPER_NAMES: Record<PaperKind, string> = {
   poster: 'ポスター',
   cards: '配るカード',
   pop: '卓上 POP ',
+  post: 'SNS の画像',
+};
+
+const PICTURE_FAILED: Record<PictureKind, string> = {
+  poster:
+    '絵を読み込めませんでした。もう一度お試しください。チェックを外すと、絵の無いポスターを作れます',
+  post: '絵を読み込めませんでした。もう一度お試しください。チェックを外すと、絵の無い SNS の画像を作れます',
 };
 
 const PICTURE_LABELS: Record<PosterStyle['picture']['kind'], string> = {
-  scene: 'ポスターに背景の景色を入れる',
-  target: 'ポスターにかざす画像を入れる',
+  scene: 'ポスターと SNS の画像に背景の景色を入れる',
+  target: 'ポスターと SNS の画像にかざす画像を入れる',
 };
 
 const POSTER_NOTE =
@@ -37,6 +45,13 @@ const CARDS_NOTE =
   '用紙サイズを A4 にして厚めの紙に印刷し、「＋」の印に合わせて切ってください。配る前にスマホで読み取れることを確かめてください';
 const POP_NOTE =
   '用紙サイズを A4 にして厚めの紙に印刷し、点線で折って三角に立て、「のりしろ」で留めてください。置く前にスマホで読み取れることを確かめてください';
+const POST_URL_TIP = '投稿の文やプロフィールにも URL を入れておくと、スマホで見た人も開けます';
+const POST_NOTE = `縦長（4:5）の画像です。投稿する前に、スマホで読み取れることを確かめてください。${POST_URL_TIP}`;
+const TARGET_POST_NOTE = `縦長（4:5）の画像です。投稿する前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。${POST_URL_TIP}`;
+
+const PREVIEW_WIDTH = 240;
+const A4_PREVIEW_HEIGHT = 340;
+const POST_PREVIEW_HEIGHT = (PREVIEW_WIDTH * POST.height) / POST.width;
 
 type Props = {
   projectId: string;
@@ -60,7 +75,8 @@ export function PrintPoster({ projectId, url, style }: Props) {
   const [withPicture, setWithPicture] = useState(true);
   const [pngs, setPngs] = useState<Partial<Record<PaperKind, Made>>>({});
   const [failure, setFailure] = useState<Made>();
-  const [loading, setLoading] = useState(false);
+  /** 絵を読んでいる間の、作っているもの */
+  const [loading, setLoading] = useState<PictureKind | null>(null);
 
   const heading = editedHeading ?? style.title;
   const poster: Poster = {
@@ -88,20 +104,30 @@ export function PrintPoster({ projectId, url, style }: Props) {
     {
       kind: 'poster',
       png: current(pngs.poster, inputs),
+      height: A4_PREVIEW_HEIGHT,
       alt: 'A4 のポスターの見本',
       note: picture?.kind === 'target' ? TARGET_POSTER_NOTE : POSTER_NOTE,
     },
     {
       kind: 'cards',
       png: current(pngs.cards, plainInputs),
+      height: A4_PREVIEW_HEIGHT,
       alt: '配るカードを並べた紙の見本',
       note: CARDS_NOTE,
     },
     {
       kind: 'pop',
       png: current(pngs.pop, plainInputs),
+      height: A4_PREVIEW_HEIGHT,
       alt: '卓上 POP の紙の見本',
       note: POP_NOTE,
+    },
+    {
+      kind: 'post',
+      png: current(pngs.post, inputs),
+      height: POST_PREVIEW_HEIGHT,
+      alt: 'SNS の画像の見本',
+      note: picture?.kind === 'target' ? TARGET_POST_NOTE : POST_NOTE,
     },
   ] as const;
 
@@ -117,26 +143,30 @@ export function PrintPoster({ projectId, url, style }: Props) {
     }
   };
 
-  const makePoster = async () => {
+  /** 絵の入るものを作る */
+  const makePictured = async (
+    kind: PictureKind,
+    draw: (paper: Poster, loaded: LoadedPicture | null) => string,
+  ) => {
     setFailure(undefined);
     if (poster.heading === '') {
       fail(NO_HEADING);
       return;
     }
     if (picture === null) {
-      create('poster', inputs, () => createPoster(poster, null));
+      create(kind, inputs, () => draw(poster, null));
       return;
     }
-    setLoading(true);
+    setLoading(kind);
     try {
       const image = await loadPicture(`/ar/${projectId}/${picture.file}`);
       if (latest.current !== inputs) return;
-      create('poster', inputs, () => createPoster(poster, { kind: picture.kind, image }));
+      create(kind, inputs, () => draw(poster, { kind: picture.kind, image }));
     } catch (cause) {
       console.error(cause);
-      if (latest.current === inputs) fail(PICTURE_FAILED);
+      if (latest.current === inputs) fail(PICTURE_FAILED[kind]);
     } finally {
-      setLoading(false);
+      setLoading(null);
     }
   };
 
@@ -148,14 +178,14 @@ export function PrintPoster({ projectId, url, style }: Props) {
   };
 
   return (
-    <section className={styles.box} aria-label="ポスター・カード・卓上 POP">
-      <h3 className={styles.title}>ポスター・カード・卓上 POP</h3>
+    <section className={styles.box} aria-label="ポスター・カード・卓上 POP・SNS の画像">
+      <h3 className={styles.title}>ポスター・カード・卓上 POP・SNS の画像</h3>
       <form
         className={styles.form}
         noValidate
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          void makePoster();
+          void makePictured('poster', createPoster);
         }}
       >
         <label className={styles.label} htmlFor={headingId}>
@@ -193,11 +223,17 @@ export function PrintPoster({ projectId, url, style }: Props) {
           {PICTURE_LABELS[style.picture.kind]}
         </label>
         <div className={styles.buttons}>
-          <Button type="submit" disabled={loading}>
-            {loading ? 'ポスターを作っています…' : 'ポスターを作る'}
+          <Button type="submit" disabled={loading !== null}>
+            {loading === 'poster' ? 'ポスターを作っています…' : 'ポスターを作る'}
           </Button>
           <Button onClick={() => makePlain('cards', createCards)}>配るカードを作る</Button>
           <Button onClick={() => makePlain('pop', createPop)}>卓上 POP を作る</Button>
+          <Button
+            disabled={loading !== null}
+            onClick={() => void makePictured('post', createSnsPost)}
+          >
+            {loading === 'post' ? 'SNS の画像を作っています…' : 'SNS の画像を作る'}
+          </Button>
         </div>
         {error !== null && (
           <p id={errorId} className={styles.error} role="alert">
@@ -206,11 +242,17 @@ export function PrintPoster({ projectId, url, style }: Props) {
         )}
       </form>
       {papers.map(
-        ({ kind, png, alt, note }) =>
+        ({ kind, png, height, alt, note }) =>
           png !== null && (
             <div key={kind} className={styles.result}>
-              {/* biome-ignore lint/performance/noImgElement: 印刷する紙は data URL の画像で、next/image の最適化は要らない */}
-              <img className={styles.paper} src={png} alt={alt} width={240} height={340} />
+              {/* biome-ignore lint/performance/noImgElement: 作った絵は data URL の画像で、next/image の最適化は要らない */}
+              <img
+                className={styles.paper}
+                src={png}
+                alt={alt}
+                width={PREVIEW_WIDTH}
+                height={height}
+              />
               <div className={styles.resultText}>
                 <p className={styles.note}>{note}</p>
                 <a className={styles.save} href={png} download={`ar-${projectId}-${kind}.png`}>
