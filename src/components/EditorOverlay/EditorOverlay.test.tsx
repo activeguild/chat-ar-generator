@@ -1573,6 +1573,25 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(shown().lp.blocks).toHaveLength(count);
     });
 
+    it('LP: 打つ・戻す・Backspace の知らせが描く前にまとめて届いても、部品を消さない（R3）', () => {
+      stubMatchMedia(true);
+      setup();
+      const count = editConfig.lp.blocks.length;
+      pick(0);
+      const page = frame().contentWindow as Window;
+      const message = (data: object, source: Window) =>
+        window.dispatchEvent(
+          new MessageEvent('message', { data, source, origin: window.location.origin }),
+        );
+      act(() => {
+        message({ source: 'ar360-editor', type: 'text', index: 0, text: '夜の森へ' }, page);
+        message({ source: 'editor-overlay', type: 'undo' }, window);
+        message({ source: 'editor-overlay', type: 'remove' }, window);
+      });
+      expect(shown().lp.blocks[0].text).toBe('夜の森');
+      expect(shown().lp.blocks).toHaveLength(count);
+    });
+
     it('LP: 文字にカーソルがあるまま、前に直した分を戻した続きの Backspace でも消さない（R3）', () => {
       stubMatchMedia(true);
       setup();

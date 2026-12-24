@@ -19,6 +19,8 @@ export type EditHistory<S> = {
   last: { place: string; at: number } | null;
   /** 戻した・やり直した・edit で直した回数。中央のページから届いた知らせが、それより前のページのものかを見分ける */
   revision: number;
+  /** LP の文字を戻した・やり直した後、まだどこも触っていない（打ち直すつもりの Backspace で部品を消さないため） */
+  textUndone: boolean;
 };
 
 export type EditAction<S> =
@@ -27,7 +29,9 @@ export type EditAction<S> =
   | { type: 'change'; config: ArConfig; at: number; separate?: boolean }
   | { type: 'select'; selection: S }
   /** いまの設定と選択から、次の設定と選択を作る（キーで消す・複製する）。必ず 1 回分にする。null なら何もしない */
-  | { type: 'edit'; edit: (present: Snapshot<S>) => Snapshot<S> | null }
+  | { type: 'edit'; edit: (present: Snapshot<S>, textUndone: boolean) => Snapshot<S> | null }
+  /** 編集画面を触った。文字にカーソルがあるまま戻すときは、触った後でも textUndone にする */
+  | { type: 'touch'; textUndone: boolean }
   | { type: 'undo' }
   | { type: 'redo' };
 
@@ -109,7 +113,14 @@ export function changePlace(before: ArConfig, after: ArConfig): string | null {
 }
 
 export function startHistory<S>(config: ArConfig, selection: S): EditHistory<S> {
-  return { past: [], present: { config, selection }, future: [], last: null, revision: 0 };
+  return {
+    past: [],
+    present: { config, selection },
+    future: [],
+    last: null,
+    revision: 0,
+    textUndone: false,
+  };
 }
 
 export const canUndo = (history: EditHistory<unknown>) => history.past.length > 0;
@@ -119,7 +130,7 @@ function changed<S>(
   history: EditHistory<S>,
   { config, at, separate = false }: Extract<EditAction<S>, { type: 'change' }>,
 ): EditHistory<S> {
-  const { past, present, last, revision } = history;
+  const { past, present, last } = history;
   const next = { config, selection: present.selection };
   if (sameConfig(config, present.config)) return { ...history, present: next };
   const place = separate ? null : changePlace(present.config, config);
@@ -127,29 +138,38 @@ function changed<S>(
   const steps = merge ? past : [...past, present].slice(-MAX_STEPS);
   // 続けて打って直す前の値に戻ったら、押しても何も起きない 1 回分になるので外す
   if (merge && sameConfig((steps[steps.length - 1] as Snapshot<S>).config, config)) {
-    return { past: steps.slice(0, -1), present: next, future: [], last: null, revision };
+    return { ...history, past: steps.slice(0, -1), present: next, future: [], last: null };
   }
   return {
+    ...history,
     past: steps,
     present: next,
     future: [],
     last: place === null ? null : { place, at },
-    revision,
   };
 }
 
+/** LP のキャンバスで書き換えられる文字の場所（changePlace） */
+const LP_TEXT = /^lp\.blocks\.\d+\.(text|items)$/;
+const isTextChange = (a: ArConfig, b: ArConfig) => LP_TEXT.test(changePlace(a, b) ?? '');
+
 /** 編集画面の取り消しの履歴（docs/specs/editor-undo.md） */
 export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): EditHistory<S> {
-  const { past, present, future, revision } = history;
+  const { past, present, future, revision, textUndone } = history;
   switch (action.type) {
     case 'change':
       return changed(history, action);
     case 'select':
       return { ...history, present: { ...present, selection: action.selection } };
+    case 'touch':
+      return action.textUndone === textUndone
+        ? history
+        : { ...history, textUndone: action.textUndone };
     case 'edit': {
-      const next = action.edit(present);
+      const next = action.edit(present, textUndone);
       if (next === null) return history;
       return {
+        ...history,
         past: [...past, present].slice(-MAX_STEPS),
         present: next,
         future: [],
@@ -167,6 +187,7 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
         future: [present, ...future],
         last: null,
         revision: revision + 1,
+        textUndone: textUndone || isTextChange(present.config, before.config),
       };
     }
     case 'redo': {
@@ -178,6 +199,7 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
         future: rest,
         last: null,
         revision: revision + 1,
+        textUndone: textUndone || isTextChange(present.config, after.config),
       };
     }
   }
