@@ -18,20 +18,53 @@ type Props = {
   uploads: UploadedImage[];
   /** 選んでいる画像の名前。無ければ null */
   value: string | null;
-  onChange: (file: string) => void;
+  /** separate なら、すぐ前の変更とまとめず、「元に戻す」の 1 回分にする */
+  onChange: (file: string, separate?: boolean) => void;
   /** 新しい画像を送って保存する。失敗したら投げる（文言をそのまま出す） */
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  /** 背景を透明にした画像を作って保存する。渡さない欄にはボタンを出さない */
+  onCutOut?: CutOut;
 };
 
+/** all なら、絵に囲まれた所も透明にする。できなければ投げる（文言をそのまま出す） */
+export type CutOut = (file: string, all: boolean) => Promise<UploadedImage>;
+
 /** アップロード済みの画像から選ぶか、その場で新しくアップロードする */
-export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload }: Props) {
+export function ImagePicker({
+  label,
+  purpose,
+  uploads,
+  value,
+  onChange,
+  onUpload,
+  onCutOut,
+}: Props) {
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** 誤りの文と、そのとき選んでいた画像。「元に戻す」などで別の画像に替わったら出さない */
+  const [failed, setFailed] = useState<{ value: string | null; text: string } | null>(null);
+  const error = failed?.value === value ? failed.text : null;
+  const setError = (text: string) => setFailed({ value, text });
+  /** この欄で透明にした画像の名前から引く、元の画像 */
+  const [cuts, setCuts] = useState<Map<string, { source: string; all: boolean }>>(new Map());
+  const cut = value === null ? undefined : cuts.get(value);
   const limits = purpose === 'lp' ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
   const message = purpose === 'lp' ? IMAGE_MESSAGES.lpImage : IMAGE_MESSAGES.badImage;
   const choices = uploads.filter((u) => withinLimits(u, limits));
+
+  const save = async (make: () => Promise<UploadedImage>, separate?: boolean) => {
+    setFailed(null);
+    try {
+      const image = await make();
+      onChange(image.file, separate);
+      return image;
+    } catch (cause) {
+      console.error(cause);
+      setError(cause instanceof Error ? cause.message : message);
+      return null;
+    }
+  };
 
   const upload = async (file: File) => {
     const refused = clientUploadError(file, purpose);
@@ -40,16 +73,13 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
       return;
     }
     setUploading(true);
-    setError(null);
-    try {
-      const image = await onUpload(file, purpose);
-      onChange(image.file);
-    } catch (cause) {
-      console.error(cause);
-      setError(cause instanceof Error ? cause.message : message);
-    } finally {
-      setUploading(false);
-    }
+    await save(() => onUpload(file, purpose));
+    setUploading(false);
+  };
+
+  const cutOut = async (make: CutOut, source: string, all: boolean) => {
+    const image = await save(() => make(source, all), true);
+    if (image !== null) setCuts((before) => new Map(before).set(image.file, { source, all }));
   };
 
   return (
@@ -59,7 +89,14 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
       </label>
       <div className={styles.row}>
         <div className={styles.choice}>
-          <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+          <Select
+            id={id}
+            value={value ?? ''}
+            onChange={(e) => {
+              setFailed(null);
+              onChange(e.target.value);
+            }}
+          >
             {value === null && <option value="">選んでください</option>}
             {choices.map((u) => (
               <option key={u.file} value={u.file}>
@@ -101,6 +138,26 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
           </span>
         </Button>
       </div>
+      {onCutOut !== undefined && value !== null && (
+        <div className={styles.row}>
+          {cut !== undefined ? (
+            <>
+              <Button variant="soft" onClick={() => onChange(cut.source, true)}>
+                元の画像に戻す
+              </Button>
+              {!cut.all && (
+                <Button variant="soft" onClick={() => void cutOut(onCutOut, cut.source, true)}>
+                  囲まれた所も透明にする
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button variant="soft" onClick={() => void cutOut(onCutOut, value, false)}>
+              背景を透明にする
+            </Button>
+          )}
+        </div>
+      )}
       <p className={styles.note}>{IMAGE_FIT_NOTE}</p>
       {error !== null && (
         <p className={styles.error} role="alert">

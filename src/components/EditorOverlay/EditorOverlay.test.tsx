@@ -7,8 +7,11 @@ import { iconOf } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import type { Ar360Config } from '../../lib/ar360/config';
+import { cutOutImage } from '../../lib/images/cutOutImage';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
+
+vi.mock('../../lib/images/cutOutImage', () => ({ cutOutImage: vi.fn() }));
 
 type Props = ComponentProps<typeof EditorOverlay>;
 
@@ -1875,5 +1878,148 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const { unmount } = setup();
     unmount();
     expect(press(window, CTRL_Z).defaultPrevented).toBe(false);
+  });
+
+  describe('背景を透明にする（image-cutout.md）', () => {
+    const logo = { type: 'logo', file: 'image-2.png', alt: '' } as const;
+    const config = {
+      ...editConfig,
+      lp: { ...editConfig.lp, blocks: [logo, ...editConfig.lp.blocks] },
+    };
+    const made = new File(['x'], 'cutout.png', { type: 'image/png' });
+    const added = { file: 'image-3.png', width: 512, height: 512, bytes: 10 };
+    const start = async () => {
+      await userEvent.click(screen.getByRole('button', { name: /^ロゴ/ }));
+      await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+    };
+
+    it('R6・R8: 作り始めてから保存し終わるまで操作を止め、できた画像を選ぶ。元に戻せる', async () => {
+      stubMatchMedia(true);
+      let finishMake = (_: File) => {};
+      let finishSave = (_: typeof added) => {};
+      vi.mocked(cutOutImage).mockReturnValue(
+        new Promise((resolve) => {
+          finishMake = resolve;
+        }),
+      );
+      const onUpload = vi.fn(
+        () =>
+          new Promise<typeof added>((resolve) => {
+            finishSave = resolve;
+          }),
+      );
+      const { props, rerender } = setup({ config, onUpload });
+      await start();
+      expect(cutOutImage).toHaveBeenCalledWith('/ar/p1/image-2.png', false);
+      const waiting = () => {
+        expect(screen.getByRole('status')).toHaveTextContent('画像の背景を透明にしています…');
+        expect(document.querySelector('[inert]')).not.toBeNull();
+        expect(screen.getByRole('button', { name: '閉じる' })).toBeDisabled();
+      };
+      waiting();
+      expect(onUpload).not.toHaveBeenCalled();
+      await act(async () => finishMake(made));
+      expect(onUpload).toHaveBeenCalledWith(made, 'lp');
+      waiting();
+      rerender(<EditorOverlay {...props} uploads={[...editUploads, added]} />);
+      await act(async () => finishSave(added));
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(document.querySelector('[inert]')).toBeNull();
+      expect(shown().lp.blocks[0].file).toBe('image-3.png');
+      await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+      expect(shown().lp.blocks[0].file).toBe('image-2.png');
+      expect(screen.getByRole('button', { name: '背景を透明にする' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['LP のロゴ', 'lp', config, /^ロゴ/, () => shown().lp.blocks[0].file],
+      [
+        '画像トラッキングの画像',
+        'scene',
+        {
+          ...itConfig,
+          parts: [
+            {
+              type: 'image',
+              file: 'image-2.png',
+              ...{ x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' as const },
+            } as ImageTrackingPart,
+          ],
+        },
+        '1. 画像',
+        () => (screen.getByLabelText('画像') as HTMLSelectElement).value,
+      ],
+    ] as const)(
+      'R8: %s: 画像を選んですぐ透明にしても、「元に戻す」は 1 つ前の画像に戻る',
+      async (_, target, config, name, current) => {
+        stubMatchMedia(true);
+        vi.spyOn(performance, 'now').mockReturnValue(1000);
+        vi.mocked(cutOutImage).mockResolvedValue(made);
+        const other = { file: 'image-4.png', width: 9, height: 9, bytes: 1 };
+        setup({
+          target,
+          config: config as Props['config'],
+          uploads: [...editUploads, added, other],
+          onUpload: vi.fn(async () => added),
+        });
+        await userEvent.click(screen.getByRole('button', { name }));
+        await userEvent.selectOptions(screen.getByLabelText('画像'), 'image-4.png');
+        await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+        expect(current()).toBe('image-3.png');
+        await userEvent.click(screen.getByRole('button', { name: '元の画像に戻す' }));
+        expect(current()).toBe('image-4.png');
+        await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+        expect(current()).toBe('image-3.png');
+        await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+        expect(current()).toBe('image-4.png');
+        await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+        expect(current()).toBe('image-2.png');
+      },
+    );
+
+    it('R6・R7: 保存に失敗したら、サーバーの文を出して待ちを終え、画像は変えない', async () => {
+      stubMatchMedia(true);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(cutOutImage).mockResolvedValue(made);
+      const onUpload = vi.fn().mockRejectedValue(new Error('画像を保存できませんでした'));
+      setup({ config, onUpload });
+      await start();
+      expect(await screen.findByText('画像を保存できませんでした')).toBeInTheDocument();
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(document.querySelector('[inert]')).toBeNull();
+      expect(shown().lp.blocks[0].file).toBe('image-2.png');
+    });
+
+    it('R5・決定 11: 透明にした直後に部品を並べ替えても、元の画像に戻せる', async () => {
+      stubMatchMedia(true);
+      vi.mocked(cutOutImage).mockResolvedValue(made);
+      setup({ config, uploads: [...editUploads, added], onUpload: vi.fn(async () => added) });
+      await start();
+      await userEvent.click(screen.getByRole('button', { name: '1 番目を下へ' }));
+      expect(shown().lp.blocks[1].file).toBe('image-3.png');
+      await userEvent.click(screen.getByRole('button', { name: '元の画像に戻す' }));
+      expect(shown().lp.blocks[1].file).toBe('image-2.png');
+    });
+
+    it('R1: 360 度の 3D の「背景」の画像の欄には出さない', async () => {
+      stubMatchMedia(true);
+      setup({ target: 'scene' });
+      await userEvent.click(screen.getByRole('button', { name: '背景' }));
+      expect(screen.getByLabelText('360 度画像')).toHaveValue('image-1.jpg');
+      expect(screen.queryByRole('button', { name: '背景を透明にする' })).toBeNull();
+    });
+
+    it('R6・R7: 作れなければ理由を出して待ちを終え、保存しない', async () => {
+      stubMatchMedia(true);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(cutOutImage).mockRejectedValue(new Error('この画像の背景は、すでに透明です'));
+      const { props } = setup({ config });
+      await start();
+      expect(await screen.findByText('この画像の背景は、すでに透明です')).toBeInTheDocument();
+      expect(props.onUpload).not.toHaveBeenCalled();
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(shown().lp.blocks[0].file).toBe('image-2.png');
+      expect(screen.getByRole('button', { name: '閉じる' })).toBeEnabled();
+    });
   });
 });

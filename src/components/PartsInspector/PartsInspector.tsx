@@ -28,7 +28,7 @@ import {
 } from '../EditFields/EditFields';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
-import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
@@ -44,9 +44,11 @@ type Props = {
   /** 編集中の設定の誤り（draftErrors） */
   errors: string[];
   selection: PartsSelection | null;
-  onChange: (config: ImageTrackingConfig) => void;
+  /** separate なら、続けて直しても「元に戻す」の別の 1 回分にする */
+  onChange: (config: ImageTrackingConfig, separate?: boolean) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
+  onCutOut: CutOut;
 };
 
 const POSITIONS = [
@@ -111,6 +113,7 @@ export function PartsInspector({
   onChange,
   onUpload,
   onUploadMedia,
+  onCutOut,
 }: Props) {
   const errorsAt = (path: string) => errorsFor(errors, path);
   if (selection === null) {
@@ -130,6 +133,7 @@ export function PartsInspector({
         onChange={onChange}
         onUpload={onUpload}
         onUploadMedia={onUploadMedia}
+        onCutOut={onCutOut}
       />
     );
   }
@@ -210,7 +214,8 @@ type PartProps = Omit<Props, 'selection'> & { index: number; part: ImageTracking
 function PartFields(props: PartProps) {
   const { config, index, part, errors, onChange } = props;
   const path = `parts.${index}`;
-  const set = (patch: Record<string, unknown>) => onChange(setPart(config, index, patch));
+  const set = (patch: Record<string, unknown>, separate?: boolean) =>
+    onChange(setPart(config, index, patch), separate);
   const errorsAt = (key: string) => errorsFor(errors, `${path}.${key}`);
   const fitted = part.type === 'video' && part.fitImage;
   const narration = part.type === 'narration';
@@ -321,7 +326,7 @@ function PartFields(props: PartProps) {
 }
 
 type KindProps = PartProps & {
-  set: (patch: Record<string, unknown>) => void;
+  set: (patch: Record<string, unknown>, separate?: boolean) => void;
   errorsAt: (key: string) => string[];
 };
 
@@ -335,6 +340,7 @@ function KindFields({
   errorsAt,
   onUpload,
   onUploadMedia,
+  onCutOut,
 }: KindProps) {
   switch (part.type) {
     case 'video':
@@ -363,8 +369,9 @@ function KindFields({
           purpose="lp"
           uploads={uploads}
           value={part.file}
-          onChange={(file) => set({ file })}
+          onChange={(file, separate) => set({ file }, separate)}
           onUpload={onUpload}
+          onCutOut={onCutOut}
         />
       );
     case 'shape':
@@ -423,6 +430,7 @@ function KindFields({
           errorsAt={errorsAt}
           onUpload={onUpload}
           onUploadMedia={onUploadMedia}
+          onCutOut={onCutOut}
         />
       );
     case 'slides':
@@ -566,7 +574,11 @@ function CharacterFields({
   errorsAt,
   onUpload,
   onUploadMedia,
-}: Pick<KindProps, 'uploads' | 'media' | 'set' | 'errorsAt' | 'onUpload' | 'onUploadMedia'> & {
+  onCutOut,
+}: Pick<
+  KindProps,
+  'uploads' | 'media' | 'set' | 'errorsAt' | 'onUpload' | 'onUploadMedia' | 'onCutOut'
+> & {
   part: Extract<ImageTrackingPart, { type: 'character' }>;
 }) {
   const switchMedia = (next: 'image' | 'greenScreen') => {
@@ -597,8 +609,9 @@ function CharacterFields({
             purpose="lp"
             uploads={uploads}
             value={part.file === '' ? null : part.file}
-            onChange={(file) => set({ file })}
+            onChange={(file, separate) => set({ file }, separate)}
             onUpload={onUpload}
+            onCutOut={onCutOut}
           />
           {part.lines.map((line, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: 吹き出しの文に ID が無く、同じ文を 2 つ置けるため

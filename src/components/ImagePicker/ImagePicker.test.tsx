@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { iconOf } from '../../../test/iconOf';
-import { ImagePicker } from './ImagePicker';
+import { type CutOut, ImagePicker } from './ImagePicker';
 
 const uploads = [
   { file: 'image-1.jpg', width: 8192, height: 4096, bytes: 9_000_000 },
@@ -15,6 +16,24 @@ const fileOf = (size: number, type = 'image/png', name = 'a.png') => {
   Object.defineProperty(file, 'size', { value: size });
   return file;
 };
+
+const image = (n: number) => ({ file: `image-${n}.png`, width: 9, height: 9, bytes: 1 });
+const cutUploads = [1, 2, 3, 4].map(image);
+
+function Picker({ onCutOut, start = 'image-1.png' }: { onCutOut?: CutOut; start?: string }) {
+  const [value, setValue] = useState<string | null>(start);
+  return (
+    <ImagePicker
+      label="ロゴ"
+      purpose="lp"
+      uploads={cutUploads}
+      value={value}
+      onChange={setValue}
+      onUpload={vi.fn()}
+      onCutOut={onCutOut}
+    />
+  );
+}
 
 describe('ImagePicker', () => {
   it('選択欄に下向きの印を出す（editor-look.md の R2）', () => {
@@ -102,7 +121,7 @@ describe('ImagePicker', () => {
     expect(screen.getByRole('button', { name: 'アップロード中…' })).toBeDisabled();
     finish({ file: 'image-3.png', width: 2, height: 1, bytes: 33 });
     await screen.findByRole('button', { name: '新しくアップロード' });
-    expect(onChange).toHaveBeenCalledWith('image-3.png');
+    expect(onChange).toHaveBeenCalledWith('image-3.png', undefined);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -181,5 +200,93 @@ describe('ImagePicker', () => {
     expect(screen.getByRole('button', { name: '新しくアップロード' })).toBeEnabled();
     expect(onChange).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  describe('背景を透明にする（image-cutout.md）', () => {
+    const names = () =>
+      screen
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+        .slice(1);
+    it('R1: 渡していない欄・画像を選んでいない欄には出さない', () => {
+      const { rerender } = render(<Picker />);
+      expect(names()).toEqual([]);
+      rerender(
+        <ImagePicker
+          label="ロゴ"
+          purpose="lp"
+          uploads={cutUploads}
+          value={null}
+          onChange={vi.fn()}
+          onUpload={vi.fn()}
+          onCutOut={vi.fn()}
+        />,
+      );
+      expect(names()).toEqual([]);
+    });
+
+    it('R2・R5: できた画像を選び、囲まれた所も元の画像から作り直せて、元の画像に戻せる', async () => {
+      const onCutOut = vi
+        .fn<CutOut>()
+        .mockResolvedValueOnce(image(3))
+        .mockResolvedValueOnce(image(4));
+      render(<Picker onCutOut={onCutOut} />);
+      const select = screen.getByLabelText('ロゴ');
+      expect(names()).toEqual(['背景を透明にする']);
+      await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+      expect(onCutOut).toHaveBeenLastCalledWith('image-1.png', false);
+      expect(select).toHaveValue('image-3.png');
+      expect(names()).toEqual(['元の画像に戻す', '囲まれた所も透明にする']);
+      await userEvent.click(screen.getByRole('button', { name: '囲まれた所も透明にする' }));
+      expect(onCutOut).toHaveBeenLastCalledWith('image-1.png', true);
+      expect(select).toHaveValue('image-4.png');
+      expect(names()).toEqual(['元の画像に戻す']);
+      await userEvent.click(screen.getByRole('button', { name: '元の画像に戻す' }));
+      expect(select).toHaveValue('image-1.png');
+      expect(names()).toEqual(['背景を透明にする']);
+    });
+
+    it('R5: 欄で別の画像を選んだら「背景を透明にする」に戻る', async () => {
+      render(<Picker onCutOut={vi.fn(async () => image(3))} />);
+      await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+      await userEvent.selectOptions(screen.getByLabelText('ロゴ'), 'image-2.png');
+      expect(names()).toEqual(['背景を透明にする']);
+    });
+
+    it('決定 11: 透明にした画像を選び直すと、それぞれの元の画像に戻せる', async () => {
+      const onCutOut = vi
+        .fn<CutOut>()
+        .mockResolvedValueOnce(image(3))
+        .mockResolvedValueOnce(image(4));
+      render(<Picker onCutOut={onCutOut} />);
+      const select = screen.getByLabelText('ロゴ');
+      await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+      await userEvent.click(screen.getByRole('button', { name: '囲まれた所も透明にする' }));
+      await userEvent.selectOptions(select, 'image-3.png');
+      expect(names()).toEqual(['元の画像に戻す', '囲まれた所も透明にする']);
+      await userEvent.selectOptions(select, 'image-4.png');
+      expect(names()).toEqual(['元の画像に戻す']);
+      await userEvent.selectOptions(select, 'image-3.png');
+      await userEvent.click(screen.getByRole('button', { name: '元の画像に戻す' }));
+      expect(select).toHaveValue('image-1.png');
+    });
+
+    it('R7: できなければ理由を出し、画像は変えない。別の画像を選ぶと理由を消す', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const onCutOut = vi
+        .fn<CutOut>()
+        .mockResolvedValueOnce(image(3))
+        .mockRejectedValue(new Error('この画像の背景は、すでに透明です'));
+      render(<Picker onCutOut={onCutOut} />);
+      await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+      await userEvent.click(screen.getByRole('button', { name: '囲まれた所も透明にする' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('この画像の背景は、すでに透明です');
+      expect(screen.getByLabelText('ロゴ')).toHaveValue('image-3.png');
+      expect(names()).toEqual(['元の画像に戻す', '囲まれた所も透明にする']);
+      await userEvent.selectOptions(screen.getByLabelText('ロゴ'), 'image-2.png');
+      expect(screen.queryByRole('alert')).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText('ロゴ'), 'image-3.png');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
   });
 });
