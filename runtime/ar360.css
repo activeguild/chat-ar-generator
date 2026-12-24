@@ -1056,6 +1056,46 @@ body.photo-open #done.card {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+/* クーポンコード・合言葉（docs/specs/find-game-clear-code.md）。長いコードでは「コピー」が下に回る */
+.done-code {
+  box-sizing: border-box;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  /* 空の案内の行に隙間が残らないよう、縦の間隔は中身の側に付ける */
+  gap: 0 12px;
+  padding: 6px 14px;
+  border: 2px dashed var(--ink);
+  border-radius: 12px;
+}
+#doneCode {
+  min-width: 0;
+  margin: 4px 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  /* 続いた空白を 1 つに見せない（コピーした中身と、見て打った文字をそろえる） */
+  white-space: pre-wrap;
+  /* 長押し・1 回のタップで、コードの全体だけを選べるように */
+  -webkit-user-select: all;
+  user-select: all;
+}
+#doneCopy {
+  margin: 4px 0;
+  padding: 10px 18px;
+  background: var(--ink);
+  color: var(--paper);
+}
+#doneCopied {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
 .done-box .row {
   margin-top: 4px;
 }
@@ -1082,6 +1122,31 @@ body.photo-open #done.card {
 .done-body,
 .done-actions {
   display: contents;
+}
+/* 縦に並ぶ画面で文やコードが長いとき、「もう一度遊ぶ」「閉じる」はカードの下の端に残し、文だけがその下をくぐる
+   （読む所が残らないほど狭ければ残さない。ar360.js の fitDoneCard）。
+   一緒にスクロールすると、背の低いスマホでは閉じるボタンが見えず、続きがあることも分からない */
+@media not all and (orientation: landscape) and (max-height: 479.98px) {
+  .done-box.keep-buttons {
+    /* 下の余白はボタンの側に付ける（箱に付けると、残したボタンの下に文が透けて見える） */
+    padding-bottom: 0;
+  }
+  .done-box.keep-buttons .row {
+    position: sticky;
+    bottom: 0;
+    align-self: stretch;
+    padding-bottom: 18px;
+    background: var(--paper);
+  }
+  /* 手前の部品との間（14px）に収まる高さなので、スクロールしない長さのカードでは見えない */
+  .done-box.keep-buttons .row::before {
+    content: "";
+    position: absolute;
+    inset: -14px 0 auto;
+    height: 14px;
+    background: linear-gradient(transparent, var(--paper));
+    pointer-events: none;
+  }
 }
 /* スマホの横向き（docs/specs/find-game-clear-landscape.md）。縦に並べると、文が切れてボタンが見えない */
 @media (orientation: landscape) and (max-height: 479.98px) {
@@ -1119,6 +1184,8 @@ body.photo-open #done.card {
      よう、下の端を薄くする。一番下まで動かしたときに最後の行が薄くならないよう、同じだけ余白を足す */
   .done-body[tabindex] {
     padding-bottom: 20px;
+    /* 「コピーしました」を、薄くなる所より上へ動かす */
+    scroll-padding-bottom: 20px;
     -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
     mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
   }
