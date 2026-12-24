@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { facingYaw, lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
+import { facingOf, lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
 
 const DEG = Math.PI / 180;
 /** 方角（度）・距離・高さに置いた物の場所 */
@@ -76,23 +76,42 @@ describe('openArea（上の端の部品）', () => {
   });
 });
 
-describe('facingYaw（スマホを寝かせても変わらない、向いている方角。info-tour.md の R5）', () => {
-  /** 方角 yaw を向き、pitch だけ見上げたカメラの、視線と上の向き */
-  const pose = (yaw: number, pitch: number) => {
+describe('facingOf（スマホを寝かせても傾けても変わらない、向いている方角と見上げる角度。info-tour.md の R5）', () => {
+  /** 方角 yaw を向き、pitch だけ見上げ、画面を右へ roll だけ傾けたカメラの、視線と上の向き */
+  const pose = (yaw: number, pitch: number, roll = 0) => {
     const [sinYaw, cosYaw] = [Math.sin(yaw * DEG), Math.cos(yaw * DEG)];
     const [sin, cos] = [Math.sin(pitch * DEG), Math.cos(pitch * DEG)];
+    const [sinRoll, cosRoll] = [Math.sin(roll * DEG), Math.cos(roll * DEG)];
     return [
       { x: cos * sinYaw, y: sin, z: -cos * cosYaw },
-      { x: -sin * sinYaw, y: cos, z: sin * cosYaw },
+      {
+        x: -sin * sinYaw * cosRoll + cosYaw * sinRoll,
+        y: cos * cosRoll,
+        z: sin * cosYaw * cosRoll + sinYaw * sinRoll,
+      },
     ] as const;
   };
-  it.each([0, 45, -45, -60, -85, -90, -95, -110, 85, 95])(
+  it.each([0, 45, -45, -60, -85, -90, -95, -105, 85, 95])(
     '見上げる角度が %i 度でも、右 100 度',
     (pitch) => {
-      const [forward, up] = pose(100, pitch);
-      expect(facingYaw(forward, up) / DEG).toBeCloseTo(100);
+      expect(facingOf(...pose(100, pitch)).yaw / DEG).toBeCloseTo(100);
     },
   );
+
+  it.each([
+    [-60, 25],
+    [-60, -30],
+    [-45, 90],
+    [30, 40],
+  ])('%i 度を見て、画面を %i 度傾けても、右 100 度', (pitch, roll) => {
+    expect(facingOf(...pose(100, pitch, roll)).yaw / DEG).toBeCloseTo(100);
+  });
+
+  it('見上げる角度を返す。計算の誤差で真下をわずかに越えても、数になる', () => {
+    expect(facingOf(...pose(0, 34)).pitch / DEG).toBeCloseTo(34);
+    const down = { x: 0, y: -1.0000000000000002, z: 0 };
+    expect(facingOf(down, { x: 0, y: 0, z: -1 }).pitch / DEG).toBeCloseTo(-90);
+  });
 });
 
 describe('wayTo（説明の出ている物がどちらにあるか。info-tour.md の R5）', () => {

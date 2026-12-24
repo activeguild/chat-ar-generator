@@ -344,12 +344,21 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
+// 真下・真上から 20 度以内とみなす、視線の上下の分
+const NEARLY_VERTICAL = Math.cos(20 * DEG);
 /**
- * 向いている方角（rad）。視線（forward）と上の向き（up）は長さ 1。視線の水平の分だけで決めると、手元へ寝かせたスマホで
- * 真下を越えたときに反対を向いたことになるので、寝かせるほど、画面の上の辺が指す方角を使う
+ * 向いている方角と、見上げる角度（rad）。視線（forward）と上の向き（up）は長さ 1。視線だけで決めると、手元へ寝かせた
+ * スマホで真下を越えたときに反対を向いたことになるので、真下・真上の近くでは、画面の上の辺が指す方角を使う
  */
-export function facingYaw(forward, up) {
-  return Math.atan2(forward.x - forward.y * up.x, forward.y * up.z - forward.z);
+export function facingOf(forward, up) {
+  const { x, y, z } = forward;
+  const flat = Math.abs(y) > NEARLY_VERTICAL;
+  const ahead = flat ? { x: -Math.sign(y) * up.x, z: -Math.sign(y) * up.z } : { x, z };
+  return {
+    yaw: Math.atan2(ahead.x, -ahead.z),
+    // 計算の誤差で 1 をわずかに越えることがある
+    pitch: Math.asin(Math.max(-1, Math.min(1, y))),
+  };
 }
 
 const BEHIND = 135 * DEG;
@@ -888,9 +897,9 @@ export function startAr360(THREE, config) {
   }
   function wayToItem(o, cardTop) {
     const forward = tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    const facing = facingYaw(forward, tourUp.set(0, 1, 0).applyQuaternion(camera.quaternion));
-    const to = lookTo(placeOf(o).sub(camera.position), facing);
-    const difference = { turn: to.yaw - facing, rise: to.pitch - Math.asin(forward.y) };
+    const facing = facingOf(forward, tourUp.set(0, 1, 0).applyQuaternion(camera.quaternion));
+    const to = lookTo(placeOf(o).sub(camera.position), facing.yaw);
+    const difference = { turn: to.yaw - facing.yaw, rise: to.pitch - facing.pitch };
     const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);
     const way = wayTo(view, areaAbove(cardTop), difference);
     if (way === '' && greeting === o) {
