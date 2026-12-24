@@ -385,18 +385,18 @@ export async function runClaudeCodeTurn(
     // 失敗・打ち切りで返る場合も、受け取った返答の分は料金がかかっているので足す
     for (const usage of calls.values()) record.usage = addUsage(record.usage, usage);
   }
-  const refuse = () => {
+  // 断られた後、SDK は例外で終わることがある。同じ依頼はまた断られるので、ログインの案内や再送は出さない
+  if (refused) {
     record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
     return record;
-  };
+  }
   // 質問は届いているので、その後に何で終わっても答えてもらう（chat-question-after-failure.md）
-  if (asked) return refused ? refuse() : succeed();
+  if (asked) return succeed();
   // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
   if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
   if (timedOut) return failTurn(record, MESSAGES.failed);
   // 時間切れ以外で例外になるのは、Claude Code を起動できない・ログインしていないとき
   if (crashed || authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
-  if (refused) return refuse();
   if (failed) return failTurn(record, MESSAGES.failed);
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）

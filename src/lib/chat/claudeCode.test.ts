@@ -2250,15 +2250,25 @@ describe('runClaudeCodeTurn', () => {
       }
     });
 
-    it('質問を出す前に断られ、例外が重なったら、いままでどおり再送を促す（R5）', async () => {
+    it('質問を出す前に断られ、例外や時間切れが重なっても、断られた文だけを出す（R3）', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { sdk } = fakeSdk(async function* () {
+      const thrown = fakeSdk(async function* () {
         yield refusal;
-        throw new Error('spawn failed');
+        throw new Error('Claude Code returned an error result');
       });
-      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-      expect(result.needsRetry).toBe(true);
-      expect(result.timeline).toEqual([{ kind: 'error', text: CLAUDE_CODE_MESSAGES.credentials }]);
+      const late = fakeSdk(async function* ({ options }) {
+        yield refusal;
+        await aborted(options);
+      });
+      for (const { sdk } of [thrown, late]) {
+        const result = await runClaudeCodeTurn(
+          project(),
+          { kind: 'start' },
+          deps(sdk, { turnTimeoutMs: 10 }),
+        );
+        expect(result.needsRetry).toBe(false);
+        expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.refusal }]);
+      }
     });
 
     it('質問の後にログインの誤りの返答が届いても、質問に答えられる（R1）', async () => {
