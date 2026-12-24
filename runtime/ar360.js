@@ -344,16 +344,20 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
-// 真下・真上から 20 度以内とみなす、視線の上下の分
+// 真下・真上から 20 度以内とみなす、視線の上下の分と、2 度以内とみなす、視線の水平の分
 const NEARLY_VERTICAL = Math.cos(20 * DEG);
+const NO_AHEAD = Math.sin(2 * DEG);
 /**
- * 向いている方角と、見上げる角度（rad）。視線（forward）と上の向き（up）は長さ 1。視線だけで決めると、手元へ寝かせた
- * スマホで真下を越えたときに反対を向いたことになるので、真下・真上の近くでは、画面の上の辺が指す方角を使う
+ * 向いている方角と、見上げる角度（rad）。視線（forward）と上の向き（up）は長さ 1。方角は視線の水平の分で決める
+ * （上の向きは、画面を横に傾けた分だけずれる）。手元へ寝かせたスマホで真下を越えると、視線は後ろを指すので反対にする。
+ * 真下・真上ちょうどでは視線から決まらないので、画面の上の辺が指す方角を使う
  */
 export function facingOf(forward, up) {
   const { x, y, z } = forward;
-  const flat = Math.abs(y) > NEARLY_VERTICAL;
-  const ahead = flat ? { x: -Math.sign(y) * up.x, z: -Math.sign(y) * up.z } : { x, z };
+  const side = -Math.sign(y);
+  const over = Math.abs(y) > NEARLY_VERTICAL && up.y < 0;
+  let ahead = over ? { x: -x, z: -z } : { x, z };
+  if (Math.hypot(x, z) < NO_AHEAD) ahead = { x: side * up.x, z: side * up.z };
   return {
     yaw: Math.atan2(ahead.x, -ahead.z),
     // 計算の誤差で 1 をわずかに越えることがある
