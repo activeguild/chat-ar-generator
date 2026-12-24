@@ -1475,7 +1475,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(press(heading, { key: 'Backspace' }).defaultPrevented).toBe(false);
       expect(press(screen.getByLabelText('足す部品'), DELETE).defaultPrevented).toBe(false);
       expect(shown().lp.blocks).toHaveLength(count);
-      pick(0);
+      // Enter で書き換えを終えると、文字の外で押したキーになる
+      press(heading, { key: 'Enter' });
       pressInFrame(DELETE);
       expect(shown().lp.blocks).toEqual(editConfig.lp.blocks.slice(1));
       pick(null);

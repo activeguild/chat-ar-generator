@@ -202,13 +202,14 @@ export function EditorOverlay({
     if (!uploading && !asking && !event.repeat) stepInOrder(type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
-    if (inFrame && isTyping(event.target)) onSelection.current = false;
     const type = historyKey(event);
     if (type === null) {
       onSelectionKey(event, inFrame);
       return;
     }
     if (!editable) return;
+    // キャンバスの文字を戻すとページを組み直し、文字からフォーカスが外れる。打ち直すつもりの Backspace で部品を消さない
+    if (inFrame && isTyping(event.target)) onSelection.current = false;
     // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
     event.preventDefault();
     // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
