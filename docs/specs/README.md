@@ -33,6 +33,7 @@
 | [editor-sky-set.md](./editor-sky-set.md) | 3D の編集画面（360 度）で、空のセットを選んで自動生成の背景の雰囲気をまとめて変える | 廃止 |
 | [editor-lp-theme.md](./editor-lp-theme.md) | LP の編集画面で、見た目のセットを選んで雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [ambient-butterfly.md](./ambient-butterfly.md) | 周囲の演出に、羽ばたいて舞う蝶を足す（360 度・画像トラッキング） | 確定 |
+| [tap-hearts-stars.md](./tap-hearts-stars.md) | 画像トラッキングで画面を押すと、画像の上からハートや星が降るようにする | 確定 |
 | [ambient-lantern.md](./ambient-lantern.md) | 周囲の演出に、空へ昇るランタンを足す（360 度・画像トラッキング） | 確定 |
 | [publish-text-check.md](./publish-text-check.md) | 公開の前に、AR ページに出る文をまとめて確かめ、コピーする（360 度・画像トラッキング） | 確定 |
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
