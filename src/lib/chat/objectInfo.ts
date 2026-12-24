@@ -108,15 +108,21 @@ export function keepObjectInfo(
     return info === null ? rest : o;
   });
   // 自分の説明のままのものは除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
-  const written = objects.flatMap((o, i) => without(resultsOf(o), resultsOf(owners[i] ?? {})));
+  const written = objects.map((o, i) => ({
+    isLot: Boolean(o.info?.others),
+    results: without(resultsOf(o), resultsOf(owners[i] ?? {})),
+  }));
   const orphans = before.filter((o) => !owners.includes(o));
   // くじは、わざとやめたかを推し量らず、外れた結果をそのまま知らせる
   const lots = orphans.filter((o) => o.info?.others).flatMap(resultsOf);
-  const lostResults = without(lots, written);
-  const singles = orphans.filter(
-    (o) => !o.info?.others && !isRewritten(before, after, owners, before.indexOf(o)),
-  );
-  const lost = without(singles.flatMap(resultsOf), without(written, lots));
+  const singles = orphans
+    .filter((o) => !o.info?.others && !isRewritten(before, after, owners, before.indexOf(o)))
+    .flatMap(resultsOf);
+  // 同じ文がくじと、くじでない説明の両方にあれば、くじはくじどうし、説明は説明どうしを先に突き合わせる
+  const inLots = written.flatMap((w) => (w.isLot ? w.results : []));
+  const inSingles = written.flatMap((w) => (w.isLot ? [] : w.results));
+  const lostResults = without(without(lots, inLots), without(inSingles, singles));
+  const lost = without(without(singles, inSingles), without(inLots, lots));
   const notice =
     (kept.length === 0
       ? ''
@@ -145,5 +151,5 @@ export function lostByKind(before: HasInfo[], after: HasInfo[]): string {
       : `AR の種類が変わったので、前の説明（${headings(lost)}）は残していません。残すときは、付ける物の info に書いて、もう一度書き出してください。`;
   return lots.length === 0
     ? notice
-    : `${notice}画像トラッキングではくじを使えないので、前のくじ（${headings(lots)}）のほかの結果は残していません。ユーザーに伝えてください。`;
+    : `${notice}画像トラッキングではくじを使えないので、前のくじ（${headings(lots)}）は、押すたびに結果が変わるものではなくなりました。ユーザーに伝えてください。`;
 }

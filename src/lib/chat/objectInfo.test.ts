@@ -231,6 +231,18 @@ describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
         LOST('大吉'),
       ],
       [
+        '星の説明を月に写し、くじは無くなった',
+        [star, lot],
+        [make('月', { info: GOOD })],
+        LOST_LOT('大吉・中吉'),
+      ],
+      [
+        'くじの 1 つ目の結果だけを、くじでない説明に写した',
+        [lot],
+        [make('月', { info: GOOD }), make('岩')],
+        LOST_LOT('中吉'),
+      ],
+      [
         '月で null を書き、運試しで書き忘れた',
         [star, lot],
         [make('月', { info: { ...GOOD, others: null } }), make('運試し', { info: GOOD })],
@@ -301,7 +313,7 @@ describe('lostByKind（AR の種類を変えたとき）', () => {
   it('くじは画像トラッキングに残せないことを、書き写した見出しと文とは分けて知らせる（ar360-tap-lot.md の R7）', () => {
     const lot = { info: { ...MOON, others: [STAR] } };
     const dropped =
-      '画像トラッキングではくじを使えないので、前のくじ（月のランプ）のほかの結果は残していません。ユーザーに伝えてください。';
+      '画像トラッキングではくじを使えないので、前のくじ（月のランプ）は、押すたびに結果が変わるものではなくなりました。ユーザーに伝えてください。';
     expect(lostByKind([lot], [{ info: MOON }])).toBe(dropped);
     expect(lostByKind([lot], [])).toBe(BY_KIND('月のランプ') + dropped);
     // 画像トラッキングの説明を写して、360 度でくじにした・null を書いた

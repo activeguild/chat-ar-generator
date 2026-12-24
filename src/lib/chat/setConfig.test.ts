@@ -596,7 +596,7 @@ describe('setConfig（360 度の押すと出る説明。ar360-tap-info.md の R9
     const input = { ...itInput, parts: [...itInput.parts, heart] };
     const { ok, text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
     expect(ok).toBe(true);
-    expect(text).toContain('前のくじ（大吉）のほかの結果は残していません');
+    expect(text).toContain('前のくじ（大吉）は、押すたびに結果が変わるものではなくなりました');
     expect(text).not.toContain('前の説明（大吉）は残していません');
   });
 
