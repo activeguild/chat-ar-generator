@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubCanvas } from '../../../test/canvas';
 import { iconOf } from '../../../test/iconOf';
 import { ApiError, downloadZip } from '../../lib/api/projects';
+import { loadPicture, type PosterStyle } from '../../lib/publish/printPoster';
 import { ShareCard } from './ShareCard';
 
 vi.mock('../../lib/api/projects', async (importOriginal) => ({
@@ -11,14 +12,29 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   downloadZip: vi.fn(),
 }));
 
+vi.mock('../../lib/publish/printPoster', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/publish/printPoster')>()),
+  loadPicture: vi.fn(),
+}));
+
 const IMAGE = 'data:image/png;base64,AA';
-const style = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff' };
+const style: PosterStyle = {
+  title: '宝探し',
+  color: '#e52e2e',
+  textColor: '#ffffff',
+  picture: { kind: 'scene', file: 'scene-sakura-day.jpg' },
+};
+const picture = Object.assign(new Image(), { width: 6144, height: 3072 }) as HTMLImageElement;
+const SCENE_CHECK = 'カードに背景の景色を入れる';
+const PICTURE_FAILED =
+  '絵を読み込めませんでした。もう一度お試しください。チェックを外すと、絵の無いカードを作れます';
 const sample = () => screen.queryByRole('img', { name: 'カードの画像の見本' });
 const save = () => screen.getByRole('button', { name: 'カードを付けて ZIP でダウンロード' });
 
 let clicked: [string, string | null][] = [];
 beforeEach(() => {
   vi.mocked(downloadZip).mockReset();
+  vi.mocked(loadPicture).mockReset().mockResolvedValue(picture);
   clicked = [];
   vi.stubGlobal(
     'URL',
@@ -31,11 +47,22 @@ beforeEach(() => {
   });
 });
 
-async function open() {
+async function open(look = style) {
   const user = userEvent.setup();
-  const view = render(<ShareCard projectId="p1" version={2} style={style} />);
+  const view = render(<ShareCard projectId="p1" version={2} style={look} />);
   await user.click(screen.getByText('リンクを送ったときのカードを付ける'));
   return { user, view, input: screen.getByRole('textbox', { name: '置く先の URL' }) };
+}
+
+/** 終わらせるまで読み終わらない絵 */
+function hangPicture() {
+  let finish = (_: HTMLImageElement) => {};
+  vi.mocked(loadPicture).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  return () => act(async () => finish(picture));
 }
 
 /** 中断されるまで終わらないダウンロード */
@@ -97,6 +124,7 @@ describe('ShareCard', () => {
     expect(downloadZip).toHaveBeenCalledWith('p1', expect.any(AbortSignal), {
       url: 'https://example.com/ar',
       version: 2,
+      withPicture: true,
       image: IMAGE,
     });
     expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
@@ -129,6 +157,8 @@ describe('ShareCard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '同じネットワークの中でしか開けない URL のようです。LINE や SNS が画像を読めないので、カードは出ません',
     );
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('画像を作れなければ案内を出し、原因をログに出す', async () => {
@@ -211,5 +241,131 @@ describe('ShareCard', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await user.type(input, 'a');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('チェックが付いていれば、AR のフォルダの絵を読んでカードに入れる', async () => {
+    const { images } = stubCanvas(IMAGE);
+    const { user, input } = await open();
+    expect(screen.getByRole('checkbox', { name: SCENE_CHECK })).toBeChecked();
+    await user.type(input, 'https://example.com/{Enter}');
+    expect(loadPicture).toHaveBeenCalledExactlyOnceWith('/ar/p1/scene-sakura-day.jpg');
+    expect(images().map((c) => c.image)).toEqual([picture]);
+    expect(sample()).toBeInTheDocument();
+  });
+
+  it('画像トラッキングでは、かざす画像を入れる', async () => {
+    const { images } = stubCanvas(IMAGE);
+    const { user, input } = await open({
+      ...style,
+      picture: { kind: 'target', file: 'image-1.jpg' },
+    });
+    expect(screen.getByRole('checkbox', { name: 'カードにかざす画像を入れる' })).toBeChecked();
+    await user.type(input, 'https://example.com/{Enter}');
+    expect(loadPicture).toHaveBeenCalledExactlyOnceWith('/ar/p1/image-1.jpg');
+    expect(images()[0]?.from).toEqual([0, 0, 6144, 3072]);
+  });
+
+  it('チェックを外すと見本が消えて途中のダウンロードも止まり、絵を読まずに作れる。戻すとまた出る', async () => {
+    const { images } = stubCanvas(IMAGE);
+    const signals = hangDownload();
+    const { user, input } = await open();
+    const check = screen.getByRole('checkbox', { name: SCENE_CHECK });
+    await user.type(input, 'https://example.com/{Enter}');
+    await user.click(save());
+    await user.click(check);
+    expect(sample()).toBeNull();
+    expect(signals[0]?.aborted).toBe(true);
+    await user.click(check);
+    expect(sample()).toBeInTheDocument();
+    expect(save()).toBeEnabled();
+    await user.click(check);
+    await user.click(screen.getByRole('button', { name: 'カードを作る' }));
+    expect(sample()).toBeInTheDocument();
+    expect(loadPicture).toHaveBeenCalledOnce();
+    expect(images()).toHaveLength(1);
+    await user.click(save());
+    expect(downloadZip).toHaveBeenLastCalledWith(
+      'p1',
+      expect.any(AbortSignal),
+      expect.objectContaining({ withPicture: false }),
+    );
+  });
+
+  it('絵を読む間はボタンを押せず、その間に URL を変えたら、できた見本を出さない', async () => {
+    stubCanvas(IMAGE);
+    const finish = hangPicture();
+    const { user, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    expect(screen.getByRole('button', { name: 'カードを作っています…' })).toBeDisabled();
+    expect(sample()).toBeNull();
+    await user.type(input, 'a{Enter}');
+    expect(loadPicture).toHaveBeenCalledOnce();
+    await finish();
+    expect(sample()).toBeNull();
+    await user.type(input, '{Enter}');
+    expect(sample()).toBeInTheDocument();
+  });
+
+  it('絵を読む間にチェックを外したら、絵の入った見本を出さない', async () => {
+    stubCanvas(IMAGE);
+    const finish = hangPicture();
+    const { user, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    await finish();
+    expect(sample()).toBeNull();
+    expect(screen.getByRole('button', { name: 'カードを作る' })).toBeEnabled();
+  });
+
+  it('絵を読む間に URL を変えたら、読めなかった理由も出さない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail = () => {};
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = () => reject(new Error('404'));
+      }),
+    );
+    const { user, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    await user.type(input, 'a');
+    await act(async () => fail());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'カードを作る' })).toBeEnabled();
+  });
+
+  it('絵を読む間に AR を作り直したら、できた見本を出さない', async () => {
+    stubCanvas(IMAGE);
+    const finish = hangPicture();
+    const { user, view, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    view.rerender(<ShareCard projectId="p1" version={3} style={style} />);
+    await finish();
+    expect(sample()).toBeNull();
+    expect(screen.getByRole('button', { name: 'カードを作る' })).toBeEnabled();
+  });
+
+  it('絵を読めなかったら理由を出し、チェックを外せば作れる', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { images } = stubCanvas(IMAGE);
+    const cause = new Error('404');
+    vi.mocked(loadPicture).mockRejectedValueOnce(cause);
+    const { user, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent(PICTURE_FAILED);
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(input).not.toHaveAccessibleDescription();
+    expect(log).toHaveBeenCalledWith(cause);
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'カードを作る' }));
+    expect(sample()).toBeInTheDocument();
+    expect(images()).toEqual([]);
+  });
+
+  it('使えない URL なら、絵を読まない', async () => {
+    const { user, input } = await open();
+    await user.type(input, 'http://example.com/{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('https:// で始まる URL を入れてください');
+    expect(loadPicture).not.toHaveBeenCalled();
   });
 });

@@ -39,15 +39,35 @@ describe('matchesPage', () => {
   ])('%s: 同じ設定のページだけを通し、タイトル・説明・ボタンの色が違えば断る', (_, base) => {
     const config = { ...base, title: '星と"月"', description: 'A&B' };
     const html = renderArPage(config);
-    expect(matchesPage(html, config)).toBe(true);
+    expect(matchesPage(html, config, true)).toBe(true);
     for (const changed of [
       { title: '宝探し' },
       { description: '' },
       { lp: { ...base.lp, buttonColor: '#010203' } },
       { lp: { ...base.lp, buttonTextColor: '#010203' } },
     ]) {
-      expect(matchesPage(html, { ...config, ...changed })).toBe(false);
+      expect(matchesPage(html, { ...config, ...changed }, true)).toBe(false);
     }
+  });
+});
+
+describe('matchesPage（カードに入る絵）', () => {
+  it('360 度: 背景だけが違うページを断る。絵を入れないカードなら比べない', () => {
+    const scene = (id: 'sakura-day' | 'beach-day') => ({
+      ...editConfig,
+      background: { type: 'scene' as const, scene: id },
+    });
+    const html = renderArPage(scene('sakura-day'));
+    expect(matchesPage(html, scene('sakura-day'), true)).toBe(true);
+    expect(matchesPage(html, scene('beach-day'), true)).toBe(false);
+    expect(matchesPage(html, editConfig, true)).toBe(false);
+    expect(matchesPage(html, scene('beach-day'), false)).toBe(true);
+  });
+
+  it('画像トラッキング: かざす画像だけが違うページを断る', () => {
+    const html = renderArPage(itConfig);
+    expect(matchesPage(html, { ...itConfig, target: { file: 'image-11.jpg' } }, true)).toBe(false);
+    expect(matchesPage(html, { ...itConfig, target: { file: 'mage-1.jpg' } }, true)).toBe(false);
   });
 });
 

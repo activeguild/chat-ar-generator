@@ -40,7 +40,7 @@ function withCard(files: ZipEntry[], config: ArConfig, card: ShareCardInput): Zi
   const pages = files.map((file) => {
     if (file.name !== 'index.html') return file;
     const html = file.data.toString('utf8');
-    if (!matchesPage(html, config)) return null;
+    if (!matchesPage(html, config, card.withPicture)) return null;
     return { ...file, data: Buffer.from(addShareTags(html, card.url, config)) };
   });
   if (pages.includes(null)) return null;

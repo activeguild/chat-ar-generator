@@ -35,15 +35,17 @@
   font-weight: $font-weight-bold;
 }
 
-.row {
+.check {
   display: flex;
-  flex-wrap: wrap;
   gap: rem($spacing-sm);
+  align-items: center;
+  margin: rem($spacing-md) 0;
+  font-size: rem($font-size-sm);
 }
 
 .input {
-  flex: 1 1 rem(200px);
-  min-width: 0;
+  box-sizing: border-box;
+  width: 100%;
   padding: rem($spacing-sm);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-button);

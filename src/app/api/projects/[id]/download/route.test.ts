@@ -146,6 +146,7 @@ describe('POST /api/projects/<ID>/download（カードを付ける）', () => {
   const card = {
     url: 'https://example.com/ar',
     version: 1,
+    withPicture: true,
     image: `data:image/png;base64,${png.toString('base64')}`,
   };
   const post = (id: string, body: string = JSON.stringify(card)) =>
@@ -220,6 +221,19 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       });
       vi.restoreAllMocks();
     }
+  });
+
+  it('背景だけが AR ページと違うとき、絵を入れたカードは 409、絵の無いカードは渡す', async () => {
+    const { id } = await publish();
+    markPublished({ ...config, background: { type: 'scene', scene: 'sakura-day' } });
+    const refused = await post(id);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: 'AR ページと保存した設定が食い違っています。設定をもう一度書き出してください',
+    });
+    const plain = await post(id, JSON.stringify({ ...card, withPicture: false }));
+    expect(plain.status).toBe(200);
+    expect(Object.keys(await unzip(plain))).toContain('share-card.png');
   });
 
   it('形の違う本文・読めない本文は 400', async () => {
