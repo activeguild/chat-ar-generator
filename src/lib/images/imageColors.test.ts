@@ -93,15 +93,22 @@ describe('imageColors（image-colors.md）', () => {
   });
 
   it('ぼけた影があっても、小さなロゴの色や、似た 2 色で塗った面を落とさない', () => {
-    // 縁が 60 画素ぼけた黒い丸と、離れた所の紺の面（約 1.7%）
-    const shadow = paint(1000, 1000, (x, y) => {
-      if (x >= 850 && x < 980 && y >= 850 && y < 980) return NAVY;
-      const at = Math.max(0, Math.min(1, (Math.hypot(x - 400, y - 400) - 250) / 60));
-      const v = Math.round(255 * at);
-      return [v, v, v, 255];
-    });
-    expect(shadow?.main.slice(0, 2)).toEqual(['#FFFFFF', '#000000']);
-    expect(shadow?.main.some((color) => color.startsWith('#1') && color.endsWith('3D'))).toBe(true);
+    // 縁が大きくぼけた黒い丸と、離れた所の小さな面（約 1.7%）
+    const shadow = (color: Color, blur: number) =>
+      paint(1000, 1000, (x, y) => {
+        if (x >= 850 && x < 980 && y >= 850 && y < 980) return color;
+        const at = Math.max(0, Math.min(1, (Math.hypot(x - 400, y - 400) - 250) / blur));
+        const v = Math.round(255 * at);
+        return [v, v, v, 255];
+      })?.main;
+    for (const blur of [60, 100]) {
+      const red = shadow(RED, blur);
+      expect(red).toHaveLength(4);
+      expect(red?.slice(0, 2)).toEqual(['#FFFFFF', '#000000']);
+      expect(red).toContain('#D7263D');
+      const navy = shadow(NAVY, blur);
+      expect(navy?.some((color) => color.startsWith('#1') && color.endsWith('3D'))).toBe(true);
+    }
     const twin: Color = [0x1e, 0x30, 0x55, 255];
     expect(areas([NAVY, 400], [twin, 300], [BLACK, 1000], [WHITE, 8300])?.main).toEqual([
       '#FFFFFF',

@@ -70,15 +70,31 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return distance(p, a.map((v, i) => v + (ab[i] as number) * at) as unknown as Point);
 }
 
-/**
- * 文字や線の縁でできる中間の色か（1〜2 画素の幅で、もっと広い 2 色の間の色）。
- * ぼかした影は除けないが、除こうとすると、間の色に近いロゴの色（紺・茶など）まで落とす
- */
-function isBlend({ color, count, flat }: Group, wider: Group[]): boolean {
-  if (flat >= count * BLEND_FLAT) return false;
-  return wider.some((a, i) =>
-    wider.slice(i + 1).some((b) => distanceToSegment(color, a.color, b.color) < BLEND_NEAR),
+/** もっと広い 2 色を結ぶ線からの距離。0 に近いほど、縁や影でできた中間の色らしい */
+function distanceFromBlend({ color }: Group, wider: Group[]): number {
+  const distances = wider.flatMap((a, i) =>
+    wider.slice(i + 1).map((b) => distanceToSegment(color, a.color, b.color)),
   );
+  return Math.min(Number.POSITIVE_INFINITY, ...distances);
+}
+
+/**
+ * 主な色を広い順に 4 色まで選ぶ。中間の色で 1〜2 画素の幅のものは縁とみなして除く。
+ * それより太いものは、影ともロゴの色（紺・茶など）とも決められないので残し、4 色に入りきらないときだけ、
+ * はっきりした色より後に回す（影の灰色が何段階も並んで、狭いロゴの色を押し出すのを避ける）
+ */
+function mainColors(groups: Group[], total: number): Group[] {
+  const candidates = groups.flatMap((group, i) => {
+    const share = group.count / total;
+    // 1% を超える色が無い絵（細かい色の集まり）でも、いちばん広い色は伝える
+    if (i > 0 && share < MIN_SHARE) return [];
+    const apart = share >= BLEND_SHARE ? BLEND_NEAR : distanceFromBlend(group, groups.slice(0, i));
+    if (apart < BLEND_NEAR && group.flat < group.count * BLEND_FLAT) return [];
+    return [{ group, apart: Math.min(BLEND_NEAR, apart) }];
+  });
+  // sort は同じ値の順を保つので、中間でない色どうしは広い順のまま
+  const chosen = [...candidates].sort((a, b) => b.apart - a.apart).slice(0, MAX_COLORS);
+  return candidates.filter((candidate) => chosen.includes(candidate)).map(({ group }) => group);
 }
 
 function pixel({ width, data }: Rgba, x: number, y: number): { color: Point; alpha: number } {
@@ -139,16 +155,10 @@ export function imageColors(image: Rgba): ImageColors | null {
     }
   }
   if (samples.length === 0) return null;
-  const groups = groupColors(samples);
-  const main = groups.filter((group, i) => {
-    const share = group.count / samples.length;
-    // 1% を超える色が無い絵（細かい色の集まり）でも、いちばん広い色は伝える
-    if (i === 0) return true;
-    return share >= MIN_SHARE && (share >= BLEND_SHARE || !isBlend(group, groups.slice(0, i)));
-  });
+  const main = mainColors(groupColors(samples), samples.length);
   const edge = edgeColor(image);
   return {
-    main: main.slice(0, MAX_COLORS).map(({ color }) => hex(color)),
+    main: main.map(({ color }) => hex(color)),
     ...(edge !== undefined && { edge }),
   };
 }
