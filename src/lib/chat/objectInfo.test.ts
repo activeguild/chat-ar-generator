@@ -227,6 +227,17 @@ describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
     }
   });
 
+  it('ほかの物のくじの見出しと文だけを写したときも、書き直しとはみなさない', () => {
+    const lot = make('おみくじ', { info: LOT });
+    const old = [make('月', { info: MOON }), lot];
+    for (const info of [GOOD, { ...GOOD, others: null }]) {
+      expect(keepObjectInfo(old, [make('q', { info }), lot]).notice).toBe(LOST('月のランプ'));
+    }
+    // 同じ見出しで始まる、別のくじに書き直した
+    const next = { ...GOOD, others: [STAR] };
+    expect(keepObjectInfo(old, [make('q', { info: next }), lot]).notice).toBe('');
+  });
+
   it('自分の説明に null を付けて書いた物を、ほかで外れた同じ文の説明と取り違えない', () => {
     const twins = [make('月', { info: MOON }), make('木', { info: { ...MOON } })];
     const after = [make('月', { info: { ...MOON, others: null } }), make('太陽')];

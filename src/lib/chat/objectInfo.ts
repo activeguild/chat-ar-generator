@@ -55,6 +55,14 @@ function sameObject(
   return old && settingsOf(old) === settingsOf(next) ? old : undefined;
 }
 
+/** 書いた説明（info）は、前の説明（old）を写しただけか。ほかの物のくじは、見出しと文だけを写していても写しとみなす */
+function isCopied(info: ObjectInfo, old: ObjectSpec['info'], samePlace: boolean): boolean {
+  if (!old) return false;
+  const next = withoutNull(info);
+  const from = next.others || samePlace ? old : withoutNull({ ...old, others: null });
+  return stableJson(from) === stableJson(next);
+}
+
 /**
  * 持ち主の決まらない前の物（before の index 番目）の説明を、わざとやめたか書き直したか。同じ場所の物に null か新しい説明が
  * 書かれているときに限る（知らせると、やめた説明を Claude が書き戻す）。持ち主の決まらない物か、設定の同じ物が説明を省いていれば、
@@ -68,8 +76,7 @@ function isRewritten(
 ): boolean {
   const info = after[index]?.info;
   if (before.length !== after.length || owners[index] || info === undefined) return false;
-  if (info && before.some((o) => stableJson(o.info) === stableJson(withoutNull(info))))
-    return false;
+  if (info && before.some((o, i) => isCopied(info, o.info, i === index))) return false;
   // くじ（ar360-tap-lot.md）を直したのに others に触れていなければ、ほかの結果を書き忘れたのかもしれない
   if (info && info.others === undefined && before[index]?.info?.others) return false;
   const settings = settingsOf(before[index] as ObjectSpec);
