@@ -62,6 +62,8 @@ describe('useImagePaste', () => {
     ['場所', 'file:///Users/me/logo.png\n', [png]],
     ['符号になった場所', 'file:///home/me/%E3%83%AD%E3%82%B4%201.png', [logo]],
     ['符号として読めない場所', 'file:///home/100%/logo.png', [png]],
+    ['Windows の場所', 'C:\\Users\\me\\logo.png', [png]],
+    ['Linux の場所', '/home/me/logo.png', [png]],
     ['画像の URL', 'https://example.com/assets/main.jpg', [png]],
     ['2 つの名前', 'logo.png\r\nb.png', [png, other]],
   ])('ファイルをコピーしたときに一緒に入る%sは、文字とみなさない', (_, text, files) => {
@@ -80,6 +82,16 @@ describe('useImagePaste', () => {
     expect(paste(composer, [png], url, true, false, `<img src="${url}">`)).toBe(true);
     expect(onPaste).toHaveBeenCalledWith([png], false);
   });
+
+  it.each(['https://shop.example/img/logo.png', '商品logo.png', '画像は logo.png'])(
+    'ファイル名で終わるだけの文字「%s」は、文字の貼り付けに任せる',
+    (text) => {
+      const { composer, onPaste } = setup();
+      const cell = `<table><tr><td>${text}</td></tr></table>`;
+      expect(paste(composer, [png], text, true, false, cell)).toBe(false);
+      expect(onPaste).not.toHaveBeenCalled();
+    },
+  );
 
   it('フォルダを貼り付けたことを伝える', () => {
     const { composer, onPaste } = setup();
