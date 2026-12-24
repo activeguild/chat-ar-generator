@@ -106,7 +106,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           type="button"
           className={styles.icon}
           aria-label="選んだオブジェクトを複製"
-          title="選んだオブジェクトを複製"
+          title="選んだオブジェクトを複製（Ctrl+D / ⌘D）"
           disabled={selectedObject === null || objects.length >= MAX_OBJECTS}
           onClick={() => duplicate(selectedObject as number)}
         >
@@ -116,7 +116,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           type="button"
           className={styles.icon}
           aria-label="選んだオブジェクトを削除"
-          title="選んだオブジェクトを削除"
+          title="選んだオブジェクトを削除（Delete）"
           disabled={selectedObject === null || objects.length <= 1}
           onClick={() => remove(selectedObject as number)}
         >

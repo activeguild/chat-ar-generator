@@ -50,8 +50,8 @@ describe('PartsHierarchy', () => {
   it('複製・削除はアイコンだけで、重ねると名前が出る。足すは部品の名前も出す', () => {
     render(<Harness />);
     expect(screen.getAllByRole('button').slice(0, 2).map(looks)).toEqual([
-      ['選んだ部品を複製', '選んだ部品を複製', '', 'copy'],
-      ['選んだ部品を削除', '選んだ部品を削除', '', 'trash'],
+      ['選んだ部品を複製', '選んだ部品を複製（Ctrl+D / ⌘D）', '', 'copy'],
+      ['選んだ部品を削除', '選んだ部品を削除（Delete）', '', 'trash'],
     ]);
     const add = screen.getByRole('button', { name: '動画を足す' });
     expect(add).toHaveTextContent('動画');
