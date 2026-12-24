@@ -1561,7 +1561,13 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);
     expect(parts.items.properties.orbit?.description).toContain('shape・image・text だけ');
-    expect(features.properties.tap.properties.type.enum).toEqual(['none', 'confetti', 'sparkle']);
+    expect(features.properties.tap.properties.type.enum).toEqual([
+      'none',
+      'confetti',
+      'sparkle',
+      'hearts',
+      'stars',
+    ]);
     expect(features.properties.tap.description).toContain('色は 1〜3 色');
     // 書かなくてもよい（既存の設定をそのまま通す。決定 79）
     expect(features.required).toEqual(['fireworks', 'ambient']);
@@ -1697,6 +1703,15 @@ describe('prompt の LP と画像', () => {
   it('押したときの演出を出す場面と、できないことを伝える（ar360-tap-burst.md の R9）', () => {
     expect(SYSTEM_PROMPT).toContain(
       '- 押したときの演出（features.tap）: オブジェクトを押すと、その物から紙吹雪（confetti）・きらめき（sparkle）・ハート（hearts）・星（stars）が弾ける。見つけるゲームでは、見つめて・近づいて見つけたときにも出る。お祝い・子ども向け・推し活・バレンタインなど、触って楽しませたい体験のときに提案する。色は置いたオブジェクトの色から自動で決まり（紙吹雪は全部の物の色と白、ほかは押した物の色）、色・量・長さは選べない。何も無い所を押したときには出せない（空を押して上がる花火はある）',
+    );
+  });
+
+  it('画像トラッキングのタップの演出の種類と、合う場面を伝える（tap-hearts-stars.md の R6）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '- タップの演出（features.tap）は、押すと画像の上から紙吹雪（confetti）・きらめき（sparkle）・ハート（hearts）・星（stars）のどれか 1 つが降る。お祝いや、押して楽しむ体験のときに提案する。推し活・バレンタイン・ウェディングにはハート、表彰・七夕・クリスマスには星が合う。きらめきは光を足して描くので、白っぽい紙面では見えにくい。ほかの粒も色のまま降るので、かざす画像が白っぽければ白や淡い色を、黒っぽければ黒や濃い色を避ける。粒の量・大きさは選べない',
+    );
+    expect(JSON.stringify(TOOLS)).toContain(
+      'sparkle（きらめき）/ hearts（ハート）/ stars（星）。none 以外では',
     );
   });
 

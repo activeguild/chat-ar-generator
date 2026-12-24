@@ -688,7 +688,7 @@ export const TOOLS: BetaTool[] = [
             tap: {
               type: 'object',
               description:
-                'タップの演出（省略は出さない）。画像が見えている間に画面を押すと、画像の上から粒が降る。type は none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）。none 以外では colors が必須で、色は 1〜3 色。none では colors を書かない',
+                'タップの演出（省略は出さない）。画像が見えている間に画面を押すと、画像の上から粒が降る。type は none（出さない）/ confetti（紙吹雪）/ sparkle（きらめき）/ hearts（ハート）/ stars（星）。none 以外では colors が必須で、色は 1〜3 色。none では colors を書かない',
               properties: {
                 type: { type: 'string', enum: ['none', ...TAP_TYPES] },
                 colors: { type: 'array', items: color },
