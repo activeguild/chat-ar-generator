@@ -235,6 +235,9 @@ export const Completion = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
+/** 撮った写真の飾り枠（docs/specs/photo-frame.md） */
+export const PHOTO_FRAMES = ['none', 'white', 'instant', 'color', 'confetti', 'gold'] as const;
+
 /** オブジェクトを押したときに弾ける粒（docs/specs/ar360-tap-burst.md） */
 export const TAP_BURSTS = ['none', 'confetti', 'sparkle', 'hearts', 'stars'] as const;
 
@@ -394,6 +397,8 @@ export const Ar360ConfigSchema = z
         photo: Position.optional(),
         // 撮った写真の下に付ける帯の文字。無い・空なら帯を付けない（photo-caption.md）
         photoCaption: PhotoCaption.optional(),
+        // 撮った写真のまわりに付ける枠。無ければ枠なし（photo-frame.md）
+        photoFrame: z.enum(PHOTO_FRAMES).optional(),
       })
       .strict(),
   })
@@ -638,8 +643,17 @@ function carriedPhotoCaption(previous: Ar360Config, next: Ar360Config): string |
   return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoCaption : undefined;
 }
 
+/** 書き忘れた写真の枠を前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない */
+function carriedPhotoFrame(
+  previous: Ar360Config,
+  next: Ar360Config,
+): Ar360Config['ui']['photoFrame'] {
+  if (next.ui.photoFrame !== undefined) return undefined;
+  return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoFrame : undefined;
+}
+
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の枠・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -658,6 +672,8 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   const photoCaption = carriedPhotoCaption(previous, next);
   if (photoCaption !== undefined) kept = { ...kept, ui: { ...kept.ui, photoCaption } };
+  const photoFrame = carriedPhotoFrame(previous, next);
+  if (photoFrame !== undefined) kept = { ...kept, ui: { ...kept.ui, photoFrame } };
   if (next.features.tap === undefined && previous.features.tap !== undefined) {
     kept = { ...kept, features: { ...kept.features, tap: previous.features.tap } };
   }
@@ -720,6 +736,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const photoCaption = carriedPhotoCaption(previous, next);
   // 前が空なら、引き継いでも帯は付かないので伝えない
   if (photoCaption) kept.push(`ui.photoCaption（${photoCaption}）`);
+  const photoFrame = carriedPhotoFrame(previous, next);
+  const photoFrameKept = photoFrame !== undefined && photoFrame !== 'none';
+  if (photoFrameKept) kept.push(`ui.photoFrame（${photoFrame}）`);
   const completion = carriedCompletion(previous, next);
   const completionKept = completion !== undefined && completion.type !== 'none';
   if (completionKept) kept.push(`features.completion（${completion.type}）`);
@@ -759,6 +778,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     photoKept ? '撮影ボタンを消すときは ui.photo に "none" を書いてください。' : '',
     photoCaption ? '写真の文字を消すときは ui.photoCaption に "" を書いてください。' : '',
+    photoFrameKept ? '写真の枠を消すときは ui.photoFrame に "none" を書いてください。' : '',
     completionKept
       ? 'クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。'
       : '',

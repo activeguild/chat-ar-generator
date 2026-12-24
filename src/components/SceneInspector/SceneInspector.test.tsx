@@ -780,6 +780,37 @@ describe('SceneInspector', () => {
     expect(caption()).toHaveAccessibleDescription('30 文字以下にしてください');
   });
 
+  it('写真の枠（photo-frame.md の R7）: 撮影ボタンを出すときに、写真の文字のすぐ下で選べる', async () => {
+    render(<Harness start={section('ui')} />);
+    const ui = () => screen.getByRole('group', { name: '体験中の UI' });
+    const frame = () => within(ui()).queryByLabelText('写真の枠') as HTMLSelectElement | null;
+    const note = '書き出したページで撮影すると付きます';
+    expect(frame()).toBeNull();
+    await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'bottom');
+    expect(frame()).toHaveValue('none');
+    expect([...(frame() as HTMLSelectElement).options].map((o) => o.text)).toEqual([
+      'なし',
+      '白いふち',
+      'インスタント写真風',
+      'ボタンの色のふち',
+      '紙吹雪のふち',
+      '金の二重線',
+    ]);
+    const fields = [...ui().querySelectorAll('select, input')];
+    const caption = within(ui()).getByLabelText('写真の文字（30 文字まで）');
+    expect(fields[fields.indexOf(caption) + 1]).toBe(frame());
+    expect(within(ui()).queryByText(note)).toBeNull();
+
+    await userEvent.selectOptions(frame() as HTMLElement, '金の二重線');
+    expect(latest.ui.photoFrame).toBe('gold');
+    expect(within(ui()).getByText(note)).toBeInTheDocument();
+
+    await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');
+    expect(frame()).toBeNull();
+    expect(within(ui()).queryByText(note)).toBeNull();
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
+  });
+
   it('写真の文字があるまま撮影ボタンを出さなくしても消さず、欄と理由を出す', async () => {
     render(<Harness start={section('ui')} />);
     const ui = () => screen.getByRole('group', { name: '体験中の UI' });

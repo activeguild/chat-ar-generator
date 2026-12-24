@@ -4,6 +4,14 @@ import styles from './LpThemePicker.module.scss';
 
 type Props = { config: ArConfig; onChange: (config: ArConfig) => void };
 
+/** 撮った写真のうち、ボタンの色になる所。色の決まった枠では、文字の帯も無いので何も書かない */
+function photoPart(config: ArConfig): string {
+  if (isImageTracking(config)) return '';
+  const { photoFrame = 'none' } = config.ui;
+  if (photoFrame === 'none') return '撮った写真の文字の帯・';
+  return photoFrame === 'color' ? '撮った写真の枠・' : '';
+}
+
 /** 見た目のセットを選んで、LP の雰囲気をまとめて変える（docs/specs/editor-lp-theme.md） */
 export function LpThemePicker({ config, onChange }: Props) {
   return (
@@ -33,10 +41,7 @@ export function LpThemePicker({ config, onChange }: Props) {
       </ul>
       <p className={styles.note}>
         背景・文字・ボタンの色と、書体・ボタンの角がまとめて変わります。画像などの背景も、セットの色に置き換わります。
-        {isImageTracking(config)
-          ? 'ポスター・配るカード・卓上 POP '
-          : '撮った写真の文字の帯・ポスター・配るカード・卓上 POP '}
-        の色は、ボタンの色と同じになります
+        {photoPart(config)}ポスター・配るカード・卓上 POP の色は、ボタンの色と同じになります
       </p>
     </>
   );

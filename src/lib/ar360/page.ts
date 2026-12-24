@@ -357,6 +357,7 @@ const NESTED_SCRIPTS = [
   'lp-start-button.js',
   'open-on-phone.js',
   'part-info.js',
+  'photo-frame.js',
   'photo-timer.js',
   'pick-up.js',
   'shapes.js',
