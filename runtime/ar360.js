@@ -333,22 +333,30 @@ export function lookTo({ x, y, z }, yaw, raise = 0) {
  */
 export function openArea(fov, aspect, top, bottom) {
   const half = Math.tan(fov / 2);
+  const middle = half * (1 - top - bottom);
+  // 背の低い画面では空いた所が無くなる。映した物まで見えていないことにならないよう、中央のまわりは残す
+  const margin = 0.1 * half;
   return {
     width: half * aspect,
-    above: half * (1 - 2 * top),
-    below: half * (2 * bottom - 1),
-    raise: Math.atan(half * (1 - top - bottom)),
+    above: Math.max(half * (1 - 2 * top), middle + margin),
+    below: Math.max(half * (2 * bottom - 1), margin - middle),
+    raise: Math.atan(middle),
   };
 }
 
 const BEHIND = 135 * DEG;
-/** 物（カメラから見た場所。右が x、上が y、前が -z）がどちらにあるかの文。見える所（openArea）にあれば空 */
-export function wayTo({ x, y, z }, { width, above, below }) {
-  const front = Math.max(0, -z);
-  if (Math.abs(Math.atan2(x, -z)) > BEHIND) return '後ろのほうにあります';
-  if (Math.abs(x) > width * front) return `${x > 0 ? '右' : '左'}のほうにあります`;
-  if (y > above * front) return '上のほうにあります';
-  return y < -below * front ? '下のほうにあります' : '';
+/**
+ * 物がどちらにあるかの文。見える所（openArea）にあれば空。view はカメラから見た場所（右が x、上が y、前が -z）。
+ * turn と rise は、見ている向きから物までの方角（右が正）と見上げる角度の差（rad）。スマホを大きく傾けていると、
+ * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める
+ */
+export function wayTo({ x, y, z }, { width, above, below }, { turn, rise }) {
+  const front = -z;
+  const inside = Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
+  if (front > 0 && inside) return '';
+  if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
+  if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
+  return `${rise > 0 ? '上' : '下'}のほうにあります`;
 }
 
 const NEAR_FOUND = 1.6;
@@ -867,13 +875,17 @@ export function startAr360(THREE, config) {
     return tourAt;
   }
   function wayToItem(o, cardTop) {
-    const area = areaAbove(cardTop);
-    const way = wayTo(placeOf(o).applyMatrix4(camera.matrixWorldInverse), area);
+    const facing = cameraYaw();
+    const to = lookTo(placeOf(o).sub(camera.position), facing);
+    const difference = { turn: to.yaw - facing, rise: to.pitch - Math.asin(fwd.y) };
+    const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);
+    const way = wayTo(view, areaAbove(cardTop), difference);
     if (way === '' && greeting === o) {
       greeting = null;
       knock(o);
     }
-    return way;
+    // 景色のほうが物へ回っている間は、向きを案内しない
+    return tour ? '' : way;
   }
   function startTour(o) {
     stopFling();
@@ -1060,6 +1072,7 @@ export function startAr360(THREE, config) {
     // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
     stopFling();
     stopTurn();
+    tour = null;
     down = null;
     pinch = null;
     // 歩いた分の残りも、裏でなめらかに進めない
@@ -1461,12 +1474,12 @@ export function startAr360(THREE, config) {
   }
   function lookByKeys(dt) {
     if (heldLook.size === 0 || photoOpen()) return;
-    tour = null;
     const step = LOOK_SPEED * (camera.fov / BASE_FOV) * dt;
     for (const key of heldLook) {
       const [dYaw, dPitch] = LOOK_KEYS[key];
       // 歩けるときの ↑・↓ は前後の移動（使い方の文にも書いてある）
       if (dPitch !== 0 && features.walking) continue;
+      tour = null;
       yaw += dYaw * step;
       pitch = clampPitch(pitch + dPitch * step);
     }

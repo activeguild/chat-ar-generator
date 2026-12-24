@@ -717,9 +717,15 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       [...(shownCard()?.querySelectorAll('button') ?? [])]
         .filter((found) => !found.hidden)
         .map((found) => found.textContent);
-    function three(options: Options = {}) {
+    /** 果物 3 つ。waiting は、まだ登場していない物の番号 */
+    function three(options: Options = {}, waiting: number[] = []) {
       const made = scene(options);
-      const fruits = [APPLE, PEAR, PEACH].map((info, i) => made.add({ x: i - 1, info }).part);
+      const fruits = [APPLE, PEAR, PEACH].map((info, i) => {
+        const { part } = made.add({ x: i - 1, info });
+        part.settled = !waiting.includes(i);
+        return part;
+      });
+      made.infos.update(0);
       return { ...made, fruits };
     }
 
@@ -782,20 +788,34 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(onStep).not.toHaveBeenCalled();
     });
 
-    it('まだ登場していない物は飛ばし、ほかに無ければそのまま（R2）', () => {
-      const onStep = vi.fn();
-      const { infos, fruits } = three({ onStep });
-      (fruits[1] as { settled: boolean }).settled = false;
+    it('まだ登場していない物は飛ばす（R2）', () => {
+      const { infos, fruits } = three({}, [1]);
       infos.open(fruits[0]);
       later(400);
       button('次へ').click();
       expect([where(), heading()]).toEqual(['3 / 3', 'もも']);
       button('前へ').click();
       expect(heading()).toBe('りんご');
-      (fruits[2] as { settled: boolean }).settled = false;
+    });
+
+    it('ほかに登場した物が無ければ、そのまま（R2）', () => {
+      const onStep = vi.fn();
+      const { infos, fruits } = three({ onStep }, [1, 2]);
+      infos.open(fruits[0]);
+      later(400);
       button('次へ').click();
       expect(heading()).toBe('りんご');
-      expect(onStep).toHaveBeenCalledTimes(2);
+      expect(onStep).not.toHaveBeenCalled();
+    });
+
+    it('一度登場した物へは、かざす画像を見失って登場が始めに戻っても移れる（R2）', () => {
+      const { infos, fruits } = three();
+      for (const fruit of fruits) fruit.settled = false;
+      infos.update(0);
+      infos.open(fruits[0]);
+      later(400);
+      button('次へ').click();
+      expect(heading()).toBe('なし');
     });
 
     it('替わった説明は始めから見せる（R2）', () => {

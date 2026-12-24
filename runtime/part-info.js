@@ -193,7 +193,7 @@ export function createPartInfo(
     const count = items.length;
     let index = items.indexOf(current);
     do index = (index + direction + count) % count;
-    while (!items[index].part.settled && items[index] !== current);
+    while (!items[index].appeared && items[index] !== current);
     if (items[index] === current) return;
     show(items[index]);
     onStep(current.part);
@@ -219,7 +219,7 @@ export function createPartInfo(
     mark.renderOrder = 100;
     mark.visible = false;
     anchor.add(mark);
-    items.push({ part, solid, mark, x: 0, y: 0, radius: 0 });
+    items.push({ part, solid, mark, x: 0, y: 0, radius: 0, appeared: false });
   }
 
   /** 印の置き場所と大きさを、物とカメラに合わせる。画面での位置（px）も控える（押した所との比較に使う） */
@@ -372,6 +372,8 @@ export function createPartInfo(
       anchor.updateMatrixWorld();
       const shown = isShown();
       for (const item of items) {
+        // かざす画像を見失うと、登場は始めに戻る。スマホを下ろして読んでいる間も移れるよう、別に覚える
+        item.appeared ||= item.part.settled;
         if (shown) placeMark(item, time);
         else item.mark.visible = false;
         item.mark.material.map = item === current ? textures.current : textures.plain;
