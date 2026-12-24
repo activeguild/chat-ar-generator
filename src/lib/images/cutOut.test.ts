@@ -296,6 +296,17 @@ describe('cutOut（image-cutout.md）', () => {
     expect(p.at(0, 0)[3]).toBe(0);
   });
 
+  it('R4: 内側が元から透明な輪の色は変えない', () => {
+    const p = picture(['.....', '.ggg.', '.g g.', '.ggg.', '.....']);
+    expect(cut(p)).toBe('done');
+    expect(p.at(1, 2)).toEqual(COLORS.g);
+    expect(p.at(2, 1)).toEqual(COLORS.g);
+    expect(p.at(2, 2)[3]).toBe(0);
+    const thick = picture(['......', '.gggg.', '.g##g.', '.g# g.', '.gggg.', '......']);
+    expect(cut(thick)).toBe('done');
+    expect(thick.at(1, 2)).toEqual([0, 0, 0, 127]);
+  });
+
   it('R7: 縁の半分より多くが透明なら「すでに透明」。画素は変えない', () => {
     // 縁は 10 画素。ちょうど半分は断らない
     const p = picture(['  ..', ' ##.', '  ..']);

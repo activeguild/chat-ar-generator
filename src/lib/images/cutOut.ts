@@ -194,7 +194,7 @@ function isFlat(
     // 画像の左右の端では、反対側が前後の行になる
     const x = 2 * (p % width) - (q % width);
     const across = 2 * p - q;
-    if (x >= 0 && x < width && depth[across]) inside.push(across);
+    if (x >= 0 && x < width && depth[across] && alphaAt(data, across) >= CLEAR) inside.push(across);
   });
   return inside.length > 0 && inside.every((q) => distance(data, q, color) <= FLAT);
 }
@@ -219,7 +219,8 @@ function softenEdges(
     const others: { color: Rgb; far: number }[] = [];
     around(p, width, height, (q) => {
       const d = distance(data, q, back);
-      if (depth[q] === GONE || d <= own) return;
+      // 元から透明な画素の色（多くは黒）は、絵の色ではない
+      if (depth[q] === GONE || alphaAt(data, q) < CLEAR || d <= own) return;
       // 内側の画素を先に見る。縁どうしは、内側の無い細い線のときだけ使う
       others.push({ color: colorAt(data, q), far: depth[q] === INNER ? d + 256 : d });
     });

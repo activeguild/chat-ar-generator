@@ -46,8 +46,9 @@ export function ImagePicker({
   const [failed, setFailed] = useState<{ value: string | null; text: string } | null>(null);
   const error = failed?.value === value ? failed.text : null;
   const setError = (text: string) => setFailed({ value, text });
-  /** 直前に透明にした画像と、その元の画像 */
-  const [cut, setCut] = useState<{ file: string; source: string; all: boolean } | null>(null);
+  /** この欄で透明にした画像の名前から引く、元の画像 */
+  const [cuts, setCuts] = useState<Map<string, { source: string; all: boolean }>>(new Map());
+  const cut = value === null ? undefined : cuts.get(value);
   const limits = purpose === 'lp' ? LP_IMAGE_LIMITS : UPLOAD_LIMITS;
   const message = purpose === 'lp' ? IMAGE_MESSAGES.lpImage : IMAGE_MESSAGES.badImage;
   const choices = uploads.filter((u) => withinLimits(u, limits));
@@ -78,7 +79,7 @@ export function ImagePicker({
 
   const cutOut = async (make: CutOut, source: string, all: boolean) => {
     const image = await save(() => make(source, all), true);
-    if (image !== null) setCut({ file: image.file, source, all });
+    if (image !== null) setCuts((before) => new Map(before).set(image.file, { source, all }));
   };
 
   return (
@@ -139,7 +140,7 @@ export function ImagePicker({
       </div>
       {onCutOut !== undefined && value !== null && (
         <div className={styles.row}>
-          {cut?.file === value ? (
+          {cut !== undefined ? (
             <>
               <Button variant="soft" onClick={() => onChange(cut.source, true)}>
                 元の画像に戻す

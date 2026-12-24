@@ -253,6 +253,24 @@ describe('ImagePicker', () => {
       expect(names()).toEqual(['背景を透明にする']);
     });
 
+    it('決定 11: 透明にした画像を選び直すと、それぞれの元の画像に戻せる', async () => {
+      const onCutOut = vi
+        .fn<CutOut>()
+        .mockResolvedValueOnce(image(3))
+        .mockResolvedValueOnce(image(4));
+      render(<Picker onCutOut={onCutOut} />);
+      const select = screen.getByLabelText('ロゴ');
+      await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+      await userEvent.click(screen.getByRole('button', { name: '囲まれた所も透明にする' }));
+      await userEvent.selectOptions(select, 'image-3.png');
+      expect(names()).toEqual(['元の画像に戻す', '囲まれた所も透明にする']);
+      await userEvent.selectOptions(select, 'image-4.png');
+      expect(names()).toEqual(['元の画像に戻す']);
+      await userEvent.selectOptions(select, 'image-3.png');
+      await userEvent.click(screen.getByRole('button', { name: '元の画像に戻す' }));
+      expect(select).toHaveValue('image-1.png');
+    });
+
     it('R7: できなければ理由を出し、画像は変えない。別の画像を選ぶと理由を消す', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const onCutOut = vi
