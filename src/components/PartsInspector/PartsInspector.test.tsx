@@ -7,6 +7,7 @@ import { OpenFolds } from '../../../test/OpenFolds';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { ImageTrackingConfig, ImageTrackingPart } from '../../lib/imageTracking/config';
 import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import { FoldProvider } from '../FoldGroup/FoldGroup';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
 import { PartsInspector } from './PartsInspector';
 
@@ -240,6 +241,39 @@ describe('PartsInspector', () => {
     expect(screen.getByText('くり返さない動画の部品があるときだけ書けます')).toBeInTheDocument();
     // 付いている印は外せるように出す
     expect(screen.getByLabelText('動画が終わってから出す')).toBeChecked();
+  });
+
+  it.each([
+    ['置き場所', { x: 9 }],
+    ['登場', { delay: 11 }],
+    ['登場', { afterVideo: true }],
+  ])('閉じた「%s」の中に誤りがあれば、開いて見せる（editor-look.md の R8）', (title, wrong) => {
+    const inspector = (patch: object) => {
+      const config = withParts({ type: 'text', text: 'あ', color: '#000000', ...at, ...patch });
+      return (
+        <FoldProvider>
+          <PartsInspector
+            config={config}
+            uploads={uploads}
+            media={media}
+            errors={draftErrors(config, uploads, media)}
+            selection={part0}
+            onChange={() => {}}
+            onUpload={vi.fn()}
+            onUploadMedia={vi.fn()}
+          />
+        </FoldProvider>
+      );
+    };
+    const { rerender } = render(inspector({}));
+    const opened = () =>
+      ['置き場所', '登場'].filter(
+        (name) => screen.getByRole('button', { name }).getAttribute('aria-expanded') === 'true',
+      );
+    expect(opened()).toEqual([]);
+    rerender(inspector(wrong));
+    expect(opened()).toEqual([title]);
+    expect(document.querySelector('[aria-invalid="true"]')).toHaveAccessibleDescription();
   });
 
   it('部品全体の誤り（グリーンバックの動画に声）は、部品の欄の下に出す', () => {

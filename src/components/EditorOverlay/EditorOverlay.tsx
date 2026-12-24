@@ -27,6 +27,7 @@ import {
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
+import { focusSelectedRow } from '../EditorRow/focusSelectedRow';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
@@ -184,6 +185,8 @@ export function EditorOverlay({
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
     pageBefore.current = middlePage(columns.current);
+    const { activeElement } = document;
+    const rows = list.current?.contains(activeElement) ? list.current : null;
     flushSync(() =>
       dispatch(
         type === 'undo' || type === 'redo'
@@ -191,6 +194,9 @@ export function EditorOverlay({
           : { type: 'edit', edit: (present) => editSelection(type, present) },
       ),
     );
+    // 選ぶ行が替わると行の中のボタンは消える。フォーカスを画面の先頭に落とさず、選んだ行に残す
+    const action = (activeElement as HTMLElement | null)?.dataset.action;
+    if (rows !== null && action !== undefined) focusSelectedRow(rows, action);
   };
   // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
   const stepInOrder = (type: Parameters<typeof step>[0], inFrame: boolean) => {

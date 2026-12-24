@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { HEX_COLOR } from '../../lib/ar360/config';
 import styles from './EditFields.module.scss';
 
@@ -150,6 +150,16 @@ export function ColorField({
   );
 }
 
+/** 選択欄。端末ごとの矢印の代わりに、下向きの印を重ねる */
+export function Select(props: ComponentProps<'select'>) {
+  return (
+    <div className={styles.selectBox}>
+      <select className={styles.select} {...props} />
+      <ChevronDown className={styles.selectMark} size={18} aria-hidden="true" />
+    </div>
+  );
+}
+
 export function SelectField<T extends string>({
   value,
   onChange,
@@ -163,23 +173,19 @@ export function SelectField<T extends string>({
   return (
     <Field {...field}>
       {(id, describedBy) => (
-        <div className={styles.selectBox}>
-          <select
-            id={id}
-            className={styles.select}
-            value={value}
-            aria-invalid={describedBy !== undefined}
-            aria-describedby={describedBy}
-            onChange={(e) => onChange(e.target.value as T)}
-          >
-            {options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className={styles.selectMark} size={18} aria-hidden="true" />
-        </div>
+        <Select
+          id={id}
+          value={value}
+          aria-invalid={describedBy !== undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value as T)}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
       )}
     </Field>
   );
@@ -188,17 +194,25 @@ export function SelectField<T extends string>({
 export function CheckField({
   label,
   checked,
+  errors = [],
   onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
+}: FieldProps & { checked: boolean; onChange: (checked: boolean) => void }) {
+  const errorId = useId();
+  const invalid = errors.length > 0;
   return (
-    <label className={styles.check}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {label}
-    </label>
+    <>
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={checked}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        {label}
+      </label>
+      <Errors id={errorId} errors={errors} />
+    </>
   );
 }
 

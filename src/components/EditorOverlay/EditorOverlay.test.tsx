@@ -1754,6 +1754,60 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(delay).toHaveValue(2);
   });
 
+  it('「直す所を開く」で、誤りのあるチェックの欄にも移れる（editor-look.md の R8）', async () => {
+    stubMatchMedia(true);
+    const parts = [{ ...itConfig.parts[0], loop: true }, itConfig.parts[1]];
+    const media = [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1, seconds: 5 }];
+    const config = { ...itConfig, parts } as typeof itConfig;
+    setup({ target: 'scene', config, media });
+    await userEvent.click(screen.getByRole('button', { name: /^直す所を開く/ }));
+    expect(screen.getByLabelText('動画が終わってから出す')).toHaveFocus();
+  });
+
+  it.each([
+    ['順番を後ろへ', CTRL_Z, '1. A'],
+    ['順番を前へ', CTRL_Z, '3. C'],
+    ['複製', CTRL_Z, '2. 円すい'],
+    ['複製', { key: 'd', ctrlKey: true }, '6. 円すい'],
+  ])(
+    '一覧の「%s」を押した後のキーで選ぶ行が替わっても、フォーカスは選んだ行に残る',
+    (name, key, row) => {
+      stubMatchMedia(true);
+      setup({ target: 'scene' });
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: name === '順番を後ろへ' ? '1. A' : name === '複製' ? '2. 円すい' : '3. C',
+        }),
+      );
+      const action = () => screen.getByRole('button', { name: new RegExp(`${name}$`) });
+      action().focus();
+      fireEvent.click(action());
+      press(document.activeElement as HTMLElement, key);
+      expect(action()).toHaveFocus();
+      expect(action().closest('li')).toHaveTextContent(row);
+    },
+  );
+
+  it('LP・画像トラッキングでも、行のボタンを押した後のフォーカスは選んだ行に残る（editor-look.md の R5）', () => {
+    stubMatchMedia(true);
+    const run = (name: string) => {
+      const button = screen.getByRole('button', { name });
+      button.focus();
+      fireEvent.click(button);
+      return document.activeElement;
+    };
+    const { unmount } = setup();
+    fireEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+    expect(run('1 番目を下へ')).toBe(screen.getByRole('button', { name: '2 番目を下へ' }));
+    expect(run('2 番目を下へ')).toBe(screen.getByRole('button', { name: '見出し: 夜の森' }));
+    // 消すと最後の開始ボタンが選ばれる。開始ボタンは消せないので、その行の名前に移る
+    expect(run('3 番目を削除')).toBe(screen.getByRole('button', { name: /^開始ボタン/ }));
+    unmount();
+    setup({ target: 'scene', config: itConfig });
+    fireEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
+    expect(run('選んだ部品を削除')).toBe(screen.getByRole('button', { name: '1. 動画' }));
+  });
+
   it('閉じたら、画面のキーを聞くのをやめる', () => {
     stubMatchMedia(true);
     const { unmount } = setup();

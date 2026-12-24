@@ -306,14 +306,10 @@ function PartFields(props: PartProps) {
           <CheckField
             label={narration ? '動画が終わってから流す' : '動画が終わってから出す'}
             checked={part.afterVideo === true}
+            errors={errorsAt('afterVideo')}
             onChange={(on) => set({ afterVideo: on ? true : undefined })}
           />
         )}
-        {errorsAt('afterVideo').map((e) => (
-          <p key={e} className={styles.error}>
-            {e}
-          </p>
-        ))}
       </FoldGroup>
       {errorsFor(errors, path, true).map((e) => (
         <p key={e} className={styles.error}>
@@ -726,24 +722,25 @@ function TapFields({
       {tap.type !== 'none' && (
         <>
           {tap.colors.map((color, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-            <div key={i} className={styles.link}>
-              <ColorField
-                label={`タップの色 ${i + 1}`}
-                value={color}
-                errors={errorsAt(`features.tap.colors.${i}`)}
-                onChange={(value) =>
-                  onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
-                }
-              />
-              <IconButton
-                variant="ghost"
-                icon={Trash2}
-                label={`タップの色 ${i + 1} を消す`}
-                disabled={tap.colors.length <= 1}
-                onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
-              />
-            </div>
+            <ColorField
+              // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+              key={i}
+              label={`タップの色 ${i + 1}`}
+              value={color}
+              errors={errorsAt(`features.tap.colors.${i}`)}
+              onChange={(value) =>
+                onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
+              }
+              action={
+                <IconButton
+                  variant="ghost"
+                  icon={Trash2}
+                  label={`タップの色 ${i + 1} を消す`}
+                  disabled={tap.colors.length <= 1}
+                  onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
+                />
+              }
+            />
           ))}
           <Button
             variant="soft"

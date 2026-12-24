@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 import type { UploadedMedia } from '../../lib/projects/types';
 import { clientUploadError, MEDIA_MESSAGES, UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
+import { Select } from '../EditFields/EditFields';
 import styles from './MediaPicker.module.scss';
 
 type Kind = UploadedMedia['kind'];
@@ -68,23 +69,24 @@ export function MediaPicker({
         {label}
       </label>
       <div className={styles.row}>
-        <select
-          id={id}
-          className={styles.select}
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
-        >
-          {optional ? (
-            <option value="">なし</option>
-          ) : (
-            empty && <option value="">選んでください</option>
-          )}
-          {choices.map((m) => (
-            <option key={m.file} value={m.file}>
-              {m.file}（{Math.round(m.seconds)} 秒）
-            </option>
-          ))}
-        </select>
+        <div className={styles.choice}>
+          <Select
+            id={id}
+            value={value ?? ''}
+            onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
+          >
+            {optional ? (
+              <option value="">なし</option>
+            ) : (
+              empty && <option value="">選んでください</option>
+            )}
+            {choices.map((m) => (
+              <option key={m.file} value={m.file}>
+                {m.file}（{Math.round(m.seconds)} 秒）
+              </option>
+            ))}
+          </Select>
+        </div>
         <input
           ref={fileRef}
           className={styles.file}

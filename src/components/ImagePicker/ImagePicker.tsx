@@ -9,6 +9,7 @@ import {
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { clientUploadError, IMAGE_FIT_NOTE, UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
+import { Select } from '../EditFields/EditFields';
 import styles from './ImagePicker.module.scss';
 
 type Props = {
@@ -57,19 +58,16 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
         {label}
       </label>
       <div className={styles.row}>
-        <select
-          id={id}
-          className={styles.select}
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          {value === null && <option value="">選んでください</option>}
-          {choices.map((u) => (
-            <option key={u.file} value={u.file}>
-              {u.file}（{u.width}×{u.height}）
-            </option>
-          ))}
-        </select>
+        <div className={styles.choice}>
+          <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+            {value === null && <option value="">選んでください</option>}
+            {choices.map((u) => (
+              <option key={u.file} value={u.file}>
+                {u.file}（{u.width}×{u.height}）
+              </option>
+            ))}
+          </Select>
+        </div>
         <input
           ref={fileRef}
           className={styles.file}

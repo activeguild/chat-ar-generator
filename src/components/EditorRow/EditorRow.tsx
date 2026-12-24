@@ -2,6 +2,7 @@ import { GripVertical, type LucideIcon } from 'lucide-react';
 import type { ComponentProps, MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import styles from './EditorRow.module.scss';
+import { focusSelectedRow } from './focusSelectedRow';
 
 export type RowAction = {
   /** 行が替わっても同じボタンだと分かる名前（label は番号が入って変わることがある） */
@@ -30,10 +31,7 @@ export function EditorRow({ name, icon: Icon, selected, onSelect, actions = [], 
     const list = event.currentTarget.closest('ul, ol') as HTMLElement;
     // 押したボタンは行ごと消えることがある。続けて押せるよう、先に描き直して新しい行へフォーカスを移す
     flushSync(onClick);
-    const next =
-      list.querySelector<HTMLElement>(`[data-action="${id}"]:enabled`) ??
-      list.querySelector<HTMLElement>('[aria-pressed="true"]');
-    next?.focus();
+    focusSelectedRow(list, id);
   };
   return (
     <li className={selected ? `${styles.row} ${styles.selected}` : styles.row} {...drag}>
