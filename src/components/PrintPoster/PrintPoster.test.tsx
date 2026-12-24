@@ -93,6 +93,7 @@ describe('PrintPoster', () => {
       { kind: 'scene', image },
     );
     expect(createCards).not.toHaveBeenCalled();
+    expect(createPop).not.toHaveBeenCalled();
     expect(screen.getByRole('img')).toBeInTheDocument();
     await user.type(message(), 'あ');
     expect(screen.queryByRole('img')).toBeNull();
@@ -197,14 +198,16 @@ describe('PrintPoster', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
   });
 
-  it('URL・色が変わるとカードも消え、カードを先に作ってもポスターと両方出せる', async () => {
-    const { create, createCards: cards, update } = setup();
+  it('URL・色が変わるとカードと卓上 POP も消え、カードを先に作ってもポスターと両方出せる', async () => {
+    const { create, createCards: cards, createPop: makePop, update } = setup();
     await cards();
     await create();
-    expect(screen.getAllByRole('img')).toHaveLength(2);
+    await makePop();
+    expect(screen.getAllByRole('img')).toHaveLength(3);
     update('https://example.com/new/');
     expect(screen.queryByRole('img')).toBeNull();
     await cards();
+    await makePop();
     update('https://example.com/new/', { ...scene, color: '#000000' });
     expect(screen.queryByRole('img')).toBeNull();
   });
@@ -271,10 +274,13 @@ describe('PrintPoster', () => {
       '卓上 POP を作れませんでした。もう一度お試しください',
     );
     expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    await makePop();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
     await user.clear(heading());
     await makePop();
     expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
-    expect(createPop).toHaveBeenCalledOnce();
+    expect(createPop).toHaveBeenCalledTimes(2);
   });
 
   it('チェックは初めから付いていて、外すと絵を読まずに、絵の無いポスターを作る', async () => {
