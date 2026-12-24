@@ -368,6 +368,8 @@ describe('editHistory', () => {
     expect(changePlace(unset, message)).toBeNull();
     const longer = withCompletion({ type: 'message', heading: 'クリア！', text: '' });
     expect(changePlace(message, longer)).toBe('features.completion.heading');
+    const coded = withCompletion({ type: 'message', heading: 'クリア', text: '', code: 'A' });
+    expect(changePlace(message, coded)).toBe('features.completion.code');
   });
 
   it('戻した直後に同じ欄を直しても、戻した所から新しい 1 回分にする。やり直せる分は消える', () => {

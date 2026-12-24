@@ -14,7 +14,10 @@ async function shareSheet(url) {
   }
 }
 
-/** URL をコピーできたら true */
+/**
+ * URL などの文字をコピーできたら true。
+ * 名前は変えない（ブラウザに残った前の版の ar360.js・start-trouble.js が、この名前で読み込む）
+ */
 export async function copyUrl(url) {
   // HTTPS でないページには無い
   if (!navigator.clipboard) return false;
