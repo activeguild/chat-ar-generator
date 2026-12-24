@@ -344,6 +344,14 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
+/**
+ * 向いている方角（rad）。視線（forward）と上の向き（up）は長さ 1。視線の水平の分だけで決めると、手元へ寝かせたスマホで
+ * 真下を越えたときに反対を向いたことになるので、寝かせるほど、画面の上の辺が指す方角を使う
+ */
+export function facingYaw(forward, up) {
+  return Math.atan2(forward.x - forward.y * up.x, forward.y * up.z - forward.z);
+}
+
 const BEHIND = 135 * DEG;
 /**
  * 物がどちらにあるかの文。見える所（openArea）にあれば空。view はカメラから見た場所（右が x、上が y、前が -z）。
@@ -857,6 +865,8 @@ export function startAr360(THREE, config) {
     hintsBehind: true,
     onStep: ({ index }) => startTour(items[index]),
     where: ({ index }, cardTop) => wayToItem(items[index], cardTop),
+    // 写真の「閉じる」を続けて押した 2 回目が、裏のカードのボタンに当たる
+    isStray: () => isStrayTap(photoClosedAt, performance.now()),
   });
 
   // 「前へ」「次へ」で開いた物のほうへ回る（docs/specs/info-tour.md）。回すのはドラッグで見回しているときだけ
@@ -864,6 +874,7 @@ export function startAr360(THREE, config) {
   let tour = null; // 回っている・追っている途中の { o, from, yaw, t }
   let greeting = null; // 見える所に入ったら弾ませる物
   const tourAt = new THREE.Vector3();
+  const tourUp = new THREE.Vector3();
   const hudTop = document.querySelector('.hud-top');
   function areaAbove(cardTop) {
     const top = Math.max(0, hudTop?.getBoundingClientRect().bottom ?? 0) / window.innerHeight;
@@ -876,9 +887,10 @@ export function startAr360(THREE, config) {
     return tourAt;
   }
   function wayToItem(o, cardTop) {
-    const facing = cameraYaw();
+    const forward = tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const facing = facingYaw(forward, tourUp.set(0, 1, 0).applyQuaternion(camera.quaternion));
     const to = lookTo(placeOf(o).sub(camera.position), facing);
-    const difference = { turn: to.yaw - facing, rise: to.pitch - Math.asin(fwd.y) };
+    const difference = { turn: to.yaw - facing, rise: to.pitch - Math.asin(forward.y) };
     const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);
     const way = wayTo(view, areaAbove(cardTop), difference);
     if (way === '' && greeting === o) {
@@ -891,8 +903,8 @@ export function startAr360(THREE, config) {
   function startTour(o) {
     stopFling();
     greeting = o;
-    // なぞっている途中なら、その指で見回しを続ける
-    tour = mode === 'drag' && !down ? { o, from: { yaw, pitch }, yaw, t: 0 } : null;
+    // なぞっている途中なら、その指で見回しを続ける。撮ってから写真が出るまでの間も回さない
+    tour = mode === 'drag' && !down && !photoBusy ? { o, from: { yaw, pitch }, yaw, t: 0 } : null;
   }
   function updateTour(dt) {
     if (!tour) return;

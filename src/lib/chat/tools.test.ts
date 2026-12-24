@@ -67,6 +67,7 @@ describe('TOOLS', () => {
     // info-tour.md の R7
     expect(section).toContain('「前へ」「次へ」で、parts に書いた順に読み進められる');
     expect(section).toContain('読んでほしい順に並べる');
+    expect(section).toContain('並べ替えるときは、上に見せる部品の z を 0.01 大きくする');
     const tool = TOOLS.find((t) => t.name === SET_IMAGE_TRACKING_CONFIG);
     const schema = tool?.input_schema as unknown as {
       properties: { parts: { items: { properties: Record<string, unknown> } } };

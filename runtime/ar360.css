@@ -1407,6 +1407,8 @@ body.photo-open #done.card {
 }
 .part-info button {
   flex: none;
+  /* 続けて押しても、ダブルタップの拡大にしない */
+  touch-action: manipulation;
   padding: 10px 28px;
   background: var(--ink);
   color: var(--paper);

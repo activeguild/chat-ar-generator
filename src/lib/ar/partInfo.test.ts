@@ -52,6 +52,7 @@ type Options = {
   hintsBehind?: boolean;
   onStep?: (part: unknown) => void;
   where?: (part: unknown, cardTop: number) => string;
+  isStray?: () => boolean;
 };
 function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
@@ -822,6 +823,20 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       button('前へ').click();
       expect(heading()).toBe('りんご');
       expect(onStep).not.toHaveBeenCalled();
+    });
+
+    it('写真のプレビューを続けて閉じた 2 回目など、押したつもりのない押し方では、ボタンが効かない（R2）', () => {
+      let stray = true;
+      const { infos, fruits } = three({ isStray: () => stray });
+      infos.open(fruits[0]);
+      later(400);
+      for (const text of ['次へ', '前へ', '閉じる']) button(text).click();
+      expect(heading()).toBe('りんご');
+      stray = false;
+      button('次へ').click();
+      expect(heading()).toBe('なし');
+      closeButton().click();
+      expect(shownCard()).toBeNull();
     });
 
     it('まだ登場していない物は飛ばす（R2）', () => {

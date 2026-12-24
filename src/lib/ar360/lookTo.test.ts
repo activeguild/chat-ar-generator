@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
+import { facingYaw, lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
 
 const DEG = Math.PI / 180;
 /** 方角（度）・距離・高さに置いた物の場所 */
@@ -74,6 +74,25 @@ describe('openArea（上の端の部品）', () => {
     expect(Math.tan(raise)).toBeLessThan(above);
     expect(Math.tan(raise)).toBeGreaterThan(-below);
   });
+});
+
+describe('facingYaw（スマホを寝かせても変わらない、向いている方角。info-tour.md の R5）', () => {
+  /** 方角 yaw を向き、pitch だけ見上げたカメラの、視線と上の向き */
+  const pose = (yaw: number, pitch: number) => {
+    const [sinYaw, cosYaw] = [Math.sin(yaw * DEG), Math.cos(yaw * DEG)];
+    const [sin, cos] = [Math.sin(pitch * DEG), Math.cos(pitch * DEG)];
+    return [
+      { x: cos * sinYaw, y: sin, z: -cos * cosYaw },
+      { x: -sin * sinYaw, y: cos, z: sin * cosYaw },
+    ] as const;
+  };
+  it.each([0, 45, -45, -60, -85, -90, -95, -110, 85, 95])(
+    '見上げる角度が %i 度でも、右 100 度',
+    (pitch) => {
+      const [forward, up] = pose(100, pitch);
+      expect(facingYaw(forward, up) / DEG).toBeCloseTo(100);
+    },
+  );
 });
 
 describe('wayTo（説明の出ている物がどちらにあるか。info-tour.md の R5）', () => {

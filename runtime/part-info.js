@@ -77,7 +77,8 @@ function keyedOut(video, uv) {
  * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
  * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
  * onStep は「前へ」「次へ」で開いた部品を受け取る。where は説明の出ている部品がどちらにあるかの文を返す
- * （カードの上の端の位置（px）も渡す。見えていれば空）
+ * （カードの上の端の位置（px）も渡す。見えていれば空）。
+ * isStray は、ほかの画面を閉じたときの続きなど、カードのボタンを押したつもりのない押し方か
  */
 export function createPartInfo(
   THREE,
@@ -92,6 +93,7 @@ export function createPartInfo(
     hintsBehind = false,
     onStep = (_part) => {},
     where = (_part, _cardTop) => '',
+    isStray = () => false,
   },
 ) {
   const items = [];
@@ -128,7 +130,9 @@ export function createPartInfo(
     const buttons = element('div', { className: 'part-info-buttons' });
     const button = (textContent, press) => {
       const made = element('button', { type: 'button', textContent });
-      made.addEventListener('click', press);
+      made.addEventListener('click', () => {
+        if (!isStray()) press();
+      });
       buttons.append(made);
       return made;
     };
