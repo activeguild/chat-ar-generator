@@ -345,7 +345,7 @@ export function openArea(fov, aspect, top, bottom) {
 }
 
 const BEHIND = 135 * DEG;
-// これより下・上を見ているときは、手のわずかな揺れで方角が大きく変わるので、左右・後ろを案内しない
+// これより下・上を見ているときは、手のわずかな揺れで方角が大きく変わるので、先に起こしてもらう
 const STEEP = 60 * DEG;
 /**
  * 物がどちらにあるかの文。見える所（openArea）にあれば空。view はカメラから見た場所（右が x、上が y、前が -z）。
@@ -356,10 +356,9 @@ export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise,
   const front = -z;
   const inside = Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
   if (front > 0 && inside) return '';
-  if (Math.abs(pitch) <= STEEP) {
-    if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
-    if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
-  }
+  if (Math.abs(pitch) > STEEP) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
+  if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
+  if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
   return `${rise > raise ? '上' : '下'}のほうにあります`;
 }
