@@ -1,3 +1,4 @@
+@use "../../styles/lp-fonts" as *;
 @use "../../styles/variables" as *;
 
 .list {
@@ -42,23 +43,7 @@
   }
 }
 
-// 書体は生成ページの LP（runtime/ar360.css の .lp-font-*）と同じ
-.gothic {
-  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
-}
-
-.mincho {
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
-}
-
-.rounded {
-  font-family:
-    "Hiragino Maru Gothic ProN",
-    "Zen Maru Gothic",
-    "M PLUS Rounded 1c",
-    "Hiragino Sans",
-    sans-serif;
-}
+@include lp-fonts;
 
 // ボタンの見本。角の形は選んだセットに合わせる
 .sample {

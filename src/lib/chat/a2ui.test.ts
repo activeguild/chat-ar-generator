@@ -217,6 +217,72 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('LP の見た目を選ぶ質問（look-choice-samples.md）', () => {
+    const japanese = { label: '和：落ち着いた', value: 'look-japanese' };
+    const night = { label: '夜空：星に合う', value: 'look-nightSky' };
+
+    it('見た目のセットの選択肢にだけ、そのセットの見た目を付けた選択肢を、見本つきのカタログで出す', () => {
+      const unknown = { label: '宇宙', value: 'look-space' };
+      const [create, update] = buildQuestionMessages({
+        ...question,
+        options: [japanese, night, unknown],
+      });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [
+          {
+            ...japanese,
+            look: {
+              background: '#F7F2E7',
+              textColor: '#2A2A2A',
+              buttonColor: '#B3312D',
+              buttonTextColor: '#FFFFFF',
+              font: 'mincho',
+              buttonRadius: 'square',
+            },
+          },
+          {
+            ...night,
+            look: {
+              background: 'linear-gradient(#0B1030, #2A2F6B)',
+              textColor: '#FFFFFF',
+              buttonColor: '#FFD166',
+              buttonTextColor: '#1A1A2E',
+              font: 'gothic',
+              buttonRadius: 'pill',
+            },
+          },
+          unknown,
+        ],
+      });
+    });
+
+    it('前置きの無い値・無いセットだけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '色',
+        text: 'どれ',
+        options: [night],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...night, value: 'nightSky' }] },
+        { ...question, options: [{ ...night, value: 'look-space' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '形' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"look"');
+      }
+    });
+  });
+
   describe('型を選ぶ質問（preset-choice-samples.md）', () => {
     const hunt = { label: '宝探し（360 度）：集めて楽しい', value: 'preset-treasureHunt' };
     const popOut = { label: '飛び出す演出（画像トラッキング）', value: 'preset-popOut' };
@@ -365,6 +431,13 @@ describe('sampleAnswerNote', () => {
     );
     // 機能の花火を選んでも、プリセットを選んだことにしない
     expect(sampleAnswerNote([], ['fireworks', 'preset-night'])).toBe('');
+  });
+
+  it('選んだ見本の LP の見た目を、設定に書く値のまま Claude にだけ伝える（look-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['look-nightSky', 'any'])).toBe(
+      '\n（選んだ見本の LP の見た目: {"background":{"type":"gradient","from":"#0B1030","to":"#2A2F6B"},"textColor":"#FFFFFF","buttonColor":"#FFD166","buttonTextColor":"#1A1A2E","font":"gothic","buttonRadius":"pill"}。ユーザーはこの見た目の見本を見て選んだので、選択肢の文よりこの値を優先し、lp のこの 6 つの項目をこのとおりに書き出す。部品・揃え・縦の位置は変えない。直しが書かれていなければ、見本の値のまま書き出す。直しがあれば、書かれたとおりにする。ユーザーが決めた色（直しに書いた色と、見本を選んだ後に会話で話した・編集画面で選んだ色）は変えない。そのせいで文字やボタンの文字が読めない・ボタンが背景に溶けるときだけ、残りの見本の色から必要なものを選び直し、変えたことを伝える。書き出しの結果で読みにくいと返ってきたときも同じにする（結果の直し方がユーザーの決めた色を変えるものなら、代わりに見本の色を変える）。どう選んでも読めないときは、直し続けずに、読みにくいことと代わりの色を伝える。見本の中の文字は例。値と色コードはユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['christmas', 'look-space'])).toBe('');
   });
 
   it('見本の無い選択肢だけなら何も足さない', () => {

@@ -1,12 +1,8 @@
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
-import { applyLpTheme, LP_THEMES, themeColors, usesLpTheme } from '../../lib/ar360/lpThemes';
+import { applyLpTheme, LP_THEMES, themeBackground, usesLpTheme } from '../../lib/ar360/lpThemes';
 import styles from './LpThemePicker.module.scss';
 
 type Props = { config: ArConfig; onChange: (config: ArConfig) => void };
-
-/** 1 色なら塗り、2 色なら生成ページと同じ上から下へのグラデーション */
-const fill = (colors: string[]) =>
-  colors.length === 1 ? colors[0] : `linear-gradient(${colors.join(', ')})`;
 
 /** 見た目のセットを選んで、LP の雰囲気をまとめて変える（docs/specs/editor-lp-theme.md） */
 export function LpThemePicker({ config, onChange }: Props) {
@@ -19,8 +15,8 @@ export function LpThemePicker({ config, onChange }: Props) {
             <li key={theme.name}>
               <button
                 type="button"
-                className={`${styles.theme} ${styles[font]}`}
-                style={{ background: fill(themeColors(theme)), color: textColor }}
+                className={`${styles.theme} ${styles[`font-${font}`]}`}
+                style={{ background: themeBackground(theme), color: textColor }}
                 aria-pressed={usesLpTheme(config.lp, theme)}
                 onClick={() => onChange(applyLpTheme(config, theme))}
               >
