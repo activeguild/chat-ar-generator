@@ -362,12 +362,17 @@ function isInside({ x, y, z }, { width, above, below }) {
   return front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
 }
 
-// 見ている向きから左右に turn、見上げる角度が height の物を、見上げる角度 pitch のカメラから見た場所（距離は 1）
-function viewFrom(turn, height, pitch) {
+/**
+ * 見ている向きから左右に turn、見上げる角度が height の物を、見上げる角度 pitch・横の傾き roll（右が上がると正）の
+ * カメラから見た場所（距離は 1）
+ */
+export function viewFrom(turn, height, pitch, roll) {
   const ahead = Math.cos(height) * Math.cos(turn);
+  const x = Math.cos(height) * Math.sin(turn);
+  const y = Math.sin(height) * Math.cos(pitch) - ahead * Math.sin(pitch);
   return {
-    x: Math.cos(height) * Math.sin(turn),
-    y: Math.sin(height) * Math.cos(pitch) - ahead * Math.sin(pitch),
+    x: x * Math.cos(roll) + y * Math.sin(roll),
+    y: y * Math.cos(roll) - x * Math.sin(roll),
     z: -(ahead * Math.cos(pitch) + Math.sin(height) * Math.sin(pitch)),
   };
 }
@@ -378,18 +383,19 @@ const STEEP = 60 * DEG;
 /**
  * 物がどちらにあるかの文。見える所（openArea）にあれば空。view はカメラから見た場所（右が x、上が y、前が -z）。
  * turn と rise は、見ている向きから物までの方角（右が正）と見上げる角度の差（rad）。スマホを大きく傾けていると、
- * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める。pitch は見ている向きの見上げる角度（rad）、
- * shaky は手で持って見ているか（傾きセンサー）
+ * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める。pitch は見ている向きの見上げる角度、
+ * roll は横の傾き（rad。右が上がると正）、shaky は手で持って見ているか（傾きセンサー）
  */
-export function wayTo(view, area, { turn, rise, pitch, shaky }) {
+export function wayTo(view, area, { turn, rise, pitch, roll, shaky }) {
   if (isInside(view, area)) return '';
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
-  const move = rise - area.raise;
+  const move = rise - area.raise * Math.cos(roll);
   const limit = shaky ? 90 * DEG : PITCH_LIMIT;
   const target = Math.max(-limit, Math.min(limit, pitch + move));
-  const seenFrom = (diff) => isInside(viewFrom(diff, pitch + rise, target), area);
-  // 上下に動かすだけで見えるなら、上下を案内する。真下の近くで、どちらを向いても見える所に入らない物も同じ
-  if (seenFrom(turn) || !seenFrom(0)) return `${move > 0 ? '上' : '下'}のほうにあります`;
+  const seenFrom = (diff) => isInside(viewFrom(diff, pitch + rise, target, roll), area);
+  // 真下の近くなど、正面に向けても上下だけでは見えない物は、おおよそ正面にあれば上下を案内する
+  const ahead = !seenFrom(0) && Math.abs(turn) <= Math.atan(area.width);
+  if (seenFrom(turn) || ahead) return `${move > 0 ? '上' : '下'}のほうにあります`;
   if (shaky && Math.abs(pitch) > STEEP) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
   return `${turn > 0 ? '右' : '左'}のほうにあります`;
@@ -912,12 +918,18 @@ export function startAr360(THREE, config) {
     tourAt.y = o.baseY;
     return tourAt;
   }
+  // 横の傾き（右が上がると正）。カメラの右・上の向きの、上下の成分から求める
+  function cameraRoll() {
+    const e = camera.matrixWorld.elements;
+    return Math.atan2(e[1], e[5]);
+  }
   function wayToItem(o, cardTop) {
     const facing = cameraYaw();
     // 計算の誤差で 1 をわずかに越えることがある
     const facingUp = Math.asin(Math.max(-1, Math.min(1, fwd.y)));
     const difference = {
       ...differenceTo(placeOf(o).sub(camera.position), facing, facingUp),
+      roll: cameraRoll(),
       shaky: mode === 'sensor',
     };
     const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);
