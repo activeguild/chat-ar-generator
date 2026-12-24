@@ -75,11 +75,11 @@ describe('SceneHierarchy', () => {
     expect(within(nav()).getAllByRole('button').slice(0, 5).map(looks)).toEqual(
       [
         ['オブジェクトを足す', 'plus'],
-        ['選んだオブジェクトを複製', 'copy'],
-        ['選んだオブジェクトを削除', 'trash'],
+        ['選んだオブジェクトを複製', 'copy', '（Ctrl+D / ⌘D）'],
+        ['選んだオブジェクトを削除', 'trash', '（Delete）'],
         ['選んだオブジェクトの順番を前へ', 'arrow-up'],
         ['選んだオブジェクトの順番を後ろへ', 'arrow-down'],
-      ].map(([name, icon]) => [name, name, '', icon]),
+      ].map(([name, icon, key = '']) => [name, `${name}${key}`, '', icon]),
     );
     const grip = within(nav()).getAllByTitle('ドラッグして並べ替え')[0] as HTMLElement;
     expect(iconOf(grip)).toBe('grip-vertical');

@@ -39,6 +39,14 @@ import { SceneInspector } from '../SceneInspector/SceneInspector';
 import { SceneView } from '../SceneView/SceneView';
 import { draftProblems, nextProblem, type ProblemSelection } from './draftProblems';
 import styles from './EditorOverlay.module.scss';
+import {
+  editSelection,
+  isTyping,
+  NOTHING,
+  type Selection,
+  type SelectionEdit,
+  selectionKey,
+} from './selectionKeys';
 
 export const NARROW_MESSAGE = '編集は幅 768px 以上の画面で使えます';
 
@@ -59,14 +67,6 @@ type Props = {
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
 };
-
-/** 選んでいるもの。編集画面ごとに 1 つだけを使う */
-type Selection = {
-  block: number | null;
-  scene: SceneSelection | null;
-  part: PartsSelection | null;
-};
-const NOTHING: Selection = { block: null, scene: null, part: null };
 
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
@@ -141,8 +141,14 @@ export function EditorOverlay({
   if (asking && !changed) setAsking(false);
   const overlay = useRef<HTMLDivElement>(null);
   const columns = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const settings = useRef<HTMLDivElement>(null);
   const problemList = useRef<HTMLDivElement>(null);
+  /**
+   * 最後に触った場所。左の一覧か中央（キャンバス・3D ビュー）なら、選んだ物に働くキーを受ける。触ったボタンが消えると
+   * フォーカスは body に移り、キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
+   */
+  const touched = useRef<'list' | 'middle' | null>(null);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -173,15 +179,41 @@ export function EditorOverlay({
   };
 
   const editable = wide && !uploading && !hidden;
-  const step = (type: 'undo' | 'redo') => {
+  const step = (type: 'undo' | 'redo' | SelectionEdit) => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
     pageBefore.current = middlePage(columns.current);
-    flushSync(() => dispatch({ type }));
+    flushSync(() =>
+      dispatch(
+        type === 'undo' || type === 'redo'
+          ? { type }
+          : { type: 'edit', edit: (present) => editSelection(type, present) },
+      ),
+    );
+  };
+  // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
+  const stepInOrder = (type: Parameters<typeof step>[0], inFrame: boolean) => {
+    if (inFrame) window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
+    else step(type);
+  };
+  const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
+    const type = selectionKey(event);
+    if (type === null || !wide || hidden) return;
+    // アップロードを待つ間は、どこを触ってもほかの操作はできない
+    if ((touched.current === null && !uploading) || isTyping(event.target)) return;
+    // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
+    event.preventDefault();
+    if (uploading || asking || event.repeat) return;
+    const inMiddle = type === 'remove' && touched.current === 'middle';
+    stepInOrder(inMiddle ? 'removeInMiddle' : type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
-    if (type === null || !editable) return;
+    if (type === null) {
+      onSelectionKey(event, inFrame);
+      return;
+    }
+    if (!editable) return;
     // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
     event.preventDefault();
     // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
@@ -191,12 +223,7 @@ export function EditorOverlay({
       field.focus();
       if (type === 'undo') return;
     }
-    if (!inFrame) {
-      step(type);
-      return;
-    }
-    // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる。
-    window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
+    stepInOrder(type, inFrame);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
   // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
@@ -215,6 +242,17 @@ export function EditorOverlay({
   useEffect(() => {
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
+    const onFrameTouch = () => {
+      touched.current = 'middle';
+    };
+    const onTouch = ({ target }: Event) => {
+      // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
+      if (target === overlay.current || target instanceof HTMLIFrameElement) return;
+      const at = target as Node;
+      const column = columns.current?.contains(at) && !settings.current?.contains(at);
+      if (!column) touched.current = null;
+      else touched.current = list.current?.contains(at) ? 'list' : 'middle';
+    };
     // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
     const onMessage = ({ source, origin, data }: MessageEvent) => {
@@ -226,6 +264,7 @@ export function EditorOverlay({
       }
       if (source !== frame?.contentWindow) return;
       (source as Window).addEventListener('keydown', onFrameKey, true);
+      (source as Window).addEventListener('pointerdown', onFrameTouch, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
       if (data?.type !== 'opened' || !keepsFocus.current) return;
       // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
@@ -234,6 +273,8 @@ export function EditorOverlay({
       if (document.activeElement === overlay.current) frame.focus();
     };
     window.addEventListener('keydown', onWindowKey, true);
+    window.addEventListener('pointerdown', onTouch, true);
+    window.addEventListener('focusin', onTouch, true);
     // 戻す前のページで打った文字・離した物の知らせが後から届いても、戻した内容を上書きさせない。
     // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
     const onEarlyMessage = (event: MessageEvent) => {
@@ -244,6 +285,8 @@ export function EditorOverlay({
     window.addEventListener('message', onMessage);
     return () => {
       window.removeEventListener('keydown', onWindowKey, true);
+      window.removeEventListener('pointerdown', onTouch, true);
+      window.removeEventListener('focusin', onTouch, true);
       window.removeEventListener('message', onEarlyMessage, true);
       window.removeEventListener('message', onMessage);
     };
@@ -338,7 +381,7 @@ export function EditorOverlay({
             </p>
           )}
           <div ref={columns} className={styles.columns} inert={uploading}>
-            <div className={styles.side}>
+            <div ref={list} className={styles.side}>
               {sceneIt !== null ? (
                 <PartsHierarchy
                   config={sceneIt}

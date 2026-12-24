@@ -81,7 +81,7 @@ describe('LpLayers', () => {
     expect(within(row).getByTitle('ドラッグして並べ替え')).toHaveTextContent('');
     expect(looks(screen.getByRole('button', { name: '選んだ部品を複製' }))).toEqual([
       '選んだ部品を複製',
-      '選んだ部品を複製',
+      '選んだ部品を複製（Ctrl+D / ⌘D）',
       '',
       'copy',
     ]);
