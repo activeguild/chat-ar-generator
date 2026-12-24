@@ -6,6 +6,7 @@ import {
   withinLimits,
 } from '../../lib/ar360/images';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { clientUploadError, IMAGE_FIT_NOTE, UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
 import styles from './ImagePicker.module.scss';
 
@@ -31,10 +32,9 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
   const choices = uploads.filter((u) => withinLimits(u, limits));
 
   const upload = async (file: File) => {
-    // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
-    const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
-    if (file.size > limits.bytes || knownBad) {
-      setError(message);
+    const refused = clientUploadError(file, purpose);
+    if (refused !== null) {
+      setError(refused);
       return;
     }
     setUploading(true);
@@ -73,7 +73,7 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
           ref={fileRef}
           className={styles.file}
           type="file"
-          accept="image/jpeg,image/png"
+          accept={UPLOAD_ACCEPT[purpose]}
           aria-label={`${label}をアップロード`}
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -86,6 +86,7 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
           {uploading ? 'アップロード中…' : '新しくアップロード'}
         </Button>
       </div>
+      <p className={styles.note}>{IMAGE_FIT_NOTE}</p>
       {error !== null && (
         <p className={styles.error} role="alert">
           {error}

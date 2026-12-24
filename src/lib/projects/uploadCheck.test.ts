@@ -1,26 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { IMAGE_MESSAGES } from '../ar360/images';
-import { clientUploadError, MEDIA_MESSAGES, UPLOAD_ACCEPT } from './uploadCheck';
+import { clientUploadError, imageSendRule, MEDIA_MESSAGES, UPLOAD_ACCEPT } from './uploadCheck';
 
 const MB = 1024 * 1024;
 const file = (size: number, type: string) => ({ size, type });
 
 describe('clientUploadError', () => {
-  it('チャット欄・背景・かざす画像: JPEG か PNG の 10 MB まで', () => {
-    for (const purpose of ['background', 'target'] as const) {
-      expect(clientUploadError(file(10 * MB, 'image/png'), purpose)).toBeNull();
-      expect(clientUploadError(file(10 * MB, 'image/jpeg'), purpose)).toBeNull();
-      expect(clientUploadError(file(10 * MB + 1, 'image/png'), purpose)).toBe(
-        IMAGE_MESSAGES.badImage,
+  it('画像: 使い道の上限を超えても（送る前に縮めるので）通し、100 MB を超えたら断る', () => {
+    for (const purpose of ['lp', 'background', 'target'] as const) {
+      expect(clientUploadError(file(100 * MB, 'image/png'), purpose)).toBeNull();
+      expect(clientUploadError(file(100 * MB, 'image/jpeg'), purpose)).toBeNull();
+      expect(clientUploadError(file(100 * MB + 1, 'image/png'), purpose)).toBe(
+        '画像は 100 MB 以下にしてください',
       );
-      expect(clientUploadError(file(1, 'image/gif'), purpose)).toBe(IMAGE_MESSAGES.badImage);
+      expect(clientUploadError(file(1, 'image/gif'), purpose)).toBe(
+        'JPEG か PNG の画像を選んでください',
+      );
     }
-  });
-
-  it('LP: JPEG か PNG の 5 MB まで', () => {
-    expect(clientUploadError(file(5 * MB, 'image/png'), 'lp')).toBeNull();
-    expect(clientUploadError(file(5 * MB + 1, 'image/png'), 'lp')).toBe(IMAGE_MESSAGES.lpImage);
-    expect(clientUploadError(file(1, 'image/webp'), 'lp')).toBe(IMAGE_MESSAGES.lpImage);
   });
 
   it('動画: MP4 の 50 MB まで', () => {
@@ -57,5 +53,27 @@ describe('UPLOAD_ACCEPT', () => {
       video: 'video/mp4',
       audio: 'audio/mpeg,audio/mp3',
     });
+  });
+});
+
+describe('imageSendRule', () => {
+  it('画像の使い道ごとに、縮めて収める上限と、収められなかったときの文を返す', () => {
+    expect(imageSendRule('lp')).toEqual({
+      limits: { bytes: 5 * MB, width: 4096, height: 4096 },
+      message: IMAGE_MESSAGES.lpImage,
+    });
+    expect(imageSendRule('background')).toEqual({
+      limits: { bytes: 10 * MB, width: 8192, height: 4096 },
+      message: IMAGE_MESSAGES.badImage,
+    });
+    expect(imageSendRule('target')).toEqual({
+      limits: { bytes: 10 * MB, width: 4096, height: 4096 },
+      message: IMAGE_MESSAGES.badImage,
+    });
+  });
+
+  it('動画・声は縮めない', () => {
+    expect(imageSendRule('video')).toBeNull();
+    expect(imageSendRule('audio')).toBeNull();
   });
 });

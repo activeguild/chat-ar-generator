@@ -18,12 +18,8 @@ import {
 import type { ProjectView, Question } from '../../lib/projects/types';
 import { EMPTY_USAGE } from '../../lib/projects/usage';
 import {
-  BAD_IMAGE,
   ChatScreen,
-  LP_BAD_IMAGE,
-  MAX_LP_IMAGE_BYTES,
   MAX_TEXT_LENGTH,
-  MAX_UPLOAD_BYTES,
   POLL_INTERVAL_MS,
   RESTORE_FAILED,
   RESTORE_REFUSED,
@@ -41,6 +37,9 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   addImage: vi.fn(),
   addMedia: vi.fn(),
 }));
+
+const NOT_IMAGE = 'JPEG か PNG の画像を選んでください';
+const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
 const answerText = vi.hoisted(() => ({ value: '', parts: undefined as object[] | undefined }));
@@ -1657,26 +1656,24 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('JPEG / PNG でないか 10 MB を超える画像は送らずに文言を出す', async () => {
+  it('JPEG / PNG でないか 100 MB を超える画像は送らずに文言を出す', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     render(<ChatScreen projectId="p1" />);
     const input = await screen.findByLabelText('添付する画像');
     await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
       applyAccept: false,
     });
-    expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
-    expect(BAD_IMAGE).toBe('JPEG か PNG の 10 MB 以下の画像を選んでください');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_IMAGE);
 
     const big = new File(['a'], 'big.png', { type: 'image/png' });
-    Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+    Object.defineProperty(big, 'size', { value: MAX_IMAGE_BYTES + 1 });
     await userEvent.upload(input, big);
     const exact = new File(['a'], 'ok.png', { type: 'image/png' });
-    Object.defineProperty(exact, 'size', { value: MAX_UPLOAD_BYTES });
+    Object.defineProperty(exact, 'size', { value: MAX_IMAGE_BYTES });
     vi.mocked(uploadImage).mockResolvedValue(started);
     expect(uploadImage).not.toHaveBeenCalled();
     await userEvent.upload(input, exact);
     expect(uploadImage).toHaveBeenCalledWith('p1', exact, null, 'background');
-    expect(MAX_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
   });
 
   describe('画像のカード', () => {
@@ -1745,7 +1742,7 @@ describe('ChatScreen', () => {
       });
     });
 
-    it('LP の画像に使えない種類・5 MB を超える画像は送らずに文言を出す（カードは残す）', async () => {
+    it('LP の画像に使えない種類・100 MB を超える画像は送らずに文言を出す（カードは残す）', async () => {
       vi.mocked(fetchProject).mockResolvedValue(asked);
       vi.mocked(uploadImage).mockResolvedValue(asked);
       render(<ChatScreen projectId="p1" />);
@@ -1753,17 +1750,14 @@ describe('ChatScreen', () => {
       await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
         applyAccept: false,
       });
-      expect(await screen.findByRole('alert')).toHaveTextContent(LP_BAD_IMAGE);
-      expect(LP_BAD_IMAGE).toBe(
-        'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
-      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(NOT_IMAGE);
       const big = new File(['a'], 'big.png', { type: 'image/png' });
-      Object.defineProperty(big, 'size', { value: MAX_LP_IMAGE_BYTES + 1 });
+      Object.defineProperty(big, 'size', { value: MAX_IMAGE_BYTES + 1 });
       await userEvent.upload(input, big);
       expect(uploadImage).not.toHaveBeenCalled();
       expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
       const exact = new File(['a'], 'ok.png', { type: 'image/png' });
-      Object.defineProperty(exact, 'size', { value: MAX_LP_IMAGE_BYTES });
+      Object.defineProperty(exact, 'size', { value: MAX_IMAGE_BYTES });
       await userEvent.upload(input, exact);
       expect(uploadImage).toHaveBeenCalledWith('p1', exact, 'toolu_card', 'lp');
       await waitFor(() => expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled());
@@ -1771,10 +1765,9 @@ describe('ChatScreen', () => {
       await userEvent.upload(input, jpeg);
       await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(2));
       expect(vi.mocked(uploadImage).mock.calls[1]?.[1]).toBe(jpeg);
-      expect(MAX_LP_IMAGE_BYTES).toBe(5 * 1024 * 1024);
     });
 
-    it('360 度背景のカードは背景の上限（10 MB）で確かめ、LP の上限を超える画像も送る', async () => {
+    it('360 度背景のカードも、上限を超える画像を（縮めて送るので）断らない', async () => {
       const background: Question = {
         ...card,
         text: '360 度の写真を選んでください',
@@ -1789,17 +1782,19 @@ describe('ChatScreen', () => {
       render(<ChatScreen projectId="p1" />);
       const input = await screen.findByLabelText('依頼された画像');
       const big = new File(['a'], 'big.jpg', { type: 'image/jpeg' });
-      Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+      Object.defineProperty(big, 'size', { value: MAX_IMAGE_BYTES + 1 });
       await userEvent.upload(input, big);
-      expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        '画像は 100 MB 以下にしてください',
+      );
       await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
         applyAccept: false,
       });
       expect(uploadImage).not.toHaveBeenCalled();
-      expect(screen.getByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(screen.getByRole('alert')).toHaveTextContent(NOT_IMAGE);
       expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
       const photo = new File(['a'], 'photo.jpg', { type: 'image/jpeg' });
-      Object.defineProperty(photo, 'size', { value: MAX_UPLOAD_BYTES });
+      Object.defineProperty(photo, 'size', { value: MAX_IMAGE_BYTES });
       await userEvent.upload(input, photo);
       expect(uploadImage).toHaveBeenCalledWith('p1', photo, 'toolu_card', 'background');
     });
@@ -2291,7 +2286,7 @@ describe('ChatScreen', () => {
       await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
         applyAccept: false,
       });
-      expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(await screen.findByRole('alert')).toHaveTextContent(NOT_IMAGE);
       await userEvent.click(screen.getByRole('button', { name: 'LP を編集' }));
       await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
