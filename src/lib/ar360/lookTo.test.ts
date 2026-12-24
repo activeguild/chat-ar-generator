@@ -236,6 +236,20 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
       // 844×340 の横向きで、長い説明のカードが上の部品の近くまで届く
       ['空いた所の狭い横長', openArea(60 * DEG, 2.48, 0.2, 0.25)],
     ] as const;
+    // 2 本の指で広げると、画角は 30 度まで狭くなる
+    it.each([45, 30])('縦持ちで、画角 %i 度まで拡大していても見える', (fov) => {
+      const zoomed = openArea(fov * DEG, 0.46, 0.07, 0.6);
+      const stuck = [];
+      for (const height of [-63, -60, -55, 0, 45]) {
+        for (const turn of [0, 18, 40, 100, 170]) {
+          for (const pitch of [-105, -85, -62, -18, 10]) {
+            if (!follow(turn, height, { pitch }, zoomed)) stuck.push({ height, turn, pitch });
+          }
+        }
+      }
+      expect(stuck).toEqual([]);
+    });
+
     it.each(
       AREAS.flatMap(([name, area]) => [0, 10, -20, 25].map((roll) => [name, roll, area] as const)),
     )('%s・横に %i 度の傾き', (_name, roll, area) => {

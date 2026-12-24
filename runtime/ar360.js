@@ -390,8 +390,8 @@ export function wayTo(place, { forward, up }, area, shaky) {
   };
   const view = { x: dot(place, right), y: dot(place, up), z: -dot(place, forward) };
   const front = -view.z;
-  const beside = Math.abs(view.x) <= area.width * front;
-  if (front > 0 && beside && view.y <= area.above * front && view.y >= -area.below * front) {
+  const within = Math.abs(view.x) <= area.width * front;
+  if (front > 0 && within && view.y <= area.above * front && view.y >= -area.below * front) {
     return '';
   }
   const steep = shaky && Math.abs(forward.y) > Math.sin(STEEP);
@@ -419,8 +419,11 @@ export function wayTo(place, { forward, up }, area, shaky) {
   // 正面にあるのに見える所に入らないのは、ほぼ真下・真上か、スマホを横に傾けているとき。高さを合わせてもらう。
   // 真下を越えて寝かせると方角が入れ替わるので、そのときは先に起こしてもらう
   const flipped = now < range.lowest || now > range.highest;
-  // 真下の近くでは、同じ横のずれでも方角の差が大きく出るので、正面とみなす幅を広げる
-  const ahead = Math.abs(turn) <= (steep ? 20 : 3) * DEG;
+  // 真下の近くでは、同じ横のずれでも方角の差が大きく出るので、横のずれ（画面に入る幅との比）で決める
+  const beside = Math.abs(Math.sin(turn)) * Math.cos(heightOf(place));
+  const ahead = steep
+    ? Math.abs(turn) < 90 * DEG && beside <= 0.5 * area.width
+    : Math.abs(turn) <= 3 * DEG;
   if (!flipped && ahead) return vertical(heightOf(place) - heightOf(middle));
   if (steep) return vertical(-forward.y);
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
