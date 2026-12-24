@@ -86,6 +86,8 @@ describe('SceneInspector', () => {
     const code = screen.getAllByDisplayValue('#FF0000').at(-1) as HTMLElement;
     fireEvent.change(code, { target: { value: '#FF' } });
     expect(enabled('色をそろえる')).toBe(false);
+    fireEvent.change(code, { target: { value: '#FF0000' } });
+    expect(enabled('色をそろえる')).toBe(true);
   });
 
   it('選んだオブジェクトの形・色・ラベル・大きさを直す', async () => {

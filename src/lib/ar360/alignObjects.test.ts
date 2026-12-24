@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { editConfig } from '../../../test/editConfig';
+import { editConfig, editUploads as uploads } from '../../../test/editConfig';
 import { ALIGN_FIELDS, type AlignField, alignObjects, isAligned } from './alignObjects';
 import type { Ar360Config } from './config';
-import { draftErrors } from './editing';
+import { draftErrors, objectPosition } from './editing';
 
 type ObjectSpec = Ar360Config['objects'][number];
 
@@ -74,8 +74,28 @@ describe('alignObjects', () => {
       expect(pick(next, key)).toEqual(pick(config, key));
     }
     expect(fields.every((field) => isAligned(next, 0, field))).toBe(true);
-    const uploads = [{ file: 'image-1.jpg', width: 8192, height: 4096, bytes: 1 }];
     expect(draftErrors(next, uploads, [])).toEqual([]);
+  });
+
+  it('高さが並べ方で決まる「ばらばら」でも、見えている高さでそろえ、並びは変えない', () => {
+    const scattered: Ar360Config = {
+      ...editConfig,
+      layout: { type: 'scatter', distance: 5, seed: 1 },
+      objects: editConfig.objects.map(({ height: _, ...o }) => o),
+    };
+    const before = scattered.objects.map((_, i) => objectPosition(scattered, i));
+    expect(new Set(before.map(({ y }) => y)).size).toBe(4);
+    const next = alignObjects(scattered, 2, 'height');
+    expect(next.layout).toBe(scattered.layout);
+    expect(next.objects.map((_, i) => objectPosition(next, i))).toEqual(
+      before.map((at) => ({ ...at, y: before[2]?.y })),
+    );
+  });
+
+  it.each([5, Number.NaN])('ほかの物の誤った大きさ（%s）も、そろえると直る', (scale) => {
+    const config = withObjects({ scale: 1 }, {}, { scale });
+    expect(draftErrors(config, uploads, [])).toHaveLength(1);
+    expect(draftErrors(alignObjects(config, 0, 'scale'), uploads, [])).toEqual([]);
   });
 
   it('そろっていれば、同じ設定をそのまま返す（元に戻す分を作らない）', () => {

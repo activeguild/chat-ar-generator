@@ -1172,6 +1172,39 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(aligned('高さをそろえる')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('もうそろっている項目を押しても、元に戻す分は増えない', () => {
+    stubMatchMedia(true);
+    const objects = editConfig.objects.map(({ scale: _, ...o }, i) =>
+      i % 2 ? { ...o, scale: 1 } : o,
+    );
+    setup({ target: 'scene', config: { ...editConfig, objects } });
+    fireEvent.click(screen.getByRole('button', { name: '1. A' }));
+    fireEvent.click(screen.getByRole('button', { name: '大きさをそろえる' }));
+    expect(undo()).toBeDisabled();
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+  });
+
+  it('手で直した直後にそろえても、そろえた分だけが戻る', () => {
+    stubMatchMedia(true);
+    const objects = editConfig.objects
+      .slice(0, 2)
+      .map((o, i) => ({ ...o, scale: 1, height: i, motion: i ? ('bounce' as const) : undefined }));
+    setup({ target: 'scene', config: { ...editConfig, objects } });
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    fireEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    fireEvent.change(screen.getByLabelText('大きさ（0.2〜3 倍）'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: '高さをそろえる' }));
+    fireEvent.click(screen.getByRole('button', { name: '大きさをそろえる' }));
+    fireEvent.click(screen.getByRole('button', { name: '揺れ方をそろえる' }));
+    fireEvent.click(undo());
+    expect([pressed('大きさをそろえる'), pressed('揺れ方をそろえる')]).toEqual(['true', 'false']);
+    fireEvent.click(undo());
+    fireEvent.click(undo());
+    expect(pressed('高さをそろえる')).toBe('false');
+    expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(2);
+  });
+
   it('戻した後に確定すると、戻した内容を渡す', async () => {
     stubMatchMedia(true);
     const { props } = setup();
