@@ -4,7 +4,7 @@ import { itConfig } from '../../../test/imageTrackingConfig';
 import { parseArConfig } from '../ar/config';
 import { HEX_COLOR, parseAr360Config } from './config';
 import { applyLpTheme, LP_THEMES, type LpTheme, themeColors, usesLpTheme } from './lpThemes';
-import { contrast } from './readability';
+import { contrast, LP_TEXT_OPACITY, lpGrounds } from './readability';
 
 const theme = (name: string) => LP_THEMES.find((t) => t.name === name) as LpTheme;
 
@@ -50,6 +50,11 @@ describe('LP_THEMES', () => {
         expect(contrast(textColor, [background], NOTE_OPACITY)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(buttonColor, [background])).toBeGreaterThanOrEqual(3);
       }
+      // 模様を敷いた所でも同じ（lp-pattern.md の R6）
+      const grounds = lpGrounds({ ...editConfig.lp, ...t.look, pattern: 'waves' });
+      expect(grounds.length).toBe(themeColors(t).length * 2);
+      expect(contrast(textColor, grounds, LP_TEXT_OPACITY)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(buttonColor, grounds)).toBeGreaterThanOrEqual(3);
       expect(contrast(buttonTextColor, [buttonColor])).toBeGreaterThanOrEqual(4.5);
     },
   );
@@ -111,6 +116,10 @@ describe('usesLpTheme', () => {
     expect(usesLpTheme(lp, theme('海'))).toBe(true);
     expect(LP_THEMES.filter((t) => usesLpTheme(lp, t))).toEqual([theme('海')]);
     expect(usesLpTheme(editConfig.lp, theme('海'))).toBe(false);
+    // 模様はセットに含まれず、選んでも残る（lp-pattern.md の R5）
+    const waves = applyLpTheme({ ...editConfig, lp: { ...lp, pattern: 'waves' } }, theme('和')).lp;
+    expect(waves.pattern).toBe('waves');
+    expect(usesLpTheme(waves, theme('和'))).toBe(true);
     const changes = [
       { background: { type: 'solid', color: '#E3F7FB' } },
       { background: { type: 'gradient', from: '#E3F7FB', to: '#000000' } },

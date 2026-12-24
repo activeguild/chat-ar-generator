@@ -38,6 +38,7 @@ const SECTION_NAMES: Record<string, Names> = {
   },
   lp: {
     background: 'LP の背景',
+    pattern: 'LP の背景',
     textColor: 'LP の文字の色',
     buttonColor: 'LP のボタン',
     buttonTextColor: 'LP のボタン',
