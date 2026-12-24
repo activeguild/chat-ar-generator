@@ -936,13 +936,23 @@ export function startAr360(THREE, config) {
     // 歩いた分の残りも、裏でなめらかに進めない
     walkTarget.copy(camera.position);
   }
+  // クリアのカードの「記念写真を撮る」（docs/specs/find-game-clear-photo.md）で撮り始めたか。
+  // 撮り終わる・止める・失敗するのどれでも、案内を読み直せるようカードへ戻す
+  let backToDone = false;
+  function endPhoto() {
+    if (!backToDone) return;
+    backToDone = false;
+    openDoneCard();
+  }
+  let countAndShoot = null;
   if ($('photo')) {
-    bindPhotoTimer({
+    countAndShoot = bindPhotoTimer({
       shutter: $('photo'),
       choice: $('photoTimer'),
       count: $('photoCount'),
       isBusy: () => photoBusy,
       shoot,
+      onCancel: endPhoto,
     });
   }
 
@@ -965,6 +975,7 @@ export function startAr360(THREE, config) {
     setTimeout(() => {
       if (note.textContent === PHOTO_FAILED) note.textContent = wasGuide ? guideText() : before;
     }, 4000);
+    endPhoto();
   }
 
   // プレビューの間は、裏の体験中の画面の部品を押せず、キーボードでも選べないようにする（決定 160）
@@ -1075,6 +1086,7 @@ export function startAr360(THREE, config) {
     photo = null;
     photoBusy = false;
     $('photo').focus();
+    endPhoto();
   }
   on('photoClose', 'click', closePhoto);
   if (photoView) {
@@ -1626,6 +1638,11 @@ export function startAr360(THREE, config) {
   if (doneCard) {
     on('doneClose', 'click', closeDoneCard);
     on('doneReplay', 'click', replay);
+    on('donePhoto', 'click', () => {
+      closeDoneCard();
+      backToDone = true;
+      countAndShoot(3);
+    });
     // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
     // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
     let press = null; // 最後に押した指 { id, at, endedAt }
@@ -1672,7 +1689,8 @@ export function startAr360(THREE, config) {
     window.addEventListener('keydown', (e) => {
       // 写真のプレビューを出している間の Esc はプレビューだけを閉じる（裏のカードは隠れている。決定 170）。
       // プレビューの Esc の処理が先に走って photo-open を外すので、処理済みの印（defaultPrevented）でも見分ける
-      if (e.key !== 'Escape' || e.defaultPrevented || doneCard.hidden) return;
+      // 押し続けた分は、タイマーを止める・プレビューを閉じるつもりで押したもの（その後にカードへ戻る）
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || doneCard.hidden) return;
       if (document.body.classList.contains('photo-open')) return;
       closeDoneCard();
     });

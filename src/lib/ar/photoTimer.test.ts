@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindPhotoButtons, bindPhotoTimer } from '../../../runtime/photo-timer.js';
 
 let shoot: ReturnType<typeof vi.fn<() => void>>;
+let onCancel: ReturnType<typeof vi.fn<() => void>>;
+let countAndShoot: (atLeast: number) => void;
 let busy: boolean;
 
 beforeEach(() => {
@@ -9,13 +11,15 @@ beforeEach(() => {
   document.body.innerHTML =
     '<button id="photo">撮影</button><button id="photoTimer">タイマー なし</button><div id="photoCount"></div>';
   shoot = vi.fn();
+  onCancel = vi.fn();
   busy = false;
-  bindPhotoTimer({
+  countAndShoot = bindPhotoTimer({
     shutter: get('photo'),
     choice: get('photoTimer') as HTMLButtonElement,
     count: get('photoCount'),
     isBusy: () => busy,
     shoot,
+    onCancel,
   });
 });
 
@@ -171,6 +175,68 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
     busy = true;
     shutter().click();
     expect(shoot).not.toHaveBeenCalled();
+  });
+});
+
+describe('bindPhotoTimer の、ほかのボタンからの撮影（find-game-clear-photo.md）', () => {
+  it('タイマーなしでも、頼んだ 3 秒を数えてから 1 回だけ撮り、選んだ秒数は変えない', () => {
+    countAndShoot(3);
+    expect(count()).toBe('3');
+    expect(shutter().textContent).toBe('中止');
+    vi.advanceTimersByTime(2999);
+    expect(shoot).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(shoot).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(choice().textContent).toBe('タイマー なし');
+    expect(count()).toBe('');
+  });
+
+  it('10 秒を選んでいれば 10 秒数える', () => {
+    choose(10);
+    countAndShoot(3);
+    expect(count()).toBe('10');
+    vi.advanceTimersByTime(10000);
+    expect(shoot).toHaveBeenCalledTimes(1);
+  });
+
+  it('すでに数えていれば、数え直さずに続け、1 回だけ撮る', () => {
+    choose(10);
+    shutter().click();
+    vi.advanceTimersByTime(4000);
+    countAndShoot(3);
+    expect(count()).toBe('6');
+    vi.advanceTimersByTime(20000);
+    expect(shoot).toHaveBeenCalledTimes(1);
+  });
+
+  it('写真を作っている・プレビューを出している間は何もしない', () => {
+    busy = true;
+    countAndShoot(3);
+    vi.advanceTimersByTime(5000);
+    expect(count()).toBe('');
+    expect(shoot).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['「中止」', () => shutter().click()],
+    ['Esc', () => press('Escape')],
+    ['画面が隠れた', () => setVisibility('hidden')],
+  ])('%s で止めたら 1 回だけ知らせ、撮らない', (_, cancel) => {
+    countAndShoot(3);
+    vi.advanceTimersByTime(1000);
+    cancel();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    expect(shoot).not.toHaveBeenCalled();
+    setVisibility('hidden');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('数えていないときの Esc・画面が隠れたときは知らせない', () => {
+    press('Escape');
+    setVisibility('hidden');
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });
 
