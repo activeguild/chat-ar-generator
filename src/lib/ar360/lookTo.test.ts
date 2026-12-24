@@ -151,6 +151,22 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     },
   );
 
+  // 縦の画角 60 度・横長の画面。見下ろす角度 76 度の物を中央に映すには 82 度見下ろすが、ドラッグでは 80 度まで
+  it.each([
+    [180, -76, '後ろのほうにあります'],
+    [100, -76, '右のほうにあります'],
+    [0, -76, '下のほうにあります'],
+    [180, -89, '下のほうにあります'],
+  ])(
+    'ドラッグで、方角の差 %i 度・見上げる角度 %i 度の物は、見回せる上限までで見えるかで決める',
+    (turn, height, text) => {
+      const wide = { width: 1, above: 0.45, below: 0.05, raise: 11 * DEG };
+      const pitch = -40 * DEG;
+      const difference = { turn: turn * DEG, rise: height * DEG - pitch, pitch, shaky: false };
+      expect(wayTo({ x: 0, y: -1, z: 1 }, wide, difference)).toBe(text);
+    },
+  );
+
   it('足元の物を見せるのにもっと下げる必要があるときは、深く下を見ていても「下」と案内する', () => {
     // 66 度見下ろす物を、見える所の中央（20 度上）に映すには、86 度見下ろす
     const difference = { turn: 0, rise: -5 * DEG, pitch: -61 * DEG, shaky: true };

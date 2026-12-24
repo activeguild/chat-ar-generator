@@ -373,9 +373,11 @@ export function wayTo(view, area, { turn, rise, pitch, shaky }) {
   if (isInside(view, area)) return '';
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
   const move = rise - area.raise;
-  const reachable = isInside(viewFrom(turn, pitch + rise, pitch + move), area);
-  // 上下に動かすだけで見えるなら、上下を案内する
-  if (reachable) return `${move > 0 ? '上' : '下'}のほうにあります`;
+  const limit = shaky ? 90 * DEG : PITCH_LIMIT;
+  const target = Math.max(-limit, Math.min(limit, pitch + move));
+  const seenFrom = (diff) => isInside(viewFrom(diff, pitch + rise, target), area);
+  // 上下に動かすだけで見えるなら、上下を案内する。真下の近くで、どちらを向いても見える所に入らない物も同じ
+  if (seenFrom(turn) || !seenFrom(0)) return `${move > 0 ? '上' : '下'}のほうにあります`;
   if (shaky && Math.abs(pitch) > STEEP) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
   return `${turn > 0 ? '右' : '左'}のほうにあります`;
