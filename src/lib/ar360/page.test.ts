@@ -655,6 +655,43 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     }
   });
 
+  it.each(['top', 'bottom'] as const)(
+    '撮影ボタンを出す（%s）なら、「もう一度遊ぶ」の前に「記念写真を撮る」を持つ（find-game-clear-photo.md）',
+    (photo) => {
+      const doc = render({
+        ui: { ...config.ui, photo },
+        features: {
+          ...config.features,
+          completion: { type: 'message', heading: 'おめでとう', text: '' },
+        },
+      });
+      const buttons = Array.from(doc.querySelectorAll('#done button'));
+      expect(buttons.map((e) => [e.id, e.textContent, e.getAttribute('type')])).toEqual([
+        ['donePhoto', '記念写真を撮る', 'button'],
+        ['doneReplay', 'もう一度遊ぶ', 'button'],
+        ['doneClose', '閉じる', 'button'],
+      ]);
+    },
+  );
+
+  it('撮影ボタンがあっても、クリアのメッセージが無ければ「記念写真を撮る」は置かない', () => {
+    const doc = render({ ui: { ...config.ui, photo: 'bottom' } });
+    expect(doc.getElementById('photo')).not.toBeNull();
+    expect(doc.getElementById('donePhoto')).toBeNull();
+  });
+
+  it('撮影ボタンを none にしたら「記念写真を撮る」は置かない', () => {
+    const doc = render({
+      ui: { ...config.ui, photo: 'none' },
+      features: {
+        ...config.features,
+        completion: { type: 'message', heading: 'おめでとう', text: '' },
+      },
+    });
+    expect(doc.getElementById('doneReplay')).not.toBeNull();
+    expect(doc.getElementById('donePhoto')).toBeNull();
+  });
+
   it('文が空なら文の段落は置かない', () => {
     const done = withMessage('おめでとうございます', '').getElementById('done');
     expect(done?.querySelector('.done-text')).toBeNull();

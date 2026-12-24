@@ -13,6 +13,7 @@ import {
   picksUp,
   playsAmbientSound,
   shownLpPattern,
+  showsPhoto,
 } from './config';
 import { placeObjects } from './layout';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
@@ -126,7 +127,7 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
 
 // タイマーの残りの秒数（docs/specs/photo-timer.md）と、撮影ボタン（R26）の写真のプレビューと、撮った瞬間に白く光る幕。ボタンを出さないときは置かない
 function photoView(ui: Ui): string {
-  if (ui.photo === undefined || ui.photo === 'none') return '';
+  if (!showsPhoto(ui.photo)) return '';
   // 光る幕はプレビューの上に重ねる（写真ができてプレビューを出すときに光らせる。決定 159）
   return `<div id="photoCount" role="status" aria-atomic="true"></div>
 <div id="photoView" role="dialog" aria-modal="true" aria-label="撮影した写真" hidden>
@@ -146,9 +147,12 @@ function doneView(config: Ar360Config): string {
   }
   const text =
     completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
+  const photo = showsPhoto(config.ui.photo)
+    ? '\n  <button id="donePhoto" type="button">記念写真を撮る</button>'
+    : '';
   return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="done-box">
   <p class="done-count">${count}</p>
-  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}
+  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}${photo}
   <div class="row"><button id="doneReplay" type="button">もう一度遊ぶ</button><button id="doneClose" type="button">閉じる</button></div>
 </div></div>
 `;

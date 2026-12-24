@@ -1059,6 +1059,11 @@ body.photo-open #done.card {
 .done-box .row {
   margin-top: 4px;
 }
+#donePhoto {
+  margin-top: 4px;
+  background: var(--amber);
+  color: var(--ink);
+}
 #doneClose {
   background: var(--ink);
   color: var(--paper);
