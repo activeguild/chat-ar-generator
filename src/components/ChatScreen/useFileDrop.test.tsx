@@ -79,18 +79,21 @@ describe('useFileDrop', () => {
     expect(fire('dragover').dropEffect).toBe('copy');
   });
 
-  it('文字のドラッグと、画面の中の画像のドラッグには何もしない', () => {
-    const { result, onDrop } = setup();
+  it('文字のドラッグには何もしない', () => {
+    const { result } = setup();
     expect(fire('dragenter', document.body, { types: ['text/plain'] }).prevented).toBe(false);
     expect(fire('dragenter', document.body, null).prevented).toBe(false);
-    fire('dragstart');
-    expect(fire('dragenter').prevented).toBe(false);
-    expect(fire('drop').prevented).toBe(false);
     expect(result.current).toBe(false);
+  });
+
+  it('ページの中の画像（プレビューの中のものも）のドラッグは受け取らず、ブラウザにも開かせない', () => {
+    const { result, onDrop } = setup();
+    const image = { types: ['text/uri-list', 'text/html', 'Files'] };
+    expect(fire('dragenter', document.body, image).prevented).toBe(true);
+    expect(result.current).toBe(false);
+    expect(fire('dragover', document.body, image).dropEffect).toBe('none');
+    expect(fire('drop', document.body, image).prevented).toBe(true);
     expect(onDrop).not.toHaveBeenCalled();
-    fire('dragend');
-    fire('dragenter');
-    expect(result.current).toBe(true);
   });
 
   it('画面を離れたら受け取らない', () => {

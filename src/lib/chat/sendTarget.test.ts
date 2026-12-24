@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Question, UploadPurpose } from '../projects/types';
-import { sendProblem, sendTarget } from './sendTarget';
+import { pasteProblem, sendProblem, sendTarget } from './sendTarget';
 
 const card = (purpose?: UploadPurpose): Question => ({
   id: 'q1',
@@ -63,5 +63,26 @@ describe('sendProblem', () => {
     expect(sendProblem([pdf], false, card('video'))).toBe(
       '動画は映像が H.264 の MP4 にしてください',
     );
+  });
+});
+
+describe('pasteProblem', () => {
+  it('画像は、どのカードが待っていても貼り付けて送れる', () => {
+    expect(pasteProblem([png], false, null)).toBeNull();
+    expect(pasteProblem([png], false, card('video'))).toBeNull();
+  });
+
+  it('カードに合う動画・声や、種類の分からないファイルは、見せられないので断る', () => {
+    const message =
+      '貼り付けて送れるのは画像だけです。ほかのファイルは、画面に落とすか、ボタンから選んでください';
+    expect(pasteProblem([mp4], false, card('video'))).toBe(message);
+    expect(pasteProblem([new File(['a'], 'a')], false, null)).toBe(message);
+  });
+
+  it('落としても送れないものは、落としたときと同じ理由を返す', () => {
+    expect(pasteProblem([new File([], 'dir')], true, null)).toBe(
+      'フォルダは送れません。画像を送ってください',
+    );
+    expect(pasteProblem([pdf], false, null)).toBe('JPEG か PNG の画像を選んでください');
   });
 });

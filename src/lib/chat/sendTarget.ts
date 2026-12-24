@@ -5,6 +5,8 @@ import { clientUploadError } from '../projects/uploadCheck';
 export const DROP_MESSAGES = {
   many: 'ファイルは 1 つずつ送ってください',
   folder: 'フォルダは送れません。画像を送ってください',
+  pasteImageOnly:
+    '貼り付けて送れるのは画像だけです。ほかのファイルは、画面に落とすか、ボタンから選んでください',
 } as const;
 
 /**
@@ -18,11 +20,18 @@ export function sendTarget(file: { type: string }, pending: Question | null): Qu
   return media && file.type.startsWith('image/') ? null : pending;
 }
 
-/** 落とした・貼り付けたファイルを送れない理由。送ってよければ null */
+/** 落としたファイルを送れない理由。送ってよければ null */
 export function sendProblem(files: File[], folder: boolean, pending: Question | null) {
   if (files.length > 1) return DROP_MESSAGES.many;
   if (folder) return DROP_MESSAGES.folder;
   const [file] = files as [File];
   const card = sendTarget(file, pending);
   return clientUploadError(file, card === null ? 'background' : cardPurpose(card));
+}
+
+/** 貼り付けたファイルを送れない理由。送る前に見せて確かめるので、見せられる画像だけを受ける */
+export function pasteProblem(files: File[], folder: boolean, pending: Question | null) {
+  const problem = sendProblem(files, folder, pending);
+  if (problem !== null) return problem;
+  return files[0]?.type.startsWith('image/') ? null : DROP_MESSAGES.pasteImageOnly;
 }

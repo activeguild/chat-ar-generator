@@ -21,7 +21,7 @@ import { cardPurpose } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import { nextRequests } from '../../lib/chat/nextRequests';
-import { sendProblem, sendTarget } from '../../lib/chat/sendTarget';
+import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -33,6 +33,7 @@ import type {
 } from '../../lib/projects/types';
 import { clientUploadError } from '../../lib/projects/uploadCheck';
 import { posterStyle } from '../../lib/publish/printPoster';
+import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { Mascot } from '../Mascot/Mascot';
@@ -194,6 +195,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
   const [pasted, setPasted] = useState<File | null>(null);
+  // 落とす・貼り付けるはチャットをたたんでいてもできるので、結果が見えるようにチャットを開く
+  const [reveal, setReveal] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
@@ -544,22 +547,30 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const editorShown = editing !== null && !editHidden;
 
   const dragging = useFileDrop(canSend && !editorShown, (files, folder) => {
+    setReveal((count) => count + 1);
     const problem = sendProblem(files, folder, awaitedQuestion);
     if (problem !== null) return showProblem(problem);
     const [file] = files as [File];
     void upload(file, sendTarget(file, awaitedQuestion));
   });
 
-  useImagePaste(!blocked && !editorShown, composerRef, (files) => {
-    const problem = sendProblem(files, false, awaitedQuestion);
+  useImagePaste(!blocked && !editorShown, composerRef, (files, folder) => {
+    const problem = pasteProblem(files, folder, awaitedQuestion);
+    // 待っている間に理由を出すと、待ち終わった後に「失敗した」と読める
+    if (problem !== null && !canSend) return;
+    setReveal((count) => count + 1);
     if (problem === null) setPasted(files[0] as File);
-    // 待っている間に出すと、待ち終わった後に「失敗した」と読める
-    else if (canSend) showProblem(problem);
+    else showProblem(problem);
   });
+
+  const focusComposer = () => {
+    ignoreHeldKey();
+    composerRef.current?.focus();
+  };
 
   /** 貼り付けた画像を送る。押したボタンは待つ間に押せなくなるので、カーソルはメッセージの欄に移す */
   const sendPasted = async (file: File) => {
-    composerRef.current?.focus();
+    focusComposer();
     // 送っている間に別の画像を貼り付けていたら、それは残す
     if (await upload(file, sendTarget(file, awaitedQuestion))) {
       setPasted((current) => (current === file ? null : current));
@@ -568,7 +579,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
 
   const cancelPasted = () => {
     setPasted(null);
-    composerRef.current?.focus();
+    focusComposer();
   };
 
   if (load.phase === 'loading') return <p className={styles.status}>読み込み中…</p>;
@@ -613,6 +624,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     <>
       <div className={styles.page} inert={editorShown}>
         <SplitLayout
+          reveal={reveal}
           chat={(collapseButton) => (
             <section className={styles.chat} aria-label="チャット">
               <header className={styles.header}>

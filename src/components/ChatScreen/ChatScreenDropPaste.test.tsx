@@ -68,7 +68,7 @@ const drop = (files: File[], folder = false) => {
   fireEvent.drop(document.body, { dataTransfer: transfer(files, folder) });
 };
 const paste = (files: File[], target: Element = document.body) =>
-  fireEvent.paste(target, { clipboardData: { files, getData: () => '' } });
+  fireEvent.paste(target, { clipboardData: { ...transfer(files), getData: () => '' } });
 const sendButton = () => screen.getByRole('button', { name: 'この画像を送る' });
 
 async function open(project: ProjectView) {
@@ -205,6 +205,19 @@ describe('画像を貼り付ける', () => {
     expect(uploadImage).not.toHaveBeenCalled();
   });
 
+  it.each(['この画像を送る', 'やめる'])(
+    '「%s」を Enter で押し続けても、メッセージの欄に改行が入らない',
+    async (name) => {
+      const composer = await open(base);
+      paste([png]);
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(composer).toHaveFocus();
+      // fireEvent は、既定の動き（改行）を止めたときに false を返す
+      expect(fireEvent.keyDown(composer, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(composer, { key: 'Enter' })).toBe(true);
+    },
+  );
+
   it('もう一度貼り付けると、新しい画像に入れ替わる', async () => {
     await open(base);
     paste([png]);
@@ -252,5 +265,28 @@ describe('画像を貼り付ける', () => {
     await finish(received);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button', { name: 'この画像を送る' })).toBeNull();
+  });
+});
+
+describe('チャットをたたんでいるとき', () => {
+  const collapse = async () => {
+    await open(base);
+    await userEvent.click(screen.getByRole('button', { name: 'チャットをたたむ' }));
+    expect(screen.queryByRole('button', { name: 'チャットをたたむ' })).toBeNull();
+  };
+  const opened = () => screen.getByRole('button', { name: 'チャットをたたむ' });
+
+  it('貼り付けると、チャットを開いて画像を見せる', async () => {
+    await collapse();
+    paste([png]);
+    expect(opened()).toBeVisible();
+    expect(sendButton()).toBeVisible();
+  });
+
+  it('送れないものを落とすと、チャットを開いて理由を見せる', async () => {
+    await collapse();
+    drop([png, jpeg]);
+    expect(opened()).toBeVisible();
+    expect(screen.getByRole('alert')).toBeVisible();
   });
 });

@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useImagePaste } from './useImagePaste';
 
 const png = new File(['a'], 'logo.png', { type: 'image/png' });
+const logo = new File(['c'], 'ロゴ 1.png', { type: 'image/png' });
 const other = new File(['b'], 'b.png', { type: 'image/png' });
 
-function paste(target: EventTarget, files: File[], text = '', data = true): boolean {
+function paste(target: EventTarget, files: File[], text = '', data = true, folder = false) {
   const event = new Event('paste', { bubbles: true, cancelable: true, composed: true });
-  const clipboardData = data ? { files, getData: () => text } : null;
+  const items = files.map(() => ({ webkitGetAsEntry: () => ({ isDirectory: folder }) }));
+  const clipboardData = data ? { files, items, getData: () => text } : null;
   Object.defineProperty(event, 'clipboardData', { value: clipboardData });
   target.dispatchEvent(event);
   return event.defaultPrevented;
@@ -30,13 +32,18 @@ describe('useImagePaste', () => {
     expect(paste(composer, [png])).toBe(true);
     expect(paste(document.body, [other])).toBe(true);
     expect(paste(document, [png])).toBe(true);
-    expect(onPaste.mock.calls).toEqual([[[png]], [[other]], [[png]]]);
+    expect(onPaste.mock.calls).toEqual([
+      [[png], false],
+      [[other], false],
+      [[png], false],
+    ]);
   });
 
   it('文字も入っているときは、文字の貼り付けに任せる', () => {
     const { composer, onPaste } = setup();
     expect(paste(composer, [png], '売上 100')).toBe(false);
     expect(paste(composer, [png], 'logo.png\n売上 100')).toBe(false);
+    expect(paste(composer, [png], 'https://example.com/ を見て')).toBe(false);
     expect(paste(composer, [], '売上 100')).toBe(false);
     expect(onPaste).not.toHaveBeenCalled();
   });
@@ -44,18 +51,29 @@ describe('useImagePaste', () => {
   it.each([
     ['名前', 'logo.png', [png]],
     ['場所', 'file:///Users/me/logo.png\n', [png]],
+    ['符号になった場所', 'file:///home/me/%E3%83%AD%E3%82%B4%201.png', [logo]],
+    ['符号として読めない場所', 'file:///home/100%/logo.png', [png]],
+    ['画像の URL', 'https://example.com/assets/main.jpg', [png]],
     ['2 つの名前', 'logo.png\r\nb.png', [png, other]],
   ])('ファイルをコピーしたときに一緒に入る%sは、文字とみなさない', (_, text, files) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const { composer, onPaste } = setup();
     expect(paste(composer, files, text)).toBe(true);
-    expect(onPaste).toHaveBeenCalledWith(files);
+    expect(onPaste).toHaveBeenCalledWith(files, false);
+  });
+
+  it('フォルダを貼り付けたことを伝える', () => {
+    const { composer, onPaste } = setup();
+    const folder = new File([], '写真');
+    expect(paste(composer, [folder], '写真', true, true)).toBe(true);
+    expect(onPaste).toHaveBeenCalledWith([folder], true);
   });
 
   it('濁点を分けて書いた名前（Mac）でも見分ける', () => {
     const { composer, onPaste } = setup();
     const file = new File(['a'], 'ポスター.png'.normalize('NFD'), { type: 'image/png' });
     expect(paste(composer, [file], 'ポスター.png'.normalize('NFC'))).toBe(true);
-    expect(onPaste).toHaveBeenCalledWith([file]);
+    expect(onPaste).toHaveBeenCalledWith([file], false);
   });
 
   it('ほかの入力欄（影の DOM の中も）への貼り付けには手を出さない', () => {
