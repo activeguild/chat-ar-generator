@@ -74,6 +74,25 @@ describe('TOOLS', () => {
     });
   });
 
+  it('360 度の進め方と物の説明に、押すと出る説明の付け方・やめ方・書く内容の決まりを含む（ar360-tap-info.md の R9）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain('info（{ heading, text }）');
+    expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
+    expect(section).toContain('見つけるゲームが ON の間は出ない');
+    expect(section).toContain('やめるときは info に null を書く');
+    const tool = TOOLS.find((t) => t.name === SET_AR_CONFIG);
+    const schema = tool?.input_schema as unknown as {
+      properties: { objects: { items: { properties: Record<string, unknown> } } };
+    };
+    expect(schema.properties.objects.items.properties.info).toMatchObject({
+      type: ['object', 'null'],
+      required: ['heading', 'text'],
+    });
+  });
+
   it('360 度の進め方に、周りを回る動きの意味・重なりの注意・毎回書くことを含む', () => {
     // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
     const section = SYSTEM_PROMPT.slice(
@@ -814,6 +833,13 @@ describe('TOOLS', () => {
                     description:
                       '見つけるゲームのはずれにするか（既定 false）。見つけるゲームが ON のときだけ効く。押すと首を振って × が付き、見つけた数に入らない。はずれが 1 つでもあると、押した物だけが答えになり（見つめる・近づくでは見つからない）、照準は出ない。探す物（はずれでない物）を 1 つ以上残す。書き直すときに省くと探す物に戻るので、はずれの物には書き続ける',
                   },
+                  info: {
+                    type: ['object', 'null'],
+                    description:
+                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
+                    properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                    required: ['heading', 'text'],
+                  },
                 },
                 required: ['shape', 'color', 'label'],
               },
@@ -1135,7 +1161,7 @@ describe('TOOLS', () => {
                 pickUp: {
                   type: 'boolean',
                   description:
-                    '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。どの物も手に取れ、物ごとには選べない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
+                    '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。押すと出る説明（info）の無い物は、どれも手に取れる。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
                 },
                 ambientSound: {
                   type: 'string',
@@ -1433,7 +1459,7 @@ describe('prompt の画像トラッキング', () => {
 
   it('種類を変えるときは、引き継ぐもの・使わなくなるものを伝えて確認させる（R2）', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベル・周囲の演出・花火）と、使わなくなるもの',
+      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベルと押すと出る説明・周囲の演出・花火）と、使わなくなるもの',
     );
     expect(SYSTEM_PROMPT).toContain('ask_user で確認を取ってから、新しい種類のツールで書き出す');
   });

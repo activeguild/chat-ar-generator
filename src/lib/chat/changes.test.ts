@@ -450,6 +450,12 @@ describe('changeSummary（画像トラッキング）', () => {
     ]);
   });
 
+  it('説明を 2 つの物に付けると、2 個と数える（ar360-tap-info.md の R10）', () => {
+    const info = { heading: 'りんご', text: '' };
+    const objects = editConfig.objects.map((o, i) => (i < 2 ? { ...o, info } : o));
+    expect(changeSummary(editConfig, { ...editConfig, objects })).toEqual(['物の説明（2 個）']);
+  });
+
   it('説明を 2 つの部品に付けると、2 個と数える（part-tap-info.md の R11）', () => {
     const [a, b] = [0, 3].map((x) => ({ type: 'image', ...place, x }));
     const info = { heading: 'りんご', text: '' };

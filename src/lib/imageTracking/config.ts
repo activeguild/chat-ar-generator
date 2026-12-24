@@ -4,6 +4,7 @@ import {
   Color,
   errorMap,
   ImageFile,
+  Info,
   issueMessages,
   LpSchema,
   lpErrors,
@@ -93,12 +94,7 @@ export const INFO_DESCRIPTION =
 
 const info = {
   /** null は「やめる」。書き出すときに項目ごと消す（src/lib/chat/partInfo.ts） */
-  info: z
-    .object({ heading: z.string().min(1).max(30), text: z.string().max(200) })
-    .strict()
-    .nullable()
-    .optional()
-    .describe(INFO_DESCRIPTION),
+  info: Info.nullable().optional().describe(INFO_DESCRIPTION),
 };
 
 export const PART_TYPES = [

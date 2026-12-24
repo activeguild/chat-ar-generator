@@ -26,6 +26,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
@@ -212,7 +213,8 @@ function PartFields(props: PartProps) {
         {(part.type === 'shape' || part.type === 'image' || part.type === 'text') && (
           <InfoFields
             info={part.info ?? null}
-            errorsAt={errorsAt}
+            note={INFO_NOTE}
+            errorsAt={(key) => errorsAt(`info.${key}`)}
             onChange={(info) => set({ info })}
           />
         )}
@@ -303,47 +305,6 @@ function PartFields(props: PartProps) {
         </p>
       ))}
     </div>
-  );
-}
-
-/** 押すと出る説明（part-tap-info.md の R9） */
-function InfoFields({
-  info,
-  errorsAt,
-  onChange,
-}: {
-  info: { heading: string; text: string } | null;
-  errorsAt: (key: string) => string[];
-  onChange: (info: { heading: string; text: string } | undefined) => void;
-}) {
-  return (
-    <>
-      <CheckField
-        label="押すと説明を出す"
-        checked={info !== null}
-        onChange={(on) => onChange(on ? { heading: '見出し', text: '' } : undefined)}
-      />
-      {info !== null && (
-        <>
-          <TextField
-            label="説明の見出し（30 文字まで）"
-            value={info.heading}
-            errors={errorsAt('info.heading')}
-            onChange={(heading) => onChange({ ...info, heading })}
-          />
-          <TextField
-            label="説明の文（200 文字まで）"
-            value={info.text}
-            multiline
-            errors={errorsAt('info.text')}
-            onChange={(text) => onChange({ ...info, text })}
-          />
-          <p className={styles.note}>
-            物に「＋」の印が付き、押すと画面の下に説明が出ます。この画面では押しても開かないので、確定した後のプレビューで確かめてください
-          </p>
-        </>
-      )}
-    </>
   );
 }
 

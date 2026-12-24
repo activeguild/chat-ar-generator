@@ -63,6 +63,7 @@ const OBJECT_NAMES: Names = {
   motion: '動き',
   glow: '光り方',
   decoy: 'はずれ',
+  info: '説明',
 };
 
 const PART_NAMES: Names = {
