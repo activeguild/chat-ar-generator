@@ -23,9 +23,9 @@ import {
   restoreMessage,
 } from './edit';
 import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
-import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
+import { readFirst } from './readFirst';
 import { setConfig } from './setConfig';
 import { isStartMessage, missedStart, REFUSAL_MESSAGE, startTexts } from './start';
 import {
@@ -485,8 +485,9 @@ export async function runTurn(
           declined = true;
           continue;
         }
-        if (questionId === null && mustReadFirst(configBefore, record.config)) {
-          refuse(READ_FIRST);
+        const unread = questionId === null ? readFirst(configBefore, record.config) : null;
+        if (unread !== null) {
+          refuse(unread);
           continue;
         }
         const question: Question | null =
