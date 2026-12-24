@@ -176,6 +176,20 @@ export const TOUCH_AROUND = [
   }),
 );
 
+/**
+ * q を to へ割合 e だけ近づける。three の slerp と違い、近いほうの回り方を選び直さない（四元数の符号で決まる）。
+ * 動いている向きから毎フレーム混ぜると、選び直したときに反対側へ跳ねる
+ */
+function turnToward(q, to, e) {
+  const dot = q.dot(to);
+  const angle = Math.acos(Math.max(-1, dot));
+  // 近いほうの回り方なら slerp と同じ。ちょうど 1 周の差は sin が 0 になり、割れない
+  if (dot >= 0 || Math.sin(angle) < 1e-3) return q.slerp(to, e);
+  const a = Math.sin((1 - e) * angle) / Math.sin(angle);
+  const b = Math.sin(e * angle) / Math.sin(angle);
+  return q.set(q.x * a + to.x * b, q.y * a + to.y * b, q.z * a + to.z * b, q.w * a + to.w * b);
+}
+
 /** 部品の中身の写し。重ねた板の描く順や登場の透明度に左右されないよう、材質も写して元に戻す */
 function copyOf(mesh) {
   const copy = mesh.clone();
@@ -245,6 +259,15 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     return true;
   }
 
+  /** 回り方は、画像の上か手元から動き出すときに近いほうに決め、着くまで保つ */
+  function keepWay() {
+    const { from, turn, way, k } = held;
+    const { x, y, z, w } = from.turn;
+    if (from.turn.dot(held.resting ? turn : way) < 0) from.turn.set(-x, -y, -z, -w);
+    way.copy(from.turn);
+    held.resting = k === 0 || k === 1;
+  }
+
   /** 手元での大きさと位置。画面の縦横比や画角が変わったら決め直す */
   function readHand() {
     const e = camera.projectionMatrix.elements;
@@ -273,10 +296,11 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
   function pose() {
     const { copy, from, to, turn, outline } = held;
     readHand();
+    keepWay();
     const e = smooth(held.k);
     const scale = from.scale + (to.scale - from.scale) * e;
     copy.scale.setScalar(scale);
-    copy.quaternion.copy(from.turn).slerp(turn, e);
+    turnToward(copy.quaternion.copy(from.turn), turn, e);
     offset.copy(outline.center).multiplyScalar(scale).applyQuaternion(copy.quaternion);
     copy.position.copy(from.center).lerp(to.center, e).sub(offset);
   }
@@ -316,6 +340,8 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
         key: '',
         outline: outlineOf(T, copy),
         turn: new T.Quaternion(),
+        way: new T.Quaternion(), // 前のフレームの from.turn
+        resting: true, // 前のフレームで、画像の上か手元に着いていたか
         from: { center: new T.Vector3(), turn: new T.Quaternion(), scale: 1 },
         to: { center: new T.Vector3(), scale: 1 },
       };
