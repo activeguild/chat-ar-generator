@@ -156,7 +156,12 @@ export function ShareCard({ projectId, version, style }: Props) {
             disabled={downloading}
             onClick={() =>
               void download(`ar-${projectId}-card.zip`, (signal) =>
-                downloadZip(projectId, signal, { url: card.url, version, image: card.image }),
+                downloadZip(projectId, signal, {
+                  url: card.url,
+                  version,
+                  withPicture,
+                  image: card.image,
+                }),
               )
             }
           >

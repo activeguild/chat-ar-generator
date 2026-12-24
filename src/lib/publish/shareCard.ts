@@ -36,7 +36,8 @@ const SCENE_TITLE: TextBox = {
   centerY: SCENE_HEIGHT + SCENE_BAND_HEIGHT / 2,
   height: 135,
   max: 90,
-  min: 50,
+  // 絵文字は全角の文字より幅が広い。50 では 40 文字が 2 行に入らず、帯からはみ出す
+  min: 40,
 };
 const SCENE_CAPTION: TextBox = { ...COLUMN, centerY: 595, height: 50, max: 36, min: 30 };
 

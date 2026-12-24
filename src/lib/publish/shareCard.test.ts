@@ -87,6 +87,19 @@ describe('絵の入ったカード', () => {
     ]);
   });
 
+  it('全角より幅の広い文字（絵文字）が混ざった 40 文字でも、帯の中に収まる', () => {
+    const { g, texts } = stubCanvas();
+    g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * 1.25 });
+    const title = `⭐⭐⭐⭐${'宝'.repeat(36)}`;
+    createShareCard({ ...style, title }, scene);
+    const lines = texts().slice(0, -1);
+    expect(lines.map((c) => c.text).join('')).toBe(title);
+    for (const { font, y } of lines) {
+      expect(y - fontSize(font) / 2).toBeGreaterThan(400);
+      expect(y + fontSize(font) / 2).toBeLessThan(560);
+    }
+  });
+
   it.each([
     ['scene', { left: 0, right: 1200, top: 400, bottom: 560 }],
     ['target', { left: 552, right: 1200, top: 0, bottom: 500 }],

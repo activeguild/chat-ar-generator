@@ -94,15 +94,16 @@ export function parseRestoreRequest(value: unknown): { version: number } | null 
   return result.success ? result.data : null;
 }
 
-// 1200 × 630 の PNG は、文字と 2 色だけなので数十 KB。base64 は元の 4/3 の長さになる
+// 1200 × 630 の PNG は、絵の広さをとどめてあるので（shareCard.ts）、どんな絵でも 1.7 MB ほどまで。base64 は元の 4/3 の長さになる
 const MAX_CARD_IMAGE_BYTES = 2 * 1024 * 1024;
 const PNG_PREFIX = 'data:image/png;base64,';
 
 const ShareCardRequestSchema = z
   .object({
     url: z.string().max(2000),
-    // 画像を作ったときの書き出しの版。画像と AR ページのタイトル・色が食い違わないか確かめる
+    // 画像を作ったときの書き出しの版と、AR の絵を入れたか。画像と AR ページが食い違わないか確かめる
     version: z.number().int().min(1),
+    withPicture: z.boolean(),
     image: z
       .string()
       .max(PNG_PREFIX.length + Math.ceil(MAX_CARD_IMAGE_BYTES / 3) * 4)
@@ -110,10 +111,15 @@ const ShareCardRequestSchema = z
   })
   .strict();
 
-/** POST /api/projects/<ID>/download の本文（置く先の URL・書き出しの版・カードの PNG の data URL） */
+/** POST /api/projects/<ID>/download の本文（置く先の URL・書き出しの版・AR の絵を入れたか・カードの PNG の data URL） */
 export type ShareCardRequest = z.infer<typeof ShareCardRequestSchema>;
 
-export type ShareCardInput = { url: string; version: number; image: Buffer };
+export type ShareCardInput = {
+  url: string;
+  version: number;
+  withPicture: boolean;
+  image: Buffer;
+};
 
 export function parseShareCardRequest(value: unknown): ShareCardInput | null {
   const result = ShareCardRequestSchema.safeParse(value);
@@ -127,7 +133,8 @@ export function parseShareCardRequest(value: unknown): ShareCardInput | null {
     info?.type === 'png' &&
     info.width === CARD_WIDTH &&
     info.height === CARD_HEIGHT;
-  return fits ? { url: url.url, version: result.data.version, image } : null;
+  const { version, withPicture } = result.data;
+  return fits ? { url: url.url, version, withPicture, image } : null;
 }
 
 export type ErrorResponse = { error: string };

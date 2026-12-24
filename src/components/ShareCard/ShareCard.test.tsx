@@ -124,6 +124,7 @@ describe('ShareCard', () => {
     expect(downloadZip).toHaveBeenCalledWith('p1', expect.any(AbortSignal), {
       url: 'https://example.com/ar',
       version: 2,
+      withPicture: true,
       image: IMAGE,
     });
     expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
@@ -156,6 +157,8 @@ describe('ShareCard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '同じネットワークの中でしか開けない URL のようです。LINE や SNS が画像を読めないので、カードは出ません',
     );
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('画像を作れなければ案内を出し、原因をログに出す', async () => {
@@ -280,6 +283,12 @@ describe('ShareCard', () => {
     expect(sample()).toBeInTheDocument();
     expect(loadPicture).toHaveBeenCalledOnce();
     expect(images()).toHaveLength(1);
+    await user.click(save());
+    expect(downloadZip).toHaveBeenLastCalledWith(
+      'p1',
+      expect.any(AbortSignal),
+      expect.objectContaining({ withPicture: false }),
+    );
   });
 
   it('絵を読む間はボタンを押せず、その間に URL を変えたら、できた見本を出さない', async () => {
@@ -295,6 +304,33 @@ describe('ShareCard', () => {
     expect(sample()).toBeNull();
     await user.type(input, '{Enter}');
     expect(sample()).toBeInTheDocument();
+  });
+
+  it('絵を読む間にチェックを外したら、絵の入った見本を出さない', async () => {
+    stubCanvas(IMAGE);
+    const finish = hangPicture();
+    const { user, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    await finish();
+    expect(sample()).toBeNull();
+    expect(screen.getByRole('button', { name: 'カードを作る' })).toBeEnabled();
+  });
+
+  it('絵を読む間に URL を変えたら、読めなかった理由も出さない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail = () => {};
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = () => reject(new Error('404'));
+      }),
+    );
+    const { user, input } = await open();
+    await user.type(input, 'https://example.com/{Enter}');
+    await user.type(input, 'a');
+    await act(async () => fail());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'カードを作る' })).toBeEnabled();
   });
 
   it('絵を読む間に AR を作り直したら、できた見本を出さない', async () => {
