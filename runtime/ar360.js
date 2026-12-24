@@ -395,8 +395,13 @@ export function wayTo(view, area, { turn, rise, pitch, roll, shaky }) {
   const seenFrom = (diff) => isInside(viewFrom(diff, pitch + rise, target, roll), area);
   // 真下の近くなど、正面に向けても上下だけでは見えない物は、おおよそ正面にあれば上下を案内する
   const ahead = !seenFrom(0) && Math.abs(turn) <= Math.atan(area.width);
-  if (seenFrom(turn) || ahead) return `${move > 0 ? '上' : '下'}のほうにあります`;
-  if (shaky && Math.abs(pitch) > STEEP) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
+  const steep = shaky && Math.abs(pitch) > STEEP;
+  // 真下・真上を越えて寝かせていると、方角も上下も入れ替わる。起こして戻ってから案内する
+  const pastVertical = steep && Math.cos(roll) < 0;
+  if (!pastVertical && (seenFrom(turn) || ahead)) {
+    return `${move > 0 ? '上' : '下'}のほうにあります`;
+  }
+  if (steep) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
   return `${turn > 0 ? '右' : '左'}のほうにあります`;
 }

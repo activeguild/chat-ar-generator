@@ -198,6 +198,21 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     }
   });
 
+  // 真下を 15 度越えると、方角の差と横の傾きが 180 度になる
+  it.each([
+    [-75, '上のほうにあります'],
+    [75, '下のほうにあります'],
+  ])(
+    '真下・真上を越えて %i 度を見ているときは、深く向けて見る物でも、起こす向きを案内する',
+    (pitch, text) => {
+      const phone = { width: 0.27, above: 0.5, below: 0.06, raise: 12 * DEG };
+      const height = Math.sign(pitch) * 76;
+      const difference = { turn: Math.PI, rise: (height - pitch) * DEG, pitch: pitch * DEG };
+      const view = viewFrom(Math.PI, height * DEG, pitch * DEG, Math.PI);
+      expect(wayTo(view, phone, { ...difference, roll: Math.PI, shaky: true })).toBe(text);
+    },
+  );
+
   // 844×340 の横向きで、長い説明のカードが上の部品の近くまで届き、空いた所が狭い
   it('空いた所の狭い横長の画面を 30 度傾けて持っていても、案内のとおりに動けば見える', () => {
     const narrow = openArea(60 * DEG, 2.48, 0.2, 0.25);
