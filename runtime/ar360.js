@@ -364,8 +364,9 @@ export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise,
   }
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
   const move = rise - raise;
-  // 足元（頭の上）の物は、深く下（上）を向かないと見えないので、起こしてもらわない
-  const staysSteep = Math.sign(pitch) * (pitch + move) > STEEP;
+  // 体の前の足元（頭の上）の物は、深く下（上）を向かないと見えないので、起こしてもらわない
+  const ahead = Math.abs(turn) <= 45 * DEG;
+  const staysSteep = ahead && Math.sign(pitch) * (pitch + move) > STEEP;
   const up = steep && !staysSteep ? pitch < 0 : move > 0;
   return `${up ? '上' : '下'}のほうにあります`;
 }
