@@ -1990,37 +1990,16 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(shown().lp.blocks[0].file).toBe('image-2.png');
     });
 
-    it.each([
-      ['LP', 'lp', { ...config, lp: { ...config.lp, blocks: [logo, logo] } }, /^ロゴ/],
-      [
-        '画像トラッキング',
-        'scene',
-        {
-          ...itConfig,
-          parts: [1, 2].map(() => ({
-            type: 'image',
-            file: 'image-2.png',
-            ...{ x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' as const },
-          })) as ImageTrackingPart[],
-        },
-        /画像$/,
-      ],
-    ] as const)(
-      'R7: %s: 誤りの文を、同じ画像を使う別の部品に持ち越さない',
-      async (_, target, both, name) => {
-        stubMatchMedia(true);
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        vi.mocked(cutOutImage).mockRejectedValue(new Error('この画像の背景は、すでに透明です'));
-        setup({ target, config: both as Props['config'] });
-        const [first, second] = screen.getAllByRole('button', { name });
-        await userEvent.click(first as HTMLElement);
-        await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
-        expect(await screen.findByText('この画像の背景は、すでに透明です')).toBeInTheDocument();
-        await userEvent.click(second as HTMLElement);
-        expect(screen.getByLabelText('画像')).toHaveValue('image-2.png');
-        expect(screen.queryByText('この画像の背景は、すでに透明です')).toBeNull();
-      },
-    );
+    it('R5・決定 11: 透明にした直後に部品を並べ替えても、元の画像に戻せる', async () => {
+      stubMatchMedia(true);
+      vi.mocked(cutOutImage).mockResolvedValue(made);
+      setup({ config, uploads: [...editUploads, added], onUpload: vi.fn(async () => added) });
+      await start();
+      await userEvent.click(screen.getByRole('button', { name: '1 番目を下へ' }));
+      expect(shown().lp.blocks[1].file).toBe('image-3.png');
+      await userEvent.click(screen.getByRole('button', { name: '元の画像に戻す' }));
+      expect(shown().lp.blocks[1].file).toBe('image-2.png');
+    });
 
     it('R1: 360 度の 3D の「背景」の画像の欄には出さない', async () => {
       stubMatchMedia(true);

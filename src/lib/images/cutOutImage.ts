@@ -32,7 +32,11 @@ async function make(src: string, all: boolean): Promise<Blob | Exclude<CutOutRes
   if (context === null) throw new Error('canvas の 2D を使えません');
   context.drawImage(image, 0, 0);
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  const result = cutOut(pixels.data, canvas.width, canvas.height, all);
+  const result = cutOut(pixels.data, canvas.width, canvas.height, {
+    all,
+    // サーバーは中身で見分けた種類の拡張子を付ける
+    jpeg: src.endsWith('.jpg'),
+  });
   if (result !== 'done') return result;
   context.putImageData(pixels, 0, 0);
   return encode(canvas, 'image/png');

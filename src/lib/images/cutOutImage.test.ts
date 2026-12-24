@@ -82,4 +82,19 @@ describe('cutOutImage（image-cutout.md）', () => {
     expect(log).toHaveBeenCalledTimes(3);
     expect(log).toHaveBeenLastCalledWith(broken);
   });
+
+  it('決定 8: JPEG のときだけ、記録で生じた点を消す', async () => {
+    // 7×7 の左上寄りに絵、右下に背景に近い点
+    const spot = Array(49).fill(W);
+    spot[8] = 0;
+    spot[40] = 215;
+    const left = async (src: string) => {
+      gray = spot;
+      vi.mocked(loadPicture).mockResolvedValue({ naturalWidth: 7, naturalHeight: 7 } as never);
+      await cutOutImage(src, false);
+      return putImageData.mock.lastCall?.[0].data[40 * 4 + 3];
+    };
+    expect(await left('/ar/p1/image-1.jpg')).toBe(0);
+    expect(await left('/ar/p1/image-1.png')).toBe(W);
+  });
 });

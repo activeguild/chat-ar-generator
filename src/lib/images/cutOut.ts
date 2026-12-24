@@ -4,11 +4,11 @@ const NEAR = 24;
 const BIN = 16;
 /** これより薄い画素は、元から透明とみなす */
 const CLEAR = 16;
-/** 絵から離れて浮いた、背景に近い色の点をごみとみなす、背景との差と画素の数（決定 8） */
+/** JPEG で、絵から離れて浮いた点をごみとみなす、背景との差と画素の数（決定 8） */
 const DUST = { near: NEAR * 2, pixels: 8 };
-/** 混ざった色とみなす、計算した色との差。JPEG は色を粗く記録するので、縁では色がずれる */
+/** JPEG で、混ざった色とみなす、計算した色との差（先に狭い方で探す）。JPEG は色を粗く記録するので、縁で色がずれる */
 const BLEND = [NEAR, 40];
-/** 絵の色が背景ににじんだ所とみなす、絵の色の割合・絵からの画素数・計算した色との差（決定 6） */
+/** JPEG で、絵の色が背景ににじんだ所とみなす、絵の色の割合・絵からの画素数・計算した色との差（決定 6） */
 const BLEED = { share: 0.25, reach: 3, tolerance: 18 };
 /** 同じ色が続く面とみなす差 */
 const FLAT = 4;
@@ -24,13 +24,14 @@ export type CutOutResult = 'done' | 'clear' | 'mixed' | 'empty';
 
 /**
  * 背景の色を透明にする（docs/specs/image-cutout.md）。data を書きかえる。
- * all が false なら、画像の縁につながっている所だけを透明にする
+ * all が false なら、画像の縁につながっている所だけを透明にする。jpeg なら、JPEG の記録で生じた、絵のまわりの
+ * にじみと点も透明にする（ノイズの無い PNG では、薄い色もすべて絵として残す）
  */
 export function cutOut(
   data: Uint8ClampedArray,
   width: number,
   height: number,
-  all: boolean,
+  { all, jpeg }: { all: boolean; jpeg: boolean },
 ): CutOutResult {
   const border = borderPixels(width, height);
   const solid = border.filter((p) => alphaAt(data, p) >= CLEAR);
@@ -43,11 +44,13 @@ export function cutOut(
   const depth = all
     ? everyBack(width * height, isBack)
     : connectedBack(border, width, height, isBack);
-  sweepDust(data, depth, width, height, back);
-  if (depth.every((d) => d === GONE)) return 'empty';
   markEdges(depth, width, height);
-  sweepBleed(data, depth, width, height, back);
-  softenEdges(data, depth, width, height, back);
+  if (jpeg) {
+    sweepBleed(data, depth, width, height, back);
+    sweepDust(data, depth, width, height, back);
+  }
+  if (depth.every((d) => d === GONE)) return 'empty';
+  softenEdges(data, depth, width, height, back, jpeg ? BLEND : [NEAR]);
   for (let p = 0; p < depth.length; p++) if (depth[p] === GONE) data[p * 4 + 3] = 0;
   return 'done';
 }
@@ -140,7 +143,7 @@ function around(
   }
 }
 
-/** JPEG のノイズで背景の中に残った点を、透明にする所に加える */
+/** 背景の中に残った点を、透明にする所に加える */
 function sweepDust(
   data: Uint8ClampedArray,
   depth: Uint8Array,
@@ -166,43 +169,23 @@ function sweepDust(
   }
 }
 
-/** 残す所のうち、透明にする所に接するものを EDGE にする */
+/** 残す所のうち、透明にする所に上下左右で接するものを EDGE にする */
 function markEdges(depth: Uint8Array, width: number, height: number): void {
   for (let p = 0; p < depth.length; p++) {
-    if (depth[p] === GONE) exposeAround(depth, p, width, height);
+    if (depth[p] === GONE) exposeBeside(depth, p, width, height);
   }
 }
 
-function exposeAround(depth: Uint8Array, p: number, width: number, height: number): void {
+/** p の上下左右を EDGE にする。角だけで接する画素は、2 画素のふちの内側のことがあるので入れない */
+function exposeBeside(depth: Uint8Array, p: number, width: number, height: number): void {
   around(p, 1, width, height, (q) => {
-    if (depth[q] === INNER) depth[q] = EDGE;
+    if (depth[q] === INNER && isBeside(p, q, width)) depth[q] = EDGE;
   });
 }
 
-/**
- * p が、透明にする所の反対側のとなりと同じ色か。混ざった縁なら内側ほど絵の色に近づくので、
- * 同じ色が続いていれば、淡い色の絵やふちそのもの
- */
-function isFlat(
-  data: Uint8ClampedArray,
-  depth: Uint8Array,
-  p: number,
-  width: number,
-  height: number,
-): boolean {
-  const color = colorAt(data, p);
-  let same = false;
-  let other = false;
-  around(p, 1, width, height, (q) => {
-    const x = 2 * (p % width) - (q % width);
-    const across = 2 * p - q;
-    if (depth[q] !== GONE || x < 0 || x >= width) return;
-    if (!depth[across]) return;
-    if (distance(data, across, color) <= FLAT) same = true;
-    else other = true;
-  });
-  return same && !other;
-}
+/** となり（角を含む）の p と q が、上下左右で接するか */
+const isBeside = (p: number, q: number, width: number) =>
+  Math.abs(q - p) === 1 || Math.abs(q - p) === width;
 
 /** 縁から順に、絵の色が背景に薄くにじんだだけの画素を、透明にする所に加える */
 function sweepBleed(
@@ -214,9 +197,8 @@ function sweepBleed(
 ): void {
   const isBleed = (p: number) => {
     let far = distance(data, p, back);
-    // 縁から始めて、にじみを消した所につながる背景の色も消す。囲まれた所（R3）には届かない
-    if (far <= NEAR) return touchesGone(depth, p, width, height);
-    if (far > DUST.near || isFlat(data, depth, p, width, height)) return false;
+    // 背景と同じ色なのに残っているのは、囲まれた所（R3）
+    if (far <= NEAR || far > DUST.near) return false;
     const color = colorAt(data, p);
     let share = 1;
     around(p, BLEED.reach, width, height, (q) => {
@@ -233,18 +215,28 @@ function sweepBleed(
     const bleeds: number[] = [];
     for (let p = 0; p < depth.length; p++) if (depth[p] === EDGE && isBleed(p)) bleeds.push(p);
     for (const p of bleeds) depth[p] = GONE;
-    for (const p of bleeds) exposeAround(depth, p, width, height);
+    for (const p of bleeds) exposeBeside(depth, p, width, height);
   }
 }
 
-/** 透明にする所と上下左右で接するか（connectedBack と同じく、角だけの接点は数えない） */
-function touchesGone(depth: Uint8Array, p: number, width: number, height: number): boolean {
-  let touches = false;
+/**
+ * p が、上下左右の透明にする所の、反対側のとなりと同じ色か。混ざった縁なら内側ほど絵の色に近づくので、
+ * 同じ色が続いていれば、平らなふちや絵そのもの
+ */
+function isFlat(
+  data: Uint8ClampedArray,
+  depth: Uint8Array,
+  p: number,
+  width: number,
+  height: number,
+): boolean {
+  const color = colorAt(data, p);
+  const inside: number[] = [];
   around(p, 1, width, height, (q) => {
-    const side = Math.abs(q - p);
-    if (depth[q] === GONE && (side === 1 || side === width)) touches = true;
+    const across = 2 * p - q;
+    if (isBeside(p, q, width) && depth[q] === GONE && depth[across]) inside.push(across);
   });
-  return touches;
+  return inside.length > 0 && inside.every((q) => distance(data, q, color) <= FLAT);
 }
 
 /** 縁の画素を、背景ととなりの絵の色が混ざった色とみなせるときに、混ざった割合だけ透かして絵の色に戻す（決定 6） */
@@ -254,6 +246,7 @@ function softenEdges(
   width: number,
   height: number,
   back: Rgb,
+  tolerances: number[],
 ): void {
   // となりの画素を見て決めるので、全部を決め終わってから書きかえる
   const changes: { p: number; color: Rgb; alpha: number }[] = [];
@@ -271,9 +264,11 @@ function softenEdges(
     });
     others.sort((a, b) => b.far - a.far);
     const mixed = colorAt(data, p);
-    const blend = BLEND.flatMap((tolerance) =>
-      others.map(({ color }) => ({ color, share: mixShare(mixed, color, back, tolerance) })),
-    ).find(({ share }) => share !== null);
+    const blend = tolerances
+      .flatMap((tolerance) =>
+        others.map(({ color }) => ({ color, share: mixShare(mixed, color, back, tolerance) })),
+      )
+      .find(({ share }) => share !== null);
     if (blend === undefined) continue;
     changes.push({ p, color: blend.color, alpha: alphaAt(data, p) * (blend.share as number) });
   }
