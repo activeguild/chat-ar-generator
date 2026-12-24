@@ -27,6 +27,8 @@ import {
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
+import { focusSelectedRow } from '../EditorRow/focusSelectedRow';
+import { FoldProvider } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
 import { LpInspector } from '../LpInspector/LpInspector';
@@ -183,6 +185,9 @@ export function EditorOverlay({
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
     pageBefore.current = middlePage(columns.current);
+    const focused = list.current?.querySelector<HTMLElement>(
+      '[data-action]:focus, [aria-pressed="true"]:focus',
+    );
     flushSync(() =>
       dispatch(
         type === 'undo' || type === 'redo'
@@ -190,6 +195,12 @@ export function EditorOverlay({
           : { type: 'edit', edit: (present) => editSelection(type, present) },
       ),
     );
+    // 選ぶ行が替わると、行の中のボタンや行そのものが消える。フォーカスを画面の先頭やほかの物に残さず、選んだ行に移す
+    if (!focused) return;
+    // ここで移したフォーカスは、一覧を触ったことに数えない（キャンバスを触った後の Backspace で部品を消さないため）
+    const last = touched.current;
+    focusSelectedRow(list.current as HTMLElement, focused.dataset.action ?? '');
+    touched.current = last;
   };
   // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
   const stepInOrder = (type: Parameters<typeof step>[0], inFrame: boolean) => {
@@ -315,197 +326,217 @@ export function EditorOverlay({
   };
 
   return (
-    <div
-      ref={overlay}
-      className={styles.overlay}
-      hidden={hidden}
-      role="dialog"
-      aria-label={TITLES[target]}
-      tabIndex={-1}
-    >
-      <header className={styles.header}>
-        <h2 className={styles.title}>{TITLES[target]}</h2>
-        <div className={styles.actions}>
-          {wide && (
-            <>
-              {problems.length > 0 && (
-                <Button
-                  variant="outline"
-                  className={styles.openProblem}
-                  disabled={!editable}
-                  onClick={() => openProblem(nextProblem(problems, current))}
-                >
-                  直す所を開く（{problems.length}）
-                </Button>
-              )}
-              <IconButton
-                icon={Undo2}
-                label="元に戻す"
-                title="元に戻す（Ctrl+Z / ⌘Z）"
-                disabled={!editable || !canUndo(history)}
-                onClick={() => step('undo')}
-              />
-              <IconButton
-                icon={Redo2}
-                label="やり直す"
-                title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
-                disabled={!editable || !canRedo(history)}
-                onClick={() => step('redo')}
-              />
-            </>
-          )}
-          <IconButton icon={X} label="閉じる" disabled={uploading} onClick={close} />
-          {wide && (
-            <Button
-              disabled={uploading || !changed || errors.length > 0}
-              onClick={() => onConfirm(draft)}
-            >
-              <Check size={16} aria-hidden="true" />
-              確定
+    <FoldProvider>
+      <div
+        ref={overlay}
+        className={styles.overlay}
+        hidden={hidden}
+        role="dialog"
+        aria-label={TITLES[target]}
+        tabIndex={-1}
+      >
+        <header className={styles.header}>
+          <IconButton
+            icon={X}
+            label="閉じる"
+            variant="ghost"
+            className={styles.tool}
+            disabled={uploading}
+            onClick={close}
+          />
+          <h2 className={styles.title}>{TITLES[target]}</h2>
+          <div className={styles.actions}>
+            {wide && (
+              <>
+                {problems.length > 0 && (
+                  <Button
+                    variant="outline"
+                    className={styles.openProblem}
+                    disabled={!editable}
+                    onClick={() => openProblem(nextProblem(problems, current))}
+                  >
+                    直す所を開く（{problems.length}）
+                  </Button>
+                )}
+                <div className={styles.history}>
+                  <IconButton
+                    icon={Undo2}
+                    label="元に戻す"
+                    title="元に戻す（Ctrl+Z / ⌘Z）"
+                    variant="ghost"
+                    className={styles.tool}
+                    disabled={!editable || !canUndo(history)}
+                    onClick={() => step('undo')}
+                  />
+                  <IconButton
+                    icon={Redo2}
+                    label="やり直す"
+                    title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
+                    variant="ghost"
+                    className={styles.tool}
+                    disabled={!editable || !canRedo(history)}
+                    onClick={() => step('redo')}
+                  />
+                </div>
+              </>
+            )}
+            {wide && (
+              <Button
+                className={styles.confirmButton}
+                disabled={uploading || !changed || errors.length > 0}
+                onClick={() => onConfirm(draft)}
+              >
+                <Check size={18} aria-hidden="true" />
+                確定
+              </Button>
+            )}
+          </div>
+        </header>
+        {asking && (
+          <div
+            className={styles.confirm}
+            role="alertdialog"
+            aria-label="編集した内容を捨てますか？"
+          >
+            <p className={styles.confirmText}>編集した内容を捨てますか？</p>
+            <Button onClick={onClose}>捨てる</Button>
+            <Button variant="soft" onClick={() => setAsking(false)}>
+              編集を続ける
             </Button>
-          )}
-        </div>
-      </header>
-      {asking && (
-        <div className={styles.confirm} role="alertdialog" aria-label="編集した内容を捨てますか？">
-          <p className={styles.confirmText}>編集した内容を捨てますか？</p>
-          <Button onClick={onClose}>捨てる</Button>
-          <Button variant="secondary" onClick={() => setAsking(false)}>
-            編集を続ける
-          </Button>
-        </div>
-      )}
-      {error !== null && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
-      {wide ? (
-        <div className={styles.body}>
-          {uploading && (
-            <p className={styles.uploading} role="status">
-              {waitingFor}
-            </p>
-          )}
-          <div ref={columns} className={styles.columns} inert={uploading}>
-            <div ref={list} className={styles.side}>
+          </div>
+        )}
+        {error !== null && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+        {wide ? (
+          <div className={styles.body}>
+            {uploading && (
+              <p className={styles.uploading} role="status">
+                {waitingFor}
+              </p>
+            )}
+            <div ref={columns} className={styles.columns} inert={uploading}>
+              <div ref={list} className={styles.side}>
+                {sceneIt !== null ? (
+                  <PartsHierarchy
+                    config={sceneIt}
+                    uploads={uploads}
+                    media={media}
+                    selection={part}
+                    onSelect={setPart}
+                    onChange={change}
+                  />
+                ) : scene360 === null ? (
+                  <LpLayers
+                    config={draft}
+                    uploads={uploads}
+                    errors={errors}
+                    selected={block}
+                    onSelect={setBlock}
+                    onChange={change}
+                    onUpload={upload}
+                  />
+                ) : (
+                  <SceneHierarchy
+                    config={scene360.draft}
+                    selection={scene}
+                    onSelect={setScene}
+                    onChange={change}
+                  />
+                )}
+              </div>
               {sceneIt !== null ? (
-                <PartsHierarchy
+                <PartsView
+                  projectId={projectId}
                   config={sceneIt}
-                  uploads={uploads}
-                  media={media}
+                  revision={revision}
                   selection={part}
                   onSelect={setPart}
                   onChange={change}
                 />
               ) : scene360 === null ? (
-                <LpLayers
+                <LpCanvas
+                  projectId={projectId}
                   config={draft}
-                  uploads={uploads}
-                  errors={errors}
+                  revision={revision}
                   selected={block}
                   onSelect={setBlock}
                   onChange={change}
-                  onUpload={upload}
                 />
               ) : (
-                <SceneHierarchy
+                <SceneView
+                  projectId={projectId}
                   config={scene360.draft}
+                  revision={revision}
                   selection={scene}
                   onSelect={setScene}
                   onChange={change}
                 />
               )}
-            </div>
-            {sceneIt !== null ? (
-              <PartsView
-                projectId={projectId}
-                config={sceneIt}
-                revision={revision}
-                selection={part}
-                onSelect={setPart}
-                onChange={change}
-              />
-            ) : scene360 === null ? (
-              <LpCanvas
-                projectId={projectId}
-                config={draft}
-                revision={revision}
-                selected={block}
-                onSelect={setBlock}
-                onChange={change}
-              />
-            ) : (
-              <SceneView
-                projectId={projectId}
-                config={scene360.draft}
-                revision={revision}
-                selection={scene}
-                onSelect={setScene}
-                onChange={change}
-              />
-            )}
-            <div ref={settings} className={styles.side}>
-              {sceneIt !== null ? (
-                <PartsInspector
-                  config={sceneIt}
-                  uploads={uploads}
-                  media={media}
-                  errors={errors}
-                  selection={part}
-                  onChange={change}
-                  onUpload={upload}
-                  onUploadMedia={uploadMedia}
-                />
-              ) : scene360 === null ? (
-                <LpInspector
-                  config={draft}
-                  uploads={uploads}
-                  errors={errors}
-                  selected={block}
-                  onChange={change}
-                  onUpload={upload}
-                />
-              ) : (
-                <SceneInspector
-                  config={scene360.draft}
-                  uploads={uploads}
-                  errors={errors}
-                  originalBackground={scene360.original.background}
-                  selection={scene}
-                  onChange={change}
-                  onUpload={upload}
-                />
-              )}
-              {problems.length > 0 && (
-                <div ref={problemList} className={styles.errors} tabIndex={-1}>
-                  <p className={styles.errorsTitle}>確定する前に直してください</p>
-                  <ul className={styles.errorList}>
-                    {problems.map(({ name, reasons, selection }) => (
-                      <li key={`${name}: ${reasons[0]}`}>
-                        {selection !== null && (
-                          <button
-                            type="button"
-                            className={styles.errorPlace}
-                            // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
-                            aria-label={`${name} を開く`}
-                            onClick={() => openProblem(selection)}
-                          >
-                            {name}
-                          </button>
-                        )}
-                        {reasons.join(' / ')}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <div ref={settings} className={styles.side}>
+                {sceneIt !== null ? (
+                  <PartsInspector
+                    config={sceneIt}
+                    uploads={uploads}
+                    media={media}
+                    errors={errors}
+                    selection={part}
+                    onChange={change}
+                    onUpload={upload}
+                    onUploadMedia={uploadMedia}
+                  />
+                ) : scene360 === null ? (
+                  <LpInspector
+                    config={draft}
+                    uploads={uploads}
+                    errors={errors}
+                    selected={block}
+                    onChange={change}
+                    onUpload={upload}
+                  />
+                ) : (
+                  <SceneInspector
+                    config={scene360.draft}
+                    uploads={uploads}
+                    errors={errors}
+                    originalBackground={scene360.original.background}
+                    selection={scene}
+                    onChange={change}
+                    onUpload={upload}
+                  />
+                )}
+                {problems.length > 0 && (
+                  <div ref={problemList} className={styles.errors} tabIndex={-1}>
+                    <p className={styles.errorsTitle}>確定する前に直してください</p>
+                    <ul className={styles.errorList}>
+                      {problems.map(({ name, reasons, selection }) => (
+                        <li key={`${name}: ${reasons[0]}`}>
+                          {selection !== null && (
+                            <button
+                              type="button"
+                              className={styles.errorPlace}
+                              // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
+                              aria-label={`${name} を開く`}
+                              onClick={() => openProblem(selection)}
+                            >
+                              {name}
+                            </button>
+                          )}
+                          {reasons.join(' / ')}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      ) : (
-        <p className={styles.narrow}>{NARROW_MESSAGE}</p>
-      )}
-    </div>
+        ) : (
+          <p className={styles.narrow}>{NARROW_MESSAGE}</p>
+        )}
+      </div>
+    </FoldProvider>
   );
 }

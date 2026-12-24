@@ -58,7 +58,9 @@ const withBlocks = (blocks: LpBlock[]): ArConfig => ({
 });
 const blockList = () =>
   within(
-    within(screen.getByRole('navigation', { name: '部品の一覧' })).getByRole('list'),
+    within(screen.getByRole('navigation', { name: '部品の一覧' })).getAllByRole(
+      'list',
+    )[1] as HTMLElement,
   ).getAllByRole('listitem');
 
 describe('LpInspector', () => {

@@ -19,6 +19,20 @@ const fileOf = (size: number, type: string, name: string) => {
 };
 
 describe('MediaPicker', () => {
+  it('選択欄に下向きの印を出す（editor-look.md の R2）', () => {
+    render(
+      <MediaPicker
+        label="欄"
+        kind="video"
+        media={[]}
+        value={undefined}
+        onChange={vi.fn()}
+        onUpload={vi.fn()}
+      />,
+    );
+    expect(iconOf(screen.getByLabelText('欄').parentElement as HTMLElement)).toBe('chevron-down');
+  });
+
   it('アップロード済みのうち、同じ種類だけを長さつきで選べる', async () => {
     const onChange = vi.fn();
     render(

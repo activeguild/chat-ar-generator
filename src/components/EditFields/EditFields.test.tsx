@@ -12,6 +12,14 @@ import {
 } from './EditFields';
 
 describe('TextField', () => {
+  it('チェックの誤りは、その欄の説明に出す', () => {
+    const { rerender } = render(<CheckField label="出す" checked onChange={() => {}} />);
+    expect(screen.getByLabelText('出す')).toHaveAttribute('aria-invalid', 'false');
+    rerender(<CheckField label="出す" checked errors={['書けません']} onChange={() => {}} />);
+    expect(screen.getByLabelText('出す')).toBeInvalid();
+    expect(screen.getByLabelText('出す')).toHaveAccessibleDescription('書けません');
+  });
+
   it('ラベルで引けて、書くたびに値を渡す。誤りは欄の下に出し、欄を誤りとして示す', async () => {
     const onChange = vi.fn();
     const { rerender } = render(<TextField label="文言" value="あ" onChange={onChange} />);

@@ -315,7 +315,7 @@ function ReadableHint({ problem, text, ground, stop = '', onFix }: HintProps) {
         </p>
       )}
       {fix && (
-        <Button variant="secondary" onClick={() => onFix(fix.color)}>
+        <Button variant="soft" onClick={() => onFix(fix.color)}>
           {text}を{fix.name}にする
         </Button>
       )}
@@ -515,6 +515,7 @@ function FaqFields({
             onChange={(value) => set(i, { answer: value })}
           />
           <IconButton
+            variant="ghost"
             icon={Trash2}
             label={`${i + 1} つ目の質問を消す`}
             disabled={questions.length <= 1}
@@ -523,7 +524,7 @@ function FaqFields({
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={questions.length >= MAX_FAQ}
         onClick={() =>
           onChange({ ...block, questions: [...questions, { question: '質問', answer: '答え' }] })
@@ -569,6 +570,7 @@ function OverviewFields({
             onChange={(text) => set(i, { value: text })}
           />
           <IconButton
+            variant="ghost"
             icon={Trash2}
             label={`${i + 1} つ目の行を消す`}
             disabled={rows.length <= 1}
@@ -577,7 +579,7 @@ function OverviewFields({
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={rows.length >= MAX_OVERVIEW}
         onClick={() => onChange({ ...block, rows: [...rows, { label: '項目', value: '内容' }] })}
       >
@@ -621,6 +623,7 @@ function StepsFields({
             onChange={(text) => set(i, { detail: text })}
           />
           <IconButton
+            variant="ghost"
             icon={Trash2}
             label={`${i + 1} つ目の手順を消す`}
             disabled={steps.length <= MIN_STEPS}
@@ -629,7 +632,7 @@ function StepsFields({
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={steps.length >= MAX_STEPS}
         onClick={() => onChange({ ...block, steps: [...steps, { title: '手順', detail: '' }] })}
       >
@@ -686,18 +689,21 @@ function PhotosFields({
           />
           <div className={styles.photoActions}>
             <IconButton
+              variant="ghost"
               icon={ArrowUp}
               label={`${i + 1} 枚目の写真を前へ`}
               disabled={i === 0}
               onClick={() => move(i, i - 1)}
             />
             <IconButton
+              variant="ghost"
               icon={ArrowDown}
               label={`${i + 1} 枚目の写真を後ろへ`}
               disabled={i === photos.length - 1}
               onClick={() => move(i, i + 1)}
             />
             <IconButton
+              variant="ghost"
               icon={Trash2}
               label={`${i + 1} 枚目の写真を消す`}
               disabled={photos.length <= MIN_PHOTOS}
@@ -707,7 +713,7 @@ function PhotosFields({
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={photos.length >= MAX_PHOTOS || latest === undefined}
         onClick={() =>
           onChange({ ...block, photos: [...photos, { file: latest as string, caption: '' }] })
