@@ -601,7 +601,12 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     expect(tap({ type: 'hearts', colors: [] })).toEqual([
       'features.tap.colors: 1 個以上にしてください',
     ]);
-    expect(tap({ type: 'petals', colors: ['#FF9EBB'] })).toHaveLength(1);
+    expect(tap({ type: 'hearts', colors: ['#FF5C8A', '#FF9EBB', '#FFFFFF', '#FF0000'] })).toEqual([
+      'features.tap.colors: 3 個以下にしてください',
+    ]);
+    expect(tap({ type: 'petals', colors: ['#FF9EBB'] })).toEqual([
+      expect.stringMatching(/^features\.tap\.type: /),
+    ]);
     expect(tap({ type: 'confetti', colors: [] })).toEqual([
       'features.tap.colors: 1 個以上にしてください',
     ]);
