@@ -13,14 +13,7 @@ export function NextRequests({ requests, onPick }: Props) {
   const [turns, setTurns] = useState(0);
   const start = (turns % Math.ceil(requests.length / PER_PAGE)) * PER_PAGE;
   return (
-    <section className={styles.requests} aria-label="次に頼めること">
-      <div className={styles.head}>
-        <h2 className={styles.heading}>次に頼めること</h2>
-        {requests.length > PER_PAGE && (
-          <IconButton icon={RefreshCw} label="ほかの案" onClick={() => setTurns(turns + 1)} />
-        )}
-      </div>
-      <p className={styles.lead}>押すと、メッセージの欄に文が入ります。直してから送れます。</p>
+    <section aria-label="次に頼めること">
       <ul className={styles.list}>
         {requests.slice(start, start + PER_PAGE).map(({ label, text }) => (
           <li key={label}>
@@ -29,6 +22,16 @@ export function NextRequests({ requests, onPick }: Props) {
             </button>
           </li>
         ))}
+        {requests.length > PER_PAGE && (
+          <li>
+            <IconButton
+              icon={RefreshCw}
+              label="ほかの案"
+              variant="ghost"
+              onClick={() => setTurns(turns + 1)}
+            />
+          </li>
+        )}
       </ul>
     </section>
   );

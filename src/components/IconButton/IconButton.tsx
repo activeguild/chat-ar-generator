@@ -6,8 +6,8 @@ type Props = Omit<ComponentProps<'button'>, 'children' | 'aria-label'> & {
   icon: LucideIcon;
   /** 操作の名前。読み上げと、重ねたときの吹き出しに出す（吹き出しだけ変えるときは title を渡す） */
   label: string;
-  /** plain は白い地に枠線、primary は塗り */
-  variant?: 'plain' | 'primary';
+  /** plain は白い地に枠線、primary は塗り、ghost は枠も地も無い（白い面の見出しの行など） */
+  variant?: 'plain' | 'primary' | 'ghost';
 };
 
 /** 形で伝わる操作の、アイコンだけのボタン（docs/specs/icon-buttons.md） */

@@ -1,34 +1,10 @@
 @use "../../styles/variables" as *;
 
-.requests {
-  display: flex;
-  flex-direction: column;
-  gap: rem($spacing-xs);
-}
-
-.head {
-  display: flex;
-  gap: rem($spacing-sm);
-  align-items: center;
-  justify-content: space-between;
-}
-
-.heading {
-  margin: 0;
-  font-size: rem($font-size-sm);
-  font-weight: $font-weight-bold;
-}
-
-.lead {
-  margin: 0;
-  color: $color-gray-600;
-  font-size: rem($font-size-sm);
-}
-
 .list {
   display: flex;
   flex-wrap: wrap;
   gap: rem($spacing-sm);
+  align-items: center;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -39,9 +15,10 @@
   font-family: inherit;
   font-size: rem($font-size-sm);
   cursor: pointer;
-  padding: rem($spacing-xs) rem($spacing-sm);
+  min-height: rem($size-icon-button);
+  padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
+  border-radius: rem($radius-pill);
   background: $color-white;
   text-align: left;
 }
