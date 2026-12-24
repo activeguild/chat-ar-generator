@@ -373,6 +373,31 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain('ケーキに文字は書けないので、名前や年数は文字の部品で添える');
   });
 
+  it('360 度・画像トラッキングの進め方に、雪だるまの使いどころと見え方の注意を含む（snowman-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に snowman（帽子とマフラーの付いた雪だるま）がある');
+    expect(ar360).toContain('クリスマスを過ぎた 1〜2 月にも使える');
+    for (const guide of [ar360, imageTracking]) {
+      expect(guide).toContain('color は帽子とマフラーの色で、雪はいつも白い');
+      expect(guide).toContain('赤（#D7263D）・紺（#1F3A6B）・緑（#17723A）が合う');
+      expect(guide).toContain('新しく置く雪だるまは spin を false にする');
+      expect(guide).toContain(
+        '帽子の帯とマフラーのしまの色は白か紺に自動で決まり、顔・腕の色も選べない',
+      );
+      expect(guide).toContain('溶ける・手を振るなどの動きは無い');
+    }
+    expect(ar360).toContain(
+      '新しく置く雪だるまには rotation を書かない（x・z を変えると傾く）。すでに rotation のある雪だるまは、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain(
+      '3D の形の snowman（雪だるま）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、顔は画像の下の辺の側を向く',
+    );
+    expect(ar360).toContain('顔は体験する人の方を向くが、自転すると後ろを向く間がある');
+    expect(imageTracking).toContain('正面から見る画像では帽子の上しか見えない');
+  });
+
   it('360 度・画像トラッキングの進め方に、宝箱の使いどころと見え方の注意を含む（treasure-chest-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -724,7 +749,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },

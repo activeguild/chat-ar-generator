@@ -21,6 +21,7 @@ import {
   darumaGeometry,
   flatGeometry,
   giftGeometry,
+  snowmanGeometry,
   treasureChestGeometry,
 } from './shapes.js';
 import { cameraTrouble, showTrouble } from './start-trouble.js';
@@ -58,6 +59,7 @@ const GEOMETRIES = {
   daruma: (T) => darumaGeometry(T, 1, -0.25),
   cake: (T) => cakeGeometry(T, 1, -0.25),
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),
+  snowman: (T) => snowmanGeometry(T, 1, -0.25),
 };
 
 const LINE_SECONDS = 3;
