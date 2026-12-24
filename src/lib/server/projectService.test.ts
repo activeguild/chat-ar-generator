@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { mp3File, mp4File, pngImage } from '../../../test/mediaFiles';
+import { interlacedPng } from '../../../test/pngFile';
 import { jpeg } from '../../../test/projectServiceFixture';
 import type { Ar360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
@@ -1714,6 +1715,15 @@ describe('projectService（画像トラッキング）', () => {
       // 頭だけ PNG で、中身が壊れている
       expect(await service.upload(id, png(600, 800), 'toolu_card')).toEqual(
         reject(SERVICE_MESSAGES.badImage),
+      );
+      // 小さなファイルが 20 MB に膨らむ
+      const bomb = interlacedPng(600, 800, Buffer.alloc(20_000_000));
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(await service.upload(id, bomb, 'toolu_card')).toEqual(
+        reject(SERVICE_MESSAGES.badImage),
+      );
+      expect(log).toHaveBeenLastCalledWith(
+        expect.objectContaining({ code: 'ERR_BUFFER_TOO_LARGE' }),
       );
       const big = Buffer.concat([pngImage(600, 800, false), Buffer.alloc(UPLOAD_LIMITS.bytes)]);
       expect(await service.upload(id, big, 'toolu_card')).toEqual(
