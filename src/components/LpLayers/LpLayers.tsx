@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
@@ -139,7 +140,7 @@ export function LpLayers({
           disabled={selected === null || !canDuplicateBlock(config, selected)}
           onClick={() => duplicate(selected as number)}
         >
-          ⧉
+          <Copy size={16} aria-hidden="true" />
         </button>
       </div>
       <ol className={styles.blocks} {...drag.list}>
@@ -152,7 +153,7 @@ export function LpLayers({
             {...drag.row(i)}
           >
             <span className={styles.grip} aria-hidden="true">
-              ⋮⋮
+              <GripVertical size={16} aria-hidden="true" />
             </span>
             <button
               type="button"
@@ -166,28 +167,31 @@ export function LpLayers({
               type="button"
               className={styles.icon}
               aria-label={`${i + 1} 番目を上へ`}
+              title={`${i + 1} 番目を上へ`}
               disabled={i === 0}
               onClick={() => move(i, i - 1)}
             >
-              ↑
+              <ArrowUp size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
               className={styles.icon}
               aria-label={`${i + 1} 番目を下へ`}
+              title={`${i + 1} 番目を下へ`}
               disabled={i === blocks.length - 1}
               onClick={() => move(i, i + 1)}
             >
-              ↓
+              <ArrowDown size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
               className={styles.icon}
               aria-label={`${i + 1} 番目を削除`}
+              title={`${i + 1} 番目を削除`}
               disabled={block.type === 'button' || blocks.length <= 1}
               onClick={() => remove(i)}
             >
-              ×
+              <Trash2 size={16} aria-hidden="true" />
             </button>
           </li>
         ))}
@@ -228,6 +232,7 @@ export function LpLayers({
             disabled={addable === null || blocks.length >= MAX_BLOCKS}
             onClick={() => add(addable as LpBlock)}
           >
+            <Plus size={16} aria-hidden="true" />
             部品を足す
           </Button>
         )}

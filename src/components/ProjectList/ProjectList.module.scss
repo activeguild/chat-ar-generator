@@ -71,24 +71,28 @@
   color: $color-success;
 }
 
-.open {
-  color: $color-primary;
-  font-size: rem($font-size-sm);
-}
-
-.copy {
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: rem($size-row-action);
+  height: rem($size-row-action);
   padding: 0;
   border: none;
+  border-radius: rem($radius-button);
   background: none;
   color: $color-primary;
-  font-family: inherit;
-  font-size: rem($font-size-sm);
-  text-decoration: underline;
   cursor: pointer;
 
   &:disabled {
     opacity: 0.3;
     cursor: not-allowed;
+  }
+}
+
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    background: $color-gray-100;
   }
 }
 

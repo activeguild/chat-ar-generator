@@ -236,14 +236,18 @@ describe('PreviewPanel', () => {
       vi.useFakeTimers();
       writeText.mockResolvedValue(undefined);
       render(<PreviewPanel projectId="p1" version={1} share={share} />);
-      expect(copyButton()).toHaveTextContent('URL をコピー');
+      expect(copyButton()).toHaveAccessibleName('URL をコピー');
+      expect(screen.queryByText('コピーしました')).toBeNull();
       await click();
       expect(writeText).toHaveBeenCalledWith(share.url);
-      expect(copyButton()).toHaveTextContent('コピーしました');
+      expect(copyButton()).toHaveAccessibleName('コピーしました');
+      expect(screen.getByText('コピーしました')).toBeVisible();
       act(() => vi.advanceTimersByTime(1999));
-      expect(copyButton()).toHaveTextContent('コピーしました');
+      expect(copyButton()).toHaveAccessibleName('コピーしました');
+      expect(screen.getByText('コピーしました')).toBeVisible();
       act(() => vi.advanceTimersByTime(1));
-      expect(copyButton()).toHaveTextContent('URL をコピー');
+      expect(copyButton()).toHaveAccessibleName('URL をコピー');
+      expect(screen.queryByText('コピーしました')).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
@@ -272,10 +276,12 @@ describe('PreviewPanel', () => {
       );
       expect(console.error).toHaveBeenCalledWith(cause);
       expect(copyButton()).toBeEnabled();
-      expect(copyButton()).toHaveTextContent('URL をコピー');
+      expect(copyButton()).toHaveAccessibleName('URL をコピー');
+      expect(screen.queryByText('コピーしました')).toBeNull();
       await click();
       expect(screen.queryByRole('alert')).toBeNull();
-      expect(copyButton()).toHaveTextContent('コピーしました');
+      expect(copyButton()).toHaveAccessibleName('コピーしました');
+      expect(screen.getByText('コピーしました')).toBeVisible();
     });
 
     it('クリップボードが使えないブラウザでも同じ案内を出す', async () => {

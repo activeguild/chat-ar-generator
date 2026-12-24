@@ -134,11 +134,11 @@ describe('SceneView', () => {
     expect(
       within(tools)
         .getAllByRole('button')
-        .map((b) => [b.textContent, b.title]),
+        .map((b) => [b.getAttribute('aria-label'), b.title, b.textContent]),
     ).toEqual([
-      ['移動', '移動（W）'],
-      ['向き', '向き（E）'],
-      ['大きさ', '大きさ（R）'],
+      ['移動', '移動（W）', ''],
+      ['向き', '向き（E）', ''],
+      ['大きさ', '大きさ（R）', ''],
     ]);
     expect(within(tools).getByRole('button', { name: '移動' })).toHaveAttribute(
       'aria-pressed',

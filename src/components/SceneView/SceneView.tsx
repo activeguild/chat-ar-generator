@@ -1,3 +1,4 @@
+import { Eye, Grid3x3, type LucideIcon, Move, Rotate3d, Scaling } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
 import {
@@ -29,10 +30,10 @@ type Props = {
 
 type View = 'grid' | 'experience';
 
-const MODES: { value: GizmoMode; label: string; key: string }[] = [
-  { value: 'translate', label: '移動', key: 'W' },
-  { value: 'rotate', label: '向き', key: 'E' },
-  { value: 'scale', label: '大きさ', key: 'R' },
+const MODES: { value: GizmoMode; label: string; key: string; Icon: LucideIcon }[] = [
+  { value: 'translate', label: '移動', key: 'W', Icon: Move },
+  { value: 'rotate', label: '向き', key: 'E', Icon: Rotate3d },
+  { value: 'scale', label: '大きさ', key: 'R', Icon: Scaling },
 ];
 
 const isIndex = (value: unknown, length: number): value is number =>
@@ -162,11 +163,12 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
               type="button"
               className={styles.tool}
               aria-pressed={mode === m.value}
+              aria-label={m.label}
               title={`${m.label}（${m.key}）`}
               disabled={view !== 'grid'}
               onClick={() => setMode(m.value)}
             >
-              {m.label}
+              <m.Icon size={18} aria-hidden="true" />
             </button>
           ))}
         </fieldset>
@@ -177,6 +179,7 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
             aria-pressed={view === 'grid'}
             onClick={() => switchView('grid')}
           >
+            <Grid3x3 size={16} aria-hidden="true" />
             グリッド
           </button>
           <button
@@ -185,6 +188,7 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
             aria-pressed={view === 'experience'}
             onClick={() => switchView('experience')}
           >
+            <Eye size={16} aria-hidden="true" />
             体験の視点
           </button>
         </fieldset>
