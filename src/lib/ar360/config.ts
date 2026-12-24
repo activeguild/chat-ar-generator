@@ -29,6 +29,7 @@ export const OBJECT_SHAPES = [
   'cake',
   'treasureChest',
   'snowman',
+  'trophy',
 ] as const;
 
 /** 色の形（#RRGGBB） */

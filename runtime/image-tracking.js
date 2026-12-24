@@ -24,6 +24,7 @@ import {
   giftGeometry,
   snowmanGeometry,
   treasureChestGeometry,
+  trophyGeometry,
 } from './shapes.js';
 import { createSparkPoints, dotTexture } from './spark-points.js';
 import { cameraTrouble, showTrouble } from './start-trouble.js';
@@ -62,6 +63,7 @@ const GEOMETRIES = {
   cake: (T) => cakeGeometry(T, 1, -0.25),
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),
   snowman: (T) => snowmanGeometry(T, 1, -0.25),
+  trophy: (T) => trophyGeometry(T, 1, -0.25),
 };
 
 const LINE_SECONDS = 3;
