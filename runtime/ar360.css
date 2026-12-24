@@ -1123,6 +1123,32 @@ body.photo-open #done.card {
 .done-actions {
   display: contents;
 }
+/* 縦に並ぶ画面で文やコードが長いとき、「もう一度遊ぶ」「閉じる」はカードの下の端に残し、文だけがその下をくぐる。
+   一緒にスクロールすると、背の低いスマホでは閉じるボタンが見えず、続きがあることも分からない */
+@media not all and (orientation: landscape) and (max-height: 479.98px) {
+  .done-box {
+    /* 「コピーしました」やキーで選んだ部品を、残したボタンの上まで動かす */
+    scroll-padding-bottom: 76px;
+    /* 下の余白はボタンの側に付ける（箱に付けると、残したボタンの下に文が透けて見える） */
+    padding-bottom: 0;
+  }
+  .done-box .row {
+    position: sticky;
+    bottom: 0;
+    align-self: stretch;
+    padding-bottom: 18px;
+    background: var(--paper);
+  }
+  /* 手前の部品との間（14px）に収まる高さなので、スクロールしない長さのカードでは見えない */
+  .done-box .row::before {
+    content: "";
+    position: absolute;
+    inset: -14px 0 auto;
+    height: 14px;
+    background: linear-gradient(transparent, var(--paper));
+    pointer-events: none;
+  }
+}
 /* スマホの横向き（docs/specs/find-game-clear-landscape.md）。縦に並べると、文が切れてボタンが見えない */
 @media (orientation: landscape) and (max-height: 479.98px) {
   /* 見つけた個数はカードに書いてある。大きさを保つのは、隠れている間に画面の幅が変わっても目盛りを描き直せるように */

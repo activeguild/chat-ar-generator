@@ -778,6 +778,14 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(withCode(' AKI  2026　').getElementById('doneCode')?.textContent).toBe('AKI  2026');
   });
 
+  it('目に見えない文字は除き、それだけのコードは無いのと同じにする（同 R3）', () => {
+    const code = (text: string) => withCode(text).getElementById('doneCode')?.textContent;
+    expect(code('\u2060AKI\u200B-2026\u200B \uFEFF')).toBe('AKI-2026');
+    expect(code('\u200B')).toBeUndefined();
+    // 絵文字をつなぐ文字は、除くと別の絵文字になる
+    expect(code('👨\u200D🍳')).toBe('👨\u200D🍳');
+  });
+
   it.each([undefined, ''])('コードが %j なら枠も「コピー」も置かない（同 R1）', (code) => {
     const doc = withCode(code);
     expect(doc.querySelector('.done-code')).toBeNull();

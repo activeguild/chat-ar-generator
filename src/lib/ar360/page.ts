@@ -138,6 +138,14 @@ function photoView(ui: Ui): string {
 `;
 }
 
+// 貼り付けたコードに付いてくる、前後の空白と目に見えない文字（ゼロ幅の空白など）を除く。
+// 残ると、画面では気づけないまま、コピーした先で違うコードとして断られる
+function plainCode(code: string): string {
+  return code
+    .replace(/[\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '')
+    .trim();
+}
+
 // 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示
 function doneView(config: Ar360Config): string {
   const count = `${targetCount(config)}つ全部見つけました`;
@@ -147,8 +155,7 @@ function doneView(config: Ar360Config): string {
   }
   const text =
     completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
-  // 貼り付けた前後の空白が残ると、コピーした先で違うコードとして断られる
-  const codeText = completion.code?.trim();
+  const codeText = plainCode(completion.code ?? '');
   // 読み上げでは、何をコピーするボタンかが分かるようにする。ブラウザの自動翻訳で、違うコードに変えさせない
   const code = codeText
     ? `
