@@ -113,6 +113,8 @@
   // マウスで「直す所を開く」を押したときも、移った先が分かるようにする
   &:focus {
     outline: rem(2px) solid $color-black;
+    // 右の列の端に接するので、外側に描くと切れて見えなくなる
+    outline-offset: rem(-2px);
   }
 }
 
