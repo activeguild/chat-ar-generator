@@ -797,6 +797,10 @@ describe('SceneInspector', () => {
       'ボタンの色のふち',
       '紙吹雪のふち',
       '金の二重線',
+      '桜のふち',
+      '雪の結晶のふち',
+      'ハートのふち',
+      '星空のふち',
     ]);
     const fields = [...ui().querySelectorAll('select, input')];
     const caption = within(ui()).getByLabelText('写真の文字（30 文字まで）');

@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import {
-  confettiPieces,
-  drawFrame,
-  frameColors,
-  frameLayout,
-} from '../../../runtime/photo-frame.js';
+import { drawFrame, frameColors, frameLayout, framePieces } from '../../../runtime/photo-frame.js';
 import { PHOTO_FRAMES } from './config';
+
+/** WCAG のコントラスト比 */
+function contrast(a: string, b: string) {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+}
 
 const lp = { buttonColor: '#d23b5b', buttonTextColor: '#fff0f0' };
 
@@ -29,7 +37,7 @@ describe('frameLayout（写真に枠を継ぎ足した紙の大きさ）', () =>
     });
   });
 
-  it.each(['white', 'color', 'confetti', 'gold'])(
+  it.each(PHOTO_FRAMES.filter((f) => f !== 'none' && f !== 'instant'))(
     '%s は、四方に短い辺の 6%% のふちを足す',
     (frame) => {
       const paper = { x: 47, y: 47, width: 874, height: 1782 };
@@ -72,42 +80,73 @@ describe('frameColors（枠の地と文字の色）', () => {
     }
     expect(frameColors('gold', lp)).toEqual({ ground: '#fffaf0', text: '#5c4413' });
   });
+
+  it.each(['sakura', 'snow', 'hearts', 'stars'])(
+    '%s は、ボタンの色によらない地の色で、文字との比が 7 以上（photo-frame-season.md の R2）',
+    (frame) => {
+      const { ground, text } = frameColors(frame, lp);
+      expect(frameColors(frame, { buttonColor: '#000000', buttonTextColor: '#000000' })).toEqual({
+        ground,
+        text,
+      });
+      expect(contrast(ground, text)).toBeGreaterThanOrEqual(7);
+    },
+  );
 });
 
 // 文字は、下のふちの中央に短い辺の 5.5% の大きさで入る
 const captionTop = (paper: { captionY: number }, short: number) =>
   paper.captionY - (short * 0.055) / 2;
 
-describe('confettiPieces（紙吹雪）', () => {
-  it.each([
+const SCATTERED = ['confetti', 'sakura', 'snow', 'hearts', 'stars'];
+
+describe('framePieces（ふちに散らす絵柄）', () => {
+  const sizes: [string, number, number][] = [
     ['縦長', 390, 844],
     ['横長', 844, 390],
     ['正方形', 600, 600],
-  ])('%s で、四辺すべてに散らし、紙からも写真・文字にもはみ出さない', (_name, width, height) => {
-    const short = Math.min(width, height);
-    const paper = frameLayout(width, height, 'confetti', Math.round(short * 0.055 * 2.6));
-    const pieces = confettiPieces(paper.width, paper.height, short);
-    // 紙片の中心から角までの長さ
-    const half = Math.hypot(short * 0.011, short * 0.006);
-    const captionBottom = paper.height - (captionTop(paper, short) + short * 0.055);
-    const sides = new Set<string>();
-    for (const { x, y } of pieces) {
-      const edges: [string, number][] = [
-        ['上', y],
-        ['左', x],
-        ['右', paper.width - x],
-        ['下', paper.height - y],
-      ];
-      const [side, depth] = edges.sort((a, b) => a[1] - b[1])[0] as [string, number];
-      sides.add(side);
-      expect(depth - half).toBeGreaterThan(0);
-      expect(depth + half).toBeLessThan(side === '下' ? captionBottom : paper.x);
+  ];
+
+  it.each(SCATTERED.flatMap((frame) => sizes.map((size) => [frame, ...size] as const)))(
+    '%s の%sで、四辺すべてに散らし、紙からも写真・文字にもはみ出さない',
+    (frame, _name, width, height) => {
+      const short = Math.min(width, height);
+      const paper = frameLayout(width, height, frame, Math.round(short * 0.055 * 2.6));
+      const captionBottom = paper.height - (captionTop(paper, short) + short * 0.055);
+      const sides = new Set<string>();
+      for (const { x, y, radius } of framePieces(paper.width, paper.height, short, frame)) {
+        const edges: [string, number][] = [
+          ['上', y],
+          ['左', x],
+          ['右', paper.width - x],
+          ['下', paper.height - y],
+        ];
+        const [side, depth] = edges.sort((a, b) => a[1] - b[1])[0] as [string, number];
+        sides.add(side);
+        expect(depth - radius).toBeGreaterThan(0);
+        expect(depth + radius).toBeLessThan(side === '下' ? captionBottom : paper.x);
+      }
+      expect(sides.size).toBe(4);
+    },
+  );
+
+  it.each(SCATTERED)('%s は、隣の絵柄と重ならない', (frame) => {
+    const pieces = framePieces(874, 1782, 780, frame);
+    for (const [i, a] of pieces.entries()) {
+      for (const b of pieces.slice(i + 1)) {
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.radius + b.radius);
+      }
     }
-    expect(sides.size).toBe(4);
   });
 
-  it('同じ大きさなら、いつも同じ並び', () => {
-    expect(confettiPieces(874, 1782, 780)).toEqual(confettiPieces(874, 1782, 780));
+  it.each(SCATTERED)('%s は、同じ大きさならいつも同じ並び', (frame) => {
+    expect(framePieces(874, 1782, 780, frame)).toEqual(framePieces(874, 1782, 780, frame));
+  });
+
+  it('絵柄の無い枠には散らさない', () => {
+    for (const frame of PHOTO_FRAMES.filter((f) => !SCATTERED.includes(f))) {
+      expect(framePieces(874, 1782, 780, frame)).toEqual([]);
+    }
   });
 
   it.each([
@@ -115,11 +154,37 @@ describe('confettiPieces（紙吹雪）', () => {
     [0, 1688],
   ])('描画の大きさが %i×%i（埋め込みの欄を閉じたなど）なら 1 つも散らさない', (width, height) => {
     // 間隔も 0 になるので、散らそうとすると終わらない
-    expect(confettiPieces(width, height, 0)).toEqual([]);
+    expect(framePieces(width, height, 0, 'confetti')).toEqual([]);
   });
 
-  it('5 色を使う', () => {
-    expect(new Set(confettiPieces(874, 1782, 780).map((p) => p.color)).size).toBe(5);
+  it.each(SCATTERED)(
+    '%s は、四辺のどこでも、大きい絵柄にも小さい絵柄にも 2 色以上を使う',
+    (frame) => {
+      const paper = { width: 874, height: 1782 };
+      const colors = new Map<string, Set<string>>();
+      for (const { x, y, color, small } of framePieces(paper.width, paper.height, 780, frame)) {
+        const side = Math.min(x, paper.width - x) < Math.min(y, paper.height - y) ? 'x' : 'y';
+        const far = side === 'x' ? x > paper.width / 2 : y > paper.height / 2;
+        const key = `${side}${far}${small}`;
+        colors.set(key, (colors.get(key) ?? new Set()).add(color));
+      }
+      expect(colors.size).toBe(8);
+      for (const used of colors.values()) expect(used.size).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  it('紙吹雪は 5 色で、紙片の大きさはそろえる', () => {
+    const pieces = framePieces(874, 1782, 780, 'confetti');
+    expect(new Set(pieces.map((p) => p.color)).size).toBe(5);
+    expect(new Set(pieces.map((p) => p.radius)).size).toBe(1);
+  });
+
+  it('ハートと星は、上下が分かる傾きに収める', () => {
+    for (const frame of ['hearts', 'stars']) {
+      for (const { angle } of framePieces(874, 1782, 780, frame)) {
+        expect(Math.abs(angle)).toBeLessThanOrEqual(0.45);
+      }
+    }
   });
 });
 
@@ -165,10 +230,31 @@ describe('drawFrame', () => {
     expect(inner).toBeLessThan(paper.height - (captionTop(paper, 780) + 780 * 0.055));
   });
 
-  it('紙吹雪は confetti にだけ描き、紙片の数だけ塗る', () => {
-    const { calls, paper } = draw('confetti');
-    const painted = calls.filter(([name]) => name === 'fill' || name === 'fillRect').length - 1;
-    expect(painted).toBe(confettiPieces(paper.width, paper.height, 780).length);
-    expect(draw('white').calls.filter(([name]) => name === 'fillRect')).toHaveLength(1);
+  it('白い画面の上で端が分かりにくい枠にだけ、いちばん外側に薄い灰色の細い線を引く', () => {
+    const edged = PHOTO_FRAMES.filter((f) => draw(f).lines.some((l) => l[5] === '#d9d9d9'));
+    expect(edged).toEqual(['white', 'instant', 'confetti', 'sakura', 'snow', 'hearts']);
+  });
+
+  it.each(SCATTERED)('%s は、絵柄の数だけ、その場所と色で描く', (frame) => {
+    const { calls, paper } = draw(frame);
+    const pieces = framePieces(paper.width, paper.height, 780, frame);
+    // 花びら・小さい絵柄は、絵柄の中でもう 1 度動かすことがあるので、場所は save の直後だけを見る
+    const places = calls.flatMap(([name], i) => (name === 'save' ? [calls[i + 1]] : []));
+    expect(places.map((c) => c?.slice(0, 3))).toEqual(
+      pieces.map(({ x, y }) => ['translate', x, y]),
+    );
+    const painted = new Set(
+      calls
+        .slice(1)
+        .filter(([name]) => ['fill', 'fillRect', 'stroke'].includes(name))
+        .map((c) => c.at(-1)),
+    );
+    for (const { color } of pieces) expect(painted).toContain(color);
+  });
+
+  it('絵柄の無い枠は、地と線だけを描く', () => {
+    for (const frame of PHOTO_FRAMES.filter((f) => !SCATTERED.includes(f))) {
+      expect(new Set(draw(frame).calls.map(([name]) => name))).not.toContain('save');
+    }
   });
 });

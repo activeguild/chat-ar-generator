@@ -3,22 +3,72 @@ const SIDE = 0.06;
 const INSTANT_BOTTOM = 0.22;
 // 白いふちが、白い画面（SNS など）の上でも写真の端だと分かるようにする
 const EDGE_COLOR = '#d9d9d9';
-// 文字のある下のふちで、文字と、その外側の線・紙吹雪を離す幅
+// ふちの色や線だけで、白い画面の上でも写真の端が分かる枠
+const NO_EDGE = new Set(['none', 'color', 'gold', 'stars']);
+// 文字のある下のふちで、文字と、その外側の線・絵柄を離す幅
 const CAPTION_CLEARANCE = 0.045;
 const GOLD = '#b08d3a';
-const CONFETTI_COLORS = ['#ff5a5f', '#ffb400', '#2ec4b6', '#3a86ff', '#b15eff'];
-const CONFETTI_GAP = 0.045;
-// 紙吹雪の中心の、紙の端からの距離と、そのばらつき
-const CONFETTI_INSET = 0.028;
-const CONFETTI_JITTER = 0.007;
+/**
+ * ふちに絵柄を散らす枠。gap は並べる間隔、inset と jitter は絵柄の中心の、紙の端からの距離とそのばらつき、
+ * radius は絵柄の中心から端までの [最小, 最大]、tilt は傾きの [最小, 最大]（ハートと星は上下が分かる向きに保つ）。
+ * colors は 2 でも 3 でも割り切れない数にする（上下・左右に 1 つずつ交互に置き、3 つに 1 つを小さくするので、
+ * 割り切れると、辺ごと・大きさごとに色が片寄る）
+ */
+const PLACE = { gap: 0.056, inset: 0.029, jitter: 0.005 };
+const SCATTERS = {
+  confetti: {
+    colors: ['#ff5a5f', '#ffb400', '#2ec4b6', '#3a86ff', '#b15eff'],
+    gap: 0.045,
+    inset: 0.028,
+    jitter: 0.007,
+    radius: [0.0126, 0.0126],
+    tilt: [0, Math.PI],
+    draw: drawConfetti,
+  },
+  sakura: {
+    ...PLACE,
+    colors: ['#ec7497', '#f9b3c6', '#f48fad', '#f7a1b9', '#f9b3c6'],
+    radius: [0.018, 0.023],
+    tilt: [0, Math.PI * 2],
+    draw: drawBlossom,
+  },
+  snow: {
+    ...PLACE,
+    colors: ['#5c9bd1', '#ffffff', '#6fa8d8', '#4a8ac4', '#ffffff'],
+    radius: [0.018, 0.023],
+    tilt: [0, Math.PI],
+    draw: drawSnowflake,
+  },
+  hearts: {
+    ...PLACE,
+    colors: ['#ee4f78', '#f78fa9', '#f26d8f', '#f9a9bd', '#e63c69'],
+    radius: [0.018, 0.022],
+    tilt: [-0.4, 0.4],
+    draw: drawHeart,
+  },
+  stars: {
+    ...PLACE,
+    colors: ['#ffd968', '#ffffff', '#9fb4ff', '#ffd968', '#ffffff'],
+    radius: [0.018, 0.022],
+    tilt: [-0.45, 0.45],
+    draw: drawStar,
+  },
+};
+
+const GROUNDS = {
+  gold: { ground: '#fffaf0', text: '#5c4413' },
+  sakura: { ground: '#fff1f5', text: '#6b2038' },
+  snow: { ground: '#dcebf8', text: '#173a5c' },
+  hearts: { ground: '#ffeef2', text: '#6b1a33' },
+  stars: { ground: '#141b3d', text: '#ffffff' },
+};
 
 /** 枠の地と、下のふちに入れる文字の色。枠が無ければ、文字の帯の色（LP の開始ボタンの色） */
 export function frameColors(frame, lp) {
   if (frame === 'none' || frame === 'color') {
     return { ground: lp.buttonColor, text: lp.buttonTextColor };
   }
-  if (frame === 'gold') return { ground: '#fffaf0', text: '#5c4413' };
-  return { ground: '#ffffff', text: '#2b2b2b' };
+  return GROUNDS[frame] ?? { ground: '#ffffff', text: '#2b2b2b' };
 }
 
 /**
@@ -43,23 +93,30 @@ export function frameLayout(width, height, frame, captionHeight) {
   };
 }
 
-/** 紙の縁に沿って散らす紙吹雪。同じ大きさの写真には、いつも同じ並びにする */
-export function confettiPieces(width, height, short) {
+/**
+ * 紙の縁に沿って散らす絵柄（散らさない枠なら空）。同じ大きさの写真には、いつも同じ並びにする。
+ * small は、間に混ぜる小さい絵柄（丸・花びら）にするもの
+ */
+export function framePieces(width, height, short, frame) {
+  const style = SCATTERS[frame];
   // 埋め込みの欄を閉じて大きさが 0 になると間隔も 0 になり、並べ終わらない
-  if (short <= 0) return [];
-  const gap = short * CONFETTI_GAP;
-  const inset = short * CONFETTI_INSET;
+  if (style === undefined || short <= 0) return [];
+  const { colors } = style;
+  const gap = short * style.gap;
+  const inset = short * style.inset;
   // sin の小数部分で、散らばって見える決まった値を作る
   const scatter = (n) => (((Math.sin(n * 12.9898) * 43758.5453) % 1) + 1) % 1;
+  const between = ([min, max], n) => min + scatter(n) * (max - min);
   const pieces = [];
   const add = (place) => {
     const n = pieces.length + 1;
-    const depth = inset + (scatter(n) * 2 - 1) * short * CONFETTI_JITTER;
+    const depth = inset + (scatter(n) * 2 - 1) * short * style.jitter;
     pieces.push({
       ...place(depth),
-      angle: scatter(n + 0.5) * Math.PI,
-      round: n % 3 === 0,
-      color: CONFETTI_COLORS[n % CONFETTI_COLORS.length],
+      radius: short * between(style.radius, n + 0.25),
+      angle: between(style.tilt, n + 0.5),
+      small: n % 3 === 0,
+      color: colors[n % colors.length],
     });
   };
   for (let x = inset; x < width - inset / 2; x += gap) {
@@ -73,6 +130,86 @@ export function confettiPieces(width, height, short) {
   return pieces;
 }
 
+function fillDot(g, radius) {
+  g.beginPath();
+  g.arc(0, 0, radius, 0, Math.PI * 2);
+  g.fill();
+}
+
+function drawConfetti(g, radius, small) {
+  if (small) fillDot(g, radius * 0.635);
+  else g.fillRect(-radius * 0.873, -radius * 0.476, radius * 1.746, radius * 0.952);
+}
+
+/** 先に切れ込みのある花びら。根元が原点で、上へ伸びる */
+function petal(g, length) {
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.bezierCurveTo(-length * 0.62, -length * 0.35, -length * 0.45, -length, -length * 0.14, -length);
+  g.lineTo(0, -length * 0.82);
+  g.lineTo(length * 0.14, -length);
+  g.bezierCurveTo(length * 0.45, -length, length * 0.62, -length * 0.35, 0, 0);
+  g.fill();
+}
+
+function drawBlossom(g, radius, small) {
+  if (small) {
+    g.translate(0, radius * 0.4);
+    petal(g, radius * 0.8);
+    return;
+  }
+  for (let i = 0; i < 5; i += 1) {
+    petal(g, radius);
+    g.rotate((Math.PI * 2) / 5);
+  }
+  g.fillStyle = '#ffffff';
+  fillDot(g, radius * 0.16);
+}
+
+function drawSnowflake(g, radius, small) {
+  if (small) {
+    fillDot(g, radius * 0.28);
+    return;
+  }
+  g.strokeStyle = g.fillStyle;
+  g.lineWidth = radius * 0.13;
+  g.lineCap = 'round';
+  const tip = radius * 0.93;
+  for (let i = 0; i < 6; i += 1) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, -tip);
+    g.moveTo(-radius * 0.26, -radius * 0.8);
+    g.lineTo(0, -radius * 0.54);
+    g.lineTo(radius * 0.26, -radius * 0.8);
+    g.stroke();
+    g.rotate(Math.PI / 3);
+  }
+}
+
+function drawHeart(g, radius, small) {
+  const r = small ? radius * 0.55 : radius;
+  g.beginPath();
+  g.moveTo(0, r * 0.85);
+  g.bezierCurveTo(-r * 1.35, -r * 0.1, -r * 0.75, -r * 1.05, 0, -r * 0.4);
+  g.bezierCurveTo(r * 0.75, -r * 1.05, r * 1.35, -r * 0.1, 0, r * 0.85);
+  g.fill();
+}
+
+function drawStar(g, radius, small) {
+  if (small) {
+    fillDot(g, radius * 0.25);
+    return;
+  }
+  g.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const r = i % 2 === 0 ? radius : radius * 0.42;
+    const angle = (i * Math.PI) / 5;
+    g.lineTo(Math.sin(angle) * r, -Math.cos(angle) * r);
+  }
+  g.fill();
+}
+
 /** 紙の全体に、枠の地と飾りを描く。写真はこの後に重ねる */
 export function drawFrame(g, { width, height }, short, frame, colors) {
   g.fillStyle = colors.ground;
@@ -83,25 +220,18 @@ export function drawFrame(g, { width, height }, short, frame, colors) {
     const at = short * inset + g.lineWidth / 2;
     g.strokeRect(at, at, width - at * 2, height - at * 2);
   };
-  if (frame === 'white' || frame === 'instant' || frame === 'confetti') line(0, 0.001, EDGE_COLOR);
+  if (!NO_EDGE.has(frame)) line(0, 0.001, EDGE_COLOR);
   if (frame === 'color') line(0.026, 0.005, colors.text);
   if (frame === 'gold') {
     line(0.018, 0.007, GOLD);
     line(0.033, 0.002, GOLD);
   }
-  if (frame !== 'confetti') return;
-  for (const { x, y, angle, round, color } of confettiPieces(width, height, short)) {
+  for (const { x, y, angle, radius, small, color } of framePieces(width, height, short, frame)) {
     g.save();
     g.translate(x, y);
     g.rotate(angle);
     g.fillStyle = color;
-    if (round) {
-      g.beginPath();
-      g.arc(0, 0, short * 0.008, 0, Math.PI * 2);
-      g.fill();
-    } else {
-      g.fillRect(-short * 0.011, -short * 0.006, short * 0.022, short * 0.012);
-    }
+    SCATTERS[frame].draw(g, radius, small);
     g.restore();
   }
 }

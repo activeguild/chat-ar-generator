@@ -278,7 +278,18 @@ export const Completion = z.discriminatedUnion('type', [
 ]);
 
 /** 撮った写真の飾り枠（docs/specs/photo-frame.md） */
-export const PHOTO_FRAMES = ['none', 'white', 'instant', 'color', 'confetti', 'gold'] as const;
+export const PHOTO_FRAMES = [
+  'none',
+  'white',
+  'instant',
+  'color',
+  'confetti',
+  'gold',
+  'sakura',
+  'snow',
+  'hearts',
+  'stars',
+] as const;
 
 /** オブジェクトを押したときに弾ける粒（docs/specs/ar360-tap-burst.md） */
 export const TAP_BURSTS = ['none', 'confetti', 'sparkle', 'hearts', 'stars'] as const;
