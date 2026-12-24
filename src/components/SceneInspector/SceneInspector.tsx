@@ -46,7 +46,8 @@ type Props = {
   /** 編集を始めたときの背景（種類を切り替えて戻したときに元の値へ戻す） */
   originalBackground: Ar360Config['background'] | null;
   selection: SceneSelection | null;
-  onChange: (config: Ar360Config) => void;
+  /** separate なら、続けて直しても「元に戻す」の別の 1 回分にする */
+  onChange: (config: Ar360Config, separate?: boolean) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
 
@@ -706,7 +707,7 @@ function ObjectFields({
   index: number;
   object: ObjectSpec;
   errorsAt: (path: string, exact?: boolean) => string[];
-  onChange: (config: Ar360Config) => void;
+  onChange: (config: Ar360Config, separate?: boolean) => void;
 }) {
   const setObject = (patch: Partial<ObjectSpec>) =>
     onChange({
@@ -887,7 +888,7 @@ function ObjectFields({
         config={config}
         index={index}
         hasError={(field) => errorsAt(`${path}.${field}`).length > 0}
-        onChange={onChange}
+        onChange={(next) => onChange(next, true)}
       />
     </div>
   );

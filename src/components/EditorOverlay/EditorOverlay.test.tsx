@@ -1156,6 +1156,22 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByRole('button', { name: '1. AB' })).toBeInTheDocument();
   });
 
+  it('1 つだけ違う物を、続けて 2 つの項目でそろえても、1 つずつ戻る', () => {
+    stubMatchMedia(true);
+    const even = editConfig.objects.map((o) => ({ ...o, scale: 1, height: 0 }));
+    const objects = even.map((o, i) => (i === 3 ? { ...o, scale: 2, height: 1 } : o));
+    setup({ target: 'scene', config: { ...editConfig, objects } });
+    fireEvent.click(screen.getByRole('button', { name: '1. A' }));
+    const aligned = (name: string) => screen.getByRole('button', { name });
+    fireEvent.click(aligned('大きさをそろえる'));
+    fireEvent.click(aligned('高さをそろえる'));
+    expect(aligned('大きさをそろえる')).toHaveAttribute('aria-pressed', 'true');
+    expect(aligned('高さをそろえる')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(undo());
+    expect(aligned('大きさをそろえる')).toHaveAttribute('aria-pressed', 'true');
+    expect(aligned('高さをそろえる')).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('戻した後に確定すると、戻した内容を渡す', async () => {
     stubMatchMedia(true);
     const { props } = setup();
