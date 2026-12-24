@@ -1587,14 +1587,20 @@ export function startAr360(THREE, config) {
     doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
     // 左右に並ぶ画面では、文の列だけがスクロールする。「閉じる」はその外にあり、Safari は中に押せる物の無い列を
     // Tab で選べないので、入り切らないときだけ選べるようにする
-    doneBody.removeAttribute('tabindex');
-    doneBody.removeAttribute('role');
-    doneBody.removeAttribute('aria-label');
-    if (doneBody.scrollHeight > doneBody.clientHeight + 1) {
+    const scrolls = doneBody.hasAttribute('tabindex');
+    // 選べる間は、列の下に CSS で 20px の余白が付いている
+    const overflows = doneBody.scrollHeight - (scrolls ? 20 : 0) > doneBody.clientHeight + 1;
+    // 変わらないときは触らない（付け外しで余白が一度消えると、下まで読んだ所から戻る）
+    if (overflows === scrolls) return;
+    if (overflows) {
       doneBody.tabIndex = 0;
       doneBody.setAttribute('role', 'group');
       doneBody.setAttribute('aria-label', 'メッセージ');
+      return;
     }
+    // 選べなくすると、カードの外へフォーカスが落ちて、閉じたときに元の部品へ戻せない
+    if (document.activeElement === doneBody) $('doneClose').focus({ preventScroll: true });
+    for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
   function openDoneCard() {
     doneCard.hidden = false;
