@@ -11,7 +11,7 @@ import { panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
 export type PublishInput = {
   config: Ar360Config;
   outputDir: string;
-  /** ar360.js / ar360.css / ambient.js / context-lost.js / shapes.js / wake-lock.js / lp-share.js / lp-start-button.js / open-on-phone.js / tap-burst.js / photo-timer.js / pick-up.js / ambient-sound.js / frame-pace.js のあるフォルダ */
+  /** ar360.js / ar360.css / ambient.js / context-lost.js / shapes.js / spark-points.js / wake-lock.js / lp-share.js / lp-start-button.js / open-on-phone.js / tap-burst.js / photo-timer.js / pick-up.js / ambient-sound.js / frame-pace.js のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ（three.module.js が three.core.js を読む） */
   threeDir: string;
@@ -79,6 +79,7 @@ export async function publishAr360(input: PublishInput): Promise<void> {
       'ambient.js',
       'context-lost.js',
       'shapes.js',
+      'spark-points.js',
       'wake-lock.js',
       'lp-share.js',
       'lp-start-button.js',

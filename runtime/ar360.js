@@ -25,6 +25,7 @@ import {
   spinShape,
   treasureChestGeometry,
 } from './shapes.js';
+import { createSparkPoints } from './spark-points.js';
 import { createTapBurst } from './tap-burst.js';
 import { keepScreenAwake } from './wake-lock.js';
 
@@ -1757,47 +1758,13 @@ export function startAr360(THREE, config) {
   }
 
   // ---------- パーティクル（花火・火花） ----------
-  function dotTexture() {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const g = c.getContext('2d');
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)');
-    gr.addColorStop(0.3, 'rgba(255,255,255,0.8)');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
-    return new THREE.CanvasTexture(c);
-  }
-  const DOT = dotTexture();
-  function particleSystem(max, size, gravity) {
-    // 使っていない粒は遠くに置く。原点のままだと、後ろに歩いて原点がカメラの直前に来たとき、
-    // 色が黒（加算で見えない）でも距離で大きくなった粒が画面いっぱいに何千個も描かれて描画が止まる
-    const PARK_Y = -1000;
-    const pos = new Float32Array(max * 3);
-    for (let i = 0; i < max; i++) pos[i * 3 + 1] = PARK_Y;
-    const col = new Float32Array(max * 3);
+  function particleSystem(max, size, gravity, look) {
+    const points = createSparkPoints(THREE, max, size, look);
+    const { pos } = points;
     const vel = new Float32Array(max * 3);
-    const base = new Float32Array(max * 3);
     const life = new Float32Array(max);
     const maxLife = new Float32Array(max);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const points = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({
-        size,
-        map: DOT,
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    points.frustumCulled = false;
-    scene.add(points);
+    scene.add(points.object);
     let next = 0;
     const c3 = new THREE.Color();
     return {
@@ -1810,16 +1777,11 @@ export function startAr360(THREE, config) {
           const a = Math.random() * Math.PI * 2;
           const r = Math.sqrt(1 - u * u);
           const sp = speed * (0.75 + Math.random() * 0.25 * jitter);
-          pos[i * 3] = center.x;
-          pos[i * 3 + 1] = center.y;
-          pos[i * 3 + 2] = center.z;
           vel[i * 3] = r * Math.cos(a) * sp;
           vel[i * 3 + 1] = u * sp;
           vel[i * 3 + 2] = r * Math.sin(a) * sp;
-          const w = Math.random() < 0.15 ? 1 : 0; // ところどころ白くきらめかせる
-          base[i * 3] = c3.r + (1 - c3.r) * w;
-          base[i * 3 + 1] = c3.g + (1 - c3.g) * w;
-          base[i * 3 + 2] = c3.b + (1 - c3.b) * w;
+          // ところどころ白くきらめかせる
+          points.light(i, center, c3, Math.random() < 0.15 ? 1 : 0);
           life[i] = lifeSec * (0.7 + Math.random() * 0.6);
           maxLife[i] = life[i];
         }
@@ -1837,17 +1799,10 @@ export function startAr360(THREE, config) {
           pos[j + 1] += vel[j + 1] * dt;
           pos[j + 2] += vel[j + 2] * dt;
           const f = life[i] > 0 ? (life[i] / maxLife[i]) ** 1.4 * (0.75 + Math.random() * 0.25) : 0;
-          col[j] = base[j] * f;
-          col[j + 1] = base[j + 1] * f;
-          col[j + 2] = base[j + 2] * f;
-          if (life[i] <= 0) {
-            pos[j] = 0;
-            pos[j + 1] = PARK_Y;
-            pos[j + 2] = 0;
-          }
+          points.fade(i, f);
+          if (life[i] <= 0) points.park(i);
         }
-        geo.attributes.position.needsUpdate = true;
-        geo.attributes.color.needsUpdate = true;
+        points.commit();
       },
     };
   }
@@ -1861,8 +1816,10 @@ export function startAr360(THREE, config) {
     config.objects.map((spec) => spec.color),
   );
   if (tapBurst) scene.add(tapBurst.object);
-  const fireworks = particleSystem(5000, 1.1, 2.2);
-  const sparks = particleSystem(1200, 0.16, 1.2);
+  // 花火は約 30 m 先なので、周囲の演出（ランタンのにじみが -3）や光の輪より先に描く。後から描くと、手前の雪などを塗りつぶす
+  const fireworks = particleSystem(5000, 1.1, 2.2, { order: -4, hot: true });
+  // 火花は見つけた物の所で弾けるので、ラベルや光の輪より後に描く
+  const sparks = particleSystem(1200, 0.16, 1.2, { order: 1, hot: false });
   const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
   function launchFirework(dir) {
     const center = dir.clone().multiplyScalar(30);

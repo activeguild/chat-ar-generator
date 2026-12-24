@@ -25,6 +25,7 @@ import {
   snowmanGeometry,
   treasureChestGeometry,
 } from './shapes.js';
+import { createSparkPoints, dotTexture } from './spark-points.js';
 import { cameraTrouble, showTrouble } from './start-trouble.js';
 import { keepScreenAwake } from './wake-lock.js';
 
@@ -362,7 +363,7 @@ export function startImageTracking(THREE, config) {
       // 部品の材質はどれも半透明として後から描かれ、中心の遠い順に並ぶ。面に寝かせた部品が先に描かれると、
       // その透明な所（文字の板の地・角丸の外）が奥行きを残して動画に穴を開けるので、動画を先に描く
       const screen = board(material, aspectOfImage());
-      screen.renderOrder = -1;
+      screen.renderOrder = -5;
       place.body.add(screen);
       return;
     }
@@ -846,53 +847,30 @@ void main() {
     return facing.multiply(camera.getWorldQuaternion(seen));
   }
 
-  function dotTexture() {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const g = c.getContext('2d');
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)');
-    gr.addColorStop(0.3, 'rgba(255,255,255,0.8)');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
-    return new THREE.CanvasTexture(c);
-  }
-  // 花火の粒（image フレーム）。使っていない粒は遠くに置く
+  // 花火の粒（image フレーム）
   const FW_MAX = 1600;
   const FW_SIZE = 0.05;
   const PARK = -1000;
-  const fwPos = new Float32Array(FW_MAX * 3);
-  for (let i = 0; i < FW_MAX; i++) fwPos[i * 3 + 2] = PARK;
-  const fwCol = new Float32Array(FW_MAX * 3);
+  // 画像にぴったり重ねた動画（-5）の後、周囲の演出（ランタンのにじみが -3）とほかの部品の前に描く。
+  // 文字やカード、手前の演出を塗りつぶさないようにする
+  const FW_ORDER = -4;
+  const fwPoints = createSparkPoints(THREE, FW_MAX, FW_SIZE, { order: FW_ORDER, hot: true });
+  const { pos: fwPos } = fwPoints;
   const fwVel = new Float32Array(FW_MAX * 3);
-  const fwBase = new Float32Array(FW_MAX * 3);
   const fwLife = new Float32Array(FW_MAX);
   const fwMax = new Float32Array(FW_MAX);
-  const fwGeo = new THREE.BufferGeometry();
-  fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
-  fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
-  const fwMaterial = new THREE.PointsMaterial({
-    size: FW_SIZE,
-    map: dotTexture(),
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-  });
-  keepAlpha(fwMaterial);
-  const fwPoints = new THREE.Points(fwGeo, fwMaterial);
-  fwPoints.frustumCulled = false;
-  anchor.add(fwPoints);
-  pointMaterials.push({ material: fwMaterial, base: FW_SIZE, scale: 1 });
+  anchor.add(fwPoints.object);
+  pointMaterials.push({ material: fwPoints.object.material, base: FW_SIZE, scale: 1 });
   let fwNext = 0;
   const fwColor = new THREE.Color();
 
   function firework() {
     // 画像の上（手前に浮かせた所）で開く
-    const cx = (Math.random() - 0.5) * 0.8;
-    const cy = 0.1 + Math.random() * 0.5;
-    const cz = 0.3 + Math.random() * 0.3;
+    const center = {
+      x: (Math.random() - 0.5) * 0.8,
+      y: 0.1 + Math.random() * 0.5,
+      z: 0.3 + Math.random() * 0.3,
+    };
     fwColor.setHex(FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)]);
     for (let k = 0; k < 240; k++) {
       const i = fwNext;
@@ -902,16 +880,11 @@ void main() {
       const r = Math.sqrt(1 - u * u);
       const sp = 0.45 * (0.75 + Math.random() * 0.25);
       const j = i * 3;
-      fwPos[j] = cx;
-      fwPos[j + 1] = cy;
-      fwPos[j + 2] = cz;
       fwVel[j] = r * Math.cos(a) * sp;
       fwVel[j + 1] = r * Math.sin(a) * sp;
       fwVel[j + 2] = u * sp;
-      const w = Math.random() < 0.15 ? 1 : 0;
-      fwBase[j] = fwColor.r + (1 - fwColor.r) * w;
-      fwBase[j + 1] = fwColor.g + (1 - fwColor.g) * w;
-      fwBase[j + 2] = fwColor.b + (1 - fwColor.b) * w;
+      // ところどころ白くきらめかせる
+      fwPoints.light(i, center, fwColor, Math.random() < 0.15 ? 1 : 0);
       fwLife[i] = 1.6 * (0.7 + Math.random() * 0.6);
       fwMax[i] = fwLife[i];
     }
@@ -929,14 +902,10 @@ void main() {
       fwPos[j] += fwVel[j] * dt;
       fwPos[j + 1] += fwVel[j + 1] * dt;
       fwPos[j + 2] += fwVel[j + 2] * dt;
-      const f = fwLife[i] > 0 ? (fwLife[i] / fwMax[i]) ** 1.4 : 0;
-      fwCol[j] = fwBase[j] * f;
-      fwCol[j + 1] = fwBase[j + 1] * f;
-      fwCol[j + 2] = fwBase[j + 2] * f;
-      if (fwLife[i] <= 0) fwPos[j + 2] = PARK;
+      fwPoints.fade(i, fwLife[i] > 0 ? (fwLife[i] / fwMax[i]) ** 1.4 : 0);
+      if (fwLife[i] <= 0) fwPoints.park(i);
     }
-    fwGeo.attributes.position.needsUpdate = true;
-    fwGeo.attributes.color.needsUpdate = true;
+    fwPoints.commit();
   }
   const fireworkTimers = [];
   let nextFirework = 0;
@@ -977,7 +946,7 @@ void main() {
       vertexColors: true,
       transparent: sparkle,
       depthWrite: !sparkle,
-      ...(sparkle ? { map: dotTexture() } : {}),
+      ...(sparkle ? { map: dotTexture(THREE) } : {}),
     });
     if (sparkle) keepAlpha(material);
     const points = new THREE.Points(geo, material);
