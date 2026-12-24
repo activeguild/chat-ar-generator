@@ -18,6 +18,7 @@ import {
   GLOW_EMISSIVE,
   giftGeometry,
   glowHalo,
+  houseGeometry,
   snowmanGeometry,
   treasureChestGeometry,
   trophyGeometry,
@@ -57,6 +58,7 @@ const GEOMETRIES = {
   treasureChest: () => treasureChestGeometry(THREE, 1, -0.5),
   snowman: () => snowmanGeometry(THREE, 1, -0.5),
   trophy: () => trophyGeometry(THREE, 1, -0.5),
+  house: () => houseGeometry(THREE, 1, -0.5),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
