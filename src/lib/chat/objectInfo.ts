@@ -18,9 +18,18 @@ function missingInfos(before: HasInfo[], after: HasInfo[]): Info[] {
   });
 }
 
-/** 説明のほかの設定すべて */
+const DEFAULTS = {
+  scale: 1,
+  height: 0,
+  spin: true,
+  glow: false,
+  decoy: false,
+  motion: 'float',
+  rotation: { x: 0, y: 0, z: 0 },
+} satisfies Partial<ObjectSpec>;
+/** 説明のほかの設定すべて。省ける項目は、書いた既定の値と区別しない */
 const settingsOf = ({ info: _, ...rest }: ObjectSpec) =>
-  stableJson({ ...rest, color: rest.color.toUpperCase() });
+  stableJson({ ...DEFAULTS, ...rest, color: rest.color.toUpperCase() });
 
 /**
  * after の index 番目と、確かに同じだと言える前の物（無ければ undefined）。物には ID が無いので、名前（ラベル）が
@@ -38,6 +47,24 @@ function sameObject(
   }
   const old = before.length === after.length ? before[index] : undefined;
   return old && settingsOf(old) === settingsOf(next) ? old : undefined;
+}
+
+/**
+ * 持ち主の決まらない前の物（before の index 番目）の説明を、わざとやめたか書き直したか。同じ場所の物に null か新しい説明が
+ * 書かれているときに限る（知らせると、やめた説明を Claude が書き戻す）。同じ設定の物が説明を省いて残っていれば、
+ * 並べ替えて書き忘れたのかもしれないので、わざととはみなさない
+ */
+function isRewritten(
+  before: ObjectSpec[],
+  after: ObjectSpec[],
+  owners: (ObjectSpec | undefined)[],
+  index: number,
+): boolean {
+  const info = after[index]?.info;
+  if (before.length !== after.length || owners[index] || info === undefined) return false;
+  if (info && before.some((o) => stableJson(o.info) === stableJson(info))) return false;
+  const settings = settingsOf(before[index] as ObjectSpec);
+  return !after.some((o) => o.info === undefined && settingsOf(o) === settings);
 }
 
 /**
@@ -61,7 +88,9 @@ export function keepObjectInfo(
   });
   // 自分の説明のままの物は除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
   const others = objects.filter((o, i) => stableJson(o.info) !== stableJson(owners[i]?.info));
-  const orphans = before.filter((o) => !owners.includes(o));
+  const orphans = before.filter(
+    (o, i) => !owners.includes(o) && !isRewritten(before, after, owners, i),
+  );
   const lost = missingInfos(orphans, others);
   const notice =
     (kept.length === 0
