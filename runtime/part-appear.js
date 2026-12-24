@@ -124,3 +124,21 @@ export function motionPose(motion, { since, clock, order }, { angle, size, sink 
   pose.z = rise * size * Math.sin(angle);
   return pose;
 }
+
+const HOVER = 0.0002;
+const HOVER_STEP = 0.00002;
+const lies = ({ type, tilt, fitImage }) => type !== 'shape' && !fitImage && tilt === 0;
+const moves = ({ motion }) => MOTION_SECONDS[motion] !== undefined;
+
+/**
+ * 画像に寝かせた板を浮かせる高さ（画像の幅に対する割合）。動く板と、同じ高さでそれより後に並ぶ板だけを、
+ * 並びの順に浮かせる（同じ面のままだと、動くたびに重なりの上下が入れ替わってちらつく。動く板だけを浮かせると、
+ * その上に重ねた動かない板が隠れる）
+ */
+export function hoverOf(parts, spec) {
+  const index = parts.indexOf(spec);
+  const lifted = parts
+    .slice(0, index + 1)
+    .some((part) => lies(part) && moves(part) && part.z === spec.z);
+  return lies(spec) && lifted ? HOVER + index * HOVER_STEP : 0;
+}

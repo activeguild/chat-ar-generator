@@ -12,7 +12,7 @@ import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, motionPose } from './part-appear.js';
+import { appearPose, appearSeconds, hoverOf, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -69,10 +69,6 @@ const FIREWORK_INTERVAL = 4;
 /** 中心の周りを 1 周する秒数（R24） */
 const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };
 /** タップの演出の 1 回の粒の数・同時に出せる数・消えるまでの秒数（R25） */
-// 動く板を、寝かせて重ねた相手から離す高さと、部品 1 つごとの差（画像の幅に対する割合）。
-// 部品が最大の 20 個でも、設定の z の刻み（0.01）を超えて重なりの上下を変えない大きさにする
-const HOVER = 0.004;
-const HOVER_STEP = 0.0002;
 const TAP_BURST = 80;
 const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
@@ -291,8 +287,6 @@ export function startImageTracking(THREE, config) {
     body.scale.setScalar(spec.size);
     tilt.add(body);
     anchor.add(holder);
-    const hovers =
-      spec.type !== 'shape' && spec.tilt === 0 && Boolean(spec.motion) && spec.motion !== 'still';
     const place = {
       holder,
       entrance,
@@ -303,8 +297,7 @@ export function startImageTracking(THREE, config) {
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
       meshes: [],
-      /** 同じ面の部品と重なってちらつかないよう、寝かせて動かす板を少し浮かせる */
-      hover: hovers ? HOVER + config.parts.indexOf(spec) * HOVER_STEP : 0,
+      hover: hoverOf(config.parts, spec),
       /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法（low は下の端の高さ） */
       put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
@@ -313,8 +306,13 @@ export function startImageTracking(THREE, config) {
         object.traverse((o) => {
           if (!o.isMesh) return;
           place.meshes.push(o);
+          if (place.hover === 0) return;
           // 重なる部品より先に描かれる向きでも、透明な所の奥行きで相手に穴を開けない
-          if (hovers) o.material.alphaTest = 0.01;
+          o.material.alphaTest = 0.01;
+          // hover は押した所の判定（SAME_PLANE）で同じ面とみなせる小ささなので、遠くから見ると奥行きの
+          // 細かさが足りない。描くときの奥行きだけを、さらに手前にずらす
+          o.material.polygonOffset = true;
+          o.material.polygonOffsetUnits = -4 * (config.parts.indexOf(spec) + 1);
         });
         place.height = height;
         place.solid = solid;
@@ -1186,6 +1184,9 @@ void main() {
         );
         entrance.position.set(0, moved.y, moved.z + place.hover);
         keepDrawOrder(place);
+      } else {
+        // 見つけ直して登場し直す間に、前に動いていたときの中心を使わせない
+        for (const mesh of place.meshes) mesh.boundingSphere = undefined;
       }
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);

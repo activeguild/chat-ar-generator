@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motionPose } from '../../../runtime/part-appear.js';
+import { hoverOf, motionPose } from '../../../runtime/part-appear.js';
 
 const RIGHT = Math.PI / 2;
 const REST = { scale: 1, roll: 0, y: 0, z: 0 };
@@ -139,4 +139,39 @@ describe('出た後の動き（part-motion.md の R2〜R4）', () => {
           expect(apart(a, b)).toBeGreaterThan(k === 0 ? 0.3 : 0.03);
     },
   );
+});
+
+describe('寝かせて重ねた板を浮かせる高さ（part-motion.md の R10）', () => {
+  const flat = { type: 'text', tilt: 0, z: 0 };
+  const hovers = (parts: object[]) => parts.map((part) => hoverOf(parts, part));
+
+  it('動く板と、同じ高さでその後に並ぶ板を、並びの順に高く浮かせる', () => {
+    const [before, moving, after, last] = hovers([
+      { ...flat },
+      { ...flat, type: 'image', motion: 'pulse' },
+      { ...flat },
+      { ...flat, motion: 'float' },
+    ]);
+    expect(before).toBe(0);
+    expect(moving).toBeGreaterThan(0);
+    expect(after).toBeGreaterThan(Number(moving));
+    expect(last).toBeGreaterThan(Number(after));
+  });
+
+  it('動く板が無い・違う高さ・立てた板・3D の形・画像にぴったり重ねた動画は浮かせない', () => {
+    expect(hovers([{ ...flat }, { ...flat, motion: 'still' }])).toEqual([0, 0]);
+    const others = [
+      { ...flat, z: 0.01 },
+      { ...flat, tilt: 90, motion: 'float' },
+      { ...flat, type: 'shape', motion: 'float' },
+      { ...flat, type: 'video', fitImage: true },
+    ];
+    expect(hovers([{ ...flat, motion: 'float' }, ...others]).slice(1)).toEqual([0, 0, 0, 0]);
+    expect(hovers([...others.slice(1), { ...flat }])).toEqual([0, 0, 0, 0]);
+  });
+
+  it('部品が最大の 20 個でも、押した所の判定で同じ面とみなす 0.001 より小さい', () => {
+    const parts = Array.from({ length: 20 }, () => ({ ...flat, motion: 'float' }));
+    expect(Math.max(...hovers(parts))).toBeLessThan(0.001);
+  });
 });
