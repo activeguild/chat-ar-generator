@@ -219,6 +219,10 @@ export type ImageTrackingPart = z.infer<typeof Part>;
 export const SHOW_ON_PC_DESCRIPTION =
   'PC でこのページを開いた人に、かざす画像を PC の画面いっぱいに出すボタンを見せるか（新しく作るときの省略は false = 見せない。省くと前の値が残るので、やめるときは false を書く）。スマホを PC の画面にかざして試せる';
 
+/** Claude に渡す features.pickUp の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const PART_PICK_UP_DESCRIPTION =
+  '手に取って見る。true なら、押した 3D の形・画像（押すと出る説明（info）の無いもの）が画面の中央に大きく出て、なぞって回しながら見られ、もう一度押すと戻る。スマホをかざす画像から外しても見ていられる。文字・動画・解説カード・キャラクター・リンク・ページ送りは手に取れない。新しく作るときの省略は false。省くと前の値が残るので、やめるときは false を書く';
+
 export const ImageTrackingConfigSchema = z
   .object({
     arType: z.literal('imageTracking'),
@@ -233,7 +237,14 @@ export const ImageTrackingConfigSchema = z
       })
       .strict(),
     parts: z.array(Part).min(1).max(MAX_PARTS),
-    features: z.object({ fireworks: z.boolean(), ambient: Ambient, tap: Tap.optional() }).strict(),
+    features: z
+      .object({
+        fireworks: z.boolean(),
+        ambient: Ambient,
+        tap: Tap.optional(),
+        pickUp: z.boolean().optional().describe(PART_PICK_UP_DESCRIPTION),
+      })
+      .strict(),
     lp: LpSchema,
     ui: z.object({ sound: Position }).strict(),
   })
@@ -245,6 +256,10 @@ export type ImageTrackingConfig = z.infer<typeof ImageTrackingConfigSchema>;
 export function hasPartInfo({ parts }: ImageTrackingConfig): boolean {
   return parts.some((part) => 'info' in part && part.info != null);
 }
+
+/** 押すと手に取れる部品か（説明のある物は、押すと説明が出る。part-pick-up.md の R2・R6） */
+export const canPickUp = (part: ImageTrackingPart): boolean =>
+  (part.type === 'shape' || part.type === 'image') && part.info == null;
 
 export type ImageTrackingParseResult =
   { ok: true; config: ImageTrackingConfig } | { ok: false; errors: string[] };
