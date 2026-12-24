@@ -5,6 +5,7 @@ import { createCards } from '../../lib/publish/printCards';
 import { createPop } from '../../lib/publish/printPop';
 import { createPoster, loadPicture, type PosterStyle } from '../../lib/publish/printPoster';
 import { createSnsPost } from '../../lib/publish/snsPost';
+import { createSnsStory } from '../../lib/publish/snsStory';
 import { PrintPoster } from './PrintPoster';
 
 vi.mock('../../lib/publish/printPoster', () => ({
@@ -17,11 +18,16 @@ vi.mock('../../lib/publish/snsPost', () => ({
   createSnsPost: vi.fn(),
   POST: { width: 1080, height: 1350 },
 }));
+vi.mock('../../lib/publish/snsStory', () => ({
+  createSnsStory: vi.fn(),
+  STORY: { width: 1080, height: 1920 },
+}));
 
 const PNG = 'data:image/png;base64,AA';
 const CARDS_PNG = 'data:image/png;base64,BB';
 const POP_PNG = 'data:image/png;base64,CC';
 const POST_PNG = 'data:image/png;base64,DD';
+const STORY_PNG = 'data:image/png;base64,EE';
 const URL = 'https://example.com/ar/';
 const MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const style = { title: 'みんなの宝探し', color: '#e52e2e', textColor: '#ffffff' } as const;
@@ -37,6 +43,7 @@ beforeEach(() => {
   vi.mocked(createCards).mockReset().mockReturnValue(CARDS_PNG);
   vi.mocked(createPop).mockReset().mockReturnValue(POP_PNG);
   vi.mocked(createSnsPost).mockReset().mockReturnValue(POST_PNG);
+  vi.mocked(createSnsStory).mockReset().mockReturnValue(STORY_PNG);
 });
 
 function setup(url: string | null = URL, first: PosterStyle = scene) {
@@ -450,6 +457,82 @@ describe('PrintPoster', () => {
     expect(screen.getByRole('img')).toBeInTheDocument();
   });
 
+  it('SNS の画像と同じ文と絵で、ストーリーズの画像も一緒に作って保存でき、一緒に消える', async () => {
+    const { user, createCards: cards, createPost } = setup();
+    await cards();
+    await createPost();
+    expect(loadPicture).toHaveBeenCalledOnce();
+    expect(createSnsStory).toHaveBeenCalledExactlyOnceWith(
+      {
+        heading: 'みんなの宝探し',
+        message: MESSAGE,
+        url: URL,
+        color: '#e52e2e',
+        textColor: '#ffffff',
+      },
+      { kind: 'scene', image },
+    );
+    expect(screen.getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual([
+      '配るカードを並べた紙の見本',
+      'SNS の画像の見本',
+      'ストーリーズの画像の見本',
+    ]);
+    const preview = screen.getByRole('img', { name: 'ストーリーズの画像の見本' });
+    expect(preview).toHaveAttribute('src', STORY_PNG);
+    expect([preview.getAttribute('width'), preview.getAttribute('height')]).toEqual(['240', '427']);
+    const save = screen.getByRole('link', { name: 'ストーリーズの画像を保存（PNG）' });
+    expect(save).toHaveAttribute('href', STORY_PNG);
+    expect(save).toHaveAttribute('download', 'ar-p1-story.png');
+    expect(
+      screen.getByText(
+        'ストーリーズや縦型の画面に出す縦長（9:16）の画像です。出す前に、スマホで読み取れることを確かめてください。ストーリーズでは、リンクスタンプに URL を入れると、スマホで見た人も開けます',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'ポスターを作る',
+      '配るカードを作る',
+      '卓上 POP を作る',
+      'SNS の画像を作る',
+    ]);
+    const check = screen.getByRole('checkbox', { name: SCENE_CHECK });
+    await user.click(check);
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    await user.click(check);
+    expect(screen.getAllByRole('img')).toHaveLength(3);
+    await user.click(check);
+    await createPost();
+    expect(createSnsStory).toHaveBeenLastCalledWith(expect.anything(), null);
+  });
+
+  it('かざす画像を入れたストーリーズの画像は、かざして確かめるように書く', async () => {
+    const { createPost } = setup(URL, target);
+    await createPost();
+    expect(createSnsStory).toHaveBeenCalledWith(expect.anything(), { kind: 'target', image });
+    expect(
+      screen.getByText(
+        'ストーリーズや縦型の画面に出す縦長（9:16）の画像です。出す前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。ストーリーズでは、リンクスタンプに URL を入れると、スマホで見た人も開けます',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('ストーリーズの画像だけ描けないときは、どちらの画像も出さずに理由を出し、もう一度作れる', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('canvas');
+    vi.mocked(createSnsStory).mockImplementationOnce(() => {
+      throw failure;
+    });
+    const { createPost } = setup();
+    await createPost();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'SNS の画像を作れませんでした。もう一度お試しください',
+    );
+    expect(log).toHaveBeenCalledWith(failure);
+    expect(screen.queryByRole('img')).toBeNull();
+    await createPost();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+  });
+
   it('同じ文と絵で SNS の画像を作って保存でき、ほかの紙と一緒に出せる。文か絵を変えると消える', async () => {
     const { user, heading, create, createPop: makePop, createPost } = setup();
     await user.type(heading(), '！');
@@ -475,16 +558,16 @@ describe('PrintPoster', () => {
     expect(save).toHaveAttribute('download', 'ar-p1-post.png');
     expect(
       screen.getByText(
-        '縦長（4:5）の画像です。投稿する前に、スマホで読み取れることを確かめてください。投稿の文やプロフィールにも URL を入れておくと、スマホで見た人も開けます',
+        '投稿用の縦長（4:5）の画像です。投稿する前に、スマホで読み取れることを確かめてください。投稿の文やプロフィールにも URL を入れておくと、スマホで見た人も開けます',
       ),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('img')).toHaveLength(3);
+    expect(screen.getAllByRole('img')).toHaveLength(4);
     await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
     expect(screen.queryByRole('img', { name: 'SNS の画像の見本' })).toBeNull();
     expect(screen.queryByRole('img', { name: 'A4 のポスターの見本' })).toBeNull();
     expect(screen.getByRole('img', { name: '卓上 POP の紙の見本' })).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
-    expect(screen.getAllByRole('img')).toHaveLength(3);
+    expect(screen.getAllByRole('img')).toHaveLength(4);
     await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
     await createPost();
     expect(createSnsPost).toHaveBeenLastCalledWith(expect.anything(), null);
@@ -498,7 +581,7 @@ describe('PrintPoster', () => {
     expect(createSnsPost).toHaveBeenCalledWith(expect.anything(), { kind: 'target', image });
     expect(
       screen.getByText(
-        '縦長（4:5）の画像です。投稿する前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。投稿の文やプロフィールにも URL を入れておくと、スマホで見た人も開けます',
+        '投稿用の縦長（4:5）の画像です。投稿する前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。投稿の文やプロフィールにも URL を入れておくと、スマホで見た人も開けます',
       ),
     ).toBeInTheDocument();
   });
@@ -560,7 +643,7 @@ describe('PrintPoster', () => {
   ] as const)('%sが変わると SNS の画像も消える', async (_, url, next) => {
     const { createPost, update } = setup();
     await createPost();
-    expect(screen.getByRole('img')).toBeInTheDocument();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
     update(url, next);
     expect(screen.queryByRole('img')).toBeNull();
   });
