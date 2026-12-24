@@ -43,9 +43,11 @@ describe('PageTexts', () => {
     expect(within(marked).getByText(MARK)).toBeInTheDocument();
   });
 
-  it('書き出し直した設定に替わると、並ぶ文と数も替わる', () => {
+  it('書き出し直した設定に替わると、欄は開いたまま、並ぶ文と数が替わる', async () => {
     const { rerender } = render(<PageTexts config={draft} />);
+    await userEvent.click(screen.getByText('公開の前に、文を確かめる'));
     rerender(<PageTexts config={{ ...draft, title: '海の宝探し' }} />);
+    expect(document.querySelector('details')).toHaveAttribute('open');
     expect(screen.getByText('海の宝探し')).toBeInTheDocument();
     expect(screen.queryByText(/〇〇店/)).toBeNull();
     expect(screen.getByText('確かめる所 1')).toBeInTheDocument();

@@ -60,6 +60,12 @@ describe('PublishPanel', () => {
     expect(await embedCode()).toContain(' title="AR" ');
   });
 
+  it('仮の文が残っていても、ZIP は押せる', () => {
+    render(<PublishPanel projectId="p1" version={1} config={{ ...config, title: '〇〇店' }} />);
+    expect(screen.getByText('確かめる所 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ZIP でダウンロード' })).toBeEnabled();
+  });
+
   describe('ZIP のダウンロード', () => {
     const NOTE =
       'Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません';
