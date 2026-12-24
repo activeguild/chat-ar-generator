@@ -1546,6 +1546,14 @@ describe('trophyGeometry と addAccents の台座・星（trophy-shape.md の R2
     expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
   });
 
+  it.each([
+    ['脚の横', 0.15, -0.15],
+    ['取っ手の輪の中', 0.34, 0.27],
+  ])('優勝カップの外の何も無い所（%s）を押しても、当たらない', (_, x, y) => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObject(trophy().mesh)).toEqual([]);
+  });
+
   it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {
     for (const { geometry } of Object.values(trophy())) expect(flippedFaces(geometry)).toBe(0);
   });

@@ -409,6 +409,7 @@ describe('TOOLS', () => {
       );
     }
     expect(ar360).toContain('銘板に文字は書けないので、名前や順位はラベルに入れる');
+    expect(ar360).toContain('見つけるゲームの最後のごほうび');
     expect(ar360).toContain(
       '新しく置く優勝カップには rotation を書かない（x・z を変えると傾く）。すでに rotation のある優勝カップは、向きを直すとき以外は同じ値を書き続ける',
     );
