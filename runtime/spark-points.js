@@ -25,9 +25,11 @@ export function dotTexture(THREE, core = 0.3) {
 
 /**
  * 粒は、足して明るくする重ね方（加算）にしない。明るい背景では白く飽和して色が消え、透明なキャンバスでは
- * 消えかけの粒が黒い点になる。色はそのままに濃さで消していくと、暗い背景では加算とほぼ同じに見える
+ * 消えかけの粒が黒い点になる。色はそのままに濃さで消していくと、暗い背景では加算とほぼ同じに見える。
+ * order は透ける物の中で描く順（renderOrder）。遠くに片付けた粒が粒の群の中心をずらし、three.js の自動の並べ替え
+ * （中心の遠い順）では、見る向きが少し変わるだけで前後が入れ替わるので、必ず決めて渡す
  */
-export function createSparkPoints(THREE, max, size) {
+export function createSparkPoints(THREE, max, size, order) {
   const pos = new Float32Array(max * 3);
   // 色と濃さ（RGBA）
   const col = new Float32Array(max * 4);
@@ -46,6 +48,7 @@ export function createSparkPoints(THREE, max, size) {
     }),
   );
   object.frustumCulled = false;
+  object.renderOrder = order;
   return {
     object,
     /** 粒の位置（x・y・z の並び）。動かすのは呼び出し側 */

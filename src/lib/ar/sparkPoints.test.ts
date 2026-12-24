@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 const RED = new THREE.Color(0xd7263d);
-const make = (max = 3) => createSparkPoints(THREE, max, 0.05);
+const make = (max = 3) => createSparkPoints(THREE, max, 0.05, -4);
 const attribute = (sparks: ReturnType<typeof make>, name: string, i: number) => {
   const { array, itemSize } = sparks.object.geometry.attributes[name];
   return Array.from(array.slice(i * itemSize, (i + 1) * itemSize) as Float32Array);
@@ -83,5 +83,9 @@ describe('createSparkPoints（花火・火花の粒。firework-on-bright.md）',
     const { object } = make();
     expect(object.material).toMatchObject({ size: 0.05, transparent: true, depthWrite: false });
     expect(object.frustumCulled).toBe(false);
+  });
+
+  it('ほかの透ける物と重なる順は、見る向きで変わらないよう、渡した順に決める', () => {
+    expect(make().object.renderOrder).toBe(-4);
   });
 });

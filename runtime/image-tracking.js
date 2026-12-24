@@ -851,7 +851,9 @@ void main() {
   const FW_MAX = 1600;
   const FW_SIZE = 0.05;
   const PARK = -1000;
-  const fwPoints = createSparkPoints(THREE, FW_MAX, FW_SIZE);
+  // 画像にぴったり重ねた動画（-1）の後、ほかの部品の前に描く。文字やカードに重なって読めなくならないようにする
+  const FW_ORDER = -0.5;
+  const fwPoints = createSparkPoints(THREE, FW_MAX, FW_SIZE, FW_ORDER);
   const { pos: fwPos } = fwPoints;
   const fwVel = new Float32Array(FW_MAX * 3);
   const fwLife = new Float32Array(FW_MAX);
