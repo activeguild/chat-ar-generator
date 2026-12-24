@@ -138,12 +138,14 @@ function photoView(ui: Ui): string {
 `;
 }
 
-// 貼り付けたコードに付いてくる、前後の空白と目に見えない文字（ゼロ幅の空白など）を除く。
+// 目に見えない文字（ゼロ幅の空白・向きの指定など）。絵文字をつなぐ U+200D だけは、除くと別の絵文字になるので残す
+const INVISIBLE =
+  /(?!\u200D)\p{Cf}|(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu;
+
+// 貼り付けたコードに付いてくる、前後の空白と目に見えない文字を除く。
 // 残ると、画面では気づけないまま、コピーした先で違うコードとして断られる
 function plainCode(code: string): string {
-  return code
-    .replace(/[\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '')
-    .trim();
+  return code.replace(INVISIBLE, '').trim();
 }
 
 // 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示
