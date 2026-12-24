@@ -105,7 +105,7 @@ pnpm dev:https
 - LP の流れ: 応募・参加・来店などの手順を、1・2・3 と番号の付いた丸をつないで順に見せる（2〜6 個。見出しと、あれば説明）。初めての人が何をすればよいかが、ひと目で分かる（`docs/specs/lp-steps.md`）
 - LP の写真の並び: 店内・商品・前回の様子などの写真を横 1 列に並べ、横になぞってめくって見せる（2〜8 枚。写真ごとに短い説明を付けられる）。写真が多くても LP が長くならない（`docs/specs/lp-photos.md`）
 - できないことを頼んだとき: Claude が理由を一言伝え、いまある部品で近い形を選択肢で出す
-- 体験中の画面: 方角の目盛り・背景の切り替え・音のボタン・正面をそろえるボタン・見つけた数・撮影ボタンを、それぞれ出さない / 上 / 下から選ぶ。照準は出す / 出さない。撮影ボタンを押すと、オブジェクトと背景（カメラの映像か 360 度背景）の写真を撮り、共有シート（スマホ）かファイルの保存（PC）で残せる。「写真の文字」（30 文字まで。イベント名・ハッシュタグなど）を書くと、写真の下に LP の開始ボタンの色の帯が付いて文字が入る。撮影ボタンの横でセルフタイマー（3 秒 / 10 秒）を選べ、スマホを立てかけて全員で写れる。体験は 360 度背景から始まり、背景の切り替えの「カメラ」を押すと、許可を求めてから実際の景色に重ねる（断っても、もう一度押せば試せる）。見つけるゲームでは、見つけた物のラベルに ✓ が付く。見つけた数には紺の半透明の地が付き、明るい景色の上でも読める（`docs/specs/find-game-count-readable.md`）
+- 体験中の画面: 方角の目盛り・背景の切り替え・音のボタン・正面をそろえるボタン・見つけた数・撮影ボタンを、それぞれ出さない / 上 / 下から選ぶ。照準は出す / 出さない。撮影ボタンを押すと、オブジェクトと背景（カメラの映像か 360 度背景）の写真を撮り、共有シート（スマホ）かファイルの保存（PC）で残せる。「写真の文字」（30 文字まで。イベント名・ハッシュタグなど）を書くと、写真の下に LP の開始ボタンの色の帯が付いて文字が入る。「写真の枠」（白いふち・インスタント写真風・ボタンの色のふち・紙吹雪のふち・金の二重線）を選ぶと、写真のまわりに枠が付き、文字は枠の下のふちに入る。撮影ボタンの横でセルフタイマー（3 秒 / 10 秒）を選べ、スマホを立てかけて全員で写れる。体験は 360 度背景から始まり、背景の切り替えの「カメラ」を押すと、許可を求めてから実際の景色に重ねる（断っても、もう一度押せば試せる）。見つけるゲームでは、見つけた物のラベルに ✓ が付く。見つけた数には紺の半透明の地が付き、明るい景色の上でも読める（`docs/specs/find-game-count-readable.md`）
 - 見回しの操作（設定は無く、いつも働く）: 360 度背景では、ピンチ・マウスのホイール・`+` / `-` キーで 2 倍まで拡大できる。ドラッグで見回すとき（PC・センサーが使えないとき）は矢印キーでも見回せ、払うように離すと少し回り続けてから止まる
 - 押したときの演出: オブジェクトを押すと（見つけるゲームで見つけたときも）、その物から紙吹雪・きらめき・ハート・星が弾ける。種類を 1 つ選ぶか、出さない。色は置いたオブジェクトの色から自動で決まる
 - 環境音: 体験の間、景色に合う音（波・雨・風・小鳥・虫の声・水の中から 1 つ）を小さく流し続ける。音声ファイルは使わず、その場で作る。音のボタンで消せる（`docs/specs/ar360-ambient-sound.md`）
@@ -153,7 +153,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・context-lost.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-timer.js・pick-up.js・ambient-sound.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・context-lost.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（いまは雛形）

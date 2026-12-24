@@ -801,6 +801,19 @@ describe('runClaudeCodeTurn', () => {
     expect(input.safeParse(withCaption(1)).success).toBe(false);
   });
 
+  it('set_ar_config の道具の形は写真の枠（ui.photoFrame）を受け付ける', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(success));
+    await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+    const tool = calls[0]?.options.mcpServers.ar.tools.find((t) => t.name === 'set_ar_config');
+    const input = z.object(tool?.shape as Record<string, z.ZodTypeAny>);
+    const withFrame = (photoFrame: unknown) => ({
+      ...config,
+      ui: { ...config.ui, photo: 'top', photoFrame },
+    });
+    expect(input.safeParse(withFrame('gold')).success).toBe(true);
+    expect(input.safeParse(withFrame('heart')).success).toBe(false);
+  });
+
   it('ask_user の道具の形に、API の経路と同じ画像の用途・まとめた質問の項目ごとの説明を付ける', async () => {
     const { sdk, calls } = fakeSdk(() => reply(success));
     await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));

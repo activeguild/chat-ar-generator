@@ -1259,6 +1259,63 @@ describe('写真の文字（photo-caption.md）', () => {
   });
 });
 
+describe('写真の枠（photo-frame.md）', () => {
+  const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
+
+  it.each(['none', 'white', 'instant', 'color', 'confetti', 'gold'])(
+    '%s を受け付ける',
+    (photoFrame) => {
+      const config = withUi({ photo: 'bottom', photoFrame });
+      expect(parseAr360Config(config)).toEqual({ ok: true, config });
+    },
+  );
+
+  it('決めた 6 つのほかは断る', () => {
+    const result = parseAr360Config(withUi({ photo: 'bottom', photoFrame: 'heart' }));
+    expect(result.ok ? [] : result.errors).toEqual([expect.stringMatching(/^ui\.photoFrame: /)]);
+  });
+
+  it('撮影ボタンを出さない設定に残っていても断らない（R4）', () => {
+    expect(parseAr360Config(withUi({ photo: 'none', photoFrame: 'gold' })).ok).toBe(true);
+    expect(parseAr360Config(withUi({ photoFrame: 'gold' })).ok).toBe(true);
+  });
+
+  describe('書き忘れの引き継ぎ（R5）', () => {
+    const previous = withUi({ photo: 'bottom', photoFrame: 'gold' }) as Ar360Config;
+
+    it('枠だけ省いたら、前の枠を残して消し方を伝える', () => {
+      const next = withUi({ photo: 'top' }) as Ar360Config;
+      expect(keepOmitted(previous, next).ui).toEqual({ ...next.ui, photoFrame: 'gold' });
+      expect(keptNotice(previous, next)).toBe(
+        'ui.photoFrame（gold）は書かれていなかったので、前の値を残しました。写真の枠を消すときは ui.photoFrame に "none" を書いてください。',
+      );
+    });
+
+    it('撮影ボタンも省いたら、どちらも残す', () => {
+      expect(keepOmitted(previous, valid)).toEqual(previous);
+    });
+
+    it('撮影ボタンを出さない書き出しでは引き継がない', () => {
+      const none = withUi({ photo: 'none' }) as Ar360Config;
+      expect(keepOmitted(previous, none)).toEqual(none);
+      expect(keptNotice(previous, none)).toBe('');
+    });
+
+    it('書いてあればその値にする', () => {
+      for (const photoFrame of ['none', 'white']) {
+        const next = withUi({ photo: 'bottom', photoFrame }) as Ar360Config;
+        expect(keepOmitted(previous, next)).toEqual(next);
+        expect(keptNotice(previous, next)).toBe('');
+      }
+    });
+
+    it('前が「なし」なら、引き継いでも伝えない', () => {
+      const none = withUi({ photo: 'bottom', photoFrame: 'none' }) as Ar360Config;
+      expect(keptNotice(none, withUi({ photo: 'bottom' }) as Ar360Config)).toBe('');
+    });
+  });
+});
+
 describe('LP のよくある質問（lp-faq.md の R1）', () => {
   const pair = (question = '質問', answer = '答え') => ({ question, answer });
   const withFaq = (questions: unknown) => ({

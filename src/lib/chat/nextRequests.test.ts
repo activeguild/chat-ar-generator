@@ -19,7 +19,7 @@ const full: Ar360Config = {
   ...editConfig,
   objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1, decoy: i === 2 })),
   lp: { ...editConfig.lp, blocks: [logo, button, share], entrance: 'fade', pattern: 'dots' },
-  ui: { ...editConfig.ui, photo: 'bottom', photoCaption: '秋祭り' },
+  ui: { ...editConfig.ui, photo: 'bottom', photoCaption: '秋祭り', photoFrame: 'white' },
   features: {
     findGame: true,
     spatialAudio: false,
@@ -74,7 +74,7 @@ describe('nextRequests（360 度）', () => {
   it('明示した「なし」も、使っていないとみなす', () => {
     const none: Ar360Config = {
       ...full,
-      ui: { ...full.ui, photo: 'none', photoCaption: undefined },
+      ui: { ...full.ui, photo: 'none', photoCaption: undefined, photoFrame: undefined },
       features: {
         ...full.features,
         ambient: { type: 'none' },
@@ -109,6 +109,18 @@ describe('nextRequests（360 度）', () => {
     expect(request).toMatchObject({
       label: '写真に文字を入れる',
       text: '撮った写真に、お店やイベントの名前を入れたいです。入れる文字は、',
+    });
+  });
+
+  it('撮影ボタンがあって枠が無ければ、文字の案の次に枠を案にする（photo-frame.md の R9）', () => {
+    const ui = { ...full.ui, photoCaption: '' };
+    expect(labels({ ...full, ui: { ...ui, photoFrame: undefined } }).slice(0, 2)).toEqual([
+      '写真に文字を入れる',
+      '写真に飾り枠を付ける',
+    ]);
+    expect(nextRequests({ ...full, ui: { ...full.ui, photoFrame: 'none' } })[0]).toEqual({
+      label: '写真に飾り枠を付ける',
+      text: '撮った写真に、雰囲気に合う飾り枠を付けてください。',
     });
   });
 

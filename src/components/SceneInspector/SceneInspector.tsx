@@ -7,6 +7,7 @@ import {
   HEX_COLOR,
   OBJECT_MOTIONS,
   OBJECT_SHAPES,
+  PHOTO_FRAMES,
   playsAmbientSound,
   showsPhoto,
   TAP_BURSTS,
@@ -121,6 +122,15 @@ const AMBIENTS = [
   { value: 'butterflies', label: '蝶' },
 ] as const;
 
+const PHOTO_FRAME_NAMES: Record<(typeof PHOTO_FRAMES)[number], string> = {
+  none: 'なし',
+  white: '白いふち',
+  instant: 'インスタント写真風',
+  color: 'ボタンの色のふち',
+  confetti: '紙吹雪のふち',
+  gold: '金の二重線',
+};
+
 const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
   none: '出さない',
   confetti: '紙吹雪',
@@ -179,6 +189,7 @@ export function SceneInspector({
   const wantImageBackground = wantImageFor === config.background;
   const errorsAt = (path: string, exact = false) => errorsFor(errors, path, exact);
   const { objects, layout, background } = config;
+  const photoFrame = config.ui.photoFrame ?? 'none';
 
   const setLayout = (patch: Partial<Layout>) =>
     onChange({ ...config, layout: { ...layout, ...patch } as Layout });
@@ -415,6 +426,17 @@ export function SceneInspector({
                 onChange({ ...config, ui: { ...config.ui, photoCaption } })
               }
             />
+          )}
+          {showsPhoto(config.ui.photo) && (
+            <SelectField
+              label="写真の枠"
+              value={photoFrame}
+              options={PHOTO_FRAMES.map((value) => ({ value, label: PHOTO_FRAME_NAMES[value] }))}
+              onChange={(value) => onChange({ ...config, ui: { ...config.ui, photoFrame: value } })}
+            />
+          )}
+          {showsPhoto(config.ui.photo) && photoFrame !== 'none' && (
+            <p className={styles.note}>書き出したページで撮影すると付きます</p>
           )}
           <CheckField
             label="照準を出す"
