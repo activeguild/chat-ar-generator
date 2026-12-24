@@ -1133,6 +1133,7 @@ describe('projectService', () => {
       image,
     );
     expect((await readdir(service.outputDir(id))).sort()).toEqual([
+      'ambient-sound.js',
       'ambient.js',
       'ar360.css',
       'ar360.js',
@@ -1169,6 +1170,7 @@ describe('projectService', () => {
     const result = await service.send(id, { kind: 'start' });
     expect(result.ok && result.value.publishedVersion).toBe(1);
     expect((await readdir(service.outputDir(id))).sort()).toEqual([
+      'ambient-sound.js',
       'ambient.js',
       'ar360.css',
       'ar360.js',

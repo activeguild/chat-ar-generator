@@ -142,6 +142,10 @@ describe('TOOLS', () => {
     );
     expect(section).toContain('商品紹介・作品や展示・記念の品');
     expect(section).toContain('見つけるゲームとは一緒に使えない');
+    // ar360-ambient-sound.md の R9
+    expect(section).toContain('水の中（underwater。海の中）から、背景の景色に合う 1 つを選ぶ');
+    expect(section).toContain('付けるときは ui.sound も top か bottom にして');
+    expect(section).toContain('人のにぎわい・音楽・BGM・音声ファイルは流せない');
     // find-game-clear-scene.md の R9
     expect(section).toContain('最後まで遊んだごほうびや結末を見せたい体験に向く');
     expect(section).toContain(
@@ -695,7 +699,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -963,7 +967,7 @@ describe('TOOLS', () => {
                 sound: {
                   type: 'string',
                   enum: ['none', 'top', 'bottom'],
-                  description: '音のオン・オフ。立体音響か花火が ON のときだけ出せる',
+                  description: '音のオン・オフ。立体音響・花火・環境音のどれかがあるときだけ出せる',
                 },
                 recenter: {
                   type: 'string',
@@ -1090,6 +1094,12 @@ describe('TOOLS', () => {
                   description:
                     '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。どの物も手に取れ、物ごとには選べない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
                 },
+                ambientSound: {
+                  type: 'string',
+                  enum: ['none', 'waves', 'rain', 'wind', 'birds', 'insects', 'underwater'],
+                  description:
+                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+                },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
             },
@@ -1139,7 +1149,7 @@ describe('prompt', () => {
     );
     // 機能はまとめた質問の答えを優先する（決定 127）
     expect(SYSTEM_PROMPT).toContain(
-      '3. 選ばれたプリセットの初期値（機能・並べ方の型・体験中の画面）から始め、カードの答えで上書きする。機能はカードで選んだ答えを優先し、「お任せ」のときだけプリセットの機能を使う。体験中の画面は選んだ機能で出せる部品だけにする（見つけるゲームが OFF なら見つけた数・照準を、立体音響と花火が OFF なら音のボタンを出さない）。',
+      '3. 選ばれたプリセットの初期値（機能・並べ方の型・体験中の画面）から始め、カードの答えで上書きする。機能はカードで選んだ答えを優先し、「お任せ」のときだけプリセットの機能を使う。体験中の画面は選んだ機能で出せる部品だけにする（見つけるゲームが OFF なら見つけた数・照準を、立体音響・花火・環境音がどれも無ければ音のボタンを出さない）。',
     );
     expect(SYSTEM_PROMPT).toContain(
       '途中でプリセットを変えるときは、タイトル・背景・オブジェクト・LP など決めた設定は残し、新しいプリセットで変わる所（機能・並べ方・体験中の画面）を提案して確認を取ってから変える',
@@ -1170,7 +1180,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(

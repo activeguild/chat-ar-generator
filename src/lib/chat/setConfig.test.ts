@@ -188,6 +188,21 @@ describe('setConfig（set_ar_config）', () => {
     expect(record.config).toEqual(withPhoto);
   });
 
+  it('省いた環境音は前の値を残し、音のボタンだけを足した書き出しも断らない（ar360-ambient-sound.md の R9）', async () => {
+    const rain: Ar360Config = {
+      ...editConfig,
+      arType: 'ar360',
+      features: { ...editConfig.features, ambientSound: 'rain' },
+    };
+    const ui: Ar360Config['ui'] = { ...editConfig.ui, sound: 'bottom' };
+    const record = projectRecord({ uploads: editUploads, config: rain });
+    const outcome = await setConfig(record, SET_AR_CONFIG, { ...editConfig, ui }, async () => {});
+    expect(outcome.text).toContain(
+      'features.ambientSound（rain）は書かれていなかったので、前の値を残しました。環境音を消すときは features.ambientSound に "none" を書いてください。',
+    );
+    expect(record.config).toEqual({ ...rain, ui });
+  });
+
   it('画像トラッキングから切り替えたときは引き継がない', async () => {
     const record = projectRecord({ uploads: editUploads, config: itConfig });
     const outcome = await setConfig(record, SET_AR_CONFIG, editConfig, async () => {});

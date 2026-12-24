@@ -52,6 +52,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'tap-burst.js'), 'tap-burst');
   await writeFile(join(sources.runtimeDir, 'photo-timer.js'), 'photo-timer');
   await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
+  await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
   await writeFile(join(sources.runtimeDir, 'frame-pace.js'), 'frame-pace');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(
@@ -124,6 +125,7 @@ describe('publishAr360', () => {
     const outputDir = join(root, 'output', 'p1');
     await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
     expect((await readdir(outputDir)).sort()).toEqual([
+      'ambient-sound.js',
       'ambient.js',
       'ar360.css',
       'ar360.js',

@@ -2,6 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
+import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
@@ -1619,18 +1620,26 @@ export function startAr360(THREE, config) {
   let master = null;
   let noiseBuf = null;
   let soundOn = true;
-  const useAudio = features.spatialAudio || features.fireworks;
+  let soundGate = null;
+  const ambientSound = features.ambientSound ?? 'none';
+  const useAudio = features.spatialAudio || features.fireworks || ambientSound !== 'none';
   function initAudio() {
-    if (!useAudio) return;
+    if (!useAudio || actx) return;
     try {
       actx = new (window.AudioContext || window.webkitAudioContext)();
       master = actx.createGain();
-      master.gain.value = 0.7;
+      // 体験画面のプレビューでは、音の準備（最初に画面を押したとき）より先にボタンで消せる
+      master.gain.value = soundOn ? 0.7 : 0;
       master.connect(actx.destination);
       actx.resume();
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+      // 編集画面では、直すたびに組み直して鳴り直すので流さない
+      if (ambientSound !== 'none' && !editor) {
+        soundGate = createSoundGate(actx, master);
+        playAmbientSound(actx, ambientSound, soundGate.node);
+      }
     } catch (err) {
       console.warn(err);
       actx = null;
@@ -1737,7 +1746,11 @@ export function startAr360(THREE, config) {
     on('snd', 'click', () => {
       soundOn = !soundOn;
       if (master) master.gain.value = soundOn ? 0.7 : 0;
+      // 体験画面のプレビューでは、画面を押す前にキーだけで「音あり」にできる。
+      // 開始画面の裏にあるボタンも Tab で選べるので、体験を始める前は鳴らさない
+      if (soundOn && $('start').style.display === 'none') initAudio();
       if (actx && soundOn) actx.resume();
+      if (soundOn) soundGate?.reopen();
       $('snd').setAttribute('aria-pressed', String(soundOn));
       $('snd').textContent = soundOn ? '音あり' : '音なし';
     });

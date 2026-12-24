@@ -229,6 +229,17 @@ export const TAP_BURSTS = ['none', 'confetti', 'sparkle', 'hearts', 'stars'] as 
 /** 体験を始めたときの、オブジェクトの登場のしかた（docs/specs/ar360-entrance-style.md） */
 export const ENTRANCES = ['pop', 'drop', 'rise', 'spin', 'none'] as const;
 
+/** 体験の間、流し続ける音（docs/specs/ar360-ambient-sound.md） */
+export const AMBIENT_SOUNDS = [
+  'none',
+  'waves',
+  'rain',
+  'wind',
+  'birds',
+  'insects',
+  'underwater',
+] as const;
+
 export type Completion = z.infer<typeof Completion>;
 
 /** LP の部品の現れ方。none = 動かさない、fade = ふわっと、rise = 下から浮かび上がる */
@@ -326,6 +337,8 @@ export const Ar360ConfigSchema = z
         clearScene: z.enum(['none', ...SCENE_IDS]).optional(),
         // 押した物を手に取って見る（docs/specs/ar360-pick-up.md）。無ければ回って弾むだけ
         pickUp: z.boolean().optional(),
+        // この項目より前に作った設定には無く、流さないとみなす
+        ambientSound: z.enum(AMBIENT_SOUNDS).optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -404,8 +417,14 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
   });
   errors.push(...lpErrors(config.lp));
   const { features, ui } = config;
-  if (ui.sound !== 'none' && !features.spatialAudio && !features.fireworks) {
-    errors.push('ui.sound: 音のボタンは立体音響か花火を ON にしたときだけ出せます');
+  const ambientSound = features.ambientSound ?? previous?.features.ambientSound ?? 'none';
+  if (
+    ui.sound !== 'none' &&
+    !features.spatialAudio &&
+    !features.fireworks &&
+    ambientSound === 'none'
+  ) {
+    errors.push('ui.sound: 音のボタンは立体音響・花火・環境音のどれかを ON にしたときだけ出せます');
   }
   if (!features.findGame && (ui.counter !== 'none' || ui.reticle)) {
     errors.push('ui: 見つけた数・照準は見つけるゲームを ON にしたときだけ出せます');
@@ -457,6 +476,11 @@ export function hidesNames({ features }: Ar360Config): boolean {
 /** 押した物を手に取って見られるか（見つけるゲームが ON の間は効かない） */
 export function picksUp({ features }: Ar360Config): boolean {
   return !features.findGame && features.pickUp === true;
+}
+
+/** 環境音を流すか（設定に無いのは「なし」と同じ） */
+export function playsAmbientSound({ features }: Ar360Config): boolean {
+  return features.ambientSound !== undefined && features.ambientSound !== 'none';
 }
 
 /** 全部見つけたときに替わる景色。変えない・見つけるゲームが OFF なら null */
@@ -570,7 +594,7 @@ function carriedPhotoCaption(previous: Ar360Config, next: Ar360Config): string |
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・クリアのメッセージ・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -594,6 +618,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   if (next.features.entrance === undefined && previous.features.entrance !== undefined) {
     kept = { ...kept, features: { ...kept.features, entrance: previous.features.entrance } };
+  }
+  if (next.features.ambientSound === undefined && previous.features.ambientSound !== undefined) {
+    const { ambientSound } = previous.features;
+    kept = { ...kept, features: { ...kept.features, ambientSound } };
   }
   const findOrder = carriedFindOrder(previous, next);
   if (findOrder !== undefined) {
@@ -665,6 +693,10 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (clearSceneKept) kept.push(`features.clearScene（${clearScene}）`);
   const pickUpKept = carriedPickUp(previous, next) === true;
   if (pickUpKept) kept.push('features.pickUp（true）');
+  const ambientSound =
+    next.features.ambientSound === undefined ? previous.features.ambientSound : undefined;
+  const ambientSoundKept = ambientSound !== undefined && ambientSound !== 'none';
+  if (ambientSoundKept) kept.push(`features.ambientSound（${ambientSound}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const droppedAmbient =
@@ -699,6 +731,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       ? '全部見つけても景色を変えないときは features.clearScene に "none" を書いてください。'
       : '',
     pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
+    ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

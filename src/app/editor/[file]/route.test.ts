@@ -32,6 +32,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'tap-burst.js'), '// tap burst');
   await writeFile(join(root, 'runtime', 'photo-timer.js'), '// photo timer');
   await writeFile(join(root, 'runtime', 'pick-up.js'), '// pick up');
+  await writeFile(join(root, 'runtime', 'ambient-sound.js'), '// ambient sound');
   await writeFile(join(root, 'runtime', 'frame-pace.js'), '// frame pace');
   await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
   await writeFile(join(root, 'runtime', 'image-tracking-editor.js'), '// parts editor');
@@ -64,6 +65,7 @@ describe('GET /editor/<ファイル>', () => {
       ['tap-burst.js', '// tap burst'],
       ['photo-timer.js', '// photo timer'],
       ['pick-up.js', '// pick up'],
+      ['ambient-sound.js', '// ambient sound'],
       ['frame-pace.js', '// frame pace'],
       ['image-tracking.js', '// image tracking'],
       ['image-tracking-editor.js', '// parts editor'],

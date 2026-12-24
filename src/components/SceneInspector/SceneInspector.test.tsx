@@ -291,6 +291,42 @@ describe('SceneInspector', () => {
     expect(latest.features).toEqual({ ...editConfig.features, pickUp: false });
   });
 
+  it('環境音を選べ、編集画面では鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8）', async () => {
+    const { unmount } = render(<Harness start={section('features')} />);
+    const field = screen.getByLabelText('環境音');
+    const silent = '編集画面では鳴りません。書き出したページで体験を始めると流れます';
+    const advice = '音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです';
+    expect(field).toHaveValue('none');
+    expect([...field.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'なし',
+      '波',
+      '雨',
+      '風',
+      '小鳥',
+      '虫の声',
+      '水の中',
+    ]);
+    expect(screen.queryByText(silent)).toBeNull();
+    expect(screen.queryByText(advice)).toBeNull();
+    await userEvent.selectOptions(field, '波');
+    expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'waves' });
+    expect(screen.getByText(silent)).toBeInTheDocument();
+    expect(screen.getByText(advice)).toBeInTheDocument();
+    await userEvent.selectOptions(field, 'なし');
+    expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'none' });
+    expect(screen.queryByText(silent)).toBeNull();
+    expect(screen.queryByText(advice)).toBeNull();
+    unmount();
+    const withButton: Ar360Config = {
+      ...editConfig,
+      features: { ...editConfig.features, ambientSound: 'rain' },
+      ui: { ...editConfig.ui, sound: 'bottom' },
+    };
+    render(<Harness initial={withButton} start={section('features')} />);
+    expect(screen.getByText(silent)).toBeInTheDocument();
+    expect(screen.queryByText(advice)).toBeNull();
+  });
+
   it('見つけるゲームが ON なら手に取って見る欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', async () => {
     const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
     expect(screen.queryByRole('checkbox', { name: '手に取って見る' })).toBeNull();
@@ -546,7 +582,7 @@ describe('SceneInspector', () => {
     expect(within(ui).getByLabelText('撮影ボタン')).toHaveValue('none');
     await userEvent.selectOptions(within(ui).getByLabelText('音のボタン'), 'top');
     expect(within(ui).getByLabelText('音のボタン')).toHaveAccessibleDescription(
-      '音のボタンは立体音響か花火を ON にしたときだけ出せます',
+      '音のボタンは立体音響・花火・環境音のどれかを ON にしたときだけ出せます',
     );
     await userEvent.click(within(ui).getByRole('checkbox', { name: '照準を出す' }));
     expect(
@@ -1048,7 +1084,9 @@ describe('SceneInspector', () => {
     ]);
     await userEvent.selectOptions(sound, 'top');
     expect(
-      within(ui).getAllByText('音のボタンは立体音響か花火を ON にしたときだけ出せます'),
+      within(ui).getAllByText(
+        '音のボタンは立体音響・花火・環境音のどれかを ON にしたときだけ出せます',
+      ),
     ).toHaveLength(1);
     await userEvent.selectOptions(sound, 'none');
     expect(latest.ui.sound).toBe('none');

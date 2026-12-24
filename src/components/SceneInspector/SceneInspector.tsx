@@ -1,10 +1,12 @@
 import { Fragment, useState } from 'react';
 import {
+  AMBIENT_SOUNDS,
   type Ar360Config,
   ENTRANCES,
   HEX_COLOR,
   OBJECT_MOTIONS,
   OBJECT_SHAPES,
+  playsAmbientSound,
   showsPhoto,
   TAP_BURSTS,
 } from '../../lib/ar360/config';
@@ -119,6 +121,16 @@ const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
   sparkle: 'きらめき',
   hearts: 'ハート',
   stars: '星',
+};
+
+const AMBIENT_SOUND_NAMES: Record<(typeof AMBIENT_SOUNDS)[number], string> = {
+  none: 'なし',
+  waves: '波',
+  rain: '雨',
+  wind: '風',
+  birds: '小鳥',
+  insects: '虫の声',
+  underwater: '水の中',
 };
 
 const ENTRANCE_NAMES: Record<(typeof ENTRANCES)[number], string> = {
@@ -350,6 +362,24 @@ export function SceneInspector({
           {!['pop', 'none'].includes(config.features.entrance ?? 'pop') && (
             <p className={styles.note}>
               編集画面では動きません。書き出したページで体験を始めたときに動きます
+            </p>
+          )}
+          <SelectField
+            label="環境音"
+            value={config.features.ambientSound ?? 'none'}
+            options={AMBIENT_SOUNDS.map((value) => ({ value, label: AMBIENT_SOUND_NAMES[value] }))}
+            onChange={(ambientSound) =>
+              onChange({ ...config, features: { ...config.features, ambientSound } })
+            }
+          />
+          {playsAmbientSound(config) && (
+            <p className={styles.note}>
+              編集画面では鳴りません。書き出したページで体験を始めると流れます
+            </p>
+          )}
+          {playsAmbientSound(config) && config.ui.sound === 'none' && (
+            <p className={styles.note}>
+              音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
             </p>
           )}
         </FieldGroup>
