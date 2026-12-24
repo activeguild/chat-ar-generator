@@ -77,6 +77,15 @@ function middlePage(columns: HTMLElement | null) {
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
 
+/** いま押しているキーの続き（キーリピート）を、次に押し直すまで働かせない */
+function ignoreHeldKey() {
+  const onKey = (event: KeyboardEvent) => {
+    if (event.repeat) event.preventDefault();
+    else window.removeEventListener('keydown', onKey, true);
+  };
+  window.addEventListener('keydown', onKey, true);
+}
+
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
   projectId,
@@ -163,6 +172,8 @@ export function EditorOverlay({
   const openProblem = (selection: ProblemSelection | null) => {
     // 開いた設定の欄にすぐ移れるよう、先に描き直す
     if (selection !== null) flushSync(() => select(selection));
+    // ボタンを押した Enter の続きが、移った先の欄に改行を入れないようにする
+    ignoreHeldKey();
     const field = settings.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     (selection === null ? problemList.current : (field ?? problemList.current))?.focus();
   };

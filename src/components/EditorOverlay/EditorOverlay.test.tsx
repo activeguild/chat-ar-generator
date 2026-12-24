@@ -239,6 +239,22 @@ describe('EditorOverlay', () => {
       expect(screen.getByLabelText('見出し（30 文字まで）')).toHaveFocus();
     });
 
+    it('Enter を押し続けて開いても、開いた欄に改行を入れない。押し直した Enter は入る（R6）', async () => {
+      stubMatchMedia(true);
+      setup();
+      await userEvent.click(screen.getByRole('button', { name: '文: 本文' }));
+      await userEvent.clear(screen.getByLabelText(/^文言/));
+      await userEvent.click(screen.getByRole('button', { name: 'ページ全体' }));
+      await userEvent.click(opener() as HTMLElement);
+      const text = screen.getByLabelText(/^文言/);
+      expect(text).toHaveFocus();
+      // fireEvent は、既定の動き（改行）を止めたときに false を返す
+      expect(fireEvent.keyDown(text, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(text, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(text, { key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(text, { key: 'Enter', repeat: true })).toBe(true);
+    });
+
     it('同じ所に誤りの欄が 2 つあれば、1 行にまとめて、上の欄を開く（R3）', async () => {
       stubMatchMedia(true);
       const lp = { ...editConfig.lp, textColor: '#12', buttonColor: '#12' };
