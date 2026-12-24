@@ -1,9 +1,16 @@
 import QRCode from 'qrcode';
-import type { ArConfig } from '../ar/config';
+import { type ArConfig, isImageTracking } from '../ar/config';
+import { panoramaFile } from '../ar360/scenes';
 import { QUIET_ZONE } from './printQr';
 
-/** AR の設定から決まるポスターの見た目。色は LP の開始ボタンの色 */
-export type PosterStyle = { title: string; color: string; textColor: string };
+/** ポスターに入れる絵。360 度は背景（scene）、画像トラッキングはかざす画像（target）。file は書き出したページのフォルダでの名前 */
+type PosterPicture = { kind: 'scene' | 'target'; file: string };
+
+/** 紙やカードの画像に使う、AR のタイトルと、LP の開始ボタンの色 */
+export type ArLook = { title: string; color: string; textColor: string };
+
+/** AR の設定から決まるポスターの見た目 */
+export type PosterStyle = ArLook & { picture: PosterPicture };
 
 export type Poster = {
   heading: string;
@@ -14,8 +21,22 @@ export type Poster = {
   textColor: string;
 };
 
-export function posterStyle({ title, lp }: ArConfig): PosterStyle {
-  return { title, color: lp.buttonColor, textColor: lp.buttonTextColor };
+export function posterStyle(config: ArConfig): PosterStyle {
+  const { title, lp } = config;
+  const picture: PosterPicture = isImageTracking(config)
+    ? { kind: 'target', file: config.target.file }
+    : { kind: 'scene', file: panoramaFile(config.background) };
+  return { title, color: lp.buttonColor, textColor: lp.buttonTextColor, picture };
+}
+
+export type LoadedPicture = { kind: PosterPicture['kind']; image: HTMLImageElement };
+
+/** 描ける状態まで画像を読む。読めなければ reject する */
+export async function loadPicture(src: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return image;
 }
 
 /** QR コードを置く場所（中心と、まわりの余白まで含めた幅） */
@@ -49,6 +70,32 @@ const HEADING: TextBox = { ...COLUMN, centerY: BAND_HEIGHT / 2, height: 800, max
 const MESSAGE: TextBox = { ...COLUMN, centerY: 1220, height: 340, max: 110, min: 70 };
 const CAPTION: TextBox = { ...COLUMN, centerY: 2880, height: 130, max: 90, min: 70 };
 const URL_TEXT: TextBox = { ...COLUMN, centerY: 3170, height: 340, max: 60, min: 40 };
+
+/** 絵を入れたときの並び。文字と QR コードを寄せて、絵を大きく取る */
+const PICTURE_BAND_HEIGHT = 560;
+const PICTURE_BOTTOM = 2480;
+const TARGET_MARGIN = { side: 200, top: 80, topAfterMessage: 20, bottom: 20 };
+const PICTURE_HEADING: TextBox = {
+  ...COLUMN,
+  centerY: PICTURE_BAND_HEIGHT / 2,
+  height: 440,
+  max: 220,
+  min: 110,
+};
+const PICTURE_MESSAGE: TextBox = { ...COLUMN, centerY: 690, height: 200, max: 90, min: 60 };
+/** 案内の文を書いたときに、絵を始める高さ */
+const PICTURE_TOP_AFTER_MESSAGE = 820;
+const PICTURE_QR: QrBox = { centerX: 620, centerY: 2950, size: 800 };
+const SIDE = { centerX: 1690, width: 1180 };
+const SIDE_CAPTION: TextBox = { ...SIDE, centerY: 2760, height: 340, max: 90, min: 60 };
+const SIDE_URL: TextBox = { ...SIDE, centerY: 3190, height: 320, max: 50, min: 30 };
+const SIDE_STEP = { ...SIDE, height: 200, max: 75, min: 60 };
+const TARGET_STEPS: { text: string; box: TextBox }[] = [
+  { text: '① QR コードをカメラで読み取る', box: { ...SIDE_STEP, centerY: 2650 } },
+  { text: '② 開いたら、上の絵にかざす', box: { ...SIDE_STEP, centerY: 2870 } },
+];
+/** 360 度画像の正面から切り出す横の割合（120 度）。広いと端がゆがみ、狭いと何の景色か分からない */
+const SCENE_VIEW = 1 / 3;
 
 const NO_LINE_START = /^[\p{Pe}\p{Pf}、。，．・：；？！,.:;?!ー〜…％%]/u;
 const NO_LINE_END = /[\p{Ps}\p{Pi}]$/u;
@@ -154,17 +201,66 @@ export function paintPng(
   return png;
 }
 
-/** ポスターの PNG（そのまま保存できる data URL） */
-export function createPoster({ heading, message, url, color, textColor }: Poster): string {
+const SCAN = 'スマホのカメラで QR コードを読み取ってください';
+
+function drawPlain(g: CanvasRenderingContext2D, poster: Poster) {
+  g.fillStyle = poster.color;
+  g.fillRect(0, 0, WIDTH, BAND_HEIGHT);
+  g.fillStyle = poster.textColor;
+  drawText(g, poster.heading, HEADING, 700);
+  g.fillStyle = BLACK;
+  if (poster.message !== '') drawText(g, poster.message, MESSAGE, 700);
+  drawText(g, SCAN, CAPTION, 700);
+  drawText(g, poster.url, URL_TEXT, 400);
+  drawQr(g, poster.url, QR);
+}
+
+/** 360 度画像の正面を、紙の左右いっぱいに描く */
+function drawScene(g: CanvasRenderingContext2D, image: HTMLImageElement, top: number) {
+  const height = PICTURE_BOTTOM - top;
+  const w = image.width * SCENE_VIEW;
+  const h = (w * height) / WIDTH;
+  g.drawImage(image, (image.width - w) / 2, (image.height - h) / 2, w, h, 0, top, WIDTH, height);
+}
+
+/** かざす画像の全体を、余白の内側にいちばん大きく描く */
+function drawTarget(g: CanvasRenderingContext2D, image: HTMLImageElement, top: number) {
+  const bottom = PICTURE_BOTTOM - TARGET_MARGIN.bottom;
+  const room = { width: WIDTH - TARGET_MARGIN.side * 2, height: bottom - top };
+  const scale = Math.min(room.width / image.width, room.height / image.height);
+  const w = image.width * scale;
+  const h = image.height * scale;
+  const x = (WIDTH - w) / 2;
+  const y = top + (room.height - h) / 2;
+  g.drawImage(image, 0, 0, image.width, image.height, x, y, w, h);
+}
+
+function drawWithPicture(
+  g: CanvasRenderingContext2D,
+  poster: Poster,
+  { kind, image }: LoadedPicture,
+) {
+  const noMessage = poster.message === '';
+  const top = noMessage ? PICTURE_BAND_HEIGHT : PICTURE_TOP_AFTER_MESSAGE;
+  g.imageSmoothingQuality = 'high';
+  if (kind === 'scene') drawScene(g, image, top);
+  else drawTarget(g, image, top + TARGET_MARGIN[noMessage ? 'top' : 'topAfterMessage']);
+  g.fillStyle = poster.color;
+  g.fillRect(0, 0, WIDTH, PICTURE_BAND_HEIGHT);
+  g.fillStyle = poster.textColor;
+  drawText(g, poster.heading, PICTURE_HEADING, 700);
+  g.fillStyle = BLACK;
+  if (!noMessage) drawText(g, poster.message, PICTURE_MESSAGE, 700);
+  if (kind === 'scene') drawText(g, SCAN, SIDE_CAPTION, 700);
+  else for (const { text, box } of TARGET_STEPS) drawText(g, text, box, 700);
+  drawText(g, poster.url, SIDE_URL, 400);
+  drawQr(g, poster.url, PICTURE_QR);
+}
+
+/** ポスターの PNG（そのまま保存できる data URL）。絵を渡すと、絵の入った並びにする */
+export function createPoster(poster: Poster, picture: LoadedPicture | null = null): string {
   return paintPng(WIDTH, HEIGHT, (g) => {
-    g.fillStyle = color;
-    g.fillRect(0, 0, WIDTH, BAND_HEIGHT);
-    g.fillStyle = textColor;
-    drawText(g, heading, HEADING, 700);
-    g.fillStyle = BLACK;
-    if (message !== '') drawText(g, message, MESSAGE, 700);
-    drawText(g, 'スマホのカメラで QR コードを読み取ってください', CAPTION, 700);
-    drawText(g, url, URL_TEXT, 400);
-    drawQr(g, url, QR);
+    if (picture === null) drawPlain(g, poster);
+    else drawWithPicture(g, poster, picture);
   });
 }

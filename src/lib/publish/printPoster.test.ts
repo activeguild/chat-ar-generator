@@ -1,7 +1,15 @@
 import QRCode from 'qrcode';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fontSize, square, stubCanvas } from '../../../test/canvas';
-import { createPoster, fitText, type Poster, posterStyle, splitWords } from './printPoster';
+import type { ArConfig } from '../ar/config';
+import {
+  createPoster,
+  fitText,
+  loadPicture,
+  type Poster,
+  posterStyle,
+  splitWords,
+} from './printPoster';
 
 const poster: Poster = {
   heading: 'みんなの宝探し',
@@ -16,12 +24,26 @@ afterEach(() => {
 });
 
 describe('posterStyle', () => {
-  it('タイトルと、LP の開始ボタンの色を使う', () => {
-    const config = { title: '宝探し', lp: { buttonColor: '#112233', buttonTextColor: '#ffffff' } };
-    expect(posterStyle(config as Parameters<typeof posterStyle>[0])).toEqual({
+  const lp = { buttonColor: '#112233', buttonTextColor: '#ffffff' };
+  const style = (config: object) => posterStyle({ title: '宝探し', lp, ...config } as ArConfig);
+
+  it('タイトルと、LP の開始ボタンの色と、360 度の背景の画像を使う', () => {
+    expect(style({ background: { type: 'scene', scene: 'sakura-day' } })).toEqual({
       title: '宝探し',
       color: '#112233',
       textColor: '#ffffff',
+      picture: { kind: 'scene', file: 'scene-sakura-day.jpg' },
+    });
+    expect(style({ background: { type: 'image', file: 'image-2.png' } }).picture).toEqual({
+      kind: 'scene',
+      file: 'image-2.png',
+    });
+  });
+
+  it('画像トラッキングは、かざす画像を使う', () => {
+    expect(style({ arType: 'imageTracking', target: { file: 'image-1.jpg' } }).picture).toEqual({
+      kind: 'target',
+      file: 'image-1.jpg',
     });
   });
 });
@@ -168,5 +190,139 @@ describe('createPoster', () => {
     expect(() => createPoster(poster)).toThrow('画像を作れません');
     getContext.mockReturnValue(null);
     expect(() => createPoster(poster)).toThrow('キャンバスを使えません');
+  });
+});
+
+describe('絵の入ったポスター', () => {
+  const image = (width: number, height: number) =>
+    Object.assign(new Image(), { width, height }) as HTMLImageElement;
+  const scene = { kind: 'scene', image: image(6144, 3072) } as const;
+  const long = {
+    ...poster,
+    heading: '宝'.repeat(40),
+    message: '案'.repeat(60),
+    url: `https://example.com/${'a'.repeat(280)}`,
+  };
+
+  it('360 度の背景は、正面の 120 度を紙の左右いっぱいに、ゆがめずに描く', () => {
+    const { images, texts, rects } = stubCanvas();
+    expect(createPoster(poster, scene)).toBe('data:image/png;base64,AA');
+    const [drawn] = images();
+    expect(images()).toHaveLength(1);
+    expect(drawn?.image).toBe(scene.image);
+    const [sx = 0, sy = 0, sw = 0, sh = 0] = drawn?.from ?? [];
+    const [x, y, w = 0, h = 0] = drawn?.to ?? [];
+    expect([sx, sw]).toEqual([2048, 2048]);
+    expect(sy + sh / 2).toBeCloseTo(1536);
+    expect(sw / sh).toBeCloseTo(w / h);
+    expect([x, y, w, h]).toEqual([0, 820, 2480, 1660]);
+    expect(rects()[1]).toEqual({ kind: 'rect', fill: '#e52e2e', box: [0, 0, 2480, 560] });
+    const lines = texts().map((c) => c.text);
+    expect(lines.slice(0, 2)).toEqual(['みんなの宝探し', 'アプリ不要']);
+    expect(lines.slice(2, -1).join('').replaceAll(' ', '')).toBe(
+      'スマホのカメラでQRコードを読み取ってください',
+    );
+    expect(lines.at(-1)).toBe('https://example.com/ar/');
+  });
+
+  it('案内の文が空なら、帯のすぐ下から絵を始める', () => {
+    const { images } = stubCanvas();
+    createPoster({ ...poster, message: '' }, scene);
+    expect(images()[0]?.to).toEqual([0, 560, 2480, 1920]);
+  });
+
+  it.each([
+    ['縦長', 900, 1200],
+    ['横長', 4096, 1024],
+    ['小さい正方形', 640, 640],
+  ])('かざす画像（%s）は、全体を余白の内側に、ゆがめずにいちばん大きく描く', (_, width, height) => {
+    for (const message of ['', 'アプリ不要']) {
+      const { images } = stubCanvas();
+      createPoster({ ...poster, message }, { kind: 'target', image: image(width, height) });
+      const [drawn] = images();
+      expect(drawn?.from).toEqual([0, 0, width, height]);
+      const [x = 0, y = 0, w = 0, h = 0] = drawn?.to ?? [];
+      expect(w / h).toBeCloseTo(width / height);
+      expect(x + w / 2).toBeCloseTo(1240);
+      expect(x).toBeGreaterThanOrEqual(200);
+      const top = message === '' ? 640 : 840;
+      expect(y).toBeGreaterThanOrEqual(top);
+      expect(y + h).toBeLessThanOrEqual(2460);
+      expect(Math.abs(w - 2080) < 0.01 || Math.abs(h - (2460 - top)) < 0.01).toBe(true);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('かざす画像のときは、読み取ってからかざす順番を書く', () => {
+    const { texts } = stubCanvas();
+    createPoster(poster, { kind: 'target', image: image(900, 1200) });
+    expect(
+      texts()
+        .slice(2, -1)
+        .map((c) => c.text)
+        .join('')
+        .replaceAll(' ', ''),
+    ).toBe('①QRコードをカメラで読み取る②開いたら、上の絵にかざす');
+  });
+
+  it.each(['scene', 'target'] as const)(
+    '上限の長さでも、文字は全部残り、帯・絵・QR コード・ほかの文字と重ならない（%s）',
+    (kind) => {
+      const { texts, rects, images } = stubCanvas();
+      createPoster(long, { kind, image: image(1200, 1600) });
+      const lines = texts().map((c) => {
+        const size = fontSize(c.font);
+        const width = square(c.text, size);
+        return {
+          text: c.text,
+          left: c.x - width / 2,
+          right: c.x + width / 2,
+          top: c.y - size / 2,
+          bottom: c.y + size / 2,
+        };
+      });
+      const joined = lines.map((c) => c.text).join('');
+      expect(joined.startsWith(long.heading + long.message)).toBe(true);
+      expect(joined.endsWith(long.url)).toBe(true);
+      lines.slice(1).forEach((line, i) => {
+        expect(line.top).toBeGreaterThanOrEqual(lines[i]?.bottom ?? 0);
+      });
+      const heading = lines.filter((c) => c.text.startsWith('宝'));
+      expect(heading.at(-1)?.bottom).toBeLessThan(560);
+      const message = lines.filter((c) => c.text.startsWith('案'));
+      expect(message[0]?.top).toBeGreaterThan(560);
+      const [, y = 0, , h = 0] = images()[0]?.to ?? [];
+      expect(message.at(-1)?.bottom).toBeLessThan(y);
+
+      const qr = rects().slice(2);
+      const cell = qr[0]?.box[2] ?? 0;
+      // 300 dpi で 0.7 mm 以上
+      expect(cell).toBeGreaterThanOrEqual(9);
+      const lefts = qr.map((c) => c.box[0] ?? 0);
+      const tops = qr.map((c) => c.box[1] ?? 0);
+      expect(Math.min(...tops) - cell * 4).toBeGreaterThanOrEqual(y + h);
+      expect(Math.max(...tops) + cell * 5).toBeLessThan(3400);
+      for (const line of lines.slice(heading.length + message.length)) {
+        expect(line.top).toBeGreaterThan(y + h);
+        expect(line.left).toBeGreaterThan(Math.max(...lefts) + cell * 5);
+        expect(line.right).toBeLessThanOrEqual(2280);
+        expect(line.bottom).toBeLessThan(3400);
+      }
+    },
+  );
+});
+
+describe('loadPicture', () => {
+  it('画像を読み終えてから渡す', async () => {
+    const decode = vi.fn().mockResolvedValue(undefined);
+    HTMLImageElement.prototype.decode = decode;
+    const image = await loadPicture('/ar/p1/image-1.jpg');
+    expect(image.getAttribute('src')).toBe('/ar/p1/image-1.jpg');
+    expect(decode).toHaveBeenCalledOnce();
+  });
+
+  it('読めなければ失敗を伝える', async () => {
+    HTMLImageElement.prototype.decode = vi.fn().mockRejectedValue(new Error('404'));
+    await expect(loadPicture('/ar/p1/image-1.jpg')).rejects.toThrow('404');
   });
 });

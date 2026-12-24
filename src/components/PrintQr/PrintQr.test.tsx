@@ -140,7 +140,8 @@ describe('PrintQr', () => {
 
   it('ポスターの見た目を渡すと、QR コードを作った後にだけポスターの欄を出す', async () => {
     const user = userEvent.setup();
-    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff' };
+    const picture = { kind: 'scene', file: 'scene-beach-day.jpg' } as const;
+    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff', picture };
     render(<PrintQr projectId="p1" poster={poster} />);
     await user.click(screen.getByText('印刷用の QR コードを作る'));
     expect(screen.queryByRole('region', { name: 'ポスターと配るカード' })).toBeNull();
