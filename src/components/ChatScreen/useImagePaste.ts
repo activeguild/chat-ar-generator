@@ -22,10 +22,15 @@ function readable(line: string): string {
   }
 }
 
-/** 端末の中の場所ならファイル名の部分を、ほかはそのまま返す。末尾だけを比べると、名前で終わる URL や文も名前とみなしてしまう */
-function fileNameIn(line: string): string {
-  const isPlace = /^(file:|\/|[A-Za-z]:\\)/.test(line);
-  return isPlace ? readable(line).replace(/^.*[/\\]/, '') : line;
+/**
+ * ファイルをコピーしたときに OS が入れる、名前か場所の行か。
+ * 末尾だけを比べると、名前で終わる URL や文も当てはまるので、場所の形をした行だけで見る
+ */
+function isPlaceOf(line: string, name: string): boolean {
+  if (line === name) return true;
+  if (!/^(file:|\/|\\\\|[A-Za-z]:[\\/])/.test(line)) return false;
+  const place = readable(line).normalize();
+  return place.endsWith(`/${name}`) || place.endsWith(`\\${name}`);
 }
 
 /** Web ページの画像をコピーしたときの URL か。表計算ソフトの URL だけのセルは、HTML の中にも文字がある */
@@ -40,10 +45,10 @@ function isCopiedImageUrl(text: string, data: DataTransfer): boolean {
  * Web ページの画像をコピーしたときにブラウザが一緒に入れる画像の URL
  */
 function hasOwnText(data: DataTransfer, files: File[]): boolean {
-  const text = data.getData('text/plain').trim();
+  const text = data.getData('text/plain').normalize().trim();
   if (text === '' || isCopiedImageUrl(text, data)) return false;
   const names = files.map((file) => file.name.normalize());
-  const isName = (line: string) => names.includes(fileNameIn(line).normalize());
+  const isName = (line: string) => names.some((name) => isPlaceOf(line, name));
   return !text.split(/[\r\n]+/).every(isName);
 }
 
