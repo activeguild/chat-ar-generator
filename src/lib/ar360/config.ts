@@ -231,15 +231,15 @@ const singleLine = (max: number) =>
     .regex(/^(?!\s+$)[^\r\n\u2028\u2029]*$/, '改行の入った文字・空白だけの文字は使えません');
 
 /**
- * 見ても分からない文字（ゼロ幅の空白・制御文字・改行しない空白など）。改行は singleLine が断る。
- * 字の形を選ぶ文字は、英数字に付いたときだけ見ても分からない（絵文字・漢字では見た目が変わる）
+ * 目に見える文字と普通の空白だけか。見えない文字は種類が多く、断るほうを並べると漏れるので、通すほうを並べる。
+ * 字の形を選ぶ文字（U+FE0F など）は、見た目が変わる相手（数字の絵文字・絵文字・漢字）に付いたときだけ通す。改行は singleLine が断る
  */
-const UNSEEN =
-  /(?![\r\n])\p{Cc}|(?!\p{Variation_Selector})\p{Default_Ignorable_Code_Point}|(?<![^\p{ASCII}])\p{Variation_Selector}|\u2800|(?![ \u3000])\p{Zs}/u;
+const VISIBLE_ONLY =
+  /^(?:[0-9#*]\uFE0F\u20E3|(?!\p{ASCII})\p{Emoji}[\uFE0E\uFE0F]?|\p{Script=Han}[\u{E0100}-\u{E01EF}]?|(?![\p{Default_Ignorable_Code_Point}\u2800\uFFFC])[\p{L}\p{M}\p{N}\p{P}\p{S}]|[ \u3000\r\n\u2028\u2029])*$/u;
 
 /** コピーして使うコード。見た目と違う文字が入っていると、作った人は気づけないまま、使う先で断られる */
 const Code = singleLine(20).refine(
-  (code) => !UNSEEN.test(code),
+  (code) => VISIBLE_ONLY.test(code),
   '目に見えない文字や特殊な空白が入っています。貼り付けずに、キーボードで打ち直してください',
 );
 

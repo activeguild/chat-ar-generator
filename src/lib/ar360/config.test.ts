@@ -1023,6 +1023,12 @@ describe('クリアのカードのコード（find-game-clear-code.md）', () =>
     'さくら★\u200D',
     '👨\u200D🍳',
     '\u3164',
+    'さくら\uFE0F',
+    'ＡＫＩ\uFE0F',
+    '❤\uFE0F\uFE0F',
+    'AKI\uFFF9',
+    'AKI-2026\uFFFC',
+    'AKI\uD83D',
     '\u2800',
   ])('見ても分からない文字の入った %j は、理由を出して断る（R1）', (code) => {
     expect(parseAr360Config(withCode(code))).toEqual({
@@ -1038,7 +1044,9 @@ describe('クリアのカードのコード（find-game-clear-code.md）', () =>
     '秋　祭り',
     '★AKI–2026♪',
     'ＡＫＩ￥１',
-    '❤\uFE0F🎉',
+    '❤\uFE0F🎉👍🏽',
+    '1\uFE0F\u20E32\uFE0F\u20E3',
+    'ÉTÉ+₂½',
     '渡邉\u{E0100}',
     '벚꽃',
   ])('見えている文字だけの %j は通す（R1）', (code) => {
