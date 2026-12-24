@@ -20,6 +20,7 @@ import {
   mediaBubble,
   runTurn,
   TURN_TIMEOUT_MS,
+  type TurnInput,
   TurnInputError,
   UNANSWERED,
   uploadAnswer,
@@ -28,6 +29,7 @@ import {
 } from './agent';
 import { HIDDEN_REPLY } from './assistantText';
 import { editMessage, restoreMessage } from './edit';
+import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
 import { READ_FIRST } from './lpNotice';
 import { LEGACY_START_MESSAGES, START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { exampleBubble, exampleMessage, IDEA_START, ideaBubble } from './start';
@@ -1215,6 +1217,81 @@ describe('runTurn', () => {
       { kind: 'assistant', text: '作ります' },
       { kind: 'error', text: MESSAGES.failed },
     ]);
+  });
+
+  describe('残りはお任せで仕上げる（chat-leave-rest.md）', () => {
+    const question: Question = {
+      id: 'toolu_q',
+      text: '時間帯は？',
+      options: [{ label: '夜', value: 'night' }],
+      multiple: false,
+      allowText: true,
+      image: false,
+    };
+    const asked = project({
+      config,
+      publishedVersion: 1,
+      history: [
+        { role: 'user', content: [{ type: 'text', text: 'はじめ' }] },
+        { role: 'assistant', content: [ask('toolu_q') as never] },
+      ],
+      pendingQuestion: question,
+      pendingToolUseId: 'toolu_q',
+      timeline: [{ kind: 'question', question, answer: null }],
+    });
+    const finish: TurnInput = {
+      kind: 'answer',
+      questionId: 'toolu_q',
+      choices: ['night'],
+      text: '',
+      finish: true,
+    };
+
+    it('答えと指示を Claude に渡し、質問は断って、書き出しと文で終わる（R3〜R5）', async () => {
+      const { deps: d, calls } = deps([
+        message([tool('toolu_1', 'set_ar_config', config), ask('toolu_2')], 'tool_use'),
+        message([text('仕上げました')]),
+      ]);
+      const result = await runTurn(asked, finish, d);
+      const shown = `夜\n${FINISH_TEXT}`;
+      expect(result.history[2]?.content).toEqual([
+        { type: 'tool_result', tool_use_id: 'toolu_q', content: shown + FINISH_NOTE },
+      ]);
+      expect(calls[1]?.messages[4]?.content).toContainEqual({
+        type: 'tool_result',
+        tool_use_id: 'toolu_2',
+        is_error: true,
+        content: NO_MORE_QUESTIONS,
+      });
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.publishedVersion).toBe(2);
+      expect(result.timeline).toMatchObject([
+        { kind: 'question', answer: shown },
+        { kind: 'user', text: shown },
+        { kind: 'assistant', text: '仕上げました', published: true },
+      ]);
+    });
+
+    it('失敗して再送しても質問は断り、次に送った後の質問は出す（R5）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const failed = await runTurn(asked, finish, deps([new Error('500')]).deps);
+      expect(failed.needsRetry).toBe(true);
+      const { deps: d } = deps([
+        message([ask('toolu_2')], 'tool_use'),
+        message([text('できました')]),
+      ]);
+      const retried = await runTurn(failed, { kind: 'retry' }, d);
+      expect(retried.pendingQuestion).toBeNull();
+      const { deps: next } = deps([message([ask('toolu_3')], 'tool_use')]);
+      const result = await runTurn(retried, { kind: 'text', text: '色を変えたい' }, next);
+      expect(result.pendingQuestion?.id).toBe('toolu_3');
+    });
+
+    it('書き出す前なら形の誤りで断る（R6）', async () => {
+      await expect(
+        runTurn({ ...asked, config: null, publishedVersion: 0 }, finish, deps([]).deps),
+      ).rejects.toThrow('回答の形が正しくありません');
+    });
   });
 
   it('設定と質問が同じ返答にあれば、設定の結果は回答と一緒に返すため保留する', async () => {

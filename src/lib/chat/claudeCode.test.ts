@@ -25,6 +25,7 @@ import {
   runClaudeCodeTurn,
 } from './claudeCode';
 import { editMessage, restoreMessage, unheardEdit } from './edit';
+import { FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS } from './finish';
 import { READ_FIRST } from './lpNotice';
 import { START_MESSAGE, SYSTEM_PROMPT } from './prompt';
 import { copyBubble, copyMessage, exampleMessage, IDEA_START, ideaBubble } from './start';
@@ -1579,6 +1580,65 @@ describe('runClaudeCodeTurn', () => {
     expect(result.timeline.at(-1)).toEqual({
       kind: 'error',
       text: CLAUDE_CODE_MESSAGES.credentials,
+    });
+  });
+
+  describe('残りはお任せで仕上げる（chat-leave-rest.md）', () => {
+    const finish: TurnInput = {
+      kind: 'answer',
+      questionId: 'q1',
+      choices: [],
+      text: '',
+      finish: true,
+    };
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const published = { ...asked, config, publishedVersion: 1 };
+
+    it('指示を添えて送り、質問は断って、書き出しと文で終わる（R3〜R5）', async () => {
+      const replies: object[] = [];
+      const prompts: string[] = [];
+      const { sdk } = fakeSdk(async function* ({ prompt, callTool }) {
+        prompts.push(prompt);
+        await callTool('set_ar_config', { ...config, title: '朝の森' });
+        replies.push(await callTool('ask_user', ask));
+        yield* reply(init, text('仕上げました'), success);
+      });
+      const result = await runClaudeCodeTurn(published, finish, deps(sdk));
+      expect(prompts).toEqual([`質問「時間帯は？」への回答: ${FINISH_TEXT}${FINISH_NOTE}`]);
+      expect(replies).toEqual([{ text: NO_MORE_QUESTIONS, isError: true, stop: false }]);
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.timeline).toMatchObject([
+        { kind: 'question', answer: FINISH_TEXT },
+        { kind: 'user', text: FINISH_TEXT },
+        { kind: 'assistant', text: '仕上げました' },
+      ]);
+    });
+
+    it('失敗して再送しても質問は断り、次に送った後の質問は出す（R5）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const broken = fakeSdk(async function* () {
+        yield init;
+        throw new Error('spawn failed');
+      });
+      const failed = await runClaudeCodeTurn(published, finish, deps(broken.sdk));
+      expect(failed.needsRetry).toBe(true);
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', ask);
+        yield* reply(init, text('できました'), success);
+      });
+      const retried = await runClaudeCodeTurn(failed, { kind: 'retry' }, deps(sdk));
+      expect(retried.pendingQuestion).toBeNull();
+      const result = await runClaudeCodeTurn(retried, { kind: 'text', text: '色は？' }, deps(sdk));
+      expect(result.pendingQuestion?.text).toBe('これでよいですか？');
+    });
+
+    it('書き出す前なら形の誤りで断る（R6）', async () => {
+      const { sdk } = fakeSdk(async function* () {
+        yield* reply();
+      });
+      await expect(runClaudeCodeTurn(asked, finish, deps(sdk))).rejects.toThrow(
+        '回答の形が正しくありません',
+      );
     });
   });
 

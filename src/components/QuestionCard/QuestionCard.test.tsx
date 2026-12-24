@@ -14,11 +14,15 @@ vi.mock('@a2ui/react', async (importOriginal) => {
     A2uiSurface: ({
       surface,
     }: {
-      surface: { id: string; dispatchAction: (p: unknown, id: string) => Promise<void> };
+      surface: {
+        id: string;
+        dispatchAction: (p: unknown, id: string) => Promise<void>;
+        componentsModel: { get: (id: string) => object | undefined };
+      };
     }) => {
       const Markdown = useContext(actual.MarkdownComponentContext);
-      const send = (context: object) =>
-        void surface.dispatchAction({ event: { name: 'answer', context } }, 'submit');
+      const send = (context: object, name = 'answer') =>
+        void surface.dispatchAction({ event: { name, context } }, 'submit');
       return (
         <div data-surface={surface.id}>
           {Markdown && <Markdown markdown={'<b>時間帯は？</b>'} />}
@@ -36,6 +40,14 @@ vi.mock('@a2ui/react', async (importOriginal) => {
           >
             まとめて送信
           </button>
+          {surface.componentsModel.get('finish') && (
+            <button
+              type="button"
+              onClick={() => send({ questionId: 'toolu_1', choices: [], text: '' }, 'finish')}
+            >
+              残りはお任せで仕上げる
+            </button>
+          )}
           <button type="button" onClick={() => send({ questionId: 1 })}>
             壊れた送信
           </button>
@@ -57,7 +69,7 @@ const question: Question = {
 describe('QuestionCard', () => {
   it('質問のサーフェスを描き、文は HTML にせず文字で出す', () => {
     const { container } = render(
-      <QuestionCard question={question} disabled={false} onAnswer={vi.fn()} />,
+      <QuestionCard question={question} disabled={false} finishable={false} onAnswer={vi.fn()} />,
     );
     const region = screen.getByRole('region', { name: '質問' });
     expect(region).toHaveAttribute('aria-busy', 'false');
@@ -69,7 +81,9 @@ describe('QuestionCard', () => {
 
   it('送信ボタンの回答を渡す', async () => {
     const onAnswer = vi.fn();
-    render(<QuestionCard question={question} disabled={false} onAnswer={onAnswer} />);
+    render(
+      <QuestionCard question={question} disabled={false} finishable={false} onAnswer={onAnswer} />,
+    );
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
     await vi.waitFor(() =>
       expect(onAnswer).toHaveBeenCalledWith({
@@ -82,7 +96,9 @@ describe('QuestionCard', () => {
 
   it('まとめた質問では、質問ごとの回答を渡す', async () => {
     const onAnswer = vi.fn();
-    render(<QuestionCard question={question} disabled={false} onAnswer={onAnswer} />);
+    render(
+      <QuestionCard question={question} disabled={false} finishable={false} onAnswer={onAnswer} />,
+    );
     await userEvent.click(screen.getByRole('button', { name: 'まとめて送信' }));
     await vi.waitFor(() =>
       expect(onAnswer).toHaveBeenCalledWith({
@@ -94,9 +110,29 @@ describe('QuestionCard', () => {
     );
   });
 
+  it('残りを任せられるときだけボタンを出し、任せたことを渡す（chat-leave-rest.md）', async () => {
+    const onAnswer = vi.fn();
+    const name = '残りはお任せで仕上げる';
+    const { unmount } = render(
+      <QuestionCard question={question} disabled={false} finishable={false} onAnswer={onAnswer} />,
+    );
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    unmount();
+    render(<QuestionCard question={question} disabled={false} finishable onAnswer={onAnswer} />);
+    await userEvent.click(screen.getByRole('button', { name }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      questionId: 'toolu_1',
+      choices: [],
+      text: '',
+      finish: true,
+    });
+  });
+
   it('形の崩れたアクションは無視する', async () => {
     const onAnswer = vi.fn();
-    render(<QuestionCard question={question} disabled={false} onAnswer={onAnswer} />);
+    render(
+      <QuestionCard question={question} disabled={false} finishable={false} onAnswer={onAnswer} />,
+    );
     await userEvent.click(screen.getByRole('button', { name: '壊れた送信' }));
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(onAnswer).not.toHaveBeenCalled();
@@ -106,7 +142,7 @@ describe('QuestionCard', () => {
     const onAnswer = vi.fn();
     const scenes = { ...question, options: [{ label: '昼の海辺', value: 'beach-day' }] };
     const { container } = render(
-      <QuestionCard question={scenes} disabled={false} onAnswer={onAnswer} />,
+      <QuestionCard question={scenes} disabled={false} finishable={false} onAnswer={onAnswer} />,
     );
     expect(container.querySelector('[data-surface="q-toolu_1"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '送信' }));
@@ -115,7 +151,9 @@ describe('QuestionCard', () => {
 
   it('返答待ちのあいだは操作できず、送信しても渡さない', async () => {
     const onAnswer = vi.fn();
-    const { rerender } = render(<QuestionCard question={question} disabled onAnswer={onAnswer} />);
+    const { rerender } = render(
+      <QuestionCard question={question} disabled finishable={false} onAnswer={onAnswer} />,
+    );
     const region = screen.getByRole('region', { name: '質問', hidden: true });
     expect(region).toHaveAttribute('aria-busy', 'true');
     expect(region).toHaveAttribute('inert');
@@ -124,7 +162,9 @@ describe('QuestionCard', () => {
     expect(onAnswer).not.toHaveBeenCalled();
 
     const latest = vi.fn();
-    rerender(<QuestionCard question={question} disabled={false} onAnswer={latest} />);
+    rerender(
+      <QuestionCard question={question} disabled={false} finishable={false} onAnswer={latest} />,
+    );
     screen.getByRole('button', { name: '送信' }).click();
     await vi.waitFor(() => expect(latest).toHaveBeenCalledTimes(1));
     expect(onAnswer).not.toHaveBeenCalled();

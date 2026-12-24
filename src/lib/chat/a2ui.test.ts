@@ -408,6 +408,40 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('残りはお任せで仕上げる（chat-leave-rest.md の R1）', () => {
+    const buttons = (finishable?: boolean) => {
+      const processor = new MessageProcessor([basicCatalog]);
+      const messages = buildQuestionMessages(question, finishable);
+      expect(() => processor.processMessages(messages)).not.toThrow();
+      const components = messages[1]?.updateComponents?.components ?? [];
+      return components.filter((c) => c.component === 'Button');
+    };
+
+    it('頼まれたときだけ、送信の下に、同じ回答を渡す別のボタンを出す', () => {
+      expect(buttons().map((b) => b.id)).toEqual(['submit']);
+      const [submit, finish] = buttons(true);
+      const context = {
+        questionId: 'toolu_01',
+        choices: { '@path': '/choices' },
+        text: { '@path': '/text' },
+      };
+      expect(submit?.action).toEqual({ event: { name: 'answer', context } });
+      expect(finish).toEqual({
+        id: 'finish',
+        component: 'Button',
+        child: 'finishLabel',
+        action: { event: { name: 'finish', context } },
+      });
+      const components = buildQuestionMessages(question, true)[1]?.updateComponents?.components;
+      expect(components?.[0]?.children).toEqual(['text', 'choices', 'free', 'submit', 'finish']);
+      expect(components).toContainEqual({
+        id: 'finishLabel',
+        component: 'Text',
+        text: '残りはお任せで仕上げる',
+      });
+    });
+  });
+
   it('自由記述を許さないなら記述欄を出さない', () => {
     const update = buildQuestionMessages({ ...question, allowText: false })[1];
     expect(JSON.stringify(update)).toContain('"children":["text","choices","submit"]');
@@ -518,6 +552,22 @@ describe('answerFromAction', () => {
         context: { questionId: 'toolu_01', choices: ['night'], text: ' 星も ' },
       }),
     ).toEqual({ questionId: 'toolu_01', choices: ['night'], text: '星も' });
+  });
+
+  it('残りを任せるアクションは、回答に印を付ける', () => {
+    expect(
+      answerFromAction({ name: 'finish', context: { questionId: 'q', choices: [], text: '' } }),
+    ).toEqual({ questionId: 'q', choices: [], text: '', finish: true });
+    expect(answerFromAction({ name: 'finish', context: { questionId: 'q', parts: [{}] } })).toEqual(
+      {
+        questionId: 'q',
+        choices: [],
+        text: '',
+        parts: [{ choices: [], text: '' }],
+        finish: true,
+      },
+    );
+    expect(answerFromAction({ name: 'finish', context: {} })).toBeNull();
   });
 
   it('他のアクション・形の崩れた値は null', () => {

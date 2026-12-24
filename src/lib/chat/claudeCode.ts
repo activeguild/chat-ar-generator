@@ -7,9 +7,10 @@ import { cardPurpose } from '../ar360/images';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
-import { formatAnswer, sampleAnswerNote, typedAnswerTexts } from './a2ui';
+import { typedAnswerTexts } from './a2ui';
 import {
   imageQuestionFor,
+  isFinishing,
   MAX_CALLS_PER_TURN,
   MAX_CONFIG_ERRORS,
   MESSAGES,
@@ -26,6 +27,7 @@ import {
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
+import { NO_MORE_QUESTIONS, resolveAnswer } from './finish';
 import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -133,13 +135,12 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       if (question === null || question.id !== input.questionId) {
         throw new TurnInputError('この質問にはもう答えられません');
       }
-      const formatted = formatAnswer(question, input);
-      if (!formatted.ok) throw new TurnInputError(formatted.error);
-      const answer = formatted.text;
-      record.timeline.push({ kind: 'user', text: answer });
+      const answer = resolveAnswer(question, input, record.config);
+      if (!answer.ok) throw new TurnInputError(answer.error);
+      record.timeline.push({ kind: 'user', text: answer.shown });
       record.typedTexts.push(...typedAnswerTexts(input));
-      closeQuestion(record, answer);
-      return answerPrompt(question, answer + sampleAnswerNote(question.options, input.choices));
+      closeQuestion(record, answer.shown);
+      return answerPrompt(question, answer.sent);
     }
     case 'upload': {
       const { image, questionId } = input;
@@ -201,6 +202,7 @@ export async function runClaudeCodeTurn(
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
   const sent = promptFor(record, input);
+  record.finishing = isFinishing(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
   const missed =
     missedStart(record, input, heardStart(record))?.join('\n\n') ?? lostEdit(record, input);
@@ -242,6 +244,7 @@ export async function runClaudeCodeTurn(
     TOOLS[0]?.description as string,
     QuestionInput.shape,
     async (args) => {
+      if (record.finishing) return error(NO_MORE_QUESTIONS);
       if (asked) return error(ONE_QUESTION);
       if (mustReadFirst(configBefore, record.config)) return error(READ_FIRST);
       const question = parseQuestion(randomUUID(), args);

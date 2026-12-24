@@ -109,6 +109,19 @@ function sampleChoices({ options, multiple }: Question): Component {
   };
 }
 
+/** 「送信」より控えめな見た目（A2UI の既定の、枠線だけのボタン）にする */
+function finishButton(context: Record<string, unknown>): Component[] {
+  return [
+    { id: 'finishLabel', component: 'Text', text: '残りはお任せで仕上げる' },
+    {
+      id: 'finish',
+      component: 'Button',
+      child: 'finishLabel',
+      action: { event: { name: 'finish', context } },
+    },
+  ];
+}
+
 /** まとめた質問の部品。質問ごとに見出し・質問文・回答欄を 1 つの列にし、区切り線を挟む */
 function bundleComponents(parts: QuestionPart[]): { ids: string[]; components: Component[] } {
   const ids: string[] = [];
@@ -134,8 +147,11 @@ function bundleComponents(parts: QuestionPart[]): { ids: string[]; components: C
   return { ids, components };
 }
 
-/** 質問を A2UI v1.0 のメッセージ（サーフェスの作成・部品・データ）にする */
-export function buildQuestionMessages(question: Question) {
+/**
+ * 質問を A2UI v1.0 のメッセージ（サーフェスの作成・部品・データ）にする。
+ * finishable なら「残りはお任せで仕上げる」も出す（docs/specs/chat-leave-rest.md）
+ */
+export function buildQuestionMessages(question: Question, finishable = false) {
   const surfaceId = surfaceIdFor(question);
   const lead: Component = { id: 'text', component: 'Text', text: question.text };
   const { parts } = question;
@@ -160,7 +176,11 @@ export function buildQuestionMessages(question: Question) {
     data = { choices: [], text: '' };
   }
   const components: Component[] = [
-    { id: 'root', component: 'Column', children: ['text', ...body.ids, 'submit'] },
+    {
+      id: 'root',
+      component: 'Column',
+      children: ['text', ...body.ids, 'submit', ...(finishable ? ['finish'] : [])],
+    },
     lead,
     ...body.components,
     { id: 'submitLabel', component: 'Text', text: '送信' },
@@ -171,6 +191,7 @@ export function buildQuestionMessages(question: Question) {
       variant: 'primary',
       action: { event: { name: 'answer', context } },
     },
+    ...(finishable ? finishButton(context) : []),
   ];
   return [
     {
@@ -186,8 +207,15 @@ export function buildQuestionMessages(question: Question) {
 }
 
 export type AnswerPart = { choices: string[]; text: string };
-/** parts はまとめた質問への、質問ごとの回答（1 問の質問では無い） */
-export type Answer = { questionId: string; choices: string[]; text: string; parts?: AnswerPart[] };
+export type Answer = {
+  questionId: string;
+  choices: string[];
+  text: string;
+  /** まとめた質問への、質問ごとの回答（1 問の質問では無い） */
+  parts?: AnswerPart[];
+  /** 「残りはお任せで仕上げる」で送った */
+  finish?: true;
+};
 
 /** 回答のうち、ユーザーが自由記述欄に打った文（空のものは除く） */
 export function typedAnswerTexts(answer: { text: string; parts?: AnswerPart[] }): string[] {
@@ -207,17 +235,18 @@ function answerPartFrom(value: unknown): AnswerPart {
   };
 }
 
-/** A2UI の送信ボタンのアクションから回答を取り出す */
+/** A2UI の「送信」「残りはお任せで仕上げる」のアクションから回答を取り出す */
 export function answerFromAction(action: {
   name: string;
   context: Record<string, unknown>;
 }): Answer | null {
   const { questionId, parts } = action.context;
-  if (action.name !== 'answer' || typeof questionId !== 'string') return null;
-  if (Array.isArray(parts)) {
-    return { questionId, choices: [], text: '', parts: parts.map(answerPartFrom) };
-  }
-  return { questionId, ...answerPartFrom(action.context) };
+  const finish = action.name === 'finish';
+  if ((action.name !== 'answer' && !finish) || typeof questionId !== 'string') return null;
+  const answer: Answer = Array.isArray(parts)
+    ? { questionId, choices: [], text: '', parts: parts.map(answerPartFrom) }
+    : { questionId, ...answerPartFrom(action.context) };
+  return finish ? { ...answer, finish } : answer;
 }
 
 /** 質問の自由記述の上限（画面の記述欄も同じ） */

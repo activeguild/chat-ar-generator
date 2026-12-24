@@ -47,15 +47,18 @@ vi.mock('../QuestionCard/QuestionCard', () => ({
   QuestionCard: ({
     question,
     disabled,
+    finishable,
     onAnswer,
   }: {
     question: Question;
     disabled: boolean;
+    finishable: boolean;
     onAnswer: (a: object) => void;
   }) => (
     <button
       type="button"
       disabled={disabled}
+      data-finishable={finishable}
       onClick={() =>
         onAnswer(
           answerText.parts === undefined
@@ -535,6 +538,21 @@ describe('ChatScreen', () => {
       text: '',
     });
     expect(await screen.findByText('夜を選んだ')).toBeInTheDocument();
+  });
+
+  it('「残りはお任せで仕上げる」は、書き出した後の質問にだけ出す（chat-leave-rest.md の R1）', async () => {
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    const { unmount } = render(<ChatScreen projectId="p1" />);
+    const name = '質問カード:時間帯は？';
+    expect(await screen.findByRole('button', { name })).toHaveAttribute('data-finishable', 'false');
+    unmount();
+    vi.mocked(fetchProject).mockResolvedValue({
+      ...started,
+      config: itConfig,
+      publishedVersion: 1,
+    });
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByRole('button', { name })).toHaveAttribute('data-finishable', 'true');
   });
 
   it('質問の記述が 2000 文字を超えたら送らずに文言を出す', async () => {

@@ -764,7 +764,9 @@ describe('toData', () => {
       ...p,
       history: [{ role: 'user', content: 'x' }],
       sendStart: { from: 0, answerId: null },
+      finishing: true,
     });
+    expect(view).not.toHaveProperty('finishing');
     expect(view).not.toHaveProperty('history');
     expect(view).not.toHaveProperty('pendingToolResults');
     expect(view).not.toHaveProperty('pendingToolUseId');

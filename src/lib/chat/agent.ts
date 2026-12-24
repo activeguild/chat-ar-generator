@@ -12,7 +12,7 @@ import { LOW_DETAIL_FEATURES } from '../imageTracking/target';
 import type { ProjectRecord, SendStart } from '../projects/store';
 import type { Question, UploadedImage, UploadedMedia, UploadPurpose } from '../projects/types';
 import { addUsage, usageFromApi } from '../projects/usage';
-import { type AnswerPart, formatAnswer, sampleAnswerNote, typedAnswerTexts } from './a2ui';
+import { type Answer, typedAnswerTexts } from './a2ui';
 import { assistantText, withHiddenReply } from './assistantText';
 import {
   type EditTarget,
@@ -22,6 +22,7 @@ import {
   restoreBubble,
   restoreMessage,
 } from './edit';
+import { NO_MORE_QUESTIONS, resolveAnswer } from './finish';
 import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -53,8 +54,7 @@ export const MESSAGES = {
 export type TurnInput =
   | { kind: 'start' }
   | { kind: 'text'; text: string }
-  /** parts はまとめた質問への、質問ごとの回答 */
-  | { kind: 'answer'; questionId: string; choices: string[]; text: string; parts?: AnswerPart[] }
+  | ({ kind: 'answer' } & Answer)
   /** questionId は画像のカードから送ったときの質問の ID。チャット欄の「画像を添付」からなら null */
   | { kind: 'upload'; image: UploadedImage; questionId: string | null }
   /** 動画・声のカードから送った（動画・声はカードからだけ受け付ける） */
@@ -221,16 +221,11 @@ function userBlocks(record: ProjectRecord, input: TurnInput): BetaContentBlockPa
       if (question === null || question.id !== input.questionId) {
         throw new TurnInputError('この質問にはもう答えられません');
       }
-      const formatted = formatAnswer(question, input);
-      if (!formatted.ok) throw new TurnInputError(formatted.error);
-      const answer = formatted.text;
-      record.timeline.push({ kind: 'user', text: answer });
+      const answer = resolveAnswer(question, input, record.config);
+      if (!answer.ok) throw new TurnInputError(answer.error);
+      record.timeline.push({ kind: 'user', text: answer.shown });
       record.typedTexts.push(...typedAnswerTexts(input));
-      return takePending(
-        record,
-        answer + sampleAnswerNote(question.options, input.choices),
-        answer,
-      );
+      return takePending(record, answer.sent, answer.shown);
     }
     case 'upload': {
       const { image, questionId } = input;
@@ -284,6 +279,12 @@ function appendUser(record: ProjectRecord, blocks: BetaContentBlockParam[]): voi
   // 再送では足す中身が無い（中身の無い発言は API が受け付けない）
   if (blocks.length === 0) return;
   record.history.push({ role: 'user', content: blocks });
+}
+
+/** この送信の返答では質問させないか。再送では、失敗した送信のときのまま続ける（docs/specs/chat-leave-rest.md の R5） */
+export function isFinishing(record: ProjectRecord, input: TurnInput): boolean | undefined {
+  if (input.kind === 'retry') return record.finishing;
+  return input.kind === 'answer' ? input.finish : undefined;
 }
 
 type ToolOutcome = {
@@ -404,6 +405,7 @@ export async function runTurn(
   const start = record.sendStart;
   const missed = missedStart(record, input, record.history.length > 0);
   const blocks = userBlocks(record, input);
+  record.finishing = isFinishing(record, input);
   appendUser(record, missed === null ? blocks : [...textBlocks(missed), ...blocks]);
   await deps.checkpoint?.({ ...record, needsRetry: true });
   record.needsRetry = false;
@@ -469,24 +471,20 @@ export async function runTurn(
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       if (block.name === ASK_USER) {
+        const refuse = (content: string) =>
+          results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content });
+        if (record.finishing) {
+          refuse(NO_MORE_QUESTIONS);
+          continue;
+        }
         if (questionId === null && mustReadFirst(configBefore, record.config)) {
-          results.push({
-            type: 'tool_result',
-            tool_use_id: block.id,
-            is_error: true,
-            content: READ_FIRST,
-          });
+          refuse(READ_FIRST);
           continue;
         }
         const question: Question | null =
           questionId === null ? parseQuestion(block.id, block.input) : null;
         if (question === null) {
-          results.push({
-            type: 'tool_result',
-            tool_use_id: block.id,
-            is_error: true,
-            content: questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。',
-          });
+          refuse(questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。');
           continue;
         }
         questionId = question.id;

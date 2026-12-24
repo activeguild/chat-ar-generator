@@ -21,6 +21,7 @@ import { sameConfig } from '../../lib/ar360/editing';
 import { cardPurpose } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
+import { canFinish } from '../../lib/chat/finish';
 import { nextRequests } from '../../lib/chat/nextRequests';
 import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
@@ -742,6 +743,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                             <QuestionCard
                               question={pending}
                               disabled={locked}
+                              finishable={canFinish(pending, project.config)}
                               onAnswer={onAnswer}
                             />
                           )}

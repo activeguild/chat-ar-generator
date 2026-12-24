@@ -137,3 +137,4 @@
 | [chat-drop-paste-image.md](./chat-drop-paste-image.md) | チャットに、画像を落とす・貼り付けるだけで送れるようにする | 確定 |
 | [create-screen-look.md](./create-screen-look.md) | 作成画面を、チャットとプレビューに集中できる見た目にする（たまに使うものは横の欄にしまう） | 確定 |
 | [editor-look.md](./editor-look.md) | 編集画面を、直す物とその設定に集中できる見た目にする（選んだ行の中のボタン・開閉する欄） | 確定 |
+| [chat-leave-rest.md](./chat-leave-rest.md) | 質問カードの「残りはお任せで仕上げる」で、残りの質問を飛ばして仕上げる（360 度・画像トラッキング） | 確定 |

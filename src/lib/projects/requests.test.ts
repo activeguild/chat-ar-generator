@@ -65,6 +65,9 @@ describe('parseMessageRequest', () => {
     });
     const answer = { kind: 'answer', questionId: 'q', choices: ['a'], text: '' };
     expect(parseMessageRequest(answer)).toEqual(answer);
+    const finish = { ...answer, finish: true };
+    expect(parseMessageRequest(finish)).toEqual(finish);
+    expect(parseMessageRequest({ ...answer, finish: false })).toBeNull();
   });
 
   it('知らない種類・余分な項目・長すぎる値は null', () => {
