@@ -90,7 +90,7 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
   it.each([
     [100, 0, '右のほうにあります'],
     [27, 50, '右のほうにあります'],
-    [-27, 0, '左のほうにあります'],
+    [-27, 50, '左のほうにあります'],
     [-134, 0, '左のほうにあります'],
     [136, 0, '後ろのほうにあります'],
     [-136, 60, '後ろのほうにあります'],
@@ -116,12 +116,38 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     // 後ろの低い所の物へも、先に起こしてもらう（さらに下げさせると、後ろの案内にたどり着けない）
     [-65, 180, 12, '上のほうにあります'],
     [-63, 90, 7, '上のほうにあります'],
-    [65, 180, 30, '下のほうにあります'],
+    [65, 180, 10, '下のほうにあります'],
   ])(
     '%i 度を見ているときは、方角の差が %i 度でも、起こす向きだけを案内する',
     (pitch, turn, rise, text) => {
       const difference = { turn: turn * DEG, rise: rise * DEG, pitch: pitch * DEG, shaky: true };
       expect(wayTo({ x: 3, y: 0, z: 2 }, area, difference)).toBe(text);
+    },
+  );
+
+  // 縦持ちのスマホで、右 40 度・見下ろす角度 63 度の物。どの傾きから始めても、案内のとおりに動けば見える
+  it.each([-10, -59, -62, -74, -89])(
+    '%i 度から案内のとおりに動くと、斜め前の足元の物が見える',
+    (from) => {
+      const phone = { width: 0.27, above: 0.5, below: 0.06, raise: 12 * DEG };
+      let pitch = from * DEG;
+      let turn = 40 * DEG;
+      const height = -63 * DEG;
+      let text = '';
+      for (let i = 0; i < 200; i++) {
+        const ahead = Math.cos(height) * Math.cos(turn);
+        const view = {
+          x: Math.cos(height) * Math.sin(turn),
+          y: Math.sin(height) * Math.cos(pitch) - ahead * Math.sin(pitch),
+          z: -(ahead * Math.cos(pitch) + Math.sin(height) * Math.sin(pitch)),
+        };
+        text = wayTo(view, phone, { turn, rise: height - pitch, pitch, shaky: true });
+        if (text === '上のほうにあります') pitch += DEG;
+        else if (text === '下のほうにあります') pitch -= DEG;
+        else if (text === '右のほうにあります') turn -= DEG;
+        else break;
+      }
+      expect(text).toBe('');
     },
   );
 

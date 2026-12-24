@@ -344,6 +344,22 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
+// カメラから見た場所（右が x、上が y、前が -z）が、見える所（openArea）にあるか
+function isInside({ x, y, z }, { width, above, below }) {
+  const front = -z;
+  return front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
+}
+
+// 見ている向きから左右に turn、見上げる角度が height の物を、見上げる角度 pitch のカメラから見た場所（距離は 1）
+function viewFrom(turn, height, pitch) {
+  const ahead = Math.cos(height) * Math.cos(turn);
+  return {
+    x: Math.cos(height) * Math.sin(turn),
+    y: Math.sin(height) * Math.cos(pitch) - ahead * Math.sin(pitch),
+    z: -(ahead * Math.cos(pitch) + Math.sin(height) * Math.sin(pitch)),
+  };
+}
+
 const BEHIND = 135 * DEG;
 // これより下・上を見ているときは、手のわずかな揺れで方角が大きく変わるので、先に起こしてもらう
 const STEEP = 60 * DEG;
@@ -353,22 +369,16 @@ const STEEP = 60 * DEG;
  * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める。pitch は見ている向きの見上げる角度（rad）、
  * shaky は手で持って見ているか（傾きセンサー）
  */
-export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise, pitch, shaky }) {
-  const front = -z;
-  const inside = Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
-  if (front > 0 && inside) return '';
-  const steep = shaky && Math.abs(pitch) > STEEP;
-  if (!steep) {
-    if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
-    if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
-  }
+export function wayTo(view, area, { turn, rise, pitch, shaky }) {
+  if (isInside(view, area)) return '';
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
-  const move = rise - raise;
-  // 体の前の足元（頭の上）の物は、深く下（上）を向かないと見えないので、起こしてもらわない
-  const ahead = Math.abs(turn) <= 45 * DEG;
-  const staysSteep = ahead && Math.sign(pitch) * (pitch + move) > STEEP;
-  const up = steep && !staysSteep ? pitch < 0 : move > 0;
-  return `${up ? '上' : '下'}のほうにあります`;
+  const move = rise - area.raise;
+  const reachable = isInside(viewFrom(turn, pitch + rise, pitch + move), area);
+  // 上下に動かすだけで見えるなら、上下を案内する
+  if (reachable) return `${move > 0 ? '上' : '下'}のほうにあります`;
+  if (shaky && Math.abs(pitch) > STEEP) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
+  if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
+  return `${turn > 0 ? '右' : '左'}のほうにあります`;
 }
 
 const NEAR_FOUND = 1.6;
