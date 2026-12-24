@@ -1,18 +1,22 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCards } from '../../lib/publish/printCards';
 import { createPoster } from '../../lib/publish/printPoster';
 import { PrintPoster } from './PrintPoster';
 
 vi.mock('../../lib/publish/printPoster', () => ({ createPoster: vi.fn() }));
+vi.mock('../../lib/publish/printCards', () => ({ createCards: vi.fn() }));
 
 const PNG = 'data:image/png;base64,AA';
+const CARDS_PNG = 'data:image/png;base64,BB';
 const URL = 'https://example.com/ar/';
 const MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const style = { title: 'みんなの宝探し', color: '#e52e2e', textColor: '#ffffff' };
 
 beforeEach(() => {
   vi.mocked(createPoster).mockReset().mockReturnValue(PNG);
+  vi.mocked(createCards).mockReset().mockReturnValue(CARDS_PNG);
 });
 
 function setup(url: string | null = URL) {
@@ -25,13 +29,14 @@ function setup(url: string | null = URL) {
     heading: () => screen.getByRole('textbox', { name: '見出し（40 文字まで）' }),
     message: () => screen.getByRole('textbox', { name: '案内の文（60 文字まで）' }),
     create: () => user.click(screen.getByRole('button', { name: 'ポスターを作る' })),
+    createCards: () => user.click(screen.getByRole('button', { name: '配るカードを作る' })),
   };
 }
 
 describe('PrintPoster', () => {
   it('URL が無い間は欄を出さない', () => {
     setup(null);
-    expect(screen.queryByRole('region', { name: 'A4 のポスター' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ポスターと配るカード' })).toBeNull();
   });
 
   it('見出しはタイトル、案内の文は決まった文から始まり、ポスターを作って保存できる', async () => {
@@ -131,5 +136,63 @@ describe('PrintPoster', () => {
     await create();
     expect(screen.getByRole('img')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('同じ文で配るカードを作って保存でき、先に作ったポスターも残る', async () => {
+    const { create, createCards: cards } = setup();
+    await create();
+    await cards();
+    expect(createCards).toHaveBeenCalledExactlyOnceWith({
+      heading: 'みんなの宝探し',
+      message: MESSAGE,
+      url: URL,
+      color: '#e52e2e',
+      textColor: '#ffffff',
+    });
+    expect(createPoster).toHaveBeenCalledOnce();
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toHaveAttribute('src', PNG);
+    expect(screen.getByRole('img', { name: '配るカードを並べた紙の見本' })).toHaveAttribute(
+      'src',
+      CARDS_PNG,
+    );
+    const save = screen.getByRole('link', { name: '配るカードを保存（PNG）' });
+    expect(save).toHaveAttribute('href', CARDS_PNG);
+    expect(save).toHaveAttribute('download', 'ar-p1-cards.png');
+    expect(
+      screen.getByText(
+        '用紙サイズを A4 にして厚めの紙に印刷し、「＋」の印に合わせて切ってください。配る前にスマホで読み取れることを確かめてください',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('文を変えるとカードも消え、見出しが空なら作らない', async () => {
+    const { user, heading, createCards: cards } = setup();
+    await cards();
+    await user.type(heading(), '！');
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    await user.clear(heading());
+    await cards();
+    expect(createCards).toHaveBeenCalledOnce();
+    expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
+  });
+
+  it('カードを作れなかったら理由を出し、先に作ったポスターは残す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('canvas');
+    vi.mocked(createCards).mockImplementationOnce(() => {
+      throw failure;
+    });
+    const { create, createCards: cards } = setup();
+    await create();
+    await cards();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '配るカードを作れませんでした。もう一度お試しください',
+    );
+    expect(log).toHaveBeenCalledWith(failure);
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    await cards();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
   });
 });

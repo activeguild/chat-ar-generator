@@ -18,19 +18,21 @@ export function posterStyle({ title, lp }: ArConfig): PosterStyle {
   return { title, color: lp.buttonColor, textColor: lp.buttonTextColor };
 }
 
+/** QR コードを置く場所（中心と、まわりの余白まで含めた幅） */
+export type QrBox = { centerX: number; centerY: number; size: number };
+
 /** A4 の縦・300 dpi */
-const WIDTH = 2480;
-const HEIGHT = 3508;
+export const A4 = { width: 2480, height: 3508 };
+const { width: WIDTH, height: HEIGHT } = A4;
 const TEXT_WIDTH = 2080;
 const BAND_HEIGHT = 1000;
-const QR_TOP = 1440;
-const QR_SIZE = 1300;
+const QR: QrBox = { centerX: WIDTH / 2, centerY: 2090, size: 1300 };
 
 const LINE_HEIGHT = 1.3;
 const SIZE_STEP = 5;
 const FONT_FAMILY = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
 const WHITE = '#ffffff';
-const BLACK = '#000000';
+export const BLACK = '#000000';
 
 /** 文字を置く場所（中心と大きさ）と、文字の大きさの上限・下限 */
 export type TextBox = {
@@ -120,12 +122,12 @@ export function drawText(g: CanvasRenderingContext2D, text: string, box: TextBox
   });
 }
 
-function drawQr(g: CanvasRenderingContext2D, url: string) {
+/** QR コードを、場所に収まるいちばん大きな整数の px のマスで描く。色は、呼ぶ側が fillStyle に入れておく */
+export function drawQr(g: CanvasRenderingContext2D, url: string, box: QrBox) {
   const { size, data } = QRCode.create(url, { errorCorrectionLevel: 'M' }).modules;
-  const cells = size + QUIET_ZONE * 2;
-  const scale = Math.floor(QR_SIZE / cells);
-  const left = Math.round((WIDTH - scale * size) / 2);
-  const top = Math.round(QR_TOP + (QR_SIZE - scale * size) / 2);
+  const scale = Math.floor(box.size / (size + QUIET_ZONE * 2));
+  const left = Math.round(box.centerX - (scale * size) / 2);
+  const top = Math.round(box.centerY - (scale * size) / 2);
   data.forEach((dark, i) => {
     if (dark)
       g.fillRect(left + (i % size) * scale, top + Math.floor(i / size) * scale, scale, scale);
@@ -163,6 +165,6 @@ export function createPoster({ heading, message, url, color, textColor }: Poster
     if (message !== '') drawText(g, message, MESSAGE, 700);
     drawText(g, 'スマホのカメラで QR コードを読み取ってください', CAPTION, 700);
     drawText(g, url, URL_TEXT, 400);
-    drawQr(g, url);
+    drawQr(g, url, QR);
   });
 }
