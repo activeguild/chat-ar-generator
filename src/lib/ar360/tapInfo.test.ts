@@ -58,4 +58,22 @@ describe('360 度の押すと出る説明のページ（ar360-tap-info.md の R7
       expect(text(off)).not.toContain(sentence);
     }
   });
+
+  it('手に取って見ると一緒なら、手に取れる物だけを案内する', () => {
+    const text = (objects: Ar360Config['objects']) => {
+      const config = make();
+      return new DOMParser()
+        .parseFromString(
+          renderAr360Page({ ...config, features: { ...config.features, pickUp: true }, objects }),
+          'text/html',
+        )
+        .querySelector('#start .small')?.textContent;
+    };
+    const { objects } = make();
+    const explained = objects.map((o) => ({ ...o, info: LAMP }));
+    const plain = '物をタップすると、手に取って、なぞって回しながら見られます。';
+    expect(text(objects)).toContain(`。${plain}`);
+    expect(text([...explained, ...objects])).toContain(`「＋」の無い${plain}`);
+    expect(text(explained)).not.toContain('手に取って');
+  });
 });

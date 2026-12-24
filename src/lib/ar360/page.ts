@@ -64,8 +64,10 @@ function howToText(config: Ar360Config): string {
       parts.push('物の名前は、見つけると分かります。');
     }
   }
-  if (picksUp(config)) {
-    parts.push('物をタップすると、手に取って、なぞって回しながら見られます。');
+  // 説明のある物は、押すと説明が出るだけで手に取れない（ar360.js の tap）
+  if (picksUp(config) && config.objects.some((o) => !o.info)) {
+    const which = explainsObjects(config) ? '「＋」の無い' : '';
+    parts.push(`${which}物をタップすると、手に取って、なぞって回しながら見られます。`);
   }
   if (explainsObjects(config)) parts.push(INFO_HOW_TO);
   if (playsAmbientSound(config)) {

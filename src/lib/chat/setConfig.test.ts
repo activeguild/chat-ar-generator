@@ -584,4 +584,21 @@ describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on
     expect(next).toEqual({ file: 'image-1.jpg' });
     expect(text).not.toContain('target.showOnPc');
   });
+
+  it('AR の種類を変えて説明を省いたら、どちら向きでも残していないことを知らせる', async () => {
+    const info = { heading: 'りんご', text: '長野県産' };
+    const lost = 'AR の種類が変わったので、前の説明（りんご）は残していません。';
+    const place = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+    const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, info } as const;
+    const tracking = projectRecord({
+      uploads: editUploads,
+      config: { ...itConfig, parts: [{ ...heart, ...place }] },
+    });
+    const to360 = await setConfig(tracking, SET_AR_CONFIG, editConfig, async () => {});
+    expect(to360.text).toContain(lost);
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o));
+    const around = { ...itRecord(), config: { ...editConfig, objects } };
+    const toTracking = await setConfig(around, SET_IMAGE_TRACKING_CONFIG, itInput, async () => {});
+    expect(toTracking.text).toContain(lost);
+  });
 });

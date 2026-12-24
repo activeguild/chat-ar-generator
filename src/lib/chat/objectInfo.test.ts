@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ar360Config } from '../ar360/config';
-import { keepObjectInfo } from './objectInfo';
+import { keepObjectInfo, lostByKind } from './objectInfo';
 
 type ObjectSpec = Ar360Config['objects'][number];
 const make = (label: string, patch: Partial<ObjectSpec> = {}): ObjectSpec => ({
@@ -73,5 +73,36 @@ describe('keepObjectInfo（ar360-tap-info.md の R9）', () => {
 
   it('前の設定が無ければ、何も足さない', () => {
     expect(keepObjectInfo([], [make('月')])).toEqual({ objects: [make('月')], notice: '' });
+  });
+
+  it('同じ説明の付いた物が 2 つあり、片方だけ外れたら、残った分と別に知らせる', () => {
+    const before = [make('木', { info: MOON }), make('木', { info: { ...MOON } })];
+    const { objects, notice } = keepObjectInfo(before, [
+      make('木', { color: '#00FF00' }),
+      make('木'),
+    ]);
+    expect(objects.map((o) => o.info)).toEqual([undefined, MOON]);
+    expect(notice).toBe(KEPT('月のランプ') + LOST('月のランプ'));
+  });
+
+  it('同じ説明の片方をやめたら、もう片方が外れたことだけを知らせる', () => {
+    const before = [make('月', { info: MOON }), make('木', { info: { ...MOON } })];
+    const { notice } = keepObjectInfo(before, [make('月', { info: null }), make('太陽')]);
+    expect(notice).toBe(LOST('月のランプ'));
+  });
+});
+
+const BY_KIND = (names: string) =>
+  `AR の種類が変わったので、前の説明（${names}）は残していません。残すときは、付ける物の info に書いて、もう一度書き出してください。`;
+
+describe('lostByKind（AR の種類を変えたとき）', () => {
+  it('書き出した設定に無い説明を知らせ、書き写した説明は知らせない', () => {
+    const before = [{ info: MOON }, { info: STAR }, {}, { info: null }];
+    expect(lostByKind(before, [{ info: { ...STAR } }])).toBe(BY_KIND('月のランプ'));
+    expect(lostByKind(before, [])).toBe(BY_KIND('月のランプ・星'));
+    expect(lostByKind(before, before)).toBe('');
+    expect(lostByKind([{ info: MOON }, { info: MOON }], [{ info: MOON }])).toBe(
+      BY_KIND('月のランプ'),
+    );
   });
 });

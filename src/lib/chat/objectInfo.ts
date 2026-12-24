@@ -3,8 +3,21 @@ import { stableJson } from '../ar360/editing';
 
 type ObjectSpec = Ar360Config['objects'][number];
 
+type HasInfo = { info?: Info | null };
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 const withLabel = (list: ObjectSpec[], label: string) => list.filter((o) => o.label === label);
+/** before の説明のうち、after に無いもの。同じ文の説明は数も合わせる */
+function missingInfos(before: HasInfo[], after: HasInfo[]): Info[] {
+  const left = after.map((o) => stableJson(o.info));
+  return before.flatMap(({ info }) => {
+    if (!info) return [];
+    const index = left.indexOf(stableJson(info));
+    if (index === -1) return [info];
+    left.splice(index, 1);
+    return [];
+  });
+}
+
 /** 説明のほかの設定すべて */
 const settingsOf = ({ info: _, ...rest }: ObjectSpec) =>
   stableJson({ ...rest, color: rest.color.toUpperCase() });
@@ -46,10 +59,10 @@ export function keepObjectInfo(
     }
     return info === null ? rest : o;
   });
-  const result = objects.map((o) => stableJson(o.info));
-  const lost = before.flatMap((o) =>
-    o.info && !owners.includes(o) && !result.includes(stableJson(o.info)) ? [o.info] : [],
-  );
+  // 自分の説明のままの物は除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
+  const others = objects.filter((o, i) => stableJson(o.info) !== stableJson(owners[i]?.info));
+  const orphans = before.filter((o) => !owners.includes(o));
+  const lost = missingInfos(orphans, others);
   const notice =
     (kept.length === 0
       ? ''
@@ -58,4 +71,12 @@ export function keepObjectInfo(
       ? ''
       : `前の説明（${headings(lost)}）は、付いていた物が無くなったか、どの物のものか決められないので外れました。残すときは、その物に info を書いて、もう一度書き出してください。`);
   return { objects, notice };
+}
+
+/** AR の種類を変えた書き出しで、前の説明のうち書き写されなかったものを知らせる文（無ければ空文字） */
+export function lostByKind(before: HasInfo[], after: HasInfo[]): string {
+  const lost = missingInfos(before, after);
+  return lost.length === 0
+    ? ''
+    : `AR の種類が変わったので、前の説明（${headings(lost)}）は残していません。残すときは、付ける物の info に書いて、もう一度書き出してください。`;
 }
