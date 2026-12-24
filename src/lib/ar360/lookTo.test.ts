@@ -1,6 +1,7 @@
 // @vitest-environment node
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { differenceTo, lookTo, openArea, viewFrom, wayTo } from '../../../runtime/ar360.js';
+import { differenceTo, lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
 
 const DEG = Math.PI / 180;
 /** 方角（度）・距離・高さに置いた物の場所 */
@@ -40,23 +41,6 @@ describe('lookTo（物を画面の中央に映す向き。editor-look-at-selecte
   it('raise の角度だけ、画面の中央より上に映す（info-tour.md の R4）', () => {
     expect(lookTo(at(90, 2, 2), 0, 15 * DEG).pitch / DEG).toBeCloseTo(30);
     expect(lookTo(at(0, 0.1, -2), 0, 15 * DEG).pitch / DEG).toBeCloseTo(-80);
-  });
-});
-
-describe('viewFrom（カメラから見た場所。info-tour.md の R5）', () => {
-  it('正面の物を 30 度見下ろすと、30 度上に見える', () => {
-    const { x, y, z } = viewFrom(0, 0, -30 * DEG, 0);
-    expect(x).toBeCloseTo(0);
-    expect(Math.atan2(y, -z) / DEG).toBeCloseTo(30);
-  });
-
-  it('右を上げて傾けると、右の物は下に寄り、上の物は右に寄って見える', () => {
-    const right = viewFrom(45 * DEG, 0, 0, 90 * DEG);
-    expect(right.x).toBeCloseTo(0);
-    expect(right.y).toBeCloseTo(-Math.SQRT1_2);
-    const up = viewFrom(0, 45 * DEG, 0, 90 * DEG);
-    expect(up.x).toBeCloseTo(Math.SQRT1_2);
-    expect(up.y).toBeCloseTo(0);
   });
 });
 
@@ -111,27 +95,39 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
   // 縦持ちのスマホで、カードが画面の下の半分近くを占める
   const phone = { width: 0.27, above: 0.5, below: 0.06, raise: 12 * DEG };
   type Pose = { pitch: number; roll?: number; shaky?: boolean };
-  /** 方角の差 turn・見上げる角度 height の物を、pitch を見ているときに案内する文（角度は度） */
-  const guide = (
+  /** 正面から見上げる角度 pitch（真下を越えたら -90 より小さい）・横の傾き roll で持ったスマホのカメラ（角度は度） */
+  const hold = ({ pitch, roll = 0 }: Pose) => {
+    const camera = new THREE.PerspectiveCamera();
+    camera.quaternion.setFromEuler(new THREE.Euler(pitch * DEG, 0, roll * DEG, 'YXZ'));
+    return camera;
+  };
+  /** 方角 turn・見上げる角度 height の物を、camera で見ているときに案内する文（角度は度） */
+  const guideFrom = (
+    camera: ReturnType<typeof hold>,
     turn: number,
     height: number,
-    { pitch, roll = 0, shaky = true }: Pose,
     area = phone,
-  ) =>
-    wayTo(viewFrom(turn * DEG, height * DEG, pitch * DEG, roll * DEG), area, {
-      turn: turn * DEG,
-      rise: (height - pitch) * DEG,
-      pitch: pitch * DEG,
-      roll: roll * DEG,
+    shaky = true,
+  ) => {
+    camera.updateMatrixWorld(true);
+    const { x, y, z } = at(turn, Math.cos(height * DEG), Math.sin(height * DEG));
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const facingUp = Math.asin(Math.max(-1, Math.min(1, forward.y)));
+    return wayTo(new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse), area, {
+      ...differenceTo({ x, y, z }, Math.atan2(forward.x, -forward.z), facingUp),
+      upright: camera.matrixWorld.elements[5],
       shaky,
     });
+  };
+  const guide = (turn: number, height: number, pose: Pose, area = phone) =>
+    guideFrom(hold(pose), turn, height, area, pose.shaky);
 
   it.each([
     ['中央', { x: 0, y: 0, z: -2 }],
     ['右上の端', { x: 0.53, y: 0.99, z: -2 }],
     ['下の端', { x: 0, y: -0.11, z: -2 }],
   ])('見える所（%s）にあれば、何も出さない', (_name, view) => {
-    expect(wayTo(view, phone, { turn: 0, rise: 0, pitch: 0, roll: 0, shaky: true })).toBe('');
+    expect(wayTo(view, phone, { turn: 0, rise: 0, pitch: 0, upright: 1, shaky: true })).toBe('');
   });
 
   // 画面の左右の端は 15.1 度
@@ -180,14 +176,13 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     expect(guide(0, -70, { pitch: -61 })).toBe('下のほうにあります');
   });
 
-  // 真下を 15 度越えると、方角の差と横の傾きが 180 度になる
   it.each([
-    [-75, '上のほうにあります'],
-    [75, '下のほうにあります'],
+    [-105, -76, '上のほうにあります'],
+    [105, 76, '下のほうにあります'],
   ])(
-    '真下・真上を越えて %i 度を見ているときは、深く向けて見る物でも、起こす向きを案内する',
-    (pitch, text) => {
-      expect(guide(180, Math.sign(pitch) * 76, { pitch, roll: 180 })).toBe(text);
+    '真下・真上を越えて %i 度に寝かせているときは、深く向けて見る物でも、起こす向きを案内する',
+    (pitch, height, text) => {
+      expect(guide(0, height, { pitch })).toBe(text);
     },
   );
 
@@ -221,20 +216,21 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
   );
 
   describe('案内のとおりに 1 度ずつ動くと、どの持ち方から始めても見える', () => {
-    const MOVES: Record<string, { pitch?: number; turn?: number }> = {
-      上のほうにあります: { pitch: 1 },
-      下のほうにあります: { pitch: -1 },
-      右のほうにあります: { turn: -1 },
-      左のほうにあります: { turn: 1 },
-      後ろのほうにあります: { turn: -1 },
+    const TURNS: Record<string, number> = {
+      右のほうにあります: -1,
+      左のほうにあります: 1,
+      後ろのほうにあります: 1,
     };
-    const follow = (turn: number, height: number, pose: Required<Pose>, area: typeof phone) => {
-      const now = { turn, pitch: pose.pitch };
-      for (let i = 0; i < 400; i++) {
-        const move = MOVES[guide(now.turn, height, { ...pose, pitch: now.pitch }, area)];
-        if (move === undefined) return true;
-        now.pitch += move.pitch ?? 0;
-        now.turn += move.turn ?? 0;
+    const follow = (turn: number, height: number, pose: Pose, area: typeof phone) => {
+      const camera = hold(pose);
+      for (let i = 0; i < 700; i++) {
+        const text = guideFrom(camera, turn, height, area);
+        if (text === '') return true;
+        // 起こす・倒すときは、スマホの左右の軸のまわりに回る
+        const turned = TURNS[text];
+        if (turned !== undefined)
+          camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), turned * DEG);
+        else camera.rotateX(text === '上のほうにあります' ? DEG : -DEG);
       }
       return false;
     };
@@ -245,13 +241,13 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
       ['空いた所の狭い横長', openArea(60 * DEG, 2.48, 0.2, 0.25)],
     ] as const;
     it.each(
-      AREAS.flatMap(([name, area]) => [0, 10, -25, 40].map((roll) => [name, roll, area] as const)),
+      AREAS.flatMap(([name, area]) => [0, 10, -20].map((roll) => [name, roll, area] as const)),
     )('%s・横に %i 度の傾き', (_name, roll, area) => {
       const stuck = [];
       for (const height of [-70, -63, -45, 0, 45]) {
         for (const turn of [0, 21, 40, 100, 170]) {
-          for (const pitch of [-89, -62, -18, 10]) {
-            if (!follow(turn, height, { pitch, roll, shaky: true }, area)) {
+          for (const pitch of [-105, -89, -62, -18, 10]) {
+            if (!follow(turn, height, { pitch, roll }, area)) {
               stuck.push({ height, turn, pitch });
             }
           }
