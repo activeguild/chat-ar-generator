@@ -106,6 +106,7 @@ const UploadedImageSchema = z.object({
   bytes: z.number(),
   target: z.object({ features: z.number() }).optional(),
   preview: z.literal(true).optional(),
+  colors: z.object({ main: z.array(z.string()), edge: z.string().optional() }).optional(),
 });
 
 const UploadedMediaSchema = z.union([

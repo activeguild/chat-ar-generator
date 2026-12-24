@@ -9,6 +9,7 @@ import {
   LP_IMAGE_LIMITS,
   PREVIEW_LIMITS,
   UPLOAD_LIMITS,
+  withinLimits,
 } from '../ar360/images';
 import { publishAr360 } from '../ar360/publish';
 import { uploadPreviewFile } from '../ar360/scenes';
@@ -17,6 +18,8 @@ import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
 import { configError } from '../chat/setConfig';
 import { awaitingStart, copyBubble, copyNotice, exampleBubble, ideaBubble } from '../chat/start';
+import { decodeImage } from '../images/decodeImage';
+import { imageColors } from '../images/imageColors';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
@@ -174,13 +177,15 @@ export function createProjectService(options: ServiceOptions) {
   /**
    * 画像を検証して、アップロードごとに別の名前で保存する（断った画像で、前に決めた画像を上書きしない）。
    * purpose は使い道の上限: lp = LP の画像、background = 360 度背景（チャット欄の「画像を添付」も）。
-   * preview はブラウザが作った粗い画像。360 度背景のときだけ、受け付けられれば一緒に保存する
+   * preview はブラウザが作った粗い画像。360 度背景のときだけ、受け付けられれば一緒に保存する。
+   * readsColors が真で、LP に使える大きさなら、色を読み取る（Claude に伝えない画像では、時間をかけない）
    */
   async function saveImage(
     record: ProjectRecord,
     data: Buffer,
     purpose: ImagePurpose | 'target',
     preview: Buffer | null,
+    readsColors: boolean,
   ): Promise<ServiceResult<{ image: UploadedImage; uploads: UploadedImage[] }>> {
     if (purpose === 'target') return saveTarget(record, data);
     const lp = purpose === 'lp';
@@ -207,6 +212,9 @@ export function createProjectService(options: ServiceOptions) {
         console.error('preview rejected:', { id: record.id, bytes: preview.length });
       }
     }
+    const pixels = readsColors && withinLimits(image, LP_IMAGE_LIMITS) ? decodeImage(data) : null;
+    const colors = pixels === null ? null : imageColors(pixels);
+    if (colors !== null) image.colors = colors;
     await store.writeAsset(record.id, image.file, data);
     return { ok: true, value: { image, uploads: [...record.uploads, image] } };
   }
@@ -241,6 +249,7 @@ export function createProjectService(options: ServiceOptions) {
       height,
       bytes: data.length,
       target: { features: made.features },
+      ...(made.colors !== null && { colors: made.colors }),
     };
     await store.writeAsset(record.id, image.file, data);
     await store.writeAsset(record.id, luminanceFile(image.file), made.luminance);
@@ -450,7 +459,13 @@ export function createProjectService(options: ServiceOptions) {
           }
         }
         // 動画・声は上で返したので、ここに来るのは画像の用途だけ
-        const saved = await saveImage(record, data, purpose as ImagePurpose | 'target', preview);
+        const saved = await saveImage(
+          record,
+          data,
+          purpose as ImagePurpose | 'target',
+          preview,
+          questionId === null || purpose === 'lp',
+        );
         if (!saved.ok) return saved;
         const { image, uploads } = saved.value;
         const project = await advance(
@@ -471,7 +486,7 @@ export function createProjectService(options: ServiceOptions) {
       return locked(id, async () => {
         const loaded = await loadForTurn(id);
         if (!loaded.ok) return loaded;
-        const saved = await saveImage(loaded.value, data, purpose, preview);
+        const saved = await saveImage(loaded.value, data, purpose, preview, false);
         if (!saved.ok) return saved;
         const record = await store.save({ ...loaded.value, uploads: saved.value.uploads });
         const project = settledView(record);

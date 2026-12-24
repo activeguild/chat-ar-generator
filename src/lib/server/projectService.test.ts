@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { mp3File, mp4File, pngImage } from '../../../test/mediaFiles';
+import { type Paint, paintedPng } from '../../../test/paintedImage';
 import { jpeg } from '../../../test/projectServiceFixture';
 import type { Ar360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
@@ -1345,6 +1346,57 @@ describe('projectService', () => {
       return id;
     }
 
+    // 白地に赤い四角
+    const logo: Paint = (x, y) =>
+      x > 20 && x < 80 && y > 20 && y < 80 ? [0xd7, 0x26, 0x3d, 255] : [255, 255, 255, 255];
+    const LOGO_COLORS = { main: ['#FFFFFF', '#D7263D'], edge: '#FFFFFF' };
+    const lastSent = () => JSON.stringify(createMessage.mock.calls.at(-1)?.[0]);
+
+    it('LP の画像のカードと「画像を添付」では色を読み取って Claude に伝え、開き直しても残る（image-colors.md の R1）', async () => {
+      const id = await asked();
+      const sent = await service.upload(id, paintedPng(100, 100, logo), 'toolu_card');
+      expect(sent.ok && sent.value.project.uploads[0]?.colors).toEqual(LOGO_COLORS);
+      expect(lastSent()).toContain('画像の主な色は、広い順に #FFFFFF・#D7263D です');
+      expect(lastSent()).toContain('まわりは #FFFFFF で塗られていて透けていません');
+      await service.upload(
+        id,
+        paintedPng(100, 50, () => [0, 0, 255, 255]),
+      );
+      expect(lastSent()).toContain('画像の主な色は、広い順に #0000FF です');
+      const again = await service.get(id);
+      expect(again.ok && again.value.uploads.map((u) => u.colors)).toEqual([
+        LOGO_COLORS,
+        { main: ['#0000FF'], edge: '#0000FF' },
+      ]);
+    });
+
+    it('360 度背景のカード・LP の上限を超える画像・編集画面からの画像では、色を読み取らない', async () => {
+      const id = await asked('background');
+      await service.upload(id, paintedPng(100, 50, logo), 'toolu_card');
+      await service.upload(id, paintedPng(4097, 100, logo));
+      const added = await service.addImage(id, paintedPng(100, 100, logo), 'lp');
+      expect(added.ok && added.value.project.uploads.map((u) => u.colors)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect(lastSent()).not.toContain('主な色は、広い順に');
+    });
+
+    it('画素を読めない・全部透明の画像も受け付け、色は伝えない（R4）', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const id = await asked();
+      const broken = await service.upload(id, png(300, 200), 'toolu_card');
+      expect(broken.ok && broken.value.project.uploads[0]).not.toHaveProperty('colors');
+      expect(log).toHaveBeenCalled();
+      const clear = await service.upload(
+        id,
+        paintedPng(10, 10, () => [0, 0, 0, 0]),
+      );
+      expect(clear.ok && clear.value.project.uploads[1]).not.toHaveProperty('colors');
+      expect(lastSent()).not.toContain('主な色は、広い順に');
+    });
+
     it('出ている画像のカードへの回答として保存し、Claude に伝える', async () => {
       const id = await asked();
       createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: 'ロゴにしました' }]));
@@ -1652,6 +1704,10 @@ describe('projectService（画像トラッキング）', () => {
       ]);
       expect(sentAnswer(1)).toContain('かざす画像として認識用のデータを作りました');
       expect(sentAnswer(1)).not.toContain('模様が少なく');
+      // 色も伝える（image-colors.md の R1）。まわりのことは書かない
+      expect(uploads[0]?.colors?.main.length).toBeGreaterThan(0);
+      expect(sentAnswer(1)).toContain('画像の主な色は、広い順に ');
+      expect(sentAnswer(1)).not.toContain('まわりは');
     });
 
     it('JPEG のかざす画像は .jpg で保存する', async () => {

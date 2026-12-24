@@ -1458,6 +1458,13 @@ describe('prompt の LP と画像', () => {
     );
     expect(SYSTEM_PROMPT).toContain('流れに書いたことは、ほかの部品に重ねて書かない');
     expect(SYSTEM_PROMPT).toContain('手順を押して進めたり、済みの印を付けたりはできない');
+    // 送った画像の色の使い方（image-colors.md の R5・R6）
+    expect(SYSTEM_PROMPT).toContain(
+      'ロゴが届き、ユーザーが LP の色をまだ決めていなければ（会話で話していない・編集画面で選んでいない）、ロゴの色を使った配色を 2〜3 個、色の見本つきの選択肢（ask_user の options の colors）で出す',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'ロゴの色に合わせたいと言われても、色が知らせに無ければ推し量らず、色を聞くか、もう一度送ってもらう',
+    );
     // 共有ボタンを出す場面と、できないこと（lp-share-button.md の R6）
     expect(SYSTEM_PROMPT).toContain(
       'LP の共有ボタン（share）は、押すとスマホの共有シートが開き、AR ページの URL を友だちに送れる。口コミや SNS で広めたい体験・キャンペーン・お祝いのときに、開始ボタンの後に置く提案をしてよい（文言の例: 友だちに教える）。送り先のサービス（LINE・X など）を決めたボタンにすること・送る文を決めること・共有された数を数えることはできない',

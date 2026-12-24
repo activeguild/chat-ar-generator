@@ -1,6 +1,6 @@
-import { encode as encodeJpeg } from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
+import { paintedJpeg as jpeg, type Paint, paintedPng as png } from '../../../test/paintedImage';
 import {
   countFeatures,
   fitsTarget,
@@ -12,26 +12,6 @@ import {
   targetCrop,
   targetJson,
 } from './target';
-
-type Paint = (x: number, y: number) => [number, number, number, number];
-
-function rgba(width: number, height: number, paint: Paint): Buffer {
-  const data = Buffer.alloc(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) data.set(paint(x, y), (y * width + x) * 4);
-  }
-  return data;
-}
-
-function png(width: number, height: number, paint: Paint): Buffer {
-  const image = new PNG({ width, height });
-  image.data = rgba(width, height, paint);
-  return PNG.sync.write(image);
-}
-
-function jpeg(width: number, height: number, paint: Paint): Buffer {
-  return encodeJpeg({ width, height, data: rgba(width, height, paint) }, 95).data;
-}
 
 /** JPEG の先頭に、Orientation だけを持つ EXIF の APP1 を入れる */
 function withOrientation(data: Buffer, orientation: number): Buffer {
@@ -154,6 +134,13 @@ describe('countFeatures', () => {
 });
 
 describe('makeTarget', () => {
+  it('主な色も返す（image-colors.md の R1）', () => {
+    const made = makeTarget(
+      png(480, 640, (x) => (x < 300 ? [0, 0, 255, 255] : [255, 255, 0, 255])),
+    );
+    expect(made?.colors?.main).toEqual(['#0000FF', '#FFFF00']);
+  });
+
   it('PNG から 480×640 の白黒画像・案内の縮小画像・特徴点の数を作る', () => {
     const made = makeTarget(png(600, 800, squares));
     expect(made).not.toBeNull();

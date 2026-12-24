@@ -802,6 +802,22 @@ describe('runTurn', () => {
     );
   });
 
+  it('画像から色を読み取れていれば、主な色とまわりの色を伝える（image-colors.md の R1・R3）', () => {
+    const logo = { file: 'image-1.png', width: 600, height: 600, bytes: 1000 };
+    const main = '画像の主な色は、広い順に #FFFFFF・#D7263D です（画素から読み取った値）。';
+    const edge =
+      'まわりは #FFFFFF で塗られていて透けていません。LP の背景がこれと違う色だと、四角い地が見えます。';
+    const painted = { ...logo, colors: { main: ['#FFFFFF', '#D7263D'], edge: '#FFFFFF' } };
+    const clear = { ...logo, colors: { main: ['#FFFFFF', '#D7263D'] } };
+    expect(uploadAnswer(painted, 'lp')).toBe(`${uploadAnswer(logo, 'lp')}${main}${edge}`);
+    expect(uploadAnswer(clear, 'lp')).toBe(`${uploadAnswer(logo, 'lp')}${main}`);
+    expect(uploadMessage(painted)).toBe(`${uploadMessage(logo)}${main}${edge}`);
+    expect(uploadMessage(clear)).toBe(`${uploadMessage(logo)}${main}`);
+    // かざす画像は LP に敷くとは限らないので、まわりのことは書かない
+    expect(uploadAnswer(painted, 'target')).toBe(`${uploadAnswer(logo, 'target')}${main}`);
+    expect(uploadAnswer(painted, 'background')).toBe(uploadAnswer(logo, 'background'));
+  });
+
   it('かざす画像のカードの回答は、かざす画像に使うよう伝え、模様が少なければ確かめさせる（R5）', () => {
     const image = { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1000 };
     const use =

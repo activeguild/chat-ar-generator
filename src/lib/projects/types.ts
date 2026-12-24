@@ -1,4 +1,5 @@
 import type { ArConfig } from '../ar/config';
+import type { ImageColors } from '../images/imageColors';
 
 /** トップの「作りたいものを書いて始める」に書ける長さ */
 export const MAX_IDEA_LENGTH = 300;
@@ -63,6 +64,8 @@ export type UploadedImage = {
   target?: { features: number };
   /** 360 度背景で先に出す粗い画像（image-<番号>-preview.jpg）を一緒に保存した画像 */
   preview?: true;
+  /** 会話で送った画像から読み取った色（docs/specs/image-colors.md）。読み取れなければ無い */
+  colors?: ImageColors;
 };
 
 /** アップロードした動画・声。file は `video-<番号>.mp4` / `audio-<番号>.mp3`、seconds は長さ（秒） */
