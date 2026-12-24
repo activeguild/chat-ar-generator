@@ -53,6 +53,7 @@ const NESTED_SCRIPTS = [
   'part-appear.js',
   'part-info.js',
   'shapes.js',
+  'spark-points.js',
   'start-trouble.js',
   'wake-lock.js',
 ];
