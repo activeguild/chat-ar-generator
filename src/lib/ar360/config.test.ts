@@ -1013,6 +1013,38 @@ describe('クリアのカードのコード（find-game-clear-code.md）', () =>
     });
   });
 
+  it.each([
+    'AKI-2026\u200B',
+    'AKI\u00A02026',
+    'AKI\u20092026',
+    'AKI\u0002-2026',
+    'AKI\uFE0F2026',
+    '\uFE0FAKI',
+    'さくら★\u200D',
+    '👨\u200D🍳',
+    '\u3164',
+    '\u2800',
+  ])('見ても分からない文字の入った %j は、理由を出して断る（R1）', (code) => {
+    expect(parseAr360Config(withCode(code))).toEqual({
+      ok: false,
+      errors: [
+        'features.completion.code: 目に見えない文字や特殊な空白が入っています。貼り付けずに、キーボードで打ち直してください',
+      ],
+    });
+  });
+
+  it.each([
+    'AKI 2026',
+    '秋　祭り',
+    '★AKI–2026♪',
+    'ＡＫＩ￥１',
+    '❤\uFE0F🎉',
+    '渡邉\u{E0100}',
+    '벚꽃',
+  ])('見えている文字だけの %j は通す（R1）', (code) => {
+    expect(parseAr360Config(withCode(code))).toEqual({ ok: true, config: withCode(code) });
+  });
+
   it('コードだけを書き忘れたら前の値を残し、残したことと消し方を伝える（R6）', () => {
     const next = withCode();
     expect(keepOmitted(withCode('AKI-2026'), next)).toEqual(withCode('AKI-2026'));

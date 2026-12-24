@@ -138,21 +138,6 @@ function photoView(ui: Ui): string {
 `;
 }
 
-// 目に見えない文字（ゼロ幅の空白・向きの指定・制御文字など）。字の形を選ぶ文字（異体字）は見た目が変わるので含めない
-const INVISIBLE = /(?!\p{Variation_Selector})[\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/gu;
-
-// 見えない文字のうち、絵文字・旗（U+200D とタグ文字）や、ペルシア語などのつづり（U+200C・U+200D）の一部になるもの
-const JOINER = /^(?:\u200C|\u200D|[\u{E0020}-\u{E007F}])$/u;
-const USES_JOINER =
-  /(?!\p{ASCII})\p{Emoji}|(?![\p{scx=Latin}\p{scx=Hira}\p{scx=Kana}\p{scx=Han}])\p{L}/u;
-
-// 貼り付けたコードに付いてくる、前後の空白と目に見えない文字を除く。
-// 残ると、画面では気づけないまま、コピーした先で違うコードとして断られる
-function plainCode(code: string): string {
-  const joins = USES_JOINER.test(code.replace(INVISIBLE, ''));
-  return code.replace(INVISIBLE, (char) => (joins && JOINER.test(char) ? char : '')).trim();
-}
-
 // 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示
 function doneView(config: Ar360Config): string {
   const count = `${targetCount(config)}つ全部見つけました`;
@@ -162,7 +147,8 @@ function doneView(config: Ar360Config): string {
   }
   const text =
     completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
-  const codeText = plainCode(completion.code ?? '');
+  // 貼り付けた前後の空白が残ると、コピーした先で違うコードとして断られる
+  const codeText = completion.code?.trim();
   // 読み上げでは、何をコピーするボタンかが分かるようにする。ブラウザの自動翻訳で、違うコードに変えさせない
   const code = codeText
     ? `

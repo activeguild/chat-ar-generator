@@ -230,6 +230,19 @@ const singleLine = (max: number) =>
     .max(max)
     .regex(/^(?!\s+$)[^\r\n\u2028\u2029]*$/, '改行の入った文字・空白だけの文字は使えません');
 
+/**
+ * 見ても分からない文字（ゼロ幅の空白・制御文字・改行しない空白など）。改行は singleLine が断る。
+ * 字の形を選ぶ文字は、英数字に付いたときだけ見ても分からない（絵文字・漢字では見た目が変わる）
+ */
+const UNSEEN =
+  /(?![\r\n])\p{Cc}|(?!\p{Variation_Selector})\p{Default_Ignorable_Code_Point}|(?<![^\p{ASCII}])\p{Variation_Selector}|\u2800|(?![ \u3000])\p{Zs}/u;
+
+/** コピーして使うコード。見た目と違う文字が入っていると、作った人は気づけないまま、使う先で断られる */
+const Code = singleLine(20).refine(
+  (code) => !UNSEEN.test(code),
+  '目に見えない文字や特殊な空白が入っています。貼り付けずに、キーボードで打ち直してください',
+);
+
 /** 見つけるゲームで全部見つけたときに出すメッセージ（R27）。周囲の演出と同じく「なし」を明示できる形にする（決定 164） */
 export const Completion = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }).strict(),
@@ -239,7 +252,7 @@ export const Completion = z.discriminatedUnion('type', [
       heading: z.string().min(1).max(20),
       text: z.string().max(120),
       /** クーポンコード・合言葉（docs/specs/find-game-clear-code.md） */
-      code: singleLine(20).optional(),
+      code: Code.optional(),
     })
     .strict(),
 ]);

@@ -778,32 +778,6 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(withCode(' AKI  2026　').getElementById('doneCode')?.textContent).toBe('AKI  2026');
   });
 
-  it.each([
-    ['\u2060AKI\u200B-2026\u200B \uFEFF', 'AKI-2026'],
-    ['\u061CAKI\u200C\u180E\u0002-\u200D2026\u200D', 'AKI-2026'],
-    ['さくら\u200Bサク', 'さくらサク'],
-    ['合言葉ＡＢ１\u00AD', '合言葉ＡＢ１'],
-    ...[...'★☆♪→–…※①¥×℃É'].map((mark) => [`AKI${mark}2026\u200B\u200D`, `AKI${mark}2026`]),
-    // 字の形を選ぶ文字（異体字）
-    ['渡邉\u{E0100}', '渡邉\u{E0100}'],
-    // つづり・絵文字の一部
-    [' می\u200Cخواهم\u200B ', 'می\u200Cخواهم'],
-    ['👨\u200D🍳\u200B', '👨\u200D🍳'],
-    ['🏴\u{E0067}\u{E0062}\u{E007F}', '🏴\u{E0067}\u{E0062}\u{E007F}'],
-  ])(
-    '貼り付けた %j の見えない文字は、つづりや絵文字の一部でなければ除く（同 R3）',
-    (code, shown) => {
-      expect(withCode(code).getElementById('doneCode')?.textContent).toBe(shown);
-    },
-  );
-
-  it.each(['\u200B', '\u3164', '\u2800\u0002'])(
-    '見えない文字だけの %j は、コードが無いのと同じ',
-    (code) => {
-      expect(withCode(code).querySelector('.done-code')).toBeNull();
-    },
-  );
-
   it.each([undefined, ''])('コードが %j なら枠も「コピー」も置かない（同 R1）', (code) => {
     const doc = withCode(code);
     expect(doc.querySelector('.done-code')).toBeNull();
