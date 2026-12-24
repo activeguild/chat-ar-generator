@@ -30,8 +30,10 @@ body.desk canvas#xr {
 #guide[hidden] {
   display: none;
 }
+/* 縦長の画像・横向きのスマホでは高さで抑え、下の文まで画面に収める（image-tracking-aim-fit.md） */
 #guide img {
-  width: min(42vw, 220px);
+  max-width: min(42vw, 220px);
+  max-height: 50vh;
   border-radius: 8px;
   border: 3px solid var(--paper);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
@@ -50,7 +52,6 @@ body.desk canvas#xr {
   padding: 0 16px;
 }
 #guide.with-tips img {
-  width: auto;
   max-width: min(30vw, 130px);
   max-height: 24vh;
 }
