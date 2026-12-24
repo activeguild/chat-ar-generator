@@ -2163,69 +2163,64 @@ describe('runClaudeCodeTurn', () => {
     it.each([
       ['例外を投げて終わる', true],
       ['例外を投げずに終わる', false],
-    ])(
-      '設定の誤りの上限で打ち切ったら、質問を取り下げて再送を促す（%s。R2）',
-      async (_name, throws) => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        const { sdk } = fakeSdk(async function* ({ callTool }) {
-          yield text('作ります');
-          await callTool('ask_user', question);
-          for (let i = 0; i < 5; i++) await callTool('set_ar_config', fail);
-          if (throws) throw new Error('aborted');
-          yield success;
-        });
-        const before = project({
-          sessionId: 's1',
-          timeline: [{ kind: 'question', question, answer: '森' }],
-        });
-        const result = await runClaudeCodeTurn(before, { kind: 'text', text: '次' }, deps(sdk));
-        expect(result.needsRetry).toBe(true);
-        expect(result.pendingQuestion).toBeNull();
-        expect(result.pendingToolUseId).toBeNull();
-        // 前に答えた質問は残し、この送信で出した質問だけを取り下げる
-        expect(result.timeline).toEqual([
-          { kind: 'question', question, answer: '森' },
-          { kind: 'user', text: '次' },
-          { kind: 'assistant', text: '作ります' },
-          { kind: 'error', text: MESSAGES.config },
-        ]);
-      },
-    );
-
-    it.each([
-      ['例外を投げて終わる', true],
-      ['例外を投げずに終わる', false],
-    ])('質問を出した返答が断られたら、質問を取り下げる（%s。R2）', async (_name, throws) => {
+    ])('設定の誤りの上限で打ち切っても、質問に答えられる（%s。R2）', async (_name, throws) => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield text('作ります');
         await callTool('ask_user', question);
-        yield {
-          type: 'assistant',
-          session_id: 's1',
-          message: {
-            id: 'msg',
-            usage: { input_tokens: 0, output_tokens: 0 },
-            content: [],
-            stop_reason: 'refusal',
-          },
-        };
+        for (let i = 0; i < 5; i++) await callTool('set_ar_config', fail);
         if (throws) throw new Error('aborted');
         yield success;
       });
       const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
-      expect(result.pendingQuestion).toBeNull();
       expect(result.needsRetry).toBe(false);
-      expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.refusal }]);
+      expect(result.timeline).toEqual([
+        { kind: 'assistant', text: '作ります' },
+        { kind: 'question', question: result.pendingQuestion, answer: null },
+      ]);
     });
 
-    it('前の版で質問と再送が両方残っていたら、再送で古い質問を答えの無いまま閉じる（R3）', async () => {
+    it.each([
+      ['例外を投げて終わる', true],
+      ['例外を投げずに終わる', false],
+    ])(
+      '質問を出した返答が断られたら、断られた文を出し、質問は残す（%s。R3）',
+      async (_name, throws) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { sdk } = fakeSdk(async function* ({ callTool }) {
+          await callTool('ask_user', question);
+          yield {
+            type: 'assistant',
+            session_id: 's1',
+            message: {
+              id: 'msg',
+              usage: { input_tokens: 0, output_tokens: 0 },
+              content: [],
+              stop_reason: 'refusal',
+            },
+          };
+          if (throws) throw new Error('aborted');
+          yield success;
+        });
+        const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+        expect(result.needsRetry).toBe(false);
+        expect(result.timeline).toEqual([
+          { kind: 'question', question: result.pendingQuestion, answer: null },
+          { kind: 'error', text: MESSAGES.refusal },
+        ]);
+      },
+    );
+
+    it('前の版で質問と再送が両方残っていたら、再送で古い質問を答えの無いまま閉じ、Claude に伝える（R4）', async () => {
       const stuck = { ...asked, needsRetry: true, retryPrompt: '森' };
       const { sdk, calls } = fakeSdk(async function* ({ callTool }) {
         await callTool('ask_user', { ...question, text: '新しい質問' });
         yield success;
       });
       const result = await runClaudeCodeTurn(stuck, { kind: 'retry' }, deps(sdk));
-      expect(calls[0]?.prompt).toBe('森');
+      expect(calls[0]?.prompt).toBe(
+        `（ユーザーは質問「${question.text}」には答えず、次のメッセージを送りました）\n森`,
+      );
       expect(result.pendingQuestion).toMatchObject({ text: '新しい質問' });
       expect(result.timeline).toEqual([
         { kind: 'question', question, answer: null },

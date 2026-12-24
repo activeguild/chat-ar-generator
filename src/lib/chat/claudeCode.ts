@@ -172,8 +172,7 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
         throw new TurnInputError('やり直す返答はありません');
       }
       // 前の版は、質問を出した後に失敗すると質問を残した。やり直すとまた聞かれるので、答えの無いまま閉じる
-      closeQuestion(record, null);
-      return record.retryPrompt;
+      return `${skipNote(record)}${record.retryPrompt}`;
   }
 }
 
@@ -228,15 +227,6 @@ export async function runClaudeCodeTurn(
       record.timeline = markPublished(record.timeline, timelineFrom, changes);
     }
     return record;
-  };
-
-  /** この送信で出した質問を会話から外す（書き出せなかった・断られたときは、質問に答えても先へ進めない） */
-  const withdrawQuestion = () => {
-    if (!asked) return;
-    const id = record.pendingQuestion?.id;
-    record.timeline = record.timeline.filter((t) => t.kind !== 'question' || t.question.id !== id);
-    record.pendingQuestion = null;
-    record.pendingToolUseId = null;
   };
 
   const controller = new AbortController();
@@ -395,18 +385,14 @@ export async function runClaudeCodeTurn(
     // 失敗・打ち切りで返る場合も、受け取った返答の分は料金がかかっているので足す
     for (const usage of calls.values()) record.usage = addUsage(record.usage, usage);
   }
-  // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
-  if (configErrors > MAX_CONFIG_ERRORS) {
-    withdrawQuestion();
-    return failTurn(record, MESSAGES.config);
-  }
   if (refused) {
-    withdrawQuestion();
     record.timeline.push({ kind: 'error', text: MESSAGES.refusal });
     return record;
   }
   // 質問は届いているので、その後に何で終わっても答えてもらう（chat-question-after-failure.md）
   if (asked) return succeed();
+  // 打ち切った後に SDK が例外を投げずに終わっても、途中までの文で成功にしない
+  if (configErrors > MAX_CONFIG_ERRORS) return failTurn(record, MESSAGES.config);
   if (timedOut) return failTurn(record, MESSAGES.failed);
   // 時間切れ以外で例外になるのは、Claude Code を起動できない・ログインしていないとき
   if (crashed || authFailed) return failTurn(record, CLAUDE_CODE_MESSAGES.credentials);
