@@ -73,28 +73,39 @@ describe('cutOut（image-cutout.md）', () => {
   });
 
   it('決定 8: 絵から離れた、背景に近い色の 8 画素までの点は透明にする', () => {
-    const dust = (rows: string[], color: Rgba) => {
-      const p = picture(rows, { d: color });
+    const kept = (rows: string[], colors: Record<string, Rgba>) => {
+      const p = picture(rows, colors);
       cut(p);
-      return p.alphas().flat();
+      return p
+        .alphas()
+        .flat()
+        .filter((a) => a > 0).length;
     };
-    const spot = ['.......', '.dd..#.', '.dd....', '...dd..', '...dd..', '.......'];
-    // 斜めにつながった 8 画素。背景との差 48 まで
-    expect(dust(spot, [207, 255, 255, 255]).filter((a) => a > 0)).toEqual([255]);
-    expect(dust(spot, [206, 255, 255, 255]).filter((a) => a > 0)).toHaveLength(9);
-    const large = spot.with(2, '.ddd...');
-    expect(dust(large, [207, 255, 255, 255]).filter((a) => a > 0)).toHaveLength(10);
+    // 斜めにつながった 8 画素。絵からは 4 画素より離す（近いものは、にじみとして別に消す）
+    const spot = [
+      '...........',
+      '.dd........',
+      '.dd......#.',
+      '...dd......',
+      '...dd......',
+      '...........',
+    ];
+    // 背景との差 48 まで
+    expect(kept(spot, { d: [207, 255, 255, 255] })).toBe(1);
+    expect(kept(spot, { d: [206, 255, 255, 255] })).toBe(9);
+    expect(kept(spot.with(2, '.ddd.....#.'), { d: [207, 255, 255, 255] })).toBe(10);
     // 絵に付いているものは絵の一部
-    const joined = ['.....', '.#d..', '.....'];
-    expect(dust(joined, [207, 255, 255, 255]).filter((a) => a > 0)).toHaveLength(2);
+    const gray: Record<string, Rgba> = { '.': [200, 200, 200, 255], d: [240, 240, 240, 255] };
+    expect(kept(['.....', '.#d..', '.....'], gray)).toBe(2);
+    expect(kept(['.....', '.#.d.', '.....'], gray)).toBe(1);
   });
 
   it('決定 4: 差が 24 までは背景、25 からは絵とみなす', () => {
-    const block = ['.....', '.aaa.', '.aaa.', '.aaa.', '.....', '.###.', '.....'];
-    const near = picture(block, { a: [231, 255, 255, 255] });
+    const rows = ['.........', '.aaa.....', '.aaa.....', '.aaa...#.', '.........'];
+    const near = picture(rows, { a: [231, 255, 255, 255] });
     expect(cut(near)).toBe('done');
     expect(near.at(2, 2)[3]).toBe(0);
-    const off = picture(block, { a: [230, 255, 255, 255] });
+    const off = picture(rows, { a: [230, 255, 255, 255] });
     expect(cut(off)).toBe('done');
     expect(off.at(2, 2)).toEqual([230, 255, 255, 255]);
     expect(off.at(1, 1)).toEqual([230, 255, 255, 255]);
@@ -134,15 +145,52 @@ describe('cutOut（image-cutout.md）', () => {
     expect(p.at(3, 3)).toEqual(BLACK);
   });
 
-  it('R4: 混ざった画素が 2 つ続いていても、どちらも透かす', () => {
-    const p = picture(['......', ...Array(4).fill('.ab##.'), '......'], {
-      a: [204, 204, 204, 255],
-      b: [102, 102, 102, 255],
+  it('決定 6: 絵の色の薄いにじみは、絵から 3 画素まで透明にする', () => {
+    // 赤が 2 割にじんだ色（白との差 41）。背景とみなす差 24 より遠い
+    const colors: Record<string, Rgba> = { r: [230, 20, 20, 255], p: [250, 214, 214, 255] };
+    const p = picture(['.........', '.ppprrr..', '.ppprrr..', '.........'], colors);
+    expect(cut(p)).toBe('done');
+    expect(p.alphas()[1]).toEqual([0, 0, 0, 0, 255, 255, 255, 0, 0]);
+    const q = picture(['..........', '.pppprrr..', '.pppprrr..', '..........'], colors);
+    expect(cut(q)).toBe('done');
+    // 赤から 4 画素目は、にじみとみなさない
+    expect(q.at(1, 1)).toEqual([250, 214, 214, 255]);
+  });
+
+  it('決定 6: JPEG で色がずれた縁も、混ざった色とみなして透かす', () => {
+    // 白と赤が半分ずつなら (243,138,138)。青が 35 ずれている
+    const p = picture(['.....', '.eee.', '.err.', '.err.', '.....'], {
+      e: [243, 138, 173, 255],
+      r: [230, 20, 20, 255],
     });
     expect(cut(p)).toBe('done');
-    expect(p.at(1, 2)).toEqual([0, 0, 0, 51]);
-    expect(p.at(2, 2)).toEqual([0, 0, 0, 153]);
-    expect(p.at(3, 2)).toEqual(BLACK);
+    expect(p.at(1, 3).slice(0, 3)).toEqual([230, 20, 20]);
+    expect(p.at(1, 3)[3]).toBeGreaterThan(90);
+    expect(p.at(1, 3)[3]).toBeLessThan(140);
+  });
+
+  it('決定 6: 濃い絵を囲む 2 画素の平らなふちは、ふちのまま残す', () => {
+    const rows = [
+      '........',
+      '.gggggg.',
+      '.gggggg.',
+      '.gg##gg.',
+      '.gg##gg.',
+      '.gggggg.',
+      '.gggggg.',
+      '........',
+    ];
+    const p = picture(rows);
+    expect(cut(p)).toBe('done');
+    expect(p.at(1, 3)).toEqual(COLORS.g);
+    expect(p.at(2, 3)).toEqual(COLORS.g);
+  });
+
+  it('決定 6: 内側の無い細い線は、線の濃い画素の色で透かす', () => {
+    const p = picture(['.....', '.g#..', '.g#..', '.g#..', '.....']);
+    expect(cut(p)).toBe('done');
+    expect(p.at(1, 2)).toEqual([0, 0, 0, 127]);
+    expect(p.at(2, 2)).toEqual(BLACK);
   });
 
   it('R4: 別の色の絵は、背景に近い明るさでも透かさない', () => {

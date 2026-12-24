@@ -1958,7 +1958,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         const other = { file: 'image-4.png', width: 9, height: 9, bytes: 1 };
         setup({
           target,
-          config,
+          config: config as Props['config'],
           uploads: [...editUploads, added, other],
           onUpload: vi.fn(async () => added),
         });
