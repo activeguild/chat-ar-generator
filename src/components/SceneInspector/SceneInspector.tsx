@@ -33,6 +33,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
@@ -783,6 +784,17 @@ function ObjectFields({
           errors={errorsAt(`${path}.label`)}
           onChange={(label) => setObject({ label })}
         />
+        {/* 見つけるゲームが ON なら、すでに付けた説明を直す・外すためだけに出す */}
+        {(!config.features.findGame || object.info != null) && (
+          <InfoFields
+            info={object.info ?? null}
+            note={
+              config.features.findGame ? '見つけるゲームが ON の間は、説明は出ません' : INFO_NOTE
+            }
+            errorsAt={(key) => errorsAt(`${path}.info.${key}`)}
+            onChange={(info) => setObject({ info })}
+          />
+        )}
       </FieldGroup>
       <FieldGroup title="位置（m）">
         <p className={styles.note}>

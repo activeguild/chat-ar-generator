@@ -39,7 +39,8 @@ describe('PreviewPanel', () => {
 
   it('印刷用の QR コードの次に、埋め込むコードの欄を閉じて出し、AR のタイトルを渡す', async () => {
     const user = userEvent.setup();
-    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff' };
+    const picture = { kind: 'scene', file: 'scene-beach-day.jpg' } as const;
+    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff', picture };
     render(<PreviewPanel projectId="p1" version={1} share={null} poster={poster} />);
     const summary = screen.getByText('サイトに埋め込むコードを作る');
     const details = summary.closest('details');
@@ -58,7 +59,8 @@ describe('PreviewPanel', () => {
   });
 
   it('埋め込むコードの次に、カードを付ける欄を閉じて出す。書き出す前・設定を読めないときは出さない', () => {
-    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff' };
+    const picture = { kind: 'scene', file: 'scene-beach-day.jpg' } as const;
+    const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff', picture };
     const summary = () => screen.queryByText('リンクを送ったときのカードを付ける');
     const { rerender } = render(
       <PreviewPanel projectId="p1" version={1} share={null} poster={poster} />,

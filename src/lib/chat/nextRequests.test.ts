@@ -44,6 +44,10 @@ describe('nextRequests（360 度）', () => {
       ],
       ['見つけるゲームにする', '置いた物を見つけて遊べるゲームにしてください。'],
       [
+        '押すと説明が出るようにする',
+        '置いた物を押すと、その物の説明が出るようにしてください。伝えたいことは、',
+      ],
+      [
         '物を手に取って見られるようにする',
         '物を押すと、目の前で回しながら見られるようにしてください。',
       ],
@@ -90,6 +94,16 @@ describe('nextRequests（360 度）', () => {
     ]);
   });
 
+  it('説明の付いた物が 1 つでもあるか、見つけるゲームが ON なら、説明の案を出さない（ar360-tap-info.md の R10）', () => {
+    const label = '押すと説明が出るようにする';
+    const info = { heading: 'りんご', text: '' };
+    const objects = editConfig.objects.map((o, i) => (i === 1 ? { ...o, info } : o));
+    expect(labels({ ...editConfig, objects })).not.toContain(label);
+    expect(
+      labels({ ...editConfig, features: { ...editConfig.features, findGame: true } }),
+    ).not.toContain(label);
+  });
+
   it('撮影ボタンがあって文字が空なら、写真の文字を案にする', () => {
     const request = nextRequests({ ...full, ui: { ...full.ui, photoCaption: '' } })[0];
     expect(request).toMatchObject({
@@ -130,6 +144,7 @@ describe('nextRequests（360 度）', () => {
     const off = { ...full, objects, features: { ...full.features, findGame: false } };
     expect(labels(off)).toEqual([
       '見つけるゲームにする',
+      '押すと説明が出るようにする',
       '物を手に取って見られるようにする',
       '背景の景色を選び直す',
       '色や雰囲気を変える',

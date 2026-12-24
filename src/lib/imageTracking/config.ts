@@ -4,6 +4,7 @@ import {
   Color,
   errorMap,
   ImageFile,
+  Info,
   issueMessages,
   LpSchema,
   lpErrors,
@@ -46,6 +47,11 @@ export const MAX_SLIDES = 10;
 export const MAX_DELAY = 10;
 /** 中心の周りを回る速さ（R24）。1 周にかかる秒数は runtime/image-tracking.js が持つ */
 export const ORBITS = ['slow', 'normal', 'fast'] as const;
+/** 出た後の動き（part-motion.md）。幅と速さは runtime/part-appear.js が持つ */
+export const PART_MOTIONS = ['still', 'float', 'bounce', 'sway', 'pulse'] as const;
+/** Claude に渡す parts[].motion の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const PART_MOTION_DESCRIPTION =
+  '出た後も続く動き（shape・image・text・link だけ。新しい部品での省略は動かない）。float（ふわふわ浮く。商品・雲・風船）/ bounce（弾む。元気なキャラクター・お祝い）/ sway（左右に揺れる。看板・ベル・旗）/ pulse（脈打つ。押してほしいボタン・ハート）/ still（動かない）。前に付けた動きは省くと残る。やめるときは still を書く。見てほしい 1〜3 個だけに付ける。画像に寝かせて（tilt 0）同じ高さに重ねる部品は、parts の後に書いたものが上に見えるので、写真の後に文字を書く。動く幅・速さは選べない';
 export const TAP_TYPES = ['confetti', 'sparkle'] as const;
 
 const Url = z
@@ -77,18 +83,18 @@ const placement = {
 /** かざす画像の中心の周りを回る（3D の形・画像・文字だけ）。無ければ回らない */
 const orbit = { orbit: z.enum(ORBITS).optional() };
 
+/** 出た後の動き（3D の形・画像・文字・リンクのボタンだけ） */
+const motion = {
+  motion: z.enum(PART_MOTIONS).optional().describe(PART_MOTION_DESCRIPTION),
+};
+
 /** Claude に渡す parts[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const INFO_DESCRIPTION =
   '押すと出る説明（shape・image・text だけ。省略は付けない。前に付けた説明は、省くと残る。文・画像・形を変える部品には書き直す。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。heading は 1〜30 文字、text は 0〜200 文字';
 
 const info = {
   /** null は「やめる」。書き出すときに項目ごと消す（src/lib/chat/partInfo.ts） */
-  info: z
-    .object({ heading: z.string().min(1).max(30), text: z.string().max(200) })
-    .strict()
-    .nullable()
-    .optional()
-    .describe(INFO_DESCRIPTION),
+  info: Info.nullable().optional().describe(INFO_DESCRIPTION),
 };
 
 export const PART_TYPES = [
@@ -114,7 +120,16 @@ const Part = z.discriminatedUnion('type', [
       ...placement,
     })
     .strict(),
-  z.object({ type: z.literal('image'), file: ImageFile, ...placement, ...orbit, ...info }).strict(),
+  z
+    .object({
+      type: z.literal('image'),
+      file: ImageFile,
+      ...placement,
+      ...orbit,
+      ...motion,
+      ...info,
+    })
+    .strict(),
   z
     .object({
       type: z.literal('shape'),
@@ -123,6 +138,7 @@ const Part = z.discriminatedUnion('type', [
       spin: z.boolean(),
       ...placement,
       ...orbit,
+      ...motion,
       ...info,
     })
     .strict(),
@@ -139,6 +155,7 @@ const Part = z.discriminatedUnion('type', [
       color: Color,
       ...placement,
       ...orbit,
+      ...motion,
       ...info,
     })
     .strict(),
@@ -174,6 +191,7 @@ const Part = z.discriminatedUnion('type', [
       color: Color,
       textColor: Color,
       ...placement,
+      ...motion,
     })
     .strict(),
   z

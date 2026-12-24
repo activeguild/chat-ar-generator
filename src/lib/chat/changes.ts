@@ -63,6 +63,7 @@ const OBJECT_NAMES: Names = {
   motion: '動き',
   glow: '光り方',
   decoy: 'はずれ',
+  info: '説明',
 };
 
 const PART_NAMES: Names = {
@@ -89,6 +90,7 @@ const PART_NAMES: Names = {
   tilt: '向き',
   spin: '動き',
   orbit: '動き',
+  motion: '動き',
   loop: '動き',
   appear: '出し方',
   delay: '出し方',

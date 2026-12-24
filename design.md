@@ -62,7 +62,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | QuestionCard   | `src/components/QuestionCard/` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま。ただし選択肢のチップは、間隔を `$spacing-sm`、選択していないチップの hover を背景 `$color-gray-100`・枠線 `$color-primary` にする（`docs/specs/choice-chip-style.md`） |
 | SampleChoices  | `src/components/SampleChoices/` | 質問カードの、見本を見て選ぶ選択肢。型・景色・形の画像（横:縦 2:1。`docs/specs/preset-choice-samples.md`・`docs/specs/scene-choice-samples.md`・`docs/specs/shape-choice-samples.md`）か、色の帯（高さ `$size-color-sample`・枠線 `$color-gray-200`・色の数で等分。`docs/specs/color-choice-samples.md`）の下に文（`$font-size-sm`）を書いたボタンを格子（間隔 `$spacing-sm`）に並べ、選んだものは枠線（2px 相当）と文字を `$color-primary` にする。見本の無い選択肢は文だけ。hover はチップと同じ。キーのフォーカスは外に 2px の `$color-black` の枠 |
 | Mascot         | `src/components/Mascot/`      | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
-| EditorOverlay  | `src/components/EditorOverlay/` | LP・3D の編集画面。上の段の右に「元に戻す」「やり直す」「閉じる」（`secondary`）と「確定」（`primary`）を並べる（`docs/specs/editor-undo.md`） |
+| EditorOverlay  | `src/components/EditorOverlay/` | LP・3D の編集画面。上の段の右に「元に戻す」「やり直す」「閉じる」（`secondary`）と「確定」（`primary`）を並べる（`docs/specs/editor-undo.md`）。直す所がある間は、その左に「直す所を開く（N）」（`outline`）を出す。右の設定のいちばん下の「確定する前に直してください」では、直す所の名前を下線のボタン（`$color-error`・太字）、理由を続く文にする（`docs/specs/editor-open-errors.md`） |
 | AlignOthers    | `src/components/AlignOthers/` | 3D の編集画面（360 度）の、選んだ物の設定のいちばん下の「ほかの物にもそろえる」。項目名の小さなボタン（`$font-size-sm`・枠線 `$color-gray-200`・間隔 `$spacing-sm`）を折り返して並べ、もうそろっている項目は ✓ を付けて枠線と文字を `$color-primary` にする（`docs/specs/editor-align-objects.md`） |
 | PalettePicker  | `src/components/PalettePicker/` | 3D の編集画面（360 度・画像トラッキング）の「配色」。色を変えられるものが無いときは案内の文だけを出す。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
 | LpCanvas       | `src/components/LpCanvas/`    | LP の編集画面の中央。上に「スマホ」「PC」の切り替え（3D の編集画面の「視点」と同じ見た目）と、縮めているときの文（`$font-size-sm`・`$color-gray-600`）、下に選んだ画面の大きさの LP（枠線 `$color-gray-200`・角丸 `$radius-card`）を中央に出す（`docs/specs/editor-lp-widths.md`） |
@@ -72,7 +72,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | PreviewPanel   | `src/components/PreviewPanel/` | 生成ページの iframe と、スマホで開く URL・QR コード・「URL をコピー」（押すと 2 秒「コピーしました」） |
 | PrintQr        | `src/components/PrintQr/`     | プレビューの下の「印刷用の QR コードを作る」。開閉する欄に URL の入力・QR コード・PNG と SVG の保存 |
 | VersionHistory | `src/components/VersionHistory/` | プレビューの下の「前の内容に戻す」。開閉する欄に、書き出した版の一覧と「戻す」（枠線のボタン）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |
-| PrintPoster    | `src/components/PrintPoster/` | PrintQr で QR コードを作った後、同じ欄の下に出す「ポスターと配るカード」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、塗りの「ポスターを作る」「配るカードを作る」（同格）、紙ごとに見本（幅 240px）と PNG の保存（`docs/specs/print-poster.md`・`docs/specs/print-cards.md`） |
+| PrintPoster    | `src/components/PrintPoster/` | PrintQr で QR コードを作った後、同じ欄の下に出す「ポスターと配るカード」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、絵を入れるチェック、塗りの「ポスターを作る」「配るカードを作る」（同格）、紙ごとに見本（幅 240px）と PNG の保存（`docs/specs/print-poster.md`・`docs/specs/print-poster-picture.md`・`docs/specs/print-cards.md`） |
 | EmbedCode      | `src/components/EmbedCode/`   | プレビューの下、PrintQr の次の「サイトに埋め込むコードを作る」。開閉する欄に URL の入力・高さの選択、作ったコード（読み取り専用・等幅）、枠線の「コードをコピー」、使い方（`docs/specs/embed-code.md`） |
 | ShareCard      | `src/components/ShareCard/`   | プレビューの下、EmbedCode の次の「リンクを送ったときのカードを付ける」。開閉する欄に URL の入力、カードの見本（幅いっぱい、最大 360px）、枠線の「カードを付けて ZIP でダウンロード」、使い方（`docs/specs/share-card.md`） |
 

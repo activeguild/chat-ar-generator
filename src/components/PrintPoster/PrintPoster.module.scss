@@ -34,6 +34,14 @@
   }
 }
 
+.check {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+  margin-top: rem($spacing-md);
+  font-size: rem($font-size-sm);
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;

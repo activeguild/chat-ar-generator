@@ -539,6 +539,72 @@ describe('setConfig（押すと出る説明。part-tap-info.md の R10）', () =
   });
 });
 
+describe('setConfig（360 度の押すと出る説明。ar360-tap-info.md の R9）', () => {
+  it('省いた書き出しでは前の説明を残して知らせ、null を書けばやめられる', async () => {
+    const info = { heading: '月のランプ', text: '月面の明かり' };
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o));
+    const run = async (input: object) => {
+      const record = projectRecord({
+        config: { ...editConfig, objects },
+        uploads: editUploads,
+      });
+      const { text } = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+      return { text, objects: (record.config as typeof editConfig).objects };
+    };
+    const kept = await run(editConfig);
+    expect(kept.objects).toEqual(objects);
+    expect(kept.text).toContain('前の説明を残しました（月のランプ）');
+    const [first, ...rest] = editConfig.objects;
+    const stopped = await run({ ...editConfig, objects: [{ ...first, info: null }, ...rest] });
+    expect(stopped.objects).toEqual(editConfig.objects);
+    expect(stopped.text).not.toContain('info');
+  });
+
+  it('並べ方を変えて高さが外れても、説明は残し、両方を知らせる', async () => {
+    const info = { heading: '月のランプ', text: '月面の明かり' };
+    const tall = editConfig.objects.map((o) => ({ ...o, height: 1 }));
+    const record = projectRecord({
+      config: { ...editConfig, objects: tall.map((o, i) => (i === 0 ? { ...o, info } : o)) },
+      uploads: editUploads,
+    });
+    const layout = { type: 'spiral', distance: 6 };
+    const input = { ...editConfig, objects: tall, layout };
+    const { text } = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+    const [first] = (record.config as typeof editConfig).objects;
+    expect(first?.info).toEqual(info);
+    expect(first?.height).toBeUndefined();
+    expect(text).toContain('前の説明を残しました（月のランプ）');
+    expect(text).toContain('height');
+  });
+
+  it('見つけるゲームを ON にした書き出しでも、説明は残す（決定 9）', async () => {
+    const info = { heading: '月のランプ', text: '月面の明かり' };
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o));
+    const record = projectRecord({ config: { ...editConfig, objects }, uploads: editUploads });
+    const input = { ...editConfig, features: { ...editConfig.features, findGame: true } };
+    const { text } = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+    expect((record.config as typeof editConfig).objects).toEqual(objects);
+    expect(text).toContain('前の説明を残しました（月のランプ）');
+  });
+
+  it('AR の種類を変えて説明を省いたら、どちら向きでも残していないことを知らせる', async () => {
+    const info = { heading: 'りんご', text: '長野県産' };
+    const lost = 'AR の種類が変わったので、前の説明（りんご）は残していません。';
+    const place = { x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' } as const;
+    const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, info } as const;
+    const tracking = projectRecord({
+      uploads: editUploads,
+      config: { ...itConfig, parts: [{ ...heart, ...place }] },
+    });
+    const to360 = await setConfig(tracking, SET_AR_CONFIG, editConfig, async () => {});
+    expect(to360.text).toContain(lost);
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o));
+    const around = { ...itRecord(), config: { ...editConfig, objects } };
+    const toTracking = await setConfig(around, SET_IMAGE_TRACKING_CONFIG, itInput, async () => {});
+    expect(toTracking.text).toContain(lost);
+  });
+});
+
 describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on-pc.md の R7）', () => {
   const shown = { ...itConfig, target: { ...itConfig.target, showOnPc: true } };
   const run = async (config: ArConfig, input: unknown) => {
@@ -561,5 +627,35 @@ describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on
     const { text, target: next } = await run(editConfig, itInput);
     expect(next).toEqual({ file: 'image-1.jpg' });
     expect(text).not.toContain('target.showOnPc');
+  });
+});
+
+describe('setConfig（部品の出た後の動きの引き継ぎ。part-motion.md の R9）', () => {
+  const heart = {
+    type: 'shape' as const,
+    shape: 'heart' as const,
+    color: '#FF0000',
+    spin: false,
+    ...{ x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' as const },
+  };
+  const info = { heading: 'ハート', text: '' };
+  const run = async (config: ArConfig, part: object) => {
+    const record = { ...itRecord(), config };
+    const input = { ...itInput, parts: [...itInput.parts, part] };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+    return { text, part: (record.config as typeof itConfig).parts.at(-1) };
+  };
+
+  it('省いた書き出しでは前の動きと説明を両方残して知らせ、still を書けばやめられる', async () => {
+    const before = {
+      ...itConfig,
+      parts: [...itConfig.parts, { ...heart, info, motion: 'pulse' as const }],
+    };
+    const kept = await run(before, { ...heart, color: '#00FF00' });
+    expect(kept.part).toEqual({ ...heart, color: '#00FF00', info, motion: 'pulse' });
+    expect(kept.text).toContain('parts の motion は書かれていなかったので、前の動きを残しました');
+    const stopped = await run(before, { ...heart, motion: 'still' });
+    expect(stopped.part).toEqual({ ...heart, info });
+    expect(stopped.text).not.toContain('motion');
   });
 });

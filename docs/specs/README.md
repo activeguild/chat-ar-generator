@@ -27,6 +27,7 @@
 | [start-from-example.md](./start-from-example.md) | 用途別の例を選んで、動く AR ができた状態から作り始める（360 度） | 確定 |
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
+| [editor-open-errors.md](./editor-open-errors.md) | 編集画面（LP・3D）で確定できないとき、直す所をすぐ開けるようにする | 確定 |
 | [editor-palette.md](./editor-palette.md) | 3D の編集画面で、配色を選んで物の色をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [editor-sky-set.md](./editor-sky-set.md) | 3D の編集画面（360 度）で、空のセットを選んで自動生成の背景の雰囲気をまとめて変える | 廃止 |
 | [editor-lp-theme.md](./editor-lp-theme.md) | LP の編集画面で、見た目のセットを選んで雰囲気をまとめて変える（360 度・画像トラッキング） | 確定 |
@@ -35,6 +36,7 @@
 | [ar-zip-download.md](./ar-zip-download.md) | 生成した AR ページを ZIP でダウンロードする（置き方の説明 `README.txt` を含む） | 確定 |
 | [print-qr-code.md](./print-qr-code.md) | AR ページを置いた先の URL から、印刷用の QR コード（PNG・SVG）を作る | 確定 |
 | [print-poster.md](./print-poster.md) | 印刷用の QR コードに見出しと案内を入れた、A4 のポスター（PNG）を作る | 確定 |
+| [print-poster-picture.md](./print-poster-picture.md) | 印刷するポスターに、背景の景色・かざす画像を入れる（360 度・画像トラッキング） | 確定 |
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
 | [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |
@@ -79,6 +81,7 @@
 | [restore-version.md](./restore-version.md) | 前に書き出した内容に戻す | 確定 |
 | [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
 | [ar-context-lost.md](./ar-context-lost.md) | 体験の途中で 3D の画面が止まったとき、理由と「開き直す」を出す（360 度・画像トラッキング） | 確定 |
+| [ar-keyboard.md](./ar-keyboard.md) | PC のキーボードで AR ページを使ったときの、歩き続ける点と、見えないボタンが選ばれる点を直す（360 度・画像トラッキング） | 確定 |
 | [ar-load-trouble.md](./ar-load-trouble.md) | AR ページを読み込めない・時間がかかるとき、理由と「開き直す」ボタンを出す（360 度・画像トラッキング） | 確定 |
 | [lp-faq.md](./lp-faq.md) | LP（開始画面）に「よくある質問」を置く | 確定 |
 | [lp-overview.md](./lp-overview.md) | LP（開始画面）に「開催概要」の表を置く（360 度・画像トラッキング） | 確定 |
@@ -94,6 +97,7 @@
 | [lp-start-button-in-view.md](./lp-start-button-in-view.md) | 長い LP でも、開始ボタンを画面の端に残していつでも押せるようにする（360 度・画像トラッキング） | 確定 |
 | [treasure-chest-shape.md](./treasure-chest-shape.md) | オブジェクトの形に、金貨の入った宝箱を足す（360 度・画像トラッキング） | 確定 |
 | [snowman-shape.md](./snowman-shape.md) | オブジェクトの形に、帽子とマフラーの付いた雪だるまを足す（360 度・画像トラッキング） | 確定 |
+| [trophy-shape.md](./trophy-shape.md) | オブジェクトの形に、優勝カップ（トロフィー）を足す（360 度・画像トラッキング） | 確定 |
 | [editor-align-objects.md](./editor-align-objects.md) | 3D の編集画面（360 度）で、選んだ物の大きさ・揺れ方などをほかの物にもそろえる | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
 | [find-game-count-readable.md](./find-game-count-readable.md) | 見つけた数に地を敷き、明るい景色の上でも読めるようにする（360 度） | 確定 |
@@ -109,6 +113,9 @@
 | [project-list-thumbnail.md](./project-list-thumbnail.md) | トップの一覧に、AR の見本の画像を出す | 確定 |
 | [start-from-idea.md](./start-from-idea.md) | 作りたいものを書いて、AR を作り始める | 確定 |
 | [ar360-pick-up.md](./ar360-pick-up.md) | 360 度の体験で、押した物を手に取り、なぞって回しながら見る | 確定 |
+| [ar360-tap-info.md](./ar360-tap-info.md) | 360 度の体験で、置いた物を押すと説明が出るようにする | 確定 |
 | [ar360-ambient-sound.md](./ar360-ambient-sound.md) | 360 度の体験で、景色に合う環境音（波・雨・風・小鳥・虫の声・水の中）を流す | 確定 |
 | [lp-pattern.md](./lp-pattern.md) | LP（開始画面）の背景に、水玉・青海波などの模様を敷く（360 度・画像トラッキング） | 確定 |
 | [firework-on-bright.md](./firework-on-bright.md) | 花火を、明るい背景の上でも色のまま見せる（360 度・画像トラッキング） | 確定 |
+| [part-motion.md](./part-motion.md) | 画像トラッキングの部品を、出た後も浮く・弾む・揺れる・脈打つように動かす | 確定 |
+| [upload-auto-fit.md](./upload-auto-fit.md) | 大きすぎる画像を断らず、使える大きさに自動で縮めて送る | 確定 |

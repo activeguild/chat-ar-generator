@@ -1,8 +1,8 @@
 import { decode as decodeJpeg } from 'jpeg-js';
 import { PNG } from 'pngjs';
+import { checkPng } from '../images/checkPng';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
-import { limitJpeg } from '../images/limitJpeg';
 
 /**
  * かざす画像の切り出し（8th Wall の image-target-cli の CropGeometry と同じ形）。
@@ -115,8 +115,11 @@ function decodeImage(data: Buffer): Rgba | null {
   const info = imageInfo(data);
   if (info === null) return null;
   try {
-    if (info.type === 'png') return PNG.sync.read(data);
-    const image = decodeJpeg(limitJpeg(data), { useTArray: true, formatAsRGBA: true });
+    if (info.type === 'png') {
+      checkPng(data);
+      return PNG.sync.read(data);
+    }
+    const image = decodeJpeg(data, { useTArray: true, formatAsRGBA: true });
     return orient(image, jpegOrientation(data));
   } catch (error) {
     console.error(error);

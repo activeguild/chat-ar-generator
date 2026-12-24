@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { downloadZip } from '../../lib/api/projects';
-import type { PosterStyle } from '../../lib/publish/printPoster';
+import type { ArLook } from '../../lib/publish/printPoster';
 import { parsePublicUrl } from '../../lib/publish/printQr';
 import { CARD_HEIGHT, CARD_WIDTH, createShareCard } from '../../lib/publish/shareCard';
 import { useZipDownload } from '../../lib/ui/useZipDownload';
@@ -12,12 +12,12 @@ type Props = {
   /** 書き出しの版。変わったら（AR を作り直したら）見本を作り直してもらう */
   version: number;
   /** カードの画像の見た目（印刷用のポスターと同じ） */
-  style: PosterStyle;
+  style: ArLook;
 };
 
 type Outcome = { error: string } | { url: string; localOnly: boolean; image: string };
 
-function makeCard(input: string, style: PosterStyle): Outcome {
+function makeCard(input: string, style: ArLook): Outcome {
   const parsed = parsePublicUrl(input, 'card');
   if (!parsed.ok) return { error: parsed.message };
   try {

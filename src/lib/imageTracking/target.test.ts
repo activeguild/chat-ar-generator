@@ -1,7 +1,8 @@
+import { deflateSync } from 'node:zlib';
 import { encode as encodeJpeg } from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { describe, expect, it, vi } from 'vitest';
-import { DC_SCAN, progressiveJpeg, REFINE_SCAN } from '../../../test/jpegFile';
+import { interlacedPng, PNG_END, PNG_SIGNATURE, pngChunk, pngHeader } from '../../../test/pngFile';
 import {
   countFeatures,
   fitsTarget,
@@ -242,12 +243,46 @@ describe('makeTarget', () => {
     expect(makeTarget(head)).toBeNull();
   });
 
-  it('小さなファイルで、読むのに長くかかるように細工した JPEG は、読まずに読めない画像とする', () => {
+  it('インターレースの PNG も、同じ絵の普通の PNG と同じデータになる', () => {
+    const paint: Paint = (x, y) =>
+      (Math.floor(x / 40) + Math.floor(y / 40)) % 2 === 0 ? [20, 33, 61, 255] : [252, 163, 17, 255];
+    // 7 回の走査（始まりの x・y と、間隔）の順に、フィルターなしの行を並べる
+    const passes = [
+      [0, 0, 8, 8],
+      [4, 0, 8, 8],
+      [0, 4, 4, 8],
+      [2, 0, 4, 4],
+      [0, 2, 2, 4],
+      [1, 0, 2, 2],
+      [0, 1, 1, 2],
+    ] as const;
+    const rows: number[][] = [];
+    for (const [left, top, dx, dy] of passes) {
+      for (let y = top; y < 640; y += dy) {
+        const row = [0];
+        for (let x = left; x < 480; x += dx) row.push(...paint(x, y));
+        rows.push(row);
+      }
+    }
+    const made = makeTarget(
+      interlacedPng(480, 640, Buffer.concat(rows.map((r) => Buffer.from(r)))),
+    );
+    const plain = makeTarget(png(480, 640, paint));
+    expect(made).not.toBeNull();
+    expect(made?.features).toBe(plain?.features);
+    expect(made?.luminance.equals(plain?.luminance as Buffer)).toBe(true);
+    expect(made?.guide.equals(plain?.guide as Buffer)).toBe(true);
+  });
+
+  it('小さなファイルが大きく膨らむように細工した PNG は、展開しきらずに読めない画像とする', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const target = (count: number) =>
-      makeTarget(progressiveJpeg(480, 640, [DC_SCAN, ...Array(count).fill(REFINE_SCAN)]));
-    expect(target(3)).toMatchObject({ width: 480, height: 640 });
-    expect(target(24)).toBeNull();
-    expect(log).toHaveBeenCalledWith(new Error('JPEG の走査が多すぎます'));
+    const raw = Buffer.alloc(20_000_000);
+    expect(makeTarget(interlacedPng(480, 640, raw))).toBeNull();
+    expect(log).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'ERR_BUFFER_TOO_LARGE' }));
+    // 検査するのは先頭の IHDR、pngjs が使うのは最後の IHDR
+    const idat = pngChunk('IDAT', deflateSync(raw));
+    const doubled = [pngHeader(480, 640, 8, 0), pngHeader(20_000, 20_000, 8, 1), idat, PNG_END];
+    expect(makeTarget(Buffer.concat([PNG_SIGNATURE, ...doubled]))).toBeNull();
+    expect(log).toHaveBeenLastCalledWith(new Error('PNG の IHDR が 1 つではありません'));
   });
 });

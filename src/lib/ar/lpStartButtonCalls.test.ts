@@ -56,3 +56,26 @@ it('LP の編集画面では残さず、部品の並びに目印を足さない�
   expect(document.getElementById('start')).not.toBeNull();
   expect(kept()).toBe(0);
 });
+
+const huds = () => [...document.querySelectorAll<HTMLElement>('.hud')];
+
+it.each([
+  ['360 度', renderAr360Page(editConfig), startAr360],
+  ['画像トラッキング', renderImageTrackingPage(itConfig), startImageTracking],
+])(
+  '開始画面の間は、裏の体験中の部品を選べなくする（%s。ar-keyboard.md の R3）',
+  (_, html, start) => {
+    // 前のプログラムがブラウザに残っていても押せなくならないよう、HTML には書かない（決定 2）
+    expect(html).not.toContain('inert');
+    open(html, start);
+    expect(huds()).toHaveLength(2);
+    for (const hud of huds()) expect(hud.inert).toBe(true);
+  },
+);
+
+it('体験できずに理由を出すときも、体験中の部品を選べるように戻す（ar-keyboard.md の R4）', () => {
+  open(renderImageTrackingPage(itConfig), startImageTracking);
+  go().click();
+  expect(document.getElementById('start')?.style.display).toBe('none');
+  for (const hud of huds()) expect(hud.inert).toBe(false);
+});
