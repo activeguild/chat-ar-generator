@@ -327,6 +327,18 @@ export function lookTo({ x, y, z }, yaw, raise = 0) {
 }
 
 /**
+ * いまの向き（yaw・pitch）から物（場所は体験する人が原点）までの、方角の差 turn（右が正）と見上げる角度の差 rise（rad）。
+ * lookTo の pitch は見回せる上限で止まるので、ほぼ真上・真下の物では、本当の角度と違う
+ */
+export function differenceTo(at, yaw, pitch) {
+  return {
+    turn: lookTo(at, yaw).yaw - yaw,
+    rise: Math.atan2(at.y, Math.hypot(at.x, at.z)) - pitch,
+    pitch,
+  };
+}
+
+/**
  * 説明のカードの上の、物が見える所（info-tour.md）。fov は上下の画角（rad）、top と bottom は、見える所の
  * 上の端（上の部品の下）と下の端（カードの上）が、画面の上から何割の所か。
  * 返す幅と高さは、1 m 先での、画面の中央からの長さ。raise は、その中央に映すために見下ろす角度（rad）
@@ -904,11 +916,8 @@ export function startAr360(THREE, config) {
     const facing = cameraYaw();
     // 計算の誤差で 1 をわずかに越えることがある
     const facingUp = Math.asin(Math.max(-1, Math.min(1, fwd.y)));
-    const to = lookTo(placeOf(o).sub(camera.position), facing);
     const difference = {
-      turn: to.yaw - facing,
-      rise: to.pitch - facingUp,
-      pitch: facingUp,
+      ...differenceTo(placeOf(o).sub(camera.position), facing, facingUp),
       shaky: mode === 'sensor',
     };
     const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);

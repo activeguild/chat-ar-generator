@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
+import { differenceTo, lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
 
 const DEG = Math.PI / 180;
 /** 方角（度）・距離・高さに置いた物の場所 */
@@ -40,6 +40,20 @@ describe('lookTo（物を画面の中央に映す向き。editor-look-at-selecte
   it('raise の角度だけ、画面の中央より上に映す（info-tour.md の R4）', () => {
     expect(lookTo(at(90, 2, 2), 0, 15 * DEG).pitch / DEG).toBeCloseTo(30);
     expect(lookTo(at(0, 0.1, -2), 0, 15 * DEG).pitch / DEG).toBeCloseTo(-80);
+  });
+});
+
+describe('differenceTo（いまの向きから物までの差。info-tour.md の R5）', () => {
+  it('左右は近いほう、上下は見上げる角度の差を返す', () => {
+    const { turn, rise, pitch } = differenceTo(at(350, 2, 2), 20 * DEG, -10 * DEG);
+    expect(turn / DEG).toBeCloseTo(-30);
+    expect(rise / DEG).toBeCloseTo(55);
+    expect(pitch / DEG).toBeCloseTo(-10);
+  });
+
+  it('ほぼ真下・真上の物は、見回せる上限（80 度）で止めずに、本当の角度で返す', () => {
+    expect(differenceTo(at(180, 0.1, -1.5), 0, 0).rise / DEG).toBeCloseTo(-86.19);
+    expect(differenceTo(at(180, 0.2, 4), 0, 0).rise / DEG).toBeCloseTo(87.14);
   });
 });
 
