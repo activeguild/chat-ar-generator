@@ -45,6 +45,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
   await writeFile(join(sources.runtimeDir, 'context-lost.js'), 'context-lost');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
+  await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
   await writeFile(join(sources.runtimeDir, 'lp-share.js'), 'lp-share');
   await writeFile(join(sources.runtimeDir, 'lp-start-button.js'), 'lp-start-button');
@@ -141,6 +142,7 @@ describe('publishAr360', () => {
       'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',
       'shapes.js',
+      'spark-points.js',
       'tap-burst.js',
       'three.core.js',
       'three.module.js',

@@ -48,6 +48,7 @@ describe('ランタイムが読むファイル', () => {
         'open-on-phone.js',
         'frame-pace.js',
         'pick-up.js',
+        'spark-points.js',
         'ambient-sound.js',
       ]),
     );
@@ -78,6 +79,7 @@ describe('ランタイムが読むファイル', () => {
         'open-on-phone.js',
         'part-appear.js',
         'part-info.js',
+        'spark-points.js',
       ]),
     );
     // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）
