@@ -5,7 +5,7 @@ import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
-import { copyText, startLpShare } from './lp-share.js';
+import { copyUrl as copyText, startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';

@@ -14,12 +14,15 @@ async function shareSheet(url) {
   }
 }
 
-/** 文字をコピーできたら true */
-export async function copyText(text) {
+/**
+ * URL などの文字をコピーできたら true。
+ * 名前は変えない（ブラウザに残った前の版の ar360.js・start-trouble.js が、この名前で読み込む）
+ */
+export async function copyUrl(url) {
   // HTTPS でないページには無い
   if (!navigator.clipboard) return false;
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(url);
     return true;
   } catch (err) {
     console.warn(err);
@@ -36,7 +39,7 @@ export function startLpShare() {
       const url = window.location.href;
       note.textContent = '';
       if (await shareSheet(url)) return;
-      note.textContent = (await copyText(url))
+      note.textContent = (await copyUrl(url))
         ? 'URLをコピーしました'
         : `このURLを送ってください: ${url}`;
       // 画面の下の端のボタンを押したとき、案内がその下に隠れて無反応に見えないようにする

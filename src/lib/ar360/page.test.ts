@@ -773,6 +773,10 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(withCode('AKI', '').querySelector('#doneHeading + .done-code')).not.toBeNull();
   });
 
+  it('コードの前後の空白は、出さずコピーもさせない（同 R3）', () => {
+    expect(withCode(' AKI  2026　').getElementById('doneCode')?.textContent).toBe('AKI  2026');
+  });
+
   it.each([undefined, ''])('コードが %j なら枠も「コピー」も置かない（同 R1）', (code) => {
     const doc = withCode(code);
     expect(doc.querySelector('.done-code')).toBeNull();

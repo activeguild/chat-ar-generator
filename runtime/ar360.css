@@ -1078,6 +1078,8 @@ body.photo-open #done.card {
   line-height: 1.3;
   letter-spacing: 0.04em;
   overflow-wrap: anywhere;
+  /* 続いた空白を 1 つに見せない（コピーした中身と、見て打った文字をそろえる） */
+  white-space: pre-wrap;
   /* 長押し・1 回のタップで、コードの全体だけを選べるように */
   -webkit-user-select: all;
   user-select: all;
