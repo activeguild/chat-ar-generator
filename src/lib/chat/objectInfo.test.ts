@@ -129,6 +129,10 @@ describe('keepObjectInfo（ar360-tap-info.md の R9）', () => {
       const renamed = keepObjectInfo(named, [make('入口', { info }), make('月の灯り')]);
       expect(renamed.notice).toBe(LOST('月のランプ'));
     }
+    // 見た目もラベルも同じ物が、説明を省いて残っている
+    const twins = [make('木', { info: MOON }), make('木')];
+    const left = keepObjectInfo(twins, [make('岩', { info: null }), make('木')]);
+    expect(left.notice).toBe(LOST('月のランプ'));
     // 数が変わると、同じ場所が同じ物とは限らない
     const fewer = keepObjectInfo(named, [make('太陽', { info: null })]);
     expect(fewer.notice).toBe(LOST('月のランプ'));
