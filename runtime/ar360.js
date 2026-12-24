@@ -1744,8 +1744,9 @@ export function startAr360(THREE, config) {
     on('snd', 'click', () => {
       soundOn = !soundOn;
       if (master) master.gain.value = soundOn ? 0.7 : 0;
-      // 体験画面のプレビューでは、画面を押す前にキーだけで「音あり」にできる
-      if (soundOn) initAudio();
+      // 体験画面のプレビューでは、画面を押す前にキーだけで「音あり」にできる。
+      // 開始画面の裏にあるボタンも Tab で選べるので、体験を始める前は鳴らさない
+      if (soundOn && $('start').style.display === 'none') initAudio();
       if (actx && soundOn) actx.resume();
       if (soundOn) soundGate?.reopen();
       $('snd').setAttribute('aria-pressed', String(soundOn));
