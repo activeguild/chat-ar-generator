@@ -1714,8 +1714,12 @@ describe('projectService（画像トラッキング）', () => {
       );
       // 小さなファイルが 20 MB に膨らむ
       const bomb = interlacedPng(600, 800, Buffer.alloc(20_000_000));
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
       expect(await service.upload(id, bomb, 'toolu_card')).toEqual(
         reject(SERVICE_MESSAGES.badImage),
+      );
+      expect(log).toHaveBeenLastCalledWith(
+        expect.objectContaining({ code: 'ERR_BUFFER_TOO_LARGE' }),
       );
       const big = Buffer.concat([pngImage(600, 800, false), Buffer.alloc(UPLOAD_LIMITS.bytes)]);
       expect(await service.upload(id, big, 'toolu_card')).toEqual(
