@@ -157,6 +157,16 @@ canvas#gl {
     display: block;
   }
 }
+/* 背の低い画面（横に持ったスマホ）では、画面の中央にかからないよう低くする */
+@media (max-height: 480px) {
+  #lookHint div {
+    padding: 4px 12px;
+    font-size: 14px;
+  }
+  #lookHint svg {
+    height: 28px;
+  }
+}
 #lookHint svg {
   flex: none;
   fill: none;

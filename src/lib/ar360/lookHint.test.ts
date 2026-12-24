@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLookHint } from '../../../runtime/look-hint.js';
 
 const DEG = Math.PI / 180;
@@ -12,9 +12,12 @@ const facing = (azimuth: number, up = 0) => ({
 let slot: HTMLElement;
 let hint: ReturnType<typeof createLookHint>;
 beforeEach(() => {
-  slot = document.createElement('div');
+  document.body.innerHTML =
+    '<div class="hud-top"><i></i></div><div class="hud-bottom"><p id="slot"></p><i></i></div>';
+  slot = document.getElementById('slot') as HTMLElement;
   hint = createLookHint(slot, ['スマホをぐるっと動かして、', 'まわりを見てみましょう']);
 });
+afterEach(() => hint.end());
 const shown = () => slot.childElementCount > 0;
 /** 1 コマ（0.02 秒）ずつ、その方角を順に向く */
 const look = (...azimuths: number[]) => {
@@ -100,5 +103,56 @@ describe('createLookHint（始めた直後の、見回せることの案内。ar
     hint.show();
     hint.update(5, facing(0));
     expect(shown()).toBe(false);
+  });
+
+  it('案内を出す所の無いページ（前に書き出した index.html）でも、止まらない（R7）', () => {
+    const none = createLookHint(null, ['スマホをぐるっと動かして、']);
+    none.show();
+    none.update(20, facing(0));
+    none.end();
+    expect(document.body.textContent).toBe('');
+  });
+});
+
+describe('案内を出す段（R1・R4）', () => {
+  /** 高さ 400（中央は 200）の画面で、案内が下の段なら上端 top、上の段なら下端 bottom に来ることにする */
+  const place = (top: number, bottom: number) => {
+    window.innerHeight = 400;
+    slot.getBoundingClientRect = () => ({ top, bottom }) as DOMRect;
+  };
+  const row = () => slot.parentElement?.className;
+
+  it('中央から 32px 離れていれば、下の段の先頭', () => {
+    place(232, 100);
+    hint.show();
+    expect(row()).toBe('hud-bottom');
+    expect(slot.previousSibling).toBeNull();
+  });
+
+  it('中央にかかり、上の段のほうが離れるなら、上の段の終わり', () => {
+    place(231, 168);
+    hint.show();
+    expect(row()).toBe('hud-top');
+    expect(slot.nextSibling).toBeNull();
+  });
+
+  it('上の段のほうが中央に深くかかるなら、下の段のまま', () => {
+    place(222, 179);
+    hint.show();
+    expect(row()).toBe('hud-bottom');
+    expect(slot.previousSibling).toBeNull();
+  });
+
+  it('スマホの向きを変えたら選び直し、消えた後は動かさない', () => {
+    place(231, 100);
+    hint.show();
+    expect(row()).toBe('hud-top');
+    place(300, 100);
+    window.dispatchEvent(new Event('resize'));
+    expect(row()).toBe('hud-bottom');
+    hint.end();
+    place(231, 100);
+    window.dispatchEvent(new Event('resize'));
+    expect(row()).toBe('hud-bottom');
   });
 });
