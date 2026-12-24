@@ -75,13 +75,6 @@ function middlePage(columns: HTMLElement | null) {
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
 
-/** 触ったことを、先に押したキーの知らせの後ろに並べる（追い越すと、押した時には消さないはずの部品が消える） */
-const touch = (typingNext: boolean) =>
-  window.postMessage(
-    { source: 'editor-overlay', type: 'touch', typingNext },
-    window.location.origin,
-  );
-
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
 
@@ -146,13 +139,14 @@ export function EditorOverlay({
   if (asking && !changed) setAsking(false);
   const overlay = useRef<HTMLDivElement>(null);
   const columns = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const settings = useRef<HTMLDivElement>(null);
   const problemList = useRef<HTMLDivElement>(null);
   /**
-   * 最後に触ったのが、選んだ物に働くキーを受ける場所（左の一覧・中央）か。触ったボタンが消えると
+   * 最後に触った場所。左の一覧か中央（キャンバス・3D ビュー）なら、選んだ物に働くキーを受ける。触ったボタンが消えると
    * フォーカスは body に移り、キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
    */
-  const onSelection = useRef(false);
+  const touched = useRef<'list' | 'middle' | null>(null);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -169,13 +163,6 @@ export function EditorOverlay({
     [],
   );
   const setBlock = useCallback((next: number | null) => select({ block: next }), [select]);
-  const pickBlock = useCallback(
-    (next: number | null, typing = false) => {
-      setBlock(next);
-      if (typing) dispatch({ type: 'touch', typingNext: true });
-    },
-    [setBlock],
-  );
   const setScene = useCallback((next: SceneSelection | null) => select({ scene: next }), [select]);
   const setPart = useCallback((next: PartsSelection | null) => select({ part: next }), [select]);
 
@@ -198,12 +185,7 @@ export function EditorOverlay({
       dispatch(
         type === 'undo' || type === 'redo'
           ? { type }
-          : {
-              type: 'edit',
-              edit: (present, typingNext) =>
-                // 文字を打ち直すつもりの Backspace で、部品を消さない
-                type === 'remove' && typingNext ? null : editSelection(type, present),
-            },
+          : { type: 'edit', edit: (present) => editSelection(type, present) },
       ),
     );
   };
@@ -216,14 +198,15 @@ export function EditorOverlay({
     const type = selectionKey(event);
     if (type === null || !wide || hidden) return;
     // アップロードを待つ間は、どこを触ってもほかの操作はできない
-    if (!(onSelection.current || uploading) || isTyping(event.target)) return;
+    if ((touched.current === null && !uploading) || isTyping(event.target)) return;
     // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
     event.preventDefault();
-    if (!uploading && !asking && !event.repeat) stepInOrder(type, inFrame);
+    if (uploading || asking || event.repeat) return;
+    const inMiddle = type === 'remove' && touched.current === 'middle';
+    stepInOrder(inMiddle ? 'removeInMiddle' : type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
-    if (inFrame && isTyping(event.target)) touch(type !== null);
     if (type === null) {
       onSelectionKey(event, inFrame);
       return;
@@ -258,16 +241,15 @@ export function EditorOverlay({
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
     const onFrameTouch = () => {
-      onSelection.current = true;
-      touch(false);
+      touched.current = 'middle';
     };
     const onTouch = ({ target }: Event) => {
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
       if (target === overlay.current || target instanceof HTMLIFrameElement) return;
       const at = target as Node;
-      onSelection.current =
-        columns.current?.contains(at) === true && settings.current?.contains(at) === false;
-      touch(false);
+      const column = columns.current?.contains(at) && !settings.current?.contains(at);
+      if (!column) touched.current = null;
+      else touched.current = list.current?.contains(at) ? 'list' : 'middle';
     };
     // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
@@ -275,8 +257,7 @@ export function EditorOverlay({
       if (source === null || origin !== window.location.origin) return;
       const frame = columns.current?.querySelector('iframe');
       if (source === window && data?.source === 'editor-overlay') {
-        if (data.type === 'touch') dispatch(data);
-        else latest.current.step(data.type);
+        latest.current.step(data.type);
         return;
       }
       if (source !== frame?.contentWindow) return;
@@ -401,7 +382,7 @@ export function EditorOverlay({
             </p>
           )}
           <div ref={columns} className={styles.columns} inert={uploading}>
-            <div className={styles.side}>
+            <div ref={list} className={styles.side}>
               {sceneIt !== null ? (
                 <PartsHierarchy
                   config={sceneIt}
@@ -445,7 +426,7 @@ export function EditorOverlay({
                 config={draft}
                 revision={revision}
                 selected={block}
-                onSelect={pickBlock}
+                onSelect={setBlock}
                 onChange={change}
               />
             ) : (

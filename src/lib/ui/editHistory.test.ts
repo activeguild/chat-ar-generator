@@ -443,30 +443,6 @@ describe('設定と選択をまとめて直す（edit）', () => {
     expect(run(start(title('0')), ...many).past).toHaveLength(100);
   });
 
-  it('LP の文字を戻した・やり直したら、触るまで typingNext を渡す。ほかを戻したときは渡さない', () => {
-    const flags: boolean[] = [];
-    const look: EditAction<string | null> = {
-      type: 'edit',
-      edit: (_, typingNext) => {
-        flags.push(typingNext);
-        return null;
-      },
-    };
-    const touch = (typingNext: boolean) => ({ type: 'touch', typingNext }) as const;
-    const text = (value: string, from = editConfig) =>
-      lp({ blocks: [{ ...from.lp.blocks[0], text: value } as never, ...from.lp.blocks.slice(1)] });
-    const typed = run(start(), change(text('星')), look, undo, look);
-    expect(flags).toEqual([false, true]);
-    const touched = run(typed, touch(false), look, redo, look);
-    expect(flags.slice(2)).toEqual([false, true]);
-    // 続けてほかを直しても・戻しても、触るまでは残る
-    run(touched, change(title('1'), 5000), undo, look);
-    expect(flags[4]).toBe(true);
-    run(start(), change(title('1')), undo, look, redo, look, touch(true), look);
-    expect(flags.slice(5)).toEqual([false, false, true]);
-    expect(editHistory(typed, touch(true))).toBe(typed);
-  });
-
   it('null なら何も変えない', () => {
     const before = run(start(title('0')), change(title('1')), undo);
     expect(editHistory(before, edit(null))).toBe(before);

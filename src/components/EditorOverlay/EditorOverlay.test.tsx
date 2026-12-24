@@ -1470,24 +1470,60 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(objectNames()).toEqual(['1. あ', '2. う *']);
     });
 
-    it('LP: 選んだ部品を消す。キャンバスで書き換えている文字と、足す部品の選択欄では働かない（R1・R3・R4）', async () => {
+    it('LP: 一覧で選んだ部品は文字でも消せる。足す部品の選択欄では働かない（R1・R3・R4）', async () => {
+      stubMatchMedia(true);
+      setup();
+      const { blocks } = editConfig.lp;
+      const row = screen.getByRole('button', { name: '見出し: 夜の森' });
+      await userEvent.click(row);
+      const add = screen.getByLabelText('足す部品');
+      act(() => add.focus());
+      expect(press(add, DELETE).defaultPrevented).toBe(false);
+      act(() => row.focus());
+      press(row, DELETE);
+      expect(shown().lp.blocks).toEqual(blocks.slice(1));
+      await userEvent.click(screen.getByRole('button', { name: 'ページ全体' }));
+      expect(press(document.body, CTRL_D).defaultPrevented).toBe(true);
+      expect(shown().lp.blocks).toHaveLength(blocks.length - 1);
+    });
+
+    it('LP: キャンバスで選んだ文字の部品は、カーソルの有無にかかわらず消さず、複製はできる（R2・R3）', () => {
       stubMatchMedia(true);
       setup();
       const count = editConfig.lp.blocks.length;
+      const BACKSPACE = { key: 'Backspace' };
       pick(0);
+      // 文字にカーソルが出る前
+      expect(pressInFrame(BACKSPACE).defaultPrevented).toBe(true);
       const page = frame().contentDocument as Document;
       page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森</h1>';
       const heading = page.querySelector('h1') as HTMLElement;
-      expect(press(heading, { key: 'Backspace' }).defaultPrevented).toBe(false);
-      expect(press(screen.getByLabelText('足す部品'), DELETE).defaultPrevented).toBe(false);
+      expect(press(heading, BACKSPACE).defaultPrevented).toBe(false);
+      expect(press(heading, CTRL_D).defaultPrevented).toBe(false);
+      post({ type: 'text', index: 0, text: '夜の森へ' });
+      frame().focus();
+      press(heading, CTRL_Z);
+      expect(shown().lp.blocks[0].text).toBe('夜の森');
+      // 戻した後は、外枠と、開き直したページに届く
+      const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
+      expect(dialog).toHaveFocus();
+      press(dialog, BACKSPACE);
+      nextPage();
+      post({ type: 'opened' });
+      expect(frame()).toHaveFocus();
+      pressInFrame(BACKSPACE);
       expect(shown().lp.blocks).toHaveLength(count);
-      // Enter で書き換えを終えると、文字の外で押したキーになる
-      press(heading, { key: 'Enter' });
+      pressInFrame(CTRL_D);
+      expect(shown().lp.blocks).toHaveLength(count + 1);
+    });
+
+    it('LP: 余白など文字の無い部品は、キャンバスで押してすぐ消せる（R1）', () => {
+      stubMatchMedia(true);
+      const blocks = [...editConfig.lp.blocks, { type: 'spacer' as const, size: 'small' as const }];
+      setup({ config: { ...editConfig, lp: { ...editConfig.lp, blocks } } });
+      pick(blocks.length - 1);
       pressInFrame(DELETE);
-      expect(shown().lp.blocks).toEqual(editConfig.lp.blocks.slice(1));
-      pick(null);
-      expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
-      expect(shown().lp.blocks).toHaveLength(count - 1);
+      expect(shown().lp.blocks).toEqual(editConfig.lp.blocks);
     });
 
     it('右の設定・上の段を押した後は、フォーカスが外れても働かない。一覧か中央を触ると働く（R3）', async () => {
@@ -1507,148 +1543,6 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       touch(screen.getByRole('button', { name: '2. い' }));
       press(document.body, DELETE);
       expect(objectNames()).toEqual(['1. あ', '2. う *']);
-    });
-
-    it.each([
-      ['文字の中で戻した', true],
-      ['Enter で書き換えを終えてから戻した', false],
-    ])(
-      'LP: キャンバスの文字を%s続きの Backspace で、部品を消さない。複製はできる（R3）',
-      (_, inText) => {
-        stubMatchMedia(true);
-        setup();
-        const count = editConfig.lp.blocks.length;
-        pick(0);
-        post({ type: 'text', index: 0, text: '夜の森へ' });
-        frame().focus();
-        if (inText) {
-          const page = frame().contentDocument as Document;
-          page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森へ</h1>';
-          press(page.querySelector('h1') as HTMLElement, CTRL_Z);
-        } else {
-          pressInFrame(CTRL_Z);
-        }
-        expect(shown().lp.blocks[0].text).toBe('夜の森');
-        const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
-        expect(dialog).toHaveFocus();
-        press(dialog, { key: 'Backspace' });
-        // 組み直したページが開くと、フォーカスは文字ではなくページに返る
-        nextPage();
-        post({ type: 'opened' });
-        expect(frame()).toHaveFocus();
-        pressInFrame({ key: 'Backspace' });
-        expect(shown().lp.blocks).toHaveLength(count);
-        expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
-        expect(shown().lp.blocks).toHaveLength(count + 1);
-        // 押し直すと消せる
-        pick(1);
-        pressInFrame(DELETE);
-        expect(shown().lp.blocks).toHaveLength(count);
-      },
-    );
-
-    it('LP: 文字の部品を押してカーソルが出るまでの Backspace で、部品を消さない。文字の無い部品は消せる（R1・R3）', () => {
-      stubMatchMedia(true);
-      setup();
-      const count = editConfig.lp.blocks.length;
-      pick(0);
-      expect(pressInFrame({ key: 'Backspace' }).defaultPrevented).toBe(true);
-      expect(shown().lp.blocks).toHaveLength(count);
-      // 選んでいる部品をもう一度押したときは組み直さず、カーソルは文字を押したときだけ出る
-      pick(0);
-      pressInFrame(DELETE);
-      expect(shown().lp.blocks).toHaveLength(count - 1);
-    });
-
-    it('LP: 余白・区切り線など文字の無い部品は、キャンバスで押してすぐ消せる（R1）', () => {
-      stubMatchMedia(true);
-      const blocks = [...editConfig.lp.blocks, { type: 'spacer' as const, size: 'small' as const }];
-      setup({ config: { ...editConfig, lp: { ...editConfig.lp, blocks } } });
-      pick(blocks.length - 1);
-      pressInFrame(DELETE);
-      expect(shown().lp.blocks).toEqual(editConfig.lp.blocks);
-    });
-
-    it('押した知らせは、先に押したキーを追い越さない（R3）', () => {
-      stubMatchMedia(true);
-      setup();
-      const count = editConfig.lp.blocks.length;
-      pick(0);
-      const waiting: unknown[] = [];
-      vi.mocked(window.postMessage).mockImplementation((data: unknown) => {
-        waiting.push(data);
-      });
-      pressInFrame({ key: 'Backspace' });
-      touch(frame().contentWindow as Window);
-      for (const data of waiting) deliver(data);
-      expect(waiting).toHaveLength(2);
-      expect(shown().lp.blocks).toHaveLength(count);
-    });
-
-    it('LP: 書き換えた後に戻さず消せて、消した分を戻した後もまた消せる（R1・R6）', () => {
-      stubMatchMedia(true);
-      setup();
-      const texts = () => shown().lp.blocks.map((b: { text?: string }) => b.text);
-      const [, ...rest] = editConfig.lp.blocks.map((b) => ('text' in b ? b.text : undefined));
-      pick(0);
-      post({ type: 'text', index: 0, text: '夜の森へ' });
-      const page = frame().contentDocument as Document;
-      page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森へ</h1>';
-      press(page.querySelector('h1') as HTMLElement, { key: 'Enter' });
-      pressInFrame(DELETE);
-      expect(texts()).toEqual(rest);
-      pressInFrame(CTRL_Z);
-      expect(texts()).toEqual(['夜の森へ', ...rest]);
-      pressInFrame(DELETE);
-      expect(texts()).toEqual(rest);
-    });
-
-    it('LP: 書き換えた後に複製し、続けて 2 回戻した続きの Backspace でも消さない（R3）', () => {
-      stubMatchMedia(true);
-      setup();
-      const count = editConfig.lp.blocks.length;
-      pick(0);
-      post({ type: 'text', index: 0, text: '夜の森へ' });
-      pressInFrame(CTRL_D);
-      pressInFrame(CTRL_Z);
-      pressInFrame(CTRL_Z);
-      expect(shown().lp.blocks[0].text).toBe('夜の森');
-      pressInFrame({ key: 'Backspace' });
-      expect(shown().lp.blocks).toHaveLength(count);
-    });
-
-    it('LP: 打つ・戻す・Backspace の知らせが描く前にまとめて届いても、部品を消さない（R3）', () => {
-      stubMatchMedia(true);
-      setup();
-      const count = editConfig.lp.blocks.length;
-      pick(0);
-      const page = frame().contentWindow as Window;
-      const message = (data: object, source: Window) =>
-        window.dispatchEvent(
-          new MessageEvent('message', { data, source, origin: window.location.origin }),
-        );
-      act(() => {
-        message({ source: 'ar360-editor', type: 'text', index: 0, text: '夜の森へ' }, page);
-        message({ source: 'editor-overlay', type: 'undo' }, window);
-        message({ source: 'editor-overlay', type: 'remove' }, window);
-      });
-      expect(shown().lp.blocks[0].text).toBe('夜の森');
-      expect(shown().lp.blocks).toHaveLength(count);
-    });
-
-    it('LP: 文字にカーソルがあるまま、前に直した分を戻した続きの Backspace でも消さない（R3）', () => {
-      stubMatchMedia(true);
-      setup();
-      const count = editConfig.lp.blocks.length;
-      pick(1);
-      pressInFrame(CTRL_D);
-      pick(0);
-      const page = frame().contentDocument as Document;
-      page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森</h1>';
-      press(page.querySelector('h1') as HTMLElement, CTRL_Z);
-      expect(shown().lp.blocks).toHaveLength(count);
-      pressInFrame({ key: 'Backspace' });
-      expect(shown().lp.blocks).toHaveLength(count);
     });
 
     it('アップロードを待つ間・確定を送っている間は働かない（R7）', async () => {

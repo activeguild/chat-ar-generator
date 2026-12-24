@@ -122,6 +122,26 @@ describe('editSelection', () => {
     }
   });
 
+  it('中央で消す: LP の文字を書き換えられる部品は消さず、文字の無い部品と 3D の物は消す', () => {
+    const withBlocks = (blocks: unknown[]) =>
+      ({ ...editConfig, lp: { ...editConfig.lp, blocks } }) as Ar360Config;
+    const other = { type: 'spacer', size: 'small' };
+    const inMiddle = (target: unknown) =>
+      editSelection('removeInMiddle', { config: withBlocks([target, other]), selection: block(0) });
+    for (const type of ['heading', 'text', 'list', 'note', 'share']) {
+      expect(inMiddle({ type })).toBeNull();
+      const config = withBlocks([{ type }, other]);
+      expect(editSelection('remove', { config, selection: block(0) })?.config.lp.blocks).toEqual([
+        other,
+      ]);
+    }
+    expect(inMiddle({ type: 'image' })?.config.lp.blocks).toEqual([other]);
+    const object = editSelection('removeInMiddle', { config: objects(2), selection: scene(0) });
+    expect(labels(object?.config)).toEqual(['物2']);
+    const text = editSelection('removeInMiddle', { config: shapes(2), selection: part(0) });
+    expect(text?.config).toMatchObject({ parts: [{ text: '文2' }] });
+  });
+
   it('何も選んでいない・設定のまとまりを選んでいるときは何もしない', () => {
     for (const type of ['remove', 'duplicate'] as const) {
       expect(editSelection(type, { config: editConfig, selection: NOTHING })).toBeNull();

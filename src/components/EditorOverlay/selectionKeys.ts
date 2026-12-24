@@ -1,4 +1,5 @@
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
+import type { LpBlock } from '../../lib/ar360/config';
 import {
   duplicateBlock,
   duplicateObject,
@@ -18,10 +19,14 @@ export type Selection = {
 };
 export const NOTHING: Selection = { block: null, scene: null, part: null };
 
-export type SelectionEdit = 'remove' | 'duplicate';
+/** removeInMiddle は、中央（キャンバス・3D ビュー）を触った後の「消す」 */
+export type SelectionEdit = 'remove' | 'removeInMiddle' | 'duplicate';
+
+/** LP のキャンバスで文字を書き換えられる部品（runtime/lp-editor.js と同じ） */
+const TEXT_BLOCKS = ['heading', 'text', 'list', 'note', 'button', 'share'];
 
 /** 選んだ物を消す・複製するキーか（Delete / Backspace、Ctrl+D / ⌘D） */
-export function selectionKey(event: EditKey): SelectionEdit | null {
+export function selectionKey(event: EditKey): 'remove' | 'duplicate' | null {
   if (isConverting(event) || event.shiftKey || event.altKey) return null;
   if (event.ctrlKey || event.metaKey) return event.key.toLowerCase() === 'd' ? 'duplicate' : null;
   return event.key === 'Delete' || event.key === 'Backspace' ? 'remove' : null;
@@ -38,11 +43,14 @@ export function editSelection(
   type: SelectionEdit,
   { config, selection }: Snapshot<Selection>,
 ): Snapshot<Selection> | null {
-  const removing = type === 'remove';
+  const removing = type !== 'duplicate';
   const edited = (next: ArConfig, selected: Partial<Selection>) =>
     next === config ? null : { config: next, selection: { ...NOTHING, ...selected } };
   const { block, scene, part } = selection;
   if (block !== null) {
+    // 押してカーソルが出るまでや、文字を戻した後は、文字を消すつもりのキーが文字の外に届く。それで部品ごと消さない
+    const { type: kind } = config.lp.blocks[block] as LpBlock;
+    if (type === 'removeInMiddle' && TEXT_BLOCKS.includes(kind)) return null;
     const index = removing ? Math.min(block, config.lp.blocks.length - 2) : block + 1;
     return edited((removing ? removeBlock : duplicateBlock)(config, block), { block: index });
   }
