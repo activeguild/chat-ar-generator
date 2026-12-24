@@ -19,14 +19,20 @@ export type PageText = {
 
 export type PageTextSection = { heading: string; items: PageText[] };
 
-/** [種類の名前, 文] */
-type Entry = [string, string];
+/** [種類の名前, 文, 仮の文かを見る文（省くと、文そのもの）] */
+type Entry = [string, string, string[]?];
 
 /** 差し替え忘れた仮の文の形（docs/specs/publish-text-check.md の「仮の文の見分け方」） */
 const PLACEHOLDERS = [
   // 漢数字の続きの 〇 は数（二〇二七年・一〇〇円）なので、漢数字の後ろからは数えない
   /(?<![一二三四五六七八九十百千〇])([〇○◯●△×])\1/,
-  /(?<![一二三四五六七八九十百千〇])[〇○◯●△]\s*[年月日時分円名様階%％](?!曜)/,
+  // 伏せ字 1 つは箇条書きの印（●日時）・営業日の印（○月・水）と同じ形なので、日付・数の並びのときだけ当てはめる
+  /[〇○◯●△]年(?:[〇○◯●△]|\d{1,2})月/,
+  /[〇○◯●△]月(?:[〇○◯●△]|\d{1,2})日/,
+  /\d{1,2}月[〇○◯●△]日/,
+  /[〇○◯●△]時(?:[〇○◯●△]|\d{1,2})分/,
+  /(?<![一二三四五六七八九十百千〇])[〇○◯●△](?:円(?!形)|名様|日間|[%％])/,
+  /(?:先着|定員|限定|抽選で|合計|約|第)[〇○◯●△]/,
   /(?<![A-Za-zＡ-Ｚａ-ｚ])[XxＸｘ]{2,}(?![A-Za-zＡ-Ｚａ-ｚ])/,
   /[（(［[【]\s*(?:仮|要確認|ダミー|サンプル|TBD)\s*[）)］\]】]/i,
   /(?:ダミー|サンプル)の?(?:テキスト|文章)/,
@@ -36,8 +42,24 @@ const PLACEHOLDERS = [
   /\/\/(?:[\w-]+\.)*example\.(?:com|net|org|jp|co\.jp)(?![\w.-])/i,
 ];
 
+/**
+ * 編集画面で部品・説明・行を足したときに入る文（src/lib/ar360/editing.ts の newBlock、
+ * src/lib/imageTracking/editing.ts の newPart、LpInspector・InfoFields）。そのまま使える文（「友だちに教える」など）は入れない
+ */
+const EDITOR_DEFAULTS = new Set([
+  '見出し',
+  '文',
+  '項目',
+  '内容',
+  '手順',
+  '注意書き',
+  '質問',
+  '答え',
+  'テキスト',
+]);
+
 export const isPlaceholder = (text: string): boolean =>
-  PLACEHOLDERS.some((pattern) => pattern.test(text));
+  EDITOR_DEFAULTS.has(text.trim()) || PLACEHOLDERS.some((pattern) => pattern.test(text));
 
 const WEEKDAYS = '日月火水木金土';
 
@@ -72,7 +94,7 @@ function blockTexts(block: LpBlock): Entry[] {
         ['質問の答え', answer],
       ]);
     case 'overview':
-      return block.rows.map(({ label, value }) => [`開催概要: ${label}`, value]);
+      return block.rows.map(({ label, value }) => [`開催概要: ${label}`, value, [label, value]]);
     case 'steps':
       return block.steps.flatMap(({ title, detail }, i): Entry[] => [
         [`流れ ${i + 1}`, title],
@@ -93,10 +115,15 @@ function blockTexts(block: LpBlock): Entry[] {
   }
 }
 
-const lines = (...texts: string[]) => texts.filter((text) => text.trim() !== '').join('\n');
+/** 続けて見せる文（見出しと文、ボタンの名前と URL） */
+const joined = (name: string, ...texts: string[]): Entry => [
+  name,
+  texts.filter((text) => text.trim() !== '').join('\n'),
+  texts,
+];
 
 const infoTexts = (name: string, info: Info | null | undefined): Entry[] =>
-  info == null ? [] : [[`${name}の説明`, lines(info.heading, info.text)]];
+  info == null ? [] : [joined(`${name}の説明`, info.heading, info.text)];
 
 /** 名前が無い物は、画面でも一覧でも番号でしか呼べないので、番号は飛ばさずに付ける */
 function objectTexts(config: Ar360Config): Entry[] {
@@ -137,12 +164,12 @@ function partTexts(part: ImageTrackingPart): Entry[] {
       return [
         ['解説カードの見出し', part.heading],
         ['解説カードの文', part.text],
-        ...part.links.map(({ label, url }): Entry => ['リンク', lines(label, url)]),
+        ...part.links.map(({ label, url }) => joined('リンク', label, url)),
       ];
     case 'character':
       return part.lines.map((line) => ['吹き出し', line]);
     case 'link':
-      return [['リンクのボタン', lines(part.label, part.url)]];
+      return [joined('リンクのボタン', part.label, part.url)];
     case 'video':
     case 'slides':
     case 'narration':
@@ -177,7 +204,11 @@ export function pageTexts(config: ArConfig): PageTextSection[] {
       heading,
       items: entries
         .filter(([, text]) => text.trim() !== '')
-        .map(([name, text]) => ({ name, text, placeholder: isPlaceholder(text) })),
+        .map(([name, text, checked = [text]]) => ({
+          name,
+          text,
+          placeholder: checked.some(isPlaceholder),
+        })),
     }))
     .filter(({ items }) => items.length > 0);
 }

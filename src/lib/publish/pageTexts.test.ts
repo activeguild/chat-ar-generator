@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ArConfig } from '../ar/config';
-import { type Ar360Config, parseAr360Config } from '../ar360/config';
+import { type Ar360Config, type LpBlock, parseAr360Config } from '../ar360/config';
+import { newBlock } from '../ar360/editing';
 import { EXAMPLES } from '../ar360/examples';
 import {
   type ImageTrackingConfig,
   type ImageTrackingPart,
   parseImageTrackingConfig,
 } from '../imageTracking/config';
+import { newPart } from '../imageTracking/editing';
 import { countPlaceholders, isPlaceholder, pageTexts, plainTexts } from './pageTexts';
 
 const lp: Ar360Config['lp'] = {
@@ -247,6 +249,8 @@ describe('pageTexts', () => {
       },
       { ...placement, ...colors, type: 'link', label: '詳しく見る', url: 'https://shop.test/' },
       { ...placement, type: 'slides', files: ['image-3.jpg', 'image-4.jpg'] },
+      { ...placement, type: 'video', file: 'video-1.mp4', fitImage: true, loop: true },
+      { ...placement, type: 'narration', file: 'audio-1.mp3' },
     ]);
     expect(shown(config)).toEqual([
       ['ページ', [['ページの名前', '動くポスター']]],
@@ -294,6 +298,61 @@ describe('pageTexts', () => {
   });
 });
 
+describe('編集画面で足したままの文', () => {
+  const marks = (config: ArConfig) =>
+    pageTexts(config)
+      .flatMap((s) => s.items)
+      .filter((i) => i.placeholder)
+      .map((i) => i.text);
+
+  it('LP に足したままの部品の文に印を付ける。そのまま使える文には付けない', () => {
+    const types = [
+      'heading',
+      'text',
+      'list',
+      'note',
+      'overview',
+      'steps',
+      'share',
+      'faq',
+      'countdown',
+    ] as const;
+    const added = types.map((type) => newBlock(type, []) as LpBlock);
+    const blocks: LpBlock[] = [{ type: 'button', text: 'はじめる' }, ...added];
+    expect(marks(ar360({ lp: { ...lp, blocks } }))).toEqual([
+      '見出し',
+      '文',
+      '項目',
+      '注意書き',
+      '内容',
+      '手順',
+      '手順',
+    ]);
+  });
+
+  it('画像トラッキングに足したままの部品の文に印を付ける', () => {
+    const parts = (['text', 'card'] as const).map(
+      (type) => newPart(type, [], []) as ImageTrackingPart,
+    );
+    expect(marks(tracking(parts))).toEqual(['テキスト', '見出し']);
+  });
+
+  it('開催概要の項目・説明の見出し・リンクの URL のどれかが仮なら印を付ける', () => {
+    const blocks: LpBlock[] = [
+      { type: 'button', text: 'はじめる' },
+      { type: 'overview', rows: [{ label: '（仮）会場', value: '本店' }] },
+    ];
+    const object = { shape: 'box', color: '#ff0000', label: '箱' } as const;
+    const objects = [{ ...object, info: { heading: '見出し', text: '古い箱' } }];
+    expect(marks(ar360({ lp: { ...lp, blocks }, objects }))).toEqual(['本店', '見出し\n古い箱']);
+    const colors = { color: '#ff0000', textColor: '#ffffff' };
+    const link = { ...placement, ...colors, type: 'link', label: '予約' } as const;
+    expect(marks(tracking([{ ...link, url: 'https://example.com/' }]))).toEqual([
+      '予約\nhttps://example.com/',
+    ]);
+  });
+});
+
 describe('isPlaceholder', () => {
   it.each([
     '〇〇店で開催',
@@ -303,8 +362,16 @@ describe('isPlaceholder', () => {
     '△△駅',
     '××町',
     '○月○日から',
-    '〇 円',
+    '○年4月',
+    '4月○日',
+    '○月10日',
+    '〇時〇分',
+    '○円',
     '△％引き',
+    '先着○名に',
+    '○日間限定',
+    '見出し',
+    ' 文\n',
     'XX月XX日',
     'xx 店',
     'ＸＸ店',
@@ -332,6 +399,15 @@ describe('isPlaceholder', () => {
     '○×クイズ',
     '×月曜 ○火曜',
     '○月曜 ×日曜',
+    '○月・水・金 ×火',
+    '○月 10:00 から',
+    '午前〇時',
+    '●日時：4月1日\n●名称：春の宝探し',
+    '○日本語対応',
+    '●円形劇場',
+    '●時間\n10 時から',
+    '見出しの一覧',
+    '友だちに教える',
     'XXL サイズ',
     'BOXX',
     'Xmas',
