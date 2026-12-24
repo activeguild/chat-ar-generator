@@ -1401,10 +1401,22 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       ['あ', 'い', 'う'].map((label) => ({ shape: 'box' as const, color: '#FF0000', label })),
     );
 
+    /** 要素（中央のページなら window）を押す。中央のページは、開いたと知らせてから受け口が付く */
+    const touch = (target: Window | Element) =>
+      act(() => {
+        target.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      });
+    /** 中央のページで押して選ぶ */
+    const pick = (index: number | null) => {
+      post({ type: 'opened' });
+      touch(frame().contentWindow as Window);
+      post({ type: 'select', index });
+    };
+
     it('3D ビューで選んで消す・複製する。消した所に来た物が選ばれ、1 回分ずつ戻る（R1・R2・R6）', () => {
       stubMatchMedia(true);
       setup({ target: 'scene', config: three });
-      post({ type: 'select', index: 1 });
+      pick(1);
       expect(pressInFrame(DELETE).defaultPrevented).toBe(true);
       expect(objectNames()).toEqual(['1. あ', '2. う *']);
       expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
@@ -1440,12 +1452,15 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
         screen.getByRole('button', { name: '大きさをそろえる' }),
         screen.getByRole('button', { name: '閉じる' }),
       ]) {
+        act(() => target.focus());
         expect(press(target, DELETE).defaultPrevented).toBe(false);
         expect(press(target, CTRL_D).defaultPrevented).toBe(false);
       }
       expect(objectNames()).toEqual(['1. あ', '2. い *', '3. う']);
       // 3D ビューの上のボタンは中央なので働く
-      press(screen.getByRole('button', { name: '向き' }), DELETE);
+      const rotate = screen.getByRole('button', { name: '向き' });
+      act(() => rotate.focus());
+      press(rotate, DELETE);
       expect(objectNames()).toEqual(['1. あ', '2. う *']);
     });
 
@@ -1453,24 +1468,147 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       stubMatchMedia(true);
       setup();
       const count = editConfig.lp.blocks.length;
-      post({ type: 'select', index: 0 });
+      pick(0);
       const page = frame().contentDocument as Document;
       page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森</h1>';
       const heading = page.querySelector('h1') as HTMLElement;
       expect(press(heading, { key: 'Backspace' }).defaultPrevented).toBe(false);
       expect(press(screen.getByLabelText('足す部品'), DELETE).defaultPrevented).toBe(false);
       expect(shown().lp.blocks).toHaveLength(count);
+      pick(0);
       pressInFrame(DELETE);
       expect(shown().lp.blocks).toEqual(editConfig.lp.blocks.slice(1));
-      post({ type: 'select', index: null });
+      pick(null);
       expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
       expect(shown().lp.blocks).toHaveLength(count - 1);
+    });
+
+    it('右の設定・上の段を押した後は、フォーカスが外れても働かない。一覧か中央を触ると働く（R3）', async () => {
+      stubMatchMedia(true);
+      setup({ target: 'scene', config: three });
+      pick(1);
+      const dialog = screen.getByRole('dialog', { name: '3D の編集' });
+      // 押したボタンが消えた・押せなくなった、Safari のようにボタンにフォーカスが移らないときは、body か外枠に届く
+      for (const name of ['大きさをそろえる', '閉じる']) {
+        pick(1);
+        touch(screen.getByRole('button', { name }));
+        expect(press(document.body, DELETE).defaultPrevented).toBe(false);
+        act(() => dialog.focus());
+        expect(press(dialog, DELETE).defaultPrevented).toBe(false);
+      }
+      expect(objectNames()).toEqual(['1. あ', '2. い *', '3. う']);
+      touch(screen.getByRole('button', { name: '2. い' }));
+      press(document.body, DELETE);
+      expect(objectNames()).toEqual(['1. あ', '2. う *']);
+    });
+
+    it('LP: キャンバスの文字を元に戻した続きの Backspace で、部品を消さない（R3）', () => {
+      stubMatchMedia(true);
+      setup();
+      const count = editConfig.lp.blocks.length;
+      pick(0);
+      post({ type: 'text', index: 0, text: '夜の森へ' });
+      frame().focus();
+      const page = frame().contentDocument as Document;
+      page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森へ</h1>';
+      const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+      press(page.querySelector('h1') as HTMLElement, CTRL_Z);
+      for (const [data] of send.mock.calls as unknown[][]) deliver(data);
+      send.mockRestore();
+      expect(shown().lp.blocks[0].text).toBe('夜の森');
+      const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
+      expect(dialog).toHaveFocus();
+      expect(press(dialog, { key: 'Backspace' }).defaultPrevented).toBe(false);
+      // 組み直したページが開くと、フォーカスは文字ではなくページに返る
+      nextPage();
+      post({ type: 'opened' });
+      expect(frame()).toHaveFocus();
+      expect(pressInFrame({ key: 'Backspace' }).defaultPrevented).toBe(false);
+      expect(shown().lp.blocks).toHaveLength(count);
+    });
+
+    it('アップロードを待つ間・確定を送っている間は働かない（R7）', async () => {
+      stubMatchMedia(true);
+      let finish = (_: { file: string; width: number; height: number; bytes: number }) => {};
+      const onUpload = vi.fn(
+        () =>
+          new Promise<Awaited<ReturnType<Props['onUpload']>>>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const { props, rerender } = setup({ target: 'scene', config: three, onUpload });
+      await userEvent.click(screen.getByRole('button', { name: '背景' }));
+      await userEvent.upload(
+        screen.getByLabelText('360 度画像をアップロード'),
+        new File(['x'], 'a.png', { type: 'image/png' }),
+      );
+      pick(0);
+      expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
+      pressInFrame(DELETE);
+      expect(objectNames()).toHaveLength(3);
+      await act(async () => finish({ file: 'image-2.png', width: 8192, height: 4096, bytes: 10 }));
+      rerender(<EditorOverlay {...props} hidden />);
+      expect(pressInFrame(DELETE).defaultPrevented).toBe(false);
+      rerender(<EditorOverlay {...props} hidden={false} />);
+      expect(objectNames()).toEqual(['1. あ *', '2. い', '3. う']);
+      pressInFrame(DELETE);
+      expect(objectNames()).toEqual(['1. い *', '2. う']);
+    });
+
+    it.each([
+      [
+        '360 度の 3D',
+        { target: 'scene' as const, config: three },
+        '3. う',
+        '選んだオブジェクトを複製',
+        '選んだオブジェクトを削除',
+      ],
+      [
+        '画像トラッキングの 3D',
+        { target: 'scene' as const, config: itConfig },
+        '1. 新発売',
+        '選んだ部品を複製',
+        '選んだ部品を削除',
+      ],
+      ['LP', { target: 'lp' as const }, '見出し: 夜の森', '選んだ部品を複製', '1 番目を削除'],
+    ])('%s: 一覧のボタンと同じ結果になる（R1・R2）', async (_, options, item, copy, remove) => {
+      stubMatchMedia(true);
+      const rows = () =>
+        within(screen.getByRole('navigation'))
+          .getAllByRole('button')
+          .map((b) => `${b.textContent} ${b.getAttribute('aria-pressed')}`);
+      const itParts = 'config' in options && options.config === itConfig;
+      const config = itParts
+        ? {
+            ...itConfig,
+            parts: itConfig.parts
+              .filter((p) => p.type === itConfig.parts[1]?.type)
+              .flatMap((p) => [
+                { ...p, links: [], afterVideo: undefined },
+                { ...p, links: [] },
+              ]),
+          }
+        : undefined;
+      const result = async (act_: () => Promise<unknown> | unknown) => {
+        const { unmount } = setup({ ...options, ...(config && { config }) } as never);
+        await userEvent.click(screen.getByRole('button', { name: item }));
+        const before = rows();
+        await act_();
+        const after = rows();
+        expect(after).not.toEqual(before);
+        unmount();
+        return after;
+      };
+      const click = (name: string) => () => userEvent.click(screen.getByRole('button', { name }));
+      const key = (options_: KeyboardEventInit) => () => press(document.body, options_);
+      expect(await result(key(CTRL_D))).toEqual(await result(click(copy)));
+      expect(await result(key(DELETE))).toEqual(await result(click(remove)));
     });
 
     it('押し続けても 1 回だけ（R5）', () => {
       stubMatchMedia(true);
       setup({ target: 'scene', config: three });
-      post({ type: 'select', index: 0 });
+      pick(0);
       pressInFrame(DELETE);
       expect(pressInFrame({ ...DELETE, repeat: true }).defaultPrevented).toBe(true);
       expect(objectNames()).toEqual(['1. い *', '2. う']);
@@ -1479,12 +1617,16 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     it('捨てるかを確かめている間は働かない（R7）', async () => {
       stubMatchMedia(true);
       setup({ target: 'scene', config: three });
-      post({ type: 'select', index: 0 });
+      pick(0);
       pressInFrame(DELETE);
       await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
-      expect(pressInFrame(DELETE).defaultPrevented).toBe(false);
+      pick(0);
+      // ブックマークの画面は、このときも開かせない
+      expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
+      pressInFrame(DELETE);
       expect(objectNames()).toEqual(['1. い *', '2. う']);
       await userEvent.click(screen.getByRole('button', { name: '編集を続ける' }));
+      pick(0);
       pressInFrame(DELETE);
       expect(objectNames()).toEqual(['1. う *']);
     });
@@ -1492,7 +1634,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     it('幅 768px 未満では働かない（R7）', () => {
       const media = stubMatchMedia(true);
       setup({ target: 'scene', config: three });
-      post({ type: 'select', index: 0 });
+      pick(0);
       media.set(false);
       expect(press(document.body, DELETE).defaultPrevented).toBe(false);
       media.set(true);
@@ -1502,7 +1644,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     it('消す前のページから遅れて届いた「動かした」は、別の物に当てない（R8）', () => {
       stubMatchMedia(true);
       setup({ target: 'scene', config: three });
-      post({ type: 'select', index: 0 });
+      pick(0);
       const moved = {
         type: 'transform',
         index: 0,
@@ -1530,7 +1672,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(title('選んだ部品を削除')).toBe('選んだ部品を削除（Delete）');
       it.unmount();
       setup();
-      post({ type: 'select', index: 0 });
+      pick(0);
       expect(title('選んだ部品を複製')).toBe('選んだ部品を複製（Ctrl+D / ⌘D）');
       expect(title('1 番目を削除')).toBe('選んだ部品を削除（Delete）');
       expect(title('2 番目を削除')).toBe('部品を削除');

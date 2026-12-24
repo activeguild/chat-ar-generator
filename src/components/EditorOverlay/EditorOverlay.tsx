@@ -141,6 +141,11 @@ export function EditorOverlay({
   const columns = useRef<HTMLDivElement>(null);
   const settings = useRef<HTMLDivElement>(null);
   const problemList = useRef<HTMLDivElement>(null);
+  /**
+   * 最後に触ったのが、選んだ物に働くキーを受ける場所（左の一覧・中央）か。触ったボタンが消えると
+   * フォーカスは body に移り、キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
+   */
+  const onSelection = useRef(false);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -188,21 +193,16 @@ export function EditorOverlay({
     if (inFrame) window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
     else step(type);
   };
-  /** 選んだ物に働くキーを受ける場所か。右の設定や上の段のボタンでは、見ていない物を消さないように働かせない */
-  const isSelectionPlace = (target: EventTarget | null, inFrame: boolean) => {
-    if (isTyping(target)) return false;
-    if (inFrame || target === document.body || target === overlay.current) return true;
-    const at = target as Node;
-    return columns.current?.contains(at) === true && settings.current?.contains(at) !== true;
-  };
   const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = selectionKey(event);
-    if (type === null || !editable || asking || !isSelectionPlace(event.target, inFrame)) return;
-    // 消せない・複製できないときも、ブラウザのブックマークの画面などを開かせない
+    if (type === null || !wide || hidden) return;
+    if (!onSelection.current || isTyping(event.target)) return;
+    // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
     event.preventDefault();
-    if (!event.repeat) stepInOrder(type, inFrame);
+    if (!uploading && !asking && !event.repeat) stepInOrder(type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
+    if (inFrame && isTyping(event.target)) onSelection.current = false;
     const type = historyKey(event);
     if (type === null) {
       onSelectionKey(event, inFrame);
@@ -237,6 +237,16 @@ export function EditorOverlay({
   useEffect(() => {
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
+    const onFrameTouch = () => {
+      onSelection.current = true;
+    };
+    const onTouch = ({ target }: Event) => {
+      // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
+      if (target === overlay.current || target instanceof HTMLIFrameElement) return;
+      const at = target as Node;
+      onSelection.current =
+        columns.current?.contains(at) === true && settings.current?.contains(at) === false;
+    };
     // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
     const onMessage = ({ source, origin, data }: MessageEvent) => {
@@ -248,6 +258,7 @@ export function EditorOverlay({
       }
       if (source !== frame?.contentWindow) return;
       (source as Window).addEventListener('keydown', onFrameKey, true);
+      (source as Window).addEventListener('pointerdown', onFrameTouch, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
       if (data?.type !== 'opened' || !keepsFocus.current) return;
       // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
@@ -256,6 +267,8 @@ export function EditorOverlay({
       if (document.activeElement === overlay.current) frame.focus();
     };
     window.addEventListener('keydown', onWindowKey, true);
+    window.addEventListener('pointerdown', onTouch, true);
+    window.addEventListener('focusin', onTouch, true);
     // 戻す前のページで打った文字・離した物の知らせが後から届いても、戻した内容を上書きさせない。
     // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
     const onEarlyMessage = (event: MessageEvent) => {
@@ -266,6 +279,8 @@ export function EditorOverlay({
     window.addEventListener('message', onMessage);
     return () => {
       window.removeEventListener('keydown', onWindowKey, true);
+      window.removeEventListener('pointerdown', onTouch, true);
+      window.removeEventListener('focusin', onTouch, true);
       window.removeEventListener('message', onEarlyMessage, true);
       window.removeEventListener('message', onMessage);
     };
