@@ -316,6 +316,27 @@ describe('editHistory', () => {
     expect(run(added, undo).present.config).toBe(one);
   });
 
+  it('まとめないと決めた直し方は、同じ物の大きさ・高さを続けて直しても 1 つずつ戻る（editor-align-objects.md の R8）', () => {
+    const taller = { ...editConfig, objects: editConfig.objects.map((o) => ({ ...o, height: 1 })) };
+    const bigger = { ...taller, objects: taller.objects.map((o) => ({ ...o, scale: 2 })) };
+    const before = {
+      ...bigger,
+      objects: bigger.objects.map((o, i) => (i === 0 ? { ...o, height: 0, scale: 1 } : o)),
+    };
+    const sized = {
+      ...before,
+      objects: before.objects.map((o) => ({ ...o, scale: 2 })),
+    };
+    const separate = (config: ArConfig, at: number) => ({ ...change(config, at), separate: true });
+    const history = run(start(before), separate(sized, 0), separate(bigger, 100));
+    expect(history.past).toHaveLength(2);
+    expect(run(history, undo).present.config).toEqual(sized);
+    // 直後に同じ物を直しても、そろえた分とはまとめない
+    expect(run(history, change(transformObject(bigger, 0, { scale: 3 }), 200)).past).toHaveLength(
+      3,
+    );
+  });
+
   it('戻した・やり直した回数を数える（直した・選んだ・戻せる分が無いときは増えない）', () => {
     const on = { ...editConfig, features: { ...editConfig.features, findGame: true } };
     const changed = run(start(), undo, change(on, 0));

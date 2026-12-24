@@ -22,6 +22,7 @@ import {
 import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
 import { SCENES, type SceneId, sceneName } from '../../lib/ar360/scenes';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { AlignOthers } from '../AlignOthers/AlignOthers';
 import { Button } from '../Button/Button';
 import {
   CheckField,
@@ -45,7 +46,8 @@ type Props = {
   /** 編集を始めたときの背景（種類を切り替えて戻したときに元の値へ戻す） */
   originalBackground: Ar360Config['background'] | null;
   selection: SceneSelection | null;
-  onChange: (config: Ar360Config) => void;
+  /** separate なら、続けて直しても「元に戻す」の別の 1 回分にする */
+  onChange: (config: Ar360Config, separate?: boolean) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 };
 
@@ -705,7 +707,7 @@ function ObjectFields({
   index: number;
   object: ObjectSpec;
   errorsAt: (path: string, exact?: boolean) => string[];
-  onChange: (config: Ar360Config) => void;
+  onChange: (config: Ar360Config, separate?: boolean) => void;
 }) {
   const setObject = (patch: Partial<ObjectSpec>) =>
     onChange({
@@ -882,6 +884,12 @@ function ObjectFields({
           onChange={(scale) => setObject({ scale })}
         />
       </FieldGroup>
+      <AlignOthers
+        config={config}
+        index={index}
+        hasError={(field) => errorsAt(`${path}.${field}`).length > 0}
+        onChange={(next) => onChange(next, true)}
+      />
     </div>
   );
 }

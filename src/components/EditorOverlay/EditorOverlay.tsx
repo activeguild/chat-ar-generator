@@ -142,9 +142,9 @@ export function EditorOverlay({
   /** 組み直す前から出ていて、これから消えるページ */
   const leaving = useRef<Document | null>(null);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
-  const change = useCallback((next: ArConfig) => {
+  const change = useCallback((next: ArConfig, separate = false) => {
     pageBefore.current = middlePage(columns.current);
-    dispatch({ type: 'change', config: next, at: performance.now() });
+    dispatch({ type: 'change', config: next, at: performance.now(), separate });
   }, []);
   const select = useCallback(
     (selected: Partial<Selection>) =>

@@ -23,7 +23,8 @@ export type EditHistory<S> = {
 
 export type EditAction<S> =
   /** at は直した時刻（performance.now()） */
-  | { type: 'change'; config: ArConfig; at: number }
+  /** separate なら、続けて直しても前後とまとめず、必ず 1 回分にする（まとめて変えるボタンなど） */
+  | { type: 'change'; config: ArConfig; at: number; separate?: boolean }
   | { type: 'select'; selection: S }
   | { type: 'undo' }
   | { type: 'redo' };
@@ -112,11 +113,14 @@ export function startHistory<S>(config: ArConfig, selection: S): EditHistory<S> 
 export const canUndo = (history: EditHistory<unknown>) => history.past.length > 0;
 export const canRedo = (history: EditHistory<unknown>) => history.future.length > 0;
 
-function changed<S>(history: EditHistory<S>, config: ArConfig, at: number): EditHistory<S> {
+function changed<S>(
+  history: EditHistory<S>,
+  { config, at, separate = false }: Extract<EditAction<S>, { type: 'change' }>,
+): EditHistory<S> {
   const { past, present, last, revision } = history;
   const next = { config, selection: present.selection };
   if (sameConfig(config, present.config)) return { ...history, present: next };
-  const place = changePlace(present.config, config);
+  const place = separate ? null : changePlace(present.config, config);
   const merge = place !== null && last?.place === place && at - last.at <= MERGE_MS;
   const steps = merge ? past : [...past, present].slice(-MAX_STEPS);
   // 続けて打って直す前の値に戻ったら、押しても何も起きない 1 回分になるので外す
@@ -137,7 +141,7 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
   const { past, present, future, revision } = history;
   switch (action.type) {
     case 'change':
-      return changed(history, action.config, action.at);
+      return changed(history, action);
     case 'select':
       return { ...history, present: { ...present, selection: action.selection } };
     case 'undo': {
