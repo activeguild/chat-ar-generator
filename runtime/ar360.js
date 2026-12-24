@@ -1571,6 +1571,24 @@ export function startAr360(THREE, config) {
   // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
   // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
   const DONE_MIN_HEIGHT = 120;
+  const doneBody = doneCard?.querySelector('.done-body');
+  const doneActions = doneCard?.querySelector('.done-actions');
+  // 文の列を選べなくすると、カードの外へフォーカスが落ちて、閉じたときに元の部品へ戻せない。Space で読み進めている人が
+  // 続けて押してもカードが閉じないよう、ボタンではなくカード自体へ移す。操作していないページでは奪わない（決定 178）
+  function holdDoneFocus() {
+    const box = doneBody.parentElement;
+    box.tabIndex = -1;
+    if (document.hasFocus()) box.focus({ preventScroll: true });
+    else doneBody.blur();
+  }
+  // 縦に回すと列が箱でなくなり（display: contents）、resize が届く前にブラウザがフォーカスを外すことがある。
+  // 外している最中は移せないので、終わってから移す
+  doneBody?.addEventListener('blur', () => {
+    if (getComputedStyle(doneBody).display !== 'contents') return;
+    setTimeout(() => {
+      if (!doneCard.hidden && document.activeElement === document.body) holdDoneFocus();
+    });
+  });
   function fitDoneCard() {
     if (doneCard.hidden) return;
     const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom + 8);
@@ -1578,12 +1596,31 @@ export function startAr360(THREE, config) {
       16,
       innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top + 8,
     );
-    const fits = innerHeight - top - bottom >= DONE_MIN_HEIGHT;
+    // 左右に並ぶ背の低い画面では、ボタンの列（とカードの上下の余白 24px）が全部入る高さ。縦に並ぶ画面では列の高さは 0
+    const needed = doneActions.offsetHeight === 0 ? DONE_MIN_HEIGHT : doneActions.offsetHeight + 24;
+    const fits = innerHeight - top - bottom >= needed;
     doneCard.style.paddingTop = `${fits ? top : 16}px`;
     doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
+    // 左右に並ぶ画面では、文の列だけがスクロールする。「閉じる」はその外にあり、Safari は中に押せる物の無い列を
+    // Tab で選べないので、入り切らないときだけ選べるようにする
+    const scrolls = doneBody.hasAttribute('tabindex');
+    // 選べる間は、列の下に CSS で 20px の余白が付いている
+    const overflows = doneBody.scrollHeight - (scrolls ? 20 : 0) > doneBody.clientHeight + 1;
+    // 変わらないときは触らない（付け外しで余白が一度消えると、下まで読んだ所から戻る）
+    if (overflows === scrolls) return;
+    if (overflows) {
+      doneBody.tabIndex = 0;
+      doneBody.setAttribute('role', 'group');
+      doneBody.setAttribute('aria-label', 'メッセージ');
+      return;
+    }
+    if (document.activeElement === doneBody) holdDoneFocus();
+    for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
   function openDoneCard() {
     doneCard.hidden = false;
+    // 背の低い画面で、目盛りと見つけた数をしまう。段の高さが変わるので、収める前に付ける
+    document.body.classList.add('done-open');
     doneOpenedAt = performance.now();
     fitDoneCard();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
@@ -1594,13 +1631,14 @@ export function startAr360(THREE, config) {
       // フォーカスでカードの中が一番下までスクロールし、見出しが隠れないようにする
       $('doneClose').focus({ preventScroll: true });
     }
-    doneCard.querySelector('.done-box').scrollTop = 0;
+    for (const part of doneCard.querySelectorAll('.done-box, .done-body')) part.scrollTop = 0;
   }
   function closeDoneCard() {
     // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
     const focused = document.activeElement;
     const hadFocus = doneCard.contains(focused);
     doneCard.hidden = true;
+    document.body.classList.remove('done-open');
     doneClosedAt = performance.now();
     if (hadFocus) {
       // 開く前にフォーカスのあった部品へ戻す（決定 177）。戻せなければ（隠れた・押せない部品）外す

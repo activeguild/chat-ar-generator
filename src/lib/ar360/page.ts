@@ -151,9 +151,13 @@ function doneView(config: Ar360Config): string {
     ? '\n  <button id="donePhoto" type="button">記念写真を撮る</button>'
     : '';
   return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="done-box">
+<div class="done-body">
   <p class="done-count">${count}</p>
-  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}${photo}
+  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}
+</div>
+<div class="done-actions">${photo}
   <div class="row"><button id="doneReplay" type="button">もう一度遊ぶ</button><button id="doneClose" type="button">閉じる</button></div>
+</div>
 </div></div>
 `;
 }

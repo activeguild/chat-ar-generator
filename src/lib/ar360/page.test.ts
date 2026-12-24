@@ -674,6 +674,37 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     },
   );
 
+  it('背の低い横長の画面で左右に並べられるよう、読む所とボタンを分けて持つ（find-game-clear-landscape.md）', () => {
+    const doc = render({
+      ui: { ...config.ui, photo: 'bottom' },
+      features: {
+        ...config.features,
+        completion: { type: 'message', heading: 'おめでとう', text: '受付へどうぞ' },
+      },
+    });
+    const box = doc.querySelector('#done > .done-box');
+    expect(Array.from(box?.children ?? []).map((e) => e.className)).toEqual([
+      'done-body',
+      'done-actions',
+    ]);
+    const ids = (part: string) =>
+      Array.from(box?.querySelectorAll(`${part} :is(p, h2, button)`) ?? []).map(
+        (e) => e.id || e.className,
+      );
+    expect(ids('.done-body')).toEqual(['done-count', 'doneHeading', 'done-text']);
+    expect(ids('.done-actions')).toEqual(['donePhoto', 'doneReplay', 'doneClose']);
+  });
+
+  it('撮影ボタンも文も無いときは、読む所に個数と見出し、ボタンの所に 2 つだけを持つ', () => {
+    const doc = withMessage('おめでとう', '');
+    const parts = (part: string) =>
+      Array.from(doc.querySelectorAll(`${part} :is(p, h2, button)`)).map(
+        (e) => e.id || e.className,
+      );
+    expect(parts('.done-body')).toEqual(['done-count', 'doneHeading']);
+    expect(parts('.done-actions')).toEqual(['doneReplay', 'doneClose']);
+  });
+
   it('撮影ボタンがあっても、クリアのメッセージが無ければ「記念写真を撮る」は置かない', () => {
     const doc = render({ ui: { ...config.ui, photo: 'bottom' } });
     expect(doc.getElementById('photo')).not.toBeNull();

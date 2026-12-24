@@ -64,6 +64,7 @@
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [find-game-replay.md](./find-game-replay.md) | 見つけるゲームを、ページを開き直さずにもう一度遊べるようにする | 確定 |
 | [find-game-clear-photo.md](./find-game-clear-photo.md) | 見つけるゲームのクリアのカードから、そのまま記念写真を撮れるようにする（360 度） | 確定 |
+| [find-game-clear-landscape.md](./find-game-clear-landscape.md) | スマホを横に持って遊んでも、クリアのカードの文とボタンが切れないようにする（360 度） | 確定 |
 | [find-game-decoy.md](./find-game-decoy.md) | 見つけるゲームに、はずれの物を混ぜる（360 度） | 確定 |
 | [find-game-order.md](./find-game-order.md) | 見つけるゲームを、決めた順番で進められるようにする（360 度） | 確定 |
 | [lp-share-button.md](./lp-share-button.md) | LP に、AR ページを共有するボタンを置く（360 度・画像トラッキング） | 確定 |
