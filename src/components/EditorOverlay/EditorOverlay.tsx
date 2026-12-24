@@ -24,6 +24,7 @@ import {
   historyKey,
   startHistory,
 } from '../../lib/ui/editHistory';
+import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import { IconButton } from '../IconButton/IconButton';
@@ -78,15 +79,6 @@ function middlePage(columns: HTMLElement | null) {
 
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
-
-/** いま押しているキーの続き（キーリピート）を、次に押し直すまで働かせない */
-function ignoreHeldKey() {
-  const onKey = (event: KeyboardEvent) => {
-    if (event.repeat) event.preventDefault();
-    else window.removeEventListener('keydown', onKey, true);
-  };
-  window.addEventListener('keydown', onKey, true);
-}
 
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({

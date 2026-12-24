@@ -27,13 +27,15 @@ type Props = {
   /** 受け取ったボタン（チャットをたたむ）をチャットの見出しの横に置く */
   chat: (collapseButton: ReactNode) => ReactNode;
   preview: ReactNode;
+  /** 増えるたびに、たたんでいるチャットを開く（中に見せるものができたとき） */
+  reveal?: number;
 };
 
 const KEY_STEP = 16;
 
 const storage = () => window.localStorage;
 
-export function SplitLayout({ chat, preview }: Props) {
+export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
   const [layout, setLayout] = useState<ChatLayout>(DEFAULT_CHAT_LAYOUT);
   const [loaded, setLoaded] = useState(false);
   const [measured, setMeasured] = useState({ chat: 0, available: 0 });
@@ -78,6 +80,13 @@ export function SplitLayout({ chat, preview }: Props) {
     observer.observe(previewRef.current as HTMLDivElement);
     return () => observer.disconnect();
   }, [measure]);
+
+  useEffect(() => {
+    if (reveal === 0) return;
+    // ボタンで開いたのではないので、「チャットをたたむ」にフォーカスを移さない（続けて Enter を押すと、またたたまれる）
+    toggled.current = false;
+    setLayout((current) => ({ ...current, collapsed: false }));
+  }, [reveal]);
 
   useEffect(() => {
     if (!toggled.current) return;

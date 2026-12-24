@@ -10,8 +10,8 @@
 
 ## 学び
 
-押したボタンから、複数行の入力欄やほかのボタンへフォーカスを移すときは、次に押し直すまで `repeat` の `keydown` を止める（`EditorOverlay` の `ignoreHeldKey`）。確かめるときは、Playwright の `keyboard.down('Enter')` を続けて呼ぶと 2 回目からが `repeat` になる。
+押したボタンから、複数行の入力欄やほかのボタンへフォーカスを移すときは、次に押し直すまで `repeat` の `keydown` を止める（`src/lib/ui/heldKey.ts` の `ignoreHeldKey`）。確かめるときは、Playwright の `keyboard.down('Enter')` を続けて呼ぶと 2 回目からが `repeat` になる。
 
 ## 昇格先
 
-検討中: 1 件目。フォーカスを移すボタンがほかに増えたら、`src/lib/` の共通の関数にする
+済: `src/lib/ui/heldKey.ts`（2026-12-24 チャットの「貼り付けた画像」の 2 つのボタンで同じ不具合が出たので、共通の関数にした）

@@ -149,8 +149,42 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: rem($spacing-sm);
+  align-items: center;
   justify-content: flex-end;
+}
+
+.hint {
+  flex: 1 1 auto;
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+
+  // 指で操作する端末には、落とす・貼り付ける操作が無い
+  @media (pointer: coarse) {
+    display: none;
+  }
+}
+
+// プレビューの iframe は落とす操作を自分で受け取ってしまうので、編集画面も含めて画面全体を覆う
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dropText {
+  margin: 0;
+  padding: rem($spacing-xl);
+  border: 2px dashed $color-primary;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  font-size: rem($font-size-xl);
+  font-weight: $font-weight-bold;
 }
 
 .file {

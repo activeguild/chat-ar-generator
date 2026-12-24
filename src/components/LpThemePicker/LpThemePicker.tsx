@@ -38,8 +38,8 @@ export function LpThemePicker({ config, onChange }: Props) {
       <p className={styles.note}>
         背景・文字・ボタンの色と、書体・ボタンの角がまとめて変わります。画像などの背景も、セットの色に置き換わります。
         {isImageTracking(config)
-          ? 'ポスター・配るカード'
-          : '撮った写真の文字の帯・ポスター・配るカード'}
+          ? 'ポスター・配るカード・卓上 POP '
+          : '撮った写真の文字の帯・ポスター・配るカード・卓上 POP '}
         の色は、ボタンの色と同じになります
       </p>
     </>
