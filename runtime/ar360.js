@@ -939,9 +939,11 @@ export function startAr360(THREE, config) {
   // クリアのカードの「記念写真を撮る」（docs/specs/find-game-clear-photo.md）で撮り始めたか。
   // 撮り終わる・止める・失敗するのどれでも、案内を読み直せるようカードへ戻す
   let backToDone = false;
+  let doneBackAt = null; // 撮影からカードへ戻った時刻
   function endPhoto() {
     if (!backToDone) return;
     backToDone = false;
+    doneBackAt = performance.now();
     openDoneCard();
   }
   let countAndShoot = null;
@@ -1692,6 +1694,8 @@ export function startAr360(THREE, config) {
       // 押し続けた分は、タイマーを止める・プレビューを閉じるつもりで押したもの（その後にカードへ戻る）
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || doneCard.hidden) return;
       if (document.body.classList.contains('photo-open')) return;
+      // 撮影を止めた・プレビューを閉じた Esc の続けて押した 2 回目で、戻ったカードまで閉じない
+      if (isStrayTap(doneBackAt, e.timeStamp)) return;
       closeDoneCard();
     });
   }
