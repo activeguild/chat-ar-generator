@@ -9,12 +9,12 @@ const NO_EDGE = new Set(['none', 'color', 'gold', 'stars']);
 const CAPTION_CLEARANCE = 0.045;
 const GOLD = '#b08d3a';
 /**
- * ふちに絵柄を散らす枠。gap は並べる間隔、inset と jitter は絵柄の中心の、紙の端からの距離とそのばらつき、
+ * ふちに絵柄を散らす枠。gap は並べる間隔（spread なら、これより詰めずに等分する）、inset と jitter は絵柄の中心の、紙の端からの距離とそのばらつき、
  * radius は絵柄の中心から端までの [最小, 最大]、tilt は傾きの [最小, 最大]（ハートと星は上下が分かる向きに保つ）。
  * colors は 2 でも 3 でも割り切れない数にする（上下・左右に 1 つずつ交互に置き、3 つに 1 つを小さくするので、
  * 割り切れると、辺ごと・大きさごとに色が片寄る）
  */
-const PLACE = { gap: 0.056, inset: 0.029, jitter: 0.005 };
+const PLACE = { gap: 0.056, inset: 0.029, jitter: 0.005, spread: true };
 const SCATTERS = {
   confetti: {
     colors: ['#ff5a5f', '#ffb400', '#2ec4b6', '#3a86ff', '#b15eff'],
@@ -119,11 +119,26 @@ export function framePieces(width, height, short, frame) {
       color: colors[n % colors.length],
     });
   };
-  for (let x = inset; x < width - inset / 2; x += gap) {
+  // 大きい絵柄は、間隔を固定すると、最後の 1 つが隅で切れるか隣と重なる。両端に置いて、間を等分する
+  const spread = (length) => {
+    const count = Math.floor((length - inset * 2) / gap);
+    const step = (length - inset * 2) / count;
+    return Array.from({ length: count + 1 }, (_, i) => inset + step * i);
+  };
+  const repeat = (start, end) => {
+    const spots = [];
+    for (let at = start; at < end; at += gap) spots.push(at);
+    return spots;
+  };
+  const across = style.spread ? spread(width) : repeat(inset, width - inset / 2);
+  const down = style.spread
+    ? spread(height).slice(1, -1)
+    : repeat(inset + gap, height - inset - gap / 2);
+  for (const x of across) {
     add((depth) => ({ x, y: depth }));
     add((depth) => ({ x, y: height - depth }));
   }
-  for (let y = inset + gap; y < height - inset - gap / 2; y += gap) {
+  for (const y of down) {
     add((depth) => ({ x: depth, y }));
     add((depth) => ({ x: width - depth, y }));
   }
