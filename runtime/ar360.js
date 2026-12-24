@@ -6,7 +6,7 @@ import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
-import { keepStartInView, leaveLp } from './lp-start-button.js';
+import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
@@ -437,7 +437,8 @@ export function trackHeldKeys(target, names, paused) {
     // ブラウザの操作（Ctrl + S など）は邪魔しない
     if (e.ctrlKey || e.altKey || e.metaKey || paused()) return;
     const key = e.key.toLowerCase();
-    if (names.includes(key)) held.add(key);
+    // 押し続けの知らせで足すと、忘れた後・数えなかった後に、押し直していないのに動き出す
+    if (names.includes(key) && !e.repeat) held.add(key);
   });
   target.addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
   // 押したままほかの窓に移ると keyup が届かない
@@ -467,6 +468,7 @@ export function startAr360(THREE, config) {
   const editor = config.editor ?? null;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
   if (!editor) {
+    coverHud();
     startLpShare();
     void startOpenOnPhone();
   }
@@ -2244,6 +2246,7 @@ export function startAr360(THREE, config) {
   // ---------- 開始 ----------
   async function start() {
     const btn = $('go');
+    const hadFocus = lpHasFocus();
     btn.disabled = true;
     initAudio(); // 音はボタン操作の直後に準備する必要がある
     keepScreenAwake(); // 画面を点けたままにするのも、許可の答えを待つ前に頼む
@@ -2269,7 +2272,7 @@ export function startAr360(THREE, config) {
     document.body.classList.add('nocam');
     setBg('pano');
     void offerCamera();
-    leaveLp();
+    leaveLp(hadFocus);
     resize();
     loop();
     loadClearScene('start');

@@ -692,7 +692,7 @@ describe('renderAr360Page の HTML', () => {
   it('部品は 1 行ずつ置き、出さない部品・空の本文の場所には何も残さない', () => {
     const on = renderAr360Page(config);
     expect(on).toContain(
-      '<div class="hud hud-top" inert>\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count"><span id="count">見つけた 0 / 3</span></div>\n</div>',
+      '<div class="hud hud-top">\n  <canvas id="tape" aria-label="向きの目盛り"></canvas>\n  <div class="count"><span id="count">見つけた 0 / 3</span></div>\n</div>',
     );
     expect(on).toContain('<div id="reticle" aria-hidden="true"><svg');
     expect(on).toContain('</svg></div>\n<div id="done">');
@@ -702,7 +702,7 @@ describe('renderAr360Page の HTML', () => {
       ui: NO_UI,
       ...lp({ blocks: [{ type: 'button', text: '始める' }] }),
     });
-    expect(off).toContain('<div class="hud hud-top" inert>\n</div>');
+    expect(off).toContain('<div class="hud hud-top">\n</div>');
     expect(off).toContain('<div id="reticle" aria-hidden="true" hidden><svg');
     expect(off).toContain('</svg></div>\n\n<div id="start"');
     expect(off).toContain(

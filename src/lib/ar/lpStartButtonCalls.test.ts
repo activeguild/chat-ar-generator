@@ -60,14 +60,16 @@ it('LP の編集画面では残さず、部品の並びに目印を足さない�
 const huds = () => [...document.querySelectorAll<HTMLElement>('.hud')];
 
 it.each([
-  ['360 度', renderAr360Page(editConfig)],
-  ['画像トラッキング', renderImageTrackingPage(itConfig)],
+  ['360 度', renderAr360Page(editConfig), startAr360],
+  ['画像トラッキング', renderImageTrackingPage(itConfig), startImageTracking],
 ])(
-  '開始前は、裏の体験中の部品を始めから選べなくしておく（%s。ar-keyboard.md の R3）',
-  (_, html) => {
-    document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  '開始画面の間は、裏の体験中の部品を選べなくする（%s。ar-keyboard.md の R3）',
+  (_, html, start) => {
+    // 前のプログラムがブラウザに残っていても押せなくならないよう、HTML には書かない（決定 2）
+    expect(html).not.toContain('inert');
+    open(html, start);
     expect(huds()).toHaveLength(2);
-    for (const hud of huds()) expect(hud.hasAttribute('inert')).toBe(true);
+    for (const hud of huds()) expect(hud.inert).toBe(true);
   },
 );
 

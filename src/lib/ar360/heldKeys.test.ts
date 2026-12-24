@@ -64,4 +64,22 @@ describe('trackHeldKeys（押している間だけ動くキー。ar-keyboard.md 
     up('w');
     expect(held.size).toBe(0);
   });
+
+  it('押し続けの知らせ（repeat）では、忘れたキー・数えなかったキーを覚え直さない', () => {
+    const { held, down, up, blur, pause } = setup();
+    down('w');
+    down('w', { repeat: true });
+    expect(held.has('w')).toBe(true);
+    blur();
+    down('w', { repeat: true });
+    expect(held.size).toBe(0);
+    pause(true);
+    down('ArrowUp');
+    pause(false);
+    down('ArrowUp', { repeat: true });
+    expect(held.size).toBe(0);
+    up('w');
+    down('w');
+    expect(held.has('w')).toBe(true);
+  });
 });
