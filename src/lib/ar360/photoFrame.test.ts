@@ -110,6 +110,14 @@ describe('confettiPieces（紙吹雪）', () => {
     expect(confettiPieces(874, 1782, 780)).toEqual(confettiPieces(874, 1782, 780));
   });
 
+  it.each([
+    [780, 0],
+    [0, 1688],
+  ])('描画の大きさが %i×%i（埋め込みの欄を閉じたなど）なら 1 つも散らさない', (width, height) => {
+    // 間隔も 0 になるので、散らそうとすると終わらない
+    expect(confettiPieces(width, height, 0)).toEqual([]);
+  });
+
   it('5 色を使う', () => {
     expect(new Set(confettiPieces(874, 1782, 780).map((p) => p.color)).size).toBe(5);
   });

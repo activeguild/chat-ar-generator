@@ -45,6 +45,8 @@ export function frameLayout(width, height, frame, captionHeight) {
 
 /** 紙の縁に沿って散らす紙吹雪。同じ大きさの写真には、いつも同じ並びにする */
 export function confettiPieces(width, height, short) {
+  // 埋め込みの欄を閉じて大きさが 0 になると間隔も 0 になり、並べ終わらない
+  if (short <= 0) return [];
   const gap = short * CONFETTI_GAP;
   const inset = short * CONFETTI_INSET;
   // sin の小数部分で、散らばって見える決まった値を作る
