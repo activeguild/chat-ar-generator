@@ -77,8 +77,8 @@ function middlePage(columns: HTMLElement | null) {
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
 
-/** 中央のページから届く、番号で物・部品を指す知らせ（消した・戻した後は、前のページの番号が別の物を指すことがある） */
-const INDEXED = ['select', 'text', 'items', 'reorder', 'transform', 'move'];
+/** 中央のページから届く、設定を直す知らせ */
+const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
 
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
@@ -102,7 +102,7 @@ export function EditorOverlay({
     () => startHistory(config, NOTHING),
   );
   const draft = history.present.config;
-  const { revision } = history;
+  const { revision, renumbered } = history;
   const { block, scene, part } = history.present.selection;
   const [asking, setAsking] = useState(false);
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
@@ -237,8 +237,8 @@ export function EditorOverlay({
     (overlay.current as HTMLDivElement).focus();
   }, [draft, revision]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
-  const latest = useRef({ onKey, step, revision });
-  latest.current = { onKey, step, revision };
+  const latest = useRef({ onKey, step, revision, renumbered });
+  latest.current = { onKey, step, revision, renumbered };
   useEffect(() => {
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
@@ -279,7 +279,10 @@ export function EditorOverlay({
     // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
     const onEarlyMessage = (event: MessageEvent) => {
       const { type, revision: seen } = event.data ?? {};
-      if (seen < latest.current.revision && INDEXED.includes(type)) event.stopImmediatePropagation();
+      const { revision, renumbered } = latest.current;
+      // キーで消した後は番号がずれるので、前のページで押した番号も別の物を指す
+      const late = EDITS.includes(type) ? revision : type === 'select' ? renumbered : 0;
+      if (seen < late) event.stopImmediatePropagation();
     };
     window.addEventListener('message', onEarlyMessage, true);
     window.addEventListener('message', onMessage);

@@ -426,6 +426,10 @@ describe('設定と選択をまとめて直す（edit）', () => {
     expect(seen).toEqual([snapshot('0', 'a')]);
     expect(after.present).toEqual(snapshot('1', 'b'));
     expect(after.revision).toBe(before.revision + 1);
+    // 番号がずれたのは edit のときだけで、戻しても進まない
+    expect(before.renumbered).toBe(0);
+    expect(after.renumbered).toBe(after.revision);
+    expect(run(after, undo, redo).renumbered).toBe(after.revision);
     expect(run(after, undo).present).toEqual(snapshot('0', 'a'));
   });
 
