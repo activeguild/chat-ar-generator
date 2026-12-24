@@ -213,6 +213,33 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'sphere', color: '#00FF00', spin: false });
   });
 
+  it('3D の形: 見本から選ぶと形だけが変わり、「元に戻す」の別の 1 回分になる（editor-shape-picker.md の R3・R4）', async () => {
+    const onChange = vi.fn();
+    const box = { type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at } as const;
+    const config = withParts({ ...box, orbit: 'slow' });
+    render(
+      <FoldProvider>
+        <PartsInspector
+          config={config}
+          uploads={uploads}
+          media={media}
+          errors={[]}
+          selection={part0}
+          onChange={onChange}
+          onUpload={vi.fn()}
+          onUploadMedia={vi.fn()}
+          onCutOut={vi.fn()}
+        />
+      </FoldProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ケーキ' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      { ...config, parts: [{ ...box, orbit: 'slow', shape: 'cake' }] },
+      true,
+    );
+  });
+
   it('3D の形: 形の選択肢の最後にハート・星・三日月・宝石・コイン・花・矢印・魚・鳥・風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップ・家・車があり、選べる（決定 143・186・204・216・animal-shapes.md の R4・balloon-shape.md の R5・gift-shape.md の R5・christmas-tree-shape.md の R5・daruma-shape.md の R5・cake-shape.md の R5・treasure-chest-shape.md の R5・snowman-shape.md の R5・trophy-shape.md の R5・house-shape.md の R5）', async () => {
     render(
       <Harness
