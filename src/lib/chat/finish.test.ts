@@ -118,9 +118,13 @@ describe('resolveAnswer', () => {
   });
 
   it('質問を断る文は、任されたことを決めさせ、事実や素材は作らせない', () => {
-    expect(NO_MORE_QUESTIONS).toContain('任されて決められることは自分で決めて書き出してください');
-    expect(NO_MORE_QUESTIONS).toContain(
-      '事実・届いていない素材・同意が要る設定・種類の切り替えだけは',
-    );
+    for (const part of [
+      '任されて決められることは自分で決めて書き出してください',
+      'ユーザーの回答と一緒に伝えた決まりのとおりにし',
+      '同意をもらったものは進めてよい',
+      '作らずに何が要るかを文で伝えてください',
+    ]) {
+      expect(NO_MORE_QUESTIONS).toContain(part);
+    }
   });
 });
