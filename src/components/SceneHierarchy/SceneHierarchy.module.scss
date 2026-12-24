@@ -3,116 +3,47 @@
 .hierarchy {
   display: flex;
   flex-direction: column;
-  gap: rem($spacing-sm);
+  gap: rem($spacing-xs);
 }
 
 .heading {
   display: flex;
-  gap: rem($spacing-xs);
   align-items: center;
+  justify-content: space-between;
 }
 
 .title {
-  // 幅 768px の画面（一覧はおよそ 170px）では、見出しを折り返さず、隣のボタンの幅を縮める
-  flex: 1 0 auto;
-  white-space: nowrap;
-  margin: rem($spacing-sm) 0 0;
-  color: $color-gray-600;
-  font-size: rem($font-size-sm);
+  margin: 0;
+  padding: rem($spacing-sm);
+  font-size: rem($font-size-base);
   font-weight: $font-weight-bold;
+  white-space: nowrap;
 }
 
-.icon {
+.add {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  flex: 0 1 rem(28px);
-  min-width: 0;
+  width: rem($size-icon-button);
+  height: rem($size-icon-button);
   padding: 0;
-  height: rem(28px);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
-  background: $color-white;
-  font: inherit;
+  border: none;
+  border-radius: rem($radius-control);
+  background: $color-tint;
+  color: $color-tint-text;
   cursor: pointer;
 
   &:disabled {
-    color: $color-gray-200;
-    cursor: default;
+    opacity: 0.3;
+    cursor: not-allowed;
   }
-}
-
-.order {
-  display: flex;
-  gap: rem($spacing-xs);
-  align-items: center;
-}
-
-.orderLabel {
-  flex: 1;
-  font-size: rem($font-size-sm);
-  white-space: nowrap;
-}
-
-.hint {
-  margin: 0;
-  color: $color-gray-600;
-  font-size: rem($font-size-sm);
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: rem($spacing-xs);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.object {
-  display: flex;
-  gap: rem($spacing-xs);
-  align-items: center;
-  border-top: 2px solid transparent;
-  border-bottom: 2px solid transparent;
-
-  &[data-drop="before"] {
-    border-top-color: $color-primary;
-  }
-
-  &[data-drop="after"] {
-    border-bottom-color: $color-primary;
-  }
-}
-
-.grip {
-  display: inline-flex;
-  flex-shrink: 0;
-  color: $color-gray-600;
-  cursor: grab;
-}
-
-.item {
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  padding: rem($spacing-xs) rem($spacing-sm);
-  border: 1px solid transparent;
-  border-radius: rem($radius-button);
-  background: none;
-  font: inherit;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-
-  &:hover {
-    background: $color-gray-100;
-  }
-
-  &[aria-pressed="true"] {
-    border-color: $color-primary;
-    background: $color-white;
-    color: $color-primary;
-  }
 }

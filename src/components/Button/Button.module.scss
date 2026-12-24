@@ -39,3 +39,11 @@
   background: $color-black;
   color: $color-white;
 }
+
+/* 白い面の中で、欄や物を足す・選び直すボタン */
+.soft {
+  min-height: rem($size-row-action);
+  border-radius: rem($radius-control);
+  background: $color-tint;
+  color: $color-tint-text;
+}

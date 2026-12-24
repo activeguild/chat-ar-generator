@@ -3,16 +3,18 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: rem($spacing-sm);
+  gap: rem($spacing-md);
+  min-width: 0;
   margin: 0;
-  padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
+  padding: 0;
+  border: 0;
 }
 
 .legend {
-  padding: 0 rem($spacing-xs);
+  margin-bottom: rem($spacing-md);
+  padding: 0;
   font-weight: $font-weight-bold;
+  overflow-wrap: anywhere;
 }
 
 .field {
@@ -30,9 +32,12 @@
 .select {
   width: 100%;
   min-width: 0;
-  padding: rem($spacing-xs) rem($spacing-sm);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
+  min-height: rem($size-row-action);
+  padding: rem($spacing-sm) rem($spacing-md);
+  border: 1px solid transparent;
+  border-radius: rem($radius-control);
+  background: $color-field;
+  color: $color-black;
   font: inherit;
 
   &[aria-invalid="true"] {
@@ -40,10 +45,23 @@
   }
 }
 
+.selectBox {
+  position: relative;
+}
+
 .select {
+  padding-right: rem($spacing-2xl);
   appearance: none;
   -webkit-appearance: none;
-  background: $color-white;
+}
+
+.selectMark {
+  position: absolute;
+  top: 50%;
+  right: rem($spacing-md);
+  transform: translateY(-50%);
+  color: $color-gray-600;
+  pointer-events: none;
 }
 
 .color {
@@ -54,11 +72,10 @@
 
 .swatch {
   flex-shrink: 0;
-  width: rem(32px);
-  height: rem(32px);
+  width: rem($size-row-action);
+  height: rem($size-row-action);
   padding: 0;
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
+  border: none;
   background: none;
 }
 
@@ -66,6 +83,14 @@
   display: flex;
   gap: rem($spacing-sm);
   align-items: center;
+
+  > input {
+    flex-shrink: 0;
+    width: rem($font-size-lg);
+    height: rem($font-size-lg);
+    margin: 0;
+    accent-color: $color-primary;
+  }
 }
 
 .error {

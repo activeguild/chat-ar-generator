@@ -393,6 +393,8 @@ describe('EditorOverlay', () => {
       rotation: { x: 0, y: 90, z: 0 },
       scale: 2,
     });
+    expect(screen.queryByLabelText('X（右が +）')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '位置（m）' }));
     expect(screen.getByLabelText('X（右が +）')).toHaveValue(3);
     await userEvent.click(screen.getByRole('button', { name: '確定' }));
     expect(props.onConfirm).toHaveBeenCalledWith(
@@ -644,14 +646,14 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
   const CTRL_Z = { key: 'z', ctrlKey: true };
   const CTRL_SHIFT_Z = { key: 'Z', ctrlKey: true, shiftKey: true };
 
-  it('閉じるの左に並び、開いた直後はどちらも押せない。1 回分ずつ戻る・進む', async () => {
+  it('左に閉じる、右に元に戻す・やり直す・確定が並び、開いた直後はどちらも押せない。1 回分ずつ戻る・進む', async () => {
     stubMatchMedia(true);
     const { props } = setup();
     const names = screen.getAllByRole('button').map((b) => b.title || b.textContent);
     expect(names.slice(0, 4)).toEqual([
+      '閉じる',
       '元に戻す（Ctrl+Z / ⌘Z）',
       'やり直す（Ctrl+Shift+Z / ⌘⇧Z）',
-      '閉じる',
       '確定',
     ]);
     expect(undo()).toBeDisabled();
@@ -831,9 +833,9 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const selected = (name: string) =>
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: '1. A' }));
-    const backward = screen.getByRole('button', { name: '選んだオブジェクトの順番を後ろへ' });
-    await userEvent.click(backward);
-    await userEvent.click(backward);
+    const backward = () => screen.getByRole('button', { name: '選んだオブジェクトの順番を後ろへ' });
+    await userEvent.click(backward());
+    await userEvent.click(backward());
     selected('3. A');
     await userEvent.click(undo());
     selected('2. A');
@@ -939,11 +941,11 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
           .filter((b) => b.hasAttribute('aria-pressed') && b.textContent?.endsWith(label));
       const pressed = () => rows().map((b) => b.getAttribute('aria-pressed'));
       await userEvent.click(screen.getByRole('button', { name: item }));
-      const copy = screen.getByRole('button', { name: copyName });
-      await userEvent.click(copy);
+      const copy = () => screen.getByRole('button', { name: copyName });
+      await userEvent.click(copy());
       const once = pressed();
       expect(once).toEqual(['false', 'true']);
-      await userEvent.click(copy);
+      await userEvent.click(copy());
       expect(rows()).toHaveLength(3);
       await userEvent.click(undo());
       expect(pressed()).toEqual(once);
@@ -1305,6 +1307,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     await userEvent.click(screen.getByRole('button', { name: '1. A' }));
     await userEvent.type(screen.getByLabelText(/^ラベル/), 'B');
     wait(2000);
+    fireEvent.click(screen.getByRole('button', { name: '位置（m）' }));
     const z = screen.getByLabelText(/^Z（/);
     const before = (z as HTMLInputElement).value;
     fireEvent.change(z, { target: { value: '' } });
@@ -1329,6 +1332,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const objects = even.map((o, i) => (i === 3 ? { ...o, scale: 2, height: 1 } : o));
     setup({ target: 'scene', config: onFloor(objects) });
     fireEvent.click(screen.getByRole('button', { name: '1. A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ほかの物にもそろえる' }));
     const aligned = (name: string) => screen.getByRole('button', { name });
     fireEvent.click(aligned('大きさをそろえる'));
     fireEvent.click(aligned('高さをそろえる'));
@@ -1346,6 +1350,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     );
     setup({ target: 'scene', config: { ...editConfig, objects } });
     fireEvent.click(screen.getByRole('button', { name: '1. A' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ほかの物にもそろえる' }));
     fireEvent.click(screen.getByRole('button', { name: '大きさをそろえる' }));
     expect(undo()).toBeDisabled();
     expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
@@ -1360,6 +1365,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const pressed = (name: string) =>
       screen.getByRole('button', { name }).getAttribute('aria-pressed');
     fireEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ほかの物にもそろえる' }));
     fireEvent.change(screen.getByLabelText('大きさ（0.2〜3 倍）'), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: '高さをそろえる' }));
     fireEvent.click(screen.getByRole('button', { name: '大きさをそろえる' }));
@@ -1460,6 +1466,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       stubMatchMedia(true);
       setup({ target: 'scene', config: three });
       await userEvent.click(screen.getByRole('button', { name: '2. い' }));
+      await userEvent.click(screen.getByRole('button', { name: 'ほかの物にもそろえる' }));
       for (const target of [
         screen.getByLabelText('ラベル（12 文字まで）'),
         screen.getByRole('button', { name: '大きさをそろえる' }),
@@ -1537,6 +1544,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       stubMatchMedia(true);
       setup({ target: 'scene', config: three });
       pick(1);
+      fireEvent.click(screen.getByRole('button', { name: 'ほかの物にもそろえる' }));
       const dialog = screen.getByRole('dialog', { name: '3D の編集' });
       // 押したボタンが消えた・押せなくなった、Safari のようにボタンにフォーカスが移らないときは、body か外枠に届く
       for (const name of ['大きさをそろえる', '閉じる']) {
@@ -1691,11 +1699,13 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     it('複製・削除のボタンの説明に、キーを添える（R9）', async () => {
       stubMatchMedia(true);
       const { unmount } = setup({ target: 'scene', config: three });
+      pick(0);
       const title = (name: string) => screen.getByRole('button', { name }).title;
       expect(title('選んだオブジェクトを複製')).toBe('選んだオブジェクトを複製（Ctrl+D / ⌘D）');
       expect(title('選んだオブジェクトを削除')).toBe('選んだオブジェクトを削除（Delete）');
       unmount();
       const it = setup({ target: 'scene', config: itConfig });
+      await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
       expect(title('選んだ部品を複製')).toBe('選んだ部品を複製（Ctrl+D / ⌘D）');
       expect(title('選んだ部品を削除')).toBe('選んだ部品を削除（Delete）');
       it.unmount();
@@ -1703,8 +1713,45 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       pick(0);
       expect(title('選んだ部品を複製')).toBe('選んだ部品を複製（Ctrl+D / ⌘D）');
       expect(title('1 番目を削除')).toBe('1 番目を削除（Delete）');
-      expect(title('2 番目を削除')).toBe('2 番目を削除');
     });
+  });
+
+  it('開いた欄は、別の物・シーンの項目を選んでも、幅が狭くなって戻っても開いたまま（editor-look.md の R7）', () => {
+    const media = stubMatchMedia(true);
+    setup({ target: 'scene' });
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const open = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-expanded');
+    click('1. A');
+    expect(['位置（m）', '向き（度）', '動き', 'ほかの物にもそろえる'].map(open)).toEqual(
+      Array(4).fill('false'),
+    );
+    click('位置（m）');
+    click('2. 円すい');
+    expect([open('位置（m）'), open('動き')]).toEqual(['true', 'false']);
+    click('背景');
+    click('1. A');
+    expect(open('位置（m）')).toBe('true');
+    media.set(false);
+    media.set(true);
+    expect(open('位置（m）')).toBe('true');
+  });
+
+  it('閉じた欄の中に誤りがあると開いて見せ、「直す所を開く」でその欄に移れる（editor-look.md の R8）', async () => {
+    stubMatchMedia(true);
+    const late = { ...itConfig.parts[1], delay: 11 };
+    const config = { ...itConfig, parts: [itConfig.parts[0], late] };
+    setup({ target: 'scene', config: config as typeof itConfig });
+    await userEvent.click(screen.getByRole('button', { name: '直す所を開く（1）' }));
+    expect(screen.getByLabelText('出るまでの待ち時間（秒）')).toHaveFocus();
+    const heads = ['登場', '置き場所'].map((name) => screen.getByRole('button', { name }));
+    expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
+    const delay = screen.getByLabelText('出るまでの待ち時間（秒）');
+    fireEvent.change(delay, { target: { value: '2' } });
+    // 直した瞬間に閉じて、打っている欄が消えることは無い
+    expect(delay).toHaveAttribute('aria-invalid', 'false');
+    expect(delay).toHaveFocus();
+    expect(delay).toHaveValue(2);
   });
 
   it('閉じたら、画面のキーを聞くのをやめる', () => {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { OpenFolds } from '../../../test/OpenFolds';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { ImageTrackingConfig, ImageTrackingPart } from '../../lib/imageTracking/config';
 import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
@@ -47,16 +48,18 @@ function Harness({
   const [config, setConfig] = useState(initial);
   latest = config;
   return (
-    <PartsInspector
-      config={config}
-      uploads={uploadsList}
-      media={mediaList}
-      errors={draftErrors(config, uploadsList, mediaList)}
-      selection={selection}
-      onChange={setConfig}
-      onUpload={onUpload}
-      onUploadMedia={onUploadMedia}
-    />
+    <OpenFolds>
+      <PartsInspector
+        config={config}
+        uploads={uploadsList}
+        media={mediaList}
+        errors={draftErrors(config, uploadsList, mediaList)}
+        selection={selection}
+        onChange={setConfig}
+        onUpload={onUpload}
+        onUploadMedia={onUploadMedia}
+      />
+    </OpenFolds>
   );
 }
 

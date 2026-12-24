@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { iconOf, looks } from '../../../test/iconOf';
+import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
@@ -37,7 +38,7 @@ function Harness({
   latest = config;
   latestSelection = selection;
   return (
-    <>
+    <OpenFolds>
       <SceneHierarchy
         config={config}
         selection={selection}
@@ -53,7 +54,7 @@ function Harness({
         onChange={setConfig}
         onUpload={onUpload}
       />
-    </>
+    </OpenFolds>
   );
 }
 
@@ -66,19 +67,25 @@ const rows = () =>
   within(within(nav()).getAllByRole('list')[0] as HTMLElement).getAllByRole('listitem');
 const forward = () => screen.getByRole('button', { name: '選んだオブジェクトの順番を前へ' });
 const backward = () => screen.getByRole('button', { name: '選んだオブジェクトの順番を後ろへ' });
+const rowActions = () => screen.queryAllByRole('button', { name: /^選んだオブジェクト/ });
 const object = (index: number): SceneSelection => ({ kind: 'object', index });
 const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
 
 describe('SceneHierarchy', () => {
   it('足す・複製・削除・順番の前後はアイコンだけで、重ねると名前が出る', () => {
-    render(<Harness />);
-    expect(within(nav()).getAllByRole('button').slice(0, 5).map(looks)).toEqual(
+    render(<Harness start={object(0)} />);
+    const [add, , ...actions] = within(nav()).getAllByRole('button').slice(0, 6);
+    expect([add as HTMLElement, ...actions].map(looks)).toEqual(
       [
         ['オブジェクトを足す', 'plus'],
+        ['選んだオブジェクトの順番を前へ', 'arrow-up', '（並べ方に沿って、置く場所も変わります）'],
+        [
+          '選んだオブジェクトの順番を後ろへ',
+          'arrow-down',
+          '（並べ方に沿って、置く場所も変わります）',
+        ],
         ['選んだオブジェクトを複製', 'copy', '（Ctrl+D / ⌘D）'],
         ['選んだオブジェクトを削除', 'trash', '（Delete）'],
-        ['選んだオブジェクトの順番を前へ', 'arrow-up'],
-        ['選んだオブジェクトの順番を後ろへ', 'arrow-down'],
       ].map(([name, icon, key = '']) => [name, `${name}${key}`, '', icon]),
     );
     const grip = within(nav()).getAllByTitle('ドラッグして並べ替え')[0] as HTMLElement;
@@ -127,6 +134,13 @@ describe('SceneHierarchy', () => {
     const sections = within(within(nav()).getAllByRole('list')[1] as HTMLElement).getAllByRole(
       'button',
     );
+    expect(sections.map(iconOf)).toEqual([
+      'layout-grid',
+      'mountain',
+      'palette',
+      'sparkles',
+      'smartphone',
+    ]);
     expect(sections.map((b) => b.textContent)).toEqual([
       '並べ方',
       '背景',
@@ -222,8 +236,8 @@ describe('SceneHierarchy', () => {
   it('足すと最後に入って選ばれ、12 個で押せない。削除は選んだものを消し、1 個なら押せない', async () => {
     render(<Harness />);
     const add = screen.getByRole('button', { name: 'オブジェクトを足す' });
-    const remove = screen.getByRole('button', { name: '選んだオブジェクトを削除' });
-    expect(remove).toBeDisabled();
+    const remove = () => screen.getByRole('button', { name: '選んだオブジェクトを削除' });
+    expect(rowActions()).toEqual([]);
     await userEvent.click(add);
     expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', '5. 球']);
     expect(screen.getByRole('button', { name: '5. 球' })).toHaveAttribute('aria-pressed', 'true');
@@ -232,19 +246,19 @@ describe('SceneHierarchy', () => {
     expect(add).toBeDisabled();
 
     await userEvent.click(screen.getByRole('button', { name: '12. 球' }));
-    await userEvent.click(remove);
+    await userEvent.click(remove());
     expect(latest.objects).toHaveLength(11);
     expect(screen.getByRole('button', { name: '11. 球' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: '1. A' }));
-    await userEvent.click(remove);
+    await userEvent.click(remove());
     expect(objectNames().slice(0, 2)).toEqual(['1. 円すい', '2. C']);
     expect(screen.getByRole('button', { name: '1. 円すい' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    // シーンの項目を選んでいるときは削除できない
+    // シーンの項目を選んでいるときは、行の中のボタンは出ない
     await userEvent.click(screen.getByRole('button', { name: '機能' }));
-    expect(remove).toBeDisabled();
+    expect(rowActions()).toEqual([]);
   });
 
   it('足す物の距離は選んでいる物と同じ', async () => {
@@ -278,23 +292,22 @@ describe('SceneHierarchy', () => {
     expect(screen.getByRole('button', { name: '選んだオブジェクトを削除' })).toBeDisabled();
   });
 
-  it('選んだ物を複製して選ぶ。12 個のとき・シーンの項目を選んでいるときは押せない', async () => {
+  it('選んだ物を複製して選ぶ。12 個のときは押せず、シーンの項目を選んでいるときは出ない', async () => {
     render(<Harness />);
-    const copy = screen.getByRole('button', { name: '選んだオブジェクトを複製' });
-    expect(copy).toBeDisabled();
+    const copy = () => screen.getByRole('button', { name: '選んだオブジェクトを複製' });
     await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
-    await userEvent.click(copy);
+    await userEvent.click(copy());
     expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D', '5. 円すい']);
     expect(latest.objects[4]).toMatchObject({ color: '#00FF00', scale: 2, height: 1, distance: 6 });
     expect(latestSelection).toEqual(object(4));
     for (const name of Object.values(SECTION_NAMES)) {
       await userEvent.click(screen.getByRole('button', { name }));
-      expect(copy).toBeDisabled();
+      expect(rowActions()).toEqual([]);
     }
     await userEvent.click(screen.getByRole('button', { name: '1. A' }));
-    for (let i = 0; i < 7; i += 1) await userEvent.click(copy);
+    for (let i = 0; i < 7; i += 1) await userEvent.click(copy());
     expect(latest.objects).toHaveLength(12);
-    expect(copy).toBeDisabled();
+    expect(copy()).toBeDisabled();
   });
 
   it('選んだ物を 1 つ前・後ろへ動かし、同じ物を選んだままにする。端では押せない', async () => {
@@ -319,14 +332,7 @@ describe('SceneHierarchy', () => {
     expect(forward()).toBeEnabled();
   });
 
-  it('何も選んでいない・シーンの項目を選んでいる・1 個だけのときは、順番を変えられない', async () => {
-    const { unmount } = render(<Harness />);
-    expect(forward()).toBeDisabled();
-    expect(backward()).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: '機能' }));
-    expect(forward()).toBeDisabled();
-    expect(backward()).toBeDisabled();
-    unmount();
+  it('1 個だけのときは、順番を変えられない', () => {
     render(
       <Harness
         initial={{ ...editConfig, objects: [editConfig.objects[0] as never] }}
@@ -338,13 +344,17 @@ describe('SceneHierarchy', () => {
   });
 
   it('順番を変えると置く場所も変わるかを、並べ方に合わせて知らせる', () => {
-    const { unmount } = render(<Harness />);
-    expect(screen.getByText('並べ方に沿って、置く場所も変わります')).toBeInTheDocument();
-    expect(screen.queryByText('置いた場所は変わりません')).toBeNull();
+    const { unmount } = render(<Harness start={object(1)} />);
+    for (const button of [forward(), backward()]) {
+      expect(button.title).toBe(
+        `${button.getAttribute('aria-label')}（並べ方に沿って、置く場所も変わります）`,
+      );
+    }
     unmount();
-    render(<Harness initial={{ ...editConfig, layout: { type: 'manual' } }} />);
-    expect(screen.getByText('置いた場所は変わりません')).toBeInTheDocument();
-    expect(screen.queryByText('並べ方に沿って、置く場所も変わります')).toBeNull();
+    render(<Harness initial={{ ...editConfig, layout: { type: 'manual' } }} start={object(1)} />);
+    for (const button of [forward(), backward()]) {
+      expect(button.title).toBe(`${button.getAttribute('aria-label')}（置いた場所は変わりません）`);
+    }
   });
 
   it('行をドラッグして並べ替え、動かした物を選ぶ（落とす場所に線が出る）', () => {

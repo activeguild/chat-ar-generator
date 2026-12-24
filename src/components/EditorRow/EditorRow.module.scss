@@ -1,0 +1,98 @@
+@use "../../styles/variables" as *;
+
+.row {
+  display: flex;
+  // 細い一覧（幅 768px の画面でおよそ 145px）では、ボタンを 2 段目に送る
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 rem($spacing-xs);
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: rem($radius-control);
+  background-clip: padding-box;
+
+  &[data-drop="before"] {
+    border-top-color: $color-primary;
+  }
+
+  &[data-drop="after"] {
+    border-bottom-color: $color-primary;
+  }
+}
+
+.selected {
+  background-color: $color-tint;
+  color: $color-tint-text;
+  font-weight: $font-weight-bold;
+}
+
+.grip {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: $color-gray-600;
+  cursor: grab;
+}
+
+.item {
+  display: flex;
+  // 名前が読める幅（およそ 5 文字）を割るときは、右のボタンを 2 段目へ送る
+  flex: 1 1 rem(88px);
+  gap: rem($spacing-sm);
+  align-items: center;
+  min-width: 0;
+  min-height: rem($size-row-action);
+  padding: 0 rem($spacing-xs);
+  border: none;
+  border-radius: rem($radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mark {
+  flex-shrink: 0;
+  margin-left: rem($spacing-xs);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  margin-left: auto;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: rem(30px);
+  height: rem($size-icon-button);
+  padding: 0;
+  border: none;
+  border-radius: rem($radius-card);
+  background: none;
+  color: $color-tint-text;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+@media (hover: hover) {
+  .row:not(.selected):hover {
+    background-color: $color-gray-100;
+  }
+
+  .action:hover:not(:disabled) {
+    background: $color-white;
+  }
+}

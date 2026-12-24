@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { HEX_COLOR } from '../../lib/ar360/config';
 import styles from './EditFields.module.scss';
@@ -114,8 +115,14 @@ export function NumberField({
 export function ColorField({
   value,
   onChange,
+  action,
   ...field
-}: FieldProps & { value: string; onChange: (value: string) => void }) {
+}: FieldProps & {
+  value: string;
+  onChange: (value: string) => void;
+  /** 入力欄の右に並べるボタン（その色を消すなど） */
+  action?: ReactNode;
+}) {
   const valid = HEX_COLOR.test(value);
   return (
     <Field {...field}>
@@ -136,6 +143,7 @@ export function ColorField({
             aria-describedby={describedBy}
             onChange={(e) => onChange(e.target.value)}
           />
+          {action}
         </div>
       )}
     </Field>
@@ -155,20 +163,23 @@ export function SelectField<T extends string>({
   return (
     <Field {...field}>
       {(id, describedBy) => (
-        <select
-          id={id}
-          className={styles.select}
-          value={value}
-          aria-invalid={describedBy !== undefined}
-          aria-describedby={describedBy}
-          onChange={(e) => onChange(e.target.value as T)}
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        <div className={styles.selectBox}>
+          <select
+            id={id}
+            className={styles.select}
+            value={value}
+            aria-invalid={describedBy !== undefined}
+            aria-describedby={describedBy}
+            onChange={(e) => onChange(e.target.value as T)}
+          >
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className={styles.selectMark} size={18} aria-hidden="true" />
+        </div>
       )}
     </Field>
   );

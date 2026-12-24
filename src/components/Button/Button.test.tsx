@@ -29,6 +29,11 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: '下書き' }).className).toBe('button outline');
   });
 
+  it('淡い青のボタンにできる', () => {
+    render(<Button variant="soft">足す</Button>);
+    expect(screen.getByRole('button', { name: '足す' }).className).toBe('button soft');
+  });
+
   it('クリックで onClick が呼ばれ、disabled では呼ばれない', async () => {
     const onClick = vi.fn();
     const { rerender } = render(<Button onClick={onClick}>実行</Button>);

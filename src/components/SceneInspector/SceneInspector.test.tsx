@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import { SCENES } from '../../lib/ar360/scenes';
@@ -34,7 +35,7 @@ function Harness({
   const [selection, setSelection] = useState<SceneSelection | null>(start);
   latest = config;
   return (
-    <>
+    <OpenFolds>
       <SceneHierarchy
         config={config}
         selection={selection}
@@ -50,7 +51,7 @@ function Harness({
         onChange={setConfig}
         onUpload={onUpload}
       />
-    </>
+    </OpenFolds>
   );
 }
 
@@ -975,9 +976,10 @@ describe('SceneInspector', () => {
     });
     expect(within(features()).getByRole('button', { name: '色を足す' })).toBeDisabled();
     // 色の欄と「消す」は 1 色ずつ、間を空けるまとまりに入れる
-    expect(
-      within(features()).getByRole('button', { name: '色 2 を消す' }).parentElement,
-    ).toHaveClass('ambientColor');
+    // 消すボタンは、その色の入力欄と同じ行の右に置く（editor-look.md の R10）
+    expect(within(features()).getByRole('button', { name: '色 2 を消す' }).previousSibling).toBe(
+      within(features()).getByLabelText('色 2'),
+    );
     const third = within(features()).getByLabelText('色 3');
     await userEvent.clear(third);
     await userEvent.type(third, '#0000FF');

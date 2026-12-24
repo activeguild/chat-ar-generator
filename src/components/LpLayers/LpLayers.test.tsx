@@ -59,7 +59,9 @@ const withBlocks = (blocks: LpBlock[]): ArConfig => ({
 });
 const blockList = () =>
   within(
-    within(screen.getByRole('navigation', { name: '部品の一覧' })).getByRole('list'),
+    within(screen.getByRole('navigation', { name: '部品の一覧' })).getAllByRole(
+      'list',
+    )[1] as HTMLElement,
   ).getAllByRole('listitem');
 // jsdom には DragEvent が無く、fireEvent の clientY が捨てられるので、作ったイベントに足す
 const dragOver = (el: HTMLElement, clientY: number) => {
@@ -71,20 +73,18 @@ const names = () => blockList().map((li) => li.querySelector('button')?.textCont
 
 describe('LpLayers', () => {
   it('並べ替え・削除・複製はアイコンだけで、重ねると名前が出る。足すは文字も出す', () => {
-    render(<Harness />);
+    render(<Harness startSelected={0} />);
     const row = blockList()[0] as HTMLElement;
     expect(within(row).getAllByRole('button').slice(1).map(looks)).toEqual([
       ['1 番目を上へ', '1 番目を上へ', '', 'arrow-up'],
       ['1 番目を下へ', '1 番目を下へ', '', 'arrow-down'],
-      ['1 番目を削除', '1 番目を削除', '', 'trash'],
+      ['選んだ部品を複製', '選んだ部品を複製（Ctrl+D / ⌘D）', '', 'copy'],
+      ['1 番目を削除', '1 番目を削除（Delete）', '', 'trash'],
     ]);
+    // 選んでいない行には、名前のほかにボタンが無い
+    expect(within(blockList()[1] as HTMLElement).getAllByRole('button')).toHaveLength(1);
+    expect(iconOf(screen.getByRole('button', { name: 'ページ全体' }))).toBe('panels-top-left');
     expect(within(row).getByTitle('ドラッグして並べ替え')).toHaveTextContent('');
-    expect(looks(screen.getByRole('button', { name: '選んだ部品を複製' }))).toEqual([
-      '選んだ部品を複製',
-      '選んだ部品を複製（Ctrl+D / ⌘D）',
-      '',
-      'copy',
-    ]);
     const add = screen.getByRole('button', { name: '部品を足す' });
     expect(add).toHaveTextContent('部品を足す');
     expect(iconOf(add)).toBe('plus');
@@ -132,9 +132,12 @@ describe('LpLayers', () => {
 
   it('並べ替え（端は押せない）と削除（開始ボタンは消せない）。選択は動いた先・消した場所を追う', async () => {
     render(<Harness />);
-    expect(screen.getByRole('button', { name: '1 番目を上へ' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /番目を/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '開始ボタン: 始める' }));
     expect(screen.getByRole('button', { name: '3 番目を下へ' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '3 番目を削除' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+    expect(screen.getByRole('button', { name: '1 番目を上へ' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '1 番目を削除' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: '1 番目を下へ' }));
     expect(names()).toEqual(['文: 本文', '見出し: 夜の森', '開始ボタン: 始める']);
@@ -142,9 +145,11 @@ describe('LpLayers', () => {
     await userEvent.click(screen.getByRole('button', { name: '2 番目を上へ' }));
     expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '開始ボタン: 始める']);
     expect(screen.getByRole('group', { name: '1 番目: 見出し' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '文: 本文' }));
     await userEvent.click(screen.getByRole('button', { name: '2 番目を削除' }));
     expect(names()).toEqual(['見出し: 夜の森', '開始ボタン: 始める']);
     expect(screen.getByRole('group', { name: '2 番目: 開始ボタン' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
     await userEvent.click(screen.getByRole('button', { name: '1 番目を削除' }));
     expect(names()).toEqual(['開始ボタン: 始める']);
     expect(screen.getByRole('group', { name: '1 番目: 開始ボタン' })).toBeInTheDocument();
@@ -163,7 +168,7 @@ describe('LpLayers', () => {
   });
 
   it('最後の 1 つは消せない（開始ボタンでなくても）。開始ボタンが無ければ理由を出す', () => {
-    render(<Harness initial={withBlocks([{ type: 'howTo' }])} />);
+    render(<Harness initial={withBlocks([{ type: 'howTo' }])} startSelected={0} />);
     expect(screen.getByRole('button', { name: '1 番目を削除' })).toBeDisabled();
     expect(
       screen.getByText('開始ボタン（type "button"）はちょうど 1 つ置いてください'),
@@ -453,6 +458,7 @@ describe('LpLayers', () => {
           { type: 'button', text: '始める' },
           { type: 'text', text: '本文' },
         ])}
+        startSelected={2}
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: '3 番目を削除' }));
@@ -462,7 +468,7 @@ describe('LpLayers', () => {
   });
 
   it('3 つのうち最初を消したら、新しい最初の部品を選ぶ', async () => {
-    render(<Harness />);
+    render(<Harness startSelected={0} />);
     await userEvent.click(screen.getByRole('button', { name: '1 番目を削除' }));
     expect(names()).toEqual(['文: 本文', '開始ボタン: 始める']);
     expect(latestSelected).toBe(0);
@@ -481,18 +487,18 @@ describe('LpLayers', () => {
     expect(within(nav).queryByText('1 文字以上にしてください')).toBeNull();
   });
 
-  it('選んだ部品をすぐ下に複製して選ぶ。開始ボタン・ページ全体・12 個のときは押せない', async () => {
+  it('選んだ部品をすぐ下に複製して選ぶ。開始ボタン・12 個のときは押せず、ページ全体では出ない', async () => {
     render(<Harness />);
-    const copy = screen.getByRole('button', { name: '選んだ部品を複製' });
-    expect(copy).toBeDisabled();
+    const copy = () => screen.getByRole('button', { name: '選んだ部品を複製' });
+    expect(screen.queryByRole('button', { name: '選んだ部品を複製' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '開始ボタン: 始める' }));
-    expect(copy).toBeDisabled();
+    expect(copy()).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
-    await userEvent.click(copy);
+    await userEvent.click(copy());
     expect(names()).toEqual(['見出し: 夜の森', '見出し: 夜の森', '文: 本文', '開始ボタン: 始める']);
     expect(latestSelected).toBe(1);
-    for (let i = 0; i < 8; i += 1) await userEvent.click(copy);
+    for (let i = 0; i < 8; i += 1) await userEvent.click(copy());
     expect(latest.lp.blocks).toHaveLength(12);
-    expect(copy).toBeDisabled();
+    expect(copy()).toBeDisabled();
   });
 });

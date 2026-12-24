@@ -83,7 +83,7 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
             if (file !== undefined) void upload(file);
           }}
         />
-        <Button variant="secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>
+        <Button variant="soft" disabled={uploading} onClick={() => fileRef.current?.click()}>
           <Upload size={16} aria-hidden="true" />
           {uploading ? 'アップロード中…' : '新しくアップロード'}
         </Button>
