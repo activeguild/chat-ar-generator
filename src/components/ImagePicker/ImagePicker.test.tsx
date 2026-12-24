@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { ImagePicker } from './ImagePicker';
 
 const uploads = [
@@ -72,6 +73,7 @@ describe('ImagePicker', () => {
       />,
     );
     const button = screen.getByRole('button', { name: '新しくアップロード' });
+    expect(iconOf(button)).toBe('upload');
     const input = screen.getByLabelText('ロゴをアップロード') as HTMLInputElement;
     expect(input).toHaveAttribute('type', 'file');
     expect(input).toHaveAttribute('accept', 'image/jpeg,image/png');

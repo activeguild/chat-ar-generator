@@ -1,5 +1,6 @@
-// 押した物を手に取って見る（docs/specs/ar360-pick-up.md）。物をカメラの前に引き寄せ、なぞった向きに回す。
-// 物は場面の中の置き場所（holder）に付いたまま、中の body の位置・大きさ・向きだけを変える。
+// 押した物を手に取って見る（360 度は docs/specs/ar360-pick-up.md、画像トラッキングは part-pick-up.md）。
+// 物をカメラの前に引き寄せ、なぞった向きに回す。
+// 360 度（createHand）では、物は場面の中の置き場所（holder）に付いたまま、中の body の位置・大きさ・向きだけを変える。
 // 戻す場所を覚えなくても、周りを回る物は、いま回っているはずの場所へ戻る
 
 export const PICK_SECONDS = 0.45;
@@ -13,6 +14,13 @@ const TURN_PER_PX = Math.PI / 360;
 const smooth = (k) => k * k * (3 - 2 * k);
 /** 何周もした角度を、同じ向きの -π〜π に直す（戻すときに巻き戻って見えないように） */
 const fold = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+// 画像トラッキングで手に取った写真が収まる、画面の幅・高さに対する割合（docs/specs/part-pick-up.md の決定 4）
+const PHOTO_SIZE = { width: 0.85, height: 0.6 };
+/** 左右に回した写真の手前の端が占めてよい、画面の高さに対する割合。横長の画面では、端が目に迫って上下が切れやすい */
+const PHOTO_EDGE = 0.9;
+/** 手に取った・戻した直後の、続けて押した 2 回目を受けない長さ（ミリ秒） */
+const DOUBLE_TAP_MS = 600;
 
 /** 手に取っている間の案内 */
 export function handGuide(label) {
@@ -150,5 +158,209 @@ export function createHand(T, { camera, fov, instant }) {
         else pose(o);
       }
     },
+  };
+}
+
+/**
+ * 何も無い所を押したときに、まわりを探す点（押した所からのずれ。px。近い順）。16 px まで届く。
+ * 輪を 1 つだけにすると、画面で小さく見える物を輪が飛び越える
+ */
+export const TOUCH_AROUND = [
+  [5, 6],
+  [10, 10],
+  [16, 20],
+].flatMap(([radius, count]) =>
+  Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2;
+    return [radius * Math.cos(angle), radius * Math.sin(angle)];
+  }),
+);
+
+/** 部品の中身の写し。重ねた板の描く順や登場の透明度に左右されないよう、材質も写して元に戻す */
+function copyOf(mesh) {
+  const copy = mesh.clone();
+  // 重ねた板の、奥行きだけを書く板（image-tracking.js の seal）は写さない
+  const depthOnly = copy.children.filter((o) => o.material?.colorWrite === false);
+  copy.remove(...depthOnly);
+  copy.traverse((o) => {
+    if (!o.isMesh) return;
+    o.renderOrder = 0;
+    o.material = o.material.clone();
+    o.material.opacity = o.material.userData.baseOpacity ?? 1;
+    o.material.depthWrite = true;
+  });
+  return copy;
+}
+
+/**
+ * 画像トラッキングの部品を手に取る。かざす画像を見失っても見ていられるよう、部品の写しを、カメラを原点にした
+ * 別の場面（いつも手前に描く）へ出し、手に取っている間は元の部品を隠す。
+ * camera・anchor は image-tracking.js のもの、dock は案内を出す領域（画面の下の .hud）。
+ * instant なら動かさずにすぐ切り替える
+ */
+export function createPartHand(T, { camera, anchor, dock, instant }) {
+  const scene = new T.Scene();
+  scene.add(new T.HemisphereLight(0xfff6e6, 0x2a3a5a, 2.2));
+  const sun = new T.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(1, 3, 2);
+  scene.add(sun);
+  const view = new T.PerspectiveCamera();
+  const hint = Object.assign(document.createElement('p'), {
+    className: 'note hand-hint',
+    textContent: handGuide(''),
+    hidden: true,
+  });
+  dock.prepend(hint);
+
+  // 手に取っている部品か、戻っている途中の部品。無ければ null
+  let held = null;
+  let holding = false;
+  let changedAt = Number.NEGATIVE_INFINITY;
+  const UP = new T.Vector3(0, 1, 0);
+  const RIGHT = new T.Vector3(1, 0, 0);
+  const drag = new T.Quaternion();
+  const offset = new T.Vector3();
+  const matrix = new T.Matrix4();
+
+  function finish() {
+    scene.remove(held.copy);
+    held.copy.traverse((o) => o.material?.dispose());
+    held.part.place.body.visible = true;
+    held = null;
+  }
+
+  /** 画像の上での、カメラから見た姿（center は形の中心）を from に入れる。見えていないときは前の値を残す */
+  function readPlace() {
+    const { part, from, outline } = held;
+    if (!anchor.visible || !part.settled) return false;
+    camera.updateMatrixWorld();
+    const mesh = part.place.meshes[0];
+    mesh.updateWorldMatrix(true, false);
+    matrix.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+    matrix.decompose(from.center, from.turn, offset);
+    from.scale = offset.x;
+    from.center.add(
+      offset.copy(outline.center).multiplyScalar(from.scale).applyQuaternion(from.turn),
+    );
+    return true;
+  }
+
+  /** 手元での大きさと位置。画面の縦横比や画角が変わったら決め直す */
+  function readHand() {
+    const e = camera.projectionMatrix.elements;
+    const key = [e[0], e[5], e[8], e[9]].map((n) => n.toFixed(2)).join();
+    if (held.key === key) return;
+    held.key = key;
+    const width = (2 * HOLD_DISTANCE) / e[0];
+    const height = (2 * HOLD_DISTANCE) / e[5];
+    const { outline, to, part } = held;
+    // エンジンの求めるカメラは、画面の中央を少し外れた所を向くことがある
+    to.center.set((HOLD_DISTANCE * e[8]) / e[0], (HOLD_DISTANCE * e[9]) / e[5], -HOLD_DISTANCE);
+    if (part.spec.type === 'image') {
+      const photo = part.place.meshes[0].geometry.parameters;
+      // 真横まで回すと、手前の端は目から HOLD_DISTANCE − 幅の半分 の所に来る。そこでの画面の高さに収める
+      const edge = PHOTO_EDGE * height;
+      to.scale = Math.min(
+        (PHOTO_SIZE.width * width) / photo.width,
+        (PHOTO_SIZE.height * height) / photo.height,
+        (2 * edge * HOLD_DISTANCE) / (2 * HOLD_DISTANCE * photo.height + edge * photo.width),
+      );
+    } else {
+      to.scale = fitScale(T, outline, new T.Quaternion(), HOLD_SIZE * Math.min(width, height));
+    }
+  }
+
+  function pose() {
+    const { copy, from, to, turn, outline } = held;
+    readHand();
+    const e = smooth(held.k);
+    const scale = from.scale + (to.scale - from.scale) * e;
+    copy.scale.setScalar(scale);
+    copy.quaternion.copy(from.turn).slerp(turn, e);
+    offset.copy(outline.center).multiplyScalar(scale).applyQuaternion(copy.quaternion);
+    copy.position.copy(from.center).lerp(to.center, e).sub(offset);
+  }
+
+  function show(isHeld) {
+    holding = isHeld;
+    changedAt = performance.now();
+    hint.hidden = !isHeld;
+    document.body.classList.toggle('hand-held', isHeld);
+  }
+
+  function putBack() {
+    if (holding) show(false);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.repeat && !e.defaultPrevented) putBack();
+  });
+
+  return {
+    /** 手に取っているか */
+    isHolding: () => holding,
+    /** 手に取れる部品か（説明のある物は、押すと説明が出る） */
+    canTake: ({ spec, settled, place }) =>
+      (spec.type === 'shape' || spec.type === 'image') &&
+      !spec.info &&
+      settled &&
+      place.meshes.length > 0,
+    take(part) {
+      // 前の物が戻っている途中なら、すぐ元に戻す
+      if (held) finish();
+      const copy = copyOf(part.place.meshes[0]);
+      held = {
+        part,
+        copy,
+        k: 0,
+        key: '',
+        outline: outlineOf(T, copy),
+        turn: new T.Quaternion(),
+        from: { center: new T.Vector3(), turn: new T.Quaternion(), scale: 1 },
+        to: { center: new T.Vector3(), scale: 1 },
+      };
+      readPlace();
+      pose();
+      part.place.body.visible = false;
+      scene.add(copy);
+      show(true);
+    },
+    putBack,
+    /** 画面を押したときに、ほかの何より先に呼ぶ。この押しを使った（ほかの動きをしない）なら true */
+    press() {
+      if (performance.now() - changedAt < DOUBLE_TAP_MS) return true;
+      if (!holding) return false;
+      putBack();
+      return true;
+    },
+    /** 指が動いた分（px）だけ、なぞった向きに回す */
+    turn(dx, dy) {
+      if (!holding) return;
+      held.turn
+        .premultiply(drag.setFromAxisAngle(UP, dx * TURN_PER_PX))
+        .premultiply(drag.setFromAxisAngle(RIGHT, dy * TURN_PER_PX));
+    },
+    /** 毎フレーム、部品と画像の置き場所を動かした後に呼ぶ */
+    update(dt) {
+      if (!held) return;
+      const step = instant ? 1 : dt / PICK_SECONDS;
+      held.k = Math.min(1, Math.max(0, held.k + (holding ? step : -step)));
+      const inPlace = readPlace();
+      // 戻る先が見えていなければ、途中を見せずに消す
+      if (!holding && (held.k === 0 || !inPlace)) finish();
+      else pose();
+    },
+    /** 場面を描いた後に呼び、手に取った物を手前に重ねる */
+    render(renderer) {
+      if (!held) return;
+      view.projectionMatrix.copy(camera.projectionMatrix);
+      view.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, view);
+      renderer.autoClear = true;
+    },
+    /** 手元の場面（テストと、描く順の確認に使う） */
+    scene,
   };
 }

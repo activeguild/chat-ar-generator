@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { iconOf } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import type { Ar360Config } from '../../lib/ar360/config';
@@ -89,6 +90,7 @@ describe('EditorOverlay', () => {
     await userEvent.type(text, '星の森');
     expect(shown().lp.blocks[0].text).toBe('星の森');
     const confirm = screen.getByRole('button', { name: '確定' });
+    expect(iconOf(confirm)).toBe('check');
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);
     expect(props.onConfirm).toHaveBeenCalledWith({
@@ -645,8 +647,13 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
   it('閉じるの左に並び、開いた直後はどちらも押せない。1 回分ずつ戻る・進む', async () => {
     stubMatchMedia(true);
     const { props } = setup();
-    const names = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(names.slice(0, 4)).toEqual(['元に戻す', 'やり直す', '閉じる', '確定']);
+    const names = screen.getAllByRole('button').map((b) => b.title || b.textContent);
+    expect(names.slice(0, 4)).toEqual([
+      '元に戻す（Ctrl+Z / ⌘Z）',
+      'やり直す（Ctrl+Shift+Z / ⌘⇧Z）',
+      '閉じる',
+      '確定',
+    ]);
     expect(undo()).toBeDisabled();
     expect(redo()).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
@@ -1695,8 +1702,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       setup();
       pick(0);
       expect(title('選んだ部品を複製')).toBe('選んだ部品を複製（Ctrl+D / ⌘D）');
-      expect(title('1 番目を削除')).toBe('選んだ部品を削除（Delete）');
-      expect(title('2 番目を削除')).toBe('部品を削除');
+      expect(title('1 番目を削除')).toBe('1 番目を削除（Delete）');
+      expect(title('2 番目を削除')).toBe('2 番目を削除');
     });
   });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { Check, Redo2, Undo2, X } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -26,6 +27,7 @@ import {
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
+import { IconButton } from '../IconButton/IconButton';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
 import { LpInspector } from '../LpInspector/LpInspector';
 import { LpLayers } from '../LpLayers/LpLayers';
@@ -329,32 +331,29 @@ export function EditorOverlay({
                   直す所を開く（{problems.length}）
                 </Button>
               )}
-              <Button
-                variant="secondary"
+              <IconButton
+                icon={Undo2}
+                label="元に戻す"
                 title="元に戻す（Ctrl+Z / ⌘Z）"
                 disabled={!editable || !canUndo(history)}
                 onClick={() => step('undo')}
-              >
-                元に戻す
-              </Button>
-              <Button
-                variant="secondary"
+              />
+              <IconButton
+                icon={Redo2}
+                label="やり直す"
                 title="やり直す（Ctrl+Shift+Z / ⌘⇧Z）"
                 disabled={!editable || !canRedo(history)}
                 onClick={() => step('redo')}
-              >
-                やり直す
-              </Button>
+              />
             </>
           )}
-          <Button variant="secondary" disabled={uploading} onClick={close}>
-            閉じる
-          </Button>
+          <IconButton icon={X} label="閉じる" disabled={uploading} onClick={close} />
           {wide && (
             <Button
               disabled={uploading || !changed || errors.length > 0}
               onClick={() => onConfirm(draft)}
             >
+              <Check size={16} aria-hidden="true" />
               確定
             </Button>
           )}

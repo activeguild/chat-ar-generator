@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf, looks } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import type { UploadedImage, UploadedMedia } from '../../lib/projects/types';
@@ -46,6 +47,17 @@ function Harness({
 const selected = () => JSON.parse(screen.getByLabelText('選択').textContent ?? 'null');
 
 describe('PartsHierarchy', () => {
+  it('複製・削除はアイコンだけで、重ねると名前が出る。足すは部品の名前も出す', () => {
+    render(<Harness />);
+    expect(screen.getAllByRole('button').slice(0, 2).map(looks)).toEqual([
+      ['選んだ部品を複製', '選んだ部品を複製（Ctrl+D / ⌘D）', '', 'copy'],
+      ['選んだ部品を削除', '選んだ部品を削除（Delete）', '', 'trash'],
+    ]);
+    const add = screen.getByRole('button', { name: '動画を足す' });
+    expect(add).toHaveTextContent('動画');
+    expect(iconOf(add)).toBe('plus');
+  });
+
   it('部品の一覧と、配色・機能・体験中の UI・かざす画像を出し、押すと選ぶ', async () => {
     render(<Harness />);
     const items = screen.getAllByRole('button', { pressed: false });

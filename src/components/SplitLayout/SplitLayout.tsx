@@ -1,5 +1,6 @@
 'use client';
 
+import { MessageCircle, PanelLeftClose } from 'lucide-react';
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -19,7 +20,7 @@ import {
   MIN_PREVIEW_WIDTH,
   saveChatLayout,
 } from '../../lib/ui/chatLayout';
-import { Button } from '../Button/Button';
+import { IconButton } from '../IconButton/IconButton';
 import styles from './SplitLayout.module.scss';
 
 type Props = {
@@ -153,28 +154,19 @@ export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
             title="チャットを開く"
             onClick={() => setCollapsed(false)}
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
-              <path
-                d="M4 5h16v11H9l-5 4z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <MessageCircle size={24} aria-hidden="true" />
           </button>
         </div>
       )}
       <div ref={chatRef} className={styles.chatPane} data-pane="chat" hidden={layout.collapsed}>
         {chat(
-          <Button
+          <IconButton
             ref={collapseRef}
-            variant="secondary"
+            icon={PanelLeftClose}
+            label="チャットをたたむ"
             className={styles.collapse}
             onClick={() => setCollapsed(true)}
-          >
-            チャットをたたむ
-          </Button>,
+          />,
         )}
       </div>
       {!layout.collapsed && (

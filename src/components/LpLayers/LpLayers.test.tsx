@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { iconOf, looks } from '../../../test/iconOf';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
@@ -69,6 +70,26 @@ const dragOver = (el: HTMLElement, clientY: number) => {
 const names = () => blockList().map((li) => li.querySelector('button')?.textContent);
 
 describe('LpLayers', () => {
+  it('並べ替え・削除・複製はアイコンだけで、重ねると名前が出る。足すは文字も出す', () => {
+    render(<Harness />);
+    const row = blockList()[0] as HTMLElement;
+    expect(within(row).getAllByRole('button').slice(1).map(looks)).toEqual([
+      ['1 番目を上へ', '1 番目を上へ', '', 'arrow-up'],
+      ['1 番目を下へ', '1 番目を下へ', '', 'arrow-down'],
+      ['1 番目を削除', '1 番目を削除', '', 'trash'],
+    ]);
+    expect(within(row).getByTitle('ドラッグして並べ替え')).toHaveTextContent('');
+    expect(looks(screen.getByRole('button', { name: '選んだ部品を複製' }))).toEqual([
+      '選んだ部品を複製',
+      '選んだ部品を複製（Ctrl+D / ⌘D）',
+      '',
+      'copy',
+    ]);
+    const add = screen.getByRole('button', { name: '部品を足す' });
+    expect(add).toHaveTextContent('部品を足す');
+    expect(iconOf(add)).toBe('plus');
+  });
+
   it('部品の一覧（文言があれば先頭を添える）と名前', () => {
     render(
       <Harness

@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowLeft, ArrowUp, ImagePlus } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -36,6 +37,7 @@ import { posterStyle } from '../../lib/publish/printPoster';
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
+import { IconButton } from '../IconButton/IconButton';
 import { Mascot } from '../Mascot/Mascot';
 import { NextRequests } from '../NextRequests/NextRequests';
 import { PastedImage } from '../PastedImage/PastedImage';
@@ -634,8 +636,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           chat={(collapseButton) => (
             <section className={styles.chat} aria-label="チャット">
               <header className={styles.header}>
-                <Link className={styles.back} href="/">
-                  ← 一覧
+                <Link className={styles.back} href="/" aria-label="一覧へ戻る" title="一覧へ戻る">
+                  <ArrowLeft size={20} aria-hidden="true" />
                 </Link>
                 <h1 className={styles.title}>{project.title ?? '無題'}</h1>
                 {collapseButton}
@@ -741,16 +743,19 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                     aria-label="添付する画像"
                     onChange={(event) => onFile(event.target)}
                   />
-                  <Button
-                    variant="secondary"
+                  <IconButton
+                    icon={ImagePlus}
+                    label="画像を添付"
                     disabled={locked}
                     onClick={() => fileRef.current?.click()}
-                  >
-                    画像を添付
-                  </Button>
-                  <Button type="submit" disabled={locked || draft.trim().length === 0}>
-                    送信
-                  </Button>
+                  />
+                  <IconButton
+                    icon={ArrowUp}
+                    label="送信"
+                    variant="primary"
+                    type="submit"
+                    disabled={locked || draft.trim().length === 0}
+                  />
                 </div>
               </form>
             </section>

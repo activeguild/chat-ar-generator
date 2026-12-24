@@ -1,3 +1,4 @@
+import { Copy, Plus, Trash2 } from 'lucide-react';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import { PART_TYPES } from '../../lib/imageTracking/config';
 import {
@@ -67,7 +68,7 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
           disabled={selectedPart === null || !canDuplicatePart(config, selectedPart)}
           onClick={() => duplicate(selectedPart as number)}
         >
-          ⧉
+          <Copy size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -77,7 +78,7 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
           disabled={selectedPart === null || parts.length <= 1}
           onClick={() => remove(selectedPart as number)}
         >
-          −
+          <Trash2 size={16} aria-hidden="true" />
         </button>
       </div>
       <ul className={styles.list}>
@@ -107,7 +108,8 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
             disabled={!canAddPart(config, type, { uploads, media })}
             onClick={() => add(type)}
           >
-            ＋ {PART_NAMES[type]}
+            <Plus size={16} aria-hidden="true" />
+            {PART_NAMES[type]}
           </button>
         ))}
       </div>

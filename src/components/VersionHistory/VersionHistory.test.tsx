@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { VersionHistory } from './VersionHistory';
 
 const versions = [
@@ -28,6 +29,11 @@ const setup = (props: Partial<Parameters<typeof VersionHistory>[0]> = {}) => {
 };
 
 describe('VersionHistory', () => {
+  it('見出しの文字の前にアイコンを添える', () => {
+    setup();
+    expect(iconOf(screen.getByText('前の内容に戻す'))).toBe('rotate-ccw-clock');
+  });
+
   it('閉じた欄に、受け取った順で番号・日時・きっかけの発言を並べ、いまの版にはボタンを出さない', async () => {
     setup();
     expect(screen.getByText('前の内容に戻す').closest('details')).not.toHaveAttribute('open');

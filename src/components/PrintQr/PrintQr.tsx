@@ -1,3 +1,4 @@
+import { Printer } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import type { PosterStyle } from '../../lib/publish/printPoster';
 import { createPrintQr, type PrintQrImages, parsePublicUrl } from '../../lib/publish/printQr';
@@ -50,7 +51,10 @@ export function PrintQr({ projectId, poster }: Props) {
 
   return (
     <details className={styles.box}>
-      <summary className={styles.summary}>印刷用の QR コードを作る</summary>
+      <summary className={styles.summary}>
+        <Printer className={styles.summaryIcon} size={18} aria-hidden="true" />
+        印刷用の QR コードを作る
+      </summary>
       <form className={styles.form} noValidate onSubmit={(event) => void create(event)}>
         <p className={styles.note}>
           ZIP の中身を置いた先の URL を入れてください。ポスターやチラシに載せる QR コードを作ります

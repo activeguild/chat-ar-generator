@@ -14,6 +14,7 @@ import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
+import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import {
   addAccents,
   balloonGeometry,
@@ -76,6 +77,8 @@ const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
 /** 説明の印のまわりで、押したことにする幅（px） */
 const INFO_TOUCH_MARGIN = 22;
+/** 押した所から、この幅を超えて動いたらドラッグとみなす（タッチの揺れはよく 8〜10 px ほどある。px） */
+const DRAG_PX = 10;
 /** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
 const MAX_ELAPSED = 0.5;
 const MAX_STEP = 0.05;
@@ -243,15 +246,22 @@ export function startImageTracking(THREE, config) {
     $('snd').textContent = soundOn ? '音あり' : '音なし';
   });
 
-  // ---------- 押すと出る説明 ----------
+  // ---------- 手に取って見る・押すと出る説明 ----------
+  const dock = document.querySelector('.hud-bottom');
+  // 編集画面では、押すのは部品を選ぶため
+  const hand =
+    config.features.pickUp && !partsEditor
+      ? createPartHand(THREE, { camera, anchor, dock, instant: reduceMotion })
+      : null;
   const infos = createPartInfo(THREE, {
     camera,
     anchor,
-    dock: document.querySelector('.hud-bottom'),
+    dock,
     viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
     reduceMotion,
     // 編集画面では、押すのは部品を選ぶため
     showHint: !partsEditor,
+    isShown: () => anchor.visible && !hand?.isHolding(),
   });
 
   // ---------- 部品 ----------
@@ -1277,10 +1287,16 @@ void main() {
     updateFireworks(dt);
     updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());
+    hand?.update(dt);
     infos.update(clock);
     anchor.getWorldScale(worldScale);
     for (const { material, base, scale } of pointMaterials)
       material.size = base * scale * worldScale.x;
+  }
+
+  function draw() {
+    renderer.render(scene, camera);
+    hand?.render(renderer);
   }
 
   // ---------- タップ（リンク） ----------
@@ -1300,6 +1316,44 @@ void main() {
   const pointer = new THREE.Vector2();
   // プレビューで回り込むドラッグを離したときにも click が来る。ドラッグだったらリンクを開かない
   let dragged = false;
+
+  if (hand) {
+    // 手に取っている間のなぞり。始めに触れた 1 本の指だけで回す
+    let finger = null;
+    const gl = $('gl');
+    gl.addEventListener('pointerdown', (e) => {
+      if (finger || !hand.isHolding()) return;
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY] };
+      dragged = false;
+      gl.setPointerCapture(e.pointerId);
+    });
+    gl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== finger?.id) return;
+      hand.turn(e.clientX - finger.x, e.clientY - finger.y);
+      finger.x = e.clientX;
+      finger.y = e.clientY;
+      if (Math.hypot(e.clientX - finger.from[0], e.clientY - finger.from[1]) > DRAG_PX) {
+        dragged = true;
+      }
+    });
+    const release = (e) => {
+      if (e.pointerId === finger?.id) finger = null;
+    };
+    gl.addEventListener('pointerup', release);
+    gl.addEventListener('pointercancel', release);
+  }
+
+  /** 押した所（hits）にある、手に取れる部品。around（まわりの少し離れた所に当てる関数）は、何も無い所を押したときだけ渡す */
+  function takeableAt(hits, around) {
+    const takeable = (found) => {
+      const part = infos.frontPart(found, parts);
+      return part && hand.canTake(part) ? part : null;
+    };
+    let part = takeable(hits);
+    for (const [dx, dy] of around ? TOUCH_AROUND : []) part ??= takeable(around(dx, dy));
+    return part;
+  }
+
   $('gl').addEventListener('click', (e) => {
     if (dragged) {
       dragged = false;
@@ -1307,6 +1361,7 @@ void main() {
     }
     // 編集画面では、押すのは部品を選ぶため（リンクを開かない）
     if (partsEditor) return;
+    if (hand?.press()) return;
     // 見失っている間は、開いたままの説明を閉じるだけ
     if (!anchor.visible) {
       infos.close();
@@ -1317,26 +1372,34 @@ void main() {
     const r = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
-    pointer.set((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
     // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
-    const hitsOf = (objects) =>
-      raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
-    const pressed = parts.some((part) => part.spec.info)
+    const hitsAt = (px, py, objects = parts.map((part) => part.place.holder)) => {
+      pointer.set((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      return raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
+    };
+    const looksAtAll = hand !== null || parts.some((part) => part.spec.info);
+    const hits = looksAtAll ? hitsAt(x, y) : hitsAt(x, y, clickable);
+    const pressed = looksAtAll
       ? infos.pressed({
-          hits: hitsOf(parts.map((part) => part.place.holder)),
+          hits,
           parts,
           x,
           y,
           margin: INFO_TOUCH_MARGIN,
           isButton: buttonAt,
         })
-      : { part: null, button: hitsOf(clickable)[0], plain: false };
+      : { part: null, button: hits[0], plain: false };
     // 説明を開いている間に別の物を押したら、閉じるだけにする（その後ろのボタンは押さない）
     if (pressed.plain && infos.close()) return;
     const button = pressed.button && buttonAt(pressed.button);
-    // ボタン・説明のある物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
+    // 手前がボタン・説明のある物でなければ、手に取る。後ろのボタンより手前の物を優先する（part-pick-up.md の R6）
+    const reaches = hand !== null && !pressed.part && !infos.isOpen();
+    const around = pressed.plain ? null : (dx, dy) => hitsAt(x + dx, y + dy);
+    const taken = reaches && (pressed.plain || !pressed.button) ? takeableAt(hits, around) : null;
+    // ボタン・説明のある物・手に取る物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
     if (pressed.part) infos.open(pressed.part);
+    else if (taken) hand.take(taken);
     else if (button?.action) button.action();
     else if (button) window.open(button.url, '_blank', 'noopener');
     else if (!infos.close()) burst();
@@ -1467,6 +1530,8 @@ void main() {
     }
     gl.addEventListener('pointerdown', (e) => {
       if (partsHost?.pointerdown(e)) return;
+      // 手に取った物を回している間は、回り込まない
+      if (hand?.isHolding()) return;
       drag = { x: e.clientX, y: e.clientY };
       downAt = { x: e.clientX, y: e.clientY };
       moved = 0;
@@ -1483,10 +1548,11 @@ void main() {
       place();
     });
     gl.addEventListener('pointerup', () => {
-      if (drag) tellOrbit();
+      if (!drag) return;
+      tellOrbit();
       drag = null;
-      // 指の小さな揺れはタップとして扱う（タッチの揺れはよく 8〜10 px ほどある）
-      dragged = moved > 10;
+      // 指の小さな揺れはタップとして扱う
+      dragged = moved > DRAG_PX;
     });
     gl.addEventListener(
       'wheel',
@@ -1503,7 +1569,7 @@ void main() {
       animate(Math.min(MAX_ELAPSED, (now - last) / 1000));
       last = now;
       partsHost?.update();
-      renderer.render(scene, camera);
+      draw();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -1684,7 +1750,7 @@ void main() {
             const now = performance.now();
             animate(Math.min(MAX_ELAPSED, (now - lastRender) / 1000));
             lastRender = now;
-            renderer.render(scene, camera);
+            draw();
           },
           listeners: [
             {

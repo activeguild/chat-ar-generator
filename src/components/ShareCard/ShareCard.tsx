@@ -1,3 +1,4 @@
+import { Download, Share2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { downloadZip } from '../../lib/api/projects';
 import type { ArLook } from '../../lib/publish/printPoster';
@@ -47,7 +48,10 @@ export function ShareCard({ projectId, version, style }: Props) {
 
   return (
     <details className={styles.box}>
-      <summary className={styles.summary}>リンクを送ったときのカードを付ける</summary>
+      <summary className={styles.summary}>
+        <Share2 className={styles.summaryIcon} size={18} aria-hidden="true" />
+        リンクを送ったときのカードを付ける
+      </summary>
       <form className={styles.form} noValidate onSubmit={create}>
         <p className={styles.note}>
           LINE や SNS でリンクを送ったときに、タイトルと画像のカードが出るようにします。ZIP
@@ -108,6 +112,7 @@ export function ShareCard({ projectId, version, style }: Props) {
               )
             }
           >
+            <Download size={16} aria-hidden="true" />
             {downloading ? 'ダウンロードしています…' : 'カードを付けて ZIP でダウンロード'}
           </button>
           {downloadError !== null && (

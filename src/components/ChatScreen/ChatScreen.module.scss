@@ -10,12 +10,17 @@
 .header {
   display: flex;
   gap: rem($spacing-md);
-  align-items: baseline;
+  align-items: center;
 }
 
 .back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  white-space: nowrap;
+  width: rem($size-icon-button);
+  height: rem($size-icon-button);
+  color: $color-black;
 }
 
 .title {

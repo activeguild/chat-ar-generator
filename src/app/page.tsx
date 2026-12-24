@@ -1,13 +1,16 @@
+import { Logo } from '../components/Logo/Logo';
 import { ProjectList } from '../components/ProjectList/ProjectList';
 import styles from './page.module.scss';
 
 export default function Home() {
   return (
     <main className={styles.page}>
-      <section className={styles.card}>
-        <h1 className={styles.title}>チャットで AR を作る</h1>
+      <div className={styles.content}>
+        <h1 className={styles.title}>
+          <Logo />
+        </h1>
         <ProjectList />
-      </section>
+      </div>
     </main>
   );
 }

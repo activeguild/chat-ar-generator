@@ -7,6 +7,12 @@
   background: $color-white;
 }
 
+.summaryIcon {
+  margin: 0 rem($spacing-xs);
+  color: $color-primary;
+  vertical-align: text-bottom;
+}
+
 .summary {
   font-weight: $font-weight-bold;
   cursor: pointer;
@@ -69,6 +75,9 @@
 }
 
 .download {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-primary;
   border-radius: rem($radius-card);
