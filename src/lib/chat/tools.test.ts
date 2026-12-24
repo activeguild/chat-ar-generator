@@ -93,6 +93,32 @@ describe('TOOLS', () => {
     });
   });
 
+  it('360 度の進め方と物の説明に、くじの付け方・やめ方・書く内容の決まりを含む（ar360-tap-lot.md の R6）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain('info に others（{ heading, text } を 1〜9 個）を書くと');
+    expect(section).toContain('景品・割引の当たりは、ユーザーが話したものだけを書く');
+    expect(section).toContain('何度でも引け、当たりの数や確率は決められない');
+    expect(section).toContain('others に null を書く');
+    const tool = TOOLS.find((t) => t.name === SET_AR_CONFIG);
+    const schema = tool?.input_schema as unknown as {
+      properties: {
+        objects: { items: { properties: { info: { properties: Record<string, unknown> } } } };
+      };
+    };
+    expect(schema.properties.objects.items.properties.info.properties.others).toEqual({
+      type: ['array', 'null'],
+      description: expect.stringContaining('1〜9 個'),
+      items: {
+        type: 'object',
+        properties: { heading: { type: 'string' }, text: { type: 'string' } },
+        required: ['heading', 'text'],
+      },
+    });
+  });
+
   it('360 度の進め方に、周りを回る動きの意味・重なりの注意・毎回書くことを含む', () => {
     // Claude Code の経路では項目ごとの説明が届かないので、指示にも書く
     const section = SYSTEM_PROMPT.slice(
@@ -861,7 +887,20 @@ describe('TOOLS', () => {
                     type: ['object', 'null'],
                     description:
                       '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
-                    properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                    properties: {
+                      heading: { type: 'string' },
+                      text: { type: 'string' },
+                      others: {
+                        type: ['array', 'null'],
+                        description:
+                          'くじのほかの結果（{ heading, text } を 1〜9 個。省略はくじにしない）。書くと、押すたびに info 自身と合わせた 2〜10 個のうちのどれか 1 つが、同じ確率で出る。前に付けた結果は、ラベルが同じなら省いても残る。くじをやめるときは null を書く',
+                        items: {
+                          type: 'object',
+                          properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                          required: ['heading', 'text'],
+                        },
+                      },
+                    },
                     required: ['heading', 'text'],
                   },
                 },

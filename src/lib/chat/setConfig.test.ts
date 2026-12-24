@@ -560,6 +560,26 @@ describe('setConfig（360 度の押すと出る説明。ar360-tap-info.md の R9
     expect(stopped.text).not.toContain('info');
   });
 
+  it('くじのほかの結果だけを省いたら残して知らせ、null を書けば設定に残さない（ar360-tap-lot.md の R7）', async () => {
+    const base = { heading: '大吉', text: '' };
+    const others = [{ heading: '中吉', text: '' }];
+    const withInfo = (info: object) =>
+      editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o)) as typeof editConfig.objects;
+    const run = async (info: object) => {
+      const config = { ...editConfig, objects: withInfo({ ...base, others }) };
+      const record = projectRecord({ config, uploads: editUploads });
+      const input = { ...editConfig, objects: withInfo(info) };
+      const { text } = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+      return { text, objects: (record.config as typeof editConfig).objects };
+    };
+    const kept = await run(base);
+    expect(kept.objects).toEqual(withInfo({ ...base, others }));
+    expect(kept.text).toContain('前の結果を残しました（大吉）');
+    const stopped = await run({ ...base, others: null });
+    expect(stopped.objects).toEqual(withInfo(base));
+    expect(stopped.text).not.toContain('others');
+  });
+
   it('並べ方を変えて高さが外れても、説明は残し、両方を知らせる', async () => {
     const info = { heading: '月のランプ', text: '月面の明かり' };
     const tall = editConfig.objects.map((o) => ({ ...o, height: 1 }));

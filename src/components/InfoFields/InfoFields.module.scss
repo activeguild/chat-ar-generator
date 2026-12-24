@@ -5,3 +5,16 @@
   color: $color-gray-600;
   font-size: rem($font-size-sm);
 }
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: rem($spacing-sm);
+  padding-bottom: rem($spacing-md);
+  border-bottom: 1px solid $color-gray-200;
+
+  > div {
+    align-self: stretch;
+  }
+}

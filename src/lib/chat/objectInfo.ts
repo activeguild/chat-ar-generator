@@ -1,9 +1,9 @@
-import type { Ar360Config, Info } from '../ar360/config';
+import type { Ar360Config, Info, ObjectInfo } from '../ar360/config';
 import { stableJson } from '../ar360/editing';
 
 type ObjectSpec = Ar360Config['objects'][number];
 
-type HasInfo = { info?: Info | null };
+type HasInfo = { info?: ObjectInfo | null };
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 const withLabel = (list: ObjectSpec[], label: string) => list.filter((o) => o.label === label);
 /** before の説明のうち、after に無いもの。同じ文の説明は数も合わせる */
@@ -63,13 +63,16 @@ function isRewritten(
   const info = after[index]?.info;
   if (before.length !== after.length || owners[index] || info === undefined) return false;
   if (info && before.some((o) => stableJson(o.info) === stableJson(info))) return false;
+  // 見出しと文だけを写して、くじのほかの結果を書き忘れたのかもしれない
+  if (info && info.others === undefined && before[index]?.info?.others) return false;
   const settings = settingsOf(before[index] as ObjectSpec);
   return !after.some((o, i) => o.info === undefined && (!owners[i] || settingsOf(o) === settings));
 }
 
 /**
  * Claude が objects[].info（ar360-tap-info.md）を省いた書き出しに、同じ物の前の説明を残し、残した・外れたことを
- * 伝える文を返す。外れた説明は必ず知らせる（黙って消えると、Claude もユーザーも気づけない）。null（やめる）は項目ごと消す
+ * 伝える文を返す。外れた説明は必ず知らせる（黙って消えると、Claude もユーザーも気づけない）。null（やめる）は項目ごと消す。
+ * info を書いてくじのほかの結果（others。ar360-tap-lot.md）だけを省いたときも同じ
  */
 export function keepObjectInfo(
   before: ObjectSpec[],
@@ -77,6 +80,7 @@ export function keepObjectInfo(
 ): { objects: ObjectSpec[]; notice: string } {
   const owners = after.map((_, i) => sameObject(before, after, i));
   const kept: Info[] = [];
+  const keptLots: Info[] = [];
   const objects = after.map((o, i): ObjectSpec => {
     const { info, ...rest } = o;
     const old = owners[i]?.info;
@@ -84,7 +88,13 @@ export function keepObjectInfo(
       kept.push(old);
       return { ...o, info: old };
     }
-    return info === null ? rest : o;
+    if (!info) return info === null ? rest : o;
+    const { others, ...single } = info;
+    if (others === undefined && old?.others) {
+      keptLots.push(info);
+      return { ...o, info: { ...single, others: old.others } };
+    }
+    return others === null ? { ...o, info: single } : o;
   });
   // 自分の説明のままの物は除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
   const others = objects.filter((o, i) => stableJson(o.info) !== stableJson(owners[i]?.info));
@@ -96,6 +106,9 @@ export function keepObjectInfo(
     (kept.length === 0
       ? ''
       : `objects の info は書かれていなかったので、前の説明を残しました（${headings(kept)}）。やめるときは、その物の info に null を書いてください。`) +
+    (keptLots.length === 0
+      ? ''
+      : `くじのほかの結果（info の others）は書かれていなかったので、前の結果を残しました（${headings(keptLots)}）。やめるときは、その物の info の others に null を書いてください。`) +
     (lost.length === 0
       ? ''
       : `前の説明（${headings(lost)}）は、付いていた物が無くなったか、どの物のものか決められないので外れました。残すときは、その物に info を書いて、もう一度書き出してください。`);

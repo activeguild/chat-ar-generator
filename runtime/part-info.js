@@ -1,8 +1,11 @@
-// 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md）。
+// 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md・ar360-tap-lot.md）。
 // 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
 
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
 export const INFO_HINT = '「＋」の付いた物を押すと、説明が出ます';
+/** 押せる物がすべてくじのとき・くじと説明が混ざっているときの案内 */
+export const LOT_HINT = '「＋」の付いた物を押すと、くじが引けます';
+export const MIXED_HINT = '「＋」の付いた物を押すと、説明やくじの結果が出ます';
 
 /** 印の大きさ（画像の幅に対する割合）と、画面での下限・上限（px） */
 const MARK_SIZE = 0.1;
@@ -22,6 +25,12 @@ const clamp = (value, [min, max]) => Math.min(max, Math.max(min, value));
 
 function element(tag, props) {
   return Object.assign(document.createElement(tag), props);
+}
+
+function hintFor(items) {
+  const lots = items.filter(({ part }) => part.spec.info.others).length;
+  if (lots === 0) return INFO_HINT;
+  return lots === items.length ? LOT_HINT : MIXED_HINT;
 }
 
 function markTexture(THREE) {
@@ -96,7 +105,7 @@ export function createPartInfo(
   const scale = new THREE.Vector3();
 
   function buildDom() {
-    hint = element('p', { className: 'note part-info-hint', textContent: INFO_HINT, hidden: true });
+    hint = element('p', { className: 'note part-info-hint', hidden: true });
     card = element('div', { className: 'part-info', hidden: true });
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-labelledby', 'part-info-title');
@@ -131,13 +140,22 @@ export function createPartInfo(
   }
 
   function open(part) {
-    const { heading, text } = part.spec.info;
+    const { info } = part.spec;
+    const results = [info, ...(info.others ?? [])];
+    const { heading, text } = results[Math.floor(Math.random() * results.length)];
     card.querySelector('h2').textContent = heading;
     card.querySelector('p')?.remove();
     const body = card.querySelector('.part-info-body');
     if (text !== '') body.append(element('p', { textContent: text }));
     card.hidden = false;
     body.scrollTop = 0;
+    // 同じ結果が続いても、引き直したことが分かるようにする
+    if (info.others && !reduceMotion) {
+      card.animate?.(
+        [{ transform: 'scale(0.9)' }, { transform: 'scale(1.04)' }, { transform: 'none' }],
+        260,
+      );
+    }
     openedAt = performance.now();
     used = true;
     hint.hidden = true;
@@ -163,6 +181,7 @@ export function createPartInfo(
     mark.visible = false;
     anchor.add(mark);
     items.push({ part, solid, mark, x: 0, y: 0, radius: 0 });
+    hint.textContent = hintFor(items);
   }
 
   /** 印の置き場所と大きさを、物とカメラに合わせる。画面での位置（px）も控える（押した所との比較に使う） */

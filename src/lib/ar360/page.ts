@@ -42,6 +42,16 @@ function targetCount({ features, objects }: Ar360Config): number {
 /** 押すと出る説明のある物があるときに、「使い方」に足す文（AR の種類に依らない） */
 export const INFO_HOW_TO = '「＋」の付いた物を押すと、説明が出ます。';
 
+/** 「使い方」に足す、説明のある物を押す案内。くじ（ar360-tap-lot.md）なら、引けることを伝える */
+function infoHowTo({ objects }: Ar360Config): string {
+  const infos = objects.flatMap((o) => o.info ?? []);
+  const lots = infos.filter((info) => info.others).length;
+  if (lots === 0) return INFO_HOW_TO;
+  return lots === infos.length
+    ? '「＋」の付いた物を押すと、くじが引けます。'
+    : '「＋」の付いた物を押すと、説明やくじの結果が出ます。';
+}
+
 function howToText(config: Ar360Config): string {
   const { features } = config;
   const parts = ['傾きセンサーの許可を求められたら「許可」を選んでください。'];
@@ -69,7 +79,7 @@ function howToText(config: Ar360Config): string {
     const which = explainsObjects(config) ? '「＋」の無い' : '';
     parts.push(`${which}物をタップすると、手に取って、なぞって回しながら見られます。`);
   }
-  if (explainsObjects(config)) parts.push(INFO_HOW_TO);
+  if (explainsObjects(config)) parts.push(infoHowTo(config));
   if (playsAmbientSound(config)) {
     parts.push(
       config.ui.sound === 'none'

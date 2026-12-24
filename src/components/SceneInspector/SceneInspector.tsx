@@ -788,6 +788,7 @@ function ObjectFields({
         {(!config.features.findGame || object.info != null) && (
           <InfoFields
             info={object.info ?? null}
+            lot
             note={
               config.features.findGame ? '見つけるゲームが ON の間は、説明は出ません' : INFO_NOTE
             }

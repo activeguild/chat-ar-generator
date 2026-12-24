@@ -343,6 +343,22 @@ describe('SceneInspector', () => {
     expect(latest.objects[0]).toEqual(editConfig.objects[0]);
   });
 
+  it('くじにすると結果を足せ、空の見出しはその欄の誤りになる（ar360-tap-lot.md の R5）', async () => {
+    render(<Harness start={object(0)} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: '押すと説明を出す' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /^くじにする/ }));
+    const second = screen.getByLabelText('結果 2 の見出し（30 文字まで）');
+    await userEvent.clear(second);
+    expect(second).toHaveAccessibleDescription('1 文字以上にしてください');
+    await userEvent.type(second, '中吉');
+    expect(second).not.toHaveAccessibleDescription();
+    expect(latest.objects[0]?.info).toEqual({
+      heading: '見出し',
+      text: '',
+      others: [{ heading: '中吉', text: '' }],
+    });
+  });
+
   it('見つけるゲームが ON なら、説明の付いた物にだけ欄を残し、効かないことを添える（ar360-tap-info.md の R8）', () => {
     const info = { heading: '月のランプ', text: '' };
     const initial = {

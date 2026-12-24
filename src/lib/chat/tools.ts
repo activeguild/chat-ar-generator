@@ -8,6 +8,7 @@ import {
   AMBIENT_TYPES,
   Color,
   ENTRANCES,
+  LOT_DESCRIPTION,
   LP_ENTRANCES,
   LP_PATTERNS,
   OBJECT_INFO_DESCRIPTION,
@@ -450,7 +451,19 @@ export const TOOLS: BetaTool[] = [
               info: {
                 type: ['object', 'null'],
                 description: OBJECT_INFO_DESCRIPTION,
-                properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                properties: {
+                  heading: { type: 'string' },
+                  text: { type: 'string' },
+                  others: {
+                    type: ['array', 'null'],
+                    description: LOT_DESCRIPTION,
+                    items: {
+                      type: 'object',
+                      properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                      required: ['heading', 'text'],
+                    },
+                  },
+                },
                 required: ['heading', 'text'],
               },
             },

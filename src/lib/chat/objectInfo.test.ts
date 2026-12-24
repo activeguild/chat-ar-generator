@@ -145,6 +145,59 @@ describe('keepObjectInfo（ar360-tap-info.md の R9）', () => {
   });
 });
 
+const KEPT_LOT = (names: string) =>
+  `くじのほかの結果（info の others）は書かれていなかったので、前の結果を残しました（${names}）。やめるときは、その物の info の others に null を書いてください。`;
+
+describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
+  const others = [{ heading: '中吉', text: '' }];
+  const GOOD = { heading: '大吉', text: 'よい年になります' };
+  const LOT = { ...GOOD, others };
+  const before = [make('おみくじ', { info: LOT })];
+
+  it('info ごと省けば、ほかの結果も一緒に残す', () => {
+    expect(keepObjectInfo(before, [make('おみくじ')])).toEqual({
+      objects: before,
+      notice: KEPT('大吉'),
+    });
+  });
+
+  it('見出しと文を書いて others だけを省いたら、前の結果を残して知らせる', () => {
+    const info = { heading: '超大吉', text: '' };
+    expect(keepObjectInfo(before, [make('おみくじ', { info })])).toEqual({
+      objects: [make('おみくじ', { info: { ...info, others } })],
+      notice: KEPT_LOT('超大吉'),
+    });
+  });
+
+  it('others に null を書けばやめ、新しい結果を書けばそれにする。どちらも知らせない', () => {
+    const stopped = [make('おみくじ', { info: { ...GOOD, others: null } })];
+    const plain = [make('おみくじ', { info: GOOD })];
+    expect(keepObjectInfo(before, stopped)).toEqual({ objects: plain, notice: '' });
+    // 前の設定が無くても、null は設定に残さない
+    expect(keepObjectInfo([], stopped)).toEqual({ objects: plain, notice: '' });
+    const next = [make('おみくじ', { info: { ...GOOD, others: [{ heading: '凶', text: '' }] } })];
+    expect(keepObjectInfo(before, next)).toEqual({ objects: next, notice: '' });
+  });
+
+  it('くじでない説明を書き直しても、知らせない', () => {
+    const next = [make('月', { info: GOOD })];
+    expect(keepObjectInfo([make('月', { info: MOON })], next)).toEqual({
+      objects: next,
+      notice: '',
+    });
+  });
+
+  it('ラベルを変えて others を省いたら、外れたことを知らせる。書き写した・やめたなら知らせない', () => {
+    const renamed = [make('運試し', { info: GOOD })];
+    expect(keepObjectInfo(before, renamed)).toEqual({ objects: renamed, notice: LOST('大吉') });
+    const run = (info: ObjectSpec['info']) =>
+      keepObjectInfo(before, [make('運試し', { info })]).notice;
+    expect(run({ ...GOOD, others: [...others] })).toBe('');
+    expect(run({ ...GOOD, others: null })).toBe('');
+    expect(run(null)).toBe('');
+  });
+});
+
 const BY_KIND = (names: string) =>
   `AR の種類が変わったので、前の説明（${names}）は残していません。残すときは、付ける物の info に書いて、もう一度書き出してください。`;
 

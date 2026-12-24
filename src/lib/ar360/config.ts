@@ -48,6 +48,16 @@ export const Info = z
   .strict();
 export type Info = z.infer<typeof Info>;
 
+/** くじの、ほかの結果の数の上限（docs/specs/ar360-tap-lot.md） */
+export const MAX_LOT_OTHERS = 9;
+/** Claude に渡す objects[].info.others の説明 */
+export const LOT_DESCRIPTION = `くじのほかの結果（{ heading, text } を 1〜${MAX_LOT_OTHERS} 個。省略はくじにしない）。書くと、押すたびに info 自身と合わせた 2〜${MAX_LOT_OTHERS + 1} 個のうちのどれか 1 つが、同じ確率で出る。前に付けた結果は、ラベルが同じなら省いても残る。くじをやめるときは null を書く`;
+/** 360 度の物の説明。others があれば、押すたびに 1 つを選んで出す（くじ）。null は「くじをやめる」で、書き出すときに消す */
+const ObjectInfo = Info.extend({
+  others: z.array(Info).min(1).max(MAX_LOT_OTHERS).nullable().optional().describe(LOT_DESCRIPTION),
+}).strict();
+export type ObjectInfo = z.infer<typeof ObjectInfo>;
+
 /** Claude に渡す objects[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const OBJECT_INFO_DESCRIPTION =
   '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字';
@@ -348,7 +358,7 @@ export const Ar360ConfigSchema = z
             // 見つけるゲームのはずれ（docs/specs/find-game-decoy.md）。無ければ探す物とみなす
             decoy: z.boolean().optional(),
             // null は「やめる」。書き出すときに項目ごと消す（src/lib/chat/objectInfo.ts）
-            info: Info.nullable().optional().describe(OBJECT_INFO_DESCRIPTION),
+            info: ObjectInfo.nullable().optional().describe(OBJECT_INFO_DESCRIPTION),
           })
           .strict(),
       )

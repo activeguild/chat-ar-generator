@@ -396,6 +396,10 @@ describe('parseImageTrackingConfig', () => {
     expect(wrong({ text: 'い'.repeat(201) })).toEqual([
       expect.stringMatching(/^parts\.0\.info\.text: .*200/),
     ]);
+    // くじは 360 度だけ（ar360-tap-lot.md の R1）
+    expect(wrong({ others: [{ heading: 'あ', text: '' }] })).toEqual([
+      expect.stringMatching(/^parts\.0\.info: .*'others'/),
+    ]);
     const others = [
       itConfig.parts[1],
       { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at },

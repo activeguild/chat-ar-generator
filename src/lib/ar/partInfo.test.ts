@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPartInfo, INFO_HINT } from '../../../runtime/part-info.js';
+import { createPartInfo, INFO_HINT, LOT_HINT, MIXED_HINT } from '../../../runtime/part-info.js';
 
 // three には型定義を入れていないので、文字列で読み込む
 const THREE_MODULE: string = 'three';
@@ -38,7 +38,8 @@ afterEach(() => {
   document.body.className = '';
 });
 
-type Spec = { x?: number; size?: number; info: { heading: string; text: string } };
+type Info = { heading: string; text: string; others?: { heading: string; text: string }[] };
+type Spec = { x?: number; size?: number; info: Info };
 
 /** かざす画像を正面 2 m（1 = 画像の幅 1 m）に見る場面 */
 type Options = {
@@ -46,6 +47,7 @@ type Options = {
   showHint?: boolean;
   isShown?: () => boolean;
   hintsBehind?: boolean;
+  reduceMotion?: boolean;
 };
 function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
@@ -100,6 +102,75 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     expect(texts()).toEqual(['りんご', '長野県で採れました']);
     window.dispatchEvent(press());
     expect(shownCard()).toBeNull();
+  });
+
+  describe('くじ（ar360-tap-lot.md）', () => {
+    const LOT = {
+      heading: '大吉',
+      text: 'よい年になります',
+      others: [
+        { heading: '中吉', text: 'あせらず進みましょう' },
+        { heading: '小吉', text: '' },
+      ],
+    };
+
+    it.each([
+      [0, ['大吉', 'よい年になります']],
+      [0.5, ['中吉', 'あせらず進みましょう']],
+      [1 - Number.EPSILON, ['小吉']],
+    ])('乱数が %f なら、その番目の結果の見出しと文が出る（R2）', (random, shown) => {
+      const { infos, add } = scene();
+      vi.spyOn(Math, 'random').mockReturnValue(random);
+      infos.open(add({ info: LOT }).part);
+      expect(texts()).toEqual(shown);
+    });
+
+    it('開いたまま同じ物を押しても選び直し、引くたびにカードが弾む。説明では弾まない（R2・R3・R8）', () => {
+      const { infos, add } = scene({ reduceMotion: false });
+      const animate = vi.fn();
+      const lot = add({ info: LOT }).part;
+      const apple = add({ info: APPLE }).part;
+      (card() as HTMLElement).animate = animate;
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+      infos.open(lot);
+      infos.open(lot);
+      expect(texts()).toEqual(['大吉', 'よい年になります']);
+      expect(animate).toHaveBeenCalledTimes(2);
+      random.mockReturnValue(0.9);
+      infos.open(lot);
+      expect(texts()).toEqual(['小吉']);
+      animate.mockClear();
+      infos.open(apple);
+      expect(texts()).toEqual(['りんご', '長野県で採れました']);
+      expect(animate).not.toHaveBeenCalled();
+    });
+
+    it('視差効果を減らす設定なら弾まない（R3）', () => {
+      const { infos, add } = scene();
+      const { part } = add({ info: LOT });
+      const animate = vi.fn();
+      (card() as HTMLElement).animate = animate;
+      infos.open(part);
+      expect(shownCard()).not.toBeNull();
+      expect(animate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['くじだけ', [LOT, LOT], LOT_HINT],
+      ['くじと説明', [LOT, APPLE], MIXED_HINT],
+      ['説明とくじ', [APPLE, LOT], MIXED_HINT],
+      ['説明だけ', [APPLE, PEAR], INFO_HINT],
+    ])('%sなら、案内の文を変える（R4）', (_, all, expected) => {
+      const { infos, add } = scene();
+      for (const info of all) add({ info });
+      infos.update(0);
+      expect(hint()).toBe(expected);
+    });
+
+    it('案内の文は仕様のとおり（R4）', () => {
+      expect(LOT_HINT).toBe('「＋」の付いた物を押すと、くじが引けます');
+      expect(MIXED_HINT).toBe('「＋」の付いた物を押すと、説明やくじの結果が出ます');
+    });
   });
 
   it('isShown が false の間は印と案内を隠し、印を押せない（ar360-tap-info.md の R2・R6）', () => {
