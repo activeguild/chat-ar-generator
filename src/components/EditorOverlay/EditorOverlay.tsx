@@ -196,7 +196,11 @@ export function EditorOverlay({
       ),
     );
     // 選ぶ行が替わると、行の中のボタンや行そのものが消える。フォーカスを画面の先頭やほかの物に残さず、選んだ行に移す
-    if (focused) focusSelectedRow(list.current as HTMLElement, focused.dataset.action ?? '');
+    if (!focused) return;
+    // ここで移したフォーカスは、一覧を触ったことに数えない（キャンバスを触った後の Backspace で部品を消さないため）
+    const last = touched.current;
+    focusSelectedRow(list.current as HTMLElement, focused.dataset.action ?? '');
+    touched.current = last;
   };
   // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
   const stepInOrder = (type: Parameters<typeof step>[0], inFrame: boolean) => {

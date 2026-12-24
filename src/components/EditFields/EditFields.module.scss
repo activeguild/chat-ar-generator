@@ -43,6 +43,11 @@
   &[aria-invalid="true"] {
     border-color: $color-error;
   }
+
+  // 打っている間も赤い枠が見えるよう、ブラウザの黒いフォーカスの枠と替える
+  &[aria-invalid="true"]:focus-visible {
+    outline: 2px solid $color-error;
+  }
 }
 
 .selectBox {
@@ -73,6 +78,10 @@
 
   > .input {
     flex: 1 1 rem(92px);
+  }
+
+  > button {
+    margin-left: auto;
   }
 }
 

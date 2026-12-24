@@ -1540,6 +1540,24 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(shown().lp.blocks).toEqual(editConfig.lp.blocks);
     });
 
+    it('LP: キャンバスを触った後に戻し、選んだ行へフォーカスを移しても、文字の部品はキーで消さない（R3）', () => {
+      stubMatchMedia(true);
+      setup();
+      const count = editConfig.lp.blocks.length;
+      pick(0);
+      post({ type: 'text', index: 0, text: '夜の森へ' });
+      const row = screen.getByRole('button', { name: '文: 本文' });
+      fireEvent.click(row);
+      row.focus();
+      // キャンバスのつまみを押しても、フォーカスは左の行に残る
+      touch(frame().contentWindow as Window);
+      press(row, CTRL_Z);
+      const heading = screen.getByRole('button', { name: '見出し: 夜の森' });
+      expect(heading).toHaveFocus();
+      press(heading, { key: 'Backspace' });
+      expect(shown().lp.blocks).toHaveLength(count);
+    });
+
     it('右の設定・上の段を押した後は、フォーカスが外れても働かない。一覧か中央を触ると働く（R3）', async () => {
       stubMatchMedia(true);
       setup({ target: 'scene', config: three });

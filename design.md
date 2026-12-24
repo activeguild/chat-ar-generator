@@ -77,7 +77,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | EditorRow      | `src/components/EditorRow/`   | 編集画面の左の一覧の 1 行。選んだ行は地が `$color-tint`・文字が太字の `$color-tint-text` で、行の中の右に前へ・後ろへ・複製・削除のアイコンを出す（入らない幅では 2 段目）。キーでもできる操作の `title` にはキーを添える（`docs/specs/editor-selection-keys.md`）。シーンの項目は名前の左に印（18px） |
 | FoldGroup      | `src/components/FoldGroup/`   | 編集画面の右の設定の、開閉する欄。上に `$color-gray-200` の線、太字の名前と右端に下向きの印（開くと上向き）。中に誤りがある間は開いたまま |
 | SwitchGroup    | `src/components/SwitchGroup/` | どれか 1 つを選ぶ切り替え（プレビュー・操作・視点・画面の大きさ）。`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary` |
-| EditFields     | `src/components/EditFields/`  | 編集画面の入力欄。枠の無い `$color-field` の地（高さ `$size-row-action`・角丸 `$radius-control`）で、誤りのあるときだけ `$color-error` の枠と理由。選択欄の右に下向きの印。色を消すなどのボタンは入力欄の右 |
+| EditFields     | `src/components/EditFields/`  | 編集画面の入力欄。枠の無い `$color-field` の地（高さ `$size-row-action`・角丸 `$radius-control`）で、誤りのあるときだけ `$color-error` の枠と理由。選択欄の右に下向きの印。色を消すなどのボタンは入力欄の右（細い列では次の段の右端） |
 | AlignOthers    | `src/components/AlignOthers/` | 3D の編集画面（360 度）の、選んだ物の設定のいちばん下の「ほかの物にもそろえる」（FoldGroup）。項目名の小さな丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・間隔 `$spacing-sm`）を折り返して並べ、もうそろっている項目は ✓ を付けて枠線と文字を `$color-primary` にする（`docs/specs/editor-align-objects.md`） |
 | PalettePicker  | `src/components/PalettePicker/` | 3D の編集画面（360 度・画像トラッキング）の「配色」。色を変えられるものが無いときは案内の文だけを出す。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |
 | LpCanvas       | `src/components/LpCanvas/`    | LP の編集画面の中央。上に「スマホ」「PC」の切り替え（SwitchGroup）と、縮めているときの文（`$font-size-sm`・`$color-gray-600`）、下に選んだ画面の大きさの LP（枠線 `$color-gray-200`・角丸 `$radius-card`）を中央に出す（`docs/specs/editor-lp-widths.md`） |

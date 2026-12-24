@@ -24,6 +24,11 @@
   min-width: 0;
 }
 
+// 折り返すときは、語の途中で切らない
+.upload {
+  word-break: keep-all;
+}
+
 .file {
   display: none;
 }
