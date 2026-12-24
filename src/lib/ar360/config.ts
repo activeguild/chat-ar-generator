@@ -238,16 +238,9 @@ const singleLine = (max: number) =>
 const VISIBLE_ONLY =
   /^(?:(?![\p{Default_Ignorable_Code_Point}\u2800\uFFFC\u1100-\u11FF])[\p{L}\p{M}\p{N}\p{P}\p{S}]|[ \u3000\r\n\u2028\u2029]|(?<=[0-9#*])\uFE0F(?=\u20E3)|(?<=(?!\p{ASCII})\p{Emoji})[\uFE0E\uFE0F]|(?<=\p{Script=Han})[\u{E0100}-\u{E01EF}])*$/u;
 
-/**
- * 濁点・アクセントが分かれた文字（か + U+3099）があるか。1 文字の「が」と同じに見えるが、別のコードになる。
- * 全体を normalize で比べると、互換漢字（神 U+FA19 など）まで断ってしまう
- */
-const hasSplitMark = (code: string) =>
-  (code.match(/\P{M}\p{M}+/gu) ?? []).some((part) => part.normalize('NFC') !== part);
-
 /** コピーして使うコード。見た目と違う文字が入っていると、作った人は気づけないまま、使う先で断られる */
 const Code = singleLine(20).refine(
-  (code) => VISIBLE_ONLY.test(code) && !hasSplitMark(code),
+  (code) => VISIBLE_ONLY.test(code),
   '目に見えない文字や特殊な空白が入っています。貼り付けずに、キーボードで打ち直してください',
 );
 

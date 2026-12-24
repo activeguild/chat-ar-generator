@@ -778,6 +778,12 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(withCode(' AKI  2026　').getElementById('doneCode')?.textContent).toBe('AKI  2026');
   });
 
+  it('濁点・アクセントの分かれた文字は 1 文字にまとめ、ほかの字の形は変えない（同 R3）', () => {
+    const shown = (code: string) => withCode(code).getElementById('doneCode')?.textContent;
+    expect(shown('か\u3099んは\u309A e\u0301')).toBe('\u304C\u3093\u3071 \u00E9');
+    expect(shown('\uFA19社❤\uFE0F')).toBe('\uFA19社❤\uFE0F');
+  });
+
   it.each([undefined, ''])('コードが %j なら枠も「コピー」も置かない（同 R1）', (code) => {
     const doc = withCode(code);
     expect(doc.querySelector('.done-code')).toBeNull();
