@@ -34,8 +34,9 @@ export type Violation = { file: string; line: number; reason: string };
 
 type SizeRule = { property: RegExp; allowed: (value: string) => boolean; use: string };
 
-// 関数の名前（rem( など）・!important・変数の名前空間（v.$x の v.）は、値の良し悪しに関わらない
-const NEUTRAL = /[\w-]+(?=\()|!important|\w+\.(?=\$)/g;
+// 端末や部品から受け取る値（env() / var()）・関数の名前（rem( / math.max( など）・!important・
+// 変数の名前空間（v.$x の v.）は、トークンを使っているかどうかに関わらない
+const NEUTRAL = /\b(?:env|var)\([^)]*\)|(?:[\w-]+\.)?[\w-]+(?=\()|!important|[\w-]+\.(?=\$)/g;
 
 /** 値が、names のどれかで始まる変数と keywords だけでできているか */
 const onlyTokens = (value: string, names: string[], keywords: string[]) =>
@@ -64,16 +65,18 @@ const SIZE_RULES: SizeRule[] = [
     allowed: (value) => value === 'inherit',
     use: 'font-size などの個別の指定',
   },
-  {
-    property: /^(padding|margin|gap|row-gap|column-gap)(-[a-z]+)*$/,
-    allowed: (value) => !/\d(px|rem|em)\b/.test(value),
-    use: '$spacing-* のトークン',
-  },
+  tokenRule(
+    /^(padding|margin|gap|row-gap|column-gap)(-[a-z]+)*$/,
+    ['$spacing-', '$size-'],
+    ['0', 'auto', 'inherit', '100%', '-100%'],
+  ),
 ];
 
 // 行番号が変わらないよう、改行だけは残す
 const blankComments = (scss: string) =>
-  scss.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (comment) => comment.replace(/[^\n]/g, ' '));
+  scss.replace(/\/\*[\s\S]*?\*\/|(?<![:(])\/\/[^\n]*/g, (comment) =>
+    comment.replace(/[^\n]/g, ' '),
+  );
 
 const lineAt = (content: string, index: number) => content.slice(0, index).split('\n').length;
 

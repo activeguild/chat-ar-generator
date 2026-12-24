@@ -40,6 +40,10 @@ describe('check-design-system', () => {
       'margin-block: 1em;',
       'gap: rem(10px);',
       'row-gap: 10px;',
+      'padding: 6pt;',
+      'padding: 6PX;',
+      'margin: 1vw;',
+      'padding: rem($radius-card);',
       'font-size: #{rem(13px)};',
       'font-size: max(rem($font-size-sm), 13px);',
       'font-weight: 600 !important;',
@@ -68,7 +72,11 @@ describe('check-design-system', () => {
       'border-radius: #{rem($radius-card)};',
       'border-radius: max(rem($radius-card), rem($radius-tile));',
       'font-size: rem($font-size-sm) !important;',
-      'font-size: rem(v.$font-size-sm);',
+      'font-size: v.rem(v.$font-size-sm);',
+      'font-size: rem(design-tokens.$font-size-sm);',
+      'border-radius: math.max($radius-card, $radius-tile);',
+      'padding: calc(#{rem($spacing-md)} + env(safe-area-inset-bottom));',
+      'margin: 0 0 0 -100%;',
       'padding: calc(100% - #{rem($spacing-md)});',
       'border-radius: 50%;',
       'border-radius: inherit;',
@@ -91,6 +99,15 @@ describe('check-design-system', () => {
       expect(findRawSizes(SCSS, content)).toEqual([
         { file: SCSS, line: 5, reason: expect.stringContaining('padding: 0 6px') },
       ]);
+    });
+
+    it('URL の // を、コメントと間違えない', () => {
+      expect(findRawSizes(SCSS, '.x { background: url(//a.b/c.png); padding: 6px; }')).toHaveLength(
+        1,
+      );
+      expect(
+        findRawSizes(SCSS, '.x { background: url(https://a.b/c.png); padding: 6px; }'),
+      ).toHaveLength(1);
     });
 
     it('末尾にセミコロンが無い宣言も見る', () => {
