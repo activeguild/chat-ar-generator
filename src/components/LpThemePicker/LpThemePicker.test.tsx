@@ -16,7 +16,7 @@ describe('LpThemePicker', () => {
     const button = screen.getByRole('button', { name: '和' });
     expect(button.style.background).toBe('rgb(247, 242, 231)');
     expect(button.style.color).toBe('rgb(42, 42, 42)');
-    expect(button).toHaveClass('mincho');
+    expect(button).toHaveClass('font-mincho');
     const sample = button.querySelector('.sample') as HTMLElement;
     expect(sample.style.background).toBe('rgb(179, 49, 45)');
     expect(sample).toHaveClass('square');

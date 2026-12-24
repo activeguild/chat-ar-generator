@@ -1,0 +1,20 @@
+// 書体は生成ページの LP（runtime/ar360.css の .lp-font-*）と同じ。
+// 名前に font- を付ける（値の rounded はボタンの角の形にもあり、同じ名前だと角丸のボタンの書体まで変わる）
+@mixin lp-fonts {
+  .font-gothic {
+    font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  }
+
+  .font-mincho {
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  }
+
+  .font-rounded {
+    font-family:
+      "Hiragino Maru Gothic ProN",
+      "Zen Maru Gothic",
+      "M PLUS Rounded 1c",
+      "Hiragino Sans",
+      sans-serif;
+  }
+}

@@ -1,8 +1,8 @@
 import { decode as decodeJpeg } from 'jpeg-js';
 import { PNG } from 'pngjs';
-import { checkPng } from '../images/checkPng';
-import { imageInfo } from '../images/imageInfo';
-import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
+import { checkPng } from '../images/checkPng.ts';
+import { imageInfo } from '../images/imageInfo.ts';
+import { jpegOrientation, orientedSize } from '../images/jpegOrientation.ts';
 
 /**
  * かざす画像の切り出し（8th Wall の image-target-cli の CropGeometry と同じ形）。

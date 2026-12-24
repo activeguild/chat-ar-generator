@@ -46,7 +46,7 @@
 
 - 最初のまとめた質問（4 問のカード）に見本を出すこと（まだ 360 度か画像トラッキングかが決まっていない）
 - 見本を大きく見る・見回す画面
-- 周囲の演出・LP の見た目などの選択肢に見本を付けること（配色は `color-choice-samples.md`、形は `shape-choice-samples.md`、型は `preset-choice-samples.md`）
+- 周囲の演出などの選択肢に見本を付けること（配色は `color-choice-samples.md`、形は `shape-choice-samples.md`、型は `preset-choice-samples.md`、LP の見た目は `look-choice-samples.md`）
 - 答えた後の吹き出しに見本を残すこと（文だけのまま）
 
 ## 決定事項

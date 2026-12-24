@@ -1,3 +1,4 @@
+@use "../../styles/lp-fonts" as *;
 @use "../../styles/variables" as *;
 
 .list {
@@ -71,4 +72,40 @@
   > span {
     flex: 1;
   }
+}
+
+@include lp-fonts;
+
+// 横:縦は画像の見本と同じ。白に近い背景でも形が分かるように枠を付ける
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-xs);
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($spacing-xs);
+}
+
+.lookTitle {
+  font-weight: $font-weight-bold;
+}
+
+.lookButton {
+  padding: 0 rem($spacing-sm);
+}
+
+.lookButton.rounded {
+  border-radius: rem($spacing-xs);
+}
+
+.lookButton.pill {
+  border-radius: rem($spacing-lg);
+}
+
+.lookButton.square {
+  border-radius: 0;
 }
