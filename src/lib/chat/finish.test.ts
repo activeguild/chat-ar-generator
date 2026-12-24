@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exampleConfig } from '../ar360/examples';
 import type { Question } from '../projects/types';
-import { canFinish, FINISH_NOTE, FINISH_TEXT, resolveAnswer } from './finish';
+import { canFinish, FINISH_NOTE, FINISH_TEXT, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
 
 const question: Question = {
   id: 'q1',
@@ -97,20 +97,23 @@ describe('resolveAnswer', () => {
 
   it('指示に、変えないこと・作らないこと・質問しないことを書く（R4）', () => {
     for (const part of [
+      'この回答で選んだこと・書いたことを反映し',
       '1 回で書き出す',
-      // 種類の切り替えなど、この質問で選んだことを、任された分の決まりで打ち消さない
-      'この回答を優先する',
-      'この回答で変えると選んでいなければ変えない',
-      'かざす画像がまだ無いとき',
       '編集画面で直したことは変えない',
-      '事実は作らず',
+      '事実は作らない',
+      '足りない事実・素材があるものは入れずに',
       '同意をもらっていない画像は使わない',
       '環境音',
-      'この返答では ask_user を呼ばず',
+      '種類の切り替えの確認で、変えると選ばれたときだけ変える',
+      'ask_user は呼ばない',
       // 失敗した後に続けて送った文は、この指示と同じ発言にまとまって届く
       '次にユーザーが何かを送ったら、この決まりは終わり',
     ]) {
       expect(FINISH_NOTE).toContain(part);
     }
+  });
+
+  it('質問を断る文でも、足りない事実・素材を作らせない', () => {
+    expect(NO_MORE_QUESTIONS).toContain('自分で作ったり決めたりせず');
   });
 });
