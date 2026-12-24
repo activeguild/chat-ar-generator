@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf, looks } from '../../../test/iconOf';
 import { NextRequests } from './NextRequests';
 
 const requests = (count: number) =>
@@ -9,16 +10,25 @@ const requests = (count: number) =>
 const shownLabels = () =>
   within(screen.getByRole('list'))
     .getAllByRole('button')
-    .map((b) => b.textContent);
+    .map((b) => b.textContent)
+    .filter((text) => text !== '');
 
 describe('NextRequests', () => {
-  it('見出しと使い方、案のボタンを 4 つまで出す', () => {
+  it('「ほかの案」はアイコンだけで、案は文字のまま出す', () => {
+    render(<NextRequests requests={requests(6)} onPick={vi.fn()} />);
+    expect(looks(screen.getByRole('button', { name: 'ほかの案' }))).toEqual([
+      'ほかの案',
+      'ほかの案',
+      '',
+      'refresh-cw',
+    ]);
+    expect(iconOf(screen.getByRole('button', { name: '案1' }))).toBeNull();
+  });
+
+  it('案のボタンを 4 つまで出し、見出しと使い方の文は出さない', () => {
     render(<NextRequests requests={requests(6)} onPick={vi.fn()} />);
     const region = screen.getByRole('region', { name: '次に頼めること' });
-    expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('次に頼めること');
-    expect(
-      within(region).getByText('押すと、メッセージの欄に文が入ります。直してから送れます。'),
-    ).toBeInTheDocument();
+    expect(region).toHaveTextContent(/^案1案2案3案4$/);
     expect(shownLabels()).toEqual(['案1', '案2', '案3', '案4']);
   });
 

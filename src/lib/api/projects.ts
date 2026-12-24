@@ -1,3 +1,4 @@
+import { fitImage } from '../images/fitImage';
 import { makePanoramaPreview } from '../images/panoramaPreview';
 import type {
   CreateRequest,
@@ -19,6 +20,7 @@ import type {
   UploadedMedia,
   UploadPurpose,
 } from '../projects/types';
+import { imageSendRule } from '../projects/uploadCheck';
 
 export const REQUEST_TIMEOUT_MS = 15_000;
 // サーバーは 1 回の送信を 120 秒で打ち切って結果を返す。その応答を待てるよう少し長くする
@@ -151,8 +153,18 @@ export async function restoreVersion(id: string, version: number): Promise<Proje
   return body.project;
 }
 
+/** 画像を使い道の上限に縮める。縮められず、上限のバイト数を超えたままなら投げる。画像でなければそのまま返す */
+async function fitted(file: File, purpose: UploadPurpose): Promise<File> {
+  const rule = imageSendRule(purpose);
+  if (rule === null) return file;
+  const image = await fitImage(file, rule.limits);
+  if (image.size > rule.limits.bytes) throw new Error(rule.message);
+  return image;
+}
+
 /** 送るファイルのフォーム。360 度背景に使う画像には、先に出す粗い画像を作って付ける（作れなければ付けない） */
-async function imageForm(file: File, purpose: UploadPurpose): Promise<FormData> {
+async function imageForm(original: File, purpose: UploadPurpose): Promise<FormData> {
+  const file = await fitted(original, purpose);
   const form = new FormData();
   form.append('file', file);
   const preview = purpose === 'background' ? await makePanoramaPreview(file) : null;

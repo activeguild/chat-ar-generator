@@ -1,3 +1,4 @@
+import { Plus, Trash2 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import {
   AMBIENT_SOUNDS,
@@ -32,7 +33,10 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { FoldGroup } from '../FoldGroup/FoldGroup';
+import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
+import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { objectName, type SceneSelection, SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
@@ -642,32 +646,33 @@ export function AmbientFields({
       {ambient.type !== 'none' && (
         <>
           {ambient.colors.map((color, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-            <div key={i} className={styles.ambientColor}>
-              <ColorField
-                label={`色 ${i + 1}`}
-                value={color}
-                errors={errorsAt(`features.ambient.colors.${i}`)}
-                onChange={(value) =>
-                  setAmbient({
-                    ...ambient,
-                    colors: ambient.colors.map((c, j) => (j === i ? value : c)),
-                  })
-                }
-              />
-              <Button
-                variant="secondary"
-                disabled={ambient.colors.length <= 1}
-                onClick={() =>
-                  setAmbient({ ...ambient, colors: ambient.colors.filter((_, j) => j !== i) })
-                }
-              >
-                色 {i + 1} を消す
-              </Button>
-            </div>
+            <ColorField
+              // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+              key={i}
+              label={`色 ${i + 1}`}
+              value={color}
+              errors={errorsAt(`features.ambient.colors.${i}`)}
+              onChange={(value) =>
+                setAmbient({
+                  ...ambient,
+                  colors: ambient.colors.map((c, j) => (j === i ? value : c)),
+                })
+              }
+              action={
+                <IconButton
+                  variant="ghost"
+                  icon={Trash2}
+                  label={`色 ${i + 1} を消す`}
+                  disabled={ambient.colors.length <= 1}
+                  onClick={() =>
+                    setAmbient({ ...ambient, colors: ambient.colors.filter((_, j) => j !== i) })
+                  }
+                />
+              }
+            />
           ))}
           <Button
-            variant="secondary"
+            variant="soft"
             disabled={ambient.colors.length >= MAX_AMBIENT_COLORS}
             onClick={() =>
               setAmbient({
@@ -681,6 +686,7 @@ export function AmbientFields({
               })
             }
           >
+            <Plus size={16} aria-hidden="true" />
             色を足す
           </Button>
           <SelectField
@@ -783,8 +789,31 @@ function ObjectFields({
           errors={errorsAt(`${path}.label`)}
           onChange={(label) => setObject({ label })}
         />
+        {/* 見つけるゲームが ON なら、すでに付けた説明を直す・外すためだけに出す */}
+        {(!config.features.findGame || object.info != null) && (
+          <InfoFields
+            info={object.info ?? null}
+            note={
+              config.features.findGame ? '見つけるゲームが ON の間は、説明は出ません' : INFO_NOTE
+            }
+            errorsAt={(key) => errorsAt(`${path}.info.${key}`)}
+            onChange={(info) => setObject({ info })}
+          />
+        )}
+        <NumberField
+          label="大きさ（0.2〜3 倍）"
+          value={object.scale ?? 1}
+          min={0.2}
+          max={3}
+          step={0.1}
+          errors={errorsAt(`${path}.scale`)}
+          onChange={(scale) => setObject({ scale })}
+        />
       </FieldGroup>
-      <FieldGroup title="位置（m）">
+      <FoldGroup
+        title="位置（m）"
+        invalid={errorsAt(`${path}.height`).length + errorsAt(`${path}.distance`).length > 0}
+      >
         <p className={styles.note}>
           体験する人が原点。距離は 1〜20 m、高さは −2〜5 m の内側で止まります
         </p>
@@ -807,6 +836,30 @@ function ObjectFields({
             />
           ))}
         </div>
+      </FoldGroup>
+      <FoldGroup title="向き（度）" invalid={errorsAt(`${path}.rotation`).length > 0}>
+        <div className={styles.vector}>
+          {AXES.map((axis) => (
+            <NumberField
+              key={axis}
+              label={`${axis.toUpperCase()} の向き`}
+              value={rotation[axis]}
+              min={-180}
+              max={180}
+              step={1}
+              errors={errorsAt(`${path}.rotation.${axis}`)}
+              onChange={(value) => {
+                if (!Number.isNaN(value)) {
+                  onChange(
+                    transformObject(config, index, { rotation: { ...rotation, [axis]: value } }),
+                  );
+                }
+              }}
+            />
+          ))}
+        </div>
+      </FoldGroup>
+      <FoldGroup title="動き">
         <SelectField
           label="周りを回る"
           value={object.orbit ?? 'none'}
@@ -845,45 +898,12 @@ function ObjectFields({
         {(object.motion ?? 'float') !== 'float' && (
           <p className={styles.note}>「体験の視点」に切り替えると動きを確かめられます</p>
         )}
-      </FieldGroup>
-      <FieldGroup title="向き（度）">
-        <div className={styles.vector}>
-          {AXES.map((axis) => (
-            <NumberField
-              key={axis}
-              label={`${axis.toUpperCase()} の向き`}
-              value={rotation[axis]}
-              min={-180}
-              max={180}
-              step={1}
-              errors={errorsAt(`${path}.rotation.${axis}`)}
-              onChange={(value) => {
-                if (!Number.isNaN(value)) {
-                  onChange(
-                    transformObject(config, index, { rotation: { ...rotation, [axis]: value } }),
-                  );
-                }
-              }}
-            />
-          ))}
-        </div>
         <CheckField
           label="自転する"
           checked={object.spin !== false}
           onChange={(spin) => setObject({ spin })}
         />
-      </FieldGroup>
-      <FieldGroup title="大きさ">
-        <NumberField
-          label="大きさ（0.2〜3 倍）"
-          value={object.scale ?? 1}
-          min={0.2}
-          max={3}
-          step={0.1}
-          errors={errorsAt(`${path}.scale`)}
-          onChange={(scale) => setObject({ scale })}
-        />
-      </FieldGroup>
+      </FoldGroup>
       <AlignOthers
         config={config}
         index={index}

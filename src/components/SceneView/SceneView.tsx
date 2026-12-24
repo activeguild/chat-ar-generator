@@ -1,3 +1,4 @@
+import { Eye, Grid3x3, type LucideIcon, Move, Rotate3d, Scaling } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
 import {
@@ -15,6 +16,7 @@ import {
   sceneEditorState,
 } from '../../lib/ar360/sceneEditorPage';
 import type { SceneSelection } from '../SceneHierarchy/SceneHierarchy';
+import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './SceneView.module.scss';
 
 type Props = {
@@ -29,10 +31,15 @@ type Props = {
 
 type View = 'grid' | 'experience';
 
-const MODES: { value: GizmoMode; label: string; key: string }[] = [
-  { value: 'translate', label: '移動', key: 'W' },
-  { value: 'rotate', label: '向き', key: 'E' },
-  { value: 'scale', label: '大きさ', key: 'R' },
+const MODES: { value: GizmoMode; label: string; title: string; Icon: LucideIcon }[] = [
+  { value: 'translate', label: '移動', title: '移動（W）', Icon: Move },
+  { value: 'rotate', label: '向き', title: '向き（E）', Icon: Rotate3d },
+  { value: 'scale', label: '大きさ', title: '大きさ（R）', Icon: Scaling },
+];
+
+const VIEWS: { value: View; label: string; Icon: LucideIcon }[] = [
+  { value: 'grid', label: 'グリッド', Icon: Grid3x3 },
+  { value: 'experience', label: '体験の視点', Icon: Eye },
 ];
 
 const isIndex = (value: unknown, length: number): value is number =>
@@ -155,39 +162,15 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
   return (
     <div className={styles.view}>
       <div className={styles.toolbar}>
-        <fieldset className={styles.group} aria-label="操作">
-          {MODES.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              className={styles.tool}
-              aria-pressed={mode === m.value}
-              title={`${m.label}（${m.key}）`}
-              disabled={view !== 'grid'}
-              onClick={() => setMode(m.value)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </fieldset>
-        <fieldset className={styles.group} aria-label="視点">
-          <button
-            type="button"
-            className={styles.tool}
-            aria-pressed={view === 'grid'}
-            onClick={() => switchView('grid')}
-          >
-            グリッド
-          </button>
-          <button
-            type="button"
-            className={styles.tool}
-            aria-pressed={view === 'experience'}
-            onClick={() => switchView('experience')}
-          >
-            体験の視点
-          </button>
-        </fieldset>
+        <SwitchGroup
+          label="操作"
+          options={MODES}
+          value={mode}
+          onChange={setMode}
+          iconOnly
+          disabled={view !== 'grid'}
+        />
+        <SwitchGroup label="視点" options={VIEWS} value={view} onChange={switchView} />
       </div>
       {view === 'grid' ? (
         <iframe ref={frame} className={styles.frame} title="3D ビュー" srcDoc={gridDoc} />

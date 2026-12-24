@@ -1,4 +1,4 @@
-import { IMAGE_MESSAGES, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../ar360/images';
+import { IMAGE_MESSAGES, type ImageLimits, LP_IMAGE_LIMITS, UPLOAD_LIMITS } from '../ar360/images';
 import type { UploadPurpose } from './types';
 
 const MB = 1024 * 1024;
@@ -28,15 +28,40 @@ export const MEDIA_MESSAGES = {
   audio: '声は MP3 の 5 MB 以下・60 秒以下にしてください',
 } as const;
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png'];
+/** 画像を選ぶ所に書いておく文（docs/specs/upload-auto-fit.md の R4） */
+export const IMAGE_FIT_NOTE = '大きな画像は、使える大きさに自動で縮めます';
+
+const LP_SEND = { limits: LP_IMAGE_LIMITS, message: IMAGE_MESSAGES.lpImage };
+const BACKGROUND_SEND = { limits: UPLOAD_LIMITS, message: IMAGE_MESSAGES.badImage };
+const TARGET_SEND = {
+  limits: { bytes: UPLOAD_LIMITS.bytes, width: 4096, height: 4096 },
+  message: IMAGE_MESSAGES.badImage,
+};
+
+/** 画像を送る前に縮めて収める上限と、収められずに断るときの文。縮めないもの（動画・声）は null */
+export function imageSendRule(
+  purpose: UploadPurpose,
+): { limits: ImageLimits; message: string } | null {
+  if (purpose === 'lp') return LP_SEND;
+  if (purpose === 'background') return BACKGROUND_SEND;
+  return purpose === 'target' ? TARGET_SEND : null;
+}
 
 /** message は大きさを超えたとき、typeMessage は種類が違うとき（無ければ message）の文 */
 type Rule = { bytes: number; types: string[]; message: string; typeMessage?: string };
 
+// 使い道の上限には送る前に縮めて収める（imageSendRule）。ここではブラウザが読めずに固まるほど大きいものだけを断る
+const IMAGE_RULE: Rule = {
+  bytes: 100 * MB,
+  types: ['image/jpeg', 'image/png'],
+  message: '画像は 100 MB 以下にしてください',
+  typeMessage: 'JPEG か PNG の画像を選んでください',
+};
+
 const RULES: Record<UploadPurpose, Rule> = {
-  lp: { bytes: LP_IMAGE_LIMITS.bytes, types: IMAGE_TYPES, message: IMAGE_MESSAGES.lpImage },
-  background: { bytes: UPLOAD_LIMITS.bytes, types: IMAGE_TYPES, message: IMAGE_MESSAGES.badImage },
-  target: { bytes: UPLOAD_LIMITS.bytes, types: IMAGE_TYPES, message: IMAGE_MESSAGES.badImage },
+  lp: IMAGE_RULE,
+  background: IMAGE_RULE,
+  target: IMAGE_RULE,
   video: {
     bytes: MEDIA_LIMITS.video.bytes,
     types: ['video/mp4'],

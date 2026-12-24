@@ -29,6 +29,8 @@ export const OBJECT_SHAPES = [
   'cake',
   'treasureChest',
   'snowman',
+  'trophy',
+  'house',
 ] as const;
 
 /** 色の形（#RRGGBB） */
@@ -40,6 +42,16 @@ export const OBJECT_ORBITS = ['slow', 'normal', 'fast'] as const;
 
 /** オブジェクトの揺れ方（docs/specs/ar360-object-motion.md）。float がいままでの浮き沈みで、省略と同じ */
 export const OBJECT_MOTIONS = ['float', 'bounce', 'sway', 'pulse', 'still'] as const;
+
+/** 物を押すと画面の下に出る説明（docs/specs/ar360-tap-info.md。画像トラッキングの部品は part-tap-info.md） */
+export const Info = z
+  .object({ heading: z.string().min(1).max(30), text: z.string().max(200) })
+  .strict();
+export type Info = z.infer<typeof Info>;
+
+/** Claude に渡す objects[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const OBJECT_INFO_DESCRIPTION =
+  '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字';
 
 /** アップロードした画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
 export const IMAGE_FILE = /^image-[1-9][0-9]*\.(jpg|png)$/;
@@ -336,6 +348,8 @@ export const Ar360ConfigSchema = z
             motion: z.enum(OBJECT_MOTIONS).optional(),
             // 見つけるゲームのはずれ（docs/specs/find-game-decoy.md）。無ければ探す物とみなす
             decoy: z.boolean().optional(),
+            // null は「やめる」。書き出すときに項目ごと消す（src/lib/chat/objectInfo.ts）
+            info: Info.nullable().optional().describe(OBJECT_INFO_DESCRIPTION),
           })
           .strict(),
       )
@@ -502,6 +516,11 @@ export function hidesNames({ features }: Ar360Config): boolean {
 /** 押した物を手に取って見られるか（見つけるゲームが ON の間は効かない） */
 export function picksUp({ features }: Ar360Config): boolean {
   return !features.findGame && features.pickUp === true;
+}
+
+/** 押すと説明の出る物があるか（見つけるゲームが ON の間は効かない） */
+export function explainsObjects({ features, objects }: Ar360Config): boolean {
+  return !features.findGame && objects.some((o) => o.info != null);
 }
 
 /** 環境音を流すか（設定に無いのは「なし」と同じ） */

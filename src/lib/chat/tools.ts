@@ -10,6 +10,7 @@ import {
   ENTRANCES,
   LP_ENTRANCES,
   LP_PATTERNS,
+  OBJECT_INFO_DESCRIPTION,
   OBJECT_MOTIONS,
   OBJECT_ORBITS,
   OBJECT_SHAPES,
@@ -25,6 +26,9 @@ import {
   ImageTrackingConfigSchema,
   INFO_DESCRIPTION,
   ORBITS,
+  PART_MOTION_DESCRIPTION,
+  PART_MOTIONS,
+  PART_PICK_UP_DESCRIPTION,
   PART_TYPES,
   SHOW_ON_PC_DESCRIPTION,
   TAP_TYPES,
@@ -308,6 +312,7 @@ const PLACEMENT_PROPERTIES = {
     description:
       'かざす画像の中心の周りを回る（shape・image・text だけ。省略は回らない）。slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周。x・y に置いた所までの距離が半径になる',
   },
+  motion: { type: 'string', enum: [...PART_MOTIONS], description: PART_MOTION_DESCRIPTION },
 };
 const PLACEMENT_REQUIRED = ['x', 'y', 'z', 'size', 'tilt', 'appear'];
 
@@ -410,7 +415,7 @@ export const TOOLS: BetaTool[] = [
               rotation: {
                 type: 'object',
                 description:
-                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                  '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman・trophy・house は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                 properties: {
                   x: { type: 'number' },
                   y: { type: 'number' },
@@ -443,6 +448,12 @@ export const TOOLS: BetaTool[] = [
                 type: 'boolean',
                 description:
                   '見つけるゲームのはずれにするか（既定 false）。見つけるゲームが ON のときだけ効く。押すと首を振って × が付き、見つけた数に入らない。はずれが 1 つでもあると、押した物だけが答えになり（見つめる・近づくでは見つからない）、照準は出ない。探す物（はずれでない物）を 1 つ以上残す。書き直すときに省くと探す物に戻るので、はずれの物には書き続ける',
+              },
+              info: {
+                type: ['object', 'null'],
+                description: OBJECT_INFO_DESCRIPTION,
+                properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                required: ['heading', 'text'],
               },
             },
             required: ['shape', 'color', 'label'],
@@ -553,7 +564,7 @@ export const TOOLS: BetaTool[] = [
             pickUp: {
               type: 'boolean',
               description:
-                '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。どの物も手に取れ、物ごとには選べない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
+                '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。押すと出る説明（info）の無い物は、どれも手に取れる。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
             },
             ambientSound: {
               type: 'string',
@@ -665,6 +676,7 @@ export const TOOLS: BetaTool[] = [
               },
               required: ['type'],
             },
+            pickUp: { type: 'boolean', description: PART_PICK_UP_DESCRIPTION },
           },
           required: ['fireworks', 'ambient'],
         },

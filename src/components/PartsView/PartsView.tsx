@@ -1,9 +1,11 @@
+import { type LucideIcon, Move, Play, Rotate3d, Scaling } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GizmoMode } from '../../lib/ar360/sceneEditorPage';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import { applyTransform, previewImageTracking } from '../../lib/imageTracking/editing';
 import { type PartsEditor, renderImageTrackingPage } from '../../lib/imageTracking/page';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
+import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './PartsView.module.scss';
 
 type Props = {
@@ -18,10 +20,10 @@ type Props = {
 
 type Orbit = NonNullable<PartsEditor['orbit']>;
 
-const MODES: { value: GizmoMode; label: string; key: string }[] = [
-  { value: 'translate', label: '移動', key: 'W' },
-  { value: 'rotate', label: '傾き', key: 'E' },
-  { value: 'scale', label: '大きさ', key: 'R' },
+const MODES: { value: GizmoMode; label: string; title: string; Icon: LucideIcon }[] = [
+  { value: 'translate', label: '移動', title: '移動（W）', Icon: Move },
+  { value: 'rotate', label: '傾き', title: '傾き（E）', Icon: Rotate3d },
+  { value: 'scale', label: '大きさ', title: '大きさ（R）', Icon: Scaling },
 ];
 
 const isIndex = (value: unknown, length: number): value is number =>
@@ -120,26 +122,14 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
   return (
     <div className={styles.view}>
       <div className={styles.toolbar}>
-        <fieldset className={styles.group} aria-label="操作">
-          {MODES.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              className={styles.tool}
-              aria-pressed={mode === m.value}
-              title={`${m.label}（${m.key}）`}
-              onClick={() => setMode(m.value)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </fieldset>
+        <SwitchGroup label="操作" options={MODES} value={mode} onChange={setMode} iconOnly />
         <button
           type="button"
-          className={styles.tool}
+          className={styles.play}
           title="画像を見つけたときからの登場を流す"
           onClick={() => setReplay({ shown: shownKey, count: (replay?.count ?? 0) + 1 })}
         >
+          <Play size={16} aria-hidden="true" />
           再生
         </button>
       </div>

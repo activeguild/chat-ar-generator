@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, Copy, PanelsTopLeft, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
@@ -17,6 +18,7 @@ import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { useDragOrder } from '../../lib/ui/useDragOrder';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
+import { EditorRow } from '../EditorRow/EditorRow';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import styles from './LpLayers.module.scss';
 
@@ -121,75 +123,58 @@ export function LpLayers({
 
   return (
     <nav className={styles.layers} aria-label="部品の一覧">
-      <button
-        type="button"
-        className={styles.item}
-        aria-pressed={selected === null}
-        onClick={() => onSelect(null)}
-      >
-        ページ全体
-      </button>
-      <div className={styles.heading}>
-        <h3 className={styles.title}>部品</h3>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="選んだ部品を複製"
-          title="選んだ部品を複製"
-          disabled={selected === null || !canDuplicateBlock(config, selected)}
-          onClick={() => duplicate(selected as number)}
-        >
-          ⧉
-        </button>
-      </div>
+      <ul className={styles.blocks}>
+        <EditorRow
+          name="ページ全体"
+          icon={PanelsTopLeft}
+          selected={selected === null}
+          onSelect={() => onSelect(null)}
+        />
+      </ul>
+      <h3 className={styles.title}>部品</h3>
       <ol className={styles.blocks} {...drag.list}>
         {blocks.map((block, i) => (
-          <li
+          <EditorRow
             // 部品は並べ替えるが ID を持たない。選択は番号で持つので、番号を key にする
             // biome-ignore lint/suspicious/noArrayIndexKey: 部品に ID が無いため
             key={i}
-            className={styles.block}
-            {...drag.row(i)}
-          >
-            <span className={styles.grip} aria-hidden="true">
-              ⋮⋮
-            </span>
-            <button
-              type="button"
-              className={styles.item}
-              aria-pressed={selected === i}
-              onClick={() => onSelect(i)}
-            >
-              {blockSummary(block)}
-            </button>
-            <button
-              type="button"
-              className={styles.icon}
-              aria-label={`${i + 1} 番目を上へ`}
-              disabled={i === 0}
-              onClick={() => move(i, i - 1)}
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              className={styles.icon}
-              aria-label={`${i + 1} 番目を下へ`}
-              disabled={i === blocks.length - 1}
-              onClick={() => move(i, i + 1)}
-            >
-              ↓
-            </button>
-            <button
-              type="button"
-              className={styles.icon}
-              aria-label={`${i + 1} 番目を削除`}
-              disabled={block.type === 'button' || blocks.length <= 1}
-              onClick={() => remove(i)}
-            >
-              ×
-            </button>
-          </li>
+            name={blockSummary(block)}
+            selected={selected === i}
+            onSelect={() => onSelect(i)}
+            drag={drag.row(i)}
+            actions={[
+              {
+                id: 'up',
+                icon: ArrowUp,
+                label: `${i + 1} 番目を上へ`,
+                disabled: i === 0,
+                onClick: () => move(i, i - 1),
+              },
+              {
+                id: 'down',
+                icon: ArrowDown,
+                label: `${i + 1} 番目を下へ`,
+                disabled: i === blocks.length - 1,
+                onClick: () => move(i, i + 1),
+              },
+              {
+                id: 'duplicate',
+                icon: Copy,
+                label: '選んだ部品を複製',
+                title: '選んだ部品を複製（Ctrl+D / ⌘D）',
+                disabled: !canDuplicateBlock(config, i),
+                onClick: () => duplicate(i),
+              },
+              {
+                id: 'remove',
+                icon: Trash2,
+                label: `${i + 1} 番目を削除`,
+                title: `${i + 1} 番目を削除（Delete）`,
+                disabled: block.type === 'button' || blocks.length <= 1,
+                onClick: () => remove(i),
+              },
+            ]}
+          />
         ))}
       </ol>
       {errorsFor(errors, 'lp.blocks', true).map((e) => (
@@ -223,11 +208,12 @@ export function LpLayers({
           />
         ) : (
           <Button
-            variant="secondary"
+            variant="soft"
             // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
             disabled={addable === null || blocks.length >= MAX_BLOCKS}
             onClick={() => add(addable as LpBlock)}
           >
+            <Plus size={16} aria-hidden="true" />
             部品を足す
           </Button>
         )}

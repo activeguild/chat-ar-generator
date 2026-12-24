@@ -41,7 +41,13 @@ afterEach(() => {
 type Spec = { x?: number; size?: number; info: { heading: string; text: string } };
 
 /** かざす画像を正面 2 m（1 = 画像の幅 1 m）に見る場面 */
-function scene({ distance = 2, showHint = true } = {}) {
+type Options = {
+  distance?: number;
+  showHint?: boolean;
+  isShown?: () => boolean;
+  hintsBehind?: boolean;
+};
+function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
   camera.position.set(0, 0, distance);
   const anchor = new THREE.Group();
@@ -52,6 +58,7 @@ function scene({ distance = 2, showHint = true } = {}) {
     viewport: () => ({ width: WIDTH, height: HEIGHT }),
     reduceMotion: true,
     showHint,
+    ...options,
   });
   const add = ({ x = 0, size = 0.5, info }: Spec, solid = true, height = 1) => {
     const holder = new THREE.Group();
@@ -81,6 +88,51 @@ const PEAR = { heading: 'なし', text: '' };
 const PX = HEIGHT / 2 / Math.tan(Math.PI / 6) / 2;
 
 describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
+  it('写真のプレビューなど、先に働いた Esc と、押し続けた分では閉じない（ar360-tap-info.md の R4）', () => {
+    const { infos, add } = scene();
+    infos.open(add({ info: APPLE }).part);
+    const press = (init: KeyboardEventInit = {}) =>
+      new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, ...init });
+    const handled = press();
+    handled.preventDefault();
+    window.dispatchEvent(handled);
+    window.dispatchEvent(press({ repeat: true }));
+    expect(texts()).toEqual(['りんご', '長野県で採れました']);
+    window.dispatchEvent(press());
+    expect(shownCard()).toBeNull();
+  });
+
+  it('isShown が false の間は印と案内を隠し、印を押せない（ar360-tap-info.md の R2・R6）', () => {
+    let shown = true;
+    const { infos, add, marks } = scene({ isShown: () => shown });
+    const { part } = add({ info: APPLE });
+    const off = 0.35 * 0.5 * PX;
+    infos.update(0);
+    expect([marks()[0].visible, hint()]).toEqual([true, INFO_HINT]);
+    expect(infos.markAt(200 + off, 400 - off, 0)).toBe(part);
+    shown = false;
+    infos.update(0);
+    expect([marks()[0].visible, hint()]).toEqual([false, null]);
+    expect(infos.markAt(200 + off, 400 - off, 0)).toBeNull();
+  });
+
+  it('hintsBehind なら、登場し終えた物がカメラの後ろにあっても案内を出す（ar360-tap-info.md の R6）', () => {
+    const behind = { distance: -2 };
+    const plain = scene(behind);
+    plain.add({ info: APPLE });
+    plain.infos.update(0);
+    expect(hint()).toBeNull();
+    document.querySelector('.part-info-hint')?.remove();
+    const { infos, add, marks } = scene({ ...behind, hintsBehind: true });
+    const { part } = add({ info: APPLE });
+    part.settled = false;
+    infos.update(0);
+    expect(hint()).toBeNull();
+    part.settled = true;
+    infos.update(0);
+    expect([marks()[0].visible, hint()]).toEqual([false, INFO_HINT]);
+  });
+
   it('説明のある物が無ければ、印も案内もカードも作らない（R12）', () => {
     const { infos, marks } = scene();
     infos.update(0);
@@ -209,6 +261,112 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(press([front], besideMark)).toBeNull();
       // 印そのものは、いつも手前に見えている
       expect(press([front], mark)).toBe(apple.part);
+    });
+
+    it('手に取る物として、文字と、かざした画像と同じ地を除いた、いちばん手前の部品を返す（part-pick-up.md の R6）', () => {
+      const { infos, star, video } = setup();
+      const photo = plain({ type: 'image' });
+      const text = plain({ type: 'text' });
+      const parts = [star.part, video.part, photo.part, text.part];
+      const at = (...meshes: unknown[]) =>
+        infos.frontPart(
+          meshes.map((object, i) => ({ object, distance: 1 + i })),
+          parts,
+        );
+      expect(at(photo.mesh, star.mesh)).toBe(photo.part);
+      expect(at(text.mesh, photo.mesh)).toBe(photo.part);
+      expect(at(video.mesh, star.mesh)).toBe(star.part);
+      expect(at(text.mesh)).toBeNull();
+      expect(at()).toBeNull();
+    });
+
+    it('同じ面で重なる板は、上に描かれるほうを手前とみなす（part-pick-up.md の R6）', () => {
+      const { infos } = setup();
+      const board = (z: number) => {
+        const made = plain({ type: 'image' });
+        made.mesh.geometry.computeBoundingSphere();
+        made.mesh.position.z = z;
+        made.mesh.updateWorldMatrix(true, false);
+        return made;
+      };
+      const front = (a: ReturnType<typeof board>, b: ReturnType<typeof board>, gap = 0) => {
+        const hits = [
+          { object: a.mesh, distance: 1 },
+          { object: b.mesh, distance: 1 + gap },
+        ];
+        return infos.frontPart(hits, [a.part, b.part]) === a.part ? 'a' : 'b';
+      };
+      const [far, near, last] = [board(0), board(0.1), board(0.1)];
+      expect([front(far, near), front(near, far)]).toEqual(['b', 'a']);
+      expect([front(near, last), front(last, near)]).toEqual(['b', 'a']);
+      // 少しでも手前にあれば、後に描かれる板よりそちらが見える
+      expect(front(far, near, 0.0005)).toBe('a');
+      // 中心がカメラの後ろにある板は、いちばん手前として最後に描かれる
+      expect([front(near, board(3)), front(board(3), near)]).toEqual(['b', 'a']);
+      far.mesh.renderOrder = 1;
+      expect([front(far, near), front(near, far)]).toEqual(['a', 'b']);
+      // 描く順のために決めた中心（image-tracking.js の sortAt）があれば、それで比べる
+      const sorted = board(0);
+      sorted.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0.5), 1);
+      expect(front(near, sorted)).toBe('b');
+    });
+
+    it('塗り重ねる板は、動いて奥行きが入れ替わっても、上に塗ったほうを手前とみなす（part-pick-up.md の R6）', () => {
+      const { infos } = setup();
+      const board = (renderOrder: number, { z = 0, at = null as object | null } = {}) => {
+        const made = plain({ type: 'image', z });
+        Object.assign(made.part.place, { layer: { at } });
+        Object.assign(made.mesh, { renderOrder });
+        made.mesh.material.depthWrite = false;
+        made.mesh.geometry.computeBoundingSphere();
+        return made;
+      };
+      const front = (a: ReturnType<typeof board>, b: ReturnType<typeof board>) => {
+        const hits = [
+          { object: a.mesh, distance: 1 },
+          { object: b.mesh, distance: 1.1 },
+        ];
+        return infos.frontPart(hits, [a.part, b.part]) === a.part ? 'a' : 'b';
+      };
+      expect([front(board(1), board(2)), front(board(2), board(1))]).toEqual(['b', 'a']);
+      const at = { x: 0, y: 0, z: 0.1 };
+      expect(front(board(1, { z: 0.1, at }), board(2, { z: 0.1, at }))).toBe('b');
+      expect(front(board(1, { z: 0.2, at }), board(2, { z: 0.1, at }))).toBe('a');
+      const moving = board(2);
+      moving.mesh.material.depthWrite = true;
+      expect(front(board(1), moving)).toBe('a');
+      // 奥行きだけを書く、見えない板は数えない
+      const seal = board(9);
+      seal.mesh.material.colorWrite = false;
+      expect(infos.frontPart([{ object: seal.mesh, distance: 1 }], [seal.part])).toBeNull();
+    });
+
+    it('手前にあれば、手に取れない部品でも返し、透明な所はその後ろを返す（part-pick-up.md の R6）', () => {
+      const { infos } = setup();
+      const photo = plain({ type: 'image' });
+      const at = (front: ReturnType<typeof plain>) =>
+        infos.frontPart(
+          [
+            { object: front.mesh, distance: 1 },
+            { object: photo.mesh, distance: 2 },
+          ],
+          [front.part, photo.part],
+        );
+      for (const type of ['card', 'video', 'link', 'slides', 'character']) {
+        const front = plain({ type, fitImage: false });
+        expect(at(front)).toBe(front.part);
+      }
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+        drawImage: vi.fn(),
+        getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      } as never);
+      const image = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+      const clear = plain({ type: 'image' }, { map: { image } });
+      const hits = [
+        { object: clear.mesh, distance: 1, uv: { x: 0.5, y: 0.5 } },
+        { object: photo.mesh, distance: 2 },
+      ];
+      expect(infos.frontPart(hits, [clear.part, photo.part])).toBe(photo.part);
     });
 
     it('いちばん手前がボタンでも説明のある物でもない物かを伝える（開いている説明を閉じるだけにする）', () => {
@@ -406,6 +564,16 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
     infos.open(b.part);
     expect(texts()).toEqual(['なし']);
     expect(document.querySelectorAll('.part-info')).toHaveLength(1);
+  });
+
+  it('開いている間だけ isOpen が true になる（押している途中に閉じたかを見る。R4）', () => {
+    const { infos, add } = scene();
+    const { part } = add({ info: APPLE });
+    expect(infos.isOpen()).toBe(false);
+    infos.open(part);
+    expect(infos.isOpen()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(infos.isOpen()).toBe(false);
   });
 
   it('文の中の HTML は、文字のまま出す', () => {

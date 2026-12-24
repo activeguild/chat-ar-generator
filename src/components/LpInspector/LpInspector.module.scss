@@ -40,3 +40,8 @@
     width: 100%;
   }
 }
+
+.photoActions {
+  display: flex;
+  gap: rem($spacing-sm);
+}

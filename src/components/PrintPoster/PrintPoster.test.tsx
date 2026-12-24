@@ -1,42 +1,56 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCards } from '../../lib/publish/printCards';
-import { createPoster } from '../../lib/publish/printPoster';
+import { createPop } from '../../lib/publish/printPop';
+import { createPoster, loadPicture, type PosterStyle } from '../../lib/publish/printPoster';
 import { PrintPoster } from './PrintPoster';
 
-vi.mock('../../lib/publish/printPoster', () => ({ createPoster: vi.fn() }));
+vi.mock('../../lib/publish/printPoster', () => ({
+  createPoster: vi.fn(),
+  loadPicture: vi.fn(),
+}));
 vi.mock('../../lib/publish/printCards', () => ({ createCards: vi.fn() }));
+vi.mock('../../lib/publish/printPop', () => ({ createPop: vi.fn() }));
 
 const PNG = 'data:image/png;base64,AA';
 const CARDS_PNG = 'data:image/png;base64,BB';
+const POP_PNG = 'data:image/png;base64,CC';
 const URL = 'https://example.com/ar/';
 const MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
-const style = { title: 'みんなの宝探し', color: '#e52e2e', textColor: '#ffffff' };
+const style = { title: 'みんなの宝探し', color: '#e52e2e', textColor: '#ffffff' } as const;
+const scene = { ...style, picture: { kind: 'scene', file: 'scene-sakura-day.jpg' } } as const;
+const target = { ...style, picture: { kind: 'target', file: 'image-1.jpg' } } as const;
+const SCENE_CHECK = 'ポスターに背景の景色を入れる';
+const TARGET_CHECK = 'ポスターにかざす画像を入れる';
+const image = new Image();
 
 beforeEach(() => {
+  vi.mocked(loadPicture).mockReset().mockResolvedValue(image);
   vi.mocked(createPoster).mockReset().mockReturnValue(PNG);
   vi.mocked(createCards).mockReset().mockReturnValue(CARDS_PNG);
+  vi.mocked(createPop).mockReset().mockReturnValue(POP_PNG);
 });
 
-function setup(url: string | null = URL) {
+function setup(url: string | null = URL, first: PosterStyle = scene) {
   const user = userEvent.setup();
-  const { rerender } = render(<PrintPoster projectId="p1" url={url} style={style} />);
+  const { rerender } = render(<PrintPoster projectId="p1" url={url} style={first} />);
   return {
     user,
-    update: (nextUrl: string | null, nextStyle = style) =>
+    update: (nextUrl: string | null, nextStyle: PosterStyle = first) =>
       rerender(<PrintPoster projectId="p1" url={nextUrl} style={nextStyle} />),
     heading: () => screen.getByRole('textbox', { name: '見出し（40 文字まで）' }),
     message: () => screen.getByRole('textbox', { name: '案内の文（60 文字まで）' }),
     create: () => user.click(screen.getByRole('button', { name: 'ポスターを作る' })),
     createCards: () => user.click(screen.getByRole('button', { name: '配るカードを作る' })),
+    createPop: () => user.click(screen.getByRole('button', { name: '卓上 POP を作る' })),
   };
 }
 
 describe('PrintPoster', () => {
   it('URL が無い間は欄を出さない', () => {
     setup(null);
-    expect(screen.queryByRole('region', { name: 'ポスターと配るカード' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ポスター・カード・卓上 POP' })).toBeNull();
   });
 
   it('見出しはタイトル、案内の文は決まった文から始まり、ポスターを作って保存できる', async () => {
@@ -47,13 +61,17 @@ describe('PrintPoster', () => {
     expect(message()).toHaveAttribute('maxlength', '60');
     expect(screen.queryByRole('img')).toBeNull();
     await create();
-    expect(createPoster).toHaveBeenCalledExactlyOnceWith({
-      heading: 'みんなの宝探し',
-      message: MESSAGE,
-      url: URL,
-      color: '#e52e2e',
-      textColor: '#ffffff',
-    });
+    expect(loadPicture).toHaveBeenCalledExactlyOnceWith('/ar/p1/scene-sakura-day.jpg');
+    expect(createPoster).toHaveBeenCalledExactlyOnceWith(
+      {
+        heading: 'みんなの宝探し',
+        message: MESSAGE,
+        url: URL,
+        color: '#e52e2e',
+        textColor: '#ffffff',
+      },
+      { kind: 'scene', image },
+    );
     expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toHaveAttribute('src', PNG);
     const save = screen.getByRole('link', { name: 'ポスターを保存（PNG）' });
     expect(save).toHaveAttribute('href', PNG);
@@ -72,8 +90,10 @@ describe('PrintPoster', () => {
     await user.type(heading(), ' 秋祭り {Enter}');
     expect(createPoster).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ heading: '秋祭り', message: '' }),
+      { kind: 'scene', image },
     );
     expect(createCards).not.toHaveBeenCalled();
+    expect(createPop).not.toHaveBeenCalled();
     expect(screen.getByRole('img')).toBeInTheDocument();
     await user.type(message(), 'あ');
     expect(screen.queryByRole('img')).toBeNull();
@@ -109,15 +129,15 @@ describe('PrintPoster', () => {
     expect(screen.queryByRole('img')).toBeNull();
     await create();
     expect(screen.getByRole('img')).toBeInTheDocument();
-    update('https://example.com/new/', { ...style, color: '#000000' });
+    update('https://example.com/new/', { ...scene, color: '#000000' });
     expect(screen.queryByRole('img')).toBeNull();
-    update('https://example.com/new/', { ...style, textColor: '#000000' });
+    update('https://example.com/new/', { ...scene, textColor: '#000000' });
     expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('見出しを直していなければ、タイトルが変わると見出しも変わる', () => {
     const { heading, update } = setup();
-    update(URL, { ...style, title: '夏の宝探し' });
+    update(URL, { ...scene, title: '夏の宝探し' });
     expect(heading()).toHaveValue('夏の宝探し');
   });
 
@@ -178,15 +198,17 @@ describe('PrintPoster', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
   });
 
-  it('URL・色が変わるとカードも消え、カードを先に作ってもポスターと両方出せる', async () => {
-    const { create, createCards: cards, update } = setup();
+  it('URL・色が変わるとカードと卓上 POP も消え、カードを先に作ってもポスターと両方出せる', async () => {
+    const { create, createCards: cards, createPop: makePop, update } = setup();
     await cards();
     await create();
-    expect(screen.getAllByRole('img')).toHaveLength(2);
+    await makePop();
+    expect(screen.getAllByRole('img')).toHaveLength(3);
     update('https://example.com/new/');
     expect(screen.queryByRole('img')).toBeNull();
     await cards();
-    update('https://example.com/new/', { ...style, color: '#000000' });
+    await makePop();
+    update('https://example.com/new/', { ...scene, color: '#000000' });
     expect(screen.queryByRole('img')).toBeNull();
   });
 
@@ -207,5 +229,212 @@ describe('PrintPoster', () => {
     await cards();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getAllByRole('img')).toHaveLength(2);
+  });
+
+  it('同じ文で卓上 POP を作って保存でき、ほかの紙と 3 つとも出せる。文を変えると全部消える', async () => {
+    const { user, heading, create, createCards: cards, createPop: makePop } = setup();
+    await create();
+    await cards();
+    await makePop();
+    expect(createPop).toHaveBeenCalledExactlyOnceWith({
+      heading: 'みんなの宝探し',
+      message: MESSAGE,
+      url: URL,
+      color: '#e52e2e',
+      textColor: '#ffffff',
+    });
+    expect(screen.getAllByRole('img')).toHaveLength(3);
+    expect(screen.getByRole('img', { name: '卓上 POP の紙の見本' })).toHaveAttribute(
+      'src',
+      POP_PNG,
+    );
+    const save = screen.getByRole('link', { name: '卓上 POP を保存（PNG）' });
+    expect(save).toHaveAttribute('href', POP_PNG);
+    expect(save).toHaveAttribute('download', 'ar-p1-pop.png');
+    expect(
+      screen.getByText(
+        '用紙サイズを A4 にして厚めの紙に印刷し、点線で折って三角に立て、「のりしろ」で留めてください。置く前にスマホで読み取れることを確かめてください',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(screen.getByRole('img', { name: '卓上 POP の紙の見本' })).toBeInTheDocument();
+    await user.type(heading(), '！');
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('見出しが空なら卓上 POP も作らず、作れなかったら理由を出して先に作った紙を残す', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(createPop).mockImplementationOnce(() => {
+      throw new Error('canvas');
+    });
+    const { user, heading, create, createPop: makePop } = setup();
+    await create();
+    await makePop();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '卓上 POP を作れませんでした。もう一度お試しください',
+    );
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    await makePop();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    await user.clear(heading());
+    await makePop();
+    expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
+    expect(createPop).toHaveBeenCalledTimes(2);
+  });
+
+  it('チェックは初めから付いていて、外すと絵を読まずに、絵の無いポスターを作る', async () => {
+    const { user, create } = setup();
+    expect(screen.getByRole('checkbox', { name: SCENE_CHECK })).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    await create();
+    expect(loadPicture).not.toHaveBeenCalled();
+    expect(createPoster).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ heading: 'みんなの宝探し' }),
+      null,
+    );
+    expect(screen.getByRole('img')).toBeInTheDocument();
+  });
+
+  it('かざす画像を入れたときは、かざして確かめるように書く', async () => {
+    const { user, create } = setup(URL, target);
+    expect(screen.getByRole('checkbox', { name: TARGET_CHECK })).toBeChecked();
+    const note =
+      '用紙サイズを A4 にして印刷し、貼る前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください';
+    await create();
+    expect(loadPicture).toHaveBeenCalledExactlyOnceWith('/ar/p1/image-1.jpg');
+    expect(createPoster).toHaveBeenCalledWith(expect.anything(), { kind: 'target', image });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: TARGET_CHECK }));
+    await create();
+    expect(screen.queryByText(note)).toBeNull();
+    expect(
+      screen.getByText(
+        '用紙サイズを A4 にして印刷し、貼る前にスマホで読み取れることを確かめてください',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('チェックを変えるとポスターだけが消え、戻すとまた出る。絵が変わっても消える', async () => {
+    const { user, create, createCards: cards, update } = setup();
+    await create();
+    await cards();
+    const check = screen.getByRole('checkbox', { name: SCENE_CHECK });
+    await user.click(check);
+    expect(screen.queryByRole('img', { name: 'A4 のポスターの見本' })).toBeNull();
+    expect(screen.getByRole('img', { name: '配るカードを並べた紙の見本' })).toBeInTheDocument();
+    await user.click(check);
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    update(URL, { ...scene, picture: { kind: 'scene', file: 'scene-beach-day.jpg' } });
+    expect(screen.queryByRole('img', { name: 'A4 のポスターの見本' })).toBeNull();
+    expect(screen.getByRole('img', { name: '配るカードを並べた紙の見本' })).toBeInTheDocument();
+  });
+
+  it('絵を読む間はボタンを押せず、その間に文を変えたら、できたポスターを出さない', async () => {
+    let finish = (_: HTMLImageElement) => {};
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { user, heading, create } = setup();
+    await create();
+    expect(screen.getByRole('button', { name: 'ポスターを作っています…' })).toBeDisabled();
+    await user.type(heading(), '！{Enter}');
+    expect(loadPicture).toHaveBeenCalledOnce();
+    await act(async () => finish(image));
+    expect(screen.queryByRole('img')).toBeNull();
+    await create();
+    expect(createPoster).toHaveBeenLastCalledWith(
+      expect.objectContaining({ heading: 'みんなの宝探し！' }),
+      { kind: 'scene', image },
+    );
+    expect(screen.getByRole('img')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['読めた', () => Promise.resolve(image)],
+    ['読めなかった', () => Promise.reject(new Error('404'))],
+  ])('絵を読む間に見出しを空にして出た誤りは、前の絵が%sときも消えない', async (_, end) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let finish = () => {};
+    const wait = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    vi.mocked(loadPicture).mockReturnValueOnce(wait.then(end));
+    const { user, heading, create, createCards: cards } = setup();
+    await create();
+    await user.clear(heading());
+    await cards();
+    await act(async () => finish());
+    expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
+    expect(screen.getByRole('button', { name: 'ポスターを作る' })).toBeEnabled();
+  });
+
+  it('絵を読む間に文を元へ戻したら、前に作ったポスターを出したままにする', async () => {
+    let finish = (_: HTMLImageElement) => {};
+    const { user, heading, create } = setup();
+    await create();
+    await user.type(heading(), '！');
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await create();
+    await user.type(heading(), '{Backspace}');
+    await act(async () => finish(image));
+    expect(screen.getByRole('img')).toBeInTheDocument();
+  });
+
+  it('絵を読む間に出た配るカードの誤りは、ポスターができても消えない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let finish = (_: HTMLImageElement) => {};
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    vi.mocked(createCards).mockImplementationOnce(() => {
+      throw new Error('canvas');
+    });
+    const { create, createCards: cards } = setup();
+    await create();
+    await cards();
+    await act(async () => finish(image));
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('配るカードを作れませんでした');
+  });
+
+  it('絵を読む間に作った配るカードは、ポスターができても残る', async () => {
+    let finish = (_: HTMLImageElement) => {};
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { create, createCards: cards } = setup();
+    await create();
+    await cards();
+    await act(async () => finish(image));
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+  });
+
+  it('絵を読めなかったら理由を出し、チェックを外せば作れる', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('404');
+    vi.mocked(loadPicture).mockRejectedValueOnce(failure);
+    const { user, create } = setup();
+    await create();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '絵を読み込めませんでした。もう一度お試しください。チェックを外すと、絵の無いポスターを作れます',
+    );
+    expect(log).toHaveBeenCalledWith(failure);
+    expect(createPoster).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'ポスターを作る' })).toBeEnabled();
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await create();
+    expect(screen.getByRole('img')).toBeInTheDocument();
   });
 });

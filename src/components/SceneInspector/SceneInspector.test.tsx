@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import { SCENES } from '../../lib/ar360/scenes';
 import type { UploadedImage } from '../../lib/projects/types';
+import { FoldProvider } from '../FoldGroup/FoldGroup';
 import {
   SceneHierarchy,
   type SceneSection,
@@ -34,7 +36,7 @@ function Harness({
   const [selection, setSelection] = useState<SceneSelection | null>(start);
   latest = config;
   return (
-    <>
+    <OpenFolds>
       <SceneHierarchy
         config={config}
         selection={selection}
@@ -50,7 +52,7 @@ function Harness({
         onChange={setConfig}
         onUpload={onUpload}
       />
-    </>
+    </OpenFolds>
   );
 }
 
@@ -70,6 +72,72 @@ describe('SceneInspector', () => {
     expect(latest.objects.map((o) => o.height)).toEqual([undefined, 1, undefined, undefined]);
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button).toHaveFocus();
+  });
+
+  it('よく直す項目だけを出し、位置・向き・動きは開閉する欄に分ける（editor-look.md の R6）', () => {
+    render(
+      <FoldProvider>
+        <SceneInspector
+          config={{ ...editConfig, layout: { type: 'manual' } }}
+          uploads={editUploads}
+          errors={[]}
+          originalBackground={null}
+          selection={object(1)}
+          onChange={() => {}}
+          onUpload={vi.fn()}
+        />
+      </FoldProvider>,
+    );
+    const labels = () => [...document.querySelectorAll('label')].map((l) => l.textContent);
+    const always = labels();
+    expect(always).toEqual([
+      '形',
+      '色',
+      '光らせる',
+      'ラベル（12 文字まで）',
+      '押すと説明を出す',
+      '大きさ（0.2〜3 倍）',
+    ]);
+    const inside = (name: string) => {
+      const head = screen.getByRole('button', { name });
+      fireEvent.click(head);
+      const added = labels().filter((l) => !always.includes(l));
+      fireEvent.click(head);
+      return added;
+    };
+    expect(inside('位置（m）')).toEqual(['X（右が +）', 'Y（上が +）', 'Z（手前が +）']);
+    expect(inside('向き（度）')).toEqual(['X の向き', 'Y の向き', 'Z の向き']);
+    expect(inside('動き')).toEqual(['周りを回る', '揺れ方', '自転する']);
+  });
+
+  it.each([
+    ['位置（m）', { height: 9 }],
+    ['位置（m）', { distance: 99 }],
+    ['向き（度）', { rotation: { x: 0, y: 999, z: 0 } }],
+  ])('閉じた「%s」の中に誤りがあれば、開いて見せる（editor-look.md の R8）', (title, wrong) => {
+    const objects = editConfig.objects.map((o, i) =>
+      i === 0
+        ? { ...o, azimuth: 0, distance: 5, height: 0, ...wrong }
+        : { ...o, azimuth: 0, distance: 5 },
+    );
+    const config = { ...editConfig, layout: { type: 'manual' as const }, objects };
+    render(
+      <FoldProvider>
+        <SceneInspector
+          config={config}
+          uploads={editUploads}
+          errors={draftErrors(config, editUploads, [])}
+          originalBackground={null}
+          selection={object(0)}
+          onChange={() => {}}
+          onUpload={vi.fn()}
+        />
+      </FoldProvider>,
+    );
+    const opened = screen
+      .getAllByRole('button', { expanded: true })
+      .map((button) => button.textContent);
+    expect(opened).toEqual([title]);
   });
 
   it('誤りのある項目は、直すまでほかのオブジェクトにそろえられない', () => {
@@ -106,6 +174,10 @@ describe('SceneInspector', () => {
     expect(latest.objects[1]).toMatchObject({ shape: 'treasureChest' });
     await userEvent.selectOptions(within(group).getByLabelText('形'), '雪だるま');
     expect(latest.objects[1]).toMatchObject({ shape: 'snowman' });
+    await userEvent.selectOptions(within(group).getByLabelText('形'), '優勝カップ');
+    expect(latest.objects[1]).toMatchObject({ shape: 'trophy' });
+    await userEvent.selectOptions(within(group).getByLabelText('形'), '家');
+    expect(latest.objects[1]).toMatchObject({ shape: 'house' });
     await userEvent.selectOptions(within(group).getByLabelText('形'), 'torus');
     fireEvent.change(
       within(screen.getByRole('group', { name: '2. ドーナツ' })).getByLabelText('色'),
@@ -317,6 +389,43 @@ describe('SceneInspector', () => {
     expect(screen.getByText(note)).toBeInTheDocument();
     await userEvent.click(pickUp);
     expect(latest.features).toEqual({ ...editConfig.features, pickUp: false });
+  });
+
+  it('押すと説明を出す: 見出しと文を直せ、空の見出しは誤りになる。外すと項目を消す（ar360-tap-info.md の R8）', async () => {
+    render(<Harness start={object(0)} />);
+    const check = screen.getByRole('checkbox', { name: '押すと説明を出す' });
+    expect(check).not.toBeChecked();
+    await userEvent.click(check);
+    expect(latest.objects[0]?.info).toEqual({ heading: '見出し', text: '' });
+    const heading = screen.getByLabelText('説明の見出し（30 文字まで）');
+    await userEvent.clear(heading);
+    expect(heading).toHaveAccessibleDescription('1 文字以上にしてください');
+    await userEvent.type(heading, '月のランプ');
+    const text = screen.getByLabelText('説明の文（200 文字まで）');
+    await userEvent.type(text, '月面の明かり');
+    expect(latest.objects[0]?.info).toEqual({ heading: '月のランプ', text: '月面の明かり' });
+    expect(latest.objects[1]).toEqual(editConfig.objects[1]);
+    expect(heading).not.toHaveAccessibleDescription();
+    fireEvent.change(text, { target: { value: 'あ'.repeat(201) } });
+    expect(text).toHaveAccessibleDescription(/200 文字以下/);
+    expect(screen.getByText(/この画面では押しても開かない/)).toBeInTheDocument();
+    await userEvent.click(check);
+    expect(latest.objects[0]).toEqual(editConfig.objects[0]);
+  });
+
+  it('見つけるゲームが ON なら、説明の付いた物にだけ欄を残し、効かないことを添える（ar360-tap-info.md の R8）', () => {
+    const info = { heading: '月のランプ', text: '' };
+    const initial = {
+      ...editConfig,
+      features: { ...editConfig.features, findGame: true },
+      objects: editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o)),
+    };
+    const { unmount } = render(<Harness initial={initial} start={object(0)} />);
+    expect(screen.getByRole('checkbox', { name: '押すと説明を出す' })).toBeChecked();
+    expect(screen.getByText('見つけるゲームが ON の間は、説明は出ません')).toBeInTheDocument();
+    unmount();
+    render(<Harness initial={initial} start={object(1)} />);
+    expect(screen.queryByRole('checkbox', { name: '押すと説明を出す' })).toBeNull();
   });
 
   it('環境音を選べ、編集画面では鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8）', async () => {
@@ -936,9 +1045,10 @@ describe('SceneInspector', () => {
     });
     expect(within(features()).getByRole('button', { name: '色を足す' })).toBeDisabled();
     // 色の欄と「消す」は 1 色ずつ、間を空けるまとまりに入れる
-    expect(
-      within(features()).getByRole('button', { name: '色 2 を消す' }).parentElement,
-    ).toHaveClass('ambientColor');
+    // 消すボタンは、その色の入力欄と同じ行の右に置く（editor-look.md の R10）
+    expect(within(features()).getByRole('button', { name: '色 2 を消す' }).previousSibling).toBe(
+      within(features()).getByLabelText('色 2'),
+    );
     const third = within(features()).getByLabelText('色 3');
     await userEvent.clear(third);
     await userEvent.type(third, '#0000FF');

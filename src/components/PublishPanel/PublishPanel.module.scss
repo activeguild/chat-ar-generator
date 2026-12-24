@@ -1,0 +1,24 @@
+@use "../../styles/variables" as *;
+
+.download {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  padding-bottom: rem($spacing-sm);
+}
+
+.button {
+  min-height: rem($size-touch);
+  border-radius: rem($radius-pill);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-700;
+  font-size: rem($font-size-sm);
+}
+
+.error {
+  margin: 0;
+  color: $color-error-text;
+}

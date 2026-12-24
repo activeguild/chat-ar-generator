@@ -12,7 +12,7 @@ export const LP_IMAGE_LIMITS: ImageLimits = { bytes: 5 * MB, width: 4096, height
 /** アップロードした 360 度画像と一緒に受け付ける、粗い画像の上限（docs/specs/scene-fast-preview.md） */
 export const PREVIEW_LIMITS: ImageLimits = { bytes: 100 * 1024, width: 640, height: 640 };
 
-/** 送る前に画面で断るときの文言（サーバーが断るときと同じ） */
+/** サーバーが断るとき・画面で縮められずに断るときの文言 */
 export const IMAGE_MESSAGES = {
   badImage: 'JPEG か PNG の 10 MB 以下の画像を選んでください',
   lpImage: 'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',

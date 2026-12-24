@@ -8,6 +8,8 @@ import {
   APPEARS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
+  PART_MOTION_DESCRIPTION,
+  PART_MOTIONS,
   PART_TYPES,
 } from '../imageTracking/config';
 import { imageTrackingPresetGuide } from '../imageTracking/presets';
@@ -67,6 +69,25 @@ describe('TOOLS', () => {
       properties: { parts: { items: { properties: Record<string, unknown> } } };
     };
     expect(schema.properties.parts.items.properties.info).toMatchObject({
+      type: ['object', 'null'],
+      required: ['heading', 'text'],
+    });
+  });
+
+  it('360 度の進め方と物の説明に、押すと出る説明の付け方・やめ方・書く内容の決まりを含む（ar360-tap-info.md の R9）', () => {
+    const section = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+      SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
+    );
+    expect(section).toContain('info（{ heading, text }）');
+    expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
+    expect(section).toContain('見つけるゲームが ON の間は出ない');
+    expect(section).toContain('やめるときは info に null を書く');
+    const tool = TOOLS.find((t) => t.name === SET_AR_CONFIG);
+    const schema = tool?.input_schema as unknown as {
+      properties: { objects: { items: { properties: Record<string, unknown> } } };
+    };
+    expect(schema.properties.objects.items.properties.info).toMatchObject({
       type: ['object', 'null'],
       required: ['heading', 'text'],
     });
@@ -392,6 +413,56 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain('ケーキに文字は書けないので、名前や年数は文字の部品で添える');
   });
 
+  it('360 度・画像トラッキングの進め方に、優勝カップの使いどころと見え方の注意を含む（trophy-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に trophy（取っ手と台座の付いた優勝カップ）がある');
+    for (const guide of [ar360, imageTracking]) {
+      expect(guide).toContain('表彰・スポーツ大会・コンテスト');
+      expect(guide).toContain('金（#E0A526）・銀（#C4C9D1）・銅（#B0703A）');
+      expect(guide).toContain(
+        '台座と星の色はカップの色に合わせてこげ茶かクリーム色に自動で決まり、選べない',
+      );
+    }
+    expect(ar360).toContain('銘板に文字は書けないので、名前や順位はラベルに入れる');
+    expect(ar360).toContain('見つけるゲームの最後のごほうび');
+    expect(ar360).toContain(
+      '新しく置く優勝カップには rotation を書かない（x・z を変えると傾く）。すでに rotation のある優勝カップは、向きを直すとき以外は同じ値を書き続ける',
+    );
+    expect(imageTracking).toContain('銘板に文字は書けないので、名前や順位は文字の部品で添える');
+    expect(imageTracking).toContain(
+      '3D の形の trophy（優勝カップ）は、底を画像の面に着けていつも立ち（tilt でも変わらない）、星のある面は画像の下の辺の側を向く',
+    );
+    expect(imageTracking).toContain('正面から見る画像ではカップの口しか見えない');
+  });
+
+  it('360 度・画像トラッキングの進め方に、家の使いどころと見え方の注意を含む（house-shape.md の R6）', () => {
+    const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
+      SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
+    ).split('## 画像トラッキングの進め方');
+    expect(ar360).toContain('形に house（三角屋根と煙突の付いた家）がある');
+    for (const guide of [ar360, imageTracking]) {
+      expect(guide).toContain('住宅の展示場・工務店・不動産・リフォーム・引っ越し・保険の案内');
+      expect(guide).toContain(
+        'color は屋根と扉の色で、赤（#C0392B）・紺（#1F3A6B）・緑（#2F7D4F）が合',
+      );
+      expect(guide).toContain(
+        '壁の色は屋根の色に合わせてクリーム色か茶色に自動で決まり、窓の色も選べない。扉は開かない',
+      );
+      expect(guide).toContain('実際の建物の形や間取りには変えられない');
+      expect(guide).toContain('新しく置く家は spin を false に');
+    }
+    expect(ar360).toContain('地域や暮らしの紹介');
+    expect(ar360).toContain('揺れ方は揺れない（still）にすると、建っているように見える');
+    expect(imageTracking).toContain('地域の地図');
+    expect(ar360).toContain('新しく置く家には rotation を書かない（x・z を変えると傾く）');
+    expect(imageTracking).toContain(
+      '底を画像の面に着けていつも立ち（tilt でも変わらない）、扉のある面は画像の下の辺の側を向く',
+    );
+    expect(imageTracking).toContain('正面から見る画像では屋根しか見えないので勧めない');
+  });
+
   it('360 度・画像トラッキングの進め方に、雪だるまの使いどころと見え方の注意を含む（snowman-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -463,6 +534,18 @@ describe('TOOLS', () => {
       'spin（回りながら現れる）',
       'stand の部品を前後に近く並べるときは、手前（y の小さい）の部品から順に出す',
       '速さ・弾む回数・消えるときの動きは選べない',
+    ])
+      expect(line).toContain(words);
+  });
+
+  it('画像トラッキングの進め方に、部品の出た後の動きの選び方と、選べないことを含む（part-motion.md の R8）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('motion で、出た後も続く動き'));
+    for (const words of [
+      '3D の形・画像・文字・リンクのボタン',
+      'pulse（脈打つ）は押してほしいリンクのボタン',
+      '見てほしい 1〜3 個だけに付ける',
+      '動きの幅・速さは選べず、2 つは重ねられない',
+      '省くと残り、やめるときは still を書く',
     ])
       expect(line).toContain(words);
   });
@@ -575,7 +658,7 @@ describe('TOOLS', () => {
     expect(features.required).not.toContain('completion');
     expect(tool?.description).toContain('features.completion');
     expect(SYSTEM_PROMPT).toContain(
-      '見つけるゲームが ON なら、全部見つけた後に伝えたいこと（景品の受け取り方・お礼など）があるかを聞き、あればクリアのメッセージ（features.completion）を提案する。景品・クーポンの中身や受け取り方は、ユーザーが話したことだけを書き、作らない。カードには「もう一度遊ぶ」のボタンがいつも付き、最初から遊び直せる（店頭・イベントで順に遊ぶ、子どもが繰り返すなどの体験に向く。設定では消せない）。もう一度遊べるようにしてほしいと頼まれたら、クリアのメッセージのある設定で set_ar_config を呼んで書き出し直してから、付いていることを伝える（前に書き出したページには、書き出し直すまで付かないため）',
+      '見つけるゲームが ON なら、全部見つけた後に伝えたいこと（景品の受け取り方・お礼など）があるかを聞き、あればクリアのメッセージ（features.completion）を提案する。景品・クーポンの中身や受け取り方は、ユーザーが話したことだけを書き、作らない。カードには「もう一度遊ぶ」のボタンがいつも付き、最初から遊び直せる（店頭・イベントで順に遊ぶ、子どもが繰り返すなどの体験に向く。設定では消せない）。もう一度遊べるようにしてほしいと頼まれたら、クリアのメッセージのある設定で set_ar_config を呼んで書き出し直してから、付いていることを伝える（前に書き出したページには、書き出し直すまで付かないため）。撮影ボタン（ui.photo）も出していれば、カードに「記念写真を撮る」のボタンも付き、3 秒（タイマーで 10 秒を選んでいれば 10 秒）数えて撮った後にカードへ戻る（設定では消せない。これも、前に書き出したページには書き出し直すまで付かない）',
     );
   });
 
@@ -614,6 +697,19 @@ describe('TOOLS', () => {
       'spin（画像の面と平行に 1 回転しながら大きくなる）',
     ])
       expect(APPEAR_DESCRIPTION).toContain(words);
+    // part-motion.md の R8
+    expect(part?.properties.motion).toMatchObject({
+      enum: [...PART_MOTIONS],
+      description: PART_MOTION_DESCRIPTION,
+    });
+    for (const words of [
+      'shape・image・text・link だけ',
+      '前に付けた動きは省くと残る',
+      'still を書く',
+      '1〜3 個だけ',
+      '幅・速さは選べない',
+    ])
+      expect(PART_MOTION_DESCRIPTION).toContain(words);
     expect(part?.required).toEqual(['type', 'x', 'y', 'z', 'size', 'tilt', 'appear']);
     // URL を作らせない（R7）
     expect(part?.description).toContain(
@@ -768,7 +864,7 @@ describe('TOOLS', () => {
                   rotation: {
                     type: 'object',
                     description:
-                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
+                      '向き（度、x・y・z それぞれ -180〜180、既定 0）。自転するときはこの向きから回る。heart・star・crescent・gem・coin・flower・arrow・fish・bird・daruma・treasureChest・snowman・trophy・house は 0 で表が体験する人（中心）を向き、この値はそこからの回転になる（人に向けるために y を書かない）。arrow は 0 で右（→）を指し、z で回す（体験する人から見て正の値で左回り。90 で上、180 で左、-90 で下）。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）は 0 で頭が右を向き、左向きにするには y を 180 にする（z を 180 にすると逆さになる）。泳ぐ・飛ぶように見せるときは spin を false にする（自転するとその場で回ってしまう）',
                     properties: {
                       x: { type: 'number' },
                       y: { type: 'number' },
@@ -801,6 +897,13 @@ describe('TOOLS', () => {
                     type: 'boolean',
                     description:
                       '見つけるゲームのはずれにするか（既定 false）。見つけるゲームが ON のときだけ効く。押すと首を振って × が付き、見つけた数に入らない。はずれが 1 つでもあると、押した物だけが答えになり（見つめる・近づくでは見つからない）、照準は出ない。探す物（はずれでない物）を 1 つ以上残す。書き直すときに省くと探す物に戻るので、はずれの物には書き続ける',
+                  },
+                  info: {
+                    type: ['object', 'null'],
+                    description:
+                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
+                    properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                    required: ['heading', 'text'],
                   },
                 },
                 required: ['shape', 'color', 'label'],
@@ -1123,7 +1226,7 @@ describe('TOOLS', () => {
                 pickUp: {
                   type: 'boolean',
                   description:
-                    '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。どの物も手に取れ、物ごとには選べない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
+                    '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。押すと出る説明（info）の無い物は、どれも手に取れる。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
                 },
                 ambientSound: {
                   type: 'string',
@@ -1366,6 +1469,26 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(ImageTrackingInput.shape.target.shape.showOnPc.description).toBe(showOnPc.description);
   });
 
+  it('手に取って見る設定を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきを伝える（part-pick-up.md の R11）', () => {
+    const { features } = schema.properties as unknown as {
+      features: {
+        properties: { pickUp: { type: string; description: string } };
+        required: string[];
+      };
+    };
+    const { pickUp } = features.properties;
+    expect(pickUp.type).toBe('boolean');
+    expect(pickUp.description).toContain('省くと前の値が残るので、やめるときは false を書く');
+    expect(features.required).toEqual(['fireworks', 'ambient']);
+    expect(ImageTrackingInput.shape.features.shape.pickUp.description).toBe(pickUp.description);
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.startsWith('- 押した物を手に取って見られるようにできる'),
+    );
+    expect(line).toContain('商品・作品・記念の品・写真');
+    expect(line).toContain('説明のある物は、押すと説明が出る');
+    expect(line).toContain('省くと前の値が残り、やめるときは false を書く');
+  });
+
   it('プロンプトで、PC の画面でも試してもらうか、来てもらうかを聞かせる（lp-target-on-pc.md の R7）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('target.showOnPc'));
     expect(line).toContain('「かざす画像を出す」のボタン');
@@ -1421,9 +1544,11 @@ describe('prompt の画像トラッキング', () => {
 
   it('種類を変えるときは、引き継ぐもの・使わなくなるものを伝えて確認させる（R2）', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベル・周囲の演出・花火）と、使わなくなるもの',
+      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベルと押すと出る説明・周囲の演出・花火・手に取って見る）と、使わなくなるもの',
     );
-    expect(SYSTEM_PROMPT).toContain('ask_user で確認を取ってから、新しい種類のツールで書き出す');
+    expect(SYSTEM_PROMPT).toContain(
+      'ask_user で確認を取ってから、新しい種類のツールで書き出す（引き継ぐものも、前の種類の設定からは自動で入らないので、すべて書く。手に取って見るが ON だったら features.pickUp に true を書く）',
+    );
   });
 });
 

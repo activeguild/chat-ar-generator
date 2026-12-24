@@ -1,24 +1,60 @@
 @use "../../styles/variables" as *;
 
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: rem($spacing-sm);
-  align-items: flex-start;
   width: 100%;
+  padding: rem($size-composer-frame);
+  border-radius: rem($radius-composer + $size-composer-frame);
+  background: $color-tint;
 }
 
 .heading {
   margin: 0;
+  padding: rem($spacing-sm) rem($spacing-lg) rem($spacing-md);
+  color: $color-tint-text;
   font-size: rem($font-size-base);
   font-weight: $font-weight-bold;
 }
 
+.box {
+  padding: rem($spacing-lg) rem($spacing-md) rem($spacing-md);
+  border-radius: rem($radius-composer);
+  background: $color-white;
+
+  /* 入力欄は枠を持たないので、打てる場所を囲みごと示す */
+  &:has(.input:focus-visible) {
+    outline: 2px solid $color-primary;
+  }
+}
+
 .input {
+  display: block;
   width: 100%;
-  padding: rem($spacing-sm);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
+  padding: 0 rem($spacing-sm);
+  border: none;
+  outline: none;
+  background: none;
+  color: $color-black;
   font: inherit;
+  font-size: rem($font-size-lg);
   resize: vertical;
+
+  &::placeholder {
+    color: $color-gray-600;
+    opacity: 1;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+  align-items: center;
+  margin-top: rem($spacing-sm);
+}
+
+.submit {
+  min-height: rem($size-touch);
+  margin-left: auto;
+  padding: 0 rem($spacing-xl);
+  border-radius: rem($radius-pill);
 }

@@ -10,10 +10,11 @@
 import { createAmbient } from './ambient.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
-import { keepStartInView } from './lp-start-button.js';
+import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds } from './part-appear.js';
+import { appearPose, appearSeconds, layerOrder, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
+import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import {
   addAccents,
   balloonGeometry,
@@ -22,8 +23,10 @@ import {
   darumaGeometry,
   flatGeometry,
   giftGeometry,
+  houseGeometry,
   snowmanGeometry,
   treasureChestGeometry,
+  trophyGeometry,
 } from './shapes.js';
 import { createSparkPoints, dotTexture } from './spark-points.js';
 import { cameraTrouble, showTrouble } from './start-trouble.js';
@@ -62,6 +65,8 @@ const GEOMETRIES = {
   cake: (T) => cakeGeometry(T, 1, -0.25),
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),
   snowman: (T) => snowmanGeometry(T, 1, -0.25),
+  trophy: (T) => trophyGeometry(T, 1, -0.25),
+  house: (T) => houseGeometry(T, 1, -0.25),
 };
 
 const LINE_SECONDS = 3;
@@ -74,6 +79,8 @@ const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
 /** 説明の印のまわりで、押したことにする幅（px） */
 const INFO_TOUCH_MARGIN = 22;
+/** 押した所から、この幅を超えて動いたらドラッグとみなす（タッチの揺れはよく 8〜10 px ほどある。px） */
+const DRAG_PX = 10;
 /** 1 フレームで進める時間の上限（秒）。時計と、粒などの動き */
 const MAX_ELAPSED = 0.5;
 const MAX_STEP = 0.05;
@@ -129,6 +136,7 @@ export function startImageTracking(THREE, config) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
   if (!editor) {
+    coverHud();
     startLpShare();
     const { file, showOnPc } = config.target;
     if (showOnPc) void startOpenOnPhone({ target: `./${file}` });
@@ -165,7 +173,7 @@ export function startImageTracking(THREE, config) {
     // ここで受け取らないとボタンが押せないまま何も出ない。押したら（プレビューはすぐに）理由を出す
     console.error(err);
     const refuse = () => {
-      $('start').style.display = 'none';
+      leaveLp();
       const snd = $('snd');
       if (snd) snd.style.display = 'none';
       showError('unsupported');
@@ -240,15 +248,22 @@ export function startImageTracking(THREE, config) {
     $('snd').textContent = soundOn ? '音あり' : '音なし';
   });
 
-  // ---------- 押すと出る説明 ----------
+  // ---------- 手に取って見る・押すと出る説明 ----------
+  const dock = document.querySelector('.hud-bottom');
+  // 編集画面では、押すのは部品を選ぶため
+  const hand =
+    config.features.pickUp && !partsEditor
+      ? createPartHand(THREE, { camera, anchor, dock, instant: reduceMotion })
+      : null;
   const infos = createPartInfo(THREE, {
     camera,
     anchor,
-    dock: document.querySelector('.hud-bottom'),
+    dock,
     viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
     reduceMotion,
     // 編集画面では、押すのは部品を選ぶため
     showHint: !partsEditor,
+    isShown: () => anchor.visible && !hand?.isHolding(),
   });
 
   // ---------- 部品 ----------
@@ -266,6 +281,81 @@ export function startImageTracking(THREE, config) {
   /** 板（幅 1・高さ aspect）を作る */
   function board(material, aspect) {
     return new THREE.Mesh(new THREE.PlaneGeometry(1, aspect), material);
+  }
+
+  /** 透ける所を除いて、奥行きだけを書く板。塗り重ねる板そのものに書かせると、重ねた板の透明な所が下の板に穴を開ける */
+  function seal(mesh) {
+    const { material } = mesh;
+    const { side } = material;
+    // 透ける物の列に入れて、色を塗った後に描く
+    const common = { side, transparent: true, colorWrite: false };
+    const twin = new THREE.Mesh(
+      mesh.geometry,
+      material.isShaderMaterial
+        ? new THREE.ShaderMaterial({
+            ...common,
+            uniforms: material.uniforms,
+            vertexShader: CHROMA_VERTEX,
+            fragmentShader: CHROMA_FRAGMENT,
+          })
+        : new THREE.MeshBasicMaterial({ ...common, map: material.map, alphaTest: 0.1 }),
+    );
+    // 押した所の判定は、元の板だけで見る
+    twin.raycast = () => {};
+    mesh.add(twin);
+    return { mesh, twin };
+  }
+
+  const inAnchor = new THREE.Matrix4();
+  const sortPoint = new THREE.Vector3();
+  const sight = new THREE.Vector3();
+  /** 描く順を、anchor の中の点 (x, y, z) の遠近で決めさせる（透ける物は boundingSphere の中心の遠い順に描かれる） */
+  function sortAt(mesh, x, y, z) {
+    const { center, radius } = mesh.geometry.boundingSphere;
+    inAnchor.copy(mesh.matrixWorld).invert().multiply(anchor.matrixWorld);
+    sortPoint.set(x, y, z).applyMatrix4(inAnchor);
+    mesh.boundingSphere ??= new THREE.Sphere();
+    // 画面の外かどうかもこの球で決まるので、ずらした分だけ広げて、見えている部品が消えないようにする
+    mesh.boundingSphere.set(sortPoint, radius + sortPoint.distanceTo(center));
+  }
+
+  /** 板の高さは読み込むまで分からないので、決まるたびに、重なりと塗る順を決め直す。
+   * 編集画面の止めた表示や、動きを減らす設定の端末でも、重なりの上下は動くときと同じにする */
+  function layAgain() {
+    const placed = parts.map(({ spec, place }) => ({ ...spec, span: place.span ?? place.height }));
+    parts.forEach(({ place }, i) => {
+      place.layer = layerOrder(placed, placed[i]);
+      if (place.layer && place.seals.length === 0) place.seals = place.meshes.map(seal);
+    });
+  }
+
+  /** 塗り重ねる板の描く順を決める。laid でなければ、ほかの部品と同じに描く */
+  function layBoards({ holder, layer, seals }, laid) {
+    let toCamera = 1;
+    if (laid && layer.at) {
+      holder.updateWorldMatrix(true, true);
+      // 遠近はカメラの向く方向で比べられるので、低い所から見上げるように向けると、画像から離れるほど奥になる
+      camera
+        .getWorldDirection(sight)
+        .transformDirection(inAnchor.copy(anchor.matrixWorld).invert());
+      toCamera = sight.z > 0 ? -1 : 1;
+    }
+    for (const { mesh, twin } of seals) {
+      mesh.material.depthWrite = !laid;
+      mesh.renderOrder = 0;
+      twin.visible = laid;
+      twin.material.map = mesh.material.map;
+      if (!laid) continue;
+      const { at, color, depth } = layer;
+      if (at) {
+        sortAt(mesh, at.x, at.y, at.z + color * toCamera);
+        sortAt(twin, at.x, at.y, at.z + depth * toCamera);
+        twin.renderOrder = 0;
+      } else {
+        mesh.renderOrder = color;
+        twin.renderOrder = depth;
+      }
+    }
   }
 
   /**
@@ -296,13 +386,25 @@ export function startImageTracking(THREE, config) {
       solid: null,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
-      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法 */
+      /** 重なりを見るときの縦の広がり。中身の高さと違うときだけ入れる */
+      span: undefined,
+      meshes: [],
+      /** 寝かせて重ねた板を塗る順（part-appear.js の layerOrder）と、その奥行きだけを書く板 */
+      layer: null,
+      seals: [],
+      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法（low は下の端の高さ） */
       put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
+        object.traverse((o) => {
+          if (!o.isMesh) return;
+          o.geometry.computeBoundingSphere();
+          place.meshes.push(o);
+        });
         place.height = height;
         place.solid = solid;
+        layAgain();
       },
     };
     return place;
@@ -323,12 +425,15 @@ export function startImageTracking(THREE, config) {
       appearAt: 0,
       update: null,
       materials: [],
+      // 同じ動きの部品の中での番号（動きをずらすため）
+      motionOrder: parts.filter((other) => other.spec.motion === spec.motion).length,
     };
     // 動画が終わるまで出さない部品は、見つけても動画の ended まで隠しておく
     part.waiting = spec.afterVideo === true && !still;
     place.holder.visible = false;
     build(part, place);
     parts.push(part);
+    layAgain();
     return part;
   }
 
@@ -336,6 +441,8 @@ export function startImageTracking(THREE, config) {
   function track(part, material) {
     material.transparent = true;
     material.userData.baseOpacity = material.opacity;
+    // 先に描かれたとき、透明な所の奥行きが、後ろに見える部品へ穴を開けないようにする
+    material.alphaTest = 0.01;
     part.materials.push(material);
     return material;
   }
@@ -405,7 +512,7 @@ export function startImageTracking(THREE, config) {
         points.push(at.y - center, at.z);
       }
     });
-    return { center, points };
+    return { center, low: box.min.y, points };
   }
 
   function buildShape(spec, part, place) {
@@ -706,6 +813,7 @@ void main() {
   float green = c.g - max(c.r, c.b);
   float alpha = 1.0 - smoothstep(0.06, 0.22, green);
   c.g = min(c.g, max(c.r, c.b) + 0.02);
+  if (alpha < 0.01) discard;
   gl_FragColor = vec4(c.rgb, alpha * opacity);
 }`;
 
@@ -768,6 +876,8 @@ void main() {
           b.mesh.position.y = aspect / 2 + b.aspect / 2 + 0.05;
           figure.add(b.mesh);
         }
+        // 吹き出しは頭の上に出る。中心から上下に同じだけ広がるとみなす
+        place.span = aspect + 2 * Math.max(0, ...bubbles.map((b) => b.aspect + 0.05));
         place.put(figure, aspect);
         part.figure = mesh;
       },
@@ -1088,6 +1198,23 @@ void main() {
 
   // ---------- 毎フレーム ----------
   const worldScale = new THREE.Vector3();
+  const motionAxis = new THREE.Vector3();
+  const restCenter = new THREE.Vector3();
+  const inEntrance = new THREE.Matrix4();
+  /**
+   * 部品を描く順を、出た後の動きで変えない。そのままだと、重ねた部品の一方が動いて遠近が入れ替わるたびに、
+   * 上の部品が消えたり、下の部品に穴が開いたりする。動いていないときの中心の遠近で決めさせる
+   */
+  function keepDrawOrder({ holder, entrance, meshes }) {
+    holder.updateWorldMatrix(true, true);
+    for (const mesh of meshes) {
+      // 動きは entrance だけに付くので、entrance の中での位置を、holder の中の位置とみなす
+      inEntrance.copy(entrance.matrixWorld).invert().multiply(mesh.matrixWorld);
+      restCenter.copy(mesh.geometry.boundingSphere.center).applyMatrix4(inEntrance);
+      restCenter.applyMatrix4(holder.matrix);
+      sortAt(mesh, restCenter.x, restCenter.y, restCenter.z);
+    }
+  }
   function animate(elapsed) {
     // 待ち時間と回る速さは実際の秒で数える（描画が遅い端末で、待ち時間や 1 周が長くならないように）。
     // 粒の動きは 1 フレームの進みを小さく抑える（タブを戻した直後などに粒が飛ばないように）
@@ -1098,9 +1225,10 @@ void main() {
         if (!found || part.dueAt === null || clock < part.dueAt) continue;
         showPart(part, clock);
       }
-      const { orbit } = part.spec;
+      const { orbit, motion } = part.spec;
       const appear = reduceMotion ? 'instant' : part.spec.appear;
-      const { holder, entrance, tilt, body, height, solid } = part.place;
+      const { place } = part;
+      const { holder, entrance, tilt, body, height, solid } = place;
       const shownFor = clock - part.appearAt;
       part.settled = shownFor >= appearSeconds(appear);
       // 中心の周りを回る（R24）。編集画面の止めた表示では、ギズモで動かせるよう置いた所に止める
@@ -1125,8 +1253,34 @@ void main() {
       entrance.scale.setScalar(pose.scale);
       entrance.rotation.set(pose.lean, 0, pose.turn);
       entrance.position.set(0, pose.y, pose.z);
+      // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
+      const moving = part.settled && motion && !reduceMotion && !still;
+      if (moving) {
+        const angle = solid ? Math.PI / 2 : tilt.rotation.x;
+        const since = shownFor - appearSeconds(appear);
+        const size = body.scale.x;
+        const sink = solid ? Math.max(0, -(tilt.position.z + solid.low * size)) : 0;
+        const moved = motionPose(
+          motion,
+          { since, clock, order: part.motionOrder },
+          { angle, size, sink },
+        );
+        entrance.scale.setScalar(moved.scale);
+        entrance.quaternion.setFromAxisAngle(
+          motionAxis.set(0, -Math.sin(angle), Math.cos(angle)),
+          moved.roll,
+        );
+        entrance.position.set(0, moved.y, moved.z);
+      }
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);
+      // 描く順は、part.update が中身（弾むキャラクターなど）を動かした後に決める。
+      // 前のフレームの中心は、見つけ直して登場し直す間などに残さない
+      for (const mesh of place.meshes) mesh.boundingSphere = undefined;
+      if (moving) keepDrawOrder(place);
+      // 落ちてくる・起き上がる間は面から離れるので、塗り重ねない
+      const flat = pose.lean === 0 && pose.z === 0 && (pose.raise === 1 || z === 0);
+      layBoards(place, place.layer !== null && flat);
     }
     if (found && fireworksOn && clock >= nextFirework) {
       firework();
@@ -1135,10 +1289,16 @@ void main() {
     updateFireworks(dt);
     updateTap(dt, clock);
     if (ambient && anchor.visible) ambient.update(dt, undefined, viewFacing());
+    hand?.update(dt);
     infos.update(clock);
     anchor.getWorldScale(worldScale);
     for (const { material, base, scale } of pointMaterials)
       material.size = base * scale * worldScale.x;
+  }
+
+  function draw() {
+    renderer.render(scene, camera);
+    hand?.render(renderer);
   }
 
   // ---------- タップ（リンク） ----------
@@ -1158,6 +1318,44 @@ void main() {
   const pointer = new THREE.Vector2();
   // プレビューで回り込むドラッグを離したときにも click が来る。ドラッグだったらリンクを開かない
   let dragged = false;
+
+  if (hand) {
+    // 手に取っている間のなぞり。始めに触れた 1 本の指だけで回す
+    let finger = null;
+    const gl = $('gl');
+    gl.addEventListener('pointerdown', (e) => {
+      if (finger || !hand.isHolding()) return;
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY] };
+      dragged = false;
+      gl.setPointerCapture(e.pointerId);
+    });
+    gl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== finger?.id) return;
+      hand.turn(e.clientX - finger.x, e.clientY - finger.y);
+      finger.x = e.clientX;
+      finger.y = e.clientY;
+      if (Math.hypot(e.clientX - finger.from[0], e.clientY - finger.from[1]) > DRAG_PX) {
+        dragged = true;
+      }
+    });
+    const release = (e) => {
+      if (e.pointerId === finger?.id) finger = null;
+    };
+    gl.addEventListener('pointerup', release);
+    gl.addEventListener('pointercancel', release);
+  }
+
+  /** 押した所（hits）にある、手に取れる部品。around（まわりの少し離れた所に当てる関数）は、何も無い所を押したときだけ渡す */
+  function takeableAt(hits, around) {
+    const takeable = (found) => {
+      const part = infos.frontPart(found, parts);
+      return part && hand.canTake(part) ? part : null;
+    };
+    let part = takeable(hits);
+    for (const [dx, dy] of around ? TOUCH_AROUND : []) part ??= takeable(around(dx, dy));
+    return part;
+  }
+
   $('gl').addEventListener('click', (e) => {
     if (dragged) {
       dragged = false;
@@ -1165,6 +1363,7 @@ void main() {
     }
     // 編集画面では、押すのは部品を選ぶため（リンクを開かない）
     if (partsEditor) return;
+    if (hand?.press()) return;
     // 見失っている間は、開いたままの説明を閉じるだけ
     if (!anchor.visible) {
       infos.close();
@@ -1175,26 +1374,34 @@ void main() {
     const r = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
-    pointer.set((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
     // Raycaster は visible を見ないので、まだ出ていない部品（動画の後に出すリンクなど）を除く
-    const hitsOf = (objects) =>
-      raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
-    const pressed = parts.some((part) => part.spec.info)
+    const hitsAt = (px, py, objects = parts.map((part) => part.place.holder)) => {
+      pointer.set((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      return raycaster.intersectObjects(objects, true).filter((h) => shownInScene(h.object));
+    };
+    const looksAtAll = hand !== null || parts.some((part) => part.spec.info);
+    const hits = looksAtAll ? hitsAt(x, y) : hitsAt(x, y, clickable);
+    const pressed = looksAtAll
       ? infos.pressed({
-          hits: hitsOf(parts.map((part) => part.place.holder)),
+          hits,
           parts,
           x,
           y,
           margin: INFO_TOUCH_MARGIN,
           isButton: buttonAt,
         })
-      : { part: null, button: hitsOf(clickable)[0], plain: false };
+      : { part: null, button: hits[0], plain: false };
     // 説明を開いている間に別の物を押したら、閉じるだけにする（その後ろのボタンは押さない）
     if (pressed.plain && infos.close()) return;
     const button = pressed.button && buttonAt(pressed.button);
-    // ボタン・説明のある物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
+    // 手前がボタン・説明のある物でなければ、手に取る。後ろのボタンより手前の物を優先する（part-pick-up.md の R6）
+    const reaches = hand !== null && !pressed.part && !infos.isOpen();
+    const around = pressed.plain ? null : (dx, dy) => hitsAt(x + dx, y + dy);
+    const taken = reaches && (pressed.plain || !pressed.button) ? takeableAt(hits, around) : null;
+    // ボタン・説明のある物・手に取る物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
     if (pressed.part) infos.open(pressed.part);
+    else if (taken) hand.take(taken);
     else if (button?.action) button.action();
     else if (button) window.open(button.url, '_blank', 'noopener');
     else if (!infos.close()) burst();
@@ -1256,7 +1463,7 @@ void main() {
   // ---------- プレビュー（机に置いた画像） ----------
   async function startPreview() {
     document.body.classList.add('desk');
-    $('start').style.display = 'none';
+    leaveLp();
     resize();
     try {
       await loadTarget();
@@ -1325,6 +1532,8 @@ void main() {
     }
     gl.addEventListener('pointerdown', (e) => {
       if (partsHost?.pointerdown(e)) return;
+      // 手に取った物を回している間は、回り込まない
+      if (hand?.isHolding()) return;
       drag = { x: e.clientX, y: e.clientY };
       downAt = { x: e.clientX, y: e.clientY };
       moved = 0;
@@ -1341,10 +1550,11 @@ void main() {
       place();
     });
     gl.addEventListener('pointerup', () => {
-      if (drag) tellOrbit();
+      if (!drag) return;
+      tellOrbit();
       drag = null;
-      // 指の小さな揺れはタップとして扱う（タッチの揺れはよく 8〜10 px ほどある）
-      dragged = moved > 10;
+      // 指の小さな揺れはタップとして扱う
+      dragged = moved > DRAG_PX;
     });
     gl.addEventListener(
       'wheel',
@@ -1361,7 +1571,7 @@ void main() {
       animate(Math.min(MAX_ELAPSED, (now - last) / 1000));
       last = now;
       partsHost?.update();
-      renderer.render(scene, camera);
+      draw();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -1469,7 +1679,7 @@ void main() {
     btn.disabled = true;
     unlockMedia();
     letScreenSleep = keepScreenAwake();
-    $('start').style.display = 'none';
+    leaveLp();
     resize();
     if (targetData === null) {
       showError('load');
@@ -1542,7 +1752,7 @@ void main() {
             const now = performance.now();
             animate(Math.min(MAX_ELAPSED, (now - lastRender) / 1000));
             lastRender = now;
-            renderer.render(scene, camera);
+            draw();
           },
           listeners: [
             {

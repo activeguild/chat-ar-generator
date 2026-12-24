@@ -1,4 +1,4 @@
-// 画像トラッキングで、置いた物を押すと画面の下に出る説明（docs/specs/part-tap-info.md）。
+// 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md）。
 // 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
 
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
@@ -13,6 +13,8 @@ const SHAPE_OFFSET = 0.35;
 const DOUBLE_TAP_MS = 400;
 /** 同じ面に重なっているとみなす距離の差。面に寝かせた物どうしは、どちらに先に当たるかが誤差で決まる */
 const SAME_PLANE = 1e-3;
+/** 描いたときに奥行きの差が出ないとみなす、距離に対する差の割合（計算の誤差と、奥行きの記録の細かさの程度） */
+const SAME_DEPTH = 1e-5;
 /** 透明度を読む画像の大きさの上限（px）と、押せないとみなす薄さ（0〜255） */
 const ALPHA_SIZE = 256;
 const ALPHA_MIN = 26;
@@ -67,9 +69,23 @@ function keyedOut(video, uv) {
 
 /**
  * dock は説明と案内を出す領域（画面の下の .hud）、viewport は画面の大きさ（CSS の px）を返す関数。
- * 部品（part）は image-tracking.js のもので、settled（登場し終えたか）と place（holder・body・height）を読む
+ * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
+ * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
+ * hintsBehind なら、印がカメラの後ろにあっても案内を出す
  */
-export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMotion, showHint }) {
+export function createPartInfo(
+  THREE,
+  {
+    camera,
+    anchor,
+    dock,
+    viewport,
+    reduceMotion,
+    showHint,
+    isShown = () => anchor.visible,
+    hintsBehind = false,
+  },
+) {
   const items = [];
   let texture = null;
   let hint = null;
@@ -79,6 +95,7 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
   let used = false;
   const at = new THREE.Vector3();
   const seen = new THREE.Vector3();
+  const depthAt = new THREE.Vector3();
   const scale = new THREE.Vector3();
 
   function buildDom() {
@@ -96,7 +113,8 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
     body.append(heading);
     dock.prepend(card, hint);
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') hide();
+      // 写真のプレビューなど、先に働いた Esc（処理済みの印が付く）と、それを押し続けた分では閉じない
+      if (e.key === 'Escape' && !e.repeat && !e.defaultPrevented) hide();
     });
   }
 
@@ -215,13 +233,57 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
     return null;
   }
 
+  /** 押した所にある物を、手前から並べる（かざした画像と同じ地・透明な所は除く） */
+  function solidAt(hits, parts) {
+    const solid = [];
+    for (const hit of hits) {
+      // 奥行きだけを書く、見えない板（image-tracking.js の seal）は、元の板と同じ所にある
+      if (hit.object.material?.colorWrite === false) continue;
+      const part = ownerOf(hit.object, parts);
+      // 画像全体に重ねた動画は、かざした画像と同じ地とみなす
+      if (part && !part.spec.fitImage && !transparent(hit, part.spec)) solid.push({ hit, part });
+    }
+    return solid;
+  }
+
+  /** 板 a が、b より後に描かれるか。three.js が透ける物を並べる順（renderOrder → 遠い順 → id）と同じに比べる */
+  function drawnAfter(a, b) {
+    if (a.renderOrder !== b.renderOrder) return a.renderOrder > b.renderOrder;
+    const [mine, other] = [a, b].map((mesh) => {
+      const { center } = mesh.boundingSphere ?? mesh.geometry.boundingSphere;
+      depthAt.copy(center).applyMatrix4(mesh.matrixWorld);
+      return depthAt.applyMatrix4(camera.matrixWorldInverse).z;
+    });
+    return mine === other ? a.id > b.id : mine > other;
+  }
+
+  /** 奥の当たり b が、手前の当たり a の上に見えるか。ふつうは手前が見え、奥行きに差の無い板は後に描いたほうが見える */
+  function coversFront(b, a) {
+    const [upper, lower] = [b, a].map(({ part }) => part.place.layer);
+    // 塗り重ねる板（image-tracking.js の layBoards）は、動いて奥行きが入れ替わっても、決めた順に見える
+    const painted =
+      upper &&
+      lower &&
+      [a, b].every(({ hit }) => hit.object.material.depthWrite === false) &&
+      (a.part.spec.z === b.part.spec.z || (!upper.at && !lower.at));
+    const level = b.hit.distance - a.hit.distance <= SAME_DEPTH * a.hit.distance;
+    return (painted || level) && drawnAfter(b.hit.object, a.hit.object);
+  }
+
   return {
     add,
     open,
     close,
+    isOpen: () => openedAt !== null,
     /** 開いた・閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
     settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
     markAt,
+    /** 押した所のいちばん手前の部品。文字は数えない（写真に重ねた見出しの上を押しても、写真を取れるように） */
+    frontPart(hits, parts) {
+      const solid = solidAt(hits, parts).filter(({ part }) => part.spec.type !== 'text');
+      if (solid.length === 0) return null;
+      return solid.reduce((a, b) => (coversFront(b, a) ? b : a)).part;
+    },
     /**
      * 押した所にあるもの。part は説明のある物、button は押せるボタンに当たったもの（どちらも無ければ null。
      * 両方になることは無い）。plain は、いちばん手前がボタンでも説明のある物でもない物か。
@@ -231,12 +293,7 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
       // 印はいつも手前に見えるので先に見る
       const marked = markAt(x, y, 0);
       if (marked) return { part: marked, button: null, plain: false };
-      const solid = [];
-      for (const hit of hits) {
-        const part = ownerOf(hit.object, parts);
-        // 画像全体に重ねた動画は、かざした画像と同じ地とみなす
-        if (part && !part.spec.fitImage && !transparent(hit, part.spec)) solid.push({ hit, part });
-      }
+      const solid = solidAt(hits, parts);
       // 印のまわりのゆとりは、別の物を押したときには使わない
       if (solid.length === 0) return { part: markAt(x, y, margin), button: null, plain: false };
       const front = solid.filter(({ hit }) => hit.distance - solid[0].hit.distance <= SAME_PLANE);
@@ -257,9 +314,13 @@ export function createPartInfo(THREE, { camera, anchor, dock, viewport, reduceMo
       if (items.length === 0) return;
       camera.updateMatrixWorld();
       anchor.updateMatrixWorld();
-      for (const item of items) placeMark(item, time);
-      hint.hidden =
-        !showHint || used || !anchor.visible || !items.some((item) => item.mark.visible);
+      const shown = isShown();
+      for (const item of items) {
+        if (shown) placeMark(item, time);
+        else item.mark.visible = false;
+      }
+      const inView = ({ part, mark }) => mark.visible || (hintsBehind && part.settled);
+      hint.hidden = !showHint || used || !shown || !items.some(inView);
     },
   };
 }

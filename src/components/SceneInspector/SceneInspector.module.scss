@@ -8,19 +8,9 @@
 
 .vector {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  // 細い列（幅 768px の画面）では縦に並べ、数が読める幅を保つ
+  grid-template-columns: repeat(auto-fit, minmax(rem(72px), 1fr));
   gap: rem($spacing-sm);
-}
-
-.ambientColor {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: rem($spacing-sm);
-
-  > :first-child {
-    align-self: stretch;
-  }
 }
 
 .sample {

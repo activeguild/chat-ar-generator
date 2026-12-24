@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { ImagePicker } from './ImagePicker';
 
 const uploads = [
@@ -16,6 +17,20 @@ const fileOf = (size: number, type = 'image/png', name = 'a.png') => {
 };
 
 describe('ImagePicker', () => {
+  it('選択欄に下向きの印を出す（editor-look.md の R2）', () => {
+    render(
+      <ImagePicker
+        label="欄"
+        purpose="lp"
+        uploads={[]}
+        value={null}
+        onChange={vi.fn()}
+        onUpload={vi.fn()}
+      />,
+    );
+    expect(iconOf(screen.getByLabelText('欄').parentElement as HTMLElement)).toBe('chevron-down');
+  });
+
   it('アップロード済みから、使い道の上限に収まる画像だけを選べる', async () => {
     const onChange = vi.fn();
     const { rerender } = render(
@@ -72,13 +87,15 @@ describe('ImagePicker', () => {
       />,
     );
     const button = screen.getByRole('button', { name: '新しくアップロード' });
+    expect(iconOf(button)).toBe('upload');
     const input = screen.getByLabelText('ロゴをアップロード') as HTMLInputElement;
     expect(input).toHaveAttribute('type', 'file');
     expect(input).toHaveAttribute('accept', 'image/jpeg,image/png');
     const click = vi.spyOn(input, 'click');
     await userEvent.click(button);
     expect(click).toHaveBeenCalled();
-    const file = fileOf(5 * MB);
+    expect(screen.getByText('大きな画像は、使える大きさに自動で縮めます')).toBeInTheDocument();
+    const file = fileOf(6 * MB);
     await userEvent.upload(input, file);
     expect(onUpload).toHaveBeenCalledWith(file, 'lp');
     expect(input.value).toBe('');
@@ -102,11 +119,10 @@ describe('ImagePicker', () => {
       />,
     );
     const input = () => screen.getByLabelText('画像をアップロード') as HTMLInputElement;
-    await userEvent.upload(input(), fileOf(5 * MB + 1));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
-    );
+    await userEvent.upload(input(), fileOf(100 * MB + 1));
+    expect(screen.getByRole('alert')).toHaveTextContent('画像は 100 MB 以下にしてください');
     await userEvent.upload(input(), fileOf(10, 'image/gif', 'a.gif'), { applyAccept: false });
+    expect(screen.getByRole('alert')).toHaveTextContent('JPEG か PNG の画像を選んでください');
     expect(onUpload).not.toHaveBeenCalled();
     await userEvent.upload(input(), fileOf(10, 'image/jpeg', 'a.jpg'));
     expect(onUpload).toHaveBeenCalledTimes(1);
@@ -124,11 +140,9 @@ describe('ImagePicker', () => {
         onUpload={onUpload}
       />,
     );
-    await userEvent.upload(input(), fileOf(10 * MB + 1));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'JPEG か PNG の 10 MB 以下の画像を選んでください',
-    );
-    await userEvent.upload(input(), fileOf(10 * MB));
+    await userEvent.upload(input(), fileOf(100 * MB + 1));
+    expect(screen.getByRole('alert')).toHaveTextContent('画像は 100 MB 以下にしてください');
+    await userEvent.upload(input(), fileOf(100 * MB));
     expect(onUpload).toHaveBeenCalledTimes(3);
     // ファイルを選ばずに閉じたときは何もしない
     fireEvent.change(input(), { target: { files: [] } });

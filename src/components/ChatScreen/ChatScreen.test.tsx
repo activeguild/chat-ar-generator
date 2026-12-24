@@ -18,12 +18,8 @@ import {
 import type { ProjectView, Question } from '../../lib/projects/types';
 import { EMPTY_USAGE } from '../../lib/projects/usage';
 import {
-  BAD_IMAGE,
   ChatScreen,
-  LP_BAD_IMAGE,
-  MAX_LP_IMAGE_BYTES,
   MAX_TEXT_LENGTH,
-  MAX_UPLOAD_BYTES,
   POLL_INTERVAL_MS,
   RESTORE_FAILED,
   RESTORE_REFUSED,
@@ -41,6 +37,9 @@ vi.mock('../../lib/api/projects', async (importOriginal) => ({
   addImage: vi.fn(),
   addMedia: vi.fn(),
 }));
+
+const NOT_IMAGE = 'JPEG か PNG の画像を選んでください';
+const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 
 // A2UI の描画は QuestionCard のテストで見る。ここでは回答を渡す口だけにする
 const answerText = vi.hoisted(() => ({ value: '', parts: undefined as object[] | undefined }));
@@ -306,7 +305,18 @@ describe('ChatScreen', () => {
     );
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByRole('heading', { name: '夜の森' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← 一覧' })).toHaveClass('back');
+    const back = screen.getByRole('link', { name: '一覧へ戻る' });
+    expect(back).toHaveAttribute('href', '/');
+    expect(back).toHaveAttribute('title', '一覧へ戻る');
+    expect(back).toHaveTextContent('');
+    for (const [name, title] of [
+      ['画像を添付', '画像を添付（落とすか貼り付けても送れます）'],
+      ['送信', '送信'],
+    ] as const) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('title', title);
+      expect(button).toHaveTextContent('');
+    }
     expect(screen.getByText('夜')).toHaveClass('bubble', 'user');
     expect(screen.getByText('時間帯は？')).toHaveClass('questionText');
     expect(screen.getByText('時間帯は？').parentElement).toHaveClass('bubble', 'assistant');
@@ -317,7 +327,8 @@ describe('ChatScreen', () => {
     expect(screen.getByText('360 度画像（4096×2048）をアップロードしました')).toHaveClass('notice');
     expect(screen.getByText('前のエラー')).toHaveClass('timelineError');
     expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2');
-    expect(await screen.findByRole('link', { name: share.url })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'スマホで開く' }));
+    expect(screen.getByRole('link', { name: share.url })).toBeInTheDocument();
     expect(fetchShare).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
     expect(sendMessage).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '再送' })).toBeNull();
@@ -661,7 +672,8 @@ describe('ChatScreen', () => {
       }),
     );
     render(<ChatScreen projectId="p1" />);
-    const box = await screen.findByRole('region', { name: 'Claude の使用量' });
+    await userEvent.click(await screen.findByRole('button', { name: '設定' }));
+    const box = screen.getByRole('region', { name: 'Claude の使用量' });
     expect(box).toHaveTextContent('Claude の使用量 $4.00');
     expect(box).toHaveTextContent('API で払った場合の目安です');
     await userEvent.type(screen.getByLabelText('メッセージ'), '森');
@@ -817,7 +829,7 @@ describe('ChatScreen', () => {
       async function restoreFirst() {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         render(<ChatScreen projectId="p1" />);
-        await userEvent.click(await screen.findByText('前の内容に戻す'));
+        await userEvent.click(await screen.findByRole('button', { name: '前の内容に戻す' }));
         await userEvent.click(screen.getByRole('button', { name: 'バージョン 1 に戻す' }));
       }
 
@@ -982,7 +994,7 @@ describe('ChatScreen', () => {
       vi.mocked(restoreVersion).mockReset();
       vi.mocked(fetchProject).mockResolvedValueOnce(initial);
       render(<ChatScreen projectId="p1" />);
-      await userEvent.click(await screen.findByText('前の内容に戻す'));
+      await userEvent.click(await screen.findByRole('button', { name: '前の内容に戻す' }));
     }
 
     it('前の作りで書き出した AR には、書き出し直すまで、何が変わるかを出しておく', async () => {
@@ -1026,8 +1038,8 @@ describe('ChatScreen', () => {
       await userEvent.click(button(1));
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('もう残っていません');
-      expect(screen.getByRole('region', { name: 'プレビュー' })).toContainElement(alert);
-      expect(screen.queryByText('前の内容に戻す')).toBeNull();
+      expect(screen.getByRole('region', { name: '前の内容に戻す' })).toContainElement(alert);
+      expect(screen.queryByRole('button', { name: '前の内容に戻す' })).toBeNull();
       // チャットの送信の失敗は、チャットに出す
       vi.mocked(sendMessage).mockRejectedValueOnce(new ApiError('送れません', 500));
       await userEvent.type(screen.getByLabelText('メッセージ'), '森');
@@ -1136,7 +1148,7 @@ describe('ChatScreen', () => {
       beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
       afterEach(() => vi.useRealTimers());
 
-      async function lost(finished: ProjectView) {
+      async function lost(finished: ProjectView, close = false) {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await open();
         vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
@@ -1146,6 +1158,7 @@ describe('ChatScreen', () => {
         await userEvent.click(button(1));
         expect(await screen.findByText('戻しています…')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).toBeNull();
+        if (close) await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
         await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
         await waitFor(() => expect(screen.queryByText('戻しています…')).toBeNull());
       }
@@ -1157,8 +1170,10 @@ describe('ChatScreen', () => {
       });
 
       it('サーバーが途中で失敗して戻っていなければ、戻せなかったと出す', async () => {
-        await lost(before);
-        expect(await screen.findByRole('alert')).toHaveTextContent(RESTORE_FAILED);
+        await lost(before, true);
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent(RESTORE_FAILED);
+        expect(alert).toBeVisible();
         expect(button(1)).toBeEnabled();
       });
     });
@@ -1657,26 +1672,24 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('JPEG / PNG でないか 10 MB を超える画像は送らずに文言を出す', async () => {
+  it('JPEG / PNG でないか 100 MB を超える画像は送らずに文言を出す', async () => {
     vi.mocked(fetchProject).mockResolvedValue(started);
     render(<ChatScreen projectId="p1" />);
     const input = await screen.findByLabelText('添付する画像');
     await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
       applyAccept: false,
     });
-    expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
-    expect(BAD_IMAGE).toBe('JPEG か PNG の 10 MB 以下の画像を選んでください');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_IMAGE);
 
     const big = new File(['a'], 'big.png', { type: 'image/png' });
-    Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+    Object.defineProperty(big, 'size', { value: MAX_IMAGE_BYTES + 1 });
     await userEvent.upload(input, big);
     const exact = new File(['a'], 'ok.png', { type: 'image/png' });
-    Object.defineProperty(exact, 'size', { value: MAX_UPLOAD_BYTES });
+    Object.defineProperty(exact, 'size', { value: MAX_IMAGE_BYTES });
     vi.mocked(uploadImage).mockResolvedValue(started);
     expect(uploadImage).not.toHaveBeenCalled();
     await userEvent.upload(input, exact);
     expect(uploadImage).toHaveBeenCalledWith('p1', exact, null, 'background');
-    expect(MAX_UPLOAD_BYTES).toBe(10 * 1024 * 1024);
   });
 
   describe('画像のカード', () => {
@@ -1745,7 +1758,7 @@ describe('ChatScreen', () => {
       });
     });
 
-    it('LP の画像に使えない種類・5 MB を超える画像は送らずに文言を出す（カードは残す）', async () => {
+    it('LP の画像に使えない種類・100 MB を超える画像は送らずに文言を出す（カードは残す）', async () => {
       vi.mocked(fetchProject).mockResolvedValue(asked);
       vi.mocked(uploadImage).mockResolvedValue(asked);
       render(<ChatScreen projectId="p1" />);
@@ -1753,17 +1766,14 @@ describe('ChatScreen', () => {
       await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
         applyAccept: false,
       });
-      expect(await screen.findByRole('alert')).toHaveTextContent(LP_BAD_IMAGE);
-      expect(LP_BAD_IMAGE).toBe(
-        'LP の画像は JPEG か PNG の 5 MB 以下・4096×4096 画素以下にしてください',
-      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(NOT_IMAGE);
       const big = new File(['a'], 'big.png', { type: 'image/png' });
-      Object.defineProperty(big, 'size', { value: MAX_LP_IMAGE_BYTES + 1 });
+      Object.defineProperty(big, 'size', { value: MAX_IMAGE_BYTES + 1 });
       await userEvent.upload(input, big);
       expect(uploadImage).not.toHaveBeenCalled();
       expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
       const exact = new File(['a'], 'ok.png', { type: 'image/png' });
-      Object.defineProperty(exact, 'size', { value: MAX_LP_IMAGE_BYTES });
+      Object.defineProperty(exact, 'size', { value: MAX_IMAGE_BYTES });
       await userEvent.upload(input, exact);
       expect(uploadImage).toHaveBeenCalledWith('p1', exact, 'toolu_card', 'lp');
       await waitFor(() => expect(screen.getByRole('button', { name: '画像を選ぶ' })).toBeEnabled());
@@ -1771,10 +1781,9 @@ describe('ChatScreen', () => {
       await userEvent.upload(input, jpeg);
       await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(2));
       expect(vi.mocked(uploadImage).mock.calls[1]?.[1]).toBe(jpeg);
-      expect(MAX_LP_IMAGE_BYTES).toBe(5 * 1024 * 1024);
     });
 
-    it('360 度背景のカードは背景の上限（10 MB）で確かめ、LP の上限を超える画像も送る', async () => {
+    it('360 度背景のカードも、上限を超える画像を（縮めて送るので）断らない', async () => {
       const background: Question = {
         ...card,
         text: '360 度の写真を選んでください',
@@ -1789,17 +1798,19 @@ describe('ChatScreen', () => {
       render(<ChatScreen projectId="p1" />);
       const input = await screen.findByLabelText('依頼された画像');
       const big = new File(['a'], 'big.jpg', { type: 'image/jpeg' });
-      Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+      Object.defineProperty(big, 'size', { value: MAX_IMAGE_BYTES + 1 });
       await userEvent.upload(input, big);
-      expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        '画像は 100 MB 以下にしてください',
+      );
       await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
         applyAccept: false,
       });
       expect(uploadImage).not.toHaveBeenCalled();
-      expect(screen.getByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(screen.getByRole('alert')).toHaveTextContent(NOT_IMAGE);
       expect(screen.getByRole('region', { name: '画像の依頼' })).toBeInTheDocument();
       const photo = new File(['a'], 'photo.jpg', { type: 'image/jpeg' });
-      Object.defineProperty(photo, 'size', { value: MAX_UPLOAD_BYTES });
+      Object.defineProperty(photo, 'size', { value: MAX_IMAGE_BYTES });
       await userEvent.upload(input, photo);
       expect(uploadImage).toHaveBeenCalledWith('p1', photo, 'toolu_card', 'background');
     });
@@ -1891,7 +1902,7 @@ describe('ChatScreen', () => {
     render(<ChatScreen projectId="p1" />);
     await waitFor(() => expect(console.error).toHaveBeenCalledWith(cause));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByText('スマホで開く')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'スマホで開く' })).toBeNull();
   });
 
   it('LAN のサーバーが起動中なら、公開できるまで 2 秒ごとに共有情報を取り直す', async () => {
@@ -1907,7 +1918,8 @@ describe('ChatScreen', () => {
       .mockResolvedValueOnce({ status: 'starting' })
       .mockResolvedValueOnce(share);
     const { unmount } = render(<ChatScreen projectId="p1" />);
-    expect(await screen.findByText('生成ページを LAN に公開する準備をしています')).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'スマホで開く' }));
+    expect(screen.getByText('生成ページを LAN に公開する準備をしています')).toBeVisible();
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS - 500);
     expect(fetchShare).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(500);
@@ -1915,7 +1927,7 @@ describe('ChatScreen', () => {
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     await waitFor(() => expect(fetchShare).toHaveBeenCalledTimes(3));
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
-    expect(await screen.findByText('スマホで開く')).toBeVisible();
+    expect(await screen.findByRole('img', { name: 'スマホで開く QR コード' })).toBeVisible();
     expect(screen.queryByText(/準備をしています/)).toBeNull();
     await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
     expect(fetchShare).toHaveBeenCalledTimes(4);
@@ -2125,7 +2137,8 @@ describe('ChatScreen', () => {
     it('印刷用のポスターの見出しに、AR のタイトルを入れる', async () => {
       vi.mocked(fetchProject).mockResolvedValue(published);
       render(<ChatScreen projectId="p1" />);
-      const summary = await screen.findByText('印刷用の QR コードを作る');
+      await userEvent.click(await screen.findByRole('button', { name: '公開する' }));
+      const summary = screen.getByText('印刷用の QR コードを作る');
       await userEvent.click(summary);
       await userEvent.type(
         within(summary.closest('details') as HTMLElement).getByRole('textbox', {
@@ -2291,7 +2304,7 @@ describe('ChatScreen', () => {
       await userEvent.upload(input, new File(['a'], 'a.gif', { type: 'image/gif' }), {
         applyAccept: false,
       });
-      expect(await screen.findByRole('alert')).toHaveTextContent(BAD_IMAGE);
+      expect(await screen.findByRole('alert')).toHaveTextContent(NOT_IMAGE);
       await userEvent.click(screen.getByRole('button', { name: 'LP を編集' }));
       await userEvent.selectOptions(screen.getByLabelText('揃え'), 'left');
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
@@ -2451,12 +2464,13 @@ describe('ChatScreen', () => {
       expect(
         within(list)
           .getAllByRole('button')
-          .map((b) => b.textContent),
+          .map((b) => b.textContent || b.getAttribute('aria-label')),
       ).toEqual([
         'ロゴを入れる',
         '記念写真を撮れるようにする',
         '見つけるゲームにする',
-        '物を手に取って見られるようにする',
+        '押すと説明が出るようにする',
+        'ほかの案',
       ]);
     });
 
@@ -2522,8 +2536,10 @@ describe('ChatScreen', () => {
       vi.mocked(fetchShare).mockClear();
       const request = vi.spyOn(globalThis, 'fetch');
       await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
-      await userEvent.click(screen.getByRole('button', { name: '花火を上げる' }));
-      expect(composer()).toHaveValue('花火が上がるようにしてください。');
+      await userEvent.click(screen.getByRole('button', { name: '景色に合う音を流す' }));
+      expect(composer()).toHaveValue(
+        '背景の景色に合う音（波や雨、小鳥の声など）を流してください。',
+      );
       for (const call of [fetchProject, fetchShare, sendMessage, request]) {
         expect(call).not.toHaveBeenCalled();
       }
@@ -2547,10 +2563,10 @@ describe('ChatScreen', () => {
         new File(['x'], 'logo.png', { type: 'image/png' }),
       );
       await userEvent.click(
-        await screen.findByRole('button', { name: '友だちに送るボタンを付ける' }),
+        await screen.findByRole('button', { name: '物を手に取って見られるようにする' }),
       );
       expect(screen.queryByRole('button', { name: 'ロゴを入れる' })).toBeNull();
-      expect(composer()).toHaveValue('開始画面に、友だちに送れる共有ボタンを付けてください。');
+      expect(composer()).toHaveValue('物を押すと、目の前で回しながら見られるようにしてください。');
     });
 
     it('自分で書いた文がある間は出さず、消すとまた出す', async () => {

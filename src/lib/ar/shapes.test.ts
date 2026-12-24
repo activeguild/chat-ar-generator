@@ -12,9 +12,11 @@ import {
   flatGeometry,
   GLOW_EMISSIVE,
   giftGeometry,
+  houseGeometry,
   snowmanGeometry,
   spinShape,
   treasureChestGeometry,
+  trophyGeometry,
 } from '../../../runtime/shapes.js';
 import { OBJECT_SHAPES } from '../ar360/config';
 
@@ -1408,6 +1410,324 @@ describe('snowmanGeometry と addAccents の部分（snowman-shape.md の R2〜R
   });
 });
 
+describe('trophyGeometry と addAccents の台座・星（trophy-shape.md の R2〜R4）', () => {
+  /** 高さ 1・底 -0.5（360 度）の優勝カップ。mesh はカップ・取っ手・脚・銘板 */
+  function trophy(color = '#E0A526') {
+    const mesh = new THREE.Mesh(trophyGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
+    const [trim] = addAccents(THREE, mesh, color);
+    return { mesh, trim };
+  }
+
+  const parts = trophy();
+  // 当たりを体に読み替える処理を外し、面そのものを見る
+  parts.trim.raycast = THREE.Mesh.prototype.raycast;
+
+  /** (x, y) を、前（+Z）か後ろから水平に見たときに、いちばん手前に見える部分 */
+  function seen(x: number, y: number, side = 1): 'cup' | 'trim' | null {
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(x, y, 5 * side),
+      new THREE.Vector3(0, 0, -side),
+    );
+    const [hit] = ray.intersectObjects([parts.mesh, parts.trim], false);
+    if (!hit) return null;
+    return hit.object === parts.trim ? 'trim' : 'cup';
+  }
+
+  it.each([
+    ['360 度', 1, -0.5],
+    ['画像トラッキング', 1, -0.25],
+    ['半分の大きさ', 0.5, 0],
+  ])('%s の高さと底のとおりに置く（カップの口から台座の底まで）', (_, height, bottom) => {
+    const mesh = new THREE.Mesh(
+      trophyGeometry(THREE, height, bottom),
+      new THREE.MeshBasicMaterial(),
+    );
+    const [trim] = addAccents(THREE, mesh, '#E0A526');
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect(box.min.y).toBeCloseTo(bottom, 5);
+    expect(box.max.y).toBeCloseTo(bottom + height, 5);
+    expect(new THREE.Box3().setFromObject(trim, true).min.y).toBeCloseTo(bottom, 5);
+    mesh.geometry.computeBoundingBox();
+    expect(mesh.geometry.boundingBox.max.y).toBeCloseTo(bottom + height, 5);
+    // 取っ手の先まで入れても、縦より横に広がらない（隣の物に重なりにくい）
+    expect((box.max.x - box.min.x) / height).toBeGreaterThan(0.8);
+    expect((box.max.x - box.min.x) / height).toBeLessThanOrEqual(1);
+  });
+
+  it.each([
+    ['星の真ん中', 0, 0.22, 'trim'],
+    ['星の上の角', 0, 0.3, 'trim'],
+    ['星の右の角', 0.075, 0.24, 'trim'],
+    ['星の角の間', 0.08, 0.32, 'cup'],
+    ['口の縁', 0, 0.48, 'cup'],
+    ['カップの下', 0, 0.02, 'cup'],
+    ['右の取っ手', 0.46, 0.33, 'cup'],
+    ['左の取っ手', -0.46, 0.33, 'cup'],
+    ['取っ手の輪の中', 0.34, 0.27, null],
+    ['脚', 0, -0.2, 'cup'],
+    ['脚の横', 0.15, -0.15, null],
+    ['台座の上の段', 0, -0.35, 'trim'],
+    ['銘板', 0, -0.45, 'cup'],
+    ['銘板の横', 0.15, -0.45, 'trim'],
+  ])('%sは、前から見ても後ろから見ても決めた部分に見える', (_, x, y, expected) => {
+    expect(seen(x, y)).toBe(expected);
+    expect(seen(x, y, -1)).toBe(expected);
+  });
+
+  it('カップの口は開いていて、上から中が見える', () => {
+    const down = new THREE.Raycaster(new THREE.Vector3(0.05, 5, 0), new THREE.Vector3(0, -1, 0));
+    const [hit] = down.intersectObjects([parts.mesh, parts.trim], false);
+    expect(hit?.object).toBe(parts.mesh);
+    expect(hit?.point.y).toBeLessThan(0.05);
+  });
+
+  it('星は、薄いカップの内側に突き抜けず、外側の面からも浮かない', () => {
+    const position = parts.trim.geometry.getAttribute('position');
+    let points = 0;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      if (y < 0) continue;
+      points++;
+      expect(Math.hypot(x, z)).toBeGreaterThan(0.236);
+      expect(Math.hypot(x, z)).toBeLessThan(0.256);
+    }
+    expect(points).toBeGreaterThan(0);
+  });
+
+  it('星は表だけの面で、薄いカップの壁のすぐ裏に、内側を向く面を置かない（点になって透けて見える）', () => {
+    const { index } = parts.trim.geometry;
+    const position = parts.trim.geometry.getAttribute('position');
+    let faces = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) =>
+        new THREE.Vector3().fromBufferAttribute(position, index.getX(i + k)),
+      );
+      if (a.y < 0) continue;
+      faces++;
+      const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      expect(normal.z * Math.sign(a.z)).toBeGreaterThan(0.8);
+    }
+    expect(faces).toBeGreaterThan(0);
+  });
+
+  it('取っ手の付け根は、カップの内側に出ない', () => {
+    // 中心の軸から取っ手の向き（±X）を見ると、内側の面（薄い壁の手前）に当たる
+    for (const side of [1, -1]) {
+      for (const [y, inside] of [
+        [0.36, 0.238],
+        [0.385, 0.241],
+        [0.41, 0.244],
+        [0.077, 0.204],
+        [0.095, 0.21],
+      ] as const) {
+        const ray = new THREE.Raycaster(new THREE.Vector3(0, y, 0), new THREE.Vector3(side, 0, 0));
+        const [hit] = ray.intersectObject(parts.mesh, false);
+        expect(hit?.distance).toBeGreaterThan(inside - 0.004);
+      }
+    }
+  });
+
+  it.each([
+    ['#E0A526', '2b1d16'],
+    ['#C4C9D1', '2b1d16'],
+    ['#B0703A', '2b1d16'],
+    ['#FFFFFF', '2b1d16'],
+    ['#1F3A6B', 'fff6e0'],
+    ['#000000', 'fff6e0'],
+  ])('カップの色が %s のとき、台座と星は #%s になる', (color, hex) => {
+    expect(trophy(color).trim.material.color.getHexString()).toBe(hex);
+  });
+
+  it('どの色のカップでも、どの発光・どの面でも、台座と星が見分けられる', () => {
+    expect(weakAccents(trophyGeometry(THREE, 1, -0.5))).toEqual([]);
+  });
+
+  it('台座と星の発光は、描くたびにカップの発光にそろう', () => {
+    const { mesh, trim } = trophy();
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      trim.onBeforeRender();
+      expect(trim.material.emissiveIntensity).toBe(emissiveIntensity);
+    }
+  });
+
+  it.each([
+    ['星', 0, 0.22],
+    ['取っ手', 0.46, 0.33],
+    ['台座', 0.15, -0.45],
+  ])('%sを押すと、優勝カップを押したことになる', (_, x, y) => {
+    const { mesh } = trophy();
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    const hits = ray.intersectObject(mesh);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+  });
+
+  it.each([
+    ['脚の横', 0.15, -0.15],
+    ['取っ手の輪の中', 0.34, 0.27],
+  ])('優勝カップの外の何も無い所（%s）を押しても、当たらない', (_, x, y) => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObject(trophy().mesh)).toEqual([]);
+  });
+
+  it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {
+    for (const { geometry } of Object.values(trophy())) expect(flippedFaces(geometry)).toBe(0);
+  });
+});
+
+describe('houseGeometry と addAccents の壁・窓（house-shape.md の R2〜R4）', () => {
+  const NAMES = ['wall', 'frame', 'pane'] as const;
+  type Part = 'roof' | (typeof NAMES)[number];
+
+  /** 高さ 1・底 -0.5（360 度）の家。mesh は屋根と扉 */
+  function house(color = '#C0392B') {
+    const mesh = new THREE.Mesh(houseGeometry(THREE, 1, -0.5), new THREE.MeshBasicMaterial());
+    return { mesh, trims: addAccents(THREE, mesh, color) };
+  }
+
+  const parts = house();
+  // 当たりを体に読み替える処理を外し、面そのものを見る
+  for (const trim of parts.trims) trim.raycast = THREE.Mesh.prototype.raycast;
+
+  type Side = 'front' | 'back' | 'right' | 'left' | 'top';
+  /** 家の外から水平に（top は真上から）見たときに、いちばん手前に見える部分。u は見る人から見て右への位置 */
+  function seen(side: Side, u: number, v: number): Part | null {
+    const turn = { front: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2, top: 0 }[side];
+    const from = side === 'top' ? new THREE.Vector3(u, 5, v) : new THREE.Vector3(u, v, 5);
+    const to = side === 'top' ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 0, -1);
+    const up = new THREE.Vector3(0, 1, 0);
+    const ray = new THREE.Raycaster(from.applyAxisAngle(up, turn), to.applyAxisAngle(up, turn));
+    const [hit] = ray.intersectObjects([parts.mesh, ...parts.trims], false);
+    if (!hit) return null;
+    return hit.object === parts.mesh ? 'roof' : (NAMES[parts.trims.indexOf(hit.object)] as Part);
+  }
+
+  it.each([
+    ['360 度', 1, -0.5],
+    ['画像トラッキング', 1, -0.25],
+    ['半分の大きさ', 0.5, 0],
+  ])('%s の高さと底のとおりに置き、横は縦より狭く、奥行きは縦の半分ほど', (_, height, bottom) => {
+    const mesh = new THREE.Mesh(
+      houseGeometry(THREE, height, bottom),
+      new THREE.MeshBasicMaterial(),
+    );
+    const [wall] = addAccents(THREE, mesh, '#C0392B');
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect(box.min.y).toBeCloseTo(bottom, 5);
+    expect(box.max.y).toBeCloseTo(bottom + height, 5);
+    expect(new THREE.Box3().setFromObject(wall, true).min.y).toBeCloseTo(bottom, 5);
+    mesh.geometry.computeBoundingBox();
+    expect(mesh.geometry.boundingBox.max.y).toBeCloseTo(bottom + height, 5);
+    const { x, z } = box.getSize(new THREE.Vector3());
+    expect(x / height).toBeGreaterThan(0.7);
+    expect(x / height).toBeLessThanOrEqual(1);
+    expect(z / height).toBeGreaterThan(0.5);
+    expect(z / height).toBeLessThan(0.6);
+  });
+
+  it('いちばん大きい 3 倍を 4 m 先に置いても、見上げた棟の先がラベルの文字の下の端より低い', () => {
+    const box = new THREE.Box3().setFromObject(parts.mesh, true);
+    const ridge = (box.max.y * 3) / (4 - box.max.z * 3);
+    // ラベルは中心から 2 m 上。文字の下の端は札の中心から 0.1 m 下（runtime/ar360.js の makeLabel。40 / 96 の高さの字）
+    expect(ridge).toBeLessThan((2 - 0.1) / 4);
+  });
+
+  it.each([
+    ['前の扉', 'front', -0.17, -0.3, 'roof'],
+    ['扉の上の枠', 'front', -0.17, -0.189, 'frame'],
+    ['扉の取っ手', 'front', -0.1156, -0.36, 'frame'],
+    ['扉と窓の間', 'front', 0, -0.35, 'wall'],
+    ['前の窓のガラス', 'front', 0.11, -0.15, 'pane'],
+    ['前の窓の桟', 'front', 0.16, -0.15, 'frame'],
+    ['屋根裏の窓', 'front', 0.03, 0.18, 'pane'],
+    ['屋根の前の縁', 'front', 0, 0.46, 'roof'],
+    ['煙突', 'front', 0.24, 0.42, 'wall'],
+    ['屋根の外', 'front', -0.3, 0.42, null],
+    ['後ろの右の窓', 'back', 0.12, -0.15, 'pane'],
+    ['後ろの左の窓', 'back', -0.12, -0.15, 'pane'],
+    ['後ろの真ん中（扉は無い）', 'back', 0, -0.35, 'wall'],
+    ['右の壁の窓', 'right', 0.05, -0.15, 'pane'],
+    ['右の壁の窓の桟', 'right', 0, -0.15, 'frame'],
+    ['左の壁の窓', 'left', 0.05, -0.15, 'pane'],
+    ['左の壁の窓の横', 'left', 0.15, -0.15, 'wall'],
+    ['右の屋根', 'right', 0.2, 0.3, 'roof'],
+    ['左の屋根', 'left', 0.2, 0.3, 'roof'],
+    ['上から見た屋根', 'top', -0.2, 0.2, 'roof'],
+    ['上から見た煙突', 'top', 0.2, -0.08, 'wall'],
+  ] as const)('%sは、決めた部分に見える', (_, side, u, v, expected) => {
+    expect(seen(side, u, v)).toBe(expected);
+  });
+
+  it('壁は、屋根の上に突き抜けず、屋根との間にすき間も無い', () => {
+    for (let x = -0.44; x <= 0.44; x += 0.04) {
+      for (const z of [-0.26, -0.2, 0.1, 0.2, 0.26]) {
+        const onChimney = Math.abs(x - 0.2) < 0.08 && Math.abs(z + 0.08) < 0.08;
+        if (!onChimney) expect([x, z, seen('top', x, z)]).toEqual([x, z, 'roof']);
+      }
+    }
+    // 軒の下から水平に見ても、壁の上の端から中が見えない
+    for (let y = -0.02; y < 0.4; y += 0.02) {
+      expect(['roof', 'wall', 'frame', 'pane']).toContain(seen('front', 0.2, Math.min(y, 0.29)));
+      expect(seen('right', 0.25, Math.min(y, 0.45))).toBe('roof');
+    }
+  });
+
+  it.each([
+    ['#C0392B', 'fff6e0'],
+    ['#1F3A6B', 'fff6e0'],
+    ['#2F7D4F', 'fff6e0'],
+    ['#000000', 'fff6e0'],
+    ['#FFFFFF', '5a3a26'],
+    ['#FFD54F', '5a3a26'],
+  ])('屋根の色が %s のとき、壁は #%s、窓の枠は白、ガラスは青みの灰色になる', (color, wall) => {
+    const { trims } = house(color);
+    const colors = trims.map((t: { material: { color: { getHexString(): string } } }) =>
+      t.material.color.getHexString(),
+    );
+    expect(colors).toEqual([wall, 'ffffff', '3d5a73']);
+  });
+
+  it('どの色の屋根でも、どの発光・どの面でも、壁と見分けられる', () => {
+    expect(weakAccents(houseGeometry(THREE, 1, -0.5))).toEqual([]);
+  });
+
+  it('全部の部分の発光は、描くたびに屋根の発光にそろう', () => {
+    const { mesh, trims } = house();
+    expect(trims).toHaveLength(3);
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      for (const trim of trims) {
+        trim.onBeforeRender();
+        expect(trim.material.emissiveIntensity).toBe(emissiveIntensity);
+      }
+    }
+  });
+
+  it.each([
+    ['扉', -0.17, -0.3],
+    ['壁', 0, -0.35],
+    ['窓', 0.11, -0.15],
+    ['煙突', 0.24, 0.42],
+  ])('%sを押すと、家を押したことになる', (_, x, y) => {
+    const { mesh } = house();
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    const hits = ray.intersectObject(mesh);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+  });
+
+  it('屋根の外の何も無い所を押しても、当たらない', () => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(-0.3, 0.42, 5), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObject(house().mesh)).toEqual([]);
+  });
+
+  it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {
+    const { mesh, trims } = house();
+    for (const { geometry } of [mesh, ...trims]) expect(flippedFaces(geometry)).toBe(0);
+  });
+});
+
 describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
   const upAfterSpin = (shape: string, seconds: number) => {
     const mesh = new THREE.Object3D();
@@ -1415,14 +1735,21 @@ describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
     return { mesh, up: new THREE.Vector3(0, 1, 0).applyEuler(mesh.rotation) };
   };
 
-  it.each(['balloon', 'gift', 'christmasTree', 'daruma', 'cake', 'treasureChest', 'snowman'])(
-    '%s は縦の軸だけで回り、何秒たっても上下が変わらない',
-    (shape) => {
-      const { mesh, up } = upAfterSpin(shape, 12);
-      expect(up.y).toBeCloseTo(1, 5);
-      expect(mesh.rotation.y).toBeCloseTo(7.2, 1);
-    },
-  );
+  it.each([
+    'balloon',
+    'gift',
+    'christmasTree',
+    'daruma',
+    'cake',
+    'treasureChest',
+    'snowman',
+    'trophy',
+    'house',
+  ])('%s は縦の軸だけで回り、何秒たっても上下が変わらない', (shape) => {
+    const { mesh, up } = upAfterSpin(shape, 12);
+    expect(up.y).toBeCloseTo(1, 5);
+    expect(mesh.rotation.y).toBeCloseTo(7.2, 1);
+  });
 
   it('ほかの形は、いままでどおり横の軸でも回る', () => {
     const { mesh, up } = upAfterSpin('box', 12);
@@ -1446,7 +1773,7 @@ describe('faceViewer（animal-shapes.md の R3・daruma-shape.md の R3）', () 
     return holder;
   };
 
-  it.each(['fish', 'bird', 'daruma', 'treasureChest', 'snowman'])(
+  it.each(['fish', 'bird', 'daruma', 'treasureChest', 'snowman', 'trophy', 'house'])(
     '右 45 度に置いた %s の表は、体験する人のいる原点を向く',
     (shape) => {
       const holder = placedAtRight45();
@@ -1513,8 +1840,14 @@ describe('ランタイムの形の表', () => {
     ['ar360.js', 'snowman: (T) => snowmanGeometry(T, 1, -0.5),'],
     ['scene-editor.js', 'snowman: () => snowmanGeometry(THREE, 1, -0.5),'],
     ['image-tracking.js', 'snowman: (T) => snowmanGeometry(T, 1, -0.25),'],
+    ['ar360.js', 'trophy: (T) => trophyGeometry(T, 1, -0.5),'],
+    ['scene-editor.js', 'trophy: () => trophyGeometry(THREE, 1, -0.5),'],
+    ['image-tracking.js', 'trophy: (T) => trophyGeometry(T, 1, -0.25),'],
+    ['ar360.js', 'house: (T) => houseGeometry(T, 1, -0.5),'],
+    ['scene-editor.js', 'house: () => houseGeometry(THREE, 1, -0.5),'],
+    ['image-tracking.js', 'house: (T) => houseGeometry(T, 1, -0.25),'],
   ])(
-    '%s の風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるまの高さと下の端は決めた値: %s',
+    '%s の風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップ・家の高さと下の端は決めた値: %s',
     (file, row) => {
       expect(readFileSync(`runtime/${file}`, 'utf8')).toContain(row);
     },

@@ -47,6 +47,7 @@ describe('ランタイムが読むファイル', () => {
         'lp-start-button.js',
         'open-on-phone.js',
         'frame-pace.js',
+        'part-info.js',
         'pick-up.js',
         'spark-points.js',
         'ambient-sound.js',
@@ -79,6 +80,7 @@ describe('ランタイムが読むファイル', () => {
         'open-on-phone.js',
         'part-appear.js',
         'part-info.js',
+        'pick-up.js',
         'spark-points.js',
       ]),
     );

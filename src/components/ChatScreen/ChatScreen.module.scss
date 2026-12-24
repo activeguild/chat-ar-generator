@@ -3,27 +3,37 @@
 .chat {
   display: flex;
   flex-direction: column;
-  gap: rem($spacing-sm);
+  gap: rem($spacing-md);
   min-height: 0;
+  padding: rem($spacing-md);
+  border-radius: rem($radius-composer);
+  background: $color-white;
 }
 
 .header {
   display: flex;
-  gap: rem($spacing-md);
-  align-items: baseline;
+  gap: rem($spacing-xs);
+  align-items: center;
 }
 
 .back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  white-space: nowrap;
+  width: rem($size-row-action);
+  height: rem($size-row-action);
+  border-radius: rem($radius-control);
+  color: $color-black;
 }
 
 .title {
-  // たたむボタンを折り返さないので、長いタイトルはタイトルの側で折り返す
+  // ボタンを折り返さないので、長いタイトルはタイトルの側で折り返す
+  flex: 1;
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: rem($font-size-xl);
+  font-size: rem($font-size-lg);
   font-weight: $font-weight-bold;
 }
 
@@ -31,10 +41,10 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: rem($spacing-sm);
+  gap: rem($spacing-lg);
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: rem($spacing-sm);
   overflow-y: auto;
   list-style: none;
 }
@@ -60,14 +70,12 @@
 }
 
 .thinking {
-  color: $color-gray-600;
+  color: $color-gray-700;
 }
 
 .bubble {
   max-width: 85%;
   margin: 0;
-  padding: rem($spacing-sm) rem($spacing-md);
-  border-radius: rem($radius-card);
   white-space: pre-wrap;
   // 空白のない長い文（URL や JSON）でも吹き出しからはみ出さないようにする（チャットは 280px まで狭められる）
   overflow-wrap: anywhere;
@@ -75,15 +83,15 @@
 
 .user {
   align-self: flex-end;
+  padding: rem($spacing-sm) rem($spacing-lg);
+  border-radius: rem($radius-tile) rem($radius-tile) rem($radius-button);
   background: $color-primary;
   color: $color-white;
 }
 
 .assistant {
-  // AI の吹き出しは必ずアイコンの行（.speaker）の中にある。行の中で縦の中央にそろえる
+  // AI の発言は必ずアイコンの行（.speaker）の中にある。行の中で縦の中央にそろえる
   align-self: center;
-  border: 1px solid $color-gray-200;
-  background: $color-white;
 }
 
 .questionText {
@@ -94,14 +102,14 @@
 .notice,
 .upgrade {
   margin: 0;
-  color: $color-gray-600;
+  color: $color-gray-700;
   font-size: rem($font-size-sm);
 }
 
 // 吹き出しの左端にそろえる
 .changes {
   margin: rem($spacing-xs) 0 0 rem($size-mascot + $spacing-sm);
-  color: $color-gray-600;
+  color: $color-gray-700;
   font-size: rem($font-size-sm);
   overflow-wrap: anywhere;
 }
@@ -113,39 +121,114 @@
 .timelineError,
 .error {
   margin: 0;
-  color: $color-error;
+  color: $color-error-text;
 }
 
 .blocked,
 .status {
   margin: 0;
-  color: $color-gray-600;
+  color: $color-gray-700;
+}
+
+.retry {
+  align-self: flex-start;
+  padding: rem($spacing-sm) rem($spacing-xl);
+  border-radius: rem($radius-pill);
 }
 
 .composer {
-  display: flex;
-  flex-direction: column;
-  gap: rem($spacing-xs);
+  padding: rem($size-composer-frame);
+  border-radius: rem($radius-composer);
+  background: $color-tint;
 }
 
+// 名前は薄い文で伝わるので、読み上げにだけ残す
 .label {
-  font-size: rem($font-size-sm);
-  color: $color-gray-600;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.box {
+  padding: rem($spacing-md) rem($spacing-sm) rem($spacing-sm);
+  border-radius: rem($radius-composer - $size-composer-frame);
+  background: $color-white;
+
+  // 入力欄は枠を持たないので、打てる場所を囲みごと示す
+  &:has(.input:focus-visible) {
+    outline: 2px solid $color-primary;
+  }
 }
 
 .input {
+  display: block;
   width: 100%;
-  padding: rem($spacing-sm);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
+  padding: 0 rem($spacing-sm);
+  border: none;
+  outline: none;
+  background: none;
+  color: $color-black;
   font: inherit;
+  // 16px より小さいと、iPhone が打つときに画面を拡大する
+  font-size: rem($font-size-input);
   resize: vertical;
+
+  &::placeholder {
+    color: $color-gray-600;
+    opacity: 1;
+  }
 }
 
 .actions {
   display: flex;
-  gap: rem($spacing-sm);
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.attach,
+.send {
+  width: rem($size-touch);
+  height: rem($size-touch);
+}
+
+.send {
+  border-radius: rem($radius-pill);
+}
+
+.phone {
+  width: rem($size-touch);
+  height: rem($size-touch);
+  border: none;
+  border-radius: rem($radius-control);
+}
+
+.publish {
+  min-height: rem($size-touch);
+  padding: 0 rem($spacing-lg);
+  border-radius: rem($radius-pill);
+}
+
+// プレビューの iframe は落とす操作を自分で受け取ってしまうので、編集画面も含めて画面全体を覆う
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dropText {
+  margin: 0;
+  padding: rem($spacing-xl);
+  border: 2px dashed $color-primary;
+  border-radius: rem($radius-card);
+  background: $color-white;
+  font-size: rem($font-size-xl);
+  font-weight: $font-weight-bold;
 }
 
 .file {

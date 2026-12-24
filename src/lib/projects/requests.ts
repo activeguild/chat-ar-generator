@@ -22,7 +22,7 @@ const CreateRequestSchema = z.union([
 ]);
 
 /**
- * POST /api/projects の本文（例から始めるとき・前に作った AR を元にするとき・作りたいものを書いて始めるとき）。「新しい AR を作る」は本文を送らない
+ * POST /api/projects の本文（例から始めるとき・前に作った AR を元にするとき・作りたいものを書いて始めるとき）。「質問に答えながら作る」は本文を送らない
  */
 export type CreateRequest = z.infer<typeof CreateRequestSchema>;
 

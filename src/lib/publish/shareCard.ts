@@ -1,4 +1,4 @@
-import { drawText, type PosterStyle, paintPng, type TextBox } from './printPoster';
+import { type ArLook, drawText, paintPng, type TextBox } from './printPoster';
 
 /** リンクを送ったときのカードの画像の大きさ（px） */
 export const CARD_WIDTH = 1200;
@@ -18,7 +18,7 @@ const CAPTION: TextBox = {
 const BLACK = '#000000';
 
 /** リンクを送ったときのカードの PNG（data URL）。色はポスターと同じく LP の開始ボタンの色 */
-export function createShareCard({ title, color, textColor }: PosterStyle): string {
+export function createShareCard({ title, color, textColor }: ArLook): string {
   return paintPng(CARD_WIDTH, CARD_HEIGHT, (g) => {
     g.fillStyle = color;
     g.fillRect(0, 0, CARD_WIDTH, TITLE_HEIGHT);

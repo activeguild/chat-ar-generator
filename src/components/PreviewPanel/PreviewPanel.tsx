@@ -1,37 +1,28 @@
+import { Box, Columns2, type LucideIcon, PanelsTopLeft, Pencil } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { downloadZip } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
-import type { ShareInfo } from '../../lib/projects/requests';
-import type { PosterStyle } from '../../lib/publish/printPoster';
-import { useCopy } from '../../lib/ui/useCopy';
-import { useZipDownload } from '../../lib/ui/useZipDownload';
 import { useWideScreen } from '../../lib/useWideScreen';
-import { EmbedCode } from '../EmbedCode/EmbedCode';
-import { PrintQr } from '../PrintQr/PrintQr';
-import { ShareCard } from '../ShareCard/ShareCard';
+import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './PreviewPanel.module.scss';
 
 type Props = {
   projectId: string;
   /** 書き出した回数。0 ならまだページが無い。変わるとプレビューを読み直す */
   version: number;
-  share: ShareInfo | null;
-  /** 印刷用のポスターの見た目。渡さなければポスターを作る欄を出さない */
-  poster?: PosterStyle;
   /** 鉛筆のボタンで編集画面を開く。渡さなければ鉛筆を出さない */
   onEdit?: (target: EditTarget) => void;
   /** 鉛筆を押せない（返答待ち・続けられないプロジェクト） */
   editDisabled?: boolean;
-  /** ZIP の欄の次に出すもの（前の内容に戻す欄） */
-  history?: ReactNode;
+  /** 切り替えと同じ行の右に、書き出した後だけ出すボタン */
+  actions?: ReactNode;
 };
 
 type View = 'lp' | 'experience' | 'both';
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: 'lp', label: 'LP' },
-  { value: 'experience', label: '体験画面' },
-  { value: 'both', label: '両方' },
+const VIEWS: { value: View; label: string; Icon: LucideIcon }[] = [
+  { value: 'lp', label: 'LP', Icon: PanelsTopLeft },
+  { value: 'experience', label: '体験画面', Icon: Box },
+  { value: 'both', label: '両方', Icon: Columns2 },
 ];
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
@@ -43,20 +34,11 @@ function quietPreviews() {
   }
 }
 
-export function PreviewPanel({
-  projectId,
-  version,
-  share,
-  poster,
-  onEdit,
-  editDisabled = false,
-  history,
-}: Props) {
-  const [view, setView] = useState<View>('both');
-  const { downloading, downloadError, download } = useZipDownload();
-  const { copyState, copy } = useCopy();
-
+export function PreviewPanel({ projectId, version, onEdit, editDisabled = false, actions }: Props) {
+  const [chosen, setView] = useState<View>('both');
   const wide = useWideScreen();
+  // 狭い画面に 2 つ並べると、どちらも読めない大きさになる
+  const view = !wide && chosen === 'both' ? 'lp' : chosen;
   // 幅 768px 未満（スマホ）では編集しない
   const pencil = (target: EditTarget, label: string) =>
     onEdit !== undefined &&
@@ -72,7 +54,7 @@ export function PreviewPanel({
           onEdit(target);
         }}
       >
-        ✎
+        <Pencil size={18} aria-hidden="true" />
       </button>
     );
   const src = `/ar/${projectId}/?v=${version}`;
@@ -82,19 +64,15 @@ export function PreviewPanel({
         <p className={styles.placeholder}>設定が決まると、ここにプレビューが出ます</p>
       ) : (
         <>
-          <fieldset className={styles.switch} aria-label="プレビューの切り替え">
-            {VIEWS.map((v) => (
-              <button
-                key={v.value}
-                type="button"
-                className={styles.switchButton}
-                aria-pressed={view === v.value}
-                onClick={() => setView(v.value)}
-              >
-                {v.label}
-              </button>
-            ))}
-          </fieldset>
+          <div className={styles.bar}>
+            <SwitchGroup
+              label="プレビューの切り替え"
+              options={VIEWS.filter((v) => wide || v.value !== 'both')}
+              value={view}
+              onChange={setView}
+            />
+            {actions !== undefined && <div className={styles.actions}>{actions}</div>}
+          </div>
           <div className={styles.frames}>
             {view !== 'experience' && (
               <div className={styles.frameBox}>
@@ -122,73 +100,6 @@ export function PreviewPanel({
             )}
           </div>
         </>
-      )}
-      {version > 0 && (
-        <div className={styles.downloadBox}>
-          <button
-            type="button"
-            className={styles.download}
-            disabled={downloading}
-            onClick={() =>
-              void download(`ar-${projectId}.zip`, (signal) => downloadZip(projectId, signal))
-            }
-          >
-            {downloading ? 'ダウンロードしています…' : 'ZIP でダウンロード'}
-          </button>
-          <p className={styles.note}>
-            Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません
-          </p>
-          {downloadError !== null && (
-            <p className={styles.error} role="alert">
-              {downloadError}
-            </p>
-          )}
-        </div>
-      )}
-      {version > 0 && history}
-      {version > 0 && <PrintQr projectId={projectId} poster={poster} />}
-      {version > 0 && <EmbedCode title={poster?.title ?? 'AR'} />}
-      {version > 0 && poster !== undefined && (
-        <ShareCard projectId={projectId} version={version} style={poster} />
-      )}
-      {version > 0 && share?.status === 'starting' && (
-        <p className={styles.note}>生成ページを LAN に公開する準備をしています</p>
-      )}
-      {share?.status === 'unavailable' && (
-        <p className={styles.note}>生成ページを LAN に公開できていません（{share.reason}）</p>
-      )}
-      {version > 0 && share?.status === 'ready' && (
-        <div className={styles.share}>
-          {/* biome-ignore lint/performance/noImgElement: QR は data URL の画像で、next/image の最適化は要らない */}
-          <img
-            className={styles.qr}
-            src={share.qr}
-            alt="スマホで開く QR コード"
-            width={120}
-            height={120}
-          />
-          <div className={styles.shareText}>
-            <p className={styles.label}>スマホで開く</p>
-            <a className={styles.url} href={share.url} target="_blank" rel="noreferrer">
-              {share.url}
-            </a>
-            <div>
-              <button type="button" className={styles.copy} onClick={() => void copy(share.url)}>
-                {copyState === 'copied' ? 'コピーしました' : 'URL をコピー'}
-              </button>
-            </div>
-            {copyState === 'failed' && (
-              <p className={styles.error} role="alert">
-                コピーできませんでした。URL を選んでコピーしてください
-              </p>
-            )}
-            {!share.secure && (
-              <p className={styles.note}>
-                スマホのカメラとセンサーを使うには <code>pnpm dev:https</code> で起動してください
-              </p>
-            )}
-          </div>
-        </div>
       )}
     </section>
   );

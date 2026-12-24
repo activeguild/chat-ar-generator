@@ -13,20 +13,20 @@
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: rem($spacing-sm);
   align-items: center;
 }
 
-.select {
-  flex: 1;
+.choice {
+  // 細い列では、ファイルの名前が読めるようにボタンを 2 段目へ送る
+  flex: 1 1 rem(120px);
   min-width: 0;
-  padding: rem($spacing-xs) rem($spacing-sm);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
-  background: $color-white;
-  font: inherit;
-  appearance: none;
-  -webkit-appearance: none;
+}
+
+// 折り返すときは、語の途中で切らない
+.upload {
+  word-break: keep-all;
 }
 
 .file {
@@ -36,5 +36,11 @@
 .error {
   margin: 0;
   color: $color-error;
+  font-size: rem($font-size-sm);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
   font-size: rem($font-size-sm);
 }

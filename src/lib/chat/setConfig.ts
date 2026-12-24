@@ -8,7 +8,10 @@ import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/con
 import type { ProjectRecord } from '../projects/store';
 import { lpNotice } from './lpNotice';
 import { keepLpOmitted } from './lpOmitted';
+import { keepObjectInfo, lostByKind } from './objectInfo';
 import { keepPartInfo } from './partInfo';
+import { keepPartMotion } from './partMotion';
+import { keepPartPickUp } from './partPickUp';
 import { keepShowOnPc } from './showOnPc';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
@@ -79,6 +82,13 @@ function sceneNotice(previous: Ar360Config | null, { background }: Ar360Config):
   return `背景は用意した景色の「${sceneName(background.scene)}」です。この名前で、どの景色にしたかをユーザーに伝えてください。ユーザーの話した場面とぴったり同じでなければ、ぴったりの景色が無いので近い景色にしたことと、自分の 360 度画像も使えることを必ず伝えてください。`;
 }
 
+/** 説明（info）を付けられる物・部品の一覧 */
+function itemsOf(config: ArConfig | null) {
+  if (config === null) return [];
+  const items = isImageTracking(config) ? config.parts : config.objects;
+  return items.map((item) => ('info' in item ? { info: item.info } : {}));
+}
+
 /** ツールの入力を確かめ、種類（arType）を付けた設定にする。360 度は省いた項目に前の値を引き継ぐ */
 function parseInput(
   record: ProjectRecord,
@@ -92,11 +102,14 @@ function parseInput(
     // 360 度から切り替えたときは、かざす画像の前の値が無い
     const before = record.config !== null && isImageTracking(record.config) ? record.config : null;
     const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
-    const info = keepPartInfo(before?.parts ?? null, parsed.config.parts);
+    const pickUp = keepPartPickUp(before?.features ?? null, parsed.config.features);
+    const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
+    const info = keepPartInfo(before?.parts ?? null, motion.parts);
+    const lost = before === null ? lostByKind(itemsOf(record.config), itemsOf(parsed.config)) : '';
     return {
       ok: true,
-      config: { ...parsed.config, target, parts: info.parts },
-      notice: notice + info.notice,
+      config: { ...parsed.config, target, features: pickUp.features, parts: info.parts },
+      notice: notice + pickUp.notice + motion.notice + info.notice + lost,
     };
   }
   // 画像トラッキングから切り替えたときは、引き継ぐ前の 360 度の値が無い
@@ -105,12 +118,18 @@ function parseInput(
   if (!parsed.ok) return parsed;
   const missing = missingSpiralHeights(previous, parsed.config);
   if (missing !== null) return { ok: false, errors: [missing] };
-  const heights = resetHeights(previous, keepOmitted(previous, parsed.config));
+  const info = keepObjectInfo(previous?.objects ?? [], parsed.config.objects);
+  const next = { ...parsed.config, objects: info.objects };
+  const heights = resetHeights(previous, keepOmitted(previous, next));
   return {
     ok: true,
     config: heights.config,
     notice:
-      keptNotice(previous, parsed.config) + heights.notice + sceneNotice(previous, heights.config),
+      keptNotice(previous, parsed.config) +
+      info.notice +
+      (previous === null ? lostByKind(itemsOf(record.config), itemsOf(parsed.config)) : '') +
+      heights.notice +
+      sceneNotice(previous, heights.config),
   };
 }
 

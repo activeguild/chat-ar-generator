@@ -1,3 +1,16 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  LayoutGrid,
+  type LucideIcon,
+  Mountain,
+  Palette,
+  Plus,
+  Smartphone,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import type { Ar360Config } from '../../lib/ar360/config';
 import {
   addObject,
@@ -7,6 +20,7 @@ import {
   reorderObject,
 } from '../../lib/ar360/editing';
 import { useDragOrder } from '../../lib/ui/useDragOrder';
+import { EditorRow } from '../EditorRow/EditorRow';
 import styles from './SceneHierarchy.module.scss';
 
 type ObjectSpec = Ar360Config['objects'][number];
@@ -44,6 +58,8 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   cake: 'ケーキ',
   treasureChest: '宝箱',
   snowman: '雪だるま',
+  trophy: '優勝カップ',
+  house: '家',
 };
 
 export const SECTION_NAMES: Record<SceneSection, string> = {
@@ -52,6 +68,14 @@ export const SECTION_NAMES: Record<SceneSection, string> = {
   colors: '配色',
   features: '機能',
   ui: '体験中の UI',
+};
+
+const SECTION_ICONS: Record<SceneSection, LucideIcon> = {
+  layout: LayoutGrid,
+  background: Mountain,
+  colors: Palette,
+  features: Sparkles,
+  ui: Smartphone,
 };
 
 export const objectName = (o: ObjectSpec, i: number) =>
@@ -85,105 +109,82 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
     onSelect({ kind: 'object', index: to });
   };
   const drag = useDragOrder(objects.length, move);
+  const placeNote =
+    config.layout.type === 'manual'
+      ? '置いた場所は変わりません'
+      : '並べ方に沿って、置く場所も変わります';
   return (
     <nav className={styles.hierarchy} aria-label="一覧">
       <div className={styles.heading}>
         <h3 className={styles.title}>オブジェクト</h3>
         <button
           type="button"
-          className={styles.icon}
+          className={styles.add}
           aria-label="オブジェクトを足す"
           title="オブジェクトを足す"
           disabled={objects.length >= MAX_OBJECTS}
           onClick={add}
         >
-          ＋
-        </button>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="選んだオブジェクトを複製"
-          title="選んだオブジェクトを複製"
-          disabled={selectedObject === null || objects.length >= MAX_OBJECTS}
-          onClick={() => duplicate(selectedObject as number)}
-        >
-          ⧉
-        </button>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="選んだオブジェクトを削除"
-          title="選んだオブジェクトを削除"
-          disabled={selectedObject === null || objects.length <= 1}
-          onClick={() => remove(selectedObject as number)}
-        >
-          −
+          <Plus size={18} aria-hidden="true" />
         </button>
       </div>
-      <div className={styles.order}>
-        <span className={styles.orderLabel}>順番</span>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="選んだオブジェクトの順番を前へ"
-          title="選んだオブジェクトの順番を前へ"
-          disabled={selectedObject === null || selectedObject === 0}
-          onClick={() => move(selectedObject as number, (selectedObject as number) - 1)}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="選んだオブジェクトの順番を後ろへ"
-          title="選んだオブジェクトの順番を後ろへ"
-          disabled={selectedObject === null || selectedObject === objects.length - 1}
-          onClick={() => move(selectedObject as number, (selectedObject as number) + 1)}
-        >
-          ↓
-        </button>
-      </div>
-      <p className={styles.hint}>
-        {config.layout.type === 'manual'
-          ? '置いた場所は変わりません'
-          : '並べ方に沿って、置く場所も変わります'}
-      </p>
       <ul className={styles.list} {...drag.list}>
         {objects.map((o, i) => (
-          <li
+          <EditorRow
             // オブジェクトに ID は無く、選択も番号で持つ
             // biome-ignore lint/suspicious/noArrayIndexKey: オブジェクトに ID が無いため
             key={i}
-            className={styles.object}
-            {...drag.row(i)}
-          >
-            <span className={styles.grip} aria-hidden="true">
-              ⋮⋮
-            </span>
-            <button
-              type="button"
-              className={styles.item}
-              aria-pressed={selectedObject === i}
-              onClick={() => onSelect({ kind: 'object', index: i })}
-            >
-              {objectName(o, i)}
-            </button>
-          </li>
+            name={objectName(o, i)}
+            selected={selectedObject === i}
+            onSelect={() => onSelect({ kind: 'object', index: i })}
+            drag={drag.row(i)}
+            actions={[
+              {
+                id: 'up',
+                icon: ArrowUp,
+                label: '選んだオブジェクトの順番を前へ',
+                title: `選んだオブジェクトの順番を前へ（${placeNote}）`,
+                disabled: i === 0,
+                onClick: () => move(i, i - 1),
+              },
+              {
+                id: 'down',
+                icon: ArrowDown,
+                label: '選んだオブジェクトの順番を後ろへ',
+                title: `選んだオブジェクトの順番を後ろへ（${placeNote}）`,
+                disabled: i === objects.length - 1,
+                onClick: () => move(i, i + 1),
+              },
+              {
+                id: 'duplicate',
+                icon: Copy,
+                label: '選んだオブジェクトを複製',
+                title: '選んだオブジェクトを複製（Ctrl+D / ⌘D）',
+                disabled: objects.length >= MAX_OBJECTS,
+                onClick: () => duplicate(i),
+              },
+              {
+                id: 'remove',
+                icon: Trash2,
+                label: '選んだオブジェクトを削除',
+                title: '選んだオブジェクトを削除（Delete）',
+                disabled: objects.length <= 1,
+                onClick: () => remove(i),
+              },
+            ]}
+          />
         ))}
       </ul>
       <h3 className={styles.title}>シーン</h3>
       <ul className={styles.list}>
         {(Object.keys(SECTION_NAMES) as SceneSection[]).map((section) => (
-          <li key={section}>
-            <button
-              type="button"
-              className={styles.item}
-              aria-pressed={selection?.kind === 'section' && selection.section === section}
-              onClick={() => onSelect({ kind: 'section', section })}
-            >
-              {SECTION_NAMES[section]}
-            </button>
-          </li>
+          <EditorRow
+            key={section}
+            name={SECTION_NAMES[section]}
+            icon={SECTION_ICONS[section]}
+            selected={selection?.kind === 'section' && selection.section === section}
+            onSelect={() => onSelect({ kind: 'section', section })}
+          />
         ))}
       </ul>
     </nav>

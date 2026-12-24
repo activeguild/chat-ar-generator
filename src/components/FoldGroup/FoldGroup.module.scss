@@ -1,0 +1,47 @@
+@use "../../styles/variables" as *;
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: rem($spacing-sm) 0 0;
+  border: 0;
+  border-top: 1px solid $color-gray-200;
+}
+
+.head {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: rem($size-row-action);
+  padding: 0;
+  border: none;
+  border-radius: rem($radius-card);
+  background: none;
+  color: $color-black;
+  font: inherit;
+  font-weight: $font-weight-bold;
+  text-align: left;
+  cursor: pointer;
+
+  &[aria-disabled="true"] {
+    cursor: default;
+  }
+}
+
+.mark {
+  flex-shrink: 0;
+  color: $color-gray-600;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-md);
+  padding: rem($spacing-sm) 0;
+}

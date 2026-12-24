@@ -1,3 +1,4 @@
+import { Upload } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import {
   IMAGE_MESSAGES,
@@ -6,7 +7,9 @@ import {
   withinLimits,
 } from '../../lib/ar360/images';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { clientUploadError, IMAGE_FIT_NOTE, UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
+import { Select } from '../EditFields/EditFields';
 import styles from './ImagePicker.module.scss';
 
 type Props = {
@@ -31,10 +34,9 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
   const choices = uploads.filter((u) => withinLimits(u, limits));
 
   const upload = async (file: File) => {
-    // 種類が分からないファイル（type が空）は送り、サーバーが中身で判定する
-    const knownBad = file.type !== '' && !['image/jpeg', 'image/png'].includes(file.type);
-    if (file.size > limits.bytes || knownBad) {
-      setError(message);
+    const refused = clientUploadError(file, purpose);
+    if (refused !== null) {
+      setError(refused);
       return;
     }
     setUploading(true);
@@ -56,24 +58,21 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
         {label}
       </label>
       <div className={styles.row}>
-        <select
-          id={id}
-          className={styles.select}
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          {value === null && <option value="">選んでください</option>}
-          {choices.map((u) => (
-            <option key={u.file} value={u.file}>
-              {u.file}（{u.width}×{u.height}）
-            </option>
-          ))}
-        </select>
+        <div className={styles.choice}>
+          <Select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+            {value === null && <option value="">選んでください</option>}
+            {choices.map((u) => (
+              <option key={u.file} value={u.file}>
+                {u.file}（{u.width}×{u.height}）
+              </option>
+            ))}
+          </Select>
+        </div>
         <input
           ref={fileRef}
           className={styles.file}
           type="file"
-          accept="image/jpeg,image/png"
+          accept={UPLOAD_ACCEPT[purpose]}
           aria-label={`${label}をアップロード`}
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -82,10 +81,27 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
             if (file !== undefined) void upload(file);
           }}
         />
-        <Button variant="secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>
-          {uploading ? 'アップロード中…' : '新しくアップロード'}
+        <Button
+          variant="soft"
+          className={styles.upload}
+          disabled={uploading}
+          onClick={() => fileRef.current?.click()}
+        >
+          <Upload size={16} aria-hidden="true" />
+          <span>
+            {uploading ? (
+              'アップロード中…'
+            ) : (
+              <>
+                新しく
+                <wbr />
+                アップロード
+              </>
+            )}
+          </span>
         </Button>
       </div>
+      <p className={styles.note}>{IMAGE_FIT_NOTE}</p>
       {error !== null && (
         <p className={styles.error} role="alert">
           {error}

@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるまを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -1070,8 +1070,284 @@ export function snowmanGeometry(T, height, bottom) {
   return wear;
 }
 
+// 優勝カップの寸法。高さ 1・底 -0.5 で作り、後で伸び縮みさせる
+const TROPHY_BOTTOM = -0.5;
+const PLINTH = { r: 0.2, top: -0.4, upperR: 0.155, upperTop: -0.3 };
+const PLATE = { w: 0.16, bottom: -0.475, top: -0.425 };
+const CUP_RIM = { r: 0.27, tube: 0.016 };
+const CUP_STAR = { y: 0.22, r: 0.105, lift: 0.005, rings: 3 };
+// カップの外側と内側の輪郭（中心からの距離, 高さ）。外側は脚の付け根から口まで
+const CUP_OUTSIDE = [
+  [0.12, -0.3],
+  [0.095, -0.275],
+  [0.045, -0.235],
+  [0.034, -0.17],
+  [0.036, -0.105],
+  [0.075, -0.065],
+  [0.17, -0.005],
+  [0.225, 0.08],
+  [0.243, 0.18],
+  [0.248, 0.32],
+  [0.26, 0.44],
+  [0.276, 0.484],
+];
+const CUP_INSIDE = [
+  [0.264, 0.484],
+  [0.248, 0.44],
+  [0.235, 0.32],
+  [0.23, 0.18],
+  [0.21, 0.085],
+  [0.14, 0.01],
+  [0, -0.03],
+];
+const HANDLE = [
+  // 両端は横向きに入れ、薄いカップの内側へ突き抜けないようにする
+  [0.247, 0.385],
+  [0.29, 0.39],
+  [0.35, 0.42],
+  [0.435, 0.41],
+  [0.462, 0.32],
+  [0.42, 0.2],
+  [0.33, 0.11],
+  [0.26, 0.08],
+  [0.214, 0.077],
+];
+// こげ茶の台座と星。カップが紺・黒など濃いときはクリーム色
+const PLINTH_COLORS = [0x2b1d16, 0xfff6e0];
+
+/** 輪郭の点をなめらかにつないで、縦の軸のまわりに回した面 */
+function turned(T, points) {
+  const curve = new T.SplineCurve(points.map(([x, y]) => new T.Vector2(x, y)));
+  // 曲線が軸を越えると面が裏返るので、軸までで止める
+  const outline = curve.getPoints(48).map(({ x, y }) => new T.Vector2(Math.max(0, x), y));
+  return new T.LatheGeometry(outline, 56);
+}
+
+/** カップの外側の、高さ y での半径 */
+function cupRadius(y) {
+  const i = CUP_OUTSIDE.findIndex(([, top]) => top >= y);
+  const [[r0, y0], [r1, y1]] = [CUP_OUTSIDE[i - 1], CUP_OUTSIDE[i]];
+  return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕）を足し、足した mesh の一覧を返す。
+ * カップの前の星。厚みを付けると、裏の面が薄いカップの壁を透けて内側に点々と見えるので、表だけの面にして
+ * カップの丸みに沿わせる。中心から縁までを rings 段に分け、面の途中がカップに沈まないようにする
+ */
+function cupStar(T) {
+  const { y: middle, r: size, lift, rings } = CUP_STAR;
+  const corners = 10;
+  const onCup = (ring, corner) => {
+    const reach = (size * (corner % 2 === 0 ? 1 : 0.42) * ring) / rings;
+    const angle = Math.PI / 2 + (corner * Math.PI * 2) / corners;
+    const [x, y] = [Math.cos(angle) * reach, middle + Math.sin(angle) * reach];
+    return [x, y, Math.sqrt((cupRadius(y) + lift) ** 2 - x ** 2)];
+  };
+  const position = [];
+  const index = [];
+  for (let ring = 0; ring <= rings; ring++) {
+    for (let corner = 0; corner < corners; corner++) position.push(...onCup(ring, corner));
+  }
+  for (let ring = 0; ring < rings; ring++) {
+    for (let corner = 0; corner < corners; corner++) {
+      const [a, b] = [corner, (corner + 1) % corners].map((c) => ring * corners + c);
+      const [c, d] = [a + corners, b + corners];
+      index.push(a, c, d);
+      // いちばん内側の段は、中心の 1 点につぶれている
+      if (ring > 0) index.push(a, d, b);
+    }
+  }
+  const star = new T.BufferGeometry();
+  star.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  star.setIndex(index);
+  star.computeVertexNormals();
+  return star;
+}
+
+/**
+ * 取っ手と台座の付いた優勝カップ（docs/specs/trophy-shape.md）。前（+Z）と後ろは同じ見た目。返すのはカップ・取っ手・
+ * 脚・銘板で、台座と星は userData.trims に入れ、addAccents が足す。カップの口までの高さを height、底を y = bottom にする
+ */
+export function trophyGeometry(T, height, bottom) {
+  const handle = new T.CatmullRomCurve3(HANDLE.map(([x, y]) => new T.Vector3(x, y, 0)));
+  const plateFront = PLINTH.r + 0.008;
+  const cup = mergeGeometries(T, [
+    turned(T, CUP_OUTSIDE),
+    turned(T, CUP_INSIDE),
+    new T.SphereGeometry(0.056, 28, 18).scale(1, 0.7, 1).translate(0, -0.165, 0),
+    new T.TorusGeometry(CUP_RIM.r, CUP_RIM.tube, 12, 56)
+      .rotateX(Math.PI / 2)
+      .translate(0, -TROPHY_BOTTOM - CUP_RIM.tube, 0),
+    ...[0, Math.PI].map((turn) => new T.TubeGeometry(handle, 40, 0.021, 12).rotateY(turn)),
+    // 銘板は台座を前後に貫く 1 枚にする
+    slab(T, PLATE.w, plateFront * 2, PLATE.bottom, PLATE.top),
+  ]);
+  const plinth = mergeGeometries(T, [
+    new T.CylinderGeometry(PLINTH.r, PLINTH.r, PLINTH.top - TROPHY_BOTTOM, 56).translate(
+      0,
+      (PLINTH.top + TROPHY_BOTTOM) / 2,
+      0,
+    ),
+    // 上の段の底は、下の段の中に沈める（面が重なると、ちらついて見える）
+    new T.CylinderGeometry(
+      PLINTH.upperR,
+      PLINTH.upperR,
+      PLINTH.upperTop - PLINTH.top + 0.01,
+      56,
+    ).translate(0, (PLINTH.upperTop + PLINTH.top - 0.01) / 2, 0),
+    cupStar(T),
+    cupStar(T).rotateY(Math.PI),
+  ]);
+  for (const geometry of [cup, plinth]) {
+    geometry.scale(height, height, height).translate(0, bottom - TROPHY_BOTTOM * height, 0);
+  }
+  cup.userData.trims = [{ geometry: plinth, colors: PLINTH_COLORS }];
+  return cup;
+}
+
+const HOUSE_BOTTOM = -0.5;
+const HOUSE_WALL = { w: 0.76, d: 0.42 };
+// d は棟の長さ。棟は前の端まで同じ高さで続くので、これより長いと、大きく・近くに置いて見上げたときに棟の先がラベルの文字を隠す。
+// 屋根の外側の面は、高さ 0.5 の棟から pitch の傾きで下りる。thick は縦に測った厚み、sink は壁の上の端を屋根に差し込む深さ
+const ROOF = { half: 0.46, d: 0.54, top: 0.5, pitch: 0.95, thick: 0.09, sink: 0.03 };
+const CHIMNEY = { x: 0.2, z: -0.08, w: 0.11, cap: 0.145, top: 0.47 };
+const DOOR = { x: -0.17, w: 0.17, top: -0.2 };
+/** 窓（x は壁の真ん中から右への位置、y は中心の高さ） */
+const FRONT_WINDOW = { x: 0.16, y: -0.19, w: 0.22, h: 0.2 };
+const BACK_WINDOWS = [-0.17, 0.17].map((x) => ({ ...FRONT_WINDOW, x }));
+const SIDE_WINDOW = { x: 0, y: -0.19, w: 0.18, h: 0.2 };
+const ATTIC_WINDOW = { x: 0, y: 0.15, w: 0.13, h: 0.13 };
+const FRAME = { bar: 0.022, lift: 0.014 }; // 窓・扉の枠の太さと、壁からの浮き
+/** 壁の色の候補。先がふだんの色で、淡い色の屋根では次の色になる */
+const HOUSE_WALL_COLORS = [0xfff6e0, 0x5a3a26];
+const HOUSE_FRAME_COLORS = [0xffffff];
+const HOUSE_PANE_COLORS = [0x3d5a73];
+
+/** 屋根の外側の面の、棟から横へ x の所の高さ */
+const roofAt = (x) => ROOF.top - ROOF.pitch * Math.abs(x);
+
+/** 前から見た輪郭（[x, y] の並び）を、前後に depth の厚みを持たせて真ん中に置く */
+function extruded(T, points, depth) {
+  const outline = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
+  return new T.ExtrudeGeometry(outline, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+}
+
+/** 前の壁（z = 0 の面）に付ける枠の棒。壁に少し埋める */
+function frameBar(T, x, y, w, h) {
+  const sunk = 0.01;
+  return new T.BoxGeometry(w, h, FRAME.lift + sunk).translate(x, y, (FRAME.lift - sunk) / 2);
+}
+
+/** 前の壁に付ける窓の枠（十字の桟つき） */
+function windowFrame(T, { x, y, w, h }) {
+  const { bar } = FRAME;
+  return [
+    ...[-1, 1].map((side) => frameBar(T, x + (side * (w - bar)) / 2, y, bar, h)),
+    ...[-1, 1].map((side) => frameBar(T, x, y + (side * (h - bar)) / 2, w, bar)),
+    frameBar(T, x, y, bar * 0.6, h),
+    frameBar(T, x, y, w, bar * 0.6),
+  ];
+}
+
+/** 前の壁に付ける窓のガラス。壁のすぐ裏に面を置かないよう、表だけの面にする（縁は枠が隠す） */
+function windowPane(T, { x, y, w, h }) {
+  const inset = FRAME.bar;
+  return new T.PlaneGeometry(w - inset, h - inset).translate(x, y, 0.006);
+}
+
+/** 窓を、前・後ろ・左右の壁の面へ移す。make は、前の壁（z = 0 の面）での形の並びを返す */
+function onHouseWalls(make) {
+  const { w, d } = HOUSE_WALL;
+  const place = (windows, turn, distance) =>
+    windows.flatMap(make).map((g) => g.translate(0, 0, distance).rotateY(turn));
+  return [
+    ...place([FRONT_WINDOW, ATTIC_WINDOW], 0, d / 2),
+    ...place([...BACK_WINDOWS, ATTIC_WINDOW], Math.PI, d / 2),
+    ...[-1, 1].flatMap((side) => place([SIDE_WINDOW], (side * Math.PI) / 2, w / 2)),
+  ];
+}
+
+/**
+ * 三角屋根と煙突の付いた家（docs/specs/house-shape.md）。前（+Z）に扉がある。返すのは屋根と扉で、壁・枠・ガラスは
+ * userData.trims に入れ、addAccents が足す。棟の先までの高さを height、底を y = bottom にする
+ */
+export function houseGeometry(T, height, bottom) {
+  const { half, thick, sink } = ROOF;
+  const { w, d } = HOUSE_WALL;
+  const eave = roofAt(half);
+  const doorHeight = DOOR.top - HOUSE_BOTTOM;
+  const roof = mergeGeometries(T, [
+    extruded(
+      T,
+      [
+        [0, ROOF.top],
+        [-half, eave],
+        [-half, eave - thick],
+        [0, ROOF.top - thick],
+        [half, eave - thick],
+        [half, eave],
+      ],
+      ROOF.d,
+    ),
+    // 扉。底は、壁の底と同じ面にならないよう少し上げる（重なると、ちらついて見える）
+    new T.BoxGeometry(DOOR.w, doorHeight - 0.004, 0.02).translate(
+      DOOR.x,
+      (DOOR.top + HOUSE_BOTTOM + 0.004) / 2,
+      d / 2 - 0.004,
+    ),
+  ]);
+  const wallTop = (x) => roofAt(x) - thick + sink;
+  const { x, z, cap, top } = CHIMNEY;
+  const walls = mergeGeometries(T, [
+    extruded(
+      T,
+      [
+        [-w / 2, HOUSE_BOTTOM],
+        [w / 2, HOUSE_BOTTOM],
+        [w / 2, wallTop(w / 2)],
+        [0, wallTop(0)],
+        [-w / 2, wallTop(w / 2)],
+      ],
+      d,
+    ),
+    slab(T, CHIMNEY.w, CHIMNEY.w, roofAt(x + CHIMNEY.w / 2) - 0.05, top - 0.02).translate(x, 0, z),
+    slab(T, cap, cap, top - 0.035, top).translate(x, 0, z),
+  ]);
+  const { bar } = FRAME;
+  const frames = mergeGeometries(T, [
+    ...onHouseWalls((window) => windowFrame(T, window)),
+    ...[
+      ...[-1, 1].map((side) =>
+        frameBar(
+          T,
+          DOOR.x + (side * (DOOR.w + bar)) / 2,
+          (DOOR.top + HOUSE_BOTTOM + 0.004) / 2,
+          bar,
+          doorHeight - 0.004,
+        ),
+      ),
+      frameBar(T, DOOR.x, DOOR.top + bar / 2, DOOR.w + bar * 2, bar),
+      // 扉の取っ手
+      new T.SphereGeometry(0.014, 16, 12).translate(DOOR.x + DOOR.w * 0.32, -0.36, 0.014),
+    ].map((g) => g.translate(0, 0, d / 2)),
+  ]);
+  const panes = mergeGeometries(
+    T,
+    onHouseWalls((window) => [windowPane(T, window)]),
+  );
+  for (const geometry of [roof, walls, frames, panes]) {
+    geometry.scale(height, height, height).translate(0, bottom - HOUSE_BOTTOM * height, 0);
+  }
+  roof.userData.trims = [
+    { geometry: walls, colors: HOUSE_WALL_COLORS },
+    { geometry: frames, colors: HOUSE_FRAME_COLORS },
+    { geometry: panes, colors: HOUSE_PANE_COLORS },
+  ];
+  return roof;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕、優勝カップの台座・星、家の壁・窓）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccents(T, mesh, hex) {
@@ -1141,8 +1417,8 @@ function addTrim(T, mesh, hex, { geometry, colors }) {
   return trim;
 }
 
-// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない
-const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman'];
+// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない。優勝カップは、横から見ると取っ手が隠れる。家は、扉が前にしか無い
+const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman', 'trophy', 'house'];
 
 /**
  * 表のある形なら、表（+Z）を体験する人のいる原点へ向ける。ほかの形は向けない（いままでの見た目を変えない）。
@@ -1162,6 +1438,8 @@ const UPRIGHT_SHAPES = [
   'cake',
   'treasureChest',
   'snowman',
+  'trophy',
+  'house',
 ];
 
 /**

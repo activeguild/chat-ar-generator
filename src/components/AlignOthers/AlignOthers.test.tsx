@@ -2,12 +2,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
+import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { AlignOthers } from './AlignOthers';
 
 const show = (config: Ar360Config, hasError = (_: string) => false) => {
   const onChange = vi.fn();
-  render(<AlignOthers config={config} index={1} hasError={hasError} onChange={onChange} />);
+  render(
+    <OpenFolds>
+      <AlignOthers config={config} index={1} hasError={hasError} onChange={onChange} />
+    </OpenFolds>,
+  );
   return onChange;
 };
 const count = (n: number): Ar360Config => ({
@@ -19,7 +24,7 @@ describe('AlignOthers', () => {
   it('8 つの項目のボタンと、何が変わるかの説明を出す（個別に指定）', () => {
     show({ ...editConfig, layout: { type: 'manual' } });
     const group = screen.getByRole('group', { name: 'ほかの物にもそろえる' });
-    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+    expect([...group.querySelectorAll('button[aria-pressed]')].map((b) => b.textContent)).toEqual([
       '形',
       '色',
       '光らせる',
@@ -36,7 +41,7 @@ describe('AlignOthers', () => {
 
   it('型の並べ方では「高さ」を出さない', () => {
     show(editConfig);
-    expect(screen.getAllByRole('button')).toHaveLength(7);
+    expect(screen.getAllByRole('button', { name: /をそろえる$/ })).toHaveLength(7);
     expect(screen.queryByRole('button', { name: '高さをそろえる' })).toBeNull();
   });
 
