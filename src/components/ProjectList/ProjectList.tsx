@@ -1,13 +1,12 @@
 'use client';
 
-import { CopyPlus, ExternalLink } from 'lucide-react';
+import { Check, CopyPlus, ExternalLink, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createProject, fetchProjects } from '../../lib/api/projects';
 import type { CreateRequest } from '../../lib/projects/requests';
 import type { ProjectSummary } from '../../lib/projects/types';
-import { Button } from '../Button/Button';
 import { ExamplePicker } from '../ExamplePicker/ExamplePicker';
 import { IdeaForm } from '../IdeaForm/IdeaForm';
 import { ProjectThumbnail } from '../ProjectThumbnail/ProjectThumbnail';
@@ -15,6 +14,9 @@ import styles from './ProjectList.module.scss';
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : '通信に失敗しました。もう一度お試しください';
+
+/** いつも見せる、新しいほうの件数。残りは「すべて見る」にしまう */
+const RECENT = 6;
 
 const AR_TYPE_LABELS = { ar360: '360 度', imageTracking: '画像トラッキング' } as const;
 
@@ -27,11 +29,14 @@ const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block:
 export function ProjectList() {
   const router = useRouter();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [from, setFrom] = useState<'idea' | 'other' | null>(null);
+  const [from, setFrom] = useState<CreateRequest | 'ask' | null>(null);
   const creating = from !== null;
+  // どこから作っているか。押した所にだけ「作成中…」を出す
+  const source = from === 'ask' ? null : from;
   const [error, setError] = useState<string | null>(null);
-  // 取得の失敗を「0 件」と見分ける（失敗したのに「まだプロジェクトはありません」と出さない）
+  // 取得の失敗を「0 件」と見分ける（0 件のときは何も出さない）
   const [listFailed, setListFailed] = useState(false);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,7 +55,7 @@ export function ProjectList() {
   const create = async (request?: CreateRequest) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    setFrom(request !== undefined && 'idea' in request ? 'idea' : 'other');
+    setFrom(request ?? 'ask');
     setError(null);
     try {
       const project = await createProject(request);
@@ -63,83 +68,115 @@ export function ProjectList() {
     }
   };
 
+  const loading = projects === null && !listFailed;
+  const listed = projects ?? [];
+  const shown = all ? listed : listed.slice(0, RECENT);
+
   return (
     <div className={styles.list}>
-      <IdeaForm
-        disabled={creating}
-        creating={from === 'idea'}
-        onSubmit={(idea) => void create({ idea })}
-      />
-      <Button variant="outline" onClick={() => void create()} disabled={creating}>
-        {from === 'other' ? '作成中…' : '新しい AR を作る'}
-      </Button>
-      {error !== null && (
-        <p ref={reveal} className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
-      <ExamplePicker disabled={creating} onPick={(example) => void create({ example })} />
-      {projects === null && !listFailed && <p className={styles.message}>読み込み中…</p>}
-      {projects?.length === 0 && <p className={styles.message}>まだプロジェクトはありません</p>}
-      {projects !== null && projects.length > 0 && (
-        <ul className={styles.items}>
-          {projects.map((project) => (
-            <li key={project.id} className={styles.item}>
-              {/* 行き先は名前のリンクと同じなので、読み上げと Tab では飛ばす */}
-              <Link
-                href={`/projects/${project.id}`}
-                className={styles.preview}
-                aria-hidden="true"
-                tabIndex={-1}
-              >
-                <ProjectThumbnail src={project.thumbnail} arType={project.arType} />
-              </Link>
-              <div className={styles.main}>
-                <Link href={`/projects/${project.id}`} className={styles.title}>
-                  {project.title ?? '無題'}
+      <div className={styles.start}>
+        <IdeaForm
+          disabled={creating}
+          creating={source !== null && 'idea' in source}
+          onSubmit={(idea) => void create({ idea })}
+        >
+          <button
+            type="button"
+            className={styles.ask}
+            onClick={() => void create()}
+            disabled={creating}
+          >
+            <MessageCircle size={20} aria-hidden="true" />
+            {from === 'ask' ? '作成中…' : '質問に答えながら作る'}
+          </button>
+        </IdeaForm>
+        {error !== null && (
+          <p ref={reveal} className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      {loading && <p className={styles.message}>読み込み中…</p>}
+      {listed.length > 0 && (
+        <section className={styles.recent} aria-label="つづきから">
+          <h2 className={styles.heading}>つづきから</h2>
+          <ul className={styles.items}>
+            {shown.map((project) => (
+              <li key={project.id} className={styles.item}>
+                {/* 行き先は名前のリンクと同じなので、読み上げと Tab では飛ばす */}
+                <Link
+                  href={`/projects/${project.id}`}
+                  className={styles.preview}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                >
+                  <ProjectThumbnail src={project.thumbnail} arType={project.arType} />
                 </Link>
-                <div className={styles.meta}>
-                  {project.arType !== null && (
-                    <span className={styles.tag}>{AR_TYPE_LABELS[project.arType]}</span>
-                  )}
-                  <span
-                    className={project.published ? `${styles.tag} ${styles.published}` : styles.tag}
-                  >
-                    {project.published ? '書き出し済み' : '書き出し前'}
-                  </span>
-                  {project.published && (
-                    <>
-                      {/* 一覧を残したまま見せられるよう、別のタブで開く */}
-                      <a
-                        href={`/ar/${project.id}/`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${project.title ?? '無題'}の AR ページを開く`}
-                        title="AR ページを開く"
-                        className={styles.action}
-                      >
-                        <ExternalLink size={16} aria-hidden="true" />
-                      </a>
-                      <button
-                        type="button"
-                        title="これを元に作る"
-                        className={styles.action}
-                        disabled={creating}
-                        onClick={() => void create({ copyFrom: project.id })}
-                        aria-label={`${project.title ?? '無題'}を元に新しい AR を作る`}
-                      >
-                        <CopyPlus size={16} aria-hidden="true" />
-                      </button>
-                    </>
-                  )}
+                <div className={styles.main}>
+                  <Link href={`/projects/${project.id}`} className={styles.title}>
+                    {project.title ?? '無題'}
+                  </Link>
+                  <div className={styles.meta}>
+                    {project.arType !== null && (
+                      <span className={styles.tag}>{AR_TYPE_LABELS[project.arType]}</span>
+                    )}
+                    <span
+                      className={
+                        project.published ? `${styles.tag} ${styles.published}` : styles.tag
+                      }
+                    >
+                      {project.published && <Check size={14} aria-hidden="true" />}
+                      {project.published ? '書き出し済み' : '書き出し前'}
+                    </span>
+                    {source !== null && 'copyFrom' in source && source.copyFrom === project.id ? (
+                      <span className={styles.tag}>作成中…</span>
+                    ) : (
+                      <time dateTime={project.updatedAt}>{formatDate(project.updatedAt)}</time>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <time className={styles.date} dateTime={project.updatedAt}>
-                {formatDate(project.updatedAt)}
-              </time>
-            </li>
-          ))}
-        </ul>
+                {project.published && (
+                  <div className={styles.actions}>
+                    {/* 一覧を残したまま見せられるよう、別のタブで開く */}
+                    <a
+                      href={`/ar/${project.id}/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${project.title ?? '無題'}の AR ページを開く`}
+                      title="AR ページを開く"
+                      className={styles.action}
+                    >
+                      <ExternalLink size={20} aria-hidden="true" />
+                    </a>
+                    <button
+                      type="button"
+                      title="これを元に作る"
+                      className={styles.action}
+                      disabled={creating}
+                      onClick={() => void create({ copyFrom: project.id })}
+                      aria-label={`${project.title ?? '無題'}を元に新しい AR を作る`}
+                    >
+                      <CopyPlus size={20} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {listed.length > RECENT && (
+            <button type="button" className={styles.more} onClick={() => setAll(!all)}>
+              {all ? `新しい ${RECENT} 件だけ見る` : `すべて見る（${listed.length} 件）`}
+            </button>
+          )}
+        </section>
+      )}
+      {/* 後から届いた一覧で例の位置がずれ、違うものを押させないよう、一覧と一緒に出す */}
+      {!loading && (
+        <ExamplePicker
+          disabled={creating}
+          creating={source !== null && 'example' in source ? source.example : null}
+          onPick={(example) => void create({ example })}
+        />
       )}
     </div>
   );
