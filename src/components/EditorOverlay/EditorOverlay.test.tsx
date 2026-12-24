@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
+import type { Ar360Config } from '../../lib/ar360/config';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
@@ -437,6 +438,12 @@ describe('EditorOverlay', () => {
 });
 
 describe('EditorOverlay の元に戻す・やり直す', () => {
+  /** 「個別に指定」で置いた設定 */
+  const onFloor = (objects: Ar360Config['objects']): Ar360Config => ({
+    ...editConfig,
+    layout: { type: 'manual' },
+    objects: objects.map((o, i) => ({ ...o, azimuth: i * 90, distance: 5 })),
+  });
   const undo = () => screen.getByRole('button', { name: '元に戻す' });
   const redo = () => screen.getByRole('button', { name: 'やり直す' });
   /** 直した時刻を進める（続けて直した分にまとめない） */
@@ -1154,6 +1161,55 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     press(z, CTRL_SHIFT_Z);
     expect(z).toHaveValue(Number(before));
     expect(screen.getByRole('button', { name: '1. AB' })).toBeInTheDocument();
+  });
+
+  it('1 つだけ違う物を、続けて 2 つの項目でそろえても、1 つずつ戻る', () => {
+    stubMatchMedia(true);
+    const even = editConfig.objects.map((o) => ({ ...o, scale: 1, height: 0 }));
+    const objects = even.map((o, i) => (i === 3 ? { ...o, scale: 2, height: 1 } : o));
+    setup({ target: 'scene', config: onFloor(objects) });
+    fireEvent.click(screen.getByRole('button', { name: '1. A' }));
+    const aligned = (name: string) => screen.getByRole('button', { name });
+    fireEvent.click(aligned('大きさをそろえる'));
+    fireEvent.click(aligned('高さをそろえる'));
+    expect(aligned('大きさをそろえる')).toHaveAttribute('aria-pressed', 'true');
+    expect(aligned('高さをそろえる')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(undo());
+    expect(aligned('大きさをそろえる')).toHaveAttribute('aria-pressed', 'true');
+    expect(aligned('高さをそろえる')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('もうそろっている項目を押しても、元に戻す分は増えない', () => {
+    stubMatchMedia(true);
+    const objects = editConfig.objects.map(({ scale: _, ...o }, i) =>
+      i % 2 ? { ...o, scale: 1 } : o,
+    );
+    setup({ target: 'scene', config: { ...editConfig, objects } });
+    fireEvent.click(screen.getByRole('button', { name: '1. A' }));
+    fireEvent.click(screen.getByRole('button', { name: '大きさをそろえる' }));
+    expect(undo()).toBeDisabled();
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
+  });
+
+  it('手で直した直後にそろえても、そろえた分だけが戻る', () => {
+    stubMatchMedia(true);
+    const objects = editConfig.objects
+      .slice(0, 2)
+      .map((o, i) => ({ ...o, scale: 1, height: i, motion: i ? ('bounce' as const) : undefined }));
+    setup({ target: 'scene', config: onFloor(objects) });
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    fireEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    fireEvent.change(screen.getByLabelText('大きさ（0.2〜3 倍）'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: '高さをそろえる' }));
+    fireEvent.click(screen.getByRole('button', { name: '大きさをそろえる' }));
+    fireEvent.click(screen.getByRole('button', { name: '揺れ方をそろえる' }));
+    fireEvent.click(undo());
+    expect([pressed('大きさをそろえる'), pressed('揺れ方をそろえる')]).toEqual(['true', 'false']);
+    fireEvent.click(undo());
+    fireEvent.click(undo());
+    expect(pressed('高さをそろえる')).toBe('false');
+    expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(2);
   });
 
   it('戻した後に確定すると、戻した内容を渡す', async () => {
