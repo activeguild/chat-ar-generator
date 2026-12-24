@@ -51,7 +51,7 @@ type Options = {
   isShown?: () => boolean;
   hintsBehind?: boolean;
   onStep?: (part: unknown) => void;
-  where?: (part: unknown, cardTop: number) => string;
+  pointAt?: (part: unknown, cardTop: number) => void;
   isStray?: (click: Event) => boolean;
 };
 function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
@@ -753,12 +753,10 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(document.querySelector('.part-info-buttons.several')).not.toBeNull();
     });
 
-    it('替わった説明は読み上げ、スマホの向きで変わる案内は読み上げない', () => {
+    it('替わった説明は読み上げる', () => {
       const { infos, fruits } = three();
       infos.open(fruits[0]);
-      const live = (selector: string) =>
-        document.querySelector(selector)?.getAttribute('aria-live');
-      expect([live('.part-info-body'), live('.part-info-way')]).toEqual(['polite', 'off']);
+      expect(document.querySelector('.part-info-body')?.getAttribute('aria-live')).toBe('polite');
     });
 
     it('説明の出ている物の印は紺の地に白、ほかは白い地に紺で描く（R3）', () => {
@@ -903,36 +901,31 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(maps()).toEqual([plain, plain, plain]);
     });
 
-    it('説明の出ている物がどちらにあるかを、何番目かの右に出す（R5）', () => {
-      let way = '右のほうにあります';
-      const ask = vi.fn(() => way);
-      const { infos, fruits } = three({ where: ask });
+    it('説明の出ている物とカードの上の端を毎コマ渡し、閉じると null を渡す（R5）', () => {
+      const pointAt = vi.fn();
+      const { infos, fruits } = three({ pointAt });
       infos.update(0);
-      expect(ask).not.toHaveBeenCalled();
+      expect(pointAt).toHaveBeenLastCalledWith(null, 0);
       infos.open(fruits[1]);
       vi.spyOn(card() as HTMLElement, 'getBoundingClientRect').mockReturnValue({
         top: 500,
       } as never);
       infos.update(0);
-      expect(ask).toHaveBeenLastCalledWith(fruits[1], 500);
-      expect(where()).toBe('2 / 3右のほうにあります');
-      way = '';
-      infos.update(0);
+      expect(pointAt).toHaveBeenLastCalledWith(fruits[1], 500);
       expect(where()).toBe('2 / 3');
       later(400);
       infos.close();
-      ask.mockClear();
       infos.update(0);
-      expect(ask).not.toHaveBeenCalled();
+      expect(pointAt).toHaveBeenLastCalledWith(null, 0);
     });
 
-    it('1 つだけなら、向きは調べない（R1。いままでと同じカード）', () => {
-      const ask = vi.fn(() => '左のほうにあります');
-      const { infos, add } = scene({ where: ask });
+    it('1 つだけなら、物を渡さない（R1。いままでと同じカード）', () => {
+      const pointAt = vi.fn();
+      const { infos, add } = scene({ pointAt });
       infos.open(add({ info: APPLE }).part);
       infos.update(0);
       expect(where()).toBeNull();
-      expect(ask).not.toHaveBeenCalled();
+      expect(pointAt).toHaveBeenLastCalledWith(null, 0);
     });
   });
 });

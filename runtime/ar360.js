@@ -344,91 +344,46 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
-const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
-const azimuthOf = ({ x, z }) => Math.atan2(x, -z);
-const heightOf = ({ x, y, z }) => Math.atan2(y, Math.hypot(x, z));
-
-const BEHIND = 135 * DEG;
-// これより下・上を見ているときは、手のわずかな揺れで方角が大きく変わるので、先に起こしてもらう
-const STEEP = 60 * DEG;
-// 足元の物は、真下を少し越えるまで倒さないと、カードの上に映らないことがある
-const PAST_DOWN = 20 * DEG;
-const SIDEWAYS = 30 * DEG;
-
 /**
- * スマホの上の端を起こす・倒すだけで物が見える所に入るなら、起こす角度（倒すなら負）。入らなければ null。
- * 画面の左右の軸のまわりに回すので、物の左右の位置（x）は変わらず、スマホを横に傾けて持っていても求められる。
- * now はいまの傾き（正面を見ていれば 0、真下は -90 度、越えるともっと小さい）。起こした後の傾きが
- * lowest〜highest に入らない所は使わない
+ * 説明の出ている物のほうを指す矢印の、画面の中での向き（rad。右が 0、上が 90 度）。見える所（openArea）にあれば null。
+ * place は物の場所（体験する人が原点）、camera はカメラの右・上・前の向き（right・up・forward。長さ 1）。
+ * 見える所の中央を矢印のほうへ動かし続けると物が映る向きを、画面の中の向きで返す。スマホを傾けて持っていても、
+ * 画面の上の矢印はいつも実際の向きを指すので、持ち方で場合を分けなくてよい
  */
-function tiltToSee({ x, y, z }, area, now, { lowest, highest }) {
-  const depth = Math.hypot(y, z);
-  const at = Math.atan2(y, -z);
-  // 左右の端ぎりぎりでは、わずかな角度でしか見えず、行き過ぎると見えない。余裕が無ければ、左右に向いてもらう
-  const widest = 0.9 * area.width * depth;
-  const tilts = [];
-  for (let to = -Math.atan(area.below); to <= Math.atan(area.above); to += DEG) {
-    // 起こした後の傾きから引くので、真下・真上を通って逆さに回る向きにはならない
-    const then = wrapAngle(now + at - to);
-    const held = then >= lowest && then <= highest;
-    if (held && Math.abs(x) <= widest * Math.cos(to)) tilts.push(then - now);
+export function arrowTo(place, { right, up, forward }, { width, above, below, raise }) {
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const x = dot(place, right);
+  const y = dot(place, up);
+  const front = dot(place, forward);
+  if (front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front) {
+    return null;
   }
-  return tilts.length === 0 ? null : (tilts[0] + tilts[tilts.length - 1]) / 2;
+  // 体の向き。寝かせたスマホでは画面の上の端が、見上げているスマホでは下の端が、体の前を向く
+  const bodyX = forward.x - up.x * forward.y;
+  const bodyZ = forward.z - up.z * forward.y;
+  // 体の後ろにある物へは、頭の上や足の下を通る近道ではなく、体を回してもらう
+  if (bodyX * place.x + bodyZ * place.z < 0) {
+    const side = bodyX * place.z - bodyZ * place.x < 0 ? -1 : 1;
+    const turn = { x: -bodyZ * side, y: 0, z: bodyX * side };
+    return Math.atan2(dot(turn, up), dot(turn, right));
+  }
+  // 見える所の中央は、画面の中央より raise だけ上にある
+  return Math.atan2(y * Math.cos(raise) - front * Math.sin(raise), x);
 }
 
+const ARROW_INSET = 36;
+
 /**
- * 物がどちらにあるかの文。見える所（openArea）にあれば空、案内できない持ち方なら null。place は物の場所（体験する人が原点）、
- * forward と up はカメラの前と上の向き（長さ 1）、shaky は手で持って見ているか（傾きセンサー）。
- * スマホを大きく傾けていると、正面の物でもカメラから見て後ろに来るので、左右・後ろは世界の方角の差で決める
+ * 矢印の中心を置く所（px）。見える所（幅 width、上の端 top・下の端 bottom）の中央から、矢印の向きへ進んだ端。
+ * 見える所が矢印より低ければ、上下はほとんど動かさない
  */
-export function wayTo(place, { forward, up }, area, shaky) {
-  const right = {
-    x: forward.y * up.z - forward.z * up.y,
-    y: forward.z * up.x - forward.x * up.z,
-    z: forward.x * up.y - forward.y * up.x,
-  };
-  const view = { x: dot(place, right), y: dot(place, up), z: -dot(place, forward) };
-  const front = -view.z;
-  const within = Math.abs(view.x) <= area.width * front;
-  if (front > 0 && within && view.y <= area.above * front && view.y >= -area.below * front) {
-    return '';
-  }
-  const steep = shaky && Math.abs(forward.y) > Math.sin(STEEP);
-  // 画面の回転を止めて横倒しに持っていると、文も横倒しで、画面の上下左右と体の上下左右が合わない。
-  // 画面の左右の軸の傾きで決めるので、起こす・倒すだけでは変わらない
-  if (Math.abs(right.y) > Math.sin(SIDEWAYS)) return null;
-  const vertical = (move) => `${move > 0 ? '上' : '下'}のほうにあります`;
-  const now = Math.atan2(forward.y, up.y);
-  const range = shaky
-    ? { lowest: -90 * DEG - PAST_DOWN, highest: 90 * DEG }
-    : { lowest: -PITCH_LIMIT, highest: PITCH_LIMIT };
-  const tilt = tiltToSee(view, area, now, range);
-  if (tilt !== null) return vertical(tilt);
-  // 真下・真上を越えて寝かせると方角が入れ替わるので、先に起こしてもらう（ドラッグでは越えられない。
-  // 上限ちょうどのときに、計算の誤差で越えたとみなさない）
-  if (shaky && (now < range.lowest || now > range.highest)) return vertical(-now);
-  // 視線ではなく、見える所の中央の向きと比べる（視線と比べると、カードの裏の物を「上」と案内してしまう）
-  const lift = Math.tan(area.raise);
-  const middle = {
-    x: forward.x + up.x * lift,
-    y: forward.y + up.y * lift,
-    z: forward.z + up.z * lift,
-  };
-  // 真上の近くを見上げると、中央は真上を越えて方角が入れ替わることがあるので、視線と比べる
-  const turn = wrapAngle(
-    azimuthOf(place) - azimuthOf(forward.y > Math.sin(STEEP) ? forward : middle),
-  );
-  // 正面にあるのに見える所に入らないのは、ほぼ真下・真上か、スマホを横に傾けているとき。高さを合わせてもらう。
-  // 真下の近くでは、同じ横のずれでも方角の差が大きく出るので、横のずれ（画面に入る幅との比）で決める
-  const beside = Math.abs(Math.sin(turn)) * Math.cos(heightOf(place));
-  const ahead = steep
-    ? Math.abs(turn) < 90 * DEG && beside <= Math.min(0.15, 0.5 * area.width)
-    : Math.abs(turn) <= 3 * DEG;
-  if (ahead) return vertical(heightOf(place) - heightOf(middle));
-  if (steep) return vertical(-forward.y);
-  if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
-  return `${turn > 0 ? '右' : '左'}のほうにあります`;
+export function arrowSpot(angle, { width, top, bottom }) {
+  const wide = Math.max(1, width / 2 - ARROW_INSET);
+  const tall = Math.max(1, (bottom - top) / 2 - ARROW_INSET);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const reach = Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall);
+  return { left: width / 2 + dx / reach, top: (top + bottom) / 2 - dy / reach };
 }
 
 const NEAR_FOUND = 1.6;
@@ -943,7 +898,7 @@ export function startAr360(THREE, config) {
     isShown: () => !photoWanted && !hand.item,
     hintsBehind: true,
     onStep: ({ index }) => startTour(items[index]),
-    where: ({ index }, cardTop) => wayToItem(items[index], cardTop),
+    pointAt: (part, cardTop) => pointArrow(part && items[part.index], cardTop),
     // 写真の「閉じる」を続けて押した 2 回目が、裏のカードのボタンに当たる
     isStray: (click) => isStrayTap(photoClosedAt, pressTime(click, press)),
   });
@@ -954,8 +909,9 @@ export function startAr360(THREE, config) {
   let greeting = null; // 見える所に入ったら弾ませる物
   const tourAt = new THREE.Vector3();
   const hudTop = document.querySelector('.hud-top');
+  const headBottom = () => Math.max(0, hudTop?.getBoundingClientRect().bottom ?? 0);
   function areaAbove(cardTop) {
-    const top = Math.max(0, hudTop?.getBoundingClientRect().bottom ?? 0) / window.innerHeight;
+    const top = headBottom() / window.innerHeight;
     return openArea(camera.fov * DEG, camera.aspect, top, cardTop / window.innerHeight);
   }
   // 揺れている分は見ない（追っている間、景色まで揺れるため）
@@ -964,19 +920,30 @@ export function startAr360(THREE, config) {
     tourAt.y = o.baseY;
     return tourAt;
   }
-  function wayToItem(o, cardTop) {
-    const pose = {
-      forward: new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion),
-      up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion),
-    };
-    const place = placeOf(o).sub(camera.position);
-    const way = wayTo(place, pose, areaAbove(cardTop), mode === 'sensor');
-    if (way === '' && greeting === o) {
+  const arrow = document.createElement('div');
+  arrow.className = 'part-info-arrow';
+  arrow.hidden = true;
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12M13 7l5 5-5 5"/></svg>';
+  document.body.append(arrow);
+  /** 説明の出ている物 o（無ければ null）が見える所に無ければ、そちらを指す矢印を出す */
+  function pointArrow(o, cardTop) {
+    const axis = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(camera.quaternion);
+    const pose = { right: axis(1, 0, 0), up: axis(0, 1, 0), forward: axis(0, 0, -1) };
+    const angle = o && arrowTo(placeOf(o).sub(camera.position), pose, areaAbove(cardTop));
+    if (o && angle === null && greeting === o) {
       greeting = null;
       knock(o);
     }
     // 景色のほうが物へ回っている間は、向きを案内しない
-    return tour ? '' : (way ?? '');
+    arrow.hidden = angle === null || tour !== null;
+    if (arrow.hidden) return;
+    const area = { width: window.innerWidth, top: headBottom(), bottom: cardTop };
+    const spot = arrowSpot(angle, area);
+    arrow.style.left = `${spot.left}px`;
+    arrow.style.top = `${spot.top}px`;
+    arrow.style.transform = `rotate(${-angle}rad)`;
   }
   function startTour(o) {
     stopFling();

@@ -247,6 +247,7 @@ button:focus-visible {
 }
 /* プレビューの間は裏の体験中の画面の部品を見せない（幕が半透明で、プレビューのボタンと重なって見えるため） */
 body.photo-open .hud,
+body.photo-open .part-info-arrow,
 body.photo-open #reticle {
   visibility: hidden;
 }
@@ -1375,18 +1376,12 @@ body.photo-open #done.card {
   overflow-wrap: anywhere;
 }
 .part-info-where {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 10px;
   font-size: 0.85rem;
   line-height: 1.5;
 }
 .part-info-where[hidden],
 .part-info-buttons button[hidden] {
   display: none;
-}
-.part-info-way {
-  font-weight: 700;
 }
 .part-info h2 {
   margin: 0;
@@ -1421,6 +1416,28 @@ body.photo-open #done.card {
   .part-info .several button {
     padding: 10px 18px;
   }
+}
+/* 説明の出ている物のほうを指す矢印（docs/specs/info-tour.md）。left・top は中心の位置で、画面の状態から毎コマ決める */
+.part-info-arrow {
+  position: fixed;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  box-sizing: border-box;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+.part-info-arrow[hidden] {
+  display: none;
+}
+.part-info-arrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 p.part-info-hint {
   margin: 0;

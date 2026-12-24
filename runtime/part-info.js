@@ -76,8 +76,8 @@ function keyedOut(video, uv) {
  * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
  * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
  * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
- * onStep は「前へ」「次へ」で開いた部品を受け取る。where は説明の出ている部品がどちらにあるかの文を返す
- * （カードの上の端の位置（px）も渡す。見えていれば空）。
+ * onStep は「前へ」「次へ」で開いた部品を受け取る。pointAt は、毎コマ、説明の出ている部品とカードの上の端の位置（px）を
+ * 受け取る（説明が出ていない・説明のある部品が 1 つだけのときは、部品の代わりに null）。
  * isStray は click を受け取り、ほかの画面を閉じたときの続きなど、カードのボタンを押したつもりのない押し方かを返す
  */
 export function createPartInfo(
@@ -92,7 +92,7 @@ export function createPartInfo(
     isShown = () => anchor.visible,
     hintsBehind = false,
     onStep = (_part) => {},
-    where = (_part, _cardTop) => '',
+    pointAt = (_part, _cardTop) => {},
     isStray = (_click) => false,
   },
 ) {
@@ -100,7 +100,7 @@ export function createPartInfo(
   let textures = null;
   let hint = null;
   let card = null;
-  let place = null; // 何番目か（number）と、どちらにあるか（way）
+  let place = null; // 何番目か（number）の行（row）と、カードのボタン
   let current = null; // 説明が出ている物（items の 1 つ）
   let openedAt = null;
   let closedAt = Number.NEGATIVE_INFINITY;
@@ -122,11 +122,8 @@ export function createPartInfo(
     place = {
       row: element('div', { className: 'part-info-where' }),
       number: element('span', {}),
-      way: element('span', { className: 'part-info-way' }),
     };
-    // スマホを動かすたびに変わるので、読み上げさせない
-    place.way.setAttribute('aria-live', 'off');
-    place.row.append(place.number, place.way);
+    place.row.append(place.number);
     const buttons = element('div', { className: 'part-info-buttons' });
     const button = (textContent, press) => {
       const made = element('button', { type: 'button', textContent });
@@ -172,7 +169,6 @@ export function createPartInfo(
     for (const part of [place.row, ...place.steps]) part.hidden = !several;
     place.close.parentElement.classList.toggle('several', several);
     place.number.textContent = `${items.indexOf(item) + 1} / ${items.length}`;
-    place.way.textContent = '';
     const { heading, text } = item.part.spec.info;
     card.querySelector('h2').textContent = heading;
     card.querySelector('p')?.remove();
@@ -383,10 +379,8 @@ export function createPartInfo(
         else item.mark.visible = false;
         item.mark.material.map = item === current ? textures.current : textures.plain;
       }
-      if (current && items.length > 1) {
-        const way = where(current.part, card.getBoundingClientRect().top);
-        if (place.way.textContent !== way) place.way.textContent = way;
-      }
+      if (current && items.length > 1) pointAt(current.part, card.getBoundingClientRect().top);
+      else pointAt(null, 0);
       const inView = ({ part, mark }) => mark.visible || (hintsBehind && part.settled);
       hint.hidden = !showHint || used || !shown || !items.some(inView);
     },
