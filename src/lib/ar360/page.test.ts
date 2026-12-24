@@ -778,15 +778,30 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(withCode(' AKI  2026　').getElementById('doneCode')?.textContent).toBe('AKI  2026');
   });
 
-  it('目に見えない文字は除き、それだけのコードは無いのと同じにする（同 R3）', () => {
-    const code = (text: string) => withCode(text).getElementById('doneCode')?.textContent;
-    expect(code('\u2060AKI\u200B-2026\u200B \uFEFF')).toBe('AKI-2026');
-    expect(code('\u061CAKI\u200C\u180E-\u200D2026\u200D')).toBe('AKI-2026');
-    expect(code('\u200B')).toBeUndefined();
-    // 絵文字をつなぐ文字は、除くと別の絵文字になる
-    for (const emoji of ['👨\u200D🍳', '👨🏽\u200D🍳', '❤️\u200D🔥'])
-      expect(code(emoji)).toBe(emoji);
-  });
+  it.each([
+    ['\u2060AKI\u200B-2026\u200B \uFEFF', 'AKI-2026'],
+    ['\u061CAKI\u200C\u180E\u0002-\u200D2026\u200D', 'AKI-2026'],
+    ['さくら\u200Bサク', 'さくらサク'],
+    ['合言葉ＡＢ１\u00AD', '合言葉ＡＢ１'],
+    // 字の形を選ぶ文字（異体字）
+    ['渡邉\u{E0100}', '渡邉\u{E0100}'],
+    // つづり・絵文字の一部
+    [' می\u200Cخواهم ', 'می\u200Cخواهم'],
+    ['👨\u200D🍳', '👨\u200D🍳'],
+    ['🏴\u{E0067}\u{E0062}\u{E007F}', '🏴\u{E0067}\u{E0062}\u{E007F}'],
+  ])(
+    '貼り付けた %j の見えない文字は、つづりや絵文字の一部でなければ除く（同 R3）',
+    (code, shown) => {
+      expect(withCode(code).getElementById('doneCode')?.textContent).toBe(shown);
+    },
+  );
+
+  it.each(['\u200B', '\u3164', '\u2800\u0002'])(
+    '見えない文字だけの %j は、コードが無いのと同じ',
+    (code) => {
+      expect(withCode(code).querySelector('.done-code')).toBeNull();
+    },
+  );
 
   it.each([undefined, ''])('コードが %j なら枠も「コピー」も置かない（同 R1）', (code) => {
     const doc = withCode(code);

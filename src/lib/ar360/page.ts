@@ -138,14 +138,19 @@ function photoView(ui: Ui): string {
 `;
 }
 
-// 目に見えない文字（ゼロ幅の空白・向きの指定など）。絵文字をつなぐ U+200D だけは、除くと別の絵文字になるので残す
+// 目に見えない文字（ゼロ幅の空白・向きの指定・制御文字など）。字の形を選ぶ文字（異体字）は見た目が変わるので含めない
 const INVISIBLE =
-  /(?!\u200D)\p{Cf}|(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu;
+  /(?!\p{Variation_Selector})[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+// 英数字・記号・日本語だけの文字。ほかの文字（絵文字・ペルシア語など）では、見えない文字がつづりや絵の一部になる
+const PLAIN =
+  /^[\p{ASCII}\p{Variation_Selector}\p{scx=Hira}\p{scx=Kana}\p{scx=Han}\uFF00-\uFFEF]*$/u;
 
 // 貼り付けたコードに付いてくる、前後の空白と目に見えない文字を除く。
 // 残ると、画面では気づけないまま、コピーした先で違うコードとして断られる
 function plainCode(code: string): string {
-  return code.replace(INVISIBLE, '').trim();
+  const visible = code.replace(INVISIBLE, '');
+  return (PLAIN.test(visible) ? visible : code).trim();
 }
 
 // 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示
