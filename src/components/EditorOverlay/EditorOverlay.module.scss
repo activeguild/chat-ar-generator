@@ -32,6 +32,8 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: rem($spacing-sm);
 }
 
@@ -112,6 +114,25 @@
 .errorList {
   margin: rem($spacing-xs) 0 0;
   padding-left: rem($spacing-lg);
+}
+
+.errorPlace {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: $font-weight-bold;
+  text-align: left;
+  text-decoration: underline;
+  // 空白の無い長い名前でも、細い列からはみ出させない
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: none;
+  }
 }
 
 .narrow {

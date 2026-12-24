@@ -161,10 +161,125 @@ describe('EditorOverlay', () => {
     await userEvent.clear(screen.getByLabelText('文言（40 文字まで）'));
     expect(screen.getByRole('button', { name: '確定' })).toBeDisabled();
     const errors = screen.getByText('確定する前に直してください').parentElement as HTMLElement;
-    expect(errors).toHaveTextContent('lp.blocks.0.text: 1 文字以上にしてください');
+    expect(within(errors).getByRole('listitem')).toHaveTextContent(
+      '1 番目: 見出し1 文字以上にしてください',
+    );
+    expect(errors).not.toHaveTextContent('lp.blocks');
     expect(errors.parentElement).toContainElement(
       screen.getByRole('group', { name: '1 番目: 見出し' }),
     );
+  });
+
+  describe('直す所を開く（editor-open-errors.md）', () => {
+    const opener = () => screen.queryByRole('button', { name: /^直す所を開く/ });
+
+    it('LP: 直す所の数を出し、押すたびに順に開いて、誤りの欄に入力できる（R1・R2）', async () => {
+      stubMatchMedia(true);
+      setup();
+      expect(opener()).toBeNull();
+      const color = screen.getByLabelText('文字の色');
+      await userEvent.clear(color);
+      await userEvent.type(color, '#12');
+      expect(opener()).toHaveTextContent('直す所を開く（1）');
+      await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+      await userEvent.clear(screen.getByLabelText('文言（40 文字まで）'));
+      expect(opener()).toHaveTextContent('直す所を開く（2）');
+      await userEvent.click(screen.getByRole('button', { name: '文: 本文' }));
+
+      const open = opener() as HTMLElement;
+      await userEvent.click(open);
+      expect(screen.getByLabelText('文字の色')).toHaveFocus();
+      await userEvent.click(open);
+      expect(screen.getByLabelText('文言（40 文字まで）')).toHaveFocus();
+      await userEvent.click(open);
+      expect(screen.getByLabelText('文字の色')).toHaveFocus();
+    });
+
+    it('LP: 1 つだけなら同じ所を開き直し、直すとボタンが消える。元に戻す 1 回で直す前に戻る（R1・R2・R6）', async () => {
+      stubMatchMedia(true);
+      setup();
+      await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+      await userEvent.clear(screen.getByLabelText('文言（40 文字まで）'));
+      await userEvent.click(opener() as HTMLElement);
+      expect(screen.getByLabelText('文言（40 文字まで）')).toHaveFocus();
+      await userEvent.click(screen.getByRole('button', { name: 'ページ全体' }));
+      await userEvent.click(opener() as HTMLElement);
+      expect(screen.getByLabelText('文言（40 文字まで）')).toHaveFocus();
+      await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+      expect(screen.getByLabelText('文言（40 文字まで）')).toHaveValue('夜の森');
+      expect(opener()).toBeNull();
+    });
+
+    it('360 度: 一覧の名前を押すと、そのオブジェクトの誤りの欄に入力できる（R3）', async () => {
+      stubMatchMedia(true);
+      setup({ target: 'scene' });
+      await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+      await userEvent.clear(screen.getByLabelText('大きさ（0.2〜3 倍）'));
+      await userEvent.click(screen.getByRole('button', { name: '背景' }));
+      const errors = screen.getByText('確定する前に直してください').parentElement as HTMLElement;
+      expect(errors).not.toHaveTextContent('objects');
+      await userEvent.click(within(errors).getByRole('button', { name: '2. 円すい を開く' }));
+      expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveFocus();
+    });
+
+    it('画像トラッキング: 部品の誤りの欄を開く（R2・R3）', async () => {
+      stubMatchMedia(true);
+      const media = [{ file: 'video-1.mp4', kind: 'video' as const, bytes: 1, seconds: 5 }];
+      setup({ config: itConfig, target: 'scene', media });
+      await userEvent.click(screen.getByRole('button', { name: '2. 新発売' }));
+      await userEvent.clear(screen.getByLabelText('見出し（30 文字まで）'));
+      await userEvent.click(screen.getByRole('button', { name: '配色' }));
+      await userEvent.click(opener() as HTMLElement);
+      expect(screen.getByLabelText('見出し（30 文字まで）')).toHaveFocus();
+    });
+
+    it('開く先が決まらない誤りは文だけを出し、押すと一覧へ移る（R4）', async () => {
+      stubMatchMedia(true);
+      const objects = editConfig.objects.map((o) => ({ ...o, decoy: true }));
+      const features = { ...editConfig.features, findGame: true };
+      setup({ config: { ...editConfig, objects, features }, target: 'scene' });
+      const errors = screen.getByText('確定する前に直してください').parentElement as HTMLElement;
+      expect(within(errors).getByRole('listitem')).toHaveTextContent(/^探す物が 1 つもありません/);
+      expect(within(errors).queryByRole('button')).toBeNull();
+      expect(opener()).toHaveTextContent('直す所を開く（1）');
+      await userEvent.click(opener() as HTMLElement);
+      expect(errors).toHaveFocus();
+    });
+
+    it('開いた先に誤りの欄が無ければ、一覧へ移る（R4）', async () => {
+      stubMatchMedia(true);
+      setup({
+        config: { ...editConfig, ui: { ...editConfig.ui, reticle: true } },
+        target: 'scene',
+      });
+      await userEvent.click(opener() as HTMLElement);
+      expect(screen.getByRole('button', { name: '体験中の UI' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(screen.getByText('確定する前に直してください').parentElement).toHaveFocus();
+    });
+
+    it('アップロードを待つ間は押せず、狭い画面では出さない（R5）', async () => {
+      stubMatchMedia(true);
+      const broken = { ...editConfig, lp: { ...editConfig.lp, textColor: '#12' } };
+      const { unmount } = setup({
+        config: broken,
+        onUpload: vi.fn(() => new Promise(() => {}) as never),
+      });
+      expect(opener()).toBeEnabled();
+      await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
+      await userEvent.upload(
+        screen.getByLabelText('背景の画像をアップロード'),
+        new File(['x'], 'a.png', { type: 'image/png' }),
+      );
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(opener()).toBeDisabled();
+      unmount();
+      stubMatchMedia(false);
+      setup({ config: broken });
+      expect(opener()).toBeNull();
+    });
   });
 
   it('閉じる: 変更が無ければそのまま、あれば確かめてから捨てる', async () => {

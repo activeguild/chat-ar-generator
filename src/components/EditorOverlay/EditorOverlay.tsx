@@ -34,6 +34,7 @@ import { PartsView } from '../PartsView/PartsView';
 import { SceneHierarchy, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { SceneInspector } from '../SceneInspector/SceneInspector';
 import { SceneView } from '../SceneView/SceneView';
+import { draftProblems, nextProblem, type ProblemSelection } from './draftProblems';
 import styles from './EditorOverlay.module.scss';
 
 export const NARROW_MESSAGE = '編集は幅 768px 以上の画面で使えます';
@@ -131,11 +132,14 @@ export function EditorOverlay({
   );
 
   const errors = useMemo(() => draftErrors(draft, uploads, media), [draft, uploads, media]);
+  const problems = useMemo(() => draftProblems(target, draft, errors), [target, draft, errors]);
   const changed = !sameConfig(draft, original);
   // 確かめている間に元に戻して、捨てるものが無くなった
   if (asking && !changed) setAsking(false);
   const overlay = useRef<HTMLDivElement>(null);
   const columns = useRef<HTMLDivElement>(null);
+  const settings = useRef<HTMLDivElement>(null);
+  const problemList = useRef<HTMLDivElement>(null);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -154,6 +158,14 @@ export function EditorOverlay({
   const setBlock = useCallback((next: number | null) => select({ block: next }), [select]);
   const setScene = useCallback((next: SceneSelection | null) => select({ scene: next }), [select]);
   const setPart = useCallback((next: PartsSelection | null) => select({ part: next }), [select]);
+
+  /** 直す所を開き、誤りのあるいちばん上の欄（無ければ理由の一覧）に移る */
+  const openProblem = (selection: ProblemSelection | null) => {
+    // 開いた設定の欄にすぐ移れるよう、先に描き直す
+    if (selection !== null) flushSync(() => select(selection));
+    const field = settings.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    (selection === null ? problemList.current : (field ?? problemList.current))?.focus();
+  };
 
   const editable = wide && !uploading && !hidden;
   const step = (type: 'undo' | 'redo') => {
@@ -239,6 +251,9 @@ export function EditorOverlay({
       : null;
   const sceneIt = target === 'scene' && isImageTracking(draft) ? draft : null;
 
+  const current: ProblemSelection =
+    target === 'lp' ? { block } : sceneIt === null ? { scene } : { part };
+
   const close = () => {
     if (changed) setAsking(true);
     else onClose();
@@ -258,6 +273,15 @@ export function EditorOverlay({
         <div className={styles.actions}>
           {wide && (
             <>
+              {problems.length > 0 && (
+                <Button
+                  variant="outline"
+                  disabled={!editable}
+                  onClick={() => openProblem(nextProblem(problems, current))}
+                >
+                  直す所を開く（{problems.length}）
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 title="元に戻す（Ctrl+Z / ⌘Z）"
@@ -368,7 +392,7 @@ export function EditorOverlay({
                 onChange={change}
               />
             )}
-            <div className={styles.side}>
+            <div ref={settings} className={styles.side}>
               {sceneIt !== null ? (
                 <PartsInspector
                   config={sceneIt}
@@ -400,12 +424,25 @@ export function EditorOverlay({
                   onUpload={upload}
                 />
               )}
-              {errors.length > 0 && (
-                <div className={styles.errors}>
+              {problems.length > 0 && (
+                <div ref={problemList} className={styles.errors} tabIndex={-1}>
                   <p className={styles.errorsTitle}>確定する前に直してください</p>
                   <ul className={styles.errorList}>
-                    {errors.map((e) => (
-                      <li key={e}>{e}</li>
+                    {problems.map(({ name, reasons, selection }) => (
+                      <li key={`${name}: ${reasons[0]}`}>
+                        {selection !== null && (
+                          <button
+                            type="button"
+                            className={styles.errorPlace}
+                            // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
+                            aria-label={`${name} を開く`}
+                            onClick={() => openProblem(selection)}
+                          >
+                            {name}
+                          </button>
+                        )}
+                        {reasons.join(' / ')}
+                      </li>
                     ))}
                   </ul>
                 </div>
