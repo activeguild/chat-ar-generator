@@ -166,6 +166,23 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
     expect(shields()).toHaveLength(0);
   });
 
+  it('いつも描くのが遅い端末（1 コマ 250ms）では、数え直しは 2 回までで、5 秒を待たずに外す', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn));
+    guard();
+    lose();
+    vi.advanceTimersByTime(3000);
+    const step = () => {
+      vi.advanceTimersByTime(250);
+      frames.shift()?.(0);
+    };
+    // 2 回数え直した後、0.6 秒を過ぎた最初のコマ（750ms）の次のコマで外れる
+    for (let i = 0; i < 5; i += 1) step();
+    expect(shields()).toHaveLength(1);
+    step();
+    expect(shields()).toHaveLength(0);
+  });
+
   it('最初の指（isPrimary）が触れたら、離した知らせの無い前の指は忘れる', () => {
     guard();
     point('pointerdown', 1);

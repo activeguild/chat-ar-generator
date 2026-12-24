@@ -4,6 +4,8 @@ const STRAY_MS = 600;
 const HOLD_MAX_MS = 5000;
 /** 画面を描く間隔がこれより空いたら、処理が詰まっていたとみなす（ms） */
 const JAM_MS = 200;
+/** 詰まりで数え直す回数の上限。いつも描くのが遅い端末で、押せない時間を延ばし続けない */
+const JAM_MAX = 2;
 
 /**
  * 案内が出た・消えた直後の指を、見えない板で受け止める関数を返す。写真の「保存・共有」を押そうとした指の下に「開き直す」が
@@ -29,13 +31,16 @@ function createShield() {
     if (board === null || pressed.size > 0) return;
     let start = performance.now();
     let last = start;
+    let jams = 0;
     // 描画が戻った直後は処理が詰まり、その間に触れた指の知らせは、詰まりが解けた後に届く。タイマーだけで外すと
     // 知らせより先に外れるので、詰まったら数え直し、時間が来ても、もう 1 回描くまで待つ
     const tick = () => {
       const before = last;
       last = performance.now();
-      if (last - before > JAM_MS) start = last;
-      else if (before - start >= STRAY_MS) return remove();
+      if (last - before > JAM_MS && jams < JAM_MAX) {
+        start = last;
+        jams += 1;
+      } else if (before - start >= STRAY_MS) return remove();
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
