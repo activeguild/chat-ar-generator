@@ -1573,6 +1573,22 @@ export function startAr360(THREE, config) {
   const DONE_MIN_HEIGHT = 120;
   const doneBody = doneCard?.querySelector('.done-body');
   const doneActions = doneCard?.querySelector('.done-actions');
+  // 文の列を選べなくすると、カードの外へフォーカスが落ちて、閉じたときに元の部品へ戻せない。Space で読み進めている人が
+  // 続けて押してもカードが閉じないよう、ボタンではなくカード自体へ移す。操作していないページでは奪わない（決定 178）
+  function holdDoneFocus() {
+    const box = doneBody.parentElement;
+    box.tabIndex = -1;
+    if (document.hasFocus()) box.focus({ preventScroll: true });
+    else doneBody.blur();
+  }
+  // 縦に回すと列が箱でなくなり（display: contents）、resize が届く前にブラウザがフォーカスを外すことがある。
+  // 外している最中は移せないので、終わってから移す
+  doneBody?.addEventListener('blur', () => {
+    if (getComputedStyle(doneBody).display !== 'contents') return;
+    setTimeout(() => {
+      if (!doneCard.hidden && document.activeElement === document.body) holdDoneFocus();
+    });
+  });
   function fitDoneCard() {
     if (doneCard.hidden) return;
     const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom + 8);
@@ -1598,14 +1614,7 @@ export function startAr360(THREE, config) {
       doneBody.setAttribute('aria-label', 'メッセージ');
       return;
     }
-    // 選べなくすると、カードの外へフォーカスが落ちて、閉じたときに元の部品へ戻せない。Space で読み進めている人が
-    // 続けて押してもカードが閉じないよう、ボタンではなくカード自体へ移す。操作していないページでは奪わない（決定 178）
-    if (document.activeElement === doneBody) {
-      const box = doneBody.parentElement;
-      box.tabIndex = -1;
-      if (document.hasFocus()) box.focus({ preventScroll: true });
-      else doneBody.blur();
-    }
+    if (document.activeElement === doneBody) holdDoneFocus();
     for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
   function openDoneCard() {
