@@ -62,7 +62,7 @@ afterEach(async () => {
   cssArrives(true);
   await settle();
   for (const box of boxes()) box.remove();
-  document.documentElement.classList.remove('load-failed');
+  document.documentElement.classList.remove('load-failed', 'load-bare');
   for (const link of links()) link.remove();
   document.body.innerHTML = '';
   Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
@@ -336,6 +336,21 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
     programError(`${OURS}?v=0123456789`);
     await settle();
     expect(shown()).toEqual([FAILED]);
+  });
+
+  it('CSS が無いときは、覆った後ろの LP をキーボードでも操作できないようにする（R4）', async () => {
+    open(editConfig, false);
+    links()[0]?.dispatchEvent(new Event('error'));
+    await settle();
+    expect(document.documentElement.classList.contains('load-bare')).toBe(true);
+    expect(renderArPage(editConfig)).toContain('.load-bare body { visibility: hidden; }');
+  });
+
+  it('プログラムだけが読めないときは、LP を読めるままにする（R4）', async () => {
+    open();
+    programError(OURS);
+    await settle();
+    expect(document.documentElement.classList.contains('load-bare')).toBe(false);
   });
 
   it('版の付いた URL の CSS が届かなくても出す', async () => {
