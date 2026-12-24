@@ -99,52 +99,6 @@ describe('fitText', () => {
     expect({ size, lines }).toEqual({ size: 12, lines: ['AAAAAAAA', 'BBBBBBBB'] });
   });
 
-  it('noScrap を付けると、最後の行が 3 文字までの切れ端のとき、前の行の終わりの語だけを移す', () => {
-    const wide = { width: 200, height: 80, max: 20, min: 20, noScrap: true };
-    const lines = (text: string, noScrap = true) =>
-      fitText(text, { ...wide, noScrap }, square).lines;
-    expect(lines('AAAA BB CC DD', false)).toEqual(['AAAA BB CC', 'DD']);
-    expect(lines('AAAA BB CC DD')).toEqual(['AAAA BB', 'CC DD']);
-    expect(lines('AAAA BB CC DDD')).toEqual(['AAAA BB', 'CC DDD']);
-    // 上の行の折り目は変えない
-    expect(lines('AAAAAA BBB CCCCCC DDD EE')).toEqual(['AAAAAA BBB', 'CCCCCC', 'DDD EE']);
-  });
-
-  it('切れ端かどうかは、幅ではなく文字の数で決める（絵文字は全角の文字より幅が広い）', () => {
-    const box = { width: 200, height: 80, max: 20, min: 20, noScrap: true };
-    const measure = (text: string, size: number) => square(text, size) * 1.25;
-    expect(fitText('AAAA BB C🎉', box, measure).lines).toEqual(['AAAA', 'BB C🎉']);
-  });
-
-  it.each([
-    ['会場のポスターをスマホで見る', ['会場のポスターを', 'スマホで見る']],
-    ['ご家族でスマートフォンで見て', ['ご家族で', 'スマートフォンで見て']],
-  ])('切れ端を無くすときに、カタカナの語の途中で折らない（%s）', (text, expected) => {
-    const measure = (line: string, size: number) => square(line, size);
-    const plain = { width: (expected.join('').length - 3) * 20, height: 80, max: 20, min: 20 };
-    expect(fitText(text, plain, measure).lines.at(-1)?.length).toBeLessThanOrEqual(3);
-    expect(fitText(text, { ...plain, noScrap: true }, measure).lines).toEqual(expected);
-  });
-
-  it('カタカナの語が前の行の全部なら、折り返しを変えない', () => {
-    const box = { width: 160, height: 80, max: 20, min: 20, noScrap: true };
-    expect(fitText('スマートフォンで見て', box, square).lines).toEqual([
-      'スマートフォンで',
-      '見て',
-    ]);
-  });
-
-  it('noScrap を付けても、切れ端が無いとき・1 行のとき・移せる語が無いときは、折り返しを変えない', () => {
-    const wide = { width: 200, height: 60, max: 20, min: 20, noScrap: true };
-    const lines = (text: string) => fitText(text, wide, square).lines;
-    expect(lines('AAAA BB CC DDDD')).toEqual(['AAAA BB CC', 'DDDD']);
-    expect(lines('AB')).toEqual(['AB']);
-    expect(lines('AAAAAAAAAA BB')).toEqual(['AAAAAAAAAA', 'BB']);
-    // 長い語を移すと最後の行が枠からはみ出す
-    expect(lines('AAAAAAAAA BB')).toEqual(['AAAAAAAAA', 'BB']);
-    expect(lines('A BBBBBBBB CC')).toEqual(['A BBBBBBBB', 'CC']);
-  });
-
   it('どうしても入らないときは、いちばん小さな大きさで全部の文字を残す', () => {
     const { size, lines } = fitText('A'.repeat(60), box, square);
     expect(size).toBe(10);

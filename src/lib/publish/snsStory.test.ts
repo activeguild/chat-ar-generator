@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fontSize, square, stubCanvas } from '../../../test/canvas';
+import { createSnsPost } from './snsPost';
 import { createSnsStory } from './snsStory';
 
 afterEach(() => {
@@ -24,8 +25,8 @@ const target = { kind: 'target', image: image(900, 1200) } as const;
 
 /** ストーリーズのアプリの表示が重ならない高さ */
 const SAFE = { top: 250, bottom: 1920 - 340 };
-/** 白い札の場所 */
-const CARD = { left: 50, top: 1140, right: 1030, bottom: 1570 };
+/** 白い帯の場所 */
+const BAND = { left: 0, top: 1160, right: 1080, bottom: 1550 };
 
 const joined = (texts: { text: string }[]) => texts.map((t) => t.text).join('');
 
@@ -44,7 +45,7 @@ function qrArea(rects: { fill: string; box: number[] }[]) {
 }
 
 describe('createSnsStory', () => {
-  it('360 度は、1080 × 1920 の色の地の上に景色の正面をゆがめずに敷き、見出しと、白い札に QR コードと案内を描く', () => {
+  it('360 度は、1080 × 1920 の色の地の上に景色の正面をゆがめずに敷き、見出しと、白い帯に QR コードと案内を描く', () => {
     const { toDataURL, images, rects, texts } = stubCanvas();
     expect(createSnsStory(post, scene)).toBe('data:image/png;base64,AA');
     const canvas = toDataURL.mock.contexts[0] as HTMLCanvasElement;
@@ -58,13 +59,13 @@ describe('createSnsStory', () => {
     expect(sw / sh).toBeCloseTo(1080 / 860);
     expect(rects().slice(1, 3)).toEqual([
       { kind: 'rect', fill: '#e52e2e', box: [0, 0, 1080, 1920] },
-      { kind: 'rect', fill: '#ffffff', box: [50, 1140, 980, 430] },
+      { kind: 'rect', fill: '#ffffff', box: [0, 1160, 1080, 390] },
     ]);
     expect(texts().map((t) => [t.text, t.fill, t.x])).toEqual([
       ['秋祭り', '#fffbe6', 540],
-      ['会場は中央公園', '#000000', 740],
-      [SCAN, '#000000', 740],
-      [URL, '#000000', 740],
+      ['会場は中央公園', '#000000', 720],
+      [SCAN, '#000000', 720],
+      [URL, '#000000', 720],
     ]);
   });
 
@@ -105,38 +106,37 @@ describe('createSnsStory', () => {
     expect(fontSize(plain?.font ?? '')).toBeGreaterThan(fontSize(pictured?.font ?? ''));
   });
 
-  it.each([
-    ['アプリ不要・スマホのブラウザで AR を体験できます'],
-    ['スマホをかざすと、花火が上がります'],
-    ['お店のポスターで宝探しができます'],
-    ['駅前の商店街で宝探しを開催中です'],
-    ['お店の入口でスマホをかざすと、クリスマスツリーが現れます'],
-    ['ご来店のお客さまに、スマホをかざすと、恐竜が動きだします🎉'],
-  ])('案内の文は、最後の行に「ます」などの短い切れ端が残らないように折り返す（%s）', (message) => {
-    const { texts } = stubCanvas();
-    createSnsStory({ ...post, message }, scene);
-    const scan = texts().findIndex((t) => t.text === SCAN);
-    const lines = texts()
-      .slice(1, scan)
-      .map((t) => t.text);
-    expect(lines.join('').replaceAll(' ', '')).toBe(message.replaceAll(' ', ''));
-    expect(lines.length).toBeGreaterThan(1);
-    expect(lines.at(-1)?.length).toBeGreaterThanOrEqual(4);
+  it('QR コードと案内は、4:5 の画像と同じ並び・同じ大きさで描く', () => {
+    const { rects, texts } = stubCanvas();
+    createSnsPost(post, scene);
+    const count = texts().length;
+    const cells = rects().filter((r) => r.fill === '#000000').length;
+    createSnsStory(post, scene);
+    const info = (from: number, to: number) =>
+      texts()
+        .slice(from + 1, to)
+        .map(({ text, font, x, y }) => ({ text, font, x, y }));
+    expect(info(count, count * 2)).toEqual(info(0, count).map((t) => ({ ...t, y: t.y + 200 })));
+    const boxes = rects()
+      .filter((r) => r.fill === '#000000')
+      .map((r) => r.box);
+    expect(boxes.slice(cells)).toEqual(
+      boxes.slice(0, cells).map(([x, y, w, h]) => [x, (y ?? 0) + 200, w, h]),
+    );
   });
 
   it('案内の文が空なら描かず、残りの文を QR コードの高さの真ん中に寄せる', () => {
-    const { rects, texts } = stubCanvas();
+    const { texts } = stubCanvas();
     createSnsStory({ ...post, message: '' }, scene);
     const [, scan, url] = texts();
     expect(joined(texts())).toBe(`秋祭り${SCAN}${URL}`);
-    const { top, bottom } = qrArea(rects());
-    expect(((scan?.y ?? 0) + (url?.y ?? 0)) / 2).toBeCloseTo((top + bottom) / 2, 0);
+    expect(((scan?.y ?? 0) + (url?.y ?? 0)) / 2).toBe(1355);
   });
 
   it.each([
     ['短い URL', URL],
     ['300 文字の URL', LONG_URL],
-  ])('QR コードは、白い札の左に、同じ整数のマスで、まわりを 4 マス空けて描く（%s）', (_, url) => {
+  ])('QR コードは、白い帯の左に、同じ整数のマスで、まわりを 4 マス空けて描く（%s）', (_, url) => {
     const { rects } = stubCanvas();
     createSnsStory({ ...post, url }, scene);
     const { sizes, left, right, top, bottom } = qrArea(rects());
@@ -144,10 +144,10 @@ describe('createSnsStory', () => {
     const [cell = 0] = sizes;
     expect(Number.isInteger(cell)).toBe(true);
     expect(cell).toBeGreaterThanOrEqual(4);
-    expect(left - cell * 4).toBeGreaterThanOrEqual(CARD.left);
-    expect(right + cell * 4).toBeLessThanOrEqual(460);
-    expect(top - cell * 4).toBeGreaterThanOrEqual(CARD.top);
-    expect(bottom + cell * 4).toBeLessThanOrEqual(CARD.bottom);
+    expect(left - cell * 4).toBeGreaterThanOrEqual(BAND.left);
+    expect(right + cell * 4).toBeLessThanOrEqual(410);
+    expect(top - cell * 4).toBeGreaterThanOrEqual(BAND.top);
+    expect(bottom + cell * 4).toBeLessThanOrEqual(BAND.bottom);
   });
 
   it.each([
@@ -180,11 +180,11 @@ describe('createSnsStory', () => {
         };
       });
       for (const l of lines) {
-        const inCard = l.fill === '#000000';
-        expect(l.left).toBeGreaterThanOrEqual(inCard ? 460 : 0);
-        expect(l.right).toBeLessThanOrEqual(inCard ? CARD.right : 1080);
-        expect(l.top).toBeGreaterThanOrEqual(inCard ? CARD.top : headingTop);
-        expect(l.bottom).toBeLessThanOrEqual(inCard ? CARD.bottom : CARD.top);
+        const inBand = l.fill === '#000000';
+        expect(l.left).toBeGreaterThanOrEqual(inBand ? 390 : 0);
+        expect(l.right).toBeLessThanOrEqual(inBand ? BAND.right : 1080);
+        expect(l.top).toBeGreaterThanOrEqual(inBand ? BAND.top : headingTop);
+        expect(l.bottom).toBeLessThanOrEqual(inBand ? BAND.bottom : BAND.top);
         expect(l.bottom).toBeLessThanOrEqual(SAFE.bottom);
       }
       lines.slice(1).forEach((l, i) => {

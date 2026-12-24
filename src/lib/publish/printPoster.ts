@@ -76,8 +76,6 @@ export type TextBox = {
   height: number;
   max: number;
   min: number;
-  /** 折り返した最後の行に、短い切れ端（3 文字まで）を残さない */
-  noScrap?: boolean;
 };
 
 const COLUMN = { centerX: WIDTH / 2, width: TEXT_WIDTH };
@@ -133,42 +131,17 @@ function splitCharacters(text: string): string[] {
   return Array.from(new Intl.Segmenter('ja').segment(text), ({ segment }) => segment);
 }
 
-/** 行ごとの、語（か文字）の並び */
-type Lines = string[][];
-
-const lineText = (line: string[]) => line.join('').trim();
-
-function wrap(units: string[], fits: (line: string) => boolean): Lines {
-  const lines: Lines = [];
-  let line: string[] = [];
+function wrap(units: string[], fits: (line: string) => boolean): string[] {
+  const lines: string[] = [];
+  let line = '';
   for (const unit of units) {
-    if (line.length > 0 && !fits(lineText([...line, unit]))) {
-      lines.push(line);
-      line = [];
+    if (line !== '' && !fits(line + unit)) {
+      lines.push(line.trim());
+      line = '';
     }
-    line.push(unit);
+    line += unit;
   }
-  return [...lines, line];
-}
-
-const SCRAP_CHARACTERS = 3;
-const KATAKANA_END = /[ァ-ヺー]$/;
-const KATAKANA_START = /^[ァ-ヺー]/;
-
-/** 最後の行が「ます」などの切れ端なら、切れ端でなくなるまで、前の行の終わりの語を移す。ほかの行の折り目は変えない */
-function fillLastLine(lines: Lines, fits: (line: string) => boolean): Lines {
-  const last = [...(lines.at(-1) ?? [])];
-  const previous = [...(lines.at(-2) ?? [])];
-  const isScrap = () => splitCharacters(lineText(last)).length <= SCRAP_CHARACTERS;
-  if (!isScrap()) return lines;
-  // ブラウザは「スマホ」を「スマ」と「ホ」に分けるので、カタカナの続く間は、語の頭まで移す
-  const cutsKatakana = () =>
-    KATAKANA_END.test(previous.join('')) && KATAKANA_START.test(last.join(''));
-  while ((isScrap() || cutsKatakana()) && previous.length > 1) {
-    last.unshift(previous.pop() as string);
-  }
-  if (previous.length === 0 || cutsKatakana() || !fits(lineText(last))) return lines;
-  return [...lines.slice(0, -2), previous, last];
+  return [...lines, line.trim()];
 }
 
 /**
@@ -177,7 +150,7 @@ function fillLastLine(lines: Lines, fits: (line: string) => boolean): Lines {
  */
 export function fitText(
   text: string,
-  box: Pick<TextBox, 'width' | 'height' | 'max' | 'min' | 'noScrap'>,
+  box: { width: number; height: number; max: number; min: number },
   measure: (text: string, size: number) => number,
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
@@ -188,18 +161,14 @@ export function fitText(
   );
   for (const units of [splitWords(text), characters]) {
     for (const size of sizes) {
-      const fits = (line: string) => measure(line, size) <= box.width;
+      const fits = (line: string) => measure(line.trim(), size) <= box.width;
       const lines = wrap(units, fits);
-      if (
-        lines.every((line) => fits(lineText(line))) &&
-        lines.length * size * LINE_HEIGHT <= box.height
-      ) {
-        return { size, lines: (box.noScrap ? fillLastLine(lines, fits) : lines).map(lineText) };
+      if (lines.every(fits) && lines.length * size * LINE_HEIGHT <= box.height) {
+        return { size, lines };
       }
     }
   }
-  const fits = (line: string) => measure(line, box.min) <= box.width;
-  return { size: box.min, lines: wrap(characters, fits).map(lineText) };
+  return { size: box.min, lines: wrap(characters, (line) => measure(line, box.min) <= box.width) };
 }
 
 /** 場所に収まる大きさで、折り返して中央そろえで描く。文字の色は、呼ぶ側が fillStyle に入れておく */
