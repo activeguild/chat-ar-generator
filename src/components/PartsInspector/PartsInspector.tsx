@@ -26,6 +26,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
@@ -231,7 +232,7 @@ function PartFields(props: PartProps) {
           />
         )}
       </FieldGroup>
-      <FieldGroup title="置き場所">
+      <FoldGroup title="置き場所" invalid={PLACEMENT.some((f) => errorsAt(f.key).length > 0)}>
         {narration ? (
           <p className={styles.note}>ナレーションは声だけなので、置き場所はありません</p>
         ) : fitted ? (
@@ -256,8 +257,11 @@ function PartFields(props: PartProps) {
             ))}
           </>
         )}
-      </FieldGroup>
-      <FieldGroup title="登場">
+      </FoldGroup>
+      <FoldGroup
+        title="登場"
+        invalid={errorsAt('delay').length + errorsAt('afterVideo').length > 0}
+      >
         {!narration && (
           <SelectField
             label="登場の仕方"
@@ -302,15 +306,11 @@ function PartFields(props: PartProps) {
           <CheckField
             label={narration ? '動画が終わってから流す' : '動画が終わってから出す'}
             checked={part.afterVideo === true}
+            errors={errorsAt('afterVideo')}
             onChange={(on) => set({ afterVideo: on ? true : undefined })}
           />
         )}
-        {errorsAt('afterVideo').map((e) => (
-          <p key={e} className={styles.error}>
-            {e}
-          </p>
-        ))}
-      </FieldGroup>
+      </FoldGroup>
       {errorsFor(errors, path, true).map((e) => (
         <p key={e} className={styles.error}>
           {e}
@@ -505,7 +505,7 @@ function CardFields({
         onUpload={onUpload}
       />
       {part.file !== undefined && (
-        <Button variant="secondary" onClick={() => set({ file: undefined })}>
+        <Button variant="soft" onClick={() => set({ file: undefined })}>
           画像を外す
         </Button>
       )}
@@ -527,6 +527,7 @@ function CardFields({
             onChange={(url) => setLinks(part.links.map((l, j) => (j === i ? { ...l, url } : l)))}
           />
           <IconButton
+            variant="ghost"
             icon={Trash2}
             label={`リンク ${i + 1} を消す`}
             onClick={() => setLinks(part.links.filter((_, j) => j !== i))}
@@ -534,7 +535,7 @@ function CardFields({
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={linkUrls(config).length >= MAX_LINKS}
         onClick={() => setLinks([...part.links, { label: '詳しく見る', url: '' }])}
       >
@@ -609,6 +610,7 @@ function CharacterFields({
                 onChange={(text) => setLines(part.lines.map((l, j) => (j === i ? text : l)))}
               />
               <IconButton
+                variant="ghost"
                 icon={Trash2}
                 label={`吹き出し ${i + 1} を消す`}
                 disabled={part.lines.length <= 1}
@@ -617,7 +619,7 @@ function CharacterFields({
             </div>
           ))}
           <Button
-            variant="secondary"
+            variant="soft"
             disabled={part.lines.length >= MAX_LINES}
             onClick={() => setLines([...part.lines, 'こんにちは'])}
           >
@@ -677,6 +679,7 @@ function SlidesFields({
             onUpload={onUpload}
           />
           <IconButton
+            variant="ghost"
             icon={Trash2}
             label={`ページ ${i + 1} を消す`}
             disabled={part.files.length <= MIN_SLIDES}
@@ -685,7 +688,7 @@ function SlidesFields({
         </div>
       ))}
       <Button
-        variant="secondary"
+        variant="soft"
         disabled={part.files.length >= MAX_SLIDES || latest === undefined}
         onClick={() => setFiles([...part.files, latest as string])}
       >
@@ -719,26 +722,28 @@ function TapFields({
       {tap.type !== 'none' && (
         <>
           {tap.colors.map((color, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
-            <div key={i} className={styles.link}>
-              <ColorField
-                label={`タップの色 ${i + 1}`}
-                value={color}
-                errors={errorsAt(`features.tap.colors.${i}`)}
-                onChange={(value) =>
-                  onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
-                }
-              />
-              <IconButton
-                icon={Trash2}
-                label={`タップの色 ${i + 1} を消す`}
-                disabled={tap.colors.length <= 1}
-                onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
-              />
-            </div>
+            <ColorField
+              // biome-ignore lint/suspicious/noArrayIndexKey: 同じ色を 2 つ置けるので、並び順のほかに区別するものが無い
+              key={i}
+              label={`タップの色 ${i + 1}`}
+              value={color}
+              errors={errorsAt(`features.tap.colors.${i}`)}
+              onChange={(value) =>
+                onChange({ ...tap, colors: tap.colors.map((c, j) => (j === i ? value : c)) })
+              }
+              action={
+                <IconButton
+                  variant="ghost"
+                  icon={Trash2}
+                  label={`タップの色 ${i + 1} を消す`}
+                  disabled={tap.colors.length <= 1}
+                  onClick={() => onChange({ ...tap, colors: tap.colors.filter((_, j) => j !== i) })}
+                />
+              }
+            />
           ))}
           <Button
-            variant="secondary"
+            variant="soft"
             disabled={tap.colors.length >= MAX_TAP_COLORS}
             onClick={() =>
               onChange({

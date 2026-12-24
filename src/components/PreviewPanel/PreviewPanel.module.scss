@@ -76,36 +76,6 @@
   margin-left: auto;
 }
 
-.switch {
-  display: flex;
-  margin: 0;
-  padding: rem($spacing-xs);
-  border: 0;
-  border-radius: rem($radius-control);
-  background: $color-tint;
-}
-
-.switchButton {
-  display: inline-flex;
-  gap: rem($spacing-xs);
-  align-items: center;
-  min-height: rem($size-icon-button);
-  padding: 0 rem($spacing-md);
-  border: none;
-  border-radius: rem($radius-card);
-  background: none;
-  color: $color-tint-text;
-  font: inherit;
-  font-weight: $font-weight-bold;
-  white-space: nowrap;
-  cursor: pointer;
-
-  &[aria-pressed="true"] {
-    background: $color-white;
-    color: $color-primary;
-  }
-}
-
 .frames {
   display: flex;
   // min-height: 0 にすると、低い窓で iframe（320px 以上）がはみ出して下のボタンに重なる

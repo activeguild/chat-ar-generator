@@ -16,42 +16,25 @@
   justify-content: space-between;
 }
 
-.group {
-  display: flex;
-  gap: rem($spacing-xs);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.tool {
+.play {
   display: inline-flex;
   gap: rem($spacing-xs);
   align-items: center;
-  padding: rem($spacing-xs) rem($spacing-md);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
+  min-height: rem($size-touch);
+  padding: 0 rem($spacing-lg);
+  border: none;
+  border-radius: rem($radius-control);
   background: $color-white;
-  color: $color-gray-600;
+  color: $color-black;
   font: inherit;
+  font-weight: $font-weight-bold;
   cursor: pointer;
-
-  &[aria-pressed="true"] {
-    border-color: $color-primary;
-    background: $color-primary;
-    color: $color-white;
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.5;
-  }
 }
 
 .frame {
   flex: 1;
   min-height: 0;
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
+  border: none;
+  border-radius: rem($radius-composer);
   background: $color-black;
 }

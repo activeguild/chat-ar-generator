@@ -2,6 +2,7 @@ import { Box, Columns2, type LucideIcon, PanelsTopLeft, Pencil } from 'lucide-re
 import { type ReactNode, useState } from 'react';
 import type { EditTarget } from '../../lib/chat/edit';
 import { useWideScreen } from '../../lib/useWideScreen';
+import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './PreviewPanel.module.scss';
 
 type Props = {
@@ -64,20 +65,12 @@ export function PreviewPanel({ projectId, version, onEdit, editDisabled = false,
       ) : (
         <>
           <div className={styles.bar}>
-            <fieldset className={styles.switch} aria-label="プレビューの切り替え">
-              {VIEWS.filter((v) => wide || v.value !== 'both').map((v) => (
-                <button
-                  key={v.value}
-                  type="button"
-                  className={styles.switchButton}
-                  aria-pressed={view === v.value}
-                  onClick={() => setView(v.value)}
-                >
-                  <v.Icon size={18} aria-hidden="true" />
-                  {v.label}
-                </button>
-              ))}
-            </fieldset>
+            <SwitchGroup
+              label="プレビューの切り替え"
+              options={VIEWS.filter((v) => wide || v.value !== 'both')}
+              value={view}
+              onChange={setView}
+            />
             {actions !== undefined && <div className={styles.actions}>{actions}</div>}
           </div>
           <div className={styles.frames}>

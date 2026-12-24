@@ -129,3 +129,4 @@
 | [top-page-look.md](./top-page-look.md) | トップページを、作り始めやすい見た目にする（ロゴ・つづきから・例） | 確定 |
 | [chat-drop-paste-image.md](./chat-drop-paste-image.md) | チャットに、画像を落とす・貼り付けるだけで送れるようにする | 確定 |
 | [create-screen-look.md](./create-screen-look.md) | 作成画面を、チャットとプレビューに集中できる見た目にする（たまに使うものは横の欄にしまう） | 確定 |
+| [editor-look.md](./editor-look.md) | 編集画面を、直す物とその設定に集中できる見た目にする（選んだ行の中のボタン・開閉する欄） | 確定 |
