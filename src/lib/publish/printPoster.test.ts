@@ -116,6 +116,24 @@ describe('fitText', () => {
     expect(fitText('AAAA BB C🎉', box, measure).lines).toEqual(['AAAA', 'BB C🎉']);
   });
 
+  it.each([
+    ['会場のポスターをスマホで見る', ['会場のポスターを', 'スマホで見る']],
+    ['ご家族でスマートフォンで見て', ['ご家族で', 'スマートフォンで見て']],
+  ])('切れ端を無くすときに、カタカナの語の途中で折らない（%s）', (text, expected) => {
+    const measure = (line: string, size: number) => square(line, size);
+    const plain = { width: (expected.join('').length - 3) * 20, height: 80, max: 20, min: 20 };
+    expect(fitText(text, plain, measure).lines.at(-1)?.length).toBeLessThanOrEqual(3);
+    expect(fitText(text, { ...plain, noScrap: true }, measure).lines).toEqual(expected);
+  });
+
+  it('カタカナの語が前の行の全部なら、折り返しを変えない', () => {
+    const box = { width: 160, height: 80, max: 20, min: 20, noScrap: true };
+    expect(fitText('スマートフォンで見て', box, square).lines).toEqual([
+      'スマートフォンで',
+      '見て',
+    ]);
+  });
+
   it('noScrap を付けても、切れ端が無いとき・1 行のとき・移せる語が無いときは、折り返しを変えない', () => {
     const wide = { width: 200, height: 60, max: 20, min: 20, noScrap: true };
     const lines = (text: string) => fitText(text, wide, square).lines;

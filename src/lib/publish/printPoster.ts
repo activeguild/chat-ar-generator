@@ -152,16 +152,23 @@ function wrap(units: string[], fits: (line: string) => boolean): Lines {
 }
 
 const SCRAP_CHARACTERS = 3;
+const KATAKANA_END = /[ァ-ヺー]$/;
+const KATAKANA_START = /^[ァ-ヺー]/;
 
 /** 最後の行が「ます」などの切れ端なら、切れ端でなくなるまで、前の行の終わりの語を移す。ほかの行の折り目は変えない */
 function fillLastLine(lines: Lines, fits: (line: string) => boolean): Lines {
   const last = [...(lines.at(-1) ?? [])];
   const previous = [...(lines.at(-2) ?? [])];
-  while (splitCharacters(lineText(last)).length <= SCRAP_CHARACTERS && previous.length > 1) {
+  const isScrap = () => splitCharacters(lineText(last)).length <= SCRAP_CHARACTERS;
+  if (!isScrap()) return lines;
+  // ブラウザは「スマホ」を「スマ」と「ホ」に分けるので、カタカナの続く間は、語の頭まで移す
+  const cutsKatakana = () =>
+    KATAKANA_END.test(previous.join('')) && KATAKANA_START.test(last.join(''));
+  while ((isScrap() || cutsKatakana()) && previous.length > 1) {
     last.unshift(previous.pop() as string);
   }
-  if (!fits(lineText(last))) return lines;
-  return previous.length === 0 ? lines : [...lines.slice(0, -2), previous, last];
+  if (previous.length === 0 || cutsKatakana() || !fits(lineText(last))) return lines;
+  return [...lines.slice(0, -2), previous, last];
 }
 
 /**
