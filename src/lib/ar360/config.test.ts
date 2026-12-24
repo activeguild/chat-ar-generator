@@ -1053,6 +1053,13 @@ describe('クリアのカードのコード（find-game-clear-code.md）', () =>
     expect(parseAr360Config(withCode(code))).toEqual({ ok: true, config: withCode(code) });
   });
 
+  it('とても長い文字でも、すぐに断る', () => {
+    const code = `${'❤漢1'.repeat(5000)}\u200B`;
+    const started = performance.now();
+    expect(parseAr360Config(withCode(code)).ok).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('コードだけを書き忘れたら前の値を残し、残したことと消し方を伝える（R6）', () => {
     const next = withCode();
     expect(keepOmitted(withCode('AKI-2026'), next)).toEqual(withCode('AKI-2026'));
