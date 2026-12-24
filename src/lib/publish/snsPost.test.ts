@@ -64,22 +64,29 @@ describe('createSnsPost', () => {
     expect(texts()[0]?.y).toBe(860);
   });
 
-  it('画像トラッキングは、色の地にかざす画像の全体を白いふち付きで入れ、かざすように案内する', () => {
-    const { images, rects, texts } = stubCanvas();
-    createSnsPost(post, target);
-    const [drawn] = images();
-    expect(drawn?.from).toEqual([0, 0, 900, 1200]);
-    const [x = 0, y = 0, w = 0, h = 0] = drawn?.to ?? [];
-    expect(w / h).toBeCloseTo(0.75);
-    expect(x + w / 2).toBeCloseTo(540);
-    expect(y).toBeGreaterThanOrEqual(12);
-    expect(y + h).toBeLessThanOrEqual(760);
-    expect(rects().slice(1, 3)).toEqual([
-      { kind: 'rect', fill: '#e52e2e', box: [0, 0, 1080, 960] },
-      { kind: 'rect', fill: '#ffffff', box: [x - 12, y - 12, w + 24, h + 24] },
-    ]);
-    expect(joined(texts())).toBe(`秋祭り会場は中央公園${POINT}${URL}`);
-  });
+  it.each([
+    ['縦長', 900, 1200],
+    ['横長', 1600, 900],
+  ])(
+    '画像トラッキングは、色の地にかざす画像（%s）の全体を白いふち付きで入れ、かざすように案内する',
+    (_, width, height) => {
+      const { images, rects, texts } = stubCanvas();
+      createSnsPost(post, { kind: 'target', image: image(width, height) });
+      const [drawn] = images();
+      expect(drawn?.from).toEqual([0, 0, width, height]);
+      const [x = 0, y = 0, w = 0, h = 0] = drawn?.to ?? [];
+      expect(w / h).toBeCloseTo(width / height);
+      expect(x + w / 2).toBeCloseTo(540);
+      expect(x).toBeGreaterThanOrEqual(12);
+      expect(y).toBeGreaterThanOrEqual(12);
+      expect(y + h + 12).toBeLessThanOrEqual(760);
+      expect(rects().slice(1, 3)).toEqual([
+        { kind: 'rect', fill: '#e52e2e', box: [0, 0, 1080, 960] },
+        { kind: 'rect', fill: '#ffffff', box: [x - 12, y - 12, w + 24, h + 24] },
+      ]);
+      expect(joined(texts())).toBe(`秋祭り会場は中央公園${POINT}${URL}`);
+    },
+  );
 
   it('絵を入れないと、色の地の真ん中に見出しを大きく書く', () => {
     const { images, rects, texts } = stubCanvas();
@@ -90,13 +97,19 @@ describe('createSnsPost', () => {
     expect(joined(texts())).toBe(`秋祭り会場は中央公園${SCAN}${URL}`);
   });
 
-  it('案内の文が空なら描かず、残りの文を QR コードの高さの真ん中に寄せる', () => {
-    const { texts } = stubCanvas();
-    createSnsPost({ ...post, message: '' }, scene);
-    const [, scan, url] = texts();
-    expect(joined(texts())).toBe(`秋祭り${SCAN}${URL}`);
-    expect(((scan?.y ?? 0) + (url?.y ?? 0)) / 2).toBe(1155);
-  });
+  it.each([
+    ['360 度', scene, SCAN],
+    ['画像トラッキング', target, POINT],
+  ])(
+    '案内の文が空なら描かず、残りの文を QR コードの高さの真ん中に寄せる（%s）',
+    (_, picture, caption) => {
+      const { texts } = stubCanvas();
+      createSnsPost({ ...post, message: '' }, picture);
+      const [, scan, url] = texts();
+      expect(joined(texts())).toBe(`秋祭り${caption}${URL}`);
+      expect(((scan?.y ?? 0) + (url?.y ?? 0)) / 2).toBe(1155);
+    },
+  );
 
   it.each([
     ['短い URL', URL],
@@ -113,6 +126,28 @@ describe('createSnsPost', () => {
     expect(right + cell * 4).toBeLessThanOrEqual(410);
     expect(top - cell * 4).toBeGreaterThanOrEqual(960);
     expect(bottom + cell * 4).toBeLessThanOrEqual(1350);
+  });
+
+  it('いちばん長い URL（300 文字）・見出し・案内の文を一緒に入れても、URL の全部の文字が下に収まる', () => {
+    const { g, texts } = stubCanvas();
+    // 等幅に近い書体の半角は、文字の大きさの 6 割ほどの幅
+    const half = (text: string) => (/^[\x20-\x7e]*$/.test(text) ? 0.6 : 1);
+    g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * half(text) });
+    const url = `https://example.com/${'a'.repeat(280)}`;
+    createSnsPost({ ...post, heading: '宝'.repeat(40), message: '案'.repeat(60), url }, scene);
+    const caption = texts().findIndex((t) => t.text === SCAN);
+    const lines = texts().slice(caption + 1);
+    expect(joined(lines)).toBe(url);
+    let bottom = (texts()[caption]?.y ?? 0) + fontSize(texts()[caption]?.font ?? '') / 2;
+    for (const { text, font, x, y } of lines) {
+      const size = fontSize(font);
+      const width = square(text, size) * 0.6;
+      expect(x - width / 2).toBeGreaterThan(390);
+      expect(x + width / 2).toBeLessThan(1080);
+      expect(y - size / 2).toBeGreaterThanOrEqual(bottom);
+      bottom = y + size / 2;
+    }
+    expect(bottom).toBeLessThan(1350);
   });
 
   it.each([

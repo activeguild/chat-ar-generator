@@ -104,6 +104,7 @@ describe('PrintPoster', () => {
     );
     expect(createCards).not.toHaveBeenCalled();
     expect(createPop).not.toHaveBeenCalled();
+    expect(createSnsPost).not.toHaveBeenCalled();
     expect(screen.getByRole('img')).toBeInTheDocument();
     await user.type(message(), 'あ');
     expect(screen.queryByRole('img')).toBeNull();
@@ -350,6 +351,7 @@ describe('PrintPoster', () => {
     const { user, heading, create } = setup();
     await create();
     expect(screen.getByRole('button', { name: 'ポスターを作っています…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'SNS の画像を作る' })).toBeDisabled();
     await user.type(heading(), '！{Enter}');
     expect(loadPicture).toHaveBeenCalledOnce();
     await act(async () => finish(image));
@@ -479,7 +481,11 @@ describe('PrintPoster', () => {
     expect(screen.getAllByRole('img')).toHaveLength(3);
     await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
     expect(screen.queryByRole('img', { name: 'SNS の画像の見本' })).toBeNull();
+    expect(screen.queryByRole('img', { name: 'A4 のポスターの見本' })).toBeNull();
     expect(screen.getByRole('img', { name: '卓上 POP の紙の見本' })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(screen.getAllByRole('img')).toHaveLength(3);
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
     await createPost();
     expect(createSnsPost).toHaveBeenLastCalledWith(expect.anything(), null);
     await user.type(heading(), '！');
@@ -534,5 +540,66 @@ describe('PrintPoster', () => {
     await createPost();
     expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
     expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('絵を外すと、かざす画像の AR でも、読み取れることだけを確かめるように書く', async () => {
+    const { user, createPost } = setup(URL, target);
+    await user.click(screen.getByRole('checkbox', { name: TARGET_CHECK }));
+    await createPost();
+    expect(createSnsPost).toHaveBeenCalledExactlyOnceWith(expect.anything(), null);
+    expect(
+      screen.getByText(/投稿する前に、スマホで読み取れることを確かめてください/),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['URL', 'https://example.com/new/', scene],
+    ['ボタンの色', URL, { ...scene, color: '#000000' }],
+    ['ボタンの文字の色', URL, { ...scene, textColor: '#000000' }],
+    ['絵', URL, { ...scene, picture: { kind: 'scene', file: 'scene-beach-day.jpg' } }],
+  ] as const)('%sが変わると SNS の画像も消える', async (_, url, next) => {
+    const { createPost, update } = setup();
+    await createPost();
+    expect(screen.getByRole('img')).toBeInTheDocument();
+    update(url, next);
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it.each([
+    ['読めた', () => Promise.resolve(image)],
+    ['読めなかった', () => Promise.reject(new Error('404'))],
+  ])('SNS の画像の絵を読む間に見出しを変えたら、%sときも、画像も誤りも出さない', async (_, end) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let finish = () => {};
+    const wait = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    vi.mocked(loadPicture).mockReturnValueOnce(wait.then(end));
+    const { user, heading, createPost } = setup();
+    await createPost();
+    await user.type(heading(), '！');
+    await act(async () => finish());
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'SNS の画像を作る' })).toBeEnabled();
+  });
+
+  it('SNS の画像の絵を読めなくても、チェックを外せば作れる。ボタンは決まった順に並ぶ', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { user, createPost } = setup();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'ポスターを作る',
+      '配るカードを作る',
+      '卓上 POP を作る',
+      'SNS の画像を作る',
+    ]);
+    vi.mocked(loadPicture).mockRejectedValueOnce(new Error('404'));
+    await createPost();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await createPost();
+    expect(createSnsPost).toHaveBeenCalledExactlyOnceWith(expect.anything(), null);
+    expect(screen.getByRole('img', { name: 'SNS の画像の見本' })).toBeInTheDocument();
   });
 });

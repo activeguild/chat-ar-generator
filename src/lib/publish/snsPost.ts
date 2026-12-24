@@ -1,9 +1,9 @@
 import {
   BLACK,
+  drawEdged,
   drawQr,
   drawScene,
   drawText,
-  fitPicture,
   type LoadedPicture,
   type Poster,
   paintPng,
@@ -15,7 +15,6 @@ export const POST = { width: 1080, height: 1350 };
 
 const PICTURE_HEIGHT = 760;
 const BAND_BOTTOM = 960;
-const WHITE = '#ffffff';
 
 const HEADING_COLUMN = { centerX: POST.width / 2, width: 980 };
 const BAND_HEADING: TextBox = {
@@ -35,8 +34,6 @@ const HEADING_ONLY: TextBox = {
 };
 
 const TARGET_BOX = { x: 60, y: 52, width: 960, height: 676 };
-/** 画像と地の色が似ていても、画像の端が分かるようにする */
-const TARGET_EDGE = 12;
 
 const QR = { centerX: 200, centerY: 1155, size: 370 };
 const INFO = { centerX: 720, width: 640 };
@@ -51,14 +48,6 @@ const POINT = 'QR コードで開き、上の絵にかざしてください';
 
 const shifted = (box: TextBox, by: number): TextBox => ({ ...box, centerY: box.centerY + by });
 
-function drawTarget(g: CanvasRenderingContext2D, image: HTMLImageElement) {
-  const { x, y, width, height } = fitPicture(image, TARGET_BOX);
-  const edge = TARGET_EDGE;
-  g.fillStyle = WHITE;
-  g.fillRect(x - edge, y - edge, width + edge * 2, height + edge * 2);
-  g.drawImage(image, 0, 0, image.width, image.height, x, y, width, height);
-}
-
 /** SNS にそのまま投稿できる告知の画像の PNG（data URL）。絵を渡すと、絵の入った並びにする */
 export function createSnsPost(post: Poster, picture: LoadedPicture | null): string {
   return paintPng(POST.width, POST.height, (g) => {
@@ -70,7 +59,7 @@ export function createSnsPost(post: Poster, picture: LoadedPicture | null): stri
     const colorTop = scene ? PICTURE_HEIGHT : 0;
     g.fillStyle = post.color;
     g.fillRect(0, colorTop, POST.width, BAND_BOTTOM - colorTop);
-    if (picture?.kind === 'target') drawTarget(g, picture.image);
+    if (picture?.kind === 'target') drawEdged(g, picture.image, TARGET_BOX);
     g.fillStyle = post.textColor;
     drawText(g, post.heading, picture === null ? HEADING_ONLY : BAND_HEADING, 700);
     g.fillStyle = BLACK;

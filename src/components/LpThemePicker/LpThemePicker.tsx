@@ -41,7 +41,8 @@ export function LpThemePicker({ config, onChange }: Props) {
       </ul>
       <p className={styles.note}>
         背景・文字・ボタンの色と、書体・ボタンの角がまとめて変わります。画像などの背景も、セットの色に置き換わります。
-        {photoPart(config)}ポスター・配るカード・卓上 POP の色は、ボタンの色と同じになります
+        {photoPart(config)}ポスター・配るカード・卓上 POP・SNS
+        の画像の色は、ボタンの色と同じになります
       </p>
     </>
   );

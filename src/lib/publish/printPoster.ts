@@ -242,7 +242,7 @@ export function drawScene(g: CanvasRenderingContext2D, image: HTMLImageElement, 
 }
 
 /** 画像の全体を、場所の中央にいちばん大きく置いたときの場所 */
-export function fitPicture(image: HTMLImageElement, box: PictureBox): PictureBox {
+function fitPicture(image: HTMLImageElement, box: PictureBox): PictureBox {
   const scale = Math.min(box.width / image.width, box.height / image.height);
   const width = image.width * scale;
   const height = image.height * scale;
@@ -252,6 +252,18 @@ export function fitPicture(image: HTMLImageElement, box: PictureBox): PictureBox
     width,
     height,
   };
+}
+
+/** 画像と地の色が似ていても、画像の端が分かるようにする */
+const PICTURE_EDGE = 12;
+
+/** 画像の全体を、場所の中央に、白いふちを付けて描く */
+export function drawEdged(g: CanvasRenderingContext2D, image: HTMLImageElement, box: PictureBox) {
+  const { x, y, width, height } = fitPicture(image, box);
+  const edge = PICTURE_EDGE;
+  g.fillStyle = WHITE;
+  g.fillRect(x - edge, y - edge, width + edge * 2, height + edge * 2);
+  g.drawImage(image, 0, 0, image.width, image.height, x, y, width, height);
 }
 
 /** かざす画像の全体を、余白の内側にいちばん大きく描く */
