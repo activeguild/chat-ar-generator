@@ -3,10 +3,11 @@
 // 使っていない粒は遠くに置く。原点のままだと、後ろに歩いて原点がカメラの直前に来たとき、
 // 見えない粒でも距離で大きくなって画面いっぱいに何千個も描かれ、描画が止まる
 const PARK_Y = -1000;
-// 背景の光を足さない分、色と濃さを増やし、芯も広げて、夜空でも光って見えるようにする。
-// 昼・夕方・夜の景色で前後を並べて決めた（色を上げすぎると、明るい背景で白っぽくなる）
+// 背景の光を足さない分、濃い時間を延ばし、芯も広げて、夜空でも光って見えるようにする。
+// 昼・夕方・夜の景色で前後を並べて決めた（色は明るくしない。黄や水色が白に近づき、白い背景で見えなくなる）
 const GLOW = 1.5;
 const CORE = 0.55;
+const HOT = 0.6;
 
 /** 中心が明るく、縁へ向かって消える丸い粒の絵。core は明るい芯の広さ（0〜1） */
 export function dotTexture(THREE, core = 0.3) {
@@ -37,16 +38,22 @@ export function createSparkPoints(THREE, max, size, order) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(col, 4));
-  const object = new THREE.Points(
-    geometry,
-    new THREE.PointsMaterial({
-      size,
-      map: dotTexture(THREE, CORE),
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
+  const material = new THREE.PointsMaterial({
+    size,
+    map: dotTexture(THREE, CORE),
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+  });
+  // 粒の芯だけを白熱させ、夜空でも光って見えるようにする。周りは色のままなので、白い背景でも色の輪が残る
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), ${HOT} * smoothstep(0.24, 0.0, length(gl_PointCoord - 0.5)));`,
+    );
+  };
+  const object = new THREE.Points(geometry, material);
   object.frustumCulled = false;
   object.renderOrder = order;
   return {
@@ -56,7 +63,7 @@ export function createSparkPoints(THREE, max, size, order) {
     /** i 番目の粒を at に灯す。white は白に寄せる割合（0〜1） */
     light(i, at, color, white) {
       pos.set([at.x, at.y, at.z], i * 3);
-      const mix = (c) => Math.min(1, c * GLOW) * (1 - white) + white;
+      const mix = (c) => c + (1 - c) * white;
       col.set([mix(color.r), mix(color.g), mix(color.b), 1], i * 4);
     },
     /** i 番目の粒の明るさ（0〜1）。光の量で受け取り、画面の色（sRGB）で重ねる濃さに直す（そのままだと早く薄れて見える） */

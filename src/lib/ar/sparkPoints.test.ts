@@ -32,15 +32,40 @@ describe('createSparkPoints（花火・火花の粒。firework-on-bright.md）',
     expect(attribute(sparks, 'color', 2)[3]).toBe(0);
   });
 
-  it('白い背景の上でも白く飛ばず、花火の色のまま見える', () => {
+  // 花火の 7 色（ar360.js と image-tracking.js の FW_COLORS）
+  it.each([0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42])(
+    '白い背景の上でも白く飛ばず、花火の色のまま見える（%i）',
+    (hex) => {
+      const sparks = make();
+      const color = new THREE.Color(hex);
+      sparks.light(0, { x: 0, y: 0, z: 0 }, color, 0);
+      const [r, g, b] = over(sparks, 0, 1) as [number, number, number];
+      expect(r).toBeCloseTo(color.r, 5);
+      expect(g).toBeCloseTo(color.g, 5);
+      expect(b).toBeCloseTo(color.b, 5);
+      // 足して明るくする重ね方だと、背景の白を超えるだけで色が消える
+      expect(sparks.object.material.blending).toBe(THREE.NormalBlending);
+    },
+  );
+
+  it('粒の芯だけを白熱させる（three.js の粒のシェーダーに差し込める）', () => {
+    const shader = { fragmentShader: THREE.ShaderLib.points.fragmentShader as string };
+    make().object.material.onBeforeCompile(shader);
+    expect(shader.fragmentShader).toMatch(
+      /#include <color_fragment>\s+diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\(1\.0\), 0\.6 \* smoothstep\(0\.24, 0\.0, length\(gl_PointCoord - 0\.5\)\)\);/,
+    );
+  });
+
+  it('明るさの 1.5 倍を濃さにし、1 で止める', () => {
     const sparks = make();
-    sparks.light(0, { x: 0, y: 0, z: 0 }, RED, 0);
-    const [r, g, b] = over(sparks, 0, 1) as [number, number, number];
-    expect(r).toBeGreaterThan(0.6);
-    expect(g).toBeLessThan(0.1);
-    expect(b).toBeLessThan(0.1);
-    // 足して明るくする重ね方だと、背景の白を超えるだけで色が消える
-    expect(sparks.object.material.blending).toBe(THREE.NormalBlending);
+    const alpha = (light: number) => {
+      sparks.fade(0, light);
+      return attribute(sparks, 'color', 0)[3] as number;
+    };
+    expect(alpha(1)).toBe(1);
+    expect(alpha(0.67)).toBe(1);
+    expect(alpha(0.66)).toBeLessThan(1);
+    expect(alpha(0.2) ** 2.2).toBeCloseTo(0.3, 5);
   });
 
   it('消えかけの粒は、暗い背景では暗くなり、白い背景では白へ戻る（黒い点を残さない）', () => {

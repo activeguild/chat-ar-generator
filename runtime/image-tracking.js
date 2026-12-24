@@ -363,7 +363,7 @@ export function startImageTracking(THREE, config) {
       // 部品の材質はどれも半透明として後から描かれ、中心の遠い順に並ぶ。面に寝かせた部品が先に描かれると、
       // その透明な所（文字の板の地・角丸の外）が奥行きを残して動画に穴を開けるので、動画を先に描く
       const screen = board(material, aspectOfImage());
-      screen.renderOrder = -1;
+      screen.renderOrder = -5;
       place.body.add(screen);
       return;
     }
@@ -851,8 +851,9 @@ void main() {
   const FW_MAX = 1600;
   const FW_SIZE = 0.05;
   const PARK = -1000;
-  // 画像にぴったり重ねた動画（-1）の後、ほかの部品の前に描く。文字やカードに重なって読めなくならないようにする
-  const FW_ORDER = -0.5;
+  // 画像にぴったり重ねた動画（-5）の後、周囲の演出（ランタンのにじみが -3）とほかの部品の前に描く。
+  // 文字やカード、手前の演出を塗りつぶさないようにする
+  const FW_ORDER = -4;
   const fwPoints = createSparkPoints(THREE, FW_MAX, FW_SIZE, FW_ORDER);
   const { pos: fwPos } = fwPoints;
   const fwVel = new Float32Array(FW_MAX * 3);
