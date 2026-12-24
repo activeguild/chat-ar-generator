@@ -77,6 +77,7 @@ describe('ランタイム（runtime/*.js）', () => {
   // ランタイムは変換せずに配るので、iOS 16.0 の Safari 向けに変換しても変わらない書き方だけを使う
   const runtimeDir = join(process.cwd(), 'runtime');
   it.each([
+    'ambient-sound.js',
     'ambient.js',
     'ar360.js',
     'image-tracking.js',
@@ -105,6 +106,7 @@ describe('ランタイム（runtime/*.js）', () => {
   it('ランタイムのファイルをすべて確かめている', async () => {
     const files = (await readdir(runtimeDir)).filter((f) => f.endsWith('.js')).sort();
     expect(files).toEqual([
+      'ambient-sound.js',
       'ambient.js',
       'ar360.js',
       'frame-pace.js',

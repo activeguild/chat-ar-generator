@@ -10,6 +10,7 @@ import {
   type LpBlock,
   lpMoves,
   picksUp,
+  playsAmbientSound,
 } from './config';
 import { placeObjects } from './layout';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
@@ -60,6 +61,13 @@ function howToText(config: Ar360Config): string {
   }
   if (picksUp(config)) {
     parts.push('物をタップすると、手に取って、なぞって回しながら見られます。');
+  }
+  if (playsAmbientSound(config)) {
+    parts.push(
+      config.ui.sound === 'none'
+        ? '景色の音が流れます。'
+        : '景色の音が流れます（「音あり」を押すと消せます）。',
+    );
   }
   // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
   parts.push(
@@ -321,6 +329,7 @@ export function modulePreloads(files: string[]): string {
 const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
+  'ambient-sound.js',
   'frame-pace.js',
   'lp-share.js',
   'lp-start-button.js',

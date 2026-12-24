@@ -18,6 +18,7 @@ const FILES: Record<string, string[]> = {
   'tap-burst.js': ['runtime', 'tap-burst.js'],
   'photo-timer.js': ['runtime', 'photo-timer.js'],
   'pick-up.js': ['runtime', 'pick-up.js'],
+  'ambient-sound.js': ['runtime', 'ambient-sound.js'],
   'frame-pace.js': ['runtime', 'frame-pace.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'lp-share.js': ['runtime', 'lp-share.js'],

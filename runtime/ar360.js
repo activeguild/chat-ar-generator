@@ -2,6 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
+import { pauseWhileHidden, playAmbientSound } from './ambient-sound.js';
 import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
@@ -1617,7 +1618,8 @@ export function startAr360(THREE, config) {
   let master = null;
   let noiseBuf = null;
   let soundOn = true;
-  const useAudio = features.spatialAudio || features.fireworks;
+  const ambientSound = features.ambientSound ?? 'none';
+  const useAudio = features.spatialAudio || features.fireworks || ambientSound !== 'none';
   function initAudio() {
     if (!useAudio) return;
     try {
@@ -1629,6 +1631,11 @@ export function startAr360(THREE, config) {
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+      // 編集画面では、直すたびに組み直して鳴り直すので流さない
+      if (ambientSound !== 'none' && !editor) {
+        playAmbientSound(actx, ambientSound, master);
+        pauseWhileHidden(actx, () => soundOn);
+      }
     } catch (err) {
       console.warn(err);
       actx = null;

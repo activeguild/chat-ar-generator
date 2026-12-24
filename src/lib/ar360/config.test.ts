@@ -450,7 +450,7 @@ describe('parseAr360Config', () => {
     expect(ok(90, 25)).toBe(false);
   });
 
-  it('音のボタンは立体音響か花火が ON のときだけ', () => {
+  it('音のボタンは、環境音が無ければ、立体音響か花火が ON のときだけ', () => {
     const check = (spatialAudio: boolean, fireworks: boolean, sound: string) =>
       parseAr360Config({
         ...valid,
@@ -459,7 +459,7 @@ describe('parseAr360Config', () => {
       });
     expect(check(false, false, 'top')).toEqual({
       ok: false,
-      errors: ['ui.sound: 音のボタンは立体音響か花火を ON にしたときだけ出せます'],
+      errors: ['ui.sound: 音のボタンは立体音響・花火・環境音のどれかを ON にしたときだけ出せます'],
     });
     expect(check(false, false, 'bottom').ok).toBe(false);
     expect(check(false, false, 'none').ok).toBe(true);

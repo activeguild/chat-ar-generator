@@ -1,5 +1,12 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { type Ar360Config, clearSceneOf, type Lp, lpMoves, showsPhoto } from '../ar360/config';
+import {
+  type Ar360Config,
+  clearSceneOf,
+  type Lp,
+  lpMoves,
+  playsAmbientSound,
+  showsPhoto,
+} from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { hasPartInfo, MAX_PARTS } from '../imageTracking/config';
@@ -19,6 +26,10 @@ const TARGET_ON_PC = {
 const AMBIENT = {
   label: '雪や紙吹雪を降らせる',
   text: '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
+};
+const AMBIENT_SOUND = {
+  label: '景色に合う音を流す',
+  text: '背景の景色に合う音（波や雨、小鳥の声など）を流してください。',
 };
 const FIREWORKS = { label: '花火を上げる', text: '花火が上がるようにしてください。' };
 const TAP = {
@@ -107,6 +118,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [findGame && clearSceneOf(config) === null, CLEAR_SCENE],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],
+    [!playsAmbientSound(config), AMBIENT_SOUND],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
