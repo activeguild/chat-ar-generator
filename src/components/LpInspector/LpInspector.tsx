@@ -26,6 +26,7 @@ import { Button } from '../Button/Button';
 import {
   CheckField,
   ColorField,
+  DateTimeField,
   FieldGroup,
   NumberField,
   SelectField,
@@ -400,6 +401,29 @@ function BlockFields({
       return <OverviewFields block={block} errors={errors} onChange={onChange} />;
     case 'steps':
       return <StepsFields block={block} errors={errors} onChange={onChange} />;
+    case 'countdown':
+      return (
+        <>
+          <TextField
+            label="見出し（20 文字まで）"
+            value={block.label}
+            errors={errors('label')}
+            onChange={(label) => onChange({ ...block, label })}
+          />
+          <DateTimeField
+            label="日時（日本時間）"
+            value={block.at}
+            errors={errors('at')}
+            onChange={(at) => onChange({ ...block, at })}
+          />
+          <TextField
+            label="過ぎた後の文（40 文字まで）"
+            value={block.done}
+            errors={errors('done')}
+            onChange={(done) => onChange({ ...block, done })}
+          />
+        </>
+      );
     case 'photos':
       return (
         <PhotosFields

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { projectRecord } from '../../../test/projectRecord';
@@ -285,6 +285,35 @@ describe('setConfig（読みにくい LP の色。chat-lp-readable.md）', () =>
     });
     const next = await setConfig(switched, SET_IMAGE_TRACKING_CONFIG, itPale, async () => {});
     expect(next).toEqual({ ok: true, text: expect.not.stringContaining(HARD) });
+  });
+});
+
+describe('setConfig（LP のカウントダウン。lp-countdown.md の R7）', () => {
+  const countdown = (at: string) => ({ type: 'countdown', label: '開催まで', at, done: '開催中' });
+  const withAt = <T extends { lp: { blocks: unknown[] } }>(config: T, at: string) => ({
+    ...config,
+    lp: { ...config.lp, blocks: [...config.lp.blocks, countdown(at)] },
+  });
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-24T16:00:00Z'));
+  });
+
+  it('新しく決めた日時を今日からの日数で返し、変えない次の書き出しでは返さない', async () => {
+    const record = projectRecord({ uploads: editUploads });
+    const config = withAt(editConfig, '2026-12-31T18:00');
+    const first = await setConfig(record, SET_AR_CONFIG, config, async () => {});
+    expect(first.ok).toBe(true);
+    expect(first.text).toContain('2026年12月31日 18:00（日本時間）');
+    expect(first.text).toContain('いま（2026年12月25日 01:00）');
+    expect(first.text).toContain('あと 6 日');
+    const again = await setConfig(record, SET_AR_CONFIG, config, async () => {});
+    expect(again).toEqual({ ok: true, text: expect.not.stringContaining('カウントダウンの日時') });
+  });
+
+  it('画像トラッキングでも、過ぎた日時は書き出したうえで伝える', async () => {
+    const config = withAt(itInput, '2025-12-31T18:00');
+    const result = await setConfig(itRecord(), SET_IMAGE_TRACKING_CONFIG, config, async () => {});
+    expect(result).toEqual({ ok: true, text: expect.stringContaining('もう過ぎています') });
   });
 });
 

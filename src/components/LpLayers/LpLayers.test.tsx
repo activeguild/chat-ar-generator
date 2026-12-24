@@ -127,6 +127,7 @@ describe('LpLayers', () => {
       overview: '開催概要',
       steps: '流れ',
       photos: '写真の並び',
+      countdown: 'カウントダウン',
     });
   });
 
@@ -193,6 +194,7 @@ describe('LpLayers', () => {
       '開催概要',
       '流れ',
       '写真の並び',
+      'カウントダウン',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -307,6 +309,25 @@ describe('LpLayers', () => {
       '開始ボタン: 始める',
     ]);
     expect(latest.lp.blocks[2]).toEqual({ type: 'share', text: '友だちに教える' });
+  });
+
+  it('カウントダウンを足すと、開始ボタンの前に 1 週間後の日時で出る（lp-countdown.md の R5）', async () => {
+    render(<Harness />);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-24T16:00:00Z'));
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'countdown');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(names()).toEqual([
+      '見出し: 夜の森',
+      '文: 本文',
+      'カウントダウン: 開催まで',
+      '開始ボタン: 始める',
+    ]);
+    expect(latest.lp.blocks[2]).toEqual({
+      type: 'countdown',
+      label: '開催まで',
+      at: '2027-01-01T10:00',
+      done: '開催中です',
+    });
   });
 
   it('LP に使える画像が無いときは、画像・ロゴの部品はアップロードしてから足す', async () => {

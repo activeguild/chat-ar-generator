@@ -66,6 +66,31 @@ export function TextField({
   );
 }
 
+/** 日付と時刻の入力。値は 2026-12-31T18:00 の形で、消したとき・途中のときは空の文字を渡す */
+export function DateTimeField({
+  value,
+  onChange,
+  ...field
+}: FieldProps & { value: string; onChange: (value: string) => void }) {
+  return (
+    <Field {...field}>
+      {(id, describedBy) => (
+        <input
+          id={id}
+          className={styles.input}
+          type="datetime-local"
+          // 書かないと、年が 6 桁まで入る
+          max="9999-12-31T23:59"
+          value={value}
+          aria-invalid={describedBy !== undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Field>
+  );
+}
+
 /** 数値の入力。空にしたときは NaN を渡す（設定の検証が「数にしてください」と返す） */
 export function NumberField({
   value,

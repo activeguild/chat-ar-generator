@@ -1,5 +1,6 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
 import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from '../ar360/config';
+import { countdownNotice } from '../ar360/countdown';
 import { checkImages } from '../ar360/images';
 import { placeObjects, resetsHeights, withoutHeights } from '../ar360/layout';
 import { sceneName } from '../ar360/scenes';
@@ -159,11 +160,12 @@ export async function setConfig(
     return { ok: false, text: `書き出せませんでした: ${message}` };
   }
   const readable = lpNotice(previousLp, lp);
+  const countdown = countdownNotice(previousLp, lp, Date.now());
   record.config = config;
   record.title = config.title;
   record.publishedVersion += 1;
   return {
     ok: true,
-    text: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}${readable}`,
+    text: `書き出しました（バージョン ${record.publishedVersion}）。ユーザーの画面のプレビューが更新されました。${notice}${countdown}${readable}`,
   };
 }

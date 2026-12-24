@@ -55,6 +55,7 @@ const NESTED_SCRIPTS = [
   'aim-guide.js',
   'ambient.js',
   'context-lost.js',
+  'lp-countdown.js',
   'lp-share.js',
   'lp-start-button.js',
   'open-on-phone.js',

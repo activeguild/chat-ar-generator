@@ -10,6 +10,7 @@
 import { createAimGuide } from './aim-guide.js';
 import { createAmbient } from './ambient.js';
 import { createContextGuard } from './context-lost.js';
+import { startLpCountdown } from './lp-countdown.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
@@ -144,6 +145,7 @@ export function startImageTracking(THREE, config) {
     if (showOnPc) void startOpenOnPhone({ target: `./${file}` });
     else void startOpenOnPhone();
   }
+  startLpCountdown();
 
   if (editor?.mode === 'lp') {
     // LP の編集は編集画面のプレビューでしか使わないので、書き出したページでは読み込まない

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CheckField,
   ColorField,
+  DateTimeField,
   FieldGroup,
   NumberField,
   SelectField,
@@ -52,6 +53,26 @@ describe('TextField', () => {
     rerender(<TextField label="本文" multiline value="" errors={['x']} onChange={onChange} />);
     expect(area).toHaveAttribute('aria-invalid', 'true');
     expect(area).toHaveAccessibleDescription('x');
+  });
+});
+
+describe('DateTimeField', () => {
+  it('日付と時刻の入力欄で、書いた値と、消したときの空の文字を渡す。誤りは欄の説明に出す', () => {
+    const onChange = vi.fn();
+    const props = { label: '日時', value: '2026-12-31T18:00', onChange };
+    const { rerender } = render(<DateTimeField {...props} />);
+    const input = screen.getByLabelText('日時');
+    expect(input).toHaveAttribute('type', 'datetime-local');
+    expect(input).toHaveAttribute('max', '9999-12-31T23:59');
+    expect(input).toHaveValue('2026-12-31T18:00');
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.change(input, { target: { value: '2027-01-05T09:30' } });
+    expect(onChange).toHaveBeenLastCalledWith('2027-01-05T09:30');
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith('');
+    rerender(<DateTimeField {...props} errors={['日時を入れてください']} />);
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription('日時を入れてください');
   });
 });
 
