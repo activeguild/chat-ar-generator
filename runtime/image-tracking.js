@@ -1347,15 +1347,18 @@ void main() {
 
   /** 押した所（hits）にある、手に取れる部品。around（まわりの少し離れた所に当てる関数）は、何も無い所を押したときだけ渡す */
   function takeableAt(hits, around) {
-    const front = (found) => infos.frontPart(found, parts);
-    let part = front(hits);
+    const takeable = (found) => {
+      const part = infos.frontPart(found, parts);
+      return part && hand.canTake(part) ? part : null;
+    };
+    let part = takeable(hits);
     for (let i = 0; i < 8 && !part && around; i++) {
       const angle = (i / 8) * Math.PI * 2;
-      part = front(
+      part = takeable(
         around(HAND_TOUCH_MARGIN * Math.cos(angle), HAND_TOUCH_MARGIN * Math.sin(angle)),
       );
     }
-    return part && hand.canTake(part) ? part : null;
+    return part;
   }
 
   $('gl').addEventListener('click', (e) => {

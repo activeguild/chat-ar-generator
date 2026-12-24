@@ -131,6 +131,19 @@ describe('createPartHand（画像トラッキングで押した物を手に取�
     },
   );
 
+  it('横長の画面の横長の写真は、回しても端が目の前に迫らない大きさにする（R2）', () => {
+    const { hand, photo, run, copy, looks } = setup({ aspect: 844 / 390 });
+    hand.take(photo(1, 1 / 3));
+    run(1);
+    expect(looks().width).toBeLessThan(0.5);
+    hand.turn(180, 0);
+    run(1 / 60);
+    const corner = new THREE.Vector3(-0.5, 1 / 6, 0);
+    copy().updateMatrixWorld();
+    // 目から 0.3 m 先で持つ。いちばん近い角でも、その 4 割より近づかない
+    expect(Math.abs(copy().localToWorld(corner).z)).toBeGreaterThan(0.12);
+  });
+
   it('画面の中央を少し外れたカメラでも、画面の中央に出す', () => {
     const { camera, hand, ball, run, looks } = setup();
     camera.projectionMatrix.elements[8] = 0.2;

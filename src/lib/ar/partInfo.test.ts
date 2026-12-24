@@ -280,6 +280,34 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(at()).toBeNull();
     });
 
+    it('同じ面で重なる板は、上に描かれるほうを手前とみなす（part-pick-up.md の R6）', () => {
+      const { infos } = setup();
+      const board = (z: number) => {
+        const made = plain({ type: 'image' });
+        made.mesh.geometry.computeBoundingSphere();
+        made.mesh.position.z = z;
+        made.mesh.updateWorldMatrix(true, false);
+        return made;
+      };
+      const front = (a: ReturnType<typeof board>, b: ReturnType<typeof board>, gap = 0) => {
+        const hits = [
+          { object: a.mesh, distance: 1 },
+          { object: b.mesh, distance: 1 + gap },
+        ];
+        return infos.frontPart(hits, [a.part, b.part]) === a.part ? 'a' : 'b';
+      };
+      const [far, near, last] = [board(0), board(0.1), board(0.1)];
+      expect([front(far, near), front(near, far)]).toEqual(['b', 'a']);
+      expect([front(near, last), front(last, near)]).toEqual(['b', 'a']);
+      expect(front(far, near, 0.002)).toBe('a');
+      far.mesh.renderOrder = 1;
+      expect([front(far, near), front(near, far)]).toEqual(['a', 'b']);
+      // 描く順のために決めた中心（image-tracking.js の sortAt）があれば、それで比べる
+      const sorted = board(0);
+      sorted.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0.5), 1);
+      expect(front(near, sorted)).toBe('b');
+    });
+
     it('いちばん手前がボタンでも説明のある物でもない物かを伝える（開いている説明を閉じるだけにする）', () => {
       const { infos, apple, star } = setup();
       const front = { object: star.mesh, distance: 1 };

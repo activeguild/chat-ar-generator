@@ -93,6 +93,7 @@ export function createPartInfo(
   let used = false;
   const at = new THREE.Vector3();
   const seen = new THREE.Vector3();
+  const depthAt = new THREE.Vector3();
   const scale = new THREE.Vector3();
 
   function buildDom() {
@@ -241,6 +242,16 @@ export function createPartInfo(
     return solid;
   }
 
+  /** 同じ面に重なる板 a が、b より後に描かれる（上に見える）か。three.js が透ける物を並べる順（renderOrder → 遠い順 → id） */
+  function drawnAfter(a, b) {
+    if (a.renderOrder !== b.renderOrder) return a.renderOrder > b.renderOrder;
+    const [near, other] = [a, b].map((mesh) => {
+      const { center } = mesh.boundingSphere ?? mesh.geometry.boundingSphere;
+      return depthAt.copy(center).applyMatrix4(mesh.matrixWorld).project(camera).z;
+    });
+    return near === other ? a.id > b.id : near < other;
+  }
+
   return {
     add,
     open,
@@ -250,8 +261,12 @@ export function createPartInfo(
     settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
     markAt,
     /** 押した所のいちばん手前の部品。文字は数えない（写真に重ねた見出しの上を押しても、写真を取れるように） */
-    frontPart: (hits, parts) =>
-      solidAt(hits, parts).find(({ part }) => part.spec.type !== 'text')?.part ?? null,
+    frontPart(hits, parts) {
+      const solid = solidAt(hits, parts).filter(({ part }) => part.spec.type !== 'text');
+      const front = solid.filter(({ hit }) => hit.distance - solid[0].hit.distance <= SAME_PLANE);
+      if (front.length === 0) return null;
+      return front.reduce((a, b) => (drawnAfter(b.hit.object, a.hit.object) ? b : a)).part;
+    },
     /**
      * 押した所にあるもの。part は説明のある物、button は押せるボタンに当たったもの（どちらも無ければ null。
      * 両方になることは無い）。plain は、いちばん手前がボタンでも説明のある物でもない物か。
