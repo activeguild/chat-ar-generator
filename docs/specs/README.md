@@ -87,6 +87,7 @@
 | [image-tracking-ar.md](./image-tracking-ar.md) | チャットで画像トラッキングの AR ページを作る（プリセット 8 つ・種類はヒアリングで判断） | 確定 |
 | [restore-version.md](./restore-version.md) | 前に書き出した内容に戻す | 確定 |
 | [ar-page-fast-load.md](./ar-page-fast-load.md) | AR ページの開始ボタンが早く押せるように、three.js を縮小して早く読み始める（360 度・画像トラッキング） | 確定 |
+| [ar-page-file-versions.md](./ar-page-file-versions.md) | 置き直した AR ページが、前に開いた人の端末でも新しい内容で動くようにする（360 度・画像トラッキング） | 確定 |
 | [ar-context-lost.md](./ar-context-lost.md) | 体験の途中で 3D の画面が止まったとき、理由と「開き直す」を出す（360 度・画像トラッキング） | 確定 |
 | [ar-keyboard.md](./ar-keyboard.md) | PC のキーボードで AR ページを使ったときの、歩き続ける点と、見えないボタンが選ばれる点を直す（360 度・画像トラッキング） | 確定 |
 | [ar-load-trouble.md](./ar-load-trouble.md) | AR ページを読み込めない・時間がかかるとき、理由と「開き直す」ボタンを出す（360 度・画像トラッキング） | 確定 |
