@@ -38,7 +38,7 @@ export function cutOut(
   const border = borderPixels(width, height);
   const solid = border.filter((p) => alphaAt(data, p) >= CLEAR);
   if (solid.length * 2 < border.length) return 'clear';
-  const back = commonColor(data, solid);
+  const back = commonColor(data, solid, near);
   const same = solid.filter((p) => distance(data, p, back) <= near);
   if (same.length * 2 < border.length) return 'mixed';
 
@@ -60,13 +60,10 @@ const colorAt = (data: Uint8ClampedArray, p: number) =>
   [data[p * 4], data[p * 4 + 1], data[p * 4 + 2]] as Rgb;
 
 /** 赤・緑・青の差のうち、いちばん大きいもの */
-function distance(data: Uint8ClampedArray, p: number, [r, g, b]: Rgb): number {
-  return Math.max(
-    Math.abs((data[p * 4] as number) - r),
-    Math.abs((data[p * 4 + 1] as number) - g),
-    Math.abs((data[p * 4 + 2] as number) - b),
-  );
-}
+const gap = ([r, g, b]: Rgb, [r2, g2, b2]: Rgb) =>
+  Math.max(Math.abs(r - r2), Math.abs(g - g2), Math.abs(b - b2));
+
+const distance = (data: Uint8ClampedArray, p: number, color: Rgb) => gap(colorAt(data, p), color);
 
 function borderPixels(width: number, height: number): number[] {
   const pixels: number[] = [];
@@ -77,8 +74,11 @@ function borderPixels(width: number, height: number): number[] {
   return pixels;
 }
 
-/** いちばん多い色（近い色をまとめた組の平均） */
-function commonColor(data: Uint8ClampedArray, pixels: number[]): Rgb {
+/**
+ * いちばん多い色。色を段ごとの組に分け、近い組も合わせた数で選ぶ（背景の色が段の境目をまたいで揺れると、
+ * いくつもの組に割れ、縁に付いた 1 色の絵のほうが多く見える）。返すのは、その中でいちばん多い組の平均
+ */
+function commonColor(data: Uint8ClampedArray, pixels: number[], near: number): Rgb {
   const bins = new Map<string, { count: number; sum: Rgb }>();
   for (const p of pixels) {
     const color = colorAt(data, p);
@@ -88,8 +88,17 @@ function commonColor(data: Uint8ClampedArray, pixels: number[]): Rgb {
     bin.sum = bin.sum.map((v, i) => v + (color[i] as number)) as Rgb;
     bins.set(key, bin);
   }
-  const most = [...bins.values()].reduce((a, b) => (b.count > a.count ? b : a));
-  return most.sum.map((v) => v / most.count) as Rgb;
+  const groups = [...bins.values()]
+    .map(({ count, sum }) => ({ count, color: sum.map((v) => v / count) as Rgb }))
+    .sort((a, b) => b.count - a.count);
+  let best = { total: 0, color: [0, 0, 0] as Rgb };
+  for (const { color } of groups) {
+    const close = groups.filter((g) => gap(g.color, color) <= near);
+    const total = close.reduce((n, g) => n + g.count, 0);
+    // groups は多い順なので、close の先頭がいちばん多い組
+    if (total > best.total) best = { total, color: (close[0] as (typeof groups)[number]).color };
+  }
+  return best.color;
 }
 
 /** 透明にする所を GONE、残す所を INNER にした表 */
