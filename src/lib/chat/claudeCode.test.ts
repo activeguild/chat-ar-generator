@@ -2104,6 +2104,148 @@ describe('runClaudeCodeTurn', () => {
     expect(result.pendingQuestion).not.toBeNull();
   });
 
+  describe('質問が届いた後の失敗（chat-question-after-failure.md）', () => {
+    const aborted = (options: { abortController: AbortController }) =>
+      new Promise((resolve) => options.abortController.signal.addEventListener('abort', resolve));
+    const fail = { layout: { type: 'ring', distance: 0 } };
+
+    it.each([
+      ['例外を投げて終わる', true],
+      ['例外を投げずに終わる', false],
+    ])('質問の後に時間切れになっても、質問に答えられる（%s。R1）', async (_name, throws) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { sdk } = fakeSdk(async function* ({ callTool, options }) {
+        await callTool('set_ar_config', config);
+        yield text('できました');
+        await callTool('ask_user', question);
+        await aborted(options);
+        if (throws) throw new Error('aborted');
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(
+        project(),
+        { kind: 'start' },
+        deps(sdk, { turnTimeoutMs: 10 }),
+      );
+      expect(result.needsRetry).toBe(false);
+      expect(result.pendingQuestion).toMatchObject({ text: question.text });
+      expect(result.timeline).toEqual([
+        { kind: 'assistant', text: 'できました' },
+        { kind: 'question', question: result.pendingQuestion, answer: null, published: true },
+      ]);
+
+      const next = fakeSdk(() => reply(text('はい'), success));
+      const answered = await runClaudeCodeTurn(
+        result,
+        { kind: 'text', text: '森' },
+        deps(next.sdk),
+      );
+      expect(next.calls[0]?.prompt).toBe(`質問「${question.text}」への回答: 森`);
+      expect(answered.pendingQuestion).toBeNull();
+    });
+
+    it('質問の後に別の例外で終わっても質問に答えられ、例外はログに残す（R1）', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const cause = new Error('spawn failed');
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', question);
+        yield* [];
+        throw cause;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.needsRetry).toBe(false);
+      expect(result.timeline).toEqual([
+        { kind: 'question', question: result.pendingQuestion, answer: null },
+      ]);
+      expect(log).toHaveBeenCalledWith(cause);
+    });
+
+    it.each([
+      ['例外を投げて終わる', true],
+      ['例外を投げずに終わる', false],
+    ])(
+      '設定の誤りの上限で打ち切ったら、質問を取り下げて再送を促す（%s。R2）',
+      async (_name, throws) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { sdk } = fakeSdk(async function* ({ callTool }) {
+          yield text('作ります');
+          await callTool('ask_user', question);
+          for (let i = 0; i < 5; i++) await callTool('set_ar_config', fail);
+          if (throws) throw new Error('aborted');
+          yield success;
+        });
+        const before = project({
+          sessionId: 's1',
+          timeline: [{ kind: 'question', question, answer: '森' }],
+        });
+        const result = await runClaudeCodeTurn(before, { kind: 'text', text: '次' }, deps(sdk));
+        expect(result.needsRetry).toBe(true);
+        expect(result.pendingQuestion).toBeNull();
+        expect(result.pendingToolUseId).toBeNull();
+        // 前に答えた質問は残し、この送信で出した質問だけを取り下げる
+        expect(result.timeline).toEqual([
+          { kind: 'question', question, answer: '森' },
+          { kind: 'user', text: '次' },
+          { kind: 'assistant', text: '作ります' },
+          { kind: 'error', text: MESSAGES.config },
+        ]);
+      },
+    );
+
+    it.each([
+      ['例外を投げて終わる', true],
+      ['例外を投げずに終わる', false],
+    ])('質問を出した返答が断られたら、質問を取り下げる（%s。R2）', async (_name, throws) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', question);
+        yield {
+          type: 'assistant',
+          session_id: 's1',
+          message: {
+            id: 'msg',
+            usage: { input_tokens: 0, output_tokens: 0 },
+            content: [],
+            stop_reason: 'refusal',
+          },
+        };
+        if (throws) throw new Error('aborted');
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.pendingQuestion).toBeNull();
+      expect(result.needsRetry).toBe(false);
+      expect(result.timeline).toEqual([{ kind: 'error', text: MESSAGES.refusal }]);
+    });
+
+    it('前の版で質問と再送が両方残っていたら、再送で古い質問を答えの無いまま閉じる（R3）', async () => {
+      const stuck = { ...asked, needsRetry: true, retryPrompt: '森' };
+      const { sdk, calls } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', { ...question, text: '新しい質問' });
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(stuck, { kind: 'retry' }, deps(sdk));
+      expect(calls[0]?.prompt).toBe('森');
+      expect(result.pendingQuestion).toMatchObject({ text: '新しい質問' });
+      expect(result.timeline).toEqual([
+        { kind: 'question', question, answer: null },
+        { kind: 'question', question: result.pendingQuestion, answer: null },
+      ]);
+
+      const quiet = fakeSdk(() => reply(text('はい'), success));
+      const closed = await runClaudeCodeTurn(stuck, { kind: 'retry' }, deps(quiet.sdk));
+      expect(closed.pendingQuestion).toBeNull();
+
+      const answered = await runClaudeCodeTurn(
+        stuck,
+        { kind: 'text', text: '海' },
+        deps(fakeSdk(() => reply(text('はい'), success)).sdk),
+      );
+      expect(answered.needsRetry).toBe(false);
+      expect(answered.timeline[0]).toEqual({ kind: 'question', question, answer: '海' });
+    });
+  });
+
   it('時間を過ぎたら打ち切って再送を促す', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { sdk } = fakeSdk(async function* ({ options }) {

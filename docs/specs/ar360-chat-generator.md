@@ -203,7 +203,7 @@
 - R11 正常: 【前提】`pnpm build` / `pnpm start` で起動 【期待】API の経路で動く（Claude Code は使わない）。`CLAUDE_BACKEND=claude-code` を付けて起動しても API の経路のまま（本番では Claude Code を使わない）。LAN の IP の 3000 番にはつながらない
 - R11 異常: 【前提】Claude Code の経路 【操作】Claude が依頼を断る（refusal） 【期待】API の経路と同じく「この依頼には応えられませんでした。内容を変えて送ってください」と出し、再送は出さない
 - R11 異常: 【前提】Claude Code の経路で作ったプロジェクト 【操作】API の経路で起動して開く（逆も同じ） 【期待】会話・プレビュー・生成ページは表示されるが、「このプロジェクトは Claude Code で作ったため、いまの設定（API）では続けられません」と出て、送信・添付・再送・質問カードは押せない
-- R11 異常: 【前提】Claude Code の経路 【操作】送信し、処理全体が 120 秒を超える 【期待】API の経路と同じく「Claude からの返答を受け取れませんでした。もう一度送ってください」と「再送」
+- R11 異常: 【前提】Claude Code の経路 【操作】送信し、処理全体が 120 秒を超える 【期待】API の経路と同じく「Claude からの返答を受け取れませんでした。もう一度送ってください」と「再送」（質問が届いた後なら、質問だけを出す。`chat-question-after-failure.md`）
 - R12 正常: 【前提】`pnpm dev` 【操作】`http://localhost:3000` と `http://127.0.0.1:3000` からチャット画面を使う 【期待】どちらでも使える
 - R12 異常: 【前提】`pnpm dev` 【操作】別のサイト（例 `http://evil.example`）のページから `fetch('http://localhost:3000/api/projects', { method: 'POST' })` を送る、または Host を `evil.example:3000` にして curl で送る 【期待】403 で `{"error":"このサイトからは使えません"}`。プロジェクトは作られず、Claude にも送られない
 - R10 正常: 【前提】iPhone Safari（HTTPS） 【操作】LP の開始ボタン 【期待】傾きセンサーの許可が出て、360 度背景を端末の向きで見回せる。カメラの許可は出ない
