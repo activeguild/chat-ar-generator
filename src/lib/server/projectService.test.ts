@@ -24,15 +24,15 @@ import {
   SERVICE_MESSAGES,
 } from './projectService';
 
-// 本物で計算する。カバレッジを測りながらだと 1 枚に 1 秒近くかかるので、同じ画像は計算し直さない
-vi.mock('../imageTracking/target', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../imageTracking/target')>();
-  const made = new Map<string, ReturnType<typeof original.makeTarget>>();
+// 本物で計算するが、スレッドは立てない（スレッドは makeTargetInWorker.test.ts で見る）。
+// カバレッジを測りながらだと 1 枚に 1 秒近くかかるので、同じ画像は計算し直さない
+vi.mock('../imageTracking/makeTargetInWorker', async () => {
+  const { makeTarget } = await import('../imageTracking/target');
+  const made = new Map<string, ReturnType<typeof makeTarget>>();
   return {
-    ...original,
-    makeTarget: (data: Buffer) => {
+    makeTargetInWorker: async (data: Buffer) => {
       const key = data.toString('base64');
-      const target = made.get(key) ?? original.makeTarget(data);
+      const target = made.get(key) ?? makeTarget(data);
       made.set(key, target);
       return target;
     },

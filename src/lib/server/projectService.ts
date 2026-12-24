@@ -21,8 +21,9 @@ import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 import { targetUpload } from '../imageTracking/assets';
 import { linkUrls } from '../imageTracking/config';
+import { makeTargetInWorker } from '../imageTracking/makeTargetInWorker';
 import { publishImageTracking } from '../imageTracking/publish';
-import { fitsTarget, guideFile, luminanceFile, makeTarget } from '../imageTracking/target';
+import { fitsTarget, guideFile, luminanceFile } from '../imageTracking/target';
 import { mp3Seconds } from '../media/mp3Info';
 import { mp4Info } from '../media/mp4Info';
 import {
@@ -233,7 +234,7 @@ export function createProjectService(options: ServiceOptions) {
     const orientation = info.type === 'jpeg' ? jpegOrientation(data) : 1;
     const { width, height } = orientedSize(info.width, info.height, orientation);
     if (!fitsTarget(width, height)) return reject(SERVICE_MESSAGES.targetSize);
-    const made = makeTarget(data);
+    const made = await makeTargetInWorker(data);
     if (made === null) return reject(SERVICE_MESSAGES.badImage);
     const image: UploadedImage = {
       file: `image-${record.uploads.length + 1}.${info.type === 'png' ? 'png' : 'jpg'}`,
