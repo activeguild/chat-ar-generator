@@ -712,6 +712,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           key={editing.target}
           projectId={project.id}
           target={editing.target}
+          version={editing.version}
           config={editing.config}
           uploads={project.uploads}
           media={project.media}

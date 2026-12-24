@@ -14,6 +14,7 @@ import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import { draftErrors, sameConfig } from '../../lib/ar360/editing';
 import type { EditTarget } from '../../lib/chat/edit';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import { clearEditDraft, loadEditDraft, saveEditDraft } from '../../lib/ui/editDraft';
 import {
   canRedo,
   canUndo,
@@ -42,8 +43,9 @@ export const NARROW_MESSAGE = '編集は幅 768px 以上の画面で使えます
 type Props = {
   projectId: string;
   target: EditTarget;
-  /** 編集を始めたときの設定 */
+  /** 編集を始めたときの設定と、その版 */
   config: ArConfig;
+  version: number;
   uploads: UploadedImage[];
   /** アップロードした動画・声（画像トラッキングの 3D の編集で使う） */
   media: UploadedMedia[];
@@ -86,11 +88,17 @@ function ignoreHeldKey() {
   window.addEventListener('keydown', onKey, true);
 }
 
+const storage = () => window.localStorage;
+
+const formatSavedAt = (iso: string) =>
+  new Date(iso).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
+
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
   projectId,
   target,
   config,
+  version,
   uploads,
   media,
   hidden,
@@ -111,6 +119,10 @@ export function EditorOverlay({
   const { revision } = history;
   const { block, scene, part } = history.present.selection;
   const [asking, setAsking] = useState(false);
+  // 前に確定しないまま離れた編集（docs/specs/editor-resume.md）。続きから始めるか捨てるかを選ぶまで持つ
+  const [unfinished, setUnfinished] = useState(() =>
+    loadEditDraft(storage, { projectId, target, version }, config),
+  );
   // アップロードを待つ間は編集させない（終わったときに、押した欄へ確実に入れるため。決定 91）
   // 待っている間に出す文（画像か、動画・声か）。待っていなければ null
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
@@ -143,6 +155,14 @@ export function EditorOverlay({
   const errors = useMemo(() => draftErrors(draft, uploads, media), [draft, uploads, media]);
   const problems = useMemo(() => draftProblems(target, draft, errors), [target, draft, errors]);
   const changed = !sameConfig(draft, original);
+  // 途中でページを離れても続きから編集できるよう、直すたびに残す。選ぶ前に書くと、残っていた分を消してしまう
+  useEffect(() => {
+    if (unfinished !== null) return;
+    const place = { projectId, target, version };
+    if (changed)
+      saveEditDraft(storage, place, { config: draft, savedAt: new Date().toISOString() });
+    else clearEditDraft(storage, place);
+  }, [unfinished, changed, draft, projectId, target, version]);
   // 確かめている間に元に戻して、捨てるものが無くなった
   if (asking && !changed) setAsking(false);
   const overlay = useRef<HTMLDivElement>(null);
@@ -178,7 +198,15 @@ export function EditorOverlay({
     (selection === null ? problemList.current : (field ?? problemList.current))?.focus();
   };
 
-  const editable = wide && !uploading && !hidden;
+  const answerUnfinished = (resumed: ArConfig | null) => {
+    // 1 回分として積み、「元に戻す」で確定済みの設定に戻せるようにする
+    if (resumed !== null) change(resumed, true);
+    setUnfinished(null);
+    // 押したボタンは消えるので、フォーカスを編集画面に預かる
+    (overlay.current as HTMLDivElement).focus();
+  };
+
+  const editable = wide && !uploading && !hidden && unfinished === null;
   const step = (type: 'undo' | 'redo') => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
@@ -270,6 +298,11 @@ export function EditorOverlay({
     else onClose();
   };
 
+  const discard = () => {
+    clearEditDraft(storage, { projectId, target, version });
+    onClose();
+  };
+
   return (
     <div
       ref={overlay}
@@ -328,9 +361,21 @@ export function EditorOverlay({
       {asking && (
         <div className={styles.confirm} role="alertdialog" aria-label="編集した内容を捨てますか？">
           <p className={styles.confirmText}>編集した内容を捨てますか？</p>
-          <Button onClick={onClose}>捨てる</Button>
+          <Button onClick={discard}>捨てる</Button>
           <Button variant="secondary" onClick={() => setAsking(false)}>
             編集を続ける
+          </Button>
+        </div>
+      )}
+      {wide && unfinished !== null && (
+        <div className={styles.confirm} role="alertdialog" aria-label="確定していない編集">
+          <p className={styles.confirmText}>
+            確定していない編集が残っています（{formatSavedAt(unfinished.savedAt)}
+            ）。続きから編集しますか？
+          </p>
+          <Button onClick={() => answerUnfinished(unfinished.config)}>続きから編集</Button>
+          <Button variant="secondary" onClick={() => answerUnfinished(null)}>
+            捨てる
           </Button>
         </div>
       )}
@@ -346,7 +391,7 @@ export function EditorOverlay({
               {waitingFor}
             </p>
           )}
-          <div ref={columns} className={styles.columns} inert={uploading}>
+          <div ref={columns} className={styles.columns} inert={uploading || unfinished !== null}>
             <div className={styles.side}>
               {sceneIt !== null ? (
                 <PartsHierarchy

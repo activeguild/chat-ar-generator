@@ -25,6 +25,7 @@
 | [ar360-chat-generator.md](./ar360-chat-generator.md) | チャットで 360 度 AR ページを作る（プリセット・周囲の演出・撮影ボタン・クリアのメッセージ・雲と虹を含む） | 確定 |
 | [scene-background.md](./scene-background.md) | ヒアリングの答えに合う 360 度画像（用意した景色）を選んで、背景にする（360 度） | 確定 |
 | [start-from-example.md](./start-from-example.md) | 用途別の例を選んで、動く AR ができた状態から作り始める（360 度） | 確定 |
+| [editor-resume.md](./editor-resume.md) | 編集画面（LP・3D）の途中でページを閉じても、続きから編集できるようにする | 確定 |
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
 | [editor-open-errors.md](./editor-open-errors.md) | 編集画面（LP・3D）で確定できないとき、直す所をすぐ開けるようにする | 確定 |

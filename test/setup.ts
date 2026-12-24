@@ -7,4 +7,6 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  // 編集の途中の内容などを、次のテストに残さない（node 環境のテストには window が無い）
+  if (typeof window !== 'undefined') window.localStorage.clear();
 });

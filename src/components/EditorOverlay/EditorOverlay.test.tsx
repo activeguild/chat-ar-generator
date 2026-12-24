@@ -7,6 +7,7 @@ import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import type { Ar360Config } from '../../lib/ar360/config';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
+import { editDraftKey } from '../../lib/ui/editDraft';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
 type Props = ComponentProps<typeof EditorOverlay>;
@@ -16,6 +17,7 @@ function setup(overrides: Partial<Props> = {}) {
     projectId: 'p1',
     target: 'lp',
     config: editConfig,
+    version: 3,
     uploads: editUploads,
     media: [],
     hidden: false,
@@ -1395,5 +1397,143 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     const { unmount } = setup();
     unmount();
     expect(press(window, CTRL_Z).defaultPrevented).toBe(false);
+  });
+});
+
+describe('EditorOverlay の続きから編集（editor-resume.md）', () => {
+  const heading = () => shown().lp.blocks[0].text;
+  const ask = () => screen.queryByRole('alertdialog', { name: '確定していない編集' });
+  const button = (name: string) => screen.getByRole('button', { name });
+  const columns = () =>
+    screen.getByRole('navigation', { name: '部品の一覧', hidden: true }).parentElement
+      ?.parentElement;
+  /** 見出しを直したまま、確定せずにページを離れる */
+  function leave() {
+    const { unmount } = setup();
+    post({ type: 'text', index: 0, text: '星の森' });
+    unmount();
+  }
+
+  it('直して離れると、次に開いたときに聞く。選ぶまでは操作できず、「続きから編集」で直した内容になる', async () => {
+    stubMatchMedia(true);
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 24, 16, 5) });
+    leave();
+    vi.useRealTimers();
+    const { props } = setup();
+    expect(ask()).toHaveTextContent(
+      '確定していない編集が残っています（2026/12/24 16:05）。続きから編集しますか？',
+    );
+    expect(heading()).toBe('夜の森');
+    expect(columns()).toHaveAttribute('inert');
+    expect(button('確定')).toBeDisabled();
+    await userEvent.click(button('続きから編集'));
+    expect(ask()).toBeNull();
+    expect(heading()).toBe('星の森');
+    expect(columns()).not.toHaveAttribute('inert');
+    expect(screen.getByRole('dialog', { name: 'LP の編集' })).toHaveFocus();
+    await userEvent.click(button('確定'));
+    expect(vi.mocked(props.onConfirm).mock.calls[0]?.[0].lp.blocks[0]).toMatchObject({
+      text: '星の森',
+    });
+  });
+
+  it('続きから編集した後の「元に戻す」1 回で確定済みの設定に、「やり直す」で続きに戻る', async () => {
+    stubMatchMedia(true);
+    leave();
+    setup();
+    await userEvent.click(button('続きから編集'));
+    await userEvent.click(button('元に戻す'));
+    expect(heading()).toBe('夜の森');
+    expect(button('元に戻す')).toBeDisabled();
+    await userEvent.click(button('やり直す'));
+    expect(heading()).toBe('星の森');
+  });
+
+  it('「捨てる」で確定済みの設定から始まり、次は聞かない', async () => {
+    stubMatchMedia(true);
+    leave();
+    const { unmount, props } = setup();
+    await userEvent.click(button('捨てる'));
+    expect(ask()).toBeNull();
+    expect(heading()).toBe('夜の森');
+    expect(button('確定')).toBeDisabled();
+    expect(props.onClose).not.toHaveBeenCalled();
+    unmount();
+    setup();
+    expect(ask()).toBeNull();
+  });
+
+  it('選ばずに閉じると、捨てるかを聞かずに閉じ、次にまた聞く', async () => {
+    stubMatchMedia(true);
+    leave();
+    const { unmount, props } = setup();
+    await userEvent.click(button('閉じる'));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    unmount();
+    setup();
+    expect(ask()).not.toBeNull();
+  });
+
+  it('選ぶまでは、元に戻すキーも働かない', () => {
+    stubMatchMedia(true);
+    leave();
+    setup();
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(ask()).not.toBeNull();
+    expect(button('元に戻す')).toBeDisabled();
+  });
+
+  it('編集を捨てて閉じたら、次は聞かない', async () => {
+    stubMatchMedia(true);
+    const { unmount } = setup();
+    post({ type: 'text', index: 0, text: '星の森' });
+    await userEvent.click(button('閉じる'));
+    await userEvent.click(button('捨てる'));
+    unmount();
+    setup();
+    expect(ask()).toBeNull();
+  });
+
+  it('元に戻して変更が無くなったら、次は聞かない', async () => {
+    stubMatchMedia(true);
+    const { unmount } = setup();
+    post({ type: 'text', index: 0, text: '星の森' });
+    expect(window.localStorage).toHaveLength(1);
+    await userEvent.click(button('元に戻す'));
+    unmount();
+    setup();
+    expect(ask()).toBeNull();
+    expect(window.localStorage).toHaveLength(0);
+  });
+
+  it('離れている間に版が進んでいたら、聞かずに消す', () => {
+    stubMatchMedia(true);
+    leave();
+    setup({ version: 4 });
+    expect(ask()).toBeNull();
+    expect(window.localStorage.getItem(editDraftKey({ projectId: 'p1', target: 'lp' }))).toBeNull();
+  });
+
+  it('LP を直しただけなら、3D の編集画面では聞かず、LP の分も残る', () => {
+    stubMatchMedia(true);
+    leave();
+    const { unmount } = setup({ target: 'scene' });
+    expect(ask()).toBeNull();
+    unmount();
+    setup();
+    expect(ask()).not.toBeNull();
+  });
+
+  it('幅の狭い画面では聞かず、残した内容もそのままにする', () => {
+    stubMatchMedia(true);
+    leave();
+    stubMatchMedia(false);
+    const { unmount } = setup();
+    expect(ask()).toBeNull();
+    expect(screen.getByText(NARROW_MESSAGE)).toBeInTheDocument();
+    unmount();
+    stubMatchMedia(true);
+    setup();
+    expect(ask()).not.toBeNull();
   });
 });
