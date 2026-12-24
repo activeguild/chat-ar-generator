@@ -1,4 +1,5 @@
 import type { VersionSummary } from '../../lib/projects/types';
+import { Button } from '../Button/Button';
 import styles from './VersionHistory.module.scss';
 
 type Props = {
@@ -57,15 +58,15 @@ export function VersionHistory({
             {version === current ? (
               <span className={styles.current}>いまの内容</span>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="compact"
                 className={styles.restore}
                 aria-label={`バージョン ${version} に戻す`}
                 disabled={disabled}
                 onClick={() => onRestore(version)}
               >
                 戻す
-              </button>
+              </Button>
             )}
           </li>
         ))}
