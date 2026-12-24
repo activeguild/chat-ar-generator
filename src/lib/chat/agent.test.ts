@@ -1300,6 +1300,16 @@ describe('runTurn', () => {
       expect((await runTurn(failed, input, d)).pendingQuestion?.id).toBe('toolu_3');
     });
 
+    it('質問の前置きの文だけで終わったら、仕上がったことにせず再送できるようにする', async () => {
+      const { deps: d } = deps([
+        message([text('最後に確認です'), ask('toolu_2')], 'tool_use'),
+        message([]),
+      ]);
+      const result = await runTurn(asked, finish, d);
+      expect(result.needsRetry).toBe(true);
+      expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    });
+
     it('質問ばかりを続けたら上限で打ち切り、再送できるようにする', async () => {
       const asks = Array.from({ length: 10 }, (_, i) =>
         message([ask(`toolu_${i + 10}`)], 'tool_use'),

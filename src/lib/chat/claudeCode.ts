@@ -244,7 +244,11 @@ export async function runClaudeCodeTurn(
     TOOLS[0]?.description as string,
     QuestionInput.shape,
     async (args) => {
-      if (record.finishing) return error(NO_MORE_QUESTIONS);
+      if (record.finishing) {
+        // 断った質問の前置きの文だけでは、仕上がったことにしない（その後に文か書き出しがあれば成功）
+        wrote = false;
+        return error(NO_MORE_QUESTIONS);
+      }
       if (asked) return error(ONE_QUESTION);
       if (mustReadFirst(configBefore, record.config)) return error(READ_FIRST);
       const question = parseQuestion(randomUUID(), args);

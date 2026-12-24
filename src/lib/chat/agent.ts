@@ -475,6 +475,8 @@ export async function runTurn(
           results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content });
         if (record.finishing) {
           refuse(NO_MORE_QUESTIONS);
+          // 断った質問の前置きの文だけでは、仕上がったことにしない（その後に文か書き出しがあれば成功）
+          wrote = false;
           continue;
         }
         if (questionId === null && mustReadFirst(configBefore, record.config)) {
