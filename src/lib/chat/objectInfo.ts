@@ -51,8 +51,8 @@ function sameObject(
 
 /**
  * 持ち主の決まらない前の物（before の index 番目）の説明を、わざとやめたか書き直したか。同じ場所の物に null か新しい説明が
- * 書かれているときに限る（知らせると、やめた説明を Claude が書き戻す）。同じ設定の物が説明を省いて残っていれば、
- * 並べ替えて書き忘れたのかもしれないので、わざととはみなさない
+ * 書かれているときに限る（知らせると、やめた説明を Claude が書き戻す）。持ち主の決まらない物が説明を省いていれば、
+ * その物へ動かして書き忘れたのかもしれないので、わざととはみなさない
  */
 function isRewritten(
   before: ObjectSpec[],
@@ -63,8 +63,7 @@ function isRewritten(
   const info = after[index]?.info;
   if (before.length !== after.length || owners[index] || info === undefined) return false;
   if (info && before.some((o) => stableJson(o.info) === stableJson(info))) return false;
-  const settings = settingsOf(before[index] as ObjectSpec);
-  return !after.some((o) => o.info === undefined && settingsOf(o) === settings);
+  return !after.some((o, i) => o.info === undefined && !owners[i]);
 }
 
 /**

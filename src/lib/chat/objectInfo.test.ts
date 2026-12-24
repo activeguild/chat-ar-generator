@@ -124,6 +124,11 @@ describe('keepObjectInfo（ar360-tap-info.md の R9）', () => {
     const named = [make('月', { info: MOON }), make('星')];
     const moved = keepObjectInfo(named, [make('星', { info: STAR }), make('太陽')]);
     expect(moved.notice).toBe(LOST('月のランプ'));
+    // 名前を変えて場所も動かした物が、説明を省いている
+    for (const info of [null, { heading: '入口', text: '' }]) {
+      const renamed = keepObjectInfo(named, [make('入口', { info }), make('月の灯り')]);
+      expect(renamed.notice).toBe(LOST('月のランプ'));
+    }
     // 数が変わると、同じ場所が同じ物とは限らない
     const fewer = keepObjectInfo(named, [make('太陽', { info: null })]);
     expect(fewer.notice).toBe(LOST('月のランプ'));
