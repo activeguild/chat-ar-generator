@@ -10,7 +10,7 @@
 import { createAmbient } from './ambient.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
-import { keepStartInView } from './lp-start-button.js';
+import { keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
@@ -167,7 +167,7 @@ export function startImageTracking(THREE, config) {
     // ここで受け取らないとボタンが押せないまま何も出ない。押したら（プレビューはすぐに）理由を出す
     console.error(err);
     const refuse = () => {
-      $('start').style.display = 'none';
+      leaveLp();
       const snd = $('snd');
       if (snd) snd.style.display = 'none';
       showError('unsupported');
@@ -1397,7 +1397,7 @@ void main() {
   // ---------- プレビュー（机に置いた画像） ----------
   async function startPreview() {
     document.body.classList.add('desk');
-    $('start').style.display = 'none';
+    leaveLp();
     resize();
     try {
       await loadTarget();
@@ -1610,7 +1610,7 @@ void main() {
     btn.disabled = true;
     unlockMedia();
     letScreenSleep = keepScreenAwake();
-    $('start').style.display = 'none';
+    leaveLp();
     resize();
     if (targetData === null) {
       showError('load');

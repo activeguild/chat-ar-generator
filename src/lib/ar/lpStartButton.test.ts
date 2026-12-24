@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keepStartInView } from '../../../runtime/lp-start-button.js';
+import { keepStartInView, leaveLp } from '../../../runtime/lp-start-button.js';
 
 const MARGIN = 6;
 let resized: () => void;
@@ -96,5 +96,37 @@ describe('keepStartInView（開始ボタンを画面の中に残す）', () => {
     const slot = document.querySelector('.intro > .lp-start-slot') as HTMLElement;
     expect(slot.nextElementSibling?.id).toBe('go');
     expect(slot.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('leaveLp（開始画面から体験に移る。ar-keyboard.md の R4）', () => {
+  const snd = () => document.getElementById('snd') as HTMLElement;
+
+  beforeEach(() => {
+    document.body.innerHTML =
+      '<div class="hud" inert><button id="snd">音</button></div><div class="hud" inert></div><div id="start"><button id="go">始める</button></div>';
+    // jsdom は inert の属性をプロパティに映さない
+    for (const hud of document.querySelectorAll<HTMLElement>('.hud')) hud.inert = true;
+  });
+
+  it('開始画面を隠し、体験中の部品を選べるようにする', () => {
+    leaveLp();
+    expect(start().style.display).toBe('none');
+    for (const hud of document.querySelectorAll<HTMLElement>('.hud')) expect(hud.inert).toBe(false);
+  });
+
+  it('開始ボタンにフォーカスがあったら、ページの先頭に戻す。何も選ばず、body に属性を残さない', () => {
+    const focus = vi.spyOn(document.body, 'focus');
+    document.getElementById('go')?.focus();
+    leaveLp();
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+    expect(document.activeElement).toBe(document.body);
+    expect(document.body.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('ほかの所にフォーカスがあったら動かさない', () => {
+    snd().focus();
+    leaveLp();
+    expect(document.activeElement).toBe(snd());
   });
 });

@@ -28,3 +28,18 @@ export function keepStartInView() {
   }
   update();
 }
+
+/**
+ * 開始画面から体験に移る（docs/specs/ar-keyboard.md）。開始画面の間、裏の体験中の部品はページの HTML で inert にしてある
+ */
+export function leaveLp() {
+  const start = document.getElementById('start');
+  const hadFocus = start.contains(document.activeElement);
+  start.style.display = 'none';
+  for (const hud of document.querySelectorAll('.hud')) hud.inert = false;
+  if (!hadFocus) return;
+  // 開始画面は体験中の部品より後ろにあり、そのままだと次の Tab がページの外へ出る。body にフォーカスして先頭に戻す
+  document.body.tabIndex = -1;
+  document.body.focus({ preventScroll: true });
+  document.body.removeAttribute('tabindex');
+}

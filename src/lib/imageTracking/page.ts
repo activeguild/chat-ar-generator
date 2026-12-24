@@ -90,9 +90,9 @@ ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : importMap}</head>
 <canvas id="xr"></canvas>
 <canvas id="gl"></canvas>
 
-<div class="hud hud-top">
+<div class="hud hud-top" inert>
 ${at('top')}</div>
-<div class="hud hud-bottom">
+<div class="hud hud-bottom" inert>
   <div class="note" id="note" role="status"></div>
 ${at('bottom')}</div>
 

@@ -399,9 +399,9 @@ ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="gl"></canvas>
 
-<div class="hud hud-top">
+<div class="hud hud-top" inert>
 ${indent(uiParts(config, 'top'))}</div>
-<div class="hud hud-bottom">
+<div class="hud hud-bottom" inert>
 ${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
 
 <div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
