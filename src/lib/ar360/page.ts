@@ -149,10 +149,10 @@ function doneView(config: Ar360Config): string {
     completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
   // 貼り付けた前後の空白が残ると、コピーした先で違うコードとして断られる
   const codeText = completion.code?.trim();
-  // 読み上げでは、何をコピーするボタンかが分かるようにする
+  // 読み上げでは、何をコピーするボタンかが分かるようにする。ブラウザの自動翻訳で、違うコードに変えさせない
   const code = codeText
     ? `
-  <div class="done-code"><strong id="doneCode">${escapeHtml(codeText)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー">コピー</button><p id="doneCopied" role="status"></p></div>`
+  <div class="done-code"><strong id="doneCode" translate="no">${escapeHtml(codeText)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー">コピー</button><p id="doneCopied" role="status"></p></div>`
     : '';
   const photo = showsPhoto(config.ui.photo)
     ? '\n  <button id="donePhoto" type="button">記念写真を撮る</button>'

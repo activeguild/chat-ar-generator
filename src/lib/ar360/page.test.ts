@@ -764,6 +764,7 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       'done-code',
     ]);
     expect(doc.getElementById('doneCode')?.textContent).toBe('<b>AKI</b>');
+    expect(doc.getElementById('doneCode')?.getAttribute('translate')).toBe('no');
     const copy = doc.getElementById('doneCopy');
     expect(copy?.textContent).toBe('コピー');
     expect(copy?.getAttribute('type')).toBe('button');
