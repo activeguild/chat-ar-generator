@@ -633,6 +633,9 @@ describe('PrintPoster', () => {
     expect(
       screen.getByText(/投稿する前に、スマホで読み取れることを確かめてください/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/出す前に、スマホで読み取れることを確かめてください/),
+    ).toBeInTheDocument();
   });
 
   it.each([
