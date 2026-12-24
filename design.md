@@ -253,7 +253,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `PublishPanel` | 横の欄の「公開する」の中身。いちばん上に PageTexts、次に塗りの「ZIP でダウンロード」と注意の文、その下に PrintQr・EmbedCode・ShareCard |
 | `PageTexts` | 「公開する」の欄のいちばん上の「公開の前に、文を確かめる」（PublishFold）。`compact` の「全部の文をコピー」と、まとまりごとの文の一覧。仮の文かもしれない文は `$color-error-text` の枠と「仮の文かもしれません」、見出しの横に数（PublishFold の `badge`）（`docs/specs/publish-text-check.md`） |
 | `PrintQr` | 「公開する」の欄の「印刷用の QR コードを作る」（PublishFold）。URL の入力・QR コード・PNG と SVG の保存（`compact`） |
-| `PrintPoster` | PrintQr で QR コードを作った後、同じ欄の下に出す「ポスター・カード・卓上 POP・SNS の画像」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、絵を入れるチェック、塗りの「ポスターを作る」「配るカードを作る」「卓上 POP を作る」「SNS の画像を作る」（同格）、作った物ごとに見本（幅 240px）と PNG の保存（`docs/specs/print-poster.md`・`docs/specs/print-poster-picture.md`・`docs/specs/print-cards.md`・`docs/specs/print-pop.md`・`docs/specs/sns-post-image.md`） |
+| `PrintPoster` | PrintQr で QR コードを作った後、同じ欄の下に出す「ポスター・カード・卓上 POP・SNS の画像」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、絵を入れるチェック、塗りの「ポスターを作る」「配るカードを作る」「卓上 POP を作る」「SNS の画像を作る」（同格）、作った物ごとに見本（幅 240px）と PNG の保存。SNS の画像は、投稿用（4:5）とストーリーズ用（9:16）が一緒に出る（`docs/specs/print-poster.md`・`docs/specs/print-poster-picture.md`・`docs/specs/print-cards.md`・`docs/specs/print-pop.md`・`docs/specs/sns-post-image.md`・`docs/specs/sns-story-image.md`） |
 | `EmbedCode` | 「公開する」の欄の、PrintQr の次の「サイトに埋め込むコードを作る」。PublishFold に URL の入力・高さの選択、作ったコード（読み取り専用・等幅）、`compact` の「コードをコピー」、使い方（`docs/specs/embed-code.md`） |
 | `ShareCard` | 「公開する」の欄の、EmbedCode の次の「リンクを送ったときのカードを付ける」。PublishFold に URL の入力、絵を入れるチェック、カードの見本（幅いっぱい、最大 360px）、`compact` の「カードを付けて ZIP でダウンロード」、使い方（`docs/specs/share-card.md`・`docs/specs/share-card-picture.md`） |
 | `PhonePanel` | 横の欄の「スマホで開く」の中身。中央に QR コード・URL・「URL をコピー」のアイコン（押すと 2 秒、チェックの印と「コピーしました」） |

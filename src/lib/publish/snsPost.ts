@@ -48,6 +48,25 @@ const POINT = 'QR コードで開き、上の絵にかざしてください';
 
 const shifted = (box: TextBox, by: number): TextBox => ({ ...box, centerY: box.centerY + by });
 
+/** 白い帯の高さ */
+export const SCAN_BAND_HEIGHT = POST.height - BAND_BOTTOM;
+
+/** top から下の白い帯に、QR コードと案内を黒で描く。帯の地は、呼ぶ側が白くしておく */
+export function drawScanBand(
+  g: CanvasRenderingContext2D,
+  post: Poster,
+  picture: LoadedPicture | null,
+  top: number,
+) {
+  const down = top - BAND_BOTTOM;
+  const textDown = down + (post.message === '' ? NO_MESSAGE_SHIFT : 0);
+  g.fillStyle = BLACK;
+  if (post.message !== '') drawText(g, post.message, shifted(MESSAGE, down), 700);
+  drawText(g, picture?.kind === 'target' ? POINT : SCAN, shifted(CAPTION, textDown), 700);
+  drawText(g, post.url, shifted(URL_TEXT, textDown), 400);
+  drawQr(g, post.url, { ...QR, centerY: QR.centerY + down });
+}
+
 /** SNS にそのまま投稿できる告知の画像の PNG（data URL）。絵を渡すと、絵の入った並びにする */
 export function createSnsPost(post: Poster, picture: LoadedPicture | null): string {
   return paintPng(POST.width, POST.height, (g) => {
@@ -62,11 +81,6 @@ export function createSnsPost(post: Poster, picture: LoadedPicture | null): stri
     if (picture?.kind === 'target') drawEdged(g, picture.image, TARGET_BOX);
     g.fillStyle = post.textColor;
     drawText(g, post.heading, picture === null ? HEADING_ONLY : BAND_HEADING, 700);
-    g.fillStyle = BLACK;
-    const shift = post.message === '' ? NO_MESSAGE_SHIFT : 0;
-    if (post.message !== '') drawText(g, post.message, MESSAGE, 700);
-    drawText(g, picture?.kind === 'target' ? POINT : SCAN, shifted(CAPTION, shift), 700);
-    drawText(g, post.url, shifted(URL_TEXT, shift), 400);
-    drawQr(g, post.url, QR);
+    drawScanBand(g, post, picture, BAND_BOTTOM);
   });
 }

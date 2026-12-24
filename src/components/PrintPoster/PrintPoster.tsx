@@ -9,21 +9,24 @@ import {
   type PosterStyle,
 } from '../../lib/publish/printPoster';
 import { createSnsPost, POST } from '../../lib/publish/snsPost';
+import { createSnsStory, STORY } from '../../lib/publish/snsStory';
 import { Button, ButtonLink } from '../Button/Button';
 import styles from './PrintPoster.module.scss';
 
 const DEFAULT_MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const NO_HEADING = '見出しを入れてください';
 
-type PaperKind = 'poster' | 'cards' | 'pop' | 'post';
-/** 絵を入れられるもの */
+type PaperKind = 'poster' | 'cards' | 'pop' | 'post' | 'story';
+/** 絵を入れられるもの。post はストーリーズの画像（story）も一緒に作る */
 type PictureKind = 'poster' | 'post';
+type Drawn = Partial<Record<PaperKind, string>>;
 
 const PAPER_NAMES: Record<PaperKind, string> = {
   poster: 'ポスター',
   cards: '配るカード',
   pop: '卓上 POP ',
   post: 'SNS の画像',
+  story: 'ストーリーズの画像',
 };
 
 const PICTURE_FAILED: Record<PictureKind, string> = {
@@ -46,12 +49,16 @@ const CARDS_NOTE =
 const POP_NOTE =
   '用紙サイズを A4 にして厚めの紙に印刷し、点線で折って三角に立て、「のりしろ」で留めてください。置く前にスマホで読み取れることを確かめてください';
 const POST_URL_TIP = '投稿の文やプロフィールにも URL を入れておくと、スマホで見た人も開けます';
-const POST_NOTE = `縦長（4:5）の画像です。投稿する前に、スマホで読み取れることを確かめてください。${POST_URL_TIP}`;
-const TARGET_POST_NOTE = `縦長（4:5）の画像です。投稿する前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。${POST_URL_TIP}`;
+const POST_NOTE = `投稿用の縦長（4:5）の画像です。投稿する前に、スマホで読み取れることを確かめてください。${POST_URL_TIP}`;
+const TARGET_POST_NOTE = `投稿用の縦長（4:5）の画像です。投稿する前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。${POST_URL_TIP}`;
+const STORY_URL_TIP = 'ストーリーズでは、リンクスタンプに URL を入れると、スマホで見た人も開けます';
+const STORY_NOTE = `ストーリーズや縦型の画面に出す縦長（9:16）の画像です。出す前に、スマホで読み取れることを確かめてください。${STORY_URL_TIP}`;
+const TARGET_STORY_NOTE = `ストーリーズや縦型の画面に出す縦長（9:16）の画像です。出す前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。${STORY_URL_TIP}`;
 
 const PREVIEW_WIDTH = 240;
 const A4_PREVIEW_HEIGHT = 340;
 const POST_PREVIEW_HEIGHT = (PREVIEW_WIDTH * POST.height) / POST.width;
+const STORY_PREVIEW_HEIGHT = Math.round((PREVIEW_WIDTH * STORY.height) / STORY.width);
 
 type Props = {
   projectId: string;
@@ -129,14 +136,24 @@ export function PrintPoster({ projectId, url, style }: Props) {
       alt: 'SNS の画像の見本',
       note: picture?.kind === 'target' ? TARGET_POST_NOTE : POST_NOTE,
     },
+    {
+      kind: 'story',
+      png: current(pngs.story, inputs),
+      height: STORY_PREVIEW_HEIGHT,
+      alt: 'ストーリーズの画像の見本',
+      note: picture?.kind === 'target' ? TARGET_STORY_NOTE : STORY_NOTE,
+    },
   ] as const;
 
   const fail = (value: string) => setFailure({ inputs, value });
 
-  const create = (kind: PaperKind, paperInputs: string, draw: () => string) => {
+  const create = (kind: PaperKind, paperInputs: string, draw: () => Drawn) => {
     try {
-      const value = draw();
-      setPngs((all) => ({ ...all, [kind]: { inputs: paperInputs, value } }));
+      const made = Object.entries(draw()).map(([paper, value]) => [
+        paper,
+        { inputs: paperInputs, value },
+      ]);
+      setPngs((all) => ({ ...all, ...Object.fromEntries(made) }));
     } catch (cause) {
       console.error(cause);
       fail(`${PAPER_NAMES[kind]}を作れませんでした。もう一度お試しください`);
@@ -146,7 +163,7 @@ export function PrintPoster({ projectId, url, style }: Props) {
   /** 絵の入るものを作る */
   const makePictured = async (
     kind: PictureKind,
-    draw: (paper: Poster, loaded: LoadedPicture | null) => string,
+    draw: (paper: Poster, loaded: LoadedPicture | null) => Drawn,
   ) => {
     setFailure(undefined);
     if (poster.heading === '') {
@@ -174,7 +191,7 @@ export function PrintPoster({ projectId, url, style }: Props) {
   const makePlain = (kind: 'cards' | 'pop', draw: (paper: Poster) => string) => {
     setFailure(undefined);
     if (poster.heading === '') fail(NO_HEADING);
-    else create(kind, plainInputs, () => draw(poster));
+    else create(kind, plainInputs, () => ({ [kind]: draw(poster) }));
   };
 
   return (
@@ -185,7 +202,7 @@ export function PrintPoster({ projectId, url, style }: Props) {
         noValidate
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          void makePictured('poster', createPoster);
+          void makePictured('poster', (paper, loaded) => ({ poster: createPoster(paper, loaded) }));
         }}
       >
         <label className={styles.label} htmlFor={headingId}>
@@ -230,7 +247,12 @@ export function PrintPoster({ projectId, url, style }: Props) {
           <Button onClick={() => makePlain('pop', createPop)}>卓上 POP を作る</Button>
           <Button
             disabled={loading !== null}
-            onClick={() => void makePictured('post', createSnsPost)}
+            onClick={() =>
+              void makePictured('post', (paper, loaded) => ({
+                post: createSnsPost(paper, loaded),
+                story: createSnsStory(paper, loaded),
+              }))
+            }
           >
             {loading === 'post' ? 'SNS の画像を作っています…' : 'SNS の画像を作る'}
           </Button>
