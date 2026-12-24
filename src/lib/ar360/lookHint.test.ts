@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLookHint } from '../../../runtime/look-hint.js';
 
 const DEG = Math.PI / 180;
@@ -75,6 +75,25 @@ describe('createLookHint（始めた直後の、見回せることの案内。ar
     expect(shown()).toBe(true);
   });
 
+  it.each([
+    [59, false],
+    [61, true],
+  ])('見上げる角度が %i 度のまま 50 度回ると、出ているか: %s（R2）', (up, expected) => {
+    hint.show();
+    hint.update(0.02, facing(0, up));
+    hint.update(0.02, facing(50, up));
+    expect(shown()).toBe(expected);
+  });
+
+  it('足元を向いたまま 60 度回って前を向いたら、見回したことになる（R2）', () => {
+    hint.show();
+    hint.update(0.02, facing(0));
+    hint.update(0.02, facing(60, -80));
+    expect(shown()).toBe(true);
+    hint.update(0.02, facing(60));
+    expect(shown()).toBe(false);
+  });
+
   it('見回さなくても 12 秒で消える（R2）', () => {
     hint.show();
     hint.update(11.9, facing(0));
@@ -108,6 +127,7 @@ describe('createLookHint（始めた直後の、見回せることの案内。ar
   it('案内を出す所の無いページ（前に書き出した index.html）でも、止まらない（R7）', () => {
     const none = createLookHint(null, ['スマホをぐるっと動かして、']);
     none.show();
+    window.dispatchEvent(new Event('resize'));
     none.update(20, facing(0));
     none.end();
     expect(document.body.textContent).toBe('');
@@ -115,43 +135,90 @@ describe('createLookHint（始めた直後の、見回せることの案内。ar
 });
 
 describe('案内を出す段（R1・R4）', () => {
-  /** 高さ 400（中央は 200）の画面で、案内が下の段なら上端 top、上の段なら下端 bottom に来ることにする */
-  const place = (top: number, bottom: number) => {
+  let resize: () => void;
+  const watched: Element[] = [];
+  let watching: boolean;
+  beforeEach(() => {
+    watched.length = 0;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe(row: Element) {
+          watching = true;
+          watched.push(row);
+        }
+        disconnect() {
+          watching = false;
+        }
+      },
+    );
     window.innerHeight = 400;
-    slot.getBoundingClientRect = () => ({ top, bottom }) as DOMRect;
+    hint = createLookHint(slot, ['文']);
+  });
+  /** 高さ 400（中央は 200）の画面で、高さ 40 の案内を除いた段が、上は above まで・下は below から始まる */
+  const rows = (above: number, below: number) => {
+    const rect = (top: number, bottom: number) =>
+      ({ top, bottom, height: bottom - top }) as DOMRect;
+    const inTop = () => slot.parentElement?.className === 'hud-top';
+    const extra = (here: boolean) => (here ? 48 : 0);
+    const row = (name: string) => document.querySelector(name) as HTMLElement;
+    row('.hud-top').getBoundingClientRect = () => rect(0, above + extra(inTop()));
+    row('.hud-bottom').getBoundingClientRect = () => rect(below - extra(!inTop()), 400);
+    slot.getBoundingClientRect = () =>
+      inTop() ? rect(above + 8, above + 48) : rect(below - 48, below - 8);
   };
   const row = () => slot.parentElement?.className;
 
   it('中央から 32px 離れていれば、下の段の先頭', () => {
-    place(232, 100);
+    rows(20, 280);
     hint.show();
     expect(row()).toBe('hud-bottom');
     expect(slot.previousSibling).toBeNull();
   });
 
   it('中央にかかり、上の段のほうが離れるなら、上の段の終わり', () => {
-    place(231, 168);
+    rows(120, 279);
     hint.show();
     expect(row()).toBe('hud-top');
     expect(slot.nextSibling).toBeNull();
   });
 
   it('上の段のほうが中央に深くかかるなら、下の段のまま', () => {
-    place(222, 179);
+    rows(131, 270);
     hint.show();
+    expect(row()).toBe('hud-bottom');
+  });
+
+  it('後から段の中の文が増えたら選び直し、減ったら戻る。替わらなければ動かさない', () => {
+    rows(20, 300);
+    hint.show();
+    expect(watched.map((el) => el.className)).toEqual(['hud-top', 'hud-bottom']);
+    const moved = vi.spyOn(slot.parentElement as HTMLElement, 'prepend');
+    resize();
+    expect(moved).not.toHaveBeenCalled();
+    rows(20, 260);
+    resize();
+    expect(row()).toBe('hud-top');
+    resize();
+    expect(row()).toBe('hud-top');
+    rows(20, 300);
+    resize();
     expect(row()).toBe('hud-bottom');
     expect(slot.previousSibling).toBeNull();
   });
 
   it('スマホの向きを変えたら選び直し、消えた後は動かさない', () => {
-    place(231, 100);
+    rows(20, 260);
     hint.show();
-    expect(row()).toBe('hud-top');
-    place(300, 100);
+    rows(20, 300);
     window.dispatchEvent(new Event('resize'));
     expect(row()).toBe('hud-bottom');
     hint.end();
-    place(231, 100);
+    expect(watching).toBe(false);
+    rows(20, 260);
     window.dispatchEvent(new Event('resize'));
     expect(row()).toBe('hud-bottom');
   });

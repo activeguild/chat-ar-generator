@@ -7,6 +7,8 @@ const LEVEL = 0.5;
 
 /** 画面の中央の、照準と正面の物のために空けておく高さの半分（px） */
 const CENTER = 32;
+/** 段の中の部品の間（ar360.css の .hud の gap） */
+const GAP = 8;
 
 const ICON =
   '<svg viewBox="0 0 56 44" width="48" height="38" aria-hidden="true"><path d="M8 16l-5 6 5 6M48 16l5 6-5 6"/><g><rect x="19" y="6" width="18" height="32" rx="4"/><path d="M26 33h4"/></g></svg>';
@@ -30,19 +32,29 @@ export function createLookHint(slot, phrases) {
     state = 'ended';
     if (slot) slot.textContent = '';
     window.removeEventListener('resize', place);
+    resized?.disconnect();
   }
 
-  // 背の低い画面で下の段が高いと中央にかかるので、上の段のほうが中央から離れるなら、その終わりへ移す
+  // 背の低い画面で下の段が高いと中央にかかるので、上の段のほうが中央から離れるなら、その終わりへ移す。
+  // 動かすたびに絵の動きと読み上げがやり直しになるので、動かさずに両方の位置を求め、替わるときだけ動かす
   function place() {
     const middle = window.innerHeight / 2;
     const above = document.querySelector('.hud-top');
     const below = document.querySelector('.hud-bottom');
-    below.prepend(slot);
-    const covered = middle + CENTER - slot.getBoundingClientRect().top;
-    if (covered <= 0) return;
-    above.append(slot);
-    if (slot.getBoundingClientRect().bottom - (middle - CENTER) > covered) below.prepend(slot);
+    const at = slot.getBoundingClientRect();
+    const needs = at.height + GAP;
+    const top = slot.parentElement === below ? at.top : below.getBoundingClientRect().top - needs;
+    const bottom =
+      slot.parentElement === above ? at.bottom : above.getBoundingClientRect().bottom + needs;
+    const overBelow = middle + CENTER - top;
+    const overAbove = bottom - (middle - CENTER);
+    const row = overBelow <= 0 || overAbove > overBelow ? below : above;
+    if (row === slot.parentElement) return;
+    if (row === below) below.prepend(slot);
+    else above.append(slot);
   }
+  // 段の中の案内の文などは、後から出たり伸びたりする
+  const resized = window.ResizeObserver ? new ResizeObserver(place) : null;
 
   return {
     show() {
@@ -58,6 +70,7 @@ export function createLookHint(slot, phrases) {
       );
       place();
       window.addEventListener('resize', place);
+      for (const row of document.querySelectorAll('.hud-top, .hud-bottom')) resized?.observe(row);
     },
     end,
     update(dt, { x, z }) {
