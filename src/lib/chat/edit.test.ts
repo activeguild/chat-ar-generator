@@ -90,6 +90,12 @@ describe('changedKeys', () => {
     expect(changedKeys(none, before)).toEqual([]);
     expect(changedKeys(before, message)).toEqual(['features.completion']);
     expect(changedKeys(message, none)).toEqual(['features.completion']);
+    const withCode = (code: string) => ({
+      title: 'a',
+      features: { findGame: true, completion: { ...message.features.completion, code } },
+    });
+    expect(changedKeys(message, withCode(''))).toEqual([]);
+    expect(changedKeys(message, withCode('AKI'))).toEqual(['features.completion']);
   });
 
   it('周囲の演出を なし に戻しただけなら、変わったものとしない（決定 122）', () => {

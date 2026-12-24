@@ -924,6 +924,14 @@ describe('SceneInspector', () => {
     expect(code()).not.toHaveAccessibleDescription();
     fireEvent.change(code(), { target: { value: 'A'.repeat(21) } });
     expect(code()).toHaveAccessibleDescription('20 文字以下にしてください');
+    await userEvent.clear(code());
+    expect(latest.features.completion).toEqual({
+      type: 'message',
+      heading: 'クリア',
+      text: '景品あり',
+      code: '',
+    });
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
   });
 
   it('クリアのメッセージがあるまま見つけるゲームを OFF にしても消さず、欄と理由を出す（決定 171）', async () => {

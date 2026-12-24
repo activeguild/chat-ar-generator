@@ -139,18 +139,18 @@ function photoView(ui: Ui): string {
 }
 
 // 目に見えない文字（ゼロ幅の空白・向きの指定・制御文字など）。字の形を選ぶ文字（異体字）は見た目が変わるので含めない
-const INVISIBLE =
-  /(?!\p{Variation_Selector})[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+const INVISIBLE = /(?!\p{Variation_Selector})[\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
-// 英数字・記号・日本語だけの文字。ほかの文字（絵文字・ペルシア語など）では、見えない文字がつづりや絵の一部になる
-const PLAIN =
-  /^[\p{ASCII}\p{Variation_Selector}\p{scx=Hira}\p{scx=Kana}\p{scx=Han}\uFF00-\uFFEF]*$/u;
+// 見えない文字のうち、絵文字・旗（U+200D とタグ文字）や、ペルシア語などのつづり（U+200C・U+200D）の一部になるもの
+const JOINER = /^(?:\u200C|\u200D|[\u{E0020}-\u{E007F}])$/u;
+const USES_JOINER =
+  /(?!\p{ASCII})\p{Emoji}|(?![\p{scx=Latin}\p{scx=Hira}\p{scx=Kana}\p{scx=Han}])\p{L}/u;
 
 // 貼り付けたコードに付いてくる、前後の空白と目に見えない文字を除く。
 // 残ると、画面では気づけないまま、コピーした先で違うコードとして断られる
 function plainCode(code: string): string {
-  const visible = code.replace(INVISIBLE, '');
-  return (PLAIN.test(visible) ? visible : code).trim();
+  const joins = USES_JOINER.test(code.replace(INVISIBLE, ''));
+  return code.replace(INVISIBLE, (char) => (joins && JOINER.test(char) ? char : '')).trim();
 }
 
 // 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示

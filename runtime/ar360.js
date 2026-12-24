@@ -1632,10 +1632,10 @@ export function startAr360(THREE, config) {
     const fits = innerHeight - top - bottom >= needed;
     doneCard.style.paddingTop = `${fits ? top : 16}px`;
     doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
-    // 縦に並ぶ画面で、下に残すボタンの上に読む所が十分あるときだけ残す。印が付くとボタンの行の高さが変わるので、外して測る
+    // 縦に並ぶ画面で、下に残すボタンの上に読む所が十分あるときだけ残す。印が付くとボタンの行の高さが変わるので、付けて測る
     const box = doneBody.parentElement;
     const buttons = doneActions.querySelector('.row');
-    box.classList.remove('keep-buttons');
+    box.classList.add('keep-buttons');
     const keeps = box.clientHeight - buttons.offsetHeight >= DONE_MIN_HEIGHT;
     box.classList.toggle('keep-buttons', keeps);
     // 「コピーしました」やキーで選んだ部品を、残したボタンの裏ではなく上（薄くなる 14px も避けた所）まで動かす
