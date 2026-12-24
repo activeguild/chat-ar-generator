@@ -34,8 +34,10 @@
   }
 }
 
-.create {
-  align-self: flex-start;
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
   margin-top: rem($spacing-md);
 }
 
@@ -53,7 +55,7 @@
   margin-top: rem($spacing-md);
 }
 
-.poster {
+.paper {
   flex-shrink: 0;
   max-width: 100%;
   height: auto;
