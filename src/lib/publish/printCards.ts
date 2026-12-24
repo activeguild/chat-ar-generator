@@ -11,7 +11,7 @@ const TOP = (A4.height - CARD.height * ROWS) / 2;
 const MARK = { color: '#999999', arm: 24, line: 2 };
 
 // ここから下の場所は、カードの左上から測る
-const PANEL = { x: 47, y: 47, width: 561, height: 556 };
+const PANEL = { x: 48, y: 48, width: 560, height: 554 };
 const COLUMN = { centerX: PANEL.x + PANEL.width / 2, width: 490 };
 const HEADING: TextBox = { ...COLUMN, centerY: 233, height: 310, max: 90, min: 45 };
 const HEADING_ONLY: TextBox = {
@@ -19,9 +19,9 @@ const HEADING_ONLY: TextBox = {
   centerY: PANEL.y + PANEL.height / 2,
   height: 490,
 };
-const MESSAGE: TextBox = { ...COLUMN, centerY: 495, height: 160, max: 40, min: 30 };
-const QR = { centerX: 828, centerY: 247, size: 400 };
-const CAPTION: TextBox = { centerX: 828, centerY: 532, width: 400, height: 110, max: 40, min: 30 };
+const MESSAGE: TextBox = { ...COLUMN, width: 510, centerY: 495, height: 160, max: 35, min: 30 };
+const QR = { centerX: 827, centerY: 248, size: 400 };
+const CAPTION: TextBox = { centerX: 827, centerY: 530, width: 400, height: 108, max: 40, min: 30 };
 
 function drawCard(g: CanvasRenderingContext2D, card: Poster, left: number, top: number) {
   const place = <T extends { centerX: number; centerY: number }>(box: T): T => ({

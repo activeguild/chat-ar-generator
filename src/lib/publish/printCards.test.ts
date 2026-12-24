@@ -16,8 +16,8 @@ const CAPTION = 'スマホのカメラで読み取ってください';
 /** 名刺サイズ（91×55 mm）・300 dpi。紙の真ん中に横 2 枚・縦 5 枚 */
 const CARD = { width: 1075, height: 650 };
 const ORIGIN = { x: 165, y: 129 };
-/** 4 mm */
-const SAFE = 47;
+/** 4 mm（47.24 px）を下回らない px */
+const SAFE = 48;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -115,6 +115,8 @@ describe('createCards', () => {
         drawn[((y - y0) / scale) * size + (x - x0) / scale] = 1;
       }
       expect([...drawn]).toEqual([...data]);
+      // 約 34 mm（400 px）に、余白を含めて収まるいちばん大きなマス
+      expect(scale).toBe(Math.floor(400 / (size + 8)));
       const quiet = scale * 4;
       const [px = 0, , pw = 0] = panel?.box ?? [];
       expect(x0 - quiet).toBeGreaterThanOrEqual(px + pw);
@@ -127,41 +129,58 @@ describe('createCards', () => {
     },
   );
 
-  it('上限の長さでも、文字は全部残り、面からはみ出さず重ならない', () => {
-    const { texts, rects } = stubCanvas();
-    createCards({ ...card, heading: '宝'.repeat(40), message: '案'.repeat(60) });
-    const [x = 0, y = 0, width = 0, height = 0] = firstCard(rects())[0]?.box ?? [];
-    const own = texts()
-      .filter((t) => t.x < ORIGIN.x + CARD.width && t.y < ORIGIN.y + CARD.height)
-      .map((t) => {
-        const size = fontSize(t.font);
-        const half = square(t.text, size) / 2;
-        return {
-          ...t,
-          left: t.x - half,
-          right: t.x + half,
-          top: t.y - size / 2,
-          bottom: t.y + size / 2,
-        };
-      });
-    const panel = own.filter((t) => t.fill === '#fffbe6');
-    expect(panel.map((t) => t.text).join('')).toBe('宝'.repeat(40) + '案'.repeat(60));
-    for (const t of panel) {
-      expect(t.left).toBeGreaterThan(x);
-      expect(t.right).toBeLessThan(x + width);
-      expect(t.top).toBeGreaterThan(y);
-      expect(t.bottom).toBeLessThan(y + height);
-    }
-    panel.slice(1).forEach((t, i) => {
-      expect(t.top).toBeGreaterThanOrEqual(panel[i]?.bottom ?? 0);
-    });
-    const caption = own.filter((t) => t.fill === '#000000');
-    for (const t of caption) {
-      expect(t.left).toBeGreaterThan(x + width);
-      expect(t.right).toBeLessThanOrEqual(ORIGIN.x + CARD.width - SAFE);
-      expect(t.bottom).toBeLessThanOrEqual(ORIGIN.y + CARD.height - SAFE);
+  it('10 枚とも同じ QR コードを、カードの同じ場所に描く', () => {
+    const { rects } = stubCanvas();
+    createCards(card);
+    const cells = rects().filter((r) => r.fill === '#000000');
+    const count = cells.length / 10;
+    const first = cells.slice(0, count).map((c) => c.box);
+    for (let i = 0; i < 10; i += 1) {
+      const dx = (i % 2) * CARD.width;
+      const dy = Math.floor(i / 2) * CARD.height;
+      const own = cells.slice(i * count, (i + 1) * count);
+      expect(own.map(({ box: [x = 0, y = 0, w, h] }) => [x - dx, y - dy, w, h])).toEqual(first);
     }
   });
+
+  it.each(['案'.repeat(60), ''])(
+    '上限の長さでも、文字は全部残り、面からはみ出さず重ならない',
+    (message) => {
+      const { texts, rects } = stubCanvas();
+      createCards({ ...card, heading: '宝'.repeat(40), message });
+      const [x = 0, y = 0, width = 0, height = 0] = firstCard(rects())[0]?.box ?? [];
+      const own = texts()
+        .filter((t) => t.x < ORIGIN.x + CARD.width && t.y < ORIGIN.y + CARD.height)
+        .map((t) => {
+          const size = fontSize(t.font);
+          const half = square(t.text, size) / 2;
+          return {
+            ...t,
+            left: t.x - half,
+            right: t.x + half,
+            top: t.y - size / 2,
+            bottom: t.y + size / 2,
+          };
+        });
+      const panel = own.filter((t) => t.fill === '#fffbe6');
+      expect(panel.map((t) => t.text).join('')).toBe('宝'.repeat(40) + message);
+      for (const t of panel) {
+        expect(t.left).toBeGreaterThan(x);
+        expect(t.right).toBeLessThan(x + width);
+        expect(t.top).toBeGreaterThan(y);
+        expect(t.bottom).toBeLessThan(y + height);
+      }
+      panel.slice(1).forEach((t, i) => {
+        expect(t.top).toBeGreaterThanOrEqual(panel[i]?.bottom ?? 0);
+      });
+      const caption = own.filter((t) => t.fill === '#000000');
+      for (const t of caption) {
+        expect(t.left).toBeGreaterThan(x + width);
+        expect(t.right).toBeLessThanOrEqual(ORIGIN.x + CARD.width - SAFE);
+        expect(t.bottom).toBeLessThanOrEqual(ORIGIN.y + CARD.height - SAFE);
+      }
+    },
+  );
 
   it('絵を作れないときは失敗を伝える', () => {
     const { toDataURL } = stubCanvas();

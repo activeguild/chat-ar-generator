@@ -73,6 +73,7 @@ describe('PrintPoster', () => {
     expect(createPoster).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ heading: '秋祭り', message: '' }),
     );
+    expect(createCards).not.toHaveBeenCalled();
     expect(screen.getByRole('img')).toBeInTheDocument();
     await user.type(message(), 'あ');
     expect(screen.queryByRole('img')).toBeNull();
@@ -175,6 +176,18 @@ describe('PrintPoster', () => {
     await cards();
     expect(createCards).toHaveBeenCalledOnce();
     expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
+  });
+
+  it('URL・色が変わるとカードも消え、カードを先に作ってもポスターと両方出せる', async () => {
+    const { create, createCards: cards, update } = setup();
+    await cards();
+    await create();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    update('https://example.com/new/');
+    expect(screen.queryByRole('img')).toBeNull();
+    await cards();
+    update('https://example.com/new/', { ...style, color: '#000000' });
+    expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('カードを作れなかったら理由を出し、先に作ったポスターは残す', async () => {
