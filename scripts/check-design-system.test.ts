@@ -41,6 +41,8 @@ describe('check-design-system', () => {
       'gap: rem(10px);',
       'row-gap: 10px;',
       'font-size: #{rem(13px)};',
+      'font-size: max(rem($font-size-sm), 13px);',
+      'font-weight: 600 !important;',
       'padding: calc(6px + #{rem($spacing-md)});',
       'border-radius: rem($radius-tile) 6px 0 0;',
     ])('%s を検出する', (declaration) => {
@@ -64,6 +66,9 @@ describe('check-design-system', () => {
       'border-radius: 0;',
       'border-radius: rem($radius-tile) rem($radius-tile) 0 0;',
       'border-radius: #{rem($radius-card)};',
+      'border-radius: max(rem($radius-card), rem($radius-tile));',
+      'font-size: rem($font-size-sm) !important;',
+      'font-size: rem(v.$font-size-sm);',
       'padding: calc(100% - #{rem($spacing-md)});',
       'border-radius: 50%;',
       'border-radius: inherit;',

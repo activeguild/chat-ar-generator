@@ -34,14 +34,13 @@ export type Violation = { file: string; line: number; reason: string };
 
 type SizeRule = { property: RegExp; allowed: (value: string) => boolean; use: string };
 
-/** 値が、names のどれかで始まる変数と keywords だけでできているか（rem() と calc() は挟んでよい） */
+// 関数の名前（rem( など）・!important・変数の名前空間（v.$x の v.）は、値の良し悪しに関わらない
+const NEUTRAL = /[\w-]+(?=\()|!important|\w+\.(?=\$)/g;
+
+/** 値が、names のどれかで始まる変数と keywords だけでできているか */
 const onlyTokens = (value: string, names: string[], keywords: string[]) =>
-  [...value.matchAll(/\$?[\w.%-]*[\w%]/g)].every(
-    ([word]) =>
-      keywords.includes(word) ||
-      word === 'rem' ||
-      word === 'calc' ||
-      names.some((name) => word.startsWith(name)),
+  [...value.replace(NEUTRAL, '').matchAll(/\$?[\w.%-]*[\w%]/g)].every(
+    ([word]) => keywords.includes(word) || names.some((name) => word.startsWith(name)),
   );
 
 const tokenRule = (property: RegExp, names: string[], keywords: string[]): SizeRule => ({
