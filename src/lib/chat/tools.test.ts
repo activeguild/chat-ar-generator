@@ -215,6 +215,21 @@ describe('TOOLS', () => {
     expect(SYSTEM_PROMPT).toContain('景色の一覧を並べて選ばせず');
   });
 
+  it('LP の雰囲気を選び直すときは、look- を付けた値の選択肢で候補を出させる（look-choice-samples.md の R5）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '- look-japanese（和）: {"background":{"type":"solid","color":"#F7F2E7"},"textColor":"#2A2A2A","buttonColor":"#B3312D","buttonTextColor":"#FFFFFF","font":"mincho","buttonRadius":"square"}',
+    );
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('LP の小さな見本'));
+    expect(line).toContain('360 度・画像トラッキングのどちらでも');
+    expect(line).toContain('2〜4 個、いまの LP と 6 つの項目が全部同じセットを除いて');
+    expect(line).toContain('questions は使わず、multiple は false・allowText は true');
+    expect(line).toContain(
+      '背景が画像かぼかしなら、選ぶとセットの色の背景に替わることを質問の文で伝える',
+    );
+    expect(line).toContain('セットに無い色を望んでいるときは、次の配色の選択肢を使う');
+    expect(line).toContain('見た目を選ぶ質問以外では、value を look- で始めない');
+  });
+
   it('色を選び直すときは、見本の色を付けた選択肢で候補を出させる（color-choice-samples.md の R5）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('色の見本が付き'));
     expect(line).toContain('配色を 2〜4 個');
@@ -1144,7 +1159,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- か preset- で始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1578,6 +1593,18 @@ describe('parseQuestion', () => {
     expect(ask('shape-star でよいですか', '星')).toBeNull();
     // 形の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', 'shape-star', 'any')).toMatchObject({ text: 'どれですか' });
+  });
+
+  it('見た目の見本が付く質問は、文や選択肢にセットの値か色コードがあれば受け付けない（look-choice-samples.md の R2）', () => {
+    const ask = (text: string, label: string, value = 'look-japanese') =>
+      parseQuestion('q', { text, options: [{ label, value }], multiple: false, allowText: true });
+    expect(ask('どの見た目にしますか', '和：落ち着いた')).toMatchObject({
+      options: [{ label: '和：落ち着いた' }],
+    });
+    expect(ask('どの見た目にしますか', '和（look-japanese）')).toBeNull();
+    expect(ask('look-japanese でよいですか', '和')).toBeNull();
+    expect(ask('どの見た目にしますか', '和（#B3312D）')).toBeNull();
+    expect(ask('どれですか', 'look-japanese #B3312D', 'any')).toMatchObject({ text: 'どれですか' });
   });
 
   it('型の見本が付く質問は、文や選択肢にプリセットの値の前置きがあれば受け付けない（preset-choice-samples.md の R2）', () => {

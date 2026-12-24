@@ -3,13 +3,43 @@ import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { parseArConfig } from '../ar/config';
 import { HEX_COLOR, parseAr360Config } from './config';
-import { applyLpTheme, LP_THEMES, type LpTheme, themeColors, usesLpTheme } from './lpThemes';
+import {
+  applyLpTheme,
+  LP_THEMES,
+  type LpTheme,
+  lookGuide,
+  sampleTheme,
+  themeBackground,
+  themeColors,
+  usesLpTheme,
+} from './lpThemes';
 import { contrast, LP_TEXT_OPACITY, lpGrounds } from './readability';
 
 const theme = (name: string) => LP_THEMES.find((t) => t.name === name) as LpTheme;
 
 /** 注意書き（runtime/ar360.css の .lp-note）の不透明度 */
 const NOTE_OPACITY = 0.7;
+
+describe('見本の選択肢（look-choice-samples.md）', () => {
+  it('value は look- にセットの id をつなげたものだけを、そのセットとみなす', () => {
+    expect(new Set(LP_THEMES.map((t) => t.id)).size).toBe(LP_THEMES.length);
+    for (const t of LP_THEMES) expect(sampleTheme(`look-${t.id}`)).toBe(t);
+    for (const value of ['sea', 'look-', 'look-space', 'look-seaside', '海']) {
+      expect(sampleTheme(value)).toBeUndefined();
+    }
+  });
+
+  it('Claude に渡す一覧は、セットごとに 1 行', () => {
+    const lines = lookGuide().split('\n');
+    expect(lines).toHaveLength(LP_THEMES.length);
+    expect(lines[0]).toMatch(/^- look-simple（シンプル）: \{"background":\{"type":"solid"/);
+  });
+
+  it('背景は、1 色なら塗り、2 色なら上から下へのグラデーション', () => {
+    expect(themeBackground(theme('和'))).toBe('#F7F2E7');
+    expect(themeBackground(theme('海'))).toBe('linear-gradient(#E3F7FB, #9BE3E8)');
+  });
+});
 
 describe('LP_THEMES', () => {
   it('10 種類を決まった順に持つ', () => {

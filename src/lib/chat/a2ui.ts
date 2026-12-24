@@ -1,5 +1,7 @@
 import { presetSampleImage, samplePreset } from '../ar/presetSamples';
 import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
+import type { Lp } from '../ar360/config';
+import { sampleTheme, themeBackground } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
 import type { Question, QuestionOption, QuestionPart, UploadPurpose } from '../projects/types';
 
@@ -21,9 +23,26 @@ function sampleImage(value: string): string | undefined {
   return shape === undefined ? undefined : shapeSampleImage(shape);
 }
 
-/** 見本を付ける選択肢（値が型・景色・形を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・color-choice-samples.md の R1） */
+/** LP の見た目のセットの見本。background は CSS の値 */
+export type LookSample = Pick<
+  Lp,
+  'textColor' | 'buttonColor' | 'buttonTextColor' | 'font' | 'buttonRadius'
+> & { background: string };
+
+/** 選択肢の値が指す見た目のセットの見本。無ければ undefined */
+function sampleLook(value: string): LookSample | undefined {
+  const theme = sampleTheme(value);
+  return theme && { ...theme.look, background: themeBackground(theme) };
+}
+
+/** 見本を付ける選択肢（値が型・景色・形・見た目のセットを指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
-  options.some((o) => sampleImage(o.value) !== undefined || o.colors !== undefined);
+  options.some(
+    (o) =>
+      sampleImage(o.value) !== undefined ||
+      sampleTheme(o.value) !== undefined ||
+      o.colors !== undefined,
+  );
 
 /** 画像のカードの選択肢。答えると formatAnswer がこのラベルを回答にする */
 export const SKIP_IMAGE = { label: '画像を使わない', value: 'skip' } as const;
@@ -72,14 +91,15 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形の選択肢に見本の画像を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
     component: 'SampleChoices',
     options: options.map((o) => {
       const image = sampleImage(o.value);
-      return image === undefined ? o : { ...o, image };
+      const look = sampleLook(o.value);
+      return { ...o, ...(image && { image }), ...(look && { look }) };
     }),
     multiple,
     value: { '@path': '/choices' },
@@ -230,12 +250,16 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
   return (
-    presetNote(choices) + sceneNote(choices) + shapeNote(choices) + colorNote(options, choices)
+    presetNote(choices) +
+    sceneNote(choices) +
+    shapeNote(choices) +
+    lookNote(choices) +
+    colorNote(options, choices)
   );
 }
 
@@ -264,6 +288,12 @@ function shapeNote(choices: string[]): string {
   const shapes = choices.map(sampleShape).filter((shape) => shape !== undefined);
   if (shapes.length === 0) return '';
   return `\n（選んだ見本の形の shape: ${shapes.join('、')}。ユーザーはこの形の見本の絵を見て選んだので、選択肢の文よりこの shape を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色は例なので、この絵からは色を決めない。shape の値はユーザーに見せない）`;
+}
+
+function lookNote(choices: string[]): string {
+  const looks = choices.flatMap((value) => sampleTheme(value)?.look ?? []);
+  if (looks.length === 0) return '';
+  return `\n（選んだ見本の LP の見た目: ${looks.map((look) => JSON.stringify(look)).join('、')}。ユーザーはこの見た目の見本を見て選んだので、選択肢の文よりこの値を優先し、lp のこの 6 つの項目をこのとおりに書き出す。部品・揃え・縦の位置は変えない。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の中の文字は例。値と色コードはユーザーに見せない）`;
 }
 
 /** まとめた質問への回答を「見出し: 答え」の行にする。空欄は「お任せ」、全部空欄なら断る */

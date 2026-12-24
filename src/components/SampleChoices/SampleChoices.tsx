@@ -4,11 +4,12 @@ import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { CommonSchemas } from '@a2ui/web_core/v1_0';
 import { useState } from 'react';
 import { z } from 'zod';
-import { SAMPLE_CHOICES_CATALOG_ID } from '../../lib/chat/a2ui';
+import { LpSchema } from '../../lib/ar360/config';
+import { type LookSample, SAMPLE_CHOICES_CATALOG_ID } from '../../lib/chat/a2ui';
 import styles from './SampleChoices.module.scss';
 
 type Props = {
-  options: { label: string; value: string; image?: string; colors?: string[] }[];
+  options: { label: string; value: string; image?: string; colors?: string[]; look?: LookSample }[];
   multiple: boolean;
   /** A2UI のデータがまだ無い間は undefined */
   value: string[] | undefined;
@@ -33,8 +34,27 @@ function Colors({ colors }: { colors: string[] }) {
   );
 }
 
+/** 開始画面（LP）の小さな見本。文字は例 */
+function Look({ look }: { look: LookSample }) {
+  return (
+    <span
+      className={`${styles.look} ${styles[look.font]}`}
+      style={{ background: look.background, color: look.textColor }}
+      aria-hidden="true"
+    >
+      <span className={styles.lookTitle}>タイトル</span>
+      <span
+        className={`${styles.lookButton} ${styles[look.buttonRadius]}`}
+        style={{ background: look.buttonColor, color: look.buttonTextColor }}
+      >
+        はじめる
+      </span>
+    </span>
+  );
+}
+
 /**
- * 型・景色・形の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）の見本を見て選ぶ選択肢。
+ * 型・景色・形の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本を見て選ぶ選択肢。
  * 選び方は A2UI のチップと同じ
  */
 export function SampleChoices({ options, multiple, value = [], setValue }: Props) {
@@ -54,6 +74,7 @@ export function SampleChoices({ options, multiple, value = [], setValue }: Props
             onClick={() => choose(option.value)}
           >
             {option.image !== undefined && <Sample src={option.image} />}
+            {option.look !== undefined && <Look look={option.look} />}
             {option.colors !== undefined && <Colors colors={option.colors} />}
             <span>{option.label}</span>
           </button>
@@ -72,6 +93,16 @@ const SampleChoicesApi = {
         value: z.string(),
         image: z.string().optional(),
         colors: z.array(z.string()).optional(),
+        look: z
+          .object({
+            background: z.string(),
+            textColor: z.string(),
+            buttonColor: z.string(),
+            buttonTextColor: z.string(),
+            font: LpSchema.shape.font,
+            buttonRadius: LpSchema.shape.buttonRadius,
+          })
+          .optional(),
       }),
     ),
     multiple: z.boolean(),

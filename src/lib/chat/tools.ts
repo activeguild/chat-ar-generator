@@ -16,6 +16,7 @@ import {
   PRESET_IDS,
   TAP_BURSTS,
 } from '../ar360/config';
+import { sampleTheme } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
 import {
   APPEAR_DESCRIPTION,
@@ -268,7 +269,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問の文と label には色コードを書かない。value が shape- か preset- で始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -729,15 +730,22 @@ export const QuestionInput = z.object({
 const answerable = ({ options, allowText }: Pick<QuestionPart, 'options' | 'allowText'>) =>
   (options.length > 0 || allowText) && new Set(options.map((o) => o.value)).size === options.length;
 
+const COLOR_CODE = /#[0-9A-Fa-f]{6}/;
+
 /** 見本の色が付いた質問の文に色コードがあるか。答えの吹き出しにも出るので、指示だけに頼らずに断る（docs/specs/color-choice-samples.md の R2） */
 const showsColorCode = (text: string, options: QuestionOption[]) =>
   options.some((o) => o.colors !== undefined) &&
-  [text, ...options.map((o) => o.label)].some((t) => /#[0-9A-Fa-f]{6}/.test(t));
+  [text, ...options.map((o) => o.label)].some((t) => COLOR_CODE.test(t));
 
 /** 形の見本が付く質問の文に、形の値があるか。色コードと同じ理由で断る（docs/specs/shape-choice-samples.md の R2） */
 const showsShapeValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleShape(o.value) !== undefined) &&
   [text, ...options.map((o) => o.label)].some((t) => t.includes('shape-'));
+
+/** 見た目の見本が付く質問の文に、セットの値の前置きか色コードがあるか。同じ理由で断る（docs/specs/look-choice-samples.md の R2） */
+const showsLookValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleTheme(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('look-') || COLOR_CODE.test(t));
 
 /** 型の見本が付く質問の文に、プリセットの値の前置きがあるか。同じ理由で断る（docs/specs/preset-choice-samples.md の R2） */
 const showsPresetValue = (text: string, options: QuestionOption[]) =>
@@ -774,7 +782,11 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     return { id, text, options, multiple: false, allowText: false, image, purpose };
   }
   if (!answerable({ options, allowText })) return null;
-  if ([showsColorCode, showsShapeValue, showsPresetValue].some((shows) => shows(text, options))) {
+  if (
+    [showsColorCode, showsShapeValue, showsLookValue, showsPresetValue].some((shows) =>
+      shows(text, options),
+    )
+  ) {
     return null;
   }
   return { id, text, options, multiple, allowText, image: false };
