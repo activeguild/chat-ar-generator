@@ -121,7 +121,7 @@ describe('ImagePicker', () => {
     expect(screen.getByRole('button', { name: 'アップロード中…' })).toBeDisabled();
     finish({ file: 'image-3.png', width: 2, height: 1, bytes: 33 });
     await screen.findByRole('button', { name: '新しくアップロード' });
-    expect(onChange).toHaveBeenCalledWith('image-3.png');
+    expect(onChange).toHaveBeenCalledWith('image-3.png', undefined);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

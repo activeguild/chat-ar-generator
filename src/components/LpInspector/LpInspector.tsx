@@ -44,7 +44,8 @@ type Props = {
   errors: string[];
   /** 選んでいる部品。null なら全体の見た目を出す */
   selected: number | null;
-  onChange: (config: ArConfig) => void;
+  /** separate なら、続けて直しても「元に戻す」の別の 1 回分にする */
+  onChange: (config: ArConfig, separate?: boolean) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   onCutOut: CutOut;
 };
@@ -94,7 +95,8 @@ export function LpInspector({
   const wantImageBackground = wantImageFor === config.lp.background;
   const errorsAt = (path: string) => errorsFor(errors, path);
   const { lp } = config;
-  const setLp = (patch: Partial<Lp>) => onChange({ ...config, lp: { ...lp, ...patch } });
+  const setLp = (patch: Partial<Lp>, separate?: boolean) =>
+    onChange({ ...config, lp: { ...lp, ...patch } }, separate);
   const current = selected === null ? undefined : lp.blocks[selected];
 
   if (current !== undefined && selected !== null) {
@@ -104,8 +106,8 @@ export function LpInspector({
           block={current}
           errors={(key) => errorsAt(`lp.blocks.${selected}.${key}`)}
           uploads={uploads}
-          onChange={(block) =>
-            setLp({ blocks: lp.blocks.map((b, i) => (i === selected ? block : b)) })
+          onChange={(block, separate) =>
+            setLp({ blocks: lp.blocks.map((b, i) => (i === selected ? block : b)) }, separate)
           }
           onUpload={onUpload}
           onCutOut={onCutOut}
@@ -344,7 +346,7 @@ function BlockFields({
   block: LpBlock;
   errors: (key: string) => string[];
   uploads: UploadedImage[];
-  onChange: (block: LpBlock) => void;
+  onChange: (block: LpBlock, separate?: boolean) => void;
   onUpload: Props['onUpload'];
   onCutOut: CutOut;
 }) {
@@ -432,7 +434,7 @@ function BlockFields({
             value={block.file}
             onUpload={onUpload}
             onCutOut={onCutOut}
-            onChange={(file) => onChange({ ...block, file })}
+            onChange={(file, separate) => onChange({ ...block, file }, separate)}
           />
           <SelectField
             label="幅"
@@ -467,7 +469,7 @@ function BlockFields({
             value={block.file}
             onUpload={onUpload}
             onCutOut={onCutOut}
-            onChange={(file) => onChange({ ...block, file })}
+            onChange={(file, separate) => onChange({ ...block, file }, separate)}
           />
           <TextField
             label="代わりの文（60 文字まで）"

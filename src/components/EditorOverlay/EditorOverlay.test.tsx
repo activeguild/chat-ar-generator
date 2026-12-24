@@ -1931,6 +1931,52 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(screen.getByRole('button', { name: '背景を透明にする' })).toBeInTheDocument();
     });
 
+    it.each([
+      ['LP のロゴ', 'lp', config, /^ロゴ/, () => shown().lp.blocks[0].file],
+      [
+        '画像トラッキングの画像',
+        'scene',
+        {
+          ...itConfig,
+          parts: [
+            {
+              type: 'image',
+              file: 'image-2.png',
+              ...{ x: 0, y: 0, z: 0, size: 0.5, tilt: 90, appear: 'fade' as const },
+            } as ImageTrackingPart,
+          ],
+        },
+        '1. 画像',
+        () => (screen.getByLabelText('画像') as HTMLSelectElement).value,
+      ],
+    ] as const)(
+      'R8: %s: 画像を選んですぐ透明にしても、「元に戻す」は 1 つ前の画像に戻る',
+      async (_, target, config, name, current) => {
+        stubMatchMedia(true);
+        vi.spyOn(performance, 'now').mockReturnValue(1000);
+        vi.mocked(cutOutImage).mockResolvedValue(made);
+        const other = { file: 'image-4.png', width: 9, height: 9, bytes: 1 };
+        setup({
+          target,
+          config,
+          uploads: [...editUploads, added, other],
+          onUpload: vi.fn(async () => added),
+        });
+        await userEvent.click(screen.getByRole('button', { name }));
+        await userEvent.selectOptions(screen.getByLabelText('画像'), 'image-4.png');
+        await userEvent.click(screen.getByRole('button', { name: '背景を透明にする' }));
+        expect(current()).toBe('image-3.png');
+        await userEvent.click(screen.getByRole('button', { name: '元の画像に戻す' }));
+        expect(current()).toBe('image-4.png');
+        await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+        expect(current()).toBe('image-3.png');
+        await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+        expect(current()).toBe('image-4.png');
+        await userEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+        expect(current()).toBe('image-2.png');
+      },
+    );
+
     it('R6・R7: 作れなければ理由を出して待ちを終え、保存しない', async () => {
       stubMatchMedia(true);
       vi.spyOn(console, 'error').mockImplementation(() => {});

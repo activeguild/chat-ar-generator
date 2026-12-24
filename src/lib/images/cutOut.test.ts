@@ -157,6 +157,22 @@ describe('cutOut（image-cutout.md）', () => {
     expect(q.at(1, 2)).toEqual([255, 230, 90, 255]);
   });
 
+  it('R4: 色の付いた細いふちの内側に濃い絵があっても、ふちの縁はふちの色で透かす', () => {
+    // 白と黄色が半分ずつ混ざった縁・黄色のふち 1 画素・黒い絵
+    const rows = ['.......', '.mmmmm.', '.myyym.', '.my#ym.', '.myyym.', '.mmmmm.', '.......'];
+    const p = picture(rows, { m: [255, 238, 173, 255], y: [255, 220, 90, 255] });
+    expect(cut(p)).toBe('done');
+    for (const [x, y] of [
+      [1, 3],
+      [2, 1],
+    ] as const) {
+      expect(p.at(x, y).slice(0, 3)).toEqual([255, 220, 90]);
+      expect(Math.abs((p.at(x, y)[3] as number) - 127)).toBeLessThanOrEqual(2);
+    }
+    expect(p.at(2, 3)).toEqual([255, 220, 90, 255]);
+    expect(p.at(3, 3)).toEqual(BLACK);
+  });
+
   it('R4: 背景より明るい白いふちは、黒い絵のとなりでも残す（グレーの地）', () => {
     const p = picture(['______', '_...._', '_.##._', '_.##._', '_...._', '______'], {
       _: [217, 217, 217, 255],

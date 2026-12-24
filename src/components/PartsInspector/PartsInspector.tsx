@@ -44,7 +44,8 @@ type Props = {
   /** 編集中の設定の誤り（draftErrors） */
   errors: string[];
   selection: PartsSelection | null;
-  onChange: (config: ImageTrackingConfig) => void;
+  /** separate なら、続けて直しても「元に戻す」の別の 1 回分にする */
+  onChange: (config: ImageTrackingConfig, separate?: boolean) => void;
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
   onCutOut: CutOut;
@@ -213,7 +214,8 @@ type PartProps = Omit<Props, 'selection'> & { index: number; part: ImageTracking
 function PartFields(props: PartProps) {
   const { config, index, part, errors, onChange } = props;
   const path = `parts.${index}`;
-  const set = (patch: Record<string, unknown>) => onChange(setPart(config, index, patch));
+  const set = (patch: Record<string, unknown>, separate?: boolean) =>
+    onChange(setPart(config, index, patch), separate);
   const errorsAt = (key: string) => errorsFor(errors, `${path}.${key}`);
   const fitted = part.type === 'video' && part.fitImage;
   const narration = part.type === 'narration';
@@ -324,7 +326,7 @@ function PartFields(props: PartProps) {
 }
 
 type KindProps = PartProps & {
-  set: (patch: Record<string, unknown>) => void;
+  set: (patch: Record<string, unknown>, separate?: boolean) => void;
   errorsAt: (key: string) => string[];
 };
 
@@ -367,7 +369,7 @@ function KindFields({
           purpose="lp"
           uploads={uploads}
           value={part.file}
-          onChange={(file) => set({ file })}
+          onChange={(file, separate) => set({ file }, separate)}
           onUpload={onUpload}
           onCutOut={onCutOut}
         />
@@ -607,7 +609,7 @@ function CharacterFields({
             purpose="lp"
             uploads={uploads}
             value={part.file === '' ? null : part.file}
-            onChange={(file) => set({ file })}
+            onChange={(file, separate) => set({ file }, separate)}
             onUpload={onUpload}
             onCutOut={onCutOut}
           />

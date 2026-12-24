@@ -182,22 +182,23 @@ function softenEdges(
   for (let p = 0; p < depth.length; p++) {
     const own = depth[p] as number;
     if (own === 0 || own > EDGE) continue;
-    let inner = p;
+    const mixed = colorAt(data, p);
     let far = distance(data, p, back);
     // 細い輪郭に囲まれた、背景と同じ色の所（R3）。透かすと消えてしまう
     if (far <= NEAR) continue;
+    let change: (typeof changes)[number] | null = null;
+    // 細いふちの内側に別の色の絵があることもあるので、混ざった色とみなせる中でいちばん遠い色を選ぶ
     around(p, EDGE, width, height, (q) => {
       if ((depth[q] as number) < own) return;
       const d = distance(data, q, back);
-      if (d > far) {
-        far = d;
-        inner = q;
-      }
+      if (d <= far) return;
+      const color = colorAt(data, q);
+      const share = mixShare(mixed, color, back);
+      if (share === null) return;
+      far = d;
+      change = { p, color, alpha: alphaAt(data, p) * share };
     });
-    if (inner === p) continue;
-    const color = colorAt(data, inner);
-    const share = mixShare(colorAt(data, p), color, back);
-    if (share !== null) changes.push({ p, color, alpha: alphaAt(data, p) * share });
+    if (change !== null) changes.push(change);
   }
   for (const { p, color, alpha } of changes) data.set([...color, alpha], p * 4);
 }

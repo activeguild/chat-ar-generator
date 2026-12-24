@@ -18,7 +18,8 @@ type Props = {
   uploads: UploadedImage[];
   /** 選んでいる画像の名前。無ければ null */
   value: string | null;
-  onChange: (file: string) => void;
+  /** separate なら、すぐ前の変更とまとめず、「元に戻す」の 1 回分にする */
+  onChange: (file: string, separate?: boolean) => void;
   /** 新しい画像を送って保存する。失敗したら投げる（文言をそのまま出す） */
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   /** 背景を透明にした画像を作って保存する。渡さない欄にはボタンを出さない */
@@ -51,11 +52,11 @@ export function ImagePicker({
   const message = purpose === 'lp' ? IMAGE_MESSAGES.lpImage : IMAGE_MESSAGES.badImage;
   const choices = uploads.filter((u) => withinLimits(u, limits));
 
-  const save = async (make: () => Promise<UploadedImage>) => {
+  const save = async (make: () => Promise<UploadedImage>, separate?: boolean) => {
     setFailed(null);
     try {
       const image = await make();
-      onChange(image.file);
+      onChange(image.file, separate);
       return image;
     } catch (cause) {
       console.error(cause);
@@ -76,7 +77,7 @@ export function ImagePicker({
   };
 
   const cutOut = async (make: CutOut, source: string, all: boolean) => {
-    const image = await save(() => make(source, all));
+    const image = await save(() => make(source, all), true);
     if (image !== null) setCut({ file: image.file, source, all });
   };
 
@@ -133,7 +134,7 @@ export function ImagePicker({
         <div className={styles.row}>
           {cut?.file === value ? (
             <>
-              <Button variant="soft" onClick={() => onChange(cut.source)}>
+              <Button variant="soft" onClick={() => onChange(cut.source, true)}>
                 元の画像に戻す
               </Button>
               {!cut.all && (
