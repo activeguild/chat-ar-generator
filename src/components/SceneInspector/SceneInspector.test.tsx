@@ -809,6 +809,8 @@ describe('SceneInspector', () => {
 
     await userEvent.selectOptions(frame() as HTMLElement, '金の二重線');
     expect(latest.ui.photoFrame).toBe('gold');
+    await userEvent.selectOptions(frame() as HTMLElement, '桜のふち');
+    expect(latest.ui.photoFrame).toBe('sakura');
     expect(within(ui()).getByText(note)).toBeInTheDocument();
 
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');

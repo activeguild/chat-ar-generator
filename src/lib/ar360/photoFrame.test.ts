@@ -120,10 +120,12 @@ const SCATTERED = ['confetti', 'sakura', 'snow', 'hearts', 'stars'];
 
 describe('framePieces（ふちに散らす絵柄）', () => {
   // 正方形から 21:9 までの、縦長と横長。端数の出方で隅の並びが変わるので、細かく変える
-  const sizes = Array.from({ length: 79 }, (_, i) => 390 + i * 7).flatMap((long) => [
-    [390, long] as const,
-    [long, 390] as const,
-  ]);
+  const sizes: [number, number][] = Array.from({ length: 79 }, (_, i) => 390 + i * 7).flatMap(
+    (long) => [
+      [390, long],
+      [long, 390],
+    ],
+  );
   sizes.push([780, 1328], [1688, 780], [1280, 720], [1920, 1080], [2560, 1440]);
 
   /** 条件に合わない絵柄がある写真の大きさ。caption は文字の有無 */
