@@ -314,6 +314,15 @@ export function captionBand(width, height, measure) {
 }
 
 /**
+ * 指の動き（px。右・下が正）を、見回す角度（rad。右を向く・見上げるが正）にする。景色が指に付いてくるよう、
+ * 指と逆へ向きを変える。fov は上下の画角（度）で、拡大しているときに景色が指より速く流れないよう、回る量も小さくする
+ */
+export function dragTurn(dx, dy, fov) {
+  const k = 0.25 * DEG * (fov / BASE_FOV);
+  return { yaw: -dx * k, pitch: dy * k };
+}
+
+/**
  * 物（場所は体験する人が原点）を画面の中央（raise の角度だけ上）に映す向き（rad）。
  * いまの向き yaw から、左右の近い方へ回る
  */
@@ -1403,10 +1412,9 @@ export function startAr360(THREE, config) {
       dragItem(down.item, e.clientX, e.clientY);
       return;
     }
-    // 拡大しているときは、景色が指より速く流れないように回る量も小さくする（R29）
-    const k = 0.25 * DEG * (camera.fov / BASE_FOV);
-    yaw = down.yaw - (e.clientX - down.ax) * k;
-    pitch = clampPitch(down.pitch - (e.clientY - down.ay) * k);
+    const turned = dragTurn(e.clientX - down.ax, e.clientY - down.ay, camera.fov);
+    yaw = down.yaw + turned.yaw;
+    pitch = clampPitch(down.pitch + turned.pitch);
     track.push({ t: performance.now(), x: e.clientX, y: e.clientY });
     if (track.length > 16) track.shift();
   });
@@ -1525,11 +1533,11 @@ export function startAr360(THREE, config) {
     }
     const dt = (last.t - first.t) / 1000;
     if (dt <= 0) return;
-    // ドラッグと同じく、拡大に合わせた割合で指の速さ（px/秒）を回る速さ（rad/秒）にする
-    const k = 0.25 * DEG * (camera.fov / BASE_FOV);
+    // ドラッグと同じ割合で、指の速さ（px/秒）を回る速さ（rad/秒）にする
+    const speed = dragTurn((last.x - first.x) / dt, (last.y - first.y) / dt, camera.fov);
     const clampSpeed = (v) => Math.max(-FLING_MAX, Math.min(FLING_MAX, v));
-    fling.yaw = clampSpeed((-(last.x - first.x) / dt) * k);
-    fling.pitch = clampSpeed((-(last.y - first.y) / dt) * k);
+    fling.yaw = clampSpeed(speed.yaw);
+    fling.pitch = clampSpeed(speed.pitch);
   }
   function updateFling(dt) {
     if (fling.yaw === 0 && fling.pitch === 0) return;
