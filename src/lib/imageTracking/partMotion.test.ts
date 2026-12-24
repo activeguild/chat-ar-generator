@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoverOf, motionPose } from '../../../runtime/part-appear.js';
+import { layerOrder, motionPose } from '../../../runtime/part-appear.js';
 
 const RIGHT = Math.PI / 2;
 const REST = { scale: 1, roll: 0, y: 0, z: 0 };
@@ -141,37 +141,64 @@ describe('出た後の動き（part-motion.md の R2〜R4）', () => {
   );
 });
 
-describe('寝かせて重ねた板を浮かせる高さ（part-motion.md の R10）', () => {
+describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () => {
   const flat = { type: 'text', tilt: 0, z: 0 };
-  const hovers = (parts: object[]) => parts.map((part) => hoverOf(parts, part));
+  const layers = (parts: object[]) => parts.map((part) => layerOrder(parts, part));
 
-  it('動く板と、同じ高さでその後に並ぶ板を、並びの順に高く浮かせる', () => {
-    const [before, moving, after, last] = hovers([
+  it('動く板と同じ高さにほかの板があれば、その高さまでの板を、低いものから、同じ高さなら並びの順に塗る', () => {
+    const [higher, moving, after, low] = layers([
+      { ...flat, z: 0.2 },
+      { ...flat, z: 0.1, type: 'image', motion: 'pulse' },
+      { ...flat, z: 0.1 },
       { ...flat },
-      { ...flat, type: 'image', motion: 'pulse' },
-      { ...flat },
-      { ...flat, motion: 'float' },
     ]);
-    expect(before).toBe(0);
-    expect(moving).toBeGreaterThan(0);
-    expect(after).toBeGreaterThan(Number(moving));
-    expect(last).toBeGreaterThan(Number(after));
+    expect(low?.color).toBeLessThan(Number(moving?.color));
+    expect(moving?.color).toBeLessThan(Number(after?.color));
+    expect(higher).toBeNull();
   });
 
-  it('動く板が無い・違う高さ・立てた板・3D の形・画像にぴったり重ねた動画は浮かせない', () => {
-    expect(hovers([{ ...flat }, { ...flat, motion: 'still' }])).toEqual([0, 0]);
+  it('奥行きは、同じ高さの板をすべて塗った後、次の高さの板を塗る前に書く', () => {
+    const [moving, after, low, lower] = layers([
+      { ...flat, z: 0.1, motion: 'float' },
+      { ...flat, z: 0.1 },
+      { ...flat },
+      { ...flat },
+    ]);
+    expect(low?.depth).toBe(lower?.depth);
+    expect(lower?.depth).toBeGreaterThan(Number(lower?.color));
+    expect(lower?.depth).toBeLessThan(Number(moving?.color));
+    expect(moving?.depth).toBeGreaterThan(Number(after?.color));
+  });
+
+  it('部品が最大の 20 個でも、ランタン（-2）の後、形の光（-1）の前に収まる', () => {
+    const orders = layers(Array.from({ length: 20 }, () => ({ ...flat, motion: 'float' })));
+    expect(Math.min(...orders.map((order) => Number(order?.color)))).toBeGreaterThan(-2);
+    expect(Math.max(...orders.map((order) => Number(order?.depth)))).toBeLessThan(-1);
+  });
+
+  it('同じ高さに動く板が無い、または動く板が 1 枚だけなら塗り重ねない', () => {
+    expect(layers([{ ...flat }, { ...flat, motion: 'still' }])).toEqual([null, null]);
+    expect(
+      layers([
+        { ...flat, motion: 'float' },
+        { ...flat, z: 0.1 },
+      ]),
+    ).toEqual([null, null]);
+  });
+
+  it('立てた板・3D の形・ナレーション・画像にぴったり重ねた動画は塗り重ねない', () => {
     const others = [
-      { ...flat, z: 0.01 },
       { ...flat, tilt: 90, motion: 'float' },
       { ...flat, type: 'shape', motion: 'float' },
+      { type: 'narration' },
       { ...flat, type: 'video', fitImage: true },
     ];
-    expect(hovers([{ ...flat, motion: 'float' }, ...others]).slice(1)).toEqual([0, 0, 0, 0]);
-    expect(hovers([...others.slice(1), { ...flat }])).toEqual([0, 0, 0, 0]);
-  });
-
-  it('部品が最大の 20 個でも、押した所の判定で同じ面とみなす 0.001 より小さい', () => {
-    const parts = Array.from({ length: 20 }, () => ({ ...flat, motion: 'float' }));
-    expect(Math.max(...hovers(parts))).toBeLessThan(0.001);
+    expect(layers([...others, { ...flat }])).toEqual([null, null, null, null, null]);
+    expect(layers([...others, { ...flat }, { ...flat, motion: 'float' }]).slice(0, 4)).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });

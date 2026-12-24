@@ -12,7 +12,7 @@ import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, hoverOf, motionPose } from './part-appear.js';
+import { appearPose, appearSeconds, layerOrder, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -268,6 +268,38 @@ export function startImageTracking(THREE, config) {
     return new THREE.Mesh(new THREE.PlaneGeometry(1, aspect), material);
   }
 
+  /** 板の濃い所の奥行きだけを書く板。塗り重ねる板そのものに書かせると、重ねた板の透明な所が下の板に穴を開ける */
+  function seal(mesh, { depth }) {
+    const { material } = mesh;
+    const twin = new THREE.Mesh(
+      mesh.geometry,
+      new THREE.MeshBasicMaterial({
+        map: material.map ?? null,
+        side: material.side,
+        // 透ける物の列に入れて、色を塗った後に描く
+        transparent: true,
+        colorWrite: false,
+        alphaTest: 0.5,
+      }),
+    );
+    twin.renderOrder = depth;
+    // 押した所の判定は、元の板だけで見る
+    twin.raycast = () => {};
+    mesh.add(twin);
+    return { mesh, twin };
+  }
+
+  /** 画像の面に平行な間だけ塗り重ねる。落ちてくる・起き上がる間は面から離れるので、ほかの部品と同じに描く */
+  function layBoards({ layer, seals }, flat, opacity) {
+    for (const { mesh, twin } of seals) {
+      mesh.renderOrder = flat ? layer.color : 0;
+      mesh.material.depthWrite = !flat;
+      twin.material.map = mesh.material.map ?? null;
+      // 緑を抜く動画は、抜けた所が分からないので奥行きを書かない。薄く現れる間も、奥を隠さない
+      twin.visible = flat && Boolean(mesh.material.map) && opacity === 1;
+    }
+  }
+
   /**
    * 部品の置き場所を作る。holder（位置）→ entrance（登場の動き）→ tilt（起こす角度）→ body（大きさ）の順に入れる。
    * 部品は中心を置き場所に合わせ、起こした分だけ浮かせて、いちばん低い所が画像の面に着くようにする
@@ -297,23 +329,18 @@ export function startImageTracking(THREE, config) {
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
       meshes: [],
-      hover: hoverOf(config.parts, spec),
+      /** 寝かせて重ねた板を塗る順と、その奥行きだけを書く板（part-appear.js の layerOrder） */
+      layer: still || reduceMotion ? null : layerOrder(config.parts, spec),
+      seals: [],
       /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法（low は下の端の高さ） */
       put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
         object.traverse((o) => {
-          if (!o.isMesh) return;
-          place.meshes.push(o);
-          if (place.hover === 0) return;
-          // 重なる部品より先に描かれる向きでも、透明な所の奥行きで相手に穴を開けない
-          o.material.alphaTest = 0.01;
-          // hover は押した所の判定（SAME_PLANE）で同じ面とみなせる小ささなので、遠くから見ると奥行きの
-          // 細かさが足りない。描くときの奥行きだけを、さらに手前にずらす
-          o.material.polygonOffset = true;
-          o.material.polygonOffsetUnits = -4 * (config.parts.indexOf(spec) + 1);
+          if (o.isMesh) place.meshes.push(o);
         });
+        if (place.layer) place.seals = place.meshes.map((mesh) => seal(mesh, place.layer));
         place.height = height;
         place.solid = solid;
       },
@@ -1112,7 +1139,7 @@ void main() {
    * 重ねた部品の一方が動いて遠近が入れ替わるたびに、上の部品が消えたり、下の部品に穴が開いたりする。
    * 動いていないときの中心を、いまの姿から見た位置にして渡す
    */
-  function keepDrawOrder({ entrance, meshes, hover }) {
+  function keepDrawOrder({ entrance, meshes }) {
     entrance.updateWorldMatrix(true, true);
     toRest.copy(entrance.matrixWorld).invert();
     for (const mesh of meshes) {
@@ -1121,7 +1148,6 @@ void main() {
       const { center, radius } = geometry.boundingSphere;
       placed.multiplyMatrices(toRest, mesh.matrixWorld);
       restCenter.copy(center).applyMatrix4(placed);
-      restCenter.z += hover;
       restCenter.applyMatrix4(placed.premultiply(entrance.matrix).invert());
       mesh.boundingSphere ??= new THREE.Sphere();
       // 画面の外かどうかもこの球で決まるので、ずらした分だけ広げて、見えている部品が消えないようにする
@@ -1165,7 +1191,7 @@ void main() {
       holder.position.z = z * pose.raise;
       entrance.scale.setScalar(pose.scale);
       entrance.rotation.set(pose.lean, 0, pose.turn);
-      entrance.position.set(0, pose.y, pose.z + place.hover);
+      entrance.position.set(0, pose.y, pose.z);
       // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
       if (part.settled && motion && !reduceMotion && !still) {
         const angle = solid ? Math.PI / 2 : tilt.rotation.x;
@@ -1182,11 +1208,15 @@ void main() {
           motionAxis.set(0, -Math.sin(angle), Math.cos(angle)),
           moved.roll,
         );
-        entrance.position.set(0, moved.y, moved.z + place.hover);
+        entrance.position.set(0, moved.y, moved.z);
         keepDrawOrder(place);
-      } else {
+      } else if (motion) {
         // 見つけ直して登場し直す間に、前に動いていたときの中心を使わせない
         for (const mesh of place.meshes) mesh.boundingSphere = undefined;
+      }
+      if (place.layer) {
+        const flat = pose.lean === 0 && pose.z === 0 && (pose.raise === 1 || z === 0);
+        layBoards(place, flat, pose.opacity);
       }
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);

@@ -125,20 +125,27 @@ export function motionPose(motion, { since, clock, order }, { angle, size, sink 
   return pose;
 }
 
-const HOVER = 0.0002;
-const HOVER_STEP = 0.00002;
-const lies = ({ type, tilt, fitImage }) => type !== 'shape' && !fitImage && tilt === 0;
+/** 塗り重ねる板の renderOrder の始まり。周囲の演出のランタン（-2）の後、形の光（-1）やほかの部品（0）の前 */
+const LAYER_START = -1.9;
+const LAYER_STEP = 0.01;
+const lies = ({ type, tilt, fitImage }) =>
+  type !== 'shape' && type !== 'narration' && !fitImage && tilt === 0;
 const moves = ({ motion }) => MOTION_SECONDS[motion] !== undefined;
 
 /**
- * 画像に寝かせた板を浮かせる高さ（画像の幅に対する割合）。動く板と、同じ高さでそれより後に並ぶ板だけを、
- * 並びの順に浮かせる（同じ面のままだと、動くたびに重なりの上下が入れ替わってちらつく。動く板だけを浮かせると、
- * その上に重ねた動かない板が隠れる）
+ * 画像に寝かせた板を、下から順に塗り重ねるときの renderOrder。塗り重ねなくてよければ null。
+ * 同じ高さの板は奥行きが等しいので、中心の遠い順に描くと、動くたびに重なりの上下が入れ替わる。そこで、同じ高さに
+ * 動く板とほかの板があるときは、その高さまでの寝かせた板を、低いものから、同じ高さなら並びの順に塗る（color）。
+ * 奥行きは、同じ高さの板をすべて塗った後で書く（depth）
  */
-export function hoverOf(parts, spec) {
-  const index = parts.indexOf(spec);
-  const lifted = parts
-    .slice(0, index + 1)
-    .some((part) => lies(part) && moves(part) && part.z === spec.z);
-  return lies(spec) && lifted ? HOVER + index * HOVER_STEP : 0;
+export function layerOrder(parts, spec) {
+  const flat = parts.filter(lies).sort((a, b) => a.z - b.z);
+  const together = (a) => flat.filter((b) => b.z === a.z).length > 1;
+  if (!flat.includes(spec) || !flat.some((a) => a.z >= spec.z && moves(a) && together(a)))
+    return null;
+  const last = flat.findLastIndex((other) => other.z === spec.z);
+  return {
+    color: LAYER_START + flat.indexOf(spec) * LAYER_STEP,
+    depth: LAYER_START + (last + 0.5) * LAYER_STEP,
+  };
 }
