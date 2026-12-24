@@ -1468,7 +1468,8 @@ export function startAr360(THREE, config) {
   // ---------- 編集画面の「体験の視点」で、選んだ物のほうを向く（editor-look-at-selected.md） ----------
   const TURN_SECONDS = 0.4;
   let turn = null; // 回っている途中の { index, from, to, t }
-  const tellView = () => tellEditor({ type: 'view', yaw: yaw / DEG, pitch: pitch / DEG });
+  const tellView = (view = { yaw, pitch }) =>
+    tellEditor({ type: 'view', yaw: view.yaw / DEG, pitch: view.pitch / DEG });
   function faceItem(index, smooth) {
     const o = items[index];
     // 一覧で続けて押した 2 回目で、画面に入ったところで止めない
@@ -1487,6 +1488,8 @@ export function startAr360(THREE, config) {
     if (Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1 && at.z <= 1) return;
     if (smooth && !reduceMotion) {
       turn = { index, from: { yaw, pitch }, to, t: 0 };
+      // 回り終える前に直して組み直しても、行き先の向きから始まるようにする
+      tellView(to);
       return;
     }
     ({ yaw, pitch } = to);
