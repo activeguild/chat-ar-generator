@@ -334,4 +334,18 @@ describe('loadPicture', () => {
     HTMLImageElement.prototype.decode = vi.fn().mockRejectedValue(new Error('404'));
     await expect(loadPicture('/ar/p1/image-1.jpg')).rejects.toThrow('404');
   });
+
+  it('応答が止まったら、15 秒で読み込みをやめて失敗を伝える', async () => {
+    vi.useFakeTimers();
+    HTMLImageElement.prototype.decode = vi.fn().mockReturnValue(new Promise(() => {}));
+    const src = vi.spyOn(HTMLImageElement.prototype, 'src', 'set');
+    const result = vi.fn();
+    loadPicture('/ar/p1/image-1.jpg').catch(result);
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(result).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(result).toHaveBeenCalledExactlyOnceWith(new Error('絵の読み込みが時間切れです'));
+    expect(src).toHaveBeenLastCalledWith('');
+    vi.useRealTimers();
+  });
 });

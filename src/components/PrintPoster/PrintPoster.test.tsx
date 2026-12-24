@@ -238,6 +238,7 @@ describe('PrintPoster', () => {
 
   it('かざす画像を入れたときは、かざして確かめるように書く', async () => {
     const { user, create } = setup(URL, target);
+    expect(screen.getByRole('checkbox', { name: TARGET_CHECK })).toBeChecked();
     const note =
       '用紙サイズを A4 にして印刷し、貼る前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください';
     await create();
@@ -370,6 +371,7 @@ describe('PrintPoster', () => {
     );
     expect(log).toHaveBeenCalledWith(failure);
     expect(createPoster).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'ポスターを作る' })).toBeEnabled();
     await user.click(screen.getByRole('checkbox', { name: SCENE_CHECK }));
     expect(screen.queryByRole('alert')).toBeNull();
     await create();

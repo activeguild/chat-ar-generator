@@ -31,11 +31,24 @@ export function posterStyle(config: ArConfig): PosterStyle {
 
 export type LoadedPicture = { kind: PosterPicture['kind']; image: HTMLImageElement };
 
-/** 描ける状態まで画像を読む。読めなければ reject する */
+const PICTURE_TIMEOUT_MS = 15_000;
+
+/** 描ける状態まで画像を読む。読めない・時間がかかりすぎるときは reject する */
 export async function loadPicture(src: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = src;
-  await image.decode();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('絵の読み込みが時間切れです'));
+      image.src = '';
+    }, PICTURE_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([image.decode(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
   return image;
 }
 
