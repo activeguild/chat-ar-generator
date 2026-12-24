@@ -5,14 +5,15 @@ import { pngImage } from '../../../test/mediaFiles';
 import { makeTarget } from './target';
 
 const thread = vi.hoisted(() => ({
-  workerData: undefined as Uint8Array | undefined,
+  workerData: undefined as unknown,
   parentPort: { postMessage: vi.fn() },
 }));
 vi.mock('node:worker_threads', () => ({ ...thread, default: thread }));
 
 it('渡された画像から作ったデータを、呼び出し元のスレッドに送る', async () => {
   const image = pngImage(480, 640, true);
-  thread.workerData = new Uint8Array(image);
+  // Turbopack は workerData を展開し、自分の値を足したオブジェクトに作り替える
+  thread.workerData = { ...{ image: new Uint8Array(image) }, __turbopack_globals__: {} };
   await import('./targetWorker');
   expect(thread.parentPort.postMessage).toHaveBeenCalledExactlyOnceWith(makeTarget(image));
 });

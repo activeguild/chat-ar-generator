@@ -49,6 +49,15 @@ describe('makeTargetInWorker', { timeout: 40_000 }, () => {
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/・\d+ MB）$/));
   });
 
+  it('スレッドが終わり、使ったメモリを返してから結果を返す', async () => {
+    const done: string[] = [];
+    process.once('worker', (worker) => {
+      worker.once('exit', () => done.push('exit'));
+    });
+    await makeTargetInWorker(pngImage(480, 640, false)).then(() => done.push('result'));
+    expect(done).toEqual(['exit', 'result']);
+  });
+
   it('スレッドを動かせないときは、画像のせいにせず例外にする。次の画像は読める', async () => {
     const cwd = vi.spyOn(process, 'cwd').mockReturnValue('/nowhere');
     await expect(makeTargetInWorker(pngImage(480, 640, false))).rejects.toThrow('targetWorker.ts');

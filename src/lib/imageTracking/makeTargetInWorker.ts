@@ -14,10 +14,11 @@ type Limits = typeof TARGET_LIMITS;
 
 function run(data: Buffer, limits: Limits): Promise<MadeTarget | null> {
   return new Promise((resolve, reject) => {
-    // Next.js のバンドルには入らないので、動かしているフォルダから読む
+    // Turbopack はこの書き方を見つけて、スレッドの中身もバンドルする。Next.js の外（テスト）では、このファイルをじかに読む
     const file = join(process.cwd(), 'src', 'lib', 'imageTracking', 'targetWorker.ts');
     const worker = new Worker(file, {
-      workerData: data,
+      // Turbopack は workerData を 1 段だけ展開して作り替える。画像をじかに渡すと、1 バイトずつの項目に壊れる
+      workerData: { image: data },
       // 開発サーバーの起動の引数と環境変数（API キーなど）を引き継がない
       execArgv: [],
       env: {},
@@ -25,6 +26,7 @@ function run(data: Buffer, limits: Limits): Promise<MadeTarget | null> {
     const start = performance.now();
     const before = process.memoryUsage.rss();
     // Worker の resourceLimits は JavaScript のヒープしか抑えず、画像の配列の入るメモリは何 GB でも増える
+    let result: MadeTarget | null = null;
     const timer = setInterval(() => {
       const ms = performance.now() - start;
       const megabytes = (process.memoryUsage.rss() - before) / 1e6;
@@ -33,20 +35,22 @@ function run(data: Buffer, limits: Limits): Promise<MadeTarget | null> {
       console.error(
         `かざす画像の読み取りを打ち切りました（${Math.round(ms)} ミリ秒・${Math.round(megabytes)} MB）`,
       );
-      void worker.terminate().then(() => resolve(null));
+      void worker.terminate();
     }, CHECK_MS);
     worker.once('message', (made: MadeTarget | null) => {
       // スレッドをまたぐと Buffer は Uint8Array になる
-      resolve(
-        made && {
-          ...made,
-          luminance: Buffer.from(made.luminance),
-          guide: Buffer.from(made.guide),
-        },
-      );
+      result = made && {
+        ...made,
+        luminance: Buffer.from(made.luminance),
+        guide: Buffer.from(made.guide),
+      };
     });
     worker.once('error', reject);
-    worker.once('exit', () => clearInterval(timer));
+    // 使ったメモリを返し終えてから次の画像に進む。残っていると、次の画像の増えた分を少なく見積もる
+    worker.once('exit', () => {
+      clearInterval(timer);
+      resolve(result);
+    });
   });
 }
 
