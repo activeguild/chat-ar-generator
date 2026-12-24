@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motionPose } from '../../../runtime/part-appear.js';
+import { flatOrder, motionPose } from '../../../runtime/part-appear.js';
 
 const RIGHT = Math.PI / 2;
 const REST = { scale: 1, roll: 0, y: 0, z: 0 };
@@ -139,4 +139,26 @@ describe('出た後の動き（part-motion.md の R2〜R4）', () => {
           expect(apart(a, b)).toBeGreaterThan(k === 0 ? 0.3 : 0.03);
     },
   );
+});
+
+describe('寝かせて重ねた部品を描く順（part-motion.md の R10）', () => {
+  const at = { type: 'text', tilt: 0, z: 0 };
+  it('低いものから、同じ高さなら並びの順にする', () => {
+    const parts = [{ ...at, z: 0.1 }, { ...at }, { ...at, type: 'image' }, { ...at, z: 0.2 }];
+    expect(parts.map((part) => flatOrder(parts, part))).toEqual([2, 0, 1, 3]);
+  });
+
+  it('立てた部品・高く浮かせた部品・3D の形・画像にぴったり重ねた動画・ナレーションは数えない', () => {
+    const others = [
+      { ...at, tilt: 1 },
+      { ...at, z: 0.21 },
+      { ...at, type: 'shape' },
+      { ...at, type: 'video', fitImage: true },
+      { ...at, type: 'narration' },
+    ];
+    const flat = { ...at, type: 'video', fitImage: false };
+    const parts = [...others, flat];
+    expect(others.map((part) => flatOrder(parts, part))).toEqual(others.map(() => -1));
+    expect(flatOrder(parts, flat)).toBe(0);
+  });
 });

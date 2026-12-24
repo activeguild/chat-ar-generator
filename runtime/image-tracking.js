@@ -12,7 +12,7 @@ import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, motionPose } from './part-appear.js';
+import { appearPose, appearSeconds, flatOrder, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -301,6 +301,19 @@ export function startImageTracking(THREE, config) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
+        const order = flatOrder(config.parts, spec);
+        if (order >= 0) {
+          object.traverse((mesh) => {
+            if (!mesh.isMesh) return;
+            // 周囲の演出のランタン（-2）の後、立てた部品や形（0）の前に描く
+            mesh.renderOrder = -1 + order / 100;
+            // 同じ高さの板は、後の部品が上に見えるよう、奥行きだけを少しずつ手前にずらす
+            mesh.material.polygonOffset = true;
+            mesh.material.polygonOffsetUnits = -4 * order;
+            // 先に描くので、透明な所の奥行きを残すと、低い角度から見たときに奥の立てた部品へ穴を開ける
+            mesh.material.alphaTest = 0.01;
+          });
+        }
         place.height = height;
         place.solid = solid;
       },
