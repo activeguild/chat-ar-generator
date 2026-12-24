@@ -1,6 +1,7 @@
+import { crc32, deflateSync } from 'node:zlib';
 import { encode as encodeJpeg } from 'jpeg-js';
 import { PNG } from 'pngjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   countFeatures,
   fitsTarget,
@@ -239,5 +240,22 @@ describe('makeTarget', () => {
     expect(makeTarget(Buffer.from('not an image'))).toBeNull();
     const head = png(480, 640, white).subarray(0, 40);
     expect(makeTarget(head)).toBeNull();
+  });
+
+  it('小さなファイルが大きく膨らむように細工した PNG は、展開しきらずに読めない画像とする', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const small = png(480, 640, () => [255, 255, 255, 255]);
+    // インターレースにした IHDR（署名 8 + 長さ 4 + 種類 4 + 中身 13 + CRC 4）と、20 MB に膨らむ IDAT
+    const header = Buffer.from(small.subarray(0, 33));
+    header[28] = 1;
+    header.writeUInt32BE(crc32(header.subarray(12, 29)), 29);
+    const body = deflateSync(Buffer.alloc(20_000_000));
+    const idat = Buffer.alloc(body.length + 12);
+    idat.writeUInt32BE(body.length, 0);
+    idat.write('IDAT', 4, 'ascii');
+    body.copy(idat, 8);
+    idat.writeUInt32BE(crc32(idat.subarray(4, body.length + 8)), body.length + 8);
+    expect(makeTarget(Buffer.concat([header, idat, small.subarray(-12)]))).toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ code: 'ERR_BUFFER_TOO_LARGE' }));
   });
 });
