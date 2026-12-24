@@ -456,6 +456,18 @@ describe('changeSummary（画像トラッキング）', () => {
     expect(changeSummary(editConfig, { ...editConfig, objects })).toEqual(['物の説明（2 個）']);
   });
 
+  it('くじのほかの結果の文だけを変えても、物の説明が変わったと出す（ar360-tap-lot.md）', () => {
+    const lot = (text: string) => ({
+      ...editConfig,
+      objects: editConfig.objects.map((o, i) =>
+        i === 0
+          ? { ...o, info: { heading: '大吉', text: '', others: [{ heading: '中吉', text }] } }
+          : o,
+      ),
+    });
+    expect(changeSummary(lot(''), lot('あせらずに'))).toEqual(['物の説明（1 個）']);
+  });
+
   it('説明を 2 つの部品に付けると、2 個と数える（part-tap-info.md の R11）', () => {
     const [a, b] = [0, 3].map((x) => ({ type: 'image', ...place, x }));
     const info = { heading: 'りんご', text: '' };

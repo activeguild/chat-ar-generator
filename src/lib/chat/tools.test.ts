@@ -100,7 +100,9 @@ describe('TOOLS', () => {
     );
     expect(section).toContain('info に others（{ heading, text } を 1〜9 個）を書くと');
     expect(section).toContain('景品・割引の当たりは、ユーザーが話したものだけを書く');
-    expect(section).toContain('何度でも引け、当たりの数や確率は決められない');
+    expect(section).toContain(
+      'くじを付けるときは、何度でも引けることと、当たりの数や確率は決められないことを必ず伝える',
+    );
     expect(section).toContain('others に null を書く');
     const tool = TOOLS.find((t) => t.name === SET_AR_CONFIG);
     const schema = tool?.input_schema as unknown as {

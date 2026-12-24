@@ -580,6 +580,32 @@ describe('setConfig（360 度の押すと出る説明。ar360-tap-info.md の R9
     expect(stopped.text).not.toContain('others');
   });
 
+  it('くじのある 360 度から画像トラッキングに変えたら、ほかの結果を残していないことだけを知らせる（ar360-tap-lot.md の R7）', async () => {
+    const base = { heading: '大吉', text: '' };
+    const info = { ...base, others: [{ heading: '中吉', text: '' }] };
+    const objects = editConfig.objects.map((o, i) => (i === 0 ? { ...o, info } : o));
+    const heart = {
+      type: 'shape',
+      shape: 'heart',
+      color: '#FF0000',
+      spin: false,
+      x: 0,
+      y: 0,
+      z: 0.3,
+      size: 0.3,
+      tilt: 0,
+      appear: 'none',
+      afterVideo: false,
+      info: base,
+    } as const;
+    const record = { ...itRecord(), config: { ...editConfig, objects } };
+    const input = { ...itInput, parts: [...itConfig.parts, heart] };
+    const { ok, text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+    expect(ok).toBe(true);
+    expect(text).toContain('前のくじ（大吉）のほかの結果は残していません');
+    expect(text).not.toContain('前の説明（大吉）は残していません');
+  });
+
   it('並べ方を変えて高さが外れても、説明は残し、両方を知らせる', async () => {
     const info = { heading: '月のランプ', text: '月面の明かり' };
     const tall = editConfig.objects.map((o) => ({ ...o, height: 1 }));
