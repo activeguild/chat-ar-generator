@@ -7,6 +7,7 @@ import { encode as encodeJpeg } from 'jpeg-js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { fakeClaudeCodeSdk } from '../../../test/fakeClaudeCodeSdk';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { DC_SCAN, progressiveJpeg, REFINE_SCAN } from '../../../test/jpegFile';
 import { mp3File, mp4File, pngImage } from '../../../test/mediaFiles';
 import { jpeg } from '../../../test/projectServiceFixture';
 import type { Ar360Config } from '../ar360/config';
@@ -1713,6 +1714,13 @@ describe('projectService（画像トラッキング）', () => {
       expect(await service.upload(id, png(600, 800), 'toolu_card')).toEqual(
         reject(SERVICE_MESSAGES.badImage),
       );
+      // 小さなファイルで、読むのに長くかかる
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const slow = progressiveJpeg(480, 640, [DC_SCAN, ...Array(24).fill(REFINE_SCAN)]);
+      expect(await service.upload(id, slow, 'toolu_card')).toEqual(
+        reject(SERVICE_MESSAGES.badImage),
+      );
+      expect(log).toHaveBeenLastCalledWith(new Error('JPEG の走査が多すぎます'));
       const big = Buffer.concat([pngImage(600, 800, false), Buffer.alloc(UPLOAD_LIMITS.bytes)]);
       expect(await service.upload(id, big, 'toolu_card')).toEqual(
         reject(SERVICE_MESSAGES.badImage),

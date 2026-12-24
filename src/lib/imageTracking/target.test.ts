@@ -1,7 +1,7 @@
 import { encode as encodeJpeg } from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { describe, expect, it, vi } from 'vitest';
-import { progressiveJpeg } from '../../../test/jpegFile';
+import { DC_SCAN, progressiveJpeg, REFINE_SCAN } from '../../../test/jpegFile';
 import {
   countFeatures,
   fitsTarget,
@@ -242,10 +242,12 @@ describe('makeTarget', () => {
     expect(makeTarget(head)).toBeNull();
   });
 
-  it('走査を大量に重ねた JPEG は、読まずに読めない画像とする', () => {
+  it('小さなファイルで、読むのに長くかかるように細工した JPEG は、読まずに読めない画像とする', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(makeTarget(progressiveJpeg(480, 640, 100))).toMatchObject({ width: 480, height: 640 });
-    expect(makeTarget(progressiveJpeg(480, 640, 101))).toBeNull();
+    const target = (count: number) =>
+      makeTarget(progressiveJpeg(480, 640, [DC_SCAN, ...Array(count).fill(REFINE_SCAN)]));
+    expect(target(3)).toMatchObject({ width: 480, height: 640 });
+    expect(target(24)).toBeNull();
     expect(log).toHaveBeenCalledWith(new Error('JPEG の走査が多すぎます'));
   });
 });
