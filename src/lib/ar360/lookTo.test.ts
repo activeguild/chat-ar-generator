@@ -32,6 +32,7 @@ describe('lookTo（物を画面の中央に映す向き。editor-look-at-selecte
   });
 
   it('ほぼ真上・真下でも、見回せる上限（80 度）まで', () => {
+    expect(lookTo(at(0, 1, 5), 0).pitch / DEG).toBeCloseTo(78.69);
     expect(lookTo(at(0, 0.5, 5), 0).pitch / DEG).toBeCloseTo(80);
     expect(lookTo(at(0, 0.1, -2), 0).pitch / DEG).toBeCloseTo(-80);
   });
