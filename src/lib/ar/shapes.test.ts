@@ -1607,7 +1607,7 @@ describe('houseGeometry と addAccents の壁・窓（house-shape.md の R2〜R4
     ['360 度', 1, -0.5],
     ['画像トラッキング', 1, -0.25],
     ['半分の大きさ', 0.5, 0],
-  ])('%s の高さと底のとおりに置き、縦より横にも奥にも広がらない', (_, height, bottom) => {
+  ])('%s の高さと底のとおりに置き、横は縦より狭く、奥行きは縦の半分ほど', (_, height, bottom) => {
     const mesh = new THREE.Mesh(
       houseGeometry(THREE, height, bottom),
       new THREE.MeshBasicMaterial(),
@@ -1620,10 +1620,17 @@ describe('houseGeometry と addAccents の壁・窓（house-shape.md の R2〜R4
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox.max.y).toBeCloseTo(bottom + height, 5);
     const { x, z } = box.getSize(new THREE.Vector3());
-    for (const size of [x, z]) {
-      expect(size / height).toBeGreaterThan(0.7);
-      expect(size / height).toBeLessThanOrEqual(1);
-    }
+    expect(x / height).toBeGreaterThan(0.7);
+    expect(x / height).toBeLessThanOrEqual(1);
+    expect(z / height).toBeGreaterThan(0.5);
+    expect(z / height).toBeLessThan(0.6);
+  });
+
+  it('いちばん大きい 3 倍を 4 m 先に置いても、見上げた棟の先がラベルの文字の下の端より低い', () => {
+    const box = new THREE.Box3().setFromObject(parts.mesh, true);
+    const ridge = (box.max.y * 3) / (4 - box.max.z * 3);
+    // ラベルは中心から 2 m 上。文字の下の端は札の中心から 0.1 m 下（runtime/ar360.js の makeLabel。40 / 96 の高さの字）
+    expect(ridge).toBeLessThan((2 - 0.1) / 4);
   });
 
   it.each([
@@ -1640,22 +1647,22 @@ describe('houseGeometry と addAccents の壁・窓（house-shape.md の R2〜R4
     ['後ろの右の窓', 'back', 0.12, -0.15, 'pane'],
     ['後ろの左の窓', 'back', -0.12, -0.15, 'pane'],
     ['後ろの真ん中（扉は無い）', 'back', 0, -0.35, 'wall'],
-    ['右の壁の窓', 'right', 0.11, -0.15, 'pane'],
-    ['右の壁の奥の窓', 'right', -0.11, -0.15, 'pane'],
-    ['左の壁の窓', 'left', 0.11, -0.15, 'pane'],
-    ['左の壁の窓の間', 'left', 0, -0.15, 'wall'],
+    ['右の壁の窓', 'right', 0.05, -0.15, 'pane'],
+    ['右の壁の窓の桟', 'right', 0, -0.15, 'frame'],
+    ['左の壁の窓', 'left', 0.05, -0.15, 'pane'],
+    ['左の壁の窓の横', 'left', 0.15, -0.15, 'wall'],
     ['右の屋根', 'right', 0.2, 0.3, 'roof'],
     ['左の屋根', 'left', 0.2, 0.3, 'roof'],
     ['上から見た屋根', 'top', -0.2, 0.2, 'roof'],
-    ['上から見た煙突', 'top', 0.2, -0.12, 'wall'],
+    ['上から見た煙突', 'top', 0.2, -0.08, 'wall'],
   ] as const)('%sは、決めた部分に見える', (_, side, u, v, expected) => {
     expect(seen(side, u, v)).toBe(expected);
   });
 
   it('壁は、屋根の上に突き抜けず、屋根との間にすき間も無い', () => {
     for (let x = -0.44; x <= 0.44; x += 0.04) {
-      for (const z of [-0.36, -0.3, 0.1, 0.3, 0.36]) {
-        const onChimney = Math.abs(x - 0.2) < 0.08 && Math.abs(z + 0.12) < 0.08;
+      for (const z of [-0.26, -0.2, 0.1, 0.2, 0.26]) {
+        const onChimney = Math.abs(x - 0.2) < 0.08 && Math.abs(z + 0.08) < 0.08;
         if (!onChimney) expect([x, z, seen('top', x, z)]).toEqual([x, z, 'roof']);
       }
     }

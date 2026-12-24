@@ -1206,14 +1206,16 @@ export function trophyGeometry(T, height, bottom) {
 }
 
 const HOUSE_BOTTOM = -0.5;
-const HOUSE_WALL = { w: 0.76, d: 0.64 };
+const HOUSE_WALL = { w: 0.76, d: 0.42 };
+// d は棟の長さ。棟は前の端まで同じ高さで続くので、これより長いと、大きく・近くに置いて見上げたときに棟の先がラベルの文字を隠す。
 // 屋根の外側の面は、高さ 0.5 の棟から pitch の傾きで下りる。thick は縦に測った厚み、sink は壁の上の端を屋根に差し込む深さ
-const ROOF = { half: 0.46, d: 0.76, top: 0.5, pitch: 0.95, thick: 0.09, sink: 0.03 };
-const CHIMNEY = { x: 0.2, z: -0.12, w: 0.11, cap: 0.145, top: 0.47 };
+const ROOF = { half: 0.46, d: 0.54, top: 0.5, pitch: 0.95, thick: 0.09, sink: 0.03 };
+const CHIMNEY = { x: 0.2, z: -0.08, w: 0.11, cap: 0.145, top: 0.47 };
 const DOOR = { x: -0.17, w: 0.17, top: -0.2 };
 /** 窓（x は壁の真ん中から右への位置、y は中心の高さ） */
 const FRONT_WINDOW = { x: 0.16, y: -0.19, w: 0.22, h: 0.2 };
-const SIDE_WINDOW = { x: 0.15, y: -0.19, w: 0.18, h: 0.2 };
+const BACK_WINDOWS = [-0.17, 0.17].map((x) => ({ ...FRONT_WINDOW, x }));
+const SIDE_WINDOW = { x: 0, y: -0.19, w: 0.18, h: 0.2 };
 const ATTIC_WINDOW = { x: 0, y: 0.15, w: 0.13, h: 0.13 };
 const FRAME = { bar: 0.022, lift: 0.014 }; // 窓・扉の枠の太さと、壁からの浮き
 /** 壁の色の候補。先がふだんの色で、淡い色の屋根では次の色になる */
@@ -1256,13 +1258,12 @@ function windowPane(T, { x, y, w, h }) {
 /** 窓を、前・後ろ・左右の壁の面へ移す。make は、前の壁（z = 0 の面）での形の並びを返す */
 function onHouseWalls(make) {
   const { w, d } = HOUSE_WALL;
-  const both = ({ x, ...rest }) => [-1, 1].map((side) => ({ ...rest, x: x * side }));
   const place = (windows, turn, distance) =>
     windows.flatMap(make).map((g) => g.translate(0, 0, distance).rotateY(turn));
   return [
     ...place([FRONT_WINDOW, ATTIC_WINDOW], 0, d / 2),
-    ...place([...both({ ...FRONT_WINDOW, x: 0.17 }), ATTIC_WINDOW], Math.PI, d / 2),
-    ...[-1, 1].flatMap((side) => place(both(SIDE_WINDOW), (side * Math.PI) / 2, w / 2)),
+    ...place([...BACK_WINDOWS, ATTIC_WINDOW], Math.PI, d / 2),
+    ...[-1, 1].flatMap((side) => place([SIDE_WINDOW], (side * Math.PI) / 2, w / 2)),
   ];
 }
 
