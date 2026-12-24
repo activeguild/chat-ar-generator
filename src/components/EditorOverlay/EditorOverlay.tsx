@@ -17,6 +17,7 @@ import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/proje
 import {
   canRedo,
   canUndo,
+  changePlace,
   type EditAction,
   type EditHistory,
   editHistory,
@@ -74,6 +75,16 @@ function middlePage(columns: HTMLElement | null) {
   if (!frame) return null;
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
+
+type Touched = {
+  /** 選んだ物に働くキーを受ける場所（左の一覧・中央）か */
+  onSelection: boolean;
+  /** LP の文字を元に戻した・やり直したか。打ち直すつもりの Backspace で、部品を消さない */
+  textUndone: boolean;
+};
+/** キャンバスで書き換えられる文字の場所（changePlace） */
+const LP_TEXT = /^lp\.blocks\.\d+\.(text|items)$/;
+const ELSEWHERE: Touched = { onSelection: false, textUndone: false };
 
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
@@ -142,10 +153,10 @@ export function EditorOverlay({
   const settings = useRef<HTMLDivElement>(null);
   const problemList = useRef<HTMLDivElement>(null);
   /**
-   * 最後に触ったのが、選んだ物に働くキーを受ける場所（左の一覧・中央）か。触ったボタンが消えると
-   * フォーカスは body に移り、キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
+   * 最後に触った場所と、その後にしたこと。触ったボタンが消えるとフォーカスは body に移り、
+   * キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
    */
-  const onSelection = useRef(false);
+  const touched = useRef({ ...ELSEWHERE });
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
@@ -179,6 +190,11 @@ export function EditorOverlay({
   const step = (type: 'undo' | 'redo' | SelectionEdit) => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
+    const to =
+      type === 'undo' ? history.past.at(-1) : type === 'redo' ? history.future[0] : undefined;
+    if (to !== undefined && LP_TEXT.test(changePlace(draft, to.config) ?? '')) {
+      touched.current.textUndone = true;
+    }
     pageBefore.current = middlePage(columns.current);
     flushSync(() =>
       dispatch(
@@ -196,10 +212,12 @@ export function EditorOverlay({
   const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = selectionKey(event);
     if (type === null || !wide || hidden) return;
-    if (!onSelection.current || isTyping(event.target)) return;
+    if (!touched.current.onSelection || isTyping(event.target)) return;
     // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
     event.preventDefault();
-    if (!uploading && !asking && !event.repeat) stepInOrder(type, inFrame);
+    if (uploading || asking || event.repeat) return;
+    if (type === 'remove' && touched.current.textUndone) return;
+    stepInOrder(type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
@@ -208,8 +226,7 @@ export function EditorOverlay({
       return;
     }
     if (!editable) return;
-    // キャンバスの文字を戻すとページを組み直し、文字からフォーカスが外れる。打ち直すつもりの Backspace で部品を消さない
-    if (inFrame && isTyping(event.target)) onSelection.current = false;
+    if (inFrame && isTyping(event.target)) touched.current.textUndone = true;
     // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
     event.preventDefault();
     // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
@@ -239,14 +256,15 @@ export function EditorOverlay({
     const onWindowKey = (event: KeyboardEvent) => latest.current.onKey(event, false);
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
     const onFrameTouch = () => {
-      onSelection.current = true;
+      touched.current = { ...ELSEWHERE, onSelection: true };
     };
     const onTouch = ({ target }: Event) => {
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
       if (target === overlay.current || target instanceof HTMLIFrameElement) return;
       const at = target as Node;
-      onSelection.current =
+      const onSelection =
         columns.current?.contains(at) === true && settings.current?.contains(at) === false;
+      touched.current = { ...ELSEWHERE, onSelection };
     };
     // 中央のページ（iframe）の中で押したキーは、この画面には届かない。ページは開いたときと直したときに知らせてくるので、
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない

@@ -1503,28 +1503,91 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(objectNames()).toEqual(['1. あ', '2. う *']);
     });
 
-    it('LP: キャンバスの文字を元に戻した続きの Backspace で、部品を消さない（R3）', () => {
+    it.each([
+      ['文字の中で戻した', true],
+      ['Enter で書き換えを終えてから戻した', false],
+    ])(
+      'LP: キャンバスの文字を%s続きの Backspace で、部品を消さない。複製はできる（R3）',
+      (_, inText) => {
+        stubMatchMedia(true);
+        setup();
+        const count = editConfig.lp.blocks.length;
+        pick(0);
+        post({ type: 'text', index: 0, text: '夜の森へ' });
+        frame().focus();
+        if (inText) {
+          const page = frame().contentDocument as Document;
+          page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森へ</h1>';
+          const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+          press(page.querySelector('h1') as HTMLElement, CTRL_Z);
+          for (const [data] of send.mock.calls as unknown[][]) deliver(data);
+          send.mockRestore();
+        } else {
+          pressInFrame(CTRL_Z);
+        }
+        expect(shown().lp.blocks[0].text).toBe('夜の森');
+        const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
+        expect(dialog).toHaveFocus();
+        press(dialog, { key: 'Backspace' });
+        // 組み直したページが開くと、フォーカスは文字ではなくページに返る
+        nextPage();
+        post({ type: 'opened' });
+        expect(frame()).toHaveFocus();
+        pressInFrame({ key: 'Backspace' });
+        expect(shown().lp.blocks).toHaveLength(count);
+        expect(pressInFrame(CTRL_D).defaultPrevented).toBe(true);
+        expect(shown().lp.blocks).toHaveLength(count + 1);
+        // 押し直すと消せる
+        pick(1);
+        pressInFrame(DELETE);
+        expect(shown().lp.blocks).toHaveLength(count);
+      },
+    );
+
+    it('LP: 書き換えた後に戻さず消せて、消した分を戻した後もまた消せる（R1・R6）', () => {
+      stubMatchMedia(true);
+      setup();
+      const texts = () => shown().lp.blocks.map((b: { text?: string }) => b.text);
+      const [, ...rest] = editConfig.lp.blocks.map((b) => ('text' in b ? b.text : undefined));
+      pick(0);
+      post({ type: 'text', index: 0, text: '夜の森へ' });
+      pressInFrame(DELETE);
+      expect(texts()).toEqual(rest);
+      pressInFrame(CTRL_Z);
+      expect(texts()).toEqual(['夜の森へ', ...rest]);
+      pressInFrame(DELETE);
+      expect(texts()).toEqual(rest);
+    });
+
+    it('LP: 書き換えた後に複製し、続けて 2 回戻した続きの Backspace でも消さない（R3）', () => {
       stubMatchMedia(true);
       setup();
       const count = editConfig.lp.blocks.length;
       pick(0);
       post({ type: 'text', index: 0, text: '夜の森へ' });
-      frame().focus();
+      pressInFrame(CTRL_D);
+      pressInFrame(CTRL_Z);
+      pressInFrame(CTRL_Z);
+      expect(shown().lp.blocks[0].text).toBe('夜の森');
+      pressInFrame({ key: 'Backspace' });
+      expect(shown().lp.blocks).toHaveLength(count);
+    });
+
+    it('LP: 文字にカーソルがあるまま、前に直した分を戻した続きの Backspace でも消さない（R3）', () => {
+      stubMatchMedia(true);
+      setup();
+      const count = editConfig.lp.blocks.length;
+      pick(1);
+      pressInFrame(CTRL_D);
+      pick(0);
       const page = frame().contentDocument as Document;
-      page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森へ</h1>';
+      page.body.innerHTML = '<h1 contenteditable="plaintext-only">夜の森</h1>';
       const send = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
       press(page.querySelector('h1') as HTMLElement, CTRL_Z);
       for (const [data] of send.mock.calls as unknown[][]) deliver(data);
       send.mockRestore();
-      expect(shown().lp.blocks[0].text).toBe('夜の森');
-      const dialog = screen.getByRole('dialog', { name: 'LP の編集' });
-      expect(dialog).toHaveFocus();
-      expect(press(dialog, { key: 'Backspace' }).defaultPrevented).toBe(false);
-      // 組み直したページが開くと、フォーカスは文字ではなくページに返る
-      nextPage();
-      post({ type: 'opened' });
-      expect(frame()).toHaveFocus();
-      expect(pressInFrame({ key: 'Backspace' }).defaultPrevented).toBe(false);
+      expect(shown().lp.blocks).toHaveLength(count);
+      pressInFrame({ key: 'Backspace' });
       expect(shown().lp.blocks).toHaveLength(count);
     });
 
