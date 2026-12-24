@@ -104,6 +104,8 @@ type Slot = 'top' | 'bottom';
 
 // センサー・カメラが使えないとき（R14）と、景色を読み込んでいる間の案内
 const GUIDE = '<div class="note" id="note" role="status"></div>';
+/** 始めた直後の、見回せることの案内（docs/specs/ar360-look-hint.md） */
+const LOOK_HINT = '<div id="lookHint" role="status"></div>';
 
 // 上・下それぞれの中での並び順（設定では場所だけを選ぶ）
 function uiParts(config: Ar360Config, slot: Slot): string[] {
@@ -368,6 +370,7 @@ const NESTED_SCRIPTS = [
   'ambient-sound.js',
   'context-lost.js',
   'frame-pace.js',
+  'look-hint.js',
   'lp-countdown.js',
   'lp-share.js',
   'lp-start-button.js',
@@ -427,7 +430,7 @@ ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
 <div class="hud hud-top">
 ${indent(uiParts(config, 'top'))}</div>
 <div class="hud hud-bottom">
-${indent([GUIDE, ...uiParts(config, 'bottom')])}</div>
+${indent([LOOK_HINT, GUIDE, ...uiParts(config, 'bottom')])}</div>
 
 <div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>

@@ -38,6 +38,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'pick-up.js'), '// pick up');
   await writeFile(join(root, 'runtime', 'ambient-sound.js'), '// ambient sound');
   await writeFile(join(root, 'runtime', 'frame-pace.js'), '// frame pace');
+  await writeFile(join(root, 'runtime', 'look-hint.js'), '// look hint');
   await writeFile(join(root, 'runtime', 'image-tracking.js'), '// image tracking');
   await writeFile(join(root, 'runtime', 'image-tracking-editor.js'), '// parts editor');
   await writeFile(join(root, 'runtime', 'image-tracking.css'), '/* it css */');
@@ -75,6 +76,7 @@ describe('GET /editor/<ファイル>', () => {
       ['pick-up.js', '// pick up'],
       ['ambient-sound.js', '// ambient sound'],
       ['frame-pace.js', '// frame pace'],
+      ['look-hint.js', '// look hint'],
       ['image-tracking.js', '// image tracking'],
       ['image-tracking-editor.js', '// parts editor'],
       ['three.module.js', '// three'],
