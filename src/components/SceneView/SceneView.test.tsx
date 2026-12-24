@@ -336,6 +336,34 @@ describe('SceneView', () => {
       expect(experience().editor.selected).toBe(4);
     });
 
+    it('同じ物を選び直したときも送る（見回した後に、もう一度そちらを向けるように）', async () => {
+      const spy = await open();
+      act(() => selectOutside({ kind: 'object', index: 2 }));
+      act(() => selectOutside({ kind: 'object', index: 2 }));
+      expect(selects(spy)).toEqual([2, 2]);
+    });
+
+    it('3D を押して選んだ分は送り返さず、続けて一覧で同じ物を選べば送る', async () => {
+      const spy = await open();
+      post(from({ type: 'select', index: 1 }));
+      expect(latestSelection).toEqual({ kind: 'object', index: 1 });
+      expect(spy).not.toHaveBeenCalled();
+      act(() => selectOutside({ kind: 'object', index: 1 }));
+      expect(selects(spy)).toEqual([1]);
+    });
+
+    it('グリッドに戻した後に、閉じる前の体験の視点のページから準備の知らせが届いても、グリッドの準備ができたとみなさない', async () => {
+      await open();
+      const closed = frame().contentWindow;
+      await userEvent.click(screen.getByRole('button', { name: 'グリッド' }));
+      const spy = spyFrame();
+      post(from({ type: 'ready' }), closed);
+      act(() => selectOutside({ kind: 'object', index: 1 }));
+      expect(spy).not.toHaveBeenCalled();
+      post(from({ type: 'ready' }));
+      expect(sentStates(spy).at(-1)).toMatchObject({ selected: 1 });
+    });
+
     it('グリッドには送らない', () => {
       render(<Harness />);
       const spy = spyFrame();

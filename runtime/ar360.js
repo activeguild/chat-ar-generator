@@ -866,6 +866,9 @@ export function startAr360(THREE, config) {
       yaw = 0;
       pitch = 0;
       world.rotation.y = 0;
+      // 選んだ物へ回っている途中だと、次のコマで回る途中の向きに戻る
+      turn = null;
+      if (editor) tellView();
     } else {
       world.rotation.y = -cameraYaw();
     }
@@ -944,6 +947,7 @@ export function startAr360(THREE, config) {
     // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
     // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
     stopFling();
+    stopTurn();
     down = null;
     pinch = null;
     // 歩いた分の残りも、裏でなめらかに進めない
@@ -1467,8 +1471,9 @@ export function startAr360(THREE, config) {
   const tellView = () => tellEditor({ type: 'view', yaw: yaw / DEG, pitch: pitch / DEG });
   function faceItem(index, smooth) {
     const o = items[index];
+    // 前の物へ回っている途中なら、止まった向きを知らせておく（次の物が画面に入っていて、もう回らないことがある）
+    stopTurn();
     if (!o) return;
-    turn = null;
     // 揺れている分は見ない（同じ物を選んでも、時機によって向いたり向かなかったりするため）
     const { x, z } = o.holder.position;
     const at = tmpV.set(x, o.baseY, z);

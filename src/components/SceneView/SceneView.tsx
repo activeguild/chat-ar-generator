@@ -105,15 +105,20 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
       window.location.origin,
     );
   }, []);
-  // 選択を入れて組んだページと、その選択
-  const built = useRef({ doc: experienceDoc, selected });
+  // 前に描画したときのページと選択
+  const before = useRef({ doc: experienceDoc, selection });
+  // 3D を押して選んだもの。ページではもう光っているので、送り返さない
+  const pickedRef = useRef<SceneSelection | null>(null);
   useEffect(() => {
-    const { doc, selected: before } = built.current;
-    built.current = { doc: experienceDoc, selected };
+    const { doc, selection: last } = before.current;
+    before.current = { doc: experienceDoc, selection };
     // 組み直したページには、選択を入れてある。入れ替わる前のページに送ると、番号のずれた別の物を向く
-    if (view !== 'experience' || doc !== experienceDoc || before === selected) return;
+    if (view !== 'experience' || doc !== experienceDoc) return;
+    // 同じ物を選び直したときも送る（見回した後に、もう一度そちらを向けるように）。番号ではなく、選んだ操作ごとに変わる値で見る
+    if (last === selection || selection === pickedRef.current) return;
+    if (last?.kind !== 'object' && selection?.kind !== 'object') return;
     postSelected();
-  }, [view, experienceDoc, selected, postSelected]);
+  }, [view, experienceDoc, selection, postSelected]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -128,7 +133,10 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
         if (view === 'experience') postSelected();
       } else if (data.type === 'select') {
         if (data.index === null) onSelect(null);
-        else if (isIndex(data.index, count)) onSelect({ kind: 'object', index: data.index });
+        else if (isIndex(data.index, count)) {
+          pickedRef.current = { kind: 'object', index: data.index };
+          onSelect(pickedRef.current);
+        }
       } else if (data.type === 'mode') {
         if (MODES.some((m) => m.value === data.mode)) setMode(data.mode as GizmoMode);
       } else if (data.type === 'transform') {
@@ -192,9 +200,22 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
         <SwitchGroup label="視点" options={VIEWS} value={view} onChange={switchView} />
       </div>
       {view === 'grid' ? (
-        <iframe ref={frame} className={styles.frame} title="3D ビュー" srcDoc={gridDoc} />
+        // key で別の要素にする。使い回すと、閉じる前のページから届いた知らせを、いまのページのものと見分けられない
+        <iframe
+          key="grid"
+          ref={frame}
+          className={styles.frame}
+          title="3D ビュー"
+          srcDoc={gridDoc}
+        />
       ) : (
-        <iframe ref={frame} className={styles.frame} title="体験の視点" srcDoc={experienceDoc} />
+        <iframe
+          key="experience"
+          ref={frame}
+          className={styles.frame}
+          title="体験の視点"
+          srcDoc={experienceDoc}
+        />
       )}
     </div>
   );
