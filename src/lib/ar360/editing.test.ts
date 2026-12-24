@@ -733,6 +733,23 @@ describe('sameConfig', () => {
     expect(sameConfig(none, message)).toBe(false);
   });
 
+  it('クリアのカードのコードは「無い」と空を同じとみなす（find-game-clear-code.md の R7）', () => {
+    const withCode = (code?: string) => ({
+      ...config,
+      features: {
+        ...config.features,
+        completion: {
+          type: 'message' as const,
+          heading: 'クリア',
+          text: '',
+          ...(code !== undefined && { code }),
+        },
+      },
+    });
+    expect(sameConfig(withCode(), withCode(''))).toBe(true);
+    expect(sameConfig(withCode(), withCode('AKI'))).toBe(false);
+  });
+
   it('演出の「なし」とクリアのメッセージの「なし」が両方あっても、どちらも設定に無いのと同じ', () => {
     const both = {
       ...config,

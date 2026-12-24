@@ -629,6 +629,12 @@ function CompletionFields({
             errors={errorsFor(errors, 'features.completion.text')}
             onChange={(text) => onChange({ ...completion, text })}
           />
+          <TextField
+            label="クーポンコード・合言葉（20 文字まで）"
+            value={completion.code ?? ''}
+            errors={errorsFor(errors, 'features.completion.code')}
+            onChange={(code) => onChange({ ...completion, code })}
+          />
           {errorsFor(errors, 'features.completion', true).map((e) => (
             <p key={e} className={styles.error}>
               {e}

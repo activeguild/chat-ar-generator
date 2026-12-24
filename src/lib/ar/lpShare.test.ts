@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startLpShare } from '../../../runtime/lp-share.js';
+import { copyUrl, startLpShare } from '../../../runtime/lp-share.js';
 
 const share = vi.fn();
 const writeText = vi.fn();
@@ -152,4 +152,9 @@ describe('startLpShare（LP の共有ボタン）', () => {
     startLpShare();
     expect(button().disabled).toBe(true);
   });
+});
+
+it('copyUrl の名前で、渡した文字をコピーできる（前の版の ar360.js・start-trouble.js がこの名前で読み込む）', async () => {
+  expect(await copyUrl('AKI-2026')).toBe(true);
+  expect(writeText).toHaveBeenCalledExactlyOnceWith('AKI-2026');
 });

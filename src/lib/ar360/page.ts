@@ -138,6 +138,12 @@ function photoView(ui: Ui): string {
 `;
 }
 
+// 出すコード。貼り付けた前後の空白と、濁点・アクセントの分かれた文字（か + U+3099）は、画面では気づけないまま、
+// コピーした先で違うコードとして断られるので直す。全体に normalize を掛けると、互換漢字（U+FA19 など）の形が変わる
+function codeToShow(code: string): string {
+  return code.trim().replace(/\P{M}\p{M}+/gu, (part) => part.normalize('NFC'));
+}
+
 // 全部見つけたときの表示。クリアのメッセージ（R27）があれば「閉じる」まで出し続けるカード、無ければ 3 秒の表示
 function doneView(config: Ar360Config): string {
   const count = `${targetCount(config)}つ全部見つけました`;
@@ -147,13 +153,19 @@ function doneView(config: Ar360Config): string {
   }
   const text =
     completion.text === '' ? '' : `\n  <p class="done-text">${escapeHtml(completion.text)}</p>`;
+  const codeText = codeToShow(completion.code ?? '');
+  // 読み上げでは、何をコピーするボタンかが分かるようにする。ブラウザの自動翻訳で、違うコードに変えさせない
+  const code = codeText
+    ? `
+  <div class="done-code"><strong id="doneCode" translate="no">${escapeHtml(codeText)}</strong><button id="doneCopy" type="button" aria-label="コードをコピー">コピー</button><p id="doneCopied" role="status"></p></div>`
+    : '';
   const photo = showsPhoto(config.ui.photo)
     ? '\n  <button id="donePhoto" type="button">記念写真を撮る</button>'
     : '';
   return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="done-box">
 <div class="done-body">
   <p class="done-count">${count}</p>
-  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}
+  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}${code}
 </div>
 <div class="done-actions">${photo}
   <div class="row"><button id="doneReplay" type="button">もう一度遊ぶ</button><button id="doneClose" type="button">閉じる</button></div>

@@ -981,6 +981,125 @@ describe('クリアのメッセージ（R27）', () => {
   });
 });
 
+describe('クリアのカードのコード（find-game-clear-code.md）', () => {
+  const withCode = (code?: string): Ar360Config => ({
+    ...valid,
+    features: {
+      ...valid.features,
+      findGame: true,
+      completion: {
+        type: 'message',
+        heading: 'クリア！',
+        text: '',
+        ...(code !== undefined && { code }),
+      },
+    },
+  });
+
+  it('20 文字までの 1 行と、空を受け付ける（R1）', () => {
+    for (const code of ['AKI-2026', 'あ'.repeat(20), '']) {
+      expect(parseAr360Config(withCode(code))).toEqual({ ok: true, config: withCode(code) });
+    }
+  });
+
+  it.each([
+    ['A'.repeat(21), '20 文字以下にしてください'],
+    ['A\nB', '改行の入った文字・空白だけの文字は使えません'],
+    ['　 ', '改行の入った文字・空白だけの文字は使えません'],
+  ])('%j は断る（R1）', (code, reason) => {
+    expect(parseAr360Config(withCode(code))).toEqual({
+      ok: false,
+      errors: [`features.completion.code: ${reason}`],
+    });
+  });
+
+  it.each([
+    'AKI-2026\u200B',
+    'AKI\u00A02026',
+    'AKI\u20092026',
+    'AKI\u0002-2026',
+    'AKI\uFE0F2026',
+    '\uFE0FAKI',
+    'さくら★\u200D',
+    '👨\u200D🍳',
+    '\u3164',
+    'さくら\uFE0F',
+    'ＡＫＩ\uFE0F',
+    '❤\uFE0F\uFE0F',
+    'AKI\uFFF9',
+    'AKI-2026\uFFFC',
+    'AKI\uD83D',
+    '\u1112\u1161\u11AB',
+    '\u2800',
+  ])('見ても分からない文字の入った %j は、理由を出して断る（R1）', (code) => {
+    expect(parseAr360Config(withCode(code))).toEqual({
+      ok: false,
+      errors: [
+        'features.completion.code: 目に見えない文字や特殊な空白が入っています。貼り付けずに、キーボードで打ち直してください',
+      ],
+    });
+  });
+
+  it.each([
+    'AKI 2026',
+    '秋　祭り',
+    '★AKI–2026♪',
+    'ＡＫＩ￥１',
+    '❤\uFE0F🎉👍🏽',
+    '⭐\uFE0FAKI',
+    '1\uFE0F\u20E32\uFE0F\u20E3',
+    'ÉTÉ+₂½',
+    'がんばれ',
+    '\uFA19社',
+    '渡邉\u{E0100}',
+    '벚꽃',
+  ])('見えている文字だけの %j は通す（R1）', (code) => {
+    expect(parseAr360Config(withCode(code))).toEqual({ ok: true, config: withCode(code) });
+  });
+
+  it('とても長い文字でも、すぐに断る', () => {
+    const code = `${'❤漢1'.repeat(5000)}\u200B`;
+    const started = performance.now();
+    expect(parseAr360Config(withCode(code)).ok).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('コードだけを書き忘れたら前の値を残し、残したことと消し方を伝える（R6）', () => {
+    const next = withCode();
+    expect(keepOmitted(withCode('AKI-2026'), next)).toEqual(withCode('AKI-2026'));
+    expect(keptNotice(withCode('AKI-2026'), next)).toBe(
+      'features.completion.code（AKI-2026）は書かれていなかったので、前の値を残しました。クリアのカードのコードを消すときは features.completion.code に "" を書いてください。',
+    );
+  });
+
+  it('メッセージを丸ごと書き忘れたら、コードも含めて残し、メッセージのことだけを伝える（R6）', () => {
+    const next: Ar360Config = { ...valid, features: { ...valid.features, findGame: true } };
+    expect(keepOmitted(withCode('AKI-2026'), next)).toEqual(withCode('AKI-2026'));
+    expect(keptNotice(withCode('AKI-2026'), next)).toBe(
+      'features.completion（message）は書かれていなかったので、前の値を残しました。クリアのメッセージを消すときは features.completion に { "type": "none" } を書いてください。',
+    );
+  });
+
+  it('消す・書き換える・メッセージをやめる・前にコードが無いなら、残さず伝えない（R6）', () => {
+    const none: Ar360Config = {
+      ...valid,
+      features: { ...valid.features, findGame: true, completion: { type: 'none' } },
+    };
+    for (const [previous, next] of [
+      [withCode('AKI-2026'), withCode('')],
+      [withCode('AKI-2026'), withCode('HARU')],
+      [withCode('AKI-2026'), none],
+      [withCode(), withCode()],
+      [none, withCode()],
+    ] as const) {
+      expect(keepOmitted(previous, next)).toEqual(next);
+      expect(keptNotice(previous, next)).toBe('');
+    }
+    // 空を引き継いでも、カードには出ていないので伝えない
+    expect(keptNotice(withCode(''), withCode())).toBe('');
+  });
+});
+
 describe('LP の注意書き（R13・決定 188）', () => {
   const withNote = (text: string) => ({
     ...valid,
