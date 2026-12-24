@@ -901,8 +901,9 @@ body.pano video {
   display: block;
   font-size: 1.75rem;
   line-height: 1.2;
-  /* 秒が変わっても横に揺れないように、数字の幅をそろえる */
+  /* 秒が変わっても横に揺れないように、数字の幅をそろえる。「11」だけ字間が詰まる書体があるので、詰めもやめる */
   font-variant-numeric: tabular-nums;
+  font-kerning: none;
 }
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
