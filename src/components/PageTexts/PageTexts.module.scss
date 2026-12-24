@@ -1,33 +1,5 @@
 @use "../../styles/variables" as *;
 
-.box {
-  padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
-  background: $color-white;
-}
-
-.summary {
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-}
-
-.summaryIcon {
-  margin: 0 rem($spacing-xs);
-  color: $color-primary;
-  vertical-align: text-bottom;
-}
-
-.count {
-  display: inline-block;
-  margin-left: rem($spacing-sm);
-  padding: 0 rem($spacing-sm);
-  border: 1px solid $color-error-text;
-  border-radius: rem($radius-pill);
-  color: $color-error-text;
-  font-size: rem($font-size-sm);
-}
-
 .note,
 .warning {
   margin: rem($spacing-sm) 0 0;
@@ -40,29 +12,7 @@
 }
 
 .copy {
-  display: inline-flex;
-  gap: rem($spacing-xs);
-  align-items: center;
-  min-height: rem($size-touch);
   margin-top: rem($spacing-sm);
-  padding: 0 rem($spacing-lg);
-  border: 1px solid $color-primary;
-  border-radius: rem($radius-control);
-  background: $color-white;
-  color: $color-primary;
-  font: inherit;
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: $color-primary;
-    color: $color-white;
-  }
-
-  &:disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-  }
 }
 
 .section {

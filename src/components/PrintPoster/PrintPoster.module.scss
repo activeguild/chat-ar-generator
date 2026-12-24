@@ -84,17 +84,3 @@
   color: $color-gray-600;
   font-size: rem($font-size-sm);
 }
-
-.save {
-  padding: rem($spacing-xs) rem($spacing-md);
-  border: 1px solid $color-primary;
-  border-radius: rem($radius-card);
-  color: $color-primary;
-  font-weight: $font-weight-bold;
-  text-decoration: none;
-
-  &:hover {
-    background: $color-primary;
-    color: $color-white;
-  }
-}

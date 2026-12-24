@@ -2,6 +2,8 @@ import { Check, Copy, ListChecks } from 'lucide-react';
 import type { ArConfig } from '../../lib/ar/config';
 import { countPlaceholders, pageTexts, plainTexts } from '../../lib/publish/pageTexts';
 import { useCopy } from '../../lib/ui/useCopy';
+import { Button } from '../Button/Button';
+import { PublishFold } from '../PublishFold/PublishFold';
 import styles from './PageTexts.module.scss';
 
 type Props = {
@@ -17,12 +19,11 @@ export function PageTexts({ config, updating }: Props) {
   const sections = pageTexts(config);
   const placeholders = countPlaceholders(sections);
   return (
-    <details className={styles.box}>
-      <summary className={styles.summary}>
-        <ListChecks className={styles.summaryIcon} size={18} aria-hidden="true" />
-        公開の前に、文を確かめる
-        {placeholders > 0 && <span className={styles.count}>確かめる所 {placeholders}</span>}
-      </summary>
+    <PublishFold
+      icon={ListChecks}
+      title="公開の前に、文を確かめる"
+      badge={placeholders > 0 ? `確かめる所 ${placeholders}` : undefined}
+    >
       <p className={styles.note}>
         AR
         ページに出る文です。日付・場所・料金・名前に間違いが無いか確かめてください。画像・動画・声の中の文は入っていません
@@ -38,8 +39,8 @@ export function PageTexts({ config, updating }: Props) {
           「〇〇」のような、仮の文が残っているかもしれません。チャットで頼むか、編集画面で直せます
         </p>
       )}
-      <button
-        type="button"
+      <Button
+        variant="compact"
         className={styles.copy}
         disabled={updating}
         onClick={() => void copy(plainTexts(sections))}
@@ -50,7 +51,7 @@ export function PageTexts({ config, updating }: Props) {
           <Copy size={16} aria-hidden="true" />
         )}
         {copyState === 'copied' ? 'コピーしました' : '全部の文をコピー'}
-      </button>
+      </Button>
       {copyState === 'failed' && (
         <p className={styles.warning} role="alert">
           コピーできませんでした。文を選んでコピーしてください
@@ -77,6 +78,6 @@ export function PageTexts({ config, updating }: Props) {
           </dl>
         </section>
       ))}
-    </details>
+    </PublishFold>
   );
 }

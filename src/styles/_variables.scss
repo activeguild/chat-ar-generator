@@ -1,5 +1,5 @@
 // design.md のトークン定義。色・サイズの生値を書いてよいのはこのファイルだけ。
-// 値は雛形の仮置き。ar-studio のデザインが決まったら design.md と一緒に差し替える
+// 使い分けは design.md に書く。足す・変えるときは両方を直す（pnpm lint が、載っていないトークンを落とす）
 @use "sass:math";
 
 // color
@@ -61,6 +61,12 @@ $size-side-panel: 400px;
 // shadow
 $shadow-raised: 0 2px 8px rgb(10 30 70 / 22%);
 $shadow-panel: 0 12px 48px rgb(10 30 70 / 28%);
+
+// layer
+$z-local: 1;
+$z-side-panel: 5;
+$z-overlay: 10;
+$z-drop: 20;
 
 // breakpoint
 $breakpoint-mobile: 768px;

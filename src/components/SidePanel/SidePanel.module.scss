@@ -6,8 +6,8 @@
   top: 0;
   right: 0;
   bottom: 0;
-  // 編集画面（10）と、落とすときの案内（20）より下
-  z-index: 5;
+  // 編集画面と、落とすときの案内より下
+  z-index: $z-side-panel;
   display: flex;
   flex-direction: column;
   width: min(#{rem($size-side-panel)}, 100%);

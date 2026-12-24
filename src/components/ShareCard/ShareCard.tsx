@@ -6,6 +6,7 @@ import { parsePublicUrl } from '../../lib/publish/printQr';
 import { CARD_HEIGHT, CARD_WIDTH, createShareCard } from '../../lib/publish/shareCard';
 import { useZipDownload } from '../../lib/ui/useZipDownload';
 import { Button } from '../Button/Button';
+import { PublishFold } from '../PublishFold/PublishFold';
 import styles from './ShareCard.module.scss';
 
 type Props = {
@@ -83,11 +84,7 @@ export function ShareCard({ projectId, version, style }: Props) {
   };
 
   return (
-    <details className={styles.box}>
-      <summary className={styles.summary}>
-        <Share2 className={styles.summaryIcon} size={18} aria-hidden="true" />
-        リンクを送ったときのカードを付ける
-      </summary>
+    <PublishFold icon={Share2} title="リンクを送ったときのカードを付ける">
       <form
         className={styles.form}
         noValidate
@@ -150,9 +147,8 @@ export function ShareCard({ projectId, version, style }: Props) {
             width={CARD_WIDTH}
             height={CARD_HEIGHT}
           />
-          <button
-            type="button"
-            className={styles.download}
+          <Button
+            variant="compact"
             disabled={downloading}
             onClick={() =>
               void download(`ar-${projectId}-card.zip`, (signal) =>
@@ -167,7 +163,7 @@ export function ShareCard({ projectId, version, style }: Props) {
           >
             <Download size={16} aria-hidden="true" />
             {downloading ? 'ダウンロードしています…' : 'カードを付けて ZIP でダウンロード'}
-          </button>
+          </Button>
           {downloadError !== null && (
             <p className={styles.error} role="alert">
               {downloadError}
@@ -186,7 +182,7 @@ export function ShareCard({ projectId, version, style }: Props) {
           </ul>
         </CardResult>
       )}
-    </details>
+    </PublishFold>
   );
 }
 

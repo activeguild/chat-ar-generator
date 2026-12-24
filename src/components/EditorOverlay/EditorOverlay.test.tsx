@@ -988,6 +988,35 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(undo()).toBeDisabled();
   });
 
+  it('形の見本は、キーで続けて選んでも 1 回ずつ戻り、いまの形を押しても 1 回分にならない。開き直すと閉じている（editor-shape-picker.md の R4〜R6）', async () => {
+    stubMatchMedia(true);
+    const { unmount } = setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    const sample = (name: string) =>
+      within(screen.getByRole('list', { name: '形の見本' })).getByRole('button', { name });
+    await userEvent.click(sample('円すい'));
+    expect(undo()).toBeDisabled();
+    sample('ハート').focus();
+    await userEvent.tab();
+    expect(sample('星')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(sample('星')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.tab();
+    await userEvent.keyboard(' ');
+    expect(sample('三日月')).toHaveAttribute('aria-pressed', 'true');
+    expect(sample('三日月')).toHaveFocus();
+    await userEvent.click(undo());
+    expect(sample('星')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(sample('円すい')).toHaveAttribute('aria-pressed', 'true');
+    expect(undo()).toBeDisabled();
+    unmount();
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    expect(screen.getByRole('button', { name: '見本から選ぶ' })).toBeInTheDocument();
+  });
+
   it('アップロードを待つ間・確定を送っている間は、ボタンもキーも働かない。断られて戻れば使える', async () => {
     stubMatchMedia(true);
     const onUpload = vi.fn(() => new Promise(() => {}) as never);

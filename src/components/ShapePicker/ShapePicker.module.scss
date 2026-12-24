@@ -4,33 +4,27 @@
   display: flex;
   flex-direction: column;
   gap: rem($spacing-sm);
-}
 
-// 絵と文と印を並べるので、Button の soft とは中の並べ方だけが違う
-.toggle {
-  display: flex;
-  gap: rem($spacing-sm);
-  align-items: center;
-  width: 100%;
-  min-height: rem($size-row-action);
-  padding: rem($spacing-xs) rem($spacing-md) rem($spacing-xs) rem($spacing-xs);
-  border: none;
-  border-radius: rem($radius-control);
-  background: $color-tint;
-  color: $color-tint-text;
-  font: inherit;
-  font-weight: $font-weight-bold;
-  text-align: left;
-  cursor: pointer;
+  // Button・SampleChoices の同じ指定より優先させるため、.picker の中に書く
+  .toggle {
+    gap: rem($spacing-sm);
+    width: 100%;
+    padding: rem($spacing-xs) rem($spacing-md) rem($spacing-xs) rem($spacing-xs);
+    text-align: left;
+  }
 
-  &:hover {
-    opacity: 0.75;
+  // 細い列でも 2 列は並べる（1 列だと 28 個が縦に長すぎて見比べられない）
+  .samples {
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(#{rem(88px)}, calc(50% - #{rem($spacing-xs)})), 1fr)
+      );
   }
 }
 
+// 細い列（幅 768px の画面）では、文の幅を残すように絵のほうを縮める
 .current {
   flex: 0 1 rem(64px);
-  // 細い列（幅 768px の画面）では、文が折り返しすぎないように絵を縮める
   min-width: rem($spacing-2xl);
   aspect-ratio: 2 / 1;
   object-fit: cover;
@@ -38,7 +32,7 @@
 }
 
 .text {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -52,55 +46,6 @@
 
 .note {
   margin: 0;
-  color: $color-gray-600;
+  color: $color-gray-700;
   font-size: rem($font-size-sm);
-}
-
-.list {
-  display: grid;
-  // 細い列でも 2 列は並べる（1 列だと 28 個が縦に長すぎて見比べられない）
-  grid-template-columns: repeat(
-      auto-fill,
-      minmax(min(#{rem(88px)}, calc(50% - #{rem($spacing-xs)})), 1fr)
-    );
-  gap: rem($spacing-sm);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shape {
-  display: flex;
-  flex-direction: column;
-  gap: rem($spacing-xs);
-  width: 100%;
-  height: 100%;
-  padding: rem($spacing-xs);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-button);
-  background: $color-white;
-  color: $color-black;
-  font-family: inherit;
-  font-size: rem($font-size-sm);
-  text-align: center;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-
-  &:hover {
-    background: $color-gray-100;
-  }
-
-  &[aria-pressed="true"] {
-    border-color: $color-primary;
-    box-shadow: 0 0 0 1px $color-primary;
-    color: $color-primary;
-  }
-}
-
-.sample {
-  display: block;
-  width: 100%;
-  aspect-ratio: 2 / 1;
-  object-fit: cover;
-  border-radius: rem($spacing-xs);
 }
