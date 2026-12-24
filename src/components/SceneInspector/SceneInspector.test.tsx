@@ -62,6 +62,32 @@ const section = (name: SceneSection): SceneSelection => ({ kind: 'section', sect
 const BEACH = { type: 'scene' as const, scene: 'beach-day' as const };
 
 describe('SceneInspector', () => {
+  it('選んだオブジェクトの大きさを、ほかのオブジェクトにもそろえる', async () => {
+    render(<Harness start={object(1)} />);
+    const button = screen.getByRole('button', { name: '大きさをそろえる' });
+    await userEvent.click(button);
+    expect(latest.objects.map((o) => o.scale)).toEqual([2, 2, 2, 2]);
+    expect(latest.objects.map((o) => o.height)).toEqual([undefined, 1, undefined, undefined]);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button).toHaveFocus();
+  });
+
+  it('誤りのある項目は、直すまでほかのオブジェクトにそろえられない', () => {
+    render(<Harness start={object(0)} />);
+    const enabled = (name: string) =>
+      !(screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
+    fireEvent.change(screen.getByLabelText('大きさ（0.2〜3 倍）'), { target: { value: '5' } });
+    expect(enabled('大きさをそろえる')).toBe(false);
+    expect(enabled('色をそろえる')).toBe(true);
+    fireEvent.change(screen.getByLabelText('大きさ（0.2〜3 倍）'), { target: { value: '' } });
+    expect(enabled('大きさをそろえる')).toBe(false);
+    fireEvent.change(screen.getByLabelText('大きさ（0.2〜3 倍）'), { target: { value: '3' } });
+    expect(enabled('大きさをそろえる')).toBe(true);
+    const code = screen.getAllByDisplayValue('#FF0000').at(-1) as HTMLElement;
+    fireEvent.change(code, { target: { value: '#FF' } });
+    expect(enabled('色をそろえる')).toBe(false);
+  });
+
   it('選んだオブジェクトの形・色・ラベル・大きさを直す', async () => {
     render(<Harness start={object(1)} />);
     const group = screen.getByRole('group', { name: '2. 円すい' });

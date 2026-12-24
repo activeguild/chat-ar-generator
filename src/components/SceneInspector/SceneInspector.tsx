@@ -22,6 +22,7 @@ import {
 import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
 import { SCENES, type SceneId, sceneName } from '../../lib/ar360/scenes';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
+import { AlignOthers } from '../AlignOthers/AlignOthers';
 import { Button } from '../Button/Button';
 import {
   CheckField,
@@ -882,6 +883,12 @@ function ObjectFields({
           onChange={(scale) => setObject({ scale })}
         />
       </FieldGroup>
+      <AlignOthers
+        config={config}
+        index={index}
+        hasError={(field) => errorsAt(`${path}.${field}`).length > 0}
+        onChange={onChange}
+      />
     </div>
   );
 }

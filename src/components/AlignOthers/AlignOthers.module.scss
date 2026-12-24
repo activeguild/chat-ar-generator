@@ -1,0 +1,45 @@
+@use "../../styles/variables" as *;
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+}
+
+.field {
+  padding: rem($spacing-xs) rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-black;
+  font-family: inherit;
+  font-size: rem($font-size-sm);
+  line-height: $line-height-base;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: $color-primary;
+    background: $color-gray-100;
+  }
+
+  &:disabled {
+    color: $color-gray-600;
+    cursor: not-allowed;
+  }
+
+  &[aria-pressed="true"]:not(:disabled) {
+    border-color: $color-primary;
+    color: $color-primary;
+
+    // 色だけに頼らず、そろっていることを印でも見せる（読み上げは aria-pressed が伝える）
+    &::before {
+      content: "✓ ";
+    }
+  }
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-600;
+  font-size: rem($font-size-sm);
+}
