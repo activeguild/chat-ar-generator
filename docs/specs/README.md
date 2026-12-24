@@ -115,3 +115,4 @@
 | [ar360-ambient-sound.md](./ar360-ambient-sound.md) | 360 度の体験で、景色に合う環境音（波・雨・風・小鳥・虫の声・水の中）を流す | 確定 |
 | [lp-pattern.md](./lp-pattern.md) | LP（開始画面）の背景に、水玉・青海波などの模様を敷く（360 度・画像トラッキング） | 確定 |
 | [firework-on-bright.md](./firework-on-bright.md) | 花火を、明るい背景の上でも色のまま見せる（360 度・画像トラッキング） | 確定 |
+| [part-motion.md](./part-motion.md) | 画像トラッキングの部品を、出た後も浮く・弾む・揺れる・脈打つように動かす | 確定 |

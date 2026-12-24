@@ -25,6 +25,8 @@ import {
   ImageTrackingConfigSchema,
   INFO_DESCRIPTION,
   ORBITS,
+  PART_MOTION_DESCRIPTION,
+  PART_MOTIONS,
   PART_TYPES,
   SHOW_ON_PC_DESCRIPTION,
   TAP_TYPES,
@@ -308,6 +310,7 @@ const PLACEMENT_PROPERTIES = {
     description:
       'かざす画像の中心の周りを回る（shape・image・text だけ。省略は回らない）。slow は 20 秒・normal は 10 秒・fast は 5 秒で 1 周。x・y に置いた所までの距離が半径になる',
   },
+  motion: { type: 'string', enum: [...PART_MOTIONS], description: PART_MOTION_DESCRIPTION },
 };
 const PLACEMENT_REQUIRED = ['x', 'y', 'z', 'size', 'tilt', 'appear'];
 

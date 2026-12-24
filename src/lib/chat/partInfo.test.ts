@@ -51,6 +51,15 @@ describe('keepPartInfo（省いた説明の引き継ぎ。part-tap-info.md の R
     expect(notice).toBe(KEPT('りんご'));
   });
 
+  it('同じ形が 2 つあっても、動きを付けただけなら前の説明を残す（part-motion.md の R9）', () => {
+    const before = [star({ x: -0.5, info: apple }), star({ x: 0.5, info: pear })];
+    const next = [star({ x: -0.5, motion: 'float' }), star({ x: 0.5, motion: 'float' })];
+    expect(keepPartInfo(before, next).parts).toEqual([
+      star({ x: -0.5, motion: 'float', info: apple }),
+      star({ x: 0.5, motion: 'float', info: pear }),
+    ]);
+  });
+
   it('部品の中身（形・文・画像）を変えたときは、説明が合うか分からないので、付けずに知らせる', () => {
     for (const [before, after] of [
       [heart({ info: apple }), star()],

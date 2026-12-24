@@ -629,3 +629,33 @@ describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on
     expect(text).not.toContain('target.showOnPc');
   });
 });
+
+describe('setConfig（部品の出た後の動きの引き継ぎ。part-motion.md の R9）', () => {
+  const heart = {
+    type: 'shape' as const,
+    shape: 'heart' as const,
+    color: '#FF0000',
+    spin: false,
+    ...{ x: 0, y: 0, z: 0, size: 0.5, tilt: 0, appear: 'pop' as const },
+  };
+  const info = { heading: 'ハート', text: '' };
+  const run = async (config: ArConfig, part: object) => {
+    const record = { ...itRecord(), config };
+    const input = { ...itInput, parts: [...itInput.parts, part] };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+    return { text, part: (record.config as typeof itConfig).parts.at(-1) };
+  };
+
+  it('省いた書き出しでは前の動きと説明を両方残して知らせ、still を書けばやめられる', async () => {
+    const before = {
+      ...itConfig,
+      parts: [...itConfig.parts, { ...heart, info, motion: 'pulse' as const }],
+    };
+    const kept = await run(before, { ...heart, color: '#00FF00' });
+    expect(kept.part).toEqual({ ...heart, color: '#00FF00', info, motion: 'pulse' });
+    expect(kept.text).toContain('parts の motion は書かれていなかったので、前の動きを残しました');
+    const stopped = await run(before, { ...heart, motion: 'still' });
+    expect(stopped.part).toEqual({ ...heart, info });
+    expect(stopped.text).not.toContain('motion');
+  });
+});
