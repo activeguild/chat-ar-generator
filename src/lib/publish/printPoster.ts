@@ -154,8 +154,13 @@ export function fitText(
   measure: (text: string, size: number) => number,
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
+  // 上限からの差が刻みで割り切れなくても、下限は必ず試す（試さないと、入る大きさがあるのに文字ごとに折る）
+  const steps = Math.ceil((box.max - box.min) / SIZE_STEP);
+  const sizes = Array.from({ length: steps + 1 }, (_, i) =>
+    Math.max(box.max - i * SIZE_STEP, box.min),
+  );
   for (const units of [splitWords(text), characters]) {
-    for (let size = box.max; size >= box.min; size -= SIZE_STEP) {
+    for (const size of sizes) {
       const fits = (line: string) => measure(line.trim(), size) <= box.width;
       const lines = wrap(units, fits);
       if (lines.every(fits) && lines.length * size * LINE_HEIGHT <= box.height) {

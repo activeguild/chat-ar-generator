@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fontSize, square, stubCanvas } from '../../../test/canvas';
+import { splitWords } from './printPoster';
 import { createSnsPost } from './snsPost';
 
 afterEach(() => {
@@ -126,6 +127,31 @@ describe('createSnsPost', () => {
     expect(right + cell * 4).toBeLessThanOrEqual(410);
     expect(top - cell * 4).toBeGreaterThanOrEqual(960);
     expect(bottom + cell * 4).toBeLessThanOrEqual(1350);
+  });
+
+  it('上限に近い長さの案内の文でも、行の頭に句読点が来ず、語の途中で折れない', () => {
+    const { g, texts } = stubCanvas();
+    const width = (text: string) => (/^[\x20-\x7e]$/.test(text) ? 0.6 : 1);
+    g.measureText = (text: string) => ({
+      width: [...text].reduce((sum, c) => sum + width(c), 0) * fontSize(g.font),
+    });
+    const message =
+      'スマートフォンのカメラでQRコードを読み取り、キャラクターを全部見つけるとオリジナルステッカーをプレゼントいたします。';
+    createSnsPost({ ...post, message }, scene);
+    const scan = texts().findIndex((t) => t.text === SCAN);
+    const lines = texts()
+      .slice(1, scan)
+      .map((t) => t.text);
+    expect(lines.join('')).toBe(message);
+    expect(lines.length).toBeGreaterThan(1);
+    const words = splitWords(message);
+    const breaks = words.map((_, i) => words.slice(0, i + 1).join('').length);
+    let at = 0;
+    for (const line of lines) {
+      at += line.length;
+      expect(breaks).toContain(at);
+      expect(line).not.toMatch(/^[、。]/);
+    }
   });
 
   it('いちばん長い URL（300 文字）・見出し・案内の文を一緒に入れても、URL の全部の文字が下に収まる', () => {

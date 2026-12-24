@@ -94,6 +94,11 @@ describe('fitText', () => {
     });
   });
 
+  it('いちばん小さな大きさまで、語の途中で折らずに入らないかを試す', () => {
+    const { size, lines } = fitText('AAAAAAAA BBBBBBBB', { ...box, min: 12 }, square);
+    expect({ size, lines }).toEqual({ size: 12, lines: ['AAAAAAAA', 'BBBBBBBB'] });
+  });
+
   it('どうしても入らないときは、いちばん小さな大きさで全部の文字を残す', () => {
     const { size, lines } = fitText('A'.repeat(60), box, square);
     expect(size).toBe(10);
