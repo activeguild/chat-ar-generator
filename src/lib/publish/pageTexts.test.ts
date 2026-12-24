@@ -340,7 +340,14 @@ describe('編集画面で足したままの文', () => {
   it('開催概要の項目・説明の見出し・リンクの URL のどれかが仮なら印を付ける', () => {
     const blocks: LpBlock[] = [
       { type: 'button', text: 'はじめる' },
-      { type: 'overview', rows: [{ label: '（仮）会場', value: '本店' }] },
+      {
+        type: 'overview',
+        rows: [
+          { label: '（仮）会場', value: '本店' },
+          { label: '内容', value: '館内を回る宝探し' },
+        ],
+      },
+      { type: 'heading', text: '注意書き', size: 'small' },
     ];
     const object = { shape: 'box', color: '#ff0000', label: '箱' } as const;
     const objects = [{ ...object, info: { heading: '見出し', text: '古い箱' } }];
@@ -370,8 +377,22 @@ describe('isPlaceholder', () => {
     '△％引き',
     '先着○名に',
     '○日間限定',
-    '見出し',
-    ' 文\n',
+    '〇 円',
+    '○ 月 ○ 日から',
+    '4 月 ○ 日',
+    '４月○日',
+    '○月１０日',
+    '2026年○月',
+    '2027年○月上旬',
+    '○月下旬',
+    '○時から○時',
+    '10時○分',
+    '10:00〜○時まで',
+    '定員：○名',
+    '先着 ○ 名',
+    '○名',
+    '場所\n○階',
+    '第○回',
     'XX月XX日',
     'xx 店',
     'ＸＸ店',
@@ -406,7 +427,15 @@ describe('isPlaceholder', () => {
     '○日本語対応',
     '●円形劇場',
     '●時間\n10 時から',
-    '見出しの一覧',
+    '二〇二〇年4月',
+    '二〇三〇年10月1日',
+    '一〇月10日',
+    '二〇時30分',
+    '期間限定○×クイズ',
+    '会場限定●お早めに',
+    '4月○日曜 ×月曜',
+    '営業日 4月○日曜・祝日',
+    '見出し',
     '友だちに教える',
     'XXL サイズ',
     'BOXX',
@@ -421,6 +450,15 @@ describe('isPlaceholder', () => {
     '',
   ])('「%s」は仮の文ではない', (text) => {
     expect(isPlaceholder(text)).toBe(false);
+  });
+});
+
+describe('その欄に始めに入る文', () => {
+  it('ちょうど同じ文だけを仮の文とみなす', () => {
+    expect(isPlaceholder('見出し', '見出し')).toBe(true);
+    expect(isPlaceholder(' 文\n', '文')).toBe(true);
+    expect(isPlaceholder('見出しの一覧', '見出し')).toBe(false);
+    expect(isPlaceholder('内容', '項目')).toBe(false);
   });
 });
 
