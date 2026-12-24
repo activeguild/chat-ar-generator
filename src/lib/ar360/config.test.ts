@@ -1383,15 +1383,23 @@ describe('写真の文字（photo-caption.md）', () => {
 describe('写真の枠（photo-frame.md）', () => {
   const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
 
-  it.each(['none', 'white', 'instant', 'color', 'confetti', 'gold'])(
-    '%s を受け付ける',
-    (photoFrame) => {
-      const config = withUi({ photo: 'bottom', photoFrame });
-      expect(parseAr360Config(config)).toEqual({ ok: true, config });
-    },
-  );
+  it.each([
+    'none',
+    'white',
+    'instant',
+    'color',
+    'confetti',
+    'gold',
+    'sakura',
+    'snow',
+    'hearts',
+    'stars',
+  ])('%s を受け付ける', (photoFrame) => {
+    const config = withUi({ photo: 'bottom', photoFrame });
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
 
-  it('決めた 6 つのほかは断る', () => {
+  it('決めた 10 種類のほかは断る', () => {
     const result = parseAr360Config(withUi({ photo: 'bottom', photoFrame: 'heart' }));
     expect(result.ok ? [] : result.errors).toEqual([expect.stringMatching(/^ui\.photoFrame: /)]);
   });
