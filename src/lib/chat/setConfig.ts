@@ -93,7 +93,6 @@ function parseInput(
     // 360 度から切り替えたときは、かざす画像の前の値が無い
     const before = record.config !== null && isImageTracking(record.config) ? record.config : null;
     const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
-    // 説明の引き継ぎは、ほかの設定が同じかどうかで同じ部品を見分けるので、動きを戻してから行う
     const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
     const info = keepPartInfo(before?.parts ?? null, motion.parts);
     return {

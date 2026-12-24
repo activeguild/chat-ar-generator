@@ -87,12 +87,16 @@ const PULSE = { grow: 0.1, seconds: 1.8 };
 /** 0 から始まり、なめらかに 1 まで上がって戻る */
 const swell = (turns) => (1 - Math.cos(turns * TURN)) / 2;
 
+/** 並んだ部品の動きがそろわないよう、index 番目の部品の始まりを遅らせる秒数（20 個まで重ならない） */
+export const motionDelay = (index) => ((index * 0.618) % 1) * 1.4;
+
 /**
  * 登場し終えてから seconds 秒の、出た後の動きの姿。止まった姿から始まる。angle は起きている角度（立体は直角）、size は部品の幅。
  * scale 大きさの倍率 / roll 部品の正面の軸まわりの傾き / y・z 置いた所からのずれ。
- * どれも置いた所を中心に動かす（立てた部品では下の端なので、画像に沈まない）
+ * どれも置いた所を中心に動かす（立てた部品では下の端なので、画像に沈まない）。
+ * sink は、止まった姿で画像の面より下にある深さ（立体だけ。球やハートは下が沈んでいる）
  */
-export function motionPose(motion, seconds, { angle, size }) {
+export function motionPose(motion, seconds, { angle, size, sink = 0 }) {
   const pose = { scale: 1, roll: 0, y: 0, z: 0 };
   if (seconds <= 0) return pose;
   let rise = 0;
@@ -103,9 +107,12 @@ export function motionPose(motion, seconds, { angle, size }) {
   }
   if (motion === 'sway') {
     pose.roll = SWAY.angle * Math.sin((seconds / SWAY.seconds) * TURN);
-    // 傾いて下がる側の角が、画像に沈む分だけ持ち上げる
-    rise = (size / 2) * Math.abs(Math.sin(pose.roll)) * Math.sin(angle);
+    // 傾いて下がる側の角が、画像に沈む分だけ手前に出す
+    return { ...pose, z: (size / 2) * Math.abs(Math.sin(pose.roll)) * Math.sin(angle) };
   }
-  if (motion === 'pulse') pose.scale = 1 + PULSE.grow * swell(seconds / PULSE.seconds);
+  if (motion === 'pulse') {
+    pose.scale = 1 + PULSE.grow * swell(seconds / PULSE.seconds);
+    return { ...pose, z: sink * (pose.scale - 1) };
+  }
   return { ...pose, y: rise * Math.cos(angle), z: rise * Math.sin(angle) };
 }

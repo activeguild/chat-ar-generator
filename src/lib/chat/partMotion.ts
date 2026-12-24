@@ -1,29 +1,26 @@
 import type { ImageTrackingPart } from '../imageTracking/config';
 import { partName } from '../imageTracking/editing';
+import { alike, type Keepable, placeOf, surePairs } from './partPairs';
 
-type Moving = Extract<ImageTrackingPart, { type: 'shape' | 'image' | 'text' | 'link' }>;
-
-const canMove = (part: ImageTrackingPart): part is Moving =>
+const canMove = (part: ImageTrackingPart): part is Keepable =>
   part.type === 'shape' || part.type === 'image' || part.type === 'text' || part.type === 'link';
 
-/** 部品の中身。同じ中身なら、場所や大きさが変わっても同じ部品とみなす */
-function contentOf(part: Moving): string {
-  if (part.type === 'shape') return `shape ${part.shape}`;
-  if (part.type === 'link') return `link ${part.url}`;
-  return part.type === 'text' ? `text ${part.text}` : `image ${part.file}`;
-}
-
-/** 前と後の部品の組。中身の同じものどうしを先に、残りは種類の同じものどうしを組にする */
-function groupsOf(before: Moving[], after: Moving[]): { olds: Moving[]; news: Moving[] }[] {
-  const group = (olds: Moving[], news: Moving[], keyOf: (part: Moving) => string) =>
-    [...new Set(olds.map(keyOf))].map((key) => ({
-      olds: olds.filter((part) => keyOf(part) === key),
-      news: news.filter((part) => keyOf(part) === key),
-    }));
-  const same = group(before, after, contentOf).filter(({ news }) => news.length > 0);
-  const matched = new Set(same.flatMap(({ olds, news }) => [...olds, ...news]));
-  const isLeft = (part: Moving) => !matched.has(part);
-  return [...same, ...group(before.filter(isLeft), after.filter(isLeft), (part) => part.type)];
+/**
+ * 前の部品と同じ部品の組。文・画像・形を変えただけの部品は、同じ種類で同じ場所にあり、
+ * ほかに紛らわしいものが無いときだけ組にする（注意書きなど、別に足した部品へ動きを移さない）
+ */
+function pairsOf(before: Keepable[], after: Keepable[]): Map<Keepable, Keepable> {
+  const pairs = surePairs(before, after, (part) => part.motion === undefined);
+  const paired = new Set(pairs.values());
+  const near = (list: Keepable[], part: Keepable) =>
+    list.filter((other) => other.type === part.type && placeOf(other) === placeOf(part));
+  for (const old of before) {
+    const [to, ...others] = near(after, old);
+    if (pairs.has(old) || !to || others.length > 0 || paired.has(to)) continue;
+    if (alike(after, old).length > 0 || alike(before, to).length > 0) continue;
+    if (near(before, old).length === 1) pairs.set(old, to);
+  }
+  return pairs;
 }
 
 /**
@@ -35,22 +32,22 @@ export function keepPartMotion(
   next: ImageTrackingPart[],
 ): { parts: ImageTrackingPart[]; notice: string } {
   const all = previous ?? [];
-  const kept = new Map<ImageTrackingPart, Moving['motion']>();
-  const lost: string[] = [];
-  for (const { olds, news } of groupsOf(all.filter(canMove), next.filter(canMove))) {
-    const alike = olds.every(({ motion }) => motion === olds[0]?.motion);
-    if (news.length === olds.length || (alike && news.length > 0)) {
-      for (const [i, part] of news.entries()) {
-        const motion = (olds[i] ?? olds[0])?.motion;
-        if (part.motion === undefined && motion !== undefined) kept.set(part, motion);
-      }
-      continue;
-    }
-    for (const old of olds) {
-      if (old.motion !== undefined) lost.push(partName(old, all.indexOf(old)));
-    }
-  }
-  const names = next.flatMap((part, i) => (kept.has(part) ? [partName(part, i)] : [])).join('・');
+  const after = next.filter(canMove);
+  const pairs = pairsOf(all.filter(canMove), after);
+  const kept = new Map<ImageTrackingPart, Keepable['motion']>();
+  for (const [from, to] of pairs) if (to.motion === undefined) kept.set(to, from.motion);
+  const paired = new Set(pairs.values());
+  // 同じ中身の残りの部品すべてに動きが書かれていれば、前の動きは書き直されたとみなす
+  const isRewritten = (old: Keepable) => {
+    const rest = alike(after, old).filter((part) => !paired.has(part));
+    return rest.length > 0 && rest.every((part) => part.motion !== undefined);
+  };
+  const lost = all.flatMap((old, i) =>
+    canMove(old) && old.motion !== undefined && !pairs.has(old) && !isRewritten(old)
+      ? [partName(old, i)]
+      : [],
+  );
+  const names = next.flatMap((part, i) => (kept.get(part) ? [partName(part, i)] : [])).join('・');
   const parts = next.map((part) => {
     const motion = kept.get(part);
     if (motion !== undefined) return { ...part, motion } as ImageTrackingPart;

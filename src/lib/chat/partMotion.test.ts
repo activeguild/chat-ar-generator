@@ -10,7 +10,7 @@ const shape = (value: string, more: object = {}) =>
   part({ type: 'shape', shape: value, color: '#FF0000', spin: false, ...more });
 const image = (file: string, more: object = {}) => part({ type: 'image', file, ...more });
 const link = (url: string, more: object = {}) =>
-  part({ type: 'link', label: '買う', url, ...more });
+  part({ type: 'link', label: '買う', url, color: '#2E6BE5', textColor: '#FFFFFF', ...more });
 const card = part({ type: 'card', heading: '見出し' });
 
 const KEPT = (names: string) =>
@@ -51,29 +51,62 @@ describe('keepPartMotion（省いた動きの引き継ぎ。part-motion.md の R
     expect(notice).toBe(KEPT(name));
   });
 
-  it('同じ中身の部品の動きがどれも同じなら、数が変わっても残す', () => {
+  it('足した同じ形には付けない（どれが元の部品か決められるとき）', () => {
     const star = shape('star', { motion: 'float' });
-    const { parts } = keepPartMotion([star, star], [shape('star'), shape('star'), shape('star')]);
-    expect(parts).toEqual([star, star, star]);
+    const { parts, notice } = keepPartMotion([star], [shape('star'), shape('star', { x: 1 })]);
+    expect(parts).toEqual([star, shape('star', { x: 1 })]);
+    expect(notice).toBe(KEPT('1. 3D の形'));
   });
 
-  it('同じ中身の部品で動きが違うときは、数が同じなら並びの順に残し、違えば外して知らせる', () => {
-    const before = [shape('star', { motion: 'float' }), shape('star')];
-    expect(keepPartMotion(before, [shape('star'), shape('star')]).parts).toEqual(before);
-    expect(keepPartMotion(before, [shape('star')])).toEqual({
-      parts: [shape('star')],
-      notice: LOST('1. 3D の形'),
+  it('同じ形が 2 つあって並びだけが入れ替わったら、場所の同じ部品に残す', () => {
+    const left = shape('star', { x: -0.5, motion: 'float' });
+    const right = shape('star', { x: 0.5 });
+    const { parts } = keepPartMotion([left, right], [right, shape('star', { x: -0.5 })]);
+    expect(parts).toEqual([right, left]);
+  });
+
+  it('どの部品のものか決められない動きは、付けずに知らせる', () => {
+    const before = [shape('star', { x: -0.5, motion: 'float' }), shape('star', { x: 0.5 })];
+    const next = [shape('star', { x: 0.1 }), shape('star', { x: 0.9 })];
+    expect(keepPartMotion(before, next)).toEqual({ parts: next, notice: LOST('1. 3D の形') });
+  });
+
+  it('同じ形の 1 つを消し、残りに動きを書いていれば、外れたとは知らせない', () => {
+    const before = [shape('star', { x: -0.5, motion: 'float' }), shape('star', { x: 0.5 })];
+    expect(keepPartMotion(before, [shape('star', { x: 0, motion: 'float' })])).toEqual({
+      parts: [shape('star', { x: 0, motion: 'float' })],
+      notice: '',
+    });
+    expect(keepPartMotion(before, [shape('star', { x: 0, motion: 'still' })])).toEqual({
+      parts: [shape('star', { x: 0 })],
+      notice: '',
     });
   });
 
-  it('中身を変えた部品には、同じ種類で並びの同じ前の部品の動きを残す', () => {
-    const before = [text('新発売', { motion: 'pulse' }), shape('star', { motion: 'sway' })];
-    const { parts, notice } = keepPartMotion(before, [text('発売中'), shape('heart')]);
-    expect(parts).toEqual([
-      text('発売中', { motion: 'pulse' }),
-      shape('heart', { motion: 'sway' }),
-    ]);
-    expect(notice).toBe(KEPT('1. 発売中・2. 3D の形'));
+  it('文だけを変えた部品には、同じ場所なら前の動きを残し、別に足した文字には付けない', () => {
+    const before = [text('新発売', { motion: 'pulse' })];
+    const note = text('※写真はイメージです', { y: -0.5 });
+    const { parts, notice } = keepPartMotion(before, [text('発売中'), note]);
+    expect(parts).toEqual([text('発売中', { motion: 'pulse' }), note]);
+    expect(notice).toBe(KEPT('1. 発売中'));
+    expect(keepPartMotion(before, [note])).toEqual({ parts: [note], notice: LOST('1. 新発売') });
+  });
+
+  it.each([
+    ['前に同じ場所の文字が 2 つ', [text('A', { motion: 'pulse' }), text('B')], [text('C')]],
+    ['後に同じ場所の文字が 2 つ', [text('A', { motion: 'pulse' })], [text('B'), text('C')]],
+    [
+      '元の文字がほかの場所に 2 つある',
+      [text('A', { motion: 'pulse' })],
+      [text('B'), text('A', { x: 1 }), text('A', { x: 1, y: 1 })],
+    ],
+    [
+      '前からある文字が動いてきた',
+      [text('A', { motion: 'pulse' }), text('B', { x: 1 }), text('B', { x: 1, y: 1 })],
+      [text('B')],
+    ],
+  ])('文が変わって紛らわしいとき（%s）は、付けずに知らせる', (_, before, next) => {
+    expect(keepPartMotion(before, next)).toEqual({ parts: next, notice: LOST('1. A') });
   });
 
   it('動きの付いた部品が無くなったら、外れたことを知らせる', () => {

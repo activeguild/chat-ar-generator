@@ -622,6 +622,8 @@ describe('TOOLS', () => {
       'shape・image・text・link だけ',
       '前に付けた動きは省くと残る',
       'still を書く',
+      '1〜3 個だけ',
+      '幅・速さは選べない',
     ])
       expect(PART_MOTION_DESCRIPTION).toContain(words);
     expect(part?.required).toEqual(['type', 'x', 'y', 'z', 'size', 'tilt', 'appear']);

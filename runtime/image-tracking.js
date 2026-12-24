@@ -12,7 +12,7 @@ import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, motionPose } from './part-appear.js';
+import { appearPose, appearSeconds, motionDelay, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -296,7 +296,7 @@ export function startImageTracking(THREE, config) {
       solid: null,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
-      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法 */
+      /** 中身（幅 1 の単位で高さ height）を置く。solid は立体（寝かせられないので、いつも高さの半分を浮かせる）の寸法（low は下の端の高さ） */
       put(object, height, solid = null) {
         const lift = solid ? 0.5 : Math.sin(spec.tilt * DEG);
         tilt.position.z = (height / 2) * lift * spec.size;
@@ -405,7 +405,7 @@ export function startImageTracking(THREE, config) {
         points.push(at.y - center, at.z);
       }
     });
-    return { center, points };
+    return { center, low: box.min.y, points };
   }
 
   function buildShape(spec, part, place) {
@@ -1089,8 +1089,6 @@ void main() {
   // ---------- 毎フレーム ----------
   const worldScale = new THREE.Vector3();
   const motionAxis = new THREE.Vector3();
-  // 並んだ部品の動きがそろわないよう、始まりを部品ごとにずらす（秒）
-  const MOTION_STAGGER = 0.35;
   function animate(elapsed) {
     // 待ち時間と回る速さは実際の秒で数える（描画が遅い端末で、待ち時間や 1 周が長くならないように）。
     // 粒の動きは 1 フレームの進みを小さく抑える（タブを戻した直後などに粒が飛ばないように）
@@ -1131,8 +1129,10 @@ void main() {
       // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
       if (part.settled && motion && !reduceMotion && !still) {
         const angle = solid ? Math.PI / 2 : tilt.rotation.x;
-        const since = shownFor - appearSeconds(appear) - ((index * MOTION_STAGGER) % 1.4);
-        const moved = motionPose(motion, since, { angle, size: body.scale.x });
+        const since = shownFor - appearSeconds(appear) - motionDelay(index);
+        const size = body.scale.x;
+        const sink = solid ? Math.max(0, -(tilt.position.z + solid.low * size)) : 0;
+        const moved = motionPose(motion, since, { angle, size, sink });
         entrance.scale.setScalar(moved.scale);
         entrance.quaternion.setFromAxisAngle(
           motionAxis.set(0, -Math.sin(angle), Math.cos(angle)),

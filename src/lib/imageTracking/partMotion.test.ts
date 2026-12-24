@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motionPose } from '../../../runtime/part-appear.js';
+import { motionDelay, motionPose } from '../../../runtime/part-appear.js';
 
 const RIGHT = Math.PI / 2;
 const REST = { scale: 1, roll: 0, y: 0, z: 0 };
@@ -50,6 +50,32 @@ describe('出た後の動き（part-motion.md の R2〜R4）', () => {
     expect(motionPose('sway', 2.4, standing).roll).toBeCloseTo(0, 5);
     for (const { roll, z } of swayed)
       expect(z - 0.25 * Math.abs(Math.sin(roll))).toBeGreaterThanOrEqual(-1e-9);
+  });
+
+  it.each([15, 30, 45, 60, 75])(
+    '左右に揺れる: 斜め（%i 度）に起こした部品も、下の角が画像に沈まない',
+    (tilt) => {
+      const angle = (tilt * Math.PI) / 180;
+      for (const { roll, z } of poses('sway', { angle, size: 1 })) {
+        // 部品の下の左右の角は、傾いた分だけ面に沿って下がる。その z の向きの分
+        const drop = 0.5 * Math.abs(Math.sin(roll)) * Math.sin(angle);
+        expect(z - drop).toBeGreaterThanOrEqual(-1e-9);
+      }
+    },
+  );
+
+  it('脈打つ: 止まった姿で下が沈んでいる立体（ハート・球）は、それより深く沈まない', () => {
+    for (const t of times) {
+      const { scale, z } = motionPose('pulse', t, { ...standing, sink: 0.2 });
+      expect(z - 0.2 * scale).toBeCloseTo(-0.2, 10);
+    }
+  });
+
+  it('20 個並べても、動きの始まりはどれも違う', () => {
+    const delays = Array.from({ length: 20 }, (_, i) => motionDelay(i)).sort((a, b) => a - b);
+    for (const delay of delays) expect(delay).toBeLessThan(1.4);
+    for (const [i, delay] of delays.slice(1).entries())
+      expect(delay - (delays[i] as number)).toBeGreaterThan(0.03);
   });
 
   it('脈打つ: 1〜1.1 倍に、約 1.8 秒で 1 回伸び縮みする', () => {
