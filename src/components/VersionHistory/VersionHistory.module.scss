@@ -1,40 +1,23 @@
 @use "../../styles/variables" as *;
 
-.box {
-  padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
-  background: $color-white;
-}
-
-.summaryIcon {
-  margin: 0 rem($spacing-xs);
-  color: $color-primary;
-  vertical-align: text-bottom;
-}
-
-.summary {
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-}
-
 .note {
-  margin: rem($spacing-sm) 0 0;
-  color: $color-gray-600;
+  margin: 0;
+  color: $color-gray-700;
   font-size: rem($font-size-sm);
 }
 
 .error {
-  margin: rem($spacing-sm) 0 0;
-  color: $color-error;
+  margin: 0;
+  color: $color-error-text;
   font-size: rem($font-size-sm);
 }
 
 .list {
-  max-height: rem(280px);
-  margin: rem($spacing-sm) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
@@ -42,9 +25,9 @@
   display: flex;
   gap: rem($spacing-md);
   align-items: center;
-  // 一覧の端に置いたボタンのフォーカスの枠が、スクロールの枠で切れないようにする
-  padding: rem($spacing-sm) rem($spacing-xs);
-  border-top: 1px solid $color-gray-200;
+  padding: rem($spacing-md);
+  border-radius: rem($radius-control);
+  background: $color-gray-100;
 }
 
 .text {
@@ -59,7 +42,7 @@
 
 .time {
   margin-left: rem($spacing-sm);
-  color: $color-gray-600;
+  color: $color-gray-700;
   font-size: rem($font-size-sm);
   font-weight: $font-weight-normal;
 }
@@ -72,7 +55,7 @@
 
 .current {
   flex-shrink: 0;
-  color: $color-gray-600;
+  color: $color-gray-700;
   font-size: rem($font-size-sm);
 }
 
@@ -89,7 +72,7 @@
 
   &:disabled {
     border-color: $color-gray-200;
-    color: $color-gray-600;
+    color: $color-gray-700;
     cursor: default;
   }
 

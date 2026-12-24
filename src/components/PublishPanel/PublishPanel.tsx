@@ -1,0 +1,49 @@
+import { Download } from 'lucide-react';
+import { downloadZip } from '../../lib/api/projects';
+import type { PosterStyle } from '../../lib/publish/printPoster';
+import { useZipDownload } from '../../lib/ui/useZipDownload';
+import { Button } from '../Button/Button';
+import { EmbedCode } from '../EmbedCode/EmbedCode';
+import { PrintQr } from '../PrintQr/PrintQr';
+import { ShareCard } from '../ShareCard/ShareCard';
+import styles from './PublishPanel.module.scss';
+
+type Props = {
+  projectId: string;
+  /** 書き出した回数 */
+  version: number;
+  /** ポスターとカードの見た目。設定を読めないプロジェクトでは渡さず、使う欄を出さない */
+  poster?: PosterStyle;
+};
+
+/** 作った AR を外に出す操作。横の欄の「公開する」の中身（docs/specs/create-screen-look.md） */
+export function PublishPanel({ projectId, version, poster }: Props) {
+  const { downloading, downloadError, download } = useZipDownload();
+  return (
+    <>
+      <div className={styles.download}>
+        <Button
+          className={styles.button}
+          disabled={downloading}
+          onClick={() =>
+            void download(`ar-${projectId}.zip`, (signal) => downloadZip(projectId, signal))
+          }
+        >
+          <Download size={18} aria-hidden="true" />
+          {downloading ? 'ダウンロードしています…' : 'ZIP でダウンロード'}
+        </Button>
+        <p className={styles.note}>
+          Web サーバー（HTTPS）に置くと、スマホで開けます。ファイルを直接開いても動きません
+        </p>
+        {downloadError !== null && (
+          <p className={styles.error} role="alert">
+            {downloadError}
+          </p>
+        )}
+      </div>
+      <PrintQr projectId={projectId} poster={poster} />
+      <EmbedCode title={poster?.title ?? 'AR'} />
+      {poster !== undefined && <ShareCard projectId={projectId} version={version} style={poster} />}
+    </>
+  );
+}

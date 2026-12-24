@@ -100,6 +100,7 @@
 | [lp-start-button-in-view.md](./lp-start-button-in-view.md) | 長い LP でも、開始ボタンを画面の端に残していつでも押せるようにする（360 度・画像トラッキング） | 確定 |
 | [treasure-chest-shape.md](./treasure-chest-shape.md) | オブジェクトの形に、金貨の入った宝箱を足す（360 度・画像トラッキング） | 確定 |
 | [snowman-shape.md](./snowman-shape.md) | オブジェクトの形に、帽子とマフラーの付いた雪だるまを足す（360 度・画像トラッキング） | 確定 |
+| [house-shape.md](./house-shape.md) | オブジェクトの形に、三角屋根の家を足す（360 度・画像トラッキング） | 確定 |
 | [trophy-shape.md](./trophy-shape.md) | オブジェクトの形に、優勝カップ（トロフィー）を足す（360 度・画像トラッキング） | 確定 |
 | [editor-align-objects.md](./editor-align-objects.md) | 3D の編集画面（360 度）で、選んだ物の大きさ・揺れ方などをほかの物にもそろえる | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
@@ -126,3 +127,4 @@
 | [icon-buttons.md](./icon-buttons.md) | アイコンで伝わるボタンを、アイコンにする（画面・編集画面） | 確定 |
 | [top-page-look.md](./top-page-look.md) | トップページを、作り始めやすい見た目にする（ロゴ・つづきから・例） | 確定 |
 | [chat-drop-paste-image.md](./chat-drop-paste-image.md) | チャットに、画像を落とす・貼り付けるだけで送れるようにする | 確定 |
+| [create-screen-look.md](./create-screen-look.md) | 作成画面を、チャットとプレビューに集中できる見た目にする（たまに使うものは横の欄にしまう） | 確定 |

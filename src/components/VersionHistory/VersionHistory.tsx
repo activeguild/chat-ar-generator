@@ -1,4 +1,3 @@
-import { History } from 'lucide-react';
 import type { VersionSummary } from '../../lib/projects/types';
 import styles from './VersionHistory.module.scss';
 
@@ -34,11 +33,7 @@ export function VersionHistory({
   );
   if (versions.length < 2) return reason;
   return (
-    <details className={styles.box}>
-      <summary className={styles.summary}>
-        <History className={styles.summaryIcon} size={18} aria-hidden="true" />
-        前の内容に戻す
-      </summary>
+    <>
       <p className={styles.note}>
         書き出したときの内容に戻します。いまの内容もこの一覧に残るので、後で戻し直せます
       </p>
@@ -75,6 +70,6 @@ export function VersionHistory({
           </li>
         ))}
       </ol>
-    </details>
+    </>
   );
 }

@@ -29,6 +29,15 @@
   color: $color-white;
 }
 
+.ghost {
+  width: rem($size-row-action);
+  height: rem($size-row-action);
+  border: none;
+  border-radius: rem($radius-control);
+  background: none;
+  color: $color-black;
+}
+
 .icon {
   width: rem($size-icon);
   height: rem($size-icon);
@@ -38,6 +47,10 @@
 @media (hover: hover) {
   .plain:hover:not(:disabled) {
     border-color: $color-primary;
+    background: $color-gray-100;
+  }
+
+  .ghost:hover:not(:disabled) {
     background: $color-gray-100;
   }
 
