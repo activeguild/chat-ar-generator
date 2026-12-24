@@ -377,6 +377,20 @@ export function viewFrom(turn, height, pitch, roll) {
   };
 }
 
+/**
+ * 上下に動かすだけで物が見える所に入るか。入るなら動かす向き（上は 1、下は -1）、入らなければ 0。
+ * 横に傾けていると、見える所が画面の中でずれて、角度の差だけでは決まらないので、1 度ずつ動かして確かめる。
+ * 見え始める端ではなく、見える範囲の真ん中へ動かす（端が真下に当たると、越えた所で案内が入れ替わる）
+ */
+function pitchToSee(turn, height, { pitch, roll, limit }, area) {
+  const steps = Math.round((2 * limit) / DEG);
+  const seen = Array.from({ length: steps + 1 }, (_, i) => i * DEG - limit).filter((to) =>
+    isInside(viewFrom(turn, height, to, roll), area),
+  );
+  if (seen.length === 0) return 0;
+  return (seen[0] + seen[seen.length - 1]) / 2 > pitch ? 1 : -1;
+}
+
 const BEHIND = 135 * DEG;
 // これより下・上を見ているときは、手のわずかな揺れで方角が大きく変わるので、先に起こしてもらう
 const STEEP = 60 * DEG;
@@ -388,18 +402,18 @@ const STEEP = 60 * DEG;
  */
 export function wayTo(view, area, { turn, rise, pitch, roll, shaky }) {
   if (isInside(view, area)) return '';
-  // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
-  const move = rise - area.raise;
-  const limit = shaky ? 90 * DEG : PITCH_LIMIT;
-  const target = Math.max(-limit, Math.min(limit, pitch + move));
-  const seenFrom = (diff) => isInside(viewFrom(diff, pitch + rise, target, roll), area);
-  // 真下の近くなど、正面に向けても上下だけでは見えない物は、おおよそ正面にあれば上下を案内する
-  const ahead = !seenFrom(0) && Math.abs(turn) <= Math.atan(area.width);
   const steep = shaky && Math.abs(pitch) > STEEP;
   // 真下・真上を越えて寝かせていると、方角も上下も入れ替わる。起こして戻ってから案内する
   const pastVertical = steep && Math.cos(roll) < 0;
-  if (!pastVertical && (seenFrom(turn) || ahead)) {
-    return `${move > 0 ? '上' : '下'}のほうにあります`;
+  if (!pastVertical) {
+    const limit = shaky ? 90 * DEG : PITCH_LIMIT;
+    const move = pitchToSee(turn, pitch + rise, { pitch, roll, limit }, area);
+    if (move !== 0) return `${move > 0 ? '上' : '下'}のほうにあります`;
+    // 真下の近くなど、正面に向けても上下だけでは見えない物は、見える所の中央（視線より raise だけ上）に近づける
+    const ahead = Math.abs(turn) <= Math.atan(area.width);
+    if (ahead && pitchToSee(0, pitch + rise, { pitch, roll, limit }, area) === 0) {
+      return `${rise > area.raise ? '上' : '下'}のほうにあります`;
+    }
   }
   if (steep) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
   if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';

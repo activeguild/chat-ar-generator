@@ -108,94 +108,76 @@ describe('openArea（上の端の部品）', () => {
 });
 
 describe('wayTo（説明の出ている物がどちらにあるか。info-tour.md の R5）', () => {
-  const area = { width: 0.5, above: 1, below: 0.2, raise: 20 * DEG };
+  // 縦持ちのスマホで、カードが画面の下の半分近くを占める
+  const phone = { width: 0.27, above: 0.5, below: 0.06, raise: 12 * DEG };
+  type Pose = { pitch: number; roll?: number; shaky?: boolean };
+  /** 方角の差 turn・見上げる角度 height の物を、pitch を見ているときに案内する文（角度は度） */
+  const guide = (
+    turn: number,
+    height: number,
+    { pitch, roll = 0, shaky = true }: Pose,
+    area = phone,
+  ) =>
+    wayTo(viewFrom(turn * DEG, height * DEG, pitch * DEG, roll * DEG), area, {
+      turn: turn * DEG,
+      rise: (height - pitch) * DEG,
+      pitch: pitch * DEG,
+      roll: roll * DEG,
+      shaky,
+    });
+
   it.each([
     ['中央', { x: 0, y: 0, z: -2 }],
-    ['右上の端', { x: 0.9, y: 1.9, z: -2 }],
-    ['下の端', { x: 0, y: -0.39, z: -2 }],
+    ['右上の端', { x: 0.53, y: 0.99, z: -2 }],
+    ['下の端', { x: 0, y: -0.11, z: -2 }],
   ])('見える所（%s）にあれば、何も出さない', (_name, view) => {
-    expect(wayTo(view, area, { turn: 0, rise: 0, pitch: 0, roll: 0, shaky: true })).toBe('');
+    expect(wayTo(view, phone, { turn: 0, rise: 0, pitch: 0, roll: 0, shaky: true })).toBe('');
   });
 
-  // 画面の左右の端は 26.6 度
+  // 画面の左右の端は 15.1 度
   it.each([
-    [100, 0, '右のほうにあります'],
-    [27, 50, '右のほうにあります'],
-    [-27, 50, '左のほうにあります'],
-    [-134, 0, '左のほうにあります'],
-    [136, 0, '後ろのほうにあります'],
-    [-136, 60, '後ろのほうにあります'],
-    [0, 94, '上のほうにあります'],
-    [26, -40, '下のほうにあります'],
-    // 視線より上でも、見える所の中央（20 度上）より下なら、カードの裏にある
-    [0, 19, '下のほうにあります'],
-    [0, 21, '上のほうにあります'],
-  ])('見える所に無ければ、方角の差 %i 度・見上げる角度の差 %i 度から「%s」', (turn, rise, text) => {
-    // 60 度下を向いていると、正面の上のほうの物も、カメラから見ると後ろ（z が正）にある
-    const view = { x: 0, y: 3, z: 0.5 };
-    expect(
-      wayTo(view, area, {
-        turn: turn * DEG,
-        rise: rise * DEG,
-        pitch: -60 * DEG,
-        roll: 0,
-        shaky: true,
-      }),
-    ).toBe(text);
+    [100, 0, 0, '右のほうにあります'],
+    [16, 0, 0, '右のほうにあります'],
+    [-16, 0, 0, '左のほうにあります'],
+    [-134, 0, 0, '左のほうにあります'],
+    [136, 0, 0, '後ろのほうにあります'],
+    [-136, 0, -60, '後ろのほうにあります'],
+    [14, 40, 0, '上のほうにあります'],
+    [14, -40, 0, '下のほうにあります'],
+    // 60 度下を向いていると、正面の上のほうの物も、カメラから見ると後ろにある
+    [0, 34, -60, '上のほうにあります'],
+  ])(
+    '方角の差 %i 度・見上げる角度 %i 度の物は、%i 度を見ていれば「%s」',
+    (turn, height, pitch, text) => {
+      expect(guide(turn, height, { pitch })).toBe(text);
+    },
+  );
+
+  it('視線より上にあっても、カードの裏なら「下」と案内する', () => {
+    const tallCard = openArea(60 * DEG, 0.46, 0.07, 0.4);
+    expect(guide(0, 4, { pitch: 0 }, tallCard)).toBe('下のほうにあります');
+    expect(guide(0, 8, { pitch: 0 }, tallCard)).toBe('');
   });
 
   // 真下・真上の近くでは、手のわずかな揺れで方角が大きく変わる。先に起こしてもらい、起きたら左右・後ろを案内する
   it.each([
-    [-61, 0, 94, '上のほうにあります'],
-    [-85, 100, 85, '上のほうにあります'],
-    [-90, 180, 90, '上のほうにあります'],
-    [61, -100, -61, '下のほうにあります'],
-    // 後ろの低い所の物へも、先に起こしてもらう（さらに下げさせると、後ろの案内にたどり着けない）
-    [-65, 180, 12, '上のほうにあります'],
-    [-63, 90, 7, '上のほうにあります'],
-    [65, 180, 10, '下のほうにあります'],
+    [-61, 0, 33, '上のほうにあります'],
+    [-85, 100, 0, '上のほうにあります'],
+    [-90, 180, 0, '上のほうにあります'],
+    [61, -100, 0, '下のほうにあります'],
+    // 横・後ろの低い所の物へも、先に起こしてもらう（下げさせると、左右・後ろの案内にたどり着けない）
+    [-65, 180, -53, '上のほうにあります'],
+    [-63, 90, -56, '上のほうにあります'],
+    [65, 180, 53, '下のほうにあります'],
   ])(
-    '%i 度を見ているときは、方角の差が %i 度でも、起こす向きだけを案内する',
-    (pitch, turn, rise, text) => {
-      const difference = {
-        turn: turn * DEG,
-        rise: rise * DEG,
-        pitch: pitch * DEG,
-        roll: 0,
-        shaky: true,
-      };
-      expect(wayTo({ x: 3, y: 0, z: 2 }, area, difference)).toBe(text);
+    '%i 度を見ているときは、方角の差が %i 度・見上げる角度 %i 度でも、起こす向きだけを案内する',
+    (pitch, turn, height, text) => {
+      expect(guide(turn, height, { pitch })).toBe(text);
     },
   );
 
-  // 縦持ちのスマホで、斜め前の低い所の物。どの傾きから始めても、横に傾けて持っていても、案内のとおりに動けば見える
-  it.each(
-    [0, 10, -10, 25, -25].flatMap((roll) =>
-      [-10, -53, -59, -62, -74, -89].map((from): [number, number] => [roll, from]),
-    ),
-  )('横に %i 度傾けて %i 度から案内のとおりに動くと、斜め前の低い所の物が見える', (roll, from) => {
-    const phone = { width: 0.27, above: 0.5, below: 0.06, raise: 12 * DEG };
-    for (const [azimuth, height] of [
-      [40, -63],
-      [21, -45],
-      [23.5, -45],
-      [-24, -45],
-    ] as const) {
-      let pitch = from * DEG;
-      let turn = azimuth * DEG;
-      let text = '';
-      for (let i = 0; i < 200; i++) {
-        const view = viewFrom(turn, height * DEG, pitch, roll * DEG);
-        const difference = { turn, rise: height * DEG - pitch, pitch, roll: roll * DEG };
-        text = wayTo(view, phone, { ...difference, shaky: true });
-        if (text === '上のほうにあります') pitch += DEG;
-        else if (text === '下のほうにあります') pitch -= DEG;
-        else if (text === '右のほうにあります') turn -= DEG;
-        else if (text === '左のほうにあります') turn += DEG;
-        else break;
-      }
-      expect(text).toBe('');
-    }
+  it('足元の物を見せるのにもっと下げる必要があるときは、深く下を見ていても「下」と案内する', () => {
+    expect(guide(0, -70, { pitch: -61 })).toBe('下のほうにあります');
   });
 
   // 真下を 15 度越えると、方角の差と横の傾きが 180 度になる
@@ -205,31 +187,15 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
   ])(
     '真下・真上を越えて %i 度を見ているときは、深く向けて見る物でも、起こす向きを案内する',
     (pitch, text) => {
-      const phone = { width: 0.27, above: 0.5, below: 0.06, raise: 12 * DEG };
-      const height = Math.sign(pitch) * 76;
-      const difference = { turn: Math.PI, rise: (height - pitch) * DEG, pitch: pitch * DEG };
-      const view = viewFrom(Math.PI, height * DEG, pitch * DEG, Math.PI);
-      expect(wayTo(view, phone, { ...difference, roll: Math.PI, shaky: true })).toBe(text);
+      expect(guide(180, Math.sign(pitch) * 76, { pitch, roll: 180 })).toBe(text);
     },
   );
 
-  // 844×340 の横向きで、長い説明のカードが上の部品の近くまで届き、空いた所が狭い
-  it('空いた所の狭い横長の画面を 30 度傾けて持っていても、案内のとおりに動けば見える', () => {
-    const narrow = openArea(60 * DEG, 2.48, 0.2, 0.25);
-    const seen = [-50, -20, 0, 30].map((from) => {
-      let pitch = from * DEG;
-      for (let i = 0; i < 100; i++) {
-        const difference = { turn: 0, rise: -pitch, pitch, roll: 30 * DEG, shaky: true };
-        const text = wayTo(viewFrom(0, 0, pitch, 30 * DEG), narrow, difference);
-        if (text === '') return true;
-        pitch += text === '上のほうにあります' ? DEG : -DEG;
-      }
-      return false;
-    });
-    expect(seen).toEqual([true, true, true, true]);
+  it('ドラッグで見回しているときは、方角が定まっているので、深く下を見ていても左右を案内する', () => {
+    expect(guide(-60, -50, { pitch: -63, shaky: false })).toBe('左のほうにあります');
   });
 
-  // 縦の画角 60 度・横長の画面。見下ろす角度 76 度の物を中央に映すには 82 度見下ろすが、ドラッグでは 80 度まで
+  // ドラッグでは 80 度までしか見下ろせない
   it.each([
     [180, -76, '後ろのほうにあります'],
     [100, -76, '右のほうにあります'],
@@ -240,26 +206,48 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     'ドラッグで、方角の差 %i 度・見上げる角度 %i 度の物は、見回せる上限までで見えるかで決める',
     (turn, height, text) => {
       const wide = { width: 1, above: 0.45, below: 0.05, raise: 11 * DEG };
-      const pitch = -40 * DEG;
-      const difference = {
-        turn: turn * DEG,
-        rise: height * DEG - pitch,
-        pitch,
-        roll: 0,
-        shaky: false,
-      };
-      expect(wayTo({ x: 0, y: -1, z: 1 }, wide, difference)).toBe(text);
+      expect(guide(turn, height, { pitch: -40, shaky: false }, wide)).toBe(text);
     },
   );
 
-  it('足元の物を見せるのにもっと下げる必要があるときは、深く下を見ていても「下」と案内する', () => {
-    // 66 度見下ろす物を、見える所の中央（20 度上）に映すには、86 度見下ろす
-    const difference = { turn: 0, rise: -5 * DEG, pitch: -61 * DEG, roll: 0, shaky: true };
-    expect(wayTo({ x: 0, y: -1, z: -2 }, area, difference)).toBe('下のほうにあります');
-  });
-
-  it('ドラッグで見回しているときは、方角が定まっているので、深く下を見ていても左右を案内する', () => {
-    const difference = { turn: -60 * DEG, rise: 13 * DEG, pitch: -63 * DEG, roll: 0, shaky: false };
-    expect(wayTo({ x: -3, y: 0, z: -2 }, area, difference)).toBe('左のほうにあります');
+  describe('案内のとおりに 1 度ずつ動くと、どの持ち方から始めても見える', () => {
+    const MOVES: Record<string, { pitch?: number; turn?: number }> = {
+      上のほうにあります: { pitch: 1 },
+      下のほうにあります: { pitch: -1 },
+      右のほうにあります: { turn: -1 },
+      左のほうにあります: { turn: 1 },
+      後ろのほうにあります: { turn: -1 },
+    };
+    const follow = (turn: number, height: number, pose: Required<Pose>, area: typeof phone) => {
+      const now = { turn, pitch: pose.pitch };
+      for (let i = 0; i < 400; i++) {
+        const move = MOVES[guide(now.turn, height, { ...pose, pitch: now.pitch }, area)];
+        if (move === undefined) return true;
+        now.pitch += move.pitch ?? 0;
+        now.turn += move.turn ?? 0;
+      }
+      return false;
+    };
+    const AREAS = [
+      ['縦持ち', openArea(60 * DEG, 0.46, 0.12, 0.42)],
+      ['縦持ちで短いカード', openArea(60 * DEG, 0.46, 0.07, 0.75)],
+      // 844×340 の横向きで、長い説明のカードが上の部品の近くまで届く
+      ['空いた所の狭い横長', openArea(60 * DEG, 2.48, 0.2, 0.25)],
+    ] as const;
+    it.each(
+      AREAS.flatMap(([name, area]) => [0, 10, -25, 40].map((roll) => [name, roll, area] as const)),
+    )('%s・横に %i 度の傾き', (_name, roll, area) => {
+      const stuck = [];
+      for (const height of [-70, -63, -45, 0, 45]) {
+        for (const turn of [0, 21, 40, 100, 170]) {
+          for (const pitch of [-89, -62, -18, 10]) {
+            if (!follow(turn, height, { pitch, roll, shaky: true }, area)) {
+              stuck.push({ height, turn, pitch });
+            }
+          }
+        }
+      }
+      expect(stuck).toEqual([]);
+    });
   });
 });
