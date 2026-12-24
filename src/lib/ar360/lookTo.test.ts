@@ -198,6 +198,22 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     }
   });
 
+  // 844×340 の横向きで、長い説明のカードが上の部品の近くまで届き、空いた所が狭い
+  it('空いた所の狭い横長の画面を 30 度傾けて持っていても、案内のとおりに動けば見える', () => {
+    const narrow = openArea(60 * DEG, 2.48, 0.2, 0.25);
+    const seen = [-50, -20, 0, 30].map((from) => {
+      let pitch = from * DEG;
+      for (let i = 0; i < 100; i++) {
+        const difference = { turn: 0, rise: -pitch, pitch, roll: 30 * DEG, shaky: true };
+        const text = wayTo(viewFrom(0, 0, pitch, 30 * DEG), narrow, difference);
+        if (text === '') return true;
+        pitch += text === '上のほうにあります' ? DEG : -DEG;
+      }
+      return false;
+    });
+    expect(seen).toEqual([true, true, true, true]);
+  });
+
   // 縦の画角 60 度・横長の画面。見下ろす角度 76 度の物を中央に映すには 82 度見下ろすが、ドラッグでは 80 度まで
   it.each([
     [180, -76, '後ろのほうにあります'],

@@ -389,7 +389,7 @@ const STEEP = 60 * DEG;
 export function wayTo(view, area, { turn, rise, pitch, roll, shaky }) {
   if (isInside(view, area)) return '';
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
-  const move = rise - area.raise * Math.cos(roll);
+  const move = rise - area.raise;
   const limit = shaky ? 90 * DEG : PITCH_LIMIT;
   const target = Math.max(-limit, Math.min(limit, pitch + move));
   const seenFrom = (diff) => isInside(viewFrom(diff, pitch + rise, target, roll), area);
@@ -885,6 +885,22 @@ export function startAr360(THREE, config) {
 
   // ---------- 押すと出る説明（docs/specs/ar360-tap-info.md） ----------
   const explains = !features.findGame && config.objects.some((spec) => spec.info);
+  // 最後に押した指 { id, at, endedAt }。どの部品より先に見るため capture で受ける
+  let press = null;
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      press = { id: e.pointerId, at: e.timeStamp, endedAt: null };
+    },
+    true,
+  );
+  window.addEventListener(
+    'pointerup',
+    (e) => {
+      if (press?.id === e.pointerId) press.endedAt = e.timeStamp;
+    },
+    true,
+  );
   const infos = createPartInfo(THREE, {
     camera,
     anchor: world,
@@ -899,7 +915,7 @@ export function startAr360(THREE, config) {
     onStep: ({ index }) => startTour(items[index]),
     where: ({ index }, cardTop) => wayToItem(items[index], cardTop),
     // 写真の「閉じる」を続けて押した 2 回目が、裏のカードのボタンに当たる
-    isStray: () => isStrayTap(photoClosedAt, performance.now()),
+    isStray: (click) => isStrayTap(photoClosedAt, pressTime(click, press)),
   });
 
   // 「前へ」「次へ」で開いた物のほうへ回る（docs/specs/info-tour.md）。回すのはドラッグで見回しているときだけ
@@ -1945,21 +1961,6 @@ export function startAr360(THREE, config) {
     });
     // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
     // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
-    let press = null; // 最後に押した指 { id, at, endedAt }
-    window.addEventListener(
-      'pointerdown',
-      (e) => {
-        press = { id: e.pointerId, at: e.timeStamp, endedAt: null };
-      },
-      true,
-    );
-    window.addEventListener(
-      'pointerup',
-      (e) => {
-        if (press?.id === e.pointerId) press.endedAt = e.timeStamp;
-      },
-      true,
-    );
     // Enter を押したままにすると、押したボタンの click がくり返し届く。カードが出入りするとフォーカスが移り、
     // 続きの click が移った先のボタンに当たるので、くり返しの分は働かせない
     window.addEventListener(

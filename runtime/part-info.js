@@ -78,7 +78,7 @@ function keyedOut(video, uv) {
  * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
  * onStep は「前へ」「次へ」で開いた部品を受け取る。where は説明の出ている部品がどちらにあるかの文を返す
  * （カードの上の端の位置（px）も渡す。見えていれば空）。
- * isStray は、ほかの画面を閉じたときの続きなど、カードのボタンを押したつもりのない押し方か
+ * isStray は click を受け取り、ほかの画面を閉じたときの続きなど、カードのボタンを押したつもりのない押し方かを返す
  */
 export function createPartInfo(
   THREE,
@@ -93,7 +93,7 @@ export function createPartInfo(
     hintsBehind = false,
     onStep = (_part) => {},
     where = (_part, _cardTop) => '',
-    isStray = () => false,
+    isStray = (_click) => false,
   },
 ) {
   const items = [];
@@ -130,8 +130,8 @@ export function createPartInfo(
     const buttons = element('div', { className: 'part-info-buttons' });
     const button = (textContent, press) => {
       const made = element('button', { type: 'button', textContent });
-      made.addEventListener('click', () => {
-        if (!isStray()) press();
+      made.addEventListener('click', (e) => {
+        if (!isStray(e)) press();
       });
       buttons.append(made);
       return made;

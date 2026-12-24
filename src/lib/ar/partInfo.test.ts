@@ -52,7 +52,7 @@ type Options = {
   hintsBehind?: boolean;
   onStep?: (part: unknown) => void;
   where?: (part: unknown, cardTop: number) => string;
-  isStray?: () => boolean;
+  isStray?: (click: Event) => boolean;
 };
 function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
@@ -827,11 +827,13 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
 
     it('写真のプレビューを続けて閉じた 2 回目など、押したつもりのない押し方では、ボタンが効かない（R2）', () => {
       let stray = true;
-      const { infos, fruits } = three({ isStray: () => stray });
+      const isStray = vi.fn((_click: Event) => stray);
+      const { infos, fruits } = three({ isStray });
       infos.open(fruits[0]);
       later(400);
       for (const text of ['次へ', '前へ', '閉じる']) button(text).click();
       expect(heading()).toBe('りんご');
+      expect(isStray.mock.lastCall?.[0]).toMatchObject({ type: 'click', target: closeButton() });
       stray = false;
       button('次へ').click();
       expect(heading()).toBe('なし');
