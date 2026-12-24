@@ -125,6 +125,14 @@ describe('横の欄（create-screen-look.md）', () => {
     expect(screen.queryByText('ZIP でダウンロード')).toBeNull();
   });
 
+  it('「公開する」の欄に、書き出した設定の文を並べる（publish-text-check.md の R1）', async () => {
+    await open({ ...published, config: { ...editConfig, title: '〇〇の森' } });
+    await press(PUBLISH);
+    const name = panel(PUBLISH).getByText('ページの名前');
+    expect(name.nextElementSibling).toHaveTextContent('〇〇の森仮の文かもしれません');
+    expect(panel(PUBLISH).getByText('確かめる所 1')).toBeVisible();
+  });
+
   it('押したものの欄を開き、別のものを押すと入れ替わる（R3）', async () => {
     await open();
     await press(PUBLISH);

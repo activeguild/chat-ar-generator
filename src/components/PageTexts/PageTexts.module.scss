@@ -1,0 +1,103 @@
+@use "../../styles/variables" as *;
+
+.box {
+  padding: rem($spacing-md);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+}
+
+.summary {
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+}
+
+.summaryIcon {
+  margin: 0 rem($spacing-xs);
+  color: $color-primary;
+  vertical-align: text-bottom;
+}
+
+.count {
+  display: inline-block;
+  margin-left: rem($spacing-sm);
+  padding: 0 rem($spacing-sm);
+  border: 1px solid $color-error-text;
+  border-radius: rem($radius-pill);
+  color: $color-error-text;
+  font-size: rem($font-size-sm);
+}
+
+.note,
+.warning {
+  margin: rem($spacing-sm) 0 0;
+  color: $color-gray-700;
+  font-size: rem($font-size-sm);
+}
+
+.warning {
+  color: $color-error-text;
+}
+
+.copy {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
+  min-height: rem($size-touch);
+  margin-top: rem($spacing-sm);
+  padding: 0 rem($spacing-lg);
+  border: 1px solid $color-primary;
+  border-radius: rem($radius-control);
+  background: $color-white;
+  color: $color-primary;
+  font: inherit;
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &:hover {
+    background: $color-primary;
+    color: $color-white;
+  }
+}
+
+.section {
+  margin-top: rem($spacing-md);
+  padding-top: rem($spacing-md);
+  border-top: 1px solid $color-gray-200;
+}
+
+.heading {
+  margin: 0;
+  font-size: rem($font-size-base);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-sm);
+  margin: rem($spacing-sm) 0 0;
+}
+
+.marked {
+  padding: rem($spacing-sm);
+  border: 1px solid $color-error-text;
+  border-radius: rem($radius-control);
+}
+
+.name {
+  color: $color-gray-700;
+  font-size: rem($font-size-sm);
+}
+
+.text {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  display: block;
+  color: $color-error-text;
+  font-size: rem($font-size-sm);
+  font-weight: $font-weight-bold;
+}

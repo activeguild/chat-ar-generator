@@ -1,9 +1,11 @@
 import { Download } from 'lucide-react';
 import { downloadZip } from '../../lib/api/projects';
+import type { ArConfig } from '../../lib/ar/config';
 import type { PosterStyle } from '../../lib/publish/printPoster';
 import { useZipDownload } from '../../lib/ui/useZipDownload';
 import { Button } from '../Button/Button';
 import { EmbedCode } from '../EmbedCode/EmbedCode';
+import { PageTexts } from '../PageTexts/PageTexts';
 import { PrintQr } from '../PrintQr/PrintQr';
 import { ShareCard } from '../ShareCard/ShareCard';
 import styles from './PublishPanel.module.scss';
@@ -14,13 +16,16 @@ type Props = {
   version: number;
   /** ポスターとカードの見た目。設定を読めないプロジェクトでは渡さず、使う欄を出さない */
   poster?: PosterStyle;
+  /** 書き出した設定。読めないプロジェクトでは null にして、文を確かめる欄を出さない */
+  config: ArConfig | null;
 };
 
 /** 作った AR を外に出す操作。横の欄の「公開する」の中身（docs/specs/create-screen-look.md） */
-export function PublishPanel({ projectId, version, poster }: Props) {
+export function PublishPanel({ projectId, version, poster, config }: Props) {
   const { downloading, downloadError, download } = useZipDownload();
   return (
     <>
+      {config !== null && <PageTexts config={config} />}
       <div className={styles.download}>
         <Button
           className={styles.button}

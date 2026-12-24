@@ -667,6 +667,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                       projectId={project.id}
                       version={publishedVersion}
                       poster={config === null ? undefined : posterStyle(config)}
+                      config={config}
                     />
                   ),
                 },

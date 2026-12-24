@@ -90,6 +90,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | PublishPanel | `src/components/PublishPanel/` | 横の欄の「公開する」の中身。塗りの「ZIP でダウンロード」と注意の文、その下に PrintQr・EmbedCode・ShareCard |
 | PhonePanel | `src/components/PhonePanel/` | 横の欄の「スマホで開く」の中身。中央に QR コード・URL・「URL をコピー」のアイコン（押すと 2 秒、チェックの印と「コピーしました」） |
 | UsageSummary | `src/components/UsageSummary/` | 横の欄の「設定」の中身。Claude の使用量の金額（`$font-size-xl`・太字）と、トークン数の内訳 |
+| PageTexts | `src/components/PageTexts/` | 「公開する」の欄のいちばん上の「公開の前に、文を確かめる」。開閉する欄に枠線の「全部の文をコピー」と、まとまりごとの文の一覧。仮の文かもしれない文は `$color-error-text` の枠と「仮の文かもしれません」、見出しの横に数（`docs/specs/publish-text-check.md`） |
 | PrintQr | `src/components/PrintQr/` | 「公開する」の欄の「印刷用の QR コードを作る」。開閉する欄に URL の入力・QR コード・PNG と SVG の保存 |
 | VersionHistory | `src/components/VersionHistory/` | 横の欄の「前の内容に戻す」の中身。書き出した版の一覧（`$color-gray-100` の地・`$radius-control`）と「戻す」（枠線のボタン）、戻している間の文・戻せなかった理由（`docs/specs/restore-version.md`） |
 | PrintPoster    | `src/components/PrintPoster/` | PrintQr で QR コードを作った後、同じ欄の下に出す「ポスター・カード・卓上 POP・SNS の画像」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、絵を入れるチェック、塗りの「ポスターを作る」「配るカードを作る」「卓上 POP を作る」「SNS の画像を作る」（同格）、作った物ごとに見本（幅 240px）と PNG の保存（`docs/specs/print-poster.md`・`docs/specs/print-poster-picture.md`・`docs/specs/print-cards.md`・`docs/specs/print-pop.md`・`docs/specs/sns-post-image.md`） |
