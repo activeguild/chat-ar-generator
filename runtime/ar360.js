@@ -2,7 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
-import { pauseWhileHidden, playAmbientSound } from './ambient-sound.js';
+import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
@@ -1625,7 +1625,8 @@ export function startAr360(THREE, config) {
     try {
       actx = new (window.AudioContext || window.webkitAudioContext)();
       master = actx.createGain();
-      master.gain.value = 0.7;
+      // 体験画面のプレビューでは、音の準備（最初に画面を押したとき）より先にボタンで消せる
+      master.gain.value = soundOn ? 0.7 : 0;
       master.connect(actx.destination);
       actx.resume();
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
@@ -1633,8 +1634,7 @@ export function startAr360(THREE, config) {
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
       // 編集画面では、直すたびに組み直して鳴り直すので流さない
       if (ambientSound !== 'none' && !editor) {
-        playAmbientSound(actx, ambientSound, master);
-        pauseWhileHidden(actx, () => soundOn);
+        playAmbientSound(actx, ambientSound, createSoundGate(actx, master).node);
       }
     } catch (err) {
       console.warn(err);

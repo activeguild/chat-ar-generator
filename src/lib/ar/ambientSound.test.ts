@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  pauseWhileHidden,
+  createSoundGate,
   playAmbientSound,
   renderAmbientSound,
   SOUND_RATE,
@@ -172,60 +172,70 @@ describe('環境音を流す', () => {
   });
 });
 
-describe('隠れたページでは止める（R5）', () => {
+describe('環境音を止める（R5・R14）', () => {
+  function open(actx = fakeContext()) {
+    const gate = { gain: { value: 9 }, connect: vi.fn() };
+    const master = {};
+    const { node, stop } = createSoundGate({ ...actx, createGain: () => gate }, master);
+    expect(node).toBe(gate);
+    expect(gate.connect).toHaveBeenCalledWith(master);
+    return { gate, stop, actx };
+  }
   const setHidden = (hidden: boolean) => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
     document.dispatchEvent(new Event('visibilitychange'));
   };
+  const send = (data: unknown, origin = window.location.origin) =>
+    window.dispatchEvent(new MessageEvent('message', { data, origin }));
+  const press = () => window.dispatchEvent(new Event('pointerup'));
 
-  it('隠れたら止め、戻ったら鳴らす', () => {
-    const actx = fakeContext();
-    const stop = pauseWhileHidden(actx, () => true);
+  it('隠れている間だけ音量を 0 にし、時計は止めない（ほかの音がたまって一度に鳴らない）', () => {
+    const { gate, stop, actx } = open();
+    expect(gate.gain.value).toBe(1);
     setHidden(true);
-    expect(actx.suspend).toHaveBeenCalledTimes(1);
-    expect(actx.resume).not.toHaveBeenCalled();
+    expect(gate.gain.value).toBe(0);
+    expect(actx.suspend).not.toHaveBeenCalled();
     setHidden(false);
-    expect(actx.resume).toHaveBeenCalledTimes(1);
+    expect(gate.gain.value).toBe(1);
+    expect(actx.resume).not.toHaveBeenCalled();
     stop();
     setHidden(true);
-    expect(actx.suspend).toHaveBeenCalledTimes(1);
+    expect(gate.gain.value).toBe(1);
   });
 
-  it('「音なし」にしていたら、戻っても鳴らさない', () => {
-    const actx = fakeContext();
-    const stop = pauseWhileHidden(actx, () => false);
+  it('編集画面を開いた知らせで止め、次にページを押すまで鳴らさない。ほかのサイトからの知らせでは止めない', () => {
+    const { gate, stop } = open();
+    send({ type: 'ar-quiet' }, 'https://example.com');
+    send({ type: 'other' });
+    send(null);
+    expect(gate.gain.value).toBe(1);
+    send({ type: 'ar-quiet' });
+    expect(gate.gain.value).toBe(0);
     setHidden(true);
     setHidden(false);
-    expect(actx.resume).not.toHaveBeenCalled();
+    expect(gate.gain.value).toBe(0);
+    press();
+    expect(gate.gain.value).toBe(1);
     stop();
+    send({ type: 'ar-quiet' });
+    expect(gate.gain.value).toBe(1);
   });
 
-  it('戻っても端末に止められたままなら、次に画面を押したときに鳴らす', () => {
-    const actx = fakeContext();
-    let on = true;
-    const stop = pauseWhileHidden(actx, () => on);
-    window.dispatchEvent(new Event('pointerup'));
-    expect(actx.resume).not.toHaveBeenCalled();
-    actx.state = 'interrupted';
-    window.dispatchEvent(new Event('pointerup'));
-    expect(actx.resume).toHaveBeenCalledTimes(1);
-    on = false;
-    window.dispatchEvent(new Event('pointerup'));
-    expect(actx.resume).toHaveBeenCalledTimes(1);
-    stop();
-    on = true;
-    window.dispatchEvent(new Event('pointerup'));
-    expect(actx.resume).toHaveBeenCalledTimes(1);
-  });
-
-  it('止める・戻すのを端末に断られても、誤りを外に出さない', async () => {
+  it('端末に止められていたら、戻ったときと、次に画面を押したときに鳴らし直す', async () => {
+    const actx = { ...fakeContext(), state: 'interrupted' };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const actx = fakeContext();
     const refused = new Error('refused');
-    actx.suspend.mockRejectedValue(refused);
-    const stop = pauseWhileHidden(actx, () => true);
+    actx.resume.mockRejectedValueOnce(refused);
+    const { stop } = open(actx);
     setHidden(true);
+    expect(actx.resume).not.toHaveBeenCalled();
+    setHidden(false);
+    expect(actx.resume).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(refused));
+    press();
+    expect(actx.resume).toHaveBeenCalledTimes(2);
     stop();
+    press();
+    expect(actx.resume).toHaveBeenCalledTimes(2);
   });
 });

@@ -6,6 +6,8 @@ export const SOUND_RATE = 22050;
 // くり返しの終わりを始まりに重ねて、継ぎ目を消す長さ（秒）
 const SEAM = 1;
 const FADE_IN = 2;
+// チャット画面が編集画面を開くときに、プレビューのページへ送る知らせ（src/components/PreviewPanel/PreviewPanel.tsx）
+const QUIET_MESSAGE = 'ar-quiet';
 
 const TAU = Math.PI * 2;
 
@@ -322,23 +324,44 @@ export function playAmbientSound(actx, sound, destination) {
 }
 
 /**
- * ページが隠れている間は音を止める（描画と違い、鳴り続ける音は隠れても自動では止まらない）。
- * isOn は「音あり」か。返す関数を呼ぶと、見るのをやめる
+ * 環境音だけの音量の口を作って返す。ページが隠れている間と、チャット画面が編集画面を開いたときは音を止める
+ * （描画と違い、鳴り続ける音は、隠れても別の画面が重なっても自動では止まらない）。
+ * AudioContext ごと止めると時計も止まり、その間に予約した花火などの音が、戻った瞬間にまとめて鳴る。
+ * stop を呼ぶと、見るのをやめる
  */
-export function pauseWhileHidden(actx, isOn) {
-  const change = (action) => actx[action]().catch((err) => console.warn(err));
+export function createSoundGate(actx, destination) {
+  const gate = actx.createGain();
+  gate.connect(destination);
+  let quiet = false;
+  const update = () => {
+    gate.gain.value = quiet || document.hidden ? 0 : 1;
+  };
+  // iOS は、電話や別のアプリで止めた音を、画面を押すまで戻させないことがある
+  const wake = () => {
+    if (actx.state !== 'running') actx.resume().catch((err) => console.warn(err));
+  };
   const onVisibility = () => {
-    if (document.hidden) change('suspend');
-    else if (isOn()) change('resume');
+    update();
+    if (!document.hidden) wake();
   };
-  // iOS は、電話などで止めた音を、画面を押すまで戻させないことがある
+  const onMessage = (event) => {
+    if (event.origin !== window.location.origin || event.data?.type !== QUIET_MESSAGE) return;
+    quiet = true;
+    update();
+  };
   const onPress = () => {
-    if (isOn() && actx.state !== 'running') change('resume');
+    quiet = false;
+    update();
+    wake();
   };
+  update();
   document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('message', onMessage);
   window.addEventListener('pointerup', onPress);
-  return () => {
+  const stop = () => {
     document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('message', onMessage);
     window.removeEventListener('pointerup', onPress);
   };
+  return { node: gate, stop };
 }

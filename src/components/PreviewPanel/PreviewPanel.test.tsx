@@ -326,6 +326,21 @@ describe('PreviewPanel', () => {
       expect(onEdit).toHaveBeenLastCalledWith('scene');
     });
 
+    it('押すと、どちらのプレビューにも環境音を止める知らせを送ってから開く（ar360-ambient-sound.md の R14）', async () => {
+      stubMatchMedia(true);
+      const onEdit = vi.fn();
+      render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={onEdit} />);
+      const posts = [...document.querySelectorAll('iframe')].map((frame) =>
+        vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation(() => {}),
+      );
+      expect(posts).toHaveLength(2);
+      await userEvent.click(screen.getByRole('button', { name: '3D を編集' }));
+      for (const post of posts) {
+        expect(post).toHaveBeenCalledExactlyOnceWith({ type: 'ar-quiet' }, window.location.origin);
+      }
+      expect(onEdit).toHaveBeenCalledExactlyOnceWith('scene');
+    });
+
     it('出ている方にだけ出す', async () => {
       stubMatchMedia(true);
       render(<PreviewPanel projectId="p1" version={2} share={null} onEdit={() => {}} />);

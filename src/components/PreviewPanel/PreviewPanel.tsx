@@ -36,6 +36,13 @@ const VIEWS: { value: View; label: string }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
+/** 編集画面はプレビューの上に重なるだけなので、流れている環境音を止める（runtime/ambient-sound.js が受け取る） */
+function quietPreviews() {
+  for (const frame of document.querySelectorAll('iframe')) {
+    frame.contentWindow?.postMessage({ type: 'ar-quiet' }, window.location.origin);
+  }
+}
+
 export function PreviewPanel({
   projectId,
   version,
@@ -60,7 +67,10 @@ export function PreviewPanel({
         aria-label={label}
         title={label}
         disabled={editDisabled}
-        onClick={() => onEdit(target)}
+        onClick={() => {
+          quietPreviews();
+          onEdit(target);
+        }}
       >
         ✎
       </button>
