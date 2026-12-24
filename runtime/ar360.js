@@ -423,7 +423,7 @@ export function wayTo(place, { forward, up }, area, shaky) {
   // 真下の近くでは、同じ横のずれでも方角の差が大きく出るので、横のずれ（画面に入る幅との比）で決める
   const beside = Math.abs(Math.sin(turn)) * Math.cos(heightOf(place));
   const ahead = steep
-    ? Math.abs(turn) < 90 * DEG && beside <= 0.5 * area.width
+    ? Math.abs(turn) < 90 * DEG && beside <= Math.min(0.15, 0.5 * area.width)
     : Math.abs(turn) <= 3 * DEG;
   if (ahead) return vertical(heightOf(place) - heightOf(middle));
   if (steep) return vertical(-forward.y);

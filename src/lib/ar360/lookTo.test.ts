@@ -266,9 +266,9 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
       AREAS.flatMap(([name, area]) => [0, 10, -20, 25].map((roll) => [name, roll, area] as const)),
     )('%s・横に %i 度の傾き', (_name, roll, area) => {
       const stuck = [];
-      for (const height of [-70, -63, -45, 0, 45]) {
-        for (const turn of [0, 21, 40, 100, 170]) {
-          for (const pitch of [-150, -105, -89, -62, -18, 10, 130]) {
+      for (const height of [-70, -63, -55, -47, 0, 45]) {
+        for (const turn of [0, 21, 40, 78, 100, 170]) {
+          for (const pitch of [-150, -105, -89, -70, -62, -18, 10, 130]) {
             if (!follow(turn, height, { pitch, roll }, area)) {
               stuck.push({ height, turn, pitch });
             }
