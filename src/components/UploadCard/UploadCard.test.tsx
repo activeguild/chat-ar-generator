@@ -33,6 +33,19 @@ describe('UploadCard', () => {
     );
   });
 
+  it.each([
+    ['画像（用途なし）', undefined, true],
+    ['360 度背景', 'background', true],
+    ['かざす画像', 'target', true],
+    ['動画', 'video', false],
+    ['声', 'audio', false],
+  ] as const)('大きな画像は縮めると書いておく（%s）', (_, purpose, shown) => {
+    setup(false, { ...question, purpose });
+    expect(screen.queryAllByText('大きな画像は、使える大きさに自動で縮めます')).toHaveLength(
+      shown ? 1 : 0,
+    );
+  });
+
   it('「画像を選ぶ」でファイルを選ぶと渡し、選択を空に戻す', async () => {
     const { onFile } = setup();
     const input = screen.getByLabelText('依頼された画像');

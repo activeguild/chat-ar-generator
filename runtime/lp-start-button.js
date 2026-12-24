@@ -28,3 +28,26 @@ export function keepStartInView() {
   }
   update();
 }
+
+/** 開始画面の間、裏の体験中の部品をキーボードで選べず、読み上げソフトにも読まれないようにする（docs/specs/ar-keyboard.md） */
+export function coverHud() {
+  for (const hud of document.querySelectorAll('.hud')) hud.inert = true;
+}
+
+export function lpHasFocus() {
+  return document.getElementById('start').contains(document.activeElement);
+}
+
+/**
+ * 開始画面から体験に移る。押せなくした開始ボタンからはブラウザがフォーカスを外すので、開始ボタンを押してから
+ * 許可の答えなどを待つときは、押した時点の lpHasFocus() を渡す
+ */
+export function leaveLp(hadFocus = lpHasFocus()) {
+  document.getElementById('start').style.display = 'none';
+  for (const hud of document.querySelectorAll('.hud')) hud.inert = false;
+  if (!hadFocus) return;
+  // 開始画面は体験中の部品より後ろにあり、そのままだと次の Tab がページの外へ出る。body にフォーカスして先頭に戻す
+  document.body.tabIndex = -1;
+  document.body.focus({ preventScroll: true });
+  document.body.removeAttribute('tabindex');
+}

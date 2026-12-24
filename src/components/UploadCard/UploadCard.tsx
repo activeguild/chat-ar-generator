@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { cardPurpose } from '../../lib/ar360/images';
 import { skipOption } from '../../lib/chat/a2ui';
 import type { Question, UploadPurpose } from '../../lib/projects/types';
-import { UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
+import { IMAGE_FIT_NOTE, imageSendRule, UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
 import { Button } from '../Button/Button';
 import styles from './UploadCard.module.scss';
 
@@ -56,6 +56,7 @@ export function UploadCard({ question, disabled, onFile, onSkip }: Props) {
           </Button>
         )}
       </div>
+      {imageSendRule(purpose) !== null && <p className={styles.note}>{IMAGE_FIT_NOTE}</p>}
     </section>
   );
 }
