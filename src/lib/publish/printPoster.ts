@@ -228,27 +228,41 @@ function drawPlain(g: CanvasRenderingContext2D, poster: Poster) {
   drawQr(g, poster.url, QR);
 }
 
-/** 360 度画像の正面を、紙の左右いっぱいに描く。横に長すぎる画像は、高さいっぱいまでにして横を狭める */
-function drawScene(g: CanvasRenderingContext2D, image: HTMLImageElement, top: number) {
-  const height = PICTURE_BOTTOM - top;
-  const scale = Math.min((image.width * SCENE_VIEW) / WIDTH, image.height / height);
-  const w = WIDTH * scale;
-  const h = height * scale;
+/** 絵を描く場所（左上と大きさ） */
+type PictureBox = { x: number; y: number; width: number; height: number };
+
+/** 360 度画像の正面で、場所をいっぱいに埋める。横に長すぎる画像は、高さいっぱいまでにして横を狭める */
+export function drawScene(g: CanvasRenderingContext2D, image: HTMLImageElement, box: PictureBox) {
+  const scale = Math.min((image.width * SCENE_VIEW) / box.width, image.height / box.height);
+  const w = box.width * scale;
+  const h = box.height * scale;
   const x = (image.width - w) / 2;
   const y = (image.height - h) / 2;
-  g.drawImage(image, x, y, w, h, 0, top, WIDTH, height);
+  g.drawImage(image, x, y, w, h, box.x, box.y, box.width, box.height);
+}
+
+/** 画像の全体を、場所の中央にいちばん大きく置いたときの場所 */
+export function fitPicture(image: HTMLImageElement, box: PictureBox): PictureBox {
+  const scale = Math.min(box.width / image.width, box.height / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  return {
+    x: box.x + (box.width - width) / 2,
+    y: box.y + (box.height - height) / 2,
+    width,
+    height,
+  };
 }
 
 /** かざす画像の全体を、余白の内側にいちばん大きく描く */
 function drawTarget(g: CanvasRenderingContext2D, image: HTMLImageElement, top: number) {
-  const bottom = PICTURE_BOTTOM - TARGET_MARGIN.bottom;
-  const room = { width: WIDTH - TARGET_MARGIN.side * 2, height: bottom - top };
-  const scale = Math.min(room.width / image.width, room.height / image.height);
-  const w = image.width * scale;
-  const h = image.height * scale;
-  const x = (WIDTH - w) / 2;
-  const y = top + (room.height - h) / 2;
-  g.drawImage(image, 0, 0, image.width, image.height, x, y, w, h);
+  const { x, y, width, height } = fitPicture(image, {
+    x: TARGET_MARGIN.side,
+    y: top,
+    width: WIDTH - TARGET_MARGIN.side * 2,
+    height: PICTURE_BOTTOM - TARGET_MARGIN.bottom - top,
+  });
+  g.drawImage(image, 0, 0, image.width, image.height, x, y, width, height);
 }
 
 function drawWithPicture(
@@ -259,7 +273,8 @@ function drawWithPicture(
   const noMessage = poster.message === '';
   const top = noMessage ? PICTURE_BAND_HEIGHT : PICTURE_TOP_AFTER_MESSAGE;
   g.imageSmoothingQuality = 'high';
-  if (kind === 'scene') drawScene(g, image, top);
+  if (kind === 'scene')
+    drawScene(g, image, { x: 0, y: top, width: WIDTH, height: PICTURE_BOTTOM - top });
   else drawTarget(g, image, top + TARGET_MARGIN[noMessage ? 'top' : 'topAfterMessage']);
   g.fillStyle = poster.color;
   g.fillRect(0, 0, WIDTH, PICTURE_BAND_HEIGHT);
