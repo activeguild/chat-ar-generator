@@ -60,6 +60,7 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   snowman: '雪だるま',
   trophy: '優勝カップ',
   house: '家',
+  car: '車',
 };
 
 export const SECTION_NAMES: Record<SceneSection, string> = {

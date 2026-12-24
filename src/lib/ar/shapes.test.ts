@@ -5,6 +5,7 @@ import {
   addAccents,
   balloonGeometry,
   cakeGeometry,
+  carGeometry,
   christmasTreeGeometry,
   darumaGeometry,
   FLAT_SHAPES,
@@ -1728,6 +1729,139 @@ describe('houseGeometry と addAccents の壁・窓（house-shape.md の R2〜R4
   });
 });
 
+describe('carGeometry と addAccents の窓・タイヤ・ライト（car-shape.md の R2〜R4）', () => {
+  const NAMES = ['window', 'tire', 'metal', 'headlight', 'tailLight'] as const;
+  type Part = 'body' | (typeof NAMES)[number];
+
+  /** 前後の長さ 1・タイヤの下 0 の車。mesh は車体 */
+  function car(color = '#D7263D') {
+    const mesh = new THREE.Mesh(carGeometry(THREE, 1, 0), new THREE.MeshBasicMaterial());
+    return { mesh, trims: addAccents(THREE, mesh, color) };
+  }
+
+  const parts = car();
+  // 当たりを体に読み替える処理を外し、面そのものを見る
+  for (const trim of parts.trims) trim.raycast = THREE.Mesh.prototype.raycast;
+
+  type Side = 'side' | 'far' | 'front' | 'rear' | 'top';
+  /** 車の外から水平に（top は真上から）見たときに、いちばん手前に見える部分。u は見る人から見て右への位置 */
+  function seen(from: Side, u: number, v: number): Part | null {
+    const turn = { side: 0, front: Math.PI / 2, far: Math.PI, rear: -Math.PI / 2, top: 0 }[from];
+    const eye = from === 'top' ? new THREE.Vector3(u, 5, v) : new THREE.Vector3(u, v, 5);
+    const to = from === 'top' ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 0, -1);
+    const up = new THREE.Vector3(0, 1, 0);
+    const ray = new THREE.Raycaster(eye.applyAxisAngle(up, turn), to.applyAxisAngle(up, turn));
+    const [hit] = ray.intersectObjects([parts.mesh, ...parts.trims], false);
+    if (!hit) return null;
+    return hit.object === parts.mesh ? 'body' : (NAMES[parts.trims.indexOf(hit.object)] as Part);
+  }
+
+  it.each([
+    ['360 度', 1.1, -0.25],
+    ['画像トラッキング', 1, -0.25],
+    ['半分の大きさ', 0.5, 0],
+  ])('%s の長さとタイヤの下の高さのとおりに置き、中心は前後・左右の真ん中', (_, length, bottom) => {
+    const mesh = new THREE.Mesh(carGeometry(THREE, length, bottom), new THREE.MeshBasicMaterial());
+    addAccents(THREE, mesh, '#D7263D');
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect(box.min.y).toBeCloseTo(bottom, 5);
+    const { x, y, z } = box.getSize(new THREE.Vector3());
+    // 番号札とライトが、車体の前後に 1% ずつ出る
+    expect(x / length).toBeGreaterThanOrEqual(1);
+    expect(x / length).toBeLessThan(1.02);
+    expect(y / length).toBeCloseTo(0.45, 2);
+    expect(z / length).toBeGreaterThan(0.4);
+    expect(z / length).toBeLessThan(0.45);
+    const center = box.getCenter(new THREE.Vector3());
+    expect(center.x).toBeCloseTo(0, 2);
+    expect(center.z).toBeCloseTo(0, 5);
+  });
+
+  it('いちばん大きい 3 倍を 4 m 先に置いても、見上げた屋根がラベルの文字の下の端より低い', () => {
+    const mesh = new THREE.Mesh(carGeometry(THREE, 1.1, -0.25), new THREE.MeshBasicMaterial());
+    const box = new THREE.Box3().setFromObject(mesh, true);
+    expect((box.max.y * 3) / (4 - box.max.z * 3)).toBeLessThan((2 - 0.1) / 4);
+  });
+
+  it.each([
+    ['前の席の窓', 'side', 0, 0.34, 'window'],
+    ['後ろの席の窓', 'side', -0.24, 0.34, 'window'],
+    ['窓の間の柱', 'side', -0.11, 0.34, 'body'],
+    ['扉', 'side', 0, 0.15, 'body'],
+    ['扉の取っ手', 'side', -0.06, 0.232, 'metal'],
+    ['前のタイヤ', 'side', 0.29, 0.02, 'tire'],
+    ['後ろのタイヤ', 'side', -0.29, 0.02, 'tire'],
+    ['車輪の中心', 'side', 0.29, 0.095, 'metal'],
+    ['車輪の上のすき間', 'side', 0.29, 0.2, 'tire'],
+    ['前のライト（横から）', 'side', 0.48, 0.178, 'headlight'],
+    ['前のライトの黒い縁', 'side', 0.48, 0.206, 'tire'],
+    ['前のライトの黒い縁（前から）', 'front', 0.17, 0.151, 'tire'],
+    ['後ろのライト（横から）', 'side', -0.48, 0.195, 'tailLight'],
+    ['ボンネットの上', 'side', 0.4, 0.35, null],
+    ['車体の下', 'side', 0, 0.03, null],
+    ['反対側の前の席の窓', 'far', 0, 0.34, 'window'],
+    ['反対側の前のライト', 'far', -0.48, 0.178, 'headlight'],
+    ['前のライト', 'front', 0.17, 0.178, 'headlight'],
+    ['前の番号札', 'front', 0, 0.125, 'metal'],
+    ['前の窓', 'front', 0, 0.34, 'window'],
+    ['後ろのライト', 'rear', 0.17, 0.195, 'tailLight'],
+    ['後ろの番号札', 'rear', 0, 0.125, 'metal'],
+    ['後ろの窓', 'rear', 0, 0.34, 'window'],
+    ['屋根', 'top', -0.1, 0, 'body'],
+    ['ボンネット', 'top', 0.36, 0, 'body'],
+    ['上から見た前の窓', 'top', 0.14, 0, 'window'],
+  ] as const)('%sは、決めた部分に見える', (_, from, u, v, expected) => {
+    expect(seen(from, u, v)).toBe(expected);
+  });
+
+  it.each([
+    ['#D7263D', 'd6ecf5'],
+    ['#FFFFFF', '24384a'],
+    ['#FFC83D', '24384a'],
+    ['#111111', 'd6ecf5'],
+    ['#1F3A6B', 'd6ecf5'],
+  ])('車体の色が %s のとき、窓は #%s、ほかの部分はいつも同じ色になる', (color, glass) => {
+    const colors = car(color).trims.map((t: { material: { color: { getHexString(): string } } }) =>
+      t.material.color.getHexString(),
+    );
+    expect(colors).toEqual([glass, '1a1a1a', 'e4e8ec', 'fff0b8', 'd7263d']);
+  });
+
+  it('どの色の車体でも、どの発光・どの面でも、窓と見分けられる', () => {
+    expect(weakAccents(carGeometry(THREE, 1, 0))).toEqual([]);
+  });
+
+  it('全部の部分の発光は、描くたびに車体の発光にそろう', () => {
+    const { mesh, trims } = car();
+    expect(trims).toHaveLength(5);
+    for (const emissiveIntensity of [0.15, GLOW_EMISSIVE, 1]) {
+      Object.assign(mesh.material, { emissiveIntensity });
+      for (const trim of trims) {
+        trim.onBeforeRender();
+        expect(trim.material.emissiveIntensity).toBe(emissiveIntensity);
+      }
+    }
+  });
+
+  it.each([
+    ['扉', 0, 0.15],
+    ['窓', 0, 0.34],
+    ['タイヤ', 0.29, 0.02],
+    ['ライト', 0.48, 0.178],
+  ])('%sを押すと、車を押したことになる', (_, x, y) => {
+    const { mesh } = car();
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+    const hits = ray.intersectObject(mesh);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h: { object: unknown }) => h.object === mesh)).toBe(true);
+  });
+
+  it('面はどれも外を向く（裏返しだと、画面で欠けて見える）', () => {
+    const { mesh, trims } = car();
+    for (const { geometry } of [mesh, ...trims]) expect(flippedFaces(geometry)).toBe(0);
+  });
+});
+
 describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
   const upAfterSpin = (shape: string, seconds: number) => {
     const mesh = new THREE.Object3D();
@@ -1745,6 +1879,7 @@ describe('spinShape（360 度の自転。balloon-shape.md の R3）', () => {
     'snowman',
     'trophy',
     'house',
+    'car',
   ])('%s は縦の軸だけで回り、何秒たっても上下が変わらない', (shape) => {
     const { mesh, up } = upAfterSpin(shape, 12);
     expect(up.y).toBeCloseTo(1, 5);
@@ -1773,7 +1908,7 @@ describe('faceViewer（animal-shapes.md の R3・daruma-shape.md の R3）', () 
     return holder;
   };
 
-  it.each(['fish', 'bird', 'daruma', 'treasureChest', 'snowman', 'trophy', 'house'])(
+  it.each(['fish', 'bird', 'daruma', 'treasureChest', 'snowman', 'trophy', 'house', 'car'])(
     '右 45 度に置いた %s の表は、体験する人のいる原点を向く',
     (shape) => {
       const holder = placedAtRight45();
@@ -1844,8 +1979,11 @@ describe('ランタイムの形の表', () => {
     ['scene-editor.js', 'trophy: () => trophyGeometry(THREE, 1, -0.5),'],
     ['image-tracking.js', 'trophy: (T) => trophyGeometry(T, 1, -0.25),'],
     ['ar360.js', 'house: (T) => houseGeometry(T, 1, -0.5),'],
+    ['ar360.js', 'car: (T) => carGeometry(T, 1.1, -0.25),'],
     ['scene-editor.js', 'house: () => houseGeometry(THREE, 1, -0.5),'],
+    ['scene-editor.js', 'car: () => carGeometry(THREE, 1.1, -0.25),'],
     ['image-tracking.js', 'house: (T) => houseGeometry(T, 1, -0.25),'],
+    ['image-tracking.js', 'car: (T) => carGeometry(T, 1, -0.25),'],
   ])(
     '%s の風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップ・家の高さと下の端は決めた値: %s',
     (file, row) => {

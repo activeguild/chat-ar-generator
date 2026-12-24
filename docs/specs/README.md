@@ -107,6 +107,7 @@
 | [treasure-chest-shape.md](./treasure-chest-shape.md) | オブジェクトの形に、金貨の入った宝箱を足す（360 度・画像トラッキング） | 確定 |
 | [snowman-shape.md](./snowman-shape.md) | オブジェクトの形に、帽子とマフラーの付いた雪だるまを足す（360 度・画像トラッキング） | 確定 |
 | [house-shape.md](./house-shape.md) | オブジェクトの形に、三角屋根の家を足す（360 度・画像トラッキング） | 確定 |
+| [car-shape.md](./car-shape.md) | オブジェクトの形に、車を足す（360 度・画像トラッキング） | 確定 |
 | [trophy-shape.md](./trophy-shape.md) | オブジェクトの形に、優勝カップ（トロフィー）を足す（360 度・画像トラッキング） | 確定 |
 | [editor-align-objects.md](./editor-align-objects.md) | 3D の編集画面（360 度）で、選んだ物の大きさ・揺れ方などをほかの物にもそろえる | 確定 |
 | [editor-look-at-selected.md](./editor-look-at-selected.md) | 3D の編集画面（360 度）の「体験の視点」で、選んだ物のほうを向く | 確定 |
