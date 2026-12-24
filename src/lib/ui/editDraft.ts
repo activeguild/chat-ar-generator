@@ -21,19 +21,34 @@ export type EditDraft = {
 export const editDraftKey = ({ projectId, target }: Omit<EditDraftPlace, 'version'>) =>
   `chat-ar-generator:edit-draft:${projectId}:${target}`;
 
+// 空にした数の欄は NaN で持つ。JSON では null になり、読むと既定の値の入った欄に見えるので、目印に置き換える
+const EMPTY_NUMBER = '\u0000NaN';
+
+const stringify = (value: unknown) =>
+  JSON.stringify(value, (_, item) => (Number.isNaN(item) ? EMPTY_NUMBER : item));
+
+function parse(raw: string | null): Record<string, unknown> {
+  try {
+    const value = JSON.parse(raw ?? '{}', (_, item) => (item === EMPTY_NUMBER ? Number.NaN : item));
+    return value ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** ほかのタブが、もっと新しい設定を元に残した内容か。古いままのタブで上書きしたり消したりしない */
+function isNewer(raw: string | null, version: number): boolean {
+  const saved = parse(raw).version;
+  return typeof saved === 'number' && saved > version;
+}
+
 /** 保存した途中の内容。壊れている・別の版の設定を元にしている・いまの設定と同じなら null */
 export function parseEditDraft(
   raw: string | null,
   version: number,
   current: ArConfig,
 ): EditDraft | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw ?? 'null');
-  } catch {
-    return null;
-  }
-  const saved = (value ?? {}) as Record<string, unknown>;
+  const saved = parse(raw);
   const { config, savedAt } = saved;
   // 編集画面を閉じている間に会話などで設定が変わっていたら、途中の内容に戻すとその変更を消してしまう
   if (saved.version !== version) return null;
@@ -66,7 +81,9 @@ export function saveEditDraft(
   draft: EditDraft,
 ): void {
   try {
-    storage().setItem(editDraftKey(place), JSON.stringify({ version: place.version, ...draft }));
+    const key = editDraftKey(place);
+    if (isNewer(storage().getItem(key), place.version)) return;
+    storage().setItem(key, stringify({ version: place.version, ...draft }));
   } catch (error) {
     console.error('編集の途中の内容を保存できませんでした', error);
   }
@@ -74,7 +91,9 @@ export function saveEditDraft(
 
 export function clearEditDraft(storage: () => DraftStorage, place: EditDraftPlace): void {
   try {
-    storage().removeItem(editDraftKey(place));
+    const key = editDraftKey(place);
+    if (isNewer(storage().getItem(key), place.version)) return;
+    storage().removeItem(key);
   } catch (error) {
     console.error('編集の途中の内容を消せませんでした', error);
   }

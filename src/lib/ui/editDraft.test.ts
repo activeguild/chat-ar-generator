@@ -43,8 +43,33 @@ describe('編集の途中の内容（editor-resume.md）', () => {
     expect(loadEditDraft(storage, scene, editConfig)?.config).toEqual(edited);
   });
 
+  it('空にした数の欄（NaN）は、読んでも空のまま', () => {
+    const [first, ...rest] = editConfig.objects;
+    const config = { ...editConfig, objects: [{ ...first, scale: Number.NaN }, ...rest] };
+    saveEditDraft(storage, place, { config: config as typeof editConfig, savedAt });
+    expect(loadEditDraft(storage, place, editConfig)?.config).toEqual(config);
+  });
+
+  it('古い版を出したままのタブは、新しい版の途中の内容を消さず、上書きもしない', () => {
+    saveEditDraft(storage, place, { config: edited, savedAt });
+    const old = { ...place, version: 2 };
+    clearEditDraft(storage, old);
+    saveEditDraft(storage, old, { config: { ...editConfig, title: '古いタブ' }, savedAt });
+    expect(loadEditDraft(storage, place, editConfig)?.config).toEqual(edited);
+  });
+
+  it('古い版を元にした内容は、新しい版の画面で上書きできる・消せる', () => {
+    const next = { ...place, version: 4 };
+    saveEditDraft(storage, place, { config: editConfig, savedAt });
+    saveEditDraft(storage, next, { config: edited, savedAt });
+    expect(loadEditDraft(storage, next, editConfig)?.config).toEqual(edited);
+    clearEditDraft(storage, { ...place, version: 5 });
+    expect(window.localStorage).toHaveLength(0);
+  });
+
   it.each([
     ['保存が無い', null],
+    ['null', 'null'],
     ['JSON でない', '{'],
     ['オブジェクトでない', '3'],
     ['設定が無い', JSON.stringify({ version: 3, savedAt })],
