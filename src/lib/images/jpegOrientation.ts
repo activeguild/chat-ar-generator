@@ -1,14 +1,18 @@
 const ORIENTATION_TAG = 0x0112;
 const EXIF_HEADER = 'Exif\0\0';
 
+const viewOf = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength);
+const text = (data: Uint8Array, length: number) => String.fromCharCode(...data.subarray(0, length));
+
 /** EXIF の APP1 の本文（Exif\0\0 の後ろの TIFF）から Orientation を読む。読めなければ 1 */
-function tiffOrientation(tiff: Buffer): number {
+function tiffOrientation(tiff: Uint8Array): number {
   if (tiff.length < 8) return 1;
-  const order = tiff.toString('ascii', 0, 2);
+  const order = text(tiff, 2);
   if (order !== 'II' && order !== 'MM') return 1;
   const little = order === 'II';
-  const u16 = (at: number) => (little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
-  const u32 = (at: number) => (little ? tiff.readUInt32LE(at) : tiff.readUInt32BE(at));
+  const view = viewOf(tiff);
+  const u16 = (at: number) => view.getUint16(at, little);
+  const u32 = (at: number) => view.getUint32(at, little);
   const ifd = u32(4);
   if (ifd + 2 > tiff.length) return 1;
   const count = u16(ifd);
@@ -24,9 +28,10 @@ function tiffOrientation(tiff: Buffer): number {
 
 /**
  * JPEG の EXIF の Orientation（1〜8）。無い・読めないときは 1（そのまま）。
- * スマホの写真は画素を撮ったセンサーの向きで保存し、見る向きをこの値で表す（ブラウザは当てて表示する）
+ * スマホの写真は画素を撮ったセンサーの向きで保存し、見る向きをこの値で表す（ブラウザは当てて表示する）。
+ * ブラウザ（fitImage）でも使うので、Buffer の機能は使わない
  */
-export function jpegOrientation(data: Buffer): number {
+export function jpegOrientation(data: Uint8Array): number {
   if (data[0] !== 0xff || data[1] !== 0xd8) return 1;
   let offset = 2;
   // EXIF は画像の本体（SOS）より前のセグメントにある
@@ -34,9 +39,9 @@ export function jpegOrientation(data: Buffer): number {
     if (data[offset] !== 0xff) return 1;
     const marker = data[offset + 1] as number;
     if (marker === 0xda) return 1;
-    const length = data.readUInt16BE(offset + 2);
+    const length = viewOf(data).getUint16(offset + 2);
     const body = data.subarray(offset + 4, offset + 2 + length);
-    if (marker === 0xe1 && body.toString('latin1', 0, 6) === EXIF_HEADER) {
+    if (marker === 0xe1 && text(body, 6) === EXIF_HEADER) {
       return tiffOrientation(body.subarray(6));
     }
     offset += 2 + length;

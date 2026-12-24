@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { IMAGE_MESSAGES } from '../ar360/images';
+import { fitImage } from '../images/fitImage';
 import { makePanoramaPreview } from '../images/panoramaPreview';
 import {
   ApiError,
@@ -20,6 +22,7 @@ import {
   uploadImage,
 } from './projects';
 
+vi.mock('../images/fitImage', () => ({ fitImage: vi.fn(async (file: File) => file) }));
 vi.mock('../images/panoramaPreview', () => ({ makePanoramaPreview: vi.fn(async () => null) }));
 
 function stubFetch(response: Response | Error | DOMException) {
@@ -160,6 +163,49 @@ describe('projects API', () => {
     // 作れなかったときは、画像だけを送る
     make.mockResolvedValue(null);
     expect(await sent(() => uploadImage('p1', file, null, 'background'))).toBeNull();
+  });
+
+  it('画像は使い道の上限に縮めたものを送り、粗い画像もそこから作る（upload-auto-fit.md の R1）', async () => {
+    const MB = 1024 * 1024;
+    const small = new File(['small'], 'small.jpg', { type: 'image/jpeg' });
+    const fit = vi.mocked(fitImage).mockResolvedValue(small);
+    const make = vi.mocked(makePanoramaPreview).mockClear();
+    const file = new File(['x'], 'big.jpg', { type: 'image/jpeg' });
+    const sent = async (run: () => Promise<unknown>) => {
+      const fetchMock = stubFetch(Response.json({ project }));
+      await run();
+      const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+      return (body.get('file') as File).name;
+    };
+    expect(await sent(() => uploadImage('p1', file, 'toolu_1', 'lp'))).toBe('small.jpg');
+    expect(await sent(() => uploadImage('p1', file, null, 'background'))).toBe('small.jpg');
+    expect(await sent(() => addImage('p1', file, 'lp'))).toBe('small.jpg');
+    expect(fit.mock.calls).toEqual([
+      [file, { bytes: 5 * MB, width: 4096, height: 4096 }],
+      [file, { bytes: 10 * MB, width: 8192, height: 4096 }],
+      [file, { bytes: 5 * MB, width: 4096, height: 4096 }],
+    ]);
+    expect(make.mock.calls).toEqual([[small]]);
+    expect(await sent(() => uploadImage('p1', file, 'toolu_1', 'video'))).toBe('big.jpg');
+    expect(fit).toHaveBeenCalledTimes(3);
+  });
+
+  it('縮められずに上限のバイト数を超えたままの画像は、送らずに断る（upload-auto-fit.md の R6）', async () => {
+    const fetchMock = stubFetch(Response.json({ project }));
+    const stuck = (size: number) => {
+      const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(file, 'size', { value: size });
+      vi.mocked(fitImage).mockResolvedValue(file);
+      return file;
+    };
+    const MB = 1024 * 1024;
+    await expect(addImage('p1', stuck(5 * MB + 1), 'lp')).rejects.toThrow(IMAGE_MESSAGES.lpImage);
+    await expect(uploadImage('p1', stuck(10 * MB + 1), 'toolu_1', 'target')).rejects.toThrow(
+      IMAGE_MESSAGES.badImage,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    await addImage('p1', stuck(5 * MB), 'lp');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('編集画面から動画・声を足す（種類つきのフォームで送る）', async () => {

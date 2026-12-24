@@ -17,12 +17,7 @@ import {
 } from '../../lib/api/projects';
 import type { ArConfig } from '../../lib/ar/config';
 import { sameConfig } from '../../lib/ar360/editing';
-import {
-  cardPurpose,
-  IMAGE_MESSAGES,
-  LP_IMAGE_LIMITS,
-  UPLOAD_LIMITS,
-} from '../../lib/ar360/images';
+import { cardPurpose } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import { nextRequests } from '../../lib/chat/nextRequests';
@@ -51,10 +46,6 @@ import styles from './ChatScreen.module.scss';
 import { useRevealLatest } from './useRevealLatest';
 import { useTabTitle } from './useTabTitle';
 
-export const MAX_UPLOAD_BYTES = UPLOAD_LIMITS.bytes;
-export const BAD_IMAGE = IMAGE_MESSAGES.badImage;
-export const MAX_LP_IMAGE_BYTES = LP_IMAGE_LIMITS.bytes;
-export const LP_BAD_IMAGE = IMAGE_MESSAGES.lpImage;
 export const MAX_TEXT_LENGTH = MAX_ANSWER_TEXT;
 export const TEXT_TOO_LONG = ANSWER_MESSAGES.tooLong;
 export const RESTORE_FAILED = '戻せませんでした。もう一度お試しください';
@@ -425,7 +416,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     void send({ kind: 'answer', ...answer });
   };
 
-  /** ファイルを送る。card は画像・動画・声のカードから送るときの質問（カードの用途の上限で確かめる）。チャット欄からなら null */
+  /** ファイルを送る。card は画像・動画・声のカードから送るときの質問（カードの用途で確かめる）。チャット欄からなら null */
   const upload = (file: File, card: Question | null) => {
     const purpose = card === null ? 'background' : cardPurpose(card);
     const rejected = clientUploadError(file, purpose);
