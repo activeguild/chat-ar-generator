@@ -10,6 +10,7 @@ import {
   ENTRANCES,
   LP_ENTRANCES,
   LP_PATTERNS,
+  OBJECT_INFO_DESCRIPTION,
   OBJECT_MOTIONS,
   OBJECT_ORBITS,
   OBJECT_SHAPES,
@@ -443,6 +444,12 @@ export const TOOLS: BetaTool[] = [
                 description:
                   '見つけるゲームのはずれにするか（既定 false）。見つけるゲームが ON のときだけ効く。押すと首を振って × が付き、見つけた数に入らない。はずれが 1 つでもあると、押した物だけが答えになり（見つめる・近づくでは見つからない）、照準は出ない。探す物（はずれでない物）を 1 つ以上残す。書き直すときに省くと探す物に戻るので、はずれの物には書き続ける',
               },
+              info: {
+                type: ['object', 'null'],
+                description: OBJECT_INFO_DESCRIPTION,
+                properties: { heading: { type: 'string' }, text: { type: 'string' } },
+                required: ['heading', 'text'],
+              },
             },
             required: ['shape', 'color', 'label'],
           },
@@ -552,7 +559,7 @@ export const TOOLS: BetaTool[] = [
             pickUp: {
               type: 'boolean',
               description:
-                '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。どの物も手に取れ、物ごとには選べない。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
+                '物を押すと目の前に来て、なぞって回しながら見られるようにするか（手に取って見る）。もう一度押すと元の場所へ戻る。押すと出る説明（info）の無い物は、どれも手に取れる。見つけるゲームが OFF のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを ON にした書き出しでは残らない）',
             },
             ambientSound: {
               type: 'string',

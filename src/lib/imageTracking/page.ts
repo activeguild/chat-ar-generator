@@ -3,6 +3,7 @@ import {
   editorState,
   embedJson,
   escapeHtml,
+  INFO_HOW_TO,
   modulePreloads,
   type PageEditor,
   pageLp,
@@ -16,9 +17,6 @@ import { guideFile } from './target';
 /** LP の「使い方」の部品に出す文。傾きセンサーは使わないので、カメラの許可だけを案内する */
 export const IMAGE_TRACKING_HOW_TO =
   'カメラの許可を求められたら「許可」を選んでください。カメラをかざす画像に向けると、画像の上に AR が現れます。';
-
-/** 説明のある物があるとき、使い方の文の後に足す文 */
-const INFO_HOW_TO = '「＋」の付いた物を押すと、説明が出ます。';
 
 /** 3D の編集画面の中央（机の上の部品を選んで動かす。R15）で組み立てるときの指定 */
 export type PartsEditor = {

@@ -2456,7 +2456,7 @@ describe('ChatScreen', () => {
         'ロゴを入れる',
         '記念写真を撮れるようにする',
         '見つけるゲームにする',
-        '物を手に取って見られるようにする',
+        '押すと説明が出るようにする',
       ]);
     });
 
@@ -2522,8 +2522,10 @@ describe('ChatScreen', () => {
       vi.mocked(fetchShare).mockClear();
       const request = vi.spyOn(globalThis, 'fetch');
       await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
-      await userEvent.click(screen.getByRole('button', { name: '花火を上げる' }));
-      expect(composer()).toHaveValue('花火が上がるようにしてください。');
+      await userEvent.click(screen.getByRole('button', { name: '景色に合う音を流す' }));
+      expect(composer()).toHaveValue(
+        '背景の景色に合う音（波や雨、小鳥の声など）を流してください。',
+      );
       for (const call of [fetchProject, fetchShare, sendMessage, request]) {
         expect(call).not.toHaveBeenCalled();
       }
@@ -2547,10 +2549,10 @@ describe('ChatScreen', () => {
         new File(['x'], 'logo.png', { type: 'image/png' }),
       );
       await userEvent.click(
-        await screen.findByRole('button', { name: '友だちに送るボタンを付ける' }),
+        await screen.findByRole('button', { name: '物を手に取って見られるようにする' }),
       );
       expect(screen.queryByRole('button', { name: 'ロゴを入れる' })).toBeNull();
-      expect(composer()).toHaveValue('開始画面に、友だちに送れる共有ボタンを付けてください。');
+      expect(composer()).toHaveValue('物を押すと、目の前で回しながら見られるようにしてください。');
     });
 
     it('自分で書いた文がある間は出さず、消すとまた出す', async () => {
