@@ -797,6 +797,10 @@ describe('SceneInspector', () => {
       'ボタンの色のふち',
       '紙吹雪のふち',
       '金の二重線',
+      '桜のふち',
+      '雪の結晶のふち',
+      'ハートのふち',
+      '星空のふち',
     ]);
     const fields = [...ui().querySelectorAll('select, input')];
     const caption = within(ui()).getByLabelText('写真の文字（30 文字まで）');
@@ -805,6 +809,8 @@ describe('SceneInspector', () => {
 
     await userEvent.selectOptions(frame() as HTMLElement, '金の二重線');
     expect(latest.ui.photoFrame).toBe('gold');
+    await userEvent.selectOptions(frame() as HTMLElement, '桜のふち');
+    expect(latest.ui.photoFrame).toBe('sakura');
     expect(within(ui()).getByText(note)).toBeInTheDocument();
 
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');

@@ -129,6 +129,10 @@ const PHOTO_FRAME_NAMES: Record<(typeof PHOTO_FRAMES)[number], string> = {
   color: 'ボタンの色のふち',
   confetti: '紙吹雪のふち',
   gold: '金の二重線',
+  sakura: '桜のふち',
+  snow: '雪の結晶のふち',
+  hearts: 'ハートのふち',
+  stars: '星空のふち',
 };
 
 const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {

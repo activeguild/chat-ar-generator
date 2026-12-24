@@ -679,7 +679,7 @@ describe('TOOLS', () => {
     expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
   });
 
-  it('写真の枠（ui.photoFrame）の 6 種類と、足せない枠を伝える（photo-frame.md の R8）', () => {
+  it('写真の枠（ui.photoFrame）の 10 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の枠（ui.photoFrame'));
     expect(line).toContain('撮影ボタンを出すときは');
     for (const name of [
@@ -689,6 +689,10 @@ describe('TOOLS', () => {
       'color（LP の開始ボタンの色のふち）',
       'confetti（白いふちに紙吹雪）',
       'gold（生成りのふちに金の二重線）',
+      'sakura（桃色のふちに桜の花。花見・入学・卒業・春の催し）',
+      'snow（水色のふちに雪の結晶。冬の催し・クリスマス・雪まつり）',
+      'hearts（桃色のふちにハート。バレンタイン・ブライダル・推し活）',
+      'stars（紺のふちに星。七夕・夜空・宇宙・夜の催し）',
     ]) {
       expect(line).toContain(name);
     }
@@ -1226,9 +1230,20 @@ describe('TOOLS', () => {
                 },
                 photoFrame: {
                   type: 'string',
-                  enum: ['none', 'white', 'instant', 'color', 'confetti', 'gold'],
+                  enum: [
+                    'none',
+                    'white',
+                    'instant',
+                    'color',
+                    'confetti',
+                    'gold',
+                    'sakura',
+                    'snow',
+                    'hearts',
+                    'stars',
+                  ],
                   description:
-                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
+                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線・sakura 桃色のふちに桜の花・snow 水色のふちに雪の結晶・hearts 桃色のふちにハート・stars 紺のふちに星）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
                 },
               },
               required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
