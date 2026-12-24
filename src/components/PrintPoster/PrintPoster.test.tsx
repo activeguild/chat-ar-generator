@@ -291,6 +291,60 @@ describe('PrintPoster', () => {
     expect(screen.getByRole('img')).toBeInTheDocument();
   });
 
+  it.each([
+    ['読めた', () => Promise.resolve(image)],
+    ['読めなかった', () => Promise.reject(new Error('404'))],
+  ])('絵を読む間に見出しを空にして出た誤りは、前の絵が%sときも消えない', async (_, end) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let finish = () => {};
+    const wait = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    vi.mocked(loadPicture).mockReturnValueOnce(wait.then(end));
+    const { user, heading, create, createCards: cards } = setup();
+    await create();
+    await user.clear(heading());
+    await cards();
+    await act(async () => finish());
+    expect(screen.getByRole('alert')).toHaveTextContent('見出しを入れてください');
+    expect(screen.getByRole('button', { name: 'ポスターを作る' })).toBeEnabled();
+  });
+
+  it('絵を読む間に文を元へ戻したら、前に作ったポスターを出したままにする', async () => {
+    let finish = (_: HTMLImageElement) => {};
+    const { user, heading, create } = setup();
+    await create();
+    await user.type(heading(), '！');
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await create();
+    await user.type(heading(), '{Backspace}');
+    await act(async () => finish(image));
+    expect(screen.getByRole('img')).toBeInTheDocument();
+  });
+
+  it('絵を読む間に出た配るカードの誤りは、ポスターができても消えない', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let finish = (_: HTMLImageElement) => {};
+    vi.mocked(loadPicture).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    vi.mocked(createCards).mockImplementationOnce(() => {
+      throw new Error('canvas');
+    });
+    const { create, createCards: cards } = setup();
+    await create();
+    await cards();
+    await act(async () => finish(image));
+    expect(screen.getByRole('img', { name: 'A4 のポスターの見本' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('配るカードを作れませんでした');
+  });
+
   it('絵を読む間に作った配るカードは、ポスターができても残る', async () => {
     let finish = (_: HTMLImageElement) => {};
     vi.mocked(loadPicture).mockReturnValueOnce(

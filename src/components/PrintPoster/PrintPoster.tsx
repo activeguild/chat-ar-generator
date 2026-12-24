@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { createCards } from '../../lib/publish/printCards';
 import {
   createPoster,
@@ -55,13 +55,11 @@ export function PrintPoster({ projectId, url, style }: Props) {
   const [failure, setFailure] = useState<Made>();
   const [loading, setLoading] = useState(false);
 
-  if (url === null) return null;
-
   const heading = editedHeading ?? style.title;
   const poster: Poster = {
     heading: heading.trim(),
     message: message.trim(),
-    url,
+    url: url ?? '',
     color: style.color,
     textColor: style.textColor,
   };
@@ -69,6 +67,14 @@ export function PrintPoster({ projectId, url, style }: Props) {
   // カードには絵が入らないので、絵が変わっても出したままにする
   const cardsInputs = JSON.stringify(poster);
   const inputs = JSON.stringify({ poster, picture });
+  // 絵を読む間に入力が変わったら、前の入力の結果で、いま出ている物を書き換えない
+  const latest = useRef(inputs);
+  useEffect(() => {
+    latest.current = inputs;
+  }, [inputs]);
+
+  if (url === null) return null;
+
   const error = current(failure, inputs);
   const headingInvalid = error === NO_HEADING;
   const papers = [
@@ -92,7 +98,6 @@ export function PrintPoster({ projectId, url, style }: Props) {
     try {
       const value = draw();
       setPngs((all) => ({ ...all, [kind]: { inputs: paperInputs, value } }));
-      setFailure(undefined);
     } catch (cause) {
       console.error(cause);
       fail(`${PAPER_NAMES[kind]}を作れませんでした。もう一度お試しください`);
@@ -100,6 +105,7 @@ export function PrintPoster({ projectId, url, style }: Props) {
   };
 
   const makePoster = async () => {
+    setFailure(undefined);
     if (poster.heading === '') {
       fail(NO_HEADING);
       return;
@@ -111,16 +117,18 @@ export function PrintPoster({ projectId, url, style }: Props) {
     setLoading(true);
     try {
       const image = await loadPicture(`/ar/${projectId}/${picture.file}`);
+      if (latest.current !== inputs) return;
       create('poster', inputs, () => createPoster(poster, { kind: picture.kind, image }));
     } catch (cause) {
       console.error(cause);
-      fail(PICTURE_FAILED);
+      if (latest.current === inputs) fail(PICTURE_FAILED);
     } finally {
       setLoading(false);
     }
   };
 
   const makeCards = () => {
+    setFailure(undefined);
     if (poster.heading === '') fail(NO_HEADING);
     else create('cards', cardsInputs, () => createCards(poster));
   };

@@ -215,12 +215,15 @@ function drawPlain(g: CanvasRenderingContext2D, poster: Poster) {
   drawQr(g, poster.url, QR);
 }
 
-/** 360 度画像の正面を、紙の左右いっぱいに描く */
+/** 360 度画像の正面を、紙の左右いっぱいに描く。横に長すぎる画像は、高さいっぱいまでにして横を狭める */
 function drawScene(g: CanvasRenderingContext2D, image: HTMLImageElement, top: number) {
   const height = PICTURE_BOTTOM - top;
-  const w = image.width * SCENE_VIEW;
-  const h = (w * height) / WIDTH;
-  g.drawImage(image, (image.width - w) / 2, (image.height - h) / 2, w, h, 0, top, WIDTH, height);
+  const scale = Math.min((image.width * SCENE_VIEW) / WIDTH, image.height / height);
+  const w = WIDTH * scale;
+  const h = height * scale;
+  const x = (image.width - w) / 2;
+  const y = (image.height - h) / 2;
+  g.drawImage(image, x, y, w, h, 0, top, WIDTH, height);
 }
 
 /** かざす画像の全体を、余白の内側にいちばん大きく描く */

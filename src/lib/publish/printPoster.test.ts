@@ -231,6 +231,15 @@ describe('絵の入ったポスター', () => {
     expect(images()[0]?.to).toEqual([0, 560, 2480, 1920]);
   });
 
+  it('横に長すぎる 360 度画像は、上下に白を残さず、画像の高さいっぱいを切り出す', () => {
+    const { images } = stubCanvas();
+    createPoster({ ...poster, message: '' }, { kind: 'scene', image: image(8192, 1700) });
+    const [sx = 0, sy, sw = 0, sh = 0] = images()[0]?.from ?? [];
+    expect([sy, sh]).toEqual([0, 1700]);
+    expect(sw / sh).toBeCloseTo(2480 / 1920);
+    expect(sx + sw / 2).toBeCloseTo(4096);
+  });
+
   it.each([
     ['縦長', 900, 1200],
     ['横長', 4096, 1024],
