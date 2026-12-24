@@ -46,6 +46,7 @@ function runtimeEditor(editor: PageEditor | PartsEditor) {
 const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
+  'context-lost.js',
   'lp-share.js',
   'lp-start-button.js',
   'open-on-phone.js',

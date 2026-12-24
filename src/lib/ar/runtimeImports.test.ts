@@ -41,6 +41,7 @@ describe('ランタイムが読むファイル', () => {
     const imports = await importsOf('ar360.js', STATIC);
     expect(imports).toEqual(
       expect.arrayContaining([
+        'context-lost.js',
         'wake-lock.js',
         'lp-share.js',
         'lp-start-button.js',
@@ -69,6 +70,7 @@ describe('ランタイムが読むファイル', () => {
     const imports = await importsOf('image-tracking.js', STATIC);
     expect(imports).toEqual(
       expect.arrayContaining([
+        'context-lost.js',
         'start-trouble.js',
         'wake-lock.js',
         'lp-share.js',
