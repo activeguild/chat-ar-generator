@@ -1,0 +1,62 @@
+@use "../../styles/variables" as *;
+
+.panel {
+  position: fixed;
+  top: rem($spacing-md);
+  right: rem($spacing-md);
+  bottom: rem($spacing-md);
+  // 編集画面（10）と、落とすときの案内（20）より下
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: min(#{rem($size-side-panel)}, calc(100vw - #{rem($spacing-md * 2)}));
+  overflow: hidden;
+  border-radius: rem($radius-composer);
+  background: $color-white;
+  box-shadow: $shadow-panel;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.header {
+  display: flex;
+  flex: none;
+  gap: rem($spacing-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: rem($spacing-md) rem($spacing-md) rem($spacing-xs) rem($spacing-xl);
+}
+
+.title {
+  margin: 0;
+  font-size: rem($font-size-lg);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: rem($spacing-md);
+  min-height: 0;
+  padding: rem($spacing-sm) rem($spacing-xl) rem($spacing-xl);
+  overflow-y: auto;
+
+  // 縦に並べた中身を、欄の高さに合わせて縮めない（縮むと中で切れる）
+  > * {
+    flex-shrink: 0;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .panel {
+    inset: 0;
+    width: auto;
+    border-radius: 0;
+  }
+}

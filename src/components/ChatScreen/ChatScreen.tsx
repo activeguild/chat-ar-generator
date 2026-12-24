@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowUp, ImagePlus } from 'lucide-react';
+import { ArrowLeft, ArrowUp, History, ImagePlus, Settings, Share2, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -35,14 +35,19 @@ import type {
 import { clientUploadError } from '../../lib/projects/uploadCheck';
 import { posterStyle } from '../../lib/publish/printPoster';
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
+import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { IconButton } from '../IconButton/IconButton';
 import { Mascot } from '../Mascot/Mascot';
 import { NextRequests } from '../NextRequests/NextRequests';
 import { PastedImage } from '../PastedImage/PastedImage';
+import { PhonePanel } from '../PhonePanel/PhonePanel';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
+import { PublishPanel } from '../PublishPanel/PublishPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
+import { SidePanel } from '../SidePanel/SidePanel';
+import { useSidePanel } from '../SidePanel/useSidePanel';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UploadCard } from '../UploadCard/UploadCard';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
@@ -590,6 +595,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     focusComposer();
   };
 
+  // 欄を閉じて待っていても、戻せなかったことが分かるように開く
+  const historyError = place === 'history' ? error : null;
+  const wide = useWideScreen();
+  const side = useSidePanel<'publish' | 'phone' | 'history' | 'settings'>(!editorShown);
+  const showSide = side.show;
+  useEffect(() => {
+    if (historyError !== null) showSide('history');
+  }, [historyError, showSide]);
+
   if (load.phase === 'loading') return <p className={styles.status}>読み込み中…</p>;
   if (load.phase === 'missing') {
     return (
@@ -619,7 +633,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const pending = project.pendingQuestion;
   // 応答が切れても・開き直しても分かるように、サーバーが何の依頼を処理しているかでも見る
   const restoring = (busy && place === 'history') || project.restoring !== null;
-  const historyError = place === 'history' ? error : null;
   const locked = thinking || project.blockedReason !== null;
   const { config, publishedVersion } = project;
   // 質問・再送があるときはそちらが先。自分で書いた文は、案を押して消えないよう、案を出さずに守る
@@ -630,7 +643,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const upgrade = project.versions.find((v) => v.version === publishedVersion)?.note;
   return (
     <>
-      <div className={styles.page} inert={editorShown}>
+      <div className={styles.page} inert={editorShown || (!wide && side.open !== null)}>
         <SplitLayout
           reveal={reveal}
           chat={(collapseButton) => (
@@ -640,9 +653,22 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   <ArrowLeft size={20} aria-hidden="true" />
                 </Link>
                 <h1 className={styles.title}>{project.title ?? '無題'}</h1>
+                {project.versions.length > 1 && (
+                  <IconButton
+                    icon={History}
+                    label="前の内容に戻す"
+                    variant="ghost"
+                    {...side.trigger('history')}
+                  />
+                )}
+                <IconButton
+                  icon={Settings}
+                  label="設定"
+                  variant="ghost"
+                  {...side.trigger('settings')}
+                />
                 {collapseButton}
               </header>
-              <UsageSummary usage={project.usage} backend={project.backend} />
               <ol ref={timeline} className={styles.timeline} aria-label="会話">
                 {project.timeline.map((item, index) => (
                   // 会話は後ろに足すだけで並びは変わらない
@@ -698,7 +724,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               )}
               {project.needsRetry && (
                 <Button
-                  variant="secondary"
+                  variant="outline"
+                  className={styles.retry}
                   disabled={locked}
                   onClick={() => void send({ kind: 'retry' })}
                 >
@@ -724,38 +751,44 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 <label className={styles.label} htmlFor="composer">
                   メッセージ
                 </label>
-                <textarea
-                  ref={composerRef}
-                  id="composer"
-                  className={styles.input}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  rows={3}
-                  maxLength={MAX_TEXT_LENGTH}
-                />
-                <div className={styles.actions}>
-                  <p className={styles.hint}>画像は、落とすか貼り付けても送れます</p>
-                  <input
-                    ref={fileRef}
-                    className={styles.file}
-                    type="file"
-                    accept="image/jpeg,image/png"
-                    aria-label="添付する画像"
-                    onChange={(event) => onFile(event.target)}
+                <div className={styles.box}>
+                  <textarea
+                    ref={composerRef}
+                    id="composer"
+                    className={styles.input}
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    placeholder="変えたいところを書く"
+                    rows={2}
+                    maxLength={MAX_TEXT_LENGTH}
                   />
-                  <IconButton
-                    icon={ImagePlus}
-                    label="画像を添付"
-                    disabled={locked}
-                    onClick={() => fileRef.current?.click()}
-                  />
-                  <IconButton
-                    icon={ArrowUp}
-                    label="送信"
-                    variant="primary"
-                    type="submit"
-                    disabled={locked || draft.trim().length === 0}
-                  />
+                  <div className={styles.actions}>
+                    <input
+                      ref={fileRef}
+                      className={styles.file}
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      aria-label="添付する画像"
+                      onChange={(event) => onFile(event.target)}
+                    />
+                    <IconButton
+                      icon={ImagePlus}
+                      label="画像を添付"
+                      title="画像を添付（落とすか貼り付けても送れます）"
+                      variant="ghost"
+                      className={styles.attach}
+                      disabled={locked}
+                      onClick={() => fileRef.current?.click()}
+                    />
+                    <IconButton
+                      icon={ArrowUp}
+                      label="送信"
+                      className={styles.send}
+                      variant="primary"
+                      type="submit"
+                      disabled={locked || draft.trim().length === 0}
+                    />
+                  </div>
                 </div>
               </form>
             </section>
@@ -764,28 +797,66 @@ export function ChatScreen({ projectId }: { projectId: string }) {
             <PreviewPanel
               projectId={project.id}
               version={project.publishedVersion}
-              share={share}
-              poster={config === null ? undefined : posterStyle(config)}
               onEdit={
                 config !== null
                   ? (target) => openEditor(target, publishedVersion, config)
                   : undefined
               }
               editDisabled={locked}
-              history={
-                <VersionHistory
-                  versions={project.versions}
-                  current={publishedVersion}
-                  disabled={locked}
-                  restoring={restoring && historyError === null}
-                  error={historyError}
-                  onRestore={restore}
-                />
+              actions={
+                <>
+                  {share !== null && (
+                    <IconButton
+                      icon={Smartphone}
+                      label="スマホで開く"
+                      className={styles.phone}
+                      {...side.trigger('phone')}
+                    />
+                  )}
+                  <Button className={styles.publish} {...side.trigger('publish')}>
+                    <Share2 size={18} aria-hidden="true" />
+                    公開する
+                  </Button>
+                </>
               }
             />
           }
         />
       </div>
+      <SidePanel
+        {...side.panel}
+        inert={editorShown}
+        contents={{
+          publish: {
+            title: '公開する',
+            body: publishedVersion > 0 && (
+              <PublishPanel
+                projectId={project.id}
+                version={publishedVersion}
+                poster={config === null ? undefined : posterStyle(config)}
+              />
+            ),
+          },
+          phone: { title: 'スマホで開く', body: share !== null && <PhonePanel share={share} /> },
+          history: {
+            title: '前の内容に戻す',
+            body: (
+              <VersionHistory
+                versions={project.versions}
+                current={publishedVersion}
+                disabled={locked}
+                restoring={restoring && historyError === null}
+                error={historyError}
+                onRestore={restore}
+              />
+            ),
+          },
+          settings: {
+            title: '設定',
+            body: <UsageSummary usage={project.usage} backend={project.backend} />,
+          },
+        }}
+      />
       {dragging && (
         <div className={styles.drop}>
           <p className={styles.dropText}>{dropText(canSend, editorShown)}</p>

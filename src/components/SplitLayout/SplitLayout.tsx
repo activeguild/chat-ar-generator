@@ -164,7 +164,7 @@ export function SplitLayout({ chat, preview, reveal = 0 }: Props) {
             ref={collapseRef}
             icon={PanelLeftClose}
             label="チャットをたたむ"
-            className={styles.collapse}
+            variant="ghost"
             onClick={() => setCollapsed(true)}
           />,
         )}

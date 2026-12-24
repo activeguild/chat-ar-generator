@@ -109,7 +109,6 @@ beforeEach(() => {
 describe('画像を落とす', () => {
   it('ドラッグしている間は案内を出し、落とすと「画像を添付」と同じに送る', async () => {
     await open(base);
-    expect(screen.getByText('画像は、落とすか貼り付けても送れます')).toBeInTheDocument();
     fireEvent.dragEnter(document.body, { dataTransfer: transfer([png]) });
     expect(screen.getByText('ここに落とすと送れます')).toBeInTheDocument();
     fireEvent.drop(document.body, { dataTransfer: transfer([png]) });

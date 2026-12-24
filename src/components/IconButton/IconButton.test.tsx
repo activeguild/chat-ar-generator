@@ -16,6 +16,11 @@ describe('IconButton', () => {
     expect(button.className).toBe('button plain');
   });
 
+  it('枠の無い見た目（ghost）を選べる', () => {
+    render(<IconButton icon={Trash2} label="設定" variant="ghost" />);
+    expect(screen.getByRole('button', { name: '設定' }).className).toBe('button ghost');
+  });
+
   it('variant / type / className / title の指定がそのまま反映される', () => {
     render(
       <IconButton

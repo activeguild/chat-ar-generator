@@ -1,13 +1,14 @@
 @use "../../styles/variables" as *;
 
-$divider-width: $spacing-lg;
+$divider-width: $spacing-md;
 $strip-width: 48px;
 
 .screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr) rem($divider-width) minmax(0, 1fr);
   height: 100dvh;
-  padding: rem($spacing-lg);
+  padding: rem($spacing-md);
+  background: $color-page;
 }
 
 // 保存した幅が画面に収まらないときも、チャット 280px・プレビュー 320px を残す範囲に詰める
@@ -60,7 +61,6 @@ $strip-width: 48px;
     bottom: 0;
     left: 50%;
     width: 1px;
-    background: $color-gray-200;
     content: "";
   }
 
@@ -88,17 +88,11 @@ $strip-width: 48px;
   width: rem($strip-width);
   height: rem($strip-width);
   padding: 0;
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
+  border: none;
+  border-radius: rem($radius-control);
   background: $color-white;
   color: $color-primary;
   cursor: pointer;
-}
-
-.collapse {
-  flex-shrink: 0;
-  margin-left: auto;
-  white-space: nowrap;
 }
 
 @media (max-width: #{$breakpoint-mobile - 1px}) {
@@ -108,6 +102,7 @@ $strip-width: 48px;
     grid-template-columns: minmax(0, 1fr);
     row-gap: rem($spacing-lg);
     height: auto;
+    min-height: 100dvh;
   }
 
   .divider {
