@@ -123,6 +123,7 @@ describe('SceneHierarchy', () => {
       'treasureChest',
       'snowman',
       'trophy',
+      'house',
     ]);
     expect(SECTION_NAMES).toEqual({
       layout: '並べ方',
@@ -181,6 +182,7 @@ describe('SceneHierarchy', () => {
       'treasureChest',
       'snowman',
       'trophy',
+      'house',
     ] as const;
     const config: Ar360Config = {
       ...editConfig,
@@ -214,6 +216,7 @@ describe('SceneHierarchy', () => {
       '24. 宝箱',
       '25. 雪だるま',
       '26. 優勝カップ',
+      '27. 家',
     ]);
   });
 

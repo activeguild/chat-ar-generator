@@ -22,6 +22,7 @@ import {
   GLOW_EMISSIVE,
   giftGeometry,
   glowHalo,
+  houseGeometry,
   snowmanGeometry,
   spinShape,
   treasureChestGeometry,
@@ -280,6 +281,7 @@ const GEOMETRIES = {
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.5),
   snowman: (T) => snowmanGeometry(T, 1, -0.5),
   trophy: (T) => trophyGeometry(T, 1, -0.5),
+  house: (T) => houseGeometry(T, 1, -0.5),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする
