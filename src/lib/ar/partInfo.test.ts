@@ -20,7 +20,11 @@ const hint = () => {
   const found = document.querySelector('.part-info-hint') as HTMLElement | null;
   return found?.hidden === false ? found.textContent : null;
 };
-const closeButton = () => card()?.querySelector('button') as HTMLButtonElement;
+const button = (text: string) =>
+  [...(card()?.querySelectorAll('button') ?? [])].find(
+    (found) => found.textContent === text && !found.hidden,
+  ) as HTMLButtonElement;
+const closeButton = () => button('閉じる');
 
 beforeEach(() => {
   clock = 10_000;
@@ -46,6 +50,8 @@ type Options = {
   showHint?: boolean;
   isShown?: () => boolean;
   hintsBehind?: boolean;
+  onStep?: (part: unknown) => void;
+  where?: (part: unknown, cardTop: number) => string;
 };
 function scene({ distance = 2, showHint = true, ...options }: Options = {}) {
   const camera = new THREE.PerspectiveCamera(60, WIDTH / HEIGHT, 0.01, 1000);
@@ -698,5 +704,160 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       infos.update(time);
       expect((anchor.children.at(-1).scale.x * PX) / 10).toBeGreaterThanOrEqual(25.999);
     }
+  });
+
+  describe('前へ・次へ（info-tour.md）', () => {
+    const PEACH = { heading: 'もも', text: '山梨県で採れました' };
+    const heading = () => shownCard()?.querySelector('h2')?.textContent;
+    const where = () => {
+      const found = shownCard()?.querySelector('.part-info-where') as HTMLElement | null;
+      return found?.hidden === false ? found.textContent : null;
+    };
+    const buttons = () =>
+      [...(shownCard()?.querySelectorAll('button') ?? [])]
+        .filter((found) => !found.hidden)
+        .map((found) => found.textContent);
+    function three(options: Options = {}) {
+      const made = scene(options);
+      const fruits = [APPLE, PEAR, PEACH].map((info, i) => made.add({ x: i - 1, info }).part);
+      return { ...made, fruits };
+    }
+
+    it('2 つ以上なら、何番目かと「前へ」「次へ」を出す（R1）', () => {
+      const { infos, fruits } = three();
+      infos.open(fruits[1]);
+      expect([where(), heading()]).toEqual(['2 / 3', 'なし']);
+      expect(buttons()).toEqual(['前へ', '閉じる', '次へ']);
+      expect(document.activeElement).toBe(closeButton());
+    });
+
+    it('1 つだけなら、「閉じる」だけのカードのまま（R1）', () => {
+      const { infos, add } = scene();
+      infos.open(add({ info: APPLE }).part);
+      expect(where()).toBeNull();
+      expect(buttons()).toEqual(['閉じる']);
+    });
+
+    it('書いた順に替わり、端まで行くと反対の端へ移る。続けて押せる（R2）', () => {
+      const onStep = vi.fn();
+      const { infos, fruits } = three({ onStep });
+      infos.open(fruits[0]);
+      later(400);
+      const seen = [];
+      for (const text of ['次へ', '次へ', '次へ', '前へ']) {
+        button(text).click();
+        seen.push([where(), ...texts()]);
+      }
+      expect(seen).toEqual([
+        ['2 / 3', 'なし'],
+        ['3 / 3', 'もも', '山梨県で採れました'],
+        ['1 / 3', 'りんご', '長野県で採れました'],
+        ['3 / 3', 'もも', '山梨県で採れました'],
+      ]);
+      expect(onStep.mock.calls.map(([part]) => fruits.indexOf(part as never))).toEqual([
+        1, 2, 0, 2,
+      ]);
+      // 替わったすぐ後でも閉じられる
+      closeButton().click();
+      expect(shownCard()).toBeNull();
+    });
+
+    it('押したボタンが選ばれたまま残る（キーで続けて読める）', () => {
+      const { infos, fruits } = three();
+      infos.open(fruits[0]);
+      later(400);
+      button('次へ').focus();
+      button('次へ').click();
+      expect(document.activeElement).toBe(button('次へ'));
+    });
+
+    it('出てから 0.4 秒は、押しても替わらない（R2）', () => {
+      const onStep = vi.fn();
+      const { infos, fruits } = three({ onStep });
+      infos.open(fruits[0]);
+      later(399);
+      button('次へ').click();
+      button('前へ').click();
+      expect(heading()).toBe('りんご');
+      expect(onStep).not.toHaveBeenCalled();
+    });
+
+    it('まだ登場していない物は飛ばし、ほかに無ければそのまま（R2）', () => {
+      const onStep = vi.fn();
+      const { infos, fruits } = three({ onStep });
+      (fruits[1] as { settled: boolean }).settled = false;
+      infos.open(fruits[0]);
+      later(400);
+      button('次へ').click();
+      expect([where(), heading()]).toEqual(['3 / 3', 'もも']);
+      button('前へ').click();
+      expect(heading()).toBe('りんご');
+      (fruits[2] as { settled: boolean }).settled = false;
+      button('次へ').click();
+      expect(heading()).toBe('りんご');
+      expect(onStep).toHaveBeenCalledTimes(2);
+    });
+
+    it('替わった説明は始めから見せる（R2）', () => {
+      const { infos, fruits } = three();
+      infos.open(fruits[0]);
+      later(400);
+      const body = card()?.querySelector('.part-info-body') as HTMLElement;
+      body.scrollTop = 80;
+      button('次へ').click();
+      expect(body.scrollTop).toBe(0);
+    });
+
+    it('説明が出ている物の印だけ、絵を替える。閉じると戻る（R3）', () => {
+      const { infos, fruits, marks } = three();
+      const maps = () => marks().map((mark: { material: { map: unknown } }) => mark.material.map);
+      infos.update(0);
+      const [plain] = maps();
+      expect(new Set(maps()).size).toBe(1);
+      infos.open(fruits[0]);
+      infos.update(0);
+      const [current] = maps();
+      expect(current).not.toBe(plain);
+      expect(maps()).toEqual([current, plain, plain]);
+      later(400);
+      button('次へ').click();
+      infos.update(0);
+      expect(maps()).toEqual([plain, current, plain]);
+      infos.close();
+      infos.update(0);
+      expect(maps()).toEqual([plain, plain, plain]);
+    });
+
+    it('説明の出ている物がどちらにあるかを、何番目かの右に出す（R5）', () => {
+      let way = '右のほうにあります';
+      const ask = vi.fn(() => way);
+      const { infos, fruits } = three({ where: ask });
+      infos.update(0);
+      expect(ask).not.toHaveBeenCalled();
+      infos.open(fruits[1]);
+      vi.spyOn(card() as HTMLElement, 'getBoundingClientRect').mockReturnValue({
+        top: 500,
+      } as never);
+      infos.update(0);
+      expect(ask).toHaveBeenLastCalledWith(fruits[1], 500);
+      expect(where()).toBe('2 / 3右のほうにあります');
+      way = '';
+      infos.update(0);
+      expect(where()).toBe('2 / 3');
+      later(400);
+      infos.close();
+      ask.mockClear();
+      infos.update(0);
+      expect(ask).not.toHaveBeenCalled();
+    });
+
+    it('1 つだけなら、向きは調べない（R1。いままでと同じカード）', () => {
+      const ask = vi.fn(() => '左のほうにあります');
+      const { infos, add } = scene({ where: ask });
+      infos.open(add({ info: APPLE }).part);
+      infos.update(0);
+      expect(where()).toBeNull();
+      expect(ask).not.toHaveBeenCalled();
+    });
   });
 });

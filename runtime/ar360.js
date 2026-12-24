@@ -313,14 +313,42 @@ export function captionBand(width, height, measure) {
   return { height: Math.round(base * CAPTION_BAND), fontSize: base * Math.min(1, fit) };
 }
 
-/** 物（場所は体験する人が原点）を画面の中央に映す向き（rad）。いまの向き yaw から、左右の近い方へ回る */
-export function lookTo({ x, y, z }, yaw) {
+/**
+ * 物（場所は体験する人が原点）を画面の中央（raise の角度だけ上）に映す向き（rad）。
+ * いまの向き yaw から、左右の近い方へ回る
+ */
+export function lookTo({ x, y, z }, yaw, raise = 0) {
   const diff = Math.atan2(x, -z) - yaw;
-  const pitch = Math.atan2(y, Math.hypot(x, z));
+  const pitch = Math.atan2(y, Math.hypot(x, z)) - raise;
   return {
     yaw: yaw + Math.atan2(Math.sin(diff), Math.cos(diff)),
     pitch: Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch)),
   };
+}
+
+/**
+ * 説明のカードの上の、物が見える所（info-tour.md）。fov は上下の画角（rad）、top と bottom は、見える所の
+ * 上の端（上の部品の下）と下の端（カードの上）が、画面の上から何割の所か。
+ * 返す幅と高さは、1 m 先での、画面の中央からの長さ。raise は、その中央に映すために見下ろす角度（rad）
+ */
+export function openArea(fov, aspect, top, bottom) {
+  const half = Math.tan(fov / 2);
+  return {
+    width: half * aspect,
+    above: half * (1 - 2 * top),
+    below: half * (2 * bottom - 1),
+    raise: Math.atan(half * (1 - top - bottom)),
+  };
+}
+
+const BEHIND = 135 * DEG;
+/** 物（カメラから見た場所。右が x、上が y、前が -z）がどちらにあるかの文。見える所（openArea）にあれば空 */
+export function wayTo({ x, y, z }, { width, above, below }) {
+  const front = Math.max(0, -z);
+  if (Math.abs(Math.atan2(x, -z)) > BEHIND) return '後ろのほうにあります';
+  if (Math.abs(x) > width * front) return `${x > 0 ? '右' : '左'}のほうにあります`;
+  if (y > above * front) return '上のほうにあります';
+  return y < -below * front ? '下のほうにあります' : '';
 }
 
 const NEAR_FOUND = 1.6;
@@ -818,7 +846,62 @@ export function startAr360(THREE, config) {
     // 印は写真に写さず、手に取った物にも重ねない
     isShown: () => !photoWanted && !hand.item,
     hintsBehind: true,
+    onStep: ({ index }) => startTour(items[index]),
+    where: ({ index }, cardTop) => wayToItem(items[index], cardTop),
   });
+
+  // 「前へ」「次へ」で開いた物のほうへ回る（docs/specs/info-tour.md）。回すのはドラッグで見回しているときだけ
+  const TOUR_SECONDS = 0.8;
+  let tour = null; // 回っている・追っている途中の { o, from, yaw, t }
+  let greeting = null; // 見える所に入ったら弾ませる物
+  const tourAt = new THREE.Vector3();
+  const hudTop = document.querySelector('.hud-top');
+  function areaAbove(cardTop) {
+    const top = Math.max(0, hudTop?.getBoundingClientRect().bottom ?? 0) / window.innerHeight;
+    return openArea(camera.fov * DEG, camera.aspect, top, cardTop / window.innerHeight);
+  }
+  // 揺れている分は見ない（追っている間、景色まで揺れるため）
+  function placeOf(o) {
+    o.holder.getWorldPosition(tourAt);
+    tourAt.y = o.baseY;
+    return tourAt;
+  }
+  function wayToItem(o, cardTop) {
+    const area = areaAbove(cardTop);
+    const way = wayTo(placeOf(o).applyMatrix4(camera.matrixWorldInverse), area);
+    if (way === '' && greeting === o) {
+      greeting = null;
+      knock(o);
+    }
+    return way;
+  }
+  function startTour(o) {
+    stopFling();
+    greeting = o;
+    // なぞっている途中なら、その指で見回しを続ける
+    tour = mode === 'drag' && !down ? { o, from: { yaw, pitch }, yaw, t: 0 } : null;
+  }
+  function updateTour(dt) {
+    if (!tour) return;
+    if (!infos.isOpen()) {
+      tour = null;
+      return;
+    }
+    const { o, from } = tour;
+    const { raise } = areaAbove(infos.cardTop());
+    const to = lookTo(placeOf(o).sub(camera.position), tour.yaw, raise);
+    tour.yaw = to.yaw;
+    tour.t = reduceMotion ? 1 : Math.min(1, tour.t + dt / TOUR_SECONDS);
+    const k = tour.t * tour.t * (3 - 2 * tour.t);
+    yaw = from.yaw + (to.yaw - from.yaw) * k;
+    pitch = from.pitch + (to.pitch - from.pitch) * k;
+    if (tour.t === 1 && !o.orbitSpeed) tour = null;
+  }
+  /** 押したときと同じように、回って弾ませる */
+  function knock(o) {
+    o.spin = 10;
+    o.bounce = 1;
+  }
   function addInfo(o, i) {
     const spec = config.objects[i];
     if (!explains || !spec.info) return;
@@ -890,6 +973,7 @@ export function startAr360(THREE, config) {
   const walkTarget = new THREE.Vector3();
   function resetFront() {
     stopFling();
+    tour = null;
     if (mode === 'drag') {
       yaw = 0;
       pitch = 0;
@@ -1175,6 +1259,7 @@ export function startAr360(THREE, config) {
       return;
     }
     stopTurn();
+    tour = null;
     // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
     // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
@@ -1376,6 +1461,7 @@ export function startAr360(THREE, config) {
   }
   function lookByKeys(dt) {
     if (heldLook.size === 0 || photoOpen()) return;
+    tour = null;
     const step = LOOK_SPEED * (camera.fov / BASE_FOV) * dt;
     for (const key of heldLook) {
       const [dYaw, dPitch] = LOOK_KEYS[key];
@@ -1566,8 +1652,7 @@ export function startAr360(THREE, config) {
       pickUp(o);
       return;
     }
-    o.spin = 10;
-    o.bounce = 1;
+    knock(o);
     // 見つけたときは markFound が弾けさせるので、重ねて出さない
     if (!markFound(o)) burstFrom(o);
   }
@@ -2267,6 +2352,7 @@ export function startAr360(THREE, config) {
       if (!down) updateFling(dt);
       lookByKeys(dt);
       updateTurn(dt);
+      updateTour(dt);
       camera.rotation.set(pitch, -yaw, 0);
     }
     updateWalk(dt);

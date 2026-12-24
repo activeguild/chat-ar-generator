@@ -72,6 +72,7 @@
 | [lp-share-button.md](./lp-share-button.md) | LP に、AR ページを共有するボタンを置く（360 度・画像トラッキング） | 確定 |
 | [part-appear.md](./part-appear.md) | 画像トラッキングの部品の登場の仕方に、起き上がる・手前から落ちてくる・回りながら現れるを足す | 確定 |
 | [part-tap-info.md](./part-tap-info.md) | 画像トラッキングで、置いた物を押すと説明が出るようにする | 確定 |
+| [info-tour.md](./info-tour.md) | 「押すと出る説明」を、前へ・次へで順に読み進められるようにする（360 度・画像トラッキング） | 確定 |
 | [lp-target-on-pc.md](./lp-target-on-pc.md) | PC で画像トラッキングのページを開いた人に、かざす画像を画面に出す | 確定 |
 | [lp-open-on-phone.md](./lp-open-on-phone.md) | PC で AR ページを開いた人に、スマホで開くための QR コードを出す（360 度・画像トラッキング） | 確定 |
 | [photo-caption.md](./photo-caption.md) | 撮影ボタンの写真に、文字の帯を入れる | 確定 |

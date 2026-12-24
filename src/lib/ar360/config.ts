@@ -52,7 +52,7 @@ export type Info = z.infer<typeof Info>;
 
 /** Claude に渡す objects[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const OBJECT_INFO_DESCRIPTION =
-  '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字';
+  '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字';
 
 /** アップロードした画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
 export const IMAGE_FILE = /^image-[1-9][0-9]*\.(jpg|png)$/;
