@@ -18,7 +18,7 @@ const button: LpBlock = { type: 'button', text: '始める' };
 const full: Ar360Config = {
   ...editConfig,
   objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1, decoy: i === 2 })),
-  lp: { ...editConfig.lp, blocks: [logo, button, share], entrance: 'fade' },
+  lp: { ...editConfig.lp, blocks: [logo, button, share], entrance: 'fade', pattern: 'dots' },
   ui: { ...editConfig.ui, photo: 'bottom', photoCaption: '秋祭り' },
   features: {
     findGame: true,
@@ -56,6 +56,7 @@ describe('nextRequests（360 度）', () => {
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
+      ['開始画面に模様を付ける', '開始画面の背景に、雰囲気に合う模様を付けてください。'],
       ['物を光らせる', '置いた物を光らせてください。'],
       ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
@@ -183,6 +184,28 @@ describe('nextRequests（360 度）', () => {
     }
   });
 
+  it('単色・グラデーションの背景に模様が無ければ、敷く案を返す（lp-pattern.md の R8）', () => {
+    const PATTERN = '開始画面に模様を付ける';
+    const make = (lp: Partial<Ar360Config['lp']>) => labels({ ...full, lp: { ...full.lp, ...lp } });
+    expect(make({ pattern: undefined })).toEqual([
+      PATTERN,
+      '背景の景色を選び直す',
+      '色や雰囲気を変える',
+    ]);
+    expect(
+      make({
+        pattern: 'none',
+        background: { type: 'gradient', from: '#FFFFFF', to: '#EEEEEE' },
+      }),
+    ).toContain(PATTERN);
+    expect(make({ pattern: 'none', background: { type: 'blurredPanorama' } })).not.toContain(
+      PATTERN,
+    );
+    expect(make({ pattern: 'waves', background: { type: 'blurredPanorama' } })).not.toContain(
+      PATTERN,
+    );
+  });
+
   it('開始画面の部品が上限（12 個）なら、部品を足す案を出さない', () => {
     const withBlocks = (texts: number) =>
       labels({
@@ -260,6 +283,7 @@ describe('nextRequests（画像トラッキング）', () => {
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
+      ['開始画面に模様を付ける', '開始画面の背景に、雰囲気に合う模様を付けてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
     ]);
   });
@@ -283,7 +307,7 @@ describe('nextRequests（画像トラッキング）', () => {
       ...bare,
       target: { file: 'image-1.jpg', showOnPc: true },
       parts: [link],
-      lp: { ...bare.lp, blocks: [logo, button, share], entrance: 'rise' },
+      lp: { ...bare.lp, blocks: [logo, button, share], entrance: 'rise', pattern: 'dots' },
       features: {
         fireworks: true,
         ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },

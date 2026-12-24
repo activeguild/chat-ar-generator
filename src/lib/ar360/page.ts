@@ -11,6 +11,7 @@ import {
   lpMoves,
   picksUp,
   playsAmbientSound,
+  shownLpPattern,
 } from './config';
 import { placeObjects } from './layout';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
@@ -262,6 +263,11 @@ export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
     `--lp-button-text: ${lp.buttonTextColor}`,
   ].join('; ');
   const moves = lpMoves(lp);
+  const pattern = shownLpPattern(lp);
+  const patternHtml =
+    pattern === null
+      ? ''
+      : `  <div id="lpPattern" class="lp-pattern-${pattern}" aria-hidden="true"></div>\n`;
   const classes = [
     'lp',
     `lp-align-${lp.align}`,
@@ -275,7 +281,7 @@ export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
   const still = lp.blocks.map((block, i) => blockHtml(block, howTo, i === first ? 'h1' : 'h2'));
   const blocks = moves ? withEntrance(lp.blocks, still) : still;
   return `<div id="start" class="${classes}" style="${style}">
-${lpBackdrop(lp.background, blurFile)}  <div class="intro">
+${lpBackdrop(lp.background, blurFile)}${patternHtml}  <div class="intro">
 ${blocks.map((l) => `    ${l}\n`).join('')}  </div>
 </div>
 `;

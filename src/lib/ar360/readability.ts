@@ -1,4 +1,4 @@
-import { HEX_COLOR, type Lp } from './config';
+import { HEX_COLOR, type Lp, shownLpPattern } from './config';
 
 /** 読みやすさの目安（WCAG 2.2 の AA。小さな文字に求める明るさの比） */
 const MIN_CONTRAST = 4.5;
@@ -11,11 +11,17 @@ const SUGGESTIONS = [
 
 /** LP の本文・箇条書き・よくある質問の不透明度（runtime/ar360.css の .intro p, .lp-list） */
 export const LP_TEXT_OPACITY = 0.85;
+/** LP の背景に敷く模様の濃さ（runtime/ar360.css の #lpPattern） */
+export const LP_PATTERN_OPACITY = 0.1;
 /** グラデーションの途中の色を見る細かさ */
 const GRADIENT_STEPS = 64;
 
 const channels = (hex: string) =>
   [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
+
+/** from に to を at（0〜1）だけ混ぜた色 */
+const mix = (from: readonly number[], to: readonly number[], at: number) =>
+  from.map((v, i) => v + ((to[i] as number) - v) * at);
 
 /** WCAG の相対輝度（0〜1） */
 function luminanceOf(rgb: readonly number[]): number {
@@ -28,20 +34,21 @@ function luminanceOf(rgb: readonly number[]): number {
 }
 
 /**
- * 文字の色と、下地の色（1 色か、グラデーションの上と下）との明るさの比。いちばん読みにくい所の値。
+ * 文字の色と、下地の色（1 色か、グラデーションの上と下。模様があれば lpGrounds の 4 色まで）との明るさの比。
+ * いちばん読みにくい所の値。2 色より多いときは、となり合う色の間を順に見る。
  * CSS のグラデーションは sRGB の値のまま混ぜるので、色味の違う 2 色（赤と青など）では途中が両端のどちらよりも
  * 暗くなる。両端だけでなく途中も見る。opacity は文字を薄めて出すときの不透明度
  */
 export function contrast(text: string, grounds: readonly string[], opacity = 1): number {
   const color = channels(text);
-  const from = channels(grounds[0] as string);
-  const to = channels(grounds.at(-1) as string);
-  const ratios = Array.from({ length: GRADIENT_STEPS + 1 }, (_, step) => {
-    const at = step / GRADIENT_STEPS;
-    const ground = from.map((v, i) => v + ((to[i] as number) - v) * at);
-    const shown = ground.map((v, i) => v + ((color[i] as number) - v) * opacity);
-    const [a, b] = [luminanceOf(shown), luminanceOf(ground)];
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const stops = grounds.map(channels);
+  const ratios = stops.flatMap((from, stop) => {
+    const to = stops[stop + 1] ?? from;
+    return Array.from({ length: GRADIENT_STEPS + 1 }, (_, step) => {
+      const ground = mix(from, to, step / GRADIENT_STEPS);
+      const [a, b] = [luminanceOf(mix(ground, color, opacity)), luminanceOf(ground)];
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
   });
   return Math.min(...ratios);
 }
@@ -61,9 +68,38 @@ export function hardToRead(
   return { fix: fix ?? null };
 }
 
-/** LP の文字の下地の色。画像を敷く背景は、色が決まらないので空 */
-export function lpGrounds({ background }: Lp): string[] {
-  if (background.type === 'solid') return [background.color];
-  if (background.type === 'gradient') return [background.from, background.to];
-  return [];
+/** 背景の色に、模様（ボタンの色）を重ねた色 */
+const patterned = (color: string, buttonColor: string) =>
+  `#${mix(channels(color), channels(buttonColor), LP_PATTERN_OPACITY)
+    .map((v) =>
+      Math.round(v * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+
+/**
+ * LP の文字の下地の色。画像を敷く背景は、色が決まらないので空。
+ * 模様があれば、模様の所の色も返す（書きかけの色があるときは、模様の色が決まらないので背景だけ）
+ */
+export function lpGrounds(lp: Lp): string[] {
+  const { background, buttonColor } = lp;
+  const grounds =
+    background.type === 'solid'
+      ? [background.color]
+      : background.type === 'gradient'
+        ? [background.from, background.to]
+        : [];
+  if (shownLpPattern(lp) === null || ![buttonColor, ...grounds].every((c) => HEX_COLOR.test(c))) {
+    return grounds;
+  }
+  // 上 → 下 → 下の模様 → 上の模様の順（となり合う色の間は、どれも画面に出る色）
+  return [...grounds, ...[...grounds].reverse().map((c) => patterned(c, buttonColor))];
+}
+
+const textProblem = (lp: Lp) => hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY);
+
+/** 文字が読みにくいのが模様のせいか（模様をやめれば、いまの文字の色で読める） */
+export function patternHurts(lp: Lp): boolean {
+  return textProblem(lp) !== null && textProblem({ ...lp, pattern: 'none' }) === null;
 }

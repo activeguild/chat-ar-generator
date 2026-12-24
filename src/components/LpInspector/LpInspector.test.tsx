@@ -500,6 +500,43 @@ describe('LpInspector', () => {
     expect(screen.queryByText(note)).toBeNull();
   });
 
+  it('背景の模様: 単色・グラデーションのときだけ欄を出し、背景を切り替えて戻しても残る（lp-pattern.md の R4）', async () => {
+    render(<Harness />);
+    const background = screen.getByRole('combobox', { name: '背景' });
+    await userEvent.selectOptions(background, '単色');
+    const field = () => screen.queryByRole('combobox', { name: '背景の模様' });
+    expect(field()).toHaveValue('none');
+    expect([...(field()?.querySelectorAll('option') ?? [])].map((o) => o.textContent)).toEqual([
+      'なし',
+      '水玉',
+      'しま',
+      '市松',
+      '青海波',
+      '麻の葉',
+      '星',
+      'ハート',
+      '紙吹雪',
+    ]);
+    await userEvent.selectOptions(field() as HTMLElement, '青海波');
+    expect(latest.lp.pattern).toBe('waves');
+    await userEvent.selectOptions(background, '360 度背景をぼかす');
+    expect(field()).toBeNull();
+    expect(latest.lp.pattern).toBe('waves');
+    await userEvent.selectOptions(background, 'グラデーション');
+    expect(field()).toHaveValue('waves');
+    await userEvent.selectOptions(field() as HTMLElement, 'なし');
+    expect(latest.lp.pattern).toBe('none');
+  });
+
+  it('背景の模様: 画像の背景に切り替えてアップロードを待つ間は出さない', async () => {
+    render(<Harness uploads={[]} />);
+    const background = screen.getByRole('combobox', { name: '背景' });
+    await userEvent.selectOptions(background, '単色');
+    expect(screen.getByRole('combobox', { name: '背景の模様' })).toBeInTheDocument();
+    await userEvent.selectOptions(background, '画像');
+    expect(screen.queryByRole('combobox', { name: '背景の模様' })).toBeNull();
+  });
+
   it('見た目のセット: 部品を選んでいないときだけ、全体の見た目の上に出し、押すと下の欄も変わる', async () => {
     render(<Harness />);
     const themes = screen.getByRole('group', { name: '見た目のセット' });
@@ -738,6 +775,29 @@ describe('読みにくい色の知らせ', () => {
     await user.click(screen.getByRole('button', { name: 'ボタンの文字を白にする' }));
     expect(latest).toEqual({ ...before, lp: { ...before.lp, buttonTextColor: '#FFFFFF' } });
     expect(screen.queryByText(BUTTON)).toBeNull();
+  });
+
+  it('模様のせいで直す色が無ければ、模様を「なし」にすることも出す（lp-pattern.md の R6）', async () => {
+    render(
+      <Harness
+        initial={withColors({
+          background: { type: 'gradient', from: '#0A3F73', to: '#12708F' },
+          textColor: '#FFFFFF',
+          buttonColor: '#FFD23F',
+        })}
+      />,
+    );
+    expect(screen.queryByText(TEXT)).toBeNull();
+    const field = screen.getByRole('combobox', { name: '背景の模様' });
+    await userEvent.selectOptions(field, '水玉');
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'この背景では、どの文字の色でも読みにくさが残ります。背景の模様を「なし」にするか、背景（グラデーションは上と下の両方）を、もっと明るい色か暗い色にしてください',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(field, 'なし');
+    expect(screen.queryByText(TEXT)).toBeNull();
   });
 
   it('グラデーションの色が離れすぎていれば、直すボタンの代わりに背景の直し方を出す', () => {

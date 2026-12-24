@@ -32,6 +32,19 @@ describe('lpNotice（chat-lp-readable.md）', () => {
     expect(lpNotice(null, editConfig.lp)).toBe('');
   });
 
+  it('模様のせいで直す色が無ければ、模様をやめることも案に入れる（lp-pattern.md の R6）', () => {
+    const sea = lp({
+      background: { type: 'gradient', from: '#0A3F73', to: '#12708F' },
+      textColor: '#FFFFFF',
+      buttonColor: '#FFD23F',
+      buttonTextColor: '#222222',
+    });
+    expect(lpNotice(null, sea)).toBe('');
+    expect(lpNotice(sea, { ...sea, pattern: 'waves' })).toBe(
+      `${TEXT}どの文字の色でも読みにくさが残るので、背景の模様をなし（lp.pattern を none）にするか、背景（グラデーションは上と下の両方）をもっと明るい色か暗い色にしてください。${HOW}`,
+    );
+  });
+
   it('文字と背景が近ければ、直す色と、直して書き出すことを返す', () => {
     expect(lpNotice(null, paleText)).toBe(
       `${TEXT}文字の色を濃い灰色（#222222）にしてください。${HOW}`,

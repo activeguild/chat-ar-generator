@@ -379,6 +379,45 @@ body.pano video {
   inset: 0;
   background: rgba(0, 0, 0, var(--lp-dim));
 }
+/* 背景に敷く模様（docs/specs/lp-pattern.md）。模様の形で切り抜いて、ボタンの色を塗る。
+   濃さは src/lib/ar360/readability.ts の LP_PATTERN_OPACITY と同じにする */
+#lpPattern {
+  position: fixed;
+  inset: 0;
+  background: var(--lp-button);
+  opacity: 0.1;
+  pointer-events: none;
+  /* 2023 年より前の Chrome は -webkit- の付いた書き方だけを読む */
+  -webkit-mask-image: var(--lp-tile);
+  mask-image: var(--lp-tile);
+  -webkit-mask-size: var(--lp-tile-size, auto);
+  mask-size: var(--lp-tile-size, auto);
+}
+.lp-pattern-dots {
+  --lp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Ccircle cx='10' cy='10' r='5'/%3E%3Ccircle cx='30' cy='30' r='5'/%3E%3C/svg%3E");
+}
+.lp-pattern-stripes {
+  --lp-tile: repeating-linear-gradient(135deg, #000 0 10px, transparent 10px 28px);
+}
+.lp-pattern-check {
+  --lp-tile: conic-gradient(#000 25%, transparent 0 50%, #000 0 75%, transparent 0);
+  --lp-tile-size: 56px 56px;
+}
+.lp-pattern-waves {
+  --lp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30'%3E%3Cmask id='m'%3E%3Ccircle cx='0' cy='0' r='30' fill='white'/%3E%3Ccircle cx='0' cy='0' r='26' fill='black'/%3E%3Ccircle cx='0' cy='0' r='20' fill='white'/%3E%3Ccircle cx='0' cy='0' r='16' fill='black'/%3E%3Ccircle cx='0' cy='0' r='10' fill='white'/%3E%3Ccircle cx='0' cy='0' r='6' fill='black'/%3E%3Ccircle cx='60' cy='0' r='30' fill='white'/%3E%3Ccircle cx='60' cy='0' r='26' fill='black'/%3E%3Ccircle cx='60' cy='0' r='20' fill='white'/%3E%3Ccircle cx='60' cy='0' r='16' fill='black'/%3E%3Ccircle cx='60' cy='0' r='10' fill='white'/%3E%3Ccircle cx='60' cy='0' r='6' fill='black'/%3E%3Ccircle cx='30' cy='15' r='30' fill='white'/%3E%3Ccircle cx='30' cy='15' r='26' fill='black'/%3E%3Ccircle cx='30' cy='15' r='20' fill='white'/%3E%3Ccircle cx='30' cy='15' r='16' fill='black'/%3E%3Ccircle cx='30' cy='15' r='10' fill='white'/%3E%3Ccircle cx='30' cy='15' r='6' fill='black'/%3E%3Ccircle cx='0' cy='30' r='30' fill='white'/%3E%3Ccircle cx='0' cy='30' r='26' fill='black'/%3E%3Ccircle cx='0' cy='30' r='20' fill='white'/%3E%3Ccircle cx='0' cy='30' r='16' fill='black'/%3E%3Ccircle cx='0' cy='30' r='10' fill='white'/%3E%3Ccircle cx='0' cy='30' r='6' fill='black'/%3E%3Ccircle cx='60' cy='30' r='30' fill='white'/%3E%3Ccircle cx='60' cy='30' r='26' fill='black'/%3E%3Ccircle cx='60' cy='30' r='20' fill='white'/%3E%3Ccircle cx='60' cy='30' r='16' fill='black'/%3E%3Ccircle cx='60' cy='30' r='10' fill='white'/%3E%3Ccircle cx='60' cy='30' r='6' fill='black'/%3E%3Ccircle cx='30' cy='45' r='30' fill='white'/%3E%3Ccircle cx='30' cy='45' r='26' fill='black'/%3E%3Ccircle cx='30' cy='45' r='20' fill='white'/%3E%3Ccircle cx='30' cy='45' r='16' fill='black'/%3E%3Ccircle cx='30' cy='45' r='10' fill='white'/%3E%3Ccircle cx='30' cy='45' r='6' fill='black'/%3E%3Ccircle cx='0' cy='60' r='30' fill='white'/%3E%3Ccircle cx='0' cy='60' r='26' fill='black'/%3E%3Ccircle cx='0' cy='60' r='20' fill='white'/%3E%3Ccircle cx='0' cy='60' r='16' fill='black'/%3E%3Ccircle cx='0' cy='60' r='10' fill='white'/%3E%3Ccircle cx='0' cy='60' r='6' fill='black'/%3E%3Ccircle cx='60' cy='60' r='30' fill='white'/%3E%3Ccircle cx='60' cy='60' r='26' fill='black'/%3E%3Ccircle cx='60' cy='60' r='20' fill='white'/%3E%3Ccircle cx='60' cy='60' r='16' fill='black'/%3E%3Ccircle cx='60' cy='60' r='10' fill='white'/%3E%3Ccircle cx='60' cy='60' r='6' fill='black'/%3E%3C/mask%3E%3Crect width='60' height='30' mask='url(%23m)'/%3E%3C/svg%3E");
+}
+.lp-pattern-asanoha {
+  --lp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='84'%3E%3Cpath fill='none' stroke='black' stroke-width='1.5' d='M0 0L48 0M0 42L48 42M0 84L48 84M0 0L24 42M48 0L24 42M0 84L24 42M48 84L24 42M24.0 14.0L0 0M24.0 14.0L48 0M24.0 14.0L24 42M24.0 70.0L0 84M24.0 70.0L48 84M24.0 70.0L24 42M0.0 28.0L0 0M0.0 28.0L24 42M0.0 28.0L-24 42M48.0 28.0L48 0M48.0 28.0L24 42M48.0 28.0L72 42M0.0 56.0L0 84M0.0 56.0L24 42M0.0 56.0L-24 42M48.0 56.0L48 84M48.0 56.0L24 42M48.0 56.0L72 42'/%3E%3C/svg%3E");
+}
+.lp-pattern-stars {
+  --lp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M24.0 11.0L27.4 19.3L36.4 20.0L29.6 25.8L31.6 34.5L24.0 29.9L16.4 34.5L18.4 25.8L11.6 20.0L20.6 19.3ZM75.8 59.7L76.1 67.2L83.0 70.4L75.9 73.0L75.0 80.6L70.3 74.7L62.9 76.2L67.1 69.8L63.3 63.2L70.6 65.2ZM75.0 14.1L75.9 18.1L79.9 19.2L76.4 21.3L76.6 25.4L73.5 22.7L69.7 24.2L71.3 20.4L68.7 17.2L72.8 17.6ZM22.8 66.1L25.1 69.5L29.2 69.0L26.7 72.3L28.5 76.0L24.6 74.6L21.6 77.5L21.7 73.3L18.0 71.4L22.0 70.2Z'/%3E%3C/svg%3E");
+}
+.lp-pattern-hearts {
+  --lp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cpath d='M18.0 27.9C2.6 16.9 8.1 5.9 18.0 13.6C27.9 5.9 33.4 16.9 18.0 27.9ZM54.0 63.9C38.6 52.9 44.1 41.9 54.0 49.6C63.9 41.9 69.4 52.9 54.0 63.9Z'/%3E%3C/svg%3E");
+}
+.lp-pattern-confetti {
+  --lp-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='124' height='124'%3E%3Crect x='9' y='17' width='14' height='6' rx='1' transform='rotate(25 16 20)'/%3E%3Crect x='63' y='11' width='14' height='6' rx='1' transform='rotate(-35 70 14)'/%3E%3Crect x='103' y='47' width='14' height='6' rx='1' transform='rotate(60 110 50)'/%3E%3Crect x='33' y='61' width='14' height='6' rx='1' transform='rotate(-15 40 64)'/%3E%3Crect x='81' y='81' width='14' height='6' rx='1' transform='rotate(40 88 84)'/%3E%3Crect x='13' y='103' width='14' height='6' rx='1' transform='rotate(-50 20 106)'/%3E%3Crect x='55' y='109' width='14' height='6' rx='1' transform='rotate(10 62 112)'/%3E%3Ccircle cx='44' cy='30' r='4'/%3E%3Ccircle cx='92' cy='36' r='4'/%3E%3Ccircle cx='14' cy='62' r='4'/%3E%3Ccircle cx='66' cy='84' r='4'/%3E%3Ccircle cx='108' cy='108' r='4'/%3E%3C/svg%3E");
+}
 .intro {
   position: relative;
   display: flex;

@@ -5,7 +5,9 @@ import {
   type Lp,
   lpMoves,
   playsAmbientSound,
+  shownLpPattern,
   showsPhoto,
+  takesLpPattern,
 } from '../ar360/config';
 import { MAX_BLOCKS } from '../ar360/editing';
 import type { ImageTrackingConfig } from '../imageTracking/config';
@@ -47,6 +49,10 @@ const SCENE = {
 const LP_ENTRANCE = {
   label: '開始画面に動きを付ける',
   text: '開始画面の文や画像が、順番に現れる動きを付けてください。',
+};
+const LP_PATTERN = {
+  label: '開始画面に模様を付ける',
+  text: '開始画面の背景に、雰囲気に合う模様を付けてください。',
 };
 const PHOTO = {
   label: '記念写真を撮れるようにする',
@@ -122,6 +128,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
+    [takesLpPattern(lp) && shownLpPattern(lp) === null, LP_PATTERN],
     [!objects.some((o) => o.glow), GLOW],
     [true, SCENE],
   ];
@@ -142,6 +149,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
+    [takesLpPattern(lp) && shownLpPattern(lp) === null, LP_PATTERN],
   ];
 }
 

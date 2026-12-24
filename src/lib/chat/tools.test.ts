@@ -863,6 +863,22 @@ describe('TOOLS', () => {
                   description:
                     '部品の現れ方。ページを開いたとき、文と部品が上から順に 0.6 秒ずつかけて現れる。none（動かさない）/ fade（ふわっと）/ rise（下から浮かび上がる）。開始ボタンと背景は動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
                 },
+                pattern: {
+                  type: 'string',
+                  enum: [
+                    'none',
+                    'dots',
+                    'stripes',
+                    'check',
+                    'waves',
+                    'asanoha',
+                    'stars',
+                    'hearts',
+                    'confetti',
+                  ],
+                  description:
+                    '背景に敷く模様。none（なし）/ dots（水玉）/ stripes（しま）/ check（市松）/ waves（青海波）/ asanoha（麻の葉）/ stars（星）/ hearts（ハート）/ confetti（紙吹雪）。色はボタンの色をうすく重ねる。background が solid・gradient のときだけ出る。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+                },
                 blocks: {
                   type: 'array',
                   description:
@@ -1445,6 +1461,13 @@ describe('prompt の LP と画像', () => {
     // 共有ボタンを出す場面と、できないこと（lp-share-button.md の R6）
     expect(SYSTEM_PROMPT).toContain(
       'LP の共有ボタン（share）は、押すとスマホの共有シートが開き、AR ページの URL を友だちに送れる。口コミや SNS で広めたい体験・キャンペーン・お祝いのときに、開始ボタンの後に置く提案をしてよい（文言の例: 友だちに教える）。送り先のサービス（LINE・X など）を決めたボタンにすること・送る文を決めること・共有された数を数えることはできない',
+    );
+    // 模様を敷く場面と、できないこと（lp-pattern.md の R7）
+    expect(SYSTEM_PROMPT).toContain(
+      'LP の背景の模様（lp.pattern）は、単色・グラデーションの背景に、うすい模様を敷く。360 度・画像トラッキングのどちらでも使える',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '模様の色はボタンの色で決まり、色・濃さ・大きさ・向きは選べない。画像・ぼかしの背景では出ない',
     );
     // よくある質問を出す場面と、書いてよいこと（lp-faq.md の R5）
     expect(SYSTEM_PROMPT).toContain(

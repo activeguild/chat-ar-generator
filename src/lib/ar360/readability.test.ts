@@ -4,7 +4,14 @@ import { editConfig } from '../../../test/editConfig';
 import type { Lp } from './config';
 import { EXAMPLE_IDS, exampleConfig } from './examples';
 import { LP_THEMES } from './lpThemes';
-import { contrast, hardToRead, LP_TEXT_OPACITY, lpGrounds } from './readability';
+import {
+  contrast,
+  hardToRead,
+  LP_PATTERN_OPACITY,
+  LP_TEXT_OPACITY,
+  lpGrounds,
+  patternHurts,
+} from './readability';
 
 describe('contrast', () => {
   it('白と黒は 21、同じ色は 1。順番と大文字・小文字に依らない', () => {
@@ -106,6 +113,57 @@ describe('lpGrounds', () => {
     ]);
     expect(grounds({ type: 'blurredPanorama' })).toEqual([]);
     expect(grounds({ type: 'image', file: 'image-1.png', dim: 0.3 })).toEqual([]);
+  });
+
+  it('模様があれば、模様の所の色（ボタンの色を 10% 重ねた色）も返す（lp-pattern.md の R6）', () => {
+    const lp: Lp = { ...editConfig.lp, buttonColor: '#000000', pattern: 'waves' };
+    const solid: Lp = { ...lp, background: { type: 'solid', color: '#FFFFFF' } };
+    expect(lpGrounds(solid)).toEqual(['#FFFFFF', '#e6e6e6']);
+    expect(lpGrounds({ ...solid, buttonColor: '#00FF00' })).toEqual(['#FFFFFF', '#e6ffe6']);
+    const gradient: Lp = {
+      ...lp,
+      background: { type: 'gradient', from: '#FFFFFF', to: '#000000' },
+    };
+    expect(lpGrounds(gradient)).toEqual(['#FFFFFF', '#000000', '#000000', '#e6e6e6']);
+    // 模様が無い・敷かない背景・色の書きかけでは、背景だけ
+    expect(lpGrounds({ ...solid, pattern: 'none' })).toEqual(['#FFFFFF']);
+    expect(lpGrounds({ ...lp, background: { type: 'blurredPanorama' } })).toEqual([]);
+    expect(lpGrounds({ ...solid, buttonColor: '#FF' })).toEqual(['#FFFFFF']);
+    expect(lpGrounds({ ...solid, background: { type: 'solid', color: '#FF' } })).toEqual(['#FF']);
+  });
+
+  it('模様なしでぎりぎり読める文字は、模様を敷くと読みにくくなる', () => {
+    const lp: Lp = {
+      ...editConfig.lp,
+      background: { type: 'solid', color: '#FFFFFF' },
+      textColor: '#5E5E5E',
+      buttonColor: '#222222',
+    };
+    const problem = (pattern: Lp['pattern']) =>
+      hardToRead(lp.textColor, lpGrounds({ ...lp, pattern }), LP_TEXT_OPACITY);
+    expect(problem('none')).toBeNull();
+    expect(problem('dots')?.fix?.color).toBe('#222222');
+  });
+
+  it('patternHurts は、模様をやめれば読めるときだけ真', () => {
+    const lp: Lp = {
+      ...editConfig.lp,
+      background: { type: 'gradient', from: '#0A3F73', to: '#12708F' },
+      textColor: '#FFFFFF',
+      buttonColor: '#FFD23F',
+      pattern: 'dots',
+    };
+    expect(hardToRead(lp.textColor, lpGrounds(lp), LP_TEXT_OPACITY)).toEqual({ fix: null });
+    expect(patternHurts(lp)).toBe(true);
+    expect(patternHurts({ ...lp, pattern: 'none' })).toBe(false);
+    expect(patternHurts({ ...lp, background: { type: 'solid', color: '#777777' } })).toBe(false);
+    expect(patternHurts({ ...lp, background: { type: 'solid', color: '#0A3F73' } })).toBe(false);
+  });
+
+  it('LP_PATTERN_OPACITY は、生成ページの模様の濃さと同じ', () => {
+    const css = readFileSync('runtime/ar360.css', 'utf8');
+    const rule = css.slice(css.indexOf('#lpPattern {'));
+    expect(rule.slice(0, rule.indexOf('}'))).toContain(`opacity: ${LP_PATTERN_OPACITY};`);
   });
 
   it('見た目のセットと用意した例は、どれも読みにくくない', () => {
