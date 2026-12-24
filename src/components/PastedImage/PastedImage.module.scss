@@ -1,0 +1,26 @@
+@use "../../styles/variables" as *;
+
+.pasted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+  align-items: center;
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-card);
+  background: $color-white;
+}
+
+.image {
+  width: rem($size-thumbnail-width);
+  height: rem($size-thumbnail-height);
+  border-radius: rem($radius-button);
+  background: $color-gray-200;
+  object-fit: contain;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+}

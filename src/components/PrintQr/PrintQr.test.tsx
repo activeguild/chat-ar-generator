@@ -150,12 +150,14 @@ describe('PrintQr', () => {
     const poster = { title: '宝探し', color: '#e52e2e', textColor: '#ffffff', picture };
     render(<PrintQr projectId="p1" poster={poster} />);
     await user.click(screen.getByText('印刷用の QR コードを作る'));
-    expect(screen.queryByRole('region', { name: 'ポスターと配るカード' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ポスター・カード・卓上 POP' })).toBeNull();
     await user.type(
       screen.getByRole('textbox', { name: '置いた先の URL' }),
       'https://example.com/{Enter}',
     );
-    expect(await screen.findByRole('region', { name: 'ポスターと配るカード' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: 'ポスター・カード・卓上 POP' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: '見出し（40 文字まで）' })).toHaveValue('宝探し');
   });
 });

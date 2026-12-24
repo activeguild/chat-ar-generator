@@ -22,6 +22,7 @@ import { cardPurpose } from '../../lib/ar360/images';
 import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../../lib/chat/a2ui';
 import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import { nextRequests } from '../../lib/chat/nextRequests';
+import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -33,11 +34,13 @@ import type {
 } from '../../lib/projects/types';
 import { clientUploadError } from '../../lib/projects/uploadCheck';
 import { posterStyle } from '../../lib/publish/printPoster';
+import { ignoreHeldKey } from '../../lib/ui/heldKey';
 import { Button } from '../Button/Button';
 import { EditorOverlay } from '../EditorOverlay/EditorOverlay';
 import { IconButton } from '../IconButton/IconButton';
 import { Mascot } from '../Mascot/Mascot';
 import { NextRequests } from '../NextRequests/NextRequests';
+import { PastedImage } from '../PastedImage/PastedImage';
 import { PreviewPanel } from '../PreviewPanel/PreviewPanel';
 import { QuestionCard } from '../QuestionCard/QuestionCard';
 import { SplitLayout } from '../SplitLayout/SplitLayout';
@@ -45,6 +48,8 @@ import { UploadCard } from '../UploadCard/UploadCard';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
 import { VersionHistory } from '../VersionHistory/VersionHistory';
 import styles from './ChatScreen.module.scss';
+import { useFileDrop } from './useFileDrop';
+import { useImagePaste } from './useImagePaste';
 import { useRevealLatest } from './useRevealLatest';
 import { useTabTitle } from './useTabTitle';
 
@@ -161,6 +166,11 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
   }
 }
 
+function dropText(canSend: boolean, editorShown: boolean): string {
+  if (editorShown) return '編集画面では送れません';
+  return canSend ? 'ここに落とすと送れます' : 'いまは送れません';
+}
+
 export function ChatScreen({ projectId }: { projectId: string }) {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const timeline = useRevealLatest<HTMLOListElement>(
@@ -186,6 +196,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [draft, setDraft] = useState('');
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
+  const [pasted, setPasted] = useState<File | null>(null);
+  const [sendingPasted, setSendingPasted] = useState<File | null>(null);
+  // 落とす・貼り付けるはチャットをたたんでいてもできるので、結果が見えるようにチャットを開く
+  const [reveal, setReveal] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // 開いている編集画面。確定を送っている間は隠し（hidden）、断られたら編集中の内容のまま出し直す
@@ -407,27 +421,31 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     })();
   };
 
+  /** 送る前に画面で断った理由を、チャットに出す */
+  const showProblem = (message: string) => {
+    setPlace('chat');
+    setError(message);
+  };
+
   const onAnswer = (answer: Answer) => {
     // A2UI の記述欄には文字数の上限を付けられないので、送る前に確かめる（API も 2000 文字までしか受け付けない）
     const texts = [answer.text, ...(answer.parts ?? []).map((p) => p.text)];
     if (texts.some((t) => t.length > MAX_TEXT_LENGTH)) {
-      setPlace('chat');
-      setError(TEXT_TOO_LONG);
+      showProblem(TEXT_TOO_LONG);
       return;
     }
     void send({ kind: 'answer', ...answer });
   };
 
-  /** ファイルを送る。card は画像・動画・声のカードから送るときの質問（カードの用途で確かめる）。チャット欄からなら null */
-  const upload = (file: File, card: Question | null) => {
+  /** ファイルを送る。送れたら true。card は画像・動画・声のカードから送るときの質問（カードの用途で確かめる）。チャット欄からなら null */
+  const upload = async (file: File, card: Question | null): Promise<boolean> => {
     const purpose = card === null ? 'background' : cardPurpose(card);
     const rejected = clientUploadError(file, purpose);
     if (rejected !== null) {
-      setPlace('chat');
-      setError(rejected);
-      return;
+      showProblem(rejected);
+      return false;
     }
-    void run(
+    return run(
       async () => {
         setProject(await uploadImage(projectId, file, card?.id ?? null, purpose));
       },
@@ -522,7 +540,54 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     const file = input.files?.[0];
     // 同じファイルを選び直しても change が起きるよう、選択を空に戻す
     input.value = '';
-    if (file !== undefined) upload(file, null);
+    if (file !== undefined) void upload(file, null);
+  };
+
+  const awaitedQuestion = load.phase === 'ready' ? load.project.pendingQuestion : null;
+  const blocked = load.phase !== 'ready' || load.project.blockedReason !== null;
+  const canSend = !blocked && !thinking;
+  // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
+  const editorShown = editing !== null && !editHidden;
+
+  const dragging = useFileDrop(canSend && !editorShown, (files, folder) => {
+    setReveal((count) => count + 1);
+    const problem = sendProblem(files, folder, awaitedQuestion);
+    if (problem !== null) return showProblem(problem);
+    const [file] = files as [File];
+    void upload(file, sendTarget(file, awaitedQuestion));
+  });
+
+  useImagePaste(!blocked && !editorShown, composerRef, (files, folder) => {
+    const problem = pasteProblem(files, folder, awaitedQuestion);
+    // 待っている間に理由を出すと、待ち終わった後に「失敗した」と読める
+    if (problem !== null && !canSend) return;
+    setReveal((count) => count + 1);
+    if (problem !== null) return showProblem(problem);
+    setPasted(files[0] as File);
+    // 前に貼り付けたものを断った理由が、送れる画像の横に残らないようにする
+    if (canSend) setError(null);
+  });
+
+  const focusComposer = () => {
+    ignoreHeldKey();
+    composerRef.current?.focus();
+  };
+
+  /** 貼り付けた画像を送る。押したボタンは待つ間に押せなくなるので、カーソルはメッセージの欄に移す */
+  const sendPasted = async (file: File) => {
+    if (inFlight.current) return;
+    focusComposer();
+    setSendingPasted(file);
+    // 送っている間に別の画像を貼り付けていたら、それは残す
+    if (await upload(file, sendTarget(file, awaitedQuestion))) {
+      setPasted((current) => (current === file ? null : current));
+    }
+    setSendingPasted(null);
+  };
+
+  const cancelPasted = () => {
+    setPasted(null);
+    focusComposer();
   };
 
   if (load.phase === 'loading') return <p className={styles.status}>読み込み中…</p>;
@@ -563,12 +628,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
   // 前の作りで書き出した AR は、書き出し直すまで、何が変わるかを出しておく
   const upgrade = project.versions.find((v) => v.version === publishedVersion)?.note;
-  // 編集画面を出している間は、後ろのチャットとプレビューを操作できなくする（Tab でも移らない）
-  const editorShown = editing !== null && !editHidden;
   return (
     <>
       <div className={styles.page} inert={editorShown}>
         <SplitLayout
+          reveal={reveal}
           chat={(collapseButton) => (
             <section className={styles.chat} aria-label="チャット">
               <header className={styles.header}>
@@ -591,7 +655,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                             <UploadCard
                               question={pending}
                               disabled={locked}
-                              onFile={(file) => upload(file, pending)}
+                              onFile={(file) => void upload(file, pending)}
                               onSkip={() =>
                                 void send({
                                   kind: 'answer',
@@ -647,6 +711,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                 </p>
               )}
               {requestsShown && <NextRequests requests={requests} onPick={pickRequest} />}
+              {pasted !== null && (
+                <PastedImage
+                  file={pasted}
+                  sending={pasted === sendingPasted}
+                  disabled={locked}
+                  onSend={() => void sendPasted(pasted)}
+                  onCancel={cancelPasted}
+                />
+              )}
               <form className={styles.composer} onSubmit={onSubmit}>
                 <label className={styles.label} htmlFor="composer">
                   メッセージ
@@ -661,6 +734,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   maxLength={MAX_TEXT_LENGTH}
                 />
                 <div className={styles.actions}>
+                  <p className={styles.hint}>画像は、落とすか貼り付けても送れます</p>
                   <input
                     ref={fileRef}
                     className={styles.file}
@@ -712,6 +786,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
           }
         />
       </div>
+      {dragging && (
+        <div className={styles.drop}>
+          <p className={styles.dropText}>{dropText(canSend, editorShown)}</p>
+        </div>
+      )}
       {editing !== null && (
         <EditorOverlay
           key={editing.target}
