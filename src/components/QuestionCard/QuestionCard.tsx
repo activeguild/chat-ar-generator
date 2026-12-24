@@ -18,6 +18,8 @@ type Props = {
   question: Question;
   /** 返答待ちのあいだは送信できない */
   disabled: boolean;
+  /** 「残りはお任せで仕上げる」を出すか */
+  finishable: boolean;
   onAnswer: (answer: Answer) => void;
 };
 
@@ -26,8 +28,8 @@ function PlainText({ markdown }: { markdown: string }) {
   return <span className={styles.text}>{markdown}</span>;
 }
 
-/** Claude の質問を A2UI のサーフェス（選択肢・自由記述・送信ボタン）で表示する */
-export function QuestionCard({ question, disabled, onAnswer }: Props) {
+/** Claude の質問を A2UI のサーフェス（選択肢・自由記述・送信ボタン・残りを任せるボタン）で表示する */
+export function QuestionCard({ question, disabled, finishable, onAnswer }: Props) {
   // A2UI の送信ボタンは作ったときの処理を呼ぶので、最新の props は ref から読む
   const latest = useRef({ disabled, onAnswer });
   useEffect(() => {
@@ -40,7 +42,7 @@ export function QuestionCard({ question, disabled, onAnswer }: Props) {
       if (answer === null || latest.current.disabled) return;
       latest.current.onAnswer(answer);
     });
-    processor.processMessages(buildQuestionMessages(question));
+    processor.processMessages(buildQuestionMessages(question, finishable));
     // 直前の processMessages が作るので必ずある（無ければ A2UI の検証で例外になっている）
     return processor.getSurface(surfaceIdFor(question)) as NonNullable<
       ReturnType<typeof processor.getSurface>

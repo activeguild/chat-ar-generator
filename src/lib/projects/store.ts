@@ -36,6 +36,8 @@ export type ProjectRecord = ProjectData & {
    * 断られたときに外す範囲に使う
    */
   sendStart: SendStart | null;
+  /** いまの送信（失敗して再送を待っている送信を含む）が「残りはお任せで仕上げる」か。その返答では質問させない */
+  finishing?: boolean | undefined;
   /** 書き出した内容の記録（古い順。いまの版を含む）。画面には設定を除いて渡す */
   versions: SavedVersion[];
 };
@@ -168,6 +170,7 @@ const ProjectRecordSchema = z.object({
   sendStart: z
     .object({ from: z.number().int().min(0), answerId: z.string().nullable() })
     .nullable(),
+  finishing: z.boolean().optional(),
   // 設定の形は、戻すときに確かめる（前の版 1 つが古い形なだけで、プロジェクトを開けなくしない）。
   // 記録を始める前に作ったプロジェクトは持たない
   versions: z
@@ -204,6 +207,7 @@ export function toData(record: ProjectRecord): ProjectData {
     sessionId: _s,
     retryPrompt: _p,
     sendStart: _t,
+    finishing: _f,
     typedTexts: _x,
     versions: _v,
     ...view
