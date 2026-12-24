@@ -55,6 +55,7 @@ const MessageRequestSchema = z.discriminatedUnion('kind', [
         )
         .max(10)
         .optional(),
+      finish: z.literal(true).optional(),
     })
     .strict(),
 ]);
