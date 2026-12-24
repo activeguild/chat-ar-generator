@@ -1688,6 +1688,17 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(undo()).toBeDisabled();
     });
 
+    it('消す前のページで押した番号が遅れて届いても、別の物を選ばない（R8）', () => {
+      stubMatchMedia(true);
+      setup({ target: 'scene', config: three });
+      pick(0);
+      pressInFrame(DELETE);
+      post({ type: 'select', index: 1, revision: 0 });
+      expect(objectNames()).toEqual(['1. い *', '2. う']);
+      post({ type: 'select', index: 1, revision: 1 });
+      expect(objectNames()).toEqual(['1. い', '2. う *']);
+    });
+
     it('複製・削除のボタンの説明に、キーを添える（R9）', async () => {
       stubMatchMedia(true);
       const { unmount } = setup({ target: 'scene', config: three });

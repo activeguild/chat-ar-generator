@@ -77,8 +77,8 @@ function middlePage(columns: HTMLElement | null) {
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
 
-/** 中央のページから届く、設定を直す知らせ */
-const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
+/** 中央のページから届く、番号で物・部品を指す知らせ（消した・戻した後は、前のページの番号が別の物を指すことがある） */
+const INDEXED = ['select', 'text', 'items', 'reorder', 'transform', 'move'];
 
 /** 編集画面。左に一覧・中央にキャンバス（LP）か 3D ビュー・右に選んだものの設定 */
 export function EditorOverlay({
@@ -279,7 +279,7 @@ export function EditorOverlay({
     // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
     const onEarlyMessage = (event: MessageEvent) => {
       const { type, revision: seen } = event.data ?? {};
-      if (seen < latest.current.revision && EDITS.includes(type)) event.stopImmediatePropagation();
+      if (seen < latest.current.revision && INDEXED.includes(type)) event.stopImmediatePropagation();
     };
     window.addEventListener('message', onEarlyMessage, true);
     window.addEventListener('message', onMessage);

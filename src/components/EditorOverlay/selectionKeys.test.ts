@@ -49,6 +49,7 @@ describe('selectionKey', () => {
     ['a', { ctrlKey: true }],
     ['D', { ctrlKey: true, shiftKey: true }],
     ['d', { metaKey: true, altKey: true }],
+    ['d', { ctrlKey: true, metaKey: true }],
     ['Delete', { ctrlKey: true }],
     ['Backspace', { metaKey: true }],
     ['Delete', { shiftKey: true }],

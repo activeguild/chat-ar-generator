@@ -28,6 +28,8 @@ const TEXT_BLOCKS = ['heading', 'text', 'list', 'note', 'button', 'share'];
 /** 選んだ物を消す・複製するキーか（Delete / Backspace、Ctrl+D / ⌘D） */
 export function selectionKey(event: EditKey): 'remove' | 'duplicate' | null {
   if (isConverting(event) || event.shiftKey || event.altKey) return null;
+  // Mac の ⌃⌘D は、辞書を引くキー
+  if (event.ctrlKey && event.metaKey) return null;
   if (event.ctrlKey || event.metaKey) return event.key.toLowerCase() === 'd' ? 'duplicate' : null;
   return event.key === 'Delete' || event.key === 'Backspace' ? 'remove' : null;
 }
