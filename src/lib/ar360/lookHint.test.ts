@@ -179,6 +179,13 @@ describe('案内を出す段（R1・R4）', () => {
     expect(slot.previousSibling).toBeNull();
   });
 
+  it('ほかの案内が段の先頭に入っていても、その上に出す', () => {
+    rows(20, 280);
+    slot.before(document.createElement('p'));
+    hint.show();
+    expect(slot.previousSibling).toBeNull();
+  });
+
   it('中央にかかり、上の段のほうが離れるなら、上の段の終わり', () => {
     rows(120, 279);
     hint.show();

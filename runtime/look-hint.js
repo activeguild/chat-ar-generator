@@ -14,7 +14,7 @@ const ICON =
   '<svg viewBox="0 0 56 44" width="48" height="38" aria-hidden="true"><path d="M8 16l-5 6 5 6M48 16l5 6-5 6"/><g><rect x="19" y="6" width="18" height="32" rx="4"/><path d="M26 33h4"/></g></svg>';
 
 /**
- * slot は案内を出す空の要素（下の段 .hud-bottom の先頭にある）、phrases は途中で折り返さない文のまとまり。
+ * slot は案内を出す空の要素（下の段 .hud-bottom の中にある）、phrases は途中で折り返さない文のまとまり。
  * slot が無ければ何も出さない（置いた先で、前に書き出した index.html と新しいプログラムが組み合わさることがある）
  * 返したもの: show()（出す。2 回目からは何もしない）、end()（消す。まだ出していなければ、この後も出さない）、
  * update(dt, forward)（毎コマ呼ぶ。forward は見ている向きの長さ 1 のベクトル）
@@ -60,6 +60,8 @@ export function createLookHint(slot, phrases) {
     show() {
       if (state !== 'waiting' || !slot) return;
       state = 'shown';
+      // 「＋」の説明の案内（part-info.js）が、段の先頭に入っている
+      document.querySelector('.hud-bottom').prepend(slot);
       slot.innerHTML = `<div>${ICON}<p></p></div>`;
       slot.querySelector('p').append(
         ...phrases.map((phrase) => {
