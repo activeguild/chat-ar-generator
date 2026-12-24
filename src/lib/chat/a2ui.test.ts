@@ -216,6 +216,44 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('LP の背景の模様を選ぶ質問（pattern-choice-samples.md）', () => {
+    const waves = { label: '青海波：和の落ち着きに', value: 'pattern-waves' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('模様の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [waves, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [{ ...waves, image: '/patterns/waves.jpg' }, any],
+      });
+    });
+
+    it('前置きの無い値・無い模様の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '模様',
+        text: 'どれ',
+        options: [waves],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...waves, value: 'waves' }] },
+        { ...question, options: [any, { label: 'なし', value: 'pattern-none' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('/patterns/');
+      }
+    });
+  });
+
   describe('形を選ぶ質問（shape-choice-samples.md）', () => {
     const star = { label: '星：きらきら', value: 'shape-star' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -534,6 +572,13 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の周囲の演出の type: snow。ユーザーはこの演出の見本の絵を見て選んだので、選択肢の文よりこの type を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色・量・景色は例なので、この絵からは決めない。type の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['snow', 'particle-fog', 'particle-none', 'any'])).toBe('');
+  });
+
+  it('選んだ見本の模様の値を、Claude にだけ伝える文にする（pattern-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['pattern-waves', 'any'])).toBe(
+      '\n（選んだ見本の LP の背景の模様の lp.pattern: waves。ユーザーはこの模様の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色と濃さは例で、本物はボタンの色でもっとうすく敷かれるので、この絵に合わせて LP の色を変えない。lp.pattern の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['waves', 'pattern-camouflage', 'pattern-none', 'any'])).toBe('');
   });
 
   it('演出の値と色の両方があれば、どちらも伝える', () => {

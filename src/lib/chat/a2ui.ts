@@ -1,4 +1,5 @@
 import { ambientSampleImage, sampleAmbient } from '../ar/ambientSamples';
+import { patternSampleImage, samplePattern } from '../ar/patternSamples';
 import { presetSampleImage, samplePreset } from '../ar/presetSamples';
 import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
 import type { Lp } from '../ar360/config';
@@ -15,7 +16,7 @@ export const SAMPLE_CHOICES_CATALOG_ID =
 
 const sceneIds: readonly string[] = SCENE_IDS;
 
-/** 選択肢の値が指す見本の画像（型・景色・置く物の形・周囲の演出）。無ければ undefined */
+/** 選択肢の値が指す見本の画像（型・景色・置く物の形・周囲の演出・LP の背景の模様）。無ければ undefined */
 function sampleImage(value: string): string | undefined {
   const preset = samplePreset(value);
   if (preset !== undefined) return presetSampleImage(preset);
@@ -23,7 +24,9 @@ function sampleImage(value: string): string | undefined {
   const shape = sampleShape(value);
   if (shape !== undefined) return shapeSampleImage(shape);
   const ambient = sampleAmbient(value);
-  return ambient === undefined ? undefined : ambientSampleImage(ambient);
+  if (ambient !== undefined) return ambientSampleImage(ambient);
+  const pattern = samplePattern(value);
+  return pattern === undefined ? undefined : patternSampleImage(pattern);
 }
 
 /** LP の見た目のセットの見本。background は CSS の値 */
@@ -38,7 +41,7 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・見た目のセットを指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・見た目のセットを指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
@@ -94,7 +97,7 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -282,7 +285,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -291,6 +294,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     sceneNote(choices) +
     shapeNote(choices) +
     ambientNote(choices) +
+    patternNote(choices) +
     lookNote(choices) +
     colorNote(options, choices)
   );
@@ -327,6 +331,12 @@ function ambientNote(choices: string[]): string {
   const types = choices.map(sampleAmbient).filter((type) => type !== undefined);
   if (types.length === 0) return '';
   return `\n（選んだ見本の周囲の演出の type: ${types.join('、')}。ユーザーはこの演出の見本の絵を見て選んだので、選択肢の文よりこの type を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色・量・景色は例なので、この絵からは決めない。type の値はユーザーに見せない）`;
+}
+
+function patternNote(choices: string[]): string {
+  const patterns = choices.map(samplePattern).filter((pattern) => pattern !== undefined);
+  if (patterns.length === 0) return '';
+  return `\n（選んだ見本の LP の背景の模様の lp.pattern: ${patterns.join('、')}。ユーザーはこの模様の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の色と濃さは例で、本物はボタンの色でもっとうすく敷かれるので、この絵に合わせて LP の色を変えない。lp.pattern の値はユーザーに見せない）`;
 }
 
 function lookNote(choices: string[]): string {

@@ -144,3 +144,4 @@
 | [chat-leave-rest.md](./chat-leave-rest.md) | 質問カードの「残りはお任せで仕上げる」で、残りの質問を飛ばして仕上げる（360 度・画像トラッキング） | 確定 |
 | [lp-countdown.md](./lp-countdown.md) | LP（開始画面）に、開催・終了までの残りを見せる「カウントダウン」を置く（360 度・画像トラッキング） | 確定 |
 | [part-place-picker.md](./part-place-picker.md) | 画像トラッキングの部品を、かざす画像の 9 か所（左上・中央・右下など）から選んで置く | 確定 |
+| [pattern-choice-samples.md](./pattern-choice-samples.md) | チャットで LP の背景の模様を選ぶとき、見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
