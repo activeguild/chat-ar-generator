@@ -99,20 +99,21 @@ describe('fitText', () => {
     expect({ size, lines }).toEqual({ size: 12, lines: ['AAAAAAAA', 'BBBBBBBB'] });
   });
 
-  it('balance を付けると、大きさと行の数を変えずに、行の長さをそろえる', () => {
-    const text = 'AA BB CC';
-    expect(fitText(text, box, square)).toEqual({ size: 20, lines: ['AA BB', 'CC'] });
-    const wide = { ...box, width: 140, balance: true };
-    expect(fitText('AA BB CC DD', { ...wide, balance: false }, square).lines).toEqual([
-      'AA BB',
-      'CC DD',
-    ]);
-    expect(fitText('AA B C DDD', { ...wide, balance: false }, square).lines).toEqual([
-      'AA B C',
-      'DDD',
-    ]);
-    expect(fitText('AA B C DDD', wide, square)).toEqual({ size: 20, lines: ['AA B', 'C DDD'] });
-    expect(fitText('ABC', wide, square)).toEqual({ size: 20, lines: ['ABC'] });
+  it('noScrap を付けると、行の数を増やさない範囲で、最後の行に 3 文字までの切れ端を残さない', () => {
+    const wide = { width: 200, height: 60, max: 20, min: 20, noScrap: true };
+    const lines = (text: string, box = wide) => fitText(text, box, square).lines;
+    expect(lines('AAAA BB CC DD', { ...wide, noScrap: false })).toEqual(['AAAA BB CC', 'DD']);
+    expect(lines('AAAA BB CC DD')).toEqual(['AAAA BB', 'CC DD']);
+    expect(lines('AAAA BB CC DDD')).toEqual(['AAAA BB', 'CC DDD']);
+  });
+
+  it('noScrap を付けても、切れ端が無いとき・1 行のとき・無くせないときは、折り返しを変えない', () => {
+    const wide = { width: 200, height: 60, max: 20, min: 20, noScrap: true };
+    const lines = (text: string) => fitText(text, wide, square).lines;
+    expect(lines('AAAA BB CC DDDD')).toEqual(['AAAA BB CC', 'DDDD']);
+    expect(lines('AB')).toEqual(['AB']);
+    expect(lines('AAAAAAAAAA BB')).toEqual(['AAAAAAAAAA', 'BB']);
+    expect(lines('AAAAAAAAA B C')).toEqual(['AAAAAAAAA', 'B C']);
   });
 
   it('どうしても入らないときは、いちばん小さな大きさで全部の文字を残す', () => {

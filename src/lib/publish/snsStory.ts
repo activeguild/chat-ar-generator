@@ -24,7 +24,7 @@ const CARD = { x: 50, y: 1140, width: 980, height: 430 };
 const INFO = { centerX: 740, width: 540 };
 const SCAN_BOXES: ScanBoxes = {
   qr: { centerX: 255, centerY: CARD.y + CARD.height / 2, size: 400 },
-  message: { ...INFO, centerY: 1240, height: 160, max: 44, min: 26, balance: true },
+  message: { ...INFO, centerY: 1240, height: 160, max: 44, min: 26, noScrap: true },
   caption: { ...INFO, centerY: 1360, height: 70, max: 34, min: 24 },
   url: { ...INFO, centerY: 1475, height: 140, max: 30, min: 16 },
 };

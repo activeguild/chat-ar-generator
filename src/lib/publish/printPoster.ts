@@ -76,8 +76,8 @@ export type TextBox = {
   height: number;
   max: number;
   min: number;
-  /** 折り返した行の長さをそろえ、最後の行に短い切れ端を残さない */
-  balance?: boolean;
+  /** 折り返した最後の行に、短い切れ端（3 文字まで）を残さない */
+  noScrap?: boolean;
 };
 
 const COLUMN = { centerX: WIDTH / 2, width: TEXT_WIDTH };
@@ -149,22 +149,22 @@ function wrap(units: string[], fits: (line: string) => boolean): string[] {
 /** 文字の大きさを渡すと、文字列の幅を返す */
 type Measure = (text: string, size: number) => number;
 
-/** 行の数を増やさずに、行の長さがいちばんそろう所まで幅を狭めて折り返し直す */
-function balanceLines(
+/** 最後の行に「ます」などの切れ端が残るときに、行の数を増やさない範囲で、切れ端でなくなる所まで幅を狭めて折り返し直す */
+function wrapWithoutScrap(
   units: string[],
   size: number,
   width: number,
   lines: string[],
   measure: Measure,
 ) {
-  let balanced = lines;
-  for (let narrow = width - size / 2; narrow > 0; narrow -= size / 2) {
+  const hasScrap = (wrapped: string[]) => measure(wrapped.at(-1) as string, size) <= size * 3;
+  if (lines.length === 1 || !hasScrap(lines)) return lines;
+  for (let narrow = width - size / 2; ; narrow -= size / 2) {
     const fits = (line: string) => measure(line.trim(), size) <= narrow;
     const next = wrap(units, fits);
-    if (next.length > lines.length || !next.every(fits)) break;
-    balanced = next;
+    if (next.length > lines.length || !next.every(fits)) return lines;
+    if (!hasScrap(next)) return next;
   }
-  return balanced;
 }
 
 /**
@@ -173,7 +173,7 @@ function balanceLines(
  */
 export function fitText(
   text: string,
-  box: Pick<TextBox, 'width' | 'height' | 'max' | 'min' | 'balance'>,
+  box: Pick<TextBox, 'width' | 'height' | 'max' | 'min' | 'noScrap'>,
   measure: Measure,
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
@@ -189,7 +189,7 @@ export function fitText(
       if (lines.every(fits) && lines.length * size * LINE_HEIGHT <= box.height) {
         return {
           size,
-          lines: box.balance ? balanceLines(units, size, box.width, lines, measure) : lines,
+          lines: box.noScrap ? wrapWithoutScrap(units, size, box.width, lines, measure) : lines,
         };
       }
     }
