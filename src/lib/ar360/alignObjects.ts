@@ -1,5 +1,5 @@
 import type { Ar360Config } from './config';
-import { objectPosition, stableJson } from './editing';
+import { objectPosition, stableJson, toManual } from './editing';
 
 type ObjectSpec = Ar360Config['objects'][number];
 
@@ -54,9 +54,11 @@ export function alignObjects(config: Ar360Config, index: number, field: AlignFie
   if (isAligned(config, index, field)) return config;
   const value = fieldValue(config, index, field);
   const missing = Object.entries(value).filter(([, v]) => v === undefined);
+  // 型の並べ方のまま高さを書き込むと、並べ方を選び直しても段差が戻らない（resetsHeights）。手で動かしたときと同じ形にする
+  const base = field === 'height' ? toManual(config) : config;
   return {
-    ...config,
-    objects: config.objects.map((o) => {
+    ...base,
+    objects: base.objects.map((o) => {
       const next = { ...o, ...value };
       for (const [key] of missing) delete next[key as keyof ObjectSpec];
       return next;

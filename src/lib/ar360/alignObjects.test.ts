@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editConfig, editUploads as uploads } from '../../../test/editConfig';
 import { ALIGN_FIELDS, type AlignField, alignObjects, isAligned } from './alignObjects';
 import type { Ar360Config } from './config';
-import { draftErrors, objectPosition } from './editing';
+import { draftErrors, objectPosition, setLayoutType } from './editing';
 
 type ObjectSpec = Ar360Config['objects'][number];
 
@@ -50,7 +50,7 @@ describe('alignObjects', () => {
     expect(pick(next, 'spin')).toEqual(Array(4).fill(false));
   });
 
-  it('高さは見えている高さでそろえ、並べ方は「らせん」のままにする', () => {
+  it('高さは見えている高さでそろえ、「個別に指定」にする。並べ方を選び直すと段差が戻る', () => {
     const spiral: Ar360Config = {
       ...editConfig,
       layout: { type: 'spiral', distance: 5 },
@@ -58,7 +58,10 @@ describe('alignObjects', () => {
     };
     const next = alignObjects(spiral, 3, 'height');
     expect(pick(next, 'height')).toEqual([1.5, 1.5, 1.5, 1.5]);
-    expect(next.layout).toEqual({ type: 'spiral', distance: 5 });
+    expect(next.layout).toEqual({ type: 'manual' });
+    expect(pick(next, 'azimuth')).toEqual([0, 90, 180, 270]);
+    expect(pick(next, 'distance')).toEqual([5, 5, 5, 5]);
+    expect(setLayoutType(next, 'spiral')).toEqual(spiral);
   });
 
   it('どの項目をそろえても、場所・ラベル・はずれは変わらず、誤りも出ない', () => {
@@ -77,19 +80,29 @@ describe('alignObjects', () => {
     expect(draftErrors(next, uploads, [])).toEqual([]);
   });
 
-  it('高さが並べ方で決まる「ばらばら」でも、見えている高さでそろえ、並びは変えない', () => {
+  it('「ばらばら」も見えている場所のまま高さがそろい、ぐるり一周を挟んで選び直しても段差が戻る', () => {
     const scattered: Ar360Config = {
       ...editConfig,
       layout: { type: 'scatter', distance: 5, seed: 1 },
       objects: editConfig.objects.map(({ height: _, ...o }) => o),
     };
-    const before = scattered.objects.map((_, i) => objectPosition(scattered, i));
-    expect(new Set(before.map(({ y }) => y)).size).toBe(4);
+    const places = (c: Ar360Config) => c.objects.map((_, i) => objectPosition(c, i));
+    const before = places(scattered);
     const next = alignObjects(scattered, 2, 'height');
-    expect(next.layout).toBe(scattered.layout);
-    expect(next.objects.map((_, i) => objectPosition(next, i))).toEqual(
-      before.map((at) => ({ ...at, y: before[2]?.y })),
-    );
+    places(next).forEach((at, i) => {
+      expect(at.x).toBeCloseTo(before[i]?.x as number, 1);
+      expect(at.z).toBeCloseTo(before[i]?.z as number, 1);
+      expect(at.y).toBe(before[2]?.y);
+    });
+    const ring = setLayoutType(next, 'ring');
+    expect(places(ring).map(({ y }) => y)).toEqual([0, 0, 0, 0]);
+    expect(new Set(places(setLayoutType(ring, 'scatter')).map(({ y }) => y)).size).toBe(4);
+  });
+
+  it('高さ以外をそろえても、並べ方は変えない', () => {
+    for (const field of ['shape', 'color', 'scale'] as const) {
+      expect(alignObjects(editConfig, 1, field).layout).toEqual({ type: 'ring', distance: 6 });
+    }
   });
 
   it.each([5, Number.NaN])('ほかの物の誤った大きさ（%s）も、そろえると直る', (scale) => {
