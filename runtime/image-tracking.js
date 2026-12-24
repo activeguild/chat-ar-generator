@@ -23,6 +23,7 @@ import {
   darumaGeometry,
   flatGeometry,
   giftGeometry,
+  houseGeometry,
   snowmanGeometry,
   treasureChestGeometry,
   trophyGeometry,
@@ -65,6 +66,7 @@ const GEOMETRIES = {
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.25),
   snowman: (T) => snowmanGeometry(T, 1, -0.25),
   trophy: (T) => trophyGeometry(T, 1, -0.25),
+  house: (T) => houseGeometry(T, 1, -0.25),
 };
 
 const LINE_SECONDS = 3;

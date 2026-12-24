@@ -130,6 +130,7 @@ describe('parseImageTrackingConfig', () => {
     'treasureChest',
     'snowman',
     'trophy',
+    'house',
   ] as const)('3D の形の部品で形 %s を通す（R6）', (name) => {
     const config = withParts([{ ...shape, shape: name }]);
     expect(parseImageTrackingConfig(config)).toEqual({ ok: true, config });
