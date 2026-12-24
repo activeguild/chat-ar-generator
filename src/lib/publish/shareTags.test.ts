@@ -51,6 +51,25 @@ describe('matchesPage', () => {
   });
 });
 
+describe('matchesPage（カードに入る絵）', () => {
+  it('360 度: 背景だけが違うページを断る', () => {
+    const scene = (id: 'sakura-day' | 'beach-day') => ({
+      ...editConfig,
+      background: { type: 'scene' as const, scene: id },
+    });
+    const html = renderArPage(scene('sakura-day'));
+    expect(matchesPage(html, scene('sakura-day'))).toBe(true);
+    expect(matchesPage(html, scene('beach-day'))).toBe(false);
+    expect(matchesPage(html, editConfig)).toBe(false);
+  });
+
+  it('画像トラッキング: かざす画像だけが違うページを断る', () => {
+    const html = renderArPage(itConfig);
+    expect(matchesPage(html, { ...itConfig, target: { file: 'image-11.jpg' } })).toBe(false);
+    expect(matchesPage(html, { ...itConfig, target: { file: 'mage-1.jpg' } })).toBe(false);
+  });
+});
+
 describe('addShareTags', () => {
   it('head の終わりに、タイトル・説明・URL・画像を足し、ほかは変えない', () => {
     const text = { title: '宝探し', description: '公園で星を探そう' };

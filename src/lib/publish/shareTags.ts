@@ -1,5 +1,7 @@
-import type { ArConfig } from '../ar/config';
+import { type ArConfig, isImageTracking } from '../ar/config';
 import { escapeHtml } from '../ar360/page';
+import { panoramaFile } from '../ar360/scenes';
+import { guideFile } from '../imageTracking/target';
 import { CARD_HEIGHT, CARD_WIDTH } from './shareCard';
 
 export const CARD_NAME = 'share-card.png';
@@ -15,14 +17,18 @@ export function cardUrls(input: string): { page: string; image: string } {
 }
 
 /**
- * 書き出した index.html が、カードに使う設定（タイトル・説明・開始ボタンの色）と同じ内容か。
+ * 書き出した index.html が、カードに使う設定（タイトル・説明・開始ボタンの色・絵）と同じ内容か。
  * 返答の途中でサーバーが止まると、AR ページだけが新しいまま、設定も版も前のものが残る
  */
-export function matchesPage(html: string, { title, description, lp }: ArConfig): boolean {
+export function matchesPage(html: string, config: ArConfig): boolean {
+  const { title, description, lp } = config;
   return [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}">`,
     `--lp-button: ${lp.buttonColor}; --lp-button-text: ${lp.buttonTextColor}`,
+    isImageTracking(config)
+      ? `src="./${guideFile(config.target.file)}"`
+      : `"panorama":"${panoramaFile(config.background)}"`,
   ].every((part) => html.includes(part));
 }
 
