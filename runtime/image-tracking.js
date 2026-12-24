@@ -268,35 +268,58 @@ export function startImageTracking(THREE, config) {
     return new THREE.Mesh(new THREE.PlaneGeometry(1, aspect), material);
   }
 
-  /** 板の濃い所の奥行きだけを書く板。塗り重ねる板そのものに書かせると、重ねた板の透明な所が下の板に穴を開ける */
-  function seal(mesh, { depth }) {
+  /** 透ける所を除いて、奥行きだけを書く板。塗り重ねる板そのものに書かせると、重ねた板の透明な所が下の板に穴を開ける */
+  function seal(mesh) {
     const { material } = mesh;
+    const { side } = material;
+    // 透ける物の列に入れて、色を塗った後に描く
+    const common = { side, transparent: true, colorWrite: false };
     const twin = new THREE.Mesh(
       mesh.geometry,
-      new THREE.MeshBasicMaterial({
-        map: material.map ?? null,
-        side: material.side,
-        // 透ける物の列に入れて、色を塗った後に描く
-        transparent: true,
-        colorWrite: false,
-        alphaTest: 0.5,
-      }),
+      material.isShaderMaterial
+        ? new THREE.ShaderMaterial({
+            ...common,
+            uniforms: material.uniforms,
+            vertexShader: CHROMA_VERTEX,
+            fragmentShader: CHROMA_FRAGMENT,
+          })
+        : new THREE.MeshBasicMaterial({ ...common, map: material.map, alphaTest: 0.1 }),
     );
-    twin.renderOrder = depth;
     // 押した所の判定は、元の板だけで見る
     twin.raycast = () => {};
     mesh.add(twin);
     return { mesh, twin };
   }
 
+  const inAnchor = new THREE.Matrix4();
+  const sortPoint = new THREE.Vector3();
+  /** 描く順を、anchor の中の点 (x, y, z) の遠近で決めさせる（透ける物は boundingSphere の中心の遠い順に描かれる） */
+  function sortAt(mesh, x, y, z) {
+    const { center, radius } = mesh.geometry.boundingSphere;
+    inAnchor.copy(mesh.matrixWorld).invert().multiply(anchor.matrixWorld);
+    sortPoint.set(x, y, z).applyMatrix4(inAnchor);
+    mesh.boundingSphere ??= new THREE.Sphere();
+    // 画面の外かどうかもこの球で決まるので、ずらした分だけ広げて、見えている部品が消えないようにする
+    mesh.boundingSphere.set(sortPoint, radius + sortPoint.distanceTo(center));
+  }
+
   /** 画像の面に平行な間だけ塗り重ねる。落ちてくる・起き上がる間は面から離れるので、ほかの部品と同じに描く */
-  function layBoards({ layer, seals }, flat, opacity) {
+  function layBoards({ holder, layer, seals }, flat) {
+    const { at, color, depth } = layer;
+    if (flat && at) holder.updateWorldMatrix(true, true);
     for (const { mesh, twin } of seals) {
-      mesh.renderOrder = flat ? layer.color : 0;
       mesh.material.depthWrite = !flat;
-      twin.material.map = mesh.material.map ?? null;
-      // 緑を抜く動画は、抜けた所が分からないので奥行きを書かない。薄く現れる間も、奥を隠さない
-      twin.visible = flat && Boolean(mesh.material.map) && opacity === 1;
+      twin.visible = flat;
+      twin.material.map = mesh.material.map;
+      if (at === null) {
+        mesh.renderOrder = flat ? color : 0;
+        twin.renderOrder = depth;
+      } else if (flat) {
+        sortAt(mesh, at.x, at.y, at.z + color);
+        sortAt(twin, at.x, at.y, at.z + depth);
+      } else {
+        mesh.boundingSphere = undefined;
+      }
     }
   }
 
@@ -338,9 +361,11 @@ export function startImageTracking(THREE, config) {
         tilt.position.z = (height / 2) * lift * spec.size;
         body.add(object);
         object.traverse((o) => {
-          if (o.isMesh) place.meshes.push(o);
+          if (!o.isMesh) return;
+          o.geometry.computeBoundingSphere();
+          place.meshes.push(o);
         });
-        if (place.layer) place.seals = place.meshes.map((mesh) => seal(mesh, place.layer));
+        if (place.layer) place.seals = place.meshes.map(seal);
         place.height = height;
         place.solid = solid;
       },
@@ -748,6 +773,7 @@ void main() {
   float green = c.g - max(c.r, c.b);
   float alpha = 1.0 - smoothstep(0.06, 0.22, green);
   c.g = min(c.g, max(c.r, c.b) + 0.02);
+  if (alpha < 0.01) discard;
   gl_FragColor = vec4(c.rgb, alpha * opacity);
 }`;
 
@@ -1131,27 +1157,20 @@ void main() {
   // ---------- 毎フレーム ----------
   const worldScale = new THREE.Vector3();
   const motionAxis = new THREE.Vector3();
-  const toRest = new THREE.Matrix4();
-  const placed = new THREE.Matrix4();
   const restCenter = new THREE.Vector3();
+  const inEntrance = new THREE.Matrix4();
   /**
-   * 部品を描く順を、出た後の動きで変えない。透ける物は中心（boundingSphere）の遠い順に描かれるので、そのままだと、
-   * 重ねた部品の一方が動いて遠近が入れ替わるたびに、上の部品が消えたり、下の部品に穴が開いたりする。
-   * 動いていないときの中心を、いまの姿から見た位置にして渡す
+   * 部品を描く順を、出た後の動きで変えない。そのままだと、重ねた部品の一方が動いて遠近が入れ替わるたびに、
+   * 上の部品が消えたり、下の部品に穴が開いたりする。動いていないときの中心の遠近で決めさせる
    */
-  function keepDrawOrder({ entrance, meshes }) {
-    entrance.updateWorldMatrix(true, true);
-    toRest.copy(entrance.matrixWorld).invert();
+  function keepDrawOrder({ holder, entrance, meshes }) {
+    holder.updateWorldMatrix(true, true);
     for (const mesh of meshes) {
-      const { geometry } = mesh;
-      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-      const { center, radius } = geometry.boundingSphere;
-      placed.multiplyMatrices(toRest, mesh.matrixWorld);
-      restCenter.copy(center).applyMatrix4(placed);
-      restCenter.applyMatrix4(placed.premultiply(entrance.matrix).invert());
-      mesh.boundingSphere ??= new THREE.Sphere();
-      // 画面の外かどうかもこの球で決まるので、ずらした分だけ広げて、見えている部品が消えないようにする
-      mesh.boundingSphere.set(restCenter, radius + restCenter.distanceTo(center));
+      // 動きは entrance だけに付くので、entrance の中での位置を、holder の中の位置とみなす
+      inEntrance.copy(entrance.matrixWorld).invert().multiply(mesh.matrixWorld);
+      restCenter.copy(mesh.geometry.boundingSphere.center).applyMatrix4(inEntrance);
+      restCenter.applyMatrix4(holder.matrix);
+      sortAt(mesh, restCenter.x, restCenter.y, restCenter.z);
     }
   }
   function animate(elapsed) {
@@ -1216,7 +1235,7 @@ void main() {
       }
       if (place.layer) {
         const flat = pose.lean === 0 && pose.z === 0 && (pose.raise === 1 || z === 0);
-        layBoards(place, flat, pose.opacity);
+        layBoards(place, flat);
       }
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);

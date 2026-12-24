@@ -142,42 +142,51 @@ describe('出た後の動き（part-motion.md の R2〜R4）', () => {
 });
 
 describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () => {
-  const flat = { type: 'text', tilt: 0, z: 0 };
+  const flat = { type: 'text', tilt: 0, x: 0, y: 0, z: 0, size: 0.5 };
   const layers = (parts: object[]) => parts.map((part) => layerOrder(parts, part));
 
-  it('動く板と同じ高さにほかの板があれば、その高さまでの板を、低いものから、同じ高さなら並びの順に塗る', () => {
-    const [higher, moving, after, low] = layers([
-      { ...flat, z: 0.2 },
-      { ...flat, z: 0.1, type: 'image', motion: 'pulse' },
-      { ...flat, z: 0.1 },
+  it('画像の面の板は、低いものから、同じ高さなら並びの順に塗り、奥行きは同じ高さの板を塗った後に書く', () => {
+    const [upper, moving, after] = layers([
+      { ...flat, z: 0.02 },
+      { ...flat, type: 'image', motion: 'pulse' },
       { ...flat },
     ]);
-    expect(low?.color).toBeLessThan(Number(moving?.color));
     expect(moving?.color).toBeLessThan(Number(after?.color));
-    expect(higher).toBeNull();
+    expect(after?.color).toBeLessThan(Number(after?.depth));
+    expect(after?.depth).toBeLessThan(Number(upper?.color));
+    expect(moving?.depth).toBe(after?.depth);
+    expect(moving?.at).toBeNull();
   });
 
-  it('奥行きは、同じ高さの板をすべて塗った後、次の高さの板を塗る前に書く', () => {
-    const [moving, after, low, lower] = layers([
-      { ...flat, z: 0.1, motion: 'float' },
-      { ...flat, z: 0.1 },
-      { ...flat },
-      { ...flat },
-    ]);
-    expect(low?.depth).toBe(lower?.depth);
-    expect(lower?.depth).toBeGreaterThan(Number(lower?.color));
-    expect(lower?.depth).toBeLessThan(Number(moving?.color));
-    expect(moving?.depth).toBeGreaterThan(Number(after?.color));
-  });
-
-  it('部品が最大の 20 個でも、ランタン（-2）の後、形の光（-1）の前に収まる', () => {
+  it('画像の面の板が最大の 20 個でも、ランタン（-2）の後、形の光（-1）の前に収まる', () => {
     const orders = layers(Array.from({ length: 20 }, () => ({ ...flat, motion: 'float' })));
     expect(Math.min(...orders.map((order) => Number(order?.color)))).toBeGreaterThan(-2);
     expect(Math.max(...orders.map((order) => Number(order?.depth)))).toBeLessThan(-1);
   });
 
-  it('同じ高さに動く板が無い、または動く板が 1 枚だけなら塗り重ねない', () => {
+  it('浮かせた板は、同じ高さの板だけを、いちばん大きい板の中心で並びの順に塗る', () => {
+    const [small, big, other, ground] = layers([
+      { ...flat, z: 0.03, motion: 'float' },
+      { ...flat, type: 'image', x: 0.1, y: 0.2, z: 0.03, size: 0.9 },
+      { ...flat, z: 0.04 },
+      { ...flat },
+    ]);
+    expect(small?.at).toEqual({ x: 0.1, y: 0.2, z: 0.03 });
+    expect(big?.at).toEqual(small?.at);
+    expect(small?.color).toBeLessThan(Number(big?.color));
+    expect(big?.color).toBeLessThan(Number(big?.depth));
+    expect(small?.depth).toBe(big?.depth);
+    expect([other, ground]).toEqual([null, null]);
+  });
+
+  it('同じ高さに動く板が無い、または同じ高さの板が 1 枚だけなら塗り重ねない', () => {
     expect(layers([{ ...flat }, { ...flat, motion: 'still' }])).toEqual([null, null]);
+    expect(
+      layers([
+        { ...flat, z: 0.3 },
+        { ...flat, z: 0.3 },
+      ]),
+    ).toEqual([null, null]);
     expect(
       layers([
         { ...flat, motion: 'float' },
@@ -193,12 +202,10 @@ describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () 
       { type: 'narration' },
       { ...flat, type: 'video', fitImage: true },
     ];
-    expect(layers([...others, { ...flat }])).toEqual([null, null, null, null, null]);
-    expect(layers([...others, { ...flat }, { ...flat, motion: 'float' }]).slice(0, 4)).toEqual([
-      null,
-      null,
-      null,
-      null,
-    ]);
+    const none = others.map(() => null);
+    expect(layers([...others, { ...flat }])).toEqual([...none, null]);
+    expect(layers([...others, { ...flat }, { ...flat, motion: 'float' }]).slice(0, 4)).toEqual(
+      none,
+    );
   });
 });

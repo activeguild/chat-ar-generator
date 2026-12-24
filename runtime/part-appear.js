@@ -125,27 +125,46 @@ export function motionPose(motion, { since, clock, order }, { angle, size, sink 
   return pose;
 }
 
-/** 塗り重ねる板の renderOrder の始まり。周囲の演出のランタン（-2）の後、形の光（-1）やほかの部品（0）の前 */
+/** これより低い板は画像の面にあるとみなす。ほかの部品はどれもその上にある（画像の幅に対する割合） */
+const GROUND = 0.02;
+/** 画像の面の板の renderOrder の始まり。周囲の演出のランタン（-2）の後、形の光（-1）やほかの部品（0）の前 */
 const LAYER_START = -1.9;
 const LAYER_STEP = 0.01;
+/** 浮かせた板の、中心の遠近の差。ほかの部品との遠近を変えないよう、順を決めるだけの大きさにする */
+const LAYER_LIFT = 1e-5;
 const lies = ({ type, tilt, fitImage }) =>
   type !== 'shape' && type !== 'narration' && !fitImage && tilt === 0;
 const moves = ({ motion }) => MOTION_SECONDS[motion] !== undefined;
 
 /**
- * 画像に寝かせた板を、下から順に塗り重ねるときの renderOrder。塗り重ねなくてよければ null。
+ * 画像に寝かせた板を、下から順に塗り重ねるときの描く順。塗り重ねなくてよければ null。
  * 同じ高さの板は奥行きが等しいので、中心の遠い順に描くと、動くたびに重なりの上下が入れ替わる。そこで、同じ高さに
- * 動く板とほかの板があるときは、その高さまでの寝かせた板を、低いものから、同じ高さなら並びの順に塗る（color）。
- * 奥行きは、同じ高さの板をすべて塗った後で書く（depth）
+ * 動く板とほかの板があるときは、並びの順に塗り（color）、奥行きはすべて塗った後で書く（depth）。
+ * - 画像の面の板: 何よりも奥なので、renderOrder でほかの部品より先に、低いものから塗る（at は null）
+ * - 浮かせた板: 下や奥にも部品があるので、ほかの部品とは遠い順のままにし、同じ高さの板を 1 つのかたまりとして、
+ *   いちばん大きい板の中心（at）で比べる。color と depth は、その中心から手前へのずれ
  */
 export function layerOrder(parts, spec) {
-  const flat = parts.filter(lies).sort((a, b) => a.z - b.z);
-  const together = (a) => flat.filter((b) => b.z === a.z).length > 1;
-  if (!flat.includes(spec) || !flat.some((a) => a.z >= spec.z && moves(a) && together(a)))
-    return null;
-  const last = flat.findLastIndex((other) => other.z === spec.z);
+  if (!lies(spec)) return null;
+  const flat = parts.filter(lies);
+  const together = (a) => flat.filter((b) => b.z === a.z);
+  const shaken = (a) => moves(a) && together(a).length > 1;
+  if (spec.z <= GROUND) {
+    const ground = flat.filter((a) => a.z <= GROUND).sort((a, b) => a.z - b.z);
+    if (!ground.some(shaken)) return null;
+    const last = ground.findLastIndex((other) => other.z === spec.z);
+    return {
+      at: null,
+      color: LAYER_START + ground.indexOf(spec) * LAYER_STEP,
+      depth: LAYER_START + (last + 0.5) * LAYER_STEP,
+    };
+  }
+  const group = together(spec);
+  if (!group.some(shaken)) return null;
+  const { x, y, z } = group.reduce((a, b) => (b.size > a.size ? b : a));
   return {
-    color: LAYER_START + flat.indexOf(spec) * LAYER_STEP,
-    depth: LAYER_START + (last + 0.5) * LAYER_STEP,
+    at: { x, y, z },
+    color: group.indexOf(spec) * LAYER_LIFT,
+    depth: group.length * LAYER_LIFT,
   };
 }
