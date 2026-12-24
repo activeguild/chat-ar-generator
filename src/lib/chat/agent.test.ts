@@ -442,6 +442,23 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: 'きらきら / 大きめに' });
   });
 
+  it('演出の見本を選んだ回答には、Claude にだけ演出の値を添える（ambient-choice-samples.md の R4）', async () => {
+    const { deps: d, calls } = deps([message([text('雪にしました')])]);
+    const record = questionedProject();
+    const options = [{ label: 'しずかに', value: 'particle-snow' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['particle-snow'], text: '青い雪で' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      'しずかに / 青い雪で\\n（選んだ見本の周囲の演出の type: snow。',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: 'しずかに / 青い雪で' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: 'しずかに / 青い雪で' });
+  });
+
   it('見た目の見本を選んだ回答には、Claude にだけ LP の値を添える（look-choice-samples.md の R4）', async () => {
     const { deps: d, calls } = deps([message([text('和にしました')])]);
     const record = questionedProject();

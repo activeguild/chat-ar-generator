@@ -633,6 +633,27 @@ describe('runClaudeCodeTurn', () => {
     ]);
   });
 
+  it('演出の見本を選んだ回答には、Claude にだけ演出の値を添える（ambient-choice-samples.md の R4）', async () => {
+    const { sdk, calls } = fakeSdk(() => reply(text('雪にしました'), success));
+    const ambients = { ...question, options: [{ label: 'しずかに', value: 'particle-snow' }] };
+    const result = await runClaudeCodeTurn(
+      {
+        ...asked,
+        pendingQuestion: ambients,
+        timeline: [{ kind: 'question', question: ambients, answer: null }],
+      },
+      { kind: 'answer', questionId: 'q1', choices: ['particle-snow'], text: '' },
+      deps(sdk),
+    );
+    expect(calls[0]?.prompt).toContain(
+      '質問「時間帯は？」への回答: しずかに\n（選んだ見本の周囲の演出の type: snow。',
+    );
+    expect(result.timeline.slice(0, 2)).toEqual([
+      { kind: 'question', question: ambients, answer: 'しずかに' },
+      { kind: 'user', text: 'しずかに' },
+    ]);
+  });
+
   it('見た目の見本を選んだ回答には、Claude にだけLP の値を添える（look-choice-samples.md の R4）', async () => {
     const { sdk, calls } = fakeSdk(() => reply(text('和にしました'), success));
     const looks = { ...question, options: [{ label: '落ち着いた感じ', value: 'look-japanese' }] };

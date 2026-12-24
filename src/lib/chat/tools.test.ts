@@ -287,7 +287,10 @@ describe('TOOLS', () => {
     expect(line).toContain('particle- の値は書かない');
     expect(line).toContain('演出を選ぶ質問以外では、value を particle- で始めない');
     expect(line).toContain('環境音・押したときの演出・タップの演出・花火を選ぶ質問');
-    expect(line).toContain('明るい景色・白い画像では、きらめき（sparkle）を候補に入れない');
+    expect(line).toContain(
+      '候補に入れるのは、いまの背景が夜や暗い景色のときか、アップロードした画像（360 度画像・かざす画像）が暗い色だとユーザーが話したときだけ',
+    );
+    expect(line).toContain('量はいまの量（演出がまだ無ければ normal）');
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
 

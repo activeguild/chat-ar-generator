@@ -174,7 +174,11 @@ describe('buildQuestionMessages', () => {
     it('演出の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
       const [create, update] = buildQuestionMessages({
         ...question,
-        options: [snow, { label: 'ランタン', value: 'particle-lanterns' }, fog],
+        options: [
+          { ...snow, colors: ['#BFE3FF'] },
+          { label: 'ランタン', value: 'particle-lanterns' },
+          fog,
+        ],
       });
       expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
       const { components } = (update as { updateComponents: { components: { id: string }[] } })
@@ -185,7 +189,7 @@ describe('buildQuestionMessages', () => {
         multiple: false,
         value: { '@path': '/choices' },
         options: [
-          { ...snow, image: '/ambients/snow.jpg' },
+          { ...snow, image: '/ambients/snow.jpg', colors: ['#BFE3FF'] },
           { label: 'ランタン', value: 'particle-lanterns', image: '/ambients/lanterns.jpg' },
           fog,
         ],
