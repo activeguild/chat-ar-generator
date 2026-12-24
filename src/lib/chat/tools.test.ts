@@ -64,12 +64,17 @@ describe('TOOLS', () => {
     expect(section).toContain('info（{ heading, text }）');
     expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
     expect(section).toContain('やめるときは info に null を書く');
+    // info-tour.md の R7
+    expect(section).toContain('「前へ」「次へ」で、parts に書いた順に読み進められる');
+    expect(section).toContain('読んでほしい順に並べる');
+    expect(section).toContain('並べ替えるときは、上に見せる部品の z を 0.01 大きくする');
     const tool = TOOLS.find((t) => t.name === SET_IMAGE_TRACKING_CONFIG);
     const schema = tool?.input_schema as unknown as {
       properties: { parts: { items: { properties: Record<string, unknown> } } };
     };
     expect(schema.properties.parts.items.properties.info).toMatchObject({
       type: ['object', 'null'],
+      description: expect.stringContaining('「前へ」「次へ」で、parts に書いた順に読み進められる'),
       required: ['heading', 'text'],
     });
   });
@@ -82,6 +87,9 @@ describe('TOOLS', () => {
     expect(section).toContain('info（{ heading, text }）');
     expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
     expect(section).toContain('見つけるゲームが ON の間は出ない');
+    // info-tour.md の R7
+    expect(section).toContain('「前へ」「次へ」で、objects に書いた順に読み進められる');
+    expect(section).toContain('読んでほしい順に objects を並べる');
     expect(section).toContain('やめるときは info に null を書く');
     const tool = TOOLS.find((t) => t.name === SET_AR_CONFIG);
     const schema = tool?.input_schema as unknown as {
@@ -188,7 +196,7 @@ describe('TOOLS', () => {
       '泳ぐ・飛ぶように見せるときは spin を false にする（省くと自転し、その場で回ってしまう）',
     );
     expect(imageTracking).toContain(
-      '3D の形の fish（魚）・bird（鳥）は右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う',
+      '3D の形の fish（魚）・bird（鳥）は右を向く（変えられない）。orbit で回すと、頭を進む向き（反時計回り）に向けて泳ぐ・飛ぶ（spin を false にする。true だとその場で自転する）。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う',
     );
   });
 
@@ -291,6 +299,22 @@ describe('TOOLS', () => {
       '候補に入れるのは、いまの背景が夜や暗い景色のときか、アップロードした画像（360 度画像・かざす画像）が暗い色だとユーザーが話したときだけ',
     );
     expect(line).toContain('量はいまの量（演出がまだ無ければ normal）');
+    expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
+  });
+
+  it('LP の背景の模様を選ぶときは、pattern- を付けた値の選択肢で候補を出させる（pattern-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('模様の見本の画像が付き'));
+    expect(line).toContain('360 度・画像トラッキングのどちらでも');
+    expect(line).toContain('体験に合うものを 2〜4 個、いまの模様を除いて');
+    expect(line).toContain('questions は使わず、multiple は false・allowText は true');
+    expect(line).toContain('value を pattern- に lp.pattern の値をつなげたもの');
+    expect(line).toContain('pattern- の値は書かない');
+    expect(line).toContain('colors は付けない');
+    expect(line).toContain('ボタンの色で、見本よりうすく敷かれることを質問の文で伝える');
+    expect(line).toContain('模様を選ぶ質問以外では、value を pattern- で始めない');
+    expect(line).toContain(
+      'ただし、いまの LP の背景が画像かぼかしなら模様は出ないので、背景を替えることを頼まれても同意されてもいなければ、書き出す前にも選択肢を出す前にも、単色かグラデーションの背景に替えてよいかを聞く。同意の無いまま残りを任されたら、背景も模様も変えない',
+    );
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
 
@@ -480,7 +504,9 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain(
       'タイヤを画像の面に着けていつも立ち（tilt でも変わらない）、横の面が画像の下の辺の側を、前が右を向く',
     );
-    expect(imageTracking).toContain('orbit で回すと、向きが変わらず横に滑って見える');
+    expect(imageTracking).toContain(
+      'orbit で回すと、前を進む向き（反時計回り）に向けて画像の周りを走る',
+    );
     expect(imageTracking).toContain('正面から見る画像では屋根しか見えないので勧めない');
   });
 
@@ -653,7 +679,7 @@ describe('TOOLS', () => {
     expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
   });
 
-  it('写真の枠（ui.photoFrame）の 6 種類と、足せない枠を伝える（photo-frame.md の R8）', () => {
+  it('写真の枠（ui.photoFrame）の 10 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の枠（ui.photoFrame'));
     expect(line).toContain('撮影ボタンを出すときは');
     for (const name of [
@@ -663,6 +689,10 @@ describe('TOOLS', () => {
       'color（LP の開始ボタンの色のふち）',
       'confetti（白いふちに紙吹雪）',
       'gold（生成りのふちに金の二重線）',
+      'sakura（桃色のふちに桜の花。花見・入学・卒業・春の催し）',
+      'snow（水色のふちに雪の結晶。冬の催し・クリスマス・雪まつり）',
+      'hearts（桃色のふちにハート。バレンタイン・ブライダル・推し活）',
+      'stars（紺のふちに星。七夕・夜空・宇宙・夜の催し）',
     ]) {
       expect(line).toContain(name);
     }
@@ -967,7 +997,7 @@ describe('TOOLS', () => {
                   info: {
                     type: ['object', 'null'],
                     description:
-                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
+                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
                     properties: { heading: { type: 'string' }, text: { type: 'string' } },
                     required: ['heading', 'text'],
                   },
@@ -1200,9 +1230,20 @@ describe('TOOLS', () => {
                 },
                 photoFrame: {
                   type: 'string',
-                  enum: ['none', 'white', 'instant', 'color', 'confetti', 'gold'],
+                  enum: [
+                    'none',
+                    'white',
+                    'instant',
+                    'color',
+                    'confetti',
+                    'gold',
+                    'sakura',
+                    'snow',
+                    'hearts',
+                    'stars',
+                  ],
                   description:
-                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
+                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線・sakura 桃色のふちに桜の花・snow 水色のふちに雪の結晶・hearts 桃色のふちにハート・stars 紺のふちに星）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
                 },
               },
               required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
@@ -1343,7 +1384,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle- で始まる選択肢を出すときは multiple を false にし、look- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern- で始まる選択肢を出すときは multiple を false にし、look-・pattern- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1496,7 +1537,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(parts.items.description).toContain('narration（file 声の MP3');
     // 画像トラッキングの 3D の形には向きの項目が無く、矢印は右だけを指す（決定 218）
     expect(parts.items.description).toContain(
-      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う）',
+      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右を向く（変えられない）。orbit で回すと、頭を進む向き（反時計回り）に向けて泳ぐ・飛ぶ（spin を false にする。true だとその場で自転する）。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う）',
     );
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);
@@ -1825,6 +1866,36 @@ describe('parseQuestion', () => {
     expect(ask('どれですか', 'particle-snow', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('欲しい機能は', '雪', 'snow', true)).toMatchObject({ multiple: true });
     expect(ask('どれですか', '霧', 'particle-fog', true)).toMatchObject({ multiple: true });
+  });
+
+  it('模様の見本が付く質問は、文や選択肢に模様の値がある・複数選べる・色が付いているなら受け付けない（pattern-choice-samples.md の R2）', () => {
+    const ask = (text: string, label: string, value = 'pattern-waves', multiple = false) =>
+      parseQuestion('q', { text, options: [{ label, value }], multiple, allowText: true });
+    expect(ask('どの模様にしますか', '青海波')).toMatchObject({ options: [{ label: '青海波' }] });
+    expect(ask('どの模様にしますか', '青海波（pattern-waves）')).toBeNull();
+    expect(ask('pattern-waves でよいですか', '青海波')).toBeNull();
+    expect(ask('どの模様にしますか', '青海波', 'pattern-waves', true)).toBeNull();
+    const colored = { label: '青海波', value: 'pattern-waves', colors: ['#1D4F8C'] };
+    expect(
+      parseQuestion('q', {
+        text: 'どの模様にしますか',
+        options: [colored],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    const none = { label: 'おまかせ（pattern-none）', value: 'any' };
+    expect(
+      parseQuestion('q', {
+        text: 'どの模様にしますか',
+        options: [{ label: '青海波', value: 'pattern-waves' }, none],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    // 模様の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', 'pattern-waves', 'any')).toMatchObject({ text: 'どれですか' });
+    expect(ask('どれですか', 'なし', 'pattern-none', true)).toMatchObject({ multiple: true });
   });
 
   it('見た目の見本が付く質問は、文や選択肢にセットの値か色コードがあれば受け付けない（look-choice-samples.md の R2）', () => {

@@ -21,6 +21,7 @@ export const OWN_BUTTON_FILES = [
   'PalettePicker',
   'PartsHierarchy',
   'PartsView',
+  'PlacePicker',
   'PreviewPanel',
   'ProjectList',
   'SampleChoices',

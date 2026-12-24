@@ -17,3 +17,13 @@
   color: $color-primary;
   vertical-align: text-bottom;
 }
+
+.badge {
+  display: inline-block;
+  margin-left: rem($spacing-sm);
+  padding: 0 rem($spacing-sm);
+  border: 1px solid $color-error-text;
+  border-radius: rem($radius-pill);
+  color: $color-error-text;
+  font-size: rem($font-size-sm);
+}

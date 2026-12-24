@@ -125,6 +125,14 @@ describe('横の欄（create-screen-look.md）', () => {
     expect(screen.queryByText('ZIP でダウンロード')).toBeNull();
   });
 
+  it('「公開する」の欄に、書き出した設定の文を並べる（publish-text-check.md の R1）', async () => {
+    await open({ ...published, config: { ...editConfig, title: '〇〇の森' } });
+    await press(PUBLISH);
+    const name = panel(PUBLISH).getByText('ページの名前');
+    expect(name.nextElementSibling).toHaveTextContent('〇〇の森仮の文かもしれません');
+    expect(panel(PUBLISH).getByText('確かめる所 1')).toBeVisible();
+  });
+
   it('押したものの欄を開き、別のものを押すと入れ替わる（R3）', async () => {
     await open();
     await press(PUBLISH);
@@ -366,5 +374,15 @@ describe('入力欄（create-screen-look.md R8）', () => {
       '画像を添付（落とすか貼り付けても送れます）',
     );
     expect(screen.queryByText(/落とすか貼り付けても/)).toBeNull();
+  });
+
+  it.each([
+    ['返答を待つ間は、「公開する」の文が古いかもしれないと伝える', true],
+    ['返答を待っていなければ、「公開する」の文について何も伝えない', false],
+  ])('%s', async (_, waiting) => {
+    await open({ ...published, waiting });
+    await press(PUBLISH);
+    const notice = panel(PUBLISH).queryByText(/AR を書き換えている途中です/);
+    expect(notice !== null).toBe(waiting);
   });
 });

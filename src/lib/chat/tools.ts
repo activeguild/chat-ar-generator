@@ -1,6 +1,7 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { sampleAmbient } from '../ar/ambientSamples';
+import { samplePattern } from '../ar/patternSamples';
 import { samplePreset } from '../ar/presetSamples';
 import { sampleShape } from '../ar/shapeSamples';
 import {
@@ -284,7 +285,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle- で始まる選択肢を出すときは multiple を false にし、look- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern- で始まる選択肢を出すときは multiple を false にし、look-・pattern- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -533,7 +534,7 @@ export const TOOLS: BetaTool[] = [
               type: 'string',
               enum: [...PHOTO_FRAMES],
               description:
-                '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
+                '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線・sakura 桃色のふちに桜の花・snow 水色のふちに雪の結晶・hearts 桃色のふちにハート・stars 紺のふちに星）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
             },
           },
           required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
@@ -638,7 +639,7 @@ export const TOOLS: BetaTool[] = [
           items: {
             type: 'object',
             description:
-              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う）/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）/ slides（files ページにする画像 2〜10 枚。purpose: "lp" でアップロードした画像の名前を見せる順に並べる。左右のボタンでページを送る）/ narration（file 声の MP3。画面には出ない声だけの部品で、見つけたら 1 回だけ流れる。置き場所は使わないので x・y・z 0、size 0.5、tilt 0、appear instant と書く）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
+              '種類ごとに括弧内の項目はすべて必須（置き場所の x・y・z・size・tilt・appear も必須）。video（file・fitImage 画像全体にぴったり重ねるか・loop くり返すか。fitImage が true なら置き場所は画像に合わせる）/ image（file。purpose: "lp" でアップロードした画像）/ shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右を向く（変えられない）。orbit で回すと、頭を進む向き（反時計回り）に向けて泳ぐ・飛ぶ（spin を false にする。true だとその場で自転する）。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う）/ text（text 1〜30 文字の 1 行・color）/ card（heading 1〜30 文字・text 0〜200 文字・links 0〜3 個の { label 1〜20 文字, url }・color 地の色・textColor。file は任意で、カードに載せる画像）/ character（media image = 透過 PNG で弾むように動く・greenScreen = グリーンバックの MP4 で緑を抜く、file、lines 吹き出しの文（image では 1〜3 個 各 1〜60 文字）。voice は任意で声の MP3。greenScreen では lines を空にし voice を書かない）/ link（label 1〜20 文字・url・color ボタンの色・textColor）/ slides（files ページにする画像 2〜10 枚。purpose: "lp" でアップロードした画像の名前を見せる順に並べる。左右のボタンでページを送る）/ narration（file 声の MP3。画面には出ない声だけの部品で、見つけたら 1 回だけ流れる。置き場所は使わないので x・y・z 0、size 0.5、tilt 0、appear instant と書く）。url はユーザーがこの会話で書いた https:// の URL をそのまま使う（作らない・書き換えない）',
             properties: {
               type: { type: 'string', enum: [...PART_TYPES] },
               file: { type: 'string' },
@@ -780,6 +781,15 @@ const showsAmbientValue = (text: string, options: QuestionOption[]) =>
 const mixesAmbients = (options: QuestionOption[], multiple: boolean) =>
   multiple && options.some((o) => sampleAmbient(o.value) !== undefined);
 
+/** 模様の見本が付く質問の文に、模様の値の前置きがあるか。同じ理由で断る（docs/specs/pattern-choice-samples.md の R2） */
+const showsPatternValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => samplePattern(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('pattern-'));
+
+/** 模様の見本を、複数選べる質問か、色の見本と一緒に出そうとしているか。敷ける模様は 1 種類で、色はボタンの色に決まる（同 R2） */
+const mixesPatterns = (options: QuestionOption[], multiple: boolean) =>
+  options.some((o) => samplePattern(o.value) !== undefined && (multiple || o.colors !== undefined));
+
 /** 見た目の見本が付く質問の文に、セットの値の前置きか色コードがあるか。同じ理由で断る（docs/specs/look-choice-samples.md の R2） */
 const showsLookValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleTheme(o.value) !== undefined) &&
@@ -825,11 +835,17 @@ export function parseQuestion(id: string, input: unknown): Question | null {
   }
   if (!answerable({ options, allowText })) return null;
   if (
-    [showsColorCode, showsShapeValue, showsAmbientValue, showsLookValue, showsPresetValue].some(
-      (shows) => shows(text, options),
-    ) ||
+    [
+      showsColorCode,
+      showsShapeValue,
+      showsAmbientValue,
+      showsPatternValue,
+      showsLookValue,
+      showsPresetValue,
+    ].some((shows) => shows(text, options)) ||
     mixesLooks(options, multiple) ||
-    mixesAmbients(options, multiple)
+    mixesAmbients(options, multiple) ||
+    mixesPatterns(options, multiple)
   ) {
     return null;
   }

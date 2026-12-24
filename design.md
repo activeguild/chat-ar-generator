@@ -154,7 +154,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 
 - トップ: 地は `$color-page`、中身は幅 880px まで。上からロゴ・入力欄（IdeaForm）・つづきから・例から始める（`docs/specs/top-page-look.md`）
 - 作成画面: 地は `$color-page`。毎回使うもの（会話・入力欄・プレビュー）だけを出し、たまに使うものは、押すと右に重なる横の欄（SidePanel）にしまう（`docs/specs/create-screen-look.md`）
-- 編集画面: 地は `$color-page`。左の一覧と右の設定は白い角丸（`$radius-composer`）、中央は切り替えの行とビュー。選んだ物に効くボタンは一覧の選んだ行の中（EditorRow）に、たまに直す設定は開閉する欄（FoldGroup）にしまう（`docs/specs/editor-look.md`）
+- 編集画面: 地は `$color-page`。左の一覧と右の設定は白い角丸（`$radius-composer`）、中央は切り替えの行とビュー。選んだ物に効くボタンは一覧の選んだ行の中（EditorRow）に、たまに直す設定は開閉する欄（FoldGroup）にしまう（`docs/specs/editor-look.md`）。右の設定の中身の幅は、最小の画面（768px）で約 145px（スクロールバーが場所を取る環境では約 130px）になるので、横に並べるものは縮めるか折り返す
 
 ## 6. コンポーネント
 
@@ -172,7 +172,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | 形だけで伝わる操作 | `IconButton`（分け方は 6.3） |
 | 2〜4 個から、いつも 1 つを選ぶ（見え方・操作の切り替え） | `SwitchGroup` |
 | 値を選ぶ・打つ（編集画面の設定） | `EditFields` の各欄 |
-| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`PalettePicker`・`LpThemePicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
+| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`PalettePicker`・`LpThemePicker`、画像の上の置き場所は `PlacePicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
 | たまに直す設定をしまう | 編集画面では `FoldGroup`、「公開する」の欄では `PublishFold` |
 | たまに使う機能をまるごとしまう | `SidePanel` |
 
@@ -182,7 +182,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | --- | --- |
 | `Button` | 文字の（アイコンを添えてもよい）ボタン。種類は下の表。同じファイルの `ButtonLink` は、同じ見た目のリンク |
 | `IconButton` | 形で伝わる操作の、アイコンだけのボタン。種類は下の表。`label` を読み上げと吹き出しに出す（`docs/specs/icon-buttons.md`） |
-| `PublishFold` | 「公開する」の欄の、作る物ごとの開閉する欄。枠線 `$color-gray-200`・角丸 `$radius-card`、見出しは太字で、左に `$color-primary` の印。中には、説明の文・入力・塗りの「〜を作る」・できた物・`compact` の保存の順に置く |
+| `PublishFold` | 「公開する」の欄の、作る物・確かめる物ごとの開閉する欄。枠線 `$color-gray-200`・角丸 `$radius-card`、見出しは太字で、左に `$color-primary` の印。確かめてほしいことがあるときだけ、見出しの横に `$color-error-text` の丸い枠の短い文（`badge`）を出す。中には、説明の文・入力・塗りの「〜を作る」・できた物・`compact` の保存の順に置く |
 | `SwitchGroup` | どれか 1 つを選ぶ切り替え（プレビュー・操作・視点・画面の大きさ）。`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary` |
 | `FoldGroup` | 編集画面の右の設定の、開閉する欄。上に `$color-gray-200` の線、太字の名前と右端に下向きの印（開くと上向き）。中に誤りがある間は開いたまま |
 | `SidePanel` | たまに使うものをしまう、画面の右に重ねる白い欄（幅 `$size-side-panel`・`$radius-composer`・`$shadow-panel`。モバイルは画面いっぱい）。上の行に見出し（`$font-size-lg`）と「閉じる」。後ろは暗くせず、使える（`docs/specs/create-screen-look.md`） |
@@ -245,12 +245,13 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `ChatScreen` | 左に白い角丸（`$radius-composer`）のチャット、右にプレビュー（モバイルは縦に並べる）。見出しの行に、一覧へ戻る・題名・「前の内容に戻す」「設定」「チャットをたたむ」のアイコン（`ghost`）。AI の発言は枠の無い文、ユーザーの発言は塗りの吹き出し（`$radius-tile`、右下だけ `$radius-button`）。入力欄は IdeaForm と同じ `$color-tint` の囲みで、左下に「画像を添付」、右下に丸い「送信」。書き出し直した発言の下に、変わった所を `$font-size-sm`・`$color-gray-700` で、発言の左端にそろえて出す（`docs/specs/create-screen-look.md`・`docs/specs/chat-change-summary.md`） |
 | `Mascot` | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | `QuestionCard` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま。ただし選択肢のチップは、間隔を `$spacing-sm`、選択していないチップの hover を背景 `$color-gray-100`・枠線 `$color-primary` にする（`docs/specs/choice-chip-style.md`）。AR ページを書き出した後の質問には、「送信」の下に A2UI の既定のボタン（枠線つき）で「残りはお任せで仕上げる」を出す（`docs/specs/chat-leave-rest.md`） |
-| `SampleChoices` | 質問カードの、見本を見て選ぶ選択肢。型・景色・形・周囲の演出の画像（横:縦 2:1。`docs/specs/preset-choice-samples.md`・`docs/specs/scene-choice-samples.md`・`docs/specs/shape-choice-samples.md`・`docs/specs/ambient-choice-samples.md`）か、色の帯（高さ `$size-color-sample`・枠線 `$color-gray-200`・色の数で等分。`docs/specs/color-choice-samples.md`）か、LP の小さな見本（横:縦 2:1・枠線 `$color-gray-200`。セットの背景・書体の「タイトル」とボタン。`docs/specs/look-choice-samples.md`）の下に文（`$font-size-sm`）を書いたボタンを格子（間隔 `$spacing-sm`）に並べ、選んだものは枠線（2px 相当）と文字を `$color-primary` にする。見本の無い選択肢は文だけ。hover はチップと同じ。キーのフォーカスは外に 2px の `$color-black` の枠 |
+| `SampleChoices` | 質問カードの、見本を見て選ぶ選択肢。型・景色・形・周囲の演出・LP の背景の模様の画像（横:縦 2:1。`docs/specs/preset-choice-samples.md`・`docs/specs/scene-choice-samples.md`・`docs/specs/shape-choice-samples.md`・`docs/specs/ambient-choice-samples.md`・`docs/specs/pattern-choice-samples.md`）か、色の帯（高さ `$size-color-sample`・枠線 `$color-gray-200`・色の数で等分。`docs/specs/color-choice-samples.md`）か、LP の小さな見本（横:縦 2:1・枠線 `$color-gray-200`。セットの背景・書体の「タイトル」とボタン。`docs/specs/look-choice-samples.md`）の下に文（`$font-size-sm`）を書いたボタンを格子（間隔 `$spacing-sm`）に並べ、選んだものは枠線（2px 相当）と文字を `$color-primary` にする。見本の無い選択肢は文だけ。hover はチップと同じ。キーのフォーカスは外に 2px の `$color-black` の枠 |
 | `UploadCard` | Claude が画像・動画・声を頼むカード。QuestionCard と同じ枠（枠線 `$color-gray-200`・角丸 `$radius-card`）に、ファイルを選ぶボタンと使わないときの答え |
 | `PastedImage` | チャットの入力欄の上の、貼り付けた画像の確認。見本（`$size-thumbnail-width` × `$size-thumbnail-height`・全体を入れる）の右に「この画像を送る」（塗り）と「やめる」（枠線）。枠線 `$color-gray-200`・角丸 `$radius-card`。ファイルをドラッグしている間の案内は ChatScreen が画面全体に重ね、中央に `$color-primary` の点線の枠で出す（`docs/specs/chat-drop-paste-image.md`） |
 | `NextRequests` | チャットの入力欄の上の「次に頼めること」（見出しは読み上げだけ）。案の丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、続けて「ほかの案」のアイコン（`docs/specs/next-requests.md`） |
 | `PreviewPanel` | 生成ページの iframe（枠線なし・`$radius-composer`）を 2 つまで並べ、右上に編集の鉛筆（`$size-touch` 角・`$shadow-raised`）。上の行の左に切り替え（`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary`）、右に「スマホで開く」のアイコンと、塗りの丸い「公開する」。モバイルは 1 つずつ（`docs/specs/create-screen-look.md`） |
-| `PublishPanel` | 横の欄の「公開する」の中身。塗りの「ZIP でダウンロード」と注意の文、その下に PrintQr・EmbedCode・ShareCard |
+| `PublishPanel` | 横の欄の「公開する」の中身。いちばん上に PageTexts、次に塗りの「ZIP でダウンロード」と注意の文、その下に PrintQr・EmbedCode・ShareCard |
+| `PageTexts` | 「公開する」の欄のいちばん上の「公開の前に、文を確かめる」（PublishFold）。`compact` の「全部の文をコピー」と、まとまりごとの文の一覧。仮の文かもしれない文は `$color-error-text` の枠と「仮の文かもしれません」、見出しの横に数（PublishFold の `badge`）（`docs/specs/publish-text-check.md`） |
 | `PrintQr` | 「公開する」の欄の「印刷用の QR コードを作る」（PublishFold）。URL の入力・QR コード・PNG と SVG の保存（`compact`） |
 | `PrintPoster` | PrintQr で QR コードを作った後、同じ欄の下に出す「ポスター・カード・卓上 POP・SNS の画像」。区切り線 `$color-gray-200` の下に見出し・案内の文の入力、絵を入れるチェック、塗りの「ポスターを作る」「配るカードを作る」「卓上 POP を作る」「SNS の画像を作る」（同格）、作った物ごとに見本（幅 240px）と PNG の保存（`docs/specs/print-poster.md`・`docs/specs/print-poster-picture.md`・`docs/specs/print-cards.md`・`docs/specs/print-pop.md`・`docs/specs/sns-post-image.md`） |
 | `EmbedCode` | 「公開する」の欄の、PrintQr の次の「サイトに埋め込むコードを作る」。PublishFold に URL の入力・高さの選択、作ったコード（読み取り専用・等幅）、`compact` の「コードをコピー」、使い方（`docs/specs/embed-code.md`） |
@@ -266,6 +267,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `EditorOverlay` | LP・3D の編集画面。上の段の左に「閉じる」（白い面・`$size-touch` 角）と題名（`$font-size-lg`）、右に「元に戻す」「やり直す」（1 つの白い面）と、塗りの丸い「確定」（`docs/specs/editor-look.md`・`docs/specs/editor-undo.md`）。直す所がある間は、その左に「直す所を開く（N）」（`outline`）を出す。右の設定のいちばん下の「確定する前に直してください」では、直す所の名前を下線のボタン（`$color-error`・太字）、理由を続く文にする（`docs/specs/editor-open-errors.md`） |
 | `EditorRow` | 編集画面の左の一覧の 1 行。選んだ行は地が `$color-tint`・文字が太字の `$color-tint-text` で、行の中の右に前へ・後ろへ・複製・削除のアイコンを出す（入らない幅では 2 段目）。キーでもできる操作の `title` にはキーを添える（`docs/specs/editor-selection-keys.md`）。シーンの項目は名前の左に印（18px） |
 | `LpLayers` | LP の編集画面の左の一覧。部品を EditorRow で並べ、下に部品を足すボタンを置く |
+| `PlacePicker` | 3D の編集画面（画像トラッキング）の「置き場所」のいちばん上の「かざす画像のどこに置くか」。`$size-touch` 角のます目（右の列が狭いときは幅だけ縮める）を縦横 3 つずつ（間隔 `$spacing-xs`）、枠線 `$color-gray-200`・角丸 `$radius-control` の枠の中に並べる。ます目は `$color-field` の地に `$spacing-sm` の点（`$color-gray-600`）。いまの場所は地が `$color-tint`、点が `$spacing-lg` の `$color-primary`（`docs/specs/part-place-picker.md`） |
 | `LpCanvas` | LP の編集画面の中央。上に「スマホ」「PC」の切り替え（SwitchGroup）と、縮めているときの文（`$font-size-sm`・`$color-gray-600`）、下に選んだ画面の大きさの LP（枠線 `$color-gray-200`・角丸 `$radius-card`）を中央に出す（`docs/specs/editor-lp-widths.md`） |
 | `LpInspector` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（soft）を添える（`docs/specs/editor-lp-readable.md`） |
 | `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
