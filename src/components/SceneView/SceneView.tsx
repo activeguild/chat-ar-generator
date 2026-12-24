@@ -98,26 +98,29 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
     );
   }, [view, ready, stateJson]);
 
+  // 3D を押して選んだもの
+  const pickedRef = useRef<SceneSelection | null>(null);
   // 体験の視点のページに、選んだ物を知らせる（光らせて、画面の外ならそちらを向く。editor-look-at-selected.md）
-  const postSelected = useCallback(() => {
+  const postSelected = useCallback((selection: SceneSelection | null) => {
+    // 3D を押して選んだ物は、画面の端に見えていても、そちらへ向けない（指の下から逃げるため）。
+    // 光らせ方は揃え直す（その前に一覧で選んだ知らせが、押した後に届くことがある）
+    const turn = selection !== pickedRef.current;
+    const index = selection?.kind === 'object' ? selection.index : null;
     frame.current?.contentWindow?.postMessage(
-      { source: 'ar360-editor-host', type: 'select', index: selectedRef.current },
+      { source: 'ar360-editor-host', type: 'select', index, turn },
       window.location.origin,
     );
   }, []);
   // 前に描画したときのページと選択
   const before = useRef({ doc: experienceDoc, selection });
-  // 3D を押して選んだもの。ページではもう光っているので、送り返さない
-  const pickedRef = useRef<SceneSelection | null>(null);
   useEffect(() => {
     const { doc, selection: last } = before.current;
     before.current = { doc: experienceDoc, selection };
     // 組み直したページには、選択を入れてある。入れ替わる前のページに送ると、番号のずれた別の物を向く
     if (view !== 'experience' || doc !== experienceDoc) return;
-    // 同じ物を選び直したときも送る（見回した後に、もう一度そちらを向けるように）。番号ではなく、選んだ操作ごとに変わる値で見る
-    if (last === selection || selection === pickedRef.current) return;
+    // selection は選ぶ操作のたびに新しい値になるので、同じ物を選び直したときも送る（見回した後に、もう一度そちらを向けるように）
     if (last?.kind !== 'object' && selection?.kind !== 'object') return;
-    postSelected();
+    postSelected(selection);
   }, [view, experienceDoc, selection, postSelected]);
 
   useEffect(() => {
@@ -130,7 +133,7 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
       if (data.type === 'ready') {
         setReady(true);
         // 読み込んでいる間に選び直した分は、ページに届いていない
-        if (view === 'experience') postSelected();
+        if (view === 'experience') postSelected(selection);
       } else if (data.type === 'select') {
         if (data.index === null) onSelect(null);
         else if (isIndex(data.index, count)) {
@@ -174,12 +177,13 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
         const { index, azimuth, height } = data;
         if (!isIndex(index, count) || !isNumber(azimuth) || !isNumber(height)) return;
         onChange(moveObject(config, index, azimuth, height));
-        onSelect({ kind: 'object', index });
+        pickedRef.current = { kind: 'object', index };
+        onSelect(pickedRef.current);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [config, view, postSelected, onChange, onSelect]);
+  }, [config, view, selection, postSelected, onChange, onSelect]);
 
   const switchView = (next: View) => {
     setReady(false);

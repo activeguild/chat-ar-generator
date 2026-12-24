@@ -2452,10 +2452,10 @@ export function startAr360(THREE, config) {
       window.addEventListener('message', (e) => {
         if (e.source !== window.parent || e.origin !== window.origin) return;
         if (e.data?.source !== 'ar360-editor-host' || e.data.type !== 'select') return;
-        const { index } = e.data;
+        const { index, turn: turns } = e.data;
         selectItem(index, false);
-        // 3D を押して選んだ・動かしている途中なら、指の下から物を逃がさない
-        if (index !== null && !down) faceItem(index, true);
+        // 3D を動かしている途中なら、指の下から物を逃がさない
+        if (index !== null && turns && !down) faceItem(index, true);
       });
       tellEditor({ type: 'ready' });
     }

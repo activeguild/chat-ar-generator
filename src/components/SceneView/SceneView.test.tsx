@@ -343,13 +343,20 @@ describe('SceneView', () => {
       expect(selects(spy)).toEqual([2, 2]);
     });
 
-    it('3D を押して選んだ分は送り返さず、続けて一覧で同じ物を選べば送る', async () => {
+    it('3D を押して選んだ分は、光らせ方だけを揃え（向きは変えない）、続けて一覧で同じ物を選べば向かせる', async () => {
       const spy = await open();
       post(from({ type: 'select', index: 1 }));
       expect(latestSelection).toEqual({ kind: 'object', index: 1 });
-      expect(spy).not.toHaveBeenCalled();
       act(() => selectOutside({ kind: 'object', index: 1 }));
-      expect(selects(spy)).toEqual([1]);
+      expect(selects(spy)).toEqual([1, 1]);
+      expect(spy.mock.calls.map(([message]) => message.turn)).toEqual([false, true]);
+    });
+
+    it('3D をドラッグして選んだ分も、向きは変えない', async () => {
+      const spy = await open();
+      post(from({ type: 'move', index: 1, azimuth: 90, height: 1 }));
+      post(from({ type: 'ready' }));
+      expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({ type: 'select', index: 1, turn: false });
     });
 
     it('グリッドに戻した後に、閉じる前の体験の視点のページから準備の知らせが届いても、グリッドの準備ができたとみなさない', async () => {
@@ -487,7 +494,10 @@ describe('SceneView', () => {
     const experienceSpy = spyFrame();
     post(from({ type: 'ready' }));
     expect(experienceSpy.mock.calls).toEqual([
-      [{ source: 'ar360-editor-host', type: 'select', index: 1 }, window.location.origin],
+      [
+        { source: 'ar360-editor-host', type: 'select', index: 1, turn: true },
+        window.location.origin,
+      ],
     ]);
     expect(frame().getAttribute('srcdoc')).toContain('<base href="/ar/p1/">');
     expect(experience().editor).toEqual({
