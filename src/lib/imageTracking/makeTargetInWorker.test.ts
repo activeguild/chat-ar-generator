@@ -58,6 +58,21 @@ describe('makeTargetInWorker', { timeout: 40_000 }, () => {
     expect(done).toEqual(['exit', 'result']);
   });
 
+  it('スレッドのヒープが先に尽きても、サーバーのエラーにせず null を返す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    process.once('worker', (worker) => {
+      const error = Object.assign(new Error('heap'), { code: 'ERR_WORKER_OUT_OF_MEMORY' });
+      worker.emit('error', error);
+      void worker.terminate();
+    });
+    expect(await makeTargetInWorker(pngImage(480, 640, false))).toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ message: 'heap' }));
+  });
+
+  it('いちばん重い正しい画像（約 1 GB）と同時に、大きな動画がいくつか届いても断らない上限にする', () => {
+    expect(TARGET_LIMITS).toEqual({ ms: 20_000, megabytes: 3000 });
+  });
+
   it('スレッドを動かせないときは、画像のせいにせず例外にする。次の画像は読める', async () => {
     const cwd = vi.spyOn(process, 'cwd').mockReturnValue('/nowhere');
     await expect(makeTargetInWorker(pngImage(480, 640, false))).rejects.toThrow('targetWorker.ts');

@@ -4,9 +4,10 @@ import type { MadeTarget } from './target';
 
 /**
  * いちばん重い正しい画像（4096×4096 画素・10 MB 近いプログレッシブの JPEG。約 5 秒・約 950 MB）でも余る上限。
- * megabytes は、読み始めてから増えたプロセス全体のメモリ
+ * megabytes は、読み始めてから増えたプロセス全体のメモリ。同時に届いた動画など、ほかの処理の分（50 MB の動画 1 本で
+ * 数百 MB）も入るので、正しい画像を断らないよう広く取る
  */
-export const TARGET_LIMITS = { ms: 20_000, megabytes: 1500 };
+export const TARGET_LIMITS = { ms: 20_000, megabytes: 3000 };
 
 const CHECK_MS = 50;
 
@@ -45,8 +46,12 @@ function run(data: Buffer, limits: Limits): Promise<MadeTarget | null> {
         guide: Buffer.from(made.guide),
       };
     });
-    worker.once('error', reject);
-    // 使ったメモリを返し終えてから次の画像に進む。残っていると、次の画像の増えた分を少なく見積もる
+    worker.once('error', (error: NodeJS.ErrnoException) => {
+      // メモリの少ない PC では、megabytesより先に、スレッドのヒープの上限に届くことがある
+      if (error.code !== 'ERR_WORKER_OUT_OF_MEMORY') return reject(error);
+      console.error(error);
+    });
+    // スレッドが終わってから次の画像に進む。前の画像のメモリが残っていると、次の画像の増えた分を少なく見積もる
     worker.once('exit', () => {
       clearInterval(timer);
       resolve(result);
