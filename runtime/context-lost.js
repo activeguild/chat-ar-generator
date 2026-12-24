@@ -4,7 +4,7 @@ const STRAY_MS = 600;
 const HOLD_MAX_MS = 5000;
 /** 画面を描く間隔がこれより空いたら、処理が詰まっていたとみなす（ms） */
 const JAM_MS = 200;
-/** 詰まりで数え直す回数の上限。いつも描くのが遅い端末で、押せない時間を延ばし続けない */
+/** 0.6 秒より短い詰まりで数え直す回数の上限。いつも描くのが遅い端末で、押せない時間を延ばし続けない */
 const JAM_MAX = 2;
 
 /**
@@ -37,7 +37,8 @@ function createShield() {
     const tick = () => {
       const before = last;
       last = performance.now();
-      if (last - before > JAM_MS && jams < JAM_MAX) {
+      const gap = last - before;
+      if (gap > STRAY_MS || (gap > JAM_MS && jams < JAM_MAX)) {
         start = last;
         jams += 1;
       } else if (before - start >= STRAY_MS) return remove();

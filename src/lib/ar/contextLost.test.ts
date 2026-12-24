@@ -8,6 +8,14 @@ let visibility: DocumentVisibilityState;
 const boxes = () => [...document.querySelectorAll('.context-lost')];
 // 板は 0.6 秒の後、画面をもう 1 回描いてから外れる
 const FRAMES = 40;
+const slowFrames = () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn));
+  return (ms: number) => {
+    vi.advanceTimersByTime(ms);
+    frames.shift()?.(0);
+  };
+};
 const shields = () => [...document.querySelectorAll('.context-lost-shield')];
 const closeButton = () =>
   [...(boxes()[0]?.querySelectorAll('button') ?? [])].at(-1) as HTMLButtonElement;
@@ -167,19 +175,26 @@ describe('3D の描画が打ち切られたときの案内（ar-context-lost.md�
   });
 
   it('いつも描くのが遅い端末（1 コマ 250ms）では、数え直しは 2 回までで、5 秒を待たずに外す', () => {
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn));
+    const step = slowFrames();
     guard();
     lose();
     vi.advanceTimersByTime(3000);
-    const step = () => {
-      vi.advanceTimersByTime(250);
-      frames.shift()?.(0);
-    };
     // 2 回数え直した後、0.6 秒を過ぎた最初のコマ（750ms）の次のコマで外れる
-    for (let i = 0; i < 5; i += 1) step();
+    for (let i = 0; i < 5; i += 1) step(250);
     expect(shields()).toHaveLength(1);
-    step();
+    step(250);
+    expect(shields()).toHaveLength(0);
+  });
+
+  it('0.6 秒を超える長い詰まりは、何回目でも数え直す（詰まりの間に触れた指が後から届くため）', () => {
+    const step = slowFrames();
+    guard();
+    lose();
+    vi.advanceTimersByTime(3000);
+    for (const ms of [250, 250, 900, 900, 16, 16]) step(ms);
+    expect(shields()).toHaveLength(1);
+    step(600);
+    step(16);
     expect(shields()).toHaveLength(0);
   });
 
