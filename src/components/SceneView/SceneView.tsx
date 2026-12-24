@@ -1,5 +1,5 @@
 import { Eye, Grid3x3, type LucideIcon, Move, Rotate3d, Scaling } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ar360Config } from '../../lib/ar360/config';
 import {
   moveObject,
@@ -98,6 +98,31 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
     );
   }, [view, ready, stateJson]);
 
+  // 3D を押して選んだもの
+  const pickedRef = useRef<SceneSelection | null>(null);
+  // 体験の視点のページに、選んだ物を知らせる（光らせて、画面の外ならそちらを向く。editor-look-at-selected.md）
+  const postSelected = useCallback((selection: SceneSelection | null) => {
+    // 3D を押して選んだ物は、画面の端に見えていても、そちらへ向けない（指の下から逃げるため）。
+    // 光らせ方は揃え直す（その前に一覧で選んだ知らせが、押した後に届くことがある）
+    const turn = selection !== pickedRef.current;
+    const index = selection?.kind === 'object' ? selection.index : null;
+    frame.current?.contentWindow?.postMessage(
+      { source: 'ar360-editor-host', type: 'select', index, turn },
+      window.location.origin,
+    );
+  }, []);
+  // 前に描画したときのページと選択
+  const before = useRef({ doc: experienceDoc, selection });
+  useEffect(() => {
+    const { doc, selection: last } = before.current;
+    before.current = { doc: experienceDoc, selection };
+    // 組み直したページには、選択を入れてある。入れ替わる前のページに送ると、番号のずれた別の物を向く
+    if (view !== 'experience' || doc !== experienceDoc) return;
+    // selection は選ぶ操作のたびに新しい値になるので、同じ物を選び直したときも送る（見回した後に、もう一度そちらを向けるように）
+    if (last?.kind !== 'object' && selection?.kind !== 'object') return;
+    postSelected(selection);
+  }, [view, experienceDoc, selection, postSelected]);
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source === null || event.source !== frame.current?.contentWindow) return;
@@ -107,9 +132,14 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
       const count = config.objects.length;
       if (data.type === 'ready') {
         setReady(true);
+        // 読み込んでいる間に選び直した分は、ページに届いていない
+        if (view === 'experience') postSelected(selection);
       } else if (data.type === 'select') {
         if (data.index === null) onSelect(null);
-        else if (isIndex(data.index, count)) onSelect({ kind: 'object', index: data.index });
+        else if (isIndex(data.index, count)) {
+          pickedRef.current = { kind: 'object', index: data.index };
+          onSelect(pickedRef.current);
+        }
       } else if (data.type === 'mode') {
         if (MODES.some((m) => m.value === data.mode)) setMode(data.mode as GizmoMode);
       } else if (data.type === 'transform') {
@@ -147,12 +177,13 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
         const { index, azimuth, height } = data;
         if (!isIndex(index, count) || !isNumber(azimuth) || !isNumber(height)) return;
         onChange(moveObject(config, index, azimuth, height));
-        onSelect({ kind: 'object', index });
+        pickedRef.current = { kind: 'object', index };
+        onSelect(pickedRef.current);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [config, onChange, onSelect]);
+  }, [config, view, selection, postSelected, onChange, onSelect]);
 
   const switchView = (next: View) => {
     setReady(false);
@@ -173,9 +204,22 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
         <SwitchGroup label="視点" options={VIEWS} value={view} onChange={switchView} />
       </div>
       {view === 'grid' ? (
-        <iframe ref={frame} className={styles.frame} title="3D ビュー" srcDoc={gridDoc} />
+        // key で別の要素にする。使い回すと、閉じる前のページから届いた知らせを、いまのページのものと見分けられない
+        <iframe
+          key="grid"
+          ref={frame}
+          className={styles.frame}
+          title="3D ビュー"
+          srcDoc={gridDoc}
+        />
       ) : (
-        <iframe ref={frame} className={styles.frame} title="体験の視点" srcDoc={experienceDoc} />
+        <iframe
+          key="experience"
+          ref={frame}
+          className={styles.frame}
+          title="体験の視点"
+          srcDoc={experienceDoc}
+        />
       )}
     </div>
   );

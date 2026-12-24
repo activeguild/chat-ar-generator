@@ -40,6 +40,7 @@
 | [print-poster-picture.md](./print-poster-picture.md) | 印刷するポスターに、背景の景色・かざす画像を入れる（360 度・画像トラッキング） | 確定 |
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |
 | [print-pop.md](./print-pop.md) | 印刷用の QR コードから、折って立てる卓上 POP（A4 の PNG）を作る | 確定 |
+| [sns-post-image.md](./sns-post-image.md) | QR コードと AR の絵の入った、SNS に投稿できる告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
 | [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |
 | [next-requests.md](./next-requests.md) | 書き出した後のチャットに、次に頼めること（まだ使っていない機能）を出す | 確定 |
@@ -107,6 +108,7 @@
 | [house-shape.md](./house-shape.md) | オブジェクトの形に、三角屋根の家を足す（360 度・画像トラッキング） | 確定 |
 | [trophy-shape.md](./trophy-shape.md) | オブジェクトの形に、優勝カップ（トロフィー）を足す（360 度・画像トラッキング） | 確定 |
 | [editor-align-objects.md](./editor-align-objects.md) | 3D の編集画面（360 度）で、選んだ物の大きさ・揺れ方などをほかの物にもそろえる | 確定 |
+| [editor-look-at-selected.md](./editor-look-at-selected.md) | 3D の編集画面（360 度）の「体験の視点」で、選んだ物のほうを向く | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
 | [find-game-count-readable.md](./find-game-count-readable.md) | 見つけた数に地を敷き、明るい景色の上でも読めるようにする（360 度） | 確定 |
 | [find-game-hidden-names.md](./find-game-hidden-names.md) | 見つけるゲームで、見つけるまで物の名前を隠す（360 度） | 確定 |

@@ -310,6 +310,16 @@ export function captionBand(width, height, measure) {
   return { height: Math.round(base * CAPTION_BAND), fontSize: base * Math.min(1, fit) };
 }
 
+/** 物（場所は体験する人が原点）を画面の中央に映す向き（rad）。いまの向き yaw から、左右の近い方へ回る */
+export function lookTo({ x, y, z }, yaw) {
+  const diff = Math.atan2(x, -z) - yaw;
+  const pitch = Math.atan2(y, Math.hypot(x, z));
+  return {
+    yaw: yaw + Math.atan2(Math.sin(diff), Math.cos(diff)),
+    pitch: Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch)),
+  };
+}
+
 const NEAR_FOUND = 1.6;
 const APPROACH = 0.3; // 始めから近い物が、歩かないうちに見つかるのを防ぐ
 
@@ -880,6 +890,9 @@ export function startAr360(THREE, config) {
       yaw = 0;
       pitch = 0;
       world.rotation.y = 0;
+      // 選んだ物へ回っている途中だと、次のコマで回る途中の向きに戻る
+      turn = null;
+      if (editor) tellView();
     } else {
       world.rotation.y = -cameraYaw();
     }
@@ -958,6 +971,7 @@ export function startAr360(THREE, config) {
     // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
     // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
     stopFling();
+    stopTurn();
     down = null;
     pinch = null;
     // 歩いた分の残りも、裏でなめらかに進めない
@@ -1156,6 +1170,7 @@ export function startAr360(THREE, config) {
       pinch = pointers.size === 2 && canZoom() ? { dist: pinchDist(), fov: camera.fov } : null;
       return;
     }
+    stopTurn();
     // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
     // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
@@ -1265,7 +1280,7 @@ export function startAr360(THREE, config) {
         const o = items[item];
         tellEditor({ type: 'move', index: item, azimuth: o.editAzimuth, height: o.baseY });
       } else if (item === null && moved >= 4) {
-        tellEditor({ type: 'view', yaw: yaw / DEG, pitch: pitch / DEG });
+        tellView();
       }
       return;
     }
@@ -1472,6 +1487,52 @@ export function startAr360(THREE, config) {
       else o.mat.emissiveIntensity = i === index ? 0.6 : 0.15;
     });
     if (notify) tellEditor({ type: 'select', index });
+  }
+
+  // ---------- 編集画面の「体験の視点」で、選んだ物のほうを向く（editor-look-at-selected.md） ----------
+  const TURN_SECONDS = 0.4;
+  let turn = null; // 回っている途中の { index, from, to, t }
+  const tellView = (view = { yaw, pitch }) =>
+    tellEditor({ type: 'view', yaw: view.yaw / DEG, pitch: view.pitch / DEG });
+  function faceItem(index, smooth) {
+    const o = items[index];
+    // 一覧で続けて押した 2 回目で、画面に入ったところで止めない
+    if (turn?.index === index) return;
+    // 前の物へ回っている途中なら、止まった向きを知らせておく（次の物が画面に入っていて、もう回らないことがある）
+    stopTurn();
+    if (!o) return;
+    // 揺れている分は見ない（同じ物を選んでも、時機によって向いたり向かなかったりするため）
+    const { x, z } = o.holder.position;
+    const at = tmpV.set(x, o.baseY, z);
+    camera.rotation.set(pitch, -yaw, 0);
+    camera.updateMatrixWorld();
+    const to = lookTo(at, yaw);
+    at.project(camera);
+    // 後ろにある物は、奥行きが 1 を超える
+    if (Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1 && at.z <= 1) return;
+    if (smooth && !reduceMotion) {
+      turn = { index, from: { yaw, pitch }, to, t: 0 };
+      // 回り終える前に直して組み直しても、行き先の向きから始まるようにする
+      tellView(to);
+      return;
+    }
+    ({ yaw, pitch } = to);
+    tellView();
+  }
+  function updateTurn(dt) {
+    if (turn === null) return;
+    const { from, to } = turn;
+    turn.t = Math.min(1, turn.t + dt / TURN_SECONDS);
+    const k = turn.t * turn.t * (3 - 2 * turn.t);
+    yaw = from.yaw + (to.yaw - from.yaw) * k;
+    pitch = from.pitch + (to.pitch - from.pitch) * k;
+    if (turn.t === 1) stopTurn();
+  }
+  /** 回り終えた・途中で押された向きを、組み直した後も使えるよう編集画面に知らせる */
+  function stopTurn() {
+    if (turn === null) return;
+    turn = null;
+    tellView();
   }
 
   function tap(x, y, aimed) {
@@ -2201,6 +2262,7 @@ export function startAr360(THREE, config) {
     } else if (mode === 'drag') {
       if (!down) updateFling(dt);
       lookByKeys(dt);
+      updateTurn(dt);
       camera.rotation.set(pitch, -yaw, 0);
     }
     updateWalk(dt);
@@ -2422,6 +2484,18 @@ export function startAr360(THREE, config) {
     showGuide();
     leaveLp();
     resize();
+    if (editor) {
+      if (editor.selected != null) faceItem(editor.selected, false);
+      window.addEventListener('message', (e) => {
+        if (e.source !== window.parent || e.origin !== window.origin) return;
+        if (e.data?.source !== 'ar360-editor-host' || e.data.type !== 'select') return;
+        const { index, turn: turns } = e.data;
+        selectItem(index, false);
+        // 3D を動かしている途中なら、指の下から物を逃がさない
+        if (index !== null && turns && !down) faceItem(index, true);
+      });
+      tellEditor({ type: 'ready' });
+    }
     loop();
     // 編集画面では全部見つけたことにならないので読まない
     if (!editor) loadClearScene('start');
