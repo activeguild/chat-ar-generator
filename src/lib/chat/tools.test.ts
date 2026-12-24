@@ -8,6 +8,8 @@ import {
   APPEARS,
   IMAGE_TRACKING_PRESET_IDS,
   ImageTrackingConfigSchema,
+  PART_MOTION_DESCRIPTION,
+  PART_MOTIONS,
   PART_TYPES,
 } from '../imageTracking/config';
 import { imageTrackingPresetGuide } from '../imageTracking/presets';
@@ -495,6 +497,18 @@ describe('TOOLS', () => {
       expect(line).toContain(words);
   });
 
+  it('画像トラッキングの進め方に、部品の出た後の動きの選び方と、選べないことを含む（part-motion.md の R8）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('motion で、出た後も続く動き'));
+    for (const words of [
+      '3D の形・画像・文字・リンクのボタン',
+      'pulse（脈打つ）は押してほしいリンクのボタン',
+      '見てほしい 1〜3 個だけに付ける',
+      '動きの幅・速さは選べず、2 つは重ねられない',
+      '省くと残り、やめるときは still を書く',
+    ])
+      expect(line).toContain(words);
+  });
+
   it('360 度・画像トラッキングの進め方に、だるまの使いどころと見え方の注意を含む（daruma-shape.md の R6）', () => {
     const [ar360 = '', imageTracking = ''] = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 360 度の進め方'),
@@ -642,6 +656,19 @@ describe('TOOLS', () => {
       'spin（画像の面と平行に 1 回転しながら大きくなる）',
     ])
       expect(APPEAR_DESCRIPTION).toContain(words);
+    // part-motion.md の R8
+    expect(part?.properties.motion).toMatchObject({
+      enum: [...PART_MOTIONS],
+      description: PART_MOTION_DESCRIPTION,
+    });
+    for (const words of [
+      'shape・image・text・link だけ',
+      '前に付けた動きは省くと残る',
+      'still を書く',
+      '1〜3 個だけ',
+      '幅・速さは選べない',
+    ])
+      expect(PART_MOTION_DESCRIPTION).toContain(words);
     expect(part?.required).toEqual(['type', 'x', 'y', 'z', 'size', 'tilt', 'appear']);
     // URL を作らせない（R7）
     expect(part?.description).toContain(

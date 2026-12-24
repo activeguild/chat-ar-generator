@@ -779,6 +779,49 @@ describe('PartsInspector', () => {
     expect(screen.queryByLabelText('中心の周りを回る')).toBeNull();
   });
 
+  it('出た後の動き: 3D の形・画像・文字・リンクのボタンにだけ出て、選ぶと案内が出る。動かないに戻すと項目を消す（part-motion.md の R7）', async () => {
+    const name = '出た後の動き';
+    const note = '「再生」を押すと動きを確かめられます';
+    const specs: ImageTrackingPart[] = [
+      { type: 'shape', shape: 'box', color: '#2E6BE5', spin: true, ...at },
+      { type: 'image', file: 'image-2.png', ...at },
+      { type: 'text', text: 'あ', color: '#000000', ...at },
+      {
+        type: 'link',
+        label: 'a',
+        url: 'https://example.com/',
+        color: '#000000',
+        textColor: '#FFFFFF',
+        ...at,
+      },
+    ];
+    for (const spec of specs) {
+      const { unmount } = render(<Harness initial={withParts(spec)} selection={part0} />);
+      const motion = screen.getByLabelText(name);
+      expect(
+        within(motion)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['動かない', 'ふわふわ浮く', '弾む', '左右に揺れる', '脈打つ']);
+      expect(motion).toHaveValue('still');
+      expect(screen.queryByText(note)).toBeNull();
+      await userEvent.selectOptions(motion, '弾む');
+      expect(part()).toEqual({ ...spec, motion: 'bounce' });
+      expect(screen.getByText(note)).toBeVisible();
+      await userEvent.selectOptions(motion, '動かない');
+      expect(part()).toEqual(spec);
+      expect(Object.keys(part())).not.toContain('motion');
+      unmount();
+    }
+    render(
+      <Harness
+        initial={withParts({ type: 'slides', files: ['image-2.png', 'image-4.png'], ...at })}
+        selection={part0}
+      />,
+    );
+    expect(screen.queryByLabelText(name)).toBeNull();
+  });
+
   it('機能: タップの演出の種類と色（1〜3 色）を直せる', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
     const tap = screen.getByLabelText('タップの演出');
