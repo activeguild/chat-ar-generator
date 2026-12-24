@@ -121,7 +121,11 @@ export function keepObjectInfo(
   // 同じ文がくじと、くじでない説明の両方にあれば、くじはくじどうし、説明は説明どうしを先に突き合わせる
   const inLots = written.flatMap((w) => (w.isLot ? w.results : []));
   const inSingles = written.flatMap((w) => (w.isLot ? [] : w.results));
-  const lostResults = without(without(lots, inLots), without(inSingles, singles));
+  // 書き直した・ほかへ移したものも含めて、元の物から無くなった説明。書き写されていれば、くじの結果の分には数えない
+  const gone = before
+    .filter((o) => !o.info?.others)
+    .flatMap((o) => without(resultsOf(o), resultsOf(objects[owners.indexOf(o)] ?? {})));
+  const lostResults = without(without(lots, inLots), without(inSingles, gone));
   const lost = without(without(singles, inSingles), without(inLots, lots));
   const notice =
     (kept.length === 0

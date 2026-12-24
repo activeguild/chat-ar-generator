@@ -237,6 +237,24 @@ describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
         LOST_LOT('大吉・中吉'),
       ],
       [
+        '星を書き直してその説明を月に写し、くじは無くなった',
+        [star, lot],
+        [make('太陽', { info: MOON }), make('月', { info: GOOD })],
+        LOST_LOT('大吉・中吉'),
+      ],
+      [
+        '星の説明を月へ移し、くじは無くなった',
+        [star, lot],
+        [make('星', { info: MOON }), make('月', { info: GOOD })],
+        LOST_LOT('大吉・中吉'),
+      ],
+      [
+        '星はそのままで、くじの 1 つ目の結果だけを月に写した',
+        [star, lot],
+        [star, make('月', { info: GOOD })],
+        LOST_LOT('中吉'),
+      ],
+      [
         'くじの 1 つ目の結果だけを、くじでない説明に写した',
         [lot],
         [make('月', { info: GOOD }), make('岩')],
