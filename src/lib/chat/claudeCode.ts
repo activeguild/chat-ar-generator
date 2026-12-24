@@ -237,6 +237,8 @@ export async function runClaudeCodeTurn(
   let asked = false;
   // 残りを任された返答で質問を断り、その後まだ文が無い
   let declined = false;
+  // 最後の書き出しが誤りで失敗したまま
+  let configFailed = false;
   let configErrors = 0;
   // いまの返答（replyId）の始まりの設定
   let configBefore = record.config;
@@ -271,6 +273,7 @@ export async function runClaudeCodeTurn(
   };
   const configTool = (name: ConfigTool) => async (args: unknown) => {
     const outcome = await setConfig(record, name, args, deps.publish);
+    configFailed = !outcome.ok;
     return outcome.ok ? ok(outcome.text) : configError(outcome.text);
   };
   // SDK は形の合わない入力をここへ渡さずに英語の誤りで断るので、色で描く背景の写しだけは受け取り、
@@ -392,9 +395,10 @@ export async function runClaudeCodeTurn(
   }
   if (asked) return succeed();
   if (failed) return failTurn(record, MESSAGES.failed);
-  // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。書き出しの誤りが残っていれば失敗にする
+  // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
+  // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
-  if (published || (declined ? configErrors === 0 : wrote)) return succeed();
+  if (declined ? published && !configFailed : published || wrote) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);
 }

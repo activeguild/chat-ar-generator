@@ -1332,19 +1332,23 @@ describe('runTurn', () => {
       expect(result.history.at(-1)?.role).toBe('assistant');
     });
 
-    it('書き出しに失敗したまま何も言わずに終わったら、再送できるようにする（決定 8）', async () => {
-      const broken = { ...config, layout: { type: 'ring', distance: 0 } };
-      const { deps: d } = deps([
-        message(
-          [text('作ります'), tool('toolu_1', 'set_ar_config', broken), ask('toolu_2')],
-          'tool_use',
-        ),
-        message([]),
-      ]);
-      const result = await runTurn(asked, finish, d);
-      expect(result.needsRetry).toBe(true);
-      expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
-    });
+    const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+    it.each([
+      ['書き出しに', [broken]],
+      ['書き出した後の直しに', [config, broken]],
+    ])(
+      '%s失敗したまま何も言わずに終わったら、再送できるようにする（決定 8）',
+      async (_name, writes) => {
+        const tools = writes.map((input, i) => tool(`toolu_w${i}`, 'set_ar_config', input));
+        const { deps: d } = deps([
+          message([text('作ります'), ...tools, ask('toolu_2')], 'tool_use'),
+          message([]),
+        ]);
+        const result = await runTurn(asked, finish, d);
+        expect(result.needsRetry).toBe(true);
+        expect(result.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+      },
+    );
 
     it('質問ばかりを続けたら上限で打ち切り、再送できるようにする', async () => {
       const asks = Array.from({ length: 10 }, (_, i) =>
