@@ -186,8 +186,8 @@ function noteTexture(THREE) {
   return new THREE.CanvasTexture(c);
 }
 
-/** 点を描く直前に、そのカメラから遠い順に並べ替える（撮影・編集画面など、どのカメラで描いても正しい順になる） */
-function sortBeforeRender(THREE, points, count) {
+/** 点を描く直前に、そのカメラから遠い順に並べ替える（撮影・編集画面など、どのカメラで描いても正しい順になる）。画像トラッキングのタップの演出でも使う */
+export function sortBeforeRender(THREE, points, count) {
   const order = Array.from({ length: count }, (_, i) => i);
   const index = new THREE.BufferAttribute(new Uint16Array(count), 1);
   index.setUsage(THREE.DynamicDrawUsage);
@@ -258,7 +258,7 @@ function rainTexture(THREE) {
   return texture;
 }
 
-/** 点の絵（押したときの演出（tap-burst.js）でも使う） */
+/** 点の絵（押したときの演出（tap-burst.js）と、画像トラッキングのタップの演出でも使う） */
 export const POINT_TEXTURES = {
   rain: rainTexture,
   snow: dotTexture,

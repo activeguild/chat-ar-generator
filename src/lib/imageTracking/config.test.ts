@@ -590,12 +590,18 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     },
   );
 
-  it('タップの演出は 紙吹雪・きらめき と色 1〜3 色。書かなくてもよい', () => {
+  it('タップの演出は 紙吹雪・きらめき・ハート・星 と色 1〜3 色。書かなくてもよい', () => {
     const tap = (value: unknown) =>
       errorsOf(withParts([shape], { features: { ...itConfig.features, tap: value as never } }));
     expect(tap({ type: 'none' })).toEqual([]);
     expect(tap({ type: 'confetti', colors: ['#FF0000'] })).toEqual([]);
     expect(tap({ type: 'sparkle', colors: ['#FF0000', '#00FF00', '#0000FF'] })).toEqual([]);
+    expect(tap({ type: 'hearts', colors: ['#FF5C8A'] })).toEqual([]);
+    expect(tap({ type: 'stars', colors: ['#FFD84D', '#FFFFFF', '#FF9EBB'] })).toEqual([]);
+    expect(tap({ type: 'hearts', colors: [] })).toEqual([
+      'features.tap.colors: 1 個以上にしてください',
+    ]);
+    expect(tap({ type: 'petals', colors: ['#FF9EBB'] })).toHaveLength(1);
     expect(tap({ type: 'confetti', colors: [] })).toEqual([
       'features.tap.colors: 1 個以上にしてください',
     ]);

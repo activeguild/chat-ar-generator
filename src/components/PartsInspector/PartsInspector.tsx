@@ -103,6 +103,8 @@ const TAPS = [
   { value: 'none', label: '出さない' },
   { value: 'confetti', label: '紙吹雪' },
   { value: 'sparkle', label: 'きらめき' },
+  { value: 'hearts', label: 'ハート' },
+  { value: 'stars', label: '星' },
 ] as const;
 
 /** 画像トラッキングの 3D の編集画面の右の設定（インスペクター。R16） */

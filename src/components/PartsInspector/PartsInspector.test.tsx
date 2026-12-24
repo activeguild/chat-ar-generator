@@ -996,6 +996,10 @@ describe('PartsInspector', () => {
     });
     await userEvent.selectOptions(tap, 'きらめき');
     expect(latest.features.tap).toEqual({ type: 'sparkle', colors: ['#FFF4C2', '#9FE7FF'] });
+    await userEvent.selectOptions(tap, 'ハート');
+    expect(latest.features.tap).toEqual({ type: 'hearts', colors: ['#FF5C8A', '#FF9EBB'] });
+    await userEvent.selectOptions(tap, '星');
+    expect(latest.features.tap).toEqual({ type: 'stars', colors: ['#FFD84D', '#FFFFFF'] });
     await userEvent.selectOptions(tap, '出さない');
     expect(latest.features.tap).toEqual({ type: 'none' });
   });

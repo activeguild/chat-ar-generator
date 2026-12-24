@@ -8,7 +8,7 @@
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
 import { createAimGuide } from './aim-guide.js';
-import { createAmbient } from './ambient.js';
+import { createAmbient, POINT_TEXTURES, sortBeforeRender } from './ambient.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { startLpShare } from './lp-share.js';
@@ -81,6 +81,9 @@ const ORBIT_SECONDS = { slow: 20, normal: 10, fast: 5 };
 const TAP_BURST = 80;
 const TAP_MAX = 640;
 const TAP_SECONDS = 2.5;
+/** 粒の大きさ（画像の幅を 1 とする）と、ハート・星が透けて消える、寿命の終わりの割合（tap-hearts-stars.md） */
+const TAP_SIZES = { confetti: 0.035, sparkle: 0.06, hearts: 0.07, stars: 0.07 };
+const TAP_FADE = 0.3;
 /** 説明の印のまわりで、押したことにする幅（px） */
 const INFO_TOUCH_MARGIN = 22;
 /** 押した所から、この幅を超えて動いたらドラッグとみなす（タッチの揺れはよく 8〜10 px ほどある。px） */
@@ -1051,10 +1054,13 @@ void main() {
   let updateTap = () => {};
   if (tap) {
     const sparkle = tap.type === 'sparkle';
-    const size = sparkle ? 0.06 : 0.035;
+    // 絵の粒（ハート・星）は、色の 4 つ目（不透明度）で消す。三つ組で渡すと three.js は不透明度を読まない
+    const picture = tap.type === 'hearts' || tap.type === 'stars';
+    const stride = picture ? 4 : 3;
+    const size = TAP_SIZES[tap.type];
     const pos = new Float32Array(TAP_MAX * 3);
     for (let i = 0; i < TAP_MAX; i++) pos[i * 3 + 2] = PARK;
-    const col = new Float32Array(TAP_MAX * 3);
+    const col = new Float32Array(TAP_MAX * stride);
     const base = new Float32Array(TAP_MAX * 3);
     const vel = new Float32Array(TAP_MAX * 3);
     const life = new Float32Array(TAP_MAX);
@@ -1062,18 +1068,24 @@ void main() {
     const phase = new Float32Array(TAP_MAX);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    // きらめきは光る丸い粒、紙吹雪は色のままの四角い粒
+    geo.setAttribute('color', new THREE.BufferAttribute(col, stride));
+    // きらめきは光る丸い粒、紙吹雪は色のままの四角い粒、ハート・星は色のままの絵
     const material = new THREE.PointsMaterial({
       size,
       vertexColors: true,
-      transparent: sparkle,
-      depthWrite: !sparkle,
+      transparent: sparkle || picture,
+      depthWrite: !(sparkle || picture),
       ...(sparkle ? { map: dotTexture(THREE) } : {}),
+      ...(picture ? { map: POINT_TEXTURES[tap.type](THREE) } : {}),
     });
     if (sparkle) keepAlpha(material);
     const points = new THREE.Points(geo, material);
     points.frustumCulled = false;
+    if (picture) {
+      sortBeforeRender(THREE, points, TAP_MAX);
+      // 奥行きを書かないので、部品（0 以下）の後に描く。先だと、手前を降る粒が後から描く部品に塗りつぶされる
+      points.renderOrder = 1;
+    }
     anchor.add(points);
     pointMaterials.push({ material, base: size, scale: 1 });
     const colors = tap.colors.map((c) => new THREE.Color(c));
@@ -1110,11 +1122,14 @@ void main() {
         pos[j] += (vel[j] + Math.sin(time * 6 + phase[i]) * 0.12) * dt;
         pos[j + 1] += vel[j + 1] * dt;
         pos[j + 2] += vel[j + 2] * dt;
-        // きらめきは光を弱めて消す。紙吹雪は色を保ち、終わりに消す（暗くすると黒い粒になる）
-        const f = sparkle ? Math.max(0, life[i] / span[i]) ** 0.8 : 1;
-        col[j] = base[j] * f;
-        col[j + 1] = base[j + 1] * f;
-        col[j + 2] = base[j + 2] * f;
+        // きらめきは光を弱めて消す。紙吹雪は色を保ち、終わりに消す（暗くすると黒い粒になる）。ハート・星は透かして消す
+        const rest = Math.max(0, life[i] / span[i]);
+        const f = sparkle ? rest ** 0.8 : 1;
+        const c = i * stride;
+        col[c] = base[j] * f;
+        col[c + 1] = base[j + 1] * f;
+        col[c + 2] = base[j + 2] * f;
+        if (picture) col[c + 3] = Math.min(1, rest / TAP_FADE);
         if (life[i] <= 0) pos[j + 2] = PARK;
       }
       geo.attributes.position.needsUpdate = true;
