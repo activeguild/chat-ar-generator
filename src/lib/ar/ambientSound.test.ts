@@ -176,10 +176,10 @@ describe('環境音を止める（R5・R14）', () => {
   function open(actx = fakeContext()) {
     const gate = { gain: { value: 9 }, connect: vi.fn() };
     const master = {};
-    const { node, stop } = createSoundGate({ ...actx, createGain: () => gate }, master);
+    const { node, reopen, stop } = createSoundGate({ ...actx, createGain: () => gate }, master);
     expect(node).toBe(gate);
     expect(gate.connect).toHaveBeenCalledWith(master);
-    return { gate, stop, actx };
+    return { gate, reopen, stop, actx };
   }
   const setHidden = (hidden: boolean) => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
@@ -219,6 +219,14 @@ describe('環境音を止める（R5・R14）', () => {
     stop();
     send({ type: 'ar-quiet' });
     expect(gate.gain.value).toBe(1);
+  });
+
+  it('音のボタンをキーで押したとき（pointerup が来ない）も、流し直せる', () => {
+    const { gate, reopen, stop } = open();
+    send({ type: 'ar-quiet' });
+    reopen();
+    expect(gate.gain.value).toBe(1);
+    stop();
   });
 
   it('端末に止められていたら、戻ったときと、次に画面を押したときに鳴らし直す', async () => {

@@ -327,7 +327,7 @@ export function playAmbientSound(actx, sound, destination) {
  * 環境音だけの音量の口を作って返す。ページが隠れている間と、チャット画面が編集画面を開いたときは音を止める
  * （描画と違い、鳴り続ける音は、隠れても別の画面が重なっても自動では止まらない）。
  * AudioContext ごと止めると時計も止まり、その間に予約した花火などの音が、戻った瞬間にまとめて鳴る。
- * stop を呼ぶと、見るのをやめる
+ * reopen は、止めた音を流し直す（音のボタンをキーで押したときは pointerup が来ない）。stop を呼ぶと、見るのをやめる
  */
 export function createSoundGate(actx, destination) {
   const gate = actx.createGain();
@@ -349,7 +349,7 @@ export function createSoundGate(actx, destination) {
     quiet = true;
     update();
   };
-  const onPress = () => {
+  const reopen = () => {
     quiet = false;
     update();
     wake();
@@ -357,11 +357,11 @@ export function createSoundGate(actx, destination) {
   update();
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('message', onMessage);
-  window.addEventListener('pointerup', onPress);
+  window.addEventListener('pointerup', reopen);
   const stop = () => {
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('message', onMessage);
-    window.removeEventListener('pointerup', onPress);
+    window.removeEventListener('pointerup', reopen);
   };
-  return { node: gate, stop };
+  return { node: gate, reopen, stop };
 }

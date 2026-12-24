@@ -1618,6 +1618,7 @@ export function startAr360(THREE, config) {
   let master = null;
   let noiseBuf = null;
   let soundOn = true;
+  let soundGate = null;
   const ambientSound = features.ambientSound ?? 'none';
   const useAudio = features.spatialAudio || features.fireworks || ambientSound !== 'none';
   function initAudio() {
@@ -1634,7 +1635,8 @@ export function startAr360(THREE, config) {
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
       // 編集画面では、直すたびに組み直して鳴り直すので流さない
       if (ambientSound !== 'none' && !editor) {
-        playAmbientSound(actx, ambientSound, createSoundGate(actx, master).node);
+        soundGate = createSoundGate(actx, master);
+        playAmbientSound(actx, ambientSound, soundGate.node);
       }
     } catch (err) {
       console.warn(err);
@@ -1743,6 +1745,7 @@ export function startAr360(THREE, config) {
       soundOn = !soundOn;
       if (master) master.gain.value = soundOn ? 0.7 : 0;
       if (actx && soundOn) actx.resume();
+      if (soundOn) soundGate?.reopen();
       $('snd').setAttribute('aria-pressed', String(soundOn));
       $('snd').textContent = soundOn ? '音あり' : '音なし';
     });
