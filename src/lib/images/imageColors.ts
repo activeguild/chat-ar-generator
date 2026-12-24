@@ -13,10 +13,8 @@ const MAX_COLORS = 4;
 const SAMPLES = 40_000;
 /** 1 つの色にまとめる近さ（RGB の距離） */
 const SAME = 40;
-/** 塗りつぶしとみなす近さ。JPEG のばらつきは許し、グラデーションやぼかしは塗りつぶしとしない */
-const EVEN = 16;
-/** 近い色の画素のうち、ほぼ同じ色のものがこの割合以上なら、塗った色とみなす */
-const PAINTED_SHARE = 0.6;
+/** 四辺の色を同じとみなす近さ。違いが見えるグラデーションを「塗られている」としない */
+const EDGE_SAME = 16;
 const MIN_SHARE = 0.01;
 /** 2 色の間の色を、縁の中間の色とみなす広さの上限・面の中の画素の割合の上限・2 色を結ぶ線からの近さ */
 const BLEND_SHARE = 0.1;
@@ -73,21 +71,14 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
 }
 
 /**
- * 塗った色か。塗った色は 1 つの色に集まり、ぼかした影やぼけた縁の色は、間の色へなだらかに散らばる。
- * 画素の並びで見分けようとすると、細い文字・画像のざらつき・しま模様のどれかを取り違える
+ * 文字や線の縁でできる中間の色か（1〜2 画素の幅で、もっと広い 2 色の間の色）。
+ * ぼかした影は除けないが、除こうとすると、間の色に近いロゴの色（紺・茶など）まで落とす
  */
-function isPainted(color: Point, samples: Sample[]): boolean {
-  const near = samples.map((sample) => distance(sample.color, color)).filter((d) => d < SAME);
-  return near.filter((d) => d < EVEN).length >= near.length * PAINTED_SHARE;
-}
-
-/** 文字や線の縁・影でできる中間の色か（もっと広い 2 色の間の色で、1 画素の幅しか無いか、塗った色でない） */
-function isBlend({ color, count, flat }: Group, wider: Group[], samples: Sample[]): boolean {
-  const between = wider.some((a, i) =>
+function isBlend({ color, count, flat }: Group, wider: Group[]): boolean {
+  if (flat >= count * BLEND_FLAT) return false;
+  return wider.some((a, i) =>
     wider.slice(i + 1).some((b) => distanceToSegment(color, a.color, b.color) < BLEND_NEAR),
   );
-  // 紺は白と黒の間に近い。間の色というだけで除くと、ロゴの色を落とす
-  return between && (flat < count * BLEND_FLAT || !isPainted(color, samples));
 }
 
 function pixel({ width, data }: Rgba, x: number, y: number): { color: Point; alpha: number } {
@@ -124,7 +115,7 @@ function edgeColor(image: Rgba): string | undefined {
   const solid = pixels.filter(({ alpha }) => alpha === 255);
   const [widest] = groupColors(solid.map(({ color }) => ({ color, flat: true })));
   if (widest === undefined) return undefined;
-  const same = solid.filter(({ color }) => distance(color, widest.color) < EVEN).length;
+  const same = solid.filter(({ color }) => distance(color, widest.color) < EDGE_SAME).length;
   return same >= pixels.length * EDGE_SHARE ? hex(widest.color) : undefined;
 }
 
@@ -153,9 +144,7 @@ export function imageColors(image: Rgba): ImageColors | null {
     const share = group.count / samples.length;
     // 1% を超える色が無い絵（細かい色の集まり）でも、いちばん広い色は伝える
     if (i === 0) return true;
-    return (
-      share >= MIN_SHARE && (share >= BLEND_SHARE || !isBlend(group, groups.slice(0, i), samples))
-    );
+    return share >= MIN_SHARE && (share >= BLEND_SHARE || !isBlend(group, groups.slice(0, i)));
   });
   const edge = edgeColor(image);
   return {

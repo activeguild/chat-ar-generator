@@ -92,18 +92,22 @@ describe('imageColors（image-colors.md）', () => {
     ).toEqual(['#FFFFFF', '#D7263D', '#FCD010', '#E87225']);
   });
 
-  it.each([20, 60, 120])('ぼかした影や、ぼけた縁の色は入れない（幅 %i 画素）', (blur) => {
-    // 中心から 300 画素までが色、そこから blur 画素で白へ変わる丸
-    const disc = ([r, g, b]: Color): Paint => {
-      const fade = (v: number, t: number) => Math.round(v + (255 - v) * t);
-      return (x, y) => {
-        const t = Math.max(0, Math.min(1, (Math.hypot(x - 500, y - 500) - 300) / blur));
-        return [fade(r, t), fade(g, t), fade(b, t), 255];
-      };
-    };
-    const main = (color: Color) => paint(1000, 1000, disc(color))?.main;
-    expect(main(BLACK)).toEqual(['#FFFFFF', '#000000']);
-    expect(main(RED)).toHaveLength(2);
+  it('ぼけた影があっても、小さなロゴの色や、似た 2 色で塗った面を落とさない', () => {
+    // 縁が 60 画素ぼけた黒い丸と、離れた所の紺の面（約 1.7%）
+    const shadow = paint(1000, 1000, (x, y) => {
+      if (x >= 850 && x < 980 && y >= 850 && y < 980) return NAVY;
+      const at = Math.max(0, Math.min(1, (Math.hypot(x - 400, y - 400) - 250) / 60));
+      const v = Math.round(255 * at);
+      return [v, v, v, 255];
+    });
+    expect(shadow?.main.slice(0, 2)).toEqual(['#FFFFFF', '#000000']);
+    expect(shadow?.main.some((color) => color.startsWith('#1') && color.endsWith('3D'))).toBe(true);
+    const twin: Color = [0x1e, 0x30, 0x55, 255];
+    expect(areas([NAVY, 400], [twin, 300], [BLACK, 1000], [WHITE, 8300])?.main).toEqual([
+      '#FFFFFF',
+      '#000000',
+      '#14213D',
+    ]);
   });
 
   it('細い文字や、ざらつきのある画像の紺も、ロゴの色として入れる', () => {
@@ -127,7 +131,8 @@ describe('imageColors（image-colors.md）', () => {
       return [rough(r), rough(g), rough(b), 255];
     })?.main;
     expect(noisy).toHaveLength(3);
-    const navy = [1, 3, 5].map((i) => Number.parseInt((noisy?.[2] as string).slice(i, i + 2), 16));
+    const found = noisy?.[2] ?? '';
+    const navy = [1, 3, 5].map((i) => Number.parseInt(found.slice(i, i + 2), 16));
     [0x14, 0x21, 0x3d].forEach((v, i) => {
       expect(Math.abs((navy[i] as number) - v)).toBeLessThanOrEqual(8);
     });
