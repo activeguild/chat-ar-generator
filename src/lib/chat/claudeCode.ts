@@ -7,9 +7,10 @@ import { cardPurpose } from '../ar360/images';
 import type { ProjectRecord } from '../projects/store';
 import type { Question, Usage } from '../projects/types';
 import { addUsage, EMPTY_USAGE, maxUsage, usageFromApi } from '../projects/usage';
-import { formatAnswer, sampleAnswerNote, typedAnswerTexts } from './a2ui';
+import { typedAnswerTexts } from './a2ui';
 import {
   imageQuestionFor,
+  isFinishing,
   MAX_CALLS_PER_TURN,
   MAX_CONFIG_ERRORS,
   MESSAGES,
@@ -26,6 +27,7 @@ import {
 } from './agent';
 import { assistantText, withHiddenReply } from './assistantText';
 import { editBubble, editMessage, restoreBubble, restoreMessage, unheardEdit } from './edit';
+import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
 import { mustReadFirst, READ_FIRST } from './lpNotice';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
@@ -133,13 +135,12 @@ function promptFor(record: ProjectRecord, input: TurnInput): string {
       if (question === null || question.id !== input.questionId) {
         throw new TurnInputError('この質問にはもう答えられません');
       }
-      const formatted = formatAnswer(question, input);
-      if (!formatted.ok) throw new TurnInputError(formatted.error);
-      const answer = formatted.text;
-      record.timeline.push({ kind: 'user', text: answer });
+      const answer = resolveAnswer(question, input, record.config);
+      if (!answer.ok) throw new TurnInputError(answer.error);
+      record.timeline.push({ kind: 'user', text: answer.shown });
       record.typedTexts.push(...typedAnswerTexts(input));
-      closeQuestion(record, answer);
-      return answerPrompt(question, answer + sampleAnswerNote(question.options, input.choices));
+      closeQuestion(record, answer.shown);
+      return answerPrompt(question, answer.sent);
     }
     case 'upload': {
       const { image, questionId } = input;
@@ -201,6 +202,7 @@ export async function runClaudeCodeTurn(
 ): Promise<ProjectRecord> {
   const record = structuredClone(original);
   const sent = promptFor(record, input);
+  record.finishing = isFinishing(record, input);
   // 編集の知らせの吹き出しも数えるので、promptFor の後で見る
   const missed =
     missedStart(record, input, heardStart(record))?.join('\n\n') ?? lostEdit(record, input);
@@ -212,6 +214,7 @@ export async function runClaudeCodeTurn(
   const timelineFrom = record.timeline.length;
   // 成功で終わる回だけ、書き出していれば最後の発言に印を付ける
   const succeed = () => {
+    if (declined) record.timeline.push({ kind: 'assistant', text: FINISH_CLOSING });
     record.timeline = withHiddenReply(
       record.timeline,
       timelineFrom,
@@ -232,6 +235,10 @@ export async function runClaudeCodeTurn(
     controller.abort();
   }, deps.turnTimeoutMs ?? TURN_TIMEOUT_MS);
   let asked = false;
+  // 残りを任された返答で質問を断り、その後まだ文が無い
+  let declined = false;
+  // 最後の書き出しが誤りで失敗したまま
+  let configFailed = false;
   let configErrors = 0;
   // いまの返答（replyId）の始まりの設定
   let configBefore = record.config;
@@ -242,6 +249,10 @@ export async function runClaudeCodeTurn(
     TOOLS[0]?.description as string,
     QuestionInput.shape,
     async (args) => {
+      if (record.finishing) {
+        declined = true;
+        return error(NO_MORE_QUESTIONS);
+      }
       if (asked) return error(ONE_QUESTION);
       if (mustReadFirst(configBefore, record.config)) return error(READ_FIRST);
       const question = parseQuestion(randomUUID(), args);
@@ -262,6 +273,7 @@ export async function runClaudeCodeTurn(
   };
   const configTool = (name: ConfigTool) => async (args: unknown) => {
     const outcome = await setConfig(record, name, args, deps.publish);
+    configFailed = !outcome.ok;
     return outcome.ok ? ok(outcome.text) : configError(outcome.text);
   };
   // SDK は形の合わない入力をここへ渡さずに英語の誤りで断るので、色で描く背景の写しだけは受け取り、
@@ -355,6 +367,8 @@ export async function runClaudeCodeTurn(
         const { said, hidden: hid, shown } = assistantText(message.message.content);
         if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
         if (said) wrote = true;
+        // 英語だけで隠した文は、画面には出ていない
+        if (shown.length > 0) declined = false;
         if (hid) hidden = true;
         if (message.message.stop_reason === 'refusal') refused = true;
       }
@@ -381,9 +395,10 @@ export async function runClaudeCodeTurn(
   }
   if (asked) return succeed();
   if (failed) return failTurn(record, MESSAGES.failed);
+  // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
+  // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
+  const published = record.publishedVersion > publishedBefore;
+  if (declined ? published && !configFailed : published || wrote) return succeed();
   // 文も質問も書き出しも無いまま終わった
-  if (!wrote && record.publishedVersion === publishedBefore) {
-    return failTurn(record, MESSAGES.failed);
-  }
-  return succeed();
+  return failTurn(record, MESSAGES.failed);
 }
