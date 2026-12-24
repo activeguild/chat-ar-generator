@@ -1,0 +1,39 @@
+@use "../../styles/variables" as *;
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: rem($spacing-md);
+  align-items: center;
+  padding: rem($spacing-lg) 0;
+}
+
+.qr {
+  max-width: 100%;
+  height: auto;
+}
+
+.url {
+  max-width: 100%;
+  color: $color-primary;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
+  font-size: rem($font-size-sm);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-700;
+  font-size: rem($font-size-sm);
+}
+
+.error {
+  margin: 0;
+  color: $color-error-text;
+}

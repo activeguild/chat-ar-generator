@@ -126,3 +126,4 @@
 | [icon-buttons.md](./icon-buttons.md) | アイコンで伝わるボタンを、アイコンにする（画面・編集画面） | 確定 |
 | [top-page-look.md](./top-page-look.md) | トップページを、作り始めやすい見た目にする（ロゴ・つづきから・例） | 確定 |
 | [chat-drop-paste-image.md](./chat-drop-paste-image.md) | チャットに、画像を落とす・貼り付けるだけで送れるようにする | 確定 |
+| [create-screen-look.md](./create-screen-look.md) | 作成画面を、チャットとプレビューに集中できる見た目にする（たまに使うものは横の欄にしまう） | 確定 |

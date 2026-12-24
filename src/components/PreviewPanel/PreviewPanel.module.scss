@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: rem($spacing-md);
   min-height: 0;
-  // 下の欄を開いて窓に収まらないときは、この中で動かす。端の部品のフォーカスの枠が切れないよう、余白の分だけ外へ広げる
+  // 低い窓でプレビュー（320px 以上）が収まらないときは、この中で動かす。端の部品のフォーカスの枠が切れないよう、余白の分だけ外へ広げる
   margin: rem(-$spacing-xs);
   padding: rem($spacing-xs);
   overflow-y: auto;
@@ -18,9 +18,9 @@
   justify-content: center;
   min-height: rem(320px);
   margin: 0;
-  border: 1px dashed $color-gray-200;
-  border-radius: rem($radius-card);
-  color: $color-gray-600;
+  border: 2px dashed $color-tint;
+  border-radius: rem($radius-composer);
+  color: $color-gray-700;
 }
 
 .frameBox {
@@ -35,14 +35,15 @@
   align-items: center;
   justify-content: center;
   position: absolute;
-  top: rem($spacing-sm);
-  right: rem($spacing-sm);
-  width: rem(36px);
-  height: rem(36px);
-  border: 1px solid $color-gray-200;
-  border-radius: 50%;
+  top: rem($spacing-md);
+  right: rem($spacing-md);
+  width: rem($size-touch);
+  height: rem($size-touch);
+  border: none;
+  border-radius: rem($radius-control);
   background: $color-white;
   color: $color-black;
+  box-shadow: $shadow-raised;
   cursor: pointer;
 
   &:disabled {
@@ -55,120 +56,53 @@
   flex: 1;
   min-width: 0;
   min-height: rem(320px);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
+  border: none;
+  border-radius: rem($radius-composer);
   background: $color-black;
 }
 
-.share {
+.bar {
   display: flex;
-  gap: rem($spacing-md);
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
   align-items: center;
-  padding: rem($spacing-md);
-  border: 1px solid $color-gray-200;
-  border-radius: rem($radius-card);
-  background: $color-white;
+  justify-content: space-between;
 }
 
-.qr {
-  flex-shrink: 0;
-}
-
-.shareText {
-  min-width: 0;
-}
-
-.label {
-  margin: 0;
-  font-weight: $font-weight-bold;
-}
-
-.url {
-  color: $color-primary;
-  overflow-wrap: anywhere;
-}
-
-.copy {
+.actions {
   display: flex;
   gap: rem($spacing-sm);
   align-items: center;
-  margin-top: rem($spacing-xs);
-  font-size: rem($font-size-sm);
-}
-
-.note {
-  margin: rem($spacing-xs) 0 0;
-  color: $color-gray-600;
-  font-size: rem($font-size-sm);
-}
-
-.downloadBox {
-  display: flex;
-  flex-wrap: wrap;
-  gap: rem($spacing-xs) rem($spacing-md);
-  align-items: baseline;
-
-  .note {
-    margin: 0;
-  }
-}
-
-.download {
-  display: inline-flex;
-  gap: rem($spacing-xs);
-  align-items: center;
-  padding: rem($spacing-xs) rem($spacing-md);
-  border: 1px solid $color-primary;
-  border-radius: rem($radius-card);
-  background: $color-white;
-  color: $color-primary;
-  font: inherit;
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-
-  &:disabled {
-    border-color: $color-gray-200;
-    color: $color-gray-600;
-    cursor: default;
-  }
-
-  &:hover:not(:disabled) {
-    background: $color-primary;
-    color: $color-white;
-  }
-}
-
-.error {
-  flex-basis: 100%;
-  margin: 0;
-  color: $color-error;
-  font-size: rem($font-size-sm);
+  margin-left: auto;
 }
 
 .switch {
   display: flex;
-  gap: rem($spacing-xs);
   margin: 0;
-  padding: 0;
+  padding: rem($spacing-xs);
   border: 0;
+  border-radius: rem($radius-control);
+  background: $color-tint;
 }
 
 .switchButton {
   display: inline-flex;
   gap: rem($spacing-xs);
   align-items: center;
-  padding: rem($spacing-xs) rem($spacing-md);
-  border: 1px solid $color-gray-200;
+  min-height: rem($size-icon-button);
+  padding: 0 rem($spacing-md);
+  border: none;
   border-radius: rem($radius-card);
-  background: $color-white;
-  color: $color-gray-600;
+  background: none;
+  color: $color-tint-text;
   font: inherit;
+  font-weight: $font-weight-bold;
+  white-space: nowrap;
   cursor: pointer;
 
   &[aria-pressed="true"] {
-    border-color: $color-primary;
-    background: $color-primary;
-    color: $color-white;
+    background: $color-white;
+    color: $color-primary;
   }
 }
 
@@ -179,9 +113,13 @@
   gap: rem($spacing-md);
 }
 
-// 狭い画面で左右に並べると 1 つ 165px ほどになり、見出しが切れて部品が重なるので縦に並べる
+// 狭い画面ではプレビューを 1 つだけ出し、ページと一緒に動かす（中で動かすと、指で送れる所が二重になる）
 @media (max-width: #{$breakpoint-mobile - 1px}) {
-  .frames {
-    flex-direction: column;
+  .panel {
+    overflow-y: visible;
+  }
+
+  .frame {
+    min-height: rem(480px);
   }
 }

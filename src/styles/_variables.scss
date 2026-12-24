@@ -21,6 +21,7 @@ $color-error-text: #c62230;
 $font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
 $font-size-sm: 12px;
 $font-size-base: 14px;
+$font-size-input: 16px;
 $font-size-lg: 18px;
 $font-size-xl: 20px;
 $font-weight-normal: 400;
@@ -54,6 +55,11 @@ $size-mascot: 36px;
 $size-thumbnail-width: 96px;
 $size-thumbnail-height: 64px;
 $size-color-sample: 40px;
+$size-side-panel: 400px;
+
+// shadow
+$shadow-raised: 0 2px 8px rgb(10 30 70 / 22%);
+$shadow-panel: 0 12px 48px rgb(10 30 70 / 28%);
 
 // breakpoint
 $breakpoint-mobile: 768px;

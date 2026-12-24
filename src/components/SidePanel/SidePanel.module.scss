@@ -1,0 +1,64 @@
+@use "../../styles/variables" as *;
+
+// プレビューの枠（SplitLayout）の中に重ねる。枠より広げると、チャットの「送信」に重なって押せなくなる
+.panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  // 編集画面（10）と、落とすときの案内（20）より下
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: min(#{rem($size-side-panel)}, 100%);
+  overflow: hidden;
+  border-radius: rem($radius-composer);
+  background: $color-white;
+  box-shadow: $shadow-panel;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.header {
+  display: flex;
+  flex: none;
+  gap: rem($spacing-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: rem($spacing-md) rem($spacing-md) rem($spacing-xs) rem($spacing-xl);
+}
+
+.title {
+  margin: 0;
+  font-size: rem($font-size-lg);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: rem($spacing-md);
+  min-height: 0;
+  padding: rem($spacing-sm) rem($spacing-xl) rem($spacing-xl);
+  overflow-y: auto;
+
+  // 縦に並べた中身を、欄の高さに合わせて縮めない（縮むと中で切れる）
+  > * {
+    flex-shrink: 0;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+@media (max-width: #{$breakpoint-mobile - 1px}) {
+  .panel {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    border-radius: 0;
+  }
+}
