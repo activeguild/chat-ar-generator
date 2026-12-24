@@ -132,15 +132,22 @@ const HEADING_SECONDS = 0.5;
 
 /**
  * 中心の周りを回る形の頭を、進む向き（反時計回りの円の接線）へ向ける角度（part-orbit-heading.md）。変えない部品は 0。
- * x・y は中心から見たいまの位置、settledFor は登場し終えてからの秒数（途中は負）
+ * x・y は中心から見た、回り始める位置、speed は回る速さ（ラジアン/秒）、shownFor は出てからの秒数。
+ * 止めた表示は speed 0・shownFor 無限大で、登場し終えた姿になる
  */
-export function orbitHeading({ shape, orbit, spin, appear }, { x, y, settledFor }) {
+export function orbitHeading({ shape, orbit, spin, appear }, { x, y, speed, shownFor }) {
   if (!orbit || spin || !HEADED_SHAPES.includes(shape) || (x === 0 && y === 0)) return 0;
-  const heading = Math.atan2(x, -y);
-  // 横を向いたまま寝た姿から起きると、画像に沈む
-  if (appear !== 'stand') return heading;
-  const p = Math.min(1, Math.max(0, settledFor / HEADING_SECONDS));
-  return heading * p * p * (3 - 2 * p);
+  const start = Math.atan2(x, -y);
+  if (speed === 0) return start;
+  if (appear !== 'stand') return start + speed * shownFor;
+  // 横を向いたまま寝た姿から起きると画像に沈むので、起き終えてから向き直る。近いほうの回り方は、起き終えたときの
+  // 向きで 1 回だけ決める（毎フレーム決めると、向き直る途中で反対側へ跳ねる）
+  const risen = appearSeconds(appear);
+  const landed = start + speed * risen;
+  const nearest = landed - TURN * Math.round(landed / TURN);
+  const since = Math.max(0, shownFor - risen);
+  const p = Math.min(1, since / HEADING_SECONDS);
+  return (nearest + speed * since) * p * p * (3 - 2 * p);
 }
 
 /** これより低い板は画像の面にあるとみなす。ほかの部品はどれもその上にある（画像の幅に対する割合） */

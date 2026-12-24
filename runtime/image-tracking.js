@@ -549,10 +549,11 @@ export function startImageTracking(THREE, config) {
         else mesh.rotation.y += dt * 0.9;
       };
     } else if (spec.orbit && !reduceMotion) {
+      // 止めた表示では、ギズモで動かしている間も、いまの位置に合わせる
+      const speed = still ? 0 : (Math.PI * 2) / ORBIT_SECONDS[spec.orbit];
       part.update = (_, now) => {
-        const { x, y } = place.holder.position;
-        const settledFor = now - part.appearAt - appearSeconds(spec.appear);
-        mesh.rotation.y = orbitHeading(spec, { x, y, settledFor });
+        const { x, y } = still ? place.holder.position : spec;
+        mesh.rotation.y = orbitHeading(spec, { x, y, speed, shownFor: now - part.appearAt });
       };
     }
   }

@@ -480,7 +480,9 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain(
       'タイヤを画像の面に着けていつも立ち（tilt でも変わらない）、横の面が画像の下の辺の側を、前が右を向く',
     );
-    expect(imageTracking).toContain('orbit で回すと、前を進む向き（反時計回り）に向けて画像の周りを走る');
+    expect(imageTracking).toContain(
+      'orbit で回すと、前を進む向き（反時計回り）に向けて画像の周りを走る',
+    );
     expect(imageTracking).toContain('正面から見る画像では屋根しか見えないので勧めない');
   });
 
