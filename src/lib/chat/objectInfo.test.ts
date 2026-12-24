@@ -238,6 +238,12 @@ describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
     expect(keepObjectInfo(old, [make('q', { info: next }), lot]).notice).toBe('');
   });
 
+  it('同じくじが 2 つあり、色を変えて両方のくじをやめたなら知らせない', () => {
+    const twins = [make('木', { info: LOT }), make('木', { info: { ...LOT } })];
+    const stopped = make('木', { color: '#00FF00', info: { ...GOOD, others: null } });
+    expect(keepObjectInfo(twins, [stopped, { ...stopped }]).notice).toBe('');
+  });
+
   it('自分の説明に null を付けて書いた物を、ほかで外れた同じ文の説明と取り違えない', () => {
     const twins = [make('月', { info: MOON }), make('木', { info: { ...MOON } })];
     const after = [make('月', { info: { ...MOON, others: null } }), make('太陽')];
