@@ -51,7 +51,7 @@ export const ORBITS = ['slow', 'normal', 'fast'] as const;
 export const PART_MOTIONS = ['still', 'float', 'bounce', 'sway', 'pulse'] as const;
 /** Claude に渡す parts[].motion の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const PART_MOTION_DESCRIPTION =
-  '出た後も続く動き（shape・image・text・link だけ。新しい部品での省略は動かない）。float（ふわふわ浮く。商品・雲・風船）/ bounce（弾む。元気なキャラクター・お祝い）/ sway（左右に揺れる。看板・ベル・旗）/ pulse（脈打つ。押してほしいボタン・ハート）/ still（動かない）。前に付けた動きは省くと残る。やめるときは still を書く。見てほしい 1〜3 個だけに付ける。動く幅・速さは選べない';
+  '出た後も続く動き（shape・image・text・link だけ。新しい部品での省略は動かない）。float（ふわふわ浮く。商品・雲・風船）/ bounce（弾む。元気なキャラクター・お祝い）/ sway（左右に揺れる。看板・ベル・旗）/ pulse（脈打つ。押してほしいボタン・ハート）/ still（動かない）。前に付けた動きは省くと残る。やめるときは still を書く。見てほしい 1〜3 個だけに付ける。画像に寝かせて（tilt 0）同じ高さに重ねる部品は、parts の後に書いたものが上に見えるので、写真の後に文字を書く。動く幅・速さは選べない';
 export const TAP_TYPES = ['confetti', 'sparkle'] as const;
 
 const Url = z

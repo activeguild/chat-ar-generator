@@ -158,6 +158,15 @@ describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () 
     expect(moving?.at).toBeNull();
   });
 
+  it('画像の面の板も、動く板と重なりがつながらなければ塗り重ねない', () => {
+    const [text, image, far] = layers([
+      { ...flat, y: -0.2 },
+      { ...flat, type: 'image' },
+      { ...flat, type: 'link', x: 0.9, size: 0.2, motion: 'pulse' },
+    ]);
+    expect([text, image, far]).toEqual([null, null, null]);
+  });
+
   it('画像の面の板が最大の 20 個でも、ランタン（-2）の後、形の光（-1）の前に収まる', () => {
     const orders = layers(Array.from({ length: 20 }, () => ({ ...flat, motion: 'float' })));
     expect(Math.min(...orders.map((order) => Number(order?.color)))).toBeGreaterThan(-2);

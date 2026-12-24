@@ -293,6 +293,7 @@ export function startImageTracking(THREE, config) {
 
   const inAnchor = new THREE.Matrix4();
   const sortPoint = new THREE.Vector3();
+  const sight = new THREE.Vector3();
   /** 描く順を、anchor の中の点 (x, y, z) の遠近で決めさせる（透ける物は boundingSphere の中心の遠い順に描かれる） */
   function sortAt(mesh, x, y, z) {
     const { center, radius } = mesh.geometry.boundingSphere;
@@ -303,9 +304,9 @@ export function startImageTracking(THREE, config) {
     mesh.boundingSphere.set(sortPoint, radius + sortPoint.distanceTo(center));
   }
 
-  /** 板の高さは読み込むまで分からないので、決まるたびに、重なりと塗る順を決め直す */
+  /** 板の高さは読み込むまで分からないので、決まるたびに、重なりと塗る順を決め直す。
+   * 編集画面の止めた表示や、動きを減らす設定の端末でも、重なりの上下は動くときと同じにする */
   function layAgain() {
-    if (still || reduceMotion) return;
     const placed = parts.map(({ spec, place }) => ({ ...spec, height: place.height }));
     parts.forEach(({ place }, i) => {
       place.layer = layerOrder(placed, placed[i]);
@@ -315,7 +316,15 @@ export function startImageTracking(THREE, config) {
 
   /** 塗り重ねる板の描く順を決める。laid でなければ、ほかの部品と同じに描く */
   function layBoards({ holder, layer, seals }, laid) {
-    if (laid && layer.at) holder.updateWorldMatrix(true, true);
+    let toCamera = 1;
+    if (laid && layer.at) {
+      holder.updateWorldMatrix(true, true);
+      // 遠近はカメラの向く方向で比べられるので、低い所から見上げるように向けると、画像から離れるほど奥になる
+      camera
+        .getWorldDirection(sight)
+        .transformDirection(inAnchor.copy(anchor.matrixWorld).invert());
+      toCamera = sight.z > 0 ? -1 : 1;
+    }
     for (const { mesh, twin } of seals) {
       mesh.material.depthWrite = !laid;
       mesh.renderOrder = 0;
@@ -324,8 +333,8 @@ export function startImageTracking(THREE, config) {
       if (!laid) continue;
       const { at, color, depth } = layer;
       if (at) {
-        sortAt(mesh, at.x, at.y, at.z + color);
-        sortAt(twin, at.x, at.y, at.z + depth);
+        sortAt(mesh, at.x, at.y, at.z + color * toCamera);
+        sortAt(twin, at.x, at.y, at.z + depth * toCamera);
         twin.renderOrder = 0;
       } else {
         mesh.renderOrder = color;
@@ -415,6 +424,8 @@ export function startImageTracking(THREE, config) {
   function track(part, material) {
     material.transparent = true;
     material.userData.baseOpacity = material.opacity;
+    // 先に描かれたとき、透明な所の奥行きが、後ろに見える部品へ穴を開けないようにする
+    material.alphaTest = 0.01;
     part.materials.push(material);
     return material;
   }

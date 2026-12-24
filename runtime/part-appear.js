@@ -146,45 +146,44 @@ function touches(a, b) {
     near(a.y - b.y, a.size * (a.height ?? 1), b.size * (b.height ?? 1))
   );
 }
-/** 浮かせた板 spec と同じ高さで、重なりがつながる板（並びの順） */
-function pileOf(flat, spec) {
+/** level の高さにある板のうち、spec から重なりがつながる板（並びの順） */
+function pileOf(level, spec) {
   const pile = new Set([spec]);
   // 足した板も続けて回る
-  for (const board of pile)
-    for (const other of flat)
-      if (other.z === spec.z && !other.orbit && touches(board, other)) pile.add(other);
-  return flat.filter((board) => pile.has(board));
+  for (const board of pile) for (const other of level) if (touches(board, other)) pile.add(other);
+  return level.filter((board) => pile.has(board));
 }
 
 /**
  * 画像に寝かせた板を、下から順に塗り重ねるときの描く順。塗り重ねなくてよければ null。
- * 同じ高さの板は奥行きが等しいので、中心の遠い順に描くと、動くたびに重なりの上下が入れ替わる。そこで、同じ高さに
- * 動く板とほかの板があるときは、並びの順に塗り（color）、奥行きはすべて塗った後で書く（depth）。
+ * 同じ高さの板は奥行きが等しいので、中心の遠い順に描くと、動くたびに重なりの上下が入れ替わる。そこで、重なる板の
+ * 中に、動く板と、それと同じ高さの板があるときは、並びの順に塗り（color）、奥行きはすべて塗った後で書く（depth）。
  * - 画像の面の板: 何よりも奥なので、renderOrder でほかの部品より先に、低いものから塗る（at は null）
  * - 浮かせた板: 下や奥にも部品があるので、ほかの部品とは遠い順のままにし、同じ高さで重なる板を 1 つのかたまりとして、
- *   いちばん大きい板の中心（at）で比べる。重ならない板と、中心の周りを回る板は入れない。color と depth は、その中心から手前へのずれ
+ *   いちばん大きい板の中心（at）で比べる。color と depth は、その中心から手前へのずれ
+ * 重ならない板と、中心の周りを回る板は入れない
  */
 export function layerOrder(parts, spec) {
-  if (!lies(spec)) return null;
-  const flat = parts.filter(lies);
-  if (spec.z <= GROUND) {
-    const ground = flat.filter((a) => a.z <= GROUND).sort((a, b) => a.z - b.z);
-    const shaken = (a) => moves(a) && ground.some((b) => b !== a && b.z === a.z);
-    if (!ground.some(shaken)) return null;
-    const last = ground.findLastIndex((other) => other.z === spec.z);
+  if (!lies(spec) || spec.orbit) return null;
+  const grounded = spec.z <= GROUND;
+  const level = parts.filter(
+    (other) => lies(other) && !other.orbit && (grounded ? other.z <= GROUND : other.z === spec.z),
+  );
+  const pile = pileOf(level, spec).sort((a, b) => a.z - b.z);
+  const shaken = (a) => moves(a) && pile.some((b) => b !== a && b.z === a.z);
+  if (!pile.some(shaken)) return null;
+  if (grounded) {
+    const last = pile.findLastIndex((other) => other.z === spec.z);
     return {
       at: null,
-      color: LAYER_START + ground.indexOf(spec) * LAYER_STEP,
+      color: LAYER_START + pile.indexOf(spec) * LAYER_STEP,
       depth: LAYER_START + (last + 0.5) * LAYER_STEP,
     };
   }
-  if (spec.orbit) return null;
-  const group = pileOf(flat, spec);
-  if (group.length === 1 || !group.some(moves)) return null;
-  const { x, y, z } = group.reduce((a, b) => (b.size > a.size ? b : a));
+  const { x, y, z } = pile.reduce((a, b) => (b.size > a.size ? b : a));
   return {
     at: { x, y, z },
-    color: group.indexOf(spec) * LAYER_LIFT,
-    depth: group.length * LAYER_LIFT,
+    color: pile.indexOf(spec) * LAYER_LIFT,
+    depth: pile.length * LAYER_LIFT,
   };
 }
