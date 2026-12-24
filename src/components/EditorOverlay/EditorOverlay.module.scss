@@ -32,7 +32,14 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: rem($spacing-sm);
+}
+
+.openProblem {
+  // 枠線の分だけほかのボタンより高い。出る・消えるたびに、下の入力欄が動かないようにする
+  margin-block: rem(-1px);
 }
 
 .confirm {
@@ -102,6 +109,13 @@
   background: $color-white;
   color: $color-error;
   font-size: rem($font-size-sm);
+
+  // マウスで「直す所を開く」を押したときも、移った先が分かるようにする
+  &:focus {
+    outline: rem(2px) solid $color-black;
+    // 右の列の端に接するので、外側に描くと切れて見えなくなる
+    outline-offset: rem(-2px);
+  }
 }
 
 .errorsTitle {
@@ -112,6 +126,25 @@
 .errorList {
   margin: rem($spacing-xs) 0 0;
   padding-left: rem($spacing-lg);
+}
+
+.errorPlace {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: $font-weight-bold;
+  text-align: left;
+  text-decoration: underline;
+  // 空白の無い長い名前でも、細い列からはみ出させない
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: none;
+  }
 }
 
 .narrow {
