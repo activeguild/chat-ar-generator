@@ -40,7 +40,8 @@ describe('addFileVersions（docs/specs/ar-page-file-versions.md）', () => {
     const map = importMap(html);
     expect(Object.keys(map)).toEqual(['./b.js', './late.js']);
     expect(html).toContain(`href="${map['./b.js']}"`);
-    expect(map['./late.js']).toMatch(/^\.\/late\.js\?v=[0-9a-f]{10}$/);
+    // printf '1;' | sha256sum の先頭 10 文字（決定 2）
+    expect(map['./late.js']).toBe('./late.js?v=0889a34434');
   });
 
   it('版は中身だけで決まり、変えたファイルの版だけが変わる（R3）', async () => {
@@ -55,6 +56,11 @@ describe('addFileVersions（docs/specs/ar-page-file-versions.md）', () => {
     const after = await versions();
     expect(after[0]).not.toBe(before[0]);
     expect(after[1]).toBe(before[1]);
+    const late = async () => importMap(await page())['./late.js'];
+    const old = await late();
+    await writeFile(join(root, 'late.js'), '3;');
+    expect(await versions()).toEqual(after);
+    expect(await late()).not.toBe(old);
   });
 
   it('フォルダに無いファイルを指していたら失敗にする', async () => {
@@ -74,9 +80,18 @@ describe('書き出したページの版', () => {
     await writeFile(asset, '');
   });
 
-  const check = async (outputDir: string, engine: string[]) => {
+  const check = async (
+    outputDir: string,
+    engine: string[],
+    publish: (title: string) => Promise<void>,
+  ) => {
+    await publish('はじめの題');
+    const before = importMap(await readFile(join(outputDir, 'index.html'), 'utf8'));
+    await publish('直した題');
     const html = await readFile(join(outputDir, 'index.html'), 'utf8');
     const map = importMap(html);
+    // 縮小・変換した three.js と qrcode.js も、書き出すたびに同じ中身になる（R3）
+    expect(map).toEqual(before);
     const scripts = (await readdir(outputDir)).filter(
       (file) => file.endsWith('.js') && !engine.includes(file),
     );
@@ -86,6 +101,8 @@ describe('書き出したページの版', () => {
       (m) => m[1] as string,
     );
     expect(links.length).toBeGreaterThan(5);
+    expect(html.indexOf('importmap')).toBeGreaterThan(0);
+    expect(html.indexOf('importmap')).toBeLessThan(html.indexOf('<link'));
     for (const link of links) expect(link).toMatch(/\?v=[0-9a-f]{10}$/);
     for (const link of links.filter((l) => l.includes('.js'))) {
       expect(Object.values(map)).toContain(link);
@@ -94,29 +111,31 @@ describe('書き出したページの版', () => {
 
   it('360 度', async () => {
     const outputDir = join(root, 'out');
-    await publishAr360({
-      config: editConfig,
-      outputDir,
-      runtimeDir,
-      threeDir,
-      scenesDir: 'assets/scenes',
-      assetPath: () => asset,
-    });
-    await check(outputDir, []);
+    await check(outputDir, [], (title) =>
+      publishAr360({
+        config: { ...editConfig, title },
+        outputDir,
+        runtimeDir,
+        threeDir,
+        scenesDir: 'assets/scenes',
+        assetPath: () => asset,
+      }),
+    );
   });
 
   it('画像トラッキング（エンジンには付けない）', async () => {
     const outputDir = join(root, 'out');
-    await publishImageTracking({
-      config: itConfig,
-      target: { width: 1200, height: 1600 },
-      outputDir,
-      runtimeDir,
-      threeDir,
-      engineDir: join(process.cwd(), 'vendor', '8thwall'),
-      assetPath: () => asset,
-    });
-    await check(outputDir, ['xr.js', 'xr-tracking.js']);
+    await check(outputDir, ['xr.js', 'xr-tracking.js'], (title) =>
+      publishImageTracking({
+        config: { ...itConfig, title },
+        target: { width: 1200, height: 1600 },
+        outputDir,
+        runtimeDir,
+        threeDir,
+        engineDir: join(process.cwd(), 'vendor', '8thwall'),
+        assetPath: () => asset,
+      }),
+    );
     // 対応表の効かない target.json は、毎回確かめて読む（R4）
     const runtime = await readFile(join(outputDir, 'image-tracking.js'), 'utf8');
     expect(runtime).toContain("fetch('./target.json', { cache: 'no-cache' })");

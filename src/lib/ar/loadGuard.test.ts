@@ -206,6 +206,10 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
   });
 
   it.each([
+    [
+      editConfig,
+      "The requested module './ar360.js?v=0123456789' does not provide an export named 'startAr360'",
+    ],
     [editConfig, "The requested module './ar360.js' does not provide an export named 'startAr360'"],
     [itConfig, "Importing binding name 'startImageTracking' is not found."],
     [editConfig, "SyntaxError: Importing binding name 'createShape' is not found.", ''],
@@ -325,5 +329,21 @@ describe('AR ページを読み込めない・時間がかかるときの案内�
       renderImageTrackingPage(itConfig, { ...parts, orbit: null, still: true, revision: 0 }),
     ];
     for (const html of pages) expect(html).not.toContain('load-trouble');
+  });
+
+  it('版の付いた URL のファイル（ar-page-file-versions.md）の失敗でも出す', async () => {
+    open();
+    programError(`${OURS}?v=0123456789`);
+    await settle();
+    expect(shown()).toEqual([FAILED]);
+  });
+
+  it('版の付いた URL の CSS が届かなくても出す', async () => {
+    open(editConfig, false);
+    const [link] = links();
+    (link as HTMLLinkElement).href += '?v=0123456789';
+    link?.dispatchEvent(new Event('error'));
+    await settle();
+    expect(shown()).toEqual([FAILED]);
   });
 });
