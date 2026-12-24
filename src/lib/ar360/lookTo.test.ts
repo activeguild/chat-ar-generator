@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { facingOf, lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
+import { lookTo, openArea, wayTo } from '../../../runtime/ar360.js';
 
 const DEG = Math.PI / 180;
 /** 方角（度）・距離・高さに置いた物の場所 */
@@ -76,50 +76,6 @@ describe('openArea（上の端の部品）', () => {
   });
 });
 
-describe('facingOf（スマホを寝かせても傾けても変わらない、向いている方角と見上げる角度。info-tour.md の R5）', () => {
-  /** 方角 yaw を向き、pitch だけ見上げ、画面を右へ roll だけ傾けたカメラの、視線と上の向き */
-  const pose = (yaw: number, pitch: number, roll = 0) => {
-    const [sinYaw, cosYaw] = [Math.sin(yaw * DEG), Math.cos(yaw * DEG)];
-    const [sin, cos] = [Math.sin(pitch * DEG), Math.cos(pitch * DEG)];
-    const [sinRoll, cosRoll] = [Math.sin(roll * DEG), Math.cos(roll * DEG)];
-    return [
-      { x: cos * sinYaw, y: sin, z: -cos * cosYaw },
-      {
-        x: -sin * sinYaw * cosRoll + cosYaw * sinRoll,
-        y: cos * cosRoll,
-        z: sin * cosYaw * cosRoll + sinYaw * sinRoll,
-      },
-    ] as const;
-  };
-  it.each([0, 45, -45, -60, -85, -90, -95, -105, 85, 95])(
-    '見上げる角度が %i 度でも、右 100 度',
-    (pitch) => {
-      expect(facingOf(...pose(100, pitch)).yaw / DEG).toBeCloseTo(100);
-    },
-  );
-
-  it.each([
-    [-60, 25],
-    [-60, -30],
-    [-45, 90],
-    [-69, 30],
-    [-71, 30],
-    [-75, -30],
-    [-85, 20],
-    [-95, 30],
-    [80, 30],
-    [30, 40],
-  ])('%i 度を見て、画面を %i 度傾けても、右 100 度', (pitch, roll) => {
-    expect(facingOf(...pose(100, pitch, roll)).yaw / DEG).toBeCloseTo(100);
-  });
-
-  it('見上げる角度を返す。計算の誤差で真下をわずかに越えても、数になる', () => {
-    expect(facingOf(...pose(0, 34)).pitch / DEG).toBeCloseTo(34);
-    const down = { x: 0, y: -1.0000000000000002, z: 0 };
-    expect(facingOf(down, { x: 0, y: 0, z: -1 }).pitch / DEG).toBeCloseTo(-90);
-  });
-});
-
 describe('wayTo（説明の出ている物がどちらにあるか。info-tour.md の R5）', () => {
   const area = { width: 0.5, above: 1, below: 0.2, raise: 20 * DEG };
   it.each([
@@ -127,7 +83,7 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     ['右上の端', { x: 0.9, y: 1.9, z: -2 }],
     ['下の端', { x: 0, y: -0.39, z: -2 }],
   ])('見える所（%s）にあれば、何も出さない', (_name, view) => {
-    expect(wayTo(view, area, { turn: 0, rise: 0 })).toBe('');
+    expect(wayTo(view, area, { turn: 0, rise: 0, pitch: 0 })).toBe('');
   });
 
   // 画面の左右の端は 26.6 度
@@ -146,6 +102,20 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
   ])('見える所に無ければ、方角の差 %i 度・見上げる角度の差 %i 度から「%s」', (turn, rise, text) => {
     // 60 度下を向いていると、正面の上のほうの物も、カメラから見ると後ろ（z が正）にある
     const view = { x: 0, y: 3, z: 0.5 };
-    expect(wayTo(view, area, { turn: turn * DEG, rise: rise * DEG })).toBe(text);
+    expect(wayTo(view, area, { turn: turn * DEG, rise: rise * DEG, pitch: -60 * DEG })).toBe(text);
   });
+
+  // 真下・真上の近くでは、手のわずかな揺れで方角が大きく変わる。先に起こしてもらい、起きたら左右・後ろを案内する
+  it.each([
+    [-61, 0, 94, '上のほうにあります'],
+    [-85, 100, 85, '上のほうにあります'],
+    [-90, 180, 90, '上のほうにあります'],
+    [61, -100, -61, '下のほうにあります'],
+  ])(
+    '%i 度を見ているときは、方角の差が %i 度でも、上か下だけを案内する',
+    (pitch, turn, rise, text) => {
+      const difference = { turn: turn * DEG, rise: rise * DEG, pitch: pitch * DEG };
+      expect(wayTo({ x: 3, y: 0, z: 2 }, area, difference)).toBe(text);
+    },
+  );
 });

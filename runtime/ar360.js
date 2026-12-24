@@ -344,39 +344,22 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
-// 真下・真上から 20 度以内とみなす、視線の上下の分と、2 度以内とみなす、視線の水平の分
-const NEARLY_VERTICAL = Math.cos(20 * DEG);
-const NO_AHEAD = Math.sin(2 * DEG);
-/**
- * 向いている方角と、見上げる角度（rad）。視線（forward）と上の向き（up）は長さ 1。方角は視線の水平の分で決める
- * （上の向きは、画面を横に傾けた分だけずれる）。手元へ寝かせたスマホで真下を越えると、視線は後ろを指すので反対にする。
- * 真下・真上ちょうどでは視線から決まらないので、画面の上の辺が指す方角を使う
- */
-export function facingOf(forward, up) {
-  const { x, y, z } = forward;
-  const side = -Math.sign(y);
-  const over = Math.abs(y) > NEARLY_VERTICAL && up.y < 0;
-  let ahead = over ? { x: -x, z: -z } : { x, z };
-  if (Math.hypot(x, z) < NO_AHEAD) ahead = { x: side * up.x, z: side * up.z };
-  return {
-    yaw: Math.atan2(ahead.x, -ahead.z),
-    // 計算の誤差で 1 をわずかに越えることがある
-    pitch: Math.asin(Math.max(-1, Math.min(1, y))),
-  };
-}
-
 const BEHIND = 135 * DEG;
+// これより下・上を見ているときは、手のわずかな揺れで方角が大きく変わるので、左右・後ろを案内しない
+const STEEP = 60 * DEG;
 /**
  * 物がどちらにあるかの文。見える所（openArea）にあれば空。view はカメラから見た場所（右が x、上が y、前が -z）。
  * turn と rise は、見ている向きから物までの方角（右が正）と見上げる角度の差（rad）。スマホを大きく傾けていると、
- * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める
+ * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める。pitch は見ている向きの見上げる角度（rad）
  */
-export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise }) {
+export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise, pitch }) {
   const front = -z;
   const inside = Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
   if (front > 0 && inside) return '';
-  if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
-  if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
+  if (Math.abs(pitch) <= STEEP) {
+    if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
+    if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
+  }
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
   return `${rise > raise ? '上' : '下'}のほうにあります`;
 }
@@ -887,7 +870,6 @@ export function startAr360(THREE, config) {
   let tour = null; // 回っている・追っている途中の { o, from, yaw, t }
   let greeting = null; // 見える所に入ったら弾ませる物
   const tourAt = new THREE.Vector3();
-  const tourUp = new THREE.Vector3();
   const hudTop = document.querySelector('.hud-top');
   function areaAbove(cardTop) {
     const top = Math.max(0, hudTop?.getBoundingClientRect().bottom ?? 0) / window.innerHeight;
@@ -900,10 +882,11 @@ export function startAr360(THREE, config) {
     return tourAt;
   }
   function wayToItem(o, cardTop) {
-    const forward = tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    const facing = facingOf(forward, tourUp.set(0, 1, 0).applyQuaternion(camera.quaternion));
-    const to = lookTo(placeOf(o).sub(camera.position), facing.yaw);
-    const difference = { turn: to.yaw - facing.yaw, rise: to.pitch - facing.pitch };
+    const facing = cameraYaw();
+    // 計算の誤差で 1 をわずかに越えることがある
+    const facingUp = Math.asin(Math.max(-1, Math.min(1, fwd.y)));
+    const to = lookTo(placeOf(o).sub(camera.position), facing);
+    const difference = { turn: to.yaw - facing, rise: to.pitch - facingUp, pitch: facingUp };
     const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);
     const way = wayTo(view, areaAbove(cardTop), difference);
     if (way === '' && greeting === o) {
