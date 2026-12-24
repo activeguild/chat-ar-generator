@@ -307,7 +307,7 @@ export function startImageTracking(THREE, config) {
   /** 板の高さは読み込むまで分からないので、決まるたびに、重なりと塗る順を決め直す。
    * 編集画面の止めた表示や、動きを減らす設定の端末でも、重なりの上下は動くときと同じにする */
   function layAgain() {
-    const placed = parts.map(({ spec, place }) => ({ ...spec, height: place.height }));
+    const placed = parts.map(({ spec, place }) => ({ ...spec, span: place.span ?? place.height }));
     parts.forEach(({ place }, i) => {
       place.layer = layerOrder(placed, placed[i]);
       if (place.layer && place.seals.length === 0) place.seals = place.meshes.map(seal);
@@ -371,6 +371,8 @@ export function startImageTracking(THREE, config) {
       solid: null,
       /** 中身の高さ（幅 1 の単位）。画像などは読み込むまで決まらない */
       height: undefined,
+      /** 重なりを見るときの縦の広がり。中身の高さと違うときだけ入れる */
+      span: undefined,
       meshes: [],
       /** 寝かせて重ねた板を塗る順（part-appear.js の layerOrder）と、その奥行きだけを書く板 */
       layer: null,
@@ -859,6 +861,8 @@ void main() {
           b.mesh.position.y = aspect / 2 + b.aspect / 2 + 0.05;
           figure.add(b.mesh);
         }
+        // 吹き出しは頭の上に出る。中心から上下に同じだけ広がるとみなす
+        place.span = aspect + 2 * Math.max(0, ...bubbles.map((b) => b.aspect + 0.05));
         place.put(figure, aspect);
         part.figure = mesh;
       },

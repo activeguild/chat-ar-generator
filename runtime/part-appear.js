@@ -135,16 +135,20 @@ const LAYER_LIFT = 1e-5;
 const lies = ({ type, tilt, fitImage }) =>
   type !== 'shape' && type !== 'narration' && !fitImage && tilt === 0;
 const moves = ({ motion }) => MOTION_SECONDS[motion] !== undefined;
-/** 重なりを見るときに足す、出た後の動きでずれる幅（大きさに対する割合） */
+/** 重なりを見るときに足す、出た後の動きでずれる幅（板の長いほうの辺に対する割合） */
 const REACH = 0.15;
-/** 動きの幅まで含めて重なり得るか。height は板の高さ（幅 1 の単位）。読み込むまでは正方形とみなす */
+/** 動きの幅まで含めて重なり得るか。span は板の縦の広がり（幅 1 の単位）。読み込むまでは正方形とみなす */
 function touches(a, b) {
-  const near = (gap, spanA, spanB) =>
-    Math.abs(gap) < (spanA + spanB) / 2 + REACH * (a.size + b.size);
-  return (
-    near(a.x - b.x, a.size, b.size) &&
-    near(a.y - b.y, a.size * (a.height ?? 1), b.size * (b.height ?? 1))
-  );
+  const wide = a.size + b.size;
+  const tall = a.size * (a.span ?? 1) + b.size * (b.span ?? 1);
+  const reach =
+    REACH * (Math.max(a.size, a.size * (a.span ?? 1)) + Math.max(b.size, b.size * (b.span ?? 1)));
+  if (a.orbit || b.orbit) {
+    // 中心の周りを回る板は、通り道の輪との近さで見る
+    const gap = Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y);
+    return Math.abs(gap) < Math.hypot(wide, tall) / 2 + reach;
+  }
+  return Math.abs(a.x - b.x) < wide / 2 + reach && Math.abs(a.y - b.y) < tall / 2 + reach;
 }
 /** level の高さにある板のうち、spec から重なりがつながる板（並びの順） */
 function pileOf(level, spec) {
@@ -161,14 +165,15 @@ function pileOf(level, spec) {
  * - 画像の面の板: 何よりも奥なので、renderOrder でほかの部品より先に、低いものから塗る（at は null）
  * - 浮かせた板: 下や奥にも部品があるので、ほかの部品とは遠い順のままにし、同じ高さで重なる板を 1 つのかたまりとして、
  *   いちばん大きい板の中心（at）で比べる。color と depth は、その中心から手前へのずれ
- * 重ならない板と、中心の周りを回る板は入れない
+ * 重ならない板は入れない。浮かせた板では、中心の周りを回って遠近が変わる板も入れない
  */
 export function layerOrder(parts, spec) {
-  if (!lies(spec) || spec.orbit) return null;
   const grounded = spec.z <= GROUND;
-  const level = parts.filter(
-    (other) => lies(other) && !other.orbit && (grounded ? other.z <= GROUND : other.z === spec.z),
-  );
+  const level = parts.filter((other) => {
+    if (!lies(other)) return false;
+    return grounded ? other.z <= GROUND : other.z === spec.z && !other.orbit;
+  });
+  if (!level.includes(spec)) return null;
   const pile = pileOf(level, spec).sort((a, b) => a.z - b.z);
   const shaken = (a) => moves(a) && pile.some((b) => b !== a && b.z === a.z);
   if (!pile.some(shaken)) return null;

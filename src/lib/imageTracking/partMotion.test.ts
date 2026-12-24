@@ -167,6 +167,26 @@ describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () 
     expect([text, image, far]).toEqual([null, null, null]);
   });
 
+  it('縦に長い板が揺れて、上の端が横の板に届くときも塗り重ねる', () => {
+    const banner = { ...flat, type: 'image', size: 0.4, span: 4, motion: 'sway' };
+    expect(layers([banner, { ...flat, size: 0.1, span: 0.3, x: 0.33, y: 0.76 }])).toEqual([
+      expect.anything(),
+      expect.anything(),
+    ]);
+  });
+
+  it('画像の面で中心の周りを回る板は、通り道に重なる板と塗り重ねる', () => {
+    const [photo, moving, turning, far] = layers([
+      { ...flat, size: 0.4 },
+      { ...flat, size: 0.3, motion: 'pulse' },
+      { ...flat, x: 0.4, size: 0.2, orbit: 'slow' },
+      { ...flat, x: 1, y: 1, size: 0.1 },
+    ]);
+    expect(moving?.color).toBeLessThan(Number(turning?.color));
+    expect(photo?.color).toBeLessThan(Number(moving?.color));
+    expect(far).toBeNull();
+  });
+
   it('画像の面の板が最大の 20 個でも、ランタン（-2）の後、形の光（-1）の前に収まる', () => {
     const orders = layers(Array.from({ length: 20 }, () => ({ ...flat, motion: 'float' })));
     expect(Math.min(...orders.map((order) => Number(order?.color)))).toBeGreaterThan(-2);
@@ -204,10 +224,10 @@ describe('寝かせて重ねた板を塗る順（part-motion.md の R10）', () 
 
   it('縦の重なりは、板の高さで見る', () => {
     const raised = { ...flat, z: 0.3, size: 0.4 };
-    const pair = (height: number) =>
+    const pair = (span: number) =>
       layers([
-        { ...raised, height, motion: 'float' },
-        { ...raised, height, y: 0.4 },
+        { ...raised, span, motion: 'float' },
+        { ...raised, span, y: 0.4 },
       ]);
     expect(pair(1.5)).toEqual([expect.anything(), expect.anything()]);
     expect(pair(0.5)).toEqual([null, null]);
