@@ -11,7 +11,7 @@
 ## 学び
 
 - import map のキーに `./ambient.js` のような相対の URL を書くと、どのファイルからの `import`（`import()` も）でも、版の付いた URL に向けられる。ランタイムを変換せずに済み、import map を知らないブラウザ（iOS 16.3 以前）は、版の無い URL のまま動く
-- `modulepreload` の URL は import map で変わらないので、同じ版を自分で付ける。付けないと 2 回読まれる
+- `modulepreload` の URL は import map で変わらないので、同じ版を自分で付ける。付けないと 2 回読まれる（Chrome 66〜88 は先読みだけを知っているので、付けると 2 回読む。残っている端末が少ないので許した）
 - import map は、最初の `modulepreload` より前に置く。`fetch` や `<script src>` には効かない
 
 ## 昇格先
