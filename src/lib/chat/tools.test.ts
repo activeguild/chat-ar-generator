@@ -622,6 +622,25 @@ describe('TOOLS', () => {
     expect(line).toContain('ユーザーが話したものだけを書き、名前やハッシュタグを作らない');
   });
 
+  it('写真の枠（ui.photoFrame）の 6 種類と、足せない枠を伝える（photo-frame.md の R8）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の枠（ui.photoFrame'));
+    expect(line).toContain('撮影ボタンを出すときは');
+    for (const name of [
+      'none（なし）',
+      'white（白いふち）',
+      'instant（インスタント写真風。下のふちが広い）',
+      'color（LP の開始ボタンの色のふち）',
+      'confetti（白いふちに紙吹雪）',
+      'gold（生成りのふちに金の二重線）',
+    ]) {
+      expect(line).toContain(name);
+    }
+    expect(line).toContain(
+      'ロゴ・画像・自分で用意した絵の枠と、枠の色や太さを変えることはできない',
+    );
+    expect(line).toContain('書き出したページで撮った写真に付く');
+  });
+
   it('描画が重い端末で細かさを下げることは、いつも付くことと、前のページは書き出し直すことを伝える（ar360-smooth-on-slow-device.md の R8）', () => {
     expect(SYSTEM_PROMPT).toContain(
       '360 度の体験は、描くのが間に合わないスマホでだけ、3D の画面の細かさを自動で下げて動きをなめらかに保つ（設定に書かなくてもいつも付き、消せない。文字・ボタンと撮った写真の細かさは変わらない）',
@@ -826,7 +845,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption と ui.photoFrame を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -1144,6 +1163,12 @@ describe('TOOLS', () => {
                   description:
                     '撮影ボタンで撮った写真の下に帯を付けて入れる文字（0〜30 文字、改行なし。イベント名・店名・ハッシュタグなど）。帯は LP の開始ボタンの色と書体になる。photo が top か bottom のときだけ書ける。省くと前の値が残る（消すときは "" を書く）',
                 },
+                photoFrame: {
+                  type: 'string',
+                  enum: ['none', 'white', 'instant', 'color', 'confetti', 'gold'],
+                  description:
+                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
+                },
               },
               required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
             },
@@ -1330,7 +1355,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption と ui.photoFrame を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(

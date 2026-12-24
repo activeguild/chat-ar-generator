@@ -71,6 +71,14 @@ describe('changedKeys', () => {
     expect(changedKeys(text, empty)).toEqual(['ui.photoCaption']);
   });
 
+  it('写真の枠を「なし」にしただけなら変わったものとせず、選んだら ui.photoFrame', () => {
+    const before = { title: 'a', ui: { photo: 'top' } };
+    const none = { title: 'a', ui: { photo: 'top', photoFrame: 'none' } };
+    const gold = { title: 'a', ui: { photo: 'top', photoFrame: 'gold' } };
+    expect(changedKeys(before, none)).toEqual([]);
+    expect(changedKeys(none, gold)).toEqual(['ui.photoFrame']);
+  });
+
   it('クリアのメッセージを なし にしただけなら変わったものとせず、書いたら features.completion（決定 172）', () => {
     const before = { title: 'a', features: { findGame: true } };
     const none = { title: 'a', features: { findGame: true, completion: { type: 'none' } } };

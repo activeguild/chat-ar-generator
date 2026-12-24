@@ -701,6 +701,20 @@ describe('sameConfig', () => {
     expect(sameConfig(config, both)).toBe(true);
   });
 
+  it('写真の枠は「設定に無い」と「なし」を同じとみなす（photo-frame.md の R6）', () => {
+    const none = { ...config, ui: { ...config.ui, photoFrame: 'none' as const } };
+    const gold = { ...config, ui: { ...config.ui, photoFrame: 'gold' as const } };
+    expect(sameConfig(config, none)).toBe(true);
+    expect(sameConfig(none, config)).toBe(true);
+    expect(sameConfig(none, gold)).toBe(false);
+    // 撮影ボタンの「出さない」・空の文字と一緒でも、どれも設定に無いのと同じ
+    const all = {
+      ...config,
+      ui: { ...config.ui, photo: 'none' as const, photoCaption: '', photoFrame: 'none' as const },
+    };
+    expect(sameConfig(config, all)).toBe(true);
+  });
+
   it('クリアのメッセージは「設定に無い」と「なし」を同じとみなす（決定 172）', () => {
     const none = {
       ...config,

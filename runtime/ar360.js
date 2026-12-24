@@ -9,6 +9,7 @@ import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
+import { drawFrame, frameColors, frameLayout } from './photo-frame.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
 import {
@@ -1006,8 +1007,24 @@ export function startAr360(THREE, config) {
             return g.measureText(caption).width;
           })
         : { height: 0 };
-      shot.width = width;
-      shot.height = height + band.height;
+      const frame = config.ui.photoFrame ?? 'none';
+      const paper = frameLayout(width, height, frame, band.height);
+      const colors = frameColors(frame, config.lp);
+      shot.width = paper.width;
+      shot.height = paper.height;
+      drawFrame(g, paper, Math.min(width, height), frame, colors);
+      if (caption) {
+        g.fillStyle = colors.text;
+        g.font = captionFont(band.fontSize);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(caption, paper.width / 2, paper.captionY);
+      }
+      // 画面より大きく描くカメラの映像が、枠や文字の帯にはみ出さないようにする
+      g.beginPath();
+      g.rect(paper.x, paper.y, width, height);
+      g.clip();
+      g.translate(paper.x, paper.y);
       // JPEG は透けないので、3D の描画の透けている所（カメラの映像が見えている所）の下地を先に塗る
       g.fillStyle = '#000000';
       g.fillRect(0, 0, width, height);
@@ -1020,16 +1037,6 @@ export function startAr360(THREE, config) {
         g.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
       }
       g.drawImage(src, 0, 0);
-      if (caption) {
-        // 帯は最後に塗る（画面より大きく描いたカメラの映像が、写真の下にはみ出しているため）
-        g.fillStyle = config.lp.buttonColor;
-        g.fillRect(0, height, width, band.height);
-        g.fillStyle = config.lp.buttonTextColor;
-        g.font = captionFont(band.fontSize);
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(caption, width / 2, height + band.height / 2);
-      }
       const name = photoName(new Date());
       shot.toBlob(
         (blob) => {

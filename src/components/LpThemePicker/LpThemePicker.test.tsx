@@ -40,6 +40,19 @@ describe('LpThemePicker', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ['none', '撮った写真の文字の帯・ポスター'],
+    ['color', '撮った写真の枠・ポスター'],
+    ['gold', '色に置き換わります。ポスター'],
+  ] as const)(
+    '写真の枠が %s なら、ボタンの色になる物を「%s」から並べる（photo-frame.md）',
+    (photoFrame, shown) => {
+      const config = { ...editConfig, ui: { ...editConfig.ui, photo: 'top' as const, photoFrame } };
+      render(<LpThemePicker config={config} onChange={vi.fn()} />);
+      expect(screen.getByText(/の色は、ボタンの色と同じになります$/)).toHaveTextContent(shown);
+    },
+  );
+
   it('押すと、そのセットにした設定を渡す', async () => {
     const onChange = vi.fn();
     render(<LpThemePicker config={editConfig} onChange={onChange} />);

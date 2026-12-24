@@ -63,6 +63,10 @@ const PHOTO_CAPTION = {
   label: '写真に文字を入れる',
   text: '撮った写真に、お店やイベントの名前を入れたいです。入れる文字は、',
 };
+const PHOTO_FRAME = {
+  label: '写真に飾り枠を付ける',
+  text: '撮った写真に、雰囲気に合う飾り枠を付けてください。',
+};
 const FIND_GAME = {
   label: '見つけるゲームにする',
   text: '置いた物を見つけて遊べるゲームにしてください。',
@@ -122,6 +126,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [lacksBlock(lp, 'logo'), LOGO],
     [!photo, PHOTO],
     [photo && !ui.photoCaption, PHOTO_CAPTION],
+    [photo && (ui.photoFrame ?? 'none') === 'none', PHOTO_FRAME],
     [!findGame, FIND_GAME],
     [!findGame && !objects.some((o) => o.info), PART_INFO],
     [!findGame && !pickUp, PICK_UP],

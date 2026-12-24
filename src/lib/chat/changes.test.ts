@@ -325,7 +325,7 @@ describe('changeSummary（360 度）', () => {
         clearScene: 'none',
       },
       lp: { ...base.lp, entrance: 'none', pattern: 'none' },
-      ui: { ...base.ui, photo: 'none', photoCaption: '' },
+      ui: { ...base.ui, photo: 'none', photoCaption: '', photoFrame: 'none' },
     } as Ar360Config;
     expect(changeSummary(before, after)).toEqual([]);
   });

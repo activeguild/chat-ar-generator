@@ -73,6 +73,7 @@
 | [lp-target-on-pc.md](./lp-target-on-pc.md) | PC で画像トラッキングのページを開いた人に、かざす画像を画面に出す | 確定 |
 | [lp-open-on-phone.md](./lp-open-on-phone.md) | PC で AR ページを開いた人に、スマホで開くための QR コードを出す（360 度・画像トラッキング） | 確定 |
 | [photo-caption.md](./photo-caption.md) | 撮影ボタンの写真に、文字の帯を入れる | 確定 |
+| [photo-frame.md](./photo-frame.md) | 撮影ボタンの写真に、飾り枠を付ける（360 度） | 確定 |
 | [photo-timer.md](./photo-timer.md) | 撮影ボタンで、セルフタイマー（3 秒・10 秒）を使えるようにする（360 度） | 確定 |
 | [chat-mascot.md](./chat-mascot.md) | チャット画面にマスコットを出す | 確定 |
 | [chat-send-timeout-recovery.md](./chat-send-timeout-recovery.md) | 送信が時間切れになった後もサーバーが保存した返答を出す | 確定 |
