@@ -80,22 +80,25 @@ describe('PageTexts', () => {
     expect(log).toHaveBeenCalledWith(cause);
   });
 
-  it.each([
-    [
-      'waiting',
-      'AR を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてから確かめてください',
-    ],
-    [
-      'interrupted',
-      '前の返答が途中で止まったので、下の文が AR ページと違うかもしれません。「再送」を押して、返答が届いてから確かめてください',
-    ],
-  ] as const)('%s の間は、文が古いかもしれないと伝え、コピーさせない', (state, notice) => {
-    const { rerender } = render(<PageTexts state={state} config={draft} />);
+  it('返答を待つ間は、文が古いかもしれないと伝え、コピーさせない', () => {
+    const { rerender } = render(<PageTexts state="waiting" config={draft} />);
+    const notice =
+      'AR を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてから確かめてください';
     expect(screen.getByText(notice)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '全部の文をコピー' })).toBeDisabled();
     expect(screen.getByText('ページの名前')).toBeInTheDocument();
     rerender(<PageTexts state="settled" config={draft} />);
     expect(screen.queryByText(notice)).toBeNull();
+    expect(screen.getByRole('button', { name: '全部の文をコピー' })).toBeEnabled();
+  });
+
+  it('返答が途中で止まった後は、AR ページと見比べるよう伝え、コピーはできる', () => {
+    render(<PageTexts state="interrupted" config={draft} />);
+    expect(
+      screen.getByText(
+        '前の返答が途中で止まったので、下の文が AR ページと違うかもしれません。プレビューと見比べてください',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '全部の文をコピー' })).toBeEnabled();
   });
 });

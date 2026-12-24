@@ -6,7 +6,7 @@ import styles from './PageTexts.module.scss';
 
 /**
  * 保存した設定が AR ページと同じか。返答の途中では AR ページだけが先に新しくなり（waiting）、
- * 途中で止まると、食い違ったまま残ることがある（interrupted）
+ * その途中でサーバーが止まると、食い違ったまま残ることがある（interrupted）
  */
 export type PageState = 'settled' | 'waiting' | 'interrupted';
 
@@ -20,7 +20,7 @@ const NOTICES: Record<Exclude<PageState, 'settled'>, string> = {
   waiting:
     'AR を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてから確かめてください',
   interrupted:
-    '前の返答が途中で止まったので、下の文が AR ページと違うかもしれません。「再送」を押して、返答が届いてから確かめてください',
+    '前の返答が途中で止まったので、下の文が AR ページと違うかもしれません。プレビューと見比べてください',
 };
 
 /** AR ページに出る文を、公開の前にまとめて確かめる欄（docs/specs/publish-text-check.md） */
@@ -48,7 +48,7 @@ export function PageTexts({ config, state }: Props) {
       <button
         type="button"
         className={styles.copy}
-        disabled={state !== 'settled'}
+        disabled={state === 'waiting'}
         onClick={() => void copy(plainTexts(sections))}
       >
         {copyState === 'copied' ? (
