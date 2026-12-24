@@ -2,6 +2,7 @@
 // 生成ページの index.html が three.js と一緒に読み込み、startAr360(THREE, config) を呼ぶ。
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
+import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
@@ -458,6 +459,7 @@ export function startAr360(THREE, config) {
     showUnsupported($('go'));
     return;
   }
+  if (!editor) createContextGuard().watch($('gl'));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();

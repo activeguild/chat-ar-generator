@@ -321,6 +321,7 @@ export function modulePreloads(files: string[]): string {
 const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
+  'context-lost.js',
   'frame-pace.js',
   'lp-share.js',
   'lp-start-button.js',
