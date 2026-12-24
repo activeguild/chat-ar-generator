@@ -2211,6 +2211,109 @@ describe('runClaudeCodeTurn', () => {
       },
     );
 
+    const refusal = {
+      type: 'assistant',
+      session_id: 's1',
+      message: {
+        id: 'msg',
+        usage: { input_tokens: 0, output_tokens: 0 },
+        content: [],
+        stop_reason: 'refusal',
+      },
+    };
+
+    it('質問の後に断られ、時間切れや設定の誤りの上限が重なっても、再送は出さない（R3）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const late = fakeSdk(async function* ({ callTool, options }) {
+        await callTool('ask_user', question);
+        yield refusal;
+        await aborted(options);
+        throw new Error('aborted');
+      });
+      const tooMany = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', question);
+        yield refusal;
+        for (let i = 0; i < 5; i++) await callTool('set_ar_config', fail);
+        yield success;
+      });
+      for (const { sdk } of [late, tooMany]) {
+        const result = await runClaudeCodeTurn(
+          project(),
+          { kind: 'start' },
+          deps(sdk, { turnTimeoutMs: 10 }),
+        );
+        expect(result.needsRetry).toBe(false);
+        expect(result.timeline).toEqual([
+          { kind: 'question', question: result.pendingQuestion, answer: null },
+          { kind: 'error', text: MESSAGES.refusal },
+        ]);
+      }
+    });
+
+    it('質問を出す前に断られ、例外が重なったら、いままでどおり再送を促す（R5）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { sdk } = fakeSdk(async function* () {
+        yield refusal;
+        throw new Error('spawn failed');
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.needsRetry).toBe(true);
+      expect(result.timeline).toEqual([{ kind: 'error', text: CLAUDE_CODE_MESSAGES.credentials }]);
+    });
+
+    it('質問の後にログインの誤りの返答が届いても、質問に答えられる（R1）', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        await callTool('ask_user', question);
+        yield { ...refusal, error: 'authentication_failed' };
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.needsRetry).toBe(false);
+      expect(result.timeline).toEqual([
+        { kind: 'question', question: result.pendingQuestion, answer: null },
+      ]);
+    });
+
+    it('書き出し直して質問した後に時間切れになっても、変わった所が付き、選択肢で答えられる（R1）', async () => {
+      const { sdk } = fakeSdk(async function* ({ callTool, options }) {
+        await callTool('set_ar_config', { ...config, title: '新しい題名' });
+        await callTool('ask_user', question);
+        await aborted(options);
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(
+        project({ config, publishedVersion: 1 }),
+        { kind: 'text', text: '題名を変えて' },
+        deps(sdk, { turnTimeoutMs: 10 }),
+      );
+      expect(result.timeline.at(-1)).toEqual({
+        kind: 'question',
+        question: result.pendingQuestion,
+        answer: null,
+        published: true,
+        changes: ['タイトル'],
+      });
+
+      const [option] = question.options;
+      for (const record of [result, { ...asked, needsRetry: true, retryPrompt: '森' }]) {
+        const { sdk: next, calls } = fakeSdk(() => reply(text('はい'), success));
+        const answered = await runClaudeCodeTurn(
+          record,
+          {
+            kind: 'answer',
+            questionId: record.pendingQuestion?.id as string,
+            choices: [option?.value as string],
+            text: '',
+          },
+          deps(next),
+        );
+        expect(calls[0]?.prompt).toBe(`質問「${question.text}」への回答: ${option?.label}`);
+        expect(answered.needsRetry).toBe(false);
+        expect(answered.pendingQuestion).toBeNull();
+      }
+    });
+
     it('前の版で質問と再送が両方残っていたら、再送で古い質問を答えの無いまま閉じ、Claude に伝える（R4）', async () => {
       const stuck = { ...asked, needsRetry: true, retryPrompt: '森' };
       const { sdk, calls } = fakeSdk(async function* ({ callTool }) {
