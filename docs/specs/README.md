@@ -137,6 +137,7 @@
 | [part-motion.md](./part-motion.md) | 画像トラッキングの部品を、出た後も浮く・弾む・揺れる・脈打つように動かす | 確定 |
 | [upload-auto-fit.md](./upload-auto-fit.md) | 大きすぎる画像を断らず、使える大きさに自動で縮めて送る | 確定 |
 | [image-cutout.md](./image-cutout.md) | 編集画面で、ロゴ・画像・キャラクターの 1 色の背景をボタン 1 回で透明にする | 確定 |
+| [image-tracking-aim-fit.md](./image-tracking-aim-fit.md) | かざす案内を、縦長の画像・横向きのスマホでも画面に収める（画像トラッキング） | 確定 |
 | [image-tracking-aim-tips.md](./image-tracking-aim-tips.md) | 画像トラッキングで、画像がなかなか見つからないとき、映し方のコツを出す | 確定 |
 | [icon-buttons.md](./icon-buttons.md) | アイコンで伝わるボタンを、アイコンにする（画面・編集画面） | 確定 |
 | [top-page-look.md](./top-page-look.md) | トップページを、作り始めやすい見た目にする（ロゴ・つづきから・例） | 確定 |
@@ -146,3 +147,4 @@
 | [chat-leave-rest.md](./chat-leave-rest.md) | 質問カードの「残りはお任せで仕上げる」で、残りの質問を飛ばして仕上げる（360 度・画像トラッキング） | 確定 |
 | [lp-countdown.md](./lp-countdown.md) | LP（開始画面）に、開催・終了までの残りを見せる「カウントダウン」を置く（360 度・画像トラッキング） | 確定 |
 | [part-place-picker.md](./part-place-picker.md) | 画像トラッキングの部品を、かざす画像の 9 か所（左上・中央・右下など）から選んで置く | 確定 |
+| [pattern-choice-samples.md](./pattern-choice-samples.md) | チャットで LP の背景の模様を選ぶとき、見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
