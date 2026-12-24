@@ -1464,6 +1464,11 @@ export function carGeometry(T, length, bottom) {
       .rotateX(Math.PI / 2)
       .translate(x, WHEEL.r, z * (side + out - w / 2));
   const box = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+  /** 左右のライト。角を包み、前後からも横からも見せる。out は車体の面からの出っぱり */
+  const lights = (end, y, h, d, out) =>
+    bothSides.map((z) =>
+      box(0.06, h, d, end * (CAR_HALF + out - 0.03), y, z * (side + out - d / 2)),
+    );
   const body = mergeGeometries(T, [
     extruded(T, carBodyOutline(), CAR.w),
     extruded(T, CABIN, CAR.cabinW),
@@ -1471,6 +1476,8 @@ export function carGeometry(T, length, bottom) {
   const windows = mergeGeometries(T, carWindows(T));
   const tires = mergeGeometries(T, [
     ...wheels.map(([x, z]) => disc(x, z, WHEEL.r, WHEEL.w, -0.004)),
+    // 前のライトの縁。白・黄の車でも、ライトが車体に溶けないようにする
+    ...lights(1, 0.178, 0.062, 0.097, 0.003),
     // 車輪のまわりのすき間から、向こう側が見えないようにする
     ...WHEEL.x.map((x) =>
       slab(T, WHEEL.arch * 2 + 0.02, CAR.w - 0.12, 0.075, 0.225).translate(x, 0, 0),
@@ -1485,14 +1492,8 @@ export function carGeometry(T, length, bottom) {
     // 前後の番号札
     ...bothSides.map((x) => box(0.014, 0.036, 0.11, x * CAR_HALF, 0.125, 0)),
   ]);
-  // 角を包み、前後からも横からも見せる
-  const lights = (x, w, h, y) =>
-    mergeGeometries(
-      T,
-      bothSides.map((z) => box(w, h, 0.09, x, y, z * (side + 0.004 - 0.045))),
-    );
-  const headlights = lights(CAR_HALF + 0.004 - 0.03, 0.06, 0.045, 0.178);
-  const tailLights = lights(0.02 - CAR_HALF - 0.004, 0.04, 0.055, 0.195);
+  const headlights = mergeGeometries(T, lights(1, 0.178, 0.044, 0.088, 0.007));
+  const tailLights = mergeGeometries(T, lights(-1, 0.195, 0.055, 0.09, 0.004));
   const parts = [body, windows, tires, metal, headlights, tailLights];
   for (const geometry of parts) geometry.scale(length, length, length).translate(0, bottom, 0);
   body.userData.trims = [

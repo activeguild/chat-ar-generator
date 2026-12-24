@@ -472,6 +472,9 @@ describe('TOOLS', () => {
     }
     expect(ar360).toContain('orbit を付けると、体験する人の周りを車が走って見える');
     expect(ar360).toContain('揺れ方は揺れない（still）');
+    expect(ar360).toContain('height を -0.8 くらいにして目の高さより低い所を走らせ');
+    expect(ar360).toContain('左向きにするときだけ y を 180 にする');
+    expect(imageTracking).toContain('左向きにはできない');
     expect(ar360).toContain('左向きの車に orbit を付けると後ろ向きに走る');
     expect(ar360).toContain('新しく置く車には rotation を書かない（x・z を変えると傾く）');
     expect(imageTracking).toContain(

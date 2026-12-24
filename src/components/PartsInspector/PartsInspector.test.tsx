@@ -218,6 +218,8 @@ describe('PartsInspector', () => {
     expect(part()).toMatchObject({ shape: 'snowman' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '優勝カップ');
     expect(part()).toMatchObject({ shape: 'trophy' });
+    await userEvent.selectOptions(screen.getByLabelText('形'), '家');
+    expect(part()).toMatchObject({ shape: 'house' });
     await userEvent.selectOptions(screen.getByLabelText('形'), '車');
     expect(part()).toMatchObject({ shape: 'car' });
   });
