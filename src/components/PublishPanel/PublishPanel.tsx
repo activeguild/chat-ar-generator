@@ -5,7 +5,7 @@ import type { PosterStyle } from '../../lib/publish/printPoster';
 import { useZipDownload } from '../../lib/ui/useZipDownload';
 import { Button } from '../Button/Button';
 import { EmbedCode } from '../EmbedCode/EmbedCode';
-import { type PageState, PageTexts } from '../PageTexts/PageTexts';
+import { PageTexts } from '../PageTexts/PageTexts';
 import { PrintQr } from '../PrintQr/PrintQr';
 import { ShareCard } from '../ShareCard/ShareCard';
 import styles from './PublishPanel.module.scss';
@@ -18,15 +18,16 @@ type Props = {
   poster?: PosterStyle;
   /** 書き出した設定。読めないプロジェクトでは null にして、文を確かめる欄を出さない */
   config: ArConfig | null;
-  pageState: PageState;
+  /** 返答を待っている */
+  updating: boolean;
 };
 
 /** 作った AR を外に出す操作。横の欄の「公開する」の中身（docs/specs/create-screen-look.md） */
-export function PublishPanel({ projectId, version, poster, config, pageState }: Props) {
+export function PublishPanel({ projectId, version, poster, config, updating }: Props) {
   const { downloading, downloadError, download } = useZipDownload();
   return (
     <>
-      {config !== null && <PageTexts config={config} state={pageState} />}
+      {config !== null && <PageTexts config={config} updating={updating} />}
       <div className={styles.download}>
         <Button
           className={styles.button}

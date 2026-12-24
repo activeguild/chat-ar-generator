@@ -644,10 +644,6 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const restoring = (busy && place === 'history') || project.restoring !== null;
   const locked = thinking || project.blockedReason !== null;
   const { config, publishedVersion } = project;
-  // 失敗を受け取れた返答は、理由を残し、書き出した設定も保存する。理由が無いのは、サーバーが途中で止まった返答
-  const interrupted = project.needsRetry && project.timeline.at(-1)?.kind !== 'error';
-  const settled = interrupted ? 'interrupted' : 'settled';
-  const pageState = thinking ? 'waiting' : settled;
   // 質問・再送があるときはそちらが先。自分で書いた文は、案を押して消えないよう、案を出さずに守る
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
@@ -672,7 +668,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                       version={publishedVersion}
                       poster={config === null ? undefined : posterStyle(config)}
                       config={config}
-                      pageState={pageState}
+                      updating={thinking}
                     />
                   ),
                 },

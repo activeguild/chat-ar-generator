@@ -314,12 +314,24 @@ export function createProjectService(options: ServiceOptions) {
   /** 会話を 1 回進めて保存する。入力が状態に合わなければ TurnInputError */
   async function advance(record: ProjectRecord, input: TurnInput): Promise<ProjectView> {
     const id = record.id;
-    const publish = publisher(id, record.uploads);
+    const write = publisher(id, record.uploads);
     // 途中保存で残した版（手の編集・戻した内容）を、会話を進めた後の保存でも残す。
     // 引き継がないと、この返答の中で Claude が書き出し直したときに消える
     let { versions } = record;
+    // 返答を待つ前の状態。会話の配列は返答の間に伸びるので写しを持つ
+    let begun = record;
     const checkpoint = async (r: ProjectRecord) => {
+      begun = structuredClone(r);
       ({ versions } = await store.save(r));
+    };
+    // 返答の途中でサーバーが止まっても AR ページと設定が食い違わないよう、書き出したらすぐ設定を保存する。
+    // 途中の返答は残さず（再送で始めからやり直せるように）、途中の版も一覧に残さない（versions は変えない）
+    const publish = async (config: ArConfig) => {
+      await write(config);
+      const publishedVersion = begun.publishedVersion + 1;
+      begun = { ...begun, config, title: config.title, publishedVersion };
+      // 失敗しても AR ページはもう新しい。返答の終わりにもう一度保存する
+      await store.save({ ...begun, versions }).catch((cause: unknown) => console.error(cause));
     };
     let next: ProjectRecord;
     if (record.backend === 'api') {

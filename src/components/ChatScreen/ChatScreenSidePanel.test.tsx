@@ -376,27 +376,13 @@ describe('入力欄（create-screen-look.md R8）', () => {
     expect(screen.queryByText(/落とすか貼り付けても/)).toBeNull();
   });
 
-  const WAITING = /AR を書き換えている途中です/;
-  const INTERRUPTED = /前の返答が途中で止まったので/;
-  const cut = {
-    needsRetry: true,
-    timeline: [...published.timeline, { kind: 'user' as const, text: '赤くして' }],
-  };
-  const failed = {
-    needsRetry: true,
-    timeline: [...cut.timeline, { kind: 'error' as const, text: '返答できませんでした' }],
-  };
-
-  it.each<[string, Partial<ProjectView>, RegExp | null]>([
-    ['返答を待つ間は、書き換えの途中だと伝える', { waiting: true }, WAITING],
-    ['止まった後の再送を待つ間も、書き換えの途中だと伝える', { ...cut, waiting: true }, WAITING],
-    ['サーバーが途中で止まった後は、AR ページと見比べるよう伝える', cut, INTERRUPTED],
-    // 失敗を受け取れた返答は、書き出した設定も一緒に保存されている
-    ['返答に失敗しただけなら、何も伝えない', failed, null],
-  ])('「公開する」の文: %s', async (_, change, notice) => {
-    await open({ ...published, ...change });
+  it.each([
+    ['返答を待つ間は、「公開する」の文が古いかもしれないと伝える', true],
+    ['返答を待っていなければ、「公開する」の文について何も伝えない', false],
+  ])('%s', async (_, waiting) => {
+    await open({ ...published, waiting });
     await press(PUBLISH);
-    const shown = [WAITING, INTERRUPTED].filter((n) => panel(PUBLISH).queryByText(n) !== null);
-    expect(shown).toEqual(notice === null ? [] : [notice]);
+    const notice = panel(PUBLISH).queryByText(/AR を書き換えている途中です/);
+    expect(notice !== null).toBe(waiting);
   });
 });
