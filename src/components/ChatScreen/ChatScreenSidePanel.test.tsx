@@ -308,6 +308,53 @@ describe('横の欄（create-screen-look.md）', () => {
     expect(opened()).toEqual([]);
     expect(button(HISTORY)).toHaveFocus();
   });
+
+  it('戻している間に別の欄を開いていても、戻せなかったら入れ替わって理由を出す（R6）', async () => {
+    let fail!: (cause: Error) => void;
+    vi.mocked(restoreVersion).mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    await open();
+    await press(HISTORY);
+    await press('バージョン 1 に戻す');
+    await press(PUBLISH);
+    await act(async () => fail(new ApiError('戻せません', 500)));
+    expect(opened()).toEqual([HISTORY]);
+    expect(panel(HISTORY).getByRole('alert')).toHaveTextContent('戻せません');
+  });
+
+  it('戻せる版が無くなり、出す理由も無くなったら、空の欄を残さず閉じる', async () => {
+    const one = { ...published, versions: [version(2)] };
+    vi.mocked(restoreVersion).mockRejectedValue(new ApiError('もう残っていません', 400));
+    vi.mocked(sendMessage).mockResolvedValue(one);
+    await open();
+    await press(HISTORY);
+    vi.mocked(fetchProject).mockResolvedValue(one);
+    await press('バージョン 1 に戻す');
+    expect(panel(HISTORY).getByRole('alert')).toHaveTextContent('もう残っていません');
+    await userEvent.type(composer(), '森');
+    await userEvent.click(button('送信'));
+    expect(opened()).toEqual([]);
+    // ほかの欄は、版の数と関係なく開いたまま
+    await press(SETTINGS);
+    await userEvent.type(composer(), '夜');
+    await userEvent.click(button('送信'));
+    expect(opened()).toEqual([SETTINGS]);
+  });
+
+  it('Enter を押し続けても、移った先の「閉じる」や戻った先のボタンに続きが届かない（R4）', async () => {
+    await open();
+    const held = () =>
+      fireEvent.keyDown(document.activeElement as Element, { key: 'Enter', repeat: true });
+    await press(SETTINGS);
+    // 続きを止めた（既定の動きをさせない）とき false
+    expect(held()).toBe(false);
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    await press('閉じる');
+    expect(held()).toBe(false);
+  });
 });
 
 describe('入力欄（create-screen-look.md R8）', () => {

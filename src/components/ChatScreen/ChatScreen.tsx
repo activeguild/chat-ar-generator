@@ -559,9 +559,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const wide = useWideScreen();
   const side = useSidePanel<'publish' | 'phone' | 'history' | 'settings'>(!editorShown);
   const showSide = side.show;
+  const restorable = load.phase === 'ready' && load.project.versions.length > 1;
   useEffect(() => {
     if (historyError !== null) showSide('history');
-  }, [historyError, showSide]);
+    else if (!restorable) showSide((name) => (name === 'history' ? null : name));
+  }, [historyError, restorable, showSide]);
 
   /** 落とした・貼り付けたものの結果はチャットに出るので、たたんでいるチャットを開き、画面を覆う欄は閉じる */
   const revealChat = () => {
@@ -698,7 +700,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   <ArrowLeft size={20} aria-hidden="true" />
                 </Link>
                 <h1 className={styles.title}>{project.title ?? '無題'}</h1>
-                {project.versions.length > 1 && (
+                {restorable && (
                   <IconButton
                     icon={History}
                     label="前の内容に戻す"

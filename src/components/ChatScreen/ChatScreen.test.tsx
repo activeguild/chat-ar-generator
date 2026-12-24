@@ -309,9 +309,12 @@ describe('ChatScreen', () => {
     expect(back).toHaveAttribute('href', '/');
     expect(back).toHaveAttribute('title', '一覧へ戻る');
     expect(back).toHaveTextContent('');
-    for (const name of ['画像を添付', '送信']) {
+    for (const [name, title] of [
+      ['画像を添付', '画像を添付（落とすか貼り付けても送れます）'],
+      ['送信', '送信'],
+    ] as const) {
       const button = screen.getByRole('button', { name });
-      expect(button.title).toMatch(new RegExp(`^${name}`));
+      expect(button).toHaveAttribute('title', title);
       expect(button).toHaveTextContent('');
     }
     expect(screen.getByText('夜')).toHaveClass('bubble', 'user');
@@ -1145,7 +1148,7 @@ describe('ChatScreen', () => {
       beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
       afterEach(() => vi.useRealTimers());
 
-      async function lost(finished: ProjectView) {
+      async function lost(finished: ProjectView, close = false) {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await open();
         vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError(NETWORK_ERROR, null));
@@ -1155,6 +1158,7 @@ describe('ChatScreen', () => {
         await userEvent.click(button(1));
         expect(await screen.findByText('戻しています…')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).toBeNull();
+        if (close) await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
         await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
         await waitFor(() => expect(screen.queryByText('戻しています…')).toBeNull());
       }
@@ -1166,8 +1170,10 @@ describe('ChatScreen', () => {
       });
 
       it('サーバーが途中で失敗して戻っていなければ、戻せなかったと出す', async () => {
-        await lost(before);
-        expect(await screen.findByRole('alert')).toHaveTextContent(RESTORE_FAILED);
+        await lost(before, true);
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent(RESTORE_FAILED);
+        expect(alert).toBeVisible();
         expect(button(1)).toBeEnabled();
       });
     });

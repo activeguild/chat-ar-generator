@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { ignoreHeldKey } from '../../lib/ui/heldKey';
 
 /**
  * 横の欄のどれを開いているかと、フォーカスの行き来。
@@ -19,7 +20,9 @@ export function useSidePanel<Name extends string>(closeOnEscape: boolean) {
     const panel = panelRef.current as HTMLElement;
     const lost = focused === document.body || panel.contains(focused);
     flushSync(() => setOpen(null));
-    if (lost) triggers.current.get(name)?.focus();
+    if (!lost) return;
+    ignoreHeldKey();
+    triggers.current.get(name)?.focus();
   };
 
   // close は毎回新しいので、依存に入れずに最新のものを呼ぶ
@@ -52,6 +55,7 @@ export function useSidePanel<Name extends string>(closeOnEscape: boolean) {
       onClick: () => {
         if (open === name) return close(name);
         flushSync(() => setOpen(name));
+        ignoreHeldKey();
         closeRef.current?.focus();
       },
     }),
