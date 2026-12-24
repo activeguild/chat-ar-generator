@@ -408,6 +408,51 @@ describe('editHistory', () => {
   });
 });
 
+describe('設定と選択をまとめて直す（edit）', () => {
+  const edit = (next: ReturnType<typeof snapshot> | null) =>
+    ({ type: 'edit', edit: () => next }) as const;
+  const snapshot = (text: string, selection: string | null) => ({ config: title(text), selection });
+
+  it('設定と選択を一度に変え、1 回分として戻る。中央のページの前の知らせと区別できるよう revision を進める', () => {
+    const seen: unknown[] = [];
+    const before = run(start(title('0')), select('a'));
+    const after = editHistory(before, {
+      type: 'edit',
+      edit: (present) => {
+        seen.push(present);
+        return snapshot('1', 'b');
+      },
+    });
+    expect(seen).toEqual([snapshot('0', 'a')]);
+    expect(after.present).toEqual(snapshot('1', 'b'));
+    expect(after.revision).toBe(before.revision + 1);
+    // 番号がずれたのは edit のときだけで、戻しても進まない
+    expect(before.renumbered).toBe(0);
+    expect(after.renumbered).toBe(after.revision);
+    expect(run(after, undo, redo).renumbered).toBe(after.revision);
+    expect(run(after, undo).present).toEqual(snapshot('0', 'a'));
+  });
+
+  it('続けて直してもまとめず、やり直せる分は消え、100 回分までを残す', () => {
+    const twice = run(
+      start(title('0')),
+      change(title('1')),
+      edit(snapshot('2', null)),
+      change(title('3')),
+    );
+    expect(run(twice, undo).present.config).toEqual(title('2'));
+    expect(run(twice, undo, undo).present.config).toEqual(title('1'));
+    expect(run(twice, undo, edit(snapshot('4', null))).future).toEqual([]);
+    const many = Array.from({ length: 101 }, (_, i) => edit(snapshot(`${i + 1}`, null)));
+    expect(run(start(title('0')), ...many).past).toHaveLength(100);
+  });
+
+  it('null なら何も変えない', () => {
+    const before = run(start(title('0')), change(title('1')), undo);
+    expect(editHistory(before, edit(null))).toBe(before);
+  });
+});
+
 describe('historyKey', () => {
   const key = (name: string, options: KeyboardEventInit = {}) =>
     historyKey(new KeyboardEvent('keydown', { key: name, ...options }));
