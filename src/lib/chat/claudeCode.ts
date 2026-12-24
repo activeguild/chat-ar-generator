@@ -352,7 +352,12 @@ export async function runClaudeCodeTurn(
       if ('session_id' in message && typeof message.session_id === 'string') {
         record.sessionId = message.session_id;
       }
+      // 断られた知らせは、別のメッセージ・エラーの返答・ふつうの返答のどの形でも届く
+      if (message.type === 'system' && message.subtype === 'model_refusal_no_fallback') {
+        refused = true;
+      }
       if (message.type === 'assistant') {
+        if (message.message.stop_reason === 'refusal') refused = true;
         if (message.error !== undefined) {
           if (AUTH_ERRORS.has(message.error)) authFailed = true;
           else failed = true;
@@ -373,7 +378,6 @@ export async function runClaudeCodeTurn(
         // 英語だけで隠した文は、画面には出ていない
         if (shown.length > 0) declined = false;
         if (hid) hidden = true;
-        if (message.message.stop_reason === 'refusal') refused = true;
       }
       if (message.type === 'result' && message.subtype !== 'success') failed = true;
     }

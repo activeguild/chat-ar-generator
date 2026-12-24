@@ -2260,7 +2260,15 @@ describe('runClaudeCodeTurn', () => {
         yield refusal;
         await aborted(options);
       });
-      for (const { sdk } of [thrown, late]) {
+      const errorFrame = fakeSdk(async function* () {
+        yield { ...refusal, error: 'invalid_request' };
+        throw new Error('Claude Code returned an error result');
+      });
+      const notice = fakeSdk(async function* () {
+        yield { type: 'system', subtype: 'model_refusal_no_fallback', session_id: 's1' };
+        throw new Error('Claude Code returned an error result');
+      });
+      for (const { sdk } of [thrown, late, errorFrame, notice]) {
         const result = await runClaudeCodeTurn(
           project(),
           { kind: 'start' },
