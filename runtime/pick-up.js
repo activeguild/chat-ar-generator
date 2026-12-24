@@ -17,8 +17,8 @@ const fold = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 // 画像トラッキングで手に取った写真が収まる、画面の幅・高さに対する割合（docs/specs/part-pick-up.md の決定 4）
 const PHOTO_SIZE = { width: 0.85, height: 0.6 };
-/** 写真の中心から角までの長さの上限（HOLD_DISTANCE に対する割合）。横長の画面で大きくすると、回した写真の端が目の前に迫る */
-const PHOTO_REACH = 0.55;
+/** 左右に回した写真の手前の端が占めてよい、画面の高さに対する割合。横長の画面では、端が目に迫って上下が切れやすい */
+const PHOTO_EDGE = 0.9;
 /** 手に取った・戻した直後の、続けて押した 2 回目を受けない長さ（ミリ秒） */
 const DOUBLE_TAP_MS = 600;
 
@@ -243,10 +243,12 @@ export function createPartHand(T, { camera, anchor, dock, instant }) {
     to.center.set((HOLD_DISTANCE * e[8]) / e[0], (HOLD_DISTANCE * e[9]) / e[5], -HOLD_DISTANCE);
     if (part.spec.type === 'image') {
       const photo = part.place.meshes[0].geometry.parameters;
+      // 真横まで回すと、手前の端は目から HOLD_DISTANCE − 幅の半分 の所に来る。そこでの画面の高さに収める
+      const edge = PHOTO_EDGE * height;
       to.scale = Math.min(
         (PHOTO_SIZE.width * width) / photo.width,
         (PHOTO_SIZE.height * height) / photo.height,
-        (2 * PHOTO_REACH * HOLD_DISTANCE) / Math.hypot(photo.width, photo.height),
+        (2 * edge * HOLD_DISTANCE) / (2 * HOLD_DISTANCE * photo.height + edge * photo.width),
       );
     } else {
       to.scale = fitScale(T, outline, new T.Quaternion(), HOLD_SIZE * Math.min(width, height));

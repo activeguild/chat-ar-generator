@@ -25,8 +25,8 @@ afterEach(() => {
 });
 
 /** 画像の幅を 1 m として、斜め上 2 m から見る場面 */
-function setup({ aspect = 0.5, instant = false } = {}) {
-  const camera = new THREE.PerspectiveCamera(60, aspect, 0.01, 100);
+function setup({ aspect = 0.5, fov = 60, instant = false } = {}) {
+  const camera = new THREE.PerspectiveCamera(fov, aspect, 0.01, 100);
   camera.position.set(0, 1.4, 1.4);
   camera.lookAt(0, 0, 0);
   const anchor = new THREE.Group();
@@ -131,17 +131,20 @@ describe('createPartHand（画像トラッキングで押した物を手に取�
     },
   );
 
-  it('横長の画面の横長の写真は、回しても端が目の前に迫らない大きさにする（R2）', () => {
-    const { hand, photo, run, copy, looks } = setup({ aspect: 844 / 390 });
+  it.each([
+    ['広い画角', 60],
+    ['スマホを横に持ったときの狭い画角', 33.4],
+  ])('横長の画面（%s）の横長の写真は、左右に回しても上下が切れない大きさにする（R2）', (_, fov) => {
+    const { hand, photo, run, looks } = setup({ aspect: 844 / 390, fov });
     hand.take(photo(1, 1 / 3));
     run(1);
-    expect(looks().width).toBeLessThan(0.5);
-    hand.turn(180, 0);
-    run(1 / 60);
-    const corner = new THREE.Vector3(-0.5, 1 / 6, 0);
-    copy().updateMatrixWorld();
-    // 目から 0.3 m 先で持つ。いちばん近い角でも、その 4 割より近づかない
-    expect(Math.abs(copy().localToWorld(corner).z)).toBeGreaterThan(0.12);
+    expect(looks().width).toBeGreaterThan(0.4);
+    const heights = Array.from({ length: 18 }, () => {
+      hand.turn(10, 0);
+      run(1 / 60);
+      return looks().height;
+    });
+    expect(Math.max(...heights)).toBeCloseTo(0.9, 2);
   });
 
   it('画面の中央を少し外れたカメラでも、画面の中央に出す', () => {
