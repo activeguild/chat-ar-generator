@@ -1,4 +1,4 @@
-// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるまを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
+// 平たい形（ハート・星・三日月・宝石・コイン・花・矢印・魚・鳥）と風船・プレゼント箱・クリスマスツリー・だるま・ケーキ・宝箱・雪だるま・優勝カップを作る処理。360 度（ar360.js）・画像トラッキング（image-tracking.js）・
 // 3D の編集画面（scene-editor.js）で同じ形を使う。three.js は呼ぶ側から受け取る（生成ページと編集画面で読み込み方が違うため）
 
 // 輪郭は幅・高さ 1 ほどで描き、押し出した後で幅と高さの大きい方を width に合わせる
@@ -1070,8 +1070,124 @@ export function snowmanGeometry(T, height, bottom) {
   return wear;
 }
 
+// 優勝カップの寸法。高さ 1・底 -0.5 で作り、後で伸び縮みさせる
+const TROPHY_BOTTOM = -0.5;
+const PLINTH = { r: 0.2, top: -0.4, upperR: 0.155, upperTop: -0.3 };
+const PLATE = { w: 0.16, bottom: -0.475, top: -0.425 };
+const CUP_RIM = { r: 0.27, tube: 0.016 };
+const CUP_STAR = { y: 0.22, width: 0.2, lift: 0.009, depth: 0.016 };
+// カップの外側と内側の輪郭（中心からの距離, 高さ）。外側は脚の付け根から口まで
+const CUP_OUTSIDE = [
+  [0.12, -0.3],
+  [0.095, -0.275],
+  [0.045, -0.235],
+  [0.034, -0.17],
+  [0.036, -0.105],
+  [0.075, -0.065],
+  [0.17, -0.005],
+  [0.225, 0.08],
+  [0.243, 0.18],
+  [0.248, 0.32],
+  [0.26, 0.44],
+  [0.276, 0.484],
+];
+const CUP_INSIDE = [
+  [0.264, 0.484],
+  [0.248, 0.44],
+  [0.235, 0.32],
+  [0.23, 0.18],
+  [0.21, 0.085],
+  [0.14, 0.01],
+  [0, -0.03],
+];
+const HANDLE = [
+  // 両端は横向きに入れ、薄いカップの内側へ突き抜けないようにする
+  [0.247, 0.385],
+  [0.29, 0.39],
+  [0.35, 0.42],
+  [0.435, 0.41],
+  [0.462, 0.32],
+  [0.42, 0.2],
+  [0.33, 0.11],
+  [0.26, 0.08],
+  [0.214, 0.077],
+];
+// こげ茶の台座と星。カップが紺・黒など濃いときはクリーム色
+const PLINTH_COLORS = [0x2b1d16, 0xfff6e0];
+
+/** 輪郭の点をなめらかにつないで、縦の軸のまわりに回した面 */
+function turned(T, points) {
+  const curve = new T.SplineCurve(points.map(([x, y]) => new T.Vector2(x, y)));
+  // 曲線が軸を越えると面が裏返るので、軸までで止める
+  const outline = curve.getPoints(48).map(({ x, y }) => new T.Vector2(Math.max(0, x), y));
+  return new T.LatheGeometry(outline, 56);
+}
+
+/** カップの外側の、高さ y での半径 */
+function cupRadius(y) {
+  const i = CUP_OUTSIDE.findIndex(([, top]) => top >= y);
+  const [[r0, y0], [r1, y1]] = [CUP_OUTSIDE[i - 1], CUP_OUTSIDE[i]];
+  return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+}
+
+/** カップの前の星。平らなままだと薄いカップの内側へ突き抜けるので、丸みに沿わせる */
+function cupStar(T) {
+  const star = flatGeometry(T, 'star', CUP_STAR.width);
+  star.computeBoundingBox();
+  const { min, max } = star.boundingBox;
+  star.scale(1, 1, CUP_STAR.depth / (max.z - min.z)).translate(0, CUP_STAR.y, 0);
+  const points = star.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    const r = cupRadius(points.getY(i)) + CUP_STAR.lift - CUP_STAR.depth / 2;
+    points.setZ(i, points.getZ(i) + Math.sqrt(r ** 2 - points.getX(i) ** 2));
+  }
+  star.computeVertexNormals();
+  return star;
+}
+
 /**
- * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕）を足し、足した mesh の一覧を返す。
+ * 取っ手と台座の付いた優勝カップ（docs/specs/trophy-shape.md）。前（+Z）と後ろは同じ見た目。返すのはカップ・取っ手・
+ * 脚・銘板で、台座と星は userData.trims に入れ、addAccents が足す。カップの口までの高さを height、底を y = bottom にする
+ */
+export function trophyGeometry(T, height, bottom) {
+  const handle = new T.CatmullRomCurve3(HANDLE.map(([x, y]) => new T.Vector3(x, y, 0)));
+  const plateFront = PLINTH.r + 0.008;
+  const cup = mergeGeometries(T, [
+    turned(T, CUP_OUTSIDE),
+    turned(T, CUP_INSIDE),
+    new T.SphereGeometry(0.056, 28, 18).scale(1, 0.7, 1).translate(0, -0.165, 0),
+    new T.TorusGeometry(CUP_RIM.r, CUP_RIM.tube, 12, 56)
+      .rotateX(Math.PI / 2)
+      .translate(0, -TROPHY_BOTTOM - CUP_RIM.tube, 0),
+    ...[0, Math.PI].map((turn) => new T.TubeGeometry(handle, 40, 0.021, 12).rotateY(turn)),
+    // 銘板は台座を前後に貫く 1 枚にする
+    slab(T, PLATE.w, plateFront * 2, PLATE.bottom, PLATE.top),
+  ]);
+  const plinth = mergeGeometries(T, [
+    new T.CylinderGeometry(PLINTH.r, PLINTH.r, PLINTH.top - TROPHY_BOTTOM, 56).translate(
+      0,
+      (PLINTH.top + TROPHY_BOTTOM) / 2,
+      0,
+    ),
+    // 上の段の底は、下の段の中に沈める（面が重なると、ちらついて見える）
+    new T.CylinderGeometry(
+      PLINTH.upperR,
+      PLINTH.upperR,
+      PLINTH.upperTop - PLINTH.top + 0.01,
+      56,
+    ).translate(0, (PLINTH.upperTop + PLINTH.top - 0.01) / 2, 0),
+    cupStar(T),
+    cupStar(T).rotateY(Math.PI),
+  ]);
+  for (const geometry of [cup, plinth]) {
+    geometry.scale(height, height, height).translate(0, bottom - TROPHY_BOTTOM * height, 0);
+  }
+  cup.userData.trims = [{ geometry: plinth, colors: PLINTH_COLORS }];
+  return cup;
+}
+
+/**
+ * 体と別の色の部分のある形の mesh に、その部分（魚・鳥の目、プレゼント箱のリボン、クリスマスツリーの飾り、だるまの顔と模様、ケーキのクリーム・いちご・火、宝箱の金具・金貨・宝石、雪だるまの帯・雪・顔・腕、優勝カップの台座・星）を足し、足した mesh の一覧を返す。
  * hex は体の色で、対比する色をここで選ぶ
  */
 export function addAccents(T, mesh, hex) {
@@ -1141,8 +1257,8 @@ function addTrim(T, mesh, hex, { geometry, colors }) {
   return trim;
 }
 
-// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない
-const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman'];
+// 表（+Z）のある形。だるま・宝箱・雪だるまは立体だが、顔・錠前と中身が前からしか見えない。優勝カップは、横から見ると取っ手が隠れる
+const FRONT_SHAPES = [...FLAT_SHAPES, 'daruma', 'treasureChest', 'snowman', 'trophy'];
 
 /**
  * 表のある形なら、表（+Z）を体験する人のいる原点へ向ける。ほかの形は向けない（いままでの見た目を変えない）。
@@ -1162,6 +1278,7 @@ const UPRIGHT_SHAPES = [
   'cake',
   'treasureChest',
   'snowman',
+  'trophy',
 ];
 
 /**

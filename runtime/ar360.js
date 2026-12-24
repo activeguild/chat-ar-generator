@@ -25,6 +25,7 @@ import {
   snowmanGeometry,
   spinShape,
   treasureChestGeometry,
+  trophyGeometry,
 } from './shapes.js';
 import { createSparkPoints } from './spark-points.js';
 import { createTapBurst } from './tap-burst.js';
@@ -278,6 +279,7 @@ const GEOMETRIES = {
   cake: (T) => cakeGeometry(T, 1, -0.5),
   treasureChest: (T) => treasureChestGeometry(T, 1, -0.5),
   snowman: (T) => snowmanGeometry(T, 1, -0.5),
+  trophy: (T) => trophyGeometry(T, 1, -0.5),
 };
 
 // ド・レ・ミ… の音階。オブジェクトごとに違う高さで鳴らし、どこにあるかを耳で区別できるようにする

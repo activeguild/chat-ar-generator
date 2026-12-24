@@ -44,6 +44,7 @@ export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
   cake: 'ケーキ',
   treasureChest: '宝箱',
   snowman: '雪だるま',
+  trophy: '優勝カップ',
 };
 
 export const SECTION_NAMES: Record<SceneSection, string> = {
