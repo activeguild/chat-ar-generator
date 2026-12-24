@@ -18,6 +18,7 @@ import {
   GLOW_EMISSIVE,
   giftGeometry,
   glowHalo,
+  snowmanGeometry,
   treasureChestGeometry,
 } from './shapes.js';
 
@@ -53,6 +54,7 @@ const GEOMETRIES = {
   daruma: () => darumaGeometry(THREE, 1, -0.5),
   cake: () => cakeGeometry(THREE, 1, -0.5),
   treasureChest: () => treasureChestGeometry(THREE, 1, -0.5),
+  snowman: () => snowmanGeometry(THREE, 1, -0.5),
 };
 
 let state = JSON.parse(document.getElementById('editor-state').textContent);
