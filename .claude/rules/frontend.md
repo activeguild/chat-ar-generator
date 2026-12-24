@@ -23,7 +23,7 @@ class コンポーネント、`any`、`interface`、型 import の区別、hooks
 
 ## スタイリング
 
-- 必ず `design.md` に従い、0 章の手順で進める（6.1 で部品を選ぶ → 足りなければ `design.md` に書いてから作る）。長さは `rem()` で包む
+- 必ず `design.md` に従い、0 章の手順で進める（1 章の 2 つの原則で置く場所とアイコンにするかを決める → 6.1 で部品を選ぶ → 足りなければ `design.md` に書いてから作る）。長さは `rem()` で包む
 - 固定のスタイルは CSS Modules（`.module.scss`）に書く。インライン `style` は実行時に決まる動的な値だけ
 - `select` の既定の矢印を消すときは `appearance: none` と `-webkit-appearance: none` をセットで書く（Safari / iOS WebView）
 - Grid / Flex の中間コンテナに `min-height: 0`（または `min-width: 0`）が無いと、`max-height` などの制約が子に伝わらない。`1fr` の行が縮まないときはここを疑う
