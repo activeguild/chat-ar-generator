@@ -1758,8 +1758,8 @@ export function startAr360(THREE, config) {
   }
 
   // ---------- パーティクル（花火・火花） ----------
-  function particleSystem(max, size, gravity, order) {
-    const points = createSparkPoints(THREE, max, size, order);
+  function particleSystem(max, size, gravity, look) {
+    const points = createSparkPoints(THREE, max, size, look);
     const { pos } = points;
     const vel = new Float32Array(max * 3);
     const life = new Float32Array(max);
@@ -1817,9 +1817,9 @@ export function startAr360(THREE, config) {
   );
   if (tapBurst) scene.add(tapBurst.object);
   // 花火は約 30 m 先なので、周囲の演出（ランタンのにじみが -3）や光の輪より先に描く。後から描くと、手前の雪などを塗りつぶす
-  const fireworks = particleSystem(5000, 1.1, 2.2, -4);
+  const fireworks = particleSystem(5000, 1.1, 2.2, { order: -4, hot: true });
   // 火花は見つけた物の所で弾けるので、ラベルや光の輪より後に描く
-  const sparks = particleSystem(1200, 0.16, 1.2, 1);
+  const sparks = particleSystem(1200, 0.16, 1.2, { order: 1, hot: false });
   const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
   function launchFirework(dir) {
     const center = dir.clone().multiplyScalar(30);

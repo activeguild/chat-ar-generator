@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 const RED = new THREE.Color(0xd7263d);
-const make = (max = 3) => createSparkPoints(THREE, max, 0.05, -4);
+const make = (hot = true) => createSparkPoints(THREE, 3, 0.05, { order: -4, hot });
 const attribute = (sparks: ReturnType<typeof make>, name: string, i: number) => {
   const { array, itemSize } = sparks.object.geometry.attributes[name];
   return Array.from(array.slice(i * itemSize, (i + 1) * itemSize) as Float32Array);
@@ -52,8 +52,14 @@ describe('createSparkPoints（花火・火花の粒。firework-on-bright.md）',
     const shader = { fragmentShader: THREE.ShaderLib.points.fragmentShader as string };
     make().object.material.onBeforeCompile(shader);
     expect(shader.fragmentShader).toMatch(
-      /#include <color_fragment>\s+diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\(1\.0\), 0\.6 \* smoothstep\(0\.24, 0\.0, length\(gl_PointCoord - 0\.5\)\)\);/,
+      /#include <color_fragment>\s+diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\(1\.0\), 0\.6 \* \(1\.0 - smoothstep\(0\.0, 0\.24, length\(gl_PointCoord - 0\.5\)\)\)\);/,
     );
+  });
+
+  it('見つけたときの火花は芯を白熱させない（黒い物でも物の色のまま弾ける）', () => {
+    const shader = { fragmentShader: THREE.ShaderLib.points.fragmentShader as string };
+    make(false).object.material.onBeforeCompile(shader);
+    expect(shader.fragmentShader).toBe(THREE.ShaderLib.points.fragmentShader);
   });
 
   it('明るさの 1.5 倍を濃さにし、1 で止める', () => {

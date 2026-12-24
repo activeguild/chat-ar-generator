@@ -854,7 +854,7 @@ void main() {
   // 画像にぴったり重ねた動画（-5）の後、周囲の演出（ランタンのにじみが -3）とほかの部品の前に描く。
   // 文字やカード、手前の演出を塗りつぶさないようにする
   const FW_ORDER = -4;
-  const fwPoints = createSparkPoints(THREE, FW_MAX, FW_SIZE, FW_ORDER);
+  const fwPoints = createSparkPoints(THREE, FW_MAX, FW_SIZE, { order: FW_ORDER, hot: true });
   const { pos: fwPos } = fwPoints;
   const fwVel = new Float32Array(FW_MAX * 3);
   const fwLife = new Float32Array(FW_MAX);

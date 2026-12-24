@@ -28,9 +28,10 @@ export function dotTexture(THREE, core = 0.3) {
  * 粒は、足して明るくする重ね方（加算）にしない。明るい背景では白く飽和して色が消え、透明なキャンバスでは
  * 消えかけの粒が黒い点になる。色はそのままに濃さで消していくと、暗い背景では加算とほぼ同じに見える。
  * order は透ける物の中で描く順（renderOrder）。遠くに片付けた粒が粒の群の中心をずらし、three.js の自動の並べ替え
- * （中心の遠い順）では、見る向きが少し変わるだけで前後が入れ替わるので、必ず決めて渡す
+ * （中心の遠い順）では、見る向きが少し変わるだけで前後が入れ替わるので、必ず決めて渡す。
+ * hot は粒の芯を白熱させるか。物の色で弾ける火花では、暗い色が灰色に見えるので使わない
  */
-export function createSparkPoints(THREE, max, size, order) {
+export function createSparkPoints(THREE, max, size, { order, hot }) {
   const pos = new Float32Array(max * 3);
   // 色と濃さ（RGBA）
   const col = new Float32Array(max * 4);
@@ -46,13 +47,15 @@ export function createSparkPoints(THREE, max, size, order) {
     depthWrite: false,
   });
   // 粒の芯だけを白熱させ、夜空でも光って見えるようにする。周りは色のままなので、白い背景でも色の輪が残る
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), ${HOT} * smoothstep(0.24, 0.0, length(gl_PointCoord - 0.5)));`,
-    );
-  };
+  if (hot) {
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), ${HOT} * (1.0 - smoothstep(0.0, 0.24, length(gl_PointCoord - 0.5))));`,
+      );
+    };
+  }
   const object = new THREE.Points(geometry, material);
   object.frustumCulled = false;
   object.renderOrder = order;
