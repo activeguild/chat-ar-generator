@@ -263,6 +263,23 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(press([front], mark)).toBe(apple.part);
     });
 
+    it('手に取る物として、文字と、かざした画像と同じ地を除いた、いちばん手前の部品を返す（part-pick-up.md の R6）', () => {
+      const { infos, star, video } = setup();
+      const photo = plain({ type: 'image' });
+      const text = plain({ type: 'text' });
+      const parts = [star.part, video.part, photo.part, text.part];
+      const at = (...meshes: unknown[]) =>
+        infos.frontPart(
+          meshes.map((object, i) => ({ object, distance: 1 + i })),
+          parts,
+        );
+      expect(at(photo.mesh, star.mesh)).toBe(photo.part);
+      expect(at(text.mesh, photo.mesh)).toBe(photo.part);
+      expect(at(video.mesh, star.mesh)).toBe(star.part);
+      expect(at(text.mesh)).toBeNull();
+      expect(at()).toBeNull();
+    });
+
     it('いちばん手前がボタンでも説明のある物でもない物かを伝える（開いている説明を閉じるだけにする）', () => {
       const { infos, apple, star } = setup();
       const front = { object: star.mesh, distance: 1 };

@@ -630,6 +630,32 @@ describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on
   });
 });
 
+describe('setConfig（画像トラッキングの手に取って見る設定。part-pick-up.md の R11）', () => {
+  const on = { ...itConfig, features: { ...itConfig.features, pickUp: true } };
+  const run = async (config: ArConfig, input: unknown) => {
+    const record = { ...itRecord(), config };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+    return { text, pickUp: (record.config as typeof itConfig).features.pickUp };
+  };
+
+  it('省いた書き出しでは前の true を残して知らせ、false を書けばやめられる', async () => {
+    const kept = await run(on, itInput);
+    expect(kept.pickUp).toBe(true);
+    expect(kept.text).toContain('features.pickUp（true）は書かれていなかったので');
+    const off = { ...itInput, features: { ...itInput.features, pickUp: false } };
+    const stopped = await run(on, off);
+    expect(stopped.pickUp).toBe(false);
+    expect(stopped.text).not.toContain('features.pickUp');
+  });
+
+  it('360 度から切り替えた書き出しでは、何も足さない', async () => {
+    const around = { ...editConfig, features: { ...editConfig.features, pickUp: true } };
+    const { text, pickUp } = await run(around, itInput);
+    expect(pickUp).toBeUndefined();
+    expect(text).not.toContain('features.pickUp');
+  });
+});
+
 describe('setConfig（部品の出た後の動きの引き継ぎ。part-motion.md の R9）', () => {
   const heart = {
     type: 'shape' as const,

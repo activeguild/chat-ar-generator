@@ -163,6 +163,34 @@ describe('renderImageTrackingPage', () => {
     );
   });
 
+  it('使い方の部品に、手に取れる物があるときだけ、押すと手に取れることを足す（part-pick-up.md の R9）', () => {
+    const at = { x: 0, y: 0, z: 0, size: 1, tilt: 0, appear: 'fade' } as const;
+    const heart = { type: 'shape', shape: 'heart', color: '#FF0000', spin: false, ...at } as const;
+    const photo = { type: 'image', file: 'image-1.jpg', ...at } as const;
+    const text = { type: 'text', text: '新発売', color: '#FF0000', ...at } as const;
+    const info = { heading: 'りんご', text: '' };
+    const howTo = (parts: ImageTrackingConfig['parts'], pickUp?: boolean) => {
+      const blocks: ImageTrackingConfig['lp']['blocks'] = [
+        ...itConfig.lp.blocks,
+        { type: 'howTo' },
+      ];
+      const features = { ...itConfig.features, ...(pickUp === undefined ? {} : { pickUp }) };
+      const config = { ...itConfig, parts, features, lp: { ...itConfig.lp, blocks } };
+      return parse(renderImageTrackingPage(config)).querySelector('#start .small')?.textContent;
+    };
+    const TAKE = '物を押すと、手に取って、なぞって回しながら見られます。';
+    const INFO = '「＋」の付いた物を押すと、説明が出ます。';
+    expect(howTo([heart], true)).toBe(IMAGE_TRACKING_HOW_TO + TAKE);
+    expect(howTo([photo], true)).toBe(IMAGE_TRACKING_HOW_TO + TAKE);
+    expect(howTo([{ ...heart, info }, photo], true)).toBe(
+      `${IMAGE_TRACKING_HOW_TO}「＋」の無い${TAKE}${INFO}`,
+    );
+    expect(howTo([{ ...heart, info }, text], true)).toBe(IMAGE_TRACKING_HOW_TO + INFO);
+    expect(howTo([text], true)).toBe(IMAGE_TRACKING_HOW_TO);
+    expect(howTo([heart], false)).toBe(IMAGE_TRACKING_HOW_TO);
+    expect(howTo([heart])).toBe(IMAGE_TRACKING_HOW_TO);
+  });
+
   it('使い方の部品には画像トラッキングの使い方を出す', () => {
     const config: ImageTrackingConfig = {
       ...itConfig,

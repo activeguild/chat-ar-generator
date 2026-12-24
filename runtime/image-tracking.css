@@ -195,6 +195,15 @@ body.it-error .part-info-hint {
   display: none;
 }
 /* 説明を読んでいる間は、かざす案内を重ねない（閉じると出る） */
-body.info-open #guide {
+body.info-open #guide,
+body.hand-held #guide {
   visibility: hidden;
+}
+/* 手に取っている間の案内（part-pick-up.md） */
+p.hand-hint {
+  margin: 0;
+}
+p.hand-hint[hidden],
+body.it-error p.hand-hint {
+  display: none;
 }

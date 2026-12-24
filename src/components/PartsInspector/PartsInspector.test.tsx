@@ -822,6 +822,21 @@ describe('PartsInspector', () => {
     expect(screen.queryByLabelText(name)).toBeNull();
   });
 
+  it('機能: 手に取って見るを選べ、編集画面では動かないことを添える（part-pick-up.md の R10）', async () => {
+    render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
+    const check = screen.getByRole('checkbox', { name: '手に取って見る' });
+    const note =
+      '編集画面では動きません。書き出したページで物や写真を押すと、手元に来て、なぞって回せます';
+    expect(check).not.toBeChecked();
+    expect(screen.queryByText(note)).toBeNull();
+    await userEvent.click(check);
+    expect(latest).toEqual({ ...itConfig, features: { ...itConfig.features, pickUp: true } });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    await userEvent.click(check);
+    expect(latest).toEqual({ ...itConfig, features: { ...itConfig.features, pickUp: false } });
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
   it('機能: タップの演出の種類と色（1〜3 色）を直せる', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
     const tap = screen.getByLabelText('タップの演出');

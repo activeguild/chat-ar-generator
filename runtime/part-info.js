@@ -230,6 +230,17 @@ export function createPartInfo(
     return null;
   }
 
+  /** 押した所にある物を、手前から並べる（かざした画像と同じ地・透明な所は除く） */
+  function solidAt(hits, parts) {
+    const solid = [];
+    for (const hit of hits) {
+      const part = ownerOf(hit.object, parts);
+      // 画像全体に重ねた動画は、かざした画像と同じ地とみなす
+      if (part && !part.spec.fitImage && !transparent(hit, part.spec)) solid.push({ hit, part });
+    }
+    return solid;
+  }
+
   return {
     add,
     open,
@@ -238,6 +249,9 @@ export function createPartInfo(
     /** 開いた・閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
     settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
     markAt,
+    /** 押した所のいちばん手前の部品。文字は数えない（写真に重ねた見出しの上を押しても、写真を取れるように） */
+    frontPart: (hits, parts) =>
+      solidAt(hits, parts).find(({ part }) => part.spec.type !== 'text')?.part ?? null,
     /**
      * 押した所にあるもの。part は説明のある物、button は押せるボタンに当たったもの（どちらも無ければ null。
      * 両方になることは無い）。plain は、いちばん手前がボタンでも説明のある物でもない物か。
@@ -247,12 +261,7 @@ export function createPartInfo(
       // 印はいつも手前に見えるので先に見る
       const marked = markAt(x, y, 0);
       if (marked) return { part: marked, button: null, plain: false };
-      const solid = [];
-      for (const hit of hits) {
-        const part = ownerOf(hit.object, parts);
-        // 画像全体に重ねた動画は、かざした画像と同じ地とみなす
-        if (part && !part.spec.fitImage && !transparent(hit, part.spec)) solid.push({ hit, part });
-      }
+      const solid = solidAt(hits, parts);
       // 印のまわりのゆとりは、別の物を押したときには使わない
       if (solid.length === 0) return { part: markAt(x, y, margin), button: null, plain: false };
       const front = solid.filter(({ hit }) => hit.distance - solid[0].hit.distance <= SAME_PLANE);

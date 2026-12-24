@@ -157,6 +157,16 @@ export function PartsInspector({
           errorsAt={errorsAt}
           onChange={(tap) => onChange({ ...config, features: { ...config.features, tap } })}
         />
+        <CheckField
+          label="手に取って見る"
+          checked={config.features.pickUp === true}
+          onChange={(pickUp) => onChange({ ...config, features: { ...config.features, pickUp } })}
+        />
+        {config.features.pickUp && (
+          <p className={styles.note}>
+            編集画面では動きません。書き出したページで物や写真を押すと、手元に来て、なぞって回せます
+          </p>
+        )}
       </FieldGroup>
     );
   }

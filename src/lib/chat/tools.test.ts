@@ -1428,6 +1428,26 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(ImageTrackingInput.shape.target.shape.showOnPc.description).toBe(showOnPc.description);
   });
 
+  it('手に取って見る設定を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきを伝える（part-pick-up.md の R11）', () => {
+    const { features } = schema.properties as unknown as {
+      features: {
+        properties: { pickUp: { type: string; description: string } };
+        required: string[];
+      };
+    };
+    const { pickUp } = features.properties;
+    expect(pickUp.type).toBe('boolean');
+    expect(pickUp.description).toContain('省くと前の値が残るので、やめるときは false を書く');
+    expect(features.required).toEqual(['fireworks', 'ambient']);
+    expect(ImageTrackingInput.shape.features.shape.pickUp.description).toBe(pickUp.description);
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.startsWith('- 押した物を手に取って見られるようにできる'),
+    );
+    expect(line).toContain('商品・作品・記念の品・写真');
+    expect(line).toContain('説明のある物は、押すと説明が出る');
+    expect(line).toContain('省くと前の値が残り、やめるときは false を書く');
+  });
+
   it('プロンプトで、PC の画面でも試してもらうか、来てもらうかを聞かせる（lp-target-on-pc.md の R7）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('target.showOnPc'));
     expect(line).toContain('「かざす画像を出す」のボタン');

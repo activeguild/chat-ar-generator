@@ -11,12 +11,21 @@ import {
   renderLp,
 } from '../ar360/page';
 import type { GizmoMode } from '../ar360/sceneEditorPage';
-import { hasPartInfo, type ImageTrackingConfig } from './config';
+import { canPickUp, hasPartInfo, type ImageTrackingConfig } from './config';
 import { guideFile } from './target';
 
 /** LP の「使い方」の部品に出す文。傾きセンサーは使わないので、カメラの許可だけを案内する */
 export const IMAGE_TRACKING_HOW_TO =
   'カメラの許可を求められたら「許可」を選んでください。カメラをかざす画像に向けると、画像の上に AR が現れます。';
+
+function howToText(config: ImageTrackingConfig): string {
+  const explains = hasPartInfo(config);
+  const pickUp =
+    config.features.pickUp && config.parts.some(canPickUp)
+      ? `${explains ? '「＋」の無い' : ''}物を押すと、手に取って、なぞって回しながら見られます。`
+      : '';
+  return IMAGE_TRACKING_HOW_TO + pickUp + (explains ? INFO_HOW_TO : '');
+}
 
 /** 3D の編集画面の中央（机の上の部品を選んで動かす。R15）で組み立てるときの指定 */
 export type PartsEditor = {
@@ -50,6 +59,7 @@ const NESTED_SCRIPTS = [
   'open-on-phone.js',
   'part-appear.js',
   'part-info.js',
+  'pick-up.js',
   'shapes.js',
   'spark-points.js',
   'start-trouble.js',
@@ -74,7 +84,7 @@ export function renderImageTrackingPage(
       : '';
   const blurFile = lp.background.type === 'blurredPanorama' ? target.file : undefined;
 
-  const howTo = IMAGE_TRACKING_HOW_TO + (hasPartInfo(config) ? INFO_HOW_TO : '');
+  const howTo = howToText(config);
 
   return `<!DOCTYPE html>
 <html lang="ja">

@@ -297,6 +297,10 @@ describe('nextRequests（画像トラッキング）', () => {
         '押すと説明が出るようにする',
         '置いた物を押すと、その物の説明が出るようにしてください。伝えたいことは、',
       ],
+      [
+        '物を手に取って見られるようにする',
+        '物を押すと、目の前で回しながら見られるようにしてください。',
+      ],
       ['友だちに送るボタンを付ける', '開始画面に、友だちに送れる共有ボタンを付けてください。'],
       [
         'PC の画面でも試せるようにする',
@@ -319,6 +323,19 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels({ ...bare, parts: [shape, link] })).not.toContain(LINK);
     expect(labels({ ...bare, parts: [card([buy])] })).not.toContain(LINK);
     expect(labels({ ...bare, parts: [card([])] })).toContain(LINK);
+  });
+
+  it('手に取れる部品（説明の無い 3D の形か画像）があり、手に取って見る設定が OFF のときだけ、それを出す（part-pick-up.md の R12）', () => {
+    const PICK_UP = '物を手に取って見られるようにする';
+    const on = { ...bare.features, pickUp: true };
+    const off = { ...bare.features, pickUp: false };
+    const explained = { ...shape, info: { heading: 'りんご', text: '' } };
+    expect(labels({ ...bare, parts: [shape] })).toContain(PICK_UP);
+    expect(labels({ ...bare, parts: [shape], features: off })).toContain(PICK_UP);
+    expect(labels({ ...bare, parts: [shape], features: on })).not.toContain(PICK_UP);
+    expect(labels({ ...bare, parts: [explained] })).not.toContain(PICK_UP);
+    expect(labels({ ...bare, parts: [explained, shape] })).toContain(PICK_UP);
+    expect(labels({ ...bare, parts: [link] })).not.toContain(PICK_UP);
   });
 
   it('部品が上限（20 個）なら、ページへの案内を出さない', () => {
