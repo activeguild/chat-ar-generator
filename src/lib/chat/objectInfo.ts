@@ -6,17 +6,28 @@ type ObjectSpec = Ar360Config['objects'][number];
 type HasInfo = { info?: ObjectInfo | null };
 const headings = (list: Info[]) => list.map((info) => info.heading).join('・');
 const withLabel = (list: ObjectSpec[], label: string) => list.filter((o) => o.label === label);
-/** before の説明のうち、after に無いもの。同じ文の説明は数も合わせる */
-function missingInfos(before: HasInfo[], after: HasInfo[]): Info[] {
-  const left = after.map((o) => stableJson(o.info));
+const sameText = (a?: Info | null, b?: Info | null) =>
+  a?.heading === b?.heading && a?.text === b?.text;
+
+/** before の説明のうち、after に無いもの（wrote が、書いてあるとみなす条件）。同じ文の説明は数も合わせる */
+function missingInfos(
+  before: HasInfo[],
+  after: HasInfo[],
+  wrote: (old: ObjectInfo, next: ObjectInfo) => boolean,
+): Info[] {
+  const left = after.flatMap((o) => o.info ?? []);
   return before.flatMap(({ info }) => {
     if (!info) return [];
-    const index = left.indexOf(stableJson(info));
+    const index = left.findIndex((next) => wrote(info, next));
     if (index === -1) return [info];
     left.splice(index, 1);
     return [];
   });
 }
+
+/** くじの見出しと文だけを写し、ほかの結果を書き忘れたか（やめるときは null を書く） */
+const forgotOthers = (old?: ObjectInfo | null, next?: ObjectInfo | null) =>
+  Boolean(old?.others) && next?.others === undefined;
 
 const DEFAULTS = {
   scale: 1,
@@ -62,11 +73,19 @@ function isRewritten(
 ): boolean {
   const info = after[index]?.info;
   if (before.length !== after.length || owners[index] || info === undefined) return false;
-  if (info && before.some((o) => stableJson(o.info) === stableJson(info))) return false;
-  // 見出しと文だけを写して、くじのほかの結果を書き忘れたのかもしれない
-  if (info && info.others === undefined && before[index]?.info?.others) return false;
-  const settings = settingsOf(before[index] as ObjectSpec);
+  if (info && before.some((o) => sameText(o.info, info))) return false;
+  const old = before[index] as ObjectSpec;
+  // くじの見出しと文が、ほかの結果を省いてどこかに書かれていれば、写して書き忘れたのかもしれない
+  if (after.some((o) => sameText(o.info, old.info) && forgotOthers(old.info, o.info))) return false;
+  const settings = settingsOf(old);
   return !after.some((o, i) => o.info === undefined && (!owners[i] || settingsOf(o) === settings));
+}
+
+/** くじをやめる null は、設定に残さない */
+function withoutNullOthers(o: ObjectSpec): ObjectSpec {
+  if (o.info?.others !== null) return o;
+  const { others: _, ...single } = o.info;
+  return { ...o, info: single };
 }
 
 /**
@@ -88,20 +107,22 @@ export function keepObjectInfo(
       kept.push(old);
       return { ...o, info: old };
     }
-    if (!info) return info === null ? rest : o;
-    const { others, ...single } = info;
-    if (others === undefined && old?.others) {
+    if (info && forgotOthers(old, info)) {
       keptLots.push(info);
-      return { ...o, info: { ...single, others: old.others } };
+      return { ...o, info: { ...info, others: old?.others } };
     }
-    return others === null ? { ...o, info: single } : o;
+    return info === null ? rest : o;
   });
   // 自分の説明のままの物は除いて比べる（同じ文の説明がほかで外れたのを、残っていると取り違えないように）
-  const others = objects.filter((o, i) => stableJson(o.info) !== stableJson(owners[i]?.info));
+  const others = objects.filter((o, i) => !sameText(o.info, owners[i]?.info));
   const orphans = before.filter(
     (o, i) => !owners.includes(o) && !isRewritten(before, after, owners, i),
   );
-  const lost = missingInfos(orphans, others);
+  const lost = missingInfos(
+    orphans,
+    others,
+    (old, next) => sameText(old, next) && !forgotOthers(old, next),
+  );
   const notice =
     (kept.length === 0
       ? ''
@@ -112,13 +133,19 @@ export function keepObjectInfo(
     (lost.length === 0
       ? ''
       : `前の説明（${headings(lost)}）は、付いていた物が無くなったか、どの物のものか決められないので外れました。残すときは、その物に info を書いて、もう一度書き出してください。`);
-  return { objects, notice };
+  return { objects: objects.map(withoutNullOthers), notice };
 }
 
 /** AR の種類を変えた書き出しで、前の説明のうち書き写されなかったものを知らせる文（無ければ空文字） */
 export function lostByKind(before: HasInfo[], after: HasInfo[]): string {
-  const lost = missingInfos(before, after);
-  return lost.length === 0
-    ? ''
-    : `AR の種類が変わったので、前の説明（${headings(lost)}）は残していません。残すときは、付ける物の info に書いて、もう一度書き出してください。`;
+  const lost = missingInfos(before, after, sameText);
+  // くじのあるのは 360 度だけなので、前にあれば、画像トラッキングに変えた書き出し
+  const lots = before.flatMap(({ info }) => (info?.others ? [info] : []));
+  const notice =
+    lost.length === 0
+      ? ''
+      : `AR の種類が変わったので、前の説明（${headings(lost)}）は残していません。残すときは、付ける物の info に書いて、もう一度書き出してください。`;
+  return lots.length === 0
+    ? notice
+    : `${notice}画像トラッキングではくじを使えないので、前のくじ（${headings(lots)}）のほかの結果は残していません。ユーザーに伝えてください。`;
 }

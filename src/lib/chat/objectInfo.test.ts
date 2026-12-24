@@ -196,6 +196,24 @@ describe('keepObjectInfo のくじ（ar360-tap-lot.md の R7）', () => {
     expect(run({ ...GOOD, others: null })).toBe('');
     expect(run(null)).toBe('');
   });
+
+  it('ほかの物の説明を写しただけなら、others を省いても null でも、書き直しとはみなさない', () => {
+    const other = { heading: '入口', text: '' };
+    const run = (y: ObjectSpec['info'], p: ObjectSpec['info']) =>
+      keepObjectInfo(
+        [make('x', { info: MOON }), make('y', { info: y })],
+        [make('p', { info: p }), make('q', { info: other })],
+      ).notice;
+    expect(run(STAR, STAR)).toBe(LOST('月のランプ'));
+    expect(run(STAR, { ...STAR, others: null })).toBe(LOST('月のランプ'));
+    expect(run(LOT, GOOD)).toBe(LOST('月のランプ・大吉'));
+  });
+
+  it('自分の説明に null を付けて書いた物を、ほかで外れた同じ文の説明と取り違えない', () => {
+    const twins = [make('月', { info: MOON }), make('木', { info: { ...MOON } })];
+    const after = [make('月', { info: { ...MOON, others: null } }), make('太陽')];
+    expect(keepObjectInfo(twins, after).notice).toBe(LOST('月のランプ'));
+  });
 });
 
 const BY_KIND = (names: string) =>
@@ -210,5 +228,16 @@ describe('lostByKind（AR の種類を変えたとき）', () => {
     expect(lostByKind([{ info: MOON }, { info: MOON }], [{ info: MOON }])).toBe(
       BY_KIND('月のランプ'),
     );
+  });
+
+  it('くじは画像トラッキングに残せないことを、書き写した見出しと文とは分けて知らせる（ar360-tap-lot.md の R7）', () => {
+    const lot = { info: { ...MOON, others: [STAR] } };
+    const dropped =
+      '画像トラッキングではくじを使えないので、前のくじ（月のランプ）のほかの結果は残していません。ユーザーに伝えてください。';
+    expect(lostByKind([lot], [{ info: MOON }])).toBe(dropped);
+    expect(lostByKind([lot], [])).toBe(BY_KIND('月のランプ') + dropped);
+    // 画像トラッキングの説明を写して、360 度でくじにした・null を書いた
+    expect(lostByKind([{ info: MOON }], [lot])).toBe('');
+    expect(lostByKind([{ info: MOON }], [{ info: { ...MOON, others: null } }])).toBe('');
   });
 });
