@@ -1571,6 +1571,7 @@ export function startAr360(THREE, config) {
   // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
   // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
   const DONE_MIN_HEIGHT = 120;
+  const doneBody = doneCard?.querySelector('.done-body');
   const doneActions = doneCard?.querySelector('.done-actions');
   function fitDoneCard() {
     if (doneCard.hidden) return;
@@ -1580,10 +1581,20 @@ export function startAr360(THREE, config) {
       innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top + 8,
     );
     // 左右に並ぶ背の低い画面では、ボタンの列（とカードの上下の余白 24px）が全部入る高さ。縦に並ぶ画面では列の高さは 0
-    const needed = Math.max(DONE_MIN_HEIGHT, doneActions.offsetHeight + 24);
+    const needed = doneActions.offsetHeight === 0 ? DONE_MIN_HEIGHT : doneActions.offsetHeight + 24;
     const fits = innerHeight - top - bottom >= needed;
     doneCard.style.paddingTop = `${fits ? top : 16}px`;
     doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
+    // 左右に並ぶ画面では、文の列だけがスクロールする。「閉じる」はその外にあり、Safari は中に押せる物の無い列を
+    // Tab で選べないので、入り切らないときだけ選べるようにする
+    doneBody.removeAttribute('tabindex');
+    doneBody.removeAttribute('role');
+    doneBody.removeAttribute('aria-label');
+    if (doneBody.scrollHeight > doneBody.clientHeight + 1) {
+      doneBody.tabIndex = 0;
+      doneBody.setAttribute('role', 'group');
+      doneBody.setAttribute('aria-label', 'メッセージ');
+    }
   }
   function openDoneCard() {
     doneCard.hidden = false;

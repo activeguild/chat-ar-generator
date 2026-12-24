@@ -1107,8 +1107,20 @@ body.photo-open #done.card {
   .done-body > :first-child {
     margin-top: auto;
   }
-  .done-body > :last-child {
+  .done-body > :last-child,
+  .done-body > #doneHeading:last-child {
     margin-bottom: auto;
+  }
+  /* 文が入り切らないとき（ar360.js の fitDoneCard が tabindex を付ける）。スクロールバーの出ない端末でも続きがあると分かる
+     よう、下の端を薄くする。一番下まで動かしたときに最後の行が薄くならないよう、同じだけ余白を足す */
+  .done-body[tabindex] {
+    padding-bottom: 20px;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+  }
+  .done-body:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: -2px;
   }
   #doneHeading {
     font-size: 1.25rem;
