@@ -24,6 +24,16 @@ describe('renderImageTrackingPage', () => {
     expect(guide?.hasAttribute('hidden')).toBe(true);
     expect(guide?.querySelector('img')?.getAttribute('src')).toBe('./image-1-guide.png');
     expect(guide?.textContent).toContain('画像にかざしてください');
+    // 映し方のコツは、初めは隠しておき、出たら読み上げられる所に入れる
+    const tips = guide?.querySelector('#aimTips');
+    expect(tips?.hasAttribute('hidden')).toBe(true);
+    expect(tips?.parentElement?.getAttribute('role')).toBe('status');
+    expect(tips?.querySelector('p')?.textContent).toBe('見つからないときは');
+    expect(Array.from(tips?.querySelectorAll('li') ?? [], (li) => li.textContent)).toEqual([
+      '画像の全体を、画面に大きく映す',
+      '光の反射や影がかからない向きにする',
+      'スマホを止めて、ピントを合わせる',
+    ]);
     const script = doc.querySelector('script[type="module"]')?.textContent ?? '';
     expect(script).toContain("from './three.module.js'");
     expect(script).toContain("from './image-tracking.js'");

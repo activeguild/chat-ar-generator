@@ -1879,6 +1879,7 @@ describe('projectService（画像トラッキング）', () => {
     const files = await readdir(service.outputDir(id));
     for (const name of [
       'index.html',
+      'aim-guide.js',
       'lp-share.js',
       'lp-start-button.js',
       'open-on-phone.js',

@@ -25,6 +25,7 @@ beforeEach(async () => {
     'image-tracking.js',
     'image-tracking.css',
     'ar360.css',
+    'aim-guide.js',
     'ambient.js',
     'context-lost.js',
     'shapes.js',
@@ -70,6 +71,7 @@ describe('publishImageTracking', () => {
     });
     expect((await readdir(outputDir)).sort()).toEqual([
       '8thwall-licenses.txt',
+      'aim-guide.js',
       'ambient.js',
       'ar360.css',
       'context-lost.js',

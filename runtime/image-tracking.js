@@ -7,6 +7,7 @@
 // 部品の座標（image フレーム）: かざす画像の中心が原点、画像の幅が 1。x は右・y は上・z は画像の面から手前。
 // エンジンの画像のフレームも x・y が画像の面、z が面の法線なので、anchor（画像に合わせて毎フレーム動かす群）の
 // 中にそのまま置ける。
+import { createAimGuide } from './aim-guide.js';
 import { createAmbient } from './ambient.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
@@ -132,6 +133,7 @@ function imageFrame(props) {
 export function startImageTracking(THREE, config) {
   const $ = (id) => document.getElementById(id);
   const note = $('note');
+  const aim = createAimGuide({ guide: $('guide'), tips: $('aimTips') });
   const editor = config.editor ?? null;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
@@ -1140,7 +1142,7 @@ void main() {
     if (found) return;
     found = true;
     anchor.visible = true;
-    $('guide')?.setAttribute('hidden', '');
+    aim.hide();
     for (const part of parts) {
       part.place.holder.visible = false;
       if (!part.waiting) schedule(part);
@@ -1152,7 +1154,7 @@ void main() {
     if (!found) return;
     found = false;
     anchor.visible = false;
-    $('guide')?.removeAttribute('hidden');
+    aim.show();
     // 待っている部品は待ちをやめ、見つけ直したときに待ち直す（決定 75）
     for (const part of parts) {
       part.shown = false;
@@ -1447,7 +1449,7 @@ void main() {
   function showError(kind) {
     letScreenSleep();
     document.body.classList.add('it-error');
-    $('guide')?.setAttribute('hidden', '');
+    aim.hide();
     showTrouble(note, kind, { preview });
   }
 
@@ -1724,7 +1726,8 @@ void main() {
           onCameraStatusChange: ({ status, reason }) => {
             if (status === 'hasVideo') {
               cameraReady = true;
-              $('guide')?.removeAttribute('hidden');
+              // iPhone で戻ってきたときなど、見つけている間にカメラを開き直すことがある
+              if (!found) aim.show();
             }
             if (status === 'failed' || status === 'denied') showError(cameraTrouble(reason));
           },
@@ -1750,7 +1753,9 @@ void main() {
           },
           onRender: () => {
             const now = performance.now();
-            animate(Math.min(MAX_ELAPSED, (now - lastRender) / 1000));
+            const elapsed = Math.min(MAX_ELAPSED, (now - lastRender) / 1000);
+            animate(elapsed);
+            aim.update(elapsed);
             lastRender = now;
             draw();
           },
