@@ -36,7 +36,8 @@ type SizeRule = { property: RegExp; allowed: (value: string) => boolean; use: st
 
 // 端末や部品から受け取る値の名前（env() / var() の 1 つ目。予備の値は見る）・関数の名前（rem( / math.max( など）・!important・
 // 変数の名前空間（v.$x の v.）は、トークンを使っているかどうかに関わらない
-const NEUTRAL = /\b(?:env|var)\(\s*[\w-]+|(?:[\w-]+\.)?[\w-]+(?=\()|!important|[\w-]+\.(?=\$)/g;
+const NEUTRAL =
+  /\b(?:env|var)\((?:#\{[^}]*\}|[^,)])*|(?:[\w-]+\.)?[\w-]+(?=\()|!important|[\w-]+\.(?=\$)/g;
 
 /** 値が、names のどれかで始まる変数と keywords だけでできているか */
 const onlyTokens = (value: string, names: string[], keywords: string[]) =>
@@ -68,7 +69,7 @@ const SIZE_RULES: SizeRule[] = [
   tokenRule(
     /^(padding|margin|gap|row-gap|column-gap)(-[a-z]+)*$/,
     ['$spacing-', '$size-'],
-    ['0', 'auto', 'inherit', '100%', '-100%'],
+    ['0', '0px', 'auto', 'inherit', '100%', '-100%'],
   ),
 ];
 
