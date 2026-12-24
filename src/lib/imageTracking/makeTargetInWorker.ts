@@ -2,16 +2,20 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { MadeTarget } from './target';
 
+/** 読み取りを打ち切る上限。megabytes は、読み始めてから増えたプロセス全体のメモリ */
+type Limits = { ms: number; megabytes: number };
+
 /**
  * いちばん重い正しい画像（4096×4096 画素・10 MB 近いプログレッシブの JPEG。約 5 秒・約 950 MB）でも余る上限。
- * megabytes は、読み始めてから増えたプロセス全体のメモリ。同時に届いた動画など、ほかの処理の分（50 MB の動画 1 本で
- * 数百 MB）も入るので、正しい画像を断らないよう広く取る
+ * 増えたメモリには、同時に届いた動画など、ほかの処理の分も入る。正しい画像を断らないよう 3000 MB まで許し、
+ * 空きの少ない PC では、サーバーごと落ちる前に止まるよう 1500 MB まで下げる
  */
-export const TARGET_LIMITS = { ms: 20_000, megabytes: 3000 };
+export function targetLimits(): Limits {
+  const half = process.availableMemory() / 1e6 / 2;
+  return { ms: 20_000, megabytes: Math.min(3000, Math.max(1500, half)) };
+}
 
 const CHECK_MS = 50;
-
-type Limits = typeof TARGET_LIMITS;
 
 function run(data: Buffer, limits: Limits): Promise<MadeTarget | null> {
   return new Promise((resolve, reject) => {
@@ -66,11 +70,8 @@ let last: Promise<unknown> = Promise.resolve();
  * サーバーを止めずに打ち切り、読めない画像と同じ null を返す。
  * 1 枚で 1 GB 近く使うことがあるので、重ならないように 1 枚ずつ動かす
  */
-export function makeTargetInWorker(
-  data: Buffer,
-  limits: Limits = TARGET_LIMITS,
-): Promise<MadeTarget | null> {
-  const made = last.then(() => run(data, limits));
+export function makeTargetInWorker(data: Buffer, limits?: Limits): Promise<MadeTarget | null> {
+  const made = last.then(() => run(data, limits ?? targetLimits()));
   last = made.catch(() => {});
   return made;
 }

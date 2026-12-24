@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DC_SCAN, jpegFrame, progressiveJpeg, REFINE_SCAN } from '../../../test/jpegFile';
 import { pngImage } from '../../../test/mediaFiles';
-import { makeTargetInWorker, TARGET_LIMITS } from './makeTargetInWorker';
+import { makeTargetInWorker, targetLimits } from './makeTargetInWorker';
 import { makeTarget } from './target';
 
 /** 4096×4096 画素・約 200 KB で、ふつうに読むと何分もかかる JPEG */
@@ -27,7 +27,7 @@ describe('makeTargetInWorker', { timeout: 40_000 }, () => {
     const timer = setInterval(() => {
       ticks += 1;
     }, 50);
-    expect(await makeTargetInWorker(slow, { ...TARGET_LIMITS, ms: 1500 })).toBeNull();
+    expect(await makeTargetInWorker(slow, { ...targetLimits(), ms: 1500 })).toBeNull();
     clearInterval(timer);
     expect(ticks).toBeGreaterThan(10);
     expect(log).toHaveBeenCalledWith(
@@ -69,8 +69,16 @@ describe('makeTargetInWorker', { timeout: 40_000 }, () => {
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ message: 'heap' }));
   });
 
-  it('いちばん重い正しい画像（約 1 GB）と同時に、大きな動画がいくつか届いても断らない上限にする', () => {
-    expect(TARGET_LIMITS).toEqual({ ms: 20_000, megabytes: 3000 });
+  it.each([
+    [500, 1500],
+    [3000, 1500],
+    [3002, 1501],
+    [5998, 2999],
+    [6000, 3000],
+    [32_000, 3000],
+  ])('メモリの上限は、空き %i MB なら %i MB（空きの半分。1500〜3000 MB）', (free, megabytes) => {
+    vi.spyOn(process, 'availableMemory').mockReturnValue(free * 1e6);
+    expect(targetLimits()).toEqual({ ms: 20_000, megabytes });
   });
 
   it('スレッドを動かせないときは、画像のせいにせず例外にする。次の画像は読める', async () => {
@@ -83,7 +91,7 @@ describe('makeTargetInWorker', { timeout: 40_000 }, () => {
   it('続けて頼まれたら、前の画像が終わってから次を読む', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const done: string[] = [];
-    const first = makeTargetInWorker(slow, { ...TARGET_LIMITS, ms: 1000 });
+    const first = makeTargetInWorker(slow, { ...targetLimits(), ms: 1000 });
     const second = makeTargetInWorker(pngImage(480, 640, false));
     await Promise.all([
       first.then(() => done.push('first')),
