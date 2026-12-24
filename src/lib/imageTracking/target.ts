@@ -1,5 +1,6 @@
 import { decode as decodeJpeg } from 'jpeg-js';
 import { PNG } from 'pngjs';
+import { checkPng } from '../images/checkPng';
 import { imageInfo } from '../images/imageInfo';
 import { jpegOrientation, orientedSize } from '../images/jpegOrientation';
 
@@ -114,7 +115,10 @@ function decodeImage(data: Buffer): Rgba | null {
   const info = imageInfo(data);
   if (info === null) return null;
   try {
-    if (info.type === 'png') return PNG.sync.read(data);
+    if (info.type === 'png') {
+      checkPng(data);
+      return PNG.sync.read(data);
+    }
     const image = decodeJpeg(data, { useTArray: true, formatAsRGBA: true });
     return orient(image, jpegOrientation(data));
   } catch (error) {
