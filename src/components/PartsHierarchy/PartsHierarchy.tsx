@@ -63,7 +63,7 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
           type="button"
           className={styles.icon}
           aria-label="選んだ部品を複製"
-          title="選んだ部品を複製"
+          title="選んだ部品を複製（Ctrl+D / ⌘D）"
           disabled={selectedPart === null || !canDuplicatePart(config, selectedPart)}
           onClick={() => duplicate(selectedPart as number)}
         >
@@ -73,7 +73,7 @@ export function PartsHierarchy({ config, uploads, media, selection, onSelect, on
           type="button"
           className={styles.icon}
           aria-label="選んだ部品を削除"
-          title="選んだ部品を削除"
+          title="選んだ部品を削除（Delete）"
           disabled={selectedPart === null || parts.length <= 1}
           onClick={() => remove(selectedPart as number)}
         >

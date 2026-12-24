@@ -135,7 +135,7 @@ export function LpLayers({
           type="button"
           className={styles.icon}
           aria-label="選んだ部品を複製"
-          title="選んだ部品を複製"
+          title="選んだ部品を複製（Ctrl+D / ⌘D）"
           disabled={selected === null || !canDuplicateBlock(config, selected)}
           onClick={() => duplicate(selected as number)}
         >
@@ -184,6 +184,7 @@ export function LpLayers({
               type="button"
               className={styles.icon}
               aria-label={`${i + 1} 番目を削除`}
+              title={selected === i ? '選んだ部品を削除（Delete）' : '部品を削除'}
               disabled={block.type === 'button' || blocks.length <= 1}
               onClick={() => remove(i)}
             >

@@ -37,6 +37,14 @@ import { SceneInspector } from '../SceneInspector/SceneInspector';
 import { SceneView } from '../SceneView/SceneView';
 import { draftProblems, nextProblem, type ProblemSelection } from './draftProblems';
 import styles from './EditorOverlay.module.scss';
+import {
+  editSelection,
+  isTyping,
+  NOTHING,
+  type Selection,
+  type SelectionEdit,
+  selectionKey,
+} from './selectionKeys';
 
 export const NARROW_MESSAGE = '編集は幅 768px 以上の画面で使えます';
 
@@ -57,14 +65,6 @@ type Props = {
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
 };
-
-/** 選んでいるもの。編集画面ごとに 1 つだけを使う */
-type Selection = {
-  block: number | null;
-  scene: SceneSelection | null;
-  part: PartsSelection | null;
-};
-const NOTHING: Selection = { block: null, scene: null, part: null };
 
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
@@ -171,15 +171,44 @@ export function EditorOverlay({
   };
 
   const editable = wide && !uploading && !hidden;
-  const step = (type: 'undo' | 'redo') => {
+  const step = (type: 'undo' | 'redo' | SelectionEdit) => {
     // 続けて押したキーが、描き直す前の画面に届かないようにする
     if (!editable) return;
     pageBefore.current = middlePage(columns.current);
-    flushSync(() => dispatch({ type }));
+    flushSync(() =>
+      dispatch(
+        type === 'undo' || type === 'redo'
+          ? { type }
+          : { type: 'edit', edit: (present) => editSelection(type, present) },
+      ),
+    );
+  };
+  // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる
+  const stepInOrder = (type: Parameters<typeof step>[0], inFrame: boolean) => {
+    if (inFrame) window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
+    else step(type);
+  };
+  /** 選んだ物に働くキーを受ける場所か。右の設定や上の段のボタンでは、見ていない物を消さないように働かせない */
+  const isSelectionPlace = (target: EventTarget | null, inFrame: boolean) => {
+    if (isTyping(target)) return false;
+    if (inFrame || target === document.body || target === overlay.current) return true;
+    const at = target as Node;
+    return columns.current?.contains(at) === true && settings.current?.contains(at) !== true;
+  };
+  const onSelectionKey = (event: KeyboardEvent, inFrame: boolean) => {
+    const type = selectionKey(event);
+    if (type === null || !editable || asking || !isSelectionPlace(event.target, inFrame)) return;
+    // 消せない・複製できないときも、ブラウザのブックマークの画面などを開かせない
+    event.preventDefault();
+    if (!event.repeat) stepInOrder(type, inFrame);
   };
   const onKey = (event: KeyboardEvent, inFrame: boolean) => {
     const type = historyKey(event);
-    if (type === null || !editable) return;
+    if (type === null) {
+      onSelectionKey(event, inFrame);
+      return;
+    }
+    if (!editable) return;
     // 戻せる分が無くても、入力欄ごとのブラウザの取り消しは働かせない
     event.preventDefault();
     // 空にしたが設定には入っていない数の欄は、まず欄の数を元に戻す（外して入り直すと戻る）
@@ -189,12 +218,7 @@ export function EditorOverlay({
       field.focus();
       if (type === 'undo') return;
     }
-    if (!inFrame) {
-      step(type);
-      return;
-    }
-    // 中央のページで離した・打った直後のキーは、その知らせ（message）を追い越すことがある。先に送られた知らせの後ろに並べる。
-    window.postMessage({ source: 'editor-overlay', type }, window.location.origin);
+    stepInOrder(type, inFrame);
   };
   // 中央のページを組み直すと、開くまでの間に押したキーがどこにも届かないので、フォーカスを編集画面に預かる
   // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）

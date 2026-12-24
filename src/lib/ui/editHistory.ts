@@ -7,7 +7,7 @@ const MAX_STEPS = 100;
 const MERGE_MS = 1000;
 
 /** 編集中の設定と、そのとき選んでいたもの（S は編集画面ごとの選択の形） */
-type Snapshot<S> = { config: ArConfig; selection: S };
+export type Snapshot<S> = { config: ArConfig; selection: S };
 
 export type EditHistory<S> = {
   /** 古い順。最後が 1 つ前 */
@@ -17,7 +17,7 @@ export type EditHistory<S> = {
   future: Snapshot<S>[];
   /** 続けて直したらまとめる欄と、最後に直した時刻。まとめないときは null */
   last: { place: string; at: number } | null;
-  /** 戻した・やり直した回数。中央のページから届いた知らせが、それより前のページのものかを見分ける */
+  /** 戻した・やり直した・edit で直した回数。中央のページから届いた知らせが、それより前のページのものかを見分ける */
   revision: number;
 };
 
@@ -26,6 +26,8 @@ export type EditAction<S> =
   /** separate なら、続けて直しても前後とまとめず、必ず 1 回分にする（まとめて変えるボタンなど） */
   | { type: 'change'; config: ArConfig; at: number; separate?: boolean }
   | { type: 'select'; selection: S }
+  /** いまの設定と選択から、次の設定と選択を作る（キーで消す・複製する）。必ず 1 回分にする。null なら何もしない */
+  | { type: 'edit'; edit: (present: Snapshot<S>) => Snapshot<S> | null }
   | { type: 'undo' }
   | { type: 'redo' };
 
@@ -144,6 +146,18 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
       return changed(history, action);
     case 'select':
       return { ...history, present: { ...present, selection: action.selection } };
+    case 'edit': {
+      const next = action.edit(present);
+      if (next === null) return history;
+      return {
+        past: [...past, present].slice(-MAX_STEPS),
+        present: next,
+        future: [],
+        last: null,
+        // ドラッグの途中で消すと番号がずれるので、前のページから届く「動かした」を働かせない
+        revision: revision + 1,
+      };
+    }
     case 'undo': {
       const before = past[past.length - 1];
       if (before === undefined) return history;
@@ -169,15 +183,17 @@ export function editHistory<S>(history: EditHistory<S>, action: EditAction<S>): 
   }
 }
 
-type HistoryKey = Pick<
+export type EditKey = Pick<
   KeyboardEvent,
   'key' | 'keyCode' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'isComposing'
 >;
 
+/** 日本語入力の変換の操作か（Safari は isComposing が付かず keyCode だけが 229 になることがある） */
+export const isConverting = (event: EditKey) => event.isComposing || event.keyCode === 229;
+
 /** 元に戻す・やり直すのキーか（Ctrl+Z / ⌘Z、Ctrl+Shift+Z / ⌘⇧Z、Ctrl+Y） */
-export function historyKey(event: HistoryKey): 'undo' | 'redo' | null {
-  // 日本語入力の変換中のキーは変換の操作（Safari は isComposing が付かず keyCode だけが 229 になることがある）
-  if (event.isComposing || event.keyCode === 229) return null;
+export function historyKey(event: EditKey): 'undo' | 'redo' | null {
+  if (isConverting(event)) return null;
   if (event.altKey || !(event.ctrlKey || event.metaKey)) return null;
   const key = event.key.toLowerCase();
   if (key === 'z') return event.shiftKey ? 'redo' : 'undo';

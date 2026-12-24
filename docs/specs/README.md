@@ -27,6 +27,7 @@
 | [start-from-example.md](./start-from-example.md) | 用途別の例を選んで、動く AR ができた状態から作り始める（360 度） | 確定 |
 | [editor-undo.md](./editor-undo.md) | 編集画面（LP・3D）で、直した内容を元に戻す・やり直す | 確定 |
 | [editor-duplicate.md](./editor-duplicate.md) | 編集画面（LP・3D）で、選んだ物・部品を複製する | 確定 |
+| [editor-selection-keys.md](./editor-selection-keys.md) | 編集画面（LP・3D）で、選んだ物・部品をキーで消す・複製する | 確定 |
 | [editor-open-errors.md](./editor-open-errors.md) | 編集画面（LP・3D）で確定できないとき、直す所をすぐ開けるようにする | 確定 |
 | [editor-palette.md](./editor-palette.md) | 3D の編集画面で、配色を選んで物の色をまとめて変える（360 度・画像トラッキング） | 確定 |
 | [editor-sky-set.md](./editor-sky-set.md) | 3D の編集画面（360 度）で、空のセットを選んで自動生成の背景の雰囲気をまとめて変える | 廃止 |
