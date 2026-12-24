@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
 import { exampleConfig } from '../ar360/examples';
+import { LOOK_EDIT_RULE } from '../ar360/lpThemes';
 import type { ProjectRecord } from '../projects/store';
 import type { Question } from '../projects/types';
 import { EMPTY_USAGE } from '../projects/usage';
@@ -476,8 +477,7 @@ describe('runTurn', () => {
       '置いた物の色や景色も合わせて変えられること',
       '合うセットが 1 つに決まるときは、聞かずに書き出してよい',
       '背景が画像かぼかしなら、聞かずに書き出さず',
-      '見本の色はユーザーが指定した色とは扱わず',
-      '自由に書いた色は指定した色なので変えず',
+      LOOK_EDIT_RULE,
     ]) {
       expect(rule).toContain(part);
     }
