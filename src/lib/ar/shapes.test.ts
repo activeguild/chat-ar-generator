@@ -1487,10 +1487,26 @@ describe('trophyGeometry と addAccents の台座・星（trophy-shape.md の R2
       const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
       if (y < 0) continue;
       points++;
-      expect(Math.hypot(x, z)).toBeGreaterThan(0.226);
-      expect(Math.hypot(x, z)).toBeLessThan(0.264);
+      expect(Math.hypot(x, z)).toBeGreaterThan(0.236);
+      expect(Math.hypot(x, z)).toBeLessThan(0.256);
     }
     expect(points).toBeGreaterThan(0);
+  });
+
+  it('星は表だけの面で、薄いカップの壁のすぐ裏に、内側を向く面を置かない（点になって透けて見える）', () => {
+    const { index } = parts.trim.geometry;
+    const position = parts.trim.geometry.getAttribute('position');
+    let faces = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) =>
+        new THREE.Vector3().fromBufferAttribute(position, index.getX(i + k)),
+      );
+      if (a.y < 0) continue;
+      faces++;
+      const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      expect(normal.z * Math.sign(a.z)).toBeGreaterThan(0.8);
+    }
+    expect(faces).toBeGreaterThan(0);
   });
 
   it('取っ手の付け根は、カップの内側に出ない', () => {

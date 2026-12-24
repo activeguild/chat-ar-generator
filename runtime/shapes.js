@@ -1075,7 +1075,7 @@ const TROPHY_BOTTOM = -0.5;
 const PLINTH = { r: 0.2, top: -0.4, upperR: 0.155, upperTop: -0.3 };
 const PLATE = { w: 0.16, bottom: -0.475, top: -0.425 };
 const CUP_RIM = { r: 0.27, tube: 0.016 };
-const CUP_STAR = { y: 0.22, width: 0.2, lift: 0.009, depth: 0.016 };
+const CUP_STAR = { y: 0.22, r: 0.105, lift: 0.005, rings: 3 };
 // カップの外側と内側の輪郭（中心からの距離, 高さ）。外側は脚の付け根から口まで
 const CUP_OUTSIDE = [
   [0.12, -0.3],
@@ -1130,17 +1130,36 @@ function cupRadius(y) {
   return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
 }
 
-/** カップの前の星。平らなままだと薄いカップの内側へ突き抜けるので、丸みに沿わせる */
+/**
+ * カップの前の星。厚みを付けると、裏の面が薄いカップの壁を透けて内側に点々と見えるので、表だけの面にして
+ * カップの丸みに沿わせる。中心から縁までを rings 段に分け、面の途中がカップに沈まないようにする
+ */
 function cupStar(T) {
-  const star = flatGeometry(T, 'star', CUP_STAR.width);
-  star.computeBoundingBox();
-  const { min, max } = star.boundingBox;
-  star.scale(1, 1, CUP_STAR.depth / (max.z - min.z)).translate(0, CUP_STAR.y, 0);
-  const points = star.getAttribute('position');
-  for (let i = 0; i < points.count; i++) {
-    const r = cupRadius(points.getY(i)) + CUP_STAR.lift - CUP_STAR.depth / 2;
-    points.setZ(i, points.getZ(i) + Math.sqrt(r ** 2 - points.getX(i) ** 2));
+  const { y: middle, r: size, lift, rings } = CUP_STAR;
+  const corners = 10;
+  const onCup = (ring, corner) => {
+    const reach = (size * (corner % 2 === 0 ? 1 : 0.42) * ring) / rings;
+    const angle = Math.PI / 2 + (corner * Math.PI * 2) / corners;
+    const [x, y] = [Math.cos(angle) * reach, middle + Math.sin(angle) * reach];
+    return [x, y, Math.sqrt((cupRadius(y) + lift) ** 2 - x ** 2)];
+  };
+  const position = [];
+  const index = [];
+  for (let ring = 0; ring <= rings; ring++) {
+    for (let corner = 0; corner < corners; corner++) position.push(...onCup(ring, corner));
   }
+  for (let ring = 0; ring < rings; ring++) {
+    for (let corner = 0; corner < corners; corner++) {
+      const [a, b] = [corner, (corner + 1) % corners].map((c) => ring * corners + c);
+      const [c, d] = [a + corners, b + corners];
+      index.push(a, c, d);
+      // いちばん内側の段は、中心の 1 点につぶれている
+      if (ring > 0) index.push(a, d, b);
+    }
+  }
+  const star = new T.BufferGeometry();
+  star.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  star.setIndex(index);
   star.computeVertexNormals();
   return star;
 }
