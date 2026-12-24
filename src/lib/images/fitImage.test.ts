@@ -4,8 +4,17 @@ import { fitImage } from './fitImage';
 const MB = 1024 * 1024;
 const limits = { bytes: 5 * MB, width: 4096, height: 4096 };
 
-function image(size: number, type = 'image/jpeg'): File {
-  const file = new File(['x'], 'photo', { type });
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG = [0xff, 0xd8, 0xff, 0xda];
+/** 向き 6（右に 90 度回して見る）を EXIF に持つ JPEG の先頭 */
+const TURNED = [
+  ...[0xff, 0xd8, 0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0],
+  ...[0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1],
+  ...[0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0],
+];
+
+function image(size: number, type = 'image/jpeg', head = type === 'image/png' ? PNG : JPEG): File {
+  const file = new File([new Uint8Array(head)], 'photo', { type });
   Object.defineProperty(file, 'size', { value: size });
   return file;
 }
@@ -130,6 +139,49 @@ describe('fitImage（upload-auto-fit.md）', () => {
     expect(Math.max(...readRows)).toBeLessThanOrEqual(256);
   });
 
+  it('R3: 名前が .jpg でも、中身が透過の PNG なら透過を残す', async () => {
+    stubBitmap(5000, 5000);
+    clearRow = 0;
+    const fitted = await fitImage(image(6 * MB, 'image/jpeg', PNG), limits);
+    expect(fitted.type).toBe('image/png');
+  });
+
+  it('中身が JPEG・PNG でない画像（WebP など）は縮めず、サーバーに判定させる', async () => {
+    const bitmap = stubBitmap(6000, 4000);
+    const file = image(MB, '', [0x52, 0x49, 0x46, 0x46]);
+    await expect(fitImage(file, limits)).resolves.toBe(file);
+    expect(bitmap.close).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [8192, 4096, 5242, 2621],
+    [5376, 2688, 4300, 2150],
+  ])('R1: 横:縦が 2:1 の画像（%i×%i）は、何度縮めてもちょうど 2:1 のまま', async (w, h, ow, oh) => {
+    stubBitmap(w, h);
+    clearRow = 0;
+    const steps = w === 8192 ? 2 : 1;
+    bytes = [...Array(steps).fill(11 * MB), MB];
+    const background = { bytes: 10 * MB, width: 8192, height: 4096 };
+    await fitImage(image(11 * MB, 'image/png'), background);
+    expect(made.at(-1)?.slice(0, 2)).toEqual([ow, oh]);
+    expect(made).toHaveLength(steps + 1);
+  });
+
+  it('決定 4: 見た大きさが収まっていても、記録された大きさが上限を超える JPEG は作り直す（サーバーは記録で比べる）', async () => {
+    const background = { bytes: 10 * MB, width: 8192, height: 4096 };
+    stubBitmap(6000, 4000);
+    const turned = image(MB, 'image/jpeg', TURNED);
+    await expect(fitImage(turned, background)).resolves.not.toBe(turned);
+    expect(made).toEqual([[6000, 4000, 'image/jpeg', 0.92]]);
+    // 記録も収まるなら、回っていてもそのまま
+    stubBitmap(4000, 3000);
+    await expect(fitImage(turned, background)).resolves.toBe(turned);
+    // 回っていない同じ大きさの画像はそのまま
+    stubBitmap(6000, 4000);
+    const plain = image(MB);
+    await expect(fitImage(plain, background)).resolves.toBe(plain);
+  });
+
   it('R6: ブラウザが読めなければ、ログに残して元の画像を返す', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const broken = new DOMException('decode', 'InvalidStateError');
@@ -151,13 +203,16 @@ describe('fitImage（upload-auto-fit.md）', () => {
     expect(bitmap.close).toHaveBeenCalledTimes(2);
   });
 
-  it('R6: いくら縮めても収まらなければ、あきらめて元の画像を返す', async () => {
+  it.each([
+    [100, 100, 1],
+    [200, 100, 2],
+  ])('R6: いくら縮めても収まらなければ、あきらめて元の画像を返す（%i×%i）', async (w, h, last) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    stubBitmap(100, 100);
+    stubBitmap(w, h);
     bytes = [6 * MB];
     const file = image(6 * MB);
     await expect(fitImage(file, limits)).resolves.toBe(file);
     expect(log).toHaveBeenCalledTimes(1);
-    expect(made.at(-1)?.slice(0, 2)).toEqual([1, 1]);
+    expect(made.at(-1)?.slice(0, 2)).toEqual([last, 1]);
   });
 });

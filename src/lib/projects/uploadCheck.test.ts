@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IMAGE_MESSAGES } from '../ar360/images';
+import { IMAGE_MESSAGES, type ImageLimits } from '../ar360/images';
+import { fitsTarget } from '../imageTracking/target';
 import { clientUploadError, imageSendRule, MEDIA_MESSAGES, UPLOAD_ACCEPT } from './uploadCheck';
 
 const MB = 1024 * 1024;
@@ -70,6 +71,14 @@ describe('imageSendRule', () => {
       limits: { bytes: 10 * MB, width: 4096, height: 4096 },
       message: IMAGE_MESSAGES.badImage,
     });
+  });
+
+  it('かざす画像を縮める上限は、サーバーが受け付ける上限と同じ', () => {
+    const { width, height } = (imageSendRule('target') as { limits: ImageLimits }).limits;
+    expect(fitsTarget(width, 3000)).toBe(true);
+    expect(fitsTarget(width + 1, 3000)).toBe(false);
+    expect(fitsTarget(3000, height)).toBe(true);
+    expect(fitsTarget(3000, height + 1)).toBe(false);
   });
 
   it('動画・声は縮めない', () => {
