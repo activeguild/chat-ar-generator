@@ -92,6 +92,20 @@ describe('imageColors（image-colors.md）', () => {
     ).toEqual(['#FFFFFF', '#D7263D', '#FCD010', '#E87225']);
   });
 
+  it.each([20, 60, 120])('ぼかした影や、ぼけた縁の色は入れない（幅 %i 画素）', (blur) => {
+    // 中心から 300 画素までが色、そこから blur 画素で白へ変わる丸
+    const disc = ([r, g, b]: Color): Paint => {
+      const fade = (v: number, t: number) => Math.round(v + (255 - v) * t);
+      return (x, y) => {
+        const t = Math.max(0, Math.min(1, (Math.hypot(x - 500, y - 500) - 300) / blur));
+        return [fade(r, t), fade(g, t), fade(b, t), 255];
+      };
+    };
+    const main = (color: Color) => paint(1000, 1000, disc(color))?.main;
+    expect(main(BLACK)).toEqual(['#FFFFFF', '#000000']);
+    expect(main(RED)).toHaveLength(2);
+  });
+
   it('しま模様でも、どちらの色も読み取る', () => {
     expect(paint(1200, 1200, (x) => (x % 6 < 3 ? WHITE : RED))?.main.sort()).toEqual([
       '#D7263D',

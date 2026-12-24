@@ -4,7 +4,7 @@ import type { Rgba } from './decodeImage';
 export type ImageColors = { main: string[]; edge?: string };
 
 type Point = readonly [number, number, number];
-/** flat は、上下左右も同じ色の画素か（線や縁でなく、面の中にあるか） */
+/** flat は、線や縁でなく、塗りつぶした面の中の画素か */
 type Sample = { color: Point; flat: boolean };
 type Group = { color: Point; count: number; flat: number };
 
@@ -13,8 +13,10 @@ const MAX_COLORS = 4;
 const SAMPLES = 40_000;
 /** 1 つの色にまとめる近さ（RGB の距離） */
 const SAME = 40;
-/** 四辺の色を同じとみなす近さ。違いが見えるグラデーションを「塗られている」としない */
-const EDGE_SAME = 16;
+/** 塗りつぶしとみなす近さ。JPEG のばらつきは許し、グラデーションやぼかしは塗りつぶしとしない */
+const EVEN = 16;
+/** 面の中かを、画像の長い辺のこの分の 1 だけ離れた画素で見る */
+const FLAT_REACH = 200;
 const MIN_SHARE = 0.01;
 /** 2 色の間の色を、縁の中間の色とみなす広さの上限・面の中の画素の割合の上限・2 色を結ぶ線からの近さ */
 const BLEND_SHARE = 0.1;
@@ -89,18 +91,25 @@ function pixel({ width, data }: Rgba, x: number, y: number): { color: Point; alp
   return { color: [r, g, b], alpha };
 }
 
-/** 上下左右も同じ色か。画像の外は同じ色とみなす */
+/**
+ * 面の中の画素か。すぐ隣だけを見ると、ぼかした影やぼけた縁のゆるやかな変化も面に見えるので、
+ * 画像の大きさに合わせて少し離れた上下左右と比べる。画像の外は端の画素とみなす
+ */
 function isFlat(image: Rgba, x: number, y: number, color: Point): boolean {
-  const around = [
-    [Math.max(0, x - 1), y],
-    [Math.min(image.width - 1, x + 1), y],
-    [x, Math.max(0, y - 1)],
-    [x, Math.min(image.height - 1, y + 1)],
+  const { width, height } = image;
+  const reach = Math.ceil(Math.max(width, height) / FLAT_REACH);
+  const pairs = [
+    [pixel(image, Math.max(0, x - reach), y), pixel(image, Math.min(width - 1, x + reach), y)],
+    [pixel(image, x, Math.max(0, y - reach)), pixel(image, x, Math.min(height - 1, y + reach))],
   ] as const;
-  return around.every(([nx, ny]) => {
-    const next = pixel(image, nx, ny);
-    return next.alpha >= 128 && distance(next.color, color) < SAME;
-  });
+  return pairs.every(
+    ([a, b]) =>
+      a.alpha >= 128 &&
+      b.alpha >= 128 &&
+      distance(a.color, color) < EVEN &&
+      distance(b.color, color) < EVEN &&
+      distance(a.color, b.color) < EVEN,
+  );
 }
 
 /** 四辺が透けていない同じ色で塗られていれば、その色 */
@@ -113,7 +122,7 @@ function edgeColor(image: Rgba): string | undefined {
   const solid = pixels.filter(({ alpha }) => alpha === 255);
   const [widest] = groupColors(solid.map(({ color }) => ({ color, flat: true })));
   if (widest === undefined) return undefined;
-  const same = solid.filter(({ color }) => distance(color, widest.color) < EDGE_SAME).length;
+  const same = solid.filter(({ color }) => distance(color, widest.color) < EVEN).length;
   return same >= pixels.length * EDGE_SHARE ? hex(widest.color) : undefined;
 }
 
