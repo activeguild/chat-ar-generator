@@ -1,4 +1,13 @@
-import type { ImageTrackingConfig, ImageTrackingPresetId } from './config';
+import { AMBIENT_DEFAULT_COLORS } from '../ar360/presets';
+import type { ImageTrackingConfig, ImageTrackingPresetId, TAP_TYPES } from './config';
+
+/** タップの演出の既定の色。星だけは周囲の演出と変える（周囲の演出の白い星は、白い紙面の上では見えない） */
+export const TAP_DEFAULT_COLORS: Record<(typeof TAP_TYPES)[number], string[]> = {
+  confetti: AMBIENT_DEFAULT_COLORS.confetti,
+  sparkle: AMBIENT_DEFAULT_COLORS.sparkle,
+  hearts: AMBIENT_DEFAULT_COLORS.hearts,
+  stars: ['#FFC21A', '#FF8A3D'],
+};
 
 export type ImageTrackingPreset = {
   id: ImageTrackingPresetId;

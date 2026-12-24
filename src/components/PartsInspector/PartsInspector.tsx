@@ -2,7 +2,6 @@ import { Plus, Trash2 } from 'lucide-react';
 import { HEX_COLOR } from '../../lib/ar360/config';
 import { errorsFor } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
-import { AMBIENT_DEFAULT_COLORS } from '../../lib/ar360/presets';
 import {
   APPEARS,
   type ImageTrackingConfig,
@@ -17,6 +16,7 @@ import {
 } from '../../lib/imageTracking/config';
 import { partName, setPart } from '../../lib/imageTracking/editing';
 import { imagePlaces } from '../../lib/imageTracking/placement';
+import { TAP_DEFAULT_COLORS } from '../../lib/imageTracking/presets';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
 import { Button } from '../Button/Button';
 import {
@@ -735,7 +735,7 @@ function TapFields({
         value={tap.type}
         options={TAPS}
         onChange={(type) =>
-          onChange(type === 'none' ? { type } : { type, colors: [...AMBIENT_DEFAULT_COLORS[type]] })
+          onChange(type === 'none' ? { type } : { type, colors: [...TAP_DEFAULT_COLORS[type]] })
         }
       />
       {tap.type !== 'none' && (
@@ -771,7 +771,7 @@ function TapFields({
                 colors: [
                   ...tap.colors,
                   tap.colors.findLast((c) => HEX_COLOR.test(c)) ??
-                    (AMBIENT_DEFAULT_COLORS[tap.type][0] as string),
+                    (TAP_DEFAULT_COLORS[tap.type][0] as string),
                 ],
               })
             }
