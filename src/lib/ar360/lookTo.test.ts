@@ -1,7 +1,7 @@
 // @vitest-environment node
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { arrowSpot, arrowTo, lookTo, openArea } from '../../../runtime/ar360.js';
+import { arrowSpot, arrowTo, lookTo, openArea, sideBehind } from '../../../runtime/ar360.js';
 
 const DEG = Math.PI / 180;
 /** 方角（度）・距離・高さに置いた物の場所 */
@@ -97,7 +97,9 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
     at(turn, Math.cos(height * DEG) * 3, Math.sin(height * DEG) * 3);
   /** 方角 turn・見上げる角度 height の物を指す矢印の向き（度。右が 0、上が 90）。見えていれば null */
   const arrow = (turn: number, height: number, pose: Pose, area = phone) => {
-    const angle = arrowTo(placeOf(turn, height), axes(hold(pose)), area);
+    const camera = axes(hold(pose));
+    const place = placeOf(turn, height);
+    const angle = arrowTo(place, camera, area, sideBehind(place, camera, 0));
     return angle === null ? null : Math.round(angle / DEG);
   };
 
@@ -106,7 +108,7 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
     ['右上の端', { x: 0.53, y: 0.98, z: -2 }],
     ['下の端', { x: 0, y: -0.23, z: -2 }],
   ])('見える所（%s）にあれば null', (_name, place) => {
-    expect(arrowTo(place, axes(hold({ pitch: 0 })), phone)).toBeNull();
+    expect(arrowTo(place, axes(hold({ pitch: 0 })), phone, 0)).toBeNull();
   });
 
   it.each([
@@ -114,7 +116,7 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
     ['上の部品の裏', { x: 0, y: 1, z: -2 }],
     ['カードの裏', { x: 0, y: -0.24, z: -2 }],
   ])('%s にあれば、向きを返す', (_name, place) => {
-    expect(arrowTo(place, axes(hold({ pitch: 0 })), phone)).not.toBeNull();
+    expect(arrowTo(place, axes(hold({ pitch: 0 })), phone, 0)).not.toBeNull();
   });
 
   it.each([
@@ -141,6 +143,16 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
     expect(arrow(-100, 0, { pitch: 0, roll: 90 })).toBe(90);
   });
 
+  it('真後ろの近くでは、先に指した側を指し続け、20 度を越えて離れたら近い側に替える', () => {
+    const camera = axes(hold({ pitch: 0 }));
+    const side = (turn: number, kept: number) => sideBehind(placeOf(turn, 0), camera, kept);
+    expect([side(179, 0), side(-179, 0)]).toEqual([1, -1]);
+    expect([side(-179, 1), side(-161, 1), side(-159, 1)]).toEqual([1, 1, -1]);
+    expect([side(179, -1), side(161, -1), side(159, -1)]).toEqual([-1, -1, 1]);
+    // 体の前に来たら忘れる
+    expect([side(91, 1), side(89, 1), side(-89, -1)]).toEqual([1, 0, 0]);
+  });
+
   it('視線より上にあっても、カードの裏なら下を指す', () => {
     const tallCard = openArea(60 * DEG, 0.46, 0.07, 0.4);
     expect(arrow(0, 4, { pitch: 0 }, tallCard)).toBe(-90);
@@ -154,9 +166,11 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
       const place = placeOf(turn, height);
       let before: number | null = null;
       let reversed = 0;
+      let side = 0;
       for (let i = 0; i < 400; i++) {
         const { right, up, forward } = axes(camera);
-        const angle = arrowTo(place, { right, up, forward }, area);
+        side = sideBehind(place, { up, forward }, side);
+        const angle = arrowTo(place, { right, up, forward }, area, side);
         if (angle === null) return reversed < 2;
         if (before !== null && Math.cos(angle - before) < 0) reversed += 1;
         before = angle;

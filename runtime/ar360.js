@@ -344,13 +344,30 @@ export function openArea(fov, aspect, top, bottom) {
   };
 }
 
+// 真後ろからこの角度までは、手の揺れで左右が入れ替わらないよう、先に指した側を指し続ける
+const KEEP_SIDE = 20 * DEG;
+
+/**
+ * 物が体の後ろにあるとき、どちらへ回るか（右は 1、左は -1）。体の前にあれば 0。kept は前のコマの答え。
+ * 体の向きは、寝かせたスマホでは画面の上の端、見上げているスマホでは下の端のほう
+ */
+export function sideBehind(place, { up, forward }, kept) {
+  const bodyX = forward.x - up.x * forward.y;
+  const bodyZ = forward.z - up.z * forward.y;
+  const ahead = bodyX * place.x + bodyZ * place.z;
+  const right = bodyX * place.z - bodyZ * place.x;
+  if (ahead >= 0) return 0;
+  if (kept !== 0 && Math.abs(right) < -ahead * Math.tan(KEEP_SIDE)) return kept;
+  return right < 0 ? -1 : 1;
+}
+
 /**
  * 説明の出ている物のほうを指す矢印の、画面の中での向き（rad。右が 0、上が 90 度）。見える所（openArea）にあれば null。
- * place は物の場所（体験する人が原点）、camera はカメラの右・上・前の向き（right・up・forward。長さ 1）。
- * 見える所の中央を矢印のほうへ動かし続けると物が映る向きを、画面の中の向きで返す。スマホを傾けて持っていても、
- * 画面の上の矢印はいつも実際の向きを指すので、持ち方で場合を分けなくてよい
+ * place は物の場所（体験する人が原点）、camera はカメラの右・上・前の向き（right・up・forward。長さ 1）、
+ * side は sideBehind の答え。画面の中の向きで返すので、スマホをどう傾けて持っていても、実際の向きを指す
  */
-export function arrowTo(place, { right, up, forward }, { width, above, below, raise }) {
+export function arrowTo(place, camera, { width, above, below, raise }, side) {
+  const { right, up, forward } = camera;
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
   const x = dot(place, right);
   const y = dot(place, up);
@@ -358,13 +375,13 @@ export function arrowTo(place, { right, up, forward }, { width, above, below, ra
   if (front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front) {
     return null;
   }
-  // 体の向き。寝かせたスマホでは画面の上の端が、見上げているスマホでは下の端が、体の前を向く
-  const bodyX = forward.x - up.x * forward.y;
-  const bodyZ = forward.z - up.z * forward.y;
   // 体の後ろにある物へは、頭の上や足の下を通る近道ではなく、体を回してもらう
-  if (bodyX * place.x + bodyZ * place.z < 0) {
-    const side = bodyX * place.z - bodyZ * place.x < 0 ? -1 : 1;
-    const turn = { x: -bodyZ * side, y: 0, z: bodyX * side };
+  if (side !== 0) {
+    const turn = {
+      x: (up.z * forward.y - forward.z) * side,
+      y: 0,
+      z: (forward.x - up.x * forward.y) * side,
+    };
     return Math.atan2(dot(turn, up), dot(turn, right));
   }
   // 見える所の中央は、画面の中央より raise だけ上にある
@@ -905,6 +922,7 @@ export function startAr360(THREE, config) {
 
   // 「前へ」「次へ」で開いた物のほうへ回る（docs/specs/info-tour.md）。回すのはドラッグで見回しているときだけ
   const TOUR_SECONDS = 0.8;
+  const TOUR_NEAR = 0.8;
   let tour = null; // 回っている・追っている途中の { o, from, yaw, t }
   let greeting = null; // 見える所に入ったら弾ませる物
   const tourAt = new THREE.Vector3();
@@ -927,11 +945,18 @@ export function startAr360(THREE, config) {
   arrow.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12M13 7l5 5-5 5"/></svg>';
   document.body.append(arrow);
+  let pointed = { o: null, side: 0 };
   /** 説明の出ている物 o（無ければ null）が見える所に無ければ、そちらを指す矢印を出す */
   function pointArrow(o, cardTop) {
     const axis = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(camera.quaternion);
     const pose = { right: axis(1, 0, 0), up: axis(0, 1, 0), forward: axis(0, 0, -1) };
-    const angle = o && arrowTo(placeOf(o).sub(camera.position), pose, areaAbove(cardTop));
+    if (o !== pointed.o) pointed = { o, side: 0 };
+    let angle = null;
+    if (o) {
+      const place = placeOf(o).sub(camera.position);
+      pointed.side = sideBehind(place, pose, pointed.side);
+      angle = arrowTo(place, pose, areaAbove(cardTop), pointed.side);
+    }
     if (o && angle === null && greeting === o) {
       greeting = null;
       knock(o);
@@ -959,13 +984,16 @@ export function startAr360(THREE, config) {
     }
     const { o, from } = tour;
     const { raise } = areaAbove(infos.cardTop());
-    const to = lookTo(placeOf(o).sub(camera.position), tour.yaw, raise);
+    const place = placeOf(o).sub(camera.position);
+    const to = lookTo(place, tour.yaw, raise);
     tour.yaw = to.yaw;
     tour.t = reduceMotion ? 1 : Math.min(1, tour.t + dt / TOUR_SECONDS);
     const k = tour.t * tour.t * (3 - 2 * tour.t);
     yaw = from.yaw + (to.yaw - from.yaw) * k;
     pitch = from.pitch + (to.pitch - from.pitch) * k;
-    if (tour.t === 1 && !o.orbitSpeed) tour = null;
+    // 歩いて物のすぐそばまで来たら追わない（通り過ぎるたびに、景色が後ろへ反転するため）
+    const beside = Math.hypot(place.x, place.z) < TOUR_NEAR;
+    if (tour.t === 1 && (!o.orbitSpeed || beside)) tour = null;
   }
   /** 押したときと同じように、回って弾ませる */
   function knock(o) {
