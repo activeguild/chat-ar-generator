@@ -1802,6 +1802,31 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     },
   );
 
+  it('行の名前にあるフォーカスも、キーで選ぶ行が替わったら選んだ行に移る', () => {
+    stubMatchMedia(true);
+    const eleven = Array.from({ length: 11 }, (_, i) => ({
+      ...(editConfig.objects[0] as (typeof editConfig.objects)[number]),
+      label: `物${i + 1}`,
+    }));
+    setup({ target: 'scene', config: { ...editConfig, objects: eleven } });
+    const button = (name: string | RegExp) => screen.getByRole('button', { name });
+    const run = (name: string) => {
+      button(name).focus();
+      fireEvent.click(button(name));
+    };
+    // 端まで動かすと、ボタンが押せなくなってフォーカスは行の名前に移っている
+    run('2. 物2');
+    run('選んだオブジェクトの順番を前へ');
+    expect(button('1. 物2')).toHaveFocus();
+    press(document.activeElement as HTMLElement, CTRL_Z);
+    expect(button('2. 物2')).toHaveFocus();
+    // 上限まで複製した行は、戻すと行ごと消える
+    run('選んだオブジェクトを複製');
+    expect(button('12. 物2')).toHaveFocus();
+    press(document.activeElement as HTMLElement, CTRL_Z);
+    expect(button('2. 物2')).toHaveFocus();
+  });
+
   it('LP・画像トラッキングでも、行のボタンを押した後のフォーカスは選んだ行に残る（editor-look.md の R5）', () => {
     stubMatchMedia(true);
     const run = (name: string) => {
