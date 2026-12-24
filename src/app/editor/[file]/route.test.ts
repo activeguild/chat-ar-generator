@@ -26,6 +26,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'context-lost.js'), '// context-lost');
   await writeFile(join(root, 'runtime', 'start-trouble.js'), '// start-trouble');
   await writeFile(join(root, 'runtime', 'wake-lock.js'), '// wake-lock');
+  await writeFile(join(root, 'runtime', 'aim-guide.js'), '// aim guide');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
   await writeFile(join(root, 'runtime', 'lp-share.js'), '// lp share');
   await writeFile(join(root, 'runtime', 'lp-start-button.js'), '// lp start button');
@@ -61,6 +62,7 @@ describe('GET /editor/<ファイル>', () => {
       ['context-lost.js', '// context-lost'],
       ['start-trouble.js', '// start-trouble'],
       ['wake-lock.js', '// wake-lock'],
+      ['aim-guide.js', '// aim guide'],
       ['lp-editor.js', '// lp editor'],
       ['lp-share.js', '// lp share'],
       ['lp-start-button.js', '// lp start button'],
