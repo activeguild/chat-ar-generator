@@ -64,12 +64,17 @@ describe('TOOLS', () => {
     expect(section).toContain('info（{ heading, text }）');
     expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
     expect(section).toContain('やめるときは info に null を書く');
+    // info-tour.md の R7
+    expect(section).toContain('「前へ」「次へ」で、parts に書いた順に読み進められる');
+    expect(section).toContain('読んでほしい順に並べる');
+    expect(section).toContain('並べ替えるときは、上に見せる部品の z を 0.01 大きくする');
     const tool = TOOLS.find((t) => t.name === SET_IMAGE_TRACKING_CONFIG);
     const schema = tool?.input_schema as unknown as {
       properties: { parts: { items: { properties: Record<string, unknown> } } };
     };
     expect(schema.properties.parts.items.properties.info).toMatchObject({
       type: ['object', 'null'],
+      description: expect.stringContaining('「前へ」「次へ」で、parts に書いた順に読み進められる'),
       required: ['heading', 'text'],
     });
   });
@@ -82,6 +87,9 @@ describe('TOOLS', () => {
     expect(section).toContain('info（{ heading, text }）');
     expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
     expect(section).toContain('見つけるゲームが ON の間は出ない');
+    // info-tour.md の R7
+    expect(section).toContain('「前へ」「次へ」で、objects に書いた順に読み進められる');
+    expect(section).toContain('読んでほしい順に objects を並べる');
     expect(section).toContain('やめるときは info に null を書く');
     const tool = TOOLS.find((t) => t.name === SET_AR_CONFIG);
     const schema = tool?.input_schema as unknown as {
@@ -989,7 +997,7 @@ describe('TOOLS', () => {
                   info: {
                     type: ['object', 'null'],
                     description:
-                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
+                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
                     properties: { heading: { type: 'string' }, text: { type: 'string' } },
                     required: ['heading', 'text'],
                   },

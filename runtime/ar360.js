@@ -313,14 +313,94 @@ export function captionBand(width, height, measure) {
   return { height: Math.round(base * CAPTION_BAND), fontSize: base * Math.min(1, fit) };
 }
 
-/** 物（場所は体験する人が原点）を画面の中央に映す向き（rad）。いまの向き yaw から、左右の近い方へ回る */
-export function lookTo({ x, y, z }, yaw) {
+/**
+ * 物（場所は体験する人が原点）を画面の中央（raise の角度だけ上）に映す向き（rad）。
+ * いまの向き yaw から、左右の近い方へ回る
+ */
+export function lookTo({ x, y, z }, yaw, raise = 0) {
   const diff = Math.atan2(x, -z) - yaw;
-  const pitch = Math.atan2(y, Math.hypot(x, z));
+  const pitch = Math.atan2(y, Math.hypot(x, z)) - raise;
   return {
     yaw: yaw + Math.atan2(Math.sin(diff), Math.cos(diff)),
     pitch: Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch)),
   };
+}
+
+/**
+ * 説明のカードの上の、物が見える所（info-tour.md）。fov は上下の画角（rad）、top と bottom は、見える所の
+ * 上の端（上の部品の下）と下の端（カードの上）が、画面の上から何割の所か。
+ * 返す幅と高さは、1 m 先での、画面の中央からの長さ。raise は、その中央に映すために見下ろす角度（rad）
+ */
+export function openArea(fov, aspect, top, bottom) {
+  const half = Math.tan(fov / 2);
+  const middle = half * (1 - top - bottom);
+  // 背の低い画面では空いた所が無くなる。映した物まで見えていないことにならないよう、中央のまわりは残す
+  const margin = 0.1 * half;
+  return {
+    width: half * aspect,
+    above: Math.max(half * (1 - 2 * top), middle + margin),
+    below: Math.max(half * (2 * bottom - 1), margin - middle),
+    raise: Math.atan(middle),
+  };
+}
+
+// 真後ろからこの角度までは、手の揺れで左右が入れ替わらないよう、先に指した側を指し続ける
+const KEEP_SIDE = 20 * DEG;
+
+/**
+ * 物が体の後ろにあるとき、どちらへ回るか（右は 1、左は -1）。体の前にあれば 0。kept は前のコマの答え。
+ * 体の向きは、寝かせたスマホでは画面の上の端、見上げているスマホでは下の端のほう
+ */
+export function sideBehind(place, { up, forward }, kept) {
+  const bodyX = forward.x - up.x * forward.y;
+  const bodyZ = forward.z - up.z * forward.y;
+  const ahead = bodyX * place.x + bodyZ * place.z;
+  const right = bodyX * place.z - bodyZ * place.x;
+  if (ahead >= 0) return 0;
+  if (kept !== 0 && Math.abs(right) < -ahead * Math.tan(KEEP_SIDE)) return kept;
+  return right < 0 ? -1 : 1;
+}
+
+/**
+ * 説明の出ている物のほうを指す矢印の、画面の中での向き（rad。右が 0、上が 90 度）。見える所（openArea）にあれば null。
+ * place は物の場所（体験する人が原点）、camera はカメラの右・上・前の向き（right・up・forward。長さ 1）、
+ * side は sideBehind の答え。画面の中の向きで返すので、スマホをどう傾けて持っていても、実際の向きを指す
+ */
+export function arrowTo(place, camera, { width, above, below, raise }, side) {
+  const { right, up, forward } = camera;
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const x = dot(place, right);
+  const y = dot(place, up);
+  const front = dot(place, forward);
+  if (front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front) {
+    return null;
+  }
+  // 体の後ろにある物へは、頭の上や足の下を通る近道ではなく、体を回してもらう
+  if (side !== 0) {
+    const turn = {
+      x: (up.z * forward.y - forward.z) * side,
+      y: 0,
+      z: (forward.x - up.x * forward.y) * side,
+    };
+    return Math.atan2(dot(turn, up), dot(turn, right));
+  }
+  // 見える所の中央は、画面の中央より raise だけ上にある
+  return Math.atan2(y * Math.cos(raise) - front * Math.sin(raise), x);
+}
+
+const ARROW_INSET = 36;
+
+/**
+ * 矢印の中心を置く所（px）。見える所（幅 width、上の端 top・下の端 bottom）の中央から、矢印の向きへ進んだ端。
+ * 見える所が矢印より低ければ、上下はほとんど動かさない
+ */
+export function arrowSpot(angle, { width, top, bottom }) {
+  const wide = Math.max(1, width / 2 - ARROW_INSET);
+  const tall = Math.max(1, (bottom - top) / 2 - ARROW_INSET);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const reach = Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall);
+  return { left: width / 2 + dx / reach, top: (top + bottom) / 2 - dy / reach };
 }
 
 const NEAR_FOUND = 1.6;
@@ -807,6 +887,22 @@ export function startAr360(THREE, config) {
 
   // ---------- 押すと出る説明（docs/specs/ar360-tap-info.md） ----------
   const explains = !features.findGame && config.objects.some((spec) => spec.info);
+  // 最後に押した指 { id, at, endedAt }。どの部品より先に見るため capture で受ける
+  let press = null;
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      press = { id: e.pointerId, at: e.timeStamp, endedAt: null };
+    },
+    true,
+  );
+  window.addEventListener(
+    'pointerup',
+    (e) => {
+      if (press?.id === e.pointerId) press.endedAt = e.timeStamp;
+    },
+    true,
+  );
   const infos = createPartInfo(THREE, {
     camera,
     anchor: world,
@@ -818,7 +914,92 @@ export function startAr360(THREE, config) {
     // 印は写真に写さず、手に取った物にも重ねない
     isShown: () => !photoWanted && !hand.item,
     hintsBehind: true,
+    onStep: ({ index }) => startTour(items[index]),
+    pointAt: (part, cardTop) => pointArrow(part && items[part.index], cardTop),
+    // 写真の「閉じる」を続けて押した 2 回目が、裏のカードのボタンに当たる
+    isStray: (click) => isStrayTap(photoClosedAt, pressTime(click, press)),
   });
+
+  // 「前へ」「次へ」で開いた物のほうへ回る（docs/specs/info-tour.md）。回すのはドラッグで見回しているときだけ
+  const TOUR_SECONDS = 0.8;
+  const TOUR_NEAR = 0.8;
+  let tour = null; // 回っている・追っている途中の { o, from, yaw, t }
+  let greeting = null; // 見える所に入ったら弾ませる物
+  const tourAt = new THREE.Vector3();
+  const hudTop = document.querySelector('.hud-top');
+  const headBottom = () => Math.max(0, hudTop?.getBoundingClientRect().bottom ?? 0);
+  function areaAbove(cardTop) {
+    const top = headBottom() / window.innerHeight;
+    return openArea(camera.fov * DEG, camera.aspect, top, cardTop / window.innerHeight);
+  }
+  // 揺れている分は見ない（追っている間、景色まで揺れるため）
+  function placeOf(o) {
+    o.holder.getWorldPosition(tourAt);
+    tourAt.y = o.baseY;
+    return tourAt;
+  }
+  const arrow = document.createElement('div');
+  arrow.className = 'part-info-arrow';
+  arrow.hidden = true;
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12M13 7l5 5-5 5"/></svg>';
+  document.body.append(arrow);
+  let pointed = { o: null, side: 0 };
+  /** 説明の出ている物 o（無ければ null）が見える所に無ければ、そちらを指す矢印を出す */
+  function pointArrow(o, cardTop) {
+    const axis = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(camera.quaternion);
+    const pose = { right: axis(1, 0, 0), up: axis(0, 1, 0), forward: axis(0, 0, -1) };
+    if (o !== pointed.o) pointed = { o, side: 0 };
+    let angle = null;
+    if (o) {
+      const place = placeOf(o).sub(camera.position);
+      pointed.side = sideBehind(place, pose, pointed.side);
+      angle = arrowTo(place, pose, areaAbove(cardTop), pointed.side);
+    }
+    if (o && angle === null && greeting === o) {
+      greeting = null;
+      knock(o);
+    }
+    // 景色のほうが物へ回っている間は、向きを案内しない
+    arrow.hidden = angle === null || tour !== null;
+    if (arrow.hidden) return;
+    const area = { width: window.innerWidth, top: headBottom(), bottom: cardTop };
+    const spot = arrowSpot(angle, area);
+    arrow.style.left = `${spot.left}px`;
+    arrow.style.top = `${spot.top}px`;
+    arrow.style.transform = `rotate(${-angle}rad)`;
+  }
+  function startTour(o) {
+    stopFling();
+    greeting = o;
+    // なぞっている途中なら、その指で見回しを続ける。撮ってから写真が出るまでの間も回さない
+    tour = mode === 'drag' && !down && !photoBusy ? { o, from: { yaw, pitch }, yaw, t: 0 } : null;
+  }
+  function updateTour(dt) {
+    if (!tour) return;
+    if (!infos.isOpen()) {
+      tour = null;
+      return;
+    }
+    const { o, from } = tour;
+    const { raise } = areaAbove(infos.cardTop());
+    const place = placeOf(o).sub(camera.position);
+    const to = lookTo(place, tour.yaw, raise);
+    tour.yaw = to.yaw;
+    tour.t = reduceMotion ? 1 : Math.min(1, tour.t + dt / TOUR_SECONDS);
+    const k = tour.t * tour.t * (3 - 2 * tour.t);
+    yaw = from.yaw + (to.yaw - from.yaw) * k;
+    pitch = from.pitch + (to.pitch - from.pitch) * k;
+    // 歩いて物のすぐそばまで来たら追わない（通り過ぎるたびに、景色が後ろへ反転するため）
+    const beside = Math.hypot(place.x, place.z) < TOUR_NEAR;
+    if (tour.t === 1 && (!o.orbitSpeed || beside)) tour = null;
+  }
+  /** 押したときと同じように、回って弾ませる */
+  function knock(o) {
+    o.spin = 10;
+    o.bounce = 1;
+  }
   function addInfo(o, i) {
     const spec = config.objects[i];
     if (!explains || !spec.info) return;
@@ -890,6 +1071,7 @@ export function startAr360(THREE, config) {
   const walkTarget = new THREE.Vector3();
   function resetFront() {
     stopFling();
+    tour = null;
     if (mode === 'drag') {
       yaw = 0;
       pitch = 0;
@@ -976,6 +1158,7 @@ export function startAr360(THREE, config) {
     // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
     stopFling();
     stopTurn();
+    tour = null;
     down = null;
     pinch = null;
     // 歩いた分の残りも、裏でなめらかに進めない
@@ -1175,6 +1358,7 @@ export function startAr360(THREE, config) {
       return;
     }
     stopTurn();
+    tour = null;
     // 編集画面の 3D では、オブジェクトを押したら選んで動かす（それ以外は見回す）
     const picked = editor?.mode === 'scene' ? pick(e.clientX, e.clientY) : null;
     // ax, ay は向きを決める起点（拡大で起点をし直す）。x, y は押した所
@@ -1381,6 +1565,7 @@ export function startAr360(THREE, config) {
       const [dYaw, dPitch] = LOOK_KEYS[key];
       // 歩けるときの ↑・↓ は前後の移動（使い方の文にも書いてある）
       if (dPitch !== 0 && features.walking) continue;
+      tour = null;
       yaw += dYaw * step;
       pitch = clampPitch(pitch + dPitch * step);
     }
@@ -1566,8 +1751,7 @@ export function startAr360(THREE, config) {
       pickUp(o);
       return;
     }
-    o.spin = 10;
-    o.bounce = 1;
+    knock(o);
     // 見つけたときは markFound が弾けさせるので、重ねて出さない
     if (!markFound(o)) burstFrom(o);
   }
@@ -1793,21 +1977,6 @@ export function startAr360(THREE, config) {
     });
     // 続けて押した 2 回目が、指の下に開いたカードのボタン（メッセージを読む前に消える）や、カードが消えた所・
     // フォーカスの戻り先の部品（音・撮影など）に当たっても働かせない。どの部品より先に見るため capture で受ける
-    let press = null; // 最後に押した指 { id, at, endedAt }
-    window.addEventListener(
-      'pointerdown',
-      (e) => {
-        press = { id: e.pointerId, at: e.timeStamp, endedAt: null };
-      },
-      true,
-    );
-    window.addEventListener(
-      'pointerup',
-      (e) => {
-        if (press?.id === e.pointerId) press.endedAt = e.timeStamp;
-      },
-      true,
-    );
     // Enter を押したままにすると、押したボタンの click がくり返し届く。カードが出入りするとフォーカスが移り、
     // 続きの click が移った先のボタンに当たるので、くり返しの分は働かせない
     window.addEventListener(
@@ -2267,6 +2436,7 @@ export function startAr360(THREE, config) {
       if (!down) updateFling(dt);
       lookByKeys(dt);
       updateTurn(dt);
+      updateTour(dt);
       camera.rotation.set(pitch, -yaw, 0);
     }
     updateWalk(dt);

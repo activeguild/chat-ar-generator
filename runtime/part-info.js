@@ -1,4 +1,5 @@
-// 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md）。
+// 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md。
+// 前へ・次へは info-tour.md）。
 // 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
 
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
@@ -26,20 +27,23 @@ function element(tag, props) {
   return Object.assign(document.createElement(tag), props);
 }
 
-function markTexture(THREE) {
+const PAPER = '#FBF7EF';
+const INK = '#14213D';
+
+function markTexture(THREE, ground, ink) {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
   const g = c.getContext('2d');
-  // どんな色の物・映像の上でも見えるよう、白い丸を紺で縁取る。大きさの下限は絵の大きさで決めるので、端まで描く
+  // どんな色の物・映像の上でも見えるよう、丸を地と反対の色で縁取る。大きさの下限は絵の大きさで決めるので、端まで描く
   g.beginPath();
   g.arc(64, 64, 60, 0, Math.PI * 2);
-  g.fillStyle = '#FBF7EF';
+  g.fillStyle = ground;
   g.fill();
   g.lineWidth = 8;
-  g.strokeStyle = '#14213D';
+  g.strokeStyle = ink;
   g.stroke();
-  g.fillStyle = '#14213D';
+  g.fillStyle = ink;
   g.fillRect(34, 57, 60, 14);
   g.fillRect(57, 34, 14, 60);
   const texture = new THREE.CanvasTexture(c);
@@ -71,7 +75,10 @@ function keyedOut(video, uv) {
  * dock は説明と案内を出す領域（画面の下の .hud）、viewport は画面の大きさ（CSS の px）を返す関数。
  * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
  * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
- * hintsBehind なら、印がカメラの後ろにあっても案内を出す
+ * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
+ * onStep は「前へ」「次へ」で開いた部品を受け取る。pointAt は、毎コマ、説明の出ている部品とカードの上の端の位置（px）を
+ * 受け取る（説明が出ていない・説明のある部品が 1 つだけのときは、部品の代わりに null）。
+ * isStray は click を受け取り、ほかの画面を閉じたときの続きなど、カードのボタンを押したつもりのない押し方かを返す
  */
 export function createPartInfo(
   THREE,
@@ -84,12 +91,17 @@ export function createPartInfo(
     showHint,
     isShown = () => anchor.visible,
     hintsBehind = false,
+    onStep = (_part) => {},
+    pointAt = (_part, _cardTop) => {},
+    isStray = (_click) => false,
   },
 ) {
   const items = [];
-  let texture = null;
+  let textures = null;
   let hint = null;
   let card = null;
+  let place = null; // 何番目か（number）の行（row）と、カードのボタン
+  let current = null; // 説明が出ている物（items の 1 つ）
   let openedAt = null;
   let closedAt = Number.NEGATIVE_INFINITY;
   let used = false;
@@ -105,12 +117,29 @@ export function createPartInfo(
     card.setAttribute('aria-labelledby', 'part-info-title');
     const heading = element('h2', { id: 'part-info-title' });
     const body = element('div', { className: 'part-info-body' });
-    const button = element('button', { type: 'button', textContent: '閉じる' });
-    button.addEventListener('click', () => {
+    // 「前へ」「次へ」で替わっても、選ばれている所はボタンのままなので、替わったことを読み上げさせる
+    body.setAttribute('aria-live', 'polite');
+    place = {
+      row: element('div', { className: 'part-info-where' }),
+      number: element('span', {}),
+    };
+    place.row.append(place.number);
+    const buttons = element('div', { className: 'part-info-buttons' });
+    const button = (textContent, press) => {
+      const made = element('button', { type: 'button', textContent });
+      made.addEventListener('click', (e) => {
+        if (!isStray(e)) press();
+      });
+      buttons.append(made);
+      return made;
+    };
+    place.steps = [button('前へ', () => step(-1))];
+    place.close = button('閉じる', () => {
       close();
     });
-    card.append(body, button);
-    body.append(heading);
+    place.steps.push(button('次へ', () => step(1)));
+    card.append(body, buttons);
+    body.append(place.row, heading);
     dock.prepend(card, hint);
     window.addEventListener('keydown', (e) => {
       // 写真のプレビューなど、先に働いた Esc（処理済みの印が付く）と、それを押し続けた分では閉じない
@@ -121,6 +150,7 @@ export function createPartInfo(
   function hide() {
     if (openedAt === null) return;
     openedAt = null;
+    current = null;
     closedAt = performance.now();
     card.hidden = true;
     document.body.classList.remove('info-open');
@@ -133,29 +163,54 @@ export function createPartInfo(
     return true;
   }
 
-  function open(part) {
-    const { heading, text } = part.spec.info;
+  function show(item) {
+    current = item;
+    const several = items.length > 1;
+    for (const part of [place.row, ...place.steps]) part.hidden = !several;
+    place.close.parentElement.classList.toggle('several', several);
+    place.number.textContent = `${items.indexOf(item) + 1} / ${items.length}`;
+    const { heading, text } = item.part.spec.info;
     card.querySelector('h2').textContent = heading;
     card.querySelector('p')?.remove();
     const body = card.querySelector('.part-info-body');
     if (text !== '') body.append(element('p', { textContent: text }));
     card.hidden = false;
     body.scrollTop = 0;
+  }
+
+  function open(part) {
+    show(items.find((item) => item.part === part));
     openedAt = performance.now();
     used = true;
     hint.hidden = true;
     document.body.classList.add('info-open');
-    card.querySelector('button').focus({ preventScroll: true });
+    place.close.focus({ preventScroll: true });
+  }
+
+  /** となりの説明に替える。まだ登場していない物は飛ばす */
+  function step(direction) {
+    // 物を続けて押した 2 回目が、出たばかりのボタンに当たることがある
+    if (performance.now() - openedAt < DOUBLE_TAP_MS) return;
+    const count = items.length;
+    let index = items.indexOf(current);
+    do index = (index + direction + count) % count;
+    while (!items[index].appeared && items[index] !== current);
+    if (items[index] === current) return;
+    show(items[index]);
+    onStep(current.part);
   }
 
   function add(part, solid) {
     if (items.length === 0) {
-      texture = markTexture(THREE);
+      textures = {
+        plain: markTexture(THREE, PAPER, INK),
+        current: markTexture(THREE, INK, PAPER),
+      };
       buildDom();
     }
     const mark = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: texture,
+        map: textures.plain,
         depthTest: false,
         depthWrite: false,
         toneMapped: false,
@@ -165,7 +220,7 @@ export function createPartInfo(
     mark.renderOrder = 100;
     mark.visible = false;
     anchor.add(mark);
-    items.push({ part, solid, mark, x: 0, y: 0, radius: 0 });
+    items.push({ part, solid, mark, x: 0, y: 0, radius: 0, appeared: false });
   }
 
   /** 印の置き場所と大きさを、物とカメラに合わせる。画面での位置（px）も控える（押した所との比較に使う） */
@@ -275,6 +330,8 @@ export function createPartInfo(
     open,
     close,
     isOpen: () => openedAt !== null,
+    /** カードの上の端の位置（px） */
+    cardTop: () => card.getBoundingClientRect().top,
     /** 開いた・閉じた直後か。続けて押した 2 回目で、別の物が開いたり演出が出たりしないようにする */
     settling: () => performance.now() - (openedAt ?? closedAt) < DOUBLE_TAP_MS,
     markAt,
@@ -316,9 +373,14 @@ export function createPartInfo(
       anchor.updateMatrixWorld();
       const shown = isShown();
       for (const item of items) {
+        // かざす画像を見失うと、登場は始めに戻る。スマホを下ろして読んでいる間も移れるよう、別に覚える
+        item.appeared ||= item.part.settled;
         if (shown) placeMark(item, time);
         else item.mark.visible = false;
+        item.mark.material.map = item === current ? textures.current : textures.plain;
       }
+      if (current && items.length > 1) pointAt(current.part, card.getBoundingClientRect().top);
+      else pointAt(null, 0);
       const inView = ({ part, mark }) => mark.visible || (hintsBehind && part.settled);
       hint.hidden = !showHint || used || !shown || !items.some(inView);
     },
