@@ -2,8 +2,8 @@
 
 .form {
   width: 100%;
-  padding: rem(6px);
-  border-radius: rem($radius-composer + 6px);
+  padding: rem($size-composer-frame);
+  border-radius: rem($radius-composer + $size-composer-frame);
   background: $color-tint;
 }
 

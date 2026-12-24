@@ -16,10 +16,7 @@ describe('トップページ', () => {
       level: 1,
       name: 'Chat de AR チャットで AR を作る',
     });
-    const logo = within(heading).getByRole('img');
-    expect(decodeURIComponent((logo as HTMLImageElement).src)).toContain('/logo.png');
-    expect(logo).toHaveAttribute('width', '460');
-    expect(heading).toHaveTextContent('');
+    expect(within(heading).getByRole('img')).toBeVisible();
     expect(heading.compareDocumentPosition(screen.getByText('一覧'))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );

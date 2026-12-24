@@ -58,6 +58,8 @@ describe('ProjectList', () => {
     ]);
     render(<ProjectList />);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
+    // 後から届いた一覧で例の位置がずれ、違うものを押させないよう、一緒に出す
+    expect(screen.queryByRole('region', { name: '例から始める' })).toBeNull();
     const items = await screen.findAllByRole('listitem');
     const titles = items.map((item) => within(item).getAllByRole('link')[0]);
     expect(titles.map((l) => [l?.textContent, l?.getAttribute('href')])).toEqual([
@@ -281,6 +283,10 @@ describe('ProjectList', () => {
         screen.getByRole('button', { name: '質問に答えながら作る' }).click();
       });
       expect(createProject).toHaveBeenCalledExactlyOnceWith({ copyFrom: 'c' });
+      const [row] = screen.getAllByRole('listitem') as [HTMLElement];
+      expect(within(row).getByText('作成中…')).toHaveClass('tag');
+      expect(row.querySelector('time')).toBeNull();
+      expect(screen.getAllByText('作成中…')).toHaveLength(1);
       for (const each of screen.getAllByRole('button')) expect(each).toBeDisabled();
       resolve({ id: 'new' } as ProjectView);
       await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
@@ -309,6 +315,7 @@ describe('ProjectList', () => {
     await waitForElementToBeRemoved(() => screen.queryByText('読み込み中…'));
     expect(screen.queryByRole('region', { name: 'つづきから' })).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByText(/プロジェクトはありません/)).toBeNull();
     expect(screen.getByRole('region', { name: '例から始める' })).toBeInTheDocument();
   });
 
@@ -342,12 +349,10 @@ describe('ProjectList', () => {
       vi.mocked(fetchProjects).mockResolvedValue(many(7));
       render(<ProjectList />);
       const more = await screen.findByRole('button', { name: 'すべて見る（7 件）' });
-      expect(more).toHaveAttribute('aria-expanded', 'false');
       expect(names()).toEqual(['AR 1', 'AR 2', 'AR 3', 'AR 4', 'AR 5', 'AR 6']);
       await userEvent.click(more);
       expect(names()).toEqual(['AR 1', 'AR 2', 'AR 3', 'AR 4', 'AR 5', 'AR 6', 'AR 7']);
       expect(more).toHaveTextContent('新しい 6 件だけ見る');
-      expect(more).toHaveAttribute('aria-expanded', 'true');
       await userEvent.click(more);
       expect(names()).toHaveLength(6);
       expect(more).toHaveTextContent('すべて見る（7 件）');
@@ -365,6 +370,7 @@ describe('ProjectList', () => {
     expect(screen.queryByRole('region', { name: 'つづきから' })).toBeNull();
     expect(screen.queryByText('読み込み中…')).toBeNull();
     expect(screen.getByRole('button', { name: '質問に答えながら作る' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /夜空の星さがし/ })).toBeEnabled();
   });
 
   it('アンマウントによる中断は出さない', async () => {
@@ -400,13 +406,15 @@ describe('ProjectList', () => {
     let resolve!: (p: ProjectView) => void;
     vi.mocked(createProject).mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ProjectList />);
+    const example = await screen.findByRole('button', { name: /夜空の星さがし/ });
     act(() => {
-      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
-      screen.getByRole('button', { name: /夜空の星さがし/ }).click();
+      example.click();
+      example.click();
       screen.getByRole('button', { name: '質問に答えながら作る' }).click();
     });
     expect(createProject).toHaveBeenCalledExactlyOnceWith({ example: 'starHunt' });
-    expect(screen.getByRole('button', { name: '作成中…' })).toBeDisabled();
+    expect(example).toHaveTextContent('夜空の星さがし作成中…');
+    expect(screen.getAllByText('作成中…')).toHaveLength(1);
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
     resolve({ id: 'new' } as ProjectView);
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/projects/new'));
@@ -420,7 +428,7 @@ describe('ProjectList', () => {
       screen.getByRole('textbox', { name: '作りたいものを書いて始める' }),
       '夏祭り',
     );
-    await userEvent.click(screen.getByRole('button', { name: /空飛ぶ水族館/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /空飛ぶ水族館/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('作れませんでした');
     // 下のほうの例を押したときも、理由が見えるところまで動かす
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });

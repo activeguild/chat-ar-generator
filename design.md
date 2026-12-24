@@ -39,6 +39,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | `$color-black`    | 本文の文字                   |
 | `$color-success`  | 正常・成功                   |
 | `$color-error`    | エラー                       |
+| `$color-error-text` | `$color-page` の上のエラーの文字（`$color-error` では読みにくい） |
 
 ## 3. タイポグラフィ
 
@@ -46,7 +47,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 
 ## 4. 寸法のトークン
 
-雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-3xl`（`3xl` は画面の中の欄どうしの間）、角丸 `$radius-button` / `$radius-card` / `$radius-control`（印のボタン）/ `$radius-tile`（枠線の無いカード）/ `$radius-composer`（主役の入力欄）/ `$radius-pill`（高さ `$size-touch` の丸いボタン）、マスコットのアイコン `$size-mascot`、一覧の見本の画像 `$size-thumbnail-width` × `$size-thumbnail-height`、選択肢の色の見本の高さ `$size-color-sample`、アイコン `$size-icon`、アイコンだけのボタン `$size-icon-button`、一覧の行の中のアイコンのボタン `$size-row-action`、指で押すボタンの高さ `$size-touch`。
+雛形の仮置き: 余白 `$spacing-xs`〜`$spacing-3xl`（`3xl` は画面の中の欄どうしの間）、角丸 `$radius-button` / `$radius-card` / `$radius-control`（印のボタン）/ `$radius-tile`（枠線の無いカード）/ `$radius-composer`（主役の入力欄）/ `$radius-pill`（高さ `$size-touch` の丸いボタン）、マスコットのアイコン `$size-mascot`、一覧の見本の画像 `$size-thumbnail-width` × `$size-thumbnail-height`、選択肢の色の見本の高さ `$size-color-sample`、アイコン `$size-icon`、アイコンだけのボタン `$size-icon-button`、一覧の行の中のアイコンのボタン `$size-row-action`、指で押すボタンの高さ `$size-touch`、主役の入力欄の囲みの太さ `$size-composer-frame`。
 
 ## 5. レイアウト
 
@@ -61,6 +62,7 @@ chat-ar-generator の UI デザイン仕様。UI を作る・直すときは、�
 | IconButton     | `src/components/IconButton/`  | 形で伝わる操作の、アイコンだけのボタン（`$size-icon-button` 角・アイコン `$size-icon`）。`plain`（白い地・枠線 `$color-gray-200`）/ `primary`（塗り・`$color-primary`）の 2 種類。`label` を読み上げと吹き出しに出す。アイコンは Lucide（`lucide-react`）だけを使い、記号の文字（✎ など）で代用しない。アイコンだけ・アイコンと文字・文字のままの分け方は `docs/specs/icon-buttons.md` |
 | ProjectList    | `src/components/ProjectList/` | トップの中身。入力欄（IdeaForm。中に枠の無い「質問に答えながら作る」）、つづきから、例（ExamplePicker）を縦に並べる。つづきからは白いカード（`$radius-tile`）を 2 列（モバイルは 1 列）で新しい 6 件まで出し、残りは「すべて見る（N 件）」にしまう。0 件なら欄ごと出さない。カードは左に見本の画像（ProjectThumbnail）、中に名前と、種類・書き出しの状態（書き出し済みはチェックの印と `$color-success`）・日時（`$font-size-sm`・`$color-gray-700`）、右に「AR ページを開く」「これを元に作る」のアイコン（`$size-row-action` 角）（`docs/specs/top-page-look.md`・`docs/specs/project-list-status.md`・`docs/specs/duplicate-project.md`） |
 | ProjectThumbnail | `src/components/ProjectThumbnail/` | 一覧の行の見本の画像（96×64・角丸 `$radius-button`・地は `$color-gray-200`）。360 度の背景は枠いっぱい、かざす画像は全体を入れる。画像が無い・読めないときは地だけ（`docs/specs/project-list-thumbnail.md`） |
+| Logo           | `src/components/Logo/`        | トップの「Chat de AR」のロゴ（幅 460px まで）。画像が読めないときは代わりの文を太字で出す（`docs/specs/top-page-look.md`） |
 | IdeaForm       | `src/components/IdeaForm/`    | トップの主役の「作りたいものを書いて始める」。`$color-tint` の囲みに見出し（ラベルを兼ねる）、その中の白い面（`$radius-composer`）に枠の無い 3 行の入力欄と、右下に塗りの「作る」（上向き矢印の印）。打っている間は白い面に 2px の `$color-primary` の枠を出す（`docs/specs/start-from-idea.md`・`docs/specs/top-page-look.md`） |
 | ExamplePicker  | `src/components/ExamplePicker/` | トップの「例から始める」。絵（8:5）・名前（太字）・使いみち（`$font-size-sm`・`$color-gray-700`）の、枠線の無い白いカード（`$radius-tile`）を 3 列（モバイルは 2 列）で並べる。hover は背景 `$color-tint`。絵は `public/examples/`（`docs/specs/start-from-example.md`） |
 | ChatScreen     | `src/components/ChatScreen/`  | 左にチャット、右にプレビュー（モバイルは縦に並べる）。書き出し直した発言の下に、変わった所を `$font-size-sm`・`$color-gray-600` で、吹き出しの左端にそろえて出す（`docs/specs/chat-change-summary.md`） |

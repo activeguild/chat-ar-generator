@@ -29,8 +29,10 @@ const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block:
 export function ProjectList() {
   const router = useRouter();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [from, setFrom] = useState<'idea' | 'other' | null>(null);
+  const [from, setFrom] = useState<CreateRequest | 'ask' | null>(null);
   const creating = from !== null;
+  // どこから作っているか。押した所にだけ「作成中…」を出す
+  const source = from === 'ask' ? null : from;
   const [error, setError] = useState<string | null>(null);
   // 取得の失敗を「0 件」と見分ける（0 件のときは何も出さない）
   const [listFailed, setListFailed] = useState(false);
@@ -53,7 +55,7 @@ export function ProjectList() {
   const create = async (request?: CreateRequest) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    setFrom(request !== undefined && 'idea' in request ? 'idea' : 'other');
+    setFrom(request ?? 'ask');
     setError(null);
     try {
       const project = await createProject(request);
@@ -66,6 +68,7 @@ export function ProjectList() {
     }
   };
 
+  const loading = projects === null && !listFailed;
   const listed = projects ?? [];
   const shown = all ? listed : listed.slice(0, RECENT);
 
@@ -74,7 +77,7 @@ export function ProjectList() {
       <div className={styles.start}>
         <IdeaForm
           disabled={creating}
-          creating={from === 'idea'}
+          creating={source !== null && 'idea' in source}
           onSubmit={(idea) => void create({ idea })}
         >
           <button
@@ -84,7 +87,7 @@ export function ProjectList() {
             disabled={creating}
           >
             <MessageCircle size={20} aria-hidden="true" />
-            {from === 'other' ? '作成中…' : '質問に答えながら作る'}
+            {from === 'ask' ? '作成中…' : '質問に答えながら作る'}
           </button>
         </IdeaForm>
         {error !== null && (
@@ -93,7 +96,7 @@ export function ProjectList() {
           </p>
         )}
       </div>
-      {projects === null && !listFailed && <p className={styles.message}>読み込み中…</p>}
+      {loading && <p className={styles.message}>読み込み中…</p>}
       {listed.length > 0 && (
         <section className={styles.recent} aria-label="つづきから">
           <h2 className={styles.heading}>つづきから</h2>
@@ -125,7 +128,11 @@ export function ProjectList() {
                       {project.published && <Check size={14} aria-hidden="true" />}
                       {project.published ? '書き出し済み' : '書き出し前'}
                     </span>
-                    <time dateTime={project.updatedAt}>{formatDate(project.updatedAt)}</time>
+                    {source !== null && 'copyFrom' in source && source.copyFrom === project.id ? (
+                      <span className={styles.tag}>作成中…</span>
+                    ) : (
+                      <time dateTime={project.updatedAt}>{formatDate(project.updatedAt)}</time>
+                    )}
                   </div>
                 </div>
                 {project.published && (
@@ -157,18 +164,20 @@ export function ProjectList() {
             ))}
           </ul>
           {listed.length > RECENT && (
-            <button
-              type="button"
-              className={styles.more}
-              aria-expanded={all}
-              onClick={() => setAll(!all)}
-            >
+            <button type="button" className={styles.more} onClick={() => setAll(!all)}>
               {all ? `新しい ${RECENT} 件だけ見る` : `すべて見る（${listed.length} 件）`}
             </button>
           )}
         </section>
       )}
-      <ExamplePicker disabled={creating} onPick={(example) => void create({ example })} />
+      {/* 後から届いた一覧で例の位置がずれ、違うものを押させないよう、一覧と一緒に出す */}
+      {!loading && (
+        <ExamplePicker
+          disabled={creating}
+          creating={source !== null && 'example' in source ? source.example : null}
+          onPick={(example) => void create({ example })}
+        />
+      )}
     </div>
   );
 }

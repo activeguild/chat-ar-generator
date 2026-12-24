@@ -23,7 +23,7 @@ const parseJson = (body: string): unknown => {
 };
 
 export async function POST(request: Request): Promise<Response> {
-  // 「新しい AR を作る」は本文を送らない
+  // 「質問に答えながら作る」は本文を送らない
   const body = await request.text();
   const input: CreateRequest | null | undefined =
     body === '' ? undefined : parseCreateRequest(parseJson(body));

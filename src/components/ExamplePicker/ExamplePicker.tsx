@@ -22,10 +22,15 @@ function Picture({ id }: { id: ExampleId }) {
   );
 }
 
-type Props = { disabled: boolean; onPick: (id: ExampleId) => void };
+type Props = {
+  disabled: boolean;
+  /** この例から作っている最中なら、その例 */
+  creating: ExampleId | null;
+  onPick: (id: ExampleId) => void;
+};
 
 /** 用途別の例を選んで AR を作り始める欄（docs/specs/start-from-example.md） */
-export function ExamplePicker({ disabled, onPick }: Props) {
+export function ExamplePicker({ disabled, creating, onPick }: Props) {
   return (
     <section className={styles.examples} aria-label="例から始める">
       <h2 className={styles.heading}>例から始める</h2>
@@ -44,7 +49,7 @@ export function ExamplePicker({ disabled, onPick }: Props) {
           >
             <Picture id={id} />
             <span className={styles.name}>{config.title}</span>
-            <span className={styles.use}>{use}</span>
+            <span className={styles.use}>{creating === id ? '作成中…' : use}</span>
           </button>
         ))}
       </div>
