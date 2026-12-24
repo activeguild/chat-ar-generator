@@ -11,6 +11,7 @@ import {
   MAX_LINKS,
   MAX_SLIDES,
   MIN_SLIDES,
+  PART_MOTIONS,
   type Tap,
 } from '../../lib/imageTracking/config';
 import { partName, setPart } from '../../lib/imageTracking/editing';
@@ -81,6 +82,14 @@ const ORBIT_OPTIONS = [
   { value: 'normal', label: 'ふつう' },
   { value: 'fast', label: 'はやい' },
 ] as const;
+
+const MOTION_NAMES: Record<(typeof PART_MOTIONS)[number], string> = {
+  still: '動かない',
+  float: 'ふわふわ浮く',
+  bounce: '弾む',
+  sway: '左右に揺れる',
+  pulse: '脈打つ',
+};
 
 const TAPS = [
   { value: 'none', label: '出さない' },
@@ -261,6 +270,19 @@ function PartFields(props: PartProps) {
             options={ORBIT_OPTIONS}
             onChange={(orbit) => set({ orbit: orbit === 'none' ? undefined : orbit })}
           />
+        )}
+        {(canOrbit || part.type === 'link') && (
+          <>
+            <SelectField
+              label="出た後の動き"
+              value={part.motion ?? 'still'}
+              options={PART_MOTIONS.map((value) => ({ value, label: MOTION_NAMES[value] }))}
+              onChange={(motion) => set({ motion: motion === 'still' ? undefined : motion })}
+            />
+            {(part.motion ?? 'still') !== 'still' && (
+              <p className={styles.note}>「再生」を押すと動きを確かめられます</p>
+            )}
+          </>
         )}
         {canWait && (
           <CheckField

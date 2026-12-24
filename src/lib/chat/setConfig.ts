@@ -9,6 +9,7 @@ import type { ProjectRecord } from '../projects/store';
 import { lpNotice } from './lpNotice';
 import { keepLpOmitted } from './lpOmitted';
 import { keepPartInfo } from './partInfo';
+import { keepPartMotion } from './partMotion';
 import { keepShowOnPc } from './showOnPc';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
@@ -92,11 +93,13 @@ function parseInput(
     // 360 度から切り替えたときは、かざす画像の前の値が無い
     const before = record.config !== null && isImageTracking(record.config) ? record.config : null;
     const { target, notice } = keepShowOnPc(before?.target ?? null, parsed.config.target);
-    const info = keepPartInfo(before?.parts ?? null, parsed.config.parts);
+    // 説明の引き継ぎは、ほかの設定が同じかどうかで同じ部品を見分けるので、動きを戻してから行う
+    const motion = keepPartMotion(before?.parts ?? null, parsed.config.parts);
+    const info = keepPartInfo(before?.parts ?? null, motion.parts);
     return {
       ok: true,
       config: { ...parsed.config, target, parts: info.parts },
-      notice: notice + info.notice,
+      notice: notice + motion.notice + info.notice,
     };
   }
   // 画像トラッキングから切り替えたときは、引き継ぐ前の 360 度の値が無い

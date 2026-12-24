@@ -7,6 +7,8 @@ import {
   ImageTrackingConfigSchema,
   type ImageTrackingPart,
   linkUrls,
+  PART_MOTION_DESCRIPTION,
+  PART_MOTIONS,
   parseImageTrackingConfig,
   unknownUrlErrors,
 } from './config';
@@ -51,6 +53,60 @@ describe('部品の登場の仕方（part-appear.md の R1）', () => {
     expect(parseImageTrackingConfig(withAppear('rise'))).toMatchObject({
       ok: false,
       errors: [expect.stringContaining('parts.0.appear')],
+    });
+  });
+});
+
+describe('部品の出た後の動き（part-motion.md の R1）', () => {
+  const shape = { type: 'shape', shape: 'gift', color: '#E85D75', spin: false, ...at };
+  const parse = (part: object) => parseImageTrackingConfig({ ...withParts([]), parts: [part] });
+
+  it.each(PART_MOTIONS)('%s を、3D の形・画像・文字・リンクのボタンに書ける', (motion) => {
+    for (const part of [
+      shape,
+      { type: 'image', file: 'image-2.png', ...at },
+      { type: 'text', text: '新発売', color: '#FFFFFF', ...at },
+      {
+        type: 'link',
+        label: '買う',
+        url: 'https://example.com/',
+        color: '#2E6BE5',
+        textColor: '#FFFFFF',
+        ...at,
+      },
+    ])
+      expect(parse({ ...part, motion })).toMatchObject({
+        ok: true,
+        config: { parts: [{ motion }] },
+      });
+  });
+
+  it('Claude Code の経路に届く説明が付いている（R8）', () => {
+    const { shape: fields } =
+      ImageTrackingConfigSchema.shape.parts.element.optionsMap.get('link') ?? {};
+    expect((fields as { motion?: { description?: string } }).motion?.description).toBe(
+      PART_MOTION_DESCRIPTION,
+    );
+  });
+
+  it('無い名前（shake）と、解説カードに書いたものは、項目の場所つきの誤りになる', () => {
+    expect(parse({ ...shape, motion: 'shake' })).toMatchObject({
+      ok: false,
+      errors: [expect.stringContaining('parts.0.motion')],
+    });
+    const card = {
+      type: 'card',
+      heading: '見出し',
+      text: '',
+      links: [],
+      color: '#FFFFFF',
+      textColor: '#14213D',
+      ...at,
+    };
+    expect(parse(card)).toMatchObject({ ok: true });
+    expect(parse({ ...card, motion: 'float' })).toMatchObject({
+      ok: false,
+      errors: [expect.stringMatching(/^parts\.0/)],
     });
   });
 });

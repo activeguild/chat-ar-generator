@@ -1,4 +1,4 @@
-// 画像トラッキングの部品の登場の動き（docs/specs/part-appear.md）。姿を数で返すだけで、three.js の物は動かさない。
+// 画像トラッキングの部品の、登場の動き（docs/specs/part-appear.md）と出た後の動き（docs/specs/part-motion.md）。姿を数で返すだけで、three.js の物は動かさない。
 
 const APPEAR_SECONDS = 0.6;
 /** 起き上がる・落ちる・回る動きは、0.6 秒では速すぎて目で追えない（360 度の登場と同じ長さ） */
@@ -75,4 +75,37 @@ export function appearPose(appear, seconds, place) {
   const opacity = Math.min(1, seconds / FADE_IN_SECONDS);
   if (appear === 'drop') return { ...pose, opacity, z: dropHeight(p) };
   return { ...pose, opacity, ...standPose(p, place) };
+}
+
+const TURN = Math.PI * 2;
+/** 出た後の動きの幅（部品の大きさに対する割合・角度・倍率）と、1 回の秒数 */
+const FLOAT = { rise: 0.12, seconds: 3.6 };
+const BOUNCE = { rise: 0.15, seconds: 0.9 };
+const SWAY = { angle: (8 * Math.PI) / 180, seconds: 2.4 };
+const PULSE = { grow: 0.1, seconds: 1.8 };
+
+/** 0 から始まり、なめらかに 1 まで上がって戻る */
+const swell = (turns) => (1 - Math.cos(turns * TURN)) / 2;
+
+/**
+ * 登場し終えてから seconds 秒の、出た後の動きの姿。止まった姿から始まる。angle は起きている角度（立体は直角）、size は部品の幅。
+ * scale 大きさの倍率 / roll 部品の正面の軸まわりの傾き / y・z 置いた所からのずれ。
+ * どれも置いた所を中心に動かす（立てた部品では下の端なので、画像に沈まない）
+ */
+export function motionPose(motion, seconds, { angle, size }) {
+  const pose = { scale: 1, roll: 0, y: 0, z: 0 };
+  if (seconds <= 0) return pose;
+  let rise = 0;
+  if (motion === 'float') rise = FLOAT.rise * size * swell(seconds / FLOAT.seconds);
+  if (motion === 'bounce') {
+    const hop = (seconds / BOUNCE.seconds) % 1;
+    rise = BOUNCE.rise * size * 4 * hop * (1 - hop);
+  }
+  if (motion === 'sway') {
+    pose.roll = SWAY.angle * Math.sin((seconds / SWAY.seconds) * TURN);
+    // 傾いて下がる側の角が、画像に沈む分だけ持ち上げる
+    rise = (size / 2) * Math.abs(Math.sin(pose.roll)) * Math.sin(angle);
+  }
+  if (motion === 'pulse') pose.scale = 1 + PULSE.grow * swell(seconds / PULSE.seconds);
+  return { ...pose, y: rise * Math.cos(angle), z: rise * Math.sin(angle) };
 }

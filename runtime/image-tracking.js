@@ -12,7 +12,7 @@ import { createContextGuard } from './context-lost.js';
 import { startLpShare } from './lp-share.js';
 import { keepStartInView } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds } from './part-appear.js';
+import { appearPose, appearSeconds, motionPose } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import {
   addAccents,
@@ -1088,17 +1088,20 @@ void main() {
 
   // ---------- 毎フレーム ----------
   const worldScale = new THREE.Vector3();
+  const motionAxis = new THREE.Vector3();
+  // 並んだ部品の動きがそろわないよう、始まりを部品ごとにずらす（秒）
+  const MOTION_STAGGER = 0.35;
   function animate(elapsed) {
     // 待ち時間と回る速さは実際の秒で数える（描画が遅い端末で、待ち時間や 1 周が長くならないように）。
     // 粒の動きは 1 フレームの進みを小さく抑える（タブを戻した直後などに粒が飛ばないように）
     clock += elapsed;
     const dt = Math.min(MAX_STEP, elapsed);
-    for (const part of parts) {
+    for (const [index, part] of parts.entries()) {
       if (!part.shown) {
         if (!found || part.dueAt === null || clock < part.dueAt) continue;
         showPart(part, clock);
       }
-      const { orbit } = part.spec;
+      const { orbit, motion } = part.spec;
       const appear = reduceMotion ? 'instant' : part.spec.appear;
       const { holder, entrance, tilt, body, height, solid } = part.place;
       const shownFor = clock - part.appearAt;
@@ -1125,6 +1128,18 @@ void main() {
       entrance.scale.setScalar(pose.scale);
       entrance.rotation.set(pose.lean, 0, pose.turn);
       entrance.position.set(0, pose.y, pose.z);
+      // 出た後の動き（part-motion.md）。登場し終えてから始めるので、登場の姿には重ならない
+      if (part.settled && motion && !reduceMotion && !still) {
+        const angle = solid ? Math.PI / 2 : tilt.rotation.x;
+        const since = shownFor - appearSeconds(appear) - ((index * MOTION_STAGGER) % 1.4);
+        const moved = motionPose(motion, since, { angle, size: body.scale.x });
+        entrance.scale.setScalar(moved.scale);
+        entrance.quaternion.setFromAxisAngle(
+          motionAxis.set(0, -Math.sin(angle), Math.cos(angle)),
+          moved.roll,
+        );
+        entrance.position.set(0, moved.y, moved.z);
+      }
       for (const m of part.materials) m.opacity = m.userData.baseOpacity * pose.opacity;
       part.update?.(dt, clock);
     }
