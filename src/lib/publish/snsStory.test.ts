@@ -110,6 +110,8 @@ describe('createSnsStory', () => {
     ['スマホをかざすと、花火が上がります'],
     ['お店のポスターで宝探しができます'],
     ['駅前の商店街で宝探しを開催中です'],
+    ['お店の入口でスマホをかざすと、クリスマスツリーが現れます'],
+    ['ご来店のお客さまに、スマホをかざすと、恐竜が動きだします🎉'],
   ])('案内の文は、最後の行に「ます」などの短い切れ端が残らないように折り返す（%s）', (message) => {
     const { texts } = stubCanvas();
     createSnsStory({ ...post, message }, scene);
@@ -120,15 +122,6 @@ describe('createSnsStory', () => {
     expect(lines.join('').replaceAll(' ', '')).toBe(message.replaceAll(' ', ''));
     expect(lines.length).toBeGreaterThan(1);
     expect(lines.at(-1)?.length).toBeGreaterThanOrEqual(4);
-  });
-
-  it('切れ端の無い案内の文は、語の途中で折れる所まで幅を狭めない', () => {
-    const { texts } = stubCanvas();
-    const message = 'クリスマス限定、スマホをかざすと、動物たちが動きだします';
-    createSnsStory({ ...post, message }, scene);
-    const scan = texts().findIndex((t) => t.text === SCAN);
-    expect(texts()[1]?.text).toMatch(/、$|スマホを$/);
-    expect(scan).toBeGreaterThan(2);
   });
 
   it('案内の文が空なら描かず、残りの文を QR コードの高さの真ん中に寄せる', () => {

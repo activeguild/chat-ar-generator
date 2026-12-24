@@ -133,38 +133,35 @@ function splitCharacters(text: string): string[] {
   return Array.from(new Intl.Segmenter('ja').segment(text), ({ segment }) => segment);
 }
 
-function wrap(units: string[], fits: (line: string) => boolean): string[] {
-  const lines: string[] = [];
-  let line = '';
+/** 行ごとの、語（か文字）の並び */
+type Lines = string[][];
+
+const lineText = (line: string[]) => line.join('').trim();
+
+function wrap(units: string[], fits: (line: string) => boolean): Lines {
+  const lines: Lines = [];
+  let line: string[] = [];
   for (const unit of units) {
-    if (line !== '' && !fits(line + unit)) {
-      lines.push(line.trim());
-      line = '';
+    if (line.length > 0 && !fits(lineText([...line, unit]))) {
+      lines.push(line);
+      line = [];
     }
-    line += unit;
+    line.push(unit);
   }
-  return [...lines, line.trim()];
+  return [...lines, line];
 }
 
-/** 文字の大きさを渡すと、文字列の幅を返す */
-type Measure = (text: string, size: number) => number;
+const SCRAP_CHARACTERS = 3;
 
-/** 最後の行に「ます」などの切れ端が残るときに、行の数を増やさない範囲で、切れ端でなくなる所まで幅を狭めて折り返し直す */
-function wrapWithoutScrap(
-  units: string[],
-  size: number,
-  width: number,
-  lines: string[],
-  measure: Measure,
-) {
-  const hasScrap = (wrapped: string[]) => measure(wrapped.at(-1) as string, size) <= size * 3;
-  if (lines.length === 1 || !hasScrap(lines)) return lines;
-  for (let narrow = width - size / 2; ; narrow -= size / 2) {
-    const fits = (line: string) => measure(line.trim(), size) <= narrow;
-    const next = wrap(units, fits);
-    if (next.length > lines.length || !next.every(fits)) return lines;
-    if (!hasScrap(next)) return next;
+/** 最後の行が「ます」などの切れ端なら、切れ端でなくなるまで、前の行の終わりの語を移す。ほかの行の折り目は変えない */
+function fillLastLine(lines: Lines, fits: (line: string) => boolean): Lines {
+  const last = [...(lines.at(-1) ?? [])];
+  const previous = [...(lines.at(-2) ?? [])];
+  while (splitCharacters(lineText(last)).length <= SCRAP_CHARACTERS && previous.length > 1) {
+    last.unshift(previous.pop() as string);
   }
+  if (!fits(lineText(last))) return lines;
+  return previous.length === 0 ? lines : [...lines.slice(0, -2), previous, last];
 }
 
 /**
@@ -174,7 +171,7 @@ function wrapWithoutScrap(
 export function fitText(
   text: string,
   box: Pick<TextBox, 'width' | 'height' | 'max' | 'min' | 'noScrap'>,
-  measure: Measure,
+  measure: (text: string, size: number) => number,
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
   // 上限からの差が刻みで割り切れなくても、下限は必ず試す（試さないと、入る大きさがあるのに文字ごとに折る）
@@ -184,17 +181,18 @@ export function fitText(
   );
   for (const units of [splitWords(text), characters]) {
     for (const size of sizes) {
-      const fits = (line: string) => measure(line.trim(), size) <= box.width;
+      const fits = (line: string) => measure(line, size) <= box.width;
       const lines = wrap(units, fits);
-      if (lines.every(fits) && lines.length * size * LINE_HEIGHT <= box.height) {
-        return {
-          size,
-          lines: box.noScrap ? wrapWithoutScrap(units, size, box.width, lines, measure) : lines,
-        };
+      if (
+        lines.every((line) => fits(lineText(line))) &&
+        lines.length * size * LINE_HEIGHT <= box.height
+      ) {
+        return { size, lines: (box.noScrap ? fillLastLine(lines, fits) : lines).map(lineText) };
       }
     }
   }
-  return { size: box.min, lines: wrap(characters, (line) => measure(line, box.min) <= box.width) };
+  const fits = (line: string) => measure(line, box.min) <= box.width;
+  return { size: box.min, lines: wrap(characters, fits).map(lineText) };
 }
 
 /** 場所に収まる大きさで、折り返して中央そろえで描く。文字の色は、呼ぶ側が fillStyle に入れておく */
