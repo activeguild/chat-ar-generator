@@ -1309,6 +1309,15 @@ describe('写真の枠（photo-frame.md）', () => {
       }
     });
 
+    it('文字と枠の両方を省いたら、どちらも残してまとめて伝える', () => {
+      const both = withUi({ photo: 'top', photoCaption: 'あ', photoFrame: 'gold' }) as Ar360Config;
+      const next = withUi({ photo: 'top' }) as Ar360Config;
+      expect(keepOmitted(both, next)).toEqual(both);
+      expect(keptNotice(both, next)).toBe(
+        'ui.photoCaption（あ）と ui.photoFrame（gold）は書かれていなかったので、前の値を残しました。写真の文字を消すときは ui.photoCaption に "" を書いてください。写真の枠を消すときは ui.photoFrame に "none" を書いてください。',
+      );
+    });
+
     it('前が「なし」なら、引き継いでも伝えない', () => {
       const none = withUi({ photo: 'bottom', photoFrame: 'none' }) as Ar360Config;
       expect(keptNotice(none, withUi({ photo: 'bottom' }) as Ar360Config)).toBe('');

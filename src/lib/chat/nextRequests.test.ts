@@ -74,7 +74,7 @@ describe('nextRequests（360 度）', () => {
   it('明示した「なし」も、使っていないとみなす', () => {
     const none: Ar360Config = {
       ...full,
-      ui: { ...full.ui, photo: 'none', photoCaption: undefined, photoFrame: undefined },
+      ui: { ...full.ui, photo: 'none', photoCaption: undefined, photoFrame: 'none' },
       features: {
         ...full.features,
         ambient: { type: 'none' },
