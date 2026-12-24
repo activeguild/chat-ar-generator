@@ -668,7 +668,7 @@ describe('runClaudeCodeTurn', () => {
       deps(sdk),
     );
     expect(calls[0]?.prompt).toContain(
-      '質問「時間帯は？」への回答: しずかに\n（選んだ見本のLP の背景の模様の lp.pattern: waves。',
+      '質問「時間帯は？」への回答: しずかに\n（選んだ見本の LP の背景の模様の lp.pattern: waves。',
     );
     expect(result.timeline.slice(0, 2)).toEqual([
       { kind: 'question', question: patterns, answer: 'しずかに' },
