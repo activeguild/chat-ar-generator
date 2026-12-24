@@ -375,4 +375,20 @@ describe('入力欄（create-screen-look.md R8）', () => {
     );
     expect(screen.queryByText(/落とすか貼り付けても/)).toBeNull();
   });
+
+  it.each([
+    ['返答を待っている', { waiting: true }, /AR を書き換えている途中です/],
+    ['返答が途中で止まった', { needsRetry: true }, /前の返答が途中で止まったので/],
+    [
+      '止まった後の再送を待っている',
+      { needsRetry: true, waiting: true },
+      /AR を書き換えている途中です/,
+    ],
+  ])('%s間は、「公開する」の文が古いかもしれないと伝える', async (_, change, notice) => {
+    vi.mocked(fetchProject).mockResolvedValue({ ...published, ...change });
+    render(<ChatScreen projectId="p1" />);
+    await userEvent.click(await screen.findByRole('button', { name: PUBLISH }));
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '全部の文をコピー' })).toBeDisabled();
+  });
 });

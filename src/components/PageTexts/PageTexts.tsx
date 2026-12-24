@@ -4,13 +4,27 @@ import { countPlaceholders, pageTexts, plainTexts } from '../../lib/publish/page
 import { useCopy } from '../../lib/ui/useCopy';
 import styles from './PageTexts.module.scss';
 
+/**
+ * 保存した設定が AR ページと同じか。返答の途中では AR ページだけが先に新しくなり（waiting）、
+ * 途中で止まると、食い違ったまま残ることがある（interrupted）
+ */
+export type PageState = 'settled' | 'waiting' | 'interrupted';
+
 type Props = {
   /** 書き出した設定 */
   config: ArConfig;
+  state: PageState;
+};
+
+const NOTICES: Record<Exclude<PageState, 'settled'>, string> = {
+  waiting:
+    'AR を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてから確かめてください',
+  interrupted:
+    '前の返答が途中で止まったので、下の文が AR ページと違うかもしれません。「再送」を押して、返答が届いてから確かめてください',
 };
 
 /** AR ページに出る文を、公開の前にまとめて確かめる欄（docs/specs/publish-text-check.md） */
-export function PageTexts({ config }: Props) {
+export function PageTexts({ config, state }: Props) {
   const { copyState, copy } = useCopy();
   const sections = pageTexts(config);
   const placeholders = countPlaceholders(sections);
@@ -25,12 +39,18 @@ export function PageTexts({ config }: Props) {
         AR
         ページに出る文です。日付・場所・料金・名前に間違いが無いか確かめてください。画像・動画・声の中の文は入っていません
       </p>
+      {state !== 'settled' && <p className={styles.warning}>{NOTICES[state]}</p>}
       {placeholders > 0 && (
         <p className={styles.warning}>
           「〇〇」のような、仮の文が残っているかもしれません。チャットで頼むか、編集画面で直せます
         </p>
       )}
-      <button type="button" className={styles.copy} onClick={() => void copy(plainTexts(sections))}>
+      <button
+        type="button"
+        className={styles.copy}
+        disabled={state !== 'settled'}
+        onClick={() => void copy(plainTexts(sections))}
+      >
         {copyState === 'copied' ? (
           <Check size={16} aria-hidden="true" />
         ) : (

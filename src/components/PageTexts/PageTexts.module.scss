@@ -54,9 +54,14 @@
   font-weight: $font-weight-bold;
   cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: $color-primary;
     color: $color-white;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
   }
 }
 

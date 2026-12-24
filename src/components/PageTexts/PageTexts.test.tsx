@@ -13,7 +13,7 @@ const ADVICE = /仮の文が残っているかもしれません/;
 
 describe('PageTexts', () => {
   it('閉じた欄に、文をまとまりごとの見出しと種類の名前つきで並べる', async () => {
-    render(<PageTexts config={base} />);
+    render(<PageTexts state="settled" config={base} />);
     const box = document.querySelector('details') as HTMLDetailsElement;
     expect(box).not.toHaveAttribute('open');
     const summary = screen.getByText('公開の前に、文を確かめる');
@@ -27,14 +27,14 @@ describe('PageTexts', () => {
   });
 
   it('仮の文が無ければ、印も数も直し方も出さない', () => {
-    render(<PageTexts config={base} />);
+    render(<PageTexts state="settled" config={base} />);
     expect(screen.queryByText(MARK)).toBeNull();
     expect(screen.queryByText(/確かめる所/)).toBeNull();
     expect(screen.queryByText(ADVICE)).toBeNull();
   });
 
   it('仮の文に印を付け、見出しの横に数を、中に直し方を出す', () => {
-    render(<PageTexts config={draft} />);
+    render(<PageTexts state="settled" config={draft} />);
     expect(screen.getByText('確かめる所 2')).toBeInTheDocument();
     expect(screen.getByText(ADVICE)).toBeInTheDocument();
     expect(screen.getAllByText(MARK)).toHaveLength(2);
@@ -44,9 +44,9 @@ describe('PageTexts', () => {
   });
 
   it('書き出し直した設定に替わると、欄は開いたまま、並ぶ文と数が替わる', async () => {
-    const { rerender } = render(<PageTexts config={draft} />);
+    const { rerender } = render(<PageTexts state="settled" config={draft} />);
     await userEvent.click(screen.getByText('公開の前に、文を確かめる'));
-    rerender(<PageTexts config={{ ...draft, title: '海の宝探し' }} />);
+    rerender(<PageTexts state="settled" config={{ ...draft, title: '海の宝探し' }} />);
     expect(document.querySelector('details')).toHaveAttribute('open');
     expect(screen.getByText('海の宝探し')).toBeInTheDocument();
     expect(screen.queryByText(/〇〇店/)).toBeNull();
@@ -56,7 +56,7 @@ describe('PageTexts', () => {
   it('押すと、全部の文をコピーする', async () => {
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, 'writeText');
-    render(<PageTexts config={draft} />);
+    render(<PageTexts state="settled" config={draft} />);
     await user.click(screen.getByText('公開の前に、文を確かめる'));
     const button = screen.getByRole('button', { name: '全部の文をコピー' });
     expect(iconOf(button)).toBe('copy');
@@ -71,12 +71,31 @@ describe('PageTexts', () => {
     const cause = new Error('denied');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(cause);
-    render(<PageTexts config={base} />);
+    render(<PageTexts state="settled" config={base} />);
     await user.click(screen.getByText('公開の前に、文を確かめる'));
     await user.click(screen.getByRole('button', { name: '全部の文をコピー' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'コピーできませんでした。文を選んでコピーしてください',
     );
     expect(log).toHaveBeenCalledWith(cause);
+  });
+
+  it.each([
+    [
+      'waiting',
+      'AR を書き換えている途中です。下の文は、書き換える前のものかもしれません。返答が届いてから確かめてください',
+    ],
+    [
+      'interrupted',
+      '前の返答が途中で止まったので、下の文が AR ページと違うかもしれません。「再送」を押して、返答が届いてから確かめてください',
+    ],
+  ] as const)('%s の間は、文が古いかもしれないと伝え、コピーさせない', (state, notice) => {
+    const { rerender } = render(<PageTexts state={state} config={draft} />);
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '全部の文をコピー' })).toBeDisabled();
+    expect(screen.getByText('ページの名前')).toBeInTheDocument();
+    rerender(<PageTexts state="settled" config={draft} />);
+    expect(screen.queryByText(notice)).toBeNull();
+    expect(screen.getByRole('button', { name: '全部の文をコピー' })).toBeEnabled();
   });
 });
