@@ -4,7 +4,7 @@ import type { Rgba } from './decodeImage';
 export type ImageColors = { main: string[]; edge?: string };
 
 type Point = readonly [number, number, number];
-/** flat は、線や縁でなく、塗りつぶした面の中の画素か */
+/** flat は、上下左右も同じ色の画素か（1〜2 画素の幅の縁では false） */
 type Sample = { color: Point; flat: boolean };
 type Group = { color: Point; count: number; flat: number };
 
@@ -15,8 +15,8 @@ const SAMPLES = 40_000;
 const SAME = 40;
 /** 塗りつぶしとみなす近さ。JPEG のばらつきは許し、グラデーションやぼかしは塗りつぶしとしない */
 const EVEN = 16;
-/** 面の中かを、画像の長い辺のこの分の 1 だけ離れた画素で見る */
-const FLAT_REACH = 200;
+/** 近い色の画素のうち、ほぼ同じ色のものがこの割合以上なら、塗った色とみなす */
+const PAINTED_SHARE = 0.6;
 const MIN_SHARE = 0.01;
 /** 2 色の間の色を、縁の中間の色とみなす広さの上限・面の中の画素の割合の上限・2 色を結ぶ線からの近さ */
 const BLEND_SHARE = 0.1;
@@ -72,13 +72,22 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return distance(p, a.map((v, i) => v + (ab[i] as number) * at) as unknown as Point);
 }
 
-/** 文字や線の縁でできる中間の色か（細く散っていて、もっと広い 2 色の間の色） */
-function isBlend({ color, count, flat }: Group, wider: Group[]): boolean {
-  // 紺は白と黒の間に近い。まとまった面があれば、縁ではなくロゴの色として残す
-  if (flat >= count * BLEND_FLAT) return false;
-  return wider.some((a, i) =>
+/**
+ * 塗った色か。塗った色は 1 つの色に集まり、ぼかした影やぼけた縁の色は、間の色へなだらかに散らばる。
+ * 画素の並びで見分けようとすると、細い文字・画像のざらつき・しま模様のどれかを取り違える
+ */
+function isPainted(color: Point, samples: Sample[]): boolean {
+  const near = samples.map((sample) => distance(sample.color, color)).filter((d) => d < SAME);
+  return near.filter((d) => d < EVEN).length >= near.length * PAINTED_SHARE;
+}
+
+/** 文字や線の縁・影でできる中間の色か（もっと広い 2 色の間の色で、1 画素の幅しか無いか、塗った色でない） */
+function isBlend({ color, count, flat }: Group, wider: Group[], samples: Sample[]): boolean {
+  const between = wider.some((a, i) =>
     wider.slice(i + 1).some((b) => distanceToSegment(color, a.color, b.color) < BLEND_NEAR),
   );
+  // 紺は白と黒の間に近い。間の色というだけで除くと、ロゴの色を落とす
+  return between && (flat < count * BLEND_FLAT || !isPainted(color, samples));
 }
 
 function pixel({ width, data }: Rgba, x: number, y: number): { color: Point; alpha: number } {
@@ -91,25 +100,18 @@ function pixel({ width, data }: Rgba, x: number, y: number): { color: Point; alp
   return { color: [r, g, b], alpha };
 }
 
-/**
- * 面の中の画素か。すぐ隣だけを見ると、ぼかした影やぼけた縁のゆるやかな変化も面に見えるので、
- * 画像の大きさに合わせて少し離れた上下左右と比べる。画像の外は端の画素とみなす
- */
+/** 上下左右も同じ色か。画像の外は同じ色とみなす */
 function isFlat(image: Rgba, x: number, y: number, color: Point): boolean {
-  const { width, height } = image;
-  const reach = Math.ceil(Math.max(width, height) / FLAT_REACH);
-  const pairs = [
-    [pixel(image, Math.max(0, x - reach), y), pixel(image, Math.min(width - 1, x + reach), y)],
-    [pixel(image, x, Math.max(0, y - reach)), pixel(image, x, Math.min(height - 1, y + reach))],
+  const around = [
+    [Math.max(0, x - 1), y],
+    [Math.min(image.width - 1, x + 1), y],
+    [x, Math.max(0, y - 1)],
+    [x, Math.min(image.height - 1, y + 1)],
   ] as const;
-  return pairs.every(
-    ([a, b]) =>
-      a.alpha >= 128 &&
-      b.alpha >= 128 &&
-      distance(a.color, color) < EVEN &&
-      distance(b.color, color) < EVEN &&
-      distance(a.color, b.color) < EVEN,
-  );
+  return around.every(([nx, ny]) => {
+    const next = pixel(image, nx, ny);
+    return next.alpha >= 128 && distance(next.color, color) < SAME;
+  });
 }
 
 /** 四辺が透けていない同じ色で塗られていれば、その色 */
@@ -151,7 +153,9 @@ export function imageColors(image: Rgba): ImageColors | null {
     const share = group.count / samples.length;
     // 1% を超える色が無い絵（細かい色の集まり）でも、いちばん広い色は伝える
     if (i === 0) return true;
-    return share >= MIN_SHARE && (share >= BLEND_SHARE || !isBlend(group, groups.slice(0, i)));
+    return (
+      share >= MIN_SHARE && (share >= BLEND_SHARE || !isBlend(group, groups.slice(0, i), samples))
+    );
   });
   const edge = edgeColor(image);
   return {

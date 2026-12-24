@@ -106,6 +106,39 @@ describe('imageColors（image-colors.md）', () => {
     expect(main(RED)).toHaveLength(2);
   });
 
+  it('細い文字や、ざらつきのある画像の紺も、ロゴの色として入れる', () => {
+    const expected = ['#FFFFFF', '#000000', '#14213D'];
+    const mark = (x: number, y: number) => x < 400 && y < 300;
+    // 白地に黒い印と、太さ 16 画素の紺の線
+    const line: Paint = (x, y) =>
+      mark(x, y) ? BLACK : y >= 500 && y < 916 && x < 800 && y % 100 < 16 ? NAVY : WHITE;
+    expect(paint(1000, 1000, line)?.main).toEqual(expected);
+    // 各成分に、標準偏差 5 くらいのばらつき
+    let seed = 1;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    const rough = (v: number) =>
+      Math.max(0, Math.min(255, Math.round(v + (random() + random() + random() - 1.5) * 10)));
+    const noisy = paint(1000, 1000, (x, y) => {
+      const at = y >= 600 && y < 800 && x < 400;
+      const [r, g, b] = mark(x, y) ? BLACK : at ? NAVY : WHITE;
+      return [rough(r), rough(g), rough(b), 255];
+    })?.main;
+    expect(noisy).toHaveLength(3);
+    const navy = [1, 3, 5].map((i) => Number.parseInt((noisy?.[2] as string).slice(i, i + 2), 16));
+    [0x14, 0x21, 0x3d].forEach((v, i) => {
+      expect(Math.abs((navy[i] as number) - v)).toBeLessThanOrEqual(8);
+    });
+  });
+
+  it('細かいしまの境の 1 画素の灰色は入れない', () => {
+    const stripes: Paint = (x) =>
+      x % 12 === 0 ? [128, 128, 128, 255] : x % 12 < 5 ? BLACK : WHITE;
+    expect(paint(2400, 1200, stripes)?.main).toEqual(['#FFFFFF', '#000000']);
+  });
+
   it('しま模様でも、どちらの色も読み取る', () => {
     expect(paint(1200, 1200, (x) => (x % 6 < 3 ? WHITE : RED))?.main.sort()).toEqual([
       '#D7263D',
