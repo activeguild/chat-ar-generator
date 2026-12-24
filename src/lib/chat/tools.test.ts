@@ -188,7 +188,7 @@ describe('TOOLS', () => {
       '泳ぐ・飛ぶように見せるときは spin を false にする（省くと自転し、その場で回ってしまう）',
     );
     expect(imageTracking).toContain(
-      '3D の形の fish（魚）・bird（鳥）は右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う',
+      '3D の形の fish（魚）・bird（鳥）は右を向く（変えられない）。orbit で回すと、頭を進む向き（反時計回り）に向けて泳ぐ・飛ぶ（spin を false にする。true だとその場で自転する）。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う',
     );
   });
 
@@ -496,7 +496,9 @@ describe('TOOLS', () => {
     expect(imageTracking).toContain(
       'タイヤを画像の面に着けていつも立ち（tilt でも変わらない）、横の面が画像の下の辺の側を、前が右を向く',
     );
-    expect(imageTracking).toContain('orbit で回すと、向きが変わらず横に滑って見える');
+    expect(imageTracking).toContain(
+      'orbit で回すと、前を進む向き（反時計回り）に向けて画像の周りを走る',
+    );
     expect(imageTracking).toContain('正面から見る画像では屋根しか見えないので勧めない');
   });
 
@@ -1512,7 +1514,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(parts.items.description).toContain('narration（file 声の MP3');
     // 画像トラッキングの 3D の形には向きの項目が無く、矢印は右だけを指す（決定 218）
     expect(parts.items.description).toContain(
-      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右だけを向き、orbit で回しても向きは変わらない。泳ぐ・飛ぶように見せるときは spin を false にする。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う）',
+      'shape（shape・color・spin 自転するか。arrow は右（→）だけを指し、向きは変えられない。案内に使う矢印は spin を false にする（自転すると指す向きが変わる）。fish（魚）・bird（鳥）も右を向く（変えられない）。orbit で回すと、頭を進む向き（反時計回り）に向けて泳ぐ・飛ぶ（spin を false にする。true だとその場で自転する）。画像の面にいつも立ち（tilt でも変わらない）、壁のポスターのように正面から見る画像では上の縁しか見えず魚・鳥と分からないので、机に置くなど斜め上から見る画像でだけ使う）',
     );
     expect(parts.items.properties.delay?.description).toContain('0〜10');
     expect(parts.items.properties.orbit?.enum).toEqual(['slow', 'normal', 'fast']);

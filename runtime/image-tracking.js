@@ -14,7 +14,7 @@ import { startLpCountdown } from './lp-countdown.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
-import { appearPose, appearSeconds, layerOrder, motionPose } from './part-appear.js';
+import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
 import {
@@ -547,6 +547,13 @@ export function startImageTracking(THREE, config) {
         // 見つけ直したとき、横を向いたまま寝た姿から起きると画像に沈むので、起き終えるまで正面を向ける
         if (spec.appear === 'stand' && !part.settled) mesh.rotation.y = 0;
         else mesh.rotation.y += dt * 0.9;
+      };
+    } else if (spec.orbit && !reduceMotion) {
+      // 止めた表示では、ギズモで動かしている間も、いまの位置に合わせる
+      const speed = still ? 0 : (Math.PI * 2) / ORBIT_SECONDS[spec.orbit];
+      part.update = (_, now) => {
+        const { x, y } = still ? place.holder.position : spec;
+        mesh.rotation.y = orbitHeading(spec, { x, y, speed, shownFor: now - part.appearAt });
       };
     }
   }
