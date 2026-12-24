@@ -125,6 +125,24 @@ export function motionPose(motion, { since, clock, order }, { angle, size, sink 
   return pose;
 }
 
+/** 頭（前）が +X にある形。どれも画像の面に立つので、画像の法線まわりに回せば、立ったまま向きが変わる */
+const HEADED_SHAPES = ['fish', 'bird', 'car'];
+/** 起き上がった後に、進む向きへ向き直る長さ（秒） */
+const HEADING_SECONDS = 0.5;
+
+/**
+ * 中心の周りを回る形の頭を、進む向き（反時計回りの円の接線）へ向ける角度（part-orbit-heading.md）。変えない部品は 0。
+ * x・y は中心から見たいまの位置、settledFor は登場し終えてからの秒数（途中は負）
+ */
+export function orbitHeading({ shape, orbit, spin, appear }, { x, y, settledFor }) {
+  if (!orbit || spin || !HEADED_SHAPES.includes(shape) || (x === 0 && y === 0)) return 0;
+  const heading = Math.atan2(x, -y);
+  // 横を向いたまま寝た姿から起きると、画像に沈む
+  if (appear !== 'stand') return heading;
+  const p = Math.min(1, Math.max(0, settledFor / HEADING_SECONDS));
+  return heading * p * p * (3 - 2 * p);
+}
+
 /** これより低い板は画像の面にあるとみなす。ほかの部品はどれもその上にある（画像の幅に対する割合） */
 const GROUND = 0.02;
 /** 画像の面の板の renderOrder の始まり。周囲の演出のランタン（-2）の後、形の光（-1）やほかの部品（0）の前 */
