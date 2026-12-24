@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
+import { iconOf, looks } from '../../../test/iconOf';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
@@ -69,6 +70,22 @@ const object = (index: number): SceneSelection => ({ kind: 'object', index });
 const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
 
 describe('SceneHierarchy', () => {
+  it('足す・複製・削除・順番の前後はアイコンだけで、重ねると名前が出る', () => {
+    render(<Harness />);
+    expect(within(nav()).getAllByRole('button').slice(0, 5).map(looks)).toEqual(
+      [
+        ['オブジェクトを足す', 'plus'],
+        ['選んだオブジェクトを複製', 'copy'],
+        ['選んだオブジェクトを削除', 'trash'],
+        ['選んだオブジェクトの順番を前へ', 'arrow-up'],
+        ['選んだオブジェクトの順番を後ろへ', 'arrow-down'],
+      ].map(([name, icon]) => [name, name, '', icon]),
+    );
+    const grip = within(nav()).getAllByTitle('ドラッグして並べ替え')[0] as HTMLElement;
+    expect(iconOf(grip)).toBe('grip-vertical');
+    expect(grip).toHaveTextContent('');
+  });
+
   it('オブジェクトの一覧（ラベルが無ければ形の名前）とシーンの項目', () => {
     render(<Harness />);
     expect(objectNames()).toEqual(['1. A', '2. 円すい', '3. C', '4. D']);

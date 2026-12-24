@@ -1,3 +1,4 @@
+import { type LucideIcon, Move, Play, Rotate3d, Scaling } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GizmoMode } from '../../lib/ar360/sceneEditorPage';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
@@ -18,10 +19,10 @@ type Props = {
 
 type Orbit = NonNullable<PartsEditor['orbit']>;
 
-const MODES: { value: GizmoMode; label: string; key: string }[] = [
-  { value: 'translate', label: '移動', key: 'W' },
-  { value: 'rotate', label: '傾き', key: 'E' },
-  { value: 'scale', label: '大きさ', key: 'R' },
+const MODES: { value: GizmoMode; label: string; key: string; Icon: LucideIcon }[] = [
+  { value: 'translate', label: '移動', key: 'W', Icon: Move },
+  { value: 'rotate', label: '傾き', key: 'E', Icon: Rotate3d },
+  { value: 'scale', label: '大きさ', key: 'R', Icon: Scaling },
 ];
 
 const isIndex = (value: unknown, length: number): value is number =>
@@ -127,10 +128,11 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
               type="button"
               className={styles.tool}
               aria-pressed={mode === m.value}
+              aria-label={m.label}
               title={`${m.label}（${m.key}）`}
               onClick={() => setMode(m.value)}
             >
-              {m.label}
+              <m.Icon size={18} aria-hidden="true" />
             </button>
           ))}
         </fieldset>
@@ -140,6 +142,7 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
           title="画像を見つけたときからの登場を流す"
           onClick={() => setReplay({ shown: shownKey, count: (replay?.count ?? 0) + 1 })}
         >
+          <Play size={16} aria-hidden="true" />
           再生
         </button>
       </div>

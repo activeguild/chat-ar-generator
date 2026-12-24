@@ -1,3 +1,4 @@
+import { Upload } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { UploadedMedia } from '../../lib/projects/types';
 import { clientUploadError, MEDIA_MESSAGES, UPLOAD_ACCEPT } from '../../lib/projects/uploadCheck';
@@ -98,6 +99,7 @@ export function MediaPicker({
           }}
         />
         <Button variant="secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>
+          <Upload size={16} aria-hidden="true" />
           {uploading ? 'アップロード中…' : '新しくアップロード'}
         </Button>
       </div>

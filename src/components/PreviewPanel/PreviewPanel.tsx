@@ -1,3 +1,13 @@
+import {
+  Box,
+  Check,
+  Columns2,
+  Download,
+  Link as LinkIcon,
+  type LucideIcon,
+  PanelsTopLeft,
+  Pencil,
+} from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { downloadZip } from '../../lib/api/projects';
 import type { EditTarget } from '../../lib/chat/edit';
@@ -7,6 +17,7 @@ import { useCopy } from '../../lib/ui/useCopy';
 import { useZipDownload } from '../../lib/ui/useZipDownload';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { EmbedCode } from '../EmbedCode/EmbedCode';
+import { IconButton } from '../IconButton/IconButton';
 import { PrintQr } from '../PrintQr/PrintQr';
 import { ShareCard } from '../ShareCard/ShareCard';
 import styles from './PreviewPanel.module.scss';
@@ -28,10 +39,10 @@ type Props = {
 
 type View = 'lp' | 'experience' | 'both';
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: 'lp', label: 'LP' },
-  { value: 'experience', label: '体験画面' },
-  { value: 'both', label: '両方' },
+const VIEWS: { value: View; label: string; Icon: LucideIcon }[] = [
+  { value: 'lp', label: 'LP', Icon: PanelsTopLeft },
+  { value: 'experience', label: '体験画面', Icon: Box },
+  { value: 'both', label: '両方', Icon: Columns2 },
 ];
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
@@ -72,7 +83,7 @@ export function PreviewPanel({
           onEdit(target);
         }}
       >
-        ✎
+        <Pencil size={18} aria-hidden="true" />
       </button>
     );
   const src = `/ar/${projectId}/?v=${version}`;
@@ -91,6 +102,7 @@ export function PreviewPanel({
                 aria-pressed={view === v.value}
                 onClick={() => setView(v.value)}
               >
+                <v.Icon size={16} aria-hidden="true" />
                 {v.label}
               </button>
             ))}
@@ -133,6 +145,7 @@ export function PreviewPanel({
               void download(`ar-${projectId}.zip`, (signal) => downloadZip(projectId, signal))
             }
           >
+            <Download size={16} aria-hidden="true" />
             {downloading ? 'ダウンロードしています…' : 'ZIP でダウンロード'}
           </button>
           <p className={styles.note}>
@@ -172,10 +185,13 @@ export function PreviewPanel({
             <a className={styles.url} href={share.url} target="_blank" rel="noreferrer">
               {share.url}
             </a>
-            <div>
-              <button type="button" className={styles.copy} onClick={() => void copy(share.url)}>
-                {copyState === 'copied' ? 'コピーしました' : 'URL をコピー'}
-              </button>
+            <div className={styles.copy}>
+              <IconButton
+                icon={copyState === 'copied' ? Check : LinkIcon}
+                label={copyState === 'copied' ? 'コピーしました' : 'URL をコピー'}
+                onClick={() => void copy(share.url)}
+              />
+              {copyState === 'copied' && <span aria-hidden="true">コピーしました</span>}
             </div>
             {copyState === 'failed' && (
               <p className={styles.error} role="alert">

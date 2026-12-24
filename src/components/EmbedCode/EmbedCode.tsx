@@ -1,3 +1,4 @@
+import { Check, CodeXml, Copy } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
 import { embedCode } from '../../lib/publish/embedCode';
 import { parsePublicUrl } from '../../lib/publish/printQr';
@@ -37,7 +38,10 @@ export function EmbedCode({ title }: Props) {
 
   return (
     <details className={styles.box}>
-      <summary className={styles.summary}>サイトに埋め込むコードを作る</summary>
+      <summary className={styles.summary}>
+        <CodeXml className={styles.summaryIcon} size={18} aria-hidden="true" />
+        サイトに埋め込むコードを作る
+      </summary>
       <form className={styles.form} noValidate onSubmit={create}>
         <p className={styles.note}>
           ZIP の中身を置いた先の URL を入れてください。自分のサイトのページの中に AR
@@ -126,6 +130,11 @@ function Result({ code, localOnly }: { code: string; localOnly: boolean }) {
         }}
       />
       <button type="button" className={styles.copy} onClick={() => void copy(code)}>
+        {copyState === 'copied' ? (
+          <Check size={16} aria-hidden="true" />
+        ) : (
+          <Copy size={16} aria-hidden="true" />
+        )}
         {copyState === 'copied' ? 'コピーしました' : 'コードをコピー'}
       </button>
       {copyState === 'failed' && (

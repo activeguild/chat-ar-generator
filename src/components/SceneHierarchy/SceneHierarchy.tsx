@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from 'lucide-react';
 import type { Ar360Config } from '../../lib/ar360/config';
 import {
   addObject,
@@ -98,7 +99,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           disabled={objects.length >= MAX_OBJECTS}
           onClick={add}
         >
-          ＋
+          <Plus size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -108,7 +109,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           disabled={selectedObject === null || objects.length >= MAX_OBJECTS}
           onClick={() => duplicate(selectedObject as number)}
         >
-          ⧉
+          <Copy size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -118,7 +119,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           disabled={selectedObject === null || objects.length <= 1}
           onClick={() => remove(selectedObject as number)}
         >
-          −
+          <Trash2 size={16} aria-hidden="true" />
         </button>
       </div>
       <div className={styles.order}>
@@ -131,7 +132,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           disabled={selectedObject === null || selectedObject === 0}
           onClick={() => move(selectedObject as number, (selectedObject as number) - 1)}
         >
-          ↑
+          <ArrowUp size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -141,7 +142,7 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
           disabled={selectedObject === null || selectedObject === objects.length - 1}
           onClick={() => move(selectedObject as number, (selectedObject as number) + 1)}
         >
-          ↓
+          <ArrowDown size={16} aria-hidden="true" />
         </button>
       </div>
       <p className={styles.hint}>
@@ -158,8 +159,8 @@ export function SceneHierarchy({ config, selection, onSelect, onChange }: Props)
             className={styles.object}
             {...drag.row(i)}
           >
-            <span className={styles.grip} aria-hidden="true">
-              ⋮⋮
+            <span className={styles.grip} title="ドラッグして並べ替え" aria-hidden="true">
+              <GripVertical size={16} aria-hidden="true" />
             </span>
             <button
               type="button"

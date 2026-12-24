@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { iconOf } from '../../../test/iconOf';
 import { createPrintQr, type PrintQrImages } from '../../lib/publish/printQr';
 import { PrintQr } from './PrintQr';
 
@@ -39,6 +40,11 @@ const LOCAL_ONLY =
   '同じネットワークの中でしか開けない URL のようです。お客さんのスマホで開けるか確かめてください';
 
 describe('PrintQr', () => {
+  it('見出しの文字の前にアイコンを添える', async () => {
+    await open();
+    expect(iconOf(screen.getByText('印刷用の QR コードを作る'))).toBe('printer');
+  });
+
   it('最初は閉じていて、開くと説明と入力欄がある', async () => {
     const user = userEvent.setup();
     render(<PrintQr projectId="p1" />);

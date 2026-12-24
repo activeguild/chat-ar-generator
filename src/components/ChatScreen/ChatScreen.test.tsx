@@ -305,7 +305,15 @@ describe('ChatScreen', () => {
     );
     render(<ChatScreen projectId="p1" />);
     expect(await screen.findByRole('heading', { name: '夜の森' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← 一覧' })).toHaveClass('back');
+    const back = screen.getByRole('link', { name: '一覧へ戻る' });
+    expect(back).toHaveAttribute('href', '/');
+    expect(back).toHaveAttribute('title', '一覧へ戻る');
+    expect(back).toHaveTextContent('');
+    for (const name of ['画像を添付', '送信']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('title', name);
+      expect(button).toHaveTextContent('');
+    }
     expect(screen.getByText('夜')).toHaveClass('bubble', 'user');
     expect(screen.getByText('時間帯は？')).toHaveClass('questionText');
     expect(screen.getByText('時間帯は？').parentElement).toHaveClass('bubble', 'assistant');

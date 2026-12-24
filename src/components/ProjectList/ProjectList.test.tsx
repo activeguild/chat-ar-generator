@@ -129,7 +129,8 @@ describe('ProjectList', () => {
     ]);
     render(<ProjectList />);
     const open = await screen.findByRole('link', { name: '夜の森の AR ページを開く' });
-    expect(open).toHaveTextContent(/^AR ページを開く$/);
+    expect(open).toHaveAttribute('title', 'AR ページを開く');
+    expect(open).toHaveTextContent('');
     expect(open).toHaveAttribute('href', '/ar/c/');
     expect(open).toHaveAttribute('target', '_blank');
     expect(open).toHaveAttribute('rel', 'noopener noreferrer');
@@ -253,7 +254,8 @@ describe('ProjectList', () => {
     it('書き出し済みの行にだけ出す', async () => {
       render(<ProjectList />);
       const button = await screen.findByRole('button', { name: '夜の森を元に新しい AR を作る' });
-      expect(button).toHaveTextContent(/^これを元に作る$/);
+      expect(button).toHaveAttribute('title', 'これを元に作る');
+      expect(button).toHaveTextContent('');
       expect(screen.getByRole('button', { name: '無題を元に新しい AR を作る' })).toBeVisible();
       const draft = screen.getAllByRole('listitem')[2] as HTMLElement;
       expect(within(draft).queryByRole('button')).toBeNull();

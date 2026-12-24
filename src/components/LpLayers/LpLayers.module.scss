@@ -46,6 +46,8 @@
 }
 
 .grip {
+  display: inline-flex;
+  flex-shrink: 0;
   color: $color-gray-600;
   cursor: grab;
 }
@@ -76,7 +78,11 @@
 }
 
 .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
+  padding: 0;
   width: rem(28px);
   height: rem(28px);
   border: 1px solid $color-gray-200;

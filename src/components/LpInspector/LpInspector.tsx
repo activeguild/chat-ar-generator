@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import {
@@ -30,6 +31,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import { LpThemePicker } from '../LpThemePicker/LpThemePicker';
@@ -512,14 +514,12 @@ function FaqFields({
             errors={errors(`questions.${i}.answer`)}
             onChange={(value) => set(i, { answer: value })}
           />
-          <Button
-            variant="secondary"
-            aria-label={`${i + 1} つ目の質問を消す`}
+          <IconButton
+            icon={Trash2}
+            label={`${i + 1} つ目の質問を消す`}
             disabled={questions.length <= 1}
             onClick={() => onChange({ ...block, questions: questions.filter((_, k) => k !== i) })}
-          >
-            消す
-          </Button>
+          />
         </div>
       ))}
       <Button
@@ -529,6 +529,7 @@ function FaqFields({
           onChange({ ...block, questions: [...questions, { question: '質問', answer: '答え' }] })
         }
       >
+        <Plus size={16} aria-hidden="true" />
         質問を足す
       </Button>
     </>
@@ -567,14 +568,12 @@ function OverviewFields({
             errors={errors(`rows.${i}.value`)}
             onChange={(text) => set(i, { value: text })}
           />
-          <Button
-            variant="secondary"
-            aria-label={`${i + 1} つ目の行を消す`}
+          <IconButton
+            icon={Trash2}
+            label={`${i + 1} つ目の行を消す`}
             disabled={rows.length <= 1}
             onClick={() => onChange({ ...block, rows: rows.filter((_, k) => k !== i) })}
-          >
-            消す
-          </Button>
+          />
         </div>
       ))}
       <Button
@@ -582,6 +581,7 @@ function OverviewFields({
         disabled={rows.length >= MAX_OVERVIEW}
         onClick={() => onChange({ ...block, rows: [...rows, { label: '項目', value: '内容' }] })}
       >
+        <Plus size={16} aria-hidden="true" />
         行を足す
       </Button>
     </>
@@ -620,14 +620,12 @@ function StepsFields({
             errors={errors(`steps.${i}.detail`)}
             onChange={(text) => set(i, { detail: text })}
           />
-          <Button
-            variant="secondary"
-            aria-label={`${i + 1} つ目の手順を消す`}
+          <IconButton
+            icon={Trash2}
+            label={`${i + 1} つ目の手順を消す`}
             disabled={steps.length <= MIN_STEPS}
             onClick={() => onChange({ ...block, steps: steps.filter((_, k) => k !== i) })}
-          >
-            消す
-          </Button>
+          />
         </div>
       ))}
       <Button
@@ -635,6 +633,7 @@ function StepsFields({
         disabled={steps.length >= MAX_STEPS}
         onClick={() => onChange({ ...block, steps: [...steps, { title: '手順', detail: '' }] })}
       >
+        <Plus size={16} aria-hidden="true" />
         手順を足す
       </Button>
     </>
@@ -685,30 +684,26 @@ function PhotosFields({
             errors={errors(`photos.${i}.caption`)}
             onChange={(text) => set(i, { caption: text })}
           />
-          <Button
-            variant="secondary"
-            aria-label={`${i + 1} 枚目の写真を前へ`}
-            disabled={i === 0}
-            onClick={() => move(i, i - 1)}
-          >
-            前へ
-          </Button>
-          <Button
-            variant="secondary"
-            aria-label={`${i + 1} 枚目の写真を後ろへ`}
-            disabled={i === photos.length - 1}
-            onClick={() => move(i, i + 1)}
-          >
-            後ろへ
-          </Button>
-          <Button
-            variant="secondary"
-            aria-label={`${i + 1} 枚目の写真を消す`}
-            disabled={photos.length <= MIN_PHOTOS}
-            onClick={() => onChange({ ...block, photos: photos.filter((_, k) => k !== i) })}
-          >
-            消す
-          </Button>
+          <div className={styles.photoActions}>
+            <IconButton
+              icon={ArrowUp}
+              label={`${i + 1} 枚目の写真を前へ`}
+              disabled={i === 0}
+              onClick={() => move(i, i - 1)}
+            />
+            <IconButton
+              icon={ArrowDown}
+              label={`${i + 1} 枚目の写真を後ろへ`}
+              disabled={i === photos.length - 1}
+              onClick={() => move(i, i + 1)}
+            />
+            <IconButton
+              icon={Trash2}
+              label={`${i + 1} 枚目の写真を消す`}
+              disabled={photos.length <= MIN_PHOTOS}
+              onClick={() => onChange({ ...block, photos: photos.filter((_, k) => k !== i) })}
+            />
+          </div>
         </div>
       ))}
       <Button
@@ -718,6 +713,7 @@ function PhotosFields({
           onChange({ ...block, photos: [...photos, { file: latest as string, caption: '' }] })
         }
       >
+        <Plus size={16} aria-hidden="true" />
         写真を足す
       </Button>
     </>

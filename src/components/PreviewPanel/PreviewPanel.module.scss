@@ -31,6 +31,9 @@
 }
 
 .pencil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   position: absolute;
   top: rem($spacing-sm);
   right: rem($spacing-sm);
@@ -40,7 +43,6 @@
   border-radius: 50%;
   background: $color-white;
   color: $color-black;
-  font-size: rem($font-size-xl);
   cursor: pointer;
 
   &:disabled {
@@ -87,15 +89,11 @@
 }
 
 .copy {
+  display: flex;
+  gap: rem($spacing-sm);
+  align-items: center;
   margin-top: rem($spacing-xs);
-  padding: 0 rem($spacing-sm);
-  border: 1px solid $color-primary;
-  border-radius: rem($radius-button);
-  background: $color-white;
-  color: $color-primary;
-  font: inherit;
   font-size: rem($font-size-sm);
-  cursor: pointer;
 }
 
 .note {
@@ -116,6 +114,9 @@
 }
 
 .download {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-primary;
   border-radius: rem($radius-card);
@@ -153,6 +154,9 @@
 }
 
 .switchButton {
+  display: inline-flex;
+  gap: rem($spacing-xs);
+  align-items: center;
   padding: rem($spacing-xs) rem($spacing-md);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-card);

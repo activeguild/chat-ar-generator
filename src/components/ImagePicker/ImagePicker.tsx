@@ -1,3 +1,4 @@
+import { Upload } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import {
   IMAGE_MESSAGES,
@@ -83,6 +84,7 @@ export function ImagePicker({ label, purpose, uploads, value, onChange, onUpload
           }}
         />
         <Button variant="secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>
+          <Upload size={16} aria-hidden="true" />
           {uploading ? 'アップロード中…' : '新しくアップロード'}
         </Button>
       </div>

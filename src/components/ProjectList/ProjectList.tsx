@@ -1,5 +1,6 @@
 'use client';
 
+import { CopyPlus, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -114,18 +115,20 @@ export function ProjectList() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`${project.title ?? '無題'}の AR ページを開く`}
-                        className={styles.open}
+                        title="AR ページを開く"
+                        className={styles.action}
                       >
-                        AR ページを開く
+                        <ExternalLink size={16} aria-hidden="true" />
                       </a>
                       <button
                         type="button"
-                        className={styles.copy}
+                        title="これを元に作る"
+                        className={styles.action}
                         disabled={creating}
                         onClick={() => void create({ copyFrom: project.id })}
                         aria-label={`${project.title ?? '無題'}を元に新しい AR を作る`}
                       >
-                        これを元に作る
+                        <CopyPlus size={16} aria-hidden="true" />
                       </button>
                     </>
                   )}
