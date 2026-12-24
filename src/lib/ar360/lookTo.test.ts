@@ -83,7 +83,7 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
     ['右上の端', { x: 0.9, y: 1.9, z: -2 }],
     ['下の端', { x: 0, y: -0.39, z: -2 }],
   ])('見える所（%s）にあれば、何も出さない', (_name, view) => {
-    expect(wayTo(view, area, { turn: 0, rise: 0, pitch: 0 })).toBe('');
+    expect(wayTo(view, area, { turn: 0, rise: 0, pitch: 0, shaky: true })).toBe('');
   });
 
   // 画面の左右の端は 26.6 度
@@ -102,7 +102,9 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
   ])('見える所に無ければ、方角の差 %i 度・見上げる角度の差 %i 度から「%s」', (turn, rise, text) => {
     // 60 度下を向いていると、正面の上のほうの物も、カメラから見ると後ろ（z が正）にある
     const view = { x: 0, y: 3, z: 0.5 };
-    expect(wayTo(view, area, { turn: turn * DEG, rise: rise * DEG, pitch: -60 * DEG })).toBe(text);
+    expect(
+      wayTo(view, area, { turn: turn * DEG, rise: rise * DEG, pitch: -60 * DEG, shaky: true }),
+    ).toBe(text);
   });
 
   // 真下・真上の近くでは、手のわずかな揺れで方角が大きく変わる。先に起こしてもらい、起きたら左右・後ろを案内する
@@ -117,8 +119,19 @@ describe('wayTo（説明の出ている物がどちらにあるか。info-tour.m
   ])(
     '%i 度を見ているときは、方角の差が %i 度でも、起こす向きだけを案内する',
     (pitch, turn, rise, text) => {
-      const difference = { turn: turn * DEG, rise: rise * DEG, pitch: pitch * DEG };
+      const difference = { turn: turn * DEG, rise: rise * DEG, pitch: pitch * DEG, shaky: true };
       expect(wayTo({ x: 3, y: 0, z: 2 }, area, difference)).toBe(text);
     },
   );
+
+  it('足元の物を見せるのにもっと下げる必要があるときは、深く下を見ていても「下」と案内する', () => {
+    // 66 度見下ろす物を、見える所の中央（20 度上）に映すには、86 度見下ろす
+    const difference = { turn: 0, rise: -5 * DEG, pitch: -61 * DEG, shaky: true };
+    expect(wayTo({ x: 0, y: -1, z: -2 }, area, difference)).toBe('下のほうにあります');
+  });
+
+  it('ドラッグで見回しているときは、方角が定まっているので、深く下を見ていても左右を案内する', () => {
+    const difference = { turn: -60 * DEG, rise: 13 * DEG, pitch: -63 * DEG, shaky: false };
+    expect(wayTo({ x: -3, y: 0, z: -2 }, area, difference)).toBe('左のほうにあります');
+  });
 });

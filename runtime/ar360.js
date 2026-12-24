@@ -350,17 +350,24 @@ const STEEP = 60 * DEG;
 /**
  * 物がどちらにあるかの文。見える所（openArea）にあれば空。view はカメラから見た場所（右が x、上が y、前が -z）。
  * turn と rise は、見ている向きから物までの方角（右が正）と見上げる角度の差（rad）。スマホを大きく傾けていると、
- * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める。pitch は見ている向きの見上げる角度（rad）
+ * 正面の物でもカメラから見て後ろに来るので、見えないときはこちらで決める。pitch は見ている向きの見上げる角度（rad）、
+ * shaky は手で持って見ているか（傾きセンサー）
  */
-export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise, pitch }) {
+export function wayTo({ x, y, z }, { width, above, below, raise }, { turn, rise, pitch, shaky }) {
   const front = -z;
   const inside = Math.abs(x) <= width * front && y <= above * front && y >= -below * front;
   if (front > 0 && inside) return '';
-  if (Math.abs(pitch) > STEEP) return `${pitch < 0 ? '上' : '下'}のほうにあります`;
-  if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
-  if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
+  const steep = shaky && Math.abs(pitch) > STEEP;
+  if (!steep) {
+    if (Math.abs(turn) > BEHIND) return '後ろのほうにあります';
+    if (Math.abs(turn) > Math.atan(width)) return `${turn > 0 ? '右' : '左'}のほうにあります`;
+  }
   // 見える所の中央は視線より raise だけ上にある。視線と比べると、カードの裏の物を「上」と案内してしまう
-  return `${rise > raise ? '上' : '下'}のほうにあります`;
+  const move = rise - raise;
+  // 足元（頭の上）の物は、深く下（上）を向かないと見えないので、起こしてもらわない
+  const staysSteep = Math.sign(pitch) * (pitch + move) > STEEP;
+  const up = steep && !staysSteep ? pitch < 0 : move > 0;
+  return `${up ? '上' : '下'}のほうにあります`;
 }
 
 const NEAR_FOUND = 1.6;
@@ -885,7 +892,12 @@ export function startAr360(THREE, config) {
     // 計算の誤差で 1 をわずかに越えることがある
     const facingUp = Math.asin(Math.max(-1, Math.min(1, fwd.y)));
     const to = lookTo(placeOf(o).sub(camera.position), facing);
-    const difference = { turn: to.yaw - facing, rise: to.pitch - facingUp, pitch: facingUp };
+    const difference = {
+      turn: to.yaw - facing,
+      rise: to.pitch - facingUp,
+      pitch: facingUp,
+      shaky: mode === 'sensor',
+    };
     const view = placeOf(o).applyMatrix4(camera.matrixWorldInverse);
     const way = wayTo(view, areaAbove(cardTop), difference);
     if (way === '' && greeting === o) {
