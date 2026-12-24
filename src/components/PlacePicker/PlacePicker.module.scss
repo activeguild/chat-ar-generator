@@ -18,9 +18,10 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, rem($size-touch));
+  align-self: flex-start;
+  // 幅 768px の編集画面では右の列が狭く、44px 角のままでは入らない
+  grid-template-columns: repeat(3, minmax(0, rem($size-touch)));
   gap: rem($spacing-xs);
-  width: max-content;
   padding: rem($spacing-xs);
   border: 1px solid $color-gray-200;
   border-radius: rem($radius-control);

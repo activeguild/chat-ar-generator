@@ -83,7 +83,16 @@ describe('PartsInspector', () => {
   it('9 か所のボタンを押すと X と Y だけが変わり、数の欄にも出る（part-place-picker.md の R1・R2）', async () => {
     render(
       <Harness
-        initial={withParts({ type: 'text', text: 'あ', color: '#000000', ...at, z: 0.2 })}
+        initial={withParts({
+          type: 'text',
+          text: 'あ',
+          color: '#000000',
+          ...at,
+          z: 0.2,
+          delay: 2,
+          orbit: 'normal',
+          motion: 'bounce',
+        })}
         selection={part0}
       />,
     );
@@ -100,6 +109,7 @@ describe('PartsInspector', () => {
     expect(screen.getByLabelText('Y（上が +）')).toHaveValue(0.5);
     // 範囲の外の値も、押せば直る（R2 の異常）
     fireEvent.change(screen.getByLabelText('X（右が +）'), { target: { value: '9' } });
+    expect(screen.getByLabelText('X（右が +）')).toHaveAttribute('aria-invalid', 'true');
     await userEvent.click(screen.getByRole('button', { name: '中央に置く' }));
     expect(part()).toMatchObject({ x: 0, y: 0 });
     expect(screen.getByLabelText('X（右が +）')).not.toHaveAttribute('aria-invalid', 'true');
