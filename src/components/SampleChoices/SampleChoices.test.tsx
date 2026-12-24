@@ -87,7 +87,7 @@ describe('SampleChoices', () => {
     );
     const night = screen.getByRole('button', { name: '夜空' });
     const sample = night.firstElementChild as HTMLElement;
-    expect(sample).toHaveClass('look', 'mincho');
+    expect(sample).toHaveClass('look', 'font-mincho');
     expect(sample).toHaveAttribute('aria-hidden', 'true');
     expect(sample.style.color).toBe('rgb(255, 255, 255)');
     expect(sample.style.background).toContain('linear-gradient');
@@ -96,6 +96,28 @@ describe('SampleChoices', () => {
     expect(button.style.background).toBe('rgb(255, 209, 102)');
     expect(button.style.color).toBe('rgb(26, 26, 46)');
     expect(screen.getByRole('button', { name: 'おまかせ' }).querySelector('.look')).toBeNull();
+  });
+
+  it('ボタンの角の形のクラスは、書体のクラスと重ならない（角丸のボタンだけ書体が変わらない）', () => {
+    const look = {
+      background: '#FFFFFF',
+      textColor: '#1A1A1A',
+      buttonColor: '#0B5C9E',
+      buttonTextColor: '#FFFFFF',
+      font: 'rounded',
+      buttonRadius: 'rounded',
+    } as const;
+    render(
+      <SampleChoices
+        options={[{ label: '海', value: 'look-sea', look }]}
+        multiple={false}
+        value={[]}
+        setValue={vi.fn()}
+      />,
+    );
+    const button = screen.getByText('はじめる');
+    const sample = button.parentElement as HTMLElement;
+    expect([...sample.classList].filter((name) => button.classList.contains(name))).toEqual([]);
   });
 
   it('見本を読めなければ画像だけを外し、選べるままにする', async () => {
@@ -159,7 +181,7 @@ describe('SampleChoices', () => {
     await userEvent.click(await screen.findByRole('button', { name: '海の中' }));
     expect(surface.dataModel.get('/choices')).toEqual(['underwater-reef']);
     expect(screen.getByRole('button', { name: '紺と金' }).querySelector('.colors')).not.toBeNull();
-    expect(screen.getByRole('button', { name: '和' }).firstElementChild).toHaveClass('mincho');
+    expect(screen.getByRole('button', { name: '和' }).firstElementChild).toHaveClass('font-mincho');
     expect(pressed()).toEqual(['海の中']);
   });
 });

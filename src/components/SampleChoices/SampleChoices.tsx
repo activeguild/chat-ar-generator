@@ -38,7 +38,7 @@ function Colors({ colors }: { colors: string[] }) {
 function Look({ look }: { look: LookSample }) {
   return (
     <span
-      className={`${styles.look} ${styles[look.font]}`}
+      className={`${styles.look} ${styles[`font-${look.font}`]}`}
       style={{ background: look.background, color: look.textColor }}
       aria-hidden="true"
     >

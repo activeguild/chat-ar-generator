@@ -15,7 +15,7 @@ export function LpThemePicker({ config, onChange }: Props) {
             <li key={theme.name}>
               <button
                 type="button"
-                className={`${styles.theme} ${styles[font]}`}
+                className={`${styles.theme} ${styles[`font-${font}`]}`}
                 style={{ background: themeBackground(theme), color: textColor }}
                 aria-pressed={usesLpTheme(config.lp, theme)}
                 onClick={() => onChange(applyLpTheme(config, theme))}
