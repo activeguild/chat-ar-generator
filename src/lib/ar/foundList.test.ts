@@ -6,12 +6,14 @@ const dialog = () => get('foundList') as HTMLDialogElement;
 const found = new Set<number>();
 let stray: string | null = null;
 let ready = true;
+const onOpen = vi.fn();
 let list: ReturnType<typeof startFoundList>;
 
 beforeEach(() => {
   found.clear();
   stray = null;
   ready = true;
+  onOpen.mockClear();
   document.body.innerHTML = `
     <button id="count" type="button">見つけた 0 / 2</button><button id="other" type="button">音あり</button>
     <dialog id="foundList"><div><h2 id="foundHeading"></h2><ul>
@@ -32,6 +34,7 @@ beforeEach(() => {
   list = startFoundList({
     isFound: (index: number) => found.has(index),
     canOpen: () => ready,
+    onOpen,
     heading: () => `見つけた ${found.size} / 2`,
     isStray: (changedAt: number | null) =>
       changedAt !== null && stray !== null && (stray === 'closed') === !dialog().open,
@@ -55,6 +58,7 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     found.add(2);
     get('count').click();
     expect(dialog().open).toBe(true);
+    expect(onOpen).toHaveBeenCalledTimes(1);
     expect(list.isOpen()).toBe(true);
     expect(get('foundHeading').textContent).toBe('見つけた 1 / 2');
     expect(rows()).toEqual([
@@ -94,6 +98,7 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     expect(list.openAt(150, 60, 0)).toBe(true);
     get('count').click();
     expect(list.isOpen()).toBe(false);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('行が入り切らないときだけ、キーでスクロールできるよう行の並びを選べるようにする', () => {
@@ -170,7 +175,8 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     expect(behind).not.toHaveBeenCalled();
     key({ key: 'w', repeat: true });
     key({ key: 'Enter' });
-    expect(behind).toHaveBeenCalledTimes(2);
+    key({ key: 'Enter', repeat: true });
+    expect(behind).toHaveBeenCalledTimes(3);
     window.removeEventListener('keydown', behind);
   });
 
@@ -213,6 +219,7 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     const none = startFoundList({
       isFound: () => false,
       canOpen: () => true,
+      onOpen,
       heading: () => '',
       isStray: () => true,
     });

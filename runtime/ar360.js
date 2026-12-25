@@ -1800,6 +1800,11 @@ export function startAr360(THREE, config) {
   const foundList = startFoundList({
     isFound: (index) => items[index].found,
     canOpen: () => !photoBusy && !editor,
+    // 見回しの勢いと、歩いた分の残りで、裏の景色を動かし続けない
+    onOpen: () => {
+      stopFling();
+      walkTarget.copy(camera.position);
+    },
     heading: () => countText(foundCount, total, null),
     isStray: (changedAt, e) =>
       isStrayTap(changedAt, e.type === 'click' ? pressTime(e, press) : e.timeStamp),

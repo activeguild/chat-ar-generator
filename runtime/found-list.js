@@ -6,16 +6,17 @@ const ignoreHeldEnter = (e) => {
 };
 
 /**
- * isFound: 設定での番号の物を見つけたか。canOpen: いま開いてよいか。heading: 見出しの文。
+ * isFound: 設定での番号の物を見つけたか。canOpen: いま開いてよいか。onOpen: 開くときに呼ぶ。heading: 見出しの文。
  * isStray: 画面が changedAt に切り替わった後の event が、切り替わる前に続けて押した分か
  * @param {{
  *   isFound: (index: number) => boolean,
  *   canOpen: () => boolean,
+ *   onOpen: () => void,
  *   heading: () => string,
  *   isStray: (changedAt: number | null, event: any) => boolean,
  * }} options
  */
-export function startFoundList({ isFound, canOpen, heading, isStray }) {
+export function startFoundList({ isFound, canOpen, onOpen, heading, isStray }) {
   const button = document.getElementById('count');
   const dialog = /** @type {HTMLDialogElement | null} */ (document.getElementById('foundList'));
   if (!button || !dialog) {
@@ -40,6 +41,7 @@ export function startFoundList({ isFound, canOpen, heading, isStray }) {
       name.textContent = found ? row.dataset.name : covered;
       state.textContent = found ? '見つけた' : 'まだ';
     }
+    onOpen();
     openedAt = performance.now();
     dialog.showModal();
     list.scrollTop = 0;
@@ -92,6 +94,7 @@ export function startFoundList({ isFound, canOpen, heading, isStray }) {
       // ⌘ を押したことは、押したままのキーを忘れる処理（ar360.js の trackHeldKeys）に要る
       if (e.metaKey) return;
       const isEscape = e.key === 'Escape';
+      if (!dialog.open && !e.repeat) lastKey = null;
       // 続けて押した 2 回目の Esc と、閉じた後も押し続けている分で、裏のクリアのカードを閉じたり、撮影のタイマーを
       // 止めたりしない
       const rest = (e.repeat && e.key === lastKey) || (isEscape && isStray(closedAt, e));
