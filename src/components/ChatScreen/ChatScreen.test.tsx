@@ -2460,7 +2460,7 @@ describe('ChatScreen', () => {
         screen.getByLabelText('背景の画像をアップロード'),
         new File(['x'], 'a.png', { type: 'image/png' }),
       );
-      expect(addImage).toHaveBeenCalledWith('p1', expect.any(File), 'lp');
+      expect(addImage).toHaveBeenCalledWith('p1', expect.any(File), 'lp', undefined);
       await waitFor(() => expect(screen.getByLabelText('背景の画像')).toHaveValue('image-3.png'));
       await userEvent.click(screen.getByRole('button', { name: '確定' }));
       expect(vi.mocked(confirmEdit).mock.calls[0]?.[1]).toMatchObject({

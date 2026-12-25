@@ -2184,7 +2184,8 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       waiting();
       expect(onUpload).not.toHaveBeenCalled();
       await act(async () => finishMake(made));
-      expect(onUpload).toHaveBeenCalledWith(made, 'lp');
+      // 画素数を変えないよう、軽くしない
+      expect(onUpload).toHaveBeenCalledWith(made, 'lp', false);
       waiting();
       rerender(<EditorOverlay {...props} uploads={[...editUploads, added]} />);
       await act(async () => finishSave(added));

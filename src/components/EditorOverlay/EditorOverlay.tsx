@@ -69,7 +69,8 @@ type Props = {
   error: string | null;
   onClose: () => void;
   onConfirm: (config: ArConfig) => void;
-  onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  /** light が false なら、LP の画像でも軽くしない */
+  onUpload: (file: File, purpose: ImagePurpose, light?: boolean) => Promise<UploadedImage>;
   onUploadMedia: (file: File, kind: UploadedMedia['kind']) => Promise<UploadedMedia>;
 };
 
@@ -130,7 +131,7 @@ export function EditorOverlay({
     async (file: string, all: boolean) => {
       setWaitingFor('画像の背景を透明にしています…');
       try {
-        return await onUpload(await cutOutImage(`/ar/${projectId}/${file}`, all), 'lp');
+        return await onUpload(await cutOutImage(`/ar/${projectId}/${file}`, all), 'lp', false);
       } finally {
         setWaitingFor(null);
       }
