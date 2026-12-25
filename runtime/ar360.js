@@ -777,6 +777,11 @@ export function startAr360(THREE, config) {
     ? createSceneTour({
         ...skyView,
         count: config.tour.length,
+        show(tex) {
+          skyView.show(tex);
+          // 始めの景色を読めなかった文は、見せられる景色になったら消す（押しただけでは、まだ暗いまま）
+          if (loadGuide === BASE_LOST) loaded('');
+        },
         load(i, kind, done, failed) {
           const files = i === 0 ? config : config.tour[i];
           const file = kind === 'rough' ? files.panoramaPreview : files.panorama;
@@ -806,8 +811,7 @@ export function startAr360(THREE, config) {
           const [name, count] = $('sceneName').children;
           name.textContent = config.tour[i].name;
           count.textContent = `${i + 1} / ${config.tour.length}`;
-          // 始めの景色を読めなかった文も消す（移った先でも、戻って読み直せた後も、出たままになる）
-          if (loadGuide === SCENE_LOST || loadGuide === BASE_LOST) loaded('');
+          if (loadGuide === SCENE_LOST) loaded('');
         },
         lost() {
           loaded(SCENE_LOST);
