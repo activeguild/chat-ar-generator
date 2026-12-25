@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Copy, PanelsTopLeft, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
+import { LP_PART_TYPES, lpPartSampleImage } from '../../lib/ar/lpPartSamples';
 import type { LpBlock } from '../../lib/ar360/config';
 import {
   addBlock,
@@ -55,30 +56,10 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   lineup: '紹介の一覧',
 };
 
-const NEW_TYPES: NewBlockType[] = [
-  'heading',
-  'text',
-  'list',
-  'image',
-  'logo',
-  'howTo',
-  'spacer',
-  'note',
-  'divider',
-  'share',
-  'faq',
-  'overview',
-  'steps',
-  'photos',
-  'countdown',
-  'callout',
-  'lineup',
-];
-
-const PARTS = NEW_TYPES.map((value) => ({
+const PARTS = LP_PART_TYPES.map((value) => ({
   value,
   label: BLOCK_NAMES[value],
-  image: `/lp-parts/${value}.jpg`,
+  image: lpPartSampleImage(value),
 }));
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */

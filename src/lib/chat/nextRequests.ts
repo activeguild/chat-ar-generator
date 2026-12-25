@@ -83,6 +83,10 @@ const LP_PATTERN = {
   label: '開始画面に模様を付ける',
   text: '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
 };
+const LP_PART = {
+  label: '開始画面に載せるものを足す',
+  text: '開始画面に、流れやお知らせなどの部品を足したいです。合う部品の候補を見せてください。',
+};
 const PHOTO = {
   label: '記念写真を撮れるようにする',
   text: '体験中に記念写真を撮れるように、撮影ボタンを付けてください。',
@@ -147,8 +151,21 @@ const wantsPattern = (lp: Lp) =>
   shownLpPattern(lp) === null &&
   textProblem({ ...lp, pattern: 'dots' }) === null;
 
+const CONTENT_BLOCKS = [
+  'faq',
+  'overview',
+  'steps',
+  'photos',
+  'countdown',
+  'callout',
+  'lineup',
+] as const;
+
 const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
   lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
+
+/** 載せる内容のある部品を、まだ 1 つも足していない LP か */
+const wantsPart = (lp: Lp) => CONTENT_BLOCKS.every((type) => lacksBlock(lp, type));
 
 const wantsHeadingMark = (lp: Lp) =>
   shownHeadingMark(lp) === null && lp.blocks.some((b) => b.type === 'heading');
@@ -196,6 +213,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [goMotion(lp) === null, LP_BUTTON_MOTION],
     [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
+    [wantsPart(lp), LP_PART],
     [!objects.some((o) => o.glow), GLOW],
     [(features.entrance ?? 'pop') === 'pop', ENTRANCE],
     [objects.every((o) => (o.motion ?? 'float') === 'float'), MOTION],
@@ -231,6 +249,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [goMotion(lp) === null, LP_BUTTON_MOTION],
     [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
+    [wantsPart(lp), LP_PART],
   ];
 }
 

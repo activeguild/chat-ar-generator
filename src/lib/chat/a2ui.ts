@@ -1,6 +1,7 @@
 import { ambientSampleImage, sampleAmbient } from '../ar/ambientSamples';
 import { sampleEntrance } from '../ar/entranceSamples';
 import { layoutSampleImage, sampleLayout } from '../ar/layoutSamples';
+import { lpPartSampleImage, sampleLpPart } from '../ar/lpPartSamples';
 import { sampleMotion } from '../ar/motionSamples';
 import { patternSampleImage, samplePattern } from '../ar/patternSamples';
 import { photoFrameSampleImage, samplePhotoFrame } from '../ar/photoFrameSamples';
@@ -21,7 +22,7 @@ export const SAMPLE_CHOICES_CATALOG_ID =
 
 const sceneIds: readonly string[] = SCENE_IDS;
 
-/** 選択肢の値が指す見本の画像（型・景色・置く物の形・周囲の演出・LP の背景の模様・写真の枠・並べ方）。無ければ undefined */
+/** 選択肢の値が指す見本の画像（型・景色・置く物の形・周囲の演出・LP の背景の模様・写真の枠・並べ方・LP の部品）。無ければ undefined */
 function sampleImage(value: string): string | undefined {
   const preset = samplePreset(value);
   if (preset !== undefined) return presetSampleImage(preset);
@@ -35,7 +36,9 @@ function sampleImage(value: string): string | undefined {
   const frame = samplePhotoFrame(value);
   if (frame !== undefined) return photoFrameSampleImage(frame);
   const layout = sampleLayout(value);
-  return layout === undefined ? undefined : layoutSampleImage(layout);
+  if (layout !== undefined) return layoutSampleImage(layout);
+  const part = sampleLpPart(value);
+  return part === undefined ? undefined : lpPartSampleImage(part);
 }
 
 /** LP の見た目のセットの見本。background は CSS の値 */
@@ -50,7 +53,7 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・見た目のセット・揺れ方・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・motion-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・見た目のセット・揺れ方・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
@@ -110,7 +113,7 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方の選択肢に動かすための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方の選択肢に動かすための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -310,7 +313,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・揺れ方・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・揺れ方・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -322,6 +325,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     patternNote(choices) +
     photoFrameNote(choices) +
     layoutNote(choices) +
+    lpPartNote(choices) +
     motionNote(choices) +
     entranceNote(choices) +
     soundNote(choices) +
@@ -380,6 +384,12 @@ function layoutNote(choices: string[]): string {
   const layouts = choices.map(sampleLayout).filter((layout) => layout !== undefined);
   if (layouts.length === 0) return '';
   return `\n（選んだ見本の並べ方の layout.type: ${layouts.join('、')}。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さ・距離・広がりは例なので、この絵に合わせて置く物・景色・LP を変えない。layout.type の値はユーザーに見せない）`;
+}
+
+function lpPartNote(choices: string[]): string {
+  const parts = choices.map(sampleLpPart).filter((type) => type !== undefined);
+  if (parts.length === 0) return '';
+  return `\n（選んだ見本の LP の部品の lp.blocks[].type: ${parts.join('、')}。ユーザーはこの部品の見本の絵を見て選んだので、選択肢の文よりこの値を優先し、いまの LP に足す（ほかの部品は消さず、中身も変えない）。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の文・写真・日時・値段・色は例なので、LP に写さない。中身に要ることで、ユーザーがまだ話していないものは、作らずに書き出す前に聞く。lp.blocks[].type の値はユーザーに見せない）`;
 }
 
 function motionNote(choices: string[]): string {
