@@ -657,7 +657,7 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
     }
   });
 
-  it('低い所ほど多い（R2）', () => {
+  it('低い所ほど多く、目の高さより下が半分をはっきり超える（R2）', () => {
     const ambient = build();
     let low = 0;
     let all = 0;
@@ -666,10 +666,10 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
       const once = i === 0 ? ambient : build();
       once.update(0, undefined);
       const heights = fireflies(once).map((f) => f.y);
-      low += heights.filter((y) => y < 0.45).length; // 高さの範囲（-1.5〜2.4 m）の真ん中
+      low += heights.filter((y) => y < 0).length; // 目の高さより下
       all += heights.length;
     }
-    expect(low / all).toBeGreaterThan(0.58);
+    expect(low / all).toBeGreaterThan(0.57);
   });
 
   it('直径 0.5 m の、カメラを向く板で描く。点では、中心が画面の外に出ると丸ごと消える（R4・決定 1・4）', () => {

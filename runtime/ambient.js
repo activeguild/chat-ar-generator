@@ -487,7 +487,7 @@ function createFireflies(THREE, palette, count, reduceMotion) {
     for (let k = 0; k < 3; k++) col[i * 4 + k] *= FIREFLY_CORE;
     const { x, z } = randomSpot(FIREFLY_INNER, FIREFLY_OUTER);
     // 草むらや水辺に見えるよう、低い所ほど多くする
-    const y = FIREFLY_BOTTOM + (FIREFLY_TOP - FIREFLY_BOTTOM) * Math.random() ** 1.5;
+    const y = FIREFLY_BOTTOM + (FIREFLY_TOP - FIREFLY_BOTTOM) * Math.random() ** 2;
     return {
       x,
       y,
