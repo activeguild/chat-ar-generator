@@ -1488,12 +1488,23 @@ export function startAr360(THREE, config) {
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
-  // 指で押すと、pointerup でカードを開いた後に互換の mousedown が届き、既定の動作で × からフォーカスが外れる
-  gl.addEventListener('mousedown', (e) => {
+  // 指で押すと、pointerup でカードを開いた後に互換の mousedown が届き、既定の動作で × からフォーカスが外れる。
+  // 横向きでは押した所にカードが出るので、mousedown の宛先は canvas とは限らない
+  function keepCardFocus(e) {
     // チャット画面の入力欄にいるときは、プレビューを押したらキー操作がこちらへ届くよう、既定の動作で移す
     if (!document.hasFocus()) return;
     if (doneCard?.hidden === false || infos?.isOpen()) e.preventDefault();
+  }
+  gl.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse') return;
+    window.addEventListener('mousedown', keepCardFocus, { capture: true, once: true });
   });
+  // mousedown が届かないこともある（長く押したとき）。次に押した分まで止めない
+  window.addEventListener(
+    'pointerdown',
+    () => window.removeEventListener('mousedown', keepCardFocus, true),
+    true,
+  );
 
   if (picksUp && !editor) {
     window.addEventListener('keydown', (e) => {
