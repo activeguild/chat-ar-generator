@@ -47,6 +47,8 @@ export function createTapBurst(THREE, type, sceneColors) {
   );
   // 粒は置いた所から広がるので、群の大きさで画面外と判断して消さない
   mesh.frustumCulled = false;
+  // 奥行きを書かない粒は、周囲の演出のホタル（1）の後に描く。先だと、奥のホタルの光が粒の上に重なる
+  if (!confetti) mesh.renderOrder = 2;
   const white = new THREE.Color(0xffffff);
   const pieces = Array.from({ length: count }, (_, i) => {
     mesh.setColorAt(i, white);
