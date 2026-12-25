@@ -29,7 +29,7 @@ export function createSnsStory(post: Poster, picture: LoadedPicture | null): str
     g.fillStyle = post.color;
     g.fillRect(0, 0, STORY.width, STORY.height);
     if (picture?.kind === 'scene') {
-      drawScene(g, picture.image, { x: 0, y: 0, width: STORY.width, height: SCENE_HEIGHT });
+      drawScene(g, picture, { x: 0, y: 0, width: STORY.width, height: SCENE_HEIGHT });
     }
     if (picture?.kind === 'target') drawEdged(g, picture.image, TARGET_BOX);
     g.fillStyle = post.textColor;

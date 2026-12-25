@@ -51,8 +51,8 @@ const TARGET_TITLE: TextBox = {
   min: 50,
 };
 
-function drawWithScene(g: CanvasRenderingContext2D, look: ArLook, image: HTMLImageElement) {
-  drawScene(g, image, { x: 0, y: 0, width: CARD_WIDTH, height: SCENE_HEIGHT });
+function drawWithScene(g: CanvasRenderingContext2D, look: ArLook, picture: LoadedPicture) {
+  drawScene(g, picture, { x: 0, y: 0, width: CARD_WIDTH, height: SCENE_HEIGHT });
   g.fillStyle = look.color;
   g.fillRect(0, SCENE_HEIGHT, CARD_WIDTH, SCENE_BAND_HEIGHT);
   g.fillStyle = look.textColor;
@@ -64,7 +64,7 @@ export function createShareCard(look: ArLook, picture: LoadedPicture | null = nu
   return paintPng(CARD_WIDTH, CARD_HEIGHT, (g) => {
     g.imageSmoothingQuality = 'high';
     if (picture?.kind === 'scene') {
-      drawWithScene(g, look, picture.image);
+      drawWithScene(g, look, picture);
     } else {
       g.fillStyle = look.color;
       g.fillRect(0, 0, CARD_WIDTH, TITLE_HEIGHT);
