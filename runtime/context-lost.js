@@ -94,23 +94,28 @@ export function createContextGuard({ reload = () => window.location.reload() } =
   function show() {
     timer = null;
     box = document.createElement('div');
-    box.className = 'context-lost';
+    box.className = 'card context-lost';
     box.setAttribute('role', 'alert');
+    const heading = document.createElement('h2');
+    heading.textContent = '3D の画面が止まりました';
     const text = document.createElement('p');
-    text.textContent = '3D の画面が止まりました。開き直すと、もう一度はじめから体験できます';
+    text.textContent = '開き直すと、もう一度はじめから体験できます。';
     const again = document.createElement('button');
     again.type = 'button';
+    again.className = 'btn btn-main';
     again.textContent = '開き直す';
     again.addEventListener('click', () => reload());
     // 撮った写真の保存や、クリアのカード（景品の案内）を隠すことがある。開き直すと消えるので、先に見られるようにする
     const close = document.createElement('button');
     close.type = 'button';
-    close.textContent = '閉じる';
+    close.className = 'btn-close';
+    close.setAttribute('aria-label', '閉じる');
+    close.innerHTML = '<i class="icon icon-close" aria-hidden="true"></i>';
     close.addEventListener('click', () => {
       closed = true;
       hide();
     });
-    box.append(text, again, close);
+    box.append(close, heading, text, again);
     document.body.append(box);
     // aria-modal の画面（撮った写真）の外にある部品は、読み上げソフトで移れない
     modals = [...document.querySelectorAll('[aria-modal="true"]')];

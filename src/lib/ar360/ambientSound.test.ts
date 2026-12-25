@@ -93,7 +93,7 @@ describe('環境音のあるページ（R7）', () => {
     const text = (config: Ar360Config) =>
       new DOMParser()
         .parseFromString(renderAr360Page(config), 'text/html')
-        .querySelector('#start .small')?.textContent;
+        .querySelector('#start .lp-how')?.textContent;
     expect(text(make({ ambientSound: 'rain' }, 'top'))).toContain(
       '景色の音が流れます（「音あり」を押すと消せます）。',
     );

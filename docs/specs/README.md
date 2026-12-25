@@ -158,3 +158,4 @@
 | [photo-date.md](./photo-date.md) | 撮影ボタンの写真に、撮った日付を入れる（360 度） | 確定 |
 | [photo-frame-choice-samples.md](./photo-frame-choice-samples.md) | チャットで写真の枠を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [ar360-look-hint.md](./ar360-look-hint.md) | 360 度の体験を始めた直後に、スマホを動かして見回せることを案内する | 確定 |
+| [ar-page-look.md](./ar-page-look.md) | AR ページの見た目を、AR ページ用のデザインルール（`design-ar.md`）にそろえる（360 度・画像トラッキング） | 実装済み |

@@ -120,6 +120,15 @@ describe('leaveLp（開始画面から体験に移る。ar-keyboard.md の R4）
     for (const hud of document.querySelectorAll<HTMLElement>('.hud')) expect(hud.inert).toBe(false);
   });
 
+  it('触って操作している間だけ、キーの操作の枠を出さない印を付ける', () => {
+    const marked = () => document.body.classList.contains('by-pointer');
+    expect(marked()).toBe(false);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(marked()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(marked()).toBe(false);
+  });
+
   it('開始ボタンにフォーカスがあったら、ページの先頭に戻す。何も選ばず、body に属性を残さない', () => {
     const focus = vi.spyOn(document.body, 'focus');
     document.getElementById('go')?.focus();

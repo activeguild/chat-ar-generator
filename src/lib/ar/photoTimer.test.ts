@@ -9,7 +9,7 @@ let busy: boolean;
 beforeEach(() => {
   vi.useFakeTimers();
   document.body.innerHTML =
-    '<button id="photo">撮影</button><button id="photoTimer">タイマー なし</button><div id="photoCount"></div>';
+    '<button id="photo" aria-label="撮影"></button><button id="photoTimer" aria-label="タイマー なし"><span>タイマー</span></button><div id="photoCount"></div>';
   shoot = vi.fn();
   onCancel = vi.fn();
   busy = false;
@@ -32,6 +32,7 @@ afterEach(() => {
 const get = (id: string) => document.getElementById(id) as HTMLElement;
 const shutter = () => get('photo');
 const choice = () => get('photoTimer') as HTMLButtonElement;
+const nameOf = (button: HTMLElement) => button.getAttribute('aria-label');
 const count = () => get('photoCount').textContent;
 const choose = (seconds: 3 | 10) => {
   choice().click();
@@ -53,23 +54,28 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
   it('押すたびに 3 秒 → 10 秒 → なし と変わる', () => {
     const labels = [1, 2, 3].map(() => {
       choice().click();
-      return choice().textContent;
+      return [nameOf(choice()), choice().textContent];
     });
-    expect(labels).toEqual(['タイマー 3秒', 'タイマー 10秒', 'タイマー なし']);
+    expect(labels).toEqual([
+      ['タイマー 3秒', '3秒'],
+      ['タイマー 10秒', '10秒'],
+      ['タイマー なし', 'タイマー'],
+    ]);
   });
 
   it('なしなら、押した瞬間に 1 回だけ撮る', () => {
     shutter().click();
     expect(shoot).toHaveBeenCalledTimes(1);
     expect(count()).toBe('');
-    expect(shutter().textContent).toBe('撮影');
+    expect(nameOf(shutter())).toBe('撮影');
   });
 
   it('3 秒なら 3・2・1 と数えてから撮り、秒数は残る', () => {
     choose(3);
     shutter().click();
     expect(count()).toBe('3');
-    expect(shutter().textContent).toBe('中止');
+    expect(nameOf(shutter())).toBe('中止');
+    expect(shutter().className).toBe('counting');
     expect(choice().disabled).toBe(true);
     vi.advanceTimersByTime(999);
     expect(count()).toBe('3');
@@ -82,9 +88,9 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
     vi.advanceTimersByTime(1);
     expect(shoot).toHaveBeenCalledTimes(1);
     expect(count()).toBe('');
-    expect(shutter().textContent).toBe('撮影');
+    expect(nameOf(shutter())).toBe('撮影');
     expect(choice().disabled).toBe(false);
-    expect(choice().textContent).toBe('タイマー 3秒');
+    expect(nameOf(choice())).toBe('タイマー 3秒');
     vi.advanceTimersByTime(20_000);
     expect(shoot).toHaveBeenCalledTimes(1);
   });
@@ -96,7 +102,7 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
     expect(count()).toBe('9');
     shutter().click();
     expect(count()).toBe('');
-    expect(shutter().textContent).toBe('撮影');
+    expect(nameOf(shutter())).toBe('撮影');
     expect(choice().disabled).toBe(false);
     vi.advanceTimersByTime(20_000);
     expect(shoot).not.toHaveBeenCalled();
@@ -168,7 +174,7 @@ describe('bindPhotoTimer（セルフタイマー。photo-timer.md）', () => {
   it('写真を作っている間は、秒数を変えない（続けて押した「中止」が、同じ所のタイマーに当たることがある）', () => {
     busy = true;
     choice().click();
-    expect(choice().textContent).toBe('タイマー なし');
+    expect(nameOf(choice())).toBe('タイマー なし');
   });
 
   it('タイマー なしでも、写真を作っている間・プレビューの間は撮らない', () => {
@@ -182,13 +188,13 @@ describe('bindPhotoTimer の、ほかのボタンからの撮影（find-game-cle
   it('タイマーなしでも、頼んだ 3 秒を数えてから 1 回だけ撮り、選んだ秒数は変えない', () => {
     countAndShoot(3);
     expect(count()).toBe('3');
-    expect(shutter().textContent).toBe('中止');
+    expect(nameOf(shutter())).toBe('中止');
     vi.advanceTimersByTime(2999);
     expect(shoot).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(shoot).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();
-    expect(choice().textContent).toBe('タイマー なし');
+    expect(nameOf(choice())).toBe('タイマー なし');
     expect(count()).toBe('');
   });
 
@@ -198,7 +204,7 @@ describe('bindPhotoTimer の、ほかのボタンからの撮影（find-game-cle
     expect(count()).toBe(String(seconds));
     vi.advanceTimersByTime(seconds * 1000);
     expect(shoot).toHaveBeenCalledTimes(1);
-    expect(choice().textContent).toBe(`タイマー ${seconds}秒`);
+    expect(nameOf(choice())).toBe(`タイマー ${seconds}秒`);
   });
 
   it('すでに数えていれば、数え直さずに続け、1 回だけ撮る', () => {

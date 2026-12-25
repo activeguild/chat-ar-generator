@@ -1,30 +1,32 @@
+import { type HowTo, INFO_STEP, pickUpStep } from '../ar/howTo';
 import { loadGuard } from '../ar/loadGuard';
+import { lpTheme } from '../ar/theme';
 import {
+  dock,
   editorState,
   embedJson,
   escapeHtml,
-  INFO_HOW_TO,
   modulePreloads,
   type PageEditor,
   pageLp,
   pageSources,
   renderLp,
+  SOUND_TOOL,
 } from '../ar360/page';
 import type { GizmoMode } from '../ar360/sceneEditorPage';
 import { canPickUp, hasPartInfo, type ImageTrackingConfig } from './config';
 import { guideFile } from './target';
 
-/** LP の「使い方」の部品に出す文。傾きセンサーは使わないので、カメラの許可だけを案内する */
-export const IMAGE_TRACKING_HOW_TO =
-  'カメラの許可を求められたら「許可」を選んでください。カメラをかざす画像に向けると、画像の上に AR が現れます。';
-
-function howToText(config: ImageTrackingConfig): string {
+/** LP の「使い方」の部品に出すもの。傾きセンサーは使わないので、カメラの許可だけを案内する */
+function howTo(config: ImageTrackingConfig): HowTo {
   const explains = hasPartInfo(config);
-  const pickUp =
-    config.features.pickUp && config.parts.some(canPickUp)
-      ? `${explains ? '「＋」の無い' : ''}物を押すと、手に取って、なぞって回しながら見られます。`
-      : '';
-  return IMAGE_TRACKING_HOW_TO + pickUp + (explains ? INFO_HOW_TO : '');
+  const steps: HowTo['steps'] = [
+    { icon: 'allow', title: '「許可」を選ぶ', detail: 'カメラを使うために要ります' },
+    { icon: 'scan', title: 'カメラを画像に向ける', detail: '画像の上に AR が現れます' },
+  ];
+  if (config.features.pickUp && config.parts.some(canPickUp)) steps.push(pickUpStep(explains));
+  if (explains) steps.push(INFO_STEP);
+  return { heading: '使い方', steps, more: [] };
 }
 
 /** 3D の編集画面の中央（机の上の部品を選んで動かす。R15）で組み立てるときの指定 */
@@ -74,8 +76,8 @@ export function renderImageTrackingPage(
   editor?: PageEditor | PartsEditor,
 ): string {
   const { lp, target } = config;
-  const sound = '<button id="snd" type="button" aria-pressed="true">音あり</button>';
-  const at = (slot: 'top' | 'bottom') => (config.ui.sound === slot ? `  ${sound}\n` : '');
+  const at = (slot: 'top' | 'bottom') =>
+    config.ui.sound === slot ? `  ${dock([SOUND_TOOL]).join('')}\n` : '';
   const runtimeConfig =
     editor === undefined ? config : { ...config, editor: runtimeEditor(editor) };
   const { base, code } = pageSources(editor);
@@ -86,7 +88,7 @@ export function renderImageTrackingPage(
       : '';
   const blurFile = lp.background.type === 'blurredPanorama' ? target.file : undefined;
 
-  const howTo = howToText(config);
+  const theme = lpTheme(lp);
 
   return `<!DOCTYPE html>
 <html lang="ja">
@@ -98,7 +100,7 @@ ${base}<title>${escapeHtml(config.title)}</title>
 ${editor === undefined ? loadGuard(['three.module.js', 'image-tracking.js', 'ar360.css', 'image-tracking.css', ...NESTED_SCRIPTS]) : ''}<link rel="stylesheet" href="${code}ar360.css">
 <link rel="stylesheet" href="${code}image-tracking.css">
 ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : importMap}</head>
-<body class="image-tracking">
+<body class="image-tracking ${theme.classes}" style="${theme.style}">
 <canvas id="xr"></canvas>
 <canvas id="gl"></canvas>
 
@@ -108,9 +110,10 @@ ${at('top')}</div>
   <div class="note" id="note" role="status"></div>
 ${at('bottom')}</div>
 
-<div id="guide" hidden>
-  <img src="./${guideFile(target.file)}" alt="">
-  <p>画像にかざしてください</p>
+<div id="guide" class="sound-${config.ui.sound}" hidden>
+  <div class="aim-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="aim-panel">
+  <div class="aim-what"><img src="./${guideFile(target.file)}" alt="かざす画像"><p><span>この画像を、枠の中に</span><span>大きく映してください</span></p></div>
   <div role="status">
     <div id="aimTips" hidden>
       <p>見つからないときは</p>
@@ -121,9 +124,10 @@ ${at('bottom')}</div>
       </ul>
     </div>
   </div>
+  </div>
 </div>
 
-${renderLp(pageLp(lp, editor), howTo, blurFile)}
+${renderLp(pageLp(lp, editor), howTo(config), blurFile)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';

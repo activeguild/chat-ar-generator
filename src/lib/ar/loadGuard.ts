@@ -3,9 +3,9 @@ export const SLOW_MS = 8000;
 
 // ar360.css が届かなくても読めるよう、見た目もページに直接書く。env() を知らない古いブラウザは、その行だけを捨てる
 const STYLE = `<style>
-.load-trouble { position: fixed; left: 12px; right: 12px; bottom: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 6; box-sizing: border-box; max-width: 416px; margin: 0 auto; padding: 14px 16px; border-radius: 12px; background: #fbf7ef; color: #14213d; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4); font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; text-align: center; }
-.load-trouble p { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.6; text-align: left; }
-.load-trouble button { padding: 12px 22px; border: 0; border-radius: 999px; background: #14213d; color: #fbf7ef; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.load-trouble { position: fixed; left: 12px; right: 12px; bottom: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 6; box-sizing: border-box; max-width: 416px; margin: 0 auto; padding: 20px; border-radius: 20px; background: #ffffff; color: #1a1c22; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; text-align: center; }
+.load-trouble p { margin: 0 0 16px; font-size: 1rem; line-height: 1.7; text-align: left; }
+.load-trouble button { min-height: 48px; padding: 8px 20px; border: 0; border-radius: 12px; background: #1a1c22; color: #ffffff; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
 .load-trouble-bare { top: 0; right: 0; bottom: 0; left: 0; max-width: none; padding: 30vh 24px 0; border-radius: 0; }
 .load-trouble-bare p { max-width: 384px; margin: 0 auto 10px; }
 .load-bare body { visibility: hidden; }

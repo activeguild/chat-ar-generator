@@ -363,11 +363,18 @@ describe('TOOLS', () => {
   });
 
   it('見つけた数の地は、前に書き出したページには付いていないので、書き出し直してから伝える', () => {
-    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('紺の半透明の地が付く'));
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('暗い半透明の地が付く'));
     expect(line).toContain('同じ設定で書き出し直してから伝える');
     expect(line).toContain('見つけた数が読みにくい・背景に埋もれると相談されたら');
     expect(line).toContain('360 度だけ');
     expect(line).toContain('消せない');
+  });
+
+  it('体験中のボタンとカードの色・形は LP に合い、そこだけは変えられないと伝える（ar-page-look.md の R4）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.startsWith('- 体験中のボタン・説明や'));
+    expect(line).toContain('設定では変えられない');
+    expect(line).toContain('buttonColor・buttonTextColor・buttonRadius・font');
+    expect(line).toContain('LP のボタンの色と一緒に変わることを伝えてから');
   });
 
   it('開始ボタンがいつも画面の中に残ることと、前のページには付かないことを伝える（lp-start-button-in-view.md の R8）', () => {

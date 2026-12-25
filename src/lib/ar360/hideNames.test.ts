@@ -100,18 +100,14 @@ describe('名前を隠すページ（R3・R6）', () => {
   });
 
   it('操作説明に、見つけると名前が分かることを書く', () => {
-    const text = (config: Ar360Config) => page(config).querySelector('#start .small')?.textContent;
+    const text = (config: Ar360Config) => page(config).querySelector('#start .lp-how')?.textContent;
     const sentence = '物の名前は、見つけると分かります。';
-    expect(text(game({ hideNames: true }))).toContain(
-      `タップすると「見つけた」になります。${sentence}`,
-    );
+    expect(text(game({ hideNames: true }))).toContain(sentence);
     expect(text(game({ hideNames: false }))).not.toContain(sentence);
     expect(text(game({ hideNames: true, findGame: false }, OFF))).not.toContain(sentence);
     expect(text(game({ hideNames: true }, { objects: objects.slice(2) }))).not.toContain(sentence);
     expect(text(game({ hideNames: true }, { objects: objects.slice(1) }))).toContain(sentence);
-    expect(text(game({ hideNames: true }, DECOYS))).toContain(
-      `はずれの物も混ざっています。${sentence}`,
-    );
+    expect(text(game({ hideNames: true }, DECOYS))).toContain(sentence);
   });
 });
 

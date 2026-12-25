@@ -27,8 +27,8 @@ function element(tag, props) {
   return Object.assign(document.createElement(tag), props);
 }
 
-const PAPER = '#FBF7EF';
-const INK = '#14213D';
+const PAPER = '#FFFFFF';
+const INK = '#1A1C22';
 
 function markTexture(THREE, ground, ink) {
   const c = document.createElement('canvas');
@@ -100,7 +100,7 @@ export function createPartInfo(
   let textures = null;
   let hint = null;
   let card = null;
-  let place = null; // 何番目か（number）の行（row）と、カードのボタン
+  let place = null; // 何番目か（number）の行（row）と、「閉じる」（close）、「前へ」「次へ」の行（steps）
   let current = null; // 説明が出ている物（items の 1 つ）
   let openedAt = null;
   let closedAt = Number.NEGATIVE_INFINITY;
@@ -112,7 +112,7 @@ export function createPartInfo(
 
   function buildDom() {
     hint = element('p', { className: 'note part-info-hint', textContent: INFO_HINT, hidden: true });
-    card = element('div', { className: 'part-info', hidden: true });
+    card = element('div', { className: 'card part-info', hidden: true });
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-labelledby', 'part-info-title');
     const heading = element('h2', { id: 'part-info-title' });
@@ -124,21 +124,24 @@ export function createPartInfo(
       number: element('span', {}),
     };
     place.row.append(place.number);
-    const buttons = element('div', { className: 'part-info-buttons' });
-    const button = (textContent, press) => {
-      const made = element('button', { type: 'button', textContent });
+    place.steps = element('div', { className: 'part-info-buttons' });
+    const button = (className, innerHTML, press) => {
+      const made = element('button', { type: 'button', className, innerHTML });
       made.addEventListener('click', (e) => {
         if (!isStray(e)) press();
       });
-      buttons.append(made);
       return made;
     };
-    place.steps = [button('前へ', () => step(-1))];
-    place.close = button('閉じる', () => {
+    const icon = (name) => `<i class="icon icon-${name}" aria-hidden="true"></i>`;
+    place.close = button('btn-close', icon('close'), () => {
       close();
     });
-    place.steps.push(button('次へ', () => step(1)));
-    card.append(body, buttons);
+    place.close.setAttribute('aria-label', '閉じる');
+    place.steps.append(
+      button('btn btn-line', `${icon('prev')}<span>前へ</span>`, () => step(-1)),
+      button('btn btn-main', `<span>次へ</span>${icon('next')}`, () => step(1)),
+    );
+    card.append(place.close, body, place.steps);
     body.append(place.row, heading);
     dock.prepend(card, hint);
     window.addEventListener('keydown', (e) => {
@@ -166,8 +169,7 @@ export function createPartInfo(
   function show(item) {
     current = item;
     const several = items.length > 1;
-    for (const part of [place.row, ...place.steps]) part.hidden = !several;
-    place.close.parentElement.classList.toggle('several', several);
+    for (const part of [place.row, place.steps]) part.hidden = !several;
     place.number.textContent = `${items.indexOf(item) + 1} / ${items.length}`;
     const { heading, text } = item.part.spec.info;
     card.querySelector('h2').textContent = heading;
