@@ -1,4 +1,4 @@
-import { LP_BUTTON_MOTIONS, LP_HEADING_MARKS } from '../ar360/config';
+import { LP_BUTTON_MOTIONS, LP_HEADING_MARKS, type Lp } from '../ar360/config';
 
 /**
  * LP の見出しの飾り・開始ボタンの動きの見本を付ける選択肢の前置き。marker・none のような値だけでは
@@ -19,3 +19,8 @@ export function sampleLpAccent(value: string): LpAccentSample | undefined {
   const motion = LP_BUTTON_MOTIONS.find((m) => value === BUTTON_PREFIX + m);
   return motion && { field: 'lp.buttonMotion', accent: motion };
 }
+
+/** 編集画面の見本に使う、前置きの付いた値（docs/specs/lp-editor-style-samples.md） */
+export const headingMarkSample = (mark: NonNullable<Lp['headingMark']>) => HEADING_PREFIX + mark;
+export const buttonMotionSample = (motion: NonNullable<Lp['buttonMotion']>) =>
+  BUTTON_PREFIX + motion;

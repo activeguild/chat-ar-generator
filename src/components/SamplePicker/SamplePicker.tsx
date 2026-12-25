@@ -2,7 +2,7 @@ import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
-import { Entrance, Motion, SampleChoices } from '../SampleChoices/SampleChoices';
+import { Entrance, LpAccent, Motion, SampleChoices } from '../SampleChoices/SampleChoices';
 import styles from './SamplePicker.module.scss';
 
 /** 見本の絵の無いもの（icon）は、選択欄からだけ選べる。選んでいる間は、絵の場所に印を出す */
@@ -12,6 +12,10 @@ type Option<T extends string> = { value: T; label: string } & (
   | { motion: string }
   /** 物の登場のしかた（前置きの付いた値）。その動きで登場をくり返す印を見本にする */
   | { entrance: string }
+  /** LP の見出しの飾りか開始ボタンの動き（前置きの付いた値） */
+  | { accent: string }
+  /** 絵にするものが無い（模様の「なし」など）。格子では文だけ、いまのものの所では白い面にする */
+  | { blank: true }
   | { icon: LucideIcon }
 );
 
@@ -73,6 +77,14 @@ export function SamplePicker<T extends string>({
           <span className={`${styles.current} ${styles.moving}`}>
             <Entrance entrance={current.entrance} />
           </span>
+        )}
+        {'accent' in current && (
+          <span className={styles.current}>
+            <LpAccent accent={current.accent} />
+          </span>
+        )}
+        {'blank' in current && (
+          <span className={`${styles.current} ${styles.blank}`} aria-hidden="true" />
         )}
         {'icon' in current && (
           <span className={`${styles.current} ${styles.icon}`} aria-hidden="true">

@@ -1160,6 +1160,40 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.queryByRole('list', { name: '登場のしかたの見本' })).toBeNull();
   });
 
+  it('LP の背景の模様の見本は、続けて押しても 1 回ずつ戻り、いまの模様では増えない。開閉は飾り・動きと別に覚える（lp-editor-style-samples.md の R4・R6）', async () => {
+    stubMatchMedia(true);
+    const { unmount } = setup();
+    const pattern = () => screen.getByRole('combobox', { name: '背景の模様' });
+    const open = () =>
+      userEvent.click(
+        within(pattern().closest('[data-picker]') as HTMLElement).getByRole('button', {
+          name: '見本から選ぶ',
+        }),
+      );
+    const sample = (name: string) =>
+      within(screen.getByRole('list', { name: '背景の模様の見本' })).getByRole('button', { name });
+    await open();
+    await userEvent.click(sample('なし'));
+    expect(undo()).toBeDisabled();
+    await userEvent.click(sample('水玉'));
+    await userEvent.click(sample('星'));
+    await userEvent.click(sample('星'));
+    await userEvent.click(undo());
+    expect(pattern()).toHaveValue('dots');
+    await userEvent.click(undo());
+    expect(pattern()).toHaveValue('none');
+    expect(undo()).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
+    expect(screen.queryByRole('combobox', { name: '背景の模様' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'ページ全体' }));
+    expect(sample('なし')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('list', { name: '見出しの飾りの見本' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'ボタンの動きの見本' })).toBeNull();
+    unmount();
+    setup();
+    expect(screen.queryByRole('list', { name: '背景の模様の見本' })).toBeNull();
+  });
+
   describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {
     const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
     /** 「機能」の欄を開いて「波」を鳴らす */

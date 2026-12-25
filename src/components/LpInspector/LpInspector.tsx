@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, ImageOff, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
+import { buttonMotionSample, headingMarkSample } from '../../lib/ar/lpAccentSamples';
+import { patternSampleImage } from '../../lib/ar/patternSamples';
 import {
   clearShare,
   type Lp,
@@ -38,9 +40,11 @@ import {
 } from '../EditFields/EditFields';
 import { IconButton } from '../IconButton/IconButton';
 import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LogoThemePicker } from '../LogoThemePicker/LogoThemePicker';
 import { BLOCK_NAMES } from '../LpLayers/LpLayers';
 import { LpThemePicker } from '../LpThemePicker/LpThemePicker';
+import { SamplePicker } from '../SamplePicker/SamplePicker';
 import styles from './LpInspector.module.scss';
 
 type Props = {
@@ -62,7 +66,7 @@ const SIZES = [
   { value: 'medium', label: '中' },
   { value: 'large', label: '大' },
 ] as const;
-const PATTERNS = [
+const PATTERN_NAMES = [
   { value: 'none', label: 'なし' },
   { value: 'dots', label: '水玉' },
   { value: 'stripes', label: 'しま' },
@@ -73,6 +77,26 @@ const PATTERNS = [
   { value: 'hearts', label: 'ハート' },
   { value: 'confetti', label: '紙吹雪' },
 ] as const;
+const PATTERNS = PATTERN_NAMES.map((option) =>
+  option.value === 'none'
+    ? { ...option, blank: true as const }
+    : { ...option, image: patternSampleImage(option.value) },
+);
+const HEADING_MARKS = (
+  [
+    { value: 'none', label: 'なし' },
+    { value: 'marker', label: '蛍光ペン' },
+    { value: 'underline', label: '短い下線' },
+    { value: 'rays', label: '両わきの斜め線' },
+  ] as const
+).map((option) => ({ ...option, accent: headingMarkSample(option.value) }));
+const BUTTON_MOTIONS = (
+  [
+    { value: 'none', label: '動きなし' },
+    { value: 'ripple', label: '輪が広がる' },
+    { value: 'shine', label: '光が横切る' },
+  ] as const
+).map((option) => ({ ...option, accent: buttonMotionSample(option.value) }));
 // ぼかして敷くのは、360 度では背景、画像トラッキングではかざす画像（R13）
 const backgrounds = (imageTracking: boolean) =>
   [
@@ -215,11 +239,12 @@ export function LpInspector({
           </>
         )}
         {takesLpPattern(lp) && (
-          <SelectField
+          <SamplePicker
             label="背景の模様"
             value={lp.pattern ?? 'none'}
             options={PATTERNS}
-            onChange={(pattern) => setLp({ pattern })}
+            note="見本の色と濃さは例です。本物はボタンの色で、もっとうすく敷かれます"
+            onChange={(pattern, separate) => setLp({ pattern }, separate)}
           />
         )}
         {background.type === 'image' && (
@@ -266,13 +291,16 @@ export function LpInspector({
             errors={errorsAt('lp.textColor')}
             onChange={(textColor) => setLp({ textColor })}
           />
-          <ReadableHint
-            problem={textProblem(lp)}
-            text="文字"
-            ground="背景"
-            stop={patternHurts(lp) ? '背景の模様を「なし」にするか、' : ''}
-            onFix={(textColor) => setLp({ textColor })}
-          />
+          {/* 模様を替えて知らせが消えると列が縮み、下までスクロールしているときに模様の見本の位置がずれる */}
+          <KeepHeight resetKey={JSON.stringify([background, lp.textColor])}>
+            <ReadableHint
+              problem={textProblem(lp)}
+              text="文字"
+              ground="背景"
+              stop={patternHurts(lp) ? '背景の模様を「なし」にするか、' : ''}
+              onFix={(textColor) => setLp({ textColor })}
+            />
+          </KeepHeight>
         </div>
         <ColorField
           label="ボタンの色"
@@ -304,16 +332,12 @@ export function LpInspector({
           ]}
           onChange={(font) => setLp({ font })}
         />
-        <SelectField
+        <SamplePicker
           label="見出しの飾り"
           value={lp.headingMark ?? 'none'}
-          options={[
-            { value: 'none', label: 'なし' },
-            { value: 'marker', label: '蛍光ペン' },
-            { value: 'underline', label: '短い下線' },
-            { value: 'rays', label: '両わきの斜め線' },
-          ]}
-          onChange={(headingMark) => setLp({ headingMark })}
+          options={HEADING_MARKS}
+          note="見本の文字と色は例です。飾りの色は、ボタンの色から決まります"
+          onChange={(headingMark, separate) => setLp({ headingMark }, separate)}
         />
         <SelectField
           label="ボタンの角"
@@ -325,15 +349,12 @@ export function LpInspector({
           ]}
           onChange={(buttonRadius) => setLp({ buttonRadius })}
         />
-        <SelectField
+        <SamplePicker
           label="ボタンの動き"
           value={lp.buttonMotion ?? 'none'}
-          options={[
-            { value: 'none', label: '動きなし' },
-            { value: 'ripple', label: '輪が広がる' },
-            { value: 'shine', label: '光が横切る' },
-          ]}
-          onChange={(buttonMotion) => setLp({ buttonMotion })}
+          options={BUTTON_MOTIONS}
+          note="見本の文字と色は例です。動きだけが変わります"
+          onChange={(buttonMotion, separate) => setLp({ buttonMotion }, separate)}
         />
         <SelectField
           label="現れ方"
