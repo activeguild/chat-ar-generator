@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nestedScripts, preloads } from '../../../test/runtimeImports';
-import type { Ar360Config, LpBlock } from './config';
+import { type Ar360Config, type LpBlock, STEP_ICONS } from './config';
 import { placeObjects } from './layout';
 import { renderAr360Page } from './page';
 
@@ -429,6 +431,48 @@ describe('renderAr360Page の LP', () => {
     expect(doc.querySelector('.lp-steps b, .lp-steps i')).toBeNull();
     // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない
     expect(doc.querySelector('.lp-steps')?.getAttribute('role')).toBe('list');
+  });
+
+  it('絵のある手順は、丸に入れる絵を文の前に持つ。絵の無い手順は番号のまま（lp-step-icons.md の R2・R3）', () => {
+    const doc = render(
+      blocks(
+        { type: 'button', text: '始める' },
+        {
+          type: 'steps',
+          steps: [
+            { title: '撮る', detail: '', icon: 'camera' },
+            { title: '見せる', detail: '' },
+            { title: '受け取る', detail: '', icon: 'gift' },
+          ],
+        },
+      ),
+    );
+    expect(intro(doc)).toEqual(['button', 'ol.lp-steps.lp-steps-pictures']);
+    expect(
+      [...doc.querySelectorAll('.lp-steps > li')].map((li) => [
+        li.className,
+        li.querySelector('i')?.className,
+        li.querySelector('i')?.getAttribute('aria-hidden'),
+        li.lastElementChild?.textContent,
+      ]),
+    ).toEqual([
+      ['lp-step-picture', 'icon icon-shoot', 'true', '撮る'],
+      ['', undefined, undefined, '見せる'],
+      ['lp-step-picture', 'icon icon-gift', 'true', '受け取る'],
+    ]);
+  });
+
+  it('流れに選べる絵は、どれも ar360.css に形がある（lp-step-icons.md の R1）', async () => {
+    const css = await readFile(join(process.cwd(), 'runtime', 'ar360.css'), 'utf8');
+    for (const icon of STEP_ICONS) {
+      const steps = [
+        { title: '1', detail: '', icon },
+        { title: '2', detail: '' },
+      ];
+      const doc = render(blocks({ type: 'button', text: '始める' }, { type: 'steps', steps }));
+      const name = doc.querySelector('.lp-steps i')?.classList[1];
+      expect(css).toContain(`\n.${name} {\n  --icon: url(`);
+    }
   });
 
   it('写真の並びは、順に画像と説明を出す。説明は文字として出し、空白だけなら出さない（lp-photos.md の R1・R2）', () => {

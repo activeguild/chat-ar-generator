@@ -12,6 +12,7 @@ import {
   MAX_STEPS,
   MIN_PHOTOS,
   MIN_STEPS,
+  type StepIcon,
   takesLpPattern,
 } from '../../lib/ar360/config';
 import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
@@ -704,6 +705,31 @@ function OverviewFields({
 }
 
 type StepsBlock = Extract<LpBlock, { type: 'steps' }>;
+type Step = StepsBlock['steps'][number];
+
+const STEP_ICON_OPTIONS = [
+  { value: 'none', label: 'なし（番号）' },
+  { value: 'phone', label: 'スマホ' },
+  { value: 'scan', label: '読み取る' },
+  { value: 'camera', label: '撮る' },
+  { value: 'search', label: '探す' },
+  { value: 'store', label: 'お店' },
+  { value: 'pin', label: '場所' },
+  { value: 'ticket', label: 'チケット・クーポン' },
+  { value: 'gift', label: 'プレゼント' },
+  { value: 'stamp', label: 'スタンプ' },
+  { value: 'pencil', label: '書く・申し込む' },
+  { value: 'mail', label: 'メール' },
+  { value: 'calendar', label: '日にち' },
+  { value: 'bag', label: '買い物' },
+  { value: 'share', label: '広める' },
+  { value: 'check', label: '完了' },
+] as const satisfies readonly { value: StepIcon | 'none'; label: string }[];
+
+/** 絵を替えた手順。「なし」は、絵を選ぶ前と同じ形（icon を持たない）に戻す */
+function withIcon({ icon: _, ...step }: Step, icon: StepIcon | 'none'): Step {
+  return icon === 'none' ? step : { ...step, icon };
+}
 
 function StepsFields({
   block,
@@ -715,25 +741,31 @@ function StepsFields({
   onChange: (block: StepsBlock) => void;
 }) {
   const { steps } = block;
-  const set = (index: number, patch: Partial<StepsBlock['steps'][number]>) =>
-    onChange({ ...block, steps: steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
+  const replace = (index: number, step: Step) =>
+    onChange({ ...block, steps: steps.map((s, i) => (i === index ? step : s)) });
   return (
     <>
-      {steps.map(({ title, detail }, i) => (
+      {steps.map((step, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 手順に ID が無いため
         <div key={i} className={styles.pair}>
           <TextField
             label={`見出し ${i + 1}（20 文字まで）`}
-            value={title}
+            value={step.title}
             errors={errors(`steps.${i}.title`)}
-            onChange={(text) => set(i, { title: text })}
+            onChange={(title) => replace(i, { ...step, title })}
           />
           <TextField
             label={`説明 ${i + 1}（100 文字まで。空でもよい）`}
             multiline
-            value={detail}
+            value={step.detail}
             errors={errors(`steps.${i}.detail`)}
-            onChange={(text) => set(i, { detail: text })}
+            onChange={(detail) => replace(i, { ...step, detail })}
+          />
+          <SelectField
+            label={`絵 ${i + 1}`}
+            value={step.icon ?? 'none'}
+            options={STEP_ICON_OPTIONS}
+            onChange={(icon) => replace(i, withIcon(step, icon))}
           />
           <IconButton
             variant="ghost"

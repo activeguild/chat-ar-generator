@@ -345,6 +345,57 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('流れ: 手順に絵を付け、「なし」で元の形に戻す。ほかの手順を消しても絵は付いたまま（lp-step-icons.md の R5）', async () => {
+    const plain = [
+      { title: '体験する', detail: '' },
+      { title: '見せる', detail: '店頭で' },
+    ];
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'steps', steps: plain },
+        ])}
+        startSelected={1}
+      />,
+    );
+    const steps = () => (latest.lp.blocks[1] as { steps: object[] }).steps;
+    const icon = (n: number) => screen.getByLabelText(`絵 ${n}`);
+    expect(icon(2)).toHaveDisplayValue('なし（番号）');
+    expect([...icon(2).querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'なし（番号）',
+      'スマホ',
+      '読み取る',
+      '撮る',
+      '探す',
+      'お店',
+      '場所',
+      'チケット・クーポン',
+      'プレゼント',
+      'スタンプ',
+      '書く・申し込む',
+      'メール',
+      '日にち',
+      '買い物',
+      '広める',
+      '完了',
+    ]);
+    await userEvent.selectOptions(icon(2), 'お店');
+    expect(steps()).toEqual([plain[0], { title: '見せる', detail: '店頭で', icon: 'store' }]);
+    fireEvent.change(screen.getByLabelText('見出し 2（20 文字まで）'), {
+      target: { value: '店員に見せる' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: '手順を足す' }));
+    await userEvent.click(screen.getByRole('button', { name: '1 つ目の手順を消す' }));
+    expect(steps()).toEqual([
+      { title: '店員に見せる', detail: '店頭で', icon: 'store' },
+      { title: '手順', detail: '' },
+    ]);
+    expect(icon(1)).toHaveDisplayValue('お店');
+    await userEvent.selectOptions(icon(1), 'なし（番号）');
+    expect(JSON.stringify(steps()[0])).toBe('{"title":"店員に見せる","detail":"店頭で"}');
+  });
+
   it('写真の並び: 画像と説明を直し、写真を足す・消す・前後に動かす（lp-photos.md の R4）', async () => {
     const uploads = ['image-2.png', 'image-3.png'].map((file) => ({
       file,

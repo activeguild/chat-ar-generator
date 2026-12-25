@@ -115,6 +115,24 @@ export const MAX_OVERVIEW = 8;
 /** 流れの手順の下限と上限 */
 export const MIN_STEPS = 2;
 export const MAX_STEPS = 6;
+/** 流れの手順に付けられる絵（docs/specs/lp-step-icons.md） */
+export const STEP_ICONS = [
+  'phone',
+  'scan',
+  'camera',
+  'search',
+  'store',
+  'pin',
+  'ticket',
+  'gift',
+  'stamp',
+  'pencil',
+  'mail',
+  'calendar',
+  'bag',
+  'share',
+  'check',
+] as const;
 /** 写真の並びの枚数の下限と上限 */
 export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 8;
@@ -185,7 +203,16 @@ const LpBlock = z.discriminatedUnion('type', [
     .object({
       type: z.literal('steps'),
       steps: z
-        .array(z.object({ title: z.string().min(1).max(20), detail: z.string().max(100) }).strict())
+        .array(
+          z
+            .object({
+              title: z.string().min(1).max(20),
+              detail: z.string().max(100),
+              // 番号の丸に入れる絵。省くと番号（docs/specs/lp-step-icons.md）
+              icon: z.enum(STEP_ICONS).optional(),
+            })
+            .strict(),
+        )
         .min(MIN_STEPS)
         .max(MAX_STEPS),
     })
@@ -221,6 +248,7 @@ const LpBlock = z.discriminatedUnion('type', [
 ]);
 
 export type LpBlock = z.infer<typeof LpBlock>;
+export type StepIcon = (typeof STEP_ICONS)[number];
 
 /** プリセット（設定一式の出発点。R24）。中身は presets.ts */
 export const PRESET_IDS = [
