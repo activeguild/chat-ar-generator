@@ -6,6 +6,7 @@ import {
   ENTRANCES,
   HEX_COLOR,
   hasDecoys,
+  MAX_TOUR_SCENES,
   OBJECT_MOTIONS,
   PHOTO_FRAMES,
   playsAmbientSound,
@@ -13,6 +14,7 @@ import {
   TAP_BURSTS,
   TAP_SOUNDS,
   type TapSound,
+  tourScenes,
 } from '../../lib/ar360/config';
 import {
   errorsFor,
@@ -506,6 +508,13 @@ export function SceneInspector({
               </p>
             )}
           </div>
+          <SceneTourFields
+            config={config}
+            errors={errorsFor(errors, 'features.sceneTour')}
+            onChange={(sceneTour) =>
+              onChange({ ...config, features: { ...config.features, sceneTour } })
+            }
+          />
         </FieldGroup>
       )}
       {selection.section === 'ui' && (
@@ -749,6 +758,72 @@ function ClearSceneField({
           </p>
         </>
       )}
+    </>
+  );
+}
+
+/**
+ * 景色めぐり（docs/specs/scene-tour.md の R9）。選んだ数の次の 1 つまで欄を出す。
+ * 後から背景を同じ景色にしたときは、選んであるものとして残す
+ */
+function SceneTourFields({
+  config,
+  errors,
+  onChange,
+}: {
+  config: Ar360Config;
+  errors: string[];
+  onChange: (sceneTour: SceneId[]) => void;
+}) {
+  const { background } = config;
+  const tour = tourScenes(config);
+  const taken: string[] = background.type === 'scene' ? [background.scene, ...tour] : tour;
+  const rows = [...tour, 'none' as const].slice(0, MAX_TOUR_SCENES);
+  return (
+    <>
+      {rows.map((scene, i) => (
+        <SelectField
+          // biome-ignore lint/suspicious/noArrayIndexKey: 欄は番号そのもの（2 つ目の景色）を表す
+          key={i}
+          label={`${i + 2} つ目の景色`}
+          value={scene}
+          options={[
+            { value: 'none', label: 'なし' },
+            ...SCENES.filter(({ id }) => id === scene || !taken.includes(id)).map(
+              ({ id, name }) => ({ value: id, label: name }),
+            ),
+          ]}
+          onChange={(next: SceneId | 'none') =>
+            onChange([
+              ...tour.slice(0, i),
+              ...(next === 'none' ? [] : [next]),
+              ...tour.slice(i + 1),
+            ])
+          }
+        />
+      ))}
+      {errors.map((e) => (
+        <p key={e} className={styles.error}>
+          {e}
+        </p>
+      ))}
+      {tour.length > 0 && (
+        <div className={styles.tour}>
+          {tour.map((scene) => (
+            <img
+              key={scene}
+              className={styles.sample}
+              src={`/scenes/${scene}.jpg`}
+              alt={`${sceneName(scene)}の見本`}
+            />
+          ))}
+        </div>
+      )}
+      <p className={styles.note}>
+        {tour.length > 0
+          ? '体験する人が、画面の下の「‹」「›」で順に移れます。置いた物は、どの景色でも同じ場所にあります'
+          : '選ぶと、体験する人がほかの景色へ順に移れます'}
+      </p>
     </>
   );
 }

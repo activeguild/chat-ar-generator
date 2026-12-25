@@ -5,7 +5,7 @@ import { copyThree } from '../ar/oldSafari';
 import { writeQrScript } from '../ar/qrScript';
 import { copyRuntime } from '../ar/runtimeFiles';
 import type { UploadedImage } from '../projects/types';
-import { type Ar360Config, clearSceneOf } from './config';
+import { type Ar360Config, clearSceneOf, tourScenes } from './config';
 import { imageFiles } from './images';
 import { renderAr360Page } from './page';
 import { panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
@@ -80,7 +80,11 @@ export async function publishAr360(input: PublishInput): Promise<void> {
     await copyThree(threeDir, staging);
     await writeQrScript(staging);
     const { background } = config;
-    const scenes = [background.type === 'scene' ? background.scene : null, clearSceneOf(config)];
+    const scenes = [
+      background.type === 'scene' ? background.scene : null,
+      clearSceneOf(config),
+      ...tourScenes(config),
+    ];
     for (const scene of scenes) {
       if (scene === null) continue;
       await copyFile(join(scenesDir, `${scene}.jpg`), join(staging, sceneFile(scene)));

@@ -70,6 +70,10 @@ describe('nextRequests（360 度）', () => {
         '物を手に取って見られるようにする',
         '物を押すと、目の前で回しながら見られるようにしてください。',
       ],
+      [
+        'ほかの景色へも行けるようにする',
+        '体験する人が、ほかの景色へも順に移れるようにしたいです。合う景色の候補を見せてください。',
+      ],
       ['友だちに送るボタンを付ける', '開始画面に、友だちに送れる共有ボタンを付けてください。'],
       [
         '雪や紙吹雪を降らせる',
@@ -231,6 +235,7 @@ describe('nextRequests（360 度）', () => {
     expect(labels(off)).toEqual([
       '見つけるゲームにする',
       '物を手に取って見られるようにする',
+      'ほかの景色へも行けるようにする',
       '触らないと自動で見回すようにする',
       '背景の景色を選び直す',
       '色や雰囲気を変える',
@@ -281,6 +286,17 @@ describe('nextRequests（360 度）', () => {
       const off = { ...still, features: { ...still.features, findGame: false } };
       expect(labels(off)).not.toContain('全部見つけたら景色を変える');
     }
+  });
+
+  it('景色めぐりも全部見つけたときの景色も無いときだけ、景色を増やす案を返す（scene-tour.md の R11）', () => {
+    const TOUR = 'ほかの景色へも行けるようにする';
+    const make = (features: Partial<Ar360Config['features']>) =>
+      labels({ ...editConfig, features: { ...editConfig.features, ...features } });
+    expect(make({ sceneTour: [] })).toContain(TOUR);
+    const toured = make({ sceneTour: ['beach-day'], findGame: true });
+    expect(toured).not.toContain(TOUR);
+    expect(toured).not.toContain('全部見つけたら景色を変える');
+    expect(make({ clearScene: 'beach-day', findGame: true })).not.toContain(TOUR);
   });
 
   it('見つけるゲームも手に取って見るも OFF のときだけ、手に取る案を返す', () => {

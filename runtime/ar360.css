@@ -79,6 +79,7 @@ canvas#gl {
 /* 操作の名前・数・案内は、LP の書体によらずゴシックにする */
 .status,
 .dock,
+.scene-tour,
 .note,
 #lookHint {
   font-family: var(--gothic);
@@ -154,6 +155,52 @@ canvas#gl {
 }
 .note:empty,
 .note[hidden] {
+  display: none;
+}
+/* 景色めぐり（docs/specs/scene-tour.md）。名前の長さが変わっても、続けて押せるよう矢印の場所を動かさない */
+.scene-tour {
+  display: flex;
+  align-items: center;
+  width: min(280px, 100%);
+  border-radius: var(--radius-surface);
+  background: var(--veil);
+  color: var(--on-veil);
+}
+.scene-tour button {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--radius-surface);
+  background: transparent;
+  color: inherit;
+}
+.scene-tour p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+.scene-tour span {
+  display: inline-block;
+}
+.scene-tour small {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: inherit;
+  font-weight: 400;
+}
+/* カメラの映像の間は景色を替えても見えず、カードを読んでいる間・撮影までの秒を数えている間は、ほかの操作としまう */
+body:not(.pano) .scene-tour,
+body.done-open .scene-tour,
+body.info-open .scene-tour,
+body.photo-counting .scene-tour {
   display: none;
 }
 /* 操作の帯。出す操作が少なければ、その分だけ縮む */

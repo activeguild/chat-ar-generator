@@ -32,6 +32,7 @@ import { drawPhotoPaper } from './photo-paper.js';
 import { loadPhotoQr } from './photo-qr-load.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
+import { createSceneTour, createTourGuide } from './scenery-tour.js';
 import {
   addAccents,
   balloonGeometry,
@@ -723,7 +724,7 @@ export function startAr360(THREE, config) {
   const sky = new THREE.Mesh(skyGeo, skyMat);
   sky.visible = false;
   world.add(sky);
-  const sceneChange = createSceneChange({
+  const skyView = {
     show(tex) {
       if (tex) {
         tex.colorSpace = THREE.SRGBColorSpace;
@@ -737,19 +738,23 @@ export function startAr360(THREE, config) {
       skyMat.color.set(skyMat.map ? 0xffffff : NO_PANORAMA).multiplyScalar(brightness);
     },
     instant: reduceMotion,
-  });
+  };
+  const sceneChange = createSceneChange(skyView);
   let loadGuide = '景色を読み込んでいます…';
   function loaded(text) {
     loadGuide = text;
     // 開始画面（LP）を見ている間は、体験の案内を読み上げさせない
-    if (guiding) showGuide();
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (guiding && note.textContent !== PHOTO_FAILED) showGuide();
   }
   const textures = new THREE.TextureLoader();
   const loadTexture = (url, done, failed) => textures.load(url, done, undefined, failed);
   // 全部見つけたときの景色は、始めの景色と開始を遅らせないよう、両方が済んでから読む
   const waiting = new Set(['base', 'start']);
-  function loadClearScene(finished) {
-    if (!waiting.delete(finished) || waiting.size > 0 || !config.clearPanorama) return;
+  function loadNextScenes(finished) {
+    if (!waiting.delete(finished) || waiting.size > 0) return;
+    sceneTour?.prepare();
+    if (!config.clearPanorama) return;
     loadPanorama(
       loadTexture,
       { panorama: config.clearPanorama, panoramaPreview: config.clearPanoramaPreview },
@@ -761,21 +766,74 @@ export function startAr360(THREE, config) {
     );
   }
   let baseSettled = false;
-  loadPanorama(
-    loadTexture,
-    config,
-    (tex) => {
-      // 選んだ正面の向きは始めの景色だけのもので、全部見つけたときの景色は画像の中央を正面にする
-      tex.userData.turn = config.background.turn;
-      sceneChange.arrive('base', tex);
-    },
-    (ok) => {
-      baseSettled = true;
-      loaded(ok ? '' : '360度画像を読み込めませんでした。');
-      loadClearScene('base');
-    },
-    showLpPanorama,
-  );
+  function settleBase(ok) {
+    baseSettled = true;
+    if (tourGuide) tourGuide.settleBase(ok);
+    else loaded(ok ? '' : '360度画像を読み込めませんでした。');
+    loadNextScenes('base');
+  }
+
+  // ---------- 景色めぐり（docs/specs/scene-tour.md） ----------
+  const tourGuide = config.tour ? createTourGuide(loaded) : null;
+  const sceneTour = config.tour
+    ? createSceneTour({
+        ...skyView,
+        count: config.tour.length,
+        show(tex, i, fine) {
+          skyView.show(tex);
+          tourGuide.show(i, fine);
+        },
+        load(i, kind, done, failed) {
+          const files = i === 0 ? config : config.tour[i];
+          const file = kind === 'rough' ? files.panoramaPreview : files.panorama;
+          const first = i === 0 && !baseSettled;
+          const settle = (ok, next) => {
+            next();
+            if (first && kind === 'fine') settleBase(ok);
+            if (first && kind === 'rough' && !ok) showLpPanorama();
+          };
+          if (!file) {
+            queueMicrotask(() => settle(false, failed));
+            return;
+          }
+          loadTexture(
+            file,
+            (tex) => {
+              if (i === 0) tex.userData.turn = config.background.turn;
+              settle(true, () => done(tex));
+            },
+            (err) => {
+              console.error(err);
+              settle(false, failed);
+            },
+          );
+        },
+        tell(i, noPicture) {
+          const [name, count] = $('sceneName').children;
+          name.textContent = config.tour[i].name;
+          count.textContent = `${i + 1} / ${config.tour.length}`;
+          tourGuide.choose(i, noPicture);
+        },
+        lost: tourGuide.lost,
+      })
+    : null;
+  on('scenePrev', 'click', () => sceneTour.go(-1));
+  on('sceneNext', 'click', () => sceneTour.go(1));
+
+  if (sceneTour) sceneTour.begin();
+  else {
+    loadPanorama(
+      loadTexture,
+      config,
+      (tex) => {
+        // 選んだ正面の向きは始めの景色だけのもので、全部見つけたときの景色は画像の中央を正面にする
+        tex.userData.turn = config.background.turn;
+        sceneChange.arrive('base', tex);
+      },
+      settleBase,
+      showLpPanorama,
+    );
+  }
 
   // ---------- 開始画面の後ろの景色（docs/specs/lp-turning-scenery.md） ----------
   // 置いた物は体験が始まってから見せるので、背景の球だけを別のシーンに置く
@@ -2929,6 +2987,7 @@ export function startAr360(THREE, config) {
     else if (clearWaits) celebrate();
     updateHint(dt);
     sceneChange.update(dt);
+    sceneTour?.update(dt);
     ambient?.update(dt, camera.position);
     updateFinale(dt);
     updateRising(dt);
@@ -3088,7 +3147,7 @@ export function startAr360(THREE, config) {
     mode = 'drag';
     resize();
     loop();
-    loadClearScene('start');
+    loadNextScenes('start');
 
     showGuide();
     setTimeout(() => {
@@ -3145,7 +3204,7 @@ export function startAr360(THREE, config) {
     }
     loop();
     // 編集画面では全部見つけたことにならないので読まない
-    if (!editor) loadClearScene('start');
+    if (!editor) loadNextScenes('start');
     return;
   }
 

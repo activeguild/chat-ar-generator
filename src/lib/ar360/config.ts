@@ -457,6 +457,9 @@ export type TapSound = (typeof TAP_SOUNDS)[number];
 
 export type Completion = z.infer<typeof Completion>;
 
+/** 始めの景色の後に、めぐれる景色の数の上限（docs/specs/scene-tour.md） */
+export const MAX_TOUR_SCENES = 3;
+
 /** LP の部品の現れ方。none = 動かさない、fade = ふわっと、rise = 下から浮かび上がる */
 export const LP_ENTRANCES = ['none', 'fade', 'rise'] as const;
 
@@ -609,6 +612,8 @@ export const Ar360ConfigSchema = z
         findHint: z.boolean().optional(),
         // 見つけるゲームで、全部見つけたときに替わる景色（docs/specs/find-game-clear-scene.md）。無ければ変えない
         clearScene: z.enum(['none', ...SCENE_IDS]).optional(),
+        // 体験する人が順に移れる、始めの景色（background）の次からの景色（docs/specs/scene-tour.md）。無ければ移れない
+        sceneTour: z.array(z.enum(SCENE_IDS)).max(MAX_TOUR_SCENES).optional(),
         // 押した物を手に取って見る（docs/specs/ar360-pick-up.md）。無ければ回って弾むだけ
         pickUp: z.boolean().optional(),
         // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）。無ければ回らない
@@ -737,6 +742,17 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
       'features.clearScene: 背景と同じ景色です。変わったことが分かるように別の景色にするか、変えない（"none"）にしてください',
     );
   }
+  const tour = tourScenes(config);
+  if (new Set(tour).size < tour.length || tour.some((scene) => sameAsBackground(config, scene))) {
+    errors.push(
+      'features.sceneTour: 同じ景色が 2 つあります。背景とも、ほかの景色とも違う景色にしてください',
+    );
+  }
+  if (tour.length > 0 && clearSceneOf(config) !== null) {
+    errors.push(
+      'features.sceneTour: 全部見つけたときの景色（clearScene）とは一緒に使えません。どちらかをやめてください',
+    );
+  }
   if (ui.photoCaption && !showsPhoto(ui.photo ?? previous?.ui.photo)) {
     errors.push(
       'ui.photoCaption: 写真の文字は撮影ボタン（ui.photo）を上か下に出すときだけ入れられます',
@@ -785,6 +801,11 @@ export function playsTapSound({ features }: Ar360Config): boolean {
 export function clearSceneOf({ features }: Ar360Config): SceneId | null {
   const { findGame, clearScene = 'none' } = features;
   return findGame && clearScene !== 'none' ? clearScene : null;
+}
+
+/** 景色めぐりで移れる、始めの次からの景色（設定に無いのは空と同じ） */
+export function tourScenes({ features }: Ar360Config): SceneId[] {
+  return features.sceneTour ?? [];
 }
 
 function sameAsBackground({ background }: Ar360Config, scene: SceneId | 'none' | undefined) {
@@ -901,13 +922,29 @@ function carriedTurn(previous: Ar360Config, next: Ar360Config): number | undefin
   return before.turn;
 }
 
-/** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色）では引き継がない */
+/**
+ * 書き忘れた景色めぐりを前から引き継ぐか。背景に選び直した景色は除く。
+ * 一緒に使えない「全部見つけたときの景色」を書いた書き出しでは引き継がない
+ */
+function carriedSceneTour(previous: Ar360Config, next: Ar360Config): SceneId[] | undefined {
+  if (next.features.sceneTour !== undefined || clearSceneOf(next) !== null) return undefined;
+  return previous.features.sceneTour?.filter((scene) => !sameAsBackground(next, scene));
+}
+
+/** 引き継いだ後の設定に景色めぐりがあるか。一緒に使えない「全部見つけたときの景色」を引き継ぐかを、ここで決める */
+function hasTourAfter(previous: Ar360Config, next: Ar360Config): boolean {
+  const sceneTour = next.features.sceneTour ?? carriedSceneTour(previous, next) ?? [];
+  return sceneTour.length > 0;
+}
+
+/** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色・景色めぐりがある）では引き継がない */
 function carriedClearScene(
   previous: Ar360Config,
   next: Ar360Config,
 ): Ar360Config['features']['clearScene'] {
   const { clearScene } = previous.features;
   if (next.features.clearScene !== undefined || !next.features.findGame) return undefined;
+  if (hasTourAfter(previous, next)) return undefined;
   return sameAsBackground(next, clearScene) ? undefined : clearScene;
 }
 
@@ -942,7 +979,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・見つからないときのヒント・全部見つけたときの景色・手に取って見る設定・自動で見回す設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・見つからないときのヒント・全部見つけたときの景色・景色めぐり・手に取って見る設定・自動で見回す設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -998,6 +1035,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (clearScene !== undefined) {
     kept = { ...kept, features: { ...kept.features, clearScene } };
   }
+  const sceneTour = carriedSceneTour(previous, next);
+  if (sceneTour !== undefined) {
+    kept = { ...kept, features: { ...kept.features, sceneTour } };
+  }
   const pickUp = carriedPickUp(previous, next);
   if (pickUp !== undefined) {
     kept = { ...kept, features: { ...kept.features, pickUp } };
@@ -1018,10 +1059,23 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   return kept;
 }
 
-/** 背景を同じ景色にしたために引き継がなかった、全部見つけたときの景色を伝える文。黙って消すと、Claude もユーザーも気づけない */
+/** 引き継がなかった景色めぐりを伝える文。一緒に使えない「全部見つけたときの景色」を書いた・残る景色が無くなった場合 */
+function droppedSceneTour(previous: Ar360Config, next: Ar360Config): string {
+  if (next.features.sceneTour !== undefined || tourScenes(previous).length === 0) return '';
+  if (clearSceneOf(next) !== null) {
+    return '全部見つけたときの景色を書いたので、景色めぐり（features.sceneTour）は引き継ぎませんでした。';
+  }
+  if (hasTourAfter(previous, next)) return '';
+  return '背景が、景色めぐりの景色と同じになったので、景色めぐり（features.sceneTour）は無くなりました。続けるときは features.sceneTour に別の景色を書いてください。';
+}
+
+/** 背景を同じ景色にした・景色めぐりがあるために引き継がなかった、全部見つけたときの景色を伝える文。黙って消すと、Claude もユーザーも気づけない */
 function droppedClearScene(previous: Ar360Config, next: Ar360Config): string {
   const { clearScene } = previous.features;
   if (next.features.clearScene !== undefined || !next.features.findGame) return '';
+  if ((clearScene ?? 'none') !== 'none' && hasTourAfter(previous, next)) {
+    return '景色めぐり（features.sceneTour）があるので、全部見つけたときの景色（features.clearScene）は引き継ぎませんでした。';
+  }
   if (!sameAsBackground(next, clearScene)) return '';
   return `背景が、全部見つけたときの景色（${clearScene}）と同じになったので、features.clearScene は引き継がず、全部見つけても景色は変わりません。変えるときは features.clearScene に別の景色を書いてください。`;
 }
@@ -1075,6 +1129,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const clearScene = carriedClearScene(previous, next);
   const clearSceneKept = clearScene !== undefined && clearScene !== 'none';
   if (clearSceneKept) kept.push(`features.clearScene（${clearScene}）`);
+  const tour = carriedSceneTour(previous, next) ?? [];
+  if (tour.length > 0) kept.push(`features.sceneTour（${tour.join(', ')}）`);
   const pickUpKept = carriedPickUp(previous, next) === true;
   if (pickUpKept) kept.push('features.pickUp（true）');
   const autoLookKept = carriedAutoLook(previous, next) === true;
@@ -1098,7 +1154,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     before.type !== 'none'
       ? `preset を変えたので、書かれていなかった features.ambient（${before.type}）は引き継がず、演出なしにしました。残すときは features.ambient を書いてください。`
       : '';
-  const dropped = droppedAmbient + droppedClearScene(previous, next);
+  const dropped =
+    droppedAmbient + droppedClearScene(previous, next) + droppedSceneTour(previous, next);
   if (kept.length === 0) return dropped;
   const howToRemove = [
     ambientKept
@@ -1135,6 +1192,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     clearSceneKept
       ? '全部見つけても景色を変えないときは features.clearScene に "none" を書いてください。'
       : '',
+    tour.length > 0 ? '景色めぐりをやめるときは features.sceneTour に [] を書いてください。' : '',
     pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
     autoLookKept
       ? '自動で見回すのをやめるときは features.autoLook に false を書いてください。'

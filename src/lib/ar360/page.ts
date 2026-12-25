@@ -21,12 +21,19 @@ import {
   shownLpPattern,
   showsPhoto,
   stepIcon,
+  tourScenes,
 } from './config';
 import { escapeHtml } from './escapeHtml';
 import { foundListView } from './foundList';
 import { placeObjects } from './layout';
 import { headingMarkColor, shineColor } from './readability';
-import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
+import {
+  panoramaFile,
+  panoramaPreviewFile,
+  sceneFile,
+  sceneName,
+  scenePreviewFile,
+} from './scenes';
 
 // 流れの絵のうち、体験中のボタンと同じ絵を使うもの（絵の名前が違う）
 const STEP_ICON_CLASS: Partial<Record<StepIcon, string>> = { camera: 'shoot' };
@@ -92,6 +99,9 @@ function howTo(config: Ar360Config): HowTo {
   if (config.ui.viewToggle !== 'none') {
     more.push('「カメラ」を押すと、カメラに映る実際の景色に切り替わります。');
   }
+  if (tourScenes(config).length > 0) {
+    more.push('画面の下の「‹」「›」を押すと、ほかの景色に移れます。');
+  }
   if (playsAmbientSound(config)) {
     more.push(
       config.ui.sound === 'none'
@@ -148,6 +158,22 @@ export function dock(tools: string[]): string[] {
   if (tools.length === 0) return [];
   const mark = tools.some((tool) => tool.includes('id="photo"')) ? '' : ' no-shutter';
   return [`<div class="dock${mark}" role="group" aria-label="操作">${tools.join('')}</div>`];
+}
+
+/** 景色めぐりで、始めの景色に出す名前。アップロードした画像には名前が無い */
+function firstSceneName({ background }: Ar360Config): string {
+  return background.type === 'scene' ? sceneName(background.scene) : 'はじめの景色';
+}
+
+/** 景色めぐりの帯（docs/specs/scene-tour.md）。名前と数は scenery-tour.js が替える */
+function sceneTourBar(config: Ar360Config): string[] {
+  const count = tourScenes(config).length;
+  if (count === 0) return [];
+  const button = (id: string, icon: string, name: string) =>
+    `<button id="${id}" type="button" aria-label="${name}"><i class="icon icon-${icon}" aria-hidden="true"></i></button>`;
+  return [
+    `<div class="scene-tour" role="group" aria-label="景色">${button('scenePrev', 'prev', '前の景色')}<p id="sceneName" role="status"><span>${firstSceneName(config)}</span> <small>1 / ${count + 1}</small></p>${button('sceneNext', 'next', '次の景色')}</div>`,
+  ];
 }
 
 // 上・下それぞれの中での並び順（設定では場所だけを選ぶ）。見つけた数と目盛りは 1 つの面に、操作は 1 段の帯にまとめる
@@ -545,6 +571,7 @@ const NESTED_SCRIPTS = [
   'photo-qr.js',
   'photo-timer.js',
   'pick-up.js',
+  'scenery-tour.js',
   'shapes.js',
   'share-url.js',
   'spark-points.js',
@@ -567,6 +594,7 @@ export function renderAr360Page(
   const placements = placeObjects(config.objects, config.layout);
   const panoramaPreview = panoramaPreviewFile(config.background, uploads);
   const clearScene = clearSceneOf(config);
+  const tour = tourScenes(config);
   const page = {
     ...config,
     placements,
@@ -576,6 +604,17 @@ export function renderAr360Page(
     ...(clearScene !== null && {
       clearPanorama: sceneFile(clearScene),
       clearPanoramaPreview: scenePreviewFile(clearScene),
+    }),
+    // 体験する人が順に移れる景色。始めの景色は panorama（docs/specs/scene-tour.md）
+    ...(tour.length > 0 && {
+      tour: [
+        { name: firstSceneName(config) },
+        ...tour.map((scene) => ({
+          name: sceneName(scene),
+          panorama: sceneFile(scene),
+          panoramaPreview: scenePreviewFile(scene),
+        })),
+      ],
     }),
   };
   const runtimeConfig = editor === undefined ? page : { ...page, editor: editorState(editor) };
@@ -599,7 +638,7 @@ ${editor === undefined ? modulePreloads(NESTED_SCRIPTS) : ''}</head>
 <div class="hud hud-top">
 ${indent(uiParts(config, 'top'))}</div>
 <div class="hud hud-bottom">
-${indent([LOOK_HINT, GUIDE, ...uiParts(config, 'bottom')])}</div>
+${indent([LOOK_HINT, GUIDE, ...sceneTourBar(config), ...uiParts(config, 'bottom')])}</div>
 
 <div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="edge" cx="24" cy="24" r="16"/><circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>

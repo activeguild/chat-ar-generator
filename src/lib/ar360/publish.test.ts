@@ -50,6 +50,7 @@ const RUNTIME = [
   'photo-qr.js',
   'part-info.js',
   'pick-up.js',
+  'scenery-tour.js',
   'ambient-sound.js',
   'auto-look.js',
   'frame-pace.js',
@@ -73,6 +74,8 @@ beforeEach(async () => {
   await writeFile(join(sources.scenesDir, 'beach-day.jpg'), 'beach-day');
   await writeFile(join(sources.scenesDir, 'magic-forest-preview.jpg'), 'rough forest');
   await writeFile(join(sources.scenesDir, 'beach-day-preview.jpg'), 'rough beach');
+  await writeFile(join(sources.scenesDir, 'underwater-reef.jpg'), 'reef');
+  await writeFile(join(sources.scenesDir, 'underwater-reef-preview.jpg'), 'rough reef');
   await mkdir(sources.runtimeDir);
   await mkdir(sources.threeDir);
   await writeFile(join(sources.runtimeDir, 'ar360.js'), RUNTIME);
@@ -102,6 +105,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'photo-qr-load.js'), 'photo-qr-load');
   await writeFile(join(sources.runtimeDir, 'part-info.js'), 'part-info');
   await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
+  await writeFile(join(sources.runtimeDir, 'scenery-tour.js'), 'scenery-tour');
   await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
   await writeFile(join(sources.runtimeDir, 'auto-look.js'), 'auto-look');
   await writeFile(join(sources.runtimeDir, 'frame-pace.js'), 'frame-pace');
@@ -173,6 +177,25 @@ describe('publishAr360', () => {
     expect(await scenesFor({ findGame: false, clearScene: 'beach-day' })).toEqual(forest);
   });
 
+  it('景色めぐりの景色の画像も入れる（scene-tour.md の R7）', async () => {
+    const outputDir = join(root, 'output', 'tour');
+    const features = {
+      ...scenery.features,
+      sceneTour: ['beach-day' as const, 'underwater-reef' as const],
+    };
+    const config = { ...scenery, features };
+    await publishAr360({ config, outputDir, ...sources, assetPath: noAssets });
+    const names = (await readdir(outputDir)).filter((name) => name.startsWith('scene-')).sort();
+    expect(names).toEqual([
+      'scene-beach-day-preview.jpg',
+      'scene-beach-day.jpg',
+      'scene-magic-forest-preview.jpg',
+      'scene-magic-forest.jpg',
+      'scene-underwater-reef-preview.jpg',
+      'scene-underwater-reef.jpg',
+    ]);
+  });
+
   it('index.html・ランタイム・three.js をフォルダに書き出す', async () => {
     const outputDir = join(root, 'output', 'p1');
     await publishAr360({ config: scenery, outputDir, ...sources, assetPath: noAssets });
@@ -206,6 +229,7 @@ describe('publishAr360', () => {
       'qrcode.js',
       'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',
+      'scenery-tour.js',
       'shapes.js',
       'share-url.js',
       'spark-points.js',

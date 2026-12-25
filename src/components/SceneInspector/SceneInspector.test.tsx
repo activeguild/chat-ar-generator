@@ -841,6 +841,78 @@ describe('SceneInspector', () => {
     expect(screen.getByText('見つけるゲームが OFF の間は、景色は変わりません')).toBeInTheDocument();
   });
 
+  describe('景色めぐり（scene-tour.md の R9）', () => {
+    const cave: Ar360Config = {
+      ...editConfig,
+      background: { type: 'scene', scene: 'pirate-cave' },
+    };
+    const place = (n: number) => screen.queryByRole('combobox', { name: `${n} つ目の景色` });
+    const names = (n: number) =>
+      within(place(n) as HTMLElement)
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+
+    it('選ぶと次の欄が出る。背景と、ほかで選んだ景色は選べない', async () => {
+      render(<Harness initial={cave} start={section('features')} />);
+      expect(place(2)).toHaveValue('none');
+      expect(place(3)).toBeNull();
+      expect(names(2)).not.toContain('海賊の入り江');
+      await userEvent.selectOptions(place(2) as HTMLElement, '昼の海辺');
+      expect(latest.features.sceneTour).toEqual(['beach-day']);
+      expect(names(2)).toContain('昼の海辺');
+      expect(names(3)).not.toContain('昼の海辺');
+      expect(screen.getByRole('img', { name: '昼の海辺の見本' })).toHaveAttribute(
+        'src',
+        '/scenes/beach-day.jpg',
+      );
+      await userEvent.selectOptions(place(3) as HTMLElement, '海の中');
+      await userEvent.selectOptions(place(4) as HTMLElement, '桜並木');
+      expect(latest.features.sceneTour).toEqual(['beach-day', 'underwater-reef', 'sakura-day']);
+      expect(place(5)).toBeNull();
+    });
+
+    it('「なし」に戻すと後ろが詰まり、選び直すとその場所だけが替わる', async () => {
+      const features = {
+        ...cave.features,
+        sceneTour: ['beach-day' as const, 'underwater-reef' as const],
+      };
+      render(<Harness initial={{ ...cave, features }} start={section('features')} />);
+      await userEvent.selectOptions(place(2) as HTMLElement, '桜並木');
+      expect(latest.features.sceneTour).toEqual(['sakura-day', 'underwater-reef']);
+      await userEvent.selectOptions(place(2) as HTMLElement, 'なし');
+      expect(latest.features.sceneTour).toEqual(['underwater-reef']);
+      expect(place(2)).toHaveValue('underwater-reef');
+      await userEvent.selectOptions(place(2) as HTMLElement, 'なし');
+      expect(latest.features.sceneTour).toEqual([]);
+      expect(place(3)).toBeNull();
+    });
+
+    it('見つけるゲームで「全部見つけたときの景色」も選ぶと、一緒に使えない理由を出す', async () => {
+      const features = { ...cave.features, findGame: true, sceneTour: ['beach-day' as const] };
+      render(<Harness initial={{ ...cave, features }} start={section('features')} />);
+      const reason = /^全部見つけたときの景色（clearScene）とは一緒に使えません/;
+      expect(screen.queryByText(reason)).toBeNull();
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: '全部見つけたときの景色' }),
+        '街の夜景',
+      );
+      expect(screen.getByText(reason)).toBeInTheDocument();
+    });
+
+    it('背景と同じ景色になったら、選んだまま理由を出す。背景がアップロードした画像なら、どの景色も選べる', () => {
+      const features = { ...cave.features, sceneTour: ['pirate-cave' as const] };
+      const { unmount } = render(
+        <Harness initial={{ ...cave, features }} start={section('features')} />,
+      );
+      expect(place(2)).toHaveValue('pirate-cave');
+      expect(screen.getByText(/^同じ景色が 2 つあります。/)).toBeInTheDocument();
+      unmount();
+      const background = { type: 'image', file: 'image-1.jpg' } as const;
+      render(<Harness initial={{ ...cave, background }} start={section('features')} />);
+      expect(names(2)).toEqual(['なし', ...SCENES.map((s) => s.name)]);
+    });
+  });
+
   it('周りを回る。省略は「回さない」で、選ぶと orbit に入り、回さないに戻すと項目ごと消える', async () => {
     render(<Harness start={object(1)} />);
     const orbit = screen.getByRole('combobox', { name: '周りを回る' });

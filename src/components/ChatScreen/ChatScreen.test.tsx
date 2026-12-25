@@ -2657,9 +2657,9 @@ describe('ChatScreen', () => {
       vi.mocked(fetchShare).mockClear();
       const request = vi.spyOn(globalThis, 'fetch');
       await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
-      await userEvent.click(screen.getByRole('button', { name: '景色に合う音を流す' }));
+      await userEvent.click(screen.getByRole('button', { name: '雪や紙吹雪を降らせる' }));
       expect(composer()).toHaveValue(
-        '背景の景色に合う音（波や雨、小鳥の声など）を流したいです。合うものを提案してください。',
+        '雪や紙吹雪のような周りの演出を付けたいです。雰囲気に合うものを提案してください。',
       );
       for (const call of [fetchProject, fetchShare, sendMessage, request]) {
         expect(call).not.toHaveBeenCalled();
