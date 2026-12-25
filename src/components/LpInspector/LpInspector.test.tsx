@@ -597,6 +597,47 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('紹介の一覧: 印の文を書く・見た目を選ぶ・空にして消す。組を動かすと印も動く（lp-lineup-badge.md の R4）', async () => {
+    const plain = (name: string) => ({ file: '', name, sub: '', detail: '' });
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'lineup', entries: [plain('カップ'), plain('皿')] },
+        ])}
+        startSelected={1}
+      />,
+    );
+    const group = within(screen.getByRole('group', { name: '2 番目: 紹介の一覧' }));
+    const entries = () => (latest.lp.blocks[1] as { entries: object[] }).entries;
+    const text = () => group.getByLabelText('印 1（10 文字まで。空なら出さない）');
+    const type = (value: string) => fireEvent.change(text(), { target: { value } });
+    expect(text()).toHaveValue('');
+    expect(group.queryByLabelText('印の見た目 1')).toBeNull();
+
+    type('数量限定');
+    const badged = { ...plain('カップ'), badge: { text: '数量限定', look: 'filled' } };
+    expect(entries()).toEqual([badged, plain('皿')]);
+    expect(group.queryByLabelText('印の見た目 2')).toBeNull();
+    fireEvent.change(group.getByLabelText('印の見た目 1'), { target: { value: 'line' } });
+    type('売り切れ');
+    const soldOut = { ...plain('カップ'), badge: { text: '売り切れ', look: 'line' } };
+    expect(entries()).toEqual([soldOut, plain('皿')]);
+
+    await userEvent.click(group.getByRole('button', { name: '1 つ目の紹介を後ろへ' }));
+    expect(entries()).toEqual([plain('皿'), soldOut]);
+    await userEvent.click(group.getByRole('button', { name: '2 つ目の紹介を前へ' }));
+    await userEvent.click(group.getByRole('button', { name: '紹介を足す' }));
+    expect(entries()).toEqual([soldOut, plain('皿'), plain('名前')]);
+    await userEvent.click(group.getByRole('button', { name: '3 つ目の紹介を消す' }));
+
+    type('あ'.repeat(11));
+    expect(text()).toHaveAccessibleDescription('10 文字以下にしてください');
+    type('');
+    expect(entries()).toEqual([plain('カップ'), plain('皿')]);
+    expect(entries()[0]).not.toHaveProperty('badge');
+  });
+
   it('紹介の一覧: 写真の送信に失敗した理由は、組の文を直しても残り、組を動かす・消すと消えて別の組の欄に出ない（lp-lineup.md の R4）', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const onUpload = vi.fn(async (): Promise<UploadedImage> => {

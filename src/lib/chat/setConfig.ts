@@ -7,6 +7,7 @@ import { sceneName } from '../ar360/scenes';
 import { checkImageTrackingAssets } from '../imageTracking/assets';
 import { parseImageTrackingConfig, unknownUrlErrors } from '../imageTracking/config';
 import type { ProjectRecord } from '../projects/store';
+import { missingLineupBadges, withoutNoBadges } from './lineupBadges';
 import { lpNotice } from './lpNotice';
 import { keepLpOmitted } from './lpOmitted';
 import { keepObjectInfo, lostByKind } from './objectInfo';
@@ -153,11 +154,13 @@ export async function setConfig(
   const parsed = parseInput(record, tool, input);
   if (!parsed.ok) return { ok: false, text: wrong(parsed.errors) };
   const previousLp = record.config?.lp ?? null;
-  const missing = missingStepIcons(previousLp, parsed.config.lp);
-  if (missing !== null) return { ok: false, text: wrong([missing]) };
+  const missing = [missingStepIcons, missingLineupBadges].flatMap(
+    (check) => check(previousLp, parsed.config.lp) ?? [],
+  );
+  if (missing.length > 0) return { ok: false, text: wrong(missing) };
   const { lp, notice: lpKeptNotice } = keepLpOmitted(
     previousLp,
-    withoutNoneIcons(parsed.config.lp),
+    withoutNoBadges(withoutNoneIcons(parsed.config.lp)),
   );
   const config: ArConfig = { ...parsed.config, lp };
   const notice = parsed.notice + lpKeptNotice;

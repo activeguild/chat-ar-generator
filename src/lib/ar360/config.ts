@@ -152,6 +152,9 @@ export const MAX_LINEUP = 6;
 /** 数字の組の数の上限（docs/specs/lp-stats.md） */
 export const MAX_STATS = 4;
 
+/** 紹介の一覧の印の見た目（docs/specs/lp-lineup-badge.md） */
+export const BADGE_LOOKS = ['filled', 'line'] as const;
+
 /** お知らせの枠の見た目（docs/specs/lp-callout.md の R2） */
 export const CALLOUT_LOOKS = ['line', 'coupon', 'filled'] as const;
 
@@ -276,6 +279,12 @@ const LpBlock = z.discriminatedUnion('type', [
               name: z.string().min(1).max(30),
               sub: z.string().max(30),
               detail: z.string().max(100),
+              // 「数量限定」などの印。省くか null なら印なし（docs/specs/lp-lineup-badge.md）
+              badge: z
+                .object({ text: z.string().min(1).max(10), look: z.enum(BADGE_LOOKS) })
+                .strict()
+                .nullable()
+                .optional(),
             })
             .strict(),
         )
