@@ -393,6 +393,7 @@ function blockHtml(
         )
         .join('')}</ul>`;
     }
+    // step を書くと、iPhone の読み上げのスワイプがその幅でしか動かない（省くと 5% ほど）。
     // 境目は lp-compare.js が動かす。名前は画像の代わりの文で読まれるので、2 回読ませない
     case 'compare': {
       const side = (file: string, label: string, name: string) => {
@@ -402,7 +403,7 @@ function blockHtml(
       };
       const caption =
         block.caption.trim() === '' ? '' : `<figcaption>${escapeHtml(block.caption)}</figcaption>`;
-      return `<figure class="lp-compare lp-compare-${block.shape}"><div class="lp-compare-frame">${side(block.before, block.beforeLabel, '左の写真')}${side(block.after, block.afterLabel, '右の写真')}<input type="range" min="0" max="100" step="1" value="50" aria-label="写真の境目" aria-valuetext="左の写真が 50% 見えています"><i aria-hidden="true"></i></div>${caption}</figure>`;
+      return `<figure class="lp-compare lp-compare-${block.shape}"><div class="lp-compare-frame">${side(block.before, block.beforeLabel, '左の写真')}${side(block.after, block.afterLabel, '右の写真')}<input type="range" min="0" max="100" value="50" aria-label="写真の境目" aria-valuetext="左の写真が 50% 見えています"><i aria-hidden="true"></i></div>${caption}</figure>`;
     }
     // 残りの数は lp-countdown.js が入れる
     case 'countdown':

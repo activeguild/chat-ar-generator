@@ -105,11 +105,11 @@ describe('見比べる写真のページ（lp-compare.md の R1・R2・R4）', (
         ['今', 'true'],
       ]);
       const range = figure.querySelector('input') as HTMLInputElement;
-      expect([range.type, range.min, range.max, range.step, range.value]).toEqual([
+      expect([range.type, range.min, range.max, range.getAttribute('step'), range.value]).toEqual([
         'range',
         '0',
         '100',
-        '1',
+        null,
         '50',
       ]);
       expect(range.getAttribute('aria-label')).toBe('写真の境目');
