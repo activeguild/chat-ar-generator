@@ -455,6 +455,10 @@ export const TAP_SOUNDS = [
 ] as const;
 export type TapSound = (typeof TAP_SOUNDS)[number];
 
+/** 見つけるゲームで全部見つけたときに鳴る音（docs/specs/find-game-clear-sound.md） */
+export const CLEAR_SOUNDS = ['none', 'fanfare', 'chime', 'taiko'] as const;
+export type ClearSound = (typeof CLEAR_SOUNDS)[number];
+
 export type Completion = z.infer<typeof Completion>;
 
 /** 始めの景色の後に、めぐれる景色の数の上限（docs/specs/scene-tour.md） */
@@ -625,6 +629,8 @@ export const Ar360ConfigSchema = z
         ambientSound: z.enum(AMBIENT_SOUNDS).optional(),
         // この項目より前に作った設定には無く、鳴らさないとみなす
         tapSound: z.enum(TAP_SOUNDS).optional(),
+        // この項目より前に作った設定には無く、鳴らさないとみなす
+        clearSound: z.enum(CLEAR_SOUNDS).optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -711,15 +717,17 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
   const { features, ui } = config;
   const ambientSound = features.ambientSound ?? previous?.features.ambientSound ?? 'none';
   const tapSound = features.tapSound ?? previous?.features.tapSound ?? 'none';
+  const clearSound = features.clearSound ?? previous?.features.clearSound ?? 'none';
   if (
     ui.sound !== 'none' &&
     !features.spatialAudio &&
     !features.fireworks &&
     ambientSound === 'none' &&
-    tapSound === 'none'
+    tapSound === 'none' &&
+    (clearSound === 'none' || !features.findGame)
   ) {
     errors.push(
-      'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音のどれかを ON にしたときだけ出せます',
+      'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音・クリアの音のどれかを ON にしたときだけ出せます',
     );
   }
   if (!features.findGame && (ui.counter !== 'none' || ui.reticle)) {
@@ -798,6 +806,11 @@ export function playsAmbientSound({ features }: Ar360Config): boolean {
 /** 物を押すと音が鳴るか（設定に無いのは「なし」と同じ） */
 export function playsTapSound({ features }: Ar360Config): boolean {
   return features.tapSound !== undefined && features.tapSound !== 'none';
+}
+
+/** 全部見つけると音が鳴るか（見つけるゲームが OFF なら鳴らない） */
+export function playsClearSound({ features }: Ar360Config): boolean {
+  return features.findGame && (features.clearSound ?? 'none') !== 'none';
 }
 
 /** 全部見つけたときに替わる景色。変えない・見つけるゲームが OFF なら null */
@@ -896,6 +909,12 @@ function carriedFindOrder(previous: Ar360Config, next: Ar360Config): boolean | u
 function carriedHideNames(previous: Ar360Config, next: Ar360Config): boolean | undefined {
   if (next.features.hideNames !== undefined || !next.features.findGame) return undefined;
   return previous.features.hideNames;
+}
+
+/** 書き忘れたクリアの音を前から引き継ぐか。効かない書き出し（見つけるゲームが OFF）では引き継がない */
+function carriedClearSound(previous: Ar360Config, next: Ar360Config): ClearSound | undefined {
+  if (next.features.clearSound !== undefined || !next.features.findGame) return undefined;
+  return previous.features.clearSound;
 }
 
 /** 書き忘れた「ヒントを出す」を前から引き継ぐか。効かない書き出し（見つけるゲームが OFF・はずれあり）では引き継がない */
@@ -1019,6 +1038,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   }
   if (next.features.tapSound === undefined && previous.features.tapSound !== undefined) {
     kept = { ...kept, features: { ...kept.features, tapSound: previous.features.tapSound } };
+  }
+  const clearSound = carriedClearSound(previous, next);
+  if (clearSound !== undefined) {
+    kept = { ...kept, features: { ...kept.features, clearSound } };
   }
   const turn = carriedTurn(previous, next);
   if (turn !== undefined) kept = { ...kept, background: { ...kept.background, turn } };
@@ -1145,6 +1168,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   const tapSound = next.features.tapSound === undefined ? previous.features.tapSound : undefined;
   const tapSoundKept = tapSound !== undefined && tapSound !== 'none';
   if (tapSoundKept) kept.push(`features.tapSound（${tapSound}）`);
+  const clearSound = carriedClearSound(previous, next);
+  const clearSoundKept = clearSound !== undefined && clearSound !== 'none';
+  if (clearSoundKept) kept.push(`features.clearSound（${clearSound}）`);
   const turn = carriedTurn(previous, next);
   // 前が画像の中央（0）なら、引き継いでも何も変わらないので伝えない
   if (turn) kept.push(`background.turn（${turn}）`);
@@ -1202,6 +1228,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
     tapSoundKept ? '押したときの音を消すときは features.tapSound に "none" を書いてください。' : '',
+    clearSoundKept ? 'クリアの音を消すときは features.clearSound に "none" を書いてください。' : '',
     turn ? '画像の中央を正面に戻すときは background.turn に 0 を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;

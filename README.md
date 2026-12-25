@@ -125,6 +125,7 @@ pnpm dev:https
 - 見回しの操作（設定は無く、いつも働く）: 360 度背景では、ピンチ・マウスのホイール・`+` / `-` キーで 2 倍まで拡大できる。ドラッグで見回すとき（PC・センサーが使えないとき）は矢印キーでも見回せ、払うように離すと少し回り続けてから止まる
 - 押したときの演出: オブジェクトを押すと（見つけるゲームで見つけたときも）、その物から紙吹雪・きらめき・ハート・星が弾ける。種類を 1 つ選ぶか、出さない。色は置いたオブジェクトの色から自動で決まる
 - 押したときの音: 物を押すと、ポン・ベル・キラキラ・水のしずく・太鼓・琴・ゲームのコインから選んだ音が、その物の方向から鳴る。高さは置いた順に変わる。チャットで候補を頼んだときも、3D の編集画面でも、聞いて選べる（`docs/specs/ar360-tap-sound.md`・`tap-sound-choice-samples.md`）
+- クリアの音: 見つけるゲームで全部見つけると、ファンファーレ・お祝いの鐘・和太鼓から選んだ音が 1 回鳴る。3D の編集画面で聞いて選べる（`docs/specs/find-game-clear-sound.md`）
 - 環境音: 体験の間、景色に合う音（波・雨・風・小鳥・虫の声・水の中・川のせせらぎ・たき火・セミの声・風鈴から 1 つ）を小さく流し続ける。音声ファイルは使わず、その場で作る。音のボタンで消せる（`docs/specs/ar360-ambient-sound.md`・`ambient-sound-kinds.md`）。3D の編集画面では、その場で聞き比べて選べる（`docs/specs/editor-sound-samples.md`）
 - 押すと出る説明（選べる）: 置いた物に付けると「＋」の印が付き、押すと画面の下に見出しと文が出る。開いたまま見回せる。2 つ以上あれば「前へ」「次へ」で順に読み進められ、次の物のほうへ景色が回る（`docs/specs/info-tour.md`）。展示・観光・ショールーム・会社の歩みのように、見て回りながら読む体験に向く（`docs/specs/ar360-tap-info.md`）。見つけるゲームでは、物を見つけたとき・はずれを押したときに出るので、クイズラリーや学習に使える（`docs/specs/find-game-info.md`）
 - 手に取って見る: ON にすると、押した物が目の前に来て、指でなぞって好きな向きから見られる。もう一度押すと元の場所へ戻る。商品紹介や作品の展示に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-pick-up.md`）
@@ -174,7 +175,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・come-back.js・context-lost.js・find-hint.js・found-list.js・shapes.js・start-trouble.js・start-wait.js・wake-lock.js・lp-share.js・lp-scroll-in.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・tap-sound.js・photo-frame.js・photo-timer.js・pick-up.js・scenery-tour.js・ambient-sound.js・auto-look.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・come-back.js・context-lost.js・find-hint.js・found-list.js・shapes.js・start-trouble.js・start-wait.js・wake-lock.js・lp-share.js・lp-scroll-in.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・tap-sound.js・clear-sound.js・photo-frame.js・photo-timer.js・pick-up.js・scenery-tour.js・ambient-sound.js・auto-look.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、デザインルール、AR ページのデザインルール、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（トークンの使い分け・部品の選び方・状態のそろえ方）

@@ -54,7 +54,7 @@ describe('環境音の設定（ar360-ambient-sound.md の R1・R4・R9）', () =
       expect(parseAr360Config(make(features, 'top'))).toEqual({
         ok: false,
         errors: [
-          'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音のどれかを ON にしたときだけ出せます',
+          'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音・クリアの音のどれかを ON にしたときだけ出せます',
         ],
       });
     }
