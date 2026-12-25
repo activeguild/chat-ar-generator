@@ -113,6 +113,7 @@ export function LpInspector({
     return (
       <FieldGroup title={`${selected + 1} 番目: ${BLOCK_NAMES[current.type]}`}>
         <BlockFields
+          index={selected}
           block={current}
           errors={(key) => errorsAt(`lp.blocks.${selected}.${key}`)}
           uploads={uploads}
@@ -388,6 +389,7 @@ const CALLOUT_LOOK_NAMES = [
 ] as const;
 
 function BlockFields({
+  index,
   block,
   errors,
   uploads,
@@ -395,6 +397,8 @@ function BlockFields({
   onUpload,
   onCutOut,
 }: {
+  /** LP の部品の中での位置（0 から） */
+  index: number;
   block: LpBlock;
   errors: (key: string) => string[];
   uploads: UploadedImage[];
@@ -526,6 +530,8 @@ function BlockFields({
     case 'lineup':
       return (
         <LineupFields
+          // 複製した一覧は、元と同じ組のオブジェクトを持つ
+          key={index}
           block={block}
           uploads={uploads}
           errors={errors}
@@ -885,6 +891,21 @@ function PhotosFields({
 type LineupBlock = Extract<LpBlock, { type: 'lineup' }>;
 type LineupEntry = LineupBlock['entries'][number];
 
+/**
+ * 組の ID。設定には無いので、画面の中だけで付ける。番号を key にすると、写真の送信に失敗した理由が、
+ * 並べ替え・「元に戻す」の後に別の組の欄に出る。文を直した組には、直す前の組の ID を引き継ぐ
+ */
+const entryKeys = new WeakMap<LineupEntry, number>();
+let lastEntryKey = 0;
+
+function entryKey(entry: LineupEntry): number {
+  const known = entryKeys.get(entry);
+  if (known !== undefined) return known;
+  lastEntryKey += 1;
+  entryKeys.set(entry, lastEntryKey);
+  return lastEntryKey;
+}
+
 function LineupFields({
   block,
   uploads,
@@ -899,11 +920,8 @@ function LineupFields({
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 }) {
   const { entries } = block;
-  // 組に ID が無いので、直した組から直す前の組をたどれるようにし、並べ替えても「元に戻す」をしても同じ組と分かるようにする
-  const [origins] = useState(() => new WeakMap<LineupEntry, LineupEntry>());
-  const originOf = (entry: LineupEntry) => origins.get(entry) ?? entry;
   const replace = (index: number, entry: LineupEntry) => {
-    origins.set(entry, originOf(entries[index] as LineupEntry));
+    entryKeys.set(entry, entryKey(entries[index] as LineupEntry));
     onChange({ ...block, entries: entries.map((e, i) => (i === index ? entry : e)) });
   };
   const move = (from: number, to: number) => {
@@ -915,8 +933,7 @@ function LineupFields({
   return (
     <>
       {entries.map((entry, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
-        <div key={i} className={styles.pair}>
+        <div key={entryKey(entry)} className={styles.pair}>
           <TextField
             label={`名前 ${i + 1}（30 文字まで）`}
             value={entry.name}
@@ -937,7 +954,6 @@ function LineupFields({
             onChange={(detail) => replace(i, { ...entry, detail })}
           />
           <ImagePicker
-            owner={originOf(entry)}
             label={`写真 ${i + 1}（無くてもよい）`}
             purpose="lp"
             uploads={uploads}

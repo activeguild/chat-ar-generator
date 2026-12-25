@@ -554,9 +554,9 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
-  it('紹介の一覧: 写真の送信に失敗した理由は、組を動かす・消すと消え、別の組の欄に残らない（lp-lineup.md の R4）', async () => {
+  it('紹介の一覧: 写真の送信に失敗した理由は、失敗した組に付いて動き、別の組の欄に出ない。送り直して成功したら消える（lp-lineup.md の R4）', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const onUpload = vi.fn(async () => {
+    const onUpload = vi.fn(async (): Promise<UploadedImage> => {
       throw new Error('サーバーで失敗しました');
     });
     const entries = ['コーヒー', '紅茶', 'ケーキ'].map((name) => ({
@@ -576,24 +576,38 @@ describe('LpInspector', () => {
       />,
     );
     const group = within(screen.getByRole('group', { name: '2 番目: 紹介の一覧' }));
-    for (const name of ['紹介を後ろへ', '紹介を消す']) {
-      await userEvent.upload(
-        group.getByLabelText('写真 1（無くてもよい）をアップロード'),
+    const upload = (n: number) =>
+      userEvent.upload(
+        group.getByLabelText(`写真 ${n}（無くてもよい）をアップロード`),
         new File(['x'], 'a.png', { type: 'image/png' }),
       );
-      expect(await group.findByText('サーバーで失敗しました')).toBeInTheDocument();
-      // 同じ組の文を直しても、写真は入っていないので理由を残す
-      for (const label of ['名前 1（30 文字まで）', '説明 1（100 文字まで。空でもよい）']) {
-        fireEvent.change(group.getByLabelText(label), { target: { value: `${name}の前` } });
-        expect(group.getByText('サーバーで失敗しました')).toBeInTheDocument();
-      }
-      await userEvent.click(group.getByRole('button', { name: `1 つ目の${name}` }));
-      expect(group.queryByText('サーバーで失敗しました')).toBeNull();
-    }
-    expect(onUpload).toHaveBeenCalledTimes(2);
+    const press = (name: string) => userEvent.click(group.getByRole('button', { name }));
+    const reasons = () =>
+      group
+        .queryAllByText('サーバーで失敗しました')
+        .map((el) => el.closest('div')?.textContent?.slice(0, 4));
+
+    await upload(1);
+    expect(await group.findByText('サーバーで失敗しました')).toBeInTheDocument();
+    expect(reasons()).toEqual(['写真 1']);
+    // 同じ組の文を直しても、写真は入っていないので理由を残す
+    fireEvent.change(group.getByLabelText('名前 1（30 文字まで）'), { target: { value: '珈琲' } });
+    expect(reasons()).toEqual(['写真 1']);
+    await press('1 つ目の紹介を後ろへ');
+    expect(reasons()).toEqual(['写真 2']);
+    await press('1 つ目の紹介を消す');
+    expect(reasons()).toEqual(['写真 1']);
+
+    // 別の位置で送り直して成功した後は、戻して写真を外しても、前の理由を出さない
+    await press('1 つ目の紹介を後ろへ');
+    onUpload.mockResolvedValue({ file: 'image-2.png', width: 9, height: 9, bytes: 1 });
+    await upload(2);
+    await press('2 つ目の紹介を前へ');
+    await press('1 つ目の写真を外す');
+    expect(reasons()).toEqual([]);
   });
 
-  it('紹介の一覧: 写真の送信に失敗した理由は、元に戻す・別の一覧を選ぶと消え、失敗した組に戻ると出る（lp-lineup.md の R4）', async () => {
+  it('紹介の一覧: 写真の送信に失敗した理由は、元に戻しても、別の一覧を選んでも、別の組の欄に出ない（lp-lineup.md の R4）', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const entry = (name: string) => ({ file: '', name, sub: '', detail: '' });
     const [a, b] = [entry('コーヒー'), entry('紅茶')];
@@ -601,7 +615,8 @@ describe('LpInspector', () => {
       withBlocks([
         { type: 'button', text: '始める' },
         { type: 'lineup', entries } as LpBlock,
-        { type: 'lineup', entries: [entry('ケーキ')] },
+        // 複製した一覧は、元と同じ組のオブジェクトを持つ
+        { type: 'lineup', entries } as LpBlock,
       ]);
     const onUpload = vi.fn(async () => {
       throw new Error('サーバーで失敗しました');
@@ -625,10 +640,11 @@ describe('LpInspector', () => {
     );
     const reason = () => screen.queryByText('サーバーで失敗しました');
     expect(await screen.findByText('サーバーで失敗しました')).toBeInTheDocument();
+    const names = () =>
+      screen.getAllByLabelText(/^名前 \d/).map((el) => (el as HTMLInputElement).value);
     rerender(view(lists(a, b), 1));
-    expect(reason()).toBeNull();
-    rerender(view(lists(b, a), 1));
-    expect(reason()).toBeInTheDocument();
+    expect(names()).toEqual(['コーヒー', '紅茶']);
+    expect(reason()?.closest('div')?.textContent).toContain('写真 2');
     rerender(view(lists(b, a), 2));
     expect(reason()).toBeNull();
   });
