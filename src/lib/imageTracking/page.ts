@@ -60,6 +60,7 @@ const NESTED_SCRIPTS = [
   'context-lost.js',
   'firework-shapes.js',
   'lp-countdown.js',
+  'lp-scroll-in.js',
   'lp-share.js',
   'lp-start-button.js',
   'open-on-phone.js',

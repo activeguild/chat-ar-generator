@@ -20,6 +20,7 @@ import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
+import { revealOnScroll } from './lp-scroll-in.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
@@ -641,6 +642,7 @@ export function startAr360(THREE, config) {
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
   if (!editor) {
     coverHud();
+    revealOnScroll();
     startLpShare();
     void startOpenOnPhone();
   }
