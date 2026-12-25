@@ -142,7 +142,7 @@ function Sound({ option: { sound, tapSound, label } }: { option: Props['options'
 }
 
 /**
- * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
+ * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
  * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかたの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）でも使う
  */
 export function SampleChoices({

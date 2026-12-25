@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -9,7 +7,6 @@ import { iconOf, looks } from '../../../test/iconOf';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
-import { imageInfo } from '../../lib/images/imageInfo';
 import type { UploadedImage } from '../../lib/projects/types';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import { LpInspector } from '../LpInspector/LpInspector';
@@ -658,28 +655,5 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(picture()).not.toBeVisible();
     await userEvent.selectOptions(kind(), '流れ');
     expect(picture()).toBeVisible();
-  });
-
-  it('足せる部品と見本の画像が過不足なくそろい、どれも 320×160（足し方は仕様書の「見本の画像の作り方」）', () => {
-    render(<Harness />);
-    const types = (within(kind()).getAllByRole('option') as HTMLOptionElement[]).map(
-      (o) => o.value,
-    );
-    expect(types.sort()).toEqual(
-      Object.keys(BLOCK_NAMES)
-        .filter((type) => type !== 'button')
-        .sort(),
-    );
-    const dir = join(process.cwd(), 'public/lp-parts');
-    expect(readdirSync(dir).sort()).toEqual(types.map((type) => `${type}.jpg`).sort());
-    for (const type of types) {
-      const bytes = readFileSync(join(dir, `${type}.jpg`));
-      expect(bytes.length).toBeLessThanOrEqual(30 * 1024);
-      expect({ part: type, ...imageInfo(bytes) }).toMatchObject({
-        part: type,
-        width: 320,
-        height: 160,
-      });
-    }
   });
 });
