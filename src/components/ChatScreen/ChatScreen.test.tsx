@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
@@ -278,6 +278,32 @@ describe('ChatScreen', () => {
     expect(status.className).toBe('speaker thinking');
     expect(expressions(status)).toEqual(['thinking']);
     expect(screen.queryByText(/Claude が/)).toBeNull();
+  });
+
+  it('返答が 10 秒を過ぎたら目安を足し、終わると消える。次に待つときは、また始めから数える（chat-wait-note.md の R1・R2）', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    const replies = [deferred<ProjectView>(), deferred<ProjectView>()] as const;
+    vi.mocked(sendMessage)
+      .mockReturnValueOnce(replies[0].promise)
+      .mockReturnValueOnce(replies[1].promise);
+    render(<ChatScreen projectId="p1" />);
+    const send = async () => {
+      fireEvent.change(await screen.findByLabelText('メッセージ'), { target: { value: '赤く' } });
+      fireEvent.click(screen.getByRole('button', { name: '送信' }));
+    };
+    const note = /^考えています…長いときは 2 分ほどかかります。/;
+    await send();
+    expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByRole('status')).toHaveTextContent(note);
+    await act(async () => replies[0].resolve(started));
+    expect(screen.queryByRole('status')).toBeNull();
+    await send();
+    expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByRole('status')).toHaveTextContent(note);
+    await act(async () => replies[1].resolve(started));
   });
 
   it('作った直後のプロジェクトは会話を始め、返答が来るまで待ち状態にする', async () => {
