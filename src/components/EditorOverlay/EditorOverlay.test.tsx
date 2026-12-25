@@ -8,11 +8,13 @@ import { itConfig } from '../../../test/imageTrackingConfig';
 import { stubMatchMedia } from '../../../test/matchMedia';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { cutOutImage } from '../../lib/images/cutOutImage';
+import { readImageColors } from '../../lib/images/readImageColors';
 import type { ImageTrackingPart } from '../../lib/imageTracking/config';
 import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
 import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
 vi.mock('../../lib/images/cutOutImage', () => ({ cutOutImage: vi.fn() }));
+vi.mock('../../lib/images/readImageColors', () => ({ readImageColors: vi.fn() }));
 vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
 
 type Props = ComponentProps<typeof EditorOverlay>;
@@ -761,6 +763,29 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     await userEvent.click(undo());
     expect(textColor()).toHaveValue(editConfig.lp.textColor);
     expect(undo()).toBeDisabled();
+  });
+
+  it('ロゴの色の配色は、続けて押しても 1 回ずつ戻る（白地と淡い色は背景の色しか違わない）', async () => {
+    stubMatchMedia(true);
+    clock();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('png')),
+    );
+    vi.mocked(readImageColors).mockResolvedValue({ main: [{ color: '#D7263D', share: 100 }] });
+    const logo = { type: 'logo' as const, file: 'image-2.png', alt: '' };
+    const { lp } = editConfig;
+    setup({ config: { ...editConfig, lp: { ...lp, blocks: [logo, ...lp.blocks] } } });
+    const ground = () => screen.getByLabelText('背景の色');
+    await userEvent.click(await screen.findByRole('button', { name: '白地' }));
+    await userEvent.click(screen.getByRole('button', { name: '淡い色' }));
+    await userEvent.click(undo());
+    expect(ground()).toHaveValue('#FFFFFF');
+    expect(screen.getByRole('button', { name: '白地' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(undo());
+    expect(ground()).toHaveValue('#FBF7EF');
+    expect(undo()).toBeDisabled();
+    vi.unstubAllGlobals();
   });
 
   it('読みにくい色の知らせは確定を止めず、直した分は 1 回で前の色と知らせに戻る', async () => {

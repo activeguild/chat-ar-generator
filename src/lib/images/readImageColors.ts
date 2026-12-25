@@ -4,10 +4,10 @@ import { type ImageColors, imageColors } from './imageColors';
 const SIZE = 200;
 
 /**
- * 送る画像の主な色を、ブラウザで読み取る（docs/specs/image-colors.md）。
- * 読めないときは null。無くても画像は送れるので、失敗しても投げない
+ * 画像の主な色を、ブラウザで読み取る（docs/specs/image-colors.md・editor-logo-colors.md）。
+ * 読めないときは null。色は手がかりなので、失敗しても投げない
  */
-export async function readImageColors(file: File): Promise<ImageColors | null> {
+export async function readImageColors(file: Blob): Promise<ImageColors | null> {
   try {
     const bitmap = await createImageBitmap(file);
     try {

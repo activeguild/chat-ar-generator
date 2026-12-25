@@ -1,0 +1,90 @@
+import type { ImageColors } from '../images/imageColors';
+import type { Lp } from './config';
+import { type LpTheme, themeColors } from './lpThemes';
+import { contrast, lpGrounds, mixColors } from './readability';
+
+/** 白・黒・灰色とみる、いちばん大きい成分と小さい成分の差 */
+const GRAY_SPREAD = 40;
+/** 注意書きの不透明度。いちばん薄い文字でも読めるようにする */
+const FAINT_TEXT = 0.7;
+const MIN_TEXT = 4.5;
+const MIN_BUTTON = 3;
+/**
+ * ロゴの色が背景と見分けられる明るさの比と、赤・緑・青のどれかの差（0〜255）。どちらかを満たせばよい
+ * （黄と白は、明るさは近いが見分けられる）
+ */
+const MIN_LOGO = 1.5;
+const MIN_LOGO_SPREAD = 102;
+/** 見分けられる色が占める面積の割合 */
+const MIN_LOGO_SHARE = 0.7;
+/** まわりを白とみる、白との明るさの比 */
+const NEAR_WHITE = 1.2;
+
+const WHITE = '#FFFFFF';
+const BLACK = '#000000';
+const INK_STEPS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+
+const parts = (color: string) =>
+  [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+
+function isGray(color: string): boolean {
+  return Math.max(...parts(color)) - Math.min(...parts(color)) < GRAY_SPREAD;
+}
+
+function stands(color: string, ground: string): boolean {
+  if (contrast(color, [ground]) >= MIN_LOGO) return true;
+  const other = parts(ground);
+  return parts(color).some((v, i) => Math.abs(v - (other[i] as number)) >= MIN_LOGO_SPREAD);
+}
+
+/**
+ * ロゴの色から、LP の配色を作る（docs/specs/editor-logo-colors.md）。書体とボタンの角は lp のまま。
+ * 白・黒・灰色だけのロゴは null。読みにくい・ロゴが溶ける配色は除くので、空のこともある
+ */
+export function logoThemes({ main, edge }: ImageColors, lp: Lp): LpTheme[] | null {
+  const [brand, ...others] = main.map(({ color }) => color).filter((color) => !isGray(color));
+  if (brand === undefined) return null;
+  const blend = (to: string, at: number) => mixColors(brand, to, at).toUpperCase();
+
+  const make = (id: string, name: string, ground: string): LpTheme => {
+    const readable = (text: string) => contrast(text, [ground], FAINT_TEXT) >= MIN_TEXT;
+    const inks = INK_STEPS.map((step) => blend(BLACK, step));
+    const textColor = inks.find(readable) ?? WHITE;
+    const buttonColor =
+      [brand, ...others].find((color) => contrast(color, [ground]) >= MIN_BUTTON) ?? textColor;
+    const buttonTextColor =
+      [WHITE, '#222222'].find((color) => contrast(color, [buttonColor]) >= MIN_TEXT) ?? BLACK;
+    const { font, buttonRadius } = lp;
+    const background = { type: 'solid', color: ground } as const;
+    return {
+      id,
+      name,
+      look: { background, textColor, buttonColor, buttonTextColor, font, buttonRadius },
+    };
+  };
+
+  const white = (ground: string) => make('logoWhite', '白地', ground);
+  const pale = make('logoPale', '淡い色', blend(WHITE, 0.9));
+  const total = main.reduce((sum, { share }) => sum + share, 0);
+  /** まわりが透けたロゴが、この背景の上で見えるか */
+  const shows = (theme: LpTheme) =>
+    main
+      .filter(({ color }) => stands(color, themeColors(theme)[0] as string))
+      .reduce((sum, { share }) => sum + share, 0) >=
+    total * MIN_LOGO_SHARE;
+
+  const themes =
+    edge === undefined
+      ? [white(WHITE), pale, make('logoDeep', '濃い色', blend(BLACK, 0.75))].filter(shows)
+      : paintedWhite(edge)
+        ? [white(edge)]
+        : [white(WHITE), pale, make('logoGround', 'ロゴの地', edge)];
+  // 模様は背景とボタンの色を混ぜた色になるので、組み合わせてから確かめる
+  return themes.filter(
+    ({ look }) => contrast(look.textColor, lpGrounds({ ...lp, ...look }), FAINT_TEXT) >= MIN_TEXT,
+  );
+}
+
+/** ロゴのまわりが、白か白に近い色で塗られているか */
+export const paintedWhite = (edge: string | undefined) =>
+  edge !== undefined && contrast(WHITE, [edge]) < NEAR_WHITE;
