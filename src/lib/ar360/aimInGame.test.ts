@@ -18,11 +18,8 @@ const aim = (at: {
   });
 
 describe('見つけるゲームで、押した所の物を選ぶ（find-game-info.md の R3）', () => {
-  it('まだ見つけていない物の上なら、手前に「＋」が重なっていてもその物を選ぶ', () => {
-    expect(aim({ exact: 1, mark: 0 })).toBe(1);
-  });
-
-  it('見つけ終えた物の上や、何も無い所に出ている「＋」を押したら、「＋」の物を選ぶ', () => {
+  it('「＋」を押したら、奥にまだ見つけていない物があっても「＋」の物を選ぶ', () => {
+    expect(aim({ exact: 1, mark: 0 })).toBe(0);
     expect(aim({ exact: 0, mark: 0 })).toBe(0);
     expect(aim({ mark: 0, near: 1 })).toBe(0);
   });
@@ -32,6 +29,7 @@ describe('見つけるゲームで、押した所の物を選ぶ（find-game-inf
     const nearMark = vi.fn(() => 0);
     expect(aimInGame({ exact: 2, mark: null, near, nearMark, waiting })).toBe(2);
     expect(aimInGame({ exact: 0, mark: null, near, nearMark, waiting })).toBe(0);
+    expect(aimInGame({ exact: null, mark: 0, near, nearMark, waiting })).toBe(0);
     expect(near).not.toHaveBeenCalled();
     expect(nearMark).not.toHaveBeenCalled();
   });

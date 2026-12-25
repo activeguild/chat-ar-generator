@@ -442,10 +442,10 @@ export function hasWalkedUp(object, viewer, startDist) {
 /**
  * 見つけるゲームで、押した所の物の番号（無ければ null）。exact は形に当たった物、mark は「＋」に当たった物、
  * near・nearMark は、まわりのゆとりまで見て選ぶ関数。waiting は、まだ答えていない（いま見つけられる）物か。
- * 見つけ終えた物の「＋」が、奥や隣のまだ見つけていない物に重なっても、その物を見つけられるようにする
+ * 見えている「＋」を押したら「＋」を選ぶ（後ろのはずれを答えたことにしない）。「＋」のまわりのゆとりは、
+ * まだ見つけていない小さい物の押しやすさを奪わない
  */
 export function aimInGame({ exact, mark, near, nearMark, waiting }) {
-  if (exact !== null && waiting(exact)) return exact;
   if (mark !== null) return mark;
   if (exact !== null) return exact;
   const close = near();
