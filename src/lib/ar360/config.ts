@@ -239,6 +239,7 @@ export const AMBIENT_TYPES = [
   'rain',
   'lanterns',
   'butterflies',
+  'fireflies',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 

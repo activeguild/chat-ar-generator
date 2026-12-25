@@ -36,27 +36,30 @@ const create = (type: string, reduceMotion: boolean, amount = 'few') => {
   return ambient;
 };
 
-// rain・snow は点、confetti・lanterns・butterflies は板・立体で、動かす処理が別
-describe.each(['rain', 'snow', 'confetti', 'lanterns', 'butterflies'])('周囲の演出 %s', (type) => {
-  it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
-    const ambient = create(type, true);
-    const before = positions(ambient.object);
-    ambient.update(0, undefined);
-    const placed = positions(ambient.object);
-    expect(placed).not.toEqual(before); // 粒は散らばって置かれる
-    ambient.update(0.05, undefined);
-    ambient.update(0.05, undefined);
-    expect(positions(ambient.object)).toEqual(placed);
-  });
+// rain・snow は点、fireflies は明滅する点、confetti・lanterns・butterflies は板・立体で、動かす処理が別
+describe.each(['rain', 'snow', 'fireflies', 'confetti', 'lanterns', 'butterflies'])(
+  '周囲の演出 %s',
+  (type) => {
+    it('視差効果を減らす設定では、最初のフレームの進みが 0 秒でも、置いた後は動かない', () => {
+      const ambient = create(type, true);
+      const before = positions(ambient.object);
+      ambient.update(0, undefined);
+      const placed = positions(ambient.object);
+      expect(placed).not.toEqual(before); // 粒は散らばって置かれる
+      ambient.update(0.05, undefined);
+      ambient.update(0.05, undefined);
+      expect(positions(ambient.object)).toEqual(placed);
+    });
 
-  it('ふつうの設定では動き続ける', () => {
-    const ambient = create(type, false);
-    ambient.update(0, undefined);
-    const placed = positions(ambient.object);
-    ambient.update(0.05, undefined);
-    expect(positions(ambient.object)).not.toEqual(placed);
-  });
-});
+    it('ふつうの設定では動き続ける', () => {
+      const ambient = create(type, false);
+      ambient.update(0, undefined);
+      const placed = positions(ambient.object);
+      ambient.update(0.05, undefined);
+      expect(positions(ambient.object)).not.toEqual(placed);
+    });
+  },
+);
 
 describe('ランタン（docs/specs/ambient-lantern.md）', () => {
   type Lantern = { x: number; y: number; z: number; size: number; up: number };
@@ -548,5 +551,122 @@ describe('蝶（docs/specs/ambient-butterfly.md）', () => {
     mesh?.material.addEventListener('dispose', () => disposed.push('材質'));
     ambient.dispose();
     expect(disposed.sort()).toEqual(['形', '材質'].sort());
+  });
+});
+
+describe('ホタル（docs/specs/ambient-firefly.md）', () => {
+  type Firefly = { x: number; y: number; z: number; color: string; light: number };
+  const build = (amount = 'many', colors = ['#ffffff'], reduceMotion = false) => {
+    stubCanvas();
+    const ambient = createAmbient(THREE, { type: 'fireflies', colors, amount }, { reduceMotion });
+    if (!ambient) throw new Error('ホタルを作れない');
+    return ambient;
+  };
+  const fireflies = ({ object }: ReturnType<typeof build>): Firefly[] => {
+    const { geometry } = object.children[0] as Drawn;
+    const pos = geometry.getAttribute('position').array;
+    const col = geometry.getAttribute('color').array;
+    return Array.from({ length: pos.length / 3 }, (_, i) => ({
+      x: pos[i * 3] as number,
+      y: pos[i * 3 + 1] as number,
+      z: pos[i * 3 + 2] as number,
+      color: [...col.slice(i * 4, i * 4 + 3)].join(),
+      light: col[i * 4 + 3] as number,
+    }));
+  };
+
+  it.each([
+    ['few', 120],
+    ['normal', 240],
+    ['many', 480],
+  ])('量 %s では %i 匹（決定 3）', (amount, count) => {
+    expect(fireflies(build(amount))).toHaveLength(count);
+  });
+
+  it('2 色なら半分ずつで、光が消えていく間も色は変わらない（R1・R3）', () => {
+    const ambient = build('few', ['#ff0000', '#0000ff']);
+    ambient.update(0, undefined);
+    const before = fireflies(ambient);
+    const colors = before.map((f) => f.color);
+    expect(new Set(colors).size).toBe(2);
+    expect(colors.filter((c) => c === colors[0])).toHaveLength(60);
+    for (let i = 0; i < 60; i++) ambient.update(0.05, undefined);
+    expect(fireflies(ambient).map((f) => f.color)).toEqual(colors);
+  });
+
+  it('体験する人の 2 m より近くに来ず、足元から見上げるほどの高さまでの低い所を、どの方角でも漂う（R2・R4）', () => {
+    const ambient = build();
+    const quarters = new Set<string>();
+    for (let i = 0; i < 4000; i++) {
+      ambient.update(0.05, undefined);
+      if (i % 20 !== 0) continue;
+      for (const { x, y, z } of fireflies(ambient)) {
+        const far = Math.hypot(x, z);
+        expect(far).toBeGreaterThanOrEqual(2);
+        expect(far).toBeLessThan(10);
+        expect(y).toBeGreaterThan(-1.6);
+        expect(y).toBeLessThan(2.5);
+        quarters.add(`${x > 0},${z > 0}`);
+      }
+    }
+    expect(quarters.size).toBe(4);
+  });
+
+  it('ゆっくり漂い、位置も明るさも飛ばない（R3）', () => {
+    const ambient = build();
+    ambient.update(0, undefined);
+    let before = fireflies(ambient);
+    for (let i = 0; i < 600; i++) {
+      ambient.update(1 / 30, undefined);
+      const after = fireflies(ambient);
+      after.forEach((f, k) => {
+        const b = before[k] as Firefly;
+        expect(Math.hypot(f.x - b.x, f.y - b.y, f.z - b.z) * 30).toBeLessThan(0.6);
+        // 1 秒に 1.6 まで（いちばん暗い所から明るい所まで 0.6 秒より長くかける）
+        expect(Math.abs(f.light - b.light) * 30).toBeLessThan(1.6);
+      });
+      before = after;
+    }
+  });
+
+  it('1 匹ずつ違う調子で、消えた後に 3 秒以上の間をおいて光る。いつも 3〜7 割が光っている（R3）', () => {
+    const ambient = build();
+    const peaks = fireflies(ambient).map(() => [] as number[]);
+    const lit = peaks.map(() => true); // 見始めたときに光っている分は数えない
+    for (let i = 0; i < 1200; i++) {
+      ambient.update(0.05, undefined);
+      const all = fireflies(ambient);
+      const shining = all.filter((f) => f.light > 0.3).length / all.length;
+      expect(shining).toBeGreaterThan(0.3);
+      expect(shining).toBeLessThan(0.7);
+      all.forEach((f, k) => {
+        if (f.light > 0.9 && !lit[k]) {
+          lit[k] = true;
+          peaks[k]?.push(i * 0.05);
+        } else if (f.light < 0.01) lit[k] = false;
+      });
+    }
+    for (const times of peaks) {
+      expect(times.length).toBeGreaterThan(8); // 60 秒で、最も遅い 5 秒ごとでも 11 回は光る
+      times.slice(1).forEach((t, k) => {
+        expect(t - (times[k] as number)).toBeGreaterThan(2.9);
+      });
+    }
+  });
+
+  it('視差効果を減らす設定では、位置も明るさも変わらず、どのホタルも光ったまま（R5）', () => {
+    const ambient = build('many', ['#ffffff'], true);
+    ambient.update(0, undefined);
+    const placed = fireflies(ambient);
+    for (const { light } of placed) expect(light).toBeGreaterThanOrEqual(0.4);
+    for (let i = 0; i < 20; i++) ambient.update(0.05, undefined);
+    expect(fireflies(ambient)).toEqual(placed);
+  });
+
+  it('体験する人に付いて動く', () => {
+    const ambient = build('few');
+    const { position } = ambient.object as unknown as { position: { toArray: () => number[] } };
+    ambient.update(0, new THREE.Vector3(1, 2, 3));
+    expect(position.toArray()).toEqual([1, 2, 3]);
   });
 });

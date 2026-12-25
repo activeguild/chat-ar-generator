@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -24,6 +24,7 @@ const COUNTS = {
   rain: { few: 300, normal: 600, many: 1200 },
   lanterns: { few: 24, normal: 48, many: 90 },
   butterflies: { few: 40, normal: 80, many: 160 },
+  fireflies: { few: 120, normal: 240, many: 480 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -83,12 +84,21 @@ const BUTTERFLY_PITCH = 0.6; // 頭を上げる角度。水平だと、目の高
 const BUTTERFLY_REST = 0.4; // 動かさないときの羽の角度
 const BUTTERFLY_EDGE = 0.13; // 羽の縁と体の明るさ（選んだ色に掛ける）
 
+// ホタルは低い所だけを漂う。体験する人の 2 m より近くに来ない所に置く
+const FIREFLY_INNER = 2.7;
+const FIREFLY_OUTER = 9; // これより遠いと、小さくて光に気づかない
+const FIREFLY_BOTTOM = -1.3;
+const FIREFLY_TOP = 2.2;
+const FIREFLY_SIZE = 0.7; // にじみまで入れた直径（m）
+const FIREFLY_CORE = 1.6; // 選んだ色に掛ける明るさ。絵の中心は白に近く、まわりのにじみは選んだ色に見える
+const FIREFLY_STILL = 0.4; // 動かさないときの、いちばん暗いホタルの明るさ
+
 const between = (min, max) => min + Math.random() * (max - min);
 
-function randomSpot(inner) {
+function randomSpot(inner, outer = OUTER) {
   const angle = Math.random() * Math.PI * 2;
   // 面積で均一になるよう半径の 2 乗で選ぶ（内側に偏らせない）
-  const r = Math.sqrt(between(inner * inner, OUTER * OUTER));
+  const r = Math.sqrt(between(inner * inner, outer * outer));
   return { x: Math.cos(angle) * r, z: Math.sin(angle) * r };
 }
 
@@ -117,6 +127,23 @@ function glowTexture(THREE) {
   gr.addColorStop(0.35, 'rgba(255,255,255,0.22)');
   gr.addColorStop(0.7, 'rgba(255,255,255,0.05)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+// ホタル: 小さな明るい芯と、まわりのにじみ。にじみは芯より暗い灰色にして、粒の色を掛けたときに選んだ色が出るようにする
+function fireflyTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.08, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.17, 'rgba(160,160,160,0.65)');
+  gr.addColorStop(0.45, 'rgba(160,160,160,0.2)');
+  gr.addColorStop(1, 'rgba(160,160,160,0)');
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
@@ -451,6 +478,72 @@ function createButterflies(THREE, palette, count, reduceMotion) {
   };
 }
 
+/** ホタル。低い所をゆっくり漂い、1 匹ずつ違う調子で、ふわっと光っては消える（docs/specs/ambient-firefly.md） */
+function createFireflies(THREE, palette, count, reduceMotion) {
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 4);
+  const swarm = Array.from({ length: count }, (_, i) => {
+    palette[i % palette.length].toArray(col, i * 4);
+    for (let k = 0; k < 3; k++) col[i * 4 + k] *= FIREFLY_CORE;
+    const { x, z } = randomSpot(FIREFLY_INNER, FIREFLY_OUTER);
+    // 草むらや水辺に見えるよう、低い所ほど多くする
+    const y = FIREFLY_BOTTOM + (FIREFLY_TOP - FIREFLY_BOTTOM) * Math.random() ** 1.5;
+    return {
+      x,
+      y,
+      z,
+      phase: Math.random() * Math.PI * 2,
+      drift: between(0.25, 0.45) * (Math.random() < 0.5 ? -1 : 1), // 漂う速さと向き（rad/秒）
+      blink: (Math.PI * 2) / between(3, 5), // 明滅。光の刺激にならないよう、1 回に 3 秒以上かける
+    };
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const texture = fireflyTexture(THREE);
+  // 光を足す描き方で色を暗くして消すと、カメラの映像に重ねる透明なキャンバスでは黒ずんだ丸が残るので、透かして消す
+  const material = new THREE.PointsMaterial({
+    size: FIREFLY_SIZE,
+    map: texture,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+  });
+  const points = new THREE.Points(geo, material);
+  points.frustumCulled = false;
+  const group = new THREE.Group();
+  group.frustumCulled = false;
+  group.add(points);
+  let time = 0;
+  let placed = false;
+
+  return {
+    object: group,
+    update(dt, center) {
+      if (center) group.position.copy(center);
+      if (reduceMotion && placed) return;
+      placed = true;
+      time += dt;
+      swarm.forEach(({ x, y, z, phase, drift, blink }, i) => {
+        const t = time * drift + phase;
+        pos[i * 3] = x + Math.sin(t) * 0.45 + Math.sin(t * 2.3) * 0.18;
+        pos[i * 3 + 1] = y + Math.sin(t * 1.7 + phase) * 0.2;
+        pos[i * 3 + 2] = z + Math.cos(t) * 0.45 + Math.cos(t * 2.3) * 0.18;
+        // 2 乗して、暗い間を明るい間より少し長くする
+        const light = (0.5 + 0.5 * Math.sin(time * blink + phase)) ** 2;
+        col[i * 4 + 3] = reduceMotion ? FIREFLY_STILL + (1 - FIREFLY_STILL) * light : light;
+      });
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+    },
+    dispose() {
+      geo.dispose();
+      material.dispose();
+      texture.dispose();
+    },
+  };
+}
+
 /**
  * 周囲の演出を作る。type が none（または設定が無い）ときは null を返す。
  * 返したもの: object（シーンに足す）、update(dt, center, facing)（毎フレーム呼ぶ。center は体験する人の位置。
@@ -467,6 +560,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   // 色は粒ごとに順に割り当てる（3 色ならおよそ 3 分の 1 ずつ）
   const palette = ambient.colors.map((hex) => new THREE.Color(hex));
   if (type === 'butterflies') return createButterflies(THREE, palette, count, reduceMotion);
+  if (type === 'fireflies') return createFireflies(THREE, palette, count, reduceMotion);
 
   const home = new Float32Array(count * 3); // 揺れの中心（x, y, z）
   const fall = new Float32Array(count);
