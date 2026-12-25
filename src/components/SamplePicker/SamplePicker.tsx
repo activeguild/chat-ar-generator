@@ -1,4 +1,5 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
+import { useRef } from 'react';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
@@ -21,12 +22,11 @@ type Props<T extends string> = {
   options: readonly Option<T>[];
   /** 格子の上に、いつも出しておく断り。選んだ値で出し入れすると、見本の位置が動いて隣に当たる */
   note: string;
+  /** 見本を押したら閉じる。選んだ後に、すぐ下のボタンで決める欄に使う（開いたままだと、ボタンが格子の下で遠くなる） */
+  closesOnPick?: boolean;
   /** separate なら、続けて選んでも「元に戻す」の別の 1 回分にする */
   onChange: (value: T, separate?: boolean) => void;
 };
-
-/** 見本の開閉を useFold で読むときの名前 */
-export const samplesName = (label: string) => `${label}の見本`;
 
 /** 名前の選択欄と、その下で開く見本の絵の格子の、どちらからでも選べる欄（docs/specs/editor-shape-picker.md） */
 export function SamplePicker<T extends string>({
@@ -34,13 +34,15 @@ export function SamplePicker<T extends string>({
   value,
   options,
   note,
+  closesOnPick = false,
   onChange,
 }: Props<T>) {
-  const samples = samplesName(label);
+  const samples = `${label}の見本`;
   const [open, setOpen] = useFold(samples);
+  const toggle = useRef<HTMLButtonElement>(null);
   const current = options.find((option) => option.value === value) as Option<T>;
   return (
-    <div className={styles.picker}>
+    <div className={styles.picker} data-picker>
       <SelectField
         label={label}
         value={value}
@@ -48,6 +50,7 @@ export function SamplePicker<T extends string>({
         onChange={(next) => onChange(next)}
       />
       <Button
+        ref={toggle}
         variant="soft"
         className={styles.toggle}
         aria-expanded={open}
@@ -84,6 +87,10 @@ export function SamplePicker<T extends string>({
             value={[value]}
             setValue={([next]) => {
               if (next !== value) onChange(next as T, true);
+              if (!closesOnPick) return;
+              setOpen(false);
+              // 押した見本が消えても、フォーカスを画面の先頭に戻さない
+              toggle.current?.focus();
             }}
           />
         </>

@@ -1801,18 +1801,21 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(shown().lp.blocks).toHaveLength(blocks.length - 1);
     });
 
-    it('LP: 足す部品の見本にフォーカスがあるとき、元に戻しても見本から動かない（editor-part-picker.md の R3）', async () => {
+    it('LP: 足す部品の見本を触っている間は、元に戻しても行へ飛ばず、キーで一覧の部品を消さない（editor-part-picker.md の R7）', async () => {
       stubMatchMedia(true);
       setup();
-      await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
-      const sample = (name: string) =>
-        within(screen.getByRole('list', { name: '足す部品の見本' })).getByRole('button', { name });
-      await userEvent.click(sample('開催概要'));
+      await userEvent.click(screen.getByRole('button', { name: '見出し: 夜の森' }));
       await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
-      await userEvent.click(sample('カウントダウン'));
-      press(sample('カウントダウン'), CTRL_Z);
-      expect(shown().lp.blocks).toEqual(editConfig.lp.blocks);
-      expect(sample('カウントダウン')).toHaveFocus();
+      const { length } = editConfig.lp.blocks;
+      expect(shown().lp.blocks).toHaveLength(length + 1);
+      await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+      const sample = screen.getByRole('button', { name: '文', pressed: true });
+      act(() => sample.focus());
+      expect(press(sample, DELETE).defaultPrevented).toBe(false);
+      expect(shown().lp.blocks).toHaveLength(length + 1);
+      press(sample, CTRL_Z);
+      expect(shown().lp.blocks).toHaveLength(length);
+      expect(sample).toHaveFocus();
     });
 
     it('LP: キャンバスで選んだ文字の部品は、カーソルの有無にかかわらず消さず、複製はできる（R2・R3）', () => {

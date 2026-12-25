@@ -18,10 +18,8 @@ import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { useDragOrder } from '../../lib/ui/useDragOrder';
 import { Button } from '../Button/Button';
 import { EditorRow } from '../EditorRow/EditorRow';
-import { useFold } from '../FoldGroup/FoldGroup';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
-import { KeepHeight } from '../KeepHeight/KeepHeight';
-import { SamplePicker, samplesName } from '../SamplePicker/SamplePicker';
+import { SamplePicker } from '../SamplePicker/SamplePicker';
 import styles from './LpLayers.module.scss';
 
 type Props = {
@@ -76,7 +74,6 @@ const NEW_TYPES: NewBlockType[] = [
   'lineup',
 ];
 
-const PART_LABEL = '足す部品';
 const PARTS = NEW_TYPES.map((value) => ({
   value,
   label: BLOCK_NAMES[value],
@@ -114,7 +111,6 @@ export function LpLayers({
   onUpload,
 }: Props) {
   const [newType, setNewType] = useState<NewBlockType>('text');
-  const [picking] = useFold(samplesName(PART_LABEL));
   const blocks = config.lp.blocks;
 
   const add = (made: LpBlock) => {
@@ -201,47 +197,44 @@ export function LpLayers({
           {e}
         </p>
       ))}
-      <KeepHeight resetKey={picking ? 'picking' : `${newType} ${addable === null}`}>
-        <div className={addable === null ? `${styles.add} ${styles.uploads}` : styles.add}>
-          <SamplePicker
-            label={PART_LABEL}
-            value={newType}
-            options={PARTS}
-            note="見本の文・写真・色は例です。足した後に直せます"
-            onChange={(type) => setNewType(type)}
+      <div className={styles.add}>
+        <SamplePicker
+          label="足す部品"
+          closesOnPick
+          value={newType}
+          options={PARTS}
+          note="見本の文・写真・色は例です。足した後に直せます"
+          onChange={(type) => setNewType(type)}
+        />
+        {addable === null && blocks.length < MAX_BLOCKS ? (
+          <ImagePicker
+            label="足す画像"
+            purpose="lp"
+            uploads={uploads}
+            value={null}
+            onUpload={onUpload}
+            onChange={(file) =>
+              add(
+                newType === 'photos'
+                  ? photosBlock([file])
+                  : newType === 'image'
+                    ? { type: 'image', file, width: 'medium', rounded: false, alt: '' }
+                    : { type: 'logo', file, alt: '' },
+              )
+            }
           />
-          <div className={picking ? `${styles.action} ${styles.floating}` : styles.action}>
-            {addable === null && blocks.length < MAX_BLOCKS ? (
-              <ImagePicker
-                label="足す画像"
-                purpose="lp"
-                uploads={uploads}
-                value={null}
-                onUpload={onUpload}
-                onChange={(file) =>
-                  add(
-                    newType === 'photos'
-                      ? photosBlock([file])
-                      : newType === 'image'
-                        ? { type: 'image', file, width: 'medium', rounded: false, alt: '' }
-                        : { type: 'logo', file, alt: '' },
-                  )
-                }
-              />
-            ) : (
-              <Button
-                variant="soft"
-                // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
-                disabled={addable === null || blocks.length >= MAX_BLOCKS}
-                onClick={() => add(addable as LpBlock)}
-              >
-                <Plus size={16} aria-hidden="true" />
-                部品を足す
-              </Button>
-            )}
-          </div>
-        </div>
-      </KeepHeight>
+        ) : (
+          <Button
+            variant="soft"
+            // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
+            disabled={addable === null || blocks.length >= MAX_BLOCKS}
+            onClick={() => add(addable as LpBlock)}
+          >
+            <Plus size={16} aria-hidden="true" />
+            部品を足す
+          </Button>
+        )}
+      </div>
     </nav>
   );
 }

@@ -563,19 +563,17 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
   const image = (button: HTMLElement) => button.querySelector('img')?.getAttribute('src');
   const samples = () => within(screen.getByRole('list', { name: '足す部品の見本' }));
   const open = () => userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
-  const adding = () => screen.getByRole('button', { name: '部品を足す' }).parentElement;
 
   it('閉じている間は、選んでいる部品の絵の付いたボタンだけを出す（R1）', async () => {
     render(<Harness />);
     const toggle = screen.getByRole('button', { name: '見本から選ぶ', expanded: false });
     expect(image(toggle)).toBe('/lp-parts/text.jpg');
     expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
-    expect(adding()).not.toHaveClass('floating');
     await userEvent.selectOptions(kind(), '流れ');
     expect(image(toggle)).toBe('/lp-parts/steps.jpg');
   });
 
-  it('開くと、選択欄と同じ順ですべての見本を並べ、例であることを書き、足すボタンを列の下に残す（R2・R4）', async () => {
+  it('開くと、選択欄と同じ順ですべての見本を並べ、例であることを書く（R2）', async () => {
     render(<Harness />);
     await open();
     const buttons = samples().getAllByRole('button');
@@ -584,49 +582,39 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(buttons.map(image)).toEqual(options.map((o) => `/lp-parts/${o.value}.jpg`));
     expect(samples().getByRole('button', { pressed: true })).toHaveTextContent('文');
     expect(screen.getByText('見本の文・写真・色は例です。足した後に直せます')).toBeInTheDocument();
-    expect(adding()).toHaveClass('floating');
     await userEvent.click(screen.getByRole('button', { name: '見本を閉じる', expanded: true }));
     expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
-    expect(adding()).not.toHaveClass('floating');
   });
 
-  it('見本を押しただけでは設定は変わらず、「部品を足す」で入る。開いたまま続けて足せる（R3）', async () => {
+  it('見本を押すと、部品が選ばれて格子が閉じる。設定は「部品を足す」まで変わらない（R3・R4）', async () => {
     render(<Harness />);
     await open();
     await userEvent.click(samples().getByRole('button', { name: '開催概要' }));
     expect(kind()).toHaveValue('overview');
+    expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
+    const toggle = screen.getByRole('button', { name: '見本から選ぶ', expanded: false });
+    expect(image(toggle)).toBe('/lp-parts/overview.jpg');
+    expect(toggle).toHaveFocus();
     expect(latest).toBe(editConfig);
-    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
     expect(names()).toEqual(['見出し: 夜の森', '文: 本文', '開催概要: 項目', '開始ボタン: 始める']);
-    await userEvent.click(samples().getByRole('button', { name: '区切り線' }));
-    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
-    expect(names()[3]).toBe('区切り線');
   });
 
-  it('使える画像が無いときに「ロゴ」の見本を押すと、足すボタンの場所がアップロードの欄に替わる（R5）', async () => {
+  it('いま選んでいる部品の見本を押しても閉じる（R4）', async () => {
+    render(<Harness />);
+    await open();
+    await userEvent.click(samples().getByRole('button', { name: '文' }));
+    expect(kind()).toHaveValue('text');
+    expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
+  });
+
+  it('使える画像が無いときに「ロゴ」の見本を押すと、アップロードの欄が出る（R5）', async () => {
     render(<Harness uploads={[editUploads[0] as UploadedImage]} />);
     await open();
     await userEvent.click(samples().getByRole('button', { name: 'ロゴ' }));
     expect(screen.queryByRole('button', { name: '部品を足す' })).toBeNull();
-    expect(
-      screen.getByLabelText('足す画像をアップロード').closest('.floating'),
-    ).toBeInTheDocument();
-  });
-
-  it('見本を開いている間は、アップロードの欄が消えても高さを残す。閉じていれば残さない（R5）', async () => {
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() =>
-      screen.queryByLabelText('足す画像をアップロード') ? 300 : 100,
-    );
-    const kept = () => screen.getByLabelText('足す部品').closest<HTMLElement>('[style]')?.style;
-    render(<Harness uploads={[editUploads[0] as UploadedImage]} />);
-    await userEvent.selectOptions(kind(), 'image');
-    expect(kept()?.minHeight).toBe('300px');
-    await userEvent.selectOptions(kind(), 'text');
-    expect(kept()?.minHeight).toBe('100px');
-    await open();
-    await userEvent.click(samples().getByRole('button', { name: 'ロゴ' }));
-    await userEvent.click(samples().getByRole('button', { name: '文' }));
-    expect(kept()?.minHeight).toBe('300px');
+    expect(screen.getByLabelText('足す画像をアップロード')).toBeInTheDocument();
   });
 
   it('足せる部品と見本の画像が過不足なくそろい、どれも 320×160（足し方は仕様書の「見本の画像の作り方」）', () => {
