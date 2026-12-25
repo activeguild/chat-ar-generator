@@ -16,6 +16,7 @@ import {
   sceneEditorState,
 } from '../../lib/ar360/sceneEditorPage';
 import type { SceneSelection } from '../SceneHierarchy/SceneHierarchy';
+import { SteadyFrame } from '../SteadyFrame/SteadyFrame';
 import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './SceneView.module.scss';
 
@@ -213,13 +214,7 @@ export function SceneView({ projectId, config, revision, selection, onSelect, on
           srcDoc={gridDoc}
         />
       ) : (
-        <iframe
-          key="experience"
-          ref={frame}
-          className={styles.frame}
-          title="体験の視点"
-          srcDoc={experienceDoc}
-        />
+        <SteadyFrame key="experience" title="体験の視点" doc={experienceDoc} frameRef={frame} />
       )}
     </div>
   );

@@ -1,10 +1,11 @@
 import { type LucideIcon, Move, Play, Rotate3d, Scaling } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GizmoMode } from '../../lib/ar360/sceneEditorPage';
 import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import { applyTransform, previewImageTracking } from '../../lib/imageTracking/editing';
 import { type PartsEditor, renderImageTrackingPage } from '../../lib/imageTracking/page';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
+import { SteadyFrame } from '../SteadyFrame/SteadyFrame';
 import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './PartsView.module.scss';
 
@@ -25,6 +26,9 @@ const MODES: { value: GizmoMode; label: string; title: string; Icon: LucideIcon 
   { value: 'rotate', label: '傾き', title: '傾き（E）', Icon: Rotate3d },
   { value: 'scale', label: '大きさ', title: '大きさ（R）', Icon: Scaling },
 ];
+
+// runtime/image-tracking-editor.js の KEYS と同じ
+const KEYS: Partial<Record<string, GizmoMode>> = { w: 'translate', e: 'rotate', r: 'scale' };
 
 const isIndex = (value: unknown, length: number): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
@@ -84,14 +88,37 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
   // biome-ignore lint/correctness/useExhaustiveDependencies: 選択・操作が変わったときにページへ送る（値は ref から読む）
   useEffect(postState, [postState, selected, mode]);
 
+  // 組み直したページがキーを受けるのは、準備ができて（ready）から。前の見た目が残っていて操作できるように見えるので、
+  // それまでに押した W・E・R をここで受け、準備ができたら種類を送る
+  const loading = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ページを組み直すたびに待ち直す
+  useLayoutEffect(() => {
+    loading.current = true;
+  }, [doc]);
+  const onEarlyKey = useCallback((event: KeyboardEvent) => {
+    if (!loading.current || event.metaKey || event.ctrlKey || event.altKey) return;
+    // 編集画面の外枠に預かっているフォーカス（EditorOverlay）か、ページの中のキーだけ。一覧や設定の欄のキーは受けない
+    const view = frame.current;
+    const at = event.target as Node;
+    if (at.ownerDocument === view?.ownerDocument && !at.contains(view)) return;
+    const next = KEYS[event.key.toLowerCase()];
+    if (next !== undefined) setMode(next);
+  }, []);
+  useEffect(() => {
+    window.addEventListener('keydown', onEarlyKey);
+    return () => window.removeEventListener('keydown', onEarlyKey);
+  }, [onEarlyKey]);
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source === null || event.source !== frame.current?.contentWindow) return;
       if (event.origin !== window.location.origin) return;
       const data = event.data as Record<string, unknown> | null;
+      if (data?.type === 'opened') (event.source as Window).addEventListener('keydown', onEarlyKey);
       if (data?.source !== 'image-tracking-editor') return;
       const count = config.parts.length;
       if (data.type === 'ready') {
+        loading.current = false;
         postState();
       } else if (data.type === 'select') {
         if (data.index === null) onSelect(null);
@@ -117,7 +144,7 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [config, onChange, onSelect, postState]);
+  }, [config, onChange, onSelect, postState, onEarlyKey]);
 
   return (
     <div className={styles.view}>
@@ -133,14 +160,8 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
           再生
         </button>
       </div>
-      <iframe
-        // 再生を押すたびに開き直して、同じ設定でも登場を頭から流す
-        key={playing ? `play-${replay.count}` : 'still'}
-        ref={frame}
-        className={styles.frame}
-        title="3D ビュー"
-        srcDoc={doc}
-      />
+      {/* 再生を押すたびに開き直して、同じ設定でも登場を頭から流す */}
+      <SteadyFrame title="3D ビュー" doc={doc} replay={replay?.count ?? null} frameRef={frame} />
     </div>
   );
 }

@@ -76,12 +76,20 @@ type Props = {
 
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
-/** 中央のページ（キャンバス・3D ビュー）のいまの中身と、そこにフォーカスがあるか */
+/** 中央のページ（キャンバス・3D ビュー）。直した後の描き終わりを待つ間は前のページも残っている（SteadyFrame）ので、触れるほうを見る */
+const findFrame = (columns: HTMLElement | null) =>
+  columns?.querySelector<HTMLIFrameElement>('iframe:not([inert])');
+
+/** 中央のページのいまの中身と、そこにフォーカスがあるか */
 function middlePage(columns: HTMLElement | null) {
-  const frame = columns?.querySelector('iframe');
+  const frame = findFrame(columns);
   if (!frame) return null;
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
+
+/** 直した後の入れ替えを待つ間のビュー（SteadyFrame）か */
+const isWaiting = (target: EventTarget | null) =>
+  Boolean((target as Partial<Element> | null)?.closest?.('[data-waiting]'));
 
 /** 中央のページから届く、設定を直す知らせ */
 const EDITS = ['text', 'items', 'reorder', 'transform', 'move'];
@@ -166,12 +174,14 @@ export function EditorOverlay({
    * 最後に触った場所。左の一覧か中央（キャンバス・3D ビュー）なら、選んだ物に働くキーを受ける。触ったボタンが消えると
    * フォーカスは body に移り、キャンバスの文字を戻すと外枠に移るので、フォーカスだけでは見分けられない
    */
-  const touched = useRef<'list' | 'middle' | null>(null);
+  const touched = useRef<'list' | 'middle' | 'waiting' | null>(null);
   /** 直す前の中央のページ。直して組み直したか・そこにフォーカスがあったかを見る */
   const pageBefore = useRef<ReturnType<typeof middlePage>>(null);
   const keepsFocus = useRef(false);
   /** 組み直す前から出ていて、これから消えるページ */
   const leaving = useRef<Document | null>(null);
+  /** 開いて、キーの受け口を付け終えたページ */
+  const opened = useRef<Document | null>(null);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
   const change = useCallback((next: ArConfig, separate = false) => {
     pageBefore.current = middlePage(columns.current);
@@ -232,6 +242,8 @@ export function EditorOverlay({
     // 消せない・複製できないときも、ブラウザのブックマークの画面を開かせない
     event.preventDefault();
     if (uploading || asking || event.repeat) return;
+    // 押した物は選ばれていないので、選んだままの別の物を消さない
+    if (type === 'remove' && touched.current === 'waiting') return;
     const inMiddle = type === 'remove' && touched.current === 'middle';
     stepInOrder(inMiddle ? 'removeInMiddle' : type, inFrame);
   };
@@ -257,7 +269,7 @@ export function EditorOverlay({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
   useLayoutEffect(() => {
     const last = pageBefore.current;
-    const frame = columns.current?.querySelector('iframe');
+    const frame = findFrame(columns.current);
     if (!last || !frame || (frame === last.frame && frame.srcdoc === last.srcdoc)) return;
     leaving.current = frame.contentDocument;
     if (!last.focused) return;
@@ -279,10 +291,28 @@ export function EditorOverlay({
       // 指でなぞるだけでは、この画面の blur にならず、環境音の試し聞きが止まらない
       stopSoundSample();
     };
+    // 待つ間のビューを押したフォーカスは、どちらのページにも届かず外枠に移る。いつもの押したときと同じく、ページに移す
+    const onMouseDown = (event: MouseEvent) => {
+      if (!isWaiting(event.target)) return;
+      event.preventDefault();
+      const frame = findFrame(columns.current) as HTMLIFrameElement;
+      if (frame.contentDocument === opened.current) {
+        frame.focus();
+        return;
+      }
+      // まだ開いていないページに移すと、続けて押したキーがどこにも届かない。外枠に預かり、開いたら返す
+      keepsFocus.current = true;
+      (overlay.current as HTMLDivElement).focus();
+    };
     const onTouch = ({ target }: Event) => {
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
       if (target === overlay.current || target instanceof HTMLIFrameElement) return;
       const at = target as Node;
+      if (isWaiting(target)) {
+        touched.current = 'waiting';
+        stopSoundSample();
+        return;
+      }
       // 足す部品を選んでいるときの Backspace で、一覧で選んでいる部品を消さない
       const picking = (target as Partial<Element>).closest?.('[data-picker]');
       const column = columns.current?.contains(at) && !settings.current?.contains(at) && !picking;
@@ -293,7 +323,7 @@ export function EditorOverlay({
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
     const onMessage = ({ source, origin, data }: MessageEvent) => {
       if (source === null || origin !== window.location.origin) return;
-      const frame = columns.current?.querySelector('iframe');
+      const frame = findFrame(columns.current);
       if (source === window && data?.source === 'editor-overlay') {
         latest.current.step(data.type);
         return;
@@ -302,14 +332,17 @@ export function EditorOverlay({
       (source as Window).addEventListener('keydown', onFrameKey, true);
       (source as Window).addEventListener('pointerdown', onFrameTouch, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
-      if (data?.type !== 'opened' || !keepsFocus.current) return;
+      if (data?.type !== 'opened') return;
       // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
       if (frame.contentDocument === leaving.current) return;
+      opened.current = frame.contentDocument;
+      if (!keepsFocus.current) return;
       keepsFocus.current = false;
       if (document.activeElement === overlay.current) frame.focus();
     };
     window.addEventListener('keydown', onWindowKey, true);
     window.addEventListener('pointerdown', onTouch, true);
+    window.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('focusin', onTouch, true);
     // 戻す前のページで打った文字・離した物の知らせが後から届いても、戻した内容を上書きさせない。
     // 中央の部品（LpCanvas など）の受け口より先に届くよう、capture で聞く
@@ -329,6 +362,7 @@ export function EditorOverlay({
     return () => {
       window.removeEventListener('keydown', onWindowKey, true);
       window.removeEventListener('pointerdown', onTouch, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('focusin', onTouch, true);
       window.removeEventListener('message', onEarlyMessage, true);
       window.removeEventListener('message', onMessage);

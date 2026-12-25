@@ -228,6 +228,13 @@ export function startImageTracking(THREE, config) {
 
   // ---------- 音・動画 ----------
   let soundOn = true;
+  // three.js の読み込み（TextureLoader）を通らない画像・動画も、読み終わるまで編集画面への知らせ（drawn）を待たせる
+  function countLoading(name, done) {
+    THREE.DefaultLoadingManager.itemStart(name);
+    done.finally(() => THREE.DefaultLoadingManager.itemEnd(name));
+  }
+  // 流せない動画は、コマの知らせが来ない。待たせ続けないよう、断られたときに待つのをやめる
+  const withoutFrame = new WeakMap();
   function makeVideo(file, loop) {
     const video = document.createElement('video');
     video.src = file;
@@ -236,6 +243,20 @@ export function startImageTracking(THREE, config) {
     video.setAttribute('playsinline', '');
     video.preload = 'auto';
     video.muted = preview;
+    if (partsEditor) {
+      const firstFrame = new Promise((resolve) => {
+        // THREE.VideoTexture は、使えるブラウザではこの知らせで絵を貼る。loadeddata では、まだ貼られていないことがある
+        if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(resolve);
+        else video.addEventListener('loadeddata', resolve, { once: true });
+        video.addEventListener('error', resolve, { once: true });
+        withoutFrame.set(video, () => {
+          // 大きさが分かって板が置かれるまでは待つ
+          if (video.readyState >= HTMLMediaElement.HAVE_METADATA) resolve();
+          else video.addEventListener('loadedmetadata', resolve, { once: true });
+        });
+      });
+      countLoading(file, firstFrame);
+    }
     media.push(video);
     playback.watch(video);
     return video;
@@ -256,6 +277,7 @@ export function startImageTracking(THREE, config) {
       // 動画を流せない（自動再生を断られた・形式に対応していない）と ended が来ない。動画の後に出すリンクなどが
       // 出ないままにならないよう、すぐに出す。AbortError は見失って止めただけなので出さない
       const cannotPlay = err?.name === 'NotAllowedError' || err?.name === 'NotSupportedError';
+      if (cannotPlay) withoutFrame.get(el)?.();
       if (!cannotPlay || el !== videoPart?.media) return;
       // 後に出す声と、押して流し直した動画の音が重ならないようにする
       if (parts.some((part) => part.waiting && part.media)) playback.drop(el);
@@ -1478,11 +1500,17 @@ void main() {
         else if (spec.type === 'shape') buildShape(spec, part, place);
         else if (spec.type === 'text') buildText(spec, part, place);
         else if (spec.type === 'card')
-          buildCard(spec, part, place).catch((err) => console.warn(err));
+          countLoading(
+            'card',
+            buildCard(spec, part, place).catch((err) => console.warn(err)),
+          );
         else if (spec.type === 'character') buildCharacter(spec, part, place);
         else if (spec.type === 'link') buildLink(spec, part, place);
         else if (spec.type === 'slides')
-          buildSlides(spec, part, place).catch((err) => console.warn(err));
+          countLoading(
+            'slides',
+            buildSlides(spec, part, place).catch((err) => console.warn(err)),
+          );
         else if (spec.type === 'narration') buildNarration(spec, part);
       });
       if (spec.info) infos.add(added, spec.type === 'shape');
@@ -1530,6 +1558,14 @@ void main() {
     document.body.classList.add('desk');
     leaveLp();
     resize();
+    // 編集画面には、画像と動画の 1 コマ目を読み終えて描いてから知らせる（途中で見せると、部品が欠けて見える）
+    let loading = false;
+    THREE.DefaultLoadingManager.onStart = () => {
+      loading = true;
+    };
+    THREE.DefaultLoadingManager.onLoad = () => {
+      loading = false;
+    };
     try {
       await loadTarget();
     } catch (err) {
@@ -1637,6 +1673,7 @@ void main() {
       last = now;
       partsHost?.update();
       draw();
+      if (!loading) partsHost?.drawn();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
