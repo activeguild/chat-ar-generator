@@ -494,6 +494,7 @@ describe('renderAr360Page の体験中の UI', () => {
     const doc = render();
     expect(ids(doc.querySelector('.hud-top'))).toEqual(['tape', 'count']);
     expect(ids(doc.querySelector('.hud-bottom'))).toEqual([
+      'lookHint',
       'note',
       'mCam',
       'mPano',
@@ -510,13 +511,16 @@ describe('renderAr360Page の体験中の UI', () => {
       }),
     );
     expect(ids(moved.querySelector('.hud-top'))).toEqual(['mCam', 'mPano', 'snd', 'reset']);
-    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['note', 'tape', 'count']);
+    expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['lookHint', 'note', 'tape', 'count']);
   });
 
   it('出さない部品は置かない（案内だけは残す）', () => {
     const doc = render({ features: NO_FEATURES, ui: NO_UI });
     expect(ids(doc.querySelector('.hud-top'))).toEqual([]);
-    expect(ids(doc.querySelector('.hud-bottom'))).toEqual(['note']);
+    expect(ids(doc.querySelector('.hud-bottom'))).toEqual(['lookHint', 'note']);
+    // 出すまでは空（docs/specs/ar360-look-hint.md）
+    expect(doc.getElementById('lookHint')?.childNodes).toHaveLength(0);
+    expect(doc.getElementById('lookHint')?.getAttribute('role')).toBe('status');
     expect(doc.getElementById('note')?.getAttribute('role')).toBe('status');
     expect(doc.getElementById('done')).toBeNull();
   });
@@ -555,6 +559,7 @@ describe('renderAr360Page の撮影ボタン（R26）', () => {
   it('撮影ボタンは上・下の段の最後に置き、写真のプレビューと白く光る幕も置く', () => {
     const bottom = render(ui({ photo: 'bottom' }));
     expect(ids(bottom.querySelector('.hud-bottom'))).toEqual([
+      'lookHint',
       'note',
       'mCam',
       'mPano',
