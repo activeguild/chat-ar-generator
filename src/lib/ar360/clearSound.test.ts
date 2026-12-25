@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SOUND_RATE } from '../../../runtime/ambient-sound.js';
 import { createClearSound, renderClearSound } from '../../../runtime/clear-sound.js';
 import { editConfig } from '../../../test/editConfig';
+import { SYSTEM_PROMPT } from '../chat/prompt';
 import {
   type Ar360Config,
   CLEAR_SOUNDS,
@@ -87,6 +88,22 @@ describe('クリアの音の設定（find-game-clear-sound.md の R1・R4・R9�
   it('「設定に無い」と「なし」は、変えていない扱いにする（R8）', () => {
     expect(sameConfig(make(), make({ clearSound: 'none' }))).toBe(true);
     expect(sameConfig(make(), make({ clearSound: 'taiko' }))).toBe(false);
+  });
+});
+
+describe('クリアの音の、Claude への説明（R9）', () => {
+  it('合う体験と、選べないことを伝える', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.includes('クリアの音（features.clearSound）'),
+    );
+    for (const text of [
+      'fanfare。宝探し',
+      'chime。お祝い',
+      'taiko。祭り',
+      '1 つ見つけるごとに変えること・音の大きさ・音声ファイル',
+    ]) {
+      expect(line).toContain(text);
+    }
   });
 });
 
@@ -177,7 +194,8 @@ describe('クリアの音を鳴らす（R2・R3）', () => {
     sound.stop();
     sound.stop();
     expect(volumes[0]?.gain.setTargetAtTime).toHaveBeenCalledExactlyOnceWith(0, 4, 0.03);
-    expect(sources[0]?.stop).toHaveBeenCalledTimes(1);
+    // 小さくなり切ってから止める。すぐに止めると、機械のクリック音がする
+    expect(sources[0]?.stop).toHaveBeenCalledExactlyOnceWith(4.18);
     sound.play({});
     expect(sources).toHaveLength(2);
     // 鳴っている間にまた鳴らすと、前の音は止める

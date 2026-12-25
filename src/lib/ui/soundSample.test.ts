@@ -208,4 +208,15 @@ describe('クリアの音の試し聞き（find-game-clear-sound.md の R8）', 
     vi.advanceTimersByTime(1);
     expect(onStop).toHaveBeenCalledTimes(1);
   });
+
+  it('鳴らせなければ false を返し、作った物を閉じる', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('no source');
+    clear.play.mockImplementationOnce(() => {
+      throw failure;
+    });
+    expect(playClearSoundSample('fanfare', vi.fn())).toBe(false);
+    expect(error).toHaveBeenCalledWith(failure);
+    expect(context(0).close).toHaveBeenCalledTimes(1);
+  });
 });

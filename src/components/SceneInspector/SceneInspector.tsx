@@ -1284,17 +1284,26 @@ function ClearSoundFields({
 }) {
   const { findGame, clearSound = 'none' } = config.features;
   if (!findGame && clearSound === 'none') return null;
+  if (!findGame) {
+    return (
+      <>
+        <SelectField
+          label="クリアの音"
+          value={clearSound}
+          options={CLEAR_SOUND_OPTIONS}
+          onChange={(sound) => onChange(sound)}
+        />
+        <p className={styles.note}>見つけるゲームが OFF の間は、クリアの音は鳴りません</p>
+      </>
+    );
+  }
   return (
     <SoundFields
       label="クリアの音"
       options={CLEAR_SOUND_OPTIONS}
       samples={CLEAR_SOUND_SAMPLES}
       value={clearSound}
-      note={
-        findGame
-          ? '3D ビューでは鳴りません。書き出したページで全部見つけると鳴ります'
-          : '見つけるゲームが OFF の間は、クリアの音は鳴りません'
-      }
+      note="3D ビューでは鳴りません。書き出したページで全部見つけると鳴ります"
       onChange={onChange}
     />
   );

@@ -666,6 +666,9 @@ describe('SceneInspector', () => {
       expect(field).toHaveValue('none');
       const scene = screen.getByLabelText('全部見つけたときの景色');
       expect(scene.compareDocumentPosition(field)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(field.compareDocumentPosition(screen.getByLabelText('クリアのメッセージを出す'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
       expect(screen.getByText(silent)).toHaveClass('note', 'reserved');
       await userEvent.selectOptions(field, 'お祝いの鐘');
       expect(latest.features).toEqual({ ...gameOf(true).features, clearSound: 'chime' });
@@ -704,6 +707,8 @@ describe('SceneInspector', () => {
       unmount();
       render(<Harness start={section('features')} initial={gameOf(false, 'fanfare')} />);
       expect(screen.getByText(off)).not.toHaveClass('reserved');
+      // 格子の「なし」を続けて押すと、欄が消えた所の別の設定に当たる
+      expect(screen.queryByRole('list', { name: 'クリアの音の見本' })).toBeNull();
       expect(screen.queryByText(silent)).toBeNull();
       await userEvent.selectOptions(screen.getByLabelText('クリアの音'), 'なし');
       expect(screen.queryByLabelText('クリアの音')).toBeNull();
