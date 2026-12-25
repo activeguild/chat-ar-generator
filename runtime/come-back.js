@@ -60,7 +60,7 @@ export async function openCameraStream(video, ready) {
 
 /**
  * 戻ったとき・画面を押したときに、背景のカメラをどうするか。play は止まった映像を流す、open は開き直す。
- * lost は、映していたカメラを切られたまま、開き直せていないか。押すたびに許可を求めないよう、開き直すのは戻ったときだけ
+ * lost は、許可を断られたのではない理由で開けないままか。押すたびに許可を求めないよう、開き直すのは戻ったときだけ
  */
 export function cameraOnReturn({ wants, stream, lost, pressed }) {
   if (!wants) return 'none';

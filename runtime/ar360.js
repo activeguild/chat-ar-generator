@@ -2558,7 +2558,7 @@ export function startAr360(THREE, config) {
     'カメラを使えませんでした。ブラウザの設定でカメラを許可し、ほかのアプリがカメラを使っていないか確かめてから、もう一度押してください。';
   let wantsCam = false;
   let opening = false;
-  let lostCam = false; // 映していたカメラを、端末に切られた。開き直せなかったら、次に戻ったときに試し直す
+  let lostCam = false; // ほかのアプリが使っているなどで開けなかった。次に戻ったときに試し直す
   let cameBack = false; // 開くのを待つ間に、また別のアプリへ移って戻った
   const cameraStream = () => $('cam')?.srcObject ?? null;
   /** 背景の切り替えの「カメラ」。初めて押したときに許可を求め、端末に切られていたら開き直す */
@@ -2567,7 +2567,6 @@ export function startAr360(THREE, config) {
     if (opening) return;
     if (!isLive(cameraStream())) {
       const button = $('mCam');
-      const had = lostCam || camOk;
       opening = true;
       camOk = false;
       // 開き直す間も、真っ黒な背景を見せない・撮らせない
@@ -2581,7 +2580,7 @@ export function startAr360(THREE, config) {
       button.disabled = false;
       opening = false;
       // 許可を断られたら、「カメラ」を押すまで求め直さない
-      lostCam = had && result === 'failed';
+      lostCam = result === 'failed';
       // 許可の答えを待つ間に「360度画像」を押していたら、後から勝手に替えない
       cameraGuide = camOk || !wantsCam ? '' : CAMERA_REFUSED;
       showGuide();
