@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import type { ImageColors } from '../images/imageColors';
+import type { Lp } from './config';
+import { logoThemes } from './logoThemes';
+import { applyLpTheme, type LpTheme, themeColors, usesLpTheme } from './lpThemes';
+import { contrast, lpGrounds } from './readability';
+
+const lp: Lp = { ...editConfig.lp, font: 'mincho', buttonRadius: 'square' };
+const clear = (...main: [string, number][]): ImageColors => ({
+  main: main.map(([color, share]) => ({ color, share })),
+});
+const painted = (edge: string, ...main: [string, number][]) => ({ ...clear(...main), edge });
+const names = (themes: LpTheme[] | null) => themes?.map((t) => t.name);
+const named = (themes: LpTheme[] | null, name: string) =>
+  themes?.find((t) => t.name === name) as LpTheme;
+
+describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
+  it('透けた地の赤いロゴ: 白地・淡い色・濃い色を、赤いボタンで作る', () => {
+    const themes = logoThemes(clear(['#D7263D', 100]), lp);
+    expect(names(themes)).toEqual(['白地', '淡い色', '濃い色']);
+    expect(themes?.map((t) => t.look.buttonColor)).toEqual(['#D7263D', '#D7263D', '#D7263D']);
+    expect(themes?.map((t) => t.look.buttonTextColor)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+    expect(themeColors(named(themes, '白地'))).toEqual(['#FFFFFF']);
+    expect(named(themes, '濃い色').look.textColor).toBe('#FFFFFF');
+  });
+
+  it('書体とボタンの角は、いまの LP のまま', () => {
+    for (const { look } of logoThemes(clear(['#D7263D', 100]), lp) as LpTheme[]) {
+      expect([look.font, look.buttonRadius]).toEqual(['mincho', 'square']);
+    }
+  });
+
+  it('当てると、いまの配色として見分けられる', () => {
+    const config = { ...editConfig, lp };
+    const pale = named(logoThemes(clear(['#D7263D', 100]), lp), '淡い色');
+    const next = applyLpTheme(config, pale);
+    const again = logoThemes(clear(['#D7263D', 100]), next.lp) as LpTheme[];
+    expect(again.filter((t) => usesLpTheme(next.lp, t)).map((t) => t.name)).toEqual(['淡い色']);
+  });
+
+  it.each([
+    ['黒と灰色', clear(['#000000', 60], ['#808080', 40])],
+    ['差が 39 の色', clear(['#646464', 50], ['#648B70', 50])],
+  ])('%s だけのロゴは null', (_, colors) => {
+    expect(logoThemes(colors, lp)).toBeNull();
+  });
+
+  it('差が 40 の色は、ロゴの色とみる', () => {
+    expect(logoThemes(clear(['#143C14', 100]), lp)?.[0]?.look.buttonColor).toBe('#143C14');
+  });
+
+  it('広い黒があっても、ロゴの色は色の付いたほう', () => {
+    const themes = logoThemes(clear(['#000000', 60], ['#D7263D', 40]), lp);
+    expect(themes?.[0]?.look.buttonColor).toBe('#D7263D');
+  });
+
+  // 色と広さが同じでも、白いカードと白い文字では合う背景が逆。決めずに全部出す（決定 7）
+  it.each([
+    ['白いカードか白い文字', clear(['#FFFFFF', 80], ['#D7263D', 20])],
+    ['淡い地か淡い文字', clear(['#FFF0C8', 80], ['#D7263D', 20])],
+    ['紺と淡い黄', clear(['#14213D', 60], ['#FFF0A0', 40])],
+    ['黒い文字と赤', clear(['#000000', 60], ['#D7263D', 40])],
+    ['黄だけ', clear(['#FFD84D', 100])],
+  ])('まわりが 1 色で塗られていなければ、3 つとも出す（%s）', (_, colors) => {
+    expect(names(logoThemes(colors, lp))).toEqual(['白地', '淡い色', '濃い色']);
+  });
+
+  it('ロゴの色が背景に溶けるボタンは、ロゴのほかの色にする', () => {
+    const themes = logoThemes(clear(['#E8A200', 60], ['#808080', 10], ['#14213D', 30]), lp);
+    expect(named(themes, '白地').look).toMatchObject({
+      buttonColor: '#14213D',
+      buttonTextColor: '#FFFFFF',
+    });
+  });
+
+  it('ほかの色も無ければ、ボタンは文字と同じ色にする', () => {
+    const { look } = named(logoThemes(clear(['#E8A200', 100]), lp), '白地');
+    expect(look.buttonColor).toBe(look.textColor);
+    expect(look.buttonTextColor).toBe('#FFFFFF');
+  });
+
+  it('黄は白地・淡い色のボタンにはできず、濃い色のボタンになる', () => {
+    const themes = logoThemes(clear(['#FFD84D', 60], ['#14213D', 40]), lp);
+    expect(themes?.map((t) => t.look.buttonColor)).toEqual(['#14213D', '#14213D', '#FFD84D']);
+    expect(named(themes, '濃い色').look.buttonTextColor).toBe('#222222');
+  });
+
+  it.each(['#FFFFFF', '#FDFEFC', '#FFF8E0', '#D8D8D8'])(
+    'まわりが %s のロゴは、その色の白地だけ',
+    (edge) => {
+      const themes = logoThemes(painted(edge, [edge, 70], ['#D7263D', 30]), lp);
+      expect(names(themes)).toEqual(['白地']);
+      expect(themeColors(themes?.[0] as LpTheme)).toEqual([edge]);
+    },
+  );
+
+  it.each(['#FFF200', '#FFFF99', '#D7FFFF'])(
+    'まわりが %s のロゴは、明るくても白とはみない',
+    (edge) => {
+      const themes = logoThemes(painted(edge, [edge, 70], ['#D7263D', 30]), lp);
+      expect(names(themes)).toEqual(['白地', '淡い色', 'ロゴの地']);
+      expect(themeColors(themes?.[0] as LpTheme)).toEqual(['#FFFFFF']);
+      expect(themeColors(themes?.[2] as LpTheme)).toEqual([edge]);
+    },
+  );
+
+  it.each(['#D7263D', '#2E8B57', '#7C3AED', '#E8A200'])(
+    '%s のロゴ: 背景に模様があっても、文字を暗くして同じ配色を出す',
+    (color) => {
+      const dots = { ...lp, pattern: 'dots' as const };
+      expect(names(logoThemes(clear([color, 100]), dots))).toEqual(['白地', '淡い色', '濃い色']);
+      const white = painted('#FFFFFF', ['#FFFFFF', 70], [color, 30]);
+      expect(names(logoThemes(white, dots))).toEqual(['白地']);
+    },
+  );
+
+  it('まわりが紺のロゴは、濃い色の代わりにロゴの地を出す', () => {
+    const themes = logoThemes(painted('#14213D', ['#14213D', 80], ['#FFD84D', 20]), lp);
+    expect(names(themes)).toEqual(['白地', '淡い色', 'ロゴの地']);
+    expect(named(themes, 'ロゴの地').look).toMatchObject({
+      background: { type: 'solid', color: '#14213D' },
+      textColor: '#FFFFFF',
+      buttonColor: '#FFD84D',
+      buttonTextColor: '#222222',
+    });
+  });
+
+  it('まわりが明るい黄のロゴの地では、文字はロゴの色を暗くした色', () => {
+    const { look } = named(
+      logoThemes(painted('#FFD84D', ['#FFD84D', 80], ['#14213D', 20]), lp),
+      'ロゴの地',
+    );
+    expect(look.textColor).not.toBe('#FFFFFF');
+    expect(look.buttonColor).toBe('#14213D');
+  });
+
+  it('文字を読めないまわりの色では、ロゴの地を出さない', () => {
+    const themes = logoThemes(painted('#D7263D', ['#D7263D', 80], ['#FFFFFF', 20]), lp);
+    expect(names(themes)).toEqual(['白地', '淡い色']);
+  });
+
+  const shades = [
+    ...['#D7263D', '#F46036', '#FFD84D', '#2E8B57', '#1BB0CE', '#1D4ED8', '#7C3AED', '#EC4899'],
+    ...['#7B4A12', '#14213D', '#F8C8DC', '#B2E5B5', '#808000', '#00FF00', '#0000FF', '#FF00FF'],
+  ];
+  it.each(
+    shades.flatMap((color) => (['none', 'dots'] as const).map((pattern) => [color, pattern])),
+  )('%s のロゴ・模様 %s: 出した配色は、文字もボタンも読める', (color, pattern) => {
+    const styled = { ...lp, pattern: pattern as Lp['pattern'] };
+    const edges = [undefined, color, '#FFFFFF'];
+    const all = edges.flatMap(
+      (edge) =>
+        logoThemes(
+          { ...clear([color as string, 100]), ...(edge && { edge }) },
+          styled,
+        ) as LpTheme[],
+    );
+    expect(all.length).toBeGreaterThan(0);
+    for (const { look } of all) {
+      const grounds = themeColors({ id: '', name: '', look });
+      expect(contrast(look.textColor, lpGrounds({ ...styled, ...look }), 0.7)).toBeGreaterThan(4.5);
+      expect(contrast(look.buttonTextColor, [look.buttonColor])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(look.buttonColor, grounds)).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

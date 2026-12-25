@@ -273,6 +273,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `LpCanvas` | LP の編集画面の中央。上に「スマホ」「PC」の切り替え（SwitchGroup）と、縮めているときの文（`$font-size-sm`・`$color-gray-600`）、下に選んだ画面の大きさの LP（枠線 `$color-gray-200`・角丸 `$radius-card`）を中央に出す（`docs/specs/editor-lp-widths.md`） |
 | `LpInspector` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（soft）を添える（`docs/specs/editor-lp-readable.md`） |
 | `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
+| `LogoThemePicker` | LP の編集画面のいちばん上の「ロゴの色に合わせる」（LP にロゴがあるときだけ）。ロゴの色から作った配色を、`LpThemePicker` と同じボタンの格子で 1〜3 個出す。読み取り中・作れないときの文と案内は `$font-size-sm`・`$color-gray-600`。後から出る物で下の欄が動かないよう、ボタンが並びきる高さ（3 個分。2 列の幅なら 2 段）をいつも空けておく（`docs/specs/editor-logo-colors.md`） |
 | `SceneHierarchy` | 3D の編集画面（360 度）の左の一覧。見出しの右に「足す」の印、オブジェクトとシーンの項目を EditorRow で並べる |
 | `SceneView` | 3D の編集画面（360 度）の中央。上に視点と操作の切り替え（SwitchGroup）、下にビュー（`$radius-composer`） |
 | `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音は、選択欄の下の閉じた「環境音を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出し、「なし」の間も場所を空けておく（`docs/specs/editor-sound-samples.md`） |

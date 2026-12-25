@@ -43,6 +43,7 @@ function Harness({
         onUpload={onUpload}
       />
       <LpInspector
+        projectId="p1"
         config={config}
         uploads={uploads}
         errors={errors}
@@ -656,6 +657,42 @@ describe('LpInspector', () => {
     expect(screen.getByRole('combobox', { name: '背景の模様' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['360 度', editConfig],
+    ['画像トラッキング', itConfig],
+  ])(
+    'ロゴの色に合わせる（%s）: ロゴがあり、部品を選んでいないときだけ、いちばん上に出す（editor-logo-colors.md の R1）',
+    async (_, base) => {
+      const fetchMock = vi.fn(async () => new Response('', { status: 404 }));
+      vi.stubGlobal('fetch', fetchMock);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const group = () => screen.queryByRole('group', { name: 'ロゴの色に合わせる' });
+      const logo = (file: string) => ({ type: 'logo' as const, file, alt: '' });
+      const button = { type: 'button' as const, text: '始める' };
+      const blocks = [button, logo('image-2.png'), logo('image-3.png')];
+      render(<Harness initial={{ ...base, lp: { ...base.lp, blocks } }} />);
+      const press = (name: string | RegExp) =>
+        userEvent.click(screen.getByRole('button', { name }));
+      expect(group()?.nextElementSibling).toBe(
+        screen.getByRole('group', { name: '見た目のセット' }),
+      );
+      expect(await screen.findByText('ロゴの色を読み取れませんでした')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/ar/p1/image-2.png', expect.anything());
+      await press(/^開始ボタン/);
+      expect(group()).toBeNull();
+      await press('ページ全体');
+      expect(group()).not.toBeNull();
+      for (const name of ['image-2.png', 'image-3.png']) {
+        await press(`ロゴ: ${name}`);
+        await press('2 番目を削除');
+      }
+      await press('ページ全体');
+      expect(group()).toBeNull();
+      expect(screen.getByRole('group', { name: '見た目のセット' })).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    },
+  );
+
   it('見た目のセット: 部品を選んでいないときだけ、全体の見た目の上に出し、押すと下の欄も変わる', async () => {
     render(<Harness />);
     const themes = screen.getByRole('group', { name: '見た目のセット' });
@@ -767,17 +804,17 @@ describe('LpInspector', () => {
       onUpload: vi.fn(),
       onCutOut: vi.fn(),
     };
-    const { rerender } = render(<LpInspector config={editConfig} {...props} />);
+    const { rerender } = render(<LpInspector projectId="p1" config={editConfig} {...props} />);
     const kind = screen.getByLabelText('背景');
     await userEvent.selectOptions(kind, 'image');
     expect(kind).toHaveValue('image');
     const background = { type: 'gradient', from: '#000000', to: '#FFFFFF' } as const;
     const next = { ...editConfig, lp: { ...editConfig.lp, background } };
-    rerender(<LpInspector config={next} {...props} />);
+    rerender(<LpInspector projectId="p1" config={next} {...props} />);
     expect(kind).toHaveValue('gradient');
     expect(screen.queryByLabelText('背景の画像')).toBeNull();
     // 元の背景に変わっても、待っていた画像の欄は出し直さない
-    rerender(<LpInspector config={editConfig} {...props} />);
+    rerender(<LpInspector projectId="p1" config={editConfig} {...props} />);
     expect(kind).toHaveValue('solid');
   });
 

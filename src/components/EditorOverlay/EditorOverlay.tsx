@@ -511,6 +511,7 @@ export function EditorOverlay({
                   />
                 ) : scene360 === null ? (
                   <LpInspector
+                    projectId={projectId}
                     config={draft}
                     uploads={uploads}
                     errors={errors}
