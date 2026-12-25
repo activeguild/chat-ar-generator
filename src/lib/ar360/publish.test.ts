@@ -23,6 +23,30 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   };
 });
 
+// 写すファイルは、入口の ar360.js の import からたどって決まる
+const RUNTIME = [
+  'ambient.js',
+  'context-lost.js',
+  'shapes.js',
+  'spark-points.js',
+  'wake-lock.js',
+  'lp-countdown.js',
+  'lp-share.js',
+  'lp-start-button.js',
+  'open-on-phone.js',
+  'tap-burst.js',
+  'photo-timer.js',
+  'photo-frame.js',
+  'photo-paper.js',
+  'part-info.js',
+  'pick-up.js',
+  'ambient-sound.js',
+  'frame-pace.js',
+  'look-hint.js',
+]
+  .map((name) => `import './${name}';`)
+  .join('\n');
+
 let root: string;
 let sources: { runtimeDir: string; threeDir: string; scenesDir: string };
 
@@ -40,7 +64,7 @@ beforeEach(async () => {
   await writeFile(join(sources.scenesDir, 'beach-day-preview.jpg'), 'rough beach');
   await mkdir(sources.runtimeDir);
   await mkdir(sources.threeDir);
-  await writeFile(join(sources.runtimeDir, 'ar360.js'), 'runtime');
+  await writeFile(join(sources.runtimeDir, 'ar360.js'), RUNTIME);
   await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
   await writeFile(join(sources.runtimeDir, 'context-lost.js'), 'context-lost');
@@ -158,7 +182,7 @@ describe('publishAr360', () => {
       'three.module.js',
       'wake-lock.js',
     ]);
-    expect(await readFile(join(outputDir, 'ar360.js'), 'utf8')).toBe('runtime');
+    expect(await readFile(join(outputDir, 'ar360.js'), 'utf8')).toBe(RUNTIME);
     // ar360.js が同じフォルダから読む、平たい形（ハート・星）を作る処理（決定 146）
     expect(await readFile(join(outputDir, 'shapes.js'), 'utf8')).toBe('shapes');
     // ar360.js が同じフォルダから読む、画面を点けたままにする処理

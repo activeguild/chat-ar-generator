@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { addFileVersions } from '../ar/fileVersions';
 import { copyThree } from '../ar/oldSafari';
 import { writeQrScript } from '../ar/qrScript';
+import { copyRuntime } from '../ar/runtimeFiles';
 import type { UploadedImage } from '../projects/types';
 import { type Ar360Config, clearSceneOf } from './config';
 import { imageFiles } from './images';
@@ -12,7 +13,7 @@ import { panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
 export type PublishInput = {
   config: Ar360Config;
   outputDir: string;
-  /** ar360.js / ar360.css / ambient.js / context-lost.js / shapes.js / spark-points.js / wake-lock.js / lp-countdown.js / lp-share.js / lp-start-button.js / open-on-phone.js / tap-burst.js / part-info.js / photo-frame.js / photo-paper.js / photo-timer.js / pick-up.js / ambient-sound.js / frame-pace.js / look-hint.js のあるフォルダ */
+  /** ar360.js（と、それが import する JavaScript）・ar360.css のあるフォルダ */
   runtimeDir: string;
   /** three.module.js / three.core.js のあるフォルダ（three.module.js が three.core.js を読む） */
   threeDir: string;
@@ -74,28 +75,8 @@ export async function publishAr360(input: PublishInput): Promise<void> {
   const { config, outputDir, runtimeDir, threeDir, scenesDir, assetPath, uploads } = input;
   await replaceFolder(outputDir, async (staging) => {
     await writeFile(join(staging, 'index.html'), renderAr360Page(config, undefined, uploads));
-    await copyFiles(runtimeDir, staging, [
-      'ar360.js',
-      'ar360.css',
-      'ambient.js',
-      'context-lost.js',
-      'shapes.js',
-      'spark-points.js',
-      'wake-lock.js',
-      'lp-countdown.js',
-      'lp-share.js',
-      'lp-start-button.js',
-      'open-on-phone.js',
-      'tap-burst.js',
-      'photo-frame.js',
-      'photo-paper.js',
-      'photo-timer.js',
-      'part-info.js',
-      'pick-up.js',
-      'ambient-sound.js',
-      'frame-pace.js',
-      'look-hint.js',
-    ]);
+    await copyFiles(runtimeDir, staging, ['ar360.css']);
+    await copyRuntime(runtimeDir, staging, 'ar360.js');
     await copyThree(threeDir, staging);
     await writeQrScript(staging);
     const { background } = config;

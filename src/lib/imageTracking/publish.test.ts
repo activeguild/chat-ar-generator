@@ -21,10 +21,7 @@ beforeEach(async () => {
   };
   assets = join(root, 'assets');
   for (const dir of [...Object.values(dirs), assets]) await mkdir(dir);
-  for (const name of [
-    'image-tracking.js',
-    'image-tracking.css',
-    'ar360.css',
+  const scripts = [
     'aim-guide.js',
     'ambient.js',
     'context-lost.js',
@@ -39,9 +36,15 @@ beforeEach(async () => {
     'part-appear.js',
     'part-info.js',
     'pick-up.js',
-  ]) {
+  ];
+  for (const name of ['image-tracking.css', 'ar360.css', ...scripts]) {
     await writeFile(join(dirs.runtimeDir, name), name);
   }
+  // 写すファイルは、入口の image-tracking.js の import からたどって決まる
+  await writeFile(
+    join(dirs.runtimeDir, 'image-tracking.js'),
+    scripts.map((name) => `import './${name}';`).join('\n'),
+  );
   await writeFile(join(dirs.threeDir, 'three.module.js'), "export * from './three.core.js';");
   await writeFile(
     join(dirs.threeDir, 'three.core.js'),
@@ -157,6 +160,25 @@ describe('publishImageTracking', () => {
     // ランタイムが読む設定に、ページの順（同じ画像の 2 回目も）がそのまま入る
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain(
       '"files":["image-2.png","image-3.png","image-2.png"]',
+    );
+  });
+
+  // 開発サーバーを動かしたまま新しいコードを取り込むと、サーバーのコードは前のまま、ランタイムだけが新しくなる
+  it('このコードが知らないファイルをランタイムが読むようになっていても、一緒に書き出す', async () => {
+    const entry = join(dirs.runtimeDir, 'image-tracking.js');
+    await writeFile(entry, `${await readFile(entry, 'utf8')}\nimport { x } from './brand-new.js';`);
+    await writeFile(join(dirs.runtimeDir, 'brand-new.js'), 'export const x = 1;');
+    const outputDir = join(root, 'output', 'p1');
+    await publishImageTracking({
+      config: itConfig,
+      target,
+      outputDir,
+      ...dirs,
+      assetPath: (f) => join(assets, f),
+    });
+    expect(await readFile(join(outputDir, 'brand-new.js'), 'utf8')).toBe('export const x = 1;');
+    expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toMatch(
+      /"\.\/brand-new\.js":"\.\/brand-new\.js\?v=\w{10}"/,
     );
   });
 

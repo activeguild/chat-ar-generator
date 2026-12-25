@@ -9,7 +9,7 @@ import { GET } from '../../app/editor/[file]/route';
 import { publishAr360 } from '../ar360/publish';
 import { publishImageTracking } from '../imageTracking/publish';
 
-// 写すファイルの一覧は書き出しと編集画面に手で書いてある。ランタイムに import を足して一覧に書き忘れると、
+// 書き出しは import をたどって写し、編集画面は手で書いた一覧から返す。たどり方の漏れや一覧への書き忘れがあると、
 // ページが起動しないままほかのテストは通るので、実物のランタイムの import と比べる
 const runtimeDir = join(process.cwd(), 'runtime');
 const threeDir = join(process.cwd(), 'node_modules', 'three', 'build');
