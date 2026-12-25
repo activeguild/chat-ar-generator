@@ -118,8 +118,6 @@ export function startFoundList({ isFound, canOpen, onOpen, heading, isStray }) {
     /** (x, y) が見つけた数の上（margin px 広げて見る）なら一覧を開いて true を返す */
     openAt(x, y, margin) {
       const { left, right, top, bottom } = button.getBoundingClientRect();
-      // 説明のカードの間は表示から外れ、位置が画面の左上（0, 0）になる
-      if (right === left) return false;
       const inside =
         x >= left - margin && x <= right + margin && y >= top - margin && y <= bottom + margin;
       if (!inside || getComputedStyle(button).visibility !== 'visible') return false;

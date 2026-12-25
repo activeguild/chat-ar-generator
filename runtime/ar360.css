@@ -114,12 +114,19 @@ canvas#gl {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 100%;
-  padding: 0;
+  max-width: calc(100% + 40px);
+  /* 面の端まで押せるよう、面（.status）の余白まで広げる（高さは 44px）。段の高さは変えない */
+  margin: -10px -20px;
+  padding: 10px 20px;
   background: transparent;
   color: inherit;
   font-family: var(--gothic);
   line-height: 1.5;
+}
+#count:focus-visible {
+  /* 押せる範囲で囲むと目盛りに重なるので、文のまわりだけを囲む。暗い面の上なので白い線だけでよい */
+  outline-offset: -8px;
+  box-shadow: none;
 }
 #count span {
   min-width: 0;

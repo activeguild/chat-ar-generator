@@ -95,12 +95,6 @@ describe('見つけた物の一覧を開く（find-game-list.md）', () => {
     expect(list.isOpen()).toBe(false);
   });
 
-  it('見つけた数の場所ごと無い間（説明のカードが出ている間）は、画面の左上の角を押しても開かない', () => {
-    get('count').getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
-    expect(list.openAt(4, 4, 8)).toBe(false);
-    expect(list.isOpen()).toBe(false);
-  });
-
   it('写真を撮っている間は開かない（押した指は受け止める）', () => {
     ready = false;
     expect(list.openAt(150, 60, 0)).toBe(true);
