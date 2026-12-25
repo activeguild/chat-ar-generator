@@ -4,9 +4,9 @@ import { tapSoundPitch } from '../../../runtime/tap-sound.js';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { TAP_SOUNDS, type TapSound } from '../ar360/config';
 import { nextRequests } from '../chat/nextRequests';
-import { keepPartTapSound } from '../chat/partTapSound';
+import { keepPartSounds } from '../chat/partSounds';
 import { type ImageTrackingConfig, parseImageTrackingConfig } from './config';
-import { removePart, setPartTapSound } from './editing';
+import { removePart, setPartSound } from './editing';
 import { renderImageTrackingPage } from './page';
 
 const at = { x: 0, y: 0, z: 0, size: 1, tilt: 0, appear: 'fade' } as const;
@@ -24,7 +24,7 @@ function make(
   };
 }
 const NO_SOUND =
-  'ui.sound: 音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）があるときだけ出せます';
+  'ui.sound: 音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）か、環境音（features.ambientSound）があるときだけ出せます';
 
 describe('押したときの音の設定（image-tracking-tap-sound.md の R1・R6・R9）', () => {
   it('360 度と同じ種類だけを受け付ける', () => {
@@ -53,7 +53,7 @@ describe('押したときの音の設定（image-tracking-tap-sound.md の R1・
   });
 
   it('省いた書き出しでは前の値を残し、消し方を伝える', () => {
-    expect(keepPartTapSound(make('bell').features, make().features)).toEqual({
+    expect(keepPartSounds(make('bell').features, make().features)).toEqual({
       features: make('bell').features,
       notice:
         'features.tapSound（bell）は書かれていなかったので、前の値を残しました。押したときの音を消すときは features.tapSound に "none" を書いてください。',
@@ -63,11 +63,11 @@ describe('押したときの音の設定（image-tracking-tap-sound.md の R1・
   it('書いた値はそのまま使い、前が無い・なしなら伝えない', () => {
     for (const next of ['none', 'koto'] as const) {
       const { features } = make(next);
-      expect(keepPartTapSound(make('bell').features, features)).toEqual({ features, notice: '' });
+      expect(keepPartSounds(make('bell').features, features)).toEqual({ features, notice: '' });
     }
     for (const previous of [null, make().features, make('none').features]) {
       const { features } = make();
-      expect(keepPartTapSound(previous, features)).toEqual({ features, notice: '' });
+      expect(keepPartSounds(previous, features)).toEqual({ features, notice: '' });
     }
   });
 
@@ -81,10 +81,14 @@ describe('押したときの音の設定（image-tracking-tap-sound.md の R1・
 
 describe('編集画面（R8）', () => {
   it('「なし」にしてほかに音が無ければ、音のボタンも出さない', () => {
-    expect(setPartTapSound(make('bell', 'bottom'), 'none')).toEqual(make('none', 'none'));
-    expect(setPartTapSound(make('bell', 'bottom'), 'koto')).toEqual(make('koto', 'bottom'));
+    expect(setPartSound(make('bell', 'bottom'), { tapSound: 'none' })).toEqual(
+      make('none', 'none'),
+    );
+    expect(setPartSound(make('bell', 'bottom'), { tapSound: 'koto' })).toEqual(
+      make('koto', 'bottom'),
+    );
     const video = { ...itConfig, ui: { sound: 'top' } } as const;
-    expect(setPartTapSound(video, 'none').ui.sound).toBe('top');
+    expect(setPartSound(video, { tapSound: 'none' }).ui.sound).toBe('top');
   });
 
   it('動画を消しても、押したときの音があれば音のボタンを残す', () => {

@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OBJECT_SHAPES, TAP_SOUNDS } from '../ar360/config';
+import { AMBIENT_SOUNDS, OBJECT_SHAPES, TAP_SOUNDS } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
 import { SCENE_IDS, sceneGuide } from '../ar360/scenes';
 import {
@@ -439,18 +439,18 @@ describe('TOOLS', () => {
   it('環境音を選ぶときは、sound- を付けた値の選択肢で、聞いて選べるように候補を出させる（sound-choice-samples.md の R6）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('「聞く」ボタンが付き'));
     for (const text of [
-      '360 度の AR で',
-      '背景の景色と体験に合うものを 2〜4 個、いまの音を除いて',
+      '360 度・画像トラッキングのどちらでも、ask_user で',
+      '背景の景色（画像トラッキングではかざす画像の絵）と体験に合うものを 2〜4 個、いまの音を除いて',
       'questions は使わず、multiple は false・allowText は true',
       'value を sound- に features.ambientSound の値をつなげたもの',
       'sound- の値は書かない',
       'colors は付けない',
       '音のボタンも付けることを同じ質問の文で伝え、選ばれたら ui.sound も一緒に書き出す',
       '「はい」をもらったのと同じに扱い、もう一度聞かない',
-      '合う音が 1 つしか無い景色では、その 1 つと「付けない」を出す',
+      '合う音が 1 つしか無い景色・絵では、その 1 つと「付けない」を出す',
       '環境音を選ぶ質問以外では、value を sound- で始めない',
       '音を言われたら、聞かずに書き出す',
-      '画像トラッキングには環境音が無いので、環境音の質問は出さず、付けられないことを伝える',
+      '景色・絵に合う音が無ければ、選択肢を出さずにそのことを伝える',
     ]) {
       expect(line).toContain(text);
     }
@@ -1984,7 +1984,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     // 書かなくてもよい（既存の設定をそのまま通す。決定 79）
     expect(features.required).toEqual(['fireworks', 'ambient']);
     expect(ui.properties.sound.description).toBe(
-      '音のオン・オフ。動画・ナレーション・声のあるキャラクター・押したときの音（features.tapSound）のどれかがあるときだけ出せる',
+      '音のオン・オフ。動画・ナレーション・声のあるキャラクター・押したときの音（features.tapSound）・環境音（features.ambientSound）のどれかがあるときだけ出せる',
     );
   });
 
@@ -2043,8 +2043,32 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(line).toContain('動画・声が流れている間は、小さく重ねて鳴る');
     expect(line).toContain('音声ファイル（録音した声や曲）は選べない');
     expect(SYSTEM_PROMPT).toContain(
-      '音のボタン（ui.sound）は、動画・ナレーション・声のある部品・押したときの音（features.tapSound）のどれかがあるときだけ出せる',
+      '音のボタン（ui.sound）は、動画・ナレーション・声のある部品・押したときの音（features.tapSound）・環境音（features.ambientSound）のどれかがあるときだけ出せる',
     );
+  });
+
+  it('画像トラッキングの環境音を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきとできないことを伝える（image-tracking-ambient-sound.md の R9）', () => {
+    const { features } = schema.properties as unknown as {
+      features: { properties: { ambientSound: { enum: string[]; description: string } } };
+    };
+    const { ambientSound } = features.properties;
+    expect(ambientSound.enum).toEqual([...AMBIENT_SOUNDS]);
+    expect(ambientSound.description).toContain('省くと前の値が残る（消すときは none を書く）');
+    expect(ImageTrackingInput.shape.features.shape.ambientSound.description).toBe(
+      ambientSound.description,
+    );
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.startsWith('- 環境音（features.ambientSound）は、画像が見えている間だけ'),
+    );
+    for (const text of [
+      '動画や声が無くて静かな作品に提案し、頼まれるか「はい」をもらってから付ける',
+      '動画・声が流れている間は自動で小さくなる',
+      '付けるときは ui.sound も top か bottom にして',
+      '2 つは重ねられず、人のにぎわい・音楽・BGM は流せない',
+      '体験画面のプレビューでは画面を 1 回押すと鳴る',
+    ]) {
+      expect(line).toContain(text);
+    }
   });
 
   it('手に取って見る設定を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきを伝える（part-pick-up.md の R11）', () => {
@@ -2122,10 +2146,10 @@ describe('prompt の画像トラッキング', () => {
 
   it('種類を変えるときは、引き継ぐもの・使わなくなるものを伝えて確認させる（R2）', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベルと押すと出る説明・周囲の演出・花火・手に取って見る・押したときの音）と、使わなくなるもの',
+      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベルと押すと出る説明・周囲の演出・花火・手に取って見る・押したときの音・環境音）と、使わなくなるもの',
     );
     expect(SYSTEM_PROMPT).toContain(
-      'ask_user で確認を取ってから、新しい種類のツールで書き出す（引き継ぐものも、前の種類の設定からは自動で入らないので、すべて書く。手に取って見るが ON だったら features.pickUp に true、押したときの音があったら features.tapSound に同じ値を書く）',
+      'ask_user で確認を取ってから、新しい種類のツールで書き出す（引き継ぐものも、前の種類の設定からは自動で入らないので、すべて書く。手に取って見るが ON だったら features.pickUp に true、押したときの音があったら features.tapSound に、環境音があったら features.ambientSound に同じ値を書く）',
     );
   });
 });
@@ -2149,7 +2173,7 @@ describe('prompt の LP と画像', () => {
       '高さは置いた順に 5 段階で自動で変わり（太鼓は同じ高さ）',
       '物ごとに別の音・音の大きさ・音声ファイル（録音した声や曲）は選べない',
       '「押したときの音を聞いて選ぶ」で 1 つずつ聞いて選べるが、3D ビューでは鳴らない',
-      '押したときの演出・登場のしかた・自動で見回す・環境音・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
+      '押したときの演出・登場のしかた・自動で見回す・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
     ]) {
       expect(SYSTEM_PROMPT).toContain(text);
     }

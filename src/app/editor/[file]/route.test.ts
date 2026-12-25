@@ -43,6 +43,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'spark-points.js'), '// spark points');
   await writeFile(join(root, 'runtime', 'tap-burst.js'), '// tap burst');
   await writeFile(join(root, 'runtime', 'press-sound.js'), '// press sound');
+  await writeFile(join(root, 'runtime', 'scene-sound.js'), '// scene sound');
   await writeFile(join(root, 'runtime', 'tap-sound.js'), '// tap sound');
   await writeFile(join(root, 'runtime', 'clear-sound.js'), '// clear sound');
   await writeFile(join(root, 'runtime', 'photo-timer.js'), '// photo timer');
@@ -98,6 +99,7 @@ describe('GET /editor/<ファイル>', () => {
       ['spark-points.js', '// spark points'],
       ['tap-burst.js', '// tap burst'],
       ['press-sound.js', '// press sound'],
+      ['scene-sound.js', '// scene sound'],
       ['tap-sound.js', '// tap sound'],
       ['clear-sound.js', '// clear sound'],
       ['photo-timer.js', '// photo timer'],

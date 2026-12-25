@@ -683,7 +683,9 @@ describe('setConfig（画像トラッキングの押したときの音。image-t
 
   it('前にも無ければ、音のボタンを断って理由を返す', async () => {
     const { text } = await run(itConfig, quiet);
-    expect(text).toContain('押したときの音（features.tapSound）があるときだけ出せます');
+    expect(text).toContain(
+      '押したときの音（features.tapSound）か、環境音（features.ambientSound）があるときだけ出せます',
+    );
   });
 
   it('360 度から切り替えた書き出しでは、自動では入らない', async () => {

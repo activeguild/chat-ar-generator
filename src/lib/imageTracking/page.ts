@@ -14,7 +14,13 @@ import {
   SOUND_TOOL,
 } from '../ar360/page';
 import type { GizmoMode } from '../ar360/sceneEditorPage';
-import { canPickUp, hasPartInfo, type ImageTrackingConfig, playsPartTapSound } from './config';
+import {
+  canPickUp,
+  hasPartInfo,
+  type ImageTrackingConfig,
+  playsPartAmbientSound,
+  playsPartTapSound,
+} from './config';
 import { guideFile } from './target';
 
 /** LP の「使い方」の部品に出すもの。傾きセンサーは使わないので、カメラの許可だけを案内する */
@@ -26,13 +32,13 @@ function howTo(config: ImageTrackingConfig): HowTo {
   ];
   if (config.features.pickUp && config.parts.some(canPickUp)) steps.push(pickUpStep(explains));
   if (explains) steps.push(INFO_STEP);
-  const more = playsPartTapSound(config.features)
-    ? [
-        config.ui.sound === 'none'
-          ? '画面を押すと音が鳴ります。'
-          : '画面を押すと音が鳴ります（「音あり」を押すと消せます）。',
-      ]
-    : [];
+  const canMute = config.ui.sound === 'none' ? '' : '（「音あり」を押すと消せます）';
+  const more = [
+    ...(playsPartAmbientSound(config.features)
+      ? [`画像が見えている間、景色の音が流れます${canMute}。`]
+      : []),
+    ...(playsPartTapSound(config.features) ? [`画面を押すと音が鳴ります${canMute}。`] : []),
+  ];
   return { heading: '使い方', steps, moreHeading: '音について', more };
 }
 
@@ -77,6 +83,7 @@ const NESTED_SCRIPTS = [
   'part-info.js',
   'pick-up.js',
   'press-sound.js',
+  'scene-sound.js',
   'shapes.js',
   'share-url.js',
   'spark-points.js',

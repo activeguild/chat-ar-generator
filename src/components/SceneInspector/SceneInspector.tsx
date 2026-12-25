@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { type ComponentProps, Fragment, useState } from 'react';
 import {
   AMBIENT_SOUNDS,
+  type AmbientSound,
   type Ar360Config,
   CLEAR_SOUNDS,
   type ClearSound,
@@ -11,7 +12,6 @@ import {
   MAX_TOUR_SCENES,
   OBJECT_MOTIONS,
   PHOTO_FRAMES,
-  playsAmbientSound,
   showsPhoto,
   TAP_BURSTS,
   TAP_SOUNDS,
@@ -164,8 +164,6 @@ const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
   stars: '星',
 };
 
-type AmbientSound = (typeof AMBIENT_SOUNDS)[number];
-
 const AMBIENT_SOUND_NAMES: Record<AmbientSound, string> = {
   none: 'なし',
   waves: '波',
@@ -265,9 +263,6 @@ export function SceneInspector({
 
   const setLayout = (patch: Partial<Layout>) =>
     onChange({ ...config, layout: { ...layout, ...patch } as Layout });
-  const ambientSound = config.features.ambientSound ?? 'none';
-  const setAmbientSound = (sound: AmbientSound, separate?: boolean) =>
-    onChange({ ...config, features: { ...config.features, ambientSound: sound } }, separate);
   const setBackgroundType = (type: Background['type']) => {
     const next = switchBackground(config, type, uploads, originalBackground);
     setWantImageFor(next === null ? background : null);
@@ -505,35 +500,14 @@ export function SceneInspector({
               </p>
             )}
           </KeepHeight>
-          <SelectField
-            label="環境音"
-            value={ambientSound}
-            options={SOUND_OPTIONS}
-            onChange={(sound) => setAmbientSound(sound)}
+          <AmbientSoundFields
+            value={config.features.ambientSound ?? 'none'}
+            note="3D ビューでは鳴りません。書き出したページで体験を始めると流れます"
+            canMute={config.ui.sound !== 'none'}
+            onChange={(ambientSound, separate) =>
+              onChange({ ...config, features: { ...config.features, ambientSound } }, separate)
+            }
           />
-          <FoldGroup title="環境音を聞いて選ぶ">
-            <SampleChoices
-              label="環境音の見本"
-              narrow
-              options={SOUND_SAMPLES}
-              multiple={false}
-              value={[ambientSound]}
-              setValue={([sound]) => {
-                if (sound !== ambientSound) setAmbientSound(sound as AmbientSound, true);
-              }}
-            />
-          </FoldGroup>
-          {/* 見本より上に出す・「なし」で場所ごと消すと、見本の位置が動いて、続けて押したときに隣に当たる */}
-          <div className={`${styles.notes} ${playsAmbientSound(config) ? '' : styles.reserved}`}>
-            <p className={styles.note}>
-              3D ビューでは鳴りません。書き出したページで体験を始めると流れます
-            </p>
-            {config.ui.sound === 'none' && (
-              <p className={styles.note}>
-                音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
-              </p>
-            )}
-          </div>
           <SceneTourFields
             config={config}
             errors={errorsFor(errors, 'features.sceneTour')}
@@ -1306,5 +1280,50 @@ function ClearSoundFields({
       note="3D ビューでは鳴りません。書き出したページで全部見つけると鳴ります"
       onChange={onChange}
     />
+  );
+}
+
+/** 環境音の欄（360 度・画像トラッキング）。note は TapSoundFields と同じ。canMute は、体験する人が音を消せるか */
+export function AmbientSoundFields({
+  value,
+  note,
+  canMute,
+  onChange,
+}: {
+  value: AmbientSound;
+  note: string;
+  canMute: boolean;
+  onChange: (sound: AmbientSound, separate?: boolean) => void;
+}) {
+  return (
+    <>
+      <SelectField
+        label="環境音"
+        value={value}
+        options={SOUND_OPTIONS}
+        onChange={(sound) => onChange(sound)}
+      />
+      <FoldGroup title="環境音を聞いて選ぶ">
+        <SampleChoices
+          label="環境音の見本"
+          narrow
+          options={SOUND_SAMPLES}
+          multiple={false}
+          value={[value]}
+          setValue={([sound]) => {
+            if (sound !== value) onChange(sound as AmbientSound, true);
+          }}
+        />
+      </FoldGroup>
+      {/* 見本より上に出す・「なし」で場所ごと消すと、見本の位置が動いて、続けて押したときに隣に当たる */}
+      <div className={`${styles.notes} ${value === 'none' ? styles.reserved : ''}`}>
+        <p className={styles.note}>{note}</p>
+        {!canMute && (
+          <p className={styles.note}>
+            音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
+          </p>
+        )}
+      </div>
+    </>
   );
 }
