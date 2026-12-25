@@ -67,6 +67,7 @@ const NESTED_SCRIPTS = [
   'part-info.js',
   'pick-up.js',
   'shapes.js',
+  'share-url.js',
   'spark-points.js',
   'start-trouble.js',
   'wake-lock.js',

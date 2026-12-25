@@ -397,6 +397,12 @@ export function goMotion({
   return buttonMotion === undefined || buttonMotion === 'none' ? null : buttonMotion;
 }
 
+/** クリアのカードにも出す LP の共有ボタン（docs/specs/find-game-clear-share.md）。出さないときは undefined */
+export function clearShare({ features, lp }: Ar360Config) {
+  if (!features.findGame || features.completion?.type !== 'message') return undefined;
+  return lp.blocks.find((block) => block.type === 'share');
+}
+
 /** 見出しに付ける飾り。付けないときは null */
 export function shownHeadingMark({
   headingMark,

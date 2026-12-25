@@ -61,6 +61,7 @@ describe('ランタイムが読むファイル', () => {
         'wake-lock.js',
         'lp-countdown.js',
         'lp-share.js',
+        'share-url.js',
         'lp-start-button.js',
         'open-on-phone.js',
         'frame-pace.js',

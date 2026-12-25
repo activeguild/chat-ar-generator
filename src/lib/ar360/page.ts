@@ -5,6 +5,7 @@ import type { UploadedImage } from '../projects/types';
 import {
   type Ar360Config,
   clearSceneOf,
+  clearShare,
   explainsObjects,
   goMotion,
   hasDecoys,
@@ -202,13 +203,18 @@ function doneView(config: Ar360Config): string {
   const photo = showsPhoto(config.ui.photo)
     ? '\n  <button class="btn btn-main" id="donePhoto" type="button"><i class="icon icon-shoot" aria-hidden="true"></i><span>記念写真を撮る</span></button>'
     : '';
+  const share = clearShare(config);
+  const shared = share ? '\n  <p id="doneShared" role="status"></p>' : '';
+  const send = share
+    ? `\n  <button class="btn btn-line" id="doneShare" type="button"><i class="icon icon-share" aria-hidden="true"></i><span>${escapeHtml(share.text)}</span></button>`
+    : '';
   return `<div id="done" class="card" role="dialog" aria-labelledby="doneHeading" hidden><div class="panel done-box">
 <button class="btn-close" id="doneClose" type="button" aria-label="閉じる">${CLOSE_ICON}</button>
 <div class="done-body">
   <p class="done-count">${count}</p>
-  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}${code}
+  <h2 id="doneHeading">${escapeHtml(completion.heading)}</h2>${text}${code}${shared}
 </div>
-<div class="done-actions">${photo}
+<div class="done-actions">${photo}${send}
   <button class="btn btn-text" id="doneReplay" type="button">もう一度遊ぶ</button>
 </div>
 </div></div>
@@ -440,6 +446,7 @@ const NESTED_SCRIPTS = [
   'photo-timer.js',
   'pick-up.js',
   'shapes.js',
+  'share-url.js',
   'spark-points.js',
   'tap-burst.js',
   'wake-lock.js',

@@ -19,7 +19,7 @@ import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
-import { copyUrl as copyText, startLpShare } from './lp-share.js';
+import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
@@ -45,6 +45,7 @@ import {
   treasureChestGeometry,
   trophyGeometry,
 } from './shapes.js';
+import { copyUrl as copyText, shareOnClick } from './share-url.js';
 import { createSparkPoints } from './spark-points.js';
 import { createTapBurst } from './tap-burst.js';
 import { keepScreenAwake } from './wake-lock.js';
@@ -580,6 +581,40 @@ export function startDoneCode(resized) {
   });
   return () => {
     note.textContent = '';
+  };
+}
+
+/**
+ * クリアのカードから友だちに送れるようにする（docs/specs/find-game-clear-share.md）。前の案内を消す関数を返す。
+ * 案内が出るとカードの中身が伸びるので、resized で収め直してもらう
+ */
+export function startDoneShare(resized) {
+  const button = document.getElementById('doneShare');
+  if (!button) return () => undefined;
+  const note = document.getElementById('doneShared');
+  shareOnClick(button, note, resized);
+  return () => {
+    note.textContent = '';
+  };
+}
+
+/**
+ * クリアのカードの案内（コードのコピー・共有）をまとめて使えるようにし、両方を消す関数を返す。
+ * クリップボードの中身は 1 つなので、一方を押したら、もう一方の「コピーしました」を消す
+ */
+export function startDoneNotes(resized) {
+  const clearCopyNote = startDoneCode(resized);
+  const clearShareNote = startDoneShare(resized);
+  const clearOnClick = (id, clearNote) =>
+    document.getElementById(id)?.addEventListener('click', () => {
+      clearNote();
+      resized();
+    });
+  clearOnClick('doneCopy', clearShareNote);
+  clearOnClick('doneShare', clearCopyNote);
+  return () => {
+    clearCopyNote();
+    clearShareNote();
   };
 }
 
@@ -1979,9 +2014,15 @@ export function startAr360(THREE, config) {
     if (document.activeElement === doneBody) holdDoneFocus();
     for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
-  const clearCopyNote = startDoneCode(fitDoneCard);
+  // 案内が出入りするとボタンの列が上下にずれるので、続けて押した 2 回目を、指の下に来た別のボタンに当てない
+  let doneMovedAt = null;
+  function noteChanged() {
+    fitDoneCard();
+    doneMovedAt = performance.now();
+  }
+  const clearDoneNotes = startDoneNotes(noteChanged);
   function openDoneCard() {
-    clearCopyNote();
+    clearDoneNotes();
     // 操作をしまうとフォーカスが外れるので、先に控える
     const before = document.activeElement;
     doneCard.hidden = false;
@@ -2065,10 +2106,12 @@ export function startAr360(THREE, config) {
       'click',
       (e) => {
         const at = pressTime(e, press);
-        const justOpened = doneCard.contains(e.target) && isStrayTap(doneOpenedAt, at);
+        const justMoved =
+          doneCard.contains(e.target) &&
+          (isStrayTap(doneOpenedAt, at) || isStrayTap(doneMovedAt, at));
         // プレビューの「閉じる」の 2 回目が、カードの外の「撮影」に当たっても、次の写真を撮らない
         const photoJustEnded = isStrayTap(photoEndedAt, at);
-        if (!justOpened && !photoJustEnded && !isStrayTap(doneClosedAt, at)) return;
+        if (!justMoved && !photoJustEnded && !isStrayTap(doneClosedAt, at)) return;
         e.preventDefault();
         e.stopPropagation();
       },

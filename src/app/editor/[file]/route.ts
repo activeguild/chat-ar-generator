@@ -34,6 +34,7 @@ const FILES: Record<string, string[]> = {
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'lp-countdown.js': ['runtime', 'lp-countdown.js'],
   'lp-share.js': ['runtime', 'lp-share.js'],
+  'share-url.js': ['runtime', 'share-url.js'],
   'lp-start-button.js': ['runtime', 'lp-start-button.js'],
   'open-on-phone.js': ['runtime', 'open-on-phone.js'],
   'part-appear.js': ['runtime', 'part-appear.js'],

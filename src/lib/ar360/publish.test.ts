@@ -31,6 +31,7 @@ const RUNTIME = [
   'firework-shapes.js',
   'found-list.js',
   'shapes.js',
+  'share-url.js',
   'spark-points.js',
   'wake-lock.js',
   'lp-countdown.js',
@@ -77,6 +78,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'firework-shapes.js'), 'firework-shapes');
   await writeFile(join(sources.runtimeDir, 'found-list.js'), 'found-list');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
+  await writeFile(join(sources.runtimeDir, 'share-url.js'), 'share-url');
   await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
   await writeFile(join(sources.runtimeDir, 'lp-countdown.js'), 'lp-countdown');
@@ -191,6 +193,7 @@ describe('publishAr360', () => {
       'scene-magic-forest-preview.jpg',
       'scene-magic-forest.jpg',
       'shapes.js',
+      'share-url.js',
       'spark-points.js',
       'tap-burst.js',
       'three.core.js',
