@@ -16,6 +16,7 @@ import {
   lpMoves,
   picksUp,
   playsAmbientSound,
+  playsClearSound,
   playsTapSound,
   type StepIcon,
   shownLpPattern,
@@ -114,6 +115,13 @@ function howTo(config: Ar360Config): HowTo {
       config.ui.sound === 'none'
         ? '物を押すと音が鳴ります。'
         : '物を押すと音が鳴ります（「音あり」を押すと消せます）。',
+    );
+  }
+  if (playsClearSound(config)) {
+    more.push(
+      config.ui.sound === 'none'
+        ? '全部見つけると音が鳴ります。'
+        : '全部見つけると音が鳴ります（「音あり」を押すと消せます）。',
     );
   }
   if (hidesNames(config) && config.objects.some((o) => o.label)) {
@@ -550,6 +558,7 @@ const NESTED_SCRIPTS = [
   'ambient.js',
   'ambient-sound.js',
   'auto-look.js',
+  'clear-sound.js',
   'come-back.js',
   'context-lost.js',
   'find-hint.js',

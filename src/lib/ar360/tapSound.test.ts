@@ -46,7 +46,7 @@ describe('押したときの音の設定（ar360-tap-sound.md の R1・R6・R9�
     expect(parseAr360Config(make({ tapSound: 'none' }, 'top'))).toEqual({
       ok: false,
       errors: [
-        'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音のどれかを ON にしたときだけ出せます',
+        'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音・クリアの音のどれかを ON にしたときだけ出せます',
       ],
     });
   });

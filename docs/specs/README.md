@@ -126,6 +126,7 @@
 | [background-front.md](./background-front.md) | 360 度の背景の、どの向きを正面にするかを選ぶ | 確定 |
 | [scene-tour.md](./scene-tour.md) | 体験する人が、別の景色へ順に移れるようにする（360 度） | 確定 |
 | [find-game-hidden-names.md](./find-game-hidden-names.md) | 見つけるゲームで、見つけるまで物の名前を隠す（360 度） | 確定 |
+| [find-game-clear-sound.md](./find-game-clear-sound.md) | 見つけるゲームで全部見つけたとき、お祝いの音が鳴る（360 度） | 確定 |
 | [find-game-clear-scene.md](./find-game-clear-scene.md) | 見つけるゲームで、全部見つけたら背景の景色が変わる（360 度） | 確定 |
 | [lp-entrance.md](./lp-entrance.md) | LP の文と部品が、開いたときに上から順に現れる動きを付ける（360 度・画像トラッキング） | 確定 |
 | [lp-scroll-entrance.md](./lp-scroll-entrance.md) | 長い LP で、下に隠れている部品が、スクロールして見えたときに現れる（360 度・画像トラッキング） | 確定 |

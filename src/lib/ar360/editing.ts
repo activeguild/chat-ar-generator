@@ -513,6 +513,7 @@ export function withoutImplicitNone(value: unknown): unknown {
       autoLook?: unknown;
       ambientSound?: unknown;
       tapSound?: unknown;
+      clearSound?: unknown;
     };
     lp?: { entrance?: unknown; pattern?: unknown; buttonMotion?: unknown; headingMark?: unknown };
     ui?: {
@@ -571,6 +572,9 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.features?.tapSound === 'none') {
     result = { ...result, features: { ...result?.features, tapSound: undefined } };
+  }
+  if (config?.features?.clearSound === 'none') {
+    result = { ...result, features: { ...result?.features, clearSound: undefined } };
   }
   if (config?.lp?.entrance === 'none') {
     result = { ...result, lp: { ...config.lp, entrance: undefined } };

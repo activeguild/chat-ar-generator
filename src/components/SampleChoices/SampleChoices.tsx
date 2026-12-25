@@ -7,7 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { LpSchema } from '../../lib/ar360/config';
 import { type LookSample, SAMPLE_CHOICES_CATALOG_ID } from '../../lib/chat/a2ui';
-import { playSoundSample, playTapSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
+import {
+  playClearSoundSample,
+  playSoundSample,
+  playTapSoundSample,
+  stopSoundSample,
+} from '../../lib/ui/soundSample';
 import { IconButton } from '../IconButton/IconButton';
 import styles from './SampleChoices.module.scss';
 
@@ -28,6 +33,8 @@ type Props = {
     sound?: string;
     /** 押したときの音の値 */
     tapSound?: string;
+    /** クリアの音の値 */
+    clearSound?: string;
   }[];
   multiple: boolean;
   /** A2UI のデータがまだ無い間は undefined */
@@ -142,19 +149,26 @@ function Listen({ play, name }: ListenProps) {
   );
 }
 
-function Sound({ option: { sound, tapSound, label } }: { option: Props['options'][number] }) {
+function Sound({
+  option: { sound, tapSound, clearSound, label },
+}: {
+  option: Props['options'][number];
+}) {
   if (sound !== undefined) {
     return <Listen play={(onStop) => playSoundSample(sound, onStop)} name={label} />;
   }
   if (tapSound !== undefined) {
     return <Listen play={(onStop) => playTapSoundSample(tapSound, onStop)} name={label} />;
   }
+  if (clearSound !== undefined) {
+    return <Listen play={(onStop) => playClearSoundSample(clearSound, onStop)} name={label} />;
+  }
   return null;
 }
 
 /**
  * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）・LP の見出しの飾りと開始ボタンの動きの見本（docs/specs/lp-accent-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
- * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかた・LP の背景の模様・見出しの飾り・ボタンの動きの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）でも使う
+ * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかた・LP の背景の模様・見出しの飾り・ボタンの動きの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）・クリアの音（docs/specs/find-game-clear-sound.md）でも使う
  */
 export function SampleChoices({
   options,
@@ -185,7 +199,7 @@ export function SampleChoices({
             {option.motion !== undefined && <Motion motion={option.motion} />}
             {option.entrance !== undefined && <Entrance entrance={option.entrance} />}
             {option.accent !== undefined && <LpAccent accent={option.accent} />}
-            {(option.sound ?? option.tapSound) !== undefined && (
+            {(option.sound ?? option.tapSound ?? option.clearSound) !== undefined && (
               <span className={styles.sound} aria-hidden="true" />
             )}
             <span>{option.label}</span>

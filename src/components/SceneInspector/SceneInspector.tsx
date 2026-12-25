@@ -1,8 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { type ComponentProps, Fragment, useState } from 'react';
 import {
   AMBIENT_SOUNDS,
   type Ar360Config,
+  CLEAR_SOUNDS,
+  type ClearSound,
   ENTRANCES,
   HEX_COLOR,
   hasDecoys,
@@ -197,6 +199,21 @@ const TAP_SOUND_NAMES: Record<TapSound, string> = {
 const TAP_SOUND_OPTIONS = TAP_SOUNDS.map((value) => ({ value, label: TAP_SOUND_NAMES[value] }));
 const TAP_SOUND_SAMPLES = TAP_SOUND_OPTIONS.map((option) =>
   option.value === 'none' ? option : { ...option, tapSound: option.value },
+);
+
+const CLEAR_SOUND_NAMES: Record<ClearSound, string> = {
+  none: 'なし',
+  fanfare: 'ファンファーレ',
+  chime: 'お祝いの鐘',
+  taiko: '和太鼓',
+};
+
+const CLEAR_SOUND_OPTIONS = CLEAR_SOUNDS.map((value) => ({
+  value,
+  label: CLEAR_SOUND_NAMES[value],
+}));
+const CLEAR_SOUND_SAMPLES = CLEAR_SOUND_OPTIONS.map((option) =>
+  option.value === 'none' ? option : { ...option, clearSound: option.value },
 );
 
 const ENTRANCE_NAMES: Record<(typeof ENTRANCES)[number], string> = {
@@ -425,6 +442,15 @@ export function SceneInspector({
                     errors={errorsAt('features.clearScene')}
                     onChange={(clearScene) =>
                       onChange({ ...config, features: { ...config.features, clearScene } })
+                    }
+                  />
+                  <ClearSoundFields
+                    config={config}
+                    onChange={(clearSound, separate) =>
+                      onChange(
+                        { ...config, features: { ...config.features, clearSound } },
+                        separate,
+                      )
                     }
                   />
                   <CompletionFields
@@ -1191,38 +1217,85 @@ function ObjectFields({
   );
 }
 
-/** 押したときの音の欄（360 度・画像トラッキング）。note は選んでいる間だけ見せる、編集画面では鳴らないことの添え書き */
-export function TapSoundFields({
+type SoundFieldsProps<T extends string> = {
+  value: T;
+  /** 選んでいる間だけ見せる添え書き */
+  note: string;
+  onChange: (sound: T, separate?: boolean) => void;
+};
+
+/** 音の選択欄と、聞いて選ぶ格子 */
+function SoundFields<T extends string>({
+  label,
+  options,
+  samples,
   value,
   note,
   onChange,
-}: {
-  value: TapSound;
-  note: string;
-  onChange: (sound: TapSound, separate?: boolean) => void;
+}: SoundFieldsProps<T> & {
+  label: string;
+  options: { value: T; label: string }[];
+  samples: ComponentProps<typeof SampleChoices>['options'];
 }) {
   return (
     <>
       <SelectField
-        label="押したときの音"
+        label={label}
         value={value}
-        options={TAP_SOUND_OPTIONS}
+        options={options}
         onChange={(sound) => onChange(sound)}
       />
-      <FoldGroup title="押したときの音を聞いて選ぶ">
+      <FoldGroup title={`${label}を聞いて選ぶ`}>
         <SampleChoices
-          label="押したときの音の見本"
+          label={`${label}の見本`}
           narrow
-          options={TAP_SOUND_SAMPLES}
+          options={samples}
           multiple={false}
           value={[value]}
           setValue={([sound]) => {
-            if (sound !== value) onChange(sound as TapSound, true);
+            if (sound !== value) onChange(sound as T, true);
           }}
         />
       </FoldGroup>
       {/* 場所を空けておく理由は、環境音の添え書きと同じ */}
       <p className={`${styles.note} ${value === 'none' ? styles.reserved : ''}`}>{note}</p>
     </>
+  );
+}
+/** 押したときの音の欄（360 度・画像トラッキング） */
+export function TapSoundFields(props: SoundFieldsProps<TapSound>) {
+  return (
+    <SoundFields
+      label="押したときの音"
+      options={TAP_SOUND_OPTIONS}
+      samples={TAP_SOUND_SAMPLES}
+      {...props}
+    />
+  );
+}
+
+/** クリアの音（docs/specs/find-game-clear-sound.md）。見つけるゲームが OFF なら、選んである設定を戻すためだけに出す */
+function ClearSoundFields({
+  config,
+  onChange,
+}: {
+  config: Ar360Config;
+  onChange: SoundFieldsProps<ClearSound>['onChange'];
+}) {
+  const { findGame, clearSound = 'none' } = config.features;
+  if (!findGame && clearSound === 'none') return null;
+  return (
+    <SoundFields
+      label="クリアの音"
+      options={CLEAR_SOUND_OPTIONS}
+      samples={CLEAR_SOUND_SAMPLES}
+      value={clearSound}
+      note={
+        findGame
+          ? '3D ビューでは鳴りません。書き出したページで全部見つけると鳴ります'
+          : '見つけるゲームが OFF の間は、クリアの音は鳴りません'
+      }
+      onChange={onChange}
+    />
   );
 }

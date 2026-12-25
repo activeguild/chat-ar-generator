@@ -47,6 +47,7 @@ const full: Ar360Config = {
     hideNames: true,
     findHint: true,
     clearScene: 'beach-day',
+    clearSound: 'fanfare',
     ambientSound: 'waves',
     tapSound: 'bell',
     entrance: 'drop',
@@ -274,6 +275,16 @@ describe('nextRequests（360 度）', () => {
     expect(labels(unnamed)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
     const off = { ...shown, features: { ...shown.features, findGame: false } };
     expect(labels(off)).not.toContain('見つけるまで名前を隠す');
+  });
+
+  it('見つけるゲームが ON でクリアの音が無ければ、鳴らす案を返す', () => {
+    for (const clearSound of ['none', undefined] as const) {
+      const silent = { ...full, features: { ...full.features, clearSound } };
+      expect(nextRequests(silent)[0]).toEqual({
+        label: 'クリアしたら音が鳴るようにする',
+        text: '見つけるゲームで、全部見つけたらお祝いの音が鳴るようにしてください。雰囲気に合う音を提案してください。',
+      });
+    }
   });
 
   it('見つけるゲームが ON で景色が変わらなければ、変える案を返す', () => {

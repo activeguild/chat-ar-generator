@@ -4,12 +4,17 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { OpenFolds } from '../../../test/OpenFolds';
-import type { Ar360Config } from '../../lib/ar360/config';
+import type { Ar360Config, ClearSound } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import { SCENES } from '../../lib/ar360/scenes';
 import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
 import type { UploadedImage } from '../../lib/projects/types';
-import { playSoundSample, playTapSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
+import {
+  playClearSoundSample,
+  playSoundSample,
+  playTapSoundSample,
+  stopSoundSample,
+} from '../../lib/ui/soundSample';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import {
   SceneHierarchy,
@@ -26,6 +31,7 @@ vi.mock('../PhotoSample/PhotoSample', () => ({
 }));
 
 vi.mock('../../lib/ui/soundSample', () => ({
+  playClearSoundSample: vi.fn(),
   playSoundSample: vi.fn(),
   playTapSoundSample: vi.fn(),
   stopSoundSample: vi.fn(),
@@ -645,6 +651,65 @@ describe('SceneInspector', () => {
     });
   });
 
+  describe('クリアの音（find-game-clear-sound.md の R8）', () => {
+    const silent = '3D ビューでは鳴りません。書き出したページで全部見つけると鳴ります';
+    const off = '見つけるゲームが OFF の間は、クリアの音は鳴りません';
+    const gameOf = (findGame: boolean, clearSound?: ClearSound): Ar360Config => ({
+      ...editConfig,
+      features: { ...editConfig.features, findGame, ...(clearSound && { clearSound }) },
+    });
+
+    it('全部見つけたときの景色の後で選べ、選んでいる間だけ添え書きを見せる', async () => {
+      render(<Harness start={section('features')} initial={gameOf(true)} />);
+      const field = screen.getByLabelText('クリアの音');
+      expect(optionTexts(field)).toEqual(['なし', 'ファンファーレ', 'お祝いの鐘', '和太鼓']);
+      expect(field).toHaveValue('none');
+      const scene = screen.getByLabelText('全部見つけたときの景色');
+      expect(scene.compareDocumentPosition(field)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByText(silent)).toHaveClass('note', 'reserved');
+      await userEvent.selectOptions(field, 'お祝いの鐘');
+      expect(latest.features).toEqual({ ...gameOf(true).features, clearSound: 'chime' });
+      expect(screen.getByText(silent)).not.toHaveClass('reserved');
+    });
+
+    it('聞いて選べる。聞いても変わらず、名前を押すと別の 1 回分として変わる', async () => {
+      vi.mocked(playClearSoundSample).mockReset().mockReturnValue(true);
+      const onChange = vi.fn();
+      render(
+        <OpenFolds>
+          <SceneInspector
+            projectId="p1"
+            config={gameOf(true, 'chime')}
+            uploads={editUploads}
+            errors={[]}
+            originalBackground={null}
+            selection={section('features')}
+            onChange={onChange}
+            onUpload={vi.fn()}
+          />
+        </OpenFolds>,
+      );
+      const list = within(screen.getByRole('list', { name: 'クリアの音の見本' }));
+      expect(list.getByRole('button', { pressed: true })).toHaveTextContent('お祝いの鐘');
+      await userEvent.click(list.getByRole('button', { name: '「和太鼓」を聞く' }));
+      expect(playClearSoundSample).toHaveBeenCalledExactlyOnceWith('taiko', expect.any(Function));
+      expect(onChange).not.toHaveBeenCalled();
+      await userEvent.click(list.getByRole('button', { name: '和太鼓' }));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(gameOf(true, 'taiko'), true);
+    });
+
+    it('見つけるゲームが OFF なら出さない。選んであれば、鳴らないことを添えて戻せるようにする', async () => {
+      const { unmount } = render(<Harness start={section('features')} initial={gameOf(false)} />);
+      expect(screen.queryByLabelText('クリアの音')).toBeNull();
+      unmount();
+      render(<Harness start={section('features')} initial={gameOf(false, 'fanfare')} />);
+      expect(screen.getByText(off)).not.toHaveClass('reserved');
+      expect(screen.queryByText(silent)).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText('クリアの音'), 'なし');
+      expect(screen.queryByLabelText('クリアの音')).toBeNull();
+    });
+  });
+
   describe('押したときの音（ar360-tap-sound.md の R8）', () => {
     const silent = '3D ビューでは鳴りません。書き出したページで物を押すと鳴ります';
     const names = [
@@ -1244,7 +1309,7 @@ describe('SceneInspector', () => {
     expect(within(ui).getByLabelText('撮影ボタン')).toHaveValue('none');
     await userEvent.selectOptions(within(ui).getByLabelText('音のボタン'), 'top');
     expect(within(ui).getByLabelText('音のボタン')).toHaveAccessibleDescription(
-      '音のボタンは立体音響・花火・環境音・押したときの音のどれかを ON にしたときだけ出せます',
+      '音のボタンは立体音響・花火・環境音・押したときの音・クリアの音のどれかを ON にしたときだけ出せます',
     );
     await userEvent.click(within(ui).getByRole('checkbox', { name: '照準を出す' }));
     expect(
@@ -1938,7 +2003,7 @@ describe('SceneInspector', () => {
     await userEvent.selectOptions(sound, 'top');
     expect(
       within(ui).getAllByText(
-        '音のボタンは立体音響・花火・環境音・押したときの音のどれかを ON にしたときだけ出せます',
+        '音のボタンは立体音響・花火・環境音・押したときの音・クリアの音のどれかを ON にしたときだけ出せます',
       ),
     ).toHaveLength(1);
     await userEvent.selectOptions(sound, 'none');

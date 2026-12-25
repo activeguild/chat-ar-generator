@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { playAmbientSound } from '../../../runtime/ambient-sound.js';
+import { createClearSound } from '../../../runtime/clear-sound.js';
 import { createTapSound } from '../../../runtime/tap-sound.js';
-import { playSoundSample, playTapSoundSample, stopSoundSample } from './soundSample';
+import {
+  playClearSoundSample,
+  playSoundSample,
+  playTapSoundSample,
+  stopSoundSample,
+} from './soundSample';
 
 vi.mock('../../../runtime/ambient-sound.js', () => ({ playAmbientSound: vi.fn() }));
 const tap = vi.hoisted(() => vi.fn(() => 1.4));
+const clear = vi.hoisted(() => ({ play: vi.fn(() => 2.4), stop: vi.fn() }));
+vi.mock('../../../runtime/clear-sound.js', () => ({ createClearSound: vi.fn(() => clear) }));
 vi.mock('../../../runtime/tap-sound.js', () => ({ createTapSound: vi.fn(() => tap) }));
 
 type Gain = {
@@ -183,5 +191,21 @@ describe('押したときの音の試し聞き（ar360-tap-sound.md の R8）', 
     expect(context(0).close).toHaveBeenCalledTimes(1);
     vi.runAllTimers();
     expect(onStop).not.toHaveBeenCalled();
+  });
+});
+
+describe('クリアの音の試し聞き（find-game-clear-sound.md の R8）', () => {
+  it('押したときの音を止めてすぐに 1 回鳴らし、鳴り終わったら止まったと知らせる', () => {
+    const bell = vi.fn();
+    const onStop = vi.fn();
+    playTapSoundSample('bell', bell);
+    expect(playClearSoundSample('fanfare', onStop)).toBe(true);
+    expect(bell).toHaveBeenCalledTimes(1);
+    expect(createClearSound).toHaveBeenCalledExactlyOnceWith(contexts[1], 'fanfare');
+    expect(clear.play).toHaveBeenCalledExactlyOnceWith(context(1).gain);
+    vi.advanceTimersByTime(2599);
+    expect(onStop).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onStop).toHaveBeenCalledTimes(1);
   });
 });

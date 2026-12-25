@@ -4,6 +4,7 @@
 import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createAutoLook } from './auto-look.js';
+import { createClearSound } from './clear-sound.js';
 import {
   cameraOnReturn,
   canSound,
@@ -2145,7 +2146,7 @@ export function startAr360(THREE, config) {
   // 説明が出ているのを最後に見た時刻と、説明が閉じてすぐにクリアのカードを開いた時刻
   let infoSeenAt = null;
   let doneAfterInfoAt = null;
-  function celebrate() {
+  function celebrate(pressed) {
     const now = performance.now();
     doneAfterInfoAt = isStrayTap(infoSeenAt, now) ? now : null;
     clearWaits = false;
@@ -2155,6 +2156,7 @@ export function startAr360(THREE, config) {
       document.body.classList.add('complete');
       setTimeout(() => document.body.classList.remove('complete'), 3000);
     }
+    ringClear(pressed);
     if (features.fireworks) finale();
   }
   function burstFrom(o) {
@@ -2191,7 +2193,7 @@ export function startAr360(THREE, config) {
     if (foundCount === total) {
       lookHint.end();
       if (reading) clearWaits = true;
-      else celebrate();
+      else celebrate(pressed);
     }
     return true;
   }
@@ -2297,6 +2299,7 @@ export function startAr360(THREE, config) {
   function replay() {
     closeDoneCard();
     stopFinale();
+    clearRing?.stop();
     sceneChange.reset();
     findHint?.reset();
     foundCount = 0;
@@ -2385,9 +2388,13 @@ export function startAr360(THREE, config) {
   let soundGate = null;
   const ambientSound = features.ambientSound ?? 'none';
   const tapSound = features.tapSound ?? 'none';
+  const clearSound = features.findGame ? (features.clearSound ?? 'none') : 'none';
   const useAudio =
-    features.spatialAudio || features.fireworks || ambientSound !== 'none' || tapSound !== 'none';
+    features.spatialAudio ||
+    features.fireworks ||
+    [ambientSound, tapSound, clearSound].some((sound) => sound !== 'none');
   let playTapSound = null;
+  let clearRing = null;
   function initAudio() {
     if (!useAudio || actx) return;
     try {
@@ -2402,6 +2409,7 @@ export function startAr360(THREE, config) {
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
       if (tapSound !== 'none') playTapSound = createTapSound(actx, tapSound);
+      if (clearSound !== 'none') clearRing = createClearSound(actx, clearSound);
       // 編集画面では、直すたびに組み直して鳴り直すので流さない
       if (ambientSound !== 'none' && !editor) {
         soundGate = createSoundGate(actx, master);
@@ -2482,6 +2490,19 @@ export function startAr360(THREE, config) {
       [1, 1.25, 1.5, 2].forEach((m, k) => {
         tone(p, o.freq * m, t + k * 0.07, 0.5, 0.35);
       });
+    });
+  }
+  /** 全部見つけたときの音（docs/specs/find-game-clear-sound.md）。最後の物の音と重ねると、どちらも聞き取れない */
+  function ringClear(pressed) {
+    if (clearSound === 'none' || (!pressed && !canSound(actx))) return;
+    soundWhenAwake(actx, () => {
+      // 音が戻るのを待つ間に、もう一度遊び始めていることがある
+      if (foundCount !== total) return;
+      try {
+        clearRing.play(master, 0.4);
+      } catch (err) {
+        console.warn(err);
+      }
     });
   }
   function missSound(o) {
@@ -2984,7 +3005,8 @@ export function startAr360(THREE, config) {
       if (!infos.isOpen()) updateGaze(dt);
     }
     if (infos.isOpen()) infoSeenAt = performance.now();
-    else if (clearWaits) celebrate();
+    // 説明を閉じるのは、いつも体験する人の操作
+    else if (clearWaits) celebrate(true);
     updateHint(dt);
     sceneChange.update(dt);
     sceneTour?.update(dt);

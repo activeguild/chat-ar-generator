@@ -6,6 +6,7 @@ import {
   type Lp,
   lpMoves,
   playsAmbientSound,
+  playsClearSound,
   playsTapSound,
   shownHeadingMark,
   shownLpPattern,
@@ -136,6 +137,10 @@ const CLEAR_SCENE = {
   label: '全部見つけたら景色を変える',
   text: '見つけるゲームで、全部見つけたら背景の景色が変わるようにしてください。合う景色の候補を見せてください。',
 };
+const CLEAR_SOUND = {
+  label: 'クリアしたら音が鳴るようにする',
+  text: '見つけるゲームで、全部見つけたらお祝いの音が鳴るようにしてください。雰囲気に合う音を提案してください。',
+};
 const SCENE_TOUR = {
   label: 'ほかの景色へも行けるようにする',
   text: '体験する人が、ほかの景色へも順に移れるようにしたいです。合う景色の候補を見せてください。',
@@ -228,6 +233,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [findGame && !decoys && !findHint, FIND_HINT],
     [findGame && !explains, FIND_INFO],
     [findGame && oneScene, CLEAR_SCENE],
+    [findGame && !playsClearSound(config), CLEAR_SOUND],
     [oneScene, SCENE_TOUR],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],
