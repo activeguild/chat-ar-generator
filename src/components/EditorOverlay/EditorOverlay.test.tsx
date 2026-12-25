@@ -1680,6 +1680,32 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(shown().objects).toHaveLength(objects.length);
   });
 
+  it('設定の欄から直した直後にビューを押したら、ページが開くまでフォーカスを編集画面に預かる', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene', config: itConfig });
+    const dialog = screen.getByRole('dialog', { name: '3D の編集' });
+    const source = 'image-tracking-editor';
+    post({ type: 'opened' });
+    post({ source, type: 'drawn' });
+    await userEvent.click(screen.getByRole('button', { name: '機能' }));
+    const field = screen.getByLabelText('花火');
+    await userEvent.click(field);
+    expect(field).toHaveFocus();
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+    fireEvent.mouseDown(frame().parentElement as HTMLElement);
+    // 開いていないページや、直していた欄にキーを送らない
+    expect(dialog).toHaveFocus();
+    press(dialog, { key: 'e' });
+    expect(screen.getByRole('button', { name: '傾き' })).toHaveAttribute('aria-pressed', 'true');
+    nextPage();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
+    // 開いた後に押したときは、そのままページに移す
+    field.focus();
+    fireEvent.mouseDown(frame().parentElement as HTMLElement);
+    expect(frame()).toHaveFocus();
+  });
+
   it('幅が狭くて中央のページが無いときに届いた知らせは無視する', () => {
     const media = stubMatchMedia(true);
     setup();

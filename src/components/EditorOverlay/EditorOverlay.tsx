@@ -180,6 +180,8 @@ export function EditorOverlay({
   const keepsFocus = useRef(false);
   /** 組み直す前から出ていて、これから消えるページ */
   const leaving = useRef<Document | null>(null);
+  /** 開いて、キーの受け口を付け終えたページ */
+  const opened = useRef<Document | null>(null);
   // キャンバス・3D ビューは、渡した関数が変わるたびにメッセージの受け口を付け直すので、同じ関数を渡す
   const change = useCallback((next: ArConfig, separate = false) => {
     pageBefore.current = middlePage(columns.current);
@@ -293,8 +295,14 @@ export function EditorOverlay({
     const onMouseDown = (event: MouseEvent) => {
       if (!isWaiting(event.target)) return;
       event.preventDefault();
-      // まだ開いていないページには移さない（開いたら返す）
-      if (!keepsFocus.current) findFrame(columns.current)?.focus();
+      const frame = findFrame(columns.current) as HTMLIFrameElement;
+      if (frame.contentDocument === opened.current) {
+        frame.focus();
+        return;
+      }
+      // まだ開いていないページに移すと、続けて押したキーがどこにも届かない。外枠に預かり、開いたら返す
+      keepsFocus.current = true;
+      (overlay.current as HTMLDivElement).focus();
     };
     const onTouch = ({ target }: Event) => {
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
@@ -324,9 +332,11 @@ export function EditorOverlay({
       (source as Window).addEventListener('keydown', onFrameKey, true);
       (source as Window).addEventListener('pointerdown', onFrameTouch, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
-      if (data?.type !== 'opened' || !keepsFocus.current) return;
+      if (data?.type !== 'opened') return;
       // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
       if (frame.contentDocument === leaving.current) return;
+      opened.current = frame.contentDocument;
+      if (!keepsFocus.current) return;
       keepsFocus.current = false;
       if (document.activeElement === overlay.current) frame.focus();
     };
