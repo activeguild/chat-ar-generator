@@ -2059,10 +2059,12 @@ export function startAr360(THREE, config) {
   }
   // 全部見つけたお祝い。最後の物の説明が閉じるまで待つ（描画のたびに見る）
   let clearWaits = false;
-  // 説明が閉じるのを待ってからクリアのカードを開いた時刻
+  // 説明が出ているのを最後に見た時刻と、説明が閉じてすぐにクリアのカードを開いた時刻
+  let infoSeenAt = null;
   let doneAfterInfoAt = null;
   function celebrate() {
-    if (clearWaits) doneAfterInfoAt = performance.now();
+    const now = performance.now();
+    doneAfterInfoAt = isStrayTap(infoSeenAt, now) ? now : null;
     clearWaits = false;
     sceneChange.clear();
     if (doneCard) openDoneCard();
@@ -2897,7 +2899,8 @@ export function startAr360(THREE, config) {
       }
       if (!infos.isOpen()) updateGaze(dt);
     }
-    if (clearWaits && !infos.isOpen()) celebrate();
+    if (infos.isOpen()) infoSeenAt = performance.now();
+    else if (clearWaits) celebrate();
     updateHint(dt);
     sceneChange.update(dt);
     ambient?.update(dt, camera.position);
