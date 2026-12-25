@@ -64,7 +64,8 @@ const SHAPES = {
       const u = 1 - (2 * n + 1) / 42;
       const a = turn + n * GOLDEN_ANGLE;
       const r = Math.sqrt(1 - u * u);
-      const k = near1(random, 0.2);
+      // 下向きの筋は短くする（垂れる分と合わさると、低い空では地面まで落ちて見える）
+      const k = near1(random, 0.2) * (1 + 0.5 * Math.min(0, u));
       return [r * Math.cos(a) * k, u * k, r * Math.sin(a) * k];
     }).flatMap((ray) => Array.from({ length: 7 }, (_, i) => ray.map((v) => v * (1 - i * 0.09))));
   },
@@ -94,7 +95,7 @@ const SHAPES = {
 /** 消えるまでの長さと落ちる強さ。360 度・画像トラッキングのそれぞれの基準に対する倍率 */
 function lasting(shape, speed, random) {
   // 先の粒ほど強く落とすと、筋がまっすぐなままでなく、弓なりに垂れる
-  if (shape === 'willow') return { life: 1.5 + random() * 0.6, fall: 1.1 + 2 * speed ** 2 };
+  if (shape === 'willow') return { life: 1.35 + random() * 0.35, fall: 1 + 0.9 * speed ** 2 };
   if (shape === 'round') return { life: 0.7 + random() * 0.6, fall: 1 };
   // 形のある花火は、粒がそろって消えるほうが形が崩れて見えない
   return { life: 0.9 + random() * 0.3, fall: 1 };

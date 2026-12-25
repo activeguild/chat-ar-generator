@@ -2189,7 +2189,6 @@ export function startAr360(THREE, config) {
   }
   /** 花火が昇る「ヒュー」。だんだん高く、開く前に消える */
   function whistle(dir) {
-    if (!canSound(actx)) return;
     const p = makePanner();
     setPos(p, tmpV.copy(dir).multiplyScalar(6));
     const osc = actx.createOscillator();
@@ -2357,7 +2356,9 @@ export function startAr360(THREE, config) {
       return;
     }
     rising.push({ dir, axes, k: 0 });
-    whistle(dir);
+    // 押して上げたときは、電話などで止められた音を戻してから鳴らす（連発は押した結果ではないので戻さない）
+    if (view) soundWhenAwake(actx, () => whistle(dir));
+    else if (canSound(actx)) whistle(dir);
   }
   function openFirework(dir, axes) {
     const center = dir.clone().multiplyScalar(FW_DISTANCE);

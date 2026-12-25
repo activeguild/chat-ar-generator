@@ -134,6 +134,22 @@ describe('fireworkSparks（粒の飛ぶ向きと速さ。画面の右・上・�
     expect(Math.min(...rays.values())).toBeGreaterThanOrEqual(5);
   });
 
+  it('しだれは、低い空（高さ 20 度）で開いても、地平線より下へほとんど落ちない（360 度の速さ・重さで進めて見る）', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const lowest = fireworkSparks('willow', seeded(seed)).map((spark: Spark) => {
+        let y = 30 * Math.sin(20 * DEG);
+        let v = spark.y * 9;
+        for (let t = 0; t < spark.life * 2; t += 1 / 30) {
+          v = v * 0.35 ** (1 / 30) - (2.2 * spark.fall) / 30;
+          y += v / 30;
+        }
+        return y;
+      });
+      // 30 m 先の 3 度下
+      expect(Math.min(...lowest)).toBeGreaterThan(-30 * Math.sin(3 * DEG));
+    }
+  });
+
   it('ハートは、上の真ん中がくぼみ、下がとがり、左右が同じ広さになる', () => {
     const heart = sparksOf('heart');
     expect(reach(heart, 90)).toBeLessThan(reach(heart, 55) * 0.7);
