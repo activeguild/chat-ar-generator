@@ -28,6 +28,7 @@ const RUNTIME = [
   'ambient.js',
   'come-back.js',
   'context-lost.js',
+  'firework-shapes.js',
   'found-list.js',
   'shapes.js',
   'spark-points.js',
