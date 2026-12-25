@@ -1490,6 +1490,8 @@ export function startAr360(THREE, config) {
 
   // 指で押すと、pointerup でカードを開いた後に互換の mousedown が届き、既定の動作で × からフォーカスが外れる
   gl.addEventListener('mousedown', (e) => {
+    // チャット画面の入力欄にいるときは、プレビューを押したらキー操作がこちらへ届くよう、既定の動作で移す
+    if (!document.hasFocus()) return;
     if (doneCard?.hidden === false || infos?.isOpen()) e.preventDefault();
   });
 
