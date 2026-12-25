@@ -119,19 +119,28 @@ const SCENE_LOST = '景色を読み込めませんでした。';
 const LOST_MS = 6000;
 
 /**
- * 景色の読み込みの案内。say に文を渡して呼ぶ（空なら案内なし）。
+ * 景色の読み込みの案内。say に文を渡して呼ぶ（空なら案内なし。始めは読み込み中の文が出ているものとする）。
  * 文はいつも「いま見えている景色」から決める。押したことや、見えていない景色の失敗で変えると、暗いまま案内が消えたり、
  * きれいに見えている景色の上に失敗の文が出たりする
  */
 export function createTourGuide(say) {
   let base = 'loading'; // 始めの景色の元の画像（loading・ok・lost）
   let shown = 0;
+  let chosen = 0;
   let waiting = false;
   let timer = null;
+  let said = LOADING;
+  function textNow() {
+    if (timer !== null) return SCENE_LOST;
+    if (waiting || (shown === 0 && base === 'loading')) return LOADING;
+    return shown === 0 && base === 'lost' ? BASE_LOST : '';
+  }
+  // 案内の欄はほかの知らせも使うので、変わったときだけ渡す
   function tellNow() {
-    if (timer !== null) say(SCENE_LOST);
-    else if (waiting || (shown === 0 && base === 'loading')) say(LOADING);
-    else say(shown === 0 && base === 'lost' ? BASE_LOST : '');
+    const text = textNow();
+    if (text === said) return;
+    said = text;
+    say(text);
   }
   function stopTimer() {
     clearTimeout(timer);
@@ -144,14 +153,16 @@ export function createTourGuide(say) {
       tellNow();
     },
     /** 景色を選んだ。noPicture は、まだ見せる画像が無いか */
-    choose(noPicture) {
+    choose(i, noPicture) {
       stopTimer();
+      chosen = i;
       waiting = noPicture;
       tellNow();
     },
     show(i, fine) {
       shown = i;
-      waiting = false;
+      // 待っている間に、まだ見えている元の景色の画像が届くこともある
+      if (i === chosen) waiting = false;
       if (i === 0 && fine) base = 'ok';
       tellNow();
     },

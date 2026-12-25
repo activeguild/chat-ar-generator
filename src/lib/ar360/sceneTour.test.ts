@@ -413,12 +413,12 @@ describe('景色の読み込みの案内（R5）', () => {
 
   it('始めの景色を読めなかった文は、始めの景色が見えている間だけ出す', () => {
     const { guide: g, said } = guide();
-    g.choose(false);
+    g.choose(1, false);
     g.show(1, false);
     expect(said.text).toBe('');
     g.settleBase(false);
     expect(said.text).toBe('');
-    g.choose(false);
+    g.choose(0, false);
     g.show(0, false);
     expect(said.text).toBe(BASE_LOST);
     g.show(0, true);
@@ -428,17 +428,17 @@ describe('景色の読み込みの案内（R5）', () => {
   it('次の景色が届く前に戻ると、始めの景色を読めなかった文に戻る', () => {
     const { guide: g, said } = guide();
     g.settleBase(false);
-    g.choose(true);
+    g.choose(1, true);
     expect(said.text).toBe(LOADING);
-    g.choose(false);
+    g.choose(0, false);
     expect(said.text).toBe(BASE_LOST);
   });
 
   it('ほかの景色を読めなかった文は 6 秒で消え、暗いままなら始めの景色を読めなかった文に戻る', () => {
     const { guide: g, said } = guide();
     g.settleBase(false);
-    g.choose(true);
-    g.choose(false);
+    g.choose(1, true);
+    g.choose(0, false);
     g.lost();
     expect(said.text).toBe(SCENE_LOST);
     vi.advanceTimersByTime(5999);
@@ -451,7 +451,7 @@ describe('景色の読み込みの案内（R5）', () => {
     const { guide: g, said } = guide();
     g.settleBase(true);
     g.lost();
-    g.choose(false);
+    g.choose(0, false);
     expect(said.text).toBe('');
     g.lost();
     vi.advanceTimersByTime(3000);
@@ -460,5 +460,26 @@ describe('景色の読み込みの案内（R5）', () => {
     expect(said.text).toBe(SCENE_LOST);
     vi.advanceTimersByTime(3000);
     expect(said.text).toBe('');
+  });
+
+  it('次の景色を待つ間に、見えている景色の画像が届いても、読み込み中のまま', () => {
+    const { guide: g, said } = guide();
+    g.show(0, false);
+    g.choose(1, true);
+    g.show(0, true);
+    g.settleBase(true);
+    expect(said.text).toBe(LOADING);
+    g.show(1, false);
+    expect(said.text).toBe('');
+  });
+
+  it('文が変わらなければ伝えない（ほかの知らせを消さない）', () => {
+    const say = vi.fn();
+    const g = createTourGuide(say);
+    g.settleBase(true);
+    g.choose(1, false);
+    g.show(1, false);
+    g.show(1, true);
+    expect(say.mock.calls).toEqual([['']]);
   });
 });

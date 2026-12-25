@@ -742,7 +742,8 @@ export function startAr360(THREE, config) {
   function loaded(text) {
     loadGuide = text;
     // 開始画面（LP）を見ている間は、体験の案内を読み上げさせない
-    if (guiding) showGuide();
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (guiding && note.textContent !== PHOTO_FAILED) showGuide();
   }
   const textures = new THREE.TextureLoader();
   const loadTexture = (url, done, failed) => textures.load(url, done, undefined, failed);
@@ -809,7 +810,7 @@ export function startAr360(THREE, config) {
           const [name, count] = $('sceneName').children;
           name.textContent = config.tour[i].name;
           count.textContent = `${i + 1} / ${config.tour.length}`;
-          tourGuide.choose(noPicture);
+          tourGuide.choose(i, noPicture);
         },
         lost: tourGuide.lost,
       })
