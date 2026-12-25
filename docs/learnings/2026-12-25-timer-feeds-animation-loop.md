@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-済: `runtime/ar360.js` の `updateFinale`
+済: `runtime/ar360.js`
