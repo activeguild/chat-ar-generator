@@ -99,6 +99,8 @@ function blockTexts(block: LpBlock): PageText[] {
         entry('カウントダウンの日時', [dateWithWeekday(block.at)]),
         entry('過ぎた後の文', [block.done]),
       ];
+    case 'callout':
+      return [entry('お知らせの枠', [block.title], [block.text, '文'])];
     case 'howTo':
     case 'spacer':
     case 'divider':

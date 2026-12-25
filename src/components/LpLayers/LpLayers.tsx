@@ -50,6 +50,7 @@ export const BLOCK_NAMES: Record<LpBlock['type'], string> = {
   steps: '流れ',
   photos: '写真の並び',
   countdown: 'カウントダウン',
+  callout: 'お知らせの枠',
 };
 
 const NEW_TYPES: NewBlockType[] = [
@@ -68,11 +69,13 @@ const NEW_TYPES: NewBlockType[] = [
   'steps',
   'photos',
   'countdown',
+  'callout',
 ];
 
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
 export function blockSummary(block: LpBlock): string {
   const name = BLOCK_NAMES[block.type];
+  if (block.type === 'callout') return `${name}: ${block.title}`;
   if ('text' in block) return `${name}: ${block.text}`;
   if (block.type === 'list') return `${name}: ${block.items[0] ?? ''}`;
   if (block.type === 'faq') {

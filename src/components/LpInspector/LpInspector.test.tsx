@@ -477,6 +477,34 @@ describe('LpInspector', () => {
     expect(done).toHaveAccessibleDescription('40 文字以下にしてください');
   });
 
+  it('お知らせの枠: 見出し・文・枠の見た目を直す。誤りはその欄に出す（lp-callout.md の R5）', async () => {
+    const block: LpBlock = { type: 'callout', title: 'お知らせ', text: '文', look: 'line' };
+    render(<Harness initial={withBlocks([{ type: 'button', text: '始める' }, block])} />);
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: お知らせの枠' }));
+    const title = group.getByLabelText('見出し（20 文字まで）');
+    const text = group.getByLabelText('文（100 文字まで。空でもよい）');
+    const look = group.getByLabelText('枠の見た目');
+    expect([...look.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      '枠線',
+      'クーポン風の破線',
+      '塗りつぶし',
+    ]);
+    fireEvent.change(title, { target: { value: '来場特典' } });
+    fireEvent.change(text, { target: { value: '1 階\n受付で' } });
+    await userEvent.selectOptions(look, 'coupon');
+    expect(latest.lp.blocks[1]).toEqual({
+      type: 'callout',
+      title: '来場特典',
+      text: '1 階\n受付で',
+      look: 'coupon',
+    });
+    fireEvent.change(title, { target: { value: '' } });
+    fireEvent.change(text, { target: { value: 'あ'.repeat(101) } });
+    expect(title).toHaveAccessibleDescription('1 文字以上にしてください');
+    expect(text).toHaveAccessibleDescription('100 文字以下にしてください');
+  });
+
   it('全体の見た目: 揃え・縦の位置・色・書体・ボタンの角', async () => {
     render(<Harness />);
     const look = screen.getByRole('group', { name: '全体の見た目' });
