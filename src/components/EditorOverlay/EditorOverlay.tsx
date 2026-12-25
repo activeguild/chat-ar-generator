@@ -76,9 +76,13 @@ type Props = {
 
 const TITLES: Record<EditTarget, string> = { lp: 'LP の編集', scene: '3D の編集' };
 
-/** 中央のページ（キャンバス・3D ビュー）のいまの中身と、そこにフォーカスがあるか */
+/** 中央のページ（キャンバス・3D ビュー）。直した後の描き終わりを待つ間は前のページも残っている（SteadyFrame）ので、触れるほうを見る */
+const findFrame = (columns: HTMLElement | null) =>
+  columns?.querySelector<HTMLIFrameElement>('iframe:not([inert])');
+
+/** 中央のページのいまの中身と、そこにフォーカスがあるか */
 function middlePage(columns: HTMLElement | null) {
-  const frame = columns?.querySelector('iframe');
+  const frame = findFrame(columns);
   if (!frame) return null;
   return { frame, srcdoc: frame.srcdoc, focused: document.activeElement === frame };
 }
@@ -257,7 +261,7 @@ export function EditorOverlay({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 直した内容が変わったときにだけ確かめる（値は ref から読む）
   useLayoutEffect(() => {
     const last = pageBefore.current;
-    const frame = columns.current?.querySelector('iframe');
+    const frame = findFrame(columns.current);
     if (!last || !frame || (frame === last.frame && frame.srcdoc === last.srcdoc)) return;
     leaving.current = frame.contentDocument;
     if (!last.focused) return;
@@ -293,7 +297,7 @@ export function EditorOverlay({
     // そのたびに受け口を付ける（同じページに何度付けても 1 つ）。load は画像の読み込みまで待つので使わない
     const onMessage = ({ source, origin, data }: MessageEvent) => {
       if (source === null || origin !== window.location.origin) return;
-      const frame = columns.current?.querySelector('iframe');
+      const frame = findFrame(columns.current);
       if (source === window && data?.source === 'editor-overlay') {
         latest.current.step(data.type);
         return;

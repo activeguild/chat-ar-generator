@@ -5,6 +5,7 @@ import type { ImageTrackingConfig } from '../../lib/imageTracking/config';
 import { applyTransform, previewImageTracking } from '../../lib/imageTracking/editing';
 import { type PartsEditor, renderImageTrackingPage } from '../../lib/imageTracking/page';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
+import { SteadyFrame } from '../SteadyFrame/SteadyFrame';
 import { SwitchGroup } from '../SwitchGroup/SwitchGroup';
 import styles from './PartsView.module.scss';
 
@@ -133,14 +134,8 @@ export function PartsView({ projectId, config, revision, selection, onSelect, on
           再生
         </button>
       </div>
-      <iframe
-        // 再生を押すたびに開き直して、同じ設定でも登場を頭から流す
-        key={playing ? `play-${replay.count}` : 'still'}
-        ref={frame}
-        className={styles.frame}
-        title="3D ビュー"
-        srcDoc={doc}
-      />
+      {/* 再生を押すたびに開き直して、同じ設定でも登場を頭から流す */}
+      <SteadyFrame title="3D ビュー" doc={doc} replay={replay?.count ?? null} frameRef={frame} />
     </div>
   );
 }

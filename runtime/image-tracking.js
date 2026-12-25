@@ -475,6 +475,13 @@ export function startImageTracking(THREE, config) {
 
   function buildVideo(spec, part, place, aspectOfImage) {
     const video = makeVideo(spec.file, preview || spec.loop);
+    if (partsEditor) {
+      const { DefaultLoadingManager: manager } = THREE;
+      manager.itemStart(spec.file);
+      const settle = () => manager.itemEnd(spec.file);
+      video.addEventListener('loadeddata', settle, { once: true });
+      video.addEventListener('error', settle, { once: true });
+    }
     const tex = new THREE.VideoTexture(video);
     tex.colorSpace = THREE.SRGBColorSpace;
     const material = track(part, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
@@ -1527,6 +1534,14 @@ void main() {
     document.body.classList.add('desk');
     leaveLp();
     resize();
+    // 編集画面には、画像と動画の 1 コマ目を読み終えて描いてから知らせる（途中で見せると、部品が欠けて見える）
+    let loading = false;
+    THREE.DefaultLoadingManager.onStart = () => {
+      loading = true;
+    };
+    THREE.DefaultLoadingManager.onLoad = () => {
+      loading = false;
+    };
     try {
       await loadTarget();
     } catch (err) {
@@ -1634,6 +1649,7 @@ void main() {
       last = now;
       partsHost?.update();
       draw();
+      if (!loading) partsHost?.drawn();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);

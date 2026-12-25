@@ -42,7 +42,8 @@ function setup(overrides: Partial<Props> = {}) {
   return { props, ...view };
 }
 
-const frame = () => document.querySelector('iframe') as HTMLIFrameElement;
+/** 触れるほうのページ（直した後は、描き終わるまで前のページも残っている） */
+const frame = () => document.querySelector('iframe:not([inert])') as HTMLIFrameElement;
 /** キャンバスに渡している設定（srcdoc の中の JSON） */
 function shown() {
   const html = frame().getAttribute('srcdoc') as string;
@@ -1588,6 +1589,21 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     // 右の欄や上のボタンから直したときは預からない
     await userEvent.click(undo());
     expect(dialog).not.toHaveFocus();
+  });
+
+  it('前のページを残している間も、フォーカスとキーは新しいページに渡る（editor-steady-view.md の R4）', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    post({ type: 'drawn' });
+    frame().focus();
+    post({ type: 'move', index: 0, azimuth: 90, height: 1 });
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+    expect(screen.getByRole('dialog', { name: '3D の編集' })).toHaveFocus();
+    nextPage();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
+    expect(frame().title).toBe('体験の視点');
   });
 
   it('幅が狭くて中央のページが無いときに届いた知らせは無視する', () => {

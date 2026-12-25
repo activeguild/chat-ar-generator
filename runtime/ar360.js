@@ -2772,6 +2772,7 @@ export function startAr360(THREE, config) {
   // ---------- 描画ループ ----------
   // 最初の 1 フレームは 0 秒から数える（ページを開いてから開始ボタンを押すまでの時間を入れない）
   let last = null;
+  let toldDrawn = false;
   let elapsed = 0;
   // 編集画面の「体験の視点」は直すたびに組み直すので、測っても続かない
   const framePace = editor ? null : createFramePace(renderer);
@@ -2894,6 +2895,11 @@ export function startAr360(THREE, config) {
       photoWanted = false;
       shootAtFull();
     } else renderer.render(scene, camera);
+    if (editor && baseSettled && !toldDrawn) {
+      // 直す前のページと入れ替える合図（docs/specs/editor-steady-view.md）
+      toldDrawn = true;
+      tellEditor({ type: 'drawn' });
+    }
     requestAnimationFrame(loop);
   }
 

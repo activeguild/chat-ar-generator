@@ -202,6 +202,25 @@ describe('PartsView', () => {
     expect(page().editor.still).toBe(false);
   });
 
+  it('直したら、描き終えるまで前のページを残す（editor-steady-view.md）。「再生」では残さない', async () => {
+    render(<Harness />);
+    post(from({ type: 'drawn' }));
+    const before = frame();
+    act(() => changeOutside({ ...latest, title: '別' }));
+    expect(Array.from(document.querySelectorAll('iframe'))).toEqual([before, frame()]);
+    // 選択は新しいページにだけ送る
+    const spy = spyFrame();
+    act(() => selectOutside({ kind: 'part', index: 1 }));
+    expect(spy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selected: 1 }),
+      window.location.origin,
+    );
+    post(from({ type: 'drawn' }));
+    expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
+    await userEvent.click(screen.getByRole('button', { name: '再生' }));
+    expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
+  });
+
   it('打っている途中の色は灰色にして見せる', () => {
     render(<Harness />);
     act(() => changeOutside({ ...latest, parts: [{ ...text, color: '#00' }] }));
