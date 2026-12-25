@@ -196,6 +196,27 @@ describe('SampleChoices', () => {
       expect(button('「波」を聞く')).toBeEnabled();
     });
 
+    it('別の音を聞くと、前の音は「聞く」に戻る。次の音を鳴らせなくても同じ', async () => {
+      const play = vi.mocked(playSoundSample);
+      const stopPrevious = () => play.mock.calls.at(-2)?.[1]();
+      render(<SampleChoices options={sounds} multiple={false} value={[]} setValue={vi.fn()} />);
+      await userEvent.click(button('「波」を聞く'));
+      play.mockImplementation(() => {
+        stopPrevious();
+        return true;
+      });
+      await userEvent.click(button('「風鈴」を聞く'));
+      expect(button('「波」を聞く')).toBeEnabled();
+      expect(button('「風鈴」を止める')).toBeEnabled();
+      play.mockImplementation(() => {
+        stopPrevious();
+        return false;
+      });
+      await userEvent.click(button('「波」を聞く'));
+      expect(button('「風鈴」を聞く')).toBeEnabled();
+      expect(button('この端末では「波」を鳴らせません')).toBeDisabled();
+    });
+
     it('鳴っているときだけ、質問が消えたら止める', async () => {
       const list = (
         <SampleChoices options={sounds} multiple={false} value={[]} setValue={vi.fn()} />

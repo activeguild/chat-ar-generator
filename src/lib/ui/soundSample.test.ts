@@ -97,6 +97,14 @@ describe('環境音の試し聞き（sound-choice-samples.md の R2・R3）', ()
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
+  it('プレビューを押してページから離れたら止める。止まった後に離れても、もう知らせない', () => {
+    const onStop = vi.fn();
+    playSoundSample('rain', onStop);
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('blur'));
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
   it('プレビューで流れている環境音を止める', () => {
     const frame = document.body.appendChild(document.createElement('iframe'));
     const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');

@@ -16,7 +16,7 @@ export function stopSoundSample() {
 
 /**
  * 環境音を 12 秒まで試し聞きさせる。鳴るのは 1 つだけで、前の音は止める。
- * 止まったら（時間切れ・別の音・ページが隠れた）onStop を呼ぶ。鳴らせなければ false
+ * 止まったら（時間切れ・別の音・ページが隠れた・プレビューを押した）onStop を呼ぶ。鳴らせなければ false
  */
 export function playSoundSample(sound: string, onStop: () => void): boolean {
   stopSoundSample();
@@ -42,6 +42,7 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
   const stop = () => {
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('blur', stop);
     stopCurrent = undefined;
     volume.gain.setValueAtTime(VOLUME, actx.currentTime);
     volume.gain.linearRampToValueAtTime(0, actx.currentTime + FADE_OUT);
@@ -52,6 +53,8 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
   };
   const timer = setTimeout(stop, SAMPLE_MS);
   document.addEventListener('visibilitychange', onVisibility);
+  // プレビュー（iframe）を押すと blur になる。プレビューの環境音が戻るので、重ねて鳴らさない
+  window.addEventListener('blur', stop);
   stopCurrent = stop;
   return true;
 }
