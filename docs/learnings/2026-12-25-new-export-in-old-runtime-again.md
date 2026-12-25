@@ -3,6 +3,7 @@
 ## 起きたこと
 
 - 2026-12-25 クリアのカードの共有（activeguild/chat-ar-generator の `docs/specs/find-game-clear-share.md`）で、`lp-share.js` に export を足し、`ar360.js` から名前で読んだ。コードレビューで、古い iPhone に前の `lp-share.js` が残っていると AR が始まらないと分かった（2026-12-24-renamed-export-breaks-cached-page.md と同じ）
+- 2026-12-26 画像トラッキングの押したときの音（`docs/specs/image-tracking-tap-sound.md`）で、5 件目。`tap-sound.js` に関数を足して `image-tracking.js` から読んだ。コードレビューで見つかり、新しい `press-sound.js` に分けた
 
 ## 原因
 

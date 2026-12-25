@@ -532,6 +532,10 @@ describe('nextRequests（画像トラッキング）', () => {
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       [
+        '押すと音が鳴るようにする',
+        '置いた物を押すと音が鳴るようにしたいです。雰囲気に合う音を提案してください。',
+      ],
+      [
         '登場のしかたを選ぶ',
         '置いた物が登場するときの動きを変えたいです。合う動きの候補を見せてください。',
       ],
@@ -630,6 +634,7 @@ describe('nextRequests（画像トラッキング）', () => {
         fireworks: true,
         ambient: { type: 'snow', colors: ['#FFFFFF'], amount: 'few' },
         tap: { type: 'confetti', colors: ['#FFFFFF'] },
+        tapSound: 'bell',
       },
     };
     expect(labels(config)).toEqual(['色や雰囲気を変える']);

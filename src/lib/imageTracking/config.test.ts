@@ -448,7 +448,7 @@ describe('parseImageTrackingConfig', () => {
 
   it('音のボタンは音の出る部品があるときだけ', () => {
     expect(errorsOf(withParts([shape], { ui: { sound: 'top' } }))).toEqual([
-      'ui.sound: 音のボタンは、動画か声のある部品があるときだけ出せます',
+      'ui.sound: 音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）があるときだけ出せます',
     ]);
     expect(errorsOf(withParts([shape], { ui: { sound: 'none' } }))).toEqual([]);
   });

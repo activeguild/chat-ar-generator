@@ -44,6 +44,7 @@ import {
   PART_MOTION_DESCRIPTION,
   PART_MOTIONS,
   PART_PICK_UP_DESCRIPTION,
+  PART_TAP_SOUND_DESCRIPTION,
   PART_TYPES,
   SHOW_ON_PC_DESCRIPTION,
   TAP_TYPES,
@@ -781,6 +782,11 @@ export const TOOLS: BetaTool[] = [
               required: ['type'],
             },
             pickUp: { type: 'boolean', description: PART_PICK_UP_DESCRIPTION },
+            tapSound: {
+              type: 'string',
+              enum: [...TAP_SOUNDS],
+              description: PART_TAP_SOUND_DESCRIPTION,
+            },
           },
           required: ['fireworks', 'ambient'],
         },
@@ -792,7 +798,7 @@ export const TOOLS: BetaTool[] = [
             sound: {
               ...POSITION,
               description:
-                '音のオン・オフ。動画・ナレーション・声のあるキャラクターのどれかがあるときだけ出せる',
+                '音のオン・オフ。動画・ナレーション・声のあるキャラクター・押したときの音（features.tapSound）のどれかがあるときだけ出せる',
             },
           },
           required: ['sound'],

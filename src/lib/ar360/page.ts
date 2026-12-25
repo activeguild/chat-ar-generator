@@ -109,7 +109,12 @@ function howTo(config: Ar360Config): HowTo {
   if (hidesNames(config) && config.objects.some((o) => o.label)) {
     more.push('物の名前は、見つけると分かります。');
   }
-  return { heading: features.findGame ? '遊び方' : '使い方', steps, more };
+  return {
+    heading: features.findGame ? '遊び方' : '使い方',
+    steps,
+    moreHeading: 'パソコンでの操作・拡大など',
+    more,
+  };
 }
 
 /** 見つけた数の始めの表示。順番があれば最初に探す物も出す（ar360.js の countText・coveredLabel と同じ形） */
