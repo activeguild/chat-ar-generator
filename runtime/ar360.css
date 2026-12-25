@@ -243,10 +243,12 @@ body:not(.pano) #mCam .icon-camera {
     gap: 2px;
   }
 }
-/* カードを読んでいる間は、体験中の操作をしまう。撮影までの秒を数えている間は、「中止」を押せるよう残す。大きさを保つのは、隠れている間に画面の幅が変わっても目盛りを描き直せるように */
+/* カードを読んでいる間は、体験中の操作をしまう。撮影までの秒を数えている間は、「中止」のある帯だけを残す。大きさを保つのは、隠れている間に画面の幅が変わっても目盛りを描き直せるように */
 body.done-open .status,
 body.done-open:not(.photo-counting) .dock,
-body.info-open:not(.photo-counting) .dock {
+body.info-open:not(.photo-counting) .dock,
+body.done-open .dock.no-shutter,
+body.info-open .dock.no-shutter {
   position: absolute;
   visibility: hidden;
 }

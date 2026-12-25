@@ -517,6 +517,12 @@ describe('renderAr360Page の体験中の UI', () => {
     expect(ids(moved.querySelector('.hud-bottom'))).toEqual(['lookHint', 'note', 'count', 'tape']);
   });
 
+  it('撮影ボタンの無い帯に印を付ける（撮影までの秒を数えている間のカードが、撮影のある帯だけを残す）', () => {
+    const doc = render({ ui: { ...NO_UI, sound: 'top', photo: 'bottom' } });
+    const docks = [...doc.querySelectorAll('.dock')];
+    expect(docks.map((dock) => dock.className)).toEqual(['dock no-shutter', 'dock']);
+  });
+
   it('見つけた数だけの面と、目盛りの面を見分ける（説明を読む間は、目盛りだけを残す）', () => {
     const doc = render(ui({ counter: 'top', compass: 'bottom' }));
     expect(doc.querySelector('.hud-top > .status')?.className).toBe('status');

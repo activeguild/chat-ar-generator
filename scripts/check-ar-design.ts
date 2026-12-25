@@ -5,7 +5,12 @@ import { join } from 'node:path';
 export type Violation = { file: string; line: number; text: string; rule: string };
 type Declaration = { selector: string; property: string; value: string; line: number };
 
-const RAW_COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(\s*\d|(?<![\w-])(?:white|black)(?![\w-])/i;
+const COLOR_NAMES =
+  'aqua|black|blue|brown|coral|crimson|cyan|fuchsia|gold|gray|green|grey|indigo|ivory|khaki|lavender|lime|magenta|maroon|navy|olive|orange|orchid|pink|plum|purple|red|salmon|silver|snow|tan|teal|tomato|turquoise|violet|wheat|white|yellow';
+const RAW_COLOR = new RegExp(
+  `#[0-9a-f]{3,8}\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|(?<![\\w-])(?:${COLOR_NAMES})(?![\\w-])`,
+  'i',
+);
 const RADIUS = /^(?:0|50%|999px|inherit|var\(--radius-[\w-]+\))$/;
 
 // 利用者が選ぶ LP の部品と、AR の画面ではないもの（机のプレビュー・PC で画像を見せる画面・編集画面の印）
@@ -57,6 +62,9 @@ function brokenRule({ selector, property, value }: Declaration): string | null {
   // 切り抜き（mask）の黒は濃さを表すだけで、画面に出る色ではない
   const shows = selector !== ':root' && !property.includes('mask');
   if (shows && RAW_COLOR.test(value)) return '色は :root のトークンを使ってください';
+  if (property === 'font' && value !== 'inherit') {
+    return 'font でまとめず、文字の大きさは font-size に --text-* で書いてください';
+  }
   const sizeIsFree = value === 'inherit' || value.includes('var(--text-');
   if (property === 'font-size' && !sizeIsFree && !selectors.every((s) => FREE_TEXT_SIZE.test(s))) {
     return '文字の大きさは --text-* を使ってください';

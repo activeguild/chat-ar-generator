@@ -131,10 +131,12 @@ const toolBody = (icons: string[], name: string) =>
 /** 音のボタン（360 度・画像トラッキングの両方で使う）。絵は aria-pressed で替わる */
 export const SOUND_TOOL = `<button class="tool" id="snd" type="button" aria-pressed="true">${toolBody(['sound', 'muted'], '音あり')}</button>`;
 
-export const dock = (tools: string[]) =>
-  tools.length === 0
-    ? []
-    : [`<div class="dock" role="group" aria-label="操作">${tools.join('')}</div>`];
+// no-shutter は、撮影までの秒を数えている間に開いたカードが、「中止」の無い帯をしまうための印
+export function dock(tools: string[]): string[] {
+  if (tools.length === 0) return [];
+  const mark = tools.some((tool) => tool.includes('id="photo"')) ? '' : ' no-shutter';
+  return [`<div class="dock${mark}" role="group" aria-label="操作">${tools.join('')}</div>`];
+}
 
 // 上・下それぞれの中での並び順（設定では場所だけを選ぶ）。見つけた数と目盛りは 1 つの面に、操作は 1 段の帯にまとめる
 function uiParts(config: Ar360Config, slot: Slot): string[] {

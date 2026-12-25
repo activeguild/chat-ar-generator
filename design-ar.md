@@ -77,4 +77,4 @@
 
 ## 7. 検査
 
-`scripts/check-ar-design.ts`（`pnpm lint:ar`）が `runtime/*.css` を見て、色の生値・決めた段階に無い文字の大きさ・決めた値に無い角丸を落とす。利用者が選ぶ LP の部品と、編集画面だけの部品は見ない。
+`scripts/check-ar-design.ts`（`pnpm lint:ar`）が `runtime/*.css` を見て、色の生値（16 進・関数・色の名前）・`font` のまとめ書き・決めた段階に無い文字の大きさ・決めた値に無い角丸を落とす。利用者が選ぶ LP の部品と、編集画面だけの部品は見ない。

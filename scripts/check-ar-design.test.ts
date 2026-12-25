@@ -24,6 +24,11 @@ describe('check-ar-design（design-ar.md）', () => {
     [':root { font-size: 13px; }', 'font-size: 13px'],
     ['body:not(.by-pointer) .note { color: #fff; }', 'color: #fff'],
     ['#photoCount { color: #fff; }', 'color: #fff'],
+    ['.note { color: red; }', 'color: red'],
+    ['.note { outline: 2px solid Navy; }', 'outline: 2px solid Navy'],
+    ['.note { background: oklch(0.7 0.1 200); }', 'background: oklch(0.7 0.1 200)'],
+    ['.note { color: rgb(from red r g b); }', 'color: rgb(from red r g b)'],
+    ['.note { font: 700 13px sans-serif; }', 'font: 700 13px sans-serif'],
   ])('%s を落とす', (css, text) => {
     expect(found(css)).toEqual([`1 ${text}`]);
   });
@@ -46,6 +51,8 @@ describe('check-ar-design（design-ar.md）', () => {
     '.note { /* color: #fff; */ color: var(--ink); }',
     `.icon-x { --icon: url("data:image/svg+xml,%3Csvg stroke='black'/%3E"); }`,
     '.note { white-space: nowrap; }',
+    // 色の名前と同じ字を含むだけの値
+    '.note { font: inherit; animation: gold-rush 1s; color: color-mix(in srgb, var(--red) 80%, transparent); }',
     '.done-body { mask-image: linear-gradient(#000, transparent); }',
     '@import "https://example.com/a.css";',
     '.note {}',
