@@ -123,6 +123,40 @@ describe('PreviewPanel', () => {
     ]);
   });
 
+  describe('体験中に押した物（chat-point-object.md の R1・R8）', () => {
+    const tapObject = (title: string, detail: unknown) =>
+      (screen.getByTitle(title) as HTMLIFrameElement).contentWindow?.dispatchEvent(
+        new CustomEvent('ar-touch-object', { detail }),
+      );
+
+    it('どちらのプレビューからも、最後に渡した関数に 1 回だけ伝える', () => {
+      const first = vi.fn();
+      const last = vi.fn();
+      const { rerender } = render(
+        <PreviewPanel projectId="p1" version={2} onTouchObject={first} />,
+      );
+      rerender(<PreviewPanel projectId="p1" version={2} onTouchObject={last} />);
+      for (const frame of document.querySelectorAll('iframe')) fireEvent.load(frame);
+      tapObject('体験画面のプレビュー', 1);
+      expect(last).toHaveBeenCalledExactlyOnceWith(1);
+      tapObject('LP のプレビュー', 0);
+      expect(last).toHaveBeenLastCalledWith(0);
+      expect(last).toHaveBeenCalledTimes(2);
+      expect(first).not.toHaveBeenCalled();
+    });
+
+    it('この画面に届いたものは伝えず、受け取る関数が無くても止まらない', () => {
+      const onTouchObject = vi.fn();
+      const { rerender } = render(
+        <PreviewPanel projectId="p1" version={2} onTouchObject={onTouchObject} />,
+      );
+      window.dispatchEvent(new CustomEvent('ar-touch-object', { detail: 1 }));
+      rerender(<PreviewPanel projectId="p1" version={2} />);
+      tapObject('体験画面のプレビュー', 1);
+      expect(onTouchObject).not.toHaveBeenCalled();
+    });
+  });
+
   describe('鉛筆のボタン', () => {
     it('LP と体験画面の右上に出し、押すとそれぞれの編集を開く', async () => {
       stubMatchMedia(true);

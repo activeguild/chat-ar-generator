@@ -1,5 +1,19 @@
 @use "../../styles/variables" as *;
 
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: rem($spacing-sm);
+  margin-bottom: rem($spacing-xs);
+
+  p {
+    margin: 0;
+    font-weight: $font-weight-bold;
+    overflow-wrap: anywhere;
+  }
+}
+
 .list {
   display: flex;
   flex-wrap: wrap;

@@ -23,6 +23,7 @@ import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../..
 import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import { canFinish } from '../../lib/chat/finish';
 import { nextRequests } from '../../lib/chat/nextRequests';
+import { objectRequests } from '../../lib/chat/objectRequests';
 import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
@@ -203,6 +204,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [draft, setDraft] = useState('');
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
+  // プレビューで最後に押した物。書き出し直すと別の物になりうるので、押したときの版も持つ
+  const [touched, setTouched] = useState<{ index: number; version: number } | null>(null);
   const [pasted, setPasted] = useState<File | null>(null);
   const [sendingPasted, setSendingPasted] = useState<File | null>(null);
   // 落とす・貼り付けるはチャットをたたんでいてもできるので、結果が見えるようにチャットを開く
@@ -244,6 +247,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setBusy(true);
       setPlace(restored === null ? 'chat' : 'history');
       setError(null);
+      setTouched(null);
       const sent = shown.current;
       const { signal } = mounted.current;
       try {
@@ -653,6 +657,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
   const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
+  const asked =
+    touched?.version === publishedVersion ? objectRequests(config, touched.index) : null;
+  // 出せないときに押した物を覚えておくと、出せるようになったときに急に出る
+  const touchObject = (detail: unknown) => {
+    if (!requestsShown || objectRequests(config, detail) === null) return;
+    setTouched({ index: detail as number, version: publishedVersion });
+  };
   // 前の作りで書き出した AR は、書き出し直すまで、何が変わるかを出しておく
   const upgrade = project.versions.find((v) => v.version === publishedVersion)?.note;
   return (
@@ -796,7 +807,24 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   この AR は前の作りです。次に書き出すと、次のように変わります。{upgrade}
                 </p>
               )}
-              {requestsShown && <NextRequests requests={requests} onPick={pickRequest} />}
+              {requestsShown && (
+                <NextRequests
+                  key={asked === null ? 'next' : touched?.index}
+                  requests={asked?.requests ?? requests}
+                  onPick={pickRequest}
+                  heading={
+                    asked === null
+                      ? undefined
+                      : {
+                          title: asked.title,
+                          onClose: () => {
+                            setTouched(null);
+                            focusComposer();
+                          },
+                        }
+                  }
+                />
+              )}
               {pasted !== null && (
                 <PastedImage
                   file={pasted}
@@ -862,6 +890,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   : undefined
               }
               editDisabled={locked}
+              onTouchObject={touchObject}
               actions={
                 <>
                   {share !== null && (

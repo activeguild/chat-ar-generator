@@ -251,7 +251,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `UploadCard` | Claude が画像・動画・声を頼むカード。QuestionCard と同じ枠（枠線 `$color-gray-200`・角丸 `$radius-card`）に、ファイルを選ぶボタンと使わないときの答え |
 | `WaitNote` | チャットの「考えています…」の下に、10 秒たったら足す案内（時間の目安・ほかのタブを見ていてよいこと）。`$font-size-sm` で、色は「考えています…」と同じ `$color-gray-700`（`docs/specs/chat-wait-note.md`） |
 | `PastedImage` | チャットの入力欄の上の、貼り付けた画像の確認。見本（`$size-thumbnail-width` × `$size-thumbnail-height`・全体を入れる）の右に「この画像を送る」（塗り）と「やめる」（枠線）。枠線 `$color-gray-200`・角丸 `$radius-card`。ファイルをドラッグしている間の案内は ChatScreen が画面全体に重ね、中央に `$color-primary` の点線の枠で出す（`docs/specs/chat-drop-paste-image.md`） |
-| `NextRequests` | チャットの入力欄の上の「次に頼めること」（見出しは読み上げだけ）。案の丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、続けて「ほかの案」のアイコン（`docs/specs/next-requests.md`） |
+| `NextRequests` | チャットの入力欄の上の「次に頼めること」（見出しは読み上げだけ）。案の丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、続けて「ほかの案」のアイコン（`docs/specs/next-requests.md`）。プレビューの物を押すと、その物の頼み方に替わり、いちばん上に「「りんご」を直す」の見出し（`$font-weight-bold`）と、右に「閉じる」のアイコン（`ghost`）が付く（`docs/specs/chat-point-object.md`） |
 | `PreviewPanel` | 生成ページの iframe（枠線なし・`$radius-composer`）を 2 つまで並べ、右上に編集の鉛筆（`$size-touch` 角・`$shadow-raised`）。上の行の左に切り替え（`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary`）、右に「スマホで開く」のアイコンと、塗りの丸い「公開する」。モバイルは 1 つずつ（`docs/specs/create-screen-look.md`） |
 | `PublishPanel` | 横の欄の「公開する」の中身。いちばん上に PageTexts、次に塗りの「ZIP でダウンロード」と注意の文、その下に PrintQr・EmbedCode・ShareCard |
 | `PageTexts` | 「公開する」の欄のいちばん上の「公開の前に、文を確かめる」（PublishFold）。`compact` の「全部の文をコピー」と、まとまりごとの文の一覧。仮の文かもしれない文は `$color-error-text` の枠と「仮の文かもしれません」、見出しの横に数（PublishFold の `badge`）（`docs/specs/publish-text-check.md`） |

@@ -32,6 +32,24 @@ describe('NextRequests', () => {
     expect(shownLabels()).toEqual(['案1', '案2', '案3', '案4']);
   });
 
+  it('見出しを渡すと、名前と「閉じる」を案の上に出す（chat-point-object.md の R1・R5）', async () => {
+    const onClose = vi.fn();
+    render(
+      <NextRequests
+        requests={requests(6)}
+        onPick={vi.fn()}
+        heading={{ title: '「りんご」を直す', onClose }}
+      />,
+    );
+    expect(screen.getByRole('region', { name: '「りんご」を直す' })).toHaveTextContent(
+      /^「りんご」を直す案1案2案3案4$/,
+    );
+    const close = screen.getByRole('button', { name: '閉じる' });
+    expect(iconOf(close)).toBe('x');
+    await userEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('押した案の文を渡す', async () => {
     const onPick = vi.fn();
     render(<NextRequests requests={requests(3)} onPick={onPick} />);

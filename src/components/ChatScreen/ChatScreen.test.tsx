@@ -2711,5 +2711,82 @@ describe('ChatScreen', () => {
       await open(done(overrides));
       expect(region()).toBeNull();
     });
+
+    describe('プレビューの物を押したとき（chat-point-object.md）', () => {
+      const config = {
+        ...editConfig,
+        objects: editConfig.objects.map((o, i) => (i === 1 ? { ...o, label: 'りんご' } : o)),
+      };
+      const touch = (detail: unknown) =>
+        act(() => {
+          (
+            screen.getByTitle('体験画面のプレビュー') as HTMLIFrameElement
+          ).contentWindow?.dispatchEvent(new CustomEvent('ar-touch-object', { detail }));
+        });
+      const asked = () => screen.queryByRole('region', { name: '「りんご」を直す' });
+
+      it('その物の頼み方に替わり、押すと、どの物かを書いた文が入る。送信はしない（R1・R3）', async () => {
+        await open(done({ config }));
+        touch(1);
+        expect(region()).toBeNull();
+        expect(asked()).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        expect(composer()).toHaveValue('「りんご」（2 番目の物）を、いまより大きくしてください。');
+        expect(composer()).toHaveFocus();
+        await userEvent.click(screen.getByRole('button', { name: '小さくする' }));
+        expect(composer()).toHaveValue('「りんご」（2 番目の物）を、いまより小さくしてください。');
+        expect(sendMessage).not.toHaveBeenCalled();
+      });
+
+      it('別の物を押すと、その物の最初の案に替わる。「閉じる」で次に頼めることに戻る（R5）', async () => {
+        await open(done({ config }));
+        touch(0);
+        await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
+        expect(screen.queryByRole('button', { name: '色を変える' })).toBeNull();
+        touch(1);
+        expect(asked()).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '色を変える' })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+        expect(asked()).toBeNull();
+        expect(region()).toBeInTheDocument();
+        expect(composer()).toHaveFocus();
+      });
+
+      it('文を送ると、書き出し直さなくても元に戻る（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByRole('region', { name: '次に頼めること' })).toBeInTheDocument();
+        expect(asked()).toBeNull();
+      });
+
+      it('自分で書いた文がある間に押しても替わらず、文を消した後も出ない（R6）', async () => {
+        await open(done({ config }));
+        await userEvent.type(composer(), '背景を');
+        touch(1);
+        expect(asked()).toBeNull();
+        expect(composer()).toHaveValue('背景を');
+        await userEvent.clear(composer());
+        expect(asked()).toBeNull();
+        expect(region()).toBeInTheDocument();
+      });
+
+      it('物を指していない知らせは無視する（R8）', async () => {
+        await open(done({ config }));
+        for (const detail of [99, 0.5, null, { index: 1 }]) touch(detail);
+        expect(region()).toBeInTheDocument();
+      });
+
+      it.each<[string, Partial<ProjectView>]>([
+        ['質問に回答待ち', { pendingQuestion: question }],
+        ['返答待ち', { waiting: true }],
+      ])('%s のときは出さない（R6）', async (_, overrides) => {
+        await open(done({ config, ...overrides }));
+        touch(1);
+        expect(asked()).toBeNull();
+      });
+    });
   });
 });
