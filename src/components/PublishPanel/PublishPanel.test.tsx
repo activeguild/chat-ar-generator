@@ -18,6 +18,7 @@ const TEXTS = '公開の前に、文を確かめる';
 const PRINT = '印刷用の QR コードを作る';
 const EMBED = 'サイトに埋め込むコードを作る';
 const CARD = 'リンクを送ったときのカードを付ける';
+const ANNOUNCE = '告知の文を作る';
 
 const embedCode = async () => {
   const summary = screen.getByText(EMBED);
@@ -32,7 +33,7 @@ const embedCode = async () => {
 };
 
 describe('PublishPanel', () => {
-  it('ZIP の上に文を確かめる欄、下に印刷・埋め込み・カードの欄を、閉じてこの順に並べる', () => {
+  it('ZIP の上に文を確かめる欄、下に印刷・埋め込み・カード・告知の文の欄を、閉じてこの順に並べる', () => {
     render(
       <PublishPanel updating={false} projectId="p1" version={1} poster={poster} config={config} />,
     );
@@ -42,6 +43,7 @@ describe('PublishPanel', () => {
       PRINT,
       EMBED,
       CARD,
+      ANNOUNCE,
     ]);
     for (const box of boxes) expect(box).not.toHaveAttribute('open');
     const zip = screen.getByRole('button', { name: 'ZIP でダウンロード' });
@@ -56,10 +58,11 @@ describe('PublishPanel', () => {
     expect(await embedCode()).toContain(' title="宝探し" ');
   });
 
-  it('設定を読めないときは、文を確かめる欄とカードの欄を出さず、埋め込むコードのタイトルを「AR」にする', async () => {
+  it('設定を読めないときは、文を確かめる欄・カードの欄・告知の文の欄を出さず、埋め込むコードのタイトルを「AR」にする', async () => {
     render(<PublishPanel updating={false} projectId="p1" version={1} config={null} />);
     expect(screen.queryByText(CARD)).toBeNull();
     expect(screen.queryByText(TEXTS)).toBeNull();
+    expect(screen.queryByText(ANNOUNCE)).toBeNull();
     expect(screen.getByText(PRINT)).toBeInTheDocument();
     expect(await embedCode()).toContain(' title="AR" ');
   });
