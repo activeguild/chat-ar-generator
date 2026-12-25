@@ -89,6 +89,9 @@ const Layout = z.discriminatedUnion('type', [
   z.object({ type: z.literal('manual') }).strict(),
 ]);
 
+/** 並べ方の型 */
+export const LAYOUT_TYPES = Layout.options.map((option) => option.shape.type.value);
+
 const LpBackground = z.discriminatedUnion('type', [
   z.object({ type: z.literal('solid'), color: Color }).strict(),
   z.object({ type: z.literal('gradient'), from: Color, to: Color }).strict(),

@@ -355,6 +355,26 @@ describe('TOOLS', () => {
     );
   });
 
+  it('並べ方を選ぶときは、layout- を付けた値の選択肢で候補を出させる（layout-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('並べ方の見本の画像が付き'));
+    for (const text of [
+      '360 度の AR で',
+      '体験に合うものを 2〜4 個、いまの並べ方を除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'value を layout- に layout.type の値をつなげたもの',
+      'layout- の値は書かない',
+      'colors は付けない',
+      '絵の青い人が体験する人で、うすい青の向きが最初に見える正面だと、質問の文で伝える',
+      'いまの並べ方が manual なら、置いた場所が変わることは画面が質問の文に自動で足すので、自分では書かない',
+      '並べ方を選ぶ質問以外では、value を layout- で始めない',
+      '並べ方を言われた・合うものが 1 つに決まるときは、見本を出さない',
+      '物が 1 つだけなら並びの違いは出ないので',
+      '画像トラッキングには並べ方の型が無いので',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
   it('環境音を選ぶときは、sound- を付けた値の選択肢で、聞いて選べるように候補を出させる（sound-choice-samples.md の R6）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('「聞く」ボタンが付き'));
     for (const text of [
@@ -1506,7 +1526,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2079,6 +2099,43 @@ describe('parseQuestion', () => {
     // 枠の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', 'frame-sakura', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('どれですか', 'なし', 'frame-none', true)).toMatchObject({ multiple: true });
+  });
+
+  it('並べ方の見本が付く質問は、文や選択肢に型の値がある・複数選べる・色が付いているなら受け付けない（layout-choice-samples.md の R2）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'layout-ring', ...option }],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どう並べますか', { label: '一周' })).toMatchObject({
+      options: [{ label: '一周' }],
+    });
+    expect(ask('どう並べますか', { label: '一周（layout-ring）' })).toBeNull();
+    expect(ask('layout-ring でよいですか', { label: '一周' })).toBeNull();
+    expect(ask('どう並べますか', { label: '一周' }, true)).toBeNull();
+    expect(ask('どう並べますか', { label: '一周', colors: ['#1D4F8C'] })).toBeNull();
+    // 見本の無い選択肢が混ざっていても、質問の全体で見る
+    const mixed = (other: { label: string; value: string; colors?: string[] }, multiple = false) =>
+      parseQuestion('q', {
+        text: 'どう並べますか',
+        options: [{ label: '一周', value: 'layout-ring' }, other],
+        multiple,
+        allowText: true,
+      });
+    expect(mixed({ label: 'layout-ring 以外', value: 'any' })).toBeNull();
+    expect(mixed({ label: '手で置く', value: 'layout-manual' }, true)).toBeNull();
+    expect(mixed({ label: '青で', value: 'any', colors: ['#1D4F8C'] })).not.toBeNull();
+    // 並べ方の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'layout-ring', value: 'any' })).not.toBeNull();
+    expect(ask('どれですか', { label: '手で置く', value: 'layout-manual' }, true)).toMatchObject({
+      multiple: true,
+    });
   });
 
   it('聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（sound-choice-samples.md の R4）', () => {
