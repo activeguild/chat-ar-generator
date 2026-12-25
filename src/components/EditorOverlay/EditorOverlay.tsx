@@ -32,6 +32,7 @@ import { Button } from '../Button/Button';
 import { focusSelectedRow } from '../EditorRow/focusSelectedRow';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
 import { LpInspector } from '../LpInspector/LpInspector';
 import { LpLayers } from '../LpLayers/LpLayers';
@@ -530,29 +531,31 @@ export function EditorOverlay({
                     onUpload={upload}
                   />
                 )}
-                {problems.length > 0 && (
-                  <div ref={problemList} className={styles.errors} tabIndex={-1}>
-                    <p className={styles.errorsTitle}>確定する前に直してください</p>
-                    <ul className={styles.errorList}>
-                      {problems.map(({ name, reasons, selection }) => (
-                        <li key={`${name}: ${reasons[0]}`}>
-                          {selection !== null && (
-                            <button
-                              type="button"
-                              className={styles.errorPlace}
-                              // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
-                              aria-label={`${name} を開く`}
-                              onClick={() => openProblem(selection)}
-                            >
-                              {name}
-                            </button>
-                          )}
-                          {reasons.join(' / ')}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <KeepHeight resetKey={JSON.stringify(current)}>
+                  {problems.length === 0 ? null : (
+                    <div ref={problemList} className={styles.errors} tabIndex={-1}>
+                      <p className={styles.errorsTitle}>確定する前に直してください</p>
+                      <ul className={styles.errorList}>
+                        {problems.map(({ name, reasons, selection }) => (
+                          <li key={`${name}: ${reasons[0]}`}>
+                            {selection !== null && (
+                              <button
+                                type="button"
+                                className={styles.errorPlace}
+                                // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
+                                aria-label={`${name} を開く`}
+                                onClick={() => openProblem(selection)}
+                              >
+                                {name}
+                              </button>
+                            )}
+                            {reasons.join(' / ')}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </KeepHeight>
               </div>
             </div>
           </div>

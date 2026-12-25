@@ -172,7 +172,7 @@ describe('EditorOverlay', () => {
       '1 番目: 見出し1 文字以上にしてください',
     );
     expect(errors).not.toHaveTextContent('lp.blocks');
-    expect(errors.parentElement).toContainElement(
+    expect(errors.closest('.side')).toContainElement(
       screen.getByRole('group', { name: '1 番目: 見出し' }),
     );
   });
@@ -1079,6 +1079,25 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       expect(
         screen.getByRole('button', { name: '環境音を聞いて選ぶ', expanded: false }),
       ).toBeInTheDocument();
+    });
+
+    it('音を選んで誤りの欄が消えても高さを残し、ほかの項目へ移ると残さない（R1。縮むと見本の位置がずれる）', async () => {
+      const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(90);
+      stubMatchMedia(true);
+      const features = { ...editConfig.features, fireworks: false };
+      const ui = { ...editConfig.ui, sound: 'bottom' as const };
+      setup({ target: 'scene', config: { ...editConfig, features, ui } });
+      await click('機能');
+      await click('環境音を聞いて選ぶ');
+      const box = screen.getByText('確定する前に直してください').parentElement
+        ?.parentElement as HTMLElement;
+      await click('波');
+      expect(screen.queryByText('確定する前に直してください')).toBeNull();
+      expect(box).toBeInTheDocument();
+      expect(box).toHaveStyle({ minHeight: '90px' });
+      height.mockReturnValue(0);
+      await click('背景');
+      expect(box).not.toBeInTheDocument();
     });
 
     it('続けて選んでも 1 回ずつ戻り、いまの音を押しても 1 回分にならない（R5）', async () => {
