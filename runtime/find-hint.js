@@ -36,7 +36,7 @@ export function createFindHint({ pick, point, ordered }) {
   let text = '';
 
   function write() {
-    text = inside ? `${subject}が、画面の中にあります` : `${subject}は、矢印のほうです`;
+    text = inside ? `${subject}は、画面の中です` : `${subject}は、矢印の先です`;
   }
   return {
     reset() {

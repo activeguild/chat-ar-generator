@@ -94,8 +94,8 @@ describe('いま見ている向きにいちばん近い物（R3）', () => {
 
 describe('ヒントの出し方（R2〜R5）', () => {
   const FRAME = 1 / 50;
-  const OUT = 'まだ見つけていない物は、矢印のほうです';
-  const IN = 'まだ見つけていない物が、画面の中にあります';
+  const OUT = 'まだ見つけていない物は、矢印の先です';
+  const IN = 'まだ見つけていない物は、画面の中です';
   function setup(ordered = false) {
     const state = { visible: false, item: { id: 1 } as { id: number } | null };
     const point = vi.fn((_item: unknown) => state.visible);
@@ -142,11 +142,23 @@ describe('ヒントの出し方（R2〜R5）', () => {
     expect(wait(20.1)).toBe(IN);
   });
 
+  // 行数が変わると、見える所の下の端（案内の上の端）が動き、物が入ったり外れたりを繰り返す
+  it('「矢印の先」と「画面の中」の文は、替わっても行数が変わらないように同じ字数にする', () => {
+    for (const ordered of [false, true]) {
+      const { state, wait } = setup(ordered);
+      const out = wait(20.1);
+      state.visible = true;
+      const inside = wait(1);
+      expect(inside).not.toBe(out);
+      expect(inside).toHaveLength(out.length);
+    }
+  });
+
   it('決めた順番のゲームでは「次に見つける物」と出す', () => {
     const { state, wait } = setup(true);
-    expect(wait(20.1)).toBe('次に見つける物は、矢印のほうです');
+    expect(wait(20.1)).toBe('次に見つける物は、矢印の先です');
     state.visible = true;
-    expect(wait(1)).toBe('次に見つける物が、画面の中にあります');
+    expect(wait(1)).toBe('次に見つける物は、画面の中です');
   });
 
   it('見つける（reset）と、矢印と文を消して 20 秒数え直し、次の物を選び直す', () => {
