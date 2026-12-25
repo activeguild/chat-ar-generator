@@ -1305,7 +1305,8 @@ export function startAr360(THREE, config) {
     backToDone = false;
     // 数えている間に、見つけた物の説明を開いていることがある
     // iOS 16.3 以前では、前に開いたときの part-info.js（hide が無い）が残っていることがある（ar-page-file-versions.md）
-    infos.hide?.();
+    // （close は、開いた直後だけ閉じないことがある）
+    (infos.hide ?? infos.close)();
     openDoneCard();
   }
   let countAndShoot = null;
