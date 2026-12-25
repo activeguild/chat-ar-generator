@@ -953,7 +953,10 @@ void main() {
 
   // 周囲の演出は人の周り（半径 2〜12 m・高さ -1.6〜8 m）を満たす作りなので、縮めて画像の周りに置く
   const AMBIENT_SCALE = 0.08;
-  const ambient = ambientParts.createAmbient(THREE, config.features.ambient, { reduceMotion });
+  const ambient = ambientParts.createAmbient(THREE, config.features.ambient, {
+    reduceMotion,
+    place: 'image',
+  });
   const ambientHolder = new THREE.Group();
   const {
     lift,

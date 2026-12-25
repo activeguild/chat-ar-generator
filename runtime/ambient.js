@@ -98,7 +98,9 @@ const FIREFLY_STILL = 0.4; // 動かさないときの、いちばん暗いホ�
 // 流れ星。物の手前を横切らないよう、景色の球（50 m）のすぐ内側を流れる（物は 20 m まで置けるが、
 // 「散らす」の並べ方では 28 m まで離れ、「歩いて近づく」では反対側の物がさらに遠くなる）
 const STAR_RADIUS = 45;
-const STAR_WIDTH = 1.1; // にじみまで入れた幅（m）
+// 3D の編集画面のカメラは、置いた物の輪を 47 m 離れた外から見る。同じ 45 m ではカメラのすぐ前を横切るので、小さくする
+const STAR_RADIUS_EDITOR = 24;
+const STAR_WIDTH = 1.1; // にじみまで入れた幅（m。STAR_RADIUS のとき）
 const STAR_TAIL = 0.55; // 尾の長さ（1 本の道のりに対する割合）
 const STAR_STILL = 0.6; // 動かさないときに、道のりのどこで止めておくか
 
@@ -602,14 +604,15 @@ function createFireflies(THREE, palette, count, reduceMotion) {
 }
 
 /** 流れ星。空の決まった高さを、光の筋が斜めに流れては消える。1 本ごとに道と間を変えてくり返す（docs/specs/ambient-shooting-star.md） */
-function createShootingStars(THREE, palette, count, reduceMotion) {
+function createShootingStars(THREE, palette, count, reduceMotion, place) {
+  const radius = place === 'editor' ? STAR_RADIUS_EDITOR : STAR_RADIUS;
   const heads = new Float32Array(count * 3);
   const tails = new Float32Array(count * 3);
   const col = new Float32Array(count * 4);
   const side = Math.random() < 0.5 ? -1 : 1; // 流星群のように、みんな同じ側へ流れる
   const inSky = (azimuth, elevation) =>
     new THREE.Vector3().setFromSphericalCoords(
-      STAR_RADIUS,
+      radius,
       THREE.MathUtils.degToRad(90 - elevation),
       THREE.MathUtils.degToRad(azimuth),
     );
@@ -633,7 +636,7 @@ function createShootingStars(THREE, palette, count, reduceMotion) {
     };
   });
   const geo = new THREE.InstancedBufferGeometry();
-  const quad = new THREE.PlaneGeometry(1, STAR_WIDTH);
+  const quad = new THREE.PlaneGeometry(1, (STAR_WIDTH * radius) / STAR_RADIUS);
   geo.index = quad.index;
   geo.setAttribute('position', quad.getAttribute('position'));
   geo.setAttribute('uv', quad.getAttribute('uv'));
@@ -673,7 +676,9 @@ function createShootingStars(THREE, palette, count, reduceMotion) {
   };
   const streaks = new THREE.Mesh(geo, material);
   streaks.frustumCulled = false;
-  streaks.renderOrder = 1; // 奥行きを書かないので、部品（0 以下）の後に描く（ホタルと同じ）
+  // 体験の画面ではいつもいちばん奥なので、花火（-4）より先に描く（どれも奥行きを書かないので、後から描いた方が上に重なる）。
+  // 編集画面と画像トラッキングでは物の手前にも来るので、部品（0 以下）の後に描く（ホタルと同じ）
+  streaks.renderOrder = place === 'sky' ? -5 : 1;
   const group = new THREE.Group();
   group.frustumCulled = false;
   group.add(streaks);
@@ -726,7 +731,7 @@ export function placeAroundImage(type) {
  * 画面の上へ向けるのに使う。省くと +Y が上）、dispose()
  * reduceMotion が true（端末の「視差効果を減らす」）なら、粒は置くだけで動かさない
  */
-export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
+export function createAmbient(THREE, ambient, { reduceMotion = false, place = 'sky' } = {}) {
   if (!ambient || ambient.type === 'none' || !COUNTS[ambient.type]) return null;
   const { type } = ambient;
   const count = COUNTS[type][ambient.amount] ?? COUNTS[type].normal;
@@ -735,7 +740,8 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   // 色は粒ごとに順に割り当てる（3 色ならおよそ 3 分の 1 ずつ）
   const palette = ambient.colors.map((hex) => new THREE.Color(hex));
   if (type === 'butterflies') return createButterflies(THREE, palette, count, reduceMotion);
-  if (type === 'shootingStars') return createShootingStars(THREE, palette, count, reduceMotion);
+  if (type === 'shootingStars')
+    return createShootingStars(THREE, palette, count, reduceMotion, place);
   if (type === 'fireflies') return createFireflies(THREE, palette, count, reduceMotion);
 
   const home = new Float32Array(count * 3); // 揺れの中心（x, y, z）

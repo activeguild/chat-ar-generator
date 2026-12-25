@@ -916,7 +916,7 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
     expect(stars(ambient)).toEqual(placed);
   });
 
-  it('頭だけ白い、カメラを向く細い帯で描き、頭から尾の間に張る。光を足さず、部品の後に描く（決定 1・2）', () => {
+  it('頭だけ白い、カメラを向く細い帯で描き、頭から尾の間に張る。光を足さず、いちばん先に描く（決定 1・2）', () => {
     const [mesh] = build('few').object.children as unknown as {
       isMesh?: boolean;
       renderOrder: number;
@@ -926,7 +926,7 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
       };
     }[];
     if (!mesh) throw new Error('流れ星が無い');
-    expect([mesh.isMesh, mesh.geometry.instanceCount, mesh.renderOrder]).toEqual([true, 20, 1]);
+    expect([mesh.isMesh, mesh.geometry.instanceCount, mesh.renderOrder]).toEqual([true, 20, -5]);
     expect(mesh.material).toMatchObject({
       blending: THREE.NormalBlending,
       transparent: true,
@@ -943,6 +943,30 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
     expect(shader.vertexShader).toContain('modelViewMatrix * vec4( spot, 1.0 )');
     expect(shader.vertexShader).toContain('modelViewMatrix * vec4( tail, 1.0 )');
     expect(shader.vertexShader).not.toContain('#include <project_vertex>');
+  });
+
+  // 描く順は、花火 -4・光の輪 -1・部品 0（決定 2）
+  it.each([
+    ['sky', 45, -5],
+    ['editor', 24, 1],
+    ['image', 45, 1],
+  ] as const)('%s では %i m 先を流れ、描く順は %i（決定 2・10）', (place, radius, order) => {
+    stubCanvas();
+    const ambient = createAmbient(
+      THREE,
+      { type: 'shootingStars', colors: ['#ffffff'], amount: 'few' },
+      { reduceMotion: false, place },
+    );
+    if (!ambient) throw new Error('流れ星を作れない');
+    ambient.update(0, undefined);
+    const lengths = stars(ambient)
+      .filter((s) => s.light === 0) // 流れ終えた流れ星の頭は、道の終わりにある
+      .map((s) => apart(s.head, [0, 0, 0]));
+    expect(lengths.length).toBeGreaterThan(0);
+    expect(Math.min(...lengths)).toBeCloseTo(radius, 3);
+    expect(Math.max(...lengths)).toBeCloseTo(radius, 3);
+    const [mesh] = ambient.object.children as unknown as { renderOrder: number }[];
+    expect(mesh?.renderOrder).toBe(order);
   });
 
   it('作り直すときは、形・材質・絵を捨てる', () => {
