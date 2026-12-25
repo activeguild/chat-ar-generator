@@ -355,6 +355,25 @@ describe('TOOLS', () => {
     );
   });
 
+  it('揺れ方を選ぶときは、motion- を付けた値の選択肢で候補を出させる（motion-choice-samples.md の R6）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('その場で動く見本が付き'));
+    for (const text of [
+      '360 度・画像トラッキングのどちらでも',
+      '体験に合うものを 2〜4 個、相手の物のいまの揺れ方を除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'value を motion- に motion の値をつなげたもの',
+      'motion- の値は書かない',
+      'colors は付けない',
+      'どの物に付けるかを質問の文で伝える',
+      'いちばん見てほしい物を 1〜3 個選んで',
+      '揺れ方を選ぶ質問以外では、value を motion- で始めない',
+      '揺れ方を言われた・合うものが 1 つに決まるときは、聞かずに書き出す',
+      '動きを付けられる部品（3D の形・画像・文字・リンクのボタン）が無ければ',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
   it('並べ方を選ぶときは、layout- を付けた値の選択肢で候補を出させる（layout-choice-samples.md の R5）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('並べ方の見本の画像が付き'));
     for (const text of [
@@ -2192,6 +2211,35 @@ describe('parseQuestion', () => {
     // 並べ方の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', { label: 'layout-ring', value: 'any' })).not.toBeNull();
     expect(ask('どれですか', { label: '手で置く', value: 'layout-manual' }, true)).toMatchObject({
+      multiple: true,
+    });
+  });
+
+  it('揺れ方の見本が付く質問は、文や選択肢に揺れ方の値がある・複数選べる・色が付いているなら受け付けない（motion-choice-samples.md の R2）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [
+          { value: 'motion-bounce', ...option },
+          { label: 'おまかせ', value: 'any' },
+        ],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どう動かしますか', { label: '弾む' })).toMatchObject({
+      options: [{ label: '弾む', value: 'motion-bounce' }, { label: 'おまかせ' }],
+    });
+    expect(ask('どう動かしますか', { label: '弾む（motion-bounce）' })).toBeNull();
+    expect(ask('motion-bounce でよいですか', { label: '弾む' })).toBeNull();
+    expect(ask('どう動かしますか', { label: '弾む' }, true)).toBeNull();
+    expect(ask('どう動かしますか', { label: '弾む', colors: ['#1D4F8C'] })).toBeNull();
+    // 揺れ方の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('motion-bounce', { label: 'はい', value: 'yes' })).not.toBeNull();
+    expect(ask('どれですか', { label: '回る', value: 'motion-spin' }, true)).toMatchObject({
       multiple: true,
     });
   });

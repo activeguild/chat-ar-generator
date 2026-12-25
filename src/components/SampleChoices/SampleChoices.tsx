@@ -2,7 +2,7 @@ import { createComponentImplementation } from '@a2ui/react';
 import { Catalog } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { CommonSchemas } from '@a2ui/web_core/v1_0';
-import { Square, Volume2, VolumeX } from 'lucide-react';
+import { Gift, Square, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { LpSchema } from '../../lib/ar360/config';
@@ -18,6 +18,8 @@ type Props = {
     image?: string;
     colors?: string[];
     look?: LookSample;
+    /** 物の揺れ方の値 */
+    motion?: string;
     /** 環境音の値 */
     sound?: string;
   }[];
@@ -68,6 +70,15 @@ function Look({ look }: { look: LookSample }) {
   );
 }
 
+/** 物の揺れ方の見本。左右の傾きが分かるように、丸くない印を動かす */
+function Motion({ motion }: { motion: string }) {
+  return (
+    <span className={styles.motion} aria-hidden="true">
+      <Gift data-motion={motion} />
+    </span>
+  );
+}
+
 /** 環境音の試し聞き。選ぶボタンの中には置けないので、見本の場所に重ねる */
 function Listen({ sound, name }: { sound: string; name: string }) {
   const [state, setState] = useState<'idle' | 'playing' | 'failed'>('idle');
@@ -102,7 +113,7 @@ function Listen({ sound, name }: { sound: string; name: string }) {
 }
 
 /**
- * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
+ * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
  * 選び方は A2UI のチップと同じ。編集画面の形・並べ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）でも使う
  */
 export function SampleChoices({
@@ -131,6 +142,7 @@ export function SampleChoices({
             {option.image !== undefined && <Sample src={option.image} />}
             {option.look !== undefined && <Look look={option.look} />}
             {option.colors !== undefined && <Colors colors={option.colors} />}
+            {option.motion !== undefined && <Motion motion={option.motion} />}
             {option.sound !== undefined && <span className={styles.sound} aria-hidden="true" />}
             <span>{option.label}</span>
           </button>
@@ -160,6 +172,7 @@ const SampleChoicesApi = {
             buttonRadius: LpSchema.shape.buttonRadius,
           })
           .optional(),
+        motion: z.string().optional(),
         sound: z.string().optional(),
       }),
     ),

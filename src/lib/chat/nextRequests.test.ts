@@ -23,6 +23,7 @@ const full: Ar360Config = {
     azimuth: i * 90,
     distance: 5,
     glow: i === 1,
+    motion: i === 1 ? ('sway' as const) : undefined,
     decoy: i === 2,
   })),
   lp: {
@@ -83,6 +84,10 @@ describe('nextRequests（360 度）', () => {
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
       ],
       ['物を光らせる', '置いた物を光らせてください。'],
+      [
+        '物に動きを付ける',
+        '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
+      ],
       ['物の並べ方を変える', '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。'],
       ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
@@ -235,6 +240,30 @@ describe('nextRequests（360 度）', () => {
     expect(make(1, { type: 'spiral', distance: 5 })).not.toContain(LAYOUT);
     expect(make(2, { type: 'manual' })).not.toContain(LAYOUT);
     expect(labels(itConfig)).not.toContain(LAYOUT);
+  });
+
+  it('どの物の揺れ方もいつものふわふわ浮く動きなら、動きを付ける案を返す（motion-choice-samples.md の R7）', () => {
+    const MOTION = '物に動きを付ける';
+    const make = (...motions: Ar360Config['objects'][number]['motion'][]) =>
+      labels({
+        ...full,
+        layout: { type: 'ring', distance: 5 },
+        objects: motions.map((motion, i) => ({
+          ...(full.objects[i] as Ar360Config['objects'][number]),
+          motion,
+          decoy: undefined,
+          glow: true,
+        })),
+      });
+    expect(make(undefined, 'float').slice(-4)).toEqual([
+      MOTION,
+      '物の並べ方を変える',
+      '背景の景色を選び直す',
+      '色や雰囲気を変える',
+    ]);
+    expect(make('float')).toContain(MOTION);
+    expect(make(undefined, 'bounce')).not.toContain(MOTION);
+    expect(make('still')).not.toContain(MOTION);
   });
 
   it('開始画面に動きが無ければ、付ける案を返す', () => {
@@ -390,6 +419,10 @@ describe('nextRequests（画像トラッキング）', () => {
       ],
       ['花火を上げる', '花火が上がるようにしてください。'],
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
+      [
+        '物に動きを付ける',
+        '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
+      ],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
       ['開始ボタンを目立たせる', '開始ボタンに、目を引く動きを付けてください。'],
       ['見出しに飾りを付ける', '開始画面の見出しに、雰囲気に合う飾りを付けてください。'],
@@ -406,6 +439,16 @@ describe('nextRequests（画像トラッキング）', () => {
     expect(labels({ ...bare, parts: [shape, link] })).not.toContain(LINK);
     expect(labels({ ...bare, parts: [card([buy])] })).not.toContain(LINK);
     expect(labels({ ...bare, parts: [card([])] })).toContain(LINK);
+  });
+
+  it('動きを付けられる部品があり、どれにも動きが付いていないときだけ、動きを付ける案を出す（motion-choice-samples.md の R7）', () => {
+    const wanted = (...parts: Part[]) => labels({ ...bare, parts }).includes('物に動きを付ける');
+    const text: Part = { type: 'text', text: 'A', color: '#FFFFFF', ...at };
+    const image: Part = { type: 'image', file: 'image-2.png', ...at };
+    expect([shape, text, image, link].map((p) => wanted(p))).toEqual([true, true, true, true]);
+    expect(labels(itConfig)).not.toContain('物に動きを付ける');
+    expect(wanted(shape, { ...text, motion: 'still' })).toBe(true);
+    expect(wanted(shape, { ...text, motion: 'float' })).toBe(false);
   });
 
   it('手に取れる部品（説明の無い 3D の形か画像）があり、手に取って見る設定が OFF のときだけ、それを出す（part-pick-up.md の R12）', () => {
@@ -436,7 +479,7 @@ describe('nextRequests（画像トラッキング）', () => {
     const config: ImageTrackingConfig = {
       ...bare,
       target: { file: 'image-1.jpg', showOnPc: true },
-      parts: [link],
+      parts: [{ ...link, motion: 'pulse' }],
       lp: {
         ...bare.lp,
         blocks: [logo, button, share],

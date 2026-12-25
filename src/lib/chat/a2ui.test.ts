@@ -368,6 +368,48 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('物の揺れ方を選ぶ質問（motion-choice-samples.md）', () => {
+    const bounce = { label: '弾む：元気に', value: 'motion-bounce' };
+    const still = { label: '揺れない', value: 'motion-still' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('揺れ方の選択肢にだけ動かすための値を付けて、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({
+        ...question,
+        options: [bounce, still, any],
+      });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [{ ...bounce, motion: 'bounce' }, { ...still, motion: 'still' }, any],
+      });
+    });
+
+    it('前置きの無い値・無い揺れ方だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '揺れ方',
+        text: 'どれ',
+        options: [bounce],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...bounce, value: 'bounce' }] },
+        { ...question, options: [any, { label: '回る', value: 'motion-spin' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"motion":');
+      }
+    });
+  });
+
   describe('環境音を選ぶ質問（sound-choice-samples.md）', () => {
     const chime = { label: '風鈴：夏の涼しさに', value: 'sound-windchime' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -757,6 +799,13 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の並べ方の layout.type: spiral。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さ・距離・広がりは例なので、この絵に合わせて置く物・景色・LP を変えない。layout.type の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['spiral', 'layout-shelf', 'layout-manual', 'any'])).toBe('');
+  });
+
+  it('選んだ見本の揺れ方の値を、Claude にだけ伝える文にする（motion-choice-samples.md の R5）', () => {
+    expect(sampleAnswerNote([], ['motion-bounce', 'any'])).toBe(
+      '\n（選んだ見本の揺れ方の motion: bounce。ユーザーはこの揺れ方の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。質問で揺れ方を選ぶ相手にした物だけに付け、ほかの物の揺れ方は変えない。見本の形・色・動く幅・速さは例なので、物の形・色・大きさ・場所・自転・周りを回る動きは変えない。motion の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['bounce', 'motion-spin', 'any'])).toBe('');
   });
 
   it('選んだ環境音の値を、Claude にだけ伝える文にする（sound-choice-samples.md の R5）', () => {

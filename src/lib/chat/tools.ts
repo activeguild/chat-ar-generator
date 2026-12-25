@@ -2,6 +2,7 @@ import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { sampleAmbient } from '../ar/ambientSamples';
 import { sampleLayout } from '../ar/layoutSamples';
+import { sampleMotion } from '../ar/motionSamples';
 import { samplePattern } from '../ar/patternSamples';
 import { samplePhotoFrame } from '../ar/photoFrameSamples';
 import { samplePreset } from '../ar/presetSamples';
@@ -853,6 +854,15 @@ const showsLayoutValue = (text: string, options: QuestionOption[]) =>
 const mixesLayouts = (options: QuestionOption[], multiple: boolean) =>
   options.some((o) => sampleLayout(o.value) !== undefined && (multiple || o.colors !== undefined));
 
+/** 揺れ方の見本が付く質問の文に、揺れ方の値の前置きがあるか。同じ理由で断る（docs/specs/motion-choice-samples.md の R2） */
+const showsMotionValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleMotion(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('motion-'));
+
+/** 揺れ方の見本を、複数選べる質問か、色の見本と一緒に出そうとしているか。1 つの物の揺れ方は 1 つで、色は無い（同 R2） */
+const mixesMotions = (options: QuestionOption[], multiple: boolean) =>
+  options.some((o) => sampleMotion(o.value) !== undefined && (multiple || o.colors !== undefined));
+
 /** 聞いて選ぶ環境音の質問の文に、音の値の前置きがあるか。同じ理由で断る（docs/specs/sound-choice-samples.md の R4） */
 const showsSoundValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleSound(o.value) !== undefined) &&
@@ -914,6 +924,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
       showsPatternValue,
       showsPhotoFrameValue,
       showsLayoutValue,
+      showsMotionValue,
       showsSoundValue,
       showsLookValue,
       showsPresetValue,
@@ -923,6 +934,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     mixesPatterns(options, multiple) ||
     mixesPhotoFrames(options, multiple) ||
     mixesLayouts(options, multiple) ||
+    mixesMotions(options, multiple) ||
     mixesSounds(options, multiple)
   ) {
     return null;
