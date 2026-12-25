@@ -956,6 +956,47 @@ describe('runTurn', () => {
     );
   });
 
+  describe('画像の主な色を伝える（image-colors.md の R1・R3）', () => {
+    const image = {
+      file: 'image-1.png',
+      width: 4096,
+      height: 4096,
+      bytes: 5 * 1024 * 1024,
+      colors: {
+        main: [
+          { color: '#FFFFFF', share: 70 },
+          { color: '#D7263D', share: 30 },
+        ],
+        edge: '#FFFFFF',
+      },
+    };
+    const main =
+      '画像の主な色は、広い順に #FFFFFF（70%）・#D7263D（30%） です（画素から読み取った値。文字の縁や影の色も混ざります）。';
+    const edge =
+      'まわりは #FFFFFF で塗られていて透けていません。LP の背景がこれと違う色だと、四角い地が見えます。';
+
+    it('LP のカードとチャット欄では、主な色と、まわりの色を伝える', () => {
+      const { colors, ...plain } = image;
+      expect(uploadAnswer(image, 'lp')).toBe(`${uploadAnswer(plain, 'lp')}${main}${edge}`);
+      expect(uploadMessage(image)).toBe(`${uploadMessage(plain)}${main}${edge}`);
+      const clear = { ...plain, colors: { main: colors.main } };
+      expect(uploadAnswer(clear, 'lp')).toBe(`${uploadAnswer(plain, 'lp')}${main}`);
+      expect(uploadMessage(clear)).toBe(`${uploadMessage(plain)}${main}`);
+    });
+
+    it('かざす画像のカードでは、主な色だけを伝える', () => {
+      const answer = uploadAnswer(image, 'target');
+      expect(answer).toContain(main);
+      expect(answer).not.toContain('まわりは');
+    });
+
+    it('360 度背景のカードと、LP の上限を超える画像では伝えない', () => {
+      expect(uploadAnswer(image, 'background')).not.toContain('主な色');
+      expect(uploadMessage({ ...image, width: 8192 })).not.toContain('主な色');
+      expect(uploadMessage({ ...image, bytes: image.bytes + 1 })).not.toContain('主な色');
+    });
+  });
+
   it('かざす画像のカードの回答は、かざす画像に使うよう伝え、模様が少なければ確かめさせる（R5）', () => {
     const image = { file: 'image-1.jpg', width: 1200, height: 1600, bytes: 1000 };
     const use =
