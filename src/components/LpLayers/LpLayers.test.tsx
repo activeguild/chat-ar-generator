@@ -60,6 +60,9 @@ const withBlocks = (blocks: LpBlock[]): ArConfig => ({
   ...editConfig,
   lp: { ...editConfig.lp, blocks },
 });
+// 右の設定の見本の欄にも、同じ名前のボタンがある
+const partSamples = () =>
+  within(screen.getByLabelText('足す部品').closest('[data-picker]') as HTMLElement);
 const blockList = () =>
   within(
     within(screen.getByRole('navigation', { name: '部品の一覧' })).getAllByRole(
@@ -172,7 +175,7 @@ describe('LpLayers', () => {
     await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'logo');
     expect(screen.queryByLabelText('足す画像をアップロード')).toBeNull();
     expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(partSamples().getByRole('button', { name: '見本から選ぶ' }));
     await userEvent.click(screen.getByRole('button', { name: '流れ' }));
     expect(screen.getByLabelText('足す部品')).toHaveValue('steps');
     expect(screen.getByRole('button', { name: '部品を足す' })).toBeDisabled();
@@ -574,11 +577,11 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
   const kind = () => screen.getByLabelText('足す部品');
   const image = (button: HTMLElement) => button.querySelector('img')?.getAttribute('src');
   const samples = () => within(screen.getByRole('list', { name: '足す部品の見本' }));
-  const open = () => userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+  const open = () => userEvent.click(partSamples().getByRole('button', { name: '見本から選ぶ' }));
 
   it('閉じている間は、選んでいる部品の絵の付いたボタンだけを出す（R1）', async () => {
     render(<Harness />);
-    const toggle = screen.getByRole('button', { name: '見本から選ぶ', expanded: false });
+    const toggle = partSamples().getByRole('button', { name: '見本から選ぶ', expanded: false });
     expect(image(toggle)).toBe('/lp-parts/text.jpg');
     expect(screen.queryByRole('list', { name: '足す部品の見本' })).toBeNull();
     await userEvent.selectOptions(kind(), '流れ');
@@ -661,7 +664,9 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
   it('ボタンの絵が読めないときは、壊れた印を出さずに隠し、別の部品にしたらまた出す（R2）', async () => {
     render(<Harness />);
     const picture = () =>
-      screen.getByRole('button', { name: '見本から選ぶ' }).querySelector('img') as HTMLElement;
+      partSamples()
+        .getByRole('button', { name: '見本から選ぶ' })
+        .querySelector('img') as HTMLElement;
     fireEvent.error(picture());
     expect(picture()).not.toBeVisible();
     await userEvent.selectOptions(kind(), '流れ');

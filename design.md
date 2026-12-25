@@ -173,7 +173,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | 形だけで伝わる操作 | `IconButton`（分け方は 6.3） |
 | 2〜4 個から、いつも 1 つを選ぶ（見え方・操作の切り替え） | `SwitchGroup` |
 | 値を選ぶ・打つ（編集画面の設定） | `EditFields` の各欄 |
-| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`PalettePicker`・`LpThemePicker`、LP に足す部品は `LpLayers` の中の `SamplePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
+| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`PalettePicker`・`LpThemePicker`、LP に足す部品は `LpLayers` の中の、LP の背景の模様・見出しの飾り・ボタンの動きは `LpInspector` の中の `SamplePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
 | たまに直す設定をしまう | 編集画面では `FoldGroup`、「公開する」の欄では `PublishFold` |
 | たまに使う機能をまるごとしまう | `SidePanel` |
 
@@ -272,7 +272,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `LpLayers` | LP の編集画面の左の一覧。部品を EditorRow で並べ、下に「足す部品」（`SamplePicker`。断りの文は、見本の文・写真・色が例であること）と、部品を足すボタンを置く。ボタンの代わりに出るアップロードの欄は、消えても高さを残す（`KeepHeight`）（`docs/specs/editor-part-picker.md`） |
 | `PlacePicker` | 3D の編集画面（画像トラッキング）の「置き場所」のいちばん上の「かざす画像のどこに置くか」。`$size-touch` 角のます目（右の列が狭いときは幅だけ縮める）を縦横 3 つずつ（間隔 `$spacing-xs`）、枠線 `$color-gray-200`・角丸 `$radius-control` の枠の中に並べる。ます目は `$color-field` の地に `$spacing-sm` の点（`$color-gray-600`）。いまの場所は地が `$color-tint`、点が `$spacing-lg` の `$color-primary`（`docs/specs/part-place-picker.md`） |
 | `LpCanvas` | LP の編集画面の中央。上に「スマホ」「PC」の切り替え（SwitchGroup）と、縮めているときの文（`$font-size-sm`・`$color-gray-600`）、下に選んだ画面の大きさの LP（枠線 `$color-gray-200`・角丸 `$radius-card`）を中央に出す（`docs/specs/editor-lp-widths.md`） |
-| `LpInspector` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（soft）を添える（`docs/specs/editor-lp-readable.md`） |
+| `LpInspector` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（soft）を添える（`docs/specs/editor-lp-readable.md`）。背景の模様・見出しの飾り・ボタンの動きは `SamplePicker` で選び、断りの文は、見本の色が例であること（`docs/specs/lp-editor-style-samples.md`） |
 | `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
 | `LogoThemePicker` | LP の編集画面のいちばん上の「ロゴの色に合わせる」（LP にロゴがあるときだけ）。ロゴの色から作った配色を、`LpThemePicker` と同じボタンの格子で 1〜3 個出す。読み取り中・作れないときの文と案内は `$font-size-sm`・`$color-gray-600`。後から出る物で下の欄が動かないよう、ボタンが並びきる高さ（3 個分。2 列の幅なら 2 段）をいつも空けておく（`docs/specs/editor-logo-colors.md`） |
 | `SceneHierarchy` | 3D の編集画面（360 度）の左の一覧。見出しの右に「足す」の印、オブジェクトとシーンの項目を EditorRow で並べる |
@@ -280,7 +280,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音・押したときの音は、選択欄の下の閉じた「〜を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出し、「なし」の間も場所を空けておく（`docs/specs/editor-sound-samples.md`・`docs/specs/ar360-tap-sound.md`） |
 | `ScenePicker` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |
 | `FrontPicker` | 3D の編集画面（360 度）の「背景」の `FoldGroup`「正面の向きを変える」の中。360 度画像の見本（横:縦 2:1・角丸 `$radius-card`）を、正面が中央に来るように横へずらして出し、中央に `$color-primary` の縦線（2px。白で縁取る）と「正面」の印を重ねる。下に名前といまの向き（`$font-size-sm`）、つまみ（ブラウザの範囲の入力、高さ `$size-touch`、`$color-primary`）。動かす間は見本だけが動き、離すと設定が変わる（`docs/specs/background-front.md`） |
-| `SamplePicker` | 編集画面の、名前の選択欄からも見本の絵からも選べる欄（`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker` の中身と、`LpLayers` の「足す部品」）。選択欄の下に、いま選んでいるものの絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`。絵の無いものは、同じ大きさの `$color-white` の地に `$color-primary` のアイコン）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、断りの文（`$font-size-sm`・`$color-gray-700`。いつも出す）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる。押しても開いたままにする（閉じると列が動き、ダブルクリックの 2 回目が別のボタンに当たる） |
+| `SamplePicker` | 編集画面の、名前の選択欄からも見本の絵からも選べる欄（`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker` の中身と、`LpLayers` の「足す部品」、`LpInspector` の「背景の模様」「見出しの飾り」「ボタンの動き」）。選択欄の下に、いま選んでいるものの絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`。絵の無いものは、同じ大きさの `$color-white` の地に `$color-primary` のアイコン。「なし」は `$color-white` の地だけ。飾りと動きの見本は、枠の幅が 100px 以下なら 75%、72px 以下なら 45%、40px 以下なら 30% に縮める）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、断りの文（`$font-size-sm`・`$color-gray-700`。いつも出す）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる。押しても開いたままにする（閉じると列が動き、ダブルクリックの 2 回目が別のボタンに当たる） |
 | `ShapePicker` | 3D の編集画面（360 度・画像トラッキング）の「形」。`SamplePicker` で、断りの文は見本の色のこと（`docs/specs/editor-shape-picker.md`） |
 | `LayoutPicker` | 3D の編集画面（360 度）の「並べ方」。`SamplePicker` で、断りの文は絵の見方と、決めた場所が変わること。「個別に指定」は選択欄からだけ選べる。並べ方ごとに出入りする欄は、見本の下に置く（`docs/specs/editor-layout-picker.md`） |
 | `MotionPicker` | 3D の編集画面の、360 度の「揺れ方」と画像トラッキングの「出た後の動き」。`SamplePicker` で、絵の代わりに、その揺れ方で動くプレゼント箱の印（`SampleChoices` の揺れ方の見本と同じ）を、ボタンの中（地は `$color-white`）と格子に出す。断りの文は、印の形と動きの幅が例であること。揺れ方で出入りする案内の文は `KeepHeight` で包んで見本の下に置く（`docs/specs/editor-motion-picker.md`） |

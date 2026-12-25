@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LP_BUTTON_MOTIONS, LP_HEADING_MARKS } from '../ar360/config';
-import { sampleLpAccent } from './lpAccentSamples';
+import { buttonMotionSample, headingMarkSample, sampleLpAccent } from './lpAccentSamples';
 
 describe('LP の見出しの飾りと開始ボタンの動きの見本（lp-accent-choice-samples.md）', () => {
   it('すべての飾りと動きに、前置きの付いた値がある', () => {
     for (const accent of LP_HEADING_MARKS) {
+      expect(headingMarkSample(accent)).toBe(`lphead-${accent}`);
       expect(sampleLpAccent(`lphead-${accent}`)).toEqual({ field: 'lp.headingMark', accent });
     }
     for (const accent of LP_BUTTON_MOTIONS) {
+      expect(buttonMotionSample(accent)).toBe(`lpgo-${accent}`);
       expect(sampleLpAccent(`lpgo-${accent}`)).toEqual({ field: 'lp.buttonMotion', accent });
     }
   });

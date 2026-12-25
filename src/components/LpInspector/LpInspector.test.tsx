@@ -21,12 +21,15 @@ function Harness({
   onUpload = vi.fn(),
   onCutOut = vi.fn(),
   startSelected = null,
+  spy,
 }: {
   initial?: ArConfig;
   uploads?: UploadedImage[];
   onUpload?: (file: File) => Promise<UploadedImage>;
   onCutOut?: (file: string, all: boolean) => Promise<UploadedImage>;
   startSelected?: number | null;
+  /** 右の設定からの変更だけを受け取る */
+  spy?: (config: ArConfig, separate?: boolean) => void;
 }) {
   const [config, setConfig] = useState<ArConfig>(initial);
   const [selected, setSelected] = useState<number | null>(startSelected);
@@ -49,7 +52,10 @@ function Harness({
         uploads={uploads}
         errors={errors}
         selected={selected}
-        onChange={setConfig}
+        onChange={(next, separate) => {
+          setConfig(next);
+          spy?.(next, separate);
+        }}
         onUpload={onUpload}
         onCutOut={onCutOut}
       />
@@ -978,6 +984,101 @@ describe('LpInspector', () => {
     }
   });
 
+  describe('背景の模様・見出しの飾り・ボタンの動きの見本（lp-editor-style-samples.md）', () => {
+    const field = (name: string) =>
+      within(screen.getByRole('combobox', { name }).closest('[data-picker]') as HTMLElement);
+    const toggle = (name: string) => field(name).getByRole('button', { name: '見本から選ぶ' });
+    const list = (name: string) => within(field(name).getByRole('list', { name: `${name}の見本` }));
+    const solid = () =>
+      userEvent.selectOptions(screen.getByRole('combobox', { name: '背景' }), '単色');
+
+    it('選択欄の下のボタンに、いま選んでいるものの見本を出す。模様が「なし」なら絵を出さない（R1）', async () => {
+      render(<Harness />);
+      await solid();
+      expect(toggle('背景の模様').querySelector('img')).toBeNull();
+      expect(screen.queryByRole('list', { name: /の見本$/ })).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText('背景の模様'), '青海波');
+      expect(toggle('背景の模様').querySelector('img')).toHaveAttribute(
+        'src',
+        '/patterns/waves.jpg',
+      );
+      const accent = (name: string) =>
+        toggle(name).querySelector('[data-accent]')?.getAttribute('data-accent');
+      expect(accent('見出しの飾り')).toBe('lphead-none');
+      expect(accent('ボタンの動き')).toBe('lpgo-none');
+      await userEvent.selectOptions(screen.getByLabelText('見出しの飾り'), '蛍光ペン');
+      await userEvent.selectOptions(screen.getByLabelText('ボタンの動き'), '輪が広がる');
+      expect(accent('見出しの飾り')).toBe('lphead-marker');
+      expect(accent('ボタンの動き')).toBe('lpgo-ripple');
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: '背景' }),
+        '360 度背景をぼかす',
+      );
+      expect(screen.queryByRole('combobox', { name: '背景の模様' })).toBeNull();
+      // 左の一覧の「足す部品」と、飾り・動き
+      expect(screen.getAllByRole('button', { name: '見本から選ぶ' })).toHaveLength(3);
+    });
+
+    it.each([
+      [
+        '背景の模様',
+        '見本の色と濃さは例です。本物はボタンの色で、もっとうすく敷かれます',
+        ['なし', '水玉', 'しま', '市松', '青海波', '麻の葉', '星', 'ハート', '紙吹雪'],
+        ['紙吹雪', { pattern: 'confetti' }],
+      ],
+      [
+        '見出しの飾り',
+        '見本の文字と色は例です。飾りの色は、ボタンの色から決まります',
+        ['なし', '蛍光ペン', '短い下線', '両わきの斜め線'],
+        ['両わきの斜め線', { headingMark: 'rays' }],
+      ],
+      [
+        'ボタンの動き',
+        '見本の文字と色は例です。動きだけが変わります',
+        ['動きなし', '輪が広がる', '光が横切る'],
+        ['光が横切る', { buttonMotion: 'shine' }],
+      ],
+    ] as const)(
+      '%s: 開くと見本が並び、押すとその項目だけが変わる（R2〜R5）',
+      async (name, note, labels, [picked, patch]) => {
+        const spy = vi.fn();
+        render(<Harness spy={spy} />);
+        await solid();
+        await userEvent.click(toggle(name));
+        expect(screen.getAllByRole('list', { name: /の見本$/ })).toHaveLength(1);
+        expect(screen.getByText(note)).toBeInTheDocument();
+        const options = () => list(name).getAllByRole('button');
+        expect(options().map((b) => b.lastElementChild?.textContent)).toEqual(labels);
+        const [none] = options() as [HTMLElement];
+        expect(none).toHaveAttribute('aria-pressed', 'true');
+        const before = latest;
+        spy.mockClear();
+        await userEvent.click(none);
+        expect(spy).not.toHaveBeenCalled();
+        await userEvent.click(list(name).getByRole('button', { name: picked }));
+        expect(latest).toEqual({ ...before, lp: { ...before.lp, ...patch } });
+        expect(spy).toHaveBeenCalledExactlyOnceWith(latest, true);
+        expect(screen.getByLabelText(name)).toHaveDisplayValue(picked);
+        expect(list(name).getByRole('button', { name: picked })).toHaveFocus();
+      },
+    );
+
+    it('模様の「なし」は文だけ、ほかは見本の画像を出す（R2）', async () => {
+      render(<Harness />);
+      await solid();
+      await userEvent.click(toggle('背景の模様'));
+      const images = list('背景の模様')
+        .getAllByRole('button')
+        .map((b) => b.querySelector('img')?.getAttribute('src'));
+      expect(images).toEqual([
+        undefined,
+        ...['dots', 'stripes', 'check', 'waves', 'asanoha', 'stars', 'hearts', 'confetti'].map(
+          (pattern) => `/patterns/${pattern}.jpg`,
+        ),
+      ]);
+    });
+  });
+
   it('現れ方: 省略は「動きなし」で、動きを選ぶと編集画面では動かないことを添える（lp-entrance.md の R5）', async () => {
     render(<Harness />);
     const entrance = screen.getByRole('combobox', { name: '現れ方' });
@@ -1200,7 +1301,9 @@ describe('LpInspector', () => {
       onUpload: vi.fn(),
       onCutOut: vi.fn(),
     };
-    const { rerender } = render(<LpInspector projectId="p1" config={editConfig} {...props} />);
+    const { rerender } = render(<LpInspector projectId="p1" config={editConfig} {...props} />, {
+      wrapper: FoldProvider,
+    });
     const kind = screen.getByLabelText('背景');
     await userEvent.selectOptions(kind, 'image');
     expect(kind).toHaveValue('image');
