@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { iconOf } from '../../../test/iconOf';
@@ -168,6 +168,40 @@ describe('PreviewPanel', () => {
         }
         onEdit.mockClear();
       }
+    });
+
+    it('プレビューに指を置くと試し聞きを止める。表示を切り替えた後・中のページが入れ替わった後も同じ（sound-choice-samples.md の R3）', async () => {
+      stubMatchMedia(true);
+      render(<PreviewPanel projectId="p1" version={2} />);
+      const frame = (title: string) => screen.getByTitle(title) as HTMLIFrameElement;
+      const touch = (title: string) =>
+        (frame(title).contentWindow as Window).dispatchEvent(new Event('pointerdown'));
+      touch('LP のプレビュー');
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+      await userEvent.click(screen.getByRole('button', { name: 'LP' }));
+      await userEvent.click(screen.getByRole('button', { name: '体験画面' }));
+      touch('体験画面のプレビュー');
+      expect(stopSoundSample).toHaveBeenCalledTimes(2);
+      const next = new EventTarget();
+      vi.spyOn(frame('体験画面のプレビュー'), 'contentWindow', 'get').mockReturnValue(
+        next as Window,
+      );
+      fireEvent.load(frame('体験画面のプレビュー'));
+      next.dispatchEvent(new Event('pointerdown'));
+      expect(stopSoundSample).toHaveBeenCalledTimes(3);
+    });
+
+    it('読み込みに失敗したプレビューに触れられなくても、画面は止まらず、理由を残す', () => {
+      stubMatchMedia(true);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      render(<PreviewPanel projectId="p1" version={2} />);
+      const failure = new DOMException('cross-origin', 'SecurityError');
+      const frame = screen.getByTitle('LP のプレビュー');
+      vi.spyOn(frame as HTMLIFrameElement, 'contentWindow', 'get').mockImplementation(() => {
+        throw failure;
+      });
+      fireEvent.load(frame);
+      expect(error).toHaveBeenCalledWith(failure);
     });
 
     it('押すと、チャットの試し聞きも止める（sound-choice-samples.md の R3）', async () => {

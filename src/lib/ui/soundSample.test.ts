@@ -105,17 +105,6 @@ describe('環境音の試し聞き（sound-choice-samples.md の R2・R3）', ()
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
-  it('プレビューに指を置いたら止める（なぞって見回すだけでは、フォーカスが移らず blur にならない）', () => {
-    const frame = document.body.appendChild(document.createElement('iframe'));
-    const inside = frame.contentWindow as Window;
-    const onStop = vi.fn();
-    playSoundSample('rain', onStop);
-    inside.dispatchEvent(new Event('pointerdown'));
-    inside.dispatchEvent(new Event('pointerdown'));
-    expect(onStop).toHaveBeenCalledTimes(1);
-    frame.remove();
-  });
-
   it('プレビューで流れている環境音を止める', () => {
     const frame = document.body.appendChild(document.createElement('iframe'));
     const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');

@@ -10,7 +10,7 @@
 
 ## 学び
 
-「プレビューに触れた」を外のページで知りたいときは、`blur` に頼らず、同じオリジンの iframe の `contentWindow` で `pointerdown` を受ける。iframe をまたぐ操作の QA は、マウスだけでなくタッチのドラッグでも確かめる。
+「プレビューに触れた」を外のページで知りたいときは、`blur` に頼らず、同じオリジンの iframe の `contentWindow` で `pointerdown` を受ける。受け口は中のページが入れ替わると消えるので、iframe を出す側で、開いたときと `load` のたびに付ける。読み込みに失敗したエラー画面は別オリジンで、触れるだけで例外になる（`src/components/PreviewPanel/PreviewPanel.tsx`）。iframe をまたぐ操作の QA は、マウスだけでなくタッチのドラッグでも確かめる。
 
 ## 昇格先
 

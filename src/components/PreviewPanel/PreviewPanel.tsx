@@ -29,6 +29,19 @@ const VIEWS: { value: View; label: string; Icon: LucideIcon }[] = [
 
 const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
+/**
+ * プレビューに触れると、その環境音が戻るので、チャットの試し聞きを止める。指でなぞるだけではこの画面の blur にならない。
+ * 中のページが入れ替わると受け口も消えるので、開いたときと読み込むたびに付ける（同じページに何度付けても 1 つ）
+ */
+function stopSampleOnTouch(frame: HTMLIFrameElement | null) {
+  try {
+    frame?.contentWindow?.addEventListener('pointerdown', stopSoundSample);
+  } catch (err) {
+    // 読み込みに失敗したページ（ブラウザのエラー画面）には触れられない
+    console.error(err);
+  }
+}
+
 export function PreviewPanel({ projectId, version, onEdit, editDisabled = false, actions }: Props) {
   const [chosen, setView] = useState<View>('both');
   const wide = useWideScreen();
@@ -79,6 +92,8 @@ export function PreviewPanel({ projectId, version, onEdit, editDisabled = false,
                   title="LP のプレビュー"
                   src={src}
                   allow={ALLOW}
+                  ref={stopSampleOnTouch}
+                  onLoad={(e) => stopSampleOnTouch(e.currentTarget)}
                 />
                 {pencil('lp', 'LP を編集')}
               </div>
@@ -91,6 +106,8 @@ export function PreviewPanel({ projectId, version, onEdit, editDisabled = false,
                   title="体験画面のプレビュー"
                   src={`${src}&mode=experience`}
                   allow={ALLOW}
+                  ref={stopSampleOnTouch}
+                  onLoad={(e) => stopSampleOnTouch(e.currentTarget)}
                 />
                 {pencil('scene', '3D を編集')}
               </div>
