@@ -413,6 +413,15 @@ describe('nextRequests（360 度）', () => {
       { type: 'countdown', label: '開催まで', at: '2026-08-01T10:00', done: '開催中です' },
       { type: 'lineup', entries: [] },
       { type: 'stats', figures: [] },
+      {
+        type: 'compare',
+        before: 'image-1.jpg',
+        beforeLabel: '',
+        after: 'image-1.jpg',
+        afterLabel: '',
+        shape: 'wide',
+        caption: '',
+      },
     ];
     for (const part of [callout, steps, ...others]) {
       expect(make([button, part]), part.type).not.toContain(PART);

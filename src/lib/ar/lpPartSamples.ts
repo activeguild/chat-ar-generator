@@ -20,6 +20,7 @@ export const LP_PART_TYPES: readonly NewBlockType[] = [
   'callout',
   'lineup',
   'stats',
+  'compare',
 ];
 
 /**

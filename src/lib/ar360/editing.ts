@@ -197,7 +197,20 @@ export function photosBlock(files: string[]): LpBlock {
   return { type: 'photos', photos };
 }
 
-/** 新しい部品。画像・ロゴ・写真の並びは LP の上限に収まる最新のアップロードで作り、無ければ null */
+/** 見比べる写真の始まりの形。1 枚しか無ければ同じ画像を 2 回置く（後で選び直せる） */
+export function compareBlock(files: string[]): LpBlock {
+  return {
+    type: 'compare',
+    before: files[0] as string,
+    beforeLabel: '前',
+    after: files.at(-1) as string,
+    afterLabel: '後',
+    shape: 'wide',
+    caption: '',
+  };
+}
+
+/** 新しい部品。画像・ロゴ・写真の並び・見比べる写真は LP の上限に収まる最新のアップロードで作り、無ければ null */
 export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock | null {
   switch (type) {
     case 'heading':
@@ -254,12 +267,14 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
         at: initialCountdownAt(Date.now()),
         done: '開催中です',
       };
+    case 'compare':
     case 'photos': {
       const files = uploads
         .filter((u) => withinLimits(u, LP_IMAGE_LIMITS))
         .slice(-MIN_PHOTOS)
         .map((u) => u.file);
-      return files.length === 0 ? null : photosBlock(files);
+      if (files.length === 0) return null;
+      return type === 'photos' ? photosBlock(files) : compareBlock(files);
     }
     case 'image':
     case 'logo': {

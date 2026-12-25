@@ -521,6 +521,75 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('見比べる写真: 画像・名前・枠の形・説明を直し、左右を 1 回で入れ替える（lp-compare.md の R5）', async () => {
+    const [one, two] = ['image-2.png', 'image-3.png'].map((file) => ({
+      file,
+      width: 512,
+      height: 512,
+      bytes: 1000,
+    })) as [UploadedImage, UploadedImage];
+    render(
+      <Harness
+        uploads={[one, two]}
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          {
+            type: 'compare',
+            before: one.file,
+            beforeLabel: '前',
+            after: one.file,
+            afterLabel: '後',
+            shape: 'wide',
+            caption: '',
+          },
+        ])}
+      />,
+    );
+    await userEvent.click(blockList()[1]?.querySelector('button') as HTMLElement);
+    const group = within(screen.getByRole('group', { name: '2 番目: 見比べる写真' }));
+    const type = (label: string, value: string) =>
+      fireEvent.change(group.getByLabelText(label), { target: { value } });
+    type('右の写真', two.file);
+    type('左の名前（10 文字まで。空でもよい）', '昔');
+    type('右の名前（10 文字まで。空でもよい）', '今');
+    type('説明（40 文字まで。空でもよい）', '駅前');
+    await userEvent.selectOptions(group.getByLabelText('枠の形'), '縦長');
+    const edited = {
+      type: 'compare',
+      before: one.file,
+      beforeLabel: '昔',
+      after: two.file,
+      afterLabel: '今',
+      shape: 'tall',
+      caption: '駅前',
+    };
+    expect(latest.lp.blocks[1]).toEqual(edited);
+    const swap = group.getByRole('button', { name: '左右を入れ替える' });
+    expect(iconOf(swap)).toBe('arrow-left-right');
+    await userEvent.click(swap);
+    const swapped = {
+      ...edited,
+      before: two.file,
+      beforeLabel: '今',
+      after: one.file,
+      afterLabel: '昔',
+    };
+    expect(latest.lp.blocks[1]).toEqual(swapped);
+    type('左の写真', one.file);
+    expect(latest.lp.blocks[1]).toEqual({ ...swapped, before: one.file });
+
+    for (const [label, over, limit] of [
+      ['左の名前（10 文字まで。空でもよい）', 11, 10],
+      ['右の名前（10 文字まで。空でもよい）', 11, 10],
+      ['説明（40 文字まで。空でもよい）', 41, 40],
+    ] as const) {
+      type(label, 'あ'.repeat(over));
+      expect(group.getByLabelText(label)).toHaveAccessibleDescription(
+        `${limit} 文字以下にしてください`,
+      );
+    }
+  });
+
   it('写真の並び: LP に使える画像が無くなっていれば、写真を足せない（lp-photos.md の R4）', async () => {
     const photo = { file: 'image-9.png', caption: '' };
     render(

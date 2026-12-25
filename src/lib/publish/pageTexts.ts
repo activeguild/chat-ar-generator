@@ -113,6 +113,12 @@ function blockTexts(block: LpBlock): PageText[] {
         const figure = entry(`数字: ${label}`, [value, '0']);
         return { ...figure, placeholder: figure.placeholder || isPlaceholder(label, '項目') };
       });
+    case 'compare':
+      return [
+        entry('見比べる写真の左の名前', [block.beforeLabel]),
+        entry('見比べる写真の右の名前', [block.afterLabel]),
+        entry('見比べる写真の説明', [block.caption]),
+      ];
     case 'howTo':
     case 'spacer':
     case 'divider':

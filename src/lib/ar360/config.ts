@@ -146,6 +146,9 @@ export const STEP_ICONS = [
 export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 8;
 
+/** 見比べる写真の枠の形（docs/specs/lp-compare.md） */
+export const COMPARE_SHAPES = ['wide', 'square', 'tall'] as const;
+
 /** 紹介の一覧の組の数の上限（docs/specs/lp-lineup.md） */
 export const MAX_LINEUP = 6;
 
@@ -302,6 +305,18 @@ const LpBlock = z.discriminatedUnion('type', [
         )
         .min(1)
         .max(MAX_STATS),
+    })
+    .strict(),
+  // 見比べる写真。2 枚を重ね、境目を動かして見比べる（docs/specs/lp-compare.md）
+  z
+    .object({
+      type: z.literal('compare'),
+      before: ImageFile,
+      beforeLabel: z.string().max(10),
+      after: ImageFile,
+      afterLabel: z.string().max(10),
+      shape: z.enum(COMPARE_SHAPES),
+      caption: z.string().max(40),
     })
     .strict(),
 ]);

@@ -186,6 +186,24 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(base, photos('二', '一'))).toBeNull();
   });
 
+  it('見比べる写真は、欄ごとに別の欄。左右の入れ替えはまとめない（lp-compare.md の R5）', () => {
+    const block = {
+      type: 'compare',
+      before: 'image-1.jpg',
+      beforeLabel: '昔',
+      after: 'image-2.png',
+      afterLabel: '今',
+      shape: 'wide',
+      caption: '',
+    } as const;
+    const compare = (patch: object) =>
+      lp({ blocks: [{ ...block, ...patch } as LpBlock, ...editConfig.lp.blocks] });
+    const base = compare({});
+    expect(changePlace(base, compare({ beforeLabel: '前' }))).toBe('lp.blocks.0.beforeLabel');
+    expect(changePlace(base, compare({ caption: '駅前' }))).toBe('lp.blocks.0.caption');
+    expect(changePlace(base, compare({ beforeLabel: '今', afterLabel: '昔' }))).toBeNull();
+  });
+
   it('紹介の一覧は、組ごと・欄ごとに別の欄。写真を外す・組を足す・消す・動かすはまとめない（lp-lineup.md の R4）', () => {
     const entry = (name: string, patch: object = {}) => ({
       file: 'image-1.jpg',

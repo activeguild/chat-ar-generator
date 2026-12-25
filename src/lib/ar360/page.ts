@@ -393,6 +393,17 @@ function blockHtml(
         )
         .join('')}</ul>`;
     }
+    // 境目は lp-compare.js が動かす。名前は画像の代わりの文で読まれるので、2 回読ませない
+    case 'compare': {
+      const side = (file: string, label: string, name: string) => {
+        const plain = label.trim() === '';
+        const tag = plain ? '' : `<b aria-hidden="true">${escapeHtml(label)}</b>`;
+        return `<div><img src="./${file}" alt="${plain ? name : escapeHtml(label)}" loading="lazy">${tag}</div>`;
+      };
+      const caption =
+        block.caption.trim() === '' ? '' : `<figcaption>${escapeHtml(block.caption)}</figcaption>`;
+      return `<figure class="lp-compare lp-compare-${block.shape}"><div class="lp-compare-frame">${side(block.before, block.beforeLabel, '左の写真')}${side(block.after, block.afterLabel, '右の写真')}<input type="range" min="0" max="100" step="5" value="50" aria-label="写真の境目" aria-valuetext="左の写真が 50% 見えています"><i aria-hidden="true"></i></div>${caption}</figure>`;
+    }
     // 残りの数は lp-countdown.js が入れる
     case 'countdown':
       return `<div class="lp-countdown" data-at="${escapeHtml(block.at)}+09:00" data-done="${escapeHtml(block.done)}"><p>${escapeHtml(block.label)}</p><div role="timer">${['日', '時間', '分', '秒'].map((unit) => `<span><b>-</b>${unit}</span>`).join('')}</div></div>`;
@@ -519,6 +530,7 @@ const NESTED_SCRIPTS = [
   'found-list.js',
   'frame-pace.js',
   'look-hint.js',
+  'lp-compare.js',
   'lp-countdown.js',
   'lp-scenery.js',
   'lp-scroll-in.js',
