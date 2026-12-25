@@ -61,7 +61,7 @@ describe('EntrancePicker（editor-entrance-picker.md）', () => {
     expect(screen.queryByRole('list')).toBeNull();
   });
 
-  it('見本を押すごとに別の 1 回分として知らせ、いまの登場のしかたを押しても何も知らせない（R3・R4・R7）', async () => {
+  it('見本を押すごとに別の 1 回分として知らせ、いまの登場のしかたを押しても何も知らせない（R3・R4・R8）', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
     await userEvent.click(samples().getByRole('button', { name: '降ってくる' }));

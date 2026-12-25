@@ -1095,8 +1095,44 @@ describe('PartsInspector', () => {
       expect(kept).toHaveStyle({ minHeight: '36px' });
     });
 
+    it('別の部品を選んでも開いたままで、その部品の登場の仕方が選ばれて見える。出た後の動きの見本は開かない（R7）', async () => {
+      const text: ImageTrackingPart = { type: 'text', text: 'あ', color: '#000000', ...at };
+      const initial = withParts(text, { ...text, text: 'い', appear: 'pop' });
+      const { rerender } = render(<Harness initial={initial} selection={part0} />);
+      await userEvent.click(toggleOf('data-entrance'));
+      const pressed = () => samples().getByRole('button', { pressed: true }).textContent;
+      expect(pressed()).toBe('ふわっと出る');
+      rerender(<Harness initial={initial} selection={{ kind: 'part', index: 1 }} />);
+      expect(pressed()).toBe('飛び出す');
+      expect(screen.queryByRole('list', { name: '出た後の動きの見本' })).toBeNull();
+    });
+
+    it('「起き上がる」のまま傾きを変えると、案内がその場で入れ替わる（R6）', async () => {
+      const spec: ImageTrackingPart = { type: 'text', text: 'あ', color: '#000000', ...at };
+      render(
+        <Harness initial={withParts({ ...spec, tilt: 0, appear: 'stand' })} selection={part0} />,
+      );
+      expect(screen.getByText(FLAT)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('傾き（0 = 寝かせる・90 = 立てる）'), {
+        target: { value: '1' },
+      });
+      expect(screen.getByText(PLAY)).toBeInTheDocument();
+      expect(screen.queryByText(FLAT)).toBeNull();
+    });
+
     it.each<[string, ImageTrackingPart, string]>([
       ['傾き 0 の文字', { type: 'text', text: 'あ', color: '#000000', ...at, tilt: 0 }, FLAT],
+      ['傾き 0 の画像', { type: 'image', file: 'image-2.png', ...at, tilt: 0 }, FLAT],
+      [
+        '傾き 0 のスライド',
+        { type: 'slides', files: ['image-2.png', 'image-4.png'], ...at, tilt: 0 },
+        FLAT,
+      ],
+      [
+        '傾き 0 の、画像に重ねない動画',
+        { type: 'video', file: 'video-1.mp4', fitImage: false, loop: true, ...at, tilt: 0 },
+        FLAT,
+      ],
       ['傾き 1 の文字', { type: 'text', text: 'あ', color: '#000000', ...at, tilt: 1 }, PLAY],
       [
         '傾き 0 の 3D の形',
