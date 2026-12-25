@@ -36,6 +36,8 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
   volume.connect(actx.destination);
   playAmbientSound(actx, sound, volume);
 
+  // プレビューは同じオリジンのページ
+  const previews = [...document.querySelectorAll('iframe')];
   const onVisibility = () => {
     if (document.hidden) stop();
   };
@@ -43,6 +45,7 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('blur', stop);
+    for (const frame of previews) frame.contentWindow?.removeEventListener('pointerdown', stop);
     stopCurrent = undefined;
     volume.gain.setValueAtTime(VOLUME, actx.currentTime);
     volume.gain.linearRampToValueAtTime(0, actx.currentTime + FADE_OUT);
@@ -53,8 +56,9 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
   };
   const timer = setTimeout(stop, SAMPLE_MS);
   document.addEventListener('visibilitychange', onVisibility);
-  // プレビュー（iframe）を押すと blur になる。プレビューの環境音が戻るので、重ねて鳴らさない
+  // プレビューに触れると、その環境音が戻るので、重ねて鳴らさない。指でなぞるだけでは blur にならない
   window.addEventListener('blur', stop);
+  for (const frame of previews) frame.contentWindow?.addEventListener('pointerdown', stop);
   stopCurrent = stop;
   return true;
 }
