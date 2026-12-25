@@ -1485,6 +1485,9 @@ describe('写真の日付（photo-date.md）', () => {
 
     it('撮影ボタンも省いたら、どちらも残す', () => {
       expect(keepOmitted(previous, valid)).toEqual(previous);
+      expect(keptNotice(previous, valid)).toBe(
+        'ui.photo（bottom）と ui.photoDate（true）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。写真に日付を入れるのをやめるときは ui.photoDate に false を書いてください。',
+      );
     });
 
     it('撮影ボタンを出さない書き出しでは引き継がない', () => {

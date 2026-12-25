@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { captionBand, photoDay, photoText } from '../../../runtime/ar360.js';
 
 /** 1 文字の幅が文字の大きさと同じ書体（全角）で測ったふりをする */
@@ -37,9 +37,12 @@ describe('photoDay（撮った日付。photo-date.md の R1）', () => {
     expect(photoDay(new Date(2026, 0, 5, 23, 59, 59))).toBe('2026.01.05');
   });
 
-  it('端末の時間帯の日付にする（日付が変わった直後も、前の日にならない）', () => {
-    expect(photoDay(new Date(2026, 0, 1, 0, 0))).toBe('2026.01.01');
-    expect(photoDay(new Date(2025, 11, 31, 23, 59))).toBe('2025.12.31');
+  it.each([
+    ['Asia/Tokyo', '2026.01.01'],
+    ['America/New_York', '2025.12.31'],
+  ])('端末の時間帯（%s）の日付にする', (zone, day) => {
+    vi.stubEnv('TZ', zone);
+    expect(photoDay(new Date('2025-12-31T15:30:00Z'))).toBe(day);
   });
 });
 
