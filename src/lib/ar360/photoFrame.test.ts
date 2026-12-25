@@ -64,6 +64,10 @@ describe('frameLayout（写真に枠を継ぎ足した紙の大きさ）', () =>
     });
     // instant の下のふちは、もとから足りている
     expect(frameLayout(780, 1688, 'instant', 112)).toMatchObject({ height: 1907 });
+    // 文字と日付の 2 行（photo-date.md）では足りないので、ほかの枠と同じ高さまで広げる
+    for (const frame of ['gold', 'instant']) {
+      expect(frameLayout(780, 1688, frame, 154)).toMatchObject({ height: 1924 });
+    }
   });
 });
 
@@ -128,28 +132,31 @@ describe('framePieces（ふちに散らす絵柄）', () => {
   );
   sizes.push([780, 1328], [1688, 780], [1280, 720], [1920, 1080], [2560, 1440]);
 
-  /** 条件に合わない絵柄がある写真の大きさ。caption は文字の有無 */
+  /** 帯の高さと、帯の中心から文字の下端まで（文字の大きさに対する倍率）。文字だけの 1 行と、日付もある 2 行（photo-date.md） */
+  const LINES = [undefined, { band: 2.6, below: 0.5 }, { band: 3.6, below: 1 }];
+
+  /** 条件に合わない絵柄がある写真の大きさ。lines は文字と日付（無ければ undefined） */
   const failing = (
     frame: string,
-    bad: (paper: Paper, short: number, caption: boolean) => boolean,
+    bad: (paper: Paper, short: number, lines: (typeof LINES)[number]) => boolean,
   ) =>
     sizes.flatMap(([width, height]) =>
-      [false, true].flatMap((caption) => {
+      LINES.flatMap((lines) => {
         const short = Math.min(width, height);
         const paper = frameLayout(
           width,
           height,
           frame,
-          caption ? Math.round(short * 0.055 * 2.6) : 0,
+          lines ? Math.round(short * 0.055 * lines.band) : 0,
         );
-        return bad(paper, short, caption) ? [`${width}×${height} 文字${caption}`] : [];
+        return bad(paper, short, lines) ? [`${width}×${height} 帯${lines?.band}`] : [];
       }),
     );
 
   it.each(SCATTERED)('%s は、四辺すべてに散らし、紙からも写真・文字にもはみ出さない', (frame) => {
-    const bad = failing(frame, (paper, short, caption) => {
-      const bottomEdge = caption
-        ? paper.height - (captionTop(paper, short) + short * 0.055)
+    const bad = failing(frame, (paper, short, lines) => {
+      const bottomEdge = lines
+        ? paper.height - (paper.captionY + short * 0.055 * lines.below)
         : paper.x;
       const sides = new Set<string>();
       const inside = framePieces(paper.width, paper.height, short, frame).every(

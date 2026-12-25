@@ -71,6 +71,14 @@ describe('changedKeys', () => {
     expect(changedKeys(text, empty)).toEqual(['ui.photoCaption']);
   });
 
+  it('写真の日付を OFF に戻しただけなら変わったものとせず、ON にしたら ui.photoDate', () => {
+    const before = { title: 'a', ui: { photo: 'top' } };
+    const off = { title: 'a', ui: { photo: 'top', photoDate: false } };
+    const on = { title: 'a', ui: { photo: 'top', photoDate: true } };
+    expect(changedKeys(before, off)).toEqual([]);
+    expect(changedKeys(off, on)).toEqual(['ui.photoDate']);
+  });
+
   it('写真の枠を「なし」にしただけなら変わったものとせず、選んだら ui.photoFrame', () => {
     const before = { title: 'a', ui: { photo: 'top' } };
     const none = { title: 'a', ui: { photo: 'top', photoFrame: 'none' } };
