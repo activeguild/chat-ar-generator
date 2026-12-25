@@ -7,8 +7,8 @@ import { z } from 'zod';
 export type ImageColors = { main: { color: string; share: number }[]; edge?: string };
 
 const MAX_COLORS = 8;
-/** 1 つの色にまとめる近さ（RGB の距離）。JPEG のばらつきより広く、違う色に見える差より狭い */
-const SAME = 40;
+/** 1 つの色にまとめる近さ（RGB の距離）。JPEG のばらつきより広く、白地の上の淡い色（白との差 30 ほど）より狭い */
+const SAME = 24;
 const MIN_SHARE = 0.01;
 const EDGE_SHARE = 0.95;
 const HALF_OPAQUE = 128;
@@ -46,7 +46,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[
 const hex = (color: Point) =>
   `#${color.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
-/** 色を、近いものどうしでまとめて広い順に返す。代表の色は、まとめた中でいちばん広い色 */
+/** 色を、近いものどうしでまとめて広い順に返す。代表の色は、まとめた中でいちばん広い箱の平均 */
 function groupColors(points: Point[]): Group[] {
   // 先に各成分 16 段階の箱に分けて数える（画素を 1 つずつ比べると遅い）
   const bins = new Map<number, { sum: [number, number, number]; count: number }>();
@@ -84,7 +84,8 @@ export function imageColors(
       }
     }
   }
-  const [widest, ...rest] = groupColors(seen);
+  const groups = groupColors(seen);
+  const [widest, ...rest] = groups;
   if (widest === undefined) return null;
   const main = [widest, ...rest.filter((group) => group.count >= seen.length * MIN_SHARE)]
     .slice(0, MAX_COLORS)
@@ -94,7 +95,8 @@ export function imageColors(
     }));
   const around = width * height - Math.max(0, width - 2) * Math.max(0, height - 2);
   const edge = groupColors(border)[0];
-  return edge !== undefined && edge.count >= around * EDGE_SHARE
-    ? { main, edge: hex(edge.color) }
-    : { main };
+  if (edge === undefined || edge.count < around * EDGE_SHARE) return { main };
+  // 四辺だけの平均は、同じ色でも全体の平均とわずかにずれる。別の色に見えないよう、主な色のほうにそろえる
+  const same = groups.find((group) => distance(group.color, edge.color) <= SAME) ?? edge;
+  return { main, edge: hex(same.color) };
 }

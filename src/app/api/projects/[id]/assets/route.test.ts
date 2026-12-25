@@ -65,8 +65,14 @@ describe('POST /api/projects/<ID>/assets', () => {
     };
     const colors = { main: [{ color: '#D7263D', share: 100 }], edge: '#D7263D' };
     expect(await send(JSON.stringify(colors))).toMatchObject({ file: 'image-1.png', colors });
-    expect(await send('{"main":[{"color":"red","share":1}]}')).not.toHaveProperty('colors');
-    expect(log).toHaveBeenCalledTimes(1);
+    const bad = [
+      '{"main":[{"color":"red","share":1}]}',
+      '{"main":[{"color":"#D7263D","share":101}]}',
+      JSON.stringify({ main: Array(9).fill(colors.main[0]) }),
+      'red',
+    ];
+    for (const value of bad) expect(await send(value)).not.toHaveProperty('colors');
+    expect(log).toHaveBeenCalledTimes(bad.length);
   });
 
   it('ファイルが無い・フォームでない・画像でないときは 400', async () => {

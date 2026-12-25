@@ -74,19 +74,19 @@ describe('imageColors（image-colors.md）', () => {
     expect(many).toEqual({ main: [{ color: '#000000', share: 1 }] });
   });
 
-  it('R2: 近い色（距離 40 まで）は、広いほうの色 1 つにまとめる', () => {
+  it('R2: 近い色（距離 24 まで）は、広いほうの色 1 つにまとめる', () => {
     const at = (gray: number) =>
       read(10, 10, (x): Rgba => (x < 7 ? [0, 0, 0, 255] : [gray, 0, 0, 255]))?.main;
-    expect(at(40)).toEqual([{ color: '#000000', share: 100 }]);
-    expect(at(41)).toEqual([
+    expect(at(24)).toEqual([{ color: '#000000', share: 100 }]);
+    expect(at(25)).toEqual([
       { color: '#000000', share: 70 },
-      { color: '#290000', share: 30 },
+      { color: '#190000', share: 30 },
     ]);
   });
 
   it('まとめた後の広さで並べる', () => {
     // 白 40%、赤 35%、赤に近い色 25%（まとめると 60%）
-    const at = (x: number): Rgba => (x < 8 ? WHITE : x < 15 ? RED : [0xe8, 0x26, 0x3d, 255]);
+    const at = (x: number): Rgba => (x < 8 ? WHITE : x < 15 ? RED : [0xe6, 0x26, 0x3d, 255]);
     expect(read(20, 5, at)?.main).toEqual([
       { color: '#D7263D', share: 60 },
       { color: '#FFFFFF', share: 40 },
@@ -99,6 +99,24 @@ describe('imageColors（image-colors.md）', () => {
       read(26, 26, (x, y) => (y === 0 && x < count ? RED : WHITE))?.edge;
     expect(at(5)).toBe('#FFFFFF');
     expect(at(6)).toBeUndefined();
+  });
+
+  it('R3: まわりの色は、主な色に出た同じ色と同じ色コードにする', () => {
+    // 白地の内側だけに、わずかに暗い白がある（全体の平均は四辺の白とずれる）
+    const at = (x: number, y: number): Rgba =>
+      x > 2 && x < 8 && y > 2 && y < 8 ? [244, 244, 244, 255] : WHITE;
+    const colors = read(10, 10, at);
+    expect(colors?.main).toHaveLength(1);
+    expect(colors?.main[0]?.color).not.toBe('#FFFFFF');
+    expect(colors?.edge).toBe(colors?.main[0]?.color);
+  });
+
+  it('R2: JPEG のようにばらついた白は 1 色にまとめ、淡い桃色は白と分ける', () => {
+    const noisy = read(20, 20, (x, y): Rgba => {
+      const v = 255 - ((x * 7 + y * 3) % 12);
+      return x < 15 ? [v, v, v, 255] : [v, v - 27, v - 19, 255];
+    });
+    expect(noisy?.main.map(({ share }) => share)).toEqual([75, 25]);
   });
 
   it('幅や高さが 1〜2 画素の画像でも、四辺を数えられる', () => {

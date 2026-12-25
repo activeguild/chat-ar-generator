@@ -2185,13 +2185,20 @@ describe('runTurn', () => {
   });
 
   it('アップロードを伝えた後に断られても、アップロードを伝える文は残す', async () => {
-    const image = { file: 'image-1.png', width: 4096, height: 2048, bytes: 1_000_000 };
+    const image = {
+      file: 'image-1.png',
+      width: 4096,
+      height: 2048,
+      bytes: 1_000_000,
+      colors: { main: [{ color: '#D7263D', share: 100 }], edge: '#D7263D' },
+    };
     const { deps: d } = deps([message([], 'refusal')]);
     const refused = await runTurn(
       { ...greeted(), uploads: [image] },
       { kind: 'upload', image, questionId: null },
       d,
     );
+    expect(uploadMessage(image)).toContain('#D7263D');
     expect(refused.history.at(-1)).toEqual({
       role: 'user',
       content: [{ type: 'text', text: uploadMessage(image) }],
@@ -2210,7 +2217,13 @@ describe('runTurn', () => {
     const base = questionedProject();
     base.pendingQuestion = card;
     base.timeline = [{ kind: 'question', question: card, answer: null }];
-    const image = { file: 'image-1.png', width: 512, height: 512, bytes: 40_000 };
+    const image = {
+      file: 'image-1.png',
+      width: 512,
+      height: 512,
+      bytes: 40_000,
+      colors: { main: [{ color: '#D7263D', share: 100 }], edge: '#D7263D' },
+    };
     base.uploads = [image];
     const { deps: d } = deps([message([], 'refusal')]);
     const refused = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);
