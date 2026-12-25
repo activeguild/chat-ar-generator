@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styles from './KeepHeight.module.scss';
 
 type Props = {
@@ -21,7 +21,21 @@ export function KeepHeight({ resetKey, children }: Props) {
     const now = box.current?.offsetHeight ?? 0;
     if (kept.resetKey !== resetKey || now > height) setKept({ resetKey, height: now });
   });
-  if (children === null && height === 0) return null;
+  const shown = children !== null || height > 0;
+  // 端末の回転や、列にスクロールバーが出たときは折り返しが変わるので、残した高さを捨てて測り直す
+  useEffect(() => {
+    if (!shown || typeof ResizeObserver === 'undefined') return;
+    const target = box.current as HTMLDivElement;
+    let width = target.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (target.offsetWidth === width) return;
+      width = target.offsetWidth;
+      setKept((before) => ({ ...before, height: 0 }));
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [shown]);
+  if (!shown) return null;
   return (
     <div ref={box} className={styles.box} style={{ minHeight: height }}>
       {children}

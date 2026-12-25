@@ -186,7 +186,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `PublishFold` | 「公開する」の欄の、作る物・確かめる物ごとの開閉する欄。枠線 `$color-gray-200`・角丸 `$radius-card`、見出しは太字で、左に `$color-primary` の印。確かめてほしいことがあるときだけ、見出しの横に `$color-error-text` の丸い枠の短い文（`badge`）を出す。中には、説明の文・入力・塗りの「〜を作る」・できた物・`compact` の保存の順に置く |
 | `SwitchGroup` | どれか 1 つを選ぶ切り替え（プレビュー・操作・視点・画面の大きさ）。`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary` |
 | `FoldGroup` | 編集画面の右の設定の、開閉する欄。上に `$color-gray-200` の線、太字の名前と右端に下向きの印（開くと上向き）。中に誤りがある間は開いたまま |
-| `KeepHeight` | 見た目を持たない入れ物。編集画面の右の列の末尾の、誤りの欄を包む。同じ項目を直している間は、欄が消えても高さを残し、上の選択肢の位置が動かないようにする（`docs/specs/editor-sound-samples.md` の R1） |
+| `KeepHeight` | 見た目を持たない入れ物。編集画面の右の列の末尾の、誤りの欄を包む。同じ項目を直している間は、欄が消えても高さを残し（幅が変わったら測り直す）、上の選択肢の位置が動かないようにする（`docs/specs/editor-sound-samples.md` の R1） |
 | `SidePanel` | たまに使うものをしまう、画面の右に重ねる白い欄（幅 `$size-side-panel`・`$radius-composer`・`$shadow-panel`。モバイルは画面いっぱい）。上の行に見出し（`$font-size-lg`）と「閉じる」。後ろは暗くせず、使える（`docs/specs/create-screen-look.md`） |
 | `EditFields` | 編集画面の入力欄。枠の無い `$color-field` の地（高さ `$size-row-action`・角丸 `$radius-control`）で、誤りのあるときだけ `$color-error` の枠と理由。選択欄の右に下向きの印。色を消すなどのボタンは入力欄の右（細い列では次の段の右端） |
 
