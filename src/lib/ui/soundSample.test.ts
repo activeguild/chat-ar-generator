@@ -12,8 +12,14 @@ type Gain = {
   };
   connect: ReturnType<typeof vi.fn>;
 };
-let contexts: { gain: Gain; close: ReturnType<typeof vi.fn>; destination: object }[];
+let contexts: {
+  gain: Gain;
+  resume: ReturnType<typeof vi.fn>;
+  close: ReturnType<typeof vi.fn>;
+  destination: object;
+}[];
 let closing: () => Promise<void>;
+let resuming: () => Promise<void>;
 
 class FakeAudioContext {
   currentTime = 3;
@@ -22,6 +28,7 @@ class FakeAudioContext {
     gain: { value: 1, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
     connect: vi.fn(),
   };
+  resume = vi.fn(() => resuming());
   close = vi.fn(() => closing());
   createGain = () => this.gain;
   constructor() {
@@ -34,6 +41,7 @@ const context = (index: number) => contexts[index] as (typeof contexts)[number];
 beforeEach(() => {
   contexts = [];
   closing = () => Promise.resolve();
+  resuming = () => Promise.resolve();
   vi.useFakeTimers();
   vi.stubGlobal('AudioContext', FakeAudioContext);
   vi.mocked(playAmbientSound).mockClear();
@@ -105,6 +113,18 @@ describe('環境音の試し聞き（sound-choice-samples.md の R2・R3）', ()
     expect(error).toHaveBeenCalledWith(expect.any(TypeError));
     expect(playAmbientSound).not.toHaveBeenCalled();
     expect(onStop).not.toHaveBeenCalled();
+  });
+
+  it('止まった状態で作られても鳴るよう、押した処理の中で動かし始める。断られたら理由を残す', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    playSoundSample('waves', vi.fn());
+    expect(context(0).resume).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
+    const failure = new Error('not allowed');
+    resuming = () => Promise.reject(failure);
+    playSoundSample('waves', vi.fn());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(error).toHaveBeenCalledWith(failure);
   });
 
   it('閉じるのに失敗しても、理由を残すだけ', async () => {

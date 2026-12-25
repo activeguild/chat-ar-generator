@@ -29,6 +29,8 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
     console.error(err);
     return false;
   }
+  // Safari は止まった状態で作ることがある。動かし始められるのは、押した処理の中だけ
+  actx.resume().catch((err) => console.error(err));
   quietPreviews();
   volume.gain.value = VOLUME;
   volume.connect(actx.destination);
