@@ -17,7 +17,7 @@ import {
   showsPhoto,
 } from './config';
 import { placeObjects } from './layout';
-import { shineColor } from './readability';
+import { headingMarkColor, shineColor } from './readability';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -292,12 +292,14 @@ function withEntrance(blocks: LpBlock[], html: string[]): string[] {
  */
 export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
   const motion = goMotion(lp);
+  const markColor = headingMarkColor(lp);
   // 色は検証で #RRGGBB に限っているので、style 属性にそのまま入れてよい
   const style = [
     `--lp-bg: ${lpBackground(lp.background)}`,
     `--lp-text: ${lp.textColor}`,
     `--lp-button: ${lp.buttonColor}`,
     `--lp-button-text: ${lp.buttonTextColor}`,
+    ...(markColor === null ? [] : [`--lp-mark: ${markColor}`]),
     ...(motion === 'shine' ? [`--lp-shine: ${shineColor(lp.buttonColor)}`] : []),
   ].join('; ');
   const moves = lpMoves(lp);
@@ -314,6 +316,7 @@ export function renderLp(lp: Lp, howTo: string, blurFile?: string): string {
     `lp-btn-${lp.buttonRadius}`,
     ...(moves ? [`lp-enter-${lp.entrance}`] : []),
     ...(motion === null ? [] : [`lp-go-${motion}`]),
+    ...(markColor === null ? [] : [`lp-hm-${lp.headingMark}`]),
   ].join(' ');
   // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
   const first = lp.blocks.findIndex((b) => b.type === 'heading');

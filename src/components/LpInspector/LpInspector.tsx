@@ -274,6 +274,17 @@ export function LpInspector({
           onChange={(font) => setLp({ font })}
         />
         <SelectField
+          label="見出しの飾り"
+          value={lp.headingMark ?? 'none'}
+          options={[
+            { value: 'none', label: 'なし' },
+            { value: 'marker', label: '蛍光ペン' },
+            { value: 'underline', label: '短い下線' },
+            { value: 'rays', label: '両わきの斜め線' },
+          ]}
+          onChange={(headingMark) => setLp({ headingMark })}
+        />
+        <SelectField
           label="ボタンの角"
           value={lp.buttonRadius}
           options={[
