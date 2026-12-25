@@ -17,6 +17,7 @@ import {
 import {
   errorsFor,
   objectPosition,
+  panoramaLpName,
   placeObjectAt,
   setLayoutType,
   switchBackground,
@@ -353,7 +354,7 @@ export function SceneInspector({
           {background.type === 'scene' && !wantImageBackground && (
             <ScenePicker
               value={background.scene}
-              blursIntoLp={config.lp.background.type === 'blurredPanorama'}
+              lpBackgroundName={panoramaLpName(config.lp)}
               onChange={(scene) => {
                 // いまと同じ景色を押し直しても、選んだ正面の向きを残す
                 if (scene !== background.scene) {

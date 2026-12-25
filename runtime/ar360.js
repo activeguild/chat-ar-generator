@@ -21,6 +21,7 @@ import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
+import { startLpScenery } from './lp-scenery.js';
 import { revealOnScroll } from './lp-scroll-in.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
@@ -754,6 +755,25 @@ export function startAr360(THREE, config) {
       if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
     },
   );
+
+  // ---------- 開始画面の後ろの景色（docs/specs/lp-turning-scenery.md） ----------
+  // 置いた物は体験が始まってから見せるので、背景の球だけを別のシーンに置く
+  const lpScene = new THREE.Scene();
+  const lpSky = new THREE.Mesh(skyGeo, skyMat);
+  lpScene.add(lpSky);
+  let stopScenery = () => {};
+  function showScenery(turning) {
+    resize();
+    stopScenery = startLpScenery({
+      image: () => skyMat.map,
+      draw(angle) {
+        lpSky.rotation.y = sky.rotation.y;
+        camera.rotation.set(0, -angle, 0);
+        renderer.render(lpScene, camera);
+      },
+      turning,
+    });
+  }
 
   let camOk = false;
   function setBg(m) {
@@ -2983,6 +3003,8 @@ export function startAr360(THREE, config) {
     setBg('pano');
     void offerCamera();
     leaveLp(hadFocus);
+    stopScenery();
+    camera.rotation.set(0, 0, 0);
     startedAt = performance.now();
     // センサーの値が届くのを待つ間も、なぞって見回せるようにする。届けば onOrientation がセンサーに切り替える
     mode = 'drag';
@@ -3001,6 +3023,8 @@ export function startAr360(THREE, config) {
   buildObjects();
 
   if (editor?.mode === 'lp') {
+    // 直すたびにページを組み直すので、回すとそのたびに正面へ戻って落ち着かない
+    showScenery(false);
     // LP の編集は編集画面のプレビューでしか使わないので、書き出したページでは読み込まない
     import('./lp-editor.js')
       .then(({ startLpEditor }) => startLpEditor(editor))
@@ -3051,4 +3075,5 @@ export function startAr360(THREE, config) {
   // ページの HTML では押せない状態で出し、three.js とこのスクリプトを読み終えてから押せるようにする
   $('go').disabled = false;
   keepStartInView();
+  showScenery(!reduceMotion);
 }

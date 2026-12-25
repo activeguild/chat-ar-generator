@@ -1222,11 +1222,11 @@ describe('TOOLS', () => {
                 background: {
                   type: 'object',
                   description:
-                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
+                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ turningPanorama（360 度 AR だけ。体験の 360 度背景を、ぼかさずにゆっくり回して見せ、dim で暗くする。dim は必須で、0.5 くらいが読みやすい。文字の色は白などの明るい色にする。景色が見どころの体験や、開いた人の目を引きたい LP に合う）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
                   properties: {
                     type: {
                       type: 'string',
-                      enum: ['solid', 'gradient', 'blurredPanorama', 'image'],
+                      enum: ['solid', 'gradient', 'blurredPanorama', 'turningPanorama', 'image'],
                     },
                     color: { type: 'string', description: '#RRGGBB' },
                     from: { type: 'string', description: '#RRGGBB' },
