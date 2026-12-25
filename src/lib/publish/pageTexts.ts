@@ -124,14 +124,12 @@ const infoTexts = (name: string, info: Info | null | undefined): PageText[] =>
 
 /** 名前が無い物は、画面でも一覧でも番号でしか呼べないので、番号は飛ばさずに付ける */
 function objectTexts(config: Ar360Config): PageText[] {
-  const { findGame } = config.features;
   const decoys = hasDecoys(config);
   return config.objects.flatMap(({ label, info, decoy }, i) => {
     const name = `物 ${i + 1}`;
     return [
       entry(decoys && decoy === true ? `${name}（はずれ）` : name, [label]),
-      // 押すと出る説明は、見つけるゲームが ON の間は出ない
-      ...infoTexts(`${name} `, findGame ? null : info),
+      ...infoTexts(`${name} `, info),
     ];
   });
 }
