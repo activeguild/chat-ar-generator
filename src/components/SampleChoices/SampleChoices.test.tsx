@@ -336,7 +336,7 @@ describe('SampleChoices', () => {
         { label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] },
         { label: '和', value: 'look-japanese' },
         { label: '波の音', value: 'sound-waves' },
-        { label: '太鼓', value: 'tap-drum' },
+        { label: '太鼓', value: 'tapsound-drum' },
         { label: '弾む', value: 'motion-bounce' },
         { label: '起き上がる', value: 'appear-stand' },
       ],

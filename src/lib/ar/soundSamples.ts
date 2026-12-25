@@ -5,8 +5,8 @@ import { AMBIENT_SOUNDS, TAP_SOUNDS } from '../ar360/config';
  * 前置きを付けて区別する（docs/specs/sound-choice-samples.md）
  */
 const PREFIX = 'sound-';
-/** 押したときの音の前置き（docs/specs/tap-sound-choice-samples.md） */
-const TAP_PREFIX = 'tap-';
+/** 押したときの音の前置き。tap- だと、きらめき（sparkle）を持つ押したときの演出と紛れる（docs/specs/tap-sound-choice-samples.md） */
+const TAP_PREFIX = 'tapsound-';
 
 const sounds: readonly string[] = AMBIENT_SOUNDS.filter((sound) => sound !== 'none');
 const tapSounds: readonly string[] = TAP_SOUNDS.filter((sound) => sound !== 'none');
