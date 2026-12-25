@@ -1556,6 +1556,13 @@ body.photo-open #done.card {
   -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
 }
+/* 縦に積む並びでは × が文の列の上にあるので、スクロールするときだけ左右を空けて重ねない */
+@media (min-height: 480px), (orientation: portrait) {
+  .done-body[tabindex] {
+    padding-right: 28px;
+    padding-left: 28px;
+  }
+}
 /* 外側の枠は、この列の端で切れて見えない */
 .done-body:focus-visible {
   outline: 2px solid var(--ink);
@@ -1755,6 +1762,8 @@ body.photo-open #done.card {
 }
 /* 長い文は、この中だけをスクロールして読む（× とボタンはいつも見える） */
 .part-info-body {
+  /* スクロールしてどの行が上に来ても、右上の × と重ねない */
+  padding-right: 32px;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1768,10 +1777,6 @@ body.photo-open #done.card {
 .part-info-where[hidden],
 .part-info-buttons[hidden] {
   display: none;
-}
-/* いちばん上の行だけが、右上の × の横に並ぶ */
-.part-info h2 {
-  padding-right: 32px;
 }
 .panel.part-info p {
   margin-top: 8px;
