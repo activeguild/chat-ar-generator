@@ -46,6 +46,14 @@ describe('loadPhotoQr（いま開いているページの QR コード。photo-q
     ]);
   });
 
+  it('名前が %5F のように書かれた見分ける項目も除く', async () => {
+    const spy = vi.spyOn(QRCode, 'create');
+    const load = async () => ({ default: QRCode });
+    const url = 'https://example.com/ar/?mc%5Feid=abc&utm%5Fsource&%8E=1&shop=2';
+    await loadPhotoQr({ url: new URL(url), load });
+    expect(spy.mock.calls.map(([text]) => text)).toEqual(['https://example.com/ar/?%8E=1&shop=2']);
+  });
+
   it('項目を除いても、残す項目と # の後ろは元の書き方のまま', async () => {
     const spy = vi.spyOn(QRCode, 'create');
     const load = async () => ({ default: QRCode });

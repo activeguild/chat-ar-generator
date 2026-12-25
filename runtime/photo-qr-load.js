@@ -11,9 +11,12 @@ const TRACKING =
  * searchParams で消すと、残す項目の書き方まで変わる（%20 が + になる、?a が ?a= になるなど）ので、文字列のまま除く
  */
 function sharedUrl(url) {
+  // 名前は %5F のように書かれていることがあるので、見分けるときだけ元の文字に戻す
+  const isTracking = (item) =>
+    [...new URLSearchParams(item).keys()].some((name) => TRACKING.test(name));
   const items = url.search.slice(1).split('&');
   const shared = new URL(url);
-  shared.search = items.filter((item) => !TRACKING.test(item.split('=')[0])).join('&');
+  shared.search = items.filter((item) => !isTracking(item)).join('&');
   return shared;
 }
 
