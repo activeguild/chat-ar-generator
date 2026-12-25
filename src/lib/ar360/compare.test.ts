@@ -112,6 +112,8 @@ describe('見比べる写真のページ（lp-compare.md の R1・R2・R4）', (
         null,
         '50',
       ]);
+      // 再読み込みのとき、ブラウザが前の値を戻すと、見えている境目とずれる
+      expect(range.getAttribute('autocomplete')).toBe('off');
       expect(range.getAttribute('aria-label')).toBe('写真の境目');
       expect(range.getAttribute('aria-valuetext')).toBe('左の写真が 50% 見えています');
       expect(figure.querySelector('figcaption')?.textContent).toBe('駅前通り');
