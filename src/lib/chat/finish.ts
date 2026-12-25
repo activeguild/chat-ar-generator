@@ -44,7 +44,8 @@ export function resolveAnswer(
 ): ResolvedAnswer {
   const formatted = formatAnswer(question, answer);
   const note =
-    sampleAnswerNote(question.options, answer.choices) + layoutMoveNote(question, config);
+    sampleAnswerNote(question.options, answer.choices) +
+    layoutMoveNote(question, answer.choices, config);
   if (answer.finish !== true) {
     if (!formatted.ok) return formatted;
     return { ok: true, shown: formatted.text, sent: formatted.text + note };
