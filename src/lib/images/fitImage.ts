@@ -13,17 +13,14 @@ const LIGHT_SIDE = 2048;
 /** 縦に長い画像は、横いっぱいに出してもぼやけないよう、幅をこれより小さくしない */
 const LIGHT_WIDTH = 1300;
 const LIGHT_JPEG_TRIES = [['image/jpeg', 0.85], ...JPEG_TRIES.slice(1)] as const;
+/** ロゴ・図の縁をにじませないよう、PNG は収まる限り PNG のまま使う */
+const LIGHT_PNG_TRIES = [...PNG_TRIES, ...LIGHT_JPEG_TRIES] as const;
 /** これより重い画像だけを軽くする */
 const LIGHT_FROM_BYTES = 500 * 1024;
 /** 作り直してこの割合より大きければ、画質を落とすだけ損なので元のまま使う */
 const LIGHT_WORTH = 0.8;
 /** 横が縦のこの倍以上の画像は、360 度背景に使うかもしれないので軽くしない */
 const WIDE = 1.8;
-/**
- * 透過の無い PNG は、PNG のままでも JPEG のこの倍までに収まればロゴ・図とみなして PNG で残す。
- * JPEG にすると縁がにじみ、背景を透明にしにくくなる。写真の入ったチラシは 6 倍ほどになる
- */
-const FLAT_PNG = 4;
 const STEP = 0.8;
 /** 透過を調べるときに一度に読む行の数（全部を一度に読むと、大きな画像で 100MB を超える） */
 const ROWS = 256;
@@ -111,13 +108,9 @@ async function shrink(
   let scale = Math.min(1, limits.width / bitmap.width, limits.height / bitmap.height);
   draw(scale);
   const opaque = jpeg || isOpaque(canvas, context);
-  if (light && opaque && !jpeg) {
-    const png = await encode(canvas, 'image/png');
-    const photo = await encode(canvas, ...LIGHT_JPEG_TRIES[0]);
-    if (png.size <= limits.bytes && png.size <= photo.size * FLAT_PNG) return png;
-  }
-  const jpegTries = light ? LIGHT_JPEG_TRIES : JPEG_TRIES;
-  const tries = opaque ? jpegTries : PNG_TRIES;
+  const lightTries = jpeg ? LIGHT_JPEG_TRIES : LIGHT_PNG_TRIES;
+  const opaqueTries = light ? lightTries : JPEG_TRIES;
+  const tries = opaque ? opaqueTries : PNG_TRIES;
   while (true) {
     for (const [type, quality] of tries) {
       const blob = await encode(canvas, type, quality);

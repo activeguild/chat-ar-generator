@@ -274,25 +274,20 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     expect(logo.type).toBe('image/png');
   });
 
-  it.each([
-    ['ロゴ・図（PNG が JPEG の 4 倍まで）は PNG のまま', 4 * 200 * KB, 'image/png'],
-    ['写真の入ったチラシ（4 倍を超える）は JPEG', 4 * 200 * KB + 1, 'image/jpeg'],
-  ])('R3: 透過の無い PNG を、PNG と JPEG の両方で作って選ぶ: %s', async (_, png, type) => {
+  it('R3: 透過の無い PNG も PNG のまま画素数だけを減らし、5 MB に収まらないときだけ JPEG にする', async () => {
     stubBitmap(3000, 3000);
-    bytes = [png, 200 * KB];
-    const chosen = await light(image(3 * MB, 'image/png'));
-    expect(chosen.type).toBe(type);
-    expect(made.slice(0, 2)).toEqual([
+    bytes = [5 * MB];
+    const logo = await light(image(9 * MB, 'image/png'));
+    expect(logo.type).toBe('image/png');
+    expect(made).toEqual([[2048, 2048, 'image/png', undefined]]);
+    made = [];
+    bytes = [5 * MB + 1, MB];
+    const photo = await light(image(9 * MB, 'image/png'));
+    expect(photo.type).toBe('image/jpeg');
+    expect(made).toEqual([
       [2048, 2048, 'image/png', undefined],
       [2048, 2048, 'image/jpeg', 0.85],
     ]);
-  });
-
-  it('R3: PNG が上限の 5 MB を超えるときは、4 倍までに収まっていても JPEG にする', async () => {
-    stubBitmap(3000, 3000);
-    bytes = [5 * MB + 1, 2 * MB];
-    const chosen = await light(image(9 * MB, 'image/png'));
-    expect(chosen.type).toBe('image/jpeg');
   });
 
   it('R3: 向きを EXIF に持つ写真は、見たままの向きの大きさで縮める', async () => {
