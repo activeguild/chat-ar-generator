@@ -54,3 +54,24 @@ describe('keepLpOmitted（lp-pattern.md の R7）', () => {
     expect(notice).toContain(KEPT);
   });
 });
+
+describe('keepLpOmitted（lp-button-motion.md の R7）', () => {
+  it('省いた書き出しでは前のボタンの動きを残し、やめ方を伝える', () => {
+    for (const buttonMotion of ['ripple', 'shine'] as const) {
+      const previous: Lp = { ...lp(), buttonMotion };
+      expect(keepLpOmitted(previous, lp())).toEqual({
+        lp: previous,
+        notice: `lp.buttonMotion（${buttonMotion}）は書かれていなかったので、前の値を残しました。ボタンの動きをやめるときは lp.buttonMotion に "none" を書いてください。`,
+      });
+    }
+  });
+
+  it('書いた値はそのまま使い、前が「なし」なら何も足さない', () => {
+    const none: Lp = { ...lp(), buttonMotion: 'none' };
+    expect(keepLpOmitted({ ...lp(), buttonMotion: 'shine' }, none)).toEqual({
+      lp: none,
+      notice: '',
+    });
+    expect(keepLpOmitted(none, lp())).toEqual({ lp: lp(), notice: '' });
+  });
+});

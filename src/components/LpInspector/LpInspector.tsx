@@ -284,6 +284,16 @@ export function LpInspector({
           onChange={(buttonRadius) => setLp({ buttonRadius })}
         />
         <SelectField
+          label="ボタンの動き"
+          value={lp.buttonMotion ?? 'none'}
+          options={[
+            { value: 'none', label: '動きなし' },
+            { value: 'ripple', label: '輪が広がる' },
+            { value: 'shine', label: '光が横切る' },
+          ]}
+          onChange={(buttonMotion) => setLp({ buttonMotion })}
+        />
+        <SelectField
           label="現れ方"
           value={lp.entrance ?? 'none'}
           options={[

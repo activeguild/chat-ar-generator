@@ -880,6 +880,53 @@ body.pano video {
 #go:disabled {
   opacity: 0.5;
 }
+/* 開始ボタンの動き（docs/specs/lp-button-motion.md）。ボタンそのものは動かさず、重ねた面だけを動かす
+   （lp-start-button.js がボタンの場所を測っている）。position は、下の sticky に上書きされる順に置く。
+   編集画面でボタンを選んでいる間は、文字を書き換えにくいので動かさない */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-go-ripple #go,
+  .lp-go-shine #go {
+    position: relative;
+    isolation: isolate;
+  }
+  .lp-go-ripple #go:enabled:not(.editing-selected)::after,
+  .lp-go-shine #go:enabled:not(.editing-selected)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  /* 影で描くと、広がってもスクロールできる幅が増えない */
+  .lp-go-ripple #go:enabled:not(.editing-selected)::after {
+    animation: lp-go-ripple 2.4s ease-out infinite;
+  }
+  /* 帯は文字の下に敷く */
+  .lp-go-shine #go:enabled:not(.editing-selected)::after {
+    z-index: -1;
+    background:
+      linear-gradient(105deg, transparent 42%, var(--lp-shine) 50%, transparent 58%) 130% 0 / 300%
+      100% no-repeat;
+    animation: lp-go-shine 3.6s ease-in-out infinite;
+  }
+  @keyframes lp-go-ripple {
+    from {
+      box-shadow: 0 0 0 0 var(--lp-button);
+      opacity: 0.7;
+    }
+    60%,
+    to {
+      box-shadow: 0 0 0 10px var(--lp-button);
+      opacity: 0;
+    }
+  }
+  @keyframes lp-go-shine {
+    40%,
+    to {
+      background-position: -30% 0;
+    }
+  }
+}
 /* 長い LP でも、開始ボタンを画面の中に残す（docs/specs/lp-start-button-in-view.md）。
    低い画面では読める所が無くなるので残さない。ブラウザの文字を大きくするとボタンも高くなるので、rem でも見る */
 @media (min-height: 320px) and (min-height: 20rem) {
