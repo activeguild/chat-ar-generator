@@ -373,6 +373,7 @@ function buildAmbient() {
     ambient.dispose();
   }
   ambient = createAmbient(THREE, state.ambient, {
+    place: 'editor',
     reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
   if (ambient) scene.add(ambient.object);
