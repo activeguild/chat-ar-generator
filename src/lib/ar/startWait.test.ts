@@ -244,6 +244,29 @@ describe('画像トラッキングのページ', () => {
     expect(trouble()).toBe(heading);
   });
 
+  it.each([
+    ['映像が届くと、かざす案内に替わる', 'hasVideo', undefined, undefined, false],
+    ['断られると、理由だけを残す', 'failed', 'DENY_CAMERA', 'カメラを使えません', true],
+  ])('「開き直す」を出した後に%s（R8）', async (_, status, reason, heading, guideHidden) => {
+    await open();
+    await press();
+    await arrive();
+    vi.useFakeTimers();
+    try {
+      tell('requesting');
+      tell('hasStream');
+      vi.advanceTimersByTime(8000);
+      expect(lines()[0]).toBe('カメラの映像が届いていません');
+      tell(status, reason);
+      vi.advanceTimersByTime(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(slot().childElementCount).toBe(0);
+    expect(trouble()).toBe(heading);
+    expect(guide().hidden).toBe(guideHidden);
+  });
+
   it('エンジンを読めないと、理由だけを残す', async () => {
     await open();
     await press();
