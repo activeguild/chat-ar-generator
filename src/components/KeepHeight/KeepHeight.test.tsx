@@ -31,6 +31,7 @@ describe('KeepHeight', () => {
 
   it('中身が消えても低くなっても、いちばん高かったときの高さを残し、高くなれば広げる', () => {
     const { rerender } = render(view('a', 80));
+    expect(box()).toHaveClass('box');
     expect(box()).toHaveStyle({ minHeight: '80px' });
     rerender(view('a', 0));
     expect(screen.queryByText('直してください')).toBeNull();

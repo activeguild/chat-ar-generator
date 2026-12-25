@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import styles from './KeepHeight.module.scss';
 
 type Props = {
   /** 直している物。変わったら、残した高さを捨てる */
@@ -22,7 +23,7 @@ export function KeepHeight({ resetKey, children }: Props) {
   });
   if (children === null && height === 0) return null;
   return (
-    <div ref={box} style={{ minHeight: height }}>
+    <div ref={box} className={styles.box} style={{ minHeight: height }}>
       {children}
     </div>
   );
