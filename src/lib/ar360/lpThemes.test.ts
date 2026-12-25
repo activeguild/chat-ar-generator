@@ -5,6 +5,8 @@ import { parseArConfig } from '../ar/config';
 import { HEX_COLOR, parseAr360Config } from './config';
 import {
   applyLpTheme,
+  LP_BASIC_THEMES,
+  LP_SEASON_THEMES,
   LP_THEMES,
   type LpTheme,
   lookGuide,
@@ -25,14 +27,22 @@ describe('見本の選択肢（look-choice-samples.md）', () => {
     expect(LP_THEMES.map((t) => [t.id, t.name])).toEqual([
       ['simple', 'シンプル'],
       ['pop', 'ポップ'],
-      ['sakura', 'さくら'],
       ['sea', '海'],
       ['forest', '森'],
       ['japanese', '和'],
       ['luxury', '高級感'],
       ['nightSky', '夜空'],
-      ['christmas', 'クリスマス'],
       ['future', '近未来'],
+      ['newYear', 'お正月'],
+      ['valentine', 'バレンタイン'],
+      ['sakura', 'さくら'],
+      ['hydrangea', 'あじさい'],
+      ['summerFestival', '夏祭り'],
+      ['sunflower', 'ひまわり'],
+      ['autumn', '紅葉'],
+      ['halloween', 'ハロウィン'],
+      ['christmas', 'クリスマス'],
+      ['snow', '雪'],
     ]);
     for (const t of LP_THEMES) expect(sampleTheme(`look-${t.id}`)).toBe(t);
     for (const value of ['sea', 'look-', 'look-space', 'look-seaside', '海']) {
@@ -57,7 +67,7 @@ describe('見本の選択肢（look-choice-samples.md）', () => {
 });
 
 describe('LP_THEMES', () => {
-  it('10 種類を決まった順に持つ', () => {
+  it('いつでも使える 8 種類の後に、季節・行事の 10 種類を 1 年の順に持つ', () => {
     // 仕様書の表と同じ
     expect(
       LP_THEMES.map((t) => [
@@ -72,14 +82,35 @@ describe('LP_THEMES', () => {
     ).toEqual([
       ['シンプル', '#FFFFFF', '#222222', '#222222', '#FFFFFF', 'gothic', 'square'],
       ['ポップ', '#FFE45C→#FFB3C7', '#2A123D', '#C2185B', '#FFFFFF', 'rounded', 'pill'],
-      ['さくら', '#FFF5F8→#FFD6E3', '#431A2A', '#C2386B', '#FFFFFF', 'rounded', 'pill'],
       ['海', '#E3F7FB→#9BE3E8', '#042534', '#0A5C99', '#FFFFFF', 'gothic', 'rounded'],
       ['森', '#F2EFE2', '#1F2C20', '#2F6B47', '#FFFFFF', 'rounded', 'rounded'],
       ['和', '#F7F2E7', '#2A2A2A', '#B3312D', '#FFFFFF', 'mincho', 'square'],
       ['高級感', '#14110F', '#F3E9D2', '#D4AF37', '#14110F', 'mincho', 'square'],
       ['夜空', '#0B1030→#2A2F6B', '#FFFFFF', '#FFD166', '#1A1A2E', 'gothic', 'pill'],
-      ['クリスマス', '#0F4D2A→#083018', '#FFFFFF', '#F4C542', '#1F1F1F', 'gothic', 'rounded'],
       ['近未来', '#05060F→#1B1038', '#E8F7FF', '#00E5FF', '#05060F', 'gothic', 'square'],
+      ['お正月', '#8E0F19→#660A12', '#FFFAEE', '#F2C14E', '#3A0A0A', 'mincho', 'rounded'],
+      ['バレンタイン', '#3B1A14→#5A2A1E', '#FFEFE6', '#FF8FA8', '#3B1A14', 'rounded', 'pill'],
+      ['さくら', '#FFF5F8→#FFD6E3', '#431A2A', '#C2386B', '#FFFFFF', 'rounded', 'pill'],
+      ['あじさい', '#EEF0FF→#CFD3F7', '#181C3E', '#5B4BB5', '#FFFFFF', 'rounded', 'rounded'],
+      ['夏祭り', '#12305E→#0B1E40', '#FFFFFF', '#FF7A4D', '#2A0E05', 'mincho', 'rounded'],
+      ['ひまわり', '#FFF7D1→#FFD84A', '#2B1D02', '#1F6B3A', '#FFFFFF', 'gothic', 'pill'],
+      ['紅葉', '#FFF3E0→#F7C98B', '#331507', '#B23A12', '#FFFFFF', 'mincho', 'rounded'],
+      ['ハロウィン', '#2B1240→#160A24', '#FFF1E0', '#FF8A1F', '#1E0D2C', 'rounded', 'pill'],
+      ['クリスマス', '#0F4D2A→#083018', '#FFFFFF', '#F4C542', '#1F1F1F', 'gothic', 'rounded'],
+      ['雪', '#F4FAFF→#CFE3F5', '#0C2236', '#2A5FA8', '#FFFFFF', 'gothic', 'pill'],
+    ]);
+    expect([...LP_BASIC_THEMES, ...LP_SEASON_THEMES]).toEqual(LP_THEMES);
+    expect(LP_SEASON_THEMES.map((t) => t.name)).toEqual([
+      'お正月',
+      'バレンタイン',
+      'さくら',
+      'あじさい',
+      '夏祭り',
+      'ひまわり',
+      '紅葉',
+      'ハロウィン',
+      'クリスマス',
+      '雪',
     ]);
   });
 
@@ -104,6 +135,14 @@ describe('LP_THEMES', () => {
     },
   );
 });
+
+it.each(LP_SEASON_THEMES.map((t) => [t.name, t] as const))(
+  '季節・行事の「%s」は、模様を敷いた所の注意書きも読める（lp-season-themes.md の R1）',
+  (_name, t) => {
+    const grounds = lpGrounds({ ...editConfig.lp, ...t.look, pattern: 'waves' });
+    expect(contrast(t.look.textColor, grounds, NOTE_OPACITY)).toBeGreaterThanOrEqual(4.5);
+  },
+);
 
 describe('applyLpTheme', () => {
   it('6 つの項目だけを変え、部品・揃え・縦の位置は変えない', () => {
