@@ -44,6 +44,7 @@ const SECTION_NAMES: Record<string, Names> = {
     buttonTextColor: 'LP のボタン',
     buttonRadius: 'LP のボタン',
     buttonMotion: 'LP のボタン',
+    headingMark: 'LP の見出しの飾り',
     font: 'LP の書体',
     align: 'LP の配置',
     verticalPosition: 'LP の配置',

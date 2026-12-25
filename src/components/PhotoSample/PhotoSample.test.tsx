@@ -6,7 +6,10 @@ import { cropFront, drawPhotoSample } from '../../lib/ar360/photoSample';
 import { PhotoSample } from './PhotoSample';
 
 vi.mock('../../lib/ar360/photoSample', () => ({
-  cropFront: vi.fn((image: { src: string }) => `切り抜き ${image.src}`),
+  cropFront: vi.fn(
+    (image: { src: string }, turn?: number) =>
+      `切り抜き ${image.src}${turn === undefined ? '' : ` ${turn} 度`}`,
+  ),
   drawPhotoSample: vi.fn(),
 }));
 
@@ -40,6 +43,27 @@ describe('PhotoSample（editor-photo-sample.md）', () => {
     const sample = screen.getByRole('img', { name: '撮った写真の見本' });
     expect(sample).toHaveClass('font-mincho');
     expect(screen.getByText('撮った写真の見本（置いた物は写りません）')).toBeInTheDocument();
+  });
+
+  it('QR コードを入れるときは、公開したページで撮ると入ることを添える（photo-qr.md の R8）', () => {
+    render(
+      <PhotoSample config={withUi({ photo: 'bottom', photoQr: true })} background="/ar/p1/a.jpg" />,
+    );
+    expect(
+      screen.getByText(
+        '撮った写真の見本（置いた物は写りません。QR コードは、https:// で公開したページで撮ると入ります）',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('正面にした向きで切り抜き、向きが変わったら切り抜き直す（background-front.md の R5）', () => {
+    const turned = (turn: number) => ({ ...gold, background: { ...gold.background, turn } });
+    const { rerender } = render(<PhotoSample config={turned(90)} background="/ar/p1/a.jpg" />);
+    act(() => images[0]?.onload());
+    expect(lastDraw()?.[2]).toBe('切り抜き /ar/p1/a.jpg 90 度');
+    rerender(<PhotoSample config={turned(-90)} background="/ar/p1/a.jpg" />);
+    act(() => images[1]?.onload());
+    expect(lastDraw()?.[2]).toBe('切り抜き /ar/p1/a.jpg -90 度');
   });
 
   it('背景を読み終わるまでは景色なしで描き、読めたら正面を入れて、今日の日付で描き直す（R4・R6）', () => {

@@ -141,6 +141,7 @@ describe('pageTexts', () => {
         ],
       },
       { type: 'countdown', label: '開催まで', at: '2026-12-31T18:00', done: '開催中です' },
+      { type: 'callout', title: '来場特典', text: 'ステッカーを\n差し上げます', look: 'coupon' },
     ];
     expect(sectionOf(ar360({ lp: { ...lp, blocks } }), '開始画面')).toEqual([
       ['開始ボタン', 'はじめる'],
@@ -154,6 +155,7 @@ describe('pageTexts', () => {
       ['カウントダウン', '開催まで'],
       ['カウントダウンの日時', '2026年12月31日（木）18:00（日本時間）'],
       ['過ぎた後の文', '開催中です'],
+      ['お知らせの枠', '来場特典\nステッカーを\n差し上げます'],
     ]);
   });
 
@@ -316,6 +318,7 @@ describe('編集画面で足したままの文', () => {
       'share',
       'faq',
       'countdown',
+      'callout',
     ] as const;
     const added = types.map((type) => newBlock(type, []) as LpBlock);
     const blocks: LpBlock[] = [{ type: 'button', text: 'はじめる' }, ...added];
@@ -327,6 +330,7 @@ describe('編集画面で足したままの文', () => {
       '内容',
       '手順',
       '手順',
+      'お知らせ\n文',
     ]);
   });
 

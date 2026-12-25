@@ -63,6 +63,15 @@ const spread = (list: Piece[], center = at(0)) =>
 const meanSize = (list: Piece[]) => list.reduce((sum, p) => sum + p.size, 0) / list.length;
 
 describe('createTapBurst（押したときの演出。ar360-tap-burst.md）', () => {
+  it.each([
+    ['hearts', 2],
+    ['stars', 2],
+    ['sparkle', 2],
+    ['confetti', 0],
+  ])('%s は、奥行きを書かないなら周囲の演出のホタル（描く順 1）の後に描く', (type, order) => {
+    expect(make(type).object.renderOrder).toBe(order);
+  });
+
   it.each([undefined, 'none'])('%s のときは作らない（R1）', (type) => {
     expect(createTapBurst(THREE, type, [RED])).toBeNull();
   });

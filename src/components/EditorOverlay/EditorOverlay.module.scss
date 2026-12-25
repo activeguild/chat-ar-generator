@@ -125,6 +125,8 @@
   border-radius: rem($radius-composer);
   background: $color-white;
   overflow-y: auto;
+  // 欄が増えてスクロールバーが出ても列の幅を変えない（見本の格子の位置がずれ、続けて押すと隣に当たる）
+  scrollbar-gutter: stable;
 }
 
 .errors {

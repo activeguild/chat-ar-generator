@@ -66,6 +66,12 @@ describe('GET /ar/<ID>/...', () => {
     // 番号が 2 桁以上の画像も返す
     await writeFile(join(assets, 'image-12.png'), 'png-12');
     expect(await (await get(`/ar/${ID}/image-12.png`)).text()).toBe('png-12');
+    // 粗い画像も返す（正面の向きの見本が使う。background-front.md の R3）
+    await writeFile(join(assets, 'image-12-preview.jpg'), 'rough');
+    const rough = await get(`/ar/${ID}/image-12-preview.jpg`);
+    expect([rough.status, rough.headers.get('content-type')]).toEqual([200, 'image/jpeg']);
+    expect(await rough.text()).toBe('rough');
+    expect((await get(`/ar/${ID}/image-2-preview.jpg`)).status).toBe(404);
     // /ar/<ID>/ の外や、画像の名前の後ろに続きがあるパスは読まない
     expect((await get(`/x/ar/${ID}/image-2.png`)).status).toBe(404);
     expect((await get(`/ar/${ID}/image-2.png.txt`)).status).toBe(404);

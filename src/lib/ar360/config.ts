@@ -1,5 +1,6 @@
 import { type ZodErrorMap, ZodIssueCode, z } from 'zod';
-import { SCENE_IDS, type SceneId } from './scenes.ts';
+import { MAX_TURN } from './front.ts';
+import { panoramaFile, SCENE_IDS, type SceneId } from './scenes.ts';
 
 export const OBJECT_SHAPES = [
   'torusKnot',
@@ -61,10 +62,16 @@ export const ImageFile = z
   .string()
   .regex(IMAGE_FILE, 'アップロードした画像の名前（例 image-1.jpg）にしてください');
 
+/** 背景の画像の、正面にする向き。中央から右へ何度か（docs/specs/background-front.md） */
+const BackgroundTurn = z.number().int().min(-MAX_TURN).max(MAX_TURN).optional();
 /** 用意した 360 度画像の背景（docs/specs/scene-background.md） */
-const SceneBackground = z.object({ type: z.literal('scene'), scene: z.enum(SCENE_IDS) }).strict();
+const SceneBackground = z
+  .object({ type: z.literal('scene'), scene: z.enum(SCENE_IDS), turn: BackgroundTurn })
+  .strict();
 
-const ImageBackground = z.object({ type: z.literal('image'), file: ImageFile }).strict();
+const ImageBackground = z
+  .object({ type: z.literal('image'), file: ImageFile, turn: BackgroundTurn })
+  .strict();
 
 export const Position = z.enum(['none', 'top', 'bottom']);
 
@@ -89,6 +96,9 @@ const Layout = z.discriminatedUnion('type', [
   z.object({ type: z.literal('manual') }).strict(),
 ]);
 
+/** 並べ方の型 */
+export const LAYOUT_TYPES = Layout.options.map((option) => option.shape.type.value);
+
 const LpBackground = z.discriminatedUnion('type', [
   z.object({ type: z.literal('solid'), color: Color }).strict(),
   z.object({ type: z.literal('gradient'), from: Color, to: Color }).strict(),
@@ -108,6 +118,9 @@ export const MAX_STEPS = 6;
 /** 写真の並びの枚数の下限と上限 */
 export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 8;
+
+/** お知らせの枠の見た目（docs/specs/lp-callout.md の R2） */
+export const CALLOUT_LOOKS = ['line', 'coupon', 'filled'] as const;
 
 /** 日本時間の日時（分まで）。日時の入力欄（datetime-local）の値と同じ形 */
 const JstDateTime = z.string().refine((at) => {
@@ -196,6 +209,15 @@ const LpBlock = z.discriminatedUnion('type', [
       done: z.string().min(1).max(40),
     })
     .strict(),
+  // お知らせの枠。特典などの一言を囲んで目立たせる（docs/specs/lp-callout.md）
+  z
+    .object({
+      type: z.literal('callout'),
+      title: z.string().min(1).max(20),
+      text: z.string().max(100),
+      look: z.enum(CALLOUT_LOOKS),
+    })
+    .strict(),
 ]);
 
 export type LpBlock = z.infer<typeof LpBlock>;
@@ -224,6 +246,7 @@ export const AMBIENT_TYPES = [
   'rain',
   'lanterns',
   'butterflies',
+  'fireflies',
 ] as const;
 export const AMBIENT_AMOUNTS = ['few', 'normal', 'many'] as const;
 
@@ -306,6 +329,10 @@ export const AMBIENT_SOUNDS = [
   'birds',
   'insects',
   'underwater',
+  'stream',
+  'fire',
+  'cicadas',
+  'windchime',
 ] as const;
 
 export type Completion = z.infer<typeof Completion>;
@@ -329,6 +356,9 @@ export const LP_PATTERNS = [
 /** 開始ボタンの動き（docs/specs/lp-button-motion.md）。見た目は runtime/ar360.css の .lp-go-* */
 export const LP_BUTTON_MOTIONS = ['none', 'ripple', 'shine'] as const;
 
+/** 見出しの飾り（docs/specs/lp-heading-mark.md）。見た目は runtime/ar360.css の .lp-hm-* */
+export const LP_HEADING_MARKS = ['none', 'marker', 'underline', 'rays'] as const;
+
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
 export const LpSchema = z
   .object({
@@ -346,6 +376,8 @@ export const LpSchema = z
     pattern: z.enum(LP_PATTERNS).optional(),
     // この項目より前に作った設定には無く、動かさないとみなす
     buttonMotion: z.enum(LP_BUTTON_MOTIONS).optional(),
+    // この項目より前に作った設定には無く、飾りなしとみなす
+    headingMark: z.enum(LP_HEADING_MARKS).optional(),
     blocks: z.array(LpBlock).min(1).max(12),
   })
   .strict();
@@ -362,6 +394,13 @@ export function goMotion({
   buttonMotion,
 }: Lp): Exclude<Lp['buttonMotion'], 'none' | undefined> | null {
   return buttonMotion === undefined || buttonMotion === 'none' ? null : buttonMotion;
+}
+
+/** 見出しに付ける飾り。付けないときは null */
+export function shownHeadingMark({
+  headingMark,
+}: Lp): Exclude<Lp['headingMark'], 'none' | undefined> | null {
+  return headingMark === undefined || headingMark === 'none' ? null : headingMark;
 }
 
 /** 模様を敷ける背景か。画像・ぼかしの上では、絵も文も見にくくなるので敷かない */
@@ -458,6 +497,8 @@ export const Ar360ConfigSchema = z
         photoCaption: singleLine(30).optional(),
         // 撮った日付を、写真の下に入れるか。無ければ入れない（photo-date.md）
         photoDate: z.boolean().optional(),
+        // この AR を開く QR コードを、写真の下に入れるか。無ければ入れない（photo-qr.md）
+        photoQr: z.boolean().optional(),
         // 撮った写真のまわりに付ける枠。無ければ枠なし（photo-frame.md）
         photoFrame: z.enum(PHOTO_FRAMES).optional(),
       })
@@ -693,6 +734,13 @@ function carriedPickUp(previous: Ar360Config, next: Ar360Config): boolean | unde
   return previous.features.pickUp;
 }
 
+/** 書き忘れた背景の正面の向きを前から引き継ぐか。別の景色・画像に替えた書き出しでは引き継がない */
+function carriedTurn(previous: Ar360Config, next: Ar360Config): number | undefined {
+  const [before, after] = [previous.background, next.background];
+  if (after.turn !== undefined || panoramaFile(before) !== panoramaFile(after)) return undefined;
+  return before.turn;
+}
+
 /** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色）では引き継がない */
 function carriedClearScene(
   previous: Ar360Config,
@@ -718,6 +766,12 @@ function carriedPhotoDate(previous: Ar360Config, next: Ar360Config): boolean | u
   return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoDate : undefined;
 }
 
+/** 書き忘れた写真の QR コードを前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない */
+function carriedPhotoQr(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  if (next.ui.photoQr !== undefined) return undefined;
+  return showsPhoto(next.ui.photo ?? previous.ui.photo) ? previous.ui.photoQr : undefined;
+}
+
 /** 書き忘れた写真の枠を前から引き継ぐか。撮影ボタンを出さない書き出しでは引き継がない */
 function carriedPhotoFrame(
   previous: Ar360Config,
@@ -728,7 +782,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音を省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -749,6 +803,8 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (photoCaption !== undefined) kept = { ...kept, ui: { ...kept.ui, photoCaption } };
   const photoDate = carriedPhotoDate(previous, next);
   if (photoDate !== undefined) kept = { ...kept, ui: { ...kept.ui, photoDate } };
+  const photoQr = carriedPhotoQr(previous, next);
+  if (photoQr !== undefined) kept = { ...kept, ui: { ...kept.ui, photoQr } };
   const photoFrame = carriedPhotoFrame(previous, next);
   if (photoFrame !== undefined) kept = { ...kept, ui: { ...kept.ui, photoFrame } };
   if (next.features.tap === undefined && previous.features.tap !== undefined) {
@@ -761,6 +817,8 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
     const { ambientSound } = previous.features;
     kept = { ...kept, features: { ...kept.features, ambientSound } };
   }
+  const turn = carriedTurn(previous, next);
+  if (turn !== undefined) kept = { ...kept, background: { ...kept.background, turn } };
   const findOrder = carriedFindOrder(previous, next);
   if (findOrder !== undefined) {
     kept = { ...kept, features: { ...kept.features, findOrder } };
@@ -820,6 +878,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (photoCaption) kept.push(`ui.photoCaption（${photoCaption}）`);
   const photoDateKept = carriedPhotoDate(previous, next) === true;
   if (photoDateKept) kept.push('ui.photoDate（true）');
+  const photoQrKept = carriedPhotoQr(previous, next) === true;
+  if (photoQrKept) kept.push('ui.photoQr（true）');
   const photoFrame = carriedPhotoFrame(previous, next);
   const photoFrameKept = photoFrame !== undefined && photoFrame !== 'none';
   if (photoFrameKept) kept.push(`ui.photoFrame（${photoFrame}）`);
@@ -848,6 +908,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     next.features.ambientSound === undefined ? previous.features.ambientSound : undefined;
   const ambientSoundKept = ambientSound !== undefined && ambientSound !== 'none';
   if (ambientSoundKept) kept.push(`features.ambientSound（${ambientSound}）`);
+  const turn = carriedTurn(previous, next);
+  // 前が画像の中央（0）なら、引き継いでも何も変わらないので伝えない
+  if (turn) kept.push(`background.turn（${turn}）`);
   const before = previous.features.ambient;
   // プリセットを変えて引き継がなかった演出（決定 131）。残すつもりだった Claude が書き直せるように伝える
   const droppedAmbient =
@@ -867,6 +930,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     photoCaption ? '写真の文字を消すときは ui.photoCaption に "" を書いてください。' : '',
     photoDateKept
       ? '写真に日付を入れるのをやめるときは ui.photoDate に false を書いてください。'
+      : '',
+    photoQrKept
+      ? '写真に QR コードを入れるのをやめるときは ui.photoQr に false を書いてください。'
       : '',
     photoFrameKept ? '写真の枠を消すときは ui.photoFrame に "none" を書いてください。' : '',
     completionKept
@@ -890,6 +956,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
     ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
+    turn ? '画像の中央を正面に戻すときは background.turn に 0 を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;
 }

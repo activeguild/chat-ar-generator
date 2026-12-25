@@ -43,6 +43,7 @@
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |
 | [print-pop.md](./print-pop.md) | 印刷用の QR コードから、折って立てる卓上 POP（A4 の PNG）を作る | 確定 |
 | [sns-post-image.md](./sns-post-image.md) | QR コードと AR の絵の入った、SNS に投稿できる告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
+| [wide-screen-image.md](./wide-screen-image.md) | 店頭のテレビや会場のスクリーンに出せる、横長 16:9 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [sns-story-image.md](./sns-story-image.md) | ストーリーズや縦型の画面に出せる、縦長 9:16 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
 | [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |
@@ -117,6 +118,8 @@
 | [editor-look-at-selected.md](./editor-look-at-selected.md) | 3D の編集画面（360 度）の「体験の視点」で、選んだ物のほうを向く | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
 | [find-game-count-readable.md](./find-game-count-readable.md) | 見つけた数に地を敷き、明るい景色の上でも読めるようにする（360 度） | 確定 |
+| [find-game-list.md](./find-game-list.md) | 見つけるゲームで、見つけた物・まだの物の一覧を出す（360 度） | 確定 |
+| [background-front.md](./background-front.md) | 360 度の背景の、どの向きを正面にするかを選ぶ | 確定 |
 | [find-game-hidden-names.md](./find-game-hidden-names.md) | 見つけるゲームで、見つけるまで物の名前を隠す（360 度） | 確定 |
 | [find-game-clear-scene.md](./find-game-clear-scene.md) | 見つけるゲームで、全部見つけたら背景の景色が変わる（360 度） | 確定 |
 | [lp-entrance.md](./lp-entrance.md) | LP の文と部品が、開いたときに上から順に現れる動きを付ける（360 度・画像トラッキング） | 確定 |
@@ -157,6 +160,18 @@
 | [editor-shape-picker.md](./editor-shape-picker.md) | 3D の編集画面で、形を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-photo-sample.md](./editor-photo-sample.md) | 3D の編集画面で、撮った写真のできあがりを見本で見る（360 度） | 確定 |
 | [photo-date.md](./photo-date.md) | 撮影ボタンの写真に、撮った日付を入れる（360 度） | 確定 |
+| [photo-qr.md](./photo-qr.md) | 撮影ボタンの写真に、その AR を開く QR コードを入れる（360 度） | 確定 |
 | [photo-frame-choice-samples.md](./photo-frame-choice-samples.md) | チャットで写真の枠を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [lp-button-motion.md](./lp-button-motion.md) | LP（開始画面）の開始ボタンに、目を引く動きを付ける（360 度・画像トラッキング） | 確定 |
+| [lp-heading-mark.md](./lp-heading-mark.md) | LP（開始画面）の見出しに、飾りを付ける（360 度・画像トラッキング） | 確定 |
 | [ar360-look-hint.md](./ar360-look-hint.md) | 360 度の体験を始めた直後に、スマホを動かして見回せることを案内する | 確定 |
+| [ar-page-look.md](./ar-page-look.md) | AR ページの見た目を、AR ページ用のデザインルール（`design-ar.md`）にそろえる（360 度・画像トラッキング） | 実装済み |
+| [ambient-sound-kinds.md](./ambient-sound-kinds.md) | 環境音に、川のせせらぎ・たき火・セミの声・風鈴を足す（360 度） | 確定 |
+| [lp-callout.md](./lp-callout.md) | LP（開始画面）に、特典やお知らせを目立たせる「お知らせの枠」を置く（360 度・画像トラッキング） | 確定 |
+| [sound-choice-samples.md](./sound-choice-samples.md) | チャットで環境音を選ぶとき、その場で聞いて選ぶ（360 度） | 確定 |
+| [editor-sound-samples.md](./editor-sound-samples.md) | 3D の編集画面で、環境音をその場で聞いて選ぶ（360 度） | 確定 |
+| [ar-come-back.md](./ar-come-back.md) | 別のアプリ・電話から戻ったとき、動画・声・音・カメラが続きから動く（360 度・画像トラッキング） | 確定 |
+| [layout-choice-samples.md](./layout-choice-samples.md) | チャットで物の並べ方を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
+| [image-colors.md](./image-colors.md) | チャットで送ったロゴ・画像の色を読み取り、合う配色を提案する | 確定 |
+| [ambient-firefly.md](./ambient-firefly.md) | 周囲の演出に、光っては消えるホタルを足す（360 度・画像トラッキング） | 確定 |
+| [editor-layout-picker.md](./editor-layout-picker.md) | 3D の編集画面で、並べ方を見本の絵から選ぶ（360 度） | 確定 |

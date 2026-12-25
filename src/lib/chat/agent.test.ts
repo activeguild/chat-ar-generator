@@ -495,6 +495,65 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '春らしく / 文字は店名で' });
   });
 
+  it('並べ方の見本を選んだ回答には、Claude にだけ型の値を添える（layout-choice-samples.md の R4）', async () => {
+    const { deps: d, calls } = deps([message([text('並べ替えました')])]);
+    const record = questionedProject();
+    const options = [{ label: '順に昇る', value: 'layout-spiral' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['layout-spiral'], text: 'もう少し遠くに' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '順に昇る / もう少し遠くに\\n（選んだ見本の並べ方の layout.type: spiral。',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: '順に昇る / もう少し遠くに' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '順に昇る / もう少し遠くに' });
+  });
+
+  it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {
+    const { deps: d } = deps([
+      message([
+        tool('t1', 'ask_user', {
+          text: 'どの並べ方にしますか？',
+          options: [{ label: 'らせん', value: 'layout-spiral' }],
+          multiple: false,
+          allowText: true,
+        }),
+      ]),
+    ]);
+    const config = { ...exampleConfig('aquarium'), layout: { type: 'manual' } as const };
+    const result = await runTurn(
+      project({ config }),
+      { kind: 'text', text: '並べ方を変えたい' },
+      d,
+    );
+    expect(result.pendingQuestion?.text).toBe(
+      'どの並べ方にしますか？ いまは物を 1 つずつ好きな場所に置いているので、並べ方を選ぶと、置いた場所が変わります。',
+    );
+    expect(result.timeline.at(-1)).toMatchObject({
+      kind: 'question',
+      question: result.pendingQuestion,
+    });
+  });
+
+  it('聞いて選んだ環境音の回答には、Claude にだけ音の値を添える（sound-choice-samples.md の R5）', async () => {
+    const { deps: d, calls } = deps([message([text('音を付けました')])]);
+    const record = questionedProject();
+    const options = [{ label: '涼しげ', value: 'sound-windchime' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['sound-windchime'], text: '' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '涼しげ\\n（選んだ環境音の features.ambientSound: windchime。',
+    );
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '涼しげ' });
+  });
+
   it('見た目の見本を選んだ回答には、Claude にだけ LP の値を添える（look-choice-samples.md の R4）', async () => {
     const { deps: d, calls } = deps([message([text('和にしました')])]);
     const record = questionedProject();
@@ -895,6 +954,47 @@ describe('runTurn', () => {
     expect(uploadAnswer(wide, 'lp')).toBe(
       '画像がアップロードされました（ファイル名 image-3.jpg、4000×3000）。この質問の用途に、file に "image-3.jpg" を指定して使ってください。',
     );
+  });
+
+  describe('画像の主な色を伝える（image-colors.md の R1・R3）', () => {
+    const image = {
+      file: 'image-1.png',
+      width: 4096,
+      height: 4096,
+      bytes: 5 * 1024 * 1024,
+      colors: {
+        main: [
+          { color: '#FFFFFF', share: 70 },
+          { color: '#D7263D', share: 30 },
+        ],
+        edge: '#FFFFFF',
+      },
+    };
+    const main =
+      '画像の主な色は、広い順に #FFFFFF（70%）・#D7263D（30%） です（画素から読み取った値。文字の縁や影の色も混ざります）。';
+    const edge =
+      'まわりは #FFFFFF で塗られていて透けていません。LP の背景がこれと違う色だと、四角い地が見えます。';
+
+    it('LP のカードとチャット欄では、主な色と、まわりの色を伝える', () => {
+      const { colors, ...plain } = image;
+      expect(uploadAnswer(image, 'lp')).toBe(`${uploadAnswer(plain, 'lp')}${main}${edge}`);
+      expect(uploadMessage(image)).toBe(`${uploadMessage(plain)}${main}${edge}`);
+      const clear = { ...plain, colors: { main: colors.main } };
+      expect(uploadAnswer(clear, 'lp')).toBe(`${uploadAnswer(plain, 'lp')}${main}`);
+      expect(uploadMessage(clear)).toBe(`${uploadMessage(plain)}${main}`);
+    });
+
+    it('かざす画像のカードでは、主な色だけを伝える', () => {
+      const answer = uploadAnswer(image, 'target');
+      expect(answer).toContain(main);
+      expect(answer).not.toContain('まわりは');
+    });
+
+    it('360 度背景のカードと、LP の上限を超える画像では伝えない', () => {
+      expect(uploadAnswer(image, 'background')).not.toContain('主な色');
+      expect(uploadMessage({ ...image, width: 8192 })).not.toContain('主な色');
+      expect(uploadMessage({ ...image, bytes: image.bytes + 1 })).not.toContain('主な色');
+    });
   });
 
   it('かざす画像のカードの回答は、かざす画像に使うよう伝え、模様が少なければ確かめさせる（R5）', () => {
@@ -1774,7 +1874,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       },
       {
         type: 'tool_result',
@@ -2085,13 +2185,20 @@ describe('runTurn', () => {
   });
 
   it('アップロードを伝えた後に断られても、アップロードを伝える文は残す', async () => {
-    const image = { file: 'image-1.png', width: 4096, height: 2048, bytes: 1_000_000 };
+    const image = {
+      file: 'image-1.png',
+      width: 4096,
+      height: 2048,
+      bytes: 1_000_000,
+      colors: { main: [{ color: '#D7263D', share: 100 }], edge: '#D7263D' },
+    };
     const { deps: d } = deps([message([], 'refusal')]);
     const refused = await runTurn(
       { ...greeted(), uploads: [image] },
       { kind: 'upload', image, questionId: null },
       d,
     );
+    expect(uploadMessage(image)).toContain('#D7263D');
     expect(refused.history.at(-1)).toEqual({
       role: 'user',
       content: [{ type: 'text', text: uploadMessage(image) }],
@@ -2110,7 +2217,13 @@ describe('runTurn', () => {
     const base = questionedProject();
     base.pendingQuestion = card;
     base.timeline = [{ kind: 'question', question: card, answer: null }];
-    const image = { file: 'image-1.png', width: 512, height: 512, bytes: 40_000 };
+    const image = {
+      file: 'image-1.png',
+      width: 512,
+      height: 512,
+      bytes: 40_000,
+      colors: { main: [{ color: '#D7263D', share: 100 }], edge: '#D7263D' },
+    };
     base.uploads = [image];
     const { deps: d } = deps([message([], 'refusal')]);
     const refused = await runTurn(base, { kind: 'upload', image, questionId: 'toolu_q' }, d);

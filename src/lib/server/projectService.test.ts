@@ -1138,7 +1138,9 @@ describe('projectService', () => {
       'ambient.js',
       'ar360.css',
       'ar360.js',
+      'come-back.js',
       'context-lost.js',
+      'found-list.js',
       'frame-pace.js',
       'image-1.png',
       'index.html',
@@ -1150,6 +1152,8 @@ describe('projectService', () => {
       'part-info.js',
       'photo-frame.js',
       'photo-paper.js',
+      'photo-qr-load.js',
+      'photo-qr.js',
       'photo-timer.js',
       'pick-up.js',
       'qrcode.js',
@@ -1181,7 +1185,9 @@ describe('projectService', () => {
       'ambient.js',
       'ar360.css',
       'ar360.js',
+      'come-back.js',
       'context-lost.js',
+      'found-list.js',
       'frame-pace.js',
       'index.html',
       'look-hint.js',
@@ -1192,6 +1198,8 @@ describe('projectService', () => {
       'part-info.js',
       'photo-frame.js',
       'photo-paper.js',
+      'photo-qr-load.js',
+      'photo-qr.js',
       'photo-timer.js',
       'pick-up.js',
       'qrcode.js',
@@ -1315,6 +1323,23 @@ describe('projectService', () => {
   });
 
   describe('画像のカードからのアップロード', () => {
+    it('読み取った色を保存して Claude に伝え、吹き出しは変えない（image-colors.md の R1）', async () => {
+      const id = await asked();
+      const colors = { main: [{ color: '#D7263D', share: 100 }], edge: '#D7263D' };
+      const sent = await service.upload(id, png(300, 200), 'toolu_card', null, colors);
+      expect(JSON.stringify(createMessage.mock.lastCall?.[0].messages)).toContain(
+        '画像の主な色は、広い順に #D7263D（100%） です',
+      );
+      const texts = sent.ok && JSON.stringify(sent.value.project.timeline);
+      expect(texts).toContain('画像をアップロードしました（300×200）');
+      expect(texts).not.toContain('#D7263D');
+      // 保存した色が、読み直しても残る（続けて断られたときに、伝えた文を組み立て直すのに使う）
+      const loaded = await service.get(id);
+      expect(loaded.ok && loaded.value.uploads).toEqual([
+        { file: 'image-1.png', width: 300, height: 200, bytes: 33, colors },
+      ]);
+    });
+
     it('LP の画像のカードに粗い画像を付けて送られても保存しない（scene-fast-preview.md の R8）', async () => {
       const id = await asked();
       const sent = await service.upload(id, png(300, 200), 'toolu_card', jpeg(640, 320));

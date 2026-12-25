@@ -129,6 +129,7 @@ describe('LpLayers', () => {
       steps: '流れ',
       photos: '写真の並び',
       countdown: 'カウントダウン',
+      callout: 'お知らせの枠',
     });
   });
 
@@ -196,6 +197,7 @@ describe('LpLayers', () => {
       '流れ',
       '写真の並び',
       'カウントダウン',
+      'お知らせの枠',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -259,6 +261,18 @@ describe('LpLayers', () => {
     );
     const types = latest.lp.blocks.map((b) => b.type);
     expect(types.indexOf('overview')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('お知らせの枠を足すと、開始ボタンの前に出て、一覧に見出しを添える（lp-callout.md の R5）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'callout');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: 'お知らせの枠: お知らせ' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('callout')).toBe(types.indexOf('button') - 1);
   });
 
   it('流れを足すと、開始ボタンの前に出て、一覧に最初の見出しを添える（lp-steps.md の R4）', async () => {

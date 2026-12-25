@@ -26,11 +26,13 @@ import {
   startHistory,
 } from '../../lib/ui/editHistory';
 import { ignoreHeldKey } from '../../lib/ui/heldKey';
+import { stopSoundSample } from '../../lib/ui/soundSample';
 import { useWideScreen } from '../../lib/useWideScreen';
 import { Button } from '../Button/Button';
 import { focusSelectedRow } from '../EditorRow/focusSelectedRow';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LpCanvas } from '../LpCanvas/LpCanvas';
 import { LpInspector } from '../LpInspector/LpInspector';
 import { LpLayers } from '../LpLayers/LpLayers';
@@ -260,6 +262,10 @@ export function EditorOverlay({
     keepsFocus.current = true;
     (overlay.current as HTMLDivElement).focus();
   }, [draft, revision]);
+  // 確定を送っている間は隠れるだけで消えないので、止めるボタンが見えないまま試し聞きが鳴り続ける
+  useEffect(() => {
+    if (hidden) stopSoundSample();
+  }, [hidden]);
   // 受け口は付け直さず、いつも最新の処理を呼ぶ
   const latest = useRef({ onKey, step, revision, renumbered });
   latest.current = { onKey, step, revision, renumbered };
@@ -268,6 +274,8 @@ export function EditorOverlay({
     const onFrameKey = (event: KeyboardEvent) => latest.current.onKey(event, true);
     const onFrameTouch = () => {
       touched.current = 'middle';
+      // 指でなぞるだけでは、この画面の blur にならず、環境音の試し聞きが止まらない
+      stopSoundSample();
     };
     const onTouch = ({ target }: Event) => {
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
@@ -523,29 +531,31 @@ export function EditorOverlay({
                     onUpload={upload}
                   />
                 )}
-                {problems.length > 0 && (
-                  <div ref={problemList} className={styles.errors} tabIndex={-1}>
-                    <p className={styles.errorsTitle}>確定する前に直してください</p>
-                    <ul className={styles.errorList}>
-                      {problems.map(({ name, reasons, selection }) => (
-                        <li key={`${name}: ${reasons[0]}`}>
-                          {selection !== null && (
-                            <button
-                              type="button"
-                              className={styles.errorPlace}
-                              // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
-                              aria-label={`${name} を開く`}
-                              onClick={() => openProblem(selection)}
-                            >
-                              {name}
-                            </button>
-                          )}
-                          {reasons.join(' / ')}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <KeepHeight resetKey={JSON.stringify(current)}>
+                  {problems.length === 0 ? null : (
+                    <div ref={problemList} className={styles.errors} tabIndex={-1}>
+                      <p className={styles.errorsTitle}>確定する前に直してください</p>
+                      <ul className={styles.errorList}>
+                        {problems.map(({ name, reasons, selection }) => (
+                          <li key={`${name}: ${reasons[0]}`}>
+                            {selection !== null && (
+                              <button
+                                type="button"
+                                className={styles.errorPlace}
+                                // 左の一覧の同じ名前のボタンと、読み上げで区別できるようにする
+                                aria-label={`${name} を開く`}
+                                onClick={() => openProblem(selection)}
+                              >
+                                {name}
+                              </button>
+                            )}
+                            {reasons.join(' / ')}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </KeepHeight>
               </div>
             </div>
           </div>

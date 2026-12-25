@@ -29,8 +29,19 @@ export function keepStartInView() {
   update();
 }
 
+/**
+ * 触って・マウスで操作している間は、キーの操作のための枠を出さない（by-pointer。ar360.css）。カードは開くと × にフォーカスを
+ * 移すので、ブラウザの見分け（:focus-visible）だけでは、触って開いた人にも枠が見える
+ */
+function watchPointer() {
+  const mark = (byPointer) => () => document.body.classList.toggle('by-pointer', byPointer);
+  window.addEventListener('pointerdown', mark(true), true);
+  window.addEventListener('keydown', mark(false), true);
+}
+
 /** 開始画面の間、裏の体験中の部品をキーボードで選べず、読み上げソフトにも読まれないようにする（docs/specs/ar-keyboard.md） */
 export function coverHud() {
+  watchPointer();
   for (const hud of document.querySelectorAll('.hud')) hud.inert = true;
 }
 

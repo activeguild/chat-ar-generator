@@ -2,21 +2,33 @@ import { createComponentImplementation } from '@a2ui/react';
 import { Catalog } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { CommonSchemas } from '@a2ui/web_core/v1_0';
-import { useState } from 'react';
+import { Square, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { LpSchema } from '../../lib/ar360/config';
 import { type LookSample, SAMPLE_CHOICES_CATALOG_ID } from '../../lib/chat/a2ui';
+import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
+import { IconButton } from '../IconButton/IconButton';
 import styles from './SampleChoices.module.scss';
 
 type Props = {
-  options: { label: string; value: string; image?: string; colors?: string[]; look?: LookSample }[];
+  options: {
+    label: string;
+    value: string;
+    image?: string;
+    colors?: string[];
+    look?: LookSample;
+    /** 環境音の値 */
+    sound?: string;
+  }[];
   multiple: boolean;
   /** A2UI のデータがまだ無い間は undefined */
   value: string[] | undefined;
   setValue: (value: string[]) => void;
   /** 格子の名前（読み上げ） */
   label?: string;
-  className?: string;
+  /** 編集画面の右の細い列に置くか。2 列は並べる（1 列だと縦に長すぎて見比べられない） */
+  narrow?: boolean;
 };
 
 // alt が空でも、読めない画像には壊れた印が出るため、読めなければ画像ごと外す
@@ -56,9 +68,42 @@ function Look({ look }: { look: LookSample }) {
   );
 }
 
+/** 環境音の試し聞き。選ぶボタンの中には置けないので、見本の場所に重ねる */
+function Listen({ sound, name }: { sound: string; name: string }) {
+  const [state, setState] = useState<'idle' | 'playing' | 'failed'>('idle');
+  const playing = useRef(false);
+  useEffect(
+    () => () => {
+      if (playing.current) stopSoundSample();
+    },
+    [],
+  );
+  const change = (next: boolean) => {
+    playing.current = next;
+    setState(next ? 'playing' : 'idle');
+  };
+  const listen = () => {
+    if (playSoundSample(sound, () => change(false))) change(true);
+    else setState('failed');
+  };
+  return (
+    <span className={styles.listen}>
+      {state === 'failed' ? (
+        <IconButton icon={VolumeX} label={`この端末では「${name}」を鳴らせません`} disabled />
+      ) : (
+        <IconButton
+          icon={state === 'playing' ? Square : Volume2}
+          label={state === 'playing' ? `「${name}」を止める` : `「${name}」を聞く`}
+          onClick={state === 'playing' ? stopSoundSample : listen}
+        />
+      )}
+    </span>
+  );
+}
+
 /**
- * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本を見て選ぶ選択肢。
- * 選び方は A2UI のチップと同じ。編集画面の形の見本（ShapePicker）でも使う
+ * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
+ * 選び方は A2UI のチップと同じ。編集画面の形・並べ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）でも使う
  */
 export function SampleChoices({
   options,
@@ -66,7 +111,7 @@ export function SampleChoices({
   value = [],
   setValue,
   label,
-  className,
+  narrow = false,
 }: Props) {
   const choose = (chosen: string) => {
     if (!multiple) setValue([chosen]);
@@ -74,9 +119,9 @@ export function SampleChoices({
     else setValue([...value, chosen]);
   };
   return (
-    <ul className={[styles.list, className].filter(Boolean).join(' ')} aria-label={label}>
+    <ul className={narrow ? `${styles.list} ${styles.narrow}` : styles.list} aria-label={label}>
       {options.map((option) => (
-        <li key={option.value}>
+        <li key={option.value} className={styles.item}>
           <button
             type="button"
             className={styles.choice}
@@ -86,8 +131,10 @@ export function SampleChoices({
             {option.image !== undefined && <Sample src={option.image} />}
             {option.look !== undefined && <Look look={option.look} />}
             {option.colors !== undefined && <Colors colors={option.colors} />}
+            {option.sound !== undefined && <span className={styles.sound} aria-hidden="true" />}
             <span>{option.label}</span>
           </button>
+          {option.sound !== undefined && <Listen sound={option.sound} name={option.label} />}
         </li>
       ))}
     </ul>
@@ -113,6 +160,7 @@ const SampleChoicesApi = {
             buttonRadius: LpSchema.shape.buttonRadius,
           })
           .optional(),
+        sound: z.string().optional(),
       }),
     ),
     multiple: z.boolean(),

@@ -1,5 +1,6 @@
 import { fitImage } from '../images/fitImage';
 import { makePanoramaPreview } from '../images/panoramaPreview';
+import { readImageColors } from '../images/readImageColors';
 import type {
   CreateRequest,
   EditRequestBody,
@@ -172,6 +173,11 @@ async function imageForm(original: File, purpose: UploadPurpose): Promise<FormDa
   return form;
 }
 
+/** 色を Claude に伝える画像か。360 度背景のカードの景色と、動画・声では読み取らない（docs/specs/image-colors.md） */
+function readsColors(questionId: string | null, purpose: UploadPurpose): boolean {
+  return questionId === null || purpose === 'lp' || purpose === 'target';
+}
+
 /**
  * ファイルを送る。questionId は画像のカードから送るときの質問の ID（チャット欄の「画像を添付」からなら null）。
  * purpose はカードの用途（チャット欄からなら background）
@@ -184,6 +190,10 @@ export async function uploadImage(
 ): Promise<ProjectView> {
   const form = await imageForm(file, purpose);
   if (questionId !== null) form.append('questionId', questionId);
+  if (readsColors(questionId, purpose)) {
+    const colors = await readImageColors(form.get('file') as File);
+    if (colors !== null) form.append('colors', JSON.stringify(colors));
+  }
   const body = await request<UploadResponse>(
     `/api/projects/${id}/assets`,
     { method: 'POST', body: form },

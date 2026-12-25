@@ -274,6 +274,17 @@ export function LpInspector({
           onChange={(font) => setLp({ font })}
         />
         <SelectField
+          label="見出しの飾り"
+          value={lp.headingMark ?? 'none'}
+          options={[
+            { value: 'none', label: 'なし' },
+            { value: 'marker', label: '蛍光ペン' },
+            { value: 'underline', label: '短い下線' },
+            { value: 'rays', label: '両わきの斜め線' },
+          ]}
+          onChange={(headingMark) => setLp({ headingMark })}
+        />
+        <SelectField
           label="ボタンの角"
           value={lp.buttonRadius}
           options={[
@@ -345,6 +356,12 @@ function ReadableHint({ problem, text, ground, stop = '', onFix }: HintProps) {
     </div>
   );
 }
+
+const CALLOUT_LOOK_NAMES = [
+  { value: 'line', label: '枠線' },
+  { value: 'coupon', label: 'クーポン風の破線' },
+  { value: 'filled', label: '塗りつぶし' },
+] as const;
 
 function BlockFields({
   block,
@@ -425,6 +442,30 @@ function BlockFields({
       return <OverviewFields block={block} errors={errors} onChange={onChange} />;
     case 'steps':
       return <StepsFields block={block} errors={errors} onChange={onChange} />;
+    case 'callout':
+      return (
+        <>
+          <TextField
+            label="見出し（20 文字まで）"
+            value={block.title}
+            errors={errors('title')}
+            onChange={(title) => onChange({ ...block, title })}
+          />
+          <TextField
+            label="文（100 文字まで。空でもよい）"
+            multiline
+            value={block.text}
+            errors={errors('text')}
+            onChange={(text) => onChange({ ...block, text })}
+          />
+          <SelectField
+            label="枠の見た目"
+            value={block.look}
+            options={CALLOUT_LOOK_NAMES}
+            onChange={(look) => onChange({ ...block, look })}
+          />
+        </>
+      );
     case 'countdown':
       return (
         <>

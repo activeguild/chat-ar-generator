@@ -56,6 +56,14 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('環境音は 3D の編集画面で聞いて選べると案内し、「編集画面では鳴らない」とは伝えない（editor-sound-samples.md の R9）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.includes('環境音（features.ambientSound）'),
+    );
+    expect(line).toContain('「機能」の「環境音を聞いて選ぶ」で 1 つずつ聞いて選べる');
+    expect(line).not.toContain('編集画面では鳴らず');
+  });
+
   it('画像トラッキングの進め方と部品の説明に、押すと出る説明の付け方・やめ方・書く内容の決まりを含む（part-tap-info.md の R10）', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
@@ -172,7 +180,17 @@ describe('TOOLS', () => {
     expect(section).toContain('商品紹介・作品や展示・記念の品');
     expect(section).toContain('見つけるゲームとは一緒に使えない');
     // ar360-ambient-sound.md の R9
-    expect(section).toContain('水の中（underwater。海の中）から、背景の景色に合う 1 つを選ぶ');
+    expect(section).toContain('水の中（underwater。海の中）');
+    // ambient-sound-kinds.md の R5
+    for (const text of [
+      '川のせせらぎ（stream。紅葉の庭園・和室と庭園・竹林）',
+      'たき火（fire。クリスマスの部屋の暖炉・古代の遺跡のたいまつ・星空の草原のキャンプ）',
+      'セミの声（cicadas。ひまわり畑・夏の昼の屋外）',
+      '風鈴（windchime。和室と庭園・夏の和の体験）から、背景の景色に合う 1 つを選ぶ',
+      '暖炉のある部屋と和室のほかの室内・街・ライブ・宇宙の景色に合う音は無い',
+    ]) {
+      expect(section).toContain(text);
+    }
     expect(section).toContain('付けるときは ui.sound も top か bottom にして');
     expect(section).toContain('人のにぎわい・音楽・BGM・音声ファイルは流せない');
     // find-game-clear-scene.md の R9
@@ -337,6 +355,46 @@ describe('TOOLS', () => {
     );
   });
 
+  it('並べ方を選ぶときは、layout- を付けた値の選択肢で候補を出させる（layout-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('並べ方の見本の画像が付き'));
+    for (const text of [
+      '360 度の AR で',
+      '体験に合うものを 2〜4 個、いまの並べ方を除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'value を layout- に layout.type の値をつなげたもの',
+      'layout- の値は書かない',
+      'colors は付けない',
+      '絵の青い人が体験する人で、うすい青の向きが最初に見える正面だと、質問の文で伝える',
+      'いまの並べ方が manual なら、置いた場所が変わることは画面が質問の文に自動で足すので、自分では書かない',
+      '並べ方を選ぶ質問以外では、value を layout- で始めない',
+      '並べ方を言われた・合うものが 1 つに決まるときは、見本を出さない',
+      '物が 1 つだけなら並びの違いは出ないので',
+      '画像トラッキングには並べ方の型が無いので',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
+  it('環境音を選ぶときは、sound- を付けた値の選択肢で、聞いて選べるように候補を出させる（sound-choice-samples.md の R6）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('「聞く」ボタンが付き'));
+    for (const text of [
+      '360 度の AR で',
+      '背景の景色と体験に合うものを 2〜4 個、いまの音を除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'value を sound- に features.ambientSound の値をつなげたもの',
+      'sound- の値は書かない',
+      'colors は付けない',
+      '音のボタンも付けることを同じ質問の文で伝え、選ばれたら ui.sound も一緒に書き出す',
+      '「はい」をもらったのと同じに扱い、もう一度聞かない',
+      '合う音が 1 つしか無い景色では、その 1 つと「付けない」を出す',
+      '環境音を選ぶ質問以外では、value を sound- で始めない',
+      '音を言われたら、聞かずに書き出す',
+      '画像トラッキングには環境音が無いので、環境音の質問は出さず、付けられないことを伝える',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
   it('色で描く背景を、指示にもツールの定義にも残さない（scene-background.md の R4）', () => {
     const all = SYSTEM_PROMPT + JSON.stringify(TOOLS);
     for (const word of [
@@ -363,9 +421,24 @@ describe('TOOLS', () => {
   });
 
   it('見つけた数の地は、前に書き出したページには付いていないので、書き出し直してから伝える', () => {
-    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('紺の半透明の地が付く'));
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('暗い半透明の地が付く'));
     expect(line).toContain('同じ設定で書き出し直してから伝える');
     expect(line).toContain('見つけた数が読みにくい・背景に埋もれると相談されたら');
+    expect(line).toContain('360 度だけ');
+    expect(line).toContain('消せない');
+  });
+
+  it('体験中のボタンとカードの色・形は LP に合い、そこだけは変えられないと伝える（ar-page-look.md の R4）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.startsWith('- 体験中のボタン・説明や'));
+    expect(line).toContain('設定では変えられない');
+    expect(line).toContain('buttonColor・buttonTextColor・buttonRadius・font');
+    expect(line).toContain('LP のボタンの色と一緒に変わることを伝えてから');
+  });
+
+  it('見つけた物の一覧は、見つけた数を出したページにだけ付き、前のページは書き出し直してから伝える', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('まだの物の一覧が開く'));
+    expect(line).toContain('見つけた数（ui.counter）を出していれば');
+    expect(line).toContain('同じ設定で書き出し直してから伝える');
     expect(line).toContain('360 度だけ');
     expect(line).toContain('消せない');
   });
@@ -708,6 +781,16 @@ describe('TOOLS', () => {
     expect(line).toContain('書き出したページで撮った写真に入る');
   });
 
+  it('写真の QR コード（ui.photoQr）を提案する場面と、入る条件・選べないことを伝える（photo-qr.md の R9）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の QR コード（ui.photoQr'));
+    expect(line).toContain('撮影ボタンを出すときは');
+    expect(line).toContain('キャンペーン・観光・店の宣伝');
+    expect(line).toContain('「QR コードから体験できます」');
+    expect(line).toContain('大きさ・色・場所・読み取り先の URL は選べない');
+    expect(line).toContain('会員番号など個人を見分ける値を URL に付けて配るなら使わない');
+    expect(line).toContain('https:// で公開したページで撮ると入ることを伝える');
+  });
+
   it('写真の枠（ui.photoFrame）の 10 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の枠（ui.photoFrame'));
     expect(line).toContain('撮影ボタンを出すときは');
@@ -935,7 +1018,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoFrame を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -951,11 +1034,18 @@ describe('TOOLS', () => {
             background: {
               type: 'object',
               description:
-                '360 度背景。用意した景色なら type "scene" と scene（景色の id）だけ。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ。色で空や山を描く背景は作れない',
+                '360 度背景。用意した景色なら type "scene" と scene（景色の id）。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）。どちらにも turn を付けられる。色で空や山を描く背景は作れない',
               properties: {
                 type: { type: 'string', enum: ['scene', 'image'] },
                 scene: { type: 'string', enum: [...SCENE_IDS], description: '景色の id' },
                 file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
+                turn: {
+                  type: 'integer',
+                  minimum: -180,
+                  maximum: 180,
+                  description:
+                    '画像のどこを体験の正面にするか。画像の中央から右へ何度の所か（-180〜180 の整数。左は負）。省略・0 は画像の中央。同じ背景のまま省くと前の値が残る（戻すときは 0 を書く。別の背景に替えた書き出しでは残らない）',
+                },
               },
               required: ['type'],
             },
@@ -1128,6 +1218,12 @@ describe('TOOLS', () => {
                   description:
                     '開始ボタンの動き。どこを押せば始まるかに目を向ける。none（動かさない）/ ripple（ボタンの周りに輪が広がる）/ shine（ボタンの上を光が横切る）。ボタンの場所と大きさは動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
                 },
+                headingMark: {
+                  type: 'string',
+                  enum: ['none', 'marker', 'underline', 'rays'],
+                  description:
+                    '見出しの飾り。LP の見出しすべてに付く。none（なし）/ marker（文字の下半分に蛍光ペン）/ underline（見出しの下に短い線）/ rays（見出しの両わきに斜めの線。＼ 見出し ／）。色はボタンの色から決まる。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+                },
                 blocks: {
                   type: 'array',
                   description:
@@ -1135,7 +1231,7 @@ describe('TOOLS', () => {
                   items: {
                     type: 'object',
                     description:
-                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+                      '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）/ callout（title 1〜20 文字・text 0〜100 文字・look line / coupon / filled。お知らせの枠。特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。line は枠線、coupon はクーポン券のような破線、filled はボタンの色で塗りつぶす。text は改行でき、要らなければ空の文字にする。押せず、リンクにもならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
                     properties: {
                       type: {
                         type: 'string',
@@ -1156,6 +1252,7 @@ describe('TOOLS', () => {
                           'steps',
                           'photos',
                           'countdown',
+                          'callout',
                         ],
                       },
                       text: { type: 'string' },
@@ -1196,6 +1293,8 @@ describe('TOOLS', () => {
                       label: { type: 'string' },
                       at: { type: 'string' },
                       done: { type: 'string' },
+                      title: { type: 'string' },
+                      look: { type: 'string', enum: ['line', 'coupon', 'filled'] },
                       file: { type: 'string' },
                       width: { type: 'string', enum: ['small', 'medium', 'full'] },
                       rounded: { type: 'boolean', description: '角を丸くするか' },
@@ -1268,6 +1367,11 @@ describe('TOOLS', () => {
                   description:
                     '撮影ボタンで撮った写真の下に、撮った日の日付（「2026.12.25」の形。体験する人の端末の日付）を自動で入れるか。写真の文字があれば、その下に小さく並ぶ。枠があれば枠の下のふちに入る。日付の形・色・大きさ・場所は選べない。photo が top か bottom のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
                 },
+                photoQr: {
+                  type: 'boolean',
+                  description:
+                    '撮影ボタンで撮った写真の下に、この AR のページを開く QR コードを入れるか。写真を見た人が読み取って体験できる。帯（枠があれば枠の下のふち）の右に入り、写真の文字と日付はその左に並ぶ。写真の文字が無ければ「QR コードから体験できます」が入る。https:// で公開したページで撮ったときだけ入る。photo が top か bottom のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
+                },
                 photoFrame: {
                   type: 'string',
                   enum: [
@@ -1322,9 +1426,10 @@ describe('TOOLS', () => {
                         'rain',
                         'lanterns',
                         'butterflies',
+                        'fireflies',
                       ],
                       description:
-                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶',
+                        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶 / fireflies ゆっくり明滅して漂うホタル',
                     },
                     colors: {
                       type: 'array',
@@ -1392,9 +1497,21 @@ describe('TOOLS', () => {
                 },
                 ambientSound: {
                   type: 'string',
-                  enum: ['none', 'waves', 'rain', 'wind', 'birds', 'insects', 'underwater'],
+                  enum: [
+                    'none',
+                    'waves',
+                    'rain',
+                    'wind',
+                    'birds',
+                    'insects',
+                    'underwater',
+                    'stream',
+                    'fire',
+                    'cicadas',
+                    'windchime',
+                  ],
                   description:
-                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
                 },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
@@ -1424,7 +1541,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1476,14 +1593,14 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoFrame を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
       '並べ方が manual（1 つずつ場所を決めた）のときに並べ方を変えるなら、手で置いた位置が変わることをはっきり伝えて確認を取る',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶から 1 つ）',
+      '周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタルから 1 つ）',
     );
     // 雨・虹を提案してよい場面（決定 252・253）
     expect(SYSTEM_PROMPT).toContain(
@@ -1496,6 +1613,14 @@ describe('prompt', () => {
     // 蝶を提案してよい場面（ambient-butterfly.md の R8）
     expect(SYSTEM_PROMPT).toContain(
       '花・庭園・植物園・春・自然・ブライダル・美容などの体験なら、周囲の演出の蝶（butterflies。羽ばたきながら周りを舞う）を提案してよい。押す・物や手にとまらせる・羽の模様を変えることはできない。集める・見つける的にしたいときは、オブジェクトで作る',
+    );
+    // ホタルを提案してよい場面（ambient-firefly.md の R8）
+    expect(SYSTEM_PROMPT).toContain(
+      '夏の夜・川辺・里山・温泉や旅館・キャンプ・癒やしなどの体験なら、周囲の演出のホタル（fireflies。低い所をゆっくり漂い、ふわっと光っては消える）を提案してよい。夜や暗い景色に合い、川のせせらぎや虫の声の環境音とも合う。明るい所では光が目立たないので、背景が夜や暗い景色のときか、アップロードした画像が暗い色だとユーザーが話したときだけ提案する（頼まれたら、明るい背景では目立たないことを伝えて付ける）。押す・捕まえる・光る速さを変えることはできない。集める・見つける的にしたいときは、オブジェクトで作る',
+    );
+    // 明るい所では見えない演出を、見本の候補に入れてよいとき（同 R8）
+    expect(SYSTEM_PROMPT).toContain(
+      'ホタル（fireflies）の光も、明るい所では目立たない。この 2 つを候補に入れるのは、いまの背景が夜や暗い景色のとき',
     );
   });
 
@@ -1522,7 +1647,7 @@ describe('prompt', () => {
       '- 見出し「オブジェクト」: 浮かべるもののイメージ（形・色・数）',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶から 1 つ））。複数選択にする',
+      '- 見出し「機能」: 欲しい機能（見つけるゲーム・立体音響・花火・歩いて近づく・周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタルから 1 つ））。複数選択にする',
     );
     expect(SYSTEM_PROMPT).toContain(
       'タイトルと説明文・背景・オブジェクトの案をまとめて set_ar_config で書き出し',
@@ -1738,7 +1863,7 @@ describe('prompt の LP と画像', () => {
 
   it('LP は部品を並べて組み、画像が要るときは画像のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び・カウントダウン）を好きな順に並べて組みます',
+      'LP は部品（画像・ロゴ・見出し・文・箇条書き・開始ボタン・操作説明・余白・注意書き・区切り線・共有ボタン・よくある質問・開催概要・流れ・写真の並び・カウントダウン・お知らせの枠）を好きな順に並べて組みます',
     );
     // 開催概要を出す場面と、書いてよいこと（lp-overview.md の R5）
     expect(SYSTEM_PROMPT).toContain(
@@ -1812,6 +1937,12 @@ describe('prompt の LP と画像', () => {
     expect(SYSTEM_PROMPT).toContain(
       '速さ・色・大きさは選べず、ボタンそのものを揺らす・弾ませること、共有ボタンなどほかのボタンを動かすことはできない',
     );
+    // 見出しの飾りを勧める場面と、できないこと（lp-heading-mark.md の R7）
+    expect(SYSTEM_PROMPT).toContain(
+      'キャンペーン・お店の宣伝・子ども向けは marker、上品・展示・会社の案内は underline、にぎやかなイベント・お祝い・セールは rays。すっきりした見た目を求められたら付けない',
+    );
+    expect(SYSTEM_PROMPT).toContain('9 文字を超える見出しでは marker か underline にする');
+    expect(SYSTEM_PROMPT).toContain('色・太さ・長さや、見出しごとの飾りは選べない');
     // よくある質問を出す場面と、書いてよいこと（lp-faq.md の R5）
     expect(SYSTEM_PROMPT).toContain(
       'LP の部品の現れ方（lp.entrance）は、ページを開いたときに文と部品が上から順に現れる動き。360 度・画像トラッキングのどちらでも使える',
@@ -1840,9 +1971,43 @@ describe('prompt の LP と画像', () => {
     );
   });
 
+  it('ロゴが届いたら、ロゴの色の配色を見本つきで提案させる（image-colors.md の R5・R6）', () => {
+    for (const rule of [
+      '推し量らず、色を聞くか、もう一度送ってもらう',
+      // 会社の色で塗られたロゴ（赤地に白抜き）と、白地のロゴの両方で、会社の色がロゴの色になる
+      'はっきりした色（白・黒・灰色でない色）をロゴの色とみる（割合の大きい順。まわりの色も含む）',
+      'LP をまだ書き出していないなら、LP の配色を決めるときにロゴの色を使う（ユーザーが色を話していれば、その色のまま）',
+      'ロゴの色を使った配色 2〜3 個と「いまの色のまま」の選択肢',
+      // 例・前に作った AR から始めた会話の「お任せ」は、いまの色を残す意味
+      '答えの前に色を変えない（前に「お任せ」と言われていても）',
+      'ユーザーが言葉・見本の選択肢・編集画面のどれかで決めていれば、聞かずにそのままにする',
+      // 赤地のロゴで、背景もボタンも赤にしない
+      '開始ボタンは、背景と明るさの違う色にする',
+      '編集画面の「背景を透明にする」で地を消せることを伝える',
+      'ロゴでない写真やかざす画像では、色のことは聞かず',
+    ]) {
+      expect(SYSTEM_PROMPT).toContain(rule);
+    }
+  });
+
   it('360 度背景の写真を頼むときは、背景の用途のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
       '360 度背景にする写真（360 度カメラで撮った写真など）を頼むときは、ask_user を image: true・purpose: "background" で呼ぶ。回答で横:縦が 2:1 と伝えられたら、聞き直さずにそのまま背景に使ってよい。2:1 でないと伝えられたら、ゆがむことを伝えて使うかを確かめ、同意を得るまで set_ar_config で使わない',
+    );
+  });
+
+  it('背景の正面の向きは頼まれたときだけ変え、見えない画像の中身を推測させない（background-front.md の R6）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '画像はあなたには見えないので、何がどちらに写っているかを推測で答えない',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '右は 90、左は -90、後ろは 180 を、いまの turn に足す。足して 180 を超えたら 360 を引き、-180 より小さければ 360 を足す',
+    );
+    expect(SYSTEM_PROMPT).toContain('3D の編集画面の「背景」の「正面の向きを変える」');
+    expect(SYSTEM_PROMPT).toContain('画像の中央に戻すときは 0 を書く');
+    // 「向きは変えられない」が残ると、頼まれても断る
+    expect(SYSTEM_PROMPT).toContain(
+      '景色の画像そのもの（色・明るさ・写っている物）は変えられず（正面にする向きだけは background.turn で変えられる）',
     );
   });
 
@@ -1991,6 +2156,67 @@ describe('parseQuestion', () => {
     // 枠の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', 'frame-sakura', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('どれですか', 'なし', 'frame-none', true)).toMatchObject({ multiple: true });
+  });
+
+  it('並べ方の見本が付く質問は、文や選択肢に型の値がある・複数選べる・色が付いているなら受け付けない（layout-choice-samples.md の R2）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'layout-ring', ...option }],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どう並べますか', { label: '一周' })).toMatchObject({
+      options: [{ label: '一周' }],
+    });
+    expect(ask('どう並べますか', { label: '一周（layout-ring）' })).toBeNull();
+    expect(ask('layout-ring でよいですか', { label: '一周' })).toBeNull();
+    expect(ask('どう並べますか', { label: '一周' }, true)).toBeNull();
+    expect(ask('どう並べますか', { label: '一周', colors: ['#1D4F8C'] })).toBeNull();
+    // 見本の無い選択肢が混ざっていても、質問の全体で見る
+    const mixed = (other: { label: string; value: string; colors?: string[] }, multiple = false) =>
+      parseQuestion('q', {
+        text: 'どう並べますか',
+        options: [{ label: '一周', value: 'layout-ring' }, other],
+        multiple,
+        allowText: true,
+      });
+    expect(mixed({ label: 'layout-ring 以外', value: 'any' })).toBeNull();
+    expect(mixed({ label: '手で置く', value: 'layout-manual' }, true)).toBeNull();
+    expect(mixed({ label: '青で', value: 'any', colors: ['#1D4F8C'] })).not.toBeNull();
+    // 並べ方の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'layout-ring', value: 'any' })).not.toBeNull();
+    expect(ask('どれですか', { label: '手で置く', value: 'layout-manual' }, true)).toMatchObject({
+      multiple: true,
+    });
+  });
+
+  it('聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（sound-choice-samples.md の R4）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'sound-waves', ...option }],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どの音にしますか', { label: '波' })).toMatchObject({ options: [{ label: '波' }] });
+    expect(ask('どの音にしますか', { label: '波（sound-waves）' })).toBeNull();
+    expect(ask('sound-waves でよいですか', { label: '波' })).toBeNull();
+    expect(ask('どの音にしますか', { label: '波' }, true)).toBeNull();
+    expect(ask('どの音にしますか', { label: '波', colors: ['#1D4F8C'] })).toBeNull();
+    // 聞いて選ぶ選択肢の無い質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'sound-waves', value: 'any' })).not.toBeNull();
+    expect(ask('どれですか', { label: 'なし', value: 'sound-none' }, true)).toMatchObject({
+      multiple: true,
+    });
   });
 
   it('見た目の見本が付く質問は、文や選択肢にセットの値か色コードがあれば受け付けない（look-choice-samples.md の R2）', () => {

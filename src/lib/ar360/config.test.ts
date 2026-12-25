@@ -727,6 +727,7 @@ describe('周囲の演出（R25）', () => {
     'rain',
     'lanterns',
     'butterflies',
+    'fireflies',
   ])('種類 %s を受け付ける', (type) => {
     const ambient = { type, colors: ['#FFFFFF'], amount: 'normal' };
     expect(parseAr360Config(withAmbient(ambient))).toEqual({
@@ -1506,6 +1507,63 @@ describe('写真の日付（photo-date.md）', () => {
 
     it('前が false なら、引き継いでも伝えない', () => {
       const off = withUi({ photo: 'bottom', photoDate: false }) as Ar360Config;
+      expect(keptNotice(off, withUi({ photo: 'bottom' }) as Ar360Config)).toBe('');
+    });
+  });
+});
+
+describe('写真の QR コード（photo-qr.md）', () => {
+  const withUi = (ui: object) => ({ ...valid, ui: { ...valid.ui, ...ui } });
+
+  it.each([
+    ['下', { photo: 'bottom', photoQr: true }],
+    ['下で false', { photo: 'bottom', photoQr: false }],
+    ['出さない（R6）', { photo: 'none', photoQr: true }],
+    ['設定に無い（R6）', { photoQr: true }],
+  ])('撮影ボタンが %s でも受け付ける', (_name, ui) => {
+    const config = withUi(ui);
+    expect(parseAr360Config(config)).toEqual({ ok: true, config });
+  });
+
+  it('true / false のほかは断る', () => {
+    const result = parseAr360Config(withUi({ photo: 'bottom', photoQr: 'yes' }));
+    expect(result.ok ? [] : result.errors).toEqual(['ui.photoQr: boolean にしてください']);
+  });
+
+  describe('書き忘れの引き継ぎ（R7）', () => {
+    const previous = withUi({ photo: 'bottom', photoQr: true }) as Ar360Config;
+
+    it('QR コードだけ省いたら、前の ON を残してやめ方を伝える', () => {
+      const next = withUi({ photo: 'top' }) as Ar360Config;
+      expect(keepOmitted(previous, next).ui).toEqual({ ...next.ui, photoQr: true });
+      expect(keptNotice(previous, next)).toBe(
+        'ui.photoQr（true）は書かれていなかったので、前の値を残しました。写真に QR コードを入れるのをやめるときは ui.photoQr に false を書いてください。',
+      );
+    });
+
+    it('撮影ボタンも省いたら、どちらも残す', () => {
+      expect(keepOmitted(previous, valid)).toEqual(previous);
+      expect(keptNotice(previous, valid)).toBe(
+        'ui.photo（bottom）と ui.photoQr（true）は書かれていなかったので、前の値を残しました。撮影ボタンを消すときは ui.photo に "none" を書いてください。写真に QR コードを入れるのをやめるときは ui.photoQr に false を書いてください。',
+      );
+    });
+
+    it('撮影ボタンを出さない書き出しでは引き継がない', () => {
+      const none = withUi({ photo: 'none' }) as Ar360Config;
+      expect(keepOmitted(previous, none)).toEqual(none);
+      expect(keptNotice(previous, none)).toBe('');
+    });
+
+    it('書いてあればその値にする', () => {
+      for (const photoQr of [true, false]) {
+        const next = withUi({ photo: 'bottom', photoQr }) as Ar360Config;
+        expect(keepOmitted(previous, next)).toEqual(next);
+        expect(keptNotice(previous, next)).toBe('');
+      }
+    });
+
+    it('前が false なら、引き継いでも伝えない', () => {
+      const off = withUi({ photo: 'bottom', photoQr: false }) as Ar360Config;
       expect(keptNotice(off, withUi({ photo: 'bottom' }) as Ar360Config)).toBe('');
     });
   });

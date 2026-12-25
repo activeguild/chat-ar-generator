@@ -62,8 +62,8 @@ describe('手に取って見るページ（R8）', () => {
     const text = (config: Ar360Config) =>
       new DOMParser()
         .parseFromString(renderAr360Page(config), 'text/html')
-        .querySelector('#start .small')?.textContent;
-    const sentence = '物をタップすると、手に取って、なぞって回しながら見られます。';
+        .querySelector('#start .lp-how')?.textContent;
+    const sentence = '物を押す手に取って、なぞって回しながら見られます';
     expect(text(make({ pickUp: true }))).toContain(sentence);
     for (const off of [make(), make({ pickUp: false }), make({ pickUp: true, findGame: true })]) {
       expect(text(off)).not.toContain(sentence);

@@ -92,6 +92,7 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
           { file: 'image-5.jpg', caption: '' },
         ],
       },
+      { type: 'callout', title: '来場特典', text: '受付で', look: 'filled' },
     ];
     const render = (entrance: Lp['entrance']) =>
       new DOMParser().parseFromString(
@@ -115,8 +116,9 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
       '10',
       '11',
       '12',
+      '13',
     ]);
-    expect(doc.querySelectorAll('[data-lp-enter]')).toHaveLength(13);
+    expect(doc.querySelectorAll('[data-lp-enter]')).toHaveLength(14);
     for (const el of parts(doc)) {
       el.removeAttribute('data-lp-enter');
       el.removeAttribute('style');

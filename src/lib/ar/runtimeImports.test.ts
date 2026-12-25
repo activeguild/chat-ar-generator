@@ -54,7 +54,9 @@ describe('ランタイムが読むファイル', () => {
     const imports = await importsOf('ar360.js', STATIC);
     expect(imports).toEqual(
       expect.arrayContaining([
+        'come-back.js',
         'context-lost.js',
+        'found-list.js',
         'wake-lock.js',
         'lp-countdown.js',
         'lp-share.js',
@@ -71,8 +73,13 @@ describe('ランタイムが読むファイル', () => {
     // PC で開いたときだけ読む（docs/specs/lp-open-on-phone.md）
     const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
     expect(lazy).toEqual(['qrcode.js']);
+    // 写真に QR コードを入れるときだけ読む（docs/specs/photo-qr.md）
+    expect(await importsOf('photo-qr-load.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g)).toEqual(lazy);
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
     expect(await missingImports()).toEqual([]);
+    // 順に読むファイルは、先に読ませておく
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    for (const file of imports) expect(html).toContain(String(file));
   });
 
   it('画像トラッキングの生成ページのフォルダに、image-tracking.js が読むファイルがすべて入る', async () => {
@@ -88,6 +95,7 @@ describe('ランタイムが読むファイル', () => {
     const imports = await importsOf('image-tracking.js', STATIC);
     expect(imports).toEqual(
       expect.arrayContaining([
+        'come-back.js',
         'context-lost.js',
         'start-trouble.js',
         'wake-lock.js',
@@ -106,6 +114,9 @@ describe('ランタイムが読むファイル', () => {
     expect(lazy).toEqual(['qrcode.js']);
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
     expect(await missingImports()).toEqual([]);
+    // 順に読むファイルは、先に読ませておく
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    for (const file of imports) expect(html).toContain(String(file));
   });
 
   it('編集画面（/editor/）は、どのランタイムが読むファイルも返す', async () => {

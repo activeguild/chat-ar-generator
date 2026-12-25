@@ -107,6 +107,19 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(overview(['二', 'い']), base)).toBeNull();
   });
 
+  it('お知らせの枠は、見出し・文・見た目ごとに別の欄（lp-callout.md の R5）', () => {
+    const callout = (patch: object = {}) =>
+      lp({
+        blocks: [
+          { type: 'callout', title: '特典', text: '受付で', look: 'line', ...patch },
+          ...editConfig.lp.blocks,
+        ],
+      });
+    expect(changePlace(callout(), callout({ title: '来場特典' }))).toBe('lp.blocks.0.title');
+    expect(changePlace(callout(), callout({ text: '1 階で' }))).toBe('lp.blocks.0.text');
+    expect(changePlace(callout(), callout({ look: 'coupon' }))).toBe('lp.blocks.0.look');
+  });
+
   it('流れは、手順ごと・見出しと説明ごとに別の欄。手順を足す・消すはまとめない（lp-steps.md の R4）', () => {
     const steps = (...pairs: [string, string][]) =>
       lp({

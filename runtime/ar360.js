@@ -3,7 +3,18 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
+import {
+  cameraOnReturn,
+  canSound,
+  isLive,
+  keepSoundAwake,
+  onReturn,
+  openCameraStream,
+  soundWhenAwake,
+  wakeSound,
+} from './come-back.js';
 import { createContextGuard } from './context-lost.js';
+import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
@@ -12,6 +23,7 @@ import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-butto
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
 import { drawPhotoPaper } from './photo-paper.js';
+import { loadPhotoQr } from './photo-qr-load.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
 import {
@@ -445,6 +457,14 @@ export function loadPanorama(load, { panorama, panoramaPreview }, show, finished
   );
 }
 
+/**
+ * 背景の球を回す角度（ラジアン）。画像の中央から右へ turn 度の所を、体験の正面に向ける（docs/specs/background-front.md）。
+ * 球に貼った画像の中央は、回さなければ正面から左へ 90 度の所にある
+ */
+export function skyAngle(turn = 0) {
+  return -Math.PI / 2 + (turn * Math.PI) / 180;
+}
+
 // 景色の切り替え（docs/specs/find-game-clear-scene.md）。暗くなる・明るくなるのにかける秒数
 const SCENE_DIM_SECONDS = 0.6;
 const SCENE_BRIGHTEN_SECONDS = 0.9;
@@ -624,9 +644,15 @@ export function startAr360(THREE, config) {
   skyGeo.scale(-1, 1, 1); // 内側から見ても画像が鏡写しにならないように裏返す
   const NO_PANORAMA = 0x0e1830; // 画像を読み込み終わるまでの暗い背景
   const skyMat = new THREE.MeshBasicMaterial({ color: NO_PANORAMA });
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  sky.visible = false;
+  world.add(sky);
   const sceneChange = createSceneChange({
     show(tex) {
-      if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+      if (tex) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        sky.rotation.y = skyAngle(tex.userData.turn);
+      }
       skyMat.map = tex;
       skyMat.color.set(tex ? 0xffffff : NO_PANORAMA);
       skyMat.needsUpdate = true;
@@ -661,7 +687,11 @@ export function startAr360(THREE, config) {
   loadPanorama(
     loadTexture,
     config,
-    (tex) => sceneChange.arrive('base', tex),
+    (tex) => {
+      // 選んだ正面の向きは始めの景色だけのもので、全部見つけたときの景色は画像の中央を正面にする
+      tex.userData.turn = config.background.turn;
+      sceneChange.arrive('base', tex);
+    },
     (ok) => {
       loaded(ok ? '' : '360度画像を読み込めませんでした。');
       loadClearScene('base');
@@ -672,17 +702,14 @@ export function startAr360(THREE, config) {
       if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
     },
   );
-  const sky = new THREE.Mesh(skyGeo, skyMat);
-  sky.rotation.y = -Math.PI / 2; // 画像の中央が「正面」に来るように回す
-  sky.visible = false;
-  world.add(sky);
 
   let camOk = false;
   function setBg(m) {
     document.body.classList.toggle('pano', m === 'pano');
     sky.visible = m === 'pano';
-    $('mCam')?.setAttribute('aria-pressed', String(m === 'cam'));
-    $('mPano')?.setAttribute('aria-pressed', String(m === 'pano'));
+    // 押すと替わる先を名前にする。絵は CSS が body.pano で替える
+    const view = $('mCam')?.querySelector('span');
+    if (view) view.textContent = m === 'pano' ? 'カメラ' : '360度';
     // カメラの映像の上で画角を変えると、オブジェクトが実際の景色とずれるので拡大を戻す（R29）
     if (m === 'cam') setFov(BASE_FOV);
     const video = $('cam');
@@ -691,11 +718,12 @@ export function startAr360(THREE, config) {
       else video.play().catch(() => {});
     }
   }
-  on('mCam', 'click', () => chooseCamera());
-  on('mPano', 'click', () => {
+  on('mCam', 'click', () => {
+    if (sky.visible) {
+      void chooseCamera();
+      return;
+    }
     wantsCam = false;
-    cameraGuide = '';
-    showGuide();
     setBg('pano');
   });
 
@@ -1089,6 +1117,8 @@ export function startAr360(THREE, config) {
   const STEP_LEN = 0.6;
   const MAX_DIST = Math.max(...config.placements.map((p) => p.distance)) + 4;
   function stepForward(len) {
+    // 開く前から押していたキーと、手に持った端末の歩数の分も止める
+    if (foundList.isOpen()) return;
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     fwd.y = 0;
     if (fwd.lengthSq() < 1e-4) return; // 真上・真下を向いているときは進まない
@@ -1151,10 +1181,15 @@ export function startAr360(THREE, config) {
   let photoBusy = false;
   let photo = null; // { blob, url, name }
   function shoot() {
+    // 残すと、写真のプレビューが一覧の後ろに隠れる
+    foundList.close();
     photoBusy = true;
     photoWanted = true;
-    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
-    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
+    holdView();
+  }
+  /** 写真のプレビュー・一覧の裏で景色を動かし続けないよう、始まっている動きをすべて打ち切る（決定 231） */
+  function holdView() {
+    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性・タップで裏が動くため）
     stopFling();
     stopTurn();
     tour = null;
@@ -1166,14 +1201,33 @@ export function startAr360(THREE, config) {
   // クリアのカードの「記念写真を撮る」（docs/specs/find-game-clear-photo.md）で撮り始めたか。
   // 撮り終わる・止める・失敗するのどれでも、案内を読み直せるようカードへ戻す
   let backToDone = false;
+  /**
+   * 撮影のボタンへフォーカスを戻す。カードが開いている間は操作の帯をしまっていて受け取れないので、カードの「閉じる」に
+   * 移す（どこにも移さないと、キーボードや読み上げソフトで操作している人が、いる場所を見失う）
+   */
+  function focusShutter() {
+    const card = '#done.card:not([hidden]) .btn-close, .part-info:not([hidden]) .btn-close';
+    const shown = getComputedStyle($('photo')).visibility !== 'hidden';
+    (shown ? $('photo') : document.querySelector(card))?.focus({ preventScroll: true });
+  }
   let photoEndedAt = null; // 撮影を終えた（プレビューを閉じた・止めた・失敗した）時刻
   function endPhoto() {
     photoEndedAt = performance.now();
+    // 数えている間にカードが開いていたら、止めた・失敗したときに帯がしまわれ、押していたボタンが消える
+    if (document.activeElement === $('photo')) focusShutter();
+    // 帯がしまわれた分、カードを広げ直す
+    if (doneActions) fitDoneCard();
     if (!backToDone) return;
     backToDone = false;
     openDoneCard();
   }
   let countAndShoot = null;
+  let photoQr = null; // 写真に入れる QR コードのマス。届く前・作れないときは入れずに撮る
+  if ($('photo') && config.ui.photoQr) {
+    void loadPhotoQr().then((modules) => {
+      photoQr = modules;
+    });
+  }
   if ($('photo')) {
     countAndShoot = bindPhotoTimer({
       shutter: $('photo'),
@@ -1225,7 +1279,13 @@ export function startAr360(THREE, config) {
       // 書体は LP と同じ（#start は体験中も隠れているだけで残る）
       const family = getComputedStyle($('start')).fontFamily;
       const { ui, lp } = config;
-      const paper = drawPhotoPaper(shot, width, height, { ui, lp, takenAt, family });
+      const paper = drawPhotoPaper(shot, width, height, {
+        ui,
+        lp,
+        takenAt,
+        family,
+        qr: photoQr,
+      });
       // 画面より大きく描くカメラの映像が、枠や文字の帯にはみ出さないようにする
       g.beginPath();
       g.rect(paper.x, paper.y, width, height);
@@ -1302,7 +1362,7 @@ export function startAr360(THREE, config) {
     URL.revokeObjectURL(photo.url);
     photo = null;
     photoBusy = false;
-    $('photo').focus();
+    focusShutter();
     endPhoto();
   }
   on('photoClose', 'click', closePhoto);
@@ -1319,6 +1379,7 @@ export function startAr360(THREE, config) {
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
+  let startedAt = null; // 開始ボタンの後に、体験の画面が出た時刻
   // 離すまでに動いたのがこれより短ければ、なぞったのではなく押したとみなす（px）
   const TAP_MOVE = 8;
   // 押している指の位置（ピンチの 2 本の間を測る）
@@ -1351,14 +1412,17 @@ export function startAr360(THREE, config) {
     const onlyOnce = tapOnly || picksUp || explains;
     const justStarted = onlyOnce && elapsed * 1000 < STRAY_TAP_MS;
     // 写真の「閉じる」を続けて押した 2 回目も同じ
-    const photoJustClosed = onlyOnce && isStrayTap(photoClosedAt, e.timeStamp);
+    const photoJustClosed = isStrayTap(photoClosedAt, e.timeStamp);
     const stray =
       justStarted ||
-      photoJustClosed ||
+      (onlyOnce && photoJustClosed) ||
       infos.settling() ||
+      foundList.justClosed(e) ||
       [doneClosedAt, handChangedAt].some((at) => isStrayTap(at, e.timeStamp));
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     down.explaining = infos.isOpen();
+    // elapsed は描くのが遅い端末では遅れて進むので、一覧を開くかは実際の時刻で見る
+    down.justShown = photoJustClosed || isStrayTap(startedAt, e.timeStamp);
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -1441,7 +1505,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed, stray, turned, explaining } = down;
+    const { item, aimed, stray, turned, explaining, justShown } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -1460,9 +1524,33 @@ export function startAr360(THREE, config) {
       // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
       // 押している間に Esc で説明を閉じたときも、閉じるだけにする
       const closedByKey = explaining && !infos.isOpen();
-      if (!stray && !closedByKey) tap(e.clientX, e.clientY, aimed);
+      if (stray || closedByKey) return;
+      // 見つけた数は、上から始めたドラッグでも見回せるよう指を通すので、押したかをここで見る。
+      // 指で押しやすいよう少し広げるが、そこに物が見えていれば物を先にする
+      if (!justShown && foundList.openAt(e.clientX, e.clientY, aimed === null ? 8 : 0)) return;
+      tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
+
+  // 指で押すと、pointerup でカードを開いた後に互換の mousedown が届き、既定の動作で × からフォーカスが外れる。
+  // 横向きでは押した所にカードが出るので、mousedown の宛先は canvas とは限らない
+  function keepCardFocus(e) {
+    // チャット画面の入力欄にいるときは、プレビューを押したらキー操作がこちらへ届くよう、既定の動作で移す
+    if (!document.hasFocus()) return;
+    if (doneCard?.hidden === false || infos?.isOpen() || foundList.isOpen()) e.preventDefault();
+  }
+  // カードを開いたまま、マウスで見回すときも × に残す
+  gl.addEventListener('mousedown', keepCardFocus);
+  gl.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse') return;
+    window.addEventListener('mousedown', keepCardFocus, { capture: true, once: true });
+  });
+  // mousedown が届かないこともある（長く押したとき）。次に押した分まで止めない
+  window.addEventListener(
+    'pointerdown',
+    () => window.removeEventListener('mousedown', keepCardFocus, true),
+    true,
+  );
 
   if (picksUp && !editor) {
     window.addEventListener('keydown', (e) => {
@@ -1539,7 +1627,7 @@ export function startAr360(THREE, config) {
     });
   }
   function lookByKeys(dt) {
-    if (heldLook.size === 0 || photoOpen()) return;
+    if (heldLook.size === 0 || photoOpen() || foundList.isOpen()) return;
     const step = LOOK_SPEED * (camera.fov / BASE_FOV) * dt;
     for (const key of heldLook) {
       const [dYaw, dPitch] = LOOK_KEYS[key];
@@ -1733,7 +1821,7 @@ export function startAr360(THREE, config) {
     }
     knock(o);
     // 見つけたときは markFound が弾けさせるので、重ねて出さない
-    if (!markFound(o)) burstFrom(o);
+    if (!markFound(o, true)) burstFrom(o);
   }
 
   // ---------- 「見つけた」判定 ----------
@@ -1758,9 +1846,19 @@ export function startAr360(THREE, config) {
     o.label.updateWorldMatrix(true, false);
   }
   function showCount() {
-    const count = $('count');
+    const count = document.querySelector('#count span');
     if (count) count.textContent = countText(foundCount, total, nextItem());
   }
+  const foundList = startFoundList({
+    isFound: (index) => items[index].found,
+    canOpen: () => !photoBusy && !editor,
+    onOpen: holdView,
+    heading: () => countText(foundCount, total, null),
+    isStray: (changedAt, e) =>
+      isStrayTap(changedAt, e.type === 'click' ? pressTime(e, press) : e.timeStamp),
+  });
+  // 一覧はどの部品よりも手前に出るので、残すと、後から出る「開き直す」の案内（context-lost.js）が押せない
+  gl.addEventListener('webglcontextlost', foundList.close);
   // 次に見つける物。順番が無い・全部見つけたなら null
   const nextItem = () => (ordered ? nextInOrder(items) : null);
   /** いま見つけてよい物か（見つけ終えた物は、押すといままでどおり回って弾むので含む） */
@@ -1794,7 +1892,7 @@ export function startAr360(THREE, config) {
     setLabel(o, o.labelText ? `× ${o.labelText}` : '×');
   }
   // 新しく見つけたら true
-  function markFound(o) {
+  function markFound(o, pressed = false) {
     if (!features.findGame || o.found || !isTurn(o)) return false;
     setOrderGuide('');
     o.found = true;
@@ -1807,7 +1905,7 @@ export function startAr360(THREE, config) {
     o.mesh.getWorldPosition(tmpV);
     sparks.spawn(tmpV, 70, 2.2, o.color, 1.0, 1.5);
     burstFrom(o);
-    foundSound(o);
+    foundSound(o, pressed);
     showCount();
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
@@ -1828,9 +1926,8 @@ export function startAr360(THREE, config) {
   let focusBeforeDone = null;
   let doneOpenedAt = null;
   let doneClosedAt = null;
-  // カードを上下の段の部品の間に収める（横長の画面でも部品を覆わず、押せるように。決定 179）
-  // 間が狭すぎる画面では、カードを読めて閉じられることを優先して部品に重ねる。
-  // 120px は個数・見出し・「閉じる」がカードの中のスクロールで届く高さ（横長のスマートフォンで目盛りを上に出すと間は 156px ほど）
+  // カードが出ている間、体験中の操作はしまう。残る案内の文（撮影の失敗など）には重ねない。間が狭すぎる画面では、
+  // カードを読めて閉じられることを優先して重ねる。120px は、見出しとボタンの出る高さ
   const DONE_MIN_HEIGHT = 120;
   const doneBody = doneCard?.querySelector('.done-body');
   const doneActions = doneCard?.querySelector('.done-actions');
@@ -1842,40 +1939,34 @@ export function startAr360(THREE, config) {
     if (document.hasFocus()) box.focus({ preventScroll: true });
     else doneBody.blur();
   }
-  // 縦に回すと列が箱でなくなり（display: contents）、resize が届く前にブラウザがフォーカスを外すことがある。
-  // 外している最中は移せないので、終わってから移す
-  doneBody?.addEventListener('blur', () => {
-    if (getComputedStyle(doneBody).display !== 'contents') return;
-    setTimeout(() => {
-      if (!doneCard.hidden && document.activeElement === document.body) holdDoneFocus();
-    });
-  });
   function fitDoneCard() {
     if (doneCard.hidden) return;
-    const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom + 8);
+    const top = Math.max(16, document.querySelector('.hud-top').getBoundingClientRect().bottom);
     const bottom = Math.max(
       16,
       innerHeight - document.querySelector('.hud-bottom').getBoundingClientRect().top + 8,
     );
-    // 左右に並ぶ背の低い画面では、ボタンの列（とカードの上下の余白 24px）が全部入る高さ。縦に並ぶ画面では列の高さは 0
-    const needed = doneActions.offsetHeight === 0 ? DONE_MIN_HEIGHT : doneActions.offsetHeight + 24;
-    const fits = innerHeight - top - bottom >= needed;
+    // カードの上下の余白 40px と、ボタンの列が全部入る高さ
+    const fits =
+      innerHeight - top - bottom >= Math.max(DONE_MIN_HEIGHT, doneActions.offsetHeight + 40);
     doneCard.style.paddingTop = `${fits ? top : 16}px`;
     doneCard.style.paddingBottom = `${fits ? bottom : 16}px`;
-    // 縦に並ぶ画面で、下に残すボタンの上に読む所が十分あるときだけ残す。印が付くとボタンの行の高さが変わるので、付けて測る
-    const box = doneBody.parentElement;
-    const buttons = doneActions.querySelector('.row');
-    box.classList.add('keep-buttons');
-    const keeps = box.clientHeight - buttons.offsetHeight >= DONE_MIN_HEIGHT;
-    box.classList.toggle('keep-buttons', keeps);
-    // 「コピーしました」やキーで選んだ部品を、残したボタンの裏ではなく上（薄くなる 14px も避けた所）まで動かす
-    box.style.scrollPaddingBottom = keeps ? `${buttons.offsetHeight + 14}px` : '';
-    // 左右に並ぶ画面では、文の列だけがスクロールする。「閉じる」はその外にあり、Safari は中に押せる物の無い列を
-    // Tab で選べないので、入り切らないときだけ選べるようにする
+    // スマホの横向きで、撮影までの秒を数えている間は、画面の端の「中止」のある帯をよける
+    const dock = $('photo')?.closest('.dock');
+    const side = dock ? getComputedStyle(dock) : null;
+    const beside = side?.position === 'fixed' && side.visibility !== 'hidden';
+    const { left, right } = beside ? dock.getBoundingClientRect() : { left: 0, right: 0 };
+    const atLeft = beside && left < innerWidth / 2;
+    doneCard.style.paddingLeft = atLeft ? `${right + 16}px` : '';
+    doneCard.style.paddingRight = beside && !atLeft ? `${innerWidth - left + 16}px` : '';
+    // 文の列だけがスクロールする。Safari は中に押せる物の無い列を Tab で選べないので、入り切らないときだけ選べるようにする
     const scrolls = doneBody.hasAttribute('tabindex');
-    // 選べる間は、列の下に CSS で 20px の余白が付いている
-    const overflows = doneBody.scrollHeight - (scrolls ? 20 : 0) > doneBody.clientHeight + 1;
-    // 変わらないときは触らない（付け外しで余白が一度消えると、下まで読んだ所から戻る）
+    // 選べる間に CSS が付ける余白は、行を増やして高さも変える。余白の無い形で測らないと、全部入る大きさになっても戻らない
+    const at = doneBody.scrollTop;
+    doneBody.classList.add('measuring');
+    const overflows = doneBody.scrollHeight > doneBody.clientHeight + 1;
+    doneBody.classList.remove('measuring');
+    doneBody.scrollTop = at;
     if (overflows === scrolls) return;
     if (overflows) {
       doneBody.tabIndex = 0;
@@ -1889,20 +1980,21 @@ export function startAr360(THREE, config) {
   const clearCopyNote = startDoneCode(fitDoneCard);
   function openDoneCard() {
     clearCopyNote();
+    // 操作をしまうとフォーカスが外れるので、先に控える
+    const before = document.activeElement;
     doneCard.hidden = false;
-    // 背の低い画面で、目盛りと見つけた数をしまう。段の高さが変わるので、収める前に付ける
+    // 段の高さが変わるので、収める前に付ける
     document.body.classList.add('done-open');
     doneOpenedAt = performance.now();
     fitDoneCard();
     // 利用者がこのページを操作していない（チャット画面のプレビューの iframe など）ときはフォーカスを奪わない（決定 178）
     if (document.hasFocus()) {
-      const before = document.activeElement;
       focusBeforeDone =
         before && before !== document.body && !doneCard.contains(before) ? before : null;
       // フォーカスでカードの中が一番下までスクロールし、見出しが隠れないようにする
       $('doneClose').focus({ preventScroll: true });
     }
-    for (const part of doneCard.querySelectorAll('.done-box, .done-body')) part.scrollTop = 0;
+    doneBody.scrollTop = 0;
   }
   function closeDoneCard() {
     // 隠した後の activeElement は、隠したボタンのまま残ることがあるので、隠す前に見る
@@ -2014,7 +2106,8 @@ export function startAr360(THREE, config) {
       // 体験画面のプレビューでは、音の準備（最初に画面を押したとき）より先にボタンで消せる
       master.gain.value = soundOn ? 0.7 : 0;
       master.connect(actx.destination);
-      actx.resume();
+      wakeSound(actx);
+      keepSoundAwake(actx);
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
@@ -2065,29 +2158,35 @@ export function startAr360(THREE, config) {
     return o.panner;
   }
   function chime(o) {
-    if (!actx) return;
+    if (!canSound(actx)) return;
     const p = objPanner(o);
     const t = actx.currentTime;
     tone(p, o.freq, t, 0.7, 0.45);
     tone(p, o.freq * 2, t, 0.35, 0.12);
   }
-  function foundSound(o) {
-    if (!actx || !features.spatialAudio) return;
-    const p = objPanner(o);
-    const t = actx.currentTime;
-    [1, 1.25, 1.5, 2].forEach((m, k) => {
-      tone(p, o.freq * m, t + k * 0.07, 0.5, 0.35);
+  function foundSound(o, pressed) {
+    if (!features.spatialAudio) return;
+    // 見つめた・近づいただけのときは、止められた音を戻さない（イヤホンを抜いた人の周りに、急に音が出る）
+    if (!pressed && !canSound(actx)) return;
+    soundWhenAwake(actx, () => {
+      const p = objPanner(o);
+      const t = actx.currentTime;
+      [1, 1.25, 1.5, 2].forEach((m, k) => {
+        tone(p, o.freq * m, t + k * 0.07, 0.5, 0.35);
+      });
     });
   }
   function missSound(o) {
-    if (!actx || !features.spatialAudio) return;
-    const p = objPanner(o);
-    const t = actx.currentTime;
-    tone(p, 196, t, 0.18, 0.35);
-    tone(p, 147, t + 0.16, 0.35, 0.35);
+    if (!features.spatialAudio) return;
+    soundWhenAwake(actx, () => {
+      const p = objPanner(o);
+      const t = actx.currentTime;
+      tone(p, 196, t, 0.18, 0.35);
+      tone(p, 147, t + 0.16, 0.35, 0.35);
+    });
   }
   function boom(dir) {
-    if (!actx) return;
+    if (!canSound(actx)) return;
     const p = makePanner();
     setPos(p, tmpV.copy(dir).multiplyScalar(6));
     const src = actx.createBufferSource();
@@ -2132,10 +2231,11 @@ export function startAr360(THREE, config) {
       // 体験画面のプレビューでは、画面を押す前にキーだけで「音あり」にできる。
       // 開始画面の裏にあるボタンも Tab で選べるので、体験を始める前は鳴らさない
       if (soundOn && $('start').style.display === 'none') initAudio();
-      if (actx && soundOn) actx.resume();
+      if (actx && soundOn) wakeSound(actx);
       if (soundOn) soundGate?.reopen();
       $('snd').setAttribute('aria-pressed', String(soundOn));
-      $('snd').textContent = soundOn ? '音あり' : '音なし';
+      // ファイルを置き直している間などは、名前の span の無い前のページと組み合わさる
+      ($('snd').querySelector('span') ?? $('snd')).textContent = soundOn ? '音あり' : '音なし';
     });
   }
 
@@ -2188,7 +2288,7 @@ export function startAr360(THREE, config) {
       },
     };
   }
-  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶）。体験する人に付いて動く
+  // 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル）。体験する人に付いて動く
   const ambient = createAmbient(THREE, features.ambient, { reduceMotion });
   if (ambient) scene.add(ambient.object);
   // 押したときの演出（docs/specs/ar360-tap-burst.md）。items はまだ空なので、色は設定から渡す
@@ -2200,8 +2300,8 @@ export function startAr360(THREE, config) {
   if (tapBurst) scene.add(tapBurst.object);
   // 花火は約 30 m 先なので、周囲の演出（ランタンのにじみが -3）や光の輪より先に描く。後から描くと、手前の雪などを塗りつぶす
   const fireworks = particleSystem(5000, 1.1, 2.2, { order: -4, hot: true });
-  // 火花は見つけた物の所で弾けるので、ラベルや光の輪より後に描く
-  const sparks = particleSystem(1200, 0.16, 1.2, { order: 1, hot: false });
+  // 火花は見つけた物の所で弾けるので、ラベルや光の輪・ホタル（1）・押したときの演出（2）より後に描く
+  const sparks = particleSystem(1200, 0.16, 1.2, { order: 3, hot: false });
   const FW_COLORS = [0xf2a541, 0x2ec4b6, 0xe85d75, 0xf4d35e, 0xc77dff, 0x7ae0ff, 0xff8c42];
   function launchFirework(dir) {
     const center = dir.clone().multiplyScalar(30);
@@ -2299,6 +2399,8 @@ export function startAr360(THREE, config) {
     tape.height = TH * d;
     tg.setTransform(d, 0, 0, d, 0, 0);
   }
+  // 上から、方角の字か目盛り・物の印・向いている所の三角
+  const TAPE_DOT_Y = 21;
   const TAPE_LABELS = { 0: '正面', 90: '右', 180: '後ろ', 270: '左' };
   function drawTape(heading) {
     if (!tape) return;
@@ -2308,21 +2410,22 @@ export function startAr360(THREE, config) {
     const cx = TW / 2;
     tg.textAlign = 'center';
     tg.textBaseline = 'top';
-    tg.font = '700 12px "Zen Kaku Gothic New", sans-serif';
+    tg.font = '700 12px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
+    tg.fillStyle = '#FFFFFF';
+    tg.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    tg.lineWidth = 1.5;
     const start = Math.ceil((heading - span) / 15) * 15;
     for (let d = start; d <= heading + span; d += 15) {
       const x = cx + (d - heading) * ppd;
       const n = ((d % 360) + 360) % 360;
-      tg.strokeStyle = 'rgba(251,247,239,0.7)';
-      tg.lineWidth = 1;
-      tg.beginPath();
-      tg.moveTo(x, TH - 4);
-      tg.lineTo(x, TH - (n % 45 === 0 ? 14 : 8));
-      tg.stroke();
       if (TAPE_LABELS[n] !== undefined) {
-        tg.fillStyle = '#FBF7EF';
-        tg.fillText(TAPE_LABELS[n], x, 3);
+        tg.fillText(TAPE_LABELS[n], x, 0);
+        continue;
       }
+      tg.beginPath();
+      tg.moveTo(x, 12);
+      tg.lineTo(x, n % 45 === 0 ? 2 : 6);
+      tg.stroke();
     }
     if (features.findGame) {
       for (const o of items) {
@@ -2334,27 +2437,27 @@ export function startAr360(THREE, config) {
         const isNext = o === nextItem();
         tg.globalAlpha = isTurn(o) ? 1 : 0.45;
         tg.beginPath();
-        tg.arc(x, 21, isNext ? 7 : 4.5, 0, Math.PI * 2);
+        tg.arc(x, TAPE_DOT_Y, isNext ? 7 : 4.5, 0, Math.PI * 2);
         tg.fillStyle = `#${o.color.toString(16).padStart(6, '0')}`;
         tg.strokeStyle = tg.fillStyle;
         tg.lineWidth = 2;
         if (o.missed) {
           tg.beginPath();
-          tg.moveTo(x - 4, 17);
-          tg.lineTo(x + 4, 25);
-          tg.moveTo(x + 4, 17);
-          tg.lineTo(x - 4, 25);
+          tg.moveTo(x - 4, TAPE_DOT_Y - 4);
+          tg.lineTo(x + 4, TAPE_DOT_Y + 4);
+          tg.moveTo(x + 4, TAPE_DOT_Y - 4);
+          tg.lineTo(x - 4, TAPE_DOT_Y + 4);
         }
         if (o.found) tg.fill();
         else tg.stroke();
       }
       tg.globalAlpha = 1;
     }
-    tg.fillStyle = '#F2A541';
+    tg.fillStyle = '#FFFFFF';
     tg.beginPath();
     tg.moveTo(cx - 6, TH);
     tg.lineTo(cx + 6, TH);
-    tg.lineTo(cx, TH - 8);
+    tg.lineTo(cx, TH - 7);
     tg.fill();
   }
 
@@ -2464,8 +2567,10 @@ export function startAr360(THREE, config) {
     lookHint.update(dt, fwd.set(0, 0, -1).applyQuaternion(camera.quaternion));
     scene.updateMatrixWorld();
     infos.update(t);
-    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）
-    if (features.findGame && !tapOnly && !editor && !(photoView && !photoView.hidden)) {
+    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）。
+    // 一覧を読んでいる間に見つかると、クリアのカードが一覧の後ろに出る
+    const reading = foundList.isOpen() || (photoView && !photoView.hidden);
+    if (features.findGame && !tapOnly && !editor && !reading) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
@@ -2511,48 +2616,76 @@ export function startAr360(THREE, config) {
   }
 
   // ---------- カメラ ----------
-  /** カメラを開いて映す。使えなければ false を返す */
+  /** カメラを開いて映す。使えれば 'live'、許可を断られたら 'refused'、ほかの理由で使えなければ 'failed' を返す */
   async function openCamera() {
-    let stream = null;
     const video = $('cam');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-        audio: false,
-      });
+    camOk = false;
+    const result = await openCameraStream(video, () => {
       // display: none の video を再生できないブラウザがあるので、再生の前に外しておく
       document.body.classList.remove('nocam');
-      video.srcObject = stream;
-      await video.play();
-      camOk = true;
-    } catch (err) {
-      console.warn(err);
-      // 開けたのに映せなかったカメラを、点けたままにしない
-      for (const track of stream?.getTracks() ?? []) track.stop();
-      video.srcObject = null;
-      document.body.classList.add('nocam');
-    }
-    return camOk;
+    });
+    camOk = result === 'live';
+    if (!camOk) document.body.classList.add('nocam');
+    return result;
   }
 
   const CAMERA_REFUSED =
     'カメラを使えませんでした。ブラウザの設定でカメラを許可し、ほかのアプリがカメラを使っていないか確かめてから、もう一度押してください。';
+  let refusedTimer = null;
   let wantsCam = false;
-  /** 背景の切り替えの「カメラ」。初めて押したときに許可を求める */
+  let opening = false;
+  let lostCam = false; // ほかのアプリが使っているなどで開けなかった。次に戻ったときに試し直す
+  let cameBack = false; // 開くのを待つ間に、また別のアプリへ移って戻った
+  const cameraStream = () => $('cam')?.srcObject ?? null;
+  /** 背景の切り替えの「カメラ」。初めて押したときに許可を求め、端末に切られていたら開き直す */
   async function chooseCamera() {
     wantsCam = true;
-    if (!camOk) {
+    if (opening) return;
+    if (!isLive(cameraStream())) {
       const button = $('mCam');
+      opening = true;
+      camOk = false;
+      // 開き直す間も、真っ黒な背景を見せない・撮らせない
+      setBg('pano');
       button.disabled = true;
-      const opened = await openCamera();
+      let result;
+      do {
+        cameBack = false;
+        result = await openCamera();
+      } while (result === 'failed' && cameBack);
       button.disabled = false;
-      // 許可の答えを待つ間に「360度画像」を押していたら、後から勝手に替えない
-      cameraGuide = opened || !wantsCam ? '' : CAMERA_REFUSED;
+      opening = false;
+      // 許可を断られたら、「カメラ」を押すまで求め直さない
+      lostCam = result === 'failed';
+      cameraGuide = camOk ? '' : CAMERA_REFUSED;
+      // 読み終えたら景色を隠さない。もう一度押せば、また出る
+      clearTimeout(refusedTimer);
+      if (!camOk) {
+        refusedTimer = setTimeout(() => {
+          cameraGuide = '';
+          // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+          if (note.textContent !== PHOTO_FAILED) showGuide();
+        }, 12000);
+      }
       showGuide();
     }
-    setBg(camOk && wantsCam ? 'cam' : 'pano');
+    setBg(camOk ? 'cam' : 'pano');
   }
+  onReturn((pressed) => {
+    if (opening) {
+      if (!pressed) cameBack = true;
+      return;
+    }
+    const next = cameraOnReturn({
+      wants: wantsCam,
+      stream: cameraStream(),
+      lost: lostCam,
+      pressed,
+    });
+    if (next === 'open') chooseCamera().catch((err) => console.error(err));
+    const video = $('cam');
+    if (next === 'play' && video.paused) video.play().catch((err) => console.warn(err));
+  });
 
   // カメラの無い端末・HTTPS でないページでは、押しても使えないので押せなくする
   async function offerCamera() {
@@ -2597,6 +2730,7 @@ export function startAr360(THREE, config) {
     setBg('pano');
     void offerCamera();
     leaveLp(hadFocus);
+    startedAt = performance.now();
     resize();
     loop();
     loadClearScene('start');

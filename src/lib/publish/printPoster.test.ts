@@ -40,6 +40,11 @@ describe('posterStyle', () => {
     });
   });
 
+  it('選んだ正面の向きも渡す（background-front.md の R5）', () => {
+    const background = { type: 'scene', scene: 'sakura-day', turn: 90 };
+    expect(style({ background }).picture.turn).toBe(90);
+  });
+
   it('画像トラッキングは、かざす画像を使う', () => {
     expect(style({ arType: 'imageTracking', target: { file: 'image-1.jpg' } }).picture).toEqual({
       kind: 'target',
@@ -97,6 +102,14 @@ describe('fitText', () => {
   it('いちばん小さな大きさまで、語の途中で折らずに入らないかを試す', () => {
     const { size, lines } = fitText('AAAAAAAA BBBBBBBB', { ...box, min: 12 }, square);
     expect({ size, lines }).toEqual({ size: 12, lines: ['AAAAAAAA', 'BBBBBBBB'] });
+  });
+
+  it('もっと小さな下限（last）は、文字ごとに折っても入らないときにだけ使う', () => {
+    expect(fitText('A'.repeat(13), { ...box, last: 5 }, square).size).toBe(15);
+    expect(fitText('A'.repeat(60), { ...box, last: 5 }, square)).toEqual({
+      size: 5,
+      lines: ['A'.repeat(20), 'A'.repeat(20), 'A'.repeat(20)],
+    });
   });
 
   it('どうしても入らないときは、いちばん小さな大きさで全部の文字を残す', () => {
@@ -228,6 +241,13 @@ describe('絵の入ったポスター', () => {
       'スマホのカメラでQRコードを読み取ってください',
     );
     expect(lines.at(-1)).toBe('https://example.com/ar/');
+  });
+
+  it('選んだ正面の向きを中央にし、画像の端をまたぐ所は反対の端の続きも描く（background-front.md の R5）', () => {
+    const { images } = stubCanvas();
+    createPoster(poster, { ...scene, turn: 90 });
+    createPoster(poster, { ...scene, turn: 180 });
+    expect(images().map(({ from: [x = 0, , w = 0] }) => x + w / 2)).toEqual([4608, 6144, 0]);
   });
 
   it('案内の文が空なら、帯のすぐ下から絵を始める', () => {

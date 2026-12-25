@@ -23,6 +23,7 @@ import {
   restoreMessage,
 } from './edit';
 import { FINISH_CLOSING, NO_MORE_QUESTIONS, resolveAnswer } from './finish';
+import { tellLayoutMove } from './layoutMove';
 import { SYSTEM_PROMPT } from './prompt';
 import { markPublished, publishedChanges } from './published';
 import { readFirst } from './readFirst';
@@ -109,12 +110,26 @@ function shapeNote({ width, height }: UploadedImage): string {
     : '横:縦が 2:1 ではないので、360 度背景にするとゆがみます。';
 }
 
+/** 画像から読み取った色を伝える文（docs/specs/image-colors.md）。読み取れていなければ空 */
+function colorsNote({ colors }: UploadedImage): string {
+  if (colors === undefined) return '';
+  const list = colors.main.map(({ color, share }) => `${color}（${share}%）`).join('・');
+  return `画像の主な色は、広い順に ${list} です（画素から読み取った値。文字の縁や影の色も混ざります）。`;
+}
+
+/** 透けていない地のある画像は、LP の背景と色が違うと四角く浮いて見える */
+function edgeNote({ colors }: UploadedImage): string {
+  return colors?.edge === undefined
+    ? ''
+    : `まわりは ${colors.edge} で塗られていて透けていません。LP の背景がこれと違う色だと、四角い地が見えます。`;
+}
+
 /** チャット欄からアップロードしたことを Claude に伝える文（API と Claude Code の両方の経路で使う）。用途は Claude が聞く */
 export function uploadMessage(image: UploadedImage): string {
   const { file, width, height } = image;
   const shape = shapeNote(image);
   const lp = withinLimits(image, LP_IMAGE_LIMITS)
-    ? ''
+    ? `${colorsNote(image)}${edgeNote(image)}`
     : 'この画像は LP の上限（5 MB 以下・4096×4096 画素以下）を超えるので、LP には使えません。';
   return `ユーザーがチャット欄から画像をアップロードしました（ファイル名 ${file}、${width}×${height}、${formatBytes(image.bytes)}）。${shape}用途（360 度背景にするか・LP に使うか・使わないか）を ask_user で確認してから使ってください。360 度背景なら background を { "type": "image", "file": "${file}" }、LP なら lp の image・logo の部品や背景の file に "${file}" を指定します。${lp}`;
 }
@@ -132,8 +147,8 @@ export function uploadAnswer(image: UploadedImage, purpose: UploadPurpose): stri
   const { file, width, height } = image;
   const head = `画像がアップロードされました（ファイル名 ${file}、${width}×${height}）。`;
   const use = `この質問の用途に、file に "${file}" を指定して使ってください。`;
-  if (purpose === 'target') return `${head}${targetNote(image)}`;
-  if (purpose !== 'background') return `${head}${use}`;
+  if (purpose === 'target') return `${head}${colorsNote(image)}${targetNote(image)}`;
+  if (purpose !== 'background') return `${head}${use}${colorsNote(image)}${edgeNote(image)}`;
   if (width === height * 2) return `${head}${shapeNote(image)}${use}`;
   return `${head}${shapeNote(image)}ゆがむことをユーザーに伝えて使うかを ask_user で確かめ、同意を得てから background の file に "${file}" を指定してください（同意の前は set_ar_config で使わない）。`;
 }
@@ -490,12 +505,12 @@ export async function runTurn(
           refuse(unread);
           continue;
         }
-        const question: Question | null =
-          questionId === null ? parseQuestion(block.id, block.input) : null;
-        if (question === null) {
+        const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
+        if (parsed === null) {
           refuse(questionId === null ? BAD_QUESTION : '1 回の返答で出せる質問は 1 つだけです。');
           continue;
         }
+        const question = tellLayoutMove(parsed, record.config);
         questionId = question.id;
         record.pendingQuestion = question;
         record.timeline.push({ kind: 'question', question, answer: null });

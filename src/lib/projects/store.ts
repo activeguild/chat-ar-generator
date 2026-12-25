@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ArConfigSchema } from '../ar/config.ts';
 import { IMAGE_FILE } from '../ar360/config.ts';
 import { upgradeBackground } from '../ar360/scenes.ts';
+import { ImageColorsSchema } from '../images/imageColors.ts';
 import { AUDIO_FILE, VIDEO_FILE } from '../imageTracking/config.ts';
 import { validLabels } from './questionLabels.ts';
 import { projectSummary } from './summary.ts';
@@ -108,6 +109,7 @@ const UploadedImageSchema = z.object({
   bytes: z.number(),
   target: z.object({ features: z.number() }).optional(),
   preview: z.literal(true).optional(),
+  colors: ImageColorsSchema.optional(),
 });
 
 const UploadedMediaSchema = z.union([

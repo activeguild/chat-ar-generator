@@ -318,6 +318,106 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('並べ方を選ぶ質問（layout-choice-samples.md）', () => {
+    const ring = { label: '周りを一周：見回せる', value: 'layout-ring' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('並べ方の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [ring, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [{ ...ring, image: '/layouts/ring.jpg' }, any],
+      });
+    });
+
+    it('見本の無い並べ方（1 つずつ場所を決める）は、同じ格子に文だけで出す', () => {
+      const manual = { label: '1 つずつ場所を決める', value: 'layout-manual' };
+      const [, update] = buildQuestionMessages({ ...question, options: [ring, manual] });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toMatchObject({
+        component: 'SampleChoices',
+        options: [{ ...ring, image: '/layouts/ring.jpg' }, manual],
+      });
+    });
+
+    it('前置きの無い値・無い型・見本の無い型だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '並べ方',
+        text: 'どれ',
+        options: [ring],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...ring, value: 'ring' }] },
+        { ...question, options: [any, { label: '手で置く', value: 'layout-manual' }] },
+        { ...question, options: [{ label: '棚', value: 'layout-shelf' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('/layouts/');
+      }
+    });
+  });
+
+  describe('環境音を選ぶ質問（sound-choice-samples.md）', () => {
+    const chime = { label: '風鈴：夏の涼しさに', value: 'sound-windchime' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('環境音の選択肢にだけ聞くための値を付けて、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [chime, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [{ ...chime, sound: 'windchime' }, any],
+      });
+    });
+
+    it('同じ名前の周囲の演出（雨）・模様（青海波）と取り違えない', () => {
+      const options = ['sound-rain', 'particle-rain', 'sound-waves', 'pattern-waves'].map(
+        (value) => ({ label: value, value }),
+      );
+      const text = JSON.stringify(buildQuestionMessages({ ...question, options }));
+      expect(text).toContain('"value":"sound-rain","sound":"rain"');
+      expect(text).toContain('"value":"particle-rain","image":"/ambients/rain.jpg"');
+      expect(text).toContain('"value":"sound-waves","sound":"waves"');
+      expect(text).toContain('"value":"pattern-waves","image":"/patterns/waves.jpg"');
+    });
+
+    it('前置きの無い値・無い音の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '音',
+        text: 'どれ',
+        options: [chime],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...chime, value: 'windchime' }] },
+        { ...question, options: [any, { label: 'なし', value: 'sound-none' }] },
+        { ...question, options: [{ label: 'にぎわい', value: 'sound-crowd' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"sound":');
+      }
+    });
+  });
+
   describe('形を選ぶ質問（shape-choice-samples.md）', () => {
     const star = { label: '星：きらきら', value: 'shape-star' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -650,6 +750,20 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の写真の枠の ui.photoFrame: sakura。ユーザーはこの枠の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の写真は例なので、この絵に合わせて景色や置く物を変えない。color のふちは、見本の青ではなく LP の開始ボタンの色になるので、この絵に合わせて LP の色も変えない。撮影ボタンが無ければ、一緒に付けて書き出す。ui.photoFrame の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['sakura', 'frame-heart', 'frame-none', 'any'])).toBe('');
+  });
+
+  it('選んだ見本の並べ方の値を、Claude にだけ伝える文にする（layout-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['layout-spiral', 'any'])).toBe(
+      '\n（選んだ見本の並べ方の layout.type: spiral。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さ・距離・広がりは例なので、この絵に合わせて置く物・景色・LP を変えない。layout.type の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['spiral', 'layout-shelf', 'layout-manual', 'any'])).toBe('');
+  });
+
+  it('選んだ環境音の値を、Claude にだけ伝える文にする（sound-choice-samples.md の R5）', () => {
+    expect(sampleAnswerNote([], ['sound-windchime', 'any'])).toBe(
+      '\n（選んだ環境音の features.ambientSound: windchime。ユーザーはこの音を付けることに同意していて、その場で聞いて選べたので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。音のボタンが無ければ、ui.sound も一緒に付けて書き出す。景色は変えない。features.ambientSound の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['windchime', 'sound-crowd', 'sound-none', 'any'])).toBe('');
   });
 
   it('演出の値と色の両方があれば、どちらも伝える', () => {

@@ -88,6 +88,62 @@ describe('環境音の波形（ar360-ambient-sound.md の R2・R3）', () => {
     expect(pitch('wind')).toBeLessThan(900);
     expect(pitch('rain')).toBeGreaterThan(1500);
   });
+
+  // ambient-sound-kinds.md の R2
+  const layersOf = (sound: string) =>
+    renderAmbientSound(sound) as [[Float32Array, Float32Array], [Float32Array, Float32Array]];
+  /** 0.05 秒ごとの大きさ（左右を合わせる） */
+  const loudness = ([left, right]: [Float32Array, Float32Array]) => {
+    const step = Math.round(SOUND_RATE * 0.05);
+    return Array.from({ length: Math.floor(left.length / step) }, (_, i) =>
+      Math.hypot(rms(left, i * step, (i + 1) * step), rms(right, i * step, (i + 1) * step)),
+    );
+  };
+
+  it('川のせせらぎは、途切れずに流れ、雨より低い', () => {
+    const [flow] = layersOf('stream');
+    const loud = loudness(flow);
+    expect(Math.max(...loud) / Math.min(...loud)).toBeLessThan(4);
+    expect(crossings(flow[0])).toBeGreaterThan(500);
+    expect(crossings(flow[0])).toBeLessThan(crossings(layersOf('rain')[0][0]) * 0.7);
+  });
+
+  it('たき火は、低く燃える音の上で、短くはぜる音が間を空けて鳴る', () => {
+    const [flame, crackle] = layersOf('fire');
+    expect(crossings(flame[0])).toBeLessThan(700);
+    const loud = loudness(crackle);
+    const top = Math.max(...loud);
+    const quiet = loud.filter((v) => v < top * 0.1).length / loud.length;
+    expect(quiet).toBeGreaterThan(0.4);
+    expect(quiet).toBeLessThan(0.95);
+  });
+
+  it('セミの声は、鳴き続ける高い声と、鳴いては休む声を重ねる', () => {
+    const [chorus, song] = layersOf('cicadas');
+    expect(crossings(chorus[0])).toBeGreaterThan(3000);
+    const steady = loudness(chorus);
+    expect(Math.min(...steady)).toBeGreaterThan(Math.max(...steady) * 0.1);
+    const loud = loudness(song);
+    expect(loud.filter((v) => v < 0.001).length / loud.length).toBeGreaterThan(0.1);
+  });
+
+  it('風鈴は、鳴った後に長く余韻を引いて、静かに消える', () => {
+    const [, chimes] = layersOf('windchime');
+    const loud = loudness(chimes);
+    const top = loud.indexOf(Math.max(...loud));
+    const after = (seconds: number) => loud[(top + seconds * 20) % loud.length] as number;
+    expect(after(0.5)).toBeGreaterThan((loud[top] as number) * 0.1);
+    // どの風のまとまりも、次が鳴るまでに消える
+    const marks = loud.map((v) => (v < (loud[top] as number) * 0.05 ? '-' : '#')).join('');
+    // くり返しの途中から数えると、始まりと終わりの静かな所が分かれるので、いちばん大きい所から見る
+    const quiet = (marks.slice(top) + marks.slice(0, top)).match(/-{6,}/g);
+    expect(quiet).toHaveLength(4);
+    // 鳴った直後の 0.5 秒は、澄んだ高い音（低い所で鳴ると鐘に聞こえる）
+    const from = Math.round(top * 0.05 * SOUND_RATE);
+    const ring = crossings(chimes[0].slice(from, from + SOUND_RATE / 2));
+    expect(ring).toBeGreaterThan(2000);
+    expect(ring).toBeLessThan(3500);
+  });
 });
 
 function fakeContext() {
@@ -193,7 +249,6 @@ describe('環境音を止める（R5・R14）', () => {
     expect(actx.suspend).not.toHaveBeenCalled();
     setHidden(false);
     expect(gate.gain.value).toBe(1);
-    expect(actx.resume).not.toHaveBeenCalled();
     stop();
     setHidden(true);
     expect(gate.gain.value).toBe(1);
@@ -223,23 +278,5 @@ describe('環境音を止める（R5・R14）', () => {
     reopen();
     expect(gate.gain.value).toBe(1);
     stop();
-  });
-
-  it('端末に止められていたら、戻ったときと、次に画面を押したときに鳴らし直す', async () => {
-    const actx = { ...fakeContext(), state: 'interrupted' };
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const refused = new Error('refused');
-    actx.resume.mockRejectedValueOnce(refused);
-    const { stop } = open(actx);
-    setHidden(true);
-    expect(actx.resume).not.toHaveBeenCalled();
-    setHidden(false);
-    expect(actx.resume).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(refused));
-    press();
-    expect(actx.resume).toHaveBeenCalledTimes(2);
-    stop();
-    press();
-    expect(actx.resume).toHaveBeenCalledTimes(2);
   });
 });

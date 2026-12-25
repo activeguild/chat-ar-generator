@@ -94,6 +94,17 @@ describe('resolveAnswer', () => {
     expect(result).toHaveProperty('sent', expect.stringContaining(FINISH_NOTE));
   });
 
+  it('並べ方の見本を選んで任せたときは、型の値と、手で置いた位置の扱いを Claude にだけ添える（layout-choice-samples.md の R4）', () => {
+    const layouts = { ...question, options: [{ label: 'らせん', value: 'layout-spiral' }] };
+    const manual = { ...config, layout: { type: 'manual' } as const };
+    const answer = { choices: ['layout-spiral'], text: '', finish: true as const };
+    const result = resolveAnswer(layouts, answer, manual);
+    expect(result).toMatchObject({ ok: true, shown: `らせん\n${FINISH_TEXT}` });
+    for (const sent of ['layout.type: spiral。', 'この返答では並べ方を変えずに', FINISH_NOTE]) {
+      expect(result).toHaveProperty('sent', expect.stringContaining(sent));
+    }
+  });
+
   it('まとめた質問は、空欄をお任せの行にする。全部空欄なら質問の行は出さない（R2）', () => {
     const one = { ...blank, parts: [{ choices: [], text: '店頭' }, blank], finish: true as const };
     expect(resolveAnswer(bundle, one, config)).toMatchObject({

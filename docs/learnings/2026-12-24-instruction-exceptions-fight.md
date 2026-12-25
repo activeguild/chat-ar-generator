@@ -16,4 +16,4 @@
 
 ## 昇格先
 
-検討中: 1 件目。指示どうしの食い違いは機械的に見つけられないので、2 件目が出たら `.claude/rules/api.md` の「Claude の出力」に足す
+済: `.claude/rules/api.md`

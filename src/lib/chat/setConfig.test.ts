@@ -770,3 +770,43 @@ describe('setConfig（開始ボタンの動き。lp-button-motion.md の R7）',
     }
   });
 });
+
+describe('setConfig（見出しの飾り。lp-heading-mark.md の R7）', () => {
+  const withMark = <T extends ArConfig>(config: T, headingMark: 'none' | 'rays'): T => ({
+    ...config,
+    lp: { ...config.lp, headingMark },
+  });
+  const KEPT = 'lp.headingMark（rays）は書かれていなかったので、前の値を残しました。';
+
+  it.each([
+    ['360 度のまま', withMark(editConfig, 'rays'), SET_AR_CONFIG],
+    ['画像トラッキングに切り替え', withMark(editConfig, 'rays'), SET_IMAGE_TRACKING_CONFIG],
+    ['360 度に切り替え', withMark(itConfig, 'rays'), SET_AR_CONFIG],
+  ] as const)('省いた書き出し（%s）では前の飾りを残し、知らせる', async (_, config, tool) => {
+    const is360 = tool === SET_AR_CONFIG;
+    const record = is360
+      ? projectRecord({ uploads: editUploads, config })
+      : { ...itRecord(), config };
+    const input = is360 ? editConfig : itInput;
+    const publish = vi.fn(async (_c: ArConfig) => {});
+    const { text } = await setConfig(record, tool, input, publish);
+    expect(text).toContain(KEPT);
+    expect(publish.mock.calls[0]?.[0].lp.headingMark).toBe('rays');
+    expect(record.config?.lp).toEqual({ ...input.lp, headingMark: 'rays' });
+  });
+
+  it('none を書けばやめられ、前の設定が無い・飾りなしのときと同じく、知らせない', async () => {
+    const plain = withMark(editConfig, 'none');
+    for (const [config, input] of [
+      [withMark(editConfig, 'rays'), plain],
+      [null, editConfig],
+      [plain, editConfig],
+    ]) {
+      const record = projectRecord({ uploads: editUploads, config });
+      const { ok, text } = await setConfig(record, SET_AR_CONFIG, input, async () => {});
+      expect(ok).toBe(true);
+      expect(text).not.toContain('lp.headingMark');
+      expect(record.config?.lp.headingMark).toBe(input === plain ? 'none' : undefined);
+    }
+  });
+});

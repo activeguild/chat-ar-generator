@@ -71,6 +71,14 @@ describe('changedKeys', () => {
     expect(changedKeys(text, empty)).toEqual(['ui.photoCaption']);
   });
 
+  it('写真の QR コードを OFF に戻しただけなら変わったものとせず、ON にしたら ui.photoQr', () => {
+    const bare = { title: 'a', ui: { photo: 'top' } };
+    const off = { title: 'a', ui: { photo: 'top', photoQr: false } };
+    const on = { title: 'a', ui: { photo: 'top', photoQr: true } };
+    expect(changedKeys(bare, off)).toEqual([]);
+    expect(changedKeys(off, on)).toEqual(['ui.photoQr']);
+  });
+
   it('写真の日付を OFF に戻しただけなら変わったものとせず、ON にしたら ui.photoDate', () => {
     const before = { title: 'a', ui: { photo: 'top' } };
     const off = { title: 'a', ui: { photo: 'top', photoDate: false } };

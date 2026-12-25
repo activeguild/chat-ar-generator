@@ -26,7 +26,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 // 写すファイルは、入口の ar360.js の import からたどって決まる
 const RUNTIME = [
   'ambient.js',
+  'come-back.js',
   'context-lost.js',
+  'found-list.js',
   'shapes.js',
   'spark-points.js',
   'wake-lock.js',
@@ -38,6 +40,8 @@ const RUNTIME = [
   'photo-timer.js',
   'photo-frame.js',
   'photo-paper.js',
+  'photo-qr-load.js',
+  'photo-qr.js',
   'part-info.js',
   'pick-up.js',
   'ambient-sound.js',
@@ -67,7 +71,9 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ar360.js'), RUNTIME);
   await writeFile(join(sources.runtimeDir, 'ar360.css'), 'css');
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
+  await writeFile(join(sources.runtimeDir, 'come-back.js'), 'come-back');
   await writeFile(join(sources.runtimeDir, 'context-lost.js'), 'context-lost');
+  await writeFile(join(sources.runtimeDir, 'found-list.js'), 'found-list');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
@@ -79,6 +85,8 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'photo-timer.js'), 'photo-timer');
   await writeFile(join(sources.runtimeDir, 'photo-frame.js'), 'photo-frame');
   await writeFile(join(sources.runtimeDir, 'photo-paper.js'), 'photo-paper');
+  await writeFile(join(sources.runtimeDir, 'photo-qr.js'), 'photo-qr');
+  await writeFile(join(sources.runtimeDir, 'photo-qr-load.js'), 'photo-qr-load');
   await writeFile(join(sources.runtimeDir, 'part-info.js'), 'part-info');
   await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
   await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
@@ -159,7 +167,9 @@ describe('publishAr360', () => {
       'ambient.js',
       'ar360.css',
       'ar360.js',
+      'come-back.js',
       'context-lost.js',
+      'found-list.js',
       'frame-pace.js',
       'index.html',
       'look-hint.js',
@@ -170,6 +180,8 @@ describe('publishAr360', () => {
       'part-info.js',
       'photo-frame.js',
       'photo-paper.js',
+      'photo-qr-load.js',
+      'photo-qr.js',
       'photo-timer.js',
       'pick-up.js',
       'qrcode.js',

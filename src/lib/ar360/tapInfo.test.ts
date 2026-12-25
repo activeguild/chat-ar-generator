@@ -51,8 +51,8 @@ describe('360 度の押すと出る説明のページ（ar360-tap-info.md の R7
     const text = (config: Ar360Config) =>
       new DOMParser()
         .parseFromString(renderAr360Page(config), 'text/html')
-        .querySelector('#start .small')?.textContent;
-    const sentence = '「＋」の付いた物を押すと、説明が出ます。';
+        .querySelector('#start .lp-how')?.textContent;
+    const sentence = '「＋」の付いた物を押す説明が出ます';
     expect(text(make(LAMP))).toContain(sentence);
     for (const off of [make(), make(null), make(LAMP, true)]) {
       expect(text(off)).not.toContain(sentence);
@@ -67,12 +67,12 @@ describe('360 度の押すと出る説明のページ（ar360-tap-info.md の R7
           renderAr360Page({ ...config, features: { ...config.features, pickUp: true }, objects }),
           'text/html',
         )
-        .querySelector('#start .small')?.textContent;
+        .querySelector('#start .lp-how')?.textContent;
     };
     const { objects } = make();
     const explained = objects.map((o) => ({ ...o, info: LAMP }));
-    const plain = '物をタップすると、手に取って、なぞって回しながら見られます。';
-    expect(text(objects)).toContain(`。${plain}`);
+    const plain = '物を押す手に取って、なぞって回しながら見られます';
+    expect(text(objects)).toContain(`見回せます${plain}`);
     expect(text([...explained, ...objects])).toContain(`「＋」の無い${plain}`);
     expect(text(explained)).not.toContain('手に取って');
   });

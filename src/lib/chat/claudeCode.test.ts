@@ -532,7 +532,7 @@ describe('runClaudeCodeTurn', () => {
     });
     const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
     expect(results[0]).toEqual({
-      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      text: '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       isError: true,
       stop: false,
     });
@@ -773,6 +773,31 @@ describe('runClaudeCodeTurn', () => {
     ]);
     expect(result.pendingQuestion).toBeNull();
     expect(result.pendingToolUseId).toBeNull();
+  });
+
+  it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {
+    const { sdk } = fakeSdk(async function* ({ callTool }) {
+      await callTool('ask_user', {
+        text: 'どの並べ方にしますか？',
+        options: [{ label: 'らせん', value: 'layout-spiral' }],
+        multiple: false,
+        allowText: true,
+      });
+      yield success;
+    });
+    const config = { ...exampleConfig('aquarium'), layout: { type: 'manual' } as const };
+    const result = await runClaudeCodeTurn(
+      { ...project(), config },
+      { kind: 'text', text: '並べ方を変えたい' },
+      deps(sdk),
+    );
+    expect(result.pendingQuestion?.text).toBe(
+      'どの並べ方にしますか？ いまは物を 1 つずつ好きな場所に置いているので、並べ方を選ぶと、置いた場所が変わります。',
+    );
+    expect(result.timeline.at(-1)).toMatchObject({
+      kind: 'question',
+      question: result.pendingQuestion,
+    });
   });
 
   it('ask_user の questions からまとめた質問を出し、形の誤り（見出しの重複）は出し直させる', async () => {

@@ -24,6 +24,7 @@ beforeEach(async () => {
   const scripts = [
     'aim-guide.js',
     'ambient.js',
+    'come-back.js',
     'context-lost.js',
     'shapes.js',
     'spark-points.js',
@@ -78,6 +79,7 @@ describe('publishImageTracking', () => {
       'aim-guide.js',
       'ambient.js',
       'ar360.css',
+      'come-back.js',
       'context-lost.js',
       'image-1-guide.png',
       'image-1-target.png',

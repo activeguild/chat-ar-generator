@@ -8,6 +8,17 @@
   margin: 0;
   padding: 0;
   list-style: none;
+
+  &.narrow {
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(#{rem(88px)}, calc(50% - #{rem($spacing-xs)})), 1fr)
+      );
+  }
+}
+
+.item {
+  position: relative;
 }
 
 .choice {
@@ -58,6 +69,31 @@
   aspect-ratio: 2 / 1;
   object-fit: cover;
   border-radius: rem($radius-button);
+}
+
+// 環境音の見本。上に「聞く」のボタンを重ねる。絵が無いので、1 列に並ぶ狭い画面でも高くしない
+.sound {
+  display: block;
+  width: 100%;
+  height: rem($size-icon-button + 2 * $spacing-sm);
+  border-radius: rem($radius-button);
+  background: $color-tint;
+}
+
+// 1px は .choice の枠線の分。ボタンの外は、下の選択肢を押せるようにする
+.listen {
+  position: absolute;
+  top: calc(rem($spacing-xs) + 1px);
+  right: calc(rem($spacing-xs) + 1px);
+  left: calc(rem($spacing-xs) + 1px);
+  display: grid;
+  place-items: center;
+  height: rem($size-icon-button + 2 * $spacing-sm);
+  pointer-events: none;
+
+  > button {
+    pointer-events: auto;
+  }
 }
 
 // 白に近い色でも、白い背景の上で帯の形が分かるように枠を付ける

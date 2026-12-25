@@ -1,18 +1,22 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta';
 import { z } from 'zod';
 import { sampleAmbient } from '../ar/ambientSamples';
+import { sampleLayout } from '../ar/layoutSamples';
 import { samplePattern } from '../ar/patternSamples';
 import { samplePhotoFrame } from '../ar/photoFrameSamples';
 import { samplePreset } from '../ar/presetSamples';
 import { sampleShape } from '../ar/shapeSamples';
+import { sampleSound } from '../ar/soundSamples';
 import {
   AMBIENT_AMOUNTS,
   AMBIENT_SOUNDS,
   AMBIENT_TYPES,
   Color,
   ENTRANCES,
+  LAYOUT_TYPES,
   LP_BUTTON_MOTIONS,
   LP_ENTRANCES,
+  LP_HEADING_MARKS,
   LP_PATTERNS,
   OBJECT_INFO_DESCRIPTION,
   OBJECT_MOTIONS,
@@ -156,6 +160,12 @@ const LP_SCHEMA = {
       description:
         '開始ボタンの動き。どこを押せば始まるかに目を向ける。none（動かさない）/ ripple（ボタンの周りに輪が広がる）/ shine（ボタンの上を光が横切る）。ボタンの場所と大きさは動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
     },
+    headingMark: {
+      type: 'string',
+      enum: [...LP_HEADING_MARKS],
+      description:
+        '見出しの飾り。LP の見出しすべてに付く。none（なし）/ marker（文字の下半分に蛍光ペン）/ underline（見出しの下に短い線）/ rays（見出しの両わきに斜めの線。＼ 見出し ／）。色はボタンの色から決まる。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+    },
     blocks: {
       type: 'array',
       description:
@@ -163,7 +173,7 @@ const LP_SCHEMA = {
       items: {
         type: 'object',
         description:
-          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
+          '種類ごとに括弧内の項目はすべて必須。image（file・width small / medium / full・rounded・alt 0〜60 文字）/ logo（file・alt）/ heading（text 1〜40 文字・size small / medium / large）/ text（text 1〜300 文字）/ list（items 1〜6 行、各 1〜60 文字）/ button（text 1〜20 文字）/ howTo（許可と操作の説明。AR の種類に合う文をサーバーが入れる）/ spacer（size small / medium / large）/ note（text 1〜200 文字。小さな文字の注意書き。改行できる。注意事項・権利の表記・問い合わせ先・期間など、ユーザーが話したことだけを書き、会社名・連絡先・URL・日付を作らない。「周りに気をつけて体験してください」のような安全の注意は提案してよい）/ divider（項目なし。部品の間を分ける細い横線。体験の説明と応募の条件・注意書きなど、内容のまとまりを分けたいときに使う） / share（text 1〜20 文字。ページの URL を友だちに送るボタン。押すとスマホの共有シートが開く。開始ボタンより控えめな枠だけのボタンになる。送り先のサービスと送る文は選べない）/ faq（questions 1〜6 組、各 { question 1〜60 文字・answer 1〜200 文字 }。よくある質問。質問だけが並び、押すと答えが開く。答えは改行できる）/ overview（rows 1〜8 行、各 { label 1〜12 文字・value 1〜100 文字 }。開催概要。左に項目（期間・場所・参加費など）、右に内容を並べた表。内容は改行できる。リンクにはならない）/ steps（steps 2〜6 個、各 { title 1〜20 文字・detail 0〜100 文字 }。流れ。応募・参加・来店などの手順を、1 から始まる番号つきで上から順に見せる。番号は自動で付くので title に書かない。detail は補足で、改行でき、要らなければ空の文字にする。リンクにはならない）/ photos（photos 2〜8 枚、各 { file・caption 0〜40 文字 }。写真の並び。写真を正方形に切って横 1 列に並べ、横になぞってめくって見せる。caption は写真の下の短い説明で、要らなければ空の文字にする）/ countdown（label 1〜20 文字・at・done 1〜40 文字。カウントダウン。label（「開催まで」など）の下に、at までの残りを日・時間・分・秒で出す。at は日本時間の 2026-12-31T18:00 の形。過ぎると残りの代わりに done の文（「開催中です」など）だけが出る）/ callout（title 1〜20 文字・text 0〜100 文字・look line / coupon / filled。お知らせの枠。特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。line は枠線、coupon はクーポン券のような破線、filled はボタンの色で塗りつぶす。text は改行でき、要らなければ空の文字にする。押せず、リンクにもならない）。file はアップロードした画像の名前で、LP の画像は 5 MB 以下・4096×4096 画素以下',
         properties: {
           type: {
             type: 'string',
@@ -184,6 +194,7 @@ const LP_SCHEMA = {
               'steps',
               'photos',
               'countdown',
+              'callout',
             ],
           },
           text: { type: 'string' },
@@ -224,6 +235,8 @@ const LP_SCHEMA = {
           label: { type: 'string' },
           at: { type: 'string' },
           done: { type: 'string' },
+          title: { type: 'string' },
+          look: { type: 'string', enum: ['line', 'coupon', 'filled'] },
           file: { type: 'string' },
           width: { type: 'string', enum: ['small', 'medium', 'full'] },
           rounded: { type: 'boolean', description: '角を丸くするか' },
@@ -277,7 +290,7 @@ const AMBIENT_SCHEMA = {
       type: 'string',
       enum: ['none', ...AMBIENT_TYPES],
       description:
-        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶',
+        'none なし / snow 雪 / petals 桜の花びら / confetti 紙吹雪 / sparkle きらめき / bubbles シャボン玉 / hearts ハート / leaves 落ち葉 / notes 音符 / stars 星 / rain 雨 / lanterns 空へ昇るランタン / butterflies 舞う蝶 / fireflies ゆっくり明滅して漂うホタル',
     },
     colors: {
       type: 'array',
@@ -293,7 +306,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -382,7 +395,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoFrame を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -397,11 +410,18 @@ export const TOOLS: BetaTool[] = [
         background: {
           type: 'object',
           description:
-            '360 度背景。用意した景色なら type "scene" と scene（景色の id）だけ。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ。色で空や山を描く背景は作れない',
+            '360 度背景。用意した景色なら type "scene" と scene（景色の id）。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）。どちらにも turn を付けられる。色で空や山を描く背景は作れない',
           properties: {
             type: { type: 'string', enum: ['scene', 'image'] },
             scene: { type: 'string', enum: [...SCENE_IDS], description: '景色の id' },
             file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
+            turn: {
+              type: 'integer',
+              minimum: -180,
+              maximum: 180,
+              description:
+                '画像のどこを体験の正面にするか。画像の中央から右へ何度の所か（-180〜180 の整数。左は負）。省略・0 は画像の中央。同じ背景のまま省くと前の値が残る（戻すときは 0 を書く。別の背景に替えた書き出しでは残らない）',
+            },
           },
           required: ['type'],
         },
@@ -484,7 +504,7 @@ export const TOOLS: BetaTool[] = [
           description:
             '配置の型。ring（周りに等間隔）/ arc（正面を中心に width 度の弧。30〜330）/ front（正面の 60 度の弧）/ scatter（seed の乱数でばらばら。0〜999999 の整数）/ spiral（らせん。1 つ目を正面の低い所に置き、書いた順に右へ一周しながら高い所へ昇る。年表・成長の記録・手順・物語など順番のある内容に向く。height を書いた物はその高さになるので、昇らせるなら書かない）/ manual（オブジェクトごとに azimuth と distance）。distance は manual 以外で共通の距離 m（1〜20）',
           properties: {
-            type: { type: 'string', enum: ['ring', 'arc', 'front', 'scatter', 'spiral', 'manual'] },
+            type: { type: 'string', enum: [...LAYOUT_TYPES] },
             distance: { type: 'number' },
             width: { type: 'number' },
             seed: { type: 'integer' },
@@ -542,6 +562,11 @@ export const TOOLS: BetaTool[] = [
               type: 'boolean',
               description:
                 '撮影ボタンで撮った写真の下に、撮った日の日付（「2026.12.25」の形。体験する人の端末の日付）を自動で入れるか。写真の文字があれば、その下に小さく並ぶ。枠があれば枠の下のふちに入る。日付の形・色・大きさ・場所は選べない。photo が top か bottom のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
+            },
+            photoQr: {
+              type: 'boolean',
+              description:
+                '撮影ボタンで撮った写真の下に、この AR のページを開く QR コードを入れるか。写真を見た人が読み取って体験できる。帯（枠があれば枠の下のふち）の右に入り、写真の文字と日付はその左に並ぶ。写真の文字が無ければ「QR コードから体験できます」が入る。https:// で公開したページで撮ったときだけ入る。photo が top か bottom のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
             },
             photoFrame: {
               type: 'string',
@@ -601,7 +626,7 @@ export const TOOLS: BetaTool[] = [
               type: 'string',
               enum: [...AMBIENT_SOUNDS],
               description:
-                '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+                '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
             },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
@@ -814,6 +839,24 @@ const mixesPhotoFrames = (options: QuestionOption[], multiple: boolean) =>
     (o) => samplePhotoFrame(o.value) !== undefined && (multiple || o.colors !== undefined),
   );
 
+/** 並べ方の見本が付く質問の文に、型の値の前置きがあるか。同じ理由で断る（docs/specs/layout-choice-samples.md の R2） */
+const showsLayoutValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleLayout(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('layout-'));
+
+/** 並べ方の見本を、複数選べる質問か、色の見本と一緒に出そうとしているか。並べ方は 1 つで、色は無い（同 R2） */
+const mixesLayouts = (options: QuestionOption[], multiple: boolean) =>
+  options.some((o) => sampleLayout(o.value) !== undefined && (multiple || o.colors !== undefined));
+
+/** 聞いて選ぶ環境音の質問の文に、音の値の前置きがあるか。同じ理由で断る（docs/specs/sound-choice-samples.md の R4） */
+const showsSoundValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleSound(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => t.includes('sound-'));
+
+/** 聞いて選ぶ環境音を、複数選べる質問か、色の見本と一緒に出そうとしているか。流せる音は 1 つで、音に色は無い（同 R4） */
+const mixesSounds = (options: QuestionOption[], multiple: boolean) =>
+  options.some((o) => sampleSound(o.value) !== undefined && (multiple || o.colors !== undefined));
+
 /** 見た目の見本が付く質問の文に、セットの値の前置きか色コードがあるか。同じ理由で断る（docs/specs/look-choice-samples.md の R2） */
 const showsLookValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleTheme(o.value) !== undefined) &&
@@ -865,13 +908,17 @@ export function parseQuestion(id: string, input: unknown): Question | null {
       showsAmbientValue,
       showsPatternValue,
       showsPhotoFrameValue,
+      showsLayoutValue,
+      showsSoundValue,
       showsLookValue,
       showsPresetValue,
     ].some((shows) => shows(text, options)) ||
     mixesLooks(options, multiple) ||
     mixesAmbients(options, multiple) ||
     mixesPatterns(options, multiple) ||
-    mixesPhotoFrames(options, multiple)
+    mixesPhotoFrames(options, multiple) ||
+    mixesLayouts(options, multiple) ||
+    mixesSounds(options, multiple)
   ) {
     return null;
   }

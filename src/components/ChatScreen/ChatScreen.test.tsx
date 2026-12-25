@@ -2582,7 +2582,7 @@ describe('ChatScreen', () => {
       await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
       await userEvent.click(screen.getByRole('button', { name: '景色に合う音を流す' }));
       expect(composer()).toHaveValue(
-        '背景の景色に合う音（波や雨、小鳥の声など）を流してください。',
+        '背景の景色に合う音（波や雨、小鳥の声など）を流したいです。合うものを提案してください。',
       );
       for (const call of [fetchProject, fetchShare, sendMessage, request]) {
         expect(call).not.toHaveBeenCalled();

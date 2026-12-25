@@ -17,117 +17,221 @@ body.desk {
 body.desk canvas#xr {
   display: none;
 }
+/* かざす案内。中央はカメラの映像を見せ、枠だけを重ねる（image-tracking-aim-fit.md・image-tracking-aim-tips.md） */
 #guide {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px
+    calc(env(safe-area-inset-bottom, 0px) + 16px);
   pointer-events: none;
 }
 #guide[hidden] {
   display: none;
 }
-/* 縦長の画像・横向きのスマホでは高さで抑え、下の文まで画面に収める（image-tracking-aim-fit.md） */
-#guide img {
-  max-width: min(42vw, 220px);
-  max-height: 50vh;
-  border-radius: 8px;
-  border: 3px solid var(--paper);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-  opacity: 0.85;
+/* 音のボタンの帯（高さ 72px）と、その間の分を空ける */
+#guide.sound-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
 }
-#guide p {
+#guide.sound-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 104px);
+}
+.aim-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: min(100% - 32px, 480px);
+  max-height: 480px;
+  margin: auto;
+}
+.aim-frame i {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 0 solid var(--on-veil);
+  /* 明るい映像の上でも見えるよう、暗くふちどる */
+  filter: drop-shadow(0 0 1px var(--night)) drop-shadow(0 0 2px var(--night));
+}
+.aim-frame i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 4px 0 0 4px;
+  border-top-left-radius: var(--radius-item);
+}
+.aim-frame i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 4px 4px 0 0;
+  border-top-right-radius: var(--radius-item);
+}
+.aim-frame i:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 4px 4px;
+  border-bottom-left-radius: var(--radius-item);
+}
+.aim-frame i:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 4px 4px 0;
+  border-bottom-right-radius: var(--radius-item);
+}
+.aim-panel {
+  flex: none;
+  width: min(100%, 480px);
+  padding: 16px;
+  border-radius: var(--radius-surface);
+  background: var(--veil);
+  color: var(--on-veil);
+  font-family: var(--gothic);
+}
+.aim-what {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.aim-what img {
+  flex: none;
+  /* 縦長・横長のどちらの画像でも、文を読む幅を残す */
+  max-width: 96px;
+  max-height: 73px;
+  border: 2px solid var(--on-veil);
+}
+.aim-panel p {
   margin: 0;
-  padding: 8px 16px;
-  border-radius: 8px;
-  background: var(--veil);
-  color: var(--paper);
   font-weight: 700;
-}
-/* 長く見つからないときは、コツを足し、カメラの映像が見えるよう縮小の画像を小さくする（image-tracking-aim-tips.md） */
-#guide.with-tips {
-  padding: 0 16px;
-}
-#guide.with-tips img {
-  max-width: min(30vw, 130px);
-  max-height: 24vh;
-}
-#aimTips {
-  padding: 10px 16px 12px;
-  border-radius: 8px;
-  background: var(--veil);
-  color: var(--paper);
-  font-size: 0.9rem;
   line-height: 1.6;
+}
+.aim-what span {
+  display: inline-block;
+}
+/* 長く見つからないときのコツ */
+#aimTips {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--veil-line);
+  font-size: var(--text-sm);
+  line-height: 1.7;
 }
 #aimTips[hidden] {
   display: none;
 }
-#guide #aimTips p {
-  padding: 0;
-  background: none;
-}
 #aimTips ul {
-  margin: 4px 0 0;
+  margin: 0;
   padding-left: 1.3em;
 }
-/* 背の低い横長の画面では、縦に積むと入り切らないので、左に画像・右に文を並べる */
+/* スマホの横向き。縦に積むと枠を出す所が残らないので、左に枠・右に面を並べる */
 @media (orientation: landscape) and (max-height: 479.98px) {
-  #guide.with-tips {
-    display: grid;
-    grid-template-columns: auto auto;
-    grid-template-rows: auto auto;
-    align-content: center;
-    align-items: center;
-    justify-items: start;
-    gap: 12px 20px;
+  #guide,
+  #guide.sound-top,
+  #guide.sound-bottom {
+    flex-direction: row;
+    padding: 16px calc(env(safe-area-inset-right, 0px) + 16px) 16px
+      calc(env(safe-area-inset-left, 0px) + 16px);
   }
-  #guide.with-tips img {
-    grid-row: 1 / 3;
-    max-height: 50vh;
+  /* 音のボタンの帯（幅 76px）は、上に置く設定なら左端、下なら右端に出る（ar360.css の .dock） */
+  #guide.sound-top {
+    padding-left: calc(env(safe-area-inset-left, 0px) + 108px);
+  }
+  #guide.sound-bottom {
+    padding-right: calc(env(safe-area-inset-right, 0px) + 108px);
+  }
+  .aim-frame {
+    align-self: stretch;
+    margin: 0 auto;
+    max-height: none;
+  }
+  .aim-panel {
+    width: min(55%, 320px);
+    padding: 12px 16px;
+  }
+  /* 幅 568px・高さ 320px でも、コツまで画面に収める */
+  .aim-what {
+    gap: 12px;
+    font-size: var(--text-sm);
+  }
+  .aim-what img {
+    max-width: 56px;
+  }
+  #aimTips {
+    margin-top: 8px;
+    padding-top: 8px;
+    line-height: 1.5;
   }
 }
-/* 体験できないときは、理由を画面の中央に出す */
-body.it-error .hud-bottom {
-  top: 0;
-  align-content: center;
+/* 体験できないときは、無地の上に、理由と次にすることのカードを出す（start-trouble.js） */
+body.it-error:not(.desk) {
+  background: var(--night);
 }
-body.it-error #snd {
+body.it-error:not(.desk) canvas {
   display: none;
 }
-.note p {
-  margin: 0;
-  text-wrap: balance;
+body.it-error .hud {
+  padding: 16px;
 }
-.note p + p {
-  margin-top: 8px;
+body.it-error .hud-bottom {
+  top: 0;
+  justify-content: center;
 }
-.trouble {
-  flex-basis: 100%;
+body.it-error .dock {
+  display: none;
+}
+.note.has-trouble {
+  font-family: inherit;
+  width: min(100%, 340px);
+  max-height: 100%;
+  padding: 0;
+  background: none;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.trouble-text,
+.trouble-actions {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
-.trouble button {
-  background: var(--paper);
-  color: var(--ink);
+.trouble-actions {
+  align-self: stretch;
 }
-/* コピーできないときは URL を長く押して選べるよう、.hud の「タップを通す」を戻す */
+.trouble {
+  align-items: center;
+  font-size: var(--text-md);
+  /* 影は、スクロールする入れ物の端で切れて見える */
+  box-shadow: none;
+}
+.trouble h2 span {
+  display: inline-block;
+}
+.trouble p {
+  text-wrap: balance;
+}
+.trouble-mark {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--soft);
+}
+.trouble .btn {
+  align-self: stretch;
+}
+/* コピーできないときは URL を長く押して選べるようにする */
 .trouble-copied {
-  max-width: 90vw;
-  margin: 0;
-  color: var(--paper);
-  font-size: 0.85rem;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-  pointer-events: auto;
+  font-size: var(--text-sm);
   -webkit-user-select: text;
   user-select: text;
+}
+.trouble-copied:empty {
+  display: none;
 }
 /* PC で開いた人に、かざす画像を出す（docs/specs/lp-target-on-pc.md）。QR コードの枠の中身は ar360.css の .lp-phone */
 .intro .lp-phone .lp-phone-target {
@@ -136,7 +240,7 @@ body.it-error #snd {
 .lp-phone button,
 .target-screen button {
   background: var(--ink);
-  color: var(--paper);
+  color: var(--card);
   font-size: 0.85rem;
 }
 .lp-phone button {
@@ -147,8 +251,9 @@ body.it-error #snd {
 }
 .lp-phone button:focus-visible,
 .target-screen button:focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
+  box-shadow: none;
 }
 /* 画像の色と模様をそのまま見せるため、LP の配色を使わず、ハイコントラストでも白地のまま出す */
 .target-screen {
@@ -236,7 +341,8 @@ body.it-error #snd {
 }
 /* 押すと出る説明（part-tap-info.md）の見た目は ar360.css にある */
 body.it-error .part-info,
-body.it-error .part-info-hint {
+body.it-error .part-info-hint,
+body.it-error .hand-hint {
   display: none;
 }
 /* 説明を読んでいる間は、かざす案内を重ねない（閉じると出る） */
@@ -244,11 +350,25 @@ body.info-open #guide,
 body.hand-held #guide {
   visibility: hidden;
 }
-/* 手に取っている間の案内（part-pick-up.md） */
-p.hand-hint {
-  margin: 0;
-}
-p.hand-hint[hidden],
-body.it-error p.hand-hint {
-  display: none;
+/* スマホの横向き。縦に積むとボタンが画面の外に出るので、文の右に並べる */
+@media (orientation: landscape) and (max-height: 479.98px) {
+  .note.has-trouble {
+    width: min(100%, 640px);
+  }
+  .trouble {
+    flex-direction: row;
+    gap: 20px;
+    padding: 16px 20px;
+    font-size: var(--text-sm);
+  }
+  .trouble-text {
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+  }
+  .trouble-actions {
+    flex: none;
+    width: 38%;
+    justify-content: center;
+  }
 }
