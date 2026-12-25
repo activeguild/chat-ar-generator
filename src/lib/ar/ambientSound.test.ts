@@ -249,7 +249,6 @@ describe('環境音を止める（R5・R14）', () => {
     expect(actx.suspend).not.toHaveBeenCalled();
     setHidden(false);
     expect(gate.gain.value).toBe(1);
-    expect(actx.resume).not.toHaveBeenCalled();
     stop();
     setHidden(true);
     expect(gate.gain.value).toBe(1);
@@ -279,23 +278,5 @@ describe('環境音を止める（R5・R14）', () => {
     reopen();
     expect(gate.gain.value).toBe(1);
     stop();
-  });
-
-  it('端末に止められていたら、戻ったときと、次に画面を押したときに鳴らし直す', async () => {
-    const actx = { ...fakeContext(), state: 'interrupted' };
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const refused = new Error('refused');
-    actx.resume.mockRejectedValueOnce(refused);
-    const { stop } = open(actx);
-    setHidden(true);
-    expect(actx.resume).not.toHaveBeenCalled();
-    setHidden(false);
-    expect(actx.resume).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(refused));
-    press();
-    expect(actx.resume).toHaveBeenCalledTimes(2);
-    stop();
-    press();
-    expect(actx.resume).toHaveBeenCalledTimes(2);
   });
 });

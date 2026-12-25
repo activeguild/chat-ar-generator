@@ -56,6 +56,7 @@ const NESTED_SCRIPTS = [
   'three.core.js',
   'aim-guide.js',
   'ambient.js',
+  'come-back.js',
   'context-lost.js',
   'lp-countdown.js',
   'lp-share.js',
