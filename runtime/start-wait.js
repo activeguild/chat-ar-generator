@@ -1,26 +1,26 @@
 // 開始ボタンを押してからカメラの映像が届くまで、していることと次にすることを出す（docs/specs/image-tracking-start-wait.md）
-// detail は、途中で折り返さない文のまとまり。late は、ms たっても進まないときに替える文（打ち切らずに待ち続ける）
+// title と detail は、途中で折り返さない文のまとまり。late は、ms たっても進まないときに替える文（打ち切らずに待ち続ける）
 const STEPS = {
   engine: {
-    title: 'AR を準備しています',
+    title: ['AR を準備しています'],
     detail: ['電波の弱い場所では、', '少し時間がかかります'],
   },
   allow: {
-    title: 'カメラを準備しています',
+    title: ['カメラを準備しています'],
     detail: ['確認が出たら、', '「許可」を選んでください'],
     late: {
       ms: 15000,
-      title: 'カメラを準備しています',
+      title: ['カメラを準備しています'],
       detail: ['確認が出ないときは、', '開き直すか、', 'Safari や Chrome で', '開いてください'],
     },
   },
   camera: {
-    title: 'カメラを準備しています',
+    title: ['カメラを準備しています'],
     detail: [],
     late: {
       ms: 8000,
-      title: 'カメラの映像が届いていません',
-      detail: ['ほかのアプリがカメラを', '使っていたら、', '閉じてから開き直してください'],
+      title: ['カメラの映像が', '届いていません'],
+      detail: ['ほかのアプリがカメラを', '使っていたら、', '閉じてから', '開き直してください'],
     },
   },
 };
@@ -35,13 +35,17 @@ export function createStartWait(slot, { reload = () => window.location.reload() 
   let timer;
 
   const say = (text) => {
-    title.textContent = text.title;
     detail.hidden = text.detail.length === 0;
-    detail.replaceChildren(
-      ...text.detail.map((textContent) =>
-        Object.assign(document.createElement('span'), { textContent }),
-      ),
-    );
+    for (const [line, phrases] of [
+      [title, text.title],
+      [detail, text.detail],
+    ]) {
+      line.replaceChildren(
+        ...phrases.map((textContent) =>
+          Object.assign(document.createElement('span'), { textContent }),
+        ),
+      );
+    }
   };
 
   return {

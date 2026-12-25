@@ -14,6 +14,7 @@ const CAMERA = ['カメラを準備しています'];
 
 afterEach(() => {
   document.body.innerHTML = '';
+  document.body.className = '';
 });
 
 describe('createStartWait（準備中の案内）', () => {
@@ -73,6 +74,8 @@ describe('createStartWait（準備中の案内）', () => {
       expect(again()?.hidden).toBe(true);
       vi.advanceTimersByTime(1);
       expect(lines()).toEqual(after);
+      // 狭い画面で、語の途中で折り返さない
+      expect([...slot().querySelectorAll('p > span')].length).toBeGreaterThan(1);
       expect(slot().querySelector('i')).toBe(ring);
       expect(again()?.hidden).toBe(false);
       expect(again()?.textContent).toBe('開き直す');

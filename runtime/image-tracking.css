@@ -150,7 +150,7 @@ body.desk canvas#xr {
   font-size: var(--text-sm);
   font-weight: 400;
 }
-.start-wait-detail span {
+.start-wait p span {
   display: inline-block;
 }
 .start-wait .btn {
