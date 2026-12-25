@@ -150,8 +150,14 @@ body.desk canvas#xr {
   font-size: var(--text-sm);
   font-weight: 400;
 }
-.start-wait-detail span {
+.start-wait p span {
   display: inline-block;
+}
+.start-wait .btn {
+  margin-top: 12px;
+}
+.start-wait .btn[hidden] {
+  display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   /* 準備がすぐ終わるときに、文がちらつかないようにする */
