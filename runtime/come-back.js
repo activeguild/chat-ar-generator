@@ -27,6 +27,38 @@ export const isLive = (stream) =>
   stream?.getVideoTracks().every((track) => track.readyState === 'live') ?? false;
 
 /**
+ * カメラを開いて video に映す。映せる前に ready を呼ぶ。使えれば 'live'、許可を断られたら 'refused'、ほかは 'failed' を返す。
+ * 映し始める前に端末に切られると、play() が終わらないことがあるので、切られたことも待つ
+ */
+export async function openCameraStream(video, ready) {
+  let stream = null;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+      audio: false,
+    });
+    const cut = new Promise((_, reject) => {
+      for (const track of stream.getVideoTracks()) {
+        track.addEventListener('ended', () => reject(new Error('camera was cut')));
+      }
+    });
+    // すでに切られている stream には、ended が来ない
+    if (!isLive(stream)) throw new Error('camera was cut');
+    ready();
+    video.srcObject = stream;
+    await Promise.race([video.play(), cut]);
+    return 'live';
+  } catch (err) {
+    console.warn(err);
+    // 開けたのに映せなかったカメラを、点けたままにしない
+    for (const track of stream?.getTracks() ?? []) track.stop();
+    video.srcObject = null;
+    return stream === null && err?.name === 'NotAllowedError' ? 'refused' : 'failed';
+  }
+}
+
+/**
  * 戻ったとき・画面を押したときに、背景のカメラをどうするか。play は止まった映像を流す、open は開き直す。
  * lost は、映していたカメラを切られたまま、開き直せていないか。押すたびに許可を求めないよう、開き直すのは戻ったときだけ
  */

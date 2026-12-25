@@ -5,6 +5,7 @@ import {
   createPlayback,
   keepSoundAwake,
   onReturn,
+  openCameraStream,
   soundWhenAwake,
 } from '../../../runtime/come-back.js';
 
@@ -253,6 +254,87 @@ describe('360 度のカメラ（R5）', () => {
     ['初めの許可を断った', { wants: true, stream: null, lost: false, pressed: false }, 'none'],
   ])('%s', (_, now, next) => {
     expect(cameraOnReturn(now)).toBe(next);
+  });
+});
+
+describe('カメラを開く（R5）', () => {
+  class FakeTrack extends EventTarget {
+    readyState = 'live';
+    stop = vi.fn();
+  }
+  const camera = (track: FakeTrack) => ({
+    getVideoTracks: () => [track],
+    getTracks: () => [track],
+  });
+  const setCamera = (getUserMedia: unknown) =>
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: getUserMedia && { getUserMedia },
+      configurable: true,
+    });
+  const makeVideo = (play: () => Promise<void> = () => Promise.resolve()) => ({
+    srcObject: null as unknown,
+    play: vi.fn(play),
+  });
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'mediaDevices');
+  });
+
+  it('外側のカメラを映す', async () => {
+    const stream = camera(new FakeTrack());
+    const getUserMedia = vi.fn(async () => stream);
+    setCamera(getUserMedia);
+    const video = makeVideo();
+    const ready = vi.fn();
+    expect(await openCameraStream(video, ready)).toBe('live');
+    expect(video.srcObject).toBe(stream);
+    expect(ready).toHaveBeenCalledTimes(1);
+    expect(getUserMedia).toHaveBeenCalledWith({
+      video: { facingMode: 'environment' },
+      audio: false,
+    });
+  });
+
+  it.each([
+    ['許可を断られた', new DOMException('', 'NotAllowedError'), 'refused'],
+    ['ほかのアプリが使っている', new DOMException('', 'NotReadableError'), 'failed'],
+  ])('%s', async (_, err, result) => {
+    setCamera(() => Promise.reject(err));
+    const video = makeVideo();
+    expect(await openCameraStream(video, vi.fn())).toBe(result);
+    expect(video.play).not.toHaveBeenCalled();
+  });
+
+  it('カメラを使う機能が無いブラウザでは failed', async () => {
+    setCamera(undefined);
+    expect(await openCameraStream(makeVideo(), vi.fn())).toBe('failed');
+  });
+
+  it('映し始める前に切られたら、play() が終わらなくても failed で抜ける', async () => {
+    const track = new FakeTrack();
+    setCamera(async () => camera(track));
+    const video = makeVideo(() => {
+      queueMicrotask(() => track.dispatchEvent(new Event('ended')));
+      return new Promise(() => {});
+    });
+    expect(await openCameraStream(video, vi.fn())).toBe('failed');
+    expect(video.srcObject).toBe(null);
+    expect(track.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('すでに切られたカメラを渡されたら failed。映せなかった（許可の誤りでも）ときも failed で、カメラを消す', async () => {
+    const dead = new FakeTrack();
+    dead.readyState = 'ended';
+    setCamera(async () => camera(dead));
+    const video = makeVideo(() => Promise.reject(new DOMException('', 'NotAllowedError')));
+    expect(await openCameraStream(video, vi.fn())).toBe('failed');
+    expect(video.play).not.toHaveBeenCalled();
+    const track = new FakeTrack();
+    setCamera(async () => camera(track));
+    expect(await openCameraStream(video, vi.fn())).toBe('failed');
+    expect(track.stop).toHaveBeenCalledTimes(1);
   });
 });
 

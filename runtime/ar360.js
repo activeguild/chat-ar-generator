@@ -9,6 +9,7 @@ import {
   isLive,
   keepSoundAwake,
   onReturn,
+  openCameraStream,
   soundWhenAwake,
   wakeSound,
 } from './come-back.js';
@@ -2540,29 +2541,17 @@ export function startAr360(THREE, config) {
   }
 
   // ---------- カメラ ----------
-  /** カメラを開いて映す。使えなければ false を返す */
+  /** カメラを開いて映す。使えれば 'live'、許可を断られたら 'refused'、ほかの理由で使えなければ 'failed' を返す */
   async function openCamera() {
-    let stream = null;
     const video = $('cam');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-        audio: false,
-      });
+    camOk = false;
+    const result = await openCameraStream(video, () => {
       // display: none の video を再生できないブラウザがあるので、再生の前に外しておく
       document.body.classList.remove('nocam');
-      video.srcObject = stream;
-      await video.play();
-      camOk = true;
-    } catch (err) {
-      console.warn(err);
-      // 開けたのに映せなかったカメラを、点けたままにしない
-      for (const track of stream?.getTracks() ?? []) track.stop();
-      video.srcObject = null;
-      document.body.classList.add('nocam');
-    }
-    return camOk;
+    });
+    camOk = result === 'live';
+    if (!camOk) document.body.classList.add('nocam');
+    return result;
   }
 
   const CAMERA_REFUSED =
@@ -2578,19 +2567,21 @@ export function startAr360(THREE, config) {
     if (opening) return;
     if (!isLive(cameraStream())) {
       const button = $('mCam');
+      const had = lostCam || camOk;
       opening = true;
-      lostCam ||= camOk;
       camOk = false;
       // 開き直す間も、真っ黒な背景を見せない・撮らせない
       setBg('pano');
       button.disabled = true;
+      let result;
       do {
         cameBack = false;
-        await openCamera();
-      } while (cameBack && wantsCam && !isLive(cameraStream()));
+        result = await openCamera();
+      } while (result === 'failed' && cameBack && wantsCam);
       button.disabled = false;
       opening = false;
-      if (camOk) lostCam = false;
+      // 許可を断られたら、「カメラ」を押すまで求め直さない
+      lostCam = had && result === 'failed';
       // 許可の答えを待つ間に「360度画像」を押していたら、後から勝手に替えない
       cameraGuide = camOk || !wantsCam ? '' : CAMERA_REFUSED;
       showGuide();
