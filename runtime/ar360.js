@@ -12,7 +12,7 @@ import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-butto
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
 import { drawFrame, frameColors, frameLayout } from './photo-frame.js';
-import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
+import { bindPhotoButtons, bindPhotoTimer, focusShutter } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
 import {
   addAccents,
@@ -1212,6 +1212,8 @@ export function startAr360(THREE, config) {
   let photoEndedAt = null; // 撮影を終えた（プレビューを閉じた・止めた・失敗した）時刻
   function endPhoto() {
     photoEndedAt = performance.now();
+    // 数えている間にカードが開いていたら、止めた・失敗したときに帯がしまわれ、押していたボタンが消える
+    if (document.activeElement === $('photo')) focusShutter($('photo'));
     if (!backToDone) return;
     backToDone = false;
     openDoneCard();
@@ -1365,7 +1367,7 @@ export function startAr360(THREE, config) {
     URL.revokeObjectURL(photo.url);
     photo = null;
     photoBusy = false;
-    $('photo').focus();
+    focusShutter($('photo'));
     endPhoto();
   }
   on('photoClose', 'click', closePhoto);

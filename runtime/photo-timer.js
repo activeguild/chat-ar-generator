@@ -7,6 +7,16 @@ function ignoreHeldEnter(e) {
   if (e.repeat && e.key === 'Enter') e.preventDefault();
 }
 
+/**
+ * 撮影のボタンへフォーカスを戻す。カードが開いている間は操作の帯をしまっていて受け取れないので、カードの「閉じる」に移す
+ * （どこにも移さないと、キーボードや読み上げソフトで操作している人が、いる場所を見失う）
+ */
+export function focusShutter(shutter) {
+  const card = '#done.dialog:not([hidden]) .btn-close, .part-info:not([hidden]) .btn-close';
+  const shown = getComputedStyle(shutter).visibility !== 'hidden';
+  (shown ? shutter : document.querySelector(card))?.focus({ preventScroll: true });
+}
+
 /** 写真のプレビューが開いてからこの時間（ms）は、保存・閉じるを操作できなくする */
 const HOLD = 600;
 /** 触れている指を待つ上限（ms）。離した知らせが届かない端末でも、キーボード・読み上げソフトで閉じられるようにする */

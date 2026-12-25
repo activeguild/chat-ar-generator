@@ -70,7 +70,11 @@ function howTo(config: Ar360Config): HowTo {
       title: '「許可」を選ぶ',
       detail: '傾きに合わせて景色を動かすために使います',
     },
-    { icon: 'phone', title: 'スマホを動かして見回す', detail: '画面をなぞっても見回せます' },
+    {
+      icon: 'phone',
+      title: 'スマホを動かして見回す',
+      detail: 'センサーを使えないときは、画面をなぞって見回せます',
+    },
   ];
   if (features.findGame) steps.push(findStep(config));
   // 説明のある物は、押すと説明が出るだけで手に取れない（ar360.js の tap）

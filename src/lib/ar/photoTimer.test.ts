@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindPhotoButtons, bindPhotoTimer } from '../../../runtime/photo-timer.js';
+import { bindPhotoButtons, bindPhotoTimer, focusShutter } from '../../../runtime/photo-timer.js';
 
 let shoot: ReturnType<typeof vi.fn<() => void>>;
 let onCancel: ReturnType<typeof vi.fn<() => void>>;
@@ -368,5 +368,24 @@ describe('bindPhotoButtons（写真のプレビューが開いた直後の操作
   it('Enter を押したままにして届くくり返しは、ボタンに渡さない', () => {
     expect(press('Enter', get('photoClose'), true).defaultPrevented).toBe(true);
     expect(press('Enter', get('photoClose')).defaultPrevented).toBe(false);
+  });
+});
+
+describe('focusShutter（撮影のボタンへフォーカスを戻す）', () => {
+  const page = (bar: string, info: string, done: string) => {
+    document.body.innerHTML = `<div style="visibility: ${bar}"><button id="photo"></button></div>
+      <div id="done" class="dialog" ${done}><button class="btn-close" id="doneClose"></button></div>
+      <div class="part-info" ${info}><button class="btn-close" id="infoClose"></button></div>`;
+    focusShutter(get('photo'));
+    return document.activeElement?.id;
+  };
+
+  it('見えていれば、撮影のボタンに戻す', () => {
+    expect(page('visible', 'hidden', 'hidden')).toBe('photo');
+  });
+
+  it('カードが開いていて操作の帯がしまわれていれば、そのカードの「閉じる」に移す', () => {
+    expect(page('hidden', '', 'hidden')).toBe('infoClose');
+    expect(page('hidden', 'hidden', '')).toBe('doneClose');
   });
 });
