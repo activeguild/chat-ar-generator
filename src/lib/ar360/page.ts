@@ -16,6 +16,7 @@ import {
   lpMoves,
   picksUp,
   playsAmbientSound,
+  playsTapSound,
   type StepIcon,
   shownLpPattern,
   showsPhoto,
@@ -96,6 +97,13 @@ function howTo(config: Ar360Config): HowTo {
       config.ui.sound === 'none'
         ? '景色の音が流れます。'
         : '景色の音が流れます（「音あり」を押すと消せます）。',
+    );
+  }
+  if (playsTapSound(config)) {
+    more.push(
+      config.ui.sound === 'none'
+        ? '物を押すと音が鳴ります。'
+        : '物を押すと音が鳴ります（「音あり」を押すと消せます）。',
     );
   }
   if (hidesNames(config) && config.objects.some((o) => o.label)) {
@@ -458,6 +466,7 @@ const NESTED_SCRIPTS = [
   'share-url.js',
   'spark-points.js',
   'tap-burst.js',
+  'tap-sound.js',
   'wake-lock.js',
 ];
 

@@ -15,7 +15,11 @@ import { EditorOverlay, NARROW_MESSAGE } from './EditorOverlay';
 
 vi.mock('../../lib/images/cutOutImage', () => ({ cutOutImage: vi.fn() }));
 vi.mock('../../lib/images/readImageColors', () => ({ readImageColors: vi.fn() }));
-vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
+vi.mock('../../lib/ui/soundSample', () => ({
+  playSoundSample: vi.fn(),
+  playTapSoundSample: vi.fn(),
+  stopSoundSample: vi.fn(),
+}));
 
 type Props = ComponentProps<typeof EditorOverlay>;
 

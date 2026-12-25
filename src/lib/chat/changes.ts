@@ -35,6 +35,7 @@ const SECTION_NAMES: Record<string, Names> = {
     tap: '押したときの演出',
     entrance: '登場のしかた',
     ambientSound: '環境音',
+    tapSound: '押したときの音',
   },
   lp: {
     background: 'LP の背景',
