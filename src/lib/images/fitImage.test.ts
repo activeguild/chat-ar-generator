@@ -274,16 +274,25 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     expect(logo.type).toBe('image/png');
   });
 
-  it('R3: 透過の無い PNG は、写真のように細かければ（1 画素 0.5 バイト以上）JPEG にし、ロゴのように色の少ないものは PNG のまま残す', async () => {
-    stubBitmap(2000, 2000);
-    const flyer = await light(image(2_000_000, 'image/png'));
-    expect(flyer.type).toBe('image/jpeg');
-    const logo = await light(image(1_999_999, 'image/png'));
-    expect(logo.type).toBe('image/png');
-    expect(made).toEqual([
-      [2000, 2000, 'image/jpeg', 0.85],
-      [2000, 2000, 'image/png', undefined],
+  it.each([
+    ['ロゴ・図（PNG が JPEG の 4 倍まで）は PNG のまま', 4 * 200 * KB, 'image/png'],
+    ['写真の入ったチラシ（4 倍を超える）は JPEG', 4 * 200 * KB + 1, 'image/jpeg'],
+  ])('R3: 透過の無い PNG を、PNG と JPEG の両方で作って選ぶ: %s', async (_, png, type) => {
+    stubBitmap(3000, 3000);
+    bytes = [png, 200 * KB];
+    const chosen = await light(image(3 * MB, 'image/png'));
+    expect(chosen.type).toBe(type);
+    expect(made.slice(0, 2)).toEqual([
+      [2048, 2048, 'image/png', undefined],
+      [2048, 2048, 'image/jpeg', 0.85],
     ]);
+  });
+
+  it('R3: PNG が上限の 5 MB を超えるときは、4 倍までに収まっていても JPEG にする', async () => {
+    stubBitmap(3000, 3000);
+    bytes = [5 * MB + 1, 2 * MB];
+    const chosen = await light(image(9 * MB, 'image/png'));
+    expect(chosen.type).toBe('image/jpeg');
   });
 
   it('R3: 向きを EXIF に持つ写真は、見たままの向きの大きさで縮める', async () => {
@@ -319,12 +328,12 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     stubBitmap(1000, 1000);
     const moving = image(3 * MB, 'image/png', head);
     await expect(light(moving)).resolves.toBe(moving);
-    await light(image(6 * MB, 'image/png', head));
-    expect(made).toEqual([[1000, 1000, 'image/jpeg', 0.85]]);
+    await expect(light(image(6 * MB, 'image/png', head))).resolves.not.toBe(moving);
+    expect(made[0]?.slice(0, 2)).toEqual([1000, 1000]);
     // 絵の本体の中に、たまたま同じ並びがあっても、動く PNG とはみなさない
     const still = [...PNG, ...(IDAT as number[]), ...(acTL as number[]), 0];
-    await light(image(3 * MB, 'image/png', still));
-    expect(made).toHaveLength(2);
+    const file = image(3 * MB, 'image/png', still);
+    await expect(light(file)).resolves.not.toBe(file);
   });
 
   it('R6: 画素数が上限を超える画像は、2 割軽くならなくても作り直したものを返す', async () => {
@@ -334,10 +343,10 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     await expect(light(file)).resolves.not.toBe(file);
   });
 
-  it('R2: 500 KB 以下で画素数だけが上限を超える画像は、いままでどおり上限に合わせる', async () => {
+  it('R6: 500 KB 以下でも、画素数が上限を超える画像は 2048 画素にする（4096 画素で作り直すと、元より重くなる）', async () => {
     stubBitmap(4961, 7016);
     await light(image(400 * KB));
-    expect(made).toEqual([[2896, 4096, 'image/jpeg', 0.92]]);
+    expect(made).toEqual([[1448, 2048, 'image/jpeg', 0.85]]);
   });
 
   it('R6: チャット欄（上限 10 MB）から送る画像も、軽くするときは LP の上限の 5 MB に収める', async () => {
@@ -363,7 +372,7 @@ describe('fitImage の軽くする指定（light-photos.md）', () => {
     await fitImage(image(400 * KB), chat, true);
     expect(made).toEqual([
       [2048, 1434, 'image/jpeg', 0.85],
-      [4096, 2867, 'image/jpeg', 0.92],
+      [2048, 1434, 'image/jpeg', 0.85],
     ]);
   });
 

@@ -19,15 +19,16 @@ const LIGHT_FROM_BYTES = 500 * 1024;
 const LIGHT_WORTH = 0.8;
 /** 横が縦のこの倍以上の画像は、360 度背景に使うかもしれないので軽くしない */
 const WIDE = 1.8;
-/** 1 画素あたりのバイト数がこれより少ない PNG は、ロゴ・図とみなす。JPEG にすると縁がにじみ、背景を透明にしにくくなる */
-const FLAT_PNG = 0.5;
+/**
+ * 透過の無い PNG は、PNG のままでも JPEG のこの倍までに収まればロゴ・図とみなして PNG で残す。
+ * JPEG にすると縁がにじみ、背景を透明にしにくくなる。写真の入ったチラシは 6 倍ほどになる
+ */
+const FLAT_PNG = 4;
 const STEP = 0.8;
 /** 透過を調べるときに一度に読む行の数（全部を一度に読むと、大きな画像で 100MB を超える） */
 const ROWS = 256;
 /** 種類と向き（EXIF）を読むための、先頭の長さ。EXIF は画像の本体より前にあり、1 つ 64KB まで */
 const HEAD_BYTES = 256 * 1024;
-
-type Tries = readonly (readonly [string, number | undefined])[];
 
 const startsWith = (data: Uint8Array, bytes: number[]) => bytes.every((b, i) => data[i] === b);
 
@@ -44,16 +45,13 @@ export async function fitImage(file: File, limits: ImageLimits, light = false): 
     if (!jpeg && !startsWith(head, [0x89, 0x50, 0x4e, 0x47])) return file;
     const bitmap = await createImageBitmap(file);
     try {
-      const narrow = light && bitmap.width < bitmap.height * WIDE;
+      const lighten = light && bitmap.width < bitmap.height * WIDE;
       // チャット欄の上限（10 MB・8192 画素）で届く写真も、LP に使えるように LP の上限に収める
-      const bounds = narrow ? LP_IMAGE_LIMITS : limits;
-      const lighten = narrow && file.size > LIGHT_FROM_BYTES;
+      const bounds = lighten ? LP_IMAGE_LIMITS : limits;
       const fitting = file.size <= bounds.bytes && fits(bitmap, jpegOrientation(head), bounds);
-      if (fitting && (!lighten || (!jpeg && moves(head)))) return file;
-      const flat = !jpeg && file.size < bitmap.width * bitmap.height * FLAT_PNG;
-      const blob = lighten
-        ? await shrink(bitmap, lightLimits(bitmap), jpeg, flat ? PNG_TRIES : LIGHT_JPEG_TRIES)
-        : await shrink(bitmap, bounds, jpeg, JPEG_TRIES);
+      const heavy = lighten && file.size > LIGHT_FROM_BYTES && (jpeg || !moves(head));
+      if (fitting && !heavy) return file;
+      const blob = await shrink(bitmap, lighten ? lightLimits(bitmap) : limits, jpeg, lighten);
       if (fitting && blob.size > file.size * LIGHT_WORTH) return file;
       return new File([blob], file.name, { type: blob.type });
     } finally {
@@ -94,8 +92,7 @@ async function shrink(
   bitmap: ImageBitmap,
   limits: ImageLimits,
   jpeg: boolean,
-  /** 透過の無い画像の書き出し方 */
-  opaqueTries: Tries,
+  light: boolean,
 ): Promise<Blob> {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -113,7 +110,14 @@ async function shrink(
   };
   let scale = Math.min(1, limits.width / bitmap.width, limits.height / bitmap.height);
   draw(scale);
-  const tries = jpeg || isOpaque(canvas, context) ? opaqueTries : PNG_TRIES;
+  const opaque = jpeg || isOpaque(canvas, context);
+  if (light && opaque && !jpeg) {
+    const png = await encode(canvas, 'image/png');
+    const photo = await encode(canvas, ...LIGHT_JPEG_TRIES[0]);
+    if (png.size <= limits.bytes && png.size <= photo.size * FLAT_PNG) return png;
+  }
+  const jpegTries = light ? LIGHT_JPEG_TRIES : JPEG_TRIES;
+  const tries = opaque ? jpegTries : PNG_TRIES;
   while (true) {
     for (const [type, quality] of tries) {
       const blob = await encode(canvas, type, quality);
