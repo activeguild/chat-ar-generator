@@ -60,18 +60,6 @@ describe('LogoThemePicker（docs/specs/editor-logo-colors.md）', () => {
       [],
       'このロゴは白・黒・灰色だけなので、色を合わせられません。下の「見た目のセット」から選んでください',
     ],
-    [
-      'どの背景にも溶けるロゴ',
-      {
-        main: [
-          { color: '#FFFFFF', share: 45 },
-          { color: '#000000', share: 45 },
-          { color: '#D7263D', share: 10 },
-        ],
-      },
-      [],
-      'このロゴの色では、読みやすい組み合わせを作れません。下の「見た目のセット」から選んでください',
-    ],
     ['読めない画像', null, [], 'ロゴの色を読み取れませんでした'],
   ])('%s では、出せる配色と、わけを出す', async (_, colors, buttons, text) => {
     vi.mocked(readImageColors).mockResolvedValue(colors);

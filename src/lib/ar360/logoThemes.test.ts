@@ -50,17 +50,20 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
     expect(logoThemes(clear(['#143C14', 100]), lp)?.[0]?.look.buttonColor).toBe('#143C14');
   });
 
-  it('広い黒があっても、ロゴの色は色の付いたほう。黒が溶ける濃い色は出さない', () => {
+  it('広い黒があっても、ロゴの色は色の付いたほう', () => {
     const themes = logoThemes(clear(['#000000', 60], ['#D7263D', 40]), lp);
-    expect(names(themes)).toEqual(['白地', '淡い色']);
     expect(themes?.[0]?.look.buttonColor).toBe('#D7263D');
   });
 
-  it('見える面積がちょうど 70% なら出し、69% なら出さない', () => {
-    const dark = (black: number) =>
-      names(logoThemes(clear(['#D7263D', 100 - black], ['#000000', black]), lp));
-    expect(dark(30)).toContain('濃い色');
-    expect(dark(31)).not.toContain('濃い色');
+  // 色と広さが同じでも、白いカードと白い文字では合う背景が逆。決めずに全部出す（決定 7）
+  it.each([
+    ['白いカードか白い文字', clear(['#FFFFFF', 80], ['#D7263D', 20])],
+    ['淡い地か淡い文字', clear(['#FFF0C8', 80], ['#D7263D', 20])],
+    ['紺と淡い黄', clear(['#14213D', 60], ['#FFF0A0', 40])],
+    ['黒い文字と赤', clear(['#000000', 60], ['#D7263D', 40])],
+    ['黄だけ', clear(['#FFD84D', 100])],
+  ])('まわりが 1 色で塗られていなければ、3 つとも出す（%s）', (_, colors) => {
+    expect(names(logoThemes(colors, lp))).toEqual(['白地', '淡い色', '濃い色']);
   });
 
   it('ロゴの色が背景に溶けるボタンは、ロゴのほかの色にする', () => {
@@ -77,16 +80,10 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
     expect(look.buttonTextColor).toBe('#FFFFFF');
   });
 
-  it('黄は白と明るさが近くても、色の差で見える。ボタンにするのは濃い色だけ', () => {
+  it('黄は白地・淡い色のボタンにはできず、濃い色のボタンになる', () => {
     const themes = logoThemes(clear(['#FFD84D', 60], ['#14213D', 40]), lp);
-    expect(names(themes)).toEqual(['白地', '淡い色']);
-    expect(themes?.map((t) => t.look.buttonColor)).toEqual(['#14213D', '#14213D']);
-    const deep = named(logoThemes(clear(['#FFD84D', 100]), lp), '濃い色');
-    expect(deep.look).toMatchObject({ buttonColor: '#FFD84D', buttonTextColor: '#222222' });
-  });
-
-  it('白に近い桃色だけのロゴは、白地・淡い色に溶けるので、濃い色だけ', () => {
-    expect(names(logoThemes(clear(['#F8C8DC', 100]), lp))).toEqual(['濃い色']);
+    expect(themes?.map((t) => t.look.buttonColor)).toEqual(['#14213D', '#14213D', '#FFD84D']);
+    expect(named(themes, '濃い色').look.buttonTextColor).toBe('#222222');
   });
 
   it.each(['#FFFFFF', '#FDFEFC', '#FFF8E0', '#D8D8D8'])(
@@ -118,35 +115,6 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
     },
   );
 
-  describe('絵柄が面で埋まったロゴ（カード型・丸いバッジ・余白なしで切り抜いたもの）', () => {
-    const filled = (...main: [string, number][]) =>
-      logoThemes({ ...clear(...main), filled: true }, lp);
-
-    it('白がいちばん広ければ、その色の白地だけ（白い面が、色の付いた背景に浮くため）', () => {
-      const white = filled(['#FEFEFE', 80], ['#D7263D', 20]);
-      expect(names(white)).toEqual(['白地']);
-      expect(themeColors(white?.[0] as LpTheme)).toEqual(['#FEFEFE']);
-    });
-
-    it('白抜きのあるバッジは、白を面の中の色とみて、白地・淡い色も出す', () => {
-      expect(names(filled(['#D7263D', 60], ['#FFFFFF', 40]))).toEqual(['白地', '淡い色']);
-    });
-
-    it('濃い色は、白が 30% までなら出し、31% なら出さない', () => {
-      const all = ['白地', '淡い色', '濃い色'];
-      expect(names(filled(['#D7263D', 70], ['#FFFFFF', 30]))).toEqual(all);
-      expect(names(filled(['#D7263D', 69], ['#FFFFFF', 31]))).toEqual(['白地', '淡い色']);
-    });
-
-    it('面の色が溶ける背景は出さない', () => {
-      expect(names(filled(['#14213D', 100]))).toEqual(['白地', '淡い色']);
-    });
-  });
-
-  it('面で埋まっていない白い文字のロゴは、白が見える濃い色だけ', () => {
-    expect(names(logoThemes(clear(['#FFFFFF', 80], ['#D7263D', 20]), lp))).toEqual(['濃い色']);
-  });
-
   it('まわりが紺のロゴは、濃い色の代わりにロゴの地を出す', () => {
     const themes = logoThemes(painted('#14213D', ['#14213D', 80], ['#FFD84D', 20]), lp);
     expect(names(themes)).toEqual(['白地', '淡い色', 'ロゴの地']);
@@ -170,22 +138,6 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
   it('文字を読めないまわりの色では、ロゴの地を出さない', () => {
     const themes = logoThemes(painted('#D7263D', ['#D7263D', 80], ['#FFFFFF', 20]), lp);
     expect(names(themes)).toEqual(['白地', '淡い色']);
-  });
-
-  // 白地で見えるかの境目。明るさの比 1.5 の両側と、いちばん離れた成分の差 102 の両側
-  it.each([
-    ['#FFCC99', 1.47, true],
-    ['#FFCD9A', 1.46, false],
-    ['#D0D8FF', 1.41, false],
-    ['#C8D0FF', 1.52, true],
-  ])('%s（白との比 %d）が白地で見えるか: %s', (color, ratio, seen) => {
-    expect(contrast('#FFFFFF', [color])).toBeCloseTo(ratio, 1);
-    expect(names(logoThemes(clear([color, 100]), lp))?.includes('白地')).toBe(seen);
-  });
-
-  it('どの背景にも溶けるロゴは、空', () => {
-    const colors = clear(['#FFFFFF', 45], ['#000000', 45], ['#D7263D', 10]);
-    expect(logoThemes(colors, lp)).toEqual([]);
   });
 
   const shades = [

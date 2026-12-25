@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import { logoThemes, paintedWhite } from '../../lib/ar360/logoThemes';
+import type { LpTheme } from '../../lib/ar360/lpThemes';
 import type { ImageColors } from '../../lib/images/imageColors';
 import { readImageColors } from '../../lib/images/readImageColors';
 import { LpThemeList } from '../LpThemePicker/LpThemePicker';
@@ -44,13 +45,11 @@ function useLogoColors(logo: string): ImageColors | null | undefined {
 /** LP に入れたロゴの色から作った配色を選ぶ（docs/specs/editor-logo-colors.md） */
 export function LogoThemePicker({ config, logo, onChange }: Props) {
   const colors = useLogoColors(logo);
-  const themes = colors ? logoThemes(colors, config.lp) : [];
+  const themes = colors ? logoThemes(colors, config.lp) : null;
   return (
     <div className={styles.picker}>
       <div className={styles.themes}>
-        {themes !== null && themes.length > 0 && (
-          <LpThemeList themes={themes} config={config} onChange={onChange} />
-        )}
+        {themes !== null && <LpThemeList themes={themes} config={config} onChange={onChange} />}
         <p className={styles.note} role="status">
           {note(colors, themes)}
         </p>
@@ -59,14 +58,11 @@ export function LogoThemePicker({ config, logo, onChange }: Props) {
   );
 }
 
-function note(colors: ImageColors | null | undefined, themes: unknown[] | null): string {
+function note(colors: ImageColors | null | undefined, themes: readonly LpTheme[] | null): string {
   if (colors === undefined) return 'ロゴの色を読み取っています';
   if (colors === null) return 'ロゴの色を読み取れませんでした';
   if (themes === null) {
     return 'このロゴは白・黒・灰色だけなので、色を合わせられません。下の「見た目のセット」から選んでください';
-  }
-  if (themes.length === 0) {
-    return 'このロゴの色では、読みやすい組み合わせを作れません。下の「見た目のセット」から選んでください';
   }
   if (paintedWhite(colors.edge)) return 'ロゴの背景を透明にすると、色の付いた背景も選べます';
   return '';
