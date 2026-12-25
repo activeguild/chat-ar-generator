@@ -456,6 +456,44 @@ describe('SceneInspector', () => {
     expect(latest.features).toEqual({ ...gameConfig.features, hideNames: false });
   });
 
+  it('見つけるゲームが ON なら「見つからないときヒントを出す」を選べ、いつ出るかを添える（find-game-hint.md の R6）', async () => {
+    render(<Harness initial={gameConfig} start={section('features')} />);
+    const field = screen.getByRole('checkbox', { name: '見つからないときヒントを出す' });
+    expect(field).not.toBeChecked();
+    await userEvent.click(field);
+    expect(latest.features).toEqual({ ...gameConfig.features, findHint: true });
+    expect(
+      screen.getByText(
+        '編集画面では出ません。書き出したページで 20 秒の間 1 つも見つからないと、残りの物の向きを矢印と文で知らせます',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(field);
+    expect(latest.features).toEqual({ ...gameConfig.features, findHint: false });
+    expect(screen.queryByText(/残りの物の向きを/)).toBeNull();
+  });
+
+  it('ヒントが効かない設定では、理由を添える。見つけるゲームが OFF なら、ON にしてあるときだけ残す（find-game-hint.md の R6）', async () => {
+    const field = () => screen.queryByRole('checkbox', { name: '見つからないときヒントを出す' });
+    const decoyed = {
+      ...gameConfig,
+      objects: gameConfig.objects.map((o, i) => (i === 0 ? { ...o, decoy: true } : o)),
+      features: { ...gameConfig.features, findHint: true },
+    };
+    const first = render(<Harness initial={decoyed} start={section('features')} />);
+    expect(
+      screen.getByText('はずれの物がある間は、答えが分かってしまうので出ません'),
+    ).toBeInTheDocument();
+    first.unmount();
+    const second = render(<Harness start={section('features')} />);
+    expect(field()).toBeNull();
+    second.unmount();
+    const off = { ...editConfig, features: { ...editConfig.features, findHint: true } };
+    render(<Harness initial={off} start={section('features')} />);
+    expect(screen.getByText('見つけるゲームが OFF の間は、ヒントは出ません')).toBeInTheDocument();
+    await userEvent.click(field() as HTMLElement);
+    expect(field()).toBeNull();
+  });
+
   it('見つけるゲームが OFF なら名前を隠す欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', () => {
     const { unmount } = render(<Harness start={section('features')} />);
     expect(screen.queryByRole('checkbox', { name: '見つけるまで名前を隠す' })).toBeNull();
@@ -1336,6 +1374,7 @@ describe('SceneInspector', () => {
       '見つけるゲーム',
       '決めた順番で見つける',
       '見つけるまで名前を隠す',
+      '見つからないときヒントを出す',
       'クリアのメッセージを出す',
       '立体音響',
       '花火',

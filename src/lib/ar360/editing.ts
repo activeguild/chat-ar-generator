@@ -456,7 +456,7 @@ function previewAmbient<C extends ArConfig>(config: C): C {
 /**
  * 「なし」「出さない」など、設定に無いのと同じ意味の値を比べる前に取り除く
  * （周囲の演出の「なし」は決定 122、撮影ボタンの「出さない」は決定 162、クリアのメッセージの「なし」は決定 172、クリアのカードのコードの空は find-game-clear-code.md の R7、
- * 写真の文字の空は photo-caption.md の決定 6、写真の QR コードの OFF は photo-qr.md の R7、写真の枠の「なし」は photo-frame.md の R6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、見つける順番の OFF は find-game-order.md の R10、名前を隠す設定の OFF は find-game-hidden-names.md の R7、全部見つけたときの景色の「変えない」は find-game-clear-scene.md の R8、手に取って見る設定の OFF は ar360-pick-up.md の R9、自動で見回す設定の OFF は ar360-auto-look.md の R6、環境音の「なし」は ar360-ambient-sound.md の R8、押したときの音の「なし」は ar360-tap-sound.md の R8、背景の正面の向きの 0 は background-front.md の R1、LP の動きなしは lp-entrance.md の R5、LP の模様なしは lp-pattern.md の R4、開始ボタンの動きなしは lp-button-motion.md の R6、見出しの飾りなしは lp-heading-mark.md の R6、
+ * 写真の文字の空は photo-caption.md の決定 6、写真の QR コードの OFF は photo-qr.md の R7、写真の枠の「なし」は photo-frame.md の R6、押したときの演出の「出さない」は ar360-tap-burst.md の R7、登場のしかたの「ふくらむ」は ar360-entrance-style.md の R6、見つける順番の OFF は find-game-order.md の R10、名前を隠す設定の OFF は find-game-hidden-names.md の R7、見つからないときのヒントの OFF は find-game-hint.md の R7、全部見つけたときの景色の「変えない」は find-game-clear-scene.md の R8、手に取って見る設定の OFF は ar360-pick-up.md の R9、自動で見回す設定の OFF は ar360-auto-look.md の R6、環境音の「なし」は ar360-ambient-sound.md の R8、押したときの音の「なし」は ar360-tap-sound.md の R8、背景の正面の向きの 0 は background-front.md の R1、LP の動きなしは lp-entrance.md の R5、LP の模様なしは lp-pattern.md の R4、開始ボタンの動きなしは lp-button-motion.md の R6、見出しの飾りなしは lp-heading-mark.md の R6、
  * オブジェクトの光らせない（glow: false）は光らせるの仕様の決定 8、はずれでない（decoy: false）は find-game-decoy.md の R9、揺れ方の「ふわふわ浮く」は ar360-object-motion.md の R7）
  */
 export function withoutImplicitNone(value: unknown): unknown {
@@ -469,6 +469,7 @@ export function withoutImplicitNone(value: unknown): unknown {
       entrance?: unknown;
       findOrder?: unknown;
       hideNames?: unknown;
+      findHint?: unknown;
       clearScene?: unknown;
       pickUp?: unknown;
       autoLook?: unknown;
@@ -511,6 +512,9 @@ export function withoutImplicitNone(value: unknown): unknown {
   }
   if (config?.features?.hideNames === false) {
     result = { ...result, features: { ...result?.features, hideNames: undefined } };
+  }
+  if (config?.features?.findHint === false) {
+    result = { ...result, features: { ...result?.features, findHint: undefined } };
   }
   if (config?.features?.clearScene === 'none') {
     result = { ...result, features: { ...result?.features, clearScene: undefined } };

@@ -119,6 +119,10 @@ const HIDE_NAMES = {
   label: '見つけるまで名前を隠す',
   text: '見つけるゲームで、見つけるまで物の名前を隠してください。',
 };
+const FIND_HINT = {
+  label: '見つからないときヒントを出す',
+  text: '見つけるゲームで、なかなか見つからないときに、残りの物がどちらにあるかのヒントを出してください。',
+};
 const CLEAR_SCENE = {
   label: '全部見つけたら景色を変える',
   text: '見つけるゲームで、全部見つけたら背景の景色が変わるようにしてください。合う景色の候補を見せてください。',
@@ -155,8 +159,18 @@ type Rule = [boolean, NextRequest];
 function ar360Rules(config: Ar360Config): Rule[] {
   const { lp, ui, features, objects, layout } = config;
   const photo = showsPhoto(ui.photo);
-  const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames, pickUp, autoLook } =
-    features;
+  const {
+    findGame,
+    completion,
+    ambient,
+    fireworks,
+    tap,
+    findOrder,
+    hideNames,
+    findHint,
+    pickUp,
+    autoLook,
+  } = features;
   const decoys = objects.some((o) => o.decoy);
   return [
     [lacksBlock(lp, 'logo'), LOGO],
@@ -170,6 +184,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [findGame && !decoys && !findOrder, DECOY],
     [findGame && !decoys && !findOrder && objects.length > 1, FIND_ORDER],
     [findGame && !hideNames && objects.some((o) => o.label), HIDE_NAMES],
+    [findGame && !decoys && !findHint, FIND_HINT],
     [findGame && clearSceneOf(config) === null, CLEAR_SCENE],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],

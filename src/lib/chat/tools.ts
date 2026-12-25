@@ -417,7 +417,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.autoLook・features.ambientSound・features.tapSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.findHint・features.clearScene・features.pickUp・features.autoLook・features.ambientSound・features.tapSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に、見つからないときのヒントをやめるときは features.findHint に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、自動で見回すのをやめるときは features.autoLook に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -637,6 +637,11 @@ export const TOOLS: BetaTool[] = [
               type: 'boolean',
               description:
                 '見つけるゲームで、見つけるまで物の名前を隠すか。true なら、始めはどのラベルも「？」になり（findOrder と一緒なら番号だけ）、見つけると名前が出る。はずれ（decoy）とも一緒に使え、押すと「× 名前」になる。label にはいつもどおり名前を書く。見つけるゲームが ON のときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを OFF にした書き出しでは残らない）',
+            },
+            findHint: {
+              type: 'boolean',
+              description:
+                '見つけるゲームで、20 秒の間 1 つも見つからないとき、残りの物がどちらにあるかを矢印と文で知らせるか（ヒント）。いま見ている向きにいちばん近い物（findOrder と一緒なら次の番号の物）を 1 つ教え、見つけると消えて、また 20 秒数える。見つけるゲームが ON で、はずれ（decoy）が無いときだけ効く。省くと前の値が残る（やめるときは false を書く。見つけるゲームを OFF にした・はずれを混ぜた書き出しでは残らない）',
             },
             clearScene: {
               type: 'string',

@@ -5,6 +5,7 @@ import {
   type Ar360Config,
   ENTRANCES,
   HEX_COLOR,
+  hasDecoys,
   OBJECT_MOTIONS,
   PHOTO_FRAMES,
   playsAmbientSound,
@@ -395,6 +396,12 @@ export function SceneInspector({
                       onChange({ ...config, features: { ...config.features, hideNames } })
                     }
                   />
+                  <FindHintField
+                    config={config}
+                    onChange={(findHint) =>
+                      onChange({ ...config, features: { ...config.features, findHint } })
+                    }
+                  />
                   <PickUpField
                     config={config}
                     onChange={(pickUp) =>
@@ -631,6 +638,31 @@ function HideNamesField({
           {findGame
             ? '体験では、ラベルが「？」（順番があれば番号だけ）になり、見つけると名前が出ます'
             : '見つけるゲームが OFF の間は、名前は隠れません'}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** 見つからないときのヒント（docs/specs/find-game-hint.md）。見つけるゲームが OFF なら、すでに ON の設定を外すためだけに出す */
+function FindHintField({
+  config,
+  onChange,
+}: {
+  config: Ar360Config;
+  onChange: (findHint: boolean) => void;
+}) {
+  const { findGame, findHint = false } = config.features;
+  if (!findGame && !findHint) return null;
+  const note = hasDecoys(config)
+    ? 'はずれの物がある間は、答えが分かってしまうので出ません'
+    : '編集画面では出ません。書き出したページで 20 秒の間 1 つも見つからないと、残りの物の向きを矢印と文で知らせます';
+  return (
+    <>
+      <CheckField label="見つからないときヒントを出す" checked={findHint} onChange={onChange} />
+      {findHint && (
+        <p className={styles.note}>
+          {findGame ? note : '見つけるゲームが OFF の間は、ヒントは出ません'}
         </p>
       )}
     </>

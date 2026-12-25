@@ -25,6 +25,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'shapes.js'), '// shapes');
   await writeFile(join(root, 'runtime', 'come-back.js'), '// come-back');
   await writeFile(join(root, 'runtime', 'context-lost.js'), '// context-lost');
+  await writeFile(join(root, 'runtime', 'find-hint.js'), '// find-hint');
   await writeFile(join(root, 'runtime', 'firework-shapes.js'), '// firework-shapes');
   await writeFile(join(root, 'runtime', 'found-list.js'), '// found-list');
   await writeFile(join(root, 'runtime', 'start-trouble.js'), '// start-trouble');
@@ -73,6 +74,7 @@ describe('GET /editor/<ファイル>', () => {
       ['shapes.js', '// shapes'],
       ['come-back.js', '// come-back'],
       ['context-lost.js', '// context-lost'],
+      ['find-hint.js', '// find-hint'],
       ['firework-shapes.js', '// firework-shapes'],
       ['found-list.js', '// found-list'],
       ['start-trouble.js', '// start-trouble'],

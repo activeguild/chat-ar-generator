@@ -15,6 +15,7 @@ import {
   wakeSound,
 } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
+import { createFindHint, nearestInView } from './find-hint.js';
 import { burstAxes, createFireworks, RISE_SECONDS, riseDirection } from './firework-shapes.js';
 import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
@@ -1008,7 +1009,10 @@ export function startAr360(THREE, config) {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12M13 7l5 5-5 5"/></svg>';
   document.body.append(arrow);
   let pointed = { o: null, side: 0 };
-  /** 説明の出ている物 o（無ければ null）が見える所に無ければ、そちらを指す矢印を出す */
+  /**
+   * 説明の出ている物・ヒントで知らせる物 o（無ければ null）が見える所に無ければ、そちらを指す矢印を出す。
+   * cardTop は見える所の下の端（px）。見える所にあれば true を返す
+   */
   function pointArrow(o, cardTop) {
     const axis = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(camera.quaternion);
     const pose = { right: axis(1, 0, 0), up: axis(0, 1, 0), forward: axis(0, 0, -1) };
@@ -1025,12 +1029,13 @@ export function startAr360(THREE, config) {
     }
     // 景色のほうが物へ回っている間は、向きを案内しない
     arrow.hidden = angle === null || tour !== null;
-    if (arrow.hidden) return;
+    if (arrow.hidden) return o !== null && angle === null;
     const area = { width: window.innerWidth, top: headBottom(), bottom: cardTop };
     const spot = arrowSpot(angle, area);
     arrow.style.left = `${spot.left}px`;
     arrow.style.top = `${spot.top}px`;
     arrow.style.transform = `rotate(${-angle}rad)`;
+    return false;
   }
   function startTour(o) {
     stopFling();
@@ -1083,9 +1088,12 @@ export function startAr360(THREE, config) {
   let cameraGuide = '';
   let sensorGuide = '';
   let orderGuide = ''; // まだ順番の来ていない物を押したときの案内
+  let hintGuide = ''; // しばらく見つからないときのヒント
   // 押したことへの答えなので、出している間はほかの案内と並べない
   const guideText = () => {
     if (orderGuide) return orderGuide;
+    // 矢印と一緒に読む文なので、ほかの案内（いつも出ている「ドラッグで見回せます」）と並べない
+    if (hintGuide && !cameraGuide) return hintGuide;
     // 手に取っている間はなぞっても見回さないので、「ドラッグで見回せます」の代わりに出す
     const drag = hand.item ? handGuide(hand.item.labelText) : sensorGuide;
     return [loadGuide, cameraGuide, drag].filter((text) => text !== '').join(' ');
@@ -1942,6 +1950,35 @@ export function startAr360(THREE, config) {
     setOrderGuide(`先に「${nextItem().coveredText}」を見つけてください。`);
     orderGuideTimer = setTimeout(() => setOrderGuide(''), ORDER_GUIDE_MS);
   }
+  // しばらく見つからないときのヒント（docs/specs/find-game-hint.md）。はずれがあると、答えが分かるので出さない
+  const hudBottom = document.querySelector('.hud-bottom');
+  const findHint =
+    features.findGame && features.findHint === true && !tapOnly && !editor
+      ? createFindHint({
+          ordered,
+          pick() {
+            if (ordered) return nextItem();
+            const left = items
+              .filter((o) => !o.found)
+              .map((o) => ({ o, at: placeOf(o).clone().sub(camera.position) }));
+            return nearestInView(fwd, left)?.o ?? null;
+          },
+          point: (o) => pointArrow(o, hudBottom.getBoundingClientRect().top),
+        })
+      : null;
+  function updateHint(dt) {
+    if (!findHint) return;
+    const busy =
+      foundCount === total ||
+      foundList.isOpen() ||
+      photoBusy ||
+      document.body.classList.contains('photo-counting');
+    const text = findHint.step(dt, busy);
+    if (text === hintGuide) return;
+    hintGuide = text;
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (note.textContent !== PHOTO_FAILED) showGuide();
+  }
   function burstFrom(o) {
     o.mesh.getWorldPosition(tmpV);
     tapBurst?.burst(tmpV, o.color, o.size, camera.position);
@@ -1958,6 +1995,7 @@ export function startAr360(THREE, config) {
   function markFound(o, pressed = false) {
     if (!features.findGame || o.found || !isTurn(o)) return false;
     setOrderGuide('');
+    findHint?.reset();
     o.found = true;
     foundCount++;
     markLabel(o);
@@ -2085,6 +2123,7 @@ export function startAr360(THREE, config) {
     closeDoneCard();
     stopFinale();
     sceneChange.reset();
+    findHint?.reset();
     foundCount = 0;
     // 登場・周りを回る動き・音は、体験の開始からの秒数で決まる
     elapsed = 0;
@@ -2763,6 +2802,7 @@ export function startAr360(THREE, config) {
       }
       updateGaze(dt);
     }
+    updateHint(dt);
     sceneChange.update(dt);
     ambient?.update(dt, camera.position);
     updateFinale(dt);
