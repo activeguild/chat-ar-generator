@@ -792,6 +792,20 @@ describe('SceneInspector', () => {
     expect(latest.objects[1]).not.toHaveProperty('motion');
   });
 
+  it('揺れ方の案内が消えても高さを残し、別の物では捨てる（editor-motion-picker.md の R3）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(36);
+    render(<Harness start={object(1)} />);
+    const motion = () => screen.getByRole('combobox', { name: '揺れ方' });
+    await userEvent.selectOptions(motion(), '弾む');
+    const kept = screen.getByText('「体験の視点」に切り替えると動きを確かめられます').parentElement;
+    await userEvent.selectOptions(motion(), 'ふわふわ浮く');
+    expect(kept).toBeInTheDocument();
+    expect(kept).toBeEmptyDOMElement();
+    expect(kept).toHaveStyle({ minHeight: '36px' });
+    await userEvent.click(screen.getByRole('button', { name: '1. A' }));
+    expect(kept).not.toBeInTheDocument();
+  });
+
   it('大きさが無いオブジェクトは 1 を出す。範囲外の番号なら何も出さない', () => {
     const { unmount } = render(<Harness start={object(0)} />);
     expect(screen.getByLabelText('大きさ（0.2〜3 倍）')).toHaveValue(1);

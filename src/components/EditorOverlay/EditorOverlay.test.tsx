@@ -1087,7 +1087,7 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
 
   it('揺れ方の見本は、続けて押しても 1 回ずつ戻り、いまの揺れ方では増えない。開閉は形の見本と別に覚える（editor-motion-picker.md の R4・R6）', async () => {
     stubMatchMedia(true);
-    setup({ target: 'scene' });
+    const { unmount } = setup({ target: 'scene' });
     const select = (name: string) => userEvent.click(screen.getByRole('button', { name }));
     await select('2. 円すい');
     await select('動き');
@@ -1110,9 +1110,21 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     await userEvent.click(undo());
     expect(motion()).toHaveValue(before);
     expect(undo()).toBeDisabled();
+    await userEvent.click(sample('脈打つ'));
     await select('1. A');
-    expect(sample('ふわふわ浮く')).toBeInTheDocument();
+    const pressed = () =>
+      within(screen.getByRole('list', { name: '揺れ方の見本' }))
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent);
+    expect(pressed()).toEqual(['ふわふわ浮く']);
+    await select('2. 円すい');
+    expect(pressed()).toEqual(['脈打つ']);
     expect(screen.queryByRole('list', { name: '形の見本' })).toBeNull();
+    unmount();
+    setup({ target: 'scene' });
+    await select('2. 円すい');
+    await select('動き');
+    expect(screen.queryByRole('list', { name: '揺れ方の見本' })).toBeNull();
   });
 
   describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {
