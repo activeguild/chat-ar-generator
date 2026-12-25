@@ -1019,6 +1019,44 @@ body.pano video {
   font-variant-numeric: tabular-nums;
   font-kerning: none;
 }
+/* お知らせの枠（docs/specs/lp-callout.md） */
+.lp-callout {
+  align-self: stretch;
+  box-sizing: border-box;
+  margin: 0 0 0.9em;
+  padding: 14px 16px;
+  border: 2px solid var(--lp-text);
+  border-radius: 12px;
+  color: var(--lp-text);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.lp-callout-coupon {
+  border-style: dashed;
+}
+.lp-callout-filled {
+  border-color: var(--lp-button);
+  background: var(--lp-button);
+  color: var(--lp-button-text);
+}
+.lp-btn-square .lp-callout {
+  border-radius: 0;
+}
+.intro #go + .lp-callout {
+  margin-top: 0.9em;
+}
+.lp-callout strong {
+  display: block;
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+/* 色は枠に従う（塗りつぶしでは、LP の文字の色だと地に埋もれる） */
+.intro .lp-callout p {
+  margin: 4px 0 0;
+  color: inherit;
+  opacity: 1;
+  white-space: pre-line;
+}
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
   align-self: stretch;
