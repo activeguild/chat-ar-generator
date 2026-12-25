@@ -170,4 +170,18 @@ describe('押したときの音の試し聞き（ar360-tap-sound.md の R8）', 
     playTapSoundSample('drum', vi.fn());
     expect(waves).toHaveBeenCalledTimes(1);
   });
+
+  it('音の準備に失敗したら false を返し、理由を残して、作った物を閉じる', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('no buffer');
+    vi.mocked(createTapSound).mockImplementationOnce(() => {
+      throw failure;
+    });
+    const onStop = vi.fn();
+    expect(playTapSoundSample('bell', onStop)).toBe(false);
+    expect(error).toHaveBeenCalledWith(failure);
+    expect(context(0).close).toHaveBeenCalledTimes(1);
+    vi.runAllTimers();
+    expect(onStop).not.toHaveBeenCalled();
+  });
 });

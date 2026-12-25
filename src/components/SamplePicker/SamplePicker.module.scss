@@ -12,6 +12,11 @@
     padding: rem($spacing-xs) rem($spacing-md) rem($spacing-xs) rem($spacing-xs);
     text-align: left;
   }
+
+  // 揺れ方の印は、地の色がボタンと同じなので、絵の無いものの印（.icon）と同じ白にする
+  .moving > * {
+    background: $color-white;
+  }
 }
 
 // 細い列（幅 768px の画面）では、文の幅を残すように絵のほうを縮める

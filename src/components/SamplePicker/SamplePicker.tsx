@@ -2,12 +2,14 @@ import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
-import { SampleChoices } from '../SampleChoices/SampleChoices';
+import { Motion, SampleChoices } from '../SampleChoices/SampleChoices';
 import styles from './SamplePicker.module.scss';
 
 /** 見本の絵の無いもの（icon）は、選択欄からだけ選べる。選んでいる間は、絵の場所に印を出す */
 type Option<T extends string> = { value: T; label: string } & (
   | { image: string }
+  /** 物の揺れ方の値。その揺れ方で動く印を見本にする */
+  | { motion: string }
   | { icon: LucideIcon }
 );
 
@@ -47,9 +49,13 @@ export function SamplePicker<T extends string>({
         onKeyDown={ignoreHeldEnter}
         onClick={() => setOpen(!open)}
       >
-        {'image' in current ? (
-          <img className={styles.current} src={current.image} alt="" />
-        ) : (
+        {'image' in current && <img className={styles.current} src={current.image} alt="" />}
+        {'motion' in current && (
+          <span className={`${styles.current} ${styles.moving}`}>
+            <Motion motion={current.motion} />
+          </span>
+        )}
+        {'icon' in current && (
           <span className={`${styles.current} ${styles.icon}`} aria-hidden="true">
             <current.icon size={18} />
           </span>
@@ -63,7 +69,7 @@ export function SamplePicker<T extends string>({
           <SampleChoices
             label={samples}
             narrow
-            options={options.filter((option) => 'image' in option)}
+            options={options.filter((option) => !('icon' in option))}
             multiple={false}
             value={[value]}
             setValue={([next]) => {

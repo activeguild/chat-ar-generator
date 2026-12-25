@@ -24,20 +24,30 @@ export function stopSoundSample() {
 function startSample(play: (actx: AudioContext, volume: GainNode) => number, onStop: () => void) {
   stopSoundSample();
   let actx: AudioContext;
-  let volume: GainNode;
   try {
     actx = new AudioContext();
-    volume = actx.createGain();
   } catch (err) {
     console.error(err);
     return false;
   }
+  const close = () => {
+    actx.close().catch((err) => console.error(err));
+  };
   // Safari は止まった状態で作ることがある。動かし始められるのは、押した処理の中だけ
   actx.resume().catch((err) => console.error(err));
+  let volume: GainNode;
+  let length: number;
+  try {
+    volume = actx.createGain();
+    volume.gain.value = VOLUME;
+    volume.connect(actx.destination);
+    length = play(actx, volume);
+  } catch (err) {
+    console.error(err);
+    close();
+    return false;
+  }
   quietPreviews();
-  volume.gain.value = VOLUME;
-  volume.connect(actx.destination);
-  const length = play(actx, volume);
 
   const onVisibility = () => {
     if (document.hidden) stop();
@@ -49,9 +59,7 @@ function startSample(play: (actx: AudioContext, volume: GainNode) => number, onS
     stopCurrent = undefined;
     volume.gain.setValueAtTime(VOLUME, actx.currentTime);
     volume.gain.linearRampToValueAtTime(0, actx.currentTime + FADE_OUT);
-    setTimeout(() => {
-      actx.close().catch((err) => console.error(err));
-    }, FADE_OUT * 1000);
+    setTimeout(close, FADE_OUT * 1000);
     onStop();
   };
   const timer = setTimeout(stop, length);

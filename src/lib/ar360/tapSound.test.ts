@@ -139,8 +139,13 @@ describe('押したときの音を鳴らす（R2）', () => {
   function fakeAudio() {
     const sources: {
       playbackRate: { value: number };
+      connect: ReturnType<typeof vi.fn>;
       start: ReturnType<typeof vi.fn>;
       stop: ReturnType<typeof vi.fn>;
+    }[] = [];
+    const volumes: {
+      gain: { setTargetAtTime: ReturnType<typeof vi.fn> };
+      connect: ReturnType<typeof vi.fn>;
     }[] = [];
     const actx = {
       currentTime: 4,
@@ -158,19 +163,27 @@ describe('押したときの音を鳴らす（R2）', () => {
         sources.push(source);
         return source;
       },
-      createGain: () => ({ gain: { setTargetAtTime: vi.fn() }, connect: vi.fn() }),
+      createGain: () => {
+        const volume = { gain: { setTargetAtTime: vi.fn() }, connect: vi.fn() };
+        volumes.push(volume);
+        return volume;
+      },
     };
-    return { actx, sources };
+    return { actx, sources, volumes };
   }
 
   it('押すたびに鳴らし、同じ物の前の音だけを止める', () => {
-    const { actx, sources } = fakeAudio();
+    const { actx, sources, volumes } = fakeAudio();
+    const ear = {};
     const play = createTapSound(actx, 'bell');
-    expect(play({}, 0)).toBeCloseTo(1.4, 3);
+    expect(play(ear, 0)).toBeCloseTo(1.4, 3);
+    expect(sources[0]?.connect).toHaveBeenCalledExactlyOnceWith(volumes[0]);
+    expect(volumes[0]?.connect).toHaveBeenCalledExactlyOnceWith(ear);
     play({}, 1);
     expect(sources.map((s) => s.playbackRate.value)).toEqual([1, 9 / 8]);
     expect(sources[0]?.stop).not.toHaveBeenCalled();
     play({}, 0);
+    expect(volumes[0]?.gain.setTargetAtTime).toHaveBeenCalledExactlyOnceWith(0, 4, 0.01);
     expect(sources[0]?.stop).toHaveBeenCalledExactlyOnceWith(4.06);
     expect(sources[1]?.stop).not.toHaveBeenCalled();
     expect(sources[2]?.start).toHaveBeenCalledExactlyOnceWith(4);

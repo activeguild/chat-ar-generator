@@ -954,6 +954,76 @@ describe('PartsInspector', () => {
     expect(screen.queryByLabelText(name)).toBeNull();
   });
 
+  it('出た後の動きを、動く見本からも選べる。「動かない」は項目を消す（editor-motion-picker.md の R2・R3）', async () => {
+    const spec: ImageTrackingPart = { type: 'text', text: 'あ', color: '#000000', ...at };
+    render(<Harness initial={withParts(spec)} selection={part0} />);
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    const samples = within(screen.getByRole('list', { name: '出た後の動きの見本' }));
+    expect(samples.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '動かない',
+      'ふわふわ浮く',
+      '弾む',
+      '左右に揺れる',
+      '脈打つ',
+    ]);
+    expect(samples.getByRole('button', { pressed: true })).toHaveTextContent('動かない');
+    await userEvent.click(samples.getByRole('button', { name: '左右に揺れる' }));
+    expect(part()).toEqual({ ...spec, motion: 'sway' });
+    await userEvent.click(samples.getByRole('button', { name: '動かない' }));
+    expect(part()).toEqual(spec);
+    expect(Object.keys(part())).not.toContain('motion');
+  });
+
+  it('出た後の動きの見本: 押すたびに「元に戻す」の別の 1 回分になる（editor-motion-picker.md の R4）', async () => {
+    const onChange = vi.fn();
+    const config = withParts({ type: 'text', text: 'あ', color: '#000000', ...at });
+    render(
+      <OpenFolds>
+        <PartsInspector
+          config={config}
+          uploads={uploads}
+          media={media}
+          errors={[]}
+          selection={part0}
+          onChange={onChange}
+          onUpload={vi.fn()}
+          onUploadMedia={vi.fn()}
+          onCutOut={vi.fn()}
+        />
+      </OpenFolds>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(screen.getByRole('button', { name: '弾む' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      { ...config, parts: [{ ...config.parts[0], motion: 'bounce' }] },
+      true,
+    );
+  });
+
+  it('出た後の動きの案内が消えても高さを残す（editor-motion-picker.md の R3）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(36);
+    const spec: ImageTrackingPart = { type: 'text', text: 'あ', color: '#000000', ...at };
+    render(<Harness initial={withParts({ ...spec, motion: 'bounce' })} selection={part0} />);
+    const kept = screen.getByText('「再生」を押すと動きを確かめられます').parentElement;
+    await userEvent.selectOptions(screen.getByLabelText('出た後の動き'), '動かない');
+    expect(kept).toBeInTheDocument();
+    expect(kept).toBeEmptyDOMElement();
+    expect(kept).toHaveStyle({ minHeight: '36px' });
+  });
+
+  it('動きを付けられない部品には、見本のボタンも出さない（editor-motion-picker.md の R1）', () => {
+    const others: ImageTrackingPart[] = [
+      { type: 'video', file: 'video-1.mp4', fitImage: true, loop: true, ...at },
+      { type: 'slides', files: ['image-2.png', 'image-4.png'], ...at },
+    ];
+    for (const spec of others) {
+      const { unmount } = render(<Harness initial={withParts(spec)} selection={part0} />);
+      expect(screen.queryByLabelText('出た後の動き')).toBeNull();
+      expect(screen.queryByRole('button', { name: '見本から選ぶ' })).toBeNull();
+      unmount();
+    }
+  });
+
   it('機能: 手に取って見るを選べ、編集画面では動かないことを添える（part-pick-up.md の R10）', async () => {
     render(<Harness initial={itConfig} selection={{ kind: 'section', section: 'features' }} />);
     const check = screen.getByRole('checkbox', { name: '手に取って見る' });

@@ -2221,7 +2221,14 @@ export function startAr360(THREE, config) {
   function touchSound(o, pressed) {
     if (tapSound === 'none') return;
     if (!pressed && !canSound(actx)) return;
-    soundWhenAwake(actx, () => playTapSound(objPanner(o), items.indexOf(o)));
+    soundWhenAwake(actx, () => {
+      // 鳴らせなくても、見つけた数やクリア・手に取る動きを止めない
+      try {
+        playTapSound(objPanner(o), items.indexOf(o));
+      } catch (err) {
+        console.warn(err);
+      }
+    });
   }
   function foundSound(o, pressed) {
     // 立体音響の「見つけた」音と重ねると、どちらも聞き取れない

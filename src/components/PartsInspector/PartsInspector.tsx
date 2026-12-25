@@ -31,7 +31,9 @@ import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
 import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { MediaPicker } from '../MediaPicker/MediaPicker';
+import { MotionPicker } from '../MotionPicker/MotionPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import type { PartsSelection } from '../PartsHierarchy/PartsHierarchy';
 import { PlacePicker } from '../PlacePicker/PlacePicker';
@@ -304,15 +306,19 @@ function PartFields(props: PartProps) {
         )}
         {(canOrbit || part.type === 'link') && (
           <>
-            <SelectField
+            <MotionPicker
               label="出た後の動き"
               value={part.motion ?? 'still'}
               options={PART_MOTIONS.map((value) => ({ value, label: MOTION_NAMES[value] }))}
-              onChange={(motion) => set({ motion: motion === 'still' ? undefined : motion })}
+              onChange={(motion, separate) =>
+                set({ motion: motion === 'still' ? undefined : motion }, separate)
+              }
             />
-            {(part.motion ?? 'still') !== 'still' && (
-              <p className={styles.note}>「再生」を押すと動きを確かめられます</p>
-            )}
+            <KeepHeight resetKey={path}>
+              {(part.motion ?? 'still') === 'still' ? null : (
+                <p className={styles.note}>「再生」を押すと動きを確かめられます</p>
+              )}
+            </KeepHeight>
           </>
         )}
         {canWait && (
