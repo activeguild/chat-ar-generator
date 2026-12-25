@@ -118,6 +118,15 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
     },
   );
 
+  it('不透明でまわりが 1 色でないロゴ: 濃い色は出さず、白がいちばん広ければその色の白地だけ', () => {
+    const mixed = (...main: [string, number][]) =>
+      logoThemes({ ...clear(...main), mixedEdge: true }, lp);
+    const white = mixed(['#FEFEFE', 80], ['#D7263D', 20]);
+    expect(names(white)).toEqual(['白地']);
+    expect(themeColors(white?.[0] as LpTheme)).toEqual(['#FEFEFE']);
+    expect(names(mixed(['#D7263D', 60], ['#FFFFFF', 40]))).toEqual(['白地', '淡い色']);
+  });
+
   it('まわりが紺のロゴは、濃い色の代わりにロゴの地を出す', () => {
     const themes = logoThemes(painted('#14213D', ['#14213D', 80], ['#FFD84D', 20]), lp);
     expect(names(themes)).toEqual(['白地', '淡い色', 'ロゴの地']);

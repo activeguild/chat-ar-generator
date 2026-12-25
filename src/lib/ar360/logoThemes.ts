@@ -42,7 +42,7 @@ const stands = (color: string, ground: string) =>
  * ロゴの色から、LP の配色を作る（docs/specs/editor-logo-colors.md）。書体とボタンの角は lp のまま。
  * 白・黒・灰色だけのロゴは null。読みにくい・ロゴが溶ける配色は除くので、空のこともある
  */
-export function logoThemes({ main, edge }: ImageColors, lp: Lp): LpTheme[] | null {
+export function logoThemes({ main, edge, mixedEdge }: ImageColors, lp: Lp): LpTheme[] | null {
   const [brand, ...others] = main.map(({ color }) => color).filter((color) => !isGray(color));
   if (brand === undefined) return null;
   const blend = (to: string, at: number) => mixColors(brand, to, at).toUpperCase();
@@ -78,12 +78,15 @@ export function logoThemes({ main, edge }: ImageColors, lp: Lp): LpTheme[] | nul
       .reduce((sum, { share }) => sum + share, 0) >=
     total * MIN_LOGO_SHARE;
 
+  // 不透明なロゴは四角く見える。白い四角は、白地にだけなじむ
+  const widest = (main[0] as ImageColors['main'][number]).color;
+  const box = edge ?? (mixedEdge ? widest : undefined);
   const themes =
-    edge === undefined
+    box === undefined
       ? [white(WHITE), pale, make('logoDeep', '濃い色', blend(BLACK, 0.75))].filter(shows)
-      : paintedWhite(edge)
-        ? [white(edge)]
-        : [white(WHITE), pale, make('logoGround', 'ロゴの地', edge)];
+      : paintedWhite(box)
+        ? [white(box)]
+        : [white(WHITE), pale, ...(edge ? [make('logoGround', 'ロゴの地', edge)] : [])];
   return themes.filter(
     ({ look }) => contrast(look.textColor, lpGrounds({ ...lp, ...look }), FAINT_TEXT) >= MIN_TEXT,
   );

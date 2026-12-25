@@ -2,9 +2,14 @@ import { z } from 'zod';
 
 /**
  * 画像の主な色（docs/specs/image-colors.md）。main は広い順で、share は透けている所を除いた面積の割合（%）。
- * edge は、四辺を塗りつぶしている色（透けている・いろいろな色なら無い）
+ * edge は、四辺を塗りつぶしている色（透けている・いろいろな色なら無い）。
+ * mixedEdge は、四辺が透けていないが 1 色でないとき（写真・余白なしで切り抜いたロゴ）
  */
-export type ImageColors = { main: { color: string; share: number }[]; edge?: string };
+export type ImageColors = {
+  main: { color: string; share: number }[];
+  edge?: string;
+  mixedEdge?: true;
+};
 
 const MAX_COLORS = 12;
 /** 1 つの色にまとめる近さ（RGB の距離）。JPEG のばらつきより広く、白地の上の淡い色（白との差 30 ほど）より狭い */
@@ -21,6 +26,7 @@ export const ImageColorsSchema = z
       .min(1)
       .max(MAX_COLORS),
     edge: Hex.optional(),
+    mixedEdge: z.literal(true).optional(),
   })
   .strict();
 
@@ -113,6 +119,7 @@ export function imageColors(
   }));
   const around = width * height - Math.max(0, width - 2) * Math.max(0, height - 2);
   const edge = groupColors(border)[0];
-  if (edge === undefined || edge.count < around * EDGE_SHARE) return { main };
+  if (edge === undefined || border.length < around * EDGE_SHARE) return { main };
+  if (edge.count < around * EDGE_SHARE) return { main, mixedEdge: true };
   return { main, edge: hex(edge.color) };
 }

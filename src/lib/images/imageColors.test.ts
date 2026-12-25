@@ -70,7 +70,7 @@ describe('imageColors（image-colors.md）', () => {
       const i = x % 216;
       return [(i % 6) * 51, (Math.floor(i / 6) % 6) * 51, Math.floor(i / 36) * 51, 255];
     });
-    expect(many).toEqual({ main: [{ color: '#000000', share: 1 }] });
+    expect(many?.main).toEqual([{ color: '#000000', share: 1 }]);
   });
 
   describe('R1: 12 色を超えるときは、近くて狭い色からまとめて 12 色にし、大事な色を落とさない', () => {
@@ -146,6 +146,17 @@ describe('imageColors（image-colors.md）', () => {
       { color: '#D7263D', share: 60 },
       { color: '#FFFFFF', share: 40 },
     ]);
+  });
+
+  it('四辺が透けていないのに 1 色でなければ mixedEdge。四辺の 95% が透けていなければそうみる（editor-logo-colors.md の R6）', () => {
+    // 26×26 の四辺は 100 画素。左の列だけ赤（26 画素）で、上の辺の count 画素を透けさせる
+    const at = (count: number) =>
+      read(26, 26, (x, y) => (y === 0 && x > 0 && x <= count ? CLEAR : x === 0 ? RED : WHITE));
+    expect(at(0)).toMatchObject({ mixedEdge: true });
+    expect(at(0)?.edge).toBeUndefined();
+    expect(at(5)?.mixedEdge).toBe(true);
+    expect(at(6)?.mixedEdge).toBeUndefined();
+    expect(read(26, 26, () => WHITE)?.mixedEdge).toBeUndefined();
   });
 
   it('R3: 四辺の 95% が同じ色なら塗られている、それより少なければ塗られていない', () => {
