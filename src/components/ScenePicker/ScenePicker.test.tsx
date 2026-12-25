@@ -34,6 +34,10 @@ describe('ScenePicker', () => {
         onChange={vi.fn()}
       />,
     );
-    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'LP の背景が「360 度背景をゆっくり回す」なので、LP の背景も変わります。文字が読めるかを確かめてください',
+      ),
+    ).toBeInTheDocument();
   });
 });

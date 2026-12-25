@@ -1,15 +1,20 @@
 import type { Lp } from '../ar360/config';
-import { hardToRead, LP_TEXT_OPACITY, lpGrounds, patternHurts } from '../ar360/readability';
+import {
+  type HardToRead,
+  hardToRead,
+  lpGrounds,
+  patternHurts,
+  textProblem,
+} from '../ar360/readability';
 
-/** 文字と、その下地の色の組み合わせ。opacity は文字を薄めて出すときの不透明度 */
+/** 文字と、その下地の色の組み合わせ */
 type Pair = {
   name: string;
   ground: string;
   text: string;
-  grounds: string[];
+  problem: HardToRead | null;
   /** 下地の色のうち、模様を除いたもの */
   plain: string[];
-  opacity: number;
   /** 直す色が無いとき、下地の色を変えるほかにできること */
   stop: string;
 };
@@ -23,32 +28,27 @@ function pairsOf(lp: Lp): [Pair, Pair] {
       name: '文字',
       ground: '背景',
       text: lp.textColor,
-      grounds: lpGrounds(lp),
+      problem: textProblem(lp),
       plain: lpGrounds({ ...lp, pattern: 'none' }),
-      opacity: LP_TEXT_OPACITY,
       stop: patternHurts(lp) ? '背景の模様をなし（lp.pattern を none）にするか、' : '',
     },
     {
       name: 'ボタンの文字',
       ground: 'ボタン',
       text: lp.buttonTextColor,
-      grounds: [lp.buttonColor],
+      problem: hardToRead(lp.buttonTextColor, [lp.buttonColor]),
       plain: [lp.buttonColor],
-      opacity: 1,
       stop: '',
     },
   ];
 }
 
-const problemOf = ({ text, grounds, opacity }: Pair) => hardToRead(text, grounds, opacity);
-
 const colorsOf = ({ text, plain }: Pair) => [text, ...plain].join().toUpperCase();
 /** 前から読みにくい組み合わせの色。読めていたなら null（模様を足して読みにくくなったら伝える） */
-const knownProblem = (pair: Pair) => (problemOf(pair) === null ? null : colorsOf(pair));
+const knownProblem = (pair: Pair) => (pair.problem === null ? null : colorsOf(pair));
 
 function pairNotice(pair: Pair): string {
-  const { name, ground, stop } = pair;
-  const problem = problemOf(pair);
+  const { name, ground, stop, problem } = pair;
   if (problem === null) return '';
   const { fix } = problem;
   const how =

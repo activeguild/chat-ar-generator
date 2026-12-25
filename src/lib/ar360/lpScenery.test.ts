@@ -2,13 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startLpScenery } from '../../../runtime/lp-scenery.js';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
+import { lpNotice } from '../chat/lpNotice';
 import { SET_AR_CONFIG, TOOLS } from '../chat/tools';
 import { parseImageTrackingConfig } from '../imageTracking/config';
 import { renderImageTrackingPage } from '../imageTracking/page';
-import { type Ar360Config, type Lp, parseAr360Config } from './config';
+import {
+  type Ar360Config,
+  type Lp,
+  LpSchema,
+  parseAr360Config,
+  TURNING_PANORAMA_DESCRIPTION,
+} from './config';
 import { panoramaLpName, switchLpBackground } from './editing';
 import { type PageEditor, renderAr360Page } from './page';
-import { lpGrounds } from './readability';
+import { lpGrounds, patternHurts, textProblem } from './readability';
 
 const make = (background: Lp['background']): Ar360Config => ({
   ...editConfig,
@@ -59,20 +66,58 @@ describe('景色をゆっくり回す LP の背景の設定（lp-turning-scenery
     expect(panoramaLpName(make({ type: 'solid', color: '#FFFFFF' }).lp)).toBeNull();
   });
 
-  it('Claude に選べる背景として伝える', () => {
+  it('Claude に選べる背景として伝える（API と Claude Code の両方の経路）', () => {
+    expect(LpSchema.shape.background.options.map(({ description }) => description)).toContain(
+      TURNING_PANORAMA_DESCRIPTION,
+    );
     const tool = TOOLS.find(({ name }) => name === SET_AR_CONFIG);
     expect(tool?.input_schema).toMatchObject({
       properties: {
         lp: {
           properties: {
             background: {
-              description: expect.stringContaining('turningPanorama（360 度 AR だけ。'),
+              description: expect.stringContaining(TURNING_PANORAMA_DESCRIPTION),
               properties: { type: { enum: expect.arrayContaining(['turningPanorama']) } },
             },
           },
         },
       },
     });
+  });
+});
+
+describe('文字の読みやすさ（R9）', () => {
+  const WHITE = { fix: { color: '#FFFFFF', name: '白' } };
+  const lp = (textColor: string, dim: number): Lp => ({ ...turning(dim).lp, textColor });
+
+  it.each([
+    ['#FFFFFF', 0.5, null],
+    ['#FFFFFF', 0, null],
+    ['#222222', 0.5, WHITE],
+    // 暗くしなければ、明るい景色の上で読める
+    ['#222222', 0, null],
+    // どんな景色の上でも読めない
+    ['#555555', 0.5, WHITE],
+    ['#FFF', 0.5, null],
+  ])('文字 %s・暗さ %s', (textColor, dim, expected) => {
+    expect(textProblem(lp(textColor, dim))).toEqual(expected);
+    expect(patternHurts(lp(textColor, dim))).toBe(false);
+  });
+
+  it('暗さの書きかけでは知らせない', () => {
+    expect(textProblem(lp('#222222', Number.NaN))).toBeNull();
+    expect(textProblem(lp('#222222', 1.5))).toBeNull();
+  });
+
+  it('読みにくい書き出しを Claude に伝える。前からの組み合わせは蒸し返さない', () => {
+    const text = 'LP の文字と背景の明るさが近く';
+    const dark = lp('#222222', 0.5);
+    expect(lpNotice(null, dark)).toContain(
+      `${text}、屋外のスマホなどで読みにくくなっています。文字の色を白（#FFFFFF）にしてください。`,
+    );
+    expect(lpNotice({ ...dark, background: { type: 'blurredPanorama' } }, dark)).toContain(text);
+    expect(lpNotice(dark, { ...dark, align: 'left' })).toBe('');
+    expect(lpNotice(null, lp('#FFFFFF', 0.5))).toBe('');
   });
 });
 
@@ -189,7 +234,20 @@ describe('startLpScenery（R2・R3）', () => {
     run(5);
     const before = angle();
     step(60_000);
-    expect(angle() - before).toBeCloseTo(0.15, 5);
+    expect(angle()).toBe(before);
+    step(501);
+    expect(angle()).toBe(before);
+    step();
+    expect(angle() - before).toBeCloseTo(0.06, 5);
+    stop();
+  });
+
+  it('描くのが遅い端末でも、同じ速さで回る', () => {
+    const stop = start(true);
+    run(5);
+    const before = angle();
+    for (let i = 0; i < 20; i++) step(500);
+    expect(angle() - before).toBeCloseTo(30, 5);
     stop();
   });
 
@@ -214,13 +272,26 @@ describe('startLpScenery（R2・R3）', () => {
     stop();
   });
 
-  it('ブラウザに打ち切られた 3D の画面が戻ると、止めた景色も描き直す', () => {
-    const stop = start(false);
-    run(1);
-    canvas.dispatchEvent(new Event('webglcontextrestored'));
-    expect(draw).toHaveBeenCalledTimes(2);
-    stop();
-  });
+  it.each([true, false])(
+    'ブラウザが 3D の描画を打ち切ると、ぼかした景色に戻し、描画が戻ると続きから見せる（回す: %s）',
+    (turns) => {
+      const stop = start(turns);
+      run(5);
+      const count = draw.mock.calls.length;
+      const before = angle();
+      canvas.dispatchEvent(new Event('webglcontextlost'));
+      expect(shown()).toBe(false);
+      run(1);
+      window.dispatchEvent(new Event('resize'));
+      expect(draw).toHaveBeenCalledTimes(count);
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      step();
+      expect(draw).toHaveBeenCalledTimes(count + 1);
+      expect(angle()).toBe(before);
+      expect(shown()).toBe(true);
+      stop();
+    },
+  );
 
   it('体験が始まったら、描くのをやめて片付ける', () => {
     const stop = start(true);
@@ -230,7 +301,9 @@ describe('startLpScenery（R2・R3）', () => {
     expect(shown()).toBe(false);
     run(1);
     window.dispatchEvent(new Event('resize'));
+    canvas.dispatchEvent(new Event('webglcontextlost'));
     canvas.dispatchEvent(new Event('webglcontextrestored'));
+    run(1);
     expect(draw).toHaveBeenCalledTimes(count);
   });
 

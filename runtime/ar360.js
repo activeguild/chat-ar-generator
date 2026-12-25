@@ -668,6 +668,11 @@ export function startAr360(THREE, config) {
       window.origin,
     );
   }
+  /** LP の後ろに敷く景色に、元の画像を使う。粗い景色があれば HTML に敷いてある */
+  function showLpPanorama() {
+    const lpPano = $('lpPano');
+    if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
+  }
   // ---------- 3D の基本 ----------
   let renderer;
   try {
@@ -676,6 +681,7 @@ export function startAr360(THREE, config) {
     // 3D（WebGL）を使えない端末では例外になる。受け取らないと、開始ボタンが押せないまま何も出ない
     console.error(err);
     showUnsupported($('go'));
+    if (!config.panoramaPreview) showLpPanorama();
     return;
   }
   if (!editor) createContextGuard().watch($('gl'));
@@ -749,11 +755,7 @@ export function startAr360(THREE, config) {
       loaded(ok ? '' : '360度画像を読み込めませんでした。');
       loadClearScene('base');
     },
-    // LP の「360 度背景をぼかす」。粗い景色は HTML に敷いてある
-    () => {
-      const lpPano = $('lpPano');
-      if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
-    },
+    showLpPanorama,
   );
 
   // ---------- 開始画面の後ろの景色（docs/specs/lp-turning-scenery.md） ----------
