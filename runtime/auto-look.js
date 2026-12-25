@@ -5,18 +5,43 @@ const SPEED = (6 * Math.PI) / 180;
 /** 見上げた・見下ろした向きが 1 秒でここまで減る（回りながら水平に戻る） */
 const LEVEL = 0.8;
 
+/** 触ったとみなす操作。macOS の Safari は、トラックパッドのピンチをホイールではなく gesture イベントで送る */
+const TOUCHES = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
+  'lostpointercapture',
+  'wheel',
+  'keydown',
+  'keyup',
+  'gesturestart',
+  'gesturechange',
+  'gestureend',
+];
+
 /**
- * 返したもの: touch()（触られた。数え直す）、
- * step(dt, view, busy)（毎コマ呼ぶ。view = { yaw, pitch } から次の向きを返す。busy の間は回らず、終わってから数え直す）
+ * target（window）への操作を見て、触られたら数え直す。
+ * 返したもの: step(dt, view, busy)（毎コマ呼ぶ。view = { yaw, pitch } から次の向きを返す。
+ * busy の間と、指・マウスのボタンを押したままの間は回らず、終わってから数え直す）
  */
-export function createAutoLook() {
+export function createAutoLook(target) {
   let idle = 0;
+  const pressed = new Set();
+  function touch(e) {
+    idle = 0;
+    if (e.type === 'pointerdown') {
+      // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）
+      if (e.isPrimary) pressed.clear();
+      pressed.add(e.pointerId);
+    } else if (e.type !== 'pointermove' || e.buttons === 0) pressed.delete(e.pointerId);
+  }
+  // 画面のボタン・カードの操作も拾えるよう、途中で止められる前に受け取る
+  for (const type of TOUCHES)
+    target.addEventListener(type, touch, { capture: true, passive: true });
   return {
-    touch() {
-      idle = 0;
-    },
     step(dt, view, busy) {
-      idle = busy ? 0 : idle + dt;
+      idle = busy || pressed.size > 0 ? 0 : idle + dt;
       if (idle <= WAIT) return view;
       const k = Math.min(1, (idle - WAIT) / EASE);
       return { yaw: view.yaw + SPEED * k * dt, pitch: view.pitch * LEVEL ** (k * dt) };

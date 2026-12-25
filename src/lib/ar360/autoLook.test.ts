@@ -74,7 +74,7 @@ describe('createAutoLook（R2・R3・R4）', () => {
   const from = { yaw: 170 * DEG, pitch: 0 };
 
   it('6 秒までは向きを変えず、過ぎると右へ回り始め、2 秒かけて 1 秒 6 度になる', () => {
-    const look = createAutoLook();
+    const look = createAutoLook(new EventTarget());
     const before = wait(look, from, 5.9);
     expect(before).toEqual(from);
     const eased = wait(look, before, 2.1);
@@ -86,7 +86,7 @@ describe('createAutoLook（R2・R3・R4）', () => {
   });
 
   it('1 コマに回る角度は、始まりから少しずつ増え、1 秒 6 度を超えない', () => {
-    const look = createAutoLook();
+    const look = createAutoLook(new EventTarget());
     let view = wait(look, from, 5.9);
     let last = 0;
     let least = 0;
@@ -106,7 +106,7 @@ describe('createAutoLook（R2・R3・R4）', () => {
 
   it('見上げて・見下ろしていたら、回りながら水平に戻る。待っている間は変えない', () => {
     for (const pitch of [40 * DEG, -70 * DEG]) {
-      const look = createAutoLook();
+      const look = createAutoLook(new EventTarget());
       const before = wait(look, { yaw: 0, pitch }, 5.9);
       expect(before.pitch).toBe(pitch);
       const after = wait(look, before, 24);
@@ -116,16 +116,60 @@ describe('createAutoLook（R2・R3・R4）', () => {
   });
 
   it('触るとその場で止まり、6 秒たつと、そのとき向いている所からまた回る', () => {
-    const look = createAutoLook();
-    const turned = wait(look, from, 12);
-    expect(turned.yaw).toBeGreaterThan(from.yaw);
-    look.touch();
-    expect(wait(look, turned, 5.9)).toEqual(turned);
-    expect(wait(look, turned, 1).yaw).toBeGreaterThan(turned.yaw);
+    for (const type of [
+      'pointerup',
+      'pointermove',
+      'wheel',
+      'keydown',
+      'keyup',
+      'gesturestart',
+      'gesturechange',
+      'gestureend',
+    ]) {
+      const target = new EventTarget();
+      const look = createAutoLook(target);
+      const turned = wait(look, from, 12);
+      expect(turned.yaw, type).toBeGreaterThan(from.yaw);
+      target.dispatchEvent(new Event(type));
+      expect(wait(look, turned, 5.9), type).toEqual(turned);
+      expect(wait(look, turned, 1).yaw, type).toBeGreaterThan(turned.yaw);
+    }
+  });
+
+  const pointer = (type: string, id: number, init: PointerEventInit = {}) =>
+    new PointerEvent(type, { pointerId: id, isPrimary: id === 1, buttons: 1, ...init });
+
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
+    '押したままの間は回らず、離して（%s）から 6 秒数え直す',
+    (release) => {
+      const target = new EventTarget();
+      const look = createAutoLook(target);
+      target.dispatchEvent(pointer('pointerdown', 1));
+      target.dispatchEvent(pointer('pointerdown', 2));
+      target.dispatchEvent(pointer('pointermove', 1));
+      expect(wait(look, from, 30)).toEqual(from);
+      target.dispatchEvent(pointer(release, 2));
+      expect(wait(look, from, 30)).toEqual(from);
+      target.dispatchEvent(pointer(release, 1));
+      expect(wait(look, from, 5.9)).toEqual(from);
+      expect(wait(look, from, 1).yaw).toBeGreaterThan(from.yaw);
+    },
+  );
+
+  it('離した知らせが届かなくても、次に触れたとき・ボタンを押さずに動かしたときに、離したとみなす', () => {
+    const target = new EventTarget();
+    const look = createAutoLook(target);
+    target.dispatchEvent(pointer('pointerdown', 2));
+    target.dispatchEvent(pointer('pointerdown', 1));
+    target.dispatchEvent(pointer('pointerup', 1));
+    expect(wait(look, from, 7).yaw).toBeGreaterThan(from.yaw);
+    target.dispatchEvent(pointer('pointerdown', 1));
+    target.dispatchEvent(pointer('pointermove', 1, { buttons: 0 }));
+    expect(wait(look, from, 7).yaw).toBeGreaterThan(from.yaw);
   });
 
   it('手に取って見ているなど（busy）の間は回らず、終わってから 6 秒数え直す', () => {
-    const look = createAutoLook();
+    const look = createAutoLook(new EventTarget());
     wait(look, from, 5);
     expect(wait(look, from, 30, true)).toEqual(from);
     expect(wait(look, from, 5.9)).toEqual(from);

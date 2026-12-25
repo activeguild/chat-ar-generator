@@ -1681,19 +1681,14 @@ export function startAr360(THREE, config) {
   // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）
   const autoLook =
     features.autoLook === true && !features.findGame && !reduceMotion && !editor
-      ? createAutoLook()
+      ? createAutoLook(window)
       : null;
-  if (autoLook) {
-    // 画面のボタン・カードの操作も拾えるよう、途中で止められる前に受け取る
-    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup']) {
-      window.addEventListener(type, autoLook.touch, { capture: true, passive: true });
-    }
-  }
   /** 操作の途中・読んでいる・撮っている間。カメラの映像の上では、物だけが流れて見えるので回さない */
   const holdsLook = () =>
     !sky.visible ||
-    pointers.size > 0 ||
+    // 押したままのキーは、別のキーを押すとくり返しが届かなくなる
     heldLook.size > 0 ||
+    heldMove.size > 0 ||
     hand.item !== null ||
     tour !== null ||
     infos.isOpen() ||
