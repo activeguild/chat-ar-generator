@@ -13,6 +13,7 @@ import { sampleTap } from '../ar/tapSamples';
 import type { Lp } from '../ar360/config';
 import { LOOK_EDIT_RULE, sampleTheme, themeBackground } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
+import { TAP_DEFAULT_COLORS } from '../imageTracking/presets';
 import type { Question, QuestionOption, QuestionPart, UploadPurpose } from '../projects/types';
 
 // @a2ui/web_core の basic カタログ（v1.0）の ID。画面側は同じカタログで描画する
@@ -429,13 +430,18 @@ function lpAccentNote(choices: string[]): string {
   return `\n（選んだ見本の ${field}: ${accent}。ユーザーはこの見本を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の文字と色は例なので、この見本に合わせて LP の文や色を変えない。${field} の値はユーザーに見せない）`;
 }
 
+// 編集画面で種類を選ぶだけで入る色。ユーザーが選んだ色と、設定からは見分けられない
+const TAP_DEFAULTS = Object.values(TAP_DEFAULT_COLORS)
+  .map((colors) => colors.join('・'))
+  .join('、');
+
 function tapNote(choices: string[]): string {
   const [picked] = choices.flatMap((value) => sampleTap(value) ?? []);
   if (picked === undefined) return '';
   const { field, tap, falls } = picked;
   const colors =
     falls && tap !== 'none'
-      ? '粒の色（features.tap.colors）は、ユーザーが決めた色（会話で話した色・見本や編集画面で選んだ色）があれば変えずに使い、かざす画像の上で見えにくければそのことを伝える。無ければ、かざす画像の上で見え、選んだ種類にも合う色にする。'
+      ? `粒の色（features.tap.colors）は、色を話していればその色にする。話していなければ、いまの演出の色を変えずに使い、かざす画像の上で見えにくければそのことを伝える。ただし、いまの演出が無いときと、いまの色が種類を選んだだけで入る既定の色（${TAP_DEFAULTS}）のままのときは、かざす画像の上で見え、選んだ種類に合う色に決め直す。`
       : '';
   return `\n（選んだ見本の ${field}: ${tap}。ユーザーはこの見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の色・粒の量・速さは例なので、物の形・色・場所は変えない。${colors}押したときの音（features.tapSound）は、会話で頼まれた・同意された変更のほかは変えない。${field} の値はユーザーに見せない）`;
 }
