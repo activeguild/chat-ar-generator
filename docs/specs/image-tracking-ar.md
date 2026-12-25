@@ -316,3 +316,4 @@ Web の事例からは、キャラクターを飛び出させる作り方とし�
 - 2026-12-25 画像トラッキングの「中心の周りを回る」で、車・魚・鳥が進む向きを向く（`part-orbit-heading.md`）
 - 2026-12-25 タップの演出にハートと星を足した（R25。中身は `tap-hearts-stars.md`）
 - 2026-12-25 かざす案内・始められない理由・説明のカードの見た目を替えた（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）
+- 2026-12-25 周囲の演出にホタルを足した（R9 の周囲の演出で選べる。中身は `ambient-firefly.md`）

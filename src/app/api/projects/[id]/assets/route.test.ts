@@ -53,6 +53,28 @@ describe('POST /api/projects/<ID>/assets', () => {
     expect(ok.status).toBe(200);
   });
 
+  it('主な色を付けると一緒に保存する。形が違えば色だけを捨てて受け付ける（image-colors.md の R4）', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { id } = await fx().service.create();
+    const send = async (colors: string) => {
+      const body = form(new File([new Uint8Array(png(300, 200))], 'a.png'));
+      body.append('colors', colors);
+      const response = await upload(id, body);
+      expect(response.status).toBe(200);
+      return (await response.json()).project.uploads.at(-1);
+    };
+    const colors = { main: [{ color: '#D7263D', share: 100 }], edge: '#D7263D' };
+    expect(await send(JSON.stringify(colors))).toMatchObject({ file: 'image-1.png', colors });
+    const bad = [
+      '{"main":[{"color":"red","share":1}]}',
+      '{"main":[{"color":"#D7263D","share":101}]}',
+      JSON.stringify({ main: Array(13).fill(colors.main[0]) }),
+      'red',
+    ];
+    for (const value of bad) expect(await send(value)).not.toHaveProperty('colors');
+    expect(log).toHaveBeenCalledTimes(bad.length);
+  });
+
   it('ファイルが無い・フォームでない・画像でないときは 400', async () => {
     const { id } = await fx().service.create();
     const bad = { error: 'JPEG か PNG の 10 MB 以下の画像を選んでください' };

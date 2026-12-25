@@ -43,6 +43,7 @@
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |
 | [print-pop.md](./print-pop.md) | 印刷用の QR コードから、折って立てる卓上 POP（A4 の PNG）を作る | 確定 |
 | [sns-post-image.md](./sns-post-image.md) | QR コードと AR の絵の入った、SNS に投稿できる告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
+| [wide-screen-image.md](./wide-screen-image.md) | 店頭のテレビや会場のスクリーンに出せる、横長 16:9 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [sns-story-image.md](./sns-story-image.md) | ストーリーズや縦型の画面に出せる、縦長 9:16 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
 | [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |
@@ -171,3 +172,5 @@
 | [editor-sound-samples.md](./editor-sound-samples.md) | 3D の編集画面で、環境音をその場で聞いて選ぶ（360 度） | 確定 |
 | [ar-come-back.md](./ar-come-back.md) | 別のアプリ・電話から戻ったとき、動画・声・音・カメラが続きから動く（360 度・画像トラッキング） | 確定 |
 | [layout-choice-samples.md](./layout-choice-samples.md) | チャットで物の並べ方を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
+| [image-colors.md](./image-colors.md) | チャットで送ったロゴ・画像の色を読み取り、合う配色を提案する | 確定 |
+| [ambient-firefly.md](./ambient-firefly.md) | 周囲の演出に、光っては消えるホタルを足す（360 度・画像トラッキング） | 確定 |

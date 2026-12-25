@@ -955,8 +955,12 @@ void main() {
   const AMBIENT_SCALE = 0.08;
   const ambient = ambientParts.createAmbient(THREE, config.features.ambient, { reduceMotion });
   const ambientHolder = new THREE.Group();
-  ambientHolder.scale.setScalar(AMBIENT_SCALE);
-  ambientHolder.position.set(0, -0.2, 0);
+  const { lift, stretch } = ambientParts.placeAroundImage?.(config.features.ambient?.type) ?? {
+    lift: -0.2,
+    stretch: 1,
+  };
+  ambientHolder.scale.set(AMBIENT_SCALE, AMBIENT_SCALE * stretch, AMBIENT_SCALE);
+  ambientHolder.position.set(0, lift, 0);
   anchor.add(ambientHolder);
   const pointMaterials = [];
   if (ambient) {
@@ -1089,10 +1093,11 @@ void main() {
     if (sparkle) keepAlpha(material);
     const points = new THREE.Points(geo, material);
     points.frustumCulled = false;
-    if (picture) {
-      ambientParts.sortBeforeRender?.(THREE, points, TAP_MAX);
-      // 奥行きを書かないので、部品（0 以下）の後に描く。先だと、手前を降る粒が後から描く部品に塗りつぶされる
-      points.renderOrder = 1;
+    if (picture) ambientParts.sortBeforeRender?.(THREE, points, TAP_MAX);
+    if (!material.depthWrite) {
+      // 奥行きを書かないので、部品（0 以下）と周囲の演出のホタル（1）の後に描く。先だと、手前を降る粒が
+      // 後から描く部品に塗りつぶされ、奥のホタルの光が粒の上に重なる
+      points.renderOrder = 2;
     }
     anchor.add(points);
     pointMaterials.push({ material, base: size, scale: 1 });

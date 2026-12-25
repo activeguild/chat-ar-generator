@@ -104,6 +104,14 @@ describe('fitText', () => {
     expect({ size, lines }).toEqual({ size: 12, lines: ['AAAAAAAA', 'BBBBBBBB'] });
   });
 
+  it('もっと小さな下限（last）は、文字ごとに折っても入らないときにだけ使う', () => {
+    expect(fitText('A'.repeat(13), { ...box, last: 5 }, square).size).toBe(15);
+    expect(fitText('A'.repeat(60), { ...box, last: 5 }, square)).toEqual({
+      size: 5,
+      lines: ['A'.repeat(20), 'A'.repeat(20), 'A'.repeat(20)],
+    });
+  });
+
   it('どうしても入らないときは、いちばん小さな大きさで全部の文字を残す', () => {
     const { size, lines } = fitText('A'.repeat(60), box, square);
     expect(size).toBe(10);
