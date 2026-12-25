@@ -40,6 +40,7 @@ const RUNTIME = [
   'lp-start-button.js',
   'open-on-phone.js',
   'tap-burst.js',
+  'tap-sound.js',
   'photo-timer.js',
   'photo-frame.js',
   'photo-paper.js',
@@ -88,6 +89,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'lp-start-button.js'), 'lp-start-button');
   await writeFile(join(sources.runtimeDir, 'open-on-phone.js'), 'open-on-phone');
   await writeFile(join(sources.runtimeDir, 'tap-burst.js'), 'tap-burst');
+  await writeFile(join(sources.runtimeDir, 'tap-sound.js'), 'tap-sound');
   await writeFile(join(sources.runtimeDir, 'photo-timer.js'), 'photo-timer');
   await writeFile(join(sources.runtimeDir, 'photo-frame.js'), 'photo-frame');
   await writeFile(join(sources.runtimeDir, 'photo-paper.js'), 'photo-paper');
@@ -199,6 +201,7 @@ describe('publishAr360', () => {
       'share-url.js',
       'spark-points.js',
       'tap-burst.js',
+      'tap-sound.js',
       'three.core.js',
       'three.module.js',
       'wake-lock.js',

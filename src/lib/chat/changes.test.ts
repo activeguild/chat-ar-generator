@@ -34,6 +34,7 @@ describe('changeSummary（360 度）', () => {
     [['見つけるゲーム'], features({ findGame: true, clearScene: 'beach-day' })],
     [['手に取って見る'], features({ pickUp: true })],
     [['環境音'], features({ ambientSound: 'rain' })],
+    [['押したときの音'], features({ tapSound: 'drum' })],
     [['立体音響'], features({ spatialAudio: true })],
     [['花火'], features({ fireworks: true })],
     [['歩いて近づく'], features({ walking: true })],

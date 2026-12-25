@@ -60,6 +60,8 @@ http://localhost:3000 を開き、「質問に答えながら作る」を押す�
 
 設定を書き出した後、Claude の質問が無いときは、入力欄の上に「次に頼めること」（ロゴを入れる・記念写真を撮れるようにするなど、まだ使っていないもの）が出る。押すと頼む文が入力欄に入り、直してから送れる（`docs/specs/next-requests.md`）。
 
+返答が 10 秒を過ぎると、「考えています…」の下に時間の目安が出る。長いときは 2 分ほどかかるが、ほかのタブを見ていても、終わるとタブの題名で分かる（`docs/specs/chat-wait-note.md`・`chat-tab-title.md`）。
+
 Claude が書き出し直すと、返答の下に「変わった所: 背景、物の色（3 個）」のように、前の内容から変わった所が出る。設定を比べた結果なので、頼んだ所だけが変わったかを確かめられる（`docs/specs/chat-change-summary.md`）。
 
 設定を書き出した後は、プレビューの LP と体験画面の右上の鉛筆（「LP を編集」「3D を編集」）で、Claude に頼まずに手で直せる（幅 768px 以上の画面だけ）。編集画面は左に一覧・中央にキャンバスか 3D ビュー・右に選んだものの設定の 3 列（位置・向き・動きなど、たまに直すものは開閉する欄にしまってある。`docs/specs/editor-look.md`）。LP のキャンバスは、上の「スマホ」「PC」でそれぞれの画面での見え方に切り替えられる（`docs/specs/editor-lp-widths.md`）。LP は Studio のように、キャンバスで部品を押して選び、文字をその場で書き換え、つまみや左の一覧のドラッグで並べ替える（追加・削除・全体の見た目・画像も直せる）。3D は 8th Wall のエディタのように、床のグリッドを外から見る 3D ビューでオブジェクトを選び、矢印（ギズモ）や床の上のドラッグで動かし、ハンドルで向きと大きさを変える（「体験の視点」に切り替えて見た目を確かめられる。並べ方・背景・機能・体験中の UI も直せる）。どの編集画面でも、選んだ物・部品を一覧の選んだ行の中の複製のボタンか Ctrl+D / ⌘D で同じ設定のまま複製でき、Delete / Backspace で消せる（`docs/specs/editor-selection-keys.md`）。360 度の 3D では、一覧のドラッグか、選んだ行の中の ↑・↓ でオブジェクトの順番（見つける順番・並べ方の順番）を変えられる（`docs/specs/editor-object-order.md`）。360 度の 3D では、選んだ物の大きさ・揺れ方・光り方などを、「ほかの物にもそろえる」のボタンでほかの物すべてに 1 回で当てられる（`docs/specs/editor-align-objects.md`）。360 度の 3D では「配色」から、さくら・海・夕焼けなど 10 種類の色の組み合わせを選んで、置いた物の色をまとめて変えられる（画像トラッキングの 3D でも、3D の形とタップの演出の色が変わる。`docs/specs/editor-palette.md`）。画像トラッキングの 3D では、部品の「置き場所」で、かざす画像の 9 か所（左上・中央・右下など）から選んで 1 回で置ける（`docs/specs/part-place-picker.md`）。3D の形は、「見本から選ぶ」を開くと、28 種類の絵を見比べて選べる（`docs/specs/editor-shape-picker.md`）。360 度の「並べ方」も、5 つの見本の絵から選べる（`docs/specs/editor-layout-picker.md`）。物・部品の揺れ方は、その場で動く見本を見比べて選べる（`docs/specs/editor-motion-picker.md`）。「背景」では、用意した景色を見本から選び直せる（`docs/specs/scene-background.md`）。LP では「見た目のセット」から、シンプル・和・夜空など 10 種類を選んで、背景・文字・ボタンの色と書体をまとめて変えられる（`docs/specs/editor-lp-theme.md`）。LP にロゴを入れると、「ロゴの色に合わせる」に、ロゴの色から作った読みやすい配色が出て、1 回押すだけで自社の色に合わせられる（`docs/specs/editor-logo-colors.md`）。文字が背景やボタンに埋もれて読みにくい色になると知らせ、読みやすい色へ 1 回で直せる（`docs/specs/editor-lp-readable.md`）。会話で書き出した LP の色が読みにくいときは、サーバーが Claude に知らせて直させ、ユーザーが指定した色なら変えずに読みにくいことを伝えさせる（`docs/specs/chat-lp-readable.md`）。直した内容は「元に戻す」「やり直す」（Ctrl+Z / Ctrl+Shift+Z）で 1 回分ずつ戻せる。「確定」で保存・書き出しし、同時に Claude に手で直したことを伝える（Claude を 1 回呼ぶので料金がかかる）。
@@ -119,6 +121,7 @@ pnpm dev:https
 - 見回せることの案内（設定は無く、いつも働く）: 向きのセンサーが使えるスマホでは、体験を始めた直後に「スマホをぐるっと動かして、まわりを見てみましょう」と動く絵で伝え、見回し始めると消える（`docs/specs/ar360-look-hint.md`）
 - 見回しの操作（設定は無く、いつも働く）: 360 度背景では、ピンチ・マウスのホイール・`+` / `-` キーで 2 倍まで拡大できる。ドラッグで見回すとき（PC・センサーが使えないとき）は矢印キーでも見回せ、払うように離すと少し回り続けてから止まる
 - 押したときの演出: オブジェクトを押すと（見つけるゲームで見つけたときも）、その物から紙吹雪・きらめき・ハート・星が弾ける。種類を 1 つ選ぶか、出さない。色は置いたオブジェクトの色から自動で決まる
+- 押したときの音: 物を押すと、ポン・ベル・キラキラ・水のしずく・太鼓・琴・ゲームのコインから選んだ音が、その物の方向から鳴る。高さは置いた順に変わる。3D の編集画面で聞いて選べる（`docs/specs/ar360-tap-sound.md`）
 - 環境音: 体験の間、景色に合う音（波・雨・風・小鳥・虫の声・水の中・川のせせらぎ・たき火・セミの声・風鈴から 1 つ）を小さく流し続ける。音声ファイルは使わず、その場で作る。音のボタンで消せる（`docs/specs/ar360-ambient-sound.md`・`ambient-sound-kinds.md`）。3D の編集画面では、その場で聞き比べて選べる（`docs/specs/editor-sound-samples.md`）
 - 押すと出る説明（選べる）: 置いた物に付けると「＋」の印が付き、押すと画面の下に見出しと文が出る。開いたまま見回せる。2 つ以上あれば「前へ」「次へ」で順に読み進められ、次の物のほうへ景色が回る（`docs/specs/info-tour.md`）。展示・観光・ショールーム・会社の歩みのように、見て回りながら読む体験に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-tap-info.md`）
 - 手に取って見る: ON にすると、押した物が目の前に来て、指でなぞって好きな向きから見られる。もう一度押すと元の場所へ戻る。商品紹介や作品の展示に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-pick-up.md`）
@@ -165,7 +168,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・come-back.js・context-lost.js・found-list.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-scroll-in.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・come-back.js・context-lost.js・found-list.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-scroll-in.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・tap-sound.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、デザインルール、AR ページのデザインルール、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（トークンの使い分け・部品の選び方・状態のそろえ方）

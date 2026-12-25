@@ -109,6 +109,7 @@ describe('ランタイム（runtime/*.js）', () => {
     'spark-points.js',
     'start-trouble.js',
     'tap-burst.js',
+    'tap-sound.js',
     'wake-lock.js',
   ])('%s は iOS 16.0 の Safari 向けに変換しても変わらない', async (name) => {
     const code = await readFile(join(runtimeDir, name), 'utf8');
@@ -152,6 +153,7 @@ describe('ランタイム（runtime/*.js）', () => {
       'spark-points.js',
       'start-trouble.js',
       'tap-burst.js',
+      'tap-sound.js',
       'wake-lock.js',
     ]);
   });

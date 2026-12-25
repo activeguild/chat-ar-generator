@@ -38,6 +38,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'lp-start-button.js'), '// lp start button');
   await writeFile(join(root, 'runtime', 'spark-points.js'), '// spark points');
   await writeFile(join(root, 'runtime', 'tap-burst.js'), '// tap burst');
+  await writeFile(join(root, 'runtime', 'tap-sound.js'), '// tap sound');
   await writeFile(join(root, 'runtime', 'photo-timer.js'), '// photo timer');
   await writeFile(join(root, 'runtime', 'photo-frame.js'), '// photo frame');
   await writeFile(join(root, 'runtime', 'photo-paper.js'), '// photo paper');
@@ -84,6 +85,7 @@ describe('GET /editor/<ファイル>', () => {
       ['lp-start-button.js', '// lp start button'],
       ['spark-points.js', '// spark points'],
       ['tap-burst.js', '// tap burst'],
+      ['tap-sound.js', '// tap sound'],
       ['photo-timer.js', '// photo timer'],
       ['photo-frame.js', '// photo frame'],
       ['photo-paper.js', '// photo paper'],

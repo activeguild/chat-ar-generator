@@ -73,6 +73,12 @@
   color: $color-gray-700;
 }
 
+// 長い文は、行の残りの幅で折り返す
+.waiting {
+  flex: 1;
+  min-width: 0;
+}
+
 .bubble {
   max-width: 85%;
   margin: 0;

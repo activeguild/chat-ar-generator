@@ -22,6 +22,7 @@ const FILES: Record<string, string[]> = {
   'aim-guide.js': ['runtime', 'aim-guide.js'],
   'wake-lock.js': ['runtime', 'wake-lock.js'],
   'tap-burst.js': ['runtime', 'tap-burst.js'],
+  'tap-sound.js': ['runtime', 'tap-sound.js'],
   'photo-frame.js': ['runtime', 'photo-frame.js'],
   'photo-paper.js': ['runtime', 'photo-paper.js'],
   'photo-qr-load.js': ['runtime', 'photo-qr-load.js'],

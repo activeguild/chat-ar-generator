@@ -53,6 +53,7 @@ import { SplitLayout } from '../SplitLayout/SplitLayout';
 import { UploadCard } from '../UploadCard/UploadCard';
 import { UsageSummary } from '../UsageSummary/UsageSummary';
 import { VersionHistory } from '../VersionHistory/VersionHistory';
+import { WaitNote } from '../WaitNote/WaitNote';
 import styles from './ChatScreen.module.scss';
 import { useFileDrop } from './useFileDrop';
 import { useImagePaste } from './useImagePaste';
@@ -769,7 +770,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
               {thinking && (
                 <div className={`${styles.speaker} ${styles.thinking}`} role="status">
                   <Mascot expression="thinking" />
-                  <span>考えています…</span>
+                  <div className={styles.waiting}>
+                    考えています…
+                    <WaitNote />
+                  </div>
                 </div>
               )}
               {error !== null && place === 'chat' && (
