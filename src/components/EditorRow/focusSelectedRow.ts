@@ -2,6 +2,6 @@
 export function focusSelectedRow(list: HTMLElement, action: string) {
   const next =
     list.querySelector<HTMLElement>(`[data-action="${action}"]:enabled`) ??
-    list.querySelector<HTMLElement>('[aria-pressed="true"]');
+    list.querySelector<HTMLElement>('[data-row][aria-pressed="true"]');
   next?.focus();
 }

@@ -29,6 +29,12 @@
   margin-top: rem($spacing-sm);
 }
 
+// 足すボタンを列の幅いっぱいにする
+.action {
+  display: flex;
+  flex-direction: column;
+}
+
 .error {
   margin: 0;
   color: $color-error;

@@ -40,7 +40,13 @@ export function EditorRow({ name, icon: Icon, selected, onSelect, actions = [], 
           <GripVertical size={16} aria-hidden="true" />
         </span>
       )}
-      <button type="button" className={styles.item} aria-pressed={selected} onClick={onSelect}>
+      <button
+        type="button"
+        className={styles.item}
+        data-row
+        aria-pressed={selected}
+        onClick={onSelect}
+      >
         {Icon !== undefined && <Icon className={styles.mark} size={18} aria-hidden="true" />}
         <span className={styles.name}>{name}</span>
       </button>

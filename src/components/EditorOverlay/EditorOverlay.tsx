@@ -202,7 +202,8 @@ export function EditorOverlay({
     if (!editable) return;
     pageBefore.current = middlePage(columns.current);
     const focused = list.current?.querySelector<HTMLElement>(
-      '[data-action]:focus, [aria-pressed="true"]:focus',
+      // 同じ列の「足す部品」の見本も aria-pressed を持つので、行に限る
+      '[data-action]:focus, [data-row][aria-pressed="true"]:focus',
     );
     flushSync(() =>
       dispatch(
@@ -282,7 +283,9 @@ export function EditorOverlay({
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
       if (target === overlay.current || target instanceof HTMLIFrameElement) return;
       const at = target as Node;
-      const column = columns.current?.contains(at) && !settings.current?.contains(at);
+      // 足す部品を選んでいるときの Backspace で、一覧で選んでいる部品を消さない
+      const picking = (target as Partial<Element>).closest?.('[data-picker]');
+      const column = columns.current?.contains(at) && !settings.current?.contains(at) && !picking;
       if (!column) touched.current = null;
       else touched.current = list.current?.contains(at) ? 'list' : 'middle';
     };

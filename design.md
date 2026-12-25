@@ -173,7 +173,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | 形だけで伝わる操作 | `IconButton`（分け方は 6.3） |
 | 2〜4 個から、いつも 1 つを選ぶ（見え方・操作の切り替え） | `SwitchGroup` |
 | 値を選ぶ・打つ（編集画面の設定） | `EditFields` の各欄 |
-| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`PalettePicker`・`LpThemePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
+| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker`・`PalettePicker`・`LpThemePicker`、LP に足す部品は `LpLayers` の中の `SamplePicker`、画像の上の置き場所は `PlacePicker`、環境音・押したときの音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
 | たまに直す設定をしまう | 編集画面では `FoldGroup`、「公開する」の欄では `PublishFold` |
 | たまに使う機能をまるごとしまう | `SidePanel` |
 
@@ -186,7 +186,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `PublishFold` | 「公開する」の欄の、作る物・確かめる物ごとの開閉する欄。枠線 `$color-gray-200`・角丸 `$radius-card`、見出しは太字で、左に `$color-primary` の印。確かめてほしいことがあるときだけ、見出しの横に `$color-error-text` の丸い枠の短い文（`badge`）を出す。中には、説明の文・入力・塗りの「〜を作る」・できた物・`compact` の保存の順に置く |
 | `SwitchGroup` | どれか 1 つを選ぶ切り替え（プレビュー・操作・視点・画面の大きさ）。`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary` |
 | `FoldGroup` | 編集画面の右の設定の、開閉する欄。上に `$color-gray-200` の線、太字の名前と右端に下向きの印（開くと上向き）。中に誤りがある間は開いたまま |
-| `KeepHeight` | 見た目を持たない入れ物。編集画面の右の列の末尾の、誤りの欄を包む。同じ項目を直している間は、欄が消えても高さを残し（幅が変わったら測り直す）、上の選択肢の位置が動かないようにする（`docs/specs/editor-sound-samples.md` の R1） |
+| `KeepHeight` | 見た目を持たない入れ物。編集画面の列の末尾の、誤りの欄や、部品を足すボタンとアップロードの欄を包む。同じ項目を直している間は、欄が消えても高さを残し（幅が変わったら測り直す）、上の選択肢の位置が動かないようにする（`docs/specs/editor-sound-samples.md` の R1） |
 | `SidePanel` | たまに使うものをしまう、画面の右に重ねる白い欄（幅 `$size-side-panel`・`$radius-composer`・`$shadow-panel`。モバイルは画面いっぱい）。上の行に見出し（`$font-size-lg`）と「閉じる」。後ろは暗くせず、使える（`docs/specs/create-screen-look.md`） |
 | `EditFields` | 編集画面の入力欄。枠の無い `$color-field` の地（高さ `$size-row-action`・角丸 `$radius-control`）で、誤りのあるときだけ `$color-error` の枠と理由。選択欄の右に下向きの印。色を消すなどのボタンは入力欄の右（細い列では次の段の右端） |
 
@@ -269,7 +269,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | --- | --- |
 | `EditorOverlay` | LP・3D の編集画面。上の段の左に「閉じる」（白い面・`$size-touch` 角）と題名（`$font-size-lg`）、右に「元に戻す」「やり直す」（1 つの白い面）と、塗りの丸い「確定」（`docs/specs/editor-look.md`・`docs/specs/editor-undo.md`）。直す所がある間は、その左に「直す所を開く（N）」（`outline`）を出す。右の設定のいちばん下の「確定する前に直してください」では、直す所の名前を下線のボタン（`$color-error`・太字）、理由を続く文にする（`docs/specs/editor-open-errors.md`） |
 | `EditorRow` | 編集画面の左の一覧の 1 行。選んだ行は地が `$color-tint`・文字が太字の `$color-tint-text` で、行の中の右に前へ・後ろへ・複製・削除のアイコンを出す（入らない幅では 2 段目）。キーでもできる操作の `title` にはキーを添える（`docs/specs/editor-selection-keys.md`）。シーンの項目は名前の左に印（18px） |
-| `LpLayers` | LP の編集画面の左の一覧。部品を EditorRow で並べ、下に部品を足すボタンを置く |
+| `LpLayers` | LP の編集画面の左の一覧。部品を EditorRow で並べ、下に「足す部品」（`SamplePicker`。断りの文は、見本の文・写真・色が例であること）と、部品を足すボタンを置く。ボタンの代わりに出るアップロードの欄は、消えても高さを残す（`KeepHeight`）（`docs/specs/editor-part-picker.md`） |
 | `PlacePicker` | 3D の編集画面（画像トラッキング）の「置き場所」のいちばん上の「かざす画像のどこに置くか」。`$size-touch` 角のます目（右の列が狭いときは幅だけ縮める）を縦横 3 つずつ（間隔 `$spacing-xs`）、枠線 `$color-gray-200`・角丸 `$radius-control` の枠の中に並べる。ます目は `$color-field` の地に `$spacing-sm` の点（`$color-gray-600`）。いまの場所は地が `$color-tint`、点が `$spacing-lg` の `$color-primary`（`docs/specs/part-place-picker.md`） |
 | `LpCanvas` | LP の編集画面の中央。上に「スマホ」「PC」の切り替え（SwitchGroup）と、縮めているときの文（`$font-size-sm`・`$color-gray-600`）、下に選んだ画面の大きさの LP（枠線 `$color-gray-200`・角丸 `$radius-card`）を中央に出す（`docs/specs/editor-lp-widths.md`） |
 | `LpInspector` | LP の編集画面の右の設定。文字が読みにくい色のときの知らせは、色の欄のすぐ下に、`$color-gray-100` の地・左に 3px の `$color-error` の線で出し、直すボタン（soft）を添える（`docs/specs/editor-lp-readable.md`） |
@@ -280,7 +280,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音・押したときの音は、選択欄の下の閉じた「〜を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出し、「なし」の間も場所を空けておく（`docs/specs/editor-sound-samples.md`・`docs/specs/ar360-tap-sound.md`） |
 | `ScenePicker` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |
 | `FrontPicker` | 3D の編集画面（360 度）の「背景」の `FoldGroup`「正面の向きを変える」の中。360 度画像の見本（横:縦 2:1・角丸 `$radius-card`）を、正面が中央に来るように横へずらして出し、中央に `$color-primary` の縦線（2px。白で縁取る）と「正面」の印を重ねる。下に名前といまの向き（`$font-size-sm`）、つまみ（ブラウザの範囲の入力、高さ `$size-touch`、`$color-primary`）。動かす間は見本だけが動き、離すと設定が変わる（`docs/specs/background-front.md`） |
-| `SamplePicker` | 3D の編集画面の、名前の選択欄からも見本の絵からも選べる欄（`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker` の中身）。選択欄の下に、いま選んでいるものの絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`。絵の無いものは、同じ大きさの `$color-white` の地に `$color-primary` のアイコン）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、断りの文（`$font-size-sm`・`$color-gray-700`。いつも出す）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる |
+| `SamplePicker` | 編集画面の、名前の選択欄からも見本の絵からも選べる欄（`ShapePicker`・`LayoutPicker`・`MotionPicker`・`EntrancePicker` の中身と、`LpLayers` の「足す部品」）。選択欄の下に、いま選んでいるものの絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`。絵の無いものは、同じ大きさの `$color-white` の地に `$color-primary` のアイコン）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、断りの文（`$font-size-sm`・`$color-gray-700`。いつも出す）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる。押しても開いたままにする（閉じると列が動き、ダブルクリックの 2 回目が別のボタンに当たる） |
 | `ShapePicker` | 3D の編集画面（360 度・画像トラッキング）の「形」。`SamplePicker` で、断りの文は見本の色のこと（`docs/specs/editor-shape-picker.md`） |
 | `LayoutPicker` | 3D の編集画面（360 度）の「並べ方」。`SamplePicker` で、断りの文は絵の見方と、決めた場所が変わること。「個別に指定」は選択欄からだけ選べる。並べ方ごとに出入りする欄は、見本の下に置く（`docs/specs/editor-layout-picker.md`） |
 | `MotionPicker` | 3D の編集画面の、360 度の「揺れ方」と画像トラッキングの「出た後の動き」。`SamplePicker` で、絵の代わりに、その揺れ方で動くプレゼント箱の印（`SampleChoices` の揺れ方の見本と同じ）を、ボタンの中（地は `$color-white`）と格子に出す。断りの文は、印の形と動きの幅が例であること。揺れ方で出入りする案内の文は `KeepHeight` で包んで見本の下に置く（`docs/specs/editor-motion-picker.md`） |
