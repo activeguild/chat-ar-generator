@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Copy, PanelsTopLeft, Plus, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type MouseEvent, useRef, useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
 import {
@@ -111,8 +111,18 @@ export function LpLayers({
   onUpload,
 }: Props) {
   const [newType, setNewType] = useState<NewBlockType>('text');
-  /** 見本を押した後、まだ「部品を足す」を押していないか */
-  const justPicked = useRef(false);
+  /** 足す部品の見本を押した直後だけ持つ、「見本から選ぶ」のボタン */
+  const picked = useRef<HTMLButtonElement>(null);
+  // 見本を押すと格子が閉じて列が動くので、ダブルクリックの 2 回目は「部品を足す」や一覧の別のボタンに当たる
+  const ignoreSecondClick = (event: MouseEvent) => {
+    if (picked.current === null) return;
+    if (event.detail > 1) {
+      event.preventDefault();
+      event.stopPropagation();
+      // 2 回目で移ったフォーカスのままだと、続けて押した Delete が一覧の部品を消す
+      picked.current.focus();
+    } else picked.current = null;
+  };
   const blocks = config.lp.blocks;
 
   const add = (made: LpBlock) => {
@@ -139,7 +149,7 @@ export function LpLayers({
   };
 
   return (
-    <nav className={styles.layers} aria-label="部品の一覧">
+    <nav className={styles.layers} aria-label="部品の一覧" onClickCapture={ignoreSecondClick}>
       <ul className={styles.blocks}>
         <EditorRow
           name="ページ全体"
@@ -202,13 +212,12 @@ export function LpLayers({
       <div className={styles.add}>
         <SamplePicker
           label="足す部品"
-          closesOnPick
           value={newType}
           options={PARTS}
           note="見本の文・写真・色は例です。足した後に直せます"
-          onChange={(type) => {
-            justPicked.current = true;
-            setNewType(type);
+          onChange={(type) => setNewType(type)}
+          onPick={(toggle) => {
+            picked.current = toggle;
           }}
         />
         {addable === null && blocks.length < MAX_BLOCKS ? (
@@ -233,12 +242,7 @@ export function LpLayers({
             variant="soft"
             // 12 個のときは、画像の部品でも足せない（アップロードの欄も出さない）
             disabled={addable === null || blocks.length >= MAX_BLOCKS}
-            onClick={({ detail }) => {
-              // 見本のダブルクリックの 2 回目は、格子が閉じて上がってきたこのボタンに当たる
-              if (justPicked.current && detail > 1) return;
-              justPicked.current = false;
-              add(addable as LpBlock);
-            }}
+            onClick={() => add(addable as LpBlock)}
           >
             <Plus size={16} aria-hidden="true" />
             部品を足す

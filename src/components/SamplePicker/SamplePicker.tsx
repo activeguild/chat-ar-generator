@@ -22,8 +22,11 @@ type Props<T extends string> = {
   options: readonly Option<T>[];
   /** 格子の上に、いつも出しておく断り。選んだ値で出し入れすると、見本の位置が動いて隣に当たる */
   note: string;
-  /** 見本を押したら閉じる。選んだ後に、すぐ下のボタンで決める欄に使う（開いたままだと、ボタンが格子の下で遠くなる） */
-  closesOnPick?: boolean;
+  /**
+   * 渡すと、見本を押したら（同じ値でも）格子を閉じ、「見本から選ぶ」にフォーカスを移してから、そのボタンを渡して呼ぶ。
+   * 選んだ後に、すぐ下のボタンで決める欄に使う（開いたままだと、ボタンが格子の下で遠くなる）
+   */
+  onPick?: (toggle: HTMLButtonElement) => void;
   /** separate なら、続けて選んでも「元に戻す」の別の 1 回分にする */
   onChange: (value: T, separate?: boolean) => void;
 };
@@ -34,7 +37,7 @@ export function SamplePicker<T extends string>({
   value,
   options,
   note,
-  closesOnPick = false,
+  onPick,
   onChange,
 }: Props<T>) {
   const samples = `${label}の見本`;
@@ -99,10 +102,12 @@ export function SamplePicker<T extends string>({
             value={[value]}
             setValue={([next]) => {
               if (next !== value) onChange(next as T, true);
-              if (!closesOnPick) return;
+              if (onPick === undefined) return;
               setOpen(false);
               // 押した見本が消えても、フォーカスを画面の先頭に戻さない
-              toggle.current?.focus();
+              const button = toggle.current as HTMLButtonElement;
+              button.focus();
+              onPick(button);
             }}
           />
         </>

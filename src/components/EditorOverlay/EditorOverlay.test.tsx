@@ -1822,6 +1822,13 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
       press(toggle, { key: 'Backspace' });
       press(toggle, { key: 'd', ctrlKey: true });
       expect(shown().lp.blocks).toHaveLength(length);
+      // ダブルクリックの 2 回目が「部品を足す」に当たった後も同じ
+      const add = screen.getByRole('button', { name: '部品を足す' });
+      fireEvent.pointerDown(add);
+      act(() => add.focus());
+      fireEvent.click(add, { detail: 2 });
+      press(document.activeElement as HTMLElement, DELETE);
+      expect(shown().lp.blocks).toHaveLength(length);
     });
 
     it('LP: キャンバスで選んだ文字の部品は、カーソルの有無にかかわらず消さず、複製はできる（R2・R3）', () => {

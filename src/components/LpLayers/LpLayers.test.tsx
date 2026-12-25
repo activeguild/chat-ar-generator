@@ -621,18 +621,45 @@ describe('足す部品を見本から選ぶ（editor-part-picker.md）', () => {
     expect(screen.getByLabelText('足す画像をアップロード')).toBeInTheDocument();
   });
 
-  it('見本をダブルクリックして 2 回目が「部品を足す」に当たっても足さず、次に押すと足す（R3）', async () => {
-    render(<Harness />);
+  it.each(['流れ', '文'])(
+    '「%s」の見本をダブルクリックし、2 回目が別のボタンに当たっても何も起こさない。次からは押せる（R3）',
+    async (part) => {
+      render(<Harness startSelected={0} />);
+      await open();
+      await userEvent.click(samples().getByRole('button', { name: part }));
+      const toggle = screen.getByRole('button', { name: '見本から選ぶ' });
+      const add = screen.getByRole('button', { name: '部品を足す' });
+      for (const hit of [
+        add,
+        toggle,
+        screen.getByRole('button', { name: '1 番目を削除' }),
+        screen.getByRole('button', { name: '文: 本文' }),
+      ]) {
+        hit.focus();
+        fireEvent.click(hit, { detail: 2 });
+        expect(toggle).toHaveFocus();
+      }
+      expect(latest).toBe(editConfig);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('button', { name: '見出し: 夜の森' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      fireEvent.click(add, { detail: 1 });
+      expect(names()).toHaveLength(editConfig.lp.blocks.length + 1);
+      // 「部品を足す」そのもののダブルクリックは、いままでどおり 2 つ足す
+      fireEvent.click(add, { detail: 2 });
+      expect(names()).toHaveLength(editConfig.lp.blocks.length + 2);
+    },
+  );
+
+  it('使える画像が無いとき、「画像」の見本のダブルクリックの 2 回目で、ファイル選びを開かない（R3）', async () => {
+    render(<Harness uploads={[editUploads[0] as UploadedImage]} />);
     await open();
-    await userEvent.click(samples().getByRole('button', { name: '流れ' }));
-    const add = screen.getByRole('button', { name: '部品を足す' });
-    fireEvent.click(add, { detail: 2 });
-    expect(latest).toBe(editConfig);
-    fireEvent.click(add, { detail: 1 });
-    expect(names()).toHaveLength(editConfig.lp.blocks.length + 1);
-    // 続けて足すダブルクリックは、いままでどおり 2 つ足す
-    fireEvent.click(add, { detail: 2 });
-    expect(names()).toHaveLength(editConfig.lp.blocks.length + 2);
+    await userEvent.click(samples().getByRole('button', { name: '画像' }));
+    expect(fireEvent.click(screen.getByLabelText('足す画像をアップロード'), { detail: 2 })).toBe(
+      false,
+    );
   });
 
   it.each(['{Enter}', ' '])(
