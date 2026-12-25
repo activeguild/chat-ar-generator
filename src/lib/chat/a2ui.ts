@@ -1,6 +1,7 @@
 import { ambientSampleImage, sampleAmbient } from '../ar/ambientSamples';
 import { sampleEntrance } from '../ar/entranceSamples';
 import { layoutSampleImage, sampleLayout } from '../ar/layoutSamples';
+import { sampleLpAccent } from '../ar/lpAccentSamples';
 import { lpPartSampleImage, sampleLpPart } from '../ar/lpPartSamples';
 import { sampleMotion } from '../ar/motionSamples';
 import { patternSampleImage, samplePattern } from '../ar/patternSamples';
@@ -53,7 +54,7 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・見た目のセット・揺れ方・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・見た目のセット・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・entrance-choice-samples.md・lp-accent-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
@@ -61,6 +62,7 @@ const offersSamples = (options: QuestionOption[]) =>
       sampleTheme(o.value) !== undefined ||
       sampleMotion(o.value) !== undefined ||
       sampleEntrance(o.value) !== undefined ||
+      sampleLpAccent(o.value) !== undefined ||
       sampleSound(o.value) !== undefined ||
       sampleTapSound(o.value) !== undefined ||
       o.colors !== undefined,
@@ -113,7 +115,7 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方の選択肢に動かすための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動きの選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -131,6 +133,7 @@ function sampleChoices({ options, multiple }: Question): Component {
         ...(motion && { motion }),
         // 同じ spin でも見え方が違うので、前置きの付いた値で動きを決める
         ...(sampleEntrance(o.value) && { entrance: o.value }),
+        ...(sampleLpAccent(o.value) && { accent: o.value }),
         ...(sound && { sound }),
         ...(tapSound && { tapSound }),
       };
@@ -313,7 +316,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・揺れ方・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -328,6 +331,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     lpPartNote(choices) +
     motionNote(choices) +
     entranceNote(choices) +
+    lpAccentNote(choices) +
     soundNote(choices) +
     tapSoundNote(choices) +
     lookNote(choices) +
@@ -411,6 +415,13 @@ function entranceNote(choices: string[]): string {
         }`
       : '';
   return `\n（選んだ見本の登場のしかたの ${field}: ${entrance}。ユーザーはこの登場の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。${others}見本の形・色・動く高さ・速さは例なので、物の形・色・大きさ・場所・出た後の動きは変えない。${field} の値はユーザーに見せない）`;
+}
+
+function lpAccentNote(choices: string[]): string {
+  const [picked] = choices.flatMap((value) => sampleLpAccent(value) ?? []);
+  if (picked === undefined) return '';
+  const { field, accent } = picked;
+  return `\n（選んだ見本の ${field}: ${accent}。ユーザーはこの見本を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の文字と色は例なので、この見本に合わせて LP の文や色を変えない。${field} の値はユーザーに見せない）`;
 }
 
 function soundNote(choices: string[]): string {

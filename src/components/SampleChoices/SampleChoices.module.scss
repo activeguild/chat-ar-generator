@@ -375,6 +375,130 @@
   }
 }
 
+// LP の見出しの飾りと開始ボタンの動きの見本。形と速さは runtime/ar360.css の .lp-hm-*・.lp-go-* にそろえる
+// （docs/specs/lp-accent-choice-samples.md の R2）。長さは文字の大きさに合わせる所だけ em で書く
+.accent {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  background: $color-white;
+  color: $color-black;
+  font-size: rem($font-size-lg);
+  font-weight: $font-weight-bold;
+
+  > [data-accent^="lphead-"] {
+    position: relative;
+  }
+
+  > [data-accent="lphead-marker"] {
+    text-decoration-line: underline;
+    text-decoration-color: rgb($color-primary, 50%);
+    text-decoration-thickness: 0.42em;
+    text-underline-offset: -0.24em;
+    text-decoration-skip-ink: none;
+  }
+
+  > [data-accent="lphead-underline"]::after {
+    content: "";
+    display: block;
+    width: 2em;
+    height: 0.16em;
+    margin: rem($spacing-xs) auto 0;
+    border-radius: rem($radius-pill);
+    background: $color-primary;
+  }
+
+  > [data-accent="lphead-rays"] {
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      top: calc(50% - 0.5em);
+      left: -0.59em;
+      width: 0.16em;
+      height: 1em;
+      border-radius: rem($radius-pill);
+      background: $color-primary;
+      transform: rotate(-28deg);
+    }
+
+    &::after {
+      right: -0.59em;
+      left: auto;
+      transform: rotate(28deg);
+    }
+  }
+
+  > [data-accent^="lpgo-"] {
+    position: relative;
+    padding: rem($spacing-xs) rem($spacing-lg);
+    border-radius: rem($radius-pill);
+    background: $color-primary;
+    color: $color-white;
+    font-size: rem($font-size-sm);
+  }
+
+  // 動かないときに出したままにする姿（同 R3）
+  > [data-accent="lpgo-ripple"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 5px $color-primary;
+    opacity: 0.35;
+  }
+
+  // 帯は文字の下を通す
+  > [data-accent="lpgo-shine"] {
+    background-image: linear-gradient(
+      105deg,
+      transparent 42%,
+      rgb($color-white, 35%) 50%,
+      transparent 58%
+    );
+    background-position: 50% 0;
+    background-size: 300% 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .accent > [data-accent="lpgo-ripple"]:not([inert] *)::after {
+    animation: accent-ripple 2.4s ease-out infinite;
+  }
+
+  .accent > [data-accent="lpgo-shine"]:not([inert] *) {
+    animation: accent-shine 3.6s ease-in-out infinite;
+  }
+
+  @keyframes accent-ripple {
+    from {
+      box-shadow: 0 0 0 0 $color-primary;
+      opacity: 0.7;
+    }
+
+    60%,
+    to {
+      box-shadow: 0 0 0 10px $color-primary;
+      opacity: 0;
+    }
+  }
+
+  @keyframes accent-shine {
+    from {
+      background-position: 130% 0;
+    }
+
+    40%,
+    to {
+      background-position: -30% 0;
+    }
+  }
+}
+
 // 環境音の見本。上に「聞く」のボタンを重ねる。絵が無いので、1 列に並ぶ狭い画面でも高くしない
 .sound {
   display: block;

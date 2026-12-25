@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sampleAmbient } from '../ar/ambientSamples';
 import { ENTRANCE_PREFIXES, sampleEntrance } from '../ar/entranceSamples';
 import { sampleLayout } from '../ar/layoutSamples';
+import { LP_ACCENT_PREFIXES, sampleLpAccent } from '../ar/lpAccentSamples';
 import { sampleLpPart } from '../ar/lpPartSamples';
 import { sampleMotion } from '../ar/motionSamples';
 import { samplePattern } from '../ar/patternSamples';
@@ -351,7 +352,7 @@ const AMBIENT_SCHEMA = {
 export const ASK_USER = 'ask_user';
 /** ask_user の入力が parseQuestion を通らなかったときに Claude へ返す文（2 つの経路で同じ） */
 export const BAD_QUESTION =
-  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
+  '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lphead-・lpgo-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・motion-・entrance-・appear- の選択肢には colors を付けず、lphead- と lpgo- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。';
 export const SET_AR_CONFIG = 'set_ar_config';
 export const SET_IMAGE_TRACKING_CONFIG = 'set_image_tracking_config';
 
@@ -949,6 +950,21 @@ const mixesEntrances = (options: QuestionOption[], multiple: boolean) =>
     (o) => sampleEntrance(o.value) !== undefined && (multiple || o.colors !== undefined),
   );
 
+/** LP の見出しの飾り・開始ボタンの動きの見本が付く質問の文に、値の前置きがあるか。同じ理由で断る（docs/specs/lp-accent-choice-samples.md の R4） */
+const showsLpAccentValue = (text: string, options: QuestionOption[]) =>
+  options.some((o) => sampleLpAccent(o.value) !== undefined) &&
+  [text, ...options.map((o) => o.label)].some((t) => LP_ACCENT_PREFIXES.some((p) => t.includes(p)));
+
+/** 飾り・動きの見本を、複数選べる質問か、色の見本や、もう一方の見本と一緒に出そうとしているか。どちらも 1 つで、混ぜると片方しか決まらない（同 R4） */
+const mixesLpAccents = (options: QuestionOption[], multiple: boolean) => {
+  const accents = options.flatMap((o) => sampleLpAccent(o.value) ?? []);
+  return (
+    options.some(
+      (o) => sampleLpAccent(o.value) !== undefined && (multiple || o.colors !== undefined),
+    ) || new Set(accents.map((a) => a.field)).size > 1
+  );
+};
+
 /** 聞いて選ぶ環境音の質問の文に、音の値の前置きがあるか。同じ理由で断る（docs/specs/sound-choice-samples.md の R4） */
 const showsSoundValue = (text: string, options: QuestionOption[]) =>
   options.some((o) => sampleSound(o.value) !== undefined) &&
@@ -1024,6 +1040,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
       showsLpPartValue,
       showsMotionValue,
       showsEntranceValue,
+      showsLpAccentValue,
       showsSoundValue,
       showsTapSoundValue,
       showsLookValue,
@@ -1037,6 +1054,7 @@ export function parseQuestion(id: string, input: unknown): Question | null {
     mixesLpParts(options) ||
     mixesMotions(options, multiple) ||
     mixesEntrances(options, multiple) ||
+    mixesLpAccents(options, multiple) ||
     mixesSounds(options, multiple) ||
     mixesTapSounds(options, multiple)
   ) {
