@@ -15,7 +15,7 @@ import {
 import { MAX_BLOCKS } from '../ar360/editing';
 import { textProblem } from '../ar360/readability';
 import type { ImageTrackingConfig } from '../imageTracking/config';
-import { canPickUp, hasPartInfo, MAX_PARTS } from '../imageTracking/config';
+import { canPickUp, hasPartInfo, MAX_PARTS, playsPartTapSound } from '../imageTracking/config';
 import { canMove } from './partMotion';
 
 /** 「次に頼めること」の案。label はボタンの文字、text は押すと入力欄に入る文（docs/specs/next-requests.md） */
@@ -236,6 +236,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [ambient.type === 'none', AMBIENT],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap.type === 'none', TAP],
+    [!playsPartTapSound(features), TAP_SOUND],
     [shown.length > 0 && !surprises, ENTRANCE],
     [movable.length > 0 && movable.every((p) => (p.motion ?? 'still') === 'still'), MOTION],
     [!lpMoves(lp), LP_ENTRANCE],

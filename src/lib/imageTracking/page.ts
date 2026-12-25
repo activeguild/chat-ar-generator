@@ -14,7 +14,7 @@ import {
   SOUND_TOOL,
 } from '../ar360/page';
 import type { GizmoMode } from '../ar360/sceneEditorPage';
-import { canPickUp, hasPartInfo, type ImageTrackingConfig } from './config';
+import { canPickUp, hasPartInfo, type ImageTrackingConfig, playsPartTapSound } from './config';
 import { guideFile } from './target';
 
 /** LP の「使い方」の部品に出すもの。傾きセンサーは使わないので、カメラの許可だけを案内する */
@@ -26,7 +26,14 @@ function howTo(config: ImageTrackingConfig): HowTo {
   ];
   if (config.features.pickUp && config.parts.some(canPickUp)) steps.push(pickUpStep(explains));
   if (explains) steps.push(INFO_STEP);
-  return { heading: '使い方', steps, more: [] };
+  const more = playsPartTapSound(config.features)
+    ? [
+        config.ui.sound === 'none'
+          ? '画面を押すと音が鳴ります。'
+          : '画面を押すと音が鳴ります（「音あり」を押すと消せます）。',
+      ]
+    : [];
+  return { heading: '使い方', steps, more };
 }
 
 /** 3D の編集画面の中央（机の上の部品を選んで動かす。R15）で組み立てるときの指定 */
@@ -55,6 +62,7 @@ function runtimeEditor(editor: PageEditor | PartsEditor) {
 const NESTED_SCRIPTS = [
   'three.core.js',
   'aim-guide.js',
+  'ambient-sound.js',
   'ambient.js',
   'come-back.js',
   'context-lost.js',
@@ -71,6 +79,7 @@ const NESTED_SCRIPTS = [
   'share-url.js',
   'spark-points.js',
   'start-trouble.js',
+  'tap-sound.js',
   'wake-lock.js',
 ];
 

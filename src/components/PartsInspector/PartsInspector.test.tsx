@@ -705,7 +705,9 @@ describe('PartsInspector', () => {
     await userEvent.selectOptions(screen.getByLabelText('音のボタン'), '上');
     expect(latest.ui.sound).toBe('top');
     expect(
-      screen.getByText('音のボタンは、動画か声のある部品があるときだけ出せます'),
+      screen.getByText(
+        '音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）があるときだけ出せます',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -1184,6 +1186,25 @@ describe('PartsInspector', () => {
     await userEvent.click(check);
     expect(latest).toEqual({ ...itConfig, features: { ...itConfig.features, pickUp: false } });
     expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('機能: 押したときの音を選べ、「なし」にすると音のボタンも出さない（image-tracking-tap-sound.md の R8）', async () => {
+    const text = { type: 'text', text: 'あ', color: '#000000', ...at } as const;
+    const quiet = withParts(text);
+    render(<Harness initial={quiet} selection={{ kind: 'section', section: 'features' }} />);
+    const field = screen.getByLabelText('押したときの音');
+    expect(field).toHaveValue('none');
+    expect(field).not.toHaveAccessibleDescription();
+    const note = screen.getByText('編集画面では鳴りません。書き出したページで画面を押すと鳴ります');
+    expect(note.className).toContain('reserved');
+    await userEvent.selectOptions(field, '太鼓');
+    expect(latest.features.tapSound).toBe('drum');
+    expect(note.className).not.toContain('reserved');
+    const samples = screen.getByRole('list', { name: '押したときの音の見本', hidden: true });
+    expect(within(samples).getAllByRole('button', { name: /聞く/, hidden: true })).toHaveLength(7);
+    await userEvent.selectOptions(field, 'なし');
+    expect(latest.features.tapSound).toBe('none');
+    expect(latest.ui.sound).toBe('none');
   });
 
   it('機能: タップの演出の種類と色（1〜3 色）を直せる', async () => {

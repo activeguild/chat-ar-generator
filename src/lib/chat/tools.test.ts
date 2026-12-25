@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OBJECT_SHAPES } from '../ar360/config';
+import { OBJECT_SHAPES, TAP_SOUNDS } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
 import { SCENE_IDS, sceneGuide } from '../ar360/scenes';
 import {
@@ -445,16 +445,15 @@ describe('TOOLS', () => {
   it('押したときの音を選ぶときは、tapsound- を付けた値の選択肢で、聞いて選べるように候補を出させる（tap-sound-choice-samples.md の R5）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('value を tapsound- に'));
     for (const text of [
-      '360 度の AR で',
+      '360 度・画像トラッキングのどちらでも',
       '体験に合うものを 2〜4 個、いまの音を除いて',
       'questions は使わず、multiple は false・allowText は true',
       'value を tapsound- に features.tapSound の値をつなげたもの',
       'tapsound- の値は書かない',
       'colors は付けない',
-      '「聞く」で鳴るのは 1 つ目の物の高さで、本物では高さは置いた順に変わる（太鼓はどれも同じ）ことを質問の文で伝える',
+      '「聞く」で鳴るのは 1 つ目の高さで、本物では高さが、360 度は置いた順に、画像トラッキングは押すたびに変わる（太鼓はどれも同じ）ことを質問の文で伝える',
       '押したときの音を選ぶ質問以外では、value を tapsound- で始めない',
       '音を言われたら、聞かずに書き出す',
-      '画像トラッキングには押したときの音が無いので、この質問は出さず、付けられないことを伝える',
     ]) {
       expect(line).toContain(text);
     }
@@ -1857,7 +1856,7 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     // 書かなくてもよい（既存の設定をそのまま通す。決定 79）
     expect(features.required).toEqual(['fireworks', 'ambient']);
     expect(ui.properties.sound.description).toBe(
-      '音のオン・オフ。動画・ナレーション・声のあるキャラクターのどれかがあるときだけ出せる',
+      '音のオン・オフ。動画・ナレーション・声のあるキャラクター・押したときの音（features.tapSound）のどれかがあるときだけ出せる',
     );
   });
 
@@ -1899,6 +1898,23 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(showOnPc.description).toContain('省くと前の値が残るので、やめるときは false を書く');
     expect(target.target.required).toEqual(['file']);
     expect(ImageTrackingInput.shape.target.shape.showOnPc.description).toBe(showOnPc.description);
+  });
+
+  it('画像トラッキングの押したときの音を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきとできないことを伝える（image-tracking-tap-sound.md の R9）', () => {
+    const { features } = schema.properties as unknown as {
+      features: { properties: { tapSound: { enum: string[]; description: string } } };
+    };
+    const { tapSound } = features.properties;
+    expect(tapSound.enum).toEqual([...TAP_SOUNDS]);
+    expect(tapSound.description).toContain('省くと前の値が残る（消すときは none を書く）');
+    expect(ImageTrackingInput.shape.features.shape.tapSound.description).toBe(tapSound.description);
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.startsWith('- 押したときの音（features.tapSound）は、画像が見えている間に'),
+    );
+    expect(line).toContain('タップの演出と一緒に提案する');
+    expect(line).toContain('動画・声が流れている間は、小さく重ねて鳴る');
+    expect(line).toContain('音声ファイル（録音した声や曲）は選べない');
+    expect(SYSTEM_PROMPT).not.toContain('画像トラッキングには押したときの音が無い');
   });
 
   it('手に取って見る設定を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきを伝える（part-pick-up.md の R11）', () => {
@@ -1976,10 +1992,10 @@ describe('prompt の画像トラッキング', () => {
 
   it('種類を変えるときは、引き継ぐもの・使わなくなるものを伝えて確認させる（R2）', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベルと押すと出る説明・周囲の演出・花火・手に取って見る）と、使わなくなるもの',
+      '引き継ぐもの（タイトル・説明文・LP・3D の形の形と色とラベルと押すと出る説明・周囲の演出・花火・手に取って見る・押したときの音）と、使わなくなるもの',
     );
     expect(SYSTEM_PROMPT).toContain(
-      'ask_user で確認を取ってから、新しい種類のツールで書き出す（引き継ぐものも、前の種類の設定からは自動で入らないので、すべて書く。手に取って見るが ON だったら features.pickUp に true を書く）',
+      'ask_user で確認を取ってから、新しい種類のツールで書き出す（引き継ぐものも、前の種類の設定からは自動で入らないので、すべて書く。手に取って見るが ON だったら features.pickUp に true、押したときの音があったら features.tapSound に同じ値を書く）',
     );
   });
 });
@@ -2003,7 +2019,7 @@ describe('prompt の LP と画像', () => {
       '高さは置いた順に 5 段階で自動で変わり（太鼓は同じ高さ）',
       '物ごとに別の音・音の大きさ・音声ファイル（録音した声や曲）は選べない',
       '「押したときの音を聞いて選ぶ」で 1 つずつ聞いて選べるが、3D ビューでは鳴らない',
-      '押したときの演出・押したときの音・登場のしかた・自動で見回す・環境音・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
+      '押したときの演出・登場のしかた・自動で見回す・環境音・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
     ]) {
       expect(SYSTEM_PROMPT).toContain(text);
     }

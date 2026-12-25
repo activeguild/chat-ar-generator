@@ -1,6 +1,7 @@
 // 物を押したときの音（docs/specs/ar360-tap-sound.md）。音声ファイルを使わず、波形をその場で計算する
 
 import { SOUND_RATE } from './ambient-sound.js';
+import { keepSoundAwake, soundWhenAwake, wakeSound } from './come-back.js';
 
 const TAU = Math.PI * 2;
 // 五音音階。どの順に続けて押しても、音がにごらない
@@ -155,5 +156,59 @@ export function createTapSound(actx, sound) {
     source.start(now);
     playing.set(index, { source, volume });
     return buffer.duration / source.playbackRate.value;
+  };
+}
+
+const VOLUME = 0.7;
+/** 動画・声が聞こえている間の大きさ。声を止めずに、押した手応えだけ残す */
+const VOLUME_UNDER_VOICE = VOLUME / 3;
+
+/**
+ * 画像トラッキングの、画面を押したときの音（docs/specs/image-tracking-tap-sound.md）。media は動画・声の要素、
+ * isOn() は「音あり」か。ring() で 1 回鳴らし（高さは押すたびに変わる）、update() で音のボタンの切り替えを映す。
+ * 音の準備は、押した操作の中でしか始められない端末があるので、最初の ring() で行う
+ */
+export function createPressSound({ sound, media, isOn }) {
+  let actx = null;
+  let output = null;
+  let play = null;
+  let asked = false;
+  let count = 0;
+  function prepare() {
+    if (asked) return;
+    asked = true;
+    try {
+      const context = new (window.AudioContext || window.webkitAudioContext)();
+      output = context.createGain();
+      output.connect(context.destination);
+      play = createTapSound(context, sound);
+      wakeSound(context);
+      keepSoundAwake(context);
+      actx = context;
+    } catch (err) {
+      console.warn(err);
+    }
+  }
+  function update() {
+    if (actx === null) return;
+    const speaking = media.some((el) => !el.paused && !el.muted);
+    output.gain.value = !isOn() ? 0 : speaking ? VOLUME_UNDER_VOICE : VOLUME;
+  }
+  return {
+    ring() {
+      if (sound === 'none') return;
+      prepare();
+      soundWhenAwake(actx, () => {
+        // 鳴らせなくても、説明・手に取る動き・タップの演出を止めない
+        try {
+          update();
+          play(output, count % STEPS.length);
+          count += 1;
+        } catch (err) {
+          console.warn(err);
+        }
+      });
+    },
+    update,
   };
 }

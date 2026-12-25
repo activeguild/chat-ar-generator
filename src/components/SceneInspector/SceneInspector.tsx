@@ -9,10 +9,10 @@ import {
   OBJECT_MOTIONS,
   PHOTO_FRAMES,
   playsAmbientSound,
-  playsTapSound,
   showsPhoto,
   TAP_BURSTS,
   TAP_SOUNDS,
+  type TapSound,
 } from '../../lib/ar360/config';
 import {
   errorsFor,
@@ -177,8 +177,6 @@ const SOUND_SAMPLES = SOUND_OPTIONS.map((option) =>
   option.value === 'none' ? option : { ...option, sound: option.value },
 );
 
-type TapSound = (typeof TAP_SOUNDS)[number];
-
 const TAP_SOUND_NAMES: Record<TapSound, string> = {
   none: 'なし',
   pop: 'ポン',
@@ -243,9 +241,6 @@ export function SceneInspector({
   const ambientSound = config.features.ambientSound ?? 'none';
   const setAmbientSound = (sound: AmbientSound, separate?: boolean) =>
     onChange({ ...config, features: { ...config.features, ambientSound: sound } }, separate);
-  const tapSound = config.features.tapSound ?? 'none';
-  const setTapSound = (sound: TapSound, separate?: boolean) =>
-    onChange({ ...config, features: { ...config.features, tapSound: sound } }, separate);
   const setBackgroundType = (type: Background['type']) => {
     const next = switchBackground(config, type, uploads, originalBackground);
     setWantImageFor(next === null ? background : null);
@@ -451,28 +446,13 @@ export function SceneInspector({
               編集画面では出ません。書き出したページでオブジェクトを押すと出ます
             </p>
           )}
-          <SelectField
-            label="押したときの音"
-            value={tapSound}
-            options={TAP_SOUND_OPTIONS}
-            onChange={(sound) => setTapSound(sound)}
+          <TapSoundFields
+            value={config.features.tapSound ?? 'none'}
+            note="3D ビューでは鳴りません。書き出したページで物を押すと鳴ります"
+            onChange={(tapSound, separate) =>
+              onChange({ ...config, features: { ...config.features, tapSound } }, separate)
+            }
           />
-          <FoldGroup title="押したときの音を聞いて選ぶ">
-            <SampleChoices
-              label="押したときの音の見本"
-              narrow
-              options={TAP_SOUND_SAMPLES}
-              multiple={false}
-              value={[tapSound]}
-              setValue={([sound]) => {
-                if (sound !== tapSound) setTapSound(sound as TapSound, true);
-              }}
-            />
-          </FoldGroup>
-          {/* 場所を空けておく理由は、環境音の添え書きと同じ */}
-          <p className={`${styles.note} ${playsTapSound(config) ? '' : styles.reserved}`}>
-            3D ビューでは鳴りません。書き出したページで物を押すと鳴ります
-          </p>
           <EntrancePicker
             label="登場のしかた"
             kind="entrance"
@@ -1130,5 +1110,41 @@ function ObjectFields({
         onChange={(next) => onChange(next, true)}
       />
     </div>
+  );
+}
+
+/** 押したときの音の欄（360 度・画像トラッキング）。note は選んでいる間だけ見せる、編集画面では鳴らないことの添え書き */
+export function TapSoundFields({
+  value,
+  note,
+  onChange,
+}: {
+  value: TapSound;
+  note: string;
+  onChange: (sound: TapSound, separate?: boolean) => void;
+}) {
+  return (
+    <>
+      <SelectField
+        label="押したときの音"
+        value={value}
+        options={TAP_SOUND_OPTIONS}
+        onChange={(sound) => onChange(sound)}
+      />
+      <FoldGroup title="押したときの音を聞いて選ぶ">
+        <SampleChoices
+          label="押したときの音の見本"
+          narrow
+          options={TAP_SOUND_SAMPLES}
+          multiple={false}
+          value={[value]}
+          setValue={([sound]) => {
+            if (sound !== value) onChange(sound as TapSound, true);
+          }}
+        />
+      </FoldGroup>
+      {/* 場所を空けておく理由は、環境音の添え書きと同じ */}
+      <p className={`${styles.note} ${value === 'none' ? styles.reserved : ''}`}>{note}</p>
+    </>
   );
 }
