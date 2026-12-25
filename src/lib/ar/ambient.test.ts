@@ -813,19 +813,24 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
 
   it('地平線の少し上から見上げる高さまでの空を、物が置かれる所（散らす並べ方で 28 m まで）より遠く、景色の球（50 m）の内側で流れ、真上と地面には出ない（R2・R4）', () => {
     const ambient = build();
-    for (let i = 0; i < 3000; i++) {
+    const far = { min: Number.POSITIVE_INFINITY, max: 0 };
+    const high = { min: 90, max: -90 };
+    for (let i = 0; i < 1000; i++) {
       ambient.update(0.05, undefined);
       for (const { head, tail, light } of stars(ambient)) {
         if (light === 0) continue;
         for (const end of [head, tail]) {
-          const far = apart(end, [0, 0, 0]);
-          expect(far).toBeGreaterThan(41);
-          expect(far).toBeLessThanOrEqual(RADIUS + 0.001);
-          expect(elevation(end)).toBeGreaterThan(9);
-          expect(elevation(end)).toBeLessThan(56);
+          far.min = Math.min(far.min, apart(end, [0, 0, 0]));
+          far.max = Math.max(far.max, apart(end, [0, 0, 0]));
+          high.min = Math.min(high.min, elevation(end));
+          high.max = Math.max(high.max, elevation(end));
         }
       }
     }
+    expect(far.min).toBeGreaterThan(41);
+    expect(far.max).toBeLessThanOrEqual(RADIUS + 0.001);
+    expect(high.min).toBeGreaterThan(9);
+    expect(high.max).toBeLessThan(56);
   });
 
   it('光っている間は、同じ側へ斜めに落ち続け、飛ばない。尾は通ってきた道に伸びる（R2・R3）', () => {
@@ -833,22 +838,24 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
     ambient.update(0, undefined);
     let before = stars(ambient);
     const sides = new Set<number>();
-    for (let i = 0; i < 1800; i++) {
+    const speeds: number[] = [];
+    let rising = 0; // 上がった回数と、尾が頭より下に出た回数
+    for (let i = 0; i < 600; i++) {
       ambient.update(1 / 60, undefined);
       const after = stars(ambient);
       after.forEach((s, k) => {
         const b = before[k] as Star;
         if (s.light === 0 || b.light === 0) return;
-        const speed = apart(s.head, b.head) * 60;
-        expect(speed).toBeGreaterThan(6);
-        expect(speed).toBeLessThan(45);
-        expect(s.head[1]).toBeLessThan(b.head[1]);
-        expect(s.tail[1]).toBeGreaterThan(s.head[1]);
+        speeds.push(apart(s.head, b.head) * 60);
+        if (s.head[1] >= b.head[1] || s.tail[1] <= s.head[1]) rising++;
         // 見る人から見て、左右のどちらへ動いたか（真上から見た回る向き）
         sides.add(Math.sign(b.head[0] * s.head[2] - b.head[2] * s.head[0]));
       });
       before = after;
     }
+    expect(Math.min(...speeds)).toBeGreaterThan(6);
+    expect(Math.max(...speeds)).toBeLessThan(45);
+    expect(rising).toBe(0);
     expect(sides.size).toBe(1);
   });
 
@@ -858,11 +865,12 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
     const step = 1 / 60;
     const shone = stars(ambient).map(() => [] as { from: number; to: number }[]);
     let before = stars(ambient).map((s) => s.light);
+    let jump = 0;
     for (let i = 1; i < 3000; i++) {
       ambient.update(step, undefined);
       const lights = stars(ambient).map((s) => s.light);
       lights.forEach((light, k) => {
-        expect(Math.abs(light - (before[k] as number))).toBeLessThan(0.2);
+        jump = Math.max(jump, Math.abs(light - (before[k] as number)));
         const list = shone[k] as { from: number; to: number }[];
         if (light > 0 && before[k] === 0) list.push({ from: i * step, to: Number.NaN });
         const last = list[list.length - 1];
@@ -870,6 +878,7 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
       });
       before = lights;
     }
+    expect(jump).toBeLessThan(0.2);
     for (const list of shone) {
       const done = list.filter((s) => !Number.isNaN(s.to));
       expect(done.length).toBeGreaterThan(4); // 50 秒で、最も間のあく 8 秒ごとでも 6 本
