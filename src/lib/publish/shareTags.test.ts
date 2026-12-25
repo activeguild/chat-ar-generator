@@ -64,6 +64,23 @@ describe('matchesPage（カードに入る絵）', () => {
     expect(matchesPage(html, scene('beach-day'), false)).toBe(true);
   });
 
+  it('360 度: 正面の向きだけが違うページも断る。0 と省略は同じとみなす（background-front.md の R5）', () => {
+    const at = (turn?: number) => ({
+      ...editConfig,
+      background: { type: 'scene' as const, scene: 'sakura-day' as const, turn },
+    });
+    const turned = renderArPage(at(90));
+    expect(matchesPage(turned, at(90), true)).toBe(true);
+    for (const turn of [undefined, 0, -90, 9]) {
+      expect(matchesPage(turned, at(turn), true)).toBe(false);
+    }
+    expect(matchesPage(turned, at(), false)).toBe(true);
+    expect(matchesPage(renderArPage(at(-90)), at(-90), true)).toBe(true);
+    expect(matchesPage(renderArPage(at()), at(0), true)).toBe(true);
+    expect(matchesPage(renderArPage(at(0)), at(), true)).toBe(true);
+    expect(matchesPage(renderArPage(at()), at(90), true)).toBe(false);
+  });
+
   it('画像トラッキング: かざす画像だけが違うページを断る', () => {
     const html = renderArPage(itConfig);
     expect(matchesPage(html, { ...itConfig, target: { file: 'image-11.jpg' } }, true)).toBe(false);
