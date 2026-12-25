@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
@@ -278,6 +278,64 @@ describe('ChatScreen', () => {
     expect(status.className).toBe('speaker thinking');
     expect(expressions(status)).toEqual(['thinking']);
     expect(screen.queryByText(/Claude が/)).toBeNull();
+  });
+
+  it('返答が 10 秒を過ぎたら目安を足し、終わると消える。次に待つときは、また始めから数える（chat-wait-note.md の R1・R2）', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    const replies = [deferred<ProjectView>(), deferred<ProjectView>()] as const;
+    vi.mocked(sendMessage)
+      .mockReturnValueOnce(replies[0].promise)
+      .mockReturnValueOnce(replies[1].promise);
+    render(<ChatScreen projectId="p1" />);
+    const send = async () => {
+      fireEvent.change(await screen.findByLabelText('メッセージ'), { target: { value: '赤く' } });
+      fireEvent.click(screen.getByRole('button', { name: '送信' }));
+    };
+    const note = /^考えています…長いときは 2 分ほどかかります。/;
+    await send();
+    expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByRole('status')).toHaveTextContent(note);
+    await act(async () => replies[0].resolve(started));
+    expect(screen.queryByRole('status')).toBeNull();
+    await send();
+    expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByRole('status')).toHaveTextContent(note);
+    await act(async () => replies[1].resolve(started));
+  });
+
+  it('目安が出た後に送信が失敗したら、目安も消えてエラーの文だけになる（chat-wait-note.md の R2）', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    let fail = (_: unknown) => {};
+    vi.mocked(sendMessage).mockReturnValue(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    render(<ChatScreen projectId="p1" />);
+    fireEvent.change(await screen.findByLabelText('メッセージ'), { target: { value: '赤く' } });
+    fireEvent.click(screen.getByRole('button', { name: '送信' }));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByRole('status')).toHaveTextContent('長いときは 2 分ほどかかります');
+    await act(async () => fail(new ApiError('サーバーで問題が起きました', 500)));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('サーバーで問題が起きました');
+  });
+
+  it('待っている途中のプロジェクトを開いても 10 秒で目安が出る。取り直しのたびに数え直さない（chat-wait-note.md の R2）', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(fetchProject).mockResolvedValue(project({ ...started, waiting: true }));
+    render(<ChatScreen projectId="p1" />);
+    expect(await screen.findByRole('status')).toHaveTextContent(/^考えています…$/);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(vi.mocked(fetchProject).mock.calls.length).toBeGreaterThan(3);
+    expect(screen.getByRole('status')).toHaveTextContent('長いときは 2 分ほどかかります');
+    vi.mocked(fetchProject).mockResolvedValue(started);
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('作った直後のプロジェクトは会話を始め、返答が来るまで待ち状態にする', async () => {
@@ -1305,6 +1363,25 @@ describe('ChatScreen', () => {
       expect(screen.queryByRole('status')).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('応答が切れて取り直し待ちに移っても、待ち始めから数えて 10 秒で目安を出す（chat-wait-note.md の R1）', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(fetchProject).mockResolvedValueOnce(started).mockResolvedValue(processing);
+      let cut = (_: unknown) => {};
+      vi.mocked(sendMessage).mockReturnValue(
+        new Promise((_, reject) => {
+          cut = reject;
+        }),
+      );
+      render(<ChatScreen projectId="p1" />);
+      await submit();
+      await act(() => vi.advanceTimersByTimeAsync(6_000));
+      await act(async () => cut(timedOut()));
+      await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+      expect(screen.getByRole('status')).toHaveTextContent(/^考えています…$/);
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(screen.getByRole('status')).toHaveTextContent('長いときは 2 分ほどかかります');
     });
 
     it('取り直してサーバーの処理が失敗していたら、保存された「再送」を出し、時間切れのエラーは出さない', async () => {

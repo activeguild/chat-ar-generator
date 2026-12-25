@@ -1,0 +1,6 @@
+@use "../../styles/variables" as *;
+
+.note {
+  display: block;
+  font-size: rem($font-size-sm);
+}
