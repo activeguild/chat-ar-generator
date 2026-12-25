@@ -49,6 +49,7 @@ const RUNTIME = [
   'part-info.js',
   'pick-up.js',
   'ambient-sound.js',
+  'auto-look.js',
   'frame-pace.js',
   'look-hint.js',
 ]
@@ -98,6 +99,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'part-info.js'), 'part-info');
   await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
   await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
+  await writeFile(join(sources.runtimeDir, 'auto-look.js'), 'auto-look');
   await writeFile(join(sources.runtimeDir, 'frame-pace.js'), 'frame-pace');
   await writeFile(join(sources.runtimeDir, 'look-hint.js'), 'look-hint');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
@@ -175,6 +177,7 @@ describe('publishAr360', () => {
       'ambient.js',
       'ar360.css',
       'ar360.js',
+      'auto-look.js',
       'come-back.js',
       'context-lost.js',
       'firework-shapes.js',

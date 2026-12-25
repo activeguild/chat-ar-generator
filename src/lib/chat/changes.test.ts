@@ -33,6 +33,7 @@ describe('changeSummary（360 度）', () => {
     [['見つけるゲーム'], features({ findGame: true, hideNames: true })],
     [['見つけるゲーム'], features({ findGame: true, clearScene: 'beach-day' })],
     [['手に取って見る'], features({ pickUp: true })],
+    [['自動で見回す'], features({ autoLook: true })],
     [['環境音'], features({ ambientSound: 'rain' })],
     [['押したときの音'], features({ tapSound: 'drum' })],
     [['立体音響'], features({ spatialAudio: true })],
@@ -324,6 +325,7 @@ describe('changeSummary（360 度）', () => {
         findOrder: false,
         hideNames: false,
         pickUp: false,
+        autoLook: false,
         ambientSound: 'none',
         clearScene: 'none',
       },
@@ -542,6 +544,12 @@ describe('changeSummary（画像トラッキング）', () => {
     expect(changeSummary(target(true), target(false))).toEqual(['かざす画像']);
     expect(changeSummary(target(), target(false))).toEqual([]);
     expect(changeSummary(target(false), target())).toEqual([]);
+  });
+
+  it('自動で見回す設定をやめると「自動で見回す」と出す（ar360-auto-look.md の R8）', () => {
+    expect(changeSummary(features({ autoLook: true }), features({ autoLook: false }))).toEqual([
+      '自動で見回す',
+    ]);
   });
 
   it('手に取って見る設定を変えると「手に取って見る」と出し、false と省略は同じとみなす（part-pick-up.md の R12）', () => {

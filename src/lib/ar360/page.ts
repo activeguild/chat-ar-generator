@@ -327,6 +327,16 @@ function blockHtml(
         .join('')}</ul>`;
     case 'callout':
       return `<div class="lp-callout lp-callout-${block.look}"><strong>${escapeHtml(block.title)}</strong>${block.text.trim() === '' ? '' : `<p>${escapeHtml(block.text)}</p>`}</div>`;
+    // 写真は名前のすぐ横に出るので、読み上げでは飛ばす
+    case 'lineup':
+      return `<ul class="lp-lineup" role="list">${block.entries
+        .map(({ file, name, sub, detail }) => {
+          const image = file === '' ? '' : `<img src="./${file}" alt="" loading="lazy">`;
+          const price = sub.trim() === '' ? '' : `<span>${escapeHtml(sub)}</span>`;
+          const text = detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`;
+          return `<li>${image}<div><strong>${escapeHtml(name)}</strong>${price}${text}</div></li>`;
+        })
+        .join('')}</ul>`;
     // 残りの数は lp-countdown.js が入れる
     case 'countdown':
       return `<div class="lp-countdown" data-at="${escapeHtml(block.at)}+09:00" data-done="${escapeHtml(block.done)}"><p>${escapeHtml(block.label)}</p><div role="timer">${['日', '時間', '分', '秒'].map((unit) => `<span><b>-</b>${unit}</span>`).join('')}</div></div>`;
@@ -445,6 +455,7 @@ const NESTED_SCRIPTS = [
   'three.core.js',
   'ambient.js',
   'ambient-sound.js',
+  'auto-look.js',
   'come-back.js',
   'context-lost.js',
   'firework-shapes.js',

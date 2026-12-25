@@ -131,6 +131,10 @@ const PART_INFO = {
   label: '押すと説明が出るようにする',
   text: '置いた物を押すと、その物の説明が出るようにしてください。伝えたいことは、',
 };
+const AUTO_LOOK = {
+  label: '触らないと自動で見回すようにする',
+  text: 'しばらく触らないでいると、景色がゆっくり回って周りを見せるようにしてください。',
+};
 const GLOW = { label: '物を光らせる', text: '置いた物を光らせてください。' };
 
 /** 模様が無く、敷いてもいまの文字の色で読める LP か */
@@ -151,7 +155,8 @@ type Rule = [boolean, NextRequest];
 function ar360Rules(config: Ar360Config): Rule[] {
   const { lp, ui, features, objects, layout } = config;
   const photo = showsPhoto(ui.photo);
-  const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames, pickUp } = features;
+  const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames, pickUp, autoLook } =
+    features;
   const decoys = objects.some((o) => o.decoy);
   return [
     [lacksBlock(lp, 'logo'), LOGO],
@@ -179,6 +184,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [!objects.some((o) => o.glow), GLOW],
     [(features.entrance ?? 'pop') === 'pop', ENTRANCE],
     [objects.every((o) => (o.motion ?? 'float') === 'float'), MOTION],
+    [!findGame && !autoLook, AUTO_LOOK],
     [objects.length > 1 && layout.type !== 'manual', LAYOUT],
     [true, SCENE],
   ];

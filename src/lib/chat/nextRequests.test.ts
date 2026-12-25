@@ -98,6 +98,10 @@ describe('nextRequests（360 度）', () => {
         '物に動きを付ける',
         '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
       ],
+      [
+        '触らないと自動で見回すようにする',
+        'しばらく触らないでいると、景色がゆっくり回って周りを見せるようにしてください。',
+      ],
       ['物の並べ方を変える', '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。'],
       ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
@@ -197,6 +201,7 @@ describe('nextRequests（360 度）', () => {
       '見つけるゲームにする',
       '押すと説明が出るようにする',
       '物を手に取って見られるようにする',
+      '触らないと自動で見回すようにする',
       '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
@@ -238,6 +243,16 @@ describe('nextRequests（360 度）', () => {
     expect(make({ pickUp: false })).toContain(PICK_UP);
     expect(make({ pickUp: true })).not.toContain(PICK_UP);
     expect(make({ findGame: true })).not.toContain(PICK_UP);
+  });
+
+  it('見つけるゲームも自動で見回すも OFF のときだけ、自動で見回す案を返す（ar360-auto-look.md の R8）', () => {
+    const AUTO_LOOK = '触らないと自動で見回すようにする';
+    const make = (features: Partial<Ar360Config['features']>) =>
+      labels({ ...editConfig, features: { ...editConfig.features, ...features } });
+    expect(make({})).toContain(AUTO_LOOK);
+    expect(make({ autoLook: false })).toContain(AUTO_LOOK);
+    expect(make({ autoLook: true })).not.toContain(AUTO_LOOK);
+    expect(make({ findGame: true })).not.toContain(AUTO_LOOK);
   });
 
   it('物が 2 つ以上で、手で場所を決めていなければ、並べ方を変える案を返す（layout-choice-samples.md の R7）', () => {

@@ -137,6 +137,9 @@ export const STEP_ICONS = [
 export const MIN_PHOTOS = 2;
 export const MAX_PHOTOS = 8;
 
+/** 紹介の一覧の組の数の上限（docs/specs/lp-lineup.md） */
+export const MAX_LINEUP = 6;
+
 /** お知らせの枠の見た目（docs/specs/lp-callout.md の R2） */
 export const CALLOUT_LOOKS = ['line', 'coupon', 'filled'] as const;
 
@@ -243,6 +246,29 @@ const LpBlock = z.discriminatedUnion('type', [
       title: z.string().min(1).max(20),
       text: z.string().max(100),
       look: z.enum(CALLOUT_LOOKS),
+    })
+    .strict(),
+  // 紹介の一覧。商品・メニュー・景品・出演者を、写真・名前・値段などの組で並べる（docs/specs/lp-lineup.md）
+  z
+    .object({
+      type: z.literal('lineup'),
+      entries: z
+        .array(
+          z
+            .object({
+              // 写真が無ければ空の文字。省けるようにすると、会話で書き出し直したときの書き忘れで写真が黙って消える
+              file: z.string().refine((file) => file === '' || IMAGE_FILE.test(file), {
+                message:
+                  'アップロードした画像の名前（例 image-1.jpg）か、写真が無ければ空の文字にしてください',
+              }),
+              name: z.string().min(1).max(30),
+              sub: z.string().max(30),
+              detail: z.string().max(100),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(MAX_LINEUP),
     })
     .strict(),
 ]);
@@ -530,6 +556,8 @@ export const Ar360ConfigSchema = z
         clearScene: z.enum(['none', ...SCENE_IDS]).optional(),
         // 押した物を手に取って見る（docs/specs/ar360-pick-up.md）。無ければ回って弾むだけ
         pickUp: z.boolean().optional(),
+        // しばらく触らないと、景色がゆっくり回る（docs/specs/ar360-auto-look.md）。無ければ回らない
+        autoLook: z.boolean().optional(),
         // この項目より前に作った設定には無く、流さないとみなす
         ambientSound: z.enum(AMBIENT_SOUNDS).optional(),
         // この項目より前に作った設定には無く、鳴らさないとみなす
@@ -797,6 +825,12 @@ function carriedPickUp(previous: Ar360Config, next: Ar360Config): boolean | unde
   return previous.features.pickUp;
 }
 
+/** 書き忘れた「自動で見回す」を前から引き継ぐか。効かない書き出し（見つけるゲームが ON）では引き継がない */
+function carriedAutoLook(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  if (next.features.autoLook !== undefined || next.features.findGame) return undefined;
+  return previous.features.autoLook;
+}
+
 /** 書き忘れた背景の正面の向きを前から引き継ぐか。別の景色・画像に替えた書き出しでは引き継がない */
 function carriedTurn(previous: Ar360Config, next: Ar360Config): number | undefined {
   const [before, after] = [previous.background, next.background];
@@ -845,7 +879,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・自動で見回す設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -900,6 +934,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   const pickUp = carriedPickUp(previous, next);
   if (pickUp !== undefined) {
     kept = { ...kept, features: { ...kept.features, pickUp } };
+  }
+  const autoLook = carriedAutoLook(previous, next);
+  if (autoLook !== undefined) {
+    kept = { ...kept, features: { ...kept.features, autoLook } };
   }
   const completion = carriedCompletion(previous, next);
   if (completion !== undefined) {
@@ -970,6 +1008,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (clearSceneKept) kept.push(`features.clearScene（${clearScene}）`);
   const pickUpKept = carriedPickUp(previous, next) === true;
   if (pickUpKept) kept.push('features.pickUp（true）');
+  const autoLookKept = carriedAutoLook(previous, next) === true;
+  if (autoLookKept) kept.push('features.autoLook（true）');
   const ambientSound =
     next.features.ambientSound === undefined ? previous.features.ambientSound : undefined;
   const ambientSoundKept = ambientSound !== undefined && ambientSound !== 'none';
@@ -1024,6 +1064,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       ? '全部見つけても景色を変えないときは features.clearScene に "none" を書いてください。'
       : '',
     pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
+    autoLookKept
+      ? '自動で見回すのをやめるときは features.autoLook に false を書いてください。'
+      : '',
     ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
     tapSoundKept ? '押したときの音を消すときは features.tapSound に "none" を書いてください。' : '',
     turn ? '画像の中央を正面に戻すときは background.turn に 0 を書いてください。' : '',

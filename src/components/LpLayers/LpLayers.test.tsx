@@ -131,6 +131,7 @@ describe('LpLayers', () => {
       photos: '写真の並び',
       countdown: 'カウントダウン',
       callout: 'お知らせの枠',
+      lineup: '紹介の一覧',
     });
   });
 
@@ -199,6 +200,7 @@ describe('LpLayers', () => {
       '写真の並び',
       'カウントダウン',
       'お知らせの枠',
+      '紹介の一覧',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -286,6 +288,18 @@ describe('LpLayers', () => {
     );
     const types = latest.lp.blocks.map((b) => b.type);
     expect(types.indexOf('steps')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('紹介の一覧は、画像が 1 枚も無くても足せる。一覧には 1 つ目の名前を添える（lp-lineup.md の R4）', async () => {
+    render(<Harness uploads={[]} />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'lineup');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: '紹介の一覧: 名前' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('lineup')).toBe(types.indexOf('button') - 1);
   });
 
   it('写真の並びを足すと、開始ボタンの前に出て、一覧に枚数を添える（lp-photos.md の R4）', async () => {
