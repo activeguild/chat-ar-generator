@@ -186,6 +186,50 @@ describe('画像トラッキングのページ', () => {
     expect(trouble()).toBe('AR のデータを読み込めませんでした');
   });
 
+  it('エンジンが届かないまま 10 秒たつと、理由だけを残し、遅れて届いた知らせでは何も出さない', async () => {
+    await open();
+    vi.useFakeTimers();
+    try {
+      (document.getElementById('go') as HTMLButtonElement).click();
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(lines()).toEqual(ENGINE);
+      expect(trouble()).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(lines()).toEqual([]);
+    expect(trouble()).toBe('AR のデータを読み込めませんでした');
+  });
+
+  it('映像の前にエンジンが止まる（PC など）と理由だけを残し、遅れて届いた映像でも変わらない', async () => {
+    await open();
+    await press();
+    await arrive();
+    modules.at(-1)?.onException?.(new Error('No valid session manager'));
+    expect(lines()).toEqual([]);
+    expect(trouble()).toBe('この端末・ブラウザでは使えません');
+    for (const status of ['requesting', 'hasStream', 'hasVideo']) tell(status);
+    expect(lines()).toEqual([]);
+    expect(guide().hidden).toBe(true);
+  });
+
+  it.each(['top', 'bottom'] as const)(
+    '読み上げに伝わる場所で、音のボタン（%s）を避ける',
+    (sound) => {
+      document.body.innerHTML = renderImageTrackingPage({ ...itConfig, ui: { sound } });
+      expect(slot().getAttribute('role')).toBe('status');
+      expect(slot().className).toBe(`sound-${sound}`);
+    },
+  );
+
+  it('チャット画面のプレビューでは出さない', async () => {
+    await open({ search: '?mode=experience' });
+    expect(document.body.classList.contains('desk')).toBe(true);
+    expect(lines()).toEqual([]);
+    document.body.className = '';
+  });
+
   it('画像のデータが無い・カメラの機能が無いときは、準備の文を出さずに理由を出す', async () => {
     await open({ target: false });
     await press();
