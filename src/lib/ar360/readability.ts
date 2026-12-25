@@ -104,3 +104,13 @@ export const textProblem = (lp: Lp) => hardToRead(lp.textColor, lpGrounds(lp), L
 export function patternHurts(lp: Lp): boolean {
   return textProblem(lp) !== null && textProblem({ ...lp, pattern: 'none' }) === null;
 }
+
+/** 白い光の帯が見えるボタンか。白との明るさの比がこれより小さいボタンでは、帯がボタンの色に溶ける */
+const MIN_SHINE_CONTRAST = 1.3;
+
+/** 開始ボタンの上を横切る光の帯の色（docs/specs/lp-button-motion.md の R2）。白に近いボタンでは、うすい黒にする */
+export function shineColor(buttonColor: string): string {
+  const pale =
+    HEX_COLOR.test(buttonColor) && contrast('#FFFFFF', [buttonColor]) < MIN_SHINE_CONTRAST;
+  return pale ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 255, 255, 0.35)';
+}

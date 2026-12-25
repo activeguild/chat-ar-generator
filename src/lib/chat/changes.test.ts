@@ -54,6 +54,7 @@ describe('changeSummary（360 度）', () => {
     [['LP の配置'], lp({ align: 'left', verticalPosition: 'top' })],
     [['LP の動き'], lp({ entrance: 'rise' })],
     [['LP の背景'], lp({ pattern: 'waves' })],
+    [['LP のボタン'], lp({ buttonMotion: 'ripple' })],
     [['LP の背景'], lp({ pattern: 'waves', background: { type: 'solid', color: '#123456' } })],
     [['LP の文と部品'], lp({ blocks: [{ type: 'button', text: '始める' }] })],
     [['体験中の UI'], { ...base, ui: { ...base.ui, compass: 'top', reticle: true } }],
@@ -324,7 +325,7 @@ describe('changeSummary（360 度）', () => {
         ambientSound: 'none',
         clearScene: 'none',
       },
-      lp: { ...base.lp, entrance: 'none', pattern: 'none' },
+      lp: { ...base.lp, entrance: 'none', pattern: 'none', buttonMotion: 'none' },
       ui: { ...base.ui, photo: 'none', photoCaption: '', photoDate: false, photoFrame: 'none' },
     } as Ar360Config;
     expect(changeSummary(before, after)).toEqual([]);
