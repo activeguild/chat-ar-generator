@@ -261,6 +261,28 @@ function lpBackdrop(background: Lp['background'], blurFile?: string): string {
   return '';
 }
 
+/**
+ * LP の編集画面で直すたびにページを組み直すので、前に描いた景色の絵（runtime/lp-scenery.js の keepStill）があれば、
+ * 描けるまでそれを見せる。無いと、直すたびにぼかした景色へ戻ってちらつく。ランタイムを読む前に差し替える
+ */
+function lpStill(config: Ar360Config, editor: PageEditor | undefined): string {
+  if (editor?.mode !== 'lp' || config.lp.background.type !== 'turningPanorama') return '';
+  const key = editor.base + JSON.stringify(config.background);
+  return `
+<script id="lp-still">(function () {
+  var pano = document.getElementById('lpPano');
+  pano.dataset.still = ${embedJson(key)};
+  try {
+    var still = JSON.parse(sessionStorage.getItem('ar360-lp-still'));
+    if (still === null || still.key !== pano.dataset.still) return;
+    pano.style.backgroundImage = 'url("' + still.image + '")';
+    pano.classList.add('lp-pano-still');
+  } catch (err) {
+    console.warn(err);
+  }
+})();</script>`;
+}
+
 function blockHtml(
   block: LpBlock,
   before: LpBlock | undefined,
@@ -541,7 +563,7 @@ ${indent([LOOK_HINT, GUIDE, ...uiParts(config, 'bottom')])}</div>
   <circle class="edge" cx="24" cy="24" r="16"/><circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${foundListView(config)}${photoView(config.ui)}
-${renderLp(pageLp(config.lp, editor), howTo(config), panoramaPreview)}
+${renderLp(pageLp(config.lp, editor), howTo(config), panoramaPreview)}${lpStill(config, editor)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';

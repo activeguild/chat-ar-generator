@@ -748,6 +748,10 @@ body.pano video {
   filter: blur(14px);
   transition: opacity 0.8s;
 }
+#lpPano.lp-pano-still {
+  inset: 0;
+  filter: none;
+}
 .lp-scenery-on #start {
   background: transparent;
 }

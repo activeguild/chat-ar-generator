@@ -3,6 +3,16 @@ const TURN_SECONDS = 120;
 /** 回り始めてから、ふつうの速さになるまでの秒数 */
 const EASE = 3;
 
+/** LP の編集画面で、描いた景色の絵を次に組み直すページのために残す（使うのは src/lib/ar360/page.ts の lpStill） */
+export function keepStill(canvas, pano) {
+  try {
+    const image = canvas.toDataURL('image/jpeg', 0.85);
+    sessionStorage.setItem('ar360-lp-still', JSON.stringify({ key: pano.dataset.still, image }));
+  } catch (err) {
+    console.warn(err);
+  }
+}
+
 /** これより長く（秒）間が空いたら、ほかのタブにいたとみなし、その間は回さない */
 const AWAY = 0.5;
 

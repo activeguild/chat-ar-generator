@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startLpScenery } from '../../../runtime/lp-scenery.js';
+import { keepStill, startLpScenery } from '../../../runtime/lp-scenery.js';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { lpNotice } from '../chat/lpNotice';
@@ -84,6 +84,84 @@ describe('景色をゆっくり回す LP の背景の設定（lp-turning-scenery
         },
       },
     });
+  });
+});
+
+describe('LP の編集画面で直したとき、前の景色の絵から始める（R3）', () => {
+  const editor: PageEditor = {
+    base: '/ar/p1/',
+    mode: 'lp',
+    view: null,
+    selected: null,
+    revision: 0,
+  };
+  /** 編集画面のページを開き、いまの設定の景色の印（data-still）を返す */
+  const openEditor = (config = turning(), of = editor) => {
+    document.body.innerHTML = parse(renderAr360Page(config, of)).body.innerHTML;
+    // innerHTML で入れたスクリプトは動かないので、入れ直して動かす
+    const inline = document.getElementById('lp-still');
+    if (inline !== null) {
+      const script = document.createElement('script');
+      script.textContent = inline.textContent;
+      document.body.append(script);
+    }
+    return document.getElementById('lpPano') as HTMLElement;
+  };
+  const canvas = { toDataURL: () => 'data:image/jpeg;base64,AAAA' } as unknown as HTMLCanvasElement;
+  const still = 'url("data:image/jpeg;base64,AAAA")';
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+    document.body.innerHTML = '';
+  });
+
+  it('同じ景色なら、前に描いた絵をぼかさずに見せておく', () => {
+    const first = openEditor();
+    expect(first.classList.contains('lp-pano-still')).toBe(false);
+    keepStill(canvas, first);
+    const next = openEditor(turning(0.2));
+    expect(next.style.backgroundImage).toBe(still);
+    expect(next.classList.contains('lp-pano-still')).toBe(true);
+  });
+
+  it.each([
+    ['景色', { ...turning(), background: { type: 'scene', scene: 'beach-day' } }, editor],
+    [
+      '正面の向き',
+      { ...turning(), background: { type: 'scene', scene: 'sakura-day', turn: 30 } },
+      editor,
+    ],
+    ['作品', turning(), { ...editor, base: '/ar/p2/' }],
+  ] as [string, Ar360Config, PageEditor][])('%sが違えば、使わない', (_, config, of) => {
+    keepStill(canvas, openEditor());
+    const pano = openEditor(config, of);
+    expect(pano.classList.contains('lp-pano-still')).toBe(false);
+    expect(pano.style.backgroundImage).toContain('-preview.jpg');
+  });
+
+  it('絵を残せない・読めないブラウザでも、ぼかした景色で続ける', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = new Error('QuotaExceededError');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw error;
+    });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw error;
+    });
+    keepStill(canvas, openEditor());
+    expect(console.warn).toHaveBeenCalledWith(error);
+    expect(openEditor().classList.contains('lp-pano-still')).toBe(false);
+  });
+
+  it('書き出すページ・ほかの背景・3D の編集画面には、印もスクリプトも入れない', () => {
+    for (const html of [
+      renderAr360Page(turning()),
+      renderAr360Page(make({ type: 'blurredPanorama' }), editor),
+      renderAr360Page(turning(), { ...editor, mode: 'scene' }),
+    ]) {
+      expect(html).not.toContain('lp-still');
+      expect(html).not.toContain('data-still');
+    }
   });
 });
 

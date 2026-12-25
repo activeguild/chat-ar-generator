@@ -21,7 +21,7 @@ import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
-import { startLpScenery } from './lp-scenery.js';
+import { keepStill, startLpScenery } from './lp-scenery.js';
 import { revealOnScroll } from './lp-scroll-in.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
@@ -671,7 +671,9 @@ export function startAr360(THREE, config) {
   /** LP の後ろに敷く景色に、元の画像を使う。粗い景色があれば HTML に敷いてある */
   function showLpPanorama() {
     const lpPano = $('lpPano');
-    if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
+    // LP の編集画面で、前に描いた絵を見せているときは替えない
+    if (lpPano && !lpPano.classList.contains('lp-pano-still'))
+      lpPano.style.backgroundImage = `url("${config.panorama}")`;
   }
   // ---------- 3D の基本 ----------
   let renderer;
@@ -743,6 +745,7 @@ export function startAr360(THREE, config) {
       () => {},
     );
   }
+  let baseSettled = false;
   loadPanorama(
     loadTexture,
     config,
@@ -752,6 +755,7 @@ export function startAr360(THREE, config) {
       sceneChange.arrive('base', tex);
     },
     (ok) => {
+      baseSettled = true;
       loaded(ok ? '' : '360度画像を読み込めませんでした。');
       loadClearScene('base');
     },
@@ -768,11 +772,13 @@ export function startAr360(THREE, config) {
     resize();
     stopScenery = startLpScenery({
       canvas: $('gl'),
-      image: () => skyMat.map,
+      // 編集画面では、粗い景色を挟まずに元の画像を待つ（直すたびに粗い景色へ戻ってちらつくため）
+      image: () => (editor && !baseSettled ? null : skyMat.map),
       draw(angle) {
         lpSky.rotation.y = sky.rotation.y;
         camera.rotation.set(0, -angle, 0);
         renderer.render(lpScene, camera);
+        if (editor) keepStill($('gl'), $('lpPano'));
       },
       turning,
     });
