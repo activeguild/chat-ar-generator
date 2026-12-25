@@ -14,6 +14,7 @@ import {
   ENTRANCES,
   LP_BUTTON_MOTIONS,
   LP_ENTRANCES,
+  LP_HEADING_MARKS,
   LP_PATTERNS,
   OBJECT_INFO_DESCRIPTION,
   OBJECT_MOTIONS,
@@ -156,6 +157,12 @@ const LP_SCHEMA = {
       enum: [...LP_BUTTON_MOTIONS],
       description:
         '開始ボタンの動き。どこを押せば始まるかに目を向ける。none（動かさない）/ ripple（ボタンの周りに輪が広がる）/ shine（ボタンの上を光が横切る）。ボタンの場所と大きさは動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+    },
+    headingMark: {
+      type: 'string',
+      enum: [...LP_HEADING_MARKS],
+      description:
+        '見出しの飾り。LP の見出しすべてに付く。none（なし）/ marker（文字の下半分に蛍光ペン）/ underline（見出しの下に短い線）/ rays（見出しの両わきに斜めの線。＼ 見出し ／）。色はボタンの色から決まる。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
     },
     blocks: {
       type: 'array',

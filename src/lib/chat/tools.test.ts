@@ -1176,6 +1176,12 @@ describe('TOOLS', () => {
                   description:
                     '開始ボタンの動き。どこを押せば始まるかに目を向ける。none（動かさない）/ ripple（ボタンの周りに輪が広がる）/ shine（ボタンの上を光が横切る）。ボタンの場所と大きさは動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
                 },
+                headingMark: {
+                  type: 'string',
+                  enum: ['none', 'marker', 'underline', 'rays'],
+                  description:
+                    '見出しの飾り。LP の見出しすべてに付く。none（なし）/ marker（文字の下半分に蛍光ペン）/ underline（見出しの下に短い線）/ rays（見出しの両わきに斜めの線。＼ 見出し ／）。色はボタンの色から決まる。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+                },
                 blocks: {
                   type: 'array',
                   description:
@@ -1880,6 +1886,12 @@ describe('prompt の LP と画像', () => {
     expect(SYSTEM_PROMPT).toContain(
       '速さ・色・大きさは選べず、ボタンそのものを揺らす・弾ませること、共有ボタンなどほかのボタンを動かすことはできない',
     );
+    // 見出しの飾りを勧める場面と、できないこと（lp-heading-mark.md の R7）
+    expect(SYSTEM_PROMPT).toContain(
+      'キャンペーン・お店の宣伝・子ども向けは marker、上品・展示・会社の案内は underline、にぎやかなイベント・お祝い・セールは rays。すっきりした見た目を求められたら付けない',
+    );
+    expect(SYSTEM_PROMPT).toContain('9 文字を超える見出しでは marker か underline にする');
+    expect(SYSTEM_PROMPT).toContain('色・太さ・長さや、見出しごとの飾りは選べない');
     // よくある質問を出す場面と、書いてよいこと（lp-faq.md の R5）
     expect(SYSTEM_PROMPT).toContain(
       'LP の部品の現れ方（lp.entrance）は、ページを開いたときに文と部品が上から順に現れる動き。360 度・画像トラッキングのどちらでも使える',

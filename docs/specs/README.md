@@ -161,6 +161,7 @@
 | [photo-qr.md](./photo-qr.md) | 撮影ボタンの写真に、その AR を開く QR コードを入れる（360 度） | 確定 |
 | [photo-frame-choice-samples.md](./photo-frame-choice-samples.md) | チャットで写真の枠を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
 | [lp-button-motion.md](./lp-button-motion.md) | LP（開始画面）の開始ボタンに、目を引く動きを付ける（360 度・画像トラッキング） | 確定 |
+| [lp-heading-mark.md](./lp-heading-mark.md) | LP（開始画面）の見出しに、飾りを付ける（360 度・画像トラッキング） | 確定 |
 | [ar360-look-hint.md](./ar360-look-hint.md) | 360 度の体験を始めた直後に、スマホを動かして見回せることを案内する | 確定 |
 | [ambient-sound-kinds.md](./ambient-sound-kinds.md) | 環境音に、川のせせらぎ・たき火・セミの声・風鈴を足す（360 度） | 確定 |
 | [lp-callout.md](./lp-callout.md) | LP（開始画面）に、特典やお知らせを目立たせる「お知らせの枠」を置く（360 度・画像トラッキング） | 確定 |
