@@ -627,11 +627,12 @@ function createShootingStars(THREE, palette, count, reduceMotion, place) {
   };
   const sky = Array.from({ length: count }, (_, i) => {
     palette[i % palette.length].toArray(col, i * 4);
-    const period = between(4, 8);
+    const flight = between(0.8, 1.2); // 流れている秒数
+    const period = flight + between(3, 7);
     return {
       period,
       time: Math.random() * period,
-      flight: between(0.8, 1.2), // 流れている秒数
+      flight,
       path: newPath(i),
     };
   });
@@ -663,8 +664,11 @@ function createShootingStars(THREE, palette, count, reduceMotion, place) {
       vec3 tailEnd = ( modelViewMatrix * vec4( tail, 1.0 ) ).xyz;
       vec3 across = cross( mvPosition.xyz - tailEnd, mvPosition.xyz );
       across /= max( length( across ), 1e-6 );
+      float unit = length( modelViewMatrix[ 1 ].xyz );
+      // 編集画面では流れる所までカメラを寄せられる。目の前を太い帯が横切らないよう、近い筋は消す
+      vColor.a *= smoothstep( 8.0, 20.0, length( mix( tailEnd, mvPosition.xyz, 0.5 ) ) / unit );
       mvPosition.xyz = mix( tailEnd, mvPosition.xyz, position.x + 0.5 );
-      mvPosition.xyz += across * position.y * length( modelViewMatrix[ 1 ].xyz );
+      mvPosition.xyz += across * position.y * unit;
       gl_Position = projectionMatrix * mvPosition;`,
       );
     // 頭の芯（絵の明るい所）だけを白へ寄せる。にじみと尾は選んだ色のまま

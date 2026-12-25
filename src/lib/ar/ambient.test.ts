@@ -64,8 +64,13 @@ describe.each([
     const ambient = create(type, false);
     ambient.update(0, undefined);
     const placed = positions(ambient.object);
-    ambient.update(0.05, undefined);
-    expect(positions(ambient.object)).not.toEqual(placed);
+    // 流れ星は、1 本も流れていない間がある。間の最大（7 秒）より長く進めて、動いたコマがあることを見る
+    let moved = false;
+    for (let t = 0; t < 8; t += 0.05) {
+      ambient.update(0.05, undefined);
+      moved ||= positions(ambient.object).some((v, i) => v !== placed[i]);
+    }
+    expect(moved).toBe(true);
   });
 });
 
@@ -881,12 +886,12 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
     expect(jump).toBeLessThan(0.2);
     for (const list of shone) {
       const done = list.filter((s) => !Number.isNaN(s.to));
-      expect(done.length).toBeGreaterThan(4); // 50 秒で、最も間のあく 8 秒ごとでも 6 本
+      expect(done.length).toBeGreaterThan(4); // 50 秒で、最も間のあく 8.2 秒ごとでも 6 本
       done.forEach(({ from, to }, k) => {
         expect(to - from).toBeGreaterThan(0.65);
         expect(to - from).toBeLessThan(1.35);
         const next = list[k + 1];
-        if (next) expect(next.from - to).toBeGreaterThan(2.5);
+        if (next) expect(next.from - to).toBeGreaterThan(3 - step * 2); // 前後 1 コマぶんの誤差
       });
     }
   });
@@ -943,6 +948,8 @@ describe('流れ星（docs/specs/ambient-shooting-star.md）', () => {
     expect(shader.vertexShader).toContain('modelViewMatrix * vec4( spot, 1.0 )');
     expect(shader.vertexShader).toContain('modelViewMatrix * vec4( tail, 1.0 )');
     expect(shader.vertexShader).not.toContain('#include <project_vertex>');
+    // 編集画面で寄っても、カメラの目の前では見えない（決定 10）
+    expect(shader.vertexShader).toContain('vColor.a *= smoothstep( 8.0, 20.0,');
   });
 
   // 描く順は、花火 -4・光の輪 -1・部品 0（決定 2）
