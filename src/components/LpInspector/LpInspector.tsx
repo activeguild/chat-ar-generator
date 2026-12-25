@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import {
+  clearShare,
   type Lp,
   type LpBlock,
   lpMoves,
@@ -116,6 +117,11 @@ export function LpInspector({
           onUpload={onUpload}
           onCutOut={onCutOut}
         />
+        {!isImageTracking(config) && current === clearShare(config) && (
+          <p className={styles.note}>
+            見つけるゲームのクリアのカードにも、同じ文言のボタンが出ます
+          </p>
+        )}
       </FieldGroup>
     );
   }

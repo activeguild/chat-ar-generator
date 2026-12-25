@@ -19,7 +19,7 @@ import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
-import { copyUrl as copyText, startLpShare } from './lp-share.js';
+import { copyUrl as copyText, shareOnClick, startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
@@ -578,6 +578,20 @@ export function startDoneCode(resized) {
     resized();
     note.scrollIntoView({ block: 'nearest' });
   });
+  return () => {
+    note.textContent = '';
+  };
+}
+
+/**
+ * クリアのカードから友だちに送れるようにする（docs/specs/find-game-clear-share.md）。前の案内を消す関数を返す。
+ * 案内が出るとカードの中身が伸びるので、resized で収め直してもらう
+ */
+export function startDoneShare(resized) {
+  const button = document.getElementById('doneShare');
+  if (!button) return () => undefined;
+  const note = document.getElementById('doneShared');
+  shareOnClick(button, note, resized);
   return () => {
     note.textContent = '';
   };
@@ -1980,8 +1994,10 @@ export function startAr360(THREE, config) {
     for (const name of ['tabindex', 'role', 'aria-label']) doneBody.removeAttribute(name);
   }
   const clearCopyNote = startDoneCode(fitDoneCard);
+  const clearShareNote = startDoneShare(fitDoneCard);
   function openDoneCard() {
     clearCopyNote();
+    clearShareNote();
     // 操作をしまうとフォーカスが外れるので、先に控える
     const before = document.activeElement;
     doneCard.hidden = false;

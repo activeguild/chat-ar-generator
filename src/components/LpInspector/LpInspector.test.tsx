@@ -6,7 +6,7 @@ import { editConfig, editUploads } from '../../../test/editConfig';
 import { iconOf } from '../../../test/iconOf';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ArConfig } from '../../lib/ar/config';
-import type { LpBlock } from '../../lib/ar360/config';
+import type { Ar360Config, LpBlock } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
 import { LpLayers } from '../LpLayers/LpLayers';
@@ -449,6 +449,40 @@ describe('LpInspector', () => {
     expect(field).toHaveAccessibleDescription('1 文字以上にしてください');
     fireEvent.change(field, { target: { value: 'あ'.repeat(21) } });
     expect(field).toHaveAccessibleDescription('20 文字以下にしてください');
+  });
+
+  describe('クリアのカードにも出る共有ボタンの説明（find-game-clear-share.md の R6）', () => {
+    const NOTE = '見つけるゲームのクリアのカードにも、同じ文言のボタンが出ます';
+    const shares = withBlocks([
+      { type: 'button', text: '始める' },
+      { type: 'share', text: '友だちに教える' },
+      { type: 'share', text: 'みんなに知らせる' },
+    ]) as Ar360Config;
+    const cleared = {
+      ...shares,
+      features: {
+        ...shares.features,
+        findGame: true,
+        completion: { type: 'message' as const, heading: 'おめでとう', text: '' },
+      },
+    };
+
+    it('カードに出る、いちばん上の共有ボタンだけに説明を添える', () => {
+      const { unmount } = render(<Harness initial={cleared} startSelected={1} />);
+      expect(screen.getByText(NOTE)).toBeInTheDocument();
+      unmount();
+      render(<Harness initial={cleared} startSelected={2} />);
+      expect(screen.getByRole('group', { name: '3 番目: 共有ボタン' })).toBeInTheDocument();
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it('クリアのメッセージが無い作品・共有ボタンでない部品には添えない', () => {
+      const { unmount } = render(<Harness initial={shares} startSelected={1} />);
+      expect(screen.queryByText(NOTE)).toBeNull();
+      unmount();
+      render(<Harness initial={shares} startSelected={0} />);
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
   });
 
   it('カウントダウン: 見出し・日時・過ぎた後の文を直す。誤りはその欄に出す（lp-countdown.md の R5）', async () => {

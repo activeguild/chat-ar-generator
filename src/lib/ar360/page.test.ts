@@ -730,6 +730,56 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
     expect(parts('.done-actions')).toEqual(['doneReplay']);
   });
 
+  describe('友だちに送るボタン（find-game-clear-share.md）', () => {
+    const withShares = (texts: string[], overrides: Partial<Ar360Config> = {}) =>
+      render({
+        ui: { ...config.ui, photo: 'bottom' },
+        features: {
+          ...config.features,
+          completion: { type: 'message', heading: 'おめでとう', text: '受付へどうぞ' },
+        },
+        lp: {
+          ...config.lp,
+          blocks: [
+            { type: 'button', text: '始める' },
+            ...texts.map((text) => ({ type: 'share' as const, text })),
+          ],
+        },
+        ...overrides,
+      });
+
+    it('LP に共有ボタンがあれば、いちばん上のものと同じ文言のボタンを「もう一度遊ぶ」の前に、案内を文の最後に持つ（R1・R3）', () => {
+      const doc = withShares(['<b>みんな</b>に', '友だちに教える']);
+      const actions = Array.from(doc.querySelectorAll('.done-actions > button'));
+      expect(
+        actions.map((e) => [e.id, e.textContent, e.className, e.getAttribute('type')]),
+      ).toEqual([
+        ['donePhoto', '記念写真を撮る', 'btn btn-main', 'button'],
+        ['doneShare', '<b>みんな</b>に', 'btn btn-line', 'button'],
+        ['doneReplay', 'もう一度遊ぶ', 'btn btn-text', 'button'],
+      ]);
+      const note = doc.querySelector('.done-body > :last-child');
+      expect([note?.id, note?.getAttribute('role'), note?.textContent]).toEqual([
+        'doneShared',
+        'status',
+        '',
+      ]);
+    });
+
+    it('LP に共有ボタンが無ければ、ボタンも案内も置かない（R5）', () => {
+      const doc = withShares([]);
+      expect(doc.getElementById('doneReplay')).not.toBeNull();
+      expect(doc.getElementById('doneShare')).toBeNull();
+      expect(doc.getElementById('doneShared')).toBeNull();
+    });
+
+    it('クリアのメッセージが無ければ、共有ボタンは LP だけに置く（R5）', () => {
+      const doc = withShares(['友だちに教える'], { features: config.features });
+      expect(doc.querySelector('.lp-share')).not.toBeNull();
+      expect(doc.getElementById('doneShare')).toBeNull();
+    });
+  });
+
   it('撮影ボタンがあっても、クリアのメッセージが無ければ「記念写真を撮る」は置かない', () => {
     const doc = render({ ui: { ...config.ui, photo: 'bottom' } });
     expect(doc.getElementById('photo')).not.toBeNull();

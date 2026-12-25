@@ -69,6 +69,7 @@
 | [find-game-found-mark.md](./find-game-found-mark.md) | 見つけるゲームで、見つけた物のラベルに ✓ の印を付ける | 確定 |
 | [find-game-replay.md](./find-game-replay.md) | 見つけるゲームを、ページを開き直さずにもう一度遊べるようにする | 確定 |
 | [find-game-clear-photo.md](./find-game-clear-photo.md) | 見つけるゲームのクリアのカードから、そのまま記念写真を撮れるようにする（360 度） | 確定 |
+| [find-game-clear-share.md](./find-game-clear-share.md) | 見つけるゲームのクリアのカードから、友だちに体験を送れるようにする（360 度） | 確定 |
 | [find-game-clear-landscape.md](./find-game-clear-landscape.md) | スマホを横に持って遊んでも、クリアのカードの文とボタンが切れないようにする（360 度） | 確定 |
 | [find-game-clear-code.md](./find-game-clear-code.md) | 見つけるゲームのクリアのカードに、クーポンコード・合言葉を出してコピーできるようにする（360 度） | 確定 |
 | [find-game-decoy.md](./find-game-decoy.md) | 見つけるゲームに、はずれの物を混ぜる（360 度） | 確定 |

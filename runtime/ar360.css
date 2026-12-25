@@ -347,6 +347,9 @@ body.info-open .status:not(.has-tape) {
 .icon-link {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17H7A5 5 0 0 1 7 7h2'/%3E%3Cpath d='M15 7h2a5 5 0 1 1 0 10h-2'/%3E%3Cline x1='8' x2='16' y1='12' y2='12'/%3E%3C/svg%3E");
 }
+.icon-share {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cpath d='m8.59 13.51 6.83 3.98'/%3E%3Cpath d='m15.41 6.51-6.82 3.98'/%3E%3C/svg%3E");
+}
 .icon-alert {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
 }
@@ -1768,6 +1771,23 @@ body.photo-open #done.card {
 #doneCopied:not(:empty) {
   padding: 0 12px 4px 0;
 }
+/* 友だちに送る（docs/specs/find-game-clear-share.md）。URL は途中に切れ目が無いので折り返す */
+#doneShared {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+/* 隠すと、入れた文を読み上げソフトが読まないことがあるので、空のあいだは間だけを消す */
+#doneShared:empty {
+  margin-top: -8px;
+}
+/* 塗ったボタンに付いて見えないよう、下線の文字の前より広く空ける */
+#donePhoto + #doneShare {
+  margin-top: 4px;
+}
+/* 長い文言が折り返しても、最後の行に 1〜2 文字だけ残らないようにする */
+#doneShare span {
+  text-wrap: balance;
+}
 .done-actions {
   flex: none;
   display: flex;
@@ -1799,6 +1819,8 @@ body.photo-open #done.card {
   }
   .done-actions {
     align-self: center;
+    /* 共有のボタンの文言が長くても、文を読む幅を残す */
+    max-width: 45%;
     /* 右上の × に重ねない */
     padding-top: 28px;
     margin-bottom: 0;
