@@ -174,6 +174,7 @@ describe('TOOLS', () => {
     );
     expect(section).toContain('始めは名前が見えないので、何を探すかは LP の文に書く');
     // find-game-hint.md の R8
+    expect(section).toContain('子ども連れ・店頭・イベントなど、最後まで遊んでクリアしてほしい体験');
     expect(section).toContain(
       'features.findHint を true にすると、20 秒の間 1 つも見つからないとき',
     );

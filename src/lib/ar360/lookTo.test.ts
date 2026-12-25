@@ -119,6 +119,22 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
     expect(arrowTo(place, axes(hold({ pitch: 0 })), phone, 0)).not.toBeNull();
   });
 
+  it('右の端にだけ帯があれば、右は帯の手前まで、左は画面の端までを見える所とみなす（find-game-hint.md の R4）', () => {
+    const [width, from, to] = [844, 0, 752];
+    const wide = openArea(60 * DEG, width / 390, 0, 1);
+    const area = {
+      ...wide,
+      left: wide.width * (1 - from / (width / 2)),
+      right: wide.width * (to / (width / 2) - 1),
+    };
+    const at1m = (px: number) => ({ x: wide.width * (px / (width / 2) - 1), y: 0, z: -1 });
+    const point = (px: number) => arrowTo(at1m(px), axes(hold({ pitch: 0 })), area, 0);
+    expect(point(740)).toBeNull();
+    expect(point(764)).toBeCloseTo(0);
+    expect(point(2)).toBeNull();
+    expect(point(-10)).toBeCloseTo(Math.PI);
+  });
+
   it.each([
     ['上', 0, 45, 0, 90],
     ['下', 0, -45, 0, -90],

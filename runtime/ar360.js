@@ -376,15 +376,26 @@ export function sideBehind(place, { up, forward }, kept) {
 /**
  * 説明の出ている物のほうを指す矢印の、画面の中での向き（rad。右が 0、上が 90 度）。見える所（openArea）にあれば null。
  * place は物の場所（体験する人が原点）、camera はカメラの右・上・前の向き（right・up・forward。長さ 1）、
- * side は sideBehind の答え。画面の中の向きで返すので、スマホをどう傾けて持っていても、実際の向きを指す
+ * area の left・right は、左右の端に帯があるときの、中央からそれぞれの端までの長さ。side は sideBehind の答え。画面の中の向きで返すので、スマホをどう傾けて持っていても、実際の向きを指す
  */
-export function arrowTo(place, camera, { width, above, below, raise }, side) {
+export function arrowTo(
+  place,
+  camera,
+  { width, left = width, right: edge = width, above, below, raise },
+  side,
+) {
   const { right, up, forward } = camera;
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
   const x = dot(place, right);
   const y = dot(place, up);
   const front = dot(place, forward);
-  if (front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front) {
+  if (
+    front > 0 &&
+    x <= edge * front &&
+    x >= -left * front &&
+    y <= above * front &&
+    y >= -below * front
+  ) {
     return null;
   }
   // 体の後ろにある物へは、頭の上や足の下を通る近道ではなく、体を回してもらう
@@ -1037,8 +1048,13 @@ export function startAr360(THREE, config) {
       const place = placeOf(o).sub(camera.position);
       pointed.side = sideBehind(place, pose, pointed.side);
       const open = areaAbove(cardTop);
-      const covered = Math.max(left, window.innerWidth - right) / (window.innerWidth / 2);
-      angle = arrowTo(place, pose, { ...open, width: open.width * (1 - covered) }, pointed.side);
+      const middle = window.innerWidth / 2;
+      const area = {
+        ...open,
+        left: open.width * (1 - left / middle),
+        right: open.width * (right / middle - 1),
+      };
+      angle = arrowTo(place, pose, area, pointed.side);
     }
     if (o && angle === null && greeting === o) {
       greeting = null;
