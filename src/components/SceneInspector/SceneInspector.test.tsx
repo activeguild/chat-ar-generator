@@ -7,13 +7,13 @@ import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import { SCENES } from '../../lib/ar360/scenes';
+import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
 import type { UploadedImage } from '../../lib/projects/types';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import {
   SceneHierarchy,
   type SceneSection,
   type SceneSelection,
-  SHAPE_NAMES,
 } from '../SceneHierarchy/SceneHierarchy';
 import { SceneInspector } from './SceneInspector';
 

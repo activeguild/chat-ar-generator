@@ -1,11 +1,11 @@
 import { ChevronDown } from 'lucide-react';
 import { shapeSampleImage } from '../../lib/ar/shapeSamples';
 import { type Ar360Config, OBJECT_SHAPES } from '../../lib/ar360/config';
+import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
 import { SampleChoices } from '../SampleChoices/SampleChoices';
-import { SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import styles from './ShapePicker.module.scss';
 
 type Shape = Ar360Config['objects'][number]['shape'];

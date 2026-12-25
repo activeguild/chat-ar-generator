@@ -6,6 +6,8 @@
   --amber: #f2a541;
   --teal: #2ec4b6;
   --veil: rgba(20, 33, 61, 0.72);
+  --list-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E");
+  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --bg: #fbf7ef;
   --text: #14213d;
   --muted: #4a5670;
@@ -101,12 +103,30 @@ canvas#gl {
   vertical-align: top;
   /* 地の余白は段の隙間（8px）へはみ出させ、段を高くしない。高くすると、背の低い画面でクリアのカードが部品に重なる（fitDoneCard） */
   margin: -4px 0;
-  padding: 4px 12px;
+  position: relative;
+  padding: 4px 36px 4px 12px;
   border-radius: 8px;
   background: var(--veil);
+  font-size: inherit;
+  text-align: center;
+  /* 上から始めたドラッグでも見回せるよう指は通し、押したかは ar360.js で見る（docs/specs/find-game-list.md） */
+  pointer-events: none;
   /* 見つける順番があるときは、次に探す物を 2 行目に出す */
   white-space: pre-line;
   color: var(--paper);
+}
+/* 押すと一覧が開くことを伝える印 */
+#count::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  width: 17px;
+  height: 17px;
+  margin-top: -8.5px;
+  background: currentColor;
+  -webkit-mask: var(--list-icon) center / contain no-repeat;
+  mask: var(--list-icon) center / contain no-repeat;
 }
 .note {
   /* 案内は 1 行を占め、ボタンとは並べない */
@@ -1494,6 +1514,113 @@ body.photo-open #done.card {
   height: 3px;
   background: #2e6be5;
   pointer-events: none;
+}
+/* 見つけた物・まだの物の一覧（docs/specs/find-game-list.md） */
+#foundList {
+  width: min(100% - 32px, 340px);
+  max-width: none;
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 28px rgba(20, 33, 61, 0.35);
+}
+/* display が dialog の閉じている間の非表示より強いので、開いている間だけ書く */
+#foundList[open] {
+  display: flex;
+}
+#foundList::backdrop {
+  /* 古いブラウザの ::backdrop には :root の変数が届かない */
+  background: rgba(20, 33, 61, 0.72);
+}
+.found-box {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 0 18px;
+}
+#foundHeading {
+  flex: none;
+  margin: 0 20px 8px;
+  font-size: 1.25rem;
+  line-height: 1.35;
+  text-align: center;
+}
+#foundList ul {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 20px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#foundList ul:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: -3px;
+}
+#foundList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  line-height: 1.5;
+}
+.found-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  opacity: 0.6;
+}
+.found .found-mark {
+  border: 0;
+  background: var(--amber);
+  opacity: 1;
+}
+.found .found-mark::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  -webkit-mask: var(--check-icon) center / 14px no-repeat;
+  mask: var(--check-icon) center / 14px no-repeat;
+}
+.found-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.found-state {
+  flex: none;
+  color: #4a5670;
+  font-size: 0.85rem;
+}
+#foundClose {
+  flex: none;
+  align-self: center;
+  margin-top: 12px;
+  padding: 12px 32px;
+  background: var(--ink);
+  color: var(--paper);
+  /* 続けて押しても、ダブルタップの拡大にしない */
+  touch-action: manipulation;
+}
+/* スマホの横向き。1 行でも多く見せる */
+@media (orientation: landscape) and (max-height: 479.98px) {
+  .found-box {
+    padding: 14px 0 12px;
+  }
+  #foundList li {
+    padding: 6px 0;
+  }
 }
 /* 押すと出る説明（docs/specs/ar360-tap-info.md・part-tap-info.md。画像トラッキングのページでも使う） */
 .part-info {

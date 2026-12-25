@@ -16,21 +16,11 @@ import {
   shownLpPattern,
   showsPhoto,
 } from './config';
+import { escapeHtml } from './escapeHtml';
+import { foundListView } from './foundList';
 import { placeObjects } from './layout';
 import { shineColor } from './readability';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string);
-}
 
 // <script> の中に置く JSON。`</script>` や `<!--` で抜け出せないよう、< を < にする
 export function embedJson(value: unknown): string {
@@ -114,7 +104,10 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
   const { ui } = config;
   const parts: [Ui[keyof Ui] | undefined, string][] = [
     [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
-    [ui.counter, `<div class="count"><span id="count">${firstCount(config)}</span></div>`],
+    [
+      ui.counter,
+      `<div class="count"><button id="count" type="button" aria-haspopup="dialog">${firstCount(config)}</button></div>`,
+    ],
     [
       ui.viewToggle,
       '<div class="seg" role="group" aria-label="背景の切り替え"><button id="mCam" type="button" aria-pressed="false">カメラ</button><button id="mPano" type="button" aria-pressed="true">360度画像</button></div>',
@@ -377,6 +370,7 @@ const NESTED_SCRIPTS = [
   'ambient-sound.js',
   'come-back.js',
   'context-lost.js',
+  'found-list.js',
   'frame-pace.js',
   'look-hint.js',
   'lp-countdown.js',
@@ -446,7 +440,7 @@ ${indent([LOOK_HINT, GUIDE, ...uiParts(config, 'bottom')])}</div>
 <div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
-${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
+${features.findGame ? doneView(config) : ''}${foundListView(config)}${photoView(config.ui)}
 ${renderLp(pageLp(config.lp, editor), howToText(config), panoramaPreview)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module" id="ar-program">
