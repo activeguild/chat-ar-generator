@@ -11,6 +11,18 @@ const embedded = (doc: Document) =>
   JSON.parse(doc.getElementById('ar-config')?.textContent ?? 'null');
 
 describe('renderImageTrackingPage', () => {
+  it('LP の「流れ」の手順に、絵を出す（lp-step-icons.md の R1）', () => {
+    const steps = [
+      { title: '読み取る', detail: '', icon: 'scan' as const },
+      { title: '見せる', detail: '' },
+    ];
+    const blocks = [...itConfig.lp.blocks, { type: 'steps' as const, steps }];
+    const doc = parse(renderImageTrackingPage({ ...itConfig, lp: { ...itConfig.lp, blocks } }));
+    expect(
+      [...doc.querySelectorAll('.lp-steps.lp-steps-pictures i')].map((e) => e.className),
+    ).toEqual(['icon icon-scan']);
+  });
+
   it('題名・説明・LP・案内・カメラの下地を出し、ランタイムを同じフォルダから読む', () => {
     const doc = parse(renderImageTrackingPage(itConfig));
     expect(doc.title).toBe('新商品のポスター');

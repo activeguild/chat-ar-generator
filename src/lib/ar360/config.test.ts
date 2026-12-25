@@ -1677,13 +1677,13 @@ describe('LP の流れ（lp-steps.md の R1）', () => {
   });
 
   it('手順に、用意した絵を付けられる（lp-step-icons.md の R1）', () => {
-    for (const icon of STEP_ICONS) {
+    for (const icon of [...STEP_ICONS, 'none']) {
       const config = withSteps([{ ...step(), icon }, step()]);
       expect(parseAr360Config(config)).toEqual({ ok: true, config });
     }
   });
 
-  it.each(['rocket', 'none', ''])('用意していない絵（%j）は断る', (icon) => {
+  it.each(['rocket', ''])('用意していない絵（%j）は断る', (icon) => {
     const result = parseAr360Config(withSteps([step(), { ...step(), icon }]));
     expect(result.ok ? [] : result.errors).toEqual([
       expect.stringMatching(/^lp\.blocks\.1\.steps\.1\.icon: /),

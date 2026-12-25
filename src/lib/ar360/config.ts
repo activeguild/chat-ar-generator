@@ -208,8 +208,8 @@ const LpBlock = z.discriminatedUnion('type', [
             .object({
               title: z.string().min(1).max(20),
               detail: z.string().max(100),
-              // 番号の丸に入れる絵。省くと番号（docs/specs/lp-step-icons.md）
-              icon: z.enum(STEP_ICONS).optional(),
+              // 番号の丸に入れる絵。省くか none なら番号（docs/specs/lp-step-icons.md）
+              icon: z.enum([...STEP_ICONS, 'none']).optional(),
             })
             .strict(),
         )
@@ -412,6 +412,11 @@ export const LpSchema = z
   .strict();
 
 export type Lp = z.infer<typeof LpSchema>;
+
+/** 流れの手順の絵。付けないときは null */
+export function stepIcon({ icon }: { icon?: StepIcon | 'none' }): StepIcon | null {
+  return icon === undefined || icon === 'none' ? null : icon;
+}
 
 /** 部品が現れる動きを付けた LP か（設定に無いのは「動かさない」と同じ） */
 export function lpMoves({ entrance }: Lp): boolean {

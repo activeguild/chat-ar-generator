@@ -89,3 +89,79 @@ describe('keepLpOmitted（lp-heading-mark.md の R7）', () => {
     expect(keepLpOmitted(none, lp())).toEqual({ lp: lp(), notice: '' });
   });
 });
+
+describe('keepLpOmitted（流れの手順の絵。lp-step-icons.md の R7）', () => {
+  type Step = Extract<Lp['blocks'][number], { type: 'steps' }>['steps'][number];
+  const step = (title: string, icon?: Step['icon']): Step => ({
+    title,
+    detail: '',
+    ...(icon && { icon }),
+  });
+  const flow = (...flows: Step[][]): Lp => ({
+    ...lp(),
+    blocks: [
+      { type: 'button', text: '始める' },
+      ...flows.map((steps) => ({ type: 'steps' as const, steps })),
+    ],
+  });
+  const before = flow([step('体験する', 'scan'), step('見せる', 'store'), step('帰る')]);
+  const icons = (config: Lp) =>
+    config.blocks.flatMap((b) => (b.type === 'steps' ? [b.steps.map((s) => s.icon)] : []));
+
+  it('省いた手順に前の絵を残し、やめ方を伝える', () => {
+    const next = flow([step('体験する'), step('見せる'), step('帰る')]);
+    expect(keepLpOmitted(before, next)).toEqual({
+      lp: before,
+      notice:
+        '流れ（steps）の手順の icon（「体験する」の scan・「見せる」の store）は書かれていなかったので、前の値を残しました。絵をやめるときは、その手順の icon に "none" を書いてください。',
+    });
+  });
+
+  it.each([
+    ['並べ替えた手順は見出しで探す', ['帰る', '見せる', '体験する'], [undefined, 'store', 'scan']],
+    [
+      '見出しを変えた手順は、同じ順番の絵を残す',
+      ['遊ぶ', '見せる', '帰る'],
+      ['scan', 'store', undefined],
+    ],
+    [
+      '手順を足しても、見出しが同じなら残す',
+      ['着く', '体験する', '見せる', '帰る'],
+      [undefined, 'scan', 'store', undefined],
+    ],
+    ['数も見出しも違えば残さない', ['着く', '書く'], [undefined, undefined]],
+    [
+      '別の順番へ動いた手順の絵を、新しい手順に付けない',
+      ['書く', '体験する', '帰る'],
+      [undefined, 'scan', undefined],
+    ],
+  ])('%s', (_, titles, expected) => {
+    expect(icons(keepLpOmitted(before, flow(titles.map((t) => step(t)))).lp)).toEqual([expected]);
+  });
+
+  it('同じ見出しの手順は、同じ順番のものから残す', () => {
+    const twice = flow([step('手順', 'pin'), step('手順', 'gift')]);
+    expect(icons(keepLpOmitted(twice, flow([step('手順'), step('手順')])).lp)).toEqual([
+      ['pin', 'gift'],
+    ]);
+  });
+
+  it('書いた値（none も）はそのまま使い、何も伝えない', () => {
+    const next = flow([step('体験する', 'none'), step('見せる', 'bag'), step('帰る')]);
+    expect(keepLpOmitted(before, next)).toEqual({ lp: next, notice: '' });
+    expect(keepLpOmitted(next, flow([step('体験する'), step('見せる'), step('帰る')])).notice).toBe(
+      '流れ（steps）の手順の icon（「見せる」の bag）は書かれていなかったので、前の値を残しました。絵をやめるときは、その手順の icon に "none" を書いてください。',
+    );
+  });
+
+  it('流れが 2 つあれば、上から同じ番目どうしで比べる。前に無い流れには何も足さない', () => {
+    const two = flow([step('a', 'pin'), step('b')], [step('a', 'gift'), step('b')]);
+    const plain = [step('a'), step('b')];
+    expect(icons(keepLpOmitted(two, flow(plain, plain, plain)).lp)).toEqual([
+      ['pin', undefined],
+      ['gift', undefined],
+      [undefined, undefined],
+    ]);
+    expect(keepLpOmitted(null, flow(plain))).toEqual({ lp: flow(plain), notice: '' });
+  });
+});

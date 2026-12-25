@@ -412,7 +412,7 @@ describe('renderAr360Page の LP', () => {
           type: 'steps',
           steps: [
             { title: '<b>体験</b>する', detail: '' },
-            { title: '見せる', detail: '1 階\n<i>受付</i>で' },
+            { title: '見せる', detail: '1 階\n<i>受付</i>で', icon: 'none' },
             { title: '受け取る', detail: ' \n　' },
           ],
         },
@@ -471,6 +471,7 @@ describe('renderAr360Page の LP', () => {
       ];
       const doc = render(blocks({ type: 'button', text: '始める' }, { type: 'steps', steps }));
       const name = doc.querySelector('.lp-steps i')?.classList[1];
+      expect(name).toBe(icon === 'camera' ? 'icon-shoot' : `icon-${icon}`);
       expect(css).toContain(`\n.${name} {\n  --icon: url(`);
     }
   });
