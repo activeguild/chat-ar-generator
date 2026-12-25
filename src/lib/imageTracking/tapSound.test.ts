@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPressSound, tapSoundPitch } from '../../../runtime/tap-sound.js';
+import { createPressSound } from '../../../runtime/press-sound.js';
+import { tapSoundPitch } from '../../../runtime/tap-sound.js';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { TAP_SOUNDS, type TapSound } from '../ar360/config';
 import { nextRequests } from '../chat/nextRequests';
@@ -103,6 +104,9 @@ describe('使い方（R7）', () => {
     expect(renderImageTrackingPage(make('bell', 'top'))).toContain(
       '画面を押すと音が鳴ります（「音あり」を押すと消せます）。',
     );
+    // 欄の見出しは、中身に合わせる（360 度のパソコンでの操作・拡大は、画像トラッキングには無い）
+    expect(renderImageTrackingPage(make('bell'))).toContain('<summary><span>音について</span>');
+    expect(renderImageTrackingPage(make('bell'))).not.toContain('パソコンでの操作');
   });
 });
 

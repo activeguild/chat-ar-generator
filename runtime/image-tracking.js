@@ -22,6 +22,7 @@ import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
+import { createPressSound } from './press-sound.js';
 import {
   addAccents,
   balloonGeometry,
@@ -38,7 +39,6 @@ import {
 } from './shapes.js';
 import { createSparkPoints, dotTexture } from './spark-points.js';
 import { cameraTrouble, showTrouble } from './start-trouble.js';
-import { createPressSound } from './tap-sound.js';
 import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;

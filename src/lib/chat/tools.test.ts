@@ -1914,7 +1914,9 @@ describe('画像トラッキングの新しい部品・演出（R21〜R25）', (
     expect(line).toContain('タップの演出と一緒に提案する');
     expect(line).toContain('動画・声が流れている間は、小さく重ねて鳴る');
     expect(line).toContain('音声ファイル（録音した声や曲）は選べない');
-    expect(SYSTEM_PROMPT).not.toContain('画像トラッキングには押したときの音が無い');
+    expect(SYSTEM_PROMPT).toContain(
+      '音のボタン（ui.sound）は、動画・ナレーション・声のある部品・押したときの音（features.tapSound）のどれかがあるときだけ出せる',
+    );
   });
 
   it('手に取って見る設定を、2 つの経路のどちらにも同じ説明で、プロンプトには勧めどきを伝える（part-pick-up.md の R11）', () => {

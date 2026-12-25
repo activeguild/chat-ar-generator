@@ -33,7 +33,7 @@ function howTo(config: ImageTrackingConfig): HowTo {
           : '画面を押すと音が鳴ります（「音あり」を押すと消せます）。',
       ]
     : [];
-  return { heading: '使い方', steps, more };
+  return { heading: '使い方', steps, moreHeading: '音について', more };
 }
 
 /** 3D の編集画面の中央（机の上の部品を選んで動かす。R15）で組み立てるときの指定 */
@@ -75,6 +75,7 @@ const NESTED_SCRIPTS = [
   'part-appear.js',
   'part-info.js',
   'pick-up.js',
+  'press-sound.js',
   'shapes.js',
   'share-url.js',
   'spark-points.js',
