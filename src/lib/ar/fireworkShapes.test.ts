@@ -153,8 +153,23 @@ describe('fireworkSparks（粒の飛ぶ向きと速さ。画面の右・上・�
   });
 });
 
+/** 方角 az 度・高さ el 度を見ているカメラ。roll は画面の傾き（度） */
+const looking = (az: number, el: number, roll = 0) => {
+  const camera = new THREE.PerspectiveCamera(60, 0.55, 0.1, 100);
+  camera.rotation.set(el * DEG, -az * DEG, roll * DEG, 'YXZ');
+  camera.updateMatrixWorld();
+  return camera;
+};
+/** 画面の（x・y）（中央が 0、端が ±1）の向き */
+const pointed = (camera: ReturnType<typeof looking>, x: number, y: number) =>
+  new THREE.Vector3(x, y, 0.5).unproject(camera).normalize();
+/** 向き d が画面のどこに見えるか（x は y と同じ長さの単位にそろえる） */
+const onScreen = (camera: ReturnType<typeof looking>, d: unknown) => {
+  const p = new THREE.Vector3().copy(d).multiplyScalar(30).project(camera);
+  return { x: p.x * camera.aspect, y: p.y };
+};
+
 describe('burstAxes（開く向き。R3）', () => {
-  const UP = new THREE.Vector3(0, 1, 0);
   const cross = (axes: { right: unknown; up: unknown }) =>
     new THREE.Vector3().crossVectors(axes.right, axes.up);
 
@@ -166,7 +181,7 @@ describe('burstAxes（開く向き。R3）', () => {
   ])('方角 %i 度・高さ %i 度では、見る人の方を向き、空の上を上にする', (az, el) => {
     const dir = direction(az, el);
     // 画面が傾いていても、空の上に合わせる
-    const { right, up, toward } = burstAxes(THREE, dir, new THREE.Vector3(1, 0, 0));
+    const { right, up, toward } = burstAxes(THREE, dir, looking(az, 29, 30).quaternion);
     expect(toward.distanceTo(dir.clone().negate())).toBeCloseTo(0, 6);
     expect(right.y).toBeCloseTo(0, 6);
     expect(up.y).toBeGreaterThan(0);
@@ -174,27 +189,48 @@ describe('burstAxes（開く向き。R3）', () => {
     expect(cross({ right, up }).distanceTo(toward)).toBeCloseTo(0, 6);
   });
 
-  it.each([66, 90])('ほぼ真上（%i 度）では、画面の上を上にする', (el) => {
-    const dir = direction(0, el);
-    // 東を向いて真上を見上げた画面では、画面の上は西になる
-    const screenUp = new THREE.Vector3(-1, 0, 0);
-    const { right, up, toward } = burstAxes(THREE, dir, screenUp);
-    expect(up.dot(screenUp)).toBeGreaterThan(0.99);
-    expect(cross({ right, up }).distanceTo(toward)).toBeCloseTo(0, 6);
-    for (const axis of [right, up, toward]) expect(axis.length()).toBeCloseTo(1, 6);
+  // 画面の端では、見上げていても押した所の高さは 60 度ほどまで下がる
+  it.each([
+    [90, 0, 0],
+    [90, 0, 0.95],
+    [90, 0, -0.95],
+    [90, 0.9, 0],
+    [80, 0.9, 0.9],
+    [60, -0.9, 0.5],
+    [31, 0.9, 0.9],
+  ])(
+    '高さ %i 度を見上げて画面の（%f・%f）を押すと、画面の上を上にして、画面の下から昇る',
+    (el, x, y) => {
+      const camera = looking(40, el);
+      const dir = pointed(camera, x, y);
+      const { right, up, toward } = burstAxes(THREE, dir, camera.quaternion);
+      const at = onScreen(camera, dir);
+      // とがった方（−up）が、画面の真下から 30 度以内を向く
+      const tip = onScreen(camera, dir.clone().addScaledVector(up, -0.05).normalize());
+      expect(at.y - tip.y).toBeGreaterThan(Math.abs(at.x - tip.x) * Math.sqrt(3));
+      const rising = onScreen(camera, riseDirection(dir, up, 0.7));
+      expect(rising.y).toBeLessThan(at.y);
+      expect(cross({ right, up }).distanceTo(toward)).toBeCloseTo(0, 6);
+      for (const axis of [right, up, toward]) expect(axis.length()).toBeCloseTo(1, 6);
+    },
+  );
+
+  it('見上げていても、画面の外で開く花火（締めの連発）は、空の上を上にする', () => {
+    const { up } = burstAxes(THREE, direction(180, 20), looking(0, 80).quaternion);
+    expect(up.distanceTo(direction(0, 70))).toBeCloseTo(0, 6);
   });
 
   it('渡した向きを書き換えない', () => {
     const dir = direction(30, 30);
     const before = dir.clone();
-    burstAxes(THREE, dir, UP);
+    burstAxes(THREE, dir, looking(0, 80).quaternion);
     expect(dir.equals(before)).toBe(true);
   });
 });
 
 describe('riseDirection（昇る道筋。R4）', () => {
-  const at = (dir: unknown, t: number, screenUp = new THREE.Vector3(0, 1, 0)) =>
-    riseDirection(dir, burstAxes(THREE, dir, screenUp).up, t);
+  const at = (dir: unknown, t: number, camera = looking(0, 0)) =>
+    riseDirection(dir, burstAxes(THREE, dir, camera.quaternion).up, t);
 
   it('約 0.8 秒で昇る', () => {
     expect(RISE_SECONDS).toBeCloseTo(0.8, 5);
@@ -227,9 +263,9 @@ describe('riseDirection（昇る道筋。R4）', () => {
 
   it('ほぼ真上の花火は、真上を通り過ぎた所でも、画面の下から昇る', () => {
     // 北を向いて真上近くを見上げ、画面の上のほう（真上を 5 度過ぎた南の空）を押した
-    const screenUp = direction(180, 10);
+    const camera = looking(0, 80);
     const dir = direction(180, 85);
-    expect(at(dir, 0, screenUp).distanceTo(direction(0, 55))).toBeCloseTo(0, 5);
-    expect(at(dir, 1, screenUp).distanceTo(dir)).toBeCloseTo(0, 5);
+    expect(at(dir, 0, camera).distanceTo(direction(0, 55))).toBeCloseTo(0, 5);
+    expect(at(dir, 1, camera).distanceTo(dir)).toBeCloseTo(0, 5);
   });
 });

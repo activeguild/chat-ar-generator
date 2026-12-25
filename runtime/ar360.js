@@ -2320,8 +2320,7 @@ export function startAr360(THREE, config) {
   /** 昇っている途中の花火。k は昇った割合（0〜1） */
   const rising = [];
   function launchFirework(dir) {
-    const screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-    const axes = burstAxes(THREE, dir, screenUp);
+    const axes = burstAxes(THREE, dir, camera.quaternion);
     if (reduceMotion) {
       openFirework(dir, axes);
       return;

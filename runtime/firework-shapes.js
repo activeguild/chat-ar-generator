@@ -5,8 +5,12 @@ export const RISE_SECONDS = 0.8;
 // 昇り始めは開く所のこれだけ下。押してから画面に入るまでが長くならず、地面からは出てこない高さ
 const RISE_ANGLE = (40 * Math.PI) / 180;
 const RISE_LOWEST = (2 * Math.PI) / 180;
-// これより高い所では「空の上」が横倒しに近づき、少しの違いで向きが大きく変わるので、画面の上に合わせる（65 度）
+// 真上に近い所では「空の上」が横倒しに近づき、少しの違いで向きが大きく変わるので、画面の上に合わせる。
+// 見上げているときは、画面の端の花火も合わせる（端では花火の高さが 60 度ほどまで下がるので、花火の高さだけでは決められない）
 const NEAR_TOP = Math.sin((65 * Math.PI) / 180);
+const LOOKING_UP = Math.sin((30 * Math.PI) / 180);
+// 見ている向きから 60 度以内を、画面の中とみなす。外では、画面の上が花火の向きと重なって決まらないことがある
+const IN_VIEW = 0.5;
 
 // 球の上にかたよりなく点を置く角度（黄金角）
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -123,10 +127,13 @@ export function createFireworks(random = Math.random) {
   };
 }
 
-/** dir の向きに見える花火を、見る人の方へ正しい上下で開くための、右・上・手前の向き。screenUp は画面の上の向き */
-export function burstAxes(THREE, dir, screenUp) {
+/** dir の向きに見える花火を、見る人の方へ正しい上下で開くための、右・上・手前の向き。view はカメラの向き */
+export function burstAxes(THREE, dir, view) {
   const toward = dir.clone().negate();
-  const up = dir.y > NEAR_TOP ? screenUp.clone() : new THREE.Vector3(0, 1, 0);
+  const looking = new THREE.Vector3(0, 0, -1).applyQuaternion(view);
+  const high = dir.y > NEAR_TOP || looking.y > LOOKING_UP;
+  const up = new THREE.Vector3(0, 1, 0);
+  if (high && looking.dot(dir) > IN_VIEW) up.applyQuaternion(view);
   up.addScaledVector(dir, -up.dot(dir)).normalize();
   return { right: new THREE.Vector3().crossVectors(up, toward), up, toward };
 }
