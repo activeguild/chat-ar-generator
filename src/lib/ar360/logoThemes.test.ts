@@ -89,11 +89,34 @@ describe('logoThemes（docs/specs/editor-logo-colors.md）', () => {
     expect(names(logoThemes(clear(['#F8C8DC', 100]), lp))).toEqual(['濃い色']);
   });
 
-  it.each(['#FFFFFF', '#FDFEFC'])('まわりが %s のロゴは、その色の白地だけ', (edge) => {
-    const themes = logoThemes(painted(edge, [edge, 70], ['#D7263D', 30]), lp);
-    expect(names(themes)).toEqual(['白地']);
-    expect(themeColors(themes?.[0] as LpTheme)).toEqual([edge]);
-  });
+  it.each(['#FFFFFF', '#FDFEFC', '#FFF8E0', '#D8D8D8'])(
+    'まわりが %s のロゴは、その色の白地だけ',
+    (edge) => {
+      const themes = logoThemes(painted(edge, [edge, 70], ['#D7263D', 30]), lp);
+      expect(names(themes)).toEqual(['白地']);
+      expect(themeColors(themes?.[0] as LpTheme)).toEqual([edge]);
+    },
+  );
+
+  it.each(['#FFF200', '#FFFF99', '#D7FFFF'])(
+    'まわりが %s のロゴは、明るくても白とはみない',
+    (edge) => {
+      const themes = logoThemes(painted(edge, [edge, 70], ['#D7263D', 30]), lp);
+      expect(names(themes)).toEqual(['白地', '淡い色', 'ロゴの地']);
+      expect(themeColors(themes?.[0] as LpTheme)).toEqual(['#FFFFFF']);
+      expect(themeColors(themes?.[2] as LpTheme)).toEqual([edge]);
+    },
+  );
+
+  it.each(['#D7263D', '#2E8B57', '#7C3AED', '#E8A200'])(
+    '%s のロゴ: 背景に模様があっても、文字を暗くして同じ配色を出す',
+    (color) => {
+      const dots = { ...lp, pattern: 'dots' as const };
+      expect(names(logoThemes(clear([color, 100]), dots))).toEqual(['白地', '淡い色', '濃い色']);
+      const white = painted('#FFFFFF', ['#FFFFFF', 70], [color, 30]);
+      expect(names(logoThemes(white, dots))).toEqual(['白地']);
+    },
+  );
 
   it('まわりが紺のロゴは、濃い色の代わりにロゴの地を出す', () => {
     const themes = logoThemes(painted('#14213D', ['#14213D', 80], ['#FFD84D', 20]), lp);

@@ -17,8 +17,8 @@ const MIN_LOGO = 1.5;
 const MIN_LOGO_SPREAD = 102;
 /** 見分けられる色が占める面積の割合 */
 const MIN_LOGO_SHARE = 0.7;
-/** まわりを白とみる、白との明るさの比 */
-const NEAR_WHITE = 1.2;
+/** まわりを白とみる、赤・緑・青のどれも白から離れていない差。明るさでは、黄と白を見分けられない */
+const NEAR_WHITE = 40;
 
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
@@ -31,11 +31,12 @@ function isGray(color: string): boolean {
   return Math.max(...parts(color)) - Math.min(...parts(color)) < GRAY_SPREAD;
 }
 
-function stands(color: string, ground: string): boolean {
-  if (contrast(color, [ground]) >= MIN_LOGO) return true;
-  const other = parts(ground);
-  return parts(color).some((v, i) => Math.abs(v - (other[i] as number)) >= MIN_LOGO_SPREAD);
-}
+/** 赤・緑・青のうち、いちばん離れた成分の差 */
+const gap = (a: string, b: string) =>
+  Math.max(...parts(a).map((v, i) => Math.abs(v - (parts(b)[i] as number))));
+
+const stands = (color: string, ground: string) =>
+  contrast(color, [ground]) >= MIN_LOGO || gap(color, ground) >= MIN_LOGO_SPREAD;
 
 /**
  * ロゴの色から、LP の配色を作る（docs/specs/editor-logo-colors.md）。書体とボタンの角は lp のまま。
@@ -47,15 +48,19 @@ export function logoThemes({ main, edge }: ImageColors, lp: Lp): LpTheme[] | nul
   const blend = (to: string, at: number) => mixColors(brand, to, at).toUpperCase();
 
   const make = (id: string, name: string, ground: string): LpTheme => {
-    const readable = (text: string) => contrast(text, [ground], FAINT_TEXT) >= MIN_TEXT;
+    const background = { type: 'solid', color: ground } as const;
+    const button = [brand, ...others].find((color) => contrast(color, [ground]) >= MIN_BUTTON);
+    // 模様はボタンの色を重ねた色になるので、模様の上でも読める文字を選ぶ
+    const readable = (text: string) => {
+      const grounds = lpGrounds({ ...lp, background, buttonColor: button ?? text });
+      return contrast(text, grounds, FAINT_TEXT) >= MIN_TEXT;
+    };
     const inks = INK_STEPS.map((step) => blend(BLACK, step));
     const textColor = inks.find(readable) ?? WHITE;
-    const buttonColor =
-      [brand, ...others].find((color) => contrast(color, [ground]) >= MIN_BUTTON) ?? textColor;
+    const buttonColor = button ?? textColor;
     const buttonTextColor =
       [WHITE, '#222222'].find((color) => contrast(color, [buttonColor]) >= MIN_TEXT) ?? BLACK;
     const { font, buttonRadius } = lp;
-    const background = { type: 'solid', color: ground } as const;
     return {
       id,
       name,
@@ -79,7 +84,6 @@ export function logoThemes({ main, edge }: ImageColors, lp: Lp): LpTheme[] | nul
       : paintedWhite(edge)
         ? [white(edge)]
         : [white(WHITE), pale, make('logoGround', 'ロゴの地', edge)];
-  // 模様は背景とボタンの色を混ぜた色になるので、組み合わせてから確かめる
   return themes.filter(
     ({ look }) => contrast(look.textColor, lpGrounds({ ...lp, ...look }), FAINT_TEXT) >= MIN_TEXT,
   );
@@ -87,4 +91,4 @@ export function logoThemes({ main, edge }: ImageColors, lp: Lp): LpTheme[] | nul
 
 /** ロゴのまわりが、白か白に近い色で塗られているか */
 export const paintedWhite = (edge: string | undefined) =>
-  edge !== undefined && contrast(WHITE, [edge]) < NEAR_WHITE;
+  edge !== undefined && gap(WHITE, edge) < NEAR_WHITE;
