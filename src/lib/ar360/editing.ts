@@ -239,6 +239,14 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
       return { type, title: 'お知らせ', text: '文', look: 'line' };
     case 'lineup':
       return { type, entries: [{ file: '', name: '名前', sub: '', detail: '' }] };
+    case 'stats':
+      return {
+        type,
+        figures: [
+          { value: '0', label: '項目' },
+          { value: '0', label: '項目' },
+        ],
+      };
     case 'countdown':
       return {
         type,

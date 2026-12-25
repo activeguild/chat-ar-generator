@@ -133,6 +133,7 @@ describe('LpLayers', () => {
       countdown: 'カウントダウン',
       callout: 'お知らせの枠',
       lineup: '紹介の一覧',
+      stats: '数字',
     });
   });
 
@@ -206,6 +207,7 @@ describe('LpLayers', () => {
       'カウントダウン',
       'お知らせの枠',
       '紹介の一覧',
+      '数字',
     ]);
     expect(kind).toHaveValue('text');
     await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
@@ -305,6 +307,15 @@ describe('LpLayers', () => {
     );
     const types = latest.lp.blocks.map((b) => b.type);
     expect(types.indexOf('lineup')).toBe(types.indexOf('button') - 1);
+  });
+
+  it('数字は、開始ボタンの前に足され、一覧には 1 つ目の数字を添える（lp-stats.md の R3）', async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText('足す部品'), 'stats');
+    await userEvent.click(screen.getByRole('button', { name: '部品を足す' }));
+    expect(screen.getByRole('button', { name: '数字: 0' })).toHaveAttribute('aria-pressed', 'true');
+    const types = latest.lp.blocks.map((b) => b.type);
+    expect(types.indexOf('stats')).toBe(types.indexOf('button') - 1);
   });
 
   it('写真の並びを足すと、開始ボタンの前に出て、一覧に枚数を添える（lp-photos.md の R4）', async () => {
