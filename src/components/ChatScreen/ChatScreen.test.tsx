@@ -2733,6 +2733,7 @@ describe('ChatScreen', () => {
         await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
         expect(composer()).toHaveValue('「りんご」（2 番目の物）を、いまより大きくしてください。');
         expect(composer()).toHaveFocus();
+        expect(composer().selectionStart).toBe(composer().value.length);
         await userEvent.click(screen.getByRole('button', { name: '小さくする' }));
         expect(composer()).toHaveValue('「りんご」（2 番目の物）を、いまより小さくしてください。');
         expect(sendMessage).not.toHaveBeenCalled();
@@ -2802,6 +2803,36 @@ describe('ChatScreen', () => {
         expect(region()).toBeInTheDocument();
       });
 
+      it('返答を待つ間に押しても、返答が届いた後に出ない（R6）', async () => {
+        await open(done({ config }));
+        const reply = deferred<ProjectView>();
+        vi.mocked(sendMessage).mockReturnValue(reply.promise);
+        await userEvent.type(composer(), 'こんにちは');
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByText('考えています…')).toBeInTheDocument();
+        touch(1);
+        reply.resolve(done({ config }));
+        expect(await screen.findByRole('region', { name: '次に頼めること' })).toBeInTheDocument();
+        expect(asked()).toBeNull();
+      });
+
+      it('いつもの案の文に替えていたら、書き出し直しても残す（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+        await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+        vi.mocked(uploadImage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.upload(
+          screen.getByLabelText('添付する画像'),
+          new File(['x'], 'logo.png', { type: 'image/png' }),
+        );
+        await waitFor(() =>
+          expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2'),
+        );
+        expect(composer()).toHaveValue('開始画面に、お店や会社のロゴを入れたいです。');
+      });
+
       it('物を指していない知らせは無視する（R8）', async () => {
         await open(done({ config }));
         for (const detail of [99, 0.5, null, { index: 1 }]) touch(detail);
@@ -2811,6 +2842,8 @@ describe('ChatScreen', () => {
       it.each<[string, Partial<ProjectView>]>([
         ['質問に回答待ち', { pendingQuestion: question }],
         ['返答待ち', { waiting: true }],
+        ['再送が出ている', { needsRetry: true }],
+        ['続けられない', { blockedReason: '別の経路で作ったプロジェクトです' }],
       ])('%s のときは出さない（R6）', async (_, overrides) => {
         await open(done({ config, ...overrides }));
         touch(1);

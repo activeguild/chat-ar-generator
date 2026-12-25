@@ -63,8 +63,8 @@ describe('objectRequests（chat-point-object.md）', () => {
   });
 
   it('ラベルも説明も無い物は、順番と形の名前で指し、付ける案にする（R2・R4）', () => {
-    for (const label of ['', ' ']) {
-      const asked = objectRequests(withThird({ label }), 2);
+    for (const item of [{ label: '' }, { label: ' ', info: null }]) {
+      const asked = objectRequests(withThird(item), 2);
       expect(asked?.title).toBe('3 番目の物（星）を直す');
       expect(asked?.requests[0]?.text).toBe(
         '3 番目の物（星）の色を変えたいです。合う色の候補を見せてください。',
