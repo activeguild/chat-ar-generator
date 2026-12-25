@@ -193,7 +193,7 @@ export function SceneInspector({
   const wantImageBackground = wantImageFor === config.background;
   const errorsAt = (path: string, exact = false) => errorsFor(errors, path, exact);
   const { objects, layout, background } = config;
-  const photoFrame = config.ui.photoFrame ?? 'none';
+  const { photoDate = false, photoFrame = 'none' } = config.ui;
 
   const setLayout = (patch: Partial<Layout>) =>
     onChange({ ...config, layout: { ...layout, ...patch } as Layout });
@@ -430,6 +430,18 @@ export function SceneInspector({
                 onChange({ ...config, ui: { ...config.ui, photoCaption } })
               }
             />
+          )}
+          {showsPhoto(config.ui.photo) && (
+            <CheckField
+              label="撮った日付を入れる"
+              checked={photoDate}
+              onChange={(value) => onChange({ ...config, ui: { ...config.ui, photoDate: value } })}
+            />
+          )}
+          {showsPhoto(config.ui.photo) && photoDate && (
+            <p className={styles.note}>
+              書き出したページで撮影すると、撮った日が「2026.12.25」の形で入ります
+            </p>
           )}
           {showsPhoto(config.ui.photo) && (
             <SelectField
