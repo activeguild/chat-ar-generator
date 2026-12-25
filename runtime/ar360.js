@@ -3,6 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
+import { keepSoundAwake, onComeBack } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
@@ -2028,6 +2029,7 @@ export function startAr360(THREE, config) {
       master.gain.value = soundOn ? 0.7 : 0;
       master.connect(actx.destination);
       actx.resume();
+      keepSoundAwake(actx);
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
@@ -2566,6 +2568,18 @@ export function startAr360(THREE, config) {
     }
     setBg(camOk && wantsCam ? 'cam' : 'pano');
   }
+
+  // 戻ったときに、止まった映像を流し直す。別のアプリがカメラを使うと、端末がカメラを切ることがある
+  onComeBack(() => {
+    const video = $('cam');
+    if (!camOk || !wantsCam) return;
+    if (video.srcObject.getVideoTracks().every((track) => track.readyState === 'live')) {
+      video.play().catch((err) => console.warn(err));
+      return;
+    }
+    camOk = false;
+    chooseCamera().catch((err) => console.error(err));
+  });
 
   // カメラの無い端末・HTTPS でないページでは、押しても使えないので押せなくする
   async function offerCamera() {

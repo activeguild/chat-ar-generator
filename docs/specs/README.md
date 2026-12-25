@@ -163,3 +163,4 @@
 | [ar360-look-hint.md](./ar360-look-hint.md) | 360 度の体験を始めた直後に、スマホを動かして見回せることを案内する | 確定 |
 | [ambient-sound-kinds.md](./ambient-sound-kinds.md) | 環境音に、川のせせらぎ・たき火・セミの声・風鈴を足す（360 度） | 確定 |
 | [sound-choice-samples.md](./sound-choice-samples.md) | チャットで環境音を選ぶとき、その場で聞いて選ぶ（360 度） | 確定 |
+| [ar-come-back.md](./ar-come-back.md) | 別のアプリ・電話から戻ったとき、動画・声・音・カメラが続きから動く（360 度・画像トラッキング） | 確定 |

@@ -91,6 +91,8 @@ pnpm dev:https
 
 どの AR も、会場の電波が悪いなどでプログラムを読み込めないとき・8 秒たっても始められないときは、開始画面の下に理由と「開き直す」ボタンが出る（設定は無く、いつも働く。`docs/specs/ar-load-trouble.md`）。
 
+体験の途中で電話や別のアプリに移っても、戻ると動画・声・音・カメラの映像が続きから動く（端末に断られたときは、画面を押すと動く。設定は無く、いつも働く。`docs/specs/ar-come-back.md`）。
+
 #### 360 度 AR
 
 - 背景: 用意した 360 度画像（景色。桜並木・海の中・パーティー会場など 40 枚）から、Claude がヒアリングの答えに合うものを選ぶ。ぴったりの景色が無いときは近いものを使い、チャットで伝える。チャットで「背景の景色を変えたい」と頼むと、合う景色の候補が見本の画像つきで出て、絵を見て選べる（`docs/specs/scene-choice-samples.md`）。3D の編集画面の「背景」では見本から選び直せる（`docs/specs/scene-background.md`）。景色を読み終わるまでは、同じ景色の粗い画像をすぐに出す（アップロードした 360 度画像も。`docs/specs/scene-fast-preview.md`）。チャット欄の「画像を添付」から送った 360 度画像（JPEG / PNG、横:縦 2:1。10 MB・8192×4096 画素を超えるものは、送る前にブラウザで自動で縮める）も使える。アップロードした画像はそれぞれ別の名前で保存し、Claude が用途を確かめて書き出したときだけ使う
@@ -159,7 +161,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・context-lost.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・come-back.js・context-lost.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、デザインルール、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（トークンの使い分け・部品の選び方・状態のそろえ方）

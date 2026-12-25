@@ -11,6 +11,7 @@ import { createAimGuide } from './aim-guide.js';
 // 名前を並べて読むと、端末に残った前の ambient.js と組み合わさったとき、足りない名前 1 つでページ全体が始まらない。
 // タップの演出で使う絵と並べ替えは、無ければ使わずに動かす
 import * as ambientParts from './ambient.js';
+import { createPlayback } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { startLpShare } from './lp-share.js';
@@ -222,6 +223,7 @@ export function startImageTracking(THREE, config) {
 
   // ---------- 音・動画 ----------
   const media = [];
+  const playback = createPlayback(play);
   let soundOn = true;
   function makeVideo(file, loop) {
     const video = document.createElement('video');
@@ -232,6 +234,7 @@ export function startImageTracking(THREE, config) {
     video.preload = 'auto';
     video.muted = preview;
     media.push(video);
+    playback.watch(video);
     return video;
   }
   function makeAudio(file) {
@@ -239,6 +242,7 @@ export function startImageTracking(THREE, config) {
     audio.preload = 'auto';
     audio.muted = preview;
     media.push(audio);
+    playback.watch(audio);
     return audio;
   }
   // 動画の後に出す部品を出す処理（setupAfterVideo が入れる）
@@ -1154,7 +1158,7 @@ void main() {
     part.place.holder.visible = true;
     const el = part.media;
     if (!el) return;
-    if (!part.mediaStarted || el.dataset.resume === '1') play(el);
+    if (!part.mediaStarted || el.dataset.resume === '1') playback.start(el);
     part.mediaStarted = true;
     el.dataset.resume = '';
   }
@@ -1189,12 +1193,7 @@ void main() {
       part.settled = false;
       part.dueAt = null;
     }
-    for (const el of media) {
-      if (!el.paused) {
-        el.pause();
-        el.dataset.resume = '1';
-      }
-    }
+    for (const el of playback.cut()) el.dataset.resume = '1';
     stopFireworks();
   }
 

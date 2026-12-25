@@ -1,0 +1,184 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPlayback, keepSoundAwake, onComeBack } from '../../../runtime/come-back.js';
+
+let stops: (() => void)[] = [];
+let hidden = false;
+beforeEach(() => {
+  stops = [];
+  hidden = false;
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+});
+afterEach(() => {
+  for (const stop of stops) stop();
+});
+
+const setHidden = (value: boolean) => {
+  hidden = value;
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+const press = () => window.dispatchEvent(new Event('pointerup'));
+
+/** 動画・声の代わり。paused と ended を、ブラウザと同じように変える */
+class FakeMedia extends EventTarget {
+  paused = true;
+  ended = false;
+  play = vi.fn(async () => {
+    this.paused = false;
+    this.ended = false;
+  });
+  pause = vi.fn(() => {
+    this.paused = true;
+  });
+  finish() {
+    this.paused = true;
+    this.ended = true;
+    this.dispatchEvent(new Event('ended'));
+  }
+}
+
+function open() {
+  const el = new FakeMedia();
+  const play = vi.fn((target: FakeMedia) => void target.play());
+  const playback = createPlayback(play);
+  playback.watch(el);
+  stops.push(playback.stop);
+  return { el, play, playback };
+}
+
+describe('動画・声（ar-come-back.md の R1〜R3）', () => {
+  it('隠れている間は止め、戻ったら流す', () => {
+    const { el, play, playback } = open();
+    playback.start(el);
+    expect(play.mock.calls).toEqual([[el]]);
+    setHidden(true);
+    expect(el.paused).toBe(true);
+    press();
+    expect(el.paused).toBe(true);
+    setHidden(false);
+    expect(el.paused).toBe(false);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('隠れる前に端末が止めていても、戻ったら流す', () => {
+    const { el, playback } = open();
+    playback.start(el);
+    el.paused = true;
+    setHidden(true);
+    setHidden(false);
+    expect(el.paused).toBe(false);
+  });
+
+  it('流し直しを断られたら、次に画面を押したときに流す', () => {
+    const { el, play, playback } = open();
+    playback.start(el);
+    setHidden(true);
+    play.mockImplementationOnce(() => undefined);
+    setHidden(false);
+    expect(el.paused).toBe(true);
+    press();
+    expect(el.paused).toBe(false);
+    // 流れているものは、押しても流し直さない
+    press();
+    expect(play).toHaveBeenCalledTimes(3);
+  });
+
+  it('終わりまで流れたもの・読めなかったもの・まだ流していないものは、流さない', () => {
+    const { el, play, playback } = open();
+    setHidden(true);
+    setHidden(false);
+    press();
+    expect(play).not.toHaveBeenCalled();
+    playback.start(el);
+    el.finish();
+    setHidden(true);
+    setHidden(false);
+    press();
+    expect(play).toHaveBeenCalledTimes(1);
+    playback.start(el);
+    el.paused = true;
+    el.dispatchEvent(new Event('error'));
+    press();
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('終わった知らせが届く前でも、終わったものは頭から流し直さない', () => {
+    const { el, play, playback } = open();
+    playback.start(el);
+    el.paused = true;
+    el.ended = true;
+    press();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(playback.cut()).toEqual([]);
+  });
+
+  it('cut は、流れるはずだったもの（端末が止めたものも）を止めて返し、その後は戻っても流さない', () => {
+    const { el, play, playback } = open();
+    const voice = new FakeMedia();
+    playback.watch(voice);
+    playback.start(el);
+    playback.start(voice);
+    voice.paused = true;
+    expect(playback.cut()).toEqual([el, voice]);
+    expect(el.paused).toBe(true);
+    setHidden(true);
+    setHidden(false);
+    press();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(playback.cut()).toEqual([]);
+  });
+
+  it('隠れている間に始めたものは、戻ってから流す', () => {
+    const { el, play, playback } = open();
+    setHidden(true);
+    playback.start(el);
+    expect(play).not.toHaveBeenCalled();
+    setHidden(false);
+    expect(play.mock.calls).toEqual([[el]]);
+  });
+});
+
+describe('360 度の音（R4）', () => {
+  function wake(state: string) {
+    const actx = { state, resume: vi.fn(() => Promise.resolve()) };
+    stops.push(keepSoundAwake(actx));
+    return actx;
+  }
+
+  it('止められた音を、戻ったときと、次に画面を押したときに戻す', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const refused = new Error('refused');
+    const actx = wake('interrupted');
+    actx.resume.mockRejectedValueOnce(refused);
+    setHidden(true);
+    press();
+    expect(actx.resume).not.toHaveBeenCalled();
+    setHidden(false);
+    expect(actx.resume).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(refused));
+    press();
+    expect(actx.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('止められていなければ、何もしない', () => {
+    const actx = wake('running');
+    setHidden(true);
+    setHidden(false);
+    press();
+    expect(actx.resume).not.toHaveBeenCalled();
+  });
+});
+
+describe('onComeBack', () => {
+  it('戻ったときだけ呼び、やめると呼ばない', () => {
+    const back = vi.fn();
+    const stop = onComeBack(back);
+    setHidden(true);
+    expect(back).not.toHaveBeenCalled();
+    setHidden(false);
+    expect(back).toHaveBeenCalledTimes(1);
+    stop();
+    setHidden(true);
+    setHidden(false);
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+});
