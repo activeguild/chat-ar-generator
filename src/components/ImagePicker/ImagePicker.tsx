@@ -29,6 +29,9 @@ type Props = {
 /** all なら、絵に囲まれた所も透明にする。できなければ投げる（文言をそのまま出す） */
 export type CutOut = (file: string, all: boolean) => Promise<UploadedImage>;
 
+// 欄が列の下の端にあると、下に足した理由が見えないまま送れなかったように見えるため、見えるところまで動かす
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' });
+
 /** アップロード済みの画像から選ぶか、その場で新しくアップロードする */
 export function ImagePicker({
   label,
@@ -160,7 +163,7 @@ export function ImagePicker({
       )}
       <p className={styles.note}>{IMAGE_FIT_NOTE}</p>
       {error !== null && (
-        <p className={styles.error} role="alert">
+        <p ref={reveal} className={styles.error} role="alert">
           {error}
         </p>
       )}

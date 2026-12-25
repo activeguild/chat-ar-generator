@@ -170,6 +170,7 @@ describe('ImagePicker', () => {
 
   it('送るのに失敗したら文言を出して、選んでいる画像は変えない', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     const onChange = vi.fn();
     const onUpload = vi
       .fn()
@@ -191,6 +192,8 @@ describe('ImagePicker', () => {
       '画像は 8192×4096 画素以下にしてください',
     );
     expect(screen.getByRole('alert')).toHaveClass('error');
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole('alert'));
     await userEvent.upload(input, fileOf(10));
     await vi.waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
