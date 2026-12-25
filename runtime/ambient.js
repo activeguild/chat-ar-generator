@@ -1,4 +1,4 @@
-// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
+// 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星）。生成ページ（ar360.js）と 3D の編集画面（scene-editor.js）の両方で使う。
 // 位置は体験する人が原点（高さ 0 が目の高さ）。粒は体験する人の周り（水平に INNER〜OUTER m）を満たし、
 // 群ごと体験する人に付いて動く（歩いて近づくで前後に動いても、周りから粒が無くならない）。
 // three.js は呼び出し側から受け取る（生成ページと編集画面で読み込み方が違うため）
@@ -25,6 +25,8 @@ const COUNTS = {
   lanterns: { few: 24, normal: 48, many: 90 },
   butterflies: { few: 40, normal: 80, many: 160 },
   fireflies: { few: 120, normal: 240, many: 480 },
+  // 空に同時に見える数ではなく、くり返し流れる流れ星の数。ほとんどの間は消えている
+  shootingStars: { few: 20, normal: 40, many: 80 },
 };
 
 // 種類ごとの動き。fall は落ちる速さ（m/秒。負なら昇る）、sway は横の揺れ（m）、spin は回る速さ（rad/秒）
@@ -93,6 +95,13 @@ const FIREFLY_SIZE = 0.5; // にじみまで入れた直径（m）
 const FIREFLY_CORE = 1.6; // 選んだ色に掛ける明るさ。絵の中心は白に近く、まわりのにじみは選んだ色に見える
 const FIREFLY_STILL = 0.4; // 動かさないときの、いちばん暗いホタルの明るさ
 
+// 流れ星。物の手前を横切らないよう、景色の球（50 m）のすぐ内側を流れる（物は 20 m まで置けるが、
+// 「散らす」の並べ方では 28 m まで離れ、「歩いて近づく」では反対側の物がさらに遠くなる）
+const STAR_RADIUS = 45;
+const STAR_WIDTH = 1.1; // にじみまで入れた幅（m）
+const STAR_TAIL = 0.55; // 尾の長さ（1 本の道のりに対する割合）
+const STAR_STILL = 0.6; // 動かさないときに、道のりのどこで止めておくか
+
 const between = (min, max) => min + Math.random() * (max - min);
 
 function randomSpot(inner, outer = OUTER) {
@@ -147,6 +156,37 @@ function fireflyTexture(THREE) {
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+// 流れ星: 左の端が尾の先、右の端が頭。まわりは芯より暗い灰色にして、粒の色を掛けたときに選んだ色が出るようにする
+function shootingStarTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 32;
+  const g = c.getContext('2d');
+  // 縦（幅の向き）のにじみに、横（尾の向き）の濃さを掛ける
+  const across = g.createLinearGradient(0, 0, 0, 32);
+  across.addColorStop(0, 'rgba(170,170,170,0)');
+  across.addColorStop(0.34, 'rgba(170,170,170,0.3)');
+  across.addColorStop(0.44, 'rgba(255,255,255,1)');
+  across.addColorStop(0.56, 'rgba(255,255,255,1)');
+  across.addColorStop(0.66, 'rgba(170,170,170,0.3)');
+  across.addColorStop(1, 'rgba(170,170,170,0)');
+  g.fillStyle = across;
+  g.fillRect(0, 0, 128, 32);
+  g.globalCompositeOperation = 'destination-in';
+  const along = g.createLinearGradient(0, 0, 128, 0);
+  along.addColorStop(0, 'rgba(255,255,255,0)');
+  along.addColorStop(0.6, 'rgba(255,255,255,0.35)');
+  along.addColorStop(0.95, 'rgba(255,255,255,1)');
+  along.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = along;
+  g.fillRect(0, 0, 128, 32);
+  const texture = new THREE.CanvasTexture(c);
+  // 細長く写るので、縮小用の画像（ミップマップ）を使うと芯が周りの透明な画素と平均されて消える（雨と同じ）
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  return texture;
 }
 
 // シャボン玉: 縁が明るく中が透ける丸と、左上の小さな照り。
@@ -561,12 +601,121 @@ function createFireflies(THREE, palette, count, reduceMotion) {
   };
 }
 
+/** 流れ星。空の決まった高さを、光の筋が斜めに流れては消える。1 本ごとに道と間を変えてくり返す（docs/specs/ambient-shooting-star.md） */
+function createShootingStars(THREE, palette, count, reduceMotion) {
+  const heads = new Float32Array(count * 3);
+  const tails = new Float32Array(count * 3);
+  const col = new Float32Array(count * 4);
+  const side = Math.random() < 0.5 ? -1 : 1; // 流星群のように、みんな同じ側へ流れる
+  const inSky = (azimuth, elevation) =>
+    new THREE.Vector3().setFromSphericalCoords(
+      STAR_RADIUS,
+      THREE.MathUtils.degToRad(90 - elevation),
+      THREE.MathUtils.degToRad(azimuth),
+    );
+  /** 次に流れる道。方角は番号ごとの持ち場の中から選び、どちらを向いていても見えるようにする */
+  const newPath = (i) => {
+    const azimuth = ((i + Math.random()) / count) * 360;
+    const elevation = between(24, 55);
+    return {
+      from: inSky(azimuth, elevation),
+      to: inSky(azimuth + side * between(14, 26), elevation - between(8, 14)),
+    };
+  };
+  const sky = Array.from({ length: count }, (_, i) => {
+    palette[i % palette.length].toArray(col, i * 4);
+    const period = between(4, 8);
+    return {
+      period,
+      time: Math.random() * period,
+      flight: between(0.8, 1.2), // 流れている秒数
+      path: newPath(i),
+    };
+  });
+  const geo = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, STAR_WIDTH);
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  geo.setAttribute('uv', quad.getAttribute('uv'));
+  geo.setAttribute('spot', new THREE.InstancedBufferAttribute(heads, 3));
+  geo.setAttribute('tail', new THREE.InstancedBufferAttribute(tails, 3));
+  geo.setAttribute('color', new THREE.InstancedBufferAttribute(col, 4));
+  geo.instanceCount = count;
+  const texture = shootingStarTexture(THREE);
+  // 光を足さず、透かして消す（ホタルと同じ。カメラの映像に重ねる透明なキャンバスで黒ずまない）
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    // 帯の表裏は、流れる向きと見る向きで入れ替わる
+    side: THREE.DoubleSide,
+  });
+  // 頭と尾の間に、カメラを向く帯を張る。幅は縦の縮尺に合わせる（画像トラッキングでは横だけを強く縮めるため）
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      `attribute vec3 spot;\nattribute vec3 tail;\n${shader.vertexShader}`.replace(
+        '#include <project_vertex>',
+        `vec4 mvPosition = modelViewMatrix * vec4( spot, 1.0 );
+      vec3 tailEnd = ( modelViewMatrix * vec4( tail, 1.0 ) ).xyz;
+      vec3 across = cross( mvPosition.xyz - tailEnd, mvPosition.xyz );
+      across /= max( length( across ), 1e-6 );
+      mvPosition.xyz = mix( tailEnd, mvPosition.xyz, position.x + 0.5 );
+      mvPosition.xyz += across * position.y * length( modelViewMatrix[ 1 ].xyz );
+      gl_Position = projectionMatrix * mvPosition;`,
+      );
+    // 頭の芯（絵の明るい所）だけを白へ寄せる。にじみと尾は選んだ色のまま
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `float whiteHead = smoothstep( 0.7, 0.95, vMapUv.x ) * smoothstep( 0.75, 1.0, diffuseColor.r );
+      diffuseColor *= vec4( mix( vColor.rgb, vec3( 1.0 ), whiteHead ), vColor.a );`,
+    );
+  };
+  const streaks = new THREE.Mesh(geo, material);
+  streaks.frustumCulled = false;
+  streaks.renderOrder = 1; // 奥行きを書かないので、部品（0 以下）の後に描く（ホタルと同じ）
+  const group = new THREE.Group();
+  group.frustumCulled = false;
+  group.add(streaks);
+  const at = new THREE.Vector3();
+  let placed = false;
+
+  return {
+    object: group,
+    update(dt, center) {
+      if (center) group.position.copy(center);
+      if (reduceMotion && placed) return;
+      placed = true;
+      sky.forEach((star, i) => {
+        star.time += dt;
+        if (star.time >= star.period) {
+          star.time %= star.period;
+          star.path = newPath(i);
+        }
+        const along = reduceMotion ? STAR_STILL : Math.min(star.time / star.flight, 1);
+        const { from, to } = star.path;
+        at.lerpVectors(from, to, along).toArray(heads, i * 3);
+        at.lerpVectors(from, to, Math.max(along - STAR_TAIL, 0)).toArray(tails, i * 3);
+        // ふっと現れ、後ろの半分でゆっくり消える
+        col[i * 4 + 3] = Math.min(along / 0.25, 1, (1 - along) / 0.4);
+      });
+      for (const name of ['spot', 'tail', 'color']) geo.attributes[name].needsUpdate = true;
+    },
+    dispose() {
+      geo.dispose();
+      material.dispose();
+      texture.dispose();
+    },
+  };
+}
+
 /**
  * 画像トラッキングで、演出の群れを画像の周りに置くときの縦の置き方（lift は画像の中心からの高さ、
- * stretch は縦だけに掛ける倍率）。画像の幅を 1、群れの縮尺を 0.08 とする。ホタルは低い所だけを漂うので、
- * ほかの種類と同じ置き方では画像の下半分にしか出ない
+ * stretch は縦だけ、spread は横と奥行きだけに掛ける倍率）。画像の幅を 1、群れの縮尺を 0.08 とする。ホタルは低い所だけを漂うので、
+ * ほかの種類と同じ置き方では画像の下半分にしか出ない。流れ星は遠くの空の高い所だけを流れるので、近くへ寄せて下げる
  */
 export function placeAroundImage(type) {
+  if (type === 'shootingStars') return { lift: -0.5, stretch: 0.32, spread: 0.22 };
   return type === 'fireflies' ? { lift: -0.09, stretch: 2.5 } : { lift: -0.2, stretch: 1 };
 }
 
@@ -586,6 +735,7 @@ export function createAmbient(THREE, ambient, { reduceMotion = false } = {}) {
   // 色は粒ごとに順に割り当てる（3 色ならおよそ 3 分の 1 ずつ）
   const palette = ambient.colors.map((hex) => new THREE.Color(hex));
   if (type === 'butterflies') return createButterflies(THREE, palette, count, reduceMotion);
+  if (type === 'shootingStars') return createShootingStars(THREE, palette, count, reduceMotion);
   if (type === 'fireflies') return createFireflies(THREE, palette, count, reduceMotion);
 
   const home = new Float32Array(count * 3); // 揺れの中心（x, y, z）

@@ -19,6 +19,7 @@ export const AMBIENT_DEFAULT_COLORS: Record<AmbientType, string[]> = {
   lanterns: ['#FFB347', '#FF8C42', '#FFD27F'],
   butterflies: ['#FFA03C', '#4FB3FF', '#FFE27A'],
   fireflies: ['#D8FF5C', '#A8F06A', '#FFF07A'],
+  shootingStars: ['#FFFFFF', '#BFE3FF', '#FFE9B0'],
 };
 
 export function ambientOf(type: AmbientType): NonNullable<Ar360Config['features']['ambient']> {

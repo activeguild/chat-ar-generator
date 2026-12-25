@@ -1389,6 +1389,7 @@ describe('SceneInspector', () => {
     ['lanterns', ['#FFB347', '#FF8C42', '#FFD27F']],
     ['butterflies', ['#FFA03C', '#4FB3FF', '#FFE27A']],
     ['fireflies', ['#D8FF5C', '#A8F06A', '#FFF07A']],
+    ['shootingStars', ['#FFFFFF', '#BFE3FF', '#FFE9B0']],
   ])(
     '周囲の演出を %s にすると、その種類の既定の色と量「ふつう」になる（決定 183）',
     async (type, colors) => {
@@ -1419,6 +1420,7 @@ describe('SceneInspector', () => {
       'ランタン',
       '蝶',
       'ホタル',
+      '流れ星',
     ]);
     // 設定に無いとき（既存のプロジェクト）は「なし」。色と量は出さない
     expect(kind()).toHaveValue('none');

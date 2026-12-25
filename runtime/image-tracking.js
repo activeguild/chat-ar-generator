@@ -956,11 +956,16 @@ void main() {
   const AMBIENT_SCALE = 0.08;
   const ambient = ambientParts.createAmbient(THREE, config.features.ambient, { reduceMotion });
   const ambientHolder = new THREE.Group();
-  const { lift, stretch } = ambientParts.placeAroundImage?.(config.features.ambient?.type) ?? {
+  const {
+    lift,
+    stretch,
+    spread = 1,
+  } = ambientParts.placeAroundImage?.(config.features.ambient?.type) ?? {
     lift: -0.2,
     stretch: 1,
   };
-  ambientHolder.scale.set(AMBIENT_SCALE, AMBIENT_SCALE * stretch, AMBIENT_SCALE);
+  const wide = AMBIENT_SCALE * spread;
+  ambientHolder.scale.set(wide, AMBIENT_SCALE * stretch, wide);
   ambientHolder.position.set(0, lift, 0);
   anchor.add(ambientHolder);
   const pointMaterials = [];
