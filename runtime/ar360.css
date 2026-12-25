@@ -583,6 +583,14 @@ body.pano video {
   left: auto;
   transform: rotate(28deg);
 }
+/* 広い画面では、線をほかの部品の並ぶ幅（.intro）の外に出し、見出しに使える幅を飾りなしと同じにする */
+@media (min-width: 40rem) {
+  .lp-hm-rays .intro [class^="lp-h-"] {
+    max-width: calc(100% + 1.7em);
+    margin-right: -0.85em;
+    margin-left: -0.85em;
+  }
+}
 .intro p,
 .lp-list {
   margin: 0 0 0.9em;
