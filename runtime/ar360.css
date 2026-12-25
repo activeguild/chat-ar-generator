@@ -98,7 +98,8 @@ canvas#gl {
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 8px 20px;
+  --status-pad: 8px;
+  padding: var(--status-pad) 20px;
   border-radius: var(--radius-surface);
   background: var(--veil);
   color: var(--on-veil);
@@ -115,9 +116,10 @@ canvas#gl {
   align-items: center;
   gap: 8px;
   max-width: calc(100% + 40px);
-  /* 面の端まで押せるよう、面（.status）の余白まで広げる（高さは 44px）。段の高さは変えない */
-  margin: -10px -20px;
-  padding: 10px 20px;
+  /* 面（.status）の余白まで広げて、見えている面の端まで押せるようにする。はみ出させると、面のすぐ外に見えている物を押せない
+     （物が無い所は、ar360.js がさらに 8px 広げて見る） */
+  margin: calc(-1 * var(--status-pad)) -20px;
+  padding: var(--status-pad) 20px;
   background: transparent;
   color: inherit;
   font-family: var(--gothic);
@@ -125,7 +127,7 @@ canvas#gl {
 }
 #count:focus-visible {
   /* 押せる範囲で囲むと目盛りに重なるので、文のまわりだけを囲む。暗い面の上なので白い線だけでよい */
-  outline-offset: -8px;
+  outline-offset: calc(2px - var(--status-pad));
   box-shadow: none;
 }
 #count span {
@@ -234,7 +236,7 @@ body:not(.pano) #mCam .icon-camera {
     padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
   }
   .status {
-    padding: 4px 20px;
+    --status-pad: 4px;
     gap: 2px;
   }
   /* 左右の帯の分（100px ずつ）と、面の余白を除いた幅 */
