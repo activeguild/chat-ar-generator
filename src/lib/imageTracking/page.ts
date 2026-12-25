@@ -1,8 +1,8 @@
 import { loadGuard } from '../ar/loadGuard';
+import { escapeHtml } from '../ar360/escapeHtml';
 import {
   editorState,
   embedJson,
-  escapeHtml,
   INFO_HOW_TO,
   modulePreloads,
   type PageEditor,

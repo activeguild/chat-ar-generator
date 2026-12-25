@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { OBJECT_SHAPES } from '../../lib/ar360/config';
+import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
-import { SHAPE_NAMES } from '../SceneHierarchy/SceneHierarchy';
 import { ShapePicker } from './ShapePicker';
 
 const onChange = vi.fn();

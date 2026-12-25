@@ -428,6 +428,14 @@ describe('TOOLS', () => {
     expect(line).toContain('消せない');
   });
 
+  it('見つけた物の一覧は、見つけた数を出したページにだけ付き、前のページは書き出し直してから伝える', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('まだの物の一覧が開く'));
+    expect(line).toContain('見つけた数（ui.counter）を出していれば');
+    expect(line).toContain('同じ設定で書き出し直してから伝える');
+    expect(line).toContain('360 度だけ');
+    expect(line).toContain('消せない');
+  });
+
   it('開始ボタンがいつも画面の中に残ることと、前のページには付かないことを伝える（lp-start-button-in-view.md の R8）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('どこまでスクロールしても'));
     expect(line).toContain('360 度・画像トラッキングのどちらも');
