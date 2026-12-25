@@ -154,18 +154,22 @@ export async function restoreVersion(id: string, version: number): Promise<Proje
   return body.project;
 }
 
-/** 画像を使い道の上限に縮める。縮められず、上限のバイト数を超えたままなら投げる。画像でなければそのまま返す */
-async function fitted(file: File, purpose: UploadPurpose): Promise<File> {
+/** 画像を使い道の上限に縮める（light なら、収まっている重い写真も軽くする）。縮められず、上限のバイト数を超えたままなら投げる。画像でなければそのまま返す */
+async function fitted(file: File, purpose: UploadPurpose, light: boolean): Promise<File> {
   const rule = imageSendRule(purpose);
   if (rule === null) return file;
-  const image = await fitImage(file, rule.limits);
+  const image = await fitImage(file, rule.limits, light);
   if (image.size > rule.limits.bytes) throw new Error(rule.message);
   return image;
 }
 
 /** 送るファイルのフォーム。360 度背景に使う画像には、先に出す粗い画像を作って付ける（作れなければ付けない） */
-async function imageForm(original: File, purpose: UploadPurpose): Promise<FormData> {
-  const file = await fitted(original, purpose);
+async function imageForm(
+  original: File,
+  purpose: UploadPurpose,
+  light: boolean,
+): Promise<FormData> {
+  const file = await fitted(original, purpose, light);
   const form = new FormData();
   form.append('file', file);
   const preview = purpose === 'background' ? await makePanoramaPreview(file) : null;
@@ -188,7 +192,8 @@ export async function uploadImage(
   questionId: string | null,
   purpose: UploadPurpose,
 ): Promise<ProjectView> {
-  const form = await imageForm(file, purpose);
+  // チャット欄の「画像を添付」は用途が background で届くが、LP に使う写真のことも多い
+  const form = await imageForm(file, purpose, purpose === 'lp' || questionId === null);
   if (questionId !== null) form.append('questionId', questionId);
   if (readsColors(questionId, purpose)) {
     const colors = await readImageColors(form.get('file') as File);
@@ -208,7 +213,7 @@ export async function addImage(
   file: File,
   purpose: ImagePurpose,
 ): Promise<ImageResponse> {
-  const form = await imageForm(file, purpose);
+  const form = await imageForm(file, purpose, purpose === 'lp');
   form.append('purpose', purpose);
   return request<ImageResponse>(
     `/api/projects/${id}/images`,

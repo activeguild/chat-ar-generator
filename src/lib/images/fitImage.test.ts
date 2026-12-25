@@ -216,3 +216,104 @@ describe('fitImage（upload-auto-fit.md）', () => {
     expect(made.at(-1)?.slice(0, 2)).toEqual([last, 1]);
   });
 });
+
+describe('fitImage の軽くする指定（light-photos.md）', () => {
+  const KB = 1024;
+  const light = (file: File) => fitImage(file, limits, true);
+
+  it.each([
+    [4032, 3024, 2048, 1536],
+    [3024, 4032, 1536, 2048],
+    // 横が縦の 1.8 倍の手前まで
+    [3599, 2000, 2048, 1138],
+  ])('R1: %i×%i の写真を、長いほうが 2048 画素の JPEG（%i×%i）にする', async (w, h, ow, oh) => {
+    const bitmap = stubBitmap(w, h);
+    bytes = [600 * KB];
+    const photo = await light(image(4 * MB));
+    expect(made).toEqual([[ow, oh, 'image/jpeg', 0.85]]);
+    expect([photo.name, photo.type]).toEqual(['photo', 'image/jpeg']);
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('R1: 2048 画素に収まっていても、重ければ画素数を保って作り直す', async () => {
+    stubBitmap(2048, 1365);
+    bytes = [500 * KB];
+    await light(image(2 * MB));
+    expect(made).toEqual([[2048, 1365, 'image/jpeg', 0.85]]);
+  });
+
+  it('R2: 500 KB ちょうどの画像は触らず、1 バイトでも超えれば軽くする', async () => {
+    stubBitmap(4000, 3000);
+    bytes = [200 * KB];
+    const small = image(500 * KB);
+    await expect(light(small)).resolves.toBe(small);
+    expect(made).toEqual([]);
+    const over = image(500 * KB + 1);
+    await expect(light(over)).resolves.not.toBe(over);
+  });
+
+  it('R2: 2 割以上軽くならなければ、選んだファイルのまま返す', async () => {
+    stubBitmap(1600, 1200);
+    const file = image(1000 * KB);
+    bytes = [800 * KB + 1];
+    await expect(light(file)).resolves.toBe(file);
+    made = [];
+    bytes = [800 * KB];
+    await expect(light(file)).resolves.not.toBe(file);
+  });
+
+  it('R3: 透過のある PNG は、透過を残して画素数だけを減らす', async () => {
+    stubBitmap(3000, 3000);
+    clearRow = 2047;
+    const logo = await light(image(3 * MB, 'image/png'));
+    expect(made).toEqual([[2048, 2048, 'image/png', undefined]]);
+    expect(logo.type).toBe('image/png');
+  });
+
+  it('R3: 透過の無い PNG は JPEG にする', async () => {
+    stubBitmap(1500, 1500);
+    const flyer = await light(image(3 * MB, 'image/png'));
+    expect(made).toEqual([[1500, 1500, 'image/jpeg', 0.85]]);
+    expect(flyer.type).toBe('image/jpeg');
+  });
+
+  it('R4: 横が縦の 1.8 倍以上の画像（360 度写真かもしれない）は、いままでどおり上限にだけ合わせる', async () => {
+    stubBitmap(3600, 2000);
+    const wide = image(4 * MB);
+    await expect(light(wide)).resolves.toBe(wide);
+    expect(made).toEqual([]);
+    stubBitmap(8192, 4096);
+    await light(image(4 * MB));
+    expect(made).toEqual([[4096, 2048, 'image/jpeg', 0.92]]);
+  });
+
+  it('R5: 動く PNG は動いたまま残す。上限を超えるときだけ縮める', async () => {
+    const [acTL, IDAT] = ['acTL', 'IDAT'].map((name) => [...new TextEncoder().encode(name)]);
+    const head = [...PNG, 0, 0, 0, 8, ...(acTL as number[]), 0, 0, ...(IDAT as number[])];
+    stubBitmap(1000, 1000);
+    const moving = image(3 * MB, 'image/png', head);
+    await expect(light(moving)).resolves.toBe(moving);
+    await light(image(6 * MB, 'image/png', head));
+    expect(made).toEqual([[1000, 1000, 'image/jpeg', 0.85]]);
+    // 絵の本体の中に、たまたま同じ並びがあっても、動く PNG とはみなさない
+    const still = [...PNG, ...(IDAT as number[]), ...(acTL as number[]), 0];
+    await light(image(3 * MB, 'image/png', still));
+    expect(made).toHaveLength(2);
+  });
+
+  it('R6: 上限を超える画像は、2 割軽くならなくても作り直したものを返す', async () => {
+    stubBitmap(4097, 4000);
+    const file = image(600 * KB);
+    bytes = [590 * KB];
+    await expect(light(file)).resolves.not.toBe(file);
+  });
+
+  it('R6: 作り直せなければ、ログに残して元の画像を返す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubBitmap(4000, 3000);
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((done) => done(null));
+    const file = image(3 * MB);
+    await expect(light(file)).resolves.toBe(file);
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+});
