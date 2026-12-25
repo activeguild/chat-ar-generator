@@ -388,6 +388,19 @@ export function switchBackground(
   return { ...config, background: { type: 'image', file: image.file } };
 }
 
+/** 体験の 360 度背景を映す LP の背景の名前。体験の背景を変えると、LP の見え方も変わる */
+export const PANORAMA_LP_NAMES = {
+  blurredPanorama: '360 度背景をぼかす',
+  turningPanorama: '360 度背景をゆっくり回す',
+} as const;
+
+/** 体験の 360 度背景を映す LP なら、その背景の名前。映さなければ null */
+export function panoramaLpName({ background: { type } }: Lp): string | null {
+  return type in PANORAMA_LP_NAMES
+    ? PANORAMA_LP_NAMES[type as keyof typeof PANORAMA_LP_NAMES]
+    : null;
+}
+
 /** LP の背景の種類を切り替える。画像は LP の上限に収まる最新のアップロードを使う（無ければ null） */
 export function switchLpBackground<C extends WithLp>(
   config: C,
@@ -399,6 +412,7 @@ export function switchLpBackground<C extends WithLp>(
     solid: { type: 'solid', color: '#FBF7EF' },
     gradient: { type: 'gradient', from: '#14213D', to: '#3A506B' },
     blurredPanorama: { type: 'blurredPanorama' },
+    turningPanorama: { type: 'turningPanorama', dim: 0.5 },
   };
   let background: LpBackground;
   if (type === 'image') {

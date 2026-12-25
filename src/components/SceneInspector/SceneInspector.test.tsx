@@ -1053,6 +1053,20 @@ describe('SceneInspector', () => {
     expect(list()).toBeInTheDocument();
   });
 
+  it.each([
+    [{ type: 'turningPanorama', dim: 0.5 }, 1],
+    [{ type: 'solid', color: '#FFFFFF' }, 0],
+  ] as const)(
+    'LP に景色を映しているときだけ、LP も変わることを伝える（%o）',
+    (background, count) => {
+      const initial = { ...editConfig, background: BEACH, lp: { ...editConfig.lp, background } };
+      render(
+        <Harness initial={initial} uploads={[]} original={null} start={section('background')} />,
+      );
+      expect(screen.queryAllByText(/LP の背景も変わります/)).toHaveLength(count);
+    },
+  );
+
   it('正面の向き（background-front.md の R3・R4）: つまみで変え、別の景色・画像を選ぶと中央に戻る', async () => {
     const turned = { ...editConfig, background: { ...BEACH, turn: 30 } };
     const { container } = render(<Harness initial={turned} start={section('background')} />);

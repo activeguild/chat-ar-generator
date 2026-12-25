@@ -99,10 +99,19 @@ const Layout = z.discriminatedUnion('type', [
 /** 並べ方の型 */
 export const LAYOUT_TYPES = Layout.options.map((option) => option.shape.type.value);
 
+/** Claude に渡す turningPanorama の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const TURNING_PANORAMA_DESCRIPTION =
+  '360 度 AR だけ。体験の 360 度背景を、ぼかさずにゆっくり回して見せ、dim で暗くする。dim は必須で、0.5 くらいが読みやすい。文字の色は白などの明るい色にする。景色が見どころの体験や、開いた人の目を引きたい LP に合う';
+
 const LpBackground = z.discriminatedUnion('type', [
   z.object({ type: z.literal('solid'), color: Color }).strict(),
   z.object({ type: z.literal('gradient'), from: Color, to: Color }).strict(),
   z.object({ type: z.literal('blurredPanorama') }).strict(),
+  // 360 度だけ（docs/specs/lp-turning-scenery.md。画像トラッキングは config.ts の crossCheck が断る）
+  z
+    .object({ type: z.literal('turningPanorama'), dim: z.number().min(0).max(0.8) })
+    .strict()
+    .describe(TURNING_PANORAMA_DESCRIPTION),
   z.object({ type: z.literal('image'), file: ImageFile, dim: z.number().min(0).max(0.8) }).strict(),
 ]);
 

@@ -743,6 +743,30 @@ body.pano video {
   background-position: center;
   filter: blur(14px) brightness(0.75);
 }
+/* 景色をゆっくり回す背景（docs/specs/lp-turning-scenery.md）。後ろの canvas に描いた景色を透かして見せる */
+#lpPano.lp-pano-turning {
+  filter: blur(14px);
+  transition: opacity 0.8s;
+}
+#lpPano.lp-pano-still {
+  inset: 0;
+  filter: none;
+}
+.lp-scenery-on #start {
+  background: transparent;
+}
+.lp-scenery-on #lpPano {
+  opacity: 0;
+}
+.lp-scenery-on .hud,
+.lp-scenery-on #reticle {
+  visibility: hidden;
+}
+#lpShade {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--lp-dim));
+}
 #lpImage {
   position: fixed;
   inset: 0;
