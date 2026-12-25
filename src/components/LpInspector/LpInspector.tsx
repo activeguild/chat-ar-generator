@@ -899,19 +899,13 @@ function LineupFields({
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
 }) {
   const { entries } = block;
-  // 写真の欄は送信に失敗した理由を覚えている。組の並びが変わったら作り直し、別の組の欄に残さない
-  const [order, setOrder] = useState(0);
-  const arrange = (next: LineupEntry[]) => {
-    setOrder(order + 1);
-    onChange({ ...block, entries: next });
-  };
   const replace = (index: number, entry: LineupEntry) =>
     onChange({ ...block, entries: entries.map((e, i) => (i === index ? entry : e)) });
   const move = (from: number, to: number) => {
     const next = [...entries];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved as LineupEntry);
-    arrange(next);
+    onChange({ ...block, entries: next });
   };
   return (
     <>
@@ -938,7 +932,7 @@ function LineupFields({
             onChange={(detail) => replace(i, { ...entry, detail })}
           />
           <ImagePicker
-            key={order}
+            owner={entry}
             label={`写真 ${i + 1}（無くてもよい）`}
             purpose="lp"
             uploads={uploads}
@@ -973,7 +967,7 @@ function LineupFields({
               icon={Trash2}
               label={`${i + 1} つ目の紹介を消す`}
               disabled={entries.length <= 1}
-              onClick={() => arrange(entries.filter((_, k) => k !== i))}
+              onClick={() => onChange({ ...block, entries: entries.filter((_, k) => k !== i) })}
             />
           </div>
         </div>

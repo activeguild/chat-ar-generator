@@ -588,6 +588,46 @@ describe('LpInspector', () => {
     expect(onUpload).toHaveBeenCalledTimes(2);
   });
 
+  it('紹介の一覧: 写真の送信に失敗した理由は、元に戻す・別の一覧を選ぶと消え、失敗した組に戻ると出る（lp-lineup.md の R4）', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const entry = (name: string) => ({ file: '', name, sub: '', detail: '' });
+    const [a, b] = [entry('コーヒー'), entry('紅茶')];
+    const lists = (...entries: object[]) =>
+      withBlocks([
+        { type: 'button', text: '始める' },
+        { type: 'lineup', entries } as LpBlock,
+        { type: 'lineup', entries: [entry('ケーキ')] },
+      ]);
+    const onUpload = vi.fn(async () => {
+      throw new Error('サーバーで失敗しました');
+    });
+    const view = (config: ArConfig, selected: number) => (
+      <LpInspector
+        projectId="p1"
+        config={config}
+        uploads={editUploads}
+        errors={[]}
+        selected={selected}
+        onChange={vi.fn()}
+        onUpload={onUpload}
+        onCutOut={vi.fn()}
+      />
+    );
+    const { rerender } = render(view(lists(b, a), 1));
+    await userEvent.upload(
+      screen.getByLabelText('写真 1（無くてもよい）をアップロード'),
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    const reason = () => screen.queryByText('サーバーで失敗しました');
+    expect(await screen.findByText('サーバーで失敗しました')).toBeInTheDocument();
+    rerender(view(lists(a, b), 1));
+    expect(reason()).toBeNull();
+    rerender(view(lists(b, a), 1));
+    expect(reason()).toBeInTheDocument();
+    rerender(view(lists(b, a), 2));
+    expect(reason()).toBeNull();
+  });
+
   it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
     render(
       <Harness

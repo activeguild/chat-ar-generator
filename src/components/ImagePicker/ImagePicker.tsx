@@ -22,6 +22,8 @@ type Props = {
   onChange: (file: string, separate?: boolean) => void;
   /** 新しい画像を送って保存する。失敗したら投げる（文言をそのまま出す） */
   onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+  /** 画像を持つ組。並べ替えや「元に戻す」で欄に別の組が来ることがあるとき、失敗の理由を別の組に出さないために渡す */
+  owner?: object;
   /** 背景を透明にした画像を作って保存する。渡さない欄にはボタンを出さない */
   onCutOut?: CutOut;
 };
@@ -35,6 +37,7 @@ export function ImagePicker({
   purpose,
   uploads,
   value,
+  owner,
   onChange,
   onUpload,
   onCutOut,
@@ -42,10 +45,14 @@ export function ImagePicker({
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  /** 誤りの文と、そのとき選んでいた画像。「元に戻す」などで別の画像に替わったら出さない */
-  const [failed, setFailed] = useState<{ value: string | null; text: string } | null>(null);
-  const error = failed?.value === value ? failed.text : null;
-  const setError = (text: string) => setFailed({ value, text });
+  /** 誤りの文と、そのとき選んでいた画像・持ち主の組。「元に戻す」などで別の画像に替わったら出さない */
+  const [failed, setFailed] = useState<{
+    value: string | null;
+    owner?: object;
+    text: string;
+  } | null>(null);
+  const error = failed?.value === value && failed.owner === owner ? failed.text : null;
+  const setError = (text: string) => setFailed({ value, owner, text });
   /** この欄で透明にした画像の名前から引く、元の画像 */
   const [cuts, setCuts] = useState<Map<string, { source: string; all: boolean }>>(new Map());
   const cut = value === null ? undefined : cuts.get(value);
