@@ -18,6 +18,7 @@ import { partName, setPart, setPartTapSound } from '../../lib/imageTracking/edit
 import { imagePlaces } from '../../lib/imageTracking/placement';
 import { TAP_DEFAULT_COLORS } from '../../lib/imageTracking/presets';
 import type { ImagePurpose, UploadedImage, UploadedMedia } from '../../lib/projects/types';
+import { AlignParts } from '../AlignParts/AlignParts';
 import { Button } from '../Button/Button';
 import {
   CheckField,
@@ -350,6 +351,12 @@ function PartFields(props: PartProps) {
           />
         )}
       </FoldGroup>
+      <AlignParts
+        config={config}
+        index={index}
+        hasError={(key) => errorsAt(key).length > 0}
+        onChange={(next) => onChange(next, true)}
+      />
       {errorsFor(errors, path, true).map((e) => (
         <p key={e} className={styles.error}>
           {e}

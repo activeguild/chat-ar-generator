@@ -119,6 +119,7 @@
 | [car-shape.md](./car-shape.md) | オブジェクトの形に、車を足す（360 度・画像トラッキング） | 確定 |
 | [trophy-shape.md](./trophy-shape.md) | オブジェクトの形に、優勝カップ（トロフィー）を足す（360 度・画像トラッキング） | 確定 |
 | [editor-align-objects.md](./editor-align-objects.md) | 3D の編集画面（360 度）で、選んだ物の大きさ・揺れ方などをほかの物にもそろえる | 確定 |
+| [editor-align-parts.md](./editor-align-parts.md) | 画像トラッキングの 3D の編集画面で、選んだ部品の傾き・登場・動きなどをほかの部品にもそろえる | 確定 |
 | [editor-look-at-selected.md](./editor-look-at-selected.md) | 3D の編集画面（360 度）の「体験の視点」で、選んだ物のほうを向く | 確定 |
 | [editor-object-order.md](./editor-object-order.md) | 3D の編集画面（360 度）の一覧で、オブジェクトの順番を並べ替える | 確定 |
 | [find-game-count-readable.md](./find-game-count-readable.md) | 見つけた数に地を敷き、明るい景色の上でも読めるようにする（360 度） | 確定 |
