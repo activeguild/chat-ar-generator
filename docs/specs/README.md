@@ -182,6 +182,7 @@
 | [editor-layout-picker.md](./editor-layout-picker.md) | 3D の編集画面で、並べ方を見本の絵から選ぶ（360 度） | 確定 |
 | [entrance-choice-samples.md](./entrance-choice-samples.md) | チャットで物の登場のしかたを選ぶとき、動く見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [motion-choice-samples.md](./motion-choice-samples.md) | チャットで物の揺れ方を選ぶとき、動く見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
+| [editor-entrance-picker.md](./editor-entrance-picker.md) | 3D の編集画面で、物の登場のしかたを動く見本から選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-motion-picker.md](./editor-motion-picker.md) | 3D の編集画面で、揺れ方を動く見本から選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-logo-colors.md](./editor-logo-colors.md) | LP の編集画面で、ロゴの色に合わせた見た目を選ぶ（360 度・画像トラッキング） | 確定 |
 | [lp-lineup.md](./lp-lineup.md) | LP（開始画面）に、商品・メニュー・景品・出演者を並べる「紹介の一覧」を置く（360 度・画像トラッキング） | 確定 |

@@ -27,6 +27,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { EntrancePicker } from '../EntrancePicker/EntrancePicker';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { IconButton } from '../IconButton/IconButton';
 import { type CutOut, ImagePicker } from '../ImagePicker/ImagePicker';
@@ -225,6 +226,8 @@ function PartFields(props: PartProps) {
     onChange(setPart(config, index, patch), separate);
   const errorsAt = (key: string) => errorsFor(errors, `${path}.${key}`);
   const fitted = part.type === 'video' && part.fitImage;
+  // 3D の形は、傾きによらずいつも立つ
+  const lies = fitted || (part.type !== 'shape' && part.tilt === 0);
   const narration = part.type === 'narration';
   const canOrbit = part.type === 'shape' || part.type === 'image' || part.type === 'text';
   // 動画の後に出せるのは、くり返さない動画があるとき（いま付いている印は外せるように出す）
@@ -278,12 +281,24 @@ function PartFields(props: PartProps) {
         invalid={errorsAt('delay').length + errorsAt('afterVideo').length > 0}
       >
         {!narration && (
-          <SelectField
-            label="登場の仕方"
-            value={part.appear}
-            options={APPEARS.map((a) => ({ value: a, label: APPEAR_NAMES[a] }))}
-            onChange={(appear) => set({ appear })}
-          />
+          <>
+            <EntrancePicker
+              label="登場の仕方"
+              kind="appear"
+              value={part.appear}
+              options={APPEARS.map((a) => ({ value: a, label: APPEAR_NAMES[a] }))}
+              onChange={(appear, separate) => set({ appear }, separate)}
+            />
+            <KeepHeight resetKey={path}>
+              {part.appear === 'instant' ? null : (
+                <p className={styles.note}>
+                  {part.appear === 'stand' && lies
+                    ? '寝かせた部品と、画像に重ねる動画は、起き上がらずにふわっと出ます'
+                    : '「再生」を押すと登場の動きを確かめられます'}
+                </p>
+              )}
+            </KeepHeight>
+          </>
         )}
         <NumberField
           label={narration ? '流れるまでの待ち時間（秒）' : '出るまでの待ち時間（秒）'}

@@ -1492,11 +1492,43 @@ describe('SceneInspector', () => {
     expect(features.queryByText(note)).toBeNull();
   });
 
+  it('登場のしかたを動く見本からも選べ、押すたびに「元に戻す」の別の 1 回分になる。案内は見本の下に出て、消えても高さを残す（editor-entrance-picker.md の R2〜R4・R6）', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(36);
+    render(<Harness initial={editConfig} start={section('features')} />);
+    const features = within(screen.getByRole('group', { name: '機能' }));
+    await userEvent.click(features.getByRole('button', { name: '見本から選ぶ' }));
+    const list = features.getByRole('list', { name: '登場のしかたの見本' });
+    const samples = within(list);
+    expect(
+      samples
+        .getAllByRole('button')
+        .map((b) => [b.textContent, b.querySelector('svg')?.getAttribute('data-entrance')]),
+    ).toEqual([
+      ['ふくらむ', 'entrance-pop'],
+      ['降ってくる', 'entrance-drop'],
+      ['浮き上がる', 'entrance-rise'],
+      ['回って現れる', 'entrance-spin'],
+      ['動きなし', 'entrance-none'],
+    ]);
+    expect(samples.getByRole('button', { pressed: true })).toHaveTextContent('ふくらむ');
+    await userEvent.click(samples.getByRole('button', { name: '回って現れる' }));
+    expect(latest).toEqual({
+      ...editConfig,
+      features: { ...editConfig.features, entrance: 'spin' },
+    });
+    const note = features.getByText(/^3D ビューでは動きません。書き出したページで体験を始めた/);
+    expect(list.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const kept = note.parentElement;
+    await userEvent.click(samples.getByRole('button', { name: 'ふくらむ' }));
+    expect(kept).toBeEmptyDOMElement();
+    expect(kept).toHaveStyle({ minHeight: '36px' });
+  });
+
   it('登場のしかたを選べ、動く種類の間は編集画面では動かないことを書く（ar360-entrance-style.md の R6）', async () => {
     render(<Harness initial={editConfig} start={section('features')} />);
     const features = within(screen.getByRole('group', { name: '機能' }));
     const field = features.getByLabelText('登場のしかた');
-    const note = '編集画面では動きません。書き出したページで体験を始めたときに動きます';
+    const note = '3D ビューでは動きません。書き出したページで体験を始めたときに動きます';
     expect(optionTexts(field)).toEqual([
       'ふくらむ',
       '降ってくる',
