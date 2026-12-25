@@ -400,6 +400,10 @@ export const PHOTO_FRAMES = [
   'snow',
   'hearts',
   'stars',
+  'maple',
+  'halloween',
+  'seigaiha',
+  'balloons',
 ] as const;
 
 /** オブジェクトを押したときに弾ける粒（docs/specs/ar360-tap-burst.md） */

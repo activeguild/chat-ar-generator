@@ -1251,6 +1251,10 @@ describe('SceneInspector', () => {
       '雪の結晶のふち',
       'ハートのふち',
       '星空のふち',
+      '紅葉のふち',
+      'ハロウィンのふち',
+      '青海波のふち',
+      '風船のふち',
     ]);
     const fields = [...ui().querySelectorAll('select, input')];
     const qr = within(ui()).getByLabelText('この AR の QR コードを入れる');
@@ -1260,6 +1264,8 @@ describe('SceneInspector', () => {
     expect(latest.ui.photoFrame).toBe('gold');
     await userEvent.selectOptions(frame() as HTMLElement, '桜のふち');
     expect(latest.ui.photoFrame).toBe('sakura');
+    await userEvent.selectOptions(frame() as HTMLElement, '紅葉のふち');
+    expect(latest.ui.photoFrame).toBe('maple');
 
     await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');
     expect(frame()).toBeNull();
