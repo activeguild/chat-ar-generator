@@ -1810,6 +1810,7 @@ describe('runClaudeCodeTurn', () => {
       const { sdk } = fakeSdk(async function* ({ callTool }) {
         yield block('msg-1', none, [{ type: 'text', text: '赤に変えました' }]);
         await callTool('set_ar_config', broken);
+        yield block('msg-1', none, [{ type: 'text', text: 'これで完成です' }]);
         await callTool('ask_user', ask);
         if (told) yield block('msg-2', none, [{ type: 'text', text: '変えられませんでした' }]);
         if (again) {

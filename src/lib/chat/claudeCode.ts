@@ -394,7 +394,8 @@ export async function runClaudeCodeTurn(
         // 英語だけで隠した文は、画面には出ていない
         if (shown.length > 0) {
           declined = false;
-          unexplained = false;
+          // 失敗と同じ返答の文は、書き出しの結果を読む前に書いたもの
+          if (!unreadFailure) unexplained = false;
         }
         if (hid) hidden = true;
       }
