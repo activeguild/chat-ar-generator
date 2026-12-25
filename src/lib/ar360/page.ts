@@ -16,14 +16,19 @@ import {
   lpMoves,
   picksUp,
   playsAmbientSound,
+  type StepIcon,
   shownLpPattern,
   showsPhoto,
+  stepIcon,
 } from './config';
 import { escapeHtml } from './escapeHtml';
 import { foundListView } from './foundList';
 import { placeObjects } from './layout';
 import { headingMarkColor, shineColor } from './readability';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
+
+// 流れの絵のうち、体験中のボタンと同じ絵を使うもの（絵の名前が違う）
+const STEP_ICON_CLASS: Partial<Record<StepIcon, string>> = { camera: 'shoot' };
 
 // <script> の中に置く JSON。`</script>` や `<!--` で抜け出せないよう、< を < にする
 export function embedJson(value: unknown): string {
@@ -294,11 +299,15 @@ function blockHtml(
         .join('')}</dl>`;
     // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない
     case 'steps':
-      return `<ol class="lp-steps" role="list">${block.steps
-        .map(
-          ({ title, detail }) =>
-            `<li><div><strong>${escapeHtml(title)}</strong>${detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`}</div></li>`,
-        )
+      return `<ol class="lp-steps${block.steps.some(stepIcon) ? ' lp-steps-pictures' : ''}" role="list">${block.steps
+        .map((step) => {
+          const icon = stepIcon(step);
+          const open = icon
+            ? `<li class="lp-step-picture"><i class="icon icon-${STEP_ICON_CLASS[icon] ?? icon}" aria-hidden="true"></i>`
+            : '<li>';
+          const detail = step.detail.trim() === '' ? '' : `<p>${escapeHtml(step.detail)}</p>`;
+          return `${open}<div><strong>${escapeHtml(step.title)}</strong>${detail}</div></li>`;
+        })
         .join('')}</ol>`;
     // 横に動かせる枠は、Safari では tabindex が無いとキーだけで選べない
     case 'photos':

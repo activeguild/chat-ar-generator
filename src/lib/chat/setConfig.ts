@@ -14,6 +14,7 @@ import { keepPartInfo } from './partInfo';
 import { keepPartMotion } from './partMotion';
 import { keepPartPickUp } from './partPickUp';
 import { keepShowOnPc } from './showOnPc';
+import { missingStepIcons, withoutNoneIcons } from './stepIcons';
 import { type SET_AR_CONFIG, SET_IMAGE_TRACKING_CONFIG } from './tools';
 
 export type ConfigTool = typeof SET_AR_CONFIG | typeof SET_IMAGE_TRACKING_CONFIG;
@@ -147,7 +148,12 @@ export async function setConfig(
   const parsed = parseInput(record, tool, input);
   if (!parsed.ok) return { ok: false, text: wrong(parsed.errors) };
   const previousLp = record.config?.lp ?? null;
-  const { lp, notice: lpKeptNotice } = keepLpOmitted(previousLp, parsed.config.lp);
+  const missing = missingStepIcons(previousLp, parsed.config.lp);
+  if (missing !== null) return { ok: false, text: wrong([missing]) };
+  const { lp, notice: lpKeptNotice } = keepLpOmitted(
+    previousLp,
+    withoutNoneIcons(parsed.config.lp),
+  );
   const config: ArConfig = { ...parsed.config, lp };
   const notice = parsed.notice + lpKeptNotice;
   const error = configError(config, record);

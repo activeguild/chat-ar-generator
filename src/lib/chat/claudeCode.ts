@@ -239,11 +239,17 @@ export async function runClaudeCodeTurn(
   let asked = false;
   // 残りを任された返答で質問を断り、その後まだ文が無い
   let declined = false;
+  // 書き出しの失敗を理由に質問を断った
+  let askedOnFailure = false;
+  // 最後に失敗した書き出しの後に、まだ文が無い
+  let unexplained = false;
   // 最後の書き出しが誤りで失敗したまま
   let configFailed = false;
   let configErrors = 0;
   // いまの返答（replyId）の始まりの設定
   let configBefore = record.config;
+  // いまの返答の最後の書き出しが失敗したまま（configFailed は前の返答の失敗も含む）
+  let unreadFailure = false;
   let replyId: string | null = null;
 
   const askUser = deps.sdk.tool(
@@ -256,8 +262,11 @@ export async function runClaudeCodeTurn(
         return error(NO_MORE_QUESTIONS);
       }
       if (asked) return error(ONE_QUESTION);
-      const unread = readFirst(configBefore, record.config);
-      if (unread !== null) return error(unread);
+      const unread = readFirst(configBefore, record.config, unreadFailure);
+      if (unread !== null) {
+        if (unreadFailure) askedOnFailure = true;
+        return error(unread);
+      }
       const parsed = parseQuestion(randomUUID(), args);
       if (parsed === null) return error(BAD_QUESTION);
       const question = tellLayoutMove(parsed, record.config);
@@ -271,6 +280,7 @@ export async function runClaudeCodeTurn(
 
   const configError = (text: string): ToolResult => {
     configErrors += 1;
+    unexplained = true;
     // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
     if (configErrors > MAX_CONFIG_ERRORS) controller.abort();
     return error(text);
@@ -278,6 +288,7 @@ export async function runClaudeCodeTurn(
   const configTool = (name: ConfigTool) => async (args: unknown) => {
     const outcome = await setConfig(record, name, args, deps.publish);
     configFailed = !outcome.ok;
+    unreadFailure = !outcome.ok;
     return outcome.ok ? ok(outcome.text) : configError(outcome.text);
   };
   // SDK は形の合わない入力をここへ渡さずに英語の誤りで断るので、色で描く背景の写しだけは受け取り、
@@ -371,14 +382,21 @@ export async function runClaudeCodeTurn(
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;
         // 次の返答に進んだら、前の返答の書き出しの結果は読み終えている
-        if (id !== replyId) configBefore = record.config;
+        if (id !== replyId) {
+          configBefore = record.config;
+          unreadFailure = false;
+        }
         replyId = id;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
         const { said, hidden: hid, shown } = assistantText(message.message.content);
         if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
         if (said) wrote = true;
         // 英語だけで隠した文は、画面には出ていない
-        if (shown.length > 0) declined = false;
+        if (shown.length > 0) {
+          declined = false;
+          // 失敗と同じ返答の文は、書き出しの結果を読む前に書いたもの
+          if (!unreadFailure) unexplained = false;
+        }
         if (hid) hidden = true;
       }
       if (message.type === 'result' && message.subtype !== 'success') failed = true;
@@ -407,7 +425,8 @@ export async function runClaudeCodeTurn(
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
-  if (declined ? published && !configFailed : published || wrote) return succeed();
+  const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
+  if (!unfixed && (published || (wrote && !declined))) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);
 }
