@@ -122,19 +122,37 @@ describe('SteadyFrame', () => {
     expect(docs()).toEqual(['A', 'B']);
   });
 
-  it('頭から流すページは、前のページを残さずにすぐ開き直す。同じ中身でも、押すたびに開き直す', () => {
+  it('頭から流すページは、前のページで隠さずにすぐ開き直す。同じ中身でも、押すたびに開き直す', () => {
     const { show } = setup();
     post(drawn);
+    const before = newest();
     show('P', 1);
-    expect(docs()).toEqual(['P']);
+    expect(before).toHaveClass('frame behind', { exact: true });
+    expect(newest()).toHaveClass('frame', { exact: true });
+    expect(newest().parentElement).not.toHaveAttribute('data-waiting');
     const first = newest();
     show('P', 2);
-    expect(docs()).toEqual(['P']);
     expect(newest()).not.toBe(first);
+    expect(newest().getAttribute('srcdoc')).toBe('P');
+    expect(first).not.toBeInTheDocument();
     // 流し終えて直したときは、流したページを残す
     post(drawn);
+    expect(docs()).toEqual(['P']);
     show('B');
     expect(docs()).toEqual(['P', 'B']);
+  });
+
+  it('頭から流すページが描き終える前に直したら、その前に描き終えていたページを上に出す', () => {
+    const { show } = setup();
+    post(drawn);
+    const before = newest();
+    show('P', 1);
+    show('B');
+    expect(docs()).toEqual(['A', 'B']);
+    expect(frames()[0]).toBe(before);
+    expect(before).toHaveClass('frame stale', { exact: true });
+    post(drawn);
+    expect(docs()).toEqual(['B']);
   });
 
   it('待っている間だけ、入れ物に印を付ける', () => {

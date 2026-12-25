@@ -5,7 +5,7 @@ type Props = {
   title: string;
   /** ページの HTML。変わるたびに新しいページを開く */
   doc: string;
-  /** 頭から流すページを開き直した回数。null でなければ、前のページを残さずにすぐ開き直す */
+  /** 頭から流すページを開き直した回数。null でなければ、前のページで隠さずにすぐ見せる */
   replay?: number | null;
   /** いまの doc を開いた iframe（やりとりの相手） */
   frameRef: RefObject<HTMLIFrameElement | null>;
@@ -25,8 +25,7 @@ export function SteadyFrame({ title, doc, replay = null, frameRef }: Props) {
   const [drawn, setDrawn] = useState(false);
   const [stale, setStale] = useState<Page | null>(null);
   if (doc !== page.doc || replay !== page.replay) {
-    if (replay !== null) setStale(null);
-    else if (drawn) setStale(page);
+    if (drawn) setStale(page);
     setPage({ id: page.id + 1, doc, replay });
     setDrawn(false);
   }
@@ -52,9 +51,11 @@ export function SteadyFrame({ title, doc, replay = null, frameRef }: Props) {
     };
   }, [id, drawn, frameRef]);
 
+  // 頭から流すページは、すぐに見せる。前のページは下に残し、描き終える前に直されたらまた上に出す
+  const waiting = stale !== null && replay === null;
   return (
     // 待つ間に押した操作は、どちらのページにも届けない（EditorOverlay が data-waiting を見て後始末する）
-    <div className={styles.view} data-waiting={stale ? true : undefined}>
+    <div className={styles.view} data-waiting={waiting ? true : undefined}>
       {(stale ? [stale, page] : [page]).map((shown) => {
         const isNewest = shown === page;
         return (
@@ -64,9 +65,9 @@ export function SteadyFrame({ title, doc, replay = null, frameRef }: Props) {
             ref={isNewest ? frameRef : undefined}
             className={[
               styles.frame,
-              !isNewest && styles.stale,
+              !isNewest && (waiting ? styles.stale : styles.behind),
               // 前のページは押せず、下のページに届く。見えていない物を選んだり動かしたりさせない
-              isNewest && stale && styles.waiting,
+              isNewest && waiting && styles.waiting,
             ]
               .filter(Boolean)
               .join(' ')}

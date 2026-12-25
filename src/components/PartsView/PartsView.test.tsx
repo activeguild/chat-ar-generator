@@ -202,7 +202,7 @@ describe('PartsView', () => {
     expect(page().editor.still).toBe(false);
   });
 
-  it('直したら、描き終えるまで前のページを残す（editor-steady-view.md）。「再生」では残さない', async () => {
+  it('直したら、描き終えるまで前のページを残す（editor-steady-view.md）。「再生」では上に残さない', async () => {
     render(<Harness />);
     post(from({ type: 'drawn' }));
     const before = frame();
@@ -217,8 +217,10 @@ describe('PartsView', () => {
     );
     post(from({ type: 'drawn' }));
     expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
+    const still = frame();
     await userEvent.click(screen.getByRole('button', { name: '再生' }));
-    expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
+    expect(still).toHaveClass('behind');
+    expect(frame()).toHaveClass('frame', { exact: true });
   });
 
   it('組み直したページの準備ができるまでに押した W・E・R も効く。一覧や設定の欄のキーは受けない（editor-steady-view.md の R4）', () => {

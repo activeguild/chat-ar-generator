@@ -1604,7 +1604,38 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     post({ type: 'opened' });
     expect(frame()).toHaveFocus();
     expect(frame().title).toBe('体験の視点');
+    // 元に戻したときも同じ
+    post({ type: 'drawn' });
+    pressInFrame({ key: 'z', ctrlKey: true });
+    expect(document.querySelectorAll('iframe')).toHaveLength(2);
+    expect(shown().objects).toEqual(editConfig.objects);
+    expect(screen.getByRole('dialog', { name: '3D の編集' })).toHaveFocus();
+    nextPage();
+    post({ type: 'opened' });
+    expect(frame()).toHaveFocus();
   });
+
+  it.each([
+    ['360 度', undefined, 'objects', 'ar360-editor'],
+    ['画像トラッキング', itConfig, 'parts', 'image-tracking-editor'],
+  ])(
+    '%s: 消した直後に、ビューの別の物を押して Backspace を押しても、減るのは 1 つだけ',
+    async (_, config, key, source) => {
+      stubMatchMedia(true);
+      setup({ target: 'scene', ...(config ? { config } : {}) });
+      if (!config) await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+      post({ source, type: 'opened' });
+      post({ source, type: 'drawn' });
+      const { length } = shown()[key];
+      fireEvent.pointerDown(frame().contentWindow as Window);
+      post({ source, type: 'select', index: 0 });
+      pressInFrame({ key: 'Backspace' });
+      expect(shown()[key]).toHaveLength(length - 1);
+      fireEvent.pointerDown(frame().parentElement as HTMLElement);
+      press(screen.getByRole('dialog', { name: '3D の編集' }), { key: 'Backspace' });
+      expect(shown()[key]).toHaveLength(length - 1);
+    },
+  );
 
   it('入れ替えを待つ間にビューを押したら、試し聞きを止め、続けて押したキーで選んだままの物を消さない', async () => {
     stubMatchMedia(true);
