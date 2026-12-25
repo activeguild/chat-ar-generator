@@ -193,6 +193,9 @@ body.desk canvas#xr {
   #guide.sound-bottom {
     padding-right: calc(env(safe-area-inset-right, 0px) + 108px);
   }
+  #startWait {
+    align-items: flex-end;
+  }
   .aim-frame {
     align-self: stretch;
     margin: 0 auto;
