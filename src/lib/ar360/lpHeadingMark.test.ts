@@ -80,6 +80,10 @@ describe('見出しの飾りのページ（R1・R2）', () => {
     for (const mark of LP_HEADING_MARKS.filter((m) => m !== 'none')) {
       expect(css).toContain(`.lp-hm-${mark} .intro [class^="lp-h-"]`);
     }
+    // 切れ目の無い長い語でも、横にはみ出さない（R5）
+    expect(css).toMatch(
+      /\[class\*="lp-hm-"\] \.intro \[class\^="lp-h-"\] \{\s+box-sizing: border-box;\s+max-width: 100%;\s+overflow-wrap: anywhere;/,
+    );
   });
 });
 

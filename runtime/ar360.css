@@ -536,6 +536,11 @@ body.pano video {
 }
 /* 見出しの飾り（docs/specs/lp-heading-mark.md）。編集画面のキャンバスで見出しの文字をそのまま書き換えるので、
    見出しの中に要素を足さず、飾りの線（文字の下に描かれる）と擬似要素だけで描く */
+[class*="lp-hm-"] .intro [class^="lp-h-"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .lp-hm-marker .intro [class^="lp-h-"] {
   text-decoration-line: underline;
   text-decoration-color: var(--lp-mark);

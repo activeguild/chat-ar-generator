@@ -246,6 +246,10 @@ describe('nextRequests（360 度）', () => {
     expect(make({ blocks, headingMark: 'none' })).toContain(MARK);
     expect(make({ blocks, headingMark: 'underline' })).not.toContain(MARK);
     expect(make({})).not.toContain(MARK);
+    // 部品が上限の 12 個でも、見出しがあるかどうかだけで決める
+    const rest = Array.from({ length: 10 }, (): LpBlock => ({ type: 'text', text: '文' }));
+    expect(make({ blocks: [heading, button, ...rest] })).toContain(MARK);
+    expect(make({ blocks: [share, button, ...rest] })).not.toContain(MARK);
   });
 
   it('単色・グラデーションの背景に模様が無ければ、敷く案を返す（lp-pattern.md の R8）', () => {
@@ -287,7 +291,6 @@ describe('nextRequests（360 度）', () => {
         ...full,
         lp: {
           ...full.lp,
-          headingMark: 'marker',
           blocks: [button, ...Array.from({ length: texts }, () => text)],
         },
       });

@@ -124,7 +124,8 @@ const wantsPattern = (lp: Lp) =>
 const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
   lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
 
-const wantsHeadingMark = (lp: Lp) => shownHeadingMark(lp) === null && !lacksBlock(lp, 'heading');
+const wantsHeadingMark = (lp: Lp) =>
+  shownHeadingMark(lp) === null && lp.blocks.some((b) => b.type === 'heading');
 
 /** [出す条件, 案]。上から順に並べる */
 type Rule = [boolean, NextRequest];
