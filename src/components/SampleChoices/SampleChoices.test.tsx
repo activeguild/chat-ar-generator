@@ -237,6 +237,41 @@ describe('SampleChoices', () => {
     expect(setValue).toHaveBeenCalledWith(['entrance-drop']);
   });
 
+  it('LP の見出しの飾り・開始ボタンの動きの付いた選択肢には、その見本を文の上に出す（lp-accent-choice-samples.md の R1）', async () => {
+    const setValue = vi.fn();
+    render(
+      <SampleChoices
+        options={[
+          { label: '蛍光ペン', value: 'lphead-marker', accent: 'lphead-marker' },
+          { label: '輪が広がる', value: 'lpgo-ripple', accent: 'lpgo-ripple' },
+          { label: 'おまかせ', value: 'any' },
+        ]}
+        multiple={false}
+        value={[]}
+        setValue={setValue}
+      />,
+    );
+    // 見本の中の「タイトル」「はじめる」は、読み上げの名前に入らない
+    const marker = screen.getByRole('button', { name: '蛍光ペン' });
+    const ripple = screen.getByRole('button', { name: '輪が広がる' });
+    for (const [button, accent, text] of [
+      [marker, 'lphead-marker', 'タイトル'],
+      [ripple, 'lpgo-ripple', 'はじめる'],
+    ] as const) {
+      const sample = button.firstElementChild as HTMLElement;
+      expect(sample).toHaveClass('accent');
+      expect(sample).toHaveAttribute('aria-hidden', 'true');
+      expect(sample.querySelector(`[data-accent="${accent}"]`)).toHaveTextContent(text);
+    }
+    expect(
+      screen.getByRole('button', { name: 'おまかせ' }).querySelector('[data-accent]'),
+    ).toBeNull();
+    // 値は、画面にも読み上げにも出さない
+    expect(document.body.textContent).not.toMatch(/lphead-|lpgo-/);
+    await userEvent.click(marker);
+    expect(setValue).toHaveBeenCalledWith(['lphead-marker']);
+  });
+
   describe('環境音を聞く（sound-choice-samples.md）', () => {
     const sounds = [
       { label: '波', value: 'sound-waves', sound: 'waves' },
@@ -339,6 +374,7 @@ describe('SampleChoices', () => {
         { label: '太鼓', value: 'tapsound-drum' },
         { label: '弾む', value: 'motion-bounce' },
         { label: '起き上がる', value: 'appear-stand' },
+        { label: '光が横切る', value: 'lpgo-shine' },
       ],
       multiple: false,
       allowText: false,
@@ -366,6 +402,9 @@ describe('SampleChoices', () => {
     expect(
       screen.getByRole('button', { name: '起き上がる' }).querySelector('[data-entrance]'),
     ).toHaveAttribute('data-entrance', 'appear-stand');
+    expect(
+      screen.getByRole('button', { name: '光が横切る' }).querySelector('[data-accent]'),
+    ).toHaveAttribute('data-accent', 'lpgo-shine');
     expect(pressed()).toEqual(['海の中']);
   });
 });

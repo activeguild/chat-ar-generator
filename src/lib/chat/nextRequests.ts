@@ -73,11 +73,11 @@ const LP_ENTRANCE = {
 };
 const LP_BUTTON_MOTION = {
   label: '開始ボタンを目立たせる',
-  text: '開始ボタンに、目を引く動きを付けてください。',
+  text: '開始ボタンに、目を引く動きを付けたいです。動きの候補を見せてください。',
 };
 const LP_HEADING_MARK = {
   label: '見出しに飾りを付ける',
-  text: '開始画面の見出しに、雰囲気に合う飾りを付けてください。',
+  text: '開始画面の見出しに、飾りを付けたいです。合う飾りの候補を見せてください。',
 };
 const LP_PATTERN = {
   label: '開始画面に模様を付ける',

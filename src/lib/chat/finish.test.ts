@@ -132,6 +132,14 @@ describe('resolveAnswer', () => {
     }
   });
 
+  it('LP の見出しの飾りの見本を選んで任せたときも、選んだ値を Claude にだけ添える（lp-accent-choice-samples.md の R6）', () => {
+    const marks = { ...question, options: [{ label: '蛍光ペン', value: 'lphead-marker' }] };
+    const answer = { choices: ['lphead-marker'], text: '', finish: true as const };
+    const result = resolveAnswer(marks, answer, config);
+    expect(result).toMatchObject({ ok: true, shown: `蛍光ペン\n${FINISH_TEXT}` });
+    expect(result).toHaveProperty('sent', expect.stringContaining('lp.headingMark: marker。'));
+  });
+
   it('まとめた質問は、空欄をお任せの行にする。全部空欄なら質問の行は出さない（R2）', () => {
     const one = { ...blank, parts: [{ choices: [], text: '店頭' }, blank], finish: true as const };
     expect(resolveAnswer(bundle, one, config)).toMatchObject({
