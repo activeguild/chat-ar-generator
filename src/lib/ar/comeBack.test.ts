@@ -324,6 +324,43 @@ describe('カメラを開く（R5）', () => {
     expect(track.stop).toHaveBeenCalledTimes(1);
   });
 
+  describe('許可の後、映像がいつまでも届かないとき（scene-background.md の R8）', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('15 秒で failed にして、カメラを消す', async () => {
+      const track = new FakeTrack();
+      setCamera(async () => camera(track));
+      const video = makeVideo(() => new Promise(() => {}));
+      const done = vi.fn();
+      void openCameraStream(video, vi.fn()).then(done);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalledExactlyOnceWith('failed');
+      expect(video.srcObject).toBe(null);
+      expect(track.stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('許可の答えは、いつまでも待つ', async () => {
+      setCamera(() => new Promise(() => {}));
+      const done = vi.fn();
+      void openCameraStream(makeVideo(), vi.fn()).then(done);
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(done).not.toHaveBeenCalled();
+    });
+
+    it('映ったら、時計を残さない', async () => {
+      setCamera(async () => camera(new FakeTrack()));
+      expect(await openCameraStream(makeVideo(), vi.fn())).toBe('live');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   it('すでに切られたカメラを渡されたら failed。映せなかった（許可の誤りでも）ときも failed で、カメラを消す', async () => {
     const dead = new FakeTrack();
     dead.readyState = 'ended';

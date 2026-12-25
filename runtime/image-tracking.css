@@ -153,6 +153,12 @@ body.desk canvas#xr {
 .start-wait-detail span {
   display: inline-block;
 }
+.start-wait .btn {
+  margin-top: 12px;
+}
+.start-wait .btn[hidden] {
+  display: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   /* 準備がすぐ終わるときに、文がちらつかないようにする */
   .start-wait {

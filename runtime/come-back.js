@@ -26,12 +26,16 @@ export function onReturn(back) {
 export const isLive = (stream) =>
   stream?.getVideoTracks().every((track) => track.readyState === 'live') ?? false;
 
+// 許可された後、映像を待つ長さ。ほかのアプリがカメラを使っていると、play() が終わらない端末がある
+const VIDEO_MS = 15000;
+
 /**
  * カメラを開いて video に映す。映せる前に ready を呼ぶ。使えれば 'live'、許可を断られたら 'refused'、ほかは 'failed' を返す。
- * 映し始める前に端末に切られると、play() が終わらないことがあるので、切られたことも待つ
+ * 映し始める前に端末に切られると、play() が終わらないことがあるので、切られたことも待つ。映像が届かないままなら failed にする
  */
 export async function openCameraStream(video, ready) {
   let stream = null;
+  let timer;
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
     stream = await navigator.mediaDevices.getUserMedia({
@@ -42,6 +46,7 @@ export async function openCameraStream(video, ready) {
       for (const track of stream.getVideoTracks()) {
         track.addEventListener('ended', () => reject(new Error('camera was cut')));
       }
+      timer = setTimeout(() => reject(new Error('camera video did not come')), VIDEO_MS);
     });
     // すでに切られている stream には、ended が来ない
     if (!isLive(stream)) throw new Error('camera was cut');
@@ -55,6 +60,8 @@ export async function openCameraStream(video, ready) {
     for (const track of stream?.getTracks() ?? []) track.stop();
     video.srcObject = null;
     return stream === null && err?.name === 'NotAllowedError' ? 'refused' : 'failed';
+  } finally {
+    clearTimeout(timer);
   }
 }
 
