@@ -2,7 +2,7 @@ import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { Button } from '../Button/Button';
 import { SelectField } from '../EditFields/EditFields';
 import { ignoreHeldEnter, useFold } from '../FoldGroup/FoldGroup';
-import { Motion, SampleChoices } from '../SampleChoices/SampleChoices';
+import { Entrance, Motion, SampleChoices } from '../SampleChoices/SampleChoices';
 import styles from './SamplePicker.module.scss';
 
 /** 見本の絵の無いもの（icon）は、選択欄からだけ選べる。選んでいる間は、絵の場所に印を出す */
@@ -10,6 +10,8 @@ type Option<T extends string> = { value: T; label: string } & (
   | { image: string }
   /** 物の揺れ方の値。その揺れ方で動く印を見本にする */
   | { motion: string }
+  /** 物の登場のしかた（前置きの付いた値）。その動きで登場をくり返す印を見本にする */
+  | { entrance: string }
   | { icon: LucideIcon }
 );
 
@@ -53,6 +55,11 @@ export function SamplePicker<T extends string>({
         {'motion' in current && (
           <span className={`${styles.current} ${styles.moving}`}>
             <Motion motion={current.motion} />
+          </span>
+        )}
+        {'entrance' in current && (
+          <span className={`${styles.current} ${styles.moving}`}>
+            <Entrance entrance={current.entrance} />
           </span>
         )}
         {'icon' in current && (

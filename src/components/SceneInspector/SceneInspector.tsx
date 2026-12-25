@@ -43,6 +43,7 @@ import {
   SelectField,
   TextField,
 } from '../EditFields/EditFields';
+import { EntrancePicker } from '../EntrancePicker/EntrancePicker';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
 import { FrontPicker } from '../FrontPicker/FrontPicker';
 import { IconButton } from '../IconButton/IconButton';
@@ -464,19 +465,22 @@ export function SceneInspector({
           <p className={`${styles.note} ${playsTapSound(config) ? '' : styles.reserved}`}>
             3D ビューでは鳴りません。書き出したページで物を押すと鳴ります
           </p>
-          <SelectField
+          <EntrancePicker
             label="登場のしかた"
+            kind="entrance"
             value={config.features.entrance ?? 'pop'}
             options={ENTRANCES.map((value) => ({ value, label: ENTRANCE_NAMES[value] }))}
-            onChange={(entrance) =>
-              onChange({ ...config, features: { ...config.features, entrance } })
+            onChange={(entrance, separate) =>
+              onChange({ ...config, features: { ...config.features, entrance } }, separate)
             }
           />
-          {!['pop', 'none'].includes(config.features.entrance ?? 'pop') && (
-            <p className={styles.note}>
-              編集画面では動きません。書き出したページで体験を始めたときに動きます
-            </p>
-          )}
+          <KeepHeight resetKey="entrance">
+            {['pop', 'none'].includes(config.features.entrance ?? 'pop') ? null : (
+              <p className={styles.note}>
+                3D ビューでは動きません。書き出したページで体験を始めたときに動きます
+              </p>
+            )}
+          </KeepHeight>
           <SelectField
             label="環境音"
             value={ambientSound}
