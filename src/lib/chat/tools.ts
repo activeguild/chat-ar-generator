@@ -27,6 +27,7 @@ import {
   PRESET_IDS,
   STEP_ICONS,
   TAP_BURSTS,
+  TAP_SOUNDS,
 } from '../ar360/config';
 import { sampleTheme } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
@@ -401,7 +402,7 @@ export const TOOLS: BetaTool[] = [
   {
     name: SET_AR_CONFIG,
     description:
-      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
+      '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound・features.tapSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none"、押したときの音を消すときは features.tapSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
     input_schema: {
       type: 'object',
       properties: {
@@ -537,7 +538,8 @@ export const TOOLS: BetaTool[] = [
             sound: {
               type: 'string',
               enum: ['none', 'top', 'bottom'],
-              description: '音のオン・オフ。立体音響・花火・環境音のどれかがあるときだけ出せる',
+              description:
+                '音のオン・オフ。立体音響・花火・環境音・押したときの音のどれかがあるときだけ出せる',
             },
             recenter: {
               type: 'string',
@@ -637,6 +639,12 @@ export const TOOLS: BetaTool[] = [
               enum: [...AMBIENT_SOUNDS],
               description:
                 '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+            },
+            tapSound: {
+              type: 'string',
+              enum: [...TAP_SOUNDS],
+              description:
+                '押したときの音。物を押すと（見つけるゲームでは、見つめて・近づいて見つけたときも）その物から 1 回鳴る。none（鳴らさない）/ pop（ポン。子ども向け・ポップな体験）/ bell（ベル。お祝い・クリスマス）/ sparkle（キラキラ。宝石・星・魔法）/ water（水のしずく。海・水辺）/ drum（太鼓。祭り・和の体験）/ koto（琴。和の体験・お正月）/ coin（ゲームのコイン。見つけるゲーム・宝探し）。高さは置いた順に自動で変わり（太鼓は同じ高さ）、選べない。省くと前の値が残る（消すときは none を書く）',
             },
           },
           required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],

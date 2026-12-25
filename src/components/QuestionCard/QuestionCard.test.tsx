@@ -6,7 +6,11 @@ import type { Question } from '../../lib/projects/types';
 import { stopSoundSample } from '../../lib/ui/soundSample';
 import { QuestionCard } from './QuestionCard';
 
-vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
+vi.mock('../../lib/ui/soundSample', () => ({
+  playSoundSample: vi.fn(),
+  playTapSoundSample: vi.fn(),
+  stopSoundSample: vi.fn(),
+}));
 
 // A2UI の部品は Lit で非同期に描かれ jsdom では操作できない。サーフェスを受け取る部分だけ差し替え、
 // 送信ボタンのアクションはサーフェス自身の dispatchAction で起こす（画面での操作は QA で確かめる）

@@ -48,6 +48,7 @@ import {
 import { copyUrl as copyText, shareOnClick } from './share-url.js';
 import { createSparkPoints } from './spark-points.js';
 import { createTapBurst } from './tap-burst.js';
+import { createTapSound } from './tap-sound.js';
 import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
@@ -1853,12 +1854,15 @@ export function startAr360(THREE, config) {
     // 登場の途中の物は、現れきってから手に取れる
     else if (picksUp && !explained && o.enterAt === null) {
       burstFrom(o);
+      touchSound(o, true);
       pickUp(o);
       return;
     }
     knock(o);
-    // 見つけたときは markFound が弾けさせるので、重ねて出さない
-    if (!markFound(o, true)) burstFrom(o);
+    // 見つけたときは markFound が弾けさせて鳴らすので、重ねて出さない
+    if (markFound(o, true)) return;
+    burstFrom(o);
+    touchSound(o, true);
   }
 
   // ---------- 「見つけた」判定 ----------
@@ -2142,7 +2146,10 @@ export function startAr360(THREE, config) {
   let soundOn = true;
   let soundGate = null;
   const ambientSound = features.ambientSound ?? 'none';
-  const useAudio = features.spatialAudio || features.fireworks || ambientSound !== 'none';
+  const tapSound = features.tapSound ?? 'none';
+  const useAudio =
+    features.spatialAudio || features.fireworks || ambientSound !== 'none' || tapSound !== 'none';
+  let playTapSound = null;
   function initAudio() {
     if (!useAudio || actx) return;
     try {
@@ -2156,6 +2163,7 @@ export function startAr360(THREE, config) {
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+      if (tapSound !== 'none') playTapSound = createTapSound(actx, tapSound);
       // 編集画面では、直すたびに組み直して鳴り直すので流さない
       if (ambientSound !== 'none' && !editor) {
         soundGate = createSoundGate(actx, master);
@@ -2209,8 +2217,25 @@ export function startAr360(THREE, config) {
     tone(p, o.freq, t, 0.7, 0.45);
     tone(p, o.freq * 2, t, 0.35, 0.12);
   }
+  /** 押したときの音（docs/specs/ar360-tap-sound.md） */
+  function touchSound(o, pressed) {
+    if (tapSound === 'none') return;
+    if (!pressed && !canSound(actx)) return;
+    soundWhenAwake(actx, () => {
+      // 鳴らせなくても、見つけた数やクリア・手に取る動きを止めない
+      try {
+        playTapSound(objPanner(o), items.indexOf(o));
+      } catch (err) {
+        console.warn(err);
+      }
+    });
+  }
   function foundSound(o, pressed) {
-    if (!features.spatialAudio) return;
+    // 立体音響の「見つけた」音と重ねると、どちらも聞き取れない
+    if (!features.spatialAudio) {
+      touchSound(o, pressed);
+      return;
+    }
     // 見つめた・近づいただけのときは、止められた音を戻さない（イヤホンを抜いた人の周りに、急に音が出る）
     if (!pressed && !canSound(actx)) return;
     soundWhenAwake(actx, () => {

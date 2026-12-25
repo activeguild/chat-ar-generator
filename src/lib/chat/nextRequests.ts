@@ -6,6 +6,7 @@ import {
   type Lp,
   lpMoves,
   playsAmbientSound,
+  playsTapSound,
   shownHeadingMark,
   shownLpPattern,
   showsPhoto,
@@ -57,6 +58,10 @@ const LAYOUT = {
 const MOTION = {
   label: '物に動きを付ける',
   text: '置いた物に、揺れたり弾んだりする動きを付けたいです。合う動きの候補を見せてください。',
+};
+const TAP_SOUND = {
+  label: '押すと音が鳴るようにする',
+  text: '置いた物を押すと音が鳴るようにしたいです。雰囲気に合う音を提案してください。',
 };
 const LP_ENTRANCE = {
   label: '開始画面に動きを付ける',
@@ -162,6 +167,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [!playsAmbientSound(config), AMBIENT_SOUND],
     [!fireworks, FIREWORKS],
     [tap === undefined || tap === 'none', TAP],
+    [!playsTapSound(config), TAP_SOUND],
     [!lpMoves(lp), LP_ENTRANCE],
     [goMotion(lp) === null, LP_BUTTON_MOTION],
     [wantsHeadingMark(lp), LP_HEADING_MARK],
