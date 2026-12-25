@@ -166,3 +166,4 @@
 | [lp-callout.md](./lp-callout.md) | LP（開始画面）に、特典やお知らせを目立たせる「お知らせの枠」を置く（360 度・画像トラッキング） | 確定 |
 | [sound-choice-samples.md](./sound-choice-samples.md) | チャットで環境音を選ぶとき、その場で聞いて選ぶ（360 度） | 確定 |
 | [ar-come-back.md](./ar-come-back.md) | 別のアプリ・電話から戻ったとき、動画・声・音・カメラが続きから動く（360 度・画像トラッキング） | 確定 |
+| [layout-choice-samples.md](./layout-choice-samples.md) | チャットで物の並べ方を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |

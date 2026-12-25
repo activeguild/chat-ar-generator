@@ -49,6 +49,10 @@ const SCENE = {
   label: '背景の景色を選び直す',
   text: '背景の景色を変えたいです。合う景色の候補を見せてください。',
 };
+const LAYOUT = {
+  label: '物の並べ方を変える',
+  text: '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。',
+};
 const LP_ENTRANCE = {
   label: '開始画面に動きを付ける',
   text: '開始画面の文や画像が、順番に現れる動きを付けてください。',
@@ -131,7 +135,7 @@ const wantsHeadingMark = (lp: Lp) =>
 type Rule = [boolean, NextRequest];
 
 function ar360Rules(config: Ar360Config): Rule[] {
-  const { lp, ui, features, objects } = config;
+  const { lp, ui, features, objects, layout } = config;
   const photo = showsPhoto(ui.photo);
   const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames, pickUp } = features;
   const decoys = objects.some((o) => o.decoy);
@@ -158,6 +162,7 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
     [!objects.some((o) => o.glow), GLOW],
+    [objects.length > 1 && layout.type !== 'manual', LAYOUT],
     [true, SCENE],
   ];
 }

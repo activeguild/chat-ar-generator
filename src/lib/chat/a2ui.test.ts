@@ -318,6 +318,45 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('並べ方を選ぶ質問（layout-choice-samples.md）', () => {
+    const ring = { label: '周りを一周：見回せる', value: 'layout-ring' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('並べ方の選択肢にだけ見本の画像を付けた選択肢を、見本つきのカタログで出す', () => {
+      const [create, update] = buildQuestionMessages({ ...question, options: [ring, any] });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: false,
+        value: { '@path': '/choices' },
+        options: [{ ...ring, image: '/layouts/ring.jpg' }, any],
+      });
+    });
+
+    it('前置きの無い値・無い型・見本の無い型だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '並べ方',
+        text: 'どれ',
+        options: [ring],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...ring, value: 'ring' }] },
+        { ...question, options: [any, { label: '手で置く', value: 'layout-manual' }] },
+        { ...question, options: [{ label: '棚', value: 'layout-shelf' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('/layouts/');
+      }
+    });
+  });
+
   describe('環境音を選ぶ質問（sound-choice-samples.md）', () => {
     const chime = { label: '風鈴：夏の涼しさに', value: 'sound-windchime' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -700,6 +739,13 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の写真の枠の ui.photoFrame: sakura。ユーザーはこの枠の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の写真は例なので、この絵に合わせて景色や置く物を変えない。color のふちは、見本の青ではなく LP の開始ボタンの色になるので、この絵に合わせて LP の色も変えない。撮影ボタンが無ければ、一緒に付けて書き出す。ui.photoFrame の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['sakura', 'frame-heart', 'frame-none', 'any'])).toBe('');
+  });
+
+  it('選んだ見本の並べ方の値を、Claude にだけ伝える文にする（layout-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['layout-spiral', 'any'])).toBe(
+      '\n（選んだ見本の並べ方の layout.type: spiral。ユーザーはこの並べ方の見本の絵を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の物の数・形・色・高さは例なので、この絵に合わせて置く物・景色・LP を変えない。いまの並べ方が manual でも、位置が変わることに同意しているので、もう一度聞かない。layout.type の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['spiral', 'layout-shelf', 'layout-manual', 'any'])).toBe('');
   });
 
   it('選んだ環境音の値を、Claude にだけ伝える文にする（sound-choice-samples.md の R5）', () => {
