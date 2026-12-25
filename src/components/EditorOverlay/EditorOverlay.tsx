@@ -513,6 +513,7 @@ export function EditorOverlay({
                   />
                 ) : (
                   <SceneInspector
+                    projectId={projectId}
                     config={scene360.draft}
                     uploads={uploads}
                     errors={errors}

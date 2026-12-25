@@ -382,6 +382,7 @@ const NESTED_SCRIPTS = [
   'open-on-phone.js',
   'part-info.js',
   'photo-frame.js',
+  'photo-paper.js',
   'photo-timer.js',
   'pick-up.js',
   'shapes.js',

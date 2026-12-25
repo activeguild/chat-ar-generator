@@ -20,8 +20,9 @@ import {
   transformObject,
   type Vector3,
 } from '../../lib/ar360/editing';
+import { decoratesPhoto } from '../../lib/ar360/photoSample';
 import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
-import { SCENES, type SceneId, sceneName } from '../../lib/ar360/scenes';
+import { panoramaFile, SCENES, type SceneId, sceneName } from '../../lib/ar360/scenes';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { AlignOthers } from '../AlignOthers/AlignOthers';
 import { Button } from '../Button/Button';
@@ -38,12 +39,14 @@ import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
+import { PhotoSample } from '../PhotoSample/PhotoSample';
 import { objectName, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
 import styles from './SceneInspector.module.scss';
 
 type Props = {
+  projectId: string;
   config: Ar360Config;
   uploads: UploadedImage[];
   /** 編集中の設定の誤り（draftErrors） */
@@ -182,6 +185,7 @@ const POSITION_LABELS: Record<(typeof AXES)[number], string> = {
 
 /** 3D の編集画面の右の設定（インスペクター）。左の一覧か 3D ビューで選んだものの項目を出す */
 export function SceneInspector({
+  projectId,
   config,
   uploads,
   errors,
@@ -442,11 +446,6 @@ export function SceneInspector({
               onChange={(value) => onChange({ ...config, ui: { ...config.ui, photoDate: value } })}
             />
           )}
-          {showsPhoto(config.ui.photo) && photoDate && (
-            <p className={styles.note}>
-              書き出したページで撮影すると、撮った日が「2026.12.25」の形で入ります
-            </p>
-          )}
           {showsPhoto(config.ui.photo) && (
             <SelectField
               label="写真の枠"
@@ -455,8 +454,11 @@ export function SceneInspector({
               onChange={(value) => onChange({ ...config, ui: { ...config.ui, photoFrame: value } })}
             />
           )}
-          {showsPhoto(config.ui.photo) && photoFrame !== 'none' && (
-            <p className={styles.note}>書き出したページで撮影すると付きます</p>
+          {decoratesPhoto(config) && (
+            <PhotoSample
+              config={config}
+              background={`/ar/${projectId}/${panoramaFile(background)}`}
+            />
           )}
           <CheckField
             label="照準を出す"

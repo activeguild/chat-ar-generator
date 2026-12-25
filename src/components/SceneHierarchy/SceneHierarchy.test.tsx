@@ -46,6 +46,7 @@ function Harness({
         onChange={setConfig}
       />
       <SceneInspector
+        projectId="p1"
         config={config}
         uploads={uploads}
         errors={draftErrors(config, uploads, [])}
