@@ -9,9 +9,11 @@ import { photoFrameSampleImage, samplePhotoFrame } from '../ar/photoFrameSamples
 import { presetSampleImage, samplePreset } from '../ar/presetSamples';
 import { sampleShape, shapeSampleImage } from '../ar/shapeSamples';
 import { sampleSound, sampleTapSound } from '../ar/soundSamples';
+import { sampleTap } from '../ar/tapSamples';
 import type { Lp } from '../ar360/config';
 import { LOOK_EDIT_RULE, sampleTheme, themeBackground } from '../ar360/lpThemes';
 import { SCENE_IDS } from '../ar360/scenes';
+import { TAP_DEFAULT_COLORS } from '../imageTracking/presets';
 import type { Question, QuestionOption, QuestionPart, UploadPurpose } from '../projects/types';
 
 // @a2ui/web_core の basic カタログ（v1.0）の ID。画面側は同じカタログで描画する
@@ -54,7 +56,7 @@ function sampleLook(value: string): LookSample | undefined {
   return theme && { ...theme.look, background: themeBackground(theme) };
 }
 
-/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・見た目のセット・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・entrance-choice-samples.md・lp-accent-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
+/** 見本を付ける選択肢（値が型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・見た目のセット・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音を指す・色が付いている）があるか（docs/specs/preset-choice-samples.md・look-choice-samples.md・scene-choice-samples.md・shape-choice-samples.md・ambient-choice-samples.md・pattern-choice-samples.md・photo-frame-choice-samples.md・layout-choice-samples.md・lp-part-choice-samples.md・motion-choice-samples.md・entrance-choice-samples.md・lp-accent-choice-samples.md・tap-choice-samples.md・sound-choice-samples.md・tap-sound-choice-samples.md・color-choice-samples.md の R1） */
 const offersSamples = (options: QuestionOption[]) =>
   options.some(
     (o) =>
@@ -63,6 +65,7 @@ const offersSamples = (options: QuestionOption[]) =>
       sampleMotion(o.value) !== undefined ||
       sampleEntrance(o.value) !== undefined ||
       sampleLpAccent(o.value) !== undefined ||
+      sampleTap(o.value) !== undefined ||
       sampleSound(o.value) !== undefined ||
       sampleTapSound(o.value) !== undefined ||
       o.colors !== undefined,
@@ -115,7 +118,7 @@ function answerFields(
   return parts;
 }
 
-/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動きの選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
+/** 見本を見て選ぶ質問の選択肢。型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品の選択肢に見本の画像を、見た目のセットの選択肢にその見た目を、揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出の選択肢に見本を描くための値を、環境音・押したときの音の選択肢に聞くための値を付ける（色はそのまま渡る） */
 function sampleChoices({ options, multiple }: Question): Component {
   return {
     id: 'choices',
@@ -126,6 +129,7 @@ function sampleChoices({ options, multiple }: Question): Component {
       const motion = sampleMotion(o.value);
       const sound = sampleSound(o.value);
       const tapSound = sampleTapSound(o.value);
+      const tap = sampleTap(o.value);
       return {
         ...o,
         ...(image && { image }),
@@ -134,6 +138,7 @@ function sampleChoices({ options, multiple }: Question): Component {
         // 同じ spin でも見え方が違うので、前置きの付いた値で動きを決める
         ...(sampleEntrance(o.value) && { entrance: o.value }),
         ...(sampleLpAccent(o.value) && { accent: o.value }),
+        ...(tap && { tap: tap.tap, tapFalls: tap.falls }),
         ...(sound && { sound }),
         ...(tapSound && { tapSound }),
       };
@@ -316,7 +321,7 @@ function formatPart(
 }
 
 /**
- * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
+ * 見本を見て選んだ型・景色・形・周囲の演出・模様・写真の枠・並べ方・LP の部品・揺れ方・登場のしかた・LP の見出しの飾りと開始ボタンの動き・押したときの演出・環境音・押したときの音・見た目・色を Claude に伝える文（見本の無い選択肢だけなら空）。
  * Claude の書いた選択肢の文とずれていても、選んだ見本のとおりに書き出させる
  */
 export function sampleAnswerNote(options: QuestionOption[], choices: string[]): string {
@@ -332,6 +337,7 @@ export function sampleAnswerNote(options: QuestionOption[], choices: string[]): 
     motionNote(choices) +
     entranceNote(choices) +
     lpAccentNote(choices) +
+    tapNote(choices) +
     soundNote(choices) +
     tapSoundNote(choices) +
     lookNote(choices) +
@@ -422,6 +428,22 @@ function lpAccentNote(choices: string[]): string {
   if (picked === undefined) return '';
   const { field, accent } = picked;
   return `\n（選んだ見本の ${field}: ${accent}。ユーザーはこの見本を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の文字と色は例なので、この見本に合わせて LP の文や色を変えない。${field} の値はユーザーに見せない）`;
+}
+
+// 編集画面で種類を選ぶだけで入る色。ユーザーが選んだ色と、設定からは見分けられない
+const TAP_DEFAULTS = Object.values(TAP_DEFAULT_COLORS)
+  .map((colors) => colors.join('・'))
+  .join('、');
+
+function tapNote(choices: string[]): string {
+  const [picked] = choices.flatMap((value) => sampleTap(value) ?? []);
+  if (picked === undefined) return '';
+  const { field, tap, falls } = picked;
+  const colors =
+    falls && tap !== 'none'
+      ? `粒の色（features.tap.colors）は、色を話していればその色にする。話していなければ、いまの演出の色を変えずに使い、かざす画像の上で見えにくければそのことを伝える。ただし、いまの演出が無いときと、いまの色が種類を選んだだけで入る既定の色（${TAP_DEFAULTS}）のままのときは、かざす画像の上で見え、選んだ種類に合う色に決め直す。`
+      : '';
+  return `\n（選んだ見本の ${field}: ${tap}。ユーザーはこの見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の色・粒の量・速さは例なので、物の形・色・場所は変えない。${colors}押したときの音（features.tapSound）は、会話で頼まれた・同意された変更のほかは変えない。${field} の値はユーザーに見せない）`;
 }
 
 function soundNote(choices: string[]): string {

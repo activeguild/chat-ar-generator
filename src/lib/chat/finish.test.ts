@@ -149,6 +149,13 @@ describe('resolveAnswer', () => {
     );
   });
 
+  it('押したときの演出の見本を選んだ答えは、値を Claude にだけ添える（tap-choice-samples.md の R4・R6）', () => {
+    const taps = { ...question, options: [{ label: '紙吹雪', value: 'tapburst-confetti' }] };
+    const result = resolveAnswer(taps, { choices: ['tapburst-confetti'], text: '' }, config);
+    expect(result).toMatchObject({ ok: true, shown: '紙吹雪' });
+    expect(result).toHaveProperty('sent', expect.stringContaining('features.tap: confetti。'));
+  });
+
   it('まとめた質問は、空欄をお任せの行にする。全部空欄なら質問の行は出さない（R2）', () => {
     const one = { ...blank, parts: [{ choices: [], text: '店頭' }, blank], finish: true as const };
     expect(resolveAnswer(bundle, one, config)).toMatchObject({
