@@ -445,6 +445,8 @@ export async function runTurn(
   let hidden = false;
   // 残りを任された返答で質問を断り、その後まだ文が無い
   let declined = false;
+  // 書き出しの失敗を理由に質問を断り、その後にまだ文が無い
+  let askedOnFailure = false;
   // 最後の書き出しが誤りで失敗したまま
   let configFailed = false;
 
@@ -479,7 +481,10 @@ export async function runTurn(
     if (shown.length > 0) record.timeline.push({ kind: 'assistant', text: shown });
     if (said) wrote = true;
     // 英語だけで隠した文は、画面には出ていない
-    if (shown.length > 0) declined = false;
+    if (shown.length > 0) {
+      declined = false;
+      askedOnFailure = false;
+    }
     if (hid) hidden = true;
     if (response.stop_reason === 'refusal') {
       dropRefused(record, start, kept);
@@ -506,6 +511,7 @@ export async function runTurn(
           questionId === null ? readFirst(configBefore, record.config, unreadFailure) : null;
         if (unread !== null) {
           refuse(unread);
+          askedOnFailure = unreadFailure;
           continue;
         }
         const parsed = questionId === null ? parseQuestion(block.id, block.input) : null;
@@ -534,7 +540,8 @@ export async function runTurn(
     if (results.length === 0) {
       const published = record.publishedVersion > publishedBefore;
       // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。書き出しの誤りが残っていれば失敗にする
-      if (declined ? !configFailed : published || wrote) {
+      const unfixed = configFailed && (declined || askedOnFailure);
+      if (!unfixed && (declined || published || wrote)) {
         // 思考だけ・空白だけの返答は、会話に残すと次の依頼を API が受け付けない
         if (kept && !said) record.history.pop();
         return succeed();

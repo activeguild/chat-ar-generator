@@ -1573,6 +1573,21 @@ describe('runTurn', () => {
     expect(result.timeline.filter((item) => item.kind === 'question')).toHaveLength(1);
   });
 
+  it('書き出しの失敗で質問を断った後、直さず何も書かずに終わったら失敗にし、文があれば終える（lp-step-icons.md の R8）', async () => {
+    const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+    const first = message(
+      [text('赤に変えました'), tool('toolu_1', 'set_ar_config', broken), ask('toolu_2')],
+      'tool_use',
+    );
+    const silent = await runTurn(project(), { kind: 'start' }, deps([first, message([])]).deps);
+    expect(silent.needsRetry).toBe(true);
+    expect(silent.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
+    const said = message([text('変えられませんでした')]);
+    const told = await runTurn(project(), { kind: 'start' }, deps([first, said]).deps);
+    expect(told.needsRetry).toBe(false);
+    expect(told.timeline.at(-1)).toMatchObject({ kind: 'assistant', text: '変えられませんでした' });
+  });
+
   it('カウントダウンの日時を決めた返答の質問は出さず、確かめた次の返答の質問は出す（lp-countdown.md の R8）', async () => {
     const countdown = {
       type: 'countdown',

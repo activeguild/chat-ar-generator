@@ -1798,6 +1798,28 @@ describe('runClaudeCodeTurn', () => {
     }
   });
 
+  it('書き出しの失敗で質問を断った後、直さず何も書かずに終わったら失敗にし、文があれば終える（lp-step-icons.md の R8）', async () => {
+    const broken = { ...config, layout: { type: 'ring', distance: 0 } };
+    const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
+    const none = apiUsage(0, 0, 0, 0);
+    for (const told of [true, false]) {
+      const { sdk } = fakeSdk(async function* ({ callTool }) {
+        yield block('msg-1', none, [{ type: 'text', text: '赤に変えました' }]);
+        await callTool('set_ar_config', broken);
+        await callTool('ask_user', ask);
+        if (told) yield block('msg-2', none, [{ type: 'text', text: '変えられませんでした' }]);
+        yield success;
+      });
+      const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));
+      expect(result.needsRetry).toBe(!told);
+      expect(result.timeline.at(-1)).toMatchObject(
+        told
+          ? { kind: 'assistant', text: '変えられませんでした' }
+          : { kind: 'error', text: MESSAGES.failed },
+      );
+    }
+  });
+
   describe('読みにくい LP の色を書き出したとき（chat-lp-readable.md の R9）', () => {
     const background = { type: 'solid', color: '#FFFFFF' } as const;
     const pale = { ...config, lp: { ...config.lp, background, textColor: '#FFE45C' } };
