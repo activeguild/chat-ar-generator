@@ -481,7 +481,7 @@ describe('TOOLS', () => {
       'lphead-・lpgo- の値は書かない',
       'colors は付けない',
       '見本の文字と色は例で',
-      '開始ボタンの色から決まる',
+      '飾りと輪の色は LP の開始ボタンの色から決まる',
       '1 つの質問に混ぜず',
       '9 文字を超える見出しがあれば、rays を候補に入れない',
       '見出しが 1 つも無ければ、飾りの選択肢は出さず',
@@ -2584,6 +2584,7 @@ describe('parseQuestion', () => {
     expect(ask('どれにしますか', { label: '蛍光ペン' }, { multiple: true })).toBeNull();
     expect(ask('どれにしますか', ripple, { multiple: true })).toBeNull();
     expect(ask('どれにしますか', { label: '蛍光ペン', colors: ['#1D4F8C'] })).toBeNull();
+    expect(ask('どれにしますか', { ...ripple, colors: ['#1D4F8C'] })).toBeNull();
     expect(ask('どれにしますか', { label: '蛍光ペン' }, { others: [ripple] })).toBeNull();
     // 見本の付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', { label: 'lphead-marker', value: 'any' })).not.toBeNull();

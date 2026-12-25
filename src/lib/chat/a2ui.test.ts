@@ -994,6 +994,9 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の lp.headingMark: marker。ユーザーはこの見本を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の文字と色は例なので、この見本に合わせて LP の文や色を変えない。lp.headingMark の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['lpgo-shine'])).toContain('lp.buttonMotion: shine。');
+    expect(sampleAnswerNote([], ['lphead-none'])).toContain('lp.headingMark: none。');
+    expect(sampleAnswerNote([], ['lpgo-none'])).toContain('lp.buttonMotion: none。');
+    expect(sampleAnswerNote([], ['any'])).toBe('');
     expect(sampleAnswerNote([], ['marker', 'lphead-ribbon', 'any'])).toBe('');
   });
 

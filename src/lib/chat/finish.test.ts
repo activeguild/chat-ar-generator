@@ -138,6 +138,15 @@ describe('resolveAnswer', () => {
     const result = resolveAnswer(marks, answer, config);
     expect(result).toMatchObject({ ok: true, shown: `蛍光ペン\n${FINISH_TEXT}` });
     expect(result).toHaveProperty('sent', expect.stringContaining('lp.headingMark: marker。'));
+    const typed = { choices: ['lphead-marker'], text: '大きい見出しも' };
+    const plain = resolveAnswer(marks, typed, config);
+    expect(plain).toMatchObject({ ok: true, shown: '蛍光ペン / 大きい見出しも' });
+    expect(plain).toHaveProperty(
+      'sent',
+      expect.stringMatching(
+        /^蛍光ペン \/ 大きい見出しも\n（選んだ見本の lp\.headingMark: marker。/,
+      ),
+    );
   });
 
   it('まとめた質問は、空欄をお任せの行にする。全部空欄なら質問の行は出さない（R2）', () => {

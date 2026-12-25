@@ -244,6 +244,8 @@ describe('SampleChoices', () => {
         options={[
           { label: '蛍光ペン', value: 'lphead-marker', accent: 'lphead-marker' },
           { label: '輪が広がる', value: 'lpgo-ripple', accent: 'lpgo-ripple' },
+          { label: '飾りなし', value: 'lphead-none', accent: 'lphead-none' },
+          { label: '動きなし', value: 'lpgo-none', accent: 'lpgo-none' },
           { label: 'おまかせ', value: 'any' },
         ]}
         multiple={false}
@@ -257,6 +259,8 @@ describe('SampleChoices', () => {
     for (const [button, accent, text] of [
       [marker, 'lphead-marker', 'タイトル'],
       [ripple, 'lpgo-ripple', 'はじめる'],
+      [screen.getByRole('button', { name: '飾りなし' }), 'lphead-none', 'タイトル'],
+      [screen.getByRole('button', { name: '動きなし' }), 'lpgo-none', 'はじめる'],
     ] as const) {
       const sample = button.firstElementChild as HTMLElement;
       expect(sample).toHaveClass('accent');
