@@ -1652,9 +1652,8 @@ export function startAr360(THREE, config) {
     }
     if (moved < TAP_MOVE) {
       // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
-      // 押している間に Esc で説明を閉じたときも、閉じるだけにする
-      const closedByKey = explaining && !infos.isOpen();
-      if (stray || closedByKey) return;
+      // 押している間に説明が閉じた（Esc）・開いた（見つめて見つけた）ときは、離しても何もしない
+      if (stray || explaining !== infos.isOpen()) return;
       // 見つけた数は、上から始めたドラッグでも見回せるよう指を通すので、押したかをここで見る。
       // 指で押しやすいよう少し広げるが、そこに物が見えていれば物を先にする
       if (!justShown && foundList.openAt(e.clientX, e.clientY, aimed === null ? 8 : 0)) return;
