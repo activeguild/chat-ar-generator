@@ -136,19 +136,33 @@ describe('createWideScreen', () => {
     },
   );
 
+  it('背景の正面の向きを変えていれば、その向きを、継ぎ目なく左いっぱいに敷く', () => {
+    const { images } = stubCanvas();
+    createWideScreen(post, { ...scene, turn: 180 });
+    const drawn = images();
+    expect(drawn).toHaveLength(2);
+    for (const { to } of drawn) expect(to).toEqual([0, 0, 1200, 740]);
+    const [left, right] = drawn.map(({ from }) => from[0] ?? 0).sort((a, b) => a - b);
+    expect((right ?? 0) - (left ?? 0)).toBeCloseTo(6144);
+    expect((left ?? 0) + (drawn[0]?.from[2] ?? 0) / 2).toBeCloseTo(0);
+  });
+
+  // 日本語のパスは %E3%81… に変わり、数字・大文字・% は小文字より幅が広い
   it.each([
-    ['360 度', scene, 740],
-    ['画像トラッキング', target, 740],
-    ['絵なし', null, SAFE.top],
+    ['360 度', scene, 740, 0.6, '⭐⭐⭐⭐'],
+    ['画像トラッキング', target, 740, 0.6, '⭐⭐⭐⭐'],
+    ['絵なし', null, SAFE.top, 0.6, '⭐⭐⭐⭐'],
+    ['幅の広い文字の URL', target, 740, 0.95, '⭐⭐⭐⭐'],
+    ['案内の文なし・幅の広い文字の URL', target, 740, 0.95, null],
   ] as const)(
     'いちばん長い文（見出し 40 文字・案内 60 文字の絵文字入り・URL 300 文字）でも、全部の文字が端から離れた場所に収まり、重ならない（%s）',
-    (_, picture, headingTop) => {
+    (_, picture, headingTop, narrow, stars) => {
       const { g, rects, texts } = stubCanvas();
-      // 絵文字は全角の文字より幅が広く、半角は文字の大きさの 6 割ほどの幅
-      const wide = (text: string) => (/^[\x20-\x7e]*$/.test(text) ? 0.6 : 1.25);
+      // 絵文字は全角の文字より幅が広い。半角の幅は文字による
+      const wide = (text: string) => (/^[\x20-\x7e]*$/.test(text) ? narrow : 1.25);
       g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * wide(text) });
       const heading = `⭐⭐⭐⭐${'宝'.repeat(36)}`;
-      const message = `⭐⭐⭐⭐${'案'.repeat(56)}`;
+      const message = stars === null ? '' : `${stars}${'案'.repeat(56)}`;
       createWideScreen({ ...post, heading, message, url: LONG_URL }, picture);
       const caption = picture?.kind === 'target' ? POINT : SCAN;
       expect(joined(texts()).replaceAll(' ', '')).toBe(

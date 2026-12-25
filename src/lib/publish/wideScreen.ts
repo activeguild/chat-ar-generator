@@ -35,7 +35,8 @@ const MESSAGE: TextBox = { ...SIDE, centerY: 128, height: 160, max: 46, min: 30 
 const QR: QrBox = { centerX: SIDE.centerX, centerY: 520, size: 620 };
 const SCAN_CAPTION: TextBox = { ...SIDE, centerY: 875, height: 54, max: 40, min: 28 };
 const POINT_LINE = { ...SIDE, height: 45, max: 34, min: 28 };
-const URL_TEXT: TextBox = { ...SIDE, centerY: 977, height: 108, max: 30, min: 16 };
+// 日本語のパスは %E3%81… に変わり、数字・大文字・% は小文字より幅が広い。300 文字がどれも収まる大きさまで縮める
+const URL_TEXT: TextBox = { ...SIDE, centerY: 977, height: 108, max: 30, min: 12 };
 /** 案内の文が無いときに、残りを上下の真ん中に寄せる分 */
 const NO_MESSAGE_SHIFT = -80;
 
