@@ -1,0 +1,63 @@
+@use "../../styles/variables" as *;
+
+.form {
+  margin-top: rem($spacing-sm);
+}
+
+.note {
+  margin: 0;
+  color: $color-gray-700;
+  font-size: rem($font-size-sm);
+}
+
+.label {
+  display: block;
+  margin: rem($spacing-md) 0 rem($spacing-xs);
+  font-size: rem($font-size-sm);
+  font-weight: $font-weight-bold;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: rem($spacing-sm);
+}
+
+.input,
+.text {
+  box-sizing: border-box;
+  padding: rem($spacing-sm);
+  border: 1px solid $color-gray-200;
+  border-radius: rem($radius-button);
+  font: inherit;
+}
+
+.input {
+  flex: 1 1 rem(200px);
+  min-width: 0;
+
+  &[aria-invalid="true"] {
+    border-color: $color-error;
+  }
+}
+
+.text {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
+
+.error {
+  margin: rem($spacing-xs) 0 0;
+  color: $color-error-text;
+  font-size: rem($font-size-sm);
+}
+
+.result {
+  margin-top: rem($spacing-md);
+}
+
+.copy {
+  margin-top: rem($spacing-sm);
+}

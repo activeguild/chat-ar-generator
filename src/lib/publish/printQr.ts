@@ -27,6 +27,7 @@ const PURPOSES = {
     shorten:
       '置き場所のフォルダの名前などを短くしてください（短縮 URL では、カメラとセンサーを使えません）',
   },
+  announce: { viewers: '告知を見た人', shorten: '短い URL を入れてください' },
   card: {
     viewers: 'リンクを受け取った人',
     // 画像の URL は入れた URL のフォルダの下に作るので、短縮 URL では読めない
@@ -35,7 +36,7 @@ const PURPOSES = {
   },
 };
 
-/** 入力を、QR コード・埋め込むコード・カードに入れてよい URL にする。だめなら理由を返す */
+/** 入力を、QR コード・埋め込むコード・カード・告知の文に入れてよい URL にする。だめなら理由を返す */
 export function parsePublicUrl(input: string, purpose: keyof typeof PURPOSES = 'qr'): PublicUrl {
   const { viewers, shorten } = PURPOSES[purpose];
   const text = input.trim();
