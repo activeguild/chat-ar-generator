@@ -10,6 +10,7 @@ import {
   lpErrors,
   OBJECT_SHAPES,
   Position,
+  TAP_SOUNDS,
 } from '../ar360/config.ts';
 
 /** アップロードした動画・声の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
@@ -223,6 +224,10 @@ export const SHOW_ON_PC_DESCRIPTION =
 export const PART_PICK_UP_DESCRIPTION =
   '手に取って見る。true なら、押した 3D の形・画像（押すと出る説明（info）の無いもの）が画面の中央に大きく出て、なぞって回しながら見られ、もう一度押すと戻る。スマホをかざす画像から外しても見ていられる。文字・動画・解説カード・キャラクター・リンク・ページ送りは手に取れない。新しく作るときの省略は false。省くと前の値が残るので、やめるときは false を書く';
 
+/** Claude に渡す features.tapSound の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
+export const PART_TAP_SOUND_DESCRIPTION =
+  '押したときの音。画像が見えている間に画面を押すと 1 回鳴る（リンクのボタン・ページ送りの矢印では鳴らない）。none（鳴らさない）/ pop（ポン。子ども向け・ポップな体験）/ bell（ベル。お祝い・クリスマス）/ sparkle（キラキラ。宝石・星・魔法）/ water（水のしずく。海・水辺）/ drum（太鼓。祭り・和の体験）/ koto（琴。和の体験・お正月）/ coin（ゲームのコイン。くじ・キャンペーン）。高さは押すたびに自動で変わり（太鼓は同じ高さ）、選べない。省くと前の値が残る（消すときは none を書く）';
+
 export const ImageTrackingConfigSchema = z
   .object({
     arType: z.literal('imageTracking'),
@@ -243,6 +248,7 @@ export const ImageTrackingConfigSchema = z
         ambient: Ambient,
         tap: Tap.optional(),
         pickUp: z.boolean().optional().describe(PART_PICK_UP_DESCRIPTION),
+        tapSound: z.enum(TAP_SOUNDS).optional().describe(PART_TAP_SOUND_DESCRIPTION),
       })
       .strict(),
     lp: LpSchema,
@@ -256,6 +262,12 @@ export type ImageTrackingConfig = z.infer<typeof ImageTrackingConfigSchema>;
 export function hasPartInfo({ parts }: ImageTrackingConfig): boolean {
   return parts.some((part) => 'info' in part && part.info != null);
 }
+
+type Features = ImageTrackingConfig['features'];
+
+/** 押したときの音が鳴るか（docs/specs/image-tracking-tap-sound.md） */
+export const playsPartTapSound = ({ tapSound }: Features): boolean =>
+  tapSound !== undefined && tapSound !== 'none';
 
 /** 押すと手に取れる部品か（説明のある物は、押すと説明が出る。part-pick-up.md の R2・R6） */
 export const canPickUp = (part: ImageTrackingPart): boolean =>
@@ -318,7 +330,7 @@ const SINGLE_PARTS = [
 ] as const;
 
 /** 項目をまたいだ決まり（スキーマの形だけでは表せないもの） */
-function crossCheck(config: ImageTrackingConfig): string[] {
+function crossCheck(config: ImageTrackingConfig, kept: Features | null): string[] {
   const errors: string[] = [...lpErrors(config.lp)];
   if (config.lp.background.type === 'turningPanorama') {
     errors.push(
@@ -344,13 +356,24 @@ function crossCheck(config: ImageTrackingConfig): string[] {
       errors.push(`parts.${i}.afterVideo: くり返さない動画の部品があるときだけ書けます`);
     }
   });
-  if (config.ui.sound !== 'none' && !hasSound(config)) {
-    errors.push('ui.sound: 音のボタンは、動画か声のある部品があるときだけ出せます');
+  const tapSound = config.features.tapSound ?? kept?.tapSound;
+  if (
+    config.ui.sound !== 'none' &&
+    !hasSound(config) &&
+    !playsPartTapSound({ ...config.features, tapSound })
+  ) {
+    errors.push(
+      'ui.sound: 音のボタンは、動画か声のある部品か、押したときの音（features.tapSound）があるときだけ出せます',
+    );
   }
   return errors;
 }
 
-export function parseImageTrackingConfig(value: unknown): ImageTrackingParseResult {
+/** kept は、Claude が省いた項目に引き継ぐ前の値（音のボタンは、引き継いだ後の設定で確かめる） */
+export function parseImageTrackingConfig(
+  value: unknown,
+  kept: Features | null = null,
+): ImageTrackingParseResult {
   const result = ImageTrackingConfigSchema.safeParse(value, { errorMap });
   if (!result.success) {
     // かざす画像は AR の要なので、汎用の「必須です」ではなく何をすればよいかを返す
@@ -359,7 +382,7 @@ export function parseImageTrackingConfig(value: unknown): ImageTrackingParseResu
     );
     return { ok: false, errors };
   }
-  const errors = crossCheck(result.data);
+  const errors = crossCheck(result.data, kept);
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config: result.data };
 }

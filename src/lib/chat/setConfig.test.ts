@@ -659,6 +659,44 @@ describe('setConfig（かざす画像を PC の画面に出すか。lp-target-on
   });
 });
 
+describe('setConfig（画像トラッキングの押したときの音。image-tracking-tap-sound.md の R9）', () => {
+  const card = { ...itInput.parts[1], afterVideo: false };
+  // 音の出る部品が無いので、音のボタンは押したときの音があるときだけ出せる
+  const quiet = { ...itInput, parts: [card], ui: { sound: 'bottom' } };
+  const run = async (config: ArConfig, input: unknown) => {
+    const record = { ...itRecord(), config };
+    const { text } = await setConfig(record, SET_IMAGE_TRACKING_CONFIG, input, async () => {});
+    return { text, config: record.config as typeof itConfig };
+  };
+
+  it('省いた書き出しでは前の音を残して知らせ、音のボタンも出せる', async () => {
+    const on = {
+      ...itConfig,
+      features: { ...itConfig.features, tapSound: 'bell' as const, pickUp: true },
+    };
+    const kept = await run(on, quiet);
+    expect(kept.config.features).toMatchObject({ tapSound: 'bell', pickUp: true });
+    expect(kept.config.ui.sound).toBe('bottom');
+    expect(kept.text).toContain('features.tapSound（bell）は書かれていなかったので');
+    expect(kept.text).toContain('features.pickUp（true）は書かれていなかったので');
+  });
+
+  it('前にも無ければ、音のボタンを断って理由を返す', async () => {
+    const { text } = await run(itConfig, quiet);
+    expect(text).toContain('押したときの音（features.tapSound）があるときだけ出せます');
+  });
+
+  it('360 度から切り替えた書き出しでは、自動では入らない', async () => {
+    const around = {
+      ...editConfig,
+      features: { ...editConfig.features, tapSound: 'bell' as const },
+    };
+    const { text, config } = await run(around, itInput);
+    expect(config.features.tapSound).toBeUndefined();
+    expect(text).not.toContain('features.tapSound');
+  });
+});
+
 describe('setConfig（画像トラッキングの手に取って見る設定。part-pick-up.md の R11）', () => {
   const on = { ...itConfig, features: { ...itConfig.features, pickUp: true } };
   const run = async (config: ArConfig, input: unknown) => {

@@ -410,6 +410,7 @@ export const TAP_SOUNDS = [
   'koto',
   'coin',
 ] as const;
+export type TapSound = (typeof TAP_SOUNDS)[number];
 
 export type Completion = z.infer<typeof Completion>;
 

@@ -22,6 +22,7 @@ import { startOpenOnPhone } from './open-on-phone.js';
 import { appearPose, appearSeconds, layerOrder, motionPose, orbitHeading } from './part-appear.js';
 import { createPartInfo } from './part-info.js';
 import { createPartHand, TOUCH_AROUND } from './pick-up.js';
+import { createPressSound } from './press-sound.js';
 import {
   addAccents,
   balloonGeometry,
@@ -259,9 +260,15 @@ export function startImageTracking(THREE, config) {
       revealAfterVideo?.();
     });
   }
+  const pressSound = createPressSound({
+    sound: config.features.tapSound ?? 'none',
+    media,
+    isOn: () => soundOn,
+  });
   $('snd')?.addEventListener('click', () => {
     soundOn = !soundOn;
     for (const el of media) el.muted = preview || !soundOn;
+    pressSound.update();
     $('snd').setAttribute('aria-pressed', String(soundOn));
     // ファイルを置き直している間などは、名前の span の無い前のページと組み合わさる
     ($('snd').querySelector('span') ?? $('snd')).textContent = soundOn ? '音あり' : '音なし';
@@ -1444,11 +1451,18 @@ void main() {
     const around = pressed.plain ? null : (dx, dy) => hitsAt(x + dx, y + dy);
     const taken = reaches && (pressed.plain || !pressed.button) ? takeableAt(hits, around) : null;
     // ボタン・説明のある物・手に取る物を押したときは、その動きだけにする（タップの演出は降らせない。R25・part-tap-info.md の R7）
-    if (pressed.part) infos.open(pressed.part);
-    else if (taken) hand.take(taken);
-    else if (button?.action) button.action();
+    if (pressed.part) {
+      infos.open(pressed.part);
+      pressSound.ring();
+    } else if (taken) {
+      hand.take(taken);
+      pressSound.ring();
+    } else if (button?.action) button.action();
     else if (button) window.open(button.url, '_blank', 'noopener');
-    else if (!infos.close()) burst();
+    else if (!infos.close()) {
+      burst();
+      pressSound.ring();
+    }
   });
 
   // ---------- 組み立て ----------

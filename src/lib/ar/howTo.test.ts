@@ -3,6 +3,7 @@ import { type HowTo, howToHtml, INFO_STEP, pickUpStep } from './howTo';
 
 const guide: HowTo = {
   heading: '使い方',
+  moreHeading: 'パソコンでの操作・拡大など',
   steps: [{ icon: 'allow', title: '「許可」を選ぶ', detail: 'カメラを使います' }, INFO_STEP],
   more: ['ドラッグで見回せます。', 'ピンチで拡大できます。'],
 };

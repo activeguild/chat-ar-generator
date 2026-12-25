@@ -112,7 +112,12 @@ function howTo(config: Ar360Config): HowTo {
   if (features.findGame && explainsObjects(config)) {
     more.push('説明のある物は、見つけると説明が出ます。「＋」を押すと、もう一度読めます。');
   }
-  return { heading: features.findGame ? '遊び方' : '使い方', steps, more };
+  return {
+    heading: features.findGame ? '遊び方' : '使い方',
+    steps,
+    moreHeading: 'パソコンでの操作・拡大など',
+    more,
+  };
 }
 
 /** 見つけた数の始めの表示。順番があれば最初に探す物も出す（ar360.js の countText・coveredLabel と同じ形） */

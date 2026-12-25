@@ -1,4 +1,4 @@
-import { HEX_COLOR } from '../ar360/config';
+import { HEX_COLOR, type TapSound } from '../ar360/config';
 import { previewConfig } from '../ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../ar360/images';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
@@ -11,6 +11,7 @@ import {
   MAX_PARTS,
   MIN_SLIDES,
   type PART_TYPES,
+  playsPartTapSound,
 } from './config';
 
 export type PartType = (typeof PART_TYPES)[number];
@@ -138,10 +139,21 @@ function withSoundButton(
 ): ImageTrackingConfig {
   const had = hasSound(before);
   const has = hasSound(after);
-  if (had && !has) return { ...after, ui: { ...after.ui, sound: 'none' } };
+  if (had && !has && !playsPartTapSound(after.features))
+    return { ...after, ui: { ...after.ui, sound: 'none' } };
   if (!had && has && after.ui.sound === 'none')
     return { ...after, ui: { ...after.ui, sound: 'bottom' } };
   return after;
+}
+
+/** 押したときの音を変える。「なし」にしてほかに音が無ければ、音のボタンも出さない（出したままだと確定できない） */
+export function setPartTapSound(
+  config: ImageTrackingConfig,
+  tapSound: TapSound,
+): ImageTrackingConfig {
+  const next = { ...config, features: { ...config.features, tapSound } };
+  if (tapSound !== 'none' || hasSound(config)) return next;
+  return { ...next, ui: { ...next.ui, sound: 'none' } };
 }
 
 export function addPart(config: ImageTrackingConfig, part: ImageTrackingPart): ImageTrackingConfig {
