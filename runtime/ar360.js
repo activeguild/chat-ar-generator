@@ -1691,6 +1691,8 @@ export function startAr360(THREE, config) {
     // 押したままのキーは、別のキーを押すとくり返しが届かなくなる
     heldLook.size > 0 ||
     heldMove.size > 0 ||
+    // 持って歩いた歩数でも進む。1 歩ごとに数え直させる（回ると、進む向きが曲がる）
+    performance.now() - lastStep < 200 ||
     hand.item !== null ||
     tour !== null ||
     infos.isOpen() ||
