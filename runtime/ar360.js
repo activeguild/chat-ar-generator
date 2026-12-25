@@ -3,7 +3,7 @@
 // ページの DOM（開始画面・HUD・ボタン）は index.html 側にあり、ここでは id で参照する。
 import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
-import { keepSoundAwake, onComeBack } from './come-back.js';
+import { canSound, keepSoundAwake, onComeBack } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
@@ -2080,14 +2080,14 @@ export function startAr360(THREE, config) {
     return o.panner;
   }
   function chime(o) {
-    if (!actx) return;
+    if (!canSound(actx)) return;
     const p = objPanner(o);
     const t = actx.currentTime;
     tone(p, o.freq, t, 0.7, 0.45);
     tone(p, o.freq * 2, t, 0.35, 0.12);
   }
   function foundSound(o) {
-    if (!actx || !features.spatialAudio) return;
+    if (!canSound(actx) || !features.spatialAudio) return;
     const p = objPanner(o);
     const t = actx.currentTime;
     [1, 1.25, 1.5, 2].forEach((m, k) => {
@@ -2095,14 +2095,14 @@ export function startAr360(THREE, config) {
     });
   }
   function missSound(o) {
-    if (!actx || !features.spatialAudio) return;
+    if (!canSound(actx) || !features.spatialAudio) return;
     const p = objPanner(o);
     const t = actx.currentTime;
     tone(p, 196, t, 0.18, 0.35);
     tone(p, 147, t + 0.16, 0.35, 0.35);
   }
   function boom(dir) {
-    if (!actx) return;
+    if (!canSound(actx)) return;
     const p = makePanner();
     setPos(p, tmpV.copy(dir).multiplyScalar(6));
     const src = actx.createBufferSource();

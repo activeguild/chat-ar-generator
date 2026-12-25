@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPlayback, keepSoundAwake, onComeBack } from '../../../runtime/come-back.js';
+import {
+  canSound,
+  createPlayback,
+  keepSoundAwake,
+  onComeBack,
+} from '../../../runtime/come-back.js';
 
 let stops: (() => void)[] = [];
 let hidden = false;
@@ -165,6 +170,15 @@ describe('360 度の音（R4）', () => {
     setHidden(false);
     press();
     expect(actx.resume).not.toHaveBeenCalled();
+  });
+});
+
+describe('canSound（戻った瞬間に、たまった音をまとめて鳴らさない）', () => {
+  it('音が動いている間だけ鳴らせる', () => {
+    expect(canSound({ state: 'running' })).toBe(true);
+    expect(canSound({ state: 'suspended' })).toBe(false);
+    expect(canSound({ state: 'interrupted' })).toBe(false);
+    expect(canSound(null)).toBe(false);
   });
 });
 

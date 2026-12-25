@@ -14,4 +14,4 @@
 
 ## 昇格先
 
-済: `runtime/come-back.js` の `createPlayback`（動画・声は、すべてここを通して流す。`src/lib/ar/comeBack.test.ts` が固定する）
+済: `runtime/come-back.js` （動画・声は、すべてここを通して流す。`src/lib/ar/comeBack.test.ts` が固定する）

@@ -33,6 +33,9 @@ export function keepSoundAwake(actx) {
   });
 }
 
+/** 音を鳴らせるか。止められている間は時計が進まず、その間に鳴らした音は、戻った瞬間にまとめて鳴る */
+export const canSound = (actx) => actx?.state === 'running';
+
 /**
  * 動画・声を流す。流れているはずのものを覚えておき、隠れている間は止めて、戻ったら続きから流す。
  * 端末は隠れたことを知らせる前に止めることがあるので、paused では見分けられない
