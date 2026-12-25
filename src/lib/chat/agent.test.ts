@@ -1586,6 +1586,14 @@ describe('runTurn', () => {
     const told = await runTurn(project(), { kind: 'start' }, deps([first, said]).deps);
     expect(told.needsRetry).toBe(false);
     expect(told.timeline.at(-1)).toMatchObject({ kind: 'assistant', text: '変えられませんでした' });
+    const again = message([text('直します'), tool('toolu_3', 'set_ar_config', broken)], 'tool_use');
+    const stuck = await runTurn(
+      project(),
+      { kind: 'start' },
+      deps([first, again, message([])]).deps,
+    );
+    expect(stuck.needsRetry).toBe(true);
+    expect(stuck.timeline.at(-1)).toEqual({ kind: 'error', text: MESSAGES.failed });
   });
 
   it('カウントダウンの日時を決めた返答の質問は出さず、確かめた次の返答の質問は出す（lp-countdown.md の R8）', async () => {

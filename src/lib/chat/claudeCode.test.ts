@@ -1802,12 +1802,20 @@ describe('runClaudeCodeTurn', () => {
     const broken = { ...config, layout: { type: 'ring', distance: 0 } };
     const ask = { text: 'これでよいですか？', options: [], multiple: false, allowText: true };
     const none = apiUsage(0, 0, 0, 0);
-    for (const told of [true, false]) {
+    for (const [told, again] of [
+      [true, false],
+      [false, false],
+      [false, true],
+    ]) {
       const { sdk } = fakeSdk(async function* ({ callTool }) {
         yield block('msg-1', none, [{ type: 'text', text: '赤に変えました' }]);
         await callTool('set_ar_config', broken);
         await callTool('ask_user', ask);
         if (told) yield block('msg-2', none, [{ type: 'text', text: '変えられませんでした' }]);
+        if (again) {
+          yield block('msg-2', none, [{ type: 'text', text: '直します' }]);
+          await callTool('set_ar_config', broken);
+        }
         yield success;
       });
       const result = await runClaudeCodeTurn(project(), { kind: 'start' }, deps(sdk));

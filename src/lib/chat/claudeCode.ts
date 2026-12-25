@@ -239,8 +239,10 @@ export async function runClaudeCodeTurn(
   let asked = false;
   // 残りを任された返答で質問を断り、その後まだ文が無い
   let declined = false;
-  // 書き出しの失敗を理由に質問を断り、その後にまだ文が無い
+  // 書き出しの失敗を理由に質問を断った
   let askedOnFailure = false;
+  // 最後に失敗した書き出しの後に、まだ文が無い
+  let unexplained = false;
   // 最後の書き出しが誤りで失敗したまま
   let configFailed = false;
   let configErrors = 0;
@@ -262,7 +264,7 @@ export async function runClaudeCodeTurn(
       if (asked) return error(ONE_QUESTION);
       const unread = readFirst(configBefore, record.config, unreadFailure);
       if (unread !== null) {
-        askedOnFailure = unreadFailure;
+        if (unreadFailure) askedOnFailure = true;
         return error(unread);
       }
       const parsed = parseQuestion(randomUUID(), args);
@@ -278,6 +280,7 @@ export async function runClaudeCodeTurn(
 
   const configError = (text: string): ToolResult => {
     configErrors += 1;
+    unexplained = true;
     // 直せないまま続けても利用量が増えるだけなので、上限を超えたらこの返答ごと打ち切る
     if (configErrors > MAX_CONFIG_ERRORS) controller.abort();
     return error(text);
@@ -391,7 +394,7 @@ export async function runClaudeCodeTurn(
         // 英語だけで隠した文は、画面には出ていない
         if (shown.length > 0) {
           declined = false;
-          askedOnFailure = false;
+          unexplained = false;
         }
         if (hid) hidden = true;
       }
@@ -421,7 +424,7 @@ export async function runClaudeCodeTurn(
   // 質問を断った回は、断る前の文を仕上がりの説明とは数えない。形の合わない書き出しは SDK が断り、ここには
   // 誤りが届かないので、何も書き出せていなければ失敗にする（再送は、答えと指示を丸ごと送り直す）
   const published = record.publishedVersion > publishedBefore;
-  const unfixed = configFailed && (declined || askedOnFailure);
+  const unfixed = configFailed && (declined || (askedOnFailure && unexplained));
   if (!unfixed && (published || (wrote && !declined))) return succeed();
   // 文も質問も書き出しも無いまま終わった
   return failTurn(record, MESSAGES.failed);
