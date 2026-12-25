@@ -554,6 +554,40 @@ describe('LpInspector', () => {
     expect(add()).toBeDisabled();
   });
 
+  it('紹介の一覧: 写真の送信に失敗した理由は、組を動かす・消すと消え、別の組の欄に残らない（lp-lineup.md の R4）', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onUpload = vi.fn(async () => {
+      throw new Error('サーバーで失敗しました');
+    });
+    const entries = ['コーヒー', '紅茶', 'ケーキ'].map((name) => ({
+      file: '',
+      name,
+      sub: '',
+      detail: '',
+    }));
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'lineup', entries },
+        ])}
+        onUpload={onUpload}
+        startSelected={1}
+      />,
+    );
+    const group = within(screen.getByRole('group', { name: '2 番目: 紹介の一覧' }));
+    for (const name of ['紹介を後ろへ', '紹介を消す']) {
+      await userEvent.upload(
+        group.getByLabelText('写真 1（無くてもよい）をアップロード'),
+        new File(['x'], 'a.png', { type: 'image/png' }),
+      );
+      expect(await group.findByText('サーバーで失敗しました')).toBeInTheDocument();
+      await userEvent.click(group.getByRole('button', { name: `1 つ目の${name}` }));
+      expect(group.queryByText('サーバーで失敗しました')).toBeNull();
+    }
+    expect(onUpload).toHaveBeenCalledTimes(2);
+  });
+
   it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
     render(
       <Harness
