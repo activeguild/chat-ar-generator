@@ -361,6 +361,9 @@ describe('TOOLS', () => {
     expect(line).toContain(
       '画像トラッキングには撮影ボタンが無いので、枠の質問は出さず、付けられないことを伝える',
     );
+    expect(line).toContain(
+      '星空のふち・紅葉のふち・ハロウィンのふち・青海波のふち・風船のふち）から始め',
+    );
   });
 
   it('登場のしかたを選ぶときは、entrance- か appear- を付けた値の選択肢で候補を出させる（entrance-choice-samples.md の R7）', () => {
@@ -466,6 +469,29 @@ describe('TOOLS', () => {
       '見本を出さずに進める',
     ]) {
       expect(line).toContain(text);
+    }
+  });
+
+  it('LP の見出しの飾り・開始ボタンの動きを選ぶときは、lphead-・lpgo- を付けた値の選択肢で、見本つきで候補を出させる（lp-accent-choice-samples.md の R7）', () => {
+    const lines = SYSTEM_PROMPT.split('\n').filter((l) => l.includes('value を lphead- に'));
+    expect(lines).toHaveLength(1);
+    for (const text of [
+      '360 度・画像トラッキングのどちらでも',
+      'questions は使わず、multiple は false・allowText は true',
+      'いま付いているものを除いて',
+      'value を lphead- に lp.headingMark の値をつなげたもの',
+      'lpgo- に lp.buttonMotion の値をつなげたもの',
+      'lphead-・lpgo- の値は書かない',
+      'colors は付けない',
+      '見本の文字と色は例で',
+      '飾りと輪の色は LP の開始ボタンの色から決まる',
+      '1 つの質問に混ぜず',
+      '9 文字を超える見出しがあれば、rays を候補に入れない',
+      '見出しが 1 つも無ければ、飾りの選択肢は出さず',
+      '選ぶ質問以外では、value を lphead-・lpgo- で始めない',
+      '見本を出さずに書き出す',
+    ]) {
+      expect(lines[0]).toContain(text);
     }
   });
 
@@ -882,7 +908,7 @@ describe('TOOLS', () => {
     expect(line).toContain('https:// で公開したページで撮ると入ることを伝える');
   });
 
-  it('写真の枠（ui.photoFrame）の 10 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4）', () => {
+  it('写真の枠（ui.photoFrame）の 14 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4・photo-frame-occasions.md の R4）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の枠（ui.photoFrame'));
     expect(line).toContain('撮影ボタンを出すときは');
     for (const name of [
@@ -896,6 +922,10 @@ describe('TOOLS', () => {
       'snow（水色のふちに雪の結晶。冬の催し・クリスマス・雪まつり）',
       'hearts（桃色のふちにハート。バレンタイン・ブライダル・推し活）',
       'stars（紺のふちに星。七夕・夜空・宇宙・夜の催し）',
+      'maple（生成りのふちに紅葉。秋の行楽・紅葉狩り・秋の味覚）',
+      'halloween（紫のふちにかぼちゃとコウモリ。ハロウィンの催し）',
+      'seigaiha（青い波を重ねた和柄の青海波。和食・旅館・お茶・夏祭り・海の催し）',
+      'balloons（水色のふちに風船。誕生日・子ども向け・開店や周年のお祝い）',
     ]) {
       expect(line).toContain(name);
     }
@@ -1532,9 +1562,13 @@ describe('TOOLS', () => {
                     'snow',
                     'hearts',
                     'stars',
+                    'maple',
+                    'halloween',
+                    'seigaiha',
+                    'balloons',
                   ],
                   description:
-                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線・sakura 桃色のふちに桜の花・snow 水色のふちに雪の結晶・hearts 桃色のふちにハート・stars 紺のふちに星）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
+                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線・sakura 桃色のふちに桜の花・snow 水色のふちに雪の結晶・hearts 桃色のふちにハート・stars 紺のふちに星・maple 生成りのふちに紅葉・halloween 紫のふちにかぼちゃとコウモリ・seigaiha 青い波を重ねた和柄の青海波・balloons 水色のふちに風船）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
                 },
               },
               required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],
@@ -1716,7 +1750,7 @@ describe('BAD_QUESTION', () => {
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lphead-・lpgo-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・lphead-・lpgo-・motion-・entrance-・appear- の選択肢には colors を付けず、lphead- と lpgo- は 1 つの質問に混ぜない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2545,6 +2579,37 @@ describe('parseQuestion', () => {
     // 見本の付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', { label: 'lpblock-steps', value: 'any' })).not.toBeNull();
     expect(ask('どれですか', { label: 'ボタン', value: 'lpblock-button' })).not.toBeNull();
+  });
+
+  it('LP の見出しの飾り・開始ボタンの動きの見本が付く質問は、文や選択肢に値がある・複数選べる・色が付いている・2 つが混ざるなら受け付けない（lp-accent-choice-samples.md の R4）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      { multiple = false, others = [] as { label: string; value: string }[] } = {},
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'lphead-marker', ...option }, ...others],
+        multiple,
+        allowText: true,
+      });
+    const underline = { label: '短い下線', value: 'lphead-underline' };
+    const ripple = { label: '輪が広がる', value: 'lpgo-ripple' };
+    expect(ask('どれにしますか', { label: '蛍光ペン' }, { others: [underline] })).not.toBeNull();
+    expect(ask('どれにしますか', ripple)).not.toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン（lphead-marker）' })).toBeNull();
+    expect(ask('lphead-marker でよいですか', { label: '蛍光ペン' })).toBeNull();
+    expect(ask('lpgo- から選んでください', ripple)).toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン' }, { multiple: true })).toBeNull();
+    expect(ask('どれにしますか', ripple, { multiple: true })).toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン', colors: ['#1D4F8C'] })).toBeNull();
+    expect(ask('どれにしますか', { ...ripple, colors: ['#1D4F8C'] })).toBeNull();
+    expect(ask('どれにしますか', { label: '蛍光ペン' }, { others: [ripple] })).toBeNull();
+    // 見本の付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'lphead-marker', value: 'any' })).not.toBeNull();
+    expect(
+      ask('どれですか', { label: '帯', value: 'lphead-ribbon' }, { multiple: true }),
+    ).not.toBeNull();
   });
 
   it('押したときの音を聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（tap-sound-choice-samples.md の R3）', () => {

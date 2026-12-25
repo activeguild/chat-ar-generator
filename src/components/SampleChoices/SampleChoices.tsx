@@ -22,6 +22,8 @@ type Props = {
     motion?: string;
     /** 物の登場のしかた（前置きの付いた値） */
     entrance?: string;
+    /** LP の見出しの飾りか開始ボタンの動き（前置きの付いた値） */
+    accent?: string;
     /** 環境音の値 */
     sound?: string;
     /** 押したときの音の値 */
@@ -92,6 +94,15 @@ export function Entrance({ entrance }: { entrance: string }) {
   );
 }
 
+/** LP の見出しの飾りか、開始ボタンの動きの見本。文字は例 */
+function LpAccent({ accent }: { accent: string }) {
+  return (
+    <span className={styles.accent} aria-hidden="true">
+      <span data-accent={accent}>{accent.startsWith('lpgo-') ? 'はじめる' : 'タイトル'}</span>
+    </span>
+  );
+}
+
 type ListenProps = {
   /** 鳴らし始める。止まったら onStop を呼び、鳴らせなければ false を返す */
   play: (onStop: () => void) => boolean;
@@ -142,7 +153,7 @@ function Sound({ option: { sound, tapSound, label } }: { option: Props['options'
 }
 
 /**
- * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
+ * 型・景色・形・周囲の演出・LP の部品の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）・登場のしかたの動く見本（docs/specs/entrance-choice-samples.md）・LP の見出しの飾りと開始ボタンの動きの見本（docs/specs/lp-accent-choice-samples.md）を見て、環境音・押したときの音は聞いて（docs/specs/sound-choice-samples.md・tap-sound-choice-samples.md）選ぶ選択肢。
  * 選び方は A2UI のチップと同じ。編集画面の形・並べ方・揺れ方・登場のしかたの見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）でも使う
  */
 export function SampleChoices({
@@ -173,6 +184,7 @@ export function SampleChoices({
             {option.colors !== undefined && <Colors colors={option.colors} />}
             {option.motion !== undefined && <Motion motion={option.motion} />}
             {option.entrance !== undefined && <Entrance entrance={option.entrance} />}
+            {option.accent !== undefined && <LpAccent accent={option.accent} />}
             {(option.sound ?? option.tapSound) !== undefined && (
               <span className={styles.sound} aria-hidden="true" />
             )}
@@ -206,6 +218,7 @@ const SampleChoicesApi = {
           .optional(),
         motion: z.string().optional(),
         entrance: z.string().optional(),
+        accent: z.string().optional(),
         sound: z.string().optional(),
         tapSound: z.string().optional(),
       }),

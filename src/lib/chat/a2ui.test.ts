@@ -297,6 +297,22 @@ describe('buildQuestionMessages', () => {
       expect(text).toContain('"value":"particle-stars","image":"/ambients/stars.jpg"');
     });
 
+    it('紅葉・ハロウィン・青海波・風船にも見本が付き、青海波の模様（pattern-waves）と取り違えない（photo-frame-occasions.md の R4）', () => {
+      const values = [
+        'frame-maple',
+        'frame-halloween',
+        'frame-seigaiha',
+        'frame-balloons',
+        'pattern-waves',
+      ];
+      const options = values.map((value) => ({ label: '見本', value }));
+      const text = JSON.stringify(buildQuestionMessages({ ...question, options }));
+      for (const frame of ['maple', 'halloween', 'seigaiha', 'balloons']) {
+        expect(text).toContain(`"value":"frame-${frame}","image":"/photo-frames/${frame}.jpg"`);
+      }
+      expect(text).toContain('"value":"pattern-waves","image":"/patterns/waves.jpg"');
+    });
+
     it('前置きの無い値・無い枠の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
       const part = {
         label: '枠',
@@ -493,6 +509,46 @@ describe('buildQuestionMessages', () => {
         const text = JSON.stringify(buildQuestionMessages(q));
         expect(text).toContain('"component":"ChoicePicker"');
         expect(text).not.toContain('/lp-parts/');
+      }
+    });
+  });
+
+  describe('LP の見出しの飾り・開始ボタンの動きを選ぶ質問（lp-accent-choice-samples.md）', () => {
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('飾り・動きの選択肢にだけ見本の値を付けて、見本つきのカタログで出す', () => {
+      for (const option of [
+        { label: '蛍光ペン：にぎやかに', value: 'lphead-marker' },
+        { label: '動きなし', value: 'lpgo-none' },
+      ]) {
+        const [create, update] = buildQuestionMessages({ ...question, options: [option, any] });
+        expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+        const { components } = (update as { updateComponents: { components: { id: string }[] } })
+          .updateComponents;
+        expect(components.find((c) => c.id === 'choices')).toMatchObject({
+          component: 'SampleChoices',
+          options: [{ ...option, accent: option.value }, any],
+        });
+      }
+    });
+
+    it('前置きの無い値・無い飾りの値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const marker = { label: '蛍光ペン', value: 'lphead-marker' };
+      const part = {
+        label: '飾り',
+        text: 'どれ',
+        options: [marker],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...marker, value: 'marker' }] },
+        { ...question, options: [any, { ...marker, value: 'lphead-ribbon' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('"accent"');
       }
     });
   });
@@ -947,6 +1003,17 @@ describe('sampleAnswerNote', () => {
       '\n（選んだ見本の LP の部品の lp.blocks[].type: steps、callout。ユーザーはこの部品の見本の絵を見て選んだので、選択肢の文よりこの値を優先し、いまの LP に足す。置く場所・中身の書き方・いまの部品と内容が重なるときの扱いは、いつもの、その部品の決まりのとおりにする。足すと部品が 12 個を超えるときと、中身に要ることをユーザーがまだ話していないときは、書き出す前に聞く（勝手に減らさない・作らない）。残りを任されて聞けないときは、12 個に収まり、中身のそろっている部品だけを足し、見送った部品と、どうすれば足せるかを伝える。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の文・写真・日時・値段・色は例なので、LP に写さない。lp.blocks[].type の値はユーザーに見せない）',
     );
     expect(sampleAnswerNote([], ['steps', 'lpblock-button', 'any'])).toBe('');
+  });
+
+  it('選んだ LP の見出しの飾り・開始ボタンの動きの項目と値を、Claude にだけ伝える文にする（lp-accent-choice-samples.md の R6）', () => {
+    expect(sampleAnswerNote([], ['lphead-marker', 'any'])).toBe(
+      '\n（選んだ見本の lp.headingMark: marker。ユーザーはこの見本を見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の文字と色は例なので、この見本に合わせて LP の文や色を変えない。lp.headingMark の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['lpgo-shine'])).toContain('lp.buttonMotion: shine。');
+    expect(sampleAnswerNote([], ['lphead-none'])).toContain('lp.headingMark: none。');
+    expect(sampleAnswerNote([], ['lpgo-none'])).toContain('lp.buttonMotion: none。');
+    expect(sampleAnswerNote([], ['any'])).toBe('');
+    expect(sampleAnswerNote([], ['marker', 'lphead-ribbon', 'any'])).toBe('');
   });
 
   it('選んだ押したときの音の値を、Claude にだけ伝える文にする（tap-sound-choice-samples.md の R4）', () => {
