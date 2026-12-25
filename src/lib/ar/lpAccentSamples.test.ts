@@ -24,7 +24,7 @@ describe('LP の見出しの飾りと開始ボタンの動きの見本（lp-acce
     const page = readFileSync('runtime/ar360.css', 'utf8');
     const sample = readFileSync('src/components/SampleChoices/SampleChoices.module.scss', 'utf8');
     const values = (css: string, name: string) => {
-      const motion = css.match(new RegExp(`animation: ${name} ([^;]+);`))?.[1];
+      const motion = css.split(`animation: ${name} `)[1]?.split(';')[0];
       const frames = css.slice(css.indexOf(`@keyframes ${name} `)).split(/\n {2}\}/)[0] ?? '';
       return [motion, frames.match(/0 0 0 [1-9]\d*px/)?.[0], frames.match(/-30% 0/)?.[0]];
     };
