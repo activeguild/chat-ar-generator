@@ -2858,6 +2858,39 @@ describe('ChatScreen', () => {
         });
       });
 
+      it('入力欄を空にした後に、入れた文を戻して直しても、版を付けて送る（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        const picked = composer().value;
+        await userEvent.clear(composer());
+        fireEvent.change(composer(), { target: { value: picked } });
+        const text = picked.replace('いまより', '2 倍に');
+        fireEvent.change(composer(), { target: { value: text } });
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text,
+          baseVersion: 1,
+        });
+      });
+
+      it('送った後に自分で書いた文は、「2 番目の物」とあっても版を付けない（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        vi.mocked(sendMessage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        await waitFor(() => expect(composer()).toHaveValue(''));
+        await userEvent.type(composer(), '2 番目の物を赤く');
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenLastCalledWith('p1', {
+          kind: 'text',
+          text: '2 番目の物を赤く',
+        });
+      });
+
       it('入れた文から物を指す所を消したら、版を付けずに送る（R5）', async () => {
         await open(done({ config }));
         touch(1);

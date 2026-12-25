@@ -210,6 +210,8 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [picked, setPicked] = useState('');
   // 入れた文が、プレビューで押した物を指すときの版
   const [pickedAt, setPickedAt] = useState<number | null>(null);
+  // 入れた文を消して、欄を一度空にした
+  const [emptied, setEmptied] = useState(false);
   // プレビューで最後に押した物。書き出し直すと別の物になりうるので、押したときの版も持つ
   const [touched, setTouched] = useState<{ index: number; version: number } | null>(null);
   const [pasted, setPasted] = useState<File | null>(null);
@@ -350,12 +352,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     if (thinking && load.phase === 'ready') setWaitedFrom(load.project.timeline.length);
   }
   // 書き出し直すと、文に書いた「3 番目の物」が別の物になりうる。書き足した文は、失わせないよう残し、
-  // 送ったときに断れるよう、欄が空になるまで選んだときの版を持っておく
+  // 送ったときに断れるよう、送るまで選んだときの版を持っておく
   const stale =
     pickedAt !== null && load.phase === 'ready' && load.project.publishedVersion !== pickedAt;
-  if (pickedAt !== null && (draft === '' || (stale && draft === picked))) {
-    setPickedAt(null);
-    setDraft('');
+  if (stale && draft === picked) setDraft('');
+  // 空にした後の自分の文は確かめない。ただし「元に戻す」・貼り付けで入れた文が戻ったら、また確かめる
+  if (pickedAt !== null && (emptied ? draft.includes(picked) : draft === '')) {
+    setEmptied(!emptied);
   }
   useTabTitle(
     load.phase === 'ready'
@@ -440,11 +443,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     event.preventDefault();
     const text = draft.trim();
     if (text.length === 0) return;
-    const pointed = pickedAt !== null && pointsByOrder(text);
+    const pointed = pickedAt !== null && !emptied && pointsByOrder(text);
     void (async () => {
       // 受け付けられていたら欄を空にする（残すと同じ文を二重に送りやすい）
-      if (await send({ kind: 'text', text, ...(pointed && { baseVersion: pickedAt }) }))
+      if (await send({ kind: 'text', text, ...(pointed && { baseVersion: pickedAt }) })) {
         setDraft('');
+        setPickedAt(null);
+      }
       // 別の返答を待っていて断られたときは理由が出ないので、版が変わって文が消えたことを伝える
       else if (pointed && shown.current.publishedVersion !== pickedAt) showProblem(STALE_OBJECT);
     })();
@@ -489,6 +494,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setDraft(text);
       setPicked(text);
       setPickedAt(version);
+      setEmptied(false);
     });
     composer.focus();
     composer.setSelectionRange(text.length, text.length);
