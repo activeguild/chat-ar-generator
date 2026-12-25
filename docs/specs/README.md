@@ -43,6 +43,7 @@
 | [print-cards.md](./print-cards.md) | 印刷用の QR コードから、名刺サイズの配るカード（A4 に 10 枚。PNG）を作る | 確定 |
 | [print-pop.md](./print-pop.md) | 印刷用の QR コードから、折って立てる卓上 POP（A4 の PNG）を作る | 確定 |
 | [sns-post-image.md](./sns-post-image.md) | QR コードと AR の絵の入った、SNS に投稿できる告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
+| [wide-screen-image.md](./wide-screen-image.md) | 店頭のテレビや会場のスクリーンに出せる、横長 16:9 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [sns-story-image.md](./sns-story-image.md) | ストーリーズや縦型の画面に出せる、縦長 9:16 の告知の画像（PNG）を作る（360 度・画像トラッキング） | 確定 |
 | [embed-code.md](./embed-code.md) | AR ページを置いた先の URL から、自分のサイトに埋め込むコード（iframe）を作る | 確定 |
 | [chat-change-summary.md](./chat-change-summary.md) | Claude が書き出し直すたびに、前の内容から変わった所をチャットに出す | 確定 |

@@ -77,6 +77,8 @@ export type TextBox = {
   height: number;
   max: number;
   min: number;
+  /** 文字ごとに折っても min で入らないときにだけ使う、もっと小さな下限 */
+  last?: number;
 };
 
 const COLUMN = { centerX: WIDTH / 2, width: TEXT_WIDTH };
@@ -145,22 +147,31 @@ function wrap(units: string[], fits: (line: string) => boolean): string[] {
   return [...lines, line.trim()];
 }
 
+/** 大きいほうから試す、文字の大きさ */
+function sizesDown(max: number, min: number): number[] {
+  // 上限からの差が刻みで割り切れなくても、下限は必ず試す（試さないと、入る大きさがあるのに文字ごとに折る）
+  const steps = Math.ceil((max - min) / SIZE_STEP);
+  return Array.from({ length: steps + 1 }, (_, i) => Math.max(max - i * SIZE_STEP, min));
+}
+
 /**
  * 文字を、幅と高さに収まるいちばん大きな大きさで折り返す。語の途中で折らずに入る大きさが無ければ、文字ごとに折る。
+ * それでも入らなければ、last があれば last まで小さくする。
  * measure は、文字の大きさを渡すと文字列の幅を返す関数
  */
 export function fitText(
   text: string,
-  box: { width: number; height: number; max: number; min: number },
+  box: Omit<TextBox, 'centerX' | 'centerY'>,
   measure: (text: string, size: number) => number,
 ): { size: number; lines: string[] } {
   const characters = splitCharacters(text);
-  // 上限からの差が刻みで割り切れなくても、下限は必ず試す（試さないと、入る大きさがあるのに文字ごとに折る）
-  const steps = Math.ceil((box.max - box.min) / SIZE_STEP);
-  const sizes = Array.from({ length: steps + 1 }, (_, i) =>
-    Math.max(box.max - i * SIZE_STEP, box.min),
-  );
-  for (const units of [splitWords(text), characters]) {
+  const { max, min, last = min } = box;
+  const tries = [
+    { units: splitWords(text), sizes: sizesDown(max, min) },
+    { units: characters, sizes: sizesDown(max, min) },
+    { units: characters, sizes: sizesDown(min, last) },
+  ];
+  for (const { units, sizes } of tries) {
     for (const size of sizes) {
       const fits = (line: string) => measure(line.trim(), size) <= box.width;
       const lines = wrap(units, fits);
@@ -169,7 +180,7 @@ export function fitText(
       }
     }
   }
-  return { size: box.min, lines: wrap(characters, (line) => measure(line, box.min) <= box.width) };
+  return { size: last, lines: wrap(characters, (line) => measure(line, last) <= box.width) };
 }
 
 /** 場所に収まる大きさで、折り返して中央そろえで描く。文字の色は、呼ぶ側が fillStyle に入れておく */
