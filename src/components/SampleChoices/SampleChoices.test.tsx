@@ -179,6 +179,35 @@ describe('SampleChoices', () => {
     expect(list()).toBe('list');
   });
 
+  it('揺れ方の付いた選択肢には、その揺れ方で動く印を文の上に出す（motion-choice-samples.md の R1）', async () => {
+    const setValue = vi.fn();
+    render(
+      <SampleChoices
+        options={[
+          { label: '弾む：元気に', value: 'motion-bounce', motion: 'bounce' },
+          { label: '揺れない', value: 'motion-still', motion: 'still' },
+          { label: 'おまかせ', value: 'any' },
+        ]}
+        multiple={false}
+        value={[]}
+        setValue={setValue}
+      />,
+    );
+    const bounce = screen.getByRole('button', { name: '弾む：元気に' });
+    const sample = bounce.firstElementChild as HTMLElement;
+    expect(sample).toHaveClass('motion');
+    expect(sample).toHaveAttribute('aria-hidden', 'true');
+    expect(sample.querySelector('svg')).toHaveAttribute('data-motion', 'bounce');
+    expect(
+      screen.getByRole('button', { name: '揺れない' }).querySelector('[data-motion="still"]'),
+    ).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'おまかせ' }).querySelector('svg')).toBeNull();
+    // 揺れ方の値は、画面にも読み上げにも出さない
+    expect(document.body.textContent).toBe('弾む：元気に揺れないおまかせ');
+    await userEvent.click(bounce);
+    expect(setValue).toHaveBeenCalledWith(['motion-bounce']);
+  });
+
   describe('環境音を聞く（sound-choice-samples.md）', () => {
     const sounds = [
       { label: '波', value: 'sound-waves', sound: 'waves' },
@@ -268,6 +297,7 @@ describe('SampleChoices', () => {
         { label: '紺と金', value: 'navy', colors: ['#14213D', '#FCA311'] },
         { label: '和', value: 'look-japanese' },
         { label: '波の音', value: 'sound-waves' },
+        { label: '弾む', value: 'motion-bounce' },
       ],
       multiple: false,
       allowText: false,
@@ -286,6 +316,9 @@ describe('SampleChoices', () => {
     expect(screen.getByRole('button', { name: '紺と金' }).querySelector('.colors')).not.toBeNull();
     expect(screen.getByRole('button', { name: '和' }).firstElementChild).toHaveClass('font-mincho');
     expect(screen.getByRole('button', { name: '「波の音」を聞く' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: '弾む' }).querySelector('[data-motion="bounce"]'),
+    ).not.toBeNull();
     expect(pressed()).toEqual(['海の中']);
   });
 });

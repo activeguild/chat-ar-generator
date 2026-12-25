@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OBJECT_SHAPES } from '../ar360/config';
 import { presetGuide } from '../ar360/presets';
@@ -353,6 +353,25 @@ describe('TOOLS', () => {
     expect(line).toContain(
       '画像トラッキングには撮影ボタンが無いので、枠の質問は出さず、付けられないことを伝える',
     );
+  });
+
+  it('揺れ方を選ぶときは、motion- を付けた値の選択肢で候補を出させる（motion-choice-samples.md の R6）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('その場で動く見本が付き'));
+    for (const text of [
+      '360 度・画像トラッキングのどちらでも',
+      '体験に合うものを 2〜4 個、相手の物のいまの揺れ方を除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'value を motion- に motion の値をつなげたもの',
+      'motion- の値は書かない',
+      'colors は付けない',
+      'どの物に付けるかを質問の文で伝える',
+      'いちばん見てほしい物を 1〜3 個選んで',
+      '揺れ方を選ぶ質問以外では、value を motion- で始めない',
+      '揺れ方を言われた・合うものが 1 つに決まるときは、聞かずに書き出す',
+      '動きを付けられる部品（3D の形・画像・文字・リンクのボタン）が無ければ',
+    ]) {
+      expect(line).toContain(text);
+    }
   });
 
   it('並べ方を選ぶときは、layout- を付けた値の選択肢で候補を出させる（layout-choice-samples.md の R5）', () => {
@@ -1541,9 +1560,22 @@ describe('TOOLS', () => {
 });
 
 describe('BAD_QUESTION', () => {
+  it('見本を付ける値の前置きをすべて挙げる（足し忘れると、断られた質問を Claude が直せない）', () => {
+    const files = globSync('src/lib/{ar/*Samples,ar360/lpThemes}.ts');
+    const prefixes = files.map((file) => [
+      file,
+      readFileSync(file, 'utf8').match(/PREFIX = '([a-z]+-)'/)?.[1],
+    ]);
+    expect(prefixes.length).toBeGreaterThan(8);
+    for (const [file, prefix] of prefixes) {
+      expect(prefix, file).toBeDefined();
+      expect(BAD_QUESTION, file).toContain(prefix);
+    }
+  });
+
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・motion-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout-・motion- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout-・motion- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2204,6 +2236,47 @@ describe('parseQuestion', () => {
     // 並べ方の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', { label: 'layout-ring', value: 'any' })).not.toBeNull();
     expect(ask('どれですか', { label: '手で置く', value: 'layout-manual' }, true)).toMatchObject({
+      multiple: true,
+    });
+  });
+
+  it('揺れ方の見本が付く質問は、文や選択肢に揺れ方の値がある・複数選べる・色が付いているなら受け付けない（motion-choice-samples.md の R2）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [
+          { value: 'motion-bounce', ...option },
+          { label: 'おまかせ', value: 'any' },
+        ],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どう動かしますか', { label: '弾む' })).toMatchObject({
+      options: [{ label: '弾む', value: 'motion-bounce' }, { label: 'おまかせ' }],
+    });
+    expect(ask('どう動かしますか', { label: '弾む（motion-bounce）' })).toBeNull();
+    expect(ask('motion-bounce でよいですか', { label: '弾む' })).toBeNull();
+    // 見本の無い選択肢の文に書かれていても断る
+    expect(
+      parseQuestion('q', {
+        text: 'どう動かしますか',
+        options: [
+          { label: '弾む', value: 'motion-bounce' },
+          { label: 'おまかせ（motion-sway など）', value: 'any' },
+        ],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
+    expect(ask('どう動かしますか', { label: '弾む' }, true)).toBeNull();
+    expect(ask('どう動かしますか', { label: '弾む', colors: ['#1D4F8C'] })).toBeNull();
+    // 揺れ方の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('motion-bounce', { label: 'はい', value: 'yes' })).not.toBeNull();
+    expect(ask('どれですか', { label: '回る', value: 'motion-spin' }, true)).toMatchObject({
       multiple: true,
     });
   });

@@ -178,4 +178,5 @@
 | [ambient-firefly.md](./ambient-firefly.md) | 周囲の演出に、光っては消えるホタルを足す（360 度・画像トラッキング） | 確定 |
 | [ambient-shooting-star.md](./ambient-shooting-star.md) | 周囲の演出に、夜空を流れる流れ星を足す（360 度・画像トラッキング） | 確定 |
 | [editor-layout-picker.md](./editor-layout-picker.md) | 3D の編集画面で、並べ方を見本の絵から選ぶ（360 度） | 確定 |
+| [motion-choice-samples.md](./motion-choice-samples.md) | チャットで物の揺れ方を選ぶとき、動く見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-logo-colors.md](./editor-logo-colors.md) | LP の編集画面で、ロゴの色に合わせた見た目を選ぶ（360 度・画像トラッキング） | 確定 |
