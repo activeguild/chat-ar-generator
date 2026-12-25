@@ -882,7 +882,7 @@ describe('TOOLS', () => {
     expect(line).toContain('https:// で公開したページで撮ると入ることを伝える');
   });
 
-  it('写真の枠（ui.photoFrame）の 10 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4）', () => {
+  it('写真の枠（ui.photoFrame）の 14 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4・photo-frame-occasions.md の R4）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の枠（ui.photoFrame'));
     expect(line).toContain('撮影ボタンを出すときは');
     for (const name of [
@@ -896,6 +896,10 @@ describe('TOOLS', () => {
       'snow（水色のふちに雪の結晶。冬の催し・クリスマス・雪まつり）',
       'hearts（桃色のふちにハート。バレンタイン・ブライダル・推し活）',
       'stars（紺のふちに星。七夕・夜空・宇宙・夜の催し）',
+      'maple（生成りのふちに紅葉。秋の行楽・紅葉狩り・秋の味覚）',
+      'halloween（紫のふちにかぼちゃとコウモリ。ハロウィンの催し）',
+      'seigaiha（青い波を重ねた和柄の青海波。和食・旅館・お茶・夏祭り・海の催し）',
+      'balloons（水色のふちに風船。誕生日・子ども向け・開店や周年のお祝い）',
     ]) {
       expect(line).toContain(name);
     }
@@ -1532,9 +1536,13 @@ describe('TOOLS', () => {
                     'snow',
                     'hearts',
                     'stars',
+                    'maple',
+                    'halloween',
+                    'seigaiha',
+                    'balloons',
                   ],
                   description:
-                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線・sakura 桃色のふちに桜の花・snow 水色のふちに雪の結晶・hearts 桃色のふちにハート・stars 紺のふちに星）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
+                    '撮影ボタンで撮った写真のまわりに付ける飾り枠（none なし・white 白いふち・instant 下が広い白いふちのインスタント写真風・color LP の開始ボタンの色のふち・confetti 白いふちに紙吹雪・gold 生成りのふちに金の二重線・sakura 桃色のふちに桜の花・snow 水色のふちに雪の結晶・hearts 桃色のふちにハート・stars 紺のふちに星・maple 生成りのふちに紅葉・halloween 紫のふちにかぼちゃとコウモリ・seigaiha 青い波を重ねた和柄の青海波・balloons 水色のふちに風船）。写真の文字は帯の代わりに枠の下のふちに入る。photo が top か bottom のときだけ効く。省くと前の値が残る（消すときは none を書く）',
                 },
               },
               required: ['compass', 'viewToggle', 'sound', 'recenter', 'counter', 'reticle'],

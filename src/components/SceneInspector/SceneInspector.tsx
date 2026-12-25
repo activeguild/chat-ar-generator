@@ -146,6 +146,10 @@ const PHOTO_FRAME_NAMES: Record<(typeof PHOTO_FRAMES)[number], string> = {
   snow: '雪の結晶のふち',
   hearts: 'ハートのふち',
   stars: '星空のふち',
+  maple: '紅葉のふち',
+  halloween: 'ハロウィンのふち',
+  seigaiha: '青海波のふち',
+  balloons: '風船のふち',
 };
 
 const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
