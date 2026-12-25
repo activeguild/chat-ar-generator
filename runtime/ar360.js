@@ -650,6 +650,14 @@ export function startDoneNotes(resized) {
   };
 }
 
+/**
+ * 押した物をチャットの画面のプレビューへ知らせる（docs/specs/chat-point-object.md）。
+ * プレビューの側がこのページの window で待つので、公開したページや埋め込み先へは何も届かない
+ */
+function tellTouch(index) {
+  window.dispatchEvent(new CustomEvent('ar-touch-object', { detail: index }));
+}
+
 export function startAr360(THREE, config) {
   const $ = (id) => document.getElementById(id);
   // 体験中の画面の部品は設定で出さないことがあるため、無い部品への操作は何もしない
@@ -1718,6 +1726,7 @@ export function startAr360(THREE, config) {
       // 見つけた数は、上から始めたドラッグでも見回せるよう指を通すので、押したかをここで見る。
       // 指で押しやすいよう少し広げるが、そこに物が見えていれば物を先にする
       if (!justShown && foundList.openAt(e.clientX, e.clientY, aimed === null ? 8 : 0)) return;
+      if (aimed !== null) tellTouch(aimed);
       tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });

@@ -63,6 +63,11 @@ describe('parseMessageRequest', () => {
       kind: 'text',
       text: 'a'.repeat(2000),
     });
+    const pointed = { kind: 'text', text: '3 番目の物を消して', baseVersion: 0 };
+    expect(parseMessageRequest(pointed)).toEqual(pointed);
+    for (const baseVersion of [-1, 1.5, '1']) {
+      expect(parseMessageRequest({ ...pointed, baseVersion })).toBeNull();
+    }
     const answer = { kind: 'answer', questionId: 'q', choices: ['a'], text: '' };
     expect(parseMessageRequest(answer)).toEqual(answer);
     const finish = { ...answer, finish: true };

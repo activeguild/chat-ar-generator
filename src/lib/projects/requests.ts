@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import type { ArConfig } from '../ar/config';
 import { EXAMPLE_IDS } from '../ar360/examples';
-import type { TurnInput } from '../chat/agent';
 import { EDIT_TARGETS, type EditTarget } from '../chat/edit';
 import { imageInfo } from '../images/imageInfo';
 import { parsePublicUrl } from '../publish/printQr';
 import { CARD_HEIGHT, CARD_WIDTH } from '../publish/shareCard';
-import type { EditRequest } from '../server/projectService';
+import type { EditRequest, SendRequest } from '../server/projectService';
 import {
   MAX_IDEA_LENGTH,
   type ProjectSummary,
@@ -34,7 +33,14 @@ export function parseCreateRequest(value: unknown): CreateRequest | null {
 const MessageRequestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('start') }).strict(),
   z.object({ kind: z.literal('retry') }).strict(),
-  z.object({ kind: z.literal('text'), text: z.string().max(2000) }).strict(),
+  z
+    .object({
+      kind: z.literal('text'),
+      text: z.string().max(2000),
+      // プレビューで押した物を順番で指す文のときの、押したときの書き出しの版（docs/specs/chat-point-object.md の R5）
+      baseVersion: z.number().int().min(0).optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('answer'),
@@ -63,7 +69,9 @@ const MessageRequestSchema = z.discriminatedUnion('kind', [
 /** POST /api/projects/<ID>/messages の本文。アップロードは別の API から入る */
 export type MessageRequest = z.infer<typeof MessageRequestSchema>;
 
-export function parseMessageRequest(value: unknown): Exclude<TurnInput, { kind: 'upload' }> | null {
+export function parseMessageRequest(
+  value: unknown,
+): Exclude<SendRequest, { kind: 'upload' }> | null {
   const result = MessageRequestSchema.safeParse(value);
   return result.success ? result.data : null;
 }

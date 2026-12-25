@@ -817,6 +817,23 @@ describe('projectService', () => {
       expect(createMessage).not.toHaveBeenCalled();
     });
 
+    it('押した物を指す文は、選んだときの版と違えば 409 で Claude に送らない。同じ版なら送る', async () => {
+      const id = await published();
+      const text = '3 番目の物（星）を消してください。';
+      for (const baseVersion of [0, 2]) {
+        expect(await service.send(id, { kind: 'text', text, baseVersion })).toEqual({
+          ok: false,
+          status: 409,
+          error:
+            '送る前に AR が変わり、「3 番目の物」のような指し方が別の物になっているかもしれません。入力欄を空にして、直したい物をもう一度押してください',
+        });
+      }
+      expect(createMessage).not.toHaveBeenCalled();
+      createMessage.mockResolvedValueOnce(reply([{ type: 'text', text: '消しました' }]));
+      const sent = await service.send(id, { kind: 'text', text, baseVersion: 1 });
+      expect(sent.ok && sent.value.timeline.at(-1)).toMatchObject({ text: '消しました' });
+    });
+
     it('まだ書き出していなければ 400', async () => {
       const { id } = await service.create();
       expect(await service.edit(id, { target: 'lp', baseVersion: 0, config })).toEqual({

@@ -1,5 +1,5 @@
 import { Box, Columns2, type LucideIcon, PanelsTopLeft, Pencil } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { EditTarget } from '../../lib/chat/edit';
 import { quietPreviews } from '../../lib/ui/quietPreviews';
 import { stopSoundSample } from '../../lib/ui/soundSample';
@@ -17,6 +17,8 @@ type Props = {
   editDisabled?: boolean;
   /** 切り替えと同じ行の右に、書き出した後だけ出すボタン */
   actions?: ReactNode;
+  /** 体験中に物を押した。detail はページから届いた、確かめていない値 */
+  onTouchObject?: (detail: unknown) => void;
 };
 
 type View = 'lp' | 'experience' | 'both';
@@ -31,18 +33,37 @@ const ALLOW = 'camera; gyroscope; accelerometer; magnetometer; autoplay';
 
 /**
  * プレビューに触れると、その環境音が戻るので、チャットの試し聞きを止める。指でなぞるだけではこの画面の blur にならない。
+ * 体験中に押した物の知らせ（docs/specs/chat-point-object.md）も受け取る。
  * 中のページが入れ替わると受け口も消えるので、開いたときと読み込むたびに付ける（同じページに何度付けても 1 つ）
  */
-function stopSampleOnTouch(frame: HTMLIFrameElement | null) {
+function listenToFrame(frame: HTMLIFrameElement | null, onTouch: (event: Event) => void) {
   try {
     frame?.contentWindow?.addEventListener('pointerdown', stopSoundSample);
+    frame?.contentWindow?.addEventListener('ar-touch-object', onTouch);
   } catch (err) {
     // 読み込みに失敗したページ（ブラウザのエラー画面）には触れられない
     console.error(err);
   }
 }
 
-export function PreviewPanel({ projectId, version, onEdit, editDisabled = false, actions }: Props) {
+export function PreviewPanel({
+  projectId,
+  version,
+  onEdit,
+  editDisabled = false,
+  actions,
+  onTouchObject,
+}: Props) {
+  const touch = useRef(onTouchObject);
+  useEffect(() => {
+    touch.current = onTouchObject;
+  }, [onTouchObject]);
+  // 中のページに何度付けても 1 つになるよう、描き直しても同じ関数にする
+  const onTouch = useCallback((event: Event) => touch.current?.((event as CustomEvent).detail), []);
+  const watchFrame = useCallback(
+    (frame: HTMLIFrameElement | null) => listenToFrame(frame, onTouch),
+    [onTouch],
+  );
   const [chosen, setView] = useState<View>('both');
   const wide = useWideScreen();
   // 狭い画面に 2 つ並べると、どちらも読めない大きさになる
@@ -92,8 +113,8 @@ export function PreviewPanel({ projectId, version, onEdit, editDisabled = false,
                   title="LP のプレビュー"
                   src={src}
                   allow={ALLOW}
-                  ref={stopSampleOnTouch}
-                  onLoad={(e) => stopSampleOnTouch(e.currentTarget)}
+                  ref={watchFrame}
+                  onLoad={(e) => watchFrame(e.currentTarget)}
                 />
                 {pencil('lp', 'LP を編集')}
               </div>
@@ -106,8 +127,8 @@ export function PreviewPanel({ projectId, version, onEdit, editDisabled = false,
                   title="体験画面のプレビュー"
                   src={`${src}&mode=experience`}
                   allow={ALLOW}
-                  ref={stopSampleOnTouch}
-                  onLoad={(e) => stopSampleOnTouch(e.currentTarget)}
+                  ref={watchFrame}
+                  onLoad={(e) => watchFrame(e.currentTarget)}
                 />
                 {pencil('scene', '3D を編集')}
               </div>

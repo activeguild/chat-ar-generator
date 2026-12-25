@@ -15,6 +15,7 @@ import {
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
+import { STALE_OBJECT } from '../../lib/chat/objectRequests';
 import type { ProjectView, Question } from '../../lib/projects/types';
 import { EMPTY_USAGE } from '../../lib/projects/usage';
 import {
@@ -2710,6 +2711,272 @@ describe('ChatScreen', () => {
     ])('%s のときは出さない', async (_, overrides) => {
       await open(done(overrides));
       expect(region()).toBeNull();
+    });
+
+    describe('プレビューの物を押したとき（chat-point-object.md）', () => {
+      const config = {
+        ...editConfig,
+        objects: editConfig.objects.map((o, i) => (i === 1 ? { ...o, label: 'りんご' } : o)),
+      };
+      const touch = (detail: unknown) =>
+        act(() => {
+          (
+            screen.getByTitle('体験画面のプレビュー') as HTMLIFrameElement
+          ).contentWindow?.dispatchEvent(new CustomEvent('ar-touch-object', { detail }));
+        });
+      const asked = () => screen.queryByRole('region', { name: '「りんご」を直す' });
+
+      it('その物の頼み方に替わり、押すと、どの物かを書いた文が入る。送信はしない（R1・R3）', async () => {
+        await open(done({ config }));
+        touch(1);
+        expect(region()).toBeNull();
+        expect(asked()).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        expect(composer()).toHaveValue('「りんご」（2 番目の物）を、いまより大きくしてください。');
+        expect(composer()).toHaveFocus();
+        expect(composer().selectionStart).toBe(composer().value.length);
+        await userEvent.click(screen.getByRole('button', { name: '小さくする' }));
+        expect(composer()).toHaveValue('「りんご」（2 番目の物）を、いまより小さくしてください。');
+        expect(sendMessage).not.toHaveBeenCalled();
+      });
+
+      it('別の物を押すと、その物の最初の案に替わる。「閉じる」で次に頼めることに戻る（R5）', async () => {
+        await open(done({ config }));
+        touch(0);
+        await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
+        expect(screen.queryByRole('button', { name: '色を変える' })).toBeNull();
+        touch(1);
+        expect(asked()).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '色を変える' })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+        expect(asked()).toBeNull();
+        expect(region()).toBeInTheDocument();
+        expect(composer()).toHaveFocus();
+      });
+
+      it('文を送ると、書き出し直さなくても元に戻る（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByRole('region', { name: '次に頼めること' })).toBeInTheDocument();
+        expect(asked()).toBeNull();
+      });
+
+      const editorDone = async (type: string) => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: 'ほかの案' }));
+        await userEvent.click(screen.getByRole('button', { name: 'この物を消す' }));
+        if (type !== '') await userEvent.type(composer(), type);
+        vi.mocked(uploadImage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.upload(
+          screen.getByLabelText('添付する画像'),
+          new File(['x'], 'logo.png', { type: 'image/png' }),
+        );
+        await waitFor(() =>
+          expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2'),
+        );
+      };
+
+      it('送る前に別の所で書き出し直したら、入れたままの文は消す（順番が別の物を指しうる。R5）', async () => {
+        await editorDone('');
+        expect(composer()).toHaveValue('');
+        expect(region()).toBeInTheDocument();
+      });
+
+      it('入れた文に書き足していたら、書き出し直しても残す（R5）', async () => {
+        await editorDone('急ぎです');
+        expect(composer()).toHaveValue(
+          '「りんご」（2 番目の物）を消してください。ほかの物はそのままにしてください。急ぎです',
+        );
+      });
+
+      it('別のタブで書き出し直した後に送ると、サーバーが断り、文を消して理由を出す（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        vi.mocked(sendMessage).mockRejectedValue(new ApiError(STALE_OBJECT, 409));
+        vi.mocked(fetchProject).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByText(STALE_OBJECT)).toBeInTheDocument();
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '「りんご」（2 番目の物）を、いまより大きくしてください。',
+          baseVersion: 1,
+        });
+        expect(composer()).toHaveValue('');
+      });
+
+      it('別のタブの確定を Claude が受け取っている間に送っても、文が消えた理由を出す（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
+        vi.mocked(fetchProject).mockResolvedValue(
+          done({ config, publishedVersion: 2, waiting: true }),
+        );
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByText(STALE_OBJECT)).toBeInTheDocument();
+        expect(composer()).toHaveValue('');
+      });
+
+      it('物を指す文を書き足した・直したときも版を付けて送り、断られた後に送り直しても同じ版を付ける（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.type(composer(), '{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}');
+        await userEvent.type(composer(), 'たい');
+        const text = '「りんご」（2 番目の物）を、いまより大きくしてたい';
+        vi.mocked(sendMessage).mockRejectedValue(new ApiError(STALE_OBJECT, 409));
+        vi.mocked(fetchProject).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        for (const count of [1, 2]) {
+          await userEvent.click(screen.getByRole('button', { name: '送信' }));
+          await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(count));
+          expect(await screen.findByText(STALE_OBJECT)).toBeInTheDocument();
+          expect(sendMessage).toHaveBeenLastCalledWith('p1', {
+            kind: 'text',
+            text,
+            baseVersion: 1,
+          });
+          expect(composer()).toHaveValue(text);
+        }
+      });
+
+      it('入力欄を空にした後に書いた文も、「2 番目の物」とあれば版を付ける（元に戻した文と見分けられない。R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.clear(composer());
+        await userEvent.type(composer(), '2 番目の物を赤く');
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '2 番目の物を赤く',
+          baseVersion: 1,
+        });
+      });
+
+      it('入力欄を空にした後に、入れた文を戻して直しても、版を付けて送る（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        const picked = composer().value;
+        await userEvent.clear(composer());
+        fireEvent.change(composer(), { target: { value: picked } });
+        const text = picked.replace('いまより', '2 倍に');
+        fireEvent.change(composer(), { target: { value: text } });
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text,
+          baseVersion: 1,
+        });
+      });
+
+      it.each([
+        ['入れた文が消えた', ''],
+        ['書き足した文を自分で空にした', '急ぎです'],
+      ])('書き出し直した後、%s ら、自分で書いた文は版を付けずに送る（R5）', async (_, added) => {
+        await editorDone(added);
+        await userEvent.clear(composer());
+        await userEvent.type(composer(), '2 番目の物を赤く');
+        vi.mocked(sendMessage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '2 番目の物を赤く',
+        });
+      });
+
+      it('送った後に自分で書いた文は、「2 番目の物」とあっても版を付けない（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        vi.mocked(sendMessage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        await waitFor(() => expect(composer()).toHaveValue(''));
+        await userEvent.type(composer(), '2 番目の物を赤く');
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenLastCalledWith('p1', {
+          kind: 'text',
+          text: '2 番目の物を赤く',
+        });
+      });
+
+      it('入れた文から物を指す所を消したら、版を付けずに送る（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        fireEvent.change(composer(), { target: { value: '背景を海に' } });
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '背景を海に',
+        });
+      });
+
+      it('自分で書いた文がある間に押しても替わらず、文を消した後も出ない（R6）', async () => {
+        await open(done({ config }));
+        await userEvent.type(composer(), '背景を');
+        touch(1);
+        expect(asked()).toBeNull();
+        expect(composer()).toHaveValue('背景を');
+        await userEvent.clear(composer());
+        expect(asked()).toBeNull();
+        expect(region()).toBeInTheDocument();
+      });
+
+      it('返答を待つ間に押しても、返答が届いた後に出ない（R6）', async () => {
+        await open(done({ config }));
+        const reply = deferred<ProjectView>();
+        vi.mocked(sendMessage).mockReturnValue(reply.promise);
+        await userEvent.type(composer(), 'こんにちは');
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByText('考えています…')).toBeInTheDocument();
+        touch(1);
+        reply.resolve(done({ config }));
+        expect(await screen.findByRole('region', { name: '次に頼めること' })).toBeInTheDocument();
+        expect(asked()).toBeNull();
+      });
+
+      it('いつもの案の文に替えていたら、書き出し直しても残す（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+        await userEvent.click(screen.getByRole('button', { name: 'ロゴを入れる' }));
+        vi.mocked(uploadImage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.upload(
+          screen.getByLabelText('添付する画像'),
+          new File(['x'], 'logo.png', { type: 'image/png' }),
+        );
+        await waitFor(() =>
+          expect(screen.getByTitle('LP のプレビュー')).toHaveAttribute('src', '/ar/p1/?v=2'),
+        );
+        expect(composer()).toHaveValue('開始画面に、お店や会社のロゴを入れたいです。');
+      });
+
+      it('物を指していない知らせは無視する（R8）', async () => {
+        await open(done({ config }));
+        for (const detail of [99, 0.5, null, { index: 1 }]) touch(detail);
+        expect(region()).toBeInTheDocument();
+      });
+
+      it.each<[string, Partial<ProjectView>]>([
+        ['質問に回答待ち', { pendingQuestion: question }],
+        ['返答待ち', { waiting: true }],
+        ['再送が出ている', { needsRetry: true }],
+        ['続けられない', { blockedReason: '別の経路で作ったプロジェクトです' }],
+      ])('%s のときは出さない（R6）', async (_, overrides) => {
+        await open(done({ config, ...overrides }));
+        touch(1);
+        expect(asked()).toBeNull();
+      });
     });
   });
 });

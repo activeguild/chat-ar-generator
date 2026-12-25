@@ -552,6 +552,9 @@ export function shownLpPattern(lp: Lp): Exclude<Lp['pattern'], 'none' | undefine
   return pattern === undefined || pattern === 'none' || !takesLpPattern(lp) ? null : pattern;
 }
 
+/** 置いた物の大きさ（倍）の下限と上限 */
+export const OBJECT_SCALE = { min: 0.2, max: 3 };
+
 export const Ar360ConfigSchema = z
   .object({
     // AR の種類（画像トラッキングと見分ける）。この項目より前に作った設定には無く、360 度とみなす
@@ -567,7 +570,7 @@ export const Ar360ConfigSchema = z
             shape: z.enum(OBJECT_SHAPES),
             color: Color,
             label: z.string().max(12),
-            scale: z.number().min(0.2).max(3).optional(),
+            scale: z.number().min(OBJECT_SCALE.min).max(OBJECT_SCALE.max).optional(),
             height: z.number().min(-2).max(5).optional(),
             azimuth: z.number().min(0).lt(360).optional(),
             distance: z.number().min(1).max(20).optional(),

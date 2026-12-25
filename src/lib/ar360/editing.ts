@@ -1,7 +1,14 @@
 import { type ArConfig, isImageTracking, parseArConfig } from '../ar/config';
 import { partAssetErrors } from '../imageTracking/assets';
 import type { UploadedImage, UploadedMedia } from '../projects/types';
-import { type Ar360Config, HEX_COLOR, type Lp, type LpBlock, MIN_PHOTOS } from './config';
+import {
+  type Ar360Config,
+  HEX_COLOR,
+  type Lp,
+  type LpBlock,
+  MIN_PHOTOS,
+  OBJECT_SCALE,
+} from './config';
 import { initialCountdownAt } from './countdown';
 import { checkImages, LP_IMAGE_LIMITS, withinLimits } from './images';
 import { placeObjects, resetsHeights, withoutHeights } from './layout';
@@ -701,7 +708,8 @@ export function transformObject(
         };
       }
       if (change.scale !== undefined) {
-        next.scale = Math.round(clamp(change.scale, 0.2, 3) * 100) / 100;
+        next.scale =
+          Math.round(clamp(change.scale, OBJECT_SCALE.min, OBJECT_SCALE.max) * 100) / 100;
       }
       return next;
     }),

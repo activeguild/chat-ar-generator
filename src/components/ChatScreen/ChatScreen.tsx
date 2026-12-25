@@ -23,6 +23,7 @@ import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../..
 import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import { canFinish } from '../../lib/chat/finish';
 import { nextRequests } from '../../lib/chat/nextRequests';
+import { objectRequests, pointsByOrder, STALE_OBJECT } from '../../lib/chat/objectRequests';
 import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
@@ -89,7 +90,10 @@ function shouldStart(project: ProjectView): boolean {
 }
 
 /** 送信の時点で画面に出ていたプロジェクトのうち、受け付けたかの判定に使うもの */
-type Sent = Pick<ProjectView, 'updatedAt'> & { timeline: number; uploads: number };
+type Sent = Pick<ProjectView, 'updatedAt' | 'publishedVersion'> & {
+  timeline: number;
+  uploads: number;
+};
 
 type Place = 'chat' | 'history';
 
@@ -184,10 +188,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     load.phase === 'ready' ? load.project.timeline.map((item) => item.kind === 'user') : null,
   );
   // 送信の時点の画面の内容。送信の関数の依存に load を入れると、開いたときの読み込みの effect がやり直しになるので ref で持つ
-  const shown = useRef<Sent>({ updatedAt: '', timeline: 0, uploads: 0 });
+  const shown = useRef<Sent>({ updatedAt: '', publishedVersion: 0, timeline: 0, uploads: 0 });
   const setProject = useCallback((project: ProjectView) => {
     shown.current = {
       updatedAt: project.updatedAt,
+      publishedVersion: project.publishedVersion,
       timeline: project.timeline.length,
       uploads: project.uploads.length,
     };
@@ -203,6 +208,10 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const [draft, setDraft] = useState('');
   // 「次に頼めること」で最後に入れた文。入力欄がこのままなら、自分で書いた文ではない
   const [picked, setPicked] = useState('');
+  // 入れた文が、プレビューで押した物を指すときの版
+  const [pickedAt, setPickedAt] = useState<number | null>(null);
+  // プレビューで最後に押した物。書き出し直すと別の物になりうるので、押したときの版も持つ
+  const [touched, setTouched] = useState<{ index: number; version: number } | null>(null);
   const [pasted, setPasted] = useState<File | null>(null);
   const [sendingPasted, setSendingPasted] = useState<File | null>(null);
   // 落とす・貼り付けるはチャットをたたんでいてもできるので、結果が見えるようにチャットを開く
@@ -244,6 +253,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
       setBusy(true);
       setPlace(restored === null ? 'chat' : 'history');
       setError(null);
+      setTouched(null);
       const sent = shown.current;
       const { signal } = mounted.current;
       try {
@@ -339,6 +349,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     setWasThinking(thinking);
     if (thinking && load.phase === 'ready') setWaitedFrom(load.project.timeline.length);
   }
+  // 書き出し直すと、文に書いた「3 番目の物」が別の物になりうる。書き足した文は、失わせないよう残し、
+  // 送ったときに断れるよう、選んだときの版を持ち続ける。欄が空なら、次に書く文は新しい画面を見て書くので捨てる
+  // （版が変わったと分かる前に空にしても捨てない。「元に戻す」・貼り付けで戻った文を確かめるため）
+  const stale =
+    pickedAt !== null && load.phase === 'ready' && load.project.publishedVersion !== pickedAt;
+  if (stale && (draft === '' || draft === picked)) {
+    setPickedAt(null);
+    setDraft('');
+  }
   useTabTitle(
     load.phase === 'ready'
       ? {
@@ -422,9 +441,15 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     event.preventDefault();
     const text = draft.trim();
     if (text.length === 0) return;
+    const pointed = pickedAt !== null && pointsByOrder(text);
     void (async () => {
       // 受け付けられていたら欄を空にする（残すと同じ文を二重に送りやすい）
-      if (await send({ kind: 'text', text })) setDraft('');
+      if (await send({ kind: 'text', text, ...(pointed && { baseVersion: pickedAt }) })) {
+        setDraft('');
+        setPickedAt(null);
+      }
+      // 別の返答を待っていて断られたときは理由が出ないので、版が変わって文が消えたことを伝える
+      else if (pointed && shown.current.publishedVersion !== pickedAt) showProblem(STALE_OBJECT);
     })();
   };
 
@@ -461,11 +486,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   };
 
   /** 「次に頼めること」の文を入力欄に入れる。続きを打てるよう、カーソルを文の終わりに置く */
-  const pickRequest = (text: string) => {
+  const pickRequest = (text: string, version: number | null) => {
     const composer = composerRef.current as HTMLTextAreaElement;
     flushSync(() => {
       setDraft(text);
       setPicked(text);
+      setPickedAt(version);
     });
     composer.focus();
     composer.setSelectionRange(text.length, text.length);
@@ -653,6 +679,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
   const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
+  const asked =
+    touched?.version === publishedVersion ? objectRequests(config, touched.index) : null;
+  // 出せないときに押した物を覚えておくと、出せるようになったときに急に出る
+  const touchObject = (detail: unknown) => {
+    if (!requestsShown || objectRequests(config, detail) === null) return;
+    setTouched({ index: detail as number, version: publishedVersion });
+  };
   // 前の作りで書き出した AR は、書き出し直すまで、何が変わるかを出しておく
   const upgrade = project.versions.find((v) => v.version === publishedVersion)?.note;
   return (
@@ -796,7 +829,24 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   この AR は前の作りです。次に書き出すと、次のように変わります。{upgrade}
                 </p>
               )}
-              {requestsShown && <NextRequests requests={requests} onPick={pickRequest} />}
+              {requestsShown && (
+                <NextRequests
+                  key={asked === null ? 'next' : touched?.index}
+                  requests={asked?.requests ?? requests}
+                  onPick={(text) => pickRequest(text, asked === null ? null : publishedVersion)}
+                  heading={
+                    asked === null
+                      ? undefined
+                      : {
+                          title: asked.title,
+                          onClose: () => {
+                            setTouched(null);
+                            focusComposer();
+                          },
+                        }
+                  }
+                />
+              )}
               {pasted !== null && (
                 <PastedImage
                   file={pasted}
@@ -862,6 +912,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                   : undefined
               }
               editDisabled={locked}
+              onTouchObject={touchObject}
               actions={
                 <>
                   {share !== null && (
