@@ -109,7 +109,7 @@ describe('見比べる写真のページ（lp-compare.md の R1・R2・R4）', (
         'range',
         '0',
         '100',
-        '5',
+        '1',
         '50',
       ]);
       expect(range.getAttribute('aria-label')).toBe('写真の境目');
@@ -186,8 +186,7 @@ describe('境目を動かす（lp-compare.md の R3・R4）', () => {
     expect(at()).toBe('25%');
     send('pointermove', 171, 0, mouse);
     expect(at()).toBe('75.5%');
-    // 本物のブラウザでは 5 刻みに丸まる。次にキーで動かす起点になる
-    expect(Math.abs(Number(range().value) - 75.5)).toBeLessThanOrEqual(2.5);
+    expect(range().value).toBe('75.5');
     expect(range().getAttribute('aria-valuetext')).toBe('左の写真が 76% 見えています');
     send('pointerup', 171, 0, mouse);
     send('pointermove', 60, 0, mouse);
@@ -236,6 +235,17 @@ describe('境目を動かす（lp-compare.md の R3・R4）', () => {
     expect(range().getAttribute('aria-valuetext')).toBe('左の写真が 50% 見えています');
   });
 
+  it('はっきり横になぞった後に中断されたら（2 本目の指で拡大するなど）、動かした所に残す', () => {
+    send('pointerdown', 120, 50);
+    send('pointermove', 143, 50);
+    send('pointercancel', 0, 0);
+    expect(at()).toBe('50%');
+    send('pointerdown', 120, 50);
+    send('pointermove', 144, 50);
+    send('pointercancel', 0, 0);
+    expect(at()).toBe('62%');
+  });
+
   it('出だしが縦にぶれても、横になぞれば付いてくる', () => {
     send('pointerdown', 170, 50);
     send('pointermove', 168, 45);
@@ -267,7 +277,55 @@ describe('境目を動かす（lp-compare.md の R3・R4）', () => {
     expect(at()).toBe('');
   });
 
-  it('キーで動かした分も、境目に出す', () => {
+  const press = (key: string, init: object = {}) => {
+    const event = new KeyboardEvent('keydown', { key, cancelable: true, ...init });
+    range().dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('キーでは、いまの境目から 5% ずつ動き、端で止まる。Home・End で端まで動く', () => {
+    expect(press('ArrowRight')).toBe(true);
+    press('ArrowUp');
+    expect([at(), range().value]).toEqual(['60%', '60']);
+    press('ArrowLeft');
+    press('ArrowDown');
+    press('ArrowLeft');
+    expect(at()).toBe('45%');
+    press('Home');
+    expect(at()).toBe('0%');
+    press('ArrowLeft');
+    expect(at()).toBe('0%');
+    press('End');
+    press('ArrowRight');
+    expect([at(), range().getAttribute('aria-valuetext')]).toEqual([
+      '100%',
+      '左の写真が 100% 見えています',
+    ]);
+  });
+
+  it.each([
+    [216, 'End', '100%'],
+    [216, 'ArrowRight', '100%'],
+    [24, 'Home', '0%'],
+    [24, 'ArrowLeft', '0%'],
+    [174, 'ArrowRight', '82%'],
+  ])('なぞって端数になった所（%s px）からも、%s で %s へ動く', (x, key, expected) => {
+    send('pointerdown', x, 0, mouse);
+    send('pointerup', x, 0, mouse);
+    press(key);
+    expect(at()).toBe(expected);
+  });
+
+  it('ほかのキー・ブラウザの操作（Alt + ← で戻るなど）は止めない', () => {
+    expect([press('Tab'), press('ArrowLeft', { altKey: true })]).toEqual([false, false]);
+    expect([press('ArrowLeft', { metaKey: true }), press('Home', { ctrlKey: true })]).toEqual([
+      false,
+      false,
+    ]);
+    expect(at()).toBe('');
+  });
+
+  it('読み上げソフトが動かした分も、境目に出す', () => {
     range().value = '60';
     range().dispatchEvent(new Event('input'));
     expect(at()).toBe('60%');
@@ -302,6 +360,10 @@ describe('見比べる写真の編集と、文の確かめ（lp-compare.md の R
       ['見比べる写真の右の名前', '〇〇年', true],
       ['見比べる写真の説明', '駅前通り', false],
     ]);
+    const plain = compare({ beforeLabel: '', afterLabel: ' ', caption: '' });
+    expect(JSON.stringify(pageTexts(withBlocks(editConfig, plain, start)))).not.toContain(
+      '見比べる写真',
+    );
   });
 });
 
@@ -318,7 +380,7 @@ describe('見比べる写真を Claude に伝える（lp-compare.md の R6）', 
       'ユーザーが話したことだけを書く',
       '化粧品・健康食品・美容・医療',
       '載せてよいかを ask_user で確かめる',
-      '3 枚以上を重ねる',
+      '3 枚以上を重ねる・自動で境目を動かす・上下に分けることはできない',
     ]) {
       expect(line).toContain(part);
     }

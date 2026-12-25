@@ -1,5 +1,16 @@
 /** 指が横に動き出したとみなす距離（px）。これより短い間は、縦のスクロールかもしれないので動かさない */
 const SLOP = 4;
+/** ここまで横になぞったら、縦のスクロールの出だしのぶれではない（px） */
+const CLEAR = 24;
+/** キーで動かす幅（%） */
+const KEY_STEPS = {
+  ArrowLeft: -5,
+  ArrowDown: -5,
+  ArrowRight: 5,
+  ArrowUp: 5,
+  Home: -100,
+  End: 100,
+};
 
 /**
  * LP の「見比べる写真」の境目を動かす（docs/specs/lp-compare.md）。360 度・画像トラッキングのどちらの生成ページも、
@@ -14,14 +25,15 @@ export function startLpCompare() {
       frame.style.setProperty('--at', `${percent}%`);
       range.setAttribute('aria-valuetext', `左の写真が ${Math.round(percent)}% 見えています`);
     };
-    const move = (percent) => {
+    const move = (to) => {
+      const percent = Math.min(100, Math.max(0, to));
       range.value = `${percent}`;
       show(percent);
     };
     // Safari のスライダーは、つまみからなぞらないと動かないので、枠のほうで受ける
     const moveTo = (x) => {
       const { left, width } = frame.getBoundingClientRect();
-      move(Math.min(100, Math.max(0, ((x - left) / width) * 100)));
+      move(((x - left) / width) * 100);
     };
     let pressed = null;
     frame.addEventListener('pointerdown', (e) => {
@@ -40,17 +52,26 @@ export function startLpCompare() {
       // 出だしが縦にぶれただけのこともあるので、横の動きが勝つのを待つ
       if (dx >= SLOP && dx > dy) pressed.moving = true;
       if (pressed.moving) moveTo(e.clientX);
+      if (dx >= CLEAR && dx > dy) pressed.clear = true;
     });
     frame.addEventListener('pointerup', (e) => {
       if (pressed?.id !== e.pointerId) return;
       if (pressed.tap) moveTo(e.clientX);
       pressed = null;
     });
-    // ブラウザが縦のスクロールに使った。横にぶれて動いた分は、押す前に戻す
+    // ブラウザが縦のスクロールに使った。出だしが横にぶれて動いた分は、押す前に戻す。
+    // 拡大や通知でも届くので、はっきり横になぞった後なら残す
     frame.addEventListener('pointercancel', (e) => {
       if (pressed?.id !== e.pointerId) return;
-      if (pressed.moving) move(pressed.from);
+      if (pressed.moving && !pressed.clear) move(pressed.from);
       pressed = null;
+    });
+    // なぞった後のスライダーの値は整数に丸まる。ブラウザに任せると、値が変わらないときに端まで動かない
+    range.addEventListener('keydown', (e) => {
+      const step = KEY_STEPS[e.key];
+      if (step === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      move(at + step);
     });
     range.addEventListener('input', () => show(Number(range.value)));
   }
