@@ -455,6 +455,48 @@ describe('buildQuestionMessages', () => {
     });
   });
 
+  describe('LP の部品を選ぶ質問（lp-part-choice-samples.md）', () => {
+    const steps = { label: '流れ：応募の手順に', value: 'lpblock-steps' };
+    const any = { label: 'おまかせ', value: 'any' };
+
+    it('部品の選択肢にだけ見本の画像を付けて、見本つきのカタログで出す。いくつか選べてよい', () => {
+      const [create, update] = buildQuestionMessages({
+        ...question,
+        options: [steps, any],
+        multiple: true,
+      });
+      expect(create).toMatchObject({ createSurface: { catalogId: SAMPLE_CHOICES_CATALOG_ID } });
+      const { components } = (update as { updateComponents: { components: { id: string }[] } })
+        .updateComponents;
+      expect(components.find((c) => c.id === 'choices')).toEqual({
+        id: 'choices',
+        component: 'SampleChoices',
+        multiple: true,
+        value: { '@path': '/choices' },
+        options: [{ ...steps, image: '/lp-parts/steps.jpg' }, any],
+      });
+    });
+
+    it('前置きの無い値・足せない部品の値だけの質問と、まとめた質問は、いままでどおりのチップ', () => {
+      const part = {
+        label: '部品',
+        text: 'どれ',
+        options: [steps],
+        multiple: false,
+        allowText: true,
+      };
+      for (const q of [
+        { ...question, options: [{ ...steps, value: 'steps' }] },
+        { ...question, options: [any, { label: '開始ボタン', value: 'lpblock-button' }] },
+        { ...question, options: [], allowText: false, parts: [part, { ...part, label: '色' }] },
+      ]) {
+        const text = JSON.stringify(buildQuestionMessages(q));
+        expect(text).toContain('"component":"ChoicePicker"');
+        expect(text).not.toContain('/lp-parts/');
+      }
+    });
+  });
+
   describe('押したときの音を選ぶ質問（tap-sound-choice-samples.md）', () => {
     const drum = { label: '太鼓：お祭りらしく', value: 'tapsound-drum' };
     const any = { label: 'おまかせ', value: 'any' };
@@ -898,6 +940,13 @@ describe('sampleAnswerNote', () => {
       '（1 つの AR で 3 種類になってもよい）。stand を付けた部品が前後に近く並ぶときだけは、手前から順に出るように、その部品の delay を直す。見本の形',
     );
     expect(sampleAnswerNote([], ['drop', 'entrance-fade', 'appear-rise', 'any'])).toBe('');
+  });
+
+  it('選んだ LP の部品の種類を、Claude にだけ伝える文にする（lp-part-choice-samples.md の R4）', () => {
+    expect(sampleAnswerNote([], ['lpblock-steps', 'any', 'lpblock-callout'])).toBe(
+      '\n（選んだ見本の LP の部品の lp.blocks[].type: steps、callout。ユーザーはこの部品の見本の絵を見て選んだので、選択肢の文よりこの値を優先し、いまの LP に足す。置く場所・中身の書き方・いまの部品と内容が重なるときの扱いは、いつもの、その部品の決まりのとおりにする。足すと部品が 12 個を超えるときと、中身に要ることをユーザーがまだ話していないときは、書き出す前に聞く（勝手に減らさない・作らない）。残りを任されて聞けないときは、12 個に収まり、中身のそろっている部品だけを足し、見送った部品と、どうすれば足せるかを伝える。自由に書いた直しがあれば、そこだけは書かれたとおりにする。見本の絵の文・写真・日時・値段・色は例なので、LP に写さない。lp.blocks[].type の値はユーザーに見せない）',
+    );
+    expect(sampleAnswerNote([], ['steps', 'lpblock-button', 'any'])).toBe('');
   });
 
   it('選んだ押したときの音の値を、Claude にだけ伝える文にする（tap-sound-choice-samples.md の R4）', () => {
