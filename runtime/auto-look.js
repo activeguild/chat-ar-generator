@@ -27,13 +27,15 @@ const TOUCHES = [
  */
 export function createAutoLook(target) {
   let idle = 0;
-  const pressed = new Set();
+  const pressed = new Map(); // pointerId → pointerType
   function touch(e) {
     idle = 0;
     if (e.type === 'pointerdown') {
-      // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）
-      if (e.isPrimary) pressed.clear();
-      pressed.add(e.pointerId);
+      // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）。isPrimary は指・マウス・ペンごとに付く
+      if (e.isPrimary) {
+        for (const [id, kind] of pressed) if (kind === e.pointerType) pressed.delete(id);
+      }
+      pressed.set(e.pointerId, e.pointerType);
     } else if (e.type !== 'pointermove' || e.buttons === 0) pressed.delete(e.pointerId);
   }
   // 画面のボタン・カードの操作も拾えるよう、途中で止められる前に受け取る

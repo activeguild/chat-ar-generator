@@ -156,6 +156,19 @@ describe('createAutoLook（R2・R3・R4）', () => {
     },
   );
 
+  it('指で押したまま、マウスでクリックしても、指を離すまでは回らない', () => {
+    const target = new EventTarget();
+    const look = createAutoLook(target);
+    const touch = { isPrimary: true, pointerType: 'touch' };
+    const mouse = { isPrimary: true, pointerType: 'mouse' };
+    target.dispatchEvent(pointer('pointerdown', 2, touch));
+    target.dispatchEvent(pointer('pointerdown', 1, mouse));
+    target.dispatchEvent(pointer('pointerup', 1, mouse));
+    expect(wait(look, from, 30)).toEqual(from);
+    target.dispatchEvent(pointer('pointerup', 2, touch));
+    expect(wait(look, from, 7).yaw).toBeGreaterThan(from.yaw);
+  });
+
   it('離した知らせが届かなくても、次に触れたとき・ボタンを押さずに動かしたときに、離したとみなす', () => {
     const target = new EventTarget();
     const look = createAutoLook(target);
