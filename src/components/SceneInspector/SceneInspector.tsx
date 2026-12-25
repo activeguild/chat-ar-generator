@@ -46,6 +46,7 @@ import { FrontPicker } from '../FrontPicker/FrontPicker';
 import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
+import { LayoutPicker } from '../LayoutPicker/LayoutPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { PhotoSample } from '../PhotoSample/PhotoSample';
 import { SampleChoices } from '../SampleChoices/SampleChoices';
@@ -71,15 +72,6 @@ type Props = {
 type ObjectSpec = Ar360Config['objects'][number];
 type Layout = Ar360Config['layout'];
 type Background = Ar360Config['background'];
-
-const LAYOUTS = [
-  { value: 'ring', label: 'ぐるり一周' },
-  { value: 'arc', label: '正面に弧' },
-  { value: 'front', label: '正面に集める' },
-  { value: 'scatter', label: 'ばらばら' },
-  { value: 'spiral', label: 'らせん' },
-  { value: 'manual', label: '個別に指定' },
-] as const;
 
 const ORBITS = [
   { value: 'none', label: '回さない' },
@@ -252,11 +244,10 @@ export function SceneInspector({
     <div className={styles.panel}>
       {selection.section === 'layout' && (
         <FieldGroup title="並べ方">
-          <SelectField
-            label="並べ方"
+          {/* 型ごとの欄は見本の下に置く。上で出入りすると、続けて押したときに隣の見本に当たる */}
+          <LayoutPicker
             value={layout.type}
-            options={LAYOUTS}
-            onChange={(type) => onChange(setLayoutType(config, type))}
+            onChange={(type, separate) => onChange(setLayoutType(config, type), separate)}
           />
           {layout.type !== 'manual' && (
             <NumberField

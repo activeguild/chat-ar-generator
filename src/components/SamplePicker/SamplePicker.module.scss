@@ -23,6 +23,13 @@
   border-radius: rem($radius-card);
 }
 
+.icon {
+  display: grid;
+  place-items: center;
+  background: $color-white;
+  color: $color-primary;
+}
+
 .text {
   flex: 1 1 auto;
   min-width: 0;

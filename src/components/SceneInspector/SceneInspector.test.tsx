@@ -810,6 +810,22 @@ describe('SceneInspector', () => {
     expect(within(group).queryByLabelText('ばらつきの種（0〜999999）')).toBeNull();
   });
 
+  it('並べ方: 見本から選ぶと、距離を残して並べ方が変わり、型ごとの欄は見本の下に出る（editor-layout-picker.md の R3・R4）', async () => {
+    render(<Harness start={section('layout')} />);
+    const group = screen.getByRole('group', { name: '並べ方' });
+    fireEvent.change(within(group).getByLabelText('距離（1〜20 m）'), { target: { value: '8' } });
+    await userEvent.click(within(group).getByRole('button', { name: '見本から選ぶ' }));
+    await userEvent.click(within(group).getByRole('button', { name: '正面に弧' }));
+    expect(latest.layout).toEqual({ type: 'arc', distance: 8, width: 120 });
+    const width = within(group).getByLabelText('広がり（30〜330 度）');
+    expect(
+      within(group).getByRole('list', { name: '並べ方の見本' }).compareDocumentPosition(width),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.change(width, { target: { value: '200' } });
+    await userEvent.click(within(group).getByRole('button', { name: '正面に弧' }));
+    expect(latest.layout).toEqual({ type: 'arc', distance: 8, width: 200 });
+  });
+
   it('背景: 画像を選び直す・用意した景色へ切り替える・元の画像へ戻す', async () => {
     render(<Harness start={section('background')} />);
     const group = screen.getByRole('group', { name: '背景' });

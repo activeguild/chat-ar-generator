@@ -1019,6 +1019,29 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(screen.getByRole('button', { name: '見本から選ぶ' })).toBeInTheDocument();
   });
 
+  it('並べ方の見本は、続けて押しても 1 回ずつ戻り、手で決めた場所にも戻る。開閉は形の見本と別に覚える（editor-layout-picker.md の R4・R6）', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    const layout = () => screen.getByRole('button', { name: '並べ方' });
+    await userEvent.click(layout());
+    await userEvent.selectOptions(screen.getByLabelText('並べ方'), '個別に指定');
+    await userEvent.click(screen.getByRole('button', { name: '見本から選ぶ' }));
+    const sample = (name: string) =>
+      within(screen.getByRole('list', { name: '並べ方の見本' })).getByRole('button', { name });
+    await userEvent.click(sample('正面に弧'));
+    await userEvent.click(sample('らせん'));
+    await userEvent.click(sample('らせん'));
+    expect(screen.getByLabelText('並べ方')).toHaveValue('spiral');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('並べ方')).toHaveValue('arc');
+    await userEvent.click(undo());
+    expect(screen.getByLabelText('並べ方')).toHaveValue('manual');
+    await userEvent.click(screen.getByRole('button', { name: '2. 円すい' }));
+    expect(screen.getByRole('button', { name: '見本から選ぶ' })).toBeInTheDocument();
+    await userEvent.click(layout());
+    expect(sample('らせん')).toBeInTheDocument();
+  });
+
   describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {
     const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
     /** 「機能」の欄を開いて「波」を鳴らす */

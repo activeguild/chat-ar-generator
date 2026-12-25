@@ -103,7 +103,7 @@ function Listen({ sound, name }: { sound: string; name: string }) {
 
 /**
  * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
- * 選び方は A2UI のチップと同じ。編集画面の形の見本（ShapePicker）と環境音（docs/specs/editor-sound-samples.md）でも使う
+ * 選び方は A2UI のチップと同じ。編集画面の形・並べ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）でも使う
  */
 export function SampleChoices({
   options,
