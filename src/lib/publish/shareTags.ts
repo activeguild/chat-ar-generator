@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { escapeHtml } from '../ar360/page';
+import { escapeHtml } from '../ar360/escapeHtml';
 import { panoramaFile } from '../ar360/scenes';
 import { guideFile } from '../imageTracking/target';
 import { CARD_HEIGHT, CARD_WIDTH } from './shareCard';

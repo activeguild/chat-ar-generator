@@ -1,0 +1,33 @@
+import type { Ar360Config } from './config';
+
+/** 形の名前（編集画面と、見つけるゲームの一覧で使う） */
+export const SHAPE_NAMES: Record<Ar360Config['objects'][number]['shape'], string> = {
+  torusKnot: '結び目',
+  icosahedron: '二十面体',
+  octahedron: '八面体',
+  torus: 'ドーナツ',
+  dodecahedron: '十二面体',
+  cone: '円すい',
+  box: '立方体',
+  sphere: '球',
+  tetrahedron: '四面体',
+  heart: 'ハート',
+  star: '星',
+  crescent: '三日月',
+  gem: '宝石',
+  coin: 'コイン',
+  flower: '花',
+  arrow: '矢印',
+  fish: '魚',
+  bird: '鳥',
+  balloon: '風船',
+  gift: 'プレゼント箱',
+  christmasTree: 'クリスマスツリー',
+  daruma: 'だるま',
+  cake: 'ケーキ',
+  treasureChest: '宝箱',
+  snowman: '雪だるま',
+  trophy: '優勝カップ',
+  house: '家',
+  car: '車',
+};

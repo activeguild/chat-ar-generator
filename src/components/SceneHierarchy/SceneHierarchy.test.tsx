@@ -7,6 +7,7 @@ import { iconOf, looks } from '../../../test/iconOf';
 import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
+import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
 import type { UploadedImage } from '../../lib/projects/types';
 import { SceneInspector } from '../SceneInspector/SceneInspector';
 import {
@@ -14,7 +15,6 @@ import {
   type SceneSection,
   type SceneSelection,
   SECTION_NAMES,
-  SHAPE_NAMES,
 } from './SceneHierarchy';
 
 let latest: Ar360Config = editConfig;

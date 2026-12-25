@@ -14,6 +14,7 @@ import {
   wakeSound,
 } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
+import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
 import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
@@ -1100,6 +1101,8 @@ export function startAr360(THREE, config) {
   const STEP_LEN = 0.6;
   const MAX_DIST = Math.max(...config.placements.map((p) => p.distance)) + 4;
   function stepForward(len) {
+    // 開く前から押していたキーと、手に持った端末の歩数の分も止める
+    if (foundList.isOpen()) return;
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     fwd.y = 0;
     if (fwd.lengthSq() < 1e-4) return; // 真上・真下を向いているときは進まない
@@ -1162,10 +1165,15 @@ export function startAr360(THREE, config) {
   let photoBusy = false;
   let photo = null; // { blob, url, name }
   function shoot() {
+    // 残すと、写真のプレビューが一覧の後ろに隠れる
+    foundList.close();
     photoBusy = true;
     photoWanted = true;
-    // 写真のプレビューの間に裏の景色を回し続けない（キーの見回しも止めている。決定 231）。
-    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性で裏が動くため）
+    holdView();
+  }
+  /** 写真のプレビュー・一覧の裏で景色を動かし続けないよう、始まっている動きをすべて打ち切る（決定 231） */
+  function holdView() {
+    // 押したままのドラッグ・ピンチも打ち切る（続けて動かした分や、離したときの慣性・タップで裏が動くため）
     stopFling();
     stopTurn();
     tour = null;
@@ -1342,6 +1350,7 @@ export function startAr360(THREE, config) {
   // ---------- ドラッグとタップ ----------
   const gl = $('gl');
   let down = null;
+  let startedAt = null; // 開始ボタンの後に、体験の画面が出た時刻
   // 離すまでに動いたのがこれより短ければ、なぞったのではなく押したとみなす（px）
   const TAP_MOVE = 8;
   // 押している指の位置（ピンチの 2 本の間を測る）
@@ -1374,14 +1383,17 @@ export function startAr360(THREE, config) {
     const onlyOnce = tapOnly || picksUp || explains;
     const justStarted = onlyOnce && elapsed * 1000 < STRAY_TAP_MS;
     // 写真の「閉じる」を続けて押した 2 回目も同じ
-    const photoJustClosed = onlyOnce && isStrayTap(photoClosedAt, e.timeStamp);
+    const photoJustClosed = isStrayTap(photoClosedAt, e.timeStamp);
     const stray =
       justStarted ||
-      photoJustClosed ||
+      (onlyOnce && photoJustClosed) ||
       infos.settling() ||
+      foundList.justClosed(e) ||
       [doneClosedAt, handChangedAt].some((at) => isStrayTap(at, e.timeStamp));
     down = { id: e.pointerId, x, y, ax: x, ay: y, yaw, pitch, item: picked, aimed, stray };
     down.explaining = infos.isOpen();
+    // elapsed は描くのが遅い端末では遅れて進むので、一覧を開くかは実際の時刻で見る
+    down.justShown = photoJustClosed || isStrayTap(startedAt, e.timeStamp);
     track = [{ t: performance.now(), x, y }];
     if (picked !== null) selectItem(picked, true);
   });
@@ -1464,7 +1476,7 @@ export function startAr360(THREE, config) {
     release(e);
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    const { item, aimed, stray, turned, explaining } = down;
+    const { item, aimed, stray, turned, explaining, justShown } = down;
     down = null;
     if (editor) {
       if (item !== null && moved >= 4) {
@@ -1483,7 +1495,11 @@ export function startAr360(THREE, config) {
       // カードのボタンを続けて押した 2 回目で、裏の物を見つけた扱いにしない・花火を上げない
       // 押している間に Esc で説明を閉じたときも、閉じるだけにする
       const closedByKey = explaining && !infos.isOpen();
-      if (!stray && !closedByKey) tap(e.clientX, e.clientY, aimed);
+      if (stray || closedByKey) return;
+      // 見つけた数は、上から始めたドラッグでも見回せるよう指を通すので、押したかをここで見る。
+      // 指で押しやすいよう少し広げるが、そこに物が見えていれば物を先にする
+      if (!justShown && foundList.openAt(e.clientX, e.clientY, aimed === null ? 8 : 0)) return;
+      tap(e.clientX, e.clientY, aimed);
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
@@ -1562,7 +1578,7 @@ export function startAr360(THREE, config) {
     });
   }
   function lookByKeys(dt) {
-    if (heldLook.size === 0 || photoOpen()) return;
+    if (heldLook.size === 0 || photoOpen() || foundList.isOpen()) return;
     const step = LOOK_SPEED * (camera.fov / BASE_FOV) * dt;
     for (const key of heldLook) {
       const [dYaw, dPitch] = LOOK_KEYS[key];
@@ -1784,6 +1800,16 @@ export function startAr360(THREE, config) {
     const count = $('count');
     if (count) count.textContent = countText(foundCount, total, nextItem());
   }
+  const foundList = startFoundList({
+    isFound: (index) => items[index].found,
+    canOpen: () => !photoBusy && !editor,
+    onOpen: holdView,
+    heading: () => countText(foundCount, total, null),
+    isStray: (changedAt, e) =>
+      isStrayTap(changedAt, e.type === 'click' ? pressTime(e, press) : e.timeStamp),
+  });
+  // 一覧はどの部品よりも手前に出るので、残すと、後から出る「開き直す」の案内（context-lost.js）が押せない
+  gl.addEventListener('webglcontextlost', foundList.close);
   // 次に見つける物。順番が無い・全部見つけたなら null
   const nextItem = () => (ordered ? nextInOrder(items) : null);
   /** いま見つけてよい物か（見つけ終えた物は、押すといままでどおり回って弾むので含む） */
@@ -2494,8 +2520,10 @@ export function startAr360(THREE, config) {
     lookHint.update(dt, fwd.set(0, 0, -1).applyQuaternion(camera.quaternion));
     scene.updateMatrixWorld();
     infos.update(t);
-    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）
-    if (features.findGame && !tapOnly && !editor && !(photoView && !photoView.hidden)) {
+    // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）。
+    // 一覧を読んでいる間に見つかると、クリアのカードが一覧の後ろに出る
+    const reading = foundList.isOpen() || (photoView && !photoView.hidden);
+    if (features.findGame && !tapOnly && !editor && !reading) {
       // 近づいて見つけるのは歩けるときだけ。開始した位置（と正面をそろえて戻った位置）より近づいたときに限る
       // （最初から近くにある物が、開始しただけで見つからないように）
       if (features.walking) {
@@ -2646,6 +2674,7 @@ export function startAr360(THREE, config) {
     setBg('pano');
     void offerCamera();
     leaveLp(hadFocus);
+    startedAt = performance.now();
     resize();
     loop();
     loadClearScene('start');
