@@ -9,7 +9,7 @@ export const STALE_OBJECT =
 
 /** 「3 番目の物」のように、順番で物を指しているか（書き直した空白・全角の数字も） */
 export function pointsByOrder(text: string): boolean {
-  return /[\d０-９]\s*番目/.test(text);
+  return /[\d０-９]\s*番目\s*の\s*物/.test(text);
 }
 
 /** プレビューで押した物の頼み方（docs/specs/chat-point-object.md）。まだ設定が無い・物を指していない番号なら null */

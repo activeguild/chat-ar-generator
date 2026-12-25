@@ -2877,6 +2877,21 @@ describe('ChatScreen', () => {
         });
       });
 
+      it.each([
+        ['入れた文が消えた', ''],
+        ['書き足した文を自分で空にした', '急ぎです'],
+      ])('書き出し直した後、%s ら、自分で書いた文は版を付けずに送る（R5）', async (_, added) => {
+        await editorDone(added);
+        await userEvent.clear(composer());
+        await userEvent.type(composer(), '2 番目の物を赤く');
+        vi.mocked(sendMessage).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '2 番目の物を赤く',
+        });
+      });
+
       it('送った後に自分で書いた文は、「2 番目の物」とあっても版を付けない（R5）', async () => {
         await open(done({ config }));
         touch(1);

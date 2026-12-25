@@ -350,11 +350,14 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     if (thinking && load.phase === 'ready') setWaitedFrom(load.project.timeline.length);
   }
   // 書き出し直すと、文に書いた「3 番目の物」が別の物になりうる。書き足した文は、失わせないよう残し、
-  // 送ったときに断れるよう、送るまで選んだときの版を持っておく
-  // （欄を空にしても捨てない。「元に戻す」・貼り付けで戻った文を見分けられないため）
+  // 送ったときに断れるよう、選んだときの版を持ち続ける。欄が空なら、次に書く文は新しい画面を見て書くので捨てる
+  // （版が変わったと分かる前に空にしても捨てない。「元に戻す」・貼り付けで戻った文を確かめるため）
   const stale =
     pickedAt !== null && load.phase === 'ready' && load.project.publishedVersion !== pickedAt;
-  if (stale && draft === picked) setDraft('');
+  if (stale && (draft === '' || draft === picked)) {
+    setPickedAt(null);
+    setDraft('');
+  }
   useTabTitle(
     load.phase === 'ready'
       ? {
