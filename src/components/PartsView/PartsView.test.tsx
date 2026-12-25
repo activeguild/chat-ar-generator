@@ -219,7 +219,7 @@ describe('PartsView', () => {
     expect(Array.from(document.querySelectorAll('iframe'))).toEqual([frame()]);
     const still = frame();
     await userEvent.click(screen.getByRole('button', { name: '再生' }));
-    expect(still).toHaveClass('behind');
+    expect(still).toHaveClass('frame', { exact: true });
     expect(frame()).toHaveClass('frame', { exact: true });
   });
 

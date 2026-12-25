@@ -127,7 +127,9 @@ describe('SteadyFrame', () => {
     post(drawn);
     const before = newest();
     show('P', 1);
-    expect(before).toHaveClass('frame behind', { exact: true });
+    // 重なりは並びの順（後ろに置いた新しいページが上）
+    expect(frames()).toEqual([before, newest()]);
+    expect(before).toHaveClass('frame', { exact: true });
     expect(newest()).toHaveClass('frame', { exact: true });
     expect(newest().parentElement).not.toHaveAttribute('data-waiting');
     const first = newest();

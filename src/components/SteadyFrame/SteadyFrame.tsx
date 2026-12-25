@@ -65,7 +65,7 @@ export function SteadyFrame({ title, doc, replay = null, frameRef }: Props) {
             ref={isNewest ? frameRef : undefined}
             className={[
               styles.frame,
-              !isNewest && (waiting ? styles.stale : styles.behind),
+              !isNewest && waiting && styles.stale,
               // 前のページは押せず、下のページに届く。見えていない物を選んだり動かしたりさせない
               isNewest && waiting && styles.waiting,
             ]
