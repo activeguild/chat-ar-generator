@@ -137,6 +137,17 @@ describe('SteadyFrame', () => {
     expect(docs()).toEqual(['P', 'B']);
   });
 
+  it('待っている間だけ、入れ物に印を付ける', () => {
+    const { show } = setup();
+    post(drawn);
+    const view = newest().parentElement;
+    expect(view).not.toHaveAttribute('data-waiting');
+    show('B');
+    expect(view).toHaveAttribute('data-waiting');
+    post(drawn);
+    expect(view).not.toHaveAttribute('data-waiting');
+  });
+
   it('待っている間に消えたら、待つのをやめる', () => {
     const { show, unmount } = setup();
     post(drawn);

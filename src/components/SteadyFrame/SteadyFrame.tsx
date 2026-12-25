@@ -53,7 +53,8 @@ export function SteadyFrame({ title, doc, replay = null, frameRef }: Props) {
   }, [id, drawn, frameRef]);
 
   return (
-    <div className={styles.view}>
+    // 待つ間に押した操作は、どちらのページにも届けない（EditorOverlay が data-waiting を見て後始末する）
+    <div className={styles.view} data-waiting={stale ? true : undefined}>
       {(stale ? [stale, page] : [page]).map((shown) => {
         const isNewest = shown === page;
         return (

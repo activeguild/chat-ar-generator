@@ -287,6 +287,14 @@ export function EditorOverlay({
       // 組み直す間に外枠へ預かり、開いたページへ返すフォーカスでは、触った場所を変えない
       if (target === overlay.current || target instanceof HTMLIFrameElement) return;
       const at = target as Node;
+      // 直した後の入れ替えを待つ間のビュー（SteadyFrame）。押した物は選ばれないので、続けて押したキーで、選んだままの別の物を消さない
+      if ((target as Partial<Element>).closest?.('[data-waiting]')) {
+        touched.current = null;
+        stopSoundSample();
+        // 押したフォーカスは外枠に移る。入れ替わったら、ページに返す
+        keepsFocus.current = true;
+        return;
+      }
       // 足す部品を選んでいるときの Backspace で、一覧で選んでいる部品を消さない
       const picking = (target as Partial<Element>).closest?.('[data-picker]');
       const column = columns.current?.contains(at) && !settings.current?.contains(at) && !picking;
@@ -306,7 +314,7 @@ export function EditorOverlay({
       (source as Window).addEventListener('keydown', onFrameKey, true);
       (source as Window).addEventListener('pointerdown', onFrameTouch, true);
       // 預かったフォーカスを、開いたページに返す（W・E・R や見回しのキーを続けて使えるように）
-      if (data?.type !== 'opened' || !keepsFocus.current) return;
+      if (!['opened', 'drawn'].includes(data?.type) || !keepsFocus.current) return;
       // 続けて組み直したとき、消えるページの知らせが後から届くことがある。まだ次のページが開いていないので返さない
       if (frame.contentDocument === leaving.current) return;
       keepsFocus.current = false;

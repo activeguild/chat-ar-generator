@@ -1606,6 +1606,32 @@ describe('EditorOverlay の元に戻す・やり直す', () => {
     expect(frame().title).toBe('体験の視点');
   });
 
+  it('入れ替えを待つ間にビューを押したら、試し聞きを止め、続けて押したキーで選んだままの物を消さない', async () => {
+    stubMatchMedia(true);
+    setup({ target: 'scene' });
+    await userEvent.click(screen.getByRole('button', { name: '体験の視点' }));
+    post({ type: 'drawn' });
+    post({ type: 'move', index: 1, azimuth: 90, height: 1 });
+    const { objects } = shown();
+    vi.mocked(stopSoundSample).mockClear();
+    fireEvent.pointerDown(frame().parentElement as HTMLElement);
+    expect(stopSoundSample).toHaveBeenCalledTimes(1);
+    press(screen.getByRole('dialog', { name: '3D の編集' }), { key: 'Delete' });
+    expect(shown().objects).toEqual(objects);
+    // 押したフォーカスは外枠に移り、入れ替わったら新しいページに返る（W・E・R などを続けて使える）
+    post({ type: 'opened' });
+    screen.getByRole('dialog', { name: '3D の編集' }).focus();
+    fireEvent.pointerDown(frame().parentElement as HTMLElement);
+    nextPage();
+    post({ type: 'drawn' });
+    expect(frame()).toHaveFocus();
+    // 選べば、また消せる
+    fireEvent.pointerDown(frame().contentWindow as Window);
+    post({ type: 'select', index: 1 });
+    pressInFrame({ key: 'Delete' });
+    expect(shown().objects).toHaveLength(objects.length - 1);
+  });
+
   it('幅が狭くて中央のページが無いときに届いた知らせは無視する', () => {
     const media = stubMatchMedia(true);
     setup();
