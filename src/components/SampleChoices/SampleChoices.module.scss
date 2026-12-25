@@ -375,6 +375,247 @@
   }
 }
 
+// 物を押したときの演出の見本（docs/specs/tap-choice-samples.md）。粒の場所は見本の幅に対する割合。
+// 書いてある姿は粒の広がった途中で、動かないとき（同 R3）はこのまま見せる
+.tapBurst,
+.tapFall {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+
+  > [data-piece] {
+    position: absolute;
+    width: 9cqw;
+    height: 9cqw;
+    translate: -50% -50%;
+    color: $color-primary;
+
+    > svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      fill: currentColor;
+    }
+  }
+
+  > [data-piece="hearts"] {
+    color: $color-error;
+  }
+
+  > [data-piece="confetti"] {
+    width: 7cqw;
+    height: 4cqw;
+    background: $color-primary;
+
+    &:nth-child(3n) {
+      background: $color-error;
+    }
+
+    &:nth-child(3n + 1) {
+      background: $color-success;
+    }
+  }
+
+  > [data-piece="sparkle"] {
+    background: radial-gradient(closest-side, $color-primary 35%, transparent);
+  }
+}
+
+// 弾ける粒が枠の中に均等に広がるように、箱の印を中央に置く
+.tapBurst {
+  align-items: center;
+  padding-bottom: 0;
+}
+
+.tapBurst > [data-piece] {
+  top: 50%;
+  left: 50%;
+  transform: translate(var(--x), var(--y)) rotate(var(--turn, 0deg));
+}
+
+.tapFall > [data-piece] {
+  top: -5cqw;
+  transform: translateY(var(--y)) rotate(var(--turn, 0deg));
+}
+
+// 1 番目の子は箱の印
+.tapBurst > [data-piece] {
+  &:nth-child(2) {
+    --x: -30cqw;
+    --y: -12cqw;
+  }
+
+  &:nth-child(3) {
+    --x: -19cqw;
+    --y: -19cqw;
+  }
+
+  &:nth-child(4) {
+    --x: -6cqw;
+    --y: -17cqw;
+  }
+
+  &:nth-child(5) {
+    --x: 9cqw;
+    --y: -20cqw;
+  }
+
+  &:nth-child(6) {
+    --x: 22cqw;
+    --y: -15cqw;
+  }
+
+  &:nth-child(7) {
+    --x: 32cqw;
+    --y: -5cqw;
+  }
+
+  &:nth-child(8) {
+    --x: 25cqw;
+    --y: 11cqw;
+  }
+
+  &:nth-child(9) {
+    --x: -24cqw;
+    --y: 7cqw;
+  }
+
+  &:nth-child(10) {
+    --x: 12cqw;
+    --y: 15cqw;
+  }
+
+  &:nth-child(11) {
+    --x: -13cqw;
+    --y: 16cqw;
+  }
+}
+
+.tapFall > [data-piece] {
+  &:nth-child(2) {
+    left: 8%;
+    --y: 19cqw;
+    --wait: 0s;
+  }
+
+  &:nth-child(3) {
+    left: 17%;
+    --y: 39cqw;
+    --wait: 0.45s;
+  }
+
+  &:nth-child(4) {
+    left: 26%;
+    --y: 13cqw;
+    --wait: 0.18s;
+  }
+
+  &:nth-child(5) {
+    left: 35%;
+    --y: 32cqw;
+    --wait: 0.63s;
+  }
+
+  &:nth-child(6) {
+    left: 44%;
+    --y: 8cqw;
+    --wait: 0.36s;
+  }
+
+  &:nth-child(7) {
+    left: 55%;
+    --y: 36cqw;
+    --wait: 0.72s;
+  }
+
+  &:nth-child(8) {
+    left: 64%;
+    --y: 17cqw;
+    --wait: 0.09s;
+  }
+
+  &:nth-child(9) {
+    left: 74%;
+    --y: 41cqw;
+    --wait: 0.54s;
+  }
+
+  &:nth-child(10) {
+    left: 84%;
+    --y: 11cqw;
+    --wait: 0.27s;
+  }
+
+  &:nth-child(11) {
+    left: 92%;
+    --y: 29cqw;
+    --wait: 0.81s;
+  }
+}
+
+// 四角い紙だけは、向きをばらばらにする
+.tapBurst,
+.tapFall {
+  > [data-piece="confetti"]:nth-child(even) {
+    --turn: 35deg;
+  }
+
+  > [data-piece="confetti"]:nth-child(odd) {
+    --turn: -50deg;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tapBurst > [data-piece]:not([inert] *) {
+    animation: tap-burst 3s ease-out infinite;
+  }
+
+  .tapFall > [data-piece]:not([inert] *) {
+    animation: tap-fall 3s linear var(--wait) infinite backwards;
+  }
+
+  @keyframes tap-burst {
+    0% {
+      opacity: 0;
+      transform: translate(0, 0) scale(0.4);
+    }
+
+    4% {
+      opacity: 1;
+    }
+
+    35% {
+      opacity: 1;
+      transform: translate(var(--x), var(--y)) rotate(var(--turn, 0deg)) scale(1);
+      animation-timing-function: ease-in;
+    }
+
+    55%,
+    100% {
+      opacity: 0;
+      transform: translate(var(--x), calc(var(--y) + 6cqw)) rotate(calc(3 * var(--turn, 0deg)))
+        scale(0.2);
+    }
+  }
+
+  @keyframes tap-fall {
+    0% {
+      opacity: 1;
+      transform: translateY(0) rotate(0deg);
+    }
+
+    55% {
+      opacity: 1;
+    }
+
+    70%,
+    100% {
+      opacity: 0;
+      transform: translateY(58cqw) rotate(calc(6 * var(--turn, 0deg)));
+    }
+  }
+}
+
 // LP の見出しの飾りと開始ボタンの動きの見本。形と速さは runtime/ar360.css の .lp-hm-*・.lp-go-* にそろえる
 // （docs/specs/lp-accent-choice-samples.md の R2）。長さは文字の大きさに合わせる所だけ em で書く
 .accent {
