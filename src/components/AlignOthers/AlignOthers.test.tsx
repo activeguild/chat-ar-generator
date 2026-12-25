@@ -66,6 +66,30 @@ describe('AlignOthers', () => {
     );
   });
 
+  it('そろっている印が消えて行が減っても、上の見本がずれないように高さを残す（editor-motion-picker.md の R3）', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(256);
+    const aligned = (config: Ar360Config, index = 1) => (
+      <OpenFolds>
+        <AlignOthers config={config} index={index} hasError={() => false} onChange={vi.fn()} />
+      </OpenFolds>
+    );
+    const { rerender } = render(aligned(editConfig));
+    const box = screen.getByRole('button', { name: '揺れ方をそろえる' }).parentElement
+      ?.parentElement as HTMLElement;
+    height.mockReturnValue(212);
+    const bouncing = editConfig.objects.map((o, i) =>
+      i === 1 ? { ...o, motion: 'bounce' as const } : o,
+    );
+    rerender(aligned({ ...editConfig, objects: bouncing }));
+    expect(screen.getByRole('button', { name: '揺れ方をそろえる' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(box).toHaveStyle({ minHeight: '256px' });
+    rerender(aligned({ ...editConfig, objects: bouncing }, 2));
+    expect(box).toHaveStyle({ minHeight: '212px' });
+  });
+
   it('誤りのある項目だけを押せなくする', () => {
     show(editConfig, (field) => field === 'color');
     expect(screen.getByRole('button', { name: '色をそろえる' })).toBeDisabled();

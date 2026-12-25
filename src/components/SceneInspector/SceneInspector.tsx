@@ -48,6 +48,7 @@ import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LayoutPicker } from '../LayoutPicker/LayoutPicker';
+import { MotionPicker } from '../MotionPicker/MotionPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { PhotoSample } from '../PhotoSample/PhotoSample';
 import { SampleChoices } from '../SampleChoices/SampleChoices';
@@ -980,25 +981,30 @@ function ObjectFields({
         {object.orbit !== undefined && (
           <p className={styles.note}>編集画面では始めの位置に止めて見せます</p>
         )}
-        <SelectField
+        <MotionPicker
           label="揺れ方"
           value={object.motion ?? 'float'}
           options={OBJECT_MOTIONS.map((value) => ({ value, label: MOTION_NAMES[value] }))}
           // 「ふわふわ浮く」は、周りを回るの「回さない」と同じく項目ごと消す
-          onChange={(motion) =>
-            onChange({
-              ...config,
-              objects: config.objects.map((o, i) => {
-                if (i !== index) return o;
-                const { motion: _, ...rest } = o;
-                return motion === 'float' ? rest : { ...rest, motion };
-              }),
-            })
+          onChange={(motion, separate) =>
+            onChange(
+              {
+                ...config,
+                objects: config.objects.map((o, i) => {
+                  if (i !== index) return o;
+                  const { motion: _, ...rest } = o;
+                  return motion === 'float' ? rest : { ...rest, motion };
+                }),
+              },
+              separate,
+            )
           }
         />
-        {(object.motion ?? 'float') !== 'float' && (
-          <p className={styles.note}>「体験の視点」に切り替えると動きを確かめられます</p>
-        )}
+        <KeepHeight resetKey={path}>
+          {(object.motion ?? 'float') === 'float' ? null : (
+            <p className={styles.note}>「体験の視点」に切り替えると動きを確かめられます</p>
+          )}
+        </KeepHeight>
         <CheckField
           label="自転する"
           checked={object.spin !== false}

@@ -7,6 +7,7 @@ import {
 } from '../../lib/ar360/alignObjects';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import styles from './AlignOthers.module.scss';
 
 type Props = {
@@ -24,21 +25,24 @@ export function AlignOthers({ config, index, hasError, onChange }: Props) {
   if (others < 1) return null;
   return (
     <FoldGroup title="ほかの物にもそろえる">
-      <div className={styles.list}>
-        {alignFields(config).map((field) => (
-          <button
-            key={field}
-            type="button"
-            className={styles.field}
-            aria-label={`${ALIGN_FIELDS[field]}をそろえる`}
-            aria-pressed={isAligned(config, index, field)}
-            disabled={hasError(field)}
-            onClick={() => onChange(alignObjects(config, index, field))}
-          >
-            {ALIGN_FIELDS[field]}
-          </button>
-        ))}
-      </div>
+      {/* そろっている印（✓）が付いたり消えたりすると、折り返しの行数が変わる。列が縮むと、上の見本を続けて押したときにずれる */}
+      <KeepHeight resetKey={`objects.${index}`}>
+        <div className={styles.list}>
+          {alignFields(config).map((field) => (
+            <button
+              key={field}
+              type="button"
+              className={styles.field}
+              aria-label={`${ALIGN_FIELDS[field]}をそろえる`}
+              aria-pressed={isAligned(config, index, field)}
+              disabled={hasError(field)}
+              onClick={() => onChange(alignObjects(config, index, field))}
+            >
+              {ALIGN_FIELDS[field]}
+            </button>
+          ))}
+        </div>
+      </KeepHeight>
       <p className={styles.note}>
         押した項目が、ほかの {others} 個にも入ります。場所・ラベル・はずれは変わりません
       </p>
