@@ -38,6 +38,7 @@ export function revealOnScroll() {
   hideBelow();
   // 画像の場所は届くまで空かないので、届くと後ろの部品が画面の下へ押し出される。先頭に戻っていても、
   // 1 度でもスクロールした後は、もう読んだ部品を隠さない
+  if (start.scrollTop > 0) return;
   start.addEventListener('load', hideBelow, true);
   const stop = () => start.removeEventListener('load', hideBelow, true);
   start.addEventListener('scroll', stop, { once: true, passive: true });

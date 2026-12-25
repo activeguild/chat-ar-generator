@@ -162,8 +162,13 @@ describe('revealOnScroll（スクロールして見えたときに現れる。lp
 
   it('プログラムが動く前にスクロールしていれば、いまの画面の下にある部品だけを待たせる（R1）', () => {
     scrolled = 300;
+    document.querySelector('.intro')?.prepend(document.createElement('img'));
     place(-300, 200, BOTTOM - 1, BOTTOM);
     revealOnScroll();
+    expect(waiting()).toEqual([false, false, false, true]);
+    // 読んでいる所が、遅れて届いた画像に押し出されても隠さない
+    place(0, 500, BOTTOM + 299, BOTTOM + 300);
+    document.querySelector('img')?.dispatchEvent(new Event('load'));
     expect(waiting()).toEqual([false, false, false, true]);
   });
 
