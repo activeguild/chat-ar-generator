@@ -23,6 +23,12 @@ describe('captionBand（写真の下に付ける文字の帯）', () => {
     expect(long.height).toBe(short.height);
   });
 
+  it('30 文字を超えても、帯の幅の 9 割に収める（編集画面の見本では、打っている途中の長い文字も描く）', () => {
+    const band = captionBand(540, 720, fullWidth(100));
+    expect(band.fontSize * 100).toBeCloseTo(540 * 0.9, 5);
+    expect(band.height).toBe(captionBand(540, 720, fullWidth(1)).height);
+  });
+
   it('9 割にちょうど収まる長さなら縮めない', () => {
     const base = 1000 * 0.055;
     const band = captionBand(1000, 1000, () => 900);
