@@ -185,3 +185,4 @@
 | [ar360-tap-sound.md](./ar360-tap-sound.md) | 360 度の体験で、物を押すと音が鳴るようにする | 確定 |
 | [light-photos.md](./light-photos.md) | LP・部品に使う写真を送るとき、自動で軽くする（360 度・画像トラッキング） | 確定 |
 | [chat-wait-note.md](./chat-wait-note.md) | チャットで返答を待つ間に、かかる時間の目安と、離れていてよいことを伝える | 確定 |
+| [ar360-auto-look.md](./ar360-auto-look.md) | 360 度の体験で、しばらく触らないと、景色がゆっくり回って周りを見せる | 確定 |

@@ -709,6 +709,34 @@ describe('SceneInspector', () => {
     expect(screen.queryByText(advice)).toBeNull();
   });
 
+  it('見つけるゲームが OFF なら「触らないと自動で見回す」を選べ、いつ動くかを添える（ar360-auto-look.md の R6）', async () => {
+    render(<Harness start={section('features')} />);
+    const autoLook = screen.getByRole('checkbox', { name: '触らないと自動で見回す' });
+    const note =
+      '編集画面では動きません。書き出したページを PC などで開き、6 秒触らないでいると、景色がゆっくり回ります';
+    expect(autoLook).not.toBeChecked();
+    expect(screen.queryByText(note)).toBeNull();
+    await userEvent.click(autoLook);
+    expect(latest.features).toEqual({ ...editConfig.features, autoLook: true });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    await userEvent.click(autoLook);
+    expect(latest.features).toEqual({ ...editConfig.features, autoLook: false });
+  });
+
+  it('見つけるゲームが ON なら自動で見回す欄は出さず、ON にしてあるときだけ、効かないことを添えて残す（ar360-auto-look.md の R6）', async () => {
+    const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
+    const field = () => screen.queryByRole('checkbox', { name: '触らないと自動で見回す' });
+    expect(field()).toBeNull();
+    unmount();
+    const features = { ...gameConfig.features, autoLook: true };
+    render(<Harness initial={{ ...gameConfig, features }} start={section('features')} />);
+    expect(field()).toBeChecked();
+    expect(screen.getByText('見つけるゲームが ON の間は、自動で回りません')).toBeInTheDocument();
+    await userEvent.click(field() as HTMLElement);
+    expect(latest.features).toEqual({ ...gameConfig.features, autoLook: false });
+    expect(field()).toBeNull();
+  });
+
   it('見つけるゲームが ON なら手に取って見る欄は出さず、ON にしてあるときだけ、効かないことを添えて残す', async () => {
     const { unmount } = render(<Harness initial={gameConfig} start={section('features')} />);
     expect(screen.queryByRole('checkbox', { name: '手に取って見る' })).toBeNull();
@@ -1072,7 +1100,14 @@ describe('SceneInspector', () => {
       within(features())
         .getAllByRole('checkbox')
         .map((c) => c.closest('label')?.textContent),
-    ).toEqual(['見つけるゲーム', '手に取って見る', '立体音響', '花火', '歩いて近づく']);
+    ).toEqual([
+      '見つけるゲーム',
+      '手に取って見る',
+      '触らないと自動で見回す',
+      '立体音響',
+      '花火',
+      '歩いて近づく',
+    ]);
     await userEvent.click(screen.getByRole('button', { name: '体験中の UI' }));
     expect(screen.queryByRole('group', { name: '機能' })).toBeNull();
     const ui = screen.getByRole('group', { name: '体験中の UI' });

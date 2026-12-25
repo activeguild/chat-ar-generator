@@ -30,6 +30,7 @@ const FILES: Record<string, string[]> = {
   'photo-timer.js': ['runtime', 'photo-timer.js'],
   'pick-up.js': ['runtime', 'pick-up.js'],
   'ambient-sound.js': ['runtime', 'ambient-sound.js'],
+  'auto-look.js': ['runtime', 'auto-look.js'],
   'frame-pace.js': ['runtime', 'frame-pace.js'],
   'look-hint.js': ['runtime', 'look-hint.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],

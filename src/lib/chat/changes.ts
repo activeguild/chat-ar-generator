@@ -27,6 +27,7 @@ const SECTION_NAMES: Record<string, Names> = {
     hideNames: '見つけるゲーム',
     clearScene: '見つけるゲーム',
     pickUp: '手に取って見る',
+    autoLook: '自動で見回す',
     spatialAudio: '立体音響',
     fireworks: '花火',
     walking: '歩いて近づく',
