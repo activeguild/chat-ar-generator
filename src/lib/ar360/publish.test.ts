@@ -58,6 +58,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'pick-up.js'), 'pick-up');
   await writeFile(join(sources.runtimeDir, 'ambient-sound.js'), 'ambient-sound');
   await writeFile(join(sources.runtimeDir, 'frame-pace.js'), 'frame-pace');
+  await writeFile(join(sources.runtimeDir, 'look-hint.js'), 'look-hint');
   await writeFile(join(sources.threeDir, 'three.module.js'), 'module');
   await writeFile(
     join(sources.threeDir, 'three.core.js'),
@@ -136,6 +137,7 @@ describe('publishAr360', () => {
       'context-lost.js',
       'frame-pace.js',
       'index.html',
+      'look-hint.js',
       'lp-countdown.js',
       'lp-share.js',
       'lp-start-button.js',

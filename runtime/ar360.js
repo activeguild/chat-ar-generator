@@ -5,6 +5,7 @@ import { createAmbient } from './ambient.js';
 import { createSoundGate, playAmbientSound } from './ambient-sound.js';
 import { createContextGuard } from './context-lost.js';
 import { createFramePace } from './frame-pace.js';
+import { createLookHint } from './look-hint.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { copyUrl as copyText, startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-button.js';
@@ -1042,6 +1043,10 @@ export function startAr360(THREE, config) {
     guiding = true;
     note.textContent = guideText();
   }
+  const lookHint = createLookHint($('lookHint'), [
+    'スマホをぐるっと動かして、',
+    features.findGame ? 'まわりの物を探しましょう' : 'まわりを見てみましょう',
+  ]);
   let needsAutoReset = true;
   const targetQ = new THREE.Quaternion();
   const euler = new THREE.Euler();
@@ -1068,6 +1073,7 @@ export function startAr360(THREE, config) {
       camera.quaternion.copy(targetQ);
       sensorGuide = '';
       showGuide();
+      lookHint.show();
     }
   }
 
@@ -1839,6 +1845,7 @@ export function startAr360(THREE, config) {
     showCount();
     if (navigator.vibrate) navigator.vibrate(30);
     if (foundCount === total) {
+      lookHint.end();
       sceneChange.clear();
       if (doneCard) openDoneCard();
       else {
@@ -2487,6 +2494,8 @@ export function startAr360(THREE, config) {
       }
     }
     hand.update(dt);
+    if (hand.item || photoBusy || infos.isOpen()) lookHint.end();
+    lookHint.update(dt, fwd.set(0, 0, -1).applyQuaternion(camera.quaternion));
     scene.updateMatrixWorld();
     infos.update(t);
     // 編集中は見つけた扱いにしない（オブジェクトを選んで動かすため）。写真のプレビューの間も止める（決定 160）

@@ -123,6 +123,72 @@ canvas#gl {
 .note:empty {
   display: none;
 }
+/* 始めた直後の、見回せることの案内（docs/specs/ar360-look-hint.md） */
+#lookHint {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+}
+#lookHint:empty {
+  display: none;
+}
+#lookHint div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+#lookHint p {
+  margin: 0;
+}
+#lookHint span {
+  display: inline-block;
+}
+/* スマホを縦に持つ幅では、まとまりごとに 1 行にする（箱の幅が文に合い、中央に見える） */
+@media (max-width: 480px) {
+  #lookHint span {
+    display: block;
+  }
+}
+/* 背の低い画面（横に持ったスマホ）では、画面の中央にかからないよう低くする */
+@media (max-height: 480px) {
+  #lookHint div {
+    padding: 4px 12px;
+    font-size: 14px;
+  }
+  #lookHint svg {
+    height: 28px;
+  }
+}
+#lookHint svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lookHint g {
+    transform-origin: 28px 22px;
+    animation: look-around 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes look-around {
+    from {
+      transform: translateX(-7px) rotate(-8deg);
+    }
+    to {
+      transform: translateX(7px) rotate(8deg);
+    }
+  }
+}
 button {
   /* 部品の領域（.hud）はタップを通すため、押せる部品だけ受ける（目盛り・件数・案内の上から始めたドラッグでも見回せるように） */
   pointer-events: auto;

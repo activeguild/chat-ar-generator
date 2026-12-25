@@ -24,6 +24,7 @@ const FILES: Record<string, string[]> = {
   'pick-up.js': ['runtime', 'pick-up.js'],
   'ambient-sound.js': ['runtime', 'ambient-sound.js'],
   'frame-pace.js': ['runtime', 'frame-pace.js'],
+  'look-hint.js': ['runtime', 'look-hint.js'],
   'lp-editor.js': ['runtime', 'lp-editor.js'],
   'lp-countdown.js': ['runtime', 'lp-countdown.js'],
   'lp-share.js': ['runtime', 'lp-share.js'],
