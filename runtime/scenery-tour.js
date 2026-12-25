@@ -8,7 +8,7 @@ const BRIGHTEN_SECONDS = 0.5;
  * count は景色の数で、0 番が始めの景色。画像は粗いもの（rough。無いこともある）と元のもの（fine）の 2 つがある。
  * load(i, kind, done, failed) で画像を頼み（failed を呼ぶのは、頼んだ後にする）、show は球に貼る画像・景色の番号・元の画像か、
  * light は背景の明るさ（0〜1）、tell は選んでいる景色の番号と、まだ見せる画像が無いか、lost は読めなくて元の景色に戻ったことを渡して呼ぶ。
- * スマホの描画のメモリに大きな画像を何枚も載せないよう、元の画像は見せている景色のものだけを持つ
+ * スマホの描画のメモリに大きな画像を何枚も載せないよう、元の画像を載せるのは見せている景色のものだけにする
  */
 export function createSceneTour({ count, load, show, light, tell, lost, instant }) {
   const places = Array.from({ length: count }, () => ({
@@ -22,8 +22,10 @@ export function createSceneTour({ count, load, show, light, tell, lost, instant 
   const pictureOf = (i) => places[i].fine ?? places[i].rough;
 
   function dropFine(i) {
-    places[i].fine?.dispose();
-    places[i].fine = null;
+    const place = places[i];
+    place.fine?.dispose();
+    // 代わりの粗い画像が無い景色では、描画のメモリからだけ下ろす（捨てると、通信が切れたときに戻れない）
+    if (place.rough) place.fine = null;
   }
   function choose(i) {
     // 選んだだけで、まだ見せていない景色の画像は手放す

@@ -372,6 +372,25 @@ describe('景色を替える動き（R3〜R5）', () => {
     expect(lost).not.toHaveBeenCalled();
   });
 
+  it('粗い画像の無い景色では、離れても元の画像を持っておき、通信が切れても戻れる', () => {
+    const { scenes, view, asked, arrive, fail } = start();
+    scenes.begin();
+    fail('0-rough');
+    const fine = arrive('0-fine');
+    scenes.prepare();
+    arrive('1-rough');
+    scenes.go(1);
+    scenes.update(1);
+    expect(view.shown).toBe('1-rough');
+    // 描画のメモリからは下ろす
+    expect(fine.dispose).toHaveBeenCalledTimes(1);
+    asked.length = 0;
+    scenes.go(-1);
+    scenes.update(1);
+    expect(view.shown).toBe('0-fine');
+    expect(asked).toEqual(['0-rough']);
+  });
+
   it('端末の「視差効果を減らす」では、暗くせずにすぐ替える', () => {
     const { scenes, view, ready, arrive } = start({ instant: true });
     ready();
