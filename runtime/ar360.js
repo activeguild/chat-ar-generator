@@ -1488,6 +1488,11 @@ export function startAr360(THREE, config) {
     } else if (mode === 'drag' && !reduceMotion) startFling();
   });
 
+  // 指で押すと、pointerup でカードを開いた後に互換の mousedown が届き、既定の動作で × からフォーカスが外れる
+  gl.addEventListener('mousedown', (e) => {
+    if (doneCard?.hidden === false || infos?.isOpen()) e.preventDefault();
+  });
+
   if (picksUp && !editor) {
     window.addEventListener('keydown', (e) => {
       // 写真のプレビュー・タイマーの Esc は、そちらだけを閉じる（処理済みの印を見るので、そちらの登録より後に置く）
