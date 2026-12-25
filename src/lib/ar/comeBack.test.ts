@@ -346,6 +346,25 @@ describe('カメラを開く（R5）', () => {
       expect(track.stop).toHaveBeenCalledTimes(1);
     });
 
+    it('隠れている間に 15 秒たったら、戻るまで待つ。戻ったことは、failed より先に伝わる', async () => {
+      const track = new FakeTrack();
+      setCamera(async () => camera(track));
+      const order: string[] = [];
+      stops.push(onReturn(() => order.push('戻った')));
+      void openCameraStream(
+        makeVideo(() => new Promise(() => {})),
+        vi.fn(),
+      ).then((result) => order.push(result));
+      await vi.advanceTimersByTimeAsync(5000);
+      setHidden(true);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(order).toEqual([]);
+      expect(track.stop).not.toHaveBeenCalled();
+      setHidden(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(order).toEqual(['戻った', 'failed']);
+    });
+
     it('許可の答えは、いつまでも待つ', async () => {
       setCamera(() => new Promise(() => {}));
       const done = vi.fn();

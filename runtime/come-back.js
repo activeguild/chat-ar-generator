@@ -46,7 +46,13 @@ export async function openCameraStream(video, ready) {
       for (const track of stream.getVideoTracks()) {
         track.addEventListener('ended', () => reject(new Error('camera was cut')));
       }
-      timer = setTimeout(() => reject(new Error('camera video did not come')), VIDEO_MS);
+      const late = () => reject(new Error('camera video did not come'));
+      // 隠れている間に諦めると、戻ったときの開き直し（ar360.js）が間に合わず、使えない案内が先に出る。
+      // 戻ったことは、先に見ている onReturn に先に伝わる
+      timer = setTimeout(() => {
+        if (document.hidden) document.addEventListener('visibilitychange', late, { once: true });
+        else late();
+      }, VIDEO_MS);
     });
     // すでに切られている stream には、ended が来ない
     if (!isLive(stream)) throw new Error('camera was cut');
