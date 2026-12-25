@@ -147,6 +147,16 @@ describe('createWideScreen', () => {
     expect((left ?? 0) + (drawn[0]?.from[2] ?? 0) / 2).toBeCloseTo(0);
   });
 
+  it('長い ID の入った URL は、1 行に収めるために小さくせず、途中で折って読める大きさで書く', () => {
+    const { g, texts } = stubCanvas();
+    g.measureText = (text: string) => ({ width: square(text, fontSize(g.font)) * 0.65 });
+    const url = `https://example.com/ar/${'k'.repeat(70)}/`;
+    createWideScreen({ ...post, url }, scene);
+    const lines = texts().slice(3);
+    expect(joined(lines)).toBe(url);
+    for (const { font } of lines) expect(fontSize(font)).toBeGreaterThanOrEqual(20);
+  });
+
   // 日本語のパスは %E3%81… に変わり、数字・大文字・% は小文字より幅が広い
   it.each([
     ['360 度', scene, 740, 0.6, '⭐⭐⭐⭐'],
