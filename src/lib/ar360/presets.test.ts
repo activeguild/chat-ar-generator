@@ -253,6 +253,7 @@ describe('AMBIENT_DEFAULT_COLORS', () => {
       rain: ['#C8D8E8'],
       lanterns: ['#FFB347', '#FF8C42', '#FFD27F'],
       butterflies: ['#FFA03C', '#4FB3FF', '#FFE27A'],
+      fireflies: ['#D8FF5C', '#A8F06A', '#FFF07A'],
     });
   });
 });
