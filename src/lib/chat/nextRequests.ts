@@ -16,7 +16,6 @@ import { MAX_BLOCKS } from '../ar360/editing';
 import { textProblem } from '../ar360/readability';
 import type { ImageTrackingConfig } from '../imageTracking/config';
 import { canPickUp, hasPartInfo, MAX_PARTS } from '../imageTracking/config';
-import { takesPlace } from '../imageTracking/editing';
 import { canMove } from './partMotion';
 
 /** 「次に頼めること」の案。label はボタンの文字、text は押すと入力欄に入る文（docs/specs/next-requests.md） */
@@ -191,8 +190,8 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
   const linked = parts.some((p) => p.type === 'link' || (p.type === 'card' && p.links.length > 0));
   const movable = parts.filter(canMove);
   const explains = parts.some((p) => ['shape', 'image', 'text'].includes(p.type));
-  // 声だけの部品と画像に重ねる動画にも、使わない appear が書かれている
-  const shown = parts.filter(takesPlace);
+  // 声だけの部品にも、使わない appear が書かれている
+  const shown = parts.filter((p) => p.type !== 'narration');
   // 登場の仕方は必ず書かれているので、大きく動くものをまだ使っていないかで見る
   const surprises = shown.some((p) => ['stand', 'drop', 'spin'].includes(p.appear));
   return [

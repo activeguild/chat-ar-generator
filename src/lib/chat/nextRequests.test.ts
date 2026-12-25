@@ -484,13 +484,12 @@ describe('nextRequests（画像トラッキング）', () => {
       expect(wanted(shape, { ...text, appear })).toBe(false);
     }
     expect(wanted()).toBe(false);
-    expect(wanted(video)).toBe(false);
-    expect(wanted(video, { ...text, appear: 'fade' })).toBe(true);
-    // 声だけの部品と、画像にぴったり重ねる動画の appear は使われないので数えない
+    expect(wanted(video)).toBe(true);
+    expect(wanted({ ...video, appear: 'drop' }, { ...text, appear: 'fade' })).toBe(false);
+    // 声だけの部品の appear は使われないので数えない
     const narration: Part = { type: 'narration', file: 'audio-1.mp3', ...at, appear: 'drop' };
     expect(wanted(narration)).toBe(false);
-    expect(wanted(narration, { ...video, appear: 'drop' }, { ...text, appear: 'fade' })).toBe(true);
-    expect(wanted({ ...video, fitImage: false })).toBe(true);
+    expect(wanted(narration, { ...text, appear: 'fade' })).toBe(true);
   });
 
   it('動きを付けられる部品があり、どれにも動きが付いていないときだけ、動きを付ける案を出す（motion-choice-samples.md の R7）', () => {
