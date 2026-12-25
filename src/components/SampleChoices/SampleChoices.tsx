@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { LpSchema } from '../../lib/ar360/config';
 import { type LookSample, SAMPLE_CHOICES_CATALOG_ID } from '../../lib/chat/a2ui';
-import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
+import { playSoundSample, playTapSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
 import { IconButton } from '../IconButton/IconButton';
 import styles from './SampleChoices.module.scss';
 
@@ -22,6 +22,8 @@ type Props = {
     motion?: string;
     /** 環境音の値 */
     sound?: string;
+    /** 押したときの音の値 */
+    tapSound?: string;
   }[];
   multiple: boolean;
   /** A2UI のデータがまだ無い間は undefined */
@@ -79,8 +81,14 @@ function Motion({ motion }: { motion: string }) {
   );
 }
 
-/** 環境音の試し聞き。選ぶボタンの中には置けないので、見本の場所に重ねる */
-function Listen({ sound, name }: { sound: string; name: string }) {
+type ListenProps = {
+  /** 鳴らし始める。止まったら onStop を呼び、鳴らせなければ false を返す */
+  play: (onStop: () => void) => boolean;
+  name: string;
+};
+
+/** 音の試し聞き。選ぶボタンの中には置けないので、見本の場所に重ねる */
+function Listen({ play, name }: ListenProps) {
   const [state, setState] = useState<'idle' | 'playing' | 'failed'>('idle');
   const playing = useRef(false);
   useEffect(
@@ -94,7 +102,7 @@ function Listen({ sound, name }: { sound: string; name: string }) {
     setState(next ? 'playing' : 'idle');
   };
   const listen = () => {
-    if (playSoundSample(sound, () => change(false))) change(true);
+    if (play(() => change(false))) change(true);
     else setState('failed');
   };
   return (
@@ -112,9 +120,19 @@ function Listen({ sound, name }: { sound: string; name: string }) {
   );
 }
 
+function Sound({ option: { sound, tapSound, label } }: { option: Props['options'][number] }) {
+  if (sound !== undefined) {
+    return <Listen play={(onStop) => playSoundSample(sound, onStop)} name={label} />;
+  }
+  if (tapSound !== undefined) {
+    return <Listen play={(onStop) => playTapSoundSample(tapSound, onStop)} name={label} />;
+  }
+  return null;
+}
+
 /**
  * 型・景色・形・周囲の演出の画像（docs/specs/preset-choice-samples.md など）や色の帯（docs/specs/color-choice-samples.md）・LP の見た目（docs/specs/look-choice-samples.md）の見本・物の揺れ方の動く見本（docs/specs/motion-choice-samples.md）を見て、環境音は聞いて（docs/specs/sound-choice-samples.md）選ぶ選択肢。
- * 選び方は A2UI のチップと同じ。編集画面の形・並べ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）でも使う
+ * 選び方は A2UI のチップと同じ。編集画面の形・並べ方の見本（SamplePicker）と環境音（docs/specs/editor-sound-samples.md）・押したときの音（docs/specs/ar360-tap-sound.md）でも使う
  */
 export function SampleChoices({
   options,
@@ -143,10 +161,12 @@ export function SampleChoices({
             {option.look !== undefined && <Look look={option.look} />}
             {option.colors !== undefined && <Colors colors={option.colors} />}
             {option.motion !== undefined && <Motion motion={option.motion} />}
-            {option.sound !== undefined && <span className={styles.sound} aria-hidden="true" />}
+            {(option.sound ?? option.tapSound) !== undefined && (
+              <span className={styles.sound} aria-hidden="true" />
+            )}
             <span>{option.label}</span>
           </button>
-          {option.sound !== undefined && <Listen sound={option.sound} name={option.label} />}
+          <Sound option={option} />
         </li>
       ))}
     </ul>

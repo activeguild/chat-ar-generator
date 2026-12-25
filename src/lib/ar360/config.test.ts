@@ -466,7 +466,9 @@ describe('parseAr360Config', () => {
       });
     expect(check(false, false, 'top')).toEqual({
       ok: false,
-      errors: ['ui.sound: 音のボタンは立体音響・花火・環境音のどれかを ON にしたときだけ出せます'],
+      errors: [
+        'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音のどれかを ON にしたときだけ出せます',
+      ],
     });
     expect(check(false, false, 'bottom').ok).toBe(false);
     expect(check(false, false, 'none').ok).toBe(true);

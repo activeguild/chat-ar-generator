@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { playAmbientSound } from '../../../runtime/ambient-sound.js';
-import { playSoundSample, stopSoundSample } from './soundSample';
+import { createTapSound } from '../../../runtime/tap-sound.js';
+import { playSoundSample, playTapSoundSample, stopSoundSample } from './soundSample';
 
 vi.mock('../../../runtime/ambient-sound.js', () => ({ playAmbientSound: vi.fn() }));
+const tap = vi.hoisted(() => vi.fn(() => 1.4));
+vi.mock('../../../runtime/tap-sound.js', () => ({ createTapSound: vi.fn(() => tap) }));
 
 type Gain = {
   gain: {
@@ -143,5 +146,28 @@ describe('環境音の試し聞き（sound-choice-samples.md の R2・R3）', ()
     stopSoundSample();
     await vi.advanceTimersByTimeAsync(150);
     expect(error).toHaveBeenCalledWith(failure);
+  });
+});
+
+describe('押したときの音の試し聞き（ar360-tap-sound.md の R8）', () => {
+  it('1 回だけ鳴らし、鳴り終わったら止まったと知らせる', () => {
+    const onStop = vi.fn();
+    expect(playTapSoundSample('bell', onStop)).toBe(true);
+    const { gain } = context(0);
+    expect(gain.gain.value).toBe(0.7);
+    expect(createTapSound).toHaveBeenCalledExactlyOnceWith(contexts[0], 'bell');
+    expect(tap).toHaveBeenCalledExactlyOnceWith(gain, 0);
+    expect(playAmbientSound).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1599);
+    expect(onStop).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('環境音を聞いている間に鳴らすと、環境音は止まる', () => {
+    const waves = vi.fn();
+    playSoundSample('waves', waves);
+    playTapSoundSample('drum', vi.fn());
+    expect(waves).toHaveBeenCalledTimes(1);
   });
 });

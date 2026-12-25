@@ -364,6 +364,18 @@ export const AMBIENT_SOUNDS = [
   'windchime',
 ] as const;
 
+/** オブジェクトを押したときに鳴る音（docs/specs/ar360-tap-sound.md） */
+export const TAP_SOUNDS = [
+  'none',
+  'pop',
+  'bell',
+  'sparkle',
+  'water',
+  'drum',
+  'koto',
+  'coin',
+] as const;
+
 export type Completion = z.infer<typeof Completion>;
 
 /** LP の部品の現れ方。none = 動かさない、fade = ふわっと、rise = 下から浮かび上がる */
@@ -520,6 +532,8 @@ export const Ar360ConfigSchema = z
         pickUp: z.boolean().optional(),
         // この項目より前に作った設定には無く、流さないとみなす
         ambientSound: z.enum(AMBIENT_SOUNDS).optional(),
+        // この項目より前に作った設定には無く、鳴らさないとみなす
+        tapSound: z.enum(TAP_SOUNDS).optional(),
       })
       .strict(),
     lp: LpSchema,
@@ -605,13 +619,17 @@ function crossCheck(config: Ar360Config, previous: Ar360Config | null): string[]
   errors.push(...lpErrors(config.lp));
   const { features, ui } = config;
   const ambientSound = features.ambientSound ?? previous?.features.ambientSound ?? 'none';
+  const tapSound = features.tapSound ?? previous?.features.tapSound ?? 'none';
   if (
     ui.sound !== 'none' &&
     !features.spatialAudio &&
     !features.fireworks &&
-    ambientSound === 'none'
+    ambientSound === 'none' &&
+    tapSound === 'none'
   ) {
-    errors.push('ui.sound: 音のボタンは立体音響・花火・環境音のどれかを ON にしたときだけ出せます');
+    errors.push(
+      'ui.sound: 音のボタンは立体音響・花火・環境音・押したときの音のどれかを ON にしたときだけ出せます',
+    );
   }
   if (!features.findGame && (ui.counter !== 'none' || ui.reticle)) {
     errors.push('ui: 見つけた数・照準は見つけるゲームを ON にしたときだけ出せます');
@@ -673,6 +691,11 @@ export function explainsObjects({ features, objects }: Ar360Config): boolean {
 /** 環境音を流すか（設定に無いのは「なし」と同じ） */
 export function playsAmbientSound({ features }: Ar360Config): boolean {
   return features.ambientSound !== undefined && features.ambientSound !== 'none';
+}
+
+/** 物を押すと音が鳴るか（設定に無いのは「なし」と同じ） */
+export function playsTapSound({ features }: Ar360Config): boolean {
+  return features.tapSound !== undefined && features.tapSound !== 'none';
 }
 
 /** 全部見つけたときに替わる景色。変えない・見つけるゲームが OFF なら null */
@@ -822,7 +845,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -856,6 +879,9 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   if (next.features.ambientSound === undefined && previous.features.ambientSound !== undefined) {
     const { ambientSound } = previous.features;
     kept = { ...kept, features: { ...kept.features, ambientSound } };
+  }
+  if (next.features.tapSound === undefined && previous.features.tapSound !== undefined) {
+    kept = { ...kept, features: { ...kept.features, tapSound: previous.features.tapSound } };
   }
   const turn = carriedTurn(previous, next);
   if (turn !== undefined) kept = { ...kept, background: { ...kept.background, turn } };
@@ -948,6 +974,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
     next.features.ambientSound === undefined ? previous.features.ambientSound : undefined;
   const ambientSoundKept = ambientSound !== undefined && ambientSound !== 'none';
   if (ambientSoundKept) kept.push(`features.ambientSound（${ambientSound}）`);
+  const tapSound = next.features.tapSound === undefined ? previous.features.tapSound : undefined;
+  const tapSoundKept = tapSound !== undefined && tapSound !== 'none';
+  if (tapSoundKept) kept.push(`features.tapSound（${tapSound}）`);
   const turn = carriedTurn(previous, next);
   // 前が画像の中央（0）なら、引き継いでも何も変わらないので伝えない
   if (turn) kept.push(`background.turn（${turn}）`);
@@ -996,6 +1025,7 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     pickUpKept ? '手に取って見るのをやめるときは features.pickUp に false を書いてください。' : '',
     ambientSoundKept ? '環境音を消すときは features.ambientSound に "none" を書いてください。' : '',
+    tapSoundKept ? '押したときの音を消すときは features.tapSound に "none" を書いてください。' : '',
     turn ? '画像の中央を正面に戻すときは background.turn に 0 を書いてください。' : '',
   ].join('');
   return `${kept.join('と ')}は書かれていなかったので、前の値を残しました。${howToRemove}${dropped}`;

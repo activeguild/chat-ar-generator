@@ -4,10 +4,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildQuestionMessages, surfaceIdFor } from '../../lib/chat/a2ui';
-import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
+import { playSoundSample, playTapSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
 import { SampleChoices, sampleChoicesCatalog } from './SampleChoices';
 
-vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
+vi.mock('../../lib/ui/soundSample', () => ({
+  playSoundSample: vi.fn(),
+  playTapSoundSample: vi.fn(),
+  stopSoundSample: vi.fn(),
+}));
 
 const options = [
   { label: '昼の海辺', value: 'beach-day', image: '/scenes/beach-day.jpg' },
@@ -285,6 +289,16 @@ describe('SampleChoices', () => {
       expect(button('この端末では「波」を鳴らせません')).toBeDisabled();
       await userEvent.click(button('波'));
       expect(setValue).toHaveBeenCalledWith(['sound-waves']);
+    });
+
+    it('押したときの音は、環境音と違い 1 回だけの音で聞かせる（ar360-tap-sound.md の R8）', async () => {
+      vi.mocked(playTapSoundSample).mockReset().mockReturnValue(true);
+      const taps = [{ label: '太鼓', value: 'drum', tapSound: 'drum' }];
+      render(<SampleChoices options={taps} multiple={false} value={[]} setValue={vi.fn()} />);
+      await userEvent.click(button('「太鼓」を聞く'));
+      expect(playTapSoundSample).toHaveBeenCalledExactlyOnceWith('drum', expect.any(Function));
+      expect(playSoundSample).not.toHaveBeenCalled();
+      expect(button('「太鼓」を止める')).toBeEnabled();
     });
   });
 
