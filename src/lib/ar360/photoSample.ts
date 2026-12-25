@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { drawPhotoPaper } from '../../../runtime/photo-paper.js';
 import { type Ar360Config, showsPhoto } from './config';
+import { frontCuts } from './front';
 
 /** 見本の写真の部分の大きさ（画素）。画面には 3 分の 1 ほどで出す */
 export const SAMPLE_SIZE = { width: 540, height: 720 };
@@ -25,13 +26,11 @@ export function cropFront(image: HTMLImageElement, turn = 0): HTMLCanvasElement 
   canvas.height = height;
   const h = image.naturalHeight * FRONT;
   const w = (h * width) / height;
-  const W = image.naturalWidth;
-  const x = ((0.5 + turn / 360) * W - w / 2 + W) % W;
   const y = (image.naturalHeight - h) / 2;
   const g = canvas.getContext('2d');
-  g?.drawImage(image, x, y, w, h, 0, 0, width, height);
-  // 画像の右の端をまたぐ所は、左の端の続きを描く
-  if (x + w > W) g?.drawImage(image, x - W, y, w, h, 0, 0, width, height);
+  for (const x of frontCuts(image.naturalWidth, w, turn)) {
+    g?.drawImage(image, x, y, w, h, 0, 0, width, height);
+  }
   return canvas;
 }
 

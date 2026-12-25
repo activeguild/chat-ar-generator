@@ -243,6 +243,15 @@ describe('ShareCard', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('背景の正面の向きを、カードの絵の中央にする（background-front.md の R5）', async () => {
+    const { images } = stubCanvas(IMAGE);
+    const { user, input } = await open({ ...style, picture: { ...style.picture, turn: 90 } });
+    await user.type(input, 'https://a.jp/ar/{Enter}');
+    await vi.waitFor(() => expect(sample()).toBeInTheDocument());
+    const [x = 0, , w = 0] = images()[0]?.from ?? [];
+    expect(x + w / 2).toBe(4608);
+  });
+
   it('チェックが付いていれば、AR のフォルダの絵を読んでカードに入れる', async () => {
     const { images } = stubCanvas(IMAGE);
     const { user, input } = await open();

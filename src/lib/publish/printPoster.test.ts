@@ -40,6 +40,11 @@ describe('posterStyle', () => {
     });
   });
 
+  it('選んだ正面の向きも渡す（background-front.md の R5）', () => {
+    const background = { type: 'scene', scene: 'sakura-day', turn: 90 };
+    expect(style({ background }).picture.turn).toBe(90);
+  });
+
   it('画像トラッキングは、かざす画像を使う', () => {
     expect(style({ arType: 'imageTracking', target: { file: 'image-1.jpg' } }).picture).toEqual({
       kind: 'target',
@@ -228,6 +233,13 @@ describe('絵の入ったポスター', () => {
       'スマホのカメラでQRコードを読み取ってください',
     );
     expect(lines.at(-1)).toBe('https://example.com/ar/');
+  });
+
+  it('選んだ正面の向きを中央にし、画像の端をまたぐ所は反対の端の続きも描く（background-front.md の R5）', () => {
+    const { images } = stubCanvas();
+    createPoster(poster, { ...scene, turn: 90 });
+    createPoster(poster, { ...scene, turn: 180 });
+    expect(images().map(({ from: [x = 0, , w = 0] }) => x + w / 2)).toEqual([4608, 6144, 0]);
   });
 
   it('案内の文が空なら、帯のすぐ下から絵を始める', () => {
