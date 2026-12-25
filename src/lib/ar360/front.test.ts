@@ -4,6 +4,7 @@ import { type Ar360Config, keepOmitted, keptNotice, parseAr360Config } from './c
 import { sameConfig } from './editing';
 import { EXAMPLES } from './examples';
 import { frontText, stripShift, withTurn } from './front';
+import { renderAr360Page } from './page';
 import type { Background } from './scenes';
 
 const base = (EXAMPLES[0] as (typeof EXAMPLES)[number]).config as Ar360Config;
@@ -41,6 +42,12 @@ describe('背景の正面の向き（background-front.md）', () => {
     expect(skyAngle(0)).toBeCloseTo(-Math.PI / 2);
     expect(skyAngle(90)).toBeCloseTo(0);
     expect(skyAngle(-90)).toBeCloseTo(-Math.PI);
+  });
+
+  it('R2: 書き出したページに向きを渡す', () => {
+    const page = new DOMParser().parseFromString(renderAr360Page(make(photo(90))), 'text/html');
+    const { background } = JSON.parse(page.getElementById('ar-config')?.textContent ?? '');
+    expect(background).toEqual(photo(90));
   });
 
   it('R3: 向きを言葉にする', () => {

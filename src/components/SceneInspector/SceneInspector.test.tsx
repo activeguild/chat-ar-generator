@@ -871,6 +871,11 @@ describe('SceneInspector', () => {
     await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
     // 粗い画像の無いアップロードは、元の画像で見せる
     expect(strip()).toBe('url("/ar/p1/image-2.png")');
+    fireEvent.input(slider(), { target: { value: '-45' } });
+    fireEvent(slider(), new Event('change', { bubbles: true }));
+    expect(latest.background).toEqual({ type: 'image', file: 'image-2.png', turn: -45 });
+    await userEvent.selectOptions(screen.getByLabelText('360 度画像'), 'image-1.jpg');
+    expect(latest.background).toEqual({ type: 'image', file: 'image-1.jpg' });
   });
 
   it('正面の向き（background-front.md の決定 4）: 始めは閉じている', async () => {

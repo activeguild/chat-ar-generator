@@ -1969,6 +1969,7 @@ describe('prompt の LP と画像', () => {
       '右は 90、左は -90、後ろは 180 を、いまの turn に足す。足して 180 を超えたら 360 を引き、-180 より小さければ 360 を足す',
     );
     expect(SYSTEM_PROMPT).toContain('3D の編集画面の「背景」の「正面の向きを変える」');
+    expect(SYSTEM_PROMPT).toContain('画像の中央に戻すときは 0 を書く');
     // 「向きは変えられない」が残ると、頼まれても断る
     expect(SYSTEM_PROMPT).toContain(
       '景色の画像そのもの（色・明るさ・写っている物）は変えられず（正面にする向きだけは background.turn で変えられる）',
