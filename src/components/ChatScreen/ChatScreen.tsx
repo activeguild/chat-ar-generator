@@ -433,9 +433,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     event.preventDefault();
     const text = draft.trim();
     if (text.length === 0) return;
+    const pointed = pickedAt !== null && draft.includes(picked);
     void (async () => {
       // 受け付けられていたら欄を空にする（残すと同じ文を二重に送りやすい）
-      if (await send({ kind: 'text', text })) setDraft('');
+      if (await send({ kind: 'text', text, ...(pointed && { baseVersion: pickedAt }) }))
+        setDraft('');
     })();
   };
 

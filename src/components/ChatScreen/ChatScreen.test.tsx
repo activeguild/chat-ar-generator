@@ -2792,6 +2792,37 @@ describe('ChatScreen', () => {
         );
       });
 
+      it('別のタブで書き出し直した後に送ると、サーバーが断り、文を消して理由を出す（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        const reason = '送る前に AR が変わりました';
+        vi.mocked(sendMessage).mockRejectedValue(new ApiError(reason, 409));
+        vi.mocked(fetchProject).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByText(reason)).toBeInTheDocument();
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '「りんご」（2 番目の物）を、いまより大きくしてください。',
+          baseVersion: 1,
+        });
+        expect(composer()).toHaveValue('');
+      });
+
+      it('入れた文を消して書き直したら、版を付けずに送る（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.clear(composer());
+        await userEvent.type(composer(), '背景を海に');
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '背景を海に',
+        });
+      });
+
       it('自分で書いた文がある間に押しても替わらず、文を消した後も出ない（R6）', async () => {
         await open(done({ config }));
         await userEvent.type(composer(), '背景を');

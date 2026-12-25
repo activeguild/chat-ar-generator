@@ -56,6 +56,7 @@ export const SERVICE_MESSAGES = {
   unreadable: 'このプロジェクトは読み込めません',
   notPublished: 'まだ設定を書き出していません',
   staleEdit: '編集中に設定が変わりました。開き直してください',
+  staleObject: '送る前に AR が変わりました。直したい物をもう一度押して、選び直してください',
   missingVersion: 'このバージョンはもう残っていません',
   currentVersion: 'このバージョンは、いまの内容です',
   invalidVersion: 'この内容は、いまの決まりに合わないため戻せません',
@@ -67,6 +68,9 @@ export const SERVICE_MESSAGES = {
 
 // H.264 の映像の印（avc3 はパラメータを映像の中に持つ H.264）
 const H264 = new Set(['avc1', 'avc3']);
+
+/** 会話の 1 回の送信。baseVersion は、物を順番で指す文を作ったときの書き出しの版（ほかの送信には無い） */
+export type SendRequest = TurnInput & { baseVersion?: number };
 
 /** 編集画面の「確定」。baseVersion は編集を始めたときの書き出しの版、config は未検証の設定 */
 export type EditRequest = { target: EditTarget; baseVersion: number; config: unknown };
@@ -403,10 +407,17 @@ export function createProjectService(options: ServiceOptions) {
       return loaded.ok ? { ok: true, value: toView(loaded.value) } : loaded;
     },
 
-    send(id: string, input: TurnInput): Promise<ServiceResult<ProjectView>> {
+    send(id: string, input: SendRequest): Promise<ServiceResult<ProjectView>> {
       return locked(id, async () => {
         const loaded = await loadForTurn(id);
         if (!loaded.ok) return loaded;
+        // 別のタブで物の順番が変わっていたら、文の「3 番目の物」が別の物を指す
+        if (
+          input.baseVersion !== undefined &&
+          input.baseVersion !== loaded.value.publishedVersion
+        ) {
+          return { ok: false, status: 409, error: SERVICE_MESSAGES.staleObject };
+        }
         try {
           return { ok: true, value: await advance(loaded.value, input) };
         } catch (error) {
