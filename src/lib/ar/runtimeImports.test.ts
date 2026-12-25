@@ -19,6 +19,19 @@ const importsOf = async (file: string, pattern: RegExp) =>
 const STATIC = /from '\.\/([\w-]+\.js)'/g;
 const ANY = /(?:from |import\()'\.\/([\w-]+\.js)'/g;
 
+/** 書き出したフォルダの JavaScript が import するのに、フォルダに無いもの（three.js は縮小で from と名前の間が詰まる） */
+const missingImports = async () => {
+  const files = await readdir(outputDir);
+  const missing: string[] = [];
+  for (const file of files.filter((f) => f.endsWith('.js') && !f.startsWith('xr'))) {
+    const code = await readFile(join(outputDir, file), 'utf8');
+    for (const [, name] of code.matchAll(/from\s*['"]\.\/([\w-]+\.js)['"]/g)) {
+      if (!files.includes(name as string)) missing.push(`${file} -> ${name}`);
+    }
+  }
+  return missing;
+};
+
 let outputDir: string;
 let asset: string;
 beforeEach(async () => {
@@ -59,6 +72,7 @@ describe('ランタイムが読むファイル', () => {
     const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
     expect(lazy).toEqual(['qrcode.js']);
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
+    expect(await missingImports()).toEqual([]);
   });
 
   it('画像トラッキングの生成ページのフォルダに、image-tracking.js が読むファイルがすべて入る', async () => {
@@ -91,6 +105,7 @@ describe('ランタイムが読むファイル', () => {
     const lazy = await importsOf('open-on-phone.js', /QR_SCRIPT = '\.\/([\w-]+\.js)'/g);
     expect(lazy).toEqual(['qrcode.js']);
     expect(await readdir(outputDir)).toEqual(expect.arrayContaining([...imports, ...lazy]));
+    expect(await missingImports()).toEqual([]);
   });
 
   it('編集画面（/editor/）は、どのランタイムが読むファイルも返す', async () => {

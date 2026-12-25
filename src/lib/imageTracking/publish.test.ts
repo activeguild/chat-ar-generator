@@ -182,6 +182,37 @@ describe('publishImageTracking', () => {
     );
   });
 
+  it('ランタイムが読まなくなったファイルを、このコードがまだ先読みに並べていても書き出せる', async () => {
+    const entry = join(dirs.runtimeDir, 'image-tracking.js');
+    const code = await readFile(entry, 'utf8');
+    await writeFile(entry, code.replace("import './wake-lock.js';", ''));
+    await rm(join(dirs.runtimeDir, 'wake-lock.js'));
+    const outputDir = join(root, 'output', 'p1');
+    await publishImageTracking({
+      config: itConfig,
+      target,
+      outputDir,
+      ...dirs,
+      assetPath: (f) => join(assets, f),
+    });
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    expect(html).not.toMatch(/href="\.\/wake-lock\.js/);
+    expect(html).not.toContain('"./wake-lock.js"');
+    expect(html).toMatch(/href="\.\/pick-up\.js\?v=/);
+  });
+
+  it('ランタイムが読むファイルが無ければ（取り込みの途中など）例外にし、前のページを残す', async () => {
+    const outputDir = join(root, 'output', 'p1');
+    const input = { target, outputDir, ...dirs, assetPath: (f: string) => join(assets, f) };
+    await publishImageTracking({ ...input, config: itConfig });
+    await rm(join(dirs.runtimeDir, 'wake-lock.js'));
+    await expect(
+      publishImageTracking({ ...input, config: { ...itConfig, title: 'new' } }),
+    ).rejects.toMatchObject({ code: 'ENOENT', path: join(dirs.runtimeDir, 'wake-lock.js') });
+    expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('新商品のポスター');
+    expect(await readdir(join(root, 'output'))).toEqual(['p1']);
+  });
+
   it('素材が無ければ例外にし、前のページを残す', async () => {
     const outputDir = join(root, 'output', 'p1');
     const input = { config: itConfig, target, outputDir, ...dirs };

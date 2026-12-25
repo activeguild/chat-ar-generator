@@ -205,6 +205,20 @@ describe('publishAr360', () => {
     expect(await readFile(join(outputDir, 'index.html'), 'utf8')).toContain('<title>t</title>');
   });
 
+  // 開発サーバーを動かしたまま新しいコードを取り込むと、サーバーのコードは前のまま、ランタイムだけが新しくなる
+  it('このコードが知らないファイルを読み、知っているファイルを読まなくなったランタイムでも書き出せる', async () => {
+    const entry = join(sources.runtimeDir, 'ar360.js');
+    await writeFile(entry, RUNTIME.replace('wake-lock.js', 'brand-new.js'));
+    await writeFile(join(sources.runtimeDir, 'brand-new.js'), 'brand-new');
+    const outputDir = join(root, 'out');
+    await publishAr360({ config: scenery, outputDir, ...sources, assetPath: () => '' });
+    expect(await readFile(join(outputDir, 'brand-new.js'), 'utf8')).toBe('brand-new');
+    expect(await readdir(outputDir)).not.toContain('wake-lock.js');
+    const html = await readFile(join(outputDir, 'index.html'), 'utf8');
+    expect(html).toMatch(/"\.\/brand-new\.js":"\.\/brand-new\.js\?v=\w{10}"/);
+    expect(html).not.toMatch(/href="\.\/wake-lock\.js/);
+  });
+
   it('設定が指す画像（背景・LP）を、アップロードした場所から設定のファイル名で置く', async () => {
     const outputDir = join(root, 'output', 'p1');
     const assets = join(root, 'assets');
