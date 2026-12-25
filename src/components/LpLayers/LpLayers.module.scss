@@ -27,6 +27,27 @@
   flex-direction: column;
   gap: rem($spacing-sm);
   margin-top: rem($spacing-sm);
+
+  // キーで移ったときに、下に残る欄（.floating）の後ろへ隠れさせない
+  button {
+    scroll-margin-block: rem($size-row-action + $spacing-lg);
+  }
+}
+
+// 足すボタンを列の幅いっぱいにする
+.action {
+  display: flex;
+  flex-direction: column;
+}
+
+// 見本を開いている間は縦に長くなるので、選んだ部品をすぐ足せるように、列の下の端に残す。
+// 出入りするアップロードの欄も、ここなら見本の位置を動かさない
+.floating {
+  position: sticky;
+  bottom: rem(-$spacing-md);
+  margin-bottom: rem(-$spacing-md);
+  padding-block: rem($spacing-sm) rem($spacing-md);
+  background: $color-white;
 }
 
 .error {

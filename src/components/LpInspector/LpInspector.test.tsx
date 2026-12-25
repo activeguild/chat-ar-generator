@@ -9,6 +9,7 @@ import type { ArConfig } from '../../lib/ar/config';
 import { type Ar360Config, type LpBlock, STEP_ICONS } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import type { UploadedImage } from '../../lib/projects/types';
+import { FoldProvider } from '../FoldGroup/FoldGroup';
 import { LpLayers } from '../LpLayers/LpLayers';
 import { LpInspector } from './LpInspector';
 
@@ -32,7 +33,7 @@ function Harness({
   latest = config;
   const errors = draftErrors(config, uploads, []);
   return (
-    <>
+    <FoldProvider>
       <LpLayers
         config={config}
         uploads={uploads}
@@ -52,7 +53,7 @@ function Harness({
         onUpload={onUpload}
         onCutOut={onCutOut}
       />
-    </>
+    </FoldProvider>
   );
 }
 

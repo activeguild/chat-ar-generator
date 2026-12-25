@@ -25,6 +25,9 @@ type Props<T extends string> = {
   onChange: (value: T, separate?: boolean) => void;
 };
 
+/** 見本の開閉を useFold で読むときの名前 */
+export const samplesName = (label: string) => `${label}の見本`;
+
 /** 名前の選択欄と、その下で開く見本の絵の格子の、どちらからでも選べる欄（docs/specs/editor-shape-picker.md） */
 export function SamplePicker<T extends string>({
   label,
@@ -33,7 +36,7 @@ export function SamplePicker<T extends string>({
   note,
   onChange,
 }: Props<T>) {
-  const samples = `${label}の見本`;
+  const samples = samplesName(label);
   const [open, setOpen] = useFold(samples);
   const current = options.find((option) => option.value === value) as Option<T>;
   return (
