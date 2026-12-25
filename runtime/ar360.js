@@ -2360,15 +2360,24 @@ export function startAr360(THREE, config) {
       -Math.cos(az) * Math.cos(el),
     );
   }
-  let finaleTimers = [];
+  // 締めの連発。タイマーで上げると、ページが隠れて描画が止まっている間もたまり、戻ったときに全部が一度に開く
+  let finaleLeft = 0;
+  let finaleWait = 0;
   function finale() {
-    finaleTimers = Array.from({ length: 16 }, (_, k) =>
-      setTimeout(() => launchFirework(randomSkyDir()), 600 + k * 420),
-    );
+    finaleLeft = 16;
+    finaleWait = 0.6;
+  }
+  function updateFinale(dt) {
+    if (finaleLeft === 0) return;
+    finaleWait -= dt;
+    if (finaleWait > 0) return;
+    finaleLeft--;
+    finaleWait += 0.42;
+    launchFirework(randomSkyDir());
   }
   function stopFinale() {
-    for (const timer of finaleTimers) clearTimeout(timer);
-    finaleTimers = [];
+    finaleLeft = 0;
+    rising.length = 0;
   }
 
   // ---------- 注視（見つめ続けると反応） ----------
@@ -2625,6 +2634,7 @@ export function startAr360(THREE, config) {
     }
     sceneChange.update(dt);
     ambient?.update(dt, camera.position);
+    updateFinale(dt);
     updateRising(dt);
     trail.update(dt);
     fireworks.update(dt);
