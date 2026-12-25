@@ -26,7 +26,8 @@ const theme = (
   look: { background, textColor, buttonColor, buttonTextColor, font, buttonRadius },
 });
 
-export const LP_THEMES: readonly LpTheme[] = [
+/** いつでも使えるセット */
+export const LP_BASIC_THEMES: readonly LpTheme[] = [
   theme(
     'simple',
     'シンプル',
@@ -40,14 +41,6 @@ export const LP_THEMES: readonly LpTheme[] = [
     'ポップ',
     gradient('#FFE45C', '#FFB3C7'),
     ['#2A123D', '#C2185B', '#FFFFFF'],
-    'rounded',
-    'pill',
-  ),
-  theme(
-    'sakura',
-    'さくら',
-    gradient('#FFF5F8', '#FFD6E3'),
-    ['#431A2A', '#C2386B', '#FFFFFF'],
     'rounded',
     'pill',
   ),
@@ -78,14 +71,6 @@ export const LP_THEMES: readonly LpTheme[] = [
     'pill',
   ),
   theme(
-    'christmas',
-    'クリスマス',
-    gradient('#0F4D2A', '#083018'),
-    ['#FFFFFF', '#F4C542', '#1F1F1F'],
-    'gothic',
-    'rounded',
-  ),
-  theme(
     'future',
     '近未来',
     gradient('#05060F', '#1B1038'),
@@ -94,6 +79,92 @@ export const LP_THEMES: readonly LpTheme[] = [
     'square',
   ),
 ];
+
+/** 季節・行事のセット。1 年の順（docs/specs/lp-season-themes.md） */
+export const LP_SEASON_THEMES: readonly LpTheme[] = [
+  theme(
+    'newYear',
+    'お正月',
+    gradient('#8E0F19', '#660A12'),
+    ['#FFFAEE', '#F2C14E', '#3A0A0A'],
+    'mincho',
+    'rounded',
+  ),
+  theme(
+    'valentine',
+    'バレンタイン',
+    gradient('#3B1A14', '#5A2A1E'),
+    ['#FFEFE6', '#FF8FA8', '#3B1A14'],
+    'rounded',
+    'pill',
+  ),
+  theme(
+    'sakura',
+    'さくら',
+    gradient('#FFF5F8', '#FFD6E3'),
+    ['#431A2A', '#C2386B', '#FFFFFF'],
+    'rounded',
+    'pill',
+  ),
+  theme(
+    'hydrangea',
+    'あじさい',
+    gradient('#EEF0FF', '#CFD3F7'),
+    ['#181C3E', '#5B4BB5', '#FFFFFF'],
+    'rounded',
+    'rounded',
+  ),
+  theme(
+    'summerFestival',
+    '夏祭り',
+    gradient('#12305E', '#0B1E40'),
+    ['#FFFFFF', '#FF7A4D', '#2A0E05'],
+    'mincho',
+    'rounded',
+  ),
+  theme(
+    'sunflower',
+    'ひまわり',
+    gradient('#FFF7D1', '#FFD84A'),
+    ['#2B1D02', '#1F6B3A', '#FFFFFF'],
+    'gothic',
+    'pill',
+  ),
+  theme(
+    'autumn',
+    '紅葉',
+    gradient('#FFF3E0', '#F7C98B'),
+    ['#331507', '#B23A12', '#FFFFFF'],
+    'mincho',
+    'rounded',
+  ),
+  theme(
+    'halloween',
+    'ハロウィン',
+    gradient('#2B1240', '#160A24'),
+    ['#FFF1E0', '#FF8A1F', '#1E0D2C'],
+    'rounded',
+    'pill',
+  ),
+  theme(
+    'christmas',
+    'クリスマス',
+    gradient('#0F4D2A', '#083018'),
+    ['#FFFFFF', '#F4C542', '#1F1F1F'],
+    'gothic',
+    'rounded',
+  ),
+  theme(
+    'snow',
+    '雪',
+    gradient('#F4FAFF', '#CFE3F5'),
+    ['#0C2236', '#2A5FA8', '#FFFFFF'],
+    'gothic',
+    'pill',
+  ),
+];
+
+export const LP_THEMES: readonly LpTheme[] = [...LP_BASIC_THEMES, ...LP_SEASON_THEMES];
 
 /** 背景の色。1 色か、上と下の 2 色 */
 export function themeColors({ look: { background } }: LpTheme): string[] {

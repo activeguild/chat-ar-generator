@@ -135,6 +135,7 @@
 | [color-choice-samples.md](./color-choice-samples.md) | チャットで配色を選ぶとき、色の見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [shape-choice-samples.md](./shape-choice-samples.md) | チャットで置く物の形を選ぶとき、形の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-start-trouble.md](./image-tracking-start-trouble.md) | 画像トラッキングを始められないとき、理由に合う案内と次に押せるボタンを出す | 確定 |
+| [lp-season-themes.md](./lp-season-themes.md) | LP の見た目のセットに、お正月・夏祭り・紅葉など季節・行事のものを足す（360 度・画像トラッキング） | 確定 |
 | [look-choice-samples.md](./look-choice-samples.md) | チャットで LP の雰囲気を選ぶとき、見た目のセットの見本を見て選ぶ（360 度・画像トラッキング） | 確定 |
 | [duplicate-project.md](./duplicate-project.md) | 書き出した AR を元に、新しい AR を作る | 確定 |
 | [ambient-choice-samples.md](./ambient-choice-samples.md) | チャットで周囲の演出を選ぶとき、演出の見本の画像を見て選ぶ（360 度・画像トラッキング） | 確定 |
