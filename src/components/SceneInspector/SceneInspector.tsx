@@ -151,6 +151,10 @@ const AMBIENT_SOUND_NAMES: Record<(typeof AMBIENT_SOUNDS)[number], string> = {
   birds: '小鳥',
   insects: '虫の声',
   underwater: '水の中',
+  stream: '川のせせらぎ',
+  fire: 'たき火',
+  cicadas: 'セミの声',
+  windchime: '風鈴',
 };
 
 const ENTRANCE_NAMES: Record<(typeof ENTRANCES)[number], string> = {

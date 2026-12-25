@@ -475,6 +475,10 @@ describe('SceneInspector', () => {
       '小鳥',
       '虫の声',
       '水の中',
+      '川のせせらぎ',
+      'たき火',
+      'セミの声',
+      '風鈴',
     ]);
     expect(screen.queryByText(silent)).toBeNull();
     expect(screen.queryByText(advice)).toBeNull();

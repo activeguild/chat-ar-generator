@@ -33,6 +33,10 @@ describe('環境音の設定（ar360-ambient-sound.md の R1・R4・R9）', () =
       'birds',
       'insects',
       'underwater',
+      'stream',
+      'fire',
+      'cicadas',
+      'windchime',
     ]);
     for (const ambientSound of AMBIENT_SOUNDS) {
       const config = make({ ambientSound });

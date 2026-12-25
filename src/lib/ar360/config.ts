@@ -306,6 +306,10 @@ export const AMBIENT_SOUNDS = [
   'birds',
   'insects',
   'underwater',
+  'stream',
+  'fire',
+  'cicadas',
+  'windchime',
 ] as const;
 
 export type Completion = z.infer<typeof Completion>;
