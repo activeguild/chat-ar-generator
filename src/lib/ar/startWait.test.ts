@@ -14,6 +14,7 @@ const CAMERA = ['カメラを準備しています'];
 
 afterEach(() => {
   document.body.innerHTML = '';
+  document.body.className = '';
 });
 
 describe('createStartWait（準備中の案内）', () => {
@@ -41,6 +42,75 @@ describe('createStartWait（準備中の案内）', () => {
     wait.show('allow');
     expect(ring).not.toBeNull();
     expect(slot().querySelector('i')).toBe(ring);
+  });
+
+  describe('待っても進まないとき（R8）', () => {
+    const LATE_ALLOW = [
+      'カメラを準備しています',
+      '確認が出ないときは、開き直すか、Safari や Chrome で開いてください',
+    ];
+    const LATE_CAMERA = [
+      'カメラの映像が届いていません',
+      'ほかのアプリがカメラを使っていたら、閉じてから開き直してください',
+    ];
+    const again = () => slot().querySelector('button');
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['allow', 15_000, ALLOW, LATE_ALLOW],
+      ['camera', 8000, CAMERA, LATE_CAMERA],
+    ] as const)('%s は %i ミリ秒で、理由と「開き直す」に替わる', (step, ms, before, after) => {
+      const reload = vi.fn();
+      const wait = createStartWait(slot(), { reload });
+      wait.show(step);
+      const ring = slot().querySelector('i');
+      vi.advanceTimersByTime(ms - 1);
+      expect(lines()).toEqual(before);
+      expect(again()?.hidden).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(lines()).toEqual(after);
+      // 狭い画面で、語の途中で折り返さない
+      expect([...slot().querySelectorAll('p > span')].length).toBeGreaterThan(1);
+      expect(slot().querySelector('i')).toBe(ring);
+      expect(again()?.hidden).toBe(false);
+      expect(again()?.textContent).toBe('開き直す');
+      again()?.click();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('次へ進んだら元の文に戻し、待つ長さを数え直す', () => {
+      const wait = createStartWait(slot());
+      wait.show('allow');
+      vi.advanceTimersByTime(15_000);
+      wait.show('camera');
+      expect(lines()).toEqual(CAMERA);
+      expect(again()?.hidden).toBe(true);
+      vi.advanceTimersByTime(7999);
+      expect(lines()).toEqual(CAMERA);
+      vi.advanceTimersByTime(1);
+      expect(lines()).toEqual(LATE_CAMERA);
+    });
+
+    it('エンジンを読んでいる間は替えない（時間切れは理由のカードが出る）', () => {
+      const wait = createStartWait(slot());
+      wait.show('engine');
+      vi.advanceTimersByTime(60_000);
+      expect(lines()).toEqual(ENGINE);
+    });
+
+    it('終わったら、後から何も出さない', () => {
+      const wait = createStartWait(slot());
+      wait.show('camera');
+      wait.end();
+      vi.advanceTimersByTime(60_000);
+      expect(slot().childElementCount).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
   it('終わった後は、もう出さない', () => {
@@ -175,6 +245,29 @@ describe('画像トラッキングのページ', () => {
     tell(status, reason);
     expect(lines()).toEqual([]);
     expect(trouble()).toBe(heading);
+  });
+
+  it.each([
+    ['映像が届くと、かざす案内に替わる', 'hasVideo', undefined, undefined, false],
+    ['断られると、理由だけを残す', 'failed', 'DENY_CAMERA', 'カメラを使えません', true],
+  ])('「開き直す」を出した後に%s（R8）', async (_, status, reason, heading, guideHidden) => {
+    await open();
+    await press();
+    await arrive();
+    vi.useFakeTimers();
+    try {
+      tell('requesting');
+      tell('hasStream');
+      vi.advanceTimersByTime(8000);
+      expect(lines()[0]).toBe('カメラの映像が届いていません');
+      tell(status, reason);
+      vi.advanceTimersByTime(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(slot().childElementCount).toBe(0);
+    expect(trouble()).toBe(heading);
+    expect(guide().hidden).toBe(guideHidden);
   });
 
   it('エンジンを読めないと、理由だけを残す', async () => {
