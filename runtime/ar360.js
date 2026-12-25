@@ -2984,6 +2984,8 @@ export function startAr360(THREE, config) {
     void offerCamera();
     leaveLp(hadFocus);
     startedAt = performance.now();
+    // センサーの値が届くのを待つ間も、なぞって見回せるようにする。届けば onOrientation がセンサーに切り替える
+    mode = 'drag';
     resize();
     loop();
     loadClearScene('start');
@@ -2991,7 +2993,6 @@ export function startAr360(THREE, config) {
     showGuide();
     setTimeout(() => {
       if (sensorLive) return;
-      mode = 'drag';
       sensorGuide = '傾きセンサーを使えないため、ドラッグで見回せます。';
       showGuide();
     }, 1500);
