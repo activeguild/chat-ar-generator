@@ -213,6 +213,14 @@ body.desk canvas#xr {
   .aim-what img {
     max-width: 56px;
   }
+  .start-wait {
+    gap: 12px;
+    font-size: var(--text-sm);
+  }
+  .start-wait i {
+    width: 24px;
+    height: 24px;
+  }
   #aimTips {
     margin-top: 8px;
     padding-top: 8px;
