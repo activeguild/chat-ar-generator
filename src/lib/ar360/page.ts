@@ -446,6 +446,7 @@ const NESTED_SCRIPTS = [
   'photo-timer.js',
   'pick-up.js',
   'shapes.js',
+  'share-url.js',
   'spark-points.js',
   'tap-burst.js',
   'wake-lock.js',

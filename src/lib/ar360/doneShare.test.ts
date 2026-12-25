@@ -79,7 +79,7 @@ describe('startDoneShare（クリアのカードから送る。docs/specs/find-g
     expect(note().textContent).toBe(`このURLを送ってください: ${url()}`);
   });
 
-  it('返した関数で、前の案内を消せる（R4）', async () => {
+  it('返した関数で、前の案内を消せる（R5）', async () => {
     setNavigator('share', undefined);
     const clearNote = startDoneShare(resized);
     await press();
@@ -87,7 +87,7 @@ describe('startDoneShare（クリアのカードから送る。docs/specs/find-g
     expect(note().textContent).toBe('');
   });
 
-  it('共有ボタンの無いカードでは何もしない（R5）', () => {
+  it('共有ボタンの無いカードでは何もしない（R6）', () => {
     document.body.innerHTML = '';
     expect(startDoneShare(resized)).not.toThrow();
   });

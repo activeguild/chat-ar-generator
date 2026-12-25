@@ -105,6 +105,9 @@ export function LpInspector({
   const current = selected === null ? undefined : lp.blocks[selected];
 
   if (current !== undefined && selected !== null) {
+    // 複製した部品は元と同じ物なので、中身ではなく位置で比べる
+    const shared = isImageTracking(config) ? undefined : clearShare(config);
+    const clearShareAt = lp.blocks.findIndex((block) => block === shared);
     return (
       <FieldGroup title={`${selected + 1} 番目: ${BLOCK_NAMES[current.type]}`}>
         <BlockFields
@@ -117,7 +120,7 @@ export function LpInspector({
           onUpload={onUpload}
           onCutOut={onCutOut}
         />
-        {!isImageTracking(config) && current === clearShare(config) && (
+        {selected === clearShareAt && (
           <p className={styles.note}>
             見つけるゲームのクリアのカードにも、同じ文言のボタンが出ます
           </p>

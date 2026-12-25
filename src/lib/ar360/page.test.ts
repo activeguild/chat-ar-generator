@@ -766,14 +766,14 @@ describe('renderAr360Page のクリアのメッセージ（R27）', () => {
       ]);
     });
 
-    it('LP に共有ボタンが無ければ、ボタンも案内も置かない（R5）', () => {
+    it('LP に共有ボタンが無ければ、ボタンも案内も置かない（R6）', () => {
       const doc = withShares([]);
       expect(doc.getElementById('doneReplay')).not.toBeNull();
       expect(doc.getElementById('doneShare')).toBeNull();
       expect(doc.getElementById('doneShared')).toBeNull();
     });
 
-    it('クリアのメッセージが無ければ、共有ボタンは LP だけに置く（R5）', () => {
+    it('クリアのメッセージが無ければ、共有ボタンは LP だけに置く（R6）', () => {
       const doc = withShares(['友だちに教える'], { features: config.features });
       expect(doc.querySelector('.lp-share')).not.toBeNull();
       expect(doc.getElementById('doneShare')).toBeNull();

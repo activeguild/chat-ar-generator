@@ -33,6 +33,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
   await writeFile(join(root, 'runtime', 'lp-countdown.js'), '// lp countdown');
   await writeFile(join(root, 'runtime', 'lp-share.js'), '// lp share');
+  await writeFile(join(root, 'runtime', 'share-url.js'), '// share url');
   await writeFile(join(root, 'runtime', 'lp-start-button.js'), '// lp start button');
   await writeFile(join(root, 'runtime', 'spark-points.js'), '// spark points');
   await writeFile(join(root, 'runtime', 'tap-burst.js'), '// tap burst');
@@ -77,6 +78,7 @@ describe('GET /editor/<ファイル>', () => {
       ['lp-editor.js', '// lp editor'],
       ['lp-countdown.js', '// lp countdown'],
       ['lp-share.js', '// lp share'],
+      ['share-url.js', '// share url'],
       ['lp-start-button.js', '// lp start button'],
       ['spark-points.js', '// spark points'],
       ['tap-burst.js', '// tap burst'],

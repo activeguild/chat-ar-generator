@@ -451,7 +451,7 @@ describe('LpInspector', () => {
     expect(field).toHaveAccessibleDescription('20 文字以下にしてください');
   });
 
-  describe('クリアのカードにも出る共有ボタンの説明（find-game-clear-share.md の R6）', () => {
+  describe('クリアのカードにも出る共有ボタンの説明（find-game-clear-share.md の R7）', () => {
     const NOTE = '見つけるゲームのクリアのカードにも、同じ文言のボタンが出ます';
     const shares = withBlocks([
       { type: 'button', text: '始める' },
@@ -474,6 +474,26 @@ describe('LpInspector', () => {
       render(<Harness initial={cleared} startSelected={2} />);
       expect(screen.getByRole('group', { name: '3 番目: 共有ボタン' })).toBeInTheDocument();
       expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it('複製して同じ文言になった 2 つ目には添えない', () => {
+      const blocks = cleared.lp.blocks;
+      const twice = [blocks[0], blocks[1], blocks[1]] as LpBlock[];
+      const { unmount } = render(
+        <Harness
+          initial={{ ...cleared, lp: { ...cleared.lp, blocks: twice } }}
+          startSelected={2}
+        />,
+      );
+      expect(screen.queryByText(NOTE)).toBeNull();
+      unmount();
+      render(
+        <Harness
+          initial={{ ...cleared, lp: { ...cleared.lp, blocks: twice } }}
+          startSelected={1}
+        />,
+      );
+      expect(screen.getByText(NOTE)).toBeInTheDocument();
     });
 
     it('クリアのメッセージが無い作品・共有ボタンでない部品には添えない', () => {
