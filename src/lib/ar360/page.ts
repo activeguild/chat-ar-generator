@@ -248,15 +248,42 @@ function lpBackground(background: Lp['background']): string {
 // 画像の背景の下地。ファイル名は検証で image-<番号>.jpg / .png に限っているので、url() にそのまま入れてよい。
 // blurFile があれば、ぼかす背景にその画像を敷く（無ければランタイムが 360 度の背景を描き込む）
 function lpBackdrop(background: Lp['background'], blurFile?: string): string {
-  if (background.type === 'blurredPanorama') {
+  if (background.type === 'blurredPanorama' || background.type === 'turningPanorama') {
     const style =
       blurFile === undefined ? '' : ` style="background-image: url(&quot;./${blurFile}&quot;)"`;
-    return `  <div id="lpPano" aria-hidden="true"${style}></div>\n`;
+    if (background.type === 'blurredPanorama') {
+      return `  <div id="lpPano" aria-hidden="true"${style}></div>\n`;
+    }
+    // 回る景色はランタイムが 3D で描く。描けるまでと、描けない端末では、ぼかした景色を見せておく
+    return `  <div id="lpPano" class="lp-pano-turning" aria-hidden="true"${style}></div>
+  <div id="lpShade" aria-hidden="true" style="--lp-dim: ${background.dim}"></div>\n`;
   }
   if (background.type === 'image') {
     return `  <div id="lpImage" aria-hidden="true" style="background-image: url(&quot;./${background.file}&quot;); --lp-dim: ${background.dim}"></div>\n`;
   }
   return '';
+}
+
+/**
+ * LP の編集画面で直すたびにページを組み直すので、前に描いた景色の絵（runtime/lp-scenery.js の keepStill）があれば、
+ * 描けるまでそれを見せる。無いと、直すたびにぼかした景色へ戻ってちらつく。ランタイムを読む前に差し替える
+ */
+function lpStill(config: Ar360Config, editor: PageEditor | undefined): string {
+  if (editor?.mode !== 'lp' || config.lp.background.type !== 'turningPanorama') return '';
+  const key = editor.base + JSON.stringify(config.background);
+  return `
+<script id="lp-still">(function () {
+  var pano = document.getElementById('lpPano');
+  pano.dataset.still = ${embedJson(key)};
+  try {
+    var still = JSON.parse(sessionStorage.getItem('ar360-lp-still'));
+    if (still === null || still.key !== pano.dataset.still) return;
+    pano.style.backgroundImage = 'url("' + still.image + '")';
+    pano.classList.add('lp-pano-still');
+  } catch (err) {
+    console.warn(err);
+  }
+})();</script>`;
 }
 
 function blockHtml(
@@ -467,6 +494,7 @@ const NESTED_SCRIPTS = [
   'frame-pace.js',
   'look-hint.js',
   'lp-countdown.js',
+  'lp-scenery.js',
   'lp-scroll-in.js',
   'lp-share.js',
   'lp-start-button.js',
@@ -538,7 +566,7 @@ ${indent([LOOK_HINT, GUIDE, ...uiParts(config, 'bottom')])}</div>
   <circle class="edge" cx="24" cy="24" r="16"/><circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
 ${features.findGame ? doneView(config) : ''}${foundListView(config)}${photoView(config.ui)}
-${renderLp(pageLp(config.lp, editor), howTo(config), panoramaPreview)}
+${renderLp(pageLp(config.lp, editor), howTo(config), panoramaPreview)}${lpStill(config, editor)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module" id="ar-program">
 import * as THREE from '${code}three.module.js';

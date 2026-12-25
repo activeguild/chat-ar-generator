@@ -11,6 +11,7 @@ const labels = (config: Ar360Config | ImageTrackingConfig) =>
 
 const logo: LpBlock = { type: 'logo', file: 'image-2.png', alt: '' };
 const share: LpBlock = { type: 'share', text: '友だちに教える' };
+const callout: LpBlock = { type: 'callout', title: '100 円引き', text: '', look: 'coupon' };
 const text: LpBlock = { type: 'text', text: '本文' };
 const button: LpBlock = { type: 'button', text: '始める' };
 
@@ -29,7 +30,7 @@ const full: Ar360Config = {
   })),
   lp: {
     ...editConfig.lp,
-    blocks: [logo, button, share],
+    blocks: [logo, button, callout, share],
     entrance: 'fade',
     pattern: 'dots',
     buttonMotion: 'ripple',
@@ -90,6 +91,14 @@ describe('nextRequests（360 度）', () => {
       [
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
+      ],
+      [
+        '開始画面に載せるものを足す',
+        '開始画面に、流れやお知らせなどの部品を足したいです。合う部品の候補を見せてください。',
+      ],
+      [
+        '開始画面で景色を見せる',
+        '開始画面の後ろで、体験の景色をゆっくり回して見せてください。文字は読みやすくしてください。',
       ],
       ['物を光らせる', '置いた物を光らせてください。'],
       [
@@ -379,11 +388,39 @@ describe('nextRequests（360 度）', () => {
     expect(make({ blocks: [share, button, ...rest] })).not.toContain(MARK);
   });
 
+  it('流れ・お知らせの枠などの部品が 1 つも無ければ、足す案を返す（lp-part-choice-samples.md の R6）', () => {
+    const PART = '開始画面に載せるものを足す';
+    const make = (blocks: LpBlock[]) => labels({ ...full, lp: { ...full.lp, blocks } });
+    expect(make([logo, button, share])).toEqual([
+      PART,
+      '背景の景色を選び直す',
+      '色や雰囲気を変える',
+    ]);
+    const steps: LpBlock = {
+      type: 'steps',
+      steps: ['A', 'B'].map((title) => ({ title, detail: '' })),
+    };
+    const others: LpBlock[] = [
+      { type: 'faq', questions: [{ question: 'Q', answer: 'A' }] },
+      { type: 'overview', rows: [{ label: '期間', value: '8/1〜8/31' }] },
+      { type: 'photos', photos: [] },
+      { type: 'countdown', label: '開催まで', at: '2026-08-01T10:00', done: '開催中です' },
+      { type: 'lineup', entries: [] },
+    ];
+    for (const part of [callout, steps, ...others]) {
+      expect(make([button, part]), part.type).not.toContain(PART);
+    }
+    const texts = (n: number) => Array.from({ length: n }, () => text);
+    expect(make([button, ...texts(10)])).toContain(PART);
+    expect(make([button, ...texts(11)])).not.toContain(PART);
+  });
+
   it('単色・グラデーションの背景に模様が無ければ、敷く案を返す（lp-pattern.md の R8）', () => {
     const PATTERN = '開始画面に模様を付ける';
     const make = (lp: Partial<Ar360Config['lp']>) => labels({ ...full, lp: { ...full.lp, ...lp } });
     expect(make({ pattern: undefined })).toEqual([
       PATTERN,
+      '開始画面で景色を見せる',
       '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
@@ -412,6 +449,18 @@ describe('nextRequests（360 度）', () => {
     );
   });
 
+  it('開始画面で景色を見せる案は、画像・模様を選んでいない LP だけに返す（lp-turning-scenery.md の R7）', () => {
+    const SCENERY = '開始画面で景色を見せる';
+    const make = (background: Ar360Config['lp']['background'], pattern?: 'waves') =>
+      labels({ ...full, lp: { ...full.lp, background, pattern } });
+    const solid = { type: 'solid', color: '#FFFFFF' } as const;
+    expect(make(solid)).toContain(SCENERY);
+    expect(make({ type: 'blurredPanorama' })).toContain(SCENERY);
+    expect(make(solid, 'waves')).not.toContain(SCENERY);
+    expect(make({ type: 'image', file: 'image-1.jpg', dim: 0.3 })).not.toContain(SCENERY);
+    expect(make({ type: 'turningPanorama', dim: 0.5 })).not.toContain(SCENERY);
+  });
+
   it('開始画面の部品が上限（12 個）なら、部品を足す案を出さない', () => {
     const withBlocks = (texts: number) =>
       labels({
@@ -425,6 +474,7 @@ describe('nextRequests（360 度）', () => {
     expect(withBlocks(10)).toEqual([
       'ロゴを入れる',
       '友だちに送るボタンを付ける',
+      '開始画面に載せるものを足す',
       '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
@@ -510,6 +560,10 @@ describe('nextRequests（画像トラッキング）', () => {
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
       ],
+      [
+        '開始画面に載せるものを足す',
+        '開始画面に、流れやお知らせなどの部品を足したいです。合う部品の候補を見せてください。',
+      ],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
     ]);
   });
@@ -581,7 +635,7 @@ describe('nextRequests（画像トラッキング）', () => {
       parts: [{ ...link, motion: 'pulse', appear: 'drop' }],
       lp: {
         ...bare.lp,
-        blocks: [logo, button, share],
+        blocks: [logo, button, callout, share],
         entrance: 'rise',
         pattern: 'dots',
         buttonMotion: 'shine',

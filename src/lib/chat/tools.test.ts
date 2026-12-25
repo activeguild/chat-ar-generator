@@ -279,7 +279,7 @@ describe('TOOLS', () => {
     expect(line).toContain('2〜4 個、いまの LP と 6 つの項目が全部同じセットを除いて');
     expect(line).toContain('questions は使わず、multiple は false・allowText は true');
     expect(line).toContain(
-      '背景が画像かぼかしなら、選ぶとセットの色の背景に替わることを質問の文で伝える',
+      '背景が画像・ぼかし・ゆっくり回す景色なら、選ぶとセットの色の背景に替わることを質問の文で伝える',
     );
     expect(line).toContain('セットに無い色を望んでいるときは、次の配色の選択肢を使う');
     expect(line).toContain('見た目を選ぶ質問以外では、value を look- で始めない');
@@ -339,7 +339,7 @@ describe('TOOLS', () => {
     expect(line).toContain('ボタンの色で、見本よりうすく敷かれることを質問の文で伝える');
     expect(line).toContain('模様を選ぶ質問以外では、value を pattern- で始めない');
     expect(line).toContain(
-      'ただし、いまの LP の背景が画像かぼかしなら模様は出ないので、背景を替えることを頼まれても同意されてもいなければ、書き出す前にも選択肢を出す前にも、単色かグラデーションの背景に替えてよいかを聞く。同意の無いまま残りを任されたら、背景も模様も変えない',
+      'ただし、いまの LP の背景が画像・ぼかし・ゆっくり回す景色なら模様は出ないので、背景を替えることを頼まれても同意されてもいなければ、書き出す前にも選択肢を出す前にも、単色かグラデーションの背景に替えてよいかを聞く。同意の無いまま残りを任されたら、背景も模様も変えない',
     );
     expect(line).toContain('合うものが 1 つに決まるときは、聞かずに書き出す');
   });
@@ -439,6 +439,31 @@ describe('TOOLS', () => {
       '環境音を選ぶ質問以外では、value を sound- で始めない',
       '音を言われたら、聞かずに書き出す',
       '画像トラッキングには環境音が無いので、環境音の質問は出さず、付けられないことを伝える',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
+  it('LP に足す部品を選ぶときは、lpblock- を付けた値の選択肢で、見本つきで候補を出させる（lp-part-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('value を lpblock- に'));
+    for (const text of [
+      '360 度・画像トラッキングのどちらでも',
+      '体験に合うものを 2〜6 個',
+      'questions は使わず、allowText は true',
+      'いくつか足してよければ multiple は true',
+      'いまの LP にまだ無い部品',
+      'value を lpblock- に lp.blocks[].type の値をつなげたもの',
+      'lpblock- の値は書かない',
+      'colors は付けない',
+      '見本の文・写真・色は例で',
+      '書き出す（中身を作らない）',
+      'LP の部品は開始ボタンを含めて 12 個まで',
+      'もう 12 個あれば、選択肢を出す前にどれを外すかを聞く',
+      'あといくつ足せるかを質問の文で伝える',
+      '空きより多く選ばれたら、書き出す前に、どれを見送るか・外すかを聞く',
+      'LP の部品を選ぶ質問以外では、value を lpblock- で始めない',
+      '見送る部品・外す部品を聞く質問でも使わない',
+      '見本を出さずに進める',
     ]) {
       expect(line).toContain(text);
     }
@@ -1224,11 +1249,11 @@ describe('TOOLS', () => {
                 background: {
                   type: 'object',
                   description:
-                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
+                    '背景。solid（color 1 色）/ gradient（from から to への 2 色）/ blurredPanorama（360 度背景、画像トラッキングではかざす画像をぼかして敷く）/ turningPanorama（360 度 AR だけ。体験の 360 度背景を、ぼかさずにゆっくり回して見せ、dim で暗くする。dim は必須で、0.5 くらいが読みやすい。文字の色は白などの明るい色にする。景色が見どころの体験や、開いた人の目を引きたい LP に合う）/ image（アップロードした画像 file を敷き、dim で暗くする。file と dim は必須）',
                   properties: {
                     type: {
                       type: 'string',
-                      enum: ['solid', 'gradient', 'blurredPanorama', 'image'],
+                      enum: ['solid', 'gradient', 'blurredPanorama', 'turningPanorama', 'image'],
                     },
                     color: { type: 'string', description: '#RRGGBB' },
                     from: { type: 'string', description: '#RRGGBB' },
@@ -1675,7 +1700,7 @@ describe('BAD_QUESTION', () => {
 
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -2005,7 +2030,7 @@ describe('prompt の LP と画像', () => {
       '高さは置いた順に 5 段階で自動で変わり（太鼓は同じ高さ）',
       '物ごとに別の音・音の大きさ・音声ファイル（録音した声や曲）は選べない',
       '「押したときの音を聞いて選ぶ」で 1 つずつ聞いて選べるが、3D ビューでは鳴らない',
-      '押したときの演出・押したときの音・登場のしかた・自動で見回す・環境音・360 度だけの体験中の画面',
+      '押したときの演出・押したときの音・登場のしかた・自動で見回す・環境音・LP の後ろでゆっくり回す景色・360 度だけの体験中の画面',
     ]) {
       expect(SYSTEM_PROMPT).toContain(text);
     }
@@ -2098,7 +2123,7 @@ describe('prompt の LP と画像', () => {
       'dots（水玉）・stripes（しま）・check（市松）・waves（青海波）・asanoha（麻の葉）・stars（星）・hearts（ハート）・confetti（紙吹雪）。やめるときは none を書く',
     );
     expect(SYSTEM_PROMPT).toContain(
-      '模様の色はボタンの色で決まり、色・濃さ・大きさ・向きは選べない。画像・ぼかしの背景では出ない',
+      '模様の色はボタンの色で決まり、色・濃さ・大きさ・向きは選べない。画像・ぼかし・ゆっくり回す景色の背景では出ない',
     );
     // 開始ボタンの動きを勧める場面と、できないこと（lp-button-motion.md の R7）
     expect(SYSTEM_PROMPT).toContain(
@@ -2463,6 +2488,28 @@ describe('parseQuestion', () => {
     expect(ask('どれですか', { label: 'なし', value: 'sound-none' }, true)).toMatchObject({
       multiple: true,
     });
+  });
+
+  it('LP の部品の見本が付く質問は、文や選択肢に部品の値がある・色が付いているなら受け付けない。いくつか選べてよい（lp-part-choice-samples.md の R2）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'lpblock-steps', ...option }],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どれを足しますか', { label: '流れ' })).toMatchObject({ multiple: false });
+    expect(ask('どれを足しますか', { label: '流れ' }, true)).toMatchObject({ multiple: true });
+    expect(ask('どれを足しますか', { label: '流れ（lpblock-steps）' })).toBeNull();
+    expect(ask('lpblock-steps でよいですか', { label: '流れ' })).toBeNull();
+    expect(ask('どれを足しますか', { label: '流れ', colors: ['#1D4F8C'] })).toBeNull();
+    // 見本の付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'lpblock-steps', value: 'any' })).not.toBeNull();
+    expect(ask('どれですか', { label: 'ボタン', value: 'lpblock-button' })).not.toBeNull();
   });
 
   it('押したときの音を聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（tap-sound-choice-samples.md の R3）', () => {

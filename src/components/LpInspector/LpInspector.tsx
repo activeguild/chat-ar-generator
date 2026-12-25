@@ -16,7 +16,7 @@ import {
   type StepIcon,
   takesLpPattern,
 } from '../../lib/ar360/config';
-import { errorsFor, switchLpBackground } from '../../lib/ar360/editing';
+import { errorsFor, PANORAMA_LP_NAMES, switchLpBackground } from '../../lib/ar360/editing';
 import { LP_IMAGE_LIMITS, withinLimits } from '../../lib/ar360/images';
 import {
   type HardToRead,
@@ -77,10 +77,12 @@ const backgrounds = (imageTracking: boolean) =>
   [
     { value: 'solid', label: '単色' },
     { value: 'gradient', label: 'グラデーション' },
-    {
-      value: 'blurredPanorama',
-      label: imageTracking ? 'かざす画像をぼかす' : '360 度背景をぼかす',
-    },
+    ...(imageTracking
+      ? [{ value: 'blurredPanorama', label: 'かざす画像をぼかす' } as const]
+      : ([
+          { value: 'blurredPanorama', label: PANORAMA_LP_NAMES.blurredPanorama },
+          { value: 'turningPanorama', label: PANORAMA_LP_NAMES.turningPanorama },
+        ] as const)),
     { value: 'image', label: '画像' },
   ] as const;
 
@@ -220,25 +222,28 @@ export function LpInspector({
           />
         )}
         {background.type === 'image' && (
-          <>
-            <ImagePicker
-              label="背景の画像"
-              purpose="lp"
-              uploads={uploads}
-              value={background.file}
-              onUpload={onUpload}
-              onChange={(file) => setLp({ background: { ...background, file } })}
-            />
-            <NumberField
-              label="暗さ（0〜0.8）"
-              value={background.dim}
-              min={0}
-              max={0.8}
-              step={0.1}
-              errors={errorsAt('lp.background.dim')}
-              onChange={(dim) => setLp({ background: { ...background, dim } })}
-            />
-          </>
+          <ImagePicker
+            label="背景の画像"
+            purpose="lp"
+            uploads={uploads}
+            value={background.file}
+            onUpload={onUpload}
+            onChange={(file) => setLp({ background: { ...background, file } })}
+          />
+        )}
+        {(background.type === 'image' || background.type === 'turningPanorama') && (
+          <NumberField
+            label="暗さ（0〜0.8）"
+            value={background.dim}
+            min={0}
+            max={0.8}
+            step={0.1}
+            errors={errorsAt('lp.background.dim')}
+            onChange={(dim) => setLp({ background: { ...background, dim } })}
+          />
+        )}
+        {background.type === 'turningPanorama' && (
+          <p className={styles.note}>この画面では、景色は止めて見せます</p>
         )}
         {wantImageBackground && (
           <ImagePicker

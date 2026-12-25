@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startAr360 } from '../../../runtime/ar360.js';
 import { editConfig } from '../../../test/editConfig';
+import type { Ar360Config } from './config';
 import { renderAr360Page } from './page';
 
 const TEXT =
@@ -22,9 +23,13 @@ const blocks = [
   { type: 'share' as const, text: '友だちに教える' },
 ];
 
-function open(search = '') {
+function open(search = '', background: Ar360Config['background'] = editConfig.background) {
   window.history.replaceState(null, '', `/ar/p1/${search}`);
-  const html = renderAr360Page({ ...editConfig, lp: { ...editConfig.lp, blocks } });
+  const html = renderAr360Page({
+    ...editConfig,
+    background,
+    lp: { ...editConfig.lp, background: { type: 'blurredPanorama' }, blocks },
+  });
   document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
   startAr360(THREE, JSON.parse(document.getElementById('ar-config')?.textContent ?? ''));
 }
@@ -53,6 +58,15 @@ describe('3D を準備できない端末（ar360-unsupported-device.md）', () =
       expect(console.error).toHaveBeenCalledWith(failure);
     },
   );
+
+  it.each([
+    [{ type: 'scene', scene: 'sakura-day' }, 'url("./scene-sakura-day-preview.jpg")'],
+    // 粗い景色の無い背景（アップロードした画像）は、元の画像を敷く
+    [{ type: 'image', file: 'image-1.jpg' }, 'url("image-1.jpg")'],
+  ] as const)('LP の後ろの、ぼかした景色は見せる（%o）', (background, expected) => {
+    open('', background);
+    expect(document.getElementById('lpPano')?.style.backgroundImage).toBe(expected);
+  });
 
   it.each(['', '?mode=experience'])(
     'LP は出したまま、開始ボタンだけ押せないままにし、共有はできる（R2・R4。%s）',

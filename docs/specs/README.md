@@ -177,6 +177,7 @@
 | [lp-callout.md](./lp-callout.md) | LP（開始画面）に、特典やお知らせを目立たせる「お知らせの枠」を置く（360 度・画像トラッキング） | 確定 |
 | [sound-choice-samples.md](./sound-choice-samples.md) | チャットで環境音を選ぶとき、その場で聞いて選ぶ（360 度） | 確定 |
 | [tap-sound-choice-samples.md](./tap-sound-choice-samples.md) | チャットで押したときの音を選ぶとき、その場で聞いて選べるようにする（360 度） | 確定 |
+| [lp-part-choice-samples.md](./lp-part-choice-samples.md) | チャットで開始画面（LP）に足す部品を、見本の絵を見て選べるようにする（360 度・画像トラッキング） | 確定 |
 | [editor-sound-samples.md](./editor-sound-samples.md) | 3D の編集画面で、環境音をその場で聞いて選ぶ（360 度） | 確定 |
 | [ar-come-back.md](./ar-come-back.md) | 別のアプリ・電話から戻ったとき、動画・声・音・カメラが続きから動く（360 度・画像トラッキング） | 確定 |
 | [layout-choice-samples.md](./layout-choice-samples.md) | チャットで物の並べ方を選ぶとき、見本の画像を見て選ぶ（360 度） | 確定 |
@@ -194,4 +195,5 @@
 | [light-photos.md](./light-photos.md) | LP・部品に使う写真を送るとき、自動で軽くする（360 度・画像トラッキング） | 確定 |
 | [chat-wait-note.md](./chat-wait-note.md) | チャットで返答を待つ間に、かかる時間の目安と、離れていてよいことを伝える | 確定 |
 | [ar360-auto-look.md](./ar360-auto-look.md) | 360 度の体験で、しばらく触らないと、景色がゆっくり回って周りを見せる | 確定 |
+| [lp-turning-scenery.md](./lp-turning-scenery.md) | LP（開始画面）の後ろで、体験の景色をゆっくり回して見せる（360 度） | 確定 |
 | [editor-part-picker.md](./editor-part-picker.md) | LP の編集画面で、足す部品を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |

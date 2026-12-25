@@ -4,13 +4,13 @@ import styles from './ScenePicker.module.scss';
 
 type Props = {
   value: SceneId;
-  /** LP の背景に、この背景をぼかして敷いているか */
-  blursIntoLp: boolean;
+  /** この背景を LP にも映しているときの、LP の背景の名前。映していなければ null */
+  lpBackgroundName: string | null;
   onChange: (scene: SceneId) => void;
 };
 
 /** 用意した 360 度画像から、背景の景色を見本で選ぶ（docs/specs/scene-background.md の R11） */
-export function ScenePicker({ value, blursIntoLp, onChange }: Props) {
+export function ScenePicker({ value, lpBackgroundName, onChange }: Props) {
   const titleId = useId();
   return (
     <>
@@ -32,9 +32,9 @@ export function ScenePicker({ value, blursIntoLp, onChange }: Props) {
           </li>
         ))}
       </ul>
-      {blursIntoLp && (
+      {lpBackgroundName !== null && (
         <p className={styles.note}>
-          LP の背景が「360 度背景をぼかす」なので、LP
+          LP の背景が「{lpBackgroundName}」なので、LP
           の背景も変わります。文字が読めるかを確かめてください
         </p>
       )}

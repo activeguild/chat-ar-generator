@@ -588,6 +588,27 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '涼しげ' });
   });
 
+  it('見本で選んだ LP の部品の回答には、Claude にだけ部品の種類を添える（lp-part-choice-samples.md の R4）', async () => {
+    const { deps: d, calls } = deps([message([text('手順を教えてください')])]);
+    const record = questionedProject();
+    const options = [
+      { label: '応募の手順', value: 'lpblock-steps' },
+      { label: '特典', value: 'lpblock-callout' },
+    ];
+    const pending = record.pendingQuestion as Question;
+    record.pendingQuestion = { ...pending, options, multiple: true };
+    const choices = ['lpblock-steps', 'lpblock-callout'];
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices, text: '' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '応募の手順、特典\\n（選んだ見本の LP の部品の lp.blocks[].type: steps、callout。',
+    );
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '応募の手順、特典' });
+  });
+
   it('聞いて選んだ押したときの音の回答には、Claude にだけ音の値を添える（tap-sound-choice-samples.md の R4）', async () => {
     const { deps: d, calls } = deps([message([text('音を付けました')])]);
     const record = questionedProject();
@@ -634,11 +655,11 @@ describe('runTurn', () => {
       '2〜4 個',
       'いまの LP と 6 つの項目が全部同じセットを除いて',
       'lp にそのまま書き、部品・揃え・縦の位置は変えずに書き出す',
-      '背景が画像かぼかしなら、選ぶとセットの色の背景に替わること',
+      '背景が画像・ぼかし・ゆっくり回す景色なら、選ぶとセットの色の背景に替わること',
       '隠れていた模様',
       '置いた物の色や景色も合わせて変えられること',
       '合うセットが 1 つに決まるときは、聞かずに書き出してよい',
-      '背景が画像かぼかしなら、聞かずに書き出さず',
+      '背景が画像・ぼかし・ゆっくり回す景色なら、聞かずに書き出さず',
       LOOK_EDIT_RULE,
     ]) {
       expect(rule).toContain(part);
@@ -1962,7 +1983,7 @@ describe('runTurn', () => {
         tool_use_id: 't1',
         is_error: true,
         content:
-          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+          '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・tapsound-・layout-・motion-・entrance-・appear- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・tapsound-・layout-・lpblock-・motion-・entrance-・appear- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
       },
       {
         type: 'tool_result',
