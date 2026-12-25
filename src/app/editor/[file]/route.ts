@@ -14,6 +14,7 @@ const FILES: Record<string, string[]> = {
   'ambient.js': ['runtime', 'ambient.js'],
   'shapes.js': ['runtime', 'shapes.js'],
   'spark-points.js': ['runtime', 'spark-points.js'],
+  'come-back.js': ['runtime', 'come-back.js'],
   'context-lost.js': ['runtime', 'context-lost.js'],
   'start-trouble.js': ['runtime', 'start-trouble.js'],
   'aim-guide.js': ['runtime', 'aim-guide.js'],

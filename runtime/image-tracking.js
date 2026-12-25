@@ -11,6 +11,7 @@ import { createAimGuide } from './aim-guide.js';
 // 名前を並べて読むと、端末に残った前の ambient.js と組み合わさったとき、足りない名前 1 つでページ全体が始まらない。
 // タップの演出で使う絵と並べ替えは、無ければ使わずに動かす
 import * as ambientParts from './ambient.js';
+import { createPlayback } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { startLpCountdown } from './lp-countdown.js';
 import { startLpShare } from './lp-share.js';
@@ -174,6 +175,8 @@ export function startImageTracking(THREE, config) {
 
   // 点けたままにした画面を元に戻す。3D の準備に失敗したときの案内（showError）からも呼ぶので、その前に置く
   let letScreenSleep = () => {};
+  const media = [];
+  const playback = createPlayback(play);
 
   // ---------- 3D の基本 ----------
   let renderer;
@@ -221,7 +224,6 @@ export function startImageTracking(THREE, config) {
   scene.add(anchor);
 
   // ---------- 音・動画 ----------
-  const media = [];
   let soundOn = true;
   function makeVideo(file, loop) {
     const video = document.createElement('video');
@@ -232,6 +234,7 @@ export function startImageTracking(THREE, config) {
     video.preload = 'auto';
     video.muted = preview;
     media.push(video);
+    playback.watch(video);
     return video;
   }
   function makeAudio(file) {
@@ -239,6 +242,7 @@ export function startImageTracking(THREE, config) {
     audio.preload = 'auto';
     audio.muted = preview;
     media.push(audio);
+    playback.watch(audio);
     return audio;
   }
   // 動画の後に出す部品を出す処理（setupAfterVideo が入れる）
@@ -249,7 +253,10 @@ export function startImageTracking(THREE, config) {
       // 動画を流せない（自動再生を断られた・形式に対応していない）と ended が来ない。動画の後に出すリンクなどが
       // 出ないままにならないよう、すぐに出す。AbortError は見失って止めただけなので出さない
       const cannotPlay = err?.name === 'NotAllowedError' || err?.name === 'NotSupportedError';
-      if (cannotPlay && el === videoPart?.media) revealAfterVideo?.();
+      if (!cannotPlay || el !== videoPart?.media) return;
+      // 後に出す声と、押して流し直した動画の音が重ならないようにする
+      if (parts.some((part) => part.waiting && part.media)) playback.drop(el);
+      revealAfterVideo?.();
     });
   }
   $('snd')?.addEventListener('click', () => {
@@ -1154,7 +1161,7 @@ void main() {
     part.place.holder.visible = true;
     const el = part.media;
     if (!el) return;
-    if (!part.mediaStarted || el.dataset.resume === '1') play(el);
+    if (!part.mediaStarted || el.dataset.resume === '1') playback.start(el);
     part.mediaStarted = true;
     el.dataset.resume = '';
   }
@@ -1189,12 +1196,7 @@ void main() {
       part.settled = false;
       part.dueAt = null;
     }
-    for (const el of media) {
-      if (!el.paused) {
-        el.pause();
-        el.dataset.resume = '1';
-      }
-    }
+    for (const el of playback.cut()) el.dataset.resume = '1';
     stopFireworks();
   }
 
@@ -1477,6 +1479,9 @@ void main() {
   function showError(kind) {
     letScreenSleep();
     document.body.classList.add('it-error');
+    // 案内の裏で流し続けない。音のボタンも隠れるので、消す手段が無くなる
+    playback.cut();
+    playback.stop();
     aim.hide();
     showTrouble(note, kind, { preview });
   }
