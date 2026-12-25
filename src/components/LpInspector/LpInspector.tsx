@@ -10,6 +10,7 @@ import {
   MAX_LINEUP,
   MAX_OVERVIEW,
   MAX_PHOTOS,
+  MAX_STATS,
   MAX_STEPS,
   MIN_PHOTOS,
   MIN_STEPS,
@@ -532,6 +533,8 @@ function BlockFields({
           onUpload={onUpload}
         />
       );
+    case 'stats':
+      return <StatsFields block={block} errors={errors} onChange={onChange} />;
     case 'lineup':
       return (
         <LineupFields
@@ -721,6 +724,58 @@ function OverviewFields({
       >
         <Plus size={16} aria-hidden="true" />
         行を足す
+      </Button>
+    </>
+  );
+}
+
+type StatsBlock = Extract<LpBlock, { type: 'stats' }>;
+
+function StatsFields({
+  block,
+  errors,
+  onChange,
+}: {
+  block: StatsBlock;
+  errors: (key: string) => string[];
+  onChange: (block: StatsBlock) => void;
+}) {
+  const { figures } = block;
+  const set = (index: number, patch: Partial<StatsBlock['figures'][number]>) =>
+    onChange({ ...block, figures: figures.map((f, i) => (i === index ? { ...f, ...patch } : f)) });
+  return (
+    <>
+      {figures.map(({ value, label }, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
+        <div key={i} className={styles.pair}>
+          <TextField
+            label={`数字 ${i + 1}（単位も。10 文字まで）`}
+            value={value}
+            errors={errors(`figures.${i}.value`)}
+            onChange={(text) => set(i, { value: text })}
+          />
+          <TextField
+            label={`何の数字か ${i + 1}（16 文字まで）`}
+            value={label}
+            errors={errors(`figures.${i}.label`)}
+            onChange={(text) => set(i, { label: text })}
+          />
+          <IconButton
+            variant="ghost"
+            icon={Trash2}
+            label={`${i + 1} つ目の数字を消す`}
+            disabled={figures.length <= 1}
+            onClick={() => onChange({ ...block, figures: figures.filter((_, k) => k !== i) })}
+          />
+        </div>
+      ))}
+      <Button
+        variant="soft"
+        disabled={figures.length >= MAX_STATS}
+        onClick={() => onChange({ ...block, figures: [...figures, { value: '0', label: '項目' }] })}
+      >
+        <Plus size={16} aria-hidden="true" />
+        数字を足す
       </Button>
     </>
   );

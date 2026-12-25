@@ -107,6 +107,11 @@ function blockTexts(block: LpBlock): PageText[] {
         entry(`紹介 ${i + 1} の一言`, [sub]),
         entry(`紹介 ${i + 1} の説明`, [detail]),
       ]);
+    case 'stats':
+      return block.figures.map(({ value, label }) => {
+        const figure = entry(`数字: ${label}`, [value, '0']);
+        return { ...figure, placeholder: figure.placeholder || isPlaceholder(label, '項目') };
+      });
     case 'howTo':
     case 'spacer':
     case 'divider':

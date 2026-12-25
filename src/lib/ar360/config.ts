@@ -149,6 +149,9 @@ export const MAX_PHOTOS = 8;
 /** 紹介の一覧の組の数の上限（docs/specs/lp-lineup.md） */
 export const MAX_LINEUP = 6;
 
+/** 数字の組の数の上限（docs/specs/lp-stats.md） */
+export const MAX_STATS = 4;
+
 /** お知らせの枠の見た目（docs/specs/lp-callout.md の R2） */
 export const CALLOUT_LOOKS = ['line', 'coupon', 'filled'] as const;
 
@@ -278,6 +281,18 @@ const LpBlock = z.discriminatedUnion('type', [
         )
         .min(1)
         .max(MAX_LINEUP),
+    })
+    .strict(),
+  // 数字。来場者数・創業からの年数などを、大きく並べる（docs/specs/lp-stats.md）
+  z
+    .object({
+      type: z.literal('stats'),
+      figures: z
+        .array(
+          z.object({ value: z.string().min(1).max(10), label: z.string().min(1).max(16) }).strict(),
+        )
+        .min(1)
+        .max(MAX_STATS),
     })
     .strict(),
 ]);
