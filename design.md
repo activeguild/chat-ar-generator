@@ -173,7 +173,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | 形だけで伝わる操作 | `IconButton`（分け方は 6.3） |
 | 2〜4 個から、いつも 1 つを選ぶ（見え方・操作の切り替え） | `SwitchGroup` |
 | 値を選ぶ・打つ（編集画面の設定） | `EditFields` の各欄 |
-| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`PalettePicker`・`LpThemePicker`、画像の上の置き場所は `PlacePicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
+| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`PalettePicker`・`LpThemePicker`、画像の上の置き場所は `PlacePicker`、環境音は `FoldGroup` の中の `SampleChoices`。新しく作るときも 6.4 の選択肢の状態にそろえる |
 | たまに直す設定をしまう | 編集画面では `FoldGroup`、「公開する」の欄では `PublishFold` |
 | たまに使う機能をまるごとしまう | `SidePanel` |
 
@@ -274,7 +274,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
 | `SceneHierarchy` | 3D の編集画面（360 度）の左の一覧。見出しの右に「足す」の印、オブジェクトとシーンの項目を EditorRow で並べる |
 | `SceneView` | 3D の編集画面（360 度）の中央。上に視点と操作の切り替え（SwitchGroup）、下にビュー（`$radius-composer`） |
-| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す |
+| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音は、選択欄の下の閉じた「環境音を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く（`docs/specs/editor-sound-samples.md`） |
 | `ScenePicker` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |
 | `ShapePicker` | 3D の編集画面（360 度・画像トラッキング）の「形」。選択欄の下に、いまの形の絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、見本の色の断り（`$font-size-sm`・`$color-gray-700`）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる（`docs/specs/editor-shape-picker.md`） |
 | `PhotoSample` | 3D の編集画面（360 度）の「体験中の UI」の「写真の枠」のすぐ下の、撮った写真の見本。`$color-gray-200` の地・角丸 `$radius-card`・余白 `$spacing-md` の中央に、見本の絵（幅 `$size-photo-sample` まで）と「撮った写真の見本（置いた物は写りません）」（`$font-size-sm`・`$color-gray-700`）を縦に並べる（`docs/specs/editor-photo-sample.md`） |
