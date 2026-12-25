@@ -89,7 +89,7 @@ const FIREFLY_INNER = 2.7;
 const FIREFLY_OUTER = 9; // これより遠いと、小さくて光に気づかない
 const FIREFLY_BOTTOM = -1.3;
 const FIREFLY_TOP = 2.2;
-const FIREFLY_SIZE = 0.7; // にじみまで入れた直径（m）
+const FIREFLY_SIZE = 0.5; // にじみまで入れた直径（m）
 const FIREFLY_CORE = 1.6; // 選んだ色に掛ける明るさ。絵の中心は白に近く、まわりのにじみは選んだ色に見える
 const FIREFLY_STILL = 0.4; // 動かさないときの、いちばん暗いホタルの明るさ
 
@@ -480,7 +480,7 @@ function createButterflies(THREE, palette, count, reduceMotion) {
 
 /** ホタル。低い所をゆっくり漂い、1 匹ずつ違う調子で、ふわっと光っては消える（docs/specs/ambient-firefly.md） */
 function createFireflies(THREE, palette, count, reduceMotion) {
-  const pos = new Float32Array(count * 3);
+  const spots = new Float32Array(count * 3);
   const col = new Float32Array(count * 4);
   const swarm = Array.from({ length: count }, (_, i) => {
     palette[i % palette.length].toArray(col, i * 4);
@@ -497,23 +497,37 @@ function createFireflies(THREE, palette, count, reduceMotion) {
       blink: (Math.PI * 2) / between(3, 5), // 明滅。光の刺激にならないよう、1 回に 3 秒以上かける
     };
   });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const geo = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(FIREFLY_SIZE, FIREFLY_SIZE);
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  geo.setAttribute('uv', quad.getAttribute('uv'));
+  geo.setAttribute('spot', new THREE.InstancedBufferAttribute(spots, 3));
+  geo.setAttribute('color', new THREE.InstancedBufferAttribute(col, 4));
+  geo.instanceCount = count;
   const texture = fireflyTexture(THREE);
   // 光を足す描き方で色を暗くして消すと、カメラの映像に重ねる透明なキャンバスでは黒ずんだ丸が残るので、透かして消す
-  const material = new THREE.PointsMaterial({
-    size: FIREFLY_SIZE,
+  const material = new THREE.MeshBasicMaterial({
     map: texture,
     vertexColors: true,
     transparent: true,
     depthWrite: false,
   });
-  const points = new THREE.Points(geo, material);
-  points.frustumCulled = false;
+  // 点（Points）は、中心が画面の外に出ると端末によって丸ごと消える。にじみが大きく目立つので、カメラを向く板で描く。
+  // 大きさは横の縮尺だけに合わせる（画像トラッキングで群れを縦に伸ばしても、光は丸いまま）
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute vec3 spot;\n${shader.vertexShader}`.replace(
+      '#include <project_vertex>',
+      `vec4 mvPosition = modelViewMatrix * vec4( spot, 1.0 );
+      mvPosition.xy += position.xy * length( modelViewMatrix[ 0 ].xyz );
+      gl_Position = projectionMatrix * mvPosition;`,
+    );
+  };
+  const lights = new THREE.Mesh(geo, material);
+  lights.frustumCulled = false;
   const group = new THREE.Group();
   group.frustumCulled = false;
-  group.add(points);
+  group.add(lights);
   let time = 0;
   let placed = false;
 
@@ -526,14 +540,14 @@ function createFireflies(THREE, palette, count, reduceMotion) {
       time += dt;
       swarm.forEach(({ x, y, z, phase, drift, blink }, i) => {
         const t = time * drift + phase;
-        pos[i * 3] = x + Math.sin(t) * 0.45 + Math.sin(t * 2.3) * 0.18;
-        pos[i * 3 + 1] = y + Math.sin(t * 1.7 + phase) * 0.2;
-        pos[i * 3 + 2] = z + Math.cos(t) * 0.45 + Math.cos(t * 2.3) * 0.18;
+        spots[i * 3] = x + Math.sin(t) * 0.45 + Math.sin(t * 2.3) * 0.18;
+        spots[i * 3 + 1] = y + Math.sin(t * 1.7 + phase) * 0.2;
+        spots[i * 3 + 2] = z + Math.cos(t) * 0.45 + Math.cos(t * 2.3) * 0.18;
         // 2 乗して、暗い間を明るい間より少し長くする
         const light = (0.5 + 0.5 * Math.sin(time * blink + phase)) ** 2;
         col[i * 4 + 3] = reduceMotion ? FIREFLY_STILL + (1 - FIREFLY_STILL) * light : light;
       });
-      geo.attributes.position.needsUpdate = true;
+      geo.attributes.spot.needsUpdate = true;
       geo.attributes.color.needsUpdate = true;
     },
     dispose() {
@@ -542,6 +556,15 @@ function createFireflies(THREE, palette, count, reduceMotion) {
       texture.dispose();
     },
   };
+}
+
+/**
+ * 画像トラッキングで、演出の群れを画像の周りに置くときの縦の置き方（lift は画像の中心からの高さ、
+ * stretch は縦だけに掛ける倍率）。画像の幅を 1、群れの縮尺を 0.08 とする。ホタルは低い所だけを漂うので、
+ * ほかの種類と同じ置き方では画像の下半分にしか出ない
+ */
+export function placeAroundImage(type) {
+  return type === 'fireflies' ? { lift: -0.09, stretch: 2.5 } : { lift: -0.2, stretch: 1 };
 }
 
 /**

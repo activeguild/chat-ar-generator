@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAmbient } from '../../../runtime/ambient.js';
+import { createAmbient, placeAroundImage } from '../../../runtime/ambient.js';
 
 // three には型定義を入れていないので、文字列で読み込み、使う所だけの型を付ける
 const THREE_MODULE: string = 'three';
@@ -19,10 +19,12 @@ function stubCanvas() {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
 }
 
-/** 粒の位置（点の演出は頂点、板の演出は 1 枚ごとの行列） */
+/** 粒の位置（点の演出は頂点、板の演出は 1 枚ごとの行列、ホタルは 1 匹ごとの位置） */
 function positions(object: { children: Drawn[] }): number[] {
   const child = object.children[0] as Drawn;
-  return [...(child.instanceMatrix ?? child.geometry.getAttribute('position')).array];
+  const { geometry } = child;
+  const spots = child.instanceMatrix ?? geometry.getAttribute('spot');
+  return [...(spots ?? geometry.getAttribute('position')).array];
 }
 
 /** 画面の上が up を向く、見る人の向き */
@@ -564,7 +566,7 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
   };
   const fireflies = ({ object }: ReturnType<typeof build>): Firefly[] => {
     const { geometry } = object.children[0] as Drawn;
-    const pos = geometry.getAttribute('position').array;
+    const pos = geometry.getAttribute('spot').array;
     const col = geometry.getAttribute('color').array;
     return Array.from({ length: pos.length / 3 }, (_, i) => ({
       x: pos[i * 3] as number,
@@ -650,8 +652,85 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
       expect(times.length).toBeGreaterThan(8); // 60 秒で、最も遅い 5 秒ごとでも 11 回は光る
       times.slice(1).forEach((t, k) => {
         expect(t - (times[k] as number)).toBeGreaterThan(2.9);
+        expect(t - (times[k] as number)).toBeLessThan(5.1);
       });
     }
+  });
+
+  it('低い所ほど多い（R2）', () => {
+    const ambient = build();
+    let low = 0;
+    let all = 0;
+    for (let i = 0; i < 20; i++) {
+      // 1 回の並びの偏りに左右されないよう、作り直して数える
+      const once = i === 0 ? ambient : build();
+      once.update(0, undefined);
+      const heights = fireflies(once).map((f) => f.y);
+      low += heights.filter((y) => y < 0.45).length; // 高さの範囲（-1.5〜2.4 m）の真ん中
+      all += heights.length;
+    }
+    expect(low / all).toBeGreaterThan(0.58);
+  });
+
+  it('直径 0.5 m の、カメラを向く板で描く。点では、中心が画面の外に出ると丸ごと消える（R4・決定 1・4）', () => {
+    const [mesh] = build('few').object.children as unknown as {
+      isMesh?: boolean;
+      isPoints?: boolean;
+      geometry: { instanceCount: number; getAttribute: (name: string) => { array: Float32Array } };
+      material: { onBeforeCompile: (shader: { vertexShader: string }) => void };
+    }[];
+    if (!mesh) throw new Error('ホタルが無い');
+    expect([mesh.isMesh, mesh.isPoints, mesh.geometry.instanceCount]).toEqual([
+      true,
+      undefined,
+      120,
+    ]);
+    const corners = mesh.geometry.getAttribute('position').array;
+    expect(Math.max(...corners) - Math.min(...corners)).toBeCloseTo(0.5);
+    const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader as string };
+    mesh.material.onBeforeCompile(shader);
+    // three.js の部品の名前が変わると、置き換わらずに全部が原点に重なる
+    expect(shader.vertexShader).toContain('modelViewMatrix * vec4( spot, 1.0 )');
+    expect(shader.vertexShader).not.toContain('#include <project_vertex>');
+  });
+
+  it('光を足さず、透かして消す（R3・決定 2）', () => {
+    const [mesh] = build('few').object.children as unknown as { material: object }[];
+    expect(mesh?.material).toMatchObject({
+      blending: THREE.NormalBlending,
+      transparent: true,
+      depthWrite: false,
+    });
+  });
+
+  it('画像トラッキングでは、画像の中心の上にも下にも届く（R7）', () => {
+    const { lift, stretch } = placeAroundImage('fireflies');
+    const ambient = build();
+    ambient.update(0, undefined);
+    const heights = fireflies(ambient).map((f) => f.y * 0.08 * stretch + lift);
+    expect(Math.max(...heights)).toBeGreaterThan(0.25);
+    expect(Math.max(...heights)).toBeLessThan(0.5);
+    expect(Math.min(...heights)).toBeLessThan(-0.25);
+    expect(Math.min(...heights)).toBeGreaterThan(-0.5);
+    expect(placeAroundImage('snow')).toEqual({ lift: -0.2, stretch: 1 });
+  });
+
+  it('作り直すときは、形・材質・絵を捨てる', () => {
+    const ambient = build('few');
+    const [mesh] = ambient.object.children as unknown as {
+      geometry: { addEventListener: (type: string, run: () => void) => void };
+      material: {
+        addEventListener: (type: string, run: () => void) => void;
+        map: { addEventListener: (type: string, run: () => void) => void };
+      };
+    }[];
+    if (!mesh) throw new Error('ホタルが無い');
+    const disposed: string[] = [];
+    mesh.geometry.addEventListener('dispose', () => disposed.push('形'));
+    mesh.material.addEventListener('dispose', () => disposed.push('材質'));
+    mesh.material.map.addEventListener('dispose', () => disposed.push('絵'));
+    ambient.dispose();
+    expect(disposed.sort()).toEqual(['形', '材質', '絵'].sort());
   });
 
   it('視差効果を減らす設定では、位置も明るさも変わらず、どのホタルも光ったまま（R5）', () => {

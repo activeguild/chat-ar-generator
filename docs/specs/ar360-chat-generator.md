@@ -330,7 +330,7 @@
 | 背景（画像） | JPEG / PNG、10 MB 以下、幅 1〜8192・高さ 1〜4096 画素。設定では、アップロードした画像の名前（`image-<番号>.jpg` / `.png`）で指す |
 | 機能 | 見つけるゲーム（見つめる・タップ・近づく）/ 立体音響 / 花火 / 歩いて近づく、それぞれ ON/OFF |
 | クリアのメッセージ | `features.completion`: `{ "type": "none" }` または `{ "type": "message", "heading": 1〜20 文字, "text": 0〜120 文字 }`。`message` は見つけるゲームが ON のときだけ。設定に無いときは `none` |
-| 周囲の演出 | 種類 `none` / `snow` / `petals` / `confetti` / `sparkle` / `bubbles` / `hearts` / `leaves` / `notes` / `stars` / `rain`、色 `#RRGGBB` を 1〜3 個、量 `few` / `normal` / `many`。設定に無いときは `none` |
+| 周囲の演出 | 種類 `none` / `snow` / `petals` / `confetti` / `sparkle` / `bubbles` / `hearts` / `leaves` / `notes` / `stars` / `rain` / `lanterns` / `butterflies` / `fireflies`、色 `#RRGGBB` を 1〜3 個、量 `few` / `normal` / `many`。設定に無いときは `none` |
 | プリセット | `showcase` / `treasureHunt` / `seasonal` / `celebration`。設定に無いときは `showcase` |
 
 ## やらないこと
