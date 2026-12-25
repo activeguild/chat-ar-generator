@@ -10,6 +10,8 @@ export type HowTo = {
   heading: string;
   /** 始める前に要ること。いつも見せる */
   steps: HowToStep[];
+  /** 押すと開く欄の見出し */
+  moreHeading: string;
   /** 毎回は使わないこと。押すと開く欄に入れる（無ければ欄を出さない） */
   more: string[];
 };
@@ -29,7 +31,10 @@ export const pickUpStep = (explains: boolean): HowToStep => ({
 });
 
 /** すぐ上に見出しの部品があるときは、見出しが 2 つ続かないよう withHeading を false にする */
-export function howToHtml({ heading, steps, more }: HowTo, withHeading: boolean): string {
+export function howToHtml(
+  { heading, steps, moreHeading, more }: HowTo,
+  withHeading: boolean,
+): string {
   const title = withHeading ? `<h2>${heading}</h2>` : '';
   // Safari は list-style: none の一覧を、role が無いと一覧として読み上げない
   const list = steps
@@ -41,7 +46,7 @@ export function howToHtml({ heading, steps, more }: HowTo, withHeading: boolean)
   const rest =
     more.length === 0
       ? ''
-      : `<details><summary><span>パソコンでの操作・拡大など</span><i class="icon icon-down" aria-hidden="true"></i></summary>${more
+      : `<details><summary><span>${moreHeading}</span><i class="icon icon-down" aria-hidden="true"></i></summary>${more
           .map((text) => `<p>${text}</p>`)
           .join('')}</details>`;
   return `<div class="lp-how">${title}<ul role="list">${list}</ul>${rest}</div>`;
