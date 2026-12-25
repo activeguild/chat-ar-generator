@@ -345,6 +345,9 @@ export const LP_PATTERNS = [
 /** 開始ボタンの動き（docs/specs/lp-button-motion.md）。見た目は runtime/ar360.css の .lp-go-* */
 export const LP_BUTTON_MOTIONS = ['none', 'ripple', 'shine'] as const;
 
+/** 見出しの飾り（docs/specs/lp-heading-mark.md）。見た目は runtime/ar360.css の .lp-hm-* */
+export const LP_HEADING_MARKS = ['none', 'marker', 'underline', 'rays'] as const;
+
 /** LP（開始画面）。AR の種類に依らない形（360 度と画像トラッキングで同じ） */
 export const LpSchema = z
   .object({
@@ -362,6 +365,8 @@ export const LpSchema = z
     pattern: z.enum(LP_PATTERNS).optional(),
     // この項目より前に作った設定には無く、動かさないとみなす
     buttonMotion: z.enum(LP_BUTTON_MOTIONS).optional(),
+    // この項目より前に作った設定には無く、飾りなしとみなす
+    headingMark: z.enum(LP_HEADING_MARKS).optional(),
     blocks: z.array(LpBlock).min(1).max(12),
   })
   .strict();
@@ -378,6 +383,13 @@ export function goMotion({
   buttonMotion,
 }: Lp): Exclude<Lp['buttonMotion'], 'none' | undefined> | null {
   return buttonMotion === undefined || buttonMotion === 'none' ? null : buttonMotion;
+}
+
+/** 見出しに付ける飾り。付けないときは null */
+export function shownHeadingMark({
+  headingMark,
+}: Lp): Exclude<Lp['headingMark'], 'none' | undefined> | null {
+  return headingMark === undefined || headingMark === 'none' ? null : headingMark;
 }
 
 /** 模様を敷ける背景か。画像・ぼかしの上では、絵も文も見にくくなるので敷かない */

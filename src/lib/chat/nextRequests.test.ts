@@ -70,6 +70,7 @@ describe('nextRequests（360 度）', () => {
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
       ['開始ボタンを目立たせる', '開始ボタンに、目を引く動きを付けてください。'],
+      ['見出しに飾りを付ける', '開始画面の見出しに、雰囲気に合う飾りを付けてください。'],
       [
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
@@ -236,6 +237,17 @@ describe('nextRequests（360 度）', () => {
     expect(labels(ripple)).not.toContain('開始ボタンを目立たせる');
   });
 
+  it('見出しがあって飾りが無ければ、付ける案を返す（lp-heading-mark.md の R8）', () => {
+    const MARK = '見出しに飾りを付ける';
+    const heading: LpBlock = { type: 'heading', text: '秋祭り', size: 'large' };
+    const make = (lp: Partial<Ar360Config['lp']>) => labels({ ...full, lp: { ...full.lp, ...lp } });
+    const blocks = [heading, ...full.lp.blocks];
+    expect(make({ blocks })).toContain(MARK);
+    expect(make({ blocks, headingMark: 'none' })).toContain(MARK);
+    expect(make({ blocks, headingMark: 'underline' })).not.toContain(MARK);
+    expect(make({})).not.toContain(MARK);
+  });
+
   it('単色・グラデーションの背景に模様が無ければ、敷く案を返す（lp-pattern.md の R8）', () => {
     const PATTERN = '開始画面に模様を付ける';
     const make = (lp: Partial<Ar360Config['lp']>) => labels({ ...full, lp: { ...full.lp, ...lp } });
@@ -273,7 +285,11 @@ describe('nextRequests（360 度）', () => {
     const withBlocks = (texts: number) =>
       labels({
         ...full,
-        lp: { ...full.lp, blocks: [button, ...Array.from({ length: texts }, () => text)] },
+        lp: {
+          ...full.lp,
+          headingMark: 'marker',
+          blocks: [button, ...Array.from({ length: texts }, () => text)],
+        },
       });
     expect(withBlocks(11)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
     expect(withBlocks(10)).toEqual([
@@ -351,6 +367,7 @@ describe('nextRequests（画像トラッキング）', () => {
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
       ['開始ボタンを目立たせる', '開始ボタンに、目を引く動きを付けてください。'],
+      ['見出しに飾りを付ける', '開始画面の見出しに、雰囲気に合う飾りを付けてください。'],
       [
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
