@@ -1527,6 +1527,27 @@ body:not(.by-pointer) .lp-share button:focus-visible {
   opacity: 1;
   white-space: pre-line;
 }
+/* 紹介の一覧の印（docs/specs/lp-lineup-badge.md） */
+.lp-badge {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-bottom: 4px;
+  padding: 1px 9px;
+  border: 1px solid var(--lp-text);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.lp-badge-filled {
+  border-color: var(--lp-button);
+  background: var(--lp-button);
+  color: var(--lp-button-text);
+}
+.lp-btn-square .lp-badge {
+  border-radius: 0;
+}
 /* 数字（docs/specs/lp-stats.md） */
 .lp-stats {
   display: grid;
