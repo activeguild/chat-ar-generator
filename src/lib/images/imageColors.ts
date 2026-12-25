@@ -84,8 +84,7 @@ export function imageColors(
       }
     }
   }
-  const groups = groupColors(seen);
-  const [widest, ...rest] = groups;
+  const [widest, ...rest] = groupColors(seen);
   if (widest === undefined) return null;
   const main = [widest, ...rest.filter((group) => group.count >= seen.length * MIN_SHARE)]
     .slice(0, MAX_COLORS)
@@ -96,7 +95,5 @@ export function imageColors(
   const around = width * height - Math.max(0, width - 2) * Math.max(0, height - 2);
   const edge = groupColors(border)[0];
   if (edge === undefined || edge.count < around * EDGE_SHARE) return { main };
-  // 四辺だけの平均は、同じ色でも全体の平均とわずかにずれる。別の色に見えないよう、主な色のほうにそろえる
-  const same = groups.find((group) => distance(group.color, edge.color) <= SAME) ?? edge;
-  return { main, edge: hex(same.color) };
+  return { main, edge: hex(edge.color) };
 }

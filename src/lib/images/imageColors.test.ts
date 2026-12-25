@@ -101,14 +101,11 @@ describe('imageColors（image-colors.md）', () => {
     expect(at(6)).toBeUndefined();
   });
 
-  it('R3: まわりの色は、主な色に出た同じ色と同じ色コードにする', () => {
-    // 白地の内側だけに、わずかに暗い白がある（全体の平均は四辺の白とずれる）
-    const at = (x: number, y: number): Rgba =>
-      x > 2 && x < 8 && y > 2 && y < 8 ? [244, 244, 244, 255] : WHITE;
-    const colors = read(10, 10, at);
-    expect(colors?.main).toHaveLength(1);
-    expect(colors?.main[0]?.color).not.toBe('#FFFFFF');
-    expect(colors?.edge).toBe(colors?.main[0]?.color);
+  it('R3: まわりの色は、内側に近い色が広くあっても、四辺で測った色のまま返す', () => {
+    // クリーム色の余白の内側に、広い白（1 つにまとまる近さ）。背景を白にすると余白が四角く見える
+    const cream: Rgba = [0xff, 0xf8, 0xec, 255];
+    const colors = read(20, 20, (x, y) => (Math.min(x, y, 19 - x, 19 - y) < 2 ? cream : WHITE));
+    expect(colors).toEqual({ main: [{ color: '#FFFFFF', share: 100 }], edge: '#FFF8EC' });
   });
 
   it('R2: JPEG のようにばらついた白は 1 色にまとめ、淡い桃色は白と分ける', () => {
