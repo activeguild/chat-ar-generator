@@ -1564,12 +1564,13 @@ body:not(.by-pointer) .lp-share button:focus-visible {
 .lp-stats span {
   display: block;
 }
+/* 大きさは、幅 320px の 2 列で、数字がいちばん広い丸ゴシック（M PLUS Rounded 1c）でも 8 桁・10 桁が 1 行に入る上限 */
 .lp-stats strong {
-  font-size: 1.6rem;
+  font-size: 1.45rem;
   line-height: 1.3;
 }
 .lp-stats-long strong {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
 }
 .lp-stats span {
   margin-top: 2px;
