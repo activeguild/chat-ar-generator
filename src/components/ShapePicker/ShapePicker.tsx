@@ -46,7 +46,7 @@ export function ShapePicker({ value, onChange }: Props) {
           <p className={styles.note}>見本の色は例です。いまの色のまま、形だけが変わります</p>
           <SampleChoices
             label="形の見本"
-            className={styles.samples}
+            narrow
             options={SAMPLES}
             multiple={false}
             value={[value]}

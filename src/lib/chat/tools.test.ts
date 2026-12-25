@@ -56,6 +56,14 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('環境音は 3D の編集画面で聞いて選べると案内し、「編集画面では鳴らない」とは伝えない（editor-sound-samples.md の R9）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.includes('環境音（features.ambientSound）'),
+    );
+    expect(line).toContain('「機能」の「環境音を聞いて選ぶ」で 1 つずつ聞いて選べる');
+    expect(line).not.toContain('編集画面では鳴らず');
+  });
+
   it('画像トラッキングの進め方と部品の説明に、押すと出る説明の付け方・やめ方・書く内容の決まりを含む（part-tap-info.md の R10）', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),

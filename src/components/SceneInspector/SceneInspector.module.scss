@@ -27,6 +27,16 @@
   font-size: rem($font-size-sm);
 }
 
+.notes {
+  display: grid;
+  gap: rem($spacing-sm);
+}
+
+// 文は見せず、場所だけを空けておく（読み上げにも出ない）
+.reserved {
+  visibility: hidden;
+}
+
 .error {
   margin: 0;
   color: $color-error;

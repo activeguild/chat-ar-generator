@@ -40,6 +40,7 @@ import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { PhotoSample } from '../PhotoSample/PhotoSample';
+import { SampleChoices } from '../SampleChoices/SampleChoices';
 import { objectName, type SceneSelection } from '../SceneHierarchy/SceneHierarchy';
 import { ScenePicker } from '../ScenePicker/ScenePicker';
 import { ShapePicker } from '../ShapePicker/ShapePicker';
@@ -146,7 +147,9 @@ const TAP_BURST_NAMES: Record<(typeof TAP_BURSTS)[number], string> = {
   stars: '星',
 };
 
-const AMBIENT_SOUND_NAMES: Record<(typeof AMBIENT_SOUNDS)[number], string> = {
+type AmbientSound = (typeof AMBIENT_SOUNDS)[number];
+
+const AMBIENT_SOUND_NAMES: Record<AmbientSound, string> = {
   none: 'なし',
   waves: '波',
   rain: '雨',
@@ -159,6 +162,11 @@ const AMBIENT_SOUND_NAMES: Record<(typeof AMBIENT_SOUNDS)[number], string> = {
   cicadas: 'セミの声',
   windchime: '風鈴',
 };
+
+const SOUND_OPTIONS = AMBIENT_SOUNDS.map((value) => ({ value, label: AMBIENT_SOUND_NAMES[value] }));
+const SOUND_SAMPLES = SOUND_OPTIONS.map((option) =>
+  option.value === 'none' ? option : { ...option, sound: option.value },
+);
 
 const ENTRANCE_NAMES: Record<(typeof ENTRANCES)[number], string> = {
   pop: 'ふくらむ',
@@ -205,6 +213,9 @@ export function SceneInspector({
 
   const setLayout = (patch: Partial<Layout>) =>
     onChange({ ...config, layout: { ...layout, ...patch } as Layout });
+  const ambientSound = config.features.ambientSound ?? 'none';
+  const setAmbientSound = (sound: AmbientSound, separate?: boolean) =>
+    onChange({ ...config, features: { ...config.features, ambientSound: sound } }, separate);
   const setBackgroundType = (type: Background['type']) => {
     const next = switchBackground(config, type, uploads, originalBackground);
     setWantImageFor(next === null ? background : null);
@@ -395,22 +406,33 @@ export function SceneInspector({
           )}
           <SelectField
             label="環境音"
-            value={config.features.ambientSound ?? 'none'}
-            options={AMBIENT_SOUNDS.map((value) => ({ value, label: AMBIENT_SOUND_NAMES[value] }))}
-            onChange={(ambientSound) =>
-              onChange({ ...config, features: { ...config.features, ambientSound } })
-            }
+            value={ambientSound}
+            options={SOUND_OPTIONS}
+            onChange={(sound) => setAmbientSound(sound)}
           />
-          {playsAmbientSound(config) && (
+          <FoldGroup title="環境音を聞いて選ぶ">
+            <SampleChoices
+              label="環境音の見本"
+              narrow
+              options={SOUND_SAMPLES}
+              multiple={false}
+              value={[ambientSound]}
+              setValue={([sound]) => {
+                if (sound !== ambientSound) setAmbientSound(sound as AmbientSound, true);
+              }}
+            />
+          </FoldGroup>
+          {/* 見本より上に出す・「なし」で場所ごと消すと、見本の位置が動いて、続けて押したときに隣に当たる */}
+          <div className={`${styles.notes} ${playsAmbientSound(config) ? '' : styles.reserved}`}>
             <p className={styles.note}>
-              編集画面では鳴りません。書き出したページで体験を始めると流れます
+              3D ビューでは鳴りません。書き出したページで体験を始めると流れます
             </p>
-          )}
-          {playsAmbientSound(config) && config.ui.sound === 'none' && (
-            <p className={styles.note}>
-              音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
-            </p>
-          )}
+            {config.ui.sound === 'none' && (
+              <p className={styles.note}>
+                音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです
+              </p>
+            )}
+          </div>
         </FieldGroup>
       )}
       {selection.section === 'ui' && (

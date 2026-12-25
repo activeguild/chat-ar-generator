@@ -160,6 +160,25 @@ describe('SampleChoices', () => {
     expect(setValue).toHaveBeenLastCalledWith([]);
   });
 
+  it('細い列で使うときは、2 列は並ぶ格子にする', () => {
+    const list = (narrow?: boolean) => {
+      const { container, unmount } = render(
+        <SampleChoices
+          options={options}
+          multiple={false}
+          setValue={vi.fn()}
+          value={[]}
+          narrow={narrow}
+        />,
+      );
+      const classes = container.querySelector('ul')?.className;
+      unmount();
+      return classes;
+    };
+    expect(list(true)).toBe('list narrow');
+    expect(list()).toBe('list');
+  });
+
   describe('環境音を聞く（sound-choice-samples.md）', () => {
     const sounds = [
       { label: '波', value: 'sound-waves', sound: 'waves' },
