@@ -39,6 +39,7 @@ import {
 } from './shapes.js';
 import { createSparkPoints, dotTexture } from './spark-points.js';
 import { cameraTrouble, showTrouble } from './start-trouble.js';
+import { createStartWait } from './start-wait.js';
 import { keepScreenAwake } from './wake-lock.js';
 
 const DEG = Math.PI / 180;
@@ -145,6 +146,7 @@ export function startImageTracking(THREE, config) {
   const $ = (id) => document.getElementById(id);
   const note = $('note');
   const aim = createAimGuide({ guide: $('guide'), tips: $('aimTips') });
+  const wait = createStartWait($('startWait'));
   const editor = config.editor ?? null;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
@@ -1509,6 +1511,7 @@ void main() {
     playback.cut();
     playback.stop();
     aim.hide();
+    wait.end();
     showTrouble(note, kind, { preview });
   }
 
@@ -1752,6 +1755,7 @@ void main() {
       showError('noApi');
       return;
     }
+    wait.show('engine');
     let XR8;
     try {
       XR8 = await withinTimeout(engine);
@@ -1784,8 +1788,11 @@ void main() {
             tellCamera(XR8, canvasWidth, canvasHeight);
           },
           onCameraStatusChange: ({ status, reason }) => {
+            if (status === 'requesting') wait.show('allow');
+            if (status === 'hasStream') wait.show('camera');
             if (status === 'hasVideo') {
               cameraReady = true;
+              wait.end();
               // iPhone で戻ってきたときなど、見つけている間にカメラを開き直すことがある
               if (!found) aim.show();
             }

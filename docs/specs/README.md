@@ -199,3 +199,4 @@
 | [lp-turning-scenery.md](./lp-turning-scenery.md) | LP（開始画面）の後ろで、体験の景色をゆっくり回して見せる（360 度） | 確定 |
 | [editor-part-picker.md](./editor-part-picker.md) | LP の編集画面で、足す部品を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-tap-sound.md](./image-tracking-tap-sound.md) | 画像トラッキングの体験で、画面を押すと音が鳴るようにする | 確定 |
+| [image-tracking-start-wait.md](./image-tracking-start-wait.md) | 画像トラッキングを始めてからカメラが映るまで、準備中とカメラの許可の案内を出す | 確定 |
