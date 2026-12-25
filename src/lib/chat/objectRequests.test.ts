@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { Ar360Config } from '../ar360/config';
-import { objectRequests } from './objectRequests';
+import { objectRequests, pointsByOrder } from './objectRequests';
 import { SYSTEM_PROMPT } from './prompt';
 
 type Item = Ar360Config['objects'][number];
@@ -120,6 +120,17 @@ describe('objectRequests（chat-point-object.md）', () => {
   it('画像トラッキングと、まだ設定が無いときは null', () => {
     expect(objectRequests(null, 0)).toBeNull();
     expect(objectRequests(itConfig, 0)).toBeNull();
+  });
+
+  it('すべての案の文を「順番で物を指す文」と見分け、関係の無い文は見分けない（R5）', () => {
+    for (const label of ['', 'りんご']) {
+      const texts = objectRequests(withThird({ label }), 2)?.requests.map((r) => r.text) ?? [];
+      expect(texts).not.toEqual([]);
+      expect(texts.filter((text) => !pointsByOrder(text))).toEqual([]);
+    }
+    expect(pointsByOrder('3番目の物を赤く')).toBe(true);
+    expect(pointsByOrder('３番目の物を赤く')).toBe(true);
+    for (const text of ['', '背景を海に', '物を 3 個に']) expect(pointsByOrder(text)).toBe(false);
   });
 
   it('Claude への指示に、文と同じ書き方の例と、何番目かの数え方がある（R9）', () => {

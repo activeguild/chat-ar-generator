@@ -15,6 +15,7 @@ import {
   sendMessage,
   uploadImage,
 } from '../../lib/api/projects';
+import { STALE_OBJECT } from '../../lib/chat/objectRequests';
 import type { ProjectView, Question } from '../../lib/projects/types';
 import { EMPTY_USAGE } from '../../lib/projects/usage';
 import {
@@ -2796,11 +2797,10 @@ describe('ChatScreen', () => {
         await open(done({ config }));
         touch(1);
         await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
-        const reason = '送る前に AR が変わりました';
-        vi.mocked(sendMessage).mockRejectedValue(new ApiError(reason, 409));
+        vi.mocked(sendMessage).mockRejectedValue(new ApiError(STALE_OBJECT, 409));
         vi.mocked(fetchProject).mockResolvedValue(done({ config, publishedVersion: 2 }));
         await userEvent.click(screen.getByRole('button', { name: '送信' }));
-        expect(await screen.findByText(reason)).toBeInTheDocument();
+        expect(await screen.findByText(STALE_OBJECT)).toBeInTheDocument();
         expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
           kind: 'text',
           text: '「りんご」（2 番目の物）を、いまより大きくしてください。',
@@ -2809,12 +2809,60 @@ describe('ChatScreen', () => {
         expect(composer()).toHaveValue('');
       });
 
-      it('入れた文を消して書き直したら、版を付けずに送る（R5）', async () => {
+      it('別のタブの確定を Claude が受け取っている間に送っても、文が消えた理由を出す（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        vi.mocked(sendMessage).mockRejectedValue(new ApiError('前の返答を待っています', 409));
+        vi.mocked(fetchProject).mockResolvedValue(
+          done({ config, publishedVersion: 2, waiting: true }),
+        );
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(await screen.findByText(STALE_OBJECT)).toBeInTheDocument();
+        expect(composer()).toHaveValue('');
+      });
+
+      it('物を指す文を書き足した・直したときも版を付けて送り、断られた後に送り直しても同じ版を付ける（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        await userEvent.type(composer(), '{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}');
+        await userEvent.type(composer(), 'たい');
+        const text = '「りんご」（2 番目の物）を、いまより大きくしてたい';
+        vi.mocked(sendMessage).mockRejectedValue(new ApiError(STALE_OBJECT, 409));
+        vi.mocked(fetchProject).mockResolvedValue(done({ config, publishedVersion: 2 }));
+        for (const count of [1, 2]) {
+          await userEvent.click(screen.getByRole('button', { name: '送信' }));
+          await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(count));
+          expect(await screen.findByText(STALE_OBJECT)).toBeInTheDocument();
+          expect(sendMessage).toHaveBeenLastCalledWith('p1', {
+            kind: 'text',
+            text,
+            baseVersion: 1,
+          });
+          expect(composer()).toHaveValue(text);
+        }
+      });
+
+      it('入力欄を空にした後に自分で書いた文は、「2 番目の物」とあっても版を付けない（R5）', async () => {
         await open(done({ config }));
         touch(1);
         await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
         await userEvent.clear(composer());
-        await userEvent.type(composer(), '背景を海に');
+        await userEvent.type(composer(), '2 番目の物を赤く');
+        vi.mocked(sendMessage).mockResolvedValue(done({ config }));
+        await userEvent.click(screen.getByRole('button', { name: '送信' }));
+        expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
+          kind: 'text',
+          text: '2 番目の物を赤く',
+        });
+      });
+
+      it('入れた文から物を指す所を消したら、版を付けずに送る（R5）', async () => {
+        await open(done({ config }));
+        touch(1);
+        await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
+        fireEvent.change(composer(), { target: { value: '背景を海に' } });
         vi.mocked(sendMessage).mockResolvedValue(done({ config }));
         await userEvent.click(screen.getByRole('button', { name: '送信' }));
         expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {

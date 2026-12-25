@@ -3,6 +3,15 @@ import { OBJECT_SCALE } from '../ar360/config';
 import { SHAPE_NAMES } from '../ar360/shapeNames';
 import type { NextRequest } from './nextRequests';
 
+/** 物を順番で指す文を、別の所で書き出し直した後に送ったとき */
+export const STALE_OBJECT =
+  '送る前に AR が変わり、「3 番目の物」のような指し方が別の物になっているかもしれません。入力欄を空にして、直したい物をもう一度押してください';
+
+/** 「3 番目の物」のように、順番で物を指しているか（書き直した空白・全角の数字も） */
+export function pointsByOrder(text: string): boolean {
+  return /[\d０-９]\s*番目/.test(text);
+}
+
 /** プレビューで押した物の頼み方（docs/specs/chat-point-object.md）。まだ設定が無い・物を指していない番号なら null */
 export function objectRequests(
   config: ArConfig | null,

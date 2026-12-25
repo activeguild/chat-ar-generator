@@ -23,7 +23,7 @@ import { ANSWER_MESSAGES, type Answer, MAX_ANSWER_TEXT, SKIP_IMAGE } from '../..
 import { type EditTarget, restoreBubble } from '../../lib/chat/edit';
 import { canFinish } from '../../lib/chat/finish';
 import { nextRequests } from '../../lib/chat/nextRequests';
-import { objectRequests } from '../../lib/chat/objectRequests';
+import { objectRequests, pointsByOrder, STALE_OBJECT } from '../../lib/chat/objectRequests';
 import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
@@ -90,7 +90,10 @@ function shouldStart(project: ProjectView): boolean {
 }
 
 /** 送信の時点で画面に出ていたプロジェクトのうち、受け付けたかの判定に使うもの */
-type Sent = Pick<ProjectView, 'updatedAt'> & { timeline: number; uploads: number };
+type Sent = Pick<ProjectView, 'updatedAt' | 'publishedVersion'> & {
+  timeline: number;
+  uploads: number;
+};
 
 type Place = 'chat' | 'history';
 
@@ -185,10 +188,11 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     load.phase === 'ready' ? load.project.timeline.map((item) => item.kind === 'user') : null,
   );
   // 送信の時点の画面の内容。送信の関数の依存に load を入れると、開いたときの読み込みの effect がやり直しになるので ref で持つ
-  const shown = useRef<Sent>({ updatedAt: '', timeline: 0, uploads: 0 });
+  const shown = useRef<Sent>({ updatedAt: '', publishedVersion: 0, timeline: 0, uploads: 0 });
   const setProject = useCallback((project: ProjectView) => {
     shown.current = {
       updatedAt: project.updatedAt,
+      publishedVersion: project.publishedVersion,
       timeline: project.timeline.length,
       uploads: project.uploads.length,
     };
@@ -345,10 +349,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     setWasThinking(thinking);
     if (thinking && load.phase === 'ready') setWaitedFrom(load.project.timeline.length);
   }
-  // 書き出し直すと、文に書いた「3 番目の物」が別の物になりうる。書き足した文は、失わせないよう残す
-  if (pickedAt !== null && load.phase === 'ready' && load.project.publishedVersion !== pickedAt) {
+  // 書き出し直すと、文に書いた「3 番目の物」が別の物になりうる。書き足した文は、失わせないよう残し、
+  // 送ったときに断れるよう、欄が空になるまで選んだときの版を持っておく
+  const stale =
+    pickedAt !== null && load.phase === 'ready' && load.project.publishedVersion !== pickedAt;
+  if (pickedAt !== null && (draft === '' || (stale && draft === picked))) {
     setPickedAt(null);
-    if (draft === picked) setDraft('');
+    setDraft('');
   }
   useTabTitle(
     load.phase === 'ready'
@@ -433,11 +440,13 @@ export function ChatScreen({ projectId }: { projectId: string }) {
     event.preventDefault();
     const text = draft.trim();
     if (text.length === 0) return;
-    const pointed = pickedAt !== null && draft.includes(picked);
+    const pointed = pickedAt !== null && pointsByOrder(text);
     void (async () => {
       // 受け付けられていたら欄を空にする（残すと同じ文を二重に送りやすい）
       if (await send({ kind: 'text', text, ...(pointed && { baseVersion: pickedAt }) }))
         setDraft('');
+      // 別の返答を待っていて断られたときは理由が出ないので、版が変わって文が消えたことを伝える
+      else if (pointed && shown.current.publishedVersion !== pickedAt) showProblem(STALE_OBJECT);
     })();
   };
 

@@ -15,6 +15,7 @@ import { uploadPreviewFile } from '../ar360/scenes';
 import { type AgentDeps, runTurn, type TurnInput, TurnInputError } from '../chat/agent';
 import { type ClaudeCodeSdk, runClaudeCodeTurn } from '../chat/claudeCode';
 import type { EditTarget } from '../chat/edit';
+import { STALE_OBJECT } from '../chat/objectRequests';
 import { configError } from '../chat/setConfig';
 import { awaitingStart, copyBubble, copyNotice, exampleBubble, ideaBubble } from '../chat/start';
 import type { ImageColors } from '../images/imageColors';
@@ -56,7 +57,7 @@ export const SERVICE_MESSAGES = {
   unreadable: 'このプロジェクトは読み込めません',
   notPublished: 'まだ設定を書き出していません',
   staleEdit: '編集中に設定が変わりました。開き直してください',
-  staleObject: '送る前に AR が変わりました。直したい物をもう一度押して、選び直してください',
+  staleObject: STALE_OBJECT,
   missingVersion: 'このバージョンはもう残っていません',
   currentVersion: 'このバージョンは、いまの内容です',
   invalidVersion: 'この内容は、いまの決まりに合わないため戻せません',
