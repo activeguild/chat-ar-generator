@@ -9,6 +9,8 @@ export type ImageColors = { main: { color: string; share: number }[]; edge?: str
 const MAX_COLORS = 8;
 /** 1 つの色にまとめる近さ（RGB の距離）。JPEG のばらつきより広く、白地の上の淡い色（白との差 30 ほど）より狭い */
 const SAME = 24;
+/** 白・黒・灰色とみなす、RGB のいちばん大きい成分と小さい成分の差の上限 */
+const GRAY = 24;
 const MIN_SHARE = 0.01;
 const EDGE_SHARE = 0.95;
 const HALF_OPAQUE = 128;
@@ -65,6 +67,17 @@ function groupColors(points: Point[]): Group[] {
   return groups.sort((a, b) => b.count - a.count);
 }
 
+/**
+ * 伝える色を選ぶ。灰色のグラデーションの地が 8 色を埋めて会社の色が落ちないよう、あふれるときは白・黒・灰色から外す
+ */
+function pick(groups: Group[]): Group[] {
+  const isGray = ({ color }: Group) => Math.max(...color) - Math.min(...color) <= GRAY;
+  const vivid = groups.filter((group) => !isGray(group));
+  return [...vivid, ...groups.filter(isGray)]
+    .slice(0, MAX_COLORS)
+    .sort((a, b) => b.count - a.count);
+}
+
 /** RGBA の画素から主な色を数える。見える画素が無ければ null */
 export function imageColors(
   data: Uint8ClampedArray,
@@ -86,12 +99,11 @@ export function imageColors(
   }
   const [widest, ...rest] = groupColors(seen);
   if (widest === undefined) return null;
-  const main = [widest, ...rest.filter((group) => group.count >= seen.length * MIN_SHARE)]
-    .slice(0, MAX_COLORS)
-    .map(({ color, count }) => ({
-      color: hex(color),
-      share: Math.max(1, Math.round((count / seen.length) * 100)),
-    }));
+  const wide = rest.filter((group) => group.count >= seen.length * MIN_SHARE);
+  const main = pick([widest, ...wide]).map(({ color, count }) => ({
+    color: hex(color),
+    share: Math.max(1, Math.round((count / seen.length) * 100)),
+  }));
   const around = width * height - Math.max(0, width - 2) * Math.max(0, height - 2);
   const edge = groupColors(border)[0];
   if (edge === undefined || edge.count < around * EDGE_SHARE) return { main };

@@ -74,6 +74,30 @@ describe('imageColors（image-colors.md）', () => {
     expect(many).toEqual({ main: [{ color: '#000000', share: 1 }] });
   });
 
+  it('R1: 灰色のグラデーションの地で 8 色を超えても、会社の色は残し、広い順に並べる', () => {
+    // 10 段の灰色の縦じま（1 段 10%）の中に、4% の赤
+    const at = (x: number, y: number): Rgba => {
+      if (x >= 40 && x < 60 && y >= 40 && y < 60) return RED;
+      const v = 255 - Math.floor(x / 10) * 25;
+      return [v, v, v, 255];
+    };
+    const main = read(100, 100, at)?.main ?? [];
+    expect(main).toHaveLength(8);
+    expect(main.at(-1)).toEqual({ color: '#D7263D', share: 4 });
+  });
+
+  it('R1: 灰色とみなすのは、成分の差が 24 まで', () => {
+    // 灰色 8 段と、2% の色みのある帯
+    const at = (diff: number) =>
+      read(100, 1, (x): Rgba => {
+        if (x >= 98) return [diff, 0, 0, 255];
+        const v = 255 - Math.floor(x / 12.25) * 32;
+        return [v, v, v, 255];
+      })?.main.map(({ color }) => color);
+    expect(at(24)).not.toContain('#180000');
+    expect(at(25)).toContain('#190000');
+  });
+
   it('R2: 近い色（距離 24 まで）は、広いほうの色 1 つにまとめる', () => {
     const at = (gray: number) =>
       read(10, 10, (x): Rgba => (x < 7 ? [0, 0, 0, 255] : [gray, 0, 0, 255]))?.main;
