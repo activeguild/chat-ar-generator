@@ -71,6 +71,27 @@ describe('cropFront（背景の正面を切り抜く。R3）', () => {
   });
 });
 
+describe('cropFront の向き（background-front.md の R5）', () => {
+  const image = new Image();
+  Object.defineProperties(image, { naturalWidth: { value: 6000 }, naturalHeight: { value: 3000 } });
+  /** 切り抜いた範囲の、画像の中での中央の x */
+  const centers = () =>
+    drawn('drawImage').map(({ args }) => (args[1] as number) + (args[3] as number) / 2);
+
+  it('正面にした向きを中央にして切り抜く', () => {
+    cropFront(image, 90);
+    expect(centers()).toEqual([4500]);
+    calls = [];
+    cropFront(image, -90);
+    expect(centers()).toEqual([1500]);
+  });
+
+  it.each([180, -180])('画像の端をまたぐ %d 度では、反対の端の続きも並べて描く', (turn) => {
+    cropFront(image, turn);
+    expect(centers()).toEqual([6000, 0]);
+  });
+});
+
 describe('drawPhotoSample（見本を描く。R2・R6）', () => {
   const ui = { photo: 'bottom', photoCaption: ' #春フェス ', photoDate: true, photoFrame: 'white' };
 

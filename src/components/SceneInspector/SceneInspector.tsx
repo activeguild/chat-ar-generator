@@ -20,9 +20,16 @@ import {
   transformObject,
   type Vector3,
 } from '../../lib/ar360/editing';
+import { withTurn } from '../../lib/ar360/front';
 import { decoratesPhoto } from '../../lib/ar360/photoSample';
 import { AMBIENT_DEFAULT_COLORS, ambientOf } from '../../lib/ar360/presets';
-import { panoramaFile, SCENES, type SceneId, sceneName } from '../../lib/ar360/scenes';
+import {
+  panoramaFile,
+  panoramaPreviewFile,
+  SCENES,
+  type SceneId,
+  sceneName,
+} from '../../lib/ar360/scenes';
 import type { ImagePurpose, UploadedImage } from '../../lib/projects/types';
 import { AlignOthers } from '../AlignOthers/AlignOthers';
 import { Button } from '../Button/Button';
@@ -35,6 +42,7 @@ import {
   TextField,
 } from '../EditFields/EditFields';
 import { FoldGroup } from '../FoldGroup/FoldGroup';
+import { FrontPicker } from '../FrontPicker/FrontPicker';
 import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
@@ -308,11 +316,25 @@ export function SceneInspector({
               }}
             />
           )}
+          {!wantImageBackground && (
+            <FoldGroup title="正面の向きを変える">
+              <FrontPicker
+                image={`/ar/${projectId}/${panoramaPreviewFile(background, uploads) ?? panoramaFile(background)}`}
+                turn={background.turn ?? 0}
+                onChange={(turn) => onChange({ ...config, background: withTurn(background, turn) })}
+              />
+            </FoldGroup>
+          )}
           {background.type === 'scene' && !wantImageBackground && (
             <ScenePicker
               value={background.scene}
               blursIntoLp={config.lp.background.type === 'blurredPanorama'}
-              onChange={(scene) => onChange({ ...config, background: { type: 'scene', scene } })}
+              onChange={(scene) => {
+                // いまと同じ景色を押し直しても、選んだ正面の向きを残す
+                if (scene !== background.scene) {
+                  onChange({ ...config, background: { type: 'scene', scene } });
+                }
+              }}
             />
           )}
         </FieldGroup>

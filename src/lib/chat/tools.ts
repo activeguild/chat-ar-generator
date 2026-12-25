@@ -410,11 +410,18 @@ export const TOOLS: BetaTool[] = [
         background: {
           type: 'object',
           description:
-            '360 度背景。用意した景色なら type "scene" と scene（景色の id）だけ。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ。色で空や山を描く背景は作れない',
+            '360 度背景。用意した景色なら type "scene" と scene（景色の id）。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）。どちらにも turn を付けられる。色で空や山を描く背景は作れない',
           properties: {
             type: { type: 'string', enum: ['scene', 'image'] },
             scene: { type: 'string', enum: [...SCENE_IDS], description: '景色の id' },
             file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
+            turn: {
+              type: 'integer',
+              minimum: -180,
+              maximum: 180,
+              description:
+                '画像のどこを体験の正面にするか。画像の中央から右へ何度の所か（-180〜180 の整数。左は負）。省略・0 は画像の中央。同じ背景のまま省くと前の値が残る（戻すときは 0 を書く。別の背景に替えた書き出しでは残らない）',
+            },
           },
           required: ['type'],
         },

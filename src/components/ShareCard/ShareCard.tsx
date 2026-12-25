@@ -55,10 +55,12 @@ export function ShareCard({ projectId, version, style }: Props) {
   const card = outcome !== null && 'url' in outcome ? outcome : null;
 
   const makeCard = async (url: string, localOnly: boolean): Promise<Outcome> => {
-    const { kind, file } = style.picture;
+    const { kind, file, turn } = style.picture;
     let picture: LoadedPicture | null = null;
     try {
-      if (withPicture) picture = { kind, image: await loadPicture(`/ar/${projectId}/${file}`) };
+      if (withPicture) {
+        picture = { kind, turn, image: await loadPicture(`/ar/${projectId}/${file}`) };
+      }
     } catch (cause) {
       return failed(cause, PICTURE_FAILED);
     }

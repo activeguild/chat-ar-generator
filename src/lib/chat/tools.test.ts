@@ -1027,11 +1027,18 @@ describe('TOOLS', () => {
             background: {
               type: 'object',
               description:
-                '360 度背景。用意した景色なら type "scene" と scene（景色の id）だけ。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ。色で空や山を描く背景は作れない',
+                '360 度背景。用意した景色なら type "scene" と scene（景色の id）。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）。どちらにも turn を付けられる。色で空や山を描く背景は作れない',
               properties: {
                 type: { type: 'string', enum: ['scene', 'image'] },
                 scene: { type: 'string', enum: [...SCENE_IDS], description: '景色の id' },
                 file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
+                turn: {
+                  type: 'integer',
+                  minimum: -180,
+                  maximum: 180,
+                  description:
+                    '画像のどこを体験の正面にするか。画像の中央から右へ何度の所か（-180〜180 の整数。左は負）。省略・0 は画像の中央。同じ背景のまま省くと前の値が残る（戻すときは 0 を書く。別の背景に替えた書き出しでは残らない）',
+                },
               },
               required: ['type'],
             },
@@ -1970,6 +1977,21 @@ describe('prompt の LP と画像', () => {
   it('360 度背景の写真を頼むときは、背景の用途のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
       '360 度背景にする写真（360 度カメラで撮った写真など）を頼むときは、ask_user を image: true・purpose: "background" で呼ぶ。回答で横:縦が 2:1 と伝えられたら、聞き直さずにそのまま背景に使ってよい。2:1 でないと伝えられたら、ゆがむことを伝えて使うかを確かめ、同意を得るまで set_ar_config で使わない',
+    );
+  });
+
+  it('背景の正面の向きは頼まれたときだけ変え、見えない画像の中身を推測させない（background-front.md の R6）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '画像はあなたには見えないので、何がどちらに写っているかを推測で答えない',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '右は 90、左は -90、後ろは 180 を、いまの turn に足す。足して 180 を超えたら 360 を引き、-180 より小さければ 360 を足す',
+    );
+    expect(SYSTEM_PROMPT).toContain('3D の編集画面の「背景」の「正面の向きを変える」');
+    expect(SYSTEM_PROMPT).toContain('画像の中央に戻すときは 0 を書く');
+    // 「向きは変えられない」が残ると、頼まれても断る
+    expect(SYSTEM_PROMPT).toContain(
+      '景色の画像そのもの（色・明るさ・写っている物）は変えられず（正面にする向きだけは background.turn で変えられる）',
     );
   });
 

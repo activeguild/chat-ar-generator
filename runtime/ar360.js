@@ -457,6 +457,14 @@ export function loadPanorama(load, { panorama, panoramaPreview }, show, finished
   );
 }
 
+/**
+ * 背景の球を回す角度（ラジアン）。画像の中央から右へ turn 度の所を、体験の正面に向ける（docs/specs/background-front.md）。
+ * 球に貼った画像の中央は、回さなければ正面から左へ 90 度の所にある
+ */
+export function skyAngle(turn = 0) {
+  return -Math.PI / 2 + (turn * Math.PI) / 180;
+}
+
 // 景色の切り替え（docs/specs/find-game-clear-scene.md）。暗くなる・明るくなるのにかける秒数
 const SCENE_DIM_SECONDS = 0.6;
 const SCENE_BRIGHTEN_SECONDS = 0.9;
@@ -636,9 +644,15 @@ export function startAr360(THREE, config) {
   skyGeo.scale(-1, 1, 1); // 内側から見ても画像が鏡写しにならないように裏返す
   const NO_PANORAMA = 0x0e1830; // 画像を読み込み終わるまでの暗い背景
   const skyMat = new THREE.MeshBasicMaterial({ color: NO_PANORAMA });
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  sky.visible = false;
+  world.add(sky);
   const sceneChange = createSceneChange({
     show(tex) {
-      if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+      if (tex) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        sky.rotation.y = skyAngle(tex.userData.turn);
+      }
       skyMat.map = tex;
       skyMat.color.set(tex ? 0xffffff : NO_PANORAMA);
       skyMat.needsUpdate = true;
@@ -673,7 +687,11 @@ export function startAr360(THREE, config) {
   loadPanorama(
     loadTexture,
     config,
-    (tex) => sceneChange.arrive('base', tex),
+    (tex) => {
+      // 選んだ正面の向きは始めの景色だけのもので、全部見つけたときの景色は画像の中央を正面にする
+      tex.userData.turn = config.background.turn;
+      sceneChange.arrive('base', tex);
+    },
     (ok) => {
       loaded(ok ? '' : '360度画像を読み込めませんでした。');
       loadClearScene('base');
@@ -684,10 +702,6 @@ export function startAr360(THREE, config) {
       if (lpPano) lpPano.style.backgroundImage = `url("${config.panorama}")`;
     },
   );
-  const sky = new THREE.Mesh(skyGeo, skyMat);
-  sky.rotation.y = -Math.PI / 2; // 画像の中央が「正面」に来るように回す
-  sky.visible = false;
-  world.add(sky);
 
   let camOk = false;
   function setBg(m) {

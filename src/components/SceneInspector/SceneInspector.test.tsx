@@ -851,6 +851,53 @@ describe('SceneInspector', () => {
     expect(list()).toBeInTheDocument();
   });
 
+  it('正面の向き（background-front.md の R3・R4）: つまみで変え、別の景色・画像を選ぶと中央に戻る', async () => {
+    const turned = { ...editConfig, background: { ...BEACH, turn: 30 } };
+    const { container } = render(<Harness initial={turned} start={section('background')} />);
+    const slider = () => screen.getByRole('slider', { name: '正面にする向き' });
+    const strip = () =>
+      container.querySelector<HTMLElement>('[style*="background-image"]')?.style.backgroundImage;
+    expect(slider()).toHaveValue('30');
+    expect(strip()).toBe('url("/ar/p1/scene-beach-day-preview.jpg")');
+    fireEvent.input(slider(), { target: { value: '90' } });
+    fireEvent(slider(), new Event('change', { bubbles: true }));
+    expect(latest.background).toEqual({ ...BEACH, turn: 90 });
+    // いまと同じ景色を押し直しても、向きは残る
+    await userEvent.click(screen.getByRole('button', { name: '昼の海辺' }));
+    expect(latest.background).toEqual({ ...BEACH, turn: 90 });
+    await userEvent.click(screen.getByRole('button', { name: '竹林の道' }));
+    expect(latest.background).toEqual({ type: 'scene', scene: 'bamboo-path' });
+    expect(slider()).toHaveValue('0');
+    await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
+    // 粗い画像の無いアップロードは、元の画像で見せる
+    expect(strip()).toBe('url("/ar/p1/image-2.png")');
+    fireEvent.input(slider(), { target: { value: '-45' } });
+    fireEvent(slider(), new Event('change', { bubbles: true }));
+    expect(latest.background).toEqual({ type: 'image', file: 'image-2.png', turn: -45 });
+    await userEvent.selectOptions(screen.getByLabelText('360 度画像'), 'image-1.jpg');
+    expect(latest.background).toEqual({ type: 'image', file: 'image-1.jpg' });
+  });
+
+  it('正面の向き（background-front.md の決定 4）: 始めは閉じている', async () => {
+    render(
+      <FoldProvider>
+        <SceneInspector
+          projectId="p1"
+          config={{ ...editConfig, background: BEACH }}
+          uploads={[]}
+          errors={[]}
+          originalBackground={null}
+          selection={section('background')}
+          onChange={vi.fn()}
+          onUpload={vi.fn()}
+        />
+      </FoldProvider>,
+    );
+    expect(screen.queryByRole('slider')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '正面の向きを変える' }));
+    expect(screen.getByRole('slider', { name: '正面にする向き' })).toBeInTheDocument();
+  });
+
   it('画像が 1 枚も無ければ、画像の背景はアップロードしてから切り替わる', async () => {
     const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 9, height: 9, bytes: 1 }));
     const sky = { ...editConfig, background: BEACH };
@@ -869,6 +916,8 @@ describe('SceneInspector', () => {
     expect(kind).toHaveValue('image');
     expect(latest.background).toEqual(BEACH);
     expect(within(group).queryByRole('list', { name: '景色' })).toBeNull();
+    // まだ背景になっていないので、向きも選べない（background-front.md の R3）
+    expect(within(group).queryByRole('slider')).toBeNull();
     await userEvent.upload(
       within(group).getByLabelText('360 度画像をアップロード'),
       new File(['x'], 'a.png', { type: 'image/png' }),
@@ -1498,7 +1547,7 @@ describe('SceneInspector', () => {
       onChange,
       onUpload,
     };
-    const { rerender } = render(<SceneInspector config={sky} {...props} />);
+    const { rerender } = render(<SceneInspector config={sky} {...props} />, { wrapper: OpenFolds });
     await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
     await userEvent.upload(
       screen.getByLabelText('360 度画像をアップロード'),
@@ -1526,7 +1575,7 @@ describe('SceneInspector', () => {
       onChange: vi.fn(),
       onUpload: vi.fn(),
     };
-    const { rerender } = render(<SceneInspector config={sky} {...props} />);
+    const { rerender } = render(<SceneInspector config={sky} {...props} />, { wrapper: OpenFolds });
     await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
     expect(screen.queryByRole('list', { name: '景色' })).toBeNull();
     const before = {
