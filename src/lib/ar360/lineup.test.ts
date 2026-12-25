@@ -13,7 +13,7 @@ import { renderAr360Page } from './page';
 
 type Entry = Extract<LpBlock, { type: 'lineup' }>['entries'][number];
 const entry = (patch: object = {}) =>
-  ({ name: 'コーヒー', sub: '450 円', detail: '深煎り\n自家焙煎', ...patch }) as Entry;
+  ({ file: '', name: 'コーヒー', sub: '450 円', detail: '深煎り\n自家焙煎', ...patch }) as Entry;
 const lineup = (...entries: Entry[]): LpBlock => ({ type: 'lineup', entries });
 const start: LpBlock = { type: 'button', text: '始める' };
 const withBlocks = <T extends { lp: object }>(config: T, ...blocks: LpBlock[]): T => ({
@@ -46,6 +46,12 @@ describe('紹介の一覧の設定（lp-lineup.md の R1）', () => {
     [[entry({ sub: 'あ'.repeat(31) })], 'entries.0.sub: 30 文字以下にしてください'],
     [[entry({ detail: 'あ'.repeat(101) })], 'entries.0.detail: 100 文字以下にしてください'],
     [[entry({ sub: undefined })], 'entries.0.sub: 必須です'],
+    // 会話で書き出し直したときの書き忘れで、写真が黙って消えない
+    [[entry({ file: undefined })], 'entries.0.file: 必須です'],
+    [
+      [entry({ file: '../a.jpg' })],
+      'entries.0.file: アップロードした画像の名前（例 image-1.jpg）か、写真が無ければ空の文字にしてください',
+    ],
   ])('範囲の外（%#）は、どちらでも断る', (entries, error) => {
     const refused = { ok: false, errors: [`lp.blocks.0.${error}`] };
     expect(parseAr360Config(withBlocks(editConfig, lineup(...entries), start))).toEqual(refused);
@@ -112,7 +118,7 @@ describe('紹介の一覧のページ（lp-lineup.md の R1〜R3）', () => {
 
 describe('紹介の一覧の編集と、文の確かめ（lp-lineup.md の R4・R6）', () => {
   it('足したときは、写真の無い「名前」の組 1 つで始まる。画像が無くても足せる', () => {
-    expect(newBlock('lineup', [])).toEqual(lineup({ name: '名前', sub: '', detail: '' }));
+    expect(newBlock('lineup', [])).toEqual(lineup({ file: '', name: '名前', sub: '', detail: '' }));
   });
 
   it('キャンバスからの書き換えの知らせでは変わらない', () => {
@@ -122,7 +128,7 @@ describe('紹介の一覧の編集と、文の確かめ（lp-lineup.md の R4・
   });
 
   it('公開の前に確かめる文に出し、「名前」のままなら仮の文と知らせる', () => {
-    const block = lineup(entry(), { name: '名前', sub: '', detail: '' });
+    const block = lineup(entry(), { file: '', name: '名前', sub: '', detail: '' });
     const texts = pageTexts(withBlocks(editConfig, block, start))
       .flatMap((g) => g.items)
       .filter(({ name }) => name.startsWith('紹介 '));
@@ -143,7 +149,8 @@ describe('紹介の一覧を Claude に伝える（lp-lineup.md の R5）', () =
       '開始ボタンの後に置く提案をする',
       '名前・値段・肩書き・説明は、ユーザーが話したことだけを書き、作らない',
       '税込みか税抜きかも話したとおりに書く',
-      '写真が無い物は file を書かずに、文だけで出す',
+      '写真が無い物は file を空の文字にして、文だけで出す',
+      '変える依頼が無ければ前の file をそのまま書く',
       '押して商品のページを開く・買う・予約する・売り切れにすることはできない',
     ]) {
       expect(line).toContain(part);
@@ -154,7 +161,7 @@ describe('紹介の一覧を Claude に伝える（lp-lineup.md の R5）', () =
     for (const tool of TOOLS.slice(1)) {
       const schema = JSON.stringify(tool);
       expect(schema).toContain('"lineup"');
-      expect(schema).toContain('lineup（entries 1〜6 個、各 { name 1〜30 文字');
+      expect(schema).toContain('lineup（entries 1〜6 個、各 { file・name 1〜30 文字');
     }
   });
 });

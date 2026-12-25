@@ -256,7 +256,11 @@ const LpBlock = z.discriminatedUnion('type', [
         .array(
           z
             .object({
-              file: ImageFile.optional(),
+              // 写真が無ければ空の文字。省けるようにすると、会話で書き出し直したときの書き忘れで写真が黙って消える
+              file: z.string().refine((file) => file === '' || IMAGE_FILE.test(file), {
+                message:
+                  'アップロードした画像の名前（例 image-1.jpg）か、写真が無ければ空の文字にしてください',
+              }),
               name: z.string().min(1).max(30),
               sub: z.string().max(30),
               detail: z.string().max(100),

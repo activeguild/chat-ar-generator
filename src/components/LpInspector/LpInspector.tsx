@@ -885,11 +885,6 @@ function PhotosFields({
 type LineupBlock = Extract<LpBlock, { type: 'lineup' }>;
 type LineupEntry = LineupBlock['entries'][number];
 
-/** 写真を外した組。写真を選ぶ前と同じ形（file を持たない）に戻す */
-function withoutPhoto({ file: _, ...entry }: LineupEntry): LineupEntry {
-  return entry;
-}
-
 function LineupFields({
   block,
   uploads,
@@ -940,7 +935,7 @@ function LineupFields({
             label={`写真 ${i + 1}（無くてもよい）`}
             purpose="lp"
             uploads={uploads}
-            value={entry.file ?? null}
+            value={entry.file || null}
             onUpload={onUpload}
             onChange={(file) => replace(i, { ...entry, file })}
           />
@@ -949,8 +944,8 @@ function LineupFields({
               variant="ghost"
               icon={ImageOff}
               label={`${i + 1} つ目の写真を外す`}
-              disabled={entry.file === undefined}
-              onClick={() => replace(i, withoutPhoto(entry))}
+              disabled={entry.file === ''}
+              onClick={() => replace(i, { ...entry, file: '' })}
             />
             <IconButton
               variant="ghost"
@@ -980,7 +975,10 @@ function LineupFields({
         variant="soft"
         disabled={entries.length >= MAX_LINEUP}
         onClick={() =>
-          onChange({ ...block, entries: [...entries, { name: '名前', sub: '', detail: '' }] })
+          onChange({
+            ...block,
+            entries: [...entries, { file: '', name: '名前', sub: '', detail: '' }],
+          })
         }
       >
         <Plus size={16} aria-hidden="true" />

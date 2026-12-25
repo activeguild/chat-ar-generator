@@ -36,7 +36,7 @@ export function lpFiles(lp: Lp): string[] {
     if (block.type === 'image' || block.type === 'logo') files.push(block.file);
     if (block.type === 'photos') files.push(...block.photos.map((p) => p.file));
     if (block.type === 'lineup') {
-      files.push(...block.entries.flatMap(({ file }) => (file === undefined ? [] : [file])));
+      files.push(...block.entries.map(({ file }) => file).filter((file) => file !== ''));
     }
   }
   return files;

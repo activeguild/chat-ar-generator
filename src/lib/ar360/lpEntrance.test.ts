@@ -93,7 +93,7 @@ describe('LP の動きのページ（R1・R2・R3・R5）', () => {
         ],
       },
       { type: 'callout', title: '来場特典', text: '受付で', look: 'filled' },
-      { type: 'lineup', entries: [{ name: 'コーヒー', sub: '', detail: '' }] },
+      { type: 'lineup', entries: [{ file: '', name: 'コーヒー', sub: '', detail: '' }] },
     ];
     const render = (entrance: Lp['entrance']) =>
       new DOMParser().parseFromString(

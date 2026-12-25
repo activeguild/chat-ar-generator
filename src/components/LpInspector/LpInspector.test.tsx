@@ -488,7 +488,7 @@ describe('LpInspector', () => {
   });
 
   it('紹介の一覧: 写真を選ぶ・外す、文を直す、組を足す・消す・前後に動かす（lp-lineup.md の R4）', async () => {
-    const plain = (name: string) => ({ name, sub: '', detail: '' });
+    const plain = (name: string) => ({ file: '', name, sub: '', detail: '' });
     render(
       <Harness
         initial={withBlocks([
@@ -513,11 +513,10 @@ describe('LpInspector', () => {
     });
     type('値段・肩書きなど 1（30 文字まで。空でもよい）', '450 円');
     type('説明 1（100 文字まで。空でもよい）', '深煎り\n自家焙煎');
-    const coffee = { name: 'コーヒー', sub: '450 円', detail: '深煎り\n自家焙煎' };
+    const coffee = { file: '', name: 'コーヒー', sub: '450 円', detail: '深煎り\n自家焙煎' };
     expect(entries()).toEqual([{ ...coffee, file: 'image-2.png' }]);
     await userEvent.click(button('1 つ目の写真を外す'));
-    // 写真を選ぶ前と同じ形に戻す（undefined の項目を残さない）
-    expect(entries()).toStrictEqual([coffee]);
+    expect(entries()).toEqual([coffee]);
 
     await userEvent.click(add());
     expect(entries()).toEqual([coffee, plain('名前')]);

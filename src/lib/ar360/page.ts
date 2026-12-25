@@ -331,7 +331,7 @@ function blockHtml(
     case 'lineup':
       return `<ul class="lp-lineup" role="list">${block.entries
         .map(({ file, name, sub, detail }) => {
-          const image = file === undefined ? '' : `<img src="./${file}" alt="" loading="lazy">`;
+          const image = file === '' ? '' : `<img src="./${file}" alt="" loading="lazy">`;
           const price = sub.trim() === '' ? '' : `<span>${escapeHtml(sub)}</span>`;
           const text = detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`;
           return `<li>${image}<div><strong>${escapeHtml(name)}</strong>${price}${text}</div></li>`;
