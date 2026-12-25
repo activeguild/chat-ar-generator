@@ -458,6 +458,7 @@ const NESTED_SCRIPTS = [
   'auto-look.js',
   'come-back.js',
   'context-lost.js',
+  'find-hint.js',
   'firework-shapes.js',
   'found-list.js',
   'frame-pace.js',

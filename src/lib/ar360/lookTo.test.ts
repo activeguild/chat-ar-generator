@@ -119,6 +119,22 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
     expect(arrowTo(place, axes(hold({ pitch: 0 })), phone, 0)).not.toBeNull();
   });
 
+  it('右の端にだけ帯があれば、右は帯の手前まで、左は画面の端までを見える所とみなす（find-game-hint.md の R4）', () => {
+    const [width, from, to] = [844, 0, 752];
+    const wide = openArea(60 * DEG, width / 390, 0, 1);
+    const area = {
+      ...wide,
+      left: wide.width * (1 - from / (width / 2)),
+      right: wide.width * (to / (width / 2) - 1),
+    };
+    const at1m = (px: number) => ({ x: wide.width * (px / (width / 2) - 1), y: 0, z: -1 });
+    const point = (px: number) => arrowTo(at1m(px), axes(hold({ pitch: 0 })), area, 0);
+    expect(point(740)).toBeNull();
+    expect(point(764)).toBeCloseTo(0);
+    expect(point(2)).toBeNull();
+    expect(point(-10)).toBeCloseTo(Math.PI);
+  });
+
   it.each([
     ['上', 0, 45, 0, 90],
     ['下', 0, -45, 0, -90],
@@ -209,7 +225,7 @@ describe('arrowTo（説明の出ている物を指す矢印の向き。info-tour
 });
 
 describe('arrowSpot（矢印を置く所。info-tour.md の R5）', () => {
-  const area = { width: 400, top: 100, bottom: 500 };
+  const area = { left: 0, right: 400, top: 100, bottom: 500 };
   it.each([
     ['右', 0, 364, 300],
     ['左', 180, 36, 300],
@@ -222,8 +238,15 @@ describe('arrowSpot（矢印を置く所。info-tour.md の R5）', () => {
     expect(spot.top).toBeCloseTo(top);
   });
 
+  it('左右の端に操作の帯があれば、その内側の端に置く（find-game-hint.md の R2）', () => {
+    const between = { left: 92, right: 752, top: 60, bottom: 380 };
+    expect(arrowSpot(0, between).left).toBeCloseTo(716);
+    expect(arrowSpot(180 * DEG, between).left).toBeCloseTo(128);
+    expect(arrowSpot(90 * DEG, between).left).toBeCloseTo(422);
+  });
+
   it('見える所が矢印より低いときは、上下の真ん中に置く', () => {
-    const low = { width: 400, top: 100, bottom: 160 };
+    const low = { left: 0, right: 400, top: 100, bottom: 160 };
     for (const [angle, left] of [
       [0, 364],
       [90, 200],

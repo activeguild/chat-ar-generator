@@ -43,6 +43,7 @@ const full: Ar360Config = {
     completion: { type: 'message', heading: 'クリア', text: '' },
     tap: 'hearts',
     hideNames: true,
+    findHint: true,
     clearScene: 'beach-day',
     ambientSound: 'waves',
     tapSound: 'bell',
@@ -205,6 +206,24 @@ describe('nextRequests（360 度）', () => {
       '背景の景色を選び直す',
       '色や雰囲気を変える',
     ]);
+  });
+
+  it('見つけるゲームが ON で、はずれが無く、ヒントが OFF なら、ヒントを出す案を返す（find-game-hint.md の R9）', () => {
+    const LABEL = '見つからないときヒントを出す';
+    const make = (features: Partial<Ar360Config['features']>, decoy = false) =>
+      nextRequests({
+        ...editConfig,
+        objects: editConfig.objects.map((o, i) => ({ ...o, decoy: decoy && i === 0 })),
+        features: { ...editConfig.features, ...features },
+      });
+    expect(make({ findGame: true })).toContainEqual({
+      label: LABEL,
+      text: '見つけるゲームで、なかなか見つからないときに、残りの物がどちらにあるかのヒントを出してください。',
+    });
+    const labels = (requests: { label: string }[]) => requests.map((r) => r.label);
+    expect(labels(make({ findGame: true, findHint: true }))).not.toContain(LABEL);
+    expect(labels(make({ findGame: true }, true))).not.toContain(LABEL);
+    expect(labels(make({ findGame: false }))).not.toContain(LABEL);
   });
 
   it('見つけるゲームが ON で名前を隠していなければ、隠す案を返す（ラベルのある物が無ければ出さない）', () => {

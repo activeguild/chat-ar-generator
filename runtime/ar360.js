@@ -15,6 +15,7 @@ import {
   wakeSound,
 } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
+import { createFindHint, nearestInView } from './find-hint.js';
 import { burstAxes, createFireworks, RISE_SECONDS, riseDirection } from './firework-shapes.js';
 import { startFoundList } from './found-list.js';
 import { createFramePace } from './frame-pace.js';
@@ -375,15 +376,26 @@ export function sideBehind(place, { up, forward }, kept) {
 /**
  * 説明の出ている物のほうを指す矢印の、画面の中での向き（rad。右が 0、上が 90 度）。見える所（openArea）にあれば null。
  * place は物の場所（体験する人が原点）、camera はカメラの右・上・前の向き（right・up・forward。長さ 1）、
- * side は sideBehind の答え。画面の中の向きで返すので、スマホをどう傾けて持っていても、実際の向きを指す
+ * area の left・right は、左右の端に帯があるときの、中央からそれぞれの端までの長さ。side は sideBehind の答え。画面の中の向きで返すので、スマホをどう傾けて持っていても、実際の向きを指す
  */
-export function arrowTo(place, camera, { width, above, below, raise }, side) {
+export function arrowTo(
+  place,
+  camera,
+  { width, left = width, right: edge = width, above, below, raise },
+  side,
+) {
   const { right, up, forward } = camera;
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
   const x = dot(place, right);
   const y = dot(place, up);
   const front = dot(place, forward);
-  if (front > 0 && Math.abs(x) <= width * front && y <= above * front && y >= -below * front) {
+  if (
+    front > 0 &&
+    x <= edge * front &&
+    x >= -left * front &&
+    y <= above * front &&
+    y >= -below * front
+  ) {
     return null;
   }
   // 体の後ろにある物へは、頭の上や足の下を通る近道ではなく、体を回してもらう
@@ -402,16 +414,16 @@ export function arrowTo(place, camera, { width, above, below, raise }, side) {
 const ARROW_INSET = 36;
 
 /**
- * 矢印の中心を置く所（px）。見える所（幅 width、上の端 top・下の端 bottom）の中央から、矢印の向きへ進んだ端。
+ * 矢印の中心を置く所（px）。見える所（左右の端 left・right、上の端 top・下の端 bottom）の中央から、矢印の向きへ進んだ端。
  * 見える所が矢印より低ければ、上下はほとんど動かさない
  */
-export function arrowSpot(angle, { width, top, bottom }) {
-  const wide = Math.max(1, width / 2 - ARROW_INSET);
+export function arrowSpot(angle, { left, right, top, bottom }) {
+  const wide = Math.max(1, (right - left) / 2 - ARROW_INSET);
   const tall = Math.max(1, (bottom - top) / 2 - ARROW_INSET);
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
   const reach = Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall);
-  return { left: width / 2 + dx / reach, top: (top + bottom) / 2 - dy / reach };
+  return { left: (left + right) / 2 + dx / reach, top: (top + bottom) / 2 - dy / reach };
 }
 
 const NEAR_FOUND = 1.6;
@@ -994,6 +1006,20 @@ export function startAr360(THREE, config) {
     const top = headBottom() / window.innerHeight;
     return openArea(camera.fov * DEG, camera.aspect, top, cardTop / window.innerHeight);
   }
+  // スマホの横向きでは、操作の帯が左右の端に立つ。矢印を重ねず、帯の裏にある物を見えていることにもしない
+  const docks = [...document.querySelectorAll('.dock')];
+  function sideEdges() {
+    let left = 0;
+    let right = window.innerWidth;
+    for (const dock of docks) {
+      const { position, visibility } = getComputedStyle(dock);
+      if (position !== 'fixed' || visibility === 'hidden') continue;
+      const at = dock.getBoundingClientRect();
+      if (at.left < window.innerWidth / 2) left = Math.max(left, at.right);
+      else right = Math.min(right, at.left);
+    }
+    return { left, right };
+  }
   // 揺れている分は見ない（追っている間、景色まで揺れるため）
   function placeOf(o) {
     o.holder.getWorldPosition(tourAt);
@@ -1008,16 +1034,27 @@ export function startAr360(THREE, config) {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12M13 7l5 5-5 5"/></svg>';
   document.body.append(arrow);
   let pointed = { o: null, side: 0 };
-  /** 説明の出ている物 o（無ければ null）が見える所に無ければ、そちらを指す矢印を出す */
+  /**
+   * 説明の出ている物・ヒントで知らせる物 o（無ければ null）が見える所に無ければ、そちらを指す矢印を出す。
+   * cardTop は見える所の下の端（px）。見える所にあれば true を返す
+   */
   function pointArrow(o, cardTop) {
     const axis = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(camera.quaternion);
     const pose = { right: axis(1, 0, 0), up: axis(0, 1, 0), forward: axis(0, 0, -1) };
     if (o !== pointed.o) pointed = { o, side: 0 };
     let angle = null;
+    const { left, right } = o ? sideEdges() : { left: 0, right: 0 };
     if (o) {
       const place = placeOf(o).sub(camera.position);
       pointed.side = sideBehind(place, pose, pointed.side);
-      angle = arrowTo(place, pose, areaAbove(cardTop), pointed.side);
+      const open = areaAbove(cardTop);
+      const middle = window.innerWidth / 2;
+      const area = {
+        ...open,
+        left: open.width * (1 - left / middle),
+        right: open.width * (right / middle - 1),
+      };
+      angle = arrowTo(place, pose, area, pointed.side);
     }
     if (o && angle === null && greeting === o) {
       greeting = null;
@@ -1025,12 +1062,12 @@ export function startAr360(THREE, config) {
     }
     // 景色のほうが物へ回っている間は、向きを案内しない
     arrow.hidden = angle === null || tour !== null;
-    if (arrow.hidden) return;
-    const area = { width: window.innerWidth, top: headBottom(), bottom: cardTop };
-    const spot = arrowSpot(angle, area);
+    if (arrow.hidden) return o !== null && angle === null;
+    const spot = arrowSpot(angle, { left, right, top: headBottom(), bottom: cardTop });
     arrow.style.left = `${spot.left}px`;
     arrow.style.top = `${spot.top}px`;
     arrow.style.transform = `rotate(${-angle}rad)`;
+    return false;
   }
   function startTour(o) {
     stopFling();
@@ -1083,9 +1120,12 @@ export function startAr360(THREE, config) {
   let cameraGuide = '';
   let sensorGuide = '';
   let orderGuide = ''; // まだ順番の来ていない物を押したときの案内
+  let hintGuide = ''; // しばらく見つからないときのヒント
   // 押したことへの答えなので、出している間はほかの案内と並べない
   const guideText = () => {
     if (orderGuide) return orderGuide;
+    // 矢印と一緒に読む文なので、ほかの案内（いつも出ている「ドラッグで見回せます」）と並べない
+    if (hintGuide && !cameraGuide) return hintGuide;
     // 手に取っている間はなぞっても見回さないので、「ドラッグで見回せます」の代わりに出す
     const drag = hand.item ? handGuide(hand.item.labelText) : sensorGuide;
     return [loadGuide, cameraGuide, drag].filter((text) => text !== '').join(' ');
@@ -1942,6 +1982,35 @@ export function startAr360(THREE, config) {
     setOrderGuide(`先に「${nextItem().coveredText}」を見つけてください。`);
     orderGuideTimer = setTimeout(() => setOrderGuide(''), ORDER_GUIDE_MS);
   }
+  // しばらく見つからないときのヒント（docs/specs/find-game-hint.md）。はずれがあると、答えが分かるので出さない
+  const hudBottom = document.querySelector('.hud-bottom');
+  const findHint =
+    features.findGame && features.findHint === true && !tapOnly && !editor
+      ? createFindHint({
+          ordered,
+          pick() {
+            if (ordered) return nextItem();
+            const left = items
+              .filter((o) => !o.found)
+              .map((o) => ({ o, at: placeOf(o).clone().sub(camera.position) }));
+            return nearestInView(fwd, left)?.o ?? null;
+          },
+          point: (o) => pointArrow(o, hudBottom.getBoundingClientRect().top),
+        })
+      : null;
+  function updateHint(dt) {
+    if (!findHint) return;
+    const busy =
+      foundCount === total ||
+      foundList.isOpen() ||
+      photoBusy ||
+      document.body.classList.contains('photo-counting');
+    const text = findHint.step(dt, busy);
+    if (text === hintGuide) return;
+    hintGuide = text;
+    // 撮影の失敗の文は、出し終わるときに案内へ戻るので、途中で消さない
+    if (note.textContent !== PHOTO_FAILED) showGuide();
+  }
   function burstFrom(o) {
     o.mesh.getWorldPosition(tmpV);
     tapBurst?.burst(tmpV, o.color, o.size, camera.position);
@@ -1958,6 +2027,7 @@ export function startAr360(THREE, config) {
   function markFound(o, pressed = false) {
     if (!features.findGame || o.found || !isTurn(o)) return false;
     setOrderGuide('');
+    findHint?.reset();
     o.found = true;
     foundCount++;
     markLabel(o);
@@ -2085,6 +2155,7 @@ export function startAr360(THREE, config) {
     closeDoneCard();
     stopFinale();
     sceneChange.reset();
+    findHint?.reset();
     foundCount = 0;
     // 登場・周りを回る動き・音は、体験の開始からの秒数で決まる
     elapsed = 0;
@@ -2763,6 +2834,7 @@ export function startAr360(THREE, config) {
       }
       updateGaze(dt);
     }
+    updateHint(dt);
     sceneChange.update(dt);
     ambient?.update(dt, camera.position);
     updateFinale(dt);

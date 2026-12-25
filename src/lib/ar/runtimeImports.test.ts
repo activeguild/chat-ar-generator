@@ -56,6 +56,7 @@ describe('ランタイムが読むファイル', () => {
       expect.arrayContaining([
         'come-back.js',
         'context-lost.js',
+        'find-hint.js',
         'firework-shapes.js',
         'found-list.js',
         'wake-lock.js',

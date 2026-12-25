@@ -25,6 +25,7 @@ const SECTION_NAMES: Record<string, Names> = {
     findGame: '見つけるゲーム',
     findOrder: '見つけるゲーム',
     hideNames: '見つけるゲーム',
+    findHint: '見つけるゲーム',
     clearScene: '見つけるゲーム',
     pickUp: '手に取って見る',
     autoLook: '自動で見回す',

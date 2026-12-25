@@ -552,6 +552,8 @@ export const Ar360ConfigSchema = z
         findOrder: z.boolean().optional(),
         // 見つけるゲームで、見つけるまで名前を隠す（docs/specs/find-game-hidden-names.md）。無ければ始めから見せる
         hideNames: z.boolean().optional(),
+        // 見つけるゲームで、しばらく見つからないとき、残りの物の向きを知らせる（docs/specs/find-game-hint.md）。無ければ知らせない
+        findHint: z.boolean().optional(),
         // 見つけるゲームで、全部見つけたときに替わる景色（docs/specs/find-game-clear-scene.md）。無ければ変えない
         clearScene: z.enum(['none', ...SCENE_IDS]).optional(),
         // 押した物を手に取って見る（docs/specs/ar360-pick-up.md）。無ければ回って弾むだけ
@@ -819,6 +821,14 @@ function carriedHideNames(previous: Ar360Config, next: Ar360Config): boolean | u
   return previous.features.hideNames;
 }
 
+/** 書き忘れた「ヒントを出す」を前から引き継ぐか。効かない書き出し（見つけるゲームが OFF・はずれあり）では引き継がない */
+function carriedFindHint(previous: Ar360Config, next: Ar360Config): boolean | undefined {
+  if (next.features.findHint !== undefined || !next.features.findGame || hasDecoys(next)) {
+    return undefined;
+  }
+  return previous.features.findHint;
+}
+
 /** 書き忘れた「手に取って見る」を前から引き継ぐか。効かない書き出し（見つけるゲームが ON）では引き継がない */
 function carriedPickUp(previous: Ar360Config, next: Ar360Config): boolean | undefined {
   if (next.features.pickUp !== undefined || next.features.findGame) return undefined;
@@ -879,7 +889,7 @@ function carriedPhotoFrame(
 }
 
 /**
- * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・全部見つけたときの景色・手に取って見る設定・自動で見回す設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
+ * Claude が書き出した設定で、プリセットの記録・周囲の演出・撮影ボタン・写真の文字・写真の日付・写真の QR コード・写真の枠・クリアのメッセージ（と、その中のコード）・押したときの演出・登場のしかた・見つける順番・名前を隠す設定・見つからないときのヒント・全部見つけたときの景色・手に取って見る設定・自動で見回す設定・環境音・押したときの音・背景の正面の向きを省いていたら前の値を残す（決定 121・156・164・194）。
  * set_ar_config は設定を丸ごと置き換えるので、書き忘れると記録や演出が黙って消えるため。
  * 演出を消すときは type "none" を明示させる
  */
@@ -926,6 +936,10 @@ export function keepOmitted(previous: Ar360Config | null, next: Ar360Config): Ar
   const hideNames = carriedHideNames(previous, next);
   if (hideNames !== undefined) {
     kept = { ...kept, features: { ...kept.features, hideNames } };
+  }
+  const findHint = carriedFindHint(previous, next);
+  if (findHint !== undefined) {
+    kept = { ...kept, features: { ...kept.features, findHint } };
   }
   const clearScene = carriedClearScene(previous, next);
   if (clearScene !== undefined) {
@@ -1003,6 +1017,8 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
   if (findOrderKept) kept.push('features.findOrder（true）');
   const hideNamesKept = carriedHideNames(previous, next) === true;
   if (hideNamesKept) kept.push('features.hideNames（true）');
+  const findHintKept = carriedFindHint(previous, next) === true;
+  if (findHintKept) kept.push('features.findHint（true）');
   const clearScene = carriedClearScene(previous, next);
   const clearSceneKept = clearScene !== undefined && clearScene !== 'none';
   if (clearSceneKept) kept.push(`features.clearScene（${clearScene}）`);
@@ -1059,6 +1075,9 @@ export function keptNotice(previous: Ar360Config | null, next: Ar360Config): str
       : '',
     hideNamesKept
       ? '始めから名前を見せるときは features.hideNames に false を書いてください。'
+      : '',
+    findHintKept
+      ? '見つからないときのヒントをやめるときは features.findHint に false を書いてください。'
       : '',
     clearSceneKept
       ? '全部見つけても景色を変えないときは features.clearScene に "none" を書いてください。'
