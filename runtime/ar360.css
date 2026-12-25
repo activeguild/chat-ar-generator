@@ -109,13 +109,28 @@ canvas#gl {
   height: 36px;
 }
 #count {
+  /* 上から始めたドラッグでも見回せるよう指は通し、押したかは ar360.js で見る（docs/specs/find-game-list.md） */
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--gothic);
+  line-height: 1.5;
+}
+#count span {
+  min-width: 0;
   /* 見つける順番があるときは、次に探す物を 2 行目に出す */
   white-space: pre-line;
   text-align: center;
-  font-size: var(--text-md);
-  font-weight: 700;
-  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+#count .icon {
+  width: 18px;
+  height: 18px;
 }
 .note {
   margin: 0;
@@ -277,6 +292,12 @@ body.info-open .status:not(.has-tape) {
 }
 .icon-close {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
+}
+.icon-list {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h.01'/%3E%3Cpath d='M3 12h.01'/%3E%3Cpath d='M3 19h.01'/%3E%3Cpath d='M8 5h13'/%3E%3Cpath d='M8 12h13'/%3E%3Cpath d='M8 19h13'/%3E%3C/svg%3E");
+}
+.icon-check {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 .icon-prev {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
@@ -779,6 +800,63 @@ body.pano video {
 }
 .lp-h-small {
   font-size: 1.15rem;
+}
+/* 見出しの飾り（docs/specs/lp-heading-mark.md）。編集画面のキャンバスで見出しの文字をそのまま書き換えるので、
+   見出しの中に要素を足さず、飾りの線（文字の下に描かれる）と擬似要素だけで描く */
+[class*="lp-hm-"] .intro [class^="lp-h-"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.lp-hm-marker .intro [class^="lp-h-"] {
+  text-decoration-line: underline;
+  text-decoration-color: var(--lp-mark);
+  text-decoration-thickness: 0.42em;
+  text-underline-offset: -0.24em;
+  -webkit-text-decoration-skip: none;
+  text-decoration-skip-ink: none;
+}
+.lp-hm-underline .intro [class^="lp-h-"]::after {
+  content: "";
+  display: block;
+  width: 2em;
+  height: max(3px, 0.12em);
+  margin-top: 0.35em;
+  border-radius: 1em;
+  background: var(--lp-mark);
+}
+.lp-align-center.lp-hm-underline .intro [class^="lp-h-"]::after {
+  margin-right: auto;
+  margin-left: auto;
+}
+.lp-hm-rays .intro [class^="lp-h-"] {
+  position: relative;
+  padding: 0 0.85em;
+}
+.lp-hm-rays .intro [class^="lp-h-"]::before,
+.lp-hm-rays .intro [class^="lp-h-"]::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.5em);
+  left: 0.26em;
+  width: max(3px, 0.1em);
+  height: 1em;
+  border-radius: 1em;
+  background: var(--lp-mark);
+  transform: rotate(-28deg);
+}
+.lp-hm-rays .intro [class^="lp-h-"]::after {
+  right: 0.26em;
+  left: auto;
+  transform: rotate(28deg);
+}
+/* 広い画面では、線をほかの部品の並ぶ幅（.intro）の外に出し、見出しに使える幅を飾りなしと同じにする */
+@media (min-width: 40rem) {
+  .lp-hm-rays .intro [class^="lp-h-"] {
+    max-width: calc(100% + 1.7em);
+    margin-right: -0.85em;
+    margin-left: -0.85em;
+  }
 }
 .intro p,
 .lp-list {
@@ -1789,6 +1867,105 @@ body.photo-open #done.card {
   height: 3px;
   background: #2e6be5;
   pointer-events: none;
+}
+/* 見つけた物・まだの物の一覧（docs/specs/find-game-list.md）。古いブラウザの ::backdrop には :root の変数が届かないので、
+   dialog を画面いっぱいに広げて幕にする */
+#foundList {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px
+    calc(env(safe-area-inset-bottom, 0px) + 16px);
+  border: 0;
+  background: var(--veil);
+  /* ページごと拡大されると、閉じた後は 3D の画面（touch-action: none）の上で元の大きさに戻せない */
+  touch-action: none;
+}
+/* display が dialog の閉じている間の非表示より強いので、開いている間だけ書く */
+#foundList[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#foundList::backdrop {
+  background: transparent;
+}
+.found-box {
+  width: min(100%, 340px);
+  box-sizing: border-box;
+  max-height: 100%;
+}
+#foundHeading {
+  flex: none;
+  /* 右上の × に重ねない */
+  padding-right: 32px;
+}
+/* 行が多いときは、この中だけをスクロールする（見出しと × はいつも見える） */
+#foundList ul {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#foundList ul:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+#foundList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  line-height: 1.5;
+}
+.found-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--sub);
+  border-radius: 50%;
+}
+.found .found-mark {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--card);
+}
+.found-mark .icon {
+  width: 16px;
+  height: 16px;
+}
+li:not(.found) > .found-mark .icon {
+  display: none;
+}
+.found-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.found-state {
+  flex: none;
+  color: var(--sub);
+  font-family: var(--gothic);
+  font-size: var(--text-sm);
+}
+/* スマホの横向き。1 行でも多く見せる */
+@media (orientation: landscape) and (max-height: 479.98px) {
+  .found-box {
+    gap: 8px;
+    padding: 12px 20px;
+  }
+  #foundList li {
+    padding: 4px 0;
+  }
 }
 /* 押すと出る説明（docs/specs/ar360-tap-info.md・part-tap-info.md。画像トラッキングのページでも使う） */
 .part-info {

@@ -53,7 +53,7 @@ export function playSoundSample(sound: string, onStop: () => void): boolean {
   };
   const timer = setTimeout(stop, SAMPLE_MS);
   document.addEventListener('visibilitychange', onVisibility);
-  // 別のウィンドウへ移った・プレビューを押した（指でなぞったときは PreviewPanel が止める）
+  // 別のウィンドウへ移った・プレビューを押した（指でなぞったときは PreviewPanel と EditorOverlay が止める）
   window.addEventListener('blur', stop);
   stopCurrent = stop;
   return true;

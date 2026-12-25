@@ -1,10 +1,11 @@
 import QRCode from 'qrcode';
 import { type ArConfig, isImageTracking } from '../ar/config';
+import { frontCuts } from '../ar360/front';
 import { panoramaFile } from '../ar360/scenes';
 import { QUIET_ZONE } from './printQr';
 
-/** ポスターに入れる絵。360 度は背景（scene）、画像トラッキングはかざす画像（target）。file は書き出したページのフォルダでの名前 */
-type PosterPicture = { kind: 'scene' | 'target'; file: string };
+/** ポスターに入れる絵。360 度は背景（scene）、画像トラッキングはかざす画像（target）。file は書き出したページのフォルダでの名前、turn は背景の正面の向き */
+type PosterPicture = { kind: 'scene' | 'target'; file: string; turn?: number | undefined };
 
 /** 紙やカードの画像に使う、AR のタイトルと、LP の開始ボタンの色 */
 export type ArLook = { title: string; color: string; textColor: string };
@@ -25,11 +26,11 @@ export function posterStyle(config: ArConfig): PosterStyle {
   const { title, lp } = config;
   const picture: PosterPicture = isImageTracking(config)
     ? { kind: 'target', file: config.target.file }
-    : { kind: 'scene', file: panoramaFile(config.background) };
+    : { kind: 'scene', file: panoramaFile(config.background), turn: config.background.turn };
   return { title, color: lp.buttonColor, textColor: lp.buttonTextColor, picture };
 }
 
-export type LoadedPicture = { kind: PosterPicture['kind']; image: HTMLImageElement };
+export type LoadedPicture = Pick<PosterPicture, 'kind' | 'turn'> & { image: HTMLImageElement };
 
 const PICTURE_TIMEOUT_MS = 15_000;
 
@@ -237,13 +238,18 @@ function drawPlain(g: CanvasRenderingContext2D, poster: Poster) {
 type PictureBox = { x: number; y: number; width: number; height: number };
 
 /** 360 度画像の正面で、場所をいっぱいに埋める。横に長すぎる画像は、高さいっぱいまでにして横を狭める */
-export function drawScene(g: CanvasRenderingContext2D, image: HTMLImageElement, box: PictureBox) {
+export function drawScene(
+  g: CanvasRenderingContext2D,
+  { image, turn }: LoadedPicture,
+  box: PictureBox,
+) {
   const scale = Math.min((image.width * SCENE_VIEW) / box.width, image.height / box.height);
   const w = box.width * scale;
   const h = box.height * scale;
-  const x = (image.width - w) / 2;
   const y = (image.height - h) / 2;
-  g.drawImage(image, x, y, w, h, box.x, box.y, box.width, box.height);
+  for (const x of frontCuts(image.width, w, turn)) {
+    g.drawImage(image, x, y, w, h, box.x, box.y, box.width, box.height);
+  }
 }
 
 /** 画像の全体を、場所の中央にいちばん大きく置いたときの場所 */
@@ -282,16 +288,13 @@ function drawTarget(g: CanvasRenderingContext2D, image: HTMLImageElement, top: n
   g.drawImage(image, 0, 0, image.width, image.height, x, y, width, height);
 }
 
-function drawWithPicture(
-  g: CanvasRenderingContext2D,
-  poster: Poster,
-  { kind, image }: LoadedPicture,
-) {
+function drawWithPicture(g: CanvasRenderingContext2D, poster: Poster, picture: LoadedPicture) {
+  const { kind, image } = picture;
   const noMessage = poster.message === '';
   const top = noMessage ? PICTURE_BAND_HEIGHT : PICTURE_TOP_AFTER_MESSAGE;
   g.imageSmoothingQuality = 'high';
   if (kind === 'scene')
-    drawScene(g, image, { x: 0, y: top, width: WIDTH, height: PICTURE_BOTTOM - top });
+    drawScene(g, picture, { x: 0, y: top, width: WIDTH, height: PICTURE_BOTTOM - top });
   else drawTarget(g, image, top + TARGET_MARGIN[noMessage ? 'top' : 'topAfterMessage']);
   g.fillStyle = poster.color;
   g.fillRect(0, 0, WIDTH, PICTURE_BAND_HEIGHT);

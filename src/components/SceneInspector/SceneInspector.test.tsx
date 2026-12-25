@@ -1,19 +1,20 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
 import { OpenFolds } from '../../../test/OpenFolds';
 import type { Ar360Config } from '../../lib/ar360/config';
 import { draftErrors } from '../../lib/ar360/editing';
 import { SCENES } from '../../lib/ar360/scenes';
+import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
 import type { UploadedImage } from '../../lib/projects/types';
+import { playSoundSample, stopSoundSample } from '../../lib/ui/soundSample';
 import { FoldProvider } from '../FoldGroup/FoldGroup';
 import {
   SceneHierarchy,
   type SceneSection,
   type SceneSelection,
-  SHAPE_NAMES,
 } from '../SceneHierarchy/SceneHierarchy';
 import { SceneInspector } from './SceneInspector';
 
@@ -23,6 +24,8 @@ vi.mock('../PhotoSample/PhotoSample', () => ({
     <div role="img" aria-label="撮った写真の見本" data-background={background} />
   ),
 }));
+
+vi.mock('../../lib/ui/soundSample', () => ({ playSoundSample: vi.fn(), stopSoundSample: vi.fn() }));
 
 let latest: Ar360Config = editConfig;
 
@@ -70,6 +73,44 @@ const object = (index: number): SceneSelection => ({ kind: 'object', index });
 const section = (name: SceneSection): SceneSelection => ({ kind: 'section', section: name });
 
 const BEACH = { type: 'scene' as const, scene: 'beach-day' as const };
+
+/** 「機能」から始まり、「背景」と行き来できる編集画面。onChange には、環境音と、別の 1 回分にするかを渡す */
+function SoundEditor({
+  sound,
+  onChange,
+}: {
+  sound?: 'waves';
+  onChange: (sound: string | undefined, separate?: boolean) => void;
+}) {
+  const [config, setConfig] = useState<Ar360Config>({
+    ...editConfig,
+    features: { ...editConfig.features, ...(sound && { ambientSound: sound }) },
+  });
+  const [selection, setSelection] = useState<SceneSelection>(section('features'));
+  return (
+    <FoldProvider>
+      <button type="button" onClick={() => setSelection(section('background'))}>
+        背景へ
+      </button>
+      <button type="button" onClick={() => setSelection(section('features'))}>
+        機能へ
+      </button>
+      <SceneInspector
+        projectId="p1"
+        config={config}
+        uploads={editUploads}
+        errors={[]}
+        originalBackground={null}
+        selection={selection}
+        onChange={(next, separate) => {
+          onChange(next.features.ambientSound, separate);
+          setConfig(next);
+        }}
+        onUpload={vi.fn()}
+      />
+    </FoldProvider>
+  );
+}
 
 describe('SceneInspector', () => {
   it('選んだオブジェクトの大きさを、ほかのオブジェクトにもそろえる', async () => {
@@ -472,11 +513,103 @@ describe('SceneInspector', () => {
     expect(screen.queryByRole('checkbox', { name: '押すと説明を出す' })).toBeNull();
   });
 
-  it('環境音を選べ、編集画面では鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8）', async () => {
+  describe('環境音を聞いて選ぶ（editor-sound-samples.md）', () => {
+    const FOLD = '環境音を聞いて選ぶ';
+    const list = () => within(screen.getByRole('list', { name: '環境音の見本' }));
+    const chosen = () =>
+      list()
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent);
+    const onChange = vi.fn();
+
+    const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+    beforeEach(() => {
+      vi.mocked(playSoundSample).mockReset().mockReturnValue(true);
+      vi.mocked(stopSoundSample).mockReset();
+      onChange.mockReset();
+    });
+
+    it('始めは閉じていて、開くと選択欄と同じ順に並び、いまの音を示す（R1・R2）', async () => {
+      render(<SoundEditor onChange={onChange} />);
+      expect(screen.getByRole('button', { name: FOLD, expanded: false })).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: '環境音の見本' })).toBeNull();
+      await click(FOLD);
+      const items = list().getAllByRole('listitem');
+      expect(items.map((li) => li.textContent)).toEqual(
+        optionTexts(screen.getByLabelText('環境音')),
+      );
+      expect(chosen()).toEqual(['なし']);
+      expect(
+        items.map((li) => within(li).queryByRole('button', { name: /を聞く$/ }) !== null),
+      ).toEqual([false, ...Array(10).fill(true)]);
+    });
+
+    it('聞いても設定は変わらず、名前を押すと、鳴らしたまま別の 1 回分として変わる（R3・R4・R5）', async () => {
+      render(<SoundEditor onChange={onChange} />);
+      await click(FOLD);
+      await click('「風鈴」を聞く');
+      expect(playSoundSample).toHaveBeenCalledExactlyOnceWith('windchime', expect.any(Function));
+      expect(onChange).not.toHaveBeenCalled();
+      await click('風鈴');
+      await click('波');
+      expect(onChange.mock.calls).toEqual([
+        ['windchime', true],
+        ['waves', true],
+      ]);
+      expect(chosen()).toEqual(['波']);
+      expect(screen.getByLabelText('環境音')).toHaveValue('waves');
+      expect(stopSoundSample).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: '「風鈴」を止める' })).toBeEnabled();
+    });
+
+    it('いまの音を押しても、何も知らせない（R5）', async () => {
+      render(<SoundEditor sound="waves" onChange={onChange} />);
+      await click(FOLD);
+      await click('波');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['欄を閉じる', FOLD],
+      ['ほかの項目へ移る', '背景へ'],
+    ])('%s と、鳴っている音を止める（R4）', async (_, name) => {
+      render(<SoundEditor onChange={onChange} />);
+      await click(FOLD);
+      await click('「波」を聞く');
+      await click(name);
+      expect(stopSoundSample).toHaveBeenCalledTimes(1);
+    });
+
+    it('ほかの項目へ移って戻っても、開いたまま（R6）', async () => {
+      render(<SoundEditor onChange={onChange} />);
+      await click(FOLD);
+      await click('背景へ');
+      expect(screen.queryByRole('button', { name: FOLD })).toBeNull();
+      await click('機能へ');
+      expect(screen.getByRole('button', { name: FOLD, expanded: true })).toBeInTheDocument();
+    });
+
+    it('選ぶと出る添え書きは見本より下。上に出ると見本がずれ、続けて押すと隣の「聞く」に当たる（R1）', async () => {
+      render(<SoundEditor onChange={vi.fn()} />);
+      await click(FOLD);
+      await click('波');
+      const samples = screen.getByRole('list', { name: '環境音の見本' });
+      for (const text of [/^3D ビューでは鳴りません/, /^音を消せるように/]) {
+        expect(samples.compareDocumentPosition(screen.getByText(text))).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      }
+    });
+  });
+
+  it('環境音を選べ、3D ビューでは鳴らないことと、音のボタンのすすめを添える（ar360-ambient-sound.md の R8・editor-sound-samples.md の R8）', async () => {
     const { unmount } = render(<Harness start={section('features')} />);
     const field = screen.getByLabelText('環境音');
-    const silent = '編集画面では鳴りません。書き出したページで体験を始めると流れます';
+    const silent = '3D ビューでは鳴りません。書き出したページで体験を始めると流れます';
     const advice = '音を消せるように、体験中の UI で「音のボタン」を出すのがおすすめです';
+    /** 「なし」の間は、見本の位置が動かないよう、見えない文の場所だけを空けておく */
+    const notes = () => screen.getByText(silent).parentElement;
     expect(field).toHaveValue('none');
     expect([...field.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
       'なし',
@@ -491,16 +624,16 @@ describe('SceneInspector', () => {
       'セミの声',
       '風鈴',
     ]);
-    expect(screen.queryByText(silent)).toBeNull();
-    expect(screen.queryByText(advice)).toBeNull();
+    expect(notes()).toHaveClass('notes', 'reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     await userEvent.selectOptions(field, '波');
     expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'waves' });
-    expect(screen.getByText(silent)).toBeInTheDocument();
-    expect(screen.getByText(advice)).toBeInTheDocument();
+    expect(notes()).not.toHaveClass('reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     await userEvent.selectOptions(field, 'なし');
     expect(latest.features).toEqual({ ...editConfig.features, ambientSound: 'none' });
-    expect(screen.queryByText(silent)).toBeNull();
-    expect(screen.queryByText(advice)).toBeNull();
+    expect(notes()).toHaveClass('notes', 'reserved');
+    expect(notes()).toContainElement(screen.getByText(advice));
     unmount();
     const withButton: Ar360Config = {
       ...editConfig,
@@ -508,7 +641,7 @@ describe('SceneInspector', () => {
       ui: { ...editConfig.ui, sound: 'bottom' },
     };
     render(<Harness initial={withButton} start={section('features')} />);
-    expect(screen.getByText(silent)).toBeInTheDocument();
+    expect(notes()).not.toHaveClass('reserved');
     expect(screen.queryByText(advice)).toBeNull();
   });
 
@@ -718,6 +851,53 @@ describe('SceneInspector', () => {
     expect(list()).toBeInTheDocument();
   });
 
+  it('正面の向き（background-front.md の R3・R4）: つまみで変え、別の景色・画像を選ぶと中央に戻る', async () => {
+    const turned = { ...editConfig, background: { ...BEACH, turn: 30 } };
+    const { container } = render(<Harness initial={turned} start={section('background')} />);
+    const slider = () => screen.getByRole('slider', { name: '正面にする向き' });
+    const strip = () =>
+      container.querySelector<HTMLElement>('[style*="background-image"]')?.style.backgroundImage;
+    expect(slider()).toHaveValue('30');
+    expect(strip()).toBe('url("/ar/p1/scene-beach-day-preview.jpg")');
+    fireEvent.input(slider(), { target: { value: '90' } });
+    fireEvent(slider(), new Event('change', { bubbles: true }));
+    expect(latest.background).toEqual({ ...BEACH, turn: 90 });
+    // いまと同じ景色を押し直しても、向きは残る
+    await userEvent.click(screen.getByRole('button', { name: '昼の海辺' }));
+    expect(latest.background).toEqual({ ...BEACH, turn: 90 });
+    await userEvent.click(screen.getByRole('button', { name: '竹林の道' }));
+    expect(latest.background).toEqual({ type: 'scene', scene: 'bamboo-path' });
+    expect(slider()).toHaveValue('0');
+    await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
+    // 粗い画像の無いアップロードは、元の画像で見せる
+    expect(strip()).toBe('url("/ar/p1/image-2.png")');
+    fireEvent.input(slider(), { target: { value: '-45' } });
+    fireEvent(slider(), new Event('change', { bubbles: true }));
+    expect(latest.background).toEqual({ type: 'image', file: 'image-2.png', turn: -45 });
+    await userEvent.selectOptions(screen.getByLabelText('360 度画像'), 'image-1.jpg');
+    expect(latest.background).toEqual({ type: 'image', file: 'image-1.jpg' });
+  });
+
+  it('正面の向き（background-front.md の決定 4）: 始めは閉じている', async () => {
+    render(
+      <FoldProvider>
+        <SceneInspector
+          projectId="p1"
+          config={{ ...editConfig, background: BEACH }}
+          uploads={[]}
+          errors={[]}
+          originalBackground={null}
+          selection={section('background')}
+          onChange={vi.fn()}
+          onUpload={vi.fn()}
+        />
+      </FoldProvider>,
+    );
+    expect(screen.queryByRole('slider')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '正面の向きを変える' }));
+    expect(screen.getByRole('slider', { name: '正面にする向き' })).toBeInTheDocument();
+  });
+
   it('画像が 1 枚も無ければ、画像の背景はアップロードしてから切り替わる', async () => {
     const onUpload = vi.fn(async () => ({ file: 'image-1.png', width: 9, height: 9, bytes: 1 }));
     const sky = { ...editConfig, background: BEACH };
@@ -736,6 +916,8 @@ describe('SceneInspector', () => {
     expect(kind).toHaveValue('image');
     expect(latest.background).toEqual(BEACH);
     expect(within(group).queryByRole('list', { name: '景色' })).toBeNull();
+    // まだ背景になっていないので、向きも選べない（background-front.md の R3）
+    expect(within(group).queryByRole('slider')).toBeNull();
     await userEvent.upload(
       within(group).getByLabelText('360 度画像をアップロード'),
       new File(['x'], 'a.png', { type: 'image/png' }),
@@ -1365,7 +1547,7 @@ describe('SceneInspector', () => {
       onChange,
       onUpload,
     };
-    const { rerender } = render(<SceneInspector config={sky} {...props} />);
+    const { rerender } = render(<SceneInspector config={sky} {...props} />, { wrapper: OpenFolds });
     await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
     await userEvent.upload(
       screen.getByLabelText('360 度画像をアップロード'),
@@ -1393,7 +1575,7 @@ describe('SceneInspector', () => {
       onChange: vi.fn(),
       onUpload: vi.fn(),
     };
-    const { rerender } = render(<SceneInspector config={sky} {...props} />);
+    const { rerender } = render(<SceneInspector config={sky} {...props} />, { wrapper: OpenFolds });
     await userEvent.selectOptions(screen.getByLabelText('背景'), 'image');
     expect(screen.queryByRole('list', { name: '景色' })).toBeNull();
     const before = {

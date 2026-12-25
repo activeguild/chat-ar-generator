@@ -45,6 +45,7 @@ beforeEach(async () => {
   await writeFile(join(sources.runtimeDir, 'ambient.js'), 'ambient');
   await writeFile(join(sources.runtimeDir, 'come-back.js'), 'come-back');
   await writeFile(join(sources.runtimeDir, 'context-lost.js'), 'context-lost');
+  await writeFile(join(sources.runtimeDir, 'found-list.js'), 'found-list');
   await writeFile(join(sources.runtimeDir, 'shapes.js'), 'shapes');
   await writeFile(join(sources.runtimeDir, 'spark-points.js'), 'spark-points');
   await writeFile(join(sources.runtimeDir, 'wake-lock.js'), 'wake-lock');
@@ -140,6 +141,7 @@ describe('publishAr360', () => {
       'ar360.js',
       'come-back.js',
       'context-lost.js',
+      'found-list.js',
       'frame-pace.js',
       'index.html',
       'look-hint.js',

@@ -178,7 +178,7 @@ export function PrintPoster({ projectId, url, style }: Props) {
     try {
       const image = await loadPicture(`/ar/${projectId}/${picture.file}`);
       if (latest.current !== inputs) return;
-      create(kind, inputs, () => draw(poster, { kind: picture.kind, image }));
+      create(kind, inputs, () => draw(poster, { kind: picture.kind, turn: picture.turn, image }));
     } catch (cause) {
       console.error(cause);
       if (latest.current === inputs) fail(PICTURE_FAILED[kind]);

@@ -18,21 +18,11 @@ import {
   shownLpPattern,
   showsPhoto,
 } from './config';
+import { escapeHtml } from './escapeHtml';
+import { foundListView } from './foundList';
 import { placeObjects } from './layout';
-import { shineColor } from './readability';
+import { headingMarkColor, shineColor } from './readability';
 import { panoramaFile, panoramaPreviewFile, sceneFile, scenePreviewFile } from './scenes';
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] as string);
-}
 
 // <script> の中に置く JSON。`</script>` や `<!--` で抜け出せないよう、< を < にする
 export function embedJson(value: unknown): string {
@@ -144,7 +134,10 @@ function uiParts(config: Ar360Config, slot: Slot): string[] {
   const at = (parts: [Ui[keyof Ui] | undefined, string][]) =>
     parts.filter(([place]) => place === slot).map(([, html]) => html);
   const status = at([
-    [ui.counter, `<span id="count">${firstCount(config)}</span>`],
+    [
+      ui.counter,
+      `<button id="count" type="button" aria-haspopup="dialog"><span>${firstCount(config)}</span><i class="icon icon-list" aria-hidden="true"></i></button>`,
+    ],
     [ui.compass, '<canvas id="tape" aria-label="向きの目盛り"></canvas>'],
   ]);
   const tools = at([
@@ -341,12 +334,14 @@ function withEntrance(blocks: LpBlock[], html: string[]): string[] {
  */
 export function renderLp(lp: Lp, guide: HowTo, blurFile?: string): string {
   const motion = goMotion(lp);
+  const markColor = headingMarkColor(lp);
   // 色は検証で #RRGGBB に限っているので、style 属性にそのまま入れてよい
   const style = [
     `--lp-bg: ${lpBackground(lp.background)}`,
     `--lp-text: ${lp.textColor}`,
     `--lp-button: ${lp.buttonColor}`,
     `--lp-button-text: ${lp.buttonTextColor}`,
+    ...(markColor === null ? [] : [`--lp-mark: ${markColor}`]),
     ...(motion === 'shine' ? [`--lp-shine: ${shineColor(lp.buttonColor)}`] : []),
   ].join('; ');
   const moves = lpMoves(lp);
@@ -363,6 +358,7 @@ export function renderLp(lp: Lp, guide: HowTo, blurFile?: string): string {
     `lp-btn-${lp.buttonRadius}`,
     ...(moves ? [`lp-enter-${lp.entrance}`] : []),
     ...(motion === null ? [] : [`lp-go-${motion}`]),
+    ...(markColor === null ? [] : [`lp-hm-${lp.headingMark}`]),
   ].join(' ');
   // ページの主題は最初の見出しだけ（h1 を 2 つ置かない）
   const first = lp.blocks.findIndex((b) => b.type === 'heading');
@@ -428,6 +424,7 @@ const NESTED_SCRIPTS = [
   'ambient-sound.js',
   'come-back.js',
   'context-lost.js',
+  'found-list.js',
   'frame-pace.js',
   'look-hint.js',
   'lp-countdown.js',
@@ -498,7 +495,7 @@ ${indent([LOOK_HINT, GUIDE, ...uiParts(config, 'bottom')])}</div>
 <div id="reticle" aria-hidden="true"${config.ui.reticle && !hasDecoys(config) ? '' : ' hidden'}><svg viewBox="0 0 48 48" width="52" height="52">
   <circle class="edge" cx="24" cy="24" r="16"/><circle class="track" cx="24" cy="24" r="16"/><circle class="prog" id="prog" cx="24" cy="24" r="16"/><circle class="dot" cx="24" cy="24" r="2.5"/>
 </svg></div>
-${features.findGame ? doneView(config) : ''}${photoView(config.ui)}
+${features.findGame ? doneView(config) : ''}${foundListView(config)}${photoView(config.ui)}
 ${renderLp(pageLp(config.lp, editor), howTo(config), panoramaPreview)}
 <script type="application/json" id="ar-config">${embedJson(runtimeConfig)}</script>
 <script type="module" id="ar-program">

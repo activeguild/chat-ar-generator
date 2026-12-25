@@ -12,16 +12,21 @@ type Props = {
 /** 撮影ボタンの写真のできあがりの見本（docs/specs/editor-photo-sample.md） */
 export function PhotoSample({ config, background }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [front, setFront] = useState<{ of: string; picture: HTMLCanvasElement } | null>(null);
-  const picture = front?.of === background ? front.picture : null;
+  const [front, setFront] = useState<{
+    of: string;
+    turn: number | undefined;
+    picture: HTMLCanvasElement;
+  } | null>(null);
   const { ui, lp } = config;
+  const { turn } = config.background;
+  const picture = front?.of === background && front.turn === turn ? front.picture : null;
 
   useEffect(() => {
     const image = new Image();
     let stale = false;
     image.onload = () => {
       // 元の画像は大きい（6144×3072 など）ので、描くたびに読み直さないよう、写す所だけを持つ
-      if (!stale) setFront({ of: background, picture: cropFront(image) });
+      if (!stale) setFront({ of: background, turn, picture: cropFront(image, turn) });
     };
     image.onerror = () => {
       if (!stale) console.error(new Error(`見本の背景を読めません: ${background}`));
@@ -30,7 +35,7 @@ export function PhotoSample({ config, background }: Props) {
     return () => {
       stale = true;
     };
-  }, [background]);
+  }, [background, turn]);
 
   useEffect(() => {
     drawPhotoSample(canvas.current as HTMLCanvasElement, { ui, lp }, picture, new Date());

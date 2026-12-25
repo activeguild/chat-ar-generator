@@ -19,6 +19,7 @@ import {
   removeObject,
   reorderObject,
 } from '../../lib/ar360/editing';
+import { SHAPE_NAMES } from '../../lib/ar360/shapeNames';
 import { useDragOrder } from '../../lib/ui/useDragOrder';
 import { EditorRow } from '../EditorRow/EditorRow';
 import styles from './SceneHierarchy.module.scss';
@@ -31,37 +32,6 @@ export type SceneSection = 'layout' | 'background' | 'colors' | 'features' | 'ui
 /** 3D の編集画面で選んでいるもの */
 export type SceneSelection =
   { kind: 'object'; index: number } | { kind: 'section'; section: SceneSection };
-
-export const SHAPE_NAMES: Record<ObjectSpec['shape'], string> = {
-  torusKnot: '結び目',
-  icosahedron: '二十面体',
-  octahedron: '八面体',
-  torus: 'ドーナツ',
-  dodecahedron: '十二面体',
-  cone: '円すい',
-  box: '立方体',
-  sphere: '球',
-  tetrahedron: '四面体',
-  heart: 'ハート',
-  star: '星',
-  crescent: '三日月',
-  gem: '宝石',
-  coin: 'コイン',
-  flower: '花',
-  arrow: '矢印',
-  fish: '魚',
-  bird: '鳥',
-  balloon: '風船',
-  gift: 'プレゼント箱',
-  christmasTree: 'クリスマスツリー',
-  daruma: 'だるま',
-  cake: 'ケーキ',
-  treasureChest: '宝箱',
-  snowman: '雪だるま',
-  trophy: '優勝カップ',
-  house: '家',
-  car: '車',
-};
 
 export const SECTION_NAMES: Record<SceneSection, string> = {
   layout: '並べ方',

@@ -173,7 +173,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | 形だけで伝わる操作 | `IconButton`（分け方は 6.3） |
 | 2〜4 個から、いつも 1 つを選ぶ（見え方・操作の切り替え） | `SwitchGroup` |
 | 値を選ぶ・打つ（編集画面の設定） | `EditFields` の各欄 |
-| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`PalettePicker`・`LpThemePicker`、画像の上の置き場所は `PlacePicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
+| 絵や色の見本を見て選ぶ | 会話では `SampleChoices`、編集画面では `ScenePicker`・`ShapePicker`・`PalettePicker`・`LpThemePicker`、画像の上の置き場所は `PlacePicker`、環境音は `FoldGroup` の中の `SampleChoices`、360 度の背景の正面の向きは `FoldGroup` の中の `FrontPicker`。新しく作るときも 6.4 の選択肢の状態にそろえる |
 | たまに直す設定をしまう | 編集画面では `FoldGroup`、「公開する」の欄では `PublishFold` |
 | たまに使う機能をまるごとしまう | `SidePanel` |
 
@@ -186,6 +186,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `PublishFold` | 「公開する」の欄の、作る物・確かめる物ごとの開閉する欄。枠線 `$color-gray-200`・角丸 `$radius-card`、見出しは太字で、左に `$color-primary` の印。確かめてほしいことがあるときだけ、見出しの横に `$color-error-text` の丸い枠の短い文（`badge`）を出す。中には、説明の文・入力・塗りの「〜を作る」・できた物・`compact` の保存の順に置く |
 | `SwitchGroup` | どれか 1 つを選ぶ切り替え（プレビュー・操作・視点・画面の大きさ）。`$color-tint` の帯の中で、選んだものだけ白い地・`$color-primary` |
 | `FoldGroup` | 編集画面の右の設定の、開閉する欄。上に `$color-gray-200` の線、太字の名前と右端に下向きの印（開くと上向き）。中に誤りがある間は開いたまま |
+| `KeepHeight` | 見た目を持たない入れ物。編集画面の右の列の末尾の、誤りの欄を包む。同じ項目を直している間は、欄が消えても高さを残し（幅が変わったら測り直す）、上の選択肢の位置が動かないようにする（`docs/specs/editor-sound-samples.md` の R1） |
 | `SidePanel` | たまに使うものをしまう、画面の右に重ねる白い欄（幅 `$size-side-panel`・`$radius-composer`・`$shadow-panel`。モバイルは画面いっぱい）。上の行に見出し（`$font-size-lg`）と「閉じる」。後ろは暗くせず、使える（`docs/specs/create-screen-look.md`） |
 | `EditFields` | 編集画面の入力欄。枠の無い `$color-field` の地（高さ `$size-row-action`・角丸 `$radius-control`）で、誤りのあるときだけ `$color-error` の枠と理由。選択欄の右に下向きの印。色を消すなどのボタンは入力欄の右（細い列では次の段の右端） |
 
@@ -246,7 +247,7 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `ChatScreen` | 左に白い角丸（`$radius-composer`）のチャット、右にプレビュー（モバイルは縦に並べる）。見出しの行に、一覧へ戻る・題名・「前の内容に戻す」「設定」「チャットをたたむ」のアイコン（`ghost`）。AI の発言は枠の無い文、ユーザーの発言は塗りの吹き出し（`$radius-tile`、右下だけ `$radius-button`）。入力欄は IdeaForm と同じ `$color-tint` の囲みで、左下に「画像を添付」、右下に丸い「送信」。書き出し直した発言の下に、変わった所を `$font-size-sm`・`$color-gray-700` で、発言の左端にそろえて出す（`docs/specs/create-screen-look.md`・`docs/specs/chat-change-summary.md`） |
 | `Mascot` | AI の話し手のマスコット（`$size-mascot` の丸いアイコン。表情は 通常 / 考え中 / ウィンク）。画像は `public/mascot/`。チャット画面だけで使う（`docs/specs/chat-mascot.md`） |
 | `QuestionCard` | Claude の質問を A2UI（basic カタログ v1.0）で描く。A2UI の部品の見た目は A2UI の既定のまま。ただし選択肢のチップは、間隔を `$spacing-sm`、選択していないチップの hover を背景 `$color-gray-100`・枠線 `$color-primary` にする（`docs/specs/choice-chip-style.md`）。AR ページを書き出した後の質問には、「送信」の下に A2UI の既定のボタン（枠線つき）で「残りはお任せで仕上げる」を出す（`docs/specs/chat-leave-rest.md`） |
-| `SampleChoices` | 質問カードの、見本を見て選ぶ選択肢。型・景色・形・周囲の演出・LP の背景の模様・写真の枠の画像（横:縦 2:1。`docs/specs/preset-choice-samples.md`・`docs/specs/scene-choice-samples.md`・`docs/specs/shape-choice-samples.md`・`docs/specs/ambient-choice-samples.md`・`docs/specs/pattern-choice-samples.md`・`docs/specs/photo-frame-choice-samples.md`）か、色の帯（高さ `$size-color-sample`・枠線 `$color-gray-200`・色の数で等分。`docs/specs/color-choice-samples.md`）か、LP の小さな見本（横:縦 2:1・枠線 `$color-gray-200`。セットの背景・書体の「タイトル」とボタン。`docs/specs/look-choice-samples.md`）か、環境音の「聞く」（高さ `$size-icon-button` ＋上下 `$spacing-sm` の `$color-tint` の面の中央に IconButton。鳴っている間は「止める」、鳴らせない端末では押せない印。聞くだけでは選ばれない。`docs/specs/sound-choice-samples.md`）の下に文（`$font-size-sm`）を書いたボタンを格子（間隔 `$spacing-sm`）に並べ、選んだものは枠線（2px 相当）と文字を `$color-primary` にする。見本の無い選択肢は文だけ。hover はチップと同じ。キーのフォーカスは外に 2px の `$color-black` の枠 |
+| `SampleChoices` | 質問カードの、見本を見て選ぶ選択肢。型・景色・形・周囲の演出・LP の背景の模様・写真の枠・並べ方の画像（横:縦 2:1。`docs/specs/preset-choice-samples.md`・`docs/specs/scene-choice-samples.md`・`docs/specs/shape-choice-samples.md`・`docs/specs/ambient-choice-samples.md`・`docs/specs/pattern-choice-samples.md`・`docs/specs/photo-frame-choice-samples.md`・`docs/specs/layout-choice-samples.md`）か、色の帯（高さ `$size-color-sample`・枠線 `$color-gray-200`・色の数で等分。`docs/specs/color-choice-samples.md`）か、LP の小さな見本（横:縦 2:1・枠線 `$color-gray-200`。セットの背景・書体の「タイトル」とボタン。`docs/specs/look-choice-samples.md`）か、環境音の「聞く」（高さ `$size-icon-button` ＋上下 `$spacing-sm` の `$color-tint` の面の中央に IconButton。鳴っている間は「止める」、鳴らせない端末では押せない印。聞くだけでは選ばれない。`docs/specs/sound-choice-samples.md`）の下に文（`$font-size-sm`）を書いたボタンを格子（間隔 `$spacing-sm`）に並べ、選んだものは枠線（2px 相当）と文字を `$color-primary` にする。見本の無い選択肢は文だけ。hover はチップと同じ。キーのフォーカスは外に 2px の `$color-black` の枠 |
 | `UploadCard` | Claude が画像・動画・声を頼むカード。QuestionCard と同じ枠（枠線 `$color-gray-200`・角丸 `$radius-card`）に、ファイルを選ぶボタンと使わないときの答え |
 | `PastedImage` | チャットの入力欄の上の、貼り付けた画像の確認。見本（`$size-thumbnail-width` × `$size-thumbnail-height`・全体を入れる）の右に「この画像を送る」（塗り）と「やめる」（枠線）。枠線 `$color-gray-200`・角丸 `$radius-card`。ファイルをドラッグしている間の案内は ChatScreen が画面全体に重ね、中央に `$color-primary` の点線の枠で出す（`docs/specs/chat-drop-paste-image.md`） |
 | `NextRequests` | チャットの入力欄の上の「次に頼めること」（見出しは読み上げだけ）。案の丸いボタン（`$font-size-sm`・枠線 `$color-gray-200`・背景 `$color-white`・間隔 `$spacing-sm`、hover は背景 `$color-gray-100`・枠線 `$color-primary`）を 4 つまでと、続けて「ほかの案」のアイコン（`docs/specs/next-requests.md`） |
@@ -274,8 +275,9 @@ chat-ar-generator の制作アプリ（トップ・作成画面・編集画面�
 | `LpThemePicker` | LP の編集画面の「見た目のセット」。セットの背景・文字の色・書体で名前（`$font-size-sm`）を書き、ボタンの色と角の見本を添えたボタン（高さ 44px 以上）を格子に並べる。いまのセットは、2px の白の外に 2px の `$color-primary` の枠を付ける。キーのフォーカスは、その外に 2px の `$color-black` の枠（`docs/specs/editor-lp-theme.md`） |
 | `SceneHierarchy` | 3D の編集画面（360 度）の左の一覧。見出しの右に「足す」の印、オブジェクトとシーンの項目を EditorRow で並べる |
 | `SceneView` | 3D の編集画面（360 度）の中央。上に視点と操作の切り替え（SwitchGroup）、下にビュー（`$radius-composer`） |
-| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す |
+| `SceneInspector` | 3D の編集画面（360 度）の右の設定。選んだ物の項目を EditFields と FoldGroup で出す。「機能」の環境音は、選択欄の下の閉じた「環境音を聞いて選ぶ」の中に、`SampleChoices` の「聞く」付きの格子（細い列でも 2 列）を置く。選ぶと出る添え書きは、見本の位置が動かないよう格子の下に出し、「なし」の間も場所を空けておく（`docs/specs/editor-sound-samples.md`） |
 | `ScenePicker` | 3D の編集画面の「背景」の「用意した景色」。見本の画像（横:縦 2:1）の下に名前（`$font-size-sm`）を書いたボタンを格子に並べ、いまの景色は枠線（2px 相当）と文字を `$color-primary` にする（`docs/specs/scene-background.md`） |
+| `FrontPicker` | 3D の編集画面（360 度）の「背景」の `FoldGroup`「正面の向きを変える」の中。360 度画像の見本（横:縦 2:1・角丸 `$radius-card`）を、正面が中央に来るように横へずらして出し、中央に `$color-primary` の縦線（2px。白で縁取る）と「正面」の印を重ねる。下に名前といまの向き（`$font-size-sm`）、つまみ（ブラウザの範囲の入力、高さ `$size-touch`、`$color-primary`）。動かす間は見本だけが動き、離すと設定が変わる（`docs/specs/background-front.md`） |
 | `ShapePicker` | 3D の編集画面（360 度・画像トラッキング）の「形」。選択欄の下に、いまの形の絵（幅 64px まで・横:縦 2:1・角丸 `$radius-card`）と「見本から選ぶ」と下向きの印（開くと上向き）を並べた `soft` のボタン。開くと、見本の色の断り（`$font-size-sm`・`$color-gray-700`）の下に、見本の絵と名前を `SampleChoices` で格子（細い列でも 2 列）に並べる（`docs/specs/editor-shape-picker.md`） |
 | `PhotoSample` | 3D の編集画面（360 度）の「体験中の UI」の「写真の枠」のすぐ下の、撮った写真の見本。`$color-gray-200` の地・角丸 `$radius-card`・余白 `$spacing-md` の中央に、見本の絵（幅 `$size-photo-sample` まで）と「撮った写真の見本（置いた物は写りません）」（`$font-size-sm`・`$color-gray-700`）を縦に並べる（`docs/specs/editor-photo-sample.md`） |
 | `PalettePicker` | 3D の編集画面（360 度・画像トラッキング）の「配色」。色を変えられるものが無いときは案内の文だけを出す。名前（`$font-size-sm`）と色の見本（`$spacing-lg` 角・枠線 `$color-gray-200`）のボタンを縦に並べ、いまの配色は枠線と文字を `$color-primary` にする（`docs/specs/editor-palette.md`） |

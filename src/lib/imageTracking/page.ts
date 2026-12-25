@@ -1,11 +1,11 @@
 import { type HowTo, INFO_STEP, pickUpStep } from '../ar/howTo';
 import { loadGuard } from '../ar/loadGuard';
 import { lpTheme } from '../ar/theme';
+import { escapeHtml } from '../ar360/escapeHtml';
 import {
   dock,
   editorState,
   embedJson,
-  escapeHtml,
   modulePreloads,
   type PageEditor,
   pageLp,

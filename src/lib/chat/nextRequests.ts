@@ -6,6 +6,7 @@ import {
   type Lp,
   lpMoves,
   playsAmbientSound,
+  shownHeadingMark,
   shownLpPattern,
   showsPhoto,
   takesLpPattern,
@@ -48,6 +49,10 @@ const SCENE = {
   label: '背景の景色を選び直す',
   text: '背景の景色を変えたいです。合う景色の候補を見せてください。',
 };
+const LAYOUT = {
+  label: '物の並べ方を変える',
+  text: '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。',
+};
 const LP_ENTRANCE = {
   label: '開始画面に動きを付ける',
   text: '開始画面の文や画像が、順番に現れる動きを付けてください。',
@@ -55,6 +60,10 @@ const LP_ENTRANCE = {
 const LP_BUTTON_MOTION = {
   label: '開始ボタンを目立たせる',
   text: '開始ボタンに、目を引く動きを付けてください。',
+};
+const LP_HEADING_MARK = {
+  label: '見出しに飾りを付ける',
+  text: '開始画面の見出しに、雰囲気に合う飾りを付けてください。',
 };
 const LP_PATTERN = {
   label: '開始画面に模様を付ける',
@@ -116,14 +125,17 @@ const wantsPattern = (lp: Lp) =>
   shownLpPattern(lp) === null &&
   textProblem({ ...lp, pattern: 'dots' }) === null;
 
-/** [出す条件, 案]。上から順に並べる */
-type Rule = [boolean, NextRequest];
-
 const lacksBlock = (lp: Lp, type: Lp['blocks'][number]['type']) =>
   lp.blocks.length < MAX_BLOCKS && !lp.blocks.some((b) => b.type === type);
 
+const wantsHeadingMark = (lp: Lp) =>
+  shownHeadingMark(lp) === null && lp.blocks.some((b) => b.type === 'heading');
+
+/** [出す条件, 案]。上から順に並べる */
+type Rule = [boolean, NextRequest];
+
 function ar360Rules(config: Ar360Config): Rule[] {
-  const { lp, ui, features, objects } = config;
+  const { lp, ui, features, objects, layout } = config;
   const photo = showsPhoto(ui.photo);
   const { findGame, completion, ambient, fireworks, tap, findOrder, hideNames, pickUp } = features;
   const decoys = objects.some((o) => o.decoy);
@@ -147,8 +159,10 @@ function ar360Rules(config: Ar360Config): Rule[] {
     [tap === undefined || tap === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
     [goMotion(lp) === null, LP_BUTTON_MOTION],
+    [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
     [!objects.some((o) => o.glow), GLOW],
+    [objects.length > 1 && layout.type !== 'manual', LAYOUT],
     [true, SCENE],
   ];
 }
@@ -170,6 +184,7 @@ function imageTrackingRules(config: ImageTrackingConfig): Rule[] {
     [tap === undefined || tap.type === 'none', TAP],
     [!lpMoves(lp), LP_ENTRANCE],
     [goMotion(lp) === null, LP_BUTTON_MOTION],
+    [wantsHeadingMark(lp), LP_HEADING_MARK],
     [wantsPattern(lp), LP_PATTERN],
   ];
 }

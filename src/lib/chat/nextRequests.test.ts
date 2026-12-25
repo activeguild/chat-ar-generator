@@ -17,7 +17,14 @@ const button: LpBlock = { type: 'button', text: '始める' };
 /** 360 度の案をすべて使っている設定 */
 const full: Ar360Config = {
   ...editConfig,
-  objects: editConfig.objects.map((o, i) => ({ ...o, glow: i === 1, decoy: i === 2 })),
+  layout: { type: 'manual' },
+  objects: editConfig.objects.map((o, i) => ({
+    ...o,
+    azimuth: i * 90,
+    distance: 5,
+    glow: i === 1,
+    decoy: i === 2,
+  })),
   lp: {
     ...editConfig.lp,
     blocks: [logo, button, share],
@@ -70,11 +77,13 @@ describe('nextRequests（360 度）', () => {
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
       ['開始ボタンを目立たせる', '開始ボタンに、目を引く動きを付けてください。'],
+      ['見出しに飾りを付ける', '開始画面の見出しに、雰囲気に合う飾りを付けてください。'],
       [
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',
       ],
       ['物を光らせる', '置いた物を光らせてください。'],
+      ['物の並べ方を変える', '置いた物の並べ方を変えたいです。合う並べ方の候補を見せてください。'],
       ['背景の景色を選び直す', '背景の景色を変えたいです。合う景色の候補を見せてください。'],
       ['色や雰囲気を変える', '全体の色や雰囲気を変えたいです。案をいくつか出してください。'],
     ]);
@@ -214,6 +223,20 @@ describe('nextRequests（360 度）', () => {
     expect(make({ findGame: true })).not.toContain(PICK_UP);
   });
 
+  it('物が 2 つ以上で、手で場所を決めていなければ、並べ方を変える案を返す（layout-choice-samples.md の R7）', () => {
+    const LAYOUT = '物の並べ方を変える';
+    const make = (count: number, layout: Ar360Config['layout']) =>
+      labels({ ...full, objects: full.objects.slice(0, count), layout });
+    expect(make(2, { type: 'spiral', distance: 5 }).slice(-3)).toEqual([
+      LAYOUT,
+      '背景の景色を選び直す',
+      '色や雰囲気を変える',
+    ]);
+    expect(make(1, { type: 'spiral', distance: 5 })).not.toContain(LAYOUT);
+    expect(make(2, { type: 'manual' })).not.toContain(LAYOUT);
+    expect(labels(itConfig)).not.toContain(LAYOUT);
+  });
+
   it('開始画面に動きが無ければ、付ける案を返す', () => {
     for (const entrance of ['none', undefined] as const) {
       expect(labels({ ...full, lp: { ...full.lp, entrance } })).toEqual([
@@ -234,6 +257,21 @@ describe('nextRequests（360 度）', () => {
     }
     const ripple = { ...full, lp: { ...full.lp, buttonMotion: 'ripple' as const } };
     expect(labels(ripple)).not.toContain('開始ボタンを目立たせる');
+  });
+
+  it('見出しがあって飾りが無ければ、付ける案を返す（lp-heading-mark.md の R8）', () => {
+    const MARK = '見出しに飾りを付ける';
+    const heading: LpBlock = { type: 'heading', text: '秋祭り', size: 'large' };
+    const make = (lp: Partial<Ar360Config['lp']>) => labels({ ...full, lp: { ...full.lp, ...lp } });
+    const blocks = [heading, ...full.lp.blocks];
+    expect(make({ blocks })).toContain(MARK);
+    expect(make({ blocks, headingMark: 'none' })).toContain(MARK);
+    expect(make({ blocks, headingMark: 'underline' })).not.toContain(MARK);
+    expect(make({})).not.toContain(MARK);
+    // 部品が上限の 12 個でも、見出しがあるかどうかだけで決める
+    const rest = Array.from({ length: 10 }, (): LpBlock => ({ type: 'text', text: '文' }));
+    expect(make({ blocks: [heading, button, ...rest] })).toContain(MARK);
+    expect(make({ blocks: [share, button, ...rest] })).not.toContain(MARK);
   });
 
   it('単色・グラデーションの背景に模様が無ければ、敷く案を返す（lp-pattern.md の R8）', () => {
@@ -273,7 +311,10 @@ describe('nextRequests（360 度）', () => {
     const withBlocks = (texts: number) =>
       labels({
         ...full,
-        lp: { ...full.lp, blocks: [button, ...Array.from({ length: texts }, () => text)] },
+        lp: {
+          ...full.lp,
+          blocks: [button, ...Array.from({ length: texts }, () => text)],
+        },
       });
     expect(withBlocks(11)).toEqual(['背景の景色を選び直す', '色や雰囲気を変える']);
     expect(withBlocks(10)).toEqual([
@@ -351,6 +392,7 @@ describe('nextRequests（画像トラッキング）', () => {
       ['押すと弾ける演出を付ける', '押すと紙吹雪などが出る演出を付けてください。'],
       ['開始画面に動きを付ける', '開始画面の文や画像が、順番に現れる動きを付けてください。'],
       ['開始ボタンを目立たせる', '開始ボタンに、目を引く動きを付けてください。'],
+      ['見出しに飾りを付ける', '開始画面の見出しに、雰囲気に合う飾りを付けてください。'],
       [
         '開始画面に模様を付ける',
         '開始画面の背景に模様を付けたいです。雰囲気に合うものを提案してください。',

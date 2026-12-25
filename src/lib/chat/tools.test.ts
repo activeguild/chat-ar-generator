@@ -56,6 +56,14 @@ describe('TOOLS', () => {
     expect(schema.properties.objects.items.properties.shape.enum).toEqual([...OBJECT_SHAPES]);
   });
 
+  it('環境音は 3D の編集画面で聞いて選べると案内し、「編集画面では鳴らない」とは伝えない（editor-sound-samples.md の R9）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) =>
+      l.includes('環境音（features.ambientSound）'),
+    );
+    expect(line).toContain('「機能」の「環境音を聞いて選ぶ」で 1 つずつ聞いて選べる');
+    expect(line).not.toContain('編集画面では鳴らず');
+  });
+
   it('画像トラッキングの進め方と部品の説明に、押すと出る説明の付け方・やめ方・書く内容の決まりを含む（part-tap-info.md の R10）', () => {
     const section = SYSTEM_PROMPT.slice(
       SYSTEM_PROMPT.indexOf('## 画像トラッキングの進め方'),
@@ -347,6 +355,26 @@ describe('TOOLS', () => {
     );
   });
 
+  it('並べ方を選ぶときは、layout- を付けた値の選択肢で候補を出させる（layout-choice-samples.md の R5）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('並べ方の見本の画像が付き'));
+    for (const text of [
+      '360 度の AR で',
+      '体験に合うものを 2〜4 個、いまの並べ方を除いて',
+      'questions は使わず、multiple は false・allowText は true',
+      'value を layout- に layout.type の値をつなげたもの',
+      'layout- の値は書かない',
+      'colors は付けない',
+      '絵の青い人が体験する人で、うすい青の向きが最初に見える正面だと、質問の文で伝える',
+      'いまの並べ方が manual なら、置いた場所が変わることは画面が質問の文に自動で足すので、自分では書かない',
+      '並べ方を選ぶ質問以外では、value を layout- で始めない',
+      '並べ方を言われた・合うものが 1 つに決まるときは、見本を出さない',
+      '物が 1 つだけなら並びの違いは出ないので',
+      '画像トラッキングには並べ方の型が無いので',
+    ]) {
+      expect(line).toContain(text);
+    }
+  });
+
   it('環境音を選ぶときは、sound- を付けた値の選択肢で、聞いて選べるように候補を出させる（sound-choice-samples.md の R6）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('「聞く」ボタンが付き'));
     for (const text of [
@@ -405,6 +433,14 @@ describe('TOOLS', () => {
     expect(line).toContain('設定では変えられない');
     expect(line).toContain('buttonColor・buttonTextColor・buttonRadius・font');
     expect(line).toContain('LP のボタンの色と一緒に変わることを伝えてから');
+  });
+
+  it('見つけた物の一覧は、見つけた数を出したページにだけ付き、前のページは書き出し直してから伝える', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('まだの物の一覧が開く'));
+    expect(line).toContain('見つけた数（ui.counter）を出していれば');
+    expect(line).toContain('同じ設定で書き出し直してから伝える');
+    expect(line).toContain('360 度だけ');
+    expect(line).toContain('消せない');
   });
 
   it('開始ボタンがいつも画面の中に残ることと、前のページには付かないことを伝える（lp-start-button-in-view.md の R8）', () => {
@@ -998,11 +1034,18 @@ describe('TOOLS', () => {
             background: {
               type: 'object',
               description:
-                '360 度背景。用意した景色なら type "scene" と scene（景色の id）だけ。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）だけ。色で空や山を描く背景は作れない',
+                '360 度背景。用意した景色なら type "scene" と scene（景色の id）。ユーザーの話した用途・場所・季節・時間帯・雰囲気に合う景色を選ぶ。ユーザーがアップロードした 360 度画像なら type "image" と file（アップロード時に伝えられた名前。例 "image-1.jpg"）。どちらにも turn を付けられる。色で空や山を描く背景は作れない',
               properties: {
                 type: { type: 'string', enum: ['scene', 'image'] },
                 scene: { type: 'string', enum: [...SCENE_IDS], description: '景色の id' },
                 file: { type: 'string', pattern: '^image-[1-9][0-9]*\\.(jpg|png)$' },
+                turn: {
+                  type: 'integer',
+                  minimum: -180,
+                  maximum: 180,
+                  description:
+                    '画像のどこを体験の正面にするか。画像の中央から右へ何度の所か（-180〜180 の整数。左は負）。省略・0 は画像の中央。同じ背景のまま省くと前の値が残る（戻すときは 0 を書く。別の背景に替えた書き出しでは残らない）',
+                },
               },
               required: ['type'],
             },
@@ -1174,6 +1217,12 @@ describe('TOOLS', () => {
                   enum: ['none', 'ripple', 'shine'],
                   description:
                     '開始ボタンの動き。どこを押せば始まるかに目を向ける。none（動かさない）/ ripple（ボタンの周りに輪が広がる）/ shine（ボタンの上を光が横切る）。ボタンの場所と大きさは動かない。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
+                },
+                headingMark: {
+                  type: 'string',
+                  enum: ['none', 'marker', 'underline', 'rays'],
+                  description:
+                    '見出しの飾り。LP の見出しすべてに付く。none（なし）/ marker（文字の下半分に蛍光ペン）/ underline（見出しの下に短い線）/ rays（見出しの両わきに斜めの線。＼ 見出し ／）。色はボタンの色から決まる。省くと前の値が残る（やめるときは none を書く）。一度も書いていなければ none',
                 },
                 blocks: {
                   type: 'array',
@@ -1491,7 +1540,7 @@ describe('TOOLS', () => {
 describe('BAD_QUESTION', () => {
   it('選択肢の文字数の上限も伝える（上限を超えた質問を Claude が直せるように）', () => {
     expect(BAD_QUESTION).toBe(
-      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
+      '質問の形が正しくありません。text は 1〜200 文字、選択肢は 8 個まで（label と value は各 1〜40 文字。value は重ねない。colors は #RRGGBB を 1〜5 色で、付けた質問と、value が look- で始まる質問の文と label には色コードを書かない。value が shape-・particle-・pattern-・frame-・sound-・layout-・look-・preset- のどれかで始まる質問の文と label には、その前置きを書かない。value が look-・particle-・pattern-・frame-・sound-・layout- で始まる選択肢を出すときは multiple を false にし、look-・pattern-・frame-・sound-・layout- の選択肢には colors を付けない）、選択肢か自由記述のどちらかが必要です。questions を使うときは 2〜4 個、見出しは 1〜20 文字で重ならないようにし、text の側には選択肢・複数選択・自由記述・画像を付けません。アップロードのカード（image: true）には purpose（lp・background・target・video・audio のどれか）が必要です。',
     );
     const label = (n: number) => ({
       text: '？',
@@ -1879,6 +1928,12 @@ describe('prompt の LP と画像', () => {
     expect(SYSTEM_PROMPT).toContain(
       '速さ・色・大きさは選べず、ボタンそのものを揺らす・弾ませること、共有ボタンなどほかのボタンを動かすことはできない',
     );
+    // 見出しの飾りを勧める場面と、できないこと（lp-heading-mark.md の R7）
+    expect(SYSTEM_PROMPT).toContain(
+      'キャンペーン・お店の宣伝・子ども向けは marker、上品・展示・会社の案内は underline、にぎやかなイベント・お祝い・セールは rays。すっきりした見た目を求められたら付けない',
+    );
+    expect(SYSTEM_PROMPT).toContain('9 文字を超える見出しでは marker か underline にする');
+    expect(SYSTEM_PROMPT).toContain('色・太さ・長さや、見出しごとの飾りは選べない');
     // よくある質問を出す場面と、書いてよいこと（lp-faq.md の R5）
     expect(SYSTEM_PROMPT).toContain(
       'LP の部品の現れ方（lp.entrance）は、ページを開いたときに文と部品が上から順に現れる動き。360 度・画像トラッキングのどちらでも使える',
@@ -1910,6 +1965,21 @@ describe('prompt の LP と画像', () => {
   it('360 度背景の写真を頼むときは、背景の用途のカードで頼ませる', () => {
     expect(SYSTEM_PROMPT).toContain(
       '360 度背景にする写真（360 度カメラで撮った写真など）を頼むときは、ask_user を image: true・purpose: "background" で呼ぶ。回答で横:縦が 2:1 と伝えられたら、聞き直さずにそのまま背景に使ってよい。2:1 でないと伝えられたら、ゆがむことを伝えて使うかを確かめ、同意を得るまで set_ar_config で使わない',
+    );
+  });
+
+  it('背景の正面の向きは頼まれたときだけ変え、見えない画像の中身を推測させない（background-front.md の R6）', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '画像はあなたには見えないので、何がどちらに写っているかを推測で答えない',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '右は 90、左は -90、後ろは 180 を、いまの turn に足す。足して 180 を超えたら 360 を引き、-180 より小さければ 360 を足す',
+    );
+    expect(SYSTEM_PROMPT).toContain('3D の編集画面の「背景」の「正面の向きを変える」');
+    expect(SYSTEM_PROMPT).toContain('画像の中央に戻すときは 0 を書く');
+    // 「向きは変えられない」が残ると、頼まれても断る
+    expect(SYSTEM_PROMPT).toContain(
+      '景色の画像そのもの（色・明るさ・写っている物）は変えられず（正面にする向きだけは background.turn で変えられる）',
     );
   });
 
@@ -2058,6 +2128,43 @@ describe('parseQuestion', () => {
     // 枠の見本が付かない質問は、いままでどおり受け付ける
     expect(ask('どれですか', 'frame-sakura', 'any')).toMatchObject({ text: 'どれですか' });
     expect(ask('どれですか', 'なし', 'frame-none', true)).toMatchObject({ multiple: true });
+  });
+
+  it('並べ方の見本が付く質問は、文や選択肢に型の値がある・複数選べる・色が付いているなら受け付けない（layout-choice-samples.md の R2）', () => {
+    const ask = (
+      text: string,
+      option: { label: string; value?: string; colors?: string[] },
+      multiple = false,
+    ) =>
+      parseQuestion('q', {
+        text,
+        options: [{ value: 'layout-ring', ...option }],
+        multiple,
+        allowText: true,
+      });
+    expect(ask('どう並べますか', { label: '一周' })).toMatchObject({
+      options: [{ label: '一周' }],
+    });
+    expect(ask('どう並べますか', { label: '一周（layout-ring）' })).toBeNull();
+    expect(ask('layout-ring でよいですか', { label: '一周' })).toBeNull();
+    expect(ask('どう並べますか', { label: '一周' }, true)).toBeNull();
+    expect(ask('どう並べますか', { label: '一周', colors: ['#1D4F8C'] })).toBeNull();
+    // 見本の無い選択肢が混ざっていても、質問の全体で見る
+    const mixed = (other: { label: string; value: string; colors?: string[] }, multiple = false) =>
+      parseQuestion('q', {
+        text: 'どう並べますか',
+        options: [{ label: '一周', value: 'layout-ring' }, other],
+        multiple,
+        allowText: true,
+      });
+    expect(mixed({ label: 'layout-ring 以外', value: 'any' })).toBeNull();
+    expect(mixed({ label: '手で置く', value: 'layout-manual' }, true)).toBeNull();
+    expect(mixed({ label: '青で', value: 'any', colors: ['#1D4F8C'] })).not.toBeNull();
+    // 並べ方の見本が付かない質問は、いままでどおり受け付ける
+    expect(ask('どれですか', { label: 'layout-ring', value: 'any' })).not.toBeNull();
+    expect(ask('どれですか', { label: '手で置く', value: 'layout-manual' }, true)).toMatchObject({
+      multiple: true,
+    });
   });
 
   it('聞いて選ぶ質問は、文や選択肢に音の値がある・複数選べる・色が付いているなら受け付けない（sound-choice-samples.md の R4）', () => {

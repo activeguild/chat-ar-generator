@@ -1,4 +1,4 @@
-import { HEX_COLOR, type Lp, shownLpPattern } from './config';
+import { HEX_COLOR, type Lp, shownHeadingMark, shownLpPattern } from './config';
 
 /** 読みやすさの目安（WCAG 2.2 の AA。小さな文字に求める明るさの比） */
 const MIN_CONTRAST = 4.5;
@@ -68,9 +68,9 @@ export function hardToRead(
   return { fix: fix ?? null };
 }
 
-/** 背景の色に、模様（ボタンの色）を重ねた色 */
-const patterned = (color: string, buttonColor: string) =>
-  `#${mix(channels(color), channels(buttonColor), LP_PATTERN_OPACITY)
+/** 下地の色に、もう 1 つの色を不透明度 opacity で重ねた色 */
+const layered = (ground: string, color: string, opacity: number) =>
+  `#${mix(channels(ground), channels(color), opacity)
     .map((v) =>
       Math.round(v * 255)
         .toString(16)
@@ -94,7 +94,10 @@ export function lpGrounds(lp: Lp): string[] {
     return grounds;
   }
   // 上 → 下 → 下の模様 → 上の模様の順（となり合う色の間は、どれも画面に出る色）
-  return [...grounds, ...[...grounds].reverse().map((c) => patterned(c, buttonColor))];
+  return [
+    ...grounds,
+    ...[...grounds].reverse().map((c) => layered(c, buttonColor, LP_PATTERN_OPACITY)),
+  ];
 }
 
 /** LP の文字が背景（模様を含む）に対して読みにくいか */
@@ -113,4 +116,35 @@ export function shineColor(buttonColor: string): string {
   const pale =
     HEX_COLOR.test(buttonColor) && contrast('#FFFFFF', [buttonColor]) < MIN_SHINE_CONTRAST;
   return pale ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 255, 255, 0.35)';
+}
+
+/** 飾りが背景に溶けない色か。赤・緑・青のどれかがこれだけ離れていれば見分けられる（黄と白は、明るさの比では測れない） */
+const MIN_MARK_DISTANCE = 0.195;
+/** 蛍光ペンの濃さ。上から順に、見出しが読める最初の濃さを使う。どれでも足りなければ最後のもの */
+const MARKER_OPACITIES = [0.5, 0.4, 0.3, 0.2];
+
+const blends = (color: string, ground: string) =>
+  Math.max(...channels(color).map((v, i) => Math.abs(v - (channels(ground)[i] as number)))) <
+  MIN_MARK_DISTANCE;
+
+/** 見出しの飾りの色（docs/specs/lp-heading-mark.md の R3・R4）。飾りが無いときと、色の書きかけは null */
+export function headingMarkColor(lp: Lp): string | null {
+  const mark = shownHeadingMark(lp);
+  const { buttonColor, textColor } = lp;
+  const grounds = lpGrounds(lp);
+  if (mark === null || ![buttonColor, textColor, ...grounds].every((c) => HEX_COLOR.test(c))) {
+    return null;
+  }
+  const color = grounds.some((ground) => blends(buttonColor, ground)) ? textColor : buttonColor;
+  if (mark !== 'marker') return color;
+  // 画像の背景では下地の色が決まらないので、塗る色そのものの上で読めるかを見る
+  const readable = (opacity: number) =>
+    contrast(
+      textColor,
+      grounds.length === 0 ? [color] : grounds.map((ground) => layered(ground, color, opacity)),
+    ) >= MIN_CONTRAST;
+  const opacity = MARKER_OPACITIES.find(readable) ?? (MARKER_OPACITIES.at(-1) as number);
+  return `${color}${Math.round(opacity * 255)
+    .toString(16)
+    .padStart(2, '0')}`;
 }

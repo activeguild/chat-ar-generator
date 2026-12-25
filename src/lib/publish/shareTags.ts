@@ -1,5 +1,5 @@
 import { type ArConfig, isImageTracking } from '../ar/config';
-import { escapeHtml } from '../ar360/page';
+import { escapeHtml } from '../ar360/escapeHtml';
 import { panoramaFile } from '../ar360/scenes';
 import { guideFile } from '../imageTracking/target';
 import { CARD_HEIGHT, CARD_WIDTH } from './shareCard';
@@ -16,6 +16,11 @@ export function cardUrls(input: string): { page: string; image: string } {
   return { page: page.href, image: image.href };
 }
 
+/** 書き出した index.html の、背景の正面の向き。書いていなければ画像の中央（LP の背景は turn を持たない） */
+function pageTurn(html: string): number {
+  return Number(/"background":\{[^{}]*"turn":(-?\d+)/.exec(html)?.[1] ?? 0);
+}
+
 /**
  * 書き出した index.html が、カードに使う設定（タイトル・説明・開始ボタンの色と、絵を入れたときはその絵）と同じ内容か。
  * 返答の途中でサーバーが止まると、AR ページだけが新しいまま、設定も版も前のものが残る
@@ -23,6 +28,9 @@ export function cardUrls(input: string): { page: string; image: string } {
  */
 export function matchesPage(html: string, config: ArConfig, withPicture: boolean): boolean {
   const { title, description, lp } = config;
+  if (withPicture && !isImageTracking(config)) {
+    if (pageTurn(html) !== (config.background.turn ?? 0)) return false;
+  }
   const picture = isImageTracking(config)
     ? `src="./${guideFile(config.target.file)}"`
     : `"panorama":"${panoramaFile(config.background)}"`;

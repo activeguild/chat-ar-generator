@@ -262,7 +262,10 @@ export type SceneId = (typeof SCENES)[number]['id'];
 
 export const SCENE_IDS = SCENES.map((s) => s.id) as [SceneId, ...SceneId[]];
 
-export type Background = { type: 'scene'; scene: SceneId } | { type: 'image'; file: string };
+/** turn は、画像の中央から右へ何度の所を正面にするか（左は負。docs/specs/background-front.md） */
+export type Background = ({ type: 'scene'; scene: SceneId } | { type: 'image'; file: string }) & {
+  turn?: number | undefined;
+};
 
 /** 編集画面で、アップロードした画像から「用意した景色」へ切り替えたときの既定 */
 export const DEFAULT_SCENE: SceneId = 'above-clouds';
