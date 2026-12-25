@@ -34,13 +34,15 @@ export function createAutoLook(target) {
   function touch(e) {
     idle = 0;
     held = 0;
-    if (e.type === 'pointerdown') {
-      // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）。isPrimary は指・マウス・ペンごとに付く
-      if (e.isPrimary) {
-        for (const [id, kind] of pressed) if (kind === e.pointerType) pressed.delete(id);
-      }
-      pressed.set(e.pointerId, e.pointerType);
-    } else if (e.type !== 'pointermove' || e.buttons === 0) pressed.delete(e.pointerId);
+    if (!e.type.includes('pointer')) return;
+    // 最初の指なら、ほかに触れている指は無い（離した知らせが届かなかった指を残さない）。isPrimary は指・マウス・ペンごとに付く
+    if (e.type === 'pointerdown' && e.isPrimary) {
+      for (const [id, kind] of pressed) if (kind === e.pointerType) pressed.delete(id);
+    }
+    // あきらめた後に動かした指も、押したままなら数え直す
+    const down = e.type === 'pointerdown' || (e.type === 'pointermove' && e.buttons > 0);
+    if (down) pressed.set(e.pointerId, e.pointerType);
+    else pressed.delete(e.pointerId);
   }
   // 画面のボタン・カードの操作も拾えるよう、途中で止められる前に受け取る
   for (const type of TOUCHES)

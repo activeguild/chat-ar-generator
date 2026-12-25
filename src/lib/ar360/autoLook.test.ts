@@ -182,6 +182,17 @@ describe('createAutoLook（R2・R3・R4）', () => {
     expect(wait(look, from, 1).yaw).toBeGreaterThan(from.yaw);
   });
 
+  it('30 秒を過ぎても、押したまま動かした指は、また押したままとみなす', () => {
+    const target = new EventTarget();
+    const look = createAutoLook(target);
+    target.dispatchEvent(pointer('pointerdown', 1));
+    wait(look, from, 31);
+    target.dispatchEvent(pointer('pointermove', 1));
+    expect(wait(look, from, 12)).toEqual(from);
+    target.dispatchEvent(pointer('pointerup', 1));
+    expect(wait(look, from, 7).yaw).toBeGreaterThan(from.yaw);
+  });
+
   it('操作を途中で止めるボタンを押したときも、触ったと数える', () => {
     const button = document.createElement('button');
     button.addEventListener('keydown', (e) => e.stopPropagation());
