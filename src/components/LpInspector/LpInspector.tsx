@@ -394,6 +394,11 @@ const CALLOUT_LOOK_NAMES = [
   { value: 'filled', label: '塗りつぶし' },
 ] as const;
 
+const BADGE_LOOK_NAMES = [
+  { value: 'filled', label: '塗りつぶし' },
+  { value: 'line', label: '枠線' },
+] as const;
+
 function BlockFields({
   index,
   block,
@@ -966,6 +971,32 @@ function entryKey(entry: LineupEntry): number {
   return lastEntryKey;
 }
 
+/** 文を空にしたら印ごと外す */
+function withBadge({ badge, ...entry }: LineupEntry, text: string): LineupEntry {
+  return text === '' ? entry : { ...entry, badge: { text, look: badge?.look ?? 'filled' } };
+}
+
+/** 印の文があるときだけ出す */
+function BadgeLookField({
+  index,
+  badge,
+  onChange,
+}: {
+  index: number;
+  badge: LineupEntry['badge'];
+  onChange: (badge: NonNullable<LineupEntry['badge']>) => void;
+}) {
+  if (!badge) return null;
+  return (
+    <SelectField
+      label={`印の見た目 ${index + 1}`}
+      value={badge.look}
+      options={BADGE_LOOK_NAMES}
+      onChange={(look) => onChange({ ...badge, look })}
+    />
+  );
+}
+
 function LineupFields({
   block,
   uploads,
@@ -1001,6 +1032,17 @@ function LineupFields({
             value={entry.name}
             errors={errors(`entries.${i}.name`)}
             onChange={(name) => replace(i, { ...entry, name })}
+          />
+          <TextField
+            label={`印 ${i + 1}（10 文字まで。空なら出さない）`}
+            value={entry.badge?.text ?? ''}
+            errors={errors(`entries.${i}.badge.text`)}
+            onChange={(text) => replace(i, withBadge(entry, text))}
+          />
+          <BadgeLookField
+            index={i}
+            badge={entry.badge}
+            onChange={(badge) => replace(i, { ...entry, badge })}
           />
           <TextField
             label={`値段・肩書きなど ${i + 1}（30 文字まで。空でもよい）`}

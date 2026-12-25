@@ -370,11 +370,15 @@ function blockHtml(
     // 写真は名前のすぐ横に出るので、読み上げでは飛ばす
     case 'lineup':
       return `<ul class="lp-lineup" role="list">${block.entries
-        .map(({ file, name, sub, detail }) => {
+        .map(({ file, name, sub, detail, badge }) => {
           const image = file === '' ? '' : `<img src="./${file}" alt="" loading="lazy">`;
           const price = sub.trim() === '' ? '' : `<span>${escapeHtml(sub)}</span>`;
           const text = detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`;
-          return `<li>${image}<div><strong>${escapeHtml(name)}</strong>${price}${text}</div></li>`;
+          const mark =
+            badge && badge.text.trim() !== ''
+              ? `<b class="lp-badge lp-badge-${badge.look}">${escapeHtml(badge.text)}</b>`
+              : '';
+          return `<li>${image}<div>${mark}<strong>${escapeHtml(name)}</strong>${price}${text}</div></li>`;
         })
         .join('')}</ul>`;
     // 大きさがまちまちに見えないように、1 つでも長ければ全部を小さくする
