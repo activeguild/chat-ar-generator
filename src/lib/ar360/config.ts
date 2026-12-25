@@ -53,7 +53,7 @@ export type Info = z.infer<typeof Info>;
 
 /** Claude に渡す objects[].info の説明。zod の説明は Claude Code の経路、ツールの定義は API の経路で届く */
 export const OBJECT_INFO_DESCRIPTION =
-  '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字';
+  '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON なら、見つけたとき（はずれは押したとき）に出て、「＋」はその後に付く（「前へ」「次へ」は出ない）。heading は 1〜30 文字、text は 0〜200 文字';
 
 /** アップロードした画像の名前。生成ページのフォルダ内のファイルだけを指す（パスや URL を書かせない） */
 export const IMAGE_FILE = /^image-[1-9][0-9]*\.(jpg|png)$/;
@@ -151,6 +151,9 @@ export const MAX_LINEUP = 6;
 
 /** 数字の組の数の上限（docs/specs/lp-stats.md） */
 export const MAX_STATS = 4;
+
+/** 紹介の一覧の印の見た目（docs/specs/lp-lineup-badge.md） */
+export const BADGE_LOOKS = ['filled', 'line'] as const;
 
 /** お知らせの枠の見た目（docs/specs/lp-callout.md の R2） */
 export const CALLOUT_LOOKS = ['line', 'coupon', 'filled'] as const;
@@ -276,6 +279,12 @@ const LpBlock = z.discriminatedUnion('type', [
               name: z.string().min(1).max(30),
               sub: z.string().max(30),
               detail: z.string().max(100),
+              // 「数量限定」などの印。省くか null なら印なし（docs/specs/lp-lineup-badge.md）
+              badge: z
+                .object({ text: z.string().min(1).max(10), look: z.enum(BADGE_LOOKS) })
+                .strict()
+                .nullable()
+                .optional(),
             })
             .strict(),
         )
@@ -738,9 +747,9 @@ export function picksUp({ features }: Ar360Config): boolean {
   return !features.findGame && features.pickUp === true;
 }
 
-/** 押すと説明の出る物があるか（見つけるゲームが ON の間は効かない） */
-export function explainsObjects({ features, objects }: Ar360Config): boolean {
-  return !features.findGame && objects.some((o) => o.info != null);
+/** 説明の出る物があるか。見つけるゲームなら見つけたとき（docs/specs/find-game-info.md）、ほかは押したときに出る */
+export function explainsObjects({ objects }: Ar360Config): boolean {
+  return objects.some((o) => o.info != null);
 }
 
 /** 環境音を流すか（設定に無いのは「なし」と同じ） */

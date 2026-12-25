@@ -136,6 +136,17 @@ describe('ヒントの出し方（R2〜R5）', () => {
     expect(wait(0.2)).toBe(OUT);
   });
 
+  it('出ている間に隠す（説明を読んでいる）と、矢印も文も消え、戻すと同じ物を指す（find-game-info.md の R5）', () => {
+    const { state, point, pick, hint, wait } = setup();
+    const first = state.item;
+    expect(wait(20.1)).toBe(OUT);
+    expect(hint.step(FRAME, true, true)).toBe('');
+    expect(point).toHaveBeenLastCalledWith(null);
+    expect(hint.step(FRAME, false, false)).toBe(OUT);
+    expect(point).toHaveBeenLastCalledWith(first);
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+
   it('始めから画面の中にあれば、始めから「画面の中」と出す', () => {
     const { state, wait } = setup();
     state.visible = true;

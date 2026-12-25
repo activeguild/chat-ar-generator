@@ -29,6 +29,7 @@ beforeEach(async () => {
   await writeFile(join(root, 'runtime', 'firework-shapes.js'), '// firework-shapes');
   await writeFile(join(root, 'runtime', 'found-list.js'), '// found-list');
   await writeFile(join(root, 'runtime', 'start-trouble.js'), '// start-trouble');
+  await writeFile(join(root, 'runtime', 'start-wait.js'), '// start-wait');
   await writeFile(join(root, 'runtime', 'wake-lock.js'), '// wake-lock');
   await writeFile(join(root, 'runtime', 'aim-guide.js'), '// aim guide');
   await writeFile(join(root, 'runtime', 'lp-editor.js'), '// lp editor');
@@ -80,6 +81,7 @@ describe('GET /editor/<ファイル>', () => {
       ['firework-shapes.js', '// firework-shapes'],
       ['found-list.js', '// found-list'],
       ['start-trouble.js', '// start-trouble'],
+      ['start-wait.js', '// start-wait'],
       ['wake-lock.js', '// wake-lock'],
       ['aim-guide.js', '// aim guide'],
       ['lp-editor.js', '// lp editor'],

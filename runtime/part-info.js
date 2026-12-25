@@ -1,5 +1,5 @@
 // 置いた物を押すと画面の下に出る説明（画像トラッキングは docs/specs/part-tap-info.md、360 度は ar360-tap-info.md。
-// 前へ・次へは info-tour.md）。
+// 前へ・次へは info-tour.md、見つけるゲームは find-game-info.md）。
 // 「＋」の印は物の子にせず anchor に置く（編集画面の選択の枠と、押した物の判定に入れないため）。
 
 /** 物が見えていて、まだ 1 度も開いていない間に出す案内 */
@@ -76,6 +76,7 @@ function keyedOut(video, uv) {
  * 部品（part）は image-tracking.js のもの（360 度は ar360.js が同じ形で渡す）で、settled（登場し終えたか）と
  * place（holder・body・height）を読む。isShown が false の間は印と案内を隠す。
  * hintsBehind なら、印がカメラの後ろにあっても案内を出す。
+ * steps が false なら、説明のある部品が 2 つ以上でも「前へ」「次へ」と番号を出さない。
  * onStep は「前へ」「次へ」で開いた部品を受け取る。pointAt は、毎コマ、説明の出ている部品とカードの上の端の位置（px）を
  * 受け取る（説明が出ていない・説明のある部品が 1 つだけのときは、部品の代わりに null）。
  * isStray は click を受け取り、ほかの画面を閉じたときの続きなど、カードのボタンを押したつもりのない押し方かを返す
@@ -91,6 +92,7 @@ export function createPartInfo(
     showHint,
     isShown = () => anchor.visible,
     hintsBehind = false,
+    steps = true,
     onStep = (_part) => {},
     pointAt = (_part, _cardTop) => {},
     isStray = (_click) => false,
@@ -168,7 +170,7 @@ export function createPartInfo(
 
   function show(item) {
     current = item;
-    const several = items.length > 1;
+    const several = steps && items.length > 1;
     for (const part of [place.row, place.steps]) part.hidden = !several;
     place.number.textContent = `${items.indexOf(item) + 1} / ${items.length}`;
     const { heading, text } = item.part.spec.info;
@@ -180,13 +182,14 @@ export function createPartInfo(
     body.scrollTop = 0;
   }
 
-  function open(part) {
+  /** takeFocus が false なら、開いてもフォーカスを移さない */
+  function open(part, takeFocus = true) {
     show(items.find((item) => item.part === part));
     openedAt = performance.now();
     used = true;
     hint.hidden = true;
     document.body.classList.add('info-open');
-    place.close.focus({ preventScroll: true });
+    if (takeFocus) place.close.focus({ preventScroll: true });
   }
 
   /** となりの説明に替える。まだ登場していない物は飛ばす */
@@ -331,6 +334,8 @@ export function createPartInfo(
     add,
     open,
     close,
+    /** 開いていれば、出た直後でも閉じる（ほかのカードを出す前に使う） */
+    hide,
     isOpen: () => openedAt !== null,
     /** カードの上の端の位置（px） */
     cardTop: () => card.getBoundingClientRect().top,
@@ -381,10 +386,11 @@ export function createPartInfo(
         else item.mark.visible = false;
         item.mark.material.map = item === current ? textures.current : textures.plain;
       }
-      if (current && items.length > 1) pointAt(current.part, card.getBoundingClientRect().top);
-      else pointAt(null, 0);
       const inView = ({ part, mark }) => mark.visible || (hintsBehind && part.settled);
       hint.hidden = !showHint || used || !shown || !items.some(inView);
+      if (!steps) return;
+      if (current && items.length > 1) pointAt(current.part, card.getBoundingClientRect().top);
+      else pointAt(null, 0);
     },
   };
 }

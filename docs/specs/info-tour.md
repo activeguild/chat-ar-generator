@@ -85,3 +85,4 @@
 
 - 2026-12-25 作成（定期実行）
 - 2026-12-25 「閉じる」を右上の × にし、説明の出ている物の印を黒にした（`ar-page-look.md`。https://github.com/activeguild/chat-ar-generator/pull/235）
+- 2026-12-26 見つけるゲームでも説明が出るようになった。「前へ」「次へ」は出さないまま（`find-game-info.md` の決定 3）

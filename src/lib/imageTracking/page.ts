@@ -80,6 +80,7 @@ const NESTED_SCRIPTS = [
   'share-url.js',
   'spark-points.js',
   'start-trouble.js',
+  'start-wait.js',
   'tap-sound.js',
   'wake-lock.js',
 ];
@@ -123,6 +124,8 @@ ${at('top')}</div>
 <div class="hud hud-bottom">
   <div class="note" id="note" role="status"></div>
 ${at('bottom')}</div>
+
+<div id="startWait" class="sound-${config.ui.sound}" role="status"></div>
 
 <div id="guide" class="sound-${config.ui.sound}" hidden>
   <div class="aim-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>

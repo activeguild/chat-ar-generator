@@ -116,6 +116,7 @@ pnpm dev:https
 - LP の流れ: 応募・参加・来店などの手順を、1・2・3 と番号の付いた丸をつないで順に見せる（2〜6 個。見出しと、あれば説明）。初めての人が何をすればよいかが、ひと目で分かる（`docs/specs/lp-steps.md`）。手順ごとに、スマホ・お店・プレゼントなど 15 種類の絵を付けられる（`docs/specs/lp-step-icons.md`）
 - LP のカウントダウン: 開催・終了などの日時（日本時間）までの残りを、日・時間・分・秒で見せる。過ぎると「開催中です」などの文に自動で替わる（`docs/specs/lp-countdown.md`）
 - LP のお知らせの枠: 特典・割引・お知らせなど、いちばん見てほしい一言を枠で囲んで目立たせる。枠の見た目は、枠線 / クーポン風の破線 / 塗りつぶしから選ぶ（`docs/specs/lp-callout.md`）
+- LP の紹介の一覧の印: 商品や景品の 1 件ごとに、名前の上に「数量限定」「おすすめ」「売り切れ」などの短い印を付けられる。見た目は塗りつぶし / 枠線（`docs/specs/lp-lineup-badge.md`）
 - LP の写真の並び: 店内・商品・前回の様子などの写真を横 1 列に並べ、横になぞってめくって見せる（2〜8 枚。写真ごとに短い説明を付けられる）。写真が多くても LP が長くならない（`docs/specs/lp-photos.md`）
 - できないことを頼んだとき: Claude が理由を一言伝え、いまある部品で近い形を選択肢で出す
 - 体験中の画面: 方角の目盛り・背景の切り替え・音のボタン・正面をそろえるボタン・見つけた数・撮影ボタンを、それぞれ出さない / 上 / 下から選ぶ。照準は出す / 出さない。撮影ボタンを押すと、オブジェクトと背景（カメラの映像か 360 度背景）の写真を撮り、共有シート（スマホ）かファイルの保存（PC）で残せる。「写真の文字」（30 文字まで。イベント名・ハッシュタグなど）を書くと、写真の下に LP の開始ボタンの色の帯が付いて文字が入る。「撮った日付を入れる」を ON にすると、撮った日が「2026.12.25」の形で入る（`docs/specs/photo-date.md`）。「この AR の QR コードを入れる」を ON にすると、写真の下の右にそのページを開く QR コードが入り、SNS などで写真を見た人も体験できる（`https://` で公開したページで撮ったとき。`docs/specs/photo-qr.md`）。「写真の枠」（白いふち・インスタント写真風・ボタンの色のふち・紙吹雪のふち・金の二重線・桜・雪の結晶・ハート・星空のふち）を選ぶと、写真のまわりに枠が付き、文字と日付は枠の下のふちに入る。3D の編集画面では、撮った写真のできあがりを見本で見ながら選べる（`docs/specs/editor-photo-sample.md`）。撮影ボタンの横でセルフタイマー（3 秒 / 10 秒）を選べ、スマホを立てかけて全員で写れる。体験は 360 度背景から始まり、背景の切り替えの「カメラ」を押すと、許可を求めてから実際の景色に重ねる（断っても、もう一度押せば試せる）。見つけるゲームでは、見つけた物のラベルに ✓ が付く。見つけた数には暗い半透明の地が付き、明るい景色の上でも読める（`docs/specs/find-game-count-readable.md`）。見つけた数を押すと、見つけた物・まだの物の一覧が開く（名前を隠すゲーム・はずれのあるゲームでは、まだの物は「？」。`docs/specs/find-game-list.md`）
@@ -124,7 +125,7 @@ pnpm dev:https
 - 押したときの演出: オブジェクトを押すと（見つけるゲームで見つけたときも）、その物から紙吹雪・きらめき・ハート・星が弾ける。種類を 1 つ選ぶか、出さない。色は置いたオブジェクトの色から自動で決まる
 - 押したときの音: 物を押すと、ポン・ベル・キラキラ・水のしずく・太鼓・琴・ゲームのコインから選んだ音が、その物の方向から鳴る。高さは置いた順に変わる。チャットで候補を頼んだときも、3D の編集画面でも、聞いて選べる（`docs/specs/ar360-tap-sound.md`・`tap-sound-choice-samples.md`）
 - 環境音: 体験の間、景色に合う音（波・雨・風・小鳥・虫の声・水の中・川のせせらぎ・たき火・セミの声・風鈴から 1 つ）を小さく流し続ける。音声ファイルは使わず、その場で作る。音のボタンで消せる（`docs/specs/ar360-ambient-sound.md`・`ambient-sound-kinds.md`）。3D の編集画面では、その場で聞き比べて選べる（`docs/specs/editor-sound-samples.md`）
-- 押すと出る説明（選べる）: 置いた物に付けると「＋」の印が付き、押すと画面の下に見出しと文が出る。開いたまま見回せる。2 つ以上あれば「前へ」「次へ」で順に読み進められ、次の物のほうへ景色が回る（`docs/specs/info-tour.md`）。展示・観光・ショールーム・会社の歩みのように、見て回りながら読む体験に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-tap-info.md`）
+- 押すと出る説明（選べる）: 置いた物に付けると「＋」の印が付き、押すと画面の下に見出しと文が出る。開いたまま見回せる。2 つ以上あれば「前へ」「次へ」で順に読み進められ、次の物のほうへ景色が回る（`docs/specs/info-tour.md`）。展示・観光・ショールーム・会社の歩みのように、見て回りながら読む体験に向く（`docs/specs/ar360-tap-info.md`）。見つけるゲームでは、物を見つけたとき・はずれを押したときに出るので、クイズラリーや学習に使える（`docs/specs/find-game-info.md`）
 - 手に取って見る: ON にすると、押した物が目の前に来て、指でなぞって好きな向きから見られる。もう一度押すと元の場所へ戻る。商品紹介や作品の展示に向く（見つけるゲームが OFF のとき。`docs/specs/ar360-pick-up.md`）
 - 自動で見回す（選べる）: PC などドラッグで見回す画面で 6 秒触らないでいると、景色がゆっくり回って周りの物を見せる。触ると止まる。店頭の画面・展示・サイトの埋め込みに向く（見つけるゲームが OFF のとき。`docs/specs/ar360-auto-look.md`）
 - 機能（それぞれ ON/OFF）: 見つけるゲーム / 立体音響 / 花火（空へ昇って、丸・輪・しだれ・ハート・星の形で開く。`docs/specs/firework-shapes.md`） / 歩いて近づく / 周囲の演出（雪・桜・紙吹雪・きらめき・シャボン玉・ハート・落ち葉・音符・星・雨・ランタン・蝶・ホタル・流れ星から 1 つ。色と量を選べる。画像トラッキングでも同じ）。見つけるゲームには、全部見つけたときに「閉じる」まで出し続けるクリアのメッセージ（見出しと文。景品の受け取り方・お礼など）を付けられる。クーポンコードや合言葉を書くと、カードに大きく出て、押すとコピーできる（`docs/specs/find-game-clear-code.md`）。カードの「もう一度遊ぶ」で、ページを開き直さずに最初から遊び直せる。撮影ボタンも出していれば、カードの「記念写真を撮る」で、3 秒数えてから撮れる（撮った後はカードに戻る。`docs/specs/find-game-clear-photo.md`）。物ごとに「はずれ」にもでき、押すと首を振って × が付く（クイズや「本物を探せ」。はずれがあると、押した物だけが答えになる。`docs/specs/find-game-decoy.md`）。「決めた順番で見つける」を ON にすると、ラベルに番号が付き、番号の順にしか見つからない（会社の歩み・手順・謎解き。`docs/specs/find-game-order.md`）。「見つけるまで名前を隠す」を ON にすると、ラベルが「？」になり、見つけると名前が出る（図鑑・クイズ・お披露目。`docs/specs/find-game-hidden-names.md`）。「見つからないときヒントを出す」を ON にすると、20 秒の間 1 つも見つからないとき、残りの物の向きを矢印と文で知らせる（`docs/specs/find-game-hint.md`）。「全部見つけたときの景色」を選ぶと、全部見つけた瞬間に、背景の 360 度の景色がまるごと別の景色に変わる（洞窟で宝を集めると海辺に出る、など。`docs/specs/find-game-clear-scene.md`）
@@ -142,6 +143,7 @@ pnpm dev:https
 - 手に取って見る（選べる）: ON にすると、押した 3D の形や写真が手元に大きく出て、スマホを画像から外しても、指でなぞって回しながら見られる。もう一度押すと元の場所へ戻る。商品・作品・記念の品の紹介に向く（`docs/specs/part-pick-up.md`）
 - PC の画面で試す（選べる）: `https://` で公開したページを PC で開くと、スマホ用の QR コードと一緒に「かざす画像を出す」が付き、かざす画像を PC の画面いっぱいに出せる。ポスターが手元に無い人も、スマホを PC の画面にかざして体験できる（`docs/specs/lp-target-on-pc.md`）
 - リンク: ユーザーが会話で書いた `https://` の URL だけ（3 個まで。サーバーが検証する）
+- 始めてからカメラが映るまでの案内（設定は無く、いつも働く）: 黒い画面のまま待たせず、「AR を準備しています」「カメラを準備しています。確認が出たら、「許可」を選んでください」と出す（`docs/specs/image-tracking-start-wait.md`）
 - 見つからないときのコツ（設定は無く、いつも働く）: かざしても 8 秒見つからないと、「画像の全体を、画面に大きく映す」などの映し方のコツが出る（`docs/specs/image-tracking-aim-tips.md`）
 - 演出: 周囲の演出（画像の周りを満たす）・花火（画像の上で、360 度と同じ 5 種類の形に開く）・タップの演出（押すと画像の上から紙吹雪・きらめき・ハート・星が降る）・押したときの音（画面を押すと、ポン・ベル・太鼓・琴など 7 つから選んだ音が鳴る。`docs/specs/image-tracking-tap-sound.md`）。体験中の UI は音のボタンと、かざす案内
 - 動画・声は Claude が出すカード（用途 `video` / `audio`）からだけ送れる。チャット欄の「画像を添付」は画像のまま
@@ -170,7 +172,7 @@ src/app/         App Router（ページ・レイアウト・Route Handler の /a
 src/components/  部品（<Name>/ に .tsx・.module.scss・.test.tsx）
 src/lib/         画面と API で共有する型・関数（lib/api/ は画面からの API 呼び出し）
 src/styles/      _variables.scss がデザイントークン
-runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・come-back.js・context-lost.js・find-hint.js・found-list.js・shapes.js・start-trouble.js・wake-lock.js・lp-share.js・lp-scroll-in.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・tap-sound.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・auto-look.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
+runtime/         生成ページに入れる JavaScript と CSS（ar360.js・image-tracking.js・ambient.js・come-back.js・context-lost.js・find-hint.js・found-list.js・shapes.js・start-trouble.js・start-wait.js・wake-lock.js・lp-share.js・lp-scroll-in.js・lp-start-button.js・open-on-phone.js・part-appear.js・part-info.js・tap-burst.js・tap-sound.js・photo-frame.js・photo-timer.js・pick-up.js・ambient-sound.js・auto-look.js・frame-pace.js・ar360.css・image-tracking.css）。LP の編集（lp-editor.js）は編集画面のプレビューだけが読む。素の three.js で動く中核技術。編集画面の 3D ビュー（scene-editor.js、/editor/ で配る）もここ
 scripts/         検査スクリプト（色の直書き、デザインルール、AR ページのデザインルール、ゲート回避コメント、仕様書、Dependabot の見直し日、学び）
 lint/            Biome のプラグイン（new Function の検出）
 design.md        UI デザイン仕様（トークンの使い分け・部品の選び方・状態のそろえ方）

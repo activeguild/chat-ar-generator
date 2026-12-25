@@ -80,7 +80,7 @@ function howTo(config: Ar360Config): HowTo {
   if (picksUp(config) && config.objects.some((o) => !o.info)) {
     steps.push(pickUpStep(explainsObjects(config)));
   }
-  if (explainsObjects(config)) steps.push(INFO_STEP);
+  if (!features.findGame && explainsObjects(config)) steps.push(INFO_STEP);
 
   // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
   const more = [
@@ -108,6 +108,9 @@ function howTo(config: Ar360Config): HowTo {
   }
   if (hidesNames(config) && config.objects.some((o) => o.label)) {
     more.push('物の名前は、見つけると分かります。');
+  }
+  if (features.findGame && explainsObjects(config)) {
+    more.push('説明のある物は、見つけると説明が出ます。「＋」を押すと、もう一度読めます。');
   }
   return {
     heading: features.findGame ? '遊び方' : '使い方',
@@ -367,11 +370,15 @@ function blockHtml(
     // 写真は名前のすぐ横に出るので、読み上げでは飛ばす
     case 'lineup':
       return `<ul class="lp-lineup" role="list">${block.entries
-        .map(({ file, name, sub, detail }) => {
+        .map(({ file, name, sub, detail, badge }) => {
           const image = file === '' ? '' : `<img src="./${file}" alt="" loading="lazy">`;
           const price = sub.trim() === '' ? '' : `<span>${escapeHtml(sub)}</span>`;
           const text = detail.trim() === '' ? '' : `<p>${escapeHtml(detail)}</p>`;
-          return `<li>${image}<div><strong>${escapeHtml(name)}</strong>${price}${text}</div></li>`;
+          const mark =
+            badge && badge.text.trim() !== ''
+              ? `<b class="lp-badge lp-badge-${badge.look}">${escapeHtml(badge.text)}</b>`
+              : '';
+          return `<li>${image}<div>${mark}<strong>${escapeHtml(name)}</strong>${price}${text}</div></li>`;
         })
         .join('')}</ul>`;
     // 大きさがまちまちに見えないように、1 つでも長ければ全部を小さくする

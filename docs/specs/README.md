@@ -75,6 +75,7 @@
 | [find-game-decoy.md](./find-game-decoy.md) | 見つけるゲームに、はずれの物を混ぜる（360 度） | 確定 |
 | [find-game-order.md](./find-game-order.md) | 見つけるゲームを、決めた順番で進められるようにする（360 度） | 確定 |
 | [find-game-hint.md](./find-game-hint.md) | 見つけるゲームで、しばらく見つからないとき、残りの物の向きのヒントを出す（360 度） | 確定 |
+| [find-game-info.md](./find-game-info.md) | 見つけるゲームで、物を見つけたとき（はずれを押したとき）に、その物の説明が出るようにする（360 度） | 確定 |
 | [lp-share-button.md](./lp-share-button.md) | LP に、AR ページを共有するボタンを置く（360 度・画像トラッキング） | 確定 |
 | [part-appear.md](./part-appear.md) | 画像トラッキングの部品の登場の仕方に、起き上がる・手前から落ちてくる・回りながら現れるを足す | 確定 |
 | [part-tap-info.md](./part-tap-info.md) | 画像トラッキングで、置いた物を押すと説明が出るようにする | 確定 |
@@ -190,6 +191,7 @@
 | [editor-motion-picker.md](./editor-motion-picker.md) | 3D の編集画面で、揺れ方を動く見本から選ぶ（360 度・画像トラッキング） | 確定 |
 | [editor-logo-colors.md](./editor-logo-colors.md) | LP の編集画面で、ロゴの色に合わせた見た目を選ぶ（360 度・画像トラッキング） | 確定 |
 | [lp-lineup.md](./lp-lineup.md) | LP（開始画面）に、商品・メニュー・景品・出演者を並べる「紹介の一覧」を置く（360 度・画像トラッキング） | 確定 |
+| [lp-lineup-badge.md](./lp-lineup-badge.md) | LP の「紹介の一覧」の 1 件ごとに、「数量限定」「売り切れ」などの印を付ける（360 度・画像トラッキング） | 確定 |
 | [lp-stats.md](./lp-stats.md) | LP（開始画面）に、実績などの数字を大きく見せる「数字」を置く（360 度・画像トラッキング） | 確定 |
 | [ar360-tap-sound.md](./ar360-tap-sound.md) | 360 度の体験で、物を押すと音が鳴るようにする | 確定 |
 | [light-photos.md](./light-photos.md) | LP・部品に使う写真を送るとき、自動で軽くする（360 度・画像トラッキング） | 確定 |
@@ -199,3 +201,4 @@
 | [editor-part-picker.md](./editor-part-picker.md) | LP の編集画面で、足す部品を見本の絵から選ぶ（360 度・画像トラッキング） | 確定 |
 | [image-tracking-tap-sound.md](./image-tracking-tap-sound.md) | 画像トラッキングの体験で、画面を押すと音が鳴るようにする | 確定 |
 | [editor-steady-view.md](./editor-steady-view.md) | 3D の編集画面で、直すたびに中央のビューが黒くなるのをなくす（360 度・画像トラッキング） | 確定 |
+| [image-tracking-start-wait.md](./image-tracking-start-wait.md) | 画像トラッキングを始めてからカメラが映るまで、準備中とカメラの許可の案内を出す | 確定 |

@@ -102,8 +102,9 @@ function blockTexts(block: LpBlock): PageText[] {
     case 'callout':
       return [entry('お知らせの枠', [block.title], [block.text, '文'])];
     case 'lineup':
-      return block.entries.flatMap(({ name, sub, detail }, i) => [
+      return block.entries.flatMap(({ name, sub, detail, badge }, i) => [
         entry(`紹介 ${i + 1}`, [name, '名前']),
+        entry(`紹介 ${i + 1} の印`, [badge?.text ?? '']),
         entry(`紹介 ${i + 1} の一言`, [sub]),
         entry(`紹介 ${i + 1} の説明`, [detail]),
       ]);
@@ -124,14 +125,12 @@ const infoTexts = (name: string, info: Info | null | undefined): PageText[] =>
 
 /** 名前が無い物は、画面でも一覧でも番号でしか呼べないので、番号は飛ばさずに付ける */
 function objectTexts(config: Ar360Config): PageText[] {
-  const { findGame } = config.features;
   const decoys = hasDecoys(config);
   return config.objects.flatMap(({ label, info, decoy }, i) => {
     const name = `物 ${i + 1}`;
     return [
       entry(decoys && decoy === true ? `${name}（はずれ）` : name, [label]),
-      // 押すと出る説明は、見つけるゲームが ON の間は出ない
-      ...infoTexts(`${name} `, findGame ? null : info),
+      ...infoTexts(`${name} `, info),
     ];
   });
 }
