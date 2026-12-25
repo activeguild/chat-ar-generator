@@ -80,7 +80,7 @@ function howTo(config: Ar360Config): HowTo {
   if (picksUp(config) && config.objects.some((o) => !o.info)) {
     steps.push(pickUpStep(explainsObjects(config)));
   }
-  if (explainsObjects(config)) steps.push(INFO_STEP);
+  if (!features.findGame && explainsObjects(config)) steps.push(INFO_STEP);
 
   // 歩けるときの ↑・↓ は前後の移動なので、見回しには使わない（R29）
   const more = [
@@ -108,6 +108,9 @@ function howTo(config: Ar360Config): HowTo {
   }
   if (hidesNames(config) && config.objects.some((o) => o.label)) {
     more.push('物の名前は、見つけると分かります。');
+  }
+  if (features.findGame && explainsObjects(config)) {
+    more.push('説明のある物は、見つけると説明が出ます。「＋」を押すと、もう一度読めます。');
   }
   return {
     heading: features.findGame ? '遊び方' : '使い方',

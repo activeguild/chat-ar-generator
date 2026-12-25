@@ -94,7 +94,9 @@ describe('TOOLS', () => {
     );
     expect(section).toContain('info（{ heading, text }）');
     expect(section).toContain('ユーザーに聞くか、ユーザーの話したことだけから書く');
-    expect(section).toContain('見つけるゲームが ON の間は出ない');
+    expect(section).toContain(
+      '見つけるゲームが ON なら、物を見つけたとき（はずれは押したとき）に説明が出る',
+    );
     // info-tour.md の R7
     expect(section).toContain('「前へ」「次へ」で、objects に書いた順に読み進められる');
     expect(section).toContain('読んでほしい順に objects を並べる');
@@ -1205,7 +1207,7 @@ describe('TOOLS', () => {
                   info: {
                     type: ['object', 'null'],
                     description:
-                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON の間は出ない。heading は 1〜30 文字、text は 0〜200 文字',
+                      '押すと出る説明（省略は付けない。前に付けた説明は、ラベルが同じなら省いても残る。やめるときは null を書く）。「＋」の印が付き、押すと画面の下に見出しと文が出る。説明のある物が 2 つ以上なら「前へ」「次へ」で、objects に書いた順に読み進められる。見つけるゲームが ON なら、見つけたとき（はずれは押したとき）に出て、「＋」はその後に付く（「前へ」「次へ」は出ない）。heading は 1〜30 文字、text は 0〜200 文字',
                     properties: { heading: { type: 'string' }, text: { type: 'string' } },
                     required: ['heading', 'text'],
                   },

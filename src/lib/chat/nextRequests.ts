@@ -143,6 +143,10 @@ const PART_INFO = {
   label: '押すと説明が出るようにする',
   text: '置いた物を押すと、その物の説明が出るようにしてください。伝えたいことは、',
 };
+const FIND_INFO = {
+  label: '見つけると説明が出るようにする',
+  text: '見つけるゲームで、物を見つけたときに、その物の説明が出るようにしてください。伝えたいことは、',
+};
 const AUTO_LOOK = {
   label: '触らないと自動で見回すようにする',
   text: 'しばらく触らないでいると、景色がゆっくり回って周りを見せるようにしてください。',
@@ -200,19 +204,21 @@ function ar360Rules(config: Ar360Config): Rule[] {
     autoLook,
   } = features;
   const decoys = objects.some((o) => o.decoy);
+  const explains = objects.some((o) => o.info);
   return [
     [lacksBlock(lp, 'logo'), LOGO],
     [!photo, PHOTO],
     [photo && !ui.photoCaption, PHOTO_CAPTION],
     [photo && (ui.photoFrame ?? 'none') === 'none', PHOTO_FRAME],
     [!findGame, FIND_GAME],
-    [!findGame && !objects.some((o) => o.info), PART_INFO],
+    [!findGame && !explains, PART_INFO],
     [!findGame && !pickUp, PICK_UP],
     [findGame && completion?.type !== 'message', COMPLETION],
     [findGame && !decoys && !findOrder, DECOY],
     [findGame && !decoys && !findOrder && objects.length > 1, FIND_ORDER],
     [findGame && !hideNames && objects.some((o) => o.label), HIDE_NAMES],
     [findGame && !decoys && !findHint, FIND_HINT],
+    [findGame && !explains, FIND_INFO],
     [findGame && clearSceneOf(config) === null, CLEAR_SCENE],
     [lacksBlock(lp, 'share'), SHARE],
     [ambient === undefined || ambient.type === 'none', AMBIENT],
