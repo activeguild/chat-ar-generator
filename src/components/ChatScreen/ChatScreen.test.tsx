@@ -2844,7 +2844,7 @@ describe('ChatScreen', () => {
         }
       });
 
-      it('入力欄を空にした後に自分で書いた文は、「2 番目の物」とあっても版を付けない（R5）', async () => {
+      it('入力欄を空にした後に書いた文も、「2 番目の物」とあれば版を付ける（元に戻した文と見分けられない。R5）', async () => {
         await open(done({ config }));
         touch(1);
         await userEvent.click(screen.getByRole('button', { name: '大きくする' }));
@@ -2855,6 +2855,7 @@ describe('ChatScreen', () => {
         expect(sendMessage).toHaveBeenCalledExactlyOnceWith('p1', {
           kind: 'text',
           text: '2 番目の物を赤く',
+          baseVersion: 1,
         });
       });
 
