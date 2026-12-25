@@ -10,14 +10,15 @@ import {
 } from '../../lib/publish/printPoster';
 import { createSnsPost, POST } from '../../lib/publish/snsPost';
 import { createSnsStory, STORY } from '../../lib/publish/snsStory';
+import { createWideScreen, SCREEN } from '../../lib/publish/wideScreen';
 import { Button, ButtonLink } from '../Button/Button';
 import styles from './PrintPoster.module.scss';
 
 const DEFAULT_MESSAGE = 'アプリ不要・スマホのブラウザで AR を体験できます';
 const NO_HEADING = '見出しを入れてください';
 
-type PaperKind = 'poster' | 'cards' | 'pop' | 'post' | 'story';
-/** 絵を入れられるもの。post はストーリーズの画像（story）も一緒に作る */
+type PaperKind = 'poster' | 'cards' | 'pop' | 'post' | 'story' | 'screen';
+/** 絵を入れられるもの。post はストーリーズの画像（story）と横長の画面の画像（screen）も一緒に作る */
 type PictureKind = 'poster' | 'post';
 type Drawn = Partial<Record<PaperKind, string>>;
 
@@ -27,6 +28,7 @@ const PAPER_NAMES: Record<PaperKind, string> = {
   pop: '卓上 POP ',
   post: 'SNS の画像',
   story: 'ストーリーズの画像',
+  screen: '横長の画面の画像',
 };
 
 const PICTURE_FAILED: Record<PictureKind, string> = {
@@ -54,11 +56,15 @@ const TARGET_POST_NOTE = `投稿用の縦長（4:5）の画像です。投稿す
 const STORY_URL_TIP = 'ストーリーズでは、リンクスタンプに URL を入れると、スマホで見た人も開けます';
 const STORY_NOTE = `ストーリーズや縦型の画面に出す縦長（9:16）の画像です。出す前に、スマホで読み取れることを確かめてください。${STORY_URL_TIP}`;
 const TARGET_STORY_NOTE = `ストーリーズや縦型の画面に出す縦長（9:16）の画像です。出す前に、スマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください。${STORY_URL_TIP}`;
+const SCREEN_USE = '店頭のテレビ・会場のスクリーン・スライドに出す横長（16:9）の画像です。';
+const SCREEN_NOTE = `${SCREEN_USE}出す前に、見る人の場所からスマホで読み取れることを確かめてください`;
+const TARGET_SCREEN_NOTE = `${SCREEN_USE}出す前に、見る人の場所からスマホで QR コードを読み取って絵にかざし、AR が出ることを確かめてください`;
 
 const PREVIEW_WIDTH = 240;
 const A4_PREVIEW_HEIGHT = 340;
 const POST_PREVIEW_HEIGHT = (PREVIEW_WIDTH * POST.height) / POST.width;
 const STORY_PREVIEW_HEIGHT = Math.round((PREVIEW_WIDTH * STORY.height) / STORY.width);
+const SCREEN_PREVIEW_HEIGHT = (PREVIEW_WIDTH * SCREEN.height) / SCREEN.width;
 
 type Props = {
   projectId: string;
@@ -142,6 +148,13 @@ export function PrintPoster({ projectId, url, style }: Props) {
       height: STORY_PREVIEW_HEIGHT,
       alt: 'ストーリーズの画像の見本',
       note: picture?.kind === 'target' ? TARGET_STORY_NOTE : STORY_NOTE,
+    },
+    {
+      kind: 'screen',
+      png: current(pngs.screen, inputs),
+      height: SCREEN_PREVIEW_HEIGHT,
+      alt: '横長の画面の画像の見本',
+      note: picture?.kind === 'target' ? TARGET_SCREEN_NOTE : SCREEN_NOTE,
     },
   ] as const;
 
@@ -251,6 +264,7 @@ export function PrintPoster({ projectId, url, style }: Props) {
               void makePictured('post', (paper, loaded) => ({
                 post: createSnsPost(paper, loaded),
                 story: createSnsStory(paper, loaded),
+                screen: createWideScreen(paper, loaded),
               }))
             }
           >
