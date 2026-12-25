@@ -15,6 +15,7 @@ import { createPlayback } from './come-back.js';
 import { createContextGuard } from './context-lost.js';
 import { createFireworks } from './firework-shapes.js';
 import { startLpCountdown } from './lp-countdown.js';
+import { revealOnScroll } from './lp-scroll-in.js';
 import { startLpShare } from './lp-share.js';
 import { coverHud, keepStartInView, leaveLp } from './lp-start-button.js';
 import { startOpenOnPhone } from './open-on-phone.js';
@@ -148,6 +149,7 @@ export function startImageTracking(THREE, config) {
   // 3D の準備に失敗して体験を始められない端末でも、共有と、スマホで開くための QR コードは使えるようにする（準備より前に呼ぶ）
   if (!editor) {
     coverHud();
+    revealOnScroll();
     startLpShare();
     const { file, showOnPc } = config.target;
     if (showOnPc) void startOpenOnPhone({ target: `./${file}` });

@@ -997,6 +997,12 @@ body.pano video {
   .lp-enter-rise [data-lp-enter] {
     --lp-enter-y: 16px;
   }
+  /* 画面の下に隠れている間（lp-scroll-in.js）。外すと、上の動きが始めから流れる */
+  .lp-enter-fade [data-lp-enter].lp-wait,
+  .lp-enter-rise [data-lp-enter].lp-wait {
+    opacity: 0;
+    animation: none;
+  }
   @keyframes lp-enter {
     from {
       opacity: 0;
