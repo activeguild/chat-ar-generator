@@ -3,12 +3,13 @@ import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import { SYSTEM_PROMPT } from '../chat/prompt';
 import { TOOLS } from '../chat/tools';
+import { checkImageTrackingAssets, imageTrackingFiles } from '../imageTracking/assets';
 import { parseImageTrackingConfig } from '../imageTracking/config';
 import { renderImageTrackingPage } from '../imageTracking/page';
 import { pageTexts } from '../publish/pageTexts';
 import { type LpBlock, parseAr360Config } from './config';
 import { newBlock, setBlockItems, setBlockText } from './editing';
-import { imageFiles, lpFiles } from './images';
+import { checkImages, imageFiles, lpFiles } from './images';
 import { renderAr360Page } from './page';
 
 type Entry = Extract<LpBlock, { type: 'lineup' }>['entries'][number];
@@ -68,6 +69,30 @@ describe('紹介の一覧の設定（lp-lineup.md の R1）', () => {
       'image-9.png',
     ]);
     expect(imageFiles(config)).toEqual(expect.arrayContaining(['image-8.jpg', 'image-9.png']));
+    const files = imageTrackingFiles(withBlocks(itConfig, block, start));
+    expect(files).toEqual(expect.arrayContaining(['image-8.jpg', 'image-9.png']));
+    expect(files).not.toContain('');
+  });
+
+  it('アップロードされていない写真・上限を超えた写真は、どちらでも断る', () => {
+    const MB5 = 5 * 1024 * 1024;
+    const files = ['image-5.jpg', 'image-6.jpg', 'image-7.jpg', 'image-8.jpg'];
+    const block = lineup(...files.map((file) => entry({ file })), entry());
+    const uploads = [
+      { file: 'image-5.jpg', width: 4096, height: 4096, bytes: MB5 },
+      { file: 'image-6.jpg', width: 4097, height: 10, bytes: 1000 },
+      { file: 'image-7.jpg', width: 10, height: 10, bytes: MB5 + 1 },
+    ];
+    const refused = [
+      expect.stringContaining('image-6.jpg は 5 MB 以下・4096×4096 画素以下にしてください'),
+      expect.stringContaining('image-7.jpg は 5 MB 以下・4096×4096 画素以下にしてください'),
+      expect.stringContaining('LP の画像 image-8.jpg はアップロードされていません'),
+    ];
+    const about = (errors: string[]) => errors.filter((e) => /image-[5-8]/.test(e)).sort();
+    expect(about(checkImages(withBlocks(editConfig, block, start), uploads))).toEqual(refused);
+    expect(
+      about(checkImageTrackingAssets(withBlocks(itConfig, block, start), uploads, [])),
+    ).toEqual(refused);
   });
 });
 
@@ -147,6 +172,8 @@ describe('紹介の一覧を Claude に伝える（lp-lineup.md の R5）', () =
     for (const part of [
       '物や人を 2 つ以上挙げたら',
       '開始ボタンの後に置く提案をする',
+      '場所の希望があれば従う',
+      'カードで、どの物の写真かを伝えて 1 枚ずつ頼む',
       '名前・値段・肩書き・説明は、ユーザーが話したことだけを書き、作らない',
       '税込みか税抜きかも話したとおりに書く',
       '写真が無い物は file を空の文字にして、文だけで出す',

@@ -1473,9 +1473,6 @@ body:not(.by-pointer) .lp-share button:focus-visible {
   border-radius: 12px;
   object-fit: cover;
 }
-.lp-btn-square .lp-lineup img {
-  border-radius: 0;
-}
 .lp-lineup div {
   flex: 1;
   min-width: 0;

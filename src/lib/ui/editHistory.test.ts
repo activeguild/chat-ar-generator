@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editConfig } from '../../../test/editConfig';
 import { itConfig } from '../../../test/imageTrackingConfig';
 import type { ArConfig } from '../ar/config';
-import type { Ar360Config } from '../ar360/config';
+import type { Ar360Config, LpBlock } from '../ar360/config';
 import {
   addObject,
   moveBlock,
@@ -152,6 +152,34 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(photos('一', '二', '三'), base)).toBeNull();
     // 前後の入れ替えも 1 回ずつ戻す
     expect(changePlace(base, photos('二', '一'))).toBeNull();
+  });
+
+  it('紹介の一覧は、組ごと・欄ごとに別の欄。写真を外す・組を足す・消す・動かすはまとめない（lp-lineup.md の R4）', () => {
+    const entry = (name: string, patch: object = {}) => ({
+      file: 'image-1.jpg',
+      name,
+      sub: '',
+      detail: '',
+      ...patch,
+    });
+    const lineup = (...entries: object[]) =>
+      lp({ blocks: [{ type: 'lineup', entries } as LpBlock, ...editConfig.lp.blocks] });
+    const [one, two] = [entry('一'), entry('二')];
+    const base = lineup(one, two);
+    for (const patch of [{ name: '弐' }, { sub: '450 円' }, { detail: '深煎り' }]) {
+      const [field] = Object.keys(patch);
+      expect(changePlace(base, lineup(one, entry('二', patch)))).toBe(
+        `lp.blocks.0.entries.1.${field}`,
+      );
+    }
+    const other = lineup(entry('一', { file: 'image-2.png' }), two);
+    const none = lineup(entry('一', { file: '' }), two);
+    expect(changePlace(base, other)).toBe('lp.blocks.0.entries.0.file');
+    expect(changePlace(none, other)).toBe('lp.blocks.0.entries.0.file');
+    expect(changePlace(other, none)).toBeNull();
+    expect(changePlace(base, lineup(one, two, entry('三')))).toBeNull();
+    expect(changePlace(base, lineup(one))).toBeNull();
+    expect(changePlace(base, lineup(two, one))).toBeNull();
   });
 
   it('360 度: 1 つのオブジェクトの位置・向き・大きさは、まとめて 1 つの欄（無かった項目を足しても）', () => {

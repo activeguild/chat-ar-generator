@@ -520,6 +520,22 @@ describe('LpInspector', () => {
 
     await userEvent.click(add());
     expect(entries()).toEqual([coffee, plain('名前')]);
+    for (const [label, value, error] of [
+      ['名前 2（30 文字まで）', '', '1 文字以上にしてください'],
+      [
+        '値段・肩書きなど 2（30 文字まで。空でもよい）',
+        'あ'.repeat(31),
+        '30 文字以下にしてください',
+      ],
+      ['説明 2（100 文字まで。空でもよい）', 'あ'.repeat(101), '100 文字以下にしてください'],
+    ] as const) {
+      const input = group.getByLabelText(label) as HTMLInputElement;
+      const before = input.value;
+      type(label, value);
+      expect(input).toHaveAccessibleDescription(error);
+      type(label, before);
+      expect(input).toHaveAccessibleDescription('');
+    }
     type('名前 2（30 文字まで）', 'あ'.repeat(31));
     expect(group.getByLabelText('名前 2（30 文字まで）')).toHaveAccessibleDescription(
       '30 文字以下にしてください',
