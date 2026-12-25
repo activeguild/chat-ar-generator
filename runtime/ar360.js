@@ -762,10 +762,11 @@ export function startAr360(THREE, config) {
       () => {},
     );
   }
+  const BASE_LOST = '360度画像を読み込めませんでした。';
   let baseSettled = false;
   function settleBase(ok) {
     baseSettled = true;
-    loaded(ok ? '' : '360度画像を読み込めませんでした。');
+    loaded(ok ? '' : BASE_LOST);
     loadNextScenes('base');
   }
 
@@ -805,7 +806,8 @@ export function startAr360(THREE, config) {
           const [name, count] = $('sceneName').children;
           name.textContent = config.tour[i].name;
           count.textContent = `${i + 1} / ${config.tour.length}`;
-          if (loadGuide === SCENE_LOST) loaded('');
+          // 始めの景色を読めなかった文も消す（移った先でも、戻って読み直せた後も、出たままになる）
+          if (loadGuide === SCENE_LOST || loadGuide === BASE_LOST) loaded('');
         },
         lost() {
           loaded(SCENE_LOST);

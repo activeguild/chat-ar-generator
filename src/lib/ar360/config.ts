@@ -907,17 +907,6 @@ function carriedTurn(previous: Ar360Config, next: Ar360Config): number | undefin
   return before.turn;
 }
 
-/** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色）では引き継がない */
-function carriedClearScene(
-  previous: Ar360Config,
-  next: Ar360Config,
-): Ar360Config['features']['clearScene'] {
-  const { clearScene } = previous.features;
-  if (next.features.clearScene !== undefined || !next.features.findGame) return undefined;
-  if (tourScenes(next).length > 0) return undefined;
-  return sameAsBackground(next, clearScene) ? undefined : clearScene;
-}
-
 /**
  * 書き忘れた景色めぐりを前から引き継ぐか。背景に選び直した景色は除く。
  * 一緒に使えない「全部見つけたときの景色」を書いた書き出しでは引き継がない
@@ -925,6 +914,23 @@ function carriedClearScene(
 function carriedSceneTour(previous: Ar360Config, next: Ar360Config): SceneId[] | undefined {
   if (next.features.sceneTour !== undefined || clearSceneOf(next) !== null) return undefined;
   return previous.features.sceneTour?.filter((scene) => !sameAsBackground(next, scene));
+}
+
+/** 引き継いだ後の設定に景色めぐりがあるか。一緒に使えない「全部見つけたときの景色」を引き継ぐかを、ここで決める */
+function hasTourAfter(previous: Ar360Config, next: Ar360Config): boolean {
+  const sceneTour = next.features.sceneTour ?? carriedSceneTour(previous, next) ?? [];
+  return sceneTour.length > 0;
+}
+
+/** 書き忘れた「全部見つけたときの景色」を前から引き継ぐか。効かない・断られる書き出し（見つけるゲームが OFF・背景と同じ景色・景色めぐりがある）では引き継がない */
+function carriedClearScene(
+  previous: Ar360Config,
+  next: Ar360Config,
+): Ar360Config['features']['clearScene'] {
+  const { clearScene } = previous.features;
+  if (next.features.clearScene !== undefined || !next.features.findGame) return undefined;
+  if (hasTourAfter(previous, next)) return undefined;
+  return sameAsBackground(next, clearScene) ? undefined : clearScene;
 }
 
 /**
@@ -1045,10 +1051,13 @@ function droppedSceneTour(previous: Ar360Config, next: Ar360Config): string {
   return '全部見つけたときの景色を書いたので、景色めぐり（features.sceneTour）は引き継ぎませんでした。';
 }
 
-/** 背景を同じ景色にしたために引き継がなかった、全部見つけたときの景色を伝える文。黙って消すと、Claude もユーザーも気づけない */
+/** 背景を同じ景色にした・景色めぐりがあるために引き継がなかった、全部見つけたときの景色を伝える文。黙って消すと、Claude もユーザーも気づけない */
 function droppedClearScene(previous: Ar360Config, next: Ar360Config): string {
   const { clearScene } = previous.features;
   if (next.features.clearScene !== undefined || !next.features.findGame) return '';
+  if ((clearScene ?? 'none') !== 'none' && hasTourAfter(previous, next)) {
+    return '景色めぐり（features.sceneTour）があるので、全部見つけたときの景色（features.clearScene）は引き継ぎませんでした。';
+  }
   if (!sameAsBackground(next, clearScene)) return '';
   return `背景が、全部見つけたときの景色（${clearScene}）と同じになったので、features.clearScene は引き継がず、全部見つけても景色は変わりません。変えるときは features.clearScene に別の景色を書いてください。`;
 }

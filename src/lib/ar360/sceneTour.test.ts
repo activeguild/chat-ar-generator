@@ -75,6 +75,9 @@ describe('書き忘れた景色めぐりの引き継ぎ（R10）', () => {
   const kept = (names: string) =>
     `features.sceneTour（${names}）は書かれていなかったので、前の値を残しました。景色めぐりをやめるときは features.sceneTour に [] を書いてください。`;
 
+  const CLEAR_DROPPED =
+    '景色めぐり（features.sceneTour）があるので、全部見つけたときの景色（features.clearScene）は引き継ぎませんでした。';
+
   it('省いた書き出しでは前の並びを残し、やめ方を伝える', () => {
     expect(keepOmitted(tour, make())).toEqual(tour);
     expect(keptNotice(tour, make())).toBe(kept('beach-day, underwater-reef'));
@@ -113,8 +116,19 @@ describe('書き忘れた景色めぐりの引き継ぎ（R10）', () => {
     const before = make({ findGame: true, clearScene: 'city-night' });
     const next = make({ findGame: true, sceneTour: ['beach-day'] });
     expect(keepOmitted(before, next)).toEqual(next);
+    expect(keptNotice(before, next)).toBe(CLEAR_DROPPED);
     const none = make({ findGame: true, sceneTour: [] });
     expect(keepOmitted(before, none).features.clearScene).toBe('city-night');
+  });
+
+  it('見つけるゲームを ON にしただけの書き出しでは、効いていた景色めぐりだけを残す', () => {
+    // 見つけるゲームが OFF の間は clearScene が効かないので、両方を書いた設定がある
+    const before = make({ sceneTour: ['beach-day'], clearScene: 'city-night' });
+    const next = make({ findGame: true });
+    const result = keepOmitted(before, next);
+    expect(result).toEqual(make({ findGame: true, sceneTour: ['beach-day'] }));
+    expect(parseAr360Config(result).ok).toBe(true);
+    expect(keptNotice(before, next)).toBe(`${kept('beach-day')}${CLEAR_DROPPED}`);
   });
 });
 
