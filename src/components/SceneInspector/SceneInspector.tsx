@@ -132,6 +132,7 @@ const AMBIENTS = [
   { value: 'rain', label: '雨' },
   { value: 'lanterns', label: 'ランタン' },
   { value: 'butterflies', label: '蝶' },
+  { value: 'fireflies', label: 'ホタル' },
 ] as const;
 
 const PHOTO_FRAME_NAMES: Record<(typeof PHOTO_FRAMES)[number], string> = {

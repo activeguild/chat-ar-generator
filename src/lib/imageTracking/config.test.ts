@@ -578,17 +578,24 @@ describe('待ち時間・回る動き・タップの演出（R23〜R25）', () =
     }
   });
 
-  it.each(['bubbles', 'hearts', 'leaves', 'notes', 'stars', 'rain', 'lanterns', 'butterflies'])(
-    '周囲の演出 %s を通す（R9。360 度と同じ種類）',
-    (type) => {
-      const ambient = { type, colors: ['#FF5C8A'], amount: 'many' };
-      expect(
-        errorsOf(
-          withParts([shape], { features: { ...itConfig.features, ambient: ambient as never } }),
-        ),
-      ).toEqual([]);
-    },
-  );
+  it.each([
+    'bubbles',
+    'hearts',
+    'leaves',
+    'notes',
+    'stars',
+    'rain',
+    'lanterns',
+    'butterflies',
+    'fireflies',
+  ])('周囲の演出 %s を通す（R9。360 度と同じ種類）', (type) => {
+    const ambient = { type, colors: ['#FF5C8A'], amount: 'many' };
+    expect(
+      errorsOf(
+        withParts([shape], { features: { ...itConfig.features, ambient: ambient as never } }),
+      ),
+    ).toEqual([]);
+  });
 
   it('タップの演出は 紙吹雪・きらめき・ハート・星 と色 1〜3 色。書かなくてもよい', () => {
     const tap = (value: unknown) =>
