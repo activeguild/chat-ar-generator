@@ -42,13 +42,15 @@ describe('お知らせの枠の設定（lp-callout.md の R1・R2）', () => {
     [{ title: 'あ'.repeat(21) }, 'title: 20 文字以下にしてください'],
     [{ text: 'あ'.repeat(101) }, 'text: 100 文字以下にしてください'],
     [{ text: undefined }, 'text: 必須です'],
-    [{ look: 'neon' }, 'look: '],
-  ])('%j は断る', (patch, error) => {
-    const parsed = parseAr360Config(withBlocks(editConfig, callout(patch), start));
-    expect(parsed).toEqual({
-      ok: false,
-      errors: [expect.stringContaining(`lp.blocks.0.${error}`)],
-    });
+    [
+      { look: 'neon' },
+      "look: Invalid enum value. Expected 'line' | 'coupon' | 'filled', received 'neon'",
+    ],
+  ])('%j は、360 度・画像トラッキングのどちらでも断る', (patch, error) => {
+    const refused = { ok: false, errors: [`lp.blocks.0.${error}`] };
+    const blocks = [callout(patch), start];
+    expect(parseAr360Config(withBlocks(editConfig, ...blocks))).toEqual(refused);
+    expect(parseImageTrackingConfig(withBlocks(itConfig, ...blocks))).toEqual(refused);
   });
 });
 
@@ -62,7 +64,10 @@ describe('お知らせの枠のページ（lp-callout.md の R1〜R3）', () => 
     ]);
 
   it('置いた順で、見出しと文を枠に入れて出す', () => {
-    for (const [frame, button] of frames(callout(), start)) {
+    const heading: LpBlock = { type: 'heading', text: '冬の市', size: 'medium' };
+    for (const [first, frame, button, last] of frames(heading, callout(), start, callout())) {
+      expect(first?.textContent).toBe('冬の市');
+      expect(last?.outerHTML).toBe(frame?.outerHTML);
       expect(frame?.className).toBe('lp-callout lp-callout-line');
       expect([...(frame?.children ?? [])].map((el) => [el.tagName, el.textContent])).toEqual([
         ['STRONG', '来場特典'],
@@ -114,7 +119,8 @@ describe('お知らせの枠を Claude に伝える（lp-callout.md の R7）', 
   it('出す場面・置く場所・書いてよいこと・できないことを伝える', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.startsWith('- LP の「お知らせの枠」'));
     for (const part of [
-      '開始ボタンの前に置く提案をしてよい',
+      '特典・プレゼント・割引・期間の限定など、いちばん見てほしい一言を話したら',
+      '開始ボタンの前に置く提案をする',
       '内容・条件・期限は、ユーザーが話したことだけを書き、作らない',
       '1 つの LP に 1 つまで',
       'ほかの部品に重ねて書かない',
