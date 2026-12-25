@@ -202,6 +202,8 @@ describe('parseImageColors', () => {
     const colors = { main: Array(12).fill(main[0]), edge: '#FFFFFF' };
     expect(parseImageColors(JSON.stringify(colors))).toEqual(colors);
     expect(parseImageColors(JSON.stringify({ main }))).toEqual({ main });
+    const mixed = { main, mixedEdge: true };
+    expect(parseImageColors(JSON.stringify(mixed))).toEqual(mixed);
   });
 
   it.each([
