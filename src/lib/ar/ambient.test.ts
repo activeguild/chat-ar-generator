@@ -602,14 +602,15 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
     for (let i = 0; i < 4000; i++) {
       ambient.update(0.05, undefined);
       if (i % 20 !== 0) continue;
-      for (const { x, y, z } of fireflies(ambient)) {
-        const far = Math.hypot(x, z);
-        expect(far).toBeGreaterThanOrEqual(2);
-        expect(far).toBeLessThan(10);
-        expect(y).toBeGreaterThan(-1.6);
-        expect(y).toBeLessThan(2.5);
-        quarters.add(`${x > 0},${z > 0}`);
-      }
+      const all = fireflies(ambient);
+      const far = all.map(({ x, z }) => Math.hypot(x, z));
+      const heights = all.map(({ y }) => y);
+      // 1 匹ごとに expect を呼ぶと数十万回になり、遅い CI で時間切れになる。コマごとの端の値で見る
+      expect(Math.min(...far)).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...far)).toBeLessThan(10);
+      expect(Math.min(...heights)).toBeGreaterThan(-1.6);
+      expect(Math.max(...heights)).toBeLessThan(2.5);
+      for (const { x, z } of all) quarters.add(`${x > 0},${z > 0}`);
     }
     expect(quarters.size).toBe(4);
   });
@@ -621,12 +622,14 @@ describe('ホタル（docs/specs/ambient-firefly.md）', () => {
     for (let i = 0; i < 600; i++) {
       ambient.update(1 / 30, undefined);
       const after = fireflies(ambient);
-      after.forEach((f, k) => {
+      const moves = after.map((f, k) => {
         const b = before[k] as Firefly;
-        expect(Math.hypot(f.x - b.x, f.y - b.y, f.z - b.z) * 30).toBeLessThan(0.6);
-        // 1 秒に 1.6 まで（いちばん暗い所から明るい所まで 0.6 秒より長くかける）
-        expect(Math.abs(f.light - b.light) * 30).toBeLessThan(1.6);
+        return Math.hypot(f.x - b.x, f.y - b.y, f.z - b.z) * 30;
       });
+      const flickers = after.map((f, k) => Math.abs(f.light - (before[k] as Firefly).light) * 30);
+      expect(Math.max(...moves)).toBeLessThan(0.6);
+      // 1 秒に 1.6 まで（いちばん暗い所から明るい所まで 0.6 秒より長くかける）
+      expect(Math.max(...flickers)).toBeLessThan(1.6);
       before = after;
     }
   });

@@ -20,9 +20,11 @@ const hint = () => {
   const found = document.querySelector('.part-info-hint') as HTMLElement | null;
   return found?.hidden === false ? found.textContent : null;
 };
+const nameOf = (found: Element) => found.getAttribute('aria-label') ?? found.textContent;
+const isShown = (found: Element) => found.closest('[hidden]') === null;
 const button = (text: string) =>
   [...(card()?.querySelectorAll('button') ?? [])].find(
-    (found) => found.textContent === text && !found.hidden,
+    (found) => nameOf(found) === text && isShown(found),
   ) as HTMLButtonElement;
 const closeButton = () => button('閉じる');
 
@@ -715,9 +717,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       return found?.hidden === false ? found.textContent : null;
     };
     const buttons = () =>
-      [...(shownCard()?.querySelectorAll('button') ?? [])]
-        .filter((found) => !found.hidden)
-        .map((found) => found.textContent);
+      [...(shownCard()?.querySelectorAll('button') ?? [])].filter(isShown).map(nameOf);
     /** 果物 3 つ。waiting は、まだ登場していない物の番号 */
     function three(options: Options = {}, waiting: number[] = []) {
       const made = scene(options);
@@ -734,7 +734,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       const { infos, fruits } = three();
       infos.open(fruits[1]);
       expect([where(), heading()]).toEqual(['2 / 3', 'なし']);
-      expect(buttons()).toEqual(['前へ', '閉じる', '次へ']);
+      expect(buttons()).toEqual(['閉じる', '前へ', '次へ']);
       expect(document.activeElement).toBe(closeButton());
     });
 
@@ -743,14 +743,12 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       infos.open(add({ info: APPLE }).part);
       expect(where()).toBeNull();
       expect(buttons()).toEqual(['閉じる']);
-      // 狭い画面で 3 つを並べるための細いボタンにしない
-      expect(document.querySelector('.part-info-buttons')?.className).toBe('part-info-buttons');
     });
 
-    it('3 つのボタンを並べるときは、狭い画面で細くする印を付ける（R1）', () => {
+    it('塗るのは「次へ」だけにする', () => {
       const { infos, fruits } = three();
       infos.open(fruits[0]);
-      expect(document.querySelector('.part-info-buttons.several')).not.toBeNull();
+      expect([...document.querySelectorAll('.btn-main')].map(nameOf)).toEqual(['次へ']);
     });
 
     it('替わった説明は読み上げる', () => {
@@ -759,7 +757,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       expect(document.querySelector('.part-info-body')?.getAttribute('aria-live')).toBe('polite');
     });
 
-    it('説明の出ている物の印は紺の地に白、ほかは白い地に紺で描く（R3）', () => {
+    it('説明の出ている物の印は黒い地に白、ほかは白い地に黒で描く（R3）', () => {
       const fills: string[] = [];
       const context = new Proxy({} as Record<string, unknown>, {
         get: (target, key: string) => target[key] ?? (() => {}),
@@ -771,7 +769,7 @@ describe('createPartInfo（押すと出る説明。part-tap-info.md）', () => {
       });
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
       const { infos, fruits, marks } = three();
-      expect(fills).toEqual(['#FBF7EF', '#14213D', '#14213D', '#FBF7EF']);
+      expect(fills).toEqual(['#FFFFFF', '#1A1C22', '#1A1C22', '#FFFFFF']);
       const plain = marks()[0].material.map;
       infos.open(fruits[0]);
       infos.update(0);

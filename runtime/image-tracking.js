@@ -188,8 +188,6 @@ export function startImageTracking(THREE, config) {
     console.error(err);
     const refuse = () => {
       leaveLp();
-      const snd = $('snd');
-      if (snd) snd.style.display = 'none';
       showError('unsupported');
     };
     if (preview) {
@@ -263,7 +261,8 @@ export function startImageTracking(THREE, config) {
     soundOn = !soundOn;
     for (const el of media) el.muted = preview || !soundOn;
     $('snd').setAttribute('aria-pressed', String(soundOn));
-    $('snd').textContent = soundOn ? '音あり' : '音なし';
+    // ファイルを置き直している間などは、名前の span の無い前のページと組み合わさる
+    ($('snd').querySelector('span') ?? $('snd')).textContent = soundOn ? '音あり' : '音なし';
   });
 
   // ---------- 手に取って見る・押すと出る説明 ----------

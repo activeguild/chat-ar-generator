@@ -22,10 +22,8 @@ describe('createAimGuide', () => {
     expect(get('guide').hidden).toBe(false);
     pass(7.75);
     expect(get('aimTips').hidden).toBe(true);
-    expect(get('guide').classList.contains('with-tips')).toBe(false);
     pass(0.25);
     expect(get('aimTips').hidden).toBe(false);
-    expect(get('guide').classList.contains('with-tips')).toBe(true);
     pass(20);
     expect(get('aimTips').hidden).toBe(false);
   });
@@ -44,7 +42,6 @@ describe('createAimGuide', () => {
     expect(get('guide').hidden).toBe(true);
     aim.show();
     expect(get('guide').hidden).toBe(false);
-    expect(get('guide').classList.contains('with-tips')).toBe(false);
     expect(get('aimTips').hidden).toBe(true);
     pass(6);
     aim.hide();
