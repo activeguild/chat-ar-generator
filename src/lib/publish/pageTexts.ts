@@ -101,6 +101,12 @@ function blockTexts(block: LpBlock): PageText[] {
       ];
     case 'callout':
       return [entry('お知らせの枠', [block.title], [block.text, '文'])];
+    case 'lineup':
+      return block.entries.flatMap(({ name, sub, detail }, i) => [
+        entry(`紹介 ${i + 1}`, [name, '名前']),
+        entry(`紹介 ${i + 1} の一言`, [sub]),
+        entry(`紹介 ${i + 1} の説明`, [detail]),
+      ]);
     case 'howTo':
     case 'spacer':
     case 'divider':

@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { editConfig } from '../../../test/editConfig';
+import { itConfig } from '../../../test/imageTrackingConfig';
+import { SYSTEM_PROMPT } from '../chat/prompt';
+import { TOOLS } from '../chat/tools';
+import { parseImageTrackingConfig } from '../imageTracking/config';
+import { renderImageTrackingPage } from '../imageTracking/page';
+import { pageTexts } from '../publish/pageTexts';
+import { type LpBlock, parseAr360Config } from './config';
+import { newBlock, setBlockItems, setBlockText } from './editing';
+import { imageFiles, lpFiles } from './images';
+import { renderAr360Page } from './page';
+
+type Entry = Extract<LpBlock, { type: 'lineup' }>['entries'][number];
+const entry = (patch: object = {}) =>
+  ({ name: 'コーヒー', sub: '450 円', detail: '深煎り\n自家焙煎', ...patch }) as Entry;
+const lineup = (...entries: Entry[]): LpBlock => ({ type: 'lineup', entries });
+const start: LpBlock = { type: 'button', text: '始める' };
+const withBlocks = <T extends { lp: object }>(config: T, ...blocks: LpBlock[]): T => ({
+  ...config,
+  lp: { ...config.lp, blocks },
+});
+
+describe('紹介の一覧の設定（lp-lineup.md の R1）', () => {
+  it.each([
+    ['1 個・写真なし', [entry()]],
+    ['写真つき', [entry({ file: 'image-1.jpg' })]],
+    ['6 個', Array(6).fill(entry())],
+    ['空の一言と説明', [entry({ sub: '', detail: '' })]],
+    [
+      'いちばん長い文',
+      [entry({ name: 'あ'.repeat(30), sub: 'い'.repeat(30), detail: 'う'.repeat(100) })],
+    ],
+  ])('%s は、360 度・画像トラッキングのどちらでも通す', (_, entries) => {
+    const ar = withBlocks(editConfig, lineup(...entries), start);
+    expect(parseAr360Config(ar)).toEqual({ ok: true, config: ar });
+    const it = withBlocks(itConfig, lineup(...entries), start);
+    expect(parseImageTrackingConfig(it)).toEqual({ ok: true, config: it });
+  });
+
+  it.each([
+    [[], 'entries: 1 個以上にしてください'],
+    [Array(7).fill(entry()), 'entries: 6 個以下にしてください'],
+    [[entry({ name: '' })], 'entries.0.name: 1 文字以上にしてください'],
+    [[entry({ name: 'あ'.repeat(31) })], 'entries.0.name: 30 文字以下にしてください'],
+    [[entry({ sub: 'あ'.repeat(31) })], 'entries.0.sub: 30 文字以下にしてください'],
+    [[entry({ detail: 'あ'.repeat(101) })], 'entries.0.detail: 100 文字以下にしてください'],
+    [[entry({ sub: undefined })], 'entries.0.sub: 必須です'],
+  ])('範囲の外（%#）は、どちらでも断る', (entries, error) => {
+    const refused = { ok: false, errors: [`lp.blocks.0.${error}`] };
+    expect(parseAr360Config(withBlocks(editConfig, lineup(...entries), start))).toEqual(refused);
+    expect(parseImageTrackingConfig(withBlocks(itConfig, lineup(...entries), start))).toEqual(
+      refused,
+    );
+  });
+
+  it('写真だけを、書き出す画像に数える', () => {
+    const block = lineup(entry({ file: 'image-8.jpg' }), entry(), entry({ file: 'image-9.png' }));
+    const config = withBlocks(editConfig, block, start);
+    expect(lpFiles({ ...config.lp, background: { type: 'solid', color: '#FFFFFF' } })).toEqual([
+      'image-8.jpg',
+      'image-9.png',
+    ]);
+    expect(imageFiles(config)).toEqual(expect.arrayContaining(['image-8.jpg', 'image-9.png']));
+  });
+});
+
+describe('紹介の一覧のページ（lp-lineup.md の R1〜R3）', () => {
+  const lists = (...blocks: LpBlock[]) =>
+    [
+      renderAr360Page(withBlocks(editConfig, ...blocks)),
+      renderImageTrackingPage(withBlocks(itConfig, ...blocks)),
+    ].map(
+      (html) =>
+        new DOMParser()
+          .parseFromString(html, 'text/html')
+          .querySelector('.intro > #go + ul.lp-lineup') as HTMLElement,
+    );
+
+  it('置いた順に、写真・名前・一言・説明を出す。写真は読み上げず、一覧と伝える', () => {
+    const block = lineup(entry({ file: 'image-1.jpg' }), entry({ name: '紅茶' }));
+    for (const list of lists(start, block)) {
+      expect(list.getAttribute('role')).toBe('list');
+      const [first, second] = list.children;
+      const image = first?.querySelector('img');
+      expect(image?.getAttribute('src')).toBe('./image-1.jpg');
+      expect(image?.getAttribute('alt')).toBe('');
+      expect([...(first?.querySelectorAll('div > *') ?? [])].map((el) => el.outerHTML)).toEqual([
+        '<strong>コーヒー</strong>',
+        '<span>450 円</span>',
+        '<p>深煎り\n自家焙煎</p>',
+      ]);
+      expect(second?.querySelector('img')).toBeNull();
+      expect(second?.querySelector('strong')?.textContent).toBe('紅茶');
+    }
+  });
+
+  it.each(['', ' \n　'])('一言・説明が空・空白だけ（%j）なら出さない', (blank) => {
+    for (const list of lists(start, lineup(entry({ sub: blank, detail: blank })))) {
+      expect(list.innerHTML).toBe('<li><div><strong>コーヒー</strong></div></li>');
+    }
+  });
+
+  it('タグは文字として出す', () => {
+    const tag = '<b>限定</b>';
+    for (const list of lists(start, lineup(entry({ name: tag, sub: tag, detail: tag })))) {
+      expect(list.querySelector('b')).toBeNull();
+      expect(list.textContent).toBe(tag.repeat(3));
+    }
+  });
+});
+
+describe('紹介の一覧の編集と、文の確かめ（lp-lineup.md の R4・R6）', () => {
+  it('足したときは、写真の無い「名前」の組 1 つで始まる。画像が無くても足せる', () => {
+    expect(newBlock('lineup', [])).toEqual(lineup({ name: '名前', sub: '', detail: '' }));
+  });
+
+  it('キャンバスからの書き換えの知らせでは変わらない', () => {
+    const base = withBlocks(editConfig, lineup(entry()));
+    expect(setBlockText(base, 0, 'x')).toBe(base);
+    expect(setBlockItems(base, 0, ['x'])).toBe(base);
+  });
+
+  it('公開の前に確かめる文に出し、「名前」のままなら仮の文と知らせる', () => {
+    const block = lineup(entry(), { name: '名前', sub: '', detail: '' });
+    const texts = pageTexts(withBlocks(editConfig, block, start))
+      .flatMap((g) => g.items)
+      .filter(({ name }) => name.startsWith('紹介 '));
+    expect(texts.map(({ name, text, placeholder }) => [name, text, placeholder])).toEqual([
+      ['紹介 1', 'コーヒー', false],
+      ['紹介 1 の一言', '450 円', false],
+      ['紹介 1 の説明', '深煎り\n自家焙煎', false],
+      ['紹介 2', '名前', true],
+    ]);
+  });
+});
+
+describe('紹介の一覧を Claude に伝える（lp-lineup.md の R5）', () => {
+  it('出す場面・置く場所・書いてよいこと・できないことを伝える', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.startsWith('- LP の「紹介の一覧」'));
+    for (const part of [
+      '物や人を 2 つ以上挙げたら',
+      '開始ボタンの後に置く提案をする',
+      '名前・値段・肩書き・説明は、ユーザーが話したことだけを書き、作らない',
+      '税込みか税抜きかも話したとおりに書く',
+      '写真が無い物は file を書かずに、文だけで出す',
+      '押して商品のページを開く・買う・予約する・売り切れにすることはできない',
+    ]) {
+      expect(line).toContain(part);
+    }
+  });
+
+  it('どちらの書き出しのツールでも選べる', () => {
+    for (const tool of TOOLS.slice(1)) {
+      const schema = JSON.stringify(tool);
+      expect(schema).toContain('"lineup"');
+      expect(schema).toContain('lineup（entries 1〜6 個、各 { name 1〜30 文字');
+    }
+  });
+});

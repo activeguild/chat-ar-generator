@@ -35,6 +35,9 @@ export function lpFiles(lp: Lp): string[] {
   for (const block of lp.blocks) {
     if (block.type === 'image' || block.type === 'logo') files.push(block.file);
     if (block.type === 'photos') files.push(...block.photos.map((p) => p.file));
+    if (block.type === 'lineup') {
+      files.push(...block.entries.flatMap(({ file }) => (file === undefined ? [] : [file])));
+    }
   }
   return files;
 }

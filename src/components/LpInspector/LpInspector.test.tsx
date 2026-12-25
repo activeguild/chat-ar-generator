@@ -487,6 +487,58 @@ describe('LpInspector', () => {
     expect(screen.getByRole('button', { name: '写真を足す' })).toBeDisabled();
   });
 
+  it('紹介の一覧: 写真を選ぶ・外す、文を直す、組を足す・消す・前後に動かす（lp-lineup.md の R4）', async () => {
+    const plain = (name: string) => ({ name, sub: '', detail: '' });
+    render(
+      <Harness
+        initial={withBlocks([
+          { type: 'button', text: '始める' },
+          { type: 'lineup', entries: [plain('コーヒー')] },
+        ])}
+        startSelected={1}
+      />,
+    );
+    const group = within(screen.getByRole('group', { name: '2 番目: 紹介の一覧' }));
+    const entries = () => (latest.lp.blocks[1] as { entries: object[] }).entries;
+    const add = () => group.getByRole('button', { name: '紹介を足す' });
+    const button = (name: string) => group.getByRole('button', { name });
+    const type = (label: string, value: string) =>
+      fireEvent.change(group.getByLabelText(label), { target: { value } });
+    for (const name of ['写真を外す', '紹介を前へ', '紹介を後ろへ', '紹介を消す']) {
+      expect(button(`1 つ目の${name}`)).toBeDisabled();
+    }
+
+    fireEvent.change(group.getByLabelText('写真 1（無くてもよい）'), {
+      target: { value: 'image-2.png' },
+    });
+    type('値段・肩書きなど 1（30 文字まで。空でもよい）', '450 円');
+    type('説明 1（100 文字まで。空でもよい）', '深煎り\n自家焙煎');
+    const coffee = { name: 'コーヒー', sub: '450 円', detail: '深煎り\n自家焙煎' };
+    expect(entries()).toEqual([{ ...coffee, file: 'image-2.png' }]);
+    await userEvent.click(button('1 つ目の写真を外す'));
+    // 写真を選ぶ前と同じ形に戻す（undefined の項目を残さない）
+    expect(entries()).toStrictEqual([coffee]);
+
+    await userEvent.click(add());
+    expect(entries()).toEqual([coffee, plain('名前')]);
+    type('名前 2（30 文字まで）', 'あ'.repeat(31));
+    expect(group.getByLabelText('名前 2（30 文字まで）')).toHaveAccessibleDescription(
+      '30 文字以下にしてください',
+    );
+    expect(group.getByLabelText('名前 1（30 文字まで）')).toHaveAccessibleDescription('');
+    type('名前 2（30 文字まで）', '紅茶');
+    expect(button('2 つ目の紹介を後ろへ')).toBeDisabled();
+    await userEvent.click(button('2 つ目の紹介を前へ'));
+    expect(entries()).toEqual([plain('紅茶'), coffee]);
+    await userEvent.click(button('1 つ目の紹介を後ろへ'));
+    expect(entries()).toEqual([coffee, plain('紅茶')]);
+    await userEvent.click(button('1 つ目の紹介を消す'));
+    expect(entries()).toEqual([plain('紅茶')]);
+    for (let i = 0; i < 5; i++) await userEvent.click(add());
+    expect(entries()).toHaveLength(6);
+    expect(add()).toBeDisabled();
+  });
+
   it('共有ボタン: 文言を直す。空・21 文字は欄の説明に誤りを出す（lp-share-button.md の R5）', async () => {
     render(
       <Harness

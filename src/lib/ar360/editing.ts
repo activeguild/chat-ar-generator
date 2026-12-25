@@ -237,6 +237,8 @@ export function newBlock(type: NewBlockType, uploads: UploadedImage[]): LpBlock 
       };
     case 'callout':
       return { type, title: 'お知らせ', text: '文', look: 'line' };
+    case 'lineup':
+      return { type, entries: [{ name: '名前', sub: '', detail: '' }] };
     case 'countdown':
       return {
         type,

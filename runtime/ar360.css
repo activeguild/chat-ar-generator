@@ -1436,6 +1436,70 @@ body:not(.by-pointer) .lp-share button:focus-visible {
   opacity: 1;
   white-space: pre-line;
 }
+/* 紹介の一覧（docs/specs/lp-lineup.md）。揃えが中央でも、写真と文を縦にそろえて見比べられるよう左に揃える */
+.lp-lineup {
+  align-self: stretch;
+  margin: 0 0 0.9em;
+  padding: 0;
+  color: var(--lp-text);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-align: left;
+  list-style: none;
+}
+.intro #go + .lp-lineup {
+  margin-top: 0.9em;
+}
+.lp-lineup > li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 0;
+}
+/* 線の濃さだけを薄くする（開催概要と同じ理由） */
+.lp-lineup > li + li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--lp-text);
+  opacity: 0.35;
+}
+.lp-lineup img {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.lp-btn-square .lp-lineup img {
+  border-radius: 0;
+}
+.lp-lineup div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lp-lineup strong,
+.lp-lineup span {
+  display: block;
+}
+.lp-lineup strong {
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.lp-lineup span {
+  margin-top: 2px;
+  font-weight: 700;
+}
+.intro .lp-lineup p {
+  margin: 4px 0 0;
+  color: inherit;
+  font-size: 0.9rem;
+  opacity: 1;
+  white-space: pre-line;
+}
 /* 流れ（docs/specs/lp-steps.md）。揃えが中央でも、番号と文を縦にそろえて読めるよう左に揃える */
 .lp-steps {
   align-self: stretch;

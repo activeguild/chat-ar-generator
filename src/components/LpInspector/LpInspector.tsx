@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ImageOff, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { type ArConfig, isImageTracking } from '../../lib/ar/config';
 import {
@@ -7,6 +7,7 @@ import {
   type LpBlock,
   lpMoves,
   MAX_FAQ,
+  MAX_LINEUP,
   MAX_OVERVIEW,
   MAX_PHOTOS,
   MAX_STEPS,
@@ -522,6 +523,16 @@ function BlockFields({
           onUpload={onUpload}
         />
       );
+    case 'lineup':
+      return (
+        <LineupFields
+          block={block}
+          uploads={uploads}
+          errors={errors}
+          onChange={onChange}
+          onUpload={onUpload}
+        />
+      );
     case 'image':
       return (
         <>
@@ -866,6 +877,114 @@ function PhotosFields({
       >
         <Plus size={16} aria-hidden="true" />
         写真を足す
+      </Button>
+    </>
+  );
+}
+
+type LineupBlock = Extract<LpBlock, { type: 'lineup' }>;
+type LineupEntry = LineupBlock['entries'][number];
+
+/** 写真を外した組。写真を選ぶ前と同じ形（file を持たない）に戻す */
+function withoutPhoto({ file: _, ...entry }: LineupEntry): LineupEntry {
+  return entry;
+}
+
+function LineupFields({
+  block,
+  uploads,
+  errors,
+  onChange,
+  onUpload,
+}: {
+  block: LineupBlock;
+  uploads: UploadedImage[];
+  errors: (key: string) => string[];
+  onChange: (block: LineupBlock) => void;
+  onUpload: (file: File, purpose: ImagePurpose) => Promise<UploadedImage>;
+}) {
+  const { entries } = block;
+  const replace = (index: number, entry: LineupEntry) =>
+    onChange({ ...block, entries: entries.map((e, i) => (i === index ? entry : e)) });
+  const move = (from: number, to: number) => {
+    const next = [...entries];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved as LineupEntry);
+    onChange({ ...block, entries: next });
+  };
+  return (
+    <>
+      {entries.map((entry, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 組に ID が無いため
+        <div key={i} className={styles.pair}>
+          <TextField
+            label={`名前 ${i + 1}（30 文字まで）`}
+            value={entry.name}
+            errors={errors(`entries.${i}.name`)}
+            onChange={(name) => replace(i, { ...entry, name })}
+          />
+          <TextField
+            label={`値段・肩書きなど ${i + 1}（30 文字まで。空でもよい）`}
+            value={entry.sub}
+            errors={errors(`entries.${i}.sub`)}
+            onChange={(sub) => replace(i, { ...entry, sub })}
+          />
+          <TextField
+            label={`説明 ${i + 1}（100 文字まで。空でもよい）`}
+            multiline
+            value={entry.detail}
+            errors={errors(`entries.${i}.detail`)}
+            onChange={(detail) => replace(i, { ...entry, detail })}
+          />
+          <ImagePicker
+            label={`写真 ${i + 1}（無くてもよい）`}
+            purpose="lp"
+            uploads={uploads}
+            value={entry.file ?? null}
+            onUpload={onUpload}
+            onChange={(file) => replace(i, { ...entry, file })}
+          />
+          <div className={styles.photoActions}>
+            <IconButton
+              variant="ghost"
+              icon={ImageOff}
+              label={`${i + 1} つ目の写真を外す`}
+              disabled={entry.file === undefined}
+              onClick={() => replace(i, withoutPhoto(entry))}
+            />
+            <IconButton
+              variant="ghost"
+              icon={ArrowUp}
+              label={`${i + 1} つ目の紹介を前へ`}
+              disabled={i === 0}
+              onClick={() => move(i, i - 1)}
+            />
+            <IconButton
+              variant="ghost"
+              icon={ArrowDown}
+              label={`${i + 1} つ目の紹介を後ろへ`}
+              disabled={i === entries.length - 1}
+              onClick={() => move(i, i + 1)}
+            />
+            <IconButton
+              variant="ghost"
+              icon={Trash2}
+              label={`${i + 1} つ目の紹介を消す`}
+              disabled={entries.length <= 1}
+              onClick={() => onChange({ ...block, entries: entries.filter((_, k) => k !== i) })}
+            />
+          </div>
+        </div>
+      ))}
+      <Button
+        variant="soft"
+        disabled={entries.length >= MAX_LINEUP}
+        onClick={() =>
+          onChange({ ...block, entries: [...entries, { name: '名前', sub: '', detail: '' }] })
+        }
+      >
+        <Plus size={16} aria-hidden="true" />
+        紹介を足す
       </Button>
     </>
   );
