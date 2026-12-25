@@ -469,20 +469,27 @@
   }
 }
 
-// 編集画面の細い列と、開くボタンの中では枠が小さいので、形の比を変えずに縮める
-@container (max-width: 100px) {
+// 編集画面の細い列と、開くボタンの中では枠が小さいので、形の比を変えずに縮める。
+// 切り替える幅のすぐ上がいちばん窮屈で、「両わきの斜め線」の端が枠で切れやすい
+@container (max-width: 104px) {
   .accent > [data-accent] {
     transform: scale(0.75);
   }
 }
 
-@container (max-width: 72px) {
+@container (max-width: 79px) {
+  .accent > [data-accent] {
+    transform: scale(0.6);
+  }
+}
+
+@container (max-width: 64px) {
   .accent > [data-accent] {
     transform: scale(0.45);
   }
 }
 
-@container (max-width: 40px) {
+@container (max-width: 48px) {
   .accent > [data-accent] {
     transform: scale(0.3);
   }
