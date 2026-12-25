@@ -46,6 +46,7 @@ import { FrontPicker } from '../FrontPicker/FrontPicker';
 import { IconButton } from '../IconButton/IconButton';
 import { ImagePicker } from '../ImagePicker/ImagePicker';
 import { INFO_NOTE, InfoFields } from '../InfoFields/InfoFields';
+import { KeepHeight } from '../KeepHeight/KeepHeight';
 import { LayoutPicker } from '../LayoutPicker/LayoutPicker';
 import { PalettePicker } from '../PalettePicker/PalettePicker';
 import { PhotoSample } from '../PhotoSample/PhotoSample';
@@ -249,39 +250,44 @@ export function SceneInspector({
             value={layout.type}
             onChange={(type, separate) => onChange(setLayoutType(config, type), separate)}
           />
-          {layout.type !== 'manual' && (
-            <NumberField
-              label="距離（1〜20 m）"
-              value={layout.distance}
-              min={1}
-              max={20}
-              step={0.1}
-              errors={errorsAt('layout.distance')}
-              onChange={(distance) => setLayout({ distance })}
-            />
-          )}
-          {layout.type === 'arc' && (
-            <NumberField
-              label="広がり（30〜330 度）"
-              value={layout.width}
-              min={30}
-              max={330}
-              step={1}
-              errors={errorsAt('layout.width')}
-              onChange={(width) => setLayout({ width })}
-            />
-          )}
-          {layout.type === 'scatter' && (
-            <NumberField
-              label="ばらつきの種（0〜999999）"
-              value={layout.seed}
-              min={0}
-              max={999999}
-              step={1}
-              errors={errorsAt('layout.seed')}
-              onChange={(seed) => setLayout({ seed })}
-            />
-          )}
+          {/* 欄が消えて列が縮むと、下までスクロールしているときに見本の位置がずれる */}
+          <KeepHeight resetKey="layout">
+            {layout.type === 'manual' ? null : (
+              <div className={styles.panel}>
+                <NumberField
+                  label="距離（1〜20 m）"
+                  value={layout.distance}
+                  min={1}
+                  max={20}
+                  step={0.1}
+                  errors={errorsAt('layout.distance')}
+                  onChange={(distance) => setLayout({ distance })}
+                />
+                {layout.type === 'arc' && (
+                  <NumberField
+                    label="広がり（30〜330 度）"
+                    value={layout.width}
+                    min={30}
+                    max={330}
+                    step={1}
+                    errors={errorsAt('layout.width')}
+                    onChange={(width) => setLayout({ width })}
+                  />
+                )}
+                {layout.type === 'scatter' && (
+                  <NumberField
+                    label="ばらつきの種（0〜999999）"
+                    value={layout.seed}
+                    min={0}
+                    max={999999}
+                    step={1}
+                    errors={errorsAt('layout.seed')}
+                    onChange={(seed) => setLayout({ seed })}
+                  />
+                )}
+              </div>
+            )}
+          </KeepHeight>
         </FieldGroup>
       )}
       {selection.section === 'background' && (
