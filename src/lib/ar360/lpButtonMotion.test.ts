@@ -108,4 +108,13 @@ describe('開始ボタンの動きのページ（R1・R2・R6）', () => {
       );
     }
   });
+
+  it('重ねた面は、押せる間だけ出し、編集画面でボタンを選んでいる間は出さない（R4・R6）', () => {
+    const css = readFileSync('runtime/ar360.css', 'utf8');
+    const layers = css.match(/\.lp-go-\w+ #go.*::after/g) ?? [];
+    expect(layers).toHaveLength(4);
+    for (const layer of layers) {
+      expect(layer).toMatch(/#go:enabled:not\(\.editing-selected\)::after$/);
+    }
+  });
 });
