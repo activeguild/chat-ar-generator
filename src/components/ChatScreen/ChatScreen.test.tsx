@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editConfig, editUploads } from '../../../test/editConfig';
@@ -1099,6 +1099,60 @@ describe('ChatScreen', () => {
       render(<ChatScreen projectId="p1" />);
       await userEvent.click(await screen.findByRole('button', { name: '前の内容に戻す' }));
     }
+
+    describe('この変更を元に戻す', () => {
+      const changed: ProjectView = {
+        ...before,
+        versions: [version(2), version(1)],
+        timeline: [
+          { kind: 'user', text: '夕方にして' },
+          { kind: 'assistant', text: '夕方にしました', published: true, changes: ['背景'] },
+        ],
+      };
+      const undo = () => screen.getByRole('button', { name: 'この変更を元に戻す' });
+
+      async function show(initial: ProjectView) {
+        vi.mocked(restoreVersion).mockReset();
+        vi.mocked(fetchProject).mockResolvedValueOnce(initial);
+        render(<ChatScreen projectId="p1" />);
+        await screen.findByRole('list', { name: '会話' });
+      }
+
+      it('いちばん新しい返答の下のボタンで 1 つ前の版に戻し、待つ間は押せず、戻すと消える', async () => {
+        const reply = deferred<ProjectView>();
+        await show(changed);
+        expect(undo().closest('li')).toHaveTextContent('変わった所: 背景');
+        vi.mocked(restoreVersion).mockReturnValueOnce(reply.promise);
+        await userEvent.dblClick(undo());
+        expect(restoreVersion).toHaveBeenCalledExactlyOnceWith('p1', 1);
+        expect(undo()).toBeDisabled();
+        expect(screen.getByRole('status')).toHaveTextContent('考えています…');
+        reply.resolve({ ...after, timeline: [...changed.timeline, ...after.timeline.slice(1)] });
+        expect(await screen.findByText('バージョン 1 に戻しました')).toHaveClass('user');
+        expect(screen.queryByRole('button', { name: 'この変更を元に戻す' })).toBeNull();
+        expect(screen.getByText('変わった所: 背景')).toBeInTheDocument();
+      });
+
+      it('断られたら「前の内容に戻す」の欄を開いて理由を出す', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await show(changed);
+        vi.mocked(restoreVersion).mockRejectedValueOnce(new ApiError('戻せません', 400));
+        vi.mocked(fetchProject).mockResolvedValueOnce(changed);
+        await userEvent.click(undo());
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('戻せません');
+        expect(screen.getByRole('region', { name: '前の内容に戻す' })).toContainElement(alert);
+        expect(undo()).toBeEnabled();
+      });
+
+      it('続けられないプロジェクトでは押せない。戻す先が無ければ出ない', async () => {
+        await show({ ...changed, blockedReason: '別の経路で作りました' });
+        expect(undo()).toBeDisabled();
+        cleanup();
+        await show({ ...changed, versions: [version(2)] });
+        expect(screen.queryByRole('button', { name: 'この変更を元に戻す' })).toBeNull();
+      });
+    });
 
     it('前の作りで書き出した AR には、書き出し直すまで、何が変わるかを出しておく', async () => {
       const note = '体験は、カメラの映像ではなく 360 度の背景から始まります。';

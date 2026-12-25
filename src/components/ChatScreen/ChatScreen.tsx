@@ -1,6 +1,15 @@
 'use client';
 
-import { ArrowLeft, ArrowUp, History, ImagePlus, Settings, Share2, Smartphone } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUp,
+  History,
+  ImagePlus,
+  Settings,
+  Share2,
+  Smartphone,
+  Undo2,
+} from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -25,6 +34,7 @@ import { canFinish } from '../../lib/chat/finish';
 import { nextRequests } from '../../lib/chat/nextRequests';
 import { objectRequests, pointsByOrder, STALE_OBJECT } from '../../lib/chat/objectRequests';
 import { pasteProblem, sendProblem, sendTarget } from '../../lib/chat/sendTarget';
+import { undoTarget } from '../../lib/chat/undoTarget';
 import type { MessageRequest, ShareInfo } from '../../lib/projects/requests';
 import type {
   ImagePurpose,
@@ -679,6 +689,7 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   const requests =
     config === null || pending !== null || locked || project.needsRetry ? [] : nextRequests(config);
   const requestsShown = requests.length > 0 && (draft.trim() === '' || draft === picked);
+  const undo = undoTarget(project);
   const asked =
     touched?.version === publishedVersion ? objectRequests(config, touched.index) : null;
   // 出せないときに押した物を覚えておくと、出せるようになったときに急に出る
@@ -794,6 +805,17 @@ export function ChatScreen({ projectId }: { projectId: string }) {
                     )}
                     {(item.kind === 'assistant' || item.kind === 'question') &&
                       item.changes !== undefined && <Changes changes={item.changes} />}
+                    {undo?.index === index && (
+                      <Button
+                        variant="compact"
+                        className={styles.undo}
+                        disabled={locked}
+                        onClick={() => restore(undo.version)}
+                      >
+                        <Undo2 size={16} aria-hidden="true" />
+                        この変更を元に戻す
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ol>
