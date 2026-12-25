@@ -2187,23 +2187,25 @@ export function startAr360(THREE, config) {
       tone(p, 147, t + 0.16, 0.35, 0.35);
     });
   }
-  /** 花火が昇る「ヒュー」。だんだん高く、開く前に消える */
-  function whistle(dir) {
+  /** 花火が昇る「ヒュー」。だんだん高く、開く前に消える。k は昇った割合で、音が戻るのを待った分は途中から鳴らす */
+  function whistle({ dir, k }) {
+    if (k === 1) return;
     const p = makePanner();
     setPos(p, tmpV.copy(dir).multiplyScalar(6));
     const osc = actx.createOscillator();
     const g = actx.createGain();
     const t = actx.currentTime;
+    const rest = RISE_SECONDS * (1 - k);
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(700, t);
-    osc.frequency.exponentialRampToValueAtTime(1500, t + RISE_SECONDS);
+    osc.frequency.setValueAtTime(700 + 800 * k, t);
+    osc.frequency.linearRampToValueAtTime(1500, t + rest);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.12, t + 0.1);
-    g.gain.linearRampToValueAtTime(0, t + RISE_SECONDS);
+    g.gain.linearRampToValueAtTime(0.12, t + rest / 8);
+    g.gain.linearRampToValueAtTime(0, t + rest);
     osc.connect(g);
     g.connect(p);
     osc.start(t);
-    osc.stop(t + RISE_SECONDS);
+    osc.stop(t + rest);
     osc.onended = () => p.disconnect();
   }
   function boom(dir) {
@@ -2355,10 +2357,11 @@ export function startAr360(THREE, config) {
       openFirework(dir, axes);
       return;
     }
-    rising.push({ dir, axes, k: 0 });
+    const rocket = { dir, axes, k: 0 };
+    rising.push(rocket);
     // 押して上げたときは、電話などで止められた音を戻してから鳴らす（連発は押した結果ではないので戻さない）
-    if (view) soundWhenAwake(actx, () => whistle(dir));
-    else if (canSound(actx)) whistle(dir);
+    if (view) soundWhenAwake(actx, () => whistle(rocket));
+    else if (canSound(actx)) whistle(rocket);
   }
   function openFirework(dir, axes) {
     const center = dir.clone().multiplyScalar(FW_DISTANCE);
