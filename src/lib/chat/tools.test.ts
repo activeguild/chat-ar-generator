@@ -172,7 +172,17 @@ describe('TOOLS', () => {
     expect(section).toContain('商品紹介・作品や展示・記念の品');
     expect(section).toContain('見つけるゲームとは一緒に使えない');
     // ar360-ambient-sound.md の R9
-    expect(section).toContain('水の中（underwater。海の中）から、背景の景色に合う 1 つを選ぶ');
+    expect(section).toContain('水の中（underwater。海の中）');
+    // ambient-sound-kinds.md の R5
+    for (const text of [
+      '川のせせらぎ（stream。紅葉の庭園・和室と庭園・竹林）',
+      'たき火（fire。クリスマスの部屋の暖炉・古代の遺跡のたいまつ・星空の草原のキャンプ）',
+      'セミの声（cicadas。ひまわり畑・夏の昼の屋外）',
+      '風鈴（windchime。和室と庭園・夏の和の体験）から、背景の景色に合う 1 つを選ぶ',
+      '暖炉のある部屋と和室のほかの室内・街・ライブ・宇宙の景色に合う音は無い',
+    ]) {
+      expect(section).toContain(text);
+    }
     expect(section).toContain('付けるときは ui.sound も top か bottom にして');
     expect(section).toContain('人のにぎわい・音楽・BGM・音声ファイルは流せない');
     // find-game-clear-scene.md の R9
@@ -1407,9 +1417,21 @@ describe('TOOLS', () => {
                 },
                 ambientSound: {
                   type: 'string',
-                  enum: ['none', 'waves', 'rain', 'wind', 'birds', 'insects', 'underwater'],
+                  enum: [
+                    'none',
+                    'waves',
+                    'rain',
+                    'wind',
+                    'birds',
+                    'insects',
+                    'underwater',
+                    'stream',
+                    'fire',
+                    'cicadas',
+                    'windchime',
+                  ],
                   description:
-                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
                 },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],

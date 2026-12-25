@@ -267,6 +267,130 @@ function shower(noise) {
   };
 }
 
+/** 流れる水。いくつもの高さの水音が、別々に強くなったり弱くなったりする */
+function flow(noise, channel) {
+  const low = resonance(0.9);
+  const high = resonance(0.8);
+  const soft = lowpass();
+  return (p) => {
+    const x = noise();
+    const a = gust(p * 3 - channel * 0.05);
+    const b = gust(p * 5 + 0.3 + channel * 0.05);
+    return soft(low(x, 480 + 160 * a) * (0.8 + 0.4 * a) + high(x, 1300 + 500 * b) * 0.5 * b, 3200);
+  };
+}
+
+/** 石の間で水が跳ねる、コポコポという音 */
+function gurgles(add, random, seconds) {
+  for (let i = 0; i < seconds * 16; i++) {
+    const duration = 0.03 + random() * 0.06;
+    const from = 450 + random() * 900;
+    const note = glide(from, from * (1.15 + random() * 0.5), duration);
+    const loud = 0.15 + random() ** 2 * 0.85;
+    add(
+      random() * seconds,
+      duration,
+      random(),
+      (t, p) => loud * note(t) * Math.sin(Math.PI * Math.sqrt(p)) * (1 - p),
+    );
+  }
+}
+
+/** 炎のゆらぎ（ゴーという低い音） */
+function flame(noise, channel) {
+  const body = resonance(1.1);
+  const soft = lowpass();
+  return (p) => {
+    const g = gust(p * 4 - channel * 0.03);
+    return soft(body(noise(), 260 + 180 * g), 900) * (0.45 + 0.55 * g);
+  };
+}
+
+/** 薪のはぜる音（パチパチ）。続けて鳴ったり、少し間が空いたりする */
+function crackles(add, random, seconds) {
+  const groups = 14;
+  for (let i = 0; i < groups; i++) {
+    let at = ((i + random() * 0.7) * seconds) / groups;
+    const pan = 0.25 + random() * 0.5;
+    const count = 3 + Math.floor(random() * 9);
+    for (let k = 0; k < count; k++) {
+      const loud = 0.12 + random() ** 3 * 0.88;
+      const decay = 180 + random() * 400;
+      const snap = 1200 + random() * 2600;
+      add(at, 0.03, pan + (random() - 0.5) * 0.3, (t) => {
+        const crack = 0.6 * (random() * 2 - 1) + 0.6 * Math.sin(TAU * snap * t);
+        // 1 ミリ秒で立ち上げる。0 から急に始めると、機械のクリック音に聞こえる
+        return loud * crack * Math.min(1, t * 1000) * Math.exp(-t * decay);
+      });
+      at += 0.02 + random() ** 2 * 0.22;
+    }
+  }
+}
+
+/** 遠くの木々のセミ（ジー） */
+function cicadaChorus(noise, channel) {
+  const shrill = resonance(0.12);
+  const edge = resonance(0.3);
+  let n = 0;
+  return (p) => {
+    n++;
+    const buzz = 0.6 + 0.4 * Math.sin((TAU * (92 + channel * 5) * n) / SOUND_RATE);
+    const g = gust(p * 2 - channel * 0.1);
+    return edge(shrill(noise(), 4300 + channel * 200), 4300) * buzz * (0.55 + 0.45 * g);
+  };
+}
+
+/** ミンミンゼミ（ミーンミンミンミンミー） */
+function cicadaSong(add, random, seconds) {
+  const songs = 2;
+  for (let i = 0; i < songs; i++) {
+    const pan = [0.25, 0.7][i];
+    const loud = [1, 0.6][i];
+    const pitch = 3700 + random() * 300;
+    let at = (i * seconds) / songs + random();
+    const mee = (duration, strength, fall) => {
+      add(at, duration, pan, (t, p) => {
+        // 羽の震え。この速さが「ミ」の声の高さに聞こえる
+        const beat = 0.5 + 0.5 * Math.sin(TAU * (430 * t - (fall * t * t) / (2 * duration)));
+        const tone = Math.sin(TAU * pitch * t) + 0.5 * Math.sin(TAU * pitch * 1.23 * t + 1);
+        return loud * strength * tone * beat * bell(p ** 0.55);
+      });
+      at += duration;
+    };
+    mee(0.9, 0.7, 0);
+    for (let k = 0; k < 6; k++) mee(0.42, 0.85 + 0.03 * k, 20);
+    mee(1.7, 0.8, 130);
+  }
+}
+
+/** 風鈴（チリーン）。風が吹くと 2〜4 回続けて鳴り、余韻を引く */
+function windchimes(add, random, seconds) {
+  const gusts = 4;
+  const partials = [
+    [1, 1, 1.6],
+    [2.32, 0.35, 2.8],
+    [3.85, 0.12, 5],
+  ];
+  for (let i = 0; i < gusts; i++) {
+    let at = ((i + random() * 0.5) * seconds) / gusts;
+    const pan = 0.3 + random() * 0.4;
+    const count = 2 + Math.floor(random() * 3);
+    for (let k = 0; k < count; k++) {
+      const freq = 2350 * (1 + (random() - 0.5) * 0.004);
+      const loud = (0.45 + random() * 0.55) * 0.8 ** k;
+      add(at, 2.8, pan, (t, p) => {
+        let v = 0;
+        for (const [ratio, strength, decay] of partials) {
+          v += strength * Math.sin(TAU * freq * ratio * t) * Math.exp(-t * decay);
+        }
+        // 舌（ぜつ）が当たるので、少しうなる。最後は 0 まで下げて、切れ目を作らない
+        return loud * v * (1 + 0.12 * Math.sin(TAU * 5 * t)) * Math.min(1, t * 500) * (1 - p);
+      });
+      at += 0.22 + random() * 0.5;
+    }
+  }
+}
+
 // 層の大きさの合計は、物の場所を知らせる立体音響の音（ar360.js の chime の 0.45）を超えない。
 // スマホのスピーカーは低い音がほとんど出ないので、風と水の中も 300 Hz より上を含める
 const SOUNDS = new Map([
@@ -286,6 +410,13 @@ const SOUNDS = new Map([
     ],
   ],
   ['underwater', [() => bed(17, 0.26, 111, rumble), () => events(13, 0.12, 121, bubbles)]],
+  ['stream', [() => bed(13, 0.24, 131, flow), () => events(17, 0.12, 141, gurgles)]],
+  ['fire', [() => bed(11, 0.18, 151, flame), () => events(17, 0.26, 161, crackles)]],
+  ['cicadas', [() => bed(13, 0.11, 171, cicadaChorus), () => events(19, 0.13, 181, cicadaSong)]],
+  [
+    'windchime',
+    [() => bed(13, 0.1, 191, blow(260, 300, 0.9)), () => events(23, 0.16, 201, windchimes)],
+  ],
 ]);
 
 /** 種類ごとの波形。層ごとに [左, 右] */
