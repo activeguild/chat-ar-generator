@@ -2248,6 +2248,18 @@ describe('parseQuestion', () => {
     });
     expect(ask('どう動かしますか', { label: '弾む（motion-bounce）' })).toBeNull();
     expect(ask('motion-bounce でよいですか', { label: '弾む' })).toBeNull();
+    // 見本の無い選択肢の文に書かれていても断る
+    expect(
+      parseQuestion('q', {
+        text: 'どう動かしますか',
+        options: [
+          { label: '弾む', value: 'motion-bounce' },
+          { label: 'おまかせ（motion-sway など）', value: 'any' },
+        ],
+        multiple: false,
+        allowText: true,
+      }),
+    ).toBeNull();
     expect(ask('どう動かしますか', { label: '弾む' }, true)).toBeNull();
     expect(ask('どう動かしますか', { label: '弾む', colors: ['#1D4F8C'] })).toBeNull();
     // 揺れ方の見本が付かない質問は、いままでどおり受け付ける

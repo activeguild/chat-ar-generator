@@ -512,6 +512,23 @@ describe('runTurn', () => {
     expect(result.timeline[1]).toEqual({ kind: 'user', text: '順に昇る / もう少し遠くに' });
   });
 
+  it('揺れ方の見本を選んだ回答には、Claude にだけ揺れ方の値を添える（motion-choice-samples.md の R5）', async () => {
+    const { deps: d, calls } = deps([message([text('動かしました')])]);
+    const record = questionedProject();
+    const options = [{ label: '元気に跳ねる', value: 'motion-bounce' }];
+    record.pendingQuestion = { ...(record.pendingQuestion as Question), options };
+    const result = await runTurn(
+      record,
+      { kind: 'answer', questionId: 'toolu_q', choices: ['motion-bounce'], text: '箱だけに' },
+      d,
+    );
+    expect(JSON.stringify(calls[0]?.messages.at(-1))).toContain(
+      '元気に跳ねる / 箱だけに\\n（選んだ見本の揺れ方の motion: bounce。',
+    );
+    expect(result.timeline[0]).toMatchObject({ answer: '元気に跳ねる / 箱だけに' });
+    expect(result.timeline[1]).toEqual({ kind: 'user', text: '元気に跳ねる / 箱だけに' });
+  });
+
   it('手で置いた物の並べ方を選ぶ質問には、位置が変わることを足して出す（layout-choice-samples.md の R5）', async () => {
     const { deps: d } = deps([
       message([

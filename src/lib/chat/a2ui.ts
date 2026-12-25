@@ -376,7 +376,7 @@ function layoutNote(choices: string[]): string {
 function motionNote(choices: string[]): string {
   const motions = choices.map(sampleMotion).filter((motion) => motion !== undefined);
   if (motions.length === 0) return '';
-  return `\n（選んだ見本の揺れ方の motion: ${motions.join('、')}。ユーザーはこの揺れ方の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。質問で揺れ方を選ぶ相手にした物だけに付け、ほかの物の揺れ方は変えない。見本の形・色・動く幅・速さは例なので、物の形・色・大きさ・場所・自転・周りを回る動きは変えない。motion の値はユーザーに見せない）`;
+  return `\n（選んだ見本の揺れ方の motion: ${motions.join('、')}。ユーザーはこの揺れ方の見本が動くのを見て選んだので、選択肢の文よりこの値を優先する。自由に書いた直しがあれば、そこだけは書かれたとおりにする。質問で揺れ方を選ぶ相手にした物だけに付け、ほかの物の揺れ方は変えない（付けてある motion は、同じ値を書く）。見本の形・色・動く幅・速さは例なので、物の形・色・大きさ・場所・自転・周りを回る動きは変えない。motion の値はユーザーに見せない）`;
 }
 
 function soundNote(choices: string[]): string {
