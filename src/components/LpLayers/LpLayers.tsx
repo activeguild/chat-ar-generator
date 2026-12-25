@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Copy, PanelsTopLeft, Plus, Trash2 } from 'lucide-react';
-import { type MouseEvent, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ArConfig } from '../../lib/ar/config';
 import type { LpBlock } from '../../lib/ar360/config';
 import {
@@ -80,6 +80,24 @@ const PARTS = NEW_TYPES.map((value) => ({
   image: `/lp-parts/${value}.jpg`,
 }));
 
+/**
+ * 見本を押すと格子が閉じて列が動くので、ダブルクリックの 2 回目は「部品を足す」や一覧の別のボタン、列の余白に当たる。
+ * どこに当たっても捨てる（toggle は「見本から選ぶ」のボタン）
+ */
+function ignoreSecondClick(toggle: HTMLButtonElement) {
+  const onClick = (event: MouseEvent) => {
+    if (event.detail <= 1) {
+      window.removeEventListener('click', onClick, true);
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    // 2 回目で移ったフォーカスのままだと、続けて押した Delete が一覧の部品を消す
+    toggle.focus();
+  };
+  window.addEventListener('click', onClick, true);
+}
+
 /** 一覧に出す部品の名前（文言があれば先頭を添える） */
 export function blockSummary(block: LpBlock): string {
   const name = BLOCK_NAMES[block.type];
@@ -111,18 +129,6 @@ export function LpLayers({
   onUpload,
 }: Props) {
   const [newType, setNewType] = useState<NewBlockType>('text');
-  /** 足す部品の見本を押した直後だけ持つ、「見本から選ぶ」のボタン */
-  const picked = useRef<HTMLButtonElement>(null);
-  // 見本を押すと格子が閉じて列が動くので、ダブルクリックの 2 回目は「部品を足す」や一覧の別のボタンに当たる
-  const ignoreSecondClick = (event: MouseEvent) => {
-    if (picked.current === null) return;
-    if (event.detail > 1) {
-      event.preventDefault();
-      event.stopPropagation();
-      // 2 回目で移ったフォーカスのままだと、続けて押した Delete が一覧の部品を消す
-      picked.current.focus();
-    } else picked.current = null;
-  };
   const blocks = config.lp.blocks;
 
   const add = (made: LpBlock) => {
@@ -149,7 +155,7 @@ export function LpLayers({
   };
 
   return (
-    <nav className={styles.layers} aria-label="部品の一覧" onClickCapture={ignoreSecondClick}>
+    <nav className={styles.layers} aria-label="部品の一覧">
       <ul className={styles.blocks}>
         <EditorRow
           name="ページ全体"
@@ -216,9 +222,7 @@ export function LpLayers({
           options={PARTS}
           note="見本の文・写真・色は例です。足した後に直せます"
           onChange={(type) => setNewType(type)}
-          onPick={(toggle) => {
-            picked.current = toggle;
-          }}
+          onPick={ignoreSecondClick}
         />
         {addable === null && blocks.length < MAX_BLOCKS ? (
           <ImagePicker
