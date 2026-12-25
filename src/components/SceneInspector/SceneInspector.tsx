@@ -154,6 +154,10 @@ const AMBIENT_SOUND_NAMES: Record<(typeof AMBIENT_SOUNDS)[number], string> = {
   birds: '小鳥',
   insects: '虫の声',
   underwater: '水の中',
+  stream: '川のせせらぎ',
+  fire: 'たき火',
+  cicadas: 'セミの声',
+  windchime: '風鈴',
 };
 
 const ENTRANCE_NAMES: Record<(typeof ENTRANCES)[number], string> = {
@@ -197,7 +201,7 @@ export function SceneInspector({
   const wantImageBackground = wantImageFor === config.background;
   const errorsAt = (path: string, exact = false) => errorsFor(errors, path, exact);
   const { objects, layout, background } = config;
-  const { photoDate = false, photoFrame = 'none' } = config.ui;
+  const { photoDate = false, photoQr = false, photoFrame = 'none' } = config.ui;
 
   const setLayout = (patch: Partial<Layout>) =>
     onChange({ ...config, layout: { ...layout, ...patch } as Layout });
@@ -440,6 +444,13 @@ export function SceneInspector({
               label="撮った日付を入れる"
               checked={photoDate}
               onChange={(value) => onChange({ ...config, ui: { ...config.ui, photoDate: value } })}
+            />
+          )}
+          {showsPhoto(config.ui.photo) && (
+            <CheckField
+              label="この AR の QR コードを入れる"
+              checked={photoQr}
+              onChange={(value) => onChange({ ...config, ui: { ...config.ui, photoQr: value } })}
             />
           )}
           {showsPhoto(config.ui.photo) && (

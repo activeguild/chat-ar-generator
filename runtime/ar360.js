@@ -12,6 +12,7 @@ import { coverHud, keepStartInView, leaveLp, lpHasFocus } from './lp-start-butto
 import { startOpenOnPhone } from './open-on-phone.js';
 import { createPartInfo } from './part-info.js';
 import { drawPhotoPaper } from './photo-paper.js';
+import { loadPhotoQr } from './photo-qr-load.js';
 import { bindPhotoButtons, bindPhotoTimer } from './photo-timer.js';
 import { createHand, handGuide } from './pick-up.js';
 import {
@@ -1185,6 +1186,12 @@ export function startAr360(THREE, config) {
     openDoneCard();
   }
   let countAndShoot = null;
+  let photoQr = null; // 写真に入れる QR コードのマス。届く前・作れないときは入れずに撮る
+  if ($('photo') && config.ui.photoQr) {
+    void loadPhotoQr().then((modules) => {
+      photoQr = modules;
+    });
+  }
   if ($('photo')) {
     countAndShoot = bindPhotoTimer({
       shutter: $('photo'),
@@ -1236,7 +1243,13 @@ export function startAr360(THREE, config) {
       // 書体は LP と同じ（#start は体験中も隠れているだけで残る）
       const family = getComputedStyle($('start')).fontFamily;
       const { ui, lp } = config;
-      const paper = drawPhotoPaper(shot, width, height, { ui, lp, takenAt, family });
+      const paper = drawPhotoPaper(shot, width, height, {
+        ui,
+        lp,
+        takenAt,
+        family,
+        qr: photoQr,
+      });
       // 画面より大きく描くカメラの映像が、枠や文字の帯にはみ出さないようにする
       g.beginPath();
       g.rect(paper.x, paper.y, width, height);

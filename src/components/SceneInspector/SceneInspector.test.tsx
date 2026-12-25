@@ -486,6 +486,10 @@ describe('SceneInspector', () => {
       '小鳥',
       '虫の声',
       '水の中',
+      '川のせせらぎ',
+      'たき火',
+      'セミの声',
+      '風鈴',
     ]);
     expect(screen.queryByText(silent)).toBeNull();
     expect(screen.queryByText(advice)).toBeNull();
@@ -824,7 +828,7 @@ describe('SceneInspector', () => {
     expect(caption()).toHaveAccessibleDescription('30 文字以下にしてください');
   });
 
-  it('写真の枠（photo-frame.md の R7）: 撮影ボタンを出すときに、写真の文字・日付のすぐ下で選べる', async () => {
+  it('写真の枠（photo-frame.md の R7）: 撮影ボタンを出すときに、写真の文字・日付・QR コードのすぐ下で選べる', async () => {
     render(<Harness start={section('ui')} />);
     const ui = () => screen.getByRole('group', { name: '体験中の UI' });
     const frame = () => within(ui()).queryByLabelText('写真の枠') as HTMLSelectElement | null;
@@ -844,8 +848,8 @@ describe('SceneInspector', () => {
       '星空のふち',
     ]);
     const fields = [...ui().querySelectorAll('select, input')];
-    const date = within(ui()).getByLabelText('撮った日付を入れる');
-    expect(fields[fields.indexOf(date) + 1]).toBe(frame());
+    const qr = within(ui()).getByLabelText('この AR の QR コードを入れる');
+    expect(fields[fields.indexOf(qr) + 1]).toBe(frame());
 
     await userEvent.selectOptions(frame() as HTMLElement, '金の二重線');
     expect(latest.ui.photoFrame).toBe('gold');
@@ -909,6 +913,32 @@ describe('SceneInspector', () => {
       <Harness initial={{ ...editConfig, background: BEACH, ui: ui360 }} start={section('ui')} />,
     );
     expect(sample()).toHaveAttribute('data-background', '/ar/p1/scene-beach-day.jpg');
+  });
+
+  it('写真の QR コード（photo-qr.md の R8）: 撮影ボタンを出すときに、日付のすぐ下で ON にでき、見本が出る', async () => {
+    render(<Harness start={section('ui')} />);
+    const ui = () => screen.getByRole('group', { name: '体験中の UI' });
+    const qr = () => within(ui()).queryByRole('checkbox', { name: 'この AR の QR コードを入れる' });
+    const sample = () => within(ui()).queryByRole('img', { name: '撮った写真の見本' });
+    expect(qr()).toBeNull();
+    await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'bottom');
+    expect(qr()).not.toBeChecked();
+    expect(sample()).toBeNull();
+    const fields = [...ui().querySelectorAll('select, input')];
+    const date = within(ui()).getByLabelText('撮った日付を入れる');
+    expect(fields[fields.indexOf(date) + 1]).toBe(qr());
+
+    await userEvent.click(qr() as HTMLElement);
+    expect(latest.ui.photoQr).toBe(true);
+    expect(sample()).toBeInTheDocument();
+    await userEvent.click(qr() as HTMLElement);
+    expect(sample()).toBeNull();
+
+    await userEvent.click(qr() as HTMLElement);
+    await userEvent.selectOptions(within(ui()).getByLabelText('撮影ボタン'), 'none');
+    expect(qr()).toBeNull();
+    expect(sample()).toBeNull();
+    expect(draftErrors(latest, editUploads, [])).toEqual([]);
   });
 
   it('写真の文字があるまま撮影ボタンを出さなくしても消さず、欄と理由を出す', async () => {

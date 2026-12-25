@@ -172,7 +172,17 @@ describe('TOOLS', () => {
     expect(section).toContain('商品紹介・作品や展示・記念の品');
     expect(section).toContain('見つけるゲームとは一緒に使えない');
     // ar360-ambient-sound.md の R9
-    expect(section).toContain('水の中（underwater。海の中）から、背景の景色に合う 1 つを選ぶ');
+    expect(section).toContain('水の中（underwater。海の中）');
+    // ambient-sound-kinds.md の R5
+    for (const text of [
+      '川のせせらぎ（stream。紅葉の庭園・和室と庭園・竹林）',
+      'たき火（fire。クリスマスの部屋の暖炉・古代の遺跡のたいまつ・星空の草原のキャンプ）',
+      'セミの声（cicadas。ひまわり畑・夏の昼の屋外）',
+      '風鈴（windchime。和室と庭園・夏の和の体験）から、背景の景色に合う 1 つを選ぶ',
+      '暖炉のある部屋と和室のほかの室内・街・ライブ・宇宙の景色に合う音は無い',
+    ]) {
+      expect(section).toContain(text);
+    }
     expect(section).toContain('付けるときは ui.sound も top か bottom にして');
     expect(section).toContain('人のにぎわい・音楽・BGM・音声ファイルは流せない');
     // find-game-clear-scene.md の R9
@@ -715,6 +725,16 @@ describe('TOOLS', () => {
     expect(line).toContain('書き出したページで撮った写真に入る');
   });
 
+  it('写真の QR コード（ui.photoQr）を提案する場面と、入る条件・選べないことを伝える（photo-qr.md の R9）', () => {
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の QR コード（ui.photoQr'));
+    expect(line).toContain('撮影ボタンを出すときは');
+    expect(line).toContain('キャンペーン・観光・店の宣伝');
+    expect(line).toContain('「QR コードから体験できます」');
+    expect(line).toContain('大きさ・色・場所・読み取り先の URL は選べない');
+    expect(line).toContain('会員番号など個人を見分ける値を URL に付けて配るなら使わない');
+    expect(line).toContain('https:// で公開したページで撮ると入ることを伝える');
+  });
+
   it('写真の枠（ui.photoFrame）の 10 種類と、合う場面・足せない枠を伝える（photo-frame.md の R8・photo-frame-season.md の R4）', () => {
     const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('写真の枠（ui.photoFrame'));
     expect(line).toContain('撮影ボタンを出すときは');
@@ -942,7 +962,7 @@ describe('TOOLS', () => {
       {
         name: 'set_ar_config',
         description:
-          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoFrame を引き継がない）。',
+          '360 度 AR ページの設定を丸ごと渡して書き出す。サーバーが検証し、問題があればエラーの内容を返すので直して呼び直す。書き出すとユーザーの画面のプレビューが更新される。方向性を確認する途中で何度呼んでもよい。preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound は省くと前の値が残る（周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない）。',
         input_schema: {
           type: 'object',
           properties: {
@@ -1275,6 +1295,11 @@ describe('TOOLS', () => {
                   description:
                     '撮影ボタンで撮った写真の下に、撮った日の日付（「2026.12.25」の形。体験する人の端末の日付）を自動で入れるか。写真の文字があれば、その下に小さく並ぶ。枠があれば枠の下のふちに入る。日付の形・色・大きさ・場所は選べない。photo が top か bottom のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
                 },
+                photoQr: {
+                  type: 'boolean',
+                  description:
+                    '撮影ボタンで撮った写真の下に、この AR のページを開く QR コードを入れるか。写真を見た人が読み取って体験できる。帯（枠があれば枠の下のふち）の右に入り、写真の文字と日付はその左に並ぶ。写真の文字が無ければ「QR コードから体験できます」が入る。https:// で公開したページで撮ったときだけ入る。photo が top か bottom のときだけ効く。省くと前の値が残る（やめるときは false を書く）',
+                },
                 photoFrame: {
                   type: 'string',
                   enum: [
@@ -1399,9 +1424,21 @@ describe('TOOLS', () => {
                 },
                 ambientSound: {
                   type: 'string',
-                  enum: ['none', 'waves', 'rain', 'wind', 'birds', 'insects', 'underwater'],
+                  enum: [
+                    'none',
+                    'waves',
+                    'rain',
+                    'wind',
+                    'birds',
+                    'insects',
+                    'underwater',
+                    'stream',
+                    'fire',
+                    'cicadas',
+                    'windchime',
+                  ],
                   description:
-                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
+                    '環境音。体験の間、景色に合う音を小さく流し続ける。none（流さない）/ waves（波。海辺・港）/ rain（雨）/ wind（風。雲の上・草原・雪景色・遺跡）/ birds（小鳥。昼の森・草原・庭・桜並木）/ insects（虫の声。夏や秋の夜・星空）/ underwater（水の中。泡の音）/ stream（川のせせらぎ。和の庭・竹林・山や渓流）/ fire（たき火。暖炉のある部屋・たいまつ・キャンプ）/ cicadas（セミの声。夏の昼）/ windchime（風鈴。和室・夏の涼しさ）。流すときは ui.sound も top か bottom にして、体験する人が消せるようにする。省くと前の値が残る（消すときは none を書く）',
                 },
               },
               required: ['findGame', 'spatialAudio', 'fireworks', 'walking'],
@@ -1483,7 +1520,7 @@ describe('prompt', () => {
     // 既存のプロジェクト（記録が無い）と、書き忘れたときの扱い（決定 113・120・121）
     expect(SYSTEM_PROMPT).toContain('preset の無い設定は showcase から始めたものとして扱う');
     expect(SYSTEM_PROMPT).toContain(
-      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoFrame を引き継がない',
+      'preset・features.ambient・ui.photo・ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame・features.completion・features.tap・features.entrance・features.findOrder・features.hideNames・features.clearScene・features.pickUp・features.ambientSound を省くと前の値が残る。周囲の演出を消すときは features.ambient に { "type": "none" }、撮影ボタンを消すときは ui.photo に "none"、写真の文字を消すときは ui.photoCaption に ""、写真に日付を入れるのをやめるときは ui.photoDate に false、写真に QR コードを入れるのをやめるときは ui.photoQr に false、写真の枠を消すときは ui.photoFrame に "none"、クリアのメッセージを消すときは features.completion に { "type": "none" }、クリアのカードのコードを消すときは features.completion.code に ""、押したときの演出を消すときは features.tap に "none"、登場のしかたを元のふくらむ動きに戻すときは features.entrance に "pop"、見つける順番をやめるときは features.findOrder に、名前を隠すのをやめるときは features.hideNames に false、全部見つけても景色を変えないときは features.clearScene に "none"、手に取って見るのをやめるときは features.pickUp に false、環境音を消すときは features.ambientSound に "none" を書く。preset を変えた書き出しでは、features.ambient を省くと演出なしになる（新しいプリセットの演出を書く）。見つけるゲームを OFF にした書き出しでは features.completion を、撮影ボタンを出さない書き出しでは ui.photoCaption・ui.photoDate・ui.photoQr・ui.photoFrame を引き継がない',
     );
     // 並べ方を変えるときは、手で置いた位置が変わることを伝えて確かめる（決定 123）
     expect(SYSTEM_PROMPT).toContain(
