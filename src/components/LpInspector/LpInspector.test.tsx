@@ -627,6 +627,9 @@ describe('LpInspector', () => {
     await userEvent.click(group.getByRole('button', { name: '1 つ目の紹介を後ろへ' }));
     expect(entries()).toEqual([plain('皿'), soldOut]);
     await userEvent.click(group.getByRole('button', { name: '2 つ目の紹介を前へ' }));
+    await userEvent.click(group.getByRole('button', { name: '紹介を足す' }));
+    expect(entries()).toEqual([soldOut, plain('皿'), plain('名前')]);
+    await userEvent.click(group.getByRole('button', { name: '3 つ目の紹介を消す' }));
 
     type('あ'.repeat(11));
     expect(text()).toHaveAccessibleDescription('10 文字以下にしてください');

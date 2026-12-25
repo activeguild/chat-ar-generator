@@ -213,7 +213,9 @@ describe('紹介の一覧の印（lp-lineup-badge.md）', () => {
   });
 
   it('公開の前に確かめる文に出す（R7）', () => {
-    const texts = pageTexts(withBlocks(editConfig, lineup(badge('限定'), entry()), start))
+    const texts = pageTexts(
+      withBlocks(editConfig, lineup(badge('限定'), entry(), badge(' ')), start),
+    )
       .flatMap((g) => g.items)
       .filter(({ name }) => name.endsWith('の印'));
     expect(texts.map(({ name, text }) => [name, text])).toEqual([['紹介 1 の印', '限定']]);
@@ -227,6 +229,7 @@ describe('紹介の一覧の印（lp-lineup-badge.md）', () => {
       '売り切れ・終了のように控えめに伝える物は line',
       'ユーザーが話したことだけを書き',
       '「人気」「No.1」などを作らない',
+      '話していなければ付けず、全部の物に同じ印を付けることも勧めない',
       'すべての組に badge を書く',
       '自動で替わる・在庫と連動することはできない',
     ]) {

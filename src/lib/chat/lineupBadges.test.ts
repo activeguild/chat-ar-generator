@@ -75,6 +75,30 @@ describe('setConfig（紹介の一覧の印）', () => {
     expect(published).toEqual([]);
   });
 
+  it('流れの絵も書き忘れていたら、両方の理由を 1 回で返す', async () => {
+    const steps = (icon?: 'scan') => ({
+      type: 'steps' as const,
+      steps: [
+        { title: '体験する', detail: '', ...(icon && { icon }) },
+        { title: '帰る', detail: '', ...(icon && { icon }) },
+      ],
+    });
+    const both = { ...before, blocks: [...before.blocks, steps('scan')] };
+    const record = projectRecord({ uploads: editUploads, config: { ...editConfig, lp: both } });
+    const next = shop([entry('カップ')]);
+    const outcome = await setConfig(
+      record,
+      SET_AR_CONFIG,
+      { ...editConfig, lp: { ...next, blocks: [...next.blocks, steps()] } },
+      async () => {
+        throw new Error('書き出さないはず');
+      },
+    );
+    expect(outcome.ok).toBe(false);
+    expect(outcome.text).toContain('icon がありません');
+    expect(outcome.text).toContain('badge がありません');
+  });
+
   it('null は、印を持たない形で書き出す', async () => {
     const { outcome, published } = await run(shop([entry('カップ', LIMITED), entry('皿', null)]));
     expect(outcome.ok).toBe(true);

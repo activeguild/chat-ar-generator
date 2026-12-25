@@ -120,6 +120,38 @@ describe('changePlace（続けて直した分をまとめる目印）', () => {
     expect(changePlace(callout(), callout({ look: 'coupon' }))).toBe('lp.blocks.0.look');
   });
 
+  it('紹介の一覧の印は、文を書き始める・空にするのも文の 1 つの欄で、見た目は別の欄（lp-lineup-badge.md の R4）', () => {
+    const badged = (text: string, look = 'filled') =>
+      lp({
+        blocks: [
+          {
+            type: 'lineup',
+            entries: [
+              {
+                file: '',
+                name: 'カップ',
+                sub: '',
+                detail: '',
+                ...(text !== '' && { badge: { text, look: look as 'filled' } }),
+              },
+            ],
+          },
+          ...editConfig.lp.blocks,
+        ],
+      });
+    const place = 'lp.blocks.0.entries.0.badge.text';
+    expect(changePlace(badged(''), badged('数'))).toBe(place);
+    expect(changePlace(badged('数'), badged('数量'))).toBe(place);
+    expect(changePlace(badged('数'), badged(''))).toBe(place);
+    expect(changePlace(badged('数'), badged('数', 'line'))).toBe(
+      'lp.blocks.0.entries.0.badge.look',
+    );
+    const typed = run(start(badged('')), change(badged('数'), 0), change(badged('数量'), 500));
+    expect(run(typed, undo).present.config).toEqual(badged(''));
+    const cleared = run(start(badged('数量')), change(badged('数'), 0), change(badged(''), 500));
+    expect(run(cleared, undo).present.config).toEqual(badged('数量'));
+  });
+
   it('流れは、手順ごと・見出しと説明ごとに別の欄。手順を足す・消すはまとめない（lp-steps.md の R4）', () => {
     const steps = (...pairs: [string, string][]) =>
       lp({
