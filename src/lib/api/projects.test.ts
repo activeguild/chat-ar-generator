@@ -214,13 +214,33 @@ describe('projects API', () => {
     expect(await sent(() => uploadImage('p1', file, null, 'background'))).toBe('small.jpg');
     expect(await sent(() => addImage('p1', file, 'lp'))).toBe('small.jpg');
     expect(fit.mock.calls).toEqual([
-      [file, { bytes: 5 * MB, width: 4096, height: 4096 }],
-      [file, { bytes: 10 * MB, width: 8192, height: 4096 }],
-      [file, { bytes: 5 * MB, width: 4096, height: 4096 }],
+      [file, { bytes: 5 * MB, width: 4096, height: 4096 }, true],
+      [file, { bytes: 10 * MB, width: 8192, height: 4096 }, true],
+      [file, { bytes: 5 * MB, width: 4096, height: 4096 }, true],
     ]);
     expect(make.mock.calls).toEqual([[small]]);
     expect(await sent(() => uploadImage('p1', file, 'toolu_1', 'video'))).toBe('big.jpg');
     expect(fit).toHaveBeenCalledTimes(3);
+  });
+
+  it('360 度背景のカード・編集画面の背景・かざす画像は、軽くしない（light-photos.md の R4）', async () => {
+    const small = new File(['small'], 'small.jpg', { type: 'image/jpeg' });
+    const fit = vi.mocked(fitImage).mockClear().mockResolvedValue(small);
+    const file = new File(['x'], 'big.jpg', { type: 'image/jpeg' });
+    const sends = [
+      () => uploadImage('p1', file, 'toolu_1', 'background'),
+      () => uploadImage('p1', file, 'toolu_1', 'target'),
+      () => addImage('p1', file, 'background'),
+    ];
+    for (const run of sends) {
+      stubFetch(Response.json({ project }));
+      await run();
+    }
+    expect(fit.mock.calls.map((call) => call[2])).toEqual([false, false, false]);
+    // 透明にした画像は、画素数を変えずに保存する（image-cutout.md の R2）
+    stubFetch(Response.json({ project }));
+    await addImage('p1', file, 'lp', false);
+    expect(fit).toHaveBeenLastCalledWith(file, expect.anything(), false);
   });
 
   it('縮められずに上限のバイト数を超えたままの画像は、送らずに断る（upload-auto-fit.md の R6）', async () => {

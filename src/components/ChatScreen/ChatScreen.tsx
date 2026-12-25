@@ -536,8 +536,12 @@ export function ChatScreen({ projectId }: { projectId: string }) {
   };
 
   /** 編集画面から画像を足す（Claude には送らない） */
-  const addEditorImage = async (file: File, purpose: ImagePurpose): Promise<UploadedImage> => {
-    const added = await addImage(projectId, file, purpose);
+  const addEditorImage = async (
+    file: File,
+    purpose: ImagePurpose,
+    light?: boolean,
+  ): Promise<UploadedImage> => {
+    const added = await addImage(projectId, file, purpose, light);
     setProject(added.project);
     return added.image;
   };

@@ -216,3 +216,178 @@ describe('fitImage（upload-auto-fit.md）', () => {
     expect(made.at(-1)?.slice(0, 2)).toEqual([last, 1]);
   });
 });
+
+describe('fitImage の軽くする指定（light-photos.md）', () => {
+  const KB = 1024;
+  const light = (file: File) => fitImage(file, limits, true);
+
+  it.each([
+    [4032, 3024, 2048, 1536],
+    [3024, 4032, 1536, 2048],
+    // 横が縦の 1.8 倍の手前まで
+    [3599, 2000, 2048, 1138],
+    // 縦に長い画像は、横いっぱいに出してもぼやけないよう、幅を 1300 画素より小さくしない
+    [2160, 3840, 1300, 2311],
+    [1080, 4000, 1080, 4000],
+    [2000, 9000, 910, 4096],
+  ])('R1: %i×%i の写真を、軽い JPEG（%i×%i）にする', async (w, h, ow, oh) => {
+    const bitmap = stubBitmap(w, h);
+    bytes = [600 * KB];
+    const photo = await light(image(4 * MB));
+    expect(made).toEqual([[ow, oh, 'image/jpeg', 0.85]]);
+    expect([photo.name, photo.type]).toEqual(['photo', 'image/jpeg']);
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('R1: 2048 画素に収まっていても、重ければ画素数を保って作り直す', async () => {
+    stubBitmap(2048, 1365);
+    bytes = [500 * KB];
+    await light(image(2 * MB));
+    expect(made).toEqual([[2048, 1365, 'image/jpeg', 0.85]]);
+  });
+
+  it('R2: 500 KB ちょうどの画像は触らず、1 バイトでも超えれば軽くする', async () => {
+    stubBitmap(4000, 3000);
+    bytes = [200 * KB];
+    const small = image(500 * KB);
+    await expect(light(small)).resolves.toBe(small);
+    expect(made).toEqual([]);
+    const over = image(500 * KB + 1);
+    await expect(light(over)).resolves.not.toBe(over);
+  });
+
+  it('R2: 2 割以上軽くならなければ、選んだファイルのまま返す', async () => {
+    stubBitmap(1600, 1200);
+    const file = image(1000 * KB);
+    bytes = [800 * KB + 1];
+    await expect(light(file)).resolves.toBe(file);
+    made = [];
+    bytes = [800 * KB];
+    await expect(light(file)).resolves.not.toBe(file);
+  });
+
+  it('R3: 透過のある PNG は、透過を残して画素数だけを減らす', async () => {
+    stubBitmap(3000, 3000);
+    clearRow = 2047;
+    const logo = await light(image(3 * MB, 'image/png'));
+    expect(made).toEqual([[2048, 2048, 'image/png', undefined]]);
+    expect(logo.type).toBe('image/png');
+  });
+
+  it('R3: 透過の無い PNG は、5 MB までなら PNG のまま画素数だけを減らし、5 MB を超えていれば JPEG にする', async () => {
+    stubBitmap(5000, 5000);
+    const logo = await light(image(5 * MB, 'image/png'));
+    expect(logo.type).toBe('image/png');
+    expect(made).toEqual([[2048, 2048, 'image/png', undefined]]);
+    made = [];
+    const photo = await light(image(5 * MB + 1, 'image/png'));
+    expect(photo.type).toBe('image/jpeg');
+    expect(made).toEqual([[2048, 2048, 'image/jpeg', 0.85]]);
+  });
+
+  it('R6: 画素数だけが上限を超える PNG が、減らしても 5 MB を超えるなら JPEG にする', async () => {
+    stubBitmap(5000, 5000);
+    bytes = [5 * MB + 1, MB];
+    const reduced = await light(image(4 * MB, 'image/png'));
+    expect(reduced.type).toBe('image/jpeg');
+  });
+
+  it('R3: 上限に収まっていた PNG は、作り直すと 5 MB を超えて重くなるなら、JPEG にせず元のまま返す', async () => {
+    // 減色した PNG は、キャンバスから書き出すとフルカラーになって重くなる
+    stubBitmap(2048, 2048);
+    bytes = [5 * MB + 1, MB];
+    const reduced = image(2 * MB, 'image/png');
+    await expect(light(reduced)).resolves.toBe(reduced);
+    expect(made).toEqual([[2048, 2048, 'image/png', undefined]]);
+  });
+
+  it('R3: 向きを EXIF に持つ写真は、見たままの向きの大きさで縮める', async () => {
+    // createImageBitmap は向きを当てた大きさを返す
+    stubBitmap(3024, 4032);
+    await light(image(3 * MB, 'image/jpeg', TURNED));
+    expect(made).toEqual([[1536, 2048, 'image/jpeg', 0.85]]);
+  });
+
+  it.each([
+    [4096, 4096, 5 * MB, 2048, 2048],
+    [1300, 4000, 2 * MB, 1300, 4000],
+    [1301, 4000, 2 * MB, 1300, 3997],
+  ])('R1: 境界の %i×%i・%i バイトは %i×%i にする', async (w, h, size, ow, oh) => {
+    stubBitmap(w, h);
+    await light(image(size));
+    expect(made).toEqual([[ow, oh, 'image/jpeg', 0.85]]);
+  });
+
+  it('R4: 横が縦の 1.8 倍以上の画像（360 度写真かもしれない）は、いままでどおり上限にだけ合わせる', async () => {
+    stubBitmap(3600, 2000);
+    const wide = image(4 * MB);
+    await expect(light(wide)).resolves.toBe(wide);
+    expect(made).toEqual([]);
+    stubBitmap(8192, 4096);
+    await light(image(4 * MB));
+    expect(made).toEqual([[4096, 2048, 'image/jpeg', 0.92]]);
+  });
+
+  it('R5: 動く PNG は動いたまま残す。上限を超えるときだけ縮める', async () => {
+    const [acTL, IDAT] = ['acTL', 'IDAT'].map((name) => [...new TextEncoder().encode(name)]);
+    const head = [...PNG, 0, 0, 0, 8, ...(acTL as number[]), 0, 0, ...(IDAT as number[])];
+    stubBitmap(1000, 1000);
+    const moving = image(3 * MB, 'image/png', head);
+    await expect(light(moving)).resolves.toBe(moving);
+    await expect(light(image(6 * MB, 'image/png', head))).resolves.not.toBe(moving);
+    expect(made[0]?.slice(0, 2)).toEqual([1000, 1000]);
+    // 絵の本体の中に、たまたま同じ並びがあっても、動く PNG とはみなさない
+    const still = [...PNG, ...(IDAT as number[]), ...(acTL as number[]), 0];
+    const file = image(3 * MB, 'image/png', still);
+    await expect(light(file)).resolves.not.toBe(file);
+  });
+
+  it('R6: 画素数が上限を超える画像は、2 割軽くならなくても作り直したものを返す', async () => {
+    stubBitmap(4097, 4000);
+    const file = image(600 * KB);
+    bytes = [590 * KB];
+    await expect(light(file)).resolves.not.toBe(file);
+  });
+
+  it('R6: 500 KB 以下でも、画素数が上限を超える画像は 2048 画素にする（4096 画素で作り直すと、元より重くなる）', async () => {
+    stubBitmap(4961, 7016);
+    await light(image(400 * KB));
+    expect(made).toEqual([[1448, 2048, 'image/jpeg', 0.85]]);
+  });
+
+  it('R6: チャット欄（上限 10 MB）から送る画像も、軽くするときは LP の上限の 5 MB に収める', async () => {
+    const chat = { bytes: 10 * MB, width: 8192, height: 4096 };
+    stubBitmap(4000, 4000);
+    clearRow = 0;
+    bytes = [6 * MB, 5 * MB];
+    await fitImage(image(9 * MB, 'image/png'), chat, true);
+    expect(made.map(([w]) => w)).toEqual([2048, 1638]);
+    // 5 MB を超えていれば、2 割軽くならなくても作り直したものを使う
+    made = [];
+    bytes = [5 * MB];
+    const file = image(5 * MB + 1, 'image/png');
+    await expect(fitImage(file, chat, true)).resolves.not.toBe(file);
+  });
+
+  it('決定 5: チャット欄から送る画像は、LP の画素数の上限（4096）を超えていれば、軽くても・2 割軽くならなくても収める', async () => {
+    const chat = { bytes: 10 * MB, width: 8192, height: 4096 };
+    stubBitmap(5000, 3500);
+    bytes = [590 * KB];
+    const heavy = image(600 * KB);
+    await expect(fitImage(heavy, chat, true)).resolves.not.toBe(heavy);
+    await fitImage(image(400 * KB), chat, true);
+    expect(made).toEqual([
+      [2048, 1434, 'image/jpeg', 0.85],
+      [2048, 1434, 'image/jpeg', 0.85],
+    ]);
+  });
+
+  it('R6: 作り直せなければ、ログに残して元の画像を返す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubBitmap(4000, 3000);
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((done) => done(null));
+    const file = image(3 * MB);
+    await expect(light(file)).resolves.toBe(file);
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+});
