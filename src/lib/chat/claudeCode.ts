@@ -244,6 +244,8 @@ export async function runClaudeCodeTurn(
   let configErrors = 0;
   // いまの返答（replyId）の始まりの設定
   let configBefore = record.config;
+  // いまの返答の最後の書き出しが失敗したまま（configFailed は前の返答の失敗も含む）
+  let unreadFailure = false;
   let replyId: string | null = null;
 
   const askUser = deps.sdk.tool(
@@ -256,7 +258,7 @@ export async function runClaudeCodeTurn(
         return error(NO_MORE_QUESTIONS);
       }
       if (asked) return error(ONE_QUESTION);
-      const unread = readFirst(configBefore, record.config);
+      const unread = readFirst(configBefore, record.config, unreadFailure);
       if (unread !== null) return error(unread);
       const parsed = parseQuestion(randomUUID(), args);
       if (parsed === null) return error(BAD_QUESTION);
@@ -278,6 +280,7 @@ export async function runClaudeCodeTurn(
   const configTool = (name: ConfigTool) => async (args: unknown) => {
     const outcome = await setConfig(record, name, args, deps.publish);
     configFailed = !outcome.ok;
+    unreadFailure = !outcome.ok;
     return outcome.ok ? ok(outcome.text) : configError(outcome.text);
   };
   // SDK は形の合わない入力をここへ渡さずに英語の誤りで断るので、色で描く背景の写しだけは受け取り、
@@ -371,7 +374,10 @@ export async function runClaudeCodeTurn(
         // 1 回の返答はブロックごとのメッセージに分かれて届き、どれにも同じ返答の usage が付く
         const { id, usage } = message.message;
         // 次の返答に進んだら、前の返答の書き出しの結果は読み終えている
-        if (id !== replyId) configBefore = record.config;
+        if (id !== replyId) {
+          configBefore = record.config;
+          unreadFailure = false;
+        }
         replyId = id;
         calls.set(id, maxUsage(calls.get(id) ?? EMPTY_USAGE, usageFromApi(usage)));
         const { said, hidden: hid, shown } = assistantText(message.message.content);

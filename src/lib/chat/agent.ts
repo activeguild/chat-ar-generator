@@ -490,6 +490,8 @@ export async function runTurn(
     const results: BetaToolResultBlockParam[] = [];
     let questionId: string | null = null;
     const configBefore = record.config;
+    // この返答の最後の書き出しが失敗したまま（configFailed は前の返答の失敗も含む）
+    let unreadFailure = false;
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       if (block.name === ASK_USER) {
@@ -500,7 +502,8 @@ export async function runTurn(
           declined = true;
           continue;
         }
-        const unread = questionId === null ? readFirst(configBefore, record.config) : null;
+        const unread =
+          questionId === null ? readFirst(configBefore, record.config, unreadFailure) : null;
         if (unread !== null) {
           refuse(unread);
           continue;
@@ -519,6 +522,7 @@ export async function runTurn(
       const outcome = await runTool(record, block, deps);
       results.push(outcome.result);
       configFailed = outcome.configError;
+      unreadFailure = outcome.configError;
       if (outcome.configError) configErrors += 1;
     }
 
