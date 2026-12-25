@@ -2,16 +2,18 @@ import { canOpenOnPhone } from './open-on-phone.js';
 
 // 書き出すときに作るファイルで runtime/ には無いので、名前を変数で渡す（open-on-phone.js と同じ）
 const QR_SCRIPT = './qrcode.js';
-// SNS・広告・メール配信のアプリが、開いた人やリンクを見分けるために URL に足す項目
+// SNS・広告・メール配信のアプリが、開いた人やリンクを見分けるために ? の後ろに足す項目（docs/specs/photo-qr.md の決定 9）
 const TRACKING =
-  /^(utm_.+|fbclid|gclid|gbraid|wbraid|dclid|yclid|ttclid|twclid|msclkid|igsh|igshid|mc_eid|mc_cid|_ga|_gl)$/i;
+  /^(utm_.*|gad_.*|fbclid|mibextid|igsh|igshid|gclid|gbraid|wbraid|dclid|srsltid|yclid|ldtag_cl|ttclid|twclid|msclkid|li_fat_id|sccid|mc_eid|mc_cid|_hsenc|_hsmi|_ga|_gl)$/i;
 
-/** 見分けるための項目を除いた URL。写真は広まるので、撮った人の分を残さない */
+/**
+ * 見分けるための項目を除いた URL。写真は広まるので、撮った人の分を残さない。
+ * searchParams で消すと、残す項目の書き方まで変わる（%20 が + になる、?a が ?a= になるなど）ので、文字列のまま除く
+ */
 function sharedUrl(url) {
+  const items = url.search.slice(1).split('&');
   const shared = new URL(url);
-  for (const name of [...shared.searchParams.keys()]) {
-    if (TRACKING.test(name)) shared.searchParams.delete(name);
-  }
+  shared.search = items.filter((item) => !TRACKING.test(item.split('=')[0])).join('&');
   return shared;
 }
 

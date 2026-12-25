@@ -31,6 +31,48 @@ describe('loadPhotoQr（いま開いているページの QR コード。photo-q
     expect(url.search).toContain('fbclid');
   });
 
+  it.each(
+    'utm_source gad_source gad_campaignid fbclid mibextid igsh igshid gclid gbraid wbraid dclid srsltid yclid ldtag_cl ttclid twclid msclkid li_fat_id ScCid mc_eid mc_cid _hsenc _hsmi _ga _gl'.split(
+      ' ',
+    ),
+  )('見分ける項目 %s を除く（決定 9）', async (name) => {
+    const spy = vi.spyOn(QRCode, 'create');
+    const load = async () => ({ default: QRCode });
+    await loadPhotoQr({ url: new URL(`https://example.com/ar/?${name}=1&shop=2`), load });
+    await loadPhotoQr({ url: new URL(`https://example.com/ar/?${name}=1`), load });
+    expect(spy.mock.calls.map(([text]) => text)).toEqual([
+      'https://example.com/ar/?shop=2',
+      'https://example.com/ar/',
+    ]);
+  });
+
+  it('項目を除いても、残す項目と # の後ろは元の書き方のまま', async () => {
+    const spy = vi.spyOn(QRCode, 'create');
+    const load = async () => ({ default: QRCode });
+    const url = 'https://example.com/ar/?preview&fbclid=1&a=b%20c&p=x/y:z,%8E&a=2#utm_source=ig';
+    await loadPhotoQr({ url: new URL(url), load });
+    expect(spy.mock.calls.map(([text]) => text)).toEqual([url.replace('&fbclid=1', '')]);
+  });
+
+  it('見分ける項目を除いた長さが 230 文字までなら作り、231 文字からは作らない', async () => {
+    const load = async () => ({ default: QRCode });
+    const sized = (length: number) =>
+      new URL(`${'https://example.com/?a='.padEnd(length, 'b')}&fbclid=1`);
+    expect(await loadPhotoQr({ url: sized(230), load })).not.toBeNull();
+    expect(await loadPhotoQr({ url: sized(231), load })).toBeNull();
+  });
+
+  it('マスを作る途中で失敗しても、理由をコンソールに残して null', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const err = new Error('too long');
+    vi.spyOn(QRCode, 'create').mockImplementation(() => {
+      throw err;
+    });
+    const load = async () => ({ default: QRCode });
+    expect(await loadPhotoQr({ url: new URL(PAGE), load })).toBeNull();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(err);
+  });
+
   it.each([
     'http://example.com/ar/',
     'https://localhost:3001/ar/p1/',
